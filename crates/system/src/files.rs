@@ -28,17 +28,19 @@ pub fn read_optional(path: &Path) -> Result<Option<String>, ProbeError> {
 
 pub fn modified_optional(path: &Path) -> Result<Option<Timestamp>, ProbeError> {
     match fs::metadata(path).and_then(|metadata| metadata.modified()) {
-        // A time no date can hold is still before or after every other one.
-        Ok(time) => Ok(Some(Timestamp::try_from(time).unwrap_or(
-            if time >= SystemTime::UNIX_EPOCH {
-                Timestamp::MAX
-            } else {
-                Timestamp::MIN
-            },
-        ))),
+        Ok(time) => Ok(Some(moment(time))),
         Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
         Err(error) => Err(from_io(path.display(), error)),
     }
+}
+
+/// A time no date can hold is still before or after every other one.
+fn moment(time: SystemTime) -> Timestamp {
+    Timestamp::try_from(time).unwrap_or(if time >= SystemTime::UNIX_EPOCH {
+        Timestamp::MAX
+    } else {
+        Timestamp::MIN
+    })
 }
 
 /// The text of `path`, lossy, with the error kind kept for callers that

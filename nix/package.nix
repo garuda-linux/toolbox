@@ -4,6 +4,7 @@
   rustPlatform,
   kdePackages,
   clippy,
+  gitMinimal,
   makeWrapper,
   pkg-config,
   pacman,
@@ -57,6 +58,9 @@ let
         pkg-config
       ]
       ++ lib.optionals withClippy [ clippy ];
+
+      # The AUR review tests make their clones with git.
+      nativeCheckInputs = [ gitMinimal ];
 
       buildInputs = [
         wayland
