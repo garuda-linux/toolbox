@@ -1,3 +1,4 @@
+mod programs;
 mod sdboot;
 use std::fs;
 use std::path::Path;
@@ -331,27 +332,6 @@ fn a_missing_or_binary_grub_config_is_an_error() {
     answer(dir.path(), ReadKind::GrubMenu, None).unwrap_err();
     grub_cfg(dir.path(), &[b'm', 0xff, 0xfe, b'\n']);
     answer(dir.path(), ReadKind::GrubMenu, None).unwrap_err();
-}
-
-#[test]
-fn a_kind_without_a_program_runs_nothing() {
-    let dir = tempfile::tempdir().unwrap();
-    let error = super::run_program(dir.path(), ReadKind::ShadowLocks).unwrap_err();
-
-    assert_eq!(error.to_string(), "this kind runs no program");
-}
-
-#[test]
-fn an_unstartable_program_is_an_error_not_an_answer() {
-    use std::os::unix::fs::PermissionsExt as _;
-
-    let dir = tempfile::tempdir().unwrap();
-    let program = dir.path().join("usr/bin/dmesg");
-    fs::create_dir_all(program.parent().unwrap()).unwrap();
-    fs::write(&program, "#!/bin/sh\nexit 3\n").unwrap();
-    fs::set_permissions(&program, fs::Permissions::from_mode(0o644)).unwrap();
-
-    super::run_program(dir.path(), ReadKind::Dmesg).unwrap_err();
 }
 
 #[test]

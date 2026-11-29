@@ -1,4 +1,4 @@
-use super::bootctl_default;
+use super::{bootctl_default, default_only};
 use crate::LoaderEntryId;
 use crate::testing::sdboot::{BARE_METAL_BOOTCTL_LIST, IMAGE_BOOTCTL_LIST, SNAPSHOTS_BOOTCTL_LIST};
 
@@ -30,6 +30,21 @@ fn the_default_of_the_snapshot_capture_is_the_same_garuda_image() {
         bootctl_default(SNAPSHOTS_BOOTCTL_LIST),
         Some(id("garuda-7.3.1-1-garuda.efi"))
     );
+}
+
+#[test]
+fn the_helpers_answer_names_the_default_and_nothing_else_of_the_list() {
+    let answer = default_only(IMAGE_BOOTCTL_LIST);
+
+    assert_eq!(
+        answer,
+        r#"[{"id":"garuda-7.3.1-1-garuda.efi","isDefault":true}]"#
+    );
+    assert_eq!(
+        bootctl_default(&answer),
+        bootctl_default(IMAGE_BOOTCTL_LIST)
+    );
+    assert_eq!(default_only("no list"), "[]");
 }
 
 /// Edge case: no entry is marked, the flag of the first entry is set to

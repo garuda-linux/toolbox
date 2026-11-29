@@ -93,7 +93,7 @@ pub enum Builtin {
         packages: TargetList<PackageName>,
         reason: InstallReason,
     },
-    /// `makepkg` without `-s` in paru's clone of `base`, with `PKGDEST` at
+    /// `makepkg` without `-s` in the app's clone of `base`, with `PKGDEST` at
     /// the run's folder. Runs only in the app, as the user.
     BuildAur { base: PackageName, run: BuildRun },
     /// `paru -G` of every base into the app's clone folder, then the

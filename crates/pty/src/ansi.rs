@@ -65,11 +65,12 @@ pub fn read_escape(chars: &mut Peekable<Chars<'_>>, mut sequence: Option<&mut St
                 }
             }
         }
-        // OSC (window titles, hyperlinks) ends with BEL or ESC \.
-        ']' => {
+        // OSC (window titles, hyperlinks) ends with BEL or ESC \. The
+        // other strings (DCS, SOS, PM, APC) end with ESC \ alone.
+        ']' | 'P' | 'X' | '^' | '_' => {
             while let Some(next) = chars.next() {
                 keep(next);
-                if next == '\u{7}' {
+                if next == '\u{7}' && kind == ']' {
                     return;
                 }
 

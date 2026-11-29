@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use toolbox_https::http::HeaderName;
 use toolbox_https::http::header::CONTENT_TYPE;
-use toolbox_https::{RequestError, Rules, USER_AGENT};
+use toolbox_https::{RequestError, Rules};
 
 use crate::client::Transport;
 
@@ -36,7 +36,6 @@ impl PrivateBinTransport {
                 host: HOST,
                 timeout: TIMEOUT,
                 max_body_bytes: MAX_ANSWER_BYTES,
-                user_agent: Some(USER_AGENT),
             }),
         }
     }

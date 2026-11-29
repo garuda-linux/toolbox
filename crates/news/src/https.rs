@@ -7,7 +7,7 @@ use std::io::Read as _;
 use std::time::Duration;
 
 use toolbox_https::http::StatusCode;
-use toolbox_https::{RequestError, Rules, USER_AGENT};
+use toolbox_https::{RequestError, Rules};
 
 use crate::{Source, Transport};
 
@@ -32,7 +32,6 @@ impl NewsTransport {
                 host: source.host(),
                 timeout: TIMEOUT,
                 max_body_bytes: MAX_BYTES,
-                user_agent: Some(USER_AGENT),
             }),
         }
     }

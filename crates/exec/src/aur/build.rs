@@ -1,4 +1,4 @@
-//! The user's side of an AUR build: makepkg runs in paru's clone of the
+//! The user's side of an AUR build: makepkg runs in the app's clone of the
 //! package, and its packages go to a run folder the helper accepts.
 
 #[cfg(test)]

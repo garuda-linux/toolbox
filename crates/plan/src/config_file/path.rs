@@ -116,7 +116,7 @@ impl ConfigFilePath {
             return Err(InvalidConfigFilePath::Relative(value));
         };
 
-        // Components become shell words and file names, so only ASCII survives.
+        // Components become arguments and file names, so only ASCII survives.
         if let Some(character) = value.chars().find(|character| !character.is_ascii()) {
             return Err(InvalidConfigFilePath::InvalidCharacter(character));
         }

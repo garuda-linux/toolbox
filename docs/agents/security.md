@@ -292,6 +292,11 @@ plan: fetch all, show all, ask once.
   PKGBUILD with a few patches is some kilobytes, so 256 KiB leaves room. A
   larger diff fails the step with the base's name and asks nothing, since a
   cut diff is no review.
+- The window's Console keeps 100 000 lines above its screen while the
+  review step runs (`REVIEW_HISTORY_LINES`), 5000 otherwise. A review that
+  fills them may have lost its start, so the app cancels the plan, hides
+  Continue and says why. On the command line the user's own terminal
+  decides what stays in sight.
 - The question is printed after a drain of the answers, so keys typed while
   the text was shown cannot answer it. Only `y` or `Y` followed by Enter
   continues. Enter alone, anything else, `Answer::Cancel`, `Answer::Finish`,
@@ -500,9 +505,11 @@ without a password.
   in the mount table and reads only a UKI's header and its `.osrel` and
   `.uname` sections, and runs no program.
 - `sdboot-default`: the one kind that runs a program in `read`. It runs
-  `/usr/bin/bootctl list --json=short` as root with no other argument and
-  answers the output as a program answer, so the app reads which entry
-  bootctl marks as the default. No other program may join this kind, and no
+  `/usr/bin/bootctl list --json=short` as root with no other argument,
+  for at most 10 seconds, and answers only the id of the entry bootctl
+  marks as the default (`default_only`): the other fields of an entry
+  hold the kernel command line, and what bootctl wrote to stderr is
+  dropped. No other program may join this kind, and no
   other kind may run a program in `read`.
 
 `garuda-toolbox-helper logs <kind>` (`dmesg`, `journal`) is a separate

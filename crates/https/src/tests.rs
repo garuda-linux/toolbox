@@ -14,7 +14,6 @@ const RULES: Rules = Rules {
     host: "127.0.0.1",
     timeout: Duration::from_secs(1),
     max_body_bytes: CAP,
-    user_agent: Some("garuda-toolbox/test"),
 };
 
 fn https() -> Https {

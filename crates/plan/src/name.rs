@@ -1,8 +1,8 @@
 //! Validated names of system objects (packages, units, users, …).
 //!
 //! Every name ends up as an argument of a program that may run as root, so
-//! the rules reject anything a program could read as an option or a shell
-//! could split: a leading `-`, whitespace, separators and quotes.
+//! the rules reject anything a program could read as an option or as more
+//! than one name: a leading `-`, whitespace, separators and quotes.
 
 mod boot;
 mod disk;

@@ -1,9 +1,15 @@
-use super::{OutsideText, is_hidden, plain, plain_up_to, size, visible};
+use super::{OutsideText, Unit, is_hidden, plain, plain_up_to, size, size_parts, visible};
 
 #[test]
 fn small_sizes_stay_in_bytes() {
     assert_eq!(size(0), "0 B");
     assert_eq!(size(1023), "1023 B");
+}
+
+#[test]
+fn a_size_comes_apart_into_its_number_and_its_unit() {
+    assert_eq!(size_parts(1023), ("1023".to_owned(), Unit::Bytes));
+    assert_eq!(size_parts(37 << 20), ("37.0".to_owned(), Unit::MiB));
 }
 
 #[test]
@@ -23,8 +29,34 @@ fn controls_and_escapes_are_hidden() {
 #[test]
 fn invisible_and_reordering_characters_are_hidden() {
     for character in [
-        '\u{202e}', '\u{2066}', '\u{2069}', '\u{200e}', '\u{200f}', '\u{061c}', '\u{200b}',
-        '\u{200c}', '\u{200d}', '\u{2060}', '\u{feff}', '\u{2028}', '\u{2029}',
+        '\u{202e}',
+        '\u{2066}',
+        '\u{2069}',
+        '\u{200e}',
+        '\u{200f}',
+        '\u{061c}',
+        '\u{200b}',
+        '\u{200c}',
+        '\u{200d}',
+        '\u{2060}',
+        '\u{feff}',
+        '\u{2028}',
+        '\u{2029}',
+        '\u{00ad}',
+        '\u{180e}',
+        '\u{2061}',
+        '\u{2064}',
+        '\u{206a}',
+        '\u{206f}',
+        '\u{115f}',
+        '\u{1160}',
+        '\u{3164}',
+        '\u{ffa0}',
+        '\u{fff9}',
+        '\u{fffb}',
+        '\u{e0001}',
+        '\u{e0020}',
+        '\u{e007f}',
     ] {
         assert!(is_hidden(character), "{:04x}", u32::from(character));
     }

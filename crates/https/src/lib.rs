@@ -40,8 +40,6 @@ pub struct Rules {
     pub timeout: Duration,
     /// Past this the body is refused instead of read on.
     pub max_body_bytes: u64,
-    /// `None` sends ureq's own.
-    pub user_agent: Option<&'static str>,
 }
 
 /// Why a request got no answer to read. The words are the HTTP client's,
@@ -210,18 +208,14 @@ fn config(rules: &Rules) -> Config {
         .unversioned_rustls_crypto_provider(Arc::new(rustls::crypto::ring::default_provider()))
         .build();
 
-    let config = Agent::config_builder()
+    Agent::config_builder()
         .https_only(true)
         // A redirect could reach a server the user was not told about.
         .max_redirects(0)
         .timeout_global(Some(rules.timeout))
-        .tls_config(tls);
-
-    match rules.user_agent {
-        Some(agent) => config.user_agent(agent),
-        None => config,
-    }
-    .build()
+        .tls_config(tls)
+        .user_agent(USER_AGENT)
+        .build()
 }
 
 fn with_headers<B>(

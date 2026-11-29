@@ -10,7 +10,7 @@ mod outside;
 mod size;
 
 pub use self::outside::OutsideText;
-pub use self::size::size;
+pub use self::size::{Unit, size, size_parts};
 
 /// Whether `character` must not reach the display, as it would change how
 /// the text around it reads.
@@ -19,13 +19,20 @@ pub fn is_hidden(character: char) -> bool {
         || matches!(
             character,
             '\u{202a}'..='\u{202e}'
-                | '\u{2066}'..='\u{2069}'
+                | '\u{2060}'..='\u{206f}'
                 | '\u{200b}'..='\u{200f}'
                 | '\u{2028}'
                 | '\u{2029}'
-                | '\u{2060}'
                 | '\u{061c}'
                 | '\u{feff}'
+                | '\u{00ad}'
+                | '\u{180e}'
+                | '\u{115f}'
+                | '\u{1160}'
+                | '\u{3164}'
+                | '\u{ffa0}'
+                | '\u{fff9}'..='\u{fffb}'
+                | '\u{e0000}'..='\u{e007f}'
         )
 }
 

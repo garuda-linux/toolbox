@@ -7,7 +7,7 @@ mod tests;
 use std::time::Duration;
 
 use toolbox_https::http::{HeaderMap, StatusCode, header};
-use toolbox_https::{RequestError, Rules, USER_AGENT};
+use toolbox_https::{RequestError, Rules};
 
 use crate::transport::{Answer, Transport, Validators};
 
@@ -43,7 +43,6 @@ impl AurTransport {
                 host: HOST,
                 timeout,
                 max_body_bytes: MAX_GZIPPED_BYTES,
-                user_agent: Some(USER_AGENT),
             }),
         }
     }

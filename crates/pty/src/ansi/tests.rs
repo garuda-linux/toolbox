@@ -39,6 +39,11 @@ fn osc_and_other_escapes_are_stripped() {
         ("\u{1b}7saved\u{1b}8", "saved"),
         ("\u{1b}]0;never ends", ""),
         ("a\u{1b}[", "a"),
+        ("a\u{1b}Ppayload\u{1b}\\b", "ab"),
+        ("a\u{1b}_payload\u{1b}\\b", "ab"),
+        ("a\u{1b}^payload\u{1b}\\b", "ab"),
+        ("a\u{1b}Xpayload\u{1b}\\b", "ab"),
+        ("a\u{1b}Pnever ends", "a"),
     ] {
         assert_eq!(strip_ansi(text), plain, "{text:?}");
     }

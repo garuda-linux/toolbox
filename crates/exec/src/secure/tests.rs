@@ -5,6 +5,7 @@ use std::path::Path;
 use std::{fs, io};
 
 use rustix::io::Errno;
+use toolbox_plan::MAX_CONFIG_BYTES;
 
 use super::{
     Attributes, Unreadable, create_dirs, is_regular, open_dir, read_file, read_regular,
@@ -179,6 +180,26 @@ fn a_missing_file_reads_as_none() {
         Some(&b"text"[..])
     );
     assert_eq!(read_file(&dir, "missing").unwrap(), None);
+}
+
+#[test]
+fn reading_refuses_what_is_no_file_of_a_configuration_s_size() {
+    let root = tempfile::tempdir().unwrap();
+    let file = |name: &str, bytes: usize| fs::write(root.path().join(name), vec![b'x'; bytes]);
+    file("huge", MAX_CONFIG_BYTES + 1).unwrap();
+    file("full", MAX_CONFIG_BYTES).unwrap();
+    fs::create_dir_all(root.path().join("folder")).unwrap();
+    let dir = open_dir(root.path(), Path::new("")).unwrap();
+    let refusal = |name| read_file(&dir, name).unwrap_err().raw_os_error();
+
+    assert_eq!(refusal("huge"), Some(Errno::FBIG.raw_os_error()));
+    assert_eq!(refusal("folder"), Some(Errno::NXIO.raw_os_error()));
+    assert_eq!(
+        read_file(&dir, "full")
+            .unwrap()
+            .map(|content| content.len()),
+        Some(MAX_CONFIG_BYTES)
+    );
 }
 
 #[test]

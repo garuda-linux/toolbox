@@ -10,7 +10,7 @@ mod settings;
 
 use serde::{Deserialize, Serialize};
 
-pub use self::bootctl::bootctl_default;
+pub use self::bootctl::{bootctl_default, default_only};
 pub use self::change::{InvalidLoaderChange, LoaderChange, LoaderKey, LoaderSetting};
 pub use self::entry::{EntryKind, LoaderEntry};
 pub use self::esp::{EspPlace, esp_place};

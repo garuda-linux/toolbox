@@ -5,6 +5,7 @@ use std::fs::{self, File};
 use std::io::{self, Read as _, Seek as _, SeekFrom};
 use std::path::{Path, PathBuf};
 
+use rustix::io::Errno;
 use toolbox_plan::sdboot::{
     ENTRIES_FOLDER, EspPlace, HEADER_BYTES, LOADER_CONF, LoaderEntry, LoaderSettings, MAX_ENTRIES,
     SdBootMenu, UKI_FOLDER, esp_place, sections,
@@ -181,7 +182,13 @@ fn text(path: &Path) -> io::Result<String> {
 fn text_up_to(path: &Path, max: u64) -> io::Result<String> {
     let mut content = Vec::new();
 
-    File::open(path)?.take(max).read_to_end(&mut content)?;
+    File::open(path)?
+        .take(max.saturating_add(1))
+        .read_to_end(&mut content)?;
+
+    if u64::try_from(content.len()).is_ok_and(|read| read > max) {
+        return Err(Errno::FBIG.into());
+    }
 
     String::from_utf8(content)
         .map_err(|_not_text| io::Error::new(io::ErrorKind::InvalidData, SdBootError::NotText))

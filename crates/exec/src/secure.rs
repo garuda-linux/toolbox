@@ -14,6 +14,7 @@ use std::path::{Component, Path, PathBuf};
 use rustix::fs::{AtFlags, FileType, Mode, OFlags, ResolveFlags};
 use rustix::io::Errno;
 use toolbox_fs::{Owner, Permissions, Replace};
+use toolbox_plan::MAX_CONFIG_BYTES;
 
 pub const DIR_FLAGS: OFlags = OFlags::DIRECTORY
     .union(OFlags::RDONLY)
@@ -184,19 +185,17 @@ fn plain_name(name: &str) -> io::Result<()> {
 ///
 /// # Errors
 ///
-/// When `name` is a symlink or cannot be read.
+/// When `name` is no regular file of at most [`MAX_CONFIG_BYTES`] or
+/// cannot be read.
 fn read_file(dir: &OwnedFd, name: &str) -> io::Result<Option<Vec<u8>>> {
-    plain_name(name)?;
-
-    let fd = match rustix::fs::openat(dir, name, READ_FLAGS, Mode::empty()) {
-        Ok(fd) => fd,
-        Err(Errno::NOENT) => return Ok(None),
-        Err(error) => return Err(error.into()),
-    };
-
-    let mut content = Vec::new();
-    File::from(fd).read_to_end(&mut content)?;
-    Ok(Some(content))
+    match read_regular(dir, name, MAX_CONFIG_BYTES) {
+        Ok(file) => Ok(Some(file.content)),
+        Err(Unreadable::Missing) => Ok(None),
+        Err(Unreadable::Link) => Err(Errno::LOOP.into()),
+        Err(Unreadable::NotRegular) => Err(Errno::NXIO.into()),
+        Err(Unreadable::TooLarge) => Err(Errno::FBIG.into()),
+        Err(Unreadable::Failed(error)) => Err(error),
+    }
 }
 
 /// [`read_file`] as UTF-8 text.

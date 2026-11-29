@@ -19,11 +19,13 @@ use std::os::fd::AsFd;
 use std::path::Path;
 use std::process::{Command, ExitCode};
 use std::sync::Arc;
+use std::time::Duration;
 
 use toolbox_exec::{CaptureError, Captured, Environment, Policy, capture, sdboot_menu};
 use toolbox_plan::lines::lossy;
 use toolbox_plan::procedure::PASSWD;
 use toolbox_plan::protocol::{MAX_READ_OUTPUT_BYTES, ProgramAnswer, ReadKind, encode};
+use toolbox_plan::sdboot::default_only;
 use toolbox_plan::{
     Caller, EFI_FIRMWARE, GRUB_CONFIG, GrubMenu, GrubPlatform, SHADOW, ShadowLocks,
 };
@@ -33,6 +35,10 @@ use crate::io::{print_answer, refuse};
 /// Far above any real `/etc/shadow` or `grub.cfg`. A larger file is not
 /// read at all.
 const MAX_FILE_BYTES: u64 = 4 << 20;
+
+/// A bootctl that hangs on a dead ESP mount must not leave a root process
+/// behind that anyone could start.
+const BOOTCTL_DEADLINE: Duration = Duration::from_secs(10);
 
 #[derive(Debug, thiserror::Error)]
 enum ReadError {
@@ -121,8 +127,16 @@ pub fn answer(root: &Path, kind: ReadKind, caller: Option<Caller>) -> io::Result
             })
         }
         ReadKind::SdBootMenu => encode(&sdboot_menu(root)?).map_err(io::Error::other),
-        ReadKind::Dmesg | ReadKind::Journal | ReadKind::SdBootDefault => {
-            encode(&run_program(root, kind)?).map_err(io::Error::other)
+        ReadKind::Dmesg | ReadKind::Journal => encode(&run_program(
+            root,
+            kind,
+            &Policy::tail(MAX_READ_OUTPUT_BYTES),
+        )?)
+        .map_err(io::Error::other),
+        ReadKind::SdBootDefault => {
+            let policy = Policy::tail(MAX_READ_OUTPUT_BYTES).within(BOOTCTL_DEADLINE);
+
+            encode(&default_entry(run_program(root, kind, &policy)?)).map_err(io::Error::other)
         }
     }
 }
@@ -158,7 +172,7 @@ where
 }
 
 /// Nothing of the command comes from the caller.
-fn run_program(root: &Path, kind: ReadKind) -> io::Result<ProgramAnswer> {
+fn run_program(root: &Path, kind: ReadKind, policy: &Policy) -> io::Result<ProgramAnswer> {
     let (program, arguments) = kind
         .program()
         .ok_or_else(|| io::Error::other(ReadError::NoProgram))?;
@@ -171,7 +185,7 @@ fn run_program(root: &Path, kind: ReadKind) -> io::Result<ProgramAnswer> {
         &mut command,
         Environment::Clean,
         kind.environment(),
-        &Policy::tail(MAX_READ_OUTPUT_BYTES),
+        policy,
         &Arc::default(),
     ) {
         Ok(Captured {
@@ -187,13 +201,32 @@ fn run_program(root: &Path, kind: ReadKind) -> io::Result<ProgramAnswer> {
         }),
         Err(CaptureError::Missing) => Ok(ProgramAnswer::Missing),
         Err(CaptureError::Failed(error)) => Err(error),
-        // No cancel and no deadline: this read passes a flag nobody sets
-        // and a policy without a time limit.
+        // No cancel: this read passes a flag nobody sets. Only bootctl has
+        // a deadline.
         Err(CaptureError::Cancelled | CaptureError::TimedOut) => {
             Err(io::Error::other(ReadError::Stopped))
         }
         // A tail policy keeps the end instead.
         Err(CaptureError::TooLarge) => Err(io::Error::other(ReadError::TooMuch)),
+    }
+}
+
+/// What a password-less read hands out of bootctl's answer: the default
+/// entry's id, and nothing bootctl wrote beside it.
+fn default_entry(answer: ProgramAnswer) -> ProgramAnswer {
+    match answer {
+        ProgramAnswer::Ran {
+            output,
+            errors: _,
+            code,
+            truncated,
+        } => ProgramAnswer::Ran {
+            output: default_only(&output),
+            errors: String::new(),
+            code,
+            truncated,
+        },
+        ProgramAnswer::Missing => ProgramAnswer::Missing,
     }
 }
 

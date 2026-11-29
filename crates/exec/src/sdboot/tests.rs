@@ -152,12 +152,25 @@ fn an_esp_far_down_a_long_mount_table_is_found() {
     image(dir.path());
     let table = String::from_utf8(MOUNTINFO.to_vec()).unwrap();
     let (before, from_esp) = table.split_at(table.find("58 43 254:1 / /efi ").unwrap());
-    let long = format!("{}{from_esp}", before.repeat(30));
+    let long = |times| format!("{}{from_esp}", before.repeat(times));
 
-    assert!(long.len() > 64_usize << 10_u32);
-    write(dir.path(), "proc/self/mountinfo", long.as_bytes());
+    assert!(long(30).len() > 64_usize << 10_u32);
+    write(dir.path(), "proc/self/mountinfo", long(30).as_bytes());
 
     assert_eq!(menu(dir.path()).unwrap().entries.len(), 2);
+
+    // Past what is read, the ESP's line is not seen: that is no missing ESP.
+    let past_the_cap = (1_usize << 20_u32) / before.len() + 1;
+    write(
+        dir.path(),
+        "proc/self/mountinfo",
+        long(past_the_cap).as_bytes(),
+    );
+
+    assert_eq!(
+        menu(dir.path()).unwrap_err().raw_os_error(),
+        Some(rustix::io::Errno::FBIG.raw_os_error())
+    );
 }
 
 /// The image's UKI also lies in the entries folder as a `.conf`,

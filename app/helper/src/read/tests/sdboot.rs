@@ -1,4 +1,5 @@
-//! The one program a password-less read runs: bootctl's list.
+//! The one program a password-less read runs: bootctl's list, of which
+//! only the default entry's id is answered.
 
 use toolbox_plan::protocol::{ProgramAnswer, ReadKind};
 
@@ -12,13 +13,16 @@ fn sdboot_default_runs_bootctl_list_as_its_only_program() {
     program(
         dir.path(),
         "usr/bin/bootctl",
-        "read -r line || echo 'no input'; echo \"bootctl $*|$SYSTEMD_COLORS\"",
+        r#"read -r line && exit 3
+[ "$*|$SYSTEMD_COLORS" = "list --json=short|" ] || exit 4
+echo 'a warning' >&2
+echo '[{"id":"garuda.conf","isDefault":true,"options":"root=UUID=1 quiet"},{"id":"other.conf","options":"rw"}]'"#,
     );
 
     assert_eq!(
         ran(dir.path(), ReadKind::SdBootDefault),
         ProgramAnswer::Ran {
-            output: "no input\nbootctl list --json=short|\n".to_owned(),
+            output: r#"[{"id":"garuda.conf","isDefault":true}]"#.to_owned(),
             errors: String::new(),
             code: Some(0_i32),
             truncated: false,

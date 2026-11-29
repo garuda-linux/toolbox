@@ -7,7 +7,7 @@ mod tests;
 use std::net::IpAddr;
 use std::time::Duration;
 
-use toolbox_https::{Https, RequestError, Rules, USER_AGENT};
+use toolbox_https::{Https, RequestError, Rules};
 use toolbox_state::network::{ADDRESS_SERVICE, public_address};
 
 /// A lookup answers a few lines. Whoever clicked waits for it.
@@ -44,7 +44,6 @@ impl KdeGeoIp {
             host: ADDRESS_HOST,
             timeout: ADDRESS_TIMEOUT,
             max_body_bytes: MAX_ADDRESS_BYTES,
-            user_agent: Some(USER_AGENT),
         }))
     }
 }
