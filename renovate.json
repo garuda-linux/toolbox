@@ -52,6 +52,44 @@
     {
       "matchDatasources": ["crate"],
       "minimumReleaseAge": "7 days"
+    },
+    {
+      "description": "What the root helper links is merged by a person",
+      "matchDatasources": ["crate"],
+      "matchPackageNames": [
+        "bitflags",
+        "cfg-if",
+        "close_fds",
+        "equivalent",
+        "errno",
+        "foldhash",
+        "hashbrown",
+        "indexmap",
+        "itoa",
+        "libc",
+        "linux-raw-sys",
+        "log",
+        "memchr",
+        "once_cell",
+        "pin-project-lite",
+        "proc-macro2",
+        "quote",
+        "rustix",
+        "serde",
+        "serde_core",
+        "serde_derive",
+        "serde_json",
+        "signal-hook",
+        "signal-hook-registry",
+        "syn",
+        "thiserror",
+        "thiserror-impl",
+        "tracing",
+        "tracing-core",
+        "unicode-ident",
+        "zmij"
+      ],
+      "automerge": false
     }
   ],
   "reviewersFromCodeOwners": true

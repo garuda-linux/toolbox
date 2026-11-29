@@ -45,6 +45,8 @@ depends=(
   # chroot for Boot repair.
   coreutils
   procps-ng
+  # xdg-open for links.
+  xdg-utils
 )
 makedepends=(
   cargo
@@ -55,6 +57,9 @@ makedepends=(
 )
 optdepends=(
   'paru: AUR packages and their updates'
+  'git: the review of AUR build files'
+  'sudo: the command line without a polkit agent, and the check of sudoers files'
+  'snapper: snapshots before a merge of configuration files, and the Snapper reset'
   'garuda-update: system updates the Garuda way'
   'networkmanager: network settings and connection details'
   'grub: boot options, and boot repair on the live system'
