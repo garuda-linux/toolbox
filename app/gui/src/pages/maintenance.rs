@@ -22,9 +22,10 @@ use toolbox_gui_kit::widgets::{
 use toolbox_system::mirrors::{RankProblem, StartProblem};
 
 use super::header::{TabText, TabbedIds, tabbed_header_reading};
+use super::merges::{self, MergeDialog};
 use super::rows::refusal_banner;
 use super::{PageContext, PageView, plan_running};
-use crate::command::MaintenanceCommand;
+use crate::command::{HomeCommand, MaintenanceCommand};
 use crate::i18n;
 use crate::i18n::Arg;
 use crate::maintenance::{Maintenance, MaintenanceProblem};
@@ -42,6 +43,7 @@ pub struct MaintenancePage {
     tab: Tab,
     confirming: bool,
     asking: Option<repairs::Asked>,
+    merges: Option<MergeDialog>,
 }
 
 impl Tab {
@@ -113,9 +115,16 @@ impl PageView for MaintenancePage {
 
         problem(ui, context);
         match self.tab {
-            Tab::Common => common::show(ui, context, &mut self.asking),
+            Tab::Common => common::show(ui, context, (&mut self.asking, &mut self.merges)),
             Tab::Reset => reset::show(ui, context, &mut self.confirming),
             Tab::Repairs => repairs::show(ui, context, &mut self.asking),
+        }
+
+        if let Some(dialog) = self.merges.as_mut()
+            && merges::show(dialog, ui.ctx(), context)
+        {
+            self.merges = None;
+            context.commands.send(HomeCommand::CloseMerges);
         }
     }
 }

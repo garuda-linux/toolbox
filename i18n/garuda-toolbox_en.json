@@ -6486,6 +6486,10 @@
     "maintenance-open": {
       "string": "Open"
     },
+    "maintenance-open-named": {
+      "string": "Open {name}",
+      "developer_comment": "What a screen reader says for a tool's Open button. $name is the tool."
+    },
     "maintenance-install-open": {
       "string": "Install and Open…"
     },

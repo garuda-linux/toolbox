@@ -4,8 +4,8 @@ use toolbox_core::features::maintenance::{Operation, Tool};
 use toolbox_gui_kit::UiExt as _;
 use toolbox_gui_kit::icons::{self, Icon};
 use toolbox_gui_kit::widgets::{
-    ActionRow, ButtonKind, Tone, card, card_row, loading_label, pill_button, pill_width,
-    run_now_button,
+    ActionRow, ButtonKind, Tone, card, card_row, loading_label, pill_button, pill_button_at_least,
+    pill_width, run_now_button,
 };
 
 use super::repairs::Asked;
@@ -15,9 +15,14 @@ use crate::i18n;
 use crate::i18n::Arg;
 use crate::maintenance::Maintenance;
 use crate::pages::PageContext;
+use crate::pages::merges::{self, MergeDialog};
 use crate::pages::rows::more::{item, more};
 
-pub fn show(ui: &mut Ui, context: &PageContext<'_>, asking: &mut Option<Asked>) {
+pub fn show(
+    ui: &mut Ui,
+    context: &PageContext<'_>,
+    (asking, merges): (&mut Option<Asked>, &mut Option<MergeDialog>),
+) {
     heading(ui, "maintenance-operations");
     let rows = operations(context.changes);
     card(ui, |ui| {
@@ -43,7 +48,11 @@ pub fn show(ui: &mut Ui, context: &PageContext<'_>, asking: &mut Option<Asked>) 
     card(ui, |ui| {
         for (index, tool) in programs.tools.iter().enumerate() {
             card_row(ui, index == 0, |ui| {
-                tool_row(ui, context, (tool, tool_width));
+                if tool.tool == PageTool::Program(Tool::MergePacdiff) {
+                    merge_row(ui, context, (tool, tool_width), merges);
+                } else {
+                    tool_row(ui, context, (tool, tool_width));
+                }
             });
         }
     });
@@ -93,6 +102,46 @@ fn operation_row(
             let run = ui.enabled_ui(!context.busy, |ui| run_now_button(ui, &run, kind));
             if run.inner.clicked() {
                 Asked::Operation(operation.operation).start(context, asking);
+            }
+        });
+}
+
+/// Open shows the app's own merge dialog, which needs no other program.
+/// meld, through Garuda's script in a terminal, stays in the row's menu
+/// while it is installed.
+fn merge_row(
+    ui: &mut Ui,
+    context: &PageContext<'_>,
+    (tool, button_width): (&ToolRow, f32),
+    merges: &mut Option<MergeDialog>,
+) {
+    let ctx = ui.ctx().clone();
+    let id = tool.tool.text_id();
+    let title = i18n::text(&ctx, id);
+    let detail = i18n::text(&ctx, &format!("{id}-detail"));
+    ActionRow::new(tool_icon(tool.tool), &title)
+        .detail(&detail)
+        .show(ui, |ui| {
+            if tool.installed {
+                more(ui, &title, |ui| {
+                    if item(ui, "home-merges-meld", !context.busy) {
+                        context
+                            .commands
+                            .send(MaintenanceCommand::OpenTool(tool.tool));
+                    }
+                });
+            }
+
+            let open = i18n::text(&ctx, "maintenance-open");
+            let name = i18n::text_with(
+                &ctx,
+                "maintenance-open-named",
+                &[("name", Arg::from(&title))],
+            );
+
+            let button = pill_button_at_least(ui, &open, ButtonKind::Soft, button_width);
+            if button.accessible_name(name).clicked() {
+                merges::open(merges, context);
             }
         });
 }

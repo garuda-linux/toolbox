@@ -54,7 +54,7 @@ pub fn arch_steps() -> Vec<Step> {
         },
         Step::Shot("packages-detail"),
         Step::Click {
-            role: Some(Role::Link),
+            role: Some(Role::Button),
             label: "bash",
         },
         Step::wait("Back to pacman"),
@@ -157,7 +157,7 @@ pub fn aur_orders_steps() -> Vec<Step> {
         Step::wait("Build toolbox-sample-git from the AUR?"),
         Step::button("Build and Install"),
         Step::WaitGone("Build toolbox-sample-git from the AUR?"),
-        Step::WaitContaining("toolbox-sample-git has no build order"),
+        Step::WaitContaining("toolbox-sample-git was taken out of the queue"),
         Step::Shot("packages-aur-orders-missing"),
     ]
 }

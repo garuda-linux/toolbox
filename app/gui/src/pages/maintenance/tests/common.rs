@@ -5,7 +5,7 @@ use toolbox_core::features::maintenance::{self, Operation, Task, Tool};
 use toolbox_plan::Toggle;
 
 use super::{open_tab, page, pending, programs, sent, with};
-use crate::command::{Command, MaintenanceCommand};
+use crate::command::{Command, HomeCommand, MaintenanceCommand};
 use crate::maintenance::{Maintenance, MaintenanceProblem};
 use crate::pages::PageView as _;
 use crate::pages::maintenance::{MaintenancePage, Tab};
@@ -78,6 +78,40 @@ fn queue_sits_in_the_rows_menu_and_rests_while_a_plan_runs() {
 
     let queue = harness.get_by_label("Queue Cleanup");
     assert!(queue.accesskit_node().is_disabled());
+}
+
+/// The merge row opens the app's own dialog. meld, which the fixture has,
+/// stays in the row's menu.
+#[test]
+fn merging_opens_the_apps_own_dialog_and_keeps_meld_in_the_menu() {
+    let mut harness = page(with(programs(), Maintenance::default()));
+    harness
+        .get_by_role_and_label(Role::Button, "Open Merge configuration updates")
+        .click();
+    harness.run();
+
+    assert!(
+        harness
+            .query_by_role_and_label(Role::Dialog, "Configuration Files to Merge")
+            .is_some()
+    );
+    assert_eq!(sent(&harness), [Command::from(HomeCommand::ReadMerges)]);
+
+    harness.key_press(egui::Key::Escape);
+    harness.run();
+    harness
+        .get_by_label("More actions for Merge configuration updates")
+        .click();
+    harness.run();
+    harness.get_by_label("Open in meld").click();
+    harness.run();
+
+    assert_eq!(
+        sent(&harness).last(),
+        Some(&Command::from(MaintenanceCommand::OpenTool(
+            PageTool::Program(Tool::MergePacdiff)
+        )))
+    );
 }
 
 #[test]

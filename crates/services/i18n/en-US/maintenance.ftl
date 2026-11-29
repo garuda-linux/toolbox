@@ -36,6 +36,8 @@ maintenance-op-remove-database-lock-queue = Queue Unlock
 maintenance-tools = Tools
 maintenance-tools-detail = Each tool opens in its own window.
 maintenance-open = Open
+# What a screen reader says for a tool's Open button. $name is the tool.
+maintenance-open-named = Open { $name }
 maintenance-install-open = Install and Open…
 # The dot beside the title of a tool that is not installed.
 maintenance-not-installed = Not installed

@@ -1,7 +1,6 @@
 mod dialogs;
 mod hero;
 pub mod logo;
-mod merges;
 mod news;
 mod next;
 mod stats;
@@ -18,6 +17,7 @@ use toolbox_news::News;
 use toolbox_services::home::StatusRead;
 use toolbox_system::{CallError, Facts, Host, Status};
 
+use super::merges::MergeDialog;
 use super::{PageContext, PageView};
 use crate::command::HomeCommand;
 use crate::i18n;
@@ -56,7 +56,7 @@ pub struct HomePage {
     details: bool,
     updates_open: bool,
     asking_to_restart: bool,
-    merges: Option<merges::MergeDialog>,
+    merges: Option<MergeDialog>,
 }
 
 impl HomeFacts<'_> {

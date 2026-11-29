@@ -35,7 +35,7 @@ pub fn show(
     }
 
     if let Some(dialog) = page.merges.as_mut()
-        && super::merges::show(dialog, ctx, context)
+        && crate::pages::merges::show(dialog, ctx, context)
     {
         page.merges = None;
         context.commands.send(HomeCommand::CloseMerges);

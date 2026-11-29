@@ -151,24 +151,23 @@ pub(super) fn merges(
         .detail(&files.join("\n"))
         .show(ui, |ui| {
             ui.horizontal(|ui| {
+                // Menu before button, as on every page.
+                if meld {
+                    more(ui, &title, |ui| {
+                        if item(ui, "home-merges-meld", !context.busy) {
+                            context
+                                .commands
+                                .send(MaintenanceCommand::OpenTool(PageTool::Program(
+                                    Tool::MergePacdiff,
+                                )));
+                        }
+                    });
+                }
+
                 let review = i18n::text(&ctx, "home-merges-review");
                 if pill_button(ui, &review, ButtonKind::Soft).clicked() {
-                    super::super::merges::open(&mut page.merges, context);
+                    crate::pages::merges::open(&mut page.merges, context);
                 }
-
-                if !meld {
-                    return;
-                }
-
-                more(ui, &title, |ui| {
-                    if item(ui, "home-merges-meld", !context.busy) {
-                        context
-                            .commands
-                            .send(MaintenanceCommand::OpenTool(PageTool::Program(
-                                Tool::MergePacdiff,
-                            )));
-                    }
-                });
             });
         });
 }

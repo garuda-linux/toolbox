@@ -20,6 +20,7 @@ pub mod home;
 pub mod kernels;
 pub mod locales;
 pub mod maintenance;
+mod merges;
 pub mod network;
 pub mod packages;
 mod reveal;

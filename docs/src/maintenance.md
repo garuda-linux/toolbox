@@ -59,13 +59,20 @@ installation starts at once. Click it. The installation runs in the
 installation has succeeded.
 For **Refresh Chaotic-AUR mirrors** the ranking starts instead.
 
-| Row                             | Tool                                                         |
-| ------------------------------- | ------------------------------------------------------------ |
-| **Refresh Arch mirrors**        | reflector-simple, to choose the fastest Arch Linux mirrors   |
-| **Refresh Chaotic-AUR mirrors** | rate-mirrors, see below                                      |
-| **Btrfs Assistant**             | Manages snapshots and Btrfs maintenance                      |
-| **Edit repositories**           | pace, to turn package repositories on or off                 |
-| **Merge configuration updates** | Compares and merges `.pacnew` and `.pacsave` files with meld |
+| Row                             | Tool                                                       |
+| ------------------------------- | ---------------------------------------------------------- |
+| **Refresh Arch mirrors**        | reflector-simple, to choose the fastest Arch Linux mirrors |
+| **Refresh Chaotic-AUR mirrors** | rate-mirrors, see below                                    |
+| **Btrfs Assistant**             | Manages snapshots and Btrfs maintenance                    |
+| **Edit repositories**           | pace, to turn package repositories on or off               |
+| **Merge configuration updates** | The app's own merge dialog, see below                      |
+
+**Merge configuration updates** opens no other program. **Open** shows the
+dialog **Configuration Files to Merge**, the same one as on
+[Home](home.md): it compares each `.pacnew` and `.pacsave` file with the
+file in use and queues what you pick. With no such file it says **Nothing
+left to merge.** While meld is installed, the row's **⋮** menu holds **Open
+in meld**, which runs Garuda's merge script in a terminal window.
 
 **Refresh Chaotic-AUR mirrors** ranks the Chaotic-AUR mirrors by speed in
 the background. While it works, the row says **Testing the mirrors. This

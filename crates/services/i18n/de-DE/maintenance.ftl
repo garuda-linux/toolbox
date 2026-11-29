@@ -36,6 +36,7 @@ maintenance-op-remove-database-lock-queue = Entsperren vormerken
 maintenance-tools = Werkzeuge
 maintenance-tools-detail = Jedes Werkzeug öffnet sich in einem eigenen Fenster.
 maintenance-open = Öffnen
+maintenance-open-named = { $name } öffnen
 maintenance-install-open = Installieren und öffnen…
 # The dot beside the title of a tool that is not installed.
 maintenance-not-installed = Nicht installiert

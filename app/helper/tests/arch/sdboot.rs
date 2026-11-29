@@ -1,7 +1,8 @@
 //! The helper's bootctl read as root in the Arch test image. The image has
 //! bootctl but no ESP to list, so bootctl fails or lists nothing. Either way
 //! the answer must be one line the app reads, and no default may be named
-//! without an answer that holds one.
+//! without an answer that holds one. A password-less read hands out
+//! nothing bootctl wrote beside the default's id.
 
 use toolbox_plan::protocol::ProgramAnswer;
 use toolbox_plan::sdboot::bootctl_default;
@@ -31,8 +32,9 @@ fn the_sdboot_default_as_root_is_one_line_the_app_reads() -> TestResult {
             code,
             truncated: _,
         } => {
+            assert_eq!(errors, "", "bootctl's own words left the helper");
             if code != Some(0_i32) {
-                assert!(!errors.is_empty(), "bootctl failed without a word");
+                assert_eq!(listed, "[]");
                 assert_eq!(bootctl_default(&listed), None);
             }
         }
