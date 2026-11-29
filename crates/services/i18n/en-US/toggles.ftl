@@ -25,6 +25,8 @@ toggles-unknown =
        *[other] The state of { $count } entries could not be read, so their switches may show the wrong state.
     }
 toggles-state-unknown = State not known.
+# The tag beside the title of a setting whose switch rests for that reason.
+toggles-state-unknown-tag = State not known
 # $names lists the titles of the entries, joined by commas.
 toggles-needs = Needs { $names }
 toggles-needs-any = Needs one of: { $names }

@@ -8,6 +8,7 @@ use egui::{Frame, Id, Margin, Rect, Response, Role, Shape, Ui, UiBuilder, Widget
 use super::super::card::{divider, mark_raised, paint_hover, row_frame, shows_hover};
 use super::super::focus::item_focus_line;
 use super::super::layout::{SETTLED, moved, remeasured};
+use super::super::press::{Pointer, hover_amount};
 use super::super::roving;
 use super::{ListItem, RowState, memory};
 use crate::{motion, tokens};
@@ -29,6 +30,8 @@ pub struct Place {
     pub toggle: bool,
     pub menu: bool,
     pub selected: bool,
+    /// The list has a selection, whether or not this row is it.
+    pub picks: bool,
     pub keyed: bool,
 }
 
@@ -95,7 +98,7 @@ where
     response.widget_info(|| WidgetInfo::labeled(Role::ListItem, ui.is_enabled(), &name));
 
     focus(ui, &response, place.selected);
-    paint_fill(ui, backdrop, &response, place.selected);
+    paint_fill(ui, backdrop, &response, (place.selected, place.picks));
 
     // The divider above counts, so the rows below are placed past it.
     let height = response.rect.bottom() - start;
@@ -137,10 +140,11 @@ fn centred_frame(ui: &mut Ui, height: f32, place: Place, body: impl FnOnce(&mut 
 }
 
 /// A selected row fills its whole cell with the selection colour, lighter
-/// under the pointer, as Darkly's item view draws a selected item. Other
-/// rows keep the hover fill.
-fn paint_fill(ui: &Ui, backdrop: ShapeIdx, response: &Response, selected: bool) {
-    if !selected {
+/// under the pointer, as Darkly's item view draws a selected item. In a
+/// list with a selection the hover fills the same cell, so the two never
+/// differ in size. Rows of other lists keep the card's inset hover fill.
+fn paint_fill(ui: &Ui, backdrop: ShapeIdx, response: &Response, (selected, picks): (bool, bool)) {
+    if !picks {
         paint_hover(ui, backdrop, response);
         return;
     }
@@ -148,10 +152,15 @@ fn paint_fill(ui: &Ui, backdrop: ShapeIdx, response: &Response, selected: bool) 
     let dragging = ui.ctx().dragged_id().is_some();
     let lit = shows_hover(response.hovered(), response.contains_pointer(), dragging);
     let tokens = tokens::current(ui.ctx());
-    let fill = if lit {
-        tokens.tint_hover
-    } else {
-        tokens.selection
+    let fill = match (selected, lit) {
+        (true, true) => tokens.tint_hover,
+        (true, false) => tokens.selection,
+        (false, _) => {
+            let pointer = if lit { Pointer::Hovered } else { Pointer::Rest };
+            tokens
+                .item_hover
+                .gamma_multiply(hover_amount(ui, response, pointer))
+        }
     };
 
     ui.painter()

@@ -140,6 +140,9 @@ pub struct RowList<'a> {
     heights: RowHeights,
     reveal: Option<&'a str>,
     selected: Option<&'a str>,
+    /// The list has a selection, so its rows fill their whole cell under
+    /// the pointer too.
+    picks: bool,
 }
 
 impl<'a> RowList<'a> {
@@ -152,6 +155,7 @@ impl<'a> RowList<'a> {
             heights,
             reveal: None,
             selected: None,
+            picks: false,
         }
     }
 
@@ -159,6 +163,7 @@ impl<'a> RowList<'a> {
     #[must_use = "the list does nothing until shown"]
     pub const fn selected(mut self, key: Option<&'a str>) -> Self {
         self.selected = key;
+        self.picks = true;
         self
     }
 
@@ -226,6 +231,7 @@ impl<'a> RowList<'a> {
                         toggle: asked && keys.toggle,
                         menu: asked && keys.menu,
                         selected: selected == Some(item.key()),
+                        picks: self.picks,
                         keyed: roving.moved() && index == stop,
                     };
 

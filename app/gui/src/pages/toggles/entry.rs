@@ -62,7 +62,7 @@ pub fn show(
         |ui| {
             ui.horizontal_top(|ui| {
                 let at = picture_slot(ui, true);
-                ui.vertical(|ui| text(ui, row));
+                ui.vertical(|ui| text(ui, row, setting));
 
                 dim_picture(ui, at, !row.changeable, |ui| {
                     if let Some(glyph) = row.glyph {
@@ -119,11 +119,18 @@ pub fn paint_glyph(ui: &Ui, at: Rect, glyph: Icon) {
     paint_icon(ui, at.center(), glyph.for_row());
 }
 
-fn text(ui: &mut Ui, row: &EntryRow) {
+fn text(ui: &mut Ui, row: &EntryRow, setting: Setting) {
     toolbox_gui_kit::widgets::title_line(ui, true, |ui| {
         ui.label(Arc::clone(&row.title_job));
         if let Some((note, tone)) = &row.note {
             queued_tag(ui, note, *tone);
+        }
+
+        // A resting switch needs its reason in sight. A button row keeps
+        // its button, and the page's banner speaks for it.
+        if row.unknown && setting == Setting::Switch {
+            let unknown = i18n::text(ui.ctx(), "toggles-state-unknown-tag");
+            queued_tag(ui, &unknown, Tone::Neutral);
         }
 
         if let Some(status) = &row.status {

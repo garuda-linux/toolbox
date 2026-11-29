@@ -11,7 +11,7 @@ use toolbox_core::Toggle;
 use toolbox_core::features::toggles::shown::{Control, Entry};
 use toolbox_gui_kit::UiExt as _;
 use toolbox_gui_kit::widgets::{
-    ButtonKind, RowState, icon_button_width, pill_button_at_least, pill_width, tristate_switch,
+    ButtonKind, RowState, icon_button_width, pill_button_at_least, pill_width, switch,
 };
 
 use crate::catalogs::CatalogId;
@@ -110,10 +110,13 @@ pub fn press(ui: &mut Ui, shown: Shown<'_>) -> bool {
 pub fn show(ui: &mut Ui, shown: Shown<'_>, state: &RowState) -> bool {
     let response = match shown.control {
         Control::Switch if shown.setting == Setting::Switch => {
-            // An unread state shows as mixed, not as off.
-            let on = (!shown.unknown).then_some(shown.on);
-            ui.enabled_ui(shown.enabled, |ui| tristate_switch(ui, on, shown.title))
-                .inner
+            // An unread state is no state to flip: the switch shows off and
+            // rests, and the row says why.
+            let on = shown.on && !shown.unknown;
+            ui.enabled_ui(shown.enabled && !shown.unknown, |ui| {
+                switch(ui, on, shown.title)
+            })
+            .inner
         }
         Control::Switch | Control::Install | Control::Remove | Control::TakeBack => {
             button(ui, shown)
@@ -135,7 +138,7 @@ pub fn show(ui: &mut Ui, shown: Shown<'_>, state: &RowState) -> bool {
         }
     };
 
-    response.clicked() || (asked && shown.enabled)
+    response.clicked() || (asked && shown.enabled && !shown.unknown)
 }
 
 fn button(ui: &mut Ui, shown: Shown<'_>) -> egui::Response {

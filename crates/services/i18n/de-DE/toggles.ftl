@@ -25,6 +25,7 @@ toggles-unknown =
        *[other] Der Zustand von { $count } Einträgen konnte nicht gelesen werden. Die Schalter zeigen eventuell den falschen Zustand.
     }
 toggles-state-unknown = Zustand unbekannt.
+toggles-state-unknown-tag = Zustand unbekannt
 # $names lists the titles of the entries, joined by commas.
 toggles-needs = Benötigt { $names }
 toggles-needs-any = Benötigt eines davon: { $names }

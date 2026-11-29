@@ -1,4 +1,5 @@
 mod memory;
+mod pick;
 mod rows;
 mod stop;
 

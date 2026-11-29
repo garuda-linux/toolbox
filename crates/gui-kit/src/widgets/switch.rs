@@ -4,7 +4,6 @@
 //! a knob in the field colour. It speaks as a check box, so screen readers
 //! announce its state.
 
-use egui::accesskit::Toggled;
 use egui::{
     Color32, Rect, Response, Role, Sense, Stroke, StrokeKind, Ui, Vec2, WidgetInfo, pos2, vec2,
 };
@@ -30,12 +29,6 @@ const FRAME_CONTRAST: f32 = 0.2;
 
 /// The caller flips `on` on a click.
 pub fn switch(ui: &mut Ui, on: bool, name: &str) -> Response {
-    tristate_switch(ui, Some(on), name)
-}
-
-/// A [`switch`] whose state may not be known yet, `None`: the knob rests
-/// in the middle of a neutral track and screen readers hear "mixed".
-pub fn tristate_switch(ui: &mut Ui, on: Option<bool>, name: &str) -> Response {
     let enabled = ui.is_enabled();
     let sense = if enabled {
         Sense::click()
@@ -44,13 +37,7 @@ pub fn tristate_switch(ui: &mut Ui, on: Option<bool>, name: &str) -> Response {
     };
 
     let (rect, response) = ui.allocate_exact_size(SIZE, sense);
-    if let Some(on) = on {
-        response.widget_info(|| WidgetInfo::selected(Role::CheckBox, enabled, on, name));
-    } else {
-        response.widget_info(|| WidgetInfo::labeled(Role::CheckBox, enabled, name));
-        ui.ctx()
-            .accesskit_node_builder(response.id, |node| node.set_toggled(Toggled::Mixed));
-    }
+    response.widget_info(|| WidgetInfo::selected(Role::CheckBox, enabled, on, name));
 
     if ui.is_rect_visible(rect) {
         paint(ui, &response, on, enabled);
@@ -78,19 +65,17 @@ fn frame(tokens: &Tokens) -> Color32 {
     mix(tokens.field, tokens.text, FRAME_CONTRAST)
 }
 
-fn paint(ui: &Ui, response: &Response, on: Option<bool>, enabled: bool) {
+fn paint(ui: &Ui, response: &Response, on: bool, enabled: bool) {
     let tokens = tokens::current(ui.ctx());
     let rect = response.rect;
 
     // A flip the keyboard asked for jumps, a click slides.
-    if let Some(on) = on
-        && motion::keyboard_marked(ui)
-    {
+    if motion::keyboard_marked(ui) {
         motion::settle(ui.ctx(), response.id, on);
     }
 
-    let place = on.map_or(0.5, |on| ui.ctx().animate_bool_responsive(response.id, on));
-    let checked = on == Some(true);
+    let place = ui.ctx().animate_bool_responsive(response.id, on);
+    let checked = on;
     let lit = enabled && (response.hovered() || focus_from_keyboard(ui, response));
 
     let fade = |color| faded(ui, color, enabled);
@@ -113,10 +98,8 @@ fn paint(ui: &Ui, response: &Response, on: Option<bool>, enabled: bool) {
         StrokeKind::Inside,
     );
 
-    if on.is_some() {
-        let colour = tokens.accent_tint.gamma_multiply(place);
-        painter.rect_filled(highlight, TRACK_RADIUS, fade(colour));
-    }
+    let colour = tokens.accent_tint.gamma_multiply(place);
+    painter.rect_filled(highlight, TRACK_RADIUS, fade(colour));
 
     let (knob, knob_rim) = knob_colours(&tokens, lit);
     let centre = pos2(knob_left + KNOB_RADIUS, rect.center().y);

@@ -1,9 +1,10 @@
 //! A ⋯ button that opens a menu of actions on a row, and the items of
 //! such a menu.
 
+use egui::layers::PaintList;
 use egui::{
-    Align, CornerRadius, Id, Layout, Popup, Rect, Response, Role, Sense, TextStyle, Ui, WidgetInfo,
-    pos2, vec2,
+    Align, CornerRadius, Id, LayerId, Layout, Popup, Rect, Response, Role, Sense, TextStyle, Ui,
+    WidgetInfo, pos2, vec2,
 };
 
 use super::press::Pointer;
@@ -71,12 +72,16 @@ pub(super) fn menu_for(ui: &Ui, button: &Response, open: bool, items: impl FnOnc
 
     // Not justified: an entry stretched to the menu's room would keep the
     // menu as wide as it was, so it could never narrow to its widest entry.
-    let picked = Popup::menu(button)
+    let shown = Popup::menu(button)
         .width(menu_width(ui, key))
         .layout(Layout::top_down(Align::Min))
         .frame(glass.frame())
-        .show(|popup| menu_items(glass, popup, key, items))
-        .is_some_and(|shown| shown.inner);
+        .show(|popup| menu_items(glass, popup, key, items));
+
+    let picked = shown.is_some_and(|shown| {
+        hide_while_unsettled(ui.ctx(), key, shown.response.layer_id);
+        shown.inner
+    });
 
     if picked {
         button.request_focus();
@@ -111,6 +116,28 @@ pub(super) fn menu_items(
     });
 
     shown
+}
+
+/// Paints nothing of the menu under `key` in a pass whose entries took
+/// another width than the menu was laid out for. egui places a menu by the
+/// size it had before, so such a pass shows it at a place it leaves again
+/// in the next one.
+pub(super) fn hide_while_unsettled(ctx: &egui::Context, key: Id, layer: LayerId) {
+    let widest = ctx
+        .data(|data| data.get_temp::<Widest>(widest_id(key)))
+        .unwrap_or_default();
+
+    let settled = widest.this_frame <= 0.0
+        || widest
+            .laid_out
+            .is_none_or(|laid_out| (laid_out - widest.this_frame).abs() <= 0.5);
+
+    if settled {
+        return;
+    }
+
+    ctx.graphics_mut(|graphics| *graphics.entry(layer) = PaintList::default());
+    ctx.request_repaint();
 }
 
 fn widest_id(key: Id) -> Id {

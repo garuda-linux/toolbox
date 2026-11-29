@@ -124,7 +124,9 @@ once. Restart Discord after changing its switch.
 A warning at the top says how many entries it concerns, with **Read
 Again**. The app could not read that part of the system, for example the
 package list on a system without pacman, or a configuration file it may not
-read. You can still queue a change.
+read. The switch of such an entry shows off and cannot be clicked, and
+**State not known** stands beside its title. Click **Read Again** to try the
+read once more.
 
 ## See also
 

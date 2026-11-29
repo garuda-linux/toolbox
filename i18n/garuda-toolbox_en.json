@@ -8879,6 +8879,10 @@
     "toggles-state-unknown": {
       "string": "State not known."
     },
+    "toggles-state-unknown-tag": {
+      "string": "State not known",
+      "developer_comment": "The tag beside the title of a setting whose switch rests for that reason."
+    },
     "toggles-needs": {
       "string": "Needs {names}",
       "developer_comment": "$names lists the titles of the entries, joined by commas."

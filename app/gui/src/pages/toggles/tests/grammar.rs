@@ -2,7 +2,7 @@
 //! installs and removes with a button and a service enables with one. A
 //! state that was not read counts as "?".
 
-use egui::accesskit::Role;
+use egui::accesskit::{Role, Toggled};
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
 use toolbox_core::Toggle;
 use toolbox_core::domains::Packages;
@@ -125,5 +125,36 @@ fn an_unread_section_counts_a_question_mark_and_its_button_says_why() {
     assert_eq!(
         button.accesskit_node().description().as_deref(),
         Some("State not known.")
+    );
+}
+
+/// An unread state is no state: the switch shows off, rests, and the row
+/// says why. No switch stands between on and off.
+#[test]
+fn an_unread_setting_shows_an_off_switch_that_rests_and_says_why() {
+    let page = TogglePage::new(CatalogId::Settings, "page-system-settings", "");
+    let mut harness = unread().harness(Plain(page));
+    harness.run();
+
+    let states: Vec<_> = harness
+        .query_all_by_role(Role::CheckBox)
+        .map(|switch| {
+            let node = switch.accesskit_node();
+            (node.toggled(), node.is_disabled())
+        })
+        .collect();
+
+    assert_ne!(states, []);
+    assert!(
+        states
+            .iter()
+            .all(|state| *state == (Some(Toggled::False), true)),
+        "{states:?}"
+    );
+    assert!(
+        harness
+            .query_all_by_label("State not known")
+            .next()
+            .is_some()
     );
 }

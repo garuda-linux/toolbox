@@ -136,3 +136,35 @@ fn a_menu_opens_at_its_final_place() {
     places.dedup();
     assert_eq!(places.len(), 1, "the item moved: {places:?}");
 }
+
+/// A menu whose entries take another width than the menu was laid out
+/// for moves in the next frame. Such a frame paints nothing of the menu,
+/// so no menu flashes at a place it does not stay at.
+#[test]
+fn a_menu_that_still_changes_its_width_is_not_painted() {
+    let mut harness = harness(600.0, 300.0).build_ui_state(
+        |ui, long: &mut bool| {
+            let text = if *long {
+                "Copy the Name of This Unit"
+            } else {
+                "Copy"
+            };
+
+            menu_button(ui, "More actions", |ui| drop(menu_item(ui, text)));
+        },
+        false,
+    );
+
+    harness.run();
+    harness.get_by_label("More actions").click_accesskit();
+    harness.run();
+    assert!(crate::testing::painted_text(&harness, "Copy").is_some());
+
+    *harness.state_mut() = true;
+    harness.step();
+    let long = "Copy the Name of This Unit";
+    assert!(crate::testing::painted_text(&harness, long).is_none());
+
+    harness.run();
+    assert!(crate::testing::painted_text(&harness, long).is_some());
+}

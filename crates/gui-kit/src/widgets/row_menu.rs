@@ -4,7 +4,7 @@
 
 use egui::{Align, Layout, Popup, PopupAnchor, PopupKind, Pos2, Response, Ui};
 
-use super::menu::{menu_for, menu_glass, menu_items, menu_width};
+use super::menu::{hide_while_unsettled, menu_for, menu_glass, menu_items, menu_width};
 use super::{RowState, icon_button};
 use crate::icons;
 
@@ -74,5 +74,6 @@ fn context_menu(ui: &Ui, row: &RowState, name: &str, items: &mut dyn FnMut(&mut 
     .frame(glass.frame())
     .show(|popup| {
         menu_items(glass, popup, id, items);
-    });
+    })
+    .inspect(|shown| hide_while_unsettled(ctx, id, shown.response.layer_id));
 }
