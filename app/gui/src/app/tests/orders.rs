@@ -5,6 +5,7 @@ use std::collections::BTreeSet;
 use std::sync::{Arc, mpsc};
 
 use egui_kittest::Harness;
+use egui_kittest::kittest::Queryable as _;
 use tokio::runtime::Runtime;
 use toolbox_core::domains::{AurPackages, AurWish, InstalledPackages};
 use toolbox_core::features::packages::aur::{AurNames, toggle};
@@ -193,11 +194,11 @@ fn a_queue_edit_during_the_read_drops_the_apply() {
 }
 
 #[test]
-fn a_missing_order_holds_apply_and_sends_no_plan() {
+fn an_unread_order_holds_apply_and_sends_no_plan() {
     let runtime = Runtime::new().unwrap();
     let orders = Arc::new(FakeAurOrders::new(vec![(
         "no-such-package-toolbox",
-        Ok(MISSING_STDOUT),
+        Err("paru did not run"),
     )]));
 
     let mut harness = app_with(&runtime, orders, queued(&["no-such-package-toolbox"]));
@@ -217,7 +218,35 @@ fn a_missing_order_holds_apply_and_sends_no_plan() {
     let (hold, _notes) = harness.state().holds(&ctx);
     assert_eq!(
         hold.map(|hold| hold.text),
-        Some("Apply waits for a build order. no-such-package-toolbox has no build order: the AUR does not have it.".to_owned())
+        Some("Apply waits for a build order. no-such-package-toolbox has no build order yet: paru could not be asked.".to_owned())
+    );
+}
+
+#[test]
+fn a_build_the_aur_lacks_leaves_the_queue_with_a_message() {
+    let runtime = Runtime::new().unwrap();
+    let orders = Arc::new(FakeAurOrders::new(vec![(
+        "no-such-package-toolbox",
+        Ok(MISSING_STDOUT),
+    )]));
+
+    let mut harness = app_with(&runtime, orders, queued(&["no-such-package-toolbox"]));
+    harness.run();
+
+    until("the build never left the queue", || {
+        harness.step();
+        harness.state().queue.changes().is_empty()
+    });
+    harness.run();
+
+    assert!(!plan_sent(&harness));
+    assert!(
+        harness
+            .query_all_by_label_contains(
+                "no-such-package-toolbox was taken out of the queue: the AUR does not have it."
+            )
+            .next()
+            .is_some()
     );
 }
 

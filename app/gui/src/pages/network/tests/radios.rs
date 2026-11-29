@@ -43,7 +43,7 @@ fn without_any_radio_flight_mode_has_no_switch() {
 
     assert!(
         harness
-            .query_by_role_and_label(Role::CheckBox, "Flight mode")
+            .query_by_role_and_label(Role::CheckBox, "Airplane mode")
             .is_none()
     );
     assert!(harness.query_by_label("No radio to switch off").is_some());

@@ -4,8 +4,8 @@ use toolbox_core::features::maintenance::{Operation, Tool};
 use toolbox_gui_kit::UiExt as _;
 use toolbox_gui_kit::icons::{self, Icon};
 use toolbox_gui_kit::widgets::{
-    ActionRow, ButtonKind, Tone, card, card_row, loading_label, pill_button, pill_button_at_least,
-    pill_width,
+    ActionRow, ButtonKind, Tone, card, card_row, loading_label, pill_button, pill_width,
+    run_now_button,
 };
 
 use super::repairs::Asked;
@@ -15,15 +15,15 @@ use crate::i18n;
 use crate::i18n::Arg;
 use crate::maintenance::Maintenance;
 use crate::pages::PageContext;
+use crate::pages::rows::more::{item, more};
 
 pub fn show(ui: &mut Ui, context: &PageContext<'_>, asking: &mut Option<Asked>) {
     heading(ui, "maintenance-operations");
     let rows = operations(context.changes);
-    let queue_width = queue_width(ui, &rows);
     card(ui, |ui| {
         for (index, operation) in rows.iter().enumerate() {
             card_row(ui, index == 0, |ui| {
-                operation_row(ui, context, (operation, queue_width), asking);
+                operation_row(ui, context, operation, asking);
             });
         }
     });
@@ -52,7 +52,7 @@ pub fn show(ui: &mut Ui, context: &PageContext<'_>, asking: &mut Option<Asked>) 
 fn operation_row(
     ui: &mut Ui,
     context: &PageContext<'_>,
-    (operation, queue_width): (&OperationRow, f32),
+    operation: &OperationRow,
     asking: &mut Option<Asked>,
 ) {
     let ctx = ui.ctx().clone();
@@ -68,25 +68,20 @@ fn operation_row(
         .detail(&detail)
         .queued(&queued)
         .show(ui, |ui| {
-            // Each Queue names its task, so a screen reader tells the rows'
-            // buttons apart.
             let queue = if operation.queued {
                 "maintenance-unqueue"
             } else {
                 operation.operation.queue_id()
             };
 
-            let queue = i18n::text(&ctx, queue);
-            let queue = ui.enabled_ui(!context.busy, |ui| {
-                pill_button_at_least(ui, &queue, ButtonKind::Soft, queue_width)
+            more(ui, &title, |ui| {
+                if item(ui, queue, !context.busy) {
+                    context.commands.send(MaintenanceCommand::Queue {
+                        operation: operation.operation,
+                        on: toolbox_core::Toggle::from_on(!operation.queued),
+                    });
+                }
             });
-
-            if queue.inner.clicked() {
-                context.commands.send(MaintenanceCommand::Queue {
-                    operation: operation.operation,
-                    on: toolbox_core::Toggle::from_on(!operation.queued),
-                });
-            }
 
             let kind = if operation.operation == Operation::UpgradeSystem {
                 ButtonKind::Primary
@@ -94,7 +89,9 @@ fn operation_row(
                 ButtonKind::Soft
             };
 
-            if plan_button_at_least(ui, context, "maintenance-run-now", kind, 0.0) {
+            let run = i18n::text(&ctx, "maintenance-run-now");
+            let run = ui.enabled_ui(!context.busy, |ui| run_now_button(ui, &run, kind));
+            if run.inner.clicked() {
                 Asked::Operation(operation.operation).start(context, asking);
             }
         });
@@ -190,15 +187,6 @@ const fn tool_icon(tool: PageTool) -> Icon {
         PageTool::Program(Tool::EditRepositories) => icons::DOCUMENT_PROPERTIES,
         PageTool::Program(Tool::MergePacdiff) => icons::VCS_DIFF,
     }
-}
-
-/// The widest Queue label of every row, queued or not, so all rows'
-/// Queue buttons share one width and their Run now buttons line up.
-fn queue_width(ui: &Ui, rows: &[OperationRow]) -> f32 {
-    rows.iter()
-        .flat_map(|row| [row.operation.queue_id(), "maintenance-unqueue"])
-        .map(|id| pill_width(ui, &i18n::text(ui.ctx(), id)))
-        .fold(0.0_f32, f32::max)
 }
 
 /// The wider of the Open and the Install and open labels, so the tools' buttons

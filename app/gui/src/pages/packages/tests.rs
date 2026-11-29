@@ -242,7 +242,7 @@ fn a_queued_wish_is_taken_back_from_its_row() {
 
     assert!(harness.query_by_label("Removes with Apply").is_some());
     open_row(&mut harness, "paru");
-    harness.get_by_label("Take Back paru").click();
+    harness.get_by_label("Unqueue paru").click();
     harness.run();
 
     assert_eq!(

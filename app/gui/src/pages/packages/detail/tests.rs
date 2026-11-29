@@ -101,7 +101,7 @@ fn a_dependency_opens_its_package_and_back_walks_the_chain_to_the_list() {
     let mut harness = showing(gimp_details());
 
     harness
-        .get_by_role_and_label(Role::Link, "gegl>=0.4")
+        .get_by_role_and_label(Role::Button, "gegl>=0.4")
         .click();
     harness.run();
     assert_eq!(harness.state().page.open, Some(name("gegl")));
@@ -131,7 +131,7 @@ fn a_name_no_package_answers_to_is_plain_text() {
     assert!(harness.query_by_label("foo-utils>=1").is_some());
     assert!(
         harness
-            .query_by_role_and_label(Role::Link, "foo-utils>=1")
+            .query_by_role_and_label(Role::Button, "foo-utils>=1")
             .is_none()
     );
 }
@@ -164,7 +164,7 @@ fn an_optional_dependency_names_what_it_adds() {
 
     assert!(
         harness
-            .query_by_role_and_label(Role::Link, "gegl")
+            .query_by_role_and_label(Role::Button, "gegl")
             .is_some()
     );
 

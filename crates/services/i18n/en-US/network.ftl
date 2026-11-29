@@ -39,7 +39,7 @@ network-wifi = Wi-Fi
 network-wifi-missing = No Wi-Fi adapter found
 network-bluetooth = Bluetooth
 network-bluetooth-missing = No Bluetooth adapter found
-network-flight = Flight mode
+network-flight = Airplane mode
 network-flight-missing = No radio to switch off
 network-radio-hard = Switched off by a key or switch of the computer
 network-radio-denied = This session is not allowed to switch radios. Log in at the computer itself, or ask an administrator.
@@ -65,7 +65,7 @@ network-service-stopped = Stopped
 network-service-start = Start
 
 network-drivers-search = Search drivers
-network-drivers-search-hint = Search drivers…
+network-drivers-search-hint = Search drivers
 network-drivers-list = Drivers
 network-drivers-state = State
 network-drivers-all = All
@@ -96,7 +96,7 @@ network-driver-unload-question = Every device { $module } runs stops at once. Wh
 network-driver-unload-keep = Keep It Loaded
 network-driver-blacklist = Queue Blacklist
 network-driver-allow = Queue Removal from Blacklist
-network-driver-unqueue = Take Back
+network-driver-unqueue = Unqueue
 # Why a blacklist click was not queued.
 network-refused-other-file = { $name }: another driver settings file (in modprobe.d) blacklists this driver. Garuda Toolbox only changes its own file.
 network-refused-unavailable = The drivers of this system could not be read.
@@ -113,15 +113,18 @@ network-hardware-pci-failed = PCI devices are not listed: lspci failed.
 network-hardware-usb-missing = USB devices are not listed: lsusb is not installed (package usbutils).
 network-hardware-usb-failed = USB devices are not listed: lsusb failed.
 network-hardware-queue-pciutils = Queue pciutils
-network-hardware-unqueue-pciutils = Take Back pciutils
+network-hardware-unqueue-pciutils = Unqueue pciutils
 
 network-tests = Connection Tests
 network-tests-detail = Both tests run with your own rights and show their output in the Console.
 network-host = Host
 network-host-problem = Enter a host name or an IP address, for example garudalinux.org.
 network-pings = Number of pings
-network-timeout = Timeout in seconds
-network-hops = Most hops (for traceroute)
+network-timeout = Timeout
+# What a screen reader says for the field, as it does not hear the painted unit.
+network-timeout-name = Timeout in seconds
+network-timeout-unit = s
+network-hops = Maximum hops (for traceroute)
 network-ping = Run Ping
 network-traceroute = Run Traceroute
 network-traceroute-missing = Traceroute needs the package traceroute, which is not installed.
@@ -136,7 +139,7 @@ network-hotspot-detail = Share this computer's connection with other devices. Th
 network-hotspot-queued-detail = Share this computer's connection with other devices. This needs the package linux-wifi-hotspot, which waits in the queue until you apply it.
 network-hotspot-open = Open Hotspot
 network-hotspot-queue = Queue Hotspot Tool
-network-hotspot-unqueue = Take Back
+network-hotspot-unqueue = Unqueue
 network-hotspot-unknown = The installed packages could not be read, so it is not known whether the hotspot tool is installed. Read again reads them once more.
 # $reason is the system's own words.
 

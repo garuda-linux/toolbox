@@ -1,7 +1,7 @@
 use strum::IntoEnumIterator as _;
 use toolbox_plan::{PlannedAction, RootAction, TargetList, UserAction};
 
-use super::{HelperFailure, asks_review};
+use super::{HelperFailure, StepKind};
 use crate::test_support::package;
 
 #[test]
@@ -30,6 +30,6 @@ fn only_the_review_of_the_aur_build_asks_for_an_answer() {
 
     let refresh = PlannedAction::Root(RootAction::RefreshKeyring);
 
-    assert!(asks_review(&review.commands().join(" ")));
-    assert!(!asks_review(&refresh.commands().join(" ")));
+    assert_eq!(StepKind::of(&review), StepKind::Review);
+    assert_eq!(StepKind::of(&refresh), StepKind::Plain);
 }

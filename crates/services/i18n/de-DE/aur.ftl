@@ -13,3 +13,4 @@ aur-order-unread = { $name } hat noch keine Bau-Reihenfolge: paru konnte nicht g
 aur-order-route = { $name } hat keine Bau-Reihenfolge: Der Bau-Ordner lässt sich nicht nutzen.
 aur-order-missing = { $name } hat keine Bau-Reihenfolge: Das AUR hat das Paket nicht.
 aur-order-not-named = { $name } hat keine Bau-Reihenfolge: paru baut es nicht aus dem AUR.
+aur-dropped = { $name } wurde aus den vorgemerkten Änderungen genommen: Das AUR hat das Paket nicht.

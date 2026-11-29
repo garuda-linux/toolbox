@@ -226,7 +226,7 @@ fn a_fill_gives_the_octopi_build_its_order_and_the_queue_is_ready() {
 }
 
 #[test]
-fn a_missing_answer_keeps_its_build_waiting_and_gives_the_reason() {
+fn a_build_the_aur_lacks_leaves_the_queue_and_gives_the_reason() {
     let mut queue = queued(&["no-such-package-toolbox"]);
     let source = FakeAurOrders::new(vec![("no-such-package-toolbox", Ok(MISSING_STDOUT))]);
     let orders = read_orders(
@@ -244,16 +244,8 @@ fn a_missing_answer_keeps_its_build_waiting_and_gives_the_reason() {
         missing.as_slice(),
         [(name, NoOrder::Missing(_))] if *name == package("no-such-package-toolbox")
     ));
-    assert_eq!(
-        wish(&queue, "no-such-package-toolbox"),
-        Some(AurWish::Waiting)
-    );
-    assert_eq!(
-        queue.ready(),
-        Err(toolbox_core::features::Refusal::OrderWaits {
-            names: vec![package("no-such-package-toolbox")]
-        })
-    );
+    assert_eq!(wish(&queue, "no-such-package-toolbox"), None);
+    assert_eq!(queue.ready(), Ok(()));
 }
 
 #[test]

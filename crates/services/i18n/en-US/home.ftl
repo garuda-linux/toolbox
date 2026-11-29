@@ -1,4 +1,4 @@
-home-hello = Hello, { $user }!
+home-hello = Hello, { $user }
 home-welcome = Welcome to Garuda Linux
 home-subtitle = Maintain and set up your system.
 
@@ -57,7 +57,7 @@ home-merges-none = Nothing left to merge.
 home-merges-files = Files
 home-merges-pair = { $copy } beside { $file }
 home-merges-queued = queued
-home-merges-take-back = Take Back
+home-merges-take-back = Unqueue
 home-merges-unreadable = A file could not be read. Use meld instead.
 home-merges-gone = The file in use is gone. The copy can take its place.
 home-merges-same = The copy is the same as the file in use.

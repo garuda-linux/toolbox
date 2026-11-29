@@ -103,6 +103,12 @@ pub(super) fn inline(
     let removes = queued.changes.iter().any(ChangeView::removes);
     let count = ui.label(count_text(ui, queued));
 
+    // A running plan cannot take another, and its header is full already.
+    if queued.running {
+        state.open = false;
+        return;
+    }
+
     let review = review_button(ui, state);
     let (apply, show) = apply_button(ui, queued.held, commands, removes);
     if show {

@@ -9,7 +9,7 @@ locales-tab-packs = Language Packs
 locales-queued = Changes with Apply
 
 locales-search = Search locales and packs
-locales-search-hint = Search…
+locales-search-hint = Search
 locales-filter-utf8 = UTF-8 Only
 locales-filter-enabled = Enabled Only
 locales-list = Locales

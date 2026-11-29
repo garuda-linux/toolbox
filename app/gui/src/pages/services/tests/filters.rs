@@ -36,7 +36,7 @@ fn seven_chips_count_their_units_and_running_is_picked_at_first() {
         "Enabled 2",
         "Disabled 1",
         "Masked 0",
-        "Dead 1",
+        "Inactive 1",
         "Failed 1",
         "All 3",
     ];
@@ -56,7 +56,7 @@ fn one_chip_is_picked_at_a_time_and_lists_its_units() {
             ["CUPS", "OpenSSH Daemon"],
         ),
         (
-            "Dead 1",
+            "Inactive 1",
             Shown::Dead,
             "CUPS",
             ["Bluetooth", "OpenSSH Daemon"],

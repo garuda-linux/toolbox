@@ -8,7 +8,6 @@ use toolbox_core::features::packages::detail::web_address;
 use toolbox_core::features::packages::{InstallReason, PackageDetails};
 use toolbox_gui_kit::row_cache::{RowCache, Same};
 use toolbox_gui_kit::widgets::{PropertyTexts, property_list, text_link};
-use toolbox_text::size;
 
 use crate::i18n::Arg;
 use crate::packages::Details;
@@ -86,7 +85,10 @@ pub fn facts(ctx: &Context, info: &PackageDetails) -> Vec<Fact> {
         ));
     }
 
-    facts.push(fact("packages-info-size", Value::Plain(size(info.size))));
+    facts.push(fact(
+        "packages-info-size",
+        Value::Plain(i18n::size(ctx, info.size)),
+    ));
 
     let listed = |id: &str, joined: Option<String>| joined.map(|text| fact(id, Value::Plain(text)));
 

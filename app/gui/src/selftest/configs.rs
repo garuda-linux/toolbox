@@ -46,7 +46,7 @@ pub fn steps() -> Vec<Step> {
     steps.extend([
         Step::wait("Sudoers"),
         Step::button("View"),
-        Step::WaitContaining("is no text file"),
+        Step::WaitContaining("is not a text file"),
         Step::Shot("configs-view-refused"),
     ]);
 

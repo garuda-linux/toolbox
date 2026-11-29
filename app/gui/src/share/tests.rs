@@ -136,10 +136,25 @@ fn the_link_menu_comes_after_hide() {
 
     harness.run();
 
-    let hide = harness.get_by_role_and_label(Role::Button, "Hide").rect();
+    let hide = harness
+        .get_by_role_and_label(Role::Button, "Dismiss")
+        .rect();
+
     let menu = harness.get_by_label("More link actions").rect();
     assert!(
         menu.left() > hide.right(),
-        "the menu at {menu:?} is not after Hide at {hide:?}"
+        "the menu at {menu:?} is not after Dismiss at {hide:?}"
     );
+
+    let copy = harness
+        .get_by_role_and_label(Role::Button, "Copy Link")
+        .rect();
+
+    let link = harness
+        .query_all_by_label_contains("https://bin.garudalinux.org/?")
+        .next()
+        .expect("the link is shown")
+        .rect();
+
+    assert!(link.right() <= copy.left(), "{link:?} runs into {copy:?}");
 }

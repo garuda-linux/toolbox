@@ -3,7 +3,7 @@
 
 packages-refresh = Neu einlesen
 packages-search = Pakete suchen
-packages-search-hint = Pakete suchen…
+packages-search-hint = Pakete suchen
 packages-loading = Paketlisten werden gelesen…
 packages-unavailable = Keine Pakete verfügbar. Die Paketdatenbanken von pacman ließen sich nicht lesen.
 packages-failed = Die Paketdatenbanken ließen sich nicht lesen.

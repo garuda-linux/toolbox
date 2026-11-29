@@ -320,53 +320,39 @@ fn buttons(ui: &mut Ui, context: &PageContext<'_>, session: &Session) -> Option<
     let ctx = ui.ctx().clone();
     let text = |id: &str| i18n::text(&ctx, id).into_owned();
     let failed = session.problem().is_some();
-    let (discard, edit_again, compare_again, save) = (
-        text("configs-discard-ask"),
-        text("configs-edit-again"),
-        text("configs-compare-again"),
+    let (save, compare_again, discard, cancel) = (
         text("configs-save"),
+        text("configs-compare-again"),
+        text("configs-discard-ask"),
+        text("configs-review-cancel"),
     );
 
-    let cancel = text("configs-review-cancel");
-    let widths: Vec<f32> = [
-        pill_width_with_icon(ui, &discard),
-        pill_width(ui, &edit_again),
-    ]
-    .into_iter()
-    .chain(failed.then(|| pill_width(ui, &compare_again)))
-    .chain([
-        pill_width_with_icon(ui, &save),
-        pill_width_with_icon(ui, &cancel),
-    ])
-    .collect();
+    let widths: Vec<f32> = std::iter::once(pill_width_with_icon(ui, &save))
+        .chain(failed.then(|| pill_width(ui, &compare_again)))
+        .chain([
+            pill_width_with_icon(ui, &discard),
+            pill_width_with_icon(ui, &cancel),
+        ])
+        .collect();
 
     right_buttons(ui, &widths, |ui| {
         let mut chosen = None;
-        if pill_button_with_icon(ui, &discard, ButtonKind::Soft, icons::EDIT_DELETE).clicked() {
-            discard_question().hold(ui.ctx(), ());
-        }
-
-        let idle = !context.busy;
-        let again = ui
-            .enabled_ui(idle, |ui| pill_button(ui, &edit_again, ButtonKind::Soft))
+        let saved = ui
+            .enabled_ui(!context.busy, |ui| {
+                pill_button_with_icon(ui, &save, ButtonKind::Primary, icons::SYSTEM_RUN)
+            })
             .inner;
 
-        if again.clicked() {
-            chosen = Some(ConfigsCommand::EditAgain);
+        if saved.clicked() {
+            chosen = Some(ConfigsCommand::Apply);
         }
 
         if failed && pill_button(ui, &compare_again, ButtonKind::Soft).clicked() {
             chosen = Some(ConfigsCommand::Reread);
         }
 
-        let saved = ui
-            .enabled_ui(idle, |ui| {
-                pill_button_with_icon(ui, &save, ButtonKind::Primary, icons::DIALOG_OK_APPLY)
-            })
-            .inner;
-
-        if saved.clicked() {
-            chosen = Some(ConfigsCommand::Apply);
+        if pill_button_with_icon(ui, &discard, ButtonKind::Soft, icons::EDIT_DELETE).clicked() {
+            discard_question().hold(ui.ctx(), ());
         }
 
         if pill_button_with_icon(ui, &cancel, ButtonKind::Soft, icons::DIALOG_CANCEL).clicked() {

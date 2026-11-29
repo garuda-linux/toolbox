@@ -3,10 +3,12 @@ console-terminal = Console output
 console-leave-hint = Ctrl+Tab leaves the terminal.
 console-idle-hint = The output of the next apply shows here.
 console-printed-nothing = The changes printed nothing.
-console-cancel = Cancel
+console-cancel = Stop
 console-continue = Continue
 # Above the review buttons, while a build waits for its answer.
-console-review-hint = The build files are shown above. Continue sends y and Enter, so the build goes on. Cancel stops the plan.
+console-review-hint = The build files are shown below. Continue sends y and Enter, so the build goes on. Stop ends the plan.
+# $lines is how many lines the Console keeps while build files are reviewed.
+console-review-cut = The build files are longer than the { $lines } lines the Console keeps, so their start is gone. The plan was stopped and nothing is built.
 console-hide = Hide the Console
 console-resize = Resize the Console
 
@@ -29,7 +31,7 @@ console-status-tested = Test mode: nothing was changed
 console-status-failed = Stopped before all changes were applied
 
 console-busy = Other changes are still being applied. Apply these once they are done.
-console-cancel-waits = The cancel takes effect once the password dialog is answered.
+console-cancel-waits = The run stops once the password dialog is answered.
 console-editing = Save and quit the editor to go on.
 # $reason is the helper's own words, shown as they are.
 console-rejected = The helper refused the changes: { $reason }

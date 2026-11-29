@@ -38,7 +38,7 @@ share-link-actions = More link actions
 share-open-link = Open in Browser
 share-copy-delete-link = Copy Delete Link
 share-delete-now = Delete Now…
-share-hide = Hide
+share-hide = Dismiss
 share-delete-question = { $subject ->
     [report] Delete the Report from the Server?
    *[output] Delete the Output from the Server?

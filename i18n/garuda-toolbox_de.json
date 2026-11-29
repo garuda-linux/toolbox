@@ -4728,7 +4728,7 @@
       "string": "Konfigurationsdateien suchen"
     },
     "configs-search-hint": {
-      "string": "Konfigurationsdateien suchen…"
+      "string": "Konfigurationsdateien suchen"
     },
     "configs-search-detail": {
       "string": "Durchsucht werden Namen, Pfade, Beschreibungen und die Dateien in Verzeichnissen."
@@ -4913,9 +4913,6 @@
     "configs-save": {
       "string": "Speichern"
     },
-    "configs-edit-again": {
-      "string": "Weiter bearbeiten"
-    },
     "configs-compare-again": {
       "string": "Erneut vergleichen"
     },
@@ -4979,7 +4976,7 @@
       "string": "Die Änderungen haben keine Ausgabe erzeugt."
     },
     "console-cancel": {
-      "string": "Abbrechen"
+      "string": "Stoppen"
     },
     "console-hide": {
       "string": "Konsole ausblenden"
@@ -5024,7 +5021,7 @@
       "string": "Es werden noch andere Änderungen übernommen. Die Übernahme danach erneut starten."
     },
     "console-cancel-waits": {
-      "string": "Der Vorgang wird abgebrochen, sobald die Passwortabfrage beantwortet ist."
+      "string": "Der Vorgang wird gestoppt, sobald die Passwortabfrage beantwortet ist."
     },
     "console-rejected": {
       "string": "Das Hilfsprogramm hat die Änderungen abgelehnt: {reason}"
@@ -5244,7 +5241,7 @@
       "string": "Apps suchen"
     },
     "discover-search-hint": {
-      "string": "Apps suchen…"
+      "string": "Apps suchen"
     },
     "discover-sort": {
       "string": "Apps sortieren"
@@ -5336,7 +5333,7 @@
       "string": "Handbuch durchsuchen"
     },
     "guide-search-hint": {
-      "string": "Handbuch durchsuchen…"
+      "string": "Handbuch durchsuchen"
     },
     "guide-outline": {
       "string": "Auf dieser Seite"
@@ -5383,7 +5380,7 @@
   },
   "home": {
     "home-hello": {
-      "string": "Hallo, {user}!"
+      "string": "Hallo, {user}"
     },
     "home-welcome": {
       "string": "Willkommen bei Garuda Linux"
@@ -5948,7 +5945,7 @@
       "string": "Locales und Pakete durchsuchen"
     },
     "locales-search-hint": {
-      "string": "Suchen…"
+      "string": "Suchen"
     },
     "locales-filter-utf8": {
       "string": "Nur UTF-8"
@@ -6558,7 +6555,7 @@
       "string": "Treiber suchen"
     },
     "network-drivers-search-hint": {
-      "string": "Treiber suchen…"
+      "string": "Treiber suchen"
     },
     "network-drivers-list": {
       "string": "Treiber"
@@ -6714,7 +6711,7 @@
       "string": "Anzahl der Pings"
     },
     "network-timeout": {
-      "string": "Zeitlimit in Sekunden"
+      "string": "Zeitlimit"
     },
     "network-hops": {
       "string": "Maximale Hops (für traceroute)"
@@ -6815,7 +6812,7 @@
       "string": "Pakete suchen"
     },
     "packages-search-hint": {
-      "string": "Pakete suchen…"
+      "string": "Pakete suchen"
     },
     "packages-loading": {
       "string": "Paketlisten werden gelesen…"
@@ -7266,7 +7263,7 @@
       "string": "Dienste durchsuchen"
     },
     "services-search-hint": {
-      "string": "Dienste durchsuchen…"
+      "string": "Dienste durchsuchen"
     },
     "services-show-running": {
       "string": "Laufend"
@@ -8207,7 +8204,7 @@
       "string": "Alle"
     },
     "toggles-search-hint": {
-      "string": "Diese Seite durchsuchen…"
+      "string": "Diese Seite durchsuchen"
     },
     "toggles-nothing-matches-detail": {
       "string": "Kein Eintrag dieser Seite enthält „{search}“ im Namen oder in der Beschreibung."
@@ -8391,7 +8388,7 @@
       "string": "Benutzer suchen"
     },
     "users-search-hint": {
-      "string": "Suchen…"
+      "string": "Suchen"
     },
     "users-search-detail": {
       "string": "Durchsucht Benutzernamen, UIDs, vollständige Namen, Home-Verzeichnisse, Shells und Gruppen."
@@ -8739,7 +8736,7 @@
       "string": "Gruppen suchen"
     },
     "users-groups-search-hint": {
-      "string": "Gruppen suchen…"
+      "string": "Gruppen suchen"
     },
     "users-add-note": {
       "string": "Der Benutzer wird sofort angelegt. Dafür wird das eigene Passwort abgefragt."
@@ -8844,7 +8841,7 @@
       "string": "Gruppen suchen"
     },
     "groups-search-hint": {
-      "string": "Suchen…"
+      "string": "Suchen"
     },
     "groups-search-detail": {
       "string": "Durchsucht Gruppennamen, GIDs und Mitglieder."

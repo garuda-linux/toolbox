@@ -23,8 +23,8 @@ setup-review = Review and Apply
 setup-nothing = You picked nothing. Go back to choose apps, or finish without changes.
 setup-finish = Finish
 
-setup-success = Success!
-setup-ready = Your system is set up and ready to go!
+setup-success = Done
+setup-ready = Your system is set up and ready to go.
 # The apply was a dry run.
 setup-ready-tested = Test mode: nothing was installed or changed.
 # Every step found its part already done.

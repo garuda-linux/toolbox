@@ -2,7 +2,7 @@ use std::ffi::OsString;
 use std::sync::{Arc, Barrier};
 use std::thread;
 
-use super::{FALLBACK, available, language_from_env, text_in};
+use super::{FALLBACK, available, decimal_in, language_from_env, size_in, text_in};
 
 fn env(pairs: &[(&str, &str)]) -> impl Fn(&str) -> Option<OsString> {
     let pairs: Vec<(String, String)> = pairs
@@ -16,6 +16,17 @@ fn env(pairs: &[(&str, &str)]) -> impl Fn(&str) -> Option<OsString> {
             .find(|(name, _)| name == key)
             .map(|(_, value)| OsString::from(value))
     }
+}
+
+#[test]
+fn each_language_writes_decimals_and_sizes_its_own_way() {
+    let german = "de-DE".parse().unwrap();
+
+    assert_eq!(decimal_in(&FALLBACK, "0.50"), "0.50");
+    assert_eq!(decimal_in(&german, "0.50"), "0,50");
+    assert_eq!(size_in(&FALLBACK, 37 << 20), "37.0 MiB");
+    assert_eq!(size_in(&german, 37 << 20), "37,0 MiB");
+    assert_eq!(size_in(&german, 1023), "1023 B");
 }
 
 #[test]

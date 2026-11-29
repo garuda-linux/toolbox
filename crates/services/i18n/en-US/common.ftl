@@ -74,3 +74,13 @@ missing-catalog-copy = Copy { $label }
 missing-catalog-copied = Copied to the clipboard.
 # Shown after Quit was confirmed during a run, until the canceled run ends and the window closes.
 close-stopping-title = Stopping the Run
+
+# The mark between a number and its decimals.
+number-decimal-mark = .
+# A size. $value is the number, already with the decimal mark.
+size-b = { $value } B
+size-kib = { $value } KiB
+size-mib = { $value } MiB
+size-gib = { $value } GiB
+size-tib = { $value } TiB
+size-pib = { $value } PiB

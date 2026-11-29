@@ -9,7 +9,7 @@ users-cancel = Cancel
 users-list-separator = {", "}
 
 users-search = Search users
-users-search-hint = Search…
+users-search-hint = Search
 users-search-detail = The search looks at user names, user IDs, full names, home folders, shells and groups.
 users-add = Add User…
 users-regular-only = Regular Users Only
@@ -141,7 +141,7 @@ users-admin = Administrator
 users-admin-detail = May install software and change the system, after entering their own password. This puts the user into the group { $group }.
 users-other-groups = Other groups beside the user's own one
 users-groups-search = Search groups
-users-groups-search-hint = Search groups…
+users-groups-search-hint = Search groups
 users-add-note = The user is created right away. This asks for your own password.
 users-add-confirm = Add User Now
 users-add-more = More Options
@@ -182,7 +182,7 @@ users-remove-delete-home = Also delete the home folder
 users-remove-confirm = Queue Removal
 
 groups-search = Search groups
-groups-search-hint = Search…
+groups-search-hint = Search
 groups-search-detail = The search looks at group names, group IDs and members.
 groups-add = Add Group…
 groups-sort = Sort groups

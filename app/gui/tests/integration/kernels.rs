@@ -202,9 +202,9 @@ fn a_click_queues_a_kernel_with_its_headers_and_takes_it_back() {
     assert!(queued_shown(&harness));
 
     // The Changes band covers the page's foot, where the row lies.
-    button(&harness, "Take Back linux-zen").scroll_to_me();
+    button(&harness, "Unqueue linux-zen").scroll_to_me();
     harness.run();
-    button(&harness, "Take Back linux-zen").click();
+    button(&harness, "Unqueue linux-zen").click();
     harness.run();
     assert!(harness.query_by_label("Installs with Apply").is_none());
 }

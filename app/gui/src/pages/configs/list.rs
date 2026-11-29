@@ -242,19 +242,9 @@ fn controls(
 ) {
     let ctx = ui.ctx().clone();
     let text = |id: &str| i18n::text(&ctx, id).into_owned();
-    let clicked = if row.kind == RowKind::Folder {
-        let id = if row.expanded {
-            "configs-hide-files"
-        } else {
-            "configs-show-files"
-        };
 
-        pill_button(ui, &text(id), ButtonKind::Soft).clicked()
-    } else {
-        action(ui, context, row)
-    };
-
-    // Files of the user can also open in the desktop's app.
+    // Files of the user can also open in the desktop's app. The menu
+    // comes before the button, as on every page.
     let in_app = !row.admin && row.kind != RowKind::Folder;
     if in_app || !row.url.is_empty() {
         more(ui, name, |ui| {
@@ -267,6 +257,18 @@ fn controls(
             }
         });
     }
+
+    let clicked = if row.kind == RowKind::Folder {
+        let id = if row.expanded {
+            "configs-hide-files"
+        } else {
+            "configs-show-files"
+        };
+
+        pill_button(ui, &text(id), ButtonKind::Soft).clicked()
+    } else {
+        action(ui, context, row)
+    };
 
     if !(clicked || activated) {
         return;
@@ -281,7 +283,7 @@ fn controls(
 
             return;
         }
-        (_, Some(Action::Edit)) if editable(context) => ConfigsCommand::Edit(key),
+        (_, Some(Action::Edit)) if editable(context, &key) => ConfigsCommand::Edit(key),
         (_, Some(Action::View)) => ConfigsCommand::View(key),
         _ => return,
     };
@@ -291,7 +293,7 @@ fn controls(
 
 fn action(ui: &mut Ui, context: &PageContext<'_>, row: &Row) -> bool {
     let (id, enabled) = match row.action {
-        Some(Action::Edit) => ("configs-edit", editable(context)),
+        Some(Action::Edit) => ("configs-edit", editable(context, &row.key)),
         Some(Action::View) => ("configs-view", true),
         None => return false,
     };
@@ -302,9 +304,9 @@ fn action(ui: &mut Ui, context: &PageContext<'_>, row: &Row) -> bool {
         .clicked()
 }
 
-/// One file is edited at a time, and not while another plan runs.
-fn editable(context: &PageContext<'_>) -> bool {
-    context.service::<Configs>().session().phase().is_free() && !context.busy
+/// Not while another plan runs.
+fn editable(context: &PageContext<'_>, key: &str) -> bool {
+    context.service::<Configs>().editable(key) && !context.busy
 }
 
 fn hover(ctx: &egui::Context, row: &Row) -> String {

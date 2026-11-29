@@ -81,7 +81,7 @@ fn without_garuda_update_its_repairs_show_but_rest() {
     let mut harness = page(with(programs, Maintenance::default()));
     open_tab(&mut harness, "Repairs");
 
-    assert!(harness.query_by_label("Reset Audio").is_some());
+    assert!(harness.query_by_label("Reset audio").is_some());
     assert_eq!(
         disabled(&harness, "Run"),
         [false, false, true, true, true, true, true, true]
@@ -105,7 +105,7 @@ fn a_greyed_repair_greys_its_whole_row() {
     open_tab(&mut harness, "Repairs");
 
     assert_eq!(disabled(&harness, "System health check"), [false]);
-    assert_eq!(disabled(&harness, "Reset Audio"), [true]);
+    assert_eq!(disabled(&harness, "Reset audio"), [true]);
     assert!(
         disabled(&harness, "Needs garuda-update")
             .iter()

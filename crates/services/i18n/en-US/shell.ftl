@@ -1,8 +1,9 @@
 
 sidebar-collapse = Collapse sidebar
 sidebar-expand = Expand sidebar
+sidebar-menu = Menu
 sidebar-search = Search
-sidebar-search-hint = Search everything
+sidebar-search-hint = Search
 
 console-title = Console
 console-idle = No changes are being applied
@@ -28,6 +29,7 @@ command-review-changes = Review Changes
 command-quit = Quit
 command-focus-search = Search This Page
 command-help = Help for This Page
+command-report-bug = Report Bug…
 command-clear-changes = Remove All Changes
 command-zoom-in = Zoom In
 command-zoom-out = Zoom Out
@@ -41,6 +43,7 @@ command-clear-changes-tooltip = Remove every queued change. This cannot be undon
 command-quit-tooltip = Close Garuda Toolbox. Queued changes are kept
 command-focus-search-tooltip = Put the cursor into the search of the open page
 command-help-tooltip = Open the user guide on the page about the open one
+command-report-bug-tooltip = Open the issue tracker of Garuda Toolbox in the browser
 command-zoom-in-tooltip = Show everything in the window larger, up to 150 %
 command-zoom-out-tooltip = Show everything in the window smaller, down to 80 %
 command-zoom-reset-tooltip = Show everything in the window at its normal size again
@@ -50,7 +53,12 @@ command-zoom-reset-tooltip = Show everything in the window at its normal size ag
 appmenu-file = File
 appmenu-view = View
 appmenu-go = Go
+appmenu-settings = Settings
 appmenu-help = Help
+# Opens the Settings page, as Configure does in other KDE apps.
+appmenu-configure = Configure Garuda Toolbox…
+appmenu-handbook = Garuda Toolbox Handbook
+appmenu-about = About Garuda Toolbox
 # Opens the list of queued changes, where they are applied. A dialog
 # follows, hence the dots.
 appmenu-review-and-apply = Review and Apply…

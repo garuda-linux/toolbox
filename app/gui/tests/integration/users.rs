@@ -294,7 +294,7 @@ fn the_search_hint_fits_the_header_field_in_english_and_german() {
     // The glyph, its gap and the padding on both sides of the field.
     const CHROME: f32 = 40.0;
 
-    for (language, hint) in [("en-US", "Search…"), ("de-DE", "Suchen…")] {
+    for (language, hint) in [("en-US", "Search"), ("de-DE", "Suchen")] {
         let mut fixture = users();
         let harness = fixture.harness();
         let language = language.parse().expect("a language");

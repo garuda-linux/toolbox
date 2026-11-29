@@ -9,7 +9,8 @@ use egui_kittest::kittest::Queryable as _;
 use egui_kittest::{Harness, SnapshotResults};
 use tokio::runtime::Runtime;
 use tokio::sync::watch;
-use toolbox_gui::apply::{ApplyHandle, PlanId, Report};
+use toolbox_core::features::console::StepKind;
+use toolbox_gui::apply::{ApplyHandle, Listed, PlanId, Report};
 use toolbox_gui::desktop::DesktopLook;
 use toolbox_gui::queue::Queue;
 use toolbox_gui::waking::{Wake, Waking};
@@ -17,7 +18,7 @@ use toolbox_gui::{App, Setup};
 use toolbox_plan::StepId;
 use toolbox_plan::protocol::Event;
 use toolbox_state::aur::{AurRoute, RouteKind};
-use toolbox_state::testing::aur::order::{MISSING_STDOUT, OCTOPI_GIT_STDOUT};
+use toolbox_state::testing::aur::order::OCTOPI_GIT_STDOUT;
 use toolbox_system::testing::aur_orders::FakeAurOrders;
 
 use super::build_order::{queued_build, with_orders_in};
@@ -89,7 +90,11 @@ pub fn console_review_on(
 
     reports.send(Report::PlanStarted {
         plan: PlanId::new(1),
-        steps: vec![(StepId::new(1), vec![REVIEW.to_owned()])],
+        steps: vec![Listed {
+            id: StepId::new(1),
+            commands: vec![REVIEW.to_owned()],
+            kind: StepKind::Review,
+        }],
     });
     reports.send(Report::Step(Event::Started {
         step: StepId::new(1),
@@ -118,7 +123,7 @@ fn the_hold_names_the_build_and_offers_read_again() {
     for (theme, suffix) in THEMES {
         let orders = Arc::new(FakeAurOrders::new(vec![(
             "no-such-package-toolbox",
-            Ok(MISSING_STDOUT),
+            Err("paru did not run"),
         )]));
 
         let mut harness = with_orders_in(
@@ -133,7 +138,7 @@ fn the_hold_names_the_build_and_offers_read_again() {
         review(&mut harness);
         step_until(&mut harness, "the reason", |harness| {
             harness
-                .query_all_by_label_contains("has no build order: the AUR does not have it.")
+                .query_all_by_label_contains("has no build order yet: paru could not be asked.")
                 .next()
                 .is_some()
         });

@@ -1,6 +1,7 @@
 mod aur_upgrade;
 mod dismiss;
 mod looked_at;
+mod menu;
 mod orders;
 mod orders_failed;
 mod review;

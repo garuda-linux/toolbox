@@ -48,6 +48,22 @@ fn the_scrollback_is_bounded() {
     let terminal = fed(10, 3, &numbered_lines(0..SCROLLBACK_LINES + 50));
 
     assert_eq!(terminal.history_len(), SCROLLBACK_LINES);
+    assert!(terminal.history_is_full());
+}
+
+#[test]
+fn a_longer_scrollback_keeps_what_the_usual_one_would_drop() {
+    let mut terminal = fed(10, 3, &numbered_lines(0..10));
+    let more = SCROLLBACK_LINES + 50;
+
+    terminal.keep_history(more + 10);
+    terminal.feed(&numbered_lines(10..more));
+
+    assert!(terminal.to_plain_text().starts_with("line0\n"));
+    assert!(!terminal.history_is_full());
+
+    terminal.feed(&numbered_lines(0..20));
+    assert!(terminal.history_is_full());
 }
 
 #[test]

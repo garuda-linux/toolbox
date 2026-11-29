@@ -16,7 +16,7 @@ fn the_packages_show_first_and_the_libraries_behind_a_button() {
 
     assert!(
         harness
-            .query_by_role_and_label(Role::Link, "gegl>=0.4")
+            .query_by_role_and_label(Role::Button, "gegl>=0.4")
             .is_some()
     );
     assert!(harness.query_by_label("libasound.so=2-64").is_none());

@@ -3,7 +3,7 @@ services-system = System
 services-user = User
 services-scope = Services to show
 services-search = Search services
-services-search-hint = Search services…
+services-search-hint = Search services
 # Chips: one is picked, each shows what it names.
 services-show-running = Running
 services-show-enabled = Enabled
@@ -12,7 +12,7 @@ services-show-disabled = Disabled
 # Units that cannot start at all.
 services-show-masked = Masked
 # Units that are stopped and did not fail, systemd's "inactive (dead)".
-services-show-dead = Dead
+services-show-dead = Inactive
 services-show-failed = Failed
 services-show-all = All
 services-refresh = Read Again

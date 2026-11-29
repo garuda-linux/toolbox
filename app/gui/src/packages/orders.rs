@@ -100,6 +100,11 @@ impl Packages {
         }
     }
 
+    /// The builds the last read took out of the queue, once.
+    pub fn take_dropped_builds(&mut self) -> Vec<PackageName> {
+        self.orders.take_dropped()
+    }
+
     /// Why each queued build waits for its order, from the last read.
     pub fn order_missing(&self) -> &[(PackageName, NoOrder)] {
         self.orders.missing()

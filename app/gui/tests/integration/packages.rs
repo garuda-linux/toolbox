@@ -192,7 +192,7 @@ fn a_removal_names_what_goes_along_and_waits_in_the_queue() {
         .get_by_role_and_label(Role::Button, "Remove")
         .click();
     harness.run();
-    assert!(harness.query_by_label("Take Back gimp").is_some());
+    assert!(harness.query_by_label("Unqueue gimp").is_some());
     assert!(queued_shown(harness));
 }
 
@@ -229,13 +229,13 @@ fn a_dependency_opens_its_own_page_and_back_returns_to_the_first() {
     let harness = fixture.harness();
     open_package(harness, "gimp", "https://www.gimp.org/");
 
-    harness.get_by_role_and_label(Role::Link, "gegl").click();
+    harness.get_by_role_and_label(Role::Button, "gegl").click();
     step_until(harness, "gegl's details", |harness| {
         harness.query_by_label("https://www.gegl.org/").is_some()
     });
     assert!(
         harness
-            .query_by_role_and_label(Role::Link, "gimp")
+            .query_by_role_and_label(Role::Button, "gimp")
             .is_some()
     );
 

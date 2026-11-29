@@ -47,7 +47,6 @@ impl Configs {
                 None
             }
             ConfigsCommand::Apply => self.apply(),
-            ConfigsCommand::EditAgain => self.edit_again(),
             ConfigsCommand::Reread => self.reread(),
             ConfigsCommand::Discard => self.discard(),
             ConfigsCommand::Dismiss => {

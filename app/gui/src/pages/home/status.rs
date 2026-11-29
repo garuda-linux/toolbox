@@ -11,7 +11,7 @@ use toolbox_gui_kit::fonts::{SECTION, SMALL, Weight};
 use toolbox_gui_kit::icons::Icon;
 use toolbox_gui_kit::widgets::{
     ActionRow, ButtonKind, Tone, banner, card, card_row, icon_button_width, loading_indicator,
-    pill_button, refresh_button_busy, rich, split_row,
+    refresh_button_busy, rich, run_now_button, split_row,
 };
 use toolbox_gui_kit::{Loadable, UiExt as _, tokens};
 use toolbox_services::home::{Check, Overview, Row};
@@ -201,7 +201,7 @@ fn failures(page: &mut HomePage, ui: &mut Ui, context: &PageContext<'_>, overvie
 fn run_button(ui: &mut Ui, context: &PageContext<'_>, id: &str, run: RunNow, kind: ButtonKind) {
     let text = i18n::text(ui.ctx(), id);
     let pressed = ui
-        .enabled_ui(!context.busy, |ui| pill_button(ui, &text, kind))
+        .enabled_ui(!context.busy, |ui| run_now_button(ui, &text, kind))
         .inner;
 
     if pressed.clicked() {

@@ -86,7 +86,7 @@ impl Show {
             Report::PlanStarted { plan: _, steps } => {
                 self.steps = steps
                     .iter()
-                    .map(|(id, lines)| (*id, lines.join(" ")))
+                    .map(|listed| (listed.id, listed.commands.join(" ")))
                     .collect();
                 self.started = Some((self.clock)());
                 String::new()

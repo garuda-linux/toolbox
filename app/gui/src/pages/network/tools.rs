@@ -8,7 +8,8 @@ use toolbox_core::features::network::{
 use toolbox_gui_kit::UiExt as _;
 use toolbox_gui_kit::fonts::{SMALL, Weight};
 use toolbox_gui_kit::widgets::{
-    ButtonKind, SectionHeading, Tone, banner, card, number_field, pill_button, rich, text_field,
+    ButtonKind, SectionHeading, Tone, banner, card, number_field, number_field_with_unit,
+    pill_button, rich, run_now_button, text_field,
 };
 use toolbox_plan::{
     DEFAULT_HOPS, DEFAULT_PING_TIMEOUT, DEFAULT_PINGS, DEFAULT_TEST_HOST, HopLimit, HostName,
@@ -159,9 +160,13 @@ impl Form {
             });
 
             number(ui, &text("network-pings"), &mut self.pings, PingCount::MAX);
-            number(
+            seconds(
                 ui,
-                &text("network-timeout"),
+                [
+                    &text("network-timeout"),
+                    &text("network-timeout-name"),
+                    &text("network-timeout-unit"),
+                ],
                 &mut self.timeout,
                 PingTimeout::MAX,
             );
@@ -211,14 +216,14 @@ fn buttons(ui: &mut Ui, ready: bool, missing: bool) -> (bool, bool) {
     ui.horizontal(|ui| {
         let ping = ui
             .enabled_ui(ready, |ui| {
-                pill_button(ui, &text("network-ping"), ButtonKind::Soft)
+                run_now_button(ui, &text("network-ping"), ButtonKind::Soft)
             })
             .inner
             .clicked();
 
         let trace = ui
             .enabled_ui(ready && !missing, |ui| {
-                pill_button(ui, &text("network-traceroute"), ButtonKind::Soft)
+                run_now_button(ui, &text("network-traceroute"), ButtonKind::Soft)
             })
             .inner
             .clicked();
@@ -241,6 +246,22 @@ fn number(ui: &mut Ui, title: &str, value: &mut u32, max: u32) {
     row(ui, false, &words, NUMBER_WIDTH, |ui| {
         // One width for every number, whatever its digits.
         number_field(ui, value, 1..=max, NUMBER_FIELD_WIDTH, (title, title));
+    });
+}
+
+/// A whole number from 1 to `max` with its unit in the field. A screen
+/// reader hears `name`, which says the unit.
+fn seconds(ui: &mut Ui, [title, name, unit]: [&str; 3], value: &mut u32, max: u32) {
+    let words = Words {
+        current: None,
+        title,
+        description: "",
+        note: None,
+        queued: None,
+    };
+
+    row(ui, false, &words, NUMBER_WIDTH, |ui| {
+        number_field_with_unit(ui, value, 1..=max, NUMBER_FIELD_WIDTH, (title, name, unit));
     });
 }
 

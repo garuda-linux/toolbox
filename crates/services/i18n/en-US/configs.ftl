@@ -2,7 +2,7 @@
 page-configs-subtitle = Well-known configuration files of the system and your apps.
 configs-refresh = Read Again
 configs-search = Search config files
-configs-search-hint = Search config files…
+configs-search-hint = Search config files
 configs-search-detail = The search looks at names, paths, descriptions and the files of folders.
 configs-reading = Looking for config files…
 configs-unreadable = The list of config files could not be read
@@ -40,7 +40,7 @@ configs-problem-dangling = { $path } is a link that leads to no file, so there i
 configs-problem-outside = { $path } is a link out of the system's config folders, to a file of a package or a generated one. Such files are not edited here.
 configs-problem-not-regular = { $path } is not a regular file.
 configs-problem-too-large = { $path } is larger than 1 MiB, which is too large to edit here.
-configs-problem-not-text = { $path } is no text file, so it cannot be edited here.
+configs-problem-not-text = { $path } is not a text file, so it cannot be edited here.
 configs-problem-no-editor = No terminal editor is installed. Install micro, nano or vi and try again.
 configs-problem-busy = Another task runs in the Console. Try again when it has finished.
 configs-problem-editor-failed = The editor ended with an error and { $path } was not changed.
@@ -60,7 +60,7 @@ configs-problem-read-failed = { $path } could not be read.
 configs-problem-no-home = { $path } was not read, because this account has no home folder.
 configs-problem-cancelled = Reading { $path } was canceled.
 configs-view-too-large = { $path } is larger than 1 MiB, which is too large to show here.
-configs-view-not-text = { $path } is no text file, so it cannot be shown here.
+configs-view-not-text = { $path } is not a text file, so it cannot be shown here.
 configs-view-busy = Another file is still being read. Try again when it is shown.
 
 # $editor names the editor, $backup where the previous version is kept.
@@ -84,7 +84,6 @@ configs-review-write-failed = { $path } was not written. The Console shows why. 
 configs-review-diff = The changes: added lines start with a plus sign, removed lines with a minus sign
 configs-save = Save
 configs-review-cancel = Cancel
-configs-edit-again = Edit Again
 configs-compare-again = Compare Again
 configs-discard = Discard
 configs-discard-ask = Discard…

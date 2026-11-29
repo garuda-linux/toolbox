@@ -2,7 +2,7 @@
 page-configs-subtitle = Bekannte Konfigurationsdateien des Systems und der installierten Apps.
 configs-refresh = Neu einlesen
 configs-search = Konfigurationsdateien suchen
-configs-search-hint = Konfigurationsdateien suchen…
+configs-search-hint = Konfigurationsdateien suchen
 configs-search-detail = Durchsucht werden Namen, Pfade, Beschreibungen und die Dateien in Verzeichnissen.
 configs-reading = Konfigurationsdateien werden gesucht…
 configs-unreadable = Die Liste der Konfigurationsdateien konnte nicht gelesen werden
@@ -84,7 +84,6 @@ configs-review-write-failed = { $path } wurde nicht geschrieben. Den Grund zeigt
 configs-review-diff = Die Änderungen: hinzugefügte Zeilen beginnen mit einem Pluszeichen, entfernte mit einem Minuszeichen
 configs-save = Speichern
 configs-review-cancel = Abbrechen
-configs-edit-again = Weiter bearbeiten
 configs-compare-again = Erneut vergleichen
 configs-discard = Verwerfen
 configs-discard-ask = Verwerfen…

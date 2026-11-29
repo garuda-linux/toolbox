@@ -31,6 +31,7 @@ fn command_look(command: UiCommand) -> (Section, Look) {
         UiCommand::ZoomIn => icons::ZOOM_IN,
         UiCommand::ZoomOut => icons::ZOOM_OUT,
         UiCommand::ZoomReset => icons::ZOOM_ORIGINAL,
+        UiCommand::ReportBug => icons::INTERNET_WEB_BROWSER,
         UiCommand::Quit => icons::WINDOW_CLOSE,
     };
 

@@ -153,6 +153,11 @@ const fn is_review(step: &Staged) -> bool {
     )
 }
 
+/// Takes the queued build of `package` out of the queue.
+pub fn drop_build(changes: &mut ChangeSet, package: &PackageName) {
+    changes.remove::<AurPackages>(package);
+}
+
 /// The queued packages whose build order is not read yet. A plan holds
 /// back until they are read or taken out of the queue.
 pub fn waiting_orders(changes: &ChangeSet) -> Vec<PackageName> {

@@ -3,10 +3,11 @@ console-terminal = Konsolenausgabe
 console-leave-hint = Strg+Tab verlässt das Terminal.
 console-idle-hint = Die Ausgabe der nächsten Übernahme erscheint hier.
 console-printed-nothing = Die Änderungen haben keine Ausgabe erzeugt.
-console-cancel = Abbrechen
+console-cancel = Stoppen
 console-continue = Weiter
 # Über den Prüf-Knöpfen, während ein Bau auf seine Antwort wartet.
-console-review-hint = Die Build-Dateien stehen oben. Weiter sendet y und Enter, dann geht der Bau weiter. Abbrechen stoppt den Plan.
+console-review-hint = Die Build-Dateien stehen unten. Weiter sendet y und Enter, dann geht der Bau weiter. Stoppen beendet den Plan.
+console-review-cut = Die Build-Dateien sind länger als die { $lines } Zeilen, die die Konsole behält, ihr Anfang ist daher weg. Der Plan wurde gestoppt, es wird nichts gebaut.
 console-hide = Konsole ausblenden
 console-resize = Höhe der Konsole ändern
 
@@ -29,7 +30,7 @@ console-status-tested = Testmodus: Es wurde nichts geändert
 console-status-failed = Abgebrochen, bevor alle Änderungen übernommen waren
 
 console-busy = Es werden noch andere Änderungen übernommen. Die Übernahme danach erneut starten.
-console-cancel-waits = Der Vorgang wird abgebrochen, sobald die Passwortabfrage beantwortet ist.
+console-cancel-waits = Der Vorgang wird gestoppt, sobald die Passwortabfrage beantwortet ist.
 console-editing = Zum Fortfahren die Datei im Editor speichern und den Editor beenden.
 # $reason is the helper's own words, shown as they are.
 console-rejected = Das Hilfsprogramm hat die Änderungen abgelehnt: { $reason }

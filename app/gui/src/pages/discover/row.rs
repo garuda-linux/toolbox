@@ -1,5 +1,5 @@
 //! One app: its picture, its name with what waits for it, two lines of
-//! its description, the menu and Install, Remove or Take back. Beside the
+//! its description, the menu and Install, Remove or Unqueue. Beside the
 //! details the row keeps its picture, its name and one line of description.
 
 use std::sync::Arc;

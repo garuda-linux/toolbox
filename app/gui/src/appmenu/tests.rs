@@ -48,7 +48,7 @@ fn item(menu: &Menu<UiCommand>, title: &str, action: UiCommand) -> Item<UiComman
 }
 
 #[test]
-fn the_bar_holds_file_view_go_and_help() {
+fn the_bar_holds_file_view_go_settings_and_help() {
     let titles: Vec<String> = built(&state())
         .menus
         .into_iter()
@@ -57,8 +57,46 @@ fn the_bar_holds_file_view_go_and_help() {
 
     assert_eq!(
         titles,
-        ["appmenu-file", "appmenu-view", "appmenu-go", "appmenu-help"]
+        [
+            "appmenu-file",
+            "appmenu-view",
+            "appmenu-go",
+            "appmenu-settings",
+            "appmenu-help"
+        ]
     );
+}
+
+#[test]
+fn help_and_settings_hold_what_a_kde_app_offers() {
+    let menu = built(&state());
+    let labels = |title: &str| -> Vec<String> {
+        items(&menu, title)
+            .into_iter()
+            .map(|item| item.label)
+            .collect()
+    };
+
+    assert_eq!(
+        labels("appmenu-help"),
+        [
+            "command-help",
+            "appmenu-handbook",
+            "command-report-bug",
+            "appmenu-about"
+        ]
+    );
+    assert_eq!(labels("appmenu-settings"), ["appmenu-configure"]);
+
+    let configure = item(
+        &menu,
+        "appmenu-settings",
+        UiCommand::Navigate(PageId::Settings),
+    );
+
+    let keys = configure.shortcut.unwrap();
+    assert_eq!(keys.modifiers, [Modifier::Control, Modifier::Shift]);
+    assert_eq!(keys.key, "comma");
 }
 
 #[test]

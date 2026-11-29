@@ -15,7 +15,7 @@ use egui::{Color32, Label, Sense, Ui, WidgetInfo, vec2};
 use toolbox_core::features::packages::list::{Catalog, Filter};
 use toolbox_gui_kit::fonts::{BODY, SMALL, Weight};
 use toolbox_gui_kit::row_cache::Same;
-use toolbox_gui_kit::widgets::{Tone, banner, line, loading_indicator, rich, text_link};
+use toolbox_gui_kit::widgets::{Tone, banner, line, loading_indicator, rich, text_button};
 use toolbox_gui_kit::{UiExt as _, tokens};
 
 use self::row::AurRow;
@@ -55,7 +55,7 @@ pub(super) fn off_hint(ui: &mut Ui, context: &PageContext<'_>) {
         let hint = i18n::text(&ctx, "packages-aur-off");
         on_link_baseline(ui, &hint, tokens.secondary);
         let link = i18n::text(&ctx, "packages-aur-off-settings");
-        if text_link(ui, &link, &link).clicked() {
+        if text_button(ui, &link, &link).clicked() {
             context.commands.send(UiCommand::Navigate(PageId::Settings));
         }
     });

@@ -168,7 +168,7 @@ fn install_queues_an_app_and_take_back_drops_it() {
     assert!(harness.query_by_label("Installs with Apply").is_some());
 
     harness
-        .get_by_role_and_label(Role::Button, "Take Back Firefox")
+        .get_by_role_and_label(Role::Button, "Unqueue Firefox")
         .click();
     harness.run();
     assert!(!queued_shown(&harness));

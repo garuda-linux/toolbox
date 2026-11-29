@@ -2,15 +2,23 @@ use std::cell::Cell;
 use std::time::{Duration, Instant};
 
 use toolbox_cli::output::Style;
-use toolbox_core::features::console::HelperFailure;
+use toolbox_core::features::console::{HelperFailure, StepKind};
 use toolbox_plan::StepId;
 use toolbox_plan::protocol::{Event, Failure, Mode, Outcome};
-use toolbox_services::apply::{PlanId, Problem, Report};
+use toolbox_services::apply::{Listed, PlanId, Problem, Report};
 use toolbox_system::pkexec::Refusal;
 
 use super::{Clock, Show};
 
 const PLAN: PlanId = PlanId::new(1);
+
+fn listed(id: StepId, command: &str) -> Listed {
+    Listed {
+        id,
+        commands: vec![command.to_owned()],
+        kind: StepKind::Plain,
+    }
+}
 
 fn ticking(tick: Duration) -> Clock {
     let start = Instant::now();
@@ -36,10 +44,7 @@ fn timed(reports: &[Report], dry_run: bool, style: Style, tick: Duration) -> Str
 fn started() -> Report {
     Report::PlanStarted {
         plan: PLAN,
-        steps: vec![(
-            StepId::new(0),
-            vec!["systemctl restart -- sshd.service".to_owned()],
-        )],
+        steps: vec![listed(StepId::new(0), "systemctl restart -- sshd.service")],
     }
 }
 
@@ -199,8 +204,8 @@ fn each_step_counts_up_and_ends_with_how_long_it_took() {
             Report::PlanStarted {
                 plan: PLAN,
                 steps: vec![
-                    (first, vec!["pacman-key --refresh-keys".to_owned()]),
-                    (second, vec!["pacman -Syu".to_owned()]),
+                    listed(first, "pacman-key --refresh-keys"),
+                    listed(second, "pacman -Syu"),
                 ],
             },
             Report::Step(Event::Started { step: first }),

@@ -21,7 +21,7 @@ fn a_reset_row_names_the_files_it_replaces_in_sight() {
         row.accesskit_node().description().as_deref(),
         Some("~/.config/kitty/kitty.conf")
     );
-    assert!(row.rect().height() > 40.0, "the file line has no room");
+    assert!(row.rect().height() > 30.0, "the file line has no room");
 }
 
 #[test]

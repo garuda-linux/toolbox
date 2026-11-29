@@ -188,7 +188,7 @@ pub fn home_with_on(
 fn a_quiet_system_greets_and_says_all_is_well() {
     let (harness, _runtime, _power) = home(host(false, false), quiet());
 
-    assert!(harness.query_by_label("Hello, tester!").is_some());
+    assert!(harness.query_by_label("Hello, tester").is_some());
     assert!(harness.query_by_label("All 7 checks passed").is_some());
     assert!(
         harness

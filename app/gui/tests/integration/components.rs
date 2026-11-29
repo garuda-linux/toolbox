@@ -104,7 +104,7 @@ fn sections_show_and_a_click_queues_and_takes_back() {
     assert!(queued_shown(&harness));
     assert!(harness.query_by_label("Installs with Apply").is_some());
 
-    button(&harness, "Take Back PulseAudio").click();
+    button(&harness, "Unqueue PulseAudio").click();
     harness.run();
     assert!(!queued_shown(&harness));
 }

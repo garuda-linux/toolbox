@@ -44,12 +44,14 @@ fn head_row_spans_the_entries(height: f32) {
     let highlight = home_highlight(&harness);
     let field = sidebar_search(&harness);
     let toggle = harness.get_by_label("Collapse sidebar").rect();
+    let menu = harness.get_by_role_and_label(Role::Button, "Menu").rect();
 
     assert_edges_meet([
         ("left", field.left(), highlight.left()),
         ("right", toggle.right(), highlight.right()),
         ("middle", toggle.center().y, field.center().y),
-        ("gap", toggle.left() - field.right(), SEARCH_GAP),
+        ("gap", menu.left() - field.right(), SEARCH_GAP),
+        ("buttons", toggle.left(), menu.right()),
     ]);
 }
 
@@ -80,7 +82,7 @@ fn focused(harness: &Harness<'_, App>, label: &str) -> bool {
 }
 
 #[test]
-fn tab_reaches_the_search_field_before_the_collapse_toggle() {
+fn tab_reaches_the_search_field_then_the_menu_then_the_collapse_toggle() {
     let mut harness = app(HEIGHT, false);
 
     harness.key_press(Key::Tab);
@@ -93,17 +95,21 @@ fn tab_reaches_the_search_field_before_the_collapse_toggle() {
     harness.key_press(Key::Tab);
     harness.run();
     assert!(
+        focused(&harness, "Menu"),
+        "the menu does not follow the field"
+    );
+
+    harness.key_press(Key::Tab);
+    harness.run();
+    assert!(
         focused(&harness, "Collapse sidebar"),
-        "the toggle does not follow the field"
+        "the toggle does not follow the menu"
     );
 }
 
 #[test]
 fn the_search_hint_shows_whole_in_english_and_german() {
-    for (language, hint) in [
-        ("en-US", "Search everything"),
-        ("de-DE", "Alles durchsuchen"),
-    ] {
+    for (language, hint) in [("en-US", "Search"), ("de-DE", "Suchen")] {
         let setup = toolbox_gui::Setup {
             system_language: language.parse().unwrap(),
             ..toolbox_gui::Setup::default()

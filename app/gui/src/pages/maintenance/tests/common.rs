@@ -26,12 +26,12 @@ fn removing_orphans_asks_first_and_runs_on_its_danger_button() {
     assert_eq!(sent(&harness), [], "nothing runs before the answer");
     assert!(
         harness
-            .query_by_role_and_label(Role::Dialog, "Run Remove orphans?")
+            .query_by_role_and_label(Role::Dialog, "Run Remove Orphans?")
             .is_some()
     );
 
     harness
-        .get_by_role_and_label(Role::Button, "Remove orphans")
+        .get_by_role_and_label(Role::Button, "Remove Orphans")
         .click();
     harness.run();
 
@@ -64,15 +64,20 @@ fn a_queued_operation_marks_its_row() {
 }
 
 #[test]
-fn queue_sits_beside_run_now_and_rests_while_a_plan_runs() {
-    let harness = page(PageFixture {
+fn queue_sits_in_the_rows_menu_and_rests_while_a_plan_runs() {
+    let mut harness = page(PageFixture {
         busy: true,
         ..with(programs(), Maintenance::default())
     });
 
-    let queue = harness.get_by_role_and_label(Role::Button, "Queue Cleanup");
+    assert!(harness.query_by_label("Queue Cleanup").is_none());
+    harness
+        .get_by_label("More actions for Clean package cache")
+        .click();
+    harness.run();
+
+    let queue = harness.get_by_label("Queue Cleanup");
     assert!(queue.accesskit_node().is_disabled());
-    assert!(harness.query_by_role(Role::MenuItem).is_none());
 }
 
 #[test]
@@ -87,6 +92,10 @@ fn a_queued_operation_offers_to_take_it_back() {
     );
 
     let mut harness = page(fixture);
+    harness
+        .get_by_label("More actions for Clean package cache")
+        .click();
+    harness.run();
     harness.get_by_label("Remove from Queue").click();
     harness.run();
 

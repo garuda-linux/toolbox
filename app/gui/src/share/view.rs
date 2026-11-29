@@ -1,14 +1,15 @@
 //! The links hold the key to the paste, so they are only shown and copied
 //! when asked, never logged.
 
-use egui::{Id, Label, Ui};
+use egui::{Align, Id, Label, Layout, Ui, vec2};
 use toolbox_core::features::diagnostics::{Redacted, UploadFailure};
 use toolbox_gui_kit::UiExt as _;
 use toolbox_gui_kit::fonts::{BODY, Weight};
 use toolbox_gui_kit::toasts::ToastKind;
 use toolbox_gui_kit::widgets::{
     ButtonKind, Confirmation, DialogWidth, ModalWrapper, Tone, banner, confirm_buttons,
-    loading_label, menu_button, menu_item, pill_button, push_height, rich,
+    icon_button_width, loading_label, menu_button, menu_item, pill_button, pill_width, push_height,
+    rich,
 };
 use toolbox_privatebin::{Paste, SERVER};
 use toolbox_services::share::{Upload, UploadProblem};
@@ -79,11 +80,27 @@ pub fn row(ui: &mut Ui, view: &ShareView<'_>, asking: &mut Option<Question>) -> 
             ui.tokens().text,
         ));
 
-        if pill_button(ui, &text("share-copy-link"), ButtonKind::Primary).clicked() {
+        // The link takes the room the buttons leave and is cut there, so
+        // it can be read and checked before it is copied.
+        let (copy_link, hide) = (text("share-copy-link"), text("share-hide"));
+        let gap = ui.spacing().item_spacing.x;
+        let widths = pill_width(ui, &copy_link) + pill_width(ui, &hide) + icon_button_width();
+        let buttons = gap.mul_add(3.0, widths);
+        let room = (ui.available_width() - buttons).max(0.0);
+        ui.allocate_ui_with_layout(
+            vec2(room, push_height(ui)),
+            Layout::left_to_right(Align::Center),
+            |ui| {
+                ui.set_width(room);
+                ui.add(Label::new(paste.link.as_str()).truncate());
+            },
+        );
+
+        if pill_button(ui, &copy_link, ButtonKind::Primary).clicked() {
             copy(&ctx, view.commands, &paste.link, "share-link-copied");
         }
 
-        if pill_button(ui, &text("share-hide"), ButtonKind::Soft).clicked() {
+        if pill_button(ui, &hide, ButtonKind::Soft).clicked() {
             view.commands.send(view.hide.clone());
         }
 

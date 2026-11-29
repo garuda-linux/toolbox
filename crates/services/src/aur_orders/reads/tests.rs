@@ -122,9 +122,14 @@ fn a_build_queued_during_a_read_is_read_with_the_others_under_one_run() {
 }
 
 #[test]
-fn a_missing_order_stays_waiting_with_its_reason_and_is_not_asked_again() {
-    let source = FakeAurOrders::new(vec![("no-such-package-toolbox", Ok(MISSING_STDOUT))]);
+fn an_unread_order_stays_waiting_and_a_build_the_aur_lacks_leaves_the_queue() {
+    let source = FakeAurOrders::new(vec![
+        ("octopi-git", Err("paru did not run")),
+        ("no-such-package-toolbox", Ok(MISSING_STDOUT)),
+    ]);
+
     let mut changes = ChangeSet::default();
+    queue(&mut changes, "octopi-git");
     queue(&mut changes, "no-such-package-toolbox");
     let snapshot = snapshot();
     let mut reads = OrderReads::default();
@@ -133,18 +138,22 @@ fn a_missing_order_stays_waiting_with_its_reason_and_is_not_asked_again() {
     reads.landed(
         &mut changes,
         &snapshot,
-        orders_of(&["no-such-package-toolbox"], &source, 1),
+        orders_of(&["octopi-git", "no-such-package-toolbox"], &source, 1),
     );
 
     assert!(matches!(
-        wish(&changes, "no-such-package-toolbox"),
+        wish(&changes, "octopi-git"),
         Some(AurWish::Waiting)
     ));
     assert!(matches!(
         reads.missing(),
-        [(name, NoOrder::Missing(_))] if *name == package("no-such-package-toolbox")
+        [(name, NoOrder::Unread(_))] if *name == package("octopi-git")
     ));
     assert_eq!(reads.ask(&changes, false), None);
+
+    assert_eq!(wish(&changes, "no-such-package-toolbox"), None);
+    assert_eq!(reads.take_dropped(), [package("no-such-package-toolbox")]);
+    assert_eq!(reads.take_dropped(), []);
 }
 
 #[test]

@@ -136,7 +136,7 @@ fn the_success_page_offers_no_second_apply() {
     harness.get_by_label("Finish").click();
     harness.run();
 
-    assert!(harness.query_by_label("Success!").is_some());
+    assert!(harness.query_by_label("Done").is_some());
     assert!(!queued_shown(harness));
 }
 

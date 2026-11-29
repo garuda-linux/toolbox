@@ -21,7 +21,7 @@ use crate::i18n::Arg;
 use crate::pages::heading;
 use crate::{i18n, links};
 
-const BUGS: &str = "https://gitlab.com/garuda-linux/applications/toolbox/-/issues";
+pub const BUGS: &str = "https://gitlab.com/garuda-linux/applications/toolbox/-/issues";
 pub const FORUM: &str = "https://forum.garudalinux.org/";
 pub const GARUDA_WIKI: &str = "https://wiki.garudalinux.org/";
 pub const ARCH_WIKI: &str = "https://wiki.archlinux.org/";

@@ -27,7 +27,7 @@ pub fn steps() -> Vec<Step> {
         Step::Shot("setup-summary"),
         Step::click("Review and Apply"),
         Step::WaitContaining("strawberry"),
-        Step::click("Apply the change"),
+        Step::click("Apply the Change"),
         Step::wait("Test mode: nothing was changed"),
         // The dry run installs nothing, so the queue is emptied the way the
         // next read of a real system would. On the Summary the queue shows
@@ -36,9 +36,9 @@ pub fn steps() -> Vec<Step> {
         Step::click("Review and Apply"),
         Step::click("Remove All…"),
         Step::click("Remove Change"),
-        Step::wait("Success!"),
+        Step::wait("Done"),
         Step::Shot("setup-success"),
         Step::click("Finish Setup"),
-        Step::WaitGone("Success!"),
+        Step::WaitGone("Done"),
     ]
 }

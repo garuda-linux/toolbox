@@ -8,7 +8,6 @@ use toolbox_core::features::packages::aur::AurPackage;
 use toolbox_core::features::packages::{OptionalDependency, PackageDetails};
 use toolbox_plan::PackageName;
 use toolbox_services::aur_page::package_page;
-use toolbox_text::size;
 
 use super::super::super::Unfolded;
 use super::super::facts::{Fact, Value, grid, installed, joined, web};
@@ -41,7 +40,7 @@ fn facts(ctx: &Context, entry: &AurPackage, local: Option<&PackageDetails>) -> V
         plain("packages-aur-votes-label", entry.votes.to_string()),
         plain(
             "packages-aur-popularity",
-            format!("{:.2}", entry.popularity),
+            i18n::decimal(ctx, &format!("{:.2}", entry.popularity)),
         ),
         plain("packages-aur-submitted", day(ctx, entry.first_submitted)),
         plain("packages-aur-updated", day(ctx, entry.last_modified)),
@@ -79,7 +78,7 @@ fn facts(ctx: &Context, entry: &AurPackage, local: Option<&PackageDetails>) -> V
             ));
         }
 
-        facts.push(plain("packages-info-size", size(info.size)));
+        facts.push(plain("packages-info-size", i18n::size(ctx, info.size)));
         facts.extend(installed(ctx, info));
     }
 

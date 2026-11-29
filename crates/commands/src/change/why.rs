@@ -67,6 +67,7 @@ pub fn driver(refusal: DriverRefusal) -> Cow<'static, str> {
 
 pub fn driver_switch(refusal: SwitchRefusal) -> Cow<'static, str> {
     let id = match refusal {
+        SwitchRefusal::NoNetworkManager => "cli-driver-no-network-manager",
         SwitchRefusal::NotListed => "cli-driver-not-listed",
         SwitchRefusal::AlreadyLoaded => "cli-driver-loaded",
         SwitchRefusal::NotLoaded => "cli-driver-not-loaded",

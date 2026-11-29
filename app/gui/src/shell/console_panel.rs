@@ -17,8 +17,8 @@ use egui::{
     Align, Context, CornerRadius, Frame, Id, Label, Layout, Rect, Response, Ui, UiBuilder, vec2,
 };
 use list::steps;
-use toolbox_core::features::console::HelperFailure;
 use toolbox_core::features::console::ending::Ending;
+use toolbox_core::features::console::{HelperFailure, REVIEW_HISTORY_LINES};
 use toolbox_gui_kit::fonts::{SECTION, SMALL, Weight};
 use toolbox_gui_kit::terminal_view::TerminalView;
 use toolbox_gui_kit::theme::CARD_RADIUS;
@@ -244,6 +244,12 @@ fn notices(ui: &mut Ui, console: &Console, editing: bool) {
 
     if console.cancel_waits() {
         notice(Tone::Neutral, &i18n::text(&ctx, "console-cancel-waits"));
+    }
+
+    if console.review_cut() {
+        let lines = Arg::from(REVIEW_HISTORY_LINES);
+        let cut = i18n::text_with(&ctx, "console-review-cut", &[("lines", lines)]);
+        notice(Tone::Warning, &cut);
     }
 
     if let Some(reason) = console.rejected() {

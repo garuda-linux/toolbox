@@ -117,7 +117,7 @@ fn header_of<R>(
 }
 
 /// Installing is what a package's page leads to, so it is the page's one
-/// Primary. Remove opens a question and Take back is a peer of the queue,
+/// Primary. Remove opens a question and Unqueue is a peer of the queue,
 /// both stay Soft.
 const fn strength(act: Act) -> ButtonKind {
     match act {

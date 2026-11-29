@@ -138,7 +138,7 @@ fn the_list_jumps_to_the_summary_and_finish_without_picks_shows_success() {
     harness.get_by_label("Finish").click();
     harness.run();
 
-    assert!(shows(&harness, "Success!"));
+    assert!(shows(&harness, "Done"));
     assert_eq!(sent(&harness), [Command::from(HomeCommand::SetupFinished)]);
 }
 
@@ -159,7 +159,7 @@ fn the_summary_names_the_picks_and_opens_the_review() {
 fn an_apply_that_worked_shows_the_success_page() {
     let harness = page(ChangeSet::default(), succeeded(), Stage::Summary);
 
-    assert!(shows(&harness, "Success!"));
+    assert!(shows(&harness, "Done"));
     assert!(shows(&harness, "Finish Setup"));
     assert!(shows(&harness, "A restart is recommended"));
     assert_eq!(button_kind(&harness, "Restart…"), ButtonKind::Primary);
@@ -181,7 +181,7 @@ fn a_test_run_does_not_call_the_system_ready() {
 
     let harness = page(ChangeSet::default(), plans, Stage::Summary);
 
-    assert!(shows(&harness, "Success!"));
+    assert!(shows(&harness, "Done"));
     assert!(shows(
         &harness,
         "Test mode: nothing was installed or changed."
@@ -296,5 +296,5 @@ fn reopening_the_review_after_the_apply_still_leads_to_success() {
     harness.state_mut().fixture.changes = ChangeSet::default();
     harness.run();
 
-    assert!(shows(&harness, "Success!"));
+    assert!(shows(&harness, "Done"));
 }

@@ -74,3 +74,11 @@ missing-catalog-copy = { $label } kopieren
 missing-catalog-copied = In die Zwischenablage kopiert.
 # Shown after Quit was confirmed during a run, until the cancelled run ends and the window closes.
 close-stopping-title = Vorgang wird abgebrochen
+
+number-decimal-mark = ,
+size-b = { $value } B
+size-kib = { $value } KiB
+size-mib = { $value } MiB
+size-gib = { $value } GiB
+size-tib = { $value } TiB
+size-pib = { $value } PiB

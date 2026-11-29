@@ -2,7 +2,8 @@
 //! the Console over several frames, and the window keeps drawing.
 
 use egui_kittest::kittest::Queryable as _;
-use toolbox_gui::apply::{ApplyHandle, PlanId, Report};
+use toolbox_core::features::console::StepKind;
+use toolbox_gui::apply::{ApplyHandle, Listed, PlanId, Report};
 use toolbox_gui::waking::Wake;
 use toolbox_gui::{App, Setup};
 use toolbox_plan::StepId;
@@ -24,7 +25,11 @@ fn flood() -> Vec<Report> {
     [
         Report::PlanStarted {
             plan: PlanId::new(1),
-            steps: vec![(step, vec!["pacman -S java-runtime".to_owned()])],
+            steps: vec![Listed {
+                id: step,
+                commands: vec!["pacman -S java-runtime".to_owned()],
+                kind: StepKind::Plain,
+            }],
         },
         Report::Step(Event::Started { step }),
     ]

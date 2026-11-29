@@ -16,7 +16,8 @@ use toolbox_gui_kit::fonts::{BODY, SMALL, Weight};
 use toolbox_gui_kit::theme::show_scroll;
 use toolbox_gui_kit::widgets::{
     ButtonKind, Confirmation, DialogWidth, ModalWrapper, SecretText, SecretTexts, check_row,
-    confirm_buttons_when, confirm_buttons_why, rich, secret_field, text_field,
+    confirm_buttons_when, confirm_buttons_why, form_row, rich, run_now_buttons, secret_field,
+    text_field, under_form_control,
 };
 
 pub use self::add_group::AddGroup;
@@ -31,6 +32,9 @@ use crate::pages::PageContext;
 const BUTTONS_HEIGHT: f32 = 80.0;
 /// The dialogs a click beside leaves open: Add user and Edit.
 const FORMS: [&str; 2] = ["add-user", "edit"];
+
+/// The dialogs whose answer runs at once instead of queueing a change.
+const RUN_NOW: [&str; 2] = ["add-user", "password"];
 
 #[derive(Debug)]
 pub enum Dialog {
@@ -118,6 +122,10 @@ fn dialog_why(
             body,
         );
 
+        if RUN_NOW.contains(&salt) {
+            return run_now_buttons(ui, &cancel, confirm, kind, (why, ready));
+        }
+
         match why.filter(|_| !ready) {
             Some(why) => confirm_buttons_why(ui, &cancel, confirm, kind, Some(why)),
             None => confirm_buttons_when(ui, &cancel, confirm, kind, ready),
@@ -169,8 +177,7 @@ fn field_with(
     edit: impl FnOnce(&mut Ui) -> Response,
 ) -> Response {
     let tokens = ui.tokens();
-    title(ui, label);
-    let response = edit(ui).accessible_name(label);
+    let response = form_row(ui, label, edit).accessible_name(label);
 
     // A problem looks as the note of a setting row does (`setting_row`).
     let (note, weight, color) = problem
@@ -179,7 +186,9 @@ fn field_with(
         });
 
     if !note.is_empty() {
-        ui.add(Label::new(rich(ui, note, weight, SMALL, color)).wrap());
+        under_form_control(ui, |ui| {
+            ui.add(Label::new(rich(ui, note, weight, SMALL, color)).wrap());
+        });
     }
 
     ui.add_space(tokens.sizes.card_gap);

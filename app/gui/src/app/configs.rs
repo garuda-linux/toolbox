@@ -18,7 +18,6 @@ impl App {
             | ConfigsCommand::View(_)
             | ConfigsCommand::CloseView
             | ConfigsCommand::Apply
-            | ConfigsCommand::EditAgain
             | ConfigsCommand::Reread
             | ConfigsCommand::Discard
             | ConfigsCommand::Dismiss => {}

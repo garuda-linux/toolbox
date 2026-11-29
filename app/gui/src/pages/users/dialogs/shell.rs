@@ -3,10 +3,10 @@
 use egui::Ui;
 use toolbox_core::features::users::view;
 use toolbox_gui_kit::UiExt as _;
-use toolbox_gui_kit::widgets::Select;
+use toolbox_gui_kit::widgets::{Select, form_row, under_form_control};
 use toolbox_plan::ShellPath;
 
-use super::{note, title};
+use super::note;
 use crate::i18n;
 use crate::pages::PageContext;
 
@@ -45,18 +45,20 @@ pub(super) fn shell_choice(
     };
 
     let label = text("users-field-shell");
-    title(ui, &label);
-    if let Some(index) = Select::new(&label, &names)
-        .selected(current)
-        .detail(
-            picked
-                .and_then(|index| shells.get(index))
-                .map(ShellPath::as_str),
-        )
-        .width(ui.available_width())
-        .show(ui)
-        .value
-    {
+    let picked_now = form_row(ui, &label, |ui| {
+        Select::new(&label, &names)
+            .selected(current)
+            .detail(
+                picked
+                    .and_then(|index| shells.get(index))
+                    .map(ShellPath::as_str),
+            )
+            .width(ui.available_width())
+            .show(ui)
+            .value
+    });
+
+    if let Some(index) = picked_now {
         *chosen = index
             .checked_sub(skip)
             .and_then(|index| shells.get(index))
@@ -64,6 +66,6 @@ pub(super) fn shell_choice(
             .unwrap_or_default();
     }
 
-    note(ui, &text("users-field-shell-hint"));
+    under_form_control(ui, |ui| note(ui, &text("users-field-shell-hint")));
     ui.add_space(ui.tokens().sizes.card_gap);
 }

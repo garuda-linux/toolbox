@@ -5,7 +5,8 @@ use std::sync::Arc;
 use egui::{Align, Galley, Label, Layout, Ui, vec2};
 use toolbox_core::Toggle;
 use toolbox_core::features::network::{
-    Category, DriverDetail, DriverFilter, DriverRow, DriverState, ModuleFacts, driver_rows, visible,
+    Category, DriverDetail, DriverFilter, DriverRow, DriverState, ModuleFacts, driver_rows,
+    switches_drivers, visible,
 };
 use toolbox_gui_kit::fonts::{BODY, SMALL, Weight};
 use toolbox_gui_kit::row_cache::{RowCache, Same};
@@ -332,20 +333,21 @@ fn detail(ctx: &egui::Context, driver: &DriverRow) -> String {
 /// Load or Unload, which run at once, and the blacklist, which queues, in
 /// the ⋯ menu.
 fn buttons(ui: &mut Ui, context: &PageContext<'_>, driver: &DriverRow) {
-    load_button(ui, context, driver);
+    // Menu before button, as on every page.
+    if let Some(action) = driver.blacklist_action() {
+        more(ui, driver.name.as_str(), |ui| {
+            if item(ui, action.text_id, true) {
+                context.commands.send(NetworkCommand::Blacklist {
+                    module: driver.name.clone(),
+                    on: action.wish,
+                });
+            }
+        });
+    }
 
-    let Some(action) = driver.blacklist_action() else {
-        return;
-    };
-
-    more(ui, driver.name.as_str(), |ui| {
-        if item(ui, action.text_id, true) {
-            context.commands.send(NetworkCommand::Blacklist {
-                module: driver.name.clone(),
-                on: action.wish,
-            });
-        }
-    });
+    if switches_drivers(context.snapshot) {
+        load_button(ui, context, driver);
+    }
 }
 
 fn load_button(ui: &mut Ui, context: &PageContext<'_>, driver: &DriverRow) {

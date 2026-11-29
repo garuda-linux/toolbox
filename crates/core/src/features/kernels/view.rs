@@ -165,7 +165,7 @@ impl Listing {
 
 impl Row {
     /// The same buttons as a package of Components. A queued wish offers
-    /// Take back, so a restored queue never strands the running kernel.
+    /// Unqueue, so a restored queue never strands the running kernel.
     pub const fn control(&self) -> Control {
         match (self.queued, self.kernel.is_installed()) {
             (Some(_), _) => Control::TakeBack,

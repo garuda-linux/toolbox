@@ -144,7 +144,7 @@ fn repairs_shows_the_repairs_of_the_installed_programs() {
 
     open_tab(harness, "Repairs");
 
-    assert!(harness.query_by_label("Reset Audio").is_some());
+    assert!(harness.query_by_label("Reset audio").is_some());
     assert!(harness.query_by_label("Install garuda-update").is_none());
 }
 
@@ -163,7 +163,7 @@ fn the_palette_opens_the_tab_that_holds_a_repair() {
 
     pick(harness, "reset audio");
 
-    assert!(harness.query_by_label("Reset Audio").is_some());
+    assert!(harness.query_by_label("Reset audio").is_some());
     assert!(harness.query_by_label("Update system").is_none());
 }
 

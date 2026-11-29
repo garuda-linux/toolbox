@@ -19,6 +19,10 @@ const PAGE_KEYS: [Key; 9] = [
     Key::Num9,
 ];
 
+/// KDE's shortcut for an app's settings.
+pub const CONFIGURE: KeyboardShortcut =
+    KeyboardShortcut::new(Modifiers::COMMAND.plus(Modifiers::SHIFT), Key::Comma);
+
 /// The app's shortcuts never change, so the frame does not list and rank
 /// them again.
 static BOUND: LazyLock<Vec<(KeyboardShortcut, UiCommand)>> = LazyLock::new(|| {
@@ -30,7 +34,10 @@ static BOUND: LazyLock<Vec<(KeyboardShortcut, UiCommand)>> = LazyLock::new(|| {
         .into_iter()
         .chain(pages)
         .filter_map(|command| Some((command.shortcut()?, command)))
-        .chain([(zoom_in, UiCommand::ZoomIn)])
+        .chain([
+            (zoom_in, UiCommand::ZoomIn),
+            (CONFIGURE, UiCommand::Navigate(PageId::Settings)),
+        ])
         .collect();
 
     ranked(bound)
@@ -52,7 +59,7 @@ impl UiCommand {
             Self::ZoomOut => Key::Minus,
             Self::ZoomReset => Key::Num0,
             Self::Help => return Some(KeyboardShortcut::new(Modifiers::NONE, Key::F1)),
-            Self::ReviewChanges | Self::ClearChanges => return None,
+            Self::ReviewChanges | Self::ClearChanges | Self::ReportBug => return None,
             Self::Quit => Key::Q,
         };
 

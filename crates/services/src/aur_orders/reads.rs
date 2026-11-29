@@ -23,6 +23,8 @@ pub struct OrderReads {
     /// waiting and is not asked again until an apply or Read again asks.
     named: BTreeSet<PackageName>,
     missing: Vec<(PackageName, NoOrder)>,
+    /// The builds the last read took out of the queue, until they are told.
+    dropped: Vec<PackageName>,
 }
 
 impl OrderReads {
@@ -63,10 +65,21 @@ impl OrderReads {
         let missing = fill_changes(changes, snapshot, orders);
 
         let waiting = waiting_orders(changes);
+        let (dropped, missing): (Vec<_>, Vec<_>) = missing
+            .into_iter()
+            .partition(|(_, reason)| matches!(reason, NoOrder::Missing(_)));
+
+        self.dropped
+            .extend(dropped.into_iter().map(|(name, _)| name));
         self.missing = missing
             .into_iter()
             .filter(|(name, _)| waiting.contains(name))
             .collect();
+    }
+
+    /// The builds that left the queue as the AUR cannot build them, once.
+    pub fn take_dropped(&mut self) -> Vec<PackageName> {
+        std::mem::take(&mut self.dropped)
     }
 
     /// The last read could not run at all. No order came back, and no

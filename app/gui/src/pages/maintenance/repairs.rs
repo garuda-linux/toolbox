@@ -10,7 +10,7 @@ use toolbox_gui_kit::UiExt as _;
 use toolbox_gui_kit::fonts::{SMALL, Weight};
 use toolbox_gui_kit::icons::{self, Icon};
 use toolbox_gui_kit::widgets::{
-    ButtonKind, DialogWidth, Question, Tone, banner, card, card_row, pill_button, question, rich,
+    ButtonKind, DialogWidth, Question, Tone, banner, card, card_row, question, rich, run_now_button,
 };
 use toolbox_plan::{PackageName, RemoteAction};
 
@@ -33,6 +33,13 @@ impl Asked {
         match self {
             Self::Operation(operation) => operation.text_id(),
             Self::Repair(repair) => repair.text_id(),
+        }
+    }
+
+    const fn answer_id(self) -> Option<&'static str> {
+        match self {
+            Self::Operation(operation) => operation.answer_id(),
+            Self::Repair(repair) => repair.answer_id(),
         }
     }
 
@@ -147,11 +154,11 @@ fn repair_row(ui: &mut Ui, context: &PageContext<'_>, repair: &RepairRow) -> boo
 
                 // Inside the greyed row a second disable would fade it twice.
                 clicked = if repair.available && context.busy {
-                    ui.enabled_ui(false, |ui| pill_button(ui, &text, ButtonKind::Soft))
+                    ui.enabled_ui(false, |ui| run_now_button(ui, &text, ButtonKind::Soft))
                         .inner
                         .clicked()
                 } else {
-                    pill_button(ui, &text, ButtonKind::Soft).clicked()
+                    run_now_button(ui, &text, ButtonKind::Soft).clicked()
                 };
             },
         );
@@ -168,7 +175,7 @@ pub(super) fn ask(
     asked: Asked,
     asking: &mut Option<Asked>,
 ) {
-    let id = asked.text_id();
+    let id = asked.answer_id().unwrap_or_else(|| asked.text_id());
 
     let name = i18n::text(ctx, id);
     let title = i18n::text_with(
@@ -192,7 +199,7 @@ pub(super) fn ask(
         cancel: &cancel,
         confirm: &name,
         kind: ButtonKind::Danger,
-        icon: None,
+        icon: Some(icons::SYSTEM_RUN),
         width: DialogWidth::Small,
     };
 

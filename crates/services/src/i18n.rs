@@ -16,6 +16,7 @@ pub use arg::Arg;
 use fluent_templates::fluent_bundle::FluentValue;
 use fluent_templates::{LanguageIdentifier, Loader as _, langid};
 use parking_lot::Mutex;
+use toolbox_text::{Unit, size_parts};
 
 /// The language every text exists in and the others fall back to.
 pub const FALLBACK: LanguageIdentifier = langid!("en-US");
@@ -135,6 +136,28 @@ pub fn text_with_in(
             .try_lookup_with_args(language, id, &args)
             .unwrap_or_else(|| missing(id)),
     )
+}
+
+/// `number`, written with a point, with the decimal mark of `language`.
+pub fn decimal_in(language: &LanguageIdentifier, number: &str) -> String {
+    number.replace('.', &text_in(language.clone(), "number-decimal-mark"))
+}
+
+/// `bytes` as [`toolbox_text::size`] writes them, with the decimal mark
+/// and the unit of `language`.
+pub fn size_in(language: &LanguageIdentifier, bytes: u64) -> String {
+    let (number, unit) = size_parts(bytes);
+    let id = match unit {
+        Unit::Bytes => "size-b",
+        Unit::KiB => "size-kib",
+        Unit::MiB => "size-mib",
+        Unit::GiB => "size-gib",
+        Unit::TiB => "size-tib",
+        Unit::PiB => "size-pib",
+    };
+
+    let number = decimal_in(language, &number);
+    text_with_in(language, id, &[("value", Arg::from(&number))]).into_owned()
 }
 
 fn missing(id: &str) -> String {

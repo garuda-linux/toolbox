@@ -1,6 +1,23 @@
-use egui_kittest::kittest::Queryable as _;
+use egui::accesskit::Role;
+use egui_kittest::kittest::{NodeT as _, Queryable as _};
+use toolbox_core::features::configs::viewing::Viewing;
 
-use super::{listed, page};
+use super::{listed, page, reviewing};
+
+#[test]
+fn only_the_file_under_review_can_be_edited_again() {
+    let mut harness = page(listed().with(reviewing(), Viewing::default()));
+    harness.get_by_label("Cancel").click();
+    harness.run();
+
+    let offered: Vec<bool> = harness
+        .query_all_by_role_and_label(Role::Button, "Edit")
+        .map(|button| !button.accesskit_node().is_disabled())
+        .collect();
+
+    assert_eq!(offered.iter().filter(|enabled| **enabled).count(), 1);
+    assert!(offered.len() > 1, "{offered:?}");
+}
 
 #[test]
 fn a_frame_with_the_same_inputs_builds_no_config_rows() {

@@ -16,7 +16,7 @@ use toolbox_gui::{App, Setup};
 use toolbox_plan::PackageName;
 use toolbox_state::aur::{AurRoute, RouteKind};
 use toolbox_state::packages::PackageGraph;
-use toolbox_state::testing::aur::order::{MISSING_STDOUT, OCTOPI_GIT_STDOUT};
+use toolbox_state::testing::aur::order::OCTOPI_GIT_STDOUT;
 use toolbox_system::testing::aur_orders::{FakeAurOrders, GatedAurOrders};
 use toolbox_system::{AurOrderSource, Libalpm, PacmanLog, SampleRoute};
 
@@ -119,7 +119,7 @@ fn a_build_whose_order_is_being_read_says_so() {
     review(&mut harness);
 
     assert!(harness.query_by_label("Reading the build order").is_some());
-    let apply = harness.get_by_label("Apply the change");
+    let apply = harness.get_by_label("Apply the Change");
     assert_eq!(
         apply.accesskit_node().description().as_deref(),
         Some("Apply waits until the build orders of octopi-git are read.")
@@ -134,7 +134,7 @@ fn a_build_without_its_order_names_it_and_read_again_reads_once_more() {
     let runtime = Runtime::new().unwrap();
     let orders = Arc::new(FakeAurOrders::new(vec![(
         "no-such-package-toolbox",
-        Ok(MISSING_STDOUT),
+        Err("paru did not run"),
     )]));
 
     let mut harness = with_orders(
@@ -147,16 +147,16 @@ fn a_build_without_its_order_names_it_and_read_again_reads_once_more() {
     review(&mut harness);
     step_until(&mut harness, "the reason", |harness| {
         harness
-            .query_all_by_label_contains("has no build order: the AUR does not have it.")
+            .query_all_by_label_contains("has no build order yet: paru could not be asked.")
             .next()
             .is_some()
     });
 
-    let apply = harness.get_by_label("Apply the change");
+    let apply = harness.get_by_label("Apply the Change");
     assert_eq!(
         apply.accesskit_node().description().as_deref(),
         Some(
-            "Apply waits for a build order. no-such-package-toolbox has no build order: the AUR does not have it."
+            "Apply waits for a build order. no-such-package-toolbox has no build order yet: paru could not be asked."
         )
     );
 

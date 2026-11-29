@@ -168,6 +168,21 @@ impl Configs {
             .ok_or(Refusal::Unknown)
     }
 
+    /// One file is edited at a time. The file whose edit waits for review
+    /// opens in the editor again.
+    pub fn editable(&self, key: &str) -> bool {
+        if self.session.phase() != Phase::Review {
+            return self.session.phase().is_free();
+        }
+
+        let file: Option<EditedFile> = self.target(key).map(|target| match target {
+            Target::Root(path) => path.into(),
+            Target::Home(path) => path.into(),
+        });
+
+        file.as_ref() == self.session.path()
+    }
+
     /// Starts the edit of the file behind the row `key`.
     ///
     /// # Errors
@@ -214,11 +229,6 @@ impl Configs {
 
     pub fn apply(&mut self) -> Option<Act> {
         let work = self.session.apply()?;
-        self.perform(work)
-    }
-
-    pub fn edit_again(&mut self) -> Option<Act> {
-        let work = self.session.edit_again()?;
         self.perform(work)
     }
 

@@ -11,7 +11,7 @@ use toolbox_plan::PackageName;
 use toolbox_services::testing::until;
 use toolbox_state::aur::AurRoute;
 use toolbox_state::packages::PackageGraph;
-use toolbox_state::testing::aur::order::{AUR_SYNC_VOTE_STDOUT, MISSING_STDOUT, OCTOPI_GIT_STDOUT};
+use toolbox_state::testing::aur::order::{AUR_SYNC_VOTE_STDOUT, OCTOPI_GIT_STDOUT};
 use toolbox_system::testing::aur_orders::{FakeAurOrders, GatedAurOrders};
 use toolbox_system::{AurOrderSource, SampleRoute};
 
@@ -162,11 +162,11 @@ fn a_build_queued_during_a_read_is_built_with_the_next_read_under_one_run() {
 }
 
 #[test]
-fn a_missing_order_keeps_its_build_waiting_with_its_reason() {
+fn an_unread_order_keeps_its_build_waiting_with_its_reason() {
     let runtime = Runtime::new().unwrap();
     let orders = Arc::new(FakeAurOrders::new(vec![(
         "no-such-package-toolbox",
-        Ok(MISSING_STDOUT),
+        Err("paru did not run"),
     )]));
 
     let mut packages = packages(&runtime, orders);

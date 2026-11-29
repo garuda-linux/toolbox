@@ -1,18 +1,26 @@
 use std::cell::Cell;
 use std::time::{Duration, Instant};
 
-use toolbox_core::features::console::HelperFailure;
+use toolbox_core::features::console::{HelperFailure, StepKind};
 use toolbox_plan::protocol::{Event, Failure, Outcome};
 use toolbox_plan::{
     PackageName, Plan, PlannedAction, RootAction, ShellPath, StepId, TargetList, UserAction,
     UserName,
 };
-use toolbox_services::apply::{PlanId, Problem, Report};
+use toolbox_services::apply::{Listed, PlanId, Problem, Report};
 use toolbox_system::pkexec::Refusal;
 
 use super::{Clock, Events, error, needs_typing, planned};
 
 const PLAN: PlanId = PlanId::new(1);
+
+fn listed(number: u32, command: &str) -> Listed {
+    Listed {
+        id: StepId::new(number),
+        commands: vec![command.to_owned()],
+        kind: StepKind::Plain,
+    }
+}
 
 fn ticking(tick: Duration) -> Clock {
     let start = Instant::now();
@@ -34,11 +42,8 @@ fn two_steps() -> Report {
     Report::PlanStarted {
         plan: PLAN,
         steps: vec![
-            (StepId::new(1), vec!["pacman-key --refresh-keys".to_owned()]),
-            (
-                StepId::new(2),
-                vec!["systemctl restart -- sshd.service".to_owned()],
-            ),
+            listed(1, "pacman-key --refresh-keys"),
+            listed(2, "systemctl restart -- sshd.service"),
         ],
     }
 }

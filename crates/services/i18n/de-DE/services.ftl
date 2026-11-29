@@ -4,7 +4,7 @@ services-system = System
 services-user = Benutzer
 services-scope = Angezeigte Dienste
 services-search = Dienste durchsuchen
-services-search-hint = Dienste durchsuchen…
+services-search-hint = Dienste durchsuchen
 services-show-running = Laufend
 services-show-enabled = Aktiviert
 # Units that could start at boot but do not. A static unit has no such switch.

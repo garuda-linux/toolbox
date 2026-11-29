@@ -17,7 +17,7 @@ use egui::accesskit::Role;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable as _;
 use toolbox_core::Snapshot;
-use toolbox_core::domains::InstalledPackages;
+use toolbox_core::domains::{CurrentWifiBackend, InstalledPackages};
 use toolbox_core::features::network::{
     BlacklistEntry, Category, Connectivity, DefaultRoute, ModuleFacts, NetworkModule, Radio,
     RadioAccess, RadioKind, RadioTarget, Refusal, pci_devices,
@@ -116,6 +116,7 @@ fn page_showing(network: Network) -> Shown {
     let mut snapshot = Snapshot::default();
     snapshot.insert(facts());
     snapshot.insert(InstalledPackages(BTreeSet::new()));
+    snapshot.insert(CurrentWifiBackend(toolbox_plan::WifiBackend::WpaSupplicant));
     let mut harness = PageFixture {
         snapshot: Arc::new(snapshot),
         services: Services {

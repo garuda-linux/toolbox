@@ -4,12 +4,13 @@
 use egui::{Area, Context, CornerRadius, Id, Order, Pos2, Rect, Stroke, Ui, UiBuilder};
 use toolbox_core::ChangeView;
 use toolbox_gui_kit::fonts::{BODY, Weight};
-use toolbox_gui_kit::tokens;
-use toolbox_gui_kit::widgets::rich;
+use toolbox_gui_kit::widgets::{icon_button, rich};
+use toolbox_gui_kit::{icons, tokens};
 
 use super::buttons::{apply_button, group_width, review_button, show_console_button};
 use super::{ChangesState, Queued, count_words, overlays};
-use crate::command::CommandSender;
+use crate::command::{CommandSender, UiCommand};
+use crate::i18n;
 
 /// Under the dialogs' layer, so a dialog's scrim covers the footer as it
 /// covers the page. egui raises an area in the first frame it shows, which
@@ -75,6 +76,12 @@ fn bar(
     let mut row = ui.new_child(UiBuilder::new().max_rect(inner));
     row.horizontal_centered(|line| {
         line.label(count_text(line, queued));
+        if !queued.console_open && !queued.running {
+            let name = i18n::text(&ctx, "changes-open-console");
+            if icon_button(line, icons::UTILITIES_TERMINAL, &name).clicked() {
+                commands.send(UiCommand::ToggleConsole);
+            }
+        }
 
         // Open, the list carries the one Apply.
         let apply_shown = !state.open;

@@ -33,7 +33,7 @@ fn every_list_starts_one_gap_under_its_heading() {
     let harness = showing(gimp_details());
 
     let depends = rect_of(&harness, Role::Heading, "Depends on");
-    let gegl = rect_of(&harness, Role::Link, "gegl>=0.4");
+    let gegl = rect_of(&harness, Role::Button, "gegl>=0.4");
     let required = rect_of(&harness, Role::Heading, "Required by");
 
     // The first None in reading order is Required by's.

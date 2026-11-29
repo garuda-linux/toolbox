@@ -46,6 +46,7 @@ cli-busy = other changes are still being applied, try again once they are done
 cli-driver-not-listed = this is no network driver of this system, see `network drivers list`
 cli-driver-loaded = this driver is loaded already
 cli-driver-not-loaded = this driver is not loaded
+cli-driver-no-network-manager = drivers are loaded and unloaded only where NetworkManager is installed
 
 cli-boot-needs-confirm =
     `{ $value }` opens a root shell at boot or switches a security layer off

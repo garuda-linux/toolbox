@@ -16,14 +16,14 @@ fn a_focused_cancel_hands_the_keyboard_to_close_when_the_run_ends() {
 
     harness.get_by_label("Apply").click();
     let start = Instant::now();
-    while harness.query_by_label("Cancel").is_none() {
+    while harness.query_by_label("Stop").is_none() {
         assert!(start.elapsed() < PATIENCE, "the run never showed");
         harness.step();
     }
 
-    harness.get_by_label("Cancel").focus();
+    harness.get_by_label("Stop").focus();
     harness.run();
-    assert!(harness.get_by_label("Cancel").is_focused());
+    assert!(harness.get_by_label("Stop").is_focused());
 
     gate.open();
     wait_for(&mut harness, "All changes applied");

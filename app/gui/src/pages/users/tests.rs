@@ -298,7 +298,7 @@ fn removing_a_group_is_offered_and_confirmed_softly() {
 }
 
 #[test]
-fn every_row_offers_edit_and_its_menu_at_its_right() {
+fn every_row_offers_its_menu_and_then_edit_at_its_right() {
     let harness = page(unlocked());
 
     assert!(harness.query_by_label("Set Password…").is_none());
@@ -309,10 +309,10 @@ fn every_row_offers_edit_and_its_menu_at_its_right() {
         let more = harness.get_by_role_and_label(Role::Button, &more_name);
         let row = harness.get_by_label(user).rect();
         assert!(
-            edit.rect().left() > row.right(),
-            "{user}: Edit sits at the right of the row's words"
+            more.rect().left() > row.right(),
+            "{user}: the menu sits at the right of the row's words"
         );
-        assert!(more.rect().left() > edit.rect().right());
+        assert!(edit.rect().left() > more.rect().right());
     }
 }
 

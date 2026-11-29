@@ -1,4 +1,4 @@
-home-hello = Hallo, { $user }!
+home-hello = Hallo, { $user }
 home-welcome = Willkommen bei Garuda Linux
 home-subtitle = System pflegen und einrichten.
 

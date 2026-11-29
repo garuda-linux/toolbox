@@ -153,7 +153,11 @@ fn snapshots_of_the_menu_the_question_and_the_link_row() {
     harness.get_by_label("Upload").click();
     harness.step();
     wait_for(&mut harness, "Copy Link");
-    harness.snapshot("console/shared_dark");
+
+    // The row shows the link, whose key is random: its letters differ
+    // between runs, and nothing else may.
+    let letters = egui_kittest::SnapshotOptions::new().max_failed_pixels(900);
+    harness.snapshot_options("console/shared_dark", &letters);
 }
 
 fn shared(harness: &mut Harness<'static, App>) {

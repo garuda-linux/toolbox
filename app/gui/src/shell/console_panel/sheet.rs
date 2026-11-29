@@ -114,6 +114,10 @@ pub fn show(
     area.fixed_pos(rect.min).show(ctx, |ui| {
         super::rim::shadow(ui, room, rect, frame.corner_radius);
         ui.set_clip_rect(rect);
+
+        // A child Ui does not grow the area, and a scroll area finds its
+        // layer under the pointer by the area's rect.
+        ui.expand_to_include_rect(rect);
         frost::backdrop(ui.painter(), whole, frame.corner_radius);
         let mut sheet_ui = ui.new_child(
             UiBuilder::new()

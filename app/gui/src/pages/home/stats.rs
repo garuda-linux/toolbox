@@ -10,7 +10,6 @@ use toolbox_gui_kit::{Loadable, UiExt as _, tokens};
 use toolbox_services::home::Overview;
 use toolbox_services::home::stats::{Figure, Standing, Stat, Tile, tiles};
 use toolbox_system::HealthLevel;
-use toolbox_text::size;
 
 use crate::command::MaintenanceCommand;
 use crate::i18n;
@@ -147,7 +146,7 @@ fn figure(ctx: &egui::Context, tile: &Tile) -> String {
         Figure::Free(bytes) => i18n::text_with(
             ctx,
             "home-stat-disk-free",
-            &[("free", Arg::from(&size(bytes)))],
+            &[("free", Arg::from(&i18n::size(ctx, bytes)))],
         ),
         Figure::Health(None) => i18n::text(ctx, "home-stat-health-fine"),
         Figure::Health(Some(level)) if level >= HealthLevel::High => {

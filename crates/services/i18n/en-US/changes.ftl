@@ -13,12 +13,13 @@ changes-running =
     }
 changes-review = Review
 changes-show-console = Show
+changes-open-console = Show the Console
 changes-hide = Hide
 changes-together = Applied together, one password
 changes-apply-all =
     { $count ->
-        [one] Apply the change
-       *[other] Apply { $count } changes
+        [one] Apply the Change
+       *[other] Apply { $count } Changes
     }
 # The button that drops one change, named after it for screen readers.
 changes-remove = Remove “{ $change }”

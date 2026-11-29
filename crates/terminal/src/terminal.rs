@@ -99,6 +99,7 @@ pub struct Terminal {
     osc: osc::Tracker,
     outbox: Outbox,
     size: TerminalSize,
+    history: usize,
 }
 
 impl Terminal {
@@ -106,13 +107,7 @@ impl Terminal {
     #[must_use = "a terminal does nothing until fed"]
     pub fn new(size: TerminalSize) -> Self {
         let outbox = Outbox::default();
-        let config = Config {
-            scrolling_history: SCROLLBACK_LINES,
-            osc52: Osc52::Disabled,
-            ..Config::default()
-        };
-
-        let term = Term::new(config, &Dims::of(size), outbox.clone());
+        let term = Term::new(config(SCROLLBACK_LINES), &Dims::of(size), outbox.clone());
 
         Self {
             term,
@@ -120,7 +115,20 @@ impl Terminal {
             osc: osc::Tracker::default(),
             outbox,
             size,
+            history: SCROLLBACK_LINES,
         }
+    }
+
+    /// Keeps `lines` above the screen from now on. Fewer than it holds
+    /// drops the oldest.
+    pub fn keep_history(&mut self, lines: usize) {
+        self.history = lines;
+        self.term.set_options(config(lines));
+    }
+
+    /// The scrollback holds all it keeps, so a line may have gone.
+    pub fn history_is_full(&self) -> bool {
+        self.history_len() >= self.history
     }
 
     /// Parses output of the program. Split escape sequences and UTF-8
@@ -301,5 +309,13 @@ impl Terminal {
             self.engine_line(point.line),
             Column(point.column.min(self.columns().saturating_sub(1))),
         )
+    }
+}
+
+fn config(history: usize) -> Config {
+    Config {
+        scrolling_history: history,
+        osc52: Osc52::Disabled,
+        ..Config::default()
     }
 }

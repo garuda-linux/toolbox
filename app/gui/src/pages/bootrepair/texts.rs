@@ -4,28 +4,27 @@ use egui::Context;
 use toolbox_core::features::bootrepair::page::{Progress, TargetChoice};
 use toolbox_core::features::bootrepair::{Encryption, Firmware, System};
 use toolbox_plan::{Name, RootLayout};
-use toolbox_text::size;
 
 use crate::i18n;
 
 /// "/dev/sda2 · Garuda · 200.0 GiB · btrfs", with the parts that are known.
-pub(super) fn system_line(system: &System) -> String {
+pub(super) fn system_line(ctx: &Context, system: &System) -> String {
     line([
         Some(system.device().to_owned()),
         Some(system.label.to_string()),
-        (system.size > 0).then(|| size(system.size)),
+        (system.size > 0).then(|| i18n::size(ctx, system.size)),
         Some(system.file_system.clone()),
     ])
 }
 
 /// The same for a place the boot loader can go.
-pub(super) fn target_line(choice: &TargetChoice) -> String {
+pub(super) fn target_line(ctx: &Context, choice: &TargetChoice) -> String {
     let device = choice.target.device();
 
     line([
         Some(device.to_owned()),
         Some(choice.label.clone()),
-        (choice.size > 0).then(|| size(choice.size)),
+        (choice.size > 0).then(|| i18n::size(ctx, choice.size)),
     ])
 }
 

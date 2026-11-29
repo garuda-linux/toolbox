@@ -146,6 +146,27 @@ impl Repair {
         }
     }
 
+    /// The name on the question's button and in its title, which take
+    /// Title Case where the row's name takes sentence case.
+    pub const fn answer_id(self) -> Option<&'static str> {
+        match self {
+            Self::HealthCheck | Self::HealthFix | Self::Remote(RemoteAction::Keyring) => None,
+            Self::Remote(RemoteAction::Fix) => Some("maintenance-repair-remote-fix-answer"),
+            Self::Remote(RemoteAction::FullFix) => {
+                Some("maintenance-repair-remote-full-fix-answer")
+            }
+            Self::Remote(RemoteAction::ResetAudio) => {
+                Some("maintenance-repair-remote-reset-audio-answer")
+            }
+            Self::Remote(RemoteAction::ResetSnapper) => {
+                Some("maintenance-repair-remote-reset-snapper-answer")
+            }
+            Self::Remote(RemoteAction::Reinstall) => {
+                Some("maintenance-repair-remote-reinstall-answer")
+            }
+        }
+    }
+
     /// The question before the task, for those that ask first. `None` for
     /// the ones that run at once, see [`Self::asks_first`].
     pub const fn question_id(self) -> Option<&'static str> {

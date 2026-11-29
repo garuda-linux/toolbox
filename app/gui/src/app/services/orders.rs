@@ -6,6 +6,7 @@ use std::sync::Arc;
 
 use toolbox_core::domains::{AurPackages, AurWish, waiting_orders};
 use toolbox_core::features::packages::aur::route_refusal;
+use toolbox_gui_kit::toasts::ToastKind;
 use toolbox_services::aur_orders::{self, route_text_id};
 
 use crate::app::App;
@@ -37,7 +38,7 @@ impl App {
     /// Applies a read of build orders that landed. An apply that waited for
     /// it sends its plan in this same pass, unless the queue changed since
     /// the apply was clicked.
-    pub(in crate::app) fn take_orders(&mut self) {
+    pub(in crate::app) fn take_orders(&mut self, ctx: &egui::Context) {
         let snapshot = Arc::clone(&self.seen);
         let packages = &mut self.services.packages;
         let Some(landing) = packages.take_orders() else {
@@ -51,6 +52,12 @@ impl App {
         self.queue.edit(&snapshot, |changes, snapshot| {
             packages.land_orders(changes, snapshot, landing);
         });
+
+        for name in packages.take_dropped_builds() {
+            let name = Arg::from(name.as_str());
+            let dropped = i18n::text_with(ctx, "aur-dropped", &[("name", name)]);
+            self.toasts.add(ToastKind::Error, dropped);
+        }
 
         match (waiting, forced) {
             (Some(_), true) if kept => {

@@ -13,6 +13,7 @@ changes-running =
     }
 changes-review = Ansehen
 changes-show-console = Konsole anzeigen
+changes-open-console = Konsole anzeigen
 changes-hide = Ausblenden
 changes-together = Eine Passwortabfrage für alle Änderungen
 changes-apply-all =

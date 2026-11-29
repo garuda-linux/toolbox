@@ -77,6 +77,7 @@ impl App {
             UiCommand::ZoomIn => self.zoom(ctx, Zoom::larger(self.state.zoom)),
             UiCommand::ZoomOut => self.zoom(ctx, Zoom::smaller(self.state.zoom)),
             UiCommand::ZoomReset => self.zoom(ctx, Zoom::default()),
+            UiCommand::ReportBug => crate::links::open(ctx, crate::pages::about::BUGS),
             UiCommand::Help => {
                 let (file, anchor) = self.state.page.guide_topic();
                 self.pages.show_guide(file, anchor);

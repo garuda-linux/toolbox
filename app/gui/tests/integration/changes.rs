@@ -70,7 +70,7 @@ fn the_footer_counts_and_its_popover_lists_every_change_in_words() {
     assert!(harness.query_by_label("Queued Changes").is_some());
     assert!(harness.query_by_label("Install firefox").is_some());
     assert!(harness.query_by_label("Install vlc").is_some());
-    assert!(harness.query_by_label("Apply 2 changes").is_some());
+    assert!(harness.query_by_label("Apply 2 Changes").is_some());
 }
 
 #[test]

@@ -12,12 +12,12 @@ use std::time::Duration;
 
 use tokio::process::Command as Process;
 use tokio::sync::mpsc::unbounded_channel;
-use toolbox_core::features::console::HelperFailure;
+use toolbox_core::features::console::{HelperFailure, StepKind};
 use toolbox_plan::protocol::{Event, Failure, Mode, Outcome, encode};
 use toolbox_plan::{Plan, PlannedAction, RootAction, StepId, UserAction};
 use toolbox_system::pkexec::Refusal;
 
-use super::{ApplyCommand, Launcher, OutputGate, PlanId, Problem, Report, Reporter, serve};
+use super::{ApplyCommand, Launcher, Listed, OutputGate, PlanId, Problem, Report, Reporter, serve};
 
 const PLAN: PlanId = PlanId::new(1);
 
@@ -109,7 +109,11 @@ async fn run(plan: Plan, launcher: impl Launcher + 'static) -> Vec<Report> {
 fn started() -> Report {
     Report::PlanStarted {
         plan: PLAN,
-        steps: vec![(StepId::new(1), vec!["pacman-key --refresh-keys".to_owned()])],
+        steps: vec![Listed {
+            id: StepId::new(1),
+            commands: vec!["pacman-key --refresh-keys".to_owned()],
+            kind: StepKind::Plain,
+        }],
     }
 }
 

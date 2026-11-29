@@ -18,6 +18,7 @@ use tokio::sync::watch;
 use toolbox_appmenu::{Entry, Item, Menu, Modifier, Shortcut, Started, Submenu, Toggle};
 use toolbox_instance::bus::BUS_LIMIT;
 
+use crate::command::shortcuts::CONFIGURE;
 use crate::command::{CommandSender, UiCommand};
 use crate::page::PageId;
 use crate::zoom::Zoom;
@@ -59,6 +60,17 @@ pub struct Shown {
 /// for the one task that sends them.
 struct Served {
     menus: watch::Sender<Menu<UiCommand>>,
+}
+
+impl MenuState {
+    /// Keeps the state of this frame for the window's own menu.
+    pub fn keep(&self, ctx: &egui::Context) {
+        ctx.data_mut(|data| data.insert_temp(kept_id(), self.clone()));
+    }
+
+    pub fn kept(ctx: &egui::Context) -> Option<Self> {
+        ctx.data(|data| data.get_temp(kept_id()))
+    }
 }
 
 impl StartMenuBar {
@@ -154,6 +166,10 @@ pub fn on_session_bus(runtime: Handle) -> StartMenuBar {
     })
 }
 
+fn kept_id() -> egui::Id {
+    egui::Id::unique("toolbox_gui::appmenu::state")
+}
+
 pub fn menu(state: &MenuState, lookup: impl Fn(&str) -> String) -> Menu<UiCommand> {
     let text: Text<'_> = &lookup;
     let submenu = |id: &str, entries| Submenu {
@@ -166,7 +182,8 @@ pub fn menu(state: &MenuState, lookup: impl Fn(&str) -> String) -> Menu<UiComman
             submenu("appmenu-file", file(state, text)),
             submenu("appmenu-view", view(state, text)),
             submenu("appmenu-go", go(state, text)),
-            submenu("appmenu-help", vec![plain(text, UiCommand::Help)]),
+            submenu("appmenu-settings", vec![configure(text)]),
+            submenu("appmenu-help", help(text)),
         ],
     }
 }
@@ -206,6 +223,29 @@ fn view(state: &MenuState, text: Text<'_>) -> Vec<Entry<UiCommand>> {
             state.zoom.smaller() != state.zoom,
         ),
         plain(text, UiCommand::ZoomReset),
+    ]
+}
+
+/// KDE's Configure entry, which opens the Settings page.
+fn configure(text: Text<'_>) -> Entry<UiCommand> {
+    let command = UiCommand::Navigate(PageId::Settings);
+    let mut item = Item::new(command, text("appmenu-configure"));
+    item.shortcut = Some(shortcut(CONFIGURE));
+    Entry::Item(item)
+}
+
+/// As KDE's Help menu: the help of this page, the handbook, the bug
+/// tracker and About.
+fn help(text: Text<'_>) -> Vec<Entry<UiCommand>> {
+    let page = |page, id| Entry::Item(labelled(text, UiCommand::Navigate(page), id));
+
+    vec![
+        plain(text, UiCommand::Help),
+        page(PageId::Guide, "appmenu-handbook"),
+        Entry::Separator,
+        plain(text, UiCommand::ReportBug),
+        Entry::Separator,
+        page(PageId::About, "appmenu-about"),
     ]
 }
 
@@ -255,7 +295,8 @@ const fn toggled(mut item: Item<UiCommand>, toggle: Toggle) -> Entry<UiCommand> 
     Entry::Item(item)
 }
 
-/// egui's Command is Ctrl on Linux. Qt names plus and minus by word.
+/// egui's Command is Ctrl on Linux. Qt names plus, minus and the comma by
+/// word.
 fn shortcut(keys: KeyboardShortcut) -> Shortcut {
     let held = [
         (
@@ -270,6 +311,8 @@ fn shortcut(keys: KeyboardShortcut) -> Shortcut {
         "plus"
     } else if keys.logical_key == Key::Minus {
         "minus"
+    } else if keys.logical_key == Key::Comma {
+        "comma"
     } else {
         keys.logical_key.name()
     };

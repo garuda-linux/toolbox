@@ -146,6 +146,9 @@ fn controls(
         &[("user", Arg::from(row.user.name.as_str()))],
     );
 
+    // Menu before button, as on every page.
+    row_menu(ui, state, &more, |ui| menu(ui, context, row, dialog));
+
     let name = &row.user.name;
 
     if row.queued.removal.is_some() {
@@ -162,8 +165,6 @@ fn controls(
             *dialog = Some(Dialog::Edit(Edit::new(row)));
         }
     }
-
-    row_menu(ui, state, &more, |ui| menu(ui, context, row, dialog));
 }
 
 /// An account queued for removal gets no new password.

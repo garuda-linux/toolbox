@@ -7,10 +7,6 @@ use crate::{i18n, page_ui};
 
 impl App {
     pub(super) fn follow_menu_bar(&mut self, ctx: &egui::Context) {
-        let Some(shown) = &mut self.menu_bar else {
-            return;
-        };
-
         let state = MenuState {
             language: i18n::language(ctx),
             page: self.state.page,
@@ -24,6 +20,9 @@ impl App {
             zoom: self.state.zoom,
         };
 
-        shown.follow(state, |id| i18n::text(ctx, id).into_owned());
+        state.keep(ctx);
+        if let Some(shown) = &mut self.menu_bar {
+            shown.follow(state, |id| i18n::text(ctx, id).into_owned());
+        }
     }
 }

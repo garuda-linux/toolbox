@@ -14,19 +14,22 @@ pub fn steps() -> Vec<Step> {
         Step::tab("Maintenance"),
         Step::wait("Package Care"),
         Step::Shot("maintenance"),
-        // Each row's Queue sits beside its Run and turns into Remove from
-        // queue while the task waits.
-        Step::button("Queue Removal"),
-        Step::wait("Remove from Queue"),
+        // Each row's menu queues its task and offers Remove from Queue
+        // while the task waits.
+        Step::button("More actions for Remove orphans"),
+        Step::click("Queue Removal"),
+        Step::wait("Runs with Apply"),
         Step::Shot("maintenance-queued"),
-        Step::button("Remove from Queue"),
-        Step::WaitGone("Remove from Queue"),
-        Step::button("Queue Cleanup"),
-        Step::wait("Remove from Queue"),
+        Step::button("More actions for Remove orphans"),
+        Step::click("Remove from Queue"),
+        Step::WaitGone("Runs with Apply"),
+        Step::button("More actions for Clean package cache"),
+        Step::click("Queue Cleanup"),
+        Step::wait("Runs with Apply"),
         Step::click("Apply"),
         Step::wait("Test mode: nothing was changed"),
         // A test run skips every step, so the cleanup stays queued.
-        Step::wait("Remove from Queue"),
+        Step::wait("Runs with Apply"),
         Step::Shot("maintenance-applied"),
         // A test run prints nothing, so the Console's menu offers only to
         // clear it. Sharing is covered by the integration tests.
@@ -44,7 +47,7 @@ pub fn steps() -> Vec<Step> {
         // The palette opens the tab that holds a repair.
         Step::shortcut(Key::K),
         Step::Text("reset audio"),
-        Step::WaitContaining("Reset Audio Repairs"),
+        Step::WaitContaining("Reset audio Repairs"),
         Step::Shot("maintenance-palette"),
         Step::press(Key::Enter),
         Step::wait("Repairs"),

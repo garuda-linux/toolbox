@@ -63,7 +63,7 @@ boot-os-prober = Search for other operating systems
 boot-os-prober-detail = Adds other installed systems to the boot menu with os-prober.
 
 # A kernel the Kernels page proposed as the default.
-boot-proposal-offer = The menu entry of the kernel { $kernel } can become the default. Nothing is queued until you choose Queue as default.
+boot-proposal-offer = The menu entry of the kernel { $kernel } can become the default. Nothing is queued until you choose Queue as Default.
 boot-proposal-same = The kernel { $kernel } already is the default entry.
 boot-proposal-remember = GRUB boots the entry that was booted last. Switch Remember the last entry off to make the kernel { $kernel } the default.
 boot-proposal-none = The boot menu has no entry for the kernel { $kernel }. Pick the entry yourself, or generate the menu again by applying any change of this page.

@@ -4,12 +4,11 @@ use toolbox_core::features::maintenance::{
     CLEANUP_OPERATIONS, RunNow, Tool, cleanup_queued, upgrade_queued,
 };
 use toolbox_core::features::status::cleanup_detail_id;
-use toolbox_gui_kit::widgets::{ActionRow, ButtonKind, pill_button, text_button, text_link};
+use toolbox_gui_kit::widgets::{ActionRow, ButtonKind, pill_button, run_now_button, text_button};
 use toolbox_gui_kit::{UiExt as _, icons};
 use toolbox_plan::UnitName;
 use toolbox_services::home::Overview;
 use toolbox_system::HealthLevel;
-use toolbox_text::size;
 
 use super::super::HomePage;
 use super::{run_button, run_row};
@@ -99,7 +98,7 @@ fn aur_button(ui: &mut Ui, context: &PageContext<'_>) {
     let text = i18n::text(&ctx, id);
     let pressed = ui
         .enabled_ui(!context.busy && !reading, |ui| {
-            pill_button(ui, &text, ButtonKind::Soft)
+            run_now_button(ui, &text, ButtonKind::Soft)
         })
         .inner;
 
@@ -112,7 +111,7 @@ fn aur_button(ui: &mut Ui, context: &PageContext<'_>) {
 
 fn show_packages(page: &mut HomePage, ui: &mut Ui) {
     let text = i18n::text(ui.ctx(), "home-show-packages");
-    if text_link(ui, &text, &text).clicked() {
+    if text_button(ui, &text, &text).clicked() {
         page.updates_open = true;
     }
 }
@@ -213,7 +212,7 @@ pub(super) fn restart(page: &mut HomePage, ui: &mut Ui, context: &PageContext<'_
             let restart = i18n::text(&ctx, "home-restart-button");
             let pressed = ui
                 .enabled_ui(!context.busy, |ui| {
-                    pill_button(ui, &restart, ButtonKind::Soft)
+                    run_now_button(ui, &restart, ButtonKind::Soft)
                 })
                 .inner;
 
@@ -267,7 +266,7 @@ pub(super) fn cleanup(ui: &mut Ui, context: &PageContext<'_>, overview: &Overvie
     let ctx = ui.ctx().clone();
     let title = i18n::text(&ctx, "home-cleanup");
     let orphans = overview.machine.orphans;
-    let cache = size(overview.machine.package_cache);
+    let cache = i18n::size(&ctx, overview.machine.package_cache);
     let detail = i18n::text_with(
         &ctx,
         cleanup_detail_id(orphans),

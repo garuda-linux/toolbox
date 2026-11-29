@@ -3,8 +3,8 @@ mod mirror;
 mod tests;
 
 use mirror::MirrorWatch;
-use toolbox_core::features::console::asks_review;
 use toolbox_core::features::console::ending::Ending;
+use toolbox_core::features::console::{REVIEW_HISTORY_LINES, StepKind};
 use toolbox_core::features::diagnostics::{Known, Redacted, redact};
 use toolbox_plan::protocol::{self, Failure, Mode};
 use toolbox_plan::{PackageName, Plan, StepId, TargetList};
@@ -36,6 +36,15 @@ pub struct StepRow {
     pub id: StepId,
     pub command: String,
     pub state: StepState,
+    pub kind: StepKind,
+}
+
+/// Whether the terminal still holds all a review printed.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Review {
+    Whole,
+    /// It printed more than the terminal keeps.
+    Cut,
 }
 
 pub struct Console {
@@ -47,6 +56,7 @@ pub struct Console {
     /// A plan was refused because another one runs.
     refused: bool,
     cancel_waits: bool,
+    review: Review,
     output: bool,
     share: Upload,
     mirror: MirrorWatch,
@@ -69,6 +79,7 @@ impl Console {
             rejected: None,
             refused: false,
             cancel_waits: false,
+            review: Review::Whole,
             sent: PlanId::default(),
             output: false,
             share: Upload::default(),
@@ -89,10 +100,11 @@ impl Console {
             Report::PlanStarted { plan, steps } => {
                 self.steps = steps
                     .into_iter()
-                    .map(|(id, lines)| StepRow {
-                        id,
-                        command: lines.join(" "),
+                    .map(|listed| StepRow {
+                        id: listed.id,
+                        command: listed.commands.join(" "),
                         state: StepState::Waiting,
+                        kind: listed.kind,
                     })
                     .collect();
                 self.wipe_output();
@@ -160,6 +172,10 @@ impl Console {
                 self.output |= !data.is_empty();
                 self.mirror.output(step, &data);
                 self.terminal.feed_str(&data);
+                if self.review_waits() && self.terminal.history_is_full() {
+                    self.review = Review::Cut;
+                }
+
                 return;
             }
             protocol::Event::Rejected { reason } => {
@@ -173,6 +189,9 @@ impl Console {
 
         if let Some(row) = self.steps.iter_mut().find(|row| row.id == step) {
             row.state = state;
+            if state == StepState::Running && row.kind == StepKind::Review {
+                self.terminal.keep_history(REVIEW_HISTORY_LINES);
+            }
         }
     }
 
@@ -226,8 +245,18 @@ impl Console {
         self.output
     }
 
+    /// The terminal's text as it is copied and shared: without the
+    /// characters that hide or reorder text. The zero-width joiner stays,
+    /// as emoji are built with it.
     pub fn output_text(&self) -> String {
-        self.terminal.to_plain_text()
+        self.terminal
+            .to_plain_text()
+            .chars()
+            .filter(|character| {
+                matches!(character, '\n' | '\t' | '\u{200d}')
+                    || !toolbox_text::is_hidden(*character)
+            })
+            .collect()
     }
 
     /// The output as it may leave the machine.
@@ -256,6 +285,7 @@ impl Console {
     fn wipe_output(&mut self) {
         self.terminal = Terminal::new(self.terminal.size());
         self.output = false;
+        self.review = Review::Whole;
 
         // A running upload keeps its row, so its link still has a place
         // to arrive.
@@ -278,7 +308,13 @@ impl Console {
             && self
                 .steps
                 .iter()
-                .any(|step| step.state == StepState::Running && asks_review(&step.command))
+                .any(|step| step.state == StepState::Running && step.kind == StepKind::Review)
+    }
+
+    /// A review printed more than the terminal keeps, so its start may be
+    /// gone. It stays until the output is wiped.
+    pub fn review_cut(&self) -> bool {
+        self.review == Review::Cut
     }
 
     /// Buttons that would start a plan wait while this holds.

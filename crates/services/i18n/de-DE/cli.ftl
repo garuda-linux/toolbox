@@ -46,6 +46,7 @@ cli-busy = es werden noch andere Änderungen übernommen, erneut versuchen, soba
 cli-driver-not-listed = das ist kein Netzwerktreiber dieses Systems, siehe `network drivers list`
 cli-driver-loaded = dieser Treiber ist schon geladen
 cli-driver-not-loaded = dieser Treiber ist nicht geladen
+cli-driver-no-network-manager = Treiber werden nur geladen und entladen, wo NetworkManager installiert ist
 
 cli-boot-needs-confirm =
     `{ $value }` öffnet beim Start eine Root-Shell oder schaltet eine Sicherheitsschicht ab

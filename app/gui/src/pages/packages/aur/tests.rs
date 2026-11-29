@@ -49,7 +49,7 @@ fn while_the_aur_is_off_its_chip_hides_and_a_hint_leads_to_settings() {
 
     assert!(harness.query_by_label("AUR").is_none());
     harness
-        .get_by_role_and_label(Role::Link, "Turn them on in Settings")
+        .get_by_role_and_label(Role::Button, "Turn them on in Settings")
         .click();
     harness.run();
 

@@ -11,7 +11,8 @@ use egui::{Context, Id};
 use fluent_templates::LanguageIdentifier;
 use toolbox_config::Language;
 pub use toolbox_services::i18n::{
-    Arg, FALLBACK, available, language_from_env, name_of, text_in, text_or_in, text_with_in,
+    Arg, FALLBACK, available, decimal_in, language_from_env, name_of, size_in, text_in, text_or_in,
+    text_with_in,
 };
 
 /// Makes `language` the one every following [`text`] call uses.
@@ -31,6 +32,17 @@ pub fn text_or(ctx: &Context, id: &str, fallback: &str) -> Cow<'static, str> {
 
 pub fn text_with(ctx: &Context, id: &str, args: &[(&'static str, Arg<'_>)]) -> Cow<'static, str> {
     text_with_in(&language(ctx), id, args)
+}
+
+/// `bytes` as a size with the decimal mark of the window's language.
+pub fn size(ctx: &Context, bytes: u64) -> String {
+    size_in(&language(ctx), bytes)
+}
+
+/// `number`, written with a point, with the decimal mark of the window's
+/// language.
+pub fn decimal(ctx: &Context, number: &str) -> String {
+    decimal_in(&language(ctx), number)
 }
 
 pub fn language(ctx: &Context) -> LanguageIdentifier {

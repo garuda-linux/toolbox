@@ -12,7 +12,7 @@ use toolbox_core::features::packages::list::Catalog;
 use toolbox_core::features::packages::{OptionalDependency, PackageDetails};
 use toolbox_gui_kit::fonts::{BODY, Weight};
 use toolbox_gui_kit::row_cache::{RowCache, Same};
-use toolbox_gui_kit::widgets::{minor_heading, rich, text_button, text_link};
+use toolbox_gui_kit::widgets::{minor_heading, rich, text_button};
 use toolbox_gui_kit::{UiExt as _, tokens};
 use toolbox_plan::PackageName;
 use toolbox_text::OutsideText;
@@ -209,7 +209,7 @@ fn name(
         return None;
     };
 
-    text_link(ui, value, value).clicked().then_some(package)
+    text_button(ui, value, value).clicked().then_some(package)
 }
 
 fn more(ui: &mut Ui, hidden: usize, all: &mut bool) {

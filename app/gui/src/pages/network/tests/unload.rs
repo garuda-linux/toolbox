@@ -36,3 +36,21 @@ fn unloading_a_driver_asks_first_and_keeps_it_on_no() {
         })]
     );
 }
+
+#[test]
+fn without_network_manager_no_driver_is_loaded_or_unloaded() {
+    let mut drivers_only = toolbox_core::Snapshot::default();
+    drivers_only.insert(super::facts());
+    let mut harness = crate::testing::PageFixture {
+        snapshot: std::sync::Arc::new(drivers_only),
+        ..crate::testing::PageFixture::default()
+    }
+    .harness(super::NetworkPage::default());
+
+    harness.run();
+    tab(&mut harness, "Drivers");
+
+    assert!(harness.query_by_label("Showing 3 of 3 drivers").is_some());
+    assert!(harness.query_by_label("Unload…").is_none());
+    assert!(harness.query_by_label("Load").is_none());
+}

@@ -12,7 +12,7 @@ use std::collections::BTreeSet;
 use std::sync::Arc;
 
 pub use reads::OrderReads;
-use toolbox_core::domains::{BuildOrder, InstalledPackages};
+use toolbox_core::domains::{BuildOrder, InstalledPackages, drop_build};
 use toolbox_core::features::packages::aur::{give_order, needing_orders};
 use toolbox_core::{ChangeSet, Snapshot};
 pub use toolbox_exec::RouteProblem;
@@ -112,6 +112,9 @@ pub fn read_every(
 /// Gives each queued build of `orders` its order, in memory. A build whose
 /// order did not come back waits again. Returns the reason of each package
 /// that has no order. A paru build keeps its wish.
+///
+/// A build the AUR lacks leaves the queue, as no later read would give it
+/// an order.
 pub fn fill(queue: &mut Queue, snapshot: &Snapshot, orders: Orders) -> Vec<(PackageName, NoOrder)> {
     queue.edit(snapshot, |changes, snapshot| {
         fill_changes(changes, snapshot, orders)
@@ -130,7 +133,12 @@ pub(crate) fn fill_changes(
         match outcome {
             Ok(order) => give_order(changes, snapshot, &package, Some(order)),
             Err(reason) => {
-                give_order(changes, snapshot, &package, None);
+                if matches!(reason, NoOrder::Missing(_)) {
+                    drop_build(changes, &package);
+                } else {
+                    give_order(changes, snapshot, &package, None);
+                }
+
                 missing.push((package, reason));
             }
         }

@@ -14,7 +14,7 @@ use serde::Serialize;
 use toolbox_cli::output::json_line;
 use toolbox_plan::protocol::{Event, Outcome};
 use toolbox_plan::{Plan, PlannedAction, RemoteAction, RootAction, StepId, UserAction};
-use toolbox_services::apply::{Problem, Report};
+use toolbox_services::apply::{Listed, Problem, Report};
 
 use super::show::{Clock, failed, refused};
 
@@ -72,7 +72,7 @@ enum Ended {
 
 pub(super) struct Events {
     /// The plan's steps in their order, each with its command lines.
-    steps: Vec<(StepId, Vec<String>)>,
+    steps: Vec<Listed>,
     begun: HashMap<StepId, Instant>,
     clock: Clock,
     /// Output of the running step after its last line break.
@@ -125,15 +125,15 @@ impl Events {
 
     /// Where `step` stands in the plan, from 1.
     fn number(&self, step: StepId) -> usize {
-        let index = self.steps.iter().position(|(id, _)| *id == step);
+        let index = self.steps.iter().position(|listed| listed.id == step);
         index.map_or(0, |index| index + 1)
     }
 
     fn command(&self, step: StepId) -> &[String] {
         self.steps
             .iter()
-            .find(|(id, _)| *id == step)
-            .map_or(&[], |(_, command)| command.as_slice())
+            .find(|listed| listed.id == step)
+            .map_or(&[], |listed| listed.commands.as_slice())
     }
 
     /// One `output` line for each line `data` completes. The rest waits

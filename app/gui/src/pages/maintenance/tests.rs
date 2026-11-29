@@ -88,11 +88,10 @@ fn disabled(harness: &Page, label: &str) -> Vec<bool> {
 fn an_operation_runs_now_or_waits_in_the_queue() {
     let mut harness = page(with(programs(), Maintenance::default()));
 
-    assert!(
-        harness
-            .query_by_label("More actions for Remove orphans")
-            .is_none()
-    );
+    harness
+        .get_by_label("More actions for Remove orphans")
+        .click();
+    harness.run();
     harness.get_by_label("Queue Removal").click();
     harness.run();
     harness.get_all_by_label("Run Now").next().unwrap().click();
@@ -163,7 +162,7 @@ fn repairs_lists_the_repairs_it_can_run() {
     let mut harness = page(with(programs(), Maintenance::default()));
     open_tab(&mut harness, "Repairs");
 
-    assert!(harness.query_by_label("Reset Audio").is_some());
+    assert!(harness.query_by_label("Reset audio").is_some());
     assert!(harness.query_by_label("Install garuda-update").is_none());
 
     harness.get_all_by_label("Run").next().unwrap().click();

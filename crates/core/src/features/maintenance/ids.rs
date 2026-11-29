@@ -35,6 +35,17 @@ impl Operation {
         }
     }
 
+    /// The name on the question's button and in its title, which take
+    /// Title Case where the row's name takes sentence case. `None` for an
+    /// operation that does not [ask first](Self::asks_first).
+    pub const fn answer_id(self) -> Option<&'static str> {
+        match self {
+            Self::RemoveOrphans => Some("maintenance-op-remove-orphans-answer"),
+            Self::CleanPackageCache => Some("maintenance-op-clean-package-cache-answer"),
+            Self::RefreshKeyring | Self::RemoveDatabaseLock | Self::UpgradeSystem => None,
+        }
+    }
+
     /// `None` for an operation that does not [ask first](Self::asks_first).
     pub const fn question_id(self) -> Option<&'static str> {
         match self {

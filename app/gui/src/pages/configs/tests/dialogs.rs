@@ -347,6 +347,16 @@ fn the_review_sits_in_the_windows_centre() {
 }
 
 #[test]
+fn the_review_answers_are_save_discard_and_cancel_from_the_left() {
+    let harness = page(listed().with(reviewing(), Viewing::default()));
+    let left = |label: &str| harness.get_by_label(label).rect().left();
+
+    assert!(left("Save") < left("Discard…"));
+    assert!(left("Discard…") < left("Cancel"));
+    assert!(harness.query_by_label("Edit Again").is_none());
+}
+
+#[test]
 fn the_review_of_an_edit_is_pictured() {
     let mut shown = page(listed().with(reviewing(), Viewing::default()));
     shown.run();

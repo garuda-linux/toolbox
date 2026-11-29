@@ -7,7 +7,7 @@ use egui::accesskit::Role;
 use egui_kittest::kittest::Queryable as _;
 use futures_lite::future::Boxed;
 use tokio::runtime::Runtime;
-use toolbox_core::domains::InstalledPackages;
+use toolbox_core::domains::{CurrentWifiBackend, InstalledPackages};
 use toolbox_core::features::network::{
     BlacklistEntry, Category, Connectivity, DefaultRoute, Device, ModuleFacts, NetworkModule,
     Radio, RadioAccess, RadioKind, RadioTarget, pci_devices,
@@ -147,6 +147,7 @@ fn system() -> Snapshot {
         }],
     });
     snapshot.insert(InstalledPackages(packages(&["traceroute"])));
+    snapshot.insert(CurrentWifiBackend(toolbox_plan::WifiBackend::WpaSupplicant));
     snapshot
 }
 

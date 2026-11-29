@@ -12,7 +12,7 @@ use crate::i18n;
 /// The line above the header while a review waits for Continue: the hint and
 /// Continue. The header has no room for either beside its own buttons.
 pub(super) fn review_hint(ui: &mut Ui, console: &Console, commands: &CommandSender) {
-    if !console.review_waits() {
+    if !console.review_waits() || console.review_cut() {
         return;
     }
 

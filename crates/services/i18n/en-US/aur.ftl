@@ -13,3 +13,5 @@ aur-order-unread = { $name } has no build order yet: paru could not be asked.
 aur-order-route = { $name } has no build order: its build folder cannot be used.
 aur-order-missing = { $name } has no build order: the AUR does not have it.
 aur-order-not-named = { $name } has no build order: paru does not build it from the AUR.
+# A queued AUR build left the queue. $name is the package.
+aur-dropped = { $name } was taken out of the queue: the AUR does not have it.

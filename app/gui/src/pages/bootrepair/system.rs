@@ -188,7 +188,11 @@ fn targets(
 
     let title = i18n::text(&ctx, title).into_owned();
     let detail = i18n::text(&ctx, detail).into_owned();
-    let lines: Vec<String> = choices.iter().map(texts::target_line).collect();
+    let lines: Vec<String> = choices
+        .iter()
+        .map(|choice| texts::target_line(ui.ctx(), choice))
+        .collect();
+
     let names: Vec<&str> = lines.iter().map(String::as_str).collect();
     let selected = current.and_then(|current| choices.iter().position(|each| each == current));
     if let Some(picked) = select_row(ui, true, (&title, &detail), &names, selected)
@@ -202,7 +206,11 @@ fn targets(
 fn root(ui: &mut Ui, (facts, system): (&RepairFacts, &System), page: &mut BootRepairPage) {
     let ctx = ui.ctx().clone();
     let systems = &facts.inventory.systems;
-    let lines: Vec<String> = systems.iter().map(texts::system_line).collect();
+    let lines: Vec<String> = systems
+        .iter()
+        .map(|each| texts::system_line(ui.ctx(), each))
+        .collect();
+
     let names: Vec<&str> = lines.iter().map(String::as_str).collect();
     let current = systems
         .iter()

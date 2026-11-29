@@ -81,7 +81,12 @@ impl App {
                 }
             };
 
+            let cut = self.console.review_cut();
             self.console.take(report);
+            if self.console.review_cut() && !cut {
+                self.to_service(ApplyCommand::Cancel);
+            }
+
             if finished {
                 self.plans.last_ending = self.console.ending(Mode::of_dry_run(self.dry_run));
             }
@@ -261,7 +266,7 @@ impl App {
 
     pub(super) fn take_services(&mut self, ctx: &egui::Context) {
         self.take_page_services(ctx);
-        self.take_orders();
+        self.take_orders(ctx);
         self.take_aur_upgrade();
         self.take_output_share(ctx);
         self.read_held_parts();

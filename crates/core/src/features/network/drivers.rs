@@ -14,7 +14,7 @@ pub use toolbox_state::network::drivers::{
 };
 use toolbox_text::OutsideText;
 
-use crate::domains::ModuleBlacklist;
+use crate::domains::{CurrentWifiBackend, ModuleBlacklist};
 use crate::features::drop_refused;
 use crate::features::search::{Needle, Searchable, filter as found};
 use crate::{ChangeSet, Snapshot, Toggle};
@@ -120,6 +120,9 @@ pub enum Refusal {
 /// Why a load or an unload was not taken.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SwitchRefusal {
+    /// A load and an unload stop and start NetworkManager around the
+    /// module, so they need it installed.
+    NoNetworkManager,
     /// The list shows network drivers only.
     NotListed,
     AlreadyLoaded,
@@ -272,6 +275,13 @@ fn only_another_file(module: &KernelModule, facts: &ModuleFacts) -> bool {
         .peekable();
 
     entries.peek().is_some() && entries.all(|entry| !entry.own)
+}
+
+/// Whether a driver is loaded and unloaded here. Both stop and start
+/// NetworkManager around the module. Its drop-in folder, which the read of
+/// the Wi-Fi backend needs too, says that it is installed.
+pub fn switches_drivers(snapshot: &Snapshot) -> bool {
+    snapshot.part::<CurrentWifiBackend>().is_some()
 }
 
 /// Loads the module at once in the Console.

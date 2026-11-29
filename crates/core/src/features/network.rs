@@ -15,7 +15,7 @@ pub use drivers::{
     BlacklistAction, BlacklistEntry, Category, DriverDetail, DriverFilter, DriverRow, DriverState,
     ModuleFacts, NetworkModule, Refusal, SwitchRefusal, driver_rows, loaded_modules,
     network_modules, plan_load, plan_switch, plan_unload, queue_blacklist, recheck_blacklist,
-    set_blacklisted, visible,
+    set_blacklisted, switches_drivers, visible,
 };
 pub use status::{
     Connectivity, DefaultRoute, NetworkUnit, Radio, RadioAccess, RadioKind, RadioSummary,

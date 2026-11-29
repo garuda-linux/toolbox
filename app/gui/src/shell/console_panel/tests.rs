@@ -1,9 +1,11 @@
 mod notices;
+mod scroll;
 
 use std::cell::Cell;
 use std::rc::Rc;
 
 use egui_kittest::kittest::Queryable as _;
+use toolbox_core::features::console::StepKind;
 use toolbox_plan::StepId;
 
 use super::list::{step_state, steps};
@@ -31,6 +33,7 @@ fn a_long_command_stays_in_its_row_and_shows_whole_on_hover() {
         id: StepId::new(1),
         command: command.clone(),
         state: StepState::Skipped,
+        kind: StepKind::Plain,
     }];
 
     let widest = Rc::new(Cell::new(0.0_f32));
@@ -83,6 +86,7 @@ fn a_short_outcome_leaves_no_wide_gap_before_its_command() {
         id: StepId::new(1),
         command: "pacman -S firefox".to_owned(),
         state: StepState::Succeeded,
+        kind: StepKind::Plain,
     }];
 
     let mut harness =
@@ -323,7 +327,11 @@ fn a_running_plan_shows_the_terminal_cursor() {
     let mut harness = terminal_box(false);
     harness.state_mut().take(crate::apply::Report::PlanStarted {
         plan: crate::apply::PlanId::new(1),
-        steps: vec![(StepId::new(1), vec!["pacman -S firefox".to_owned()])],
+        steps: vec![crate::apply::Listed {
+            id: StepId::new(1),
+            commands: vec!["pacman -S firefox".to_owned()],
+            kind: StepKind::Plain,
+        }],
     });
     harness.run();
 
@@ -339,6 +347,7 @@ fn the_step_list_scrolls_from_the_right_edge_of_its_card() {
             id: StepId::new(number),
             command: format!("step {number}"),
             state: StepState::Waiting,
+            kind: StepKind::Plain,
         })
         .collect();
 
@@ -354,40 +363,5 @@ fn the_step_list_scrolls_from_the_right_edge_of_its_card() {
     assert!(
         after < before,
         "step 1 stayed at {after} after a wheel turn at the right edge"
-    );
-}
-
-/// A long plan runs its later steps below the list's fold, where the
-/// running one would hide.
-#[test]
-fn the_running_step_scrolls_into_view() {
-    let shown = |running: u32| {
-        let rows: Vec<StepRow> = (1..=12_u32)
-            .map(|number| StepRow {
-                id: StepId::new(number),
-                command: format!("step {number}"),
-                state: match number.cmp(&running) {
-                    std::cmp::Ordering::Less => StepState::Succeeded,
-                    std::cmp::Ordering::Equal => StepState::Running,
-                    std::cmp::Ordering::Greater => StepState::Waiting,
-                },
-            })
-            .collect();
-
-        let mut harness = toolbox_gui_kit::testing::harness(600.0, 400.0)
-            .build_ui(move |ui| steps(ui, &rows, false));
-
-        harness.run();
-        harness
-    };
-
-    let first = shown(1).get_by_label("step 1").rect();
-    let running = shown(11).get_by_label("step 11").rect();
-    assert!(
-        running.bottom() <= first.top() + super::STEPS_HEIGHT + 1.0,
-        "the running step ends at {}, the list shows {} px from {}",
-        running.bottom(),
-        super::STEPS_HEIGHT,
-        first.top()
     );
 }

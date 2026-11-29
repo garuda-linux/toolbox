@@ -7,7 +7,6 @@ use toolbox_gui_kit::fonts::{BODY, SMALL, Weight};
 use toolbox_gui_kit::tokens;
 use toolbox_gui_kit::widgets::{Tone, rich, status_dot, tag_on_row, title_line};
 use toolbox_plan::PackageName;
-use toolbox_text::size;
 
 use super::PackageRow;
 use crate::i18n;
@@ -73,7 +72,7 @@ pub(super) fn origin_line(ctx: &Context, entry: &IndexEntry) -> String {
     [
         repository(ctx, &entry.origin),
         version.to_owned(),
-        size(entry.size),
+        i18n::size(ctx, entry.size),
     ]
     .join(" · ")
 }

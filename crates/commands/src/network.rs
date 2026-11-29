@@ -19,6 +19,7 @@ use toolbox_cli::output::{Mark, Row};
 use toolbox_core::features::network::{
     ModuleFacts, RadioKind, RadioTarget, Refusal as DriverRefusal, SwitchRefusal, driver_rows,
     flight_mode, plan_ping, plan_switch, plan_traceroute, radio_summary, set_blacklisted,
+    switches_drivers,
 };
 use toolbox_core::{ChangeSet, Snapshot};
 use toolbox_plan::{Bounded, HostName, KernelModule, Plan, Toggle};
@@ -118,6 +119,10 @@ fn drivers_unread() -> Refused {
 /// or one already in that state.
 pub fn switch(args: &ModuleArgs, load: Toggle, snapshot: &Snapshot) -> Result<Plan, Refused> {
     let facts = snapshot.part::<ModuleFacts>().ok_or_else(drivers_unread)?;
+    if !switches_drivers(snapshot) {
+        let line = why::driver_switch(SwitchRefusal::NoNetworkManager);
+        return Err(Refused::Unavailable(line.into_owned()));
+    }
 
     plan_switch(&args.module, load, facts).map_err(|refusal| {
         let line = why::driver_switch(refusal).into_owned();
@@ -130,6 +135,7 @@ pub fn switch(args: &ModuleArgs, load: Toggle, snapshot: &Snapshot) -> Result<Pl
                 )
             }
             SwitchRefusal::AlreadyLoaded | SwitchRefusal::NotLoaded => Refused::NothingToDo(line),
+            SwitchRefusal::NoNetworkManager => Refused::Unavailable(line),
         }
     })
 }

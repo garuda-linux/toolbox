@@ -1,12 +1,12 @@
-use toolbox_core::features::console::HelperFailure;
 use toolbox_core::features::console::ending::Ending;
+use toolbox_core::features::console::{HelperFailure, REVIEW_HISTORY_LINES, StepKind};
 use toolbox_plan::StepId;
 use toolbox_plan::protocol::{Event, Failure, Mode, Outcome};
 use toolbox_system::pkexec::Refusal;
 use toolbox_terminal::TerminalSize;
 
 use super::{Console, Status, StepState};
-use crate::apply::{PlanId, Problem, Report};
+use crate::apply::{Listed, PlanId, Problem, Report};
 
 /// The plan the tests run, and one sent while it runs.
 const FIRST: PlanId = PlanId::new(1);
@@ -19,12 +19,20 @@ const fn finished(succeeded: bool) -> Report {
     }
 }
 
+fn listed(number: u32, command: &str, kind: StepKind) -> Listed {
+    Listed {
+        id: StepId::new(number),
+        commands: vec![command.to_owned()],
+        kind,
+    }
+}
+
 fn started(console: &mut Console) {
     console.take(Report::PlanStarted {
         plan: FIRST,
         steps: vec![
-            (StepId::new(1), vec!["pacman -S firefox".to_owned()]),
-            (StepId::new(2), vec!["systemctl enable sshd".to_owned()]),
+            listed(1, "pacman -S firefox", StepKind::Plain),
+            listed(2, "systemctl enable sshd", StepKind::Plain),
         ],
     });
 }
@@ -232,6 +240,51 @@ fn output(console: &mut Console, data: &str) {
         step: StepId::new(1),
         data: data.to_owned(),
     }));
+}
+
+/// A plan of the one step `command` of `kind`, which runs.
+fn running(command: &str, kind: StepKind) -> Console {
+    let mut console = Console::new();
+    console.take(Report::PlanStarted {
+        plan: FIRST,
+        steps: vec![listed(1, command, kind)],
+    });
+    console.take(Report::Step(Event::Started {
+        step: StepId::new(1),
+    }));
+    console
+}
+
+#[test]
+fn a_review_keeps_its_start_and_says_when_it_is_cut_all_the_same() {
+    let lines = |count: usize| format!("PKGBUILD\r\n{}", "x\r\n".repeat(count));
+
+    let mut other = running("pacman -S firefox", StepKind::Plain);
+    output(&mut other, &lines(6000));
+    assert!(!other.output_text().starts_with("PKGBUILD"));
+    assert!(!other.review_cut());
+
+    let mut console = running("paru -G -- octopi-git", StepKind::Review);
+    output(&mut console, &lines(6000));
+    assert!(console.output_text().starts_with("PKGBUILD"));
+    assert!(!console.review_cut());
+
+    output(&mut console, &lines(REVIEW_HISTORY_LINES));
+    assert!(console.review_cut());
+}
+
+#[test]
+fn copied_and_shared_output_holds_no_hidden_character_but_the_joiner() {
+    let mut console = running("makepkg", StepKind::Plain);
+    output(
+        &mut console,
+        "evil\u{202e}txt.exe a\u{200b}b \u{1f468}\u{200d}\u{1f469}\r\n",
+    );
+
+    let text = console.output_text();
+    assert!(text.contains("\u{1f468}\u{200d}\u{1f469}"), "{text:?}");
+    assert!(!text.contains(['\u{202e}', '\u{200b}']), "{text:?}");
+    assert_eq!(console.shareable_output().text(), text);
 }
 
 #[test]

@@ -89,6 +89,21 @@ fn the_text_is_at_the_left_and_the_buttons_at_the_right() {
     );
 }
 
+#[test]
+fn the_footer_opens_the_console_from_a_button_beside_the_count() {
+    let mut harness = app_with(&["firefox"]);
+    let opener = harness.get_by_role_and_label(Role::Button, "Show the Console");
+    let count = harness.get_by_label("1 change queued").rect();
+
+    assert!(opener.rect().left() >= count.right());
+    assert!(harness.query_by_label("Hide the Console").is_none());
+
+    opener.click();
+    harness.run();
+
+    assert!(harness.query_by_label("Hide the Console").is_some());
+}
+
 /// With no queue the footer has no area, so the page keeps its whole height
 /// and no bar is drawn.
 #[test]

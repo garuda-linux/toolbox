@@ -19,7 +19,7 @@ use std::sync::Arc;
 
 use tokio::runtime::Handle;
 use tokio::sync::mpsc::{UnboundedReceiver, unbounded_channel};
-use toolbox_core::features::console::HelperFailure;
+use toolbox_core::features::console::{HelperFailure, StepKind};
 use toolbox_plan::protocol::{Answer, Event, TerminalSize};
 use toolbox_plan::{Plan, Segment, StepId};
 use toolbox_system::pkexec::Refusal;
@@ -49,13 +49,21 @@ pub enum ApplyCommand {
     Finish,
 }
 
+/// One step of a started plan, as its watchers list it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Listed {
+    pub id: StepId,
+    pub commands: Vec<String>,
+    pub kind: StepKind,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Report {
     /// Every step with its command lines, for the step list and so a dry
     /// run's success can be checked against what was really sent.
     PlanStarted {
         plan: PlanId,
-        steps: Vec<(StepId, Vec<String>)>,
+        steps: Vec<Listed>,
     },
     /// A step's progress or output, from the helper or the app.
     Step(Event),
@@ -208,7 +216,11 @@ async fn run_plan(id: PlanId, plan: Plan, run: &mut Run<'_>, launcher: &Arc<dyn 
     let listed = plan
         .steps()
         .iter()
-        .map(|step| (step.id, step.action.commands()))
+        .map(|step| Listed {
+            id: step.id,
+            commands: step.action.commands(),
+            kind: StepKind::of(&step.action),
+        })
         .collect();
 
     run.reporter.report(Report::PlanStarted {

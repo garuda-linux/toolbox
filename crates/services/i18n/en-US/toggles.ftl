@@ -3,7 +3,7 @@
 toggles-search = Search this page
 # The chip that shows every section.
 toggles-all = All
-toggles-search-hint = Search this page…
+toggles-search-hint = Search this page
 # $search is what the user typed.
 toggles-nothing-matches-detail = No entry of this page has “{ $search }” in its name or description.
 # A chip picked a section without a match while other sections have some. $section is the section's title, $search what the user typed.

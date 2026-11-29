@@ -23,7 +23,7 @@ pub fn steps() -> Vec<Step> {
         Step::click("Review"),
         Step::WaitContaining("easyeffects"),
         Step::Shot("components-queued"),
-        Step::click("Apply the change"),
+        Step::click("Apply the Change"),
         Step::wait("Test mode: nothing was changed"),
         Step::Shot("components-applied"),
         // The Console sheet covers the next suite's page.

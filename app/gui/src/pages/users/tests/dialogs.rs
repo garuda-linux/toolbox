@@ -244,7 +244,7 @@ fn the_required_fields_fit_and_the_optional_ones_wait_folded() {
 }
 
 #[test]
-fn more_options_folds_open_behind_a_chevron_on_the_label_column() {
+fn more_options_folds_open_behind_a_chevron_at_the_forms_left_edge() {
     let mut harness = page(unlocked());
     harness.get_by_label("Add User…").click();
     harness.run();
@@ -254,7 +254,7 @@ fn more_options_folds_open_behind_a_chevron_on_the_label_column() {
         .rect();
 
     let column = harness
-        .get_by_role_and_label(Role::TextInput, "User name")
+        .get_by_label_contains("The user is created right away")
         .rect()
         .left();
 

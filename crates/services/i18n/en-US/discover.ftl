@@ -2,7 +2,7 @@
 # the catalog in English.
 
 discover-search = Search apps
-discover-search-hint = Search apps…
+discover-search-hint = Search apps
 discover-sort = Sort apps
 discover-all = All
 discover-sort-name = Name

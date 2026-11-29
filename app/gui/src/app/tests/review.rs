@@ -2,10 +2,11 @@
 
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
+use toolbox_core::features::console::StepKind;
 use toolbox_plan::StepId;
 
 use crate::app::{App, Setup};
-use crate::apply::{PlanId, Report};
+use crate::apply::{Listed, PlanId, Report};
 use crate::page::PageId;
 
 const REVIEW: &str = "paru -G -- octopi-git in ~/.cache/garuda-toolbox/aur-clone, then show the build files and ask before any build";
@@ -23,7 +24,17 @@ fn running(steps: &[&str]) -> Harness<'static, App> {
         .enumerate()
         .map(|(number, line)| {
             let id = StepId::new(u32::try_from(number + 1).unwrap());
-            (id, vec![(*line).to_owned()])
+            let kind = if *line == REVIEW {
+                StepKind::Review
+            } else {
+                StepKind::Plain
+            };
+
+            Listed {
+                id,
+                commands: vec![(*line).to_owned()],
+                kind,
+            }
         })
         .collect();
 
@@ -46,7 +57,27 @@ fn continue_shows_only_while_a_review_waits() {
 
     let other = running(&["pacman-key --refresh-keys"]);
     assert!(other.query_by_label("Continue").is_none());
-    assert!(other.query_by_label("Cancel").is_some());
+    assert!(other.query_by_label("Stop").is_some());
+}
+
+#[test]
+fn a_review_longer_than_the_console_keeps_offers_no_continue_and_says_why() {
+    let mut harness = running(&[REVIEW]);
+    harness
+        .state_mut()
+        .console
+        .take(Report::Step(toolbox_plan::protocol::Event::Output {
+            step: StepId::new(1),
+            data: "x\r\n".repeat(toolbox_core::features::console::REVIEW_HISTORY_LINES + 1000),
+        }));
+    harness.run();
+
+    assert!(harness.query_by_label("Continue").is_none());
+    assert!(
+        harness
+            .query_by_label_contains("lines the Console keeps")
+            .is_some()
+    );
 }
 
 #[test]

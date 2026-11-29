@@ -135,7 +135,8 @@ fn one_edit_at_a_time() {
     reading.start(path()).unwrap();
     assert_eq!(reading.start(path()), Err(Refusal::Busy));
     assert_eq!(editing().start(path()), Err(Refusal::Busy));
-    assert_eq!(reviewing().start(path()), Err(Refusal::Busy));
+    let other = ConfigFilePath::new("/etc/hosts").unwrap();
+    assert_eq!(reviewing().start(other), Err(Refusal::Busy));
 
     let mut saved = reviewing();
 
@@ -269,12 +270,12 @@ fn a_file_that_cannot_be_read_again_keeps_the_edit() {
 }
 
 #[test]
-fn editing_again_opens_the_same_copy() {
+fn editing_the_reviewed_file_again_opens_the_same_copy() {
     let mut session = reviewing();
 
     assert_eq!(
-        session.edit_again(),
-        Some(Work::RunEditor(Editor::Micro, copy()))
+        session.start(path()),
+        Ok(Work::RunEditor(Editor::Micro, copy()))
     );
     assert_eq!(shown(&session).phase, "editing");
     session.plan_started();
@@ -347,7 +348,6 @@ fn nothing_is_discarded_while_a_write_runs_and_late_notes_do_nothing() {
     assert_eq!(idle.plan_finished(true), None);
     assert_eq!(idle.compared(Ok(Compared::Unchanged)), None);
     assert_eq!(idle.apply(), None);
-    assert_eq!(idle.edit_again(), None);
     assert_eq!(idle.reread(), None);
     assert_eq!(idle.discard(), None);
     assert_eq!(

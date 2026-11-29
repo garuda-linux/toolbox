@@ -96,7 +96,7 @@ fn the_number_fields_are_equally_wide() {
     let widths: Vec<f32> = [
         "Number of pings",
         "Timeout in seconds",
-        "Most hops (for traceroute)",
+        "Maximum hops (for traceroute)",
     ]
     .map(|name| {
         harness
@@ -112,6 +112,22 @@ fn the_number_fields_are_equally_wide() {
             .all(|pair| matches!(pair, [first, second] if (first - second).abs() < 0.5)),
         "{widths:?}"
     );
+}
+
+#[test]
+fn the_timeout_names_its_unit_in_the_field_and_not_in_its_title() {
+    let mut harness = page();
+    tab(&mut harness, "Tools");
+
+    let field = harness
+        .get_by_role_and_label(Role::SpinButton, "Timeout in seconds")
+        .rect();
+
+    let unit = toolbox_gui_kit::testing::painted_text_within(&harness, "s", field);
+
+    assert!(unit.is_some(), "no unit inside {field:?}");
+    assert!(toolbox_gui_kit::testing::painted_text(&harness, "Timeout").is_some());
+    assert!(toolbox_gui_kit::testing::painted_text(&harness, "Timeout in seconds").is_none());
 }
 
 #[test]

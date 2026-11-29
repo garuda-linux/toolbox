@@ -30,7 +30,7 @@ pub fn systemd_steps() -> Vec<Step> {
         Step::WaitGone("Reading the services…"),
         Step::button("Masked"),
         Step::Shot("services-masked"),
-        Step::button("Dead"),
+        Step::button("Inactive"),
         Step::Shot("services-dead"),
         Step::click("User"),
         Step::WaitGone("Reading the services…"),

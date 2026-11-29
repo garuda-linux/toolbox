@@ -112,15 +112,23 @@ impl Session {
         self.problem.as_ref()
     }
 
+    /// The file whose edit waits for review opens in the editor again,
+    /// with the edit in it.
+    ///
     /// # Errors
     ///
-    /// [`Refusal::Busy`] while another edit runs or waits for review.
+    /// [`Refusal::Busy`] while an edit runs, or one of another file waits
+    /// for review.
     pub fn start(&mut self, path: impl Into<EditedFile>) -> Result<Work, Refusal> {
+        let path = path.into();
+        if self.phase == Phase::Review && self.path.as_ref() == Some(&path) {
+            return self.edit_again().ok_or(Refusal::Busy);
+        }
+
         if !self.phase.is_free() {
             return Err(Refusal::Busy);
         }
 
-        let path = path.into();
         *self = Self {
             phase: Phase::Reading,
             path: Some(path.clone()),
@@ -278,11 +286,7 @@ impl Session {
         Some(Work::Write(write))
     }
 
-    pub fn edit_again(&mut self) -> Option<Work> {
-        if self.phase != Phase::Review {
-            return None;
-        }
-
+    fn edit_again(&mut self) -> Option<Work> {
         let work = Work::RunEditor(self.editor?, self.copy.clone()?);
 
         self.problem = None;

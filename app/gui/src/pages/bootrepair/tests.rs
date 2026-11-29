@@ -231,7 +231,7 @@ fn missing_programs_are_named_and_nothing_is_offered() {
 }
 
 #[test]
-fn the_passphrase_field_is_named_above_it_and_the_wait_is_explained() {
+fn the_passphrase_field_is_named_before_it_and_the_wait_is_explained() {
     let start = BootRepairPage {
         system: Some("/dev/nvme0n1p1".to_owned()),
         ..BootRepairPage::default()
@@ -241,7 +241,7 @@ fn the_passphrase_field_is_named_above_it_and_the_wait_is_explained() {
 
     ask_reinstall(&mut harness);
 
-    let field = "Passphrase of the encrypted partition";
+    let field = "Passphrase of the encrypted partition:";
     let named: Vec<_> = harness.query_all_by_label(field).collect();
     assert!(
         named

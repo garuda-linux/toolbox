@@ -9,10 +9,9 @@ use toolbox_core::features::bootrepair::{
     Encryption, RepairFacts, System, Target, page, rebuild_esp,
 };
 use toolbox_gui_kit::UiExt as _;
-use toolbox_gui_kit::fonts::{BODY, Weight};
 use toolbox_gui_kit::widgets::{
     ButtonKind, Confirmation, DialogWidth, ModalWrapper, PropertyTexts, SecretText, SecretTexts,
-    Tone, banner, confirm_buttons_why, forget_text, property_list, rich, secret_field,
+    Tone, banner, forget_text, form_row, property_list, run_now_buttons, secret_field,
 };
 use toolbox_plan::{MAX_PASSWORD_BYTES, Password, RootLayout, VolumeDevice};
 
@@ -115,7 +114,8 @@ impl Dialog {
                 }
 
                 self.body(ui, facts, system);
-                confirm_buttons_why(ui, &cancel, &confirm, ButtonKind::Danger, why.as_deref())
+                let waits = (why.as_deref(), why.is_none());
+                run_now_buttons(ui, &cancel, &confirm, ButtonKind::Danger, waits)
             });
 
         if ready && outcome.inner == Some(Confirmation::Confirmed) {
@@ -175,12 +175,10 @@ impl Dialog {
 
             ui.add(Label::new(note).wrap());
 
-            // A name above the field, as the other dialogs' fields have,
+            // A name before the field, as the other dialogs' fields have,
             // because a placeholder goes once the first letter is typed.
             let label = i18n::text(&ctx, "repair-passphrase").into_owned();
             ui.add_space(ui.tokens().sizes.card_gap);
-            let ink = ui.tokens().text;
-            ui.label(rich(ui, &label, Weight::SemiBold, BODY, ink));
             let (show, hide) = (text("password-show"), text("password-hide"));
             let secret = SecretTexts {
                 name: &label,
@@ -188,7 +186,9 @@ impl Dialog {
                 hide: &hide,
             };
 
-            let field = secret_field(ui, &mut self.passphrase, secret);
+            let field = form_row(ui, &label, |ui| {
+                secret_field(ui, &mut self.passphrase, secret)
+            });
 
             if field.changed() {
                 self.passphrase_ok = Password::new(self.passphrase.as_str().to_owned()).is_ok();

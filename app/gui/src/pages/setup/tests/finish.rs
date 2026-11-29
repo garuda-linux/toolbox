@@ -48,7 +48,7 @@ fn the_success_page_names_what_the_apply_installed() {
     fixture.plans = succeeded();
     harness.run();
 
-    assert!(shows(&harness, "Success!"));
+    assert!(shows(&harness, "Done"));
     assert!(shows(&harness, "Apps installed: 1"));
     assert!(shows(&harness, "Strawberry Player"));
 }
@@ -79,7 +79,7 @@ fn finish_without_picks_after_an_apply_recommends_no_restart() {
     harness.get_by_label("Finish").click();
     harness.run();
 
-    assert!(shows(&harness, "Success!"));
+    assert!(shows(&harness, "Done"));
     assert!(!shows(&harness, "A restart is recommended"));
     assert!(!shows(&harness, "Apps installed"));
 }

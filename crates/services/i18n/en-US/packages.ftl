@@ -3,7 +3,7 @@
 
 packages-refresh = Read Again
 packages-search = Search packages
-packages-search-hint = Search packages…
+packages-search-hint = Search packages
 packages-loading = Reading the package lists…
 packages-unavailable = The packages are not available on this system: the package databases of pacman could not be read.
 packages-failed = The package databases could not be read.
@@ -40,7 +40,7 @@ packages-action-name = { $action } { $name }
 
 packages-install = Install
 packages-remove = Remove
-packages-take-back = Take Back
+packages-take-back = Unqueue
 
 packages-tag-dependency = Dependency
 packages-tag-foreign = Not from a repository

@@ -11,7 +11,6 @@ pub enum ConfigsCommand {
     View(String),
     CloseView,
     Apply,
-    EditAgain,
     Reread,
     Discard,
     Dismiss,

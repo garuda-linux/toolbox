@@ -68,12 +68,12 @@ fn every_field_of_the_edit_dialog_keeps_one_gap_to_the_next() {
         .rect();
 
     let shell = harness
-        .get_by_role_and_label(Role::Label, "Login shell")
+        .get_by_role_and_label(Role::ComboBox, "Login shell")
         .rect();
 
     let shell_hint = harness.get_by_label_contains("Only shells listed").rect();
     let home = harness
-        .get_by_role_and_label(Role::Label, "Home folder")
+        .get_by_role_and_label(Role::TextInput, "Home folder")
         .rect();
 
     let after_field = shell.top() - full_name.bottom();

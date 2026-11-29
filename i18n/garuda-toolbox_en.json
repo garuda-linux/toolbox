@@ -228,6 +228,10 @@
     },
     "aur-order-not-named": {
       "string": "{name} has no build order: paru does not build it from the AUR."
+    },
+    "aur-dropped": {
+      "string": "{name} was taken out of the queue: the AUR does not have it.",
+      "developer_comment": "A queued AUR build left the queue. $name is the package."
     }
   },
   "boot": {
@@ -406,7 +410,7 @@
       "string": "Adds other installed systems to the boot menu with os-prober."
     },
     "boot-proposal-offer": {
-      "string": "The menu entry of the kernel {kernel} can become the default. Nothing is queued until you choose Queue as default.",
+      "string": "The menu entry of the kernel {kernel} can become the default. Nothing is queued until you choose Queue as Default.",
       "developer_comment": "A kernel the Kernels page proposed as the default."
     },
     "boot-proposal-same": {
@@ -4185,6 +4189,9 @@
     "changes-show-console": {
       "string": "Show"
     },
+    "changes-open-console": {
+      "string": "Show the Console"
+    },
     "changes-hide": {
       "string": "Hide"
     },
@@ -4192,7 +4199,7 @@
       "string": "Applied together, one password"
     },
     "changes-apply-all": {
-      "string": "{count, plural, one {Apply the change} other {Apply {count} changes}}"
+      "string": "{count, plural, one {Apply the Change} other {Apply {count} Changes}}"
     },
     "changes-remove": {
       "string": "Remove “{change}”",
@@ -4643,6 +4650,9 @@
     "cli-driver-not-loaded": {
       "string": "this driver is not loaded"
     },
+    "cli-driver-no-network-manager": {
+      "string": "drivers are loaded and unloaded only where NetworkManager is installed"
+    },
     "cli-boot-needs-confirm": {
       "string": "`{value}` opens a root shell at boot or switches a security layer off\npass --force if that is what you want"
     },
@@ -4831,6 +4841,29 @@
     "close-stopping-title": {
       "string": "Stopping the Run",
       "developer_comment": "Shown after Quit was confirmed during a run, until the canceled run ends and the window closes."
+    },
+    "number-decimal-mark": {
+      "string": ".",
+      "developer_comment": "The mark between a number and its decimals."
+    },
+    "size-b": {
+      "string": "{value} B",
+      "developer_comment": "A size. $value is the number, already with the decimal mark."
+    },
+    "size-kib": {
+      "string": "{value} KiB"
+    },
+    "size-mib": {
+      "string": "{value} MiB"
+    },
+    "size-gib": {
+      "string": "{value} GiB"
+    },
+    "size-tib": {
+      "string": "{value} TiB"
+    },
+    "size-pib": {
+      "string": "{value} PiB"
     }
   },
   "configs": {
@@ -4844,7 +4877,7 @@
       "string": "Search config files"
     },
     "configs-search-hint": {
-      "string": "Search config files…"
+      "string": "Search config files"
     },
     "configs-search-detail": {
       "string": "The search looks at names, paths, descriptions and the files of folders."
@@ -4937,7 +4970,7 @@
       "string": "{path} is larger than 1 MiB, which is too large to edit here."
     },
     "configs-problem-not-text": {
-      "string": "{path} is no text file, so it cannot be edited here."
+      "string": "{path} is not a text file, so it cannot be edited here."
     },
     "configs-problem-no-editor": {
       "string": "No terminal editor is installed. Install micro, nano or vi and try again."
@@ -4997,7 +5030,7 @@
       "string": "{path} is larger than 1 MiB, which is too large to show here."
     },
     "configs-view-not-text": {
-      "string": "{path} is no text file, so it cannot be shown here."
+      "string": "{path} is not a text file, so it cannot be shown here."
     },
     "configs-view-busy": {
       "string": "Another file is still being read. Try again when it is shown."
@@ -5057,9 +5090,6 @@
     },
     "configs-review-cancel": {
       "string": "Cancel"
-    },
-    "configs-edit-again": {
-      "string": "Edit Again"
     },
     "configs-compare-again": {
       "string": "Compare Again"
@@ -5126,14 +5156,18 @@
       "string": "The changes printed nothing."
     },
     "console-cancel": {
-      "string": "Cancel"
+      "string": "Stop"
     },
     "console-continue": {
       "string": "Continue"
     },
     "console-review-hint": {
-      "string": "The build files are shown above. Continue sends y and Enter, so the build goes on. Cancel stops the plan.",
+      "string": "The build files are shown below. Continue sends y and Enter, so the build goes on. Stop ends the plan.",
       "developer_comment": "Above the review buttons, while a build waits for its answer."
+    },
+    "console-review-cut": {
+      "string": "The build files are longer than the {lines} lines the Console keeps, so their start is gone. The plan was stopped and nothing is built.",
+      "developer_comment": "$lines is how many lines the Console keeps while build files are reviewed."
     },
     "console-hide": {
       "string": "Hide the Console"
@@ -5180,7 +5214,7 @@
       "string": "Other changes are still being applied. Apply these once they are done."
     },
     "console-cancel-waits": {
-      "string": "The cancel takes effect once the password dialog is answered."
+      "string": "The run stops once the password dialog is answered."
     },
     "console-editing": {
       "string": "Save and quit the editor to go on."
@@ -5492,7 +5526,7 @@
       "string": "Search apps"
     },
     "discover-search-hint": {
-      "string": "Search apps…"
+      "string": "Search apps"
     },
     "discover-sort": {
       "string": "Sort apps"
@@ -5587,7 +5621,7 @@
       "string": "Search the guide"
     },
     "guide-search-hint": {
-      "string": "Search the guide…"
+      "string": "Search the guide"
     },
     "guide-outline": {
       "string": "On This Page"
@@ -5636,7 +5670,7 @@
   },
   "home": {
     "home-hello": {
-      "string": "Hello, {user}!"
+      "string": "Hello, {user}"
     },
     "home-welcome": {
       "string": "Welcome to Garuda Linux"
@@ -5757,7 +5791,7 @@
       "string": "queued"
     },
     "home-merges-take-back": {
-      "string": "Take Back"
+      "string": "Unqueue"
     },
     "home-merges-unreadable": {
       "string": "A file could not be read. Use meld instead."
@@ -6216,7 +6250,7 @@
       "string": "Search locales and packs"
     },
     "locales-search-hint": {
-      "string": "Search…"
+      "string": "Search"
     },
     "locales-filter-utf8": {
       "string": "UTF-8 Only"
@@ -6395,6 +6429,9 @@
     "maintenance-op-remove-orphans": {
       "string": "Remove orphans"
     },
+    "maintenance-op-remove-orphans-answer": {
+      "string": "Remove Orphans"
+    },
     "maintenance-op-remove-orphans-detail": {
       "string": "Remove packages that were installed as dependencies and are no longer needed."
     },
@@ -6406,6 +6443,9 @@
     },
     "maintenance-op-clean-package-cache": {
       "string": "Clean package cache"
+    },
+    "maintenance-op-clean-package-cache-answer": {
+      "string": "Clean Package Cache"
     },
     "maintenance-op-clean-package-cache-detail": {
       "string": "Delete cached packages of software that is no longer installed."
@@ -6596,24 +6636,33 @@
       "string": "Let garuda-health fix the common problems it finds."
     },
     "maintenance-repair-remote-fix": {
+      "string": "Reset package manager settings"
+    },
+    "maintenance-repair-remote-fix-answer": {
       "string": "Reset Package Manager Settings"
     },
     "maintenance-repair-remote-fix-detail": {
       "string": "Reset pacman.conf, the mirror lists and the keyring to Garuda's defaults."
     },
     "maintenance-repair-remote-keyring": {
-      "string": "Reset Keyring"
+      "string": "Reset keyring"
     },
     "maintenance-repair-remote-keyring-detail": {
       "string": "Reset the package signing keys to Garuda's defaults."
     },
     "maintenance-repair-remote-full-fix": {
+      "string": "Full reset"
+    },
+    "maintenance-repair-remote-full-fix-answer": {
       "string": "Full Reset"
     },
     "maintenance-repair-remote-full-fix-detail": {
       "string": "Reset pacman fully and reinstall every package."
     },
     "maintenance-repair-remote-reset-audio": {
+      "string": "Reset audio"
+    },
+    "maintenance-repair-remote-reset-audio-answer": {
       "string": "Reset Audio"
     },
     "maintenance-repair-remote-reset-audio-detail": {
@@ -6622,10 +6671,16 @@
     "maintenance-repair-remote-reset-snapper": {
       "string": "Reset Snapper"
     },
+    "maintenance-repair-remote-reset-snapper-answer": {
+      "string": "Reset Snapper"
+    },
     "maintenance-repair-remote-reset-snapper-detail": {
       "string": "Reset Snapper fully and create its configurations again."
     },
     "maintenance-repair-remote-reinstall": {
+      "string": "Reinstall packages"
+    },
+    "maintenance-repair-remote-reinstall-answer": {
       "string": "Reinstall Packages"
     },
     "maintenance-repair-remote-reinstall-detail": {
@@ -6767,7 +6822,7 @@
       "string": "No Bluetooth adapter found"
     },
     "network-flight": {
-      "string": "Flight mode"
+      "string": "Airplane mode"
     },
     "network-flight-missing": {
       "string": "No radio to switch off"
@@ -6839,7 +6894,7 @@
       "string": "Search drivers"
     },
     "network-drivers-search-hint": {
-      "string": "Search drivers…"
+      "string": "Search drivers"
     },
     "network-drivers-list": {
       "string": "Drivers"
@@ -6932,7 +6987,7 @@
       "string": "Queue Removal from Blacklist"
     },
     "network-driver-unqueue": {
-      "string": "Take Back"
+      "string": "Unqueue"
     },
     "network-refused-other-file": {
       "string": "{name}: another driver settings file (in modprobe.d) blacklists this driver. Garuda Toolbox only changes its own file.",
@@ -6978,7 +7033,7 @@
       "string": "Queue pciutils"
     },
     "network-hardware-unqueue-pciutils": {
-      "string": "Take Back pciutils"
+      "string": "Unqueue pciutils"
     },
     "network-tests": {
       "string": "Connection Tests"
@@ -6996,10 +7051,17 @@
       "string": "Number of pings"
     },
     "network-timeout": {
-      "string": "Timeout in seconds"
+      "string": "Timeout"
+    },
+    "network-timeout-name": {
+      "string": "Timeout in seconds",
+      "developer_comment": "What a screen reader says for the field, as it does not hear the painted unit."
+    },
+    "network-timeout-unit": {
+      "string": "s"
     },
     "network-hops": {
-      "string": "Most hops (for traceroute)"
+      "string": "Maximum hops (for traceroute)"
     },
     "network-ping": {
       "string": "Run Ping"
@@ -7042,7 +7104,7 @@
       "string": "Queue Hotspot Tool"
     },
     "network-hotspot-unqueue": {
-      "string": "Take Back"
+      "string": "Unqueue"
     },
     "network-hotspot-unknown": {
       "string": "The installed packages could not be read, so it is not known whether the hotspot tool is installed. Read again reads them once more."
@@ -7099,7 +7161,7 @@
       "string": "Search packages"
     },
     "packages-search-hint": {
-      "string": "Search packages…"
+      "string": "Search packages"
     },
     "packages-loading": {
       "string": "Reading the package lists…"
@@ -7192,7 +7254,7 @@
       "string": "Remove"
     },
     "packages-take-back": {
-      "string": "Take Back"
+      "string": "Unqueue"
     },
     "packages-tag-dependency": {
       "string": "Dependency"
@@ -7574,7 +7636,7 @@
       "string": "Search services"
     },
     "services-search-hint": {
-      "string": "Search services…"
+      "string": "Search services"
     },
     "services-show-running": {
       "string": "Running",
@@ -7592,7 +7654,7 @@
       "developer_comment": "Units that cannot start at all."
     },
     "services-show-dead": {
-      "string": "Dead",
+      "string": "Inactive",
       "developer_comment": "Units that are stopped and did not fail, systemd's \"inactive (dead)\"."
     },
     "services-show-failed": {
@@ -8091,10 +8153,10 @@
       "string": "Finish"
     },
     "setup-success": {
-      "string": "Success!"
+      "string": "Done"
     },
     "setup-ready": {
-      "string": "Your system is set up and ready to go!"
+      "string": "Your system is set up and ready to go."
     },
     "setup-ready-tested": {
       "string": "Test mode: nothing was installed or changed.",
@@ -8219,7 +8281,7 @@
       "string": "Delete Now…"
     },
     "share-hide": {
-      "string": "Hide"
+      "string": "Dismiss"
     },
     "share-delete-question": {
       "report": {
@@ -8284,11 +8346,14 @@
     "sidebar-expand": {
       "string": "Expand sidebar"
     },
+    "sidebar-menu": {
+      "string": "Menu"
+    },
     "sidebar-search": {
       "string": "Search"
     },
     "sidebar-search-hint": {
-      "string": "Search everything"
+      "string": "Search"
     },
     "console-title": {
       "string": "Console"
@@ -8348,6 +8413,9 @@
     "command-help": {
       "string": "Help for This Page"
     },
+    "command-report-bug": {
+      "string": "Report Bug…"
+    },
     "command-clear-changes": {
       "string": "Remove All Changes"
     },
@@ -8387,6 +8455,9 @@
     "command-help-tooltip": {
       "string": "Open the user guide on the page about the open one"
     },
+    "command-report-bug-tooltip": {
+      "string": "Open the issue tracker of Garuda Toolbox in the browser"
+    },
     "command-zoom-in-tooltip": {
       "string": "Show everything in the window larger, up to 150 %"
     },
@@ -8406,8 +8477,21 @@
     "appmenu-go": {
       "string": "Go"
     },
+    "appmenu-settings": {
+      "string": "Settings"
+    },
     "appmenu-help": {
       "string": "Help"
+    },
+    "appmenu-configure": {
+      "string": "Configure Garuda Toolbox…",
+      "developer_comment": "Opens the Settings page, as Configure does in other KDE apps."
+    },
+    "appmenu-handbook": {
+      "string": "Garuda Toolbox Handbook"
+    },
+    "appmenu-about": {
+      "string": "About Garuda Toolbox"
     },
     "appmenu-review-and-apply": {
       "string": "Review and Apply…",
@@ -8764,7 +8848,7 @@
       "developer_comment": "The chip that shows every section."
     },
     "toggles-search-hint": {
-      "string": "Search this page…"
+      "string": "Search this page"
     },
     "toggles-nothing-matches-detail": {
       "string": "No entry of this page has “{search}” in its name or description.",
@@ -9170,7 +9254,7 @@
       "string": "Search users"
     },
     "users-search-hint": {
-      "string": "Search…"
+      "string": "Search"
     },
     "users-search-detail": {
       "string": "The search looks at user names, user IDs, full names, home folders, shells and groups."
@@ -9524,7 +9608,7 @@
       "string": "Search groups"
     },
     "users-groups-search-hint": {
-      "string": "Search groups…"
+      "string": "Search groups"
     },
     "users-add-note": {
       "string": "The user is created right away. This asks for your own password."
@@ -9630,7 +9714,7 @@
       "string": "Search groups"
     },
     "groups-search-hint": {
-      "string": "Search…"
+      "string": "Search"
     },
     "groups-search-detail": {
       "string": "The search looks at group names, group IDs and members."

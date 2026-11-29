@@ -6,7 +6,11 @@ pub mod ending;
 #[cfg(test)]
 mod tests;
 
-use toolbox_plan::REVIEW_TAIL;
+use toolbox_plan::{PlannedAction, UserAction};
+
+/// Lines the Console keeps above its screen while a review shows. A review
+/// that fills them is stopped, as its start may be gone unread.
+pub const REVIEW_HISTORY_LINES: usize = 100_000;
 
 /// The helper or the steps that run as the user failed outside a step.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, strum::IntoStaticStr, strum::EnumIter)]
@@ -28,14 +32,26 @@ pub enum HelperFailure {
     UserSteps,
 }
 
+/// What a step is to the one who watches it run.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum StepKind {
+    Plain,
+    /// Shows the build files and waits for `y` and Enter before any build.
+    /// The Console shows Continue for it only.
+    Review,
+}
+
 impl HelperFailure {
     pub fn as_str(self) -> &'static str {
         self.into()
     }
 }
 
-/// Whether a running step's command is the review that waits for `y` and
-/// Enter before any build. The Console shows Continue and Cancel for it only.
-pub fn asks_review(command: &str) -> bool {
-    command.starts_with("paru -G -- ") && command.ends_with(REVIEW_TAIL)
+impl StepKind {
+    pub const fn of(action: &PlannedAction) -> Self {
+        match action {
+            PlannedAction::User(UserAction::ReviewAur { bases: _ }) => Self::Review,
+            PlannedAction::Root(_) | PlannedAction::User(_) => Self::Plain,
+        }
+    }
 }
