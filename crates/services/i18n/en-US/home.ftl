@@ -71,7 +71,15 @@ home-merges-unchanged = { $count ->
         [one] One unchanged line
        *[other] { $count } unchanged lines
     }
-home-merges-keep-file = Keep Current File
+home-merges-keep-all = Keep All
+home-merges-take-all = Take All
+home-merges-taken = { $count ->
+        [one] { $taken } of 1 change taken
+       *[other] { $taken } of { $count } changes taken
+    }
+home-merges-side-current = Current File
+home-merges-side-new = New File
+home-merges-side-saved = Saved File
 home-merges-use-file = Use New File
 home-merges-restore-file = Restore Saved File
 home-merges-queue-picks = Queue the Merge

@@ -1,8 +1,8 @@
 //! Three copies at once: pacman's `.pacnew`, the `.pacsave` of
 //! `locale.gen` that the Lima VM's `pacdiff -o` listed, and GRUB's `.pacnew`.
 
-use egui::accesskit::Role;
-use egui_kittest::kittest::Queryable as _;
+use egui::accesskit::{Role, Toggled};
+use egui_kittest::kittest::{NodeT as _, Queryable as _};
 use toolbox_core::features::merges::choice;
 use toolbox_plan::testing::grub::LIMA_DEFAULT_GRUB;
 use toolbox_plan::testing::locales::LOCALE_GEN;
@@ -11,7 +11,7 @@ use toolbox_system::MergePair;
 use toolbox_system::testing::packages::PACMAN_CONF;
 
 use super::Shown;
-use super::merges::opened;
+use super::merges::{click, opened};
 use crate::command::{Command, HomeCommand};
 
 const PACMAN: &str = "/etc/pacman.conf.pacnew";
@@ -89,11 +89,6 @@ fn show(harness: &mut Shown, file: &str) {
     harness.run();
 }
 
-fn click(harness: &mut Shown, role: Role, label: &str) {
-    harness.get_by_role_and_label(role, label).click();
-    harness.run();
-}
-
 /// Takes the second of pacman's three changes and keeps the others.
 fn take_color(harness: &mut Shown) {
     second_take(harness).scroll_to_me();
@@ -127,11 +122,7 @@ fn every_copy_is_listed_with_its_own_changes() {
 
     show(&mut harness, "/etc/locale.gen");
     assert_eq!(count(&harness, "Take Saved"), 1);
-    assert!(
-        harness
-            .query_by_role_and_label(Role::Button, "Restore Saved File")
-            .is_some()
-    );
+    assert!(harness.query_by_label("Saved File").is_some());
 
     show(&mut harness, "/etc/default/grub");
     assert_eq!(count(&harness, "Take New"), 2);
@@ -175,9 +166,10 @@ fn each_copy_queues_its_own_choice() {
     take_color(&mut harness);
     click(&mut harness, Role::Button, "Queue the Merge");
     show(&mut harness, "/etc/locale.gen");
-    click(&mut harness, Role::Button, "Keep Current File");
+    click(&mut harness, Role::Button, "Queue the Merge");
     show(&mut harness, "/etc/default/grub");
-    click(&mut harness, Role::Button, "Use New File");
+    click(&mut harness, Role::Button, "Take All");
+    click(&mut harness, Role::Button, "Queue the Merge");
 
     let grub = grub_current();
     let saved = locale_saved();
@@ -189,4 +181,44 @@ fn each_copy_queues_its_own_choice() {
             merge(GRUB, Resolution::TakeCopy, &grub, LIMA_DEFAULT_GRUB),
         ]
     );
+}
+
+fn taken(harness: &Shown) -> usize {
+    harness
+        .query_all_by_role_and_label(Role::RadioButton, "Take New")
+        .filter(|side| side.accesskit_node().toggled() == Some(Toggled::True))
+        .count()
+}
+
+#[test]
+fn take_all_and_keep_all_set_every_pick_of_the_shown_copy() {
+    let mut harness = three();
+
+    click(&mut harness, Role::Button, "Take All");
+    assert_eq!(taken(&harness), 3);
+    assert!(harness.query_by_label("3 of 3 changes taken").is_some());
+
+    show(&mut harness, "/etc/default/grub");
+    assert_eq!(taken(&harness), 0, "another copy keeps its own picks");
+
+    show(&mut harness, "/etc/pacman.conf");
+    click(&mut harness, Role::Button, "Keep All");
+    assert_eq!(taken(&harness), 0);
+    assert!(harness.query_by_label("0 of 3 changes taken").is_some());
+}
+
+/// Three changes with the second taken, and the first made longer than its
+/// column so it wraps.
+#[test]
+fn several_changes_side_by_side() {
+    let long = pacman_current().replacen(
+        "\nIgnorePkg   = linux-zen\n",
+        "\nIgnorePkg   = linux-zen linux-zen-headers linux-lts linux-lts-headers nvidia-dkms\n",
+        1,
+    );
+
+    let mut harness = opened(vec![pair(PACMAN, PACMAN_CONF, &long)]);
+    take_color(&mut harness);
+
+    harness.snapshot("home/merges_many_dark");
 }

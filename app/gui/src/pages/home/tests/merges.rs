@@ -4,7 +4,7 @@ use std::sync::Arc;
 use egui::Theme;
 use egui::accesskit::Role;
 use egui_kittest::SnapshotResults;
-use egui_kittest::kittest::{NodeT as _, Queryable as _};
+use egui_kittest::kittest::Queryable as _;
 use toolbox_core::features::merges::choice;
 use toolbox_gui_kit::Loadable;
 use toolbox_plan::{ConfigText, MergeCopy, Resolution};
@@ -85,15 +85,18 @@ fn review_reads_the_files_and_opens_the_dialog() {
     );
 }
 
+pub(super) fn click(harness: &mut Shown, role: Role, label: &str) {
+    harness.get_by_role_and_label(role, label).click();
+    harness.run();
+}
+
 #[test]
 fn the_whole_new_file_is_queued_with_the_marks_of_both() {
     let mut harness = opened(vec![pair(Some(current()))]);
     harness.state().fixture.sent();
 
-    harness
-        .get_by_role_and_label(Role::Button, "Use New File")
-        .click();
-    harness.run();
+    click(&mut harness, Role::Button, "Take All");
+    click(&mut harness, Role::Button, "Queue the Merge");
 
     let current = current();
     assert_eq!(
@@ -103,33 +106,55 @@ fn the_whole_new_file_is_queued_with_the_marks_of_both() {
 }
 
 #[test]
-fn a_merge_needs_a_pick_that_takes_a_change() {
+fn taking_the_one_change_takes_the_whole_copy() {
     let mut harness = opened(vec![pair(Some(current()))]);
-
-    assert!(
-        harness
-            .get_by_role_and_label(Role::Button, "Queue the Merge")
-            .accesskit_node()
-            .is_disabled()
-    );
-
-    harness
-        .get_by_role_and_label(Role::RadioButton, "Take New")
-        .click();
-    harness.run();
     harness.state().fixture.sent();
 
-    harness
-        .get_by_role_and_label(Role::Button, "Queue the Merge")
-        .click();
-    harness.run();
+    click(&mut harness, Role::RadioButton, "Take New");
+    assert!(harness.query_by_label("1 of 1 change taken").is_some());
+    click(&mut harness, Role::Button, "Queue the Merge");
 
     let current = current();
     assert_eq!(
         harness.state().fixture.sent(),
-        [merge(Resolution::TakeCopy, Some(&current))],
-        "taking the one change takes the whole copy"
+        [merge(Resolution::TakeCopy, Some(&current))]
     );
+}
+
+/// Every change starts on the file in use, so the merge without a pick
+/// keeps that file and only removes the copy.
+#[test]
+fn a_merge_without_a_pick_keeps_the_file_in_use() {
+    let mut harness = opened(vec![pair(Some(current()))]);
+    harness.state().fixture.sent();
+
+    assert!(harness.query_by_label("0 of 1 change taken").is_some());
+    click(&mut harness, Role::Button, "Queue the Merge");
+
+    let current = current();
+    assert_eq!(
+        harness.state().fixture.sent(),
+        [merge(Resolution::KeepCurrent, Some(&current))]
+    );
+}
+
+#[test]
+fn the_two_files_stand_side_by_side_under_their_names() {
+    let harness = opened(vec![pair(Some(current()))]);
+
+    let current = harness.get_by_label("Current File").rect();
+    let new = harness.get_by_label("New File").rect();
+    let keep = harness
+        .get_by_role_and_label(Role::RadioButton, "Keep Current")
+        .rect();
+
+    let take = harness
+        .get_by_role_and_label(Role::RadioButton, "Take New")
+        .rect();
+
+    assert!(keep.right() <= take.left(), "the sides of a change");
+    assert!(keep.x_range().contains(current.center().x));
+    assert!(take.x_range().contains(new.center().x));
 }
 
 #[test]
@@ -225,23 +250,35 @@ fn closing_the_dialog_stops_its_read() {
     );
 }
 
-/// Cancel ends the first line of the actions, so it centres on the buttons
-/// beside it. A row that wraps must not centre it on both lines.
+/// The answers end the dialog, whatever the length of the comparison
+/// above them, and the dialog takes the window.
 #[test]
-fn cancel_centres_on_the_first_line_of_the_actions() {
+fn the_answers_stand_at_the_foot_of_a_dialog_as_large_as_the_window() {
     let harness = opened(vec![pair(Some(current()))]);
+    let window = harness.ctx.content_rect();
 
     let cancel = harness.get_by_role_and_label(Role::Button, "Cancel").rect();
-
-    let keep = harness
-        .get_by_role_and_label(Role::Button, "Keep Current File")
+    let queue = harness
+        .get_by_role_and_label(Role::Button, "Queue the Merge")
         .rect();
 
     assert!(
-        (cancel.center().y - keep.center().y).abs() < 1.0,
-        "Cancel centre {} and Keep Current File centre {}",
+        (cancel.center().y - queue.center().y).abs() < 1.0,
+        "Cancel centre {} and Queue the Merge centre {}",
         cancel.center().y,
-        keep.center().y
+        queue.center().y
+    );
+    assert!(
+        window.bottom() - cancel.bottom() < 60.0,
+        "Cancel ends at {}, the window at {}",
+        cancel.bottom(),
+        window.bottom()
+    );
+    assert!(
+        window.right() - cancel.right() < 60.0,
+        "Cancel ends at {}, the window at {}",
+        cancel.right(),
+        window.right()
     );
 }
 

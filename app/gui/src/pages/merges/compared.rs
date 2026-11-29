@@ -1,0 +1,218 @@
+//! A copy beside the file in use, as a merge tool shows the two: the picks
+//! of all changes at once above them, a pick per change between them and
+//! the answers at the dialog's foot.
+
+use egui::{ScrollArea, Sense, Ui, vec2};
+use toolbox_core::features::merges::{CachedComparison, Comparison, Pick, Row, edit_start};
+use toolbox_gui_kit::UiExt as _;
+use toolbox_gui_kit::fonts::{BODY, Weight};
+use toolbox_gui_kit::theme::show_scroll;
+use toolbox_gui_kit::widgets::{
+    ButtonKind, Confirmation, Side, SidePick, Sides, confirm_buttons_why, pill_button, push_height,
+    rich,
+};
+use toolbox_plan::{CopyKind, InvalidConfigText, MergeCopy, Resolution};
+
+use super::detail::Files;
+use super::{cancel, take_id};
+use crate::i18n::{self, Arg};
+
+/// Unchanged lines shown before and after a change, as `diff -u` does.
+const CONTEXT: usize = 3;
+
+/// What the user asked of the comparison this frame.
+pub(super) enum Asked {
+    /// The pick of one change, by its number.
+    Pick(usize, Pick),
+    All(Pick),
+    /// The editor, starting from this text.
+    Edit(String),
+}
+
+type Merged = Result<Resolution, InvalidConfigText>;
+
+pub(super) fn show(
+    ui: &mut Ui,
+    files: &Files<'_>,
+    picks: &[Pick],
+    cached: &mut CachedComparison,
+) -> Option<Asked> {
+    let (comparison, merged) = cached.resolved(picks);
+
+    let all = every_change(ui, files, (comparison, picks), merged);
+    ui.add_space(ui.tokens().sizes.control_gap);
+    let one = columns(ui, files.copy, picks, comparison);
+    answers(ui, files, merged);
+
+    all.or(one)
+}
+
+/// How many changes are taken, and the buttons that pick every change at
+/// once or open the editor.
+fn every_change(
+    ui: &mut Ui,
+    files: &Files<'_>,
+    (comparison, picks): (&Comparison, &[Pick]),
+    merged: &Merged,
+) -> Option<Asked> {
+    let ctx = ui.ctx().clone();
+    let label = |id: &str| i18n::text(&ctx, id);
+    let taken = i18n::text_with(
+        &ctx,
+        "home-merges-taken",
+        &[
+            ("taken", Arg::from(comparison.taken(picks))),
+            ("count", Arg::from(comparison.changes())),
+        ],
+    );
+
+    let mut asked = None;
+    ui.horizontal_wrapped(|ui| {
+        ui.label(rich(
+            ui,
+            &taken,
+            Weight::Regular,
+            BODY,
+            ui.tokens().secondary,
+        ));
+
+        if pill_button(ui, &label("home-merges-keep-all"), ButtonKind::Soft).clicked() {
+            asked = Some(Asked::All(Pick::Keep));
+        }
+
+        if pill_button(ui, &label("home-merges-take-all"), ButtonKind::Soft).clicked() {
+            asked = Some(Asked::All(Pick::Take));
+        }
+
+        if pill_button(ui, &label("home-merges-edit"), ButtonKind::Ghost).clicked() {
+            asked = Some(Asked::Edit(edit_start(merged, files.current, files.copied)));
+        }
+    });
+
+    asked
+}
+
+const fn side_id(kind: CopyKind) -> &'static str {
+    match kind {
+        CopyKind::Saved | CopyKind::OlderSave => "home-merges-side-saved",
+        CopyKind::New | CopyKind::Orig => "home-merges-side-new",
+    }
+}
+
+/// The two files in columns down to the answers. Returns the pick the user
+/// made this frame.
+fn columns(
+    ui: &mut Ui,
+    copy: &MergeCopy,
+    picks: &[Pick],
+    comparison: &Comparison,
+) -> Option<Asked> {
+    let ctx = ui.ctx().clone();
+    let current_title = i18n::text(&ctx, "home-merges-side-current");
+    let copy_title = i18n::text(&ctx, side_id(copy.kind()));
+    let height = (ui.available_height() - answers_height(ui)).max(push_height(ui));
+
+    Sides::show(ui, |sides| sides.heading([&current_title, &copy_title]));
+    show_scroll(
+        ui,
+        ScrollArea::vertical()
+            .id_salt(("toolbox_gui::home::merges::changes", copy.as_str()))
+            .max_height(height - ui.spacing().interact_size.y)
+            .auto_shrink([false, false]),
+        |ui| Sides::show(ui, |sides| rows(sides, &ctx, copy, (comparison, picks))),
+    )
+    .inner
+}
+
+fn rows(
+    sides: &mut Sides<'_>,
+    ctx: &egui::Context,
+    copy: &MergeCopy,
+    (comparison, picks): (&Comparison, &[Pick]),
+) -> Option<Asked> {
+    let keep = i18n::text(ctx, "home-merges-keep");
+    let take = i18n::text(ctx, take_id(copy.kind()));
+    let mut asked = None;
+    let mut change = 0;
+
+    for row in comparison.rows(CONTEXT) {
+        match row {
+            Row::Same(text) => sides.same(text),
+            Row::Hidden(count) => sides.note(&i18n::text_with(
+                ctx,
+                "home-merges-unchanged",
+                &[("count", Arg::from(count))],
+            )),
+            Row::Change {
+                current,
+                copy: copied,
+            } => {
+                let name = i18n::text_with(
+                    ctx,
+                    "home-merges-change",
+                    &[("number", Arg::from(change + 1))],
+                );
+
+                let pick = SidePick {
+                    name: &name,
+                    sides: [
+                        Side {
+                            value: Pick::Keep,
+                            label: &keep,
+                            text: current,
+                        },
+                        Side {
+                            value: Pick::Take,
+                            label: &take,
+                            text: copied,
+                        },
+                    ],
+                    current: picks.get(change).copied().unwrap_or_default(),
+                };
+
+                if let Some(picked) = sides.pick((copy.as_str(), change), pick) {
+                    asked = Some(Asked::Pick(change, picked));
+                }
+
+                change += 1;
+            }
+        }
+    }
+
+    asked
+}
+
+/// The room [`answers`] takes, so the columns end where it starts.
+fn answers_height(ui: &Ui) -> f32 {
+    let sizes = ui.tokens().sizes;
+    ui.spacing()
+        .item_spacing
+        .y
+        .mul_add(3.0, 1.0 + sizes.dialog_gap + push_height(ui))
+}
+
+/// Queue the Merge and Cancel under a rule. Cancel closes the dialog and
+/// keeps the queued changes, as the title's Close does.
+fn answers(ui: &mut Ui, files: &Files<'_>, merged: &Merged) {
+    let ctx = ui.ctx().clone();
+    let (rule, _) = ui.allocate_exact_size(vec2(ui.available_width(), 1.0), Sense::hover());
+    ui.painter().rect_filled(rule, 0.0, ui.tokens().outline);
+
+    let invalid = merged
+        .is_err()
+        .then(|| i18n::text(&ctx, "home-merges-edit-invalid"));
+
+    let answer = confirm_buttons_why(
+        ui,
+        &i18n::text(&ctx, "home-cancel"),
+        &i18n::text(&ctx, "home-merges-queue-picks"),
+        ButtonKind::Primary,
+        invalid.as_deref(),
+    );
+
+    match (answer, merged) {
+        (Some(Confirmation::Confirmed), Ok(resolution)) => files.queue(resolution.clone()),
+        (Some(Confirmation::Cancelled), _) => cancel().hold(ui.ctx(), ()),
+        (Some(Confirmation::Confirmed), Err(_)) | (None, _) => {}
+    }
+}

@@ -1,3 +1,5 @@
+mod rows;
+
 use proptest::prelude::*;
 use toolbox_plan::{ConfigText, MergeCopy, Resolution};
 

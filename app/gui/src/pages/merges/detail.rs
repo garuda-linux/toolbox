@@ -1,41 +1,31 @@
-//! One copy against the file in use, with a pick per change.
+//! One copy against the file in use: what can be done with it, by how it
+//! stands.
 
-use egui::{Align, Frame, Label, Layout, ScrollArea, Ui, vec2};
-use toolbox_core::features::merges::{
-    CachedComparison, Comparison, Part, Pick, Standing, choice, edit_start, queued, settled,
-};
+use egui::{Label, Ui};
+use toolbox_core::features::merges::{Standing, choice, queued, settled};
+use toolbox_gui_kit::UiExt as _;
 use toolbox_gui_kit::fonts::{BODY, SMALL, Weight};
-use toolbox_gui_kit::theme::show_scroll;
-use toolbox_gui_kit::widgets::{
-    ButtonKind, Tone, banner, mono_small, pill_button, pill_button_with_icon, pill_width_with_icon,
-    queued_tag, rich, segmented,
-};
-use toolbox_gui_kit::{UiExt as _, icons};
+use toolbox_gui_kit::widgets::{ButtonKind, Tone, banner, pill_button, queued_tag, rich};
 use toolbox_plan::{ConfigText, MergeCopy, Resolution};
 use toolbox_system::MergePair;
 
-use super::{MergeDialog, cancel, take_file_id, take_id};
+use super::compared::{self, Asked};
+use super::{MergeDialog, take_file_id};
 use crate::command::HomeCommand;
 use crate::i18n;
 use crate::i18n::Arg;
 use crate::pages::PageContext;
 
-/// Unchanged lines shown before and after a change, as `diff -u` does.
-const CONTEXT: usize = 3;
-
-/// The buttons' row and the note under it.
-const FOOTER: f32 = 96.0;
-
 /// The texts as read, the base of every choice made from them.
-struct Files<'a> {
-    copy: &'a MergeCopy,
-    current: Option<&'a str>,
-    copied: &'a str,
-    context: &'a PageContext<'a>,
+pub(super) struct Files<'a> {
+    pub copy: &'a MergeCopy,
+    pub current: Option<&'a str>,
+    pub copied: &'a str,
+    pub context: &'a PageContext<'a>,
 }
 
 impl Files<'_> {
-    fn queue(&self, resolution: Resolution) {
+    pub fn queue(&self, resolution: Resolution) {
         self.context.commands.send(HomeCommand::Merge {
             copy: self.copy.clone(),
             choice: Some(choice(resolution, self.current, self.copied)),
@@ -67,9 +57,21 @@ pub(super) fn show(
         context,
     };
 
+    // A comparison fills the dialog down to its answers, so what applying
+    // does stands above it.
+    let compares =
+        files.current.is_some() && settled(files.copy, files.current, files.copied).is_none();
+
+    if compares {
+        note(ui, "home-merges-applied");
+        ui.add_space(ui.tokens().sizes.card_gap);
+    }
+
     standing_of(ui, dialog, &files);
-    ui.add_space(ui.tokens().sizes.card_gap);
-    note(ui, "home-merges-applied");
+    if !compares {
+        ui.add_space(ui.tokens().sizes.card_gap);
+        note(ui, "home-merges-applied");
+    }
 }
 
 fn heading(ui: &mut Ui, context: &PageContext<'_>, copy: &MergeCopy) {
@@ -113,15 +115,12 @@ fn standing_of(ui: &mut Ui, dialog: &mut MergeDialog, files: &Files<'_>) {
                 return;
             };
 
-            let picked = changes(ui, copy, picks, cached.comparison());
-            let editing = buttons(ui, files, picks, cached);
-
-            if let Some((change, pick)) = picked {
-                dialog.pick(copy, change, pick);
-            }
-
-            if let Some(start) = editing {
-                dialog.editing = Some((copy.clone(), start));
+            let changes = cached.comparison().changes();
+            match compared::show(ui, files, picks, cached) {
+                Some(Asked::Pick(change, pick)) => dialog.pick(copy, change, pick),
+                Some(Asked::All(pick)) => dialog.pick_all(copy, changes, pick),
+                Some(Asked::Edit(start)) => dialog.editing = Some((copy.clone(), start)),
+                None => {}
             }
         }
         (Some(Standing::CurrentGone), _) | (None, None) => {
@@ -178,193 +177,4 @@ fn remove_button(ui: &mut Ui, files: &Files<'_>) {
     {
         files.queue(Resolution::KeepCurrent);
     }
-}
-
-/// The pick the user made this frame, by the number of its change.
-fn changes(
-    ui: &mut Ui,
-    copy: &MergeCopy,
-    picks: &[Pick],
-    comparison: &Comparison,
-) -> Option<(usize, Pick)> {
-    let ctx = ui.ctx().clone();
-    let keep = i18n::text(&ctx, "home-merges-keep");
-    let take = i18n::text(&ctx, take_id(copy.kind()));
-    let parts = comparison.parts();
-    let count = parts.len();
-    let height = (ui.available_height() - FOOTER).max(FOOTER);
-    let mut change = 0;
-    let mut chosen = None;
-    let width = ui.available_width();
-
-    // A long line scrolls sideways, as in meld, so it cannot widen the
-    // dialog past its title bar.
-    show_scroll(
-        ui,
-        ScrollArea::both()
-            .id_salt(("toolbox_gui::home::merges::changes", copy.as_str()))
-            .max_height(height)
-            .auto_shrink([false, true]),
-        |ui| {
-            for (index, part) in parts.enumerate() {
-                match part {
-                    Part::Same(text) => {
-                        let lines_of: Vec<&str> = text.split_inclusive('\n').collect();
-                        same(ui, &lines_of, (index == 0, index + 1 == count), width);
-                    }
-                    Part::Change { current, copy: new } => {
-                        let removed: Vec<&str> = current.split_inclusive('\n').collect();
-                        let added: Vec<&str> = new.split_inclusive('\n').collect();
-                        lines(ui, &removed, ('-', Tone::Error), width);
-                        lines(ui, &added, ('+', Tone::Success), width);
-
-                        let name = i18n::text_with(
-                            &ctx,
-                            "home-merges-change",
-                            &[("number", Arg::from(change + 1))],
-                        );
-
-                        let picked = picks.get(change).copied().unwrap_or_default();
-                        let options = [(Pick::Keep, keep.as_ref()), (Pick::Take, take.as_ref())];
-                        let salt = ("toolbox_gui::home::merges::pick", copy.as_str(), change);
-
-                        if let Some(pick) = segmented(ui, salt, &name, &options, picked).value {
-                            chosen = Some((change, pick));
-                        }
-
-                        ui.add_space(ui.tokens().sizes.card_gap);
-                        change += 1;
-                    }
-                }
-            }
-        },
-    );
-
-    chosen
-}
-
-fn same(ui: &mut Ui, lines_of: &[&str], (first, last): (bool, bool), width: f32) {
-    let head = if first {
-        0
-    } else {
-        CONTEXT.min(lines_of.len())
-    };
-
-    let tail = if last {
-        0
-    } else {
-        CONTEXT.min(lines_of.len() - head)
-    };
-
-    let hidden = lines_of.len() - head - tail;
-
-    lines(
-        ui,
-        lines_of.get(..head).unwrap_or_default(),
-        (' ', Tone::Neutral),
-        width,
-    );
-
-    if hidden > 0 {
-        let text = i18n::text_with(
-            ui.ctx(),
-            "home-merges-unchanged",
-            &[("count", Arg::from(hidden))],
-        );
-
-        ui.add(Label::new(rich(
-            ui,
-            &text,
-            Weight::Regular,
-            SMALL,
-            ui.tokens().secondary,
-        )));
-    }
-
-    let rest = lines_of.get(lines_of.len() - tail..).unwrap_or_default();
-    lines(ui, rest, (' ', Tone::Neutral), width);
-}
-
-/// `width` is the view's, so a change's band spans it also beside short lines.
-fn lines(ui: &mut Ui, lines_of: &[&str], (mark, tone): (char, Tone), width: f32) {
-    if lines_of.is_empty() {
-        return;
-    }
-
-    let tokens = ui.tokens();
-    let fill = match tone {
-        Tone::Error => tokens.banner_wash(tokens.error),
-        Tone::Success => tokens.banner_wash(tokens.success),
-        Tone::Neutral | Tone::Accent | Tone::Warning => egui::Color32::TRANSPARENT,
-    };
-
-    Frame::new().fill(fill).show(ui, |ui| {
-        ui.set_min_width(width);
-        for line in lines_of {
-            let shown = format!("{mark} {}", line.strip_suffix('\n').unwrap_or(line));
-            ui.add(Label::new(mono_small(ui, &shown, tokens.text)).extend());
-        }
-    });
-}
-
-/// The text to edit when the user asked for the editor.
-fn buttons(
-    ui: &mut Ui,
-    files: &Files<'_>,
-    picks: &[Pick],
-    cached: &mut CachedComparison,
-) -> Option<String> {
-    let ctx = ui.ctx().clone();
-    let label = |id: &str| i18n::text(&ctx, id);
-    let copy = files.copy;
-    let merged = cached.resolution(picks);
-    let mut editing = None;
-
-    // Cancel ends the row at its right, as a dialog's buttons do, so the
-    // actions wrap in the room the Cancel leaves.
-    let cancel_text = label("home-cancel");
-    let cancel_room = pill_width_with_icon(ui, &cancel_text) + ui.tokens().sizes.card_gap;
-    ui.horizontal_top(|ui| {
-        let left = (ui.available_width() - cancel_room).max(0.0);
-        ui.allocate_ui(vec2(left, 0.0), |ui| {
-            ui.horizontal_wrapped(|ui| {
-                if pill_button(ui, &label("home-merges-keep-file"), ButtonKind::Soft).clicked() {
-                    files.queue(Resolution::KeepCurrent);
-                }
-
-                if pill_button(ui, &label(take_file_id(copy.kind())), ButtonKind::Soft).clicked() {
-                    files.queue(Resolution::TakeCopy);
-                }
-
-                let picked = !matches!(merged, Ok(Resolution::KeepCurrent) | Err(_));
-                let pressed = ui
-                    .enabled_ui(picked, |ui| {
-                        pill_button(ui, &label("home-merges-queue-picks"), ButtonKind::Primary)
-                    })
-                    .inner;
-
-                if pressed.clicked()
-                    && let Ok(resolution) = merged.clone()
-                {
-                    files.queue(resolution);
-                }
-
-                if pill_button(ui, &label("home-merges-edit"), ButtonKind::Ghost).clicked() {
-                    editing = Some(edit_start(merged, files.current, files.copied));
-                }
-            });
-        });
-
-        // Top aligned: the Cancel sits on the first line, not centred on
-        // the wrapped actions beside it.
-        ui.with_layout(Layout::right_to_left(Align::Min), |ui| {
-            if pill_button_with_icon(ui, &cancel_text, ButtonKind::Soft, icons::DIALOG_CANCEL)
-                .clicked()
-            {
-                cancel().hold(ui.ctx(), ());
-            }
-        });
-    });
-
-    editing
 }

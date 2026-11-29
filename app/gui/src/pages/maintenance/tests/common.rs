@@ -4,7 +4,7 @@ use toolbox_core::features::maintenance::page::{LaunchCause, PageTool};
 use toolbox_core::features::maintenance::{self, Operation, Task, Tool};
 use toolbox_plan::Toggle;
 
-use super::{open_tab, page, pending, programs, sent, with};
+use super::{Path, Programs, open_tab, page, pending, programs, sent, with};
 use crate::command::{Command, HomeCommand, MaintenanceCommand};
 use crate::maintenance::{Maintenance, MaintenanceProblem};
 use crate::pages::PageView as _;
@@ -111,6 +111,25 @@ fn merging_opens_the_apps_own_dialog_and_keeps_meld_in_the_menu() {
         Some(&Command::from(MaintenanceCommand::OpenTool(
             PageTool::Program(Tool::MergePacdiff)
         )))
+    );
+}
+
+/// pacdiff-merge stops at once without meld, so the row's menu that offers
+/// it is gone. The app's own dialog still opens.
+#[test]
+fn the_merge_row_offers_no_meld_while_meld_is_missing() {
+    let programs = Programs::found(|path| path != Path::new("/usr/bin/meld"));
+    let harness = page(with(programs, Maintenance::default()));
+
+    assert!(
+        harness
+            .query_by_role_and_label(Role::Button, "Open Merge configuration updates")
+            .is_some()
+    );
+    assert!(
+        harness
+            .query_by_label("More actions for Merge configuration updates")
+            .is_none()
     );
 }
 

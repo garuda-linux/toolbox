@@ -57,13 +57,23 @@ it removes or replaces a file you edited, it keeps your version as
 `.pacsave`. Home lists these copies under **Configuration files to
 merge**.
 
-1. Click **Review…**.
-1. For each change, pick **Keep Current** or **Take New** (**Take Saved**
-   for a `.pacsave`). Every change starts at **Keep Current**.
-1. Click **Queue the Merge**. To queue the whole file instead, click
-   **Keep Current File** or **Use New File** (**Restore Saved File** for a
-   `.pacsave`). To change the merged text by hand, click **Edit Result…**.
+1. Click **Review…**. The dialog shows the file in use under **Current
+   File** and the copy beside it under **New File** (**Saved File** for a
+   `.pacsave`). Lines that are the same in both stand in both columns.
+1. For each change, click the side to keep: the left one keeps the
+   current lines, the right one takes the lines of the copy. Every change
+   starts at the left side. The chosen side carries the mark and a bar in
+   the accent colour. **Keep All** and **Take All** pick one side for every
+   change of the file.
+1. To change the merged text by hand, click **Edit Result…**.
+1. Click **Queue the Merge**.
 1. Apply your changes.
+
+With the keyboard, `Tab` moves from change to change and the arrow keys
+move the pick to the other side.
+
+**Queue the Merge** with every change at the left side keeps the file in
+use as it is and removes the copy.
 
 A queued file shows **queued** in the list. **Unqueue** removes it from
 the queue.

@@ -321,6 +321,14 @@ Rules for pages, gui-kit widgets and the command line's output.
   list (`motion::SHIMMER_PERIOD`). Out of sight or with less motion asked
   for, the bars stand still and ask for no frames. Three dots are only
   for a short wait inside a loaded page.
+- Two texts to merge stand side by side (`widgets::Sides`), the one in use
+  at the left. Lines wrap inside their column, and lines both hold show in
+  both. A change is a radio group of its two sides: each side is one radio
+  button as large as its lines, with the mark in its gutter. Both sides lie
+  on `Tokens::change_wash`, the chosen one has a 3 px `accent` bar at its
+  left and the text colour, the other one the wash's ink at 4.5:1. Actions
+  on every change stand above the columns, the dialog's answers at its
+  foot under a rule.
 - Cut text ends in "…" and shows whole in a tooltip and to screen readers.
 - Copy buttons only on technical values (versions, addresses, device
   paths, UUIDs).
@@ -357,8 +365,8 @@ Rules for pages, gui-kit widgets and the command line's output.
   active text colour (`tokens.active`), and a neutral note too.
 - A quieter wash, the card with the status colour at 12 %
   (`tokens.banner_wash`, `BANNER_WASH`), fills lines that are no banner:
-  added and removed lines in the configuration review and the merge
-  details, and the guide's warning callouts. A status glyph's tile takes
+  added and removed lines in the configuration review, and the guide's
+  warning callouts. A status glyph's tile takes
   24 % (`STATUS_TILE_WASH`).
 - A dialog is a Kirigami `Dialog`: `CARD_RADIUS` corners (8 px), a 1 px
   frame between the card and the text colour, Darkly's two popup shadow

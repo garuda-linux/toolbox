@@ -132,9 +132,7 @@ fn an_unread_section_counts_a_question_mark_and_its_button_says_why() {
 /// says why. No switch stands between on and off.
 #[test]
 fn an_unread_setting_shows_an_off_switch_that_rests_and_says_why() {
-    let page = TogglePage::new(CatalogId::Settings, "page-system-settings", "");
-    let mut harness = unread().harness(Plain(page));
-    harness.run();
+    let harness = unread_settings();
 
     let states: Vec<_> = harness
         .query_all_by_role(Role::CheckBox)
@@ -157,4 +155,47 @@ fn an_unread_setting_shows_an_off_switch_that_rests_and_says_why() {
             .next()
             .is_some()
     );
+}
+
+fn unread_settings() -> egui_kittest::Harness<'static, PageState<Plain>> {
+    let page = TogglePage::new(CatalogId::Settings, "page-system-settings", "");
+    let mut harness = unread().harness(Plain(page));
+    harness.run();
+    harness
+}
+
+/// Space on the row of an unread switch asks for nothing, as a click on
+/// the resting switch does not.
+#[test]
+fn space_on_an_unread_switch_row_asks_for_nothing() {
+    let mut harness = unread_settings();
+    let title = harness
+        .query_all_by_role(Role::CheckBox)
+        .find_map(|switch| switch.accesskit_node().label())
+        .expect("a switch row");
+
+    harness
+        .get_by_role_and_label(Role::ListItem, &title)
+        .focus();
+    harness.run();
+    drop(harness.state().fixture.sent());
+
+    harness.key_press(egui::Key::Space);
+    harness.run();
+
+    assert_eq!(harness.state().fixture.sent(), []);
+}
+
+/// A button row keeps its button, whose description says the state is not
+/// known, so no tag repeats it beside the title.
+#[test]
+fn an_unread_button_row_carries_no_unknown_tag() {
+    let harness = harness_of(unread(), "");
+
+    assert!(
+        harness
+            .query_by_role_and_label(Role::Button, "Install PipeWire")
+            .is_some()
+    );
+    assert!(harness.query_by_label("State not known").is_none());
 }

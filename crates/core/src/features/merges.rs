@@ -4,7 +4,7 @@ mod comparison;
 #[cfg(test)]
 mod tests;
 
-pub use comparison::{CachedComparison, Comparison, Part};
+pub use comparison::{CachedComparison, Comparison, Part, Row};
 use toolbox_plan::{
     ConfigText, CopyKind, Fingerprint, InvalidConfigText, MergeChoice, MergeCopy, Resolution,
 };

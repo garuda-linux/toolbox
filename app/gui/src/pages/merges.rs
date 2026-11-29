@@ -1,5 +1,6 @@
 //! Home's dialog of pacman's copies. Every choice joins the queue.
 
+mod compared;
 mod detail;
 mod edit;
 
@@ -23,9 +24,6 @@ use crate::pages::PageContext;
 
 /// Wide enough for `/etc/mkinitcpio.conf`, a longer path is cut.
 const LIST_WIDTH: f32 = 240.0;
-
-/// Room for a change or two with their context.
-const BODY_HEIGHT: f32 = 480.0;
 
 #[derive(Debug, Default)]
 pub(super) struct MergeDialog {
@@ -61,6 +59,10 @@ impl MergeDialog {
             *slot = pick;
         }
     }
+
+    fn pick_all(&mut self, copy: &MergeCopy, changes: usize, pick: Pick) {
+        self.picks.insert(copy.clone(), vec![pick; changes]);
+    }
 }
 
 pub fn open(dialog: &mut Option<MergeDialog>, context: &PageContext<'_>) {
@@ -74,9 +76,18 @@ pub fn show(dialog: &mut MergeDialog, ctx: &Context, context: &PageContext<'_>) 
     let close = i18n::text(ctx, "dialog-close");
     let pairs = context.service::<Home>().merges().pairs();
 
-    let closed = ModalWrapper::new(Id::unique("toolbox_gui::home::merges"), &title)
-        .title_bar(&close)
-        .width(DialogWidth::Wide)
+    // Two files side by side need the window. A line that says they are
+    // read, or that none is left, fits a small dialog.
+    let modal =
+        ModalWrapper::new(Id::unique("toolbox_gui::home::merges"), &title).title_bar(&close);
+
+    let modal = if pairs.get().is_some_and(|pairs| !pairs.is_empty()) {
+        modal.width(DialogWidth::Window).full_height()
+    } else {
+        modal.width(DialogWidth::Small)
+    };
+
+    let closed = modal
         .show(ctx, |ui| match pairs.get() {
             Some(pairs) if !pairs.is_empty() => body(ui, dialog, context, pairs),
             Some(_) => {
@@ -112,7 +123,7 @@ pub fn show(dialog: &mut MergeDialog, ctx: &Context, context: &PageContext<'_>) 
 
 fn body(ui: &mut Ui, dialog: &mut MergeDialog, context: &PageContext<'_>, pairs: &[MergePair]) {
     dialog.shown = dialog.shown.min(pairs.len().saturating_sub(1));
-    let height = ui.available_height().min(BODY_HEIGHT);
+    let height = ui.available_height();
     let row = vec2(ui.available_width(), height);
 
     ui.allocate_ui_with_layout(row, Layout::left_to_right(egui::Align::Min), |ui| {

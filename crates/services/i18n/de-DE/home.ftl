@@ -71,7 +71,15 @@ home-merges-unchanged = { $count ->
         [one] Eine unveränderte Zeile
        *[other] { $count } unveränderte Zeilen
     }
-home-merges-keep-file = Aktuelle Datei behalten
+home-merges-keep-all = Alle beibehalten
+home-merges-take-all = Alle übernehmen
+home-merges-taken = { $count ->
+        [one] { $taken } von 1 Änderung übernommen
+       *[other] { $taken } von { $count } Änderungen übernommen
+    }
+home-merges-side-current = Aktuelle Datei
+home-merges-side-new = Neue Datei
+home-merges-side-saved = Sicherung
 home-merges-use-file = Neue Datei übernehmen
 home-merges-restore-file = Sicherung wiederherstellen
 home-merges-queue-picks = Zusammenführung vormerken

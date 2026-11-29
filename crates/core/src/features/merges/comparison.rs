@@ -17,6 +17,19 @@ pub enum Part<'text> {
     },
 }
 
+/// What a comparison shows from top to bottom, with the unchanged lines far
+/// from a change left out.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Row<'text> {
+    Same(&'text str),
+    /// How many unchanged lines are left out here.
+    Hidden(usize),
+    Change {
+        current: &'text str,
+        copy: &'text str,
+    },
+}
+
 /// Ranges of whole lines, so each starts and ends on a character boundary.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) enum Stretch {
@@ -69,6 +82,36 @@ impl Comparison {
 
     pub fn changes(&self) -> usize {
         changes(&self.stretches)
+    }
+
+    /// Every change with `context` unchanged lines before and after it, as
+    /// `diff -u` shows them.
+    pub fn rows(&self, context: usize) -> Vec<Row<'_>> {
+        let parts = self.parts();
+        let last = parts.len().saturating_sub(1);
+        let mut rows = Vec::new();
+
+        for (index, part) in parts.enumerate() {
+            match part {
+                Part::Change { current, copy } => rows.push(Row::Change { current, copy }),
+                Part::Same(text) => {
+                    let after = if index == 0 { 0 } else { context };
+                    let before = if index == last { 0 } else { context };
+                    shared(&mut rows, text, (after, before));
+                }
+            }
+        }
+
+        rows
+    }
+
+    /// How many changes `picks` take from the copy.
+    pub fn taken(&self, picks: &[Pick]) -> usize {
+        picks
+            .iter()
+            .take(self.changes())
+            .filter(|pick| **pick == Pick::Take)
+            .count()
     }
 
     /// A change without a pick keeps the current lines.
@@ -126,12 +169,44 @@ impl CachedComparison {
     }
 
     pub fn resolution(&mut self, picks: &[Pick]) -> &Result<Resolution, InvalidConfigText> {
+        self.resolved(picks).1
+    }
+
+    /// The comparison beside what `picks` make of it.
+    pub fn resolved(
+        &mut self,
+        picks: &[Pick],
+    ) -> (&Comparison, &Result<Resolution, InvalidConfigText>) {
         if self.picks != picks {
             self.resolution = self.comparison.resolution(picks);
             picks.clone_into(&mut self.picks);
         }
 
-        &self.resolution
+        (&self.comparison, &self.resolution)
+    }
+}
+
+/// The rows of unchanged `text`: its first `after` lines, its last `before`
+/// lines and the count of those between them.
+fn shared<'text>(rows: &mut Vec<Row<'text>>, text: &'text str, (after, before): (usize, usize)) {
+    let lengths: Vec<usize> = text.split_inclusive('\n').map(str::len).collect();
+    if after + before >= lengths.len() {
+        rows.push(Row::Same(text));
+        return;
+    }
+
+    let head: usize = lengths.iter().take(after).sum();
+    let tail: usize = lengths.iter().rev().take(before).sum();
+    let (first, rest) = text.split_at_checked(head).unwrap_or_default();
+    let (_, end) = rest.split_at_checked(rest.len() - tail).unwrap_or_default();
+
+    if !first.is_empty() {
+        rows.push(Row::Same(first));
+    }
+
+    rows.push(Row::Hidden(lengths.len() - after - before));
+    if !end.is_empty() {
+        rows.push(Row::Same(end));
     }
 }
 

@@ -1,5 +1,6 @@
 mod memory;
 mod pick;
+mod right_click;
 mod rows;
 mod stop;
 
@@ -214,25 +215,25 @@ fn a_right_click_opens_the_same_menu_as_the_button() {
     let mut harness = shown(&["a"], &[], 400.0);
     let row = harness.get_by_role_and_label(Role::ListItem, "a");
     let at = row.rect().center() + egui::vec2(120.0, 0.0);
-    harness.hover_at(at);
-    harness.event(egui::Event::PointerButton {
-        pos: at,
-        button: egui::PointerButton::Secondary,
-        pressed: true,
-        modifiers: Modifiers::NONE,
-    });
-    harness.event(egui::Event::PointerButton {
-        pos: at,
-        button: egui::PointerButton::Secondary,
-        pressed: false,
-        modifiers: Modifiers::NONE,
-    });
+    right_click(&harness, at);
     harness.run();
 
     harness.get_by_role_and_label(Role::MenuItem, "Act").click();
     harness.run();
 
     assert_eq!(harness.state().acted, ["a"]);
+}
+
+fn right_click<State>(harness: &Harness<'static, State>, at: egui::Pos2) {
+    harness.hover_at(at);
+    for pressed in [true, false] {
+        harness.event(egui::Event::PointerButton {
+            pos: at,
+            button: egui::PointerButton::Secondary,
+            pressed,
+            modifiers: Modifiers::NONE,
+        });
+    }
 }
 
 fn many() -> Vec<String> {

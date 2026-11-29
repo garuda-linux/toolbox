@@ -211,7 +211,7 @@ where
 /// The segment shown as chosen and the option an arrow key picked. A key
 /// on the focused segment moves the choice and the focus before the
 /// segments are drawn, so the new one can take focus in this frame.
-fn keyed<T>(ui: &Ui, options: &[(T, &str)], current: T) -> (Option<usize>, Option<T>)
+pub(super) fn keyed<T>(ui: &Ui, options: &[(T, &str)], current: T) -> (Option<usize>, Option<T>)
 where
     T: PartialEq + Copy,
 {
@@ -234,13 +234,13 @@ where
     }
 }
 
-fn segment_id(ui: &Ui, label: &str) -> Id {
+pub(super) fn segment_id(ui: &Ui, label: &str) -> Id {
     ui.scope_id().with(("segment", label))
 }
 
 /// Only the chosen segment takes focus, so Tab passes the group in one
 /// step. A click still picks the others.
-fn segment(ui: &Ui, id: Id, rect: Rect, label: &str, chosen: bool) -> Response {
+pub(super) fn segment(ui: &Ui, id: Id, rect: Rect, label: &str, chosen: bool) -> Response {
     let sense = if chosen { Sense::click() } else { Sense::CLICK };
     let response = ui.interact(rect, id, sense);
     response
@@ -329,7 +329,7 @@ pub(super) const fn tab_fill(
 
 /// Keeps the arrow keys for the group while a segment has focus, instead
 /// of egui moving the focus with them.
-fn lock_arrows(ui: &Ui, response: &Response) {
+pub(super) fn lock_arrows(ui: &Ui, response: &Response) {
     let filter = EventFilter {
         horizontal_arrows: true,
         vertical_arrows: true,

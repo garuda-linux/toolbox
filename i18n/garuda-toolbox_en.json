@@ -5823,8 +5823,23 @@
     "home-merges-unchanged": {
       "string": "{count, plural, one {One unchanged line} other {{count} unchanged lines}}"
     },
-    "home-merges-keep-file": {
-      "string": "Keep Current File"
+    "home-merges-keep-all": {
+      "string": "Keep All"
+    },
+    "home-merges-take-all": {
+      "string": "Take All"
+    },
+    "home-merges-taken": {
+      "string": "{count, plural, one {{taken} of 1 change taken} other {{taken} of {count} changes taken}}"
+    },
+    "home-merges-side-current": {
+      "string": "Current File"
+    },
+    "home-merges-side-new": {
+      "string": "New File"
+    },
+    "home-merges-side-saved": {
+      "string": "Saved File"
     },
     "home-merges-use-file": {
       "string": "Use New File"
