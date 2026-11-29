@@ -45,22 +45,27 @@ that part cannot be read, remove the change from the list.
 
 A queued AUR build whose build order is not read yet holds **Apply** as
 well, with the same tooltip. Take that build out of the list to apply the
-rest. See [Apply waits for a build order](troubleshooting.md#apply-waits-for-a-build-order).
+rest. See
+[Apply waits for a build order](troubleshooting.md#apply-waits-for-a-build-order).
 
 Each AUR build in the list says where its build order stands:
 
 - **Reading the build order** while Garuda Toolbox reads it.
 - **Waits for its build order** while no read has answered yet.
-- The reason, such as **has no build order: the AUR does not have it**, when
-  the order could not be read. The banner under the list offers **Read Again**.
+- The reason, such as **has no build order yet: paru could not be asked**,
+  when the order could not be read. The banner under the list offers
+  **Read Again**.
 - **Builds ... and installs N repository packages as dependencies** when the
   order is read. Click **Packages** under it to list every package the build
-  builds and installs. Nothing is left out, scroll the list to see them all.
+  builds and installs. Nothing is left out. Scroll the list to see them all.
 - **This setup uses the old paru path** with the reason, when the setup takes
   paru's own way. Then paru asks for your password for each step.
 
-While the orders are read, **Cancel** beside **Apply** drops the Apply. So
-does closing the list.
+A build of a package the AUR does not have, or one of whose dependencies
+exists nowhere, is taken out of the list. A message names the package.
+
+While the orders are read, **Cancel** beside **Apply** drops the Apply.
+Closing the list does the same.
 
 When the queue holds AUR builds, Garuda Toolbox reads their build orders
 again before it starts the run. While it reads, **Apply** is greyed out
@@ -69,7 +74,7 @@ before anything is built.
 
 ## Apply
 
-1. Click **Apply** in the footer, or **Apply 3 changes** at the end of the
+1. Click **Apply** in the footer, or **Apply 3 Changes** at the end of the
    list.
 2. Enter your password when your desktop asks for it.
 
@@ -84,11 +89,11 @@ that found nothing to do, such as a file that already is as wanted, shows
 > **Note:** If a step fails, the steps after it do not run. The header says
 > **Stopped before all changes were applied** and the failed step
 > shows its exit code. The changes that did not run stay in the queue, so
-> **Apply** runs them again once you fixed the cause.
+> **Apply** runs them again once you have fixed the cause.
 
 A change whose steps did not all finish stays in the queue with the tag **Did
-not finish**, even when part of it already shows on its page. For example, a
-locale whose line in `/etc/locale.gen` was switched on while `locale-gen`
+not finish**, even when part of it already shows on its page. An example is
+a locale whose line in `/etc/locale.gen` was switched on while `locale-gen`
 failed. The tag goes away once an apply runs all of the change's steps.
 `garuda-toolbox queue apply` keeps such changes the same way.
 

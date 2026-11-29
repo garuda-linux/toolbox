@@ -4,7 +4,7 @@
 add users, set passwords, lock accounts, change group memberships and remove
 what you no longer need.
 
-Most changes here wait in the queue until you apply them, see
+Most changes here wait in the queue until you apply them. See
 [Review and apply changes](applying.md). A changed row says how many
 changes wait, for example **1 change queued**.
 
@@ -50,8 +50,9 @@ reads it as root, after your password, and gets nothing but the user names
 and whether each is locked, never a password hash. When it cannot be read,
 a message above the list says that it does not know which accounts are
 locked, and why. **Read Again** asks again. Until then the lock entry
-in a row's menu reads **Lock: state not known** and cannot be clicked: the
-app cannot tell whether another administrator could still log in.
+in a row's menu reads **Lock: state not known** and cannot be clicked,
+because the app cannot tell whether another administrator could still log
+in.
 
 ## Add a user
 
@@ -185,14 +186,13 @@ own, shows the reason in place of its field.
 | **Move the files to the new folder** | What applying does (`usermod`)                                                                                  |
 | ------------------------------------ | --------------------------------------------------------------------------------------------------------------- |
 | Off (at first)                       | Only the account's entry changes (`-d`). No file is moved. The new folder must exist already                    |
-| On                                   | Every file moves from the old folder to the new one (`-d -m`). The new folder must not exist yet, it is created |
+| On                                   | Every file moves from the old folder to the new one (`-d -m`). The new folder must not exist yet. It is created |
 
 > **Warning:** With **Move the files to the new folder** all data of the user
-> moves when you apply. On another disk it is copied and then deleted at the
-> old place, which can take long. Without it the account points at the new
-> folder at once: when that folder does not exist, the user has no home
-> folder at the next login. To undo either, change the home folder back the
-> same way.
+> moves when you apply. On another disk it is copied and then deleted at the old
+> place, which can take a long time. Without it the account points at the new
+> folder at once. If that folder does not exist, the user has no home folder at
+> the next login. To undo either, change the home folder back the same way.
 
 The user must be logged out when you apply, because `usermod` refuses an
 account that still runs programs. For the same reason the home folder of the
@@ -263,7 +263,7 @@ The page says why above the list or in the dialog. Group cards on the
 | Ask for a user ID that is taken or out of range                     | IDs are unique, and people and services have ranges of their own |
 
 An administrator whose password is locked, or queued to be locked, does not
-count as an administrator who remains. So with two administrators, only one of
+count as an administrator who remains. With two administrators, only one of
 them can be locked, and once one is locked the other is the last
 administrator. While the lock state is unknown, removing an administrator or
 taking one out of a group counts the administrators by group membership alone.
@@ -274,9 +274,9 @@ administrator, the removal is dropped and the lock stays, because a lock is
 easy to undo.
 
 While applying, the app checks the root account, system groups, the home
-folder path, the user ID and the shell again. Removing a group fails then
-unless its group ID is between 1000 and 60000, which keeps `nobody` (65534)
-too.
+folder path, the user ID and the shell again. At that point, removing a
+group fails unless its group ID is between 1000 and 60000. This also keeps
+`nobody` (65534).
 
 ## See also
 

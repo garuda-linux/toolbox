@@ -8,11 +8,11 @@ science tools, security tools and utilities.
 
 ## Browse a category
 
-The chips above the list pick what it shows. **All** (at first) lists the
-apps of every category, each category under its own heading with its icon
-and the number of its apps. A chip such as **Internet** or **Multimedia**
-shows that category alone. The number on each chip counts the apps your
-system can install.
+The chips above the list pick what it shows. **All** (picked when the page
+opens) lists the apps of every category, each category under its own heading
+with its icon and the number of its apps. A chip such as **Internet** or
+**Multimedia** shows that category alone. The number on each chip counts the
+apps your system can install.
 
 Every row shows the app's icon, its name and up to two lines of its
 description, with the **⋯** menu and a button at the right: **Install**, or
@@ -67,9 +67,9 @@ description. Its button and its **⋯** menu are in the details instead.
 ## Install or remove an app
 
 1. Click **Install** or **Remove** on the row, or in the app's details.
-   Nothing changes yet: the row says **Installs with Apply** or **Removes
+   Nothing changes yet. The row says **Installs with Apply** or **Removes
    with Apply**.
-2. Click **Take Back** to take the change out of the queue.
+2. Click **Unqueue** to take the change out of the queue.
 3. Apply the queue, see [Review and apply changes](applying.md).
 
 When it worked, the rows follow the installed packages and the queue is
@@ -114,7 +114,7 @@ so you can still remove it. Categories without such apps are hidden.
   for it.
 - On a system without pacman databases the app cannot tell, so every app
   shows. When the installed packages cannot be read, a message above the
-  list says so: no row then shows what is installed, and installing an
+  list says so. No row then shows what is installed, and installing an
   app that is installed changes nothing.
 - An app whose removal would also remove a package the system needs
   stays installed. A message above the list names that package, until you

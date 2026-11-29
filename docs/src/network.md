@@ -69,11 +69,11 @@ an internet connection. **Try Again** asks once more.
 Under **Radios** on the **Status** tab:
 
 - **Wi-Fi** and **Bluetooth** switch that radio on or off.
-- **Flight mode** switches every radio off, or all of them on again.
+- **Airplane mode** switches every radio off, or all of them on again.
 
 The switches use `rfkill`, the kernel's radio switch, with your own
-rights, without a password. They show what the system says, so a switch
-that could not be made flips back.
+rights, without a password. They show the state the system reports, so a
+switch that failed flips back.
 
 A switch is greyed out when:
 
@@ -119,9 +119,10 @@ again.
 Click **Load** or **Unload…** on its row. **Unload…** asks first, because
 every device the driver runs stops at once. Both run at once in the Console
 and ask for your password. NetworkManager is stopped first and started
-again afterwards, whatever happens in between. On a system
-without NetworkManager or without a running `wpa_supplicant` the step
-fails: load the driver with `modprobe` in a terminal there.
+again afterwards, whatever happens in between. A system without
+NetworkManager shows neither button, and `network drivers load` and
+`unload` refuse there. Without a running `wpa_supplicant` the step fails. Load the
+driver with `modprobe` in a terminal there.
 
 > **Warning:** Unloading the driver of the connection you are using cuts
 > that connection. Click **Load** to bring it back, or restart the
@@ -139,7 +140,7 @@ does not load the driver by itself. A driver that is loaded stays loaded
 until you click **Unload** or restart.
 
 To undo it, click **Queue Removal from Blacklist** in the same menu and
-apply. While a change waits in the queue, **Take Back** in the menu
+apply. While a change waits in the queue, **Unqueue** in the menu
 removes it from the queue.
 
 Some drivers are blacklisted by other files, for example by a package
@@ -151,12 +152,12 @@ or edit a file in `/etc/modprobe.d` yourself in
 ### When the list is empty
 
 **No network drivers found** appears when the modules of the running
-kernel are not on the disk. That is normal right after a kernel update:
-restart the computer first.
+kernel are not on the disk. This is normal right after a kernel update.
+Restart the computer first.
 
-**No driver matches** means the search or the filters hide every driver. **Clear
-Filters** empties the search field and shows all states and kinds. When the
-drivers could not be read, **Read Again** reads them again.
+**No driver matches** means the search or the filters hide every driver.
+**Clear Filters** empties the search field and shows all states and kinds.
+When the drivers could not be read, **Read Again** reads them again.
 
 ## List network hardware
 
@@ -183,13 +184,13 @@ On the **Tools** tab under **Connection Tests**:
    `garudalinux.org`.
 2. For a ping, set **Number of pings** (1 to 100) and **Timeout in
    seconds** (1 to 60), then click **Run Ping** under the form.
-3. For the route to the host, set **Most hops (for traceroute)** (1 to 255)
+3. For the route to the host, set **Maximum hops (for traceroute)** (1 to 255)
    and click **Run Traceroute** beside it.
 
 Both run with your own rights and show their output in the Console. Click
-**Cancel** there to stop one early. Once a test ended, a note under the buttons
-says whether it finished or ended with an error. While the Console is closed,
-**Show Console** in the note opens it.
+**Cancel** there to stop one early. Once a test has ended, a note under the
+buttons says whether it finished or ended with an error. While the Console is
+closed, **Show Console** in the note opens it.
 
 When the host is not a name or address, the buttons are greyed out and
 the **Host** row says **Enter a host name or an IP address, for example

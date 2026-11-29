@@ -25,9 +25,9 @@ A link in the text opens the guide page it names, or the web page in your
 browser. At the end of each page, the links with arrows open the page
 before and after it.
 
-Click a picture, or focus it with `Tab` and press `Enter`, to see it as large as
-the window allows. A click on the large picture, `Esc` or **Close** lead back to
-the page.
+Click a picture, or focus it with `Tab` and press `Enter`, to see it as large
+as the window allows. To go back to the page, click the large picture, press
+`Esc` or click **Close**.
 
 ## Open the page the guide explains
 
@@ -53,7 +53,7 @@ the page you were on. **Settings** and **About** share one guide page.
 ## Read the guide on the command line
 
 `garuda-toolbox guide list` lists the pages, and
-`garuda-toolbox guide show kernels` prints one, see
+`garuda-toolbox guide show kernels` prints one. See
 [The command line](cli.md#reading).
 
 ## See also

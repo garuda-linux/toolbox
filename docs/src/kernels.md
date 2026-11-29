@@ -31,8 +31,8 @@ kernel: 6.14.0-zen1-1-zen**. Installed kernels come first, then **Available**.
 | **Headers missing**           | The matching headers package is not installed. **Headers install with Apply** once it waits in the queue              |
 | **DKMS Modules**              | The DKMS modules of this kernel, see [Build missing DKMS modules](#build-missing-dkms-modules)                        |
 
-A kernel counts as one when its package name starts with `linux` and the same
-repository has a `-headers` package of the same version beside it. That
+The page counts a package as a kernel when its name starts with `linux` and
+the same repository has a `-headers` package of the same version beside it. That
 leaves out `linux-firmware`, `linux-api-headers` and the documentation
 packages.
 
@@ -42,7 +42,7 @@ packages.
    `linux-lts`. The row then says **Installs with Apply**.
 2. Apply the queue.
 
-The kernel and its headers are installed together. Click **Take Back**
+The kernel and its headers are installed together. Click **Unqueue**
 to take a queued kernel back.
 
 ## Remove a kernel
@@ -51,7 +51,7 @@ to take a queued kernel back.
    Apply**.
 2. Apply the queue.
 
-The headers go with the kernel. Click **Take Back** to take a queued
+The headers go with the kernel. Click **Unqueue** to take a queued
 removal back.
 
 > **Warning:** A system without a kernel does not boot. The **Remove**
@@ -89,8 +89,8 @@ GRUB boots the last entry it used (`GRUB_DEFAULT=saved`), no kernel shows
 **Default** and every installed kernel keeps its button.
 
 When the boot menu has no entry for the kernel, Boot Options says so and offers
-nothing. This happens right after you install the kernel in another
-program without generating the boot menu again. On systemd-boot the note
+nothing. This happens right after you install the kernel with another
+program that does not generate the boot menu again. On systemd-boot the note
 offers the kernel's image, and a kernel without an image yet gets no
 offer. On a system with neither, Boot Options only says that GRUB is not the
 boot loader.

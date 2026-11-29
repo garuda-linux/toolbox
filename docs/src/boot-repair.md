@@ -3,8 +3,8 @@
 **Boot Repair** helps when an installed system no longer starts. From the
 live system it installs the boot loader of that system again, GRUB or
 systemd-boot, or builds its boot files again: GRUB's boot menu, or
-systemd-boot's kernel images. Which of the two the system has, the app sees
-once it has mounted the system, so the page and its dialogs name both.
+systemd-boot's kernel images. The app sees which of the two the system has
+only once it has mounted the system, so the page and its dialogs name both.
 
 > **Warning:** A repair writes a boot loader to a disk. It replaces the boot
 > loader that is there now, which cannot be undone from this page. Read the
@@ -18,7 +18,7 @@ once it has mounted the system, so the page and its dialogs name both.
 
 - Start the computer from the Garuda live medium. **Boot Repair** shows in the
   sidebar of the live system only. On an installed system it shows only
-  with `--boot-repair`, see [Test mode](#test-mode).
+  with `--boot-repair`. See [Test mode](#test-mode).
 - Start the live medium the same way the installed system starts. A system
   that was installed through UEFI needs the live medium started through UEFI,
   and a system installed the legacy way needs it started the legacy way. The
@@ -163,7 +163,7 @@ Afterwards the page says how it went:
   `cryptsetup open`, then click **Read Again**.
 
 For anything this page does not cover, **Repair an Installed System** on
-**Home** opens a root shell inside the installed system, see
+**Home** opens a root shell inside the installed system. See
 [Home and system status](home.md#on-the-live-iso).
 
 ## Test mode

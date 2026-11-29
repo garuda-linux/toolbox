@@ -18,14 +18,14 @@ the assistant directly.
    **Next**.
 2. Each step shows the apps of one category as rows with an icon, a name and a
    short description. Click **Install** on a row to pick the app. The row says
-   **Installs with Apply**, and **Take Back** drops the pick.
-3. Click **Next** to go on, also when you want nothing from a category. **Back**
+   **Installs with Apply**, and **Unqueue** drops the pick.
+3. Click **Next** to go on, even when you want nothing from a category. **Back**
    returns to the step before. Your picks stay.
 4. To go straight to a category, open the list between **Back** and **Next** and
    choose it. The list holds **Welcome**, every category with its number and the
    **Summary**, and always shows where you are. Your picks stay here too.
 
-**Back**, the list and **Next** stay at the bottom of the page, also when a
+**Back**, the list and **Next** stay at the bottom of the page, even when a
 category has more apps than fit, so you can reach them without scrolling.
 Above them a thin bar fills up as you go, under a line such as **Step 3 of
 16**. On the first page and the **Summary** the line names the page instead.
@@ -45,7 +45,7 @@ and its row says **Removes with Apply**. It is removed together with the
 rest when you apply.
 
 > **Note:** Removing an app also removes the dependencies nothing else
-> needs. Click **Take Back** before you apply to keep the app.
+> needs. Click **Unqueue** before you apply to keep the app.
 
 ## What comes along with an app
 
@@ -71,15 +71,15 @@ way round. When the other branch is installed, it is queued for removal.
 
 1. The **Summary** step lists **Apps to install**, **Apps to remove** and
    **Services to enable**, each with a count and the names.
-2. Click **Review and Apply**. **Review** opens with every queued change, also
-   those you queued on other pages. The footer is hidden on every step, so
-   **Review and Apply** is the one way to apply here.
+2. Click **Review and Apply**. **Review** opens with every queued change,
+   including those you queued on other pages. The footer is hidden on every
+   step, so **Review and Apply** is the only way to apply here.
 3. Click **Apply**. The app asks for your password once and installs, removes
    and enables everything in the Console. See
    [Review and apply changes](applying.md).
 
 When the apply worked and the queue is empty again, the assistant shows
-**Success!** and recommends a restart. **Restart…** restarts the computer after
+**Done** and recommends a restart. **Restart…** restarts the computer after
 one more question. **Finish Setup** returns to Home. Below them, links open the
 **Garuda forum**, the **Garuda Linux wiki** and the **Arch Linux wiki** in your
 web browser. The footer stays hidden on this page.
@@ -89,7 +89,7 @@ the system ready. In test mode it says that nothing was installed or
 changed.
 
 When you picked nothing, the Summary says so and the button reads **Finish**. It
-shows **Success!** without changing anything.
+shows **Done** without changing anything.
 
 When a step of the apply fails, the Console shows the error and the
 assistant stays where it was. What did not run stays in the queue, so you

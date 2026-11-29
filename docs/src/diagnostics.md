@@ -2,8 +2,8 @@
 
 **Diagnostics** collects what people who help in the forum usually ask for:
 system information, logs and health checks. The page shows them with the
-colours the programs use in a terminal, and you copy or upload them as plain
-text. Open it with **Diagnostics** in the sidebar.
+colours the programs use in a terminal, and you can copy or upload them as
+plain text. Open it with **Diagnostics** in the sidebar.
 
 Collecting a report changes nothing on your system, and nothing leaves your
 computer unless you upload a report yourself.
@@ -35,8 +35,6 @@ collected (in UTC) and how many lines it has, followed by these controls:
 | **Kernel log**         | The kernel's messages                                                                   | `dmesg --color=always`                                                       |
 | **Full report**        | All of the above in one report, each part between `### name ###` and `### END name ###` | All of them, one after the other                                             |
 
-Things to know:
-
 - The report shows the colours a program uses in a terminal, for example red for
   failed units and errors in the journal, in the colours of your desktop theme.
   `garuda-inxi` and pacman's log have none. What you copy or upload is always
@@ -45,7 +43,7 @@ Things to know:
   running report's row instead of **Collect**, stops it without starting a new
   one. A **Full report** says which part it is at, for example **Collecting
   Journal (3 of 6)…**.
-- A report is at most 2 MiB per collector. Of a longer output only the end is
+- Each collector keeps at most 2 MiB. Of a longer output only the end is
   kept, and the first line of the report says so.
 - Reports are in English, whatever language the app uses, so people who help can
   read them.
@@ -59,7 +57,7 @@ Things to know:
 reads them with your own rights when it can:
 
 - The journal, when your account may open the system journal. Members of the
-  groups `wheel`, `adm` and `systemd-journal` may.
+  groups `wheel`, `adm` and `systemd-journal` can.
 - The kernel log, when `kernel.dmesg_restrict` is `0`. Arch based systems set
   it to `1`.
 
@@ -115,8 +113,9 @@ and gives you a link to post in the forum.
 
 ![The question before an upload, with the text that goes out](images/diagnostics-upload.png)
 
-When the upload is done, one line above the report says **Uploaded.** with
-its buttons. **Copy Link** copies the link, **Hide** removes it. The **⋯**
+When the upload is done, one line above the report says **Uploaded.** and
+shows the link with its buttons. **Copy Link** copies the link, **Dismiss**
+removes it. The **⋯**
 button, **More link actions**, holds **Open in Browser**, which opens the
 paste, and the delete link (see below).
 
@@ -152,7 +151,7 @@ that two lines name the same disk. Private addresses such as
 ### Delete an uploaded report
 
 Each upload also has a delete link: opening it removes the report from the
-server. It waits in the **⋯** menu of the **Uploaded.** line.
+server. It is in the **⋯** menu of the **Uploaded.** line.
 
 - **Delete Now…** asks **Delete the Report from the Server?** first. **Delete**
   then opens the delete link in your browser. The server removes the report at
@@ -163,7 +162,7 @@ server. It waits in the **⋯** menu of the **Uploaded.** line.
 
 The delete link cannot be used to read the report, but anyone who has it can
 delete the report. Keep it to yourself and post only the first link. The app
-does not store either link: **Hide**, the next upload or closing the app
+does not store either link: **Dismiss**, the next upload or closing the app
 forgets both, and a report whose delete link is lost stays on the server
 until it expires.
 

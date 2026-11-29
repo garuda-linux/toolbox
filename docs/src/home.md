@@ -65,7 +65,7 @@ merge**.
    `.pacsave`). To change the merged text by hand, click **Edit Result…**.
 1. Apply your changes.
 
-A queued file shows **queued** in the list. **Take Back** removes it from
+A queued file shows **queued** in the list. **Unqueue** removes it from
 the queue.
 
 | Copy                             | Actions                                                         |
@@ -79,7 +79,7 @@ The dialog leaves out copies of files that hold secrets, such as
 `/etc/shadow.pacnew`. Merge those in a terminal, or with **⋯** → **Open
 in meld** on the card.
 
-> **Note:** Where snapper is set up, the toolbox takes a snapshot of `/`
+> **Note:** Where snapper is set up, the app takes a snapshot of `/`
 > first. It keeps the old file in `/var/lib/garuda-toolbox/backups`.
 
 To merge from a terminal, see `garuda-toolbox merges` in
@@ -106,8 +106,9 @@ build folder is accepted. The button says **Reading** while their build
 orders are read, then the Console shows their build files and waits for
 **Continue**, as in [Packages from the AUR](packages.md#packages-from-the-aur).
 On a setup that cannot use that path, it runs `paru -Sua` in the Console's
-terminal instead. paru shows the build files and asks its questions there,
-so you can review the changes and answer, also in an editor paru opens.
+terminal instead. paru shows the build files and asks its questions there.
+You can review the changes and answer them in the terminal or in an editor
+that paru opens.
 
 ## When a check fails
 

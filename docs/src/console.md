@@ -11,7 +11,7 @@ now**.
 ![The Console after an apply, with the step list above the terminal](images/console-applied.png)
 
 While nothing has run yet, the terminal says in grey that the output of
-the next apply shows there. The line goes as soon as a program prints.
+the next apply shows there. The line disappears as soon as a program prints.
 After a run that printed nothing, it says **The changes printed nothing.**
 
 The Console slides up over the page and takes three quarters of its
@@ -62,9 +62,8 @@ the system gave:
 | **The helper ended before the changes were done: …** | The helper ended early, for example because it was killed.                                       |
 | **The steps run in the app stopped unexpectedly: …** | The steps that run with your account, such as AUR updates with `paru`, stopped.                  |
 
-What to do: read the reason in the message, then apply again. When it
-fails again, see [A step failed](troubleshooting.md#a-step-failed) and
-share the output on the
+Read the reason in the message, then apply again. If it fails again, see
+[A step failed](troubleshooting.md#a-step-failed) and share the output on the
 [issue tracker](https://gitlab.com/garuda-linux/applications/toolbox/-/issues).
 
 ## Answer a program
@@ -82,7 +81,7 @@ then do one of these:
 
 - Click **Continue**, or type `y` and press Enter in the terminal. The build
   goes on.
-- Click **Cancel**, or press any other key and Enter. The run stops, and
+- Click **Stop**, or press any other key and Enter. The run stops, and
   nothing is built.
 
 Enter alone never continues. **Continue** is not the default button, so
@@ -90,7 +89,7 @@ pressing Enter while the terminal has the focus does not click it.
 
 ## Stop a running program
 
-Click **Cancel** beside the status line of the Console. It shows only
+Click **Stop** beside the status line of the Console. It shows only
 while something runs. The running step stops and the steps after it do not
 run.
 
@@ -124,10 +123,10 @@ To show the output to someone who helps you, upload it:
 2. The dialog shows the exact text that will be sent, with your user name, host
    name, home folder and public addresses replaced as on
    [Diagnostics](diagnostics.md#what-the-upload-replaces). Read it and search it
-   for anything else you do not want to share. A program that writes on
-   meanwhile does not change it.
-3. Click **Upload**. One row in the Console says **Uploaded.**, with **Copy
-   Link** and **Hide**. Its **⋯** menu holds **Open in Browser**, **Copy Delete
+   for anything else you do not want to share. Output that a program prints
+   while the dialog is open does not change it.
+3. Click **Upload**. One row in the Console says **Uploaded.** and shows
+   the link, with **Copy Link** and **Dismiss**. Its **⋯** menu holds **Open in Browser**, **Copy Delete
    Link** and **Delete Now…**.
 
 The upload works like the one on [Diagnostics](diagnostics.md#share-a-report):

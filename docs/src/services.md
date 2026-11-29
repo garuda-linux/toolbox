@@ -24,7 +24,7 @@ mounts. systemd calls all of them "units".
   | **Enabled**  | Services that start at boot                                                       |
   | **Disabled** | Services that could start at boot but do not. A static service has no such switch |
   | **Masked**   | Services that cannot be started at all                                            |
-  | **Dead**     | Services that are stopped and did not fail                                        |
+  | **Inactive** | Services that are stopped and did not fail                                        |
   | **Failed**   | Services that failed                                                              |
   | **All**      | Every service                                                                     |
 
@@ -46,8 +46,8 @@ Each row shows the service's description first and its file name below. Hover
 over a row, or move the keyboard focus to it, to see both in full. Beside the
 name, a coloured dot and a word say whether the service runs (**Running**,
 **Stopped**, **Failed**, …). The **At boot** switch at the right says whether it
-starts at boot. Services that cannot simply be switched on at boot say why
-instead:
+starts at boot. Services that cannot be switched on at boot the usual way
+say why instead:
 
 | Word                | Meaning                                                       |
 | ------------------- | ------------------------------------------------------------- |
@@ -93,8 +93,8 @@ Console:
 | **Reload**    | Asks a running service to reload its configuration |
 | **Show Logs** | The last 500 lines of its log                      |
 
-Two changes go into the queue, like Components, and **Apply** makes them
-with one password for everything queued:
+Two changes go into the queue, as on Components. **Apply** makes them with
+one password for everything queued:
 
 | Control                                                 | What it does                                                          |
 | ------------------------------------------------------- | --------------------------------------------------------------------- |

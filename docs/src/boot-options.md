@@ -28,7 +28,7 @@ nothing to change.
 1. The app changes only the values of the settings you queued in
    `/etc/default/grub`. Comments, the order of the lines and every other
    setting stay as they are. A setting that is commented out in the file is
-   switched on in its place, a missing one is added at the end.
+   switched on in its place. A missing one is added at the end.
 2. The file as it was before is kept as `/etc/default/grub.bak`.
 3. `grub-mkconfig -o /boot/grub/grub.cfg` runs once and builds the boot menu
    from the file, however many settings you changed.
@@ -53,8 +53,8 @@ Entries inside a submenu name it, for example
 The app writes the entry's id to `GRUB_DEFAULT`, so the choice still fits when
 an update changes the order of the menu.
 
-The boot menu (`/boot/grub/grub.cfg`) can usually be read by the administrator
-only. The app reads only the titles and ids of the entries, after your
+Usually only an administrator can read the boot menu (`/boot/grub/grub.cfg`).
+The app reads only the titles and ids of the entries, after you enter your
 password. When that is refused, the list stays empty and the text
 below it says so. **Read Again** at the top right, or `F5`, asks once more.
 
@@ -168,8 +168,8 @@ without it. That takes a while.
 Right after Plymouth was queued the list is empty. Apply first, then choose a
 theme.
 
-In a virtual machine the page shows a warning while the splash is on: the
-splash works there in a limited way.
+In a virtual machine the page shows a warning while the splash is on, because
+the splash works only in a limited way there.
 
 ## Change the look of the GRUB menu
 
@@ -233,7 +233,7 @@ partition:
   settings entry**: three segments, **Default**, **On** and **Off**. **Default**
   removes the line so systemd-boot decides.
 
-Applying changes only the queued lines. Every other line stays, also the
+Applying changes only the queued lines. Every other line stays, including the
 ones garuda-common-settings adds, and the old file stays beside it as
 `loader.conf.bak`. systemd-boot reads the file at each start, so nothing is
 built afterwards.

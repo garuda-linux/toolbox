@@ -8,8 +8,8 @@ tools, controller drivers, games and emulators.
 ## Find an entry
 
 Type in **Search this page…** above the rows. Only the rows whose name or
-description holds the text stay. **Nothing matches the search** with **Clear
-Search** appears when none does.
+description holds the text stay. When no row matches, the page shows
+**Nothing matches the search** with **Clear Search**.
 
 ## Install or remove a gaming app
 
@@ -19,15 +19,15 @@ installed one says **Installed**.
 1. Click **Install** or **Remove** on the row, or press `Space` on it.
    Nothing changes yet: the row says **Installs with Apply** or **Removes
    with Apply**.
-2. Click **Take Back** to take the change out of the queue.
+2. Click **Unqueue** to take the change out of the queue.
 3. Apply the queue, see [Review and apply changes](applying.md).
 
 ## Rows that install more than one package
 
 Some tools need their 32-bit library for 32-bit games. **Gamemode** also
 installs `lib32-gamemode`, and **MangoHud** also installs
-`lib32-mangohud`. **Remove** removes both packages. The row follows the
-main package alone.
+`lib32-mangohud`. **Remove** removes both packages. The row shows the state
+of the main package alone.
 
 A `-git` build of a package counts as installed, and **Remove** removes
 that build. Some rows name a `-git` package themselves, for example

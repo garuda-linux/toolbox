@@ -6,7 +6,7 @@
 
 Open **Settings** at the bottom of the sidebar. The page has three
 sections: **Appearance**, **Behavior** and **Diagnostics**. Every change
-is kept at once and takes effect at once.
+is saved and takes effect at once.
 
 | Setting                                | Choices                                                                                                                                                                                                         |
 | -------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -37,8 +37,8 @@ so this is 5 minutes.**
 
 Turn **Check for updates automatically** off to check only when you press **Read
 Again** on [Home](home.md). The **Time between checks** row hides while the
-switch is off. The minutes stay in the settings file, so turned on again, also
-after a restart, the checks run on the minutes they had before.
+switch is off. The minutes stay in the settings file. When you turn the switch
+on again, also after a restart, the checks use the minutes set before.
 
 ### Change the language
 

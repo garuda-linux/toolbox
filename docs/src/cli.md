@@ -111,8 +111,8 @@ once when everything fits on the screen. `--no-pager`, or `cat` or an
 empty value in the variable, prints directly. The value is split into
 words and no shell reads it. The pager gets `LESS=FRX` and `LV=-c` when
 these are unset, as git does, so `PAGER=less` keeps the colours too. Long
-cells are cut to the terminal's width and end in `…`, the name never. In a
-pipe nothing pages and nothing is cut.
+cells are cut to the terminal's width and end in `…`, but a name is never
+cut. In a pipe nothing pages and nothing is cut.
 
 Slow reads (`status`, `services list`, `kernels list`, `locales list`,
 `dkms list`, `network show`) show a spinner on standard error while they
@@ -173,8 +173,9 @@ $ garuda-toolbox update --aur --yes
 `update` updates the system now, through garuda-update where it is
 installed. `--aur` also updates the outdated AUR packages after it. Their
 build files are shown first, as for `install --aur`, and the review asks
-before the system update starts. The packages keep their install reason. When the helper cannot use the build folder, or
-paru gives no build order, paru updates them instead, as you.
+before the system update starts. The packages keep their install reason.
+When the helper cannot use the build folder, or paru gives no build order,
+paru updates them instead, running as you.
 
 Before anything changes, the command lists the steps under **Planned** and
 asks `Continue? [y/N]`. Only `y` or `yes` goes on. Then the password dialog
@@ -217,7 +218,7 @@ same data for scripts.
 When a program fails, one `error:` line says what could not be done. Add
 `-v` or `--verbose` after the command to see the program's own words
 under it. The whole log goes to the log file only, so the terminal shows
-just the command's own output.
+only the command's own output.
 
 When no password dialog can appear (no polkit agent, for example over SSH
 or on a plain console), the command says `warning: pkexec is not
@@ -251,20 +252,21 @@ shows the steps that did not run as cancelled, ends with `Cancelled` and
 exit code 130. After `queue apply`, what did not run stays in the queue.
 Under `--json` the note is a `warning` line.
 
-`queue apply` checks a queue an earlier run left as the pages do. For a
-queued lock, account removal or group change it reads the lock state of
-the accounts through the helper, for a queued AUR build the package list
-of the AUR. When one of them cannot be read, nothing runs and the exit
-code is 5. Before the plan, each queued AUR build gets a fresh build order
-from paru, as the window does before every Apply. A build without one stops
-the command the same way, and the message names the package and the reason.
-Under `sudo` a queued AUR build stops it too, with exit code 5: such a build
-needs the window or a polkit agent, so apply it there.
+`queue apply` checks a queue that an earlier run left, as the pages do.
+For a queued lock, account removal or group change it reads the lock state
+of the accounts through the helper. For a queued AUR build it reads the
+package list of the AUR. When one of them cannot be read, nothing runs and
+the exit code is 5. Before the plan, each queued AUR build gets a fresh
+build order from paru, as the window does before every Apply. A build
+without one stops the command the same way, and the message names the
+package and the reason.
+Under `sudo` a queued AUR build stops it too, with exit code 5, because such
+a build needs the window or a polkit agent. Apply it there.
 
 `SIGTERM` (as `kill` sends it) and `SIGHUP` (a closed terminal) count as
-`Ctrl+c` does: the first lets the running step end, a second stops it.
-The command then ends with 143 for `SIGTERM` or 129 for `SIGHUP`, 128 and
-the number of the first signal that came, as a shell reports it.
+`Ctrl+c`. The first lets the running step end, a second stops it. The
+command then ends with 143 for `SIGTERM` or 129 for `SIGHUP`, which is 128
+plus the number of the first signal that came, as a shell reports it.
 
 ### Services
 
@@ -313,7 +315,8 @@ $ garuda-toolbox apps remove firefox
 Components, System Tweaks, Gaming and the Setup Assistant. The id is the
 one `toggle list` prints. A switch brings what it needs and turns off what
 conflicts with it, as a click on the page does, and the page's rules
-apply: a switch that needs another one that is off is refused with 1.
+apply. A switch that needs another one that is off is refused with exit
+code 1.
 `apps install <id>` and `apps remove <id>` do the same for the App
 Catalog, with the ids `apps list` prints. A switch that is already as
 asked plans no step, says `Nothing to do.` and ends with 0.
@@ -330,12 +333,12 @@ $ garuda-toolbox packages remove gimp
 ```
 
 `packages search` lists every repository and installed package whose name
-or description holds the text, `--installed` the installed ones only,
-`--orphans` the dependencies nothing needs anymore, `--optional` the
-dependencies installed packages only list as optional. `--json` prints an
-array, `packages show --json` one object, with sizes in bytes and the
+or description holds the text. `--installed` lists the installed ones only,
+`--orphans` the dependencies nothing needs anymore and `--optional` the
+dependencies that installed packages only list as optional. `--json` prints
+an array, `packages show --json` one object, with sizes in bytes and the
 install date in seconds since 1970. `install` runs `pacman -S --needed`
-for a package a repository offers, `remove` runs `pacman -Rns`, which
+for a package a repository offers. `remove` runs `pacman -Rns`, which
 takes the dependencies nothing else needs along. A package that is
 already installed, or not installed for `remove`, says `Nothing to do.`
 
@@ -359,9 +362,9 @@ $ garuda-toolbox kernels headers linux
 $ garuda-toolbox kernels remove linux-zen
 ```
 
-`install` adds a kernel, used after the next restart. `remove` removes an
-installed one, but never the running kernel. `headers` installs the
-headers of an installed kernel, which DKMS needs to build modules for it.
+`install` adds a kernel, which is used after the next restart. `remove` removes
+an installed one, but never the running kernel. `headers` installs the headers
+of an installed kernel, which DKMS needs to build modules for it.
 
 ### Maintenance
 
@@ -384,7 +387,7 @@ does. The repairs that reinstall packages or throw settings away (marked
 
 `maintenance run rank-mirrors` is the page's **Refresh Chaotic-AUR
 mirrors**: `rate-mirrors` ranks the mirrors by speed, then the fastest are
-saved as root. Without `rate-mirrors` its package is installed first.
+saved as root. If `rate-mirrors` is missing, its package is installed first.
 Ranking takes a few minutes.
 
 `maintenance reset list` prints the **Application Settings** that
@@ -410,12 +413,12 @@ $ garuda-toolbox groups add media
 never an argument: it is asked twice on the terminal without echo, or read from
 the first line of standard input with `--password-stdin`. `--admin` puts the
 account into `wheel`, and is refused on a system without that group, as the page
-offers no **Administrator** switch there. `--group` into further groups.
+offers no **Administrator** switch there. `--group` puts it into further groups.
 `users edit` changes the full name, the login shell (one of `/etc/shells`), the
 groups and the home folder. `lock` and `unlock` lock and unlock the password.
-`remove` keeps the home folder unless `--delete-home`, which wants the account's
-name typed. The account running the command can be neither locked nor removed,
-as on the page.
+`remove` keeps the home folder unless `--delete-home` is given, which wants the
+account's name typed. The account running the command can be neither locked nor
+removed, as on the page.
 
 ### Languages
 
@@ -528,7 +531,7 @@ $ garuda-toolbox network traceroute garudalinux.org
 ```
 
 `radio` switches Wi-Fi, Bluetooth or flight mode at once.
-`drivers blacklist` keeps a driver from loading at the next start,
+`drivers blacklist` keeps a driver from loading at the next start.
 `drivers allow` lets it load again. `drivers load` and `drivers unload`
 do it now, until the next start, as the driver's **Load** and **Unload**
 buttons do. `public-address` asks geoip.kde.org,
@@ -565,11 +568,11 @@ $ garuda-toolbox bootrepair reinstall /dev/nvme0n1p2 --target /dev/nvme0n1p1
 On the live ISO, `show` lists the installed systems and boot targets
 found. `regenerate` generates a system's boot menu again, `reinstall`
 installs GRUB again onto the EFI system partition (or the disk on a BIOS
-machine), the usual one without `--target`. A locked system's passphrase
-is asked without echo, or read from standard input with
+machine). Without `--target` it takes the usual one. A locked system's
+passphrase is asked without echo, or read from standard input with
 `--passphrase-stdin`. A system on btrfs or an encrypted partition is
-repaired in Garuda's `@` subvolume, `--layout plain` when it lies at the
-top of the partition instead. A disk the running system uses is never
+repaired in Garuda's `@` subvolume. Use `--layout plain` when it lies at
+the top of the partition instead. A disk the running system uses is never
 touched. `--boot-repair` lets it run on an installed system, for testing.
 
 ### Setup Assistant and settings
@@ -593,11 +596,10 @@ code or `system`), `start-at-login`, `update-check` (minutes or `never`),
 `catppuccin-latte`, or `system` for the desktop's colours).
 `settings get <setting>` prints one value, with `--json` as the object
 `settings list --json` holds for it, such as
-`{"schema": 1, "id": "language", "value": "system"}`. The window and the command
-line share one settings file. The window takes a change made here at its next
-start. Close a running window first: a change made in its Settings page writes
-its own values over the file. Theme and motion are kept with the window and only
-changed there.
+`{"schema": 1, "id": "language", "value": "system"}`. The window and the command line share one settings file. The window takes a change
+made here at its next start. Close a running window first, because a change made
+in its Settings page writes its own values over the file. Theme and motion are
+kept with the window and only changed there.
 
 ## Output options
 
@@ -819,7 +821,7 @@ words, as in the errors of a read.
 - A change refused before its plan, such as an unknown name or a click
   the page refuses, prints one `error` line and no `done`.
 - A step that asks questions while it runs, such as paru's, prints an
-  `error` line and ends with 4: leave out `--json` and answer them in a
+  `error` line and ends with 4. Leave out `--json` and answer them in a
   terminal.
 
 For example, a restart of `sshd.service`:
@@ -866,7 +868,8 @@ reason is the `reason` of a read's JSON error.
 
 A read that prints an `error:` line ends with 1 or a code above it, also
 when it printed what it could read. `status` ends with 1 when a part
-could not be read and nothing needs attention, 9 wins over it. `status
+could not be read and nothing needs attention. When something needs
+attention, 9 wins over 1. `status
 --watch` ends with 0 when `Ctrl+c`, `SIGTERM` or `SIGHUP` ends it. 7 and 10
 are no longer given: 7 meant a change that would do nothing, which ends
 with 0, and 10 a cancelled change, which ends with 130, 143 or 129.

@@ -62,7 +62,30 @@ Rules for pages, gui-kit widgets and the command line's output.
 - A row's title, its tags and every description line start at one x.
 - Text is centred on its capitals, not on egui's line box (`fonts::cap_centring`). A `LayoutJob` in a title line takes
   `valign: Align::Center`.
+- The sidebar's head holds the search field, the **Menu** button
+  (`application-menu`, the global menu's entries without the pages) and the
+  collapse toggle. The two buttons touch. The collapsed rail has no menu
+  button, as one more row would not fit the smallest window.
+- A link (`text_link`) leads to an address outside the app. Text that acts
+  or leads to another place of the app is a `text_button`: a flat button in
+  the accent text colour, with a tool button's fill under the pointer.
+- A dialog's fields follow Kirigami's `FormLayout` (`form_row`): the label
+  ends with a colon the code adds, right-aligned at one line, and the
+  control starts after it. A field's note sits under the control
+  (`under_form_control`). Settings rows in a card keep the `FormCard` shape,
+  without a colon.
+- A number's unit is an abbreviation after the number inside its field
+  (`number_field_with_unit`, the spin field), never part of the label. The
+  field's accessible name says the unit.
 - Every row menu entry has an icon, or none of the menu's entries do.
+- A button that runs its action at once instead of queueing it shows
+  `system-run` before its text: a row's `run_now_button` (Maintenance, Home,
+  the Network tests) and a dialog's `run_now_buttons` (Add User Now, Set
+  Password, Reinstall the Boot Loader, a Maintenance question, Save in the
+  Config Files review). Every other answer keeps its standard icon. A
+  service's menu entries keep the icon of their operation.
+- A Maintenance task row has **Run Now** as its button and queues from
+  its ⋯ menu.
 - A dropdown's open list is as wide as its button or its widest entry, at
   most `LIST_MAX_WIDTH`, and cuts a longer entry.
 - A click anywhere on a row with a switch flips the switch. A click
@@ -71,7 +94,7 @@ Rules for pages, gui-kit widgets and the command line's output.
   settings alone (System Tweaks, Services) has switches. A page that
   mixes settings and packages (Components, Gaming, Setup Assistant, App
   Catalog) has a button on every row: **Enable** or **Disable** for a
-  setting or a service, **Install**, **Remove** or **Take back** and the
+  setting or a service, **Install**, **Remove** or **Unqueue** and the
   word **Installed** for a package. Kernels has the same package
   buttons, as wide as theirs. Catalog and app rows end in
   the ⋯ menu before that control and cut their description after two

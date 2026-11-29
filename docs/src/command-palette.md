@@ -66,6 +66,7 @@ These keys work on every page.
 | `Ctrl+1` to `Ctrl+9` | Opens the first nine pages of the sidebar             |
 | `F5`                 | Reads the open page again, as its **Read Again** does |
 | `F1`                 | Opens the [User guide](guide.md) on the open page     |
+| `Ctrl+Shift+,`       | Opens **Settings**                                    |
 | `Ctrl++`, `Ctrl+=`   | Shows everything in the window larger, up to 150 %    |
 | `Ctrl+-`             | Shows everything in the window smaller, down to 80 %  |
 | `Ctrl+0`             | Shows everything at its normal size again             |
@@ -76,8 +77,8 @@ These keys work on every page.
 the next start.
 
 > **Note:** While the terminal of the **Console** has the keyboard focus,
-> keys go to the running program instead. An editor that runs there needs
-> them. Press `Ctrl+Tab` first to leave the terminal.
+> keys go to the running program instead, because an editor that runs there
+> needs them. Press `Ctrl+Tab` first to leave the terminal.
 
 The **Setup Assistant** has two more: `Alt+Right` goes to the next step and
 `Alt+Left` goes back.
@@ -87,21 +88,27 @@ The **Setup Assistant** has two more: `Alt+Right` goes to the next step and
 On Plasma, the window also offers its commands as a global menu. It shows
 where Plasma shows application menus: behind the application menu button
 of the title bar, or in a **Global Menu** widget on a panel. Other desktops
-show no global menu, and the window works the same without it.
+show no global menu.
 
-| Menu     | Entries                                                                      |
-| -------- | ---------------------------------------------------------------------------- |
-| **File** | **Review and Apply…**, **Remove All Changes…**, **Quit**                     |
-| **View** | **Expanded Sidebar**, **Console**, **Zoom In**, **Zoom Out**, **Reset Zoom** |
-| **Go**   | **Search This Page**, **Command Palette**, then the pages of the sidebar     |
-| **Help** | **Help for This Page**                                                       |
+The same entries, without the list of pages, are in the window itself:
+click the **Menu** button beside the search field of the sidebar. The
+collapsed sidebar has no **Menu** button, expand it first.
+
+| Menu         | Entries                                                                                        |
+| ------------ | ---------------------------------------------------------------------------------------------- |
+| **File**     | **Review and Apply…**, **Remove All Changes…**, **Quit**                                       |
+| **View**     | **Expanded Sidebar**, **Console**, **Zoom In**, **Zoom Out**, **Reset Zoom**                   |
+| **Go**       | **Search This Page**, **Command Palette**, then the pages of the sidebar                       |
+| **Settings** | **Configure Garuda Toolbox…**, which opens **Settings**                                        |
+| **Help**     | **Help for This Page**, **Garuda Toolbox Handbook**, **Report Bug…**, **About Garuda Toolbox** |
 
 **Review and Apply…** opens the list of queued changes. Click **Apply**
 there to apply them. No menu entry applies changes by itself, because any
 program of your session can choose a menu entry. **Review and Apply…** and
 **Remove All Changes…** are dimmed while no change waits. **Go** marks the
 open page, **View** whether the sidebar shows the page names and whether
-the **Console** is open. Entries show their shortcut.
+the **Console** is open. Entries show their shortcut. **Report Bug…** opens
+the issue tracker of Garuda Toolbox in your browser.
 
 The global menu belongs to the window. The command line has no
 counterpart.

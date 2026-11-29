@@ -347,11 +347,12 @@ other effect is a port that `app/gui/src/ports.rs` picks at start (`DryRunTransp
 `DryRunLauncher`).
 Pages never see the mode. The apply service skips user steps.
 
-Sample data never ships. `DryRunRepair`, `SampleMirrors`, `SampleAur` and
-`SampleNews` exist only under `cfg(any(test, feature = "selftest"))`
+Sample data never ships. `DryRunRepair`, `SampleAur` and `SampleNews`
+exist only under `cfg(any(test, feature = "selftest"))`
 (`toolbox-gui` also under `testing`), picked in `app/gui/src/ports/samples.rs`.
-A release build's dry run reads the real disks, mirrors, AUR and news
-instead. The `selftest` feature of `toolbox-gui` turns on the one of
+A release build's dry run reads the real disks, AUR and news instead.
+The one exception is `SampleMirrors`: a dry run of every build plans its
+placeholder list (`toolbox_plan::SAMPLE_MIRRORS`), so no mirror is asked. The `selftest` feature of `toolbox-gui` turns on the one of
 `toolbox-services`, `toolbox-system` and `toolbox-state`.
 
 `GARUDA_TOOLBOX_CATALOG_DIR` and `GARUDA_TOOLBOX_SELFTEST_CONFIGS` count

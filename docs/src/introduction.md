@@ -1,8 +1,7 @@
 # Introduction
 
-Garuda Toolbox keeps an Arch based system in good shape. It updates the
-system, cleans up packages and runs Garuda's repair tools, all from one
-window.
+Garuda Toolbox maintains an Arch based system from one window. It updates
+the system, cleans up packages and runs Garuda's repair tools.
 
 The app runs as you. When a change needs root rights, it asks for your
 password once per apply through the usual password dialog of your desktop.
@@ -36,8 +35,8 @@ shows only on the Garuda live system. **Search** at the top of the sidebar
 opens the [command palette](command-palette.md). The button beside the
 search field collapses the sidebar to its icons.
 
-Changes you make wait in the queue. The footer under the page
-counts them, see [Review and apply changes](applying.md). The
+Changes you make wait in the queue. The footer under the page counts them.
+See [Review and apply changes](applying.md). The
 [Console](console.md) shows what the programs print while changes are
 applied.
 

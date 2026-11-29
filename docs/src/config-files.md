@@ -15,8 +15,8 @@ such as Audio, Bootloader, Network and System. It has three kinds of files:
   may administer the system or what runs as root. **View** shows their text
   (see [Files that are only shown](#files-that-are-only-shown)).
 
-No editor ever runs as root. You edit a private copy of the file, the app
-shows you what changed, and only then is the file replaced.
+No editor ever runs as root. You edit a private copy of the file, and the app
+replaces the file only after it has shown you what changed.
 
 ![The Config Files page with its file list](images/configs.png)
 
@@ -25,9 +25,9 @@ shows you what changed, and only then is the file replaced.
 Editing a file needs a terminal editor. The app uses the editor named in
 `$VISUAL` or `$EDITOR` when it is one of micro, nano, vim, nvim, vi, helix
 (`hx`), emacs, ne, joe or mcedit. Anything else in these variables is ignored.
-Without a usable choice the app takes the first installed one of micro, nano and
-vi. The app looks for the editor in `/usr/bin` first, then in the folders of
-your `$PATH`. Garuda Linux ships micro.
+If neither variable names one of them, the app takes the first installed one of
+micro, nano and vi. The app looks for the editor in `/usr/bin` first, then in
+the folders of your `$PATH`. Garuda Linux ships micro.
 
 ## Find a file
 
@@ -53,9 +53,9 @@ They show how many files they hold.
    `Enter`). **Hide the Files** hides them again.
 2. The files of the folder appear below it, each with its own **Edit**
    or **View** button. Where the folder has a wiki page, each file
-   has the **⋯** menu with **Open Wiki Page** too. What the files are for is
-   said once, on the row of the folder (screen readers read it on every
-   file).
+   has the **⋯** menu with **Open Wiki Page** too. The description of the
+   files shows once, on the row of the folder. Screen readers read it on
+   every file.
 
 Folders without files are not listed, and only the files directly in the
 folder are shown.
@@ -79,7 +79,7 @@ as if you had opened it from the file manager.
 ## Edit a system file
 
 1. Click **Edit** in the row of the file.
-2. When your account may not read the file (for example `/boot/grub/grub.cfg`),
+2. When your account cannot read the file (for example `/boot/grub/grub.cfg`),
    a password dialog asks for an administrator. Most files in `/etc` can be read
    without one.
 3. The **Console** opens with your editor on a copy of the file. Change what you
@@ -101,14 +101,14 @@ The other buttons of the dialog:
 
 | Button            | What it does                                                       |
 | ----------------- | ------------------------------------------------------------------ |
-| **Edit Again**    | Opens the editor on your copy again, with your changes in it       |
 | **Discard…**      | Asks **Discard Your Edits?**, then drops them and removes the copy |
 | **Compare Again** | After a failed save: shows your edit against the file as it is now |
 
 The × at the top right is **Close and Keep the Edits**.
 
 Closing the dialog keeps your changes. The page then says that they wait for
-your review, and **Review Changes** opens the dialog again.
+your review, and **Review Changes** opens the dialog again. **Edit** in the
+row of the file opens the editor on your changes again.
 
 When you quit the editor without changing anything, the page says that the
 file was not changed, and nothing is written.
@@ -121,7 +121,7 @@ file was not changed, and nothing is written.
 ### Files that are links
 
 Some system files are links to another file. A distribution or an
-administrator may keep `/etc/app.conf` as a link to `/etc/app/real.conf`, for
+administrator can keep `/etc/app.conf` as a link to `/etc/app/real.conf`, for
 example. Such a row shows `Link to <target>`, the file the link leads to, as its
 status line, or in its tooltip when the status line says something else.
 
@@ -171,7 +171,7 @@ To go back, copy the backup over the file as root, for example:
 # cp /var/lib/garuda-toolbox/backups/etc/fstab /etc/fstab
 ```
 
-The backups are not next to the files on purpose. Programs read every file in
+The backups are kept away from the files, because programs read every file in
 folders such as `/etc/modprobe.d` or `/etc/grub.d`, and a backup there would
 count as a second configuration.
 
@@ -184,8 +184,8 @@ count as a second configuration.
 - When the file changed on disk after you opened it (a package update, another
   editor), the save is refused and the file stays as it is. Your edit is kept:
   the dialog opens again, and **Compare Again** shows your edit against the
-  file as it is now. Then **Save** it, or use **Edit Again** to bring the
-  other changes in.
+  file as it is now. Then **Save** it, or close the dialog and click
+  **Edit** in the row of the file to bring the other changes in.
 
 ## Files that are only shown
 
@@ -210,7 +210,7 @@ save there gives whatever the file names the rights of root. Use
 
 1. Click **View** in the row of the file (or select the row and press
    `Enter`).
-2. When your account may not read the file (for example `/etc/sudoers`), a
+2. When your account cannot read the file (for example `/etc/sudoers`), a
    password dialog asks for an administrator. `/etc/passwd` and `/etc/group`
    can be read without one.
 3. A dialog **The text of `<file>`** shows it. It says `This file decides
@@ -234,7 +234,7 @@ When the text cannot be shown, the dialog says why instead:
 | ------------------------------------------------------------------- | -------------------------------------------------------------------- |
 | `… the password dialog was closed`                                  | You closed the password dialog. Click **View** again                 |
 | `… the password dialog was closed or the password was not accepted` | Cancel in KDE Plasma's dialog, a wrong password, or no administrator |
-| `… is no text file, so it cannot be shown here`                     | The file is not UTF-8 text                                           |
+| `… is not a text file, so it cannot be shown here`                  | The file is not UTF-8 text                                           |
 | `… is larger than 1 MiB, which is too large to show here`           | Larger files are not handed out                                      |
 
 ## Files that cannot be edited here
@@ -246,7 +246,7 @@ When the text cannot be shown, the dialog says why instead:
 | `… was replaced by a link while it was read` | The file changed into a link in that moment. Click **Read Again** and try again                          |
 | A file is missing from the list              | It does not exist on your system, or it is in a folder your account may not look into                    |
 | `… is larger than 1 MiB`                     | Larger files are not handed out                                                                          |
-| `… is no text file`                          | The file is not UTF-8 text                                                                               |
+| `… is not a text file`                       | The file is not UTF-8 text                                                                               |
 | `No terminal editor is installed`            | Install micro, nano or vi                                                                                |
 | `Another task runs in the Console`           | Wait until it has finished, then try again                                                               |
 

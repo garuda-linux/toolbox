@@ -105,7 +105,7 @@ folder:
 
 These changes are queued like the others and run as you, not as root, so
 they need no password. The file and its folders are created when they are
-missing. Only the one setting changes: the rest of `kwinrc` and your other
+missing. Only that one setting changes. The rest of `kwinrc` and your other
 Discord settings stay as they are. A file that is a link (for example from a
 dotfile manager) stays a link, and the file it points to changes.
 

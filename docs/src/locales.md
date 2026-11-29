@@ -33,8 +33,8 @@ your system language uses ends with `system language`.
 
 The names come from the locale definitions that glibc installs below
 `/usr/share/i18n/locales`. A locale without such a definition shows its code
-alone. There are no flags: a flag stands for a country, and most languages
-are spoken in more than one.
+alone. There are no flags, because a flag stands for a country and most
+languages are spoken in more than one.
 
 ## Enable or disable a locale
 
@@ -56,7 +56,7 @@ packs, unless another wanted locale uses the same pack.
 ## Choose the system language
 
 1. Enable the locale you want, if it is not enabled yet. You do not need to
-   apply first: a queued locale can be chosen right away.
+   apply first, because a queued locale can be chosen right away.
 2. Pick it under **System language**. Each choice names its language and
    region beside the code, for example `German (Germany), de_DE.UTF-8`. Only
    enabled locales are offered, as the line under the box says.

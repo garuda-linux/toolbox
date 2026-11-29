@@ -11,17 +11,18 @@ firewalls, and the Garuda Nix Subsystem.
 Each row is one thing: a package, a system service or a group your
 account belongs to.
 
-- A package row has a button. **Install** queues the package, an installed
-  package says **Installed** and offers **Remove**. The row then says **Installs
-  with Apply** or **Removes with Apply**, and the button reads **Take Back**.
-- A service or group row has a button too. **Enable** queues turning it on, a
-  row that is on says **Enabled** and offers **Disable**. The row says **Turns
-  on with Apply** or **Turns off with Apply**. Click the button again to take
-  the change out of the queue.
+- A package row has a button. **Install** queues the package. An installed
+  package says **Installed** and offers **Remove**. The row then says
+  **Installs with Apply** or **Removes with Apply**, and the button reads
+  **Unqueue**.
+- A service or group row has a button too. **Enable** queues turning it on.
+  A row that is on says **Enabled** and offers **Disable**. The row then says
+  **Turns on with Apply** or **Turns off with Apply**. Click the button again
+  to take the change out of the queue.
 - `Space` on a selected row does what its button does.
 - The **⋯** button of a row holds **Open Website** where the entry has one and
   **Copy Name**.
-- Changes wait in the queue until you apply them, see
+- Changes wait in the queue until you apply them. See
   [Review and apply changes](applying.md).
 
 A description longer than two lines ends in "…". Point at it to read it

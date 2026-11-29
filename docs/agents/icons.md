@@ -102,6 +102,8 @@ constants of `crates/gui-kit/src/icons.rs`, colour icons those of
 | Copy                        | `EDIT_COPY`                                                    | row actions, property rows                                                |
 | Terminal, command           | `UTILITIES_TERMINAL`                                           | row actions, kernel parameters, Home steps                                |
 | More actions                | `OVERFLOW_MENU`                                                | row menus                                                                 |
+| The app's menu              | `APPLICATION_MENU`                                             | the menu button in the sidebar's head                                     |
+| Runs at once                | `SYSTEM_RUN`                                                   | `run_now_button`: Maintenance, Home and the Network tests                 |
 | Repair rows                 | `CONFIGURE`, `SECURITY_HIGH`, `RUN_BUILD`, `AUDIO_VOLUME_HIGH` | Maintenance Repairs, after the health rows (`repair_icon`)                |
 | Health fix                  | `GAMES_HINT`                                                   | Maintenance "Repair system health"                                        |
 | Wiki, documentation         | `DOCUMENTATION`                                                | About wiki rows                                                           |

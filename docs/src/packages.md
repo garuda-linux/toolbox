@@ -9,9 +9,9 @@ curated pick of apps, see [App Catalog](discover.md).
 
 The page reads pacman's package databases as they are. It never syncs
 them, so it is as fresh as the last system update. When the databases
-cannot be read, the page says so and offers **Read Again**. While the AUR
-is turned on, the **AUR** chip is then picked and still works. The other
-chips are greyed out and show no number.
+cannot be read, the page says so and offers **Read Again**. If the AUR is
+turned on, the page picks the **AUR** chip instead, which still works. The
+other chips are greyed out and show no number.
 
 ## Find a package
 
@@ -57,7 +57,7 @@ details show the same facts. Next to the name:
 
 1. Find the package and click its row. Its details open beside the list.
 2. Click **Install** in the details. The row and the details say
-   **Installs with Apply**. Click **Take Back** to take it out of the
+   **Installs with Apply**. Click **Unqueue** to take it out of the
    queue.
 3. Apply the queue, see [Review and apply changes](applying.md).
 
@@ -97,11 +97,11 @@ most once a day: when the chip or an `--aur` command reads the list and the
 last try is a day old. A failed download also waits a day. Nothing else is
 asked from the AUR, and nothing is downloaded while the AUR is off.
 
-Each AUR row shows the name with an **AUR** tag and one line of the description.
-Its version and votes show in the details. **Out of date** marks a package
-someone flagged. The search looks at names, descriptions and keywords. The exact
-name comes first, then names that start with what you typed, then the rest, each
-part by popularity.
+Each AUR row shows the name with an **AUR** tag and one line of the
+description. Its version and votes show in the details. **Out of date**
+marks a package someone flagged. The search looks at names, descriptions and
+keywords. The exact name comes first, then names that start with what you
+typed, then the rest, each part sorted by popularity.
 
 The details of an AUR package show the maintainer, votes, popularity,
 dates, licenses, the website and a link to the package's **AUR page** at
@@ -121,13 +121,18 @@ Garuda Toolbox builds the package as your own user, never as root. Before
 anything is built, the Console shows the build files of the package, its
 PKGBUILD and the other files that are not downloads, and waits. Read them.
 Type `y` and press Enter, or click **Continue** in the Console, to go on.
-Any other answer, or **Cancel**, stops the run and nothing is built. The
+Any other answer, or **Stop**, stops the run and nothing is built. The
 packages are installed with your password, asked once for the whole run.
 
 ![The Console waiting for the review of an AUR build, with Continue beside its hint](images/packages-aur-review.png)
 
 > **Note:** Only the build files that are kept in git are shown. Sources
 > that the build downloads later are not shown.
+
+The Console keeps 100 000 lines while the build files are shown. When the build
+files are longer, their start would be gone before you could read it, so the run
+is stopped and nothing is built. Read such build files with `paru -G <package>`
+in a terminal.
 
 On a setup that cannot use this path, paru builds the package instead. It
 shows the build script itself and asks for your password for each step, so
@@ -139,7 +144,8 @@ An installed AUR package is removed like any other package, see
 
 ### Install from the AUR on the command line
 
-Run `garuda-toolbox packages install --aur octopi-git` to build a package from the AUR.
+To build a package from the AUR, run
+`garuda-toolbox packages install --aur octopi-git`.
 
 The command reads the build order of each package, so it can show what gets
 built and installed. Then it prints the plan. Its first step shows the build
@@ -168,17 +174,19 @@ terminal where the password dialog of pkexec works for AUR packages.
 
 `garuda-toolbox update --aur` updates the system, then the AUR packages that
 are outdated. Their build files are shown as in the install above, and the
-review asks once for all of them, before the system update starts. Declined,
-nothing changes. An updated package keeps the install reason it has. A setup that cannot use the build folder makes paru update the
-AUR packages the old way instead. So does one outdated package without a build
-order, for all of them.
+review asks once for all of them, before the system update starts. If you
+decline, nothing changes. An updated package keeps the install reason it has.
+
+On a setup that cannot use the build folder, paru updates the AUR packages
+the old way instead. One outdated package without a build order also makes
+paru update all of them the old way.
 
 ## See a package's details
 
 Click a row to show its details beside the list. The selected row is
 highlighted, and the details change with each step of the arrow keys. The
 details hold the package's button: **Install** when it is not installed,
-**Remove** when it is, and **Take Back** while a change waits in the
+**Remove** when it is, and **Unqueue** while a change waits in the
 queue.
 
 On a narrow window the details take the whole page, and **← Packages** goes
@@ -206,7 +214,7 @@ the chain. Once the chain is walked, **Esc** closes the details, and on a narrow
 window the list shows again. A name that no repository offers and no installed
 package provides shows as plain text.
 
-The website opens in your browser, only when it is an `http` or `https`
+The website opens in your browser only when it is an `http` or `https`
 address. The installed version has a copy button when it differs from the
 repository's.
 

@@ -127,12 +127,12 @@ neither GRUB nor systemd-boot settings until the read works.
 
 The system lacks what the page works with: pacman's package databases,
 GRUB, NetworkManager or a Garuda tool on a system that is not Garuda Linux.
-This is no error.
+This is not an error.
 
 **Solution**
 
-1. Nothing to do when you do not need that page. Each page's guide names
-   what it needs.
+1. If you do not need that page, there is nothing to do. Each page's guide
+   names what it needs.
 
 ## Could not check on Home
 
@@ -208,8 +208,9 @@ working meanwhile.
 Each queued AUR package needs its build order, the list of the packages paru
 builds and installs with it. Garuda Toolbox reads it from paru when you queue
 the package, and again before every apply. While the read runs, **Apply** waits
-for it. The order cannot be read when paru is missing, the AUR does not have
-the package, or the build folder of your account cannot be used.
+for it. The order cannot be read when paru is missing or the build folder of
+your account cannot be used. A package the AUR does not have is taken out of
+the queue with a message.
 
 **Solution**
 

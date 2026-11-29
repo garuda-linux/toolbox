@@ -5,7 +5,7 @@ and resets application settings. Open it with **Maintenance** in the
 sidebar. It has three tabs at the top right: **Common**, **Reset Settings**
 and **Repairs**. The round arrow beside them, **Read Again** (or `F5`),
 checks which tools are installed and reads the system again, for example
-after you installed a tool elsewhere.
+after you have installed a tool elsewhere.
 
 ![The Maintenance page with the Package care rows and their Run now buttons](images/maintenance-common.png)
 
@@ -21,13 +21,16 @@ The rows under **Package Care** on **Common** change the system:
 | **Refresh keyring**        | Downloads the newest signing keys of the package repositories                             |
 | **Remove the pacman lock** | Deletes a lock left behind by an interrupted update                                       |
 
-Each row has two buttons:
+Each row has a button and a menu:
 
-- **Queue** and the action, for example **Queue Update** or **Queue
-  removal**, puts the row into the queue, so it runs with your other
-  changes. The button then says **Remove from Queue**. Click it to take the
-  row out of the queue again.
 - **Run Now** runs it at once and shows the **Console**.
+- The **⋮** menu holds **Queue** and the action, for example **Queue
+  Update** or **Queue Removal**. It puts the row into the queue, so it runs
+  with your other changes. The menu then says **Remove from Queue**. Click
+  it to take the row out of the queue again.
+
+A button that runs at once shows a small window with a play mark, here and on the
+other pages.
 
 Queued rows run in a fixed order, whatever order you queued them in: the
 keyring and the lock first, then the update. The clean-up runs after all
@@ -51,8 +54,9 @@ for the end and a note at the top says so.
 
 The rows under **Tools** on **Common** open tools in their own window. When a
 tool is missing, its button says **Install and Open…** and the row says that the
-installation starts at once. Click it: the installation runs in the **Console**
-and asks for your password, and the tool opens when the installation succeeded.
+installation starts at once. Click it. The installation runs in the
+**Console** and asks for your password, and the tool opens once the
+installation has succeeded.
 For **Refresh Chaotic-AUR mirrors** the ranking starts instead.
 
 | Row                             | Tool                                                         |
@@ -122,18 +126,18 @@ password.
 | ---------------------------------- | ------------------------------------ |
 | **System health check**            | `garuda-health`                      |
 | **Repair system health**           | `garuda-health --fix`                |
-| **Reset Package Manager Settings** | `garuda-update remote fix`           |
-| **Reset Keyring**                  | `garuda-update remote keyring`       |
-| **Full Reset**                     | `garuda-update remote fullfix`       |
-| **Reset Audio**                    | `garuda-update remote reset-audio`   |
+| **Reset package manager settings** | `garuda-update remote fix`           |
+| **Reset keyring**                  | `garuda-update remote keyring`       |
+| **Full reset**                     | `garuda-update remote fullfix`       |
+| **Reset audio**                    | `garuda-update remote reset-audio`   |
 | **Reset Snapper**                  | `garuda-update remote reset-snapper` |
-| **Reinstall Packages**             | `garuda-update remote reinstall`     |
+| **Reinstall packages**             | `garuda-update remote reinstall`     |
 
-> **Warning:** **Full Reset** and **Reinstall Packages** reinstall every
+> **Warning:** **Full reset** and **Reinstall packages** reinstall every
 > package. This takes a long time and downloads a large amount of data.
 
-**Reset Package Manager Settings**, **Full Reset**, **Reset Audio**,
-**Reset Snapper** and **Reinstall Packages** ask first. The question says
+**Reset package manager settings**, **Full reset**, **Reset audio**,
+**Reset Snapper** and **Reinstall packages** ask first. The question says
 what is lost, for example that **Reset Snapper** deletes every snapshot.
 The button with the repair's name runs it. **Cancel** or `Esc` leaves
 the system as it is.
