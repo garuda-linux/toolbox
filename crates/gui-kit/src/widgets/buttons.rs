@@ -35,7 +35,7 @@ use super::line;
 use super::press::{Pointer, faded, hover_amount};
 use super::top_light::paint_button_top_light;
 use crate::fonts::{BODY, Weight};
-use crate::icons::Icon;
+use crate::icons::{self, Icon};
 use crate::theme::CONTROL_RADIUS;
 use crate::tokens::{self, Tokens};
 
@@ -131,6 +131,12 @@ pub fn named_pill_button(ui: &mut Ui, text: &str, kind: ButtonKind, name: &str) 
     pill(ui, text, kind, 0.0, None).accessible_name(name)
 }
 
+/// A button that runs its action at once instead of queueing it. All of them
+/// wear one icon, so the two kinds are told apart at a glance.
+pub fn run_now_button(ui: &mut Ui, text: &str, kind: ButtonKind) -> Response {
+    pill(ui, text, kind, 0.0, Some(icons::SYSTEM_RUN))
+}
+
 /// For a button whose text changes (Review and Hide), so what sits beside it stays put.
 pub fn pill_button_at_least(ui: &mut Ui, text: &str, kind: ButtonKind, width: f32) -> Response {
     pill(ui, text, kind, width, None)
@@ -217,7 +223,7 @@ fn pill(ui: &mut Ui, text: &str, kind: ButtonKind, width: f32, icon: Option<Icon
                 vec2(ICON_SIZE, ICON_SIZE),
             );
 
-            let theme = crate::icons::theme_in_use(ui.ctx());
+            let theme = icons::theme_in_use(ui.ctx());
             icon.image(theme.as_deref(), ink)
                 .fit_to_exact_size(vec2(ICON_SIZE, ICON_SIZE))
                 .paint_at(ui, glyph);

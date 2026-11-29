@@ -18,6 +18,7 @@ mod dim;
 mod empty;
 mod field;
 mod focus;
+mod form;
 mod heading;
 mod highlight;
 mod icon_tile;
@@ -62,7 +63,7 @@ pub use buttons::{
     ButtonKind, icon_button, icon_button_padding, icon_button_width, named_pill_button,
     pill_button, pill_button_at_least, pill_button_with_icon, pill_button_with_icon_at_least,
     pill_width, pill_width_with_icon, push_height, refresh_button_busy, right_buttons,
-    sidebar_button,
+    run_now_button, sidebar_button,
 };
 pub use card::{card, card_row, card_row_with, light_rim, padded_card};
 pub use check_row::{CHECK_ROW_HEIGHT, CheckRowTexts, check_row, check_row_with_line};
@@ -76,6 +77,7 @@ pub use dim::{dim_picture, dimmed};
 pub use empty::{empty_state, empty_state_action, empty_state_with};
 pub use field::{forget_text, text_field, text_field_with_unit};
 pub use focus::{edge_ring, focus_from_keyboard, install as install_focus};
+pub use form::{form_row, under_form_control};
 use heading::mark_heading;
 pub use heading::{
     PageHeader, SEARCH_LEAST, SectionHeading, minor_heading, page_header, page_toolbar,
@@ -95,18 +97,18 @@ pub use list::{
     text_block_height_with,
 };
 pub use loading::{loading_indicator, loading_label};
-pub use menu::{menu_action, menu_button, menu_heading, menu_item};
+pub use menu::{menu_action, menu_button, menu_heading, menu_item, sidebar_menu_button};
 pub use meter::meter;
 pub use modal::{
     Asked, Confirmation, DialogWidth, ModalOutcome, ModalWrapper, Pending, Question,
-    confirm_buttons, confirm_buttons_when, confirm_buttons_why, question,
+    confirm_buttons, confirm_buttons_when, confirm_buttons_why, question, run_now_buttons,
 };
 use nav::mark_selected;
 pub use nav::{
     EdgeFade, HIGHLIGHT_TOP, ICON as NAV_ICON, NAV_INSET, NavLook, SIDE_INSET, group_label,
     group_label_height, highlight_rect, nav_divider, nav_divider_height, nav_row,
 };
-pub use number::{Digits, number_field};
+pub use number::{Digits, number_field, number_field_with_unit};
 pub use page::{BodyShape, PageParts, cover_page_bottom, page_layout_shaped, start_page_entry};
 pub use property::{PropertyList, PropertyTexts, property_list, property_text_rise};
 pub use removable::{lock_mark, locked_tag, removable_tag};

@@ -5,7 +5,7 @@ use egui::{Align, Layout, Ui, vec2};
 
 use super::super::buttons::{pill_button_with_icon, pill_width_with_icon};
 use super::super::{ButtonKind, pill_button, pill_width, push_height, rich};
-use super::Confirmation;
+use super::{Confirmation, focus};
 use crate::fonts::{BODY, Weight};
 use crate::icons::{self, Icon};
 use crate::{UiExt as _, tokens};
@@ -41,7 +41,8 @@ pub(super) fn confirm_buttons_iconed(
 ///
 /// KDE's order puts the affirmative answer left of Cancel, which stays at
 /// the far right, and Tab reaches the answer first. A destructive question
-/// passes [`ButtonKind::Danger`].
+/// passes [`ButtonKind::Danger`]. Enter gives the answer, and Cancel to a
+/// destructive question.
 pub fn confirm_buttons(
     ui: &mut Ui,
     cancel: &str,
@@ -89,6 +90,27 @@ pub fn confirm_buttons_why(
     buttons(ui, answers, why.is_none(), why)
 }
 
+/// The answers of a dialog whose `confirm` runs at once instead of
+/// queueing: it wears the icon of a
+/// [`run_now_button`](super::super::run_now_button). `why` shows while it
+/// is not `ready`.
+pub fn run_now_buttons(
+    ui: &mut Ui,
+    cancel: &str,
+    confirm: &str,
+    kind: ButtonKind,
+    (why, ready): (Option<&str>, bool),
+) -> Option<Confirmation> {
+    let answers = Answers {
+        icon: Some(icons::SYSTEM_RUN),
+        cancel,
+        confirm,
+        kind,
+    };
+
+    buttons(ui, answers, ready, why.filter(|_| !ready))
+}
+
 fn buttons(
     ui: &mut Ui,
     answers: Answers<'_>,
@@ -128,6 +150,8 @@ fn buttons(
             ui.add_space(room + sizes.control_gap);
         }
 
+        let enter = focus::enter_answers(ui);
+        let dangerous = kind == ButtonKind::Danger;
         let confirmed = ui
             .enabled_ui(ready, |ui| match confirm_icon {
                 Some(shown) => pill_button_with_icon(ui, confirm, kind, shown),
@@ -136,13 +160,14 @@ fn buttons(
             .inner
             .clicked();
 
-        if confirmed {
+        if confirmed || (enter && ready && !dangerous) {
             return Some(Confirmation::Confirmed);
         }
 
-        pill_button_with_icon(ui, cancel, ButtonKind::Soft, icons::DIALOG_CANCEL)
-            .clicked()
-            .then_some(Confirmation::Cancelled)
+        let cancelled =
+            pill_button_with_icon(ui, cancel, ButtonKind::Soft, icons::DIALOG_CANCEL).clicked();
+
+        (cancelled || (enter && dangerous)).then_some(Confirmation::Cancelled)
     })
     .inner
 }

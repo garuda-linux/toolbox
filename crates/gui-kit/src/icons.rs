@@ -48,6 +48,7 @@ macro_rules! action {
     };
 }
 
+pub const APPLICATION_MENU: Icon = bundled!("application-menu");
 pub const APPLICATIONS_DEVELOPMENT: Icon = bundled!("applications-development");
 pub const APPLICATIONS_GAMES: Icon = bundled!("applications-games");
 pub const APPLICATIONS_GRAPHICS: Icon = bundled!("applications-graphics");

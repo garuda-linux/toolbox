@@ -6,6 +6,7 @@ use egui::{Rect, Response, Role, Sense, Shadow, Stroke, StrokeKind, Ui, WidgetIn
 
 use super::card::in_card_row;
 use super::check::{box_fill, mark_shadow, partial};
+use super::list::text_line_height;
 use super::painted_row::{PaintedRow, painted_row};
 use super::press::{Pointer, faded};
 use super::rich;
@@ -78,15 +79,17 @@ fn show(ui: &mut Ui, on: bool, words: Words<'_>) -> Response {
         Sense::hover()
     };
 
-    let height = if words.line.is_some() {
-        HEIGHT_WITH_LINE
-    } else {
-        CHECK_ROW_HEIGHT
-    };
-
     // Outside a card row the fill reaches into the margin, so the box
     // lines up with the column. A card row paints its own fill.
     let inside = in_card_row(ui);
+
+    // A card row pads itself, so the row only needs the room of its text.
+    let height = match (inside, words.line.is_some()) {
+        (true, with_line) => text_height(ui, with_line),
+        (false, true) => HEIGHT_WITH_LINE,
+        (false, false) => CHECK_ROW_HEIGHT,
+    };
+
     let bleed = if inside { 0.0 } else { PADDING_X };
     let row = painted_row(ui, height, sense, bleed);
     let mut response = row.response.clone();
@@ -106,6 +109,19 @@ fn show(ui: &mut Ui, on: bool, words: Words<'_>) -> Response {
     }
 
     response
+}
+
+fn text_height(ui: &Ui, with_line: bool) -> f32 {
+    let label = text_line_height(ui, Weight::Medium, BODY);
+    let height = if with_line {
+        label
+            + tokens::current(ui.ctx()).sizes.tight_gap
+            + text_line_height(ui, Weight::Regular, SMALL)
+    } else {
+        label
+    };
+
+    height.max(BOX)
 }
 
 /// Draws the row. Returns whether the label was cut to fit.

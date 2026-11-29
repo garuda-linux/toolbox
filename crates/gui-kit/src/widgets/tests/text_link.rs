@@ -89,6 +89,30 @@ fn an_inline_button_is_a_button_with_its_own_name() {
     assert!(*harness.state());
 }
 
+/// A flat button: it has no underline, and the pointer gives it the fill
+/// of a tool button.
+#[test]
+fn an_inline_button_fills_under_the_pointer_as_a_flat_button() {
+    let mut harness =
+        harness(300.0, 120.0).build_ui(|ui| _ = text_button(ui, "+3 more", "Show 3 more"));
+
+    harness.run();
+    let hover = tokens::current(&harness.ctx).text.gamma_multiply(0.1);
+    assert!(crate::testing::filled_rect(&harness, hover).is_none());
+
+    harness
+        .get_by_role_and_label(Role::Button, "Show 3 more")
+        .hover();
+    harness.run();
+
+    let filled = crate::testing::filled_rect(&harness, hover).expect("a hover fill");
+    let button = harness
+        .get_by_role_and_label(Role::Button, "Show 3 more")
+        .rect();
+
+    assert!(filled.contains_rect(button), "{filled:?} {button:?}");
+}
+
 #[test]
 fn a_minor_heading_is_a_third_level_heading_with_its_count() {
     let harness = harness(300.0, 120.0).build_ui(|ui| minor_heading(ui, "Depends on", "12"));

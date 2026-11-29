@@ -11,6 +11,7 @@ struct Dialog {
     open: bool,
     answer: Option<Confirmation>,
     width: f32,
+    plain: bool,
 }
 
 fn question(width: f32, height: f32) -> Harness<'static, Dialog> {
@@ -31,7 +32,13 @@ fn question(width: f32, height: f32) -> Harness<'static, Dialog> {
 
             let outcome = modal.show(ui.ctx(), |ui| {
                 ui.label("Remove all 3 queued changes?");
-                let answer = confirm_buttons(ui, "Keep", "Remove all", ButtonKind::Danger);
+                let kind = if dialog.plain {
+                    ButtonKind::Primary
+                } else {
+                    ButtonKind::Danger
+                };
+
+                let answer = confirm_buttons(ui, "Keep", "Remove all", kind);
                 (answer, ui.min_rect().width())
             });
 
@@ -73,6 +80,34 @@ fn the_danger_button_confirms() {
     harness.run();
 
     assert_eq!(harness.state().answer, Some(Confirmation::Confirmed));
+}
+
+fn answer_to_enter(plain: bool, tabs: usize) -> Option<Confirmation> {
+    let mut harness = question(800.0, 600.0);
+    harness.state_mut().plain = plain;
+    harness.run();
+
+    for _ in 0..tabs {
+        harness.key_press(Key::Tab);
+        harness.run();
+    }
+
+    harness.key_press(Key::Enter);
+    harness.run();
+    harness.state().answer
+}
+
+#[test]
+fn enter_gives_the_answer_and_cancels_a_dangerous_question() {
+    assert_eq!(answer_to_enter(true, 0), Some(Confirmation::Confirmed));
+    assert_eq!(answer_to_enter(false, 0), Some(Confirmation::Cancelled));
+}
+
+/// Tab goes to Close, the answer, then Cancel.
+#[test]
+fn enter_on_a_focused_button_presses_that_button() {
+    assert_eq!(answer_to_enter(true, 3), Some(Confirmation::Cancelled));
+    assert_eq!(answer_to_enter(false, 2), Some(Confirmation::Confirmed));
 }
 
 #[test]

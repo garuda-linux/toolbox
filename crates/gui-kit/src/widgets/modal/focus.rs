@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use egui::{Context, Id, Rect, Role, Sense, Ui, Vec2, WidgetInfo};
+use egui::{Context, Id, Key, Modifiers, Rect, Role, Sense, Ui, Vec2, WidgetInfo};
 
 /// A dialog with nothing to focus stops trying after so many passes.
 const TRIES: u8 = 3;
@@ -17,6 +17,8 @@ struct Entry {
     shown: bool,
     /// Passes left to bring the focus in, none once it is there.
     tries: u8,
+    /// The frame it opened in, whose Enter may be the one that opened it.
+    opened: u64,
 }
 
 #[derive(Clone, Default)]
@@ -34,6 +36,7 @@ pub(super) fn shown(ctx: &Context, dialog: Id) {
     install(ctx);
 
     let focused = ctx.memory(egui::Memory::focused);
+    let frame = ctx.cumulative_frame_nr();
     let entry = ctx.data_mut(|data| {
         let open = data.get_temp_mut_or_default::<Open>(open_id());
         if let Some(entry) = open.0.iter_mut().find(|entry| entry.dialog == dialog) {
@@ -52,6 +55,7 @@ pub(super) fn shown(ctx: &Context, dialog: Id) {
             opener: focused,
             shown: true,
             tries: TRIES,
+            opened: frame,
         };
 
         open.0.push(entry.clone());
@@ -64,6 +68,28 @@ pub(super) fn shown(ctx: &Context, dialog: Id) {
 
     ctx.memory_mut(|memory| memory.request_focus(holder_id(dialog)));
     ctx.request_repaint();
+}
+
+/// Whether Enter was pressed for the dialog as a whole: the focus rests
+/// on the dialog or on nothing, as after Enter in a one-line field. A
+/// focused button or a field of many lines takes its own Enter.
+pub(super) fn enter_answers(ui: &Ui) -> bool {
+    let dialog = ui.layer_id().id;
+    let frame = ui.ctx().cumulative_frame_nr();
+    let on_top_since = ui.data(|data| {
+        data.get_temp::<Open>(open_id())
+            .and_then(|open| open.0.last().cloned())
+            .filter(|entry| entry.dialog == dialog)
+            .map(|entry| entry.opened)
+    });
+
+    let rests = ui
+        .memory(egui::Memory::focused)
+        .is_none_or(|focused| focused == holder_id(dialog));
+
+    on_top_since.is_some_and(|opened| frame > opened)
+        && rests
+        && ui.input(|input| input.modifiers == Modifiers::NONE && input.key_pressed(Key::Enter))
 }
 
 fn holder_id(dialog: Id) -> Id {

@@ -8,7 +8,7 @@ use egui::{
 
 use super::press::Pointer;
 use super::text::cut;
-use super::{icon_button, line, rich};
+use super::{icon_button, line, rich, sidebar_button};
 use crate::fonts::{self, BODY, SMALL, Weight};
 use crate::frost::Glass;
 use crate::icons::{self, Icon};
@@ -42,6 +42,18 @@ struct Widest {
 
 pub fn menu_button(ui: &mut Ui, name: &str, items: impl FnOnce(&mut Ui)) -> Response {
     let button = icon_button(ui, icons::OVERFLOW_MENU, name);
+    menu_for(ui, &button, false, items);
+    button
+}
+
+/// A sidebar button whose menu holds `items`, for the app's own menu.
+pub fn sidebar_menu_button(
+    ui: &mut Ui,
+    icon: Icon,
+    name: &str,
+    items: impl FnOnce(&mut Ui),
+) -> Response {
+    let button = sidebar_button(ui, icon, name);
     menu_for(ui, &button, false, items);
     button
 }
