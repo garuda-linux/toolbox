@@ -59,9 +59,7 @@ pub(super) fn show(
 
     // A comparison fills the dialog down to its answers, so what applying
     // does stands above it.
-    let compares =
-        files.current.is_some() && settled(files.copy, files.current, files.copied).is_none();
-
+    let compares = compares(pair);
     if compares {
         note(ui, "home-merges-applied");
         ui.add_space(ui.tokens().sizes.card_gap);
@@ -71,6 +69,16 @@ pub(super) fn show(
     if !compares {
         ui.add_space(ui.tokens().sizes.card_gap);
         note(ui, "home-merges-applied");
+    }
+}
+
+/// Whether both files read and differ, so the two stand side by side.
+pub(super) fn compares(pair: &MergePair) -> bool {
+    match (&pair.copied, &pair.current) {
+        (Ok(copied), Ok(Some(current))) => {
+            settled(&pair.copy, Some(current.as_str()), copied.as_str()).is_none()
+        }
+        (Ok(_), Ok(None)) | (Err(_), _) | (_, Err(_)) => false,
     }
 }
 

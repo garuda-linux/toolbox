@@ -104,13 +104,18 @@ fn the_aur_chip_lists_the_most_popular_first_with_votes_and_marks() {
     assert!(tops.is_sorted(), "{tops:?}");
 }
 
-#[test]
-fn install_asks_about_the_build_script_before_it_queues() {
+fn asked_to_build_yay() -> egui_kittest::Harness<'static, crate::testing::PageState<PackagesPage>> {
     let mut harness = on(aur_page());
 
     super::super::tests::open_row(&mut harness, "yay-bin");
     harness.get_by_label("Install yay-bin").click();
     harness.run();
+    harness
+}
+
+#[test]
+fn install_asks_about_the_build_script_before_it_queues() {
+    let mut harness = asked_to_build_yay();
     assert_eq!(
         harness.state().fixture.sent(),
         [Command::from(PackagesCommand::Show(name("yay-bin")))],
@@ -133,6 +138,20 @@ fn install_asks_about_the_build_script_before_it_queues() {
             package: name("yay-bin"),
             wish: Toggle::On,
         })]
+    );
+}
+
+/// A community script runs code on the computer, so Enter alone does not
+/// build it.
+#[test]
+fn enter_on_the_build_question_queues_nothing() {
+    let mut harness = asked_to_build_yay();
+    harness.key_press(egui::Key::Enter);
+    harness.run();
+
+    assert_eq!(
+        harness.state().fixture.sent(),
+        [Command::from(PackagesCommand::Show(name("yay-bin")))]
     );
 }
 

@@ -328,7 +328,9 @@ Rules for pages, gui-kit widgets and the command line's output.
   on `Tokens::change_wash`, the chosen one has a 3 px `accent` bar at its
   left and the text colour, the other one the wash's ink at 4.5:1. Actions
   on every change stand above the columns, the dialog's answers at its
-  foot under a rule.
+  foot under a rule. The dialog takes the window only while the selected
+  copy is compared or edited. A copy that is gone, the same as the file in
+  use or an older save shows its line and answers in a medium dialog.
 - Cut text ends in "…" and shows whole in a tooltip and to screen readers.
 - Copy buttons only on technical values (versions, addresses, device
   paths, UUIDs).

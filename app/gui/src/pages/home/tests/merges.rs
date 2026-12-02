@@ -318,3 +318,29 @@ fn a_long_line_keeps_the_dialog_at_its_width() {
 
     assert_eq!(dialog(long), dialog(current()));
 }
+
+/// A few lines and one answer need no window-sized dialog.
+#[test]
+fn a_copy_without_a_comparison_opens_a_small_dialog() {
+    let mut results = SnapshotResults::new();
+    for (current, answer, picture) in [
+        (None, "Use New File", "home/merges_gone_dark"),
+        (
+            Some(PACMAN_CONF.to_owned()),
+            "Remove the Copy",
+            "home/merges_same_dark",
+        ),
+    ] {
+        let mut harness = opened(vec![pair(current)]);
+        results.add(harness.try_snapshot(picture));
+        let window = harness.ctx.content_rect();
+        let close = harness.get_by_role_and_label(Role::Button, "Close").rect();
+        let answer = harness.get_by_role_and_label(Role::Button, answer).rect();
+
+        let tall = answer.bottom() - close.top();
+        assert!(
+            tall < window.height() / 2.0 && window.right() - close.right() > window.width() / 10.0,
+            "the dialog runs from {close:?} to {answer:?} in a window of {window:?}"
+        );
+    }
+}

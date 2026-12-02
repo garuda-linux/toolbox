@@ -107,6 +107,7 @@ Bundled files live in `crates/gui-kit/assets/icons/`
 | Runs at once                | `SYSTEM_RUN`                                                   | `run_now_button`: Maintenance, Home and the Network tests                 |
 | Repair rows                 | `CONFIGURE`, `SECURITY_HIGH`, `RUN_BUILD`, `AUDIO_VOLUME_HIGH` | Maintenance Repairs, after the health rows (`repair_icon`)                |
 | Health fix                  | `GAMES_HINT`                                                   | Maintenance "Repair system health"                                        |
+| Build from the AUR          | `RUN_BUILD`                                                    | the Danger answer "Build and Install" of the AUR install question         |
 | Wiki, documentation         | `DOCUMENTATION`                                                | About wiki rows                                                           |
 | Configuration file preview  | `DOCUMENT_PREVIEW`                                             | Config Files reading and no-files states                                  |
 | Picked, done                | `CHECKMARK`                                                    | Setup Assistant summary headings                                          |

@@ -5,6 +5,7 @@
 use egui::{Context, Id};
 use toolbox_core::Toggle;
 use toolbox_core::features::packages::aur::takes_split_path;
+use toolbox_gui_kit::icons;
 use toolbox_gui_kit::widgets::{ButtonKind, DialogWidth, Question, question};
 
 use super::super::PackagesPage;
@@ -41,8 +42,8 @@ pub fn dialog(page: &mut PackagesPage, ctx: &Context, context: &PageContext<'_>)
         body: &body,
         cancel: &cancel,
         confirm: &confirm,
-        kind: ButtonKind::Primary,
-        icon: None,
+        kind: ButtonKind::Danger,
+        icon: Some(icons::RUN_BUILD),
         width: DialogWidth::Small,
     };
 

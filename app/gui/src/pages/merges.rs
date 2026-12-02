@@ -24,6 +24,10 @@ use crate::pages::rows::read_again_banner;
 /// Wide enough for `/etc/mkinitcpio.conf`, a longer path is cut.
 const LIST_WIDTH: f32 = 240.0;
 
+/// The list and a copy's few lines and answers in a medium dialog. A
+/// longer list scrolls.
+const SHORT_HEIGHT: f32 = 220.0;
+
 #[derive(Debug, Default)]
 pub(super) struct MergeDialog {
     shown: usize,
@@ -62,6 +66,16 @@ impl MergeDialog {
     fn pick_all(&mut self, copy: &MergeCopy, changes: usize, pick: Pick) {
         self.picks.insert(copy.clone(), vec![pick; changes]);
     }
+
+    fn edits(&self, copy: &MergeCopy) -> bool {
+        self.editing
+            .as_ref()
+            .is_some_and(|(edited, _)| edited == copy)
+    }
+
+    fn fills_window(&self, pair: &MergePair) -> bool {
+        self.edits(&pair.copy) || detail::compares(pair)
+    }
 }
 
 pub fn open(dialog: &mut Option<MergeDialog>, context: &PageContext<'_>) {
@@ -75,20 +89,35 @@ pub fn show(dialog: &mut MergeDialog, ctx: &Context, context: &PageContext<'_>) 
     let close = i18n::text(ctx, "dialog-close");
     let pairs = context.service::<Home>().merges().pairs();
 
-    // Two files side by side need the window. A line that says they are
-    // read, or that none is left, fits a small dialog.
     let modal =
         ModalWrapper::new(Id::unique("toolbox_gui::home::merges"), &title).title_bar(&close);
 
-    let modal = if pairs.get().is_some_and(|pairs| !pairs.is_empty()) {
-        modal.width(DialogWidth::Window).full_height()
-    } else {
-        modal.width(DialogWidth::Small)
+    // Two files side by side or the editor need the window. A copy that only
+    // has a line and an answer fits beside the list in a medium dialog, a
+    // line that the files are read, or that none is left, in a small one.
+    let fills = match pairs.get() {
+        Some(pairs) if !pairs.is_empty() => {
+            dialog.shown = dialog.shown.min(pairs.len() - 1);
+            Some(
+                pairs
+                    .get(dialog.shown)
+                    .is_some_and(|pair| dialog.fills_window(pair)),
+            )
+        }
+        Some(_) | None => None,
+    };
+
+    let modal = match fills {
+        Some(true) => modal.width(DialogWidth::Window).full_height(),
+        Some(false) => modal.width(DialogWidth::Medium),
+        None => modal.width(DialogWidth::Small),
     };
 
     let closed = modal
         .show(ctx, |ui| match pairs.get() {
-            Some(pairs) if !pairs.is_empty() => body(ui, dialog, context, pairs),
+            Some(pairs) if !pairs.is_empty() => {
+                body(ui, dialog, context, pairs, fills == Some(true));
+            }
             Some(_) => {
                 let none = i18n::text(ctx, "home-merges-none");
                 ui.label(rich(
@@ -119,9 +148,19 @@ pub fn show(dialog: &mut MergeDialog, ctx: &Context, context: &PageContext<'_>) 
     closed || cancelled
 }
 
-fn body(ui: &mut Ui, dialog: &mut MergeDialog, context: &PageContext<'_>, pairs: &[MergePair]) {
-    dialog.shown = dialog.shown.min(pairs.len().saturating_sub(1));
-    let height = ui.available_height();
+fn body(
+    ui: &mut Ui,
+    dialog: &mut MergeDialog,
+    context: &PageContext<'_>,
+    pairs: &[MergePair],
+    fills: bool,
+) {
+    let height = if fills {
+        ui.available_height()
+    } else {
+        SHORT_HEIGHT
+    };
+
     let row = vec2(ui.available_width(), height);
 
     ui.allocate_ui_with_layout(row, Layout::left_to_right(egui::Align::Min), |ui| {
@@ -133,11 +172,7 @@ fn body(ui: &mut Ui, dialog: &mut MergeDialog, context: &PageContext<'_>, pairs:
         ui.separator();
         ui.vertical(|ui| {
             if let Some(pair) = pairs.get(dialog.shown) {
-                if dialog
-                    .editing
-                    .as_ref()
-                    .is_some_and(|(copy, _)| *copy == pair.copy)
-                {
+                if dialog.edits(&pair.copy) {
                     edit::show(ui, dialog, context, pair);
                 } else {
                     detail::show(ui, dialog, context, pair);
