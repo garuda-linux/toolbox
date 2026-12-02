@@ -5,12 +5,15 @@
 use std::fmt;
 
 use toolbox_plan::{
-    ConfigFilePath, ConfigText, ConfigWrite, Fingerprint, HOME_CONFIG_BACKUPS, HomePath, HomeWrite,
+    ConfigText, ConfigWrite, Fingerprint, HOME_CONFIG_BACKUPS, HomePath, HomeWrite,
+    WritableConfigPath,
 };
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum EditedFile {
-    Root(ConfigFilePath),
+    /// Proven writable when the edit starts, so the refusal shows before
+    /// the user edits a copy the helper would never write.
+    Root(WritableConfigPath),
     Home(HomePath),
 }
 
@@ -23,7 +26,7 @@ pub enum EditWrite {
 impl EditedFile {
     pub fn backup(&self) -> String {
         match self {
-            Self::Root(path) => format!("/{}", path.backup()),
+            Self::Root(path) => format!("/{}", path.path().backup()),
             Self::Home(path) => {
                 format!("~/.local/state/{HOME_CONFIG_BACKUPS}/{}", path.as_str())
             }
@@ -32,11 +35,7 @@ impl EditedFile {
 
     pub fn write(&self, content: ConfigText, original: Fingerprint) -> EditWrite {
         match self {
-            Self::Root(path) => EditWrite::Root(ConfigWrite {
-                path: path.clone(),
-                content,
-                original,
-            }),
+            Self::Root(path) => EditWrite::Root(ConfigWrite::new(path.clone(), content, original)),
             Self::Home(path) => EditWrite::Home(HomeWrite {
                 path: path.clone(),
                 content,
@@ -46,8 +45,8 @@ impl EditedFile {
     }
 }
 
-impl From<ConfigFilePath> for EditedFile {
-    fn from(path: ConfigFilePath) -> Self {
+impl From<WritableConfigPath> for EditedFile {
+    fn from(path: WritableConfigPath) -> Self {
         Self::Root(path)
     }
 }
@@ -62,7 +61,7 @@ impl From<HomePath> for EditedFile {
 impl fmt::Display for EditedFile {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Root(path) => path.fmt(f),
+            Self::Root(path) => path.path().fmt(f),
             Self::Home(path) => path.fmt(f),
         }
     }

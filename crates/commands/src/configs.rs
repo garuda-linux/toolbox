@@ -23,7 +23,7 @@ use toolbox_core::features::configs::session::EditedFile;
 use toolbox_core::features::configs::{
     ConfigKey, Diff, Listing, RowKind, Target, choose_editor, rows, target, view_target, write_plan,
 };
-use toolbox_plan::{ConfigText, EditCopy, Editor};
+use toolbox_plan::{ConfigText, EditCopy, Editor, WritableConfigPath};
 use toolbox_services::catalogs::catalog_dir_from_env;
 use toolbox_services::configs::specs;
 use toolbox_system::{ConfigFileSource, EditFolder, ReadProblem, SystemConfigFiles};
@@ -232,7 +232,7 @@ fn edit(
     );
 
     let name = match &file {
-        EditedFile::Root(path) => Target::Root(path.clone()),
+        EditedFile::Root(path) => Target::Root(path.path().clone()),
         EditedFile::Home(path) => Target::Home(path.clone()),
     };
 
@@ -259,10 +259,16 @@ fn read_for_edit(
     source: &dyn ConfigFileSource,
 ) -> Result<(EditedFile, ConfigText), (String, String)> {
     match found {
-        Target::Root(path) => source
-            .read(&path, &Arc::new(AtomicBool::new(false)))
-            .map(|read| (EditedFile::Root(read.path), read.content))
-            .map_err(|problem| read_problem(&problem)),
+        Target::Root(path) => {
+            let read = source
+                .read(&path, &Arc::new(AtomicBool::new(false)))
+                .map_err(|problem| read_problem(&problem))?;
+
+            let target = WritableConfigPath::try_from(read.path)
+                .map_err(|refused| (refused.to_string(), String::new()))?;
+
+            Ok((EditedFile::Root(target), read.content))
+        }
         Target::Home(path) => {
             let file = source
                 .home_file(&path)

@@ -109,6 +109,9 @@ pub enum ProblemCode {
     NotRegular,
     TooLarge,
     NotText,
+    /// The file the links lead to is never written, so the helper would
+    /// refuse the edit.
+    NotWritable,
     NoEditor,
     /// Another task holds the Console.
     Busy,

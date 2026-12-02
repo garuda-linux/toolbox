@@ -116,14 +116,14 @@ pub fn execute(
     write: &ConfigWrite,
     sink: &mut dyn EventSink,
 ) -> Outcome {
-    let asked = &write.path;
+    let asked = write.path();
 
     let (file, backup, result) = match resolve(root, asked) {
         Ok(real) => (
             named(&real, asked),
             real.path.backup(),
             writable(&real)
-                .and_then(|()| write_real(root, &real.path, &write.content, write.original)),
+                .and_then(|()| write_real(root, &real.path, write.content(), write.original())),
         ),
         Err(error) => (
             asked.to_string(),

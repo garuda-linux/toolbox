@@ -51,7 +51,8 @@ impl Watch {
 }
 
 /// Reads with `read` and prints each change, until `stopped` says a Ctrl+C
-/// or a signal came. It ends with 0, not with the signal's code.
+/// or a signal came or a write fails. It ends with 0, not with the
+/// signal's code.
 pub fn watch(
     mut watching: Watch,
     mut read: impl FnMut() -> StatusView,
@@ -62,8 +63,15 @@ pub fn watch(
     loop {
         let view = read();
         if let Some(shown) = watching.next(view, &clock()) {
-            out.write_all(shown.as_bytes()).ok();
-            out.flush().ok();
+            // The failure stays in `out`, whose end tells a reader that
+            // left from a lost write.
+            if out
+                .write_all(shown.as_bytes())
+                .and_then(|()| out.flush())
+                .is_err()
+            {
+                return Exit::Success;
+            }
         }
 
         if stopped() {

@@ -39,4 +39,4 @@ pub use pty_runner::{Environment, PtyRunner, QueryError, QueryKind};
 pub use repair::{DiskError, PreflightError, preflight};
 pub use sdboot::{SdBootError, sdboot_menu};
 /// For the helper, which links no crate of the workspace but plan and exec.
-pub use toolbox_fs::read_capped;
+pub use toolbox_fs::read_capped_secret;

@@ -338,3 +338,30 @@ fn two_callers_at_once_fetch_once() {
 
     assert_eq!(server.sent().len(), 1);
 }
+
+/// A server would refuse the condition every time, so the next read
+/// downloads the whole copy without it.
+#[test]
+fn a_stored_validator_no_server_sends_is_not_sent() {
+    let folder = tempfile::tempdir().unwrap();
+    let server = Server::new([
+        Scripted::Fresh("one", tagged("\"a\"")),
+        Scripted::Fresh("two", Validators::default()),
+    ]);
+
+    let clock = FakeClock::at(START);
+    let cache = cache(folder.path(), &clock);
+    refreshed(&cache, &server).unwrap();
+
+    // The change: a line break in the stored `ETag`.
+    let meta = folder.path().join(META);
+    let stored = std::fs::read_to_string(&meta).unwrap();
+    std::fs::write(&meta, stored.replace("\\\"a\\\"", "\\\"a\\n\\\"")).unwrap();
+    assert_ne!(std::fs::read_to_string(&meta).unwrap(), stored);
+
+    clock.set(START + PERIOD);
+
+    refreshed(&cache, &server).unwrap();
+
+    assert_eq!(server.sent().get(1), Some(&Validators::default()));
+}

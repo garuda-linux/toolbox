@@ -17,7 +17,7 @@ use std::thread::JoinHandle;
 use egui::Context;
 use serde::{Deserialize, Serialize};
 use toolbox_catalog::SchemeMode;
-use toolbox_config::{Autostart, Language, LogLevel, RefreshInterval, Settings};
+use toolbox_config::{Autostart, Language, LogLevel, RefreshInterval, SettingChange, Settings};
 use toolbox_gui_kit::palette::Palette;
 use toolbox_gui_kit::toasts::{ToastKind, raise};
 use toolbox_plan::SchemeId;
@@ -65,7 +65,7 @@ impl From<SettingsCommand> for Command {
 }
 
 pub trait SettingsStore: Send + Sync + core::fmt::Debug {
-    fn save(&self, settings: Settings);
+    fn save(&self, change: SettingChange);
     fn set_autostart(&self, on: bool);
 }
 
@@ -81,7 +81,7 @@ pub struct FileStore {
 
 #[derive(Debug)]
 enum Job {
-    Save(Box<Settings>),
+    Save(SettingChange),
     Autostart(bool),
 }
 
@@ -104,10 +104,11 @@ impl FileStore {
             .spawn(move || {
                 for job in queue {
                     let failed = match job {
-                        Job::Save(settings) => settings
-                            .save(&path)
-                            .map_err(|error| error.to_string())
-                            .err(),
+                        Job::Save(change) => {
+                            Settings::update(&path, |settings| change.apply(settings))
+                                .map_err(|error| error.to_string())
+                                .err()
+                        }
                         Job::Autostart(on) => {
                             let done = if on {
                                 autostart.enable()
@@ -152,8 +153,8 @@ impl FileStore {
 }
 
 impl SettingsStore for FileStore {
-    fn save(&self, settings: Settings) {
-        self.send(Job::Save(Box::new(settings)));
+    fn save(&self, change: SettingChange) {
+        self.send(Job::Save(change));
     }
 
     fn set_autostart(&self, on: bool) {

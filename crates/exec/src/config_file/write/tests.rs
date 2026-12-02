@@ -7,7 +7,7 @@ use std::os::unix::fs::{MetadataExt as _, PermissionsExt as _, symlink};
 
 use tempfile::TempDir;
 use toolbox_plan::protocol::{Failure, Outcome};
-use toolbox_plan::{ConfigWrite, FetchRefusal, Fingerprint, StepId};
+use toolbox_plan::{ConfigWrite, FetchRefusal, Fingerprint, StepId, WritableConfigPath};
 
 use super::{Replaced, WriteError, execute, write_real};
 use crate::config_file::tests::{BACKUPS, path, text, write_config_file};
@@ -209,11 +209,11 @@ fn the_step_says_what_happened() {
         execute(
             root.path(),
             StepId::new(1),
-            &ConfigWrite {
-                path: file.clone(),
-                content: text("new\n"),
-                original: Fingerprint::of(b"old = 1\n"),
-            },
+            &ConfigWrite::new(
+                WritableConfigPath::try_from(file.clone()).unwrap(),
+                text("new\n"),
+                Fingerprint::of(b"old = 1\n"),
+            ),
             &mut events,
         ),
         Outcome::Succeeded
@@ -229,11 +229,11 @@ fn the_step_says_what_happened() {
         execute(
             root.path(),
             StepId::new(2),
-            &ConfigWrite {
-                path: file,
-                content: text("newer\n"),
-                original: Fingerprint::of(b"old = 1\n"),
-            },
+            &ConfigWrite::new(
+                WritableConfigPath::try_from(file).unwrap(),
+                text("newer\n"),
+                Fingerprint::of(b"old = 1\n"),
+            ),
             &mut stale,
         ),
         Outcome::Failed {

@@ -59,12 +59,13 @@ path = "~/.config/fish/config.fish"
 /// `hold` a read waits until it is cancelled, as one behind the password
 /// dialog does.
 #[derive(Default)]
-struct Machine {
+pub(super) struct Machine {
     lists: AtomicUsize,
     hold: bool,
     waiting: AtomicBool,
     cancelled: AtomicBool,
     home: Option<PathBuf>,
+    leads_to: Option<ConfigFilePath>,
 }
 
 impl ConfigFileSource for Machine {
@@ -92,7 +93,7 @@ impl ConfigFileSource for Machine {
         }
 
         Ok(ConfigRead {
-            path: path.clone(),
+            path: self.leads_to.clone().unwrap_or_else(|| path.clone()),
             content: ConfigText::new("GRUB_TIMEOUT=5\n").unwrap(),
         })
     }
@@ -313,9 +314,8 @@ fn a_read_only_file_is_viewed_and_never_edited() {
     );
 }
 
-#[test]
-fn a_read_behind_the_password_dialog_ends_with_the_page() {
-    let (_runtime, machine, _folder, mut configs) = configs_on(Machine {
+fn read_behind_the_password_dialog() -> (Runtime, Arc<Machine>, tempfile::TempDir, Configs) {
+    let (runtime, machine, folder, mut configs) = configs_on(Machine {
         hold: true,
         ..Machine::default()
     });
@@ -327,8 +327,23 @@ fn a_read_behind_the_password_dialog_ends_with_the_page() {
     until("the read never started", || {
         machine.waiting.load(Ordering::SeqCst)
     });
+    (runtime, machine, folder, configs)
+}
+
+#[test]
+fn a_read_behind_the_password_dialog_ends_with_the_page() {
+    let (_runtime, machine, _folder, configs) = read_behind_the_password_dialog();
     drop(configs);
 
+    until("the read never ended", || {
+        machine.cancelled.load(Ordering::SeqCst)
+    });
+}
+
+#[test]
+fn a_read_behind_the_password_dialog_ends_when_the_window_closes() {
+    let (_runtime, machine, _folder, configs) = read_behind_the_password_dialog();
+    configs.leave();
     until("the read never ended", || {
         machine.cancelled.load(Ordering::SeqCst)
     });

@@ -1,8 +1,10 @@
 use toolbox_catalog::ColourSchemeCatalog;
+use toolbox_cli::Exit;
 use toolbox_cli::args::SettingKey;
-use toolbox_config::{RefreshInterval, Settings};
+use toolbox_config::{LogLevel, RefreshInterval, SettingChange, Settings};
 
-use super::{SettingError, rows, set, value};
+use super::{SettingError, change, rows, set_in_file, value};
+use crate::out::{Out, Settings as OutSettings};
 
 #[test]
 fn every_setting_reads_back_what_it_was_set_to() {
@@ -19,37 +21,33 @@ fn every_setting_reads_back_what_it_was_set_to() {
     ];
 
     for (key, wanted) in cases {
-        let changed = set(Settings::default(), key, wanted, &schemes()).unwrap();
+        let changed = applied(Settings::default(), key, wanted);
         assert_eq!(value(&changed, key, false), wanted, "{key:?}");
     }
 }
 
 #[test]
 fn the_system_language_and_no_update_check_have_words() {
-    let changed = set(
-        Settings::default(),
-        SettingKey::Language,
-        "system",
-        &schemes(),
-    )
-    .unwrap();
+    assert_eq!(
+        change(SettingKey::Language, "system", &schemes()),
+        Ok(SettingChange::Language(None))
+    );
+    assert_eq!(
+        change(SettingKey::UpdateCheck, "never", &schemes()),
+        Ok(SettingChange::Refresh(RefreshInterval::Off))
+    );
+}
 
-    assert_eq!(changed.general.language, None);
-
-    let never = set(
-        Settings::default(),
-        SettingKey::UpdateCheck,
-        "never",
-        &schemes(),
-    )
-    .unwrap();
-
-    assert_eq!(never.status.refresh, RefreshInterval::Off);
+fn applied(mut settings: Settings, key: SettingKey, wanted: &str) -> Settings {
+    change(key, wanted, &schemes())
+        .unwrap()
+        .apply(&mut settings);
+    settings
 }
 
 #[test]
 fn bad_values_say_what_they_should_have_been() {
-    let refused = |key, value| set(Settings::default(), key, value, &schemes()).unwrap_err();
+    let refused = |key, value| change(key, value, &schemes()).unwrap_err();
 
     assert!(matches!(
         refused(SettingKey::LogLevel, "loud"),
@@ -176,7 +174,7 @@ fn system_takes_the_desktops_colours_back() {
     let mut settings = Settings::default();
     settings.colours.dark_scheme = Some(toolbox_plan::SchemeId::new("nord").unwrap());
 
-    let changed = set(settings, SettingKey::DarkScheme, "system", &schemes()).unwrap();
+    let changed = applied(settings, SettingKey::DarkScheme, "system");
     assert_eq!(changed.colours.dark_scheme, None);
     assert_eq!(value(&changed, SettingKey::DarkScheme, false), "system");
 }
@@ -189,9 +187,7 @@ fn a_scheme_must_be_one_of_the_catalog_for_its_mode() {
         (SettingKey::LightScheme, "nord"),
         (SettingKey::LightScheme, "Nord Light"),
     ] {
-        let message = set(Settings::default(), key, odd, &schemes())
-            .unwrap_err()
-            .to_string();
+        let message = change(key, odd, &schemes()).unwrap_err().to_string();
 
         assert!(message.contains("system"), "{odd}: {message}");
     }
@@ -199,11 +195,7 @@ fn a_scheme_must_be_one_of_the_catalog_for_its_mode() {
 
 #[test]
 fn a_refused_value_reads_as_before_the_error_type() {
-    let refused = |key, value| {
-        set(Settings::default(), key, value, &schemes())
-            .unwrap_err()
-            .to_string()
-    };
+    let refused = |key, value| change(key, value, &schemes()).unwrap_err().to_string();
 
     assert_eq!(
         refused(SettingKey::UpdateCheck, "soon"),
@@ -239,4 +231,55 @@ fn an_unusable_file_under_json_does_not_write_to_standard_output() {
     super::unusable(&problem, &Out::new(&mut stdout, settings));
 
     assert_eq!(stdout, Vec::<u8>::new());
+}
+
+fn set_in(text: Option<&str>, key: SettingKey, value: &str) -> (Exit, Option<String>, Settings) {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("settings.toml");
+    if let Some(text) = text {
+        std::fs::write(&path, text).unwrap();
+    }
+
+    let mut written = Vec::new();
+    let exit = set_in_file(
+        &path,
+        key,
+        value,
+        &schemes(),
+        &mut Out::new(&mut written, OutSettings::default()),
+    );
+
+    let saved = std::fs::read_to_string(&path).ok();
+    (exit, saved, Settings::load(&path).settings)
+}
+
+/// The window may have written another key since this command started.
+#[test]
+fn set_keeps_the_other_keys_of_the_file() {
+    let (exit, _, saved) = set_in(
+        Some("[general]\nlog_level = \"debug\"\n"),
+        SettingKey::Aur,
+        "on",
+    );
+
+    assert_eq!(exit, Exit::Success);
+    assert_eq!(saved.general.log_level, LogLevel::Debug);
+    assert!(saved.packages.show_aur);
+}
+
+/// Saving the defaults plus one key would lose every key of the file.
+#[test]
+fn set_refuses_a_file_it_cannot_understand_and_leaves_it() {
+    let (exit, saved, _) = set_in(Some("[general\n"), SettingKey::Aur, "on");
+
+    assert_eq!(exit, Exit::Failure);
+    assert_eq!(saved.as_deref(), Some("[general\n"));
+}
+
+#[test]
+fn set_refuses_a_wrong_value_before_it_touches_the_file() {
+    let (exit, saved, _) = set_in(None, SettingKey::Aur, "maybe");
+
+    assert_eq!(exit, Exit::Usage);
+    assert_eq!(saved, None);
 }

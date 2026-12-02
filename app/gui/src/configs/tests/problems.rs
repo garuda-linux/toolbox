@@ -1,9 +1,11 @@
 //! The problems a read of a file ends with, as codes the window words.
 
-use toolbox_core::features::configs::session::ProblemCode;
+use toolbox_core::features::configs::session::{Phase, ProblemCode};
+use toolbox_plan::ConfigFilePath;
 use toolbox_system::ReadProblem;
 use toolbox_system::pkexec::HelperError;
 
+use super::{Machine, configs_on, is_editor, settle};
 use crate::configs::jobs::{problem_of, stopped};
 
 /// The helper's sentence is a code the window words, and only the words the
@@ -40,5 +42,30 @@ fn a_cancelled_read_and_a_stopped_worker_bring_no_english_detail() {
             (worker.code, worker.detail().as_ref())
         ],
         [(ProblemCode::Cancelled, ""), (ProblemCode::Failed, "")]
+    );
+}
+
+/// The helper would refuse the write, so the edit fails before the editor
+/// starts.
+#[test]
+fn a_link_to_a_file_that_is_never_written_fails_before_the_editor() {
+    let machine = Machine {
+        leads_to: Some(ConfigFilePath::new("/etc/sudoers").unwrap()),
+        ..Machine::default()
+    };
+
+    let (_runtime, _machine, _folder, mut configs) = configs_on(machine);
+    configs.open();
+    settle(&mut configs, |configs, _| configs.listing().is_some());
+
+    assert_eq!(configs.edit(&"grub".parse().unwrap()), Ok(None));
+    let taken = settle(&mut configs, |configs, _| {
+        configs.session().phase() == Phase::Failed
+    });
+
+    assert!(!taken.acts.iter().any(is_editor));
+    assert_eq!(
+        configs.session().problem().map(|problem| problem.code),
+        Some(ProblemCode::NotWritable)
     );
 }

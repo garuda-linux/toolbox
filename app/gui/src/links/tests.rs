@@ -90,6 +90,7 @@ fn a_link_that_opens_raises_nothing() {
         std::thread::sleep(Duration::from_millis(5));
     }
 
+    assert_eq!(opened.load(Ordering::SeqCst), 1);
     harness.run_steps(5);
     assert!(harness.query_by_label(FAILED).is_none());
 }

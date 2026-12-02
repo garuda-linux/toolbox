@@ -203,7 +203,7 @@ fn long_review() -> Session {
     );
 
     super::reviewing_with(
-        super::path("/etc/default/grub").into(),
+        super::edited("/etc/default/grub"),
         Changes {
             original: super::text(&original),
             edited: super::text(&edited),

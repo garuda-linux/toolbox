@@ -5525,6 +5525,7 @@ dependencies = [
 name = "toolbox-cache"
 version = "7.0.0"
 dependencies = [
+ "jiff",
  "parking_lot",
  "serde",
  "serde_json",
@@ -5586,6 +5587,7 @@ dependencies = [
  "toolbox-cli",
  "toolbox-config",
  "toolbox-core",
+ "toolbox-exec",
  "toolbox-fs",
  "toolbox-guide",
  "toolbox-instance",

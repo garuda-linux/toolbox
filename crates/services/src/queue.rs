@@ -22,7 +22,9 @@ use toolbox_plan::{Plan, PlannedAction, StepId};
 use self::applying::Applying;
 use self::edit::QueueEdit;
 use self::file::Writer;
-pub use self::file::{Restored, applied_elsewhere, keep_aside, lock, read, store};
+pub use self::file::{
+    Restored, applied_elsewhere, aside_path, keep_aside, lock, lock_path, read, store,
+};
 use self::held::Held;
 use crate::waking::Wake;
 

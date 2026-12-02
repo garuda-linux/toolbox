@@ -142,3 +142,11 @@ fn warming_renders_the_body_text_size_before_any_widget_asks() {
         Ok(ImagePoll::Ready { image: _ })
     ));
 }
+
+#[test]
+fn a_decoder_that_panics_fails_its_one_file() {
+    let decoded: Result<(), String> = super::unless_panicked(|| panic!("a broken decoder"));
+
+    assert!(decoded.is_err());
+    assert_eq!(super::unless_panicked(|| Ok::<_, String>(1_u8)), Ok(1));
+}

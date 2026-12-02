@@ -74,7 +74,7 @@ use self::lists::listing;
 pub use self::names::of as names_of;
 pub use self::out::error_text;
 use self::out::{Json, Listing, Out, Settings, print, say_error, unavailable};
-use self::pager::Pager;
+use self::pager::Paged;
 pub use self::start::{parse_failed, usage};
 use self::terminal::Terminal;
 
@@ -127,16 +127,12 @@ fn run(command: Command, runtime: &Runtime, no_pager: bool, mut settings: Settin
         settings.json = Json::Off;
     }
 
-    if let Some((pager, input)) = Pager::open(&command, no_pager, runtime) {
-        let (exit, ended) = written_out(
-            command,
-            runtime,
-            &mut std::io::BufWriter::new(input),
-            settings,
-        );
+    if let Some(argv) = pager::wanted(&command, no_pager) {
+        let mut paged = Paged::new(argv, runtime);
+        let (exit, ended) = written_out(command, runtime, &mut paged, settings);
 
         let exit = written::ended(exit, ended, settings);
-        pager.wait();
+        paged.wait();
         return exit;
     }
 

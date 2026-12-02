@@ -88,7 +88,7 @@ pub enum NewsError {
     #[error("the forum's news could not be downloaded: no feed")]
     NoFeed,
     /// No copy yet, and the last attempt was too recent to try again.
-    #[error("the forum's news is not downloaded again before {}", moment(*next))]
+    #[error("the forum's news is not downloaded again before {}", toolbox_cache::moment(*next))]
     Waiting {
         /// Seconds since the epoch when the next attempt is allowed.
         next: i64,
@@ -111,11 +111,3 @@ impl PartialEq for NewsError {
 }
 
 impl Eq for NewsError {}
-
-/// In UTC, as the CLI shows the wait.
-fn moment(seconds: i64) -> String {
-    jiff::Timestamp::from_second(seconds).map_or_else(
-        |_out_of_range| seconds.to_string(),
-        |time| time.strftime("%Y-%m-%d %H:%M").to_string(),
-    )
-}

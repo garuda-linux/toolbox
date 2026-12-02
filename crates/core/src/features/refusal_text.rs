@@ -237,6 +237,7 @@ impl RefusalText for super::configs::session::ProblemCode {
             Self::NotRegular => "configs-problem-not-regular",
             Self::TooLarge => "configs-problem-too-large",
             Self::NotText => "configs-problem-not-text",
+            Self::NotWritable => "configs-problem-not-writable",
             Self::NoEditor => "configs-problem-no-editor",
             Self::Busy => "configs-problem-busy",
             Self::EditorFailed => "configs-problem-editor-failed",

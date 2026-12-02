@@ -40,18 +40,29 @@ pub fn size(bytes: u64) -> String {
 /// The number and the unit of [`size`], for a text that writes the
 /// decimal mark of its language.
 pub fn size_parts(bytes: u64) -> (String, Unit) {
+    let bytes = u128::from(bytes);
     let mut unit = 0;
     let mut divisor: u128 = 1;
-    while u128::from(bytes) >= divisor * 1024 && unit + 1 < Unit::ALL.len() {
+    while bytes >= divisor * 1024 && unit + 1 < Unit::ALL.len() {
         divisor *= 1024;
         unit += 1;
     }
 
-    let name = Unit::ALL.get(unit).copied().unwrap_or(Unit::Bytes);
     if unit == 0 {
-        return (bytes.to_string(), name);
+        return (bytes.to_string(), Unit::Bytes);
     }
 
-    let tenths = (u128::from(bytes) * 10 + divisor / 2) / divisor;
+    let mut tenths = rounded_tenths(bytes, divisor);
+    if tenths >= 10240 && unit + 1 < Unit::ALL.len() {
+        divisor *= 1024;
+        unit += 1;
+        tenths = rounded_tenths(bytes, divisor);
+    }
+
+    let name = Unit::ALL.get(unit).copied().unwrap_or(Unit::Bytes);
     (format!("{}.{}", tenths / 10, tenths % 10), name)
+}
+
+const fn rounded_tenths(bytes: u128, divisor: u128) -> u128 {
+    (bytes * 10 + divisor / 2) / divisor
 }

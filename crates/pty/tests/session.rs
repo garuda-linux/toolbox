@@ -208,6 +208,21 @@ fn is_alive(proc_entry: &Path) -> bool {
 }
 
 #[test]
+fn a_dropped_session_s_program_is_killed_and_reaped() {
+    let session = Session::spawn(&PtyCommand::new("sleep").arg("30")).unwrap();
+    let entry = Path::new("/proc").join(session.id().to_string());
+    let deadline = Instant::now() + PATIENCE;
+
+    drop(session);
+
+    while entry.exists() && Instant::now() < deadline {
+        thread::sleep(Duration::from_millis(20));
+    }
+
+    assert!(!entry.exists(), "no zombie is left behind");
+}
+
+#[test]
 fn a_resize_reaches_the_program() {
     let command = shell("stty size; read go; stty size").size(TerminalSize {
         columns: 100,

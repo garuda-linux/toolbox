@@ -1,7 +1,9 @@
 use std::fs;
 
 use toolbox_plan::protocol::{Failure, Outcome};
-use toolbox_plan::{ConfigFilePath, ConfigWrite, FetchRefusal, Fingerprint, StepId};
+use toolbox_plan::{
+    ConfigFilePath, ConfigWrite, FetchRefusal, Fingerprint, StepId, WritableConfigPath,
+};
 
 use super::super::{ReadError, WriteError, execute, refusal_text};
 use super::text;
@@ -12,11 +14,12 @@ fn write(root: &std::path::Path, name: &str) -> (Outcome, String) {
     let outcome = execute(
         root,
         StepId::new(1),
-        &ConfigWrite {
-            path: ConfigFilePath::new(format!("/etc/{name}")).unwrap(),
-            content: text("new = 2\n"),
-            original: Fingerprint::of(b"old = 1\n"),
-        },
+        &ConfigWrite::new(
+            WritableConfigPath::try_from(ConfigFilePath::new(format!("/etc/{name}")).unwrap())
+                .unwrap(),
+            text("new = 2\n"),
+            Fingerprint::of(b"old = 1\n"),
+        ),
         &mut events,
     );
 
@@ -32,11 +35,11 @@ fn an_unchanged_file_skips_its_step() {
     let outcome = execute(
         root.path(),
         StepId::new(1),
-        &ConfigWrite {
-            path: ConfigFilePath::new("/etc/fstab").unwrap(),
-            content: text("new = 2\n"),
-            original: Fingerprint::of(b"new = 2\n"),
-        },
+        &ConfigWrite::new(
+            WritableConfigPath::try_from(ConfigFilePath::new("/etc/fstab").unwrap()).unwrap(),
+            text("new = 2\n"),
+            Fingerprint::of(b"new = 2\n"),
+        ),
         &mut events,
     );
 

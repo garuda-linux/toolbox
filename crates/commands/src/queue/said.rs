@@ -35,7 +35,7 @@ impl Failed {
                 Some((error, hint)) => say(out, error, hint),
                 None => say_error(out, unpicked.message()),
             },
-            Self::Store(problem @ (Problem::File(_) | Problem::Domains(_))) => {
+            Self::Store(problem @ (Problem::File { path: _, error: _ } | Problem::Domains(_))) => {
                 failure(out, "the queue could not be saved", &problem.to_string());
             }
             Self::Homeless => say_error(

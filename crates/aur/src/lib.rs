@@ -65,7 +65,7 @@ pub enum AurError {
     #[error("the AUR's package list could not be downloaded: {0}")]
     Download(#[source] DownloadError),
     /// No copy yet, and the last attempt was less than a day ago.
-    #[error("the AUR's package list is not downloaded again before {next}")]
+    #[error("the AUR's package list is not downloaded again before {}", toolbox_cache::moment(*next))]
     Waiting {
         /// Seconds since the epoch when the next attempt is allowed.
         next: i64,

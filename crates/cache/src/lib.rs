@@ -23,6 +23,7 @@ use serde::{Deserialize, Serialize};
 use toolbox_fs::{Mode, Permissions, Replace};
 use toolbox_https::{Clock, Validators};
 
+pub use crate::attempt::moment;
 use crate::attempt::{Attempt, due, next_attempt};
 
 /// Only the user reads the copy, as the rest of the cache folder.
@@ -64,7 +65,7 @@ pub struct Kept<T> {
 #[derive(Clone, Debug, thiserror::Error)]
 pub enum CacheError<E> {
     /// No copy yet, and the last attempt was less than a period ago.
-    #[error("no copy yet, and none is downloaded before {next}")]
+    #[error("no copy yet, and none is downloaded before {}", moment(*next))]
     Waiting {
         /// Seconds since the epoch when the next attempt is allowed.
         next: i64,

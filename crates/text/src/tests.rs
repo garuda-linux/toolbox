@@ -20,6 +20,14 @@ fn larger_sizes_take_one_decimal_in_the_largest_unit() {
 }
 
 #[test]
+fn a_size_that_rounds_up_to_1024_takes_the_next_unit() {
+    assert_eq!(size(1_048_524), "1023.9 KiB");
+    assert_eq!(size(1_048_525), "1.0 MiB");
+    assert_eq!(size((1 << 20) - 1), "1.0 MiB");
+    assert_eq!(size(u64::MAX), "16384.0 PiB");
+}
+
+#[test]
 fn controls_and_escapes_are_hidden() {
     assert_eq!(plain("a\u{1b}[31mred\u{7}\tb"), "a[31mredb");
 }

@@ -6,13 +6,13 @@
 mod tests;
 
 use core::sync::atomic::{AtomicBool, Ordering};
-use std::ffi::OsString;
 use std::io::ErrorKind;
 use std::os::unix::fs::OpenOptionsExt as _;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use crossbeam_channel::Receiver;
+use parking_lot::Mutex;
 use rustix::fs::{FlockOperation, flock};
 use rustix::io::Errno;
 use tokio::runtime::Handle;
@@ -42,17 +42,28 @@ impl Restored {
     }
 }
 
+/// A snapshot of the queue and its place in the order of snapshots.
+type Numbered = (u64, SavedChanges);
+
+/// What the task and the window's close share.
+#[derive(Debug)]
+struct Shared {
+    /// The window's last write on close keeps the old file aside only
+    /// when the task has not done so.
+    aside: AtomicBool,
+    /// The number of the last snapshot written.
+    written: Mutex<u64>,
+}
+
 /// The task that writes the file, and what it needs to start once more.
 #[derive(Debug)]
 pub(super) struct Writer {
     path: PathBuf,
     runtime: Handle,
     wake: Wake,
-    newest: watch::Sender<SavedChanges>,
+    newest: watch::Sender<Numbered>,
     failed: Receiver<NotKept>,
-    /// Shared with the task, so the window's last write on close keeps
-    /// the old file aside only when the task has not done so.
-    aside: Arc<AtomicBool>,
+    shared: Arc<Shared>,
     restarted: bool,
     /// The second stop was told. A writer that keeps stopping is not
     /// started again, and the toast shows once.
@@ -67,8 +78,12 @@ impl Writer {
         wake: Wake,
         restored: Restored,
     ) -> Self {
-        let aside = Arc::new(AtomicBool::new(restored == Restored::Lossy));
-        let (newest, failed) = start(saved, &path, runtime, wake.clone(), &aside);
+        let shared = Arc::new(Shared {
+            aside: AtomicBool::new(restored == Restored::Lossy),
+            written: Mutex::new(0),
+        });
+
+        let (newest, failed) = start((0, saved), &path, runtime, wake.clone(), &shared);
 
         Self {
             path,
@@ -76,14 +91,10 @@ impl Writer {
             wake,
             newest,
             failed,
-            aside,
+            shared,
             restarted: false,
             gone: false,
         }
-    }
-
-    pub(super) fn send(&self, saved: SavedChanges) {
-        self.newest.send_replace(saved);
     }
 
     /// The newest failed write since the last call. A writer that stopped
@@ -102,13 +113,13 @@ impl Writer {
 
         tracing::warn!("the queue writer stopped, starting it once more");
         self.restarted = true;
-        let saved = self.newest.borrow().clone();
+        let newest = self.newest.borrow().clone();
         let (newest, told) = start(
-            saved,
+            newest,
             &self.path,
             &self.runtime,
             self.wake.clone(),
-            &self.aside,
+            &self.shared,
         );
 
         newest.send_modify(|_| {});
@@ -124,29 +135,49 @@ impl Writer {
     /// Writes `saved` on the calling thread, for the window's close: the
     /// task may not reach the last change before the runtime stops.
     pub(super) fn flush(&self, saved: &SavedChanges) -> Result<(), NotKept> {
-        write(self.path.clone(), saved, &self.aside)
+        let number = self.send(saved.clone());
+        in_order(&self.shared.written, number, || {
+            write(self.path.clone(), saved, &self.shared.aside)
+        })
+    }
+
+    /// Hands `saved` to the task under the next number, and returns it.
+    pub(super) fn send(&self, saved: SavedChanges) -> u64 {
+        let mut number = 0;
+        self.newest.send_modify(|(newest, kept)| {
+            *newest += 1;
+            number = *newest;
+            *kept = saved;
+        });
+        number
     }
 }
 
 fn start(
-    saved: SavedChanges,
+    numbered: Numbered,
     path: &Path,
     runtime: &Handle,
     wake: Wake,
-    aside: &Arc<AtomicBool>,
-) -> (watch::Sender<SavedChanges>, Receiver<NotKept>) {
-    let (newest, mut latest) = watch::channel(saved);
+    shared: &Arc<Shared>,
+) -> (watch::Sender<Numbered>, Receiver<NotKept>) {
+    let (newest, mut latest) = watch::channel(numbered);
     latest.mark_unchanged();
     let (failed, told) = waking::channel(wake);
     let path = path.to_path_buf();
-    let aside = Arc::clone(aside);
+    let shared = Arc::clone(shared);
 
     drop(runtime.spawn(async move {
         while latest.changed().await.is_ok() {
-            let queued = latest.borrow_and_update().clone();
+            let (number, queued) = latest.borrow_and_update().clone();
             let target = path.clone();
-            let aside = Arc::clone(&aside);
-            match tokio::task::spawn_blocking(move || write(target, &queued, &aside)).await {
+            let shared = Arc::clone(&shared);
+            let writing = move || {
+                in_order(&shared.written, number, || {
+                    write(target, &queued, &shared.aside)
+                })
+            };
+
+            match tokio::task::spawn_blocking(writing).await {
                 Ok(Ok(())) => {}
                 Ok(Err(failure)) => {
                     tracing::warn!("{failure}");
@@ -162,6 +193,26 @@ fn start(
     }));
 
     (newest, told)
+}
+
+/// Runs `write` for the snapshot numbered `number` unless one as new was
+/// written already. The lock is held through the write, so the task and
+/// the window's close never write at once and an older snapshot never
+/// lands after a newer one.
+fn in_order<E>(
+    written: &Mutex<u64>,
+    number: u64,
+    write: impl FnOnce() -> Result<(), E>,
+) -> Result<(), E> {
+    let mut last = written.lock();
+    if number <= *last {
+        return Ok(());
+    }
+
+    write()?;
+    *last = number;
+    drop(last);
+    Ok(())
 }
 
 fn stopped(path: &Path) -> NotKept {
@@ -225,10 +276,7 @@ pub fn store(path: &Path, saved: &SavedChanges) -> std::io::Result<()> {
 ///
 /// When the file is there but cannot be moved.
 pub fn keep_aside(path: &Path) -> std::io::Result<()> {
-    let mut aside = OsString::from(path.as_os_str());
-    aside.push(".bak");
-
-    match std::fs::rename(path, aside) {
+    match std::fs::rename(path, aside_path(path)) {
         Err(error) if error.kind() == ErrorKind::NotFound => Ok(()),
         moved => moved,
     }
@@ -251,7 +299,7 @@ pub fn lock(path: &Path) -> std::io::Result<std::fs::File> {
         .truncate(false)
         .write(true)
         .mode(0o600)
-        .open(lock_name(path))?;
+        .open(lock_path(path))?;
 
     flock(&file, FlockOperation::LockExclusive)?;
     Ok(file)
@@ -261,7 +309,7 @@ pub fn lock(path: &Path) -> std::io::Result<std::fs::File> {
 /// `queue apply` does while it runs. The window then neither restores the
 /// queue nor applies one, so no change runs twice.
 pub fn applied_elsewhere(path: &Path) -> bool {
-    let file = match std::fs::File::open(lock_name(path)) {
+    let file = match std::fs::File::open(lock_path(path)) {
         Ok(file) => file,
         Err(error) if error.kind() == ErrorKind::NotFound => return false,
         Err(error) => {
@@ -280,10 +328,16 @@ pub fn applied_elsewhere(path: &Path) -> bool {
     }
 }
 
-fn lock_name(path: &Path) -> OsString {
+pub fn lock_path(path: &Path) -> PathBuf {
     let mut name = path.as_os_str().to_owned();
     name.push(".lock");
-    name
+    name.into()
+}
+
+pub fn aside_path(path: &Path) -> PathBuf {
+    let mut name = path.as_os_str().to_owned();
+    name.push(".bak");
+    name.into()
 }
 
 fn write(path: PathBuf, saved: &SavedChanges, aside: &AtomicBool) -> Result<(), NotKept> {

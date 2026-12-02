@@ -5,10 +5,12 @@
 #[cfg(test)]
 mod tests;
 
+use core::time::Duration;
 use std::fs::{File, OpenOptions};
 use std::io::{BufRead as _, BufReader, IsTerminal as _, Read, Write as _};
 use std::os::fd::{AsFd as _, BorrowedFd};
 
+use rustix::event::{PollFd, PollFlags, Timespec, poll};
 use rustix::termios::{
     LocalModes, OptionalActions, SpecialCodeIndex, Termios, tcgetattr, tcsetattr,
 };
@@ -99,7 +101,10 @@ impl Read for Waiting<'_> {
     fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
         loop {
             let read = self.tty.read(buf)?;
-            if read > 0 || !(self.wanted)() {
+            if read > 0
+                || !(self.wanted)()
+                || typed_ahead(self.tty.as_fd(), Duration::ZERO) == Ahead::HungUp
+            {
                 return Ok(read);
             }
         }
@@ -145,6 +150,14 @@ pub enum Typed {
     Cancelled,
     /// Ctrl+D on an empty line, or the input ended before Return.
     Closed,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Ahead {
+    Nothing,
+    Typed,
+    /// The other end is gone, so a read that gives nothing will never give more.
+    HungUp,
 }
 
 /// The first line of `input`, read from the descriptor one byte at a time.
@@ -214,6 +227,7 @@ fn read_secret(input: &mut dyn Read) -> Typed {
         match input.read(&mut byte) {
             Ok(1) => {}
             Ok(_) => break Typed::Closed,
+            Err(error) if error.kind() == std::io::ErrorKind::Interrupted => continue,
             Err(error) => {
                 tracing::warn!("the terminal could not be read: {error}");
                 break Typed::Closed;
@@ -259,4 +273,24 @@ pub fn without_line_end(mut line: String) -> String {
 
 pub fn wipe(text: impl Into<Vec<u8>>) {
     drop(Zeroizing::<Vec<u8>>::new(text.into()));
+}
+
+/// What waits in `input` after at most `wait`.
+pub fn typed_ahead(input: BorrowedFd<'_>, wait: Duration) -> Ahead {
+    let mut fds = [PollFd::from_borrowed_fd(input, PollFlags::IN)];
+    let timeout = Timespec::try_from(wait).ok();
+
+    match poll(&mut fds, timeout.as_ref()) {
+        Ok(ready) if ready > 0 => {
+            if fds[0]
+                .revents()
+                .intersects(PollFlags::HUP | PollFlags::ERR | PollFlags::NVAL)
+            {
+                Ahead::HungUp
+            } else {
+                Ahead::Typed
+            }
+        }
+        _ => Ahead::Nothing,
+    }
 }

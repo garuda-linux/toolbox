@@ -5,7 +5,7 @@ use std::path::Path;
 
 use rustix::fs::{Mode, OFlags};
 
-use super::{Owner, Permissions, Replace, read_capped, replace, replace_at};
+use super::{Owner, Permissions, Replace, read_capped, read_capped_secret, replace, replace_at};
 use crate::testing::as_person;
 
 /// Fails the way a disk does, after the bytes before it.
@@ -14,6 +14,21 @@ struct Broken;
 impl std::io::Read for Broken {
     fn read(&mut self, _buf: &mut [u8]) -> std::io::Result<usize> {
         Err(std::io::Error::other("the disk went away"))
+    }
+}
+
+/// Hands out one byte a call, which makes a growing buffer grow many times.
+struct Trickle<'bytes>(&'bytes [u8]);
+
+impl std::io::Read for Trickle<'_> {
+    fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+        let (Some((first, rest)), Some(slot)) = (self.0.split_first(), buf.first_mut()) else {
+            return Ok(0);
+        };
+
+        *slot = *first;
+        self.0 = rest;
+        Ok(1)
     }
 }
 
@@ -331,4 +346,24 @@ fn a_capped_read_that_fails_midway_is_an_error() {
     let source = std::io::Read::chain(&b"root:$6$hash"[..], Broken);
 
     read_capped::<Vec<u8>>(source, 64).unwrap_err();
+}
+
+#[test]
+fn a_secret_read_keeps_the_buffer_it_reserved_up_front() {
+    let secret = [b'x'; 300];
+
+    let read = read_capped_secret::<Vec<u8>>(Trickle(&secret), 300)
+        .unwrap()
+        .unwrap();
+
+    assert_eq!(read, secret);
+    assert_eq!(read.capacity(), 301);
+}
+
+#[test]
+fn a_secret_read_refuses_more_than_the_limit() {
+    assert_eq!(
+        read_capped_secret::<Vec<u8>>(Trickle(b"fives"), 4).unwrap(),
+        None
+    );
 }

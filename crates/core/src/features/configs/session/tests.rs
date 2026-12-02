@@ -1,8 +1,9 @@
 mod home;
+mod link;
 mod phase;
 mod problem;
 
-use toolbox_plan::{ConfigFilePath, ConfigText, ConfigWrite, EditCopy, Editor};
+use toolbox_plan::{ConfigFilePath, ConfigText, ConfigWrite, EditCopy, Editor, WritableConfigPath};
 
 use super::{
     Changes, Compared, EditWrite, EditedFile, Fetched, Phase, Problem, Session, Stage, Work,
@@ -23,8 +24,12 @@ struct Shown {
     removed: usize,
 }
 
-fn path() -> ConfigFilePath {
-    ConfigFilePath::new("/etc/fstab").unwrap()
+fn path() -> WritableConfigPath {
+    writable("/etc/fstab")
+}
+
+fn writable(path: &str) -> WritableConfigPath {
+    WritableConfigPath::try_from(ConfigFilePath::new(path).unwrap()).unwrap()
 }
 
 fn copy() -> EditCopy {
@@ -113,11 +118,11 @@ fn an_edit_goes_from_reading_to_saved() {
 
     assert_eq!(
         session.apply(),
-        Some(Work::Write(EditWrite::Root(ConfigWrite {
-            path: path(),
-            content: text(NEW),
-            original: text(OLD).fingerprint(),
-        })))
+        Some(Work::Write(EditWrite::Root(ConfigWrite::new(
+            path(),
+            text(NEW),
+            text(OLD).fingerprint(),
+        ))))
     );
     assert_eq!(shown(&session).phase, "writing");
     assert_eq!(session.plan_started(), None);
@@ -136,7 +141,7 @@ fn one_edit_at_a_time() {
     reading.start(path()).unwrap();
     assert_eq!(reading.start(path()), Err(Refusal::Busy));
     assert_eq!(editing().start(path()), Err(Refusal::Busy));
-    let other = ConfigFilePath::new("/etc/hosts").unwrap();
+    let other = writable("/etc/hosts");
     assert_eq!(reviewing().start(other), Err(Refusal::Busy));
 
     let mut saved = reviewing();
@@ -251,11 +256,11 @@ fn a_failed_write_keeps_the_edit_for_another_try() {
     assert_eq!(code(&session), "");
     assert_eq!(
         session.apply(),
-        Some(Work::Write(EditWrite::Root(ConfigWrite {
-            path: path(),
-            content: text(NEW),
-            original: text("a = 9\n").fingerprint(),
-        })))
+        Some(Work::Write(EditWrite::Root(ConfigWrite::new(
+            path(),
+            text(NEW),
+            text("a = 9\n").fingerprint(),
+        ))))
     );
 }
 
@@ -357,43 +362,4 @@ fn nothing_is_discarded_while_a_write_runs_and_late_notes_do_nothing() {
         "a copy nobody waits for must not stay"
     );
     assert_eq!(idle, Session::default());
-}
-
-/// The edit of a link is the edit of the file it leads to: what the read
-/// named is what the dialog shows, what is written and what is read again.
-#[test]
-fn the_edit_of_a_link_goes_on_with_the_file_it_leads_to() {
-    let real = ConfigFilePath::new("/etc/real/fstab").unwrap();
-    let mut session = Session::default();
-
-    session.start(path()).unwrap();
-    assert_eq!(shown(&session).target, "/etc/fstab");
-    session.fetched(Ok(Fetched {
-        target: real.clone().into(),
-        ..fetched()
-    }));
-    session.plan_started();
-    session.plan_finished(true);
-    session.compared(Ok(changed(OLD, NEW)));
-
-    let view = shown(&session);
-
-    assert_eq!(view.path, "/etc/fstab");
-    assert_eq!(view.target, "/etc/real/fstab");
-    assert_eq!(
-        view.backup,
-        "/var/lib/garuda-toolbox/backups/etc/real/fstab"
-    );
-    assert_eq!(
-        session.clone().reread(),
-        Some(Work::Reread(real.clone().into(), text(NEW)))
-    );
-    assert_eq!(
-        session.apply(),
-        Some(Work::Write(EditWrite::Root(ConfigWrite {
-            path: real,
-            content: text(NEW),
-            original: text(OLD).fingerprint(),
-        })))
-    );
 }

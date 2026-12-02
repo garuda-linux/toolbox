@@ -24,6 +24,8 @@ const KINDS: [&str; 7] = [
 /// One refused setup. `other_user` makes the caller the owner's next uid.
 struct Case {
     kind: &'static str,
+    /// What the message names.
+    named: &'static str,
     other_user: bool,
     setup: fn(&Path),
 }
@@ -32,7 +34,7 @@ fn kind(problem: &RouteProblem) -> &'static str {
     match problem {
         RouteProblem::NoAccount(_) => "NoAccount",
         RouteProblem::Passwd(_) => "Passwd",
-        RouteProblem::Home(_) => "Home",
+        RouteProblem::Home { home: _, error: _ } => "Home",
         RouteProblem::Cache(_) => "Cache",
         RouteProblem::Folder { name: _, error: _ } => "Folder",
         RouteProblem::Foreign(_) => "Foreign",
@@ -64,6 +66,7 @@ fn early_cases() -> Vec<Case> {
     vec![
         Case {
             kind: "NoAccount",
+            named: "/etc/passwd",
             other_user: false,
             setup: |root| {
                 // The capture may hold an account with the uid the tests run as.
@@ -79,16 +82,19 @@ fn early_cases() -> Vec<Case> {
         },
         Case {
             kind: "Passwd",
+            named: "etc/passwd",
             other_user: false,
             setup: |root| fs::remove_file(root.join("etc/passwd")).unwrap(),
         },
         Case {
             kind: "Home",
+            named: HOME,
             other_user: false,
             setup: |root| fs::remove_dir_all(home(root)).unwrap(),
         },
         Case {
             kind: "Home",
+            named: HOME,
             other_user: false,
             setup: |root| {
                 fs::remove_dir_all(home(root)).unwrap();
@@ -97,6 +103,7 @@ fn early_cases() -> Vec<Case> {
         },
         Case {
             kind: "Cache",
+            named: ".cache",
             other_user: false,
             setup: |root| {
                 fs::remove_dir_all(cache(root)).unwrap();
@@ -105,6 +112,7 @@ fn early_cases() -> Vec<Case> {
         },
         Case {
             kind: "Shared",
+            named: ".cache",
             other_user: false,
             setup: |root| {
                 fs::set_permissions(cache(root), fs::Permissions::from_mode(0o775)).unwrap();
@@ -117,6 +125,7 @@ fn late_cases() -> Vec<Case> {
     vec![
         Case {
             kind: "Folder",
+            named: "garuda-toolbox",
             other_user: false,
             setup: |root| {
                 let folder = cache(root).join("garuda-toolbox");
@@ -126,6 +135,7 @@ fn late_cases() -> Vec<Case> {
         },
         Case {
             kind: "Folder",
+            named: "aur-built",
             other_user: false,
             setup: |root| {
                 let folder = cache(root).join("garuda-toolbox/aur-built");
@@ -135,6 +145,7 @@ fn late_cases() -> Vec<Case> {
         },
         Case {
             kind: "Foreign",
+            named: HOME,
             other_user: true,
             setup: |_root| {},
         },
@@ -228,6 +239,7 @@ fn the_helper_refuses_what_the_check_refuses_with_the_same_message() {
             "{}",
             case.kind
         );
+        assert!(stage.to_string().contains(case.named), "{stage}");
     }
 }
 

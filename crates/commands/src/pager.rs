@@ -8,7 +8,7 @@
 mod tests;
 
 use std::ffi::OsStr;
-use std::io::IsTerminal as _;
+use std::io::{self, BufWriter, IsTerminal as _, Write};
 use std::process::{Child, ChildStdin, Stdio};
 
 use tokio::runtime::Runtime;
@@ -22,30 +22,29 @@ const OWN: &str = "GARUDA_TOOLBOX_PAGER";
 
 const LESS: [&str; 2] = [Program::Less.path(), "-FRX"];
 
-pub struct Pager {
+struct Pager {
     child: Child,
     /// Ctrl+C belongs to the pager while it runs, so the terminal is not
     /// handed back to the shell under it.
     _interrupt: Option<Signal>,
 }
 
-impl Pager {
-    /// The pager `command` should print through, `None` to print directly:
-    /// no terminal, `--no-pager`, a pager turned off or one that did not
-    /// start.
-    pub fn open(
-        command: &Command,
-        no_pager: bool,
-        runtime: &Runtime,
-    ) -> Option<(Self, ChildStdin)> {
-        let argv = chosen(
-            command,
-            no_pager,
-            std::io::stdout().is_terminal(),
-            std::env::var_os(OWN).as_deref().map(text).as_deref(),
-            std::env::var_os("PAGER").as_deref().map(text).as_deref(),
-        )?;
+/// Standard output through the pager `argv`, started at the first write.
+/// Until then the read before it keeps the default Ctrl+C. A pager that
+/// does not start leaves the text on standard output.
+pub struct Paged<'r> {
+    argv: Vec<String>,
+    runtime: &'r Runtime,
+    started: Option<Started>,
+}
 
+struct Started {
+    pager: Option<Pager>,
+    writer: Box<dyn Write>,
+}
+
+impl Pager {
+    fn open(argv: &[String], runtime: &Runtime) -> Option<(Self, ChildStdin)> {
         let (program, words) = argv.split_first()?;
         let mut child = std::process::Command::new(program)
             .args(words)
@@ -74,11 +73,74 @@ impl Pager {
     }
 
     /// Waits until the reader quits. Its stdin must be closed first.
-    pub fn wait(mut self) {
+    fn wait(mut self) {
         if let Err(error) = self.child.wait() {
             tracing::info!("the pager could not be waited for: {error}");
         }
     }
+}
+
+impl<'r> Paged<'r> {
+    pub const fn new(argv: Vec<String>, runtime: &'r Runtime) -> Self {
+        Self {
+            argv,
+            runtime,
+            started: None,
+        }
+    }
+
+    /// Closes the pager's input, then waits until the reader quits.
+    pub fn wait(self) {
+        if let Some(Started {
+            pager: Some(pager),
+            writer,
+        }) = self.started
+        {
+            drop(writer);
+            pager.wait();
+        }
+    }
+
+    fn writer(&mut self) -> &mut dyn Write {
+        let started =
+            self.started
+                .get_or_insert_with(|| match Pager::open(&self.argv, self.runtime) {
+                    Some((pager, input)) => Started {
+                        pager: Some(pager),
+                        writer: Box::new(BufWriter::new(input)),
+                    },
+                    None => Started {
+                        pager: None,
+                        writer: Box::new(io::stdout()),
+                    },
+                });
+
+        &mut started.writer
+    }
+}
+
+impl Write for Paged<'_> {
+    fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+        self.writer().write(buf)
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        self.started
+            .as_mut()
+            .map_or(Ok(()), |started| started.writer.flush())
+    }
+}
+
+/// The pager `command` should print through, `None` to print directly:
+/// no terminal, `--no-pager` or a pager turned off.
+pub fn wanted(command: &Command, no_pager: bool) -> Option<Vec<String>> {
+    chosen(
+        command,
+        no_pager,
+        io::stdout().is_terminal(),
+        std::env::var_os(OWN).as_deref().map(text).as_deref(),
+        std::env::var_os("PAGER").as_deref().map(text).as_deref(),
+    )
 }
 
 pub fn chosen(

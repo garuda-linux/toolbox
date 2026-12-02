@@ -473,17 +473,18 @@ Account passwords and LUKS passphrases.
    saved queue or the Changes popover.
 4. After the request line the app writes `secret <step> <password>` per
    step that needs one. The helper reads them after the root check,
-   overwrites its buffer, and rejects a missing or misplaced line without
-   quoting it.
+   overwrites its buffer, and rejects a missing, misplaced or invalid
+   line without quoting it. Its stdin buffer (`WipingReader`) overwrites
+   each byte once it is consumed.
 5. `chpasswd` and `cryptsetup open --key-file -` get it as
    `Invocation::Feed`: pipes, no PTY, which would echo. Output is scrubbed
    of it. A fed program gets no cancel and dies after 120 s.
 6. Logs carry the step count, never argv of a secret step or a secret
    line.
 
-Limits: the dialog's text field, the copies egui makes while it edits
-and the helper's buffered stdin are freed, not overwritten. Each lives
-only as long as its process.
+Limits: the dialog's text field and the copies egui makes while it
+edits are freed, not overwritten. Each lives only as long as its
+process.
 
 ## Reads
 

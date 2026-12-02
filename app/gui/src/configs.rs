@@ -17,7 +17,7 @@ use toolbox_core::features::configs::viewing::Viewing;
 use toolbox_core::features::configs::{
     ConfigKey, Listing, Refusal, Target, edit_plan, target as target_of, view_target, write_plan,
 };
-use toolbox_plan::Plan;
+use toolbox_plan::{Plan, WritableConfigPath};
 
 pub use self::jobs::ConfigsSetup;
 use self::jobs::Jobs;
@@ -176,9 +176,9 @@ impl Configs {
             return self.session.phase().is_free();
         }
 
-        let file: Option<EditedFile> = self.target(key).map(|target| match target {
-            Target::Root(path) => path.into(),
-            Target::Home(path) => path.into(),
+        let file: Option<EditedFile> = self.target(key).and_then(|target| match target {
+            Target::Root(path) => WritableConfigPath::try_from(path).ok().map(Into::into),
+            Target::Home(path) => Some(path.into()),
         });
 
         file.as_ref() == self.session.path()
@@ -194,8 +194,9 @@ impl Configs {
         let file: EditedFile = match self.target(key).ok_or(Refusal::Unknown)? {
             // The row offers no edit. A caller that asks anyway learns why
             // before the user edits a copy the helper would never write.
-            Target::Root(path) if !path.is_writable() => return Err(Refusal::ReadOnly),
-            Target::Root(path) => path.into(),
+            Target::Root(path) => WritableConfigPath::try_from(path)
+                .map_err(|_read_only| Refusal::ReadOnly)?
+                .into(),
             Target::Home(path) => path.into(),
         };
 

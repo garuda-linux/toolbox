@@ -11,13 +11,27 @@ const MAX_VALIDATOR_BYTES: usize = 256;
 
 /// What the last download's answer said of its copy, sent back so the
 /// server can answer "not modified" instead of the whole body.
+///
+/// Decoding refuses a value no server sends, so a broken stored copy
+/// never becomes a header that fails every request.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(try_from = "RawValidators")]
 pub struct Validators {
     /// `ETag`, sent back as `If-None-Match`.
     pub etag: Option<String>,
     /// `Last-Modified`, sent back as `If-Modified-Since`.
     pub last_modified: Option<String>,
 }
+
+#[derive(Deserialize)]
+struct RawValidators {
+    etag: Option<String>,
+    last_modified: Option<String>,
+}
+
+#[derive(Debug, thiserror::Error)]
+#[error("a stored validator is no short visible ASCII")]
+struct InvalidValidator;
 
 /// The server's answer to a conditional GET.
 #[derive(Debug)]
@@ -74,16 +88,37 @@ impl Https {
     }
 }
 
-/// A header's value when it is short visible ASCII, as validators are.
+impl TryFrom<RawValidators> for Validators {
+    type Error = InvalidValidator;
+
+    fn try_from(raw: RawValidators) -> Result<Self, Self::Error> {
+        if [&raw.etag, &raw.last_modified]
+            .into_iter()
+            .flatten()
+            .all(|value| is_validator(value))
+        {
+            Ok(Self {
+                etag: raw.etag,
+                last_modified: raw.last_modified,
+            })
+        } else {
+            Err(InvalidValidator)
+        }
+    }
+}
+
 fn validator(headers: &HeaderMap, name: HeaderName) -> Option<String> {
     headers
         .get(name)
         .and_then(|value| value.to_str().ok())
-        .filter(|value| {
-            value.len() <= MAX_VALIDATOR_BYTES
-                && value
-                    .chars()
-                    .all(|character| character.is_ascii_graphic() || character == ' ')
-        })
+        .filter(|value| is_validator(value))
         .map(str::to_owned)
+}
+
+/// Short visible ASCII, as validators are.
+fn is_validator(value: &str) -> bool {
+    value.len() <= MAX_VALIDATOR_BYTES
+        && value
+            .chars()
+            .all(|character| character.is_ascii_graphic() || character == ' ')
 }

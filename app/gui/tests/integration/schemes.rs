@@ -8,7 +8,7 @@ use egui::{Key, Rect, Theme, pos2, vec2};
 use egui_kittest::kittest::Queryable as _;
 use egui_kittest::{Harness, SnapshotResults};
 use toolbox_catalog::SchemeMode;
-use toolbox_config::Settings;
+use toolbox_config::{SettingChange, Settings};
 use toolbox_gui::page::PageId;
 use toolbox_gui::settings::SettingsStore;
 use toolbox_gui::settings::testing::KeptSettings;
@@ -81,12 +81,11 @@ fn a_picked_dark_scheme_shows_at_once_with_its_own_accent() {
     assert_eq!(shown.accent, colour([0xbd, 0x93, 0xf9]));
     assert_ne!(shown.window, desktops(Theme::Dark).window);
 
-    let saved = store.saved();
     assert_eq!(
-        saved
-            .last()
-            .and_then(|settings| settings.colours.dark_scheme.clone()),
-        Some(SchemeId::new("dracula").unwrap())
+        store.saved().last(),
+        Some(&SettingChange::DarkScheme(Some(
+            SchemeId::new("dracula").unwrap()
+        )))
     );
 }
 
@@ -101,13 +100,7 @@ fn system_after_a_picked_scheme_brings_the_desktops_colours_back() {
     pick(&mut harness, DARK, "System");
 
     assert_eq!(tokens::current(&harness.ctx), desktops(Theme::Dark));
-    let saved = store.saved();
-    assert_eq!(
-        saved
-            .last()
-            .map(|settings| settings.colours.dark_scheme.clone()),
-        Some(None)
-    );
+    assert_eq!(store.saved().last(), Some(&SettingChange::DarkScheme(None)));
 }
 
 #[test]

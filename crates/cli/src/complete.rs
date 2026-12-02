@@ -227,8 +227,10 @@ fn candidates(source: Source, names: Names, current: &OsStr) -> Vec<CompletionCa
         return Vec::new();
     };
 
+    let hook = panic::take_hook();
     panic::set_hook(Box::new(|_| {}));
     let found = catch_unwind(|| source(names)).unwrap_or_default();
+    panic::set_hook(hook);
 
     matching(found, current)
         .into_iter()

@@ -20,10 +20,10 @@ mod logger;
 mod read;
 #[cfg(test)]
 mod tests;
+mod wiping;
 
 use core::sync::atomic::AtomicBool;
 use std::ffi::OsString;
-use std::io::BufReader;
 use std::process::ExitCode;
 use std::sync::Arc;
 
@@ -33,6 +33,7 @@ use toolbox_exec::{Environment, EventSink as _, PtyRunner, apply_gated, prefligh
 use toolbox_plan::protocol::{Event, Mode};
 
 use crate::io::{StdoutSink, note, read_request, read_secrets, refuse, spawn_answer_reader};
+use crate::wiping::WipingReader;
 
 const USAGE: &str = "usage: garuda-toolbox-helper apply | read <kind> | logs <kind> | fetch <path> (the app starts it, not a person)";
 
@@ -95,7 +96,7 @@ fn run() -> ExitCode {
     let caller = read::caller_of(std::io::stdin()).ok();
     let mut sink = StdoutSink;
     let mut input = match fds::stdin_copy() {
-        Ok(stdin) => BufReader::new(stdin),
+        Ok(stdin) => WipingReader::new(stdin),
         Err(error) => return reject(&mut sink, format!("cannot read stdin: {error}")),
     };
 

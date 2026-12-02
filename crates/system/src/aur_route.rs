@@ -64,7 +64,7 @@ pub fn probe_route(source: &dyn RouteSource) -> AurRoute {
 const fn kind_of(problem: &RouteProblem) -> RouteKind {
     match problem {
         RouteProblem::NoAccount(_) => RouteKind::NoAccount,
-        RouteProblem::Home(_)
+        RouteProblem::Home { home: _, error: _ }
         | RouteProblem::Cache(_)
         | RouteProblem::Folder { name: _, error: _ } => RouteKind::Linked,
         RouteProblem::Shared(_) => RouteKind::Shared,

@@ -1,7 +1,7 @@
 use super::path::WITHHELD_CONFIG_FILES;
 use super::{
     CONFIG_ROOTS, ConfigFilePath, ConfigText, ConfigWrite, FetchAnswer, FetchRefusal, Fingerprint,
-    InvalidConfigFilePath, InvalidConfigText, MAX_CONFIG_BYTES,
+    InvalidConfigFilePath, InvalidConfigText, MAX_CONFIG_BYTES, WritableConfigPath,
 };
 use crate::action::testing::shown;
 use crate::protocol::{MAX_LINE_BYTES, Mode, Request, encode};
@@ -303,11 +303,11 @@ fn refusals_have_stable_codes() {
 
 fn write(path_text: &str, content: &str, original: &[u8]) -> RootAction {
     RootAction::WriteConfigFile {
-        write: ConfigWrite {
-            path: path(path_text),
-            content: ConfigText::new(content).unwrap(),
-            original: Fingerprint::of(original),
-        },
+        write: ConfigWrite::new(
+            WritableConfigPath::try_from(path(path_text)).unwrap(),
+            ConfigText::new(content).unwrap(),
+            Fingerprint::of(original),
+        ),
     }
 }
 

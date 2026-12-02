@@ -206,7 +206,15 @@ impl Drop for Session {
             tracing::warn!("cannot kill the abandoned program {}: {error}", self.id());
         }
 
-        self.child.wait().ok();
+        // A program stuck in the kernel outlives SIGKILL for a while, and
+        // waiting here would hold the dropping thread with it. Without the
+        // thread the program stays a zombie until this process ends.
+        let pid = Pid::from_child(&self.child);
+        let reaper = std::thread::Builder::new()
+            .name("pty-reap".to_owned())
+            .spawn(move || waitid(WaitId::Pid(pid), WaitIdOptions::EXITED).ok());
+
+        drop(reaper);
     }
 }
 

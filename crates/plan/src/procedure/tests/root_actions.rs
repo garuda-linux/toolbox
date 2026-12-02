@@ -12,7 +12,7 @@ use crate::{
     MergeChoice, MergeCopy, MergeResolve, Mirrorlist, NewHome, NewUser, NewUserParts, PackageName,
     PartitionDevice, Password, PlymouthTheme, RemoteAction, RepairRoot, RepairWork, Resolution,
     RootAction, RootLayout, ShellPath, TargetList, UnitName, UnitOperation, Upgrader, UserName,
-    VolumeDevice, WifiBackend,
+    VolumeDevice, WifiBackend, WritableConfigPath,
 };
 
 /// The wire `kind` of every variant. It has no wildcard arm, so a new
@@ -263,11 +263,11 @@ pub(super) fn every_root_action() -> Vec<RootAction> {
         RootAction::CreateGroup { group: group() },
         RootAction::DeleteGroup { group: group() },
         RootAction::WriteConfigFile {
-            write: ConfigWrite {
-                path: ConfigFilePath::new("/etc/fstab").unwrap(),
-                content: ConfigText::new("a = 1\n").unwrap(),
-                original: Fingerprint::of(b"old"),
-            },
+            write: ConfigWrite::new(
+                WritableConfigPath::try_from(ConfigFilePath::new("/etc/fstab").unwrap()).unwrap(),
+                ConfigText::new("a = 1\n").unwrap(),
+                Fingerprint::of(b"old"),
+            ),
         },
         RootAction::ResolveMerge {
             merge: MergeResolve::new(

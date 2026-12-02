@@ -3,15 +3,19 @@
 //! Keys the app no longer has, such as an older version's `[appearance]`
 //! blur, are skipped on load and dropped at the next save.
 
+mod change;
 #[cfg(test)]
 mod tests;
 
 use std::fmt;
+use std::fs::{File, OpenOptions};
+use std::os::unix::fs::OpenOptionsExt as _;
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 use toolbox_plan::SchemeId;
 
+pub use self::change::SettingChange;
 use crate::file::write_atomic;
 use crate::refresh::Status;
 
@@ -176,6 +180,11 @@ pub enum SettingsError {
         path: PathBuf,
         source: std::io::Error,
     },
+    #[error("cannot lock {path}: {source}")]
+    Lock {
+        path: PathBuf,
+        source: std::io::Error,
+    },
 }
 
 #[derive(Debug)]
@@ -222,6 +231,53 @@ impl Settings {
         tracing::debug!("settings saved to {}", path.display());
         Ok(())
     }
+
+    /// Reads the file again under its lock, applies `change` and saves, so
+    /// a key another process wrote since this one read the file stays. A
+    /// field that does not parse is dropped, as on every save.
+    ///
+    /// # Errors
+    ///
+    /// [`SettingsError`] when the lock cannot be taken, the file cannot be
+    /// read or understood at all, or not be written. Such a file stays as
+    /// it is.
+    pub fn update(path: &Path, change: impl FnOnce(&mut Self)) -> Result<(), SettingsError> {
+        let _locked = lock(path)?;
+        let (settings, _dropped_fields) = read(path)?;
+        let mut settings = settings.unwrap_or_default();
+
+        change(&mut settings);
+        settings.save(path)
+    }
+}
+
+/// A file of its own, as a save replaces the settings file. It stays, as
+/// removing it would race.
+fn lock(path: &Path) -> Result<File, SettingsError> {
+    let mut name = path.as_os_str().to_owned();
+    name.push(".lock");
+    let lock_path = PathBuf::from(name);
+
+    let locked = || -> std::io::Result<File> {
+        if let Some(folder) = path.parent() {
+            std::fs::create_dir_all(folder)?;
+        }
+
+        let file = OpenOptions::new()
+            .create(true)
+            .truncate(false)
+            .write(true)
+            .mode(0o600)
+            .open(&lock_path)?;
+
+        file.lock()?;
+        Ok(file)
+    };
+
+    locked().map_err(|source| SettingsError::Lock {
+        path: lock_path,
+        source,
+    })
 }
 
 /// `Ok((None, None))` when the file does not exist. A file with single

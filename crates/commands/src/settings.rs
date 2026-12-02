@@ -6,7 +6,7 @@
 mod tests;
 
 use std::borrow::Cow;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use clap::ValueEnum as _;
 use serde::Serialize;
@@ -16,7 +16,7 @@ use toolbox_cli::args::{OnOff, Read, SettingKey, SettingsCommand};
 use toolbox_cli::output::{Row, json};
 use toolbox_config::{
     AUTOSTART_ENTRY, Autostart, InvalidLanguage, Language, LogLevel, MAX_MINUTES, MIN_MINUTES,
-    Paths, RefreshInterval, Settings, SettingsError,
+    Paths, RefreshInterval, SettingChange, Settings, SettingsError,
 };
 use toolbox_plan::SchemeId;
 use toolbox_services::catalogs::catalog_dir_from_env;
@@ -60,18 +60,13 @@ pub fn command(command: SettingsCommand, out: &mut Out<'_>) -> Exit {
     let paths = Paths::from_process();
     let file = paths.settings_file();
     let autostart = Autostart::new(paths.autostart_dir(), PathBuf::from(AUTOSTART_ENTRY));
-    let loaded = Settings::load(&file);
-    if let Some(problem) = &loaded.problem {
-        unusable(problem, out);
-    }
-
-    let settings = loaded.settings;
     match command {
         SettingsCommand::List(list) => {
-            let rows = rows(&settings, autostart.is_enabled());
+            let rows = rows(&shown(&file, out), autostart.is_enabled());
             super::filter::print_all(&list, &rows, out, setting_listing)
         }
         SettingsCommand::Get(args) => {
+            let settings = shown(&file, out);
             let text = get_text(args.read, &settings, args.key, autostart.is_enabled());
             write!(out, "{text}");
             Exit::Success
@@ -92,62 +87,89 @@ pub fn command(command: SettingsCommand, out: &mut Out<'_>) -> Exit {
                 |()| Exit::Success,
             )
         }
-        SettingsCommand::Set(args) => match set(settings, args.key, &args.value, &schemes()) {
-            Ok(changed) => changed.save(&file).map_or_else(
-                |error| {
-                    crate::say_error(out, &format!("the settings were not saved: {error}"));
-                    Exit::Failure
-                },
-                |()| Exit::Success,
-            ),
-            Err(error) => usage(&error.to_string(), out),
-        },
+        SettingsCommand::Set(args) => set_in_file(&file, args.key, &args.value, &schemes(), out),
     }
 }
 
-/// `settings` with `key` set to `value`. Start at login is no part of the
-/// file and is refused here.
+/// Changes `key` alone in the file at `path`, so what the window wrote
+/// meanwhile stays. A file that cannot be understood is refused, as the
+/// defaults written over it would lose its every key.
+fn set_in_file(
+    path: &Path,
+    key: SettingKey,
+    value: &str,
+    schemes: &ColourSchemeCatalog,
+    out: &mut Out<'_>,
+) -> Exit {
+    let change = match change(key, value, schemes) {
+        Ok(change) => change,
+        Err(error) => return usage(&error.to_string(), out),
+    };
+
+    let saved = Settings::update(path, |settings| change.apply(settings));
+
+    match saved {
+        Ok(()) => Exit::Success,
+        Err(error) => {
+            let hint = if matches!(error, SettingsError::Parse { path: _, source: _ }) {
+                "\nfix the file, or remove it to start from the defaults"
+            } else {
+                ""
+            };
+
+            crate::say_error(out, &format!("the settings were not saved: {error}{hint}"));
+            Exit::Failure
+        }
+    }
+}
+
+/// The settings of the file at `path`, the defaults in place of one that
+/// cannot be used.
+fn shown(path: &Path, out: &Out<'_>) -> Settings {
+    let loaded = Settings::load(path);
+    if let Some(problem) = &loaded.problem {
+        unusable(problem, out);
+    }
+
+    loaded.settings
+}
+
+/// `key` set to `value`. Start at login is no part of the file and is
+/// refused here.
 ///
 /// # Errors
 ///
 /// [`SettingError`], what `value` should have been.
-pub fn set(
-    mut settings: Settings,
+pub fn change(
     key: SettingKey,
     value: &str,
     schemes: &ColourSchemeCatalog,
-) -> Result<Settings, SettingError> {
+) -> Result<SettingChange, SettingError> {
     let switch = |word: &str| on_off(word).map_err(SettingError::from);
-    match key {
-        SettingKey::Language if value == "system" => settings.general.language = None,
-        SettingKey::Language => settings.general.language = Some(Language::new(value)?),
-        SettingKey::UpdateCheck if value == "never" => {
-            settings.status.set(RefreshInterval::Off);
-        }
+    Ok(match key {
+        SettingKey::Language if value == "system" => SettingChange::Language(None),
+        SettingKey::Language => SettingChange::Language(Some(Language::new(value)?)),
+        SettingKey::UpdateCheck if value == "never" => SettingChange::Refresh(RefreshInterval::Off),
         SettingKey::UpdateCheck => {
             let minutes: u32 = value
                 .parse()
                 .map_err(|_nan| SettingError::Minutes(value.to_owned()))?;
 
-            settings.status.set(RefreshInterval::clamped(minutes));
+            SettingChange::Refresh(RefreshInterval::clamped(minutes))
         }
-        SettingKey::UserServices => settings.services.show_user_units = switch(value)?,
-        SettingKey::CopyReports => settings.diagnostics.copy_to_clipboard = switch(value)?,
-        SettingKey::Aur => settings.packages.show_aur = switch(value)?,
-        SettingKey::BlurDesktop => settings.window.blur_desktop = switch(value)?,
-        SettingKey::LogLevel => {
-            settings.general.log_level = log_level(value)?;
-        }
+        SettingKey::UserServices => SettingChange::UserUnits(switch(value)?),
+        SettingKey::CopyReports => SettingChange::CopyReports(switch(value)?),
+        SettingKey::Aur => SettingChange::Aur(switch(value)?),
+        SettingKey::BlurDesktop => SettingChange::BlurDesktop(switch(value)?),
+        SettingKey::LogLevel => SettingChange::LogLevel(log_level(value)?),
         SettingKey::DarkScheme => {
-            settings.colours.dark_scheme = scheme(value, SchemeMode::Dark, schemes)?;
+            SettingChange::DarkScheme(scheme(value, SchemeMode::Dark, schemes)?)
         }
         SettingKey::LightScheme => {
-            settings.colours.light_scheme = scheme(value, SchemeMode::Light, schemes)?;
+            SettingChange::LightScheme(scheme(value, SchemeMode::Light, schemes)?)
         }
         SettingKey::StartAtLogin => return Err(SettingError::NotInFile),
-    }
-
-    Ok(settings)
+    })
 }
 
 pub fn value(settings: &Settings, key: SettingKey, autostart: bool) -> String {

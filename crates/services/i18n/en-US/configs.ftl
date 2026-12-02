@@ -42,6 +42,7 @@ configs-problem-outside = { $path } is a link out of the system's config folders
 configs-problem-not-regular = { $path } is not a regular file.
 configs-problem-too-large = { $path } is larger than 1 MiB, which is too large to edit here.
 configs-problem-not-text = { $path } is not a text file, so it cannot be edited here.
+configs-problem-not-writable = { $path } is a link to a file that is only shown here, so it cannot be edited here.
 configs-problem-no-editor = No terminal editor is installed. Install micro, nano or vi and try again.
 configs-problem-busy = Another task runs in the Console. Try again when it has finished.
 configs-problem-editor-failed = The editor ended with an error and { $path } was not changed.

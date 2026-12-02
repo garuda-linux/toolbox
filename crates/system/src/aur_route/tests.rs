@@ -32,7 +32,10 @@ fn each_problem_names_the_kind_a_text_tells_apart() {
         RouteKind::NoAccount
     );
     assert_eq!(
-        refused_as(|| RouteProblem::Home(missing())),
+        refused_as(|| RouteProblem::Home {
+            home: "/home/ada".to_owned(),
+            error: missing(),
+        }),
         RouteKind::Linked
     );
     assert_eq!(

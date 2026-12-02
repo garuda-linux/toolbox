@@ -1,13 +1,14 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use parking_lot::Mutex;
 use tempfile::TempDir;
 use toolbox_core::domains::Packages;
 use toolbox_core::testing::Queue as _;
 use toolbox_core::{ChangeSet, RestoreProblem, SAVED_VERSION, Snapshot, Toggle};
 use toolbox_plan::PackageName;
 
-use super::{Restored, applied_elsewhere, keep_aside, lock, read};
+use super::{Restored, applied_elsewhere, in_order, keep_aside, lock, read};
 use crate::queue::Queue;
 use crate::testing::until;
 use crate::waking::Wake;
@@ -170,4 +171,38 @@ fn a_held_lock_means_the_queue_is_applied_elsewhere() {
     assert!(!applied_elsewhere(&path));
     assert!(!queue.applied_elsewhere());
     assert!(!Queue::in_memory(firefox()).applied_elsewhere());
+}
+
+#[test]
+fn an_older_snapshot_never_lands_after_a_newer_one() {
+    let written = Mutex::new(0);
+    let mut landed: Vec<u64> = Vec::new();
+
+    in_order(&written, 2, || -> Result<(), ()> {
+        landed.push(2);
+        Ok(())
+    })
+    .unwrap();
+    in_order(&written, 1, || -> Result<(), ()> {
+        landed.push(1);
+        Ok(())
+    })
+    .unwrap();
+
+    assert_eq!(landed, [2]);
+}
+
+#[test]
+fn a_snapshot_that_failed_to_land_is_written_again() {
+    let written = Mutex::new(0);
+    let mut landed: Vec<u64> = Vec::new();
+
+    in_order(&written, 1, || Err(())).unwrap_err();
+    in_order(&written, 1, || -> Result<(), ()> {
+        landed.push(1);
+        Ok(())
+    })
+    .unwrap();
+
+    assert_eq!(landed, [1]);
 }

@@ -54,6 +54,14 @@ fn a_gate_naming_an_unknown_step_is_refused_while_the_request_is_read() {
     );
 }
 
+/// Not only `parse` checks: no decoder of a request skips the rules.
+#[test]
+fn a_request_that_breaks_a_rule_does_not_decode() {
+    let line = encode(&gated(&[3])).unwrap();
+
+    decode::<Request>(&line).unwrap_err();
+}
+
 #[test]
 fn gates_come_back_from_the_wire() {
     let request = gated(&[2]);

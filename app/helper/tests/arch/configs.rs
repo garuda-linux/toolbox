@@ -7,6 +7,7 @@ use std::process::Command;
 use toolbox_plan::protocol::{Mode, Outcome};
 use toolbox_plan::{
     ConfigFilePath, ConfigText, ConfigWrite, FetchAnswer, FetchRefusal, Fingerprint, RootAction,
+    WritableConfigPath,
 };
 
 use super::common::{TestResult, helper, request};
@@ -76,11 +77,11 @@ fn fetch(path: &str) -> Result<(Option<i32>, String), Box<dyn Error>> {
 
 fn write(path: &str, content: &str, original: &str) -> Result<RootAction, Box<dyn Error>> {
     Ok(RootAction::WriteConfigFile {
-        write: ConfigWrite {
-            path: ConfigFilePath::new(path)?,
-            content: ConfigText::new(content)?,
-            original: Fingerprint::of(original.as_bytes()),
-        },
+        write: ConfigWrite::new(
+            WritableConfigPath::try_from(ConfigFilePath::new(path)?)?,
+            ConfigText::new(content)?,
+            Fingerprint::of(original.as_bytes()),
+        ),
     })
 }
 

@@ -10,7 +10,9 @@ use std::path::Path;
 use tempfile::TempDir;
 use toolbox_fs::testing::as_person;
 use toolbox_plan::protocol::{Failure, Outcome};
-use toolbox_plan::{ConfigFilePath, ConfigWrite, FetchRefusal, Fingerprint, StepId};
+use toolbox_plan::{
+    ConfigFilePath, ConfigWrite, FetchRefusal, Fingerprint, StepId, WritableConfigPath,
+};
 
 use super::super::write::{Replaced, write_real};
 use super::super::{
@@ -308,10 +310,12 @@ fn a_folder_swapped_for_a_link_after_the_resolve_is_not_entered() {
 fn the_step_names_the_file_that_was_written() {
     let root = system();
     let mut events = Vec::new();
-    let write = |file: &str| ConfigWrite {
-        path: path(file),
-        content: text(NEW),
-        original: Fingerprint::of(OLD.as_bytes()),
+    let write = |file: &str| {
+        ConfigWrite::new(
+            WritableConfigPath::try_from(path(file)).unwrap(),
+            text(NEW),
+            Fingerprint::of(OLD.as_bytes()),
+        )
     };
 
     // The step runs only where both ends of the link are writable.

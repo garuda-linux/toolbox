@@ -37,7 +37,7 @@ const PATH_FLAGS: OFlags = OFlags::DIRECTORY.union(OFlags::PATH).union(OFlags::C
 const PRIVATE_MODE: Mode = Mode::RUSR.union(Mode::WUSR);
 
 /// A kept mode never carries set-id or sticky bits over to a new file.
-const KEPT_BITS: Mode = Mode::RWXU.union(Mode::RWXG).union(Mode::RWXO);
+pub const KEPT_BITS: Mode = Mode::RWXU.union(Mode::RWXG).union(Mode::RWXO);
 
 /// Keeps two temporary names apart that read the same clock value.
 static SERIAL: AtomicU64 = AtomicU64::new(0);
@@ -277,9 +277,8 @@ fn temp_name(name: &str) -> String {
 /// At most `limit` bytes of `reader`, `None` when it holds more. One byte
 /// past the limit is read to tell the two apart, never more.
 ///
-/// The bytes land in a new `B`, which the caller picks: what was read is
-/// dropped here when the read fails or runs past the limit, so a buffer
-/// that wipes itself on drop keeps a secret from lingering.
+/// The buffer grows while it reads and frees what it outgrew unwiped, so a
+/// secret goes through [`read_capped_secret`].
 ///
 /// # Errors
 ///
@@ -288,7 +287,34 @@ pub fn read_capped<B>(reader: impl Read, limit: usize) -> io::Result<Option<B>>
 where
     B: Default + AsMut<Vec<u8>>,
 {
+    capped_into(B::default(), reader, limit)
+}
+
+/// [`read_capped`] into `limit + 1` bytes reserved before the first read.
+///
+/// The buffer never grows, so it leaves no freed copy of a prefix behind.
+/// A `B` that wipes itself on drop then keeps the secret from lingering,
+/// also when the read fails or runs past the limit.
+///
+/// # Errors
+///
+/// When the buffer cannot be reserved or reading fails.
+pub fn read_capped_secret<B>(reader: impl Read, limit: usize) -> io::Result<Option<B>>
+where
+    B: Default + AsMut<Vec<u8>>,
+{
     let mut content = B::default();
+    content
+        .as_mut()
+        .try_reserve_exact(limit.saturating_add(1))?;
+
+    capped_into(content, reader, limit)
+}
+
+fn capped_into<B>(mut content: B, reader: impl Read, limit: usize) -> io::Result<Option<B>>
+where
+    B: AsMut<Vec<u8>>,
+{
     let cap = u64::try_from(limit).unwrap_or(u64::MAX).saturating_add(1);
     let read = reader.take(cap).read_to_end(content.as_mut())?;
 

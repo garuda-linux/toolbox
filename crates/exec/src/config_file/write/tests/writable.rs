@@ -7,7 +7,7 @@ use std::fs;
 use std::os::unix::fs::symlink;
 
 use toolbox_plan::protocol::{Failure, Outcome};
-use toolbox_plan::{ConfigWrite, Fingerprint, StepId};
+use toolbox_plan::{ConfigWrite, Fingerprint, StepId, WritableConfigPath};
 
 use super::super::super::tests::{BACKUPS, path, text};
 use super::super::{WriteError, execute};
@@ -24,11 +24,11 @@ fn a_link_from_a_writable_folder_to_a_read_only_file_is_refused() {
     fs::write(&sudoers, OLD).unwrap();
     symlink("../sudoers", root.path().join("etc/modprobe.d/x.conf")).unwrap();
 
-    let write = ConfigWrite {
-        path: path("/etc/modprobe.d/x.conf"),
-        content: text("ALL ALL=(ALL) NOPASSWD: ALL\n"),
-        original: Fingerprint::of(OLD.as_bytes()),
-    };
+    let write = ConfigWrite::new(
+        WritableConfigPath::try_from(path("/etc/modprobe.d/x.conf")).unwrap(),
+        text("ALL ALL=(ALL) NOPASSWD: ALL\n"),
+        Fingerprint::of(OLD.as_bytes()),
+    );
 
     let mut events = Vec::new();
 

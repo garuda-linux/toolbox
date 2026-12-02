@@ -35,6 +35,7 @@ pub(super) fn view_problem(ctx: &Context, code: ProblemCode, path: &str) -> Cow<
         | ProblemCode::Dangling
         | ProblemCode::Outside
         | ProblemCode::NotRegular
+        | ProblemCode::NotWritable
         | ProblemCode::NoEditor
         | ProblemCode::EditorFailed
         | ProblemCode::WriteFailed
@@ -73,6 +74,7 @@ pub(super) fn review_problem(ctx: &Context, code: ProblemCode, path: &str) -> Co
         | ProblemCode::Dangling
         | ProblemCode::Outside
         | ProblemCode::NotRegular
+        | ProblemCode::NotWritable
         | ProblemCode::TooLarge
         | ProblemCode::NotText
         | ProblemCode::NoEditor
@@ -110,6 +112,7 @@ const fn restated(code: ProblemCode) -> bool {
         | ProblemCode::Dangling
         | ProblemCode::Outside
         | ProblemCode::NotRegular
+        | ProblemCode::NotWritable
         | ProblemCode::TooLarge
         | ProblemCode::NotText => true,
         ProblemCode::Dismissed

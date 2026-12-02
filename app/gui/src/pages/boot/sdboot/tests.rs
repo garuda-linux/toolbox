@@ -349,5 +349,10 @@ fn the_kernel_that_is_the_default_already_says_so() {
     let conf = format!("default garuda-*-garuda.efi\n{LOADER_CONF}");
     let harness = proposed(&conf, "linux-garuda");
 
+    assert!(
+        harness
+            .query_by_label_contains("The kernel linux-garuda already is the default entry")
+            .is_some()
+    );
     assert!(harness.query_by_label("Queue as Default").is_none());
 }

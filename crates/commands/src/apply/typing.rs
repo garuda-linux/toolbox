@@ -4,14 +4,14 @@
 
 use core::time::Duration;
 use std::io::{BufRead as _, IsTerminal as _};
+use std::os::fd::AsFd as _;
 use std::sync::Arc;
 use std::thread::JoinHandle;
 
-use rustix::event::{PollFd, PollFlags, Timespec, poll};
 use toolbox_services::apply::ApplyCommand;
 
 use super::Running;
-use crate::terminal::{self, Typed};
+use crate::terminal::{self, Ahead, Typed};
 
 /// Bounds each wait, so the reader notices a plan that ended without a
 /// report.
@@ -54,23 +54,16 @@ fn type_into(run: &Running) {
             continue;
         }
 
-        if typed_ahead(LOOK_AGAIN) && gate.open() {
+        let ahead = terminal::typed_ahead(std::io::stdin().as_fd(), LOOK_AGAIN);
+        if ahead != Ahead::Nothing && gate.open() {
             let mut line = String::new();
-            if std::io::stdin()
-                .lock()
-                .read_line(&mut line)
-                .is_ok_and(|read| read > 0)
-            {
-                run.service.send(ApplyCommand::Input(line.into_bytes()));
+            let read = std::io::stdin().lock().read_line(&mut line);
+            match read {
+                Ok(read) if read > 0 => run.service.send(ApplyCommand::Input(line.into_bytes())),
+                // A hung-up terminal stays ready and reads nothing for good.
+                _ if ahead == Ahead::HungUp => return,
+                _ => {}
             }
         }
     }
-}
-
-fn typed_ahead(wait: Duration) -> bool {
-    let stdin = std::io::stdin();
-    let mut fds = [PollFd::new(&stdin, PollFlags::IN)];
-    let timeout = Timespec::try_from(wait).ok();
-
-    poll(&mut fds, timeout.as_ref()).is_ok_and(|ready| ready > 0)
 }

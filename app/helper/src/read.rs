@@ -22,7 +22,8 @@ use std::process::{Command, ExitCode};
 use std::sync::Arc;
 
 use toolbox_exec::{
-    CaptureError, Captured, Environment, Policy, SdBootError, capture, read_capped, sdboot_menu,
+    CaptureError, Captured, Environment, Policy, SdBootError, capture, read_capped_secret,
+    sdboot_menu,
 };
 use toolbox_plan::lines::lossy;
 use toolbox_plan::procedure::PASSWD;
@@ -35,8 +36,8 @@ use zeroize::Zeroizing;
 
 use crate::io::{print_answer, refuse};
 
-/// Far above any real `/etc/shadow` or `grub.cfg`. A larger file is not
-/// read at all.
+/// Far above any real `/etc/shadow` or `grub.cfg`. A larger file is
+/// refused once one byte past this is read.
 const MAX_FILE_BYTES: usize = 4 << 20;
 
 /// A bootctl that hangs on a dead ESP mount must not leave a root process
@@ -165,7 +166,7 @@ fn capped<B>(source: impl Read) -> Result<B, ReadError>
 where
     B: Default + AsMut<Vec<u8>>,
 {
-    read_capped(source, MAX_FILE_BYTES)?.ok_or(ReadError::TooLarge)
+    read_capped_secret(source, MAX_FILE_BYTES)?.ok_or(ReadError::TooLarge)
 }
 
 /// Nothing of the command comes from the caller.

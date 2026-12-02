@@ -31,13 +31,13 @@ pub struct Route {
 pub enum RouteProblem {
     #[error("user id {0} has no account in /etc/passwd")]
     NoAccount(u32),
-    #[error(transparent)]
+    #[error("/{PASSWD}: {0}")]
     Passwd(io::Error),
     /// The home is missing, a link or no folder.
-    #[error(transparent)]
-    Home(io::Error),
+    #[error("{home}: {error}")]
+    Home { home: String, error: io::Error },
     /// `.cache` is a link or no folder.
-    #[error(transparent)]
+    #[error(".cache: {0}")]
     Cache(io::Error),
     /// `garuda-toolbox` or `aur-built` is a link or no folder, or a folder
     /// of the route cannot be examined.
@@ -55,10 +55,17 @@ impl From<RouteProblem> for StageError {
             RouteProblem::NoAccount(uid) => Self::NoAccount(uid),
             RouteProblem::Foreign(name) => Self::Foreign(name),
             RouteProblem::Shared(name) => Self::Shared(name),
-            RouteProblem::Passwd(error)
-            | RouteProblem::Home(error)
-            | RouteProblem::Cache(error)
-            | RouteProblem::Folder { error, name: _ } => Self::Io(error),
+            RouteProblem::Passwd(error) => Self::At {
+                name: format!("/{PASSWD}"),
+                error,
+            },
+            RouteProblem::Home { home: name, error } | RouteProblem::Folder { name, error } => {
+                Self::At { name, error }
+            }
+            RouteProblem::Cache(error) => Self::At {
+                name: ".cache".to_owned(),
+                error,
+            },
         }
     }
 }
@@ -114,8 +121,13 @@ pub(super) fn home_entry(root: &Path, uid: u32) -> Result<PathBuf, RouteProblem>
 /// the folders below it are listed as missing. `shown` names the home in
 /// the problems.
 pub(super) fn walk(root: &Path, rel: &Path, shown: &Path, uid: u32) -> Result<Route, RouteProblem> {
-    let mut folder = secure::open_dir(root, rel).map_err(RouteProblem::Home)?;
-    owned_and_closed(&folder, uid, &shown.display().to_string())?;
+    let home = shown.display().to_string();
+    let mut folder = secure::open_dir(root, rel).map_err(|error| RouteProblem::Home {
+        home: home.clone(),
+        error,
+    })?;
+
+    owned_and_closed(&folder, uid, &home)?;
 
     let mut missing = Vec::new();
     for (index, part) in AUR_BUILT.split('/').enumerate() {

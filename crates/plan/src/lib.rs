@@ -56,7 +56,7 @@ pub use config_file::{
     CONFIG_ROOTS, ConfigEntryLocation, ConfigFileName, ConfigFilePath, ConfigText, ConfigWrite,
     FetchAnswer, FetchRefusal, Fingerprint, HOME_CONFIG_BACKUPS, HomeWrite, InvalidConfigFileName,
     InvalidConfigFilePath, InvalidConfigText, MAX_CONFIG_BYTES, NotWritable, WRITABLE_CONFIG_FILES,
-    WRITABLE_CONFIG_FOLDERS,
+    WRITABLE_CONFIG_FOLDERS, WritableConfigPath,
 };
 pub use dkms::DkmsBuild;
 pub use editor::{EDIT_FOLDER, EditCopy, Editor, InvalidEditCopy};

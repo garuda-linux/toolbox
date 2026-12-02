@@ -2,13 +2,13 @@
 //! checks what a change saves without a file.
 
 use parking_lot::Mutex;
-use toolbox_config::Settings;
+use toolbox_config::SettingChange;
 
 use crate::settings::SettingsStore;
 
 #[derive(Debug, Default)]
 struct Kept {
-    saved: Vec<Settings>,
+    saved: Vec<SettingChange>,
     autostart: Vec<bool>,
 }
 
@@ -16,8 +16,8 @@ struct Kept {
 pub struct KeptSettings(Mutex<Kept>);
 
 impl KeptSettings {
-    /// Every settings file the app asked to write, the newest last.
-    pub fn saved(&self) -> Vec<Settings> {
+    /// Every change the app asked to write, the newest last.
+    pub fn saved(&self) -> Vec<SettingChange> {
         self.0.lock().saved.clone()
     }
 
@@ -28,8 +28,8 @@ impl KeptSettings {
 }
 
 impl SettingsStore for KeptSettings {
-    fn save(&self, settings: Settings) {
-        self.0.lock().saved.push(settings);
+    fn save(&self, change: SettingChange) {
+        self.0.lock().saved.push(change);
     }
 
     fn set_autostart(&self, on: bool) {

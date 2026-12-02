@@ -337,3 +337,17 @@ fn names_that_are_no_text_are_left_out() {
 
     assert_eq!(regular_files(&dir).unwrap(), ["plain"]);
 }
+
+/// What is written back as root never makes a file set-id or sticky.
+#[test]
+fn the_kept_mode_holds_no_set_id_or_sticky_bit() {
+    let root = tempfile::tempdir().unwrap();
+    let file = root.path().join("tool");
+    fs::write(&file, "text").unwrap();
+    fs::set_permissions(&file, fs::Permissions::from_mode(0o7754)).unwrap();
+    let dir = open_dir(root.path(), Path::new("")).unwrap();
+
+    let regular = read_regular(&dir, "tool", 64).unwrap();
+
+    assert_eq!(regular.attributes.mode, Mode::from_raw_mode(0o754));
+}

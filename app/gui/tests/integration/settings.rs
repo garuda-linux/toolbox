@@ -4,7 +4,7 @@ use egui::Theme;
 use egui::accesskit::{Role, Toggled};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
-use toolbox_config::{RefreshInterval, Settings};
+use toolbox_config::{Language, RefreshInterval, SettingChange, Settings};
 use toolbox_gui::settings::testing::KeptSettings;
 use toolbox_gui::{App, PreferencesSetup, Setup};
 
@@ -106,10 +106,9 @@ fn checks_turned_off_are_saved() {
         .click();
     harness.run();
 
-    let saved = store.saved();
     assert_eq!(
-        saved.last().map(|settings| settings.status.refresh),
-        Some(RefreshInterval::Off)
+        store.saved().last(),
+        Some(&SettingChange::Refresh(RefreshInterval::Off))
     );
 }
 
@@ -125,12 +124,18 @@ fn the_desktop_blur_is_opt_in_and_the_switch_moves_the_translucent_background() 
     let blur = "Blur the desktop behind the window";
     harness.get_by_role_and_label(Role::CheckBox, blur).click();
     harness.run();
-    assert!(store.saved().last().unwrap().window.blur_desktop);
+    assert_eq!(
+        store.saved().last(),
+        Some(&SettingChange::BlurDesktop(true))
+    );
     assert_eq!(panel_alpha(&harness), 214);
 
     harness.get_by_role_and_label(Role::CheckBox, blur).click();
     harness.run();
-    assert!(!store.saved().last().unwrap().window.blur_desktop);
+    assert_eq!(
+        store.saved().last(),
+        Some(&SettingChange::BlurDesktop(false))
+    );
     assert_eq!(panel_alpha(&harness), 255);
 }
 
@@ -174,14 +179,11 @@ fn another_language_changes_the_texts_at_once_and_is_saved() {
     harness.run();
 
     assert!(harness.query_all_by_label("Einstellungen").next().is_some());
-    let saved = store.saved();
-    let language = saved
-        .last()
-        .and_then(|settings| settings.general.language.as_ref());
-
     assert_eq!(
-        language.map(toolbox_config::Language::as_str),
-        Some("de-DE")
+        store.saved().last(),
+        Some(&SettingChange::Language(Some(
+            Language::new("de-DE").unwrap()
+        )))
     );
 }
 

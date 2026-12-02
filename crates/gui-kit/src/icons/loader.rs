@@ -5,10 +5,11 @@
 #[cfg(test)]
 mod tests;
 
-use std::fmt;
+use core::panic::AssertUnwindSafe;
 use std::path::PathBuf;
 use std::sync::mpsc::{self, Sender};
 use std::sync::{Arc, OnceLock};
+use std::{fmt, panic};
 
 use egui::load::{Bytes, BytesPoll, ImageLoadResult, ImageLoader, ImagePoll, LoadError, SizeHint};
 use egui::{ColorImage, Context, ImageFit, ImageSize, TextStyle, Vec2, vec2};
@@ -228,14 +229,14 @@ fn spawn(state: Arc<Mutex<State>>) -> Sender<Job> {
                 ctx,
             } in jobs
             {
-                let result = match &source {
+                let result = unless_panicked(|| match &source {
                     Source::Theme(bytes) => {
                         egui_extras::image::load_svg_bytes_with_size(bytes, size, &options)
                     }
                     Source::Picture(path) => {
                         picture::decode(path, size, &options).map_err(|error| error_chain(&error))
                     }
-                }
+                })
                 .map(Arc::new);
 
                 if let Err(error) = &result {
@@ -255,6 +256,13 @@ fn spawn(state: Arc<Mutex<State>>) -> Sender<Job> {
     }
 
     sender
+}
+
+/// The files are outside input, so a decoder that panics on one fails that
+/// file alone and the worker goes on with the next.
+fn unless_panicked<T>(decode: impl FnOnce() -> Result<T, String>) -> Result<T, String> {
+    panic::catch_unwind(AssertUnwindSafe(decode))
+        .unwrap_or_else(|_panic| Err("the decoder stopped unexpectedly".to_owned()))
 }
 
 /// The error and its sources in one line, as egui's `LoadError` holds text.

@@ -10,7 +10,9 @@ use toolbox_catalog::ConfigFileCatalog;
 use toolbox_core::features::configs::session::{Changes, Compared, EditedFile, Fetched, Session};
 use toolbox_core::features::configs::viewing::{Viewed, Viewing};
 use toolbox_core::features::configs::{Found, Link, Listing};
-use toolbox_plan::{ConfigFilePath, ConfigText, EditCopy, Editor, FetchRefusal};
+use toolbox_plan::{
+    ConfigFilePath, ConfigText, EditCopy, Editor, FetchRefusal, WritableConfigPath,
+};
 
 use super::ConfigsPage;
 use crate::command::{Command, ConfigsCommand};
@@ -65,6 +67,10 @@ fn path(text: &str) -> ConfigFilePath {
     ConfigFilePath::new(text).unwrap()
 }
 
+fn edited(text: &str) -> EditedFile {
+    WritableConfigPath::try_from(path(text)).unwrap().into()
+}
+
 fn text(content: &str) -> ConfigText {
     ConfigText::new(content).unwrap()
 }
@@ -95,7 +101,7 @@ fn listing() -> Listing {
 }
 
 pub fn reviewing() -> Session {
-    reviewing_of(path("/etc/default/grub").into())
+    reviewing_of(edited("/etc/default/grub"))
 }
 
 pub fn reviewing_of(file: EditedFile) -> Session {

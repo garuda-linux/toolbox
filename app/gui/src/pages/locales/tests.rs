@@ -265,5 +265,10 @@ fn the_header_stays_put_and_the_toolbar_holds_search_or_sort() {
 fn a_code_that_names_its_charset_does_not_repeat_it() {
     let harness = page(system());
 
+    assert!(
+        harness
+            .query_by_label_contains("en_US.UTF-8, system language")
+            .is_some()
+    );
     assert!(harness.query_by_label_contains("UTF-8, UTF-8").is_none());
 }

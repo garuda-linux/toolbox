@@ -1,8 +1,12 @@
+use core::sync::atomic::{AtomicUsize, Ordering};
 use std::ffi::OsString;
+use std::panic;
 
 use clap_complete::engine::complete;
 
 use super::{Names, PLACES, command, matching, registration, wanted};
+
+static HOOK_RUNS: AtomicUsize = AtomicUsize::new(0);
 
 fn fake(names: Names) -> Vec<String> {
     let found: &[&str] = match names {
@@ -91,6 +95,19 @@ fn a_broken_source_completes_nothing() {
         completed(&["garuda-toolbox", "apps", "install", "fi"]),
         Vec::<String>::new()
     );
+}
+
+#[test]
+fn a_broken_source_leaves_the_panic_hook_as_it_found_it() {
+    panic::set_hook(Box::new(|_| {
+        HOOK_RUNS.fetch_add(1, Ordering::SeqCst);
+    }));
+
+    completed(&["garuda-toolbox", "apps", "install", "fi"]);
+    assert_eq!(HOOK_RUNS.load(Ordering::SeqCst), 0);
+
+    panic::catch_unwind(|| panic!("a later panic")).unwrap_err();
+    assert_eq!(HOOK_RUNS.load(Ordering::SeqCst), 1);
 }
 
 #[test]

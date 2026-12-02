@@ -246,3 +246,11 @@ fn an_unreadable_dump_is_a_failed_attempt() {
     assert_eq!(cache.index(), Err(AurError::Waiting { next: START + DAY }));
     assert_eq!(transport.sent().len(), 1);
 }
+
+#[test]
+fn the_wait_names_a_moment_not_epoch_seconds() {
+    assert_eq!(
+        AurError::Waiting { next: 86_400 }.to_string(),
+        "the AUR's package list is not downloaded again before 1970-01-02 00:00"
+    );
+}

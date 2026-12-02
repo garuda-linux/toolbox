@@ -17,7 +17,7 @@ use rustix::pty::{OpenptFlags, grantpt, openpt, ptsname, unlockpt};
 use toolbox_plan::protocol::{Event, Mode, Outcome, PROTOCOL_VERSION, ProgramAnswer};
 use toolbox_plan::{
     ConfigFilePath, ConfigText, ConfigWrite, DkmsBuild, DkmsModuleName, DkmsVersion, Fingerprint,
-    KernelRelease, LocaleEntry, LocaleName, RootAction, StepId,
+    KernelRelease, LocaleEntry, LocaleName, RootAction, StepId, WritableConfigPath,
 };
 
 const SECRET: &str = "correct horse battery staple";
@@ -366,8 +366,8 @@ fn the_log_reads_answer_one_line_on_every_machine() -> TestResult {
     Ok(())
 }
 
-/// The catalog shows these files but marks them read-only, so even a dry
-/// run of a write to one is refused before any step.
+/// A dry run of a write to a file the catalog marks read-only, its path
+/// changed on the wire as the app cannot send it, is refused before any step.
 #[test]
 fn a_write_to_a_read_only_config_file_is_rejected() -> TestResult {
     for path in [
@@ -377,14 +377,15 @@ fn a_write_to_a_read_only_config_file_is_rejected() -> TestResult {
         "/etc/systemd/system/x.service",
     ] {
         let action = RootAction::WriteConfigFile {
-            write: ConfigWrite {
-                path: ConfigFilePath::new(path)?,
-                content: ConfigText::new("x\n")?,
-                original: Fingerprint::of(b""),
-            },
+            write: ConfigWrite::new(
+                WritableConfigPath::try_from(ConfigFilePath::new("/etc/fstab")?)?,
+                ConfigText::new("x\n")?,
+                Fingerprint::of(b""),
+            ),
         };
 
-        let output = helper(&["apply"], &request(Mode::DryRun, vec![action])?)?;
+        let sent = request(Mode::DryRun, vec![action])?.replace("/etc/fstab", path);
+        let output = helper(&["apply"], &sent)?;
         let first = events(&output)?.into_iter().next();
 
         assert!(!output.status.success(), "{path}");

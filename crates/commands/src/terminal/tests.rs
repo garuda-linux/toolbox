@@ -1,7 +1,27 @@
+use core::time::Duration;
+use std::fs::File;
 use std::io::Write as _;
-use std::os::fd::AsFd as _;
+use std::os::fd::{AsFd as _, OwnedFd};
+use std::sync::mpsc;
 
-use super::{LINE_BYTES, Typed, read_line_from, read_secret};
+use super::{Ahead, LINE_BYTES, Typed, Waiting, read_line_from, read_secret, typed_ahead};
+
+/// Interrupted once by a signal, then the line.
+struct Signalled<'bytes> {
+    signalled: bool,
+    rest: &'bytes [u8],
+}
+
+impl std::io::Read for Signalled<'_> {
+    fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+        if !self.signalled {
+            self.signalled = true;
+            return Err(std::io::ErrorKind::Interrupted.into());
+        }
+
+        self.rest.read(buf)
+    }
+}
 
 fn typed(bytes: &[u8]) -> Typed {
     read_secret(&mut &*bytes)
@@ -74,4 +94,48 @@ fn a_stdin_line_without_its_line_end_is_taken_at_the_end_of_input() {
         Some("half".to_owned())
     );
     assert_eq!(read_line_from(piped(b"").as_fd()), None);
+}
+
+#[test]
+fn a_signal_during_the_secret_is_read_past() {
+    let mut input = Signalled {
+        signalled: false,
+        rest: b"hunter2\r",
+    };
+
+    assert_eq!(read_secret(&mut input), Typed::Line("hunter2".to_owned()));
+}
+
+#[test]
+fn input_is_hung_up_once_its_other_end_closed() {
+    let (reader, mut writer) = std::io::pipe().unwrap();
+
+    assert_eq!(typed_ahead(reader.as_fd(), Duration::ZERO), Ahead::Nothing);
+    writer.write_all(b"y\n").unwrap();
+    assert_eq!(typed_ahead(reader.as_fd(), Duration::ZERO), Ahead::Typed);
+    drop(writer);
+    assert_eq!(
+        typed_ahead(piped(b"").as_fd(), Duration::ZERO),
+        Ahead::HungUp
+    );
+}
+
+#[test]
+fn a_hung_up_input_ends_the_wait_for_a_secret() {
+    let tty = File::from(OwnedFd::from(piped(b"")));
+    let (sent, got) = mpsc::channel();
+
+    std::thread::Builder::new()
+        .name("hung-up".to_owned())
+        .spawn(move || {
+            let mut waiting = Waiting {
+                tty: &tty,
+                wanted: &|| true,
+            };
+
+            sent.send(read_secret(&mut waiting)).ok();
+        })
+        .unwrap();
+
+    assert_eq!(got.recv_timeout(Duration::from_secs(5)), Ok(Typed::Closed));
 }

@@ -42,6 +42,7 @@ configs-problem-outside = { $path } ist ein Symlink aus den Konfigurationsverzei
 configs-problem-not-regular = { $path } ist keine reguläre Datei.
 configs-problem-too-large = { $path } ist größer als 1 MiB und kann hier nicht bearbeitet werden.
 configs-problem-not-text = { $path } ist keine Textdatei und kann hier nicht bearbeitet werden.
+configs-problem-not-writable = { $path } ist ein Symlink auf eine Datei, die hier nur angezeigt wird, und kann deshalb hier nicht bearbeitet werden.
 configs-problem-no-editor = Es ist kein Terminal-Editor installiert. micro, nano oder vi installieren und danach erneut versuchen.
 configs-problem-busy = In der Konsole läuft bereits ein anderer Vorgang. Erneut versuchen, wenn er abgeschlossen ist.
 configs-problem-editor-failed = Der Editor wurde mit einem Fehler beendet. { $path } bleibt unverändert.

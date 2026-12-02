@@ -200,7 +200,7 @@ fn a_linked_folder_fails() {
 
     assert!(matches!(
         staged(root.path(), &["octopi-git"]),
-        Err(StageError::Io(_))
+        Err(StageError::At { name, error: _ }) if name == "1a2b"
     ));
     assert!(!root.path().join(AUR_STORE).exists());
 }

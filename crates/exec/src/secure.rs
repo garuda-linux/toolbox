@@ -327,14 +327,14 @@ pub fn read_regular(dir: &OwnedFd, name: &str, limit: usize) -> Result<Regular, 
 
     refuse_other_kinds(FileType::from_raw_mode(stat.st_mode))?;
 
-    let content = toolbox_fs::read_capped(File::from(fd), limit)
+    let content = toolbox_fs::read_capped_secret(File::from(fd), limit)
         .map_err(Unreadable::Failed)?
         .ok_or(Unreadable::TooLarge)?;
 
     Ok(Regular {
         content,
         attributes: Attributes {
-            mode: Mode::from_raw_mode(stat.st_mode),
+            mode: Mode::from_raw_mode(stat.st_mode).intersection(toolbox_fs::KEPT_BITS),
             owner: stat.st_uid,
             group: stat.st_gid,
         },

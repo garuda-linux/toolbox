@@ -16,7 +16,7 @@ use toolbox_core::{
 };
 use toolbox_instance::bus::queue::{Refusal, Window};
 use toolbox_services::queue::edit::QueueEdit;
-use toolbox_services::queue::{Restored, keep_aside, lock, read, store};
+use toolbox_services::queue::{Restored, aside_path, keep_aside, lock, lock_path, read, store};
 
 use super::said::changes;
 use crate::out::{Settings, warn};
@@ -27,9 +27,13 @@ use crate::out::{Settings, warn};
 pub enum Problem {
     #[error("the window refused with {}", <&'static str>::from(*.0))]
     Window(Refusal),
-    /// The file's error, for `--verbose`.
-    #[error("{0}")]
-    File(#[source] Arc<io::Error>),
+    /// `changes.json`, its lock or its backup, for `--verbose`.
+    #[error("{}: {error}", path.display())]
+    File {
+        path: PathBuf,
+        #[source]
+        error: Arc<io::Error>,
+    },
     /// The build's own domains do not fit together, so no queue reads.
     #[error("{0}")]
     Domains(#[source] RegistryError),
@@ -39,18 +43,23 @@ impl PartialEq for Problem {
     fn eq(&self, other: &Self) -> bool {
         match (self, other) {
             (Self::Window(one), Self::Window(two)) => one == two,
-            (Self::File(one), Self::File(two)) => one.to_string() == two.to_string(),
+            (Self::File { path: _, error: _ }, Self::File { path: _, error: _ }) => {
+                self.to_string() == other.to_string()
+            }
             (Self::Domains(one), Self::Domains(two)) => one == two,
-            (Self::Window(_) | Self::File(_) | Self::Domains(_), _) => false,
+            (Self::Window(_) | Self::File { path: _, error: _ } | Self::Domains(_), _) => false,
         }
     }
 }
 
 impl Eq for Problem {}
 
-impl From<io::Error> for Problem {
-    fn from(error: io::Error) -> Self {
-        Self::File(Arc::new(error))
+impl Problem {
+    fn file(path: PathBuf) -> impl FnOnce(io::Error) -> Self {
+        move |error| Self::File {
+            path,
+            error: Arc::new(error),
+        }
     }
 }
 
@@ -108,7 +117,7 @@ impl Store for File {
         // A second lock beside the held one would wait for itself.
         let _locked = match self.held.get() {
             Some(_held) => None,
-            None => Some(lock(&self.path)?),
+            None => Some(lock(&self.path).map_err(Problem::file(lock_path(&self.path)))?),
         };
 
         let (mut changes, restored) = self.restored();
@@ -118,15 +127,15 @@ impl Store for File {
         }
 
         if restored == Restored::Lossy {
-            keep_aside(&self.path)?;
+            keep_aside(&self.path).map_err(Problem::file(aside_path(&self.path)))?;
         }
 
-        Ok(store(&self.path, &changes.to_saved())?)
+        store(&self.path, &changes.to_saved()).map_err(Problem::file(self.path.clone()))
     }
 
     fn hold(&self) -> Result<(), Problem> {
         if self.held.get().is_none() {
-            let held = lock(&self.path)?;
+            let held = lock(&self.path).map_err(Problem::file(lock_path(&self.path)))?;
             self.held.get_or_init(|| held);
         }
 

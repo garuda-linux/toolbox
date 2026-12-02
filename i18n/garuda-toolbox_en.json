@@ -4983,6 +4983,9 @@
     "configs-problem-not-text": {
       "string": "{path} is not a text file, so it cannot be edited here."
     },
+    "configs-problem-not-writable": {
+      "string": "{path} is a link to a file that is only shown here, so it cannot be edited here."
+    },
     "configs-problem-no-editor": {
       "string": "No terminal editor is installed. Install micro, nano or vi and try again."
     },

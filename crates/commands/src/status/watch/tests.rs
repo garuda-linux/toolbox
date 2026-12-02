@@ -7,6 +7,19 @@ use super::{Shape, Watch, watch};
 use crate::out::{Out, Settings};
 use crate::status::{Package, Part, StatusView};
 
+/// A reader that left, as `| head` does.
+struct Gone;
+
+impl std::io::Write for Gone {
+    fn write(&mut self, _buf: &[u8]) -> std::io::Result<usize> {
+        Err(std::io::ErrorKind::BrokenPipe.into())
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
 fn view(updates: usize) -> StatusView {
     let packages = (0..updates)
         .map(|at| Package {
@@ -100,4 +113,23 @@ fn a_watch_reads_until_ctrl_c_and_ends_with_0() {
         String::from_utf8(out).unwrap(),
         "09:00  all good\n09:00  3 updates\n"
     );
+}
+
+#[test]
+fn a_watch_whose_output_is_gone_ends_after_its_first_write() {
+    let mut reads = VecDeque::from([view(0), view(3)]);
+    let mut writer = Gone;
+    let mut out = Out::new(&mut writer, Settings::default());
+
+    let exit = watch(
+        Watch::new(Shape::Brief),
+        || reads.pop_front().unwrap(),
+        || false,
+        || "09:00".to_owned(),
+        &mut out,
+    );
+
+    assert_eq!(exit, Exit::Success);
+    assert_eq!(reads.len(), 1);
+    assert_eq!(out.finish().failed, Some(std::io::ErrorKind::BrokenPipe));
 }

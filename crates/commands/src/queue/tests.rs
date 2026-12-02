@@ -298,7 +298,7 @@ fn a_queue_without_a_home_is_one_error_line_naming_home() {
     assert!(!said.contains("--verbose"), "{said}");
 }
 
-/// The file's own error shows under `--verbose` and in JSON, as before.
+/// The file and its own error show under `--verbose` and in JSON.
 #[test]
 fn a_queue_file_failure_says_the_queue_could_not_be_saved_and_why() {
     let mut out = Vec::new();
@@ -307,15 +307,16 @@ fn a_queue_file_failure_says_the_queue_could_not_be_saved_and_why() {
         ..Settings::default()
     };
 
-    Failed::Store(Problem::File(std::sync::Arc::new(std::io::Error::other(
-        "no space left",
-    ))))
+    Failed::Store(Problem::File {
+        path: "/state/changes.json".into(),
+        error: std::sync::Arc::new(std::io::Error::other("no space left")),
+    })
     .say(&mut Out::new(&mut out, settings));
 
     assert_eq!(
         String::from_utf8(out).unwrap(),
         concat!(
-            r#"{"schema":1,"event":"error","message":"the queue could not be saved","detail":"no space left"}"#,
+            r#"{"schema":1,"event":"error","message":"the queue could not be saved","detail":"/state/changes.json: no space left"}"#,
             "\n"
         )
     );

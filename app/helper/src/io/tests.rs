@@ -4,7 +4,7 @@ use std::io::{self, BufRead, Cursor, Read};
 use std::sync::Arc;
 
 use toolbox_plan::protocol::{Answer, MAX_LINE_BYTES, Mode, Request, RequestError, encode};
-use toolbox_plan::{RootAction, Step, StepId};
+use toolbox_plan::{InvalidPassword, MAX_PASSWORD_BYTES, RootAction, Step, StepId};
 
 use super::{ANSWER_QUEUE, read_request, spawn_answer_reader};
 
@@ -181,7 +181,7 @@ fn the_secret_line_after_the_request_fills_its_step() {
 
 /// A secret longer than any secret line may be.
 fn overlong() -> String {
-    "x".repeat(toolbox_plan::MAX_PASSWORD_BYTES + super::SECRET_LINE_OVERHEAD + 1)
+    "x".repeat(MAX_PASSWORD_BYTES + super::SECRET_LINE_OVERHEAD + 1)
 }
 
 #[test]
@@ -191,7 +191,6 @@ fn a_missing_wrong_or_misplaced_secret_line_rejects_without_quoting_it() {
         format!("secret 1 {SECRET}\n"),
         format!("secret 2 {SECRET}"),
         format!("{{\"type\":\"input\",\"data\":\"{SECRET}\"}}\n"),
-        format!("secret 2 {SECRET}\u{7}\n"),
         format!("secret 2 {}\n", overlong()),
     ] {
         let mut request = password_request(Mode::Run);
@@ -199,6 +198,34 @@ fn a_missing_wrong_or_misplaced_secret_line_rejects_without_quoting_it() {
 
         assert_eq!(error, RequestError::MissingSecret(StepId::new(2)));
         assert_eq!(secret_of(&request), None);
+    }
+}
+
+#[test]
+fn a_secret_that_breaks_a_rule_is_rejected_with_the_rule_not_the_text() {
+    let too_long = "x".repeat(MAX_PASSWORD_BYTES + 1);
+
+    for (secret, why) in [
+        (format!("{SECRET}\u{7}"), InvalidPassword::ControlCharacter),
+        (
+            too_long,
+            InvalidPassword::TooLong {
+                max: MAX_PASSWORD_BYTES,
+            },
+        ),
+    ] {
+        let mut request = password_request(Mode::Run);
+        let line = format!("secret 2 {secret}\n");
+        let error = super::read_secrets(&mut Cursor::new(line), &mut request).unwrap_err();
+
+        assert_eq!(
+            error,
+            RequestError::InvalidSecret {
+                step: StepId::new(2),
+                why
+            }
+        );
+        assert!(!error.to_string().contains(SECRET));
     }
 }
 

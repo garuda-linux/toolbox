@@ -20,6 +20,7 @@ pub use name::{ConfigFileName, InvalidConfigFileName};
 pub use path::{CONFIG_ROOTS, ConfigFilePath, InvalidConfigFilePath};
 pub use text::{
     ConfigText, ConfigWrite, Fingerprint, InvalidConfigText, MAX_CONFIG_BYTES, NotWritable,
+    WritableConfigPath,
 };
 pub use writable::{WRITABLE_CONFIG_FILES, WRITABLE_CONFIG_FOLDERS};
 

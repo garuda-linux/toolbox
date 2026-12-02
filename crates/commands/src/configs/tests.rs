@@ -1,12 +1,49 @@
+use core::sync::atomic::AtomicBool;
+use std::path::PathBuf;
+use std::sync::Arc;
+
 use toolbox_cli::Exit;
 use toolbox_cli::output::Mark;
 use toolbox_core::features::configs::session::EditedFile;
-use toolbox_plan::{ConfigFilePath, ConfigText, HomePath, PlannedAction, RootAction, UserAction};
-use toolbox_system::ReadProblem;
+use toolbox_core::features::configs::{ConfigEntrySpec, Listing, Target};
+use toolbox_exec::ConfigRead;
+use toolbox_plan::{
+    ConfigFilePath, ConfigText, Editor, HomePath, PlannedAction, RootAction, UserAction,
+    WritableConfigPath,
+};
 use toolbox_system::pkexec::HelperError;
+use toolbox_system::{ConfigFileSource, ReadProblem};
 
-use super::{FileRow, file_listing, read_problem, unknown, write_back};
+use super::{FileRow, file_listing, read_for_edit, read_problem, unknown, write_back};
 use crate::out::{Out, Settings};
+
+/// Reads every file as the one its links lead to.
+struct LeadsTo(&'static str);
+
+impl ConfigFileSource for LeadsTo {
+    fn listing(&self, _entries: &[ConfigEntrySpec]) -> Listing {
+        Listing::default()
+    }
+
+    fn read(
+        &self,
+        _path: &ConfigFilePath,
+        _cancel: &Arc<AtomicBool>,
+    ) -> Result<ConfigRead, ReadProblem> {
+        Ok(ConfigRead {
+            path: ConfigFilePath::new(self.0).unwrap(),
+            content: text("a\n"),
+        })
+    }
+
+    fn installed(&self, _editor: Editor) -> bool {
+        true
+    }
+
+    fn home_file(&self, _path: &HomePath) -> Option<PathBuf> {
+        None
+    }
+}
 
 #[test]
 fn a_key_the_catalog_lacks_ends_as_not_available() {
@@ -22,7 +59,9 @@ fn text(content: &str) -> ConfigText {
 }
 
 fn root(path: &str) -> EditedFile {
-    ConfigFilePath::new(path).unwrap().into()
+    WritableConfigPath::try_from(ConfigFilePath::new(path).unwrap())
+        .unwrap()
+        .into()
 }
 
 #[test]
@@ -53,9 +92,9 @@ fn a_changed_copy_is_written_against_the_original_s_fingerprint() {
         panic!("one root write");
     };
 
-    assert_eq!(write.original, original.fingerprint());
+    assert_eq!(write.original(), original.fingerprint());
 
-    assert_eq!(write.content.as_str(), "b\n");
+    assert_eq!(write.content().as_str(), "b\n");
 }
 
 fn file(key: &str, admin: bool, read_only: bool) -> FileRow {
@@ -113,4 +152,25 @@ fn a_failed_read_keeps_the_program_s_words_out_of_the_line() {
             String::new()
         )
     );
+}
+
+/// The helper would refuse the write, so the edit never starts.
+#[test]
+fn a_link_to_a_file_that_is_never_written_is_refused_before_the_edit() {
+    let asked = Target::Root(ConfigFilePath::new("/etc/pacman.conf").unwrap());
+
+    let Err((what, _)) = read_for_edit(asked, &LeadsTo("/etc/sudoers")) else {
+        panic!("the edit started");
+    };
+
+    assert!(what.contains("never written"), "{what}");
+}
+
+#[test]
+fn a_link_to_a_writable_file_is_edited_there() {
+    let asked = Target::Root(ConfigFilePath::new("/etc/pacman.conf").unwrap());
+
+    let (file, _) = read_for_edit(asked, &LeadsTo("/etc/hosts")).unwrap();
+
+    assert_eq!(file.to_string(), "/etc/hosts");
 }

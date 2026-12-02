@@ -68,6 +68,25 @@ fn a_linked_clone_is_refused_and_not_followed() {
     refused_naming_the_clone(&home);
 }
 
+/// Only a link or a file is no folder. Root opens any folder.
+#[test]
+fn a_clone_that_cannot_be_opened_is_named_with_why() {
+    let (_root, home) = ada_home();
+    fs::create_dir_all(clone_of(&home)).unwrap();
+    fs::set_permissions(clone_of(&home), fs::Permissions::from_mode(0o000)).unwrap();
+
+    let error = prepare_now(&home).unwrap_err();
+    fs::set_permissions(clone_of(&home), fs::Permissions::from_mode(0o700)).unwrap();
+
+    if !rustix::process::geteuid().is_root() {
+        let text = error.to_string();
+
+        assert!(!matches!(error, BuildError::NotAFolder(_)), "{text}");
+        assert!(text.contains("aur-clone/octopi-git"), "{text}");
+        assert!(text.contains("ermission denied"), "{text}");
+    }
+}
+
 #[test]
 fn a_group_writable_cache_is_refused_before_anything_is_made() {
     let (_root, home) = ada_home();

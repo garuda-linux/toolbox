@@ -1,21 +1,21 @@
 //! One JSON object per line: the app writes a [`Request`] and [`Answer`]s to the helper's stdin, the helper writes [`Event`]s to stdout.
 
+mod error;
 mod leftover;
 mod read;
 #[cfg(test)]
 mod tests;
 mod validate;
 
-use std::io;
 use std::sync::Arc;
 
 use serde::de::{DeserializeOwned, Error as _};
 use serde::{Deserialize, Deserializer, Serialize};
 
+pub use self::error::RequestError;
 pub use self::leftover::Leftover;
 pub use self::read::{ProgramAnswer, ReadKind};
-use crate::shown::Shown;
-use crate::{PackageName, Password, RootAction, Step, StepId};
+use crate::{Password, RootAction, Step, StepId};
 
 /// Bumped whenever a message changes shape. App and helper ship together,
 /// so a mismatch means a broken install or a stale helper.
@@ -31,9 +31,6 @@ pub const MAX_LINE_BYTES: usize = 8 << 20;
 
 pub(crate) const MAX_STEPS: usize = 256;
 
-/// Room for a decoder's message about one field, not for the request.
-const MALFORMED_CHARACTERS: usize = 160;
-
 /// Only the end of a longer output is kept, since the newest lines matter most.
 pub const MAX_READ_OUTPUT_BYTES: usize = 2 << 20;
 
@@ -45,8 +42,9 @@ pub enum Mode {
     DryRun,
 }
 
+/// Decoding runs [`Request::validate`].
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
+#[serde(try_from = "RawRequest")]
 pub struct Request {
     pub version: u32,
     pub mode: Mode,
@@ -54,87 +52,24 @@ pub struct Request {
     /// Steps the helper waits before: it reports [`Event::Waiting`] and runs
     /// the step once the app sends [`Answer::Proceed`] for that step. Never
     /// the first step.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[serde(skip_serializing_if = "Vec::is_empty")]
     pub gates: Vec<StepId>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RawRequest {
+    version: u32,
+    mode: Mode,
+    steps: Vec<Step<RootAction>>,
+    #[serde(default)]
+    gates: Vec<StepId>,
 }
 
 #[derive(Deserialize)]
 struct Head {
     version: u32,
 }
-
-/// Two are equal when of one kind with the same values. The decoder's and
-/// the reader's errors have no equality of their own, so any two of those
-/// count as equal.
-#[derive(Clone, Debug, thiserror::Error)]
-pub enum RequestError {
-    /// Quotes the decoder, which may quote the request, so only its start
-    /// goes back to the app and into the log. Shared so the error stays
-    /// `Clone`.
-    #[error(
-        "the request is malformed: {}",
-        Shown::up_to(&.0.to_string(), MALFORMED_CHARACTERS)
-    )]
-    Decode(#[source] Arc<DecodeError>),
-    #[error("the request could not be read: {0}")]
-    Read(#[source] Arc<io::Error>),
-    #[error("no request on stdin")]
-    Empty,
-    #[error("protocol version {got} does not match the helper's {expected}")]
-    VersionMismatch { expected: u32, got: u32 },
-    #[error("the request has no steps")]
-    NoSteps,
-    #[error("the request has more than {max} steps")]
-    TooManySteps { max: usize },
-    #[error("step {0} appears twice")]
-    DuplicateStep(StepId),
-    #[error("the gate names step {0}, which the request does not have")]
-    UnknownGate(StepId),
-    #[error("the gate on step {0} is the first step, which the helper starts for")]
-    GateOnFirstStep(StepId),
-    #[error("step {0} is gated twice")]
-    DuplicateGate(StepId),
-    #[error("the secret for step {0} is missing or misplaced")]
-    MissingSecret(StepId),
-    /// The app refuses this first. A request that still names one did not
-    /// come through the app's guards.
-    #[error("step {step} removes the protected package {package}")]
-    Protected { step: StepId, package: PackageName },
-}
-
-impl PartialEq for RequestError {
-    fn eq(&self, other: &Self) -> bool {
-        match (self, other) {
-            (Self::Decode(_), Self::Decode(_))
-            | (Self::Read(_), Self::Read(_))
-            | (Self::Empty, Self::Empty)
-            | (Self::NoSteps, Self::NoSteps) => true,
-            (
-                Self::VersionMismatch { expected, got },
-                Self::VersionMismatch {
-                    expected: other_expected,
-                    got: other_got,
-                },
-            ) => (expected, got) == (other_expected, other_got),
-            (Self::TooManySteps { max }, Self::TooManySteps { max: other }) => max == other,
-            (Self::DuplicateStep(step), Self::DuplicateStep(other))
-            | (Self::UnknownGate(step), Self::UnknownGate(other))
-            | (Self::GateOnFirstStep(step), Self::GateOnFirstStep(other))
-            | (Self::DuplicateGate(step), Self::DuplicateGate(other))
-            | (Self::MissingSecret(step), Self::MissingSecret(other)) => step == other,
-            (
-                Self::Protected { step, package },
-                Self::Protected {
-                    step: other_step,
-                    package: other_package,
-                },
-            ) => (step, package) == (other_step, other_package),
-            _ => false,
-        }
-    }
-}
-
-impl Eq for RequestError {}
 
 impl Mode {
     /// The mode of a `--dry-run` flag or the self-test's variable.
@@ -177,10 +112,10 @@ impl Request {
             });
         }
 
-        let request: Self = decode(line).map_err(malformed)?;
+        // Through the raw form, so a broken rule stays its own error.
+        let raw: RawRequest = decode(line).map_err(malformed)?;
 
-        request.validate()?;
-        Ok(request)
+        Self::try_from(raw)
     }
 
     /// A dry run needs none: nothing runs.

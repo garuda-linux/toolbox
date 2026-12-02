@@ -77,13 +77,19 @@ pub enum StageError {
     /// way it does not know whose home to read.
     #[error("the helper does not know who asked, so it reads no built package")]
     NoCaller,
-    #[error(transparent)]
-    Io(#[from] io::Error),
+    #[error("{name}: {error}")]
+    At { name: String, error: io::Error },
 }
 
-impl From<Errno> for StageError {
-    fn from(error: Errno) -> Self {
-        Self::Io(error.into())
+impl StageError {
+    fn at<E>(name: &str) -> impl FnOnce(E) -> Self
+    where
+        E: Into<io::Error>,
+    {
+        move |error| Self::At {
+            name: name.to_owned(),
+            error: error.into(),
+        }
     }
 }
 
@@ -145,13 +151,14 @@ pub fn install(
 /// The store is root's alone: whoever can open a folder can lock it, and a
 /// lock held by any user would keep every install out.
 fn hold_store(root: &Path) -> Result<OwnedFd, StageError> {
-    let store = secure::create_dirs(root, Path::new(AUR_STORE))?;
-    rustix::fs::fchmod(&store, Mode::RWXU)?;
+    let shown = format!("/{AUR_STORE}");
+    let store = secure::create_dirs(root, Path::new(AUR_STORE)).map_err(StageError::at(&shown))?;
+    rustix::fs::fchmod(&store, Mode::RWXU).map_err(StageError::at(&shown))?;
 
     match rustix::fs::flock(&store, FlockOperation::NonBlockingLockExclusive) {
         Ok(()) => Ok(store),
         Err(Errno::WOULDBLOCK) => Err(StageError::Busy),
-        Err(error) => Err(error.into()),
+        Err(error) => Err(StageError::at(&shown)(error)),
     }
 }
 
@@ -170,7 +177,7 @@ pub fn stage(
     packages: &TargetList<PackageName>,
 ) -> Result<Vec<PathBuf>, StageError> {
     let built = built_folder(root, uid, home, run)?;
-    let files = secure::regular_files(&built)?;
+    let files = secure::regular_files(&built).map_err(StageError::at(run.as_str()))?;
 
     // Every file is opened and checked before the first copy is made, so a
     // refusal leaves nothing in root's store.
@@ -184,13 +191,15 @@ pub fn stage(
 
     empty_store(root)?;
     let relative = Path::new(AUR_STORE).join(run.as_str());
-    let store = secure::create_dirs(root, &relative)?;
+    let shown = Path::new("/").join(&relative);
+    let store = secure::create_dirs(root, &relative)
+        .map_err(StageError::at(&shown.display().to_string()))?;
 
     chosen
         .into_iter()
         .map(|(name, source)| {
             copy(source, &store, name)?;
-            Ok(Path::new("/").join(&relative).join(name))
+            Ok(shown.join(name))
         })
         .collect()
 }
@@ -205,7 +214,10 @@ fn unstage(root: &Path, run: &BuildRun) -> Result<(), StageError> {
         return Ok(());
     };
 
-    let name = CString::new(run.as_str()).map_err(io::Error::other)?;
+    let name = CString::new(run.as_str())
+        .map_err(io::Error::other)
+        .map_err(StageError::at(run.as_str()))?;
+
     remove_run_folder(&store, &name)
 }
 
@@ -221,18 +233,18 @@ fn empty_store(root: &Path) -> Result<(), StageError> {
         return Ok(());
     };
 
-    for name in entries(&store)? {
+    for name in entries(&store).map_err(StageError::at(&format!("/{AUR_STORE}")))? {
         remove_run_folder(&store, &name)?;
     }
 
     Ok(())
 }
 
-fn open_store(root: &Path) -> io::Result<Option<OwnedFd>> {
+fn open_store(root: &Path) -> Result<Option<OwnedFd>, StageError> {
     match secure::open_dir(root, Path::new(AUR_STORE)) {
         Ok(store) => Ok(Some(store)),
         Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
-        Err(error) => Err(error),
+        Err(error) => Err(StageError::at(&format!("/{AUR_STORE}"))(error)),
     }
 }
 
@@ -253,18 +265,23 @@ pub fn entries(dir: &OwnedFd) -> io::Result<Vec<CString>> {
 }
 
 fn remove_run_folder(store: &OwnedFd, name: &CStr) -> Result<(), StageError> {
+    let shown = name.to_string_lossy();
+
     match rustix::fs::statat(store, name, AtFlags::SYMLINK_NOFOLLOW) {
         Ok(stat) if FileType::from_raw_mode(stat.st_mode) == FileType::Directory => {}
-        Ok(_) => return Err(StageError::NoRunFolder(name.to_string_lossy().into_owned())),
+        Ok(_) => return Err(StageError::NoRunFolder(shown.into_owned())),
         Err(Errno::NOENT) => return Ok(()),
-        Err(error) => return Err(error.into()),
+        Err(error) => return Err(StageError::at(&shown)(error)),
     }
 
-    let folder = rustix::fs::openat(store, name, DIR_FLAGS, Mode::empty())?;
-    let files = entries(&folder)?;
+    let folder = rustix::fs::openat(store, name, DIR_FLAGS, Mode::empty())
+        .map_err(StageError::at(&shown))?;
+
+    let files = entries(&folder).map_err(StageError::at(&shown))?;
 
     for file in &files {
-        let stat = rustix::fs::statat(&folder, file, AtFlags::SYMLINK_NOFOLLOW)?;
+        let stat = rustix::fs::statat(&folder, file, AtFlags::SYMLINK_NOFOLLOW)
+            .map_err(StageError::at(&file.to_string_lossy()))?;
 
         if FileType::from_raw_mode(stat.st_mode) != FileType::RegularFile {
             return Err(StageError::NotRegular(file.to_string_lossy().into_owned()));
@@ -272,11 +289,12 @@ fn remove_run_folder(store: &OwnedFd, name: &CStr) -> Result<(), StageError> {
     }
 
     for file in &files {
-        rustix::fs::unlinkat(&folder, file, AtFlags::empty())?;
+        rustix::fs::unlinkat(&folder, file, AtFlags::empty())
+            .map_err(StageError::at(&file.to_string_lossy()))?;
     }
 
-    rustix::fs::unlinkat(store, name, AtFlags::REMOVEDIR)?;
-    rustix::fs::fsync(store)?;
+    rustix::fs::unlinkat(store, name, AtFlags::REMOVEDIR).map_err(StageError::at(&shown))?;
+    rustix::fs::fsync(store).map_err(StageError::at(&shown))?;
     Ok(())
 }
 
@@ -292,7 +310,9 @@ fn built_folder(root: &Path, uid: u32, home: &Path, run: &BuildRun) -> Result<Ow
 }
 
 fn open_part(folder: &OwnedFd, part: &str, uid: u32) -> Result<OwnedFd, StageError> {
-    let next = rustix::fs::openat(folder, part, DIR_FLAGS, Mode::empty())?;
+    let next =
+        rustix::fs::openat(folder, part, DIR_FLAGS, Mode::empty()).map_err(StageError::at(part))?;
+
     owned_and_closed(&next, uid, part)?;
 
     Ok(next)
@@ -316,8 +336,12 @@ fn only_file<'files>(
 /// The package file `name`, opened once: the checks and the copy read the
 /// same file, whatever the name points at later.
 fn checked(built: &OwnedFd, name: &str, uid: u32) -> Result<OwnedFd, StageError> {
-    let source = rustix::fs::openat(built, name, PACKAGE_READ, Mode::empty())?;
-    if FileType::from_raw_mode(rustix::fs::fstat(&source)?.st_mode) != FileType::RegularFile {
+    let source = rustix::fs::openat(built, name, PACKAGE_READ, Mode::empty())
+        .map_err(StageError::at(name))?;
+
+    let stat = rustix::fs::fstat(&source).map_err(StageError::at(name))?;
+
+    if FileType::from_raw_mode(stat.st_mode) != FileType::RegularFile {
         return Err(StageError::NotRegular(name.to_owned()));
     }
 
@@ -326,11 +350,13 @@ fn checked(built: &OwnedFd, name: &str, uid: u32) -> Result<OwnedFd, StageError>
 }
 
 fn copy(source: OwnedFd, store: &OwnedFd, name: &str) -> Result<(), StageError> {
-    let target = rustix::fs::openat(store, name, CREATE_FLAGS, PACKAGE_MODE)?;
-    rustix::fs::fchmod(&target, PACKAGE_MODE)?;
+    let target = rustix::fs::openat(store, name, CREATE_FLAGS, PACKAGE_MODE)
+        .map_err(StageError::at(name))?;
+
+    rustix::fs::fchmod(&target, PACKAGE_MODE).map_err(StageError::at(name))?;
 
     let mut target = File::from(target);
-    io::copy(&mut File::from(source), &mut target)?;
-    target.sync_all()?;
+    io::copy(&mut File::from(source), &mut target).map_err(StageError::at(name))?;
+    target.sync_all().map_err(StageError::at(name))?;
     Ok(())
 }

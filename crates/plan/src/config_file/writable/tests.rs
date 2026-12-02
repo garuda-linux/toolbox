@@ -3,7 +3,7 @@ use serde_json::json;
 use super::{
     READABLE_CONFIG_FILES, READABLE_CONFIG_FOLDERS, WRITABLE_CONFIG_FILES, WRITABLE_CONFIG_FOLDERS,
 };
-use crate::{ConfigFilePath, ConfigText, ConfigWrite, Fingerprint};
+use crate::{ConfigFilePath, ConfigText, ConfigWrite, Fingerprint, WritableConfigPath};
 
 fn path(text: &str) -> ConfigFilePath {
     ConfigFilePath::new(text).unwrap()
@@ -11,6 +11,7 @@ fn path(text: &str) -> ConfigFilePath {
 
 fn assert_never_written(text: &str) {
     assert!(!path(text).is_writable(), "{text}");
+    WritableConfigPath::try_from(path(text)).unwrap_err();
 
     let error = serde_json::from_value::<ConfigWrite>(wire(text))
         .unwrap_err()
@@ -62,7 +63,11 @@ fn catalog_files_and_the_files_of_catalog_folders_are_written() {
 
         let write = serde_json::from_value::<ConfigWrite>(wire(text)).unwrap();
 
-        assert_eq!(write.path, path(text));
+        assert_eq!(write.path(), &path(text));
+        assert_eq!(
+            WritableConfigPath::try_from(path(text)).unwrap().path(),
+            &path(text)
+        );
     }
 }
 

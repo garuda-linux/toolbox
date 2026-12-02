@@ -45,6 +45,7 @@ toolbox-pty = { workspace = true, features = ["testing"] }
 toolbox-state = { workspace = true, features = ["testing"] }
 toolbox-system = { workspace = true, features = ["testing"] }
 tempfile.workspace = true
+toolbox-exec.workspace = true
 
 [lints]
 workspace = true

@@ -37,8 +37,21 @@ pub(super) fn bind(
     window: WaylandWindowHandle,
     service: &str,
 ) -> Result<bool, Error> {
-    let connection = connect(display);
-    let surface = surface(&connection, window)?;
+    #[expect(
+        unsafe_code,
+        reason = "winit hands its display over as a libwayland pointer"
+    )]
+    // SAFETY: `start` borrows the window during this call, so the display
+    // stays live. An error drops the connection here, success forgets it, so
+    // the leaked backend is never reached after the return.
+    let connection = unsafe { connect(display) };
+    #[expect(
+        unsafe_code,
+        reason = "winit hands its surface over as a libwayland pointer"
+    )]
+    // SAFETY: the surface is the borrowed window's, on the same display, and
+    // is used only during this call.
+    let surface = unsafe { surface(&connection, window) }?;
     let (globals, mut queue) = registry_queue_init::<Events>(&connection)?;
     let handle = queue.handle();
     let manager: OrgKdeKwinAppmenuManager = match globals.bind(&handle, 1..=2, ()) {

@@ -47,14 +47,20 @@ pub struct Fingerprint {
     hash: u64,
 }
 
+/// A [`ConfigFilePath`] that passed [`ConfigFilePath::is_writable`], so
+/// an edit learns before it starts that the helper refuses the file.
+#[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize)]
+#[serde(transparent)]
+pub struct WritableConfigPath(ConfigFilePath);
+
 /// Decoding refuses a path that is not [`ConfigFilePath::is_writable`], so no
 /// request reaches the helper's write with another file.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(try_from = "RawConfigWrite")]
 pub struct ConfigWrite {
-    pub path: ConfigFilePath,
-    pub content: ConfigText,
-    pub original: Fingerprint,
+    path: WritableConfigPath,
+    content: ConfigText,
+    original: Fingerprint,
 }
 
 #[derive(Deserialize)]
@@ -69,23 +75,53 @@ struct RawConfigWrite {
 #[error("`{}` is never written as a config file", Shown::new(.0.as_str()))]
 pub struct NotWritable(ConfigFilePath);
 
+impl TryFrom<ConfigFilePath> for WritableConfigPath {
+    type Error = NotWritable;
+
+    fn try_from(path: ConfigFilePath) -> Result<Self, Self::Error> {
+        if path.is_writable() {
+            Ok(Self(path))
+        } else {
+            Err(NotWritable(path))
+        }
+    }
+}
+
+impl WritableConfigPath {
+    pub const fn path(&self) -> &ConfigFilePath {
+        &self.0
+    }
+}
+
 impl TryFrom<RawConfigWrite> for ConfigWrite {
     type Error = NotWritable;
 
     fn try_from(raw: RawConfigWrite) -> Result<Self, Self::Error> {
-        if !raw.path.is_writable() {
-            return Err(NotWritable(raw.path));
-        }
-
-        Ok(Self {
-            path: raw.path,
-            content: raw.content,
-            original: raw.original,
-        })
+        Ok(Self::new(raw.path.try_into()?, raw.content, raw.original))
     }
 }
 
 impl ConfigWrite {
+    pub const fn new(path: WritableConfigPath, content: ConfigText, original: Fingerprint) -> Self {
+        Self {
+            path,
+            content,
+            original,
+        }
+    }
+
+    pub const fn path(&self) -> &ConfigFilePath {
+        self.path.path()
+    }
+
+    pub const fn content(&self) -> &ConfigText {
+        &self.content
+    }
+
+    pub const fn original(&self) -> Fingerprint {
+        self.original
+    }
+
     pub fn invocation(&self) -> Invocation {
         Invocation::Builtin(Builtin::WriteConfigFile(self.clone()))
     }
@@ -94,9 +130,9 @@ impl ConfigWrite {
     pub fn command(&self) -> String {
         format!(
             "write {} ({} bytes), the old one kept as /{}",
-            self.path,
+            self.path(),
             self.content.as_str().len(),
-            self.path.backup()
+            self.path().backup()
         )
     }
 }

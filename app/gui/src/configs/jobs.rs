@@ -3,6 +3,8 @@
 //! editor left. Every result wakes the frame.
 
 mod problems;
+#[cfg(test)]
+mod tests;
 
 use core::sync::atomic::{AtomicBool, Ordering};
 use std::fmt;
@@ -15,7 +17,10 @@ use toolbox_core::features::configs::session::{
 };
 use toolbox_core::features::configs::viewing::Viewed;
 use toolbox_core::features::configs::{Listing, Target, choose_editor};
-use toolbox_plan::{ConfigFilePath, ConfigText, EditCopy, Editor, FetchRefusal, InvalidConfigText};
+use toolbox_plan::{
+    ConfigFilePath, ConfigText, EditCopy, Editor, FetchRefusal, InvalidConfigText,
+    WritableConfigPath,
+};
 use toolbox_services::configs::specs;
 use toolbox_system::{ConfigFileSource, EditFolder, Editing};
 use toolbox_text::OutsideText;
@@ -145,7 +150,7 @@ impl Jobs {
 
     pub(super) fn fetch(&self, file: EditedFile) {
         let name = match &file {
-            EditedFile::Root(path) => Target::Root(path.clone()),
+            EditedFile::Root(path) => Target::Root(path.path().clone()),
             EditedFile::Home(path) => Target::Home(path.clone()),
         }
         .file_name()
@@ -202,8 +207,10 @@ impl Jobs {
     }
 
     /// Empties the folder of copies on this thread, for the end of the
-    /// app, when no blocking thread may get its turn anymore.
+    /// app, when no blocking thread may get its turn anymore. A read still
+    /// running is cancelled first, so it makes no copy after them.
     pub(super) fn clear_copies(&self) {
+        self.tools.cancel.store(true, Ordering::Relaxed);
         self.tools.clear();
     }
 
@@ -246,11 +253,15 @@ impl Tools {
     /// for a password.
     ///
     /// The read happens before the turn, since it may wait on a password
-    /// dialog.
+    /// dialog. A failed read still waits, as the next turn follows this
+    /// one's end.
     fn fetch(&self, file: &EditedFile, name: &str, mut turn: Turn) -> Result<Fetched, Problem> {
-        let editor = self.editor()?;
-        let (target, original) = self.read_edited(file)?;
+        let read = self
+            .editor()
+            .and_then(|editor| Ok((editor, self.read_edited(file)?)));
+
         turn.wait();
+        let (editor, (target, original)) = read?;
         let copy = self
             .copies
             .create(name, &original)
@@ -274,9 +285,13 @@ impl Tools {
     /// again. A file of the user is read as the user and keeps its path.
     fn read_edited(&self, file: &EditedFile) -> Result<(EditedFile, ConfigText), Problem> {
         match file {
-            EditedFile::Root(path) => self
-                .read(path)
-                .map(|(path, content)| (EditedFile::Root(path), content)),
+            EditedFile::Root(path) => {
+                let (real, content) = self.read(path.path())?;
+                let real = WritableConfigPath::try_from(real)
+                    .map_err(|_read_only| Problem::new(ProblemCode::NotWritable, ""))?;
+
+                Ok((EditedFile::Root(real), content))
+            }
             EditedFile::Home(path) => {
                 let real = self
                     .source

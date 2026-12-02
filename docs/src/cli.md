@@ -606,9 +606,11 @@ code or `system`), `start-at-login`, `update-check` (minutes or `never`),
 `catppuccin-latte`, or `system` for the desktop's colours).
 `settings get <setting>` prints one value, with `--json` as the object
 `settings list --json` holds for it, such as
-`{"schema": 1, "id": "language", "value": "system"}`. The window and the command line share one settings file. The window takes a change
-made here at its next start. Close a running window first, because a change made
-in its Settings page writes its own values over the file. Theme and motion are
+`{"schema": 1, "id": "language", "value": "system"}`. `settings set` changes its one
+setting and keeps the rest of the file. It refuses a file it cannot
+understand, which stays as it is. The window and the command line share one settings file. A change in the
+window's Settings page writes its one setting too, so a change made here stays.
+A running window shows a change made here at its next start. Theme and motion are
 kept with the window and only changed there.
 
 ## Output options

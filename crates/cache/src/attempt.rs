@@ -33,3 +33,11 @@ pub fn next_attempt(last: i64, every: Duration) -> i64 {
     let period = i64::try_from(every.as_secs()).unwrap_or(i64::MAX);
     last.saturating_add(period)
 }
+
+/// `seconds` since the epoch as a date and a time in UTC, for a message.
+pub fn moment(seconds: i64) -> String {
+    jiff::Timestamp::from_second(seconds).map_or_else(
+        |_out_of_range| seconds.to_string(),
+        |time| time.strftime("%Y-%m-%d %H:%M").to_string(),
+    )
+}

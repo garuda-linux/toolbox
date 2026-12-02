@@ -12,5 +12,5 @@ pub use refresh::{
 };
 pub use settings::{
     Colours, Diagnostics, General, InvalidLanguage, Language, Loaded, LogLevel, Packages, Services,
-    Settings, SettingsError,
+    SettingChange, Settings, SettingsError,
 };

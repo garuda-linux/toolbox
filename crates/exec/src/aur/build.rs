@@ -35,6 +35,8 @@ pub enum BuildError {
     NoClone(String),
     #[error("{0} is a link or no folder, and links are not followed")]
     NotAFolder(String),
+    #[error("{clone}: {error}")]
+    Unopened { clone: String, error: io::Error },
     #[error(transparent)]
     Route(#[from] RouteProblem),
     #[error("{base}: {reason}")]
@@ -69,7 +71,20 @@ pub fn prepare(
         Err(error) if error.kind() == io::ErrorKind::NotFound => {
             return Err(BuildError::NoClone(shown));
         }
-        Err(_) => return Err(BuildError::NotAFolder(shown)),
+        Err(error)
+            if matches!(
+                Errno::from_io_error(&error),
+                Some(Errno::LOOP | Errno::NOTDIR)
+            ) =>
+        {
+            return Err(BuildError::NotAFolder(shown));
+        }
+        Err(error) => {
+            return Err(BuildError::Unopened {
+                clone: shown,
+                error,
+            });
+        }
     }
 
     route_from_home(home, rustix::process::geteuid().as_raw())?;

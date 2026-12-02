@@ -1,7 +1,9 @@
+use std::io::Write as _;
+
 use clap::Parser as _;
 use toolbox_cli::Cli;
 
-use super::{argv, chosen, defaults, pages, text};
+use super::{Paged, argv, chosen, defaults, pages, text};
 
 fn command(args: &[&str]) -> toolbox_cli::args::Command {
     Cli::try_parse_from(core::iter::once("garuda-toolbox").chain(args.iter().copied()))
@@ -123,4 +125,18 @@ fn a_set_less_or_lv_stays_as_it_is() {
     assert_eq!(defaults(Some(own), None), [("LV", "-c")]);
     assert_eq!(defaults(None, Some(own)), [("LESS", "FRX")]);
     assert_eq!(defaults(Some(std::ffi::OsStr::new("")), Some(own)), []);
+}
+
+/// A slow read before the first line keeps the default Ctrl+C, which the
+/// pager takes over once it runs.
+#[test]
+fn the_pager_starts_at_the_first_write_not_before() {
+    let runtime = tokio::runtime::Runtime::new().unwrap();
+    let mut paged = Paged::new(words(&["true"]), &runtime);
+
+    assert!(paged.started.is_none());
+    paged.write_all(b"one line\n").unwrap();
+    assert!(paged.started.is_some());
+
+    paged.wait();
 }

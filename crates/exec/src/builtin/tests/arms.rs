@@ -5,6 +5,7 @@ use std::fs;
 use toolbox_plan::{
     ConfigFilePath, ConfigText, ConfigWrite, DefaultEntry, Fingerprint, GroupName, GrubSetting,
     GrubSettings, GrubTimeout, HomeDirectory, HomePath, KernelModule, UserConfigEdit, UserName,
+    WritableConfigPath,
 };
 
 use super::*;
@@ -151,11 +152,11 @@ fn writing_a_config_file_is_one_step() {
     let root = tempfile::tempdir().unwrap();
     fs::create_dir_all(root.path().join("etc")).unwrap();
     fs::write(root.path().join("etc/hosts"), old).unwrap();
-    let builtin = Builtin::WriteConfigFile(ConfigWrite {
-        path: ConfigFilePath::new("/etc/hosts").unwrap(),
-        content: ConfigText::new(new).unwrap(),
-        original: Fingerprint::of(old.as_bytes()),
-    });
+    let builtin = Builtin::WriteConfigFile(ConfigWrite::new(
+        WritableConfigPath::try_from(ConfigFilePath::new("/etc/hosts").unwrap()).unwrap(),
+        ConfigText::new(new).unwrap(),
+        Fingerprint::of(old.as_bytes()),
+    ));
 
     assert_eq!(outcome_of(root.path(), &builtin), Outcome::Succeeded);
     assert_eq!(

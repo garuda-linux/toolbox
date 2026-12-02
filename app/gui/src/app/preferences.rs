@@ -3,7 +3,7 @@ use std::sync::Arc;
 use egui::{Context, Theme};
 use fluent_templates::LanguageIdentifier;
 use toolbox_catalog::SchemeMode;
-use toolbox_config::Settings;
+use toolbox_config::{SettingChange, Settings};
 use toolbox_gui_kit::{Palette, theme};
 use toolbox_plan::UnitScope;
 
@@ -24,9 +24,10 @@ pub struct PreferencesSetup {
 }
 
 impl PreferencesSetup {
-    fn save(&self) {
+    fn change(&mut self, change: SettingChange) {
+        change.apply(&mut self.settings);
         if let Some(store) = &self.store {
-            store.save(self.settings.clone());
+            store.save(change);
         }
     }
 }
@@ -60,8 +61,7 @@ impl App {
         let prefs = &mut self.prefs.setup;
         match command {
             SettingsCommand::Language(code) => {
-                prefs.settings.general.language = code;
-                prefs.save();
+                prefs.change(SettingChange::Language(code));
                 self.apply_language(ctx);
             }
             SettingsCommand::Theme(choice) => {
@@ -69,13 +69,10 @@ impl App {
                 self.apply_choices(ctx);
             }
             SettingsCommand::Scheme(mode, id) => {
-                let colours = &mut prefs.settings.colours;
-                match mode {
-                    SchemeMode::Dark => colours.dark_scheme = id,
-                    SchemeMode::Light => colours.light_scheme = id,
-                }
-
-                prefs.save();
+                prefs.change(match mode {
+                    SchemeMode::Dark => SettingChange::DarkScheme(id),
+                    SchemeMode::Light => SettingChange::LightScheme(id),
+                });
                 self.apply_palettes(ctx);
             }
             SettingsCommand::Motion(choice) => {
@@ -89,31 +86,21 @@ impl App {
                 }
             }
             SettingsCommand::Refresh(interval) => {
-                prefs.settings.status.set(interval);
-                prefs.save();
+                prefs.change(SettingChange::Refresh(interval));
                 self.services.home.status_every(interval.period());
             }
             SettingsCommand::UserUnits(user) => {
-                prefs.settings.services.show_user_units = user;
-                prefs.save();
+                prefs.change(SettingChange::UserUnits(user));
                 self.pages.open_services_on(UnitScope::from_user(user));
             }
-            SettingsCommand::CopyReports(on) => {
-                prefs.settings.diagnostics.copy_to_clipboard = on;
-                prefs.save();
-            }
-            SettingsCommand::Aur(on) => {
-                prefs.settings.packages.show_aur = on;
-                prefs.save();
-            }
+            SettingsCommand::CopyReports(on) => prefs.change(SettingChange::CopyReports(on)),
+            SettingsCommand::Aur(on) => prefs.change(SettingChange::Aur(on)),
             SettingsCommand::BlurDesktop(on) => {
-                prefs.settings.window.blur_desktop = on;
-                prefs.save();
+                prefs.change(SettingChange::BlurDesktop(on));
                 theme::set_translucent(ctx, on && prefs.desktop_blur);
             }
             SettingsCommand::LogLevel(level) => {
-                prefs.settings.general.log_level = level;
-                prefs.save();
+                prefs.change(SettingChange::LogLevel(level));
                 toolbox_log::subscriber::set_level(level.into());
             }
         }

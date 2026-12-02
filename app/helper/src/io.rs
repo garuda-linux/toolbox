@@ -11,7 +11,7 @@ use toolbox_exec::EventSink;
 use toolbox_plan::protocol::{
     Answer, Event, MAX_LINE_BYTES, Request, RequestError, decode, encode,
 };
-use toolbox_plan::{MAX_PASSWORD_BYTES, parse_secret_line};
+use toolbox_plan::{InvalidSecretLine, MAX_PASSWORD_BYTES, parse_secret_line};
 use zeroize::Zeroize as _;
 
 /// Room for `secret <step> ` and the newline around a password.
@@ -63,7 +63,8 @@ where
 /// # Errors
 ///
 /// [`RequestError::MissingSecret`] naming the step whose line is missing,
-/// malformed or meant for another step. The line itself is never quoted.
+/// malformed or meant for another step, [`RequestError::InvalidSecret`]
+/// when its secret breaks a rule. The line itself is never quoted.
 pub fn read_secrets<R>(input: &mut R, request: &mut Request) -> Result<(), RequestError>
 where
     R: BufRead,
@@ -71,7 +72,10 @@ where
     for step in request.secret_steps() {
         let missing = RequestError::MissingSecret(step);
         let line = read_secret_line(input).ok_or_else(|| missing.clone())?;
-        let (named, secret) = parse_secret_line(line).map_err(|_malformed| missing.clone())?;
+        let (named, secret) = parse_secret_line(line).map_err(|error| match error {
+            InvalidSecretLine::Malformed => missing.clone(),
+            InvalidSecretLine::Password(why) => RequestError::InvalidSecret { step, why },
+        })?;
 
         if named != step {
             return Err(missing);

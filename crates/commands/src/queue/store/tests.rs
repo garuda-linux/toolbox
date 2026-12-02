@@ -111,5 +111,8 @@ fn a_folder_that_is_a_file_fails_the_edit_with_its_error() {
         .edit(&QueueEdit::between(&ChangeSet::default(), &firefox()))
         .unwrap_err();
 
-    assert!(matches!(problem, Problem::File(_)), "{problem:?}");
+    assert!(
+        matches!(&problem, Problem::File { path, error: _ } if *path == folder.path().join("state/changes.json.lock")),
+        "{problem:?}"
+    );
 }

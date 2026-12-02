@@ -2,8 +2,24 @@
 
 use std::collections::HashSet;
 
-use super::{MAX_STEPS, PROTOCOL_VERSION, Request, RequestError};
+use super::{MAX_STEPS, PROTOCOL_VERSION, RawRequest, Request, RequestError};
 use crate::{RootAction, Step, protection};
+
+impl TryFrom<RawRequest> for Request {
+    type Error = RequestError;
+
+    fn try_from(raw: RawRequest) -> Result<Self, Self::Error> {
+        let request = Self {
+            version: raw.version,
+            mode: raw.mode,
+            steps: raw.steps,
+            gates: raw.gates,
+        };
+
+        request.validate()?;
+        Ok(request)
+    }
+}
 
 impl Request {
     /// # Errors

@@ -7,7 +7,7 @@ use std::collections::BTreeSet;
 use toolbox_catalog::ConfigFileCatalog;
 use toolbox_plan::{
     ConfigFilePath, ConfigText, ConfigWrite, EditCopy, Editor, EntryId, FetchRefusal, HomePath,
-    HomeWrite, PlannedAction, RootAction, UserAction,
+    HomeWrite, PlannedAction, RootAction, UserAction, WritableConfigPath,
 };
 
 use super::session::EditWrite;
@@ -322,11 +322,11 @@ fn the_plans_are_one_user_step_and_one_root_step() {
     );
 
     let text = ConfigText::new("a\n").unwrap();
-    let write = ConfigWrite {
-        path: ConfigFilePath::new("/etc/default/grub").unwrap(),
-        original: text.fingerprint(),
-        content: text,
-    };
+    let write = ConfigWrite::new(
+        WritableConfigPath::try_from(ConfigFilePath::new("/etc/default/grub").unwrap()).unwrap(),
+        text.clone(),
+        text.fingerprint(),
+    );
 
     assert_eq!(
         write_plan(EditWrite::Root(write.clone()))

@@ -7,31 +7,33 @@ use wayland_client::protocol::wl_surface::WlSurface;
 use wayland_client::{Connection, Proxy as _};
 
 /// The connection on winit's display. Requests on it go out on winit's
-/// socket. The caller drops it while it still borrows the window, or
-/// forgets it.
-pub fn connect(display: WaylandDisplayHandle) -> Connection {
-    #[expect(
-        unsafe_code,
-        reason = "winit hands its display over as a libwayland pointer"
-    )]
-    // SAFETY: the display comes from a window the caller borrows while it
-    // uses the connection. Nothing here closes it, and a caller that keeps
-    // the connection longer forgets it, so the backend never drops late.
+/// socket.
+///
+/// # Safety
+///
+/// `display` points to a live `wl_display`, and stays live as long as the
+/// connection or a clone of it is reached. Nothing here closes it.
+#[expect(unsafe_code, reason = "the display is a libwayland pointer")]
+pub unsafe fn connect(display: WaylandDisplayHandle) -> Connection {
+    #[expect(unsafe_code, reason = "the contract is the caller's")]
+    // SAFETY: the caller keeps the display live while the backend is used.
     let backend = unsafe { Backend::from_foreign_display(display.display.as_ptr().cast()) };
     Connection::from_backend(backend)
 }
 
 /// The window's surface on `connection`, by the id winit made it with.
-pub fn surface(
+///
+/// # Safety
+///
+/// `window` points to a live `wl_surface` of the display `connection` is
+/// on, and stays live as long as the surface is used.
+#[expect(unsafe_code, reason = "the surface is a libwayland pointer")]
+pub unsafe fn surface(
     connection: &Connection,
     window: WaylandWindowHandle,
 ) -> Result<WlSurface, InvalidId> {
-    #[expect(
-        unsafe_code,
-        reason = "winit hands its surface over as a libwayland pointer"
-    )]
-    // SAFETY: the surface comes from the same borrowed window handle as the
-    // display, and is only used while the caller borrows it.
+    #[expect(unsafe_code, reason = "the contract is the caller's")]
+    // SAFETY: the caller keeps the surface live while it is used.
     let id = unsafe { ObjectId::from_ptr(WlSurface::interface(), window.surface.as_ptr().cast()) };
     WlSurface::from_id(connection, id?)
 }

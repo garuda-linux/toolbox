@@ -71,8 +71,21 @@ impl Dispatch<ExtBackgroundEffectManagerV1, ()> for Probe {
 /// Asks the compositor for the path it offers, and applies it to `window`'s
 /// surface.
 pub fn apply(display: WaylandDisplayHandle, window: WaylandWindowHandle) -> Result<Path, Error> {
-    let connection = connect(display);
-    let surface = surface(&connection, window)?;
+    #[expect(
+        unsafe_code,
+        reason = "winit hands its display over as a libwayland pointer"
+    )]
+    // SAFETY: `install` borrows the window during this call, so the display
+    // stays live. An error drops the connection here, success forgets it, so
+    // the leaked backend is never reached after the return.
+    let connection = unsafe { connect(display) };
+    #[expect(
+        unsafe_code,
+        reason = "winit hands its surface over as a libwayland pointer"
+    )]
+    // SAFETY: the surface is the borrowed window's, on the same display, and
+    // is used only during this call.
+    let surface = unsafe { surface(&connection, window) }?;
     let (globals, mut queue) = registry_queue_init::<Probe>(&connection)?;
     let handle = queue.handle();
     let mut probe = Probe::default();
