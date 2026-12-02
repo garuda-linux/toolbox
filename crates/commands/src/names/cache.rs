@@ -7,7 +7,7 @@ mod tests;
 use std::path::{Path, PathBuf};
 
 use toolbox_cli::complete::Names;
-use toolbox_fs::{Permissions, Replace};
+use toolbox_fs::{Mode, Permissions, Replace};
 
 /// The format's version. An older file is ignored, not read.
 const VERSION: &str = "1";
@@ -96,7 +96,7 @@ pub fn write(dir: &Path, names: Names, now: u64, found: &[String]) {
     }
 
     let path = dir.join(file(names));
-    let private = Replace::new(Permissions::Exactly(0o600));
+    let private = Replace::new(Permissions::Exactly(Mode::RUSR.union(Mode::WUSR)));
 
     if let Err(error) = toolbox_fs::replace(&path, text.as_bytes(), &private) {
         tracing::debug!("cannot keep the names in {}: {error}", path.display());

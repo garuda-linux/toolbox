@@ -48,6 +48,14 @@ pub enum LoaderRefusal {
     NotUefi,
 }
 
+/// Whether a repair mounts efivarfs. It is only needed where the firmware
+/// gets a boot entry.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum EfiVariables {
+    Mount,
+    Skip,
+}
+
 pub(super) fn repair_boot(
     system: &InstalledSystem,
     work: &RepairWork,
@@ -119,7 +127,7 @@ fn grub_steps(system: &InstalledSystem, work: &RepairWork) -> Vec<Invocation> {
     match work {
         RepairWork::RegenerateConfig { esp: _ } => {}
         RepairWork::InstallUefi { esp, id } => {
-            steps.extend(esp_mounts(esp, EspPlace::BootEfi, true));
+            steps.extend(esp_mounts(esp, EspPlace::BootEfi, EfiVariables::Mount));
             steps.push(recheck(system, work));
             steps.push(run(inside(Program::GrubInstall).args([
                 format!("--target={EFI_TARGET}"),
@@ -152,14 +160,14 @@ fn sdboot_steps(
 
     match work {
         RepairWork::RegenerateConfig { esp: Some(esp) } => {
-            steps.extend(esp_mounts(esp, place, false));
+            steps.extend(esp_mounts(esp, place, EfiVariables::Skip));
             steps.push(recheck(system, work));
         }
         RepairWork::RegenerateConfig { esp: None } => {
             return Err(LoaderRefusal::NoEspNamed);
         }
         RepairWork::InstallUefi { esp, id: _ } => {
-            steps.extend(esp_mounts(esp, place, true));
+            steps.extend(esp_mounts(esp, place, EfiVariables::Mount));
             steps.push(recheck(system, work));
             steps.push(run(relaxed(inside(Program::Bootctl).args([
                 "install".to_owned(),
@@ -182,11 +190,10 @@ fn sdboot_steps(
     Ok(steps)
 }
 
-/// efivarfs is only needed where the firmware gets a boot entry.
-fn esp_mounts(esp: &PartitionDevice, place: EspPlace, variables: bool) -> Vec<Invocation> {
+fn esp_mounts(esp: &PartitionDevice, place: EspPlace, variables: EfiVariables) -> Vec<Invocation> {
     let mut steps = Vec::new();
 
-    if variables {
+    if variables == EfiVariables::Mount {
         steps.push(run(mount().args([
             "-t",
             "efivarfs",

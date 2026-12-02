@@ -38,7 +38,7 @@ const FETCH_DEADLINE: Duration = Duration::from_secs(300);
 /// The app's side of a review: the Console and its answers. The helper has
 /// none, so it fails a review before this runs.
 pub trait Console {
-    fn home(&self) -> Option<PathBuf>;
+    fn home(&self) -> Option<&Path>;
 
     /// Read by every git run, so a stop ends it like a cancel.
     fn stop(&self) -> Arc<AtomicBool>;
@@ -116,7 +116,7 @@ pub fn run(
     bases: &TargetList<PackageName>,
     sink: &mut dyn EventSink,
 ) -> Outcome {
-    let Some(home) = console.home() else {
+    let Some(home) = console.home().map(Path::to_path_buf) else {
         return failure(
             step,
             sink,

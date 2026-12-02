@@ -64,7 +64,7 @@ fn garuda_update() -> Command {
 }
 
 pub(super) fn remote(action: RemoteAction) -> Command {
-    garuda_update().args(["remote", action.as_str()])
+    garuda_update().args(["remote", action.into_str()])
 }
 
 pub(super) fn upgrade(upgrader: Upgrader) -> Command {

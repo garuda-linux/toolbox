@@ -39,7 +39,7 @@ impl Domain for GarudaUpdateFlags {
     }
 
     fn key(item: &GarudaUpdateFlag) -> String {
-        item.as_str().to_owned()
+        item.into_str().to_owned()
     }
 
     fn summary(item: &GarudaUpdateFlag, wish: &Toggle) -> Summary {
@@ -47,7 +47,7 @@ impl Domain for GarudaUpdateFlags {
             *wish,
             SummaryCode::GarudaUpdateFlagOn,
             SummaryCode::GarudaUpdateFlagOff,
-            item.as_str(),
+            item.into_str(),
         )
     }
 }

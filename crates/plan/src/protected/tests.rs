@@ -42,6 +42,6 @@ fn an_unlisted_package_is_not_kept() {
 
 #[test]
 fn each_reason_names_its_text() {
-    assert_eq!(Protection::PackageManager.as_str(), "package-manager");
-    assert_eq!(Protection::Boot.as_str(), "boot");
+    assert_eq!(Protection::PackageManager.into_str(), "package-manager");
+    assert_eq!(Protection::Boot.into_str(), "boot");
 }

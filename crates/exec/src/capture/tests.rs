@@ -216,9 +216,19 @@ fn a_capture_error_is_an_error_that_keeps_its_cause() {
     let failed = CaptureError::Failed(std::io::Error::other("no pipe"));
 
     assert_eq!(failed.to_string(), "no pipe");
-    assert_eq!(failed.source().unwrap().to_string(), "no pipe");
+    assert_eq!(std::io::Error::from(failed).to_string(), "no pipe");
     assert!(CaptureError::Missing.source().is_none());
     assert_eq!(CaptureError::Cancelled.to_string(), "cancelled");
+
+    let timed_out = std::io::Error::from(CaptureError::TimedOut);
+
+    assert_eq!(timed_out.kind(), std::io::ErrorKind::TimedOut);
+    assert!(matches!(
+        timed_out
+            .get_ref()
+            .and_then(|inner| inner.downcast_ref::<CaptureError>()),
+        Some(CaptureError::TimedOut)
+    ));
 }
 
 #[test]

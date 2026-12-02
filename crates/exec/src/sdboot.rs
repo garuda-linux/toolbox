@@ -6,6 +6,7 @@ use std::io::{self, Read as _, Seek as _, SeekFrom};
 use std::path::{Path, PathBuf};
 
 use rustix::io::Errno;
+use toolbox_plan::VariantArray as _;
 use toolbox_plan::sdboot::{
     ENTRIES_FOLDER, EspPlace, HEADER_BYTES, LOADER_CONF, LoaderEntry, LoaderSettings, MAX_ENTRIES,
     SdBootMenu, UKI_FOLDER, esp_place, sections,
@@ -13,11 +14,11 @@ use toolbox_plan::sdboot::{
 
 const MOUNTINFO: &str = "proc/self/mountinfo";
 
-const MAX_TEXT_BYTES: u64 = 64 << 10;
+const MAX_TEXT_BYTES: usize = 64 << 10;
 
 /// Containers and snap mounts make tables far past 64 KiB, and a cut one
 /// can hide the ESP line.
-const MAX_MOUNTINFO_BYTES: u64 = 1 << 20;
+const MAX_MOUNTINFO_BYTES: usize = 1 << 20;
 
 const MAX_OS_RELEASE_BYTES: u32 = 64 << 10;
 
@@ -90,7 +91,7 @@ pub fn esp(root: &Path) -> io::Result<EspPlace> {
 
     // An automount shows the ESP only once something opens it. The lookup
     // alone mounts it, whatever it answers.
-    for candidate in EspPlace::ALL {
+    for candidate in EspPlace::VARIANTS {
         drop(fs::metadata(root.join(candidate.inside()).join("EFI")));
     }
 
@@ -179,16 +180,9 @@ fn text(path: &Path) -> io::Result<String> {
     text_up_to(path, MAX_TEXT_BYTES)
 }
 
-fn text_up_to(path: &Path, max: u64) -> io::Result<String> {
-    let mut content = Vec::new();
-
-    File::open(path)?
-        .take(max.saturating_add(1))
-        .read_to_end(&mut content)?;
-
-    if u64::try_from(content.len()).is_ok_and(|read| read > max) {
-        return Err(Errno::FBIG.into());
-    }
+fn text_up_to(path: &Path, max: usize) -> io::Result<String> {
+    let content = toolbox_fs::read_capped(File::open(path)?, max)?
+        .ok_or_else(|| io::Error::from(Errno::FBIG))?;
 
     String::from_utf8(content)
         .map_err(|_not_text| io::Error::new(io::ErrorKind::InvalidData, SdBootError::NotText))

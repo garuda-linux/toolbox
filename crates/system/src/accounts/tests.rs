@@ -10,7 +10,7 @@ use crate::ProbeError;
 /// The Lima VM after `guest` and `nopass` were added. The login name of
 /// the VM's own account was replaced with `user`.
 const PASSWD: &str = toolbox_plan::testing::accounts::PASSWD;
-const GROUP: &str = toolbox_exec::testing::accounts::GROUP;
+const GROUP: &str = toolbox_plan::testing::accounts::GROUP;
 /// The same VM before `guest` was added.
 const IMAGE_PASSWD: &str = include_str!("fixtures/image/passwd");
 const SHELLS: &str = toolbox_exec::testing::accounts::SHELLS;

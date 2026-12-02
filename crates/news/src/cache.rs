@@ -11,7 +11,7 @@ use std::sync::Arc;
 
 use parking_lot::Mutex;
 use serde::{Deserialize, Serialize};
-use toolbox_fs::{Permissions, Replace};
+use toolbox_fs::{Mode, Permissions, Replace};
 use toolbox_https::{Attempt, due, next_attempt};
 
 use crate::feed::parse;
@@ -21,7 +21,7 @@ use crate::{
 };
 
 /// Only the user reads the copy, as the rest of the cache folder.
-const PRIVATE: Permissions = Permissions::Exactly(0o600);
+const PRIVATE: Permissions = Permissions::Exactly(Mode::RUSR.union(Mode::WUSR));
 
 /// The posts of one feed in a file of their own, downloaded at most every
 /// [`REFRESH_EVERY`].

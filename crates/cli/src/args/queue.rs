@@ -1,11 +1,9 @@
 //! A queued change is typed as its own command after `queue add`, so every change command, its checks and its help serve the queue too.
 
 use clap::{Args, CommandFactory as _, Subcommand};
+use toolbox_plan::QueueSelector;
 
 use super::{Cli, Command, Confirm, Read};
-
-/// Longer selectors name no queued change.
-const SELECTOR_MAX: usize = 512;
 
 #[derive(Debug, Subcommand)]
 pub enum QueueCommand {
@@ -59,8 +57,7 @@ pub struct QueueAdd {
 pub struct QueueRemove {
     /// The change's number in `queue show`, or its name there, such as a
     /// package or a unit.
-    #[arg(value_parser = selector)]
-    pub change: String,
+    pub change: QueueSelector,
 }
 
 #[derive(Clone, Copy, Debug, Args)]
@@ -86,17 +83,5 @@ impl QueueAdd {
                 "`queue add` wants a change command, such as `toggle on pipewire-support`",
             )
         })
-    }
-}
-
-fn selector(text: &str) -> Result<String, String> {
-    let valid = (1..=SELECTOR_MAX).contains(&text.len()) && !text.chars().any(char::is_control);
-
-    if valid {
-        Ok(text.to_owned())
-    } else {
-        Err(format!(
-            "`{text}` names no queued change: a number or a name, at most {SELECTOR_MAX} bytes"
-        ))
     }
 }

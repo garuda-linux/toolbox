@@ -1,7 +1,7 @@
 use super::{
     ConfigWord, EditError, HomePath, InvalidConfigWord, InvalidHomePath, Rewrite, UserConfigEdit,
 };
-use crate::Toggle;
+use crate::{InvalidPathShape, Toggle};
 
 /// `~/.config/kwinrc` after `kwriteconfig6` set the key in the Lima image.
 const WRITTEN: &[u8] = crate::testing::user_config::KWINRC.as_bytes();
@@ -46,7 +46,10 @@ fn discord() -> UserConfigEdit {
 fn home_paths_stay_below_the_home() {
     assert_eq!(path(".config/kwinrc").as_str(), ".config/kwinrc");
     assert_eq!(path(".config/kwinrc").to_string(), "~/.config/kwinrc");
-    assert_eq!(HomePath::new(""), Err(InvalidHomePath::Empty));
+    assert_eq!(
+        HomePath::new(""),
+        Err(InvalidHomePath::Shape(InvalidPathShape::Empty))
+    );
     assert!(matches!(
         HomePath::new("/etc/passwd"),
         Err(InvalidHomePath::Absolute(_))
@@ -63,7 +66,9 @@ fn home_paths_stay_below_the_home() {
         assert!(
             matches!(
                 HomePath::new(bad),
-                Err(InvalidHomePath::InvalidComponent(_))
+                Err(InvalidHomePath::Shape(InvalidPathShape::InvalidComponent(
+                    _
+                )))
             ),
             "{bad}"
         );
@@ -71,11 +76,13 @@ fn home_paths_stay_below_the_home() {
 
     assert_eq!(
         HomePath::new("a\nb"),
-        Err(InvalidHomePath::InvalidCharacter('\n'))
+        Err(InvalidHomePath::Shape(InvalidPathShape::InvalidCharacter(
+            '\n'
+        )))
     );
     assert!(matches!(
         HomePath::new("a".repeat(2000)),
-        Err(InvalidHomePath::TooLong { max: _ })
+        Err(InvalidHomePath::Shape(InvalidPathShape::TooLong { max: _ }))
     ));
 }
 

@@ -5,8 +5,17 @@ use std::path::Path;
 
 use rustix::fs::{Mode, OFlags};
 
-use super::{Owner, Permissions, Replace, replace, replace_at};
+use super::{Owner, Permissions, Replace, read_capped, replace, replace_at};
 use crate::testing::as_person;
+
+/// Fails the way a disk does, after the bytes before it.
+struct Broken;
+
+impl std::io::Read for Broken {
+    fn read(&mut self, _buf: &mut [u8]) -> std::io::Result<usize> {
+        Err(std::io::Error::other("the disk went away"))
+    }
+}
 
 fn names(dir: &Path) -> Vec<String> {
     let mut names: Vec<String> = fs::read_dir(dir)
@@ -47,7 +56,7 @@ fn a_file_is_replaced_with_exactly_the_given_mode() {
         open(root.path()),
         "list",
         b"new",
-        &Replace::new(Permissions::Exactly(0o644)),
+        &Replace::new(Permissions::Exactly(Mode::from_raw_mode(0o644))),
     )
     .unwrap();
 
@@ -64,7 +73,9 @@ fn the_old_file_becomes_the_backup() {
     fs::write(root.path().join("list"), "old").unwrap();
     fs::write(root.path().join("list.bak"), "older").unwrap();
 
-    let how = Replace::new(Permissions::Exactly(0o644)).with_backup("list.bak");
+    let how =
+        Replace::new(Permissions::Exactly(Mode::from_raw_mode(0o644))).with_backup("list.bak");
+
     let kept = replace_at(open(root.path()), "list", b"new", &how)
         .unwrap()
         .synced()
@@ -82,7 +93,9 @@ fn the_old_file_becomes_the_backup() {
 #[test]
 fn a_first_install_has_no_backup() {
     let root = tempfile::tempdir().unwrap();
-    let how = Replace::new(Permissions::Exactly(0o644)).with_backup("list.bak");
+    let how =
+        Replace::new(Permissions::Exactly(Mode::from_raw_mode(0o644))).with_backup("list.bak");
+
     let kept = replace_at(open(root.path()), "list", b"new", &how)
         .unwrap()
         .synced()
@@ -101,7 +114,8 @@ fn a_symlink_as_the_file_is_replaced_not_followed() {
     fs::write(&victim, "secret").unwrap();
     std::os::unix::fs::symlink(&victim, root.path().join("list")).unwrap();
 
-    let how = Replace::new(Permissions::Exactly(0o644)).with_backup("list.bak");
+    let how =
+        Replace::new(Permissions::Exactly(Mode::from_raw_mode(0o644))).with_backup("list.bak");
 
     replace_at(open(root.path()), "list", b"new", &how).unwrap();
 
@@ -116,7 +130,7 @@ fn a_symlink_as_the_file_is_replaced_not_followed() {
 fn an_owner_and_mode_are_set_on_the_new_file() {
     let root = tempfile::tempdir().unwrap();
     let owner = myself(root.path());
-    let how = Replace::new(Permissions::Exactly(0o640)).owned_by(owner);
+    let how = Replace::new(Permissions::Exactly(Mode::from_raw_mode(0o640))).owned_by(owner);
 
     replace_at(open(root.path()), "sudoers", b"x", &how)
         .unwrap()
@@ -139,7 +153,7 @@ fn a_kept_mode_wins_over_the_given_one() {
     fs::write(&target, "old").unwrap();
     fs::set_permissions(&target, fs::Permissions::from_mode(0o600)).unwrap();
 
-    let how = Replace::new(Permissions::Exactly(0o644)).keeping_mode();
+    let how = Replace::new(Permissions::Exactly(Mode::from_raw_mode(0o644))).keeping_mode();
 
     replace(&target, b"new", &how).unwrap().synced().unwrap();
 
@@ -151,7 +165,7 @@ fn a_kept_mode_wins_over_the_given_one() {
 fn without_a_file_to_keep_the_given_mode_applies() {
     let root = tempfile::tempdir().unwrap();
     let target = root.path().join("settings.toml");
-    let how = Replace::new(Permissions::Exactly(0o644)).keeping_mode();
+    let how = Replace::new(Permissions::Exactly(Mode::from_raw_mode(0o644))).keeping_mode();
 
     replace(&target, b"new", &how).unwrap().synced().unwrap();
 
@@ -168,10 +182,14 @@ fn an_umask_mode_is_what_the_umask_leaves() {
 
     let target = root.path().join("kwinrc");
 
-    replace(&target, b"x", &Replace::new(Permissions::Umask(0o666)))
-        .unwrap()
-        .synced()
-        .unwrap();
+    replace(
+        &target,
+        b"x",
+        &Replace::new(Permissions::Umask(Mode::from_raw_mode(0o666))),
+    )
+    .unwrap()
+    .synced()
+    .unwrap();
 
     assert_eq!(mode(&target), mode(&probe));
 }
@@ -181,10 +199,14 @@ fn the_path_form_creates_missing_folders() {
     let root = tempfile::tempdir().unwrap();
     let target = root.path().join("a/b/settings.toml");
 
-    replace(&target, b"x", &Replace::new(Permissions::Exactly(0o644)))
-        .unwrap()
-        .synced()
-        .unwrap();
+    replace(
+        &target,
+        b"x",
+        &Replace::new(Permissions::Exactly(Mode::from_raw_mode(0o644))),
+    )
+    .unwrap()
+    .synced()
+    .unwrap();
 
     assert_eq!(fs::read_to_string(&target).unwrap(), "x");
     assert_eq!(names(&root.path().join("a/b")), ["settings.toml"]);
@@ -197,13 +219,13 @@ fn a_path_without_a_file_name_is_refused() {
     replace(
         root.path(),
         b"x",
-        &Replace::new(Permissions::Exactly(0o644)),
+        &Replace::new(Permissions::Exactly(Mode::from_raw_mode(0o644))),
     )
     .unwrap_err();
     replace(
         &root.path().join(".."),
         b"x",
-        &Replace::new(Permissions::Exactly(0o644)),
+        &Replace::new(Permissions::Exactly(Mode::from_raw_mode(0o644))),
     )
     .unwrap_err();
 }
@@ -225,7 +247,7 @@ fn a_folder_that_cannot_be_read_takes_the_file_but_not_the_sync() {
             replace(
                 &folder.join("settings.toml"),
                 b"new",
-                &Replace::new(Permissions::Exactly(0o644)),
+                &Replace::new(Permissions::Exactly(Mode::from_raw_mode(0o644))),
             ),
         )
     });
@@ -243,7 +265,7 @@ fn a_folder_that_cannot_be_read_takes_the_file_but_not_the_sync() {
 #[test]
 fn a_failed_replace_leaves_no_temporary_file() {
     let root = tempfile::tempdir().unwrap();
-    let how = Replace::new(Permissions::Exactly(0o644));
+    let how = Replace::new(Permissions::Exactly(Mode::from_raw_mode(0o644)));
 
     fs::create_dir_all(root.path().join("kept/filled")).unwrap();
     fs::write(root.path().join("kept/filled/file"), "").unwrap();
@@ -281,4 +303,32 @@ fn a_failed_replace_leaves_no_temporary_file() {
 fn two_temporary_names_for_one_file_differ() {
     assert_ne!(super::temp_name("list"), super::temp_name("list"));
     assert!(super::temp_name("list").starts_with(".list.tmp-"));
+}
+
+#[test]
+fn a_capped_read_takes_up_to_the_limit_and_refuses_more() {
+    assert_eq!(
+        read_capped::<Vec<u8>>(&b"four"[..], 4).unwrap(),
+        Some(b"four".to_vec())
+    );
+    assert_eq!(
+        read_capped::<Vec<u8>>(&b""[..], 4).unwrap(),
+        Some(Vec::new())
+    );
+    assert_eq!(read_capped::<Vec<u8>>(&b"fives"[..], 4).unwrap(), None);
+}
+
+#[test]
+fn a_capped_read_reads_one_byte_past_the_limit_and_no_more() {
+    let mut source = &b"0123456789"[..];
+
+    assert_eq!(read_capped::<Vec<u8>>(&mut source, 4).unwrap(), None);
+    assert_eq!(source, b"56789");
+}
+
+#[test]
+fn a_capped_read_that_fails_midway_is_an_error() {
+    let source = std::io::Read::chain(&b"root:$6$hash"[..], Broken);
+
+    read_capped::<Vec<u8>>(source, 64).unwrap_err();
 }

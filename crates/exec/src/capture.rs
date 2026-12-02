@@ -12,6 +12,7 @@ mod process;
 mod tests;
 
 use std::collections::VecDeque;
+use std::ffi::OsStr;
 use std::io;
 use std::os::fd::OwnedFd;
 use std::os::unix::net::UnixStream;
@@ -21,7 +22,7 @@ use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 use std::time::{Duration, Instant};
 
-use crate::pty_runner::Environment;
+use crate::environment::Environment;
 
 /// A program's complaints are short. A flood of them is cut like the
 /// output.
@@ -39,9 +40,28 @@ pub struct Policy<'input> {
     limit: usize,
     error_limit: usize,
     cap_is_error: bool,
-    stdin: Option<&'input [u8]>,
-    apart: bool,
-    identified: bool,
+    stdin: Stdin<'input>,
+}
+
+/// What the program reads.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Stdin<'input> {
+    Null,
+    Fed {
+        bytes: &'input [u8],
+        writer: Writer,
+    },
+    /// One end of a socket pair, see [`Policy::identified`].
+    Identified,
+}
+
+/// Who writes the input of a fed program.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Writer {
+    /// This thread, before the wait, so it must fit a pipe.
+    Inline,
+    /// A thread of its own, see [`Policy::written_apart`].
+    Apart,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -67,8 +87,8 @@ pub struct Exited {
 pub enum CaptureError {
     #[error("the program is not installed")]
     Missing,
-    #[error("{0}")]
-    Failed(#[source] io::Error),
+    #[error(transparent)]
+    Failed(#[from] io::Error),
     #[error("cancelled")]
     Cancelled,
     #[error("the program took too long")]
@@ -102,9 +122,7 @@ impl<'input> Policy<'input> {
             limit,
             error_limit: MAX_ERROR_BYTES,
             cap_is_error: false,
-            stdin: None,
-            apart: false,
-            identified: false,
+            stdin: Stdin::Null,
         }
     }
 
@@ -143,24 +161,31 @@ impl<'input> Policy<'input> {
 
     #[must_use = "a policy is only described, nothing runs"]
     pub const fn fed(mut self, input: &'input [u8]) -> Self {
-        self.stdin = Some(input);
+        self.stdin = Stdin::Fed {
+            bytes: input,
+            writer: Writer::Inline,
+        };
         self
     }
 
-    /// A thread writes a copy, so the input may exceed a pipe and a deadline or
-    /// cancel still ends the wait. The copy is not wiped, so never for a secret.
+    /// Fed like [`Self::fed`], but a thread writes a copy, so the input may
+    /// exceed a pipe and a deadline or cancel still ends the wait. The copy
+    /// is not wiped, so never for a secret.
     #[must_use = "a policy is only described, nothing runs"]
-    pub const fn written_apart(mut self) -> Self {
-        self.apart = true;
+    pub const fn written_apart(mut self, input: &'input [u8]) -> Self {
+        self.stdin = Stdin::Fed {
+            bytes: input,
+            writer: Writer::Apart,
+        };
         self
     }
 
     /// Stdin is one end of a socket pair, so the program learns this
     /// process's uid from the kernel, which no caller can fake. Nothing is
-    /// sent on it. Only without input.
+    /// sent on it, so it takes the place of any input.
     #[must_use = "a policy is only described, nothing runs"]
     pub const fn identified(mut self) -> Self {
-        self.identified = true;
+        self.stdin = Stdin::Identified;
         self
     }
 
@@ -179,7 +204,7 @@ impl From<CaptureError> for io::Error {
             CaptureError::Cancelled | CaptureError::TooLarge => io::ErrorKind::Other,
         };
 
-        Self::new(kind, error.to_string())
+        Self::new(kind, error)
     }
 }
 
@@ -262,10 +287,11 @@ pub fn run_captured(
     policy: &Policy<'_>,
     cancel: &Arc<AtomicBool>,
 ) -> Result<Exited, CaptureError> {
-    if !policy.apart
-        && policy
-            .stdin
-            .is_some_and(|input| input.len() > MAX_STDIN_BYTES)
+    if let Stdin::Fed {
+        bytes,
+        writer: Writer::Inline,
+    } = policy.stdin
+        && bytes.len() > MAX_STDIN_BYTES
     {
         return Err(CaptureError::Failed(io::Error::new(
             io::ErrorKind::InvalidInput,
@@ -275,15 +301,18 @@ pub fn run_captured(
 
     // Held until the program ends, so its stdin stays a connected socket.
     let mut ours = None;
-    let stdin = match (policy.stdin, policy.identified) {
-        (Some(_), _) => Stdio::piped(),
-        (None, true) => {
+    let stdin = match policy.stdin {
+        Stdin::Fed {
+            bytes: _,
+            writer: _,
+        } => Stdio::piped(),
+        Stdin::Identified => {
             let (kept, theirs) = UnixStream::pair().map_err(CaptureError::Failed)?;
 
             ours = Some(kept);
             Stdio::from(OwnedFd::from(theirs))
         }
-        (None, false) => Stdio::null(),
+        Stdin::Null => Stdio::null(),
     };
 
     command
@@ -293,11 +322,7 @@ pub fn run_captured(
         // Its own group, so a stop also reaches what the program started.
         .process_group(0);
 
-    if environment == Environment::Clean {
-        command.env_clear();
-    }
-
-    command.envs(environment.variables().iter().chain(variables).copied());
+    environment.apply(command, variables);
 
     let started = Instant::now();
     let child = command.spawn().map_err(|error| {
@@ -312,4 +337,16 @@ pub fn run_captured(
 
     drop(ours);
     exited
+}
+
+/// `command` with `program` in its place, without a terminal. `program`
+/// is the located path, or a test's stand-in.
+pub fn command_for(
+    program: impl AsRef<OsStr>,
+    command: &toolbox_plan::procedure::Command,
+) -> Command {
+    let mut process = Command::new(program);
+
+    process.args(command.arguments());
+    process
 }

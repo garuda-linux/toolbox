@@ -20,7 +20,7 @@ fn queue_add_takes_a_change_typed_as_its_own_command() {
         panic!("not toggle on");
     };
 
-    assert_eq!(entry.id, "pipewire-support");
+    assert_eq!(entry.id.as_str(), "pipewire-support");
 }
 
 #[test]
@@ -60,7 +60,7 @@ fn queue_remove_takes_a_number_or_a_name() {
         panic!("not queue remove");
     };
 
-    assert_eq!(remove.change, "2");
+    assert_eq!(remove.change.as_str(), "2");
 
     parse(&["queue", "remove", "a\u{7}b"]).unwrap_err();
 }

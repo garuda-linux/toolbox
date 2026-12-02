@@ -54,7 +54,7 @@ fn an_invalid_password_error_does_not_quote_the_text() {
 
     assert!(!error.to_string().contains("hunter2"));
     assert!(!format!("{error:?}").contains("hunter2"));
-    assert_eq!(error.as_str(), "control-character");
+    assert_eq!(error.into_str(), "control-character");
 }
 
 #[test]
@@ -134,7 +134,7 @@ fn scrubbing_removes_the_secret_from_program_output() {
 #[test]
 fn hidden_bytes_print_redacted() {
     assert_eq!(
-        format!("{:?}", super::Hidden(b"secret".to_vec())),
+        format!("{:?}", super::Hidden::new(b"secret".to_vec())),
         "<redacted>"
     );
 }

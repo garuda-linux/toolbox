@@ -8,6 +8,7 @@ mod tests;
 use std::io;
 use std::path::Path;
 
+use rustix::fs::Mode;
 use toolbox_plan::protocol::Outcome;
 use toolbox_plan::{ConfigFilePath, ConfigText, ConfigWrite, FetchRefusal, Fingerprint, StepId};
 
@@ -18,7 +19,7 @@ use crate::report::{failure, note};
 use crate::secure::{self, Attributes};
 
 /// A backup may hold what the file kept from other users.
-const PRIVATE_MODE: u32 = 0o600;
+const PRIVATE_MODE: Mode = Mode::RUSR.union(Mode::WUSR);
 
 /// What a write did. Only the change of a file can be `Written`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -37,8 +38,8 @@ pub enum WriteError {
     NotWritable { real: ConfigFilePath },
     #[error("the file changed since it was opened")]
     Changed,
-    #[error("{0}")]
-    Failed(#[source] io::Error),
+    #[error(transparent)]
+    Failed(#[from] io::Error),
 }
 
 impl From<ReadError> for WriteError {
@@ -47,12 +48,6 @@ impl From<ReadError> for WriteError {
             ReadError::Refused(reason) => Self::Refused(reason),
             ReadError::Failed(error) => Self::Failed(error),
         }
-    }
-}
-
-impl From<io::Error> for WriteError {
-    fn from(error: io::Error) -> Self {
-        Self::Failed(error)
     }
 }
 

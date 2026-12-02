@@ -16,37 +16,30 @@ pub enum Upgrader {
     Pacman,
 }
 
-/// The repair scripts `garuda-update remote` fetches and runs.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+/// The repair scripts `garuda-update remote` fetches and runs. Its string
+/// is the argument garuda-update takes, also the stable id for the UI.
+#[derive(
+    Clone,
+    Copy,
+    Debug,
+    PartialEq,
+    Eq,
+    PartialOrd,
+    Ord,
+    Hash,
+    Serialize,
+    Deserialize,
+    strum::VariantArray,
+    strum::IntoStaticStr,
+)]
 #[serde(rename_all = "kebab-case")]
+#[strum(serialize_all = "kebab-case", const_into_str)]
 pub enum RemoteAction {
     Fix,
     Keyring,
+    #[strum(serialize = "fullfix")]
     FullFix,
     ResetAudio,
     ResetSnapper,
     Reinstall,
-}
-
-impl RemoteAction {
-    pub const ALL: [Self; 6] = [
-        Self::Fix,
-        Self::Keyring,
-        Self::FullFix,
-        Self::ResetAudio,
-        Self::ResetSnapper,
-        Self::Reinstall,
-    ];
-
-    /// The argument garuda-update takes, also the stable id for the UI.
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::Fix => "fix",
-            Self::Keyring => "keyring",
-            Self::FullFix => "fullfix",
-            Self::ResetAudio => "reset-audio",
-            Self::ResetSnapper => "reset-snapper",
-            Self::Reinstall => "reinstall",
-        }
-    }
 }

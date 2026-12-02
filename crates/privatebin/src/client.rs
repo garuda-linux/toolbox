@@ -4,6 +4,7 @@
 mod tests;
 
 use std::fmt;
+use std::sync::Arc;
 
 use serde::Deserialize;
 pub use toolbox_https::RequestError;
@@ -88,7 +89,7 @@ fn upload_with(
 ) -> Result<Paste, UploadError> {
     let body = seal(text, secrets)?
         .to_json()
-        .map_err(|_unserializable| SealError::Encryption)?;
+        .map_err(|error| SealError::Serialize(Arc::new(error)))?;
 
     let answer = transport
         .post(&format!("{SERVER}/"), &body)
@@ -98,6 +99,7 @@ fn upload_with(
             }
             other @ (RequestError::NoAnswer(_)
             | RequestError::OtherHost(_)
+            | RequestError::InvalidUrl(_)
             | RequestError::Unreadable(_)) => UploadError::Transport(other),
         })?;
 

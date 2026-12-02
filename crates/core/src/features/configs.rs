@@ -15,9 +15,7 @@ use std::collections::BTreeSet;
 
 pub use diff::{Change, Diff, Line, hunk_lines};
 use toolbox_catalog::{ConfigEntry, ConfigFileCatalog};
-use toolbox_plan::{
-    ConfigFilePath, EditCopy, Editor, FetchRefusal, HomePath, Plan, RootAction, UserAction,
-};
+use toolbox_plan::{ConfigFilePath, EditCopy, Editor, HomePath, Plan, RootAction, UserAction};
 pub use toolbox_state::configs::{ConfigEntryLocation, ConfigEntrySpec, Found, Link, Listing};
 use toolbox_text::OutsideText;
 
@@ -182,11 +180,7 @@ pub fn target(catalog: &ConfigFileCatalog, listing: &Listing, key: &str) -> Opti
         (Found::File { link: _ }, None) => Some(location(entry)),
         (Found::Folder(files), Some(file)) if files.iter().any(|name| name == file) => {
             match entry.location() {
-                ConfigEntryLocation::Home(folder) => {
-                    HomePath::new(format!("{}/{file}", folder.as_str()))
-                        .ok()
-                        .map(Target::Home)
-                }
+                ConfigEntryLocation::Home(folder) => folder.join(file).ok().map(Target::Home),
                 ConfigEntryLocation::Root(folder) => folder.join(file).ok().map(Target::Root),
             }
         }
@@ -330,7 +324,7 @@ fn file_row(base: Row, link: Option<&Link>) -> Row {
         action: action(base.admin, base.read_only, refusal.is_some()),
         link: link.is_some(),
         target: link.map(|link| link.target.clone()),
-        refusal: refusal.map(FetchRefusal::as_str).unwrap_or_default(),
+        refusal: refusal.map(<&str>::from).unwrap_or_default(),
         ..base
     }
 }

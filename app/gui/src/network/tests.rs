@@ -64,7 +64,9 @@ impl AddressSource for Service {
         if self.0 {
             Ok("<Response><Ip>203.0.113.7</Ip></Response>".to_owned())
         } else {
-            Err(RequestError::NoAnswer("offline".to_owned()))
+            Err(RequestError::NoAnswer(Arc::new(
+                toolbox_https::ClientError::Io(std::io::Error::other("offline")),
+            )))
         }
     }
 }

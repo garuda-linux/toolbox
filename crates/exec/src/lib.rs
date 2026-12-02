@@ -9,6 +9,7 @@ mod builtin;
 mod capture;
 mod check;
 mod config_file;
+mod environment;
 mod feed;
 mod initramfs;
 mod located;
@@ -33,7 +34,9 @@ pub use config_file::{
     read_real,
 };
 pub use located::{editor as locate_editor, program as locate_program};
-pub use merge::{MergeError, Resolved, is_backup, is_fetchable, resolve as resolve_merge};
+pub use merge::is_fetchable;
 pub use pty_runner::{Environment, PtyRunner, QueryKind};
 pub use repair::{PreflightError, preflight};
 pub use sdboot::sdboot_menu;
+/// For the helper, which links no crate of the workspace but plan and exec.
+pub use toolbox_fs::read_capped;

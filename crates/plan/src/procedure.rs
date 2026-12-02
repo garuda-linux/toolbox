@@ -10,7 +10,7 @@ mod program;
 mod tests;
 mod uki;
 
-use std::fmt;
+use std::fmt::{self, Write as _};
 
 pub use builtin::Builtin;
 pub use initramfs::{InitramfsRoot, initramfs_rebuilds};
@@ -98,7 +98,8 @@ impl fmt::Display for Command {
 
         f.write_str(self.program.name())?;
         for arg in &self.args {
-            write!(f, " {}", quoted(arg))?;
+            f.write_char(' ')?;
+            quoted(f, arg)?;
         }
 
         Ok(())
@@ -107,15 +108,24 @@ impl fmt::Display for Command {
 
 /// Single quotes for display when an argument holds anything a shell would
 /// treat specially. Validated names never need it.
-fn quoted(arg: &str) -> String {
+fn quoted(out: &mut fmt::Formatter<'_>, arg: &str) -> fmt::Result {
     let plain = !arg.is_empty()
         && arg
             .chars()
             .all(|character| character.is_ascii_alphanumeric() || "-_./=:@+,".contains(character));
 
     if plain {
-        arg.to_owned()
-    } else {
-        format!("'{}'", arg.replace('\'', r"'\''"))
+        return out.write_str(arg);
     }
+
+    out.write_char('\'')?;
+    for (index, part) in arg.split('\'').enumerate() {
+        if index > 0 {
+            out.write_str(r"'\''")?;
+        }
+
+        out.write_str(part)?;
+    }
+
+    out.write_char('\'')
 }

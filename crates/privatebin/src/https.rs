@@ -58,6 +58,6 @@ impl Transport for PrivateBinTransport {
             body,
         )?;
 
-        self.https.text(response)
+        response.text()
     }
 }

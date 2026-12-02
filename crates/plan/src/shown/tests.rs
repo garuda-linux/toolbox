@@ -1,7 +1,7 @@
 use crate::protocol::{PROTOCOL_VERSION, Request, RequestError};
 use crate::{
     ConfigFilePath, EditCopy, HomePath, InvalidConfigFilePath, InvalidEditCopy, InvalidHomePath,
-    InvalidShellPath, ShellPath,
+    InvalidPathShape, InvalidShellPath, ShellPath,
 };
 
 const ESCAPE: &str = "\u{1b}]52;c;aGk=\u{7}\u{1b}[2J";
@@ -22,19 +22,19 @@ fn a_control_character_is_found_before_a_path_is_called_relative() {
 
     assert_eq!(
         ConfigFilePath::new(text.as_str()).unwrap_err(),
-        InvalidConfigFilePath::InvalidCharacter('\u{1b}')
+        InvalidConfigFilePath::Shape(InvalidPathShape::InvalidCharacter('\u{1b}'))
     );
     assert_eq!(
         EditCopy::new(text.as_str()).unwrap_err(),
-        InvalidEditCopy::InvalidCharacter('\u{1b}')
+        InvalidEditCopy::Shape(InvalidPathShape::InvalidCharacter('\u{1b}'))
     );
     assert_eq!(
         HomePath::new(format!("/{text}")).unwrap_err(),
-        InvalidHomePath::InvalidCharacter('\u{1b}')
+        InvalidHomePath::Shape(InvalidPathShape::InvalidCharacter('\u{1b}'))
     );
     assert_eq!(
         ShellPath::new(text.as_str()).unwrap_err(),
-        InvalidShellPath::InvalidCharacter('\u{1b}')
+        InvalidShellPath::Shape(InvalidPathShape::InvalidCharacter('\u{1b}'))
     );
 }
 
@@ -61,7 +61,10 @@ fn a_component_with_an_escape_sequence_is_spelled_out() {
     let folder = ConfigFilePath::new("/etc/modprobe.d").unwrap();
     let error = folder.join(&format!("{ESCAPE}/x")).unwrap_err();
 
-    assert!(matches!(error, InvalidConfigFilePath::InvalidComponent(_)));
+    assert!(matches!(
+        error,
+        InvalidConfigFilePath::Shape(InvalidPathShape::InvalidComponent(_))
+    ));
     assert_shown(&error.to_string());
     assert!(error.to_string().contains("\\u{1b}"), "{error}");
 }
@@ -76,6 +79,6 @@ fn a_malformed_request_quotes_only_the_start_of_the_error() {
 
     let error = Request::parse(&line).unwrap_err();
 
-    assert!(matches!(error, RequestError::Malformed(_)), "{error}");
+    assert!(matches!(error, RequestError::Decode(_)), "{error}");
     assert_shown(&error.to_string());
 }

@@ -1,6 +1,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 
-use toolbox_plan::{DnsProvider, GarudaUpdateFlag, ShellPath, UserName, WifiBackend};
+use toolbox_plan::{
+    DnsProvider, GarudaUpdateFlag, ShellPath, UserName, VariantArray as _, WifiBackend,
+};
 use toolbox_state::probes::{FailedProbes, Probe};
 
 use super::{Choices, Flip, Pick, Read, flag_id, garuda_update_tally};
@@ -33,7 +35,7 @@ fn nothing_probed_is_unknown_and_shows_no_option() {
     assert!(!choices.hblock.known);
     assert_eq!(choices.shell.options, []);
     assert_eq!(choices.dns.shown, None);
-    assert_eq!(choices.dns.options.len(), DnsProvider::ALL.len());
+    assert_eq!(choices.dns.options.len(), DnsProvider::VARIANTS.len());
     assert_eq!(choices.flags, None);
 }
 
@@ -116,7 +118,7 @@ fn switches_show_the_queued_wish_before_the_systems_state() {
     );
 
     let flags = choices.flags.unwrap();
-    assert_eq!(flags.len(), GarudaUpdateFlag::ALL.len());
+    assert_eq!(flags.len(), GarudaUpdateFlag::VARIANTS.len());
     assert!(flags.contains(&(
         GarudaUpdateFlag::UpdateAur,
         Flip {

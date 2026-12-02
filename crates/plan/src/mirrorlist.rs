@@ -54,9 +54,10 @@ impl Mirrorlist {
     /// ```
     /// use toolbox_plan::Mirrorlist;
     ///
-    /// let mirrorlist = Mirrorlist::new("Server = https://cdn.example/$repo/$arch\n").unwrap();
+    /// let mirrorlist = Mirrorlist::new("Server = https://cdn.example/$repo/$arch\n")?;
     ///
     /// assert_eq!(mirrorlist.servers(), 1);
+    /// # Ok::<(), toolbox_plan::InvalidMirrorlist>(())
     /// ```
     pub fn new(text: impl Into<String>) -> Result<Self, InvalidMirrorlist> {
         let text = text.into();

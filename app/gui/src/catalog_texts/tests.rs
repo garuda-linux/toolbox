@@ -3,8 +3,8 @@ use std::path::PathBuf;
 use toolbox_catalog::{Check, FileProblem, Problem};
 use toolbox_plan::{
     ConfigWord, GroupName, HomePath, InvalidConfigFilePath, InvalidConfigText, InvalidConfigWord,
-    InvalidHomePath, InvalidName, InvalidRgb, NameKind, PackageName, Reason, UnitName,
-    UserConfigEdit,
+    InvalidHomePath, InvalidName, InvalidPathShape, InvalidRgb, NameKind, PackageName, Reason,
+    UnitName, UserConfigEdit,
 };
 
 use super::{file, problem_text};
@@ -108,22 +108,34 @@ fn wrapped_problems() -> Vec<Problem> {
             "a b",
             Reason::InvalidCharacter(' '),
         )),
-        Problem::BadHomePath(InvalidHomePath::Empty),
-        Problem::BadHomePath(InvalidHomePath::TooLong { max: 1024 }),
+        Problem::BadHomePath(InvalidHomePath::Shape(InvalidPathShape::Empty)),
+        Problem::BadHomePath(InvalidHomePath::Shape(InvalidPathShape::TooLong {
+            max: 1024,
+        })),
         Problem::BadHomePath(InvalidHomePath::Absolute("/etc".to_owned())),
-        Problem::BadHomePath(InvalidHomePath::InvalidCharacter('\n')),
-        Problem::BadHomePath(InvalidHomePath::InvalidComponent("a/../b".to_owned())),
+        Problem::BadHomePath(InvalidHomePath::Shape(InvalidPathShape::InvalidCharacter(
+            '\n',
+        ))),
+        Problem::BadHomePath(InvalidHomePath::Shape(InvalidPathShape::InvalidComponent(
+            "a/../b".to_owned(),
+        ))),
         Problem::BadConfigWord(InvalidConfigWord::Empty),
         Problem::BadConfigWord(InvalidConfigWord::TooLong { max: 255 }),
         Problem::BadConfigWord(InvalidConfigWord::InvalidCharacter('\t')),
         Problem::BadConfigWord(InvalidConfigWord::Padded(" a".to_owned())),
         Problem::BadConfigText(InvalidConfigText::TooLarge { max: 1 }),
         Problem::BadConfigText(InvalidConfigText::NotText),
-        Problem::BadConfigPath(InvalidConfigFilePath::Empty),
-        Problem::BadConfigPath(InvalidConfigFilePath::TooLong { max: 4096 }),
+        Problem::BadConfigPath(InvalidConfigFilePath::Shape(InvalidPathShape::Empty)),
+        Problem::BadConfigPath(InvalidConfigFilePath::Shape(InvalidPathShape::TooLong {
+            max: 4096,
+        })),
         Problem::BadConfigPath(InvalidConfigFilePath::Relative("etc".to_owned())),
-        Problem::BadConfigPath(InvalidConfigFilePath::InvalidCharacter('\0')),
-        Problem::BadConfigPath(InvalidConfigFilePath::InvalidComponent("/a/..".to_owned())),
+        Problem::BadConfigPath(InvalidConfigFilePath::Shape(
+            InvalidPathShape::InvalidCharacter('\0'),
+        )),
+        Problem::BadConfigPath(InvalidConfigFilePath::Shape(
+            InvalidPathShape::InvalidComponent("/a/..".to_owned()),
+        )),
         Problem::BadConfigPath(InvalidConfigFilePath::OutsideRoots("/home".to_owned())),
         Problem::BadConfigPath(InvalidConfigFilePath::Withheld("/etc/shadow".to_owned())),
     ]

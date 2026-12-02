@@ -1,6 +1,8 @@
 use std::path::Path;
 
-use super::{DeviceNodes, DeviceNumber, Kind, Mount, Nodes as _, disks, kind, mounts, property};
+use super::{
+    DeviceNodes, DeviceNumber, Kind, Links, Mount, Nodes as _, disks, kind, mounts, property,
+};
 use crate::repair::testing::{ESP_TYPE, Machine};
 
 const fn number(major: u32, minor: u32) -> DeviceNumber {
@@ -211,7 +213,7 @@ fn a_file_or_a_missing_path_is_no_block_device() {
 
     std::fs::write(&file, "not a disk").unwrap();
 
-    for follow in [false, true] {
+    for follow in [Links::NoFollow, Links::Follow] {
         assert_eq!(DeviceNodes.block_device(&file, follow), None);
         assert_eq!(DeviceNodes.block_device(dir.path(), follow), None);
         assert_eq!(

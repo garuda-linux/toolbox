@@ -67,7 +67,7 @@ impl From<Refusal> for &'static str {
             Refusal::Unmet => "unmet",
             Refusal::Account(refusal) => refusal.code(),
             Refusal::Kernel(refusal) => refusal.code(),
-            Refusal::Protected(why) | Refusal::TakesAlong(why) => why.as_str(),
+            Refusal::Protected(why) | Refusal::TakesAlong(why) => why.into_str(),
         }
     }
 }

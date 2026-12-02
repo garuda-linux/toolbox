@@ -92,8 +92,7 @@ pub fn report(
 fn policy(text: &ConfigText, deadline: Duration) -> Policy<'_> {
     Policy::tail(MAX_ERROR_BYTES)
         .within(deadline)
-        .fed(text.as_str().as_bytes())
-        .written_apart()
+        .written_apart(text.as_str().as_bytes())
 }
 
 /// `program` is a parameter so tests can run a stand-in.
@@ -104,11 +103,8 @@ fn run(
     policy: &Policy<'_>,
     cancel: &Arc<AtomicBool>,
 ) -> Result<Exited, CaptureError> {
-    let mut process = std::process::Command::new(program);
-
-    process.args(command.arguments());
     capture::run_captured(
-        &mut process,
+        &mut capture::command_for(program, command),
         environment,
         command.variables(),
         policy,

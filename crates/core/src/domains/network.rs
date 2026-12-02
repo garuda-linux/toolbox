@@ -45,7 +45,7 @@ impl Domain for Dns {
     single_key!();
 
     fn summary(_item: &Single, wish: &DnsProvider) -> Summary {
-        Summary::of(SummaryCode::Dns, wish.as_str())
+        Summary::of(SummaryCode::Dns, wish.into_str())
     }
 }
 
@@ -85,6 +85,6 @@ impl Domain for WifiBackends {
     single_key!();
 
     fn summary(_item: &Single, wish: &WifiBackend) -> Summary {
-        Summary::of(SummaryCode::WifiBackend, wish.as_str())
+        Summary::of(SummaryCode::WifiBackend, wish.into_str())
     }
 }

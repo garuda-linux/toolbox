@@ -117,7 +117,7 @@ pub fn resolve(
     merge: &MergeResolve,
     check: impl FnOnce(&Command, &ConfigText) -> Outcome,
 ) -> Result<Resolved, MergeError> {
-    if !is_backup(root, merge.copy.original())? {
+    if !is_backup(root, merge.copy().original())? {
         return Err(MergeError::NoBackup);
     }
 
@@ -131,8 +131,8 @@ pub fn execute(
     sink: &mut dyn EventSink,
     check: impl FnOnce(&Command, &ConfigText, &mut dyn EventSink) -> Outcome,
 ) -> Outcome {
-    let copy = merge.copy.path();
-    let original = merge.copy.original();
+    let copy = merge.copy().path();
+    let original = merge.copy().original();
     let resolved = resolve(root, merge, |command, text| {
         check(command, text, &mut *sink)
     });
@@ -186,8 +186,8 @@ fn resolve_pair(
     merge: &MergeResolve,
     check: impl FnOnce(&Command, &ConfigText) -> Outcome,
 ) -> Result<Resolved, MergeError> {
-    let (folder, copy_name) = merge.copy.path().split();
-    let (_, name) = merge.copy.original().split();
+    let (folder, copy_name) = merge.copy().path().split();
+    let (_, name) = merge.copy().original().split();
     let dir = open_folder(root, folder)?;
     let (copied, _) = read_text(&dir, copy_name)?;
     let current = match read_text(&dir, name) {
@@ -196,13 +196,13 @@ fn resolve_pair(
         Err(error) => return Err(error.into()),
     };
 
-    if copied.fingerprint() != merge.choice.copy
-        || current.as_ref().map(ConfigText::fingerprint) != merge.choice.current
+    if copied.fingerprint() != merge.choice().copy
+        || current.as_ref().map(ConfigText::fingerprint) != merge.choice().current
     {
         return Err(WriteError::Changed.into());
     }
 
-    let (wanted, mark) = match (&merge.choice.resolution, merge.choice.current) {
+    let (wanted, mark) = match (&merge.choice().resolution, merge.choice().current) {
         (Resolution::KeepCurrent, _) => {
             secure::remove_file(&dir, copy_name)?;
             return Ok(Resolved::Removed);
@@ -227,7 +227,7 @@ fn resolve_pair(
         return Ok(Resolved::Moved);
     };
 
-    write_real(root, merge.copy.original(), &wanted, mark)?;
+    write_real(root, merge.copy().original(), &wanted, mark)?;
     secure::remove_file(&dir, copy_name)?;
     Ok(Resolved::Written)
 }

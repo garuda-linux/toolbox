@@ -7,7 +7,8 @@ use super::words;
 const PLATFORM_VARIABLES: [&str; 2] = ["$grub_platform", "${grub_platform}"];
 
 /// The firmware GRUB runs on, as `$grub_platform` names it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, strum::IntoStaticStr)]
+#[strum(serialize_all = "kebab-case", const_into_str)]
 pub enum GrubPlatform {
     Efi,
     /// A BIOS machine.
@@ -19,13 +20,6 @@ impl GrubPlatform {
     /// only when UEFI started the system.
     pub const fn from_efi_firmware(efi: bool) -> Self {
         if efi { Self::Efi } else { Self::Pc }
-    }
-
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::Efi => "efi",
-            Self::Pc => "pc",
-        }
     }
 }
 
@@ -116,6 +110,6 @@ impl Branches {
             return None;
         };
 
-        Some((value == self.platform.as_str()) == equal)
+        Some((value == self.platform.into_str()) == equal)
     }
 }

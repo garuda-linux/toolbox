@@ -189,12 +189,16 @@ fn the_servers_url_field_is_ignored() {
 
 #[test]
 fn no_answer_and_a_strange_answer_are_told_apart() {
-    let offline = Fake::new(Err(RequestError::NoAnswer("no route to host".to_owned())));
+    let offline = Fake::new(Err(RequestError::NoAnswer(std::sync::Arc::new(
+        toolbox_https::ClientError::Io(std::io::Error::other("no route to host")),
+    ))));
 
     assert_eq!(
         upload_with(&offline, "report", &secrets()),
         Err(UploadError::Transport(RequestError::NoAnswer(
-            "no route to host".to_owned()
+            std::sync::Arc::new(toolbox_https::ClientError::Io(std::io::Error::other(
+                "no route to host"
+            )))
         )))
     );
 

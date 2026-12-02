@@ -42,24 +42,25 @@ pub enum RepairRoot {
     Locked { partition: PartitionDevice },
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(
+    Clone,
+    Copy,
+    Debug,
+    PartialEq,
+    Eq,
+    Serialize,
+    Deserialize,
+    strum::VariantArray,
+    strum::IntoStaticStr,
+    strum::EnumString,
+)]
 #[serde(rename_all = "kebab-case")]
+#[strum(serialize_all = "kebab-case", const_into_str)]
 pub enum RootLayout {
     /// The system lies at the top of the file system.
     Plain,
     /// The system lies in the btrfs subvolume [`ROOT_SUBVOLUME`].
     Subvolume,
-}
-
-impl RootLayout {
-    pub const ALL: [Self; 2] = [Self::Plain, Self::Subvolume];
-
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::Plain => "plain",
-            Self::Subvolume => "subvolume",
-        }
-    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

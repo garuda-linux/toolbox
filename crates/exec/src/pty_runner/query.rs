@@ -13,8 +13,9 @@ use std::time::Duration;
 
 use toolbox_plan::procedure::Command;
 
-use super::{Environment, LOCALE};
-use crate::capture::{CaptureError, Policy, capture};
+use super::Environment;
+use crate::capture::{CaptureError, Policy, capture, command_for};
+use crate::environment::LOCALE;
 
 /// Package names, one per line. Far more than every package of a
 /// repository, far less than a root process should hold for nothing.
@@ -53,10 +54,14 @@ enum QueryError {
     TooLarge { command: Command, limit: usize },
     #[error("{command} did not end within {seconds} seconds")]
     TimedOut { command: Command, seconds: u64 },
-    #[error("{command} ended with {ended}: {errors}")]
+    #[error(
+        "{command} ended with {}: {errors}",
+        .code.map_or_else(|| "a signal".to_owned(), |code| format!("exit code {code}"))
+    )]
     Ended {
         command: Command,
-        ended: String,
+        /// `None` when a signal ended it.
+        code: Option<i32>,
         errors: String,
     },
 }
@@ -98,9 +103,7 @@ pub fn run(
     environment: Environment,
     cancel: &Arc<AtomicBool>,
 ) -> io::Result<Vec<String>> {
-    let mut query = std::process::Command::new(program);
-
-    query.args(command.arguments());
+    let mut query = command_for(program, command);
 
     // English output on both sides: the lines are parsed, not shown. The
     // command's own variables come after, so they win.
@@ -147,13 +150,9 @@ pub fn run(
         return Ok(lines);
     }
 
-    let ended = captured
-        .code
-        .map_or_else(|| "a signal".to_owned(), |code| format!("exit code {code}"));
-
     Err(io::Error::other(QueryError::Ended {
         command: command.clone(),
-        ended,
+        code: captured.code,
         errors: captured.errors.trim().to_owned(),
     }))
 }

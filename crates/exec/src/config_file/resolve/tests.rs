@@ -256,6 +256,20 @@ fn a_target_with_control_characters_is_refused_and_shown_without_them() {
     assert!(target.starts_with("/etc/line"), "{target:?}");
 }
 
+/// A bidi override would show the path in another order than it has.
+#[test]
+fn a_target_with_hidden_characters_is_shown_without_them() {
+    let root = system();
+
+    symlink("/etc/a\u{202e}b.conf", root.path().join("etc/odd.conf")).unwrap();
+    fs::write(root.path().join("etc/a\u{202e}b.conf"), "x\n").unwrap();
+
+    let (reason, target) = refused(&root, "/etc/odd.conf");
+
+    assert_eq!(reason, FetchRefusal::Outside);
+    assert_eq!(target, "/etc/ab.conf");
+}
+
 #[test]
 fn a_link_with_no_readable_target_is_outside() {
     let root = system();

@@ -157,7 +157,7 @@ fn the_codes_of_boot_flag_stay() {
 fn a_missing_passphrase_has_the_code_of_an_empty_password() {
     assert_eq!(
         bootrepair::Refusal::NoPassphrase.code(),
-        toolbox_plan::InvalidPassword::Empty.as_str()
+        toolbox_plan::InvalidPassword::Empty.into_str()
     );
 }
 

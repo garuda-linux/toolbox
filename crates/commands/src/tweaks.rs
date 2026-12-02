@@ -12,7 +12,7 @@ use toolbox_cli::output::{Mark, Row};
 use toolbox_core::features::tweaks::view::{Choices, Flip, Pick};
 use toolbox_core::features::tweaks::{self, Tweak};
 use toolbox_core::{ChangeSet, Snapshot, Toggle};
-use toolbox_plan::GarudaUpdateFlag;
+use toolbox_plan::{GarudaUpdateFlag, VariantArray as _};
 
 use crate::act::run;
 use crate::change::fresh;
@@ -102,20 +102,21 @@ fn rows(snapshot: &Snapshot) -> Vec<TweakRow> {
     [
         row(
             "dns",
-            shown(&choices.dns).map(|dns| (Mark::Blank, dns.as_str())),
+            shown(&choices.dns).map(|dns| (Mark::Blank, dns.into_str())),
         ),
         row(
             "wifi-backend",
-            shown(&choices.wifi).map(|backend| (Mark::Blank, backend.as_str())),
+            shown(&choices.wifi).map(|backend| (Mark::Blank, backend.into_str())),
         ),
         row("hblock", on_off(choices.hblock)),
     ]
     .into_iter()
-    .chain(
-        GarudaUpdateFlag::ALL
-            .into_iter()
-            .map(|flag| row(&format!("update-flag {}", flag.as_str()), flag_state(flag))),
-    )
+    .chain(GarudaUpdateFlag::VARIANTS.iter().map(|&flag| {
+        row(
+            &format!("update-flag {}", flag.into_str()),
+            flag_state(flag),
+        )
+    }))
     .collect()
 }
 

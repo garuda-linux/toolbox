@@ -70,7 +70,7 @@ impl Domain for LoaderSettingsDomain {
     }
 
     fn key(item: &LoaderKey) -> String {
-        item.as_str().to_owned()
+        item.into_str().to_owned()
     }
 
     fn summary(_item: &LoaderKey, wish: &LoaderSetting) -> Summary {

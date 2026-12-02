@@ -4,7 +4,6 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 
-use rustix::fs::Mode;
 use toolbox_plan::{AUR_BUILT, AUR_CLONE, BuildRun, PackageName};
 
 use super::{BuildError, prepare};
@@ -120,29 +119,17 @@ fn old_run_folders_go_and_fresh_ones_and_links_stay() {
     assert!(target.join("keep").exists());
 }
 
+/// The folder is made with its mode set after the create, so the umask of
+/// this process, which tests share, is left alone.
 #[test]
-fn the_run_folder_is_0700_under_umask_002() {
-    assert_run_folder_mode(0o002);
-}
-
-#[test]
-fn the_run_folder_is_0700_under_umask_077() {
-    assert_run_folder_mode(0o077);
-}
-
-/// nextest runs each test in a process of its own, so the umask set here
-/// reaches no other test.
-fn assert_run_folder_mode(umask: u32) {
+fn the_run_folder_is_0700() {
     let (_root, home) = ada_home();
     reviewed_clone(&home, OCTOPI);
 
-    let previous = rustix::process::umask(Mode::from_raw_mode(umask));
-    let made = prepare_now(&home);
-    rustix::process::umask(previous);
-    made.unwrap();
+    prepare_now(&home).unwrap();
 
     let folder = home.join(AUR_BUILT).join("1a2b");
-    assert_eq!(mode(&folder), 0o700, "umask {umask:o}");
+    assert_eq!(mode(&folder), 0o700);
     assert_eq!(
         fs::metadata(&folder).unwrap().uid(),
         rustix::process::geteuid().as_raw()

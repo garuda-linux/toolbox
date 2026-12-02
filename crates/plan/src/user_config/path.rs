@@ -4,27 +4,23 @@
 #[cfg(test)]
 mod tests;
 
-use crate::component::has_plain_components;
+use crate::component::{InvalidPathShape, PathShape, check_parts};
 use crate::shown::Shown;
 
 /// Deeper than any config file below a home.
 pub const MAX_PATH_BYTES: usize = 1024;
+
+const SHAPE: PathShape = PathShape::new(MAX_PATH_BYTES);
 
 /// Longer than any group, key or value a toggle needs.
 const MAX_WORD_BYTES: usize = 255;
 
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum InvalidHomePath {
-    #[error("the home path is empty")]
-    Empty,
-    #[error("the home path is longer than {max} bytes")]
-    TooLong { max: usize },
+    #[error("the home path {0}")]
+    Shape(#[from] InvalidPathShape),
     #[error("the home path `{}` is absolute, it must be relative to the home", Shown::new(.0))]
     Absolute(String),
-    #[error("the home path contains `{}`", .0.escape_debug())]
-    InvalidCharacter(char),
-    #[error("the home path `{}` has an empty, `.` or `..` component", Shown::new(.0))]
-    InvalidComponent(String),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
@@ -64,34 +60,27 @@ impl HomePath {
     pub fn new(value: impl Into<String>) -> Result<Self, InvalidHomePath> {
         let value = value.into();
 
-        if value.is_empty() {
-            return Err(InvalidHomePath::Empty);
-        }
-
-        if value.len() > MAX_PATH_BYTES {
-            return Err(InvalidHomePath::TooLong {
-                max: MAX_PATH_BYTES,
-            });
-        }
-
-        // Before anything that quotes the value: an escape sequence never
-        // reaches a message.
-        if let Some(character) = value
-            .chars()
-            .find(|character| toolbox_text::is_hidden(*character))
-        {
-            return Err(InvalidHomePath::InvalidCharacter(character));
-        }
+        SHAPE.check_text(&value)?;
 
         if value.starts_with('/') {
             return Err(InvalidHomePath::Absolute(value));
         }
 
-        if !has_plain_components(&value) {
-            return Err(InvalidHomePath::InvalidComponent(value));
+        Ok(Self(check_parts(value)?))
+    }
+
+    /// A file directly in this folder, as the page lists them.
+    ///
+    /// # Errors
+    ///
+    /// [`InvalidHomePath`] when `name` is no single plain component or the
+    /// result breaks a rule of the type.
+    pub fn join(&self, name: &str) -> Result<Self, InvalidHomePath> {
+        if name.contains('/') {
+            return Err(InvalidPathShape::InvalidComponent(name.to_owned()).into());
         }
 
-        Ok(Self(value))
+        Self::new(format!("{}/{name}", self.0))
     }
 }
 

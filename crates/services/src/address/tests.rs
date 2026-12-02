@@ -22,9 +22,11 @@ impl FakeService {
 impl AddressSource for FakeService {
     fn answer(&self) -> Result<String, RequestError> {
         self.asked.fetch_add(1, Ordering::SeqCst);
-        self.answer
-            .map(str::to_owned)
-            .map_err(|reason| RequestError::NoAnswer(reason.to_owned()))
+        self.answer.map(str::to_owned).map_err(|reason| {
+            RequestError::NoAnswer(std::sync::Arc::new(toolbox_https::ClientError::Io(
+                std::io::Error::other(reason),
+            )))
+        })
     }
 }
 
@@ -49,7 +51,9 @@ fn no_answer_is_reported_with_its_reason() {
     assert_eq!(
         lookup_address(&service),
         Err(AddressProblem::NoAnswer(RequestError::NoAnswer(
-            "io: Network is unreachable".to_owned()
+            std::sync::Arc::new(toolbox_https::ClientError::Io(std::io::Error::other(
+                "io: Network is unreachable"
+            )))
         )))
     );
 }

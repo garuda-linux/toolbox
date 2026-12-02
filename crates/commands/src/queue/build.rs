@@ -48,10 +48,12 @@ pub fn build(
 
     match *change {
         Queueable::Toggle(args, want) => {
-            change::toggle_onto(&toggle_pages(catalogs), &args.id, want, snapshot, changes)
+            let id = args.id.as_str();
+            change::toggle_onto(&toggle_pages(catalogs), id, want, snapshot, changes)
         }
         Queueable::App(args, want) => {
-            change::app_onto(&catalogs.apps.apps, &args.id, want, snapshot, changes)
+            let id = args.id.as_str();
+            change::app_onto(&catalogs.apps.apps, id, want, snapshot, changes)
         }
         Queueable::Unit(unit_change, args) => {
             let scope = UnitScope::from_user(args.user);
@@ -65,7 +67,7 @@ pub fn build(
         Queueable::Install(args) => packages::install_onto(args, aur, snapshot, changes),
         Queueable::Task(args) => {
             let upgrader = upgrader(snapshot, system.garuda_update());
-            let task = task(&args.task, upgrader)
+            let task = task(args.task.as_str(), upgrader)
                 .ok_or_else(|| Refused::Unknown(format!("no task is called `{}`", args.task)))?;
 
             maintenance::queue(task, Toggle::On, changes, snapshot);

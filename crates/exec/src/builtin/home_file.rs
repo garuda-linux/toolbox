@@ -11,13 +11,13 @@ use std::io;
 use std::os::unix::fs::DirBuilderExt as _;
 use std::path::Path;
 
-use toolbox_fs::{Permissions, Replace};
+use toolbox_fs::{Mode, Permissions, Replace};
 use toolbox_plan::{Fingerprint, HomeWrite};
 
 use super::user_config::{NEW_FILE, resolve};
 
 /// Backups stay readable by the user alone: config files may hold keys.
-const BACKUP: Replace<'static> = Replace::new(Permissions::Exactly(0o600));
+const BACKUP: Replace<'static> = Replace::new(Permissions::Exactly(Mode::RUSR.union(Mode::WUSR)));
 const BACKUP_FOLDER_MODE: u32 = 0o700;
 /// Below the home, as `$XDG_STATE_HOME` has it by default.
 const STATE: &str = ".local/state";

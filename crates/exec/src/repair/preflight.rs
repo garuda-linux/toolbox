@@ -17,7 +17,7 @@ use toolbox_plan::{
 
 pub use self::error::PreflightError;
 use super::below_repair_root;
-use super::disks::{DeviceNumber, Kind, Nodes, disks, kind, mounts, property};
+use super::disks::{DeviceNumber, Kind, Links, Nodes, disks, kind, mounts, property};
 
 /// The partition type of an EFI system partition on a GPT disk, and its
 /// counterpart in an MBR partition table.
@@ -120,7 +120,7 @@ fn root_device(
     match &installed.root {
         RepairRoot::Open { device } if device.is_mapped() => system
             .nodes
-            .block_device(Path::new(device.as_str()), true)
+            .block_device(Path::new(device.as_str()), Links::Follow)
             .ok_or_else(|| PreflightError::NoBlockDevice(device.to_string())),
         RepairRoot::Open { device } => expect(system, device.as_str(), Kind::Partition),
         RepairRoot::Locked { partition } => {
@@ -138,7 +138,7 @@ fn root_device(
 fn expect(system: &System<'_>, path: &str, wanted: Kind) -> Result<DeviceNumber, PreflightError> {
     let device = system
         .nodes
-        .block_device(Path::new(path), false)
+        .block_device(Path::new(path), Links::NoFollow)
         .ok_or_else(|| PreflightError::NoBlockDevice(path.to_owned()))?;
 
     let found = kind(system.root, device).map_err(|error| PreflightError::Lookup {
@@ -195,7 +195,10 @@ fn unused(
 
         // Without its node the mount cannot be placed on a disk, so
         // every disk counts as used.
-        let Some(device) = system.nodes.block_device(Path::new(&mount.source), true) else {
+        let Some(device) = system
+            .nodes
+            .block_device(Path::new(&mount.source), Links::Follow)
+        else {
             return Err(PreflightError::NoNode {
                 device: mount.source,
                 point: mount.point,
@@ -238,9 +241,9 @@ fn held(system: &System<'_>, device: DeviceNumber) -> io::Result<BTreeSet<String
         // mount table names anyway.
         let backing = system
             .nodes
-            .block_device(&Path::new("/dev").join(&name), false)
+            .block_device(&Path::new("/dev").join(&name), Links::NoFollow)
             .and_then(|number| property(system.root, number, LOOP_BACKING))
-            .and_then(|file| system.nodes.block_device(Path::new(&file), true));
+            .and_then(|file| system.nodes.block_device(Path::new(&file), Links::Follow));
 
         let Some(backing) = backing else {
             continue;

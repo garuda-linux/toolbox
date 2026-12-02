@@ -9,8 +9,23 @@ use serde::{Deserialize, Serialize};
 
 use crate::procedure::{Command, Program};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[derive(
+    Clone,
+    Copy,
+    Debug,
+    PartialEq,
+    Eq,
+    PartialOrd,
+    Ord,
+    Hash,
+    Serialize,
+    Deserialize,
+    strum::VariantArray,
+    strum::IntoStaticStr,
+    strum::EnumString,
+)]
 #[serde(rename_all = "kebab-case")]
+#[strum(serialize_all = "kebab-case", const_into_str)]
 pub enum ConfigReload {
     /// KWin reads `kwinrc` again on its `reloadConfig` signal, the same one
     /// Plasma's settings send.
@@ -18,18 +33,6 @@ pub enum ConfigReload {
 }
 
 impl ConfigReload {
-    pub const ALL: [Self; 1] = [Self::Kwin];
-
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::Kwin => "kwin",
-        }
-    }
-
-    pub fn from_id(id: &str) -> Option<Self> {
-        Self::ALL.into_iter().find(|reload| reload.as_str() == id)
-    }
-
     /// dbus-send ships with dbus itself, so no extra tool is needed.
     pub fn command(self) -> Command {
         match self {

@@ -5823,6 +5823,7 @@ dependencies = [
  "log",
  "parking_lot",
  "rustix 1.1.6",
+ "serde_json",
  "signal-hook",
  "tempfile",
  "thiserror 2.0.21",
@@ -5831,6 +5832,7 @@ dependencies = [
  "toolbox-plan",
  "toolbox-state",
  "toolbox-system",
+ "zeroize",
 ]
 
 [[package]]
@@ -5901,9 +5903,11 @@ dependencies = [
  "proptest",
  "serde",
  "serde_json",
+ "strum",
  "tempfile",
  "thiserror 2.0.21",
  "toolbox-text",
+ "zeroize",
 ]
 
 [[package]]
@@ -5932,6 +5936,7 @@ dependencies = [
  "libc",
  "rustix 1.1.6",
  "tempfile",
+ "thiserror 2.0.21",
  "tracing",
 ]
 

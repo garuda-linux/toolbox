@@ -79,7 +79,7 @@ impl Transport for AurTransport {
                 };
 
                 Ok(Answer::Fresh {
-                    body: Box::new(self.https.reader(response)),
+                    body: Box::new(response.reader()),
                     validators: answered,
                 })
             }

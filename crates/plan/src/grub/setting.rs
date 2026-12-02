@@ -29,8 +29,21 @@ const SUBMENUS_OFF: [&str; 3] = ["y", "yes", "true"];
 /// picture there.
 const MENU_PICTURE: &str = "GRUB_MENU_PICTURE";
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[derive(
+    Clone,
+    Copy,
+    Debug,
+    PartialEq,
+    Eq,
+    PartialOrd,
+    Ord,
+    Hash,
+    Serialize,
+    Deserialize,
+    strum::IntoStaticStr,
+)]
 #[serde(rename_all = "kebab-case")]
+#[strum(serialize_all = "kebab-case", const_into_str)]
 pub enum GrubKey {
     Default,
     Timeout,
@@ -113,19 +126,6 @@ pub struct GrubState {
 }
 
 impl GrubKey {
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::Default => "default",
-            Self::Timeout => "timeout",
-            Self::KernelParameters => "kernel-parameters",
-            Self::Submenus => "submenus",
-            Self::SaveDefault => "save-default",
-            Self::OsProber => "os-prober",
-            Self::Background => "background",
-            Self::Theme => "theme",
-        }
-    }
-
     pub const fn variable(self) -> &'static str {
         match self {
             Self::Default => "GRUB_DEFAULT",
@@ -198,14 +198,18 @@ impl GrubSetting {
     /// An unset variable counts as GRUB's default for it.
     pub fn is_met_by(&self, state: &GrubState) -> bool {
         match self {
-            Self::Default(entry) => state.default == Ok(entry.clone()),
+            Self::Default(entry) => state.default.as_ref() == Ok(entry),
             Self::Timeout(timeout) => timeout.is_met_by(state.timeout),
             Self::KernelParameters(parameters) => state.parameters.as_ref() == Some(parameters),
             Self::Submenus(shown) => state.submenus == *shown,
             Self::SaveDefault(on) => state.save_default == *on,
             Self::OsProber(on) => state.os_prober == *on,
-            Self::Background(picture) => state.background == picture.clone().map(Ok),
-            Self::Theme(theme) => state.theme == theme.clone().map(Ok),
+            Self::Background(picture) => {
+                state.background.as_ref().map(Result::as_ref) == picture.as_ref().map(Ok)
+            }
+            Self::Theme(theme) => {
+                state.theme.as_ref().map(Result::as_ref) == theme.as_ref().map(Ok)
+            }
         }
     }
 }
@@ -326,5 +330,5 @@ fn written<T>(
     check: impl FnOnce(String) -> Result<T, InvalidName>,
 ) -> Option<Result<T, OutsideText>> {
     text.filter(|text| !text.is_empty())
-        .map(|text| check(text.clone()).map_err(|_invalid| toolbox_text::plain(&text)))
+        .map(|text| check(text).map_err(|invalid| toolbox_text::plain(&invalid.into_value())))
 }

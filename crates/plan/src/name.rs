@@ -149,6 +149,12 @@ impl InvalidName {
         Shown::new(&self.value).to_string()
     }
 
+    /// The refused value as it was given, for a caller that keeps it as
+    /// outside text.
+    pub fn into_value(self) -> String {
+        self.value
+    }
+
     pub const fn reason(&self) -> Reason {
         self.reason
     }
@@ -189,8 +195,9 @@ where
     /// ```
     /// use toolbox_plan::PackageName;
     ///
-    /// assert_eq!(PackageName::new("linux-zen").unwrap().as_str(), "linux-zen");
+    /// assert_eq!(PackageName::new("linux-zen")?.as_str(), "linux-zen");
     /// assert!(PackageName::new("vim;rm").is_err());
+    /// # Ok::<(), toolbox_plan::InvalidName>(())
     /// ```
     pub fn new(value: impl Into<String>) -> Result<Self, InvalidName> {
         let value = value.into();

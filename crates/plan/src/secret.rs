@@ -9,6 +9,8 @@ mod tests;
 
 use std::fmt;
 
+use zeroize::Zeroizing;
+
 use crate::{StepId, UserName};
 
 /// PAM's `PAM_MAX_RESP_SIZE`: longer answers are cut off by the modules.
@@ -20,15 +22,11 @@ const REDACTED: &str = "<redacted>";
 
 /// Bytes that are overwritten when dropped and never shown.
 #[derive(Clone, PartialEq, Eq)]
-struct Hidden(Vec<u8>);
+struct Hidden(Zeroizing<Vec<u8>>);
 
-impl Drop for Hidden {
-    fn drop(&mut self) {
-        self.0.fill(0);
-
-        // Without a reader the optimiser may drop the fill of a buffer
-        // that is freed right after.
-        std::hint::black_box(&self.0);
+impl Hidden {
+    fn new(bytes: Vec<u8>) -> Self {
+        Self(Zeroizing::new(bytes))
     }
 }
 
@@ -39,7 +37,8 @@ impl fmt::Debug for Hidden {
 }
 
 /// Never holds the text.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error, strum::IntoStaticStr)]
+#[strum(serialize_all = "kebab-case", const_into_str)]
 pub enum InvalidPassword {
     #[error("the password is empty")]
     Empty,
@@ -49,16 +48,6 @@ pub enum InvalidPassword {
     /// start a second entry for another account.
     #[error("the password holds a line break or another control character")]
     ControlCharacter,
-}
-
-impl InvalidPassword {
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::Empty => "empty",
-            Self::TooLong { max: _ } => "too-long",
-            Self::ControlCharacter => "control-character",
-        }
-    }
 }
 
 /// A secret the user typed: a new account password or the passphrase of an
@@ -81,7 +70,7 @@ impl Password {
         let checked = check(&text);
 
         // Wrapped before the answer, so a refused text is overwritten too.
-        let hidden = Hidden(text.into_bytes());
+        let hidden = Hidden::new(text.into_bytes());
 
         checked.map(|()| Self(hidden))
     }
@@ -93,12 +82,12 @@ impl Password {
     /// What `cryptsetup --key-file -` reads: the passphrase and nothing
     /// else. A line break at the end would become part of the key.
     pub fn key_input(&self) -> SecretInput {
-        self.input(self.0.0.clone())
+        self.input(self.0.0.to_vec())
     }
 
     fn input(&self, bytes: Vec<u8>) -> SecretInput {
         SecretInput {
-            bytes: Hidden(bytes),
+            bytes: Hidden::new(bytes),
             secret: self.0.clone(),
         }
     }
@@ -175,7 +164,7 @@ pub enum InvalidSecretLine {
 /// [`InvalidSecretLine`] when the line has another shape or its password
 /// breaks a rule.
 pub fn parse_secret_line(line: Vec<u8>) -> Result<(StepId, Password), InvalidSecretLine> {
-    let line = Hidden(line);
+    let line = Hidden::new(line);
     let text = str::from_utf8(&line.0).map_err(|_unreadable| InvalidSecretLine::Malformed)?;
     let text = text.strip_suffix('\n').unwrap_or(text);
     let rest = text

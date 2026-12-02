@@ -99,7 +99,7 @@ fn a_readable_file_is_answered_as_text() -> TestResult {
         FetchAnswer::Refused { reason } => assert!(
             matches!(reason, FetchRefusal::Outside | FetchRefusal::Missing),
             "{}",
-            reason.as_str()
+            reason.into_str()
         ),
     }
 

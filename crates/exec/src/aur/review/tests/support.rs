@@ -13,9 +13,10 @@ use tempfile::TempDir;
 use toolbox_plan::protocol::{Answer, Event, Outcome};
 use toolbox_plan::{AUR_CLONE, PackageName, StepId, TargetList};
 
+use super::console::Scripted;
 use crate::Environment;
 use crate::apply::EventSink;
-use crate::aur::review::run;
+use crate::aur::review::{Console, run};
 use crate::pty_runner::PtyRunner;
 use crate::test_support::{ada_home, printed};
 
@@ -271,51 +272,66 @@ pub fn case(how: Fetch) -> Case {
     case_with(how, PKGBUILD)
 }
 
-/// A review that reads its answers from `channel`, so a test can answer from
-/// a thread of its own.
-pub fn review_on(
+/// A review under the real [`PtyRunner`], which reads its answers from
+/// `channel` while paru runs, so a test can cancel from a thread of its own.
+pub fn review_in_pty(
     case: &Case,
     bases: &[&str],
-    triggers: Vec<(&'static str, Then)>,
-    stop: Option<Arc<AtomicBool>>,
     channel: (Sender<Answer>, Receiver<Answer>),
 ) -> (Outcome, Session) {
     let (tx, rx) = channel;
-    let mut session = Session {
-        events: Vec::new(),
-        app: Some(tx),
-        triggers,
-    };
-
+    let mut session = session(tx, Vec::new());
     let mut runner = PtyRunner::new(rx, Environment::Inherited).with_home(case.home.clone());
-
-    if let Some(stop) = stop {
-        runner = runner.stop_on(stop);
-    }
-
-    let targets =
-        TargetList::new(bases.iter().map(|base| PackageName::new(*base).unwrap())).unwrap();
-
-    let outcome = run(
-        &mut runner,
-        (&case.paru, &case.git),
-        StepId::new(1),
-        &targets,
-        &mut session,
-    );
+    let outcome = review_by(&mut runner, case, bases, &mut session);
 
     (outcome, session)
 }
 
-/// Runs a review of `bases` with `triggers`. The runner's stop flag is
-/// `stop` when given.
+/// Runs a review of `bases` with `triggers` on the [`Scripted`] Console. Its
+/// stop flag is `stop` when given.
 pub fn review(
     case: &Case,
     bases: &[&str],
     triggers: Vec<(&'static str, Then)>,
     stop: Option<Arc<AtomicBool>>,
 ) -> (Outcome, Session) {
-    review_on(case, bases, triggers, stop, channel())
+    let (tx, rx) = channel();
+    let mut session = session(tx, triggers);
+    let mut console = Scripted {
+        home: case.home.clone(),
+        stop: stop.unwrap_or_default(),
+        answers: rx,
+    };
+
+    let outcome = review_by(&mut console, case, bases, &mut session);
+
+    (outcome, session)
+}
+
+const fn session(app: Sender<Answer>, triggers: Vec<(&'static str, Then)>) -> Session {
+    Session {
+        events: Vec::new(),
+        app: Some(app),
+        triggers,
+    }
+}
+
+fn review_by(
+    console: &mut dyn Console,
+    case: &Case,
+    bases: &[&str],
+    session: &mut Session,
+) -> Outcome {
+    let targets =
+        TargetList::new(bases.iter().map(|base| PackageName::new(*base).unwrap())).unwrap();
+
+    run(
+        console,
+        (&case.paru, &case.git),
+        StepId::new(1),
+        &targets,
+        session,
+    )
 }
 
 /// What the Console showed, as plain text.

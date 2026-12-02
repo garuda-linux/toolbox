@@ -7,9 +7,23 @@ mod tests;
 use serde::{Deserialize, Serialize};
 
 /// A one-off operation on running units. Enabling and masking are states
-/// and go through the queue instead.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+/// and go through the queue instead. Its string is the systemctl verb, also
+/// the stable id for the UI.
+#[derive(
+    Clone,
+    Copy,
+    Debug,
+    PartialEq,
+    Eq,
+    PartialOrd,
+    Ord,
+    Hash,
+    Serialize,
+    Deserialize,
+    strum::IntoStaticStr,
+)]
 #[serde(rename_all = "kebab-case")]
+#[strum(serialize_all = "kebab-case", const_into_str)]
 pub enum UnitOperation {
     Start,
     Stop,
@@ -17,20 +31,21 @@ pub enum UnitOperation {
     Reload,
 }
 
-impl UnitOperation {
-    /// The systemctl verb, also the stable id for the UI.
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::Start => "start",
-            Self::Stop => "stop",
-            Self::Restart => "restart",
-            Self::Reload => "reload",
-        }
-    }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[derive(
+    Clone,
+    Copy,
+    Debug,
+    PartialEq,
+    Eq,
+    PartialOrd,
+    Ord,
+    Hash,
+    Serialize,
+    Deserialize,
+    strum::IntoStaticStr,
+)]
 #[serde(rename_all = "kebab-case")]
+#[strum(serialize_all = "kebab-case", const_into_str)]
 pub enum UnitScope {
     System,
     User,
@@ -41,12 +56,5 @@ impl UnitScope {
     /// `--user` flag and the Services setting say it.
     pub const fn from_user(user: bool) -> Self {
         if user { Self::User } else { Self::System }
-    }
-
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::System => "system",
-            Self::User => "user",
-        }
     }
 }

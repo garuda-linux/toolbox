@@ -2,17 +2,15 @@
 //! and the Console of a review. A child of the runner, so it reads its
 //! answers, home and stop flag directly.
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::Command;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::mpsc::RecvTimeoutError;
 use std::time::SystemTime;
 use std::{io, thread};
 
 use toolbox_plan::protocol::{Answer, Outcome};
 use toolbox_plan::{BuildRun, PackageName, StepId};
-use toolbox_pty::TerminalSize;
 
 use super::{POLL_INTERVAL, PtyRunner};
 use crate::apply::EventSink;
@@ -61,8 +59,8 @@ impl PtyRunner {
 }
 
 impl Console for PtyRunner {
-    fn home(&self) -> Option<PathBuf> {
-        self.home.clone()
+    fn home(&self) -> Option<&Path> {
+        self.home.as_deref()
     }
 
     fn stop(&self) -> Arc<AtomicBool> {
@@ -97,20 +95,17 @@ impl Console for PtyRunner {
             .map_err(CaptureError::Failed)?;
 
         while !worker.is_finished() {
-            if self.stop_requested() {
-                stop.store(true, Ordering::Relaxed);
-            }
-
-            match self.answers.recv_timeout(POLL_INTERVAL) {
-                Ok(Answer::Cancel | Answer::Finish) | Err(RecvTimeoutError::Disconnected) => {
+            match self.next_answer(POLL_INTERVAL) {
+                Some(Answer::Cancel | Answer::Finish) => {
                     stop.store(true, Ordering::Relaxed);
                     self.cancel(None);
                 }
-                Ok(Answer::Resize { size }) => {
-                    self.size = TerminalSize::from((size.columns, size.rows));
-                }
-                Ok(Answer::Input { data: _ } | Answer::Proceed { step: _ })
-                | Err(RecvTimeoutError::Timeout) => {}
+                Some(
+                    Answer::Resize { size: _ }
+                    | Answer::Input { data: _ }
+                    | Answer::Proceed { step: _ },
+                )
+                | None => {}
             }
         }
 
@@ -131,17 +126,12 @@ impl Console for PtyRunner {
         let mut typed = String::new();
 
         loop {
-            if self.stop_requested() {
-                tracing::info!("asked to stop by a signal");
-                self.cancel(None);
-            }
-
             if self.cancelled || self.finishing {
                 return None;
             }
 
-            match self.answers.recv_timeout(POLL_INTERVAL) {
-                Ok(Answer::Input { data }) => {
+            match self.next_answer(POLL_INTERVAL) {
+                Some(Answer::Input { data }) => {
                     typed.push_str(&data);
 
                     if let Some(end) = typed.find(['\r', '\n']) {
@@ -153,18 +143,15 @@ impl Console for PtyRunner {
                         return Some(typed);
                     }
                 }
-                Ok(Answer::Resize { size }) => {
-                    self.size = TerminalSize::from((size.columns, size.rows));
-                }
-                Ok(Answer::Cancel) | Err(RecvTimeoutError::Disconnected) => {
+                Some(Answer::Cancel) => {
                     self.cancel(None);
                     return None;
                 }
-                Ok(Answer::Finish) => self.finishing = true,
-                Ok(Answer::Proceed { step: _ }) => {
+                Some(Answer::Finish) => self.finishing = true,
+                Some(Answer::Proceed { step: _ }) => {
                     tracing::warn!("ignoring a proceed that no gate waits for");
                 }
-                Err(RecvTimeoutError::Timeout) => {}
+                Some(Answer::Resize { size: _ }) | None => {}
             }
         }
     }

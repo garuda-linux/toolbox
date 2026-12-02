@@ -1,4 +1,4 @@
-use std::io::{BufRead, Cursor, Read};
+use std::io::{self, BufRead, Cursor, Read};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
@@ -17,7 +17,7 @@ struct Watched {
 }
 
 impl Read for Watched {
-    fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
         let read = self.input.read(buf)?;
         self.consumed.store(self.input.position(), Ordering::SeqCst);
         Ok(read)
@@ -25,7 +25,7 @@ impl Read for Watched {
 }
 
 impl BufRead for Watched {
-    fn fill_buf(&mut self) -> std::io::Result<&[u8]> {
+    fn fill_buf(&mut self) -> io::Result<&[u8]> {
         self.input.fill_buf()
     }
 
@@ -60,10 +60,7 @@ fn the_first_line_is_the_request() {
 fn an_empty_stdin_is_rejected() {
     let error = read_request(&mut Cursor::new("")).unwrap_err();
 
-    assert_eq!(
-        error,
-        RequestError::Malformed("no request on stdin".to_owned())
-    );
+    assert_eq!(error, RequestError::Empty);
 }
 
 #[test]
@@ -72,7 +69,11 @@ fn an_overlong_request_is_rejected_without_parsing() {
 
     let error = read_request(&mut Cursor::new(line)).unwrap_err();
 
-    assert_eq!(error, RequestError::Malformed("line too long".to_owned()));
+    let RequestError::Read(cause) = error else {
+        panic!("{error:?}");
+    };
+
+    assert_eq!(cause.kind(), io::ErrorKind::InvalidData);
 }
 
 #[test]

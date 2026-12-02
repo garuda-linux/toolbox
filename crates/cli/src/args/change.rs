@@ -2,12 +2,9 @@
 //! shaped here, the app checks them against the system and the catalogs.
 
 use clap::{Args, Subcommand, ValueEnum};
-use toolbox_plan::{PackageName, Reason, UnitName};
+use toolbox_plan::{EntryId, PackageName, Reason, UnitName};
 
 use super::{Confirm, KernelsList, Read, ReadList};
-
-/// Longer ids name no entry of a catalog, unit or package.
-const ID_MAX: usize = 128;
 
 #[derive(Debug, Args)]
 pub struct UnitArgs {
@@ -43,8 +40,7 @@ pub struct UnitShow {
 #[derive(Debug, Args)]
 pub struct EntryShow {
     /// The id, as the list command prints it.
-    #[arg(value_parser = id)]
-    pub id: String,
+    pub id: EntryId,
 
     #[command(flatten)]
     pub read: Read,
@@ -54,8 +50,7 @@ pub struct EntryShow {
 #[derive(Debug, Args)]
 pub struct EntryArgs {
     /// The id, as the list command prints it.
-    #[arg(value_parser = id)]
-    pub id: String,
+    pub id: EntryId,
 
     #[command(flatten)]
     pub confirm: Confirm,
@@ -88,8 +83,8 @@ pub struct ResetArgs {
     pub list: Option<ResetList>,
 
     /// The settings, as `maintenance reset list` prints them.
-    #[arg(required = true, value_parser = id)]
-    pub entries: Vec<String>,
+    #[arg(required = true)]
+    pub entries: Vec<EntryId>,
 
     #[command(flatten)]
     pub confirm: Confirm,
@@ -106,8 +101,7 @@ pub enum ResetList {
 pub struct TaskArgs {
     /// The task, as `maintenance list` prints it. A repair that reinstalls
     /// or wipes asks for its name to be typed, or takes `--yes`.
-    #[arg(value_parser = id)]
-    pub task: String,
+    pub task: EntryId,
 
     #[command(flatten)]
     pub confirm: Confirm,
@@ -170,22 +164,5 @@ fn unit(text: &str) -> Result<UnitName, String> {
             UnitName::new(format!("{text}.service")).map_err(|_suffixed| error.to_string())
         }
         named => named.map_err(|error| error.to_string()),
-    }
-}
-
-/// An id of a unit, a package or a catalog entry: letters, digits and the
-/// marks such names use, never a space or a shell character.
-pub(super) fn id(text: &str) -> Result<String, String> {
-    let valid = (1..=ID_MAX).contains(&text.len())
-        && text
-            .bytes()
-            .all(|byte| byte.is_ascii_alphanumeric() || b"-_.@:+".contains(&byte));
-
-    if valid {
-        Ok(text.to_owned())
-    } else {
-        Err(format!(
-            "`{text}` is no id: letters, digits and - _ . @ : +, at most {ID_MAX}"
-        ))
     }
 }

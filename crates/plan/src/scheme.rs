@@ -65,11 +65,11 @@ pub struct InvalidRgb(pub String);
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct Rgb([u8; 3]);
 
-impl Rgb {
-    /// # Errors
-    ///
-    /// [`InvalidRgb`] unless `text` is `#` and six hex digits.
-    pub fn parse(text: &str) -> Result<Self, InvalidRgb> {
+impl std::str::FromStr for Rgb {
+    type Err = InvalidRgb;
+
+    /// `#` and six hex digits.
+    fn from_str(text: &str) -> Result<Self, Self::Err> {
         let invalid = || InvalidRgb(text.to_owned());
         let digits = text.strip_prefix('#').ok_or_else(invalid)?;
 
@@ -86,7 +86,9 @@ impl Rgb {
 
         Ok(Self([channel(0)?, channel(2)?, channel(4)?]))
     }
+}
 
+impl Rgb {
     pub const fn bytes(self) -> [u8; 3] {
         self.0
     }

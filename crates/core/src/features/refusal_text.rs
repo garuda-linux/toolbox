@@ -276,8 +276,8 @@ impl From<super::users::input::InputProblem> for &'static str {
 
         match problem {
             InputProblem::Name(rule) => rule.code(),
-            InputProblem::FullName(rule) => rule.as_str(),
-            InputProblem::Home(rule) => rule.as_str(),
+            InputProblem::FullName(rule) => rule.into_str(),
+            InputProblem::Home(rule) => rule.into_str(),
             InputProblem::Refused(refusal) => refusal.code(),
             InputProblem::UidInvalid => "uid-invalid",
         }

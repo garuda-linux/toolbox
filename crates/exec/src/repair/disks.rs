@@ -48,23 +48,29 @@ pub struct Mount {
     pub point: String,
 }
 
+/// Whether a symlink at a device path leads to its target, as the names
+/// below `/dev/mapper` do, or only the node itself counts.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Links {
+    Follow,
+    NoFollow,
+}
+
 /// Looks at device nodes. Tests answer from a list, since only root can
 /// make a block device node.
 pub(super) trait Nodes {
     /// The number of the block device at `path`, `None` when there is
-    /// none. With `follow` a symlink leads to its target, as the names
-    /// below `/dev/mapper` do. Without it only the node itself counts.
-    fn block_device(&self, path: &Path, follow: bool) -> Option<DeviceNumber>;
+    /// none.
+    fn block_device(&self, path: &Path, links: Links) -> Option<DeviceNumber>;
 }
 
 pub(super) struct DeviceNodes;
 
 impl Nodes for DeviceNodes {
-    fn block_device(&self, path: &Path, follow: bool) -> Option<DeviceNumber> {
-        let metadata = if follow {
-            std::fs::metadata(path)
-        } else {
-            std::fs::symlink_metadata(path)
+    fn block_device(&self, path: &Path, links: Links) -> Option<DeviceNumber> {
+        let metadata = match links {
+            Links::Follow => std::fs::metadata(path),
+            Links::NoFollow => std::fs::symlink_metadata(path),
         }
         .ok()?;
 

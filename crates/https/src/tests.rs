@@ -6,7 +6,9 @@ use std::time::Duration;
 use ureq::Body;
 use ureq::http::Response;
 
-use crate::{Attempt, Clock as _, Https, RequestError, Rules, SystemClock, due, next_attempt};
+use crate::{
+    Answer, Attempt, Clock as _, Https, RequestError, Rules, SystemClock, due, next_attempt,
+};
 
 const CAP: u64 = 16;
 
@@ -20,14 +22,18 @@ fn https() -> Https {
     Https::new(&RULES)
 }
 
-fn answer(bytes: usize) -> Response<Body> {
-    Response::new(Body::builder().data(vec![b'a'; bytes]))
+fn answer(bytes: usize) -> Answer {
+    Answer::new(Response::new(Body::builder().data(vec![b'a'; bytes])), CAP)
 }
 
 /// Refused before any connection, so no server has to exist.
-fn refusal(result: Result<Response<Body>, RequestError>) -> String {
+fn refusal(result: Result<Answer, RequestError>) -> String {
     match result {
-        Err(error @ (RequestError::NoAnswer(_) | RequestError::OtherHost(_))) => error.to_string(),
+        Err(
+            error @ (RequestError::NoAnswer(_)
+            | RequestError::OtherHost(_)
+            | RequestError::InvalidUrl(_)),
+        ) => error.to_string(),
         other => panic!("no refusal: {other:?}"),
     }
 }
@@ -71,7 +77,7 @@ fn a_host_that_only_starts_with_the_pinned_one_is_refused() {
 fn a_text_below_the_cap_is_read() {
     let below = usize::try_from(CAP - 1).unwrap();
 
-    assert_eq!(https().text(answer(below)), Ok("a".repeat(below)));
+    assert_eq!(answer(below).text(), Ok("a".repeat(below)));
 }
 
 #[test]
@@ -79,7 +85,7 @@ fn a_text_over_the_cap_is_unreadable() {
     let over = usize::try_from(CAP + 1).unwrap();
 
     assert!(matches!(
-        https().text(answer(over)),
+        answer(over).text(),
         Err(RequestError::Unreadable(_))
     ));
 }
@@ -89,7 +95,7 @@ fn a_reader_stops_at_the_cap() {
     let over = usize::try_from(CAP + 1).unwrap();
     let mut body = Vec::new();
 
-    let read = https().reader(answer(over)).read_to_end(&mut body);
+    let read = answer(over).reader().read_to_end(&mut body);
 
     assert!(read.is_err(), "read {} bytes", body.len());
 }
@@ -98,7 +104,7 @@ fn a_reader_stops_at_the_cap() {
 fn a_reader_hands_on_a_body_within_the_cap() {
     let mut body = Vec::new();
 
-    https().reader(answer(3)).read_to_end(&mut body).unwrap();
+    answer(3).reader().read_to_end(&mut body).unwrap();
 
     assert_eq!(body, b"aaa");
 }
@@ -106,7 +112,7 @@ fn a_reader_hands_on_a_body_within_the_cap() {
 #[test]
 fn a_status_the_server_sent_stays_a_status() {
     assert_eq!(
-        crate::from_call(&ureq::Error::StatusCode(404)),
+        crate::from_call(ureq::Error::StatusCode(404)),
         RequestError::Status(404)
     );
 }

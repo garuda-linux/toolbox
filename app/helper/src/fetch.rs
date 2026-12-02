@@ -33,15 +33,16 @@ pub fn run(path: &str) -> ExitCode {
         return refuse("it does not hand out this file");
     };
 
+    let what = format!("cannot read {path}");
     let answered = if path.is_readable() {
         answer(root, &path)
     } else if is_fetchable(root, &path) {
-        merge_answer(root, &path)
+        merge_answer(root, path)
     } else {
         return refuse("it does not hand out this file");
     };
 
-    print_answer(answered, &format!("cannot read {path}"))
+    print_answer(answered, &what)
 }
 
 /// # Errors
@@ -67,11 +68,8 @@ pub fn answer(root: &Path, path: &ConfigFilePath) -> io::Result<String> {
 /// # Errors
 ///
 /// Like [`answer`].
-pub fn merge_answer(root: &Path, path: &ConfigFilePath) -> io::Result<String> {
-    encoded(read_real(root, path).map(|content| ConfigRead {
-        path: path.clone(),
-        content,
-    }))
+pub fn merge_answer(root: &Path, path: ConfigFilePath) -> io::Result<String> {
+    encoded(read_real(root, &path).map(|content| ConfigRead { path, content }))
 }
 
 fn encoded(read: Result<ConfigRead, ReadError>) -> io::Result<String> {

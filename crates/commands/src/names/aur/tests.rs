@@ -84,7 +84,9 @@ fn no_copy_gives_no_names() {
     for error in [
         AurError::Waiting { next: 1 },
         AurError::Download(DownloadError::Request(RequestError::NoAnswer(
-            "offline".to_owned(),
+            std::sync::Arc::new(toolbox_aur::ClientError::Io(std::io::Error::other(
+                "offline",
+            ))),
         ))),
         AurError::Storage {
             path: "index.json".into(),

@@ -163,7 +163,7 @@ impl SystemDiagnostics {
 
         tracing::debug!(
             "helper read {}: {} after {} ms",
-            kind.as_str(),
+            kind.into_str(),
             describe(&result),
             started.elapsed().as_millis()
         );

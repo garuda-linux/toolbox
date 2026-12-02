@@ -1,25 +1,48 @@
 //! Starting a program with a new pseudo-terminal as its controlling
 //! terminal, with the failing stage named in every error.
 
+use std::ffi::OsStr;
 use std::fs::File;
+use std::os::fd::OwnedFd;
+use std::os::unix::ffi::OsStrExt as _;
+use std::os::unix::fs::OpenOptionsExt as _;
 use std::os::unix::process::CommandExt as _;
 use std::path::Path;
 use std::process::{Child, Stdio};
 use std::{io, ptr};
+
+#[cfg(test)]
+mod tests;
 
 use rustix::pty::{OpenptFlags, grantpt, openpt, ptsname, unlockpt};
 
 use crate::PtyCommand;
 use crate::size::winsize;
 
-/// `error` with the `stage` that failed in front. A bare errno never says
-/// which step went wrong.
-pub fn stage_error<E>(stage: &str, error: E) -> io::Error
+/// A failed stage of a start or a run. A bare errno never says which step
+/// went wrong.
+#[derive(Debug, thiserror::Error)]
+#[error("{stage}: {source}")]
+pub struct StageError {
+    stage: String,
+    #[source]
+    source: io::Error,
+}
+
+/// `error` with the `stage` that failed, of the same kind as `error`.
+pub fn stage_error<E>(stage: impl Into<String>, error: E) -> io::Error
 where
     E: Into<io::Error>,
 {
-    let error = error.into();
-    io::Error::new(error.kind(), format!("{stage}: {error}"))
+    let source = error.into();
+
+    io::Error::new(
+        source.kind(),
+        StageError {
+            stage: stage.into(),
+            source,
+        },
+    )
 }
 
 /// Starts `command` with the slave side as stdin, stdout and stderr and as
@@ -30,24 +53,7 @@ where
 /// When a terminal stage or the spawn itself fails. The message names the
 /// stage.
 pub fn spawn(command: &PtyCommand) -> io::Result<(Child, File)> {
-    let master = openpt(OpenptFlags::RDWR | OpenptFlags::NOCTTY | OpenptFlags::CLOEXEC)
-        .map_err(|error| stage_error("open a terminal master", error))?;
-
-    grantpt(&master).map_err(|error| stage_error("grant a terminal", error))?;
-    unlockpt(&master).map_err(|error| stage_error("unlock a terminal", error))?;
-
-    // Input to a program that stopped reading would otherwise block the
-    // thread that also watches for a cancel.
-    rustix::io::ioctl_fionbio(&master, true)
-        .map_err(|error| stage_error("make a terminal non-blocking", error))?;
-    let name =
-        ptsname(&master, Vec::new()).map_err(|error| stage_error("name a terminal", error))?;
-
-    let slave = File::options()
-        .read(true)
-        .write(true)
-        .open(Path::new(&*name.to_string_lossy()))
-        .map_err(|error| stage_error("open a terminal slave", error))?;
+    let (master, slave) = open_terminal()?;
 
     rustix::termios::tcsetwinsize(&slave, winsize(command.terminal_size()))
         .map_err(|error| stage_error("size a terminal", error))?;
@@ -82,9 +88,37 @@ pub fn spawn(command: &PtyCommand) -> io::Result<(Child, File)> {
 
     let child = process
         .spawn()
-        .map_err(|error| stage_error(&format!("start {}", command.program().display()), error))?;
+        .map_err(|error| stage_error(format!("start {}", command.program().display()), error))?;
 
     Ok((child, File::from(master)))
+}
+
+/// A new terminal: its master side, non-blocking, and its slave side.
+fn open_terminal() -> io::Result<(OwnedFd, File)> {
+    let master = openpt(OpenptFlags::RDWR | OpenptFlags::NOCTTY | OpenptFlags::CLOEXEC)
+        .map_err(|error| stage_error("open a terminal master", error))?;
+
+    grantpt(&master).map_err(|error| stage_error("grant a terminal", error))?;
+    unlockpt(&master).map_err(|error| stage_error("unlock a terminal", error))?;
+
+    // Input to a program that stopped reading would otherwise block the
+    // thread that also watches for a cancel.
+    rustix::io::ioctl_fionbio(&master, true)
+        .map_err(|error| stage_error("make a terminal non-blocking", error))?;
+    let name =
+        ptsname(&master, Vec::new()).map_err(|error| stage_error("name a terminal", error))?;
+
+    // Without O_NOCTTY a session leader that has no terminal, such as the
+    // app from an autostart or `setsid`, would take this one: the program
+    // could not, and the app would get its hangup.
+    let slave = File::options()
+        .read(true)
+        .write(true)
+        .custom_flags(libc::O_NOCTTY)
+        .open(Path::new(OsStr::from_bytes(name.to_bytes())))
+        .map_err(|error| stage_error("open a terminal slave", error))?;
+
+    Ok((master, slave))
 }
 
 /// An app started with SIGINT ignored, as a script's `&` does, passes that

@@ -7,8 +7,9 @@
 mod tests;
 
 use serde::{Deserialize, Serialize};
+use strum::VariantArray as _;
 
-use crate::component::has_plain_components;
+use crate::component::{InvalidPathShape, PathShape, check_parts};
 use crate::procedure::{Command, Program};
 use crate::shown::Shown;
 
@@ -19,12 +20,26 @@ pub const EDIT_FOLDER: &str = "garuda-toolbox/edit";
 /// Linux's `PATH_MAX`.
 const MAX_PATH_BYTES: usize = 4096;
 
+const SHAPE: PathShape = PathShape::new(MAX_PATH_BYTES);
+
 /// Lets the Console's glass show behind vim and Neovim, whose colour schemes fill it.
 const CLEAR_BACKGROUND: &str =
     "highlight Normal ctermbg=NONE guibg=NONE | highlight NonText ctermbg=NONE guibg=NONE";
 
 /// A terminal editor that runs inside the Console.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[derive(
+    Clone,
+    Copy,
+    Debug,
+    PartialEq,
+    Eq,
+    PartialOrd,
+    Ord,
+    Hash,
+    Serialize,
+    Deserialize,
+    strum::VariantArray,
+)]
 #[serde(rename_all = "kebab-case")]
 pub enum Editor {
     Micro,
@@ -41,14 +56,10 @@ pub enum Editor {
 
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum InvalidEditCopy {
-    #[error("the path of the copy is longer than {max} bytes")]
-    TooLong { max: usize },
+    #[error("the path of the copy {0}")]
+    Shape(#[from] InvalidPathShape),
     #[error("the path of the copy `{}` is not absolute", Shown::new(.0))]
     Relative(String),
-    #[error("the path of the copy contains `{}`", .0.escape_debug())]
-    InvalidCharacter(char),
-    #[error("the path of the copy `{}` has an empty, `.` or `..` component", Shown::new(.0))]
-    InvalidComponent(String),
     #[error("the copy `{}` is not a file in the toolbox's edit folder", Shown::new(.0))]
     OutsideEditFolder(String),
 }
@@ -63,21 +74,8 @@ validated_string!(EditCopy, InvalidEditCopy);
 
 impl Editor {
     /// The fallbacks, in the order they are tried when `$VISUAL` and
-    /// `$EDITOR` name none of [`Editor::ALL`]. micro is what Garuda ships.
+    /// `$EDITOR` name none of the editors. micro is what Garuda ships.
     pub const FALLBACKS: [Self; 3] = [Self::Micro, Self::Nano, Self::Vi];
-
-    pub const ALL: [Self; 10] = [
-        Self::Micro,
-        Self::Nano,
-        Self::Vim,
-        Self::Neovim,
-        Self::Vi,
-        Self::Helix,
-        Self::Emacs,
-        Self::Ne,
-        Self::Joe,
-        Self::Mcedit,
-    ];
 
     /// The editor a `$VISUAL` or `$EDITOR` value asks for: the file name
     /// of its first word. Arguments and folders in the value are dropped,
@@ -86,8 +84,9 @@ impl Editor {
         let word = value.split_whitespace().next()?;
         let name = word.rsplit('/').next()?;
 
-        Self::ALL
-            .into_iter()
+        Self::VARIANTS
+            .iter()
+            .copied()
             .find(|editor| editor.names().contains(&name))
     }
 
@@ -146,36 +145,20 @@ impl Editor {
 impl EditCopy {
     /// # Errors
     ///
-    /// [`InvalidEditCopy`] for a path that is overlong, relative, has a
+    /// [`InvalidEditCopy`] for a path that is empty, overlong, relative, has a
     /// [hidden](toolbox_text::is_hidden) character or an empty, `.` or `..`
     /// component, or is no
     /// file directly in a `garuda-toolbox/edit` folder.
     pub fn new(value: impl Into<String>) -> Result<Self, InvalidEditCopy> {
         let value = value.into();
 
-        if value.len() > MAX_PATH_BYTES {
-            return Err(InvalidEditCopy::TooLong {
-                max: MAX_PATH_BYTES,
-            });
-        }
+        SHAPE.check_text(&value)?;
 
-        // Before anything that quotes the value: an escape sequence never
-        // reaches a message.
-        if let Some(character) = value
-            .chars()
-            .find(|character| toolbox_text::is_hidden(*character))
-        {
-            return Err(InvalidEditCopy::InvalidCharacter(character));
-        }
-
-        let Some(relative) = value.strip_prefix('/') else {
+        if !value.starts_with('/') {
             return Err(InvalidEditCopy::Relative(value));
-        };
-
-        if !has_plain_components(relative) {
-            return Err(InvalidEditCopy::InvalidComponent(value));
         }
 
+        let value = check_parts(value)?;
         let in_edit_folder = value
             .rsplit_once('/')
             .is_some_and(|(folder, _)| folder.ends_with(&format!("/{EDIT_FOLDER}")));

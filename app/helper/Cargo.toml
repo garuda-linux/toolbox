@@ -17,7 +17,9 @@ close_fds.workspace = true
 log.workspace = true
 rustix = { workspace = true, features = ["process", "fs", "net", "termios", "stdio", "thread"] }
 signal-hook.workspace = true
+serde_json.workspace = true
 thiserror.workspace = true
+zeroize.workspace = true
 
 [dev-dependencies]
 rustix = { workspace = true, features = ["pty"] }

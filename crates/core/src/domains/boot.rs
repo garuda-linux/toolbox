@@ -90,7 +90,7 @@ impl Domain for GrubDefaults {
     }
 
     fn key(item: &GrubKey) -> String {
-        item.as_str().to_owned()
+        item.into_str().to_owned()
     }
 
     fn summary(_item: &GrubKey, wish: &GrubSetting) -> Summary {

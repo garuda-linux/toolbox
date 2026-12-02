@@ -22,7 +22,7 @@ fn every_unit_operation_controls_system_units_through_systemctl() {
             shown(&action),
             [format!(
                 "systemctl {} -- cups.socket sshd.service",
-                operation.as_str()
+                operation.into_str()
             )]
         );
     }
@@ -30,7 +30,7 @@ fn every_unit_operation_controls_system_units_through_systemctl() {
 
 #[test]
 fn unit_operations_have_stable_ids() {
-    let ids: Vec<&str> = OPERATIONS.into_iter().map(UnitOperation::as_str).collect();
+    let ids: Vec<&str> = OPERATIONS.into_iter().map(<&str>::from).collect();
 
     assert_eq!(ids, ["start", "stop", "restart", "reload"]);
 }
@@ -160,8 +160,8 @@ fn the_user_flag_picks_the_users_own_units() {
 
 #[test]
 fn unit_scopes_have_stable_ids() {
-    assert_eq!(UnitScope::System.as_str(), "system");
-    assert_eq!(UnitScope::User.as_str(), "user");
+    assert_eq!(UnitScope::System.into_str(), "system");
+    assert_eq!(UnitScope::User.into_str(), "user");
     assert_eq!(
         serde_json::to_string(&UnitScope::User).unwrap(),
         r#""user""#

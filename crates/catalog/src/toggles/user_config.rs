@@ -97,9 +97,9 @@ pub fn reload(name: Option<&str>, edits_config: bool) -> Result<Option<ConfigRel
         return Err(Problem::ReloadWithoutUserConfig);
     }
 
-    ConfigReload::from_id(name)
+    name.parse::<ConfigReload>()
         .map(Some)
-        .ok_or_else(|| Problem::UnknownReload(name.to_owned()))
+        .map_err(|_unknown| Problem::UnknownReload(name.to_owned()))
 }
 
 fn path(value: String) -> Result<HomePath, Problem> {

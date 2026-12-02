@@ -47,7 +47,7 @@ pub fn toggle(args: &EntryArgs, want: Toggle, runtime: &Runtime, out: &mut Out<'
     let catalogs = catalogs();
     let planned = change::toggle(
         &toggle_pages(&catalogs),
-        &args.id,
+        args.id.as_str(),
         want,
         &snapshot(&catalogs),
     );
@@ -69,7 +69,13 @@ pub fn toggle_pages(catalogs: &Catalogs) -> Vec<&ToggleCatalog> {
 
 pub fn app(args: &EntryArgs, want: Toggle, runtime: &Runtime, out: &mut Out<'_>) -> Exit {
     let catalogs = catalogs();
-    let planned = change::app(&catalogs.apps.apps, &args.id, want, &snapshot(&catalogs));
+    let planned = change::app(
+        &catalogs.apps.apps,
+        args.id.as_str(),
+        want,
+        &snapshot(&catalogs),
+    );
+
     run(planned, args.confirm, None, runtime, out)
 }
 
@@ -141,11 +147,11 @@ pub fn kernel(
 }
 
 pub fn task(args: &TaskArgs, runtime: &Runtime, out: &mut Out<'_>) -> Exit {
-    if args.task == RANK_MIRRORS {
+    if args.task.as_str() == RANK_MIRRORS {
         return super::mirrors::rank(args.confirm, runtime, out);
     }
 
-    if args.task == AUR_UPGRADE {
+    if args.task.as_str() == AUR_UPGRADE {
         let mut snapshot = system();
         super::root::sudo_route(out.settings(), &mut snapshot);
         let steps = super::aur_upgrade::of_system(out.settings(), &snapshot).after(Vec::new());
@@ -155,7 +161,7 @@ pub fn task(args: &TaskArgs, runtime: &Runtime, out: &mut Out<'_>) -> Exit {
 
     let snapshot = system();
     let found = Programs::check().garuda_update;
-    match change::task(&args.task, upgrader(&snapshot, found)) {
+    match change::task(args.task.as_str(), upgrader(&snapshot, found)) {
         Ok((plan, typed)) => run(Ok(plan), args.confirm, typed.as_deref(), runtime, out),
         Err(refused) => run(Err(refused), args.confirm, None, runtime, out),
     }

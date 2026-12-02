@@ -1,3 +1,5 @@
+use strum::VariantArray as _;
+
 use super::root_actions::every_root_action;
 use crate::procedure::{Builtin, Command, Invocation, Program, initramfs_rebuilds, uki_rebuilds};
 use crate::{Editor, EspPlace, InstalledLoader, boot_loader_steps};
@@ -6,7 +8,9 @@ use crate::{Editor, EspPlace, InstalledLoader, boot_loader_steps};
 /// user, and the editors belong to user steps only.
 fn never_as_root(program: Program) -> bool {
     matches!(program, Program::Paru | Program::Makepkg | Program::Git)
-        || Editor::ALL.iter().any(|editor| editor.program() == program)
+        || Editor::VARIANTS
+            .iter()
+            .any(|editor| editor.program() == program)
 }
 
 /// The programs of one step. A builtin that runs programs of its own is

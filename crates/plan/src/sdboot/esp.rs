@@ -1,10 +1,15 @@
 #[cfg(test)]
 mod tests;
 
+use strum::VariantArray as _;
+
 use crate::repair::ESP_FOLDER;
 
 /// Where the EFI system partition is mounted, as `bootctl` looks for it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+/// Its variants are in `bootctl`'s order.
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize, strum::VariantArray,
+)]
 #[serde(rename_all = "kebab-case")]
 pub enum EspPlace {
     Efi,
@@ -13,9 +18,6 @@ pub enum EspPlace {
 }
 
 impl EspPlace {
-    /// In `bootctl`'s order.
-    pub const ALL: [Self; 3] = [Self::Efi, Self::Boot, Self::BootEfi];
-
     /// The folder below `/`.
     pub const fn inside(self) -> &'static str {
         match self {
@@ -48,7 +50,7 @@ pub fn esp_place(mountinfo: &str) -> Option<EspPlace> {
         })
         .collect();
 
-    EspPlace::ALL.into_iter().find(|place| {
+    EspPlace::VARIANTS.iter().copied().find(|place| {
         fat.iter()
             .any(|mounted| mounted.strip_prefix('/') == Some(place.inside()))
     })

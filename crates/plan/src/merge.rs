@@ -29,7 +29,8 @@ const SUDOERS_D: &str = "/etc/sudoers.d/";
 const MERGE_WHY: &str =
     "only when pacman lists the file as a backup file and neither file changed meanwhile";
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, strum::IntoStaticStr)]
+#[strum(serialize_all = "kebab-case", const_into_str)]
 pub enum CopyKind {
     /// `.pacnew`
     New,
@@ -84,8 +85,8 @@ pub struct MergeChoice {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(try_from = "RawMergeResolve")]
 pub struct MergeResolve {
-    pub copy: MergeCopy,
-    pub choice: MergeChoice,
+    copy: MergeCopy,
+    choice: MergeChoice,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
@@ -97,17 +98,6 @@ pub struct UnfitChoice(MergeCopy);
 struct RawMergeResolve {
     copy: MergeCopy,
     choice: MergeChoice,
-}
-
-impl CopyKind {
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::New => "new",
-            Self::Saved => "saved",
-            Self::OlderSave => "older-save",
-            Self::Orig => "orig",
-        }
-    }
 }
 
 impl MergeCopy {
@@ -168,6 +158,14 @@ impl TryFrom<String> for MergeCopy {
     }
 }
 
+impl std::str::FromStr for MergeCopy {
+    type Err = InvalidMergeCopy;
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        Self::new(s)
+    }
+}
+
 impl AsRef<str> for MergeCopy {
     fn as_ref(&self) -> &str {
         self.path.as_str()
@@ -198,18 +196,31 @@ impl TryFrom<RawMergeResolve> for MergeResolve {
     type Error = UnfitChoice;
 
     fn try_from(raw: RawMergeResolve) -> Result<Self, Self::Error> {
-        if !raw.choice.fits(&raw.copy) {
-            return Err(UnfitChoice(raw.copy));
-        }
-
-        Ok(Self {
-            copy: raw.copy,
-            choice: raw.choice,
-        })
+        Self::new(raw.copy, raw.choice)
     }
 }
 
 impl MergeResolve {
+    /// # Errors
+    ///
+    /// [`UnfitChoice`] for a choice the copy does not allow, see
+    /// [`MergeChoice::fits`].
+    pub fn new(copy: MergeCopy, choice: MergeChoice) -> Result<Self, UnfitChoice> {
+        if !choice.fits(&copy) {
+            return Err(UnfitChoice(copy));
+        }
+
+        Ok(Self { copy, choice })
+    }
+
+    pub const fn copy(&self) -> &MergeCopy {
+        &self.copy
+    }
+
+    pub const fn choice(&self) -> &MergeChoice {
+        &self.choice
+    }
+
     /// The step as the Console shows it, without its note.
     pub fn command(&self) -> String {
         let copy = &self.copy.path;

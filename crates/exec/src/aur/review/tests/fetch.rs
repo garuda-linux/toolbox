@@ -4,7 +4,7 @@ use toolbox_plan::AUR_CLONE;
 use toolbox_plan::protocol::Outcome;
 
 use super::support::{
-    Fetch, OCTOPI, QUESTION, asked, case, enter_at, review, review_on, reviewed, shown,
+    Fetch, OCTOPI, QUESTION, asked, case, enter_at, review, review_in_pty, reviewed, shown,
 };
 use crate::test_support::mode;
 
@@ -119,7 +119,7 @@ fn cancel_during_the_fetch_stops_paru() {
 
     let started = std::time::Instant::now();
 
-    let (outcome, session) = review_on(&case, &[OCTOPI], vec![], None, (tx, rx));
+    let (outcome, session) = review_in_pty(&case, &[OCTOPI], (tx, rx));
     canceller.join().unwrap();
 
     assert!(started.elapsed() < std::time::Duration::from_secs(20));

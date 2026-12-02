@@ -1,6 +1,8 @@
-use clap::builder::{PossibleValuesParser, TypedValueParser as _};
+use std::str::FromStr;
+
+use clap::builder::{PossibleValuesParser, TypedValueParser};
 use clap::{Args, Subcommand};
-use toolbox_plan::{DnsProvider, GarudaUpdateFlag, WifiBackend};
+use toolbox_plan::{DnsProvider, GarudaUpdateFlag, VariantArray, WifiBackend};
 
 use super::net::OnOff;
 use super::{Confirm, ReadList};
@@ -31,8 +33,7 @@ pub enum TweaksCommand {
 
 #[derive(Debug, Args)]
 pub struct DnsArgs {
-    #[arg(value_parser = PossibleValuesParser::new(DnsProvider::ALL.map(DnsProvider::as_str))
-        .try_map(|name: String| named(&DnsProvider::ALL, DnsProvider::as_str, &name)))]
+    #[arg(value_parser = named::<DnsProvider>())]
     pub provider: DnsProvider,
 
     #[command(flatten)]
@@ -41,8 +42,7 @@ pub struct DnsArgs {
 
 #[derive(Debug, Args)]
 pub struct WifiBackendArgs {
-    #[arg(value_parser = PossibleValuesParser::new(WifiBackend::ALL.map(WifiBackend::as_str))
-        .try_map(|name: String| named(&WifiBackend::ALL, WifiBackend::as_str, &name)))]
+    #[arg(value_parser = named::<WifiBackend>())]
     pub backend: WifiBackend,
 
     #[command(flatten)]
@@ -59,8 +59,7 @@ pub struct HblockArgs {
 
 #[derive(Debug, Args)]
 pub struct UpdateFlagArgs {
-    #[arg(value_parser = PossibleValuesParser::new(GarudaUpdateFlag::ALL.map(GarudaUpdateFlag::as_str))
-        .try_map(|name: String| named(&GarudaUpdateFlag::ALL, GarudaUpdateFlag::as_str, &name)))]
+    #[arg(value_parser = named::<GarudaUpdateFlag>())]
     pub flag: GarudaUpdateFlag,
 
     pub state: OnOff,
@@ -69,14 +68,15 @@ pub struct UpdateFlagArgs {
     pub confirm: Confirm,
 }
 
-/// The value called `name`. The possible values were checked first, so
-/// the error stays a fallback.
-fn named<T>(all: &[T], as_str: fn(T) -> &'static str, name: &str) -> Result<T, String>
+/// One of the values of `T`, by the name its `FromStr` reads. The possible
+/// values are checked first, so the error stays a fallback.
+pub(super) fn named<T>() -> impl TypedValueParser<Value = T>
 where
-    T: Copy,
+    T: VariantArray + FromStr + Clone + Send + Sync + 'static,
+    &'static str: From<&'static T>,
 {
-    all.iter()
-        .copied()
-        .find(|value| as_str(*value) == name)
-        .ok_or_else(|| format!("no value is called `{name}`"))
+    PossibleValuesParser::new(T::VARIANTS.iter().map(<&str>::from)).try_map(|name: String| {
+        name.parse::<T>()
+            .map_err(|_unknown| format!("no value is called `{name}`"))
+    })
 }

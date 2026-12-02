@@ -10,7 +10,7 @@ use toolbox_cli::Exit;
 use toolbox_cli::args::{SetupCommand, ToggleList, TogglePage};
 use toolbox_core::features::toggles;
 use toolbox_core::{ChangeSet, Snapshot, Toggle, plan};
-use toolbox_plan::Plan;
+use toolbox_plan::{EntryId, Plan};
 
 use super::act::run;
 use super::change::{Refused, toggle_refused};
@@ -49,20 +49,20 @@ pub fn command(command: SetupCommand, runtime: &Runtime, out: &mut Out<'_>) -> E
 /// page refuses.
 pub fn apply(
     catalog: &ToggleCatalog,
-    ids: &[String],
+    ids: &[EntryId],
     snapshot: &Snapshot,
 ) -> Result<Plan, Refused> {
     let mut changes = ChangeSet::default();
     for id in ids {
-        if catalog.entry(id).is_none() {
+        if catalog.entry(id.as_str()).is_none() {
             return Err(Refused::Unknown(format!(
                 "the Setup Assistant offers no `{id}`, see `setup list`"
             )));
         }
 
-        toggles::toggle(catalog, id, Toggle::On, snapshot, &mut changes).map_err(|refusal| {
-            Refused::Rule(format!("`{id}`: {}", toggle_refused(refusal).message()))
-        })?;
+        toggles::toggle(catalog, id.as_str(), Toggle::On, snapshot, &mut changes).map_err(
+            |refusal| Refused::Rule(format!("`{id}`: {}", toggle_refused(refusal).message())),
+        )?;
     }
 
     Ok(plan(&changes))

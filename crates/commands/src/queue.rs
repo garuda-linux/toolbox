@@ -81,7 +81,7 @@ pub fn command(command: QueueCommand, runtime: &Runtime, out: &mut Out<'_>) -> E
         QueueCommand::Show(read) => show(&*store, &system, read, out),
         QueueCommand::Add(args) => add(&args, &context, out),
         QueueCommand::Remove(args) => {
-            match remove_change(&*store, &system, &args.change, words()) {
+            match remove_change(&*store, &system, args.change.as_str(), words()) {
                 Ok(left) => done(&format!("Taken back, {}", waiting(left)), &*store, out),
                 Err(failed) => failed.say(out),
             }

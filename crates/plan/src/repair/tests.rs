@@ -1,3 +1,5 @@
+use strum::VariantArray as _;
+
 use super::{
     InstalledSystem, REPAIR_MAPPER, REPAIR_ROOT, REPAIR_VOLUME, RepairMount, RepairNeed,
     RepairRoot, RepairWork, RootLayout,
@@ -99,6 +101,14 @@ fn layouts_have_stable_ids() {
         serde_json::to_string(&RootLayout::Subvolume).unwrap(),
         "\"subvolume\""
     );
+
+    let ids: Vec<&str> = RootLayout::VARIANTS
+        .iter()
+        .map(RootLayout::into_str)
+        .collect();
+
+    assert_eq!(ids, ["plain", "subvolume"]);
+    assert_eq!("plain".parse(), Ok(RootLayout::Plain));
 }
 
 /// The roles are types: the wire cannot put a whole disk where a

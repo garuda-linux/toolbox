@@ -1,6 +1,8 @@
+mod answers;
 mod build;
 mod gates;
 mod late;
+mod shielded;
 
 use std::path::Path;
 use std::sync::Arc;

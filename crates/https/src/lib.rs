@@ -7,6 +7,7 @@
 //! [`Clock`] lives here too, so every cache of a download reads the time
 //! the same way.
 
+mod answer;
 mod attempt;
 #[cfg(test)]
 mod tests;
@@ -14,14 +15,17 @@ mod tests;
 use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
+pub use answer::Answer;
 pub use attempt::{Attempt, due, next_attempt};
-/// The client's own error, the source of [`RequestError::Unreadable`].
+/// The client's own error, the source of [`RequestError::NoAnswer`] and
+/// [`RequestError::Unreadable`].
 pub use ureq::Error as ClientError;
 use ureq::config::Config;
+pub use ureq::http;
+use ureq::http::uri::InvalidUri;
 use ureq::http::{HeaderName, Response, Uri};
 use ureq::tls::{RootCerts, TlsConfig, TlsProvider};
-use ureq::{Agent, RequestBuilder};
-pub use ureq::{Body, BodyReader, http};
+use ureq::{Agent, Body, RequestBuilder};
 
 /// The only port an agent reaches.
 const HTTPS_PORT: u16 = 443;
@@ -45,15 +49,20 @@ pub struct Rules {
 /// Why a request got no answer to read. The words are the HTTP client's,
 /// for the log and a message's details. Never a part of an answer.
 ///
-/// Two are equal when of one kind and read the same, as the client's
-/// error has no equality of its own.
+/// Two are equal when of one kind with the same host or status. The
+/// client's errors have no equality of their own, so two of one such kind
+/// count as equal. They are shared so the error stays `Clone`.
 #[derive(Clone, Debug, thiserror::Error)]
 pub enum RequestError {
     /// The server was not reached or did not answer in time: no network,
     /// DNS, TLS, a timeout, plain HTTP. The news feed puts a body past its
     /// cap here too.
     #[error("{0}")]
-    NoAnswer(String),
+    NoAnswer(#[source] Arc<ureq::Error>),
+    /// A URL the code names that does not parse, refused before any
+    /// connection.
+    #[error("the URL is invalid: {0}")]
+    InvalidUrl(#[source] Arc<InvalidUri>),
     /// A URL of another host or port than the agent's, refused before any
     /// connection.
     #[error("{0} is not on the one host of this agent")]
@@ -62,15 +71,20 @@ pub enum RequestError {
     #[error("the server answered with status {0}")]
     Status(u16),
     /// The answer could not be read, or it is larger than allowed.
-    /// Shared so the error stays `Clone`.
     #[error("the answer could not be read: {0}")]
     Unreadable(#[source] Arc<ureq::Error>),
 }
 
 impl PartialEq for RequestError {
     fn eq(&self, other: &Self) -> bool {
-        std::mem::discriminant(self) == std::mem::discriminant(other)
-            && self.to_string() == other.to_string()
+        match (self, other) {
+            (Self::OtherHost(one), Self::OtherHost(two)) => one == two,
+            (Self::Status(one), Self::Status(two)) => one == two,
+            (Self::NoAnswer(_), Self::NoAnswer(_))
+            | (Self::InvalidUrl(_), Self::InvalidUrl(_))
+            | (Self::Unreadable(_), Self::Unreadable(_)) => true,
+            _ => false,
+        }
     }
 }
 
@@ -122,15 +136,11 @@ impl Https {
     ///
     /// [`RequestError`] when the URL is of another host, the server was
     /// not reached or sent a status other than 2xx.
-    pub fn get(
-        &self,
-        url: &str,
-        headers: &[(HeaderName, &str)],
-    ) -> Result<Response<Body>, RequestError> {
+    pub fn get(&self, url: &str, headers: &[(HeaderName, &str)]) -> Result<Answer, RequestError> {
         self.check_host(url)?;
         let request = with_headers(self.agent.get(url), headers);
 
-        answered(request.call())
+        answered(request.call()).map(|response| Answer::new(response, self.max_body_bytes))
     }
 
     /// # Errors
@@ -142,32 +152,11 @@ impl Https {
         url: &str,
         headers: &[(HeaderName, &str)],
         body: &str,
-    ) -> Result<Response<Body>, RequestError> {
+    ) -> Result<Answer, RequestError> {
         self.check_host(url)?;
         let request = with_headers(self.agent.post(url), headers);
 
-        answered(request.send(body))
-    }
-
-    /// The body, failing at the first byte past the cap.
-    pub fn reader(&self, response: Response<Body>) -> BodyReader<'static> {
-        response
-            .into_body()
-            .into_with_config()
-            .limit(self.max_body_bytes)
-            .reader()
-    }
-
-    /// # Errors
-    ///
-    /// [`RequestError::Unreadable`] for a body past the cap or not UTF-8.
-    pub fn text(&self, mut response: Response<Body>) -> Result<String, RequestError> {
-        response
-            .body_mut()
-            .with_config()
-            .limit(self.max_body_bytes)
-            .read_to_string()
-            .map_err(|error| RequestError::Unreadable(Arc::new(error)))
+        answered(request.send(body)).map(|response| Answer::new(response, self.max_body_bytes))
     }
 
     /// Every address is a constant, so another host is a mistake in the
@@ -175,7 +164,7 @@ impl Https {
     fn check_host(&self, url: &str) -> Result<(), RequestError> {
         let uri: Uri = url
             .parse()
-            .map_err(|error: http::uri::InvalidUri| RequestError::NoAnswer(error.to_string()))?;
+            .map_err(|error: InvalidUri| RequestError::InvalidUrl(Arc::new(error)))?;
 
         let host = uri
             .host()
@@ -231,7 +220,7 @@ fn with_headers<B>(
 
 /// ureq returns a 3xx as an answer when it follows no redirect, so only 2xx counts as success.
 fn answered(result: Result<Response<Body>, ureq::Error>) -> Result<Response<Body>, RequestError> {
-    let response = result.map_err(|error| from_call(&error))?;
+    let response = result.map_err(from_call)?;
     if response.status().is_success() {
         Ok(response)
     } else {
@@ -240,10 +229,10 @@ fn answered(result: Result<Response<Body>, ureq::Error>) -> Result<Response<Body
 }
 
 /// ureq reports a status as an error, which still means the server answered.
-fn from_call(error: &ureq::Error) -> RequestError {
-    if let &ureq::Error::StatusCode(status) = error {
+fn from_call(error: ureq::Error) -> RequestError {
+    if let ureq::Error::StatusCode(status) = error {
         RequestError::Status(status)
     } else {
-        RequestError::NoAnswer(error.to_string())
+        RequestError::NoAnswer(Arc::new(error))
     }
 }

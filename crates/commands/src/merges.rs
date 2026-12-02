@@ -140,7 +140,7 @@ pub fn rows(paths: &[PathBuf], read: &dyn Fn(&MergeCopy) -> MergePair) -> Vec<Me
                     let pair = read(&copy);
                     MergeRow {
                         file: Some(copy.original().clone()),
-                        kind: copy.kind().as_str().to_owned(),
+                        kind: copy.kind().into_str().to_owned(),
                         state: state(&pair),
                         unread: texts(&pair).is_err(),
                         copy: Ok(copy),

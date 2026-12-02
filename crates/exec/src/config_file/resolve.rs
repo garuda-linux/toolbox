@@ -181,20 +181,10 @@ pub fn resolve(root: &Path, path: &ConfigFilePath) -> Result<RealPath, Unresolve
 }
 
 /// The target is text of the file system: it is shown, so it loses what
-/// could break a line or act as a code.
+/// could break a line, act as a code or hide what it says.
 fn refused(reason: FetchRefusal, target: &str) -> Unresolved {
     Unresolved::Refused {
         reason,
-        target: target
-            .chars()
-            .take(MAX_SHOWN_CHARACTERS)
-            .map(|character| {
-                if character.is_control() {
-                    char::REPLACEMENT_CHARACTER
-                } else {
-                    character
-                }
-            })
-            .collect(),
+        target: toolbox_text::plain_up_to(target, MAX_SHOWN_CHARACTERS).into_string(),
     }
 }

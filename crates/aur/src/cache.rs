@@ -13,7 +13,7 @@ use std::time::UNIX_EPOCH;
 
 use parking_lot::Mutex;
 use serde::{Deserialize, Serialize};
-use toolbox_fs::{Permissions, Replace};
+use toolbox_fs::{Mode, Permissions, Replace};
 use toolbox_https::{Attempt, Clock, SystemClock, due, next_attempt};
 use toolbox_state::aur::AurIndex;
 
@@ -29,7 +29,7 @@ const META_FILE: &str = "meta.json";
 const MAX_UNPACKED_BYTES: u64 = 256 << 20;
 
 /// Only the user reads the copy, as the rest of the cache folder.
-const PRIVATE: Permissions = Permissions::Exactly(0o600);
+const PRIVATE: Permissions = Permissions::Exactly(Mode::RUSR.union(Mode::WUSR));
 
 /// The trimmed copy in a folder of its own, downloaded at most once a
 /// day.

@@ -3,7 +3,7 @@
 #[cfg(test)]
 mod tests;
 
-use crate::component::has_plain_components;
+use crate::component::{InvalidPathShape, PathShape, check_parts};
 use crate::shown::Shown;
 
 /// The folders whose files the helper hands out and replaces.
@@ -57,21 +57,15 @@ const CONFIG_BACKUPS: &str = "var/lib/garuda-toolbox/backups";
 /// `PATH_MAX` minus room for the backup folder in front of it.
 pub const MAX_PATH_BYTES: usize = 1024;
 
-/// The longest file name Linux takes.
-const MAX_NAME_BYTES: usize = 255;
+/// Components become arguments and file names, so only ASCII survives.
+const SHAPE: PathShape = PathShape::new(MAX_PATH_BYTES).refusing(|character| !character.is_ascii());
 
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum InvalidConfigFilePath {
-    #[error("the config file path is empty")]
-    Empty,
-    #[error("the config file path is longer than {max} bytes")]
-    TooLong { max: usize },
+    #[error("the config file path {0}")]
+    Shape(#[from] InvalidPathShape),
     #[error("the config file path `{}` is not absolute", Shown::new(.0))]
     Relative(String),
-    #[error("the config file path contains `{}`", .0.escape_debug())]
-    InvalidCharacter(char),
-    #[error("the config file path `{}` has an empty, overlong, `.` or `..` component", Shown::new(.0))]
-    InvalidComponent(String),
     #[error("the config file path `{}` is outside the folders the toolbox edits", Shown::new(.0))]
     OutsideRoots(String),
     #[error("`{}` is never read or written as a config file", Shown::new(.0))]
@@ -80,7 +74,7 @@ pub enum InvalidConfigFilePath {
 
 /// An absolute, normalised path below one of [`CONFIG_ROOTS`].
 ///
-/// No `..`, `.` or empty component, no control character, no trailing
+/// No `..`, `.` or empty component, no hidden character, no trailing
 /// slash. So it names one file or folder there and nothing a symlink-free
 /// walk from `/` could not reach.
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -96,36 +90,13 @@ impl ConfigFilePath {
     pub fn new(value: impl Into<String>) -> Result<Self, InvalidConfigFilePath> {
         let value = value.into();
 
-        if value.is_empty() {
-            return Err(InvalidConfigFilePath::Empty);
-        }
+        SHAPE.check_text(&value)?;
 
-        if value.len() > MAX_PATH_BYTES {
-            return Err(InvalidConfigFilePath::TooLong {
-                max: MAX_PATH_BYTES,
-            });
-        }
-
-        // Before anything that quotes the value: an escape sequence never
-        // reaches a message.
-        if let Some(character) = value.chars().find(|character| character.is_control()) {
-            return Err(InvalidConfigFilePath::InvalidCharacter(character));
-        }
-
-        let Some(relative) = value.strip_prefix('/') else {
+        if !value.starts_with('/') {
             return Err(InvalidConfigFilePath::Relative(value));
-        };
-
-        // Components become arguments and file names, so only ASCII survives.
-        if let Some(character) = value.chars().find(|character| !character.is_ascii()) {
-            return Err(InvalidConfigFilePath::InvalidCharacter(character));
         }
 
-        if !has_plain_components(relative)
-            || relative.split('/').any(|part| part.len() > MAX_NAME_BYTES)
-        {
-            return Err(InvalidConfigFilePath::InvalidComponent(value));
-        }
+        let value = check_parts(value)?;
 
         if !CONFIG_ROOTS.iter().any(|root| value.starts_with(root)) {
             return Err(InvalidConfigFilePath::OutsideRoots(value));
@@ -134,7 +105,7 @@ impl ConfigFilePath {
         if WITHHELD_CONFIG_FILES
             .iter()
             .any(|prefix| value.starts_with(prefix))
-            || relative
+            || value
                 .split('/')
                 .any(|part| WITHHELD_CONFIG_NAMES.iter().any(|name| part.contains(name)))
         {
@@ -152,7 +123,7 @@ impl ConfigFilePath {
     /// or the result breaks a rule of the type.
     pub fn join(&self, name: &str) -> Result<Self, InvalidConfigFilePath> {
         if name.contains('/') {
-            return Err(InvalidConfigFilePath::InvalidComponent(name.to_owned()));
+            return Err(InvalidPathShape::InvalidComponent(name.to_owned()).into());
         }
 
         Self::new(format!("{}/{name}", self.0))

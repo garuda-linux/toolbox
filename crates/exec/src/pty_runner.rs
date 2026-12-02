@@ -1,58 +1,35 @@
 mod console;
 mod program;
 mod query;
+mod shielded;
 #[cfg(test)]
 mod tests;
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::mpsc::{Receiver, RecvTimeoutError, TryRecvError};
+use std::sync::mpsc::{Receiver, RecvTimeoutError};
 use std::time::{Duration, Instant};
 use std::{fmt, io, thread};
 
 pub use query::QueryKind;
 use toolbox_plan::procedure::{Builtin, Command, Program};
-use toolbox_plan::protocol::{Answer, Event, Outcome};
+use toolbox_plan::protocol::{Answer, Event, Outcome, TerminalSize as WireSize};
 use toolbox_plan::{Caller, ConfigText, SecretInput, StepId};
 use toolbox_pty::{Chunk, DEFAULT_SIZE, Exit, PtyCommand, Session, TerminalSize};
 
 use self::program::{after, forward_rest, pty_command, report};
+use self::shielded::Shielded;
 use crate::apply::{EventSink, Runner};
 use crate::builtin::{self, SYSTEM_ROOT};
+pub use crate::environment::Environment;
 use crate::feed::feed;
 use crate::report::failure;
 use crate::{aur, check};
 
-/// pkexec gives a minimal environment. Programs get only this, never
-/// anything the caller could have set.
-const SYSTEM_PATH: &str = "/usr/local/sbin:/usr/local/bin:/usr/bin";
-
-/// Programs print in English so their output stays parseable.
-const LOCALE: &str = "C.UTF-8";
-
 const POLL_INTERVAL: Duration = Duration::from_millis(50);
 
 const LAST_OUTPUT: Duration = Duration::from_secs(2);
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Environment {
-    /// Root steps: a fixed `PATH` and locale, nothing the caller could set.
-    Clean,
-    /// User steps: the user's own session, so paru finds `HOME`, the
-    /// editor for its diff review and the user's language.
-    Inherited,
-}
-
-impl Environment {
-    /// What the program gets before the variables of its command.
-    pub const fn variables(self) -> &'static [(&'static str, &'static str)] {
-        match self {
-            Self::Clean => &[("PATH", SYSTEM_PATH), ("LANG", LOCALE)],
-            Self::Inherited => &[],
-        }
-    }
-}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Guard {
@@ -135,21 +112,32 @@ impl PtyRunner {
         self.cancelled = true;
     }
 
-    /// Applies waiting answers. A closed channel means the app is gone,
-    /// which cancels: nothing should keep running as root without a UI.
-    fn take_answers(&mut self, mut session: Option<&mut Session>) {
+    /// The next answer within `timeout`, `None` when none came. A set stop
+    /// flag and a closed channel arrive as a cancel, so every wait ends the
+    /// same way: nothing should keep running as root without a UI. A resize
+    /// is kept for the next program and handed on for the running one.
+    fn next_answer(&mut self, timeout: Duration) -> Option<Answer> {
         if !self.cancelled && self.stop_requested() {
             tracing::info!("asked to stop by a signal");
-            self.cancel(session.as_deref_mut());
+            return Some(Answer::Cancel);
         }
 
-        loop {
-            let answer = match self.answers.try_recv() {
-                Ok(answer) => answer,
-                Err(TryRecvError::Empty) => return,
-                Err(TryRecvError::Disconnected) => Answer::Cancel,
-            };
+        let answer = match self.answers.recv_timeout(timeout) {
+            Ok(answer) => answer,
+            Err(RecvTimeoutError::Timeout) => return None,
+            Err(RecvTimeoutError::Disconnected) => Answer::Cancel,
+        };
 
+        if let Answer::Resize { size } = answer {
+            self.size = wire_size(size);
+        }
+
+        Some(answer)
+    }
+
+    /// Applies waiting answers.
+    fn take_answers(&mut self, mut session: Option<&mut Session>) {
+        while let Some(answer) = self.next_answer(Duration::ZERO) {
             match (answer, session.as_deref_mut()) {
                 (Answer::Cancel, running) => {
                     let stops =
@@ -164,9 +152,7 @@ impl PtyRunner {
                 (Answer::Input { data }, Some(running)) => {
                     report(running.input(&data), "answer");
                 }
-                (Answer::Resize { size }, running) => {
-                    self.size = TerminalSize::from((size.columns, size.rows));
-
+                (Answer::Resize { size: _ }, running) => {
                     if let Some(running) = running {
                         report(running.resize(self.size), "resize");
                     }
@@ -260,12 +246,7 @@ impl Runner for PtyRunner {
 
     fn run_always(&mut self, step: StepId, command: &Command, sink: &mut dyn EventSink) -> Outcome {
         self.take_answers(None);
-        self.guard = Guard::Shielded;
-
-        let outcome = self.execute(step, command, sink);
-
-        self.guard = Guard::Cancellable;
-        outcome
+        Shielded::new(self).execute(step, command, sink)
     }
 
     /// See [`query::run`]. The stop flag ends it, an [`Answer::Cancel`]
@@ -343,26 +324,18 @@ impl Runner for PtyRunner {
         sink.send(Event::Waiting { step });
 
         loop {
-            if self.stop_requested() {
-                tracing::info!("asked to stop by a signal");
-                self.cancel(None);
-            }
-
             if self.cancelled || self.finishing {
                 return false;
             }
 
-            match self.answers.recv_timeout(POLL_INTERVAL) {
-                Ok(Answer::Proceed { step: answered }) if answered == step => return true,
-                Ok(Answer::Proceed { step: _ }) => {
+            match self.next_answer(POLL_INTERVAL) {
+                Some(Answer::Proceed { step: answered }) if answered == step => return true,
+                Some(Answer::Proceed { step: _ }) => {
                     tracing::warn!("ignoring a proceed that does not match the gate");
                 }
-                Ok(Answer::Cancel) | Err(RecvTimeoutError::Disconnected) => self.cancel(None),
-                Ok(Answer::Finish) => self.finishing = true,
-                Ok(Answer::Resize { size }) => {
-                    self.size = TerminalSize::from((size.columns, size.rows));
-                }
-                Ok(Answer::Input { data: _ }) | Err(RecvTimeoutError::Timeout) => {}
+                Some(Answer::Cancel) => self.cancel(None),
+                Some(Answer::Finish) => self.finishing = true,
+                Some(Answer::Resize { size: _ } | Answer::Input { data: _ }) | None => {}
             }
         }
     }
@@ -370,5 +343,13 @@ impl Runner for PtyRunner {
     fn finish_requested(&mut self) -> bool {
         self.take_answers(None);
         self.finishing
+    }
+}
+
+/// The size a program's terminal gets for one the app sent.
+const fn wire_size(size: WireSize) -> TerminalSize {
+    TerminalSize {
+        columns: size.columns,
+        rows: size.rows,
     }
 }

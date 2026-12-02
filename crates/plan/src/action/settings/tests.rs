@@ -1,3 +1,5 @@
+use strum::VariantArray as _;
+
 use crate::action::testing::shown;
 use crate::procedure::{Builtin, Command, Invocation, Program};
 use crate::{DnsProvider, GarudaUpdateFlag, RootAction, ShellPath, UserName, WifiBackend};
@@ -120,7 +122,7 @@ fn switching_back_unmasks_wpa_supplicant_and_removes_both_drop_ins() {
 
 #[test]
 fn only_the_last_wifi_step_always_runs() {
-    for backend in WifiBackend::ALL {
+    for &backend in WifiBackend::VARIANTS {
         let procedure = RootAction::SetWifiBackend { backend }.procedure();
         let always: Vec<bool> = procedure
             .iter()

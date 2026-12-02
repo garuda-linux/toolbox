@@ -24,7 +24,7 @@ impl HelperReads for FakeHelper {
 
         let mut command = Command::new(&self.script);
 
-        command.args([kind.command(), kind.as_str()]);
+        command.args([kind.command(), kind.into_str()]);
         command
     }
 }

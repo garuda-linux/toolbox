@@ -3,7 +3,6 @@ use std::path::Path;
 use std::sync::mpsc::channel;
 use std::time::{Duration, Instant};
 
-use rustix::fs::Mode;
 use toolbox_plan::procedure::Builtin;
 use toolbox_plan::protocol::{Answer, Event, Outcome};
 use toolbox_plan::{AUR_BUILT, AUR_CLONE, BuildRun, PackageName, StepId};
@@ -17,18 +16,18 @@ use crate::test_support::{
 
 const PACKAGE: &str = "octopi-git-0.16.2-1-x86_64.pkg.tar.zst";
 
-/// A build whose makepkg writes a package file, run under the user's umask.
-/// The helper's own check (`aur::stage`) must accept the file.
-fn built_package_passes_the_helper(umask: u32) {
+/// A build whose makepkg writes a package file. The build gives makepkg its
+/// own umask, whatever the user's is, so the helper's own check
+/// (`aur::stage`) must accept the file.
+#[test]
+fn a_package_file_is_accepted_by_the_helper() {
     let (root, home) = ada_home();
     reviewed_clone(&home, "octopi-git");
     let makepkg = stand_in(root.path(), &format!("printf x > \"$PKGDEST/{PACKAGE}\""));
     let (_app, answers) = channel();
     let mut runner = PtyRunner::new(answers, Environment::Inherited).with_home(home.clone());
 
-    let previous = rustix::process::umask(Mode::from_raw_mode(umask));
     let outcome = build(&mut runner, &makepkg, &mut Vec::new());
-    rustix::process::umask(previous);
 
     assert_eq!(outcome, Outcome::Succeeded);
     let file = home.join(AUR_BUILT).join("1a2b").join(PACKAGE);
@@ -41,16 +40,6 @@ fn built_package_passes_the_helper(umask: u32) {
 
     let copies = aur::stage(root.path(), uid, Path::new("home/ada"), &run(), &packages).unwrap();
     assert_eq!(copies.len(), 1);
-}
-
-#[test]
-fn a_package_file_is_accepted_by_the_helper_under_umask_002() {
-    built_package_passes_the_helper(0o002);
-}
-
-#[test]
-fn a_package_file_is_accepted_by_the_helper_under_umask_077() {
-    built_package_passes_the_helper(0o077);
 }
 
 fn octopi() -> PackageName {

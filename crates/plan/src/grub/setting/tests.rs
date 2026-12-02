@@ -355,7 +355,7 @@ fn keys_have_stable_ids() {
     ];
 
     assert_eq!(
-        all.map(GrubKey::as_str),
+        all.map(<&str>::from),
         [
             "default",
             "timeout",
@@ -371,7 +371,7 @@ fn keys_have_stable_ids() {
     for key in all {
         assert_eq!(
             serde_json::to_string(&key).unwrap(),
-            format!("\"{}\"", key.as_str())
+            format!("\"{}\"", key.into_str())
         );
     }
 }

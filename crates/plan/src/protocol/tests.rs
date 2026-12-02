@@ -2,6 +2,8 @@ mod gates;
 mod protected;
 mod unknown_fields;
 
+use strum::VariantArray as _;
+
 use super::{
     Answer, DecodeError, Event, Failure, MAX_INPUT_BYTES, MAX_LINE_BYTES, MAX_STEPS, Mode, Outcome,
     PROTOCOL_VERSION, ProgramAnswer, ReadKind, Request, RequestError, TerminalSize, decode, encode,
@@ -80,7 +82,7 @@ fn a_request_without_a_version_is_malformed() {
         r#"{"version":"1"}"#,
     ] {
         assert!(
-            matches!(Request::parse(line), Err(RequestError::Malformed(_))),
+            matches!(Request::parse(line), Err(RequestError::Decode(_))),
             "{line}"
         );
     }
@@ -125,7 +127,7 @@ fn an_invalid_action_inside_a_request_fails_to_parse() {
 
     assert!(matches!(
         Request::parse(&line),
-        Err(RequestError::Malformed(_))
+        Err(RequestError::Decode(_))
     ));
 }
 
@@ -198,9 +200,9 @@ fn read_kinds_are_a_closed_list_of_plain_words() {
         assert_eq!(ReadKind::from_args("read", kind), None, "{kind}");
     }
 
-    for kind in ReadKind::ALL {
+    for &kind in ReadKind::VARIANTS {
         assert_eq!(
-            ReadKind::from_args(kind.command(), kind.as_str()),
+            ReadKind::from_args(kind.command(), kind.into_str()),
             Some(kind)
         );
     }
@@ -277,7 +279,7 @@ fn the_sdboot_default_is_the_one_read_that_runs_a_program() {
 /// `bootctl` question of [`the_sdboot_default_is_the_one_read_that_runs_a_program`].
 #[test]
 fn no_kind_that_runs_a_program_belongs_to_the_password_less_command() {
-    for kind in ReadKind::ALL {
+    for &kind in ReadKind::VARIANTS {
         if kind == ReadKind::SdBootDefault {
             assert_eq!(kind.command(), "read");
             continue;
@@ -287,7 +289,7 @@ fn no_kind_that_runs_a_program_belongs_to_the_password_less_command() {
             kind.command() == "read",
             kind.program().is_none(),
             "{}",
-            kind.as_str()
+            kind.into_str()
         );
     }
 

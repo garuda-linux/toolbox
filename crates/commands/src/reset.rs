@@ -16,6 +16,7 @@ use toolbox_cli::args::{Confirm, ReadList, ResetArgs, ResetList};
 use toolbox_cli::confirm::{Prompt, consent};
 use toolbox_cli::output::{Mark, Row, json};
 use toolbox_config::Paths;
+use toolbox_plan::EntryId;
 use toolbox_system::skel::shelf::{Outcome, SkelRow, offered, reset};
 
 use crate::act::run;
@@ -115,7 +116,7 @@ fn list(read: &ReadList, catalog: &SkelCatalog, skel_root: &Path, out: &mut Out<
 ///
 /// [`Refused::Unknown`] for an id the list lacks.
 fn chosen(
-    ids: &[String],
+    ids: &[EntryId],
     catalog: &SkelCatalog,
     skel_root: &Path,
 ) -> Result<Vec<SkelEntry>, Refused> {
@@ -123,10 +124,12 @@ fn chosen(
     let mut entries: Vec<SkelEntry> = Vec::new();
 
     for id in ids {
-        let offered = rows.iter().any(|row| row.id == *id);
-        let Some(entry) = catalog.entry(id).filter(|_entry| offered) else {
+        let offered = rows.iter().any(|row| row.id == id.as_str());
+        let Some(entry) = catalog.entry(id.as_str()).filter(|_entry| offered) else {
             let text = format!("no settings are called `{id}`, see `maintenance reset list`");
-            return Err(Refused::Unknown(text).hinted(id, rows.iter().map(|row| row.id.as_str())));
+            return Err(
+                Refused::Unknown(text).hinted(id.as_str(), rows.iter().map(|row| row.id.as_str()))
+            );
         };
 
         if !entries.iter().any(|known| known.id() == entry.id()) {

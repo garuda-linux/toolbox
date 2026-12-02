@@ -6,6 +6,9 @@ mod read;
 mod tests;
 mod validate;
 
+use std::io;
+use std::sync::Arc;
+
 use serde::de::{DeserializeOwned, Error as _};
 use serde::{Deserialize, Deserializer, Serialize};
 
@@ -60,11 +63,23 @@ struct Head {
     version: u32,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
+/// Two are equal when of one kind with the same values. The decoder's and
+/// the reader's errors have no equality of their own, so any two of those
+/// count as equal.
+#[derive(Clone, Debug, thiserror::Error)]
 pub enum RequestError {
-    /// Quotes the request, so only its start goes back to the app and into the log.
-    #[error("the request is malformed: {}", Shown::up_to(.0, MALFORMED_CHARACTERS))]
-    Malformed(String),
+    /// Quotes the decoder, which may quote the request, so only its start
+    /// goes back to the app and into the log. Shared so the error stays
+    /// `Clone`.
+    #[error(
+        "the request is malformed: {}",
+        Shown::up_to(&.0.to_string(), MALFORMED_CHARACTERS)
+    )]
+    Decode(#[source] Arc<DecodeError>),
+    #[error("the request could not be read: {0}")]
+    Read(#[source] Arc<io::Error>),
+    #[error("no request on stdin")]
+    Empty,
     #[error("protocol version {got} does not match the helper's {expected}")]
     VersionMismatch { expected: u32, got: u32 },
     #[error("the request has no steps")]
@@ -86,6 +101,40 @@ pub enum RequestError {
     #[error("step {step} removes the protected package {package}")]
     Protected { step: StepId, package: PackageName },
 }
+
+impl PartialEq for RequestError {
+    fn eq(&self, other: &Self) -> bool {
+        match (self, other) {
+            (Self::Decode(_), Self::Decode(_))
+            | (Self::Read(_), Self::Read(_))
+            | (Self::Empty, Self::Empty)
+            | (Self::NoSteps, Self::NoSteps) => true,
+            (
+                Self::VersionMismatch { expected, got },
+                Self::VersionMismatch {
+                    expected: other_expected,
+                    got: other_got,
+                },
+            ) => (expected, got) == (other_expected, other_got),
+            (Self::TooManySteps { max }, Self::TooManySteps { max: other }) => max == other,
+            (Self::DuplicateStep(step), Self::DuplicateStep(other))
+            | (Self::UnknownGate(step), Self::UnknownGate(other))
+            | (Self::GateOnFirstStep(step), Self::GateOnFirstStep(other))
+            | (Self::DuplicateGate(step), Self::DuplicateGate(other))
+            | (Self::MissingSecret(step), Self::MissingSecret(other)) => step == other,
+            (
+                Self::Protected { step, package },
+                Self::Protected {
+                    step: other_step,
+                    package: other_package,
+                },
+            ) => (step, package) == (other_step, other_package),
+            _ => false,
+        }
+    }
+}
+
+impl Eq for RequestError {}
 
 impl Mode {
     /// The mode of a `--dry-run` flag or the self-test's variable.
@@ -116,7 +165,7 @@ impl Request {
     /// [`RequestError`] for a malformed line or a request that breaks a
     /// rule of [`Request::validate`].
     pub fn parse(line: &str) -> Result<Self, RequestError> {
-        let malformed = |error: DecodeError| RequestError::Malformed(error.to_string());
+        let malformed = |error: DecodeError| RequestError::Decode(Arc::new(error));
 
         // The version first: another version's actions may be unknown here.
         let Head { version } = decode(line).map_err(malformed)?;

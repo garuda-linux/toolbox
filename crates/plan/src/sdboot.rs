@@ -7,6 +7,8 @@ mod entry;
 mod esp;
 mod pe;
 mod settings;
+#[cfg(test)]
+mod tests;
 
 use serde::{Deserialize, Serialize};
 
@@ -28,14 +30,15 @@ pub const ENTRIES_FOLDER: &str = "loader/entries";
 /// Far more than a real ESP holds, so the answer stays small.
 pub const MAX_ENTRIES: usize = 256;
 
+/// A decoded menu is cut to [`MAX_ENTRIES`] like a read one, so no answer
+/// hands on more.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
+#[serde(from = "RawSdBootMenu")]
 pub struct SdBootMenu {
     pub settings: LoaderSettings,
     pub entries: Vec<LoaderEntry>,
     /// systemd-boot's own default, as `bootctl` names it. `None` while
     /// bootctl did not answer.
-    #[serde(default)]
     pub default: Option<LoaderEntryId>,
     /// Entry files that could not be read or are no entry.
     pub skipped: usize,
@@ -43,15 +46,38 @@ pub struct SdBootMenu {
     pub cut: usize,
 }
 
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RawSdBootMenu {
+    settings: LoaderSettings,
+    entries: Vec<LoaderEntry>,
+    #[serde(default)]
+    default: Option<LoaderEntryId>,
+    skipped: usize,
+    cut: usize,
+}
+
+impl From<RawSdBootMenu> for SdBootMenu {
+    fn from(raw: RawSdBootMenu) -> Self {
+        let mut menu = Self {
+            settings: raw.settings,
+            entries: raw.entries,
+            default: raw.default,
+            skipped: raw.skipped,
+            cut: raw.cut,
+        };
+
+        menu.cut_to_limit();
+        menu
+    }
+}
+
 impl SdBootMenu {
     /// # Errors
     ///
     /// [`DecodeError`] for anything but a menu.
     pub fn parse(line: &str) -> Result<Self, DecodeError> {
-        let mut menu: Self = decode(line)?;
-
-        menu.cut_to_limit();
-        Ok(menu)
+        decode(line)
     }
 
     pub fn cut_to_limit(&mut self) {

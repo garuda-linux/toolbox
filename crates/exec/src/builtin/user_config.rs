@@ -10,14 +10,21 @@ mod tests;
 use std::path::{Path, PathBuf};
 use std::{fs, io};
 
-use toolbox_fs::{Permissions, Replace};
+use toolbox_fs::{Mode, Permissions, Replace};
 use toolbox_plan::{Rewrite, Toggle, UserConfigEdit};
 
 use super::settings::FileChange;
 
 /// New files get what the user's umask leaves of this, like a file saved
 /// by an editor.
-pub(super) const NEW_FILE: Replace<'static> = Replace::new(Permissions::Umask(0o666));
+pub(super) const NEW_FILE: Replace<'static> = Replace::new(Permissions::Umask(
+    Mode::RUSR
+        .union(Mode::WUSR)
+        .union(Mode::RGRP)
+        .union(Mode::WGRP)
+        .union(Mode::ROTH)
+        .union(Mode::WOTH),
+));
 
 /// # Errors
 ///

@@ -13,6 +13,7 @@ testing = []
 [dependencies]
 tracing.workspace = true
 libc.workspace = true
+thiserror.workspace = true
 rustix = { workspace = true, features = ["event", "fs", "process", "pty", "stdio", "termios"] }
 
 [dev-dependencies]

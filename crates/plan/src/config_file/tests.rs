@@ -5,7 +5,7 @@ use super::{
 };
 use crate::action::testing::shown;
 use crate::protocol::{MAX_LINE_BYTES, Mode, Request, encode};
-use crate::{RootAction, Step, StepId};
+use crate::{InvalidPathShape, RootAction, Step, StepId};
 
 fn path(text: &str) -> ConfigFilePath {
     ConfigFilePath::new(text).unwrap()
@@ -64,7 +64,7 @@ fn a_path_cannot_climb_out_of_a_root() {
     ] {
         assert_eq!(
             ConfigFilePath::new(text).unwrap_err(),
-            InvalidConfigFilePath::InvalidComponent(text.to_owned()),
+            InvalidConfigFilePath::Shape(InvalidPathShape::InvalidComponent(text.to_owned())),
             "{text}"
         );
     }
@@ -74,7 +74,7 @@ fn a_path_cannot_climb_out_of_a_root() {
 fn relative_empty_overlong_and_control_characters_are_refused() {
     assert_eq!(
         ConfigFilePath::new("").unwrap_err(),
-        InvalidConfigFilePath::Empty
+        InvalidConfigFilePath::Shape(InvalidPathShape::Empty)
     );
     assert_eq!(
         ConfigFilePath::new("etc/fstab").unwrap_err(),
@@ -86,21 +86,24 @@ fn relative_empty_overlong_and_control_characters_are_refused() {
     );
     assert_eq!(
         ConfigFilePath::new("/etc/fs\ntab").unwrap_err(),
-        InvalidConfigFilePath::InvalidCharacter('\n')
+        InvalidConfigFilePath::Shape(InvalidPathShape::InvalidCharacter('\n'))
     );
     assert_eq!(
         ConfigFilePath::new("/etc/fs\0tab").unwrap_err(),
-        InvalidConfigFilePath::InvalidCharacter('\0')
+        InvalidConfigFilePath::Shape(InvalidPathShape::InvalidCharacter('\0'))
     );
     assert_eq!(
         ConfigFilePath::new(format!("/etc/{}", "a/".repeat(600))).unwrap_err(),
-        InvalidConfigFilePath::TooLong {
+        InvalidConfigFilePath::Shape(InvalidPathShape::TooLong {
             max: super::path::MAX_PATH_BYTES
-        }
+        })
     );
     assert_eq!(
         ConfigFilePath::new(format!("/etc/{}", "a".repeat(256))).unwrap_err(),
-        InvalidConfigFilePath::InvalidComponent(format!("/etc/{}", "a".repeat(256)))
+        InvalidConfigFilePath::Shape(InvalidPathShape::InvalidComponent(format!(
+            "/etc/{}",
+            "a".repeat(256)
+        )))
     );
 }
 
@@ -290,7 +293,7 @@ fn refusals_have_stable_codes() {
     ];
 
     for (refusal, code) in codes {
-        assert_eq!(refusal.as_str(), code);
+        assert_eq!(refusal.into_str(), code);
         assert_eq!(
             serde_json::to_string(&refusal).unwrap(),
             format!("\"{code}\"")

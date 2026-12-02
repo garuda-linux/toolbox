@@ -10,13 +10,15 @@ pub mod testing;
 mod tests;
 
 use std::fs::File;
-use std::io::{self, Write as _};
+use std::io::{self, Read, Write as _};
 use std::os::fd::{AsFd, BorrowedFd, OwnedFd};
 use std::path::Path;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use rustix::fs::{AtFlags, Mode, OFlags};
+/// The permission bits [`Permissions`] names, so callers need no rustix.
+pub use rustix::fs::Mode;
+use rustix::fs::{AtFlags, OFlags};
 use rustix::io::Errno;
 
 const NEW_FILE_FLAGS: OFlags = OFlags::WRONLY
@@ -35,7 +37,7 @@ const PATH_FLAGS: OFlags = OFlags::DIRECTORY.union(OFlags::PATH).union(OFlags::C
 const PRIVATE_MODE: Mode = Mode::RUSR.union(Mode::WUSR);
 
 /// A kept mode never carries set-id or sticky bits over to a new file.
-const KEPT_BITS: u32 = 0o777;
+const KEPT_BITS: Mode = Mode::RWXU.union(Mode::RWXG).union(Mode::RWXO);
 
 /// Keeps two temporary names apart that read the same clock value.
 static SERIAL: AtomicU64 = AtomicU64::new(0);
@@ -43,9 +45,17 @@ static SERIAL: AtomicU64 = AtomicU64::new(0);
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Permissions {
     /// Exactly these bits, whatever the umask.
-    Exactly(u32),
+    Exactly(Mode),
     /// What the umask leaves of these bits, like a file an editor saves.
-    Umask(u32),
+    Umask(Mode),
+}
+
+/// Whether an existing target keeps its mode. The permissions are the ones
+/// a new file gets, and with `Set` every file.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum ModeRule {
+    Set(Permissions),
+    KeepOr(Permissions),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -56,8 +66,7 @@ pub struct Owner {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Replace<'name> {
-    permissions: Permissions,
-    keep_mode: bool,
+    mode: ModeRule,
     owner: Option<Owner>,
     backup: Option<&'name str>,
 }
@@ -74,8 +83,7 @@ impl<'name> Replace<'name> {
     #[must_use = "a replace is only described, nothing is written"]
     pub const fn new(permissions: Permissions) -> Self {
         Self {
-            permissions,
-            keep_mode: false,
+            mode: ModeRule::Set(permissions),
             owner: None,
             backup: None,
         }
@@ -84,7 +92,11 @@ impl<'name> Replace<'name> {
     /// An existing target keeps its mode, the given one is for a new file.
     #[must_use = "a replace is only described, nothing is written"]
     pub const fn keeping_mode(mut self) -> Self {
-        self.keep_mode = true;
+        self.mode = match self.mode {
+            ModeRule::Set(permissions) | ModeRule::KeepOr(permissions) => {
+                ModeRule::KeepOr(permissions)
+            }
+        };
         self
     }
 
@@ -131,7 +143,7 @@ where
     let permissions = permissions(dir, name, how)?;
     let created = match permissions {
         Permissions::Exactly(_) => PRIVATE_MODE,
-        Permissions::Umask(mode) => Mode::from_raw_mode(mode),
+        Permissions::Umask(mode) => mode,
     };
 
     let temp = temp_name(name);
@@ -194,13 +206,16 @@ pub fn replace(path: &Path, content: &[u8], how: &Replace<'_>) -> io::Result<Rep
 }
 
 fn permissions(dir: BorrowedFd<'_>, name: &str, how: &Replace<'_>) -> io::Result<Permissions> {
-    if !how.keep_mode {
-        return Ok(how.permissions);
-    }
+    let new = match how.mode {
+        ModeRule::Set(permissions) => return Ok(permissions),
+        ModeRule::KeepOr(new) => new,
+    };
 
     match rustix::fs::statat(dir, name, AtFlags::empty()) {
-        Ok(stat) => Ok(Permissions::Exactly(stat.st_mode & KEPT_BITS)),
-        Err(Errno::NOENT) => Ok(how.permissions),
+        Ok(stat) => Ok(Permissions::Exactly(
+            Mode::from_raw_mode(stat.st_mode).intersection(KEPT_BITS),
+        )),
+        Err(Errno::NOENT) => Ok(new),
         Err(error) => Err(error.into()),
     }
 }
@@ -218,7 +233,7 @@ fn fill(
 
     // The umask (pkexec keeps the caller's) narrowed the creation mode.
     if let Permissions::Exactly(mode) = permissions {
-        rustix::fs::fchmod(&fd, Mode::from_raw_mode(mode))?;
+        rustix::fs::fchmod(&fd, mode)?;
     }
 
     let mut file = File::from(fd);
@@ -257,4 +272,25 @@ fn temp_name(name: &str) -> String {
         std::process::id(),
         SERIAL.fetch_add(1, Ordering::Relaxed)
     )
+}
+
+/// At most `limit` bytes of `reader`, `None` when it holds more. One byte
+/// past the limit is read to tell the two apart, never more.
+///
+/// The bytes land in a new `B`, which the caller picks: what was read is
+/// dropped here when the read fails or runs past the limit, so a buffer
+/// that wipes itself on drop keeps a secret from lingering.
+///
+/// # Errors
+///
+/// When reading fails.
+pub fn read_capped<B>(reader: impl Read, limit: usize) -> io::Result<Option<B>>
+where
+    B: Default + AsMut<Vec<u8>>,
+{
+    let mut content = B::default();
+    let cap = u64::try_from(limit).unwrap_or(u64::MAX).saturating_add(1);
+    let read = reader.take(cap).read_to_end(content.as_mut())?;
+
+    Ok((read <= limit).then_some(content))
 }

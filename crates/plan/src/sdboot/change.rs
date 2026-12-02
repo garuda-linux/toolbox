@@ -14,8 +14,21 @@ use super::{LoaderSettings, LoaderTimeout};
 use crate::lines::push_line;
 use crate::{LoaderDefault, Toggle};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[derive(
+    Clone,
+    Copy,
+    Debug,
+    PartialEq,
+    Eq,
+    PartialOrd,
+    Ord,
+    Hash,
+    Serialize,
+    Deserialize,
+    strum::IntoStaticStr,
+)]
 #[serde(rename_all = "kebab-case")]
+#[strum(serialize_all = "kebab-case", const_into_str)]
 pub enum LoaderKey {
     Timeout,
     Default,
@@ -52,18 +65,6 @@ pub enum InvalidLoaderChange {
 #[serde(try_from = "Vec<LoaderSetting>", into = "Vec<LoaderSetting>")]
 pub struct LoaderChange(Vec<LoaderSetting>);
 
-impl LoaderKey {
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::Timeout => "timeout",
-            Self::Default => "default",
-            Self::Editor => "editor",
-            Self::AutoEntries => "auto-entries",
-            Self::AutoFirmware => "auto-firmware",
-        }
-    }
-}
-
 impl LoaderSetting {
     pub const fn loader_key(&self) -> LoaderKey {
         match self {
@@ -76,7 +77,7 @@ impl LoaderSetting {
     }
 
     pub const fn key(&self) -> &'static str {
-        self.loader_key().as_str()
+        self.loader_key().into_str()
     }
 
     pub fn is_met_by(&self, settings: &LoaderSettings) -> bool {

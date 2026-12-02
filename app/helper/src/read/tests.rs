@@ -8,7 +8,7 @@ use toolbox_plan::testing::account::SHADOW;
 use toolbox_plan::testing::accounts::PASSWD;
 use toolbox_plan::{Caller, ShadowLocks, UserName};
 
-use super::{answer, caller_of};
+use super::{ReadError, answer, caller_of};
 
 /// The `grub.cfg` of a Garuda install in QEMU, UUIDs replaced by `x`.
 const GRUB_CFG: &str = toolbox_plan::testing::grub::INSTALLED_GRUB_CFG;
@@ -120,7 +120,7 @@ fn printed(root: &Path, kind: ReadKind) -> (String, bool) {
             code: _,
             truncated,
         } => (output, truncated),
-        ProgramAnswer::Missing => panic!("{} did not run", kind.as_str()),
+        ProgramAnswer::Missing => panic!("{} did not run", kind.into_str()),
     }
 }
 
@@ -339,14 +339,14 @@ fn an_oversized_shadow_is_left_alone() {
     let dir = tempfile::tempdir().unwrap();
     let shadow = dir.path().join("etc/shadow");
     fs::create_dir_all(shadow.parent().unwrap()).unwrap();
-    let over = usize::try_from(super::MAX_FILE_BYTES).unwrap() + 1;
+    let over = super::MAX_FILE_BYTES + 1;
 
     fs::write(&shadow, vec![b'x'; over]).unwrap();
     fs::write(dir.path().join("etc/passwd"), PASSWD).unwrap();
 
     let error = answer(dir.path(), ReadKind::ShadowLocks, Some(person())).unwrap_err();
 
-    assert_eq!(error.kind(), std::io::ErrorKind::InvalidData);
+    assert!(matches!(error, ReadError::TooLarge), "{error}");
 }
 
 #[test]
@@ -373,8 +373,5 @@ fn the_caller_is_the_uid_on_the_other_end_of_the_socket() {
 fn a_stdin_that_is_no_socket_names_no_caller() {
     let file = tempfile::tempfile().unwrap();
 
-    assert_eq!(
-        caller_of(&file).unwrap_err().kind(),
-        std::io::ErrorKind::PermissionDenied
-    );
+    assert!(matches!(caller_of(&file), Err(ReadError::NotSocket)));
 }

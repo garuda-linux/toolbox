@@ -301,7 +301,7 @@ async fn serve(
         wake.wake();
 
         for scope in scopes {
-            let span = tracing::debug_span!("read", what = "units", scope = scope.as_str());
+            let span = tracing::debug_span!("read", what = "units", scope = scope.into_str());
             let list = lister.list(scope).instrument(span).await;
 
             outlet.send_modify(|units| units.finish(scope, list));
@@ -318,7 +318,7 @@ fn failure(scope: UnitScope, error: &CallError) -> UnitsFailure {
         CallError::Denied => UnitsFailure::Denied,
         CallError::Failed(_) | CallError::Bus { error: _ } => {
             let reason = error.reason().unwrap_or_default();
-            tracing::warn!("listing the {} units: {reason}", scope.as_str());
+            tracing::warn!("listing the {} units: {reason}", scope.into_str());
             UnitsFailure::Failed
         }
     }

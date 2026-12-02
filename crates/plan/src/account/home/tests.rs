@@ -183,7 +183,7 @@ fn every_refusal_of_a_home_folder_has_its_own_code() {
         InvalidHomeDirectory::OuterBlank,
         InvalidHomeDirectory::OutsideRoots,
     ]
-    .map(InvalidHomeDirectory::as_str);
+    .map(<&str>::from);
 
     let unique: std::collections::BTreeSet<&str> = codes.into_iter().collect();
 

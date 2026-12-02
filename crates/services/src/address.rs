@@ -56,8 +56,7 @@ impl Default for KdeGeoIp {
 
 impl AddressSource for KdeGeoIp {
     fn answer(&self) -> Result<String, RequestError> {
-        let response = self.0.get(ADDRESS_SERVICE, &[])?;
-        self.0.text(response)
+        self.0.get(ADDRESS_SERVICE, &[])?.text()
     }
 }
 

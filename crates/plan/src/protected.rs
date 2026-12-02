@@ -49,8 +49,10 @@ pub const PROTECTED: &[(&str, Protection)] = &[
     ("lightdm", Protection::Desktop),
 ];
 
-/// Why no page and no command removes a package.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// Why no page and no command removes a package. Its string is the end of
+/// its Fluent id, `protected-<reason>`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, strum::IntoStaticStr)]
+#[strum(serialize_all = "kebab-case", const_into_str)]
 pub enum Protection {
     Boot,
     Root,
@@ -58,20 +60,6 @@ pub enum Protection {
     Network,
     PackageManager,
     Desktop,
-}
-
-impl Protection {
-    /// The end of its Fluent id, `protected-<reason>`.
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::Boot => "boot",
-            Self::Root => "root",
-            Self::Login => "login",
-            Self::Network => "network",
-            Self::PackageManager => "package-manager",
-            Self::Desktop => "desktop",
-        }
-    }
 }
 
 /// Why `package` stays installed, `None` when it may go.

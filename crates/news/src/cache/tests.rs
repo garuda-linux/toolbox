@@ -80,7 +80,9 @@ fn feed() -> Result<Vec<u8>, RequestError> {
 }
 
 fn offline() -> Result<Vec<u8>, RequestError> {
-    Err(RequestError::NoAnswer("no network".to_owned()))
+    Err(RequestError::NoAnswer(Arc::new(
+        toolbox_https::ClientError::Io(std::io::Error::other("no network")),
+    )))
 }
 
 #[test]
@@ -127,9 +129,9 @@ fn offline_without_a_copy_says_why_then_waits() {
 
     assert_eq!(
         cache.news(),
-        Err(NewsError::Request(RequestError::NoAnswer(
-            "no network".to_owned()
-        )))
+        Err(NewsError::Request(RequestError::NoAnswer(Arc::new(
+            toolbox_https::ClientError::Io(std::io::Error::other("no network"))
+        ))))
     );
 
     clock.0.fetch_add(hours(1), Ordering::SeqCst);

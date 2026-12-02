@@ -8,6 +8,8 @@
 #[cfg(test)]
 mod tests;
 
+use std::sync::Arc;
+
 use aes_gcm::aead::{Aead as _, Payload};
 use aes_gcm::aes::Aes256;
 use aes_gcm::aes::cipher::consts::U16;
@@ -75,13 +77,25 @@ struct Content<'text> {
     paste: &'text str,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
+/// Two are equal when of one kind. The encoder's error has no equality of
+/// its own and is shared so the error stays `Clone`.
+#[derive(Clone, Debug, thiserror::Error)]
 pub enum SealError {
     #[error("the system gave no random numbers")]
     NoRandomness,
     #[error("the text cannot be encrypted")]
     Encryption,
+    #[error("the paste cannot be written as JSON: {0}")]
+    Serialize(#[source] Arc<serde_json::Error>),
 }
+
+impl PartialEq for SealError {
+    fn eq(&self, other: &Self) -> bool {
+        std::mem::discriminant(self) == std::mem::discriminant(other)
+    }
+}
+
+impl Eq for SealError {}
 
 impl Secrets {
     pub(crate) fn random() -> Result<Self, SealError> {
@@ -121,7 +135,7 @@ pub(crate) fn seal(text: &str, secrets: &Secrets) -> Result<PasteRequest, SealEr
 }
 
 fn json_bytes(value: &impl Serialize) -> Result<Vec<u8>, SealError> {
-    serde_json::to_vec(value).map_err(|_unserializable| SealError::Encryption)
+    serde_json::to_vec(value).map_err(|error| SealError::Serialize(Arc::new(error)))
 }
 
 fn compress(text: &str) -> Result<Vec<u8>, SealError> {

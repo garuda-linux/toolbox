@@ -11,7 +11,7 @@ fn toggle_show_takes_an_id_and_json() {
         panic!("not toggle show");
     };
 
-    assert_eq!(show.id, "pipewire-support");
+    assert_eq!(show.id.as_str(), "pipewire-support");
     assert!(show.read.json);
 }
 

@@ -5,24 +5,22 @@
 #[cfg(test)]
 mod tests;
 
-use crate::component::has_plain_components;
+use crate::component::{InvalidPathShape, PathShape, check_parts};
 use crate::shown::Shown;
 
 /// `PATH_MAX` is far larger, but no shell lives that deep.
 const MAX_SHELL_PATH_BYTES: usize = 255;
 
+/// `:` separates the fields of `/etc/passwd`.
+const SHAPE: PathShape = PathShape::new(MAX_SHELL_PATH_BYTES)
+    .refusing(|character| character.is_whitespace() || character == ':');
+
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum InvalidShellPath {
-    #[error("the shell path is empty")]
-    Empty,
-    #[error("the shell path is longer than {max} bytes")]
-    TooLong { max: usize },
+    #[error("the shell path {0}")]
+    Shape(#[from] InvalidPathShape),
     #[error("the shell path `{}` is not absolute", Shown::new(.0))]
     NotAbsolute(String),
-    #[error("the shell path contains `{}`", .0.escape_debug())]
-    InvalidCharacter(char),
-    #[error("the shell path `{}` has an empty, `.` or `..` component", Shown::new(.0))]
-    InvalidComponent(String),
 }
 
 /// An absolute path such as `/usr/bin/zsh`, printable, without `..`.
@@ -40,32 +38,13 @@ impl ShellPath {
     pub fn new(value: impl Into<String>) -> Result<Self, InvalidShellPath> {
         let value = value.into();
 
-        if value.is_empty() {
-            return Err(InvalidShellPath::Empty);
-        }
+        SHAPE.check_text(&value)?;
 
-        if value.len() > MAX_SHELL_PATH_BYTES {
-            return Err(InvalidShellPath::TooLong {
-                max: MAX_SHELL_PATH_BYTES,
-            });
-        }
-
-        // `:` separates the fields of `/etc/passwd`.
-        if let Some(character) = value.chars().find(|character| {
-            character.is_whitespace() || toolbox_text::is_hidden(*character) || *character == ':'
-        }) {
-            return Err(InvalidShellPath::InvalidCharacter(character));
-        }
-
-        let Some(rest) = value.strip_prefix('/') else {
+        if !value.starts_with('/') {
             return Err(InvalidShellPath::NotAbsolute(value));
-        };
-
-        if !has_plain_components(rest) {
-            return Err(InvalidShellPath::InvalidComponent(value));
         }
 
-        Ok(Self(value))
+        Ok(Self(check_parts(value)?))
     }
 
     pub fn program(&self) -> &str {

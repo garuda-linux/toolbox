@@ -15,7 +15,7 @@ use toolbox_plan::{AUR_BUILT, passwd_entries};
 use super::StageError;
 use crate::secure::{self, DIR_FLAGS};
 
-const GROUP_OR_OTHERS_WRITE: u32 = 0o022;
+const GROUP_OR_OTHERS_WRITE: Mode = Mode::WGRP.union(Mode::WOTH);
 
 /// The folders of the route that exist. `missing` names the ones below
 /// `folder` that do not exist yet, `.cache` of a new account included,
@@ -84,10 +84,14 @@ pub(super) fn route_from_home(home: &Path, uid: u32) -> Result<Route, RouteProbl
     walk(home, Path::new(""), home, uid)
 }
 
-/// The home `/etc/passwd` below `root` names for `uid`, `None` without an
-/// entry. The helper stages from this home, so the user side builds in it.
-pub fn home_below(root: &Path, uid: u32) -> Option<PathBuf> {
-    home_entry(root, uid).ok().map(|home| root.join(home))
+/// The home `/etc/passwd` below `root` names for `uid`. The helper stages
+/// from this home, so the user side builds in it.
+///
+/// # Errors
+///
+/// As [`home_entry`].
+pub fn home_below(root: &Path, uid: u32) -> Result<PathBuf, RouteProblem> {
+    home_entry(root, uid).map(|home| root.join(home))
 }
 
 /// The home `/etc/passwd` below `root` gives `uid`, relative to `root`.
@@ -153,7 +157,7 @@ pub(super) fn owned_and_closed(fd: &OwnedFd, uid: u32, what: &str) -> Result<(),
         return Err(RouteProblem::Foreign(what.to_owned()));
     }
 
-    if stat.st_mode & GROUP_OR_OTHERS_WRITE != 0 {
+    if Mode::from_raw_mode(stat.st_mode).intersects(GROUP_OR_OTHERS_WRITE) {
         return Err(RouteProblem::Shared(what.to_owned()));
     }
 

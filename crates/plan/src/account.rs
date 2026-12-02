@@ -10,7 +10,7 @@ pub use home::{
     HomeChange, HomeDirectory, InvalidHomeDirectory, InvalidUserId, LAST_USER_ID, NewHome, PEOPLE,
     UserId,
 };
-pub use passwd::{PasswdEntry, passwd_entries};
+pub use passwd::{GroupEntry, PasswdEntry, group_entries, passwd_entries};
 use serde::{Deserialize, Serialize};
 pub use shadow::Caller;
 
@@ -22,7 +22,8 @@ const MAX_FULL_NAME_BYTES: usize = 128;
 /// `/etc/shadow`, relative to `/`. Only the helper reads it.
 pub const SHADOW: &str = "etc/shadow";
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error, strum::IntoStaticStr)]
+#[strum(serialize_all = "kebab-case", const_into_str)]
 pub enum InvalidFullName {
     #[error("the full name is longer than {max} bytes")]
     TooLong { max: usize },
@@ -32,17 +33,6 @@ pub enum InvalidFullName {
     LeadingDash,
     #[error("the full name starts or ends with a blank")]
     OuterBlank,
-}
-
-impl InvalidFullName {
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::TooLong { max: _ } => "too-long",
-            Self::InvalidCharacter(_) => "invalid-character",
-            Self::LeadingDash => "leading-dash",
-            Self::OuterBlank => "outer-blank",
-        }
-    }
 }
 
 /// The first part of an account's GECOS field. May be empty.

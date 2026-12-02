@@ -9,19 +9,34 @@ use std::os::unix::fs::{MetadataExt as _, PermissionsExt as _};
 use std::path::Path;
 use std::{fs, io};
 
-use toolbox_plan::lines::{entries, lossy};
+use rustix::fs::Mode;
+use toolbox_plan::lines::lossy;
 use toolbox_plan::procedure::{FIRST_USER_ID, GROUP, PASSWD};
 use toolbox_plan::protocol::Outcome;
 use toolbox_plan::{
-    GroupName, HomeDirectory, LAST_USER_ID, PEOPLE, StepId, UserName, passwd_entries,
+    GroupName, HomeDirectory, LAST_USER_ID, PEOPLE, StepId, UserName, group_entries, passwd_entries,
 };
 
 use crate::apply::EventSink;
 use crate::report::{failure, note};
 
-const WORLD_WRITABLE: u32 = 0o002;
-const GROUP_WRITABLE: u32 = 0o020;
+const WORLD_WRITABLE: Mode = Mode::WOTH;
+const GROUP_WRITABLE: Mode = Mode::WGRP;
 const ROOT_UID: u32 = 0;
+
+/// Why a folder above a home is not used. The sentence follows "a folder
+/// above <home>".
+#[derive(Debug, thiserror::Error)]
+enum HomeRefusal {
+    #[error("is writable for everyone, so it is not used")]
+    WorldWritable,
+    #[error("is writable for its group, so it is not used")]
+    GroupWritable,
+    #[error("belongs to user id {0}, so it is not used")]
+    ForeignOwner(u32),
+    #[error("cannot be checked: {0}")]
+    Unreadable(#[source] io::Error),
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Listed {
@@ -92,8 +107,8 @@ pub(super) fn require_free_home(
         Ok(Listed::Missing) | Err(_) => None,
     };
 
-    if let Some(refusal) = shared_ancestor(root, &path, home, account) {
-        return failure(step, sink, &refusal);
+    if let Err(refusal) = shared_ancestor(root, &path, account) {
+        return failure(step, sink, &format!("a folder above {home} {refusal}"));
     }
 
     match fs::symlink_metadata(&path) {
@@ -119,8 +134,10 @@ pub(super) fn require_safe_home(
 ) -> Outcome {
     let path = root.join(home.as_str().trim_start_matches('/'));
 
-    shared_ancestor(root, &path, home, None)
-        .map_or(Outcome::Succeeded, |refusal| failure(step, sink, &refusal))
+    shared_ancestor(root, &path, None).map_or_else(
+        |refusal| failure(step, sink, &format!("a folder above {home} {refusal}")),
+        |()| Outcome::Succeeded,
+    )
 }
 
 /// Below a folder another user may write, a link can land on the way to
@@ -129,16 +146,8 @@ pub(super) fn require_safe_home(
 /// follows it. Besides root only `account`, the uid of the home's account
 /// (`None` before it exists), and the owner of `root` may own one: whoever
 /// owns `root` can replace anything below it. In the helper `root` is `/`.
-fn shared_ancestor(
-    root: &Path,
-    path: &Path,
-    home: &HomeDirectory,
-    account: Option<u32>,
-) -> Option<String> {
-    let owner_of_root = match fs::metadata(root) {
-        Ok(folder) => folder.uid(),
-        Err(error) => return Some(format!("cannot check the folders above {home}: {error}")),
-    };
+fn shared_ancestor(root: &Path, path: &Path, account: Option<u32>) -> Result<(), HomeRefusal> {
+    let owner_of_root = fs::metadata(root).map_err(HomeRefusal::Unreadable)?.uid();
 
     let trusted =
         |owner: u32| owner == ROOT_UID || owner == owner_of_root || Some(owner) == account;
@@ -150,33 +159,27 @@ fn shared_ancestor(
     {
         match fs::metadata(ancestor) {
             Ok(folder) => {
-                let mode = folder.permissions().mode();
+                let mode = Mode::from_raw_mode(folder.permissions().mode());
                 let owner = folder.uid();
 
-                if mode & WORLD_WRITABLE != 0 {
-                    return Some(format!(
-                        "a folder above {home} is writable for everyone, so it is not used"
-                    ));
+                if mode.contains(WORLD_WRITABLE) {
+                    return Err(HomeRefusal::WorldWritable);
                 }
 
-                if mode & GROUP_WRITABLE != 0 {
-                    return Some(format!(
-                        "a folder above {home} is writable for its group, so it is not used"
-                    ));
+                if mode.contains(GROUP_WRITABLE) {
+                    return Err(HomeRefusal::GroupWritable);
                 }
 
                 if !trusted(owner) {
-                    return Some(format!(
-                        "a folder above {home} belongs to user id {owner}, so it is not used"
-                    ));
+                    return Err(HomeRefusal::ForeignOwner(owner));
                 }
             }
             Err(error) if error.kind() == io::ErrorKind::NotFound => {}
-            Err(error) => return Some(format!("cannot check the folders above {home}: {error}")),
+            Err(error) => return Err(HomeRefusal::Unreadable(error)),
         }
     }
 
-    None
+    Ok(())
 }
 
 pub(super) fn require_user_group(
@@ -204,14 +207,9 @@ pub(super) fn require_user_group(
     }
 }
 
-/// Field 3 of the first entry named `name`, `name:password:gid:members`.
+/// The group id of the first entry named `name`.
 fn gid_of(file: &str, name: &str) -> Listed {
-    entries(file)
-        .find_map(|line| {
-            let mut fields = line.split(':');
-
-            (fields.next()? == name).then(|| fields.nth(1)?.trim().parse::<u32>().ok())
-        })
-        .flatten()
-        .map_or(Listed::Missing, Listed::Id)
+    group_entries(file)
+        .find(|entry| entry.name == name)
+        .map_or(Listed::Missing, |entry| Listed::Id(entry.gid))
 }

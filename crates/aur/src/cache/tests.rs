@@ -75,7 +75,9 @@ impl Transport for Fake {
                 validators: answered,
             }),
             Some(Scripted::NotModified) => Ok(Answer::NotModified),
-            Some(Scripted::Fails) | None => Err(RequestError::NoAnswer("offline".to_owned())),
+            Some(Scripted::Fails) | None => Err(RequestError::NoAnswer(Arc::new(
+                toolbox_https::ClientError::Io(std::io::Error::other("offline")),
+            ))),
         }
     }
 }
@@ -192,7 +194,9 @@ fn a_failure_also_waits_a_day() {
     assert_eq!(
         cache.index(),
         Err(AurError::Download(DownloadError::Request(
-            RequestError::NoAnswer("offline".to_owned())
+            RequestError::NoAnswer(Arc::new(toolbox_https::ClientError::Io(
+                std::io::Error::other("offline")
+            )))
         )))
     );
 

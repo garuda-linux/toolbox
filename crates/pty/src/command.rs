@@ -28,12 +28,9 @@ pub struct PtyCommand {
 
 impl PtyCommand {
     #[must_use = "a command does nothing until spawned"]
-    pub fn new<P>(program: P) -> Self
-    where
-        P: AsRef<Path>,
-    {
+    pub fn new(program: impl Into<PathBuf>) -> Self {
         Self {
-            program: program.as_ref().to_owned(),
+            program: program.into(),
             args: Vec::new(),
             env: Vec::new(),
             env_clear: false,

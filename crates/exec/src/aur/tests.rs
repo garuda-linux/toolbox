@@ -12,7 +12,8 @@ use toolbox_plan::{
     AUR_BUILT, AUR_STORE, BuildRun, Caller, InstallReason, PackageName, TargetList,
 };
 
-use super::{Install, StageError, home_of, install, package_of, stage, unstage};
+use super::{Install, StageError, install, package_of, stage, unstage};
+use crate::aur::route::home_entry;
 
 /// The home of `user` in the passwd capture.
 const HOME: &str = "home/user.guest";
@@ -243,11 +244,11 @@ fn the_home_of_the_caller_comes_from_passwd() {
     .unwrap();
 
     assert_eq!(
-        home_of(root.path(), 1000).unwrap(),
+        home_entry(root.path(), 1000).unwrap(),
         PathBuf::from("home/user.guest")
     );
     assert!(matches!(
-        home_of(root.path(), 4242),
+        home_entry(root.path(), 4242).map_err(StageError::from),
         Err(StageError::NoAccount(4242))
     ));
 }

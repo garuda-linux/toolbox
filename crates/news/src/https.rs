@@ -4,10 +4,11 @@
 mod tests;
 
 use std::io::Read as _;
+use std::sync::Arc;
 use std::time::Duration;
 
 use toolbox_https::http::StatusCode;
-use toolbox_https::{RequestError, Rules};
+use toolbox_https::{ClientError, RequestError, Rules};
 
 use crate::{Source, Transport};
 
@@ -46,10 +47,10 @@ impl Transport for NewsTransport {
 
         // A body past the cap reads as no answer, as a broken connection.
         let mut body = Vec::new();
-        self.https
-            .reader(response)
+        response
+            .reader()
             .read_to_end(&mut body)
-            .map_err(|error| RequestError::NoAnswer(error.to_string()))?;
+            .map_err(|error| RequestError::NoAnswer(Arc::new(ClientError::Io(error))))?;
 
         Ok(body)
     }

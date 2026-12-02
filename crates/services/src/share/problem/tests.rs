@@ -19,8 +19,10 @@ fn problem(kind: UploadFailure, detail: &str) -> UploadProblem {
 fn each_upload_error_has_its_code_and_the_words_behind_it() {
     let cases = [
         (
-            UploadError::Transport(RequestError::NoAnswer("dns failed".to_owned())),
-            problem(UploadFailure::Network, "dns failed"),
+            UploadError::Transport(RequestError::NoAnswer(Arc::new(ClientError::Io(
+                io::Error::other("dns failed"),
+            )))),
+            problem(UploadFailure::Network, "io: dns failed"),
         ),
         (
             UploadError::Transport(RequestError::Unreadable(Arc::new(ClientError::Io(

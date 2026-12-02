@@ -34,7 +34,10 @@ const CREATE_FLAGS: OFlags = OFlags::WRONLY
     .union(OFlags::NOFOLLOW)
     .union(OFlags::CLOEXEC);
 
-const PACKAGE_MODE: Mode = Mode::from_raw_mode(0o644);
+const PACKAGE_MODE: Mode = Mode::RUSR
+    .union(Mode::WUSR)
+    .union(Mode::RGRP)
+    .union(Mode::ROTH);
 
 const PACKAGE_SUFFIX: &str = ".pkg.tar";
 
@@ -110,7 +113,7 @@ pub fn install(
     pacman: impl FnOnce(&Command) -> Outcome,
 ) -> Result<Outcome, StageError> {
     let uid = caller.ok_or(StageError::NoCaller)?.uid();
-    let home = home_of(root, uid)?;
+    let home = route::home_entry(root, uid)?;
     let _held = hold_store(root)?;
     let copies = stage(root, uid, &home, built.run, built.packages).inspect_err(|_| {
         // A copy that failed halfway leaves a part of it.
@@ -149,15 +152,6 @@ fn hold_store(root: &Path) -> Result<OwnedFd, StageError> {
         Err(Errno::WOULDBLOCK) => Err(StageError::Busy),
         Err(error) => Err(error.into()),
     }
-}
-
-/// The home of `uid` as `/etc/passwd` below `root` names it, relative to `root`.
-///
-/// # Errors
-///
-/// [`StageError::NoAccount`] when no entry has `uid`.
-fn home_of(root: &Path, uid: u32) -> Result<PathBuf, StageError> {
-    route::home_entry(root, uid).map_err(StageError::from)
 }
 
 /// Copies the one file `run` built per package from the run's folder below

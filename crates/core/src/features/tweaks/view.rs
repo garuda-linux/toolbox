@@ -5,7 +5,9 @@
 #[cfg(test)]
 mod tests;
 
-use toolbox_plan::{DnsProvider, GarudaUpdateFlag, ShellPath, UserName, WifiBackend};
+use toolbox_plan::{
+    DnsProvider, GarudaUpdateFlag, ShellPath, UserName, VariantArray as _, WifiBackend,
+};
 use toolbox_state::probes::{FailedProbes, Probe};
 
 use crate::domains::{
@@ -74,7 +76,7 @@ impl Choices {
             dns: {
                 let current = snapshot.part::<CurrentDns>().map(|dns| &dns.0);
                 pick(
-                    DnsProvider::ALL.to_vec(),
+                    DnsProvider::VARIANTS.to_vec(),
                     (current, read(snapshot, current, &[Probe::Dns])),
                     changes.wish::<Dns>(&Single),
                 )
@@ -82,7 +84,7 @@ impl Choices {
             wifi: {
                 let current = snapshot.part::<CurrentWifiBackend>().map(|wifi| &wifi.0);
                 pick(
-                    WifiBackend::ALL.to_vec(),
+                    WifiBackend::VARIANTS.to_vec(),
                     (current, read(snapshot, current, &[Probe::WifiBackend])),
                     changes.wish::<WifiBackends>(&Single),
                 )
@@ -94,8 +96,9 @@ impl Choices {
                 changes.wish::<Hblock>(&Single),
             ),
             flags: config.map(|config| {
-                GarudaUpdateFlag::ALL
-                    .into_iter()
+                GarudaUpdateFlag::VARIANTS
+                    .iter()
+                    .copied()
                     .map(|flag| {
                         let wish = changes.wish::<GarudaUpdateFlags>(&flag);
                         let system = Toggle::from_on(config.0.contains(&flag));

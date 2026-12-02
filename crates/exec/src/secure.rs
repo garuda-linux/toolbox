@@ -7,7 +7,7 @@
 mod tests;
 
 use std::fs::File;
-use std::io::{self, Read as _};
+use std::io;
 use std::os::fd::OwnedFd;
 use std::path::{Component, Path, PathBuf};
 
@@ -34,18 +34,26 @@ const DIR_MODE: Mode = Mode::RWXU
     .union(Mode::ROTH)
     .union(Mode::XOTH);
 
-const PERMISSION_BITS: u32 = 0o7777;
-
 /// A system file the helper writes: mode 0644 whatever the umask, so
 /// pacman run as any user can read it.
-const SYSTEM_FILE: Replace<'static> = Replace::new(Permissions::Exactly(0o644));
+const SYSTEM_FILE: Replace<'static> = Replace::new(Permissions::Exactly(
+    Mode::RUSR
+        .union(Mode::WUSR)
+        .union(Mode::RGRP)
+        .union(Mode::ROTH),
+));
 
 /// FAT refuses `chmod` under a `fmask`, so its mount decides the mode.
-const ESP_FILE: Replace<'static> = Replace::new(Permissions::Umask(0o644));
+const ESP_FILE: Replace<'static> = Replace::new(Permissions::Umask(
+    Mode::RUSR
+        .union(Mode::WUSR)
+        .union(Mode::RGRP)
+        .union(Mode::ROTH),
+));
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Attributes {
-    pub mode: u32,
+    pub mode: Mode,
     pub owner: u32,
     pub group: u32,
 }
@@ -319,21 +327,14 @@ pub fn read_regular(dir: &OwnedFd, name: &str, limit: usize) -> Result<Regular, 
 
     refuse_other_kinds(FileType::from_raw_mode(stat.st_mode))?;
 
-    let cap = u64::try_from(limit).unwrap_or(u64::MAX);
-    let mut content = Vec::new();
-    let read = File::from(fd)
-        .take(cap.saturating_add(1))
-        .read_to_end(&mut content)
-        .map_err(Unreadable::Failed)?;
-
-    if read > limit {
-        return Err(Unreadable::TooLarge);
-    }
+    let content = toolbox_fs::read_capped(File::from(fd), limit)
+        .map_err(Unreadable::Failed)?
+        .ok_or(Unreadable::TooLarge)?;
 
     Ok(Regular {
         content,
         attributes: Attributes {
-            mode: stat.st_mode & PERMISSION_BITS,
+            mode: Mode::from_raw_mode(stat.st_mode),
             owner: stat.st_uid,
             group: stat.st_gid,
         },

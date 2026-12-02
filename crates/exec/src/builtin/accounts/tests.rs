@@ -14,7 +14,7 @@ use crate::test_support::{assert_failed, run_builtin as run};
 /// `/etc/passwd` and `/etc/group` of the Lima Garuda image, the user
 /// renamed to `user`.
 const PASSWD: &str = toolbox_plan::testing::accounts::PASSWD;
-const GROUP: &str = crate::testing::accounts::GROUP;
+const GROUP: &str = toolbox_plan::testing::accounts::GROUP;
 
 fn etc(root: &Path) {
     etc_with(root, PASSWD);

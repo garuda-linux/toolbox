@@ -1,3 +1,5 @@
+use strum::VariantArray as _;
+
 use super::{DnsProvider, WifiBackend};
 
 #[test]
@@ -28,19 +30,37 @@ fn the_dns_file_holds_a_global_domain_section() {
 
 #[test]
 fn ids_round_trip_and_match_serde() {
-    for provider in DnsProvider::ALL {
+    for provider in DnsProvider::VARIANTS {
         assert_eq!(
-            serde_json::to_string(&provider).unwrap(),
-            format!("\"{}\"", provider.as_str())
+            serde_json::to_string(provider).unwrap(),
+            format!("\"{}\"", provider.into_str())
         );
+        assert_eq!(provider.into_str().parse::<DnsProvider>(), Ok(*provider));
     }
 
-    for backend in WifiBackend::ALL {
+    for backend in WifiBackend::VARIANTS {
         assert_eq!(
-            serde_json::to_string(&backend).unwrap(),
-            format!("\"{}\"", backend.as_str())
+            serde_json::to_string(backend).unwrap(),
+            format!("\"{}\"", backend.into_str())
         );
+        assert_eq!(backend.into_str().parse::<WifiBackend>(), Ok(*backend));
     }
+}
+
+#[test]
+fn the_ids_stay_as_they_were_spelled_by_hand() {
+    let providers: Vec<&str> = DnsProvider::VARIANTS
+        .iter()
+        .map(DnsProvider::into_str)
+        .collect();
+
+    let backends: Vec<&str> = WifiBackend::VARIANTS
+        .iter()
+        .map(WifiBackend::into_str)
+        .collect();
+
+    assert_eq!(providers, ["default", "google", "cloudflare", "quad9"]);
+    assert_eq!(backends, ["iwd", "wpa-supplicant"]);
 }
 
 #[test]

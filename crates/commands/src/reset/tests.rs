@@ -6,6 +6,7 @@ use toolbox_catalog::SkelCatalog;
 use toolbox_cli::Exit;
 use toolbox_cli::args::Confirm;
 use toolbox_cli::confirm::Prompt;
+use toolbox_plan::EntryId;
 
 use super::{Folders, carry_out, chosen, ids};
 use crate::change::Refused;
@@ -54,7 +55,7 @@ fn reset_out(
     skel: &TempDir,
     home: &TempDir,
 ) -> (Exit, String) {
-    let entries = chosen(&["fish".to_owned()], &catalog(), skel.path()).unwrap();
+    let entries = chosen(&[EntryId::new("fish").unwrap()], &catalog(), skel.path()).unwrap();
     let folders = Folders {
         skel_root: skel.path(),
         home: home.path(),
@@ -134,10 +135,10 @@ fn settings_skel_lacks_or_no_entry_names_are_refused() {
     let (skel, _home) = folders();
 
     for id in ["bash", "fsh"] {
-        let refused = chosen(&[id.to_owned()], &catalog(), skel.path()).unwrap_err();
+        let refused = chosen(&[EntryId::new(id).unwrap()], &catalog(), skel.path()).unwrap_err();
         assert!(matches!(refused, Refused::Unknown(_)), "{id}: {refused:?}");
     }
 
-    let hinted = chosen(&["fsh".to_owned()], &catalog(), skel.path()).unwrap_err();
+    let hinted = chosen(&[EntryId::new("fsh").unwrap()], &catalog(), skel.path()).unwrap_err();
     assert!(hinted.message().contains("fish"), "{hinted:?}");
 }

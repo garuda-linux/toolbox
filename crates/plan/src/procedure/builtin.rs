@@ -272,7 +272,7 @@ fn wifi_backend(out: &mut fmt::Formatter<'_>, backend: WifiBackend) -> fmt::Resu
         write!(
             out,
             "write /{NETWORKMANAGER_CONF_D}/{WIFI_BACKEND_CONFIG} (wifi.backend={})",
-            backend.as_str()
+            backend.into_str()
         )
     } else {
         write!(

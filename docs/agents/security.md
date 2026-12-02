@@ -48,7 +48,7 @@ The app refuses to start as root.
   inside one stage (`crates/exec/src/aur.rs`), so a gate never sits on it.
 - Programs run as argv at their fixed path (`Program::path`) with a clean
   environment: `PATH` is `/usr/local/sbin:/usr/local/bin:/usr/bin`
-  (`SYSTEM_PATH`, `crates/exec/src/pty_runner.rs`), the locale fixed.
+  (`SYSTEM_PATH`, `crates/exec/src/environment.rs`), the locale fixed.
 - `Runner::feed` is for secrets only ([Secrets](#secrets)).
   `Runner::check` pipes plain text to visudo and is used for nothing
   else (`crates/exec/src/check.rs`). Its output is not scrubbed. Its
@@ -526,7 +526,7 @@ so no password is asked for the default there.
 Root-owned files are edited as a private copy and written back by the
 helper. No editor runs as root.
 
-- A path is a `ConfigFilePath`: absolute, no control character, no empty,
+- A path is a `ConfigFilePath`: absolute, ASCII without a control character, no empty,
   `.` or `..` part, below `CONFIG_ROOTS`, never below
   `WITHHELD_CONFIG_FILES` and never with a part containing one of
   `WITHHELD_CONFIG_NAMES` (`.netdev`, so copies such as `.bak` or

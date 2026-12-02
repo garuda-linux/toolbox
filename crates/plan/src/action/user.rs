@@ -114,7 +114,7 @@ impl UserAction {
             Self::EnableUserUnits { units } => on_units(["--user", "enable", "--now"], units),
             Self::DisableUserUnits { units } => on_units(["--user", "disable", "--now"], units),
             Self::ControlUserUnits { operation, units } => {
-                on_units(["--user", operation.as_str()], units)
+                on_units(["--user", operation.into_str()], units)
             }
             Self::MaskUserUnits { units } => on_units(["--user", "mask"], units),
             Self::UnmaskUserUnits { units } => on_units(["--user", "unmask"], units),

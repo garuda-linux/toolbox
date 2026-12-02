@@ -6,13 +6,14 @@ mod tests;
 use std::io;
 use std::path::{Path, PathBuf};
 
-use toolbox_fs::{Permissions, Replace};
+use toolbox_fs::{Mode, Permissions, Replace};
 
 /// Links followed before a path counts as a loop, as `SYMLOOP_MAX` on Linux.
 const MAX_LINKS: usize = 40;
 
 /// The app's files name users, packages and paths of the home folder.
-const OWNER_ONLY: Replace<'static> = Replace::new(Permissions::Exactly(0o600));
+const OWNER_ONLY: Replace<'static> =
+    Replace::new(Permissions::Exactly(Mode::RUSR.union(Mode::WUSR)));
 
 /// Replaces the file at `path` with `bytes` and creates missing folders.
 ///

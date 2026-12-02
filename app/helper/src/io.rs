@@ -1,8 +1,10 @@
 #[cfg(test)]
 mod tests;
 
+use std::fmt;
 use std::io::{self, BufRead, Read as _, Write as _};
 use std::process::ExitCode;
+use std::sync::Arc;
 use std::sync::mpsc::{self, Receiver};
 
 use toolbox_exec::EventSink;
@@ -10,6 +12,7 @@ use toolbox_plan::protocol::{
     Answer, Event, MAX_LINE_BYTES, Request, RequestError, decode, encode,
 };
 use toolbox_plan::{MAX_PASSWORD_BYTES, parse_secret_line};
+use zeroize::Zeroize as _;
 
 /// Room for `secret <step> ` and the newline around a password.
 const SECRET_LINE_OVERHEAD: usize = 32;
@@ -49,8 +52,8 @@ where
     R: BufRead,
 {
     let line = read_line(input)
-        .map_err(|error| RequestError::Malformed(error.to_string()))?
-        .ok_or_else(|| RequestError::Malformed("no request on stdin".to_owned()))?;
+        .map_err(|error| RequestError::Read(Arc::new(error)))?
+        .ok_or(RequestError::Empty)?;
 
     Request::parse(&line)
 }
@@ -88,16 +91,20 @@ fn read_secret_line<R>(input: &mut R) -> Option<Vec<u8>>
 where
     R: BufRead,
 {
-    let limit =
-        u64::try_from(MAX_PASSWORD_BYTES.saturating_add(SECRET_LINE_OVERHEAD)).unwrap_or(u64::MAX);
+    let limit = MAX_PASSWORD_BYTES.saturating_add(SECRET_LINE_OVERHEAD);
 
-    let mut line = Vec::new();
-    let read = input.by_ref().take(limit).read_until(b'\n', &mut line);
+    // Sized up front: growing would leave a copy of the secret in freed
+    // memory.
+    let mut line = Vec::with_capacity(limit);
+    let read = input
+        .by_ref()
+        .take(u64::try_from(limit).unwrap_or(u64::MAX))
+        .read_until(b'\n', &mut line);
 
     if read.is_ok() && line.ends_with(b"\n") {
         Some(line)
     } else {
-        line.fill(0);
+        line.zeroize();
         drain_line(input);
         None
     }
@@ -118,7 +125,7 @@ where
             Ok(0) | Err(_) => break,
             Ok(_) => {
                 let done = discard.ends_with(b"\n");
-                discard.fill(0);
+                discard.zeroize();
 
                 if done {
                     break;
@@ -187,7 +194,7 @@ where
             drain_line(input);
         }
 
-        line.fill(0);
+        line.zeroize();
         return Ok(AnswerLine::Rejected("line too long"));
     }
 
@@ -196,7 +203,7 @@ where
             text.trim_end_matches(['\n', '\r']).to_owned(),
         )),
         Err(error) => {
-            error.into_bytes().fill(0);
+            error.into_bytes().zeroize();
             Ok(AnswerLine::Rejected("line is not UTF-8"))
         }
     }
@@ -237,14 +244,18 @@ pub fn print_line(line: &str) -> io::Result<()> {
 
 /// Prints the answer line of a read, or [`note`]s why there is none
 /// (`what` names the read) and fails.
-pub fn print_answer(answer: io::Result<String>, what: &str) -> ExitCode {
-    match answer.and_then(|line| print_line(&line)) {
-        Ok(()) => ExitCode::SUCCESS,
-        Err(error) => {
-            note(&format!("{what}: {error}"));
-            ExitCode::FAILURE
-        }
-    }
+pub fn print_answer<E>(answer: Result<String, E>, what: &str) -> ExitCode
+where
+    E: fmt::Display,
+{
+    let failure = match answer.map(|line| print_line(&line)) {
+        Ok(Ok(())) => return ExitCode::SUCCESS,
+        Ok(Err(error)) => error.to_string(),
+        Err(error) => error.to_string(),
+    };
+
+    note(&format!("{what}: {failure}"));
+    ExitCode::FAILURE
 }
 
 /// A line on stderr, which the app adds to its log. Root has no log file.

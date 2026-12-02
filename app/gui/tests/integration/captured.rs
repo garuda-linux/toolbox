@@ -39,7 +39,7 @@ use crate::common::{launch_with, packages, shared_runtime};
 use crate::system::step_until;
 
 const PASSWD: &str = toolbox_plan::testing::accounts::PASSWD;
-const GROUP: &str = toolbox_exec::testing::accounts::GROUP;
+const GROUP: &str = toolbox_plan::testing::accounts::GROUP;
 const SHELLS: &str = toolbox_exec::testing::accounts::SHELLS;
 const LOCALE_GEN: &str = toolbox_plan::testing::locales::LOCALE_GEN;
 const LOCALE_CONF: &str = toolbox_plan::testing::locales::LOCALE_CONF;

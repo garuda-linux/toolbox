@@ -35,14 +35,14 @@ fn with_pacnew(test: impl FnOnce(&str, &str) -> TestResult) -> TestResult {
 
 fn resolve(resolution: Resolution, current: &str, new: &str) -> Result<RootAction, Box<dyn Error>> {
     Ok(RootAction::ResolveMerge {
-        merge: MergeResolve {
-            copy: MergeCopy::new(COPY)?,
-            choice: MergeChoice {
+        merge: MergeResolve::new(
+            MergeCopy::new(COPY)?,
+            MergeChoice {
                 resolution,
                 copy: Fingerprint::of(new.as_bytes()),
                 current: Some(Fingerprint::of(current.as_bytes())),
             },
-        },
+        )?,
     })
 }
 
@@ -115,14 +115,14 @@ fn a_pacnew_of_a_file_no_package_backs_up_stays() -> TestResult {
     fs::write(copy, "x\n")?;
 
     let action = RootAction::ResolveMerge {
-        merge: MergeResolve {
-            copy: MergeCopy::new(copy)?,
-            choice: MergeChoice {
+        merge: MergeResolve::new(
+            MergeCopy::new(copy)?,
+            MergeChoice {
                 resolution: Resolution::KeepCurrent,
                 copy: Fingerprint::of(b"x\n"),
                 current: None,
             },
-        },
+        )?,
     };
 
     let output = helper(&["apply"], &request(Mode::Run, vec![action])?)?;

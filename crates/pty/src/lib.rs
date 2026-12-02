@@ -20,10 +20,11 @@ pub mod testing;
 mod writer;
 
 pub use ansi::{is_plain_text_char, strip_ansi};
-pub use cancel::Signal;
+pub use cancel::{Signal, signal_group};
 pub use command::PtyCommand;
 pub use reader::Chunk;
 pub use runs::styled_lines;
 pub use session::{Exit, Session, has_ended};
 pub use size::{DEFAULT_SIZE, TerminalSize, clamped};
+pub use spawn::StageError;
 pub use style::{Color, Run, Style};

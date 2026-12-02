@@ -1,7 +1,8 @@
 //! Text from outside (a server's answer, a package description, a file a
 //! user wrote). [`OutsideText`] is the only type that marks it, and only
-//! [`plain`] and [`OutsideText::keep_lines`] make one, so a field typed
-//! `OutsideText` cannot hold a raw string by accident.
+//! [`plain`], [`plain_up_to`], [`OutsideText::keep_lines`] and its
+//! `Deserialize` make one, so a field typed `OutsideText` cannot hold a raw
+//! string by accident.
 
 #[cfg(test)]
 mod tests;

@@ -250,8 +250,11 @@ fn the_user_side_builds_in_the_home_passwd_names() {
     passwd_with_caller(root.path());
 
     assert_eq!(
-        crate::aur::route::home_below(root.path(), uid()),
+        crate::aur::route::home_below(root.path(), uid()).ok(),
         Some(home(root.path()))
     );
-    assert_eq!(crate::aur::route::home_below(root.path(), uid() + 7), None);
+    assert!(matches!(
+        crate::aur::route::home_below(root.path(), uid() + 7),
+        Err(RouteProblem::NoAccount(_))
+    ));
 }

@@ -183,7 +183,9 @@ fn an_aur_install_refuses_an_unknown_and_an_installed_package() {
         install(
             &[name("paru")],
             &Aur(Some(AurError::Download(DownloadError::Request(
-                RequestError::NoAnswer("offline".to_owned()),
+                RequestError::NoAnswer(std::sync::Arc::new(toolbox_aur::ClientError::Io(
+                    std::io::Error::other("offline")
+                ))),
             )))),
             &snapshot()
         ),

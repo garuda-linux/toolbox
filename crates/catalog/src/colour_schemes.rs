@@ -248,7 +248,7 @@ fn checked(entry: RawScheme, seen: &mut BTreeSet<String>) -> Result<ColourScheme
 }
 
 fn colour(text: &str) -> Result<Rgb, Problem> {
-    Rgb::parse(text).map_err(Problem::BadColour)
+    text.parse::<Rgb>().map_err(Problem::BadColour)
 }
 
 fn ansi(texts: &[String]) -> Result<[Rgb; ANSI_COLOURS], Problem> {

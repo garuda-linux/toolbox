@@ -251,7 +251,7 @@ fn a_copy_pacman_left_is_handed_out_without_following_a_link() {
     symlink("elsewhere", root.path().join("etc/sudoers")).unwrap();
 
     let decoded = |text: &str| {
-        FetchAnswer::parse(merge_answer(root.path(), &path(text)).unwrap().trim_end()).unwrap()
+        FetchAnswer::parse(merge_answer(root.path(), path(text)).unwrap().trim_end()).unwrap()
     };
 
     assert_eq!(

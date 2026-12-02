@@ -2,12 +2,14 @@
 mod tests;
 
 use serde::{Deserialize, Serialize};
+use strum::VariantArray as _;
 
 use super::{DecodeError, MAX_READ_OUTPUT_BYTES, decode_within};
 use crate::procedure::Program;
 
 /// A closed list: each kind reads one fixed file or runs one fixed program.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, strum::VariantArray, strum::IntoStaticStr)]
+#[strum(serialize_all = "kebab-case", const_into_str)]
 pub enum ReadKind {
     ShadowLocks,
     /// Answers a [`ProgramAnswer`]. Needed where `kernel.dmesg_restrict` keeps it from users.
@@ -16,10 +18,12 @@ pub enum ReadKind {
     Journal,
     /// Titles and ids only, never the text of `grub.cfg`, which may hold a password hash.
     GrubMenu,
+    #[strum(serialize = "sdboot-menu")]
     SdBootMenu,
     /// Answers a [`ProgramAnswer`] of `bootctl list --json=short`, which
     /// the menu's files do not show. The one kind of `read` that runs a
     /// program (see docs/agents/security.md).
+    #[strum(serialize = "sdboot-default")]
     SdBootDefault,
 }
 
@@ -55,26 +59,6 @@ impl ProgramAnswer {
 }
 
 impl ReadKind {
-    pub const ALL: [Self; 6] = [
-        Self::SdBootDefault,
-        Self::ShadowLocks,
-        Self::Dmesg,
-        Self::Journal,
-        Self::GrubMenu,
-        Self::SdBootMenu,
-    ];
-
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::ShadowLocks => "shadow-locks",
-            Self::Dmesg => "dmesg",
-            Self::Journal => "journal",
-            Self::GrubMenu => "grub-menu",
-            Self::SdBootMenu => "sdboot-menu",
-            Self::SdBootDefault => "sdboot-default",
-        }
-    }
-
     /// Fixed here, so the app can name a kind and nothing else.
     pub const fn program(self) -> Option<(Program, &'static [&'static str])> {
         match self {
@@ -114,8 +98,9 @@ impl ReadKind {
 
     /// A kind under the other command is none, so `read journal` never runs.
     pub fn from_args(command: &str, kind: &str) -> Option<Self> {
-        Self::ALL
-            .into_iter()
-            .find(|candidate| candidate.command() == command && candidate.as_str() == kind)
+        Self::VARIANTS
+            .iter()
+            .copied()
+            .find(|candidate| candidate.command() == command && candidate.into_str() == kind)
     }
 }

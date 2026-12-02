@@ -87,10 +87,13 @@ where
         let ended = live().await;
         let (wait, repeat) = backoff.after(started.elapsed());
         let note = match ended {
-            Ok(()) => format!("the {} unit signals ended, watching again", scope.as_str()),
+            Ok(()) => format!(
+                "the {} unit signals ended, watching again",
+                scope.into_str()
+            ),
             Err(error) => format!(
                 "no live updates for the {} units ({error}), retrying",
-                scope.as_str()
+                scope.into_str()
             ),
         };
 

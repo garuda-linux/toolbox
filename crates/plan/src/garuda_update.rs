@@ -9,6 +9,7 @@ mod tests;
 use std::collections::BTreeSet;
 
 use serde::{Deserialize, Serialize};
+use strum::VariantArray as _;
 
 use crate::Toggle;
 use crate::lines::{ending, push_line, replace_lines};
@@ -16,8 +17,23 @@ use crate::lines::{ending, push_line, replace_lines};
 /// Relative to `/`, like every path the helper writes below its root.
 pub const GARUDA_UPDATE_CONFIG: &str = "etc/garuda/garuda-update/config";
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[derive(
+    Clone,
+    Copy,
+    Debug,
+    PartialEq,
+    Eq,
+    PartialOrd,
+    Ord,
+    Hash,
+    Serialize,
+    Deserialize,
+    strum::VariantArray,
+    strum::IntoStaticStr,
+    strum::EnumString,
+)]
 #[serde(rename_all = "kebab-case")]
+#[strum(serialize_all = "kebab-case", const_into_str)]
 pub enum GarudaUpdateFlag {
     SkipMirrorlist,
     UpdateAur,
@@ -36,22 +52,6 @@ enum Line {
 }
 
 impl GarudaUpdateFlag {
-    pub const ALL: [Self; 4] = [
-        Self::SkipMirrorlist,
-        Self::UpdateAur,
-        Self::PacmanNoconfirm,
-        Self::NoCheckSpace,
-    ];
-
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::SkipMirrorlist => "skip-mirrorlist",
-            Self::UpdateAur => "update-aur",
-            Self::PacmanNoconfirm => "pacman-noconfirm",
-            Self::NoCheckSpace => "no-check-space",
-        }
-    }
-
     pub const fn key(self) -> &'static str {
         match self {
             Self::SkipMirrorlist => "SKIP_MIRRORLIST",
@@ -79,8 +79,9 @@ impl GarudaUpdateFlag {
     }
 
     pub fn enabled_in(config: &str) -> BTreeSet<Self> {
-        Self::ALL
-            .into_iter()
+        Self::VARIANTS
+            .iter()
+            .copied()
             .filter(|flag| flag.is_on(config))
             .collect()
     }

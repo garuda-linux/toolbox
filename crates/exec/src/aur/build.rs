@@ -26,7 +26,7 @@ const KEEP_FOR: Duration = Duration::from_hours(24);
 
 /// The helper refuses a package file that another user may write, and the
 /// user's own umask may leave group write on it, so makepkg gets 022 alone.
-const MAKEPKG_UMASK: Mode = Mode::from_raw_mode(0o022);
+const MAKEPKG_UMASK: Mode = Mode::WGRP.union(Mode::WOTH);
 
 #[derive(Debug, thiserror::Error)]
 pub enum BuildError {

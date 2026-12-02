@@ -30,6 +30,7 @@ mod repair;
 mod scheme;
 pub mod sdboot;
 mod secret;
+mod selector;
 mod settings;
 mod shell;
 mod shown;
@@ -39,9 +40,10 @@ mod toggle;
 mod user_config;
 
 pub use account::{
-    AccountLock, Caller, FullName, HomeChange, HomeDirectory, HomeFolder, InvalidFullName,
-    InvalidHomeDirectory, InvalidNewUser, InvalidUserId, LAST_USER_ID, NewHome, NewUser,
-    NewUserParts, PEOPLE, PasswdEntry, SHADOW, ShadowLocks, UserId, passwd_entries,
+    AccountLock, Caller, FullName, GroupEntry, HomeChange, HomeDirectory, HomeFolder,
+    InvalidFullName, InvalidHomeDirectory, InvalidNewUser, InvalidUserId, LAST_USER_ID, NewHome,
+    NewUser, NewUserParts, PEOPLE, PasswdEntry, SHADOW, ShadowLocks, UserId, group_entries,
+    passwd_entries,
 };
 pub use action::{
     EmptyTargetList, LoaderRefusal, RemoteAction, RootAction, TargetList, UnitOperation, UnitScope,
@@ -49,6 +51,7 @@ pub use action::{
 };
 pub use aur::{AUR_BUILT, AUR_CLONE, AUR_STORE, InstallReason, MAKEPKG_ARGS, REVIEW_TAIL};
 pub use bounded::{Bounded, OutOfRange};
+pub use component::InvalidPathShape;
 pub use config_file::{
     CONFIG_ROOTS, ConfigEntryLocation, ConfigFilePath, ConfigText, ConfigWrite, FetchAnswer,
     FetchRefusal, Fingerprint, HOME_CONFIG_BACKUPS, HomeWrite, InvalidConfigFilePath,
@@ -97,11 +100,18 @@ pub use secret::{
     InvalidPassword, InvalidSecretLine, MAX_PASSWORD_BYTES, Password, SecretInput,
     parse_secret_line,
 };
+pub use selector::{
+    EntryId, InvalidEntryId, InvalidQueueSelector, MAX_ENTRY_ID_BYTES, MAX_QUEUE_SELECTOR_BYTES,
+    QueueSelector,
+};
 pub use settings::{
     DNS_CONFIG, DnsProvider, NETWORKMANAGER_CONF_D, OLD_WIFI_BACKEND_CONFIG, WIFI_BACKEND_CONFIG,
     WifiBackend,
 };
 pub use shell::{InvalidShellPath, ShellPath};
+/// The trait behind `VARIANTS` of the closed sets here, for the crates that
+/// list them without linking strum themselves.
+pub use strum::VariantArray;
 pub use toggle::{Toggle, option_as_bool};
 pub use user_config::{
     ConfigReload, ConfigWord, EditError, HomePath, InvalidConfigWord, InvalidHomePath, Rewrite,

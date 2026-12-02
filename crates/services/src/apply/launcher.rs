@@ -80,11 +80,16 @@ pub trait Launcher: Send + Sync {
         // The helper takes the home from `/etc/passwd`, so a build in another
         // `HOME` would never be found by it.
         let uid = rustix::process::getuid().as_raw();
-        let home = home_below(Path::new("/"), uid).or_else(|| {
-            std::env::var_os("HOME")
-                .filter(|home| !home.is_empty())
-                .map(PathBuf::from)
-        });
+        let home = home_below(Path::new("/"), uid)
+            .inspect_err(|error| {
+                tracing::warn!("no home in /etc/passwd for the build, using HOME: {error}");
+            })
+            .ok()
+            .or_else(|| {
+                std::env::var_os("HOME")
+                    .filter(|home| !home.is_empty())
+                    .map(PathBuf::from)
+            });
 
         let mut runner = match home {
             Some(home) => runner.with_home(home),
@@ -266,7 +271,7 @@ impl Launcher for HelperLauncher {
 /// The Diagnostics page's reads of logs the user may not read.
 impl HelperReads for HelperLauncher {
     fn read_command(&self, kind: ReadKind) -> std::process::Command {
-        self.helper(&[kind.command(), kind.as_str()])
+        self.helper(&[kind.command(), kind.into_str()])
     }
 }
 

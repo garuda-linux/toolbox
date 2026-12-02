@@ -6,7 +6,7 @@ use std::path::Path;
 
 use toolbox_plan::sdboot::LoaderChange;
 
-use super::FileChange;
+use super::{FileChange, rewritten_with};
 use crate::secure;
 
 const BACKUP: &str = "loader.conf.bak";
@@ -23,14 +23,12 @@ pub(super) fn edit_loader_conf(root: &Path, change: &LoaderChange) -> io::Result
     let before = current.as_deref().unwrap_or_default();
     let wanted = change.apply(before);
 
-    if wanted == before {
-        return Ok(FileChange::Unchanged);
-    }
+    rewritten_with(before, &wanted, || {
+        // systemd-boot runs on its defaults without the file, so there is no
+        // old one to keep then.
+        let backup = current.as_deref().map(|old| (BACKUP, old.as_bytes()));
 
-    // systemd-boot runs on its defaults without the file, so there is no
-    // old one to keep then.
-    let backup = current.as_deref().map(|old| (BACKUP, old.as_bytes()));
-
-    secure::replace_esp_file(&dir, name, wanted.as_bytes(), backup)?;
-    Ok(FileChange::Written)
+        secure::replace_esp_file(&dir, name, wanted.as_bytes(), backup)?;
+        Ok(FileChange::Written)
+    })
 }

@@ -103,7 +103,9 @@ impl Transport for Gate {
 
         while !self.open.load(Ordering::SeqCst) {
             if Instant::now() >= deadline {
-                return Err(RequestError::NoAnswer("the gate never opened".to_owned()));
+                return Err(RequestError::NoAnswer(Arc::new(
+                    toolbox_https::ClientError::Io(std::io::Error::other("the gate never opened")),
+                )));
             }
 
             std::thread::sleep(Duration::from_millis(5));
@@ -345,7 +347,9 @@ async fn a_second_upload_while_one_runs_is_refused() {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_failed_upload_reports_the_reason() {
     let server = Arc::new(Server {
-        answer: Err(RequestError::NoAnswer("no route to host".to_owned())),
+        answer: Err(RequestError::NoAnswer(Arc::new(
+            toolbox_https::ClientError::Io(std::io::Error::other("no route to host")),
+        ))),
         bodies: Mutex::new(Vec::new()),
     });
 
@@ -358,7 +362,7 @@ async fn a_failed_upload_reports_the_reason() {
         heard.recv().await,
         Some(DiagnosticsNote::Uploaded(Err(UploadProblem {
             kind: UploadFailure::Network,
-            detail: "no route to host".to_owned(),
+            detail: "io: no route to host".to_owned(),
         })))
     );
 }

@@ -95,10 +95,7 @@ fn run(
     input: &SecretInput,
     deadline: Duration,
 ) -> Result<Output, FeedError> {
-    let mut process = std::process::Command::new(program);
-
-    process.args(command.arguments());
-
+    let mut process = capture::command_for(program, command);
     let policy = Policy::whole().within(deadline).fed(input.expose());
 
     match capture::run_captured(

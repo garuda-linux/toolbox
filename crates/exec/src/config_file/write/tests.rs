@@ -262,5 +262,8 @@ fn a_write_error_says_why_in_the_words_of_the_console() {
     );
     assert!(WriteError::Changed.source().is_none());
     assert_eq!(failed.to_string(), "read-only");
-    assert_eq!(failed.source().unwrap().to_string(), "read-only");
+    assert!(matches!(
+        WriteError::from(std::io::Error::other("full")),
+        WriteError::Failed(_)
+    ));
 }

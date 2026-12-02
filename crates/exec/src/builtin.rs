@@ -197,12 +197,24 @@ fn rewritten(
     wanted: &str,
     backup: Option<&str>,
 ) -> io::Result<FileChange> {
+    rewritten_with(current, wanted, || {
+        secure::replace_system_file(dir, name, wanted.as_bytes(), backup)?;
+        Ok(FileChange::Written)
+    })
+}
+
+/// What `write` did, or [`FileChange::Unchanged`] without a call when
+/// `wanted` is what the file holds already.
+fn rewritten_with(
+    current: &str,
+    wanted: &str,
+    write: impl FnOnce() -> io::Result<FileChange>,
+) -> io::Result<FileChange> {
     if wanted == current {
         return Ok(FileChange::Unchanged);
     }
 
-    secure::replace_system_file(dir, name, wanted.as_bytes(), backup)?;
-    Ok(FileChange::Written)
+    write()
 }
 
 /// libalpm keeps the lock's descriptor until its transaction ends, so

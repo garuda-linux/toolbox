@@ -38,7 +38,7 @@ impl RootAction {
             Self::InstallMirrorlist { mirrorlist } => install_mirrorlist(mirrorlist),
             Self::EnableUnits { units } => on_units(["enable", "--now"], units),
             Self::DisableUnits { units } => on_units(["disable", "--now"], units),
-            Self::ControlUnits { operation, units } => on_units([operation.as_str()], units),
+            Self::ControlUnits { operation, units } => on_units([operation.into_str()], units),
             Self::MaskUnits { units } => on_units(["mask"], units),
             Self::UnmaskUnits { units } => on_units(["unmask"], units),
             Self::AddToGroup { user, group } => vec![run(accounts::gpasswd("-a", user, group))],

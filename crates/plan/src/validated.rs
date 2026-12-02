@@ -1,5 +1,5 @@
 //! The shared half of a checked string type: `as_str`, `Debug`,
-//! `Display`, `AsRef<str>`, `FromStr` and serde through the type's own
+//! `Display`, `AsRef<str>`, `FromStr`, `TryFrom<String>` and serde through the type's own
 //! `new`, which keeps its own error enum. `redacted` hides the text from
 //! `Debug`. `no_display` leaves `Display` to the type.
 
@@ -60,6 +60,14 @@ macro_rules! validated_string {
 
             fn from_str(s: &str) -> Result<Self, Self::Err> {
                 Self::new(s)
+            }
+        }
+
+        impl TryFrom<String> for $type {
+            type Error = $error;
+
+            fn try_from(value: String) -> Result<Self, Self::Error> {
+                Self::new(value)
             }
         }
 

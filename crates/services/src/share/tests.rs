@@ -31,7 +31,9 @@ impl Transport for Gate {
 
         while !self.open.load(Ordering::SeqCst) {
             if Instant::now() >= deadline {
-                return Err(RequestError::NoAnswer("the gate never opened".to_owned()));
+                return Err(RequestError::NoAnswer(Arc::new(
+                    toolbox_https::ClientError::Io(std::io::Error::other("the gate never opened")),
+                )));
             }
 
             std::thread::sleep(Duration::from_millis(5));

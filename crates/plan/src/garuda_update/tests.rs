@@ -1,5 +1,7 @@
 use std::collections::BTreeSet;
 
+use strum::VariantArray as _;
+
 use super::GarudaUpdateFlag;
 use crate::Toggle;
 
@@ -12,12 +14,28 @@ fn keys_and_ids_name_every_flag() {
     assert_eq!(GarudaUpdateFlag::SkipMirrorlist.key(), "SKIP_MIRRORLIST");
     assert_eq!(GarudaUpdateFlag::NoCheckSpace.key(), "NO_SPACE_CHECK");
 
-    for flag in GarudaUpdateFlag::ALL {
+    for flag in GarudaUpdateFlag::VARIANTS {
         assert_eq!(
-            serde_json::to_string(&flag).unwrap(),
-            format!("\"{}\"", flag.as_str())
+            serde_json::to_string(flag).unwrap(),
+            format!("\"{}\"", flag.into_str())
         );
+        assert_eq!(flag.into_str().parse::<GarudaUpdateFlag>(), Ok(*flag));
     }
+
+    let ids: Vec<&str> = GarudaUpdateFlag::VARIANTS
+        .iter()
+        .map(GarudaUpdateFlag::into_str)
+        .collect();
+
+    assert_eq!(
+        ids,
+        [
+            "skip-mirrorlist",
+            "update-aur",
+            "pacman-noconfirm",
+            "no-check-space"
+        ]
+    );
 }
 
 #[test]
@@ -159,14 +177,14 @@ fn switching_off_comments_every_assignment_out() {
 
 #[test]
 fn switching_off_what_is_not_set_changes_nothing() {
-    for flag in GarudaUpdateFlag::ALL {
+    for &flag in GarudaUpdateFlag::VARIANTS {
         assert_eq!(flag.set(SHIPPED, Toggle::Off), SHIPPED, "{flag:?}");
     }
 }
 
 #[test]
 fn a_written_switch_reads_back() {
-    for flag in GarudaUpdateFlag::ALL {
+    for &flag in GarudaUpdateFlag::VARIANTS {
         for on in [true, false] {
             assert_eq!(
                 flag.is_on(&flag.set(SHIPPED, Toggle::from_on(on))),

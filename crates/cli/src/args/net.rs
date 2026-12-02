@@ -1,13 +1,12 @@
 //! The arguments of the Network, Config Files, Boot Repair and Setup
 //! Assistant pages.
 
-use clap::builder::{PossibleValuesParser, TypedValueParser as _};
 use clap::{Args, Subcommand, ValueEnum};
 use toolbox_plan::{
-    DEFAULT_HOPS, DEFAULT_PING_TIMEOUT, DEFAULT_PINGS, HostName, KernelModule, RootLayout,
+    DEFAULT_HOPS, DEFAULT_PING_TIMEOUT, DEFAULT_PINGS, EntryId, HostName, KernelModule, RootLayout,
 };
 
-use super::change::id;
+use super::tweaks::named;
 use super::{Confirm, Read, ReadList};
 
 const MAX_PINGS: i64 = 100;
@@ -221,8 +220,7 @@ pub struct RepairArgs {
 
     /// Where the system lies on a btrfs or encrypted partition: `plain`
     /// at its top, or `subvolume` in Garuda's `@`. Without it `@`.
-    #[arg(long, value_parser = PossibleValuesParser::new(RootLayout::ALL.map(RootLayout::as_str))
-        .try_map(|name: String| layout(&name)))]
+    #[arg(long, value_parser = named::<RootLayout>())]
     pub layout: Option<RootLayout>,
 
     #[command(flatten)]
@@ -254,18 +252,9 @@ pub enum SetupCommand {
 #[derive(Debug, Args)]
 pub struct SetupApply {
     /// The choices' ids, as `setup list` prints them.
-    #[arg(required = true, value_parser = id)]
-    pub ids: Vec<String>,
+    #[arg(required = true)]
+    pub ids: Vec<EntryId>,
 
     #[command(flatten)]
     pub confirm: Confirm,
-}
-
-/// The layout called `name`. The possible values were checked first, so
-/// the error stays a fallback.
-fn layout(name: &str) -> Result<RootLayout, String> {
-    RootLayout::ALL
-        .into_iter()
-        .find(|layout| layout.as_str() == name)
-        .ok_or_else(|| format!("no layout is called `{name}`"))
 }

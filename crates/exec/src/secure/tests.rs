@@ -4,6 +4,7 @@ use std::os::unix::fs::PermissionsExt as _;
 use std::path::Path;
 use std::{fs, io};
 
+use rustix::fs::Mode;
 use rustix::io::Errno;
 use toolbox_plan::MAX_CONFIG_BYTES;
 
@@ -314,7 +315,7 @@ fn a_failed_replace_leaves_no_temporary_file() {
     );
 
     let attributes = Attributes {
-        mode: 0o600,
+        mode: Mode::RUSR | Mode::WUSR,
         owner: rustix::process::geteuid().as_raw(),
         group: rustix::process::getegid().as_raw(),
     };

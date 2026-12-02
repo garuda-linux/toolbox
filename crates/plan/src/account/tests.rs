@@ -114,13 +114,13 @@ fn full_names_are_checked_when_decoded() {
 #[test]
 fn full_name_codes_are_stable() {
     assert_eq!(
-        FullName::new("a:b").unwrap_err().as_str(),
+        FullName::new("a:b").unwrap_err().into_str(),
         "invalid-character"
     );
-    assert_eq!(FullName::new("-a").unwrap_err().as_str(), "leading-dash");
-    assert_eq!(FullName::new("a ").unwrap_err().as_str(), "outer-blank");
+    assert_eq!(FullName::new("-a").unwrap_err().into_str(), "leading-dash");
+    assert_eq!(FullName::new("a ").unwrap_err().into_str(), "outer-blank");
     assert_eq!(
-        FullName::new("x".repeat(200)).unwrap_err().as_str(),
+        FullName::new("x".repeat(200)).unwrap_err().into_str(),
         "too-long"
     );
 }

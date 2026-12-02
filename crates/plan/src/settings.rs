@@ -7,6 +7,7 @@
 mod tests;
 
 use serde::{Deserialize, Serialize};
+use strum::VariantArray as _;
 
 /// NetworkManager's drop-in folder, relative to `/`.
 pub const NETWORKMANAGER_CONF_D: &str = "etc/NetworkManager/conf.d";
@@ -21,8 +22,23 @@ pub const WIFI_BACKEND_CONFIG: &str = "20_wifi_backend_toolbox.conf";
 /// removes it as well, or it would keep iwd selected.
 pub const OLD_WIFI_BACKEND_CONFIG: &str = "20_wifi_backend_rani.conf";
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[derive(
+    Clone,
+    Copy,
+    Debug,
+    PartialEq,
+    Eq,
+    PartialOrd,
+    Ord,
+    Hash,
+    Serialize,
+    Deserialize,
+    strum::VariantArray,
+    strum::IntoStaticStr,
+    strum::EnumString,
+)]
 #[serde(rename_all = "kebab-case")]
+#[strum(serialize_all = "kebab-case", const_into_str)]
 pub enum DnsProvider {
     /// Whatever the connection hands out, usually the ISP's resolver.
     Default,
@@ -31,25 +47,29 @@ pub enum DnsProvider {
     Quad9,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[derive(
+    Clone,
+    Copy,
+    Debug,
+    PartialEq,
+    Eq,
+    PartialOrd,
+    Ord,
+    Hash,
+    Serialize,
+    Deserialize,
+    strum::VariantArray,
+    strum::IntoStaticStr,
+    strum::EnumString,
+)]
 #[serde(rename_all = "kebab-case")]
+#[strum(serialize_all = "kebab-case", const_into_str)]
 pub enum WifiBackend {
     Iwd,
     WpaSupplicant,
 }
 
 impl DnsProvider {
-    pub const ALL: [Self; 4] = [Self::Default, Self::Google, Self::Cloudflare, Self::Quad9];
-
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::Default => "default",
-            Self::Google => "google",
-            Self::Cloudflare => "cloudflare",
-            Self::Quad9 => "quad9",
-        }
-    }
-
     /// The resolvers written to NetworkManager, none for the default.
     pub const fn servers(self) -> &'static [&'static str] {
         match self {
@@ -61,8 +81,9 @@ impl DnsProvider {
     }
 
     pub fn from_server(server: &str) -> Option<Self> {
-        Self::ALL
-            .into_iter()
+        Self::VARIANTS
+            .iter()
+            .copied()
             .find(|provider| provider.servers().contains(&server))
     }
 
@@ -77,15 +98,6 @@ impl DnsProvider {
 }
 
 impl WifiBackend {
-    pub const ALL: [Self; 2] = [Self::Iwd, Self::WpaSupplicant];
-
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::Iwd => "iwd",
-            Self::WpaSupplicant => "wpa-supplicant",
-        }
-    }
-
     /// The content of [`WIFI_BACKEND_CONFIG`], `None` for NetworkManager's
     /// own default (`wpa_supplicant`), which needs no file.
     pub const fn config(self) -> Option<&'static str> {

@@ -9,11 +9,10 @@ use std::sync::mpsc::{self, Receiver, RecvTimeoutError};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use rustix::io::Errno;
-use rustix::process::{Pid, Signal, kill_process_group};
-use toolbox_pty::has_ended;
+use rustix::process::Pid;
+use toolbox_pty::{Signal, has_ended, signal_group};
 
-use super::{CaptureError, Exited, Policy, Tail};
+use super::{CaptureError, Exited, Policy, Stdin, Tail, Writer};
 
 const READ_BYTES: usize = 64 << 10;
 
@@ -47,8 +46,20 @@ pub fn finish(
 
     // Inline input fits a pipe, so this write cannot block on a program that prints first.
     let written = match (child.stdin.take(), policy.stdin) {
-        (Some(stdin), Some(input)) if policy.apart => Written::Apart(write_apart(stdin, input)),
-        (Some(mut stdin), Some(input)) => Written::Done(stdin.write_all(input)),
+        (
+            Some(stdin),
+            Stdin::Fed {
+                bytes,
+                writer: Writer::Apart,
+            },
+        ) => Written::Apart(write_apart(stdin, bytes)),
+        (
+            Some(mut stdin),
+            Stdin::Fed {
+                bytes,
+                writer: Writer::Inline,
+            },
+        ) => Written::Done(stdin.write_all(bytes)),
         _ => Written::Done(Ok(())),
     };
 
@@ -241,7 +252,7 @@ fn stop(mut child: Child, grace: Option<Duration>) {
     let group = Pid::from_child(&child);
 
     if let Some(grace) = grace {
-        signal(group, Signal::TERM);
+        signal(group, Signal::Terminate);
 
         let until = Instant::now().checked_add(grace);
 
@@ -251,7 +262,7 @@ fn stop(mut child: Child, grace: Option<Duration>) {
     }
 
     // Children that ignored the request may still run in the group.
-    signal(group, Signal::KILL);
+    signal(group, Signal::Kill);
 
     // Without a thread the killed child stays a zombie until this
     // process ends, which is all that is lost.
@@ -284,16 +295,14 @@ fn receive<T>(
 
         // The leader is not reaped yet, so the group id is still reserved
         // and this reaches only the leftovers.
-        signal(group, Signal::KILL);
+        signal(group, Signal::Kill);
         return Err(stopped);
     }
 }
 
 fn signal(group: Pid, signal: Signal) {
-    match kill_process_group(group, signal) {
-        // The whole group is gone already.
-        Ok(()) | Err(Errno::SRCH) => {}
-        Err(error) => tracing::warn!("the program's group got no {signal:?}: {error}"),
+    if let Err(error) = signal_group(group, signal) {
+        tracing::warn!("the program's group got no {signal:?}: {error}");
     }
 }
 

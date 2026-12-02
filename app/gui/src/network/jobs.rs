@@ -9,7 +9,7 @@ use std::sync::Arc;
 use crossbeam_channel::Receiver;
 use tokio::runtime::Handle;
 use toolbox_core::features::network::{Connectivity, InterfaceCard, RadioTarget};
-use toolbox_https::RequestError;
+use toolbox_https::{ClientError, RequestError};
 use toolbox_services::address::{AddressProblem, AddressSource, lookup_address};
 use toolbox_system::{
     CallError, Cards, Checked, NetworkActions, NetworkSource, ProbeError, connectivity,
@@ -172,9 +172,9 @@ impl Jobs {
             move || lookup_address(address.as_ref()),
             |answer| {
                 Landed::Address(answer.unwrap_or_else(|stopped| {
-                    Err(AddressProblem::NoAnswer(RequestError::NoAnswer(
-                        stopped.to_string(),
-                    )))
+                    Err(AddressProblem::NoAnswer(RequestError::NoAnswer(Arc::new(
+                        ClientError::Other(Box::new(stopped)),
+                    ))))
                 }))
             },
         );

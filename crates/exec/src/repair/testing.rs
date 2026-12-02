@@ -14,7 +14,7 @@ use std::path::{Path, PathBuf};
 
 use tempfile::TempDir;
 
-use super::disks::{DeviceNumber, Nodes};
+use super::disks::{DeviceNumber, Links, Nodes};
 use super::preflight::System;
 
 pub const ESP_TYPE: &str = "c12a7328-f81f-11d2-ba4b-00a0c93ec93b";
@@ -34,11 +34,11 @@ pub struct Machine {
 }
 
 impl Nodes for Machine {
-    fn block_device(&self, path: &Path, follow: bool) -> Option<DeviceNumber> {
-        self.nodes
-            .get(path)
-            .copied()
-            .or_else(|| follow.then(|| self.links.get(path).copied()).flatten())
+    fn block_device(&self, path: &Path, links: Links) -> Option<DeviceNumber> {
+        self.nodes.get(path).copied().or_else(|| match links {
+            Links::Follow => self.links.get(path).copied(),
+            Links::NoFollow => None,
+        })
     }
 }
 

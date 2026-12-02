@@ -56,14 +56,15 @@ fn merge_of(
     resolution: Resolution,
     current: Option<&str>,
 ) -> MergeResolve {
-    MergeResolve {
-        copy: MergeCopy::new(copy).unwrap(),
-        choice: MergeChoice {
+    MergeResolve::new(
+        MergeCopy::new(copy).unwrap(),
+        MergeChoice {
             resolution,
             copy: Fingerprint::of(copied.as_bytes()),
             current: current.map(|content| Fingerprint::of(content.as_bytes())),
         },
-    }
+    )
+    .unwrap()
 }
 
 fn pacnew(resolution: Resolution) -> MergeResolve {

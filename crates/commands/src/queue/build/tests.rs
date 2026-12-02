@@ -46,7 +46,9 @@ struct Offline {
 impl Transport for Offline {
     fn get(&self, _url: &str, _validators: &Validators) -> Result<Answer, RequestError> {
         self.requests.fetch_add(1, Ordering::SeqCst);
-        Err(RequestError::NoAnswer("offline".to_owned()))
+        Err(RequestError::NoAnswer(Arc::new(
+            toolbox_aur::ClientError::Io(std::io::Error::other("offline")),
+        )))
     }
 }
 

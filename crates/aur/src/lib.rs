@@ -20,7 +20,7 @@ use std::time::Duration;
 pub use cache::Cache;
 pub use dump::DumpError;
 pub use https::AurTransport;
-pub use toolbox_https::{Clock, RequestError, SystemClock};
+pub use toolbox_https::{ClientError, Clock, RequestError, SystemClock};
 use toolbox_state::aur::AurIndex;
 pub use transport::{Answer, Transport, Validators};
 

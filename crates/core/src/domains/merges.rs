@@ -9,7 +9,6 @@ use toolbox_plan::{
 };
 pub use toolbox_state::parts::MergeCopies;
 
-use super::each;
 use crate::SummaryCode;
 use crate::domain::{Domain, Stage, Staged, Summary};
 
@@ -48,13 +47,17 @@ impl Domain for ConfigMerges {
 
         snapshot
             .into_iter()
-            .chain(each(Self::STAGE, changes, |copy, choice| {
-                RootAction::ResolveMerge {
-                    merge: MergeResolve {
-                        copy: copy.clone(),
-                        choice: choice.clone(),
-                    },
-                }
+            .chain(changes.iter().filter_map(|(copy, choice)| {
+                // `fits` kept such a wish out of the queue already.
+                MergeResolve::new((*copy).clone(), (*choice).clone())
+                    .inspect_err(|unfit| tracing::warn!("not planned: {unfit}"))
+                    .ok()
+                    .map(|merge| {
+                        Staged::at(
+                            Self::STAGE,
+                            PlannedAction::Root(RootAction::ResolveMerge { merge }),
+                        )
+                    })
             }))
             .collect()
     }

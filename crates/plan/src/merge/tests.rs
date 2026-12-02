@@ -270,3 +270,15 @@ fn a_list_without_a_backup_part_names_none() {
 
     assert_eq!(backup_files(without).count(), 0);
 }
+
+#[test]
+fn a_copy_parses_from_str_by_the_same_rules() {
+    assert_eq!(
+        "/etc/pacman.conf.pacnew".parse::<MergeCopy>(),
+        MergeCopy::new("/etc/pacman.conf.pacnew")
+    );
+    assert!(matches!(
+        "/etc/pacman.conf".parse::<MergeCopy>(),
+        Err(InvalidMergeCopy::NoCopy(_))
+    ));
+}

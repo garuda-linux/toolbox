@@ -5,7 +5,11 @@
 #[cfg(test)]
 mod tests;
 
+use std::io;
 use std::time::{Duration, Instant};
+
+use rustix::io::Errno;
+use rustix::process::{Pid, kill_process_group};
 
 /// How long a program gets after each signal before the next, harder one.
 /// pacman needs a moment after SIGINT to release its database lock.
@@ -89,5 +93,18 @@ impl Cancellation {
 impl Default for Cancellation {
     fn default() -> Self {
         Self::new(CANCEL_GRACE)
+    }
+}
+
+/// Sends `signal` to every process of `group`. A group that is gone
+/// already counts as reached.
+///
+/// # Errors
+///
+/// When the kernel refuses the signal.
+pub fn signal_group(group: Pid, signal: Signal) -> io::Result<()> {
+    match kill_process_group(group, signal.to_rustix()) {
+        Ok(()) | Err(Errno::SRCH) => Ok(()),
+        Err(error) => Err(error.into()),
     }
 }

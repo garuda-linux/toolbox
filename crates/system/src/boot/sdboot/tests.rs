@@ -30,7 +30,7 @@ struct NoHelper;
 
 impl HelperReads for NoHelper {
     fn read_command(&self, kind: ReadKind) -> Command {
-        panic!("asked the helper for {}", kind.as_str());
+        panic!("asked the helper for {}", kind.into_str());
     }
 }
 

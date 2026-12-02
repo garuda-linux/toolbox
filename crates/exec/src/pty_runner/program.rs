@@ -25,16 +25,7 @@ pub(super) fn pty_command(
         .args(command.arguments())
         .size(size);
 
-    let base = match environment {
-        Environment::Clean => base.env_clear(),
-        Environment::Inherited => base,
-    };
-
-    environment
-        .variables()
-        .iter()
-        .chain(command.variables())
-        .fold(base, |pty, (key, value)| pty.env(key, value))
+    environment.apply_to_pty(base, command.variables())
 }
 
 /// The last lines of a failing program say why. They are read until the

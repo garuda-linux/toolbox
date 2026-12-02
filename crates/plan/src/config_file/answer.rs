@@ -20,8 +20,9 @@ pub enum FetchAnswer {
 }
 
 /// An answer, not a failure of the helper.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, strum::IntoStaticStr)]
 #[serde(rename_all = "kebab-case")]
+#[strum(serialize_all = "kebab-case", const_into_str)]
 pub enum FetchRefusal {
     Missing,
     /// A symlink stands where the real path was a moment ago. Links are
@@ -48,19 +49,5 @@ impl FetchAnswer {
     /// [`DecodeError`] for an overlong line or anything but an answer.
     pub fn parse(line: &str) -> Result<Self, DecodeError> {
         decode(line)
-    }
-}
-
-impl FetchRefusal {
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::Missing => "missing",
-            Self::Link => "link",
-            Self::Dangling => "dangling",
-            Self::Outside => "outside",
-            Self::NotRegular => "not-regular",
-            Self::TooLarge => "too-large",
-            Self::NotText => "not-text",
-        }
     }
 }

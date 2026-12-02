@@ -45,19 +45,22 @@ pub fn show(show: &EntryShow, out: &mut Out<'_>) -> Exit {
     let catalogs = catalogs();
     let rows = rows(&catalogs, None);
     let pages = pages(&catalogs, None);
-    let found = rows.iter().find(|row| row.id == show.id).and_then(|row| {
-        pages
-            .iter()
-            .find_map(|(_, catalog)| catalog.entry(&show.id))
-            .map(|entry| shown(row, entry))
-    });
+    let found = rows
+        .iter()
+        .find(|row| row.id == show.id.as_str())
+        .and_then(|row| {
+            pages
+                .iter()
+                .find_map(|(_, catalog)| catalog.entry(show.id.as_str()))
+                .map(|entry| shown(row, entry))
+        });
 
     let Some(shown) = found else {
         let refused = Refused::Unknown(format!(
             "no switch is called `{}`, see `toggle list`",
             show.id
         ))
-        .hinted(&show.id, rows.iter().map(|row| row.id.as_str()));
+        .hinted(show.id.as_str(), rows.iter().map(|row| row.id.as_str()));
 
         say_error(out, refused.message());
         return refused.exit();

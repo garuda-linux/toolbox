@@ -9,7 +9,9 @@ use toolbox_cli::Exit;
 use toolbox_cli::args::Confirm;
 use toolbox_cli::confirm::Prompt;
 use toolbox_plan::protocol::{Event, Failure, Mode, Outcome, encode};
-use toolbox_plan::{Plan, RemoteAction, RootAction, StepId, Upgrader, UserAction};
+use toolbox_plan::{
+    Plan, RemoteAction, RootAction, StepId, Upgrader, UserAction, VariantArray as _,
+};
 use toolbox_services::apply::Launcher;
 
 use super::carry_out;
@@ -343,7 +345,7 @@ fn a_step_that_asks_is_refused_without_a_terminal() {
 fn a_remote_repair_that_asks_is_refused_without_a_terminal() {
     let repair = |action| Plan::root(RootAction::GarudaUpdateRemote { action });
 
-    for action in RemoteAction::ALL {
+    for &action in RemoteAction::VARIANTS {
         let (exit, out) = run(
             repair(action),
             true,

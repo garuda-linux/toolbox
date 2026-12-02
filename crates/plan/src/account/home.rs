@@ -28,7 +28,8 @@ pub const LAST_USER_ID: u32 = 60_000;
 /// The accounts of people. Root, system accounts and `nobody` lie outside.
 pub const PEOPLE: RangeInclusive<u32> = FIRST_USER_ID..=LAST_USER_ID;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error, strum::IntoStaticStr)]
+#[strum(serialize_all = "kebab-case", prefix = "home-", const_into_str)]
 pub enum InvalidHomeDirectory {
     #[error("the home folder is empty")]
     Empty,
@@ -44,20 +45,6 @@ pub enum InvalidHomeDirectory {
     OuterBlank,
     #[error("the home folder is not below /home, /srv, /var/lib or /opt")]
     OutsideRoots,
-}
-
-impl InvalidHomeDirectory {
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::Empty => "home-empty",
-            Self::TooLong { max: _ } => "home-too-long",
-            Self::NotAbsolute => "home-not-absolute",
-            Self::InvalidCharacter(_) => "home-invalid-character",
-            Self::InvalidComponent => "home-invalid-component",
-            Self::OuterBlank => "home-outer-blank",
-            Self::OutsideRoots => "home-outside-roots",
-        }
-    }
 }
 
 /// An absolute path below one of the [`HOME_ROOTS`] such as `/home/ada`,

@@ -11,10 +11,10 @@ use std::process::{Child, ExitStatus};
 use std::sync::mpsc::{self, Receiver};
 use std::time::Instant;
 
-use rustix::process::{Pid, WaitId, WaitIdOptions, kill_process_group, waitid};
+use rustix::process::{Pid, WaitId, WaitIdOptions, waitid};
 use rustix::termios::tcsetwinsize;
 
-use crate::cancel::Cancellation;
+use crate::cancel::{Cancellation, signal_group};
 use crate::size::winsize;
 use crate::writer::Writer;
 use crate::{Chunk, PtyCommand, Signal, TerminalSize, clamped, reader, spawn};
@@ -162,11 +162,7 @@ impl Session {
 
     fn signal_group(&self, signal: Signal) -> io::Result<()> {
         tracing::debug!("sending {signal:?} to process group {}", self.id());
-        match kill_process_group(Pid::from_child(&self.child), signal.to_rustix()) {
-            // The group is gone already.
-            Err(rustix::io::Errno::SRCH) => Ok(()),
-            result => Ok(result?),
-        }
+        signal_group(Pid::from_child(&self.child), signal)
     }
 
     /// Call it in a loop with [`Self::poll_cancel`], a blocking wait could not cancel.

@@ -1,6 +1,6 @@
 use toolbox_plan::{
-    ConfigReload, ConfigWord, HomePath, InvalidConfigWord, InvalidHomePath, UnitName,
-    UserConfigEdit,
+    ConfigReload, ConfigWord, HomePath, InvalidConfigWord, InvalidHomePath, InvalidPathShape,
+    UnitName, UserConfigEdit,
 };
 
 use super::{SECTION, problem_of};
@@ -106,9 +106,9 @@ fn bad_user_configs_name_file_and_entry() {
                 "{ user-json = { path = \"../.ssh/config\", key = \"x\" } }",
                 "",
             ),
-            Problem::BadHomePath(InvalidHomePath::InvalidComponent(
+            Problem::BadHomePath(InvalidHomePath::Shape(InvalidPathShape::InvalidComponent(
                 "../.ssh/config".to_owned(),
-            )),
+            ))),
         ),
         (
             with_check(

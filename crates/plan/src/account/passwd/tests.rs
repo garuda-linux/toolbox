@@ -1,8 +1,11 @@
-use super::{PasswdEntry, passwd_entries};
+use super::{GroupEntry, PasswdEntry, group_entries, passwd_entries};
 use crate::lines::lossy;
 
 /// `/etc/passwd` of the Lima image, its user renamed to `user`.
 const PASSWD: &str = crate::testing::accounts::PASSWD;
+
+/// `/etc/group` of the Lima image, with a `guest` account added.
+const GROUP: &str = crate::testing::accounts::GROUP;
 
 #[test]
 fn every_entry_of_a_real_passwd_parses() {
@@ -83,4 +86,53 @@ fn missing_trailing_fields_read_as_empty() {
     let user = passwd_entries(&edited).find(|entry| entry.name == "user");
 
     assert_eq!(user.map(|entry| entry.shell), Some(""));
+}
+
+#[test]
+fn every_entry_of_a_real_group_file_parses() {
+    assert_eq!(group_entries(GROUP).count(), GROUP.lines().count());
+}
+
+#[test]
+fn the_group_fields_come_in_file_order() {
+    let audio = group_entries(GROUP).find(|entry| entry.name == "audio");
+
+    assert_eq!(
+        audio,
+        Some(GroupEntry {
+            name: "audio",
+            gid: 995,
+            member_list: "guest",
+        })
+    );
+    assert_eq!(
+        group_entries(GROUP)
+            .find(|entry| entry.name == "wheel")
+            .map(|entry| (entry.gid, entry.members().count())),
+        Some((998, 0))
+    );
+}
+
+/// Edit: `audio` lists two members with blanks and an empty name between
+/// them.
+#[test]
+fn members_are_trimmed_and_empty_names_dropped() {
+    let edited = GROUP.replace("audio:x:995:guest", "audio:x:995: guest,, ada ");
+    let audio = group_entries(&edited).find(|entry| entry.name == "audio");
+
+    assert_eq!(
+        audio.map(|entry| entry.members().collect::<Vec<_>>()),
+        Some(vec!["guest", "ada"])
+    );
+}
+
+/// Edit: the id of `wheel` replaced by a word, so the line is left out.
+#[test]
+fn a_group_whose_id_is_no_number_is_left_out() {
+    let edited = GROUP.replace("wheel:x:998:", "wheel:x:many:");
+
+    assert_eq!(
+        group_entries(&edited).find(|entry| entry.name == "wheel"),
+        None
+    );
 }

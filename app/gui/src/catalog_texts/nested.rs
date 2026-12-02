@@ -6,6 +6,7 @@ use egui::Context;
 use toolbox_catalog::Check;
 use toolbox_plan::{
     InvalidConfigFilePath, InvalidConfigText, InvalidConfigWord, InvalidHomePath, InvalidName,
+    InvalidPathShape,
 };
 
 use super::{counted_text, escaped_text, plain_text};
@@ -47,19 +48,21 @@ pub(super) fn duplicate_check(ctx: &Context, check: &Check) -> String {
 /// A path below the home that breaks a rule of its type.
 pub(super) fn home_path(ctx: &Context, error: &InvalidHomePath) -> String {
     match error {
-        InvalidHomePath::Empty => plain_text(ctx, "catalog-problem-home-path-empty"),
-        InvalidHomePath::TooLong { max } => {
+        InvalidHomePath::Shape(InvalidPathShape::Empty) => {
+            plain_text(ctx, "catalog-problem-home-path-empty")
+        }
+        InvalidHomePath::Shape(InvalidPathShape::TooLong { max }) => {
             counted_text(ctx, "catalog-problem-home-path-too-long", *max)
         }
         InvalidHomePath::Absolute(path) => {
             escaped_text(ctx, "catalog-problem-home-path-absolute", path)
         }
-        InvalidHomePath::InvalidCharacter(character) => escaped_text(
+        InvalidHomePath::Shape(InvalidPathShape::InvalidCharacter(character)) => escaped_text(
             ctx,
             "catalog-problem-home-path-invalid-character",
             &character.to_string(),
         ),
-        InvalidHomePath::InvalidComponent(path) => {
+        InvalidHomePath::Shape(InvalidPathShape::InvalidComponent(path)) => {
             escaped_text(ctx, "catalog-problem-home-path-invalid-component", path)
         }
     }
@@ -96,19 +99,23 @@ pub(super) fn config_text(ctx: &Context, error: &InvalidConfigText) -> String {
 /// A root-owned config file path that breaks a rule of its type.
 pub(super) fn config_path(ctx: &Context, error: &InvalidConfigFilePath) -> String {
     match error {
-        InvalidConfigFilePath::Empty => plain_text(ctx, "catalog-problem-config-path-empty"),
-        InvalidConfigFilePath::TooLong { max } => {
+        InvalidConfigFilePath::Shape(InvalidPathShape::Empty) => {
+            plain_text(ctx, "catalog-problem-config-path-empty")
+        }
+        InvalidConfigFilePath::Shape(InvalidPathShape::TooLong { max }) => {
             counted_text(ctx, "catalog-problem-config-path-too-long", *max)
         }
         InvalidConfigFilePath::Relative(path) => {
             escaped_text(ctx, "catalog-problem-config-path-relative", path)
         }
-        InvalidConfigFilePath::InvalidCharacter(character) => escaped_text(
-            ctx,
-            "catalog-problem-config-path-invalid-character",
-            &character.to_string(),
-        ),
-        InvalidConfigFilePath::InvalidComponent(path) => {
+        InvalidConfigFilePath::Shape(InvalidPathShape::InvalidCharacter(character)) => {
+            escaped_text(
+                ctx,
+                "catalog-problem-config-path-invalid-character",
+                &character.to_string(),
+            )
+        }
+        InvalidConfigFilePath::Shape(InvalidPathShape::InvalidComponent(path)) => {
             escaped_text(ctx, "catalog-problem-config-path-invalid-component", path)
         }
         InvalidConfigFilePath::OutsideRoots(path) => {

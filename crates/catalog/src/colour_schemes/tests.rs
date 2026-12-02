@@ -113,16 +113,16 @@ fn the_owners_overrides_hold() {
     };
 
     let nord = colours("nord", SchemeMode::Dark);
-    assert_eq!(nord.window, Rgb::parse("#3b4252").unwrap());
-    assert_eq!(nord.view, Rgb::parse("#2e3440").unwrap());
-    assert_eq!(nord.accent, Rgb::parse("#88c0d0").unwrap());
+    assert_eq!(nord.window, "#3b4252".parse::<Rgb>().unwrap());
+    assert_eq!(nord.view, "#2e3440".parse::<Rgb>().unwrap());
+    assert_eq!(nord.accent, "#88c0d0".parse::<Rgb>().unwrap());
 
     let light = colours("nord-light", SchemeMode::Light);
-    assert_eq!(light.window, Rgb::parse("#eceff4").unwrap());
-    assert_eq!(light.accent, Rgb::parse("#5e81ac").unwrap());
+    assert_eq!(light.window, "#eceff4".parse::<Rgb>().unwrap());
+    assert_eq!(light.accent, "#5e81ac".parse::<Rgb>().unwrap());
 
     let tokyo = colours("tokyo-night", SchemeMode::Dark);
-    assert_eq!(tokyo.accent, Rgb::parse("#7aa2f7").unwrap());
+    assert_eq!(tokyo.accent, "#7aa2f7".parse::<Rgb>().unwrap());
 
     let mocha = colours("catppuccin-mocha", SchemeMode::Dark);
     assert_eq!(mocha.on_accent, mocha.window, "on accent is base");

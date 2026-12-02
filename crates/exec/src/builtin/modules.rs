@@ -12,7 +12,7 @@ use toolbox_plan::{
     KernelModule, MODPROBE_BLACKLIST, Toggle, blacklisted_modules, set_blacklisted,
 };
 
-use super::FileChange;
+use super::{FileChange, rewritten_with};
 use crate::secure;
 
 /// Adds `module` to the app's blacklist file or takes it out. Every other
@@ -46,15 +46,13 @@ pub fn edit_modprobe_blacklist(
 
     let wanted = set_blacklisted(&current, module, wish);
 
-    if wanted == current {
-        return Ok(FileChange::Unchanged);
-    }
+    rewritten_with(&current, &wanted, || {
+        if blacklisted_modules(&wanted).is_empty() {
+            secure::remove_file(&dir, name)?;
+            return Ok(FileChange::Removed);
+        }
 
-    if blacklisted_modules(&wanted).is_empty() {
-        secure::remove_file(&dir, name)?;
-        return Ok(FileChange::Removed);
-    }
-
-    secure::replace_system_file(&dir, name, wanted.as_bytes(), None)?;
-    Ok(FileChange::Written)
+        secure::replace_system_file(&dir, name, wanted.as_bytes(), None)?;
+        Ok(FileChange::Written)
+    })
 }

@@ -11,12 +11,27 @@ mod tests;
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 
-use toolbox_plan::Editor;
 use toolbox_plan::procedure::Program;
+use toolbox_plan::{Editor, VariantArray as _};
 
 use crate::Environment;
 
 const NIXOS: [&str; 2] = ["/run/current-system/sw/bin", "/run/wrappers/bin"];
+
+/// Which build runs: only a development one looks past the fixed path.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Build {
+    Release,
+    Development,
+}
+
+impl Build {
+    const RUNNING: Self = if cfg!(debug_assertions) {
+        Self::Development
+    } else {
+        Self::Release
+    };
+}
 
 pub fn program(program: Program, environment: Environment) -> PathBuf {
     let path = std::env::var_os("PATH");
@@ -24,7 +39,7 @@ pub fn program(program: Program, environment: Environment) -> PathBuf {
         program,
         environment,
         path.as_deref(),
-        cfg!(debug_assertions),
+        Build::RUNNING,
         Path::is_file,
     )
 }
@@ -35,17 +50,19 @@ pub fn lookup(
     program: Program,
     environment: Environment,
     path: Option<&OsStr>,
-    development: bool,
+    build: Build,
     exists: impl Fn(&Path) -> bool,
 ) -> PathBuf {
     if environment == Environment::Inherited
-        && Editor::ALL.iter().any(|editor| editor.program() == program)
+        && Editor::VARIANTS
+            .iter()
+            .any(|editor| editor.program() == program)
         && let Some(found) = editor_path(program.path(), path, &exists)
     {
         return found;
     }
 
-    self::path(program.path(), development, exists)
+    self::path(program.path(), build, exists)
 }
 
 pub fn editor(program: Program) -> Option<PathBuf> {
@@ -70,9 +87,9 @@ fn editor_path(
         .find(|candidate| exists(candidate))
 }
 
-pub fn path(fixed: &str, development: bool, exists: impl Fn(&Path) -> bool) -> PathBuf {
+pub fn path(fixed: &str, build: Build, exists: impl Fn(&Path) -> bool) -> PathBuf {
     let fixed = Path::new(fixed);
-    if !development || exists(fixed) {
+    if build == Build::Release || exists(fixed) {
         return fixed.to_path_buf();
     }
 

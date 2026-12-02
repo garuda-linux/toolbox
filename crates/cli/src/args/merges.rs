@@ -26,14 +26,14 @@ pub enum MergesCommand {
 #[derive(Debug, Args)]
 pub struct MergeShow {
     /// The copy, such as `/etc/pacman.conf.pacnew`.
-    #[arg(value_parser = copy, value_name = "COPY")]
+    #[arg(value_name = "COPY")]
     pub copy: MergeCopy,
 }
 
 #[derive(Debug, Args)]
 pub struct MergeResolveArgs {
     /// The copy, such as `/etc/pacman.conf.pacnew`.
-    #[arg(value_parser = copy, value_name = "COPY")]
+    #[arg(value_name = "COPY")]
     pub copy: MergeCopy,
 
     #[command(flatten)]
@@ -54,8 +54,4 @@ pub struct KeepOrTake {
     /// `/var/lib/garuda-toolbox/backups`.
     #[arg(long)]
     pub take_new: bool,
-}
-
-fn copy(text: &str) -> Result<MergeCopy, String> {
-    MergeCopy::new(text).map_err(|error| error.to_string())
 }

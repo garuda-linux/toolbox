@@ -37,7 +37,7 @@ fn a_request_with_a_surplus_field_is_malformed() {
 
     assert!(matches!(
         Request::parse(&line),
-        Err(RequestError::Malformed(_))
+        Err(RequestError::Decode(_))
     ));
 }
 

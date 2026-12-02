@@ -50,7 +50,7 @@ fn accounts_and_homes_are_checked_as_steps() {
     .unwrap();
     fs::write(
         root.path().join("etc/group"),
-        crate::testing::accounts::GROUP,
+        toolbox_plan::testing::accounts::GROUP,
     )
     .unwrap();
 

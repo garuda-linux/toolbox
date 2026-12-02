@@ -39,14 +39,20 @@ fn a_scheme_id_reads_and_writes_as_its_text() {
 
 #[test]
 fn a_colour_is_a_hash_and_six_hex_digits() {
-    assert_eq!(Rgb::parse("#1e1e2e").unwrap().bytes(), [0x1e, 0x1e, 0x2e]);
-    assert_eq!(Rgb::parse("#CBA6F7").unwrap().bytes(), [0xcb, 0xa6, 0xf7]);
-    assert_eq!(Rgb::parse("#cba6f7").unwrap().to_string(), "#cba6f7");
+    assert_eq!(
+        "#1e1e2e".parse::<Rgb>().unwrap().bytes(),
+        [0x1e, 0x1e, 0x2e]
+    );
+    assert_eq!(
+        "#CBA6F7".parse::<Rgb>().unwrap().bytes(),
+        [0xcb, 0xa6, 0xf7]
+    );
+    assert_eq!("#cba6f7".parse::<Rgb>().unwrap().to_string(), "#cba6f7");
 }
 
 #[test]
 fn other_colour_texts_are_refused() {
     for odd in ["", "1e1e2e", "#1e1e2", "#1e1e2e0", "#1e1g2e", "#ééé", "red"] {
-        assert_eq!(Rgb::parse(odd), Err(InvalidRgb(odd.to_owned())), "{odd}");
+        assert_eq!(odd.parse::<Rgb>(), Err(InvalidRgb(odd.to_owned())), "{odd}");
     }
 }

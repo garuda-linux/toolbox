@@ -245,9 +245,9 @@ fn an_aur_copy_that_waits_for_its_day_is_unavailable_and_a_failed_download_faile
     for (answer, wanted) in [
         (AurError::Waiting { next: 1 }, Read::Unavailable),
         (
-            AurError::Download(DownloadError::Request(RequestError::NoAnswer(
-                "no network".to_owned(),
-            ))),
+            AurError::Download(DownloadError::Request(RequestError::NoAnswer(Arc::new(
+                toolbox_aur::ClientError::Io(std::io::Error::other("no network")),
+            )))),
             Read::Failed,
         ),
     ] {

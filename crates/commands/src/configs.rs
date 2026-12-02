@@ -377,7 +377,7 @@ fn unknown(key: &str, out: &mut Out<'_>) -> Exit {
 /// program's own words for `--verbose`.
 pub(crate) fn read_problem(problem: &ReadProblem) -> (String, String) {
     let code = match problem {
-        ReadProblem::Refused(reason) => reason.as_str(),
+        ReadProblem::Refused(reason) => reason.into_str(),
         ReadProblem::NotRun(refusal) => refusal.code(),
         ReadProblem::Cancelled => "cancelled",
         ReadProblem::Failed(error) => {

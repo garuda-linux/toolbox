@@ -1,14 +1,15 @@
 use super::{ConfigFilePath, InvalidConfigFilePath};
+use crate::InvalidPathShape;
 
 #[test]
 fn non_ascii_characters_are_refused() {
     assert_eq!(
         ConfigFilePath::new("/etc/schön.conf").unwrap_err(),
-        InvalidConfigFilePath::InvalidCharacter('ö')
+        InvalidConfigFilePath::Shape(InvalidPathShape::InvalidCharacter('ö'))
     );
     assert_eq!(
         ConfigFilePath::new("/etc/\u{202e}fstab").unwrap_err(),
-        InvalidConfigFilePath::InvalidCharacter('\u{202e}')
+        InvalidConfigFilePath::Shape(InvalidPathShape::InvalidCharacter('\u{202e}'))
     );
 }
 

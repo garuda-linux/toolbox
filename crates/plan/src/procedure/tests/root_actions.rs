@@ -270,14 +270,15 @@ pub(super) fn every_root_action() -> Vec<RootAction> {
             },
         },
         RootAction::ResolveMerge {
-            merge: MergeResolve {
-                copy: MergeCopy::new("/etc/pacman.conf.pacnew").unwrap(),
-                choice: MergeChoice {
+            merge: MergeResolve::new(
+                MergeCopy::new("/etc/pacman.conf.pacnew").unwrap(),
+                MergeChoice {
                     resolution: Resolution::TakeCopy,
                     copy: Fingerprint::of(b"new"),
                     current: Some(Fingerprint::of(b"old")),
                 },
-            },
+            )
+            .unwrap(),
         },
         RootAction::SnapshotBeforeMerges,
         RootAction::LoadModule { module: module() },

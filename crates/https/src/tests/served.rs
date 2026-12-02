@@ -132,5 +132,5 @@ fn a_2xx_is_an_answer() {
 
     let response = https.get(URL, &[]).unwrap();
 
-    assert_eq!(https.text(response), Ok("abc".to_owned()));
+    assert_eq!(response.text(), Ok("abc".to_owned()));
 }
