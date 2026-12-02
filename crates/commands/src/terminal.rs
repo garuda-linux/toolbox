@@ -15,6 +15,7 @@ use rustix::termios::{
 use toolbox_cli::confirm::{Interrupted, Prompt};
 use toolbox_cli::output::{ColorMode, Paint};
 use toolbox_plan::MAX_PASSWORD_BYTES;
+use zeroize::{Zeroize as _, Zeroizing};
 
 /// Room for a password and a `\r` before the line break, a longer line is
 /// refused.
@@ -176,7 +177,7 @@ fn read_line_from(input: BorrowedFd<'_>) -> Option<String> {
         .and_then(|typed| std::str::from_utf8(typed).ok())
         .map(str::to_owned);
 
-    wipe_slice(&mut line);
+    line.zeroize();
 
     text
 }
@@ -257,14 +258,5 @@ pub fn without_line_end(mut line: String) -> String {
 }
 
 pub fn wipe(text: impl Into<Vec<u8>>) {
-    let mut bytes: Vec<u8> = text.into();
-    wipe_slice(&mut bytes);
-}
-
-fn wipe_slice(bytes: &mut [u8]) {
-    bytes.fill(0);
-
-    // Without a reader the optimiser may drop the fill of a buffer that is
-    // freed right after.
-    std::hint::black_box(&*bytes);
+    drop(Zeroizing::<Vec<u8>>::new(text.into()));
 }

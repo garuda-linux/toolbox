@@ -34,6 +34,7 @@ thiserror.workspace = true
 tokio = { workspace = true, features = ["rt-multi-thread", "macros", "time", "process", "signal"] }
 unicode-width.workspace = true
 tracing.workspace = true
+zeroize.workspace = true
 
 [dev-dependencies]
 toolbox-core = { workspace = true, features = ["testing"] }

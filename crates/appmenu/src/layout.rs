@@ -108,15 +108,16 @@ impl<A> Layout<A> {
 
 impl<A> Node<A> {
     const fn parent(label: Option<String>) -> Self {
-        Self::with(None, Props::new(label, true, Kind::Submenu))
+        Self::with(None, Props::new(label, Kind::Submenu))
     }
 
     const fn separator() -> Self {
-        Self::with(None, Props::new(None, true, Kind::Separator))
+        Self::with(None, Props::new(None, Kind::Separator))
     }
 
     fn item(item: Item<A>) -> Self {
-        let mut props = Props::new(Some(item.label), item.enabled, Kind::Item);
+        let mut props = Props::new(Some(item.label), Kind::Item);
+        props.enabled = item.enabled;
         props.toggle = item.toggle;
         props.shortcut = item.shortcut;
         Self::with(Some(item.action), props)
@@ -141,10 +142,10 @@ impl<A> Node<A> {
 }
 
 impl Props {
-    const fn new(label: Option<String>, enabled: bool, kind: Kind) -> Self {
+    const fn new(label: Option<String>, kind: Kind) -> Self {
         Self {
             label,
-            enabled,
+            enabled: true,
             kind,
             toggle: Toggle::None,
             shortcut: None,

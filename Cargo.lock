@@ -5675,6 +5675,7 @@ dependencies = [
  "toolbox-text",
  "tracing",
  "unicode-width",
+ "zeroize",
 ]
 
 [[package]]
