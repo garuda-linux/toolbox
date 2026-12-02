@@ -153,7 +153,13 @@ pub enum InvalidSecretLine {
     #[error("the line is no secret line")]
     Malformed,
     #[error("the secret is not valid: {0}")]
-    Password(#[from] InvalidPassword),
+    Password(InvalidPassword),
+}
+
+impl From<InvalidPassword> for InvalidSecretLine {
+    fn from(invalid: InvalidPassword) -> Self {
+        Self::Password(invalid)
+    }
 }
 
 /// Reads a line made by [`Password::wire_line`] and overwrites `line`

@@ -87,6 +87,12 @@ fn state_files_live_below_the_state_dir() {
         ))
     );
     assert_eq!(
+        paths.window_state_file(),
+        Some(PathBuf::from(
+            "/home/ada/.local/state/garuda-toolbox/state.json"
+        ))
+    );
+    assert_eq!(
         paths.crash_file(),
         PathBuf::from("/home/ada/.local/state/garuda-toolbox/crash.log")
     );
@@ -152,6 +158,7 @@ fn a_relative_home_counts_as_none() {
     assert_eq!(paths.own_state_dir(), None);
     assert_eq!(paths.own_home(), None);
     assert_eq!(paths.staged_changes_file(), None);
+    assert_eq!(paths.window_state_file(), None);
     assert_eq!(paths.cache_dir(), None);
 }
 

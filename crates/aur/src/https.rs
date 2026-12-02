@@ -28,17 +28,10 @@ pub struct AurTransport {
 impl AurTransport {
     #[must_use = "the transport does nothing until a request is sent"]
     pub fn new() -> Self {
-        Self::with_timeout(TIMEOUT)
-    }
-
-    /// A transport that gives up on a request after `timeout`, for a
-    /// caller someone waits on.
-    #[must_use = "the transport does nothing until a request is sent"]
-    pub fn with_timeout(timeout: Duration) -> Self {
         Self {
             https: toolbox_https::Https::new(&Rules {
                 host: HOST,
-                timeout,
+                timeout: TIMEOUT,
                 max_body_bytes: MAX_GZIPPED_BYTES,
             }),
         }

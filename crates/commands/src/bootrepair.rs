@@ -67,9 +67,7 @@ pub fn command(command: BootRepairCommand, runtime: &Runtime, out: &mut Out<'_>)
                     &facts,
                     &args,
                     None,
-                    &mut Terminal {
-                        color: out.settings().color,
-                    },
+                    &mut Terminal::listening(out.settings().color, runtime.handle()),
                 )
             });
 
@@ -82,9 +80,7 @@ pub fn command(command: BootRepairCommand, runtime: &Runtime, out: &mut Out<'_>)
                     &facts,
                     &args.repair,
                     Some(&target),
-                    &mut Terminal {
-                        color: out.settings().color,
-                    },
+                    &mut Terminal::listening(out.settings().color, runtime.handle()),
                 )
             });
 

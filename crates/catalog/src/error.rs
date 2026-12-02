@@ -22,13 +22,11 @@ pub enum CatalogError {
     #[error("{}: {error}", path.display())]
     Read {
         path: PathBuf,
-        #[source]
         error: Arc<io::Error>,
     },
     #[error("{source_name}: {error}")]
     Syntax {
         source_name: String,
-        #[source]
         error: toml::de::Error,
     },
     #[error("{source_name}: entry {id:?}: {problem}")]

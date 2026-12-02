@@ -42,7 +42,13 @@ pub enum BuildError {
     #[error("{base}: {reason}")]
     Unreviewed { base: String, reason: Unreviewed },
     #[error("cannot prepare the build run: {0}")]
-    Io(#[from] io::Error),
+    Io(io::Error),
+}
+
+impl From<io::Error> for BuildError {
+    fn from(error: io::Error) -> Self {
+        Self::Io(error)
+    }
 }
 
 /// The command that builds `base` in its clone, with the packages going to

@@ -63,7 +63,7 @@ pub enum AurError {
     /// No copy yet and the download failed now. Words for the log and a
     /// banner's details.
     #[error("the AUR's package list could not be downloaded: {0}")]
-    Download(#[source] DownloadError),
+    Download(DownloadError),
     /// No copy yet, and the last attempt was less than a day ago.
     #[error("the AUR's package list is not downloaded again before {}", toolbox_cache::moment(*next))]
     Waiting {
@@ -74,7 +74,6 @@ pub enum AurError {
     #[error("the AUR's package list could not be stored at {}: {error}", path.display())]
     Storage {
         path: PathBuf,
-        #[source]
         error: Arc<io::Error>,
     },
 }

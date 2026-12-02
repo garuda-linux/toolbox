@@ -1,9 +1,12 @@
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
+use eframe::Storage as _;
 use egui::{Key, ViewportCommand, ViewportId};
 use egui_kittest::Harness;
 use toolbox_gui::command::{self, CommandBus, UiCommand};
-use toolbox_gui::{App, Setup};
+use toolbox_gui::settings::testing::KeptSettings;
+use toolbox_gui::{App, PreferencesSetup, Setup};
 
 use crate::common::{HEIGHT, focus_terminal, launch, press_ctrl as press, window};
 
@@ -92,24 +95,67 @@ fn a_zoom_keeps_the_smallest_window_in_points() {
     assert!(commands.contains(&kept), "{commands:?}");
 }
 
+/// The app that kept its state in `store`.
+fn kept_in(store: &Arc<KeptSettings>) -> Setup {
+    Setup {
+        preferences: PreferencesSetup {
+            store: Some(Arc::<KeptSettings>::clone(store)),
+            ..PreferencesSetup::default()
+        },
+        ..Setup::default()
+    }
+}
+
 #[test]
 fn the_zoom_survives_a_save_and_a_new_start() {
-    let mut harness = launch(Setup::default());
+    let store = Arc::new(KeptSettings::default());
+    let mut harness = launch(kept_in(&store));
     press(&mut harness, Key::Plus);
     press(&mut harness, Key::Plus);
 
-    let mut stored = Stored::default();
-    eframe::App::save(harness.state_mut(), &mut stored);
-    let stored: &'static Stored = Box::leak(Box::new(stored));
+    eframe::App::save(harness.state_mut(), &mut Stored::default());
+    let state = store.states().pop();
 
     let mut restarted = window(HEIGHT).build_eframe(move |cc| {
-        cc.storage = Some(stored);
-        App::new(cc, Setup::default())
+        App::new(
+            cc,
+            Setup {
+                state,
+                ..Setup::default()
+            },
+        )
     });
 
     restarted.run();
 
     assert!(near(zoom(&restarted), 1.2), "{}", zoom(&restarted));
+}
+
+/// Before `state.json` the state was a key of eframe's `app.ron`. A start
+/// without the file takes it once, and the first save moves it.
+#[test]
+fn a_start_without_the_state_file_takes_the_old_key_once() {
+    let mut stored = Stored::default();
+    stored.set_string(eframe::APP_KEY, "(zoom:1.2,console_open:true)".to_owned());
+    let old: &'static Stored = Box::leak(Box::new(Stored(stored.0.clone())));
+    let store = Arc::new(KeptSettings::default());
+    let setup = kept_in(&store);
+
+    let mut harness = window(HEIGHT).build_eframe(move |cc| {
+        cc.storage = Some(old);
+        App::new(cc, setup)
+    });
+
+    harness.run();
+    assert!(near(zoom(&harness), 1.2), "{}", zoom(&harness));
+
+    eframe::App::save(harness.state_mut(), &mut stored);
+    assert_eq!(stored.get_string(eframe::APP_KEY), None);
+    let state = store.states().pop().unwrap();
+    assert!(
+        near(state.zoom.factor(), 1.2) && state.console_open,
+        "{state:?}"
+    );
 }
 
 #[test]

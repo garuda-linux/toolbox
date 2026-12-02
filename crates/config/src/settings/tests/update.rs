@@ -38,7 +38,7 @@ fn an_update_refuses_a_file_it_cannot_understand_and_leaves_it() {
     let refused = Settings::update(&path, |settings| settings.packages.show_aur = true);
 
     assert!(
-        matches!(refused, Err(SettingsError::Parse { path: _, source: _ })),
+        matches!(refused, Err(SettingsError::Parse { path: _, error: _ })),
         "{refused:?}"
     );
     assert_eq!(fs::read_to_string(&path).unwrap(), "[general\n");

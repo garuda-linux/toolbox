@@ -114,7 +114,7 @@ fn users_name_their_full_name_and_shell_and_groups_their_members() {
     let snapshot = accounts();
 
     let people = users(&snapshot).unwrap();
-    assert_eq!(people[0].full_name, "Ada Lovelace");
+    assert_eq!(people[0].full_name.as_deref(), Some("Ada Lovelace"));
     assert_eq!(
         people[0].shell.as_ref().ok().map(ShellPath::as_str),
         Some("/usr/bin/fish")
@@ -142,7 +142,7 @@ fn account(name: &str, uid: u32) -> UserRow {
     UserRow {
         name: UserName::new(name).unwrap(),
         uid,
-        full_name: toolbox_text::plain(""),
+        full_name: None,
         home: Ok(HomeDirectory::new(format!("/home/{name}")).unwrap()),
         shell: Ok(ShellPath::new("/bin/bash").unwrap()),
     }
@@ -236,6 +236,19 @@ fn a_user_row_as_json_has_its_id_and_name() {
     assert_eq!(row["id"], "ada");
     assert_eq!(row["name"], "Ada Lovelace");
     assert!(row.get("full_name").is_none(), "{row}");
+}
+
+/// An unset JSON field is `null`, never an empty string.
+#[test]
+fn an_account_without_a_full_name_has_a_null_name() {
+    let mut snapshot = accounts();
+    let mut found: Accounts = snapshot.part::<Accounts>().unwrap().clone();
+    found.users[0].gecos = toolbox_text::plain(",Room 1");
+    snapshot.insert(found);
+
+    let row = serde_json::to_value(&users(&snapshot).unwrap()[0]).unwrap();
+
+    assert_eq!(row["name"], serde_json::Value::Null, "{row}");
 }
 
 /// The id is what `locales enable` and `locales system` take.

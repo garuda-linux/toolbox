@@ -1,50 +1,22 @@
 use core::sync::atomic::{AtomicUsize, Ordering};
+use std::path::Path;
+use std::sync::Arc;
 
-use toolbox_aur::{AurError, AurSource, DownloadError, RequestError};
+use toolbox_aur::{Answer, Cache, RequestError, SystemClock, Transport, Validators};
 use toolbox_core::features::packages::aur::{AurIndex, AurPackage};
 use toolbox_plan::PackageName;
 
-use super::{names, remembered};
+use super::{names, of_copy, remembered};
 
-/// A copy of paru and yay-bin, or none with the error. Counts how often
-/// it was asked through which door.
-struct Copy {
-    error: Option<AurError>,
-    indexed: AtomicUsize,
-    stored: AtomicUsize,
-}
+/// Counts the requests, each refused.
+struct Asked(AtomicUsize);
 
-impl Copy {
-    fn new(error: Option<AurError>) -> Self {
-        Self {
-            error,
-            indexed: AtomicUsize::new(0),
-            stored: AtomicUsize::new(0),
-        }
-    }
-
-    fn answer(&self) -> Result<AurIndex, AurError> {
-        if let Some(error) = &self.error {
-            return Err(error.clone());
-        }
-
-        Ok(AurIndex {
-            packages: vec![package("paru"), package("yay-bin")],
-            downloaded: 1_736_467_200,
-            stale: false,
-        })
-    }
-}
-
-impl AurSource for Copy {
-    fn index(&self) -> Result<AurIndex, AurError> {
-        self.indexed.fetch_add(1, Ordering::SeqCst);
-        self.answer()
-    }
-
-    fn stored(&self) -> Result<AurIndex, AurError> {
-        self.stored.fetch_add(1, Ordering::SeqCst);
-        self.answer()
+impl Transport for Asked {
+    fn get(&self, _url: &str, _validators: &Validators) -> Result<Answer, RequestError> {
+        self.0.fetch_add(1, Ordering::SeqCst);
+        Err(RequestError::NoAnswer(Arc::new(
+            toolbox_aur::ClientError::Io(std::io::Error::other("offline")),
+        )))
     }
 }
 
@@ -70,31 +42,33 @@ fn package(name: &str) -> AurPackage {
     }
 }
 
-#[test]
-fn the_names_come_from_the_stored_copy() {
-    let copy = Copy::new(None);
+/// A cache on `folder` that counts its requests, each refused.
+fn offline(folder: &Path) -> (Cache, Arc<Asked>) {
+    let asked = Arc::new(Asked(AtomicUsize::new(0)));
+    let aur = Cache::new(
+        folder.to_owned(),
+        Arc::<Asked>::clone(&asked),
+        Arc::new(SystemClock),
+    );
 
-    assert_eq!(names(&copy), ["paru", "yay-bin"]);
-    assert_eq!(copy.stored.load(Ordering::SeqCst), 1);
-    assert_eq!(copy.indexed.load(Ordering::SeqCst), 0);
+    (aur, asked)
 }
 
 #[test]
-fn no_copy_gives_no_names() {
-    for error in [
-        AurError::Waiting { next: 1 },
-        AurError::Download(DownloadError::Request(RequestError::NoAnswer(
-            std::sync::Arc::new(toolbox_aur::ClientError::Io(std::io::Error::other(
-                "offline",
-            ))),
-        ))),
-        AurError::Storage {
-            path: "index.json".into(),
-            error: std::sync::Arc::new(std::io::Error::other("full")),
-        },
-    ] {
-        assert_eq!(names(&Copy::new(Some(error))), Vec::<String>::new());
-    }
+fn the_names_come_from_the_copy_on_disk() {
+    let folder = tempfile::tempdir().unwrap();
+    let index = AurIndex {
+        packages: vec![package("paru"), package("yay-bin")],
+        downloaded: 1_736_467_200,
+        stale: false,
+    };
+
+    let copy = serde_json::to_vec(&index).unwrap();
+    std::fs::write(folder.path().join("index.json"), copy).unwrap();
+    let (aur, asked) = offline(folder.path());
+
+    assert_eq!(names(&aur), ["paru", "yay-bin"]);
+    assert_eq!(asked.0.load(Ordering::SeqCst), 0);
 }
 
 #[test]
@@ -129,4 +103,25 @@ fn names_read_while_the_copy_changed_are_not_kept() {
         super::super::cache::read_stamped(dir.path(), toolbox_cli::complete::Names::AurPackages, 9),
         None
     );
+}
+
+/// A shell waits on a Tab, so it never waits on a download.
+#[test]
+fn without_a_copy_a_tab_gives_no_names_and_downloads_nothing() {
+    let folder = tempfile::tempdir().unwrap();
+    let (aur, asked) = offline(folder.path());
+
+    assert_eq!(of_copy(&aur), Vec::<String>::new());
+    assert_eq!(asked.0.load(Ordering::SeqCst), 0);
+}
+
+/// The copy can go between the look at its time and the read. The read
+/// then answers nothing instead of downloading.
+#[test]
+fn a_copy_gone_before_the_read_downloads_nothing() {
+    let folder = tempfile::tempdir().unwrap();
+    let (aur, asked) = offline(folder.path());
+
+    assert_eq!(names(&aur), Vec::<String>::new());
+    assert_eq!(asked.0.load(Ordering::SeqCst), 0);
 }

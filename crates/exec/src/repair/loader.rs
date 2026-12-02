@@ -17,7 +17,7 @@ use crate::secure::{self, Unreadable};
 #[derive(Debug, thiserror::Error)]
 pub enum LoaderStepsError {
     #[error("cannot tell the boot loader of the mounted system: {0}")]
-    Unknown(#[source] io::Error),
+    Unknown(io::Error),
     #[error(transparent)]
     Refused(#[from] LoaderRefusal),
 }

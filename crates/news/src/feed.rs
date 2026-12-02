@@ -40,7 +40,7 @@ pub struct Post {
 #[derive(Clone, Debug, thiserror::Error)]
 pub enum FeedError {
     #[error("the feed is no valid XML: {0}")]
-    Xml(#[source] Arc<quick_xml::Error>),
+    Xml(Arc<quick_xml::Error>),
     #[error("the feed is no valid XML: the feed ends early")]
     EndsEarly,
 }

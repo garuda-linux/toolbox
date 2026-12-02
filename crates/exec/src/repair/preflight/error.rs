@@ -24,16 +24,12 @@ pub enum PreflightError {
     NoLuks(String),
     /// The kernel's record of the device at `path` cannot be read.
     #[error("cannot look up {path} in /sys: {error}")]
-    Lookup {
-        path: String,
-        #[source]
-        error: io::Error,
-    },
+    Lookup { path: String, error: io::Error },
     /// The whole disks below a target cannot be found.
     #[error("cannot find the disk of a device in /sys: {0}")]
-    TargetDisks(#[source] DiskError),
+    TargetDisks(DiskError),
     #[error("cannot read the mount table: {0}")]
-    MountTable(#[source] io::Error),
+    MountTable(io::Error),
     /// A mount at or below the repair's folder, left by an earlier run.
     #[error(
         "{point} is still mounted from an earlier repair, unmount it or restart the live system"
@@ -46,11 +42,7 @@ pub enum PreflightError {
     NoNode { device: String, point: String },
     /// The whole disks below a mounted device cannot be found.
     #[error("cannot find the disk of {device}: {error}")]
-    MountDisks {
-        device: String,
-        #[source]
-        error: DiskError,
-    },
+    MountDisks { device: String, error: DiskError },
     /// A target lies on `disk`, which holds a mounted device.
     #[error(
         "/dev/{disk} is in use by the running system ({device} is mounted at {point}), so nothing is written to it"

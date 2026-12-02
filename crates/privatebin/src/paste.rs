@@ -86,7 +86,7 @@ pub enum SealError {
     #[error("the text cannot be encrypted")]
     Encryption,
     #[error("the paste cannot be written as JSON: {0}")]
-    Serialize(#[source] Arc<serde_json::Error>),
+    Serialize(Arc<serde_json::Error>),
 }
 
 impl PartialEq for SealError {

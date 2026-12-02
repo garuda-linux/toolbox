@@ -148,6 +148,13 @@ impl Paths {
         self.own_state_dir().map(|dir| dir.join("changes.json"))
     }
 
+    /// The window's own state: page, sidebar, Console, theme, motion and
+    /// zoom. In [`Self::own_state_dir`], `None` without it.
+    #[must_use = "the path is only computed, nothing is created"]
+    pub fn window_state_file(&self) -> Option<PathBuf> {
+        self.own_state_dir().map(|dir| dir.join("state.json"))
+    }
+
     #[must_use = "the path is only computed, nothing is created"]
     pub fn crash_file(&self) -> PathBuf {
         self.state_dir().join("crash.log")

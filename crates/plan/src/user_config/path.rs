@@ -18,9 +18,15 @@ const MAX_WORD_BYTES: usize = 255;
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum InvalidHomePath {
     #[error("the home path {0}")]
-    Shape(#[from] InvalidPathShape),
+    Shape(InvalidPathShape),
     #[error("the home path `{}` is absolute, it must be relative to the home", Shown::new(.0))]
     Absolute(String),
+}
+
+impl From<InvalidPathShape> for InvalidHomePath {
+    fn from(shape: InvalidPathShape) -> Self {
+        Self::Shape(shape)
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]

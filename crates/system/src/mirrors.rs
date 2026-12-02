@@ -33,7 +33,7 @@ pub enum RankProblem {
     #[error("rate-mirrors was stopped")]
     Cancelled,
     #[error("cannot start rate-mirrors: {0}")]
-    NotStarted(#[source] StartProblem),
+    NotStarted(StartProblem),
     /// Its exit status and the end of its complaint.
     #[error("rate-mirrors ended with {0}")]
     Failed(String),
@@ -41,9 +41,9 @@ pub enum RankProblem {
     TooLarge,
     /// Shared so the problem stays `Clone`.
     #[error("cannot read the ranked mirrors: {0}")]
-    Unreadable(#[source] Arc<io::Error>),
+    Unreadable(Arc<io::Error>),
     #[error("the ranked mirrors are unusable: {0}")]
-    Invalid(#[source] InvalidMirrorlist),
+    Invalid(InvalidMirrorlist),
 }
 
 /// Why rate-mirrors did not start. The window words each case, and only

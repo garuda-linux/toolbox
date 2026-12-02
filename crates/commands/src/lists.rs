@@ -91,8 +91,9 @@ pub struct UserRow {
     #[serde(rename = "id")]
     pub name: UserName,
     pub uid: u32,
+    /// `None` for an account without one.
     #[serde(rename = "name")]
-    pub full_name: OutsideText,
+    pub full_name: Option<OutsideText>,
     #[serde(serialize_with = "toolbox_text::serialize_text")]
     pub home: Result<HomeDirectory, OutsideText>,
     #[serde(serialize_with = "toolbox_text::serialize_text")]
@@ -229,7 +230,7 @@ pub fn users(snapshot: &Snapshot) -> Option<Vec<UserRow>> {
         .map(|user| UserRow {
             name: user.name.clone(),
             uid: user.uid,
-            full_name: toolbox_text::plain(user.full_name()),
+            full_name: Some(toolbox_text::plain(user.full_name())).filter(|name| !name.is_empty()),
             home: user.home.clone(),
             shell: user.shell.clone(),
         })

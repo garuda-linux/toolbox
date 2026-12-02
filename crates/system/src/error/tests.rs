@@ -60,14 +60,15 @@ fn a_stop_names_why() {
 }
 
 #[test]
-fn a_wrapped_error_stays_the_source() {
-    let error = ProbeError::Failed(Failure::Json {
+fn a_wrapped_error_in_the_text_is_no_source() {
+    let failure = Failure::Json {
         what: Subject::RouteList,
         error: json(),
-    });
+    };
 
-    assert!(core::error::Error::source(&error).is_some());
-    assert!(core::error::Error::source(&ProbeError::Failed(Failure::Panicked)).is_none());
+    assert!(failure.to_string().contains(&json().to_string()));
+    assert!(core::error::Error::source(&failure).is_none());
+    assert!(core::error::Error::source(&ProbeError::Failed(failure)).is_none());
 }
 
 #[test]

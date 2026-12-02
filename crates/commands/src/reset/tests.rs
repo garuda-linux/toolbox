@@ -62,12 +62,14 @@ fn reset_out(
     };
 
     let mut sink = Vec::new();
+    let runtime = tokio::runtime::Runtime::new().unwrap();
 
     let exit = carry_out(
         &entries,
         confirm,
         &folders,
         &mut Answer(answer),
+        runtime.handle(),
         &mut Out::new(&mut sink, Settings::default()),
     );
 

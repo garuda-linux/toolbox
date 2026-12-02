@@ -50,7 +50,7 @@ fn a_user_row_as_json_keeps_home_and_shell_as_strings() {
     let checked = UserRow {
         name: UserName::new("ada").unwrap(),
         uid: 1001,
-        full_name: toolbox_text::plain("Ada Lovelace"),
+        full_name: Some(toolbox_text::plain("Ada Lovelace")),
         home: Ok(HomeDirectory::new("/home/ada").unwrap()),
         shell: Ok(ShellPath::new("/usr/bin/fish").unwrap()),
     };
@@ -58,7 +58,7 @@ fn a_user_row_as_json_keeps_home_and_shell_as_strings() {
     let outside = UserRow {
         name: UserName::new("grace").unwrap(),
         uid: 0,
-        full_name: toolbox_text::plain(""),
+        full_name: None,
         home: Err(toolbox_text::plain("/root")),
         shell: Err(toolbox_text::plain("")),
     };
@@ -69,6 +69,6 @@ fn a_user_row_as_json_keeps_home_and_shell_as_strings() {
     );
     assert_eq!(
         serde_json::to_string(&outside).unwrap(),
-        r#"{"id":"grace","uid":0,"name":"","home":"/root","shell":""}"#
+        r#"{"id":"grace","uid":0,"name":null,"home":"/root","shell":""}"#
     );
 }

@@ -111,7 +111,7 @@ fn set_in_file(
     match saved {
         Ok(()) => Exit::Success,
         Err(error) => {
-            let hint = if matches!(error, SettingsError::Parse { path: _, source: _ }) {
+            let hint = if matches!(error, SettingsError::Parse { path: _, error: _ }) {
                 "\nfix the file, or remove it to start from the defaults"
             } else {
                 ""

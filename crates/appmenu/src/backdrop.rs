@@ -14,23 +14,65 @@ use raw_window_handle::{HasDisplayHandle, HasWindowHandle, RawDisplayHandle, Raw
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
     #[error("the Wayland surface has no valid id: {0}")]
-    Surface(#[from] wayland_client::backend::InvalidId),
+    Surface(wayland_client::backend::InvalidId),
     #[error("cannot read the Wayland globals: {0}")]
-    Globals(#[from] wayland_client::globals::GlobalError),
+    Globals(wayland_client::globals::GlobalError),
     #[error("cannot bind a Wayland global: {0}")]
-    Bind(#[from] wayland_client::globals::BindError),
+    Bind(wayland_client::globals::BindError),
     #[error("the Wayland roundtrip failed: {0}")]
-    Dispatch(#[from] wayland_client::DispatchError),
+    Dispatch(wayland_client::DispatchError),
     #[error("cannot connect to the X server: {0}")]
-    X11Connect(#[from] x11rb::errors::ConnectError),
+    X11Connect(x11rb::errors::ConnectError),
     #[error("the X server refused a request: {0}")]
-    X11Connection(#[from] x11rb::errors::ConnectionError),
+    X11Connection(x11rb::errors::ConnectionError),
     #[error("the X server did not answer: {0}")]
-    X11Reply(#[from] x11rb::errors::ReplyError),
+    X11Reply(x11rb::errors::ReplyError),
     #[error("the X server has no screen {0}")]
     NoScreen(usize),
     #[error("the X window id {0} does not fit 32 bits")]
     WindowId(u64),
+}
+
+impl From<wayland_client::backend::InvalidId> for Error {
+    fn from(error: wayland_client::backend::InvalidId) -> Self {
+        Self::Surface(error)
+    }
+}
+
+impl From<wayland_client::globals::GlobalError> for Error {
+    fn from(error: wayland_client::globals::GlobalError) -> Self {
+        Self::Globals(error)
+    }
+}
+
+impl From<wayland_client::globals::BindError> for Error {
+    fn from(error: wayland_client::globals::BindError) -> Self {
+        Self::Bind(error)
+    }
+}
+
+impl From<wayland_client::DispatchError> for Error {
+    fn from(error: wayland_client::DispatchError) -> Self {
+        Self::Dispatch(error)
+    }
+}
+
+impl From<x11rb::errors::ConnectError> for Error {
+    fn from(error: x11rb::errors::ConnectError) -> Self {
+        Self::X11Connect(error)
+    }
+}
+
+impl From<x11rb::errors::ConnectionError> for Error {
+    fn from(error: x11rb::errors::ConnectionError) -> Self {
+        Self::X11Connection(error)
+    }
+}
+
+impl From<x11rb::errors::ReplyError> for Error {
+    fn from(error: x11rb::errors::ReplyError) -> Self {
+        Self::X11Reply(error)
+    }
 }
 
 /// Asks the compositor which blur it offers for `window`, and applies it.

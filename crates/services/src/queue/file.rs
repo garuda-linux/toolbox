@@ -218,7 +218,7 @@ fn in_order<E>(
 fn stopped(path: &Path) -> NotKept {
     NotKept {
         path: path.to_path_buf(),
-        source: std::io::Error::other("the queue writer stopped"),
+        error: std::io::Error::other("the queue writer stopped"),
     }
 }
 
@@ -290,6 +290,15 @@ pub fn keep_aside(path: &Path) -> std::io::Result<()> {
 ///
 /// When the lock file cannot be opened or locked.
 pub fn lock(path: &Path) -> std::io::Result<std::fs::File> {
+    lock_with_note(path, || {})
+}
+
+/// [`lock`], calling `waits` first when another command holds it.
+///
+/// # Errors
+///
+/// When the lock file cannot be opened or locked.
+pub fn lock_with_note(path: &Path, waits: impl FnOnce()) -> std::io::Result<std::fs::File> {
     if let Some(folder) = path.parent() {
         std::fs::create_dir_all(folder)?;
     }
@@ -301,7 +310,14 @@ pub fn lock(path: &Path) -> std::io::Result<std::fs::File> {
         .mode(0o600)
         .open(lock_path(path))?;
 
-    flock(&file, FlockOperation::LockExclusive)?;
+    match flock(&file, FlockOperation::NonBlockingLockExclusive) {
+        Err(error) if error == Errno::WOULDBLOCK => {
+            waits();
+            flock(&file, FlockOperation::LockExclusive)?;
+        }
+        taken => taken?,
+    }
+
     Ok(file)
 }
 
@@ -343,11 +359,11 @@ pub fn aside_path(path: &Path) -> PathBuf {
 fn write(path: PathBuf, saved: &SavedChanges, aside: &AtomicBool) -> Result<(), NotKept> {
     // Taken at once, so a second writer never moves the new file aside.
     if aside.swap(false, Ordering::SeqCst)
-        && let Err(source) = keep_aside(&path)
+        && let Err(error) = keep_aside(&path)
     {
         aside.store(true, Ordering::SeqCst);
-        return Err(NotKept { path, source });
+        return Err(NotKept { path, error });
     }
 
-    store(&path, saved).map_err(|source| NotKept { path, source })
+    store(&path, saved).map_err(|error| NotKept { path, error })
 }

@@ -35,9 +35,7 @@ pub fn users_command(command: UsersCommand, runtime: &Runtime, out: &mut Out<'_>
             let planned = add(
                 &args,
                 &snapshot,
-                &mut Terminal {
-                    color: out.settings().color,
-                },
+                &mut Terminal::listening(out.settings().color, runtime.handle()),
             );
 
             run(planned, args.confirm, None, runtime, out)
@@ -47,9 +45,7 @@ pub fn users_command(command: UsersCommand, runtime: &Runtime, out: &mut Out<'_>
             let planned = password(
                 &args,
                 &snapshot,
-                &mut Terminal {
-                    color: out.settings().color,
-                },
+                &mut Terminal::listening(out.settings().color, runtime.handle()),
             );
 
             run(planned, args.confirm, None, runtime, out)

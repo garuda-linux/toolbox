@@ -77,7 +77,6 @@ pub enum CacheError<E> {
     #[error("the copy could not be stored at {}: {error}", path.display())]
     Storage {
         path: PathBuf,
-        #[source]
         error: Arc<io::Error>,
     },
 }
@@ -140,6 +139,19 @@ where
             .duration_since(UNIX_EPOCH)
             .ok()
             .map(|since| since.as_secs())
+    }
+
+    /// The copy as it is on disk, for a caller that must never wait on a
+    /// download. `None` without a copy or with one this version cannot
+    /// read, which stays for the next refresh to replace.
+    pub fn on_disk(&self) -> Option<Kept<T>> {
+        let bytes = std::fs::read(&self.copy).ok()?;
+        let copy = serde_json::from_slice(&bytes).ok()?;
+
+        Some(Kept {
+            copy,
+            stale: self.meta().failed,
+        })
     }
 
     /// The copy after a refresh when one is due. `fetch` gets the

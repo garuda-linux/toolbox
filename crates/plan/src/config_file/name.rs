@@ -11,9 +11,15 @@ const SHAPE: PathShape = PathShape::new(MAX_NAME_BYTES);
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum InvalidConfigFileName {
     #[error("the file name {0}")]
-    Shape(#[from] InvalidPathShape),
+    Shape(InvalidPathShape),
     #[error("`{}` is not one file name", Shown::new(.0))]
     NotOneComponent(String),
+}
+
+impl From<InvalidPathShape> for InvalidConfigFileName {
+    fn from(shape: InvalidPathShape) -> Self {
+        Self::Shape(shape)
+    }
 }
 
 /// One component of a path: no `/`, not `.` or `..`, no hidden character

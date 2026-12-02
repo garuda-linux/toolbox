@@ -189,7 +189,7 @@ fn hidden_accounts_are_counted_and_all_is_hinted() {
     let ada = UserRow {
         name: UserName::new("ada").unwrap(),
         uid: 1000,
-        full_name: toolbox_text::plain("Ada"),
+        full_name: Some(toolbox_text::plain("Ada")),
         home: Ok(HomeDirectory::new("/home/ada").unwrap()),
         shell: Ok(ShellPath::new("/bin/fish").unwrap()),
     };

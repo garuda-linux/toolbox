@@ -39,11 +39,7 @@ pub(crate) enum SkelError {
     #[error("{}: link leads out of the home folder", path.display())]
     LinkLeavesHome { path: PathBuf },
     #[error("{}: {error}", path.display())]
-    Io {
-        path: PathBuf,
-        #[source]
-        error: io::Error,
-    },
+    Io { path: PathBuf, error: io::Error },
 }
 
 pub(crate) fn available<'specs>(

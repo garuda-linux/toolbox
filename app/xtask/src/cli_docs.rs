@@ -3,8 +3,10 @@
 //! They are checked in under `data/cli/`, so packaging needs no build of
 //! the app, and `--check` keeps them in step. A hook asks the installed
 //! binary for its completions, which knows the names the system has now.
-//! `garuda-toolbox completions <shell>` prints the same hook.
+//! `garuda-toolbox completions <shell>` prints the same hook. `--check`
+//! also holds the exit code table of the guide to the codes.
 
+mod exits;
 mod man;
 #[cfg(test)]
 mod tests;
@@ -23,6 +25,17 @@ const DIR: &str = "data/cli";
 const BIN: &str = "garuda-toolbox";
 
 pub fn cli_docs(check: bool) -> Result<String, Failure> {
+    if check {
+        let guide = fs::read_to_string(root().join(exits::GUIDE))
+            .map_err(|error| Failure::Problems(vec![format!("{}: {error}", exits::GUIDE)]))?;
+
+        let drift = exits::drift(&guide);
+
+        if !drift.is_empty() {
+            return Err(Failure::Problems(drift));
+        }
+    }
+
     write_or_check(&root().join(DIR), check)
 }
 

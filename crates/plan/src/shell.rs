@@ -18,9 +18,15 @@ const SHAPE: PathShape = PathShape::new(MAX_SHELL_PATH_BYTES)
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum InvalidShellPath {
     #[error("the shell path {0}")]
-    Shape(#[from] InvalidPathShape),
+    Shape(InvalidPathShape),
     #[error("the shell path `{}` is not absolute", Shown::new(.0))]
     NotAbsolute(String),
+}
+
+impl From<InvalidPathShape> for InvalidShellPath {
+    fn from(shape: InvalidPathShape) -> Self {
+        Self::Shape(shape)
+    }
 }
 
 /// An absolute path such as `/usr/bin/zsh`, printable, without `..`.

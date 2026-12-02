@@ -165,7 +165,11 @@ pub fn users<'a>(rows: &[&'a UserRow], hidden: usize) -> Listing<'a> {
 
                 Row::new(
                     Mark::Blank,
-                    [row.name.as_str(), row.full_name.as_str(), shell],
+                    [
+                        row.name.as_str(),
+                        row.full_name.as_deref().unwrap_or_default(),
+                        shell,
+                    ],
                 )
             })
             .collect(),

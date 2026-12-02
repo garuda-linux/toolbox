@@ -330,7 +330,8 @@ fn a_file_that_changed_meanwhile_is_kept() -> TestResult {
 
 /// The page only shows the read-only files, and a run as root refuses to
 /// write one too: the request never runs, so no file changes and no
-/// backup appears.
+/// backup appears. The app cannot build such a write, so the test swaps
+/// the path in the sent JSON.
 #[test]
 fn a_read_only_file_is_never_written() -> TestResult {
     if !in_test_image() {
@@ -339,10 +340,10 @@ fn a_read_only_file_is_never_written() -> TestResult {
 
     for path in ["/etc/sudoers", "/etc/passwd", "/etc/group"] {
         let kept = fs::read_to_string(path)?;
-        let refused = helper(
-            &["apply"],
-            &request(Mode::Run, vec![write(path, "x\n", &kept)?])?,
-        )?;
+        let sent = request(Mode::Run, vec![write("/etc/fstab", "x\n", &kept)?])?
+            .replace("/etc/fstab", path);
+
+        let refused = helper(&["apply"], &sent)?;
 
         assert!(!refused.status.success(), "{path}");
         assert!(

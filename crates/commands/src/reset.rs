@@ -9,11 +9,11 @@ use std::borrow::Cow;
 use std::path::Path;
 
 use serde::Serialize;
-use tokio::runtime::Runtime;
+use tokio::runtime::{Handle, Runtime};
 use toolbox_catalog::{SKEL_ROOT, SkelCatalog, SkelEntry};
 use toolbox_cli::Exit;
 use toolbox_cli::args::{Confirm, ReadList, ResetArgs, ResetList};
-use toolbox_cli::confirm::{Prompt, consent};
+use toolbox_cli::confirm::Prompt;
 use toolbox_cli::output::{Mark, Row, json};
 use toolbox_config::Paths;
 use toolbox_plan::EntryId;
@@ -71,7 +71,14 @@ pub fn command(args: &ResetArgs, runtime: &Runtime, out: &mut Out<'_>) -> Exit {
 
             let chosen = chosen(&args.entries, &catalog, folders.skel_root);
             match chosen {
-                Ok(entries) => carry_out(&entries, args.confirm, &folders, &mut terminal, out),
+                Ok(entries) => carry_out(
+                    &entries,
+                    args.confirm,
+                    &folders,
+                    &mut terminal,
+                    runtime.handle(),
+                    out,
+                ),
                 Err(refused) => run(Err(refused), args.confirm, None, runtime, out),
             }
         }
@@ -148,11 +155,16 @@ fn chosen(
     Ok(entries)
 }
 
+#[expect(
+    clippy::too_many_arguments,
+    reason = "the ports and the terminal, each a seam the tests use"
+)]
 fn carry_out(
     entries: &[SkelEntry],
     confirm: Confirm,
     folders: &Folders<'_>,
     prompt: &mut dyn Prompt,
+    runtime: &Handle,
     out: &mut Out<'_>,
 ) -> Exit {
     let replaced: Vec<String> = entries
@@ -187,7 +199,7 @@ fn carry_out(
         crate::apply::set_apart(prompt, confirm.yes, out);
     }
 
-    if let Some(refused) = consent(prompt, confirm.yes, None).exit() {
+    if let Some(refused) = crate::interrupt::asked(prompt, confirm.yes, None, runtime) {
         return refused;
     }
 

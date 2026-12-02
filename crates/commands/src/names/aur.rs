@@ -1,37 +1,32 @@
 #[cfg(test)]
 mod tests;
 
-use core::time::Duration;
 use std::path::Path;
-use std::sync::Arc;
 
-use toolbox_aur::{AurSource, AurTransport, Cache, SystemClock};
+use toolbox_aur::Cache;
 use toolbox_cli::complete::Names;
 use toolbox_config::Paths;
 
 use super::cache;
 
-/// The first download waits this long at most, since a shell waits on
-/// it. A slower one counts as a failed attempt, so the next waits a day
-/// as after any failure.
-const DOWNLOAD_WAIT: Duration = Duration::from_mins(2);
-
 /// The names of the copy, kept beside the other lists until the copy
-/// changes. Reading the copy takes most of a second.
+/// changes. Reading the copy takes most of a second. Without a copy there
+/// are none, as a shell waits on a Tab and a download takes minutes.
 pub fn of() -> Vec<String> {
-    let aur = copy();
-
-    remembered(cache::dir().as_deref(), || aur.modified(), || names(&aur))
+    of_copy(&copy())
 }
 
-/// The copy in the cache folder, downloaded with the shorter wait when
-/// there is none.
+fn of_copy(aur: &Cache) -> Vec<String> {
+    if aur.modified().is_none() {
+        return Vec::new();
+    }
+
+    remembered(cache::dir().as_deref(), || aur.modified(), || names(aur))
+}
+
+/// The copy in the cache folder.
 pub fn copy() -> Cache {
-    Cache::new(
-        Paths::from_process().aur_dir(),
-        Arc::new(AurTransport::with_timeout(DOWNLOAD_WAIT)),
-        Arc::new(SystemClock),
-    )
+    Cache::system(Paths::from_process().aur_dir())
 }
 
 /// The list `dir` keeps for the copy's `stamp`, else `read`'s names. They
@@ -59,10 +54,11 @@ fn remembered(
     found
 }
 
-/// Every package of the copy as it is. A copy a day old is not refreshed
-/// for a Tab, `packages search --aur` and the window do that.
-pub fn names(aur: &dyn AurSource) -> Vec<String> {
-    aur.stored()
+/// Every package of the copy on disk. A Tab never downloads, not even
+/// for a copy removed since [`of_copy`] looked: `packages search --aur`
+/// and the window do that.
+pub fn names(aur: &Cache) -> Vec<String> {
+    aur.on_disk()
         .map(|index| {
             index
                 .packages

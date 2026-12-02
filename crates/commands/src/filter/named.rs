@@ -32,7 +32,7 @@ impl Named for LocaleRow {
 
 impl Named for UserRow {
     fn names(&self) -> impl Iterator<Item = &str> {
-        [self.name.as_str(), self.full_name.as_str()].into_iter()
+        core::iter::once(self.name.as_str()).chain(self.full_name.as_deref())
     }
 }
 

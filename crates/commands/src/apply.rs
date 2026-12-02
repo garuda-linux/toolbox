@@ -6,6 +6,7 @@
 mod tests;
 
 mod elapsed;
+mod ended;
 mod events;
 mod gate;
 mod planned;
@@ -22,11 +23,12 @@ use toolbox_cli::args::Confirm;
 use toolbox_cli::confirm::{Prompt, consent};
 use toolbox_core::features::console::HelperFailure;
 use toolbox_plan::protocol::{Event, Mode, Outcome};
-use toolbox_plan::{Plan, PlannedAction, RootAction, StepId, UserAction};
+use toolbox_plan::{Plan, PlannedAction, RootAction, UserAction};
 use toolbox_services::apply::{self, ApplyCommand, ApplyHandle, Launcher, PlanId, Problem, Report};
 use toolbox_services::waking::Wake;
 use toolbox_system::pkexec::Refusal;
 
+pub use self::ended::Ended;
 use self::events::Events;
 pub use self::events::{error as error_line, nothing as nothing_lines, warning as warning_line};
 use self::gate::Gate;
@@ -74,30 +76,6 @@ impl Look {
     }
 }
 
-/// How a run ended, and the steps that succeeded on the way.
-pub struct Ended {
-    pub exit: Exit,
-    pub asked_not: bool,
-    pub succeeded: Vec<StepId>,
-    /// Steps that found nothing to do, which ended well too.
-    pub skipped: Vec<StepId>,
-}
-
-impl Ended {
-    const fn early(exit: Exit) -> Self {
-        Self {
-            exit,
-            asked_not: false,
-            succeeded: Vec::new(),
-            skipped: Vec::new(),
-        }
-    }
-
-    pub fn ended_well(&self, step: StepId) -> bool {
-        self.succeeded.contains(&step) || self.skipped.contains(&step)
-    }
-}
-
 #[expect(
     clippy::too_many_arguments,
     reason = "the ports and the terminal, each a seam the tests use"
@@ -141,7 +119,15 @@ pub fn carry_out_steps(
 
     set_apart(prompt, confirm.yes, out);
 
-    if let Some(exit) = consent(prompt, confirm.yes, typed).exit() {
+    // Made before the question, so a signal while it waits, or between
+    // the answer and the run, stops the change instead of counting as stale.
+    let stopper = Stopper::new(interrupt::listen(runtime));
+    let consent = consent(prompt, confirm.yes, typed);
+    if let Some(signal) = stopper.signalled() {
+        return Ended::early(signal.exit());
+    }
+
+    if let Some(exit) = consent.exit() {
         if exit == Exit::NeedsYes {
             let error = paint.error("no terminal to ask on");
             let hint = paint.hint("pass --yes to carry it out");
@@ -163,7 +149,7 @@ pub fn carry_out_steps(
         json,
     };
 
-    let first_run = run_once(plan.clone(), first, out);
+    let first_run = run_once(plan.clone(), first, stopper, out);
 
     match fallback {
         Some(sudo) if first_run.asked_not => {
@@ -190,7 +176,8 @@ pub fn carry_out_steps(
                 .copied()
                 .collect();
 
-            let mut second_run = run_once(plan.without(&done), sudo, out);
+            let again = Stopper::new(interrupt::listen(runtime));
+            let mut second_run = run_once(plan.without(&done), sudo, again, out);
             second_run.succeeded.extend(first_run.succeeded);
             second_run.skipped.extend(first_run.skipped);
             second_run
@@ -235,7 +222,7 @@ fn split_build(plan: &Plan) -> bool {
     })
 }
 
-fn run_once(plan: Plan, attempt: Attempt<'_>, out: &mut Out<'_>) -> Ended {
+fn run_once(plan: Plan, attempt: Attempt<'_>, stopper: Stopper, out: &mut Out<'_>) -> Ended {
     let Attempt {
         runtime,
         launcher,
@@ -256,8 +243,6 @@ fn run_once(plan: Plan, attempt: Attempt<'_>, out: &mut Out<'_>) -> Ended {
             .verbose(out.verbose()),
         )
     };
-
-    let stopper = Stopper::new(interrupt::listen(runtime));
 
     // The service only asks the context for a repaint, a context without
     // a window takes that and does nothing.

@@ -42,7 +42,7 @@ const SWAP_MARK: &str = "[SWAP]";
 /// Shared so the error stays `Clone`.
 #[derive(Clone, Debug, thiserror::Error)]
 #[error("lsblk printed no device list: {0}")]
-pub struct InvalidListing(#[source] Arc<serde_json::Error>);
+pub struct InvalidListing(Arc<serde_json::Error>);
 
 impl InvalidListing {
     /// What the decoder said, a message of its own that the window words

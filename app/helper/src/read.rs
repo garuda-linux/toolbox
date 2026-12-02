@@ -67,7 +67,13 @@ pub enum ReadError {
     #[error(transparent)]
     SdBoot(#[from] SdBootError),
     #[error("the answer could not be encoded: {0}")]
-    Encode(#[from] serde_json::Error),
+    Encode(serde_json::Error),
+}
+
+impl From<serde_json::Error> for ReadError {
+    fn from(error: serde_json::Error) -> Self {
+        Self::Encode(error)
+    }
 }
 
 pub fn run(command: &str, kind: &str) -> ExitCode {

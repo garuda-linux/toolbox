@@ -61,7 +61,7 @@ pub enum ReadError {
     Refused(FetchRefusal),
     /// Reading failed, for the app usually because only root may.
     #[error("{0}")]
-    Failed(#[source] io::Error),
+    Failed(io::Error),
 }
 
 impl From<Unreadable> for ReadError {

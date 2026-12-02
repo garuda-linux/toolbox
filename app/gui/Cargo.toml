@@ -68,6 +68,7 @@ notify.workspace = true
 parking_lot.workspace = true
 rustix = { workspace = true, features = ["fs", "process"] }
 serde.workspace = true
+serde_json.workspace = true
 strum.workspace = true
 thiserror.workspace = true
 tokio = { workspace = true, features = ["rt-multi-thread", "macros", "sync", "time", "process", "io-util"] }

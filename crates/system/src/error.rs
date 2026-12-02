@@ -51,25 +51,15 @@ pub enum Failure {
     #[error("{what}: {error}")]
     Json {
         what: Subject,
-        #[source]
         error: Arc<serde_json::Error>,
     },
     #[error("{what}: {error}")]
-    Invalid {
-        what: Subject,
-        #[source]
-        error: InvalidValue,
-    },
+    Invalid { what: Subject, error: InvalidValue },
     #[error("{what}: {error}")]
-    Alpm {
-        what: Subject,
-        #[source]
-        error: alpm::Error,
-    },
+    Alpm { what: Subject, error: alpm::Error },
     #[error("{what}: {error}")]
     Syscall {
         what: Subject,
-        #[source]
         error: rustix::io::Errno,
     },
     #[error("{what} is not UTF-8: {}", raw.display())]
@@ -89,7 +79,6 @@ pub enum Failure {
     #[error("{what}: {error}")]
     Io {
         what: Subject,
-        #[source]
         error: Arc<io::Error>,
     },
 }
@@ -219,16 +208,9 @@ impl Display for ProbeError {
     }
 }
 
-/// The failure's words are already in the message, so its own cause is
-/// the source.
-impl Error for ProbeError {
-    fn source(&self) -> Option<&(dyn Error + 'static)> {
-        match self {
-            Self::Unavailable => None,
-            Self::Failed(failure) => failure.source(),
-        }
-    }
-}
+/// The failure's words are in the message already, so there is no
+/// source.
+impl Error for ProbeError {}
 
 impl Display for Subject {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {

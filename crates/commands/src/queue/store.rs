@@ -6,7 +6,7 @@
 mod tests;
 
 use core::cell::OnceCell;
-use std::io;
+use std::io::{self, Write as _};
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -16,7 +16,9 @@ use toolbox_core::{
 };
 use toolbox_instance::bus::queue::{Refusal, Window};
 use toolbox_services::queue::edit::QueueEdit;
-use toolbox_services::queue::{Restored, aside_path, keep_aside, lock, lock_path, read, store};
+use toolbox_services::queue::{
+    Restored, aside_path, keep_aside, lock_path, lock_with_note, read, store,
+};
 
 use super::said::changes;
 use crate::out::{Settings, warn};
@@ -31,12 +33,11 @@ pub enum Problem {
     #[error("{}: {error}", path.display())]
     File {
         path: PathBuf,
-        #[source]
         error: Arc<io::Error>,
     },
     /// The build's own domains do not fit together, so no queue reads.
     #[error("{0}")]
-    Domains(#[source] RegistryError),
+    Domains(RegistryError),
 }
 
 impl PartialEq for Problem {
@@ -117,7 +118,10 @@ impl Store for File {
         // A second lock beside the held one would wait for itself.
         let _locked = match self.held.get() {
             Some(_held) => None,
-            None => Some(lock(&self.path).map_err(Problem::file(lock_path(&self.path)))?),
+            None => Some(
+                lock_with_note(&self.path, waits_for_apply)
+                    .map_err(Problem::file(lock_path(&self.path)))?,
+            ),
         };
 
         let (mut changes, restored) = self.restored();
@@ -134,12 +138,7 @@ impl Store for File {
     }
 
     fn hold(&self) -> Result<(), Problem> {
-        if self.held.get().is_none() {
-            let held = lock(&self.path).map_err(Problem::file(lock_path(&self.path)))?;
-            self.held.get_or_init(|| held);
-        }
-
-        Ok(())
+        self.hold_noting(waits_for_apply)
     }
 }
 
@@ -150,6 +149,19 @@ impl File {
             settings,
             held: OnceCell::new(),
         }
+    }
+
+    /// [`Store::hold`], calling `waits` first when another command holds
+    /// the lock.
+    fn hold_noting(&self, waits: impl FnOnce()) -> Result<(), Problem> {
+        if self.held.get().is_none() {
+            let held =
+                lock_with_note(&self.path, waits).map_err(Problem::file(lock_path(&self.path)))?;
+
+            self.held.get_or_init(|| held);
+        }
+
+        Ok(())
     }
 
     /// The file's queue. What could not be restored is told in one
@@ -247,4 +259,10 @@ fn lost(problems: &[RestoreProblem]) -> Option<String> {
     Some(format!(
         "{line}. The old queue is kept in changes.json.bak once it changes"
     ))
+}
+
+/// An edit or `queue apply` waits silently for the lock otherwise, which
+/// looks like a hang.
+fn waits_for_apply() {
+    writeln!(io::stderr(), "waiting for the queue, a queue apply runs").ok();
 }

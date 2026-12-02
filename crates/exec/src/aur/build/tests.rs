@@ -243,3 +243,13 @@ fn untracked_files_do_not_stop_a_reviewed_build() {
 
     prepare_now(&home).unwrap();
 }
+
+#[test]
+fn a_failed_preparation_is_printed_once_and_is_no_source() {
+    use core::error::Error as _;
+
+    let error = BuildError::from(std::io::Error::other("disk full"));
+
+    assert_eq!(error.to_string(), "cannot prepare the build run: disk full");
+    assert!(error.source().is_none());
+}

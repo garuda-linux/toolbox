@@ -46,12 +46,9 @@ pub enum CallError {
         name: String,
         description: Option<String>,
     },
-    /// The bus's own error, kept as the source.
+    /// The bus's own error.
     #[error("call failed: {error}")]
-    Bus {
-        #[source]
-        error: zbus::Error,
-    },
+    Bus { error: zbus::Error },
 }
 
 impl CallError {

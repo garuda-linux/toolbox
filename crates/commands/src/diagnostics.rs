@@ -9,7 +9,7 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 
 use tokio::runtime::Handle;
 use toolbox_cli::Exit;
-use toolbox_cli::confirm::{Prompt, consent};
+use toolbox_cli::confirm::Prompt;
 use toolbox_core::features::diagnostics::{Outcome, Selection};
 use toolbox_privatebin::Transport;
 use toolbox_services::diagnostics::page::{Page, State};
@@ -121,7 +121,7 @@ pub fn collect(
     let yes = share == Share::Confirmed;
     crate::apply::set_apart(prompt, yes, out);
 
-    if let Some(refused) = consent(prompt, yes, None).exit() {
+    if let Some(refused) = crate::interrupt::asked(prompt, yes, None, runtime) {
         return refused;
     }
 

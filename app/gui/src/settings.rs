@@ -1,8 +1,8 @@
 //! The Settings page's data: what it changes and where that is kept.
 //!
 //! Theme and reduced motion are kept with the window state, the colour
-//! schemes in the file, so the command line reaches them. The file and the
-//! autostart link are written on a thread of their own, so a slow disk
+//! schemes in the file, so the command line reaches them. Both files and
+//! the autostart link are written on a thread of their own, so a slow disk
 //! never holds a frame.
 
 #[cfg(any(test, feature = "testing"))]
@@ -24,6 +24,7 @@ use toolbox_plan::SchemeId;
 
 use crate::command::{AppCommand, Command};
 use crate::i18n;
+use crate::window_state::{self, WindowState};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ThemeChoice {
@@ -67,11 +68,13 @@ impl From<SettingsCommand> for Command {
 pub trait SettingsStore: Send + Sync + core::fmt::Debug {
     fn save(&self, change: SettingChange);
     fn set_autostart(&self, on: bool);
+    /// The window's state as it is now, replacing what was kept.
+    fn keep_state(&self, state: WindowState);
 }
 
-/// `settings.toml` and the autostart link, written by one thread in the
-/// order the changes came. Dropping it waits for the writes, so a change
-/// just before quitting still lands.
+/// `settings.toml`, the window's state and the autostart link, written by
+/// one thread in the order the changes came. Dropping it waits for the
+/// writes, so a change just before quitting still lands.
 #[derive(Debug)]
 pub struct FileStore {
     /// `None` only while the store is dropped.
@@ -83,32 +86,46 @@ pub struct FileStore {
 enum Job {
     Save(SettingChange),
     Autostart(bool),
+    State(WindowState),
 }
 
 impl FileStore {
     /// A store without a window to tell of a failure, only the log.
     #[cfg(test)]
-    pub fn new(path: PathBuf, autostart: Autostart) -> Self {
-        Self::spawn(path, autostart, None)
+    pub fn new(path: PathBuf, state: Option<PathBuf>, autostart: Autostart) -> Self {
+        Self::spawn(path, state, autostart, None)
     }
 
-    /// A failure to save raises a note in `ctx`'s window.
-    pub fn with_window(path: PathBuf, autostart: Autostart, ctx: Context) -> Self {
-        Self::spawn(path, autostart, Some(ctx))
+    /// A failure to save raises a note in `ctx`'s window. Without a
+    /// `state` file the window's state stays in memory.
+    pub fn with_window(
+        path: PathBuf,
+        state: Option<PathBuf>,
+        autostart: Autostart,
+        ctx: Context,
+    ) -> Self {
+        Self::spawn(path, state, autostart, Some(ctx))
     }
 
-    fn spawn(path: PathBuf, autostart: Autostart, ctx: Option<Context>) -> Self {
+    fn spawn(
+        path: PathBuf,
+        state: Option<PathBuf>,
+        autostart: Autostart,
+        ctx: Option<Context>,
+    ) -> Self {
         let (jobs, queue) = channel::<Job>();
         let worker = std::thread::Builder::new()
             .name("settings".to_owned())
             .spawn(move || {
+                let mut state_told = false;
                 for job in queue {
-                    let failed = match job {
-                        Job::Save(change) => {
+                    let (failed, tell) = match job {
+                        Job::Save(change) => (
                             Settings::update(&path, |settings| change.apply(settings))
                                 .map_err(|error| error.to_string())
-                                .err()
-                        }
+                                .err(),
+                            true,
+                        ),
                         Job::Autostart(on) => {
                             let done = if on {
                                 autostart.enable()
@@ -116,14 +133,29 @@ impl FileStore {
                                 autostart.disable()
                             };
 
-                            done.map_err(|error| error.to_string()).err()
+                            (done.map_err(|error| error.to_string()).err(), true)
+                        }
+                        // The state is kept on every page change, so an
+                        // unwritable folder would raise a note each time.
+                        Job::State(kept) => {
+                            let failed = state.as_deref().and_then(|file| {
+                                window_state::write(file, &kept)
+                                    .map_err(|error| format!("{}: {error}", file.display()))
+                                    .err()
+                            });
+
+                            let tell = !state_told;
+                            state_told |= failed.is_some();
+                            (failed, tell)
                         }
                     };
 
                     if let Some(error) = failed {
                         tracing::warn!("a setting was not saved: {error}");
-                        if let Some(ctx) = &ctx {
-                            raise(ctx, ToastKind::Error, i18n::text(ctx, "settings-not-saved"));
+                        if tell && let Some(ctx) = &ctx {
+                            let cause = [("cause", i18n::Arg::from(&error))];
+                            let text = i18n::text_with(ctx, "settings-not-saved", &cause);
+                            raise(ctx, ToastKind::Error, text);
                             ctx.request_repaint();
                         }
                     }
@@ -159,6 +191,10 @@ impl SettingsStore for FileStore {
 
     fn set_autostart(&self, on: bool) {
         self.send(Job::Autostart(on));
+    }
+
+    fn keep_state(&self, state: WindowState) {
+        self.send(Job::State(state));
     }
 }
 

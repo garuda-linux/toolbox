@@ -33,6 +33,20 @@ impl Prompt for Answers {
     }
 }
 
+/// Answers yes, but a SIGTERM came while the question waited.
+struct TerminatedAtTheQuestion(Arc<crate::interrupt::Presses>);
+
+impl Prompt for TerminatedAtTheQuestion {
+    fn is_terminal(&self) -> bool {
+        true
+    }
+
+    fn ask(&mut self, _question: &str) -> Option<String> {
+        self.0.signal(crate::interrupt::Signal::Terminate);
+        Some("y\n".to_owned())
+    }
+}
+
 fn run(outcome: Outcome, share: Share, answers: &[&'static str]) -> (Exit, String) {
     let runtime = tokio::runtime::Runtime::new().unwrap();
     let mut out = Vec::new();
@@ -142,4 +156,25 @@ fn a_confirmed_upload_asks_nothing() {
 
     assert_eq!(exit, Exit::Success);
     assert!(out.contains("\n\nUploaded\n\n  link    "), "{out}");
+}
+
+#[test]
+fn a_signal_at_the_upload_question_ends_with_its_code_and_uploads_nothing() {
+    let runtime = tokio::runtime::Runtime::new().unwrap();
+    let presses = crate::interrupt::listen(runtime.handle());
+    let mut out = Vec::new();
+
+    let exit = collect(
+        Selection::One(Collector::Inxi),
+        Share::Asking,
+        runtime.handle(),
+        Arc::new(Fixed(Outcome::Report("CPU: fast".to_owned()))),
+        Arc::new(DryRunTransport),
+        &mut TerminatedAtTheQuestion(presses),
+        &mut Out::new(&mut out, Settings::default()),
+    );
+
+    let out = String::from_utf8(out).unwrap();
+    assert_eq!(exit, Exit::Terminated, "{out}");
+    assert!(!out.contains("Uploaded"), "{out}");
 }

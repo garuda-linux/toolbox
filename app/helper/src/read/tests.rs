@@ -375,3 +375,18 @@ fn a_stdin_that_is_no_socket_names_no_caller() {
 
     assert!(matches!(caller_of(&file), Err(ReadError::NotSocket)));
 }
+
+#[test]
+fn an_answer_that_cannot_be_encoded_is_printed_once_and_is_no_source() {
+    use core::error::Error as _;
+
+    let cause = serde_json::from_str::<u8>("x").unwrap_err();
+    let words = cause.to_string();
+    let error = ReadError::from(cause);
+
+    assert_eq!(
+        error.to_string(),
+        format!("the answer could not be encoded: {words}")
+    );
+    assert!(error.source().is_none());
+}

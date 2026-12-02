@@ -104,3 +104,29 @@ fn the_paths_name_themselves_for_the_log() {
     assert_eq!(Path::X11Kwin.to_string(), "_KDE_NET_WM_BLUR_BEHIND_REGION");
     assert_eq!(Path::Opaque.to_string(), "opaque");
 }
+
+/// Each message already holds its cause's words, so a report that walks
+/// the causes must not find them again.
+#[test]
+fn a_wrapped_cause_is_printed_once_and_is_no_source() {
+    use core::error::Error as _;
+
+    use wayland_client::backend::{InvalidId, WaylandError};
+    use wayland_client::globals::{BindError, GlobalError};
+    use x11rb::errors::{ConnectError, ConnectionError, ReplyError};
+
+    let lost = || WaylandError::Io(std::io::Error::other("gone"));
+    let wrapped = [
+        super::Error::from(InvalidId),
+        super::Error::from(GlobalError::Backend(lost())),
+        super::Error::from(BindError::NotPresent),
+        super::Error::from(wayland_client::DispatchError::Backend(lost())),
+        super::Error::from(ConnectError::UnknownError),
+        super::Error::from(ConnectionError::UnknownError),
+        super::Error::from(ReplyError::ConnectionError(ConnectionError::UnknownError)),
+    ];
+
+    for error in wrapped {
+        assert!(error.source().is_none(), "{error}");
+    }
+}

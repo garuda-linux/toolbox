@@ -108,8 +108,8 @@ fn no_saved_file_is_unreadable() {
 
     assert!(matches!(problem, RankProblem::Unreadable(_)));
     assert!(
-        core::error::Error::source(&problem).is_some(),
-        "the read error stays the source"
+        core::error::Error::source(&problem).is_none(),
+        "the read error is in the text, so it is no source"
     );
 }
 

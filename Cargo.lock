@@ -5684,6 +5684,7 @@ dependencies = [
  "parking_lot",
  "rustix 1.1.6",
  "serde",
+ "serde_json",
  "strum",
  "tempfile",
  "thiserror 2.0.21",

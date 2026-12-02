@@ -65,8 +65,8 @@ toast-name = Benachrichtigung
 toast-plan-succeeded = Die Änderungen wurden übernommen.
 toast-plan-failed = Ein Schritt ist fehlgeschlagen. Details stehen in der Konsole.
 toast-link-failed = Der Link konnte nicht geöffnet werden.
-settings-not-saved = Eine Einstellung konnte nicht gespeichert werden.
-toast-queue-not-saved = Die vorgemerkten Änderungen konnten nicht gespeichert werden. Beim Beenden der App gehen sie verloren.
+settings-not-saved = Eine Einstellung konnte nicht gespeichert werden: { $cause }
+toast-queue-not-saved = Die vorgemerkten Änderungen konnten nicht gespeichert werden und gehen beim Beenden der App verloren: { $cause }
 # A garuda-toolbox queue command changed the window's queued changes.
 toast-queue-edited-outside = Die vorgemerkten Änderungen wurden über die Befehlszeile geändert.
 # A program the app started, such as the installer or a Maintenance tool,

@@ -163,28 +163,34 @@ impl fmt::Display for Language {
 
 #[derive(Debug, thiserror::Error)]
 pub enum SettingsError {
-    #[error("cannot read {path}: {source}")]
+    #[error("cannot read {path}: {error}")]
     Read {
         path: PathBuf,
-        source: std::io::Error,
+        error: std::io::Error,
     },
-    #[error("cannot understand {path}: {source}")]
+    #[error("cannot understand {path}: {error}")]
     Parse {
         path: PathBuf,
-        source: toml::de::Error,
+        error: toml::de::Error,
     },
     #[error("cannot encode the settings: {0}")]
-    Encode(#[from] toml::ser::Error),
-    #[error("cannot write {path}: {source}")]
+    Encode(toml::ser::Error),
+    #[error("cannot write {path}: {error}")]
     Write {
         path: PathBuf,
-        source: std::io::Error,
+        error: std::io::Error,
     },
-    #[error("cannot lock {path}: {source}")]
+    #[error("cannot lock {path}: {error}")]
     Lock {
         path: PathBuf,
-        source: std::io::Error,
+        error: std::io::Error,
     },
+}
+
+impl From<toml::ser::Error> for SettingsError {
+    fn from(error: toml::ser::Error) -> Self {
+        Self::Encode(error)
+    }
 }
 
 #[derive(Debug)]
@@ -224,9 +230,9 @@ impl Settings {
     pub fn save(&self, path: &Path) -> Result<(), SettingsError> {
         let text = toml::to_string_pretty(self)?;
 
-        write_atomic(path, text.as_bytes()).map_err(|source| SettingsError::Write {
+        write_atomic(path, text.as_bytes()).map_err(|error| SettingsError::Write {
             path: path.to_owned(),
-            source,
+            error,
         })?;
         tracing::debug!("settings saved to {}", path.display());
         Ok(())
@@ -274,9 +280,9 @@ fn lock(path: &Path) -> Result<File, SettingsError> {
         Ok(file)
     };
 
-    locked().map_err(|source| SettingsError::Lock {
+    locked().map_err(|error| SettingsError::Lock {
         path: lock_path,
-        source,
+        error,
     })
 }
 
@@ -286,20 +292,20 @@ fn read(path: &Path) -> Result<(Option<Settings>, Option<SettingsError>), Settin
     let text = match std::fs::read_to_string(path) {
         Ok(text) => text,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok((None, None)),
-        Err(source) => {
+        Err(error) => {
             return Err(SettingsError::Read {
                 path: path.to_owned(),
-                source,
+                error,
             });
         }
     };
 
     match toml::from_str::<Settings>(&text) {
         Ok(settings) => Ok((Some(settings), None)),
-        Err(source) => {
+        Err(error) => {
             let problem = SettingsError::Parse {
                 path: path.to_owned(),
-                source,
+                error,
             };
 
             match lossy(&text) {

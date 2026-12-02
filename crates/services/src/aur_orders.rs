@@ -8,6 +8,7 @@ mod reads;
 #[cfg(test)]
 mod tests;
 
+use core::sync::atomic::{AtomicU64, Ordering};
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
@@ -52,13 +53,23 @@ impl NoOrder {
 pub type Orders = Vec<(PackageName, Result<BuildOrder, NoOrder>)>;
 
 /// A run id for one read, from the clock, so a run folder left by an
-/// earlier session is never reused.
+/// earlier session is not reused.
 pub fn run_counter() -> u64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_or(0, |since| {
-            u64::try_from(since.as_nanos()).unwrap_or(u64::MAX)
-        })
+    run_at(
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |since| {
+                u64::try_from(since.as_nanos()).unwrap_or(u64::MAX)
+            }),
+    )
+}
+
+/// `nanos` mixed with the process and a count of its runs: a clock set
+/// back, or two reads at one instant, still give runs of their own.
+fn run_at(nanos: u64) -> u64 {
+    static RUNS: AtomicU64 = AtomicU64::new(0);
+
+    nanos ^ (u64::from(std::process::id()) << 32) ^ RUNS.fetch_add(1, Ordering::Relaxed)
 }
 
 /// Reads the build order of each of `packages`. Every order of the call

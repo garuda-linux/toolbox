@@ -179,6 +179,10 @@ async fn a_queue_that_cannot_be_written_tells_the_window() {
 
     assert!(woken.load(Ordering::SeqCst));
     assert!(failure.to_string().contains("not-a-folder"), "{failure}");
+    assert!(
+        core::error::Error::source(&failure).is_none(),
+        "the cause is in the text already"
+    );
     assert!(queue.not_kept().is_none(), "a failure is told once");
 }
 

@@ -28,7 +28,7 @@ pub const FEED_DEADLINE: Duration = Duration::from_secs(120);
 #[derive(Debug, thiserror::Error)]
 enum FeedError {
     #[error("{0}")]
-    Failed(#[source] io::Error),
+    Failed(io::Error),
     /// It ran longer than this and was killed.
     #[error("it did not end within {} seconds and was stopped", .0.as_secs())]
     Late(Duration),

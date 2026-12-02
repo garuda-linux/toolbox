@@ -321,7 +321,7 @@ fn the_second_look_refuses_a_name_that_now_belongs_to_a_used_disk() {
 }
 
 #[test]
-fn a_refusal_is_a_typed_error_that_keeps_its_cause() {
+fn a_refusal_is_a_typed_error_with_its_cause_in_the_text() {
     let machine = Machine::bare_metal();
     let missing = check(
         &machine.system(),
@@ -338,5 +338,5 @@ fn a_refusal_is_a_typed_error_that_keeps_its_cause() {
     let unreadable = PreflightError::MountTable(std::io::Error::other("gone"));
 
     assert_eq!(unreadable.to_string(), "cannot read the mount table: gone");
-    assert_eq!(unreadable.source().unwrap().to_string(), "gone");
+    assert!(unreadable.source().is_none());
 }

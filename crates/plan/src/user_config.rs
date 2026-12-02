@@ -50,7 +50,7 @@ pub enum EditError {
     #[error("the file is not UTF-8 text")]
     NotText,
     #[error("the file is not valid JSON ({0})")]
-    InvalidJson(#[source] Arc<serde_json::Error>),
+    InvalidJson(Arc<serde_json::Error>),
     #[error("the file holds JSON, but not an object")]
     NotJsonObject,
 }

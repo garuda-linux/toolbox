@@ -92,3 +92,25 @@ fn rotation_keeps_a_bounded_history() {
     assert!(!dir.path().join("app.log.4").exists());
     assert!(!path.exists());
 }
+
+/// The window and a command line append to one log. A rotation by one
+/// moves the other to the new file and is not repeated by it.
+#[test]
+fn two_loggers_on_one_path_rotate_once() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("app.log");
+
+    fs::write(&path, "x".repeat(usize::try_from(MAX_SIZE - 1).unwrap())).unwrap();
+
+    let window = FileLogger::open(path.clone());
+    let command = FileLogger::open(path.clone());
+
+    window.write_line("a\n");
+    command.write_line("b\n");
+    window.write_line("c\n");
+    command.write_line("d\n");
+
+    assert_eq!(fs::read_to_string(&path).unwrap(), "b\nc\nd\n");
+    assert_eq!(size_of(&dir.path().join("app.log.1")), MAX_SIZE + 1);
+    assert!(!dir.path().join("app.log.2").exists());
+}

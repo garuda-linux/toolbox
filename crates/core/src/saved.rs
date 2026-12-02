@@ -66,10 +66,10 @@ pub enum RestoreProblem {
     Version(u32),
     /// The text is no saved queue. Shared so the problem stays `Clone`.
     #[error("the saved changes cannot be read: {0}")]
-    Unreadable(#[source] Arc<serde_json::Error>),
+    Unreadable(Arc<serde_json::Error>),
     /// The file cannot be read. Shared so the problem stays `Clone`.
     #[error("the saved changes cannot be read: {0}")]
-    NotRead(#[source] Arc<io::Error>),
+    NotRead(Arc<io::Error>),
     #[error("no domain `{0}` exists anymore")]
     UnknownDomain(String),
     #[error("a saved `{domain}` change is invalid: the wish names another target than the item")]
@@ -79,7 +79,6 @@ pub enum RestoreProblem {
     #[error("a saved `{domain}` change is invalid: {error}")]
     Malformed {
         domain: String,
-        #[source]
         error: Arc<serde_json::Error>,
     },
 }

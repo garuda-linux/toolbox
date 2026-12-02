@@ -57,11 +57,17 @@ pub enum Editor {
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum InvalidEditCopy {
     #[error("the path of the copy {0}")]
-    Shape(#[from] InvalidPathShape),
+    Shape(InvalidPathShape),
     #[error("the path of the copy `{}` is not absolute", Shown::new(.0))]
     Relative(String),
     #[error("the copy `{}` is not a file in the toolbox's edit folder", Shown::new(.0))]
     OutsideEditFolder(String),
+}
+
+impl From<InvalidPathShape> for InvalidEditCopy {
+    fn from(shape: InvalidPathShape) -> Self {
+        Self::Shape(shape)
+    }
 }
 
 /// The file an editor works on: `<base>/garuda-toolbox/edit/<name>`,

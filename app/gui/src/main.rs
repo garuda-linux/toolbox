@@ -27,6 +27,7 @@ use toolbox_gui::page::PageId;
 use toolbox_gui::programs::Programs;
 use toolbox_gui::reader::ReaderHandle;
 use toolbox_gui::units::{self, Systemd, UnitsHandle};
+use toolbox_gui::window_state::{self, WindowState};
 use toolbox_gui::{App, Setup, i18n, log_folder, panics, queue, reader, snapshot};
 use toolbox_gui_kit::desktop::family::Family;
 use toolbox_log::subscriber;
@@ -70,6 +71,8 @@ struct Start {
     instance: Single,
     /// The page a start option opens: `--setup-assistant`.
     open: Option<PageId>,
+    /// The window's state from `state.json`, `None` without the file.
+    state: Option<WindowState>,
 }
 
 struct Readers {
@@ -195,6 +198,10 @@ fn run(
         paths: paths.clone(),
         boot_repair,
         open: opening.page,
+        state: paths
+            .window_state_file()
+            .as_deref()
+            .and_then(window_state::read),
         instance,
     };
 
@@ -251,6 +258,7 @@ fn create(cc: &CreationContext<'_>, start: Start) -> Created {
         paths,
         boot_repair,
         open,
+        state,
         instance,
     } = start;
 
@@ -301,6 +309,7 @@ fn create(cc: &CreationContext<'_>, start: Start) -> Created {
         configs: Some(helper.configs),
         boot_repair: Some(repair(&handle, mode, Toggle::from_on(boot_repair))),
         open,
+        state,
         commands: Some(instance.commands),
         arrivals: instance.arrivals,
         diagnostics: Some(helper.diagnostics),

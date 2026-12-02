@@ -8,7 +8,7 @@ use toolbox_core::testing::Queue as _;
 use toolbox_core::{ChangeSet, RestoreProblem, SAVED_VERSION, Snapshot, Toggle};
 use toolbox_plan::PackageName;
 
-use super::{Restored, applied_elsewhere, in_order, keep_aside, lock, read};
+use super::{Restored, applied_elsewhere, in_order, keep_aside, lock, lock_with_note, read};
 use crate::queue::Queue;
 use crate::testing::until;
 use crate::waking::Wake;
@@ -205,4 +205,29 @@ fn a_snapshot_that_failed_to_land_is_written_again() {
     .unwrap();
 
     assert_eq!(landed, [1]);
+}
+
+/// `queue add` while `queue apply` holds the queue says why it waits,
+/// once, and a free queue is taken without a word.
+#[test]
+fn a_held_lock_is_told_before_the_wait() {
+    let folder = TempDir::new().unwrap();
+    let path = folder.path().join("changes.json");
+    let free = lock_with_note(&path, || panic!("the queue was free")).unwrap();
+    drop(free);
+
+    let held = lock(&path).unwrap();
+    let (told, heard) = crossbeam_channel::bounded(1);
+    let waiting = std::thread::Builder::new()
+        .name("second command".to_owned())
+        .spawn(move || lock_with_note(&path, || told.send(()).unwrap()).map(drop))
+        .unwrap();
+
+    heard
+        .recv_timeout(core::time::Duration::from_secs(5))
+        .unwrap();
+    assert!(!waiting.is_finished(), "the lock was taken while held");
+
+    drop(held);
+    waiting.join().unwrap().unwrap();
 }

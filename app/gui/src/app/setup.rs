@@ -36,6 +36,7 @@ use crate::share::ShareLink;
 use crate::snapshot::SnapshotHandle;
 use crate::units::UnitsHandle;
 use crate::users::UsersSetup;
+use crate::window_state::WindowState;
 
 /// The version tests show on About, so a release changes no snapshot.
 pub const FIXED_VERSION: &str = "1.2.3";
@@ -92,6 +93,8 @@ pub struct Setup {
     pub users: Option<UsersSetup>,
     pub configs: Option<ConfigsSetup>,
     pub boot_repair: Option<BootRepairSetup>,
+    /// The state `state.json` kept, `None` without the file.
+    pub state: Option<WindowState>,
     /// The page a start option opens, such as `--setup-assistant`.
     pub open: Option<PageId>,
     /// The Diagnostics page's service. `None` collects nothing.
@@ -146,6 +149,7 @@ impl Default for Setup {
             users: None,
             configs: None,
             boot_repair: None,
+            state: None,
             open: None,
             preferences: PreferencesSetup::default(),
         }

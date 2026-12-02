@@ -79,8 +79,8 @@ enum ReviewError {
         "{base}: its files on disk are not the files git holds, or one of them is a link, so they cannot be reviewed"
     )]
     Altered { base: PackageName },
-    #[error("{base}: {source}")]
-    Git { base: PackageName, source: GitError },
+    #[error("{base}: {error}")]
+    Git { base: PackageName, error: GitError },
     #[error(
         "{base}: the changes are too large to show in full, so nothing was asked and nothing was built"
     )]
@@ -238,9 +238,9 @@ fn part(
 ) -> Result<Part, ReviewError> {
     let folder = base_folder(home, base)?;
     let runs = Git::new(git, &folder, cancel);
-    let named = |source: GitError| ReviewError::Git {
+    let named = |error: GitError| ReviewError::Git {
         base: base.clone(),
-        source,
+        error,
     };
 
     let head = runs
@@ -284,9 +284,9 @@ fn diff(runs: &Git<'_>, base: &PackageName, from: &str, to: &str) -> Result<Stri
     match runs.diff(from, to) {
         Ok(text) => Ok(OutsideText::keep_lines(&text).into_string()),
         Err(GitError::TooLarge) => Err(ReviewError::TooLarge { base: base.clone() }),
-        Err(source) => Err(ReviewError::Git {
+        Err(error) => Err(ReviewError::Git {
             base: base.clone(),
-            source,
+            error,
         }),
     }
 }

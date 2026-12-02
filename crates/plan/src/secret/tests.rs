@@ -138,3 +138,16 @@ fn hidden_bytes_print_redacted() {
         "<redacted>"
     );
 }
+
+#[test]
+fn a_broken_rule_of_a_secret_line_is_printed_once_and_is_no_source() {
+    use core::error::Error as _;
+
+    let error = InvalidSecretLine::from(InvalidPassword::Empty);
+
+    assert_eq!(
+        error.to_string(),
+        "the secret is not valid: the password is empty"
+    );
+    assert!(error.source().is_none());
+}

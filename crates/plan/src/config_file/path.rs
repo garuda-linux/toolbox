@@ -63,13 +63,19 @@ const SHAPE: PathShape = PathShape::new(MAX_PATH_BYTES).refusing(|character| !ch
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum InvalidConfigFilePath {
     #[error("the config file path {0}")]
-    Shape(#[from] InvalidPathShape),
+    Shape(InvalidPathShape),
     #[error("the config file path `{}` is not absolute", Shown::new(.0))]
     Relative(String),
     #[error("the config file path `{}` is outside the folders the toolbox edits", Shown::new(.0))]
     OutsideRoots(String),
     #[error("`{}` is never read or written as a config file", Shown::new(.0))]
     Withheld(String),
+}
+
+impl From<InvalidPathShape> for InvalidConfigFilePath {
+    fn from(shape: InvalidPathShape) -> Self {
+        Self::Shape(shape)
+    }
 }
 
 /// An absolute, normalised path below one of [`CONFIG_ROOTS`].

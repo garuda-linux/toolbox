@@ -14,10 +14,13 @@ use rustix::event::{PollFd, PollFlags, Timespec, poll};
 use rustix::termios::{
     LocalModes, OptionalActions, SpecialCodeIndex, Termios, tcgetattr, tcsetattr,
 };
-use toolbox_cli::confirm::{Interrupted, Prompt};
+use tokio::runtime::Handle;
+use toolbox_cli::confirm::{Interrupted, Prompt, Signal};
 use toolbox_cli::output::{ColorMode, Paint};
 use toolbox_plan::MAX_PASSWORD_BYTES;
 use zeroize::{Zeroize as _, Zeroizing};
+
+use crate::interrupt;
 
 /// Room for a password and a `\r` before the line break, a longer line is
 /// refused.
@@ -29,6 +32,15 @@ const LINE_BYTES: usize = MAX_PASSWORD_BYTES + 1;
 pub struct Terminal {
     /// `--color`, for the question.
     pub color: ColorMode,
+}
+
+impl Terminal {
+    /// For a secret question: signals are counted from here on, so one at
+    /// the question ends it with the echo back on.
+    pub fn listening(color: ColorMode, runtime: &Handle) -> Self {
+        interrupt::listen(runtime);
+        Self { color }
+    }
 }
 
 impl Prompt for Terminal {
@@ -44,6 +56,11 @@ impl Prompt for Terminal {
         write!(tty, "{} ", paint.question(question.trim_end())).ok()?;
         tty.flush().ok()?;
 
+        if !answered(tty.as_fd(), &interrupt::heard) {
+            writeln!(tty).ok();
+            return None;
+        }
+
         let mut answer = String::new();
         let read = BufReader::new(tty).read_line(&mut answer).ok()?;
         (read > 0).then_some(answer)
@@ -54,21 +71,22 @@ impl Prompt for Terminal {
             return Ok(None);
         };
 
-        let Some(quiet) = Quiet::on(&tty, Wait::ForInput) else {
+        let Some(quiet) = Quiet::on(&tty) else {
             return Ok(None);
         };
 
         write!(tty, "{question}").ok();
         tty.flush().ok();
-        let typed = read_secret(&mut tty);
+        let wanted = || interrupt::heard().is_none();
+        let typed = read_secret(&mut Waiting {
+            tty: &tty,
+            wanted: &wanted,
+        });
+
         writeln!(tty).ok();
         drop(quiet);
 
-        match typed {
-            Typed::Line(answer) => Ok(Some(answer)),
-            Typed::Closed => Ok(None),
-            Typed::Cancelled => Err(Interrupted),
-        }
+        secret_answer(typed, interrupt::heard())
     }
 
     fn line(&mut self) -> Option<String> {
@@ -77,19 +95,14 @@ impl Prompt for Terminal {
 }
 
 /// The terminal without echo, line editing or Ctrl+C as a signal, until
-/// dropped. Ctrl+C reaches the reader as a byte instead, so no signal can
-/// end the program while the echo is off.
+/// dropped. Ctrl+C reaches the reader as a byte instead, and every caller
+/// runs [`interrupt::listen`] first, which counts SIGTERM and SIGHUP, so no
+/// signal ends the program while the echo is off. A read gives up after a
+/// tenth of a second, so the caller can look whether the answer is still
+/// wanted.
 struct Quiet {
     tty: File,
     saved: Termios,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Wait {
-    ForInput,
-    /// A read gives up after a tenth of a second, so the caller can look
-    /// whether the answer is still wanted.
-    Tenth,
 }
 
 struct Waiting<'read> {
@@ -112,7 +125,7 @@ impl Read for Waiting<'_> {
 }
 
 impl Quiet {
-    fn on(tty: &File, wait: Wait) -> Option<Self> {
+    fn on(tty: &File) -> Option<Self> {
         // Cloned first: a failed clone after the change would leave the
         // terminal without echo and nothing to turn it back on.
         let kept = tty.try_clone().ok()?;
@@ -121,13 +134,8 @@ impl Quiet {
         quiet
             .local_modes
             .remove(LocalModes::ECHO | LocalModes::ICANON | LocalModes::ISIG);
-        let (least, tenths) = match wait {
-            Wait::ForInput => (1, 0),
-            Wait::Tenth => (0, 1),
-        };
-
-        quiet.special_codes[SpecialCodeIndex::VMIN] = least;
-        quiet.special_codes[SpecialCodeIndex::VTIME] = tenths;
+        quiet.special_codes[SpecialCodeIndex::VMIN] = 0;
+        quiet.special_codes[SpecialCodeIndex::VTIME] = 1;
 
         // Flush drops what was typed ahead, so it cannot become the secret.
         tcsetattr(tty, OptionalActions::Flush, &quiet).ok()?;
@@ -195,11 +203,41 @@ fn read_line_from(input: BorrowedFd<'_>) -> Option<String> {
     text
 }
 
+/// Waits until `input` holds a whole line or ended, false once `heard`
+/// names a signal. A terminal with line editing only wakes the wait for a
+/// whole line.
+fn answered(input: BorrowedFd<'_>, heard: &dyn Fn() -> Option<Signal>) -> bool {
+    loop {
+        if heard().is_some() {
+            return false;
+        }
+
+        if typed_ahead(input, Duration::from_millis(100)) != Ahead::Nothing {
+            return true;
+        }
+    }
+}
+
+/// A signal stops the question even after a whole line was typed, as the
+/// command ends anyway.
+fn secret_answer(typed: Typed, heard: Option<Signal>) -> Result<Option<String>, Interrupted> {
+    match (typed, heard) {
+        (Typed::Line(line), Some(signal)) => {
+            wipe(line);
+            Err(Interrupted(signal))
+        }
+        (Typed::Cancelled | Typed::Closed, Some(signal)) => Err(Interrupted(signal)),
+        (Typed::Cancelled, None) => Err(Interrupted(Signal::Interrupt)),
+        (Typed::Line(line), None) => Ok(Some(line)),
+        (Typed::Closed, None) => Ok(None),
+    }
+}
+
 /// The program's question answered while a plan runs: one line typed
 /// without echo, read while `wanted` says so.
 pub fn hidden_line(wanted: &dyn Fn() -> bool) -> Option<Typed> {
     let tty = tty()?;
-    let quiet = Quiet::on(&tty, Wait::Tenth)?;
+    let quiet = Quiet::on(&tty)?;
     let mut waiting = Waiting { tty: &tty, wanted };
     let typed = read_secret(&mut waiting);
     writeln!(&tty).ok();

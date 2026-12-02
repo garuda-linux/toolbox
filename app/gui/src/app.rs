@@ -1,4 +1,4 @@
-//! The root of the UI: the persisted [`State`], the command bus and the
+//! The root of the UI: the persisted [`WindowState`], the command bus and the
 //! frame loop.
 
 mod answers;
@@ -26,7 +26,6 @@ mod users;
 use std::sync::Arc;
 
 use eframe::CreationContext;
-use serde::{Deserialize, Serialize};
 use tokio::sync::watch;
 use toolbox_core::{ChangeView, Snapshot};
 use toolbox_gui_kit::desktop::FontSpec;
@@ -62,35 +61,21 @@ use crate::pages::{PageContext, Pages, Plans};
 use crate::pictures::FALLBACK_THEME;
 use crate::queue::Queue;
 use crate::reader::fresh;
-use crate::settings::{MotionChoice, ThemeChoice};
 use crate::share::ShareLink;
 use crate::shell::{ChangesState, Palette};
 use crate::snapshot::{Reading, SnapshotHandle};
 use crate::toggle_pages::TogglePages;
 use crate::units::Units;
 use crate::users::Users;
-use crate::zoom::{self, Zoom};
-use crate::{profiling, shell, waking};
-
-/// What survives a restart. Everything else is rebuilt from the system.
-#[derive(Debug, Deserialize, Serialize)]
-#[serde(default)]
-struct State {
-    page: PageId,
-    sidebar_expanded: bool,
-    console_open: bool,
-    theme: ThemeChoice,
-    motion: MotionChoice,
-    /// The pages used last, newest first, for Home's shortcuts.
-    recent: Vec<PageId>,
-    /// The Setup Assistant reached its end once.
-    setup_finished: bool,
-    zoom: Zoom,
-}
+use crate::window_state::WindowState;
+use crate::{profiling, shell, waking, zoom};
 
 #[derive(Debug)]
 pub struct App {
-    state: State,
+    state: WindowState,
+    /// The state last sent to the store, so an unchanged one is not
+    /// written again.
+    kept: Option<WindowState>,
     look: Option<watch::Receiver<DesktopLook>>,
     /// The fonts in use, so a look that names the same ones does not
     /// rebuild egui's font atlas. The last says whether the emoji font is in.
@@ -137,21 +122,6 @@ pub struct App {
     menu_bar: Option<crate::appmenu::Shown>,
 }
 
-impl Default for State {
-    fn default() -> Self {
-        Self {
-            page: PageId::default(),
-            sidebar_expanded: true,
-            console_open: false,
-            theme: ThemeChoice::default(),
-            motion: MotionChoice::default(),
-            recent: Vec::new(),
-            setup_finished: false,
-            zoom: Zoom::default(),
-        }
-    }
-}
-
 impl App {
     #[must_use = "the app does nothing until eframe runs it"]
     #[expect(
@@ -187,7 +157,8 @@ impl App {
         let app = Self {
             pages: preferences::pages_for(&prefs),
             prefs,
-            state: restored(cc, setup.open),
+            state: restored(cc, setup.state, setup.open),
+            kept: None,
             look: setup.look,
             fonts: (None, None, false),
             glyphs: None,
@@ -364,21 +335,42 @@ impl eframe::App for App {
         visuals.panel_fill.to_normalized_gamma_f32()
     }
 
+    /// The state goes to `state.json` through the store's thread. The old
+    /// key leaves `app.ron`, so a later start never takes it again.
     fn save(&mut self, storage: &mut dyn eframe::Storage) {
-        eframe::set_value(storage, eframe::APP_KEY, &self.state);
+        storage.remove_string(eframe::APP_KEY);
+        self.keep_state();
     }
 
     fn on_exit(&mut self) {
+        self.keep_state();
         self.leave();
     }
 }
 
-/// The state of the last run, on the page a start option names.
-fn restored(cc: &CreationContext<'_>, open: Option<PageId>) -> State {
-    let mut state: State = cc
-        .storage
-        .and_then(|storage| eframe::get_value(storage, eframe::APP_KEY))
-        .unwrap_or_default();
+impl App {
+    fn keep_state(&mut self) {
+        if self.kept.as_ref() == Some(&self.state) {
+            return;
+        }
+
+        if let Some(store) = &self.prefs.setup.store {
+            store.keep_state(self.state.clone());
+        }
+
+        self.kept = Some(self.state.clone());
+    }
+}
+
+/// The state of the last run, on the page a start option names. Without
+/// `state.json` it is the one eframe's `app.ron` kept before.
+fn restored(
+    cc: &CreationContext<'_>,
+    kept: Option<WindowState>,
+    open: Option<PageId>,
+) -> WindowState {
+    let old = || eframe::get_value(cc.storage?, eframe::APP_KEY);
+    let mut state = kept.or_else(old).unwrap_or_default();
 
     if let Some(page) = open {
         state.page = page;

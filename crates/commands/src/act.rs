@@ -258,7 +258,7 @@ pub fn run(
             },
             out,
         ),
-        Err(refused @ Refused::Interrupted) => refused.exit(),
+        Err(refused @ Refused::Interrupted(_)) => refused.exit(),
         Err(Refused::NothingToDo(_)) if confirm.json => {
             write!(out, "{}", apply::nothing_lines());
             Exit::Success

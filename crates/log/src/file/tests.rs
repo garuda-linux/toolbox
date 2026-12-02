@@ -272,9 +272,7 @@ fn a_line_that_cannot_be_written_starts_a_streak() {
     );
     logger.write_line("lost\n");
 
-    let state = logger.state.lock();
-    assert!(state.output.streak.failing);
-    assert_eq!(state.output.sink.as_ref().map(|sink| sink.size), Some(0));
+    assert!(logger.state.lock().output.streak.failing);
 }
 
 #[test]

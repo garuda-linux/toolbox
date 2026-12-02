@@ -78,11 +78,11 @@ pub enum NewsError {
     /// The download failed now. Returned only without a copy, with one the
     /// cache logs it as a warning and answers with the copy.
     #[error("the forum's news could not be downloaded: {0}")]
-    Request(#[source] RequestError),
+    Request(RequestError),
     /// The download worked, but the feed that came is no valid feed. Like
     /// [`NewsError::Request`], returned only without a copy.
     #[error("the forum's news is no valid feed: {0}")]
-    Feed(#[source] FeedError),
+    Feed(FeedError),
     /// No feed is configured at all. With at least one feed, its own
     /// error is returned instead.
     #[error("the forum's news could not be downloaded: no feed")]
@@ -98,7 +98,6 @@ pub enum NewsError {
     #[error("the news copy could not be stored at {}: {error}", path.display())]
     Storage {
         path: PathBuf,
-        #[source]
         error: Arc<io::Error>,
     },
 }

@@ -222,7 +222,10 @@ fn a_read_error_says_why_in_the_words_of_the_console() {
             .is_none()
     );
     assert_eq!(failed.to_string(), "denied");
-    assert_eq!(failed.source().unwrap().to_string(), "denied");
+    assert!(
+        failed.source().is_none(),
+        "the cause is in the text already"
+    );
 }
 
 #[test]

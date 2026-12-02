@@ -23,7 +23,8 @@ use self::applying::Applying;
 use self::edit::QueueEdit;
 use self::file::Writer;
 pub use self::file::{
-    Restored, applied_elsewhere, aside_path, keep_aside, lock, lock_path, read, store,
+    Restored, applied_elsewhere, aside_path, keep_aside, lock, lock_path, lock_with_note, read,
+    store,
 };
 use self::held::Held;
 use crate::waking::Wake;
@@ -31,11 +32,10 @@ use crate::waking::Wake;
 /// The queue file was not written. The queue stays in memory, so only a
 /// restart loses it.
 #[derive(Debug, thiserror::Error)]
-#[error("cannot keep the queued changes in {}: {source}", path.display())]
+#[error("cannot keep the queued changes in {}: {error}", path.display())]
 pub struct NotKept {
     pub path: PathBuf,
-    #[source]
-    pub source: std::io::Error,
+    pub error: std::io::Error,
 }
 
 #[derive(Debug)]

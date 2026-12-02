@@ -7,10 +7,30 @@ mod tests;
 
 use crate::exit::Exit;
 
-/// Ctrl+C was pressed at a question. The command ends with
-/// [`Exit::Interrupted`] and nothing is carried out.
+/// The signals that stop a command as Ctrl+C does.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, strum::VariantArray)]
+pub enum Signal {
+    Interrupt,
+    Terminate,
+    HangUp,
+}
+
+/// A signal came at a question. The command ends with the signal's exit
+/// code and nothing is carried out.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Interrupted;
+pub struct Interrupted(pub Signal);
+
+impl Signal {
+    /// The code a shell reports for a command this signal ended: 128 and
+    /// the signal's number.
+    pub const fn exit(self) -> Exit {
+        match self {
+            Self::Interrupt => Exit::Interrupted,
+            Self::Terminate => Exit::Terminated,
+            Self::HangUp => Exit::HungUp,
+        }
+    }
+}
 
 /// The terminal the question is asked on. A port, so the tests need none.
 pub trait Prompt {
@@ -24,7 +44,7 @@ pub trait Prompt {
     ///
     /// # Errors
     ///
-    /// [`Interrupted`] when the user pressed Ctrl+C.
+    /// [`Interrupted`] when Ctrl+C or another signal stopped the question.
     fn secret(&mut self, _question: &str) -> Result<Option<String>, Interrupted> {
         Ok(None)
     }

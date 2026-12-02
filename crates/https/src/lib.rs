@@ -58,11 +58,11 @@ pub enum RequestError {
     /// The server was not reached or did not answer in time: no network,
     /// DNS, TLS, a timeout, plain HTTP.
     #[error("{0}")]
-    NoAnswer(#[source] Arc<ureq::Error>),
+    NoAnswer(Arc<ureq::Error>),
     /// A URL the code names that does not parse, refused before any
     /// connection.
     #[error("the URL is invalid: {0}")]
-    InvalidUrl(#[source] Arc<InvalidUri>),
+    InvalidUrl(Arc<InvalidUri>),
     /// A URL of another host or port than the agent's, refused before any
     /// connection.
     #[error("{0} is not on the one host of this agent")]
@@ -72,7 +72,7 @@ pub enum RequestError {
     Status(u16),
     /// The answer could not be read, or it is larger than allowed.
     #[error("the answer could not be read: {0}")]
-    Unreadable(#[source] Arc<ureq::Error>),
+    Unreadable(Arc<ureq::Error>),
 }
 
 impl PartialEq for RequestError {

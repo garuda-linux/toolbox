@@ -23,11 +23,10 @@ use crate::size::winsize;
 /// A failed stage of a start or a run. A bare errno never says which step
 /// went wrong.
 #[derive(Debug, thiserror::Error)]
-#[error("{stage}: {source}")]
+#[error("{stage}: {error}")]
 pub struct StageError {
     stage: String,
-    #[source]
-    source: io::Error,
+    error: io::Error,
 }
 
 /// `error` with the `stage` that failed, of the same kind as `error`.
@@ -35,13 +34,13 @@ pub fn stage_error<E>(stage: impl Into<String>, error: E) -> io::Error
 where
     E: Into<io::Error>,
 {
-    let source = error.into();
+    let error = error.into();
 
     io::Error::new(
-        source.kind(),
+        error.kind(),
         StageError {
             stage: stage.into(),
-            source,
+            error,
         },
     )
 }

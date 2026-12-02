@@ -63,7 +63,12 @@ pub fn preferences(paths: &Paths, settings: Settings, ctx: &egui::Context) -> Pr
     }
 
     let enabled = autostart.is_enabled();
-    let store = FileStore::with_window(paths.settings_file(), autostart, ctx.clone());
+    let store = FileStore::with_window(
+        paths.settings_file(),
+        paths.window_state_file(),
+        autostart,
+        ctx.clone(),
+    );
 
     PreferencesSetup {
         desktop_blur: false,

@@ -45,7 +45,7 @@ pub struct FileRow {
 }
 
 /// The private copy of a root-owned file, removed however the edit ends,
-/// a panic included.
+/// a panic included, and a signal at the editor, as `review` counts it.
 struct Removed<'edit> {
     copies: &'edit EditFolder,
     copy: EditCopy,
@@ -307,7 +307,9 @@ fn review(
     runtime: &Runtime,
     out: &mut Out<'_>,
 ) -> Exit {
+    crate::interrupt::listen(runtime.handle());
     let ended = edit_in_place(editor, Path::new(copy.as_str()), out);
+    let ended = crate::interrupt::heard().map_or(ended, crate::interrupt::Signal::exit);
     if ended != Exit::Success {
         return ended;
     }

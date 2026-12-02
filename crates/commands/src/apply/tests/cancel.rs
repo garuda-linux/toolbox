@@ -5,13 +5,28 @@ use std::thread;
 
 use toolbox_cli::Exit;
 use toolbox_cli::args::Confirm;
+use toolbox_cli::confirm::Prompt;
 use toolbox_plan::protocol::{Event, Outcome, encode};
 use toolbox_plan::{Plan, PlannedAction, RootAction, StepId};
 
-use super::{Script, plan, run, terminal};
+use super::{Script, helper, plan, run, terminal};
 use crate::apply::carry_out;
 use crate::interrupt;
 use crate::out::{Out, Settings};
+
+/// Answers yes, but a SIGTERM came while the question waited.
+struct TerminatedAtTheQuestion(Arc<interrupt::Presses>);
+
+impl Prompt for TerminatedAtTheQuestion {
+    fn is_terminal(&self) -> bool {
+        true
+    }
+
+    fn ask(&mut self, _question: &str) -> Option<String> {
+        self.0.signal(interrupt::Signal::Terminate);
+        Some("y\n".to_owned())
+    }
+}
 
 #[test]
 fn a_step_cancelled_with_no_key_pressed_ends_the_command_as_declined() {
@@ -111,4 +126,29 @@ fn the_first_ctrl_c_lets_the_step_end_and_skips_the_rest() {
         "{out}"
     );
     assert!(out.contains("paccache -ruk0 was cancelled"), "{out}");
+}
+
+#[test]
+fn a_signal_at_the_question_stops_the_change_before_it_runs() {
+    let runtime = tokio::runtime::Runtime::new().unwrap();
+    let mut prompt = TerminatedAtTheQuestion(interrupt::listen(runtime.handle()));
+    let mut out = Vec::new();
+
+    let exit = carry_out(
+        plan(),
+        Confirm {
+            yes: false,
+            dry_run: false,
+            json: false,
+        },
+        None,
+        runtime.handle(),
+        helper(Outcome::Succeeded),
+        &mut prompt,
+        &mut Out::new(&mut out, Settings::default()),
+    );
+
+    let out = String::from_utf8(out).unwrap();
+    assert_eq!(exit, Exit::Terminated, "{out}");
+    assert!(!out.contains("keyring refreshed"), "{out}");
 }

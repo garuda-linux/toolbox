@@ -4,7 +4,12 @@ use std::io::Write as _;
 use std::os::fd::{AsFd as _, OwnedFd};
 use std::sync::mpsc;
 
-use super::{Ahead, LINE_BYTES, Typed, Waiting, read_line_from, read_secret, typed_ahead};
+use toolbox_cli::confirm::{Interrupted, Signal};
+
+use super::{
+    Ahead, LINE_BYTES, Typed, Waiting, answered, read_line_from, read_secret, secret_answer,
+    typed_ahead,
+};
 
 /// Interrupted once by a signal, then the line.
 struct Signalled<'bytes> {
@@ -138,4 +143,35 @@ fn a_hung_up_input_ends_the_wait_for_a_secret() {
         .unwrap();
 
     assert_eq!(got.recv_timeout(Duration::from_secs(5)), Ok(Typed::Closed));
+}
+
+/// The question waits for a whole line, and a counted signal ends the wait.
+#[test]
+fn the_question_waits_for_a_line_until_a_signal_comes() {
+    let (reader, mut writer) = std::io::pipe().unwrap();
+
+    assert!(!answered(reader.as_fd(), &|| Some(Signal::Terminate)));
+
+    writer.write_all(b"y\n").unwrap();
+    assert!(answered(reader.as_fd(), &|| None));
+}
+
+#[test]
+fn a_signal_at_the_secret_names_its_exit_and_drops_what_was_typed() {
+    let line = || Typed::Line("hunter2".to_owned());
+
+    assert_eq!(
+        secret_answer(line(), Some(Signal::Terminate)),
+        Err(Interrupted(Signal::Terminate))
+    );
+    assert_eq!(
+        secret_answer(Typed::Closed, Some(Signal::HangUp)),
+        Err(Interrupted(Signal::HangUp))
+    );
+    assert_eq!(
+        secret_answer(Typed::Cancelled, None),
+        Err(Interrupted(Signal::Interrupt))
+    );
+    assert_eq!(secret_answer(line(), None), Ok(Some("hunter2".to_owned())));
+    assert_eq!(secret_answer(Typed::Closed, None), Ok(None));
 }

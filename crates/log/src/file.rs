@@ -2,7 +2,9 @@
 //!
 //! One `FileLogger` owns its file: every write takes the sink lock, and
 //! rotation runs under that same lock, so no second writer can interleave
-//! a rename with a line.
+//! a rename with a line. The window and a command line may append to the
+//! same path, so the file's own size decides a rotation, and a logger whose
+//! file another process rotated away opens the new one.
 
 use core::sync::atomic::{AtomicBool, Ordering};
 use core::time::Duration;
@@ -59,7 +61,23 @@ struct Output {
 
 struct Sink {
     file: File,
-    size: u64,
+}
+
+impl Sink {
+    fn is_full(&self) -> bool {
+        self.file
+            .metadata()
+            .is_ok_and(|meta| meta.len() >= MAX_SIZE)
+    }
+
+    fn is_at(&self, path: &Path) -> bool {
+        use std::os::unix::fs::MetadataExt as _;
+
+        match (self.file.metadata(), fs::symlink_metadata(path)) {
+            (Ok(open), Ok(named)) => open.dev() == named.dev() && open.ino() == named.ino(),
+            _ => false,
+        }
+    }
 }
 
 /// A full disk fails every line, so only the first failure of a streak
@@ -150,7 +168,11 @@ impl FileLogger {
 
         let output = &mut state.output;
 
-        match output.sink.as_ref().map(|sink| sink.size >= MAX_SIZE) {
+        if output.sink.as_ref().is_some_and(|sink| !sink.is_at(path)) {
+            output.reopen(path);
+        }
+
+        match output.sink.as_ref().map(Sink::is_full) {
             Some(true) => {
                 output.sink = None;
 
@@ -216,12 +238,7 @@ impl Output {
         };
 
         match sink.file.write_all(line.as_bytes()) {
-            Ok(()) => {
-                sink.size = sink
-                    .size
-                    .saturating_add(u64::try_from(line.len()).unwrap_or(u64::MAX));
-                self.streak.recovered();
-            }
+            Ok(()) => self.streak.recovered(),
             Err(error) => {
                 if self.streak.failed() {
                     report(&format!("cannot write the log: {error}"));
@@ -232,10 +249,7 @@ impl Output {
 }
 
 fn open_sink(path: &Path) -> io::Result<Sink> {
-    let file = open_append(path)?;
-    let size = file.metadata().map_or(0, |meta| meta.len());
-
-    Ok(Sink { file, size })
+    open_append(path).map(|file| Sink { file })
 }
 
 /// Opens `path` to add to it, for its owner alone, creating it and its

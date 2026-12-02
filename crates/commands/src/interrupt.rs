@@ -3,6 +3,7 @@
 //! the second stops it now. The command line waits for the helper either
 //! way, so a step's cleanup is never cut off. SIGTERM and SIGHUP count as
 //! Ctrl+C does, so a closed terminal or a `kill` stops a change as cleanly.
+//! A question before a change stops on a counted signal too.
 
 #[cfg(test)]
 mod tests;
@@ -16,14 +17,12 @@ use strum::VariantArray as _;
 use tokio::runtime::Handle;
 use tokio::signal::unix::{SignalKind, signal};
 use toolbox_cli::Exit;
+pub use toolbox_cli::confirm::Signal;
+use toolbox_cli::confirm::{Prompt, consent};
 use toolbox_services::apply::ApplyCommand;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, strum::VariantArray)]
-pub enum Signal {
-    Interrupt,
-    Terminate,
-    HangUp,
-}
+/// The presses of this process, once [`listen`] took the signals over.
+static PRESSES: OnceLock<Arc<Presses>> = OnceLock::new();
 
 #[derive(Debug)]
 pub struct Presses {
@@ -41,26 +40,6 @@ pub struct Stopper {
     presses: Arc<Presses>,
     start: u8,
     seen: u8,
-}
-
-impl Signal {
-    /// The code a shell reports for a command this signal ended: 128 and
-    /// the signal's number.
-    pub const fn exit(self) -> Exit {
-        match self {
-            Self::Interrupt => Exit::Interrupted,
-            Self::Terminate => Exit::Terminated,
-            Self::HangUp => Exit::HungUp,
-        }
-    }
-
-    const fn kind(self) -> SignalKind {
-        match self {
-            Self::Interrupt => SignalKind::interrupt(),
-            Self::Terminate => SignalKind::terminate(),
-            Self::HangUp => SignalKind::hangup(),
-        }
-    }
 }
 
 impl Default for Presses {
@@ -133,12 +112,21 @@ impl Stopper {
     }
 
     pub fn exit(&self) -> Exit {
-        if self.presses.count() == self.start {
-            Exit::Declined
-        } else {
-            self.presses.first().exit()
-        }
+        self.signalled().map_or(Exit::Declined, Signal::exit)
     }
+
+    /// The first signal, once one came since the start of the run.
+    pub fn signalled(&self) -> Option<Signal> {
+        (self.presses.count() != self.start).then(|| self.presses.first())
+    }
+}
+
+/// The first signal [`listen`] counted in this process, if one came.
+pub fn heard() -> Option<Signal> {
+    PRESSES
+        .get()
+        .filter(|presses| presses.count() > 0)
+        .map(|presses| presses.first())
 }
 
 pub const fn command(press: u8) -> Option<ApplyCommand> {
@@ -159,10 +147,8 @@ pub const fn note(press: u8) -> Option<&'static str> {
 
 /// The presses of this process. The first call takes Ctrl+C, SIGTERM and
 /// SIGHUP over for good: their default would end the command line in the
-/// middle of a change.
+/// middle of a change, or before a question's cleanup ran.
 pub fn listen(runtime: &Handle) -> Arc<Presses> {
-    static PRESSES: OnceLock<Arc<Presses>> = OnceLock::new();
-
     let presses = PRESSES.get_or_init(|| {
         let presses = Arc::new(Presses::default());
 
@@ -170,7 +156,7 @@ pub fn listen(runtime: &Handle) -> Arc<Presses> {
         // question is already caught.
         let _runtime = runtime.enter();
         for &kind in Signal::VARIANTS {
-            match signal(kind.kind()) {
+            match signal(signal_kind(kind)) {
                 Ok(mut signals) => {
                     let counted = Arc::clone(&presses);
                     drop(runtime.spawn(async move {
@@ -187,4 +173,28 @@ pub fn listen(runtime: &Handle) -> Arc<Presses> {
     });
 
     Arc::clone(presses)
+}
+
+const fn signal_kind(signal: Signal) -> SignalKind {
+    match signal {
+        Signal::Interrupt => SignalKind::interrupt(),
+        Signal::Terminate => SignalKind::terminate(),
+        Signal::HangUp => SignalKind::hangup(),
+    }
+}
+
+/// [`consent`] with the signals counted from before the question, so one
+/// at it ends the command with the signal's code, as in a change.
+pub fn asked(
+    prompt: &mut dyn Prompt,
+    yes: bool,
+    typed: Option<&str>,
+    runtime: &Handle,
+) -> Option<Exit> {
+    let stopper = Stopper::new(listen(runtime));
+    let consent = consent(prompt, yes, typed);
+    stopper
+        .signalled()
+        .map(Signal::exit)
+        .or_else(|| consent.exit())
 }

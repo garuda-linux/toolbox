@@ -17,7 +17,6 @@ use tokio::runtime::Runtime;
 use toolbox_aur::{AurSource, Cache};
 use toolbox_cli::Exit;
 use toolbox_cli::args::{QueueAdd, QueueCommand, Read};
-use toolbox_cli::confirm::consent;
 use toolbox_cli::output::json;
 use toolbox_config::Paths;
 use toolbox_core::features::Unchecked;
@@ -33,6 +32,7 @@ use super::change::Refused;
 use super::out::{warn, write_listing};
 use super::terminal::Terminal;
 use super::{apply, catalogs, packages, root, snapshot, spinner};
+use crate::interrupt::asked;
 use crate::out::Out;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -91,15 +91,11 @@ pub fn command(command: QueueCommand, runtime: &Runtime, out: &mut Out<'_>) -> E
             }
         }
         QueueCommand::Clear(args) => {
-            if let Some(exit) = consent(
-                &mut Terminal {
-                    color: out.settings().color,
-                },
-                args.yes,
-                None,
-            )
-            .exit()
-            {
+            let mut terminal = Terminal {
+                color: out.settings().color,
+            };
+
+            if let Some(exit) = asked(&mut terminal, args.yes, None, runtime.handle()) {
                 return exit;
             }
 
@@ -250,16 +246,14 @@ fn add(args: &QueueAdd, context: &Context<'_>, out: &mut Out<'_>) -> Exit {
         }
     };
 
-    if let Some(exit) = change.typed().and_then(|name| {
-        consent(
-            &mut Terminal {
-                color: out.settings().color,
-            },
-            false,
-            Some(&name),
-        )
-        .exit()
-    }) {
+    let mut terminal = Terminal {
+        color: out.settings().color,
+    };
+
+    if let Some(exit) = change
+        .typed()
+        .and_then(|name| asked(&mut terminal, false, Some(&name), runtime.handle()))
+    {
         return exit;
     }
 

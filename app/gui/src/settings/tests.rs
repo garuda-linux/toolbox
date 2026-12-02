@@ -3,9 +3,11 @@ use std::path::Path;
 use std::time::Instant;
 
 use toolbox_config::{Autostart, RefreshInterval, SettingChange, Settings};
+use toolbox_gui_kit::toasts::{ToastTexts, Toasts};
 
 use super::{FileStore, SettingsStore as _};
 use crate::testing::PATIENCE;
+use crate::window_state::{self, WindowState};
 
 const FORTY_FIVE: SettingChange = SettingChange::Refresh(RefreshInterval::Minutes(45));
 
@@ -25,7 +27,11 @@ fn eventually(done: impl Fn() -> bool) -> bool {
 fn store(dir: &Path) -> (FileStore, Autostart) {
     let autostart = Autostart::new(dir.join("autostart"), dir.join("autostart.desktop"));
     (
-        FileStore::new(dir.join("settings.toml"), autostart.clone()),
+        FileStore::new(
+            dir.join("settings.toml"),
+            Some(dir.join("state.json")),
+            autostart.clone(),
+        ),
         autostart,
     )
 }
@@ -90,4 +96,99 @@ fn a_change_keeps_a_key_the_command_line_wrote_meanwhile() {
     let saved = Settings::load(&path).settings;
     assert_eq!(saved.status.refresh, RefreshInterval::Minutes(45));
     assert!(saved.packages.show_aur);
+}
+
+#[test]
+fn the_note_of_an_unsaved_setting_names_the_cause() {
+    let texts = notes_of(
+        |blocker| (blocker.join("settings.toml"), None),
+        |store| {
+            store.save(FORTY_FIVE);
+        },
+    );
+
+    assert!(
+        texts.len() == 1 && texts[0].contains("file/settings.toml"),
+        "{texts:?}"
+    );
+}
+
+#[test]
+fn a_state_that_cannot_be_kept_is_told_once() {
+    let texts = notes_of(
+        |blocker| {
+            (
+                blocker.with_file_name("settings.toml"),
+                Some(blocker.join("state.json")),
+            )
+        },
+        |store| {
+            store.keep_state(WindowState::default());
+            store.keep_state(WindowState::default());
+        },
+    );
+
+    assert!(
+        texts.len() == 1 && texts[0].contains("file/state.json"),
+        "{texts:?}"
+    );
+}
+
+/// The notes a store raises when its files sit below a plain file, which
+/// no folder can be made in.
+fn notes_of(
+    paths: impl FnOnce(&Path) -> (std::path::PathBuf, Option<std::path::PathBuf>),
+    work: impl FnOnce(&FileStore),
+) -> Vec<String> {
+    let dir = tempfile::tempdir().unwrap();
+    let blocker = dir.path().join("file");
+    std::fs::write(&blocker, "").unwrap();
+
+    let mut harness = toolbox_gui_kit::testing::harness(600.0, 300.0).build_ui_state(
+        |ui, toasts: &mut Toasts| {
+            toasts.show(ui.ctx(), ui.max_rect(), ToastTexts { name: "Note" });
+        },
+        Toasts::default(),
+    );
+
+    let autostart = Autostart::new(dir.path().join("autostart"), dir.path().join("a.desktop"));
+    let (path, state) = paths(&blocker);
+    let store = FileStore::with_window(path, state, autostart, harness.ctx.clone());
+
+    work(&store);
+    drop(store);
+    harness.step();
+
+    harness
+        .state()
+        .texts()
+        .iter()
+        .map(ToString::to_string)
+        .collect()
+}
+
+/// The window's state is replaced whole, so a crash leaves the old file
+/// or the new one, and no temporary file stays behind.
+#[test]
+fn the_state_is_written_whole_and_leaves_no_temporary_file() {
+    let dir = tempfile::tempdir().unwrap();
+    let (store, _) = store(dir.path());
+    let state = WindowState {
+        console_open: true,
+        ..WindowState::default()
+    };
+
+    store.keep_state(state.clone());
+    drop(store);
+
+    let names: Vec<_> = std::fs::read_dir(dir.path())
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name())
+        .collect();
+
+    assert_eq!(names, ["state.json"]);
+    assert_eq!(
+        window_state::read(&dir.path().join("state.json")),
+        Some(state)
+    );
 }

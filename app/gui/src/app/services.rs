@@ -275,9 +275,11 @@ impl App {
         self.ask_orders(ctx);
 
         // The writer logged why, the toast says that a restart loses it.
-        if self.queue.not_kept().is_some() {
-            self.toasts
-                .add(ToastKind::Error, i18n::text(ctx, "toast-queue-not-saved"));
+        if let Some(not_kept) = self.queue.not_kept() {
+            let cause = not_kept.to_string();
+            let cause = [("cause", i18n::Arg::from(&cause))];
+            let text = i18n::text_with(ctx, "toast-queue-not-saved", &cause);
+            self.toasts.add(ToastKind::Error, text);
         }
     }
 

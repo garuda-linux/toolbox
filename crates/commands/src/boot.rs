@@ -65,8 +65,7 @@ pub struct ModuleRow {
     #[serde(rename = "id")]
     pub module: DkmsModuleName,
     pub version: DkmsVersion,
-    /// An empty string in JSON for a module built for no kernel.
-    #[serde(serialize_with = "empty_without")]
+    /// `null` in JSON for a module built for no kernel.
     pub kernel: Option<KernelRelease>,
     pub state: DkmsState,
 }
@@ -297,17 +296,6 @@ fn module_rows(entries: &[DkmsEntry]) -> Vec<ModuleRow> {
             state: entry.state,
         })
         .collect()
-}
-
-#[expect(
-    clippy::ref_option,
-    reason = "serde's `serialize_with` passes the field by reference"
-)]
-fn empty_without<S>(kernel: &Option<KernelRelease>, serializer: S) -> Result<S::Ok, S::Error>
-where
-    S: serde::Serializer,
-{
-    serializer.serialize_str(kernel.as_ref().map_or("", KernelRelease::as_str))
 }
 
 fn boot_edit(change: Edit, snapshot: &Snapshot) -> Result<Plan, Refused> {

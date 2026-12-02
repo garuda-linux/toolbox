@@ -22,9 +22,9 @@ pub enum RequestError {
         "the request is malformed: {}",
         Shown::up_to(&.0.to_string(), MALFORMED_CHARACTERS)
     )]
-    Decode(#[source] Arc<DecodeError>),
+    Decode(Arc<DecodeError>),
     #[error("the request could not be read: {0}")]
-    Read(#[source] Arc<io::Error>),
+    Read(Arc<io::Error>),
     #[error("no request on stdin")]
     Empty,
     #[error("protocol version {got} does not match the helper's {expected}")]

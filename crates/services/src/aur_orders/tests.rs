@@ -373,3 +373,10 @@ fn every_reason_and_route_text_is_in_both_languages() {
         assert_ne!(old_path, "aur-old-path", "no old path text in {language}");
     }
 }
+
+/// Two reads at one instant, as a clock set back can give, still get
+/// runs of their own.
+#[test]
+fn two_runs_at_one_instant_differ() {
+    assert_ne!(super::run_at(1_700_000_000), super::run_at(1_700_000_000));
+}

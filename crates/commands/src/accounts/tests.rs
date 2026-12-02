@@ -2,7 +2,7 @@ use toolbox_cli::Exit;
 use toolbox_cli::args::{
     AddUser, Confirm, EditUser, GroupArgs, PasswordSource, RemoveUser, UserArgs,
 };
-use toolbox_cli::confirm::{Interrupted, Prompt};
+use toolbox_cli::confirm::{Interrupted, Prompt, Signal};
 use toolbox_core::domains::{Accounts, AvailableShells, CurrentUser, Group, User};
 use toolbox_core::{Snapshot, Toggle};
 use toolbox_plan::{GroupName, HomeDirectory, PlannedAction, RootAction, ShellPath, UserName};
@@ -18,10 +18,10 @@ struct Answers {
     stdin: Option<&'static str>,
 }
 
-/// Ctrl+C at the password question.
-struct CtrlC;
+/// A signal at the password question.
+struct Stopped(Signal);
 
-impl Prompt for CtrlC {
+impl Prompt for Stopped {
     fn is_terminal(&self) -> bool {
         true
     }
@@ -31,7 +31,7 @@ impl Prompt for CtrlC {
     }
 
     fn secret(&mut self, _question: &str) -> Result<Option<String>, Interrupted> {
-        Err(Interrupted)
+        Err(Interrupted(self.0))
     }
 }
 
@@ -165,12 +165,18 @@ fn a_closed_second_password_question_says_it_was_not_repeated() {
 }
 
 #[test]
-fn ctrl_c_at_the_password_question_ends_with_the_interrupt_and_says_nothing() {
-    let refused = add(&add_args("grace"), &snapshot(), &mut CtrlC).unwrap_err();
+fn a_signal_at_the_password_question_ends_with_its_exit_and_says_nothing() {
+    for (signal, exit) in [
+        (Signal::Interrupt, Exit::Interrupted),
+        (Signal::Terminate, Exit::Terminated),
+        (Signal::HangUp, Exit::HungUp),
+    ] {
+        let refused = add(&add_args("grace"), &snapshot(), &mut Stopped(signal)).unwrap_err();
 
-    assert_eq!(refused, Refused::Interrupted);
-    assert_eq!(refused.exit(), Exit::Interrupted);
-    assert_eq!(refused.message(), "");
+        assert_eq!(refused, Refused::Interrupted(signal));
+        assert_eq!(refused.exit(), exit);
+        assert_eq!(refused.message(), "");
+    }
 }
 
 #[test]

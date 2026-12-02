@@ -54,6 +54,7 @@ mod toggle_pages;
 pub mod units;
 pub mod users;
 pub mod waking;
+pub mod window_state;
 pub mod zoom;
 
 pub use app::{App, FIXED_VERSION, PreferencesSetup, Setup};

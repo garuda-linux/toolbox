@@ -23,9 +23,9 @@ drivers and pages. `packages install` completes the packages the
 repositories offer, `packages remove` and `packages show` the installed
 ones. With `--aur`, `packages install` and `packages show` complete the
 AUR's packages from the copy of its package list that `packages search
---aur` keeps. A `Tab` does not refresh that copy. Without a copy the first
-`Tab` downloads it, about 14 MB, and gives up after two minutes. A failed
-download is not tried again for a day, as with `packages search --aur`.
+--aur` keeps. A `Tab` neither downloads nor refreshes that copy: without
+one it offers no AUR names until `packages search --aur` or the window
+fetched it.
 Language packs, guide pages, the Setup Assistant's choices and the kernel
 parameters of `boot param remove` complete as well.
 Completion never asks for a password and offers nothing for a part it
@@ -253,7 +253,9 @@ exit code 130. After `queue apply`, what did not run stays in the queue.
 Under `--json` the note is a `warning` line.
 
 While `queue apply` runs, a window that opens does not load the queue, and
-its Apply waits until the run is done. Once the run ends, the window loads
+its Apply waits until the run is done. A command that edits the queue
+meanwhile, such as `queue add` or a second `queue apply`, waits too and
+prints `waiting for the queue, a queue apply runs` on standard error. Once the run ends, the window loads
 what is left in the queue by itself, together with the changes you queued
 in the window meanwhile. See
 [The queued changes are not shown](troubleshooting.md#the-queued-changes-are-not-shown).
@@ -273,6 +275,10 @@ a build needs the window or a polkit agent. Apply it there.
 `Ctrl+c`. The first lets the running step end, a second stops it. The
 command then ends with 143 for `SIGTERM` or 129 for `SIGHUP`, which is 128
 plus the number of the first signal that came, as a shell reports it.
+A signal at `Continue? [y/N]`, at a name to type, at a password or passphrase
+question, or while the editor of `configs edit` is open ends the command with
+the same codes before anything changes. The terminal's echo comes back and the
+private copy of the edited file is removed.
 
 ### Services
 
@@ -685,7 +691,7 @@ renames a field raises it. The field names follow one pattern:
   Repair, a change in the queue or a check of `doctor`, such as `polkit-agent`.
 - `name` is the English display name of a row that has one besides its id, such
   as a switch, a locale, a page, a configuration file, an account (its full
-  name, empty when it has none) or a check of `doctor`.
+  name, `null` when it has none) or a check of `doctor`.
 - `state` names a row's current condition in one word, such as `installed` for a
   DKMS module (dkms's own words). A fact of `status` has a `state` too, which
   tells whether it could be read: `ok` with its `value`, `unavailable` when this
@@ -696,6 +702,8 @@ renames a field raises it. The field names follow one pattern:
   read), `active` and `sub_state` for services (systemd's own words, such as
   `active` and `running`) and `result` for the checks of `doctor` (`ok`,
   `problem`, `optional` or `unknown`).
+- A field without a value is `null`, such as `background` and `theme` of
+  `boot show` without them, or `kernel` of a DKMS module built for no kernel.
 
 For example, `status --json`:
 

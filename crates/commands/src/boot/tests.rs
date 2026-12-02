@@ -105,7 +105,7 @@ fn a_module_row_as_json_keeps_its_module_as_a_string() {
 }
 
 #[test]
-fn a_module_built_for_no_kernel_has_an_empty_kernel_in_json() {
+fn a_module_built_for_no_kernel_has_a_null_kernel_in_json() {
     use super::ModuleRow;
 
     let row = serde_json::to_value(ModuleRow {
@@ -116,7 +116,7 @@ fn a_module_built_for_no_kernel_has_an_empty_kernel_in_json() {
     })
     .unwrap();
 
-    assert_eq!(row["kernel"], "");
+    assert_eq!(row["kernel"], serde_json::Value::Null);
     assert_eq!(row["state"], "added");
 }
 
@@ -234,7 +234,7 @@ fn a_refused_boot_change_under_json_is_one_error_line() {
 }
 
 /// Default, background and theme are one string each, and an unset picture
-/// is the empty string.
+/// is null, as every unset field of the JSON.
 #[test]
 fn a_boot_view_as_json_keeps_its_strings() {
     let view = BootView {
@@ -250,6 +250,6 @@ fn a_boot_view_as_json_keeps_its_strings() {
 
     assert_eq!(
         serde_json::to_string(&view).unwrap(),
-        r#"{"default":"0","remember":false,"timeout":5,"parameters":null,"submenus":true,"os_prober":false,"background":"","theme":"/usr/share/a b/theme.txt"}"#
+        r#"{"default":"0","remember":false,"timeout":5,"parameters":null,"submenus":true,"os_prober":false,"background":null,"theme":"/usr/share/a b/theme.txt"}"#
     );
 }

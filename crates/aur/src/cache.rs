@@ -50,6 +50,11 @@ impl Cache {
         self.copy.modified()
     }
 
+    /// The copy on disk, never downloaded. `None` without a readable one.
+    pub fn on_disk(&self) -> Option<AurIndex> {
+        self.copy.on_disk().map(index)
+    }
+
     fn fetch(&self, sent: &Validators, now: i64) -> Result<Fetched<AurIndex>, DownloadError> {
         match self
             .transport

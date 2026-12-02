@@ -29,7 +29,7 @@ impl Failed {
                 Refused::NothingToDo(message) => {
                     writeln!(out, "{message}");
                 }
-                Refused::Interrupted => {}
+                Refused::Interrupted(_) => {}
             },
             Self::Unpicked(unpicked) => match unpicked.message().split_once('\n') {
                 Some((error, hint)) => say(out, error, hint),

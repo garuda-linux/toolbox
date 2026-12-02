@@ -254,7 +254,10 @@ under a neutral scrim.
 
 A function that can fail returns its own error type, derived with
 `thiserror`, the helper's crates included. A wrapped error stays its
-`#[source]`, behind an `Arc` where the type must stay `Clone`. A probe
+`#[source]`, behind an `Arc` where the type must stay `Clone`, unless
+the message already holds its text: then it is no source, so a report
+that walks the causes does not print it twice. A field named `source`
+is a source to `thiserror`, so such a field is named `error`. A probe
 fails with a typed `ProbeError` variant per cause, never free text. A fake
 fails with `ProbeError::fake` (feature `testing`). `Result<_, String>`
 only in `toolbox-xtask`, `toolbox-lint` and clap value parsers (`crates/cli/src/args*`,
@@ -366,6 +369,17 @@ only in a development build, debug or `selftest`
 (`toolbox_services::catalogs::DEVELOPMENT`). Without the catalog variable
 such a build reads `data/catalog` of the source tree. A release reads
 only `/usr/share/garuda-toolbox/catalog` and never the source tree.
+
+### The window's state
+
+- `$XDG_STATE_HOME/garuda-toolbox/state.json` holds `WindowState`
+  (`app/gui/src/window_state.rs`): page, sidebar, Console, theme, motion,
+  recent pages, the Setup Assistant's end and zoom. eframe writes `app.ron`
+  in place, so it keeps only the window's size and egui's memory.
+- `App::save` and `on_exit` send a changed state to `FileStore`'s thread,
+  which writes it atomically, and drop the old key from `app.ron`. A start
+  without `state.json` takes that old key once. A broken file gives the
+  defaults and a log line. Without a state folder there is no file.
 
 ### The saved queue
 

@@ -88,8 +88,9 @@ automatically**, **Time between checks**, **Services page opens on**, **Show AUR
 packages**, **Copy reports to the clipboard** and **Log file detail** live in
 `~/.config/garuda-toolbox/settings.toml`, which `garuda-toolbox settings` also
 changes. A running window takes such a change at its next start. **Theme** and
-**Reduced motion** are kept with the window's own state in
-`~/.local/share/garuda-toolbox/app.ron`, together with the window's size.
+**Reduced motion** are kept with the window's own state (the open page, the
+sidebar, the Console, the zoom) in `~/.local/state/garuda-toolbox/state.json`.
+The window's size stays in `~/.local/share/garuda-toolbox/app.ron`.
 
 When a setting cannot be written, a note says **A setting could not be
 saved.** and the log file says why.

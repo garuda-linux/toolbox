@@ -89,3 +89,24 @@ fn a_new_account_s_existing_home_is_no_reason_to_refuse() {
         Outcome::Succeeded
     );
 }
+
+/// `srv/shared` is a link into a folder everyone may write. The folders
+/// the link leads through count as much as the ones on its own path.
+#[test]
+fn a_shared_folder_behind_a_link_refuses_the_move() {
+    let dir = tempfile::tempdir().unwrap();
+    let elsewhere = dir.path().join("elsewhere");
+
+    fs::create_dir_all(elsewhere.join("shared/people")).unwrap();
+    fs::set_permissions(&elsewhere, fs::Permissions::from_mode(0o1777)).unwrap();
+    fs::create_dir_all(dir.path().join("srv")).unwrap();
+    std::os::unix::fs::symlink(elsewhere.join("shared"), dir.path().join("srv/shared")).unwrap();
+
+    let (outcome, text) = run(
+        dir.path(),
+        &Builtin::RequireFreeHome(UserName::new("ada").unwrap(), home()),
+    );
+
+    assert_failed(outcome);
+    assert!(text.contains("writable for everyone"), "{text}");
+}

@@ -81,7 +81,7 @@ where
     serializer.serialize_str(checked_text(value))
 }
 
-/// [`serialize_text`] of a value that may be unset, which is written as `""`.
+/// [`serialize_text`] of a value that may be unset, which is written as `null`.
 ///
 /// # Errors
 ///
@@ -94,5 +94,8 @@ where
     T: AsRef<str>,
     S: serde::Serializer,
 {
-    serializer.serialize_str(value.as_ref().map_or("", checked_text))
+    match value {
+        Some(value) => serializer.serialize_some(checked_text(value)),
+        None => serializer.serialize_none(),
+    }
 }

@@ -383,3 +383,18 @@ fn the_desktop_blur_is_off_unless_the_file_turns_it_on() {
             .blur_desktop
     );
 }
+
+#[test]
+fn settings_that_cannot_be_encoded_are_printed_once_and_are_no_source() {
+    use core::error::Error as _;
+
+    let cause = toml::to_string(&1_u8).unwrap_err();
+    let words = cause.to_string();
+    let error = super::SettingsError::from(cause);
+
+    assert_eq!(
+        error.to_string(),
+        format!("cannot encode the settings: {words}")
+    );
+    assert!(error.source().is_none());
+}

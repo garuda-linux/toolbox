@@ -116,3 +116,27 @@ fn a_folder_that_is_a_file_fails_the_edit_with_its_error() {
         "{problem:?}"
     );
 }
+
+/// `queue apply` behind another command's lock says why it waits, as an
+/// edit does, instead of looking hung.
+#[test]
+fn a_hold_behind_another_lock_says_it_waits() {
+    use rustix::fs::{FlockOperation, flock};
+
+    let folder = TempDir::new().unwrap();
+    let path = folder.path().join("changes.json");
+    let held = std::fs::File::create(folder.path().join("changes.json.lock")).unwrap();
+    flock(&held, FlockOperation::LockExclusive).unwrap();
+
+    let (noted, note) = crossbeam_channel::bounded(1);
+    let waiting = std::thread::Builder::new()
+        .name("queue apply".to_owned())
+        .spawn(move || file(path).hold_noting(|| noted.send(()).unwrap()))
+        .unwrap();
+
+    note.recv().unwrap();
+    assert!(!waiting.is_finished(), "the hold did not wait for the lock");
+
+    drop(held);
+    waiting.join().unwrap().unwrap();
+}

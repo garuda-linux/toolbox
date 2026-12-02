@@ -1,5 +1,8 @@
 use super::{InvalidPathShape, PathShape, check_parts};
-use crate::{ConfigFilePath, EditCopy, HomePath, InvalidConfigFilePath, ShellPath};
+use crate::{
+    ConfigFilePath, EditCopy, HomePath, InvalidConfigFileName, InvalidConfigFilePath,
+    InvalidEditCopy, InvalidHomePath, InvalidShellPath, ShellPath,
+};
 
 const SHAPE: PathShape = PathShape::new(16).refusing(|character| character == ':');
 
@@ -58,4 +61,25 @@ fn every_path_refuses_a_part_longer_than_a_file_name() {
     ShellPath::new(format!("/usr/{long}")).unwrap_err();
     EditCopy::new(format!("/run/user/1000/garuda-toolbox/edit/{long}")).unwrap_err();
     HomePath::new(format!(".config/{}", "a".repeat(255))).unwrap();
+}
+
+/// The wrappers already print the shape's words, so a report that walks
+/// the causes must not find it again.
+#[test]
+fn a_wrapped_shape_is_printed_once_and_is_no_source() {
+    use core::error::Error;
+
+    let shape = || InvalidPathShape::InvalidCharacter(':');
+    let wrapped: [Box<dyn Error>; 5] = [
+        Box::new(InvalidConfigFilePath::from(shape())),
+        Box::new(InvalidConfigFileName::from(shape())),
+        Box::new(InvalidEditCopy::from(shape())),
+        Box::new(InvalidShellPath::from(shape())),
+        Box::new(InvalidHomePath::from(shape())),
+    ];
+
+    for error in wrapped {
+        assert!(error.to_string().ends_with("contains `:`"), "{error}");
+        assert!(error.source().is_none(), "{error}");
+    }
 }
