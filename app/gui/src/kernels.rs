@@ -11,28 +11,28 @@ use toolbox_core::features::kernels::{
 use toolbox_core::{ChangeSet, Snapshot};
 use toolbox_gui_kit::Loadable;
 use toolbox_plan::{PackageName, Toggle};
-use toolbox_services::dkms::{Dkms, DkmsFailure};
+use toolbox_services::dkms::{Dkms, DkmsError};
 
 use crate::command::{AppCommand, KernelCommand, KernelEdit};
 use crate::page::PageId;
-use crate::page_service::{Handled, PageService, dismissed};
+use crate::page_service::{Handled, PageService, PlanEnd, dismissed};
 use crate::reader::{ReadError, ReaderHandle, Watched};
 use crate::refused::{Refused, queue, queue_or_keep};
 
 pub type KernelRefusal = Refused<core_kernels::Refusal, PackageName>;
 
 /// What dkms said last. It is slow, so it is no part of the snapshot.
-pub type DkmsReading = Loadable<Dkms, ReadError<DkmsFailure>>;
+pub type DkmsReading = Loadable<Dkms, ReadError<DkmsError>>;
 
 #[derive(Debug, Default)]
 pub struct Kernels {
     refusal: Option<KernelRefusal>,
     /// `dkms status` runs on a blocking thread, at start and after plans.
-    dkms: Watched<Dkms, DkmsFailure>,
+    dkms: Watched<Dkms, DkmsError>,
 }
 
 impl Kernels {
-    pub fn new(dkms: Option<ReaderHandle<Dkms, DkmsFailure>>) -> Self {
+    pub fn new(dkms: Option<ReaderHandle<Dkms, DkmsError>>) -> Self {
         Self {
             refusal: None,
             dkms: Watched::new(dkms),
@@ -96,7 +96,7 @@ impl PageService for Kernels {
     }
 
     /// A plan may have installed a kernel or built a module.
-    fn plan_finished(&mut self, _succeeded: bool) -> Vec<AppCommand> {
+    fn plan_finished(&mut self, _end: PlanEnd) -> Vec<AppCommand> {
         self.dkms.refresh();
         Vec::new()
     }
@@ -108,7 +108,7 @@ impl PageService for Kernels {
         snapshot: &Snapshot,
     ) -> Handled {
         let AppCommand::Kernel(command) = command else {
-            return Handled::default();
+            return Handled::Passed;
         };
 
         let edit = match command {

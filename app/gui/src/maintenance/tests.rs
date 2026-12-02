@@ -11,14 +11,14 @@ use toolbox_core::features::maintenance::Tool;
 use toolbox_core::features::maintenance::page::{PageTool, ToolRow, tools};
 use toolbox_core::{ChangeSet, Snapshot};
 use toolbox_plan::{EntryId, Mirrorlist, PackageName, Plan, PlannedAction, RootAction, Toggle};
-use toolbox_system::mirrors::{MirrorRanking, RankProblem};
+use toolbox_system::mirrors::{MirrorRanking, RankError};
 
 use super::{Maintenance, MaintenanceProblem, MaintenanceSetup};
 use crate::catalogs::Catalogs;
 use crate::command::{AppCommand, MaintenanceCommand};
-use crate::launch::Launcher;
+use crate::launch::ProgramStarter;
 use crate::page::PageId;
-use crate::page_service::{Answer, Handled, PageService as _};
+use crate::page_service::{Answer, Handled, PageService as _, PlanEnd};
 use crate::testing::poll;
 
 const MIRRORS: &str = "Server = https://cdn-mirror.chaotic.cx/$repo/$arch\n";
@@ -30,23 +30,23 @@ struct Recorder {
 }
 
 /// Answers every ranking the same.
-struct Ranking(Result<&'static str, RankProblem>);
+struct Ranking(Result<&'static str, RankError>);
 
-impl Launcher for Recorder {
+impl ProgramStarter for Recorder {
     fn start(&self, program: &Path, _args: &[&str]) {
         self.started.lock().push(program.to_owned());
     }
 }
 
 impl MirrorRanking for Ranking {
-    fn rank(&self, _cancel: &Arc<AtomicBool>) -> Result<Mirrorlist, RankProblem> {
+    fn rank(&self, _cancel: &Arc<AtomicBool>) -> Result<Mirrorlist, RankError> {
         self.0.clone().map(|text| Mirrorlist::new(text).unwrap())
     }
 }
 
 fn maintenance(
     runtime: &Runtime,
-    ranking: Result<&'static str, RankProblem>,
+    ranking: Result<&'static str, RankError>,
     home: &Path,
     skel_root: &Path,
 ) -> Maintenance {
@@ -95,7 +95,7 @@ fn settle(maintenance: &mut Maintenance) -> Option<Plan> {
 }
 
 /// The recorder as the launcher the page holds.
-fn as_launcher(launcher: &Arc<Recorder>) -> Arc<dyn Launcher> {
+fn as_launcher(launcher: &Arc<Recorder>) -> Arc<dyn ProgramStarter> {
     let shared: Arc<Recorder> = Arc::clone(launcher);
     shared
 }
@@ -147,7 +147,7 @@ fn a_missing_tool_is_installed_and_opens_once_the_install_ends_well() {
     assert!(launcher.started.lock().is_empty());
 
     maintenance.plan_started();
-    maintenance.finish_plan(true, |_| true, Some(as_launcher(&launcher)));
+    maintenance.finish_plan(PlanEnd::Succeeded, |_| true, Some(as_launcher(&launcher)));
     landed(&mut maintenance);
 
     assert_eq!(
@@ -169,7 +169,7 @@ fn a_refused_or_failed_install_opens_nothing() {
     );
     maintenance.plan_refused();
     maintenance.plan_started();
-    maintenance.finish_plan(true, |_| true, Some(as_launcher(&launcher)));
+    maintenance.finish_plan(PlanEnd::Succeeded, |_| true, Some(as_launcher(&launcher)));
     landed(&mut maintenance);
 
     maintenance.open_tool(
@@ -178,7 +178,7 @@ fn a_refused_or_failed_install_opens_nothing() {
         Some(&*launcher),
     );
     maintenance.plan_started();
-    maintenance.finish_plan(false, |_| true, Some(as_launcher(&launcher)));
+    maintenance.finish_plan(PlanEnd::Failed, |_| true, Some(as_launcher(&launcher)));
     landed(&mut maintenance);
 
     assert!(launcher.started.lock().is_empty());
@@ -214,6 +214,7 @@ fn ranked_mirrors_are_installed_by_a_root_step() {
     let ranked = settle(&mut maintenance).expect("the ranking ends in a plan");
 
     assert!(!maintenance.ranking());
+    assert_eq!(maintenance.ranking_elapsed(), None);
     assert!(matches!(
         ranked.steps().first().map(|step| &step.action),
         Some(PlannedAction::Root(RootAction::InstallMirrorlist {
@@ -233,11 +234,11 @@ fn a_refused_ranked_list_goes_out_after_the_running_plan() {
     maintenance.mirrorlist_refused();
     assert_eq!(take(&mut maintenance), None, "the update still runs");
 
-    maintenance.finish_plan(true, |_| true, None);
+    maintenance.finish_plan(PlanEnd::Succeeded, |_| true, None);
     assert_eq!(landed(&mut maintenance), Some(ranked));
 
     maintenance.mirrorlist_started();
-    maintenance.finish_plan(true, |_| true, None);
+    maintenance.finish_plan(PlanEnd::Succeeded, |_| true, None);
     assert_eq!(landed(&mut maintenance), None, "installed once");
 }
 
@@ -246,7 +247,7 @@ fn a_failed_ranking_is_the_page_problem() {
     let runtime = Runtime::new().unwrap();
     let mut maintenance = maintenance(
         &runtime,
-        Err(RankProblem::TimedOut),
+        Err(RankError::TimedOut),
         Path::new("/"),
         Path::new("/"),
     );
@@ -256,7 +257,7 @@ fn a_failed_ranking_is_the_page_problem() {
     assert_eq!(settle(&mut maintenance), None);
     assert_eq!(
         maintenance.problem(),
-        Some(&MaintenanceProblem::Mirrors(RankProblem::TimedOut))
+        Some(&MaintenanceProblem::Mirrors(RankError::TimedOut))
     );
 }
 
@@ -273,7 +274,7 @@ fn a_missing_rate_mirrors_is_installed_and_then_ranks() {
     assert!(!maintenance.ranking());
 
     maintenance.plan_started();
-    maintenance.finish_plan(true, |_| true, None);
+    maintenance.finish_plan(PlanEnd::Succeeded, |_| true, None);
 
     let ranked = landed(&mut maintenance).or_else(|| settle(&mut maintenance));
     assert!(ranked.is_some(), "the ranking ends in a plan");
@@ -327,8 +328,8 @@ fn a_dismissed_problem_and_a_chosen_entry_are_the_services() {
     ] {
         let handled = handle(&mut maintenance, command);
 
-        assert!(handled.taken);
-        assert!(handled.edit.is_none());
+        assert!(handled.is_taken());
+        assert!(handled.queued().is_none());
     }
 
     assert_eq!(maintenance.problem(), None);
@@ -362,7 +363,7 @@ fn a_reset_click_copies_what_the_shared_skel_catalog_names() {
 
     let handled = handle(&mut maintenance, MaintenanceCommand::Reset);
 
-    assert!(handled.taken);
+    assert!(handled.is_taken());
     assert_eq!(settle(&mut maintenance), None);
     assert_eq!(maintenance.shelf().outcome().copied, 1);
 }

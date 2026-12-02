@@ -23,7 +23,7 @@ fn a_removal_before_the_accounts_are_read_is_refused_with_the_name() {
 
     let handled = users.handle(&remove("ada"), &ChangeSet::default(), &Snapshot::default());
 
-    assert!(handled.edit.is_none());
+    assert!(handled.queued().is_none());
     let refused = users.refusal().unwrap();
     assert_eq!(refused.refusal, Refusal::Unavailable);
     assert_eq!(refused.subject, "ada");
@@ -44,7 +44,7 @@ fn a_refused_account_edit_queues_none_of_its_parts() {
 
     let handled = users.handle(&edit, &ChangeSet::default(), &Snapshot::default());
 
-    assert!(handled.edit.is_none());
+    assert!(handled.queued().is_none());
     let refused = users.refusal().unwrap();
     assert_eq!(refused.refusal, Refusal::Unavailable);
     assert_eq!(refused.subject, "ada");
@@ -61,7 +61,7 @@ fn dismissing_takes_the_refusal_away() {
         &Snapshot::default(),
     );
 
-    assert!(!other.taken);
+    assert!(!other.is_taken());
     assert!(users.refusal().is_some());
 
     let handled = users.receive(
@@ -70,7 +70,7 @@ fn dismissing_takes_the_refusal_away() {
         &Snapshot::default(),
     );
 
-    assert!(handled.taken);
+    assert!(handled.is_taken());
     assert!(users.refusal().is_none());
 }
 
@@ -86,8 +86,8 @@ fn refresh_reads_the_flags_and_asks_for_the_system() {
         &Snapshot::default(),
     );
 
-    assert!(handled.taken);
-    assert_eq!(handled.answers, [AppCommand::ReadSystem]);
+    assert!(handled.is_taken());
+    assert_eq!(handled.asked(), [AppCommand::ReadSystem]);
 }
 
 #[test]
@@ -101,6 +101,6 @@ fn dismissing_the_run_forgets_it() {
         &Snapshot::default(),
     );
 
-    assert!(handled.taken);
+    assert!(handled.is_taken());
     assert_eq!(users.run(), &PageRun::None);
 }

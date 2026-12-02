@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 
 use crossbeam_channel::Receiver;
 use tokio::runtime::Handle;
-use toolbox_core::{ChangeSet, RestoreProblem, Snapshot};
+use toolbox_core::{ChangeSet, RestoreError, Snapshot};
 
 use super::file::{applied_elsewhere, read};
 use crate::waking::{self, Wake};
@@ -25,7 +25,7 @@ pub(super) struct Held {
     path: PathBuf,
     runtime: Handle,
     wake: Wake,
-    freed: Receiver<(ChangeSet, Vec<RestoreProblem>)>,
+    freed: Receiver<(ChangeSet, Vec<RestoreError>)>,
 }
 
 impl Held {
@@ -63,7 +63,7 @@ impl Held {
     }
 
     /// The file as the ended run left it, once.
-    pub(super) fn freed(&self) -> Option<(ChangeSet, Vec<RestoreProblem>)> {
+    pub(super) fn freed(&self) -> Option<(ChangeSet, Vec<RestoreError>)> {
         self.freed.try_recv().ok()
     }
 
@@ -74,6 +74,6 @@ impl Held {
 
 /// Read before the system is known, as at start. The guards check the
 /// changes against the next snapshot.
-fn read_when_free(path: &Path) -> Option<(ChangeSet, Vec<RestoreProblem>)> {
+fn read_when_free(path: &Path) -> Option<(ChangeSet, Vec<RestoreError>)> {
     (!applied_elsewhere(path)).then(|| read(path, &Snapshot::default()))
 }

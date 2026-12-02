@@ -9,14 +9,15 @@ use toolbox_core::features::users::account::set_account;
 use toolbox_core::features::users::{
     self as core_users, add_group, keep_user, remove_group, remove_user, set_groups,
 };
-use toolbox_core::{ChangeSet, Snapshot, Toggle};
+use toolbox_core::{ChangeSet, Snapshot};
+use toolbox_plan::Toggle;
 use toolbox_services::locks::Locks;
 
 use super::Users;
 use crate::command::{AppCommand, UserEdit, UsersCommand};
 use crate::lane::Asked;
 use crate::page::PageId;
-use crate::page_service::{Answer, Handled, PageService, answers, dismissed};
+use crate::page_service::{Answer, Handled, PageService, PlanEnd, answers, dismissed};
 use crate::refused::{queue, queue_or_refuse};
 
 impl PageService for Users {
@@ -27,7 +28,7 @@ impl PageService for Users {
         snapshot: &Snapshot,
     ) -> Handled {
         let AppCommand::Users(command) = command else {
-            return Handled::default();
+            return Handled::Passed;
         };
 
         match command {
@@ -52,7 +53,7 @@ impl PageService for Users {
                 user: _,
                 password: _,
             }
-            | UsersCommand::ShowConsole => Handled::default(),
+            | UsersCommand::ShowConsole => Handled::Passed,
         }
     }
 
@@ -92,8 +93,8 @@ impl PageService for Users {
     }
 
     /// A plan ended: it may have locked an account or set a password.
-    fn plan_finished(&mut self, succeeded: bool) -> Vec<AppCommand> {
-        self.run = core::mem::take(&mut self.run).finished(succeeded);
+    fn plan_finished(&mut self, end: PlanEnd) -> Vec<AppCommand> {
+        self.run = core::mem::take(&mut self.run).finished(end.succeeded());
         if self.locks != Locks::NotAsked {
             self.read();
         }

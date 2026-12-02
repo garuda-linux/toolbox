@@ -9,7 +9,7 @@ fn a_problem_shows_its_words_or_else_the_text_of_its_cause() {
     let cause = Arc::new(std::io::Error::other("no space left"));
     let caused = Problem::caused_by(ProblemCode::CopyFailed, cause);
     let worded = Problem::new(ProblemCode::HelperEnded, "no key");
-    let bare = Problem::new(ProblemCode::Cancelled, "");
+    let bare = Problem::of(ProblemCode::Cancelled);
 
     assert_eq!(caused.detail(), "no space left");
     assert!(caused.source.is_some());

@@ -3,8 +3,10 @@ mod one_offs;
 use std::borrow::Cow;
 use std::collections::BTreeSet;
 
+use toolbox_plan::Toggle;
+
 use super::ChangeSet;
-use crate::domain::{Domain, Stage, Staged, Summary, Toggle};
+use crate::domain::{Domain, Stage, Staged, Summary};
 use crate::domains::{
     EnabledUnits, EnabledUserUnits, Groups, InstalledPackages, Packages, SystemUnits, UserUnits,
 };

@@ -10,6 +10,15 @@ pub const HEADER_BYTES: usize = 4096;
 const PE_OFFSET_AT: usize = 0x3c;
 const COFF_BYTES: usize = 20;
 const SECTION_BYTES: usize = 40;
+const PE_SIGNATURE: &[u8] = b"PE\0\0";
+
+const SECTION_COUNT_AT: usize = 2;
+const OPTIONAL_SIZE_AT: usize = 16;
+
+const NAME_BYTES: usize = 8;
+const VIRTUAL_SIZE_AT: usize = 8;
+const RAW_SIZE_AT: usize = 16;
+const RAW_OFFSET_AT: usize = 20;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Section {
@@ -27,13 +36,13 @@ pub fn sections(header: &[u8]) -> Vec<Section> {
         return Vec::new();
     };
 
-    if header.get(pe..pe.saturating_add(4)) != Some(b"PE\0\0") {
+    if header.get(pe..pe.saturating_add(PE_SIGNATURE.len())) != Some(PE_SIGNATURE) {
         return Vec::new();
     }
 
-    let coff = pe.saturating_add(4);
-    let count = u16_at(header, coff.saturating_add(2)).unwrap_or(0);
-    let optional = u16_at(header, coff.saturating_add(16)).unwrap_or(0);
+    let coff = pe.saturating_add(PE_SIGNATURE.len());
+    let count = u16_at(header, coff.saturating_add(SECTION_COUNT_AT)).unwrap_or(0);
+    let optional = u16_at(header, coff.saturating_add(OPTIONAL_SIZE_AT)).unwrap_or(0);
     let table = coff
         .saturating_add(COFF_BYTES)
         .saturating_add(usize::from(optional));
@@ -49,15 +58,15 @@ pub fn sections(header: &[u8]) -> Vec<Section> {
 }
 
 fn section(header: &[u8], at: usize) -> Option<Section> {
-    let name = header.get(at..at.checked_add(8)?)?;
+    let name = header.get(at..at.checked_add(NAME_BYTES)?)?;
     let name = String::from_utf8_lossy(name)
         .trim_end_matches('\0')
         .to_owned();
 
-    let virtual_size = u32_at(header, at.checked_add(8)?)?;
+    let virtual_size = u32_at(header, at.checked_add(VIRTUAL_SIZE_AT)?)?;
 
-    let raw_size = u32_at(header, at.checked_add(16)?)?;
-    let offset = u32_at(header, at.checked_add(20)?)?;
+    let raw_size = u32_at(header, at.checked_add(RAW_SIZE_AT)?)?;
+    let offset = u32_at(header, at.checked_add(RAW_OFFSET_AT)?)?;
 
     // The raw size is padded to the file alignment, the virtual size is not.
     Some(Section {

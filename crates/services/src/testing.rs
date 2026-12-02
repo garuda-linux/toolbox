@@ -12,10 +12,10 @@ const POLL_GAP: Duration = Duration::from_millis(5);
 /// Always answers the same instant, so a stamped time does not change
 /// from run to run.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct FixedClock(pub i64);
+pub struct FixedClock(pub jiff::Timestamp);
 
 impl toolbox_https::Clock for FixedClock {
-    fn now(&self) -> i64 {
+    fn now(&self) -> jiff::Timestamp {
         self.0
     }
 }

@@ -11,8 +11,8 @@ use toolbox_plan::{
 
 use crate::domains::{AccountLockFlags, Accounts, Group, Membership, User};
 use crate::{
-    ChangeSet, Outcome, RestoreProblem, SAVED_VERSION, SavedChange, SavedChanges, Snapshot,
-    Summary, domains, plan, planned,
+    ChangeSet, Outcome, RestoreError, SAVED_VERSION, SavedChange, SavedChanges, Snapshot, Summary,
+    domains, plan, planned,
 };
 
 /// The user id of `nobody`, above the ids of people.
@@ -157,7 +157,7 @@ pub fn views(changes: &ChangeSet) -> Vec<(&'static str, String, Summary)> {
 }
 
 /// The queue after a trip through the JSON file and back with every domain.
-pub fn restored(changes: &ChangeSet, snapshot: &Snapshot) -> (ChangeSet, Vec<RestoreProblem>) {
+pub fn restored(changes: &ChangeSet, snapshot: &Snapshot) -> (ChangeSet, Vec<RestoreError>) {
     let json = serde_json::to_string(&changes.to_saved()).unwrap();
     let mut restored = ChangeSet::default();
     let problems = domains::all().unwrap().restore(

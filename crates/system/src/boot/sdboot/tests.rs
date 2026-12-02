@@ -5,13 +5,13 @@ use std::sync::Arc;
 
 use toolbox_plan::LoaderEntryId;
 use toolbox_plan::protocol::{ProgramAnswer, ReadKind, encode};
-use toolbox_state::boot::BootLoader;
+use toolbox_state::boot::{BootLoader, CmdlineSource};
 
 use super::{default_through_helper, loader};
 use crate::test_support::{runnable_script, write};
 use crate::{
-    BootMenuSource as _, BootSource as _, Failure, HelperReads, MenuRead, ProbeError, SystemBoot,
-    SystemBootMenu,
+    BootMenuSource as _, BootSource as _, HelperReads, MenuRead, ProbeError, SourceError,
+    SystemBoot, SystemBootMenu,
 };
 
 /// Files of the Garuda Lima image, and the `/etc/default/grub` of a Garuda
@@ -76,7 +76,7 @@ fn the_images_command_line_is_read_word_by_word() {
     assert!(parameters.contains("quiet"));
     assert!(parameters.contains("rootflags=subvol=@"));
     assert_eq!(parameters.iter().count(), 7);
-    assert!(!cmdline.running);
+    assert_eq!(cmdline.source, CmdlineSource::KernelFile);
 }
 
 /// kernel-install takes the running command line without the file.
@@ -88,7 +88,7 @@ fn without_the_file_the_running_command_line_counts() {
 
     let cmdline = boot(dir.path()).kernel_cmdline().unwrap();
 
-    assert!(cmdline.running);
+    assert_eq!(cmdline.source, CmdlineSource::Running);
     assert_eq!(cmdline.line, PROC_CMDLINE.trim_end());
 }
 
@@ -149,7 +149,7 @@ fn an_unreadable_install_conf_fails_the_loader_read() {
 
     assert!(matches!(
         loader(dir.path()),
-        Err(ProbeError::Failed(Failure::Io { what, error: _ })) if what.to_string().contains("install.conf")
+        Err(ProbeError::Failed(SourceError::Io { what, error: _ })) if what.to_string().contains("install.conf")
     ));
 }
 

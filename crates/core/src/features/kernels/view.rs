@@ -3,7 +3,7 @@ mod default;
 mod tests;
 
 use toolbox_plan::sdboot::SdBootMenu;
-use toolbox_plan::{DkmsBuild, GrubMenu, KernelRelease, PackageName};
+use toolbox_plan::{DefaultEntry, DkmsBuild, GrubMenu, KernelRelease, PackageName, Toggle};
 
 use super::{
     DkmsEntry, Kernel, KernelReleases, Listed, ModuleState, ModuleStatus, RunningKernel,
@@ -11,7 +11,7 @@ use super::{
 };
 use crate::domains::{BootLoader, DkmsBuilds, Packages};
 use crate::features::toggles::shown::Control;
-use crate::{ChangeSet, Snapshot, Toggle, features};
+use crate::{ChangeSet, Snapshot, features};
 
 /// The boot menus the default kernel is read from. A menu stays `None`
 /// until the Boot page read it, and then the default is unknown.
@@ -26,7 +26,17 @@ pub struct Listing<'snapshot> {
     kernels: Vec<Kernel>,
     running: Option<PackageName>,
     releases: &'snapshot KernelReleases,
-    default: Option<PackageName>,
+    default: DefaultKernel,
+}
+
+/// The kernel the boot loader starts first.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum DefaultKernel {
+    /// The menu or the boot settings are not read yet.
+    Unread,
+    /// The menu names no installed kernel.
+    NoKernel,
+    Kernel(PackageName),
 }
 
 #[derive(Debug)]
@@ -71,10 +81,8 @@ impl<'snapshot> Listing<'snapshot> {
         })
     }
 
-    /// The kernel the boot loader starts first, `None` while the menu does
-    /// not name one.
-    pub const fn default_kernel(&self) -> Option<&PackageName> {
-        self.default.as_ref()
+    pub const fn default_kernel(&self) -> &DefaultKernel {
+        &self.default
     }
 
     pub fn kernels(&self) -> &[Kernel] {
@@ -151,7 +159,7 @@ impl<'snapshot> Listing<'snapshot> {
             kernel: kernel.clone(),
             queued,
             running: self.running.as_ref() == Some(&kernel.name),
-            default: self.default.as_ref() == Some(&kernel.name),
+            default: matches!(&self.default, DefaultKernel::Kernel(name) if name == &kernel.name),
             headers_queued: changes.wish::<Packages>(&kernel.headers).copied(),
             lacks_headers: lacks_headers(kernel, changes),
             modules,
@@ -193,14 +201,27 @@ fn default_kernel(
     kernels: &[Kernel],
     releases: &KernelReleases,
     menus: BootMenus<'_>,
-) -> Option<PackageName> {
-    if snapshot.part::<BootLoader>() == Some(&BootLoader::SystemdBoot) {
-        return default::sdboot(menus.sdboot?, releases, kernels);
-    }
+) -> DefaultKernel {
+    let named = if snapshot.part::<BootLoader>() == Some(&BootLoader::SystemdBoot) {
+        let Some(menu) = menus.sdboot else {
+            return DefaultKernel::Unread;
+        };
 
-    let state = features::boot::grub(snapshot).ok()?;
+        default::sdboot(menu, releases, kernels)
+    } else {
+        let (Ok(state), Some(menu)) = (features::boot::grub(snapshot), menus.grub) else {
+            return DefaultKernel::Unread;
+        };
 
-    default::grub(state, menus.grub?, kernels)
+        // `saved` keeps its entry in grubenv, which is not read.
+        if state.default == Ok(DefaultEntry::Saved) {
+            return DefaultKernel::Unread;
+        }
+
+        default::grub(state, menu, kernels)
+    };
+
+    named.map_or(DefaultKernel::NoKernel, DefaultKernel::Kernel)
 }
 
 /// What `uname -r` printed, `None` when unknown.

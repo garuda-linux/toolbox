@@ -5,7 +5,8 @@ use egui::{Color32, Rect, pos2};
 
 use super::super::icon_tile::ICON_EDGE;
 use super::super::{
-    ActionRow, NavLook, SectionHeading, Tone, empty_state, link_tile, nav_row, paint_status_tile,
+    ActionRow, NavLook, NavWidth, SectionHeading, Tone, empty_state, link_tile, nav_row,
+    paint_status_tile,
 };
 use crate::icons::{self, Icon, colour};
 use crate::testing::{circle_fills, filled_rects, harness, textured_rects};
@@ -112,7 +113,7 @@ fn status_marks_draw_their_icons_without_a_tile() {
 #[test]
 fn a_sidebar_entry_is_item_high_and_its_icon_is_22_points() {
     let look = NavLook {
-        expanded: true,
+        width: NavWidth::Expanded,
         height: Sizes::DEFAULT.nav_row_height,
     };
 

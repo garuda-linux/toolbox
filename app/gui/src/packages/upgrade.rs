@@ -8,7 +8,7 @@ use toolbox_core::features::packages::aur::upgrade::{AurUpgrade, Awaiting};
 use toolbox_plan::PackageName;
 use toolbox_services::aur_orders::{read_every, run_counter};
 
-use super::{Landed, Packages};
+use super::{Kind, Landed, Packages};
 
 /// Where Home's AUR upgrade stands.
 #[derive(Debug, Default)]
@@ -37,7 +37,7 @@ impl Packages {
         let route = Arc::clone(&jobs.setup.route);
         let fallback = waiting.clone();
         jobs.lane.blocking(
-            "aur-upgrade",
+            Kind::Upgrade,
             move || {
                 let orders = read_every(
                     waiting.names(),

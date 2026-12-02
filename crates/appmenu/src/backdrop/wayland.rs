@@ -17,7 +17,7 @@ use wayland_protocols_plasma::blur::client::org_kde_kwin_blur::OrgKdeKwinBlur;
 use wayland_protocols_plasma::blur::client::org_kde_kwin_blur_manager::OrgKdeKwinBlurManager;
 
 use super::Error;
-use super::choice::{Path, decide, wayland_offers};
+use super::choice::{Blur, decide, wayland_offers};
 use crate::winit_wayland::{connect, surface};
 
 const EXTENSION: &str = "ext_background_effect_manager_v1";
@@ -70,7 +70,7 @@ impl Dispatch<ExtBackgroundEffectManagerV1, ()> for Probe {
 
 /// Asks the compositor for the path it offers, and applies it to `window`'s
 /// surface.
-pub fn apply(display: WaylandDisplayHandle, window: WaylandWindowHandle) -> Result<Path, Error> {
+pub fn apply(display: WaylandDisplayHandle, window: WaylandWindowHandle) -> Result<Blur, Error> {
     #[expect(
         unsafe_code,
         reason = "winit hands its display over as a libwayland pointer"
@@ -120,14 +120,14 @@ pub fn apply(display: WaylandDisplayHandle, window: WaylandWindowHandle) -> Resu
 
 /// Sends the requests of `path`. Its objects are kept for the window's life.
 fn take(
-    path: Path,
+    path: Blur,
     extension: Option<ExtBackgroundEffectManagerV1>,
     globals: &GlobalList,
     handle: &QueueHandle<Probe>,
     surface: &WlSurface,
 ) -> Result<(), Error> {
     match path {
-        Path::Extension => {
+        Blur::Extension => {
             // The bind is a fallback the probe never needs, since only a
             // bound manager confirms the extension, and it fails loudly when
             // the global is gone.
@@ -144,7 +144,7 @@ fn take(
 
             core::mem::forget((manager, effect));
         }
-        Path::KdeBlur => {
+        Blur::KdeBlur => {
             let compositor: WlCompositor = globals.bind(handle, 1..=6, ())?;
             let manager: OrgKdeKwinBlurManager = globals.bind(handle, 1..=1, ())?;
             let region = whole_region(&compositor, handle);
@@ -156,7 +156,7 @@ fn take(
             core::mem::forget((manager, blur));
         }
         // A Wayland compositor never offers the X11 property.
-        Path::X11Kwin | Path::Opaque => {}
+        Blur::X11Kwin | Blur::Opaque => {}
     }
 
     Ok(())

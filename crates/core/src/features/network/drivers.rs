@@ -8,7 +8,7 @@
 use core::iter;
 use std::collections::BTreeMap;
 
-use toolbox_plan::{KernelModule, Plan, RootAction};
+use toolbox_plan::{KernelModule, Plan, RootAction, Toggle};
 pub use toolbox_state::network::drivers::{
     BlacklistEntry, Category, ModuleFacts, NetworkModule, loaded_modules, network_modules,
 };
@@ -17,7 +17,7 @@ use toolbox_text::OutsideText;
 use crate::domains::{CurrentWifiBackend, ModuleBlacklist};
 use crate::features::drop_refused;
 use crate::features::search::{Needle, Searchable, filter as found};
-use crate::{ChangeSet, Snapshot, Toggle};
+use crate::{ChangeSet, Snapshot};
 
 /// A loaded module that is also blacklisted counts as loaded: the blacklist
 /// only keeps the kernel from loading it by itself.

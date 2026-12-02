@@ -54,11 +54,11 @@ fn a_request_refuses_a_surplus_field_in_its_steps() {
 fn root_actions_refuse_a_surplus_field_at_every_level() {
     let cases: [(&str, &[&str]); 8] = [
         (
-            r#"{"kind":"set-home-folder","user":"alice","change":{"home":"/home/alice2","move_files":true}}"#,
+            r#"{"kind":"set-home-folder","user":"alice","change":{"home":"/home/alice2","files":"move"}}"#,
             &["", "/change"],
         ),
         (
-            r#"{"kind":"create-user","user":{"name":"alice","full_name":"Alice","shell":null,"groups":[],"home":{"kind":"standard"},"uid":null,"system":false}}"#,
+            r#"{"kind":"create-user","user":{"name":"alice","full_name":"Alice","shell":null,"groups":[],"home":{"kind":"standard"},"uid":null,"kind":"person"}}"#,
             &["", "/user", "/user/home"],
         ),
         (

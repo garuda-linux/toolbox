@@ -17,9 +17,10 @@ mod unit;
 mod update;
 mod user;
 
-pub use repair::{LoaderRefusal, boot_loader_steps, describe_loader, loader_why};
+pub use boot::Initramfs;
+pub use repair::{LoaderRefusalError, boot_loader_steps, describe_loader, loader_why};
 use serde::{Deserialize, Serialize};
-pub use targets::{EmptyTargetList, TargetList};
+pub use targets::{EmptyTargetListError, TargetList};
 pub use unit::{UnitOperation, UnitScope};
 pub use update::{RemoteAction, Upgrader};
 pub use user::UserAction;
@@ -232,7 +233,7 @@ pub enum RootAction {
         theme: PlymouthTheme,
     },
     RebuildUkis {
-        initramfs: bool,
+        initramfs: Initramfs,
     },
     /// Mounts an installed system from the live ISO, installs GRUB or
     /// generates its menu inside it and unmounts everything again. The

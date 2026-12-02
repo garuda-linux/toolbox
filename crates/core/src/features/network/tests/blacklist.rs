@@ -1,12 +1,14 @@
 //! A restored blacklist change meets the Drivers tab's guard once the
 //! module facts are part of the snapshot.
 
+use toolbox_plan::Toggle;
+
 use super::drivers::{BROADCOM_FILE, OWN_FILE, entry, facts, module};
 use crate::domains::ModuleBlacklist;
 use crate::features::network::{
     DriverDetail, DriverRow, ModuleFacts, driver_rows, recheck_blacklist, set_blacklisted,
 };
-use crate::{ChangeSet, Snapshot, Toggle};
+use crate::{ChangeSet, Snapshot};
 
 fn driver<'rows>(rows: &'rows [DriverRow], name: &str) -> &'rows DriverRow {
     rows.iter().find(|row| row.name.as_str() == name).unwrap()

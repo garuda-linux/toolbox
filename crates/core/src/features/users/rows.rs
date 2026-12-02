@@ -1,6 +1,6 @@
 use std::collections::BTreeSet;
 
-use toolbox_plan::{FullName, GroupName, HomeChange, HomeFolder, ShellPath, UserName};
+use toolbox_plan::{FullName, GroupName, HomeChange, HomeFolder, ShellPath, Toggle, UserName};
 
 use super::editable;
 use super::guards::is_current;
@@ -8,7 +8,7 @@ use crate::domains::{
     AccountLocks, Accounts, FullNames, Groups, HomeFolders, LoginShells, Membership, NewGroups,
     RemovedGroups, RemovedUsers, User,
 };
-use crate::{ChangeSet, Snapshot, Toggle};
+use crate::{ChangeSet, Snapshot};
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct QueuedForUser {

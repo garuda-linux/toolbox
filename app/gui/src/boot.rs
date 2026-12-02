@@ -30,11 +30,17 @@ pub struct Boot {
     jobs: Option<Jobs>,
     refusal: Option<BootRefusal>,
     proposal: Option<PackageName>,
-    /// A file dialog is open. A second one would drop the first's answer.
-    choosing: bool,
-    /// The last file dialog could not open, until the next one is asked
-    /// for.
-    chooser_failed: bool,
+    chooser: Chooser,
+}
+
+/// The file dialog. `Failed` lasts until the next one is asked for.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+enum Chooser {
+    #[default]
+    Idle,
+    /// A second dialog would drop the first one's answer.
+    Open,
+    Failed,
 }
 
 impl Boot {
@@ -71,23 +77,22 @@ impl Boot {
     /// already. Its answer comes from
     /// [`crate::page_service::PageService::take`].
     pub fn choose(&mut self, kind: FileKind, title: &str, filter: &str) {
-        if self.choosing {
+        if self.choosing() {
             return;
         }
 
         if let Some(jobs) = &self.jobs {
-            self.choosing = true;
-            self.chooser_failed = false;
+            self.chooser = Chooser::Open;
             jobs.choose(kind, title.to_owned(), filter.to_owned());
         }
     }
 
     pub const fn choosing(&self) -> bool {
-        self.choosing
+        matches!(self.chooser, Chooser::Open)
     }
 
     pub const fn chooser_failed(&self) -> bool {
-        self.chooser_failed
+        matches!(self.chooser, Chooser::Failed)
     }
 
     /// Whether the menu is read, for a Read again that spins meanwhile.
@@ -145,7 +150,7 @@ impl Boot {
     #[cfg(test)]
     #[must_use = "returns the new value, the old one stays as it was"]
     pub const fn with_failed_chooser(mut self) -> Self {
-        self.chooser_failed = true;
+        self.chooser = Chooser::Failed;
         self
     }
 }

@@ -61,7 +61,7 @@ impl FontFinder {
 
         let id = self.database.query(&fontdb::Query {
             families: &[fontdb::Family::Name(family)],
-            weight: fontdb::Weight(spec.weight),
+            weight: fontdb::Weight(spec.weight.get()),
             ..fontdb::Query::default()
         })?;
 
@@ -73,7 +73,8 @@ impl FontFinder {
         // static face of another weight would draw bold text regular, so
         // the bundled font draws that weight instead.
         let face_weight = self.database.face(id)?.weight.0;
-        if face_weight.abs_diff(spec.weight) > NEAR_WEIGHT && !fonts::has_weight_axis(&data, index)
+        if face_weight.abs_diff(spec.weight.get()) > NEAR_WEIGHT
+            && !fonts::has_weight_axis(&data, index)
         {
             return None;
         }

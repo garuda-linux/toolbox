@@ -5,7 +5,7 @@ pub mod lsblk;
 #[cfg(any(test, feature = "selftest"))]
 pub mod sample;
 
-pub use lsblk::{InvalidListing, LSBLK_ARGUMENTS, parse_lsblk};
+pub use lsblk::{LSBLK_ARGUMENTS, ListingError, parse_lsblk};
 use toolbox_plan::{DiskDevice, PartitionDevice, RepairRoot, RootLayout};
 use toolbox_text::OutsideText;
 

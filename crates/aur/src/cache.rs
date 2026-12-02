@@ -8,6 +8,7 @@ use std::fmt;
 use std::path::PathBuf;
 use std::sync::Arc;
 
+use jiff::Timestamp;
 use toolbox_cache::{CacheError, Fetched, Kept, Throttled};
 use toolbox_https::{Clock, SystemClock, Validators};
 use toolbox_state::aur::AurIndex;
@@ -44,9 +45,9 @@ impl Cache {
         Self::new(folder, Arc::new(AurTransport::new()), Arc::new(SystemClock))
     }
 
-    /// When the copy was last written, in seconds since the epoch, `None`
-    /// without a copy. It tells a changed copy apart without reading it.
-    pub fn modified(&self) -> Option<u64> {
+    /// When the copy was last written, `None` without a copy. It shows a
+    /// replaced copy without reading it.
+    pub fn modified(&self) -> Option<Timestamp> {
         self.copy.modified()
     }
 
@@ -55,7 +56,7 @@ impl Cache {
         self.copy.on_disk().map(index)
     }
 
-    fn fetch(&self, sent: &Validators, now: i64) -> Result<Fetched<AurIndex>, DownloadError> {
+    fn fetch(&self, sent: &Validators, now: Timestamp) -> Result<Fetched<AurIndex>, DownloadError> {
         match self
             .transport
             .get(DUMP_URL, sent)
@@ -67,7 +68,7 @@ impl Cache {
                 Ok(Fetched::Fresh {
                     copy: AurIndex {
                         packages,
-                        downloaded: now,
+                        downloaded: now.as_second(),
                         stale: false,
                     },
                     validators,

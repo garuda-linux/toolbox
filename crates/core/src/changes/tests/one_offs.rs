@@ -3,9 +3,9 @@
 //! planner keeps a one-off change's actions as they are inside a batch,
 //! never merged with another change's.
 
-use toolbox_plan::{DkmsBuild, DkmsModuleName, DkmsVersion, KernelRelease};
+use toolbox_plan::{DkmsBuild, DkmsModuleName, DkmsVersion, KernelRelease, Toggle};
 
-use crate::domain::{Domain as _, Queued, Toggle};
+use crate::domain::{Domain as _, Queued};
 use crate::domains::{AccountLocks, DkmsBuilds, Packages};
 use crate::features::maintenance::{Operation, Operations, Task};
 use crate::test_support::{all_steps_succeeded, package, user_name};

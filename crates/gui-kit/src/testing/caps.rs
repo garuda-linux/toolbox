@@ -7,7 +7,7 @@ use egui::{Color32, Rect};
 use egui_kittest::Harness;
 
 use super::{painted_text, painted_text_within};
-use crate::fonts::FontFile;
+use crate::fonts::{CssWeight, FontFile};
 
 /// The deepest descent [`deep_descent_font`] has, in font units of its
 /// 2048 to the em: more than twice Inter's own.
@@ -140,7 +140,7 @@ pub fn deep_descent_font() -> FontFile {
         name: "Inter with a deep descent".to_owned(),
         data: Arc::new(data),
         index: 0,
-        weight: 400,
+        weight: CssWeight::new(400),
     }
 }
 
@@ -159,7 +159,7 @@ pub fn test_fonts() -> Vec<Option<FontFile>> {
                 name: path.to_owned(),
                 data: Arc::new(data),
                 index: 0,
-                weight: 400,
+                weight: CssWeight::new(400),
             })
         });
 

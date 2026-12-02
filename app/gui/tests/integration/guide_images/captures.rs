@@ -9,9 +9,9 @@ use egui::{Key, Modifiers, Rect, Theme};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
 use image::RgbaImage;
-use toolbox_gui::page::PageId;
-use toolbox_gui::queue::Queue;
 use toolbox_gui::{App, Setup};
+use toolbox_services::page::PageId;
+use toolbox_services::queue::Queue;
 
 use crate::common::{HEIGHT, TALL, installing, launch_in, open_tab, pane, shared_runtime, window};
 use crate::look::look_for;
@@ -226,7 +226,7 @@ fn boot(theme: Theme) -> RgbaImage {
 }
 
 fn boot_repair(theme: Theme) -> RgbaImage {
-    let mut fixture = crate::bootrepair::app_on(true, theme);
+    let mut fixture = crate::bootrepair::app_on(toolbox_plan::Toggle::On, theme);
     let harness = fixture.harness();
     crate::bootrepair::open(harness);
     page(harness)

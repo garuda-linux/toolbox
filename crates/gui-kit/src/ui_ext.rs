@@ -17,7 +17,7 @@ pub trait UiExt {
     fn ui(&self) -> &Ui;
     fn ui_mut(&mut self) -> &mut Ui;
 
-    fn tokens(&self) -> Tokens {
+    fn tokens(&self) -> std::sync::Arc<Tokens> {
         tokens::current(self.ui().ctx())
     }
 

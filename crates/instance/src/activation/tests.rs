@@ -1,4 +1,4 @@
-use super::{Activation, Call, InvalidToken, Refusal, Token};
+use super::{ActionError, Activation, Call, InvalidTokenError, Token};
 
 fn env<'a>(pairs: &'a [(&'a str, &'a str)]) -> impl Fn(&str) -> Option<String> + 'a {
     move |key| {
@@ -81,19 +81,19 @@ fn open_page_takes_a_page_and_maybe_its_action() {
 fn a_wrong_action_or_parameter_is_refused() {
     assert_eq!(
         Activation::from_action("format-disk", &[]),
-        Err(Refusal::UnknownAction)
+        Err(ActionError::UnknownAction)
     );
     assert_eq!(
         Activation::from_action("open-page", &[]),
-        Err(Refusal::BadParameter)
+        Err(ActionError::BadParameter)
     );
     assert_eq!(
         Activation::from_action("open-page", &["Not A Page"]),
-        Err(Refusal::BadParameter)
+        Err(ActionError::BadParameter)
     );
     assert_eq!(
         Activation::from_action("open-page", &["a", "b", "c"]),
-        Err(Refusal::BadParameter)
+        Err(ActionError::BadParameter)
     );
 }
 
@@ -117,5 +117,5 @@ fn an_owned_token_is_taken_as_it_is_or_refused() {
     let taken = Token::try_from("kwin-4711".to_owned()).map(|token| token.as_str().to_owned());
 
     assert_eq!(taken, Ok("kwin-4711".to_owned()));
-    assert_eq!(Token::try_from("a b".to_owned()), Err(InvalidToken));
+    assert_eq!(Token::try_from("a b".to_owned()), Err(InvalidTokenError));
 }

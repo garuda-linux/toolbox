@@ -4,24 +4,24 @@
 use std::sync::Arc;
 
 use toolbox_core::features::configs::session::{Problem, ProblemCode};
-use toolbox_plan::{ConfigText, FetchRefusal, InvalidConfigText, MAX_CONFIG_BYTES};
-use toolbox_system::{ReadProblem, pkexec};
+use toolbox_plan::{ConfigText, FetchRefusal, InvalidConfigTextError, MAX_CONFIG_BYTES};
+use toolbox_system::{ConfigReadError, pkexec};
 
 /// A step that panicked, in the words of a failed read.
 pub(in crate::configs) fn stopped() -> Problem {
-    Problem::new(ProblemCode::Failed, "")
+    Problem::of(ProblemCode::Failed)
 }
 
-pub(in crate::configs) fn problem_of(problem: ReadProblem) -> Problem {
+pub(in crate::configs) fn problem_of(problem: ConfigReadError) -> Problem {
     match problem {
-        ReadProblem::Refused(reason) => refused(reason),
-        ReadProblem::NotRun(refusal) => Problem::new(not_run(refusal), ""),
-        ReadProblem::Failed(error) => {
+        ConfigReadError::Refused(reason) => refused(reason),
+        ConfigReadError::NotRun(refusal) => Problem::of(not_run(refusal)),
+        ConfigReadError::Failed(error) => {
             tracing::warn!("the helper failed a config read: {error}");
             helper_problem(&error)
         }
-        ReadProblem::Unreadable(error) => Problem::caused_by(ProblemCode::ReadFailed, error),
-        ReadProblem::Cancelled => Problem::new(ProblemCode::Cancelled, ""),
+        ConfigReadError::Unreadable(error) => Problem::caused_by(ProblemCode::ReadFailed, error),
+        ConfigReadError::Cancelled => Problem::of(ProblemCode::Cancelled),
     }
 }
 
@@ -29,19 +29,19 @@ pub(in crate::configs) fn problem_of(problem: ReadProblem) -> Problem {
 /// follow it.
 fn helper_problem(error: &pkexec::HelperError) -> Problem {
     match error {
-        pkexec::HelperError::Missing => Problem::new(ProblemCode::HelperMissing, ""),
+        pkexec::HelperError::Missing => Problem::of(ProblemCode::HelperMissing),
         pkexec::HelperError::Start(start) => Problem::caused_by(
             ProblemCode::HelperStart,
             Arc::<std::io::Error>::clone(start),
         ),
-        pkexec::HelperError::TimedOut => Problem::new(ProblemCode::HelperTimedOut, ""),
-        pkexec::HelperError::TooLong => Problem::new(ProblemCode::HelperTooLong, ""),
+        pkexec::HelperError::TimedOut => Problem::of(ProblemCode::HelperTimedOut),
+        pkexec::HelperError::TooLong => Problem::of(ProblemCode::HelperTooLong),
         pkexec::HelperError::Pkexec { words } => Problem::new(ProblemCode::HelperPkexec, words),
         pkexec::HelperError::Ended { code: _, words } => {
             Problem::new(ProblemCode::HelperEnded, words)
         }
-        pkexec::HelperError::Unreadable => Problem::new(ProblemCode::HelperUnreadable, ""),
-        pkexec::HelperError::Stopped => Problem::new(ProblemCode::HelperStopped, ""),
+        pkexec::HelperError::Unreadable => Problem::of(ProblemCode::HelperUnreadable),
+        pkexec::HelperError::Stopped => Problem::of(ProblemCode::HelperStopped),
     }
 }
 
@@ -64,14 +64,14 @@ pub(super) fn read_home(file: &std::path::Path) -> Result<ConfigText, Problem> {
     })?;
 
     ConfigText::new(text).map_err(|invalid| match invalid {
-        InvalidConfigText::TooLarge { max: _ } => refused(FetchRefusal::TooLarge),
-        InvalidConfigText::NotText => refused(FetchRefusal::NotText),
+        InvalidConfigTextError::TooLarge { max: _ } => refused(FetchRefusal::TooLarge),
+        InvalidConfigTextError::NotText => refused(FetchRefusal::NotText),
     })
 }
 
 pub(super) fn refused(reason: FetchRefusal) -> Problem {
     // The page's own sentence names every refusal, see `texts::restated`.
-    Problem::new(reason.into(), "")
+    Problem::of(reason.into())
 }
 
 const fn not_run(refusal: pkexec::Refusal) -> ProblemCode {

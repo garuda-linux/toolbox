@@ -44,7 +44,7 @@ fn the_window_is_translucent_at_zeds_background_alpha() {
 #[test]
 fn the_one_layer_is_the_window_at_its_opacity() {
     for (theme, tokens) in every_tokens() {
-        let glass = tokens.glass();
+        let glass = tokens.clone().glass();
         assert_eq!(
             glass.window_glass,
             tokens.window.gamma_multiply(WINDOW_OPACITY),
@@ -56,7 +56,7 @@ fn the_one_layer_is_the_window_at_its_opacity() {
 #[test]
 fn the_sidebar_takes_no_fill_of_its_own_so_it_shares_the_window_layer() {
     for (theme, tokens) in every_tokens() {
-        let glass = tokens.glass();
+        let glass = tokens.clone().glass();
 
         assert_eq!(glass.sidebar, Color32::TRANSPARENT, "{theme:?}");
         assert_eq!(
@@ -101,7 +101,7 @@ fn the_bars_and_the_header_draw_no_fill_over_the_layer() {
 #[test]
 fn the_window_colour_used_under_footers_stays_opaque() {
     for (theme, tokens) in every_tokens() {
-        let glass = tokens.glass();
+        let glass = tokens.clone().glass();
 
         assert_eq!(glass.window, tokens.window, "{theme:?}");
         assert_eq!(glass.window.a(), 255, "{theme:?}");
@@ -111,7 +111,7 @@ fn the_window_colour_used_under_footers_stays_opaque() {
 #[test]
 fn controls_popups_and_outlines_stay_opaque() {
     for (theme, tokens) in every_tokens() {
-        let glass = tokens.glass();
+        let glass = tokens.clone().glass();
 
         for (name, before, after) in [
             ("field", tokens.field, glass.field),
@@ -154,7 +154,7 @@ fn cards_draw_no_fill_and_no_shadow_with_the_glass_and_keep_an_edge() {
             "{theme:?}: opaque cards keep the shadow"
         );
 
-        let glass = tokens.glass();
+        let glass = tokens.clone().glass();
         assert_eq!(glass.card_glass, Color32::TRANSPARENT, "{theme:?}");
         assert_eq!(glass.card_edge, glass.separator, "{theme:?}");
         assert_eq!(
@@ -168,7 +168,7 @@ fn cards_draw_no_fill_and_no_shadow_with_the_glass_and_keep_an_edge() {
 #[test]
 fn the_rows_of_a_card_are_divided_by_the_faint_border_with_the_glass() {
     for (theme, tokens) in every_tokens() {
-        let glass = tokens.glass();
+        let glass = tokens.clone().glass();
         assert_eq!(glass.row_divider, glass.separator, "{theme:?}");
         assert_eq!(
             tokens.row_divider,
@@ -205,7 +205,7 @@ fn the_chosen_tab_is_the_crust_at_69_percent_with_the_glass() {
             "{theme:?}: opaque keeps the field"
         );
 
-        let glass = tokens.glass();
+        let glass = tokens.clone().glass();
         let crust = crust(tokens.window, tokens.shadow_shade);
         assert_eq!(glass.chosen_tab, crust.gamma_multiply(0.69), "{theme:?}");
         assert!(
@@ -224,7 +224,7 @@ fn hovers_are_the_crust_at_56_percent_with_the_glass() {
             "{theme:?}: the opaque hover is unchanged"
         );
 
-        let glass = tokens.glass();
+        let glass = tokens.clone().glass();
         let crust = crust(tokens.window, tokens.shadow_shade);
         assert_eq!(glass.item_hover, crust.gamma_multiply(0.56), "{theme:?}");
         assert!(
@@ -243,7 +243,7 @@ fn selections_are_the_crust_moved_31_percent_toward_the_accent_and_solid() {
         );
         assert_eq!(tokens.selection_text, tokens.on_tint, "{theme:?}");
 
-        let glass = tokens.glass();
+        let glass = tokens.clone().glass();
         let crust = crust(tokens.window, tokens.shadow_shade);
         assert_eq!(
             glass.selection,
@@ -259,7 +259,7 @@ fn selections_are_the_crust_moved_31_percent_toward_the_accent_and_solid() {
 #[test]
 fn a_selected_row_under_the_pointer_keeps_the_selection_and_is_solid() {
     for (theme, tokens) in every_tokens() {
-        let glass = tokens.glass();
+        let glass = tokens.clone().glass();
         let crust = crust(tokens.window, tokens.shadow_shade);
         assert_eq!(
             glass.tint_hover,
@@ -274,7 +274,7 @@ fn a_selected_row_under_the_pointer_keeps_the_selection_and_is_solid() {
 #[test]
 fn separators_are_the_button_colour_at_8_percent_with_the_glass() {
     for (theme, tokens) in every_tokens() {
-        let glass = tokens.glass();
+        let glass = tokens.clone().glass();
         assert_eq!(
             glass.separator,
             tokens.field.gamma_multiply(0.08),
@@ -294,7 +294,11 @@ fn the_hairlines_of_the_bands_are_the_separator_with_the_glass_and_the_outline_w
             tokens.rule, tokens.outline,
             "{theme:?}: opaque hairlines keep the outline"
         );
-        assert_eq!(tokens.glass().rule, tokens.glass().separator, "{theme:?}");
+        assert_eq!(
+            tokens.clone().glass().rule,
+            tokens.glass().separator,
+            "{theme:?}"
+        );
     }
 }
 

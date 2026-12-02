@@ -14,9 +14,11 @@ use tokio::runtime::Runtime;
 use toolbox_core::Snapshot;
 use toolbox_core::domains::{InstalledPackages, SyncPackages};
 use toolbox_core::features::kernels::LinuxPackages;
-use toolbox_gui::queue::Queue;
 use toolbox_gui::testing::PATIENCE;
-use toolbox_gui::{App, Setup, apply, snapshot};
+use toolbox_gui::{App, Setup, snapshot};
+use toolbox_plan::protocol::Mode;
+use toolbox_services::apply;
+use toolbox_services::queue::Queue;
 use toolbox_system::{Probe, ProbeError, ProbeIssue};
 
 use crate::common::{HEIGHT, installing, packages, window};
@@ -53,24 +55,19 @@ fn installed(names: &[&str]) -> Snapshot {
 /// The app with firefox and vlc queued, and a probe that answers whatever
 /// the test sends, counting its reads.
 pub fn app() -> Reading {
-    app_with(false)
+    app_on(Mode::Run, Theme::Dark)
 }
 
-/// As [`app`], in a dry run when `dry_run`.
-pub fn app_with(dry_run: bool) -> Reading {
-    app_on(dry_run, Theme::Dark)
-}
-
-pub fn app_on(dry_run: bool, theme: Theme) -> Reading {
-    app_sized(HEIGHT, dry_run, theme)
+pub fn app_on(mode: Mode, theme: Theme) -> Reading {
+    app_sized(HEIGHT, mode, theme)
 }
 
 /// As [`app`], in a window `height` tall, its first read still running.
 pub fn app_at(height: f32) -> Reading {
-    app_sized(height, false, Theme::Dark)
+    app_sized(height, Mode::Run, Theme::Dark)
 }
 
-fn app_sized(height: f32, dry_run: bool, theme: Theme) -> Reading {
+fn app_sized(height: f32, mode: Mode, theme: Theme) -> Reading {
     let runtime = Runtime::new().unwrap();
     let handle = runtime.handle().clone();
     let (answer, answers): (Sender<Answer>, Receiver<Answer>) = crossbeam_channel::unbounded();
@@ -99,7 +96,7 @@ fn app_sized(height: f32, dry_run: bool, theme: Theme) -> Reading {
                 toolbox_gui::waking::repaint(cc.egui_ctx.clone()),
                 launcher,
             )),
-            dry_run,
+            mode,
             ..Setup::default()
         };
 
@@ -197,7 +194,7 @@ pub fn failed_units_bar() -> Reading {
 
 /// The failed-units bar of [`failed_units_bar`], drawn on `theme`.
 pub fn failed_units_bar_on(theme: Theme) -> Reading {
-    let (mut harness, runtime, answer, reads) = app_on(true, theme);
+    let (mut harness, runtime, answer, reads) = app_on(Mode::DryRun, theme);
     let issues = vec![ProbeIssue {
         probe: Probe::Units,
         error: ProbeError::fake("no bus"),

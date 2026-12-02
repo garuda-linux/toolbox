@@ -15,7 +15,7 @@ macro_rules! icon {
                 $name,
                 ".svg"
             )),
-            tinted: true,
+            kind: $crate::icons::Kind::Glyph,
             uri: concat!("bytes://icons/bundled/", $name, "-symbolic.svg"),
         }
     };
@@ -29,7 +29,7 @@ macro_rules! icon {
                 $name,
                 ".svg"
             )),
-            tinted: true,
+            kind: $crate::icons::Kind::Action,
             uri: concat!("bytes://icons/bundled/", $name, ".svg"),
         }
     };
@@ -43,7 +43,7 @@ macro_rules! icon {
                 $name,
                 ".svg"
             )),
-            tinted: false,
+            kind: $crate::icons::Kind::Colour,
             uri: concat!("bytes://icons/bundled/", $name, ".svg"),
         }
     };

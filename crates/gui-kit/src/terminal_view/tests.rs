@@ -8,7 +8,7 @@ use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
 use toolbox_terminal::{Terminal, TerminalSize, encode_paste};
 
-use super::{TerminalOutput, TerminalView};
+use super::{Output, TerminalView};
 use crate::testing::harness;
 
 const HINT: &str = "Ctrl+Tab leaves the terminal.";
@@ -41,7 +41,7 @@ fn console(text: &[u8]) -> Harness<'static, Console> {
     // CJK glyphs. A box still shows where a wide character sits.
     let mut harness = harness(500.0, 200.0).allow_missing_glyphs().build_ui_state(
         |ui, console: &mut Console| {
-            let TerminalOutput {
+            let Output {
                 response: _,
                 bytes,
                 fitting,

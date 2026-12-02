@@ -19,7 +19,7 @@ use serde::{Deserialize, Serialize};
 use toolbox_catalog::SchemeMode;
 use toolbox_config::{Autostart, Language, LogLevel, RefreshInterval, SettingChange, Settings};
 use toolbox_gui_kit::palette::Palette;
-use toolbox_gui_kit::toasts::{ToastKind, raise};
+use toolbox_gui_kit::toasts::{self, raise};
 use toolbox_plan::SchemeId;
 
 use crate::command::{AppCommand, Command};
@@ -155,7 +155,7 @@ impl FileStore {
                         if tell && let Some(ctx) = &ctx {
                             let cause = [("cause", i18n::Arg::from(&error))];
                             let text = i18n::text_with(ctx, "settings-not-saved", &cause);
-                            raise(ctx, ToastKind::Error, text);
+                            raise(ctx, toasts::Kind::Error, text);
                             ctx.request_repaint();
                         }
                     }

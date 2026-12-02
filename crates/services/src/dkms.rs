@@ -25,19 +25,19 @@ impl Dkms {
 /// gave it, without the probe's own prefix.
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 #[error("{0}")]
-pub struct DkmsFailure(pub String);
+pub struct DkmsError(pub String);
 
 /// # Errors
 ///
-/// [`DkmsFailure`], the reason dkms failed with.
-pub fn dkms_answer(answer: Result<Vec<DkmsEntry>, ProbeError>) -> Result<Dkms, DkmsFailure> {
+/// [`DkmsError`], the reason dkms failed with.
+pub fn dkms_answer(answer: Result<Vec<DkmsEntry>, ProbeError>) -> Result<Dkms, DkmsError> {
     match answer {
         Ok(entries) => Ok(Dkms::Modules(entries)),
         Err(ProbeError::Unavailable) => Ok(Dkms::NotInstalled),
-        Err(error) => {
-            let reason = error.reason().unwrap_or_default();
+        Err(ProbeError::Failed(failure)) => {
+            let reason = failure.to_string();
             tracing::warn!("dkms status: {reason}");
-            Err(DkmsFailure(reason))
+            Err(DkmsError(reason))
         }
     }
 }

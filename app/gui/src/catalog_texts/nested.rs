@@ -7,8 +7,8 @@ use std::borrow::Cow;
 use egui::Context;
 use toolbox_catalog::Check;
 use toolbox_plan::{
-    InvalidConfigFilePath, InvalidConfigText, InvalidConfigWord, InvalidHomePath, InvalidName,
-    InvalidPathShape,
+    InvalidConfigFilePathError, InvalidConfigTextError, InvalidConfigWordError,
+    InvalidHomePathError, InvalidNameError, InvalidPathShapeError,
 };
 
 use super::{counted_text, escaped_text, plain_text};
@@ -16,7 +16,7 @@ use crate::i18n::{self, Arg};
 use crate::probe_texts;
 
 /// A name the workspace's rules refuse, worded as the probe texts word one.
-pub(super) fn name(ctx: &Context, invalid: &InvalidName) -> Cow<'static, str> {
+pub(super) fn name(ctx: &Context, invalid: &InvalidNameError) -> Cow<'static, str> {
     let kind = i18n::text(ctx, probe_texts::kind_id(invalid.kind()));
     let reason = probe_texts::reason_words(ctx, invalid.reason());
     let value = invalid.shown_value();
@@ -48,82 +48,84 @@ pub(super) fn duplicate_check(ctx: &Context, check: &Check) -> Cow<'static, str>
 }
 
 /// A path below the home that breaks a rule of its type.
-pub(super) fn home_path(ctx: &Context, error: &InvalidHomePath) -> Cow<'static, str> {
+pub(super) fn home_path(ctx: &Context, error: &InvalidHomePathError) -> Cow<'static, str> {
     match error {
-        InvalidHomePath::Shape(InvalidPathShape::Empty) => {
+        InvalidHomePathError::Shape(InvalidPathShapeError::Empty) => {
             plain_text(ctx, "catalog-problem-home-path-empty")
         }
-        InvalidHomePath::Shape(InvalidPathShape::TooLong { max }) => {
+        InvalidHomePathError::Shape(InvalidPathShapeError::TooLong { max }) => {
             counted_text(ctx, "catalog-problem-home-path-too-long", *max)
         }
-        InvalidHomePath::Absolute(path) => {
+        InvalidHomePathError::Absolute(path) => {
             escaped_text(ctx, "catalog-problem-home-path-absolute", path)
         }
-        InvalidHomePath::Shape(InvalidPathShape::InvalidCharacter(character)) => escaped_text(
-            ctx,
-            "catalog-problem-home-path-invalid-character",
-            &character.to_string(),
-        ),
-        InvalidHomePath::Shape(InvalidPathShape::InvalidComponent(path)) => {
+        InvalidHomePathError::Shape(InvalidPathShapeError::InvalidCharacter(character)) => {
+            escaped_text(
+                ctx,
+                "catalog-problem-home-path-invalid-character",
+                &character.to_string(),
+            )
+        }
+        InvalidHomePathError::Shape(InvalidPathShapeError::InvalidComponent(path)) => {
             escaped_text(ctx, "catalog-problem-home-path-invalid-component", path)
         }
     }
 }
 
 /// A config word that breaks a rule of its type.
-pub(super) fn config_word(ctx: &Context, error: &InvalidConfigWord) -> Cow<'static, str> {
+pub(super) fn config_word(ctx: &Context, error: &InvalidConfigWordError) -> Cow<'static, str> {
     match error {
-        InvalidConfigWord::Empty => plain_text(ctx, "catalog-problem-config-word-empty"),
-        InvalidConfigWord::TooLong { max } => {
+        InvalidConfigWordError::Empty => plain_text(ctx, "catalog-problem-config-word-empty"),
+        InvalidConfigWordError::TooLong { max } => {
             counted_text(ctx, "catalog-problem-config-word-too-long", *max)
         }
-        InvalidConfigWord::InvalidCharacter(character) => escaped_text(
+        InvalidConfigWordError::InvalidCharacter(character) => escaped_text(
             ctx,
             "catalog-problem-config-word-invalid-character",
             &character.to_string(),
         ),
-        InvalidConfigWord::Padded(word) => {
+        InvalidConfigWordError::Padded(word) => {
             escaped_text(ctx, "catalog-problem-config-word-padded", word)
         }
     }
 }
 
 /// A config file text the helper refuses to write.
-pub(super) fn config_text(ctx: &Context, error: &InvalidConfigText) -> Cow<'static, str> {
+pub(super) fn config_text(ctx: &Context, error: &InvalidConfigTextError) -> Cow<'static, str> {
     match error {
-        InvalidConfigText::TooLarge { max } => {
+        InvalidConfigTextError::TooLarge { max } => {
             counted_text(ctx, "catalog-problem-config-text-too-large", *max)
         }
-        InvalidConfigText::NotText => plain_text(ctx, "catalog-problem-config-text-not-text"),
+        InvalidConfigTextError::NotText => plain_text(ctx, "catalog-problem-config-text-not-text"),
     }
 }
 
 /// A root-owned config file path that breaks a rule of its type.
-pub(super) fn config_path(ctx: &Context, error: &InvalidConfigFilePath) -> Cow<'static, str> {
+pub(super) fn config_path(ctx: &Context, error: &InvalidConfigFilePathError) -> Cow<'static, str> {
     match error {
-        InvalidConfigFilePath::Shape(InvalidPathShape::Empty) => {
+        InvalidConfigFilePathError::Shape(InvalidPathShapeError::Empty) => {
             plain_text(ctx, "catalog-problem-config-path-empty")
         }
-        InvalidConfigFilePath::Shape(InvalidPathShape::TooLong { max }) => {
+        InvalidConfigFilePathError::Shape(InvalidPathShapeError::TooLong { max }) => {
             counted_text(ctx, "catalog-problem-config-path-too-long", *max)
         }
-        InvalidConfigFilePath::Relative(path) => {
+        InvalidConfigFilePathError::Relative(path) => {
             escaped_text(ctx, "catalog-problem-config-path-relative", path)
         }
-        InvalidConfigFilePath::Shape(InvalidPathShape::InvalidCharacter(character)) => {
+        InvalidConfigFilePathError::Shape(InvalidPathShapeError::InvalidCharacter(character)) => {
             escaped_text(
                 ctx,
                 "catalog-problem-config-path-invalid-character",
                 &character.to_string(),
             )
         }
-        InvalidConfigFilePath::Shape(InvalidPathShape::InvalidComponent(path)) => {
+        InvalidConfigFilePathError::Shape(InvalidPathShapeError::InvalidComponent(path)) => {
             escaped_text(ctx, "catalog-problem-config-path-invalid-component", path)
         }
-        InvalidConfigFilePath::OutsideRoots(path) => {
+        InvalidConfigFilePathError::OutsideRoots(path) => {
             escaped_text(ctx, "catalog-problem-config-path-outside-roots", path)
         }
-        InvalidConfigFilePath::Withheld(path) => {
+        InvalidConfigFilePathError::Withheld(path) => {
             escaped_text(ctx, "catalog-problem-config-path-withheld", path)
         }
     }

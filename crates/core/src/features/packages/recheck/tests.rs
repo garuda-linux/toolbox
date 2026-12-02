@@ -1,12 +1,12 @@
 use std::collections::BTreeSet;
 
-use toolbox_plan::PackageName;
+use toolbox_plan::{PackageName, Toggle};
 use toolbox_state::packages::{InstallReason, LocalNode, PackageGraph};
 
 use super::recheck;
 use crate::domains::{InstalledPackages, Packages};
 use crate::test_support::package;
-use crate::{ChangeSet, Snapshot, Toggle};
+use crate::{ChangeSet, Snapshot};
 
 fn node(name: &str, reason: InstallReason, depends: &[&str]) -> LocalNode {
     LocalNode {

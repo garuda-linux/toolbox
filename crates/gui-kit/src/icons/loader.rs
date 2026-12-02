@@ -164,7 +164,7 @@ impl ImageLoader for ThemeLoader {
                 Slot::Done {
                     result: Ok(image),
                     used: _,
-                } => image.pixels.len() * size_of::<egui::Color32>(),
+                } => size_of_val(image.pixels()),
                 Slot::Done { result: _, used: _ } | Slot::Rendering => 0,
             })
             .sum()

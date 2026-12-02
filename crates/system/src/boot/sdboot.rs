@@ -11,7 +11,7 @@ use toolbox_plan::procedure::uki_rebuilds;
 use toolbox_plan::protocol::{ProgramAnswer, ReadKind};
 use toolbox_plan::sdboot::{KERNEL_CMDLINE, SdBootMenu, bootctl_default};
 use toolbox_plan::{GRUB_DEFAULTS, LoaderEntryId};
-use toolbox_state::boot::{BootLoader, KernelCmdline};
+use toolbox_state::boot::{BootLoader, CmdlineSource, KernelCmdline};
 
 use super::{MenuRead, SystemBootMenu};
 use crate::diagnostics::HelperReads;
@@ -126,7 +126,7 @@ pub(super) fn loader(root: &Path) -> Result<BootLoader, ProbeError> {
 
 pub(super) fn kernel_cmdline(root: &Path) -> Result<KernelCmdline, ProbeError> {
     if let Some(text) = files::read_optional(&root.join(KERNEL_CMDLINE))? {
-        return Ok(KernelCmdline::read(&text, false));
+        return Ok(KernelCmdline::read(&text, CmdlineSource::KernelFile));
     }
 
     // kernel-install takes the running line, other builders such as
@@ -139,5 +139,6 @@ pub(super) fn kernel_cmdline(root: &Path) -> Result<KernelCmdline, ProbeError> {
         return Err(ProbeError::Unavailable);
     }
 
-    files::read(&root.join(PROC_CMDLINE)).map(|text| KernelCmdline::read(&text, true))
+    files::read(&root.join(PROC_CMDLINE))
+        .map(|text| KernelCmdline::read(&text, CmdlineSource::Running))
 }

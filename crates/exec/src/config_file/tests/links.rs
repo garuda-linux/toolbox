@@ -179,7 +179,7 @@ fn a_dangling_link_is_neither_read_nor_created() {
     assert_eq!(
         inspect(root.path(), &path("/etc/dangling.conf")),
         Found::Link {
-            target: "/etc/real/gone.conf".to_owned(),
+            target: toolbox_text::plain("/etc/real/gone.conf"),
             reason: FetchRefusal::Dangling
         }
     );
@@ -216,7 +216,7 @@ fn a_link_to_a_folder_or_a_fifo_is_no_file() {
     assert_eq!(
         inspect(root.path(), &path("/etc/pipe.conf")),
         Found::Link {
-            target: "/etc/real/pipe".to_owned(),
+            target: toolbox_text::plain("/etc/real/pipe"),
             reason: FetchRefusal::NotRegular
         }
     );
@@ -253,7 +253,7 @@ fn a_link_into_a_forbidden_place_is_neither_read_nor_written() {
         assert_eq!(
             inspect(root.path(), &path(&link)),
             Found::Link {
-                target: format!("/{target}"),
+                target: toolbox_text::plain(&format!("/{target}")),
                 reason: FetchRefusal::Outside
             },
             "{link}"

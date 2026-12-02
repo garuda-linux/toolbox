@@ -3,7 +3,7 @@
 #[cfg(test)]
 mod tests;
 
-use toolbox_plan::{GroupName, ShellPath, UserName};
+use toolbox_plan::{GroupName, ShellPath, Toggle, UserName};
 
 use super::ADMIN_GROUPS;
 use super::listing::{GroupOrder, UserOrder, arrange_groups, arrange_users};
@@ -12,7 +12,7 @@ use super::rows::{
 };
 use crate::domains::{Accounts, AvailableShells};
 use crate::features::search::Needle;
-use crate::{ChangeSet, Snapshot, Toggle};
+use crate::{ChangeSet, Snapshot};
 
 /// What the lock entry of a user's menu does now: a queued lock or unlock
 /// is taken back, else the account goes the other way.

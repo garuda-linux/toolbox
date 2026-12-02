@@ -51,8 +51,11 @@ impl QueryKind {
 pub enum QueryError {
     #[error("{command} printed more than {limit} bytes")]
     TooLarge { command: Command, limit: usize },
-    #[error("{command} did not end within {seconds} seconds")]
-    TimedOut { command: Command, seconds: u64 },
+    #[error("{command} did not end within {} seconds", .deadline.as_secs())]
+    TimedOut {
+        command: Command,
+        deadline: Duration,
+    },
     #[error(
         "{command} ended with {}: {errors}",
         .code.map_or_else(|| "a signal".to_owned(), |code| format!("exit code {code}"))
@@ -124,7 +127,7 @@ pub fn run(
             },
             CaptureError::TimedOut => QueryError::TimedOut {
                 command: command.clone(),
-                seconds: QUERY_DEADLINE.as_secs(),
+                deadline: QUERY_DEADLINE,
             },
             other @ (CaptureError::Failed(_) | CaptureError::Missing | CaptureError::Cancelled) => {
                 QueryError::Capture(other)

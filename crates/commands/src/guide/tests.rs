@@ -6,7 +6,7 @@ use toolbox_plan::PageName;
 use unicode_width::UnicodeWidthStr as _;
 
 use super::{list, show, terminal};
-use crate::out::{Out, Settings};
+use crate::out::{Out, OutputSettings};
 
 const SUMMARY: &str = "# Summary\n\n# System\n\n- [Kernels](kernels.md)\n";
 
@@ -24,7 +24,7 @@ fn page() -> String {
 
 fn run(command: impl FnOnce(&mut Out<'_>) -> Exit) -> (Exit, String) {
     let mut out = Vec::new();
-    let exit = command(&mut Out::new(&mut out, Settings::default()));
+    let exit = command(&mut Out::new(&mut out, OutputSettings::default()));
     let text = String::from_utf8(out).unwrap_or_default();
     (exit, text.replace(": ", ":"))
 }

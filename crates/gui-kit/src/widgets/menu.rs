@@ -29,6 +29,9 @@ const HIGHLIGHT_INSET: f32 = 1.0;
 const PRESSED_INSET: f32 = 2.0;
 /// From an item's edge to its icon or text.
 pub(super) const ITEM_INSET: f32 = 10.0;
+/// A heading's room above its text, and its height beyond the text.
+const HEADING_TOP: f32 = 6.0;
+const HEADING_PAD: f32 = 10.0;
 /// Between the items of a menu or a list.
 pub(super) const LIST_GAP: f32 = 2.0;
 
@@ -308,13 +311,15 @@ fn paint_item_fill(ui: &Ui, rect: Rect, pointer: Pointer, tokens: &Tokens) {
 pub fn menu_heading(ui: &mut Ui, text: &str) {
     let tokens = tokens::current(ui.ctx());
     let galley = line(ui, text, Weight::SemiBold, SMALL, tokens.secondary);
-    let (rect, response) =
-        ui.allocate_exact_size(vec2(menu_room(ui), galley.size().y + 10.0), Sense::hover());
+    let (rect, response) = ui.allocate_exact_size(
+        vec2(menu_room(ui), galley.size().y + HEADING_PAD),
+        Sense::hover(),
+    );
 
     response.widget_info(|| WidgetInfo::labeled(Role::Label, true, text));
 
     let at = Rect::from_min_size(
-        pos2(rect.left() + ITEM_INSET, rect.top() + 6.0),
+        pos2(rect.left() + ITEM_INSET, rect.top() + HEADING_TOP),
         galley.size(),
     );
 

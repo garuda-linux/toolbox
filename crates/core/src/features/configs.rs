@@ -15,7 +15,7 @@ pub mod viewing;
 use std::collections::BTreeSet;
 
 pub use diff::{Change, Diff, Line};
-pub use key::{ConfigKey, InvalidConfigKey};
+pub use key::{ConfigKey, ConfigKeyError};
 use toolbox_catalog::{ConfigEntry, ConfigFileCatalog, SectionId};
 use toolbox_plan::{
     ConfigFileName, ConfigFilePath, EditCopy, Editor, EntryId, FetchRefusal, HomePath, Plan,
@@ -64,10 +64,6 @@ pub enum Action {
     Edit,
 }
 
-#[expect(
-    clippy::struct_excessive_bools,
-    reason = "each flag is an independent state of the row"
-)]
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Row {
     pub kind: RowKind,
@@ -78,8 +74,8 @@ pub struct Row {
     /// English from the catalog, except for a `child`: its file name.
     pub name: String,
     pub path: String,
-    pub description: String,
-    pub url: String,
+    pub description: Option<String>,
+    pub url: Option<String>,
     pub icon: String,
     pub action: Option<Action>,
     /// The file belongs to root: saving an edit needs an administrator.
@@ -87,7 +83,6 @@ pub struct Row {
     /// Shown but never edited here: the file hands out root or the
     /// accounts, so the helper does not write it.
     pub read_only: bool,
-    pub link: bool,
     /// Where a link leads, as far as it could be followed. `None` without
     /// a link.
     pub target: Option<OutsideText>,
@@ -108,23 +103,18 @@ impl Target {
 
     /// The last component, which names the private copy.
     pub fn file_name(&self) -> &str {
-        let path = match self {
+        last_component(match self {
             Self::Home(path) => path.as_str(),
             Self::Root(path) => path.as_str(),
-        };
-
-        path.rsplit_once('/').map_or(path, |(_, name)| name)
+        })
     }
 }
 
 impl Searchable for Row {
     fn texts(&self) -> impl Iterator<Item = &str> {
-        [
-            self.name.as_str(),
-            self.path.as_str(),
-            self.description.as_str(),
-        ]
-        .into_iter()
+        [self.name.as_str(), self.path.as_str()]
+            .into_iter()
+            .chain(self.description.as_deref())
     }
 }
 
@@ -258,8 +248,8 @@ fn entry_rows(
         key: Some(ConfigKey::entry(entry.id().clone())),
         name: entry.name().to_owned(),
         path: target.shown(),
-        description: entry.description().unwrap_or_default().to_owned(),
-        url: entry.url().unwrap_or_default().to_owned(),
+        description: entry.description().map(str::to_owned),
+        url: entry.url().map(str::to_owned),
         admin,
         read_only: entry.is_read_only(),
         ..Row::default()
@@ -316,7 +306,6 @@ fn file_row(base: Row, target: &Target, link: Option<&Link>) -> Row {
     Row {
         kind: RowKind::File,
         action: action(target, base.read_only, refusal),
-        link: link.is_some(),
         target: link.map(|link| link.target.clone()),
         refusal,
         ..base
@@ -332,4 +321,8 @@ const fn action(target: &Target, read_only: bool, refusal: Option<FetchRefusal>)
         (Target::Root(_), true, None) => Some(Action::View),
         (Target::Root(_), false, None) | (Target::Home(_), _, _) => Some(Action::Edit),
     }
+}
+
+fn last_component(path: &str) -> &str {
+    path.rsplit_once('/').map_or(path, |(_, name)| name)
 }

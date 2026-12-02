@@ -47,8 +47,7 @@ pub struct Session {
     child: Child,
     master: File,
     output: Receiver<Chunk>,
-    /// Absent only while [`Self::spawn`] starts it.
-    writer: Option<Writer>,
+    writer: Writer,
     cancellation: Cancellation,
     exit: Option<Exit>,
 }
@@ -61,29 +60,26 @@ impl Session {
     pub fn spawn(command: &PtyCommand) -> io::Result<Self> {
         let (child, master) = spawn::spawn(command)?;
         let (sender, output) = mpsc::sync_channel(OUTPUT_QUEUE);
-        let mut session = Self {
+        let writer = master
+            .try_clone()
+            .and_then(|reading_end| reader::start(reading_end, sender))
+            .map_err(|error| spawn::stage_error("read the terminal", error))
+            .and_then(|()| {
+                master
+                    .try_clone()
+                    .and_then(Writer::start)
+                    .map_err(|error| spawn::stage_error("write to the terminal", error))
+            })
+            .inspect_err(|_| abandon(&child))?;
+
+        let session = Self {
             child,
             master,
             output,
-            writer: None,
+            writer,
             cancellation: Cancellation::default(),
             exit: None,
         };
-
-        // On failure the session is dropped, which kills the program.
-        session
-            .master
-            .try_clone()
-            .and_then(|reading_end| reader::start(reading_end, sender))
-            .map_err(|error| spawn::stage_error("read the terminal", error))?;
-
-        session.writer = Some(
-            session
-                .master
-                .try_clone()
-                .and_then(Writer::start)
-                .map_err(|error| spawn::stage_error("write to the terminal", error))?,
-        );
 
         tracing::debug!(
             "started {} in a pseudo-terminal (pid {})",
@@ -112,10 +108,7 @@ impl Session {
     /// `WouldBlock` when too much input already waits for the program,
     /// `BrokenPipe` after a cancel or once the terminal is closed.
     pub fn input(&self, data: impl Into<Vec<u8>>) -> io::Result<()> {
-        self.writer.as_ref().map_or_else(
-            || Err(io::ErrorKind::BrokenPipe.into()),
-            |writer| writer.send(data.into()),
-        )
+        self.writer.send(data.into())
     }
 
     /// The kernel sends the program SIGWINCH.
@@ -134,9 +127,7 @@ impl Session {
     ///
     /// When the signal cannot be sent.
     pub fn cancel(&mut self, now: Instant) -> io::Result<()> {
-        if let Some(writer) = &self.writer {
-            writer.abandon();
-        }
+        self.writer.abandon();
 
         let signal = self.cancellation.start(now);
         self.send(signal)
@@ -198,24 +189,28 @@ impl Session {
 
 impl Drop for Session {
     fn drop(&mut self) {
-        if self.exit.is_some() {
-            return;
+        if self.exit.is_none() {
+            abandon(&self.child);
         }
-
-        if let Err(error) = self.send(Some(Signal::Kill)) {
-            tracing::warn!("cannot kill the abandoned program {}: {error}", self.id());
-        }
-
-        // A program stuck in the kernel outlives SIGKILL for a while, and
-        // waiting here would hold the dropping thread with it. Without the
-        // thread the program stays a zombie until this process ends.
-        let pid = Pid::from_child(&self.child);
-        let reaper = std::thread::Builder::new()
-            .name("pty-reap".to_owned())
-            .spawn(move || waitid(WaitId::Pid(pid), WaitIdOptions::EXITED).ok());
-
-        drop(reaper);
     }
+}
+
+/// Kills the process group of a program nobody waits for any more.
+fn abandon(child: &Child) {
+    let pid = Pid::from_child(child);
+
+    if let Err(error) = signal_group(pid, Signal::Kill) {
+        tracing::warn!("cannot kill the abandoned program {}: {error}", child.id());
+    }
+
+    // A program stuck in the kernel outlives SIGKILL for a while, and
+    // waiting here would hold the dropping thread with it. Without the
+    // thread the program stays a zombie until this process ends.
+    let reaper = std::thread::Builder::new()
+        .name("pty-reap".to_owned())
+        .spawn(move || waitid(WaitId::Pid(pid), WaitIdOptions::EXITED).ok());
+
+    drop(reaper);
 }
 
 /// Whether the program has ended, without reaping it. A zombie keeps its

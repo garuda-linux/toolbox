@@ -267,7 +267,7 @@ fn a_narrow_window_starts_with_the_sidebar_folded_and_ctrl_b_unfolds_it() {
 #[test]
 fn f1_opens_the_guide_on_the_page_it_was_pressed_on() {
     let mut harness = launch(Setup {
-        open: Some(toolbox_gui::page::PageId::Kernels),
+        open: Some(toolbox_services::page::PageId::Kernels),
         ..Setup::default()
     });
 

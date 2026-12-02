@@ -4,7 +4,7 @@ use super::{
     HopLimit, MacAddress, PingCount, PingTimeout, blacklist_entry, blacklisted_modules,
     set_blacklisted,
 };
-use crate::{HostName, KernelModule, OutOfRange, Reason, Toggle};
+use crate::{HostName, KernelModule, OutOfRangeError, Reason, Toggle};
 
 /// `/usr/lib/modprobe.d/systemd.conf` of the Lima image: comments and
 /// `options` lines, no blacklist.
@@ -86,7 +86,7 @@ fn numbers_stay_inside_their_range() {
     assert_eq!(PingCount::new(100).unwrap().to_string(), "100");
     assert_eq!(
         PingCount::new(0).unwrap_err(),
-        OutOfRange {
+        OutOfRangeError {
             value: 0,
             min: 1,
             max: 100

@@ -215,10 +215,10 @@ fn an_expanded_folder_lists_its_files() {
     );
 
     assert_eq!(
-        (child.description.as_str(), child.url.as_str()),
+        (child.description.as_deref(), child.url.as_deref()),
         (
-            "Kernel module options",
-            "https://wiki.archlinux.org/title/Kernel_module"
+            Some("Kernel module options"),
+            Some("https://wiki.archlinux.org/title/Kernel_module")
         )
     );
 

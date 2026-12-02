@@ -8,7 +8,7 @@ use toolbox_state::kernels::{DkmsState, KernelReleases, RunningKernel};
 
 use super::{Dkms, KernelSource as _, SystemKernels, running_release};
 use crate::test_support::fake_program;
-use crate::{Failure, MissingFact, ProbeError, Subject};
+use crate::{MissingFactError, ProbeError, SourceError, Subject};
 
 /// The Lima VM with `linux-garuda` only.
 const IMAGE_RELEASE: &str = include_str!("fixtures/image/osrelease");
@@ -222,8 +222,8 @@ fn an_empty_release_file_names_no_release() {
 
     assert_eq!(
         running_release(root.path()),
-        Err(ProbeError::Failed(Failure::Missing(
-            MissingFact::KernelRelease
+        Err(ProbeError::Failed(SourceError::Missing(
+            MissingFactError::KernelRelease
         )))
     );
 }
@@ -235,7 +235,7 @@ fn a_release_that_is_no_folder_name_is_invalid() {
 
     assert!(matches!(
         running_release(root.path()),
-        Err(ProbeError::Failed(Failure::Invalid {
+        Err(ProbeError::Failed(SourceError::Invalid {
             what: Subject::RunningKernel,
             error: _,
         }))

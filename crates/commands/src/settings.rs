@@ -15,8 +15,8 @@ use toolbox_cli::Exit;
 use toolbox_cli::args::{OnOff, Read, SettingKey, SettingsCommand};
 use toolbox_cli::output::{Row, json};
 use toolbox_config::{
-    AUTOSTART_ENTRY, Autostart, InvalidLanguage, Language, LogLevel, MAX_MINUTES, MIN_MINUTES,
-    Paths, RefreshInterval, SettingChange, Settings, SettingsError,
+    AUTOSTART_ENTRY, Autostart, Language, LanguageError, LogLevel, MAX_MINUTES, MIN_MINUTES, Paths,
+    RefreshInterval, SettingChange, Settings, SettingsError,
 };
 use toolbox_plan::SchemeId;
 use toolbox_services::catalogs::catalog_dir_from_env;
@@ -26,8 +26,8 @@ use crate::out::{Out, warn};
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct SettingRow {
-    #[serde(rename = "id")]
-    pub key: String,
+    #[serde(rename = "id", serialize_with = "crate::lists::as_str")]
+    pub key: SettingKey,
     pub value: String,
 }
 
@@ -35,7 +35,7 @@ pub struct SettingRow {
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum SettingError {
     #[error(transparent)]
-    Language(#[from] InvalidLanguage),
+    Language(#[from] LanguageError),
     #[error("`{0}` is no number of minutes, {MIN_MINUTES} to {MAX_MINUTES}, or never")]
     Minutes(String),
     #[error(transparent)]
@@ -67,7 +67,7 @@ pub fn command(command: SettingsCommand, out: &mut Out<'_>) -> Exit {
         }
         SettingsCommand::Get(args) => {
             let settings = shown(&file, out);
-            let text = get_text(args.read, &settings, args.key, autostart.is_enabled());
+            let text = setting_text(args.read, &settings, args.key, autostart.is_enabled());
             write!(out, "{text}");
             Exit::Success
         }
@@ -199,19 +199,16 @@ pub fn rows(settings: &Settings, autostart: bool) -> Vec<SettingRow> {
     SettingKey::value_variants()
         .iter()
         .map(|&key| SettingRow {
-            key: key_name(key),
+            key,
             value: value(settings, key, autostart),
         })
         .collect()
 }
 
-pub fn get_text(read: Read, settings: &Settings, key: SettingKey, autostart: bool) -> String {
+pub fn setting_text(read: Read, settings: &Settings, key: SettingKey, autostart: bool) -> String {
     let value = value(settings, key, autostart);
     if read.json {
-        json(&SettingRow {
-            key: key_name(key),
-            value,
-        })
+        json(&SettingRow { key, value })
     } else {
         format!("{value}\n")
     }
@@ -227,9 +224,9 @@ pub fn setting_listing<'a>(rows: &[&'a SettingRow]) -> Listing<'a> {
             .iter()
             .map(|row| {
                 Row::plain([
-                    Cow::from(row.key.as_str()),
+                    Cow::from(row.key.into_str()),
                     Cow::from(row.value.as_str()),
-                    Cow::from(about(&row.key)),
+                    Cow::from(about(row.key)),
                 ])
             })
             .collect(),
@@ -239,18 +236,10 @@ pub fn setting_listing<'a>(rows: &[&'a SettingRow]) -> Listing<'a> {
     }
 }
 
-fn about(key: &str) -> String {
-    SettingKey::from_str(key, false)
-        .ok()
-        .and_then(|key| key.to_possible_value())
+fn about(key: SettingKey) -> String {
+    key.to_possible_value()
         .and_then(|value| value.get_help().map(ToString::to_string))
         .unwrap_or_default()
-}
-
-/// The name `settings set` takes, as clap spells the value.
-fn key_name(key: SettingKey) -> String {
-    key.to_possible_value()
-        .map_or_else(String::new, |value| value.get_name().to_owned())
 }
 
 pub fn on_off(value: &str) -> Result<bool, OnOffError> {

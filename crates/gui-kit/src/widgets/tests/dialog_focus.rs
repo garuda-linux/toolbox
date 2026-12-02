@@ -2,7 +2,7 @@ use egui::Id;
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
 
-use super::super::{ButtonKind, ModalWrapper, confirm_buttons};
+use super::super::{ButtonKind, Modal, confirm_buttons};
 use crate::testing::{focused, harness};
 
 fn page() -> Harness<'static, bool> {
@@ -17,7 +17,7 @@ fn page() -> Harness<'static, bool> {
                 return;
             }
 
-            let outcome = ModalWrapper::new(Id::unique("ask"), "Remove all changes")
+            let outcome = Modal::new(Id::unique("ask"), "Remove all changes")
                 .title_bar("Close")
                 .show(ui.ctx(), |ui| {
                     confirm_buttons(ui, "Keep", "Remove all", ButtonKind::Danger)

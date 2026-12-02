@@ -14,10 +14,10 @@ mod tests;
 
 use core::time::Duration;
 use std::sync::Arc;
-use std::time::{SystemTime, UNIX_EPOCH};
 
 pub use answer::Answer;
 pub use conditional::{Conditional, Validators};
+use jiff::Timestamp;
 /// The client's own error, the source of [`RequestError::NoAnswer`] and
 /// [`RequestError::Unreadable`].
 pub use ureq::Error as ClientError;
@@ -90,9 +90,9 @@ impl PartialEq for RequestError {
 
 impl Eq for RequestError {}
 
-/// Answers what time it is, in seconds since the epoch.
+/// Answers what time it is.
 pub trait Clock: Send + Sync {
-    fn now(&self) -> i64;
+    fn now(&self) -> Timestamp;
 }
 
 #[derive(Clone, Copy, Debug, Default)]
@@ -182,12 +182,8 @@ impl Https {
 }
 
 impl Clock for SystemClock {
-    fn now(&self) -> i64 {
-        SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .map_or(0, |since| {
-                i64::try_from(since.as_secs()).unwrap_or(i64::MAX)
-            })
+    fn now(&self) -> Timestamp {
+        Timestamp::now()
     }
 }
 

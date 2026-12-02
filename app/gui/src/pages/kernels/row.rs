@@ -1,9 +1,9 @@
 use std::borrow::Cow;
 
 use egui::{Context, Label, Response, Ui};
-use toolbox_core::Toggle;
 use toolbox_core::features::kernels::view::{Module, Row};
 use toolbox_core::features::kernels::{ModuleState, Refusal, may_remove};
+use toolbox_core::features::packages::Origin;
 use toolbox_core::features::toggles::shown::Control;
 use toolbox_gui_kit::fonts::{self, SMALL, Weight};
 use toolbox_gui_kit::icons::Icon;
@@ -13,6 +13,7 @@ use toolbox_gui_kit::widgets::{
     row_height, text_block_height_with,
 };
 use toolbox_gui_kit::{UiExt as _, tokens};
+use toolbox_plan::Toggle;
 
 use crate::command::{BootCommand, KernelEdit};
 use crate::i18n;
@@ -143,24 +144,23 @@ fn text(ui: &mut Ui, row: &Row) {
         ));
 
         ui.add(Label::new(cut).wrap())
-            .on_hover_text(&kernel.description);
+            .on_hover_text(kernel.description.as_str());
     }
 
-    let mut version = if kernel.repo.is_empty() {
-        i18n::text_with(
+    let mut version = match &kernel.origin {
+        Origin::Foreign => i18n::text_with(
             &ctx,
             "kernels-version-local",
             &[("version", Arg::from(&kernel.version))],
-        )
-    } else {
-        i18n::text_with(
+        ),
+        Origin::Repository(repo) => i18n::text_with(
             &ctx,
             "kernels-version",
             &[
                 ("version", Arg::from(&kernel.version)),
-                ("repo", Arg::from(&kernel.repo)),
+                ("repo", Arg::from(repo)),
             ],
-        )
+        ),
     };
 
     if let Some(installed) = kernel

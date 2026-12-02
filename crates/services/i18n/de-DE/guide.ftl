@@ -1,4 +1,3 @@
-
 page-guide-subtitle = Erklärungen zu allen Seiten von Garuda Toolbox.
 guide-search = Handbuch durchsuchen
 guide-search-hint = Handbuch durchsuchen

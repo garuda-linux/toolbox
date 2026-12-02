@@ -1,7 +1,9 @@
 use toolbox_core::features::services::{ActiveState, FileState};
-use toolbox_plan::{GroupName, HomeDirectory, LocaleName, ShellPath, UnitName, UserName};
+use toolbox_plan::{
+    GroupName, HomeDirectory, LocaleName, PackageName, ShellPath, UnitName, UserName,
+};
 
-use crate::lists::{GroupRow, LocaleRow, ServiceRow, UserRow};
+use crate::lists::{GroupRow, KernelRow, LocaleRow, ServiceRow, UserRow};
 
 /// The unit, group and locale ids are plain strings in JSON.
 #[test]
@@ -71,4 +73,26 @@ fn a_user_row_as_json_keeps_home_and_shell_as_strings() {
         serde_json::to_string(&outside).unwrap(),
         r#"{"id":"grace","uid":0,"name":null,"home":"/root","shell":""}"#
     );
+}
+
+/// `default` is null while the boot menu is unread, never a guessed false.
+#[test]
+fn a_kernel_row_as_json_says_null_for_a_default_it_does_not_know() {
+    let row = |default| KernelRow {
+        name: PackageName::new("linux-lts").unwrap(),
+        version: "6.12.1-1".to_owned(),
+        installed: true,
+        running: false,
+        default,
+        headers: true,
+    };
+
+    for (default, shown) in [(None, "null"), (Some(false), "false"), (Some(true), "true")] {
+        assert_eq!(
+            serde_json::to_string(&row(default)).unwrap(),
+            format!(
+                r#"{{"id":"linux-lts","version":"6.12.1-1","installed":true,"running":false,"default":{shown},"headers":true}}"#
+            )
+        );
+    }
 }

@@ -61,7 +61,7 @@ pub fn recheck_grub(changes: &mut ChangeSet, snapshot: &Snapshot) -> Option<usiz
     let state = grub(snapshot).ok()?;
     let queued = GrubDefaults::queued(changes, GrubKey::KernelParameters);
 
-    if state.parameters.is_some() || queued.is_none() {
+    if state.kernel_parameters.is_ok() || queued.is_none() {
         return Some(0);
     }
 

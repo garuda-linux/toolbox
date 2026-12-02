@@ -3,7 +3,7 @@
 
 use core::ops::Range;
 
-use toolbox_plan::{ConfigText, InvalidConfigText, Resolution};
+use toolbox_plan::{ConfigText, InvalidConfigTextError, Resolution};
 
 use super::Pick;
 use crate::features::configs::{Change, Diff};
@@ -52,7 +52,7 @@ pub struct Comparison {
 pub struct CachedComparison {
     comparison: Comparison,
     picks: Vec<Pick>,
-    resolution: Result<Resolution, InvalidConfigText>,
+    resolution: Result<Resolution, InvalidConfigTextError>,
 }
 
 impl Comparison {
@@ -134,8 +134,8 @@ impl Comparison {
 
     /// # Errors
     ///
-    /// [`InvalidConfigText`] for a merged text that is too large.
-    pub fn resolution(&self, picks: &[Pick]) -> Result<Resolution, InvalidConfigText> {
+    /// [`InvalidConfigTextError`] for a merged text that is too large.
+    pub fn resolution(&self, picks: &[Pick]) -> Result<Resolution, InvalidConfigTextError> {
         let picked = |wanted: Pick| {
             (0..self.changes()).all(|index| picks.get(index).copied().unwrap_or_default() == wanted)
         };
@@ -168,7 +168,7 @@ impl CachedComparison {
         &self.comparison
     }
 
-    pub fn resolution(&mut self, picks: &[Pick]) -> &Result<Resolution, InvalidConfigText> {
+    pub fn resolution(&mut self, picks: &[Pick]) -> &Result<Resolution, InvalidConfigTextError> {
         self.resolved(picks).1
     }
 
@@ -176,7 +176,7 @@ impl CachedComparison {
     pub fn resolved(
         &mut self,
         picks: &[Pick],
-    ) -> (&Comparison, &Result<Resolution, InvalidConfigText>) {
+    ) -> (&Comparison, &Result<Resolution, InvalidConfigTextError>) {
         if self.picks != picks {
             self.resolution = self.comparison.resolution(picks);
             picks.clone_into(&mut self.picks);

@@ -1,6 +1,6 @@
 # Garuda Toolbox notes for agents
 
-Rust desktop app and CLI (egui and eframe 0.37 on wgpu, tokio, Rust
+Rust desktop app and CLI (egui and eframe 0.38 on wgpu, tokio, Rust
 edition 2024) that maintains and configures Garuda Linux and other Arch
 based systems ([constraints](docs/agents/architecture.md#constraints)).
 `reference/` (git-ignored) holds the Electron app this one replaces. Read

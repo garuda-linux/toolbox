@@ -12,15 +12,15 @@ use super::super::{
 };
 use crate::icons;
 use crate::testing::harness;
-use crate::tokens::{self, Sizes};
+use crate::tokens::{self, Sizes, Tokens};
 
 /// Wide enough that no text fits beside a control in the test rows.
 const WIDE: f32 = 400.0;
 
 fn with_gap(ctx: &Context, gap: f32) {
-    let mut current = tokens::current(ctx);
+    let mut current = Tokens::clone(&tokens::current(ctx));
     current.sizes.text_to_control = gap;
-    tokens::store(ctx, current, current);
+    tokens::store(ctx, current.clone(), current);
 }
 
 fn drawn(gap: f32, body: impl FnMut(&mut Ui) + 'static) -> Harness<'static> {

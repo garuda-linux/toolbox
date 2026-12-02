@@ -20,7 +20,7 @@ fn an_edit_without_a_known_menu_is_refused_with_its_value() {
         &Snapshot::default(),
     );
 
-    assert!(handled.edit.is_none());
+    assert!(handled.queued().is_none());
     let refusal = boot.refusal().unwrap();
     assert_eq!(refusal.subject, "quiet");
 
@@ -30,6 +30,6 @@ fn an_edit_without_a_known_menu_is_refused_with_its_value() {
         &Snapshot::default(),
     );
 
-    assert!(dismissed.taken);
+    assert!(dismissed.is_taken());
     assert!(boot.refusal().is_none());
 }

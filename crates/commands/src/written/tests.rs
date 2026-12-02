@@ -3,7 +3,7 @@ use std::io::{self, Write};
 use toolbox_cli::Exit;
 
 use super::finished;
-use crate::out::{Out, Settings};
+use crate::out::{Out, OutputSettings};
 
 struct Failing(io::ErrorKind);
 
@@ -18,7 +18,7 @@ impl Write for Failing {
 }
 
 fn written(writer: &mut dyn Write, exit: Exit) -> Result<Exit, io::ErrorKind> {
-    let mut out = Out::new(writer, Settings::default());
+    let mut out = Out::new(writer, OutputSettings::default());
     write!(out, "rows");
     write!(out, "more rows");
     finished(exit, out.finish().failed)

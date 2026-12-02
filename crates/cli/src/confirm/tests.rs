@@ -1,6 +1,6 @@
 use std::collections::VecDeque;
 
-use super::{Consent, Prompt, consent};
+use super::{Asking, Consent, Prompt, consent};
 use crate::exit::Exit;
 
 struct Scripted {
@@ -34,7 +34,7 @@ impl Prompt for Scripted {
 fn yes_carries_the_change_out_without_a_question() {
     let mut prompt = Scripted::new(false, &[]);
 
-    assert_eq!(consent(&mut prompt, true, None), Consent::Given);
+    assert_eq!(consent(&mut prompt, Asking::Given, None), Consent::Given);
     assert_eq!(prompt.asked, Vec::<String>::new());
 }
 
@@ -42,7 +42,7 @@ fn yes_carries_the_change_out_without_a_question() {
 fn without_a_terminal_and_without_yes_nothing_changes() {
     let mut prompt = Scripted::new(false, &["y"]);
 
-    assert_eq!(consent(&mut prompt, false, None), Consent::NeedsYes);
+    assert_eq!(consent(&mut prompt, Asking::Ask, None), Consent::NeedsYes);
     assert_eq!(prompt.asked, Vec::<String>::new());
 }
 
@@ -57,7 +57,11 @@ fn only_y_or_yes_goes_on() {
         ("yep", Consent::Declined),
     ] {
         let mut prompt = Scripted::new(true, &[answer]);
-        assert_eq!(consent(&mut prompt, false, None), expected, "{answer:?}");
+        assert_eq!(
+            consent(&mut prompt, Asking::Ask, None),
+            expected,
+            "{answer:?}"
+        );
     }
 }
 
@@ -65,21 +69,21 @@ fn only_y_or_yes_goes_on() {
 fn a_closed_input_declines() {
     let mut prompt = Scripted::new(true, &[]);
 
-    assert_eq!(consent(&mut prompt, false, None), Consent::Declined);
+    assert_eq!(consent(&mut prompt, Asking::Ask, None), Consent::Declined);
 }
 
 #[test]
 fn a_destructive_change_wants_its_name_typed() {
     let mut prompt = Scripted::new(true, &["y"]);
     assert_eq!(
-        consent(&mut prompt, false, Some("full-reset")),
+        consent(&mut prompt, Asking::Ask, Some("full-reset")),
         Consent::Declined
     );
     assert!(prompt.asked[0].contains("full-reset"));
 
     let mut typed = Scripted::new(true, &["full-reset"]);
     assert_eq!(
-        consent(&mut typed, false, Some("full-reset")),
+        consent(&mut typed, Asking::Ask, Some("full-reset")),
         Consent::Given
     );
 }
@@ -89,7 +93,7 @@ fn yes_also_covers_a_destructive_change() {
     let mut prompt = Scripted::new(false, &[]);
 
     assert_eq!(
-        consent(&mut prompt, true, Some("full-reset")),
+        consent(&mut prompt, Asking::Given, Some("full-reset")),
         Consent::Given
     );
 }

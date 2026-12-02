@@ -13,11 +13,13 @@ pub mod view;
 
 use std::collections::{BTreeMap, HashMap};
 
-use toolbox_plan::PackageName;
+use toolbox_plan::{PackageName, Toggle};
 pub use toolbox_state::kernels::{
     DkmsEntry, DkmsState, KernelReleases, LinuxPackages, LocalPackage, ModuleState, ModuleStatus,
     RepoPackage, RunningKernel, builds, modules, parse_status,
 };
+use toolbox_state::packages::Origin;
+use toolbox_text::OutsideText;
 
 pub(crate) use self::edits::{build_release, builds_for};
 pub use self::edits::{set_builds, set_headers};
@@ -25,17 +27,16 @@ use self::names::{PREFIX, flavour_match, headers_of, is_base, priority};
 use crate::domains::Packages;
 use crate::features::packages::queue;
 use crate::features::{RefusalText as _, Refused};
-use crate::{ChangeSet, Snapshot, Toggle};
+use crate::{ChangeSet, Snapshot};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Kernel {
     pub name: PackageName,
     pub headers: PackageName,
-    /// Empty for an installed kernel no repository offers.
-    pub repo: String,
+    pub origin: Origin,
     /// What the repository offers, or the installed version without one.
     pub version: String,
-    pub description: String,
+    pub description: OutsideText,
     pub installed: Option<String>,
     pub headers_installed: bool,
 }
@@ -44,14 +45,14 @@ impl Kernel {
     const fn new(
         name: PackageName,
         headers: PackageName,
-        repo: String,
+        origin: Origin,
         version: String,
-        description: String,
+        description: OutsideText,
     ) -> Self {
         Self {
             name,
             headers,
-            repo,
+            origin,
             version,
             description,
             installed: None,
@@ -102,7 +103,7 @@ pub fn kernels(packages: &LinuxPackages, releases: &KernelReleases) -> Vec<Kerne
             .iter_mut()
             .find(|kernel| kernel.name == candidate.name)
         {
-            Some(listed) if priority(&candidate.repo) < priority(&listed.repo) => {
+            Some(listed) if priority(&candidate.origin) < priority(&listed.origin) => {
                 *listed = candidate;
             }
             Some(_) => {}
@@ -121,9 +122,9 @@ pub fn kernels(packages: &LinuxPackages, releases: &KernelReleases) -> Vec<Kerne
             kernels.push(Kernel::new(
                 package.name.clone(),
                 headers,
-                String::new(),
+                Origin::Foreign,
                 package.version.clone(),
-                package.description.clone().into_string(),
+                package.description.clone(),
             ));
         }
     }
@@ -378,9 +379,9 @@ fn offered(sync: &[RepoPackage]) -> Vec<Kernel> {
                 Kernel::new(
                     package.name.clone(),
                     headers,
-                    package.repo.clone(),
+                    Origin::Repository(package.repo.clone()),
                     package.version.clone(),
-                    package.description.clone().into_string(),
+                    package.description.clone(),
                 )
             })
         })

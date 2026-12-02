@@ -10,17 +10,19 @@ mod code;
 pub(crate) mod darkly;
 mod frost;
 mod glass;
-pub mod letters;
+mod letters;
 mod model;
 mod readability;
 mod roles;
 mod shade;
 mod shades;
-pub mod sizes;
+mod sizes;
 mod terminal;
 #[cfg(test)]
 mod tests;
 mod wash;
+
+use std::sync::Arc;
 
 use egui::{Color32, Context, Id, Theme};
 pub use letters::{LETTER_HUES, LetterTiles, Tile};
@@ -280,16 +282,16 @@ impl Surfaces {
 }
 
 pub fn store(ctx: &Context, dark: Tokens, light: Tokens) {
-    ctx.data_mut(|data| data.insert_temp(tokens_id(), (dark, light)));
+    ctx.data_mut(|data| data.insert_temp(tokens_id(), (Arc::new(dark), Arc::new(light))));
 }
 
 /// The tokens of the theme in use. Before any were stored, the fallback
 /// palette's.
-pub fn current(ctx: &Context) -> Tokens {
+pub fn current(ctx: &Context) -> Arc<Tokens> {
     let theme = ctx.theme();
-    ctx.data(|data| data.get_temp::<(Tokens, Tokens)>(tokens_id()))
+    ctx.data(|data| data.get_temp::<(Arc<Tokens>, Arc<Tokens>)>(tokens_id()))
         .map_or_else(
-            || Tokens::derive(&Palette::fallback(theme), theme),
+            || Arc::new(Tokens::derive(&Palette::fallback(theme), theme)),
             |(dark, light)| match theme {
                 Theme::Dark => dark,
                 Theme::Light => light,

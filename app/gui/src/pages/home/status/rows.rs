@@ -180,9 +180,9 @@ pub(super) fn health(
 ) {
     let ctx = ui.ctx().clone();
     let (title, icon) = if level >= HealthLevel::High {
-        ("home-health-errors", icons::DIALOG_ERROR)
+        ("home-health-errors", icons::colour::DIALOG_ERROR)
     } else {
-        ("home-health-warnings", icons::DIALOG_WARNING)
+        ("home-health-warnings", icons::colour::DIALOG_WARNING)
     };
 
     let detail = overview.health_messages.join("\n");
@@ -225,7 +225,7 @@ pub(super) fn disk(ui: &mut Ui, context: &PageContext<'_>) {
     let ctx = ui.ctx().clone();
     let title = i18n::text(&ctx, "home-disk");
     let detail = i18n::text(&ctx, "home-disk-detail");
-    ActionRow::new(icons::DIALOG_WARNING, &title)
+    ActionRow::new(icons::colour::DIALOG_WARNING, &title)
         .detail(&detail)
         .show(ui, |ui| {
             let open = i18n::text(&ctx, "home-disk-button");
@@ -249,7 +249,7 @@ pub(super) fn services(ui: &mut Ui, context: &PageContext<'_>, overview: &Overvi
         .map(UnitName::as_str)
         .collect();
 
-    ActionRow::new(icons::DIALOG_ERROR, &title)
+    ActionRow::new(icons::colour::DIALOG_ERROR, &title)
         .detail(&units.join("\n"))
         .show(ui, |ui| {
             let open = i18n::text(&ctx, "home-services-button");
@@ -290,7 +290,7 @@ pub(super) fn cleanup(ui: &mut Ui, context: &PageContext<'_>, overview: &Overvie
                 for operation in CLEANUP_OPERATIONS {
                     context.commands.send(MaintenanceCommand::Queue {
                         operation,
-                        on: toolbox_core::Toggle::from_on(!queued),
+                        on: toolbox_plan::Toggle::from_on(!queued),
                     });
                 }
             }

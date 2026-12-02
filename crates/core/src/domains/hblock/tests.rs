@@ -1,7 +1,7 @@
-use toolbox_plan::{PlannedAction, RootAction};
+use toolbox_plan::{PlannedAction, RootAction, Toggle};
 
 use super::{Hblock, HblockState};
-use crate::domain::{Summary, Toggle};
+use crate::domain::Summary;
 use crate::test_support::actions;
 use crate::{ChangeSet, Single, Snapshot, SummaryCode};
 

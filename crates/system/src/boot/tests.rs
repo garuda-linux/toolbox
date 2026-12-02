@@ -74,8 +74,10 @@ fn the_grub_file_is_read_into_its_state() {
     );
     assert_eq!(state.timeout, Some(5));
     assert_eq!(
-        state.parameters.map(|parameters| parameters.to_string()),
-        Some("quiet loglevel=3".to_owned())
+        state
+            .kernel_parameters
+            .map(|parameters| parameters.to_string()),
+        Ok("quiet loglevel=3".to_owned())
     );
 }
 

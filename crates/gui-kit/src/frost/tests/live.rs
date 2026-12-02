@@ -47,7 +47,8 @@ fn textured(harness: &Harness<'_>) -> Vec<RectShape> {
             | Shape::QuadraticBezier(_)
             | Shape::CubicBezier(_)
             | Shape::Band(_)
-            | Shape::Callback(_) => None,
+            | Shape::Callback(_)
+            | Shape::Clear(_) => None,
         })
         .collect()
 }

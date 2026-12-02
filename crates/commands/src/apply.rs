@@ -20,7 +20,7 @@ use std::time::Instant;
 use tokio::runtime::Handle;
 use toolbox_cli::Exit;
 use toolbox_cli::args::Confirm;
-use toolbox_cli::confirm::{Prompt, consent};
+use toolbox_cli::confirm::{Asking, Prompt, consent};
 use toolbox_core::features::console::HelperFailure;
 use toolbox_plan::protocol::{Event, Mode, Outcome};
 use toolbox_plan::{Plan, PlannedAction, RootAction, UserAction};
@@ -36,7 +36,7 @@ pub use self::planned::planned;
 use self::planned::planned_out;
 use self::show::Show;
 use super::interrupt::{self, Stopper};
-use crate::out::{Out, Settings};
+use crate::out::{Out, OutputSettings};
 
 const PLAN: PlanId = PlanId::new(1);
 
@@ -117,12 +117,12 @@ pub fn carry_out_steps(
         return Ended::early(exit);
     }
 
-    set_apart(prompt, confirm.yes, out);
+    set_apart(prompt, confirm.asking(), out);
 
     // Made before the question, so a signal while it waits, or between
     // the answer and the run, stops the change instead of counting as stale.
     let stopper = Stopper::new(interrupt::listen(runtime));
-    let consent = consent(prompt, confirm.yes, typed);
+    let consent = consent(prompt, confirm.asking(), typed);
     if let Some(signal) = stopper.signalled() {
         return Ended::early(signal.exit());
     }
@@ -152,7 +152,7 @@ pub fn carry_out_steps(
     let first_run = run_once(plan.clone(), first, stopper, out);
 
     match fallback {
-        Some(sudo) if first_run.asked_not => {
+        Some(sudo) if first_run.pkexec_could_not_ask => {
             if json {
                 write!(out, "{}", warning_line(super::root::SUDO_NOTE));
             } else {
@@ -188,7 +188,7 @@ pub fn carry_out_steps(
 
 /// `--json` without `--yes` or `--dry-run`: nothing on standard output, the
 /// reason on standard error.
-pub fn cannot_ask(settings: Settings) -> Exit {
+pub fn cannot_ask(settings: OutputSettings) -> Exit {
     let paint = super::out::stderr_paint(settings.color);
     let error = paint.error("--json cannot ask before a change");
     let hint = paint.hint("pass --yes to carry it out, or --dry-run to see the plan");
@@ -198,8 +198,8 @@ pub fn cannot_ask(settings: Settings) -> Exit {
 
 /// A blank line between printed text and the question after it. A
 /// question with nothing printed above goes without, it would look stray.
-pub fn set_apart(prompt: &dyn Prompt, yes: bool, out: &mut Out<'_>) {
-    if !yes && prompt.is_terminal() {
+pub fn set_apart(prompt: &dyn Prompt, asking: Asking, out: &mut Out<'_>) {
+    if asking == Asking::Ask && prompt.is_terminal() {
         writeln!(out);
     }
 }
@@ -318,7 +318,7 @@ fn follow(
         if let Report::Problem(problem) = &report
             && could_not_ask(problem)
         {
-            ended.asked_not = true;
+            ended.pkexec_could_not_ask = true;
             if quiet {
                 continue;
             }
@@ -326,7 +326,7 @@ fn follow(
 
         let finished = events::finishes(&report);
 
-        if quiet && ended.asked_not && finished {
+        if quiet && ended.pkexec_could_not_ask && finished {
             break;
         }
 

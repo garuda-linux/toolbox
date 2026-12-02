@@ -9,9 +9,10 @@ use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
 use toolbox_core::domains::Packages;
 use toolbox_core::testing::Queue as _;
-use toolbox_core::{ChangeSet, Snapshot, Toggle};
-use toolbox_gui::queue::Queue;
+use toolbox_core::{ChangeSet, Snapshot};
 use toolbox_gui::{App, Setup};
+use toolbox_plan::Toggle;
+use toolbox_services::queue::Queue;
 
 use crate::common::{HEIGHT, installing, launch, launch_in, palette, pane, window};
 

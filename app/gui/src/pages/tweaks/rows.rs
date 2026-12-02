@@ -12,8 +12,8 @@ use toolbox_core::features::tweaks::view::{
 use toolbox_gui_kit::fonts::{BODY, Weight};
 use toolbox_gui_kit::icons::Icon;
 use toolbox_gui_kit::widgets::{
-    ListItem, RowHeights, RowList, RowState, Select, dimmed, rich, row_height, section_heading,
-    split_row, split_row_in, switch, text_block_height,
+    ListItem, RowHeights, RowList, RowState, Select, Wrap, dimmed, rich, row_height,
+    section_heading, split_row, split_row_in, switch, text_block_height,
 };
 use toolbox_gui_kit::{UiExt as _, tokens};
 use toolbox_plan::{GarudaUpdateFlag, ShellPath};
@@ -85,7 +85,10 @@ impl Choice {
 /// line of it.
 fn heights(ui: &Ui) -> RowHeights {
     RowHeights::Measured {
-        estimate: row_height(ui, text_block_height(ui, 1).max(picture_height(ui, true))),
+        estimate: row_height(
+            ui,
+            text_block_height(ui, 1).max(picture_height(ui, Wrap::Wrapped)),
+        ),
     }
 }
 
@@ -316,7 +319,7 @@ fn flip_row(
     command: impl Fn(bool) -> TweakCommand,
 ) {
     let title = i18n::text(ui.ctx(), id);
-    let tag = flip.queued.then_some(if flip.on {
+    let tag = flip.queued().then_some(if flip.on() {
         "toggles-turns-on"
     } else {
         "toggles-turns-off"
@@ -327,15 +330,15 @@ fn flip_row(
             ui,
             state.row,
             SWITCH_WIDTH,
-            |ui| lead(ui, (glyph, !flip.known), (id, query), tag),
+            |ui| lead(ui, (glyph, !flip.known()), (id, query), tag),
             |ui| {
-                let enabled = flip.known && !context.busy;
+                let enabled = flip.known() && !context.busy;
                 let flipped = ui
-                    .enabled_ui(enabled, |ui| switch(ui, flip.on, &title).clicked())
+                    .enabled_ui(enabled, |ui| switch(ui, flip.on(), &title).clicked())
                     .inner;
 
                 if flipped || (state.toggle && enabled) {
-                    context.commands.send(command(!flip.on));
+                    context.commands.send(command(!flip.on()));
                 }
             },
         );

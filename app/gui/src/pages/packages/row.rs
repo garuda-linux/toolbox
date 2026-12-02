@@ -5,15 +5,14 @@ use std::borrow::Cow;
 use egui::{Context, Sense, Ui, Vec2};
 pub use text::repository;
 use text::{optional_tag, origin_line, tags, text};
-use toolbox_core::Toggle;
 use toolbox_core::features::packages::IndexEntry;
 use toolbox_core::features::packages::list::{self, Catalog, Filter, row_state};
 use toolbox_gui_kit::widgets::{
-    ButtonKind, ListItem, RowState, Tone, named_pill_button, pill_width, push_height, row_height,
-    split_row_in, tag_on_row, text_block_height, text_block_height_with,
+    ButtonKind, ListItem, RowState, Tone, Wrap, named_pill_button, pill_width, push_height,
+    row_height, split_row_in, tag_on_row, text_block_height, text_block_height_with,
 };
 use toolbox_gui_kit::{UiExt as _, icons, tokens};
-use toolbox_plan::PackageName;
+use toolbox_plan::{PackageName, Toggle};
 
 use super::{PackagesPage, remove};
 use crate::artwork::Artwork;
@@ -133,7 +132,7 @@ pub fn height(ui: &Ui, compact: bool) -> f32 {
         text_block_height_with(ui, LINES, push_height(ui))
     };
 
-    row_height(ui, content.max(picture_height(ui, false)))
+    row_height(ui, content.max(picture_height(ui, Wrap::OneLine)))
 }
 
 /// Whether the picked chip lists installed packages only, so their state
@@ -220,7 +219,7 @@ fn text_and_picture<R>(
     R: PackageRow,
 {
     ui.horizontal_top(|ui| {
-        let at = picture_slot(ui, false);
+        let at = picture_slot(ui, Wrap::OneLine);
         ui.vertical(|ui| text(ui, row, word, selected, origin));
         picture(ui, context, row, at);
     });

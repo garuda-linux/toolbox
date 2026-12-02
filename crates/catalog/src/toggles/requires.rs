@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde::Deserialize;
 
 use super::{ToggleCatalog, ToggleEntry};
-use crate::{EntryProblem, Problem};
+use crate::{EntryProblem, RuleError};
 
 type Graph<'a> = BTreeMap<&'a str, &'a [String]>;
 
@@ -60,31 +60,31 @@ pub fn check(catalog: &ToggleCatalog) -> Result<(), EntryProblem> {
         let mut path = Vec::new();
 
         if let Some((start, cycle)) = find_cycle(entry.id(), &graph, &mut path, &mut done) {
-            return Err(EntryProblem::new(start, Problem::RequirementCycle(cycle)));
+            return Err(EntryProblem::new(start, RuleError::RequirementCycle(cycle)));
         }
     }
 
     Ok(())
 }
 
-fn check_targets(entry: &ToggleEntry, graph: &Graph<'_>) -> Result<(), Problem> {
+fn check_targets(entry: &ToggleEntry, graph: &Graph<'_>) -> Result<(), RuleError> {
     if matches!(entry.requires(), Requires::All(ids) | Requires::Any(ids) if ids.is_empty()) {
-        return Err(Problem::EmptyRequirement);
+        return Err(RuleError::EmptyRequirement);
     }
 
     let mut seen = BTreeSet::new();
 
     for required in entry.requires().ids() {
         if !seen.insert(required.as_str()) {
-            return Err(Problem::RequirementRepeats(required.clone()));
+            return Err(RuleError::RequirementRepeats(required.clone()));
         }
 
         if required == entry.id() {
-            return Err(Problem::RequiresItself);
+            return Err(RuleError::RequiresItself);
         }
 
         if !graph.contains_key(required.as_str()) {
-            return Err(Problem::UnknownRequirement(required.clone()));
+            return Err(RuleError::UnknownRequirement(required.clone()));
         }
     }
 

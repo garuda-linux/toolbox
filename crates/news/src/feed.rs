@@ -8,6 +8,7 @@ mod tests;
 
 use std::sync::Arc;
 
+use jiff::Timestamp;
 use quick_xml::Reader;
 use quick_xml::escape::resolve_predefined_entity;
 use quick_xml::events::Event;
@@ -28,8 +29,9 @@ pub struct Post {
     pub title: OutsideText,
     /// Only a link into its source's site, `None` for any other.
     pub link: Option<String>,
-    /// Seconds since the epoch, `None` when the feed gave no valid date.
-    pub published: Option<i64>,
+    /// `None` when the feed gave no valid date. Whole seconds on disk.
+    #[serde(with = "jiff::fmt::serde::timestamp::second::optional")]
+    pub published: Option<Timestamp>,
     #[serde(default)]
     pub source: Source,
     /// The post asks for a step of the user around an update.
@@ -201,7 +203,7 @@ fn post(item: &Item, source: Source) -> Option<Post> {
 
     let published = jiff::fmt::rfc2822::parse(item.date.trim())
         .ok()
-        .map(|zoned| zoned.timestamp().as_second());
+        .map(|zoned| zoned.timestamp());
 
     let manual = source.asks_for_a_step(&title, &item.categories);
 

@@ -2,12 +2,13 @@
 //! says why.
 
 use toolbox_catalog::ToggleCatalog;
+use toolbox_plan::Toggle;
 
 use super::super::{Refusal, Subject};
 use super::{snapshot, toggle};
+use crate::ChangeSet;
 use crate::features::{RefusalText as _, users};
 use crate::test_support::{entry_id, group_name, membership, user_name};
-use crate::{ChangeSet, Toggle};
 
 const OWN_GROUP: &str = r#"
 [[section]]

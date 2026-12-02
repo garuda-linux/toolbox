@@ -4,10 +4,9 @@
 
 use egui::accesskit::{Role, Toggled};
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
-use toolbox_core::Toggle;
 use toolbox_core::domains::Packages;
 use toolbox_core::testing::Queue as _;
-use toolbox_plan::PackageName;
+use toolbox_plan::{PackageName, Toggle};
 
 use super::super::TogglePage;
 use super::{Plain, page, shipped, unread};

@@ -1,10 +1,9 @@
 //! Restarting the computer through logind, which asks polkit itself.
 
 use core::fmt::Debug;
-use std::sync::Arc;
 
 use tokio::runtime::Handle;
-use toolbox_system::{CallError, Restart};
+use toolbox_system::CallError;
 
 use crate::spawn::spawn_logged;
 use crate::waking::Waking;
@@ -19,7 +18,6 @@ pub trait Power: Debug + Send + Sync {
 #[derive(Debug)]
 pub struct Logind {
     runtime: Handle,
-    restart: Arc<dyn Restart>,
 }
 
 /// Logs the restart instead, for the dry run and its self-test.
@@ -27,16 +25,15 @@ pub struct Logind {
 pub struct DryRunPower;
 
 impl Logind {
-    pub fn new(runtime: Handle, restart: Arc<dyn Restart>) -> Self {
-        Self { runtime, restart }
+    pub const fn new(runtime: Handle) -> Self {
+        Self { runtime }
     }
 }
 
 impl Power for Logind {
     fn restart(&self, refused: Waking<CallError>) {
-        let restart = Arc::clone(&self.restart);
         spawn_logged(&self.runtime, "restart", async move {
-            if let Err(error) = restart.restart().await {
+            if let Err(error) = toolbox_system::reboot().await {
                 tracing::warn!("no restart: {error}");
                 refused.send(error);
             }

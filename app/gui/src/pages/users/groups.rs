@@ -1,10 +1,10 @@
 use std::borrow::Cow;
 
 use egui::{Label, Ui};
+use toolbox_core::Snapshot;
 use toolbox_core::features::users::listing::GroupOrder;
 use toolbox_core::features::users::rows::GroupRow;
 use toolbox_core::features::users::view::{self, Shown};
-use toolbox_core::{Snapshot, Toggle};
 use toolbox_gui_kit::UiExt as _;
 use toolbox_gui_kit::fonts::{BODY, Weight};
 use toolbox_gui_kit::row_cache::{RowCache, Same};
@@ -12,6 +12,7 @@ use toolbox_gui_kit::widgets::{
     ButtonKind, ListItem, RowHeights, RowList, Tone, Wrap, named_pill_button, pill_button,
     push_height, rich, row_height, split_row, status_dot, text_block_height_with,
 };
+use toolbox_plan::Toggle;
 
 use super::dialogs::{AddGroup, Dialog, RemoveGroup};
 use super::{accounts_ready, texts};

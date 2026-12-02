@@ -56,7 +56,7 @@ fn three_lines(ui: &mut Ui) {
 
 fn pictured(ui: &mut Ui) -> Rect {
     ui.horizontal_top(|ui| {
-        let at = picture_slot(ui, false);
+        let at = picture_slot(ui, Wrap::OneLine);
         paint_letter_tile(ui, at, PICTURE_RADIUS, PICTURED, "snapper");
         ui.vertical(|ui| {
             title(ui, PICTURED);

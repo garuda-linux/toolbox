@@ -55,11 +55,13 @@ pub use aur_route::{RouteSource, SystemRoute};
 pub use boot::{BootMenuSource, BootSource, MenuRead, SystemBoot, SystemBootMenu, grub_platform};
 pub use bus::CallError;
 pub use config_files::{
-    ConfigFileSource, DryRunEditor, EditFolder, EditFolderError, Editing, HelperFetch, ReadProblem,
-    SystemConfigFiles, SystemEditor,
+    ConfigFileSource, ConfigReadError, DryRunEditor, EditFolder, EditFolderError, Editing,
+    HelperFetch, SystemConfigFiles, SystemEditor,
 };
 pub use diagnostics::{DiagnosticSource, HelperReads, SystemDiagnostics};
-pub use error::{Failure, InvalidCause, InvalidValue, MissingFact, ProbeError, Stop, Subject};
+pub use error::{
+    InvalidCause, MissingFactError, ProbeError, SourceError, Stop, Subject, ValueError,
+};
 pub use facts::{
     DiskSpace, FactSources, Facts, MachineSource, PackageCount, SystemMachine, probe_facts,
 };
@@ -68,7 +70,7 @@ pub use host::{Host, HostRoots, HostSource, ProcessEnv, SystemHost};
 pub use kernels::{Dkms, KernelSource, SystemKernels};
 pub use launch::{ProgramRunner, RunError, SystemRunner};
 pub use locales::{EtcLocales, LocaleSource};
-pub use locks::{HelperLocks, LockProblem, LockSource};
+pub use locks::{HelperLocks, LockError, LockSource};
 pub use look_portal::{LookPortal, PortalSettings, SystemLookPortal};
 pub use merges::{MergePair, read_pair};
 pub use network::{
@@ -79,7 +81,7 @@ pub use notify::{DesktopNotifier, Notification, Notifier};
 pub use packages::{
     Libalpm, OrphanSource, PackageIndexSource, PackageScan, PackageSource, SyncSource,
 };
-pub use power::{Restart, ShutdownLock, SystemRestart, inhibit_shutdown};
+pub use power::{ShutdownLock, inhibit_shutdown, reboot};
 pub use probe::{FailedProbes, Probe, ProbeIssue, Sources, probe_snapshot};
 #[cfg(any(test, feature = "selftest"))]
 pub use repair::DryRunRepair;

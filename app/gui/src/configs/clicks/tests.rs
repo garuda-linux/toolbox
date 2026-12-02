@@ -20,8 +20,8 @@ fn an_unknown_row_is_refused_with_its_key_until_dismissed() {
 
     let handled = click(&mut configs, ConfigsCommand::Edit("nope".parse().unwrap()));
 
-    assert!(handled.taken);
-    assert_eq!(handled.answers, []);
+    assert!(handled.is_taken());
+    assert_eq!(handled.asked(), []);
     let refused = configs.refusal().unwrap();
     assert_eq!(refused.refusal, Refusal::Unknown);
     assert_eq!(refused.subject, "nope");
@@ -32,7 +32,7 @@ fn an_unknown_row_is_refused_with_its_key_until_dismissed() {
         &Snapshot::default(),
     );
 
-    assert!(dismissed.taken);
+    assert!(dismissed.is_taken());
     assert!(configs.refusal().is_none());
 }
 
@@ -63,8 +63,8 @@ fn apply_without_an_edit_is_taken_and_runs_nothing() {
 
     let handled = click(&mut configs, ConfigsCommand::Apply);
 
-    assert!(handled.taken);
-    assert_eq!(handled.answers, []);
+    assert!(handled.is_taken());
+    assert_eq!(handled.asked(), []);
 }
 
 /// The Console is App's.
@@ -74,5 +74,5 @@ fn show_console_is_left_to_app() {
 
     let handled = click(&mut configs, ConfigsCommand::ShowConsole);
 
-    assert!(!handled.taken);
+    assert!(!handled.is_taken());
 }

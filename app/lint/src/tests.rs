@@ -49,3 +49,23 @@ fn only_the_repository_root_result_is_skipped() {
     assert_eq!(files, vec![repo.join("app/src/result/lib.rs")]);
     std::fs::remove_dir_all(&repo).expect("the temp folder goes");
 }
+
+#[test]
+fn a_finding_without_a_fix_prints_no_fix_line() {
+    let finding = Finding::new(
+        Point { row: 0, column: 0 },
+        "semicolon",
+        "A semicolon in a comment.".to_owned(),
+        "Readers stumble.",
+    );
+
+    let located = Located {
+        path: Path::new("crates/x/src/lib.rs"),
+        finding: &finding,
+    };
+
+    assert_eq!(
+        located.to_string(),
+        "crates/x/src/lib.rs:1:1: semicolon: A semicolon in a comment.\n    Why: Readers stumble."
+    );
+}

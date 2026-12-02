@@ -1,7 +1,7 @@
 use egui::accesskit::Role;
 use egui_kittest::kittest::Queryable as _;
 use toolbox_core::features::users::account::AccountEdit;
-use toolbox_plan::{FullName, HomeChange, HomeDirectory};
+use toolbox_plan::{FullName, HomeChange, HomeDirectory, HomeFiles};
 
 use super::dialogs::type_into;
 use super::{name, page, sent, unlocked};
@@ -112,7 +112,7 @@ fn the_move_choice_shows_once_the_home_folder_changed() {
             edit: AccountEdit {
                 home: Some(HomeChange {
                     home: HomeDirectory::new("/home/ada2").unwrap(),
-                    move_files: true,
+                    files: HomeFiles::Move,
                 }),
                 ..AccountEdit::default()
             },

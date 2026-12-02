@@ -3,7 +3,7 @@ use std::io;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use super::{Failure, MissingFact, ProbeError, Stop, Subject, from_io};
+use super::{MissingFactError, ProbeError, SourceError, Stop, Subject, from_io};
 
 fn json() -> Arc<serde_json::Error> {
     Arc::new(serde_json::from_str::<u8>("x").unwrap_err())
@@ -12,7 +12,7 @@ fn json() -> Arc<serde_json::Error> {
 #[test]
 fn a_missing_fact_names_its_source() {
     assert_eq!(
-        ProbeError::Failed(Failure::Missing(MissingFact::UserId {
+        ProbeError::Failed(SourceError::Missing(MissingFactError::UserId {
             path: PathBuf::from("/proc/self/status"),
         }))
         .reason(),
@@ -22,7 +22,7 @@ fn a_missing_fact_names_its_source() {
 
 #[test]
 fn a_failure_reads_its_reason_behind_the_prefix() {
-    let timed_out = ProbeError::Failed(Failure::TimedOut {
+    let timed_out = ProbeError::Failed(SourceError::TimedOut {
         command_line: "sleep 60".to_owned(),
         after: Duration::from_millis(500),
     });
@@ -32,7 +32,7 @@ fn a_failure_reads_its_reason_behind_the_prefix() {
         "probe failed: sleep 60: no answer within 0.5 s, stopped"
     );
     assert_eq!(
-        ProbeError::Failed(Failure::NotAFile {
+        ProbeError::Failed(SourceError::NotAFile {
             path: PathBuf::from("/var/log/pacman.log")
         })
         .reason()
@@ -48,7 +48,7 @@ fn a_failure_reads_its_reason_behind_the_prefix() {
 
 #[test]
 fn a_stop_names_why() {
-    let stopped = ProbeError::Failed(Failure::Stopped {
+    let stopped = ProbeError::Failed(SourceError::Stopped {
         command_line: "lsblk".to_owned(),
         why: Stop::TooLarge,
     });
@@ -61,7 +61,7 @@ fn a_stop_names_why() {
 
 #[test]
 fn a_wrapped_error_in_the_text_is_no_source() {
-    let failure = Failure::Json {
+    let failure = SourceError::Json {
         what: Subject::RouteList,
         error: json(),
     };
@@ -74,7 +74,7 @@ fn a_wrapped_error_in_the_text_is_no_source() {
 #[test]
 fn failures_are_equal_when_of_one_kind_and_text() {
     let parse = |what: &str| {
-        ProbeError::Failed(Failure::Json {
+        ProbeError::Failed(SourceError::Json {
             what: Subject::Data(what.to_owned()),
             error: json(),
         })
@@ -83,7 +83,7 @@ fn failures_are_equal_when_of_one_kind_and_text() {
     assert_eq!(parse("ip"), parse("ip"));
     assert_ne!(parse("ip"), parse("health"));
     assert_ne!(
-        ProbeError::Failed(Failure::Io {
+        ProbeError::Failed(SourceError::Io {
             what: Subject::Data("ip".to_owned()),
             error: Arc::new(io::Error::other(json().to_string())),
         }),

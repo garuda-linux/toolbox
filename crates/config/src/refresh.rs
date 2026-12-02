@@ -34,7 +34,7 @@ pub enum RefreshInterval {
 #[error(
     "\"{0}\" is no refresh interval: \"off\", or {MIN_MINUTES} to {MAX_MINUTES} minutes such as \"45m\" or \"3h\""
 )]
-pub struct InvalidRefreshInterval(String);
+pub struct RefreshIntervalError(String);
 
 /// The `[status]` section of the settings file.
 ///
@@ -167,10 +167,10 @@ impl RefreshInterval {
 }
 
 impl FromStr for RefreshInterval {
-    type Err = InvalidRefreshInterval;
+    type Err = RefreshIntervalError;
 
     fn from_str(text: &str) -> Result<Self, Self::Err> {
-        Self::parsed(text).ok_or_else(|| InvalidRefreshInterval(text.to_owned()))
+        Self::parsed(text).ok_or_else(|| RefreshIntervalError(text.to_owned()))
     }
 }
 

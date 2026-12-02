@@ -5,7 +5,7 @@ use egui::Id;
 use egui::accesskit::Role;
 use egui_kittest::kittest::Queryable as _;
 
-use super::super::{ButtonKind, DialogWidth, ModalWrapper, confirm_buttons_why};
+use super::super::{ButtonKind, DialogWidth, Modal, confirm_buttons_why};
 use crate::testing::{filled_rect, harness};
 use crate::tokens;
 
@@ -13,7 +13,7 @@ const HINT: &str = "Enter a user name.";
 
 fn form() -> egui_kittest::Harness<'static> {
     let mut harness = harness(1000.0, 600.0).build_ui(|ui| {
-        ModalWrapper::new(Id::unique("form"), "Add a user")
+        Modal::new(Id::unique("form"), "Add a user")
             .title_bar("Close")
             .width(DialogWidth::Medium)
             .show(ui.ctx(), |ui| {

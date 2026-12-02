@@ -40,12 +40,12 @@ fn the_upgrade_is_queued_and_taken_back() {
         &ChangeSet::default(),
     );
 
-    let changes = queued.edit.unwrap();
+    let changes = queued.queued().unwrap().clone();
     assert_eq!(changes.len(), 1);
 
     let dropped = click(&mut home, HomeCommand::QueueUpgrade(false), &changes);
 
-    assert!(dropped.edit.is_some_and(|edit| edit.is_empty()));
+    assert!(dropped.queued().is_some_and(ChangeSet::is_empty));
 }
 
 #[test]
@@ -54,8 +54,8 @@ fn refresh_reads_home_and_asks_for_the_system() {
 
     let handled = click(&mut home, HomeCommand::Refresh, &ChangeSet::default());
 
-    assert!(handled.taken);
-    assert_eq!(handled.answers, [AppCommand::ReadSystem]);
+    assert!(handled.is_taken());
+    assert_eq!(handled.asked(), [AppCommand::ReadSystem]);
 }
 
 #[test]
@@ -83,7 +83,7 @@ fn a_refused_restart_shows_until_dismissed() {
         &ChangeSet::default(),
     );
 
-    assert!(handled.taken);
+    assert!(handled.is_taken());
     assert_eq!(home.shown(&[], false).problem, None);
 }
 
@@ -97,7 +97,7 @@ fn the_clicks_that_need_app_are_left_to_it() {
         HomeCommand::StartInstaller,
         HomeCommand::SetupFinished,
     ] {
-        assert!(!click(&mut home, command, &ChangeSet::default()).taken);
+        assert!(!click(&mut home, command, &ChangeSet::default()).is_taken());
     }
 }
 
@@ -119,5 +119,5 @@ fn a_closed_merge_dialog_is_taken() {
 
     let handled = click(&mut home, HomeCommand::CloseMerges, &ChangeSet::default());
 
-    assert!(handled.taken);
+    assert!(handled.is_taken());
 }

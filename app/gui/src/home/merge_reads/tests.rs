@@ -7,7 +7,7 @@ use tokio::runtime::Runtime;
 use toolbox_core::features::configs::{ConfigEntrySpec, Listing};
 use toolbox_exec::ConfigRead;
 use toolbox_plan::{ConfigFilePath, Editor, HomePath, MergeCopy};
-use toolbox_system::{ConfigFileSource, ReadProblem};
+use toolbox_system::{ConfigFileSource, ConfigReadError};
 
 use super::{MergeReads, Merges};
 use crate::testing::until;
@@ -34,12 +34,12 @@ impl ConfigFileSource for Prompting {
         &self,
         _path: &ConfigFilePath,
         cancel: &Arc<AtomicBool>,
-    ) -> Result<ConfigRead, ReadProblem> {
+    ) -> Result<ConfigRead, ConfigReadError> {
         self.flags.lock().push(Arc::clone(cancel));
         until("the read was never cancelled", || {
             cancel.load(Ordering::SeqCst)
         });
-        Err(ReadProblem::Cancelled)
+        Err(ConfigReadError::Cancelled)
     }
 
     fn installed(&self, _editor: Editor) -> bool {

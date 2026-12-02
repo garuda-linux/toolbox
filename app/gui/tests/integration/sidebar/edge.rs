@@ -1,11 +1,11 @@
 use egui::{Pos2, Theme};
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable as _;
-use toolbox_gui::page::PageId;
 use toolbox_gui::{App, Setup};
 use toolbox_gui_kit::testing::lines_in;
 use toolbox_gui_kit::theme::SIDEBAR_WIDTH;
 use toolbox_gui_kit::tokens;
+use toolbox_services::page::PageId;
 
 use crate::common::{HEIGHT, WIDTH, launch_in};
 

@@ -8,16 +8,16 @@ use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable as _;
 use tokio::runtime::Runtime;
 use toolbox_core::{ChangeSet, Snapshot};
-use toolbox_gui::launch::Launcher;
+use toolbox_gui::launch::ProgramStarter;
 use toolbox_gui::news::SampleNews;
 use toolbox_gui::power::Power;
-use toolbox_gui::programs::Programs;
-use toolbox_gui::queue::Queue;
 use toolbox_gui::reader::ReaderHandle;
 use toolbox_gui::waking::Waking;
 use toolbox_gui::{App, Setup, reader, snapshot};
 use toolbox_news::{News, NewsError, NewsSource as _};
 use toolbox_plan::{PackageName, UserName};
+use toolbox_services::programs::Programs;
+use toolbox_services::queue::Queue;
 use toolbox_system::{
     CallError, DiskSpace, Facts, Host, PackageCount, PendingUpdate, ProbeError, Status,
 };
@@ -44,7 +44,7 @@ impl Power for RefusingPower {
     }
 }
 
-impl Launcher for BrokenLauncher {
+impl ProgramStarter for BrokenLauncher {
     fn start(&self, _program: &Path, _args: &[&str]) {
         // A start that fails is a toast from the real launcher, not here.
     }

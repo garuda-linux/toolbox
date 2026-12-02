@@ -3,7 +3,7 @@ use std::collections::BTreeSet;
 use toolbox_plan::{ConfigReload, EntryId, GroupName, PackageName, UnitName};
 
 use super::{Check, RawCheck, RawEntry, Requires, ToggleEntry, conflicts, extras, user_config};
-use crate::{EntryProblem, Problem, source};
+use crate::{EntryProblem, RuleError, source};
 
 impl RawEntry {
     pub(super) fn validate(self, seen: &mut BTreeSet<String>) -> Result<ToggleEntry, EntryProblem> {
@@ -13,7 +13,7 @@ impl RawEntry {
             .map_err(|problem| EntryProblem::new(id, problem))
     }
 
-    fn build(self, seen: &mut BTreeSet<String>) -> Result<ToggleEntry, Problem> {
+    fn build(self, seen: &mut BTreeSet<String>) -> Result<ToggleEntry, RuleError> {
         let Self {
             id,
             title,
@@ -31,7 +31,7 @@ impl RawEntry {
         } = self;
 
         source::claim_id(&id, seen)?;
-        let id = EntryId::new(id).map_err(|_invalid| Problem::BadId)?;
+        let id = EntryId::new(id).map_err(|_invalid| RuleError::BadId)?;
         texts(&title, &description)?;
 
         let check = check.validate()?;
@@ -151,7 +151,7 @@ impl ToggleEntry {
 }
 
 impl RawCheck {
-    pub(super) fn validate(self) -> Result<Check, Problem> {
+    pub(super) fn validate(self) -> Result<Check, RuleError> {
         Ok(match self {
             Self::Package(value) => Check::Package(PackageName::new(value)?),
             Self::Service(value) => Check::Service(UnitName::new(value)?),
@@ -160,7 +160,7 @@ impl RawCheck {
                 let group = GroupName::new(value)?;
 
                 if group.is_admin() {
-                    return Err(Problem::AdminGroup(group.as_str().to_owned()));
+                    return Err(RuleError::AdminGroup(group.as_str().to_owned()));
                 }
 
                 Check::Group(group)
@@ -172,13 +172,13 @@ impl RawCheck {
     }
 }
 
-fn texts(title: &str, description: &str) -> Result<(), Problem> {
+fn texts(title: &str, description: &str) -> Result<(), RuleError> {
     if source::is_blank(title) {
-        return Err(Problem::EmptyTitle);
+        return Err(RuleError::EmptyTitle);
     }
 
     if source::is_blank(description) {
-        return Err(Problem::EmptyDescription);
+        return Err(RuleError::EmptyDescription);
     }
 
     // A text may run over lines, nothing else hidden passes.
@@ -190,6 +190,6 @@ fn texts(title: &str, description: &str) -> Result<(), Problem> {
                 .any(|ch| ch != '\n' && toolbox_text::is_hidden(ch))
         })
         .map_or(Ok(()), |shown| {
-            Err(Problem::HiddenCharacter(shown.to_owned()))
+            Err(RuleError::HiddenCharacter(shown.to_owned()))
         })
 }

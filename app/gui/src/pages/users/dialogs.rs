@@ -17,7 +17,7 @@ use toolbox_gui_kit::UiExt as _;
 use toolbox_gui_kit::fonts::{BODY, SMALL, Weight};
 use toolbox_gui_kit::theme::show_scroll;
 use toolbox_gui_kit::widgets::{
-    ButtonKind, Confirmation, DialogWidth, ModalWrapper, SecretText, SecretTexts, check_row,
+    ButtonKind, Confirmation, DialogWidth, Modal, SecretText, SecretTexts, check_row,
     confirm_buttons_when, confirm_buttons_why, form_row, rich, run_now_buttons, secret_field,
     text_field, under_form_control,
 };
@@ -102,7 +102,7 @@ fn dialog_why(
 ) -> (Next, bool) {
     let close = i18n::text(ctx, "dialog-close");
     let cancel = i18n::text(ctx, "users-cancel");
-    let plain = ModalWrapper::new(Id::unique(("toolbox_gui::users", salt)), title)
+    let plain = Modal::new(Id::unique(("toolbox_gui::users", salt)), title)
         .title_bar(&close)
         .width(DialogWidth::Medium);
 

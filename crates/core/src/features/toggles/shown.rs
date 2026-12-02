@@ -5,9 +5,10 @@
 mod tests;
 
 use toolbox_catalog::{Check, Requires, ToggleCatalog, ToggleEntry, ToggleSection};
+use toolbox_plan::Toggle;
 
 use super::{EntryState, is_offered, state};
-use crate::{ChangeSet, Snapshot, Toggle};
+use crate::{ChangeSet, Snapshot};
 
 /// A section with the entries to show, never empty.
 #[derive(Debug)]

@@ -5,11 +5,11 @@
 use std::collections::BTreeSet;
 
 use toolbox_catalog::{ToggleCatalog, ToggleEntry};
-use toolbox_plan::UnitName;
+use toolbox_plan::{Toggle, UnitName};
 
 use super::queued;
 use crate::domains::{SystemUnits, UserUnits};
-use crate::{ChangeSet, Snapshot, Toggle};
+use crate::{ChangeSet, Snapshot};
 
 /// The queued part of a catalog, entries in file order.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]

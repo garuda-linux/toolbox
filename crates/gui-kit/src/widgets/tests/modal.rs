@@ -3,7 +3,7 @@ use egui::{Id, Key, Theme};
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
 use egui_kittest::{Harness, SnapshotResults};
 
-use super::super::{ButtonKind, Confirmation, DialogWidth, ModalWrapper, confirm_buttons};
+use super::super::{ButtonKind, Confirmation, DialogWidth, Modal, confirm_buttons};
 use crate::testing::{click_at, filled_rect, harness, painted_text};
 
 #[derive(Debug, Default)]
@@ -26,7 +26,7 @@ fn question(width: f32, height: f32) -> Harness<'static, Dialog> {
                 return;
             }
 
-            let modal = ModalWrapper::new(Id::unique("question"), "Remove all changes")
+            let modal = Modal::new(Id::unique("question"), "Remove all changes")
                 .title_bar("Close")
                 .width(DialogWidth::Small);
 
@@ -162,7 +162,7 @@ fn open_after_a_click_beside(form: bool) -> bool {
                 return;
             }
 
-            let mut modal = ModalWrapper::new(Id::unique("form"), "Add user").title_bar("Close");
+            let mut modal = Modal::new(Id::unique("form"), "Add user").title_bar("Close");
             if form {
                 modal = modal.form();
             }
@@ -193,7 +193,7 @@ fn escape_still_closes_a_form() {
     let mut harness = harness(600.0, 400.0).build_ui_state(
         |ui, open: &mut bool| {
             if *open {
-                let modal = ModalWrapper::new(Id::unique("form"), "Add user").form();
+                let modal = Modal::new(Id::unique("form"), "Add user").form();
                 *open = !modal.show(ui.ctx(), |ui| ui.label("Full name")).closed;
             }
         },
@@ -243,7 +243,7 @@ fn opacities(instant: bool) -> Vec<u8> {
                     return;
                 }
 
-                let mut modal = ModalWrapper::new(Id::unique("palette"), "Search");
+                let mut modal = Modal::new(Id::unique("palette"), "Search");
                 if instant {
                     modal = modal.instant();
                 }
@@ -314,7 +314,7 @@ fn the_width_tokens_set_the_content_width() {
     for width in [DialogWidth::Small, DialogWidth::Medium, DialogWidth::Wide] {
         let mut harness = harness(1000.0, 600.0).build_ui_state(
             move |ui, seen: &mut f32| {
-                let outcome = ModalWrapper::new(Id::unique("sized"), "Sized")
+                let outcome = Modal::new(Id::unique("sized"), "Sized")
                     .width(width)
                     .show(ui.ctx(), |ui| ui.available_width());
 

@@ -1,6 +1,7 @@
 use std::io;
 use std::path::Path;
 
+use toolbox_fs::Backup;
 use toolbox_plan::procedure::CHAOTIC_MIRRORLIST;
 use toolbox_plan::protocol::Outcome;
 use toolbox_plan::{Mirrorlist, StepId};
@@ -10,13 +11,13 @@ use crate::report::{failure, note};
 use crate::secure;
 
 /// Writes the Chaotic-AUR mirrorlist below `root` and keeps the old one as
-/// `chaotic-mirrorlist.bak`. Returns whether there was an old one.
+/// `chaotic-mirrorlist.bak`.
 ///
 /// # Errors
 ///
 /// When `etc/pacman.d` below `root` is missing or reached through a
 /// symlink, or the write fails.
-pub(super) fn install_mirrorlist(root: &Path, mirrorlist: &Mirrorlist) -> io::Result<bool> {
+pub(super) fn install_mirrorlist(root: &Path, mirrorlist: &Mirrorlist) -> io::Result<Backup> {
     let (dir, name) = secure::open_parent(root, CHAOTIC_MIRRORLIST)?;
     let backup = format!("{name}.bak");
 
@@ -30,13 +31,13 @@ pub(super) fn mirrorlist_written(
     sink: &mut dyn EventSink,
 ) -> Outcome {
     match install_mirrorlist(root, mirrorlist) {
-        Ok(true) => note(
+        Ok(Backup::Kept) => note(
             step,
             sink,
             "wrote the Chaotic-AUR mirrorlist, the old one is chaotic-mirrorlist.bak",
             Outcome::Succeeded,
         ),
-        Ok(false) => note(
+        Ok(Backup::None) => note(
             step,
             sink,
             "wrote the Chaotic-AUR mirrorlist",

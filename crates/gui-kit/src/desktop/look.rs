@@ -3,8 +3,8 @@ mod tests;
 
 use egui::{Color32, Theme};
 
+use super::FontSpec;
 use super::family::Family;
-use super::{DesktopTheme, FontSpec};
 use crate::Palette;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -20,7 +20,7 @@ pub struct Portal {
 pub struct Sources {
     pub portal: Portal,
     /// `kdeglobals`, or GTK's `gtk.css` with `settings.ini`.
-    pub desktop: Option<DesktopTheme>,
+    pub desktop: Option<super::Theme>,
     /// GTK's `gtk-application-prefer-dark-theme`.
     pub prefer_dark: Option<bool>,
     /// On a GTK desktop the roles the theme leaves open are libadwaita's.

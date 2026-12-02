@@ -6,7 +6,7 @@ use std::os::unix::fs::symlink;
 use tempfile::TempDir;
 use toolbox_plan::FetchRefusal;
 
-use super::{RealPath, Unresolved, resolve};
+use super::{RealPath, UnresolvedError, resolve};
 use crate::config_file::tests::path;
 
 /// A root folder with `etc/real.conf`, `etc/conf.d/a.conf` and the folders
@@ -32,7 +32,7 @@ fn real(root: &TempDir, text: &str) -> RealPath {
 
 fn refused(root: &TempDir, text: &str) -> (FetchRefusal, String) {
     match resolve(root.path(), &path(text)) {
-        Err(Unresolved::Refused { reason, target }) => (reason, target),
+        Err(UnresolvedError::Refused { reason, target }) => (reason, target.into_string()),
         other => panic!("{text} was not refused: {other:?}"),
     }
 }
@@ -46,15 +46,15 @@ fn a_path_without_a_link_is_its_own_real_path() {
     assert!(!found.linked);
     assert!(matches!(
         resolve(root.path(), &path("/etc/nothing")),
-        Err(Unresolved::Missing)
+        Err(UnresolvedError::Missing)
     ));
     assert!(matches!(
         resolve(root.path(), &path("/etc/none/file")),
-        Err(Unresolved::Missing)
+        Err(UnresolvedError::Missing)
     ));
     assert!(matches!(
         resolve(root.path(), &path("/etc/real.conf/below-a-file")),
-        Err(Unresolved::Missing)
+        Err(UnresolvedError::Missing)
     ));
 }
 
@@ -103,7 +103,7 @@ fn a_chain_of_links_and_a_linked_folder_are_followed_to_the_end() {
     assert!(real(&root, "/etc/linked.d").linked);
     assert!(matches!(
         resolve(root.path(), &path("/etc/linked.d/none.conf")),
-        Err(Unresolved::Missing)
+        Err(UnresolvedError::Missing)
     ));
 }
 

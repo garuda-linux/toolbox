@@ -2,14 +2,14 @@
 //! to use the rights, so it does not count as an admin who remains.
 
 use serde_json::json;
-use toolbox_plan::HomeFolder;
+use toolbox_plan::{HomeFolder, Toggle};
 
 use super::super::{Refusal, membership_allowed, recheck, recheck_locks, remove_user, set_locked};
 use super::admins::{with_admins, with_wheel};
 use super::{queued, snapshot};
 use crate::domains::{AccountLockFlags, AccountLocks, Accounts, CurrentUser, RemovedUsers};
 use crate::test_support::{lock_flags, membership, restore_saved, user, user_name};
-use crate::{ChangeSet, Snapshot, Toggle};
+use crate::{ChangeSet, Snapshot};
 
 /// `ada` and `grace` in `wheel`, `http` running the app, and the helper's
 /// answer `flags` when it gave one.

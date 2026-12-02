@@ -7,6 +7,8 @@
 
 use core::time::Duration;
 
+use jiff::Timestamp;
+
 /// What the stored time of the last attempt allows.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Attempt {
@@ -18,9 +20,9 @@ pub enum Attempt {
     Due,
 }
 
-/// `last` is the stored time of the last attempt in seconds since the
-/// epoch, `None` when there was none.
-pub fn due(last: Option<i64>, now: i64, every: Duration) -> Attempt {
+/// `last` is the stored time of the last attempt, `None` when there was
+/// none.
+pub fn due(last: Option<Timestamp>, now: Timestamp, every: Duration) -> Attempt {
     match last {
         Some(last) if last > now => Attempt::ClockAhead,
         Some(last) if now < next_attempt(last, every) => Attempt::NotDue,
@@ -29,15 +31,12 @@ pub fn due(last: Option<i64>, now: i64, every: Duration) -> Attempt {
 }
 
 /// The first time an attempt is due again after the one stored as `last`.
-pub fn next_attempt(last: i64, every: Duration) -> i64 {
-    let period = i64::try_from(every.as_secs()).unwrap_or(i64::MAX);
-    last.saturating_add(period)
+pub fn next_attempt(last: Timestamp, every: Duration) -> Timestamp {
+    // Only a calendar unit makes the sum fail, and a `Duration` has none.
+    last.saturating_add(every).unwrap_or(Timestamp::MAX)
 }
 
-/// `seconds` since the epoch as a date and a time in UTC, for a message.
-pub fn moment(seconds: i64) -> String {
-    jiff::Timestamp::from_second(seconds).map_or_else(
-        |_out_of_range| seconds.to_string(),
-        |time| time.strftime("%Y-%m-%d %H:%M").to_string(),
-    )
+/// `time` as a date and a time in UTC, for a message.
+pub fn moment(time: Timestamp) -> String {
+    time.strftime("%Y-%m-%d %H:%M").to_string()
 }

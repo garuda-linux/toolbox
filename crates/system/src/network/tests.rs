@@ -13,7 +13,7 @@ use zbus::OwnedVariant;
 use super::network_manager::connectivity_from_value;
 use super::{NetworkPrograms, NetworkSource as _, SystemNetwork, parse_default_route};
 use crate::test_support::{fake_program, write};
-use crate::{Failure, ProbeError};
+use crate::{ProbeError, SourceError};
 
 /// The Lima VM with a `wg0` link added after its DHCP route.
 const ROUTES: &str = include_str!("fixtures/ip-route-default-two.json");
@@ -70,7 +70,7 @@ fn the_first_default_route_names_router_and_interface() {
         parse_default_route(ROUTES),
         Ok(DefaultRoute {
             gateway: Some("192.168.5.2".parse::<IpAddr>().unwrap()),
-            interface: Some("eth0".to_owned()),
+            interface: Some(toolbox_text::plain("eth0")),
         })
     );
 }
@@ -90,7 +90,7 @@ fn a_route_without_a_gateway_keeps_its_interface() {
         parse_default_route(&format!("[{wireguard}")),
         Ok(DefaultRoute {
             gateway: None,
-            interface: Some("wg0".to_owned()),
+            interface: Some(toolbox_text::plain("wg0")),
         })
     );
 }
@@ -242,7 +242,7 @@ fn a_refusing_rfkill_reports_its_complaint() {
         },
     );
 
-    let Err(ProbeError::Failed(Failure::Command {
+    let Err(ProbeError::Failed(SourceError::Command {
         command_line: _,
         status: _,
         stderr: reason,

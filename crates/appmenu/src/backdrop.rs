@@ -8,7 +8,7 @@ mod tests;
 mod wayland;
 mod x11;
 
-pub use choice::Path;
+pub use choice::Blur;
 use raw_window_handle::{HasDisplayHandle, HasWindowHandle, RawDisplayHandle, RawWindowHandle};
 
 #[derive(Debug, thiserror::Error)]
@@ -78,14 +78,14 @@ impl From<x11rb::errors::ReplyError> for Error {
 /// Asks the compositor which blur it offers for `window`, and applies it.
 ///
 /// The request is made whatever the user's setting, which only decides
-/// whether the background is translucent. A failure gives [`Path::Opaque`]
+/// whether the background is translucent. A failure gives [`Blur::Opaque`]
 /// and says why in the log.
 #[must_use = "a blur path that is not applied leaves the window opaque"]
-pub fn install(window: &(impl HasWindowHandle + HasDisplayHandle)) -> Path {
+pub fn install(window: &(impl HasWindowHandle + HasDisplayHandle)) -> Blur {
     let (Ok(window_handle), Ok(display_handle)) = (window.window_handle(), window.display_handle())
     else {
         tracing::warn!("desktop blur: the window has no handles, the window stays opaque");
-        return Path::Opaque;
+        return Blur::Opaque;
     };
 
     let asked = match (window_handle.as_raw(), display_handle.as_raw()) {
@@ -96,7 +96,7 @@ pub fn install(window: &(impl HasWindowHandle + HasDisplayHandle)) -> Path {
             .map_err(|_too_wide| Error::WindowId(xlib.window))
             .and_then(x11::apply),
         (RawWindowHandle::Xcb(xcb), RawDisplayHandle::Xcb(_)) => x11::apply(xcb.window.get()),
-        _ => Ok(Path::Opaque),
+        _ => Ok(Blur::Opaque),
     };
 
     match asked {
@@ -108,7 +108,7 @@ pub fn install(window: &(impl HasWindowHandle + HasDisplayHandle)) -> Path {
             tracing::warn!(
                 "desktop blur: cannot ask the compositor, the window stays opaque: {error}"
             );
-            Path::Opaque
+            Blur::Opaque
         }
     }
 }

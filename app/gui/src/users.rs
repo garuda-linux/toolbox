@@ -19,14 +19,14 @@ use toolbox_core::features::users::run::{PageRun, RunKind};
 use toolbox_plan::{Toggle, UserName};
 use toolbox_services::locks::Locks;
 use toolbox_system::pkexec::HelperError;
-use toolbox_system::{LockProblem, LockSource};
+use toolbox_system::{LockError, LockSource};
 
 use crate::lane::Asked;
 use crate::refused::Refused;
 
 pub type UsersRefusal = Refused<toolbox_core::features::users::Refusal>;
 
-type Answer = Result<BTreeMap<UserName, Toggle>, LockProblem>;
+type Answer = Result<BTreeMap<UserName, Toggle>, LockError>;
 
 pub struct UsersSetup {
     pub runtime: Handle,
@@ -58,11 +58,9 @@ impl Users {
                     move |lane| {
                         let source = Arc::clone(&setup.locks);
                         lane.blocking(
-                            "locks",
+                            (),
                             move || source.locks(),
-                            |answer| {
-                                answer.unwrap_or(Err(LockProblem::Failed(HelperError::Stopped)))
-                            },
+                            |answer| answer.unwrap_or(Err(LockError::Failed(HelperError::Stopped))),
                         );
                     },
                 )

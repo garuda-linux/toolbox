@@ -1,5 +1,5 @@
 use egui::{Key, Label, TextEdit, Ui};
-use toolbox_core::domains::SdBootKernel;
+use toolbox_core::domains::{CmdlineSource, SdBootKernel};
 use toolbox_core::features::boot::edit::Edit;
 use toolbox_core::features::boot::view::{self, Page};
 use toolbox_core::features::boot::{Flag, kernel};
@@ -84,7 +84,7 @@ fn parameters(
     );
 
     let note = sdboot
-        .filter(|kernel| kernel.cmdline.running)
+        .filter(|kernel| kernel.cmdline.source == CmdlineSource::Running)
         .map(|_| i18n::text(&ctx, "boot-sdboot-cmdline-running"));
 
     let tag_text = queued(&ctx, view::parameters_queued(context.changes));

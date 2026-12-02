@@ -57,6 +57,10 @@ pub(crate) const SMALL_SPACING: f32 = 4.0;
 pub(crate) const LARGE_SPACING: f32 = 8.0;
 /// How long hovers and switches take to settle, in seconds.
 pub const ANIMATION_TIME: f32 = 0.12;
+const BUTTON_PADDING: egui::Vec2 = vec2(14.0, 7.0);
+const INTERACT_WIDTH: f32 = 40.0;
+/// Seconds the pointer rests before a tooltip shows.
+const TOOLTIP_DELAY: f32 = 0.4;
 
 /// Sets both themes' styles from their desktop palettes, so a switch
 /// between dark and light needs no second call.
@@ -137,8 +141,8 @@ fn write(style: &mut Style, tokens: &Tokens) {
     let sizes = tokens.sizes;
     let spacing = &mut style.spacing;
     spacing.item_spacing = vec2(sizes.control_gap, sizes.caption_gap);
-    spacing.button_padding = vec2(14.0, 7.0);
-    spacing.interact_size = vec2(40.0, PILL_HEIGHT);
+    spacing.button_padding = BUTTON_PADDING;
+    spacing.interact_size = vec2(INTERACT_WIDTH, PILL_HEIGHT);
     spacing.menu_margin = sizes.list_padding;
     spacing.window_margin = sizes.popover_padding;
 
@@ -164,7 +168,7 @@ fn write(style: &mut Style, tokens: &Tokens) {
     };
 
     style.interaction.selectable_labels = false;
-    style.interaction.tooltip_delay = 0.4;
+    style.interaction.tooltip_delay = TOOLTIP_DELAY;
 
     // Long enough to move from icon to icon along the collapsed sidebar
     // without waiting for each tooltip again.
@@ -189,7 +193,7 @@ fn write_visuals(style: &mut Style, tokens: &Tokens) {
     visuals.popup_shadow = shadow(tokens, 6, 20);
     visuals.extreme_bg_color = tokens.field;
     visuals.faint_bg_color = tokens.field;
-    visuals.code_bg_color = tokens.field;
+    visuals.code.bg_color = tokens.field;
     visuals.hyperlink_color = tokens.accent_text;
     visuals.error_fg_color = tokens.error;
     visuals.warn_fg_color = tokens.warning;
@@ -200,7 +204,8 @@ fn write_visuals(style: &mut Style, tokens: &Tokens) {
     visuals.selection.bg_fill = tokens.accent_tint;
     visuals.selection.stroke = Stroke::new(1.0, tokens.on_tint);
     visuals.text_cursor.stroke = Stroke::new(2.0, tokens.accent);
-    visuals.striped = false;
+    visuals.grid.striped = false;
+    visuals.table.striped = false;
     visuals.slider_trailing_fill = true;
 
     // A field or check box on a card or the window needs an edge, its fill

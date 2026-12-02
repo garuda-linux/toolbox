@@ -25,7 +25,7 @@ pub struct Finding {
     pub rule: &'static str,
     pub problem: String,
     pub why: &'static str,
-    pub fix: String,
+    pub fix: Option<String>,
 }
 
 pub struct Located<'a> {
@@ -45,12 +45,12 @@ impl Finding {
             rule,
             problem,
             why,
-            fix: String::new(),
+            fix: None,
         }
     }
 
     pub fn fix(mut self, fix: impl Into<String>) -> Self {
-        self.fix = fix.into();
+        self.fix = Some(fix.into());
         self
     }
 }
@@ -72,8 +72,9 @@ impl fmt::Display for Located<'_> {
             at.row + 1,
             at.column + 1
         )?;
-        writeln!(f, "    Why: {why}")?;
-        write!(f, "    How to fix: {fix}")
+        write!(f, "    Why: {why}")?;
+        fix.as_ref()
+            .map_or(Ok(()), |fix| write!(f, "\n    How to fix: {fix}"))
     }
 }
 

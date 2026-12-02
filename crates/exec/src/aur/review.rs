@@ -24,7 +24,7 @@ use toolbox_text::OutsideText;
 
 use self::fetch::fetch;
 use self::git::{EMPTY_TREE, FETCHED, Git, GitError, REVIEWED};
-use super::route::{RouteProblem, route_from_home};
+use super::route::{RouteProblemError, route_from_home};
 use crate::apply::EventSink;
 use crate::capture::{CaptureError, Captured, Policy};
 use crate::report::{failure, note, output};
@@ -62,7 +62,7 @@ pub trait Console {
 #[derive(Debug, thiserror::Error)]
 enum ReviewError {
     #[error(transparent)]
-    Route(#[from] RouteProblem),
+    Route(#[from] RouteProblemError),
     #[error("{base}: paru left no folder in ~/{AUR_CLONE}, so there is nothing to review")]
     MissingFolder { base: PackageName },
     #[error(
@@ -89,7 +89,7 @@ enum ReviewError {
 
 /// Why a build may not start from a folder.
 #[derive(Debug, thiserror::Error)]
-pub enum Unreviewed {
+pub enum UnreviewedError {
     #[error("it has no review yet, so it is not built")]
     NotReviewed,
     #[error("the build files changed after the review, so review them again")]
@@ -179,31 +179,31 @@ pub fn run(
 ///
 /// # Errors
 ///
-/// [`Unreviewed`] for the first check that fails.
+/// [`UnreviewedError`] for the first check that fails.
 pub(super) fn unchanged_since_review(
     git: &Path,
     folder: &Path,
     cancel: &Arc<AtomicBool>,
-) -> Result<(), Unreviewed> {
+) -> Result<(), UnreviewedError> {
     let git = Git::new(git, folder, cancel);
     let head = git
         .commit("HEAD")
-        .map_err(Unreviewed::Check)?
-        .ok_or(Unreviewed::NotReviewed)?;
+        .map_err(UnreviewedError::Check)?
+        .ok_or(UnreviewedError::NotReviewed)?;
 
     let reviewed = git
         .commit(REVIEWED)
-        .map_err(Unreviewed::Check)?
-        .ok_or(Unreviewed::NotReviewed)?;
+        .map_err(UnreviewedError::Check)?
+        .ok_or(UnreviewedError::NotReviewed)?;
 
     if reviewed != head {
-        return Err(Unreviewed::Changed);
+        return Err(UnreviewedError::Changed);
     }
 
     match git.files_are(&head) {
         Ok(true) => Ok(()),
-        Ok(false) => Err(Unreviewed::Changed),
-        Err(error) => Err(Unreviewed::Check(error)),
+        Ok(false) => Err(UnreviewedError::Changed),
+        Err(error) => Err(UnreviewedError::Check(error)),
     }
 }
 

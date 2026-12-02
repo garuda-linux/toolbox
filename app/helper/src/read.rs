@@ -45,7 +45,7 @@ const MAX_FILE_BYTES: usize = 4 << 20;
 const BOOTCTL_DEADLINE: Duration = Duration::from_secs(10);
 
 #[derive(Debug, thiserror::Error)]
-pub enum ReadError {
+pub enum KindReadError {
     #[error("it answers only the app, which asks through a socket")]
     NotSocket,
     #[error("it answers only the account of a person")]
@@ -70,7 +70,7 @@ pub enum ReadError {
     Encode(serde_json::Error),
 }
 
-impl From<serde_json::Error> for ReadError {
+impl From<serde_json::Error> for KindReadError {
     fn from(error: serde_json::Error) -> Self {
         Self::Encode(error)
     }
@@ -105,14 +105,14 @@ pub fn run(command: &str, kind: &str) -> ExitCode {
 ///
 /// # Errors
 ///
-/// [`ReadError::NotSocket`] when `stdin` is no socket,
-/// [`ReadError::SystemAccount`] when the uid is root's or a system
+/// [`KindReadError::NotSocket`] when `stdin` is no socket,
+/// [`KindReadError::SystemAccount`] when the uid is root's or a system
 /// account's.
-pub fn caller_of(stdin: impl AsFd) -> Result<Caller, ReadError> {
+pub fn caller_of(stdin: impl AsFd) -> Result<Caller, KindReadError> {
     let peer = rustix::net::sockopt::socket_peercred(&stdin)
-        .map_err(|_not_a_socket| ReadError::NotSocket)?;
+        .map_err(|_not_a_socket| KindReadError::NotSocket)?;
 
-    Caller::new(peer.uid.as_raw()).ok_or(ReadError::SystemAccount)
+    Caller::new(peer.uid.as_raw()).ok_or(KindReadError::SystemAccount)
 }
 
 /// # Errors
@@ -121,10 +121,14 @@ pub fn caller_of(stdin: impl AsFd) -> Result<Caller, ReadError> {
 /// text, or when its program cannot be started. A program that is not
 /// installed or exits with an error is an answer, not an error. The lock
 /// flags need a `caller`.
-pub fn answer(root: &Path, kind: ReadKind, caller: Option<Caller>) -> Result<String, ReadError> {
+pub fn answer(
+    root: &Path,
+    kind: ReadKind,
+    caller: Option<Caller>,
+) -> Result<String, KindReadError> {
     match kind {
         ReadKind::ShadowLocks => {
-            let caller = caller.ok_or(ReadError::NoCaller)?;
+            let caller = caller.ok_or(KindReadError::NoCaller)?;
             let passwd = lossy(capped::<Vec<u8>>(File::open(root.join(PASSWD))?)?);
 
             read_text(&root.join(SHADOW), |text| {
@@ -158,9 +162,9 @@ pub fn answer(root: &Path, kind: ReadKind, caller: Option<Caller>) -> Result<Str
 fn read_text(
     path: &Path,
     answer: impl FnOnce(&str) -> Result<String, serde_json::Error>,
-) -> Result<String, ReadError> {
+) -> Result<String, KindReadError> {
     let content = capped::<Zeroizing<Vec<u8>>>(File::open(path)?)?;
-    let text = core::str::from_utf8(&content).map_err(|_not_text| ReadError::NotText)?;
+    let text = core::str::from_utf8(&content).map_err(|_not_text| KindReadError::NotText)?;
 
     Ok(answer(text)?)
 }
@@ -168,16 +172,20 @@ fn read_text(
 /// At most [`MAX_FILE_BYTES`] of `source`. `B` decides whether what was
 /// read is overwritten when it is dropped, which a failed or overlong
 /// read does at once.
-fn capped<B>(source: impl Read) -> Result<B, ReadError>
+fn capped<B>(source: impl Read) -> Result<B, KindReadError>
 where
     B: Default + AsMut<Vec<u8>>,
 {
-    read_capped_secret(source, MAX_FILE_BYTES)?.ok_or(ReadError::TooLarge)
+    read_capped_secret(source, MAX_FILE_BYTES)?.ok_or(KindReadError::TooLarge)
 }
 
 /// Nothing of the command comes from the caller.
-fn run_program(root: &Path, kind: ReadKind, policy: &Policy) -> Result<ProgramAnswer, ReadError> {
-    let (program, arguments) = kind.program().ok_or(ReadError::NoProgram)?;
+fn run_program(
+    root: &Path,
+    kind: ReadKind,
+    policy: &Policy,
+) -> Result<ProgramAnswer, KindReadError> {
+    let (program, arguments) = kind.program().ok_or(KindReadError::NoProgram)?;
     let mut command = Command::new(program.below(root));
 
     command.args(arguments);
@@ -204,9 +212,9 @@ fn run_program(root: &Path, kind: ReadKind, policy: &Policy) -> Result<ProgramAn
         Err(CaptureError::Failed(error)) => Err(error.into()),
         // No cancel: this read passes a flag nobody sets. Only bootctl has
         // a deadline.
-        Err(CaptureError::Cancelled | CaptureError::TimedOut) => Err(ReadError::Stopped),
+        Err(CaptureError::Cancelled | CaptureError::TimedOut) => Err(KindReadError::Stopped),
         // A tail policy keeps the end instead.
-        Err(CaptureError::TooLarge) => Err(ReadError::TooMuch),
+        Err(CaptureError::TooLarge) => Err(KindReadError::TooMuch),
     }
 }
 

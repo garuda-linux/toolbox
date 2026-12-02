@@ -1,19 +1,34 @@
 use super::{
-    HomeChange, HomeDirectory, InvalidHomeDirectory, InvalidUserId, LAST_USER_ID, MAX_HOME_BYTES,
-    NewHome, UserId,
+    HomeChange, HomeDirectory, HomeFiles, InvalidHomeDirectoryError, InvalidUserIdError,
+    LAST_USER_ID, MAX_HOME_BYTES, NewHome, UserId,
 };
 use crate::account::tests::PASSWD;
 
 /// Every line of the captured passwd: its user id, its home and the
 /// outcome of each, in the order of the file.
-const CAPTURED: [(u32, &str, Result<&str, InvalidHomeDirectory>, bool); 27] = [
-    (0, "/root", Err(InvalidHomeDirectory::OutsideRoots), false),
-    (1, "/", Err(InvalidHomeDirectory::InvalidComponent), true),
-    (2, "/", Err(InvalidHomeDirectory::InvalidComponent), true),
+const CAPTURED: [(u32, &str, Result<&str, InvalidHomeDirectoryError>, bool); 27] = [
+    (
+        0,
+        "/root",
+        Err(InvalidHomeDirectoryError::OutsideRoots),
+        false,
+    ),
+    (
+        1,
+        "/",
+        Err(InvalidHomeDirectoryError::InvalidComponent),
+        true,
+    ),
+    (
+        2,
+        "/",
+        Err(InvalidHomeDirectoryError::InvalidComponent),
+        true,
+    ),
     (
         8,
         "/var/spool/mail",
-        Err(InvalidHomeDirectory::OutsideRoots),
+        Err(InvalidHomeDirectoryError::OutsideRoots),
         true,
     ),
     (14, "/srv/ftp", Ok("/srv/ftp"), true),
@@ -21,27 +36,97 @@ const CAPTURED: [(u32, &str, Result<&str, InvalidHomeDirectory>, bool); 27] = [
     (
         0xFFFE,
         "/",
-        Err(InvalidHomeDirectory::InvalidComponent),
+        Err(InvalidHomeDirectoryError::InvalidComponent),
         false,
     ),
-    (81, "/", Err(InvalidHomeDirectory::InvalidComponent), true),
-    (979, "/", Err(InvalidHomeDirectory::InvalidComponent), true),
-    (978, "/", Err(InvalidHomeDirectory::InvalidComponent), true),
-    (977, "/", Err(InvalidHomeDirectory::InvalidComponent), true),
-    (976, "/", Err(InvalidHomeDirectory::InvalidComponent), true),
-    (975, "/", Err(InvalidHomeDirectory::InvalidComponent), true),
-    (974, "/", Err(InvalidHomeDirectory::InvalidComponent), true),
-    (973, "/", Err(InvalidHomeDirectory::InvalidComponent), true),
-    (972, "/", Err(InvalidHomeDirectory::InvalidComponent), true),
+    (
+        81,
+        "/",
+        Err(InvalidHomeDirectoryError::InvalidComponent),
+        true,
+    ),
+    (
+        979,
+        "/",
+        Err(InvalidHomeDirectoryError::InvalidComponent),
+        true,
+    ),
+    (
+        978,
+        "/",
+        Err(InvalidHomeDirectoryError::InvalidComponent),
+        true,
+    ),
+    (
+        977,
+        "/",
+        Err(InvalidHomeDirectoryError::InvalidComponent),
+        true,
+    ),
+    (
+        976,
+        "/",
+        Err(InvalidHomeDirectoryError::InvalidComponent),
+        true,
+    ),
+    (
+        975,
+        "/",
+        Err(InvalidHomeDirectoryError::InvalidComponent),
+        true,
+    ),
+    (
+        974,
+        "/",
+        Err(InvalidHomeDirectoryError::InvalidComponent),
+        true,
+    ),
+    (
+        973,
+        "/",
+        Err(InvalidHomeDirectoryError::InvalidComponent),
+        true,
+    ),
+    (
+        972,
+        "/",
+        Err(InvalidHomeDirectoryError::InvalidComponent),
+        true,
+    ),
     (971, "/var/lib/libuuid", Ok("/var/lib/libuuid"), true),
-    (970, "/", Err(InvalidHomeDirectory::InvalidComponent), true),
-    (969, "/", Err(InvalidHomeDirectory::InvalidComponent), true),
-    (40, "/", Err(InvalidHomeDirectory::InvalidComponent), true),
-    (968, "/", Err(InvalidHomeDirectory::InvalidComponent), true),
+    (
+        970,
+        "/",
+        Err(InvalidHomeDirectoryError::InvalidComponent),
+        true,
+    ),
+    (
+        969,
+        "/",
+        Err(InvalidHomeDirectoryError::InvalidComponent),
+        true,
+    ),
+    (
+        40,
+        "/",
+        Err(InvalidHomeDirectoryError::InvalidComponent),
+        true,
+    ),
+    (
+        968,
+        "/",
+        Err(InvalidHomeDirectoryError::InvalidComponent),
+        true,
+    ),
     (32, "/var/lib/rpcbind", Ok("/var/lib/rpcbind"), true),
     (34, "/var/lib/nfs", Ok("/var/lib/nfs"), true),
     (1000, "/home/user.guest", Ok("/home/user.guest"), true),
-    (967, "/", Err(InvalidHomeDirectory::InvalidComponent), true),
+    (
+        967,
+        "/",
+        Err(InvalidHomeDirectoryError::InvalidComponent),
+        true,
+    ),
     (1001, "/home/guest", Ok("/home/guest"), true),
     (1002, "/home/nopass", Ok("/home/nopass"), true),
 ];
@@ -101,7 +186,7 @@ fn home_folders_outside_the_roots_are_refused() {
     ] {
         assert_eq!(
             HomeDirectory::new(path),
-            Err(InvalidHomeDirectory::OutsideRoots),
+            Err(InvalidHomeDirectoryError::OutsideRoots),
             "{path}"
         );
     }
@@ -112,29 +197,38 @@ fn home_folders_outside_the_roots_are_refused() {
 #[test]
 fn home_folders_refuse_what_climbs_or_breaks_passwd() {
     for (path, error) in [
-        ("", InvalidHomeDirectory::Empty),
-        ("home/ada", InvalidHomeDirectory::NotAbsolute),
-        ("~/ada", InvalidHomeDirectory::NotAbsolute),
-        ("-m", InvalidHomeDirectory::NotAbsolute),
-        ("/", InvalidHomeDirectory::InvalidComponent),
-        ("/home/../etc", InvalidHomeDirectory::InvalidComponent),
-        ("/home/ada/..", InvalidHomeDirectory::InvalidComponent),
-        ("/home/./ada", InvalidHomeDirectory::InvalidComponent),
-        ("/home//ada", InvalidHomeDirectory::InvalidComponent),
-        ("/home/ada/", InvalidHomeDirectory::InvalidComponent),
-        ("/home/a:b", InvalidHomeDirectory::InvalidCharacter(':')),
+        ("", InvalidHomeDirectoryError::Empty),
+        ("home/ada", InvalidHomeDirectoryError::NotAbsolute),
+        ("~/ada", InvalidHomeDirectoryError::NotAbsolute),
+        ("-m", InvalidHomeDirectoryError::NotAbsolute),
+        ("/", InvalidHomeDirectoryError::InvalidComponent),
+        ("/home/../etc", InvalidHomeDirectoryError::InvalidComponent),
+        ("/home/ada/..", InvalidHomeDirectoryError::InvalidComponent),
+        ("/home/./ada", InvalidHomeDirectoryError::InvalidComponent),
+        ("/home//ada", InvalidHomeDirectoryError::InvalidComponent),
+        ("/home/ada/", InvalidHomeDirectoryError::InvalidComponent),
+        (
+            "/home/a:b",
+            InvalidHomeDirectoryError::InvalidCharacter(':'),
+        ),
         (
             "/home/ada\nroot::0:0",
-            InvalidHomeDirectory::InvalidCharacter('\n'),
+            InvalidHomeDirectoryError::InvalidCharacter('\n'),
         ),
-        ("/home/a\tb", InvalidHomeDirectory::InvalidCharacter('\t')),
-        ("/home/a\0b", InvalidHomeDirectory::InvalidCharacter('\0')),
+        (
+            "/home/a\tb",
+            InvalidHomeDirectoryError::InvalidCharacter('\t'),
+        ),
+        (
+            "/home/a\0b",
+            InvalidHomeDirectoryError::InvalidCharacter('\0'),
+        ),
         (
             "/home/a\u{1b}[0m",
-            InvalidHomeDirectory::InvalidCharacter('\u{1b}'),
+            InvalidHomeDirectoryError::InvalidCharacter('\u{1b}'),
         ),
-        ("/home/ada ", InvalidHomeDirectory::OuterBlank),
-        (" /home/ada", InvalidHomeDirectory::OuterBlank),
+        ("/home/ada ", InvalidHomeDirectoryError::OuterBlank),
+        (" /home/ada", InvalidHomeDirectoryError::OuterBlank),
     ] {
         assert_eq!(
             HomeDirectory::new(path),
@@ -146,7 +240,7 @@ fn home_folders_refuse_what_climbs_or_breaks_passwd() {
 
     assert_eq!(
         HomeDirectory::new(format!("/{}", "x".repeat(MAX_HOME_BYTES))),
-        Err(InvalidHomeDirectory::TooLong {
+        Err(InvalidHomeDirectoryError::TooLong {
             max: MAX_HOME_BYTES
         })
     );
@@ -167,7 +261,7 @@ fn a_home_folder_hides_no_character() {
 
         assert_eq!(
             HomeDirectory::new(spoofed),
-            Err(InvalidHomeDirectory::InvalidCharacter(hidden))
+            Err(InvalidHomeDirectoryError::InvalidCharacter(hidden))
         );
     }
 }
@@ -175,13 +269,13 @@ fn a_home_folder_hides_no_character() {
 #[test]
 fn every_refusal_of_a_home_folder_has_its_own_code() {
     let codes = [
-        InvalidHomeDirectory::Empty,
-        InvalidHomeDirectory::TooLong { max: 1 },
-        InvalidHomeDirectory::NotAbsolute,
-        InvalidHomeDirectory::InvalidCharacter(':'),
-        InvalidHomeDirectory::InvalidComponent,
-        InvalidHomeDirectory::OuterBlank,
-        InvalidHomeDirectory::OutsideRoots,
+        InvalidHomeDirectoryError::Empty,
+        InvalidHomeDirectoryError::TooLong { max: 1 },
+        InvalidHomeDirectoryError::NotAbsolute,
+        InvalidHomeDirectoryError::InvalidCharacter(':'),
+        InvalidHomeDirectoryError::InvalidComponent,
+        InvalidHomeDirectoryError::OuterBlank,
+        InvalidHomeDirectoryError::OutsideRoots,
     ]
     .map(<&str>::from);
 
@@ -193,12 +287,12 @@ fn every_refusal_of_a_home_folder_has_its_own_code() {
 
 #[test]
 fn user_ids_are_never_root_and_never_above_the_last_one() {
-    assert_eq!(UserId::new(0), Err(InvalidUserId(0)));
+    assert_eq!(UserId::new(0), Err(InvalidUserIdError(0)));
     assert_eq!(
         UserId::new(LAST_USER_ID + 1),
-        Err(InvalidUserId(LAST_USER_ID + 1))
+        Err(InvalidUserIdError(LAST_USER_ID + 1))
     );
-    assert_eq!(UserId::new(u32::MAX), Err(InvalidUserId(u32::MAX)));
+    assert_eq!(UserId::new(u32::MAX), Err(InvalidUserIdError(u32::MAX)));
     assert_eq!(UserId::new(1).unwrap().get(), 1);
     assert_eq!(UserId::new(LAST_USER_ID).unwrap().get(), LAST_USER_ID);
     assert!(UserId::new(999).unwrap().is_system());
@@ -244,7 +338,7 @@ fn a_new_home_is_one_of_three_and_a_change_names_its_folder() {
     serde_json::from_str::<NewHome>("{\"kind\":\"at\",\"path\":\"srv\"}").unwrap_err();
     serde_json::from_str::<NewHome>("{\"kind\":\"at\"}").unwrap_err();
     serde_json::from_str::<NewHome>("{\"kind\":\"shared\"}").unwrap_err();
-    serde_json::from_str::<HomeChange>("{\"home\":\"/a/..\",\"move_files\":true}").unwrap_err();
+    serde_json::from_str::<HomeChange>("{\"home\":\"/a/..\",\"files\":\"move\"}").unwrap_err();
     serde_json::from_str::<HomeChange>("{\"home\":\"/srv/ada\"}").unwrap_err();
     assert_eq!(NewHome::default(), NewHome::Standard);
 }
@@ -264,4 +358,25 @@ fn user_ids_serialize_as_numbers() {
         serde_json::to_string(&UserId::new(1000).unwrap()).unwrap(),
         "1000"
     );
+}
+
+#[test]
+fn a_home_change_names_what_happens_to_the_files_by_word() {
+    let change = |files| HomeChange {
+        home: HomeDirectory::new("/srv/ada").unwrap(),
+        files,
+    };
+
+    for (files, line) in [
+        (HomeFiles::Move, r#"{"home":"/srv/ada","files":"move"}"#),
+        (HomeFiles::Leave, r#"{"home":"/srv/ada","files":"leave"}"#),
+    ] {
+        assert_eq!(serde_json::to_string(&change(files)).unwrap(), line);
+        assert_eq!(
+            serde_json::from_str::<HomeChange>(line).unwrap(),
+            change(files)
+        );
+    }
+
+    serde_json::from_str::<HomeChange>(r#"{"home":"/srv/ada","move_files":true}"#).unwrap_err();
 }

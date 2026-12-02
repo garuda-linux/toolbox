@@ -61,9 +61,9 @@ impl Link {
         }
     }
 
-    pub fn refused(target: impl Into<String>, reason: FetchRefusal) -> Self {
+    pub fn refused(target: &str, reason: FetchRefusal) -> Self {
         Self {
-            target: toolbox_text::plain(&target.into()),
+            target: toolbox_text::plain(target),
             refusal: Some(reason),
         }
     }

@@ -4,7 +4,7 @@
 use std::collections::BTreeSet;
 
 use strum::IntoEnumIterator as _;
-use toolbox_plan::{GrubState, HomeFolder};
+use toolbox_plan::{GrubState, HomeFolder, Toggle};
 use toolbox_state::packages::PackageGraph;
 use toolbox_state::probes::FailedProbes;
 
@@ -18,7 +18,7 @@ use crate::features::network::ModuleFacts;
 use crate::features::packages::aur::AurNames;
 use crate::features::{Guard, Refusal, Unchecked};
 use crate::test_support::{package, user_name};
-use crate::{ChangeSet, Snapshot, Toggle};
+use crate::{ChangeSet, Snapshot};
 
 /// A removal no guard lets through: nobody of that name exists.
 fn removal(changes: &mut ChangeSet) {

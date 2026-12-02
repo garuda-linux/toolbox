@@ -3,14 +3,14 @@ mod tests;
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use toolbox_plan::PackageName;
+use toolbox_plan::{PackageName, Toggle};
 use toolbox_state::packages::{IndexEntry, LocalNode, PackageIndex};
 
 use super::graph::{Graph, dependency_name};
 use crate::domains::{InstalledPackages, Packages};
 use crate::features::search::ranked::Rank;
 use crate::features::search::{Needle, folded};
-use crate::{ChangeSet, Snapshot, Toggle};
+use crate::{ChangeSet, Snapshot};
 
 #[derive(
     Clone, Copy, Debug, Default, PartialEq, Eq, Hash, strum::IntoStaticStr, strum::EnumIter,

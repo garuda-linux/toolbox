@@ -39,7 +39,7 @@ where
 }
 
 #[derive(Clone, Debug, thiserror::Error)]
-pub enum ReadProblem {
+pub enum ConfigReadError {
     /// The file is there for nobody to edit through the toolbox.
     #[error("the file is refused ({})", .0.into_str())]
     Refused(FetchRefusal),
@@ -56,7 +56,7 @@ pub enum ReadProblem {
 
 /// A read error compares by its kind, as `std::io::Error` has no equality
 /// of its own.
-impl PartialEq for ReadProblem {
+impl PartialEq for ConfigReadError {
     fn eq(&self, other: &Self) -> bool {
         match (self, other) {
             (Self::Refused(one), Self::Refused(two)) => one == two,
@@ -64,12 +64,19 @@ impl PartialEq for ReadProblem {
             (Self::Failed(one), Self::Failed(two)) => one == two,
             (Self::Unreadable(one), Self::Unreadable(two)) => one.kind() == two.kind(),
             (Self::Cancelled, Self::Cancelled) => true,
-            _ => false,
+            (
+                Self::Refused(_)
+                | Self::NotRun(_)
+                | Self::Failed(_)
+                | Self::Unreadable(_)
+                | Self::Cancelled,
+                _,
+            ) => false,
         }
     }
 }
 
-impl Eq for ReadProblem {}
+impl Eq for ConfigReadError {}
 
 /// Every call blocks.
 pub trait ConfigFileSource: Send + Sync {
@@ -79,13 +86,13 @@ pub trait ConfigFileSource: Send + Sync {
     ///
     /// # Errors
     ///
-    /// [`ReadProblem`] when the file is refused, the user is not
+    /// [`ConfigReadError`] when the file is refused, the user is not
     /// authorized, the read fails or `cancel` ended it.
     fn read(
         &self,
         path: &ConfigFilePath,
         cancel: &Arc<AtomicBool>,
-    ) -> Result<ConfigRead, ReadProblem>;
+    ) -> Result<ConfigRead, ConfigReadError>;
 
     fn installed(&self, editor: Editor) -> bool;
 
@@ -151,15 +158,15 @@ where
         &self,
         path: &ConfigFilePath,
         cancel: &Arc<AtomicBool>,
-    ) -> Result<ConfigRead, ReadProblem> {
+    ) -> Result<ConfigRead, ConfigReadError> {
         match read_config_file(&self.root, path) {
             Ok(read) => Ok(read),
-            Err(ReadError::Refused(reason)) => Err(ReadProblem::Refused(reason)),
+            Err(ReadError::Refused(reason)) => Err(ConfigReadError::Refused(reason)),
             Err(ReadError::Failed(error)) if error.kind() == io::ErrorKind::PermissionDenied => {
                 tracing::info!("{path} is kept from the user, asking the helper");
                 fetch(self.helper.fetch_command(path), cancel)
             }
-            Err(ReadError::Failed(error)) => Err(ReadProblem::Unreadable(Arc::new(error))),
+            Err(ReadError::Failed(error)) => Err(ConfigReadError::Unreadable(Arc::new(error))),
         }
     }
 
@@ -213,7 +220,10 @@ fn root_entry(root: &Path, path: &ConfigFilePath, directory: bool) -> Option<Fou
             link: link.as_ref().map(Link::to),
         }),
         toolbox_exec::Found::Link { target, reason } => Some(Found::File {
-            link: Some(Link::refused(target, reason)),
+            link: Some(Link {
+                target,
+                refusal: Some(reason),
+            }),
         }),
         toolbox_exec::Found::Folder { files, link: _ } if directory => Some(Found::Folder(
             files
@@ -228,7 +238,7 @@ fn root_entry(root: &Path, path: &ConfigFilePath, directory: bool) -> Option<Fou
             files: _,
             link: Some(target),
         } => Some(Found::File {
-            link: Some(Link::refused(target.to_string(), FetchRefusal::NotRegular)),
+            link: Some(Link::refused(target.as_str(), FetchRefusal::NotRegular)),
         }),
         toolbox_exec::Found::Folder {
             files: _,
@@ -241,19 +251,19 @@ fn root_entry(root: &Path, path: &ConfigFilePath, directory: bool) -> Option<Fou
 }
 
 /// The content is validated while decoding, so anything else is refused whole.
-fn fetch(mut command: Command, cancel: &Arc<AtomicBool>) -> Result<ConfigRead, ReadProblem> {
+fn fetch(mut command: Command, cancel: &Arc<AtomicBool>) -> Result<ConfigRead, ConfigReadError> {
     let line = match pkexec::ask(&mut command, MAX_LINE_BYTES, cancel) {
         HelperRun::Answered(line) => line,
-        HelperRun::Refused(refusal) => return Err(ReadProblem::NotRun(refusal)),
-        HelperRun::Failed(reason) => return Err(ReadProblem::Failed(reason)),
-        HelperRun::Cancelled => return Err(ReadProblem::Cancelled),
+        HelperRun::Refused(refusal) => return Err(ConfigReadError::NotRun(refusal)),
+        HelperRun::Failed(reason) => return Err(ConfigReadError::Failed(reason)),
+        HelperRun::Cancelled => return Err(ConfigReadError::Cancelled),
     };
 
     let answer = FetchAnswer::parse(line.trim_end())
-        .map_err(|_not_a_file| ReadProblem::Failed(HelperError::Unreadable))?;
+        .map_err(|_not_a_file| ConfigReadError::Failed(HelperError::Unreadable))?;
 
     match answer {
         FetchAnswer::Text { path, content } => Ok(ConfigRead { path, content }),
-        FetchAnswer::Refused { reason } => Err(ReadProblem::Refused(reason)),
+        FetchAnswer::Refused { reason } => Err(ConfigReadError::Refused(reason)),
     }
 }

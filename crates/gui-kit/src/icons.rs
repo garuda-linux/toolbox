@@ -20,9 +20,6 @@ use egui::{Color32, Context, Image};
 use self::ink::inked_image;
 pub use self::loader::{ThemeLoader, warm};
 pub use self::picture::picture_uri;
-pub use self::table::colour::{
-    DIALOG_ERROR, DIALOG_POSITIVE, DIALOG_WARNING, SYSTEM_SOFTWARE_INSTALL,
-};
 pub use self::table::*;
 pub use self::theme::{ThemeIcons, theme_in_use, use_theme};
 
@@ -33,11 +30,18 @@ pub struct Icon {
     /// copy, so a glyph and a colour icon of one name never collide.
     theme: &'static str,
     bundled: &'static [u8],
-    /// A monochrome glyph: its file is a mask the tint colours. A colour
-    /// icon keeps its colours.
-    tinted: bool,
+    kind: Kind,
     /// The bundled file's URI in egui's bytes.
     uri: &'static str,
+}
+
+/// A glyph and an action are monochrome: their file is a mask the tint
+/// colours. A colour icon keeps its colours.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Kind {
+    Glyph,
+    Action,
+    Colour,
 }
 
 impl Icon {
@@ -56,12 +60,12 @@ impl Icon {
 
     /// Whether the icon is a monochrome glyph that takes the tint.
     pub const fn is_glyph(&self) -> bool {
-        self.tinted
+        !matches!(self.kind, Kind::Colour)
     }
 
     /// A monochrome action icon, which asks the theme for its plain name.
-    fn is_action(&self) -> bool {
-        self.tinted && self.theme == self.name
+    const fn is_action(&self) -> bool {
+        matches!(self.kind, Kind::Action)
     }
 
     /// The colour icon a row draws for this glyph (`row::of_row`), or the
@@ -100,7 +104,7 @@ impl Icon {
             };
         }
 
-        if self.tinted {
+        if self.is_glyph() {
             Image::from_bytes(self.uri, self.bundled).tint(tint)
         } else {
             inked_image(ctx, self.uri, self.bundled, tint)

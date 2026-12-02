@@ -1,11 +1,11 @@
 use toolbox_catalog::{Check, ToggleCatalog};
-use toolbox_plan::UnitName;
+use toolbox_plan::{Toggle, UnitName};
 
 use super::{Control, Entry, Tally, control, sections, unknown};
 use crate::domains::{InstalledPackages, Packages, SyncPackages};
 use crate::features::toggles::EntryState;
 use crate::test_support::{package, packages};
-use crate::{ChangeSet, Snapshot, Toggle};
+use crate::{ChangeSet, Snapshot};
 
 const CATALOG: &str = r#"
 [[section]]

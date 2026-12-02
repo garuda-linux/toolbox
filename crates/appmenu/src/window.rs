@@ -27,7 +27,8 @@ pub struct Started<A> {
 ///
 /// The menu gets its own session-bus connection and stays served where the
 /// window system or the desktop shows no global menu, as under a headless
-/// compositor. `clicks` runs on the bus's threads.
+/// compositor. `clicks` runs on the bus's threads and must not wait on
+/// [`Exported::update`], see [`Exported::serve`].
 ///
 /// # Errors
 ///

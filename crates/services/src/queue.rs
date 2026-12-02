@@ -15,7 +15,7 @@ use std::path::PathBuf;
 use tokio::runtime::Handle;
 use toolbox_core::features::{Guard, Refusal, Unchecked, may_plan};
 use toolbox_core::{
-    ChangeSet, ChangeView, Domains, Owners, RestoreProblem, SavedChanges, Snapshot, domains,
+    ChangeSet, ChangeView, Domains, Owners, RestoreError, SavedChanges, Snapshot, domains,
 };
 use toolbox_plan::{Plan, PlannedAction, StepId};
 
@@ -33,7 +33,7 @@ use crate::waking::Wake;
 /// restart loses it.
 #[derive(Debug, thiserror::Error)]
 #[error("cannot keep the queued changes in {}: {error}", path.display())]
-pub struct NotKept {
+pub struct NotKeptError {
     pub path: PathBuf,
     pub error: std::io::Error,
 }
@@ -117,7 +117,7 @@ impl Queue {
     /// the queue is written to the file from then on. The problems are the
     /// changes that did not come back, empty when all did. `None` while
     /// the file is held or for a queue that never was.
-    pub fn freed(&mut self) -> Option<Vec<RestoreProblem>> {
+    pub fn freed(&mut self) -> Option<Vec<RestoreError>> {
         let (mut changes, mut problems) = self.held.as_ref()?.freed()?;
         let (path, runtime, wake) = self.held.take()?.into_parts();
         let own = self.changes.to_saved();
@@ -145,7 +145,7 @@ impl Queue {
     /// The newest failed write since the last call, so the window tells
     /// of a burst of failures once. A writer task that stopped is started
     /// once more first.
-    pub fn not_kept(&mut self) -> Option<NotKept> {
+    pub fn not_kept(&mut self) -> Option<NotKeptError> {
         self.writer.as_mut()?.failure()
     }
 
@@ -153,8 +153,8 @@ impl Queue {
     ///
     /// # Errors
     ///
-    /// [`NotKept`] when the file cannot be written.
-    pub fn flush(&self) -> Result<(), NotKept> {
+    /// [`NotKeptError`] when the file cannot be written.
+    pub fn flush(&self) -> Result<(), NotKeptError> {
         self.writer
             .as_ref()
             .map_or(Ok(()), |writer| writer.flush(&self.changes.to_saved()))

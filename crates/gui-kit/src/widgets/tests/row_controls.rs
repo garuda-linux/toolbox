@@ -89,9 +89,8 @@ fn choice(ui: &mut Ui) -> Rect {
 
 fn number(ui: &mut Ui) -> Rect {
     let mut value = 5;
-    NumberField::new(&mut value, 1..=10)
+    NumberField::new("Count", &mut value, 1..=10)
         .width(80.0)
-        .name("Count")
         .show(ui)
         .response
         .rect

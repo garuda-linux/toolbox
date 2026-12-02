@@ -75,7 +75,7 @@ impl Merges {
         let source = Arc::clone(&reads.source);
         let cancel = Arc::clone(&self.cancel);
         reads.lane.blocking(
-            "pairs",
+            (),
             move || {
                 copies
                     .iter()

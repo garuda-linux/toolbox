@@ -1,10 +1,11 @@
 use toolbox_catalog::ToggleCatalog;
+use toolbox_plan::Toggle;
 
 use super::{snapshot, toggle};
 use crate::domains::{Packages, SyncPackages};
 use crate::features::toggles::{is_offered, state};
 use crate::test_support::{package, packages};
-use crate::{ChangeSet, Snapshot, Toggle};
+use crate::{ChangeSet, Snapshot};
 
 const GAMING: &str = r#"
 [[section]]

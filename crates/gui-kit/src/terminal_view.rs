@@ -45,7 +45,7 @@ pub struct TerminalView<'a> {
 }
 
 #[derive(Debug)]
-pub struct TerminalOutput {
+pub struct Output {
     pub response: Response,
     pub bytes: Vec<u8>,
     /// The size that fills the widget. The caller clamps it and resizes
@@ -98,7 +98,7 @@ impl<'a> TerminalView<'a> {
         self
     }
 
-    pub fn show(mut self, ui: &mut Ui) -> TerminalOutput {
+    pub fn show(mut self, ui: &mut Ui) -> Output {
         let _ui = tracing::trace_span!("terminal view").entered();
         let font = TextStyle::Monospace.resolve(ui.style());
         let cell =
@@ -150,7 +150,7 @@ impl<'a> TerminalView<'a> {
         paint(&ui.painter_at(rect), &grid, &view, &look, selection);
         self.speak(ui, &response, &view);
 
-        TerminalOutput {
+        Output {
             response,
             bytes,
             fitting: grid.fitting(),

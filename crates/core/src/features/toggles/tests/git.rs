@@ -1,14 +1,14 @@
 //! Turning a switch off removes the `-git` build when only that one is
 //! installed, so the package rules see that build, not the plain name.
 
-use toolbox_plan::Protection;
+use toolbox_plan::{Protection, Toggle};
 use toolbox_state::packages::{InstallReason, LocalNode, PackageGraph};
 
 use super::super::{Refusal, Subject};
 use super::{catalog, snapshot, toggle};
+use crate::ChangeSet;
 use crate::features::Refused;
 use crate::test_support::package;
-use crate::{ChangeSet, Toggle};
 
 #[test]
 fn the_git_build_meets_the_package_rules() {

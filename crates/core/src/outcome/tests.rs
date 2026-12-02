@@ -1,10 +1,10 @@
 use std::collections::BTreeSet;
 
-use toolbox_plan::StepId;
+use toolbox_plan::{StepId, Toggle};
 
 use crate::domains::{InstalledPackages, Packages};
 use crate::test_support::{failed_at, outcomes, package, stopped_at};
-use crate::{ChangeSet, Outcome, Snapshot, Toggle, planned};
+use crate::{ChangeSet, Outcome, Snapshot, planned};
 
 fn installed(names: &[&str]) -> Snapshot {
     let mut snapshot = Snapshot::default();

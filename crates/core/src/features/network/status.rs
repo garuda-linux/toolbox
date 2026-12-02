@@ -38,24 +38,21 @@ pub struct ServiceRow {
     pub file_state: FileState,
 }
 
-pub fn radio_summary(radios: &[Radio], kind: RadioKind) -> RadioSummary {
+/// `None` without a radio of the kind.
+pub fn radio_summary(radios: &[Radio], kind: RadioKind) -> Option<RadioSummary> {
     let mut of_kind = radios.iter().filter(|radio| radio.kind == Some(kind));
-    let Some(first) = of_kind.next() else {
-        return RadioSummary::default();
-    };
+    let first = of_kind.next()?;
 
-    of_kind.fold(
+    Some(of_kind.fold(
         RadioSummary {
-            present: true,
             blocked: first.soft || first.hard,
             hard: first.hard,
         },
         |summary, radio| RadioSummary {
-            present: true,
             blocked: summary.blocked && (radio.soft || radio.hard),
             hard: summary.hard || radio.hard,
         },
-    )
+    ))
 }
 
 /// On when the machine has a Wi-Fi or Bluetooth radio and every one of

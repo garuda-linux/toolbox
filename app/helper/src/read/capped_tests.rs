@@ -2,7 +2,7 @@ use std::io::{self, Read};
 
 use zeroize::Zeroizing;
 
-use super::{ReadError, capped};
+use super::{KindReadError, capped};
 
 /// Fails the way a disk does, after the bytes before it.
 struct Broken;
@@ -21,7 +21,7 @@ fn a_read_that_fails_midway_hands_on_none_of_the_bytes_it_read() {
 
     assert!(matches!(
         capped::<Zeroizing<Vec<u8>>>(source),
-        Err(ReadError::Io(_))
+        Err(KindReadError::Io(_))
     ));
 }
 
@@ -31,6 +31,6 @@ fn a_file_past_the_limit_is_refused_after_one_byte_more() {
 
     assert!(matches!(
         capped::<Zeroizing<Vec<u8>>>(source),
-        Err(ReadError::TooLarge)
+        Err(KindReadError::TooLarge)
     ));
 }

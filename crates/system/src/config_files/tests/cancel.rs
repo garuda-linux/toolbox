@@ -5,7 +5,7 @@ use core::time::Duration;
 use std::sync::Arc;
 use std::time::Instant;
 
-use super::super::{ConfigFileSource as _, ReadProblem};
+use super::super::{ConfigFileSource as _, ConfigReadError};
 use super::System;
 use crate::test_support::running_as_root;
 
@@ -27,7 +27,7 @@ fn a_set_flag_ends_the_wait_for_the_helper_as_cancelled() {
         system
             .source()
             .read(&locked, &Arc::new(AtomicBool::new(true))),
-        Err(ReadProblem::Cancelled)
+        Err(ConfigReadError::Cancelled)
     );
     assert!(started.elapsed() < Duration::from_secs(20));
 }

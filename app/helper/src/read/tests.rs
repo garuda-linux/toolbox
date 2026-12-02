@@ -8,7 +8,7 @@ use toolbox_plan::testing::account::SHADOW;
 use toolbox_plan::testing::accounts::PASSWD;
 use toolbox_plan::{Caller, ShadowLocks, UserName};
 
-use super::{ReadError, answer, caller_of};
+use super::{KindReadError, answer, caller_of};
 
 /// The `grub.cfg` of a Garuda install in QEMU, UUIDs replaced by `x`.
 const GRUB_CFG: &str = toolbox_plan::testing::grub::INSTALLED_GRUB_CFG;
@@ -346,7 +346,7 @@ fn an_oversized_shadow_is_left_alone() {
 
     let error = answer(dir.path(), ReadKind::ShadowLocks, Some(person())).unwrap_err();
 
-    assert!(matches!(error, ReadError::TooLarge), "{error}");
+    assert!(matches!(error, KindReadError::TooLarge), "{error}");
 }
 
 #[test]
@@ -373,7 +373,7 @@ fn the_caller_is_the_uid_on_the_other_end_of_the_socket() {
 fn a_stdin_that_is_no_socket_names_no_caller() {
     let file = tempfile::tempfile().unwrap();
 
-    assert!(matches!(caller_of(&file), Err(ReadError::NotSocket)));
+    assert!(matches!(caller_of(&file), Err(KindReadError::NotSocket)));
 }
 
 #[test]
@@ -382,7 +382,7 @@ fn an_answer_that_cannot_be_encoded_is_printed_once_and_is_no_source() {
 
     let cause = serde_json::from_str::<u8>("x").unwrap_err();
     let words = cause.to_string();
-    let error = ReadError::from(cause);
+    let error = KindReadError::from(cause);
 
     assert_eq!(
         error.to_string(),

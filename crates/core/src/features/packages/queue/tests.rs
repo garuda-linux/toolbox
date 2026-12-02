@@ -1,12 +1,12 @@
 use std::collections::BTreeSet;
 
-use toolbox_plan::{PackageName, Protection};
+use toolbox_plan::{PackageName, Protection, Toggle};
 use toolbox_state::packages::{InstallReason, LocalNode, PackageGraph};
 
 use super::{Refusal, toggle};
 use crate::domains::{InstalledPackages, Packages, SyncPackages};
 use crate::features::RefusalText;
-use crate::{ChangeSet, Snapshot, Toggle};
+use crate::{ChangeSet, Snapshot};
 
 fn name(text: &str) -> PackageName {
     PackageName::new(text).unwrap_or_else(|error| panic!("{text}: {error}"))

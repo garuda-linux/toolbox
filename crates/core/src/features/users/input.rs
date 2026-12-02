@@ -8,8 +8,9 @@ mod tests;
 use std::collections::BTreeSet;
 
 use toolbox_plan::{
-    FullName, GroupName, HomeDirectory, InvalidFullName, InvalidHomeDirectory, InvalidName, Name,
-    NewHome, NewUser, Reason, Rule, ShellPath, UserId,
+    AccountKind, FullName, GroupName, HomeDirectory, InvalidFullNameError,
+    InvalidHomeDirectoryError, InvalidNameError, Name, NewHome, NewUser, Reason, Rule, ShellPath,
+    UserId,
 };
 
 pub use self::login::login_from_full_name;
@@ -27,8 +28,8 @@ pub enum InputProblem {
     /// A user or group name. [`ReasonCode::Invalid`] also stands for a
     /// dialog that handed over no list of groups.
     Name(ReasonCode),
-    FullName(InvalidFullName),
-    Home(InvalidHomeDirectory),
+    FullName(InvalidFullNameError),
+    Home(InvalidHomeDirectoryError),
     /// No user id a new account may ask for.
     UidInvalid,
     Refused(Refusal),
@@ -49,7 +50,7 @@ pub struct NewAccount<'fields> {
     pub home: &'fields str,
     pub no_home: bool,
     pub uid: &'fields str,
-    pub system: bool,
+    pub kind: AccountKind,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -75,7 +76,7 @@ pub enum AddBlocker {
 }
 
 /// Why a typed account name breaks the rule of shadow-utils.
-pub(crate) const fn name_code(error: &InvalidName) -> ReasonCode {
+pub(crate) const fn name_code(error: &InvalidNameError) -> ReasonCode {
     match error.reason() {
         Reason::InvalidComponent | Reason::WrongFileType => ReasonCode::Invalid,
         reason @ (Reason::Empty
@@ -155,7 +156,7 @@ pub fn new_account(form: &NewAccount<'_>, snapshot: &Snapshot) -> Result<NewUser
             (false, path) => NewHome::At(home(path)?),
         },
         uid: user_id(form.uid)?,
-        system: form.system,
+        kind: form.kind,
     };
 
     let user = new_user(user, full_name, shell, groups, snapshot).map_err(InputProblem::Refused)?;

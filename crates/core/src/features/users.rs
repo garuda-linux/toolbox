@@ -21,13 +21,13 @@ use std::sync::LazyLock;
 use guards::{lockable, removable, removable_group, takes_last_admin};
 pub use recheck::recheck;
 pub(crate) use recheck::{recheck_groups, recheck_locks};
-use toolbox_plan::{FullName, GroupName, HomeFolder, ShellPath, UserName};
+use toolbox_plan::{FullName, GroupName, HomeFolder, ShellPath, Toggle, UserName};
 
 use crate::domains::{
     AccountLocks, Accounts, AvailableShells, FullNames, Groups, HomeFolders, LoginShells,
     Membership, NewGroups, RemovedGroups, RemovedUsers, User,
 };
-use crate::{ChangeSet, Queued, Snapshot, Toggle};
+use crate::{ChangeSet, Queued, Snapshot};
 
 /// The groups of [`toolbox_plan::ADMIN_GROUPS`]. A system whose last
 /// member of all of them left could no longer be administered.

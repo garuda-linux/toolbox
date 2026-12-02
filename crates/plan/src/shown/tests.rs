@@ -1,7 +1,7 @@
 use crate::protocol::{PROTOCOL_VERSION, Request, RequestError};
 use crate::{
-    ConfigFilePath, EditCopy, HomePath, InvalidConfigFilePath, InvalidEditCopy, InvalidHomePath,
-    InvalidPathShape, InvalidShellPath, ShellPath,
+    ConfigFilePath, EditCopy, HomePath, InvalidConfigFilePathError, InvalidEditCopyError,
+    InvalidHomePathError, InvalidPathShapeError, InvalidShellPathError, ShellPath,
 };
 
 const ESCAPE: &str = "\u{1b}]52;c;aGk=\u{7}\u{1b}[2J";
@@ -22,19 +22,19 @@ fn a_control_character_is_found_before_a_path_is_called_relative() {
 
     assert_eq!(
         ConfigFilePath::new(text.as_str()).unwrap_err(),
-        InvalidConfigFilePath::Shape(InvalidPathShape::InvalidCharacter('\u{1b}'))
+        InvalidConfigFilePathError::Shape(InvalidPathShapeError::InvalidCharacter('\u{1b}'))
     );
     assert_eq!(
         EditCopy::new(text.as_str()).unwrap_err(),
-        InvalidEditCopy::Shape(InvalidPathShape::InvalidCharacter('\u{1b}'))
+        InvalidEditCopyError::Shape(InvalidPathShapeError::InvalidCharacter('\u{1b}'))
     );
     assert_eq!(
         HomePath::new(format!("/{text}")).unwrap_err(),
-        InvalidHomePath::Shape(InvalidPathShape::InvalidCharacter('\u{1b}'))
+        InvalidHomePathError::Shape(InvalidPathShapeError::InvalidCharacter('\u{1b}'))
     );
     assert_eq!(
         ShellPath::new(text.as_str()).unwrap_err(),
-        InvalidShellPath::Shape(InvalidPathShape::InvalidCharacter('\u{1b}'))
+        InvalidShellPathError::Shape(InvalidPathShapeError::InvalidCharacter('\u{1b}'))
     );
 }
 
@@ -63,7 +63,7 @@ fn a_component_with_an_escape_sequence_is_spelled_out() {
 
     assert!(matches!(
         error,
-        InvalidConfigFilePath::Shape(InvalidPathShape::InvalidComponent(_))
+        InvalidConfigFilePathError::Shape(InvalidPathShapeError::InvalidComponent(_))
     ));
     assert_shown(&error.to_string());
     assert!(error.to_string().contains("\\u{1b}"), "{error}");

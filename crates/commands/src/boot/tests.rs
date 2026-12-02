@@ -221,7 +221,7 @@ fn a_refused_boot_change_under_json_is_one_error_line() {
         confirm,
         None,
         &runtime,
-        &mut crate::out::Out::new(&mut out, crate::out::Settings::default()),
+        &mut crate::out::Out::new(&mut out, crate::out::OutputSettings::default()),
     );
 
     let text = String::from_utf8(out).unwrap();

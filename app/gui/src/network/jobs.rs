@@ -12,8 +12,8 @@ use toolbox_core::features::network::{Connectivity, InterfaceCard, RadioSwitch, 
 use toolbox_https::{ClientError, RequestError};
 use toolbox_services::address::{AddressProblem, AddressSource, lookup_address};
 use toolbox_system::{
-    CallError, Cards, Checked, ConnectivityCheck, Failure, NetworkActions, NetworkSource,
-    ProbeError, connectivity,
+    CallError, Cards, Checked, ConnectivityCheck, NetworkActions, NetworkSource, ProbeError,
+    SourceError, connectivity,
 };
 
 use super::{Hardware, Read, StatusRead, live};
@@ -51,10 +51,21 @@ pub enum Landed {
     Radio(Result<(), ProbeError>),
 }
 
+/// Two reads of one kind: only the newer one lands.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+enum Kind {
+    Status,
+    Connectivity,
+    Hardware,
+    Interfaces,
+    Address,
+    Radio,
+}
+
 #[derive(Debug)]
 pub struct Jobs {
     setup: NetworkSetup,
-    lane: Lane<Landed>,
+    lane: Lane<Landed, Kind>,
     /// The live watcher's answers, which wake the frame as the lane's do.
     answers: Waking<Landed>,
     live: Receiver<Landed>,
@@ -122,7 +133,7 @@ impl Jobs {
     /// NetworkManager answers over D-Bus, so this waits on the runtime.
     pub(super) fn read_interfaces(&self) {
         let cards = self.setup.actions.interface_cards();
-        self.lane.future("interfaces", cards, |joined| {
+        self.lane.future(Kind::Interfaces, cards, |joined| {
             let read = joined.unwrap_or_else(|error| {
                 Err(CallError::Failed {
                     name: error.to_string(),
@@ -138,7 +149,7 @@ impl Jobs {
     pub(super) fn read_status(&self) {
         let source = Arc::clone(&self.setup.source);
         self.lane.blocking(
-            "status",
+            Kind::Status,
             move || StatusRead {
                 route: Read::of("the default route", source.default_route()),
                 radios: Read::of("the radios", source.radios()),
@@ -157,7 +168,7 @@ impl Jobs {
     pub(super) fn read_hardware(&self) {
         let source = Arc::clone(&self.setup.source);
         self.lane.blocking(
-            "hardware",
+            Kind::Hardware,
             move || Hardware {
                 pci: Read::of("lspci", source.pci_devices()),
                 usb: Read::of("lsusb", source.usb_devices()),
@@ -175,7 +186,7 @@ impl Jobs {
         let address = Arc::clone(&self.setup.address);
         tracing::info!("asking for the public address");
         self.lane.blocking(
-            "address",
+            Kind::Address,
             move || lookup_address(address.as_ref()),
             |answer| {
                 Landed::Address(answer.unwrap_or_else(|stopped| {
@@ -190,9 +201,11 @@ impl Jobs {
     pub(super) fn set_radio(&self, target: RadioTarget, switch: RadioSwitch) {
         let actions = Arc::clone(&self.setup.actions);
         self.lane.blocking(
-            "radio",
+            Kind::Radio,
             move || actions.set_radio(target, switch),
-            |result| Landed::Radio(result.unwrap_or(Err(ProbeError::Failed(Failure::Panicked)))),
+            |result| {
+                Landed::Radio(result.unwrap_or(Err(ProbeError::Failed(SourceError::Panicked))))
+            },
         );
     }
 
@@ -200,7 +213,7 @@ impl Jobs {
     /// rather than a blocking thread.
     pub(super) fn check_connectivity(&self, check: ConnectivityCheck) {
         let checked = self.setup.actions.connectivity(check);
-        self.lane.future("connectivity", checked, |result| {
+        self.lane.future(Kind::Connectivity, checked, |result| {
             // A check that died did not check.
             Landed::Connectivity(result.unwrap_or(Connectivity::Unknown))
         });

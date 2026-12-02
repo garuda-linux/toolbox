@@ -10,7 +10,17 @@ use egui::epaint::text::CharIndex;
 use super::super::text::byte_range;
 
 #[derive(Clone, Debug, Default)]
-pub struct Digits(pub String);
+pub struct Digits(String);
+
+impl Digits {
+    pub fn of(number: u32) -> Self {
+        Self(number.to_string())
+    }
+
+    pub fn set(&mut self, number: u32) {
+        self.0 = number.to_string();
+    }
+}
 
 impl TextBuffer for Digits {
     fn is_mutable(&self) -> bool {

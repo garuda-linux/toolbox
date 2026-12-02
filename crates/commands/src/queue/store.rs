@@ -12,7 +12,7 @@ use std::sync::Arc;
 
 use tokio::runtime::Handle;
 use toolbox_core::{
-    ChangeSet, RegistryError, RestoreProblem, SAVED_VERSION, SavedChanges, Snapshot, domains,
+    ChangeSet, RegistryError, RestoreError, SAVED_VERSION, SavedChanges, Snapshot, domains,
 };
 use toolbox_instance::bus::queue::{Refusal, Window};
 use toolbox_services::queue::edit::QueueEdit;
@@ -21,12 +21,12 @@ use toolbox_services::queue::{
 };
 
 use super::said::changes;
-use crate::out::{Settings, warn};
+use crate::out::{OutputSettings, warn};
 
 /// Equal when of one kind and read the same, as an I/O error has no
 /// equality of its own.
 #[derive(Clone, Debug, thiserror::Error)]
-pub enum Problem {
+pub enum StoreError {
     #[error("the window refused with {}", <&'static str>::from(*.0))]
     Window(Refusal),
     /// `changes.json`, its lock or its backup, for `--verbose`.
@@ -40,7 +40,7 @@ pub enum Problem {
     Domains(RegistryError),
 }
 
-impl PartialEq for Problem {
+impl PartialEq for StoreError {
     fn eq(&self, other: &Self) -> bool {
         match (self, other) {
             (Self::Window(one), Self::Window(two)) => one == two,
@@ -53,9 +53,9 @@ impl PartialEq for Problem {
     }
 }
 
-impl Eq for Problem {}
+impl Eq for StoreError {}
 
-impl Problem {
+impl StoreError {
     fn file(path: PathBuf) -> impl FnOnce(io::Error) -> Self {
         move |error| Self::File {
             path,
@@ -69,13 +69,13 @@ pub(super) trait Store {
 
     /// # Errors
     ///
-    /// [`Problem`] when the queue cannot be read.
-    fn saved(&self) -> Result<SavedChanges, Problem>;
+    /// [`StoreError`] when the queue cannot be read.
+    fn saved(&self) -> Result<SavedChanges, StoreError>;
 
     /// # Errors
     ///
-    /// [`Problem`] when the queue did not take the edit.
-    fn edit(&self, edit: &QueueEdit) -> Result<(), Problem>;
+    /// [`StoreError`] when the queue did not take the edit.
+    fn edit(&self, edit: &QueueEdit) -> Result<(), StoreError>;
 
     /// Holds the queue for as long as the store lives, for `queue apply`:
     /// no other command edits it and no window restores or applies it
@@ -83,15 +83,15 @@ pub(super) trait Store {
     ///
     /// # Errors
     ///
-    /// [`Problem`] when the queue cannot be held.
-    fn hold(&self) -> Result<(), Problem>;
+    /// [`StoreError`] when the queue cannot be held.
+    fn hold(&self) -> Result<(), StoreError>;
 }
 
 pub struct File {
     path: PathBuf,
     /// For the warning about changes that could not be restored, in the
     /// form of the command's `--json`.
-    settings: Settings,
+    settings: OutputSettings,
     /// The lock [`Store::hold`] took. Edits run under it then.
     held: OnceCell<std::fs::File>,
 }
@@ -108,19 +108,19 @@ impl Store for File {
 
     /// Restored against no system, so the file's every valid change
     /// comes back. A broken file is an empty queue, as for the window.
-    fn saved(&self) -> Result<SavedChanges, Problem> {
+    fn saved(&self) -> Result<SavedChanges, StoreError> {
         Ok(self.restored().0.to_saved())
     }
 
-    fn edit(&self, edit: &QueueEdit) -> Result<(), Problem> {
-        let domains = domains::all().map_err(Problem::Domains)?;
+    fn edit(&self, edit: &QueueEdit) -> Result<(), StoreError> {
+        let domains = domains::all().map_err(StoreError::Domains)?;
 
         // A second lock beside the held one would wait for itself.
         let _locked = match self.held.get() {
             Some(_held) => None,
             None => Some(
                 lock_with_note(&self.path, waits_for_apply)
-                    .map_err(Problem::file(lock_path(&self.path)))?,
+                    .map_err(StoreError::file(lock_path(&self.path)))?,
             ),
         };
 
@@ -131,19 +131,19 @@ impl Store for File {
         }
 
         if restored == Restored::Lossy {
-            keep_aside(&self.path).map_err(Problem::file(aside_path(&self.path)))?;
+            keep_aside(&self.path).map_err(StoreError::file(aside_path(&self.path)))?;
         }
 
-        store(&self.path, &changes.to_saved()).map_err(Problem::file(self.path.clone()))
+        store(&self.path, &changes.to_saved()).map_err(StoreError::file(self.path.clone()))
     }
 
-    fn hold(&self) -> Result<(), Problem> {
+    fn hold(&self) -> Result<(), StoreError> {
         self.hold_noting(waits_for_apply)
     }
 }
 
 impl File {
-    pub const fn new(path: PathBuf, settings: Settings) -> Self {
+    pub const fn new(path: PathBuf, settings: OutputSettings) -> Self {
         Self {
             path,
             settings,
@@ -153,10 +153,10 @@ impl File {
 
     /// [`Store::hold`], calling `waits` first when another command holds
     /// the lock.
-    fn hold_noting(&self, waits: impl FnOnce()) -> Result<(), Problem> {
+    fn hold_noting(&self, waits: impl FnOnce()) -> Result<(), StoreError> {
         if self.held.get().is_none() {
-            let held =
-                lock_with_note(&self.path, waits).map_err(Problem::file(lock_path(&self.path)))?;
+            let held = lock_with_note(&self.path, waits)
+                .map_err(StoreError::file(lock_path(&self.path)))?;
 
             self.held.get_or_init(|| held);
         }
@@ -181,50 +181,50 @@ impl Store for InWindow {
         true
     }
 
-    fn saved(&self) -> Result<SavedChanges, Problem> {
+    fn saved(&self) -> Result<SavedChanges, StoreError> {
         let text = self
             .runtime
             .block_on(self.window.changes())
-            .map_err(Problem::Window)?;
+            .map_err(StoreError::Window)?;
 
         let saved: SavedChanges = serde_json::from_str(&text).map_err(|error| {
             tracing::warn!("the window's queue came in an unknown shape: {error}");
-            Problem::Window(Refusal::Invalid)
+            StoreError::Window(Refusal::Invalid)
         })?;
 
         if saved.version == SAVED_VERSION {
             Ok(saved)
         } else {
-            Err(Problem::Window(Refusal::Unsupported))
+            Err(StoreError::Window(Refusal::Unsupported))
         }
     }
 
-    fn edit(&self, edit: &QueueEdit) -> Result<(), Problem> {
+    fn edit(&self, edit: &QueueEdit) -> Result<(), StoreError> {
         let text = edit.to_text().map_err(|error| {
             tracing::warn!("cannot write the edit for the window: {error}");
-            Problem::Window(Refusal::Invalid)
+            StoreError::Window(Refusal::Invalid)
         })?;
 
         self.runtime
             .block_on(self.window.edit(&text))
-            .map_err(Problem::Window)
+            .map_err(StoreError::Window)
     }
 
     /// `queue apply` refuses a window's queue before it holds anything.
-    fn hold(&self) -> Result<(), Problem> {
+    fn hold(&self) -> Result<(), StoreError> {
         Ok(())
     }
 }
 
 /// # Errors
 ///
-/// [`Problem::Window`] when the bus cannot say whether a window runs: the
+/// [`StoreError::Window`] when the bus cannot say whether a window runs: the
 /// file is then left alone, as the window might be writing it.
 pub fn open(
     runtime: &Handle,
     path: PathBuf,
-    settings: Settings,
-) -> Result<Box<dyn Store>, Problem> {
+    settings: OutputSettings,
+) -> Result<Box<dyn Store>, StoreError> {
     match runtime.block_on(Window::find()) {
         Ok(Some(window)) => Ok(Box::new(InWindow {
             window,
@@ -233,21 +233,21 @@ pub fn open(
         Ok(None) => Ok(Box::new(File::new(path, settings))),
         Err(error) => {
             tracing::warn!("cannot tell whether the window runs: {error}");
-            Err(Problem::Window(Refusal::NoAnswer))
+            Err(StoreError::Window(Refusal::NoAnswer))
         }
     }
 }
 
 /// The warning for `problems`, `None` when nothing was lost.
-fn lost(problems: &[RestoreProblem]) -> Option<String> {
+fn lost(problems: &[RestoreError]) -> Option<String> {
     let first = problems.first()?;
     let line = match first {
-        RestoreProblem::Version(_) | RestoreProblem::Unreadable(_) | RestoreProblem::NotRead(_) => {
+        RestoreError::Version(_) | RestoreError::Unreadable(_) | RestoreError::NotRead(_) => {
             format!("the queued changes could not be restored: {first}")
         }
-        RestoreProblem::UnknownDomain(_)
-        | RestoreProblem::WishMismatch { domain: _ }
-        | RestoreProblem::Malformed {
+        RestoreError::UnknownDomain(_)
+        | RestoreError::WishMismatch { domain: _ }
+        | RestoreError::Malformed {
             domain: _,
             error: _,
         } => format!(

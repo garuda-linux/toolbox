@@ -8,14 +8,14 @@ use egui_kittest::kittest::Queryable as _;
 use tokio::runtime::Runtime;
 use toolbox_gui::testing::PATIENCE;
 use toolbox_gui::{App, Setup, reader, snapshot};
-use toolbox_services::dkms::{Dkms, DkmsFailure};
+use toolbox_services::dkms::{Dkms, DkmsError};
 
 use crate::common::{HEIGHT, no_note, window};
 use crate::system::step_until;
 
 const FAILED: &str = "dkms could not list its modules.";
 
-type Answer = Result<Dkms, DkmsFailure>;
+type Answer = Result<Dkms, DkmsError>;
 
 /// The app with a dkms reader that answers what the test sends.
 fn app() -> (Harness<'static, App>, Runtime, Sender<Answer>) {
@@ -56,7 +56,7 @@ fn a_failed_read_shows_on_its_page_with_read_again_and_raises_no_note() {
     harness.get_by_role_and_label(Role::Tab, "Kernels").click();
 
     answer
-        .send(Err(DkmsFailure("dkms: not found".to_owned())))
+        .send(Err(DkmsError("dkms: not found".to_owned())))
         .unwrap();
     step_until(&mut harness, "the dkms failure", |harness| {
         harness.query_by_label(FAILED).is_some()

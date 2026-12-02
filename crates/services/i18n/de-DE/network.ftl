@@ -1,4 +1,3 @@
-
 page-network-subtitle = Verbindung, Funk, Netzwerktreiber und Tests.
 network-refresh = Neu einlesen
 network-tabs = Netzwerk-Reiter

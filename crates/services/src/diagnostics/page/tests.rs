@@ -2,7 +2,7 @@ use toolbox_privatebin::Paste;
 use toolbox_state::diagnostics::{Collector, Failure, Outcome, Refusal, Selection, UploadFailure};
 
 use super::super::service::DiagnosticsNote;
-use super::{Changed, Page, State};
+use super::{Changed, Page, State, step_of};
 use crate::share::{Upload, UploadProblem};
 
 const DMESG: Selection = Selection::One(Collector::Dmesg);
@@ -14,7 +14,7 @@ fn finished(outcome: Outcome) -> DiagnosticsNote {
 fn offline() -> UploadProblem {
     UploadProblem {
         kind: UploadFailure::Network,
-        detail: "no network".to_owned(),
+        detail: Some("no network".to_owned()),
     }
 }
 
@@ -72,7 +72,6 @@ fn a_report_is_ready_for_the_clipboard() {
     assert_eq!(page.state.as_str(), "report");
     assert_eq!(page.selection, Some(DMESG));
     assert_eq!(page.report, "kernel log\n");
-    assert_eq!(page.problem, None);
 }
 
 #[test]
@@ -86,21 +85,26 @@ fn an_empty_report_is_still_a_report() {
 
 #[test]
 fn the_other_outcomes_are_states_without_text() {
-    for (outcome, state, problem) in [
-        (Outcome::Unavailable, "unavailable", None),
-        (Outcome::Refused(Refusal::Dismissed), "dismissed", None),
-        (Outcome::Refused(Refusal::Denied), "denied", None),
-        (Outcome::Refused(Refusal::NoAgent), "no-agent", None),
+    let denied = Failure::Stderr("dmesg: Operation not permitted".to_owned());
+    for (outcome, state) in [
+        (Outcome::Unavailable, State::Unavailable),
+        (
+            Outcome::Refused(Refusal::Dismissed),
+            State::Refused(Refusal::Dismissed),
+        ),
+        (
+            Outcome::Refused(Refusal::Denied),
+            State::Refused(Refusal::Denied),
+        ),
+        (
+            Outcome::Refused(Refusal::NoAgent),
+            State::Refused(Refusal::NoAgent),
+        ),
         (
             Outcome::Refused(Refusal::HelperMissing),
-            "helper-missing",
-            None,
+            State::Refused(Refusal::HelperMissing),
         ),
-        (
-            Outcome::Failed(Failure::Stderr("dmesg: Operation not permitted".to_owned())),
-            "failed",
-            Some(Failure::Stderr("dmesg: Operation not permitted".to_owned())),
-        ),
+        (Outcome::Failed(denied.clone()), State::Failed(denied)),
     ] {
         let mut page = with_report();
 
@@ -108,9 +112,8 @@ fn the_other_outcomes_are_states_without_text() {
             page.apply(finished(outcome)),
             Changed::Report { ready: false }
         );
-        assert_eq!(page.state.as_str(), state);
-        assert_eq!(page.problem, problem);
-        assert_eq!(page.report, "", "{state} kept the old report");
+        assert_eq!(page.report, "", "{state:?} kept the old report");
+        assert_eq!(page.state, state);
     }
 }
 
@@ -125,7 +128,6 @@ fn a_stopped_collection_is_a_state_without_text() {
         Changed::Report { ready: false }
     );
     assert_eq!(page.state.as_str(), "stopped");
-    assert_eq!(page.problem, None);
     assert_eq!(page.report, "");
 }
 
@@ -139,16 +141,18 @@ fn a_full_report_counts_its_collectors_from_one() {
         page.apply(DiagnosticsNote::Collecting(Collector::Inxi)),
         Changed::Status
     );
-    assert_eq!((page.part, page.step), (Some(Collector::Inxi), 1_i32));
+    assert_eq!(page.part, Some(Collector::Inxi));
+    assert_eq!(step_of(Collector::Inxi), 1_i32);
 
     page.apply(DiagnosticsNote::Collecting(Collector::Health));
-    assert_eq!((page.part, page.step), (Some(Collector::Health), 6_i32));
+    assert_eq!(page.part, Some(Collector::Health));
+    assert_eq!(step_of(Collector::Health), 6_i32);
 
     page.apply(DiagnosticsNote::Finished(
         Selection::All,
         Outcome::Report("full\n".to_owned()),
     ));
-    assert_eq!((page.part, page.step), (None, 0_i32));
+    assert_eq!(page.part, None);
 }
 
 #[test]
@@ -160,7 +164,7 @@ fn a_cancel_returns_to_idle() {
 
     assert_eq!(page.apply(DiagnosticsNote::Cancelled), Changed::Status);
     assert_eq!(page.state, State::Idle);
-    assert_eq!((page.part, page.step), (None, 0_i32));
+    assert_eq!(page.part, None);
 }
 
 #[test]

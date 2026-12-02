@@ -4,16 +4,15 @@
 //! Console.
 
 use egui::{Context, Id, Label, ScrollArea, Ui};
-use toolbox_core::Toggle;
 use toolbox_core::features::packages::graph::Graph;
 use toolbox_core::features::packages::list::Catalog;
 use toolbox_gui_kit::fonts::{BODY, Weight};
 use toolbox_gui_kit::theme::show_scroll;
 use toolbox_gui_kit::widgets::{
-    ButtonKind, Confirmation, DialogWidth, ModalWrapper, confirm_buttons, rich,
+    ButtonKind, Confirmation, DialogWidth, Modal, confirm_buttons, rich,
 };
 use toolbox_gui_kit::{UiExt as _, tokens};
-use toolbox_plan::PackageName;
+use toolbox_plan::{PackageName, Toggle};
 
 use super::PackagesPage;
 use crate::command::PackagesCommand;
@@ -55,7 +54,7 @@ pub fn dialog(page: &mut PackagesPage, ctx: &Context, context: &PageContext<'_>)
     let package = [("package", Arg::from(name))];
     let title = i18n::text_with(ctx, "packages-remove-title", &package);
     let close = i18n::text(ctx, "dialog-close");
-    let modal = ModalWrapper::new(Id::unique("toolbox_gui::packages::remove"), &title)
+    let modal = Modal::new(Id::unique("toolbox_gui::packages::remove"), &title)
         .title_bar(&close)
         .width(DialogWidth::Small)
         .show(ctx, |ui| {

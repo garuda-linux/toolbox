@@ -47,13 +47,13 @@ pub enum Value {
 pub struct Message {
     pub id: String,
     pub note: Option<String>,
-    pub value: Result<Value, Untranslatable>,
+    pub value: Result<Value, UntranslatableError>,
 }
 
 /// Why a message cannot go to Transifex, which knows plain text, variables
 /// and one choice per message.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
-pub enum Untranslatable {
+pub enum UntranslatableError {
     #[error("has no value")]
     NoValue,
     #[error("has an attribute")]
@@ -104,9 +104,9 @@ pub fn messages(source: &str) -> Result<Vec<Message>, String> {
                 message
                     .value
                     .as_ref()
-                    .map_or(Err(Untranslatable::NoValue), value)
+                    .map_or(Err(UntranslatableError::NoValue), value)
             } else {
-                Err(Untranslatable::Attribute)
+                Err(UntranslatableError::Attribute)
             };
 
             Message {
@@ -121,7 +121,7 @@ pub fn messages(source: &str) -> Result<Vec<Message>, String> {
         .collect())
 }
 
-fn value(pattern: &Pattern<&str>) -> Result<Value, Untranslatable> {
+fn value(pattern: &Pattern<&str>) -> Result<Value, UntranslatableError> {
     if let [PatternElement::Placeable { expression }] = pattern.elements.as_slice()
         && let Expression::Select { selector, variants } = expression
         && !is_plural(variants)
@@ -132,7 +132,7 @@ fn value(pattern: &Pattern<&str>) -> Result<Value, Untranslatable> {
             variants: variants
                 .iter()
                 .map(|variant| Ok((key(variant)?, parts(&variant.value, true)?)))
-                .collect::<Result<_, Untranslatable>>()?,
+                .collect::<Result<_, UntranslatableError>>()?,
         }));
     }
 
@@ -140,7 +140,7 @@ fn value(pattern: &Pattern<&str>) -> Result<Value, Untranslatable> {
 }
 
 /// `plural` is whether a plural may still come: never inside another one.
-fn parts(pattern: &Pattern<&str>, plural: bool) -> Result<Vec<Part>, Untranslatable> {
+fn parts(pattern: &Pattern<&str>, plural: bool) -> Result<Vec<Part>, UntranslatableError> {
     let mut found: Vec<Part> = Vec::new();
 
     for element in &pattern.elements {
@@ -158,12 +158,12 @@ fn parts(pattern: &Pattern<&str>, plural: bool) -> Result<Vec<Part>, Untranslata
     Ok(found)
 }
 
-fn placeable(expression: &Expression<&str>, plural: bool) -> Result<Part, Untranslatable> {
+fn placeable(expression: &Expression<&str>, plural: bool) -> Result<Part, UntranslatableError> {
     match expression {
         Expression::Inline(inline) => inline_part(inline),
         Expression::Select { selector, variants } if is_plural(variants) => {
             if !plural {
-                return Err(Untranslatable::NestedChoice);
+                return Err(UntranslatableError::NestedChoice);
             }
 
             Ok(Part::Plural(Plural {
@@ -171,7 +171,7 @@ fn placeable(expression: &Expression<&str>, plural: bool) -> Result<Part, Untran
                 variants: variants
                     .iter()
                     .map(|variant| Ok((key(variant)?, parts(&variant.value, false)?)))
-                    .collect::<Result<_, Untranslatable>>()?,
+                    .collect::<Result<_, UntranslatableError>>()?,
             }))
         }
         Expression::Select {
@@ -181,38 +181,38 @@ fn placeable(expression: &Expression<&str>, plural: bool) -> Result<Part, Untran
             .iter()
             .any(|variant| matches!(variant.key, VariantKey::NumberLiteral { value: _ })) =>
         {
-            Err(Untranslatable::NumberKey)
+            Err(UntranslatableError::NumberKey)
         }
         Expression::Select {
             selector: _,
             variants: _,
         } => Err(if plural {
-            Untranslatable::ChoiceInText
+            UntranslatableError::ChoiceInText
         } else {
-            Untranslatable::NestedChoice
+            UntranslatableError::NestedChoice
         }),
     }
 }
 
-fn inline_part(inline: &InlineExpression<&str>) -> Result<Part, Untranslatable> {
+fn inline_part(inline: &InlineExpression<&str>) -> Result<Part, UntranslatableError> {
     match inline {
         InlineExpression::StringLiteral { value } => Ok(Part::Text(unescape(value)?)),
         InlineExpression::VariableReference { id } => Ok(Part::Var(id.name.to_owned())),
         InlineExpression::FunctionReference {
             id: _,
             arguments: _,
-        } => Err(Untranslatable::Function),
+        } => Err(UntranslatableError::Function),
         InlineExpression::MessageReference {
             id: _,
             attribute: _,
-        } => Err(Untranslatable::OtherMessage),
+        } => Err(UntranslatableError::OtherMessage),
         InlineExpression::TermReference {
             id: _,
             attribute: _,
             arguments: _,
-        } => Err(Untranslatable::Term),
-        InlineExpression::NumberLiteral { value: _ } => Err(Untranslatable::NumberLiteral),
-        InlineExpression::Placeable { expression: _ } => Err(Untranslatable::NestedPlaceable),
+        } => Err(UntranslatableError::Term),
+        InlineExpression::NumberLiteral { value: _ } => Err(UntranslatableError::NumberLiteral),
+        InlineExpression::Placeable { expression: _ } => Err(UntranslatableError::NestedPlaceable),
     }
 }
 
@@ -222,7 +222,7 @@ fn is_plural(variants: &[Variant<&str>]) -> bool {
     }) && default_key(variants).is_ok_and(|name| name == "other")
 }
 
-fn variable(selector: &InlineExpression<&str>) -> Result<String, Untranslatable> {
+fn variable(selector: &InlineExpression<&str>) -> Result<String, UntranslatableError> {
     match selector {
         InlineExpression::VariableReference { id } => Ok(id.name.to_owned()),
         InlineExpression::StringLiteral { value: _ }
@@ -240,26 +240,26 @@ fn variable(selector: &InlineExpression<&str>) -> Result<String, Untranslatable>
             attribute: _,
             arguments: _,
         }
-        | InlineExpression::Placeable { expression: _ } => Err(Untranslatable::NotOnVariable),
+        | InlineExpression::Placeable { expression: _ } => Err(UntranslatableError::NotOnVariable),
     }
 }
 
-fn key(variant: &Variant<&str>) -> Result<String, Untranslatable> {
+fn key(variant: &Variant<&str>) -> Result<String, UntranslatableError> {
     match variant.key {
         VariantKey::Identifier { name } => Ok(name.to_owned()),
-        VariantKey::NumberLiteral { value: _ } => Err(Untranslatable::NumberKey),
+        VariantKey::NumberLiteral { value: _ } => Err(UntranslatableError::NumberKey),
     }
 }
 
-fn default_key(variants: &[Variant<&str>]) -> Result<String, Untranslatable> {
+fn default_key(variants: &[Variant<&str>]) -> Result<String, UntranslatableError> {
     variants
         .iter()
         .find(|variant| variant.default)
-        .map_or(Err(Untranslatable::NoDefault), key)
+        .map_or(Err(UntranslatableError::NoDefault), key)
 }
 
 /// A Fluent string literal's escapes: `\\`, `\"`, `\uXXXX`, `\UXXXXXX`.
-fn unescape(raw: &str) -> Result<String, Untranslatable> {
+fn unescape(raw: &str) -> Result<String, UntranslatableError> {
     let mut text = String::with_capacity(raw.len());
     let mut chars = raw.chars();
 
@@ -276,14 +276,14 @@ fn unescape(raw: &str) -> Result<String, Untranslatable> {
             }
             Some('u') => 4,
             Some('U') => 6,
-            Some(_) | None => return Err(Untranslatable::UnknownEscape),
+            Some(_) | None => return Err(UntranslatableError::UnknownEscape),
         };
 
         let digits: String = chars.by_ref().take(width).collect();
         let decoded = u32::from_str_radix(&digits, 16)
             .ok()
             .and_then(char::from_u32)
-            .ok_or(Untranslatable::UnknownEscape)?;
+            .ok_or(UntranslatableError::UnknownEscape)?;
 
         text.push(decoded);
     }

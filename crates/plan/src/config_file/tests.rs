@@ -1,11 +1,11 @@
 use super::path::WITHHELD_CONFIG_FILES;
 use super::{
     CONFIG_ROOTS, ConfigFilePath, ConfigText, ConfigWrite, FetchAnswer, FetchRefusal, Fingerprint,
-    InvalidConfigFilePath, InvalidConfigText, MAX_CONFIG_BYTES, WritableConfigPath,
+    InvalidConfigFilePathError, InvalidConfigTextError, MAX_CONFIG_BYTES, WritableConfigPath,
 };
 use crate::action::testing::shown;
 use crate::protocol::{MAX_LINE_BYTES, Mode, Request, encode};
-use crate::{InvalidPathShape, RootAction, Step, StepId};
+use crate::{InvalidPathShapeError, RootAction, Step, StepId};
 
 fn path(text: &str) -> ConfigFilePath {
     ConfigFilePath::new(text).unwrap()
@@ -44,7 +44,7 @@ fn anything_outside_the_roots_is_refused() {
     ] {
         assert_eq!(
             ConfigFilePath::new(text).unwrap_err(),
-            InvalidConfigFilePath::OutsideRoots(text.to_owned()),
+            InvalidConfigFilePathError::OutsideRoots(text.to_owned()),
             "{text}"
         );
     }
@@ -64,7 +64,9 @@ fn a_path_cannot_climb_out_of_a_root() {
     ] {
         assert_eq!(
             ConfigFilePath::new(text).unwrap_err(),
-            InvalidConfigFilePath::Shape(InvalidPathShape::InvalidComponent(text.to_owned())),
+            InvalidConfigFilePathError::Shape(InvalidPathShapeError::InvalidComponent(
+                text.to_owned()
+            )),
             "{text}"
         );
     }
@@ -74,33 +76,33 @@ fn a_path_cannot_climb_out_of_a_root() {
 fn relative_empty_overlong_and_control_characters_are_refused() {
     assert_eq!(
         ConfigFilePath::new("").unwrap_err(),
-        InvalidConfigFilePath::Shape(InvalidPathShape::Empty)
+        InvalidConfigFilePathError::Shape(InvalidPathShapeError::Empty)
     );
     assert_eq!(
         ConfigFilePath::new("etc/fstab").unwrap_err(),
-        InvalidConfigFilePath::Relative("etc/fstab".to_owned())
+        InvalidConfigFilePathError::Relative("etc/fstab".to_owned())
     );
     assert_eq!(
         ConfigFilePath::new("~/.bashrc").unwrap_err(),
-        InvalidConfigFilePath::Relative("~/.bashrc".to_owned())
+        InvalidConfigFilePathError::Relative("~/.bashrc".to_owned())
     );
     assert_eq!(
         ConfigFilePath::new("/etc/fs\ntab").unwrap_err(),
-        InvalidConfigFilePath::Shape(InvalidPathShape::InvalidCharacter('\n'))
+        InvalidConfigFilePathError::Shape(InvalidPathShapeError::InvalidCharacter('\n'))
     );
     assert_eq!(
         ConfigFilePath::new("/etc/fs\0tab").unwrap_err(),
-        InvalidConfigFilePath::Shape(InvalidPathShape::InvalidCharacter('\0'))
+        InvalidConfigFilePathError::Shape(InvalidPathShapeError::InvalidCharacter('\0'))
     );
     assert_eq!(
         ConfigFilePath::new(format!("/etc/{}", "a/".repeat(600))).unwrap_err(),
-        InvalidConfigFilePath::Shape(InvalidPathShape::TooLong {
+        InvalidConfigFilePathError::Shape(InvalidPathShapeError::TooLong {
             max: super::path::MAX_PATH_BYTES
         })
     );
     assert_eq!(
         ConfigFilePath::new(format!("/etc/{}", "a".repeat(256))).unwrap_err(),
-        InvalidConfigFilePath::Shape(InvalidPathShape::InvalidComponent(format!(
+        InvalidConfigFilePathError::Shape(InvalidPathShapeError::InvalidComponent(format!(
             "/etc/{}",
             "a".repeat(256)
         )))
@@ -112,7 +114,7 @@ fn files_that_hand_out_secrets_never_pass() {
     for text in WITHHELD_CONFIG_FILES {
         assert_eq!(
             ConfigFilePath::new(text).unwrap_err(),
-            InvalidConfigFilePath::Withheld(text.to_owned())
+            InvalidConfigFilePathError::Withheld(text.to_owned())
         );
         assert!(CONFIG_ROOTS.iter().any(|root| text.starts_with(root)));
     }
@@ -132,7 +134,7 @@ fn files_that_hand_out_secrets_never_pass() {
     ] {
         assert_eq!(
             ConfigFilePath::new(path).unwrap_err(),
-            InvalidConfigFilePath::Withheld(path.to_owned()),
+            InvalidConfigFilePathError::Withheld(path.to_owned()),
         );
     }
 
@@ -194,21 +196,21 @@ fn text_is_utf8_without_nul_and_has_a_size_limit() {
     );
     assert_eq!(
         ConfigText::new("a\0b").unwrap_err(),
-        InvalidConfigText::NotText
+        InvalidConfigTextError::NotText
     );
     assert_eq!(
         ConfigText::from_bytes(vec![0x7f, b'E', b'L', b'F', 0xff, 0xfe]).unwrap_err(),
-        InvalidConfigText::NotText
+        InvalidConfigTextError::NotText
     );
     assert_eq!(
         ConfigText::new("x".repeat(MAX_CONFIG_BYTES + 1)).unwrap_err(),
-        InvalidConfigText::TooLarge {
+        InvalidConfigTextError::TooLarge {
             max: MAX_CONFIG_BYTES
         }
     );
     assert_eq!(
         ConfigText::from_bytes(vec![b'x'; MAX_CONFIG_BYTES + 1]).unwrap_err(),
-        InvalidConfigText::TooLarge {
+        InvalidConfigTextError::TooLarge {
             max: MAX_CONFIG_BYTES
         }
     );

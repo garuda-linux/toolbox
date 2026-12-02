@@ -47,7 +47,7 @@ pub enum Call<'a> {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
-pub enum Refusal {
+pub enum ActionError {
     #[error("Garuda Toolbox has no such action")]
     UnknownAction,
     #[error("the action wants a page name and maybe an action name")]
@@ -58,16 +58,16 @@ pub enum Refusal {
 /// past visible ASCII.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
 #[error("not an activation token")]
-pub struct InvalidToken;
+pub struct InvalidTokenError;
 
 impl TryFrom<String> for Token {
-    type Error = InvalidToken;
+    type Error = InvalidTokenError;
 
-    fn try_from(text: String) -> Result<Self, InvalidToken> {
+    fn try_from(text: String) -> Result<Self, InvalidTokenError> {
         if Self::is_token(&text) {
             Ok(Self(text))
         } else {
-            Err(InvalidToken)
+            Err(InvalidTokenError)
         }
     }
 }
@@ -109,16 +109,18 @@ impl Activation {
     /// # Errors
     ///
     /// An unknown action or parameters that name no page.
-    pub fn from_action(name: &str, parameters: &[&str]) -> Result<Self, Refusal> {
+    pub fn from_action(name: &str, parameters: &[&str]) -> Result<Self, ActionError> {
         if name != OPEN_PAGE {
-            return Err(Refusal::UnknownAction);
+            return Err(ActionError::UnknownAction);
         }
 
-        let page_name = |text: &str| PageName::new(text).map_err(|_invalid| Refusal::BadParameter);
+        let page_name =
+            |text: &str| PageName::new(text).map_err(|_invalid| ActionError::BadParameter);
+
         let (page, action) = match parameters {
             [page] => (page_name(page)?, None),
             [page, action] => (page_name(page)?, Some(page_name(action)?)),
-            _ => return Err(Refusal::BadParameter),
+            _ => return Err(ActionError::BadParameter),
         };
 
         Ok(Self {

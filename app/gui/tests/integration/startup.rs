@@ -6,6 +6,7 @@ use toolbox_gui::desktop::DesktopLook;
 use toolbox_gui::{App, Setup};
 use toolbox_gui_kit::Palette;
 use toolbox_gui_kit::desktop::FontSpec;
+use toolbox_gui_kit::fonts::CssWeight;
 use toolbox_gui_kit::icons::{ThemeIcons, theme_in_use};
 use toolbox_gui_kit::tokens::Tokens;
 
@@ -81,7 +82,7 @@ fn the_desktop_font_size_sets_the_text_size() {
     larger.look.font = Some(FontSpec {
         family: "Not Installed".to_owned(),
         points: 12.0,
-        weight: 400,
+        weight: CssWeight::new(400),
     });
     sender.send(larger).unwrap();
     harness.run();

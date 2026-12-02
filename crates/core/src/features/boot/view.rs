@@ -48,8 +48,8 @@ pub struct Page {
     /// `None` without the file, where GRUB is not the boot loader.
     default: Option<Result<DefaultEntry, OutsideText>>,
     remember: bool,
-    timeout: GrubTimeout,
-    timeout_known: bool,
+    /// `None` when the file names no timeout and GRUB takes its own.
+    timeout: Option<GrubTimeout>,
     submenus: bool,
     os_prober: bool,
     parameters_editable: bool,
@@ -69,10 +69,7 @@ impl Page {
         }
 
         let Some(queued) = shown(snapshot, changes) else {
-            return Self {
-                timeout: GrubTimeout::default(),
-                ..Self::default()
-            };
+            return Self::default();
         };
 
         let flags = set_flags(queued.parameters.as_ref());
@@ -87,10 +84,7 @@ impl Page {
         Self {
             flags_queued: differing(&flags, &current),
             remember: queued.remember,
-            timeout: queued
-                .timeout
-                .map_or_else(GrubTimeout::default, GrubTimeout::nearest),
-            timeout_known: queued.timeout.is_some(),
+            timeout: queued.timeout,
             submenus: queued.submenus,
             os_prober: queued.os_prober,
             parameters_editable: queued.parameters.is_some(),
@@ -112,7 +106,6 @@ impl Page {
         let flags = set_flags(list);
 
         Self {
-            timeout: GrubTimeout::default(),
             parameters_editable: list.is_some(),
             parameter_items: items(list),
             flags_queued: differing(&flags, &set_flags(current)),
@@ -136,12 +129,8 @@ impl Page {
 
     /// Seconds clamped to what the timeout field offers. GRUB waits for a
     /// key on any negative number.
-    pub const fn timeout(&self) -> GrubTimeout {
+    pub const fn timeout(&self) -> Option<GrubTimeout> {
         self.timeout
-    }
-
-    pub const fn timeout_known(&self) -> bool {
-        self.timeout_known
     }
 
     pub const fn submenus(&self) -> bool {
@@ -263,7 +252,7 @@ pub fn entries(menu: Option<&GrubMenu>) -> Vec<EntryRow> {
             .map(|entry| EntryRow {
                 entry: entry.id.as_str().to_owned(),
                 title: entry.title.clone(),
-                parent: entry.parent.clone().unwrap_or_default(),
+                parent: entry.parent.as_deref().unwrap_or_default().to_owned(),
             })
             .collect()
     })
@@ -277,8 +266,11 @@ pub fn parameters_line(snapshot: &Snapshot) -> String {
 
     snapshot
         .part::<CurrentGrub>()
-        .map_or("", |grub| grub.0.command_line.as_str())
-        .to_owned()
+        .map(|grub| match &grub.0.kernel_parameters {
+            Ok(parameters) => parameters.to_string(),
+            Err(written) => written.to_string(),
+        })
+        .unwrap_or_default()
 }
 
 pub fn parameters_queued(changes: &ChangeSet) -> bool {

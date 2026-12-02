@@ -11,7 +11,7 @@ use toolbox_services::diagnostics::service::DiagnosticsNote;
 use toolbox_system::DiagnosticSource;
 
 use super::{Share, collect};
-use crate::out::{Out, Settings};
+use crate::out::{Out, OutputSettings};
 
 struct Fixed(Outcome);
 
@@ -57,7 +57,7 @@ fn run(outcome: Outcome, share: Share, answers: &[&'static str]) -> (Exit, Strin
         Arc::new(Fixed(outcome)),
         Arc::new(DryRunTransport),
         &mut Answers(answers.iter().copied().collect()),
-        &mut Out::new(&mut out, Settings::default()),
+        &mut Out::new(&mut out, OutputSettings::default()),
     );
 
     (exit, String::from_utf8(out).unwrap())
@@ -117,7 +117,7 @@ fn an_upload_that_never_ends_is_a_failure_without_links() {
     let exit = super::uploaded(
         &mut Page::default(),
         &heard,
-        &mut Out::new(&mut out, Settings::default()),
+        &mut Out::new(&mut out, OutputSettings::default()),
     );
 
     let out = String::from_utf8(out).unwrap();
@@ -171,7 +171,7 @@ fn a_signal_at_the_upload_question_ends_with_its_code_and_uploads_nothing() {
         Arc::new(Fixed(Outcome::Report("CPU: fast".to_owned()))),
         Arc::new(DryRunTransport),
         &mut TerminatedAtTheQuestion(presses),
-        &mut Out::new(&mut out, Settings::default()),
+        &mut Out::new(&mut out, OutputSettings::default()),
     );
 
     let out = String::from_utf8(out).unwrap();

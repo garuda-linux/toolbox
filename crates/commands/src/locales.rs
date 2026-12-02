@@ -13,8 +13,8 @@ use toolbox_core::features::locales::view::toggle_pack;
 use toolbox_core::features::locales::{
     Refusal as LocaleRefusal, all_rows, choose_system, language_packs, toggle, wanted_enabled,
 };
-use toolbox_core::{ChangeSet, Snapshot, Toggle};
-use toolbox_plan::{LocaleName, PackageName, Plan};
+use toolbox_core::{ChangeSet, Snapshot};
+use toolbox_plan::{LocaleName, PackageName, Plan, Toggle};
 
 use super::act::run;
 use super::change::{DATABASES_UNREAD, Refused, fresh, page_edit, why};

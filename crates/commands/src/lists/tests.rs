@@ -11,7 +11,7 @@ use toolbox_core::features::locales::{SupportedLocales, parse_supported};
 use toolbox_core::features::services::{ActiveState, FileState, UnitInfo};
 use toolbox_plan::{GroupName, HomeDirectory, PackageName, ShellPath, Toggle, UnitName, UserName};
 
-use super::{UserRow, groups, kernels, locales, people, services, toggles, users};
+use super::{Shown, UserRow, groups, kernels, locales, people, services, toggles, users};
 
 const CATALOG: &str = r#"
 [[section]]
@@ -89,14 +89,17 @@ fn toggles_tell_on_off_and_unknown() {
 
     let rows = toggles(&[(TogglePage::Components, &catalog)], &snapshot, &[]);
 
-    let docker = rows.iter().find(|row| row.id == "docker").unwrap();
+    let docker = rows.iter().find(|row| row.id.as_str() == "docker").unwrap();
     assert_eq!(
         (docker.page, docker.state),
         ("components", Some(Toggle::On))
     );
-    assert_eq!(docker.section, "containers");
+    assert_eq!(docker.section.as_str(), "containers");
     assert_eq!(
-        rows.iter().find(|row| row.id == "podman").unwrap().state,
+        rows.iter()
+            .find(|row| row.id.as_str() == "podman")
+            .unwrap()
+            .state,
         Some(Toggle::Off)
     );
 
@@ -159,12 +162,12 @@ fn only_people_and_root_are_shown_unless_all_are_asked_for() {
         account("nobody", 65_000),
     ];
 
-    let (shown, hidden) = people(rows.clone(), false);
+    let (shown, hidden) = people(rows.clone(), Shown::People);
     let names: Vec<&str> = shown.iter().map(|row| row.name.as_str()).collect();
     assert_eq!(names, ["root", "ada", "last"]);
     assert_eq!(hidden, 3);
 
-    let (every, none_hidden) = people(rows, true);
+    let (every, none_hidden) = people(rows, Shown::All);
     assert_eq!((every.len(), none_hidden), (6, 0));
 }
 
@@ -337,11 +340,15 @@ fn kernels_mark_the_kernel_the_grub_menu_starts() {
 
     let marked: Vec<&str> = rows
         .iter()
-        .filter(|row| row.default)
+        .filter(|row| row.default == Some(true))
         .map(|row| row.name.as_str())
         .collect();
 
     assert_eq!(marked, ["linux-lts"]);
+    assert!(
+        rows.iter().all(|row| row.default.is_some()),
+        "a read menu answers for every kernel"
+    );
 }
 
 #[test]
@@ -349,5 +356,5 @@ fn kernels_mark_no_default_without_a_read_menu() {
     let snapshot = toolbox_core::testing::features::kernels::system();
     let rows = kernels(&snapshot, BootMenus::default()).unwrap();
 
-    assert!(rows.iter().all(|row| !row.default));
+    assert!(rows.iter().all(|row| row.default.is_none()));
 }

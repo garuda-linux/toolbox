@@ -13,13 +13,13 @@ use egui::accesskit::Role;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable as _;
 use jiff::{SignedDuration, Timestamp};
+use toolbox_core::ChangeSet;
 use toolbox_core::domains::Packages;
 use toolbox_core::testing::Queue as _;
-use toolbox_core::{ChangeSet, Toggle};
 use toolbox_gui_kit::Loadable;
 use toolbox_gui_kit::fonts::{self, SMALL, Weight};
 use toolbox_news::{News, NewsError, Post, Source};
-use toolbox_plan::PackageName;
+use toolbox_plan::{PackageName, Toggle};
 use toolbox_system::{DiskSpace, Facts, PackageCount, Status};
 
 use super::HomePage;
@@ -107,7 +107,7 @@ fn without_pages_used_last_there_is_no_row() {
 fn news(posts: Vec<Post>) -> Loadable<News, ReadError<NewsError>> {
     Loadable::Loaded(Arc::new(News {
         posts,
-        downloaded: 0,
+        downloaded: Timestamp::UNIX_EPOCH,
         stale: false,
     }))
 }
@@ -116,7 +116,7 @@ fn post(title: &str, link: Option<&str>) -> Post {
     Post {
         title: toolbox_text::plain(title),
         link: link.map(str::to_owned),
-        published: Some(1_792_327_265),
+        published: Some(Timestamp::constant(1_792_327_265, 0)),
         source: Source::Garuda,
         manual: false,
     }
@@ -172,7 +172,7 @@ fn an_arch_post_names_its_source_and_its_manual_step() {
     let arch = Post {
         title: toolbox_text::plain("glibc needs a manual intervention"),
         link: Some("https://archlinux.org/news/glibc/".to_owned()),
-        published: Some(1_792_327_265),
+        published: Some(Timestamp::constant(1_792_327_265, 0)),
         source: Source::Arch,
         manual: true,
     };

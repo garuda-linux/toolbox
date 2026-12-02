@@ -9,7 +9,7 @@ use std::path::Path;
 
 use toolbox_catalog::{
     APPS, COMPONENTS, CONFIG_FILES, CatalogError, ColourSchemeCatalog, ConfigFileCatalog, GAMING,
-    Problem, SETTINGS, SETUP, SkelCatalog, ToggleCatalog,
+    RuleError, SETTINGS, SETUP, SkelCatalog, ToggleCatalog,
 };
 use toolbox_plan::protection;
 
@@ -80,7 +80,7 @@ pub fn unused_writable(dir: &Path, catalog: &ConfigFileCatalog) -> Vec<CatalogEr
         .map(|line| CatalogError::Invalid {
             source_name: dir.join(CONFIG_FILES).display().to_string(),
             id: line.to_owned(),
-            problem: Problem::NotWritable(line.to_owned()),
+            problem: RuleError::NotWritable(line.to_owned()),
         })
         .collect()
 }
@@ -96,7 +96,7 @@ fn protected_also(catalog: &ToggleCatalog, dir: &Path, file: &str) -> Vec<Catalo
         .map(|(id, also)| CatalogError::Invalid {
             source_name: dir.join(file).display().to_string(),
             id: id.to_owned(),
-            problem: Problem::ProtectedAlso(also.as_str().to_owned()),
+            problem: RuleError::ProtectedAlso(also.as_str().to_owned()),
         })
         .collect()
 }
@@ -113,7 +113,7 @@ fn missing_icons(catalog: &ToggleCatalog, dir: &Path, file: &str) -> Vec<Catalog
         .map(|(id, icon)| CatalogError::Invalid {
             source_name: dir.join(file).display().to_string(),
             id: id.to_owned(),
-            problem: Problem::MissingIcon(icon.to_owned()),
+            problem: RuleError::MissingIcon(icon.to_owned()),
         })
         .collect()
 }
@@ -132,7 +132,7 @@ fn shared_ids(loaded: &[(&str, ToggleCatalog)], dir: &Path, files: &[&str]) -> V
         .map(|(file, id)| CatalogError::Invalid {
             source_name: dir.join(file).display().to_string(),
             id: id.to_owned(),
-            problem: Problem::DuplicateId,
+            problem: RuleError::DuplicateId,
         })
         .collect()
 }

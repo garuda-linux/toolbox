@@ -195,8 +195,8 @@ fn remember(ui: &mut Ui, context: &PageContext<'_>, page: &Page) {
 fn timeout(ui: &mut Ui, context: &PageContext<'_>, page: &Page) {
     let ctx = ui.ctx().clone();
     let changes = context.changes;
-    let seconds = page.timeout().seconds();
-    let description = if page.timeout_known() {
+    let seconds = page.timeout().unwrap_or_default().seconds();
+    let description = if page.timeout().is_some() {
         i18n::text(&ctx, "boot-timeout-detail")
     } else {
         i18n::text(&ctx, "boot-timeout-unknown")

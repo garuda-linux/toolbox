@@ -1,9 +1,8 @@
 use egui::{Align, Layout, Rect, ScrollArea, Ui, UiBuilder};
-use toolbox_gui_kit::UiExt as _;
 use toolbox_gui_kit::fonts::{SMALL, Weight};
 use toolbox_gui_kit::theme::show_scroll;
-use toolbox_gui_kit::toasts::ToastKind;
 use toolbox_gui_kit::widgets::{ButtonKind, named_pill_button, rich, text_link};
+use toolbox_gui_kit::{UiExt as _, toasts};
 use toolbox_guide::{Guide, Page};
 
 use super::markdown::{self, Reader};
@@ -63,7 +62,7 @@ pub(super) fn show(
 
     if reader.copied {
         context.commands.send(AppCommand::Toast {
-            kind: ToastKind::Info,
+            kind: toasts::Kind::Info,
             text: i18n::text(ui.ctx(), "guide-code-copied").into_owned(),
         });
     }

@@ -4,14 +4,14 @@
 #[cfg(test)]
 mod tests;
 
-use toolbox_plan::{PackageName, Protection};
+use toolbox_plan::{PackageName, Protection, Toggle};
 use toolbox_state::Part;
 
 use super::protected;
 use super::protected::CascadeRefusal;
 use crate::domains::{InstalledPackages, Packages, SyncPackages};
 use crate::features::{Refused, kernels};
-use crate::{ChangeSet, Snapshot, Toggle};
+use crate::{ChangeSet, Snapshot};
 
 /// The default is what `strum::EnumIter` puts into the `Package` variant
 /// of the kernel and locale refusals.

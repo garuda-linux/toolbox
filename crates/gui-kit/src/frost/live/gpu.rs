@@ -294,7 +294,7 @@ fn drawable(
         .into_iter()
         .filter(|mesh| match &mesh.primitive {
             Primitive::Mesh(mesh) => known(&mesh.texture_id),
-            Primitive::Callback(_) => true,
+            Primitive::Callback(_) | Primitive::Clear(_) => true,
         })
         .collect();
 

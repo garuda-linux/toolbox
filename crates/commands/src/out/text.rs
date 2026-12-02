@@ -45,11 +45,8 @@ pub(super) enum Sink {
     Kept,
 }
 
-pub fn said(paint: Paint, text: &str, json: bool) -> String {
-    if json {
-        return crate::apply::error_line(text, None);
-    }
-
+/// `text` as an `error:` line, a second line of it as a `hint:` line.
+pub fn said_text(paint: Paint, text: &str) -> String {
     match text.split_once('\n') {
         Some((error, hint)) => format!("{}\n{}\n", paint.error(error), paint.hint(hint)),
         None => format!("{}\n", paint.error(text)),

@@ -5,7 +5,7 @@ use toolbox_plan::{
 };
 
 use super::{planned, planned_out};
-use crate::out::{Out, Settings};
+use crate::out::{Out, OutputSettings};
 
 fn shell_change() -> Plan {
     Plan::new([PlannedAction::Root(RootAction::SetShell {
@@ -49,7 +49,7 @@ fn a_review_stays_in_the_printed_plan_under_yes() {
         &plan,
         confirm,
         true,
-        &mut Out::new(&mut out, Settings::default()),
+        &mut Out::new(&mut out, OutputSettings::default()),
     );
 
     assert_eq!(exit, None);

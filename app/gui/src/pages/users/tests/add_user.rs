@@ -4,7 +4,7 @@ use toolbox_core::features::users::run::RunKind;
 
 use super::dialogs::type_into;
 use super::{name, page, unlocked};
-use crate::page_service::PageService as _;
+use crate::page_service::{PageService as _, PlanEnd};
 
 fn login(harness: &super::Shown) -> String {
     harness
@@ -57,7 +57,7 @@ fn a_failed_new_account_opens_the_dialog_again_without_its_passwords() {
         .fixture
         .services
         .users
-        .plan_finished(false);
+        .plan_finished(PlanEnd::Failed);
     harness.run();
 
     assert!(harness.query_by_label("Add User Now").is_some());
@@ -90,7 +90,7 @@ fn a_new_account_that_was_added_leaves_the_dialog_closed() {
         .fixture
         .services
         .users
-        .plan_finished(true);
+        .plan_finished(PlanEnd::Succeeded);
     harness.run();
 
     assert!(harness.query_by_label("Add User Now").is_none());

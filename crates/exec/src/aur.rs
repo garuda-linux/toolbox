@@ -119,10 +119,10 @@ pub fn install(
     built: Install<'_>,
     pacman: impl FnOnce(&Command) -> Outcome,
 ) -> Result<Outcome, StageError> {
-    let uid = caller.ok_or(StageError::NoCaller)?.uid();
-    let home = route::home_entry(root, uid)?;
+    let caller = caller.ok_or(StageError::NoCaller)?;
+    let home = route::home_entry(root, caller.uid())?;
     let _held = hold_store(root)?;
-    let copies = stage(root, uid, &home, built.run, built.packages).inspect_err(|_| {
+    let copies = stage(root, caller, &home, built.run, built.packages).inspect_err(|_| {
         // A copy that failed halfway leaves a part of it.
         if let Err(error) = unstage(root, built.run) {
             tracing::warn!("the copies of build run {} stay: {error}", built.run);
@@ -167,15 +167,16 @@ fn hold_store(root: &Path) -> Result<OwnedFd, StageError> {
 ///
 /// # Errors
 ///
-/// [`StageError`] when a folder or file is not `uid`'s own, is writable by
-/// others or is a link, or a package has no single file.
+/// [`StageError`] when a folder or file is not `caller`'s own, is writable
+/// by others or is a link, or a package has no single file.
 pub fn stage(
     root: &Path,
-    uid: u32,
+    caller: Caller,
     home: &Path,
     run: &BuildRun,
     packages: &TargetList<PackageName>,
 ) -> Result<Vec<PathBuf>, StageError> {
+    let uid = caller.uid();
     let built = built_folder(root, uid, home, run)?;
     let files = secure::regular_files(&built).map_err(StageError::at(run.as_str()))?;
 

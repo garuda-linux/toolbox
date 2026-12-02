@@ -5,11 +5,11 @@ use egui::{Key, Rect};
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable as _;
 use toolbox_core::Snapshot;
-use toolbox_gui::page::{Group, PageId};
 use toolbox_gui::testing::PATIENCE;
 use toolbox_gui::{App, Setup, snapshot};
 use toolbox_gui_kit::testing::lines_in;
 use toolbox_gui_kit::tokens;
+use toolbox_services::page::{Group, PageId};
 
 use super::cut::app_on;
 use super::{entry_name, foot_top};

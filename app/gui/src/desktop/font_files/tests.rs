@@ -1,7 +1,7 @@
 use std::path::Path;
 
 use toolbox_gui_kit::desktop::FontSpec;
-use toolbox_gui_kit::fonts;
+use toolbox_gui_kit::fonts::{self, CssWeight};
 
 use super::FontFinder;
 
@@ -21,7 +21,7 @@ fn spec(family: &str, weight: u16) -> FontSpec {
     FontSpec {
         family: family.to_owned(),
         points: 10.0,
-        weight,
+        weight: CssWeight::new(weight),
     }
 }
 

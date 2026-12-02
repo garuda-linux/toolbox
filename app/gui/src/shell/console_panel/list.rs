@@ -8,14 +8,14 @@ use toolbox_gui_kit::fonts::{SMALL, Weight};
 use toolbox_gui_kit::theme::show_scroll;
 use toolbox_gui_kit::tokens;
 use toolbox_gui_kit::widgets::{card, line, rich};
-use toolbox_plan::protocol::Failure;
+use toolbox_plan::protocol::{Failure, Mode};
 
 use super::{STATE_SIZE, STEP_ROW_HEIGHT, STEPS_HEIGHT, follow_running};
 use crate::console::{StepRow, StepState};
 use crate::i18n;
 use crate::i18n::Arg;
 
-pub(super) fn steps(ui: &mut Ui, steps: &[StepRow], dry_run: bool) {
+pub(super) fn steps(ui: &mut Ui, steps: &[StepRow], mode: Mode) {
     if steps.is_empty() {
         return;
     }
@@ -27,7 +27,7 @@ pub(super) fn steps(ui: &mut Ui, steps: &[StepRow], dry_run: bool) {
     let column = steps
         .iter()
         .map(|step| {
-            let (words, _) = step_words(ui.ctx(), step.state, dry_run);
+            let (words, _) = step_words(ui.ctx(), step.state, mode);
             line(
                 ui,
                 &words,
@@ -57,7 +57,7 @@ pub(super) fn steps(ui: &mut Ui, steps: &[StepRow], dry_run: bool) {
                                 let row = ui.horizontal(|ui| {
                                     ui.allocate_ui(vec2(column, STEP_ROW_HEIGHT), |ui| {
                                         ui.set_min_width(column);
-                                        step_state(ui, step.state, dry_run);
+                                        step_state(ui, step.state, mode);
                                     });
                                     let command = rich(
                                         ui,
@@ -81,12 +81,12 @@ pub(super) fn steps(ui: &mut Ui, steps: &[StepRow], dry_run: bool) {
     ui.add_space(tokens.sizes.heading_gap);
 }
 
-pub(super) fn step_state(ui: &mut Ui, state: StepState, dry_run: bool) {
-    let (words, color) = step_words(ui.ctx(), state, dry_run);
+pub(super) fn step_state(ui: &mut Ui, state: StepState, mode: Mode) {
+    let (words, color) = step_words(ui.ctx(), state, mode);
     ui.label(rich(ui, &words, Weight::SemiBold, STATE_SIZE, color));
 }
 
-fn step_words(ctx: &Context, state: StepState, dry_run: bool) -> (Cow<'static, str>, Color32) {
+fn step_words(ctx: &Context, state: StepState, mode: Mode) -> (Cow<'static, str>, Color32) {
     let tokens = tokens::current(ctx);
     let text = |id: &str| i18n::text(ctx, id);
     match state {
@@ -95,7 +95,7 @@ fn step_words(ctx: &Context, state: StepState, dry_run: bool) -> (Cow<'static, s
         StepState::Succeeded => (text("step-succeeded"), tokens.success),
         // A real run skips a step that found nothing to do, a test skips
         // every step.
-        StepState::Skipped if dry_run => (text("step-not-run"), tokens.secondary),
+        StepState::Skipped if mode.is_dry_run() => (text("step-not-run"), tokens.secondary),
         StepState::Skipped => (text("step-nothing-to-do"), tokens.secondary),
         StepState::Cancelled => (text("step-cancelled"), tokens.warning),
         StepState::Failed(Failure::ExitCode { code }) => (

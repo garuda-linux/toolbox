@@ -1,7 +1,7 @@
-use toolbox_plan::{DkmsBuild, DkmsModuleName, DkmsVersion, KernelRelease};
+use toolbox_plan::{DkmsBuild, DkmsModuleName, DkmsVersion, KernelRelease, Toggle};
 
 use super::DkmsBuilds;
-use crate::domain::{Queued, Toggle};
+use crate::domain::Queued;
 use crate::domains::Packages;
 use crate::test_support::{commands, package, restored};
 use crate::{ChangeSet, Snapshot, plan};

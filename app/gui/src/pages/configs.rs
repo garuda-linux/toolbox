@@ -113,7 +113,7 @@ impl ConfigsPage {
             | Phase::Reading
             | Phase::Starting(_)
             | Phase::Running(_)
-            | Phase::Comparing
+            | Phase::Comparing(_)
             | Phase::Review => (Tone::Neutral, false),
         };
 
@@ -129,7 +129,8 @@ impl ConfigsPage {
 
         let word = |id: &str| i18n::text(&ctx, id);
         ui.horizontal(|ui| match phase {
-            Phase::Starting(Stage::Editor) | Phase::Running(Stage::Editor) => {
+            Phase::Starting(Stage::Editor { cancelled: _ })
+            | Phase::Running(Stage::Editor { cancelled: _ }) => {
                 if pill_button(ui, &word("configs-show-console"), ButtonKind::Soft).clicked() {
                     context.commands.send(ConfigsCommand::ShowConsole);
                 }
@@ -147,7 +148,7 @@ impl ConfigsPage {
             | Phase::Reading
             | Phase::Starting(Stage::Write)
             | Phase::Running(Stage::Write)
-            | Phase::Comparing
+            | Phase::Comparing(_)
             | Phase::Review
             | Phase::Saved
             | Phase::Unchanged

@@ -4,7 +4,7 @@ mod restored;
 use std::collections::BTreeSet;
 
 use catalog::{aur, catalog};
-use toolbox_plan::BuildRun;
+use toolbox_plan::{BuildRun, Toggle};
 use toolbox_state::aur::order::{AurOrder, parse_order};
 use toolbox_state::aur::{AurIndex, AurRoute, RouteKind};
 use toolbox_state::packages::PackageGraph;
@@ -16,7 +16,7 @@ use crate::features::packages::list::RowState;
 use crate::features::packages::queue::Refusal;
 use crate::features::search::ranked::Rank;
 use crate::test_support::{package, packages};
-use crate::{ChangeSet, Snapshot, Toggle};
+use crate::{ChangeSet, Snapshot};
 
 #[test]
 fn the_refusal_of_the_route_names_its_kind_and_an_accepted_route_none() {

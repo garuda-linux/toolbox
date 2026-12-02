@@ -1,5 +1,7 @@
 use std::sync::Arc;
 
+use jiff::Timestamp;
+
 use super::Feeds;
 use crate::{News, NewsError, NewsSource, Post, Source};
 
@@ -30,17 +32,21 @@ impl NewsSource for Waits {
 
         Ok(News {
             posts: self.posts.clone(),
-            downloaded: 1,
+            downloaded: at(1),
             stale: false,
         })
     }
+}
+
+fn at(seconds: i64) -> Timestamp {
+    Timestamp::from_second(seconds).unwrap()
 }
 
 fn post(title: &str, published: Option<i64>, source: Source) -> Post {
     Post {
         title: toolbox_text::plain(title),
         link: None,
-        published,
+        published: published.map(at),
         source,
         manual: false,
     }
@@ -49,7 +55,7 @@ fn post(title: &str, published: Option<i64>, source: Source) -> Post {
 fn feed(posts: Vec<Post>, downloaded: i64) -> Arc<dyn NewsSource> {
     Arc::new(Fixed(Ok(News {
         posts,
-        downloaded,
+        downloaded: at(downloaded),
         stale: false,
     })))
 }
@@ -88,7 +94,7 @@ fn both_feeds_merge_newest_first() {
         titles,
         ["Garuda new", "Arch middle", "Garuda old", "Arch undated"]
     );
-    assert_eq!(news.downloaded, 20);
+    assert_eq!(news.downloaded, at(20));
 }
 
 #[test]
@@ -105,7 +111,7 @@ fn one_feed_offline_leaves_the_other() {
 fn the_list_is_stale_when_one_feed_is() {
     let stale: Arc<dyn NewsSource> = Arc::new(Fixed(Ok(News {
         posts: vec![post("Garuda", Some(2), Source::Garuda)],
-        downloaded: 4,
+        downloaded: at(4),
         stale: true,
     })));
 
@@ -165,10 +171,10 @@ fn the_feeds_download_at_the_same_time() {
 
 #[test]
 fn the_first_feed_in_order_names_the_failure() {
-    let first = Arc::new(Fixed(Err(NewsError::Waiting { next: 7 })));
+    let first = Arc::new(Fixed(Err(NewsError::Waiting { next: at(7) })));
 
     assert_eq!(
         Feeds::new(vec![first, offline()]).news(),
-        Err(NewsError::Waiting { next: 7 })
+        Err(NewsError::Waiting { next: at(7) })
     );
 }

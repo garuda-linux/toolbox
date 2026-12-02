@@ -65,24 +65,19 @@ fn a_kind_is_blocked_when_each_of_its_radios_is() {
 
     assert_eq!(
         radio_summary(&radios, RadioKind::Wifi),
-        RadioSummary {
-            present: true,
+        Some(RadioSummary {
             blocked: false,
             hard: false
-        }
+        })
     );
     assert_eq!(
         radio_summary(&radios, RadioKind::Bluetooth),
-        RadioSummary {
-            present: true,
+        Some(RadioSummary {
             blocked: true,
             hard: true
-        }
+        })
     );
-    assert_eq!(
-        radio_summary(&radios[..2], RadioKind::Bluetooth),
-        RadioSummary::default()
-    );
+    assert_eq!(radio_summary(&radios[..2], RadioKind::Bluetooth), None);
 }
 
 #[test]

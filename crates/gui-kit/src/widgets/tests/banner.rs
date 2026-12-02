@@ -67,7 +67,7 @@ fn a_success_banner_shows_the_positive_glyph() {
     let tokens = crate::tokens::current(&egui::Context::default());
     let (_, icon) = Tone::Success.status_mark(&tokens);
 
-    assert_eq!(icon, crate::icons::DIALOG_POSITIVE);
+    assert_eq!(icon, crate::icons::colour::DIALOG_POSITIVE);
 }
 
 #[test]

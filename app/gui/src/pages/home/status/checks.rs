@@ -43,7 +43,7 @@ pub(super) fn all_clear(ui: &mut Ui, overview: &Overview<'_>) {
 
     card(ui, |ui| {
         card_row(ui, true, |ui| {
-            ActionRow::new(icons::DIALOG_POSITIVE, &title)
+            ActionRow::new(icons::colour::DIALOG_POSITIVE, &title)
                 .detail(&detail)
                 .show(ui, |_| {});
         });

@@ -3,7 +3,7 @@
 //! a conditional request, keeps a trimmed copy in the cache folder and
 //! answers from it. Every text of the dump is cleaned before it is kept.
 //!
-//! HTTP sits behind [`Transport`] and time behind [`Clock`], so the rules
+//! HTTP sits behind [`Transport`] and time behind [`toolbox_https::Clock`], so the rules
 //! are tested without a network. [`AurTransport`] is the real transport.
 
 mod cache;
@@ -20,7 +20,8 @@ use std::sync::Arc;
 pub use cache::Cache;
 pub use dump::DumpError;
 pub use https::AurTransport;
-pub use toolbox_https::{ClientError, Clock, RequestError, SystemClock, Validators};
+use jiff::Timestamp;
+use toolbox_https::RequestError;
 use toolbox_state::aur::AurIndex;
 pub use transport::{Answer, Transport};
 
@@ -67,8 +68,8 @@ pub enum AurError {
     /// No copy yet, and the last attempt was less than a day ago.
     #[error("the AUR's package list is not downloaded again before {}", toolbox_cache::moment(*next))]
     Waiting {
-        /// Seconds since the epoch when the next attempt is allowed.
-        next: i64,
+        /// When the next attempt is allowed.
+        next: Timestamp,
     },
     /// The cached copy or the cache folder could not be read or written.
     #[error("the AUR's package list could not be stored at {}: {error}", path.display())]

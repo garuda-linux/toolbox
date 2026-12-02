@@ -10,7 +10,7 @@ use std::collections::BTreeMap;
 use toolbox_core::features::ReadState;
 use toolbox_plan::{Toggle, UserName};
 use toolbox_state::accounts::AccountLockFlags;
-use toolbox_system::LockProblem;
+use toolbox_system::LockError;
 use toolbox_system::pkexec::Refusal;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -24,12 +24,12 @@ pub enum Locks {
     Unknown,
 }
 
-impl From<Result<BTreeMap<UserName, Toggle>, LockProblem>> for Locks {
-    fn from(answer: Result<BTreeMap<UserName, Toggle>, LockProblem>) -> Self {
+impl From<Result<BTreeMap<UserName, Toggle>, LockError>> for Locks {
+    fn from(answer: Result<BTreeMap<UserName, Toggle>, LockError>) -> Self {
         match answer {
             Ok(flags) => Self::Known(flags),
-            Err(LockProblem::Refused(refusal)) => Self::Refused(refusal),
-            Err(LockProblem::Failed(_)) => Self::Unknown,
+            Err(LockError::Refused(refusal)) => Self::Refused(refusal),
+            Err(LockError::Failed(_)) => Self::Unknown,
         }
     }
 }

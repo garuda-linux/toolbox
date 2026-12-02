@@ -14,7 +14,7 @@ use toolbox_state::settings::{CurrentDns, CurrentWifiBackend, GarudaUpdateConfig
 
 use super::{EtcSettings, SettingsSource as _, blocks_domains, parse_dns};
 use crate::test_support::write;
-use crate::{Failure, ProbeError};
+use crate::{ProbeError, SourceError};
 
 /// The Lima VM's `/etc/hosts` before and after `hblock`, the latter cut
 /// to its first 80 lines.
@@ -201,7 +201,7 @@ fn an_unreadable_garuda_update_config_is_a_failure() {
 
     assert!(matches!(
         as_person(|| settings.garuda_update()),
-        Err(ProbeError::Failed(Failure::Io { what, error: _ })) if what.to_string().contains("garuda-update/config")
+        Err(ProbeError::Failed(SourceError::Io { what, error: _ })) if what.to_string().contains("garuda-update/config")
     ));
 }
 

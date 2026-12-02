@@ -1,25 +1,25 @@
-use super::{InvalidPathShape, PathShape, check_parts};
+use super::{InvalidPathShapeError, PathShape, check_parts};
 use crate::{
-    ConfigFilePath, EditCopy, HomePath, InvalidConfigFileName, InvalidConfigFilePath,
-    InvalidEditCopy, InvalidHomePath, InvalidShellPath, ShellPath,
+    ConfigFilePath, EditCopy, HomePath, InvalidConfigFileNameError, InvalidConfigFilePathError,
+    InvalidEditCopyError, InvalidHomePathError, InvalidShellPathError, ShellPath,
 };
 
 const SHAPE: PathShape = PathShape::new(16).refusing(|character| character == ':');
 
 #[test]
 fn the_text_rules_come_in_order() {
-    assert_eq!(SHAPE.check_text(""), Err(InvalidPathShape::Empty));
+    assert_eq!(SHAPE.check_text(""), Err(InvalidPathShapeError::Empty));
     assert_eq!(
         SHAPE.check_text(&"a\u{1b}".repeat(9)),
-        Err(InvalidPathShape::TooLong { max: 16 })
+        Err(InvalidPathShapeError::TooLong { max: 16 })
     );
     assert_eq!(
         SHAPE.check_text("a\u{200b}b:"),
-        Err(InvalidPathShape::InvalidCharacter('\u{200b}'))
+        Err(InvalidPathShapeError::InvalidCharacter('\u{200b}'))
     );
     assert_eq!(
         SHAPE.check_text("a:b"),
-        Err(InvalidPathShape::InvalidCharacter(':'))
+        Err(InvalidPathShapeError::InvalidCharacter(':'))
     );
     assert_eq!(SHAPE.check_text("/usr/bin"), Ok(()));
 }
@@ -32,7 +32,7 @@ fn parts_are_plain_with_or_without_a_root() {
     for path in ["/a//b", "/a/./b", "a/../b", "a/", "/"] {
         assert_eq!(
             check_parts(path.to_owned()),
-            Err(InvalidPathShape::InvalidComponent(path.to_owned())),
+            Err(InvalidPathShapeError::InvalidComponent(path.to_owned())),
             "{path}"
         );
     }
@@ -46,8 +46,8 @@ fn parts_are_plain_with_or_without_a_root() {
 fn a_config_path_names_a_hidden_character_before_it_quotes_the_path() {
     assert_eq!(
         ConfigFilePath::new("etc/a\u{200b}b"),
-        Err(InvalidConfigFilePath::Shape(
-            InvalidPathShape::InvalidCharacter('\u{200b}')
+        Err(InvalidConfigFilePathError::Shape(
+            InvalidPathShapeError::InvalidCharacter('\u{200b}')
         ))
     );
 }
@@ -69,13 +69,13 @@ fn every_path_refuses_a_part_longer_than_a_file_name() {
 fn a_wrapped_shape_is_printed_once_and_is_no_source() {
     use core::error::Error;
 
-    let shape = || InvalidPathShape::InvalidCharacter(':');
+    let shape = || InvalidPathShapeError::InvalidCharacter(':');
     let wrapped: [Box<dyn Error>; 5] = [
-        Box::new(InvalidConfigFilePath::from(shape())),
-        Box::new(InvalidConfigFileName::from(shape())),
-        Box::new(InvalidEditCopy::from(shape())),
-        Box::new(InvalidShellPath::from(shape())),
-        Box::new(InvalidHomePath::from(shape())),
+        Box::new(InvalidConfigFilePathError::from(shape())),
+        Box::new(InvalidConfigFileNameError::from(shape())),
+        Box::new(InvalidEditCopyError::from(shape())),
+        Box::new(InvalidShellPathError::from(shape())),
+        Box::new(InvalidHomePathError::from(shape())),
     ];
 
     for error in wrapped {

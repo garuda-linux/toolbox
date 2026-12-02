@@ -11,7 +11,7 @@ mod rows;
 
 use std::collections::BTreeSet;
 
-use toolbox_plan::{FullName, GroupName, HomeFolder, ShellPath};
+use toolbox_plan::{FullName, GroupName, HomeFolder, ShellPath, Toggle};
 
 use super::rows::queued_memberships;
 use super::{
@@ -21,7 +21,7 @@ use crate::domains::{
     Accounts, AvailableShells, CurrentUser, FullNames, LoginShells, RemovedUsers,
 };
 use crate::test_support::{NOBODY_ID, group, group_name, membership, user, user_name};
-use crate::{ChangeSet, Snapshot, Toggle};
+use crate::{ChangeSet, Snapshot};
 
 /// `ada` runs the app and is the only admin. `grace` is a second person,
 /// `http` a system account, `root` and `toor` have user id 0.

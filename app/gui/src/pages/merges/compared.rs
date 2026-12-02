@@ -11,7 +11,7 @@ use toolbox_gui_kit::widgets::{
     ButtonKind, Confirmation, Side, SidePick, Sides, confirm_buttons_why, pill_button, push_height,
     rich,
 };
-use toolbox_plan::{CopyKind, InvalidConfigText, MergeCopy, Resolution};
+use toolbox_plan::{CopyKind, InvalidConfigTextError, MergeCopy, Resolution};
 
 use super::detail::Files;
 use super::{cancel, take_id};
@@ -29,7 +29,7 @@ pub(super) enum Asked {
     Edit(String),
 }
 
-type Merged = Result<Resolution, InvalidConfigText>;
+type Merged = Result<Resolution, InvalidConfigTextError>;
 
 pub(super) fn show(
     ui: &mut Ui,

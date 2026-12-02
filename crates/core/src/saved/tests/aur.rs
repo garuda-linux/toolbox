@@ -6,7 +6,7 @@ use toolbox_plan::BuildRun;
 use toolbox_state::aur::order::parse_order;
 use toolbox_state::testing::aur::order::OCTOPI_GIT_STDOUT;
 
-use super::{RestoreProblem, SavedChanges};
+use super::{RestoreError, SavedChanges};
 use crate::domains::{AurPackages, AurWish, BuildOrder};
 use crate::test_support::package;
 use crate::{ChangeSet, Snapshot, planned};
@@ -28,7 +28,7 @@ fn saved_file_with_an_extra_repository_package() -> String {
     }
 
     json!({
-        "version": 6,
+        "version": crate::SAVED_VERSION,
         "changes": [{
             "domain": "aur-packages",
             "item": "octopi-git",
@@ -95,7 +95,7 @@ fn a_saved_queue_of_version_five_restores_nothing() {
     let domains = crate::domains::all().unwrap();
     let problems = domains.restore(&mut changes, &saved, &Snapshot::default());
 
-    assert_eq!(problems, [RestoreProblem::Version(5)]);
+    assert_eq!(problems, [RestoreError::Version(5)]);
     assert!(!changes.holds("aur-packages"));
-    assert_eq!(SavedChanges::parse(text), Err(RestoreProblem::Version(5)));
+    assert_eq!(SavedChanges::parse(text), Err(RestoreError::Version(5)));
 }

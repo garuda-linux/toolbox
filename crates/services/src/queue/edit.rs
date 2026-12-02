@@ -13,7 +13,7 @@ use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
 use toolbox_core::{
-    ChangeSet, Domains, RestoreProblem, SAVED_VERSION, SavedChange, SavedChanges, Snapshot,
+    ChangeSet, Domains, RestoreError, SAVED_VERSION, SavedChange, SavedChanges, Snapshot,
 };
 
 /// More than any page queues at once.
@@ -46,7 +46,7 @@ pub struct Removal {
 
 /// Why a text is no edit the queue takes.
 #[derive(Clone, Debug, thiserror::Error)]
-pub enum Invalid {
+pub enum QueueEditError {
     #[error("the text is no queue edit")]
     Shape(#[source] Arc<serde_json::Error>),
     #[error("the queue edit has another version")]
@@ -63,13 +63,13 @@ pub enum Invalid {
 
 /// A decoder error has no equality of its own, so two count as equal
 /// when they are of one kind.
-impl PartialEq for Invalid {
+impl PartialEq for QueueEditError {
     fn eq(&self, other: &Self) -> bool {
         discriminant(self) == discriminant(other)
     }
 }
 
-impl Eq for Invalid {}
+impl Eq for QueueEditError {}
 
 impl QueueEdit {
     /// What turns `before` into `after`.
@@ -110,18 +110,18 @@ impl QueueEdit {
 
     /// # Errors
     ///
-    /// [`Invalid`] for text from another process that is no edit of a
+    /// [`QueueEditError`] for text from another process that is no edit of a
     /// queue `domains` restores.
-    pub fn parse(text: &str, domains: &Domains) -> Result<Self, Invalid> {
+    pub fn parse(text: &str, domains: &Domains) -> Result<Self, QueueEditError> {
         let edit: Self =
-            serde_json::from_str(text).map_err(|error| Invalid::Shape(Arc::new(error)))?;
+            serde_json::from_str(text).map_err(|error| QueueEditError::Shape(Arc::new(error)))?;
 
         if edit.version != QUEUE_EDIT_VERSION || edit.saved_version != SAVED_VERSION {
-            return Err(Invalid::Version);
+            return Err(QueueEditError::Version);
         }
 
         if edit.remove.len() + edit.add.len() > MAX_EDITS {
-            return Err(Invalid::TooMany);
+            return Err(QueueEditError::TooMany);
         }
 
         if !edit
@@ -129,11 +129,11 @@ impl QueueEdit {
             .iter()
             .all(|removal| domains.knows(&removal.domain))
         {
-            return Err(Invalid::Domain);
+            return Err(QueueEditError::Domain);
         }
 
         if !edit.remove.iter().all(|removal| plain_key(&removal.key)) {
-            return Err(Invalid::Key);
+            return Err(QueueEditError::Key);
         }
 
         // Decoding each wish into its domain checks its value objects.
@@ -143,7 +143,7 @@ impl QueueEdit {
             .apply(&mut scratch, domains, &Snapshot::default())
             .is_empty()
         {
-            return Err(Invalid::Change);
+            return Err(QueueEditError::Change);
         }
 
         Ok(edit)
@@ -156,7 +156,7 @@ impl QueueEdit {
         changes: &mut ChangeSet,
         domains: &Domains,
         snapshot: &Snapshot,
-    ) -> Vec<RestoreProblem> {
+    ) -> Vec<RestoreError> {
         for removal in &self.remove {
             changes.remove_key(&removal.domain, &removal.key);
         }

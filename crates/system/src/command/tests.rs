@@ -5,7 +5,7 @@ use std::thread;
 use std::time::Instant;
 
 use super::{output, run, run_within};
-use crate::{Failure, ProbeError};
+use crate::{ProbeError, SourceError};
 
 const SHORT: Duration = Duration::from_millis(200);
 /// Far below the sleeps of the scripts, far above a loaded test machine.
@@ -37,7 +37,7 @@ fn a_program_past_its_deadline_is_stopped_and_has_failed() {
 
     assert!(started.elapsed() < SOON, "the program was waited for");
     assert!(
-        matches!(&error, ProbeError::Failed(Failure::TimedOut { command_line, after: _ }) if command_line.contains("sleep 60")),
+        matches!(&error, ProbeError::Failed(SourceError::TimedOut { command_line, after: _ }) if command_line.contains("sleep 60")),
         "{error}"
     );
 }
@@ -93,7 +93,7 @@ fn a_child_that_keeps_the_output_open_ends_at_the_deadline() {
     assert!(
         matches!(
             &error,
-            ProbeError::Failed(Failure::TimedOut {
+            ProbeError::Failed(SourceError::TimedOut {
                 command_line: _,
                 after: _
             })
@@ -123,7 +123,7 @@ fn a_failed_program_fails_with_its_first_complaint() {
 
     assert!(matches!(
         &error,
-        ProbeError::Failed(Failure::Command { command_line: _, status: _, stderr }) if stderr.contains("broken")
+        ProbeError::Failed(SourceError::Command { command_line: _, status: _, stderr }) if stderr.contains("broken")
     ));
 }
 
@@ -136,7 +136,7 @@ fn a_programs_colour_codes_do_not_reach_the_failure_text() {
         .failure();
 
     assert!(
-        matches!(&error, ProbeError::Failed(Failure::Command { command_line: _, status: _, stderr }) if stderr == "broken"),
+        matches!(&error, ProbeError::Failed(SourceError::Command { command_line: _, status: _, stderr }) if stderr == "broken"),
         "{error}"
     );
 }

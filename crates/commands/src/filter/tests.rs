@@ -1,13 +1,14 @@
 use std::borrow::Cow;
 
+use toolbox_catalog::SectionId;
 use toolbox_cli::args::{ReadList, Search, ServicesList, ToggleList};
 use toolbox_cli::output::{Mark, Row};
 use toolbox_core::features::services::{ActiveState, FileState};
-use toolbox_plan::{LocaleName, Toggle, UnitName};
+use toolbox_plan::{EntryId, LocaleName, Toggle, UnitName};
 
 use super::{Filter, Named, kept, narrow, print, services, summary, toggles};
 use crate::lists::{LocaleRow, ServiceRow, ToggleRow};
-use crate::out::{Listing, Out, Settings};
+use crate::out::{Listing, Out, OutputSettings};
 
 const FAKES: [Fake; 3] = [
     Fake {
@@ -130,7 +131,7 @@ fn json_holds_only_the_kept_rows() {
         &list,
         &FAKES,
         &Filter::all(),
-        &mut Out::new(&mut out, Settings::default()),
+        &mut Out::new(&mut out, OutputSettings::default()),
         fake_listing,
     );
 
@@ -150,7 +151,7 @@ fn text_says_how_many_are_shown() {
         &list,
         &FAKES,
         &Filter::all(),
-        &mut Out::new(&mut out, Settings::default()),
+        &mut Out::new(&mut out, OutputSettings::default()),
         fake_listing,
     );
 
@@ -245,8 +246,8 @@ fn services_filter_by_state_and_boot() {
 fn toggle(id: &str, state: Option<Toggle>) -> ToggleRow {
     ToggleRow {
         page: "gaming",
-        section: String::new(),
-        id: id.to_owned(),
+        section: SectionId::new("tests").unwrap(),
+        id: EntryId::new(id).unwrap(),
         name: id.to_uppercase(),
         state,
         available: true,
@@ -270,11 +271,11 @@ fn switches_filter_by_on_and_off_and_unknown_is_neither() {
 
     let on = kept(&rows, None, &toggles(&list(true, false))).unwrap();
     assert_eq!(on.len(), 1);
-    assert_eq!(on[0].id, "a");
+    assert_eq!(on[0].id.as_str(), "a");
 
     let off = kept(&rows, None, &toggles(&list(false, true))).unwrap();
     assert_eq!(off.len(), 1);
-    assert_eq!(off[0].id, "b");
+    assert_eq!(off[0].id.as_str(), "b");
 }
 
 #[test]

@@ -1,5 +1,5 @@
 use super::{files, write_or_check};
-use crate::Failure;
+use crate::{Failure, Mode};
 
 #[test]
 fn every_shell_and_the_man_page_get_a_file() {
@@ -76,9 +76,9 @@ fn the_man_page_knows_every_command() {
 fn check_finds_a_stale_file_and_write_fixes_it() {
     let dir = tempfile::tempdir().unwrap();
 
-    write_or_check(dir.path(), true).unwrap_err();
-    write_or_check(dir.path(), false).unwrap();
-    write_or_check(dir.path(), true).unwrap();
+    write_or_check(dir.path(), Mode::Check).unwrap_err();
+    write_or_check(dir.path(), Mode::Write).unwrap();
+    write_or_check(dir.path(), Mode::Check).unwrap();
 }
 
 #[test]
@@ -277,10 +277,10 @@ fn a_page_names_the_other_names_of_its_command() {
 #[test]
 fn check_reports_a_file_that_no_command_makes_any_more() {
     let dir = tempfile::tempdir().unwrap();
-    write_or_check(dir.path(), false).unwrap();
+    write_or_check(dir.path(), Mode::Write).unwrap();
     std::fs::write(dir.path().join("garuda-toolbox-removed.1"), "old").unwrap();
 
-    let Err(Failure::Problems(problems)) = write_or_check(dir.path(), true) else {
+    let Err(Failure::Problems(problems)) = write_or_check(dir.path(), Mode::Check) else {
         panic!("check passed a stale file")
     };
 
@@ -292,12 +292,12 @@ fn check_reports_a_file_that_no_command_makes_any_more() {
 #[test]
 fn write_deletes_a_file_that_no_command_makes_any_more() {
     let dir = tempfile::tempdir().unwrap();
-    write_or_check(dir.path(), false).unwrap();
+    write_or_check(dir.path(), Mode::Write).unwrap();
     let stale = dir.path().join("garuda-toolbox-removed.1");
     std::fs::write(&stale, "old").unwrap();
 
-    write_or_check(dir.path(), false).unwrap();
+    write_or_check(dir.path(), Mode::Write).unwrap();
 
     assert!(!stale.exists());
-    write_or_check(dir.path(), true).unwrap();
+    write_or_check(dir.path(), Mode::Check).unwrap();
 }

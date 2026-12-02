@@ -13,6 +13,12 @@ use toolbox_terminal::{Terminal, TerminalSize};
 
 use crate::apply::{PlanId, Problem, Report};
 
+/// The size before the Console first lays out its terminal.
+const START_SIZE: TerminalSize = TerminalSize {
+    columns: 100,
+    rows: 30,
+};
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Status {
     Idle,
@@ -70,10 +76,7 @@ pub struct Console {
 impl Console {
     pub fn new() -> Self {
         Self {
-            terminal: Terminal::new(TerminalSize {
-                columns: 100,
-                rows: 30,
-            }),
+            terminal: Terminal::new(START_SIZE),
             steps: Vec::new(),
             status: Status::Idle,
             problem: None,

@@ -160,7 +160,7 @@ fn configs_page() {
 #[test]
 fn boot_repair_page() {
     let mut results = SnapshotResults::new();
-    let mut fixture = crate::bootrepair::app(true);
+    let mut fixture = crate::bootrepair::app(toolbox_plan::Toggle::On);
     let harness = fixture.harness();
     crate::bootrepair::open(harness);
     results.add(harness.try_snapshot("bootrepair/page_dark"));

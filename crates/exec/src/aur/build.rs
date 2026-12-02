@@ -17,8 +17,8 @@ use rustix::io::Errno;
 use toolbox_plan::{AUR_BUILT, AUR_CLONE, BuildRun, MAKEPKG_ARGS, PackageName};
 use toolbox_pty::PtyCommand;
 
-use super::review::{Unreviewed, unchanged_since_review};
-use super::route::{RouteProblem, route_from_home};
+use super::review::{UnreviewedError, unchanged_since_review};
+use super::route::{RouteProblemError, route_from_home};
 use super::{entries, remove_run_folder};
 use crate::secure::{self, DIR_FLAGS};
 
@@ -38,9 +38,12 @@ pub enum BuildError {
     #[error("{clone}: {error}")]
     Unopened { clone: String, error: io::Error },
     #[error(transparent)]
-    Route(#[from] RouteProblem),
+    Route(#[from] RouteProblemError),
     #[error("{base}: {reason}")]
-    Unreviewed { base: String, reason: Unreviewed },
+    Unreviewed {
+        base: String,
+        reason: UnreviewedError,
+    },
     #[error("cannot prepare the build run: {0}")]
     Io(io::Error),
 }

@@ -1,7 +1,7 @@
 use egui::{Context, Id, Label};
 
 use super::answers::confirm_buttons_iconed;
-use super::{Confirmation, DialogWidth, ModalWrapper};
+use super::{Confirmation, DialogWidth, Modal};
 use crate::icons::Icon;
 use crate::widgets::ButtonKind;
 
@@ -53,7 +53,7 @@ impl<'a> Question<'a> {
 }
 
 pub fn question(ctx: &Context, id: Id, question: Question<'_>) -> Asked {
-    let outcome = ModalWrapper::new(id, question.title)
+    let outcome = Modal::new(id, question.title)
         .title_bar(question.close)
         .width(question.width)
         .show(ctx, |ui| {

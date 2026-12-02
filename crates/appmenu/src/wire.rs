@@ -6,7 +6,9 @@ use std::collections::HashMap;
 use serde::{Deserialize, Serialize};
 use zbus::{OwnedVariant, Str, Type, Variant};
 
-use crate::layout::{Kind, Layout, Node, Props};
+use crate::layout::{Kind, Layout, Node};
+
+pub const CLICKED: &str = "clicked";
 
 pub type Properties = HashMap<String, OwnedVariant>;
 
@@ -38,13 +40,14 @@ pub fn item<A>(
 
     Ok(Item {
         id,
-        properties: properties(&node.props, names)?,
+        properties: properties(node, names)?,
         children,
     })
 }
 
 /// The properties `names` asks for, all of them when it is empty.
-pub fn properties(props: &Props, names: &[String]) -> zbus::Result<Properties> {
+pub fn properties<A>(node: &Node<A>, names: &[String]) -> zbus::Result<Properties> {
+    let props = &node.props;
     let mut all: Vec<(&str, OwnedVariant)> =
         vec![("visible", true.into()), ("enabled", props.enabled.into())];
 
@@ -52,8 +55,8 @@ pub fn properties(props: &Props, names: &[String]) -> zbus::Result<Properties> {
         all.push(("label", Str::from(escaped(label)).into()));
     }
 
-    match props.kind {
-        Kind::Item => {}
+    match node.kind {
+        Kind::Item(_) => {}
         Kind::Separator => all.push(("type", Str::from_static("separator").into())),
         Kind::Submenu => all.push(("children-display", Str::from_static("submenu").into())),
     }

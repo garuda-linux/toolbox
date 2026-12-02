@@ -8,6 +8,8 @@ mod catalogs;
 mod cli_docs;
 mod guide_links;
 mod icons;
+#[cfg(test)]
+mod tests;
 mod translations;
 
 use std::io::{self, Write as _};
@@ -46,19 +48,11 @@ enum Task {
         /// Also each locale's current translations, to seed Transifex
         #[arg(long)]
         translations: bool,
-        /// Fails when the source JSON is out of date, writes nothing
-        #[arg(long)]
-        check: bool,
+        #[command(flatten)]
+        check: Check,
     },
     /// Writes the translations from Transifex into the Fluent files
-    I18nImport {
-        /// Fails when a Fluent file is behind its translations, writes nothing
-        #[arg(long)]
-        check: bool,
-        /// Lists the files it would change, writes nothing
-        #[arg(long)]
-        dry_run: bool,
-    },
+    I18nImport(ImportArgs),
     /// Checks that every icon name of the catalogs exists in Breeze
     IconsCheck {
         /// The Breeze folder, the first in `XDG_DATA_DIRS` by default
@@ -73,6 +67,42 @@ struct Check {
     /// Fails when a file differs from what the task would write, writes nothing
     #[arg(long)]
     check: bool,
+}
+
+#[derive(Debug, clap::Args)]
+struct ImportArgs {
+    /// Fails when a Fluent file is behind its translations, writes nothing
+    #[arg(long, conflicts_with = "dry_run")]
+    check: bool,
+    /// Lists the files it would change, writes nothing
+    #[arg(long)]
+    dry_run: bool,
+}
+
+/// What a task that writes files does with them.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Mode {
+    Write,
+    /// Reports what it would write.
+    DryRun,
+    /// Fails when a file differs from what it would write.
+    Check,
+}
+
+impl Check {
+    const fn mode(&self) -> Mode {
+        if self.check { Mode::Check } else { Mode::Write }
+    }
+}
+
+impl ImportArgs {
+    const fn mode(&self) -> Mode {
+        match (self.check, self.dry_run) {
+            (true, _) => Mode::Check,
+            (false, true) => Mode::DryRun,
+            (false, false) => Mode::Write,
+        }
+    }
 }
 
 #[derive(Debug)]
@@ -92,16 +122,16 @@ impl From<anyhow::Error> for Failure {
 impl Task {
     fn run(self) -> Result<String, Failure> {
         match self {
-            Self::CatalogFtl(Check { check }) => catalog_ftl::catalog_ftl(check),
-            Self::CatalogReadable(Check { check }) => catalog_readable::catalog_readable(check),
+            Self::CatalogFtl(check) => catalog_ftl::catalog_ftl(check.mode()),
+            Self::CatalogReadable(check) => catalog_readable::catalog_readable(check.mode()),
             Self::CatalogValidate { dir } => catalog_validate(dir),
-            Self::CliDocs(Check { check }) => cli_docs::cli_docs(check),
+            Self::CliDocs(check) => cli_docs::cli_docs(check.mode()),
             Self::GuideLinks => guide_links::guide_links(),
             Self::I18nExport {
                 translations,
                 check,
-            } => translations::i18n_export(translations, check),
-            Self::I18nImport { check, dry_run } => translations::i18n_import(check, dry_run),
+            } => translations::i18n_export(translations, check.mode()),
+            Self::I18nImport(import) => translations::i18n_import(import.mode()),
             Self::IconsCheck { theme } => icons::icons_check(theme),
             Self::WikiSync(args) => apps::tasks::wiki_sync(args.into()),
         }

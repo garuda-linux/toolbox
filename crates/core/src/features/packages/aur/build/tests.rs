@@ -14,7 +14,7 @@ use toolbox_plan::{
 use toolbox_state::aur::order::{AurOrder, Role, parse_order};
 use toolbox_state::testing::aur::order::OCTOPI_GIT_STDOUT;
 
-use super::{BuildPlan, Missing, plan};
+use super::{BuildPlan, MissingOrderError, plan};
 use crate::test_support::package;
 
 /// `paru -Po --aur octopi-git` as parsed.

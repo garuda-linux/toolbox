@@ -1,7 +1,7 @@
 use toolbox_plan::PackageName;
 use toolbox_text::OutsideText;
 
-use super::{AurBuild, AurOrder, InvalidOrder, Role, parse_order};
+use super::{AurBuild, AurOrder, OrderError, Role, parse_order};
 
 /// `paru -Po firefox` (paru 2.2.1) on the Garuda Lima VM: repo packages only.
 const FIREFOX: &str = include_str!("fixtures/lima/paru-po-firefox.txt");
@@ -110,7 +110,7 @@ fn a_missing_package_is_named() {
 fn a_cut_line_fails_the_read() {
     let text = OCTOPI_GIT.replace("AUR TARGET octopi-git octopi-git", "AUR TARGET octopi-git");
 
-    assert!(matches!(parse_order(&text), Err(InvalidOrder::Line(_))));
+    assert!(matches!(parse_order(&text), Err(OrderError::Line(_))));
 }
 
 /// An unknown role fails the read rather than dropping its line.
@@ -123,8 +123,8 @@ fn an_unknown_role_fails_the_read() {
 
     let repo = OCTOPI_GIT.replace("REPO MAKE extra vala", "REPO CHECK extra vala");
 
-    assert!(matches!(parse_order(&build), Err(InvalidOrder::Line(_))));
-    assert!(matches!(parse_order(&repo), Err(InvalidOrder::Line(_))));
+    assert!(matches!(parse_order(&build), Err(OrderError::Line(_))));
+    assert!(matches!(parse_order(&repo), Err(OrderError::Line(_))));
 }
 
 /// The capture with a name pacman would refuse.
@@ -132,7 +132,7 @@ fn an_unknown_role_fails_the_read() {
 fn an_invalid_name_fails_the_read() {
     let text = FIREFOX.replace("REPO TARGET extra firefox", "REPO TARGET extra fire;fox");
 
-    assert!(matches!(parse_order(&text), Err(InvalidOrder::Name(_))));
+    assert!(matches!(parse_order(&text), Err(OrderError::Name(_))));
 }
 
 /// A newer paru may print lines of another kind.

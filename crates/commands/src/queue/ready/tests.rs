@@ -9,15 +9,15 @@ use toolbox_core::features::boot::set_loader;
 use toolbox_core::features::packages::aur::{AurNames, needing_orders};
 use toolbox_core::features::{Guard, Refusal};
 use toolbox_core::testing::Queue as _;
-use toolbox_core::{ChangeSet, SavedChanges, Snapshot, Toggle};
+use toolbox_core::{ChangeSet, SavedChanges, Snapshot};
 use toolbox_plan::sdboot::{LoaderSetting, LoaderSettings};
-use toolbox_plan::{PackageName, UserName};
+use toolbox_plan::{PackageName, Toggle, UserName};
 use toolbox_services::unprobed::UnprobedReads;
 use toolbox_state::testing::aur::order::OCTOPI_GIT_STDOUT;
 use toolbox_system::testing::aur_orders::FakeAurOrders;
 
 use super::{after, checked, filled, refused, sudo_waits};
-use crate::out::{Json, Out, Settings};
+use crate::out::{Json, Out, OutputSettings};
 
 /// Answers what it was given and counts how often it was asked.
 #[derive(Default)]
@@ -165,9 +165,9 @@ fn after_a_run_without_a_loader_change_nothing_is_read() {
 #[test]
 fn a_refusal_names_what_is_missing_and_exits_unavailable() {
     let mut out = Vec::new();
-    let settings = Settings {
+    let settings = OutputSettings {
         json: Json::Lines,
-        ..Settings::default()
+        ..OutputSettings::default()
     };
 
     let exit = refused(
@@ -196,9 +196,9 @@ fn waiting_build(names: &[&str]) -> SavedChanges {
 #[test]
 fn a_refusal_names_the_waiting_packages_and_exits_unavailable() {
     let mut out = Vec::new();
-    let settings = Settings {
+    let settings = OutputSettings {
         json: Json::Lines,
-        ..Settings::default()
+        ..OutputSettings::default()
     };
 
     let names = vec![
@@ -221,9 +221,9 @@ fn a_refusal_names_the_waiting_packages_and_exits_unavailable() {
 #[test]
 fn a_refusal_under_json_is_one_error_line() {
     let mut out = Vec::new();
-    let settings = Settings {
+    let settings = OutputSettings {
         json: Json::Lines,
-        ..Settings::default()
+        ..OutputSettings::default()
     };
 
     let names = vec![PackageName::new("yay-bin").unwrap()];

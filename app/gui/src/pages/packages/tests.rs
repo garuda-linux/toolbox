@@ -14,6 +14,7 @@ use egui::Key;
 use egui::accesskit::Role;
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
+use toolbox_core::Snapshot;
 use toolbox_core::domains::{InstalledPackages, Packages as PackagesDomain, SyncPackages};
 use toolbox_core::features::packages::list::{Catalog, Filter};
 use toolbox_core::features::packages::{
@@ -21,9 +22,8 @@ use toolbox_core::features::packages::{
     PackageIndex,
 };
 use toolbox_core::testing::Queue as _;
-use toolbox_core::{Snapshot, Toggle};
 use toolbox_gui_kit::testing::{press_until, tab_into};
-use toolbox_plan::PackageName;
+use toolbox_plan::{PackageName, Toggle};
 
 use super::{PackagesPage, row};
 use crate::command::{Command, PackagesCommand};

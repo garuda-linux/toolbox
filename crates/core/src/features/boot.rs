@@ -20,8 +20,9 @@ pub(crate) use recheck::recheck_grub;
 pub(crate) use sdboot::is_protected;
 pub use sdboot::{kernel, kernel_default, set_loader, wanted_loader};
 use toolbox_plan::{
-    DefaultEntry, GrubKey, GrubPicture, GrubSetting, GrubState, GrubThemeFile, KernelParameter,
-    KernelParameters, KnownPackage, MenuEntryId, PackageName, PlymouthTheme,
+    DefaultEntry, GrubKey, GrubPicture, GrubSetting, GrubState, GrubThemeFile, GrubTimeout,
+    KernelParameter, KernelParameters, KnownPackage, MenuEntryId, PackageName, PlymouthTheme,
+    Toggle,
 };
 pub use toolbox_state::boot::{VirtualMachine, booted_from_snapshot};
 use toolbox_text::OutsideText;
@@ -30,7 +31,7 @@ use crate::domains::{
     CurrentGrub, GrubDefaults, InstalledPackages, KernelSetting, Packages, PlymouthState,
     PlymouthThemes, SdBootKernelDomain,
 };
-use crate::{ChangeSet, Single, Snapshot, Toggle};
+use crate::{ChangeSet, Single, Snapshot};
 
 pub static PLYMOUTH_PACKAGE: LazyLock<PackageName> =
     LazyLock::new(|| const { KnownPackage::new("plymouth") }.name());
@@ -57,7 +58,7 @@ pub struct Shown {
     pub default: Result<DefaultEntry, OutsideText>,
     /// GRUB boots the entry it booted last.
     pub remember: bool,
-    pub timeout: Option<i64>,
+    pub timeout: Option<GrubTimeout>,
     /// `None` when the page leaves the command line alone.
     pub parameters: Option<KernelParameters>,
     pub submenus: bool,
@@ -85,8 +86,8 @@ pub fn shown(snapshot: &Snapshot, changes: &ChangeSet) -> Option<Shown> {
     let mut shown = Shown {
         default: state.default.clone(),
         remember: state.save_default || state.default == Ok(DefaultEntry::Saved),
-        timeout: state.timeout,
-        parameters: state.parameters.clone(),
+        timeout: state.timeout.map(GrubTimeout::nearest),
+        parameters: state.kernel_parameters.clone().ok(),
         submenus: state.submenus,
         os_prober: state.os_prober,
         background: state.shown_background().cloned(),
@@ -97,7 +98,7 @@ pub fn shown(snapshot: &Snapshot, changes: &ChangeSet) -> Option<Shown> {
     for (_, setting) in changes.queued::<GrubDefaults>() {
         match setting {
             GrubSetting::Default(entry) => shown.default = Ok(entry),
-            GrubSetting::Timeout(seconds) => shown.timeout = Some(i64::from(seconds)),
+            GrubSetting::Timeout(timeout) => shown.timeout = Some(timeout),
             GrubSetting::KernelParameters(list) => shown.parameters = Some(list),
             GrubSetting::Submenus(on) => shown.submenus = on,
             GrubSetting::SaveDefault(on) => shown.remember = on,
@@ -172,7 +173,10 @@ pub fn parameters(snapshot: &Snapshot, changes: &ChangeSet) -> Result<KernelPara
         return Ok(queued);
     }
 
-    state.parameters.clone().ok_or(Refusal::CustomCommandLine)
+    state
+        .kernel_parameters
+        .clone()
+        .map_err(|_written| Refusal::CustomCommandLine)
 }
 
 /// # Errors
@@ -237,11 +241,11 @@ pub(crate) fn set_flag(
     let list = if on {
         // Secondary spellings give way to the canonical one, which stays
         // where `with` found it.
-        flag.unified(&current)
+        flag.unified(current)
             .with(flag.kernel_parameter().clone())
             .map_err(|_full| Refusal::TooManyParameters)?
     } else {
-        flag.stripped(&current)
+        flag.stripped(current)
     };
 
     set_parameters(list, changes, snapshot)?;

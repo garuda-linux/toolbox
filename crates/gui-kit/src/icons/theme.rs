@@ -47,7 +47,7 @@ impl ThemeIcons {
             return;
         }
 
-        let svg = if icon.tinted {
+        let svg = if icon.is_glyph() {
             Arc::from(mask(&text).into_bytes())
         } else {
             file
@@ -57,7 +57,7 @@ impl ThemeIcons {
             icon.theme,
             ThemeFile {
                 svg,
-                tinted: icon.tinted,
+                tinted: icon.is_glyph(),
                 uri: format!("{THEME_URI}{}/{}.svg", self.theme, icon.theme),
             },
         );

@@ -3,14 +3,15 @@ use core::cell::RefCell;
 use toolbox_cli::Exit;
 use toolbox_core::domains::{InstalledPackages, Packages, all};
 use toolbox_core::testing::Queue as _;
-use toolbox_core::{ChangeSet, SavedChanges, Snapshot, Summary, Toggle, planned};
+use toolbox_core::{ChangeSet, SavedChanges, Snapshot, Summary, planned};
 use toolbox_instance::bus::queue::Refusal;
+use toolbox_plan::Toggle;
 use toolbox_services::queue::edit::QueueEdit;
 
-use super::store::{Problem, Store};
+use super::store::{Store, StoreError};
 use super::{Failed, add_change, clear_all, remove_change, restored, settle};
 use crate::change::Refused;
-use crate::out::{Json, Out, Settings};
+use crate::out::{Json, Out, OutputSettings};
 
 /// A queue kept in memory, in the window or not, that may refuse edits.
 struct Kept {
@@ -44,13 +45,13 @@ impl Store for Kept {
         self.window
     }
 
-    fn saved(&self) -> Result<SavedChanges, Problem> {
+    fn saved(&self) -> Result<SavedChanges, StoreError> {
         Ok(self.saved.borrow().clone())
     }
 
-    fn edit(&self, edit: &QueueEdit) -> Result<(), Problem> {
+    fn edit(&self, edit: &QueueEdit) -> Result<(), StoreError> {
         if let Some(refusal) = self.refusal {
-            return Err(Problem::Window(refusal));
+            return Err(StoreError::Window(refusal));
         }
 
         let mut changes = restored(&self.saved.borrow(), &Snapshot::default());
@@ -60,7 +61,7 @@ impl Store for Kept {
         Ok(())
     }
 
-    fn hold(&self) -> Result<(), Problem> {
+    fn hold(&self) -> Result<(), StoreError> {
         Ok(())
     }
 }
@@ -146,7 +147,7 @@ fn a_busy_window_keeps_its_queue_and_says_so() {
     )
     .unwrap_err();
 
-    assert_eq!(failed, Failed::Store(Problem::Window(Refusal::Busy)));
+    assert_eq!(failed, Failed::Store(StoreError::Window(Refusal::Busy)));
     assert_eq!(failed.exit(), Exit::Failure);
     assert_eq!(kept.keys(), ["firefox"]);
 }
@@ -260,9 +261,9 @@ fn after_an_apply_a_met_loader_setting_leaves_the_queue() {
 #[test]
 fn a_window_refusal_under_apply_json_is_one_error_line() {
     let mut out = Vec::new();
-    let settings = Settings {
+    let settings = OutputSettings {
         json: Json::Lines,
-        ..Settings::default()
+        ..OutputSettings::default()
     };
 
     super::said::say(
@@ -285,9 +286,9 @@ fn a_window_refusal_under_apply_json_is_one_error_line() {
 #[test]
 fn a_queue_without_a_home_is_one_error_line_naming_home() {
     let mut out = Vec::new();
-    let settings = Settings {
+    let settings = OutputSettings {
         json: Json::Lines,
-        ..Settings::default()
+        ..OutputSettings::default()
     };
 
     Failed::Homeless.say(&mut Out::new(&mut out, settings));
@@ -302,12 +303,12 @@ fn a_queue_without_a_home_is_one_error_line_naming_home() {
 #[test]
 fn a_queue_file_failure_says_the_queue_could_not_be_saved_and_why() {
     let mut out = Vec::new();
-    let settings = Settings {
+    let settings = OutputSettings {
         json: Json::Lines,
-        ..Settings::default()
+        ..OutputSettings::default()
     };
 
-    Failed::Store(Problem::File {
+    Failed::Store(StoreError::File {
         path: "/state/changes.json".into(),
         error: std::sync::Arc::new(std::io::Error::other("no space left")),
     })

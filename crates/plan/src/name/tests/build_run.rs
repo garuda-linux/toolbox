@@ -1,10 +1,10 @@
 use crate::BuildRun;
-use crate::name::{InvalidName, NameKind, Reason};
+use crate::name::{InvalidNameError, NameKind, Reason};
 
 fn refused(value: &str, reason: Reason) {
     assert_eq!(
         BuildRun::new(value).unwrap_err(),
-        InvalidName::new(NameKind::BuildRun, value, reason)
+        InvalidNameError::new(NameKind::BuildRun, value, reason)
     );
 }
 

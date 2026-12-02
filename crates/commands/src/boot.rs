@@ -17,17 +17,17 @@ use toolbox_cli::Exit;
 use toolbox_cli::args::{
     BootCommand, BootKey, BootSet, DkmsBuild, DkmsCommand, KernelArgs, ParamCommand,
 };
-use toolbox_core::features::boot::edit::{Edit, EditProblem, edit};
+use toolbox_core::features::boot::edit::{BootEditError, Edit, edit};
 use toolbox_core::features::boot::{Flag, shown};
 use toolbox_core::features::kernels::view::{BootMenus, Listing};
 use toolbox_core::features::kernels::{DkmsEntry, DkmsState, set_builds};
-use toolbox_core::{ChangeSet, Snapshot, Toggle};
+use toolbox_core::{ChangeSet, Snapshot};
 use toolbox_plan::sdboot::SdBootMenu;
 use toolbox_plan::{
     DefaultEntry, DkmsBuild as Build, DkmsModuleName, DkmsVersion, GrubMenu, GrubPicture,
-    GrubThemeFile, KernelRelease, PackageName, Plan,
+    GrubThemeFile, KernelRelease, PackageName, Plan, Toggle,
 };
-use toolbox_services::dkms::{DkmsFailure, dkms_answer};
+use toolbox_services::dkms::{DkmsError, dkms_answer};
 use toolbox_state::boot::BootLoader;
 use toolbox_system::{BootMenuSource as _, Dkms, MenuRead, SystemBootMenu};
 use toolbox_text::OutsideText;
@@ -39,7 +39,7 @@ use super::filter::print_all;
 use super::names::kernel_names;
 use super::out::failure;
 use super::{system, unavailable};
-use crate::out::{Out, Settings};
+use crate::out::{Out, OutputSettings};
 
 /// The longest timeout in seconds the page takes, for GRUB and systemd-boot
 /// alike.
@@ -139,7 +139,7 @@ pub fn dkms(command: DkmsCommand, runtime: &Runtime, out: &mut Out<'_>) -> Exit 
     let answer = super::spinner::while_reading(quiet || out.quiet(), || Dkms::system().status());
     let entries = match dkms_answer(answer) {
         Ok(answer) => answer.entries().to_vec(),
-        Err(DkmsFailure(reason)) => {
+        Err(DkmsError(reason)) => {
             failure(out, "dkms could not list its modules", &reason);
             return Exit::Unavailable;
         }
@@ -317,7 +317,7 @@ pub fn edit_onto(
     page_edit(
         changes,
         snapshot,
-        |problem: EditProblem| why::boot_edit(problem, &value),
+        |problem: BootEditError| why::boot_edit(problem, &value),
         |changes, snapshot| edit(change, changes, snapshot),
     )
 }
@@ -338,7 +338,7 @@ fn path_or_none(value: &str) -> String {
     }
 }
 
-pub fn default_menus(settings: Settings) -> DefaultMenus {
+pub fn default_menus(settings: OutputSettings) -> DefaultMenus {
     let source = SystemBootMenu::system(Arc::new(super::root::helper(settings)));
     match source.menu(&Arc::new(AtomicBool::new(false))) {
         MenuRead::Known(grub) => DefaultMenus {
@@ -360,7 +360,7 @@ pub fn default_menus(settings: Settings) -> DefaultMenus {
     }
 }
 
-pub fn read_menu(settings: Settings) -> Option<GrubMenu> {
+pub fn read_menu(settings: OutputSettings) -> Option<GrubMenu> {
     let source = SystemBootMenu::system(Arc::new(super::root::helper(settings)));
     match source.menu(&Arc::new(AtomicBool::new(false))) {
         MenuRead::Known(menu) => Some(menu),

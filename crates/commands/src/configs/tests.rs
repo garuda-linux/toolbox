@@ -12,10 +12,10 @@ use toolbox_plan::{
     WritableConfigPath,
 };
 use toolbox_system::pkexec::HelperError;
-use toolbox_system::{ConfigFileSource, ReadProblem};
+use toolbox_system::{ConfigFileSource, ConfigReadError};
 
 use super::{FileRow, file_listing, read_for_edit, read_problem, unknown, write_back};
-use crate::out::{Out, Settings};
+use crate::out::{Out, OutputSettings};
 
 /// Reads every file as the one its links lead to.
 struct LeadsTo(&'static str);
@@ -29,7 +29,7 @@ impl ConfigFileSource for LeadsTo {
         &self,
         _path: &ConfigFilePath,
         _cancel: &Arc<AtomicBool>,
-    ) -> Result<ConfigRead, ReadProblem> {
+    ) -> Result<ConfigRead, ConfigReadError> {
         Ok(ConfigRead {
             path: ConfigFilePath::new(self.0).unwrap(),
             content: text("a\n"),
@@ -49,7 +49,7 @@ impl ConfigFileSource for LeadsTo {
 fn a_key_the_catalog_lacks_ends_as_not_available() {
     let mut out = Vec::new();
     assert_eq!(
-        unknown("nope", &mut Out::new(&mut out, Settings::default())),
+        unknown("nope", &mut Out::new(&mut out, OutputSettings::default())),
         Exit::Unavailable
     );
 }
@@ -136,7 +136,7 @@ fn the_list_counts_the_files_that_need_root() {
 #[test]
 fn a_failed_read_keeps_the_program_s_words_out_of_the_line() {
     assert_eq!(
-        read_problem(&ReadProblem::Failed(HelperError::Ended {
+        read_problem(&ConfigReadError::Failed(HelperError::Ended {
             code: Some(1_i32),
             words: "cat: Permission denied".to_owned(),
         })),
@@ -146,7 +146,7 @@ fn a_failed_read_keeps_the_program_s_words_out_of_the_line() {
         )
     );
     assert_eq!(
-        read_problem(&ReadProblem::Cancelled),
+        read_problem(&ConfigReadError::Cancelled),
         (
             "the file was not read (cancelled)".to_owned(),
             String::new()

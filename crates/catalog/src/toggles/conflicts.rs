@@ -6,21 +6,21 @@
 use std::collections::BTreeSet;
 
 use super::{ToggleCatalog, ToggleEntry};
-use crate::{EntryProblem, Problem};
+use crate::{EntryProblem, RuleError};
 
-pub fn list(raw: Option<Vec<String>>) -> Result<Vec<String>, Problem> {
+pub fn list(raw: Option<Vec<String>>) -> Result<Vec<String>, RuleError> {
     let Some(ids) = raw else {
         return Ok(Vec::new());
     };
 
     if ids.is_empty() {
-        return Err(Problem::EmptyConflicts);
+        return Err(RuleError::EmptyConflicts);
     }
 
     let mut seen = BTreeSet::new();
 
     if let Some(twice) = ids.iter().find(|id| !seen.insert(id.as_str())) {
-        return Err(Problem::ConflictRepeats(twice.clone()));
+        return Err(RuleError::ConflictRepeats(twice.clone()));
     }
 
     Ok(ids)
@@ -34,13 +34,13 @@ pub fn check(catalog: &ToggleCatalog) -> Result<(), EntryProblem> {
     for entry in catalog.entries() {
         for other in entry.conflicts() {
             let problem = if other == entry.id() {
-                Problem::ConflictsItself
+                RuleError::ConflictsItself
             } else if entry.requires().ids().contains(other) {
-                Problem::ConflictsRequirement(other.clone())
+                RuleError::ConflictsRequirement(other.clone())
             } else if known.contains(other.as_str()) {
                 continue;
             } else {
-                Problem::UnknownConflict(other.clone())
+                RuleError::UnknownConflict(other.clone())
             };
 
             return Err(EntryProblem::new(entry.id(), problem));

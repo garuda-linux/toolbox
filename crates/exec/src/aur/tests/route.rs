@@ -5,10 +5,10 @@ use std::path::{Path, PathBuf};
 
 use tempfile::TempDir;
 use toolbox_plan::testing::accounts::PASSWD;
-use toolbox_plan::{Caller, InstallReason};
+use toolbox_plan::{Caller, InstallReason, LAST_USER_ID, UserId};
 
 use super::{HOME, octopi, passwd_with_caller, system, uid};
-use crate::aur::route::{RouteProblem, route};
+use crate::aur::route::{RouteProblemError, route, route_user_id};
 use crate::aur::{StageError, install};
 
 const KINDS: [&str; 7] = [
@@ -30,15 +30,19 @@ struct Case {
     setup: fn(&Path),
 }
 
-fn kind(problem: &RouteProblem) -> &'static str {
+fn user_id(raw: u32) -> UserId {
+    UserId::new(raw).unwrap()
+}
+
+fn kind(problem: &RouteProblemError) -> &'static str {
     match problem {
-        RouteProblem::NoAccount(_) => "NoAccount",
-        RouteProblem::Passwd(_) => "Passwd",
-        RouteProblem::Home { home: _, error: _ } => "Home",
-        RouteProblem::Cache(_) => "Cache",
-        RouteProblem::Folder { name: _, error: _ } => "Folder",
-        RouteProblem::Foreign(_) => "Foreign",
-        RouteProblem::Shared(_) => "Shared",
+        RouteProblemError::NoAccount(_) => "NoAccount",
+        RouteProblemError::Passwd(_) => "Passwd",
+        RouteProblemError::Home { home: _, error: _ } => "Home",
+        RouteProblemError::Cache(_) => "Cache",
+        RouteProblemError::Folder { name: _, error: _ } => "Folder",
+        RouteProblemError::Foreign(_) => "Foreign",
+        RouteProblemError::Shared(_) => "Shared",
     }
 }
 
@@ -178,7 +182,7 @@ fn a_plain_home_with_a_cache_passes() {
     let (root, _folder) = system();
     passwd_with_caller(root.path());
 
-    let found = route(root.path(), uid()).unwrap();
+    let found = route(root.path(), user_id(uid())).unwrap();
 
     assert_eq!(found.missing, Vec::<&str>::new());
 }
@@ -189,7 +193,7 @@ fn a_home_without_the_garuda_folders_passes() {
     passwd_with_caller(root.path());
     fs::remove_dir_all(cache(root.path()).join("garuda-toolbox")).unwrap();
 
-    let found = route(root.path(), uid()).unwrap();
+    let found = route(root.path(), user_id(uid())).unwrap();
 
     assert_eq!(found.missing, ["garuda-toolbox", "aur-built"]);
 }
@@ -202,7 +206,7 @@ fn a_home_without_a_cache_passes() {
     passwd_with_caller(root.path());
     fs::remove_dir_all(cache(root.path())).unwrap();
 
-    let found = route(root.path(), uid()).unwrap();
+    let found = route(root.path(), user_id(uid())).unwrap();
 
     assert_eq!(found.missing, [".cache", "garuda-toolbox", "aur-built"]);
 }
@@ -212,7 +216,7 @@ fn each_refused_setup_gives_its_own_problem() {
     for case in cases() {
         let (root, caller) = refused(&case);
 
-        let problem = route(root.path(), caller).unwrap_err();
+        let problem = route(root.path(), user_id(caller)).unwrap_err();
 
         assert_eq!(kind(&problem), case.kind, "{problem}");
     }
@@ -223,7 +227,7 @@ fn each_refused_setup_gives_its_own_problem() {
 fn the_helper_refuses_what_the_check_refuses_with_the_same_message() {
     for case in cases() {
         let (root, caller) = refused(&case);
-        let problem = route(root.path(), caller).unwrap_err();
+        let problem = route(root.path(), user_id(caller)).unwrap_err();
 
         let stage = install(
             root.path(),
@@ -248,7 +252,7 @@ fn every_problem_has_a_setup_that_produces_it() {
     let mut produced = BTreeSet::new();
     for case in cases() {
         let (root, caller) = refused(&case);
-        produced.insert(kind(&route(root.path(), caller).unwrap_err()));
+        produced.insert(kind(&route(root.path(), user_id(caller)).unwrap_err()));
     }
 
     assert_eq!(produced, KINDS.into_iter().collect());
@@ -262,11 +266,25 @@ fn the_user_side_builds_in_the_home_passwd_names() {
     passwd_with_caller(root.path());
 
     assert_eq!(
-        crate::aur::route::home_below(root.path(), uid()).ok(),
+        crate::aur::route::home_below(root.path(), user_id(uid())).ok(),
         Some(home(root.path()))
     );
     assert!(matches!(
-        crate::aur::route::home_below(root.path(), uid() + 7),
-        Err(RouteProblem::NoAccount(_))
+        crate::aur::route::home_below(root.path(), user_id(uid() + 7)),
+        Err(RouteProblemError::NoAccount(_))
     ));
+}
+
+/// Root and ids above the range of accounts get what an id without an
+/// entry gets, as before the route took a [`UserId`].
+#[test]
+fn an_id_user_id_refuses_has_no_account_on_the_route() {
+    for raw in [0, LAST_USER_ID + 1, u32::MAX] {
+        assert!(
+            matches!(route_user_id(raw), Err(RouteProblemError::NoAccount(id)) if id == raw),
+            "{raw}"
+        );
+    }
+
+    assert_eq!(route_user_id(1000).ok(), Some(user_id(1000)));
 }

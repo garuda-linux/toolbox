@@ -2,7 +2,7 @@ use std::fs;
 use std::path::PathBuf;
 
 use super::SkelCatalog;
-use crate::{CatalogError, Problem};
+use crate::{CatalogError, RuleError};
 
 const EXPECTED_IDS: [&str; 19] = [
     "bash",
@@ -30,7 +30,7 @@ fn one(files: &str) -> String {
     format!("[[config]]\nid = \"bash\"\nname = \"Bash\"\nfiles = {files}\n")
 }
 
-fn problem_of(text: &str) -> (String, String, Problem) {
+fn problem_of(text: &str) -> (String, String, RuleError) {
     match SkelCatalog::parse(text, "test.toml") {
         Err(CatalogError::Invalid {
             source_name,
@@ -96,7 +96,7 @@ fn rejects_bad_ids() {
 
         assert_eq!(
             problem_of(&text),
-            ("test.toml".to_owned(), id.to_owned(), Problem::BadId)
+            ("test.toml".to_owned(), id.to_owned(), RuleError::BadId)
         );
     }
 }
@@ -112,19 +112,19 @@ fn accepts_digits_in_ids() {
 fn rejects_duplicate_ids() {
     let text = format!("{}{}", one(r#"["/etc/skel/a"]"#), one(r#"["/etc/skel/b"]"#));
 
-    assert_eq!(problem_of(&text).2, Problem::DuplicateId);
+    assert_eq!(problem_of(&text).2, RuleError::DuplicateId);
 }
 
 #[test]
 fn rejects_an_empty_name() {
     let text = "[[config]]\nid = \"bash\"\nname = \" \"\nfiles = [\"/etc/skel/x\"]\n";
 
-    assert_eq!(problem_of(text).2, Problem::EmptyName);
+    assert_eq!(problem_of(text).2, RuleError::EmptyName);
 }
 
 #[test]
 fn rejects_an_entry_without_files() {
-    assert_eq!(problem_of(&one("[]")).2, Problem::NoFiles);
+    assert_eq!(problem_of(&one("[]")).2, RuleError::NoFiles);
 }
 
 #[test]
@@ -139,7 +139,7 @@ fn rejects_paths_outside_skel() {
     ] {
         let error = problem_of(&one(&format!("[\"{path}\"]")));
 
-        assert_eq!(error.2, Problem::OutsideSkel(path.to_owned()));
+        assert_eq!(error.2, RuleError::OutsideSkel(path.to_owned()));
     }
 }
 
@@ -152,7 +152,7 @@ fn rejects_parent_components() {
     ] {
         let error = problem_of(&one(&format!("[\"{path}\"]")));
 
-        assert_eq!(error.2, Problem::ParentComponent(path.to_owned()));
+        assert_eq!(error.2, RuleError::ParentComponent(path.to_owned()));
     }
 }
 

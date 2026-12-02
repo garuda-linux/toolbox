@@ -14,9 +14,8 @@ const WIDTH: f32 = 72.0;
 fn shown(value: u32) -> egui_kittest::Harness<'static, u32> {
     let mut harness = harness(300.0, 80.0).build_ui_state(
         |ui, value: &mut u32| {
-            NumberField::new(value, 1..=30)
+            NumberField::new("Pings", value, 1..=30)
                 .width(WIDTH)
-                .name("Pings")
                 .show(ui);
         },
         value,
@@ -135,7 +134,7 @@ fn a_text_field_with_a_unit_centres_the_two_as_well() {
 
 #[test]
 fn a_letter_typed_between_digits_leaves_the_caret_after_the_digits() {
-    let mut digits = Digits("12".to_owned());
+    let mut digits = Digits::of(12);
 
     assert_eq!(digits.insert_text("x", CharIndex(1)), 0);
     assert_eq!(digits.insert_text("a3b", CharIndex(1)), 1);
@@ -195,14 +194,12 @@ fn a_screen_reader_hears_the_number_and_its_range() {
 fn fields_named_alike_keep_their_own_typing() {
     let mut harness = harness(300.0, 120.0).build_ui_state(
         |ui, values: &mut (u32, u32)| {
-            NumberField::new(&mut values.0, 1..=30)
+            NumberField::new("Pings", &mut values.0, 1..=30)
                 .width(WIDTH)
-                .name("Pings")
                 .id_salt("first")
                 .show(ui);
-            NumberField::new(&mut values.1, 1..=30)
+            NumberField::new("Pings", &mut values.1, 1..=30)
                 .width(WIDTH)
-                .name("Pings")
                 .id_salt("second")
                 .show(ui);
         },
@@ -236,9 +233,8 @@ fn fields_named_alike_keep_their_own_typing() {
 fn committing(value: u32) -> egui_kittest::Harness<'static, (u32, Option<NumberCommit>)> {
     let mut harness = harness(300.0, 80.0).build_ui_state(
         |ui, (value, last): &mut (u32, Option<NumberCommit>)| {
-            let shown = NumberField::new(value, 1..=30)
+            let shown = NumberField::new("Pings", value, 1..=30)
                 .width(WIDTH)
-                .name("Pings")
                 .show(ui);
 
             *last = shown.commit.or(*last);

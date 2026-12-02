@@ -3,11 +3,10 @@ use std::sync::Arc;
 use egui::accesskit::Role;
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
 use toolbox_aur::AurSource as _;
-use toolbox_core::Toggle;
 use toolbox_core::features::packages::aur::AurCatalog;
 use toolbox_core::features::packages::list::Filter;
 use toolbox_gui_kit::Loadable;
-use toolbox_plan::PackageName;
+use toolbox_plan::{PackageName, Toggle};
 use toolbox_system::{PendingUpdate, ProbeError, Status};
 
 use super::super::tests::{catalog, fixture, listed, name};

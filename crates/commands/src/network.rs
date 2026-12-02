@@ -27,6 +27,7 @@ use toolbox_services::address::{AddressProblem, KdeGeoIp, lookup_address};
 use toolbox_system::{
     NetworkActions as _, NetworkSource, SystemActions, SystemNetwork, system_cards,
 };
+use toolbox_text::OutsideText;
 
 use super::act::run;
 use super::change::{Refused, fresh, page_edit, why};
@@ -36,8 +37,8 @@ use crate::out::Out;
 
 #[derive(Debug, Default, PartialEq, Eq, Serialize)]
 pub struct StatusView {
-    pub gateway: Option<String>,
-    pub interface: Option<String>,
+    pub gateway: Option<IpAddr>,
+    pub interface: Option<OutsideText>,
     /// One per activated Ethernet or Wi-Fi device. Empty while NetworkManager
     /// does not run.
     pub interfaces: Vec<InterfaceView>,
@@ -46,11 +47,26 @@ pub struct StatusView {
     #[serde(with = "toolbox_plan::option_as_bool")]
     pub bluetooth: Option<Toggle>,
     pub flight_mode: bool,
-    /// The reads that failed, so a script tells "no router" from a broken
-    /// read.
-    pub unread: Vec<&'static str>,
-    #[serde(skip)]
-    pub reasons: Vec<(&'static str, String)>,
+    /// The reads that failed with their reasons, so a script tells "no
+    /// router" from a broken read. JSON has only the reads.
+    #[serde(serialize_with = "serialize_unread")]
+    pub unread: Vec<(Unread, String)>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Unread {
+    Router,
+    Radios,
+}
+
+impl Unread {
+    const fn failure(self) -> &'static str {
+        match self {
+            Self::Router => "the router could not be read",
+            Self::Radios => "the radios could not be read",
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -95,11 +111,11 @@ pub fn command(command: NetworkCommand, runtime: &Runtime, out: &mut Out<'_>) ->
         }
         NetworkCommand::PublicAddress(read) => public_address(read, out),
         NetworkCommand::Ping(args) => {
-            let planned = ping(&args.host, args.count, args.timeout);
+            let planned = ping(args.host, args.count, args.timeout);
             tests(planned, runtime, out)
         }
         NetworkCommand::Traceroute(args) => {
-            let planned = traceroute(&args.host, args.max_hops);
+            let planned = traceroute(args.host, args.max_hops);
             tests(planned, runtime, out)
         }
     }
@@ -168,9 +184,9 @@ pub fn blacklist_onto(
 /// # Errors
 ///
 /// [`Refused::Rule`] for a number outside its bounds.
-pub fn ping(host: &HostName, count: u32, timeout: u32) -> Result<Plan, Refused> {
+pub fn ping(host: HostName, count: u32, timeout: u32) -> Result<Plan, Refused> {
     Ok(plan_ping(
-        host.clone(),
+        host,
         bounded(count, "count")?,
         bounded(timeout, "timeout")?,
     ))
@@ -179,45 +195,34 @@ pub fn ping(host: &HostName, count: u32, timeout: u32) -> Result<Plan, Refused> 
 /// # Errors
 ///
 /// [`Refused::Rule`] for a number outside its bounds.
-pub fn traceroute(host: &HostName, hops: u32) -> Result<Plan, Refused> {
-    Ok(plan_traceroute(host.clone(), bounded(hops, "max-hops")?))
+pub fn traceroute(host: HostName, hops: u32) -> Result<Plan, Refused> {
+    Ok(plan_traceroute(host, bounded(hops, "max-hops")?))
 }
 
 pub fn view(source: &dyn NetworkSource) -> StatusView {
     let mut unread = Vec::new();
-    let mut reasons = Vec::new();
     let route = source
         .default_route()
-        .map_err(|error| {
-            unread.push("router");
-            reasons.push(("the router could not be read", error.to_string()));
-        })
+        .map_err(|error| unread.push((Unread::Router, error.to_string())))
         .ok();
 
     let radios = source
         .radios()
-        .map_err(|error| {
-            unread.push("radios");
-            reasons.push(("the radios could not be read", error.to_string()));
-        })
+        .map_err(|error| unread.push((Unread::Radios, error.to_string())))
         .unwrap_or_default();
 
     let on = |kind: RadioKind| {
-        let summary = radio_summary(&radios, kind);
-        summary.present.then_some(Toggle::from_on(!summary.blocked))
+        radio_summary(&radios, kind).map(|summary| Toggle::from_on(!summary.blocked))
     };
 
     StatusView {
         interfaces: Vec::new(),
-        gateway: route
-            .as_ref()
-            .and_then(|route| route.gateway.map(|ip| ip.to_string())),
+        gateway: route.as_ref().and_then(|route| route.gateway),
         interface: route.and_then(|route| route.interface),
         wifi: on(RadioKind::Wifi),
         bluetooth: on(RadioKind::Bluetooth),
         flight_mode: flight_mode(&radios),
         unread,
-        reasons,
     }
 }
 
@@ -297,7 +302,7 @@ pub fn driver_listing<'a>(rows: &[&'a DriverLine]) -> Listing<'a> {
 }
 
 pub fn radio_listing(view: &StatusView) -> Listing<'static> {
-    let read = !view.unread.contains(&"radios");
+    let read = !view.unread.iter().any(|(what, _)| *what == Unread::Radios);
     let row = |name: &'static str, on: Option<Toggle>| {
         let (mark, state) = match (read, on) {
             (false, _) => (Mark::Unknown, "unknown"),
@@ -375,4 +380,11 @@ fn bounded<const MIN: u32, const MAX: u32>(
 ) -> Result<Bounded<MIN, MAX>, Refused> {
     Bounded::new(i64::from(value))
         .map_err(|_out| Refused::Rule(format!("--{what} must lie between {MIN} and {MAX}")))
+}
+
+fn serialize_unread<S>(unread: &[(Unread, String)], serializer: S) -> Result<S::Ok, S::Error>
+where
+    S: serde::Serializer,
+{
+    serializer.collect_seq(unread.iter().map(|(what, _)| what))
 }

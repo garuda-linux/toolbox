@@ -2,6 +2,7 @@
 //! the Kernels page.
 
 use toolbox_catalog::ToggleCatalog;
+use toolbox_plan::Toggle;
 use toolbox_state::kernels::{LinuxPackages, LocalPackage, RunningKernel};
 use toolbox_state::packages::PackageGraph;
 
@@ -10,7 +11,7 @@ use super::toggle;
 use crate::domains::{InstalledPackages, Packages};
 use crate::features::{RefusalText as _, Refused, kernels};
 use crate::test_support::{package, packages};
-use crate::{ChangeSet, Snapshot, Toggle};
+use crate::{ChangeSet, Snapshot};
 
 const KERNELS: &str = r#"
 [[section]]

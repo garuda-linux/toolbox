@@ -2,11 +2,10 @@ use egui::Rect;
 use egui::accesskit::Role;
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
-use toolbox_core::Toggle;
 use toolbox_core::domains::Packages;
 use toolbox_core::testing::Queue as _;
 use toolbox_gui_kit::testing::textured_rects;
-use toolbox_plan::PackageName;
+use toolbox_plan::{PackageName, Toggle};
 
 use super::super::TogglePage;
 use super::{Plain, shipped};

@@ -190,7 +190,7 @@ fn install(
 }
 
 fn save(path: &Path, image: &egui::ColorImage) -> Result<(), SelftestError> {
-    let [width, height] = image.size;
+    let [width, height] = image.resolution();
     let width = u32::try_from(width).map_err(SelftestError::ShotSize)?;
     let height = u32::try_from(height).map_err(SelftestError::ShotSize)?;
 

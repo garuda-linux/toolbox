@@ -18,7 +18,7 @@ use super::jobs::{Jobs, Landed};
 use super::{Network, NetworkRefusal, settled};
 use crate::command::{AppCommand, NetworkCommand, ServiceCommand};
 use crate::page::PageId;
-use crate::page_service::{Handled, PageService, dismissed};
+use crate::page_service::{Handled, PageService, PlanEnd, dismissed};
 use crate::refused::{Refused, queue, queue_or_keep, queue_or_refuse};
 
 impl Network {
@@ -52,7 +52,7 @@ impl PageService for Network {
         snapshot: &Snapshot,
     ) -> Handled {
         let AppCommand::Network(command) = command else {
-            return Handled::default();
+            return Handled::Passed;
         };
 
         match command {
@@ -109,7 +109,7 @@ impl PageService for Network {
                 timeout: _,
             }
             | NetworkCommand::Traceroute { host: _, hops: _ }
-            | NetworkCommand::OpenHotspot => Handled::default(),
+            | NetworkCommand::OpenHotspot => Handled::Passed,
         }
     }
 
@@ -148,7 +148,7 @@ impl PageService for Network {
 
     /// A plan may have changed drivers, services or packages. Read again,
     /// once the page was opened, without a fresh check.
-    fn plan_finished(&mut self, _succeeded: bool) -> Vec<AppCommand> {
+    fn plan_finished(&mut self, _end: PlanEnd) -> Vec<AppCommand> {
         if self.opened {
             self.read_all(ConnectivityCheck::Last);
         }

@@ -10,7 +10,7 @@ use rustix::fs::Mode;
 use rustix::io::Errno;
 use toolbox_plan::lines::lossy;
 use toolbox_plan::procedure::PASSWD;
-use toolbox_plan::{AUR_BUILT, passwd_entries};
+use toolbox_plan::{AUR_BUILT, UserId, passwd_entries};
 
 use super::StageError;
 use crate::secure::{self, DIR_FLAGS};
@@ -28,7 +28,7 @@ pub struct Route {
 }
 
 #[derive(Debug, thiserror::Error)]
-pub enum RouteProblem {
+pub enum RouteProblemError {
     #[error("user id {0} has no account in /etc/passwd")]
     NoAccount(u32),
     #[error("/{PASSWD}: {0}")]
@@ -49,20 +49,19 @@ pub enum RouteProblem {
     Shared(String),
 }
 
-impl From<RouteProblem> for StageError {
-    fn from(problem: RouteProblem) -> Self {
+impl From<RouteProblemError> for StageError {
+    fn from(problem: RouteProblemError) -> Self {
         match problem {
-            RouteProblem::NoAccount(uid) => Self::NoAccount(uid),
-            RouteProblem::Foreign(name) => Self::Foreign(name),
-            RouteProblem::Shared(name) => Self::Shared(name),
-            RouteProblem::Passwd(error) => Self::At {
+            RouteProblemError::NoAccount(uid) => Self::NoAccount(uid),
+            RouteProblemError::Foreign(name) => Self::Foreign(name),
+            RouteProblemError::Shared(name) => Self::Shared(name),
+            RouteProblemError::Passwd(error) => Self::At {
                 name: format!("/{PASSWD}"),
                 error,
             },
-            RouteProblem::Home { home: name, error } | RouteProblem::Folder { name, error } => {
-                Self::At { name, error }
-            }
-            RouteProblem::Cache(error) => Self::At {
+            RouteProblemError::Home { home: name, error }
+            | RouteProblemError::Folder { name, error } => Self::At { name, error },
+            RouteProblemError::Cache(error) => Self::At {
                 name: ".cache".to_owned(),
                 error,
             },
@@ -75,11 +74,21 @@ impl From<RouteProblem> for StageError {
 ///
 /// # Errors
 ///
-/// [`RouteProblem`] for the first setup the helper refuses on the way.
-pub fn route(root: &Path, uid: u32) -> Result<Route, RouteProblem> {
-    let home = home_entry(root, uid)?;
+/// [`RouteProblemError`] for the first setup the helper refuses on the way.
+pub fn route(root: &Path, uid: UserId) -> Result<Route, RouteProblemError> {
+    let home = home_entry(root, uid.get())?;
 
-    walk(root, &home, &home, uid)
+    walk(root, &home, &home, uid.get())
+}
+
+/// A raw `uid`, as from getuid, as the route takes it.
+///
+/// # Errors
+///
+/// [`RouteProblemError::NoAccount`] for an id [`UserId`] refuses, which
+/// is no account the helper builds for.
+pub fn route_user_id(uid: u32) -> Result<UserId, RouteProblemError> {
+    UserId::new(uid).map_err(|_refused| RouteProblemError::NoAccount(uid))
 }
 
 /// The route of the user-side build, from the home folder it builds in.
@@ -87,7 +96,7 @@ pub fn route(root: &Path, uid: u32) -> Result<Route, RouteProblem> {
 /// # Errors
 ///
 /// As [`route`].
-pub(super) fn route_from_home(home: &Path, uid: u32) -> Result<Route, RouteProblem> {
+pub(super) fn route_from_home(home: &Path, uid: u32) -> Result<Route, RouteProblemError> {
     walk(home, Path::new(""), home, uid)
 }
 
@@ -97,32 +106,37 @@ pub(super) fn route_from_home(home: &Path, uid: u32) -> Result<Route, RouteProbl
 /// # Errors
 ///
 /// As [`home_entry`].
-pub fn home_below(root: &Path, uid: u32) -> Result<PathBuf, RouteProblem> {
-    home_entry(root, uid).map(|home| root.join(home))
+pub fn home_below(root: &Path, uid: UserId) -> Result<PathBuf, RouteProblemError> {
+    home_entry(root, uid.get()).map(|home| root.join(home))
 }
 
 /// The home `/etc/passwd` below `root` gives `uid`, relative to `root`.
 ///
 /// # Errors
 ///
-/// [`RouteProblem::NoAccount`] when no entry has `uid`, or
-/// [`RouteProblem::Passwd`] when the file cannot be read.
-pub(super) fn home_entry(root: &Path, uid: u32) -> Result<PathBuf, RouteProblem> {
-    let passwd = lossy(fs::read(root.join(PASSWD)).map_err(RouteProblem::Passwd)?);
+/// [`RouteProblemError::NoAccount`] when no entry has `uid`, or
+/// [`RouteProblemError::Passwd`] when the file cannot be read.
+pub(super) fn home_entry(root: &Path, uid: u32) -> Result<PathBuf, RouteProblemError> {
+    let passwd = lossy(fs::read(root.join(PASSWD)).map_err(RouteProblemError::Passwd)?);
 
     passwd_entries(&passwd)
         .find(|entry| entry.uid == uid)
         .map(|entry| PathBuf::from(entry.home.trim_start_matches('/')))
-        .ok_or(RouteProblem::NoAccount(uid))
+        .ok_or(RouteProblemError::NoAccount(uid))
 }
 
 /// Opens `rel` below `root` without following a link, then each folder of
 /// [`AUR_BUILT`] that exists. The first missing folder ends the walk, and
 /// the folders below it are listed as missing. `shown` names the home in
 /// the problems.
-pub(super) fn walk(root: &Path, rel: &Path, shown: &Path, uid: u32) -> Result<Route, RouteProblem> {
+pub(super) fn walk(
+    root: &Path,
+    rel: &Path,
+    shown: &Path,
+    uid: u32,
+) -> Result<Route, RouteProblemError> {
     let home = shown.display().to_string();
-    let mut folder = secure::open_dir(root, rel).map_err(|error| RouteProblem::Home {
+    let mut folder = secure::open_dir(root, rel).map_err(|error| RouteProblemError::Home {
         home: home.clone(),
         error,
     })?;
@@ -142,9 +156,9 @@ pub(super) fn walk(root: &Path, rel: &Path, shown: &Path, uid: u32) -> Result<Ro
                 folder = next;
             }
             Err(Errno::NOENT) => missing.push(part),
-            Err(error) if index == 0 => return Err(RouteProblem::Cache(error.into())),
+            Err(error) if index == 0 => return Err(RouteProblemError::Cache(error.into())),
             Err(error) => {
-                return Err(RouteProblem::Folder {
+                return Err(RouteProblemError::Folder {
                     name: part.to_owned(),
                     error: error.into(),
                 });
@@ -159,18 +173,22 @@ pub(super) fn walk(root: &Path, rel: &Path, shown: &Path, uid: u32) -> Result<Ro
     })
 }
 
-pub(super) fn owned_and_closed(fd: &OwnedFd, uid: u32, what: &str) -> Result<(), RouteProblem> {
-    let stat = rustix::fs::fstat(fd).map_err(|error| RouteProblem::Folder {
+pub(super) fn owned_and_closed(
+    fd: &OwnedFd,
+    uid: u32,
+    what: &str,
+) -> Result<(), RouteProblemError> {
+    let stat = rustix::fs::fstat(fd).map_err(|error| RouteProblemError::Folder {
         name: what.to_owned(),
         error: error.into(),
     })?;
 
     if stat.st_uid != uid {
-        return Err(RouteProblem::Foreign(what.to_owned()));
+        return Err(RouteProblemError::Foreign(what.to_owned()));
     }
 
     if Mode::from_raw_mode(stat.st_mode).intersects(GROUP_OR_OTHERS_WRITE) {
-        return Err(RouteProblem::Shared(what.to_owned()));
+        return Err(RouteProblemError::Shared(what.to_owned()));
     }
 
     Ok(())

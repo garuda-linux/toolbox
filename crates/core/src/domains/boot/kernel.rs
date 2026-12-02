@@ -4,7 +4,7 @@ mod tests;
 use std::borrow::Cow;
 
 use serde::{Deserialize, Serialize};
-use toolbox_plan::{KernelParameters, PlannedAction, PlymouthTheme, RootAction};
+use toolbox_plan::{Initramfs, KernelParameters, PlannedAction, PlymouthTheme, RootAction};
 pub use toolbox_state::boot::SdBootKernel;
 
 use crate::domain::{Domain, Stage, Staged, Summary};
@@ -100,9 +100,14 @@ impl Domain for SdBootKernelDomain {
             .collect();
 
         if !actions.is_empty() {
-            let initramfs = changes
+            let initramfs = if changes
                 .iter()
-                .any(|(item, _)| **item == KernelKey::PlymouthTheme);
+                .any(|(item, _)| **item == KernelKey::PlymouthTheme)
+            {
+                Initramfs::Rebuild
+            } else {
+                Initramfs::Keep
+            };
 
             actions.push(RootAction::RebuildUkis { initramfs });
         }

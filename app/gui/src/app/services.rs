@@ -9,9 +9,8 @@ use std::sync::Arc;
 use toolbox_core::Snapshot;
 use toolbox_core::domains::{AccountLockFlags, BootLoader, CurrentLoader};
 use toolbox_core::features::packages::aur::AurNames;
-use toolbox_gui_kit::toasts::ToastKind;
+use toolbox_gui_kit::toasts;
 use toolbox_plan::StepId;
-use toolbox_plan::protocol::Mode;
 #[cfg(feature = "testing")]
 use toolbox_services::boot_menu::Menu;
 #[cfg(feature = "testing")]
@@ -23,7 +22,8 @@ use super::App;
 use crate::apply::{ApplyCommand, Report};
 use crate::console::StepState;
 use crate::i18n;
-use crate::page_service::Services;
+use crate::page_service::{PlanEnd, Services};
+use crate::pages::LastPlan;
 use crate::shell::HoldReason;
 
 /// The program output one frame feeds to the Console's terminal. A
@@ -33,7 +33,7 @@ const REPORT_BUDGET: usize = 128 * 1024;
 impl App {
     /// A bubble only while the user looks elsewhere. The Console says the
     /// same to a user who watches.
-    fn notify_finished(&self, ctx: &egui::Context, succeeded: bool) {
+    fn notify_finished(&self, ctx: &egui::Context, end: PlanEnd) {
         let Some(notifier) = &self.notifier else {
             return;
         };
@@ -42,10 +42,9 @@ impl App {
             return;
         }
 
-        let (summary, body) = if succeeded {
-            ("notify-applied", "notify-applied-body")
-        } else {
-            ("notify-failed", "notify-failed-body")
+        let (summary, body) = match end {
+            PlanEnd::Succeeded => ("notify-applied", "notify-applied-body"),
+            PlanEnd::Failed => ("notify-failed", "notify-failed-body"),
         };
 
         notifier.show(Notification {
@@ -69,39 +68,45 @@ impl App {
             let finished = match report {
                 Report::PlanStarted { plan, steps: _ } => {
                     self.services_plan_started(ctx, plan);
-                    false
+                    None
                 }
                 Report::Busy { plan } => {
                     self.services_plan_refused(ctx, plan);
-                    false
+                    None
                 }
-                Report::Step(_) | Report::Problem(_) | Report::CancelWaits => false,
+                Report::Step(_) | Report::Problem(_) | Report::CancelWaits => None,
                 Report::PlanFinished { plan: _, succeeded } => {
-                    self.plan_finished(ctx, succeeded);
-                    true
+                    let end = PlanEnd::of(succeeded);
+                    self.plan_finished(ctx, end);
+                    Some(end)
                 }
             };
 
             let cut = self.console.review_cut();
             self.console.take(report);
             if self.console.review_cut() && !cut {
-                self.to_service(ApplyCommand::Cancel);
+                self.send_apply(ApplyCommand::Cancel);
             }
 
-            if finished {
-                self.plans.last_ending = self.console.ending(Mode::of_dry_run(self.dry_run));
+            // The ending reads the steps the finished report closed.
+            if let Some(end) = finished {
+                self.plans.finished += 1;
+                self.plans.last = Some(LastPlan {
+                    end,
+                    ending: self.console.ending(self.mode),
+                });
             }
         }
 
         // Answers to the program's own queries, such as the cursor position.
         let replies = self.console.terminal_mut().take_replies();
         if !replies.is_empty() {
-            self.to_service(ApplyCommand::Input(replies));
+            self.send_apply(ApplyCommand::Input(replies));
         }
     }
 
     /// Every part learns that a plan ended, and the system is read again.
-    fn plan_finished(&mut self, ctx: &egui::Context, succeeded: bool) {
+    fn plan_finished(&mut self, ctx: &egui::Context, end: PlanEnd) {
         // A dry run skips every step, so nothing it planned counts as done
         // and no change learns that it failed.
         let steps = self.console.steps();
@@ -119,16 +124,14 @@ impl App {
 
         self.queue.plan_finished(
             |id| ended(id, |state| *state == StepState::Succeeded),
-            (!self.dry_run).then_some(well),
+            (!self.mode.is_dry_run()).then_some(well),
         );
 
-        self.plans.finished += 1;
-        self.plans.last_succeeded = succeeded;
-        self.services_plan_finished(ctx, succeeded);
+        self.services_plan_finished(ctx, end);
         self.close_after_run(ctx);
 
-        self.notify_finished(ctx, succeeded);
-        self.toast_finished(ctx, succeeded);
+        self.notify_finished(ctx, end);
+        self.toast_finished(ctx, end);
 
         // A failed plan may have done part of its work too.
         self.read_system();
@@ -279,21 +282,20 @@ impl App {
             let cause = not_kept.to_string();
             let cause = [("cause", i18n::Arg::from(&cause))];
             let text = i18n::text_with(ctx, "toast-queue-not-saved", &cause);
-            self.toasts.add(ToastKind::Error, text);
+            self.toasts.add(toasts::Kind::Error, text);
         }
     }
 
     /// A run ended while the Console was hidden, so nothing on screen says
     /// how it went.
-    fn toast_finished(&mut self, ctx: &egui::Context, succeeded: bool) {
+    fn toast_finished(&mut self, ctx: &egui::Context, end: PlanEnd) {
         if self.state.console_open {
             return;
         }
 
-        let (kind, id) = if succeeded {
-            (ToastKind::Info, "toast-plan-succeeded")
-        } else {
-            (ToastKind::Error, "toast-plan-failed")
+        let (kind, id) = match end {
+            PlanEnd::Succeeded => (toasts::Kind::Info, "toast-plan-succeeded"),
+            PlanEnd::Failed => (toasts::Kind::Error, "toast-plan-failed"),
         };
 
         self.toasts.add(kind, i18n::text(ctx, id));

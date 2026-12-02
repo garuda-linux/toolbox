@@ -4,7 +4,7 @@ use egui::util::IdTypeMap;
 use egui_kittest::kittest::Queryable as _;
 use toolbox_core::domains::Accounts;
 use toolbox_core::features::users::input::{self, NewAccount};
-use toolbox_plan::Password;
+use toolbox_plan::{AccountKind, Password};
 
 use super::{group, group_name, name, page, page_on, sent, system, unlocked};
 use crate::command::{Command, UsersCommand};
@@ -134,7 +134,7 @@ fn a_new_user_is_added_with_the_groups_ticked() {
         home: "",
         no_home: false,
         uid: "",
-        system: false,
+        kind: AccountKind::Person,
     };
 
     let user = input::new_account(&form, &system()).unwrap();

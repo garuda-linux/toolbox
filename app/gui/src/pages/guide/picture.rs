@@ -8,7 +8,7 @@ use egui::{CornerRadius, CursorIcon, Frame, Id, Response, Sense, Shadow, Stroke,
 use toolbox_gui_kit::UiExt as _;
 use toolbox_gui_kit::fonts::{SMALL, Weight};
 use toolbox_gui_kit::theme::CARD_RADIUS;
-use toolbox_gui_kit::widgets::{DialogWidth, ModalWrapper, focus_from_keyboard, rich};
+use toolbox_gui_kit::widgets::{DialogWidth, Modal, focus_from_keyboard, rich};
 use toolbox_guide::Image;
 
 use super::markdown::Reader;
@@ -93,7 +93,7 @@ pub(super) fn lightbox(ctx: &egui::Context, src: &str, alt: &str) -> bool {
     };
 
     let close = i18n::text(ctx, "dialog-close");
-    let outcome = ModalWrapper::new(Id::unique("toolbox_gui::guide::lightbox"), alt)
+    let outcome = Modal::new(Id::unique("toolbox_gui::guide::lightbox"), alt)
         .title_bar(&close)
         .width(DialogWidth::Window)
         .full_height()

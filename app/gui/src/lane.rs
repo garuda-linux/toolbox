@@ -6,6 +6,7 @@
 mod tests;
 
 use core::cell::RefCell;
+use core::hash::Hash;
 use std::collections::HashMap;
 use std::fmt;
 
@@ -19,25 +20,29 @@ use crate::waking::{self, Wake, Waking};
 /// What starts one read of an [`Asked`].
 type Start<T> = Box<dyn Fn(&Lane<T>) + Send>;
 
-struct Ticket {
-    kind: &'static str,
+struct Ticket<K> {
+    kind: K,
     number: u64,
 }
 
 /// Only the UI thread asks and takes, so the newest tickets need no lock.
-pub struct Lane<T> {
+/// `K` is the service's own kind enum, so a misspelt kind cannot compile.
+/// A lane of one kind keeps `()`.
+pub struct Lane<T, K = ()> {
     runtime: Handle,
-    sender: Waking<(Ticket, T)>,
-    receiver: Receiver<(Ticket, T)>,
-    newest: RefCell<HashMap<&'static str, u64>>,
+    sender: Waking<(Ticket<K>, T)>,
+    receiver: Receiver<(Ticket<K>, T)>,
+    newest: RefCell<HashMap<K, u64>>,
 }
 
 /// One read of a page's own at a time. Asks that come while it runs
 /// become one more read once it landed.
-#[derive(Debug, Default)]
-pub struct OneRead {
-    running: bool,
-    again: bool,
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+enum OneRead {
+    #[default]
+    Idle,
+    Running,
+    RunningAgain,
 }
 
 /// A page's read of one kind that it asks for again and again, as on
@@ -49,7 +54,7 @@ pub struct Asked<T> {
     start: Start<T>,
 }
 
-impl<T> fmt::Debug for Lane<T> {
+impl<T, K> fmt::Debug for Lane<T, K> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Lane").finish_non_exhaustive()
     }
@@ -63,7 +68,7 @@ impl<T> fmt::Debug for Asked<T> {
     }
 }
 
-impl<T: Send + 'static> Lane<T> {
+impl<T: Send + 'static, K: Copy + Eq + Hash + Send + 'static> Lane<T, K> {
     #[must_use = "the lane runs nothing until a read is asked of it"]
     pub fn new(runtime: Handle, wake: Wake) -> Self {
         let (sender, receiver) = waking::channel(wake);
@@ -79,7 +84,7 @@ impl<T: Send + 'static> Lane<T> {
     /// Runs `work` on a blocking thread and lands what `answer` makes of
     /// its result. A panic arrives as the [`JoinError`] that carries its
     /// message.
-    pub fn blocking<R, W, A>(&self, kind: &'static str, work: W, answer: A)
+    pub fn blocking<R, W, A>(&self, kind: K, work: W, answer: A)
     where
         R: Send + 'static,
         W: FnOnce() -> R + Send + 'static,
@@ -91,7 +96,7 @@ impl<T: Send + 'static> Lane<T> {
 
     /// Lands what `answer` makes of the output of `future`. A panic arrives
     /// as its [`JoinError`] too.
-    pub fn future<F, A>(&self, kind: &'static str, future: F, answer: A)
+    pub fn future<F, A>(&self, kind: K, future: F, answer: A)
     where
         F: Future + Send + 'static,
         F::Output: Send + 'static,
@@ -103,7 +108,7 @@ impl<T: Send + 'static> Lane<T> {
 
     /// The task runs on its own, so a panic in it ends only it and the
     /// ticket still lands.
-    fn land<R, A>(&self, kind: &'static str, task: JoinHandle<R>, answer: A)
+    fn land<R, A>(&self, kind: K, task: JoinHandle<R>, answer: A)
     where
         R: Send + 'static,
         A: FnOnce(Result<R, JoinError>) -> T + Send + 'static,
@@ -133,15 +138,15 @@ impl<T: Send + 'static> Lane<T> {
         let mut answers = self
             .receiver
             .try_iter()
-            .filter(|(ticket, _)| newest.get(ticket.kind) == Some(&ticket.number))
+            .filter(|(ticket, _)| newest.get(&ticket.kind) == Some(&ticket.number))
             .map(|(_, answer)| answer);
 
         take(&mut answers)
     }
 
-    fn ticket(&self, kind: &'static str) -> Ticket {
+    fn ticket(&self, kind: K) -> Ticket<K> {
         let mut newest = self.newest.borrow_mut();
-        let number = newest.get(kind).map_or(0, |last| last + 1);
+        let number = newest.get(&kind).map_or(0, |last| last + 1);
         newest.insert(kind, number);
 
         Ticket { kind, number }
@@ -150,20 +155,22 @@ impl<T: Send + 'static> Lane<T> {
 
 impl OneRead {
     /// Whether a read may start now. While one runs the ask waits.
-    pub const fn start(&mut self) -> bool {
-        if self.running {
-            self.again = true;
-            return false;
-        }
+    const fn start(&mut self) -> bool {
+        let started = matches!(self, Self::Idle);
+        *self = if started {
+            Self::Running
+        } else {
+            Self::RunningAgain
+        };
 
-        self.running = true;
-        true
+        started
     }
 
     /// The read landed. Returns whether another one was asked meanwhile.
-    pub fn landed(&mut self) -> bool {
-        self.running = false;
-        core::mem::take(&mut self.again)
+    const fn landed(&mut self) -> bool {
+        let again = matches!(self, Self::RunningAgain);
+        *self = Self::Idle;
+        again
     }
 }
 
@@ -191,7 +198,7 @@ impl<T: Send + 'static> Asked<T> {
 
     /// Whether a read runs now, for a Read again that spins meanwhile.
     pub const fn running(&self) -> bool {
-        self.reads.running
+        !matches!(self.reads, OneRead::Idle)
     }
 
     /// The answer that landed since the last frame, if any. A read asked

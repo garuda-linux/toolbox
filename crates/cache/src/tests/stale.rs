@@ -3,7 +3,8 @@ use std::path::Path;
 use toolbox_https::Validators;
 
 use super::{
-    COPY, FakeClock, META, Offline, PERIOD, START, Scripted, Server, cache, page, refreshed, tagged,
+    COPY, FakeClock, META, OfflineError, PERIOD, START, Scripted, Server, cache, page, refreshed,
+    tagged,
 };
 use crate::{Fetched, Kept};
 
@@ -56,8 +57,8 @@ fn the_attempt_is_stored_as_failed_before_the_fetch() {
 
     let kept = cache(folder.path(), &clock).refreshed(|_sent, now| {
         before = Some(meta(folder.path()));
-        Ok::<_, Offline>(Fetched::Fresh {
-            copy: page("one", now),
+        Ok::<_, OfflineError>(Fetched::Fresh {
+            copy: page("one", now.as_second()),
             validators: Validators::default(),
         })
     });
@@ -94,8 +95,8 @@ fn a_fresh_copy_that_cannot_be_written_still_answers_and_stays_failed() {
     let kept = cache(folder.path(), &clock).refreshed(|_sent, now| {
         // A folder where the copy belongs makes its write fail.
         std::fs::create_dir_all(folder.path().join(COPY)).unwrap();
-        Ok::<_, Offline>(Fetched::Fresh {
-            copy: page("one", now),
+        Ok::<_, OfflineError>(Fetched::Fresh {
+            copy: page("one", now.as_second()),
             validators: tagged("\"a\""),
         })
     });

@@ -1,12 +1,12 @@
 use serde_json::json;
 use toolbox_core::domains::{AurPackages, AurWish, InstalledPackages, Packages, all};
 use toolbox_core::testing::Queue as _;
-use toolbox_core::{ChangeSet, SAVED_VERSION, Snapshot, Toggle};
-use toolbox_plan::PackageName;
+use toolbox_core::{ChangeSet, SAVED_VERSION, Snapshot};
+use toolbox_plan::{PackageName, Toggle};
 use toolbox_state::aur::order::parse_order;
 use toolbox_state::testing::aur::order::OCTOPI_GIT_STDOUT;
 
-use super::{Invalid, MAX_EDITS, QUEUE_EDIT_VERSION, QueueEdit, Removal};
+use super::{MAX_EDITS, QUEUE_EDIT_VERSION, QueueEdit, QueueEditError, Removal};
 
 fn package(name: &str) -> PackageName {
     name.parse().unwrap()
@@ -25,7 +25,7 @@ fn keys(changes: &ChangeSet) -> Vec<String> {
     changes.views().into_iter().map(|view| view.key).collect()
 }
 
-fn parse(text: &str) -> Result<QueueEdit, Invalid> {
+fn parse(text: &str) -> Result<QueueEdit, QueueEditError> {
     QueueEdit::parse(text, &all().unwrap())
 }
 
@@ -80,10 +80,10 @@ fn an_edit_survives_its_text() {
 
 #[test]
 fn text_that_is_no_edit_is_refused() {
-    assert!(matches!(parse("rm -rf /"), Err(Invalid::Shape(_))));
+    assert!(matches!(parse("rm -rf /"), Err(QueueEditError::Shape(_))));
     assert!(matches!(
         parse(&edit_text(&json!({"remove": [], "add": [], "run": "now"}))),
-        Err(Invalid::Shape(_))
+        Err(QueueEditError::Shape(_))
     ));
 }
 
@@ -98,11 +98,11 @@ fn an_edit_of_another_version_or_with_changes_of_another_is_refused() {
     parse(&edit(QUEUE_EDIT_VERSION, SAVED_VERSION)).unwrap();
     assert_eq!(
         parse(&edit(QUEUE_EDIT_VERSION + 1, SAVED_VERSION)),
-        Err(Invalid::Version)
+        Err(QueueEditError::Version)
     );
     assert_eq!(
         parse(&edit(QUEUE_EDIT_VERSION, SAVED_VERSION + 1)),
-        Err(Invalid::Version)
+        Err(QueueEditError::Version)
     );
 }
 
@@ -126,9 +126,9 @@ fn a_change_of_an_unknown_domain_or_with_a_bad_value_is_refused() {
 
     let control = edit_text(&json!({"remove": [{"domain": "packages", "key": "a\nb"}], "add": []}));
 
-    assert_eq!(parse(&unknown), Err(Invalid::Domain));
-    assert_eq!(parse(&bad_package), Err(Invalid::Change));
-    assert_eq!(parse(&control), Err(Invalid::Key));
+    assert_eq!(parse(&unknown), Err(QueueEditError::Domain));
+    assert_eq!(parse(&bad_package), Err(QueueEditError::Change));
+    assert_eq!(parse(&control), Err(QueueEditError::Key));
 }
 
 #[test]
@@ -139,7 +139,7 @@ fn an_edit_with_too_many_changes_is_refused() {
 
     let text = edit_text(&json!({"remove": removals, "add": []}));
 
-    assert_eq!(parse(&text), Err(Invalid::TooMany));
+    assert_eq!(parse(&text), Err(QueueEditError::TooMany));
 }
 
 #[test]

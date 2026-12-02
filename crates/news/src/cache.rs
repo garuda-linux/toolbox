@@ -8,6 +8,7 @@ use std::fmt;
 use std::path::PathBuf;
 use std::sync::Arc;
 
+use jiff::Timestamp;
 use toolbox_cache::{CacheError, Fetched, Throttled};
 
 use crate::feed::parse;
@@ -54,7 +55,7 @@ impl Cache {
         )
     }
 
-    fn fetch(&self, sent: &Validators, now: i64) -> Result<Fetched<News>, NewsError> {
+    fn fetch(&self, sent: &Validators, now: Timestamp) -> Result<Fetched<News>, NewsError> {
         match self
             .transport
             .get(self.source.feed(), sent)

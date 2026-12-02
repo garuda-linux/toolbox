@@ -4,7 +4,7 @@ use core::sync::atomic::AtomicBool;
 use std::sync::Arc;
 
 use toolbox_plan::{Mirrorlist, SAMPLE_MIRRORS};
-use toolbox_system::mirrors::{MirrorRanking, RankProblem};
+use toolbox_system::mirrors::{MirrorRanking, RankError};
 
 /// Answers the placeholder list at once, for a dry run:
 /// `rate-mirrors` would run for minutes and ask every mirror.
@@ -12,7 +12,7 @@ use toolbox_system::mirrors::{MirrorRanking, RankProblem};
 pub struct SampleMirrors;
 
 impl MirrorRanking for SampleMirrors {
-    fn rank(&self, _cancel: &Arc<AtomicBool>) -> Result<Mirrorlist, RankProblem> {
-        Mirrorlist::new(SAMPLE_MIRRORS).map_err(RankProblem::Invalid)
+    fn rank(&self, _cancel: &Arc<AtomicBool>) -> Result<Mirrorlist, RankError> {
+        Mirrorlist::new(SAMPLE_MIRRORS).map_err(RankError::Invalid)
     }
 }

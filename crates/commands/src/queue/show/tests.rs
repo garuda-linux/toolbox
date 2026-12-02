@@ -1,7 +1,8 @@
 use toolbox_cli::Exit;
 use toolbox_core::domains::{NewGroups, Packages};
 use toolbox_core::testing::Queue as _;
-use toolbox_core::{ChangeSet, Queued, Snapshot, Summary, Toggle};
+use toolbox_core::{ChangeSet, Queued, Snapshot, Summary};
+use toolbox_plan::Toggle;
 use toolbox_services::queue::edit::Removal;
 
 use super::{ChangeRow, listing, pick, rows};

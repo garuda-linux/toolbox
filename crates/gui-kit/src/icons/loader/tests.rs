@@ -59,7 +59,7 @@ fn a_theme_file_renders_off_the_frame_and_comes_back_ready() {
         panic!("the theme file did not render");
     };
 
-    assert_eq!(image.size, [22, 22]);
+    assert_eq!(image.resolution(), [22, 22]);
     assert!(!loader.has_pending());
 }
 

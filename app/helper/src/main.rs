@@ -35,12 +35,15 @@ use toolbox_plan::protocol::{Event, Mode};
 use crate::io::{StdoutSink, note, read_request, read_secrets, refuse, spawn_answer_reader};
 use crate::wiping::WipingReader;
 
+const GROUP_OR_OTHERS_WRITE: rustix::fs::Mode =
+    rustix::fs::Mode::WGRP.union(rustix::fs::Mode::WOTH);
+
 const USAGE: &str = "usage: garuda-toolbox-helper apply | read <kind> | logs <kind> | fetch <path> (the app starts it, not a person)";
 
 fn main() -> ExitCode {
     // pkexec keeps the caller's umask. Files written as root must not
     // become writable by others.
-    rustix::process::umask(rustix::fs::Mode::from_raw_mode(0o022));
+    rustix::process::umask(GROUP_OR_OTHERS_WRITE);
 
     // The sudo fallback starts it in the caller's folder, which the caller
     // may change under a root process. `/` is always there.

@@ -10,12 +10,13 @@ use std::collections::BTreeSet;
 
 use serde::{Deserialize, Serialize};
 use toolbox_plan::{
-    ConfigReload, PlannedAction, TargetList, UnitName, UnitOperation, UserAction, UserConfigEdit,
+    ConfigReload, PlannedAction, TargetList, Toggle, UnitName, UnitOperation, UserAction,
+    UserConfigEdit,
 };
 pub use toolbox_state::parts::UserConfigStates;
 
 use crate::SummaryCode;
-use crate::domain::{Domain, Stage, Staged, Summary, Toggle};
+use crate::domain::{Domain, Stage, Staged, Summary};
 
 /// Whether the edit should be in place, and what must read it again.
 ///

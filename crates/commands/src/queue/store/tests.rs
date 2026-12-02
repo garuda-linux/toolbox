@@ -3,12 +3,13 @@ use std::path::PathBuf;
 use tempfile::TempDir;
 use toolbox_core::domains::Packages;
 use toolbox_core::testing::Queue as _;
-use toolbox_core::{ChangeSet, Snapshot, Toggle};
+use toolbox_core::{ChangeSet, Snapshot};
+use toolbox_plan::Toggle;
 use toolbox_services::queue::applied_elsewhere;
 use toolbox_services::queue::edit::QueueEdit;
 
-use super::{File, Problem, Store as _};
-use crate::out::Settings;
+use super::{File, Store as _, StoreError};
+use crate::out::OutputSettings;
 
 fn firefox() -> ChangeSet {
     let mut changes = ChangeSet::default();
@@ -17,7 +18,7 @@ fn firefox() -> ChangeSet {
 }
 
 fn file(path: PathBuf) -> File {
-    File::new(path, Settings::default())
+    File::new(path, OutputSettings::default())
 }
 
 #[test]
@@ -112,7 +113,7 @@ fn a_folder_that_is_a_file_fails_the_edit_with_its_error() {
         .unwrap_err();
 
     assert!(
-        matches!(&problem, Problem::File { path, error: _ } if *path == folder.path().join("state/changes.json.lock")),
+        matches!(&problem, StoreError::File { path, error: _ } if *path == folder.path().join("state/changes.json.lock")),
         "{problem:?}"
     );
 }

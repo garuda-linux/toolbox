@@ -18,9 +18,9 @@ use rustix::io::Errno;
 use tokio::runtime::Handle;
 use tokio::sync::watch;
 use toolbox_config::write_private;
-use toolbox_core::{ChangeSet, RestoreProblem, SavedChanges, Snapshot, domains};
+use toolbox_core::{ChangeSet, RestoreError, SavedChanges, Snapshot, domains};
 
-use super::NotKept;
+use super::NotKeptError;
 use crate::waking::{self, Wake};
 
 /// How the file came back at start.
@@ -33,7 +33,7 @@ pub enum Restored {
 }
 
 impl Restored {
-    pub const fn of(problems: &[RestoreProblem]) -> Self {
+    pub const fn of(problems: &[RestoreError]) -> Self {
         if problems.is_empty() {
             Self::Whole
         } else {
@@ -62,7 +62,7 @@ pub(super) struct Writer {
     runtime: Handle,
     wake: Wake,
     newest: watch::Sender<Numbered>,
-    failed: Receiver<NotKept>,
+    failed: Receiver<NotKeptError>,
     shared: Arc<Shared>,
     restarted: bool,
     /// The second stop was told. A writer that keeps stopping is not
@@ -100,7 +100,7 @@ impl Writer {
     /// The newest failed write since the last call. A writer that stopped
     /// starts once more and writes what it may have missed. A second stop
     /// is told, once.
-    pub(super) fn failure(&mut self) -> Option<NotKept> {
+    pub(super) fn failure(&mut self) -> Option<NotKeptError> {
         let failed = self.failed.try_iter().last();
         if self.gone || !self.newest.is_closed() {
             return failed;
@@ -134,7 +134,7 @@ impl Writer {
 
     /// Writes `saved` on the calling thread, for the window's close: the
     /// task may not reach the last change before the runtime stops.
-    pub(super) fn flush(&self, saved: &SavedChanges) -> Result<(), NotKept> {
+    pub(super) fn flush(&self, saved: &SavedChanges) -> Result<(), NotKeptError> {
         let number = self.send(saved.clone());
         in_order(&self.shared.written, number, || {
             write(self.path.clone(), saved, &self.shared.aside)
@@ -159,7 +159,7 @@ fn start(
     runtime: &Handle,
     wake: Wake,
     shared: &Arc<Shared>,
-) -> (watch::Sender<Numbered>, Receiver<NotKept>) {
+) -> (watch::Sender<Numbered>, Receiver<NotKeptError>) {
     let (newest, mut latest) = watch::channel(numbered);
     latest.mark_unchanged();
     let (failed, told) = waking::channel(wake);
@@ -215,8 +215,8 @@ fn in_order<E>(
     Ok(())
 }
 
-fn stopped(path: &Path) -> NotKept {
-    NotKept {
+fn stopped(path: &Path) -> NotKeptError {
+    NotKeptError {
         path: path.to_path_buf(),
         error: std::io::Error::other("the queue writer stopped"),
     }
@@ -227,12 +227,12 @@ fn stopped(path: &Path) -> NotKept {
 ///
 /// Each problem gets a line in the log. A missing file is an empty queue
 /// without a problem. A broken one is an empty queue too.
-pub fn read(path: &Path, snapshot: &Snapshot) -> (ChangeSet, Vec<RestoreProblem>) {
+pub fn read(path: &Path, snapshot: &Snapshot) -> (ChangeSet, Vec<RestoreError>) {
     let mut changes = ChangeSet::default();
     let saved = match std::fs::read_to_string(path) {
         Ok(text) => SavedChanges::parse(&text),
         Err(error) if error.kind() == ErrorKind::NotFound => return (changes, Vec::new()),
-        Err(error) => Err(RestoreProblem::NotRead(Arc::new(error))),
+        Err(error) => Err(RestoreError::NotRead(Arc::new(error))),
     };
 
     let problems = match (saved, domains::all()) {
@@ -356,14 +356,14 @@ pub fn aside_path(path: &Path) -> PathBuf {
     name.into()
 }
 
-fn write(path: PathBuf, saved: &SavedChanges, aside: &AtomicBool) -> Result<(), NotKept> {
+fn write(path: PathBuf, saved: &SavedChanges, aside: &AtomicBool) -> Result<(), NotKeptError> {
     // Taken at once, so a second writer never moves the new file aside.
     if aside.swap(false, Ordering::SeqCst)
         && let Err(error) = keep_aside(&path)
     {
         aside.store(true, Ordering::SeqCst);
-        return Err(NotKept { path, error });
+        return Err(NotKeptError { path, error });
     }
 
-    store(&path, saved).map_err(|error| NotKept { path, error })
+    store(&path, saved).map_err(|error| NotKeptError { path, error })
 }

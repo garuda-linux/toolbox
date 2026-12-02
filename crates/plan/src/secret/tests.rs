@@ -1,4 +1,6 @@
-use super::{InvalidPassword, InvalidSecretLine, MAX_PASSWORD_BYTES, Password, parse_secret_line};
+use super::{
+    InvalidPasswordError, InvalidSecretLineError, MAX_PASSWORD_BYTES, Password, parse_secret_line,
+};
 use crate::{StepId, UserName};
 
 const SECRET: &str = "correct horse: battery staple";
@@ -29,10 +31,13 @@ fn a_password_never_prints_itself() {
 
 #[test]
 fn empty_overlong_and_multi_line_passwords_are_refused() {
-    assert_eq!(Password::new(String::new()), Err(InvalidPassword::Empty));
+    assert_eq!(
+        Password::new(String::new()),
+        Err(InvalidPasswordError::Empty)
+    );
     assert_eq!(
         Password::new("x".repeat(MAX_PASSWORD_BYTES + 1)),
-        Err(InvalidPassword::TooLong {
+        Err(InvalidPasswordError::TooLong {
             max: MAX_PASSWORD_BYTES
         })
     );
@@ -41,7 +46,7 @@ fn empty_overlong_and_multi_line_passwords_are_refused() {
     for text in ["a\nroot:b", "a\rb", "a\0b", "tab\there", "\u{85}"] {
         assert_eq!(
             Password::new(text.to_owned()),
-            Err(InvalidPassword::ControlCharacter),
+            Err(InvalidPasswordError::ControlCharacter),
             "{}",
             text.escape_debug()
         );
@@ -97,18 +102,20 @@ fn other_lines_are_no_secret_lines() {
     ] {
         assert_eq!(
             parse_secret_line(line.as_bytes().to_vec()),
-            Err(InvalidSecretLine::Malformed),
+            Err(InvalidSecretLineError::Malformed),
             "{line}"
         );
     }
 
     assert_eq!(
         parse_secret_line(b"secret 1 \n".to_vec()),
-        Err(InvalidSecretLine::Password(InvalidPassword::Empty))
+        Err(InvalidSecretLineError::Password(
+            InvalidPasswordError::Empty
+        ))
     );
     assert_eq!(
         parse_secret_line(vec![b's', 0xff, b'\n']),
-        Err(InvalidSecretLine::Malformed)
+        Err(InvalidSecretLineError::Malformed)
     );
 }
 
@@ -143,7 +150,7 @@ fn hidden_bytes_print_redacted() {
 fn a_broken_rule_of_a_secret_line_is_printed_once_and_is_no_source() {
     use core::error::Error as _;
 
-    let error = InvalidSecretLine::from(InvalidPassword::Empty);
+    let error = InvalidSecretLineError::from(InvalidPasswordError::Empty);
 
     assert_eq!(
         error.to_string(),

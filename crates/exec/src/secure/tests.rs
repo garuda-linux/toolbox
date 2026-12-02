@@ -6,10 +6,11 @@ use std::{fs, io};
 
 use rustix::fs::Mode;
 use rustix::io::Errno;
+use toolbox_fs::Backup;
 use toolbox_plan::MAX_CONFIG_BYTES;
 
 use super::{
-    Attributes, Unreadable, create_dirs, is_regular, open_dir, read_file, read_regular,
+    Attributes, UnreadableError, create_dirs, is_regular, open_dir, read_file, read_regular,
     regular_files, remove_file, replace_system_file,
 };
 
@@ -56,7 +57,7 @@ fn the_old_file_becomes_the_backup() {
     let dir = open_dir(root.path(), Path::new("etc")).unwrap();
     let backed_up = replace_system_file(&dir, "list", b"new", Some("list.bak")).unwrap();
 
-    assert!(backed_up);
+    assert_eq!(backed_up, Backup::Kept);
     assert_eq!(
         fs::read_to_string(root.path().join("etc/list")).unwrap(),
         "new"
@@ -76,7 +77,7 @@ fn a_first_install_has_no_backup() {
     let dir = open_dir(root.path(), Path::new("etc")).unwrap();
     let backed_up = replace_system_file(&dir, "list", b"new", Some("list.bak")).unwrap();
 
-    assert!(!backed_up);
+    assert_eq!(backed_up, Backup::None);
     assert_eq!(names(&root.path().join("etc")), ["list"]);
 }
 
@@ -227,18 +228,24 @@ fn removing_reports_whether_there_was_a_file() {
 #[test]
 fn errnos_become_the_reason_the_content_is_missing() {
     assert!(matches!(
-        Unreadable::from(Errno::NOENT),
-        Unreadable::Missing
+        UnreadableError::from(Errno::NOENT),
+        UnreadableError::Missing
     ));
     assert!(matches!(
-        Unreadable::from(Errno::NXIO),
-        Unreadable::NotRegular
+        UnreadableError::from(Errno::NXIO),
+        UnreadableError::NotRegular
     ));
-    assert!(matches!(Unreadable::from(Errno::LOOP), Unreadable::Link));
-    assert!(matches!(Unreadable::from(Errno::NOTDIR), Unreadable::Link));
     assert!(matches!(
-        Unreadable::from(Errno::PIPE),
-        Unreadable::Failed(_)
+        UnreadableError::from(Errno::LOOP),
+        UnreadableError::Link
+    ));
+    assert!(matches!(
+        UnreadableError::from(Errno::NOTDIR),
+        UnreadableError::Link
+    ));
+    assert!(matches!(
+        UnreadableError::from(Errno::PIPE),
+        UnreadableError::Failed(_)
     ));
 }
 
@@ -269,7 +276,7 @@ fn a_name_that_leaves_its_folder_is_refused() {
         );
         assert!(matches!(
             read_regular(&dir, name, 64),
-            Err(Unreadable::Failed(_))
+            Err(UnreadableError::Failed(_))
         ));
         assert!(!is_regular(&dir, name), "{name}");
         remove_file(&dir, name).unwrap_err();

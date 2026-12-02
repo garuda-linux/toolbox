@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
 #[error("{value} is not between {min} and {max}")]
-pub struct OutOfRange {
+pub struct OutOfRangeError {
     pub value: i64,
     pub min: u32,
     pub max: u32,
@@ -25,13 +25,13 @@ impl<const MIN: u32, const MAX: u32> Bounded<MIN, MAX> {
 
     /// # Errors
     ///
-    /// [`OutOfRange`] when `value` is below `MIN` or above `MAX`.
-    pub fn new(value: i64) -> Result<Self, OutOfRange> {
+    /// [`OutOfRangeError`] when `value` is below `MIN` or above `MAX`.
+    pub fn new(value: i64) -> Result<Self, OutOfRangeError> {
         u32::try_from(value)
             .ok()
             .filter(|number| (MIN..=MAX).contains(number))
             .map(Self)
-            .ok_or(OutOfRange {
+            .ok_or(OutOfRangeError {
                 value,
                 min: MIN,
                 max: MAX,
@@ -51,7 +51,7 @@ impl<const MIN: u32, const MAX: u32> Bounded<MIN, MAX> {
 }
 
 impl<const MIN: u32, const MAX: u32> TryFrom<i64> for Bounded<MIN, MAX> {
-    type Error = OutOfRange;
+    type Error = OutOfRangeError;
 
     fn try_from(value: i64) -> Result<Self, Self::Error> {
         Self::new(value)

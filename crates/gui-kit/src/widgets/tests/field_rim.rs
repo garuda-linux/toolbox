@@ -26,10 +26,7 @@ const KINDS: [fn(&mut Ui); 5] = [
         named(ui, &response);
     },
     |ui| {
-        NumberField::new(&mut 5, 0..=10)
-            .width(72.0)
-            .name(NAME)
-            .show(ui);
+        NumberField::new(NAME, &mut 5, 0..=10).width(72.0).show(ui);
     },
     |ui| {
         let texts = SearchTexts {

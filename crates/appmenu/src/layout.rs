@@ -14,7 +14,7 @@ pub struct Layout<A> {
 }
 
 pub struct Node<A> {
-    pub action: Option<A>,
+    pub kind: Kind<A>,
     pub children: Vec<i32>,
     pub props: Props,
 }
@@ -23,26 +23,15 @@ pub struct Node<A> {
 pub struct Props {
     pub label: Option<String>,
     pub enabled: bool,
-    pub kind: Kind,
     pub toggle: Toggle,
     pub shortcut: Option<Shortcut>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Kind {
-    Item,
+#[derive(Debug, PartialEq, Eq)]
+pub enum Kind<A> {
+    Item(A),
     Separator,
     Submenu,
-}
-
-/// What a client keeps between two layouts: the numbering, the kinds and
-/// which properties exist at all.
-#[derive(PartialEq, Eq)]
-struct Shape<'node> {
-    children: &'node [i32],
-    kind: Kind,
-    toggle: Option<&'static str>,
-    shortcut: bool,
 }
 
 impl<A> Layout<A> {
@@ -81,14 +70,14 @@ impl<A> Layout<A> {
                 .nodes
                 .iter()
                 .zip(&old.nodes)
-                .all(|(new, old)| new.shape() == old.shape())
+                .all(|(new, old)| new.same_shape_as(old))
     }
 
-    pub fn changed<'a>(&'a self, old: &'a Self) -> impl Iterator<Item = (i32, &'a Props)> {
+    pub fn changed<'a>(&'a self, old: &'a Self) -> impl Iterator<Item = (i32, &'a Node<A>)> {
         self.nodes()
             .zip(&old.nodes)
             .filter(|((_, new), old)| new.props != old.props)
-            .map(|((id, new), _)| (id, &new.props))
+            .map(|((id, new), _)| (id, new))
     }
 
     fn push(&mut self, parent: i32, node: Node<A>) -> Result<i32, Error> {
@@ -107,45 +96,44 @@ impl<A> Layout<A> {
 
 impl<A> Node<A> {
     const fn parent(label: Option<String>) -> Self {
-        Self::with(None, Props::new(label, Kind::Submenu))
+        Self::with(Kind::Submenu, Props::new(label))
     }
 
     const fn separator() -> Self {
-        Self::with(None, Props::new(None, Kind::Separator))
+        Self::with(Kind::Separator, Props::new(None))
     }
 
     fn item(item: Item<A>) -> Self {
-        let mut props = Props::new(Some(item.label), Kind::Item);
+        let mut props = Props::new(Some(item.label));
         props.enabled = item.enabled;
         props.toggle = item.toggle;
         props.shortcut = item.shortcut;
-        Self::with(Some(item.action), props)
+        Self::with(Kind::Item(item.action), props)
     }
 
-    const fn with(action: Option<A>, props: Props) -> Self {
+    const fn with(kind: Kind<A>, props: Props) -> Self {
         Self {
-            action,
+            kind,
             children: Vec::new(),
             props,
         }
     }
 
-    fn shape(&self) -> Shape<'_> {
-        Shape {
-            children: &self.children,
-            kind: self.props.kind,
-            toggle: self.props.toggle.kind(),
-            shortcut: self.props.shortcut.is_some(),
-        }
+    /// What a client keeps between two layouts: the numbering, the kinds and
+    /// which properties exist at all.
+    fn same_shape_as(&self, old: &Self) -> bool {
+        self.children == old.children
+            && core::mem::discriminant(&self.kind) == core::mem::discriminant(&old.kind)
+            && self.props.toggle.kind() == old.props.toggle.kind()
+            && self.props.shortcut.is_some() == old.props.shortcut.is_some()
     }
 }
 
 impl Props {
-    const fn new(label: Option<String>, kind: Kind) -> Self {
+    const fn new(label: Option<String>) -> Self {
         Self {
             label,
             enabled: true,
-            kind,
             toggle: Toggle::None,
             shortcut: None,
         }

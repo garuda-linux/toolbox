@@ -1,12 +1,12 @@
 use toolbox_https::Validators;
 
-use super::{FakeClock, Offline, PERIOD, START, Scripted, Server, cache, page, refreshed};
+use super::{FakeClock, OfflineError, PERIOD, START, Scripted, Server, cache, page, refreshed};
 use crate::{CacheError, Kept, Throttled};
 
 fn stored(
     cache: &Throttled<super::Page>,
     server: &Server,
-) -> Result<Kept<super::Page>, CacheError<Offline>> {
+) -> Result<Kept<super::Page>, CacheError<OfflineError>> {
     cache.stored(|sent, now| server.fetch(sent, now))
 }
 
@@ -57,7 +57,7 @@ fn without_a_copy_it_keeps_the_rule() {
 
     assert!(matches!(
         waiting,
-        Err(CacheError::Waiting { next }) if next == START + PERIOD
+        Err(CacheError::Waiting { next }) if next.as_second() == START + PERIOD
     ));
     assert_eq!(server.sent().len(), 1);
 }

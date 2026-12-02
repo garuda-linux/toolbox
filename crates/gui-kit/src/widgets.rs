@@ -103,13 +103,14 @@ pub use loading::{loading_indicator, loading_label};
 pub use menu::{menu_action, menu_button, menu_heading, menu_item, sidebar_menu_button};
 pub use meter::meter;
 pub use modal::{
-    Asked, Confirmation, DialogWidth, ModalOutcome, ModalWrapper, Pending, Question,
-    confirm_buttons, confirm_buttons_when, confirm_buttons_why, question, run_now_buttons,
+    Asked, Confirmation, DialogWidth, Modal, ModalOutcome, Pending, Question, confirm_buttons,
+    confirm_buttons_when, confirm_buttons_why, question, run_now_buttons,
 };
 use nav::mark_selected;
 pub use nav::{
-    EdgeFade, HIGHLIGHT_TOP, ICON as NAV_ICON, NAV_INSET, NavDensity, NavLook, SIDE_INSET,
-    group_label, group_label_height, highlight_rect, nav_divider, nav_divider_height, nav_row,
+    EdgeFade, HIGHLIGHT_TOP, ICON as NAV_ICON, NAV_INSET, NavDensity, NavLook, NavWidth,
+    SIDE_INSET, group_label, group_label_height, highlight_rect, nav_divider, nav_divider_height,
+    nav_row,
 };
 pub use number::{NumberCommit, NumberField, NumberResponse};
 pub use page::{BodyShape, PageParts, cover_page_bottom, page_layout_shaped, start_page_entry};

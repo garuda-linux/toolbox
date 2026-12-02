@@ -3,7 +3,7 @@
 use egui::{Align, Id, Label, Layout, ScrollArea, Ui};
 use toolbox_gui_kit::theme::show_scroll;
 use toolbox_gui_kit::widgets::{
-    ButtonKind, CheckRowTexts, Confirmation, ModalWrapper, Tone, banner, card, card_row,
+    ButtonKind, CheckRowTexts, Confirmation, Modal, Tone, banner, card, card_row,
     check_row_with_line, confirm_buttons, empty_state, loading_label, pill_button, pill_width,
 };
 use toolbox_gui_kit::{UiExt as _, icons};
@@ -93,7 +93,7 @@ fn entry_row(ui: &mut Ui, context: &PageContext<'_>, entry: &SkelRow, resetting:
     if row.inner.clicked() {
         context.commands.send(MaintenanceCommand::Choose {
             entry: entry.entry.clone(),
-            on: toolbox_core::Toggle::from_on(!on),
+            on: toolbox_plan::Toggle::from_on(!on),
         });
     }
 }
@@ -134,7 +134,7 @@ fn ask(ctx: &egui::Context, context: &PageContext<'_>, confirming: &mut bool) {
 
     let close = i18n::text(ctx, "dialog-close");
 
-    let outcome = ModalWrapper::new(Id::unique("toolbox_gui::maintenance::reset"), &title)
+    let outcome = Modal::new(Id::unique("toolbox_gui::maintenance::reset"), &title)
         .title_bar(&close)
         .show(ctx, |ui| {
             ui.add(Label::new(i18n::text(ctx, "maintenance-reset-files")).wrap());

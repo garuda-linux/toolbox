@@ -10,7 +10,7 @@ mod tests;
 pub const MAX_PAGE_NAME_BYTES: usize = 32;
 
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
-pub enum InvalidPageName {
+pub enum InvalidPageNameError {
     #[error("the name is empty")]
     Empty,
     #[error("the name is longer than {max} bytes")]
@@ -23,22 +23,22 @@ pub enum InvalidPageName {
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct PageName(String);
 
-validated_string!(PageName, InvalidPageName);
+validated_string!(PageName, InvalidPageNameError);
 
 impl PageName {
     /// # Errors
     ///
-    /// [`InvalidPageName`] for an empty or overlong text, or one with
+    /// [`InvalidPageNameError`] for an empty or overlong text, or one with
     /// anything but small ASCII letters and hyphens.
-    pub fn new(value: impl Into<String>) -> Result<Self, InvalidPageName> {
+    pub fn new(value: impl Into<String>) -> Result<Self, InvalidPageNameError> {
         let value = value.into();
 
         if value.is_empty() {
-            return Err(InvalidPageName::Empty);
+            return Err(InvalidPageNameError::Empty);
         }
 
         if value.len() > MAX_PAGE_NAME_BYTES {
-            return Err(InvalidPageName::TooLong {
+            return Err(InvalidPageNameError::TooLong {
                 max: MAX_PAGE_NAME_BYTES,
             });
         }
@@ -47,7 +47,7 @@ impl PageName {
             .chars()
             .find(|character| !(character.is_ascii_lowercase() || *character == '-'))
         {
-            return Err(InvalidPageName::InvalidCharacter(character));
+            return Err(InvalidPageNameError::InvalidCharacter(character));
         }
 
         Ok(Self(value))

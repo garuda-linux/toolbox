@@ -1,4 +1,4 @@
-use toolbox_plan::{InvalidFullName, InvalidHomeDirectory, Protection};
+use toolbox_plan::{InvalidFullNameError, InvalidHomeDirectoryError, Protection};
 
 use super::RefusalText;
 use crate::features::boot::edit::EditCode;
@@ -75,8 +75,8 @@ fn a_boot_value_that_breaks_its_rule_names_the_rule() {
 fn a_typed_account_value_takes_the_text_of_its_field() {
     let ids = [
         InputProblem::Name(ReasonCode::TooLong),
-        InputProblem::Home(InvalidHomeDirectory::OutsideRoots),
-        InputProblem::FullName(InvalidFullName::LeadingDash),
+        InputProblem::Home(InvalidHomeDirectoryError::OutsideRoots),
+        InputProblem::FullName(InvalidFullNameError::LeadingDash),
         InputProblem::Refused(users::Refusal::GroupExists),
         InputProblem::UidInvalid,
     ]

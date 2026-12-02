@@ -1,6 +1,6 @@
 use toolbox_plan::{ConfigFileName, EntryId};
 
-use super::{ConfigKey, InvalidConfigKey};
+use super::{ConfigKey, ConfigKeyError};
 
 fn entry(id: &str) -> EntryId {
     EntryId::new(id).unwrap()
@@ -29,14 +29,14 @@ fn a_file_key_reads_as_the_id_and_the_name() {
 fn a_text_that_names_no_entry_or_file_is_no_key() {
     for text in ["", "a b", "/etc"] {
         assert!(
-            matches!(text.parse::<ConfigKey>(), Err(InvalidConfigKey::Entry(_))),
+            matches!(text.parse::<ConfigKey>(), Err(ConfigKeyError::Entry(_))),
             "{text}"
         );
     }
 
     for text in ["modprobe/", "modprobe/a/b", "modprobe/.."] {
         assert!(
-            matches!(text.parse::<ConfigKey>(), Err(InvalidConfigKey::File(_))),
+            matches!(text.parse::<ConfigKey>(), Err(ConfigKeyError::File(_))),
             "{text}"
         );
     }

@@ -2,9 +2,9 @@
 
 use egui::Theme;
 use image::RgbaImage;
-use toolbox_gui::apply::Report;
 use toolbox_plan::StepId;
 use toolbox_plan::protocol::Event;
+use toolbox_services::apply::Report;
 
 use super::named_pane;
 use crate::changes::build_pictures::{built_popover_on, console_review_on};

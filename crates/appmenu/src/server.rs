@@ -12,7 +12,7 @@ use zbus::object_server::{InterfaceRef, SignalEmitter};
 use zbus::{Connection, OwnedVariant, fdo};
 
 use crate::Error;
-use crate::layout::{Layout, Node, ROOT};
+use crate::layout::{Kind, Layout, Node, ROOT};
 use crate::menu::Menu;
 use crate::wire::{self, Item, Properties};
 
@@ -43,7 +43,8 @@ impl<A> fmt::Debug for Exported<A> {
 
 impl<A: Clone + Send + Sync + 'static> Exported<A> {
     /// Serves `menu` at [`PATH`] on `connection`. `clicks` runs on the
-    /// bus's threads.
+    /// bus's threads while zbus holds the menu's lock, so it must not wait
+    /// on [`Self::update`], which takes that lock to write.
     ///
     /// # Errors
     ///
@@ -79,7 +80,7 @@ impl<A: Clone + Send + Sync + 'static> Exported<A> {
             let news = if new.same_shape(&served.layout) {
                 let updated = new
                     .changed(&served.layout)
-                    .map(|(id, props)| Ok((id, wire::properties(props, &[])?)))
+                    .map(|(id, node)| Ok((id, wire::properties(node, &[])?)))
                     .collect::<zbus::Result<Vec<_>>>()?;
 
                 News::Properties(updated)
@@ -171,7 +172,7 @@ impl<A: Clone + Send + Sync + 'static> DbusMenu<A> {
         let mut found = Vec::new();
         for id in asked {
             if let Some(node) = self.layout.node(id) {
-                found.push((id, wire::properties(&node.props, &property_names)?));
+                found.push((id, wire::properties(node, &property_names)?));
             }
         }
 
@@ -183,8 +184,8 @@ impl<A: Clone + Send + Sync + 'static> DbusMenu<A> {
         reason = "zbus hands the arguments of a method over owned"
     )]
     fn get_property(&self, id: i32, name: String) -> fdo::Result<OwnedVariant> {
-        let props = &known(&self.layout, id)?.props;
-        wire::properties(props, core::slice::from_ref(&name))?
+        let node = known(&self.layout, id)?;
+        wire::properties(node, core::slice::from_ref(&name))?
             .remove(&name)
             .ok_or_else(|| fdo::Error::InvalidArgs(format!("item {id} has no property {name}")))
     }
@@ -299,9 +300,10 @@ fn clicked<A>(node: &Node<A>, event_id: &str) -> Option<A>
 where
     A: Clone,
 {
-    if event_id == "clicked" && node.props.enabled {
-        node.action.clone()
-    } else {
-        None
+    match &node.kind {
+        Kind::Item(action) if event_id == wire::CLICKED && node.props.enabled => {
+            Some(action.clone())
+        }
+        Kind::Item(_) | Kind::Separator | Kind::Submenu => None,
     }
 }

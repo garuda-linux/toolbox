@@ -20,7 +20,7 @@ pub struct Offers {
 
 /// The way the window's background is blurred, or why it is not.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Path {
+pub enum Blur {
     /// `ext_background_effect_v1` on the window's surface.
     Extension,
     /// `org_kde_kwin_blur` on the window's surface.
@@ -31,7 +31,7 @@ pub enum Path {
     Opaque,
 }
 
-impl Path {
+impl Blur {
     /// Whether the window's background may be translucent on this path.
     #[must_use = "the answer decides whether the window is translucent"]
     pub const fn translucent(self) -> bool {
@@ -39,7 +39,7 @@ impl Path {
     }
 }
 
-impl fmt::Display for Path {
+impl fmt::Display for Blur {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(match self {
             Self::Extension => "ext-background-effect-v1",
@@ -53,15 +53,15 @@ impl fmt::Display for Path {
 /// The first confirmed path, in the order the protocols are preferred: the
 /// standard one, then KWin's own.
 #[must_use = "the path decides the window background"]
-pub const fn decide(offers: Offers) -> Path {
+pub const fn decide(offers: Offers) -> Blur {
     if offers.extension {
-        Path::Extension
+        Blur::Extension
     } else if offers.kde {
-        Path::KdeBlur
+        Blur::KdeBlur
     } else if offers.x11_kwin {
-        Path::X11Kwin
+        Blur::X11Kwin
     } else {
-        Path::Opaque
+        Blur::Opaque
     }
 }
 

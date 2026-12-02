@@ -6,7 +6,8 @@ mod tests;
 use egui::Color32;
 use toolbox_plan::ini;
 
-use super::{Colors, DesktopTheme, FontSpec};
+use super::{Colors, FontSpec, Theme};
+use crate::fonts::CssWeight;
 
 /// Qt 5 wrote weights on a 0 to 99 scale, Qt 6 writes CSS weights. Each
 /// Qt 5 step maps to the CSS weight it stands for in `QFont::Weight`.
@@ -25,8 +26,8 @@ const QT5_WEIGHTS: [(u16, u16); 9] = [
 /// Unknown and broken lines are skipped. The kdeglobals layers come in
 /// cascade order, so a broken line in a later layer keeps the value an
 /// earlier one named.
-pub fn parse(text: &str) -> DesktopTheme {
-    let mut theme = DesktopTheme::default();
+pub fn parse(text: &str) -> Theme {
+    let mut theme = Theme::default();
     for (group, key, value) in ini::entries(text) {
         match (group, key) {
             ("General", "font") => keep(&mut theme.font, font(value)),
@@ -135,13 +136,13 @@ fn font(value: &str) -> Option<FontSpec> {
     Some(FontSpec {
         family: family.to_owned(),
         points,
-        weight,
+        weight: CssWeight::new(weight),
     })
 }
 
 fn css_weight(qt: u16) -> u16 {
     if qt >= 100 {
-        return qt.min(900);
+        return qt;
     }
 
     QT5_WEIGHTS

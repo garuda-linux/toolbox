@@ -6,8 +6,8 @@ use toolbox_core::domains::{
     CurrentDns, CurrentWifiBackend, Dns, GarudaUpdateConfig, GarudaUpdateFlags, Hblock,
     HblockState, WifiBackends,
 };
-use toolbox_core::{ChangeSet, Single, Snapshot, Toggle};
-use toolbox_plan::{DnsProvider, GarudaUpdateFlag, WifiBackend};
+use toolbox_core::{ChangeSet, Single, Snapshot};
+use toolbox_plan::{DnsProvider, GarudaUpdateFlag, Toggle, WifiBackend};
 
 use super::{onto, rows};
 

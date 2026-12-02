@@ -42,9 +42,9 @@ const SWAP_MARK: &str = "[SWAP]";
 /// Shared so the error stays `Clone`.
 #[derive(Clone, Debug, thiserror::Error)]
 #[error("lsblk printed no device list: {0}")]
-pub struct InvalidListing(Arc<serde_json::Error>);
+pub struct ListingError(Arc<serde_json::Error>);
 
-impl InvalidListing {
+impl ListingError {
     /// What the decoder said, a message of its own that the window words
     /// around.
     pub fn words(&self) -> String {
@@ -54,13 +54,13 @@ impl InvalidListing {
 
 /// A decoder error has no equality of its own, so two count as equal when
 /// they read the same.
-impl PartialEq for InvalidListing {
+impl PartialEq for ListingError {
     fn eq(&self, other: &Self) -> bool {
         self.words() == other.words()
     }
 }
 
-impl Eq for InvalidListing {}
+impl Eq for ListingError {}
 
 #[derive(Deserialize)]
 struct Listing {
@@ -129,10 +129,10 @@ struct Place<'disk> {
 ///
 /// # Errors
 ///
-/// [`InvalidListing`] when the text is no JSON device list.
-pub fn parse_lsblk(json: &str) -> Result<Inventory, InvalidListing> {
+/// [`ListingError`] when the text is no JSON device list.
+pub fn parse_lsblk(json: &str) -> Result<Inventory, ListingError> {
     let listing: Listing =
-        serde_json::from_str(json.trim()).map_err(|error| InvalidListing(Arc::new(error)))?;
+        serde_json::from_str(json.trim()).map_err(|error| ListingError(Arc::new(error)))?;
 
     let mut inventory = Inventory::default();
 

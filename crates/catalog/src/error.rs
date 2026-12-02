@@ -4,8 +4,8 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use toolbox_plan::{
-    InvalidConfigFilePath, InvalidConfigText, InvalidConfigWord, InvalidHomePath, InvalidName,
-    InvalidRgb,
+    InvalidConfigFilePathError, InvalidConfigTextError, InvalidConfigWordError,
+    InvalidHomePathError, InvalidNameError, InvalidRgbError,
 };
 
 use crate::toggles::Check;
@@ -33,7 +33,7 @@ pub enum CatalogError {
     Invalid {
         source_name: String,
         id: String,
-        problem: Problem,
+        problem: RuleError,
     },
 }
 
@@ -111,11 +111,11 @@ impl LoadProblem {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct EntryProblem {
     pub id: String,
-    pub problem: Problem,
+    pub problem: RuleError,
 }
 
 impl EntryProblem {
-    pub fn new(id: impl Into<String>, problem: Problem) -> Self {
+    pub fn new(id: impl Into<String>, problem: RuleError) -> Self {
         Self {
             id: id.into(),
             problem,
@@ -134,7 +134,7 @@ impl EntryProblem {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
-pub enum Problem {
+pub enum RuleError {
     #[error("the id must be lowercase words joined by dashes")]
     BadId,
     #[error("the id is used twice")]
@@ -167,7 +167,7 @@ pub enum Problem {
     #[error("no entries")]
     NoEntries,
     #[error(transparent)]
-    BadName(#[from] InvalidName),
+    BadName(#[from] InvalidNameError),
     #[error("the requires list is empty")]
     EmptyRequirement,
     #[error("requires {0:?}, which is no entry of this catalog")]
@@ -193,11 +193,11 @@ pub enum Problem {
     ParentComponent(String),
     /// A user config path is absolute, climbs out of the home or is empty.
     #[error(transparent)]
-    BadHomePath(#[from] InvalidHomePath),
+    BadHomePath(#[from] InvalidHomePathError),
     /// A root-owned config file is relative, climbs, or lies outside the
     /// folders the helper edits.
     #[error(transparent)]
-    BadConfigPath(#[from] InvalidConfigFilePath),
+    BadConfigPath(#[from] InvalidConfigFilePathError),
     /// A writable root-owned entry is not in `toolbox_plan`'s write table as the
     /// kind it is (file or folder), or a line of the table has no entry.
     #[error(
@@ -216,10 +216,10 @@ pub enum Problem {
     ReadOnlyHome,
     /// An INI group, key or value or a JSON key breaks the rule of words.
     #[error(transparent)]
-    BadConfigWord(#[from] InvalidConfigWord),
+    BadConfigWord(#[from] InvalidConfigWordError),
     /// A `user-file` holds text the helper would refuse to write.
     #[error(transparent)]
-    BadConfigText(#[from] InvalidConfigText),
+    BadConfigText(#[from] InvalidConfigTextError),
     /// A `user-file` without content would write an empty file.
     #[error("empty content")]
     EmptyContent,
@@ -274,7 +274,7 @@ pub enum Problem {
     #[error("the url {0:?} is no plain https link")]
     BadUrl(String),
     #[error(transparent)]
-    BadColour(#[from] InvalidRgb),
+    BadColour(#[from] InvalidRgbError),
     /// A terminal palette is all 16 colours or none.
     #[error("ansi has {0} colours, it needs 16")]
     AnsiCount(usize),

@@ -5,7 +5,7 @@ use egui::accesskit::Role;
 use egui_kittest::SnapshotResults;
 use egui_kittest::kittest::Queryable as _;
 use toolbox_gui::Setup;
-use toolbox_gui::page::PageId;
+use toolbox_services::page::PageId;
 
 use super::{WIDE, page};
 

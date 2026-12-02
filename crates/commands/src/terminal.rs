@@ -26,6 +26,9 @@ use crate::interrupt;
 /// refused.
 const LINE_BYTES: usize = MAX_PASSWORD_BYTES + 1;
 
+/// How often a wait for an answer looks for a signal.
+const POLL: Duration = Duration::from_millis(100);
+
 /// Standard input and output for the question before a change: both must
 /// be a terminal, an answer piped in could not have read the question.
 #[derive(Clone, Copy, Debug)]
@@ -212,7 +215,7 @@ fn answered(input: BorrowedFd<'_>, heard: &dyn Fn() -> Option<Signal>) -> bool {
             return false;
         }
 
-        if typed_ahead(input, Duration::from_millis(100)) != Ahead::Nothing {
+        if typed_ahead(input, POLL) != Ahead::Nothing {
             return true;
         }
     }

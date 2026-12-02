@@ -11,15 +11,16 @@ use toolbox_core::Snapshot;
 use toolbox_core::features::configs::session::{Phase, ProblemCode};
 use toolbox_core::features::configs::{ConfigEntrySpec, Found, Listing, Refusal, viewing};
 use toolbox_exec::ConfigRead;
+use toolbox_plan::protocol::Mode;
 use toolbox_plan::{
     ConfigFilePath, ConfigText, Editor, HomePath, PlannedAction, RootAction, UserAction,
 };
-use toolbox_system::{ConfigFileSource, DryRunEditor, EditFolder, ReadProblem};
+use toolbox_system::{ConfigFileSource, ConfigReadError, DryRunEditor, EditFolder};
 
 use super::{Act, Configs, ConfigsSetup};
 use crate::command::AppCommand;
 use crate::page::PageId;
-use crate::page_service::{Answer, PageService as _};
+use crate::page_service::{Answer, PageService as _, PlanEnd};
 use crate::testing::until;
 
 const CATALOG: &str = r#"
@@ -82,14 +83,14 @@ impl ConfigFileSource for Machine {
         &self,
         path: &ConfigFilePath,
         cancel: &Arc<AtomicBool>,
-    ) -> Result<ConfigRead, ReadProblem> {
+    ) -> Result<ConfigRead, ConfigReadError> {
         if self.hold {
             self.waiting.store(true, Ordering::SeqCst);
             until("the read was never cancelled", || {
                 cancel.load(Ordering::SeqCst)
             });
             self.cancelled.store(true, Ordering::SeqCst);
-            return Err(ReadProblem::Cancelled);
+            return Err(ConfigReadError::Cancelled);
         }
 
         Ok(ConfigRead {
@@ -149,7 +150,7 @@ fn configs_on(machine: Machine) -> (Runtime, Arc<Machine>, tempfile::TempDir, Co
         editing: Arc::new(DryRunEditor),
         visual: None,
         editor: None,
-        dry_run: true,
+        mode: Mode::DryRun,
     };
 
     let configs = Configs::new(Some(setup), egui::Context::default());
@@ -246,7 +247,7 @@ fn an_edit_runs_the_editor_and_writes_after_the_review() {
     assert!(!edited.review);
 
     assert_eq!(configs.plan_started(), []);
-    assert_eq!(configs.plan_finished(true), []);
+    assert_eq!(configs.plan_finished(PlanEnd::Succeeded), []);
 
     let reviewed = settle(&mut configs, |_, taken| taken.review);
     assert_eq!(
@@ -278,7 +279,7 @@ fn a_reviewed_edit_is_unapplied_and_leaving_removes_its_copy() {
     assert!(!configs.unapplied(), "the editor did not run yet");
 
     assert_eq!(configs.plan_started(), []);
-    assert_eq!(configs.plan_finished(true), []);
+    assert_eq!(configs.plan_finished(PlanEnd::Succeeded), []);
     settle(&mut configs, |_, taken| taken.review);
     assert!(configs.unapplied());
     assert_eq!(count(), 1);
@@ -385,7 +386,7 @@ fn a_file_of_the_user_is_edited_as_a_copy_and_written_as_the_user() {
     assert_eq!(configs.edit(&"fish".parse().unwrap()), Ok(None));
     settle(&mut configs, |_, taken| taken.acts.iter().any(is_editor));
     configs.plan_started();
-    configs.plan_finished(true);
+    configs.plan_finished(PlanEnd::Succeeded);
     settle(&mut configs, |_, taken| taken.review);
 
     let write = configs.apply().unwrap();

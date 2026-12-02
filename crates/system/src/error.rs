@@ -13,9 +13,9 @@ use std::path::PathBuf;
 use std::process::ExitStatus;
 use std::sync::Arc;
 
-use toolbox_plan::{InvalidName, NameKind, PackageName, Reason};
-use toolbox_state::aur::order::InvalidOrder;
-use toolbox_state::bootrepair::InvalidListing;
+use toolbox_plan::{InvalidNameError, NameKind, PackageName, Reason};
+use toolbox_state::aur::order::OrderError;
+use toolbox_state::bootrepair::ListingError;
 
 /// A [`ProbeError::Failed`] reads `probe failed: ` and its
 /// [`ProbeError::reason`].
@@ -25,12 +25,12 @@ pub enum ProbeError {
     /// pacman on a distribution without it. The app shows the part as not
     /// available instead of as an error.
     Unavailable,
-    Failed(Failure),
+    Failed(SourceError),
 }
 
 /// Why a source that exists gave no answer.
 #[derive(Clone, Debug, thiserror::Error)]
-pub enum Failure {
+pub enum SourceError {
     /// The program ended with an error.
     #[error("{command_line} {status}: {stderr}")]
     Command {
@@ -54,7 +54,7 @@ pub enum Failure {
         error: Arc<serde_json::Error>,
     },
     #[error("{what}: {error}")]
-    Invalid { what: Subject, error: InvalidValue },
+    Invalid { what: Subject, error: ValueError },
     #[error("{what}: {error}")]
     Alpm { what: Subject, error: alpm::Error },
     #[error("{what}: {error}")]
@@ -66,7 +66,7 @@ pub enum Failure {
     NotUtf8 { what: Subject, raw: OsString },
     /// A source that exists names nothing where it should.
     #[error("{0}")]
-    Missing(MissingFact),
+    Missing(MissingFactError),
     #[error("{} is no file", path.display())]
     NotAFile { path: PathBuf },
     /// libalpm takes C strings, which end at a NUL.
@@ -115,7 +115,7 @@ pub enum Stop {
 
 /// What a source that exists lacks. Each reads as a whole sentence.
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
-pub enum MissingFact {
+pub enum MissingFactError {
     /// The effective user id is not in the process status file.
     #[error("{} names no user id", path.display())]
     UserId { path: PathBuf },
@@ -132,16 +132,16 @@ pub enum MissingFact {
 
 /// A value the source printed that the workspace's parsers refuse.
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
-pub enum InvalidValue {
+pub enum ValueError {
     #[error(transparent)]
-    Name(#[from] InvalidName),
+    Name(#[from] InvalidNameError),
     #[error(transparent)]
-    Listing(#[from] InvalidListing),
+    Listing(#[from] ListingError),
     #[error(transparent)]
-    Order(#[from] InvalidOrder),
+    Order(#[from] OrderError),
 }
 
-/// The parts of an [`InvalidValue`]'s sentence, for the window to word.
+/// The parts of an [`ValueError`]'s sentence, for the window to word.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum InvalidCause {
     /// A name the workspace's rules refuse.
@@ -156,14 +156,14 @@ pub enum InvalidCause {
     OrderLine { line: String },
 }
 
-impl InvalidValue {
+impl ValueError {
     pub fn cause(&self) -> InvalidCause {
         match self {
-            Self::Name(name) | Self::Order(InvalidOrder::Name(name)) => name_cause(name),
+            Self::Name(name) | Self::Order(OrderError::Name(name)) => name_cause(name),
             Self::Listing(listing) => InvalidCause::Listing {
                 words: listing.words(),
             },
-            Self::Order(InvalidOrder::Line(line)) => InvalidCause::OrderLine {
+            Self::Order(OrderError::Line(line)) => InvalidCause::OrderLine {
                 line: line.as_str().to_owned(),
             },
         }
@@ -186,15 +186,15 @@ impl ProbeError {
     /// A failed read of `what`, for fakes that stand in for a source.
     #[cfg(any(test, feature = "testing"))]
     pub fn fake(what: impl Into<String>) -> Self {
-        Self::Failed(Failure::Io {
+        Self::Failed(SourceError::Io {
             what: Subject::Data(what.into()),
             error: Arc::new(io::Error::other("fake source")),
         })
     }
 }
 
-impl From<Failure> for ProbeError {
-    fn from(failure: Failure) -> Self {
+impl From<SourceError> for ProbeError {
+    fn from(failure: SourceError) -> Self {
         Self::Failed(failure)
     }
 }
@@ -251,7 +251,7 @@ impl Eq for ProbeError {}
 
 /// An I/O or JSON error has no equality of its own, so two failures count
 /// as equal when they are of one kind and read the same.
-impl PartialEq for Failure {
+impl PartialEq for SourceError {
     fn eq(&self, other: &Self) -> bool {
         let kinds = match (self, other) {
             (
@@ -268,7 +268,7 @@ impl PartialEq for Failure {
     }
 }
 
-impl Eq for Failure {}
+impl Eq for SourceError {}
 
 /// Sorts an I/O error into the two kinds a caller tells apart.
 pub fn from_io<W>(what: W, error: io::Error) -> ProbeError
@@ -278,14 +278,14 @@ where
     if error.kind() == io::ErrorKind::NotFound {
         ProbeError::Unavailable
     } else {
-        ProbeError::Failed(Failure::Io {
+        ProbeError::Failed(SourceError::Io {
             what: Subject::Data(what.to_string()),
             error: Arc::new(error),
         })
     }
 }
 
-fn name_cause(name: &InvalidName) -> InvalidCause {
+fn name_cause(name: &InvalidNameError) -> InvalidCause {
     InvalidCause::Name {
         kind: name.kind(),
         value: name.shown_value(),

@@ -47,7 +47,7 @@ const MAX_SHOWN: usize = 4;
 const OPACITY: f32 = 0.9;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum ToastKind {
+pub enum Kind {
     /// Read as a status message.
     Info,
     /// Read at once as an alert, for a failure.
@@ -57,23 +57,26 @@ pub enum ToastKind {
 #[derive(Clone, Debug, PartialEq)]
 struct Toast {
     id: u64,
-    kind: ToastKind,
+    kind: Kind,
     text: String,
-    /// How long it shows, the pauses not counted.
-    time: Duration,
     /// The `input.time` it leaves at, set on its first drawn frame so a
     /// note raised after an idle window does not lose that window.
     deadline: Option<f64>,
     /// The `input.time` of the first frame that saw the pointer on it or
     /// the window away, while that lasts.
     paused: Option<f64>,
-    run_out: bool,
-    closed: bool,
+    leave: Option<Leave>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Leave {
+    Closed,
+    RunOut,
 }
 
 impl Toast {
     const fn leaving(&self) -> bool {
-        self.closed || self.run_out
+        self.leave.is_some()
     }
 }
 
@@ -85,28 +88,26 @@ pub struct Toasts {
 
 /// What the notes are called for screen readers: the Alert role's name.
 #[derive(Clone, Copy, Debug)]
-pub struct ToastTexts<'a> {
+pub struct Texts<'a> {
     pub name: &'a str,
 }
 
 impl Toasts {
-    pub fn add(&mut self, kind: ToastKind, text: impl Into<String>) {
+    pub fn add(&mut self, kind: Kind, text: impl Into<String>) {
         let open = self.shown.iter().filter(|toast| !toast.leaving()).count();
         if open >= MAX_SHOWN
             && let Some(oldest) = self.shown.iter_mut().find(|toast| !toast.leaving())
         {
-            oldest.closed = true;
+            oldest.leave = Some(Leave::Closed);
         }
 
         self.shown.push(Toast {
             id: self.next,
             kind,
             text: text.into(),
-            time: TIME,
             deadline: None,
             paused: None,
-            run_out: false,
-            closed: false,
+            leave: None,
         });
         self.next += 1;
     }
@@ -124,8 +125,8 @@ impl Toasts {
     /// Draws the notes stacked up from the bottom centre of `page`, the
     /// oldest at the bottom, and counts down the notes not under the pointer.
     /// Asks for a frame only while one counts down.
-    pub fn show(&mut self, ctx: &Context, page: Rect, texts: ToastTexts<'_>) {
-        let raised: Vec<(ToastKind, String)> =
+    pub fn show(&mut self, ctx: &Context, page: Rect, texts: Texts<'_>) {
+        let raised: Vec<(Kind, String)> =
             ctx.data_mut(|data| data.remove_temp(inbox_id()).unwrap_or_default());
 
         for (kind, text) in raised {
@@ -171,8 +172,8 @@ impl Toasts {
                 .interactable(!leaving)
                 .movable(false)
                 .role(match toast.kind {
-                    ToastKind::Info => Role::Status,
-                    ToastKind::Error => Role::Alert,
+                    Kind::Info => Role::Status,
+                    Kind::Error => Role::Alert,
                 })
                 .accessible_name(format!("{}: {}", texts.name, toast.text))
                 .show(ctx, |ui| {
@@ -181,7 +182,7 @@ impl Toasts {
                 });
 
             if area.inner {
-                toast.closed = true;
+                toast.leave = Some(Leave::Closed);
                 if motion::duration(ctx, TIMING.exit) > 0.0 {
                     // The next frame starts it leaving.
                     ctx.request_repaint();
@@ -218,7 +219,7 @@ fn count_down(ctx: &Context, toast: &mut Toast, id: Id, now: f64) -> Option<Dura
         return None;
     }
 
-    let mut deadline = *toast.deadline.get_or_insert(now + toast.time.as_secs_f64());
+    let mut deadline = *toast.deadline.get_or_insert(now + TIME.as_secs_f64());
 
     if hovered || away {
         if toast.paused.is_none() {
@@ -237,7 +238,10 @@ fn count_down(ctx: &Context, toast: &mut Toast, id: Id, now: f64) -> Option<Dura
         .ok()
         .filter(|left| !left.is_zero());
 
-    toast.run_out = wait.is_none();
+    if wait.is_none() {
+        toast.leave = Some(Leave::RunOut);
+    }
+
     wait
 }
 
@@ -278,10 +282,10 @@ pub(crate) fn paint_popup_shadow(
 
 /// Raises a note from a widget, which [`Toasts::show`] takes in on its
 /// next call.
-pub fn raise(ctx: &Context, kind: ToastKind, text: impl Into<String>) {
+pub fn raise(ctx: &Context, kind: Kind, text: impl Into<String>) {
     let text = text.into();
     ctx.data_mut(|data| {
-        data.get_temp_mut_or_default::<Vec<(ToastKind, String)>>(inbox_id())
+        data.get_temp_mut_or_default::<Vec<(Kind, String)>>(inbox_id())
             .push((kind, text));
     });
 }

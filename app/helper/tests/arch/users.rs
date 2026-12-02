@@ -10,8 +10,8 @@ use std::process::Command;
 
 use toolbox_plan::protocol::{Mode, Outcome, decode};
 use toolbox_plan::{
-    FullName, GroupName, HomeFolder, NewHome, NewUser, NewUserParts, Password, RootAction,
-    ShadowLocks, ShellPath, StepId, UserName,
+    AccountKind, FullName, GroupName, HomeFolder, NewHome, NewUser, NewUserParts, Password,
+    RootAction, ShadowLocks, ShellPath, StepId, UserName,
 };
 
 use super::common::{Run, TestResult, helper, outcomes, request};
@@ -80,7 +80,7 @@ pub fn new_user(name: &str, groups: &[&str]) -> Result<RootAction, Box<dyn Error
                 .collect::<Result<BTreeSet<_>, _>>()?,
             home: NewHome::Standard,
             uid: None,
-            system: false,
+            kind: AccountKind::Person,
         })?,
     })
 }

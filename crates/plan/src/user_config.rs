@@ -13,7 +13,7 @@ mod tests;
 use std::fmt;
 use std::sync::Arc;
 
-pub use path::{ConfigWord, HomePath, InvalidConfigWord, InvalidHomePath};
+pub use path::{ConfigWord, HomePath, InvalidConfigWordError, InvalidHomePathError};
 pub use reload::ConfigReload;
 use serde::{Deserialize, Serialize};
 
@@ -57,12 +57,14 @@ pub enum EditError {
 
 impl PartialEq for EditError {
     fn eq(&self, other: &Self) -> bool {
-        matches!(
-            (self, other),
+        match (self, other) {
             (Self::NotText, Self::NotText)
-                | (Self::InvalidJson(_), Self::InvalidJson(_))
-                | (Self::NotJsonObject, Self::NotJsonObject)
-        )
+            | (Self::InvalidJson(_), Self::InvalidJson(_))
+            | (Self::NotJsonObject, Self::NotJsonObject) => true,
+            // Every kind is named, so a new one cannot compare unequal to
+            // itself unnoticed.
+            (Self::NotText | Self::InvalidJson(_) | Self::NotJsonObject, _) => false,
+        }
     }
 }
 

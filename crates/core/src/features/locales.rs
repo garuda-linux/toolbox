@@ -7,7 +7,7 @@ use core::iter;
 use std::collections::BTreeSet;
 
 pub use packs::{LanguagePack, PackOrder, PackRow, language_packs, pack_order, pack_pick};
-use toolbox_plan::{LocaleEntry, LocaleName, is_builtin_locale};
+use toolbox_plan::{LocaleEntry, LocaleName, Toggle, is_builtin_locale};
 pub use toolbox_state::locales::{
     LanguageName, LocaleNames, SupportedLocales, parse_identification, parse_supported, source_name,
 };
@@ -15,7 +15,7 @@ pub use toolbox_state::locales::{
 use crate::domains::{CurrentSystemLocale, EnabledLocales, Locales, SystemLocales};
 use crate::features::drop_refused;
 use crate::features::search::{Needle, Searchable};
-use crate::{ChangeSet, Single, Snapshot, Toggle};
+use crate::{ChangeSet, Single, Snapshot};
 
 const UTF8: &str = "UTF-8";
 

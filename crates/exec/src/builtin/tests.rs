@@ -4,6 +4,7 @@ use std::fs;
 use std::os::unix::fs::symlink;
 use std::path::Path;
 
+use toolbox_fs::Backup;
 use toolbox_plan::procedure::Builtin;
 use toolbox_plan::protocol::{Event, Outcome};
 use toolbox_plan::{GarudaUpdateFlag, Mirrorlist, ShellPath, StepId};
@@ -110,7 +111,7 @@ fn the_mirrorlist_replaces_the_old_one_and_keeps_it() {
 
     let kept = install_mirrorlist(root.path(), &mirrorlist()).unwrap();
 
-    assert!(kept);
+    assert_eq!(kept, Backup::Kept);
     assert_eq!(
         fs::read_to_string(dir.join("chaotic-mirrorlist")).unwrap(),
         mirrorlist().as_str()
@@ -129,7 +130,7 @@ fn the_first_mirrorlist_needs_no_backup() {
 
     let kept = install_mirrorlist(root.path(), &mirrorlist()).unwrap();
 
-    assert!(!kept);
+    assert_eq!(kept, Backup::None);
     assert!(!dir.join("chaotic-mirrorlist.bak").exists());
 }
 

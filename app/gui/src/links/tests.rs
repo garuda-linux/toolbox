@@ -7,7 +7,7 @@ use std::time::Instant;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable as _;
 use parking_lot::Mutex;
-use toolbox_gui_kit::toasts::{ToastTexts, Toasts};
+use toolbox_gui_kit::toasts::{self, Toasts};
 
 use super::{Opener, install, logged_errors, open, open_file};
 use crate::testing::PATIENCE;
@@ -45,7 +45,7 @@ fn window(works: bool, url: &'static str) -> (Harness<'static, Toasts>, Arc<Atom
 
     let harness = toolbox_gui_kit::testing::harness(600.0, 300.0).build_ui_state(
         |ui, toasts: &mut Toasts| {
-            let texts = ToastTexts {
+            let texts = toasts::Texts {
                 name: "Notification",
             };
 

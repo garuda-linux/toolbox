@@ -1,11 +1,11 @@
 #[cfg(test)]
 mod tests;
 
-use toolbox_plan::UnitScope;
+use toolbox_plan::{Toggle, UnitScope};
 
 use super::{FileState, Filter, UnitInfo, UnitOrder, pick};
+use crate::ChangeSet;
 use crate::domains::{SystemUnitMasks, SystemUnits, UserUnitMasks, UserUnits};
-use crate::{ChangeSet, Toggle};
 
 #[derive(Debug)]
 pub struct Row<'units> {

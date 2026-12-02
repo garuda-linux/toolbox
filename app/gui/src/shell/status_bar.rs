@@ -26,8 +26,7 @@ use crate::{i18n, probe_texts};
 /// The room comes first, so the page's panels fit above it, and the bar
 /// draws last, so the keyboard meets it after the page.
 pub fn show(ui: &mut Ui, reading: &Reading, mode: Mode) -> Option<Rect> {
-    let dry_run = mode.is_dry_run();
-    if !bar_shows(reading, dry_run) {
+    if !bar_shows(reading, mode) {
         return None;
     }
 
@@ -146,14 +145,14 @@ fn part(ui: &mut Ui, said: &mut bool) {
 }
 
 /// The bar shows for a dry run or a part that could not be read.
-fn bar_shows(reading: &Reading, dry_run: bool) -> bool {
-    dry_run || !failed(reading).is_empty()
+fn bar_shows(reading: &Reading, mode: Mode) -> bool {
+    mode.is_dry_run() || !failed(reading).is_empty()
 }
 
 /// A read in progress the bar does not show, as it is away. The sidebar
 /// shows it then.
 pub(super) fn reads_apart(reading: &Reading, mode: Mode) -> bool {
-    reading.is_loading() && !bar_shows(reading, mode.is_dry_run())
+    reading.is_loading() && !bar_shows(reading, mode)
 }
 
 /// A line with a spinner over the bottom left of `page`, which moves

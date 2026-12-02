@@ -16,11 +16,11 @@ mod writable;
 pub use answer::{FetchAnswer, FetchRefusal};
 pub use home::{HOME_CONFIG_BACKUPS, HomeWrite};
 pub use location::ConfigEntryLocation;
-pub use name::{ConfigFileName, InvalidConfigFileName};
-pub use path::{CONFIG_ROOTS, ConfigFilePath, InvalidConfigFilePath};
+pub use name::{ConfigFileName, InvalidConfigFileNameError};
+pub use path::{CONFIG_ROOTS, ConfigFilePath, InvalidConfigFilePathError};
 pub use text::{
-    ConfigText, ConfigWrite, Fingerprint, InvalidConfigText, MAX_CONFIG_BYTES, NotWritable,
-    WritableConfigPath,
+    ConfigText, ConfigWrite, Fingerprint, InvalidConfigTextError, MAX_CONFIG_BYTES,
+    NotWritableError, WritableConfigPath,
 };
 pub use writable::{WRITABLE_CONFIG_FILES, WRITABLE_CONFIG_FOLDERS};
 

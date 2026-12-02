@@ -1,12 +1,12 @@
 //! What App does for the page services, which know nothing of it.
 
 use toolbox_core::features::boot::edit::Edit;
-use toolbox_gui_kit::toasts::ToastKind;
+use toolbox_gui_kit::toasts;
 
 use super::App;
 use crate::apply::PlanId;
 use crate::command::AppCommand;
-use crate::page_service::{Answer, Handled, Owner, PageService};
+use crate::page_service::{Answer, Handled, Owner, PageService, PlanEnd};
 use crate::{i18n, page_ui};
 
 impl App {
@@ -27,7 +27,7 @@ impl App {
             Answer::Copy { text, toast } => {
                 if self.prefs.setup.settings.diagnostics.copy_to_clipboard {
                     ctx.copy_text(text);
-                    self.toasts.add(ToastKind::Info, i18n::text(ctx, toast));
+                    self.toasts.add(toasts::Kind::Info, i18n::text(ctx, toast));
                 }
             }
             Answer::OfferBootRepair(offered) => page_ui::offer_boot_repair(ctx, offered),
@@ -56,13 +56,18 @@ impl App {
         let mut taken = false;
         let mut asked = Vec::new();
         for service in self.services.all_mut() {
-            let handled = service.receive(command, self.queue.changes(), &snapshot);
-            if let Some(edit) = handled.edit {
+            let Handled::Taken { edit, answers } =
+                service.receive(command, self.queue.changes(), &snapshot)
+            else {
+                continue;
+            };
+
+            if let Some(edit) = edit {
                 self.queue.take_click(edit);
             }
 
-            taken |= handled.taken;
-            asked.extend(handled.answers);
+            taken = true;
+            asked.extend(answers);
         }
 
         (taken, asked)
@@ -70,11 +75,15 @@ impl App {
 
     /// Takes what a service made of a click App ran for it.
     pub(super) fn take_handled(&mut self, ctx: &egui::Context, handled: Handled) {
-        if let Some(edit) = handled.edit {
+        let Handled::Taken { edit, answers } = handled else {
+            return;
+        };
+
+        if let Some(edit) = edit {
             self.queue.take_click(edit);
         }
 
-        self.run_asked(ctx, handled.answers);
+        self.run_asked(ctx, answers);
     }
 
     /// Every service's results since the last frame, and what it asks for.
@@ -114,8 +123,8 @@ impl App {
         self.ask_owner(ctx, owner, |service| service.plan_refused());
     }
 
-    pub(super) fn services_plan_finished(&mut self, ctx: &egui::Context, succeeded: bool) {
-        self.ask_services(ctx, |service| service.plan_finished(succeeded));
+    pub(super) fn services_plan_finished(&mut self, ctx: &egui::Context, end: PlanEnd) {
+        self.ask_services(ctx, |service| service.plan_finished(end));
     }
 
     fn ask_services(

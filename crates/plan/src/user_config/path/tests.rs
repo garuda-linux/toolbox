@@ -1,11 +1,11 @@
-use super::{ConfigWord, HomePath, InvalidConfigWord, InvalidHomePath, MAX_WORD_BYTES};
-use crate::InvalidPathShape;
+use super::{ConfigWord, HomePath, InvalidConfigWordError, InvalidHomePathError, MAX_WORD_BYTES};
+use crate::InvalidPathShapeError;
 
 #[test]
 fn an_overlong_word_is_refused_with_its_limit() {
     assert_eq!(
         ConfigWord::new("x".repeat(MAX_WORD_BYTES + 1)).unwrap_err(),
-        InvalidConfigWord::TooLong {
+        InvalidConfigWordError::TooLong {
             max: MAX_WORD_BYTES,
         }
     );
@@ -15,15 +15,15 @@ fn an_overlong_word_is_refused_with_its_limit() {
 fn a_home_path_refuses_zero_width_and_bidi_characters_by_name() {
     assert_eq!(
         HomePath::new(".config/a\u{200b}b"),
-        Err(InvalidHomePath::Shape(InvalidPathShape::InvalidCharacter(
-            '\u{200b}'
-        )))
+        Err(InvalidHomePathError::Shape(
+            InvalidPathShapeError::InvalidCharacter('\u{200b}')
+        ))
     );
     assert_eq!(
         HomePath::new(".config/a\u{202e}b"),
-        Err(InvalidHomePath::Shape(InvalidPathShape::InvalidCharacter(
-            '\u{202e}'
-        )))
+        Err(InvalidHomePathError::Shape(
+            InvalidPathShapeError::InvalidCharacter('\u{202e}')
+        ))
     );
 }
 
@@ -31,9 +31,9 @@ fn a_home_path_refuses_zero_width_and_bidi_characters_by_name() {
 fn a_home_path_refuses_a_nul_byte_by_name() {
     assert_eq!(
         HomePath::new("a\0b"),
-        Err(InvalidHomePath::Shape(InvalidPathShape::InvalidCharacter(
-            '\0'
-        )))
+        Err(InvalidHomePathError::Shape(
+            InvalidPathShapeError::InvalidCharacter('\0')
+        ))
     );
 }
 

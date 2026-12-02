@@ -156,6 +156,11 @@ impl From<FetchRefusal> for ProblemCode {
 }
 
 impl Problem {
+    /// A problem without the system's own words.
+    pub fn of(code: ProblemCode) -> Self {
+        Self::new(code, "")
+    }
+
     pub fn new(code: ProblemCode, words: impl AsRef<str>) -> Self {
         Self {
             code,

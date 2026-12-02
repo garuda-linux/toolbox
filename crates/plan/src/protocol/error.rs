@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use super::DecodeError;
 use crate::shown::Shown;
-use crate::{InvalidPassword, PackageName, StepId};
+use crate::{InvalidPasswordError, PackageName, StepId};
 
 /// Room for a decoder's message about one field, not for the request.
 const MALFORMED_CHARACTERS: usize = 160;
@@ -44,7 +44,10 @@ pub enum RequestError {
     #[error("the secret for step {0} is missing or misplaced")]
     MissingSecret(StepId),
     #[error("the secret for step {step} is refused: {why}")]
-    InvalidSecret { step: StepId, why: InvalidPassword },
+    InvalidSecret {
+        step: StepId,
+        why: InvalidPasswordError,
+    },
     /// The app refuses this first. A request that still names one did not
     /// come through the app's guards.
     #[error("step {step} removes the protected package {package}")]
@@ -85,7 +88,30 @@ impl PartialEq for RequestError {
                     package: other_package,
                 },
             ) => (step, package) == (other_step, other_package),
-            _ => false,
+            // Every kind is named, so a new one cannot compare unequal to
+            // itself unnoticed.
+            (
+                Self::Decode(_)
+                | Self::Read(_)
+                | Self::Empty
+                | Self::NoSteps
+                | Self::VersionMismatch {
+                    expected: _,
+                    got: _,
+                }
+                | Self::TooManySteps { max: _ }
+                | Self::DuplicateStep(_)
+                | Self::UnknownGate(_)
+                | Self::GateOnFirstStep(_)
+                | Self::DuplicateGate(_)
+                | Self::MissingSecret(_)
+                | Self::InvalidSecret { step: _, why: _ }
+                | Self::Protected {
+                    step: _,
+                    package: _,
+                },
+                _,
+            ) => false,
         }
     }
 }

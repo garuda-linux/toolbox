@@ -259,6 +259,21 @@ fn a_mount_left_by_an_earlier_repair_stops_the_next_one() {
     );
 }
 
+/// Edit: the captured `/dev` mount added again beside the repair's
+/// folder, at a name that only starts like it.
+#[test]
+fn a_mount_beside_the_repairs_folder_is_no_leftover() {
+    let mut machine = Machine::bare_metal();
+
+    machine.mount_as("/dev", "devtmpfs", "/run/garuda-toolbox/boot-repair/rootfs");
+
+    check(
+        &machine.system(),
+        &repair(open("/dev/nvme1n1p2"), REGENERATE),
+    )
+    .unwrap();
+}
+
 /// Edit: the captured `/boot` mount added again from a partition the
 /// machine has no node for.
 #[test]

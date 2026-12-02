@@ -288,7 +288,7 @@ fn every_tinted_glyph_renders_in_its_ink_alone() {
 
         // Edge pixels of little alpha lose their colour to rounding.
         let stray = image
-            .pixels
+            .pixels()
             .iter()
             .map(Color32::to_srgba_unmultiplied)
             .find(|[red, green, blue, alpha]| {

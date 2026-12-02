@@ -69,28 +69,19 @@ impl Flag {
         list.iter().any(|own| self.matches(own.as_str()))
     }
 
-    pub fn stripped(self, list: &KernelParameters) -> KernelParameters {
-        let mut stripped = list.clone();
-
-        for spelling in self.spellings() {
-            stripped = stripped.without(spelling);
-        }
-
-        stripped
+    pub fn stripped(self, list: KernelParameters) -> KernelParameters {
+        self.spellings()
+            .iter()
+            .fold(list, |list, spelling| list.without(spelling))
     }
 
     /// The command line with the secondary spellings taken out, so
     /// switching on unifies on the canonical one without moving it.
-    pub fn unified(self, list: &KernelParameters) -> KernelParameters {
-        let mut unified = list.clone();
-
-        for spelling in self.spellings() {
-            if *spelling != self.parameter() {
-                unified = unified.without(spelling);
-            }
-        }
-
-        unified
+    pub fn unified(self, list: KernelParameters) -> KernelParameters {
+        self.spellings()
+            .iter()
+            .filter(|spelling| **spelling != self.parameter())
+            .fold(list, |list, spelling| list.without(spelling))
     }
 }
 

@@ -24,7 +24,7 @@ fn command_look(command: UiCommand) -> (Section, Look) {
     let glyph = match command {
         UiCommand::Navigate(page) => return (Section::Pages, page_look(page)),
         UiCommand::Help => return (Section::Commands, page_look(PageId::Guide)),
-        UiCommand::Apply => icons::SYSTEM_SOFTWARE_INSTALL,
+        UiCommand::Apply => icons::colour::SYSTEM_SOFTWARE_INSTALL,
         UiCommand::ToggleSidebar => icons::SIDEBAR_COLLAPSE_LEFT,
         UiCommand::ToggleConsole => icons::UTILITIES_TERMINAL,
         UiCommand::OpenPalette | UiCommand::FocusSearch => icons::SYSTEM_SEARCH,

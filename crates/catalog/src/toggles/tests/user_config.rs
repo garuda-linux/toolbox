@@ -1,11 +1,11 @@
 use toolbox_plan::{
-    ConfigReload, ConfigWord, HomePath, InvalidConfigWord, InvalidHomePath, InvalidPathShape,
-    UnitName, UserConfigEdit,
+    ConfigReload, ConfigWord, HomePath, InvalidConfigWordError, InvalidHomePathError,
+    InvalidPathShapeError, UnitName, UserConfigEdit,
 };
 
 use super::{SECTION, problem_of};
 use crate::toggles::{Check, SETTINGS, ToggleCatalog, ToggleEntry};
-use crate::{CatalogError, Problem};
+use crate::{CatalogError, RuleError};
 
 const INI: &str = "{ user-ini = { path = \".config/kwinrc\", group = \"Windows\", key = \"BorderlessMaximizedWindows\", on = \"true\", off = \"false\" } }";
 
@@ -106,39 +106,39 @@ fn bad_user_configs_name_file_and_entry() {
                 "{ user-json = { path = \"../.ssh/config\", key = \"x\" } }",
                 "",
             ),
-            Problem::BadHomePath(InvalidHomePath::Shape(InvalidPathShape::InvalidComponent(
-                "../.ssh/config".to_owned(),
-            ))),
+            RuleError::BadHomePath(InvalidHomePathError::Shape(
+                InvalidPathShapeError::InvalidComponent("../.ssh/config".to_owned()),
+            )),
         ),
         (
             with_check(
                 "{ user-json = { path = \"/etc/passwd\", key = \"x\" } }",
                 "",
             ),
-            Problem::BadHomePath(InvalidHomePath::Absolute("/etc/passwd".to_owned())),
+            RuleError::BadHomePath(InvalidHomePathError::Absolute("/etc/passwd".to_owned())),
         ),
         (
             with_check(&INI.replace("\"Windows\"", "\"Win]dows\""), ""),
-            Problem::BadConfigWord(InvalidConfigWord::InvalidCharacter(']')),
+            RuleError::BadConfigWord(InvalidConfigWordError::InvalidCharacter(']')),
         ),
         (
             with_check(
                 "{ user-file = { path = \".config/a\", content = \" \" } }",
                 "",
             ),
-            Problem::EmptyContent,
+            RuleError::EmptyContent,
         ),
         (
             with_check(
                 "{ package = \"a\" }",
                 "restart-user-units = [\"pipewire.service\"]\n",
             ),
-            Problem::RestartWithoutUserConfig,
+            RuleError::RestartWithoutUserConfig,
         ),
-        (with_check(INI, "desktop = []\n"), Problem::EmptyDesktop),
+        (with_check(INI, "desktop = []\n"), RuleError::EmptyDesktop),
         (
             with_check(INI, "desktop = [\" \"]\n"),
-            Problem::EmptyDesktop,
+            RuleError::EmptyDesktop,
         ),
     ];
 
@@ -223,9 +223,9 @@ fn reload_is_refused_for_unknown_programs_and_other_checks() {
 
     assert_eq!(
         problem_of(&unknown).2,
-        Problem::UnknownReload("plasmashell".to_owned())
+        RuleError::UnknownReload("plasmashell".to_owned())
     );
-    assert_eq!(problem_of(&package).2, Problem::ReloadWithoutUserConfig);
+    assert_eq!(problem_of(&package).2, RuleError::ReloadWithoutUserConfig);
 }
 
 #[test]
@@ -240,7 +240,7 @@ fn restart_units_names_no_unit_twice() {
         (
             "test.toml".to_owned(),
             "tweak".to_owned(),
-            Problem::RestartRepeats("pipewire.service".to_owned())
+            RuleError::RestartRepeats("pipewire.service".to_owned())
         )
     );
 }

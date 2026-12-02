@@ -10,7 +10,7 @@ use std::path::{Component, Path, PathBuf};
 use serde::Deserialize;
 use toolbox_plan::EntryId;
 
-use crate::{CatalogError, EntryProblem, Problem, source};
+use crate::{CatalogError, EntryProblem, RuleError, source};
 
 pub const SKEL_ROOT: &str = "/etc/skel";
 
@@ -76,11 +76,11 @@ impl SkelCatalog {
             source::claim_id(&entry.id, &mut seen).map_err(invalid)?;
 
             if source::is_blank(&entry.name) {
-                return Err(invalid(Problem::EmptyName));
+                return Err(invalid(RuleError::EmptyName));
             }
 
             if entry.files.is_empty() {
-                return Err(invalid(Problem::NoFiles));
+                return Err(invalid(RuleError::NoFiles));
             }
 
             let files = entry
@@ -91,7 +91,7 @@ impl SkelCatalog {
                 .collect::<Result<Vec<_>, _>>()
                 .map_err(invalid)?;
 
-            let id = EntryId::new(entry.id.clone()).map_err(|_bad| invalid(Problem::BadId))?;
+            let id = EntryId::new(entry.id.clone()).map_err(|_bad| invalid(RuleError::BadId))?;
 
             entries.push(SkelEntry {
                 id,
@@ -130,8 +130,8 @@ impl SkelEntry {
     }
 }
 
-fn below_skel(file: &str) -> Result<PathBuf, Problem> {
-    let outside = || Problem::OutsideSkel(file.to_owned());
+fn below_skel(file: &str) -> Result<PathBuf, RuleError> {
+    let outside = || RuleError::OutsideSkel(file.to_owned());
     let rest = file
         .strip_prefix(SKEL_ROOT)
         .and_then(|rest| rest.strip_prefix('/'))
@@ -143,7 +143,7 @@ fn below_skel(file: &str) -> Result<PathBuf, Problem> {
         match component {
             Component::Normal(word) => relative.push(word),
             Component::CurDir => {}
-            Component::ParentDir => return Err(Problem::ParentComponent(file.to_owned())),
+            Component::ParentDir => return Err(RuleError::ParentComponent(file.to_owned())),
             Component::RootDir | Component::Prefix(_) => return Err(outside()),
         }
     }

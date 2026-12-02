@@ -1,11 +1,13 @@
 //! The part of `grub.cfg` the root helper hands out: titles and ids.
 
 mod branch;
+mod position;
 #[cfg(test)]
 mod tests;
 
 use branch::Branches;
 pub use branch::GrubPlatform;
+pub use position::MenuPosition;
 use serde::{Deserialize, Serialize};
 use toolbox_text::OutsideText;
 
@@ -33,10 +35,9 @@ pub struct MenuEntry {
     pub id: MenuEntryId,
     /// What the menu shows, without hidden characters.
     pub title: OutsideText,
-    /// The numbers `GRUB_DEFAULT` also takes: `0`, or `1>2` in a submenu.
-    pub position: String,
+    pub position: MenuPosition,
     pub submenu: bool,
-    pub parent: Option<String>,
+    pub parent: Option<OutsideText>,
     /// The kernel package its `linux` line boots, `vmlinuz-<package>` in
     /// the folder of the line. `None` for an entry without one.
     pub kernel: Option<PackageName>,
@@ -61,7 +62,7 @@ struct Open {
     /// named then.
     id: Option<MenuEntryId>,
     title: OutsideText,
-    position: String,
+    position: MenuPosition,
     /// How many braces were open before its own.
     depth: usize,
     children: usize,
@@ -122,10 +123,13 @@ impl GrubMenu {
     /// title, or by the id inside its submenu alone.
     pub fn find(&self, default: &str) -> Option<&MenuEntry> {
         let inner = format!("{INSIDE}{default}");
+        let position = default.parse::<MenuPosition>().ok();
 
         self.entries
             .iter()
-            .find(|entry| entry.id.as_str() == default || entry.position == default)
+            .find(|entry| {
+                entry.id.as_str() == default || position.as_ref() == Some(&entry.position)
+            })
             .or_else(|| self.entries.iter().find(|entry| entry.title == default))
             .or_else(|| {
                 self.entries
@@ -208,24 +212,22 @@ impl Walk {
 
     /// The index of the entry when it was listed.
     fn entry(&mut self, header: &Header, opens: bool) -> Option<usize> {
-        let (number, around, places, parent) = if let Some(submenu) = self.open.last_mut() {
+        let (position, around, parent) = if let Some(submenu) = self.open.last_mut() {
             let number = submenu.children;
 
             submenu.children = number.saturating_add(1);
             (
-                number,
+                submenu.position.inside(number),
                 submenu.id.as_ref().map(|id| format!("{id}{INSIDE}")),
-                format!("{}{INSIDE}", submenu.position),
-                Some(submenu.title.clone().into_string()),
+                Some(submenu.title.clone()),
             )
         } else {
             let number = self.top;
 
             self.top = number.saturating_add(1);
-            (number, Some(String::new()), String::new(), None)
+            (MenuPosition::top(number), Some(String::new()), None)
         };
 
-        let position = format!("{places}{number}");
         let title = shown(&header.title);
         let id = around
             .map(|ids| format!("{ids}{}", header.id))

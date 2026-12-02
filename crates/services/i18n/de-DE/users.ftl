@@ -1,4 +1,3 @@
-
 page-users-subtitle = Benutzer anlegen, Passwörter setzen, Konten sperren und Gruppen ändern.
 users-refresh = Neu einlesen
 users-tabs = Reiter für Benutzer und Gruppen

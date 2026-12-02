@@ -22,8 +22,8 @@ use toolbox_config::Paths;
 use toolbox_core::domains::{InstalledPackages, SyncPackages};
 use toolbox_core::features::packages::list::{Catalog, Filter};
 use toolbox_core::features::packages::queue::{Refusal, toggle};
-use toolbox_core::{ChangeSet, Snapshot, Toggle};
-use toolbox_plan::{PackageName, Plan, Protection};
+use toolbox_core::{ChangeSet, Snapshot};
+use toolbox_plan::{PackageName, Plan, Protection, Toggle};
 use toolbox_system::{
     Libalpm, PackageIndexSource, PackageSource as _, Paru, ProbeError, RouteSource as _,
     SystemRoute,

@@ -14,7 +14,7 @@ use std::process::Command;
 use std::sync::Arc;
 
 use toolbox_exec::{CaptureError, Environment, Policy, run_captured};
-use toolbox_plan::{InvalidMirrorlist, Mirrorlist};
+use toolbox_plan::{InvalidMirrorlistError, Mirrorlist};
 
 const PROGRAM: &str = "/usr/bin/rate-mirrors";
 
@@ -26,14 +26,14 @@ const RANKING_DEADLINE: Duration = Duration::from_mins(5);
 const KEPT_OUTPUT_BYTES: usize = 64 << 10;
 
 #[derive(Clone, Debug, thiserror::Error)]
-pub enum RankProblem {
+pub enum RankError {
     #[error("rate-mirrors took too long")]
     TimedOut,
     /// The user stopped the ranking, so nothing is wrong.
     #[error("rate-mirrors was stopped")]
     Cancelled,
     #[error("cannot start rate-mirrors: {0}")]
-    NotStarted(StartProblem),
+    NotStarted(StartError),
     /// Its exit status and the end of its complaint.
     #[error("rate-mirrors ended with {0}")]
     Failed(String),
@@ -43,13 +43,13 @@ pub enum RankProblem {
     #[error("cannot read the ranked mirrors: {0}")]
     Unreadable(Arc<io::Error>),
     #[error("the ranked mirrors are unusable: {0}")]
-    Invalid(InvalidMirrorlist),
+    Invalid(InvalidMirrorlistError),
 }
 
 /// Why rate-mirrors did not start. The window words each case, and only
-/// [`StartProblem::Failed`] carries the system's own words.
+/// [`StartError::Failed`] carries the system's own words.
 #[derive(Clone, Debug, thiserror::Error)]
-pub enum StartProblem {
+pub enum StartError {
     /// The program is not installed.
     #[error("the program is not installed")]
     Missing,
@@ -64,10 +64,10 @@ pub enum StartProblem {
 
 pub trait MirrorRanking: Send + Sync {
     /// Blocks for minutes, so call it off the GUI thread. Setting `cancel`
-    /// kills rate-mirrors and returns [`RankProblem::Cancelled`].
+    /// kills rate-mirrors and returns [`RankError::Cancelled`].
     ///
     /// # Errors
-    fn rank(&self, cancel: &Arc<AtomicBool>) -> Result<Mirrorlist, RankProblem>;
+    fn rank(&self, cancel: &Arc<AtomicBool>) -> Result<Mirrorlist, RankError>;
 }
 
 #[derive(Debug)]
@@ -89,38 +89,38 @@ impl RateMirrors {
 }
 
 impl MirrorRanking for RateMirrors {
-    fn rank(&self, cancel: &Arc<AtomicBool>) -> Result<Mirrorlist, RankProblem> {
+    fn rank(&self, cancel: &Arc<AtomicBool>) -> Result<Mirrorlist, RankError> {
         rank_within(&self.program, RANKING_DEADLINE, cancel)
     }
 }
 
 /// An I/O error has no equality of its own, so two problems count as equal
 /// when they are of one kind and read the same.
-impl PartialEq for RankProblem {
+impl PartialEq for RankError {
     fn eq(&self, other: &Self) -> bool {
         discriminant(self) == discriminant(other) && self.to_string() == other.to_string()
     }
 }
 
-impl Eq for RankProblem {}
+impl Eq for RankError {}
 
-/// As [`RankProblem`]'s.
-impl PartialEq for StartProblem {
+/// As [`RankError`]'s.
+impl PartialEq for StartError {
     fn eq(&self, other: &Self) -> bool {
         discriminant(self) == discriminant(other) && self.to_string() == other.to_string()
     }
 }
 
-impl Eq for StartProblem {}
+impl Eq for StartError {}
 
 /// `deadline` is a parameter so tests need not wait minutes.
 fn rank_within(
     program: &Path,
     deadline: Duration,
     cancel: &Arc<AtomicBool>,
-) -> Result<Mirrorlist, RankProblem> {
+) -> Result<Mirrorlist, RankError> {
     let folder = tempfile::tempdir()
-        .map_err(|error| RankProblem::NotStarted(StartProblem::Failed(Arc::new(error))))?;
+        .map_err(|error| RankError::NotStarted(StartError::Failed(Arc::new(error))))?;
 
     let file = folder.path().join("chaotic-mirrorlist");
 
@@ -136,17 +136,15 @@ fn rank_within(
         cancel,
     )
     .map_err(|error| match error {
-        CaptureError::TimedOut => RankProblem::TimedOut,
-        CaptureError::Cancelled => RankProblem::Cancelled,
-        CaptureError::Missing => RankProblem::NotStarted(StartProblem::Missing),
-        CaptureError::Failed(start) => {
-            RankProblem::NotStarted(StartProblem::Failed(Arc::new(start)))
-        }
-        CaptureError::TooLarge => RankProblem::TooLarge,
+        CaptureError::TimedOut => RankError::TimedOut,
+        CaptureError::Cancelled => RankError::Cancelled,
+        CaptureError::Missing => RankError::NotStarted(StartError::Missing),
+        CaptureError::Failed(start) => RankError::NotStarted(StartError::Failed(Arc::new(start))),
+        CaptureError::TooLarge => RankError::TooLarge,
     })?;
 
     if !exited.status.success() {
-        return Err(RankProblem::Failed(format!(
+        return Err(RankError::Failed(format!(
             "{}: {}",
             exited.status,
             stderr_tail(&exited.errors)
@@ -154,9 +152,9 @@ fn rank_within(
     }
 
     let text =
-        std::fs::read_to_string(&file).map_err(|error| RankProblem::Unreadable(Arc::new(error)))?;
+        std::fs::read_to_string(&file).map_err(|error| RankError::Unreadable(Arc::new(error)))?;
 
-    Mirrorlist::new(text).map_err(RankProblem::Invalid)
+    Mirrorlist::new(text).map_err(RankError::Invalid)
 }
 
 /// The end of stderr, where the reason for a failure usually is. The

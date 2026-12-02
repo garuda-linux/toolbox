@@ -1,12 +1,12 @@
 use egui::{Rect, Shape};
 use egui_kittest::Harness;
-use toolbox_gui::page::{Group, PageId};
 use toolbox_gui::page_ui::PageLook as _;
 use toolbox_gui::{App, Setup};
 use toolbox_gui_kit::testing::painted_text;
 use toolbox_gui_kit::theme::SIDEBAR_WIDTH;
 use toolbox_gui_kit::tokens;
 use toolbox_gui_kit::widgets::{NAV_ICON, highlight_rect};
+use toolbox_services::page::{Group, PageId};
 
 use super::cut::{Rail, collapsed_rail, cover_at};
 use crate::common::{HEIGHT, SMALLEST, launch_in, window};

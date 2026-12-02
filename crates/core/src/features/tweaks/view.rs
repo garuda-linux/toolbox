@@ -6,7 +6,7 @@
 mod tests;
 
 use toolbox_plan::{
-    DnsProvider, GarudaUpdateFlag, ShellPath, UserName, VariantArray as _, WifiBackend,
+    DnsProvider, GarudaUpdateFlag, ShellPath, Toggle, UserName, VariantArray as _, WifiBackend,
 };
 use toolbox_state::probes::{FailedProbes, Probe};
 
@@ -15,7 +15,7 @@ use crate::domains::{
     GarudaUpdateFlags, Hblock, HblockState, LoginShells, WifiBackends,
 };
 use crate::features::toggles::shown::Tally;
-use crate::{ChangeSet, Single, Snapshot, Toggle};
+use crate::{ChangeSet, Single, Snapshot};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Pick<T> {
@@ -40,9 +40,24 @@ pub enum Read {
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Flip {
-    pub known: bool,
-    pub on: bool,
-    pub queued: bool,
+    /// `None` until a probe read it.
+    pub system: Option<Toggle>,
+    pub wish: Option<Toggle>,
+}
+
+impl Flip {
+    pub const fn known(self) -> bool {
+        self.system.is_some()
+    }
+
+    /// The queued wish, else what the system has.
+    pub fn on(self) -> bool {
+        self.wish.or(self.system).is_some_and(Toggle::is_on)
+    }
+
+    pub const fn queued(self) -> bool {
+        self.wish.is_some()
+    }
 }
 
 #[derive(Debug)]
@@ -89,20 +104,23 @@ impl Choices {
                     changes.wish::<WifiBackends>(&Single),
                 )
             },
-            hblock: flip(
-                snapshot
+            hblock: Flip {
+                system: snapshot
                     .part::<HblockState>()
                     .map(|state| Toggle::from_on(state.0)),
-                changes.wish::<Hblock>(&Single),
-            ),
+                wish: changes.wish::<Hblock>(&Single).copied(),
+            },
             flags: config.map(|config| {
                 GarudaUpdateFlag::VARIANTS
                     .iter()
                     .copied()
                     .map(|flag| {
-                        let wish = changes.wish::<GarudaUpdateFlags>(&flag);
-                        let system = Toggle::from_on(config.0.contains(&flag));
-                        (flag, flip(Some(system), wish))
+                        let flip = Flip {
+                            system: Some(Toggle::from_on(config.0.contains(&flag))),
+                            wish: changes.wish::<GarudaUpdateFlags>(&flag).copied(),
+                        };
+
+                        (flag, flip)
                     })
                     .collect()
             }),
@@ -117,11 +135,11 @@ impl Choices {
     pub fn shell_network_tally(&self, shown: impl Fn(&str) -> bool) -> (Tally, bool) {
         let shown = shown("tweaks-hblock");
         let tally = Tally {
-            on: usize::from(shown && self.hblock.on),
+            on: usize::from(shown && self.hblock.on()),
             total: usize::from(shown),
         };
 
-        (tally, self.hblock.known)
+        (tally, self.hblock.known())
     }
 }
 
@@ -147,12 +165,12 @@ pub fn garuda_update_tally(
     let tally = matching
         .clone()
         .map(|(_, flip)| Tally {
-            on: usize::from(flip.on),
+            on: usize::from(flip.on()),
             total: 1,
         })
         .sum();
 
-    (tally, matching.into_iter().all(|(_, flip)| flip.known))
+    (tally, matching.into_iter().all(|(_, flip)| flip.known()))
 }
 
 fn pick<T>(options: Vec<T>, (current, read): (Option<&T>, Read), queued: Option<&T>) -> Pick<T>
@@ -179,13 +197,5 @@ fn read<T>(snapshot: &Snapshot, current: Option<&T>, probes: &[Probe]) -> Read {
         None => Read::NotYet,
         Some(failed) if probes.iter().any(|probe| failed.contains(*probe)) => Read::Failed,
         Some(_) => Read::Absent,
-    }
-}
-
-fn flip(system: Option<Toggle>, wish: Option<&Toggle>) -> Flip {
-    Flip {
-        known: system.is_some(),
-        on: wish.map_or_else(|| system.is_some_and(Toggle::is_on), |wish| wish.is_on()),
-        queued: wish.is_some(),
     }
 }

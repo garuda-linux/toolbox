@@ -14,7 +14,7 @@ use super::jobs::{Jobs, Landed};
 use super::{Act, Configs};
 use crate::command::{AppCommand, ConfigsCommand};
 use crate::page::PageId;
-use crate::page_service::{Answer, Handled, PageService, answers, dismissed};
+use crate::page_service::{Answer, Handled, PageService, PlanEnd, answers, dismissed};
 use crate::refused::Refused;
 
 impl PageService for Configs {
@@ -78,12 +78,12 @@ impl PageService for Configs {
 
     /// A plan ended. Any plan may have added or removed a file of the
     /// catalog, so the page looks again once it looked at all.
-    fn plan_finished(&mut self, succeeded: bool) -> Vec<AppCommand> {
+    fn plan_finished(&mut self, end: PlanEnd) -> Vec<AppCommand> {
         if self.listing.is_some() {
             self.list();
         }
 
-        let work = self.session.plan_finished(succeeded);
+        let work = self.session.plan_finished(end.succeeded());
         act_answers(work.and_then(|next| self.perform(next)))
     }
 
@@ -94,7 +94,7 @@ impl PageService for Configs {
         _snapshot: &Snapshot,
     ) -> Handled {
         let AppCommand::Configs(command) = command else {
-            return Handled::default();
+            return Handled::Passed;
         };
 
         let act = match command {
@@ -133,7 +133,7 @@ impl PageService for Configs {
                 None
             }
             // The Console is App's.
-            ConfigsCommand::ShowConsole => return Handled::default(),
+            ConfigsCommand::ShowConsole => return Handled::Passed,
         };
 
         Handled::answers(act_answers(act))

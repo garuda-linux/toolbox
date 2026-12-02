@@ -1,4 +1,3 @@
-
 sidebar-collapse = Seitenleiste einklappen
 sidebar-expand = Seitenleiste ausklappen
 sidebar-menu = Menü

@@ -16,10 +16,10 @@ use toolbox_core::features::kernels::LinuxPackages;
 use toolbox_core::features::packages::aur::AurNames;
 use toolbox_core::features::{Guard, Refusal};
 use toolbox_core::testing::Queue as _;
-use toolbox_core::{ChangeSet, Domain as _, Queued, RestoreProblem, Snapshot, Toggle};
-use toolbox_plan::{DkmsBuild, DkmsModuleName, DkmsVersion, KernelRelease, PackageName};
+use toolbox_core::{ChangeSet, Domain as _, Queued, RestoreError, Snapshot};
+use toolbox_plan::{DkmsBuild, DkmsModuleName, DkmsVersion, KernelRelease, PackageName, Toggle};
 
-use super::{NotKept, Queue, Restored, read};
+use super::{NotKeptError, Queue, Restored, read};
 use crate::testing::PATIENCE;
 use crate::waking::Wake;
 
@@ -67,7 +67,7 @@ fn an_unreadable_file_is_an_empty_queue() {
     let (changes, problems) = read(&path, &Snapshot::default());
 
     assert!(changes.is_empty());
-    assert!(matches!(problems[..], [RestoreProblem::Unreadable(_)]));
+    assert!(matches!(problems[..], [RestoreError::Unreadable(_)]));
 }
 
 #[test]
@@ -168,7 +168,7 @@ async fn a_queue_that_cannot_be_written_tells_the_window() {
     });
 
     let until = Instant::now() + PATIENCE;
-    let failure: NotKept = loop {
+    let failure: NotKeptError = loop {
         if let Some(failure) = queue.not_kept() {
             break failure;
         }

@@ -44,6 +44,16 @@ fn a_file_of_the_user_is_read_as_its_home_path() {
 }
 
 #[test]
+fn an_edited_file_names_its_copy_by_the_last_component() {
+    let root = EditedFile::Root(super::path());
+
+    assert_eq!(
+        [root.file_name(), EditedFile::Home(home()).file_name()],
+        ["fstab", "config.fish"]
+    );
+}
+
+#[test]
 fn a_file_of_the_user_keeps_its_backup_in_the_state_folder() {
     assert_eq!(
         reviewing().backup().as_deref(),

@@ -364,7 +364,7 @@ async fn a_failed_upload_reports_the_reason() {
         heard.recv().await,
         Some(DiagnosticsNote::Uploaded(Err(UploadProblem {
             kind: UploadFailure::Network,
-            detail: "io: no route to host".to_owned(),
+            detail: Some("io: no route to host".to_owned()),
         })))
     );
 }

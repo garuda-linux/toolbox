@@ -28,11 +28,14 @@ impl MinutesField {
         width: f32,
     ) -> Option<RefreshInterval> {
         let mut value = u32::from(minutes);
-        let shown = NumberField::new(&mut value, u32::from(MIN_MINUTES)..=u32::from(MAX_MINUTES))
-            .width(width)
-            .unit(unit)
-            .name(name)
-            .show(ui);
+        let shown = NumberField::new(
+            name,
+            &mut value,
+            u32::from(MIN_MINUTES)..=u32::from(MAX_MINUTES),
+        )
+        .width(width)
+        .unit(unit)
+        .show(ui);
 
         let (asked, kept) = match shown.commit? {
             NumberCommit::Set { asked, kept } => (asked, kept),

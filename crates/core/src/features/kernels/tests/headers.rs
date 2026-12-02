@@ -1,8 +1,10 @@
 //! The headers a kernel needs, queued for the kernels that lack them.
 
+use toolbox_plan::Toggle;
+
 use super::super::{install_missing_headers, lacks_headers, toggle};
 use super::{named, sample, wish, zen_runs};
-use crate::{ChangeSet, Toggle};
+use crate::ChangeSet;
 
 #[test]
 fn missing_headers_are_queued_for_every_installed_kernel_that_lacks_them() {

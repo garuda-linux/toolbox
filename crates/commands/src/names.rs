@@ -255,7 +255,7 @@ pub fn locale_names(snapshot: &Snapshot) -> Vec<String> {
 pub fn user_names(snapshot: &Snapshot) -> Vec<String> {
     let rows = lists::users(snapshot).unwrap_or_default();
 
-    lists::people(rows, false)
+    lists::people(rows, lists::Shown::People)
         .0
         .into_iter()
         .map(|row| row.name.as_str().to_owned())

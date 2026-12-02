@@ -12,8 +12,8 @@ use toolbox_core::features::boot::edit::Edit;
 use toolbox_core::features::kernels::kernels_of;
 use toolbox_core::features::maintenance;
 use toolbox_core::features::maintenance::page::{task, upgrader};
-use toolbox_core::{ChangeSet, Snapshot, Toggle};
-use toolbox_plan::UnitScope;
+use toolbox_core::{ChangeSet, Snapshot};
+use toolbox_plan::{Toggle, UnitScope};
 use toolbox_services::catalogs::Catalogs;
 use toolbox_services::dkms::dkms_answer;
 

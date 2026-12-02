@@ -1,11 +1,13 @@
 //! A queue restored from disk never met the page's guards: the locale
 //! guards run over it once the enabled locales are known.
 
+use toolbox_plan::Toggle;
+
 use super::{snapshot, toggle};
+use crate::ChangeSet;
 use crate::domains::Locales;
 use crate::features::locales::recheck;
 use crate::test_support::locale_entry;
-use crate::{ChangeSet, Toggle};
 
 #[test]
 fn a_restored_switch_off_of_the_system_language_locale_is_dropped() {

@@ -7,10 +7,10 @@ use x11rb::rust_connection::RustConnection;
 use x11rb::wrapper::ConnectionExt as _;
 
 use super::Error;
-use super::choice::{Offers, Path, decide};
+use super::choice::{Blur, Offers, decide};
 
 /// Blurs `window` when the window manager is KWin.
-pub fn apply(window: u32) -> Result<Path, Error> {
+pub fn apply(window: u32) -> Result<Blur, Error> {
     let (connection, screen) = RustConnection::connect(None)?;
     let root = connection
         .setup()
@@ -26,7 +26,7 @@ pub fn apply(window: u32) -> Result<Path, Error> {
         ..Offers::default()
     });
 
-    if path == Path::X11Kwin {
+    if path == Blur::X11Kwin {
         let property = atom(&connection, b"_KDE_NET_WM_BLUR_BEHIND_REGION")?;
         connection.change_property32(
             PropMode::REPLACE,

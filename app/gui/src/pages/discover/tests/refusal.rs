@@ -6,7 +6,8 @@ use egui::accesskit::Role;
 use egui_kittest::kittest::Queryable as _;
 use toolbox_core::domains::{InstalledPackages, SyncPackages};
 use toolbox_core::features::packages::{InstallReason, LocalNode, PackageGraph};
-use toolbox_core::{ChangeSet, Snapshot, Toggle};
+use toolbox_core::{ChangeSet, Snapshot};
+use toolbox_plan::Toggle;
 
 use super::searching_firefox;
 use crate::catalogs::Catalogs;
@@ -58,7 +59,10 @@ fn a_refused_switch_shows_why_until_dismissed() {
         &snapshot,
     );
 
-    assert!(handled.edit.is_none(), "the removal stays out of the queue");
+    assert!(
+        handled.queued().is_none(),
+        "the removal stays out of the queue"
+    );
 
     let mut fixture = PageFixture {
         catalogs: catalogs(),

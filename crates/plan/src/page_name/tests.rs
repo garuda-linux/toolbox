@@ -1,4 +1,4 @@
-use super::{InvalidPageName, MAX_PAGE_NAME_BYTES, PageName};
+use super::{InvalidPageNameError, MAX_PAGE_NAME_BYTES, PageName};
 
 #[test]
 fn a_name_is_a_short_word_of_small_letters_and_hyphens() {
@@ -9,11 +9,11 @@ fn a_name_is_a_short_word_of_small_letters_and_hyphens() {
 
 #[test]
 fn an_empty_or_overlong_name_is_refused() {
-    assert_eq!(PageName::new(""), Err(InvalidPageName::Empty));
+    assert_eq!(PageName::new(""), Err(InvalidPageNameError::Empty));
     PageName::new("a".repeat(MAX_PAGE_NAME_BYTES)).unwrap();
     assert_eq!(
         PageName::new("a".repeat(MAX_PAGE_NAME_BYTES + 1)),
-        Err(InvalidPageName::TooLong {
+        Err(InvalidPageNameError::TooLong {
             max: MAX_PAGE_NAME_BYTES
         })
     );
@@ -30,7 +30,7 @@ fn capitals_paths_spaces_and_digits_are_refused() {
     ] {
         assert_eq!(
             PageName::new(text),
-            Err(InvalidPageName::InvalidCharacter(found)),
+            Err(InvalidPageNameError::InvalidCharacter(found)),
             "{text}"
         );
     }

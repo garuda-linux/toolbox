@@ -68,6 +68,6 @@ impl Named for DriverLine {
 
 impl Named for SettingRow {
     fn names(&self) -> impl Iterator<Item = &str> {
-        [self.key.as_str()].into_iter()
+        [self.key.into_str()].into_iter()
     }
 }

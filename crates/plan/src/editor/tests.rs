@@ -1,8 +1,8 @@
 use strum::VariantArray as _;
 
-use super::{EditCopy, Editor, InvalidEditCopy};
+use super::{EditCopy, Editor, InvalidEditCopyError};
 use crate::action::testing::shown_user;
-use crate::{InvalidPathShape, UserAction};
+use crate::{InvalidPathShapeError, UserAction};
 
 const COPY: &str = "/run/user/1000/garuda-toolbox/edit/fstab";
 
@@ -117,7 +117,7 @@ fn a_copy_is_a_file_directly_in_an_edit_folder() {
     ] {
         assert_eq!(
             EditCopy::new(text).unwrap_err(),
-            InvalidEditCopy::OutsideEditFolder(text.to_owned()),
+            InvalidEditCopyError::OutsideEditFolder(text.to_owned()),
             "{text}"
         );
     }
@@ -132,7 +132,7 @@ fn a_copy_names_its_hidden_character() {
 
         assert_eq!(
             EditCopy::new(text).unwrap_err(),
-            InvalidEditCopy::Shape(InvalidPathShape::InvalidCharacter(character)),
+            InvalidEditCopyError::Shape(InvalidPathShapeError::InvalidCharacter(character)),
             "{character:?}"
         );
     }
@@ -142,11 +142,11 @@ fn a_copy_names_its_hidden_character() {
 fn a_copy_cannot_climb_or_be_relative() {
     assert_eq!(
         EditCopy::new("run/garuda-toolbox/edit/x").unwrap_err(),
-        InvalidEditCopy::Relative("run/garuda-toolbox/edit/x".to_owned())
+        InvalidEditCopyError::Relative("run/garuda-toolbox/edit/x".to_owned())
     );
     assert_eq!(
         EditCopy::new("-rf").unwrap_err(),
-        InvalidEditCopy::Relative("-rf".to_owned())
+        InvalidEditCopyError::Relative("-rf".to_owned())
     );
 
     for text in [
@@ -158,14 +158,14 @@ fn a_copy_cannot_climb_or_be_relative() {
     ] {
         assert_eq!(
             EditCopy::new(text).unwrap_err(),
-            InvalidEditCopy::Shape(InvalidPathShape::InvalidComponent(text.to_owned())),
+            InvalidEditCopyError::Shape(InvalidPathShapeError::InvalidComponent(text.to_owned())),
             "{text}"
         );
     }
 
     assert_eq!(
         EditCopy::new("/run/garuda-toolbox/edit/a\nb").unwrap_err(),
-        InvalidEditCopy::Shape(InvalidPathShape::InvalidCharacter('\n'))
+        InvalidEditCopyError::Shape(InvalidPathShapeError::InvalidCharacter('\n'))
     );
     assert_eq!(
         EditCopy::new(format!(
@@ -173,7 +173,7 @@ fn a_copy_cannot_climb_or_be_relative() {
             "a".repeat(super::MAX_PATH_BYTES)
         ))
         .unwrap_err(),
-        InvalidEditCopy::Shape(InvalidPathShape::TooLong {
+        InvalidEditCopyError::Shape(InvalidPathShapeError::TooLong {
             max: super::MAX_PATH_BYTES
         })
     );
@@ -217,39 +217,39 @@ fn a_copy_refuses_its_path_with_the_reason() {
     for (path, error) in [
         (
             String::new(),
-            InvalidEditCopy::Shape(InvalidPathShape::Empty),
+            InvalidEditCopyError::Shape(InvalidPathShapeError::Empty),
         ),
         (
             "fstab".to_owned(),
-            InvalidEditCopy::Relative("fstab".to_owned()),
+            InvalidEditCopyError::Relative("fstab".to_owned()),
         ),
         (
             format!("{folder}/fs\0"),
-            InvalidEditCopy::Shape(InvalidPathShape::InvalidCharacter('\0')),
+            InvalidEditCopyError::Shape(InvalidPathShapeError::InvalidCharacter('\0')),
         ),
         (
             format!("{folder}/fs\n"),
-            InvalidEditCopy::Shape(InvalidPathShape::InvalidCharacter('\n')),
+            InvalidEditCopyError::Shape(InvalidPathShapeError::InvalidCharacter('\n')),
         ),
         (
             climbing.clone(),
-            InvalidEditCopy::Shape(InvalidPathShape::InvalidComponent(climbing)),
+            InvalidEditCopyError::Shape(InvalidPathShapeError::InvalidComponent(climbing)),
         ),
         (
             folder_only.clone(),
-            InvalidEditCopy::Shape(InvalidPathShape::InvalidComponent(folder_only)),
+            InvalidEditCopyError::Shape(InvalidPathShapeError::InvalidComponent(folder_only)),
         ),
         (
             "/etc/fstab".to_owned(),
-            InvalidEditCopy::OutsideEditFolder("/etc/fstab".to_owned()),
+            InvalidEditCopyError::OutsideEditFolder("/etc/fstab".to_owned()),
         ),
         (
             format!("{folder}/sub/fstab"),
-            InvalidEditCopy::OutsideEditFolder(format!("{folder}/sub/fstab")),
+            InvalidEditCopyError::OutsideEditFolder(format!("{folder}/sub/fstab")),
         ),
         (
             long,
-            InvalidEditCopy::Shape(InvalidPathShape::TooLong { max: 4096 }),
+            InvalidEditCopyError::Shape(InvalidPathShapeError::TooLong { max: 4096 }),
         ),
     ] {
         assert_eq!(EditCopy::new(&path).unwrap_err(), error, "{path:?}");

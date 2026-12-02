@@ -7,6 +7,7 @@ use std::rc::Rc;
 use egui_kittest::kittest::Queryable as _;
 use toolbox_core::features::console::StepKind;
 use toolbox_plan::StepId;
+use toolbox_plan::protocol::Mode;
 
 use super::list::{step_state, steps};
 use crate::console::{StepRow, StepState};
@@ -14,7 +15,7 @@ use crate::console::{StepRow, StepState};
 #[test]
 fn a_waiting_step_is_told_in_secondary_text() {
     let mut harness = toolbox_gui_kit::testing::harness(300.0, 80.0)
-        .build_ui(|ui| step_state(ui, StepState::Waiting, false));
+        .build_ui(|ui| step_state(ui, StepState::Waiting, Mode::Run));
 
     harness.run();
 
@@ -39,7 +40,7 @@ fn a_long_command_stays_in_its_row_and_shows_whole_on_hover() {
     let widest = Rc::new(Cell::new(0.0_f32));
     let seen = Rc::clone(&widest);
     let mut harness = toolbox_gui_kit::testing::harness(500.0, 200.0).build_ui(move |ui| {
-        steps(ui, &rows, false);
+        steps(ui, &rows, Mode::Run);
         seen.set(ui.min_rect().width());
     });
 
@@ -58,7 +59,7 @@ fn a_long_command_stays_in_its_row_and_shows_whole_on_hover() {
 #[test]
 fn a_skipped_step_of_a_real_run_had_nothing_to_do() {
     let mut harness = toolbox_gui_kit::testing::harness(300.0, 80.0)
-        .build_ui(|ui| step_state(ui, StepState::Skipped, false));
+        .build_ui(|ui| step_state(ui, StepState::Skipped, Mode::Run));
 
     harness.run();
 
@@ -73,7 +74,7 @@ fn a_skipped_step_of_a_real_run_had_nothing_to_do() {
 #[test]
 fn a_skipped_step_of_a_test_run_did_not_run() {
     let mut harness = toolbox_gui_kit::testing::harness(300.0, 80.0)
-        .build_ui(|ui| step_state(ui, StepState::Skipped, true));
+        .build_ui(|ui| step_state(ui, StepState::Skipped, Mode::DryRun));
 
     harness.run();
 
@@ -89,8 +90,8 @@ fn a_short_outcome_leaves_no_wide_gap_before_its_command() {
         kind: StepKind::Plain,
     }];
 
-    let mut harness =
-        toolbox_gui_kit::testing::harness(600.0, 200.0).build_ui(move |ui| steps(ui, &rows, false));
+    let mut harness = toolbox_gui_kit::testing::harness(600.0, 200.0)
+        .build_ui(move |ui| steps(ui, &rows, Mode::Run));
 
     harness.run();
 
@@ -351,8 +352,8 @@ fn the_step_list_scrolls_from_the_right_edge_of_its_card() {
         })
         .collect();
 
-    let mut harness =
-        toolbox_gui_kit::testing::harness(600.0, 400.0).build_ui(move |ui| steps(ui, &rows, false));
+    let mut harness = toolbox_gui_kit::testing::harness(600.0, 400.0)
+        .build_ui(move |ui| steps(ui, &rows, Mode::Run));
 
     harness.run();
 

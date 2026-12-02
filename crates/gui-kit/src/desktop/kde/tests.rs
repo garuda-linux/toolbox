@@ -7,6 +7,7 @@ use egui::Color32;
 
 use super::parse;
 use crate::desktop::FontSpec;
+use crate::fonts::CssWeight;
 
 /// `~/.config/kdeglobals` of a Garuda Mokka install: Catppuccin colours,
 /// Qt 5 font strings.
@@ -78,7 +79,7 @@ fn fonts_and_icon_theme_are_read() {
         Some(FontSpec {
             family: "Inter".to_owned(),
             points: 10.0,
-            weight: 700,
+            weight: CssWeight::new(700),
         })
     );
     assert_eq!(
@@ -97,12 +98,12 @@ fn qt5_font_weights_become_css_weights() {
         Some(FontSpec {
             family: "Fira Sans".to_owned(),
             points: 10.0,
-            weight: 400,
+            weight: CssWeight::new(400),
         })
     );
 
     // Mokka writes the Qt 5 weight 75 for bold.
-    assert_eq!(parse(MOKKA).font.map(|font| font.weight), Some(700));
+    assert_eq!(parse(MOKKA).font.map(|font| font.weight.get()), Some(700));
 
     // Mokka's font edited to the Qt 5 weight of a regular face.
     let regular = MOKKA.replace(
@@ -110,7 +111,10 @@ fn qt5_font_weights_become_css_weights() {
         "font=Inter,10,-1,5,50,0,0,0,0,0",
     );
 
-    assert_eq!(parse(&regular).font.map(|font| font.weight), Some(400));
+    assert_eq!(
+        parse(&regular).font.map(|font| font.weight.get()),
+        Some(400)
+    );
 }
 
 #[test]

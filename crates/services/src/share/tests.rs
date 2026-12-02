@@ -95,7 +95,7 @@ fn an_upload_runs_then_keeps_its_links_or_its_reason() {
 
     let problem = UploadProblem {
         kind: UploadFailure::Network,
-        detail: "no route to host".to_owned(),
+        detail: Some("no route to host".to_owned()),
     };
 
     upload.start();

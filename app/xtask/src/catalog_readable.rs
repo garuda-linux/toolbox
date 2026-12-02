@@ -12,7 +12,7 @@ use toolbox_catalog::{ConfigFileCatalog, ConfigSection};
 use toolbox_plan::ConfigEntryLocation;
 
 use crate::catalogs::SOURCE_DIR;
-use crate::{Failure, read_optional, root};
+use crate::{Failure, Mode, read_optional, root};
 
 /// The generated file, relative to the repository root.
 pub const TARGET: &str = "crates/plan/src/config_file/readable.rs";
@@ -106,7 +106,7 @@ fn constant(docs: &str, name: &str, items: &[String]) -> String {
 
 /// Writes the table, or with `--check` fails when the checked-in one
 /// differs from what it would write.
-pub fn catalog_readable(check: bool) -> Result<String, Failure> {
+pub fn catalog_readable(mode: Mode) -> Result<String, Failure> {
     let catalog = ConfigFileCatalog::load(&root().join(SOURCE_DIR))
         .map_err(|error| Failure::Problems(vec![error.to_string()]))?;
 
@@ -116,14 +116,17 @@ pub fn catalog_readable(check: bool) -> Result<String, Failure> {
     let current = read_optional(&target)?;
 
     if current != text {
-        if check {
-            return Err(Failure::Problems(vec![format!(
-                "{TARGET} is out of date: run `cargo xtask catalog-readable`"
-            )]));
+        match mode {
+            Mode::Check => {
+                return Err(Failure::Problems(vec![format!(
+                    "{TARGET} is out of date: run `cargo xtask catalog-readable`"
+                )]));
+            }
+            Mode::Write => fs::write(&target, text).map_err(|error| {
+                Failure::Problems(vec![format!("cannot write {TARGET}: {error}")])
+            })?,
+            Mode::DryRun => {}
         }
-
-        fs::write(&target, text)
-            .map_err(|error| Failure::Problems(vec![format!("cannot write {TARGET}: {error}")]))?;
     }
 
     Ok(format!(

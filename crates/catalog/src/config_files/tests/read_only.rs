@@ -3,7 +3,7 @@
 
 use super::super::ConfigFileCatalog;
 use super::{SMALL, SOURCE, changed, problem, shipped};
-use crate::Problem;
+use crate::RuleError;
 
 fn with_read_only(path: &str, directory: bool) -> String {
     let folder = if directory { "\ndirectory = true" } else { "" };
@@ -38,7 +38,7 @@ fn a_read_only_entry_in_the_write_table_is_refused() {
 
         assert_eq!(id, "locked");
         assert!(
-            matches!(&found, Problem::ReadOnlyWritable(text) if text == path),
+            matches!(&found, RuleError::ReadOnlyWritable(text) if text == path),
             "{path}: {found}"
         );
     }
@@ -54,7 +54,7 @@ fn a_file_of_the_user_is_never_read_only() {
     ));
 
     assert_eq!(id, "bash");
-    assert!(matches!(found, Problem::ReadOnlyHome), "{found}");
+    assert!(matches!(found, RuleError::ReadOnlyHome), "{found}");
 }
 
 #[test]

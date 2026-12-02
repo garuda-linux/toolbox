@@ -46,8 +46,28 @@ pub struct FontFile {
     pub data: Arc<Vec<u8>>,
     /// The face inside a font collection.
     pub index: u32,
-    /// CSS weight, set on the weight axis of a variable font.
-    pub weight: u16,
+    /// Set on the weight axis of a variable font.
+    pub weight: CssWeight,
+}
+
+/// A CSS font weight, held to 100 to 900.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct CssWeight(u16);
+
+impl CssWeight {
+    pub const fn new(weight: u16) -> Self {
+        Self(if weight < 100 {
+            100
+        } else if weight > 900 {
+            900
+        } else {
+            weight
+        })
+    }
+
+    pub const fn get(self) -> u16 {
+        self.0
+    }
 }
 
 /// The weights the app draws text in.
@@ -60,17 +80,17 @@ pub enum Weight {
 }
 
 impl Weight {
-    pub const fn css(self) -> u16 {
-        match self {
+    pub const fn css(self) -> CssWeight {
+        CssWeight(match self {
             Self::Regular => 400,
             Self::Medium => 500,
             Self::SemiBold => 600,
             Self::Bold => 700,
-        }
+        })
     }
 
-    pub const fn nearest(css: u16) -> Self {
-        match css {
+    pub const fn nearest(css: CssWeight) -> Self {
+        match css.0 {
             0..450 => Self::Regular,
             450..550 => Self::Medium,
             550..650 => Self::SemiBold,
@@ -98,8 +118,8 @@ pub struct UiFaces {
 }
 
 /// The name egui knows a face by: the family and the weight it draws at.
-fn face_name(font: &str, css: u16) -> String {
-    format!("{font} {css}")
+fn face_name(font: &str, css: CssWeight) -> String {
+    format!("{font} {}", css.0)
 }
 
 /// Every font egui may draw with. The desktop's faces go first in the
@@ -236,11 +256,11 @@ fn desktop_data(file: &FontFile) -> FontData {
 /// Sets the weight axis, which a font without one ignores, and moves the
 /// glyphs so their capitals sit in the middle of the line, where egui
 /// centres the line box (see [`cap_centring`]).
-fn weighted(data: FontData, weight: u16) -> FontData {
+fn weighted(data: FontData, weight: CssWeight) -> FontData {
     let shift = cap_centring((*data.font).as_ref(), data.index);
     data.tweak(FontTweak {
         y_offset_factor: shift,
-        coords: VariationCoords::new([("wght", f32::from(weight))]),
+        coords: VariationCoords::new([("wght", f32::from(weight.0))]),
         ..FontTweak::default()
     })
 }

@@ -8,7 +8,7 @@ use std::fmt;
 
 use serde::{Deserialize, Serialize};
 
-use crate::{Bounded, OutOfRange};
+use crate::{Bounded, OutOfRangeError};
 
 /// The number GRUB reads as "wait for a key". GRUB takes any negative one
 /// alike, the page writes this one.
@@ -26,8 +26,8 @@ pub enum GrubTimeout {
 impl GrubTimeout {
     /// # Errors
     ///
-    /// [`OutOfRange`] for a number other than -1 outside 0 to 300.
-    pub fn new(value: i64) -> Result<Self, OutOfRange> {
+    /// [`OutOfRangeError`] for a number other than -1 outside 0 to 300.
+    pub fn new(value: i64) -> Result<Self, OutOfRangeError> {
         if value == WAIT {
             return Ok(Self::WaitForKey);
         }
@@ -69,7 +69,7 @@ impl Default for GrubTimeout {
 }
 
 impl TryFrom<i64> for GrubTimeout {
-    type Error = OutOfRange;
+    type Error = OutOfRangeError;
 
     fn try_from(value: i64) -> Result<Self, Self::Error> {
         Self::new(value)

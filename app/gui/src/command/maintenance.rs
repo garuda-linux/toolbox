@@ -1,9 +1,8 @@
 //! A click on the Maintenance page, or an entry of it picked in the palette.
 
-use toolbox_core::Toggle;
 use toolbox_core::features::maintenance::Operation;
 use toolbox_core::features::maintenance::page::{PageTool, Repair};
-use toolbox_plan::EntryId;
+use toolbox_plan::{EntryId, Toggle};
 
 use super::{AppCommand, Command};
 use crate::pages::maintenance::Tab;

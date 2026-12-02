@@ -1,4 +1,3 @@
-
 page-services-subtitle = System- und Benutzerdienste starten, stoppen und aktivieren.
 services-system = System
 services-user = Benutzer

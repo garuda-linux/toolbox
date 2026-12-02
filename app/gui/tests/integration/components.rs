@@ -13,8 +13,9 @@ use tokio::runtime::Runtime;
 use toolbox_core::domains::{Accounts, CurrentUser, Group, InstalledPackages, User};
 use toolbox_core::{ChangeSet, Snapshot};
 use toolbox_gui::catalogs::Catalogs;
-use toolbox_gui::queue::Queue;
 use toolbox_gui::{App, Setup, snapshot};
+use toolbox_plan::protocol::Mode;
+use toolbox_services::queue::Queue;
 
 use crate::common::{HEIGHT, button, packages, queued_shown, type_into, wheel, window};
 use crate::discover::source_catalogs;
@@ -40,14 +41,14 @@ fn installed(names: &[&str]) -> InstalledPackages {
 
 /// The app on the Components page with `catalogs`, after the first read
 /// of a system that looks like `system`.
-fn app(catalogs: Catalogs, system: Snapshot, dry_run: bool) -> (Harness<'static, App>, Runtime) {
-    app_on(catalogs, system, dry_run, Theme::Dark)
+fn app(catalogs: Catalogs, system: Snapshot, mode: Mode) -> (Harness<'static, App>, Runtime) {
+    app_on(catalogs, system, mode, Theme::Dark)
 }
 
 fn app_on(
     catalogs: Catalogs,
     system: Snapshot,
-    dry_run: bool,
+    mode: Mode,
     theme: Theme,
 ) -> (Harness<'static, App>, Runtime) {
     let runtime = Runtime::new().unwrap();
@@ -65,7 +66,7 @@ fn app_on(
                 probe,
             )),
             catalogs,
-            dry_run,
+            mode,
             ..Setup::default()
         };
 
@@ -83,7 +84,7 @@ pub fn components(system: Snapshot) -> (Harness<'static, App>, Runtime) {
 }
 
 pub fn components_on(system: Snapshot, theme: Theme) -> (Harness<'static, App>, Runtime) {
-    app_on(source_catalogs(), system, false, theme)
+    app_on(source_catalogs(), system, Mode::Run, theme)
 }
 
 /// A system read in full with PipeWire installed, so no section counts
@@ -220,7 +221,7 @@ fn a_refused_click_says_why_until_dismissed() {
         }],
     });
     system.insert(CurrentUser(user));
-    let (mut harness, _runtime) = app(Catalogs::load(folder.path()), system, false);
+    let (mut harness, _runtime) = app(Catalogs::load(folder.path()), system, Mode::Run);
 
     button(&harness, "Disable Own group").click();
     harness.run();
@@ -241,7 +242,7 @@ fn a_refused_click_says_why_until_dismissed() {
 
 #[test]
 fn a_dry_run_says_so_in_the_status_bar() {
-    let (harness, _runtime) = app(Catalogs::default(), Snapshot::default(), true);
+    let (harness, _runtime) = app(Catalogs::default(), Snapshot::default(), Mode::DryRun);
 
     assert!(
         harness

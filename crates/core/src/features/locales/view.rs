@@ -6,7 +6,7 @@ mod tests;
 
 use std::collections::BTreeSet;
 
-use toolbox_plan::{LocaleEntry, LocaleName, PackageName};
+use toolbox_plan::{LocaleEntry, LocaleName, PackageName, Toggle};
 
 use crate::domains::{
     CurrentSystemLocale, EnabledLocales, InstalledPackages, Packages, SyncPackages, SystemLocales,
@@ -18,7 +18,7 @@ use crate::features::locales::{
 };
 use crate::features::packages::queue;
 use crate::features::toggles::Subject;
-use crate::{ChangeSet, Single, Snapshot, Toggle};
+use crate::{ChangeSet, Single, Snapshot};
 
 /// The language and territory of a locale, `None` where the system names
 /// none.

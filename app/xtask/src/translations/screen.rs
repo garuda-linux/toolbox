@@ -13,7 +13,7 @@ use super::parsed;
 /// A character in a translation that its reviewer cannot see.
 #[derive(Debug, PartialEq, Eq, thiserror::Error)]
 #[error("holds the hidden character U+{:04X}", u32::from(*.0))]
-pub struct HiddenChar(pub char);
+pub struct HiddenCharError(pub char);
 
 /// The first character of `text` that hides itself or reorders what is
 /// shown: controls but line breaks and tabs, bidi controls and
@@ -45,6 +45,6 @@ pub(super) fn matches_english(
 }
 
 /// `text`, unless it hides a character from its reviewer.
-pub(super) fn screened(text: &str) -> Result<&str, HiddenChar> {
-    hidden(text).map_or(Ok(text), |letter| Err(HiddenChar(letter)))
+pub(super) fn screened(text: &str) -> Result<&str, HiddenCharError> {
+    hidden(text).map_or(Ok(text), |letter| Err(HiddenCharError(letter)))
 }

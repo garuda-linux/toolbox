@@ -18,8 +18,10 @@ use toolbox_core::features::users::now::{new_user, plan_add_user, plan_set_passw
 use toolbox_core::features::users::{
     Refusal, accounts, add_group, remove_group, remove_user, set_groups, set_locked, view,
 };
-use toolbox_core::{ChangeSet, Snapshot, Toggle};
-use toolbox_plan::{FullName, GroupName, HomeChange, HomeFolder, Password, Plan, UserName};
+use toolbox_core::{ChangeSet, Snapshot};
+use toolbox_plan::{
+    FullName, GroupName, HomeChange, HomeFiles, HomeFolder, Password, Plan, Toggle, UserName,
+};
 
 use super::act::run;
 use super::change::{Refused, fresh, why};
@@ -149,7 +151,11 @@ pub fn edit_onto(
         shell: args.shell.clone(),
         home: args.home.clone().map(|home| HomeChange {
             home,
-            move_files: args.move_files,
+            files: if args.move_files {
+                HomeFiles::Move
+            } else {
+                HomeFiles::Leave
+            },
         }),
     };
 

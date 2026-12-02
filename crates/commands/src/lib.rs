@@ -56,10 +56,10 @@ use toolbox_cli::args::{
     MaintenanceCommand, Read, ReadList, ServicesRead, ToggleCommand, Update,
 };
 use toolbox_cli::output::{ColorMode, Mark, Row, json};
+use toolbox_core::Snapshot;
 use toolbox_core::features::maintenance::RunNow;
-use toolbox_core::{Snapshot, Toggle};
 use toolbox_plan::protocol::Mode;
-use toolbox_plan::{Plan, PlannedAction, VariantArray as _};
+use toolbox_plan::{Plan, PlannedAction, Toggle, VariantArray as _};
 use toolbox_privatebin::{PrivateBinTransport, Transport};
 use toolbox_services::apply::Launcher as _;
 use toolbox_services::catalogs::Catalogs;
@@ -73,7 +73,7 @@ use self::change::KernelChange;
 use self::lists::listing;
 pub use self::names::of as names_of;
 pub use self::out::error_text;
-use self::out::{Json, Listing, Out, Settings, print, say_error, unavailable};
+use self::out::{Json, Listing, Out, OutputSettings, print, say_error, unavailable};
 use self::pager::Paged;
 pub use self::start::{parse_failed, usage};
 use self::terminal::Terminal;
@@ -94,7 +94,7 @@ pub struct Options {
 }
 
 pub fn main(command: Command, options: Options) -> Exit {
-    let settings = Settings {
+    let settings = OutputSettings {
         color: options.color,
         width: options.width,
         quiet: options.quiet,
@@ -111,7 +111,7 @@ pub fn main(command: Command, options: Options) -> Exit {
     }
 }
 
-fn run(command: Command, runtime: &Runtime, no_pager: bool, mut settings: Settings) -> Exit {
+fn run(command: Command, runtime: &Runtime, no_pager: bool, mut settings: OutputSettings) -> Exit {
     if let Some(confirm) = command.confirm()
         && confirm.json
     {
@@ -144,7 +144,7 @@ fn written_out(
     command: Command,
     runtime: &Runtime,
     writer: &mut dyn Write,
-    settings: Settings,
+    settings: OutputSettings,
 ) -> (Exit, out::Ended) {
     let mut out = Out::new(writer, settings);
     let exit = dispatch(command, runtime, &mut out);
@@ -254,7 +254,13 @@ fn locales(list: &LocalesList, out: &mut Out<'_>) -> Exit {
 fn users(list: &ReadList, all: bool, snapshot: &Snapshot, out: &mut Out<'_>) -> Exit {
     match lists::users(snapshot) {
         Some(rows) => {
-            let (shown, hidden) = lists::people(rows, all);
+            let which = if all {
+                lists::Shown::All
+            } else {
+                lists::Shown::People
+            };
+
+            let (shown, hidden) = lists::people(rows, which);
             filter::print_all(list, &shown, out, |people| listing::users(people, hidden))
         }
         None => unavailable("the accounts could not be read", out),

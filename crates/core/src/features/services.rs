@@ -14,13 +14,14 @@ use core::cmp::Ordering;
 
 pub use states::{SubCode, sub_code};
 use toolbox_plan::{
-    Plan, PlannedAction, RootAction, TargetList, UnitName, UnitOperation, UnitScope, UserAction,
+    Plan, PlannedAction, RootAction, TargetList, Toggle, UnitName, UnitOperation, UnitScope,
+    UserAction,
 };
 pub use toolbox_state::services::{ActiveState, FileState, UnitInfo};
 
 use super::search::{Needle, Searchable};
 use crate::domains::{SystemUnitMasks, SystemUnits, UserUnitMasks, UserUnits};
-use crate::{ChangeSet, Snapshot, Toggle};
+use crate::{ChangeSet, Snapshot};
 
 /// Units the session lives on: stopping one ends the graphical session,
 /// the network or the password dialog.

@@ -8,19 +8,20 @@ mod tests;
 pub mod listing;
 
 use serde::Serialize;
-use toolbox_catalog::ToggleCatalog;
+use toolbox_catalog::{SectionId, ToggleCatalog};
 use toolbox_cli::args::TogglePage;
 use toolbox_core::features::discover::Apps;
 use toolbox_core::features::kernels::kernels_of;
-use toolbox_core::features::kernels::view::{BootMenus, Listing};
+use toolbox_core::features::kernels::view::{BootMenus, DefaultKernel, Listing};
 use toolbox_core::features::locales::all_rows;
 use toolbox_core::features::services::{ActiveState, FileState, UnitInfo};
 use toolbox_core::features::toggles::shown::sections;
 use toolbox_core::features::toggles::{is_offered, state};
 use toolbox_core::features::users::accounts;
-use toolbox_core::{ChangeSet, Snapshot, Toggle};
+use toolbox_core::{ChangeSet, Snapshot};
 use toolbox_plan::{
-    GroupName, HomeDirectory, LocaleName, PEOPLE, PackageName, ShellPath, UnitName, UserName,
+    EntryId, GroupName, HomeDirectory, LocaleName, PEOPLE, PackageName, ShellPath, Toggle,
+    UnitName, UserName,
 };
 use toolbox_services::page::PageId;
 use toolbox_text::OutsideText;
@@ -45,8 +46,9 @@ pub struct ServiceRow {
 #[derive(Clone, Debug, Serialize)]
 pub struct ToggleRow {
     pub page: &'static str,
-    pub section: String,
-    pub id: String,
+    #[serde(serialize_with = "serialize_section")]
+    pub section: SectionId,
+    pub id: EntryId,
     pub name: String,
     /// `None` when the system part was not read. JSON has it as `on`:
     /// true, false, or null for unknown.
@@ -60,19 +62,15 @@ pub struct ToggleRow {
 }
 
 #[derive(Clone, Debug, Serialize)]
-#[expect(
-    clippy::struct_excessive_bools,
-    reason = "each flag is its own field of the JSON row"
-)]
 pub struct KernelRow {
     #[serde(rename = "id")]
     pub name: PackageName,
     pub version: String,
     pub installed: bool,
     pub running: bool,
-    /// The kernel the boot menu starts first. False while the menu is not
+    /// Whether the boot menu starts it first. `None` while the menu is not
     /// read, so the answer never names a default it does not know.
-    pub default: bool,
+    pub default: Option<bool>,
     pub headers: bool,
 }
 
@@ -107,6 +105,14 @@ pub struct GroupRow {
     pub gid: u32,
     pub members: Vec<UserName>,
     pub system: bool,
+}
+
+/// Which accounts a list shows.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Shown {
+    /// The people's accounts and root.
+    People,
+    All,
 }
 
 impl ToggleRow {
@@ -149,8 +155,8 @@ pub fn toggles(
                 .flat_map(move |section| {
                     section.entries.into_iter().map(move |entry| ToggleRow {
                         page: page_id(*page),
-                        section: section.section.id().to_string(),
-                        id: entry.entry.id().to_owned(),
+                        section: section.section.id().clone(),
+                        id: entry.entry.entry_id().clone(),
                         name: entry.entry.title().to_owned(),
                         state: entry.state.system,
                         available: entry.state.available,
@@ -171,8 +177,8 @@ pub fn apps(apps: &Apps, category: Option<&str>, snapshot: &Snapshot) -> Vec<Tog
             let entry = state(hit.catalog, hit.entry, snapshot, &changes);
             ToggleRow {
                 page: "apps",
-                section: hit.category.id().to_string(),
-                id: hit.entry.id().to_owned(),
+                section: hit.category.id().clone(),
+                id: hit.entry.entry_id().clone(),
                 name: hit.entry.title().to_owned(),
                 state: entry.system,
                 available: entry.available,
@@ -184,14 +190,19 @@ pub fn apps(apps: &Apps, category: Option<&str>, snapshot: &Snapshot) -> Vec<Tog
 /// `None` without the kernel packages: pacman's databases were not read.
 pub fn kernels(snapshot: &Snapshot, menus: BootMenus<'_>) -> Option<Vec<KernelRow>> {
     let (listed, booted) = kernels_of(snapshot)?;
-    let default = Listing::of(snapshot, menus)?.default_kernel().cloned();
+    let listing = Listing::of(snapshot, menus)?;
+    let default = listing.default_kernel();
 
     Some(
         listed
             .into_iter()
             .map(|kernel| KernelRow {
                 running: booted.as_ref() == Some(&kernel.name),
-                default: default.as_ref() == Some(&kernel.name),
+                default: match default {
+                    DefaultKernel::Unread => None,
+                    DefaultKernel::NoKernel => Some(false),
+                    DefaultKernel::Kernel(name) => Some(name == &kernel.name),
+                },
                 installed: kernel.installed.is_some(),
                 version: kernel.installed.unwrap_or(kernel.version),
                 name: kernel.name,
@@ -240,21 +251,20 @@ pub fn users(snapshot: &Snapshot) -> Option<Vec<UserRow>> {
     Some(rows)
 }
 
-/// The people's accounts and root, unless `all`, and how many system
-/// accounts stayed out.
-pub fn people(rows: Vec<UserRow>, all: bool) -> (Vec<UserRow>, usize) {
-    if all {
+/// The accounts `shown` names, and how many system accounts stayed out.
+pub fn people(rows: Vec<UserRow>, shown: Shown) -> (Vec<UserRow>, usize) {
+    if shown == Shown::All {
         return (rows, 0);
     }
 
     let total = rows.len();
-    let shown: Vec<UserRow> = rows
+    let kept: Vec<UserRow> = rows
         .into_iter()
         .filter(|row| row.uid == 0 || PEOPLE.contains(&row.uid))
         .collect();
 
-    let hidden = total - shown.len();
-    (shown, hidden)
+    let hidden = total - kept.len();
+    (kept, hidden)
 }
 
 /// `None` without the accounts.
@@ -288,10 +298,17 @@ fn page_id(page: TogglePage) -> &'static str {
 }
 
 /// A state as its strum string, which the page's code and the JSON share.
-fn as_str<T, S>(value: &T, serializer: S) -> Result<S::Ok, S::Error>
+pub fn as_str<T, S>(value: &T, serializer: S) -> Result<S::Ok, S::Error>
 where
     T: Copy + Into<&'static str>,
     S: serde::Serializer,
 {
     serializer.serialize_str((*value).into())
+}
+
+fn serialize_section<S>(section: &SectionId, serializer: S) -> Result<S::Ok, S::Error>
+where
+    S: serde::Serializer,
+{
+    serializer.serialize_str(section.as_str())
 }

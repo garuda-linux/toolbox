@@ -15,7 +15,7 @@ use toolbox_plan::{
 use toolbox_services::apply::Launcher;
 
 use super::carry_out;
-use crate::out::{Out, Settings};
+use crate::out::{Out, OutputSettings};
 
 struct Script(String);
 
@@ -117,7 +117,7 @@ fn run_with(
         runtime.handle(),
         launcher,
         prompt,
-        &mut Out::new(&mut out, Settings::default()),
+        &mut Out::new(&mut out, OutputSettings::default()),
     );
 
     (exit, String::from_utf8(out).unwrap())
@@ -262,7 +262,7 @@ fn a_dry_run_prints_the_plan_and_never_asks_or_runs() {
         runtime.handle(),
         helper(Outcome::Succeeded),
         &mut piped,
-        &mut Out::new(&mut out, Settings::default()),
+        &mut Out::new(&mut out, OutputSettings::default()),
     );
 
     let out = String::from_utf8(out).unwrap();

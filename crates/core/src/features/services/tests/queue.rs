@@ -1,11 +1,11 @@
 //! Each unit wish lands in the domain of its kind and scope.
 
-use toolbox_plan::UnitScope;
+use toolbox_plan::{Toggle, UnitScope};
 
 use super::super::{UnitWish, queue};
 use crate::domains::{SystemUnitMasks, SystemUnits, UserUnitMasks, UserUnits};
 use crate::test_support::unit;
-use crate::{ChangeSet, Snapshot, Toggle};
+use crate::{ChangeSet, Snapshot};
 
 fn queued(scope: UnitScope, wish: UnitWish) -> ChangeSet {
     let mut changes = ChangeSet::default();

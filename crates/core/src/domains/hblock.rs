@@ -7,12 +7,12 @@ mod tests;
 use std::borrow::Cow;
 use std::sync::LazyLock;
 
-use toolbox_plan::{KnownPackage, PackageName, PlannedAction, RootAction};
+use toolbox_plan::{KnownPackage, PackageName, PlannedAction, RootAction, Toggle};
 pub use toolbox_state::settings::HblockState;
 
 use super::install;
 use crate::SummaryCode;
-use crate::domain::{Domain, Single, Stage, Staged, Summary, Toggle};
+use crate::domain::{Domain, Single, Stage, Staged, Summary};
 
 static HBLOCK: LazyLock<PackageName> =
     LazyLock::new(|| const { KnownPackage::new("hblock") }.name());

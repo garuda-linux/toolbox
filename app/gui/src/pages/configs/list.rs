@@ -1,4 +1,3 @@
-use std::borrow::Cow;
 use std::collections::BTreeSet;
 
 use egui::{Key, Label, Ui};
@@ -269,14 +268,16 @@ fn controls(
     // Files of the user can also open in the desktop's app. The menu
     // comes before the button, as on every page.
     let in_app = !row.admin && row.kind != RowKind::Folder;
-    if in_app || !row.url.is_empty() {
+    if in_app || row.url.is_some() {
         more(ui, name, |ui| {
             if in_app && item(ui, "configs-open-in-app", true) {
                 context.commands.send(ConfigsCommand::Open(key.clone()));
             }
 
-            if !row.url.is_empty() && item(ui, "configs-wiki-open", true) {
-                crate::links::open(&ctx, &row.url);
+            if let Some(url) = &row.url
+                && item(ui, "configs-wiki-open", true)
+            {
+                crate::links::open(&ctx, url);
             }
         });
     }
@@ -341,24 +342,22 @@ fn editable(context: &PageContext<'_>, key: &ConfigKey) -> bool {
 
 fn hover(ctx: &egui::Context, row: &Row, key: &ConfigKey) -> String {
     let id = &key.entry;
-    let description = if row.description.is_empty() {
-        String::new()
-    } else {
+    let description = row.description.as_deref().map(|description| {
         i18n::text_or(
             ctx,
             &format!("catalog-config-files-{id}-description"),
-            &row.description,
+            description,
         )
-        .into_owned()
-    };
+    });
 
     let link = row
-        .link
+        .target
+        .is_some()
         .then(|| texts::link(ctx, row))
         .filter(|link| *link != texts::row_status(ctx, row));
 
     link.into_iter()
-        .chain((!description.is_empty()).then_some(Cow::Owned(description)))
+        .chain(description)
         .collect::<Vec<_>>()
         .join("\n")
 }

@@ -22,13 +22,12 @@ pub mod users;
 use core::panic::Location;
 
 use crossbeam_channel::{Receiver, Sender};
-use toolbox_core::Toggle;
 use toolbox_core::features::maintenance::RunNow;
-use toolbox_gui_kit::toasts::ToastKind;
+use toolbox_gui_kit::toasts;
 use toolbox_plan::protocol::TerminalSize;
 use toolbox_plan::{
     DnsProvider, GarudaUpdateFlag, LocaleEntry, LocaleName, MergeChoice, MergeCopy, PackageName,
-    ShellPath, UnitName, UnitOperation, UnitScope, WifiBackend,
+    ShellPath, Toggle, UnitName, UnitOperation, UnitScope, WifiBackend,
 };
 
 pub use self::boot::BootCommand;
@@ -94,7 +93,7 @@ pub enum AppCommand {
     /// A note about a background result nobody waited on, at the top
     /// right of the page.
     Toast {
-        kind: ToastKind,
+        kind: toasts::Kind,
         text: String,
     },
     Kernel(KernelCommand),

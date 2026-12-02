@@ -1,6 +1,8 @@
 use egui::Ui;
 use toolbox_gui_kit::tokens::Sizes;
-use toolbox_gui_kit::widgets::{NavDensity, NavLook, group_label_height, nav_divider_height};
+use toolbox_gui_kit::widgets::{
+    NavDensity, NavLook, NavWidth, group_label_height, nav_divider_height,
+};
 use toolbox_plan::VariantArray as _;
 
 use crate::page::{Group, PageId};
@@ -136,7 +138,11 @@ impl Density {
 
     pub(super) const fn look(self) -> NavLook {
         NavLook {
-            expanded: self.expanded,
+            width: if self.expanded {
+                NavWidth::Expanded
+            } else {
+                NavWidth::Collapsed
+            },
             height: self.row,
         }
     }

@@ -7,12 +7,12 @@ use egui::{Ui, ViewportId};
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable as _;
 
-use super::{ToastKind, ToastTexts, Toasts, raise};
+use super::{Kind, Texts, Toasts, raise};
 use crate::testing::harness;
 use crate::tokens::Sizes;
 use crate::widgets::{SearchTexts, page_header, page_toolbar, search_field};
 
-const TEXTS: ToastTexts<'static> = ToastTexts {
+const TEXTS: Texts<'static> = Texts {
     name: "Notification",
 };
 
@@ -34,7 +34,7 @@ fn later(harness: &mut Harness<'static, Toasts>, seconds: f64) {
     harness.step();
 }
 
-fn with(kind: ToastKind, text: &str) -> Toasts {
+fn with(kind: Kind, text: &str) -> Toasts {
     let mut toasts = Toasts::default();
     toasts.add(kind, text);
     toasts
@@ -42,14 +42,14 @@ fn with(kind: ToastKind, text: &str) -> Toasts {
 
 #[test]
 fn a_note_is_a_status_message_with_its_text_and_a_failure_an_alert() {
-    let harness = shown(with(ToastKind::Info, "The link did not open."));
+    let harness = shown(with(Kind::Info, "The link did not open."));
     assert!(
         harness
             .query_by_role_and_label(Role::Status, "Notification: The link did not open.")
             .is_some()
     );
 
-    let error = shown(with(ToastKind::Error, "Firefox did not start."));
+    let error = shown(with(Kind::Error, "Firefox did not start."));
     assert!(
         error
             .query_by_role_and_label(Role::Alert, "Notification: Firefox did not start.")
@@ -59,7 +59,7 @@ fn a_note_is_a_status_message_with_its_text_and_a_failure_an_alert() {
 
 #[test]
 fn a_note_goes_after_seven_seconds_as_kirigami_times_it() {
-    let mut harness = shown(with(ToastKind::Info, "Copied"));
+    let mut harness = shown(with(Kind::Info, "Copied"));
 
     later(&mut harness, 5.5);
     assert_eq!(harness.state().texts(), ["Copied"]);
@@ -70,7 +70,7 @@ fn a_note_goes_after_seven_seconds_as_kirigami_times_it() {
 
 #[test]
 fn an_error_has_no_longer_timeout_than_a_note() {
-    let mut harness = shown(with(ToastKind::Error, "Firefox did not start."));
+    let mut harness = shown(with(Kind::Error, "Firefox did not start."));
 
     later(&mut harness, 5.5);
     assert_eq!(harness.state().texts(), ["Firefox did not start."]);
@@ -83,7 +83,7 @@ fn an_error_has_no_longer_timeout_than_a_note() {
 fn a_note_raised_after_an_idle_window_is_still_there_on_its_first_frame() {
     let mut harness = shown(Toasts::default());
 
-    harness.state_mut().add(ToastKind::Info, "Copied");
+    harness.state_mut().add(Kind::Info, "Copied");
     later(&mut harness, 10.0);
     harness.step();
 
@@ -92,7 +92,7 @@ fn a_note_raised_after_an_idle_window_is_still_there_on_its_first_frame() {
 
 #[test]
 fn hovering_a_note_keeps_it() {
-    let mut harness = shown(with(ToastKind::Info, "Copied"));
+    let mut harness = shown(with(Kind::Info, "Copied"));
     harness.get_by_label("Copied").hover();
     harness.step();
 
@@ -103,7 +103,7 @@ fn hovering_a_note_keeps_it() {
 
 #[test]
 fn a_click_closes_a_note_and_it_has_no_close_button() {
-    let mut harness = shown(with(ToastKind::Error, "Firefox did not start."));
+    let mut harness = shown(with(Kind::Error, "Firefox did not start."));
     assert!(
         harness
             .query_by_role_and_label(Role::Button, "Close")
@@ -119,8 +119,8 @@ fn a_click_closes_a_note_and_it_has_no_close_button() {
 
 #[test]
 fn notes_stack_up_from_the_bottom_centre_with_the_newest_on_top() {
-    let mut toasts = with(ToastKind::Info, "First");
-    toasts.add(ToastKind::Info, "Second");
+    let mut toasts = with(Kind::Info, "First");
+    toasts.add(Kind::Info, "Second");
     let harness = shown(toasts);
 
     let first = harness.get_by_label("First").rect();
@@ -135,7 +135,7 @@ fn notes_stack_up_from_the_bottom_centre_with_the_newest_on_top() {
 fn a_widget_raises_a_note_through_the_context() {
     let mut harness = shown(Toasts::default());
 
-    raise(&harness.ctx, ToastKind::Info, "Copied");
+    raise(&harness.ctx, Kind::Info, "Copied");
     harness.run_steps(2);
 
     assert_eq!(harness.state().texts(), ["Copied"]);
@@ -171,7 +171,7 @@ fn notes_sit_at_the_bottom_of_the_page_under_a_header_and_toolbar_too() {
             toasts.show(ui.ctx(), page, TEXTS);
         },
         (
-            with(ToastKind::Error, "The services could not be read."),
+            with(Kind::Error, "The services could not be read."),
             String::new(),
         ),
     );
@@ -203,7 +203,7 @@ fn top_of(harness: &Harness<'static, Toasts>, text: &str) -> f32 {
 fn a_new_note_drops_into_place() {
     let mut harness = smooth(Toasts::default());
     harness.run();
-    harness.state_mut().add(ToastKind::Info, "First");
+    harness.state_mut().add(Kind::Info, "First");
     harness.step();
     harness.step();
     let entering = top_of(&harness, "First");
@@ -217,7 +217,7 @@ fn a_new_note_drops_into_place() {
 
 #[test]
 fn a_clicked_note_fades_before_it_goes() {
-    let mut harness = smooth(with(ToastKind::Info, "First"));
+    let mut harness = smooth(with(Kind::Info, "First"));
     harness.run();
 
     harness.get_by_label("First").click();
@@ -231,8 +231,8 @@ fn a_clicked_note_fades_before_it_goes() {
 
 #[test]
 fn the_notes_above_a_closed_one_move_down_rather_than_jump() {
-    let mut toasts = with(ToastKind::Info, "First");
-    toasts.add(ToastKind::Info, "Second");
+    let mut toasts = with(Kind::Info, "First");
+    toasts.add(Kind::Info, "Second");
     let mut harness = smooth(toasts);
     harness.run();
     let above = top_of(&harness, "Second");
@@ -265,7 +265,7 @@ fn with_less_motion_a_note_shows_and_goes_at_once() {
     let mut harness = smooth(Toasts::default());
     crate::theme::set_reduced_motion(&harness.ctx, true);
     harness.run();
-    harness.state_mut().add(ToastKind::Info, "First");
+    harness.state_mut().add(Kind::Info, "First");
     harness.step();
     harness.step();
     let resting = top_of(&harness, "First");
@@ -291,7 +291,7 @@ fn repaint_delay(harness: &Harness<'static, Toasts>) -> Duration {
 
 #[test]
 fn a_note_waits_while_the_window_is_away() {
-    let mut harness = shown(with(ToastKind::Info, "Copied"));
+    let mut harness = shown(with(Kind::Info, "Copied"));
     harness.input_mut().focused = false;
 
     later(&mut harness, 10.0);
@@ -304,7 +304,7 @@ fn a_note_waits_while_the_window_is_away() {
 
 #[test]
 fn a_note_still_shows_on_the_frame_the_window_comes_back() {
-    let mut harness = shown(with(ToastKind::Info, "Copied"));
+    let mut harness = shown(with(Kind::Info, "Copied"));
     harness.input_mut().focused = false;
     harness.step();
 
@@ -320,7 +320,7 @@ fn a_note_still_shows_on_the_frame_the_window_comes_back() {
 fn at_most_four_notes_stay_open_and_a_fifth_takes_the_place_of_the_oldest() {
     let mut toasts = Toasts::default();
     for text in ["one", "two", "three", "four", "five"] {
-        toasts.add(ToastKind::Info, text);
+        toasts.add(Kind::Info, text);
     }
 
     let open: Vec<&str> = toasts

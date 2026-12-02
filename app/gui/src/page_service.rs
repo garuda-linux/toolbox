@@ -57,39 +57,87 @@ pub enum Answer {
     ShowPage(PageId),
 }
 
-/// What a service made of a command: the queue edit of a click, which App
-/// takes in the same frame, and what App should do next.
-#[derive(Debug, Default)]
-pub struct Handled {
-    /// A service took the command, so App does nothing more with it, also
-    /// for a click that was refused.
-    pub taken: bool,
-    pub edit: Option<ChangeSet>,
-    pub answers: Vec<AppCommand>,
+/// How the last plan ended.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PlanEnd {
+    Succeeded,
+    Failed,
+}
+
+/// What a service made of a command.
+#[derive(Debug)]
+pub enum Handled {
+    /// The service does not run the command, so another one or App does.
+    Passed,
+    /// The service ran the command, so App does nothing more with it, also
+    /// for a click that was refused. App takes the queue edit of a click
+    /// in the same frame, then does what the answers ask.
+    Taken {
+        edit: Option<ChangeSet>,
+        answers: Vec<AppCommand>,
+    },
+}
+
+impl PlanEnd {
+    pub const fn of(succeeded: bool) -> Self {
+        if succeeded {
+            Self::Succeeded
+        } else {
+            Self::Failed
+        }
+    }
+
+    pub const fn succeeded(self) -> bool {
+        matches!(self, Self::Succeeded)
+    }
 }
 
 impl Handled {
     pub const fn taken() -> Self {
-        Self {
-            taken: true,
+        Self::Taken {
             edit: None,
             answers: Vec::new(),
         }
     }
 
     pub const fn edit(edit: ChangeSet) -> Self {
-        Self {
-            taken: true,
+        Self::Taken {
             edit: Some(edit),
             answers: Vec::new(),
         }
     }
 
     pub const fn answers(answers: Vec<AppCommand>) -> Self {
-        Self {
-            taken: true,
+        Self::Taken {
             edit: None,
             answers,
+        }
+    }
+}
+
+#[cfg(test)]
+impl Handled {
+    pub const fn is_taken(&self) -> bool {
+        matches!(
+            self,
+            Self::Taken {
+                edit: _,
+                answers: _
+            }
+        )
+    }
+
+    pub const fn queued(&self) -> Option<&ChangeSet> {
+        match self {
+            Self::Taken { edit, answers: _ } => edit.as_ref(),
+            Self::Passed => None,
+        }
+    }
+
+    pub fn asked(&self) -> &[AppCommand] {
+        match self {
+            Self::Taken { edit: _, answers } => answers,
+            Self::Passed => &[],
         }
     }
 }
@@ -105,7 +153,7 @@ pub trait PageService {
         _changes: &ChangeSet,
         _snapshot: &Snapshot,
     ) -> Handled {
-        Handled::default()
+        Handled::Passed
     }
 
     /// Drops the last refused click of `page`. Returns whether this
@@ -123,9 +171,10 @@ pub trait PageService {
         snapshot: &Snapshot,
     ) -> Handled {
         if let AppCommand::DismissRefusal(page) = command {
-            return Handled {
-                taken: self.dismiss_refusal(*page),
-                ..Handled::default()
+            return if self.dismiss_refusal(*page) {
+                Handled::taken()
+            } else {
+                Handled::Passed
             };
         }
 
@@ -150,7 +199,7 @@ pub trait PageService {
         Vec::new()
     }
 
-    fn plan_finished(&mut self, _succeeded: bool) -> Vec<AppCommand> {
+    fn plan_finished(&mut self, _end: PlanEnd) -> Vec<AppCommand> {
         Vec::new()
     }
 }

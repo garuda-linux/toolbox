@@ -10,7 +10,7 @@ use toolbox_plan::EntryId;
 
 use super::{Folders, carry_out, chosen, ids};
 use crate::change::Refused;
-use crate::out::{Out, Settings};
+use crate::out::{Out, OutputSettings};
 
 const FISH: &str = ".config/fish/config.fish";
 
@@ -70,7 +70,7 @@ fn reset_out(
         &folders,
         &mut Answer(answer),
         runtime.handle(),
-        &mut Out::new(&mut sink, Settings::default()),
+        &mut Out::new(&mut sink, OutputSettings::default()),
     );
 
     (exit, String::from_utf8(sink).unwrap())

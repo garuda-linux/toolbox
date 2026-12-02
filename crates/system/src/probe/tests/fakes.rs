@@ -249,7 +249,7 @@ impl MergeSource for FakeMerges {
 
 /// The route the helper gives the test user: accepted, unless a test
 /// changes it.
-pub struct FakeRoute(Result<(), fn() -> toolbox_exec::RouteProblem>);
+pub struct FakeRoute(Result<(), fn() -> toolbox_exec::RouteProblemError>);
 
 impl FakeRoute {
     pub const fn accepted() -> Self {
@@ -258,7 +258,7 @@ impl FakeRoute {
 }
 
 impl RouteSource for FakeRoute {
-    fn route(&self) -> Result<(), toolbox_exec::RouteProblem> {
+    fn route(&self) -> Result<(), toolbox_exec::RouteProblemError> {
         self.0.map_err(|problem| problem())
     }
 }

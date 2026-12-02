@@ -2,7 +2,7 @@ mod packs;
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use toolbox_plan::LocaleName;
+use toolbox_plan::{LocaleName, Toggle};
 
 use super::{
     LanguagePackRow, LocaleRow, LocaleWords, add_missing_packs, drop_stranded_packs,
@@ -20,7 +20,7 @@ use crate::features::locales::{
     pick, toggle,
 };
 use crate::test_support::{locale, locale_entry, package, packages};
-use crate::{ChangeSet, Single, Snapshot, Toggle};
+use crate::{ChangeSet, Single, Snapshot};
 
 fn locales(snapshot: &Snapshot, changes: &ChangeSet, filter: &Filter) -> Vec<LocaleRow> {
     let rows = all_locales(snapshot, changes);

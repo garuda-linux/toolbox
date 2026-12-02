@@ -1,5 +1,5 @@
 use toolbox_core::features::boot::Refusal as BootRefusal;
-use toolbox_core::features::boot::edit::EditProblem;
+use toolbox_core::features::boot::edit::BootEditError;
 use toolbox_core::features::bootrepair::Refusal as RepairRefusal;
 use toolbox_core::features::locales::Refusal as LocaleRefusal;
 use toolbox_core::features::network::Refusal as DriverRefusal;
@@ -72,7 +72,7 @@ fn every_refusal_has_its_own_english_line() {
         .chain(accounts.map(|refusal| account(refusal).into_owned()))
         .chain(locales.map(|refusal| locale(refusal).into_owned()))
         .chain(drivers.map(|refusal| driver(refusal).into_owned()))
-        .chain(boots.map(|refusal| boot_edit(EditProblem::Refused(refusal), "x")))
+        .chain(boots.map(|refusal| boot_edit(BootEditError::Refused(refusal), "x")))
         .chain([switch_unknown().into_owned(), switch_unmet().into_owned()])
         .collect();
 
@@ -106,15 +106,15 @@ fn the_last_admin_says_why_it_stays() {
 #[test]
 fn a_bad_boot_value_names_the_value() {
     let invalid = GrubPicture::new("/boot/../x.png").unwrap_err();
-    let line = boot_edit(EditProblem::Invalid(invalid), "/boot/../x.png");
+    let line = boot_edit(BootEditError::Invalid(invalid), "/boot/../x.png");
     one_line(&line);
     assert_eq!(line, "`/boot/../x.png` is not a full path to a file");
 
-    let theme = boot_edit(EditProblem::Refused(BootRefusal::UnknownTheme), "spin");
+    let theme = boot_edit(BootEditError::Refused(BootRefusal::UnknownTheme), "spin");
     assert_eq!(theme, "`spin` is not an installed Plymouth theme");
 
     assert_eq!(
-        boot_edit(EditProblem::OutOfRange, "9000"),
+        boot_edit(BootEditError::OutOfRange, "9000"),
         "`9000` cannot be used here"
     );
 }

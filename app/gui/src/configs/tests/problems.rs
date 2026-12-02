@@ -2,7 +2,7 @@
 
 use toolbox_core::features::configs::session::{Phase, ProblemCode};
 use toolbox_plan::ConfigFilePath;
-use toolbox_system::ReadProblem;
+use toolbox_system::ConfigReadError;
 use toolbox_system::pkexec::HelperError;
 
 use super::{Machine, configs_on, is_editor, settle};
@@ -12,12 +12,12 @@ use crate::configs::jobs::{problem_of, stopped};
 /// helper printed stay as the detail.
 #[test]
 fn a_helper_failure_names_its_cause_and_keeps_the_helpers_words() {
-    let ended = problem_of(ReadProblem::Failed(HelperError::Ended {
+    let ended = problem_of(ConfigReadError::Failed(HelperError::Ended {
         code: Some(3_i32),
         words: "no key".to_owned(),
     }));
 
-    let timed_out = problem_of(ReadProblem::Failed(HelperError::TimedOut));
+    let timed_out = problem_of(ConfigReadError::Failed(HelperError::TimedOut));
 
     assert_eq!(
         [
@@ -33,7 +33,7 @@ fn a_helper_failure_names_its_cause_and_keeps_the_helpers_words() {
 
 #[test]
 fn a_cancelled_read_and_a_stopped_worker_bring_no_english_detail() {
-    let cancelled = problem_of(ReadProblem::Cancelled);
+    let cancelled = problem_of(ConfigReadError::Cancelled);
     let worker = stopped();
 
     assert_eq!(

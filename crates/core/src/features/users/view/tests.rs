@@ -141,8 +141,9 @@ fn without_the_account_files_there_is_nothing_to_list() {
 
 #[test]
 fn the_lock_entry_takes_a_queued_wish_back_before_it_flips() {
+    use toolbox_plan::Toggle;
+
     use super::LockAction;
-    use crate::Toggle;
 
     assert_eq!(
         LockAction::of(Some(Toggle::On), Some(Toggle::Off)),

@@ -47,7 +47,7 @@ pub(super) enum Kind {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Mount {
     pub source: String,
-    pub point: String,
+    pub point: PathBuf,
 }
 
 /// Whether a symlink at a device path leads to its target, as the names
@@ -203,7 +203,7 @@ fn parse_mount(line: &str) -> Option<Mount> {
 
     Some(Mount {
         source: unescape(source),
-        point: unescape(point),
+        point: PathBuf::from(unescape(point)),
     })
 }
 

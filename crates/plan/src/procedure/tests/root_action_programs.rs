@@ -2,7 +2,8 @@ use strum::VariantArray as _;
 
 use super::root_actions::every_root_action;
 use crate::procedure::{Builtin, Command, Invocation, Program, initramfs_rebuilds, uki_rebuilds};
-use crate::{Editor, EspPlace, InstalledLoader, boot_loader_steps};
+use crate::sdboot::EspPlace;
+use crate::{Editor, InstalledLoader, boot_loader_steps};
 
 /// The programs a root action must never run: the AUR helper, makepkg and git run as the
 /// user, and the editors belong to user steps only.

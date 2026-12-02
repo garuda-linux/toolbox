@@ -1,7 +1,8 @@
 use super::{
-    ConfigWord, EditError, HomePath, InvalidConfigWord, InvalidHomePath, Rewrite, UserConfigEdit,
+    ConfigWord, EditError, HomePath, InvalidConfigWordError, InvalidHomePathError, Rewrite,
+    UserConfigEdit,
 };
-use crate::{InvalidPathShape, Toggle};
+use crate::{InvalidPathShapeError, Toggle};
 
 /// `~/.config/kwinrc` after `kwriteconfig6` set the key in the Lima image.
 const WRITTEN: &[u8] = crate::testing::user_config::KWINRC.as_bytes();
@@ -48,11 +49,11 @@ fn home_paths_stay_below_the_home() {
     assert_eq!(path(".config/kwinrc").to_string(), "~/.config/kwinrc");
     assert_eq!(
         HomePath::new(""),
-        Err(InvalidHomePath::Shape(InvalidPathShape::Empty))
+        Err(InvalidHomePathError::Shape(InvalidPathShapeError::Empty))
     );
     assert!(matches!(
         HomePath::new("/etc/passwd"),
-        Err(InvalidHomePath::Absolute(_))
+        Err(InvalidHomePathError::Absolute(_))
     ));
 
     for bad in [
@@ -66,9 +67,9 @@ fn home_paths_stay_below_the_home() {
         assert!(
             matches!(
                 HomePath::new(bad),
-                Err(InvalidHomePath::Shape(InvalidPathShape::InvalidComponent(
-                    _
-                )))
+                Err(InvalidHomePathError::Shape(
+                    InvalidPathShapeError::InvalidComponent(_)
+                ))
             ),
             "{bad}"
         );
@@ -76,20 +77,22 @@ fn home_paths_stay_below_the_home() {
 
     assert_eq!(
         HomePath::new("a\nb"),
-        Err(InvalidHomePath::Shape(InvalidPathShape::InvalidCharacter(
-            '\n'
-        )))
+        Err(InvalidHomePathError::Shape(
+            InvalidPathShapeError::InvalidCharacter('\n')
+        ))
     );
     assert!(matches!(
         HomePath::new("a".repeat(2000)),
-        Err(InvalidHomePath::Shape(InvalidPathShape::TooLong { max: _ }))
+        Err(InvalidHomePathError::Shape(
+            InvalidPathShapeError::TooLong { max: _ }
+        ))
     ));
 }
 
 #[test]
 fn config_words_cannot_change_the_structure_of_a_file() {
     assert_eq!(word("SKIP_HOST_UPDATE").as_str(), "SKIP_HOST_UPDATE");
-    assert_eq!(ConfigWord::new(""), Err(InvalidConfigWord::Empty));
+    assert_eq!(ConfigWord::new(""), Err(InvalidConfigWordError::Empty));
 
     for (bad, character) in [
         ("a=b", '='),
@@ -100,13 +103,13 @@ fn config_words_cannot_change_the_structure_of_a_file() {
     ] {
         assert_eq!(
             ConfigWord::new(bad),
-            Err(InvalidConfigWord::InvalidCharacter(character))
+            Err(InvalidConfigWordError::InvalidCharacter(character))
         );
     }
 
     assert!(matches!(
         ConfigWord::new(" x"),
-        Err(InvalidConfigWord::Padded(_))
+        Err(InvalidConfigWordError::Padded(_))
     ));
 }
 
@@ -117,7 +120,7 @@ fn config_words_refuse_hidden_characters() {
 
         assert_eq!(
             ConfigWord::new(value),
-            Err(InvalidConfigWord::InvalidCharacter(character))
+            Err(InvalidConfigWordError::InvalidCharacter(character))
         );
     }
 }

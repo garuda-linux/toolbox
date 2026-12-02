@@ -6,10 +6,10 @@ use std::path::PathBuf;
 use std::process::ExitStatus;
 use std::sync::Arc;
 
-use toolbox_plan::{InvalidName, NameKind, PackageName, Reason};
+use toolbox_plan::{InvalidNameError, NameKind, PackageName, Reason};
 use toolbox_state::aur::order::parse_order;
 use toolbox_state::bootrepair::parse_lsblk;
-use toolbox_system::{Failure, InvalidValue, MissingFact, ProbeError, Stop, Subject};
+use toolbox_system::{MissingFactError, ProbeError, SourceError, Stop, Subject, ValueError};
 
 use super::failure;
 use crate::i18n::set_language;
@@ -34,58 +34,58 @@ fn samples() -> Vec<ProbeError> {
     let order = parse_order("REPO").expect_err("a cut order line");
 
     vec![
-        ProbeError::Failed(Failure::Command {
+        ProbeError::Failed(SourceError::Command {
             command_line: "pacman -Q".to_owned(),
             status: ExitStatus::from_raw(256),
             stderr: "error: nothing".to_owned(),
         }),
-        ProbeError::Failed(Failure::TimedOut {
+        ProbeError::Failed(SourceError::TimedOut {
             command_line: "pacman".to_owned(),
             after: Duration::from_secs(300),
         }),
-        ProbeError::Failed(Failure::Stopped {
+        ProbeError::Failed(SourceError::Stopped {
             command_line: "pacman".to_owned(),
             why: Stop::Cancelled,
         }),
-        ProbeError::Failed(Failure::Stopped {
+        ProbeError::Failed(SourceError::Stopped {
             command_line: "pacman".to_owned(),
             why: Stop::TooLarge,
         }),
-        ProbeError::Failed(Failure::Invalid {
+        ProbeError::Failed(SourceError::Invalid {
             what: Subject::Data("/proc/mounts".to_owned()),
-            error: InvalidValue::from(listing),
+            error: ValueError::from(listing),
         }),
-        ProbeError::Failed(Failure::Invalid {
+        ProbeError::Failed(SourceError::Invalid {
             what: Subject::Data("paru".to_owned()),
-            error: InvalidValue::from(order),
+            error: ValueError::from(order),
         }),
-        ProbeError::Failed(Failure::Invalid {
+        ProbeError::Failed(SourceError::Invalid {
             what: Subject::Data("kernel".to_owned()),
-            error: InvalidValue::Name(InvalidName::new(
+            error: ValueError::Name(InvalidNameError::new(
                 NameKind::KernelRelease,
                 "a b",
                 Reason::InvalidCharacter(' '),
             )),
         }),
-        ProbeError::Failed(Failure::NotUtf8 {
+        ProbeError::Failed(SourceError::NotUtf8 {
             what: Subject::Data("the name".to_owned()),
             raw: OsString::from("x"),
         }),
-        ProbeError::Failed(Failure::Missing(MissingFact::UserId {
+        ProbeError::Failed(SourceError::Missing(MissingFactError::UserId {
             path: PathBuf::from("/proc/self/status"),
         })),
-        ProbeError::Failed(Failure::Missing(MissingFact::Root {
+        ProbeError::Failed(SourceError::Missing(MissingFactError::Root {
             path: PathBuf::from("/proc/mounts"),
         })),
-        ProbeError::Failed(Failure::Missing(MissingFact::BootTime)),
-        ProbeError::Failed(Failure::Missing(MissingFact::KernelRelease)),
-        ProbeError::Failed(Failure::NotAFile {
+        ProbeError::Failed(SourceError::Missing(MissingFactError::BootTime)),
+        ProbeError::Failed(SourceError::Missing(MissingFactError::KernelRelease)),
+        ProbeError::Failed(SourceError::NotAFile {
             path: PathBuf::from("/etc"),
         }),
-        ProbeError::Failed(Failure::NulInPath {
+        ProbeError::Failed(SourceError::NulInPath {
             path: PathBuf::from("/data/x"),
         }),
-        ProbeError::Failed(Failure::Panicked),
+        ProbeError::Failed(SourceError::Panicked),
         ProbeError::fake("/etc/x"),
     ]
 }
@@ -143,9 +143,9 @@ fn every_name_kind_has_its_text_in_each_language() {
         set_language(&ctx, &language.parse().unwrap());
 
         for kind in names_of_every_kind() {
-            let error = ProbeError::Failed(Failure::Invalid {
+            let error = ProbeError::Failed(SourceError::Invalid {
                 what: Subject::Data("a value".to_owned()),
-                error: InvalidValue::Name(InvalidName::new(kind, "a b", Reason::Empty)),
+                error: ValueError::Name(InvalidNameError::new(kind, "a b", Reason::Empty)),
             });
 
             let text = failure(&ctx, &error).expect("a failure has a text");
@@ -159,7 +159,7 @@ fn every_name_kind_has_its_text_in_each_language() {
 fn a_command_failure_reads_in_german() {
     let ctx = egui::Context::default();
     set_language(&ctx, &"de-DE".parse().unwrap());
-    let error = ProbeError::Failed(Failure::Command {
+    let error = ProbeError::Failed(SourceError::Command {
         command_line: "pacman -Q".to_owned(),
         status: ExitStatus::from_raw(256),
         stderr: "error: nothing".to_owned(),
@@ -185,7 +185,7 @@ fn every_subject_phrase_has_its_text_in_each_language() {
         set_language(&ctx, &language.parse().unwrap());
 
         for subject in subjects_of_every_kind() {
-            let error = ProbeError::Failed(Failure::Io {
+            let error = ProbeError::Failed(SourceError::Io {
                 what: subject.clone(),
                 error: Arc::new(io::Error::other("x")),
             });
@@ -204,7 +204,7 @@ fn every_subject_phrase_has_its_text_in_each_language() {
 fn a_subject_phrase_reads_in_german() {
     let ctx = egui::Context::default();
     set_language(&ctx, &"de-DE".parse().unwrap());
-    let error = ProbeError::Failed(Failure::Io {
+    let error = ProbeError::Failed(SourceError::Io {
         what: Subject::BuildOrder {
             package: PackageName::new("paru").unwrap(),
         },
@@ -220,7 +220,7 @@ fn a_subject_phrase_reads_in_german() {
 #[test]
 fn a_subject_phrase_reads_in_english() {
     let ctx = egui::Context::default();
-    let error = ProbeError::Failed(Failure::Io {
+    let error = ProbeError::Failed(SourceError::Io {
         what: Subject::RunningKernel,
         error: Arc::new(io::Error::other("kaputt")),
     });
@@ -236,7 +236,7 @@ fn a_subject_phrase_reads_in_english() {
 #[test]
 fn hidden_characters_of_outside_text_stay_out_of_the_failure_text() {
     let ctx = egui::Context::default();
-    let error = ProbeError::Failed(Failure::Command {
+    let error = ProbeError::Failed(SourceError::Command {
         command_line: "pacman -Q".to_owned(),
         status: ExitStatus::from_raw(256_i32),
         stderr: "error: \u{1b}[2Jnothing\u{202e}".to_owned(),

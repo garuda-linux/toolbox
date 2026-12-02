@@ -139,10 +139,15 @@ pub struct RowList<'a> {
     name: &'a str,
     heights: RowHeights,
     reveal: Option<&'a str>,
-    selected: Option<&'a str>,
-    /// The list has a selection, so its rows fill their whole cell under
-    /// the pointer too.
-    picks: bool,
+    selection: Selection<'a>,
+}
+
+/// A list with a selection fills its rows' whole cell under the pointer
+/// too, also while none is picked.
+#[derive(Clone, Copy, Debug)]
+enum Selection<'a> {
+    None,
+    Pick(Option<&'a str>),
 }
 
 impl<'a> RowList<'a> {
@@ -154,16 +159,14 @@ impl<'a> RowList<'a> {
             name,
             heights,
             reveal: None,
-            selected: None,
-            picks: false,
+            selection: Selection::None,
         }
     }
 
     /// Marks the row of `key` as selected, the one a details pane shows.
     #[must_use = "the list does nothing until shown"]
     pub const fn selected(mut self, key: Option<&'a str>) -> Self {
-        self.selected = key;
-        self.picks = true;
+        self.selection = Selection::Pick(key);
         self
     }
 
@@ -198,7 +201,6 @@ impl<'a> RowList<'a> {
                 let (roving, holds) = stop_for_frame(ui, list, items, self.reveal);
                 let keys = keys::take(ui, roving.held());
                 let stop = roving.stop();
-                let selected = self.selected;
                 let offsets = self.offsets(ui, list, items);
                 let fixed = match self.heights {
                     RowHeights::Fixed(height) => Some(height),
@@ -230,8 +232,11 @@ impl<'a> RowList<'a> {
                         focusable: roving.is_stop(index),
                         toggle: asked && keys.toggle,
                         menu: asked && keys.menu,
-                        selected: selected == Some(item.key()),
-                        picks: self.picks,
+                        selected: matches!(
+                            self.selection,
+                            Selection::Pick(Some(picked)) if picked == item.key()
+                        ),
+                        picks: matches!(self.selection, Selection::Pick(_)),
                         keyed: roving.moved() && index == stop,
                     };
 

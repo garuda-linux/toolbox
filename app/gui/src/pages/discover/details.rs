@@ -11,7 +11,7 @@ use toolbox_core::features::toggles;
 use toolbox_gui_kit::fonts::{BODY, Weight};
 use toolbox_gui_kit::row_cache::Same;
 use toolbox_gui_kit::widgets::{
-    ButtonKind, minor_heading, padded_card, pill_button_with_icon, rich, section_heading,
+    ButtonKind, Wrap, minor_heading, padded_card, pill_button_with_icon, rich, section_heading,
     status_dot, text_link,
 };
 use toolbox_gui_kit::{UiExt as _, icons, tokens};
@@ -103,7 +103,7 @@ fn header(ui: &mut Ui, context: &PageContext<'_>, detail: &Detail) {
     let row = &detail.row;
     let ink = tokens::current(ui.ctx()).text;
     ui.horizontal_top(|ui| {
-        let at = picture_slot(ui, false);
+        let at = picture_slot(ui, Wrap::OneLine);
         ui.vertical(|ui| {
             section_heading(ui, &row.title, "");
             ui.add(Label::new(rich(

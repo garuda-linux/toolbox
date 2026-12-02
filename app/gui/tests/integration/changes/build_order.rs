@@ -9,11 +9,11 @@ use tokio::sync::watch;
 use toolbox_core::domains::{AurPackages, AurWish, InstalledPackages};
 use toolbox_core::features::packages::aur::{AurNames, toggle};
 use toolbox_core::testing::Queue as _;
-use toolbox_core::{ChangeSet, Snapshot, Toggle};
+use toolbox_core::{ChangeSet, Snapshot};
 use toolbox_gui::desktop::DesktopLook;
 use toolbox_gui::packages::{PackagesSetup, SampleAur};
 use toolbox_gui::{App, Setup};
-use toolbox_plan::PackageName;
+use toolbox_plan::{PackageName, Toggle};
 use toolbox_state::aur::{AurRoute, RouteKind};
 use toolbox_state::packages::PackageGraph;
 use toolbox_state::testing::aur::order::OCTOPI_GIT_STDOUT;
@@ -58,7 +58,7 @@ pub(super) fn with_orders_in(
         builder,
         Setup {
             look,
-            queue: toolbox_gui::queue::Queue::in_memory(changes),
+            queue: toolbox_services::queue::Queue::in_memory(changes),
             packages: Some(PackagesSetup {
                 runtime: handle,
                 source: Arc::new(Libalpm::system()),

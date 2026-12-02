@@ -17,15 +17,15 @@ use std::{fs, io};
 
 use clap::CommandFactory as _;
 use clap_complete::Shell;
-use toolbox_cli::Cli;
+use toolbox_cli::args::Cli;
 
-use crate::{Failure, root};
+use crate::{Failure, Mode, root};
 
 const DIR: &str = "data/cli";
 const BIN: &str = "garuda-toolbox";
 
-pub fn cli_docs(check: bool) -> Result<String, Failure> {
-    if check {
+pub fn cli_docs(mode: Mode) -> Result<String, Failure> {
+    if mode == Mode::Check {
         let guide = fs::read_to_string(root().join(exits::GUIDE))
             .map_err(|error| Failure::Problems(vec![format!("{}: {error}", exits::GUIDE)]))?;
 
@@ -36,15 +36,15 @@ pub fn cli_docs(check: bool) -> Result<String, Failure> {
         }
     }
 
-    write_or_check(&root().join(DIR), check)
+    write_or_check(&root().join(DIR), mode)
 }
 
-/// Writes the files below `dir`, or with `check` only compares them.
-fn write_or_check(dir: &Path, check: bool) -> Result<String, Failure> {
-    let made = files()?;
-    let extra = extra_files(dir, &made)?;
+/// Writes the files below `dir`, or with [`Mode::Check`] only compares them.
+fn write_or_check(dir: &Path, mode: Mode) -> Result<String, Failure> {
+    let generated = files()?;
+    let extra = extra_files(dir, &generated)?;
 
-    if check {
+    if mode == Mode::Check {
         let mut stale: Vec<String> = extra
             .iter()
             .map(|path| {
@@ -56,7 +56,8 @@ fn write_or_check(dir: &Path, check: bool) -> Result<String, Failure> {
             .collect();
 
         stale.extend(
-            made.iter()
+            generated
+                .iter()
                 .filter(|(name, text)| {
                     fs::read(dir.join(name)).ok().as_deref() != Some(text.as_slice())
                 })
@@ -69,14 +70,24 @@ fn write_or_check(dir: &Path, check: bool) -> Result<String, Failure> {
         );
 
         return if stale.is_empty() {
-            Ok(format!("{} command line files are up to date", made.len()))
+            Ok(format!(
+                "{} command line files are up to date",
+                generated.len()
+            ))
         } else {
             Err(Failure::Problems(stale))
         };
     }
 
+    if mode == Mode::DryRun {
+        return Ok(format!(
+            "would write {} command line files",
+            generated.len()
+        ));
+    }
+
     fs::create_dir_all(dir).map_err(|error| Failure::Problems(vec![error.to_string()]))?;
-    for (name, text) in &made {
+    for (name, text) in &generated {
         fs::write(dir.join(name), text).map_err(|error| {
             Failure::Problems(vec![format!("{}/{name}: {error}", dir.display())])
         })?;
@@ -89,7 +100,7 @@ fn write_or_check(dir: &Path, check: bool) -> Result<String, Failure> {
 
     Ok(format!(
         "wrote {} command line files to {}",
-        made.len(),
+        generated.len(),
         dir.display()
     ))
 }

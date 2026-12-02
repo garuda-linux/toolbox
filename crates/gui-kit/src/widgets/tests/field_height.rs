@@ -27,9 +27,8 @@ const KINDS: [(&str, Kind); 7] = [
         text_field_with_unit(ui, TextEdit::singleline(&mut text), "min").accessible_name(NAME);
     }),
     ("number field", |ui| {
-        _ = NumberField::new(&mut 5, 0..=10)
+        _ = NumberField::new(NAME, &mut 5, 0..=10)
             .width(72.0)
-            .name(NAME)
             .show(ui)
             .response;
     }),

@@ -17,7 +17,7 @@ use toolbox_cli::args::Read;
 use toolbox_cli::output::{ColorEnv, ColorMode, Paint, Row, Style, json, style};
 
 pub use self::text::{Said, error_object, failure_text, warning_object};
-use self::text::{Sink, failed_text, lost_sink, said, sink};
+use self::text::{Sink, failed_text, lost_sink, said_text, sink};
 
 pub struct Listing<'a> {
     pub title: &'a str,
@@ -45,7 +45,7 @@ pub enum Json {
 
 /// `--color`, `--width`, `--quiet`, `--verbose` and `--json`.
 #[derive(Clone, Copy, Debug)]
-pub struct Settings {
+pub struct OutputSettings {
     pub color: ColorMode,
     pub width: Option<NonZeroUsize>,
     pub quiet: bool,
@@ -56,7 +56,7 @@ pub struct Settings {
 /// Where a command writes, with the choices it writes under.
 pub struct Out<'w> {
     writer: &'w mut dyn Write,
-    settings: Settings,
+    settings: OutputSettings,
     /// The errors of a read under `--json`, in the order they came.
     kept: Vec<Said>,
     /// The kind of the first write that failed. Later writes go on, so the
@@ -71,7 +71,7 @@ pub struct Ended {
 }
 
 impl<'w> Out<'w> {
-    pub fn new(writer: &'w mut dyn Write, settings: Settings) -> Self {
+    pub fn new(writer: &'w mut dyn Write, settings: OutputSettings) -> Self {
         Self {
             writer,
             settings,
@@ -88,7 +88,7 @@ impl<'w> Out<'w> {
         self.keep(&result);
     }
 
-    pub const fn settings(&self) -> Settings {
+    pub const fn settings(&self) -> OutputSettings {
         self.settings
     }
 
@@ -200,14 +200,14 @@ pub fn write_listing(listing: Listing<'_>, out: &mut Out<'_>) -> Exit {
 }
 
 /// [`Out::paint`] for `settings`, for text made before a writer exists.
-pub fn paint(settings: Settings) -> Paint {
+pub fn paint(settings: OutputSettings) -> Paint {
     let terminal = io::stdout().is_terminal();
     Paint::new(style_on(settings.color, terminal))
         .width(columns(settings).map(NonZeroUsize::get))
         .quiet(settings.quiet)
 }
 
-fn columns(settings: Settings) -> Option<NonZeroUsize> {
+fn columns(settings: OutputSettings) -> Option<NonZeroUsize> {
     let stdout = io::stdout();
     let terminal = stdout.is_terminal();
     settings
@@ -243,10 +243,10 @@ pub fn say_error(out: &mut Out<'_>, text: &str) {
     let settings = out.settings;
     match sink(settings.json) {
         Sink::Line => {
-            write!(out, "{}", said(out.paint(), text, true));
+            write!(out, "{}", crate::apply::error_line(text, None));
         }
         Sink::Text => {
-            write!(io::stderr(), "{}", said(out.paint(), text, false)).ok();
+            write!(io::stderr(), "{}", said_text(out.paint(), text)).ok();
         }
         Sink::Kept => out.kept.push(Said::new(text, None)),
     }
@@ -256,7 +256,7 @@ pub fn say_error(out: &mut Out<'_>, text: &str) {
 /// A change's `--json` gets a JSON Lines `warning` on standard output, a
 /// read's `--json` an object on standard error, else a `warning:` line on
 /// standard error.
-pub fn warn(settings: Settings, text: &str) {
+pub fn warn(settings: OutputSettings, text: &str) {
     match settings.json {
         Json::Lines => {
             write!(io::stdout(), "{}", crate::apply::warning_line(text)).ok();
@@ -280,7 +280,7 @@ pub fn stderr_paint(color: ColorMode) -> Paint {
 /// `error: …` and its `hint: …` line, painted for standard error, as a
 /// start problem prints it before any command runs.
 pub fn error_text(text: &str) -> String {
-    said(stderr_paint(ColorMode::Auto), text, false)
+    said_text(stderr_paint(ColorMode::Auto), text)
 }
 
 /// `what` went wrong, as one line. A program's own words in `raw` follow
@@ -315,7 +315,7 @@ pub fn kept_errors(kept: &[Said], exit: Exit) -> String {
 
 /// Output that never reached its reader, as one `error:` line on standard
 /// error, or under any `--json` as an object for the end.
-pub fn lost(settings: Settings, kind: io::ErrorKind) -> Option<Said> {
+pub fn lost(settings: OutputSettings, kind: io::ErrorKind) -> Option<Said> {
     let text = format!("the output was lost: {kind}");
 
     match lost_sink(settings.json) {

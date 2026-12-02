@@ -6,12 +6,12 @@ mod tests;
 
 use std::borrow::Cow;
 
-use toolbox_plan::{PlannedAction, RootAction, UnitName, UserAction};
+use toolbox_plan::{PlannedAction, RootAction, Toggle, UnitName, UserAction};
 pub use toolbox_state::parts::{EnabledUnits, EnabledUserUnits};
 
 use super::{on_off, toggled};
 use crate::SummaryCode;
-use crate::domain::{Domain, Stage, Staged, Summary, Toggle};
+use crate::domain::{Domain, Stage, Staged, Summary};
 
 /// The user's teardown runs before the system's, so the root steps of an
 /// apply stay one batch behind one password.
@@ -70,8 +70,8 @@ impl crate::domain::Sealed for UserUnits {}
 
 impl Domain for UserUnits {
     type Item = UnitName;
-    type State = EnabledUserUnits;
     type Wish = Toggle;
+    type State = EnabledUserUnits;
 
     const ID: &'static str = "user-units";
     const STAGE: Stage = Stage::USER_SESSION.after(1);

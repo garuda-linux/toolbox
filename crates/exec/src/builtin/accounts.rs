@@ -27,7 +27,7 @@ const ROOT_UID: u32 = 0;
 /// Why a folder above a home is not used. The sentence follows "a folder
 /// above <home>".
 #[derive(Debug, thiserror::Error)]
-enum HomeRefusal {
+enum HomeRefusalError {
     #[error("is writable for everyone, so it is not used")]
     WorldWritable,
     #[error("is writable for its group, so it is not used")]
@@ -146,8 +146,10 @@ pub(super) fn require_safe_home(
 /// real path a link on the way leads to. Besides root only `account` (the
 /// uid of the home's account, `None` before it exists) and the owner of
 /// `root` may own one: whoever owns `root` can replace anything below it.
-fn shared_ancestor(root: &Path, path: &Path, account: Option<u32>) -> Result<(), HomeRefusal> {
-    let owner_of_root = fs::metadata(root).map_err(HomeRefusal::Unreadable)?.uid();
+fn shared_ancestor(root: &Path, path: &Path, account: Option<u32>) -> Result<(), HomeRefusalError> {
+    let owner_of_root = fs::metadata(root)
+        .map_err(HomeRefusalError::Unreadable)?
+        .uid();
 
     let trusted =
         |owner: u32| owner == ROOT_UID || owner == owner_of_root || Some(owner) == account;
@@ -159,17 +161,17 @@ fn shared_ancestor(root: &Path, path: &Path, account: Option<u32>) -> Result<(),
             let owner = folder.uid();
 
             if mode.contains(WORLD_WRITABLE) {
-                Err(HomeRefusal::WorldWritable)
+                Err(HomeRefusalError::WorldWritable)
             } else if mode.contains(GROUP_WRITABLE) {
-                Err(HomeRefusal::GroupWritable)
+                Err(HomeRefusalError::GroupWritable)
             } else if trusted(owner) {
                 Ok(true)
             } else {
-                Err(HomeRefusal::ForeignOwner(owner))
+                Err(HomeRefusalError::ForeignOwner(owner))
             }
         }
         Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(false),
-        Err(error) => Err(HomeRefusal::Unreadable(error)),
+        Err(error) => Err(HomeRefusalError::Unreadable(error)),
     };
 
     let mut deepest = None;
@@ -188,8 +190,8 @@ fn shared_ancestor(root: &Path, path: &Path, account: Option<u32>) -> Result<(),
         return Ok(());
     };
 
-    let real_root = fs::canonicalize(root).map_err(HomeRefusal::Unreadable)?;
-    let real = fs::canonicalize(deepest).map_err(HomeRefusal::Unreadable)?;
+    let real_root = fs::canonicalize(root).map_err(HomeRefusalError::Unreadable)?;
+    let real = fs::canonicalize(deepest).map_err(HomeRefusalError::Unreadable)?;
 
     for ancestor in real
         .ancestors()

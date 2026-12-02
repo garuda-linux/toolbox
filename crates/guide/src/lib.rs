@@ -81,10 +81,11 @@ pub fn image_for(path: &str, theme: Theme) -> Option<&'static [u8]> {
 pub fn image_size(bytes: &[u8]) -> Option<(u32, u32)> {
     const SIGNATURE: &[u8] = b"\x89PNG\r\n\x1a\n";
 
-    // The signature, the first chunk's length, then `IHDR`.
+    // The signature and the first chunk's length come before `IHDR`.
+    const IHDR_AT: usize = 12;
     const WIDTH_AT: usize = 16;
 
-    if !bytes.starts_with(SIGNATURE) || bytes.get(12..16) != Some(b"IHDR".as_slice()) {
+    if !bytes.starts_with(SIGNATURE) || bytes.get(IHDR_AT..WIDTH_AT) != Some(b"IHDR".as_slice()) {
         return None;
     }
 

@@ -2,7 +2,7 @@ use std::collections::{BTreeSet, VecDeque};
 
 use toolbox_plan::protocol::{Event, Failure, Mode, Outcome};
 use toolbox_plan::{
-    FullName, NewHome, NewUser, NewUserParts, Password, RootAction, StepId, UserName,
+    AccountKind, FullName, NewHome, NewUser, NewUserParts, Password, RootAction, StepId, UserName,
 };
 
 use super::{FakeRunner, finished, request, run};
@@ -28,7 +28,7 @@ fn add_user(password: Option<Password>) -> Vec<RootAction> {
                 groups: BTreeSet::new(),
                 home: NewHome::Standard,
                 uid: None,
-                system: false,
+                kind: AccountKind::Person,
             })
             .unwrap(),
         },

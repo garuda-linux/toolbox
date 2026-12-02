@@ -43,7 +43,7 @@ impl PageService for Locales {
         snapshot: &Snapshot,
     ) -> Handled {
         let AppCommand::Locale(command) = command else {
-            return Handled::default();
+            return Handled::Passed;
         };
 
         match command {

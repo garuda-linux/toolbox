@@ -17,8 +17,9 @@ use toolbox_core::features::configs::session::{
 };
 use toolbox_core::features::configs::viewing::Viewed;
 use toolbox_core::features::configs::{Listing, Target, choose_editor};
+use toolbox_plan::protocol::Mode;
 use toolbox_plan::{
-    ConfigFilePath, ConfigText, EditCopy, Editor, FetchRefusal, InvalidConfigText,
+    ConfigFilePath, ConfigText, EditCopy, Editor, FetchRefusal, InvalidConfigTextError,
     WritableConfigPath,
 };
 use toolbox_services::configs::specs;
@@ -41,7 +42,7 @@ pub struct ConfigsSetup {
     pub visual: Option<String>,
     pub editor: Option<String>,
     /// A dry run opens no app for a file of the user.
-    pub dry_run: bool,
+    pub mode: Mode,
 }
 
 pub enum Landed {
@@ -49,6 +50,15 @@ pub enum Landed {
     Fetched(Result<Fetched, Problem>),
     Compared(Result<Compared, Problem>),
     Viewed(u64, Result<Viewed, Problem>),
+}
+
+/// Two reads of one kind: only the newer one lands.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+enum Kind {
+    List,
+    Fetch,
+    View,
+    Compared,
 }
 
 #[derive(Clone)]
@@ -65,10 +75,10 @@ struct Tools {
 
 pub struct Jobs {
     runtime: Handle,
-    dry_run: bool,
+    mode: Mode,
     tools: Tools,
     ctx: egui::Context,
-    lane: Lane<Landed>,
+    lane: Lane<Landed, Kind>,
     /// Every job on the folder of copies runs in the order it was asked.
     folder: Turns,
 }
@@ -99,7 +109,7 @@ impl Jobs {
         let jobs = Self {
             lane: Lane::new(setup.runtime.clone(), crate::waking::repaint(ctx.clone())),
             runtime: setup.runtime,
-            dry_run: setup.dry_run,
+            mode: setup.mode,
             tools: Tools {
                 source: setup.source,
                 copies: setup.copies,
@@ -130,7 +140,7 @@ impl Jobs {
             return false;
         };
 
-        if self.dry_run {
+        if self.mode.is_dry_run() {
             tracing::info!("dry run, not opening {}", file.display());
         } else {
             crate::links::open_file(&self.ctx, &file);
@@ -142,23 +152,18 @@ impl Jobs {
     pub fn list(&self, catalog: &ConfigFileCatalog) {
         let specs = specs(catalog);
         self.blocking(
-            "list",
+            Kind::List,
             move |tools| Landed::Listed(tools.source.listing(&specs)),
             || Landed::Listed(Listing::default()),
         );
     }
 
     pub(super) fn fetch(&self, file: EditedFile) {
-        let name = match &file {
-            EditedFile::Root(path) => Target::Root(path.path().clone()),
-            EditedFile::Home(path) => Target::Home(path.clone()),
-        }
-        .file_name()
-        .to_owned();
+        let name = file.file_name().to_owned();
 
         let turn = self.folder.take();
         self.blocking(
-            "fetch",
+            Kind::Fetch,
             move |tools| Landed::Fetched(tools.fetch(&file, &name, turn)),
             || Landed::Fetched(Err(stopped())),
         );
@@ -166,7 +171,7 @@ impl Jobs {
 
     pub fn view(&self, number: u64, path: ConfigFilePath) {
         self.blocking(
-            "view",
+            Kind::View,
             move |tools| {
                 Landed::Viewed(
                     number,
@@ -183,7 +188,7 @@ impl Jobs {
     pub fn compare(&self, copy: EditCopy, original: ConfigText) {
         let mut turn = self.folder.take();
         self.blocking(
-            "compared",
+            Kind::Compared,
             move |tools| {
                 turn.wait();
                 Landed::Compared(tools.compare(&copy, original))
@@ -194,7 +199,7 @@ impl Jobs {
 
     pub fn reread(&self, file: EditedFile, edited: ConfigText) {
         self.blocking(
-            "compared",
+            Kind::Compared,
             move |tools| {
                 Landed::Compared(
                     tools
@@ -222,7 +227,7 @@ impl Jobs {
         });
     }
 
-    fn blocking<W, S>(&self, kind: &'static str, work: W, stopped: S)
+    fn blocking<W, S>(&self, kind: Kind, work: W, stopped: S)
     where
         W: FnOnce(&Tools) -> Landed + Send + 'static,
         S: FnOnce() -> Landed + Send + 'static,
@@ -288,7 +293,7 @@ impl Tools {
             EditedFile::Root(path) => {
                 let (real, content) = self.read(path.path())?;
                 let real = WritableConfigPath::try_from(real)
-                    .map_err(|_read_only| Problem::new(ProblemCode::NotWritable, ""))?;
+                    .map_err(|_read_only| Problem::of(ProblemCode::NotWritable))?;
 
                 Ok((EditedFile::Root(real), content))
             }
@@ -296,7 +301,7 @@ impl Tools {
                 let real = self
                     .source
                     .home_file(path)
-                    .ok_or_else(|| Problem::new(ProblemCode::NoHome, ""))?;
+                    .ok_or_else(|| Problem::of(ProblemCode::NoHome))?;
 
                 read_home(&real).map(|content| (file.clone(), content))
             }
@@ -325,7 +330,7 @@ impl Tools {
 
         self.editing
             .editor(chosen)
-            .ok_or_else(|| Problem::new(ProblemCode::NoEditor, ""))
+            .ok_or_else(|| Problem::of(ProblemCode::NoEditor))
     }
 
     fn read(&self, path: &ConfigFilePath) -> Result<(ConfigFilePath, ConfigText), Problem> {
@@ -338,8 +343,10 @@ impl Tools {
     fn edited(&self, copy: &EditCopy) -> Result<ConfigText, Problem> {
         match self.copies.read(copy) {
             Ok(Ok(text)) => Ok(text),
-            Ok(Err(InvalidConfigText::NotText)) => Err(refused(FetchRefusal::NotText)),
-            Ok(Err(InvalidConfigText::TooLarge { max: _ })) => Err(refused(FetchRefusal::TooLarge)),
+            Ok(Err(InvalidConfigTextError::NotText)) => Err(refused(FetchRefusal::NotText)),
+            Ok(Err(InvalidConfigTextError::TooLarge { max: _ })) => {
+                Err(refused(FetchRefusal::TooLarge))
+            }
             Err(error) => Err(Problem::caused_by(ProblemCode::CopyFailed, Arc::new(error))),
         }
     }

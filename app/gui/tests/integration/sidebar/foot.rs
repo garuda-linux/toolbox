@@ -1,6 +1,7 @@
 use egui::accesskit::Role;
 use egui_kittest::kittest::Queryable as _;
-use toolbox_gui::page::PageId;
+use toolbox_plan::protocol::Mode;
+use toolbox_services::page::PageId;
 
 use super::{app, entry_name};
 use crate::common::HEIGHT;
@@ -9,7 +10,7 @@ use crate::common::HEIGHT;
 /// list's scroll strip sets, so their highlights do not overhang it.
 #[test]
 fn the_foot_entries_end_where_the_list_entries_do() {
-    let mut harness = app(HEIGHT, false);
+    let mut harness = app(HEIGHT, Mode::Run);
     harness.run();
 
     let home = entry_name(&harness, PageId::Home);

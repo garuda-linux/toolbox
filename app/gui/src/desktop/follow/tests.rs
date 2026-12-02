@@ -15,7 +15,7 @@ use tempfile::TempDir;
 use tokio::sync::watch;
 use toolbox_gui_kit::desktop::FontSpec;
 use toolbox_gui_kit::desktop::family::Family;
-use toolbox_gui_kit::fonts::FontFile;
+use toolbox_gui_kit::fonts::{CssWeight, FontFile};
 use toolbox_system::PortalSettings;
 use toolbox_system::testing::look_portal::FixedLook;
 
@@ -117,12 +117,12 @@ fn the_regular_face_is_the_desktop_weight_and_bold_asks_for_700() {
     let spec = FontSpec {
         family: "Inter".to_owned(),
         points: 10.0,
-        weight: 700,
+        weight: CssWeight::new(700),
     };
 
     let asked = RefCell::new(Vec::new());
     let faces = ui_faces(&spec, |wanted| {
-        asked.borrow_mut().push(wanted.weight);
+        asked.borrow_mut().push(wanted.weight.get());
         Some(FontFile {
             name: wanted.family,
             data: Arc::default(),
@@ -132,8 +132,8 @@ fn the_regular_face_is_the_desktop_weight_and_bold_asks_for_700() {
     });
 
     assert_eq!(asked.into_inner(), [700, 700]);
-    assert_eq!(faces.regular.map(|face| face.weight), Some(700));
-    assert_eq!(faces.bold.map(|face| face.weight), Some(700));
+    assert_eq!(faces.regular.map(|face| face.weight.get()), Some(700));
+    assert_eq!(faces.bold.map(|face| face.weight.get()), Some(700));
 }
 
 #[test]
@@ -141,12 +141,12 @@ fn a_desktop_at_regular_weight_keeps_bold_at_700() {
     let spec = FontSpec {
         family: "Noto Sans".to_owned(),
         points: 10.0,
-        weight: 400,
+        weight: CssWeight::new(400),
     };
 
     let asked = RefCell::new(Vec::new());
     ui_faces(&spec, |wanted| {
-        asked.borrow_mut().push(wanted.weight);
+        asked.borrow_mut().push(wanted.weight.get());
         None
     });
 

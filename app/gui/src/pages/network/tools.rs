@@ -20,6 +20,7 @@ use toolbox_plan::{
 
 use crate::command::{NetworkCommand, UiCommand};
 use crate::i18n;
+use crate::page_service::PlanEnd;
 use crate::pages::PageContext;
 use crate::pages::rows::read_again_banner;
 use crate::pages::setting_row::{Words, row};
@@ -78,12 +79,17 @@ impl Form {
             return;
         };
 
-        let succeeded = context.plans.last_succeeded;
-        let (said, tone) = match (ran.tool, succeeded) {
-            (Tool::Ping, true) => ("network-ping-finished", Tone::Neutral),
-            (Tool::Ping, false) => ("network-ping-failed", Tone::Error),
-            (Tool::Traceroute, true) => ("network-traceroute-finished", Tone::Neutral),
-            (Tool::Traceroute, false) => ("network-traceroute-failed", Tone::Error),
+        let Some(last) = context.plans.last else {
+            return;
+        };
+
+        let (said, tone) = match (ran.tool, last.end) {
+            (Tool::Ping, PlanEnd::Succeeded) => ("network-ping-finished", Tone::Neutral),
+            (Tool::Ping, PlanEnd::Failed) => ("network-ping-failed", Tone::Error),
+            (Tool::Traceroute, PlanEnd::Succeeded) => {
+                ("network-traceroute-finished", Tone::Neutral)
+            }
+            (Tool::Traceroute, PlanEnd::Failed) => ("network-traceroute-failed", Tone::Error),
         };
 
         let ctx = ui.ctx().clone();
@@ -248,9 +254,8 @@ fn number(ui: &mut Ui, title: &str, value: &mut u32, max: u32) {
 
     row(ui, false, &words, NUMBER_WIDTH, |ui| {
         // One width for every number, whatever its digits.
-        NumberField::new(value, 1..=max)
+        NumberField::new(title, value, 1..=max)
             .width(NUMBER_FIELD_WIDTH)
-            .name(title)
             .show(ui);
     });
 }
@@ -267,10 +272,9 @@ fn seconds(ui: &mut Ui, [title, name, unit]: [&str; 3], value: &mut u32, max: u3
     };
 
     row(ui, false, &words, NUMBER_WIDTH, |ui| {
-        NumberField::new(value, 1..=max)
+        NumberField::new(name, value, 1..=max)
             .width(NUMBER_FIELD_WIDTH)
             .unit(unit)
-            .name(name)
             .id_salt(title)
             .show(ui);
     });

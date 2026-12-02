@@ -3,8 +3,8 @@ use std::sync::Arc;
 use egui::{FontFamily, TextStyle};
 
 use super::{
-    FontFile, INTER, JETBRAINS_MONO, UiFaces, Weight, add_fallback, apply_sizes, definitions, font,
-    has_weight_axis,
+    CssWeight, FontFile, INTER, JETBRAINS_MONO, UiFaces, Weight, add_fallback, apply_sizes,
+    definitions, font, has_weight_axis,
 };
 
 fn desktop_font(name: &str, weight: u16) -> FontFile {
@@ -12,7 +12,7 @@ fn desktop_font(name: &str, weight: u16) -> FontFile {
         name: name.to_owned(),
         data: Arc::new(include_bytes!("../../assets/fonts/InterVariable.ttf").to_vec()),
         index: 0,
-        weight,
+        weight: CssWeight::new(weight),
     }
 }
 
@@ -91,10 +91,17 @@ fn a_desktop_face_of_a_bundled_name_and_weight_does_not_replace_it() {
 
 #[test]
 fn css_weights_round_to_the_nearest_weight() {
-    assert_eq!(Weight::nearest(300), Weight::Regular);
-    assert_eq!(Weight::nearest(500), Weight::Medium);
-    assert_eq!(Weight::nearest(600), Weight::SemiBold);
-    assert_eq!(Weight::nearest(800), Weight::Bold);
+    assert_eq!(Weight::nearest(CssWeight::new(300)), Weight::Regular);
+    assert_eq!(Weight::nearest(CssWeight::new(500)), Weight::Medium);
+    assert_eq!(Weight::nearest(CssWeight::new(600)), Weight::SemiBold);
+    assert_eq!(Weight::nearest(CssWeight::new(800)), Weight::Bold);
+}
+
+#[test]
+fn a_css_weight_is_held_between_100_and_900() {
+    assert_eq!(CssWeight::new(0).get(), 100);
+    assert_eq!(CssWeight::new(950).get(), 900);
+    assert_eq!(CssWeight::new(350).get(), 350);
 }
 
 #[test]

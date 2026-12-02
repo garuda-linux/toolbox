@@ -4,11 +4,11 @@
 //! needs it.
 
 use toolbox_catalog::{Check, ToggleCatalog, ToggleEntry};
-use toolbox_plan::{PackageName, UnitName};
+use toolbox_plan::{PackageName, Toggle, UnitName};
 
 use super::shown_on;
 use crate::domains::{Packages, SystemUnits, UserUnits};
-use crate::{ChangeSet, Snapshot, Toggle};
+use crate::{ChangeSet, Snapshot};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Extra<'entry> {

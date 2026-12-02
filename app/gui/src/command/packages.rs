@@ -1,5 +1,4 @@
-use toolbox_core::Toggle;
-use toolbox_plan::PackageName;
+use toolbox_plan::{PackageName, Toggle};
 
 use super::{AppCommand, Command};
 

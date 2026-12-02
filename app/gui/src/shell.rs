@@ -14,11 +14,12 @@ use egui::{CentralPanel, Frame, Panel, Rect, Ui};
 pub use palette::Palette;
 use toolbox_core::ChangeView;
 use toolbox_gui_kit::fonts::BODY;
-use toolbox_gui_kit::toasts::{ToastTexts, Toasts};
+use toolbox_gui_kit::toasts::{self, Toasts};
 use toolbox_gui_kit::widgets::{
     PageParts, cover_page_bottom, page_layout_shaped, push_height, start_page_entry,
 };
 use toolbox_gui_kit::{UiExt as _, tokens};
+use toolbox_plan::PackageName;
 use toolbox_plan::protocol::Mode;
 
 use crate::command::CommandSender;
@@ -39,7 +40,7 @@ pub struct View<'app> {
     pub page: PageId,
     pub pages: &'app mut Pages,
     pub context: &'app PageContext<'app>,
-    pub dry_run: bool,
+    pub mode: Mode,
     pub sidebar_expanded: &'app mut bool,
     pub console_open: bool,
     pub snap: Snap,
@@ -54,7 +55,7 @@ pub struct View<'app> {
     /// yet, or the build orders of queued AUR packages.
     pub held: Option<&'app Hold>,
     /// The notes of the queued AUR builds, by package name.
-    pub build_notes: &'app [(String, BuildNote)],
+    pub build_notes: &'app [(PackageName, BuildNote)],
     pub toasts: &'app mut Toasts,
 }
 
@@ -77,7 +78,7 @@ pub fn show(ui: &mut Ui, view: View<'_>, commands: &CommandSender) {
         page,
         pages,
         context,
-        dry_run,
+        mode,
         sidebar_expanded,
         console_open,
         snap,
@@ -92,8 +93,8 @@ pub fn show(ui: &mut Ui, view: View<'_>, commands: &CommandSender) {
         toasts,
     } = view;
 
-    let status = status_bar::show(ui, reading, Mode::of_dry_run(dry_run));
-    let side_reading = status_bar::reads_apart(reading, Mode::of_dry_run(dry_run));
+    let status = status_bar::show(ui, reading, mode);
+    let side_reading = status_bar::reads_apart(reading, mode);
     sidebar::show(
         ui,
         (page, side_reading),
@@ -111,7 +112,7 @@ pub fn show(ui: &mut Ui, view: View<'_>, commands: &CommandSender) {
         console_open,
     };
 
-    let sheet = console_sheet(console_open, snap, dry_run);
+    let sheet = console_sheet(console_open, snap, mode);
 
     // The sheet lies over the page, so the page keeps its size. While it
     // shows, the queue sits in its header and the band gives the page
@@ -138,8 +139,7 @@ pub fn show(ui: &mut Ui, view: View<'_>, commands: &CommandSender) {
         changes::footer(ui.ctx(), room, queued, changes_ui, commands);
     }
 
-    status
-        .inspect(|rect| status_bar::fill(ui, *rect, reading, Mode::of_dry_run(dry_run), commands));
+    status.inspect(|rect| status_bar::fill(ui, *rect, reading, mode, commands));
     let ctx = ui.ctx().clone();
 
     // Notes stand above the Console's sheet, not over its last line.
@@ -165,11 +165,11 @@ fn shown_changes<'list>(
     }
 }
 
-const fn console_sheet(open: bool, snap: Snap, dry_run: bool) -> console_panel::Sheet {
+const fn console_sheet(open: bool, snap: Snap, mode: Mode) -> console_panel::Sheet {
     console_panel::Sheet {
         open,
         instant: snap.console,
-        dry_run,
+        mode,
     }
 }
 
@@ -228,7 +228,7 @@ fn page_area(
 }
 
 fn notices(ctx: &egui::Context, page: Rect, stopping: bool, toasts: &mut Toasts) {
-    let texts = ToastTexts {
+    let texts = toasts::Texts {
         name: &i18n::text(ctx, "toast-name"),
     };
 

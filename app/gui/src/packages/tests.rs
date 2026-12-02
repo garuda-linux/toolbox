@@ -8,13 +8,14 @@ use core::time::Duration;
 use std::sync::Arc;
 
 use tokio::runtime::Runtime;
-use toolbox_aur::{AurError, AurSource, DownloadError, RequestError};
+use toolbox_aur::{AurError, AurSource, DownloadError};
 use toolbox_core::Snapshot;
 use toolbox_core::features::packages::aur::AurIndex;
 use toolbox_core::features::packages::history::HistoryAction;
 use toolbox_core::features::packages::{
     IndexEntry, InstallReason, Installed, Origin, PackageDetails, PackageIndex,
 };
+use toolbox_https::{ClientError, RequestError};
 use toolbox_plan::PackageName;
 use toolbox_system::testing::aur_orders::FakeAurOrders;
 use toolbox_system::{PackageIndexSource, ProbeError, RecentLogSource};
@@ -22,7 +23,7 @@ use toolbox_system::{PackageIndexSource, ProbeError, RecentLogSource};
 use super::{Packages, PackagesSetup, Read};
 use crate::command::AppCommand;
 use crate::page::PageId;
-use crate::page_service::{Answer, PageService as _};
+use crate::page_service::{Answer, PageService as _, PlanEnd};
 use crate::testing::until;
 
 const LIMA_LOG: &str = toolbox_state::testing::status::pacman_log::PACMAN_LOG;
@@ -155,7 +156,7 @@ fn nothing_is_read_before_the_page_opens() {
     let machine = Arc::new(Machine::default());
     let mut packages = packages(&runtime, &machine);
 
-    packages.plan_finished(true);
+    packages.plan_finished(PlanEnd::Succeeded);
     std::thread::sleep(Duration::from_millis(50));
     take(&mut packages);
 
@@ -180,7 +181,7 @@ fn opening_reads_the_index_once_and_a_plan_reads_it_again() {
         Some(1)
     );
 
-    packages.plan_finished(true);
+    packages.plan_finished(PlanEnd::Succeeded);
     until("the second read never ran", || {
         machine.index_reads.load(Ordering::SeqCst) == 2
     });
@@ -234,7 +235,7 @@ fn the_aur_is_read_only_once_its_chip_asks_and_then_once() {
     let mut packages = with_aur(&runtime, &machine, &aur);
 
     packages.open();
-    packages.plan_finished(true);
+    packages.plan_finished(PlanEnd::Succeeded);
     settle(&mut packages, |shown| shown.index().known().is_some());
     assert_eq!(aur.reads.load(Ordering::SeqCst), 0);
     assert!(matches!(packages.aur(), Read::Loading));
@@ -247,7 +248,7 @@ fn the_aur_is_read_only_once_its_chip_asks_and_then_once() {
         Some(1_700_000_000)
     );
 
-    packages.plan_finished(true);
+    packages.plan_finished(PlanEnd::Succeeded);
     std::thread::sleep(Duration::from_millis(50));
     take(&mut packages);
     assert_eq!(aur.reads.load(Ordering::SeqCst), 1);
@@ -259,10 +260,15 @@ fn an_aur_copy_that_waits_for_its_day_is_unavailable_and_a_failed_download_faile
     let machine = Arc::new(Machine::default());
 
     for (answer, wanted) in [
-        (AurError::Waiting { next: 1 }, Read::Unavailable),
+        (
+            AurError::Waiting {
+                next: jiff::Timestamp::constant(1, 0),
+            },
+            Read::Unavailable,
+        ),
         (
             AurError::Download(DownloadError::Request(RequestError::NoAnswer(Arc::new(
-                toolbox_aur::ClientError::Io(std::io::Error::other("no network")),
+                ClientError::Io(std::io::Error::other("no network")),
             )))),
             Read::Failed,
         ),

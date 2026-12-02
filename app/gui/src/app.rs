@@ -33,6 +33,7 @@ use toolbox_gui_kit::icons::ThemeIcons;
 use toolbox_gui_kit::row_cache::RowCache;
 use toolbox_gui_kit::toasts::Toasts;
 use toolbox_gui_kit::{fonts, icons};
+use toolbox_plan::protocol::Mode;
 use toolbox_system::Notifier;
 
 use self::preferences::Preferences;
@@ -51,7 +52,7 @@ use crate::diagnostics::Diagnostics;
 use crate::home::{Home, HomeReaders, MergeReads};
 use crate::instance::Arrivals;
 use crate::kernels::Kernels;
-use crate::launch::Launcher;
+use crate::launch::ProgramStarter;
 use crate::maintenance::Maintenance;
 use crate::network::Network;
 use crate::packages::Packages;
@@ -104,8 +105,8 @@ pub struct App {
     catalogs: Arc<Catalogs>,
     desktops: Vec<String>,
     version: &'static str,
-    dry_run: bool,
-    launcher: Option<Arc<dyn Launcher>>,
+    mode: Mode,
+    launcher: Option<Arc<dyn ProgramStarter>>,
     services: Services,
     output_share: Option<ShareLink>,
     /// Told on exit, so no raise touches the closing window.
@@ -180,7 +181,7 @@ impl App {
             catalogs: Arc::clone(&catalogs),
             desktops: setup.desktops,
             version: setup.version,
-            dry_run: setup.dry_run,
+            mode: setup.mode,
             launcher: setup.launcher,
             services: Services {
                 home,
@@ -271,7 +272,7 @@ impl eframe::App for App {
         self.guard_close(ctx);
         self.follow_menu_bar(ctx);
         zoom::keep_smallest_window(ctx);
-        self.run_all(ctx, Self::pressed(ctx));
+        self.run_all(ctx, closing::pressed(ctx));
     }
 
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
@@ -308,7 +309,7 @@ impl eframe::App for App {
         let view = shell::View {
             pages: &mut self.pages,
             context: &context,
-            dry_run: self.dry_run,
+            mode: self.mode,
             page: self.state.page,
             sidebar_expanded: &mut self.state.sidebar_expanded,
             console_open: self.state.console_open,

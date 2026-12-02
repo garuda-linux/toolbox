@@ -2,7 +2,7 @@
 //! show one state in two places.
 
 use super::{SECTION, ToggleCatalog, entry, problem_of};
-use crate::Problem;
+use crate::RuleError;
 
 #[test]
 fn checks_are_unique_across_entries() {
@@ -29,7 +29,7 @@ fn checks_are_unique_across_entries() {
         assert_eq!(source, "test.toml", "{text}");
 
         assert!(
-            matches!(problem, Problem::DuplicateCheck(_)),
+            matches!(problem, RuleError::DuplicateCheck(_)),
             "expected a duplicate check for {text:?}, got {problem:?}"
         );
         assert_eq!(id, "b", "{text}");
@@ -58,6 +58,6 @@ fn a_group_toggle_never_names_an_admin_group() {
         let (_, id, problem) = problem_of(&text);
 
         assert_eq!(id, "admins");
-        assert_eq!(problem, Problem::AdminGroup(admins.to_owned()));
+        assert_eq!(problem, RuleError::AdminGroup(admins.to_owned()));
     }
 }

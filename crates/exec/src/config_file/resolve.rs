@@ -12,6 +12,7 @@ use std::path::{Path, PathBuf};
 use std::{fs, io};
 
 use toolbox_plan::{ConfigFilePath, FetchRefusal};
+use toolbox_text::OutsideText;
 
 /// As many links as the kernel follows before it answers `ELOOP`.
 const MAX_LINKS: usize = 40;
@@ -28,13 +29,13 @@ pub(super) struct RealPath {
 }
 
 #[derive(Debug)]
-pub enum Unresolved {
+pub enum UnresolvedError {
     Missing,
     /// A symlink that leads nowhere the toolbox edits. `target` is where
     /// it leads as far as it could be followed, for showing only.
     Refused {
         reason: FetchRefusal,
-        target: String,
+        target: OutsideText,
     },
     /// The system refused the look, for the app usually because a folder
     /// on the way is root's alone.
@@ -52,7 +53,7 @@ struct Walk {
 }
 
 impl Walk {
-    fn step(&mut self, root: &Path, part: String) -> Result<(), Unresolved> {
+    fn step(&mut self, root: &Path, part: String) -> Result<(), UnresolvedError> {
         match part.as_str() {
             "" | "." => return Ok(()),
             ".." => {
@@ -73,7 +74,7 @@ impl Walk {
             {
                 return Err(self.nowhere(&part));
             }
-            Err(error) => return Err(Unresolved::Failed(error)),
+            Err(error) => return Err(UnresolvedError::Failed(error)),
         };
 
         if !metadata.file_type().is_symlink() {
@@ -95,7 +96,7 @@ impl Walk {
             return Err(refused(FetchRefusal::Dangling, &self.shown(&part)));
         }
 
-        let target = fs::read_link(&place).map_err(Unresolved::Failed)?;
+        let target = fs::read_link(&place).map_err(UnresolvedError::Failed)?;
         let Some(target) = target.to_str() else {
             return Err(refused(FetchRefusal::Outside, &target.to_string_lossy()));
         };
@@ -138,11 +139,11 @@ impl Walk {
         format!("/{}", parts.join("/"))
     }
 
-    fn nowhere(&self, part: &str) -> Unresolved {
+    fn nowhere(&self, part: &str) -> UnresolvedError {
         if self.dangles {
             refused(FetchRefusal::Dangling, &self.shown(part))
         } else {
-            Unresolved::Missing
+            UnresolvedError::Missing
         }
     }
 }
@@ -153,11 +154,11 @@ impl Walk {
 ///
 /// # Errors
 ///
-/// [`Unresolved::Missing`] when the path does not exist,
-/// [`Unresolved::Refused`] for a link that dangles, runs in a circle or
-/// leads to what is no [`ConfigFilePath`], [`Unresolved::Failed`] when the
+/// [`UnresolvedError::Missing`] when the path does not exist,
+/// [`UnresolvedError::Refused`] for a link that dangles, runs in a circle or
+/// leads to what is no [`ConfigFilePath`], [`UnresolvedError::Failed`] when the
 /// system refuses the look.
-pub fn resolve(root: &Path, path: &ConfigFilePath) -> Result<RealPath, Unresolved> {
+pub fn resolve(root: &Path, path: &ConfigFilePath) -> Result<RealPath, UnresolvedError> {
     let mut walk = Walk {
         done: Vec::new(),
         pending: path.relative().split('/').map(str::to_owned).collect(),
@@ -182,9 +183,9 @@ pub fn resolve(root: &Path, path: &ConfigFilePath) -> Result<RealPath, Unresolve
 
 /// The target is text of the file system: it is shown, so it loses what
 /// could break a line, act as a code or hide what it says.
-fn refused(reason: FetchRefusal, target: &str) -> Unresolved {
-    Unresolved::Refused {
+fn refused(reason: FetchRefusal, target: &str) -> UnresolvedError {
+    UnresolvedError::Refused {
         reason,
-        target: toolbox_text::plain_up_to(target, MAX_SHOWN_CHARACTERS).into_string(),
+        target: toolbox_text::plain_up_to(target, MAX_SHOWN_CHARACTERS),
     }
 }

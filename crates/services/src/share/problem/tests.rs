@@ -7,10 +7,10 @@ use toolbox_state::diagnostics::UploadFailure;
 
 use super::UploadProblem;
 
-fn problem(kind: UploadFailure, detail: &str) -> UploadProblem {
+fn problem(kind: UploadFailure, detail: Option<&str>) -> UploadProblem {
     UploadProblem {
         kind,
-        detail: detail.to_owned(),
+        detail: detail.map(str::to_owned),
     }
 }
 
@@ -21,7 +21,7 @@ fn each_upload_error_has_its_code_and_the_words_behind_it() {
             UploadError::Transport(RequestError::NoAnswer(Arc::new(ClientError::Io(
                 io::Error::other("dns failed"),
             )))),
-            problem(UploadFailure::Network, "io: dns failed"),
+            problem(UploadFailure::Network, Some("io: dns failed")),
         ),
         (
             UploadError::Transport(RequestError::Unreadable(Arc::new(ClientError::Io(
@@ -29,20 +29,23 @@ fn each_upload_error_has_its_code_and_the_words_behind_it() {
             )))),
             problem(
                 UploadFailure::Network,
-                "the answer could not be read: io: reset",
+                Some("the answer could not be read: io: reset"),
             ),
         ),
         (
             UploadError::Refused(toolbox_text::plain("Paste is limited to 10 MiB")),
-            problem(UploadFailure::Refused, "Paste is limited to 10 MiB"),
+            problem(UploadFailure::Refused, Some("Paste is limited to 10 MiB")),
         ),
         (
             UploadError::BadAnswer,
-            problem(UploadFailure::BadAnswer, ""),
+            problem(UploadFailure::BadAnswer, None),
         ),
         (
             UploadError::Seal(SealError::NoRandomness),
-            problem(UploadFailure::Seal, "the system gave no random numbers"),
+            problem(
+                UploadFailure::Seal,
+                Some("the system gave no random numbers"),
+            ),
         ),
     ];
 
@@ -55,6 +58,6 @@ fn each_upload_error_has_its_code_and_the_words_behind_it() {
 fn an_upload_that_stopped_has_no_words() {
     assert_eq!(
         UploadProblem::stopped(),
-        problem(UploadFailure::Stopped, "")
+        problem(UploadFailure::Stopped, None)
     );
 }

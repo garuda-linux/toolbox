@@ -34,7 +34,7 @@ impl App {
                     }
                 }
             }
-            Act::Cancel => self.to_service(ApplyCommand::Cancel),
+            Act::Cancel => self.send_apply(ApplyCommand::Cancel),
         }
     }
 }

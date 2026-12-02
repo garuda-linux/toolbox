@@ -1,7 +1,7 @@
 use egui::{Context, Id, Label};
 use toolbox_gui_kit::fonts::{BODY, Weight};
 use toolbox_gui_kit::tokens;
-use toolbox_gui_kit::widgets::{ButtonKind, DialogWidth, ModalWrapper, pill_button, rich};
+use toolbox_gui_kit::widgets::{ButtonKind, DialogWidth, Modal, pill_button, rich};
 
 use super::{BUGS, FORUM};
 use crate::{i18n, links};
@@ -15,7 +15,7 @@ pub fn show(ctx: &Context) -> bool {
     let forum = i18n::text(ctx, "about-exorcist-forum");
     let tracker = i18n::text(ctx, "about-exorcist-tracker");
 
-    let modal = ModalWrapper::new(Id::unique("toolbox_gui::about::exorcist"), &title)
+    let modal = Modal::new(Id::unique("toolbox_gui::about::exorcist"), &title)
         .title_bar(&close)
         .width(DialogWidth::Small)
         .show(ctx, |ui| {

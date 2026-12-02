@@ -1,5 +1,5 @@
 use toolbox_plan::{KernelParameters, PlymouthTheme};
-use toolbox_state::boot::KernelCmdline;
+use toolbox_state::boot::{CmdlineSource, KernelCmdline};
 
 use super::{KernelKey, KernelSetting, SdBootKernel, SdBootKernelDomain};
 use crate::test_support::{commands, failed_at, outcomes, stopped_at};
@@ -12,7 +12,7 @@ fn image() -> Snapshot {
     let mut snapshot = Snapshot::default();
 
     snapshot.insert(SdBootKernel {
-        cmdline: KernelCmdline::read(CMDLINE, false),
+        cmdline: KernelCmdline::read(CMDLINE, CmdlineSource::KernelFile),
         theme: None,
     });
     snapshot
@@ -83,7 +83,7 @@ fn the_theme_in_use_drops_out() {
     let mut changes = ChangeSet::default();
 
     state.insert(SdBootKernel {
-        cmdline: KernelCmdline::read(CMDLINE, false),
+        cmdline: KernelCmdline::read(CMDLINE, CmdlineSource::KernelFile),
         theme: Some(theme()),
     });
     SdBootKernelDomain::want(&mut changes, KernelSetting::PlymouthTheme(theme()), &state);
@@ -115,7 +115,7 @@ fn a_failed_uki_rebuild_keeps_the_theme_queued() {
     stopped_at(&mut changes, 2);
     let mut themed = image();
     themed.insert(SdBootKernel {
-        cmdline: KernelCmdline::read(CMDLINE, false),
+        cmdline: KernelCmdline::read(CMDLINE, CmdlineSource::KernelFile),
         theme: Some(theme()),
     });
     changes.reconcile(&themed);

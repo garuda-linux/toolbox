@@ -14,13 +14,13 @@ fn a_boot_wish_is_queued() {
     let command = AppCommand::Service(ServiceCommand::Enable {
         scope: UnitScope::System,
         unit: sshd(),
-        on: toolbox_core::Toggle::On,
+        on: toolbox_plan::Toggle::On,
     });
 
     let handled = Units::default().handle(&command, &ChangeSet::default(), &Snapshot::default());
 
-    assert!(handled.taken);
-    assert!(handled.edit.is_some_and(|edit| edit.len() == 1));
+    assert!(handled.is_taken());
+    assert!(handled.queued().is_some_and(|edit| edit.len() == 1));
 }
 
 #[test]
@@ -28,13 +28,13 @@ fn a_mask_is_queued() {
     let command = AppCommand::Service(ServiceCommand::Mask {
         scope: UnitScope::User,
         unit: sshd(),
-        on: toolbox_core::Toggle::On,
+        on: toolbox_plan::Toggle::On,
     });
 
     let handled = Units::default().handle(&command, &ChangeSet::default(), &Snapshot::default());
 
-    assert!(handled.taken);
-    assert!(handled.edit.is_some_and(|edit| edit.len() == 1));
+    assert!(handled.is_taken());
+    assert!(handled.queued().is_some_and(|edit| edit.len() == 1));
 }
 
 /// A control runs at once in App's Console.
@@ -48,7 +48,7 @@ fn a_control_is_left_to_app() {
 
     let handled = Units::default().handle(&command, &ChangeSet::default(), &Snapshot::default());
 
-    assert!(!handled.taken);
+    assert!(!handled.is_taken());
 }
 
 /// Without the task nothing is listed, but the click is the service's.
@@ -58,6 +58,6 @@ fn a_refresh_is_the_services() {
 
     let handled = Units::default().handle(&command, &ChangeSet::default(), &Snapshot::default());
 
-    assert!(handled.taken);
-    assert!(handled.edit.is_none());
+    assert!(handled.is_taken());
+    assert!(handled.queued().is_none());
 }

@@ -8,12 +8,13 @@ use egui::{Color32, Theme};
 use super::{Look, Portal, Sources};
 use crate::Palette;
 use crate::desktop::family::Family;
-use crate::desktop::{Colors, DesktopTheme, FontSpec};
+use crate::desktop::{self, Colors, FontSpec};
+use crate::fonts::CssWeight;
 
 const BLUE: Color32 = Color32::from_rgb(0x35, 0x84, 0xe4);
 
-fn light_desktop() -> DesktopTheme {
-    DesktopTheme {
+fn light_desktop() -> desktop::Theme {
+    desktop::Theme {
         colors: Colors {
             window: Some(Color32::from_rgb(0xef, 0xf0, 0xf1)),
             text: Some(Color32::from_rgb(0x23, 0x26, 0x29)),
@@ -22,7 +23,7 @@ fn light_desktop() -> DesktopTheme {
         font: Some(FontSpec {
             family: "Noto Sans".to_owned(),
             points: 10.0,
-            weight: 400,
+            weight: CssWeight::new(400),
         }),
         fixed_font: None,
         icon_theme: Some("breeze".to_owned()),
@@ -193,7 +194,7 @@ fn the_desktop_files_turning_animations_off_reduce_motion_over_the_portal() {
             animations: Some(true),
             ..Portal::default()
         },
-        desktop: Some(DesktopTheme {
+        desktop: Some(desktop::Theme {
             animations: Some(false),
             ..light_desktop()
         }),

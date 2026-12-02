@@ -1,13 +1,13 @@
 use std::collections::BTreeSet;
 
 use toolbox_catalog::ToggleCatalog;
-use toolbox_plan::UnitName;
+use toolbox_plan::{Toggle, UnitName};
 
 use super::super::state;
 use super::toggle;
 use crate::domains::{Accounts, CurrentUser, EnabledUserUnits, Groups, Packages, UserUnits};
 use crate::test_support::{group, membership, package, unit, user, user_name};
-use crate::{ChangeSet, Snapshot, Toggle};
+use crate::{ChangeSet, Snapshot};
 
 const CHECKS: &str = r#"
 [[section]]

@@ -12,7 +12,7 @@ use toolbox_plan::{Plan, PlannedAction, RootAction, StepId};
 use super::{Script, helper, plan, run, terminal};
 use crate::apply::carry_out;
 use crate::interrupt;
-use crate::out::{Out, Settings};
+use crate::out::{Out, OutputSettings};
 
 /// Answers yes, but a SIGTERM came while the question waited.
 struct TerminatedAtTheQuestion(Arc<interrupt::Presses>);
@@ -113,7 +113,7 @@ fn the_first_ctrl_c_lets_the_step_end_and_skips_the_rest() {
         runtime.handle(),
         finishing_helper(),
         &mut terminal(&[]),
-        &mut Out::new(&mut out, Settings::default()),
+        &mut Out::new(&mut out, OutputSettings::default()),
     );
 
     ended.store(true, Ordering::Relaxed);
@@ -145,7 +145,7 @@ fn a_signal_at_the_question_stops_the_change_before_it_runs() {
         runtime.handle(),
         helper(Outcome::Succeeded),
         &mut prompt,
-        &mut Out::new(&mut out, Settings::default()),
+        &mut Out::new(&mut out, OutputSettings::default()),
     );
 
     let out = String::from_utf8(out).unwrap();

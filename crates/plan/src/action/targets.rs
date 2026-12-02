@@ -8,7 +8,7 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
 #[error("an action needs at least one target")]
-pub struct EmptyTargetList;
+pub struct EmptyTargetListError;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TargetList<T> {
@@ -21,11 +21,11 @@ where
 {
     /// # Errors
     ///
-    /// [`EmptyTargetList`] when `targets` yields nothing.
-    pub fn new(targets: impl IntoIterator<Item = T>) -> Result<Self, EmptyTargetList> {
+    /// [`EmptyTargetListError`] when `targets` yields nothing.
+    pub fn new(targets: impl IntoIterator<Item = T>) -> Result<Self, EmptyTargetListError> {
         let mut targets: Vec<T> = targets.into_iter().collect();
         if targets.is_empty() {
-            return Err(EmptyTargetList);
+            return Err(EmptyTargetListError);
         }
 
         targets.sort();

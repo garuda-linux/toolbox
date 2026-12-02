@@ -9,7 +9,7 @@ use crate::page_service::PageService;
 fn receive(service: &mut dyn PageService, command: &AppCommand) -> bool {
     service
         .receive(command, &ChangeSet::default(), &Snapshot::default())
-        .taken
+        .is_taken()
 }
 
 /// Diagnostics needs nothing of App for its clicks, so App never runs one.

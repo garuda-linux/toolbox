@@ -10,16 +10,17 @@ use egui::accesskit::Role;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable as _;
 use strum::VariantArray as _;
-use toolbox_gui::page::{Group, PageId};
 use toolbox_gui::{App, Setup};
 use toolbox_gui_kit::testing::lines_in;
 use toolbox_gui_kit::tokens::{self, Sizes};
+use toolbox_plan::protocol::Mode;
+use toolbox_services::page::{Group, PageId};
 
 use crate::common::{HEIGHT, SMALLEST, TALL, launch_in, window};
 
-fn app(height: f32, dry_run: bool) -> Harness<'static, App> {
+fn app(height: f32, mode: Mode) -> Harness<'static, App> {
     let setup = Setup {
-        dry_run,
+        mode,
         ..Setup::default()
     };
 
@@ -48,8 +49,8 @@ fn foot_top(harness: &Harness<'_, App>) -> f32 {
 /// Every page's sidebar entry can be reached inside a `height` tall window:
 /// above the status bar when a dry run shows it, the scrolled ones above
 /// the app's own pages at the foot once scrolled to.
-fn every_entry_reachable(height: f32, dry_run: bool) {
-    let mut harness = app(height, dry_run);
+fn every_entry_reachable(height: f32, mode: Mode) {
+    let mut harness = app(height, mode);
 
     let bar_top = harness
         .query_by_label_contains("Test mode: nothing is changed")
@@ -80,19 +81,19 @@ fn every_entry_reachable(height: f32, dry_run: bool) {
 
 #[test]
 fn a_short_window_keeps_every_page_of_the_sidebar_reachable() {
-    every_entry_reachable(HEIGHT, false);
-    every_entry_reachable(560.0, false);
+    every_entry_reachable(HEIGHT, Mode::Run);
+    every_entry_reachable(560.0, Mode::Run);
 }
 
 #[test]
 fn the_status_bar_leaves_every_page_of_the_sidebar_reachable() {
-    every_entry_reachable(868.0, true);
+    every_entry_reachable(868.0, Mode::DryRun);
 }
 
 #[test]
 fn a_short_window_keeps_the_sidebar_rows_at_their_normal_size() {
     let height = 680.0;
-    let harness = app(height, false);
+    let harness = app(height, Mode::Run);
     let row = harness
         .get_by_role_and_label(Role::Tab, "Diagnostics")
         .rect();
@@ -105,7 +106,7 @@ fn a_short_window_keeps_the_sidebar_rows_at_their_normal_size() {
 
 #[test]
 fn a_collapsed_sidebar_divides_its_named_groups() {
-    let mut harness = app(TALL, false);
+    let mut harness = app(TALL, Mode::Run);
     harness.get_by_label("Collapse sidebar").click();
     harness.run();
     harness.run();
@@ -131,7 +132,7 @@ fn a_collapsed_sidebar_divides_its_named_groups() {
 #[test]
 fn a_collapsed_divider_keeps_six_points_to_the_selected_entry_on_each_side() {
     for height in [HEIGHT, TALL] {
-        let mut harness = app(height, false);
+        let mut harness = app(height, Mode::Run);
         harness.get_by_label("Collapse sidebar").click();
         harness.run();
         harness.run();
@@ -195,7 +196,7 @@ fn a_collapsed_divider_keeps_six_points_to_the_selected_entry_on_each_side() {
 #[test]
 fn an_expanded_sidebar_names_its_groups_without_lines() {
     // At normal spacing nothing is cut, so only a divider could draw a line.
-    let harness = app(964.0, false);
+    let harness = app(964.0, Mode::Run);
     let outline = tokens::current(&harness.ctx).sidebar_edge;
     let sidebar = harness
         .get_by_role_and_label(Role::Tab, "Setup Assistant")
@@ -245,7 +246,8 @@ fn faded_within(harness: &Harness<'_, App>, edge: f32) -> bool {
             | egui::Shape::Mesh(_)
             | egui::Shape::QuadraticBezier(_)
             | egui::Shape::CubicBezier(_)
-            | egui::Shape::Callback(_) => false,
+            | egui::Shape::Callback(_)
+            | egui::Shape::Clear(_) => false,
         })
 }
 
@@ -287,7 +289,7 @@ fn packed_heading_gaps(harness: &Harness<'_, App>) -> [(&'static str, f32, f32);
 /// 964 points show every entry in its normal spacing (KDE pitch rows).
 #[test]
 fn a_window_of_964_shows_every_entry_unpacked_without_scrolling() {
-    let harness = app(964.0, false);
+    let harness = app(964.0, Mode::Run);
     let rect = |page: PageId| {
         harness
             .get_by_role_and_label(Role::Tab, &entry_name(&harness, page))
@@ -304,7 +306,7 @@ fn a_window_of_964_shows_every_entry_unpacked_without_scrolling() {
 
 #[test]
 fn a_shorter_window_scrolls_with_a_fade_at_the_cut_edge() {
-    let harness = app(600.0, false);
+    let harness = app(600.0, Mode::Run);
 
     assert!(
         !in_sight_unscrolled(&harness, PageId::Diagnostics),
@@ -328,7 +330,7 @@ fn a_shorter_window_scrolls_with_a_fade_at_the_cut_edge() {
 
 #[test]
 fn a_packed_group_heading_has_more_room_above_than_below() {
-    let harness = app(HEIGHT, false);
+    let harness = app(HEIGHT, Mode::Run);
 
     for (heading, over, under) in packed_heading_gaps(&harness) {
         assert!(
@@ -342,7 +344,7 @@ fn a_packed_group_heading_has_more_room_above_than_below() {
 /// the entry above and 4 to the entry below.
 #[test]
 fn a_packed_group_heading_keeps_ten_above_and_four_below() {
-    let harness = app(HEIGHT, false);
+    let harness = app(HEIGHT, Mode::Run);
 
     for (heading, over, under) in packed_heading_gaps(&harness) {
         assert!(over >= 10.0 - 0.5, "{heading}: {over} above");
@@ -353,7 +355,7 @@ fn a_packed_group_heading_keeps_ten_above_and_four_below() {
 /// The packed spacing fits a window of 902 points.
 #[test]
 fn a_window_of_902_shows_every_entry_packed_without_scrolling() {
-    let harness = app(902.0, false);
+    let harness = app(902.0, Mode::Run);
 
     assert_unscrolled_and_uncut(&harness);
 }

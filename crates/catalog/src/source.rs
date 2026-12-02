@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use serde::Deserialize;
 
-use crate::{CatalogError, Problem};
+use crate::{CatalogError, RuleError};
 
 /// A catalog file of titled sections, each with entries of the schema `E`.
 ///
@@ -64,13 +64,13 @@ pub fn is_valid_id(id: &str) -> bool {
 /// Claims `id` for one section or entry of a file. Sections and entries
 /// share one namespace per file, so an id names one thing in self-tests
 /// and translations.
-pub fn claim_id(id: &str, seen: &mut BTreeSet<String>) -> Result<(), Problem> {
+pub fn claim_id(id: &str, seen: &mut BTreeSet<String>) -> Result<(), RuleError> {
     if !is_valid_id(id) {
-        return Err(Problem::BadId);
+        return Err(RuleError::BadId);
     }
 
     if !seen.insert(id.to_owned()) {
-        return Err(Problem::DuplicateId);
+        return Err(RuleError::DuplicateId);
     }
 
     Ok(())
@@ -82,19 +82,19 @@ pub fn claim_section(
     icon: &str,
     entries: usize,
     seen: &mut BTreeSet<String>,
-) -> Result<(), Problem> {
+) -> Result<(), RuleError> {
     claim_id(id, seen)?;
 
     if is_blank(title) {
-        return Err(Problem::EmptyTitle);
+        return Err(RuleError::EmptyTitle);
     }
 
     if is_blank(icon) {
-        return Err(Problem::EmptyIcon);
+        return Err(RuleError::EmptyIcon);
     }
 
     if entries == 0 {
-        return Err(Problem::NoEntries);
+        return Err(RuleError::NoEntries);
     }
 
     Ok(())

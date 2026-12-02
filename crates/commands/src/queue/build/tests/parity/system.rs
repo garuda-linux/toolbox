@@ -14,7 +14,7 @@ use toolbox_plan::{
     ConfigText, GroupName, GrubState, HomeDirectory, KernelRelease, LocaleEntry, MergeCopy,
     PackageName, PlymouthTheme, ShellPath, UnitName, UserName, system_lang,
 };
-use toolbox_state::boot::KernelCmdline;
+use toolbox_state::boot::{CmdlineSource, KernelCmdline};
 use toolbox_state::kernels::{
     KernelReleases, LinuxPackages, LocalPackage, RepoPackage, parse_status,
 };
@@ -193,7 +193,7 @@ pub(super) fn sdboot_install() -> Snapshot {
 
     snapshot.insert(BootLoader::SystemdBoot);
     snapshot.insert(SdBootKernel {
-        cmdline: KernelCmdline::read(KERNEL_CMDLINE, false),
+        cmdline: KernelCmdline::read(KERNEL_CMDLINE, CmdlineSource::KernelFile),
         theme: None,
     });
     snapshot

@@ -135,7 +135,7 @@ fn a_status_the_server_sent_stays_a_status() {
 
 #[test]
 fn the_system_clock_is_past_2024() {
-    assert!(SystemClock.now() > 1_704_067_200);
+    assert!(SystemClock.now().as_second() > 1_704_067_200);
 }
 
 #[test]

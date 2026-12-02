@@ -4,10 +4,10 @@ use toolbox_state::testing::aur::order::{
 };
 
 use super::AurOrderSource as _;
-use crate::error::InvalidValue;
+use crate::error::ValueError;
 use crate::status::updates::Paru;
 use crate::test_support::fake_program;
-use crate::{Failure, ProbeError};
+use crate::{ProbeError, SourceError};
 
 fn octopi() -> PackageName {
     PackageName::new("octopi-git").unwrap()
@@ -99,9 +99,9 @@ fn a_broken_order_fails() {
 
     assert!(matches!(
         Paru::with_program(fake).order(&octopi()),
-        Err(ProbeError::Failed(Failure::Invalid {
+        Err(ProbeError::Failed(SourceError::Invalid {
             what: _,
-            error: InvalidValue::Order(_)
+            error: ValueError::Order(_)
         }))
     ));
 }

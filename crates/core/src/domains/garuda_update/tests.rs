@@ -1,11 +1,11 @@
 use std::collections::BTreeSet;
 
 use toolbox_plan::{
-    DnsProvider, GarudaUpdateFlag, PlannedAction, RootAction, ShellPath, WifiBackend,
+    DnsProvider, GarudaUpdateFlag, PlannedAction, RootAction, ShellPath, Toggle, WifiBackend,
 };
 
 use super::{GarudaUpdateConfig, GarudaUpdateFlags};
-use crate::domain::{Summary, Toggle};
+use crate::domain::Summary;
 use crate::domains::{Dns, Hblock, LoginShells, WifiBackends};
 use crate::test_support::{actions, restored, user_name};
 use crate::{ChangeSet, Single, Snapshot, SummaryCode};

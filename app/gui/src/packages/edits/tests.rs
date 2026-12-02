@@ -1,6 +1,6 @@
 use toolbox_core::features::packages::queue::Refusal;
-use toolbox_core::{ChangeSet, Snapshot, Toggle};
-use toolbox_plan::PackageName;
+use toolbox_core::{ChangeSet, Snapshot};
+use toolbox_plan::{PackageName, Toggle};
 
 use crate::command::{AppCommand, PackagesCommand};
 use crate::packages::Packages;
@@ -21,7 +21,7 @@ fn an_install_before_the_read_is_refused_with_the_package() {
 
     let handled = packages.handle(&install("vlc"), &ChangeSet::default(), &Snapshot::default());
 
-    assert!(handled.edit.is_none());
+    assert!(handled.queued().is_none());
     let refused = packages.refusal().unwrap();
     assert_eq!(refused.refusal, Refusal::Unread);
     assert_eq!(refused.subject.as_str(), "vlc");
@@ -32,7 +32,7 @@ fn an_install_before_the_read_is_refused_with_the_package() {
         &Snapshot::default(),
     );
 
-    assert!(dismissed.taken);
+    assert!(dismissed.is_taken());
     assert!(packages.refusal().is_none());
 }
 
@@ -47,7 +47,7 @@ fn a_shown_package_is_the_services() {
         &Snapshot::default(),
     );
 
-    assert!(handled.taken);
+    assert!(handled.is_taken());
     assert_eq!(packages.details().map(|shown| &shown.package), Some(&vlc));
 }
 
@@ -62,5 +62,5 @@ fn refresh_is_left_to_app() {
         &Snapshot::default(),
     );
 
-    assert!(!handled.taken);
+    assert!(!handled.is_taken());
 }

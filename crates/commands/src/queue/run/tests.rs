@@ -7,7 +7,7 @@ use crate::apply::Ended;
 fn ended(exit: Exit, succeeded: &[u32]) -> Ended {
     Ended {
         exit,
-        asked_not: false,
+        pkexec_could_not_ask: false,
         succeeded: succeeded.iter().copied().map(StepId::new).collect(),
         skipped: Vec::new(),
     }

@@ -2,7 +2,8 @@
 
 use super::{as_run, every_repair};
 use crate::procedure::Invocation;
-use crate::{EspPlace, InstalledLoader, LoaderRefusal, RepairWork, RootAction};
+use crate::sdboot::EspPlace;
+use crate::{InstalledLoader, LoaderRefusalError, RepairWork, RootAction};
 
 /// Every repair as the helper runs it on each boot loader, where it fits.
 /// A refusal must be the one the work earns, and the count pins the list,
@@ -32,7 +33,7 @@ pub(super) fn every_run() -> Vec<(RootAction, Vec<Invocation>)> {
 }
 
 /// systemd-boot names no ESP for a regeneration and takes no BIOS install.
-fn expected_refusal(action: &RootAction) -> LoaderRefusal {
+fn expected_refusal(action: &RootAction) -> LoaderRefusalError {
     let RootAction::RepairBoot {
         system: _,
         work,
@@ -43,8 +44,8 @@ fn expected_refusal(action: &RootAction) -> LoaderRefusal {
     };
 
     match work {
-        RepairWork::RegenerateConfig { esp: _ } => LoaderRefusal::NoEspNamed,
-        RepairWork::InstallBios { disk: _ } => LoaderRefusal::NotUefi,
+        RepairWork::RegenerateConfig { esp: _ } => LoaderRefusalError::NoEspNamed,
+        RepairWork::InstallBios { disk: _ } => LoaderRefusalError::NotUefi,
         RepairWork::InstallUefi { esp: _, id: _ } => {
             panic!("a UEFI install fits systemd-boot: {action:?}")
         }

@@ -1,7 +1,7 @@
 //! Members of `wheel` or `sudo` may become root, so the last member of
 //! either keeps a way to administer the system.
 
-use toolbox_plan::HomeFolder;
+use toolbox_plan::{HomeFolder, Toggle};
 
 use super::super::{
     Refusal, membership_allowed, recheck, recheck_locks, remove_user, set_groups, set_locked,
@@ -9,7 +9,7 @@ use super::super::{
 use super::{groups, queued, snapshot};
 use crate::domains::{AccountLocks, Accounts, CurrentUser, Groups, RemovedUsers};
 use crate::test_support::{group, lock_flags, membership, user_name};
-use crate::{ChangeSet, Snapshot, Toggle};
+use crate::{ChangeSet, Snapshot};
 
 /// The fixture with `admins` as the group that grants sudo, holding
 /// `members`. No other admin group exists.

@@ -12,10 +12,10 @@ use toolbox_core::ChangeSet;
 use toolbox_core::domains::CurrentGrub;
 use toolbox_core::features::kernels::{RunningKernel, parse_status};
 use toolbox_gui::boot::BootSetup;
-use toolbox_gui::queue::Queue;
 use toolbox_gui::{App, Setup, reader, snapshot};
 use toolbox_plan::{GrubMenu, GrubPlatform, GrubState, KernelRelease};
-use toolbox_services::dkms::{Dkms, DkmsFailure};
+use toolbox_services::dkms::{Dkms, DkmsError};
+use toolbox_services::queue::Queue;
 use toolbox_system::{BootMenuSource, Chosen, FileChooser, MenuRead};
 
 use crate::common::{SMALLEST, TALL, window};
@@ -77,7 +77,7 @@ fn running_default(
     let menu: Arc<dyn BootMenuSource> = Arc::new(LimaMenu);
     let mut harness = window(TALL).with_theme(theme).build_eframe(move |cc| {
         let probe = move || (system.clone(), Vec::new());
-        let dkms = || Ok::<_, DkmsFailure>(Dkms::Modules(parse_status(DKMS_STATUS)));
+        let dkms = || Ok::<_, DkmsError>(Dkms::Modules(parse_status(DKMS_STATUS)));
 
         App::new(
             cc,

@@ -6,8 +6,8 @@ use crate::action::testing::shown;
 use crate::procedure::{Builtin, Invocation};
 use crate::protocol::{Mode, Request, RequestError, encode};
 use crate::{
-    FullName, GroupName, HomeFolder, NewHome, NewUser, NewUserParts, Password, RootAction,
-    ShellPath, Step, StepId, UserName,
+    AccountKind, FullName, GroupName, HomeFolder, NewHome, NewUser, NewUserParts, Password,
+    RootAction, ShellPath, Step, StepId, UserName,
 };
 
 const SECRET: &str = "correct horse battery staple";
@@ -39,7 +39,7 @@ fn plain() -> NewUserParts {
         groups: BTreeSet::new(),
         home: NewHome::Standard,
         uid: None,
-        system: false,
+        kind: AccountKind::Person,
     }
 }
 
@@ -51,7 +51,7 @@ fn new_user() -> NewUserParts {
         groups: BTreeSet::from([group("wheel"), group("audio")]),
         home: NewHome::Standard,
         uid: None,
-        system: false,
+        kind: AccountKind::Person,
     }
 }
 
@@ -286,15 +286,15 @@ fn account_actions_refuse_bad_names_when_decoded() {
         r#"{"kind":"delete-user","user":"a b","home":"keep"}"#,
         r#"{"kind":"create-group","group":"--gid=0"}"#,
         r#"{"kind":"set-full-name","user":"ada","full_name":"x:0:0"}"#,
-        r#"{"kind":"create-user","user":{"name":"ada","full_name":"","shell":"sh","groups":[],"home":{"kind":"standard"},"uid":null,"system":false}}"#,
-        r#"{"kind":"create-user","user":{"name":"ada","full_name":"","shell":null,"groups":["a,b"],"home":{"kind":"standard"},"uid":null,"system":false}}"#,
+        r#"{"kind":"create-user","user":{"name":"ada","full_name":"","shell":"sh","groups":[],"home":{"kind":"standard"},"uid":null,"kind":"person"}}"#,
+        r#"{"kind":"create-user","user":{"name":"ada","full_name":"","shell":null,"groups":["a,b"],"home":{"kind":"standard"},"uid":null,"kind":"person"}}"#,
         r#"{"kind":"delete-user","user":"ada","home":"shred"}"#,
     ] {
         serde_json::from_str::<RootAction>(line).unwrap_err();
     }
 
     serde_json::from_str::<RootAction>(
-        r#"{"kind":"create-user","user":{"name":"ada","full_name":"Ada","shell":null,"groups":["wheel"],"home":{"kind":"standard"},"uid":null,"system":false}}"#,
+        r#"{"kind":"create-user","user":{"name":"ada","full_name":"Ada","shell":null,"groups":["wheel"],"home":{"kind":"standard"},"uid":null,"kind":"person"}}"#,
     )
     .unwrap();
 }

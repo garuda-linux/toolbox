@@ -4,9 +4,9 @@ mod fixtures;
 use std::collections::BTreeSet;
 
 use serde_json::json;
+use toolbox_plan::Toggle;
 
-use super::{Domains, RegistryError, RestoreProblem, SAVED_VERSION, SavedChange, SavedChanges};
-use crate::domain::Toggle;
+use super::{Domains, RegistryError, RestoreError, SAVED_VERSION, SavedChange, SavedChanges};
 use crate::domains::{Groups, InstalledPackages, NewGroups, Packages};
 use crate::test_support::{membership, package};
 use crate::{ChangeSet, Outcome, Queued, Snapshot, planned};
@@ -33,7 +33,7 @@ fn queued_changes_survive_a_save_and_restore() {
     let mut restored = ChangeSet::default();
     let problems = domains().restore(&mut restored, &saved, &Snapshot::default());
 
-    assert_eq!(problems, Vec::<RestoreProblem>::new());
+    assert_eq!(problems, Vec::<RestoreError>::new());
     assert_eq!(restored.views(), changes.views());
 }
 
@@ -99,11 +99,11 @@ fn unknown_domains_and_invalid_items_are_skipped_and_reported() {
     assert_eq!(problems.len(), 2);
     assert_eq!(
         problems[0],
-        RestoreProblem::UnknownDomain("kernels".to_owned())
+        RestoreError::UnknownDomain("kernels".to_owned())
     );
     assert!(matches!(
         problems.get(1),
-        Some(RestoreProblem::Malformed { domain, error: _ }) if domain == "packages"
+        Some(RestoreError::Malformed { domain, error: _ }) if domain == "packages"
     ));
 }
 
@@ -118,7 +118,7 @@ fn a_file_of_another_version_restores_nothing() {
 
     let problems = domains().restore(&mut restored, &saved, &Snapshot::default());
 
-    assert_eq!(problems, [RestoreProblem::Version(SAVED_VERSION + 1)]);
+    assert_eq!(problems, [RestoreError::Version(SAVED_VERSION + 1)]);
 }
 
 #[test]
@@ -198,7 +198,7 @@ fn a_saved_change_with_an_unknown_field_is_refused() {
 
     assert!(matches!(
         SavedChanges::parse(&text),
-        Err(RestoreProblem::Unreadable(_))
+        Err(RestoreError::Unreadable(_))
     ));
 }
 
@@ -210,7 +210,7 @@ fn a_file_of_another_shape_reports_its_version() {
 
     assert_eq!(
         SavedChanges::parse(&text),
-        Err(RestoreProblem::Version(SAVED_VERSION + 1))
+        Err(RestoreError::Version(SAVED_VERSION + 1))
     );
 }
 
@@ -227,7 +227,7 @@ fn a_saved_queue_parses_as_it_was_written() {
 fn text_that_is_no_queue_is_unreadable() {
     assert!(matches!(
         SavedChanges::parse("{\"version\":"),
-        Err(RestoreProblem::Unreadable(_))
+        Err(RestoreError::Unreadable(_))
     ));
 }
 
@@ -252,7 +252,7 @@ fn a_wish_for_another_item_is_refused() {
 
     assert_eq!(
         domains.restore(&mut restored, &saved, &Snapshot::default()),
-        [RestoreProblem::WishMismatch {
+        [RestoreError::WishMismatch {
             domain: "operations".to_owned()
         }]
     );

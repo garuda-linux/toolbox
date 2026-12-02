@@ -13,7 +13,9 @@ use std::borrow::Cow;
 use toolbox_plan::{
     DefaultEntry, GrubKey, GrubSetting, GrubSettings, PlannedAction, PlymouthTheme, RootAction,
 };
-pub use toolbox_state::boot::{BootLoader, CurrentGrub, KernelCmdline, PlymouthState};
+pub use toolbox_state::boot::{
+    BootLoader, CmdlineSource, CurrentGrub, KernelCmdline, PlymouthState,
+};
 
 pub use self::kernel::{KernelKey, KernelSetting, SdBootKernel, SdBootKernelDomain};
 pub use self::loader::{CurrentLoader, LoaderSettingsDomain};

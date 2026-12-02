@@ -11,10 +11,10 @@ use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable as _;
 use toolbox_core::domains::{CurrentGrub, InstalledPackages};
 use toolbox_core::features::boot::Flag;
-use toolbox_core::features::boot::edit::{Edit, EditProblem};
+use toolbox_core::features::boot::edit::{BootEditError, Edit};
 use toolbox_core::{ChangeSet, Snapshot};
 use toolbox_plan::{
-    GrubMenu, GrubPlatform, GrubState, InvalidName, NameKind, PackageName, Reason, Toggle,
+    GrubMenu, GrubPlatform, GrubState, InvalidNameError, NameKind, PackageName, Reason, Toggle,
 };
 use toolbox_services::boot_menu::Menu;
 use toolbox_system::{Host, MenuRead};
@@ -195,8 +195,8 @@ fn a_known_flag_is_a_switch_of_its_own() {
 
 #[test]
 fn a_refused_value_is_named_until_dismissed() {
-    let invalid = InvalidName::new(NameKind::Package, "a b", Reason::InvalidCharacter(' '));
-    let refusal = BootRefusal::new(EditProblem::Invalid(invalid).code(), "a b".to_owned());
+    let invalid = InvalidNameError::new(NameKind::Package, "a b", Reason::InvalidCharacter(' '));
+    let refusal = BootRefusal::new(BootEditError::Invalid(invalid).code(), "a b".to_owned());
 
     let mut harness = page(grub_system(), Boot::showing(menu(), Some(refusal), None));
 

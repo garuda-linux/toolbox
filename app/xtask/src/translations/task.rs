@@ -7,7 +7,7 @@ use super::{
     Files, folder_for, import_locale, is_locale, locale_json, parse_english, pretty, read_files,
     source_json, tx_code,
 };
-use crate::{ENGLISH, Failure, LOCALES_DIR, root};
+use crate::{ENGLISH, Failure, LOCALES_DIR, Mode, root};
 const JSON_DIR: &str = "i18n";
 const JSON_PREFIX: &str = "garuda-toolbox_";
 pub(super) const SOURCE_CODE: &str = "en";
@@ -43,7 +43,7 @@ pub(super) fn json_path(code: &str) -> PathBuf {
 /// source JSON, with `--translations` also each locale's current
 /// translations (to seed Transifex). `--check` fails when the source
 /// JSON is out of date.
-pub fn i18n_export(translations: bool, check: bool) -> Result<String, Failure> {
+pub fn i18n_export(translations: bool, mode: Mode) -> Result<String, Failure> {
     let folders = folders()?;
     let english = parse_english(&locale_files(ENGLISH)?);
     let (source, untranslatable) = source_json(&english).map_err(problem)?;
@@ -62,15 +62,17 @@ pub fn i18n_export(translations: bool, check: bool) -> Result<String, Failure> {
             continue;
         }
 
-        if check {
-            stale.push(format!(
+        match mode {
+            Mode::Check => stale.push(format!(
                 "{} is out of date: run `cargo xtask i18n-export`",
                 path.display()
-            ));
-        } else {
-            fs::create_dir_all(root().join(JSON_DIR)).ok();
-            fs::write(path, text)
-                .map_err(|error| problem(format!("{}: {error}", path.display())))?;
+            )),
+            Mode::Write => {
+                fs::create_dir_all(root().join(JSON_DIR)).ok();
+                fs::write(path, text)
+                    .map_err(|error| problem(format!("{}: {error}", path.display())))?;
+            }
+            Mode::DryRun => {}
         }
     }
 
@@ -117,7 +119,7 @@ pub(super) fn codes_in(dir: &Path) -> Result<Vec<String>, Failure> {
 /// translations of every `i18n/garuda-toolbox_<code>.json` into its
 /// locale's Fluent files. English is never touched. Refused translations
 /// fail the task after the others are written.
-pub fn i18n_import(check: bool, dry_run: bool) -> Result<String, Failure> {
+pub fn i18n_import(mode: Mode) -> Result<String, Failure> {
     let folders = folders()?;
     let english = parse_english(&locale_files(ENGLISH)?);
     let mut changed_paths = Vec::new();
@@ -139,7 +141,7 @@ pub fn i18n_import(check: bool, dry_run: bool) -> Result<String, Failure> {
             let shown = format!("{LOCALES_DIR}/{folder}/{stem}.ftl");
             let target = root().join(&shown);
 
-            if !check && !dry_run {
+            if mode == Mode::Write {
                 fs::create_dir_all(root().join(LOCALES_DIR).join(&folder)).ok();
                 fs::write(&target, new).map_err(|error| problem(format!("{shown}: {error}")))?;
             }
@@ -148,7 +150,7 @@ pub fn i18n_import(check: bool, dry_run: bool) -> Result<String, Failure> {
         }
     }
 
-    if check {
+    if mode == Mode::Check {
         problems.extend(changed_paths.iter().map(|path| {
             format!("{path} is behind its translations: run `cargo xtask i18n-import`")
         }));
@@ -160,7 +162,11 @@ pub fn i18n_import(check: bool, dry_run: bool) -> Result<String, Failure> {
 
     let mut report = format!(
         "{} {} Fluent files",
-        if dry_run { "would change" } else { "changed" },
+        if mode == Mode::Write {
+            "changed"
+        } else {
+            "would change"
+        },
         changed_paths.len()
     );
 

@@ -1,9 +1,10 @@
 use toolbox_plan::{
     DefaultEntry, GrubKey, GrubSetting, GrubState, GrubThemeFile, GrubTimeout, KernelParameters,
+    Toggle,
 };
 
 use super::{CurrentGrub, GrubDefaults, PlymouthState, PlymouthThemes};
-use crate::domain::{Domain as _, Summary, Toggle};
+use crate::domain::{Domain as _, Summary};
 use crate::domains::Packages;
 use crate::test_support::{
     commands, failed_at, outcomes, package, plymouth_theme, restored, stopped_at, views,

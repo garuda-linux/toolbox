@@ -7,7 +7,8 @@ use egui_kittest::kittest::{NodeT as _, Queryable as _};
 use egui_kittest::{Harness, SnapshotResults};
 
 use super::super::{
-    NavLook, Select, check_row, link_row_at_least, link_tile, menu_button, menu_item, nav_row,
+    NavLook, NavWidth, Select, check_row, link_row_at_least, link_tile, menu_button, menu_item,
+    nav_row,
 };
 use crate::icons;
 use crate::testing::{harness, painted_text};
@@ -16,7 +17,7 @@ const LONG: &str = "Deutsch (Deutschland, mit sehr langer Beschreibung)";
 const DETAIL: &str = "Check the system, clean the caches and repair what broke on the way";
 const GERMAN: &str = "Paketzwischenspeicher leeren und verwaiste Pakete entfernen";
 const NAV: NavLook = NavLook {
-    expanded: true,
+    width: NavWidth::Expanded,
     height: 32.0,
 };
 

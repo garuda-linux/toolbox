@@ -8,7 +8,8 @@ mod tests;
 use super::run;
 use crate::procedure::{Builtin, Command, Invocation, Program};
 use crate::{
-    FullName, GroupName, HomeChange, HomeFolder, NewHome, NewUser, Password, Toggle, UserName,
+    AccountKind, FullName, GroupName, HomeChange, HomeFiles, HomeFolder, NewHome, NewUser,
+    Password, Toggle, UserName,
 };
 
 /// The home folder is always asked for or refused with a flag (`-m`,
@@ -21,7 +22,7 @@ pub(super) fn create_user(user: &NewUser) -> Vec<Invocation> {
     let mut steps = Vec::new();
     let mut command = Command::new(Program::Useradd);
 
-    if user.system {
+    if user.kind == AccountKind::Service {
         command = command.arg("-r");
     }
 
@@ -102,17 +103,16 @@ pub(super) fn set_locked(user: &UserName, locked: Toggle) -> Vec<Invocation> {
 /// refuses an account that still runs a program.
 pub(super) fn set_home_folder(user: &UserName, change: &HomeChange) -> Vec<Invocation> {
     let command = Command::new(Program::Usermod).args(["-d", change.home.as_str()]);
-    let command = if change.move_files {
-        command.arg("-m")
-    } else {
-        command
+    let command = match change.files {
+        HomeFiles::Move => command.arg("-m"),
+        HomeFiles::Leave => command,
     };
 
     let mut procedure = vec![Invocation::Builtin(Builtin::RequireOrdinaryUser(
         user.clone(),
     ))];
 
-    if change.move_files {
+    if change.files == HomeFiles::Move {
         procedure.push(Invocation::Builtin(Builtin::RequireFreeHome(
             user.clone(),
             change.home.clone(),

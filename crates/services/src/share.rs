@@ -149,7 +149,7 @@ impl Sharer {
                 Err(problem) => tracing::error!(
                     "the text was not uploaded ({}): {}",
                     problem.kind.as_str(),
-                    problem.detail
+                    problem.detail.as_deref().unwrap_or("")
                 ),
             }
 

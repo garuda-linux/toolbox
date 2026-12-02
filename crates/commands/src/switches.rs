@@ -43,15 +43,12 @@ pub fn show(show: &EntryShow, out: &mut Out<'_>) -> Exit {
     let catalogs = catalogs();
     let rows = rows(&catalogs, None);
     let pages = pages(&catalogs, None);
-    let found = rows
-        .iter()
-        .find(|row| row.id == show.id.as_str())
-        .and_then(|row| {
-            pages
-                .iter()
-                .find_map(|(_, catalog)| catalog.entry(show.id.as_str()))
-                .map(|entry| shown(row, entry))
-        });
+    let found = rows.iter().find(|row| row.id == show.id).and_then(|row| {
+        pages
+            .iter()
+            .find_map(|(_, catalog)| catalog.entry(show.id.as_str()))
+            .map(|entry| shown(row, entry))
+    });
 
     let Some(shown) = found else {
         let refused = Refused::Unknown(format!(
@@ -107,9 +104,9 @@ fn text(paint: Paint, shown: &Shown<'_>) -> String {
         &shown.row.name,
         &[
             ("description", shown.description),
-            ("id", &shown.row.id),
+            ("id", shown.row.id.as_str()),
             ("page", shown.row.page),
-            ("section", &shown.row.section),
+            ("section", shown.row.section.as_str()),
             ("state", shown.row.label()),
             ("available", available),
             ("checks", &shown.check),

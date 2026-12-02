@@ -26,7 +26,7 @@ use toolbox_core::features::configs::{
 use toolbox_plan::{ConfigText, EditCopy, Editor, WritableConfigPath};
 use toolbox_services::catalogs::catalog_dir_from_env;
 use toolbox_services::configs::specs;
-use toolbox_system::{ConfigFileSource, EditFolder, ReadProblem, SystemConfigFiles};
+use toolbox_system::{ConfigFileSource, ConfigReadError, EditFolder, SystemConfigFiles};
 use toolbox_text::OutsideText;
 
 use super::act::run;
@@ -383,15 +383,15 @@ fn unknown(key: &str, out: &mut Out<'_>) -> Exit {
 
 /// Why a root-owned file was not read, in the page's codes, and the
 /// program's own words for `--verbose`.
-pub fn read_problem(problem: &ReadProblem) -> (String, String) {
+pub fn read_problem(problem: &ConfigReadError) -> (String, String) {
     let code = match problem {
-        ReadProblem::Refused(reason) => reason.into_str(),
-        ReadProblem::NotRun(refusal) => refusal.code(),
-        ReadProblem::Cancelled => "cancelled",
-        ReadProblem::Failed(error) => {
+        ConfigReadError::Refused(reason) => reason.into_str(),
+        ConfigReadError::NotRun(refusal) => refusal.code(),
+        ConfigReadError::Cancelled => "cancelled",
+        ConfigReadError::Failed(error) => {
             return ("the file was not read".to_owned(), error.to_string());
         }
-        ReadProblem::Unreadable(error) => {
+        ConfigReadError::Unreadable(error) => {
             return ("the file was not read".to_owned(), error.to_string());
         }
     };

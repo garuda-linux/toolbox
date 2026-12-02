@@ -4,15 +4,15 @@
 
 use std::path::PathBuf;
 
-use toolbox_exec::{RouteProblem, route};
+use toolbox_exec::{RouteProblemError, route, route_user_id};
 use toolbox_state::aur::{AurRoute, RouteKind};
 
 /// The route check of the helper, for the user who runs the app.
 pub trait RouteSource: Send + Sync {
     /// # Errors
     ///
-    /// [`RouteProblem`] for the first folder on the way the helper refuses.
-    fn route(&self) -> Result<(), RouteProblem>;
+    /// [`RouteProblemError`] for the first folder on the way the helper refuses.
+    fn route(&self) -> Result<(), RouteProblemError>;
 }
 
 /// The route the helper takes for `uid` below `root`, as the root helper
@@ -33,8 +33,8 @@ impl SystemRoute {
 }
 
 impl RouteSource for SystemRoute {
-    fn route(&self) -> Result<(), RouteProblem> {
-        route(&self.root, self.uid).map(|_held| ())
+    fn route(&self) -> Result<(), RouteProblemError> {
+        route(&self.root, route_user_id(self.uid)?).map(|_held| ())
     }
 }
 
@@ -45,7 +45,7 @@ pub struct SampleRoute;
 
 #[cfg(any(feature = "selftest", feature = "testing"))]
 impl RouteSource for SampleRoute {
-    fn route(&self) -> Result<(), RouteProblem> {
+    fn route(&self) -> Result<(), RouteProblemError> {
         Ok(())
     }
 }
@@ -61,14 +61,14 @@ pub fn probe_route(source: &dyn RouteSource) -> AurRoute {
     }
 }
 
-const fn kind_of(problem: &RouteProblem) -> RouteKind {
+const fn kind_of(problem: &RouteProblemError) -> RouteKind {
     match problem {
-        RouteProblem::NoAccount(_) => RouteKind::NoAccount,
-        RouteProblem::Home { home: _, error: _ }
-        | RouteProblem::Cache(_)
-        | RouteProblem::Folder { name: _, error: _ } => RouteKind::Linked,
-        RouteProblem::Shared(_) => RouteKind::Shared,
-        RouteProblem::Passwd(_) | RouteProblem::Foreign(_) => RouteKind::Other,
+        RouteProblemError::NoAccount(_) => RouteKind::NoAccount,
+        RouteProblemError::Home { home: _, error: _ }
+        | RouteProblemError::Cache(_)
+        | RouteProblemError::Folder { name: _, error: _ } => RouteKind::Linked,
+        RouteProblemError::Shared(_) => RouteKind::Shared,
+        RouteProblemError::Passwd(_) | RouteProblemError::Foreign(_) => RouteKind::Other,
     }
 }
 

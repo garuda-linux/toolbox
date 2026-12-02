@@ -1,4 +1,4 @@
-use super::{BootLoader, KernelCmdline, booted_from_snapshot};
+use super::{BootLoader, CmdlineSource, KernelCmdline, booted_from_snapshot};
 
 /// Files of the Garuda Lima image: the raw EFI variable from efivarfs,
 /// `/etc/kernel/install.conf` and `/etc/kernel/cmdline`.
@@ -65,21 +65,21 @@ fn a_broken_variable_falls_back_to_the_files() {
 
 #[test]
 fn the_images_command_line_is_read_word_by_word() {
-    let cmdline = KernelCmdline::read(KERNEL_CMDLINE, false);
+    let cmdline = KernelCmdline::read(KERNEL_CMDLINE, CmdlineSource::KernelFile);
 
     assert_eq!(
         cmdline.parameters.as_ref().map(|list| list.iter().count()),
         Some(7)
     );
     assert_eq!(cmdline.line, KERNEL_CMDLINE.trim_end());
-    assert!(!cmdline.running);
+    assert_eq!(cmdline.source, CmdlineSource::KernelFile);
 }
 
 /// The backslashes of the `initrd=` paths cannot be written back word for
 /// word, so the page leaves such a line alone and only shows it.
 #[test]
 fn a_line_with_words_the_page_cannot_write_is_kept_as_text_only() {
-    let cmdline = KernelCmdline::read(LIVE_CMDLINE, true);
+    let cmdline = KernelCmdline::read(LIVE_CMDLINE, CmdlineSource::Running);
 
     assert_eq!(cmdline.parameters, None);
     assert!(cmdline.line.starts_with("initrd=\\garuda\\amd-ucode.img "));

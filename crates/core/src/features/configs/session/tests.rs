@@ -68,7 +68,10 @@ fn editing() -> Session {
         Some(Work::RunEditor(Editor::Micro, copy()))
     );
     assert_eq!(session.plan_started(), None);
-    assert_eq!(session.phase(), Phase::Running(Stage::Editor));
+    assert_eq!(
+        session.phase(),
+        Phase::Running(Stage::Editor { cancelled: false })
+    );
     session
 }
 
@@ -158,7 +161,7 @@ fn a_failed_read_ends_the_edit_with_its_reason() {
     let mut session = Session::default();
 
     session.start(path()).unwrap();
-    assert_eq!(session.fetched(Err(Problem::new(Dismissed, ""))), None);
+    assert_eq!(session.fetched(Err(Problem::of(Dismissed))), None);
     assert_eq!(session.phase(), Phase::Failed);
     assert_eq!(code(&session), "dismissed");
 
@@ -269,7 +272,7 @@ fn a_file_that_cannot_be_read_again_keeps_the_edit() {
     let mut session = reviewing();
 
     session.reread().unwrap();
-    assert_eq!(session.compared(Err(Problem::new(Dismissed, ""))), None);
+    assert_eq!(session.compared(Err(Problem::of(Dismissed))), None);
     assert_eq!(session.phase(), Phase::Review);
     assert_eq!(code(&session), "dismissed");
     assert!(session.changes().is_some());
@@ -311,7 +314,10 @@ fn giving_up_while_the_editor_runs_stops_it_then_removes_the_copy() {
     let mut session = editing();
 
     assert_eq!(session.discard(), Some(Work::Cancel));
-    assert_eq!(session.phase(), Phase::Running(Stage::Editor));
+    assert_eq!(
+        session.phase(),
+        Phase::Running(Stage::Editor { cancelled: true })
+    );
     assert_eq!(session.plan_finished(false), Some(Work::RemoveCopy(copy())));
     assert_eq!(session, Session::default());
 }

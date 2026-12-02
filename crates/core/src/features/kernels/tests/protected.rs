@@ -1,14 +1,14 @@
 //! A kernel removal meets the rules of every package removal too.
 
-use toolbox_plan::Protection;
+use toolbox_plan::{Protection, Toggle};
 use toolbox_state::packages::{InstallReason, LocalNode, PackageGraph};
 
 use super::super::{Listed, Refusal, toggle};
 use super::{named, sample};
+use crate::ChangeSet;
 use crate::features::Refused;
 use crate::features::packages::queue;
 use crate::test_support::package;
-use crate::{ChangeSet, Toggle};
 
 fn node(name: &str, depends: &[&str], reason: InstallReason) -> LocalNode {
     LocalNode {

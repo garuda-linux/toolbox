@@ -12,7 +12,8 @@ use std::path::Path;
 
 use toolbox_plan::protocol::{Mode, Outcome};
 use toolbox_plan::{
-    FullName, HomeChange, HomeDirectory, NewHome, NewUser, NewUserParts, RootAction, UserId,
+    AccountKind, FullName, HomeChange, HomeDirectory, HomeFiles, NewHome, NewUser, NewUserParts,
+    RootAction, UserId,
 };
 
 use super::common::{TestResult, helper, outcomes, request};
@@ -25,7 +26,7 @@ fn placed(
     name: &str,
     home: NewHome,
     uid: Option<u32>,
-    system: bool,
+    kind: AccountKind,
 ) -> Result<RootAction, Box<dyn Error>> {
     Ok(RootAction::CreateUser {
         user: NewUser::new(NewUserParts {
@@ -35,7 +36,7 @@ fn placed(
             groups: BTreeSet::new(),
             home,
             uid: uid.map(UserId::new).transpose()?,
-            system,
+            kind,
         })?,
     })
 }
@@ -44,12 +45,12 @@ fn at(folder: &str) -> Result<HomeDirectory, Box<dyn Error>> {
     Ok(HomeDirectory::new(format!("{HOMES}/{folder}"))?)
 }
 
-fn moved(name: &str, folder: &str, move_files: bool) -> Result<RootAction, Box<dyn Error>> {
+fn moved(name: &str, folder: &str, files: HomeFiles) -> Result<RootAction, Box<dyn Error>> {
     Ok(RootAction::SetHomeFolder {
         user: user(name)?,
         change: HomeChange {
             home: at(folder)?,
-            move_files,
+            files,
         },
     })
 }
@@ -96,7 +97,7 @@ fn a_user_gets_the_asked_home_folder_and_user_id() -> TestResult {
             name,
             NewHome::At(at("placed")?),
             Some(4711),
-            false
+            AccountKind::Person
         )?])?,
         [Outcome::Succeeded]
     );
@@ -126,8 +127,8 @@ fn a_user_without_a_home_folder_gets_none_and_a_system_account_a_system_id() -> 
 
     assert_eq!(
         apply(vec![
-            placed(homeless, NewHome::Absent, None, false)?,
-            placed(service, NewHome::Absent, None, true)?,
+            placed(homeless, NewHome::Absent, None, AccountKind::Person)?,
+            placed(service, NewHome::Absent, None, AccountKind::Service)?,
         ])?,
         [Outcome::Succeeded, Outcome::Succeeded]
     );
@@ -152,7 +153,12 @@ fn useradd_refuses_a_user_id_that_is_taken() -> TestResult {
     forget(&[first, second], &[]);
 
     assert_eq!(
-        apply(vec![placed(first, NewHome::Absent, Some(4712), false)?])?,
+        apply(vec![placed(
+            first,
+            NewHome::Absent,
+            Some(4712),
+            AccountKind::Person
+        )?])?,
         [Outcome::Succeeded]
     );
 
@@ -160,7 +166,12 @@ fn useradd_refuses_a_user_id_that_is_taken() -> TestResult {
         &["apply"],
         &request(
             Mode::Run,
-            vec![placed(second, NewHome::Absent, Some(4712), false)?],
+            vec![placed(
+                second,
+                NewHome::Absent,
+                Some(4712),
+                AccountKind::Person,
+            )?],
         )?,
     )?;
 
@@ -199,7 +210,7 @@ fn a_home_folder_moves_with_its_files_or_only_in_the_entry() -> TestResult {
     fs::write(old.join("note.txt"), "kept\n")?;
 
     assert_eq!(
-        apply(vec![moved(name, "moved", true)?])?,
+        apply(vec![moved(name, "moved", HomeFiles::Move)?])?,
         [Outcome::Succeeded]
     );
 
@@ -210,7 +221,7 @@ fn a_home_folder_moves_with_its_files_or_only_in_the_entry() -> TestResult {
     assert!(!old.exists(), "the old home folder is still there");
 
     assert_eq!(
-        apply(vec![moved(name, "entry-only", false)?])?,
+        apply(vec![moved(name, "entry-only", HomeFiles::Leave)?])?,
         [Outcome::Succeeded]
     );
 
@@ -238,7 +249,7 @@ fn a_move_onto_an_existing_folder_fails_and_changes_nothing() -> TestResult {
 
     let run = helper(
         &["apply"],
-        &request(Mode::Run, vec![moved(name, "taken", true)?])?,
+        &request(Mode::Run, vec![moved(name, "taken", HomeFiles::Move)?])?,
     )?;
 
     assert!(
@@ -269,7 +280,7 @@ fn the_home_folder_of_root_stays() -> TestResult {
     let before = passwd_entry("root")?;
     let run = helper(
         &["apply"],
-        &request(Mode::Run, vec![moved("root", "root", true)?])?,
+        &request(Mode::Run, vec![moved("root", "root", HomeFiles::Move)?])?,
     )?;
 
     assert!(
@@ -312,7 +323,10 @@ fn a_move_below_a_folder_of_another_user_fails_and_below_its_own_succeeds() -> T
 
     let run = helper(
         &["apply"],
-        &request(Mode::Run, vec![moved(name, "foreign/moved", true)?])?,
+        &request(
+            Mode::Run,
+            vec![moved(name, "foreign/moved", HomeFiles::Move)?],
+        )?,
     )?;
 
     assert!(
@@ -336,7 +350,7 @@ fn a_move_below_a_folder_of_another_user_fails_and_below_its_own_succeeds() -> T
     std::os::unix::fs::chown(&foreign, Some(uid_of(name)?), None)?;
 
     assert_eq!(
-        apply(vec![moved(name, "foreign/moved", true)?])?,
+        apply(vec![moved(name, "foreign/moved", HomeFiles::Move)?])?,
         [Outcome::Succeeded]
     );
     assert_eq!(home_of(name)?, format!("{HOMES}/foreign/moved"));

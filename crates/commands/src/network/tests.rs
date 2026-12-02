@@ -14,8 +14,8 @@ use toolbox_plan::{HostName, KernelModule, Toggle};
 use toolbox_system::{NetworkSource, ProbeError};
 
 use super::interfaces::{interface_views, signal_text};
-use super::{address_shown, blacklist, ping, status, traceroute, view};
-use crate::out::{Out, Settings};
+use super::{Unread, address_shown, blacklist, ping, status, traceroute, view};
+use crate::out::{Out, OutputSettings};
 
 struct Broken;
 
@@ -107,12 +107,12 @@ fn host() -> HostName {
 
 #[test]
 fn a_ping_takes_the_page_s_bounds() {
-    ping(&host(), 4, 5).unwrap();
-    let count = ping(&host(), 0, 5).unwrap_err();
+    ping(host(), 4, 5).unwrap();
+    let count = ping(host(), 0, 5).unwrap_err();
     assert_eq!(count.exit(), Exit::PageRule);
     assert!(count.message().contains("count"), "{}", count.message());
 
-    let timeout = ping(&host(), 4, 600).unwrap_err();
+    let timeout = ping(host(), 4, 600).unwrap_err();
     assert_eq!(timeout.exit(), Exit::PageRule);
     assert!(
         timeout.message().contains("timeout"),
@@ -123,7 +123,7 @@ fn a_ping_takes_the_page_s_bounds() {
 
 #[test]
 fn a_trace_is_one_step() {
-    let plan = traceroute(&host(), 30).unwrap();
+    let plan = traceroute(host(), 30).unwrap();
     assert_eq!(plan.steps().len(), 1);
 }
 
@@ -144,14 +144,15 @@ fn without_the_drivers_read_nothing_is_blacklisted() {
 
 #[test]
 fn a_failed_read_is_no_missing_router_and_ends_as_a_failure() {
-    assert_eq!(view(&Broken).unread, ["router", "radios"]);
+    let unread: Vec<Unread> = view(&Broken).unread.iter().map(|(what, _)| *what).collect();
+    assert_eq!(unread, [Unread::Router, Unread::Radios]);
 
     let mut out = Vec::new();
     let exit = status(
         Read { json: false },
         &Broken,
         Vec::new,
-        &mut Out::new(&mut out, Settings::default()),
+        &mut Out::new(&mut out, OutputSettings::default()),
     );
 
     let text = String::from_utf8(out).unwrap();
@@ -212,7 +213,7 @@ fn a_failed_read_keeps_the_program_s_words_out_of_the_output() {
         Read { json: false },
         &Broken,
         Vec::new,
-        &mut Out::new(&mut out, Settings::default()),
+        &mut Out::new(&mut out, OutputSettings::default()),
     );
     let text = String::from_utf8(out).unwrap();
 
@@ -227,7 +228,7 @@ fn an_unread_router_is_not_none_and_leaves_no_gap_for_its_error() {
         Read { json: false },
         &NoRoute,
         Vec::new,
-        &mut Out::new(&mut out, Settings::default()),
+        &mut Out::new(&mut out, OutputSettings::default()),
     );
     let text = String::from_utf8(out).unwrap();
 
@@ -243,7 +244,7 @@ fn json_stays_json_when_a_read_fails() {
         Read { json: true },
         &Broken,
         Vec::new,
-        &mut Out::new(&mut out, Settings::default()),
+        &mut Out::new(&mut out, OutputSettings::default()),
     );
 
     serde_json::from_slice::<serde_json::Value>(&out).unwrap();

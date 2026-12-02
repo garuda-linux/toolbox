@@ -10,7 +10,10 @@ fn painted(text: &str, draw: impl FnMut(&mut egui::Ui)) -> (Color32, tokens::Tok
     harness.run();
     let colour = text_colour(&harness, text).expect("the text is painted");
 
-    (colour, tokens::current(&harness.ctx))
+    (
+        colour,
+        tokens::Tokens::clone(&tokens::current(&harness.ctx)),
+    )
 }
 
 #[test]

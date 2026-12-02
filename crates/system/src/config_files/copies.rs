@@ -13,7 +13,8 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use toolbox_plan::{
-    ConfigText, EDIT_FOLDER, EditCopy, InvalidConfigText, InvalidEditCopy, MAX_CONFIG_BYTES,
+    ConfigText, EDIT_FOLDER, EditCopy, InvalidConfigTextError, InvalidEditCopyError,
+    MAX_CONFIG_BYTES,
 };
 
 /// The last part of [`EDIT_FOLDER`].
@@ -35,7 +36,7 @@ pub enum EditFolderError {
     #[error("the edit folder is no text")]
     NotText,
     #[error("the copy's path is refused")]
-    Refused(#[source] InvalidEditCopy),
+    Refused(#[source] InvalidEditCopyError),
     #[error("the copy is not in the edit folder")]
     Outside,
     #[error(transparent)]
@@ -162,14 +163,14 @@ impl EditFolder {
     pub fn read(
         &self,
         copy: &EditCopy,
-    ) -> Result<Result<ConfigText, InvalidConfigText>, EditFolderError> {
+    ) -> Result<Result<ConfigText, InvalidConfigTextError>, EditFolderError> {
         self.owned(copy)?;
         let file = File::open(copy.as_str())?;
 
         let bytes = toolbox_fs::read_capped::<Vec<u8>>(file, MAX_CONFIG_BYTES)?;
 
         Ok(bytes.map_or(
-            Err(InvalidConfigText::TooLarge {
+            Err(InvalidConfigTextError::TooLarge {
                 max: MAX_CONFIG_BYTES,
             }),
             ConfigText::from_bytes,

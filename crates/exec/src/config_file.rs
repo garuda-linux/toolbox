@@ -15,13 +15,16 @@ use std::io;
 use std::os::fd::OwnedFd;
 use std::path::Path;
 
-use resolve::{Unresolved, resolve};
+use resolve::{UnresolvedError, resolve};
 use rustix::fs::{AtFlags, FileType};
-use toolbox_plan::{ConfigFilePath, ConfigText, FetchRefusal, InvalidConfigText, MAX_CONFIG_BYTES};
+use toolbox_plan::{
+    ConfigFilePath, ConfigText, FetchRefusal, InvalidConfigTextError, MAX_CONFIG_BYTES,
+};
+use toolbox_text::OutsideText;
 use write::refusal_text;
 pub use write::{WriteError, execute, write_real};
 
-use crate::secure::{self, Attributes, Unreadable};
+use crate::secure::{self, Attributes, UnreadableError};
 
 /// More files than any config folder holds. A longer listing is cut.
 pub const MAX_FOLDER_FILES: usize = 500;
@@ -39,7 +42,7 @@ pub enum Found {
     /// A symlink to nothing the toolbox edits: where it leads as far as
     /// it could be followed, and why that is not edited.
     Link {
-        target: String,
+        target: OutsideText,
         reason: FetchRefusal,
     },
     Missing,
@@ -64,24 +67,24 @@ pub enum ReadError {
     Failed(io::Error),
 }
 
-impl From<Unreadable> for ReadError {
-    fn from(error: Unreadable) -> Self {
+impl From<UnreadableError> for ReadError {
+    fn from(error: UnreadableError) -> Self {
         match error {
-            Unreadable::Missing => Self::Refused(FetchRefusal::Missing),
-            Unreadable::Link => Self::Refused(FetchRefusal::Link),
-            Unreadable::NotRegular => Self::Refused(FetchRefusal::NotRegular),
-            Unreadable::TooLarge => Self::Refused(FetchRefusal::TooLarge),
-            Unreadable::Failed(error) => Self::Failed(error),
+            UnreadableError::Missing => Self::Refused(FetchRefusal::Missing),
+            UnreadableError::Link => Self::Refused(FetchRefusal::Link),
+            UnreadableError::NotRegular => Self::Refused(FetchRefusal::NotRegular),
+            UnreadableError::TooLarge => Self::Refused(FetchRefusal::TooLarge),
+            UnreadableError::Failed(error) => Self::Failed(error),
         }
     }
 }
 
-impl From<Unresolved> for ReadError {
-    fn from(error: Unresolved) -> Self {
+impl From<UnresolvedError> for ReadError {
+    fn from(error: UnresolvedError) -> Self {
         match error {
-            Unresolved::Missing => Self::Refused(FetchRefusal::Missing),
-            Unresolved::Refused { reason, target: _ } => Self::Refused(reason),
-            Unresolved::Failed(error) => Self::Failed(error),
+            UnresolvedError::Missing => Self::Refused(FetchRefusal::Missing),
+            UnresolvedError::Refused { reason, target: _ } => Self::Refused(reason),
+            UnresolvedError::Failed(error) => Self::Failed(error),
         }
     }
 }
@@ -89,11 +92,11 @@ impl From<Unresolved> for ReadError {
 pub fn inspect(root: &Path, path: &ConfigFilePath) -> Found {
     let real = match resolve(root, path) {
         Ok(real) => real,
-        Err(Unresolved::Refused { reason, target }) => return Found::Link { target, reason },
-        Err(Unresolved::Failed(error)) if error.kind() == io::ErrorKind::PermissionDenied => {
+        Err(UnresolvedError::Refused { reason, target }) => return Found::Link { target, reason },
+        Err(UnresolvedError::Failed(error)) if error.kind() == io::ErrorKind::PermissionDenied => {
             return Found::Hidden;
         }
-        Err(Unresolved::Missing | Unresolved::Failed(_)) => return Found::Missing,
+        Err(UnresolvedError::Missing | UnresolvedError::Failed(_)) => return Found::Missing,
     };
 
     let link = real.linked.then(|| real.path.clone());
@@ -102,7 +105,7 @@ pub fn inspect(root: &Path, path: &ConfigFilePath) -> Found {
         Found::File { link: _ } => Found::File { link },
         Found::Folder { files, link: _ } => Found::Folder { files, link },
         Found::Other => link.map_or(Found::Other, |target| Found::Link {
-            target: target.to_string(),
+            target: toolbox_text::plain(target.as_str()),
             reason: FetchRefusal::NotRegular,
         }),
         found @ (Found::Link {
@@ -187,7 +190,7 @@ pub fn open_folder(root: &Path, folder: &str) -> Result<OwnedFd, ReadError> {
             .raw_os_error()
             .map(rustix::io::Errno::from_raw_os_error)
             .map_or(ReadError::Failed(error), |errno| {
-                Unreadable::from(errno).into()
+                UnreadableError::from(errno).into()
             })
     })
 }
@@ -196,8 +199,8 @@ pub fn read_text(dir: &OwnedFd, name: &str) -> Result<(ConfigText, Attributes), 
     let file = secure::read_regular(dir, name, MAX_CONFIG_BYTES)?;
     let text = ConfigText::from_bytes(file.content).map_err(|error| {
         ReadError::Refused(match error {
-            InvalidConfigText::TooLarge { max: _ } => FetchRefusal::TooLarge,
-            InvalidConfigText::NotText => FetchRefusal::NotText,
+            InvalidConfigTextError::TooLarge { max: _ } => FetchRefusal::TooLarge,
+            InvalidConfigTextError::NotText => FetchRefusal::NotText,
         })
     })?;
 

@@ -9,7 +9,7 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 
 use tokio::runtime::Handle;
 use toolbox_cli::Exit;
-use toolbox_cli::confirm::Prompt;
+use toolbox_cli::confirm::{Asking, Prompt};
 use toolbox_core::features::diagnostics::{Outcome, Selection};
 use toolbox_privatebin::Transport;
 use toolbox_services::diagnostics::page::{Page, State};
@@ -83,11 +83,11 @@ pub fn collect(
         }
     }
 
-    let exit = match page.state {
+    let exit = match &page.state {
         State::Report => Exit::Success,
         State::Unavailable => Exit::Unavailable,
         State::Refused(_) => Exit::Refused,
-        State::Idle | State::Running | State::Failed | State::Stopped => Exit::Failure,
+        State::Idle | State::Running | State::Failed(_) | State::Stopped => Exit::Failure,
     };
 
     if page.state == State::Stopped {
@@ -118,10 +118,10 @@ pub fn collect(
     );
 
     writeln!(out, "{}", paint.item(&replaced));
-    let yes = share == Share::Confirmed;
-    crate::apply::set_apart(prompt, yes, out);
+    let asking = Asking::of_yes(share == Share::Confirmed);
+    crate::apply::set_apart(prompt, asking, out);
 
-    if let Some(refused) = crate::interrupt::asked(prompt, yes, None, runtime) {
+    if let Some(refused) = crate::interrupt::asked(prompt, asking, None, runtime) {
         return refused;
     }
 
@@ -155,6 +155,6 @@ fn uploaded(page: &mut Page, notes: &Receiver<DiagnosticsNote>, out: &mut Out<'_
     };
 
     let what = format!("the upload failed ({})", problem.kind.as_str());
-    crate::out::failure(out, &what, &problem.detail);
+    crate::out::failure(out, &what, problem.detail.as_deref().unwrap_or(""));
     Exit::Failure
 }

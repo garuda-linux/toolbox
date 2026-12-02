@@ -1,5 +1,6 @@
 use super::super::{Command, Confirm};
 use super::parse;
+use crate::confirm::Asking;
 
 fn confirm(argv: &[&str]) -> Option<Confirm> {
     parse(argv).unwrap().command.unwrap().confirm()
@@ -58,4 +59,15 @@ fn every_change_hands_out_its_question() {
 
     assert!(confirm(&["status", "--json"]).is_none());
     assert!(confirm(&["kernels", "list", "--json"]).is_none());
+}
+
+#[test]
+fn yes_gives_the_answer_and_anything_else_asks() {
+    let yes = Confirm {
+        yes: true,
+        ..Confirm::default()
+    };
+
+    assert_eq!(yes.asking(), Asking::Given);
+    assert_eq!(Confirm::default().asking(), Asking::Ask);
 }

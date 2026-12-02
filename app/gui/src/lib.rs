@@ -58,4 +58,4 @@ pub mod window_state;
 pub mod zoom;
 
 pub use app::{App, FIXED_VERSION, PreferencesSetup, Setup};
-pub use toolbox_services::{apply, diagnostics, log_folder, page, programs, queue};
+use toolbox_services::{apply, diagnostics, log_folder, page, programs, queue};

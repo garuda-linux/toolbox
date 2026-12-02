@@ -6,7 +6,7 @@ mod tests;
 
 pub use comparison::{CachedComparison, Comparison, Part, Row};
 use toolbox_plan::{
-    ConfigText, CopyKind, Fingerprint, InvalidConfigText, MergeChoice, MergeCopy, Resolution,
+    ConfigText, CopyKind, Fingerprint, InvalidConfigTextError, MergeChoice, MergeCopy, Resolution,
 };
 
 use crate::domains::ConfigMerges;
@@ -56,8 +56,12 @@ pub fn settled(copy: &MergeCopy, current: Option<&str>, copied: &str) -> Option<
 ///
 /// # Errors
 ///
-/// [`InvalidConfigText`] for a text that is too large or holds a NUL.
-pub fn edited(text: &str, current: &str, copied: &str) -> Result<Resolution, InvalidConfigText> {
+/// [`InvalidConfigTextError`] for a text that is too large or holds a NUL.
+pub fn edited(
+    text: &str,
+    current: &str,
+    copied: &str,
+) -> Result<Resolution, InvalidConfigTextError> {
     if text == current {
         return Ok(Resolution::KeepCurrent);
     }
@@ -71,7 +75,7 @@ pub fn edited(text: &str, current: &str, copied: &str) -> Result<Resolution, Inv
 
 /// A merge that is no [`ConfigText`] starts the editor from the file in use.
 pub fn edit_start(
-    merged: &Result<Resolution, InvalidConfigText>,
+    merged: &Result<Resolution, InvalidConfigTextError>,
     current: Option<&str>,
     copied: &str,
 ) -> String {

@@ -4,7 +4,6 @@ use std::borrow::Cow;
 use std::sync::Arc;
 
 use egui::{Align, Galley, Label, Layout, Ui, vec2};
-use toolbox_core::Toggle;
 use toolbox_core::features::network::{
     Category, DriverDetail, DriverFilter, DriverRow, DriverState, ModuleFacts, driver_rows,
     switches_drivers, visible,
@@ -17,6 +16,7 @@ use toolbox_gui_kit::widgets::{
     text_block_height_with,
 };
 use toolbox_gui_kit::{UiExt as _, icons, tokens};
+use toolbox_plan::Toggle;
 pub(super) use unload::forget;
 
 use crate::command::{DriverAction, NetworkCommand};

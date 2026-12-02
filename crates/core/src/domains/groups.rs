@@ -3,12 +3,12 @@
 use std::borrow::Cow;
 
 use serde::{Deserialize, Serialize};
-use toolbox_plan::{GroupName, RootAction, UserName};
+use toolbox_plan::{GroupName, RootAction, Toggle, UserName};
 
 use super::accounts::{self, Accounts};
 use super::each;
 use crate::SummaryCode;
-use crate::domain::{Domain, Stage, Staged, Summary, Toggle};
+use crate::domain::{Domain, Stage, Staged, Summary};
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub struct Membership {

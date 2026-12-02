@@ -1,14 +1,17 @@
 use egui::Key;
 use egui::accesskit::Role;
 use egui_kittest::kittest::Queryable as _;
+use toolbox_core::features::console::ending::Ending;
 use toolbox_plan::{HostName, PingCount, PingTimeout};
 
 use super::{Shown, page, sent, tab};
 use crate::command::{Command, NetworkCommand, UiCommand};
+use crate::page_service::PlanEnd;
+use crate::pages::LastPlan;
 
 const FINISHED: &str = "Ping finished. Its output is in the Console.";
 
-fn pinged(succeeded: bool, console_open: bool) -> Shown {
+fn pinged(end: PlanEnd, console_open: bool) -> Shown {
     let mut harness = page();
     tab(&mut harness, "Tools");
     harness.state_mut().fixture.console_open = console_open;
@@ -24,14 +27,17 @@ fn pinged(succeeded: bool, console_open: bool) -> Shown {
 
     let plans = &mut harness.state_mut().fixture.plans;
     plans.finished += 1;
-    plans.last_succeeded = succeeded;
+    plans.last = Some(LastPlan {
+        end,
+        ending: Ending::Applied,
+    });
     harness.run();
     harness
 }
 
 #[test]
 fn an_ended_ping_says_so_and_offers_the_console() {
-    let mut harness = pinged(true, false);
+    let mut harness = pinged(PlanEnd::Succeeded, false);
 
     assert!(harness.query_by_label_contains(FINISHED).is_some());
     harness
@@ -53,7 +59,7 @@ fn an_ended_ping_says_so_and_offers_the_console() {
 
 #[test]
 fn a_failed_ping_says_so_and_an_open_console_is_not_offered() {
-    let harness = pinged(false, true);
+    let harness = pinged(PlanEnd::Failed, true);
 
     assert!(
         harness

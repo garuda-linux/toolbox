@@ -1,9 +1,9 @@
 use std::collections::BTreeSet;
 
-use toolbox_plan::{PlannedAction, RootAction};
+use toolbox_plan::{PlannedAction, RootAction, Toggle};
 
 use super::{CurrentSystemLocale, EnabledLocales, Locales, SystemLocales};
-use crate::domain::{Summary, Toggle};
+use crate::domain::Summary;
 use crate::domains::Packages;
 use crate::test_support::{
     actions, failed_at, locale, locale_entry, outcomes, package, restored, stopped_at, views,

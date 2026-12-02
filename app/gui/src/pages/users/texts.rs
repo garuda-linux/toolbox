@@ -4,7 +4,7 @@ use egui::Context;
 use toolbox_core::features::RefusalText as _;
 use toolbox_core::features::users::input::InputProblem;
 use toolbox_core::features::users::run::{PageRun, RunKind};
-use toolbox_plan::{InvalidFullName, InvalidPassword};
+use toolbox_plan::{InvalidFullNameError, InvalidPasswordError};
 use toolbox_services::locks::Locks;
 use toolbox_system::pkexec::Refusal;
 
@@ -19,14 +19,14 @@ pub fn problem(ctx: &Context, problem: InputProblem, name: &str) -> Cow<'static,
     })
 }
 
-pub(super) fn full_name_problem(ctx: &Context, rule: InvalidFullName) -> Cow<'static, str> {
+pub(super) fn full_name_problem(ctx: &Context, rule: InvalidFullNameError) -> Cow<'static, str> {
     InputProblem::FullName(rule)
         .text_id()
         .map_or_else(Cow::default, |id| i18n::text(ctx, id))
 }
 
 /// What is wrong with a typed password.
-pub(super) fn password_problem(ctx: &Context, problem: InvalidPassword) -> Cow<'static, str> {
+pub(super) fn password_problem(ctx: &Context, problem: InvalidPasswordError) -> Cow<'static, str> {
     i18n::text(ctx, password_id(problem))
 }
 
@@ -35,11 +35,11 @@ pub(super) fn mismatch(ctx: &Context) -> Cow<'static, str> {
 }
 
 /// The ids are literals, so grep and the catalog checks see each one.
-const fn password_id(problem: InvalidPassword) -> &'static str {
+const fn password_id(problem: InvalidPasswordError) -> &'static str {
     match problem {
-        InvalidPassword::Empty => "users-password-empty",
-        InvalidPassword::TooLong { max: _ } => "users-password-too-long",
-        InvalidPassword::ControlCharacter => "users-password-control-character",
+        InvalidPasswordError::Empty => "users-password-empty",
+        InvalidPasswordError::TooLong { max: _ } => "users-password-too-long",
+        InvalidPasswordError::ControlCharacter => "users-password-control-character",
     }
 }
 

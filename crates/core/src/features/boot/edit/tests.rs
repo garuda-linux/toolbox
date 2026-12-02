@@ -1,11 +1,11 @@
-use toolbox_plan::{GrubState, GrubTimeout, InvalidName, NameKind, Reason};
+use toolbox_plan::{GrubState, GrubTimeout, InvalidNameError, NameKind, Reason, Toggle};
 
-use super::{Edit, EditProblem, edit, rule};
+use super::{BootEditError, Edit, edit, rule};
 use crate::domains::CurrentGrub;
 use crate::features::RefusalText as _;
 use crate::features::boot::view::Page;
 use crate::features::boot::{Flag, Refusal};
-use crate::{ChangeSet, Snapshot, Toggle};
+use crate::{ChangeSet, Snapshot};
 
 fn grub() -> Snapshot {
     let mut snapshot = Snapshot::default();
@@ -71,7 +71,7 @@ fn without_grub_every_edit_is_refused() {
         &Snapshot::default(),
     );
 
-    assert_eq!(problem, Err(EditProblem::Refused(Refusal::Unavailable)));
+    assert_eq!(problem, Err(BootEditError::Refused(Refusal::Unavailable)));
     assert_eq!(
         problem.unwrap_err().code().text_id(),
         Some("boot-refused-unavailable")
@@ -80,7 +80,7 @@ fn without_grub_every_edit_is_refused() {
 
 #[test]
 fn every_broken_rule_has_its_code() {
-    let refused = |reason| rule(&InvalidName::new(NameKind::Package, "x", reason)).code();
+    let refused = |reason| rule(&InvalidNameError::new(NameKind::Package, "x", reason)).code();
 
     assert_eq!(refused(Reason::Empty), "empty");
     assert_eq!(refused(Reason::TooLong { max: 8 }), "too-long");
@@ -112,7 +112,7 @@ fn a_risky_parameter_waits_for_a_confirm() {
     assert_eq!(code(asked(false)), "needs-confirm");
     assert_eq!(
         edit(asked(false), &mut changes, &snapshot),
-        Err(EditProblem::NeedsConfirm)
+        Err(BootEditError::NeedsConfirm)
     );
     assert!(changes.is_empty());
     assert_eq!(edit(asked(true), &mut changes, &snapshot), Ok(()));
@@ -121,8 +121,8 @@ fn a_risky_parameter_waits_for_a_confirm() {
 
 #[test]
 fn only_a_risky_parameter_asks_instead_of_refusing() {
-    assert!(EditProblem::NeedsConfirm.code().needs_confirm());
-    assert!(!EditProblem::OutOfRange.code().needs_confirm());
+    assert!(BootEditError::NeedsConfirm.code().needs_confirm());
+    assert!(!BootEditError::OutOfRange.code().needs_confirm());
 }
 
 /// GRUB's -1 is the menu that waits for a key. No other negative number
@@ -135,7 +135,7 @@ fn a_timeout_of_minus_one_queues_waiting_for_a_key() {
     assert_eq!(edit(Edit::Timeout(-1), &mut changes, &snapshot), Ok(()));
     assert_eq!(
         Page::read(&snapshot, &changes).timeout(),
-        GrubTimeout::WaitForKey
+        Some(GrubTimeout::WaitForKey)
     );
     assert_eq!(code(Edit::Timeout(-2)), "invalid");
 }

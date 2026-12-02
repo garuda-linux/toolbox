@@ -1,5 +1,7 @@
+use toolbox_https::Validators;
+
 use super::{DAY, Fake, FakeClock, ONE_NAMES, START, Scripted, cache, names, one};
-use crate::{AurSource as _, Validators};
+use crate::AurSource as _;
 
 #[test]
 fn a_copy_after_a_failed_refresh_is_stale_until_one_works() {

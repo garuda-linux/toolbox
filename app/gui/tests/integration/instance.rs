@@ -8,12 +8,13 @@ use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable as _;
 use tokio::sync::oneshot;
 use toolbox_core::ChangeSet;
+use toolbox_core::features::diagnostics::{Collector, Selection};
 use toolbox_gui::command::{self, AppCommand, CommandBus, CommandSender};
-use toolbox_gui::instance::{Arrival, Arrivals};
-use toolbox_gui::page::PageId;
-use toolbox_gui::queue::edit::QueueEdit;
+use toolbox_gui::instance::{Arrival, Arrivals, Front, Opens};
 use toolbox_gui::{App, Setup};
 use toolbox_instance::bus::queue::{Ask, Desk as _, Question, Refusal};
+use toolbox_services::page::PageId;
+use toolbox_services::queue::edit::QueueEdit;
 
 use crate::common::{installing, launch};
 
@@ -44,9 +45,8 @@ fn an_arrival_opens_its_page_and_asks_for_the_front() {
     let (mut harness, commands) = app();
 
     commands.send(AppCommand::Activated(Arrival {
-        page: Some(PageId::Maintenance),
-        action: None,
-        raised: false,
+        opens: Opens::Page(PageId::Maintenance),
+        front: Front::Behind,
     }));
     harness.step();
 
@@ -110,13 +110,31 @@ fn a_window_opened_for_its_start_asks_for_nothing_more() {
     let (mut harness, commands) = app();
 
     commands.send(AppCommand::Activated(Arrival {
-        page: None,
-        action: None,
-        raised: true,
+        opens: Opens::Window,
+        front: Front::Raised,
     }));
     harness.step();
 
     let asked = window_commands(&harness);
     assert!(asked.contains(&ViewportCommand::Minimized(false)));
     assert!(!asked.contains(&ViewportCommand::Focus));
+}
+
+/// A collection may ask for a password, so one from a start behind the
+/// window only opens its page and waits for a click.
+#[test]
+fn a_collection_from_behind_opens_the_diagnostics_page() {
+    let (mut harness, commands) = app();
+
+    commands.send(AppCommand::Activated(Arrival {
+        opens: Opens::Collect(Selection::One(Collector::Inxi)),
+        front: Front::Behind,
+    }));
+    harness.run();
+
+    assert!(
+        harness
+            .query_by_label("Collect System information")
+            .is_some()
+    );
 }

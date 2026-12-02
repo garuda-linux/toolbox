@@ -11,7 +11,7 @@ use toolbox_exec::EventSink;
 use toolbox_plan::protocol::{
     Answer, Event, MAX_LINE_BYTES, Request, RequestError, decode, encode,
 };
-use toolbox_plan::{InvalidSecretLine, MAX_PASSWORD_BYTES, parse_secret_line};
+use toolbox_plan::{InvalidSecretLineError, MAX_PASSWORD_BYTES, parse_secret_line};
 use zeroize::Zeroize as _;
 
 /// Room for `secret <step> ` and the newline around a password.
@@ -73,8 +73,8 @@ where
         let missing = RequestError::MissingSecret(step);
         let line = read_secret_line(input).ok_or_else(|| missing.clone())?;
         let (named, secret) = parse_secret_line(line).map_err(|error| match error {
-            InvalidSecretLine::Malformed => missing.clone(),
-            InvalidSecretLine::Password(why) => RequestError::InvalidSecret { step, why },
+            InvalidSecretLineError::Malformed => missing.clone(),
+            InvalidSecretLineError::Password(why) => RequestError::InvalidSecret { step, why },
         })?;
 
         if named != step {
@@ -184,12 +184,18 @@ fn read_answer_line<R>(input: &mut R) -> io::Result<AnswerLine>
 where
     R: BufRead,
 {
-    let mut line = Vec::new();
-    let limit = u64::try_from(MAX_LINE_BYTES)
-        .unwrap_or(u64::MAX)
-        .saturating_add(1);
+    let room = MAX_LINE_BYTES.saturating_add(1);
 
-    if input.by_ref().take(limit).read_until(b'\n', &mut line)? == 0 {
+    // Sized up front: growing would leave copies of typed keys in freed
+    // memory.
+    let mut line = Vec::with_capacity(room);
+
+    if input
+        .by_ref()
+        .take(u64::try_from(room).unwrap_or(u64::MAX))
+        .read_until(b'\n', &mut line)?
+        == 0
+    {
         return Ok(AnswerLine::End);
     }
 
@@ -203,9 +209,10 @@ where
     }
 
     match String::from_utf8(line) {
-        Ok(text) => Ok(AnswerLine::Line(
-            text.trim_end_matches(['\n', '\r']).to_owned(),
-        )),
+        Ok(mut text) => {
+            text.truncate(text.trim_end_matches(['\n', '\r']).len());
+            Ok(AnswerLine::Line(text))
+        }
         Err(error) => {
             error.into_bytes().zeroize();
             Ok(AnswerLine::Rejected("line is not UTF-8"))

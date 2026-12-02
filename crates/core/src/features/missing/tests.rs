@@ -1,10 +1,10 @@
-use toolbox_plan::WifiBackend;
+use toolbox_plan::{Toggle, WifiBackend};
 use toolbox_state::probes::{FailedProbes, Probe};
 
 use super::{recheck_hblock, recheck_new_groups, recheck_wifi_backend};
 use crate::domains::{Accounts, CurrentWifiBackend, Hblock, HblockState, NewGroups, WifiBackends};
 use crate::test_support::group_name;
-use crate::{ChangeSet, Queued, Single, Snapshot, Toggle};
+use crate::{ChangeSet, Queued, Single, Snapshot};
 
 fn restored() -> ChangeSet {
     let empty = Snapshot::default();

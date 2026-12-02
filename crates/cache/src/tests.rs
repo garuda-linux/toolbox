@@ -8,6 +8,7 @@ use core::time::Duration;
 use std::path::Path;
 use std::sync::Arc;
 
+use jiff::Timestamp;
 use parking_lot::Mutex;
 use serde::{Deserialize, Serialize};
 use toolbox_https::{Clock, Validators};
@@ -27,7 +28,7 @@ struct Page {
 
 #[derive(Debug, PartialEq, Eq, thiserror::Error)]
 #[error("offline")]
-struct Offline;
+struct OfflineError;
 
 #[derive(Clone)]
 enum Scripted {
@@ -61,7 +62,7 @@ impl Server {
         }
     }
 
-    fn fetch(&self, sent: &Validators, now: i64) -> Result<Fetched<Page>, Offline> {
+    fn fetch(&self, sent: &Validators, now: Timestamp) -> Result<Fetched<Page>, OfflineError> {
         self.sent.lock().push(sent.clone());
         if self.slow {
             std::thread::sleep(Duration::from_millis(50));
@@ -70,11 +71,11 @@ impl Server {
         let next = self.script.lock().pop();
         match next {
             Some(Scripted::Fresh(text, validators)) => Ok(Fetched::Fresh {
-                copy: page(text, now),
+                copy: page(text, now.as_second()),
                 validators,
             }),
             Some(Scripted::NotModified) => Ok(Fetched::NotModified),
-            Some(Scripted::Fails) | None => Err(Offline),
+            Some(Scripted::Fails) | None => Err(OfflineError),
         }
     }
 
@@ -94,8 +95,8 @@ impl FakeClock {
 }
 
 impl Clock for FakeClock {
-    fn now(&self) -> i64 {
-        self.0.load(Ordering::SeqCst)
+    fn now(&self) -> Timestamp {
+        Timestamp::from_second(self.0.load(Ordering::SeqCst)).unwrap()
     }
 }
 
@@ -109,7 +110,10 @@ fn cache(folder: &Path, clock: &Arc<FakeClock>) -> Throttled<Page> {
     )
 }
 
-fn refreshed(cache: &Throttled<Page>, server: &Server) -> Result<Kept<Page>, CacheError<Offline>> {
+fn refreshed(
+    cache: &Throttled<Page>,
+    server: &Server,
+) -> Result<Kept<Page>, CacheError<OfflineError>> {
     cache.refreshed(|sent, now| server.fetch(sent, now))
 }
 
@@ -184,13 +188,13 @@ fn a_failure_without_a_copy_is_the_fetch_error_and_waits_a_period() {
 
     assert!(matches!(
         refreshed(&cache, &server),
-        Err(CacheError::Fetch(Offline))
+        Err(CacheError::Fetch(OfflineError))
     ));
 
     clock.set(START + PERIOD - 1);
     assert!(matches!(
         refreshed(&cache, &server),
-        Err(CacheError::Waiting { next }) if next == START + PERIOD
+        Err(CacheError::Waiting { next }) if next.as_second() == START + PERIOD
     ));
     assert_eq!(server.sent().len(), 1);
 
@@ -298,7 +302,7 @@ fn without_a_copy_a_future_attempt_waits_a_period_from_now() {
 
     assert!(matches!(
         refreshed(&cache, &server),
-        Err(CacheError::Waiting { next }) if next == back + PERIOD
+        Err(CacheError::Waiting { next }) if next.as_second() == back + PERIOD
     ));
     assert_eq!(server.sent().len(), 1);
 }

@@ -7,7 +7,8 @@ mod running;
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use toolbox_state::packages::PackageGraph;
+use toolbox_plan::Toggle;
+use toolbox_state::packages::{Origin, PackageGraph};
 
 use super::{
     Kernel, KernelReleases, LinuxPackages, Listed, LocalPackage, Refusal, kernels, toggle,
@@ -15,7 +16,11 @@ use super::{
 use crate::domains::{InstalledPackages, Packages};
 use crate::test_support::package;
 use crate::testing::features::kernels::{release, repo};
-use crate::{ChangeSet, Snapshot, Toggle};
+use crate::{ChangeSet, Snapshot};
+
+fn repository(name: &str) -> Origin {
+    Origin::Repository(name.to_owned())
+}
 
 fn local(name: &str, version: &str) -> LocalPackage {
     LocalPackage {
@@ -98,7 +103,7 @@ fn kernels_are_packages_with_a_headers_pair() {
     assert_eq!(names, ["linux", "linux-lts"]);
     assert_eq!(kernels[0].headers.as_str(), "linux-headers");
     assert_eq!(kernels[0].description, "About linux");
-    assert_eq!(kernels[0].repo, "core");
+    assert_eq!(kernels[0].origin, repository("core"));
     assert_eq!(kernels[0].installed.as_deref(), Some("6.14.0-4"));
     assert!(!kernels[0].headers_installed);
     assert_eq!(kernels[1].installed, None);
@@ -138,12 +143,12 @@ fn a_kernel_in_several_repositories_shows_the_one_pacman_takes() {
     };
 
     let kernels = kernels(&packages, &KernelReleases::default());
-    let shown: Vec<(&str, &str, &str)> = kernels
+    let shown: Vec<(&str, &Origin, &str)> = kernels
         .iter()
         .map(|kernel| {
             (
                 kernel.name.as_str(),
-                kernel.repo.as_str(),
+                &kernel.origin,
                 kernel.version.as_str(),
             )
         })
@@ -152,8 +157,8 @@ fn a_kernel_in_several_repositories_shows_the_one_pacman_takes() {
     assert_eq!(
         shown,
         [
-            ("linux-cachyos", "chaotic-aur", "6.14.0-1"),
-            ("linux-zen", "garuda", "6.13.8.zen1-2"),
+            ("linux-cachyos", &repository("chaotic-aur"), "6.14.0-1"),
+            ("linux-zen", &repository("garuda"), "6.13.8.zen1-2"),
         ]
     );
 }
@@ -205,12 +210,12 @@ fn an_installed_kernel_no_repository_offers_is_still_listed() {
     )]));
 
     let kernels = kernels(&packages, &releases);
-    let shown: Vec<(&str, &str, bool)> = kernels
+    let shown: Vec<(&str, &Origin, bool)> = kernels
         .iter()
         .map(|kernel| {
             (
                 kernel.name.as_str(),
-                kernel.repo.as_str(),
+                &kernel.origin,
                 kernel.headers_installed,
             )
         })
@@ -219,9 +224,9 @@ fn an_installed_kernel_no_repository_offers_is_still_listed() {
     assert_eq!(
         shown,
         [
-            ("linux-mainline", "", true),
-            ("linux-tkg", "", false),
-            ("linux", "core", false),
+            ("linux-mainline", &Origin::Foreign, true),
+            ("linux-tkg", &Origin::Foreign, false),
+            ("linux", &repository("core"), false),
         ]
     );
     assert_eq!(kernels[0].description, "Installed linux-mainline");

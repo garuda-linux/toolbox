@@ -18,7 +18,7 @@ use tokio::runtime::Handle;
 use tokio::signal::unix::{SignalKind, signal};
 use toolbox_cli::Exit;
 pub use toolbox_cli::confirm::Signal;
-use toolbox_cli::confirm::{Prompt, consent};
+use toolbox_cli::confirm::{Asking, Prompt, consent};
 use toolbox_services::apply::ApplyCommand;
 
 /// The presses of this process, once [`listen`] took the signals over.
@@ -187,12 +187,12 @@ const fn signal_kind(signal: Signal) -> SignalKind {
 /// at it ends the command with the signal's code, as in a change.
 pub fn asked(
     prompt: &mut dyn Prompt,
-    yes: bool,
+    asking: Asking,
     typed: Option<&str>,
     runtime: &Handle,
 ) -> Option<Exit> {
     let stopper = Stopper::new(listen(runtime));
-    let consent = consent(prompt, yes, typed);
+    let consent = consent(prompt, asking, typed);
     stopper
         .signalled()
         .map(Signal::exit)

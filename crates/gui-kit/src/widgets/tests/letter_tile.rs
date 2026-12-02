@@ -4,8 +4,9 @@ use super::super::dim::{dim_opacity, dim_picture};
 use super::super::letter_tile::{hue_of, initial, paint_letter_tile};
 use crate::fonts::Weight;
 use crate::testing::{filled_rect, harness, painted_text};
-use crate::tokens::letters::LETTER_HUES;
-use crate::tokens::{self};
+use crate::tokens::{
+    LETTER_HUES, {self},
+};
 
 #[test]
 fn the_initial_is_the_first_letter_of_the_shown_name_upper_case() {

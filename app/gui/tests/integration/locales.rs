@@ -12,9 +12,9 @@ use toolbox_core::features::locales::{
     LanguageName, LocaleNames, SupportedLocales, parse_supported,
 };
 use toolbox_core::{ChangeSet, Snapshot};
-use toolbox_gui::queue::Queue;
 use toolbox_gui::{App, Setup, snapshot};
 use toolbox_plan::{LocaleEntry, LocaleName};
+use toolbox_services::queue::Queue;
 
 use crate::common::{Fixture, TALL, packages, queued_shown, window};
 use crate::look::look_for;

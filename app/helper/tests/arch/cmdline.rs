@@ -5,7 +5,7 @@ use std::fs;
 use std::path::Path;
 
 use toolbox_plan::protocol::Outcome;
-use toolbox_plan::{KernelParameters, PlymouthTheme, RootAction};
+use toolbox_plan::{Initramfs, KernelParameters, PlymouthTheme, RootAction};
 
 use super::common::TestResult;
 use super::{apply, in_test_image, restore, saved};
@@ -92,7 +92,9 @@ fn without_a_uki_tool_the_rebuild_fails() -> TestResult {
         return Ok(());
     }
 
-    let outcomes = apply(vec![RootAction::RebuildUkis { initramfs: false }])?;
+    let outcomes = apply(vec![RootAction::RebuildUkis {
+        initramfs: Initramfs::Keep,
+    }])?;
 
     assert!(
         matches!(

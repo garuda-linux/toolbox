@@ -5,7 +5,7 @@ mod restored;
 
 use std::collections::BTreeSet;
 
-use toolbox_plan::LocaleEntry;
+use toolbox_plan::{LocaleEntry, Toggle};
 
 use super::{
     Filter, LocaleRow, Refusal, SupportedLocales, all_rows, choose_system, parse_supported, pick,
@@ -14,7 +14,7 @@ use super::{
 use crate::domains::{CurrentSystemLocale, EnabledLocales, Locales, SystemLocales};
 use crate::features::RefusalText as _;
 use crate::test_support::{locale, locale_entry};
-use crate::{ChangeSet, Single, Snapshot, Toggle};
+use crate::{ChangeSet, Single, Snapshot};
 
 /// `/usr/share/i18n/SUPPORTED` of the Lima VM, 502 lines.
 const SUPPORTED: &str = toolbox_plan::testing::locales::SUPPORTED;

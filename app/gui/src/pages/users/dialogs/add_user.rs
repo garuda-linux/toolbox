@@ -22,7 +22,7 @@ use toolbox_core::features::users::run::{Retry, RunKind};
 use toolbox_core::features::users::view;
 use toolbox_gui_kit::UiExt as _;
 use toolbox_gui_kit::widgets::{ButtonKind, disclosure};
-use toolbox_plan::{FullName, GroupName, NewUser, UserName};
+use toolbox_plan::{AccountKind, FullName, GroupName, NewUser, UserName};
 
 use super::password::PasswordPair;
 use super::shell::{ShellDefault, shell_choice};
@@ -149,6 +149,14 @@ impl AddUser {
         Some(Retry::new(Box::new(form), RunKind::NewAccount, user))
     }
 
+    const fn kind(&self) -> AccountKind {
+        if self.system {
+            AccountKind::Service
+        } else {
+            AccountKind::Person
+        }
+    }
+
     /// The account the fields make, and each field's problem.
     fn check(
         &self,
@@ -162,7 +170,7 @@ impl AddUser {
         });
 
         let uid = input::user_id(&self.uid)
-            .and_then(|uid| check_uid(uid, self.system, snapshot).map_err(InputProblem::Refused));
+            .and_then(|uid| check_uid(uid, self.kind(), snapshot).map_err(InputProblem::Refused));
 
         let problems = Problems {
             name: name.err().filter(|_| !self.name.is_empty()).map(named),
@@ -191,7 +199,7 @@ impl AddUser {
             home: &self.home,
             no_home: self.no_home,
             uid: &self.uid,
-            system: self.system,
+            kind: self.kind(),
         };
 
         (input::new_account(&form, snapshot), problems)

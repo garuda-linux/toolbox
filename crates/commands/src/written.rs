@@ -8,7 +8,7 @@ use std::io::{self, Write as _};
 
 use toolbox_cli::Exit;
 
-use crate::out::{Ended, Settings, kept_errors, lost};
+use crate::out::{Ended, OutputSettings, kept_errors, lost};
 
 /// The command's own code, or what lost the output. A reader that
 /// stopped early (`| head`) chose to, so that ends quietly.
@@ -24,7 +24,7 @@ pub const fn finished(exit: Exit, failed: Option<io::ErrorKind>) -> Result<Exit,
 }
 
 /// The exit code of a run that `ended`, with the kept errors written.
-pub fn ended(exit: Exit, ended: Ended, settings: Settings) -> Exit {
+pub fn ended(exit: Exit, ended: Ended, settings: OutputSettings) -> Exit {
     let Ended { mut kept, failed } = ended;
     let exit = finished(exit, failed).unwrap_or_else(|kind| {
         kept.extend(lost(settings, kind));

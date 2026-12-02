@@ -9,7 +9,7 @@ mod tests;
 use serde::{Deserialize, Serialize};
 use strum::VariantArray as _;
 
-use crate::component::{InvalidPathShape, PathShape, check_parts};
+use crate::component::{InvalidPathShapeError, PathShape, check_parts};
 use crate::procedure::{Command, Program};
 use crate::shown::Shown;
 
@@ -55,17 +55,17 @@ pub enum Editor {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
-pub enum InvalidEditCopy {
+pub enum InvalidEditCopyError {
     #[error("the path of the copy {0}")]
-    Shape(InvalidPathShape),
+    Shape(InvalidPathShapeError),
     #[error("the path of the copy `{}` is not absolute", Shown::new(.0))]
     Relative(String),
     #[error("the copy `{}` is not a file in the toolbox's edit folder", Shown::new(.0))]
     OutsideEditFolder(String),
 }
 
-impl From<InvalidPathShape> for InvalidEditCopy {
-    fn from(shape: InvalidPathShape) -> Self {
+impl From<InvalidPathShapeError> for InvalidEditCopyError {
+    fn from(shape: InvalidPathShapeError) -> Self {
         Self::Shape(shape)
     }
 }
@@ -76,7 +76,7 @@ impl From<InvalidPathShape> for InvalidEditCopy {
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct EditCopy(String);
 
-validated_string!(EditCopy, InvalidEditCopy);
+validated_string!(EditCopy, InvalidEditCopyError);
 
 impl Editor {
     /// The fallbacks, in the order they are tried when `$VISUAL` and
@@ -151,17 +151,17 @@ impl Editor {
 impl EditCopy {
     /// # Errors
     ///
-    /// [`InvalidEditCopy`] for a path that is empty, overlong, relative, has a
+    /// [`InvalidEditCopyError`] for a path that is empty, overlong, relative, has a
     /// [hidden](toolbox_text::is_hidden) character or an empty, `.` or `..`
     /// component, or is no
     /// file directly in a `garuda-toolbox/edit` folder.
-    pub fn new(value: impl Into<String>) -> Result<Self, InvalidEditCopy> {
+    pub fn new(value: impl Into<String>) -> Result<Self, InvalidEditCopyError> {
         let value = value.into();
 
         SHAPE.check_text(&value)?;
 
         if !value.starts_with('/') {
-            return Err(InvalidEditCopy::Relative(value));
+            return Err(InvalidEditCopyError::Relative(value));
         }
 
         let value = check_parts(value)?;
@@ -170,7 +170,7 @@ impl EditCopy {
             .is_some_and(|(folder, _)| folder.ends_with(&format!("/{EDIT_FOLDER}")));
 
         if !in_edit_folder {
-            return Err(InvalidEditCopy::OutsideEditFolder(value));
+            return Err(InvalidEditCopyError::OutsideEditFolder(value));
         }
 
         Ok(Self(value))

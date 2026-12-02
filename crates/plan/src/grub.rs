@@ -9,10 +9,10 @@ mod parameters;
 mod setting;
 mod timeout;
 
-pub use menu::{GrubMenu, GrubPlatform, MenuEntry};
-pub use parameters::{InvalidKernelParameters, KernelParameters};
+pub use menu::{GrubMenu, GrubPlatform, MenuEntry, MenuPosition};
+pub use parameters::{InvalidKernelParametersError, KernelParameters};
 pub use setting::{
-    DefaultEntry, GrubKey, GrubSetting, GrubSettings, GrubState, InvalidGrubSettings,
+    DefaultEntry, GrubKey, GrubSetting, GrubSettings, GrubState, InvalidGrubSettingsError,
 };
 pub use timeout::GrubTimeout;
 

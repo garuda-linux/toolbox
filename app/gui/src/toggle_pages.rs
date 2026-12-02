@@ -9,8 +9,8 @@ use std::sync::Arc;
 
 use toolbox_core::features::toggles::{self, Refusal, Subject};
 use toolbox_core::features::tweaks::{self, Tweak};
-use toolbox_core::{ChangeSet, Snapshot, Toggle};
-use toolbox_plan::EntryId;
+use toolbox_core::{ChangeSet, Snapshot};
+use toolbox_plan::{EntryId, Toggle};
 use toolbox_system::Host;
 
 use crate::catalogs::{CatalogId, Catalogs};
@@ -72,7 +72,7 @@ impl TogglePages {
                     apps.toggle(&id, *wish, snapshot, changes)
                 })
             }
-            DiscoverCommand::Reveal(_) => Handled::default(),
+            DiscoverCommand::Reveal(_) => Handled::Passed,
         }
     }
 }
@@ -113,7 +113,7 @@ impl PageService for TogglePages {
             wish,
         } = command
         else {
-            return Handled::default();
+            return Handled::Passed;
         };
 
         let Ok(toggle_catalog) = &self.catalogs.get(*catalog).catalog else {

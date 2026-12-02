@@ -9,8 +9,8 @@ use toolbox_plan::{AUR_BUILT, AUR_CLONE, BuildRun, PackageName};
 
 use super::{BuildError, prepare};
 use crate::aur::built_folder;
-use crate::aur::review::Unreviewed;
-use crate::aur::route::RouteProblem;
+use crate::aur::review::UnreviewedError;
+use crate::aur::route::RouteProblemError;
 use crate::test_support::{ada_home, git_program, mode, reviewed_clone};
 
 const OCTOPI: &str = "octopi-git";
@@ -96,7 +96,7 @@ fn a_group_writable_cache_is_refused_before_anything_is_made() {
     let error = prepare_now(&home).unwrap_err();
 
     assert!(
-        matches!(&error, BuildError::Route(RouteProblem::Shared(name)) if name == ".cache"),
+        matches!(&error, BuildError::Route(RouteProblemError::Shared(name)) if name == ".cache"),
         "{error}"
     );
     assert!(!home.join(AUR_BUILT).exists());
@@ -187,7 +187,7 @@ fn a_clone_that_moved_past_its_review_is_not_built() {
         error,
         BuildError::Unreviewed {
             base: _,
-            reason: Unreviewed::Changed,
+            reason: UnreviewedError::Changed,
         }
     ));
     assert!(
@@ -212,7 +212,7 @@ fn a_clone_never_reviewed_is_not_built() {
         error,
         BuildError::Unreviewed {
             base: _,
-            reason: Unreviewed::NotReviewed,
+            reason: UnreviewedError::NotReviewed,
         }
     ));
     assert!(error.to_string().contains("has no review yet"));
@@ -230,7 +230,7 @@ fn a_tracked_file_changed_after_the_review_is_not_built() {
         error,
         BuildError::Unreviewed {
             base: _,
-            reason: Unreviewed::Changed,
+            reason: UnreviewedError::Changed,
         }
     ));
 }

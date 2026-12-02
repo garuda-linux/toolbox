@@ -7,11 +7,11 @@
 pub mod args;
 pub mod complete;
 pub mod confirm;
-pub mod exit;
+mod exit;
 pub mod output;
 pub mod suggest;
 
-pub use args::Cli;
+use args::Cli;
 use clap::CommandFactory as _;
 use clap::builder::StyledStr;
 pub use exit::Exit;

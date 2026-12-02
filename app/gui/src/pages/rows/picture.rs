@@ -10,7 +10,7 @@ use egui::{Image, Rect, TextureOptions, Ui};
 use toolbox_gui_kit::UiExt as _;
 use toolbox_gui_kit::fonts::{BODY, Weight, font};
 use toolbox_gui_kit::icons::picture_uri;
-use toolbox_gui_kit::widgets::{paint_letter_tile, title_capitals_top};
+use toolbox_gui_kit::widgets::{Wrap, paint_letter_tile, title_capitals_top};
 use toolbox_plan::PackageName;
 
 use super::{PICTURE_RADIUS, PICTURE_SIZE};
@@ -112,11 +112,11 @@ const fn pixel_count(pixels: f32) -> u32 {
 /// How far below the row's top the picture starts: at the top of the
 /// title's capitals, so the title never looks pushed down beside it.
 /// `wrap` as the row's [`title_line`](toolbox_gui_kit::widgets::title_line).
-fn picture_top(ui: &Ui, wrap: bool) -> f32 {
+fn picture_top(ui: &Ui, wrap: Wrap) -> f32 {
     title_capitals_top(ui, font(ui.style(), Weight::SemiBold, BODY), wrap).max(0.0)
 }
 
-pub fn picture_height(ui: &Ui, wrap: bool) -> f32 {
+pub fn picture_height(ui: &Ui, wrap: Wrap) -> f32 {
     picture_top(ui, wrap) + PICTURE_SIZE
 }
 
@@ -125,7 +125,7 @@ pub fn picture_height(ui: &Ui, wrap: bool) -> f32 {
 ///
 /// egui's item spacing after a widget would widen the gap, so it is off
 /// for the square alone. The text keeps it.
-pub fn picture_slot(ui: &mut Ui, wrap: bool) -> Rect {
+pub fn picture_slot(ui: &mut Ui, wrap: Wrap) -> Rect {
     let top = picture_top(ui, wrap);
     let spacing = ui.spacing().item_spacing.x;
     ui.spacing_mut().item_spacing.x = 0.0;

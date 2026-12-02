@@ -10,8 +10,8 @@ use toolbox_core::features::bootrepair::{
 };
 use toolbox_gui_kit::UiExt as _;
 use toolbox_gui_kit::widgets::{
-    ButtonKind, Confirmation, DialogWidth, ModalWrapper, PropertyTexts, SecretText, SecretTexts,
-    Tone, banner, forget_text, form_row, property_list, run_now_buttons, secret_field,
+    ButtonKind, Confirmation, DialogWidth, Modal, PropertyTexts, SecretText, SecretTexts, Tone,
+    banner, forget_text, form_row, property_list, run_now_buttons, secret_field,
 };
 use toolbox_plan::{MAX_PASSWORD_BYTES, Password, RepairRoot, RootLayout};
 
@@ -98,7 +98,7 @@ impl Dialog {
             None
         };
 
-        let outcome = ModalWrapper::new(Id::unique("toolbox_gui::bootrepair::dialog"), &title)
+        let outcome = Modal::new(Id::unique("toolbox_gui::bootrepair::dialog"), &title)
             .title_bar(&close)
             .width(DialogWidth::Medium)
             .show(ctx, |ui| {

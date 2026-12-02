@@ -3,7 +3,7 @@ mod filter;
 use std::collections::BTreeSet;
 
 use toolbox_catalog::ToggleCatalog;
-use toolbox_plan::Protection;
+use toolbox_plan::{Protection, Toggle};
 use toolbox_state::packages::{InstallReason, LocalNode, PackageGraph};
 
 use super::{AppOrder, Apps, Hit, arrange, icon_name, toggles};
@@ -11,7 +11,7 @@ use crate::domains::{InstalledPackages, Packages, SyncPackages};
 use crate::features::search::Needle;
 use crate::features::search::ranked::Rank;
 use crate::test_support::{entry_id, package, packages};
-use crate::{ChangeSet, Snapshot, Toggle};
+use crate::{ChangeSet, Snapshot};
 
 const INTERNET: &str = r#"
 [[section]]

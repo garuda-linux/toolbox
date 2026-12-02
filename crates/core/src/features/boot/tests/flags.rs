@@ -1,9 +1,9 @@
-use toolbox_plan::KernelParameters;
+use toolbox_plan::{KernelParameters, Toggle};
 
 use super::super::flags::is_flag_parameter;
 use super::super::{Flag, add_parameter, free_parameters, parameters, set_flag};
 use super::{parameter, queued_line, system};
-use crate::{ChangeSet, Toggle};
+use crate::ChangeSet;
 
 fn list(words: &str) -> KernelParameters {
     KernelParameters::parse(words).unwrap()

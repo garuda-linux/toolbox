@@ -4,7 +4,7 @@
 use egui::{Context, Id, Label};
 use toolbox_gui_kit::fonts::{BODY, Weight};
 use toolbox_gui_kit::tokens;
-use toolbox_gui_kit::widgets::{ModalWrapper, Pending, rich};
+use toolbox_gui_kit::widgets::{Modal, Pending, rich};
 
 use crate::i18n;
 
@@ -27,7 +27,7 @@ pub(super) fn show(ctx: &Context) {
     let title = i18n::text(ctx, "changes-unsaved-title");
     let close = i18n::text(ctx, "dialog-close");
     let secondary = tokens::current(ctx).secondary;
-    let modal = ModalWrapper::new(pending.dialog(), &title)
+    let modal = Modal::new(pending.dialog(), &title)
         .title_bar(&close)
         .show(ctx, |ui| {
             let body = i18n::text(ctx, "changes-unsaved-body");

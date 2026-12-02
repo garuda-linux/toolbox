@@ -1,12 +1,12 @@
 use std::collections::BTreeSet;
 
 use toolbox_cli::args::{Confirm, PackageArgs, PackagesOnly, PackagesSearch, Read};
+use toolbox_core::Snapshot;
 use toolbox_core::domains::{InstalledPackages, SyncPackages};
 use toolbox_core::features::packages::{
     IndexEntry, InstallReason, Installed, LocalNode, Origin, PackageDetails, PackageIndex,
 };
-use toolbox_core::{Snapshot, Toggle};
-use toolbox_plan::{PackageName, PlannedAction, RootAction};
+use toolbox_plan::{PackageName, PlannedAction, RootAction, Toggle};
 use toolbox_state::packages::PackageGraph;
 use toolbox_system::{PackageIndexSource, ProbeError};
 
@@ -243,7 +243,11 @@ fn the_facts_name_every_field() {
         installed: None,
     };
 
-    let text = info_text(crate::out::paint(crate::out::Settings::default()), &info);
+    let text = info_text(
+        crate::out::paint(crate::out::OutputSettings::default()),
+        &info,
+    );
+
     for fact in ["extra", "2.0 KiB", "GPL-3.0-or-later", "depends on", "gegl"] {
         assert!(text.contains(fact), "{fact} in {text}");
     }
@@ -267,7 +271,7 @@ fn a_refused_package_change_under_json_is_one_error_line() {
         confirm,
         None,
         &runtime,
-        &mut crate::out::Out::new(&mut out, crate::out::Settings::default()),
+        &mut crate::out::Out::new(&mut out, crate::out::OutputSettings::default()),
     );
 
     assert_eq!(exit, toolbox_cli::Exit::Unavailable);

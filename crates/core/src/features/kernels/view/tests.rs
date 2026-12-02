@@ -1,11 +1,11 @@
-use toolbox_plan::KernelRelease;
+use toolbox_plan::{KernelRelease, Toggle};
 
-use super::{BootMenus, Listing, Row};
+use super::{BootMenus, DefaultKernel, Listing, Row};
 use crate::domains::{DkmsBuilds, Packages};
 use crate::features::kernels::{ModuleState, RunningKernel};
 use crate::features::toggles::shown::Control;
 use crate::testing::features::kernels::{dkms, package, system, vboxhost_build};
-use crate::{ChangeSet, Queued, Snapshot, Toggle};
+use crate::{ChangeSet, Queued, Snapshot};
 
 fn row<'rows>(rows: &'rows [Row], name: &str) -> &'rows Row {
     rows.iter()
@@ -191,7 +191,10 @@ fn the_row_of_the_kernel_the_grub_menu_starts_is_the_default() {
 
     let rows = listing.rows(&ChangeSet::default(), &dkms());
 
-    assert_eq!(listing.default_kernel(), Some(&package("linux-lts")));
+    assert_eq!(
+        listing.default_kernel(),
+        &DefaultKernel::Kernel(package("linux-lts"))
+    );
     assert!(row(&rows, "linux-lts").default);
     assert!(!row(&rows, "linux").default);
 }
@@ -202,11 +205,57 @@ fn without_a_read_menu_no_row_is_the_default() {
     snapshot.insert(grub_default_of("0"));
     let listing = Listing::of(&snapshot, BootMenus::default()).unwrap();
 
-    assert_eq!(listing.default_kernel(), None);
+    assert_eq!(listing.default_kernel(), &DefaultKernel::Unread);
     assert!(
         listing
             .rows(&ChangeSet::default(), &dkms())
             .iter()
             .all(|row| !row.default)
     );
+}
+
+/// Edit: `GRUB_DEFAULT` names an entry the captured menu lacks.
+#[test]
+fn a_read_menu_that_names_no_kernel_is_told_apart_from_an_unread_one() {
+    let mut snapshot = system();
+    snapshot.insert(grub_default_of("no-such-entry"));
+    let menu = toolbox_plan::GrubMenu::for_platform(
+        toolbox_plan::testing::grub::LIMA_GRUB_CFG,
+        toolbox_plan::GrubPlatform::Efi,
+    );
+
+    let menus = BootMenus {
+        grub: Some(&menu),
+        sdboot: None,
+    };
+
+    let listing = Listing::of(&snapshot, menus).unwrap();
+
+    assert_eq!(listing.default_kernel(), &DefaultKernel::NoKernel);
+    assert!(
+        listing
+            .rows(&ChangeSet::default(), &dkms())
+            .iter()
+            .all(|row| !row.default)
+    );
+}
+
+/// Edit: `GRUB_DEFAULT=saved` keeps its entry in grubenv, which is not read.
+#[test]
+fn a_saved_grub_default_is_unread() {
+    let mut snapshot = system();
+    snapshot.insert(grub_default_of("saved"));
+    let menu = toolbox_plan::GrubMenu::for_platform(
+        toolbox_plan::testing::grub::LIMA_GRUB_CFG,
+        toolbox_plan::GrubPlatform::Efi,
+    );
+
+    let menus = BootMenus {
+        grub: Some(&menu),
+        sdboot: None,
+    };
+
+    let listing = Listing::of(&snapshot, menus).unwrap();
+
+    assert_eq!(listing.default_kernel(), &DefaultKernel::Unread);
 }

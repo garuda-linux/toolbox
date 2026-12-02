@@ -1,6 +1,7 @@
 //! The fixed posts the dry run of a self-test build shows instead of
 //! asking Garuda's forum and Arch's website. Release builds leave them out.
 
+use jiff::Timestamp;
 use toolbox_news::{News, NewsError, NewsSource, Post, Source};
 
 /// 2025-01-10, so dates on the page read the same on every run.
@@ -41,7 +42,7 @@ impl NewsSource for SampleNews {
         .map(|(title, days_ago, source, manual)| Post {
             title: toolbox_text::plain(title),
             link: Some(source.page().to_owned()),
-            published: Some(DAY - days_ago * SECONDS_PER_DAY),
+            published: Some(Timestamp::constant(DAY - days_ago * SECONDS_PER_DAY, 0)),
             source,
             manual,
         })
@@ -49,7 +50,7 @@ impl NewsSource for SampleNews {
 
         Ok(News {
             posts,
-            downloaded: DAY,
+            downloaded: Timestamp::constant(DAY, 0),
             stale: false,
         })
     }

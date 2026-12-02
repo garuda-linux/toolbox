@@ -7,19 +7,20 @@ use egui_kittest::kittest::Queryable as _;
 use tokio::runtime::Runtime;
 use toolbox_core::ChangeSet;
 use toolbox_gui::bootrepair::BootRepairSetup;
-use toolbox_gui::queue::Queue;
 use toolbox_gui::{App, Setup};
+use toolbox_plan::Toggle;
+use toolbox_services::queue::Queue;
 use toolbox_system::DryRunRepair;
 
 use crate::common::{Fixture, TALL, window};
 use crate::look::look_for;
 use crate::system::{settle, step_until};
 
-pub fn app(forced: bool) -> Fixture {
+pub fn app(forced: Toggle) -> Fixture {
     app_on(forced, Theme::Dark)
 }
 
-pub fn app_on(forced: bool, theme: Theme) -> Fixture {
+pub fn app_on(forced: Toggle, theme: Theme) -> Fixture {
     let runtime = Runtime::new().unwrap();
     let look = look_for(&runtime, theme);
     let setup = BootRepairSetup {
@@ -56,7 +57,7 @@ pub fn open(harness: &mut Harness<'static, App>) {
 
 #[test]
 fn an_installed_system_does_not_list_the_page() {
-    let mut fixture = app(false);
+    let mut fixture = app(Toggle::Off);
     let harness = fixture.harness();
 
     assert!(
@@ -68,7 +69,7 @@ fn an_installed_system_does_not_list_the_page() {
 
 #[test]
 fn the_flag_shows_the_page_in_test_mode_and_a_repair_asks_first() {
-    let mut fixture = app(true);
+    let mut fixture = app(Toggle::On);
     let harness = fixture.harness();
     open(harness);
 
@@ -98,7 +99,7 @@ fn the_flag_shows_the_page_in_test_mode_and_a_repair_asks_first() {
 
 #[test]
 fn the_progress_banner_shows_while_the_repair_runs() {
-    let mut fixture = app(true);
+    let mut fixture = app(Toggle::On);
     let harness = fixture.harness();
     open(harness);
 

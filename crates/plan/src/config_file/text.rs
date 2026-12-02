@@ -17,7 +17,7 @@ const FNV_OFFSET: u64 = 0xcbf2_9ce4_8422_2325;
 const FNV_PRIME: u64 = 0x0100_0000_01b3;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
-pub enum InvalidConfigText {
+pub enum InvalidConfigTextError {
     #[error("the file is larger than {max} bytes")]
     TooLarge { max: usize },
     #[error("the file is no text")]
@@ -32,7 +32,7 @@ pub enum InvalidConfigText {
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct ConfigText(String);
 
-validated_string!(ConfigText, InvalidConfigText, redacted);
+validated_string!(ConfigText, InvalidConfigTextError, redacted);
 
 /// Length and FNV-1a hash of a file's bytes.
 ///
@@ -73,16 +73,16 @@ struct RawConfigWrite {
 
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 #[error("`{}` is never written as a config file", Shown::new(.0.as_str()))]
-pub struct NotWritable(ConfigFilePath);
+pub struct NotWritableError(ConfigFilePath);
 
 impl TryFrom<ConfigFilePath> for WritableConfigPath {
-    type Error = NotWritable;
+    type Error = NotWritableError;
 
     fn try_from(path: ConfigFilePath) -> Result<Self, Self::Error> {
         if path.is_writable() {
             Ok(Self(path))
         } else {
-            Err(NotWritable(path))
+            Err(NotWritableError(path))
         }
     }
 }
@@ -94,7 +94,7 @@ impl WritableConfigPath {
 }
 
 impl TryFrom<RawConfigWrite> for ConfigWrite {
-    type Error = NotWritable;
+    type Error = NotWritableError;
 
     fn try_from(raw: RawConfigWrite) -> Result<Self, Self::Error> {
         Ok(Self::new(raw.path.try_into()?, raw.content, raw.original))
@@ -146,18 +146,18 @@ impl fmt::Display for ConfigWrite {
 impl ConfigText {
     /// # Errors
     ///
-    /// [`InvalidConfigText`] for a text that is too large or holds a NUL.
-    pub fn new(value: impl Into<String>) -> Result<Self, InvalidConfigText> {
+    /// [`InvalidConfigTextError`] for a text that is too large or holds a NUL.
+    pub fn new(value: impl Into<String>) -> Result<Self, InvalidConfigTextError> {
         let value = value.into();
 
         if value.len() > MAX_CONFIG_BYTES {
-            return Err(InvalidConfigText::TooLarge {
+            return Err(InvalidConfigTextError::TooLarge {
                 max: MAX_CONFIG_BYTES,
             });
         }
 
         if value.contains('\0') {
-            return Err(InvalidConfigText::NotText);
+            return Err(InvalidConfigTextError::NotText);
         }
 
         Ok(Self(value))
@@ -165,17 +165,17 @@ impl ConfigText {
 
     /// # Errors
     ///
-    /// [`InvalidConfigText`] for bytes that are too many, no UTF-8 or
+    /// [`InvalidConfigTextError`] for bytes that are too many, no UTF-8 or
     /// hold a NUL.
-    pub fn from_bytes(bytes: Vec<u8>) -> Result<Self, InvalidConfigText> {
+    pub fn from_bytes(bytes: Vec<u8>) -> Result<Self, InvalidConfigTextError> {
         if bytes.len() > MAX_CONFIG_BYTES {
-            return Err(InvalidConfigText::TooLarge {
+            return Err(InvalidConfigTextError::TooLarge {
                 max: MAX_CONFIG_BYTES,
             });
         }
 
         String::from_utf8(bytes)
-            .map_err(|_not_utf8| InvalidConfigText::NotText)
+            .map_err(|_not_utf8| InvalidConfigTextError::NotText)
             .and_then(Self::new)
     }
 

@@ -84,7 +84,7 @@ impl Jobs {
                     let source = Arc::clone(&menu);
                     let cancel = Arc::clone(&cancel);
                     lane.blocking(
-                        "menu",
+                        (),
                         move || source.menu(&cancel),
                         |read| read.unwrap_or(MenuRead::Unknown(HelperError::Stopped)),
                     );
@@ -104,7 +104,7 @@ impl Jobs {
     pub fn choose(&self, kind: FileKind, title: String, filter: String) {
         let chooser = Arc::clone(&self.setup.chooser);
         self.picked.blocking(
-            "file",
+            (),
             move || chooser.choose(&title, &filter, kind.globs()),
             move |chosen| match chosen {
                 Ok(Chosen::File(path)) => Answer::Chose(Picked { kind, path }),

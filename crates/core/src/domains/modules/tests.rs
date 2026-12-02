@@ -1,9 +1,9 @@
 use std::collections::BTreeSet;
 
-use toolbox_plan::KernelModule;
+use toolbox_plan::{KernelModule, Toggle};
 
 use super::{ModuleBlacklist, OwnBlacklist};
-use crate::domain::{Summary, Toggle};
+use crate::domain::Summary;
 use crate::test_support::{commands, restored, views};
 use crate::{ChangeSet, Snapshot, SummaryCode, plan};
 

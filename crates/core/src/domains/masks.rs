@@ -10,13 +10,13 @@ mod tests;
 
 use std::borrow::Cow;
 
-use toolbox_plan::{PlannedAction, RootAction, UnitName, UserAction};
+use toolbox_plan::{PlannedAction, RootAction, Toggle, UnitName, UserAction};
 use toolbox_state::parts::{MaskedUnits, MaskedUserUnits};
 
 use super::units::USER_TEARDOWN;
 use super::{on_off, toggled};
 use crate::SummaryCode;
-use crate::domain::{Domain, Stage, Staged, Summary, Toggle};
+use crate::domain::{Domain, Stage, Staged, Summary};
 
 const SYSTEM_MASK: Stage = Stage::TEARDOWN.after(5);
 const USER_MASK: Stage = USER_TEARDOWN.after(5);

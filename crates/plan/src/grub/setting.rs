@@ -13,7 +13,7 @@ use toolbox_text::OutsideText;
 use super::defaults::{grub_value, set_grub_value, unset_grub_value};
 use super::parameters::KernelParameters;
 use super::timeout::GrubTimeout;
-use crate::{GrubPicture, GrubThemeFile, InvalidName, MenuEntryId};
+use crate::{GrubPicture, GrubThemeFile, InvalidNameError, MenuEntryId};
 
 /// What `GRUB_DEFAULT` holds when GRUB boots the entry it booted last.
 const SAVED: &str = "saved";
@@ -86,7 +86,7 @@ pub enum GrubSetting {
 
 /// A list that is empty or sets one variable twice.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
-pub enum InvalidGrubSettings {
+pub enum InvalidGrubSettingsError {
     #[error("no GRUB setting to change")]
     Empty,
     #[error("{0} is set twice")]
@@ -108,11 +108,10 @@ pub struct GrubState {
     pub default: Result<DefaultEntry, OutsideText>,
     /// `None` for a value that is no number.
     pub timeout: Option<i64>,
-    /// `GRUB_CMDLINE_LINUX_DEFAULT` as written.
-    pub command_line: String,
-    /// Its words, `None` when one of them is no [`KernelParameter`]
-    /// (quotes, a `$`), which the page then leaves alone.
-    pub parameters: Option<KernelParameters>,
+    /// `GRUB_CMDLINE_LINUX_DEFAULT` as words. Outside text as written when
+    /// one of them is no [`KernelParameter`] (quotes, a `$`), which the
+    /// page then leaves alone.
+    pub kernel_parameters: Result<KernelParameters, OutsideText>,
     pub submenus: bool,
     pub save_default: bool,
     pub os_prober: bool,
@@ -152,6 +151,12 @@ impl DefaultEntry {
 impl AsRef<str> for DefaultEntry {
     fn as_ref(&self) -> &str {
         self.as_str()
+    }
+}
+
+impl fmt::Display for DefaultEntry {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.as_str())
     }
 }
 
@@ -200,7 +205,9 @@ impl GrubSetting {
         match self {
             Self::Default(entry) => state.default.as_ref() == Ok(entry),
             Self::Timeout(timeout) => timeout.is_met_by(state.timeout),
-            Self::KernelParameters(parameters) => state.parameters.as_ref() == Some(parameters),
+            Self::KernelParameters(parameters) => {
+                state.kernel_parameters.as_ref() == Ok(parameters)
+            }
             Self::Submenus(shown) => state.submenus == *shown,
             Self::SaveDefault(on) => state.save_default == *on,
             Self::OsProber(on) => state.os_prober == *on,
@@ -217,16 +224,16 @@ impl GrubSetting {
 impl GrubSettings {
     /// # Errors
     ///
-    /// [`InvalidGrubSettings`] for no setting or a variable set twice.
-    pub fn new(settings: Vec<GrubSetting>) -> Result<Self, InvalidGrubSettings> {
+    /// [`InvalidGrubSettingsError`] for no setting or a variable set twice.
+    pub fn new(settings: Vec<GrubSetting>) -> Result<Self, InvalidGrubSettingsError> {
         let mut seen = BTreeSet::new();
 
         if let Some(twice) = settings.iter().find(|setting| !seen.insert(setting.key())) {
-            return Err(InvalidGrubSettings::Repeated(twice.key().variable()));
+            return Err(InvalidGrubSettingsError::Repeated(twice.key().variable()));
         }
 
         if settings.is_empty() {
-            return Err(InvalidGrubSettings::Empty);
+            return Err(InvalidGrubSettingsError::Empty);
         }
 
         Ok(Self(settings))
@@ -260,7 +267,7 @@ impl fmt::Display for GrubSettings {
 }
 
 impl TryFrom<Vec<GrubSetting>> for GrubSettings {
-    type Error = InvalidGrubSettings;
+    type Error = InvalidGrubSettingsError;
 
     fn try_from(settings: Vec<GrubSetting>) -> Result<Self, Self::Error> {
         Self::new(settings)
@@ -278,6 +285,8 @@ impl GrubState {
     pub fn read(config: &str) -> Self {
         let value = |key: GrubKey| grub_value(config, key.variable());
         let command_line = value(GrubKey::KernelParameters).unwrap_or_default();
+        let kernel_parameters = KernelParameters::parse(&command_line)
+            .ok_or_else(|| toolbox_text::plain(&command_line));
 
         Self {
             default: default_entry(
@@ -287,8 +296,7 @@ impl GrubState {
             ),
             timeout: value(GrubKey::Timeout)
                 .map_or(Some(DEFAULT_TIMEOUT), |text| text.trim().parse().ok()),
-            parameters: KernelParameters::parse(&command_line),
-            command_line,
+            kernel_parameters,
             submenus: !value(GrubKey::Submenus)
                 .is_some_and(|text| SUBMENUS_OFF.contains(&text.as_str())),
             save_default: value(GrubKey::SaveDefault).as_deref() == Some("true"),
@@ -327,7 +335,7 @@ fn default_entry(text: &str) -> Result<DefaultEntry, OutsideText> {
 /// The value of a variable as written, `None` when it is unset or empty.
 fn written<T>(
     text: Option<String>,
-    check: impl FnOnce(String) -> Result<T, InvalidName>,
+    check: impl FnOnce(String) -> Result<T, InvalidNameError>,
 ) -> Option<Result<T, OutsideText>> {
     text.filter(|text| !text.is_empty())
         .map(|text| check(text).map_err(|invalid| toolbox_text::plain(&invalid.into_value())))

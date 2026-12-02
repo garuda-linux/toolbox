@@ -25,8 +25,9 @@ pub use accounts::{AccountLockFlags, Accounts, CurrentUser, Group, User};
 pub(crate) use aur::queued_builds;
 pub use aur::{AurPackages, AurWish, BuildOrder, drop_build, waiting_orders};
 pub use boot::{
-    BootLoader, CurrentGrub, CurrentLoader, GrubDefaults, KernelCmdline, KernelKey, KernelSetting,
-    LoaderSettingsDomain, PlymouthState, PlymouthThemes, SdBootKernel, SdBootKernelDomain,
+    BootLoader, CmdlineSource, CurrentGrub, CurrentLoader, GrubDefaults, KernelCmdline, KernelKey,
+    KernelSetting, LoaderSettingsDomain, PlymouthState, PlymouthThemes, SdBootKernel,
+    SdBootKernelDomain,
 };
 pub use dkms::DkmsBuilds;
 pub use garuda_update::{GarudaUpdateConfig, GarudaUpdateFlags};
@@ -39,8 +40,8 @@ pub use modules::{ModuleBlacklist, OwnBlacklist};
 pub use network::{CurrentDns, CurrentWifiBackend, Dns, WifiBackends};
 pub use packages::{InstalledPackages, Packages, SyncPackages};
 pub use shells::{AvailableShells, CurrentShells, LoginShells};
-use toolbox_plan::{PackageName, PlannedAction, RootAction, TargetList};
-use toolbox_state::{SetPart, Toggle};
+use toolbox_plan::{PackageName, PlannedAction, RootAction, TargetList, Toggle};
+use toolbox_state::SetPart;
 pub use units::{EnabledUnits, EnabledUserUnits, SystemUnits, UserUnits};
 pub use user_configs::{UserConfigStates, UserConfigWish, UserConfigs};
 pub use users::{AccountLocks, FullNames, HomeFolders, NewGroups, RemovedGroups, RemovedUsers};

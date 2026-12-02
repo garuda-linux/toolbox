@@ -24,7 +24,8 @@ fn a_queue_restored_with_a_waiting_build_is_held_until_the_build_is_taken_out() 
     let path = folder.path().join("changes.json");
     fs::write(
         &path,
-        r#"{"version":6,"changes":[{"domain":"aur-packages","item":"yay-bin","wish":"waiting"},{"domain":"aur-packages","item":"paru-bin","wish":"paru"}]}"#,
+        r#"{"version":VERSION,"changes":[{"domain":"aur-packages","item":"yay-bin","wish":"waiting"},{"domain":"aur-packages","item":"paru-bin","wish":"paru"}]}"#
+            .replace("VERSION", &toolbox_core::SAVED_VERSION.to_string()),
     )
     .unwrap();
     let mut parts = package_parts();

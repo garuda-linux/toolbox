@@ -40,80 +40,82 @@ mod toggle;
 mod user_config;
 
 pub use account::{
-    AccountLock, Caller, FullName, GroupEntry, HomeChange, HomeDirectory, HomeFolder,
-    InvalidFullName, InvalidHomeDirectory, InvalidNewUser, InvalidUserId, LAST_USER_ID, NewHome,
-    NewUser, NewUserParts, PEOPLE, PasswdEntry, SHADOW, ShadowLocks, UserId, group_entries,
-    passwd_entries,
+    AccountKind, AccountLock, Caller, FullName, GroupEntry, HomeChange, HomeDirectory, HomeFiles,
+    HomeFolder, InvalidFullNameError, InvalidHomeDirectoryError, InvalidNewUserError,
+    InvalidUserIdError, LAST_USER_ID, NewHome, NewUser, NewUserParts, PEOPLE, PasswdEntry, SHADOW,
+    ShadowLocks, UserId, group_entries, passwd_entries,
 };
 pub use action::{
-    EmptyTargetList, LoaderRefusal, RemoteAction, RootAction, TargetList, UnitOperation, UnitScope,
-    Upgrader, UserAction, boot_loader_steps,
+    EmptyTargetListError, Initramfs, LoaderRefusalError, RemoteAction, RootAction, TargetList,
+    UnitOperation, UnitScope, Upgrader, UserAction, boot_loader_steps,
 };
 pub use aur::{AUR_BUILT, AUR_CLONE, AUR_STORE, InstallReason, MAKEPKG_ARGS, REVIEW_TAIL};
-pub use bounded::{Bounded, OutOfRange};
-pub use component::InvalidPathShape;
+pub use bounded::{Bounded, OutOfRangeError};
+pub use component::InvalidPathShapeError;
 pub use config_file::{
     CONFIG_ROOTS, ConfigEntryLocation, ConfigFileName, ConfigFilePath, ConfigText, ConfigWrite,
-    FetchAnswer, FetchRefusal, Fingerprint, HOME_CONFIG_BACKUPS, HomeWrite, InvalidConfigFileName,
-    InvalidConfigFilePath, InvalidConfigText, MAX_CONFIG_BYTES, NotWritable, WRITABLE_CONFIG_FILES,
-    WRITABLE_CONFIG_FOLDERS, WritableConfigPath,
+    FetchAnswer, FetchRefusal, Fingerprint, HOME_CONFIG_BACKUPS, HomeWrite,
+    InvalidConfigFileNameError, InvalidConfigFilePathError, InvalidConfigTextError,
+    MAX_CONFIG_BYTES, NotWritableError, WRITABLE_CONFIG_FILES, WRITABLE_CONFIG_FOLDERS,
+    WritableConfigPath,
 };
 pub use dkms::DkmsBuild;
-pub use editor::{EDIT_FOLDER, EditCopy, Editor, InvalidEditCopy};
+pub use editor::{EDIT_FOLDER, EditCopy, Editor, InvalidEditCopyError};
 pub use garuda_update::{GARUDA_UPDATE_CONFIG, GarudaUpdateFlag};
 pub use grub::{
     DefaultEntry, EFI_FIRMWARE, GRUB_CONFIG, GRUB_DEFAULTS, GRUB_DEFAULTS_BACKUP, GrubKey,
-    GrubMenu, GrubPlatform, GrubSetting, GrubSettings, GrubState, GrubTimeout, InvalidGrubSettings,
-    InvalidKernelParameters, KernelParameters, MenuEntry,
+    GrubMenu, GrubPlatform, GrubSetting, GrubSettings, GrubState, GrubTimeout,
+    InvalidGrubSettingsError, InvalidKernelParametersError, KernelParameters, MenuEntry,
+    MenuPosition,
 };
 pub use locale::{
     LOCALE_CONF, LOCALE_GEN, LocaleEntry, is_builtin_locale, same_locale, set_system_lang,
     system_lang,
 };
 pub use merge::{
-    CopyKind, InvalidMergeCopy, MergeChoice, MergeCopy, MergeResolve, PACKAGE_FILES, PACMAN_LOCAL,
-    Resolution, SNAPPER_ROOT_CONFIG, UnfitChoice, lists_backup, snapshot as merge_snapshot,
+    CopyKind, InvalidMergeCopyError, MergeChoice, MergeCopy, MergeResolve, PACKAGE_FILES,
+    PACMAN_LOCAL, Resolution, SNAPPER_ROOT_CONFIG, UnfitChoiceError, lists_backup,
+    snapshot as merge_snapshot,
 };
-pub use mirrorlist::{InvalidMirrorlist, Mirrorlist, SAMPLE_MIRRORS};
+pub use mirrorlist::{InvalidMirrorlistError, Mirrorlist, SAMPLE_MIRRORS};
 pub use name::{
     ADMIN_GROUPS, BootloaderId, BuildRun, Charset, DiskDevice, DkmsModuleName, DkmsVersion,
-    GroupName, GrubPicture, GrubThemeFile, HostName, InvalidName, KernelModule, KernelParameter,
-    KernelRelease, KnownPackage, LoaderDefault, LoaderEntryId, LocaleName, MenuEntryId, Name,
-    NameKind, PackageName, PartitionDevice, PlymouthTheme, Reason, Rule, UnitName, UserName,
-    VolumeDevice,
+    GroupName, GrubPicture, GrubThemeFile, HostName, InvalidNameError, KernelModule,
+    KernelParameter, KernelRelease, KnownPackage, LoaderDefault, LoaderEntryId, LocaleName,
+    MenuEntryId, Name, NameKind, PackageName, PartitionDevice, PlymouthTheme, Reason, Rule,
+    UnitName, UserName, VolumeDevice,
 };
 pub use network::{
     DEFAULT_HOPS, DEFAULT_PING_TIMEOUT, DEFAULT_PINGS, DEFAULT_TEST_HOST, HopLimit,
-    InvalidMacAddress, MODPROBE_BLACKLIST, MacAddress, PingCount, PingTimeout, blacklist_entry,
-    blacklisted_modules, set_blacklisted,
+    InvalidMacAddressError, MODPROBE_BLACKLIST, MacAddress, PingCount, PingTimeout,
+    blacklist_entry, blacklisted_modules, set_blacklisted,
 };
-pub use page_name::{InvalidPageName, MAX_PAGE_NAME_BYTES, PageName};
+pub use page_name::{InvalidPageNameError, MAX_PAGE_NAME_BYTES, PageName};
 pub use plan::{Plan, PlannedAction, Segment, Step, StepId};
 pub use protected::{PROTECTED, Protection, protection};
 pub use repair::{
     ESP_FOLDER, InstalledLoader, InstalledSystem, REPAIR_ROOT, RepairMount, RepairNeed, RepairRoot,
     RepairWork, RootLayout,
 };
-pub use scheme::{InvalidRgb, InvalidSchemeId, MAX_SCHEME_ID_BYTES, Rgb, SchemeId};
-pub use sdboot::EspPlace;
+pub use scheme::{InvalidRgbError, InvalidSchemeIdError, MAX_SCHEME_ID_BYTES, Rgb, SchemeId};
 pub use secret::{
-    InvalidPassword, InvalidSecretLine, MAX_PASSWORD_BYTES, Password, SecretInput,
+    InvalidPasswordError, InvalidSecretLineError, MAX_PASSWORD_BYTES, Password, SecretInput,
     parse_secret_line,
 };
 pub use selector::{
-    EntryId, InvalidEntryId, InvalidQueueSelector, MAX_ENTRY_ID_BYTES, MAX_QUEUE_SELECTOR_BYTES,
-    QueueSelector,
+    EntryId, InvalidEntryIdError, InvalidQueueSelectorError, MAX_ENTRY_ID_BYTES,
+    MAX_QUEUE_SELECTOR_BYTES, QueueSelector,
 };
 pub use settings::{
     DNS_CONFIG, DnsProvider, NETWORKMANAGER_CONF_D, OLD_WIFI_BACKEND_CONFIG, WIFI_BACKEND_CONFIG,
     WifiBackend,
 };
-pub use shell::{InvalidShellPath, ShellPath};
+pub use shell::{InvalidShellPathError, ShellPath};
 /// The trait behind `VARIANTS` of the closed sets here, for the crates that
 /// list them without linking strum themselves.
 pub use strum::VariantArray;
 pub use toggle::{Toggle, option_as_bool};
 pub use user_config::{
-    ConfigReload, ConfigWord, EditError, HomePath, InvalidConfigWord, InvalidHomePath, Rewrite,
-    UserConfigEdit, ini,
+    ConfigReload, ConfigWord, EditError, HomePath, InvalidConfigWordError, InvalidHomePathError,
+    Rewrite, UserConfigEdit, ini,
 };

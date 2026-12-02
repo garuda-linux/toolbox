@@ -1,8 +1,8 @@
 use toolbox_core::domains::Packages;
 use toolbox_core::features::kernels;
 use toolbox_core::testing::Queue as _;
-use toolbox_core::{ChangeSet, Snapshot, Toggle};
-use toolbox_plan::PackageName;
+use toolbox_core::{ChangeSet, Snapshot};
+use toolbox_plan::{PackageName, Toggle};
 
 use super::{Refused, Shown as _, queue_or_refuse};
 
@@ -23,7 +23,7 @@ fn a_taken_click_is_an_edit_and_clears_the_refusal() {
     });
 
     assert!(slot.is_none());
-    assert_eq!(handled.edit.map(|edit| edit.len()), Some(1));
+    assert_eq!(handled.queued().map(ChangeSet::len), Some(1));
 }
 
 #[test]
@@ -35,7 +35,7 @@ fn a_refused_click_keeps_the_queue_and_names_why() {
         Err(kernels::Refusal::Running)
     });
 
-    assert!(handled.edit.is_none());
+    assert!(handled.queued().is_none());
     assert_eq!(
         slot,
         Some(Refused {

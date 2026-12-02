@@ -1,11 +1,13 @@
 //! Loading and unloading at once, as the drivers list's button offers it.
 
+use toolbox_plan::Toggle;
+
 use super::drivers::{facts, module};
+use crate::Snapshot;
 use crate::domains::CurrentWifiBackend;
 use crate::features::network::{
     SwitchRefusal, plan_load, plan_switch, plan_unload, switches_drivers,
 };
-use crate::{Snapshot, Toggle};
 
 #[test]
 fn a_listed_driver_loads_when_it_is_not_loaded_and_unloads_when_it_is() {

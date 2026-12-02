@@ -9,8 +9,8 @@ use toolbox_catalog::ToggleCatalog;
 use toolbox_cli::Exit;
 use toolbox_cli::args::{SetupCommand, ToggleList, TogglePage};
 use toolbox_core::features::toggles;
-use toolbox_core::{ChangeSet, Snapshot, Toggle, plan};
-use toolbox_plan::{EntryId, Plan};
+use toolbox_core::{ChangeSet, Snapshot, plan};
+use toolbox_plan::{EntryId, Plan, Toggle};
 
 use super::act::run;
 use super::change::{Refused, toggle_refused};

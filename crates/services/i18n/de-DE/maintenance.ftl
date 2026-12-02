@@ -1,4 +1,3 @@
-
 page-maintenance-subtitle = Updates, Aufräumen, Werkzeuge und Reparaturen für ein gepflegtes System.
 maintenance-refresh = Neu einlesen
 

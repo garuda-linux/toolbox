@@ -22,7 +22,7 @@ use toolbox_gui_kit::widgets::{
     ActionRow, ButtonKind, SkeletonRows, Tone, card, pill_button_at_least, push_height, row_height,
     section_intro, skeleton_list, text_block_height_with,
 };
-use toolbox_system::mirrors::{RankProblem, StartProblem};
+use toolbox_system::mirrors::{RankError, StartError};
 
 use super::header::{TabText, TabbedIds, tabbed_header_reading};
 use super::merges::{self, MergeDialog};
@@ -158,25 +158,25 @@ fn problem(ui: &mut Ui, context: &PageContext<'_>) {
         }
         MaintenanceProblem::Mirrors(problem) => {
             let id = match problem {
-                RankProblem::TimedOut => "maintenance-problem-mirrors-timeout",
-                RankProblem::NotStarted(_) => "maintenance-problem-mirrors-start",
-                RankProblem::Failed(_) | RankProblem::TooLarge | RankProblem::Cancelled => {
+                RankError::TimedOut => "maintenance-problem-mirrors-timeout",
+                RankError::NotStarted(_) => "maintenance-problem-mirrors-start",
+                RankError::Failed(_) | RankError::TooLarge | RankError::Cancelled => {
                     "maintenance-problem-mirrors-exit"
                 }
 
-                RankProblem::Unreadable(_) | RankProblem::Invalid(_) => {
+                RankError::Unreadable(_) | RankError::Invalid(_) => {
                     "maintenance-problem-mirrors-invalid"
                 }
             };
 
             let reason = match problem {
-                RankProblem::NotStarted(start) => start_words(&ctx, start),
-                RankProblem::TimedOut
-                | RankProblem::Cancelled
-                | RankProblem::Failed(_)
-                | RankProblem::TooLarge
-                | RankProblem::Unreadable(_)
-                | RankProblem::Invalid(_) => Cow::default(),
+                RankError::NotStarted(start) => start_words(&ctx, start),
+                RankError::TimedOut
+                | RankError::Cancelled
+                | RankError::Failed(_)
+                | RankError::TooLarge
+                | RankError::Unreadable(_)
+                | RankError::Invalid(_) => Cow::default(),
             };
 
             i18n::text_with(&ctx, id, &[("reason", Arg::from(&reason))])
@@ -191,11 +191,11 @@ fn problem(ui: &mut Ui, context: &PageContext<'_>) {
 
 /// The reason a ranking did not start, in words. Only the system's own
 /// words are not translated.
-fn start_words(ctx: &egui::Context, start: &StartProblem) -> Cow<'static, str> {
+fn start_words(ctx: &egui::Context, start: &StartError) -> Cow<'static, str> {
     match start {
-        StartProblem::Missing => i18n::text(ctx, "maintenance-problem-mirrors-missing"),
-        StartProblem::Failed(error) => Cow::Owned(error.to_string()),
-        StartProblem::Panicked => i18n::text(ctx, "maintenance-problem-mirrors-panicked"),
+        StartError::Missing => i18n::text(ctx, "maintenance-problem-mirrors-missing"),
+        StartError::Failed(error) => Cow::Owned(error.to_string()),
+        StartError::Panicked => i18n::text(ctx, "maintenance-problem-mirrors-panicked"),
     }
 }
 

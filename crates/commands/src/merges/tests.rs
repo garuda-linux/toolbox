@@ -6,8 +6,8 @@ use toolbox_cli::args::{Cli, Command, Confirm, MergeResolveArgs, MergesCommand};
 use toolbox_cli::output::Mark;
 use toolbox_core::domains::{ConfigMerges, MergeCopies};
 use toolbox_core::{ChangeSet, Snapshot};
-use toolbox_plan::{ConfigFilePath, ConfigText, FetchRefusal, MergeCopy, Resolution};
-use toolbox_system::{MergePair, ReadProblem, pkexec};
+use toolbox_plan::{ConfigText, FetchRefusal, MergeCopy, Resolution};
+use toolbox_system::{ConfigReadError, MergePair, pkexec};
 
 use super::{MergeRow, MergeState, onto, rows};
 use crate::change::Refused;
@@ -157,15 +157,11 @@ fn a_copy_without_its_file_takes_its_place() {
 fn a_merge_row_as_json_keeps_copy_and_file_as_strings_and_its_state_as_a_word() {
     let checked = MergeRow {
         copy: Ok(MergeCopy::new("/etc/locale.gen.pacsave").unwrap()),
-        file: Some(ConfigFilePath::new("/etc/locale.gen").unwrap()),
-        kind: "saved".to_owned(),
         state: MergeState::Differs { changes: 1 },
     };
 
     let terminal_only = MergeRow {
         copy: Err(toolbox_text::plain("/etc/shadow.pacnew")),
-        file: None,
-        kind: String::new(),
         state: MergeState::TerminalOnly,
     };
 
@@ -223,29 +219,20 @@ fn the_list_says_how_each_copy_stands() {
         .map(PathBuf::from)
         .collect();
 
-    let row = |copy: &str, file: &str, kind: &str, state| MergeRow {
+    let row = |copy: &str, state| MergeRow {
         copy: MergeCopy::new(copy).map_err(|_invalid| toolbox_text::plain(copy)),
-        file: (!file.is_empty()).then(|| ConfigFilePath::new(file).unwrap()),
-        kind: kind.to_owned(),
         state,
     };
 
     assert_eq!(
         rows(&paths, &lima_reads),
         [
-            row(
-                "/etc/locale.gen.pacsave",
-                "/etc/locale.gen",
-                "saved",
-                MergeState::Unread
-            ),
+            row("/etc/locale.gen.pacsave", MergeState::Unread),
             row(
                 "/etc/pacman.conf.pacnew",
-                "/etc/pacman.conf",
-                "new",
                 MergeState::Differs { changes: 1 }
             ),
-            row("/etc/shadow.pacnew", "", "", MergeState::TerminalOnly),
+            row("/etc/shadow.pacnew", MergeState::TerminalOnly),
         ]
     );
 }
@@ -275,8 +262,8 @@ fn lima_reads(found: &MergeCopy) -> MergePair {
         "/etc/pacman.conf.pacnew" => pair(found.as_str(), &newer(), Some(PACMAN_CONF)),
         _ => MergePair {
             copy: found.clone(),
-            copied: Err(ReadProblem::NotRun(pkexec::Refusal::Dismissed)),
-            current: Err(ReadProblem::Refused(FetchRefusal::Missing)),
+            copied: Err(ConfigReadError::NotRun(pkexec::Refusal::Dismissed)),
+            current: Err(ConfigReadError::Refused(FetchRefusal::Missing)),
         },
     }
 }
@@ -300,7 +287,7 @@ fn a_refused_merge_under_json_is_one_error_line() {
         confirm,
         None,
         &runtime,
-        &mut crate::out::Out::new(&mut out, crate::out::Settings::default()),
+        &mut crate::out::Out::new(&mut out, crate::out::OutputSettings::default()),
     );
 
     let text = String::from_utf8(out).unwrap();

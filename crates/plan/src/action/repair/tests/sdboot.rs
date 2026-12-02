@@ -3,7 +3,8 @@
 
 use super::{ROOT, as_run, bios, lines, open, regenerate, repair, uefi};
 use crate::action::testing::shown;
-use crate::{EspPlace, InstalledLoader, LoaderRefusal, PartitionDevice, RepairWork, RootLayout};
+use crate::sdboot::EspPlace;
+use crate::{InstalledLoader, LoaderRefusalError, PartitionDevice, RepairWork, RootLayout};
 
 const RECHECK: &str = "check the devices of the repair again";
 const INITRAMFS: &str = "chroot /run/garuda-toolbox/boot-repair/root /usr/bin/dracut-rebuild, or chroot /run/garuda-toolbox/boot-repair/root /usr/bin/mkinitcpio -P where dracut-rebuild is not installed";
@@ -88,17 +89,17 @@ fn what_systemd_boot_cannot_do_is_refused_with_a_reason() {
         (
             bios("/dev/sda"),
             sdboot(EspPlace::Efi),
-            LoaderRefusal::NotUefi,
+            LoaderRefusalError::NotUefi,
         ),
         (
             regenerate(),
             sdboot(EspPlace::Efi),
-            LoaderRefusal::NoEspNamed,
+            LoaderRefusalError::NoEspNamed,
         ),
         (
             uefi("/dev/sda1"),
             InstalledLoader::SystemdBoot { esp: None },
-            LoaderRefusal::NoEspInFstab,
+            LoaderRefusalError::NoEspInFstab,
         ),
     ] {
         assert_eq!(as_run(&repair(system.clone(), work), loader), Err(reason));

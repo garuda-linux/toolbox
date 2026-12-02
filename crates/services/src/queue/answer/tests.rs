@@ -1,8 +1,9 @@
 use toolbox_core::domains::{AurPackages, AurWish, InstalledPackages, Packages};
 use toolbox_core::features::packages::aur::AurNames;
 use toolbox_core::testing::Queue as _;
-use toolbox_core::{ChangeSet, SavedChanges, Snapshot, Toggle};
+use toolbox_core::{ChangeSet, SavedChanges, Snapshot};
 use toolbox_instance::bus::queue::{Question, Refusal};
+use toolbox_plan::Toggle;
 
 use super::super::Queue;
 use super::super::edit::QueueEdit;

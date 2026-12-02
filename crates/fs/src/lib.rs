@@ -71,9 +71,17 @@ pub struct Replace<'name> {
     backup: Option<&'name str>,
 }
 
+/// Whether a replace kept the old file under the backup name. `None` when
+/// no backup was asked for or there was no old file.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Backup {
+    Kept,
+    None,
+}
+
 #[derive(Debug)]
 pub struct Replaced {
-    pub backup_kept: bool,
+    pub backup: Backup,
     /// The sync of the folder after the rename. Without it a crash may
     /// still bring back the old file.
     pub folder_sync: io::Result<()>,
@@ -119,8 +127,8 @@ impl Replaced {
     /// # Errors
     ///
     /// When the folder could not be synced. The new file is in place.
-    pub fn synced(self) -> io::Result<bool> {
-        self.folder_sync.map(|()| self.backup_kept)
+    pub fn synced(self) -> io::Result<Backup> {
+        self.folder_sync.map(|()| self.backup)
     }
 }
 
@@ -152,14 +160,14 @@ where
     let result = fill(fd, content, permissions, how.owner)
         .and_then(|()| {
             how.backup
-                .map_or(Ok(false), |backup| keep_old(dir, name, backup))
+                .map_or(Ok(Backup::None), |backup| keep_old(dir, name, backup))
         })
         .and_then(|kept| {
             rustix::fs::renameat(dir, temp.as_str(), dir, name)?;
             Ok(kept)
         });
 
-    let backup_kept = match result {
+    let backup = match result {
         Ok(kept) => kept,
         Err(error) => {
             // Best effort: the error worth reporting is the write's.
@@ -169,7 +177,7 @@ where
     };
 
     Ok(Replaced {
-        backup_kept,
+        backup,
         folder_sync: rustix::fs::fsync(dir).map_err(io::Error::from),
     })
 }
@@ -245,12 +253,12 @@ fn fill(
 /// Hard links the current `name` to `backup` through a temporary name, so
 /// an existing backup is replaced in one rename. A link never follows a
 /// symlink.
-fn keep_old(dir: BorrowedFd<'_>, name: &str, backup: &str) -> io::Result<bool> {
+fn keep_old(dir: BorrowedFd<'_>, name: &str, backup: &str) -> io::Result<Backup> {
     let temp = temp_name(backup);
 
     match rustix::fs::linkat(dir, name, dir, temp.as_str(), AtFlags::empty()) {
         Ok(()) => {}
-        Err(Errno::NOENT) => return Ok(false),
+        Err(Errno::NOENT) => return Ok(Backup::None),
         Err(error) => return Err(error.into()),
     }
 
@@ -259,7 +267,7 @@ fn keep_old(dir: BorrowedFd<'_>, name: &str, backup: &str) -> io::Result<bool> {
         return Err(error.into());
     }
 
-    Ok(true)
+    Ok(Backup::Kept)
 }
 
 fn temp_name(name: &str) -> String {

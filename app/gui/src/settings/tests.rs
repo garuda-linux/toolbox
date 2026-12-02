@@ -3,7 +3,7 @@ use std::path::Path;
 use std::time::Instant;
 
 use toolbox_config::{Autostart, RefreshInterval, SettingChange, Settings};
-use toolbox_gui_kit::toasts::{ToastTexts, Toasts};
+use toolbox_gui_kit::toasts::{self, Toasts};
 
 use super::{FileStore, SettingsStore as _};
 use crate::testing::PATIENCE;
@@ -146,7 +146,7 @@ fn notes_of(
 
     let mut harness = toolbox_gui_kit::testing::harness(600.0, 300.0).build_ui_state(
         |ui, toasts: &mut Toasts| {
-            toasts.show(ui.ctx(), ui.max_rect(), ToastTexts { name: "Note" });
+            toasts.show(ui.ctx(), ui.max_rect(), toasts::Texts { name: "Note" });
         },
         Toasts::default(),
     );

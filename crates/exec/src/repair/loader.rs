@@ -7,11 +7,11 @@ use std::string::FromUtf8Error;
 
 use toolbox_plan::procedure::{Invocation, Program, uki_rebuilds};
 use toolbox_plan::{
-    InstalledLoader, InstalledSystem, LoaderRefusal, MAX_CONFIG_BYTES, REPAIR_ROOT, RepairWork,
+    InstalledLoader, InstalledSystem, LoaderRefusalError, MAX_CONFIG_BYTES, REPAIR_ROOT, RepairWork,
 };
 
 use super::absent_as_none;
-use crate::secure::{self, Unreadable};
+use crate::secure::{self, UnreadableError};
 
 /// Why the steps of the boot loader cannot be made.
 #[derive(Debug, thiserror::Error)]
@@ -19,12 +19,12 @@ pub enum LoaderStepsError {
     #[error("cannot tell the boot loader of the mounted system: {0}")]
     Unknown(io::Error),
     #[error(transparent)]
-    Refused(#[from] LoaderRefusal),
+    Refused(#[from] LoaderRefusalError),
 }
 
 /// A file of the mounted system the boot loader is read from, refused.
 #[derive(Debug, thiserror::Error)]
-enum RefusedFile {
+enum RefusedFileError {
     #[error("{name} is not UTF-8 text: {error}")]
     NotUtf8 { name: String, error: FromUtf8Error },
     #[error("{name} is a symlink")]
@@ -104,23 +104,25 @@ fn text(root: &Path, folder: &str, name: &str) -> io::Result<Option<String>> {
         return Ok(None);
     };
 
-    let refused = |reason: RefusedFile| io::Error::new(io::ErrorKind::InvalidData, reason);
+    let refused = |reason: RefusedFileError| io::Error::new(io::ErrorKind::InvalidData, reason);
     let name_of = || name.to_owned();
 
     match secure::read_regular(&dir, name, MAX_CONFIG_BYTES) {
         Ok(file) => String::from_utf8(file.content).map(Some).map_err(|error| {
-            refused(RefusedFile::NotUtf8 {
+            refused(RefusedFileError::NotUtf8 {
                 name: name_of(),
                 error,
             })
         }),
-        Err(Unreadable::Missing) => Ok(None),
-        Err(Unreadable::Link) => Err(refused(RefusedFile::Link { name: name_of() })),
-        Err(Unreadable::NotRegular) => Err(refused(RefusedFile::NotRegular { name: name_of() })),
-        Err(Unreadable::TooLarge) => Err(refused(RefusedFile::TooLarge {
+        Err(UnreadableError::Missing) => Ok(None),
+        Err(UnreadableError::Link) => Err(refused(RefusedFileError::Link { name: name_of() })),
+        Err(UnreadableError::NotRegular) => {
+            Err(refused(RefusedFileError::NotRegular { name: name_of() }))
+        }
+        Err(UnreadableError::TooLarge) => Err(refused(RefusedFileError::TooLarge {
             name: name_of(),
             max: MAX_CONFIG_BYTES,
         })),
-        Err(Unreadable::Failed(error)) => Err(error),
+        Err(UnreadableError::Failed(error)) => Err(error),
     }
 }

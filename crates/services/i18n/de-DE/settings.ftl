@@ -1,4 +1,3 @@
-
 page-settings-subtitle = Aussehen, Startverhalten und Benachrichtigungen von Garuda Toolbox.
 settings-appearance = Darstellung
 settings-behaviour = Verhalten

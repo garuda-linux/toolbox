@@ -1,12 +1,13 @@
 use std::collections::BTreeSet;
 
-use toolbox_aur::{AurError, AurSource, DownloadError, RequestError};
+use toolbox_aur::{AurError, AurSource, DownloadError};
 use toolbox_cli::Exit;
 use toolbox_core::domains::InstalledPackages;
 use toolbox_core::features::packages::aur::{AurIndex, AurPackage};
 use toolbox_core::{ChangeSet, Snapshot};
+use toolbox_https::{ClientError, RequestError};
 use toolbox_plan::{PackageName, Plan, PlannedAction, UserAction};
-use toolbox_services::aur_orders::RouteProblem;
+use toolbox_services::aur_orders::RouteProblemError;
 use toolbox_state::aur::{AurRoute, RouteKind};
 use toolbox_state::testing::aur::order::OCTOPI_GIT_STDOUT;
 use toolbox_system::testing::aur_orders::FakeAurOrders;
@@ -128,11 +129,18 @@ fn an_aur_search_puts_the_exact_name_first_and_marks_installed_ones() {
 fn an_aur_search_without_a_copy_says_why() {
     let error = found(
         None,
-        &Aur(Some(AurError::Waiting { next: 1 })),
+        &Aur(Some(AurError::Waiting {
+            next: jiff::Timestamp::constant(1, 0),
+        })),
         &installed(),
     );
 
-    assert_eq!(error.unwrap_err(), AurError::Waiting { next: 1 });
+    assert_eq!(
+        error.unwrap_err(),
+        AurError::Waiting {
+            next: jiff::Timestamp::constant(1, 0)
+        }
+    );
 }
 
 #[test]
@@ -143,7 +151,11 @@ fn an_aur_package_shows_its_facts_and_its_page() {
 
     assert_eq!(info.aur_page, "https://aur.archlinux.org/packages/paru");
     assert!(!info.installed);
-    let text = aur_info_text(crate::out::paint(crate::out::Settings::default()), &info);
+    let text = aur_info_text(
+        crate::out::paint(crate::out::OutputSettings::default()),
+        &info,
+    );
+
     for fact in ["2025-01-10", "cargo", "MIT", "someone", "votes"] {
         assert!(text.contains(fact), "{fact} in {text}");
     }
@@ -183,7 +195,7 @@ fn an_aur_install_refuses_an_unknown_and_an_installed_package() {
         install(
             &[name("paru")],
             &Aur(Some(AurError::Download(DownloadError::Request(
-                RequestError::NoAnswer(std::sync::Arc::new(toolbox_aur::ClientError::Io(
+                RequestError::NoAnswer(std::sync::Arc::new(ClientError::Io(
                     std::io::Error::other("offline")
                 ))),
             )))),
@@ -195,7 +207,7 @@ fn an_aur_install_refuses_an_unknown_and_an_installed_package() {
 
 #[test]
 fn a_waiting_copy_names_the_day_of_the_next_download() {
-    assert!(waiting_text(1_736_467_200).contains("2025-01-10"));
+    assert!(waiting_text(jiff::Timestamp::constant(1_736_467_200, 0)).contains("2025-01-10"));
 }
 
 /// paru's order of octopi-git, as its captured `paru -Po` answered.
@@ -278,7 +290,7 @@ fn a_route_the_helper_refuses_names_the_build_folder_for_the_missing_order() {
         &octopi_copy(&[]),
         &snapshot_with(accepted_route()),
         &octopi_orders(),
-        Err(RouteProblem::NoAccount(1000)),
+        Err(RouteProblemError::NoAccount(1000)),
     );
 
     assert_eq!(

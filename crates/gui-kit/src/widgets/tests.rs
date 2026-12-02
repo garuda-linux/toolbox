@@ -74,15 +74,15 @@ use egui_kittest::kittest::{NodeT as _, Queryable as _};
 use egui_kittest::{Harness, SnapshotResults};
 
 use super::{
-    ButtonKind, NavDensity, NavLook, SearchTexts, Select, Tone, card, card_row, chip, group_label,
-    link_tile, menu_button, menu_heading, menu_item, nav_row, page_header, pill_button,
-    search_field, section_heading, segmented, switch, tag,
+    ButtonKind, NavDensity, NavLook, NavWidth, SearchTexts, Select, Tone, card, card_row, chip,
+    group_label, link_tile, menu_button, menu_heading, menu_item, nav_row, page_header,
+    pill_button, search_field, section_heading, segmented, switch, tag,
 };
 use crate::testing::harness;
 use crate::{UiExt as _, icons};
 
 const EXPANDED: NavLook = NavLook {
-    expanded: true,
+    width: NavWidth::Expanded,
     height: 32.0,
 };
 

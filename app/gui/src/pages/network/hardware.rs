@@ -4,7 +4,6 @@
 use std::borrow::Cow;
 
 use egui::{Frame, Label, Margin, Ui};
-use toolbox_core::Toggle;
 use toolbox_core::features::network::{
     Device, DeviceKind, PCIUTILS_PACKAGE, PackageState, copy_text, package_state,
 };
@@ -14,6 +13,7 @@ use toolbox_gui_kit::widgets::{
     split_row,
 };
 use toolbox_gui_kit::{UiExt as _, icons};
+use toolbox_plan::Toggle;
 
 use crate::command::NetworkCommand;
 use crate::i18n;

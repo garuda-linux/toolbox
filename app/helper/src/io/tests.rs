@@ -4,7 +4,7 @@ use std::io::{self, BufRead, Cursor, Read};
 use std::sync::Arc;
 
 use toolbox_plan::protocol::{Answer, MAX_LINE_BYTES, Mode, Request, RequestError, encode};
-use toolbox_plan::{InvalidPassword, MAX_PASSWORD_BYTES, RootAction, Step, StepId};
+use toolbox_plan::{InvalidPasswordError, MAX_PASSWORD_BYTES, RootAction, Step, StepId};
 
 use super::{ANSWER_QUEUE, read_request, spawn_answer_reader};
 
@@ -206,10 +206,13 @@ fn a_secret_that_breaks_a_rule_is_rejected_with_the_rule_not_the_text() {
     let too_long = "x".repeat(MAX_PASSWORD_BYTES + 1);
 
     for (secret, why) in [
-        (format!("{SECRET}\u{7}"), InvalidPassword::ControlCharacter),
+        (
+            format!("{SECRET}\u{7}"),
+            InvalidPasswordError::ControlCharacter,
+        ),
         (
             too_long,
-            InvalidPassword::TooLong {
+            InvalidPasswordError::TooLong {
                 max: MAX_PASSWORD_BYTES,
             },
         ),

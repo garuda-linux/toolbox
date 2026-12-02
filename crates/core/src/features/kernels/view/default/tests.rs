@@ -4,6 +4,7 @@ use toolbox_plan::testing::grub::{
 };
 use toolbox_plan::testing::sdboot::{BARE_METAL_BOOTCTL_LIST, IMAGE_BOOTCTL_LIST};
 use toolbox_plan::{GrubMenu, GrubPlatform, GrubState, PackageName};
+use toolbox_state::packages::Origin;
 
 use super::{grub, sdboot};
 use crate::features::kernels::{Kernel, KernelReleases};
@@ -17,9 +18,9 @@ fn kernel(name: &str, installed: bool) -> Kernel {
     Kernel {
         name: package(name),
         headers: package(&format!("{name}-headers")),
-        repo: String::new(),
+        origin: Origin::Foreign,
         version: "1-1".to_owned(),
-        description: String::new(),
+        description: toolbox_text::plain(""),
         installed: installed.then(|| "1-1".to_owned()),
         headers_installed: false,
     }
@@ -84,14 +85,6 @@ fn an_entry_of_a_kernel_that_is_not_installed_names_no_kernel() {
     let only_garuda = [kernel("linux-garuda", true), kernel("linux-lts", false)];
 
     assert_eq!(grub(&state(LIMA_LTS), &lima_menu(), &only_garuda), None);
-}
-
-#[test]
-fn saved_names_no_kernel_because_grubenv_is_not_read() {
-    assert_eq!(
-        grub(&state("saved"), &lima_menu(), &installed_kernels()),
-        None
-    );
 }
 
 /// The top-level entry has no advanced id, so its kernel is the image of

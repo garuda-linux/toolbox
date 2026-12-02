@@ -12,12 +12,11 @@ use toolbox_core::features::packages::history::{HistoryAction, HistoryEntry};
 use toolbox_gui_kit::fonts::{BODY, Weight};
 use toolbox_gui_kit::row_cache::{RowCache, Same};
 use toolbox_gui_kit::theme::show_scroll_rows;
-use toolbox_gui_kit::toasts::ToastKind;
 use toolbox_gui_kit::widgets::{
     ButtonKind, PropertyTexts, SearchTexts, counted_disclosure, disclosure, loading_indicator,
     padded_card, pill_button, property_list, push_height, rich, search_field,
 };
-use toolbox_gui_kit::{UiExt as _, tokens};
+use toolbox_gui_kit::{UiExt as _, toasts, tokens};
 use toolbox_text::OutsideText;
 
 use super::super::PackagesPage;
@@ -84,7 +83,7 @@ pub fn files(
             if clicked {
                 ctx.copy_text(file_list(&installed.files));
                 context.commands.send(AppCommand::Toast {
-                    kind: ToastKind::Info,
+                    kind: toasts::Kind::Info,
                     text: i18n::text(&ctx, "packages-files-copied").into_owned(),
                 });
             }

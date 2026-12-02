@@ -1,8 +1,8 @@
 use egui::accesskit::Role;
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
-use toolbox_core::Toggle;
 use toolbox_core::domains::ModuleBlacklist;
 use toolbox_core::testing::Queue as _;
+use toolbox_plan::Toggle;
 
 use super::{module, page, tab};
 

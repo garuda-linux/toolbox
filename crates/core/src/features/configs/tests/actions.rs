@@ -37,12 +37,23 @@ fn rows_say_how_a_file_opens_and_who_owns_it() {
     let grub = row("grub");
 
     assert_eq!(
-        (grub.action, grub.admin, grub.link, grub.path.as_str()),
+        (
+            grub.action,
+            grub.admin,
+            grub.target.is_some(),
+            grub.path.as_str()
+        ),
         (Some(Action::Edit), true, false, "/etc/default/grub")
     );
     assert_eq!(grub.name, "GRUB default");
-    assert_eq!(grub.description, "GRUB configuration variables");
-    assert_eq!(grub.url, "https://wiki.archlinux.org/title/GRUB");
+    assert_eq!(
+        grub.description.as_deref(),
+        Some("GRUB configuration variables")
+    );
+    assert_eq!(
+        grub.url.as_deref(),
+        Some("https://wiki.archlinux.org/title/GRUB")
+    );
     assert!(!grub.read_only);
 
     let bash = row("bash");
@@ -55,7 +66,7 @@ fn rows_say_how_a_file_opens_and_who_owns_it() {
     let linked = row("os-release");
 
     assert_eq!(
-        (linked.action, linked.admin, linked.link),
+        (linked.action, linked.admin, linked.target.is_some()),
         (None, true, true)
     );
 

@@ -126,7 +126,7 @@ impl Configs {
     /// The user edited a file and has not written it yet, so closing the
     /// window would drop the edit.
     pub const fn unapplied(&self) -> bool {
-        matches!(self.session.phase(), Phase::Comparing | Phase::Review)
+        matches!(self.session.phase(), Phase::Comparing(_) | Phase::Review)
     }
 
     /// The window closes. The private copies go now, as one may hold the

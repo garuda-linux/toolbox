@@ -54,7 +54,7 @@ pub enum LoaderSetting {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
-pub enum InvalidLoaderChange {
+pub enum InvalidLoaderChangeError {
     #[error("no loader.conf setting to change")]
     Empty,
     #[error("{0} is set twice")]
@@ -151,16 +151,16 @@ impl LoaderSetting {
 impl LoaderChange {
     /// # Errors
     ///
-    /// [`InvalidLoaderChange`] for no setting or a setting named twice.
-    pub fn new(settings: Vec<LoaderSetting>) -> Result<Self, InvalidLoaderChange> {
+    /// [`InvalidLoaderChangeError`] for no setting or a setting named twice.
+    pub fn new(settings: Vec<LoaderSetting>) -> Result<Self, InvalidLoaderChangeError> {
         let mut seen = BTreeSet::new();
 
         if let Some(twice) = settings.iter().find(|setting| !seen.insert(setting.key())) {
-            return Err(InvalidLoaderChange::Repeated(twice.key()));
+            return Err(InvalidLoaderChangeError::Repeated(twice.key()));
         }
 
         if settings.is_empty() {
-            return Err(InvalidLoaderChange::Empty);
+            return Err(InvalidLoaderChangeError::Empty);
         }
 
         Ok(Self(settings))
@@ -195,7 +195,7 @@ impl fmt::Display for LoaderChange {
 }
 
 impl TryFrom<Vec<LoaderSetting>> for LoaderChange {
-    type Error = InvalidLoaderChange;
+    type Error = InvalidLoaderChangeError;
 
     fn try_from(settings: Vec<LoaderSetting>) -> Result<Self, Self::Error> {
         Self::new(settings)

@@ -48,14 +48,17 @@ fn a_large_picture_shrinks_to_the_drawn_size() {
 
     let picture = decode(&file.0, SQUARE, &options()).unwrap();
 
-    assert_eq!(picture.size, [48, 24]);
+    assert_eq!(picture.resolution(), [48, 24]);
 }
 
 #[test]
 fn a_small_picture_keeps_its_size() {
     let file = Scratch::with("small.png", &png(16, 16));
 
-    assert_eq!(decode(&file.0, SQUARE, &options()).unwrap().size, [16, 16]);
+    assert_eq!(
+        decode(&file.0, SQUARE, &options()).unwrap().resolution(),
+        [16, 16]
+    );
 }
 
 #[test]
@@ -80,7 +83,10 @@ fn an_svg_renders_at_the_drawn_size() {
     let svg = br##"<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512"><rect width="512" height="512" fill="#e04080"/></svg>"##;
     let file = Scratch::with("app.svg", svg);
 
-    assert_eq!(decode(&file.0, SQUARE, &options()).unwrap().size, [48, 48]);
+    assert_eq!(
+        decode(&file.0, SQUARE, &options()).unwrap().resolution(),
+        [48, 48]
+    );
 }
 
 #[test]

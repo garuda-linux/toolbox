@@ -3,9 +3,11 @@ use toolbox_cli::args::{
     AddUser, Confirm, EditUser, GroupArgs, PasswordSource, RemoveUser, UserArgs,
 };
 use toolbox_cli::confirm::{Interrupted, Prompt, Signal};
+use toolbox_core::Snapshot;
 use toolbox_core::domains::{Accounts, AvailableShells, CurrentUser, Group, User};
-use toolbox_core::{Snapshot, Toggle};
-use toolbox_plan::{GroupName, HomeDirectory, PlannedAction, RootAction, ShellPath, UserName};
+use toolbox_plan::{
+    GroupName, HomeDirectory, PlannedAction, RootAction, ShellPath, Toggle, UserName,
+};
 
 use super::{add, edit, group, lock, remove};
 use crate::change::Refused;
@@ -356,7 +358,7 @@ fn a_refused_change_under_json_is_one_error_line() {
         confirm,
         None,
         &runtime,
-        &mut crate::out::Out::new(&mut out, crate::out::Settings::default()),
+        &mut crate::out::Out::new(&mut out, crate::out::OutputSettings::default()),
     );
 
     let text = String::from_utf8(out).unwrap();

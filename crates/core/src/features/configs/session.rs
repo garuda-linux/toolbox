@@ -23,7 +23,7 @@ pub enum Phase {
     Reading,
     Starting(Stage),
     Running(Stage),
-    Comparing,
+    Comparing(Compare),
     Review,
     Saved,
     Unchanged,
@@ -32,8 +32,21 @@ pub enum Phase {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Stage {
-    Editor,
+    /// `cancelled` once the user gave the edit up. The copy goes when
+    /// the editor ended.
+    Editor {
+        cancelled: bool,
+    },
     Write,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Compare {
+    AfterEditor {
+        failed: bool,
+    },
+    /// The file is read again under an edit that waits for review.
+    Reread,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -48,9 +61,6 @@ pub struct Session {
     changes: Option<Changes>,
     original: Option<ConfigText>,
     problem: Option<Problem>,
-    cancelled: bool,
-    editor_failed: bool,
-    rereading: bool,
 }
 
 impl Phase {
@@ -62,7 +72,7 @@ impl Phase {
             | Self::Reading
             | Self::Starting(_)
             | Self::Running(_)
-            | Self::Comparing
+            | Self::Comparing(_)
             | Self::Review => false,
         }
     }
@@ -71,9 +81,10 @@ impl Phase {
         match self {
             Self::Idle => "idle",
             Self::Reading => "reading",
-            Self::Starting(Stage::Editor) | Self::Running(Stage::Editor) => "editing",
+            Self::Starting(Stage::Editor { cancelled: _ })
+            | Self::Running(Stage::Editor { cancelled: _ }) => "editing",
             Self::Starting(Stage::Write) | Self::Running(Stage::Write) => "writing",
-            Self::Comparing => "comparing",
+            Self::Comparing(_) => "comparing",
             Self::Review => "review",
             Self::Saved => "saved",
             Self::Unchanged => "unchanged",
@@ -84,7 +95,8 @@ impl Phase {
     pub const fn is_editing(self) -> bool {
         matches!(
             self,
-            Self::Starting(Stage::Editor) | Self::Running(Stage::Editor)
+            Self::Starting(Stage::Editor { cancelled: _ })
+                | Self::Running(Stage::Editor { cancelled: _ })
         )
     }
 
@@ -163,7 +175,7 @@ impl Session {
                 self.copy = Some(fetched.copy.clone());
                 self.original = Some(fetched.original);
                 self.target = Some(fetched.target);
-                self.phase = Phase::Starting(Stage::Editor);
+                self.phase = Phase::Starting(Stage::Editor { cancelled: false });
                 Some(Work::RunEditor(fetched.editor, fetched.copy))
             }
             Err(problem) => {
@@ -183,28 +195,28 @@ impl Session {
         };
 
         self.phase = Phase::Running(stage);
-        (self.cancelled && stage == Stage::Editor).then_some(Work::Cancel)
+        (stage == Stage::Editor { cancelled: true }).then_some(Work::Cancel)
     }
 
     pub fn plan_refused(&mut self) -> Option<Work> {
         match self.phase {
-            Phase::Starting(Stage::Editor) if self.cancelled => self.end(),
-            Phase::Starting(Stage::Editor) if self.changes.is_some() => {
-                self.review_with(Problem::new(ProblemCode::Busy, ""));
+            Phase::Starting(Stage::Editor { cancelled: true }) => self.end(),
+            Phase::Starting(Stage::Editor { cancelled: false }) if self.changes.is_some() => {
+                self.review_with(Problem::of(ProblemCode::Busy));
                 None
             }
-            Phase::Starting(Stage::Editor) => {
-                self.fail(Problem::new(ProblemCode::Busy, ""));
+            Phase::Starting(Stage::Editor { cancelled: false }) => {
+                self.fail(Problem::of(ProblemCode::Busy));
                 self.copy.take().map(Work::RemoveCopy)
             }
             Phase::Starting(Stage::Write) => {
-                self.review_with(Problem::new(ProblemCode::Busy, ""));
+                self.review_with(Problem::of(ProblemCode::Busy));
                 None
             }
             Phase::Idle
             | Phase::Reading
             | Phase::Running(_)
-            | Phase::Comparing
+            | Phase::Comparing(_)
             | Phase::Review
             | Phase::Saved
             | Phase::Unchanged
@@ -214,10 +226,9 @@ impl Session {
 
     pub fn plan_finished(&mut self, succeeded: bool) -> Option<Work> {
         match self.phase {
-            Phase::Running(Stage::Editor) if self.cancelled => self.end(),
-            Phase::Running(Stage::Editor) => {
-                self.phase = Phase::Comparing;
-                self.editor_failed = !succeeded;
+            Phase::Running(Stage::Editor { cancelled: true }) => self.end(),
+            Phase::Running(Stage::Editor { cancelled: false }) => {
+                self.phase = Phase::Comparing(Compare::AfterEditor { failed: !succeeded });
                 self.copy
                     .clone()
                     .zip(self.original.clone())
@@ -229,13 +240,13 @@ impl Session {
                 self.copy.take().map(Work::RemoveCopy)
             }
             Phase::Running(Stage::Write) => {
-                self.review_with(Problem::new(ProblemCode::WriteFailed, ""));
+                self.review_with(Problem::of(ProblemCode::WriteFailed));
                 None
             }
             Phase::Idle
             | Phase::Reading
             | Phase::Starting(_)
-            | Phase::Comparing
+            | Phase::Comparing(_)
             | Phase::Review
             | Phase::Saved
             | Phase::Unchanged
@@ -245,11 +256,9 @@ impl Session {
 
     /// The copy to remove once the edit is over.
     pub fn compared(&mut self, result: Result<Compared, Problem>) -> Option<Work> {
-        if self.phase != Phase::Comparing {
+        let Phase::Comparing(compare) = self.phase else {
             return None;
-        }
-
-        let rereading = core::mem::take(&mut self.rereading);
+        };
 
         match result {
             Ok(Compared::Changed(changes)) => {
@@ -261,8 +270,8 @@ impl Session {
             }
             // An editor that failed without a change did not do its work,
             // which is not the same as a user who changed nothing.
-            Ok(Compared::Unchanged) if self.editor_failed => {
-                self.fail(Problem::new(ProblemCode::EditorFailed, ""));
+            Ok(Compared::Unchanged) if compare == Compare::AfterEditor { failed: true } => {
+                self.fail(Problem::of(ProblemCode::EditorFailed));
                 self.copy.take().map(Work::RemoveCopy)
             }
             Ok(Compared::Unchanged) => {
@@ -271,7 +280,7 @@ impl Session {
                 self.copy.take().map(Work::RemoveCopy)
             }
             // The file could not be read again: the edit is still there.
-            Err(problem) if rereading => {
+            Err(problem) if compare == Compare::Reread => {
                 self.review_with(problem);
                 None
             }
@@ -303,7 +312,7 @@ impl Session {
         let work = Work::RunEditor(self.editor?, self.copy.clone()?);
 
         self.problem = None;
-        self.phase = Phase::Starting(Stage::Editor);
+        self.phase = Phase::Starting(Stage::Editor { cancelled: false });
         Some(work)
     }
 
@@ -315,21 +324,19 @@ impl Session {
         let work = Work::Reread(self.target.clone()?, self.changes.as_ref()?.edited.clone());
 
         self.problem = None;
-        self.rereading = true;
-        self.editor_failed = false;
-        self.phase = Phase::Comparing;
+        self.phase = Phase::Comparing(Compare::Reread);
         Some(work)
     }
 
     /// The copy goes once the editor ended, as it may still write while stopped.
     pub fn discard(&mut self) -> Option<Work> {
         match self.phase {
-            Phase::Starting(Stage::Editor) => {
-                self.cancelled = true;
+            Phase::Starting(Stage::Editor { cancelled: _ }) => {
+                self.phase = Phase::Starting(Stage::Editor { cancelled: true });
                 None
             }
-            Phase::Running(Stage::Editor) => {
-                self.cancelled = true;
+            Phase::Running(Stage::Editor { cancelled: _ }) => {
+                self.phase = Phase::Running(Stage::Editor { cancelled: true });
                 Some(Work::Cancel)
             }
             Phase::Review => self.end(),
@@ -337,7 +344,7 @@ impl Session {
             | Phase::Reading
             | Phase::Starting(Stage::Write)
             | Phase::Running(Stage::Write)
-            | Phase::Comparing
+            | Phase::Comparing(_)
             | Phase::Saved
             | Phase::Unchanged
             | Phase::Failed => None,

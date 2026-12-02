@@ -22,15 +22,17 @@ use super::{entry_listing, unknown_kernel};
 use crate::act::run;
 use crate::boot::MAX_TIMEOUT;
 use crate::change::{Refused, fresh};
-use crate::out::{Out, Settings, print_one};
+use crate::out::{Out, OutputSettings, print_one};
 use crate::settings::on_off_text;
 use crate::{print, unavailable};
 
 #[derive(Debug, PartialEq, Eq, Serialize)]
 pub struct SdBootView {
     pub loader: &'static str,
-    pub timeout: Option<String>,
-    pub default: Option<String>,
+    /// As `loader.conf` spells it, a number of seconds or a word.
+    #[serde(serialize_with = "serialize_timeout")]
+    pub timeout: Option<LoaderTimeout>,
+    pub default: Option<LoaderDefault>,
     #[serde(with = "toolbox_plan::option_as_bool")]
     pub editor: Option<Toggle>,
     #[serde(with = "toolbox_plan::option_as_bool")]
@@ -41,16 +43,28 @@ pub struct SdBootView {
     pub plymouth: Option<String>,
 }
 
+#[expect(
+    clippy::ref_option,
+    clippy::trivially_copy_pass_by_ref,
+    reason = "serde hands a field over by reference, so the option cannot be taken by value"
+)]
+fn serialize_timeout<S>(timeout: &Option<LoaderTimeout>, serializer: S) -> Result<S::Ok, S::Error>
+where
+    S: serde::Serializer,
+{
+    match timeout {
+        Some(timeout) => serializer.collect_str(timeout),
+        None => serializer.serialize_none(),
+    }
+}
+
 pub fn view(menu: &SdBootMenu, kernel: Option<&SdBootKernel>) -> SdBootView {
     let settings = &menu.settings;
 
     SdBootView {
         loader: "systemd-boot",
-        timeout: settings.timeout.map(|timeout| timeout.to_string()),
-        default: settings
-            .default
-            .as_ref()
-            .map(|default| default.as_str().to_owned()),
+        timeout: settings.timeout,
+        default: settings.default.clone(),
         editor: settings.editor,
         auto_entries: settings.auto_entries,
         auto_firmware: settings.auto_firmware,
@@ -96,11 +110,18 @@ fn text(paint: Paint, view: &SdBootView) -> String {
         .as_ref()
         .map_or_else(String::new, |list| list.join(" "));
 
+    let timeout = view
+        .timeout
+        .map_or_else(String::new, |timeout| timeout.to_string());
+
     let facts = paint.facts(
         "Boot menu (systemd-boot)",
         &[
-            ("default", view.default.as_deref().unwrap_or("")),
-            ("timeout", view.timeout.as_deref().unwrap_or("")),
+            (
+                "default",
+                view.default.as_ref().map_or("", LoaderDefault::as_str),
+            ),
+            ("timeout", &timeout),
             ("editor", unset(view.editor)),
             ("auto-entries", unset(view.auto_entries)),
             ("auto-firmware", unset(view.auto_firmware)),
@@ -119,7 +140,7 @@ pub fn entries(read: Read, out: &mut Out<'_>) -> Exit {
     }
 }
 
-pub fn read_menu(settings: Settings) -> Option<SdBootMenu> {
+pub fn read_menu(settings: OutputSettings) -> Option<SdBootMenu> {
     let source = SystemBootMenu::system(Arc::new(crate::root::helper(settings)));
 
     match source.menu(&Arc::new(AtomicBool::new(false))) {

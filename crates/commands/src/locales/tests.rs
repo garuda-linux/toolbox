@@ -1,6 +1,7 @@
 use toolbox_cli::Exit;
 use toolbox_cli::args::{Confirm, LocaleArgs, PackArgs};
-use toolbox_core::{Snapshot, Toggle};
+use toolbox_core::Snapshot;
+use toolbox_plan::Toggle;
 
 use super::{pack, switch};
 
@@ -98,7 +99,7 @@ fn a_refused_locale_change_under_json_is_one_error_line() {
         confirm,
         None,
         &runtime,
-        &mut crate::out::Out::new(&mut out, crate::out::Settings::default()),
+        &mut crate::out::Out::new(&mut out, crate::out::OutputSettings::default()),
     );
 
     let text = String::from_utf8(out).unwrap();

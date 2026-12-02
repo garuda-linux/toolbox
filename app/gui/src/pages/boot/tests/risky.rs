@@ -2,7 +2,7 @@
 
 use egui::accesskit::Role;
 use egui_kittest::kittest::Queryable as _;
-use toolbox_core::features::boot::edit::{Edit, EditProblem};
+use toolbox_core::features::boot::edit::{BootEditError, Edit};
 
 use super::{edit, grub_system, menu, page, sent};
 use crate::boot::{Boot, BootRefusal};
@@ -10,7 +10,10 @@ use crate::command::{AppCommand, Command};
 use crate::page::PageId;
 
 fn asked() -> super::Shown {
-    let refusal = BootRefusal::new(EditProblem::NeedsConfirm.code(), "init=/bin/sh".to_owned());
+    let refusal = BootRefusal::new(
+        BootEditError::NeedsConfirm.code(),
+        "init=/bin/sh".to_owned(),
+    );
 
     page(grub_system(), Boot::showing(menu(), Some(refusal), None))
 }

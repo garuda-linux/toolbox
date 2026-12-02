@@ -146,12 +146,12 @@ fn a_restored_home_change_of_the_own_account_is_dropped() {
         (
             "home-folders",
             json!("grace"),
-            json!({ "home": "/srv/grace", "move_files": false }),
+            json!({ "home": "/srv/grace", "files": "leave" }),
         ),
         (
             "home-folders",
             json!("ada"),
-            json!({ "home": "/srv/ada", "move_files": true }),
+            json!({ "home": "/srv/ada", "files": "move" }),
         ),
     ]);
 
@@ -164,7 +164,7 @@ fn a_restored_home_folder_another_account_has_is_dropped() {
     let mut changes = restore_saved(&[(
         "home-folders",
         json!("grace"),
-        json!({ "home": "/home/ada", "move_files": false }),
+        json!({ "home": "/home/ada", "files": "leave" }),
     )]);
 
     assert_eq!(recheck(&mut changes, &snapshot()), Some(1));
@@ -179,7 +179,7 @@ fn a_restored_change_of_roots_account_is_dropped() {
         (
             "home-folders",
             json!("root"),
-            json!({ "home": "/srv/root2", "move_files": false }),
+            json!({ "home": "/srv/root2", "files": "leave" }),
         ),
     ]);
 
@@ -195,7 +195,7 @@ fn a_restored_change_of_an_unknown_account_is_dropped() {
         (
             "home-folders",
             json!("ghost"),
-            json!({ "home": "/srv/ghost", "move_files": false }),
+            json!({ "home": "/srv/ghost", "files": "leave" }),
         ),
     ]);
 

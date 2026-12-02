@@ -5,9 +5,9 @@ use parking_lot::Mutex;
 use toolbox_appmenu::{Entry, Item, Menu, Toggle};
 use toolbox_gui::appmenu::{MenuBar, StartMenuBar};
 use toolbox_gui::command::{CommandSender, UiCommand};
-use toolbox_gui::page::PageId;
-use toolbox_gui::queue::Queue;
 use toolbox_gui::{App, Setup};
+use toolbox_services::page::PageId;
+use toolbox_services::queue::Queue;
 
 use crate::common::{installing, launch};
 

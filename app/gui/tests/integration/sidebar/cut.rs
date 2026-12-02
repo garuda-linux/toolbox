@@ -3,11 +3,11 @@
 
 use egui::Rect;
 use egui_kittest::Harness;
-use toolbox_gui::page::{Group, PageId};
 use toolbox_gui::{App, Setup};
 use toolbox_gui_kit::testing::{lines_in, painted_text};
 use toolbox_gui_kit::theme::SIDEBAR_WIDTH;
 use toolbox_gui_kit::tokens;
+use toolbox_services::page::{Group, PageId};
 
 use crate::common::{HEIGHT, SMALLEST, launch_in, window};
 

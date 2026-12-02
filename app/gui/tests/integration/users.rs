@@ -13,12 +13,12 @@ use egui_kittest::kittest::{NodeT as _, Queryable as _};
 use tokio::runtime::Runtime;
 use toolbox_core::domains::{AccountLocks, Accounts, AvailableShells, CurrentUser, Group, User};
 use toolbox_core::testing::Queue as _;
-use toolbox_core::{ChangeSet, Snapshot, Toggle};
-use toolbox_gui::queue::Queue;
+use toolbox_core::{ChangeSet, Snapshot};
 use toolbox_gui::users::UsersSetup;
 use toolbox_gui::{App, Setup, snapshot};
-use toolbox_plan::{GroupName, HomeDirectory, ShellPath, UserName};
-use toolbox_system::{LockProblem, LockSource, Probe, ProbeError, ProbeIssue};
+use toolbox_plan::{GroupName, HomeDirectory, ShellPath, Toggle, UserName};
+use toolbox_services::queue::Queue;
+use toolbox_system::{LockError, LockSource, Probe, ProbeError, ProbeIssue};
 
 use crate::common::{HEIGHT, queued_shown, type_into, window};
 use crate::look::look_for;
@@ -43,7 +43,7 @@ impl Fixture {
 }
 
 impl LockSource for Helper {
-    fn locks(&self) -> Result<BTreeMap<UserName, Toggle>, LockProblem> {
+    fn locks(&self) -> Result<BTreeMap<UserName, Toggle>, LockError> {
         self.0.fetch_add(1, Ordering::SeqCst);
         Ok(BTreeMap::from([
             (name("ada"), Toggle::On),

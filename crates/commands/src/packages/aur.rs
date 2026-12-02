@@ -16,8 +16,8 @@ use toolbox_aur::{AurError, AurSource};
 use toolbox_cli::output::{Mark, Paint, Row};
 use toolbox_core::features::packages::aur::{AurCatalog, AurPackage, row_state, toggle};
 use toolbox_core::features::packages::queue::Refusal;
-use toolbox_core::{ChangeSet, Snapshot, Toggle};
-use toolbox_plan::PackageName;
+use toolbox_core::{ChangeSet, Snapshot};
+use toolbox_plan::{PackageName, Toggle};
 use toolbox_services::aur_page::package_page;
 use toolbox_text::OutsideText;
 
@@ -292,26 +292,17 @@ pub fn aur_info_text(paint: Paint, info: &AurInfo) -> String {
 }
 
 /// Why there is no copy yet, with the time of the next allowed download.
-pub(super) fn waiting_text(next: i64) -> String {
+pub(super) fn waiting_text(next: jiff::Timestamp) -> String {
     format!(
         "the AUR's package list could not be downloaded, the next try is on {} (UTC)",
-        moment(next)
+        next.strftime("%Y-%m-%d %H:%M")
     )
 }
 
 /// `2025-01-10`, in UTC.
 fn day(seconds: i64) -> String {
-    stamp(seconds, "%Y-%m-%d")
-}
-
-/// `2025-01-10 14:30`, in UTC.
-fn moment(seconds: i64) -> String {
-    stamp(seconds, "%Y-%m-%d %H:%M")
-}
-
-fn stamp(seconds: i64, format: &str) -> String {
     jiff::Timestamp::from_second(seconds).map_or_else(
         |_out_of_range| seconds.to_string(),
-        |time| time.strftime(format).to_string(),
+        |time| time.strftime("%Y-%m-%d").to_string(),
     )
 }

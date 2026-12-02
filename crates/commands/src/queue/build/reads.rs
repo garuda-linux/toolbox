@@ -13,7 +13,7 @@ use toolbox_state::kernels::DkmsEntry;
 use toolbox_system::systemd::{Systemd, UnitList, UnitLister as _};
 use toolbox_system::{Dkms, MergePair, ProbeError, SystemConfigFiles, read_pair};
 
-use crate::out::Settings;
+use crate::out::OutputSettings;
 
 pub trait SystemReads {
     /// The units of `scope`, for the lookup a service change starts from.
@@ -39,7 +39,7 @@ pub trait SystemReads {
 pub struct LiveReads<'a> {
     pub runtime: &'a Runtime,
     /// For the helper's password prompt.
-    pub settings: Settings,
+    pub settings: OutputSettings,
 }
 
 impl SystemReads for LiveReads<'_> {

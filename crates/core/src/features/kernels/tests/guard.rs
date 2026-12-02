@@ -1,11 +1,13 @@
 //! Every page that removes packages asks the kernel guard first.
 
+use toolbox_plan::Toggle;
+
 use super::super::{LinuxPackages, Refusal, RunningKernel, may_remove};
 use super::local;
 use crate::domains::{InstalledPackages, Packages};
 use crate::test_support::{package, packages};
 use crate::testing::features::kernels::repo;
-use crate::{ChangeSet, Snapshot, Toggle};
+use crate::{ChangeSet, Snapshot};
 
 /// `linux` runs. `linux-lts` is installed beside it.
 pub(super) fn two_kernels() -> Snapshot {

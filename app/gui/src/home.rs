@@ -13,16 +13,16 @@ use crossbeam_channel::Receiver;
 use toolbox_core::features::maintenance::page::{RepairRow, ToolRow};
 use toolbox_core::features::maintenance::{Program, queue_upgrade};
 use toolbox_core::features::merges;
-use toolbox_core::{ChangeSet, Snapshot, Toggle};
+use toolbox_core::{ChangeSet, Snapshot};
 use toolbox_gui_kit::Loadable;
 use toolbox_news::{News, NewsError};
-use toolbox_plan::{MergeCopy, PackageName};
+use toolbox_plan::{MergeCopy, PackageName, Toggle};
 use toolbox_system::{CallError, Facts, Status};
 
 pub use self::merge_reads::{MergeReads, Merges};
 use crate::command::{AppCommand, HomeCommand};
 use crate::page::PageId;
-use crate::page_service::{Handled, PageService};
+use crate::page_service::{Handled, PageService, PlanEnd};
 use crate::pages::home::{HomeFacts, HomeProblem};
 use crate::power::Power;
 use crate::programs::Programs;
@@ -214,7 +214,7 @@ impl PageService for Home {
         snapshot: &Snapshot,
     ) -> Handled {
         let AppCommand::Home(command) = command else {
-            return Handled::default();
+            return Handled::Passed;
         };
 
         match command {
@@ -251,7 +251,7 @@ impl PageService for Home {
             HomeCommand::RunNow(_)
             | HomeCommand::Restart
             | HomeCommand::StartInstaller
-            | HomeCommand::SetupFinished => Handled::default(),
+            | HomeCommand::SetupFinished => Handled::Passed,
         }
     }
 
@@ -273,7 +273,7 @@ impl PageService for Home {
     }
 
     /// A plan may have changed the packages and programs they count.
-    fn plan_finished(&mut self, _succeeded: bool) -> Vec<AppCommand> {
+    fn plan_finished(&mut self, _end: PlanEnd) -> Vec<AppCommand> {
         self.status.refresh();
         self.facts.refresh();
         self.programs.refresh();

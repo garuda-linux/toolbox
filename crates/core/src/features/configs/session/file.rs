@@ -24,6 +24,14 @@ pub enum EditWrite {
 }
 
 impl EditedFile {
+    /// The last component, which names the private copy.
+    pub fn file_name(&self) -> &str {
+        super::super::last_component(match self {
+            Self::Root(path) => path.path().as_str(),
+            Self::Home(path) => path.as_str(),
+        })
+    }
+
     pub fn backup(&self) -> String {
         match self {
             Self::Root(path) => format!("/{}", path.path().backup()),

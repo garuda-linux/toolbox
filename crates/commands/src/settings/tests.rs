@@ -4,7 +4,7 @@ use toolbox_cli::args::SettingKey;
 use toolbox_config::{LogLevel, RefreshInterval, SettingChange, Settings};
 
 use super::{SettingError, change, rows, set_in_file, value};
-use crate::out::{Out, Settings as OutSettings};
+use crate::out::{Out, OutputSettings};
 
 #[test]
 fn every_setting_reads_back_what_it_was_set_to() {
@@ -77,12 +77,12 @@ fn the_list_holds_every_setting_with_its_value() {
     assert!(
         listed
             .iter()
-            .any(|row| row.key == "aur" && row.value == "on")
+            .any(|row| row.key == SettingKey::Aur && row.value == "on")
     );
     assert!(
         listed
             .iter()
-            .any(|row| row.key == "start-at-login" && row.value == "on")
+            .any(|row| row.key == SettingKey::StartAtLogin && row.value == "on")
     );
 }
 
@@ -90,9 +90,9 @@ fn the_list_holds_every_setting_with_its_value() {
 fn one_setting_reads_as_json_like_a_row_of_the_list() {
     use toolbox_cli::args::Read;
 
-    use super::get_text;
+    use super::setting_text;
 
-    let text = get_text(
+    let text = setting_text(
         Read { json: true },
         &Settings::default(),
         SettingKey::Language,
@@ -106,7 +106,7 @@ fn one_setting_reads_as_json_like_a_row_of_the_list() {
         serde_json::json!({ "schema": 1_u64, "id": "language", "value": shown })
     );
 
-    let plain = get_text(
+    let plain = setting_text(
         Read { json: false },
         &Settings::default(),
         SettingKey::Language,
@@ -215,7 +215,7 @@ fn a_refused_value_reads_as_before_the_error_type() {
 /// command, its note goes to standard error as an object.
 #[test]
 fn an_unusable_file_under_json_does_not_write_to_standard_output() {
-    use crate::out::{Json, Out, Settings as OutSettings};
+    use crate::out::{Json, Out, OutputSettings};
 
     let dir = tempfile::tempdir().unwrap();
     let file = dir.path().join("settings.toml");
@@ -223,9 +223,9 @@ fn an_unusable_file_under_json_does_not_write_to_standard_output() {
     let problem = Settings::load(&file).problem.unwrap();
 
     let mut stdout = Vec::new();
-    let settings = OutSettings {
+    let settings = OutputSettings {
         json: Json::Read,
-        ..OutSettings::default()
+        ..OutputSettings::default()
     };
 
     super::unusable(&problem, &Out::new(&mut stdout, settings));
@@ -246,7 +246,7 @@ fn set_in(text: Option<&str>, key: SettingKey, value: &str) -> (Exit, Option<Str
         key,
         value,
         &schemes(),
-        &mut Out::new(&mut written, OutSettings::default()),
+        &mut Out::new(&mut written, OutputSettings::default()),
     );
 
     let saved = std::fs::read_to_string(&path).ok();
@@ -282,4 +282,13 @@ fn set_refuses_a_wrong_value_before_it_touches_the_file() {
 
     assert_eq!(exit, Exit::Usage);
     assert_eq!(saved, None);
+}
+
+#[test]
+fn each_setting_is_named_as_clap_takes_it() {
+    use clap::ValueEnum as _;
+
+    for key in SettingKey::value_variants() {
+        assert_eq!(key.to_possible_value().unwrap().get_name(), key.into_str());
+    }
 }

@@ -119,20 +119,20 @@ pub struct Language(String);
 
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 #[error("`{0}` is not a language code such as `de` or `pt_BR`")]
-pub struct InvalidLanguage(String);
+pub struct LanguageError(String);
 
 impl Language {
     /// # Errors
     ///
-    /// [`InvalidLanguage`] unless `code` is two or three letters with an
+    /// [`LanguageError`] unless `code` is two or three letters with an
     /// optional `-` or `_` part of two to eight letters or digits.
-    pub fn new(code: impl Into<String>) -> Result<Self, InvalidLanguage> {
+    pub fn new(code: impl Into<String>) -> Result<Self, LanguageError> {
         let code = code.into();
 
         if is_language(&code) {
             Ok(Self(code))
         } else {
-            Err(InvalidLanguage(code))
+            Err(LanguageError(code))
         }
     }
 
@@ -142,7 +142,7 @@ impl Language {
 }
 
 impl TryFrom<String> for Language {
-    type Error = InvalidLanguage;
+    type Error = LanguageError;
 
     fn try_from(value: String) -> Result<Self, Self::Error> {
         Self::new(value)

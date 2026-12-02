@@ -7,8 +7,8 @@ use egui::{Key, Theme};
 use egui_kittest::kittest::Queryable as _;
 use egui_kittest::{Harness, SnapshotResults};
 use strum::VariantArray as _;
-use toolbox_gui::page::PageId;
 use toolbox_gui::{App, Setup};
+use toolbox_services::page::PageId;
 
 use crate::captured::launch_covered;
 use crate::common::{HEIGHT, SMALLEST, WIDTH};

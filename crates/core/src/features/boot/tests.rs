@@ -7,7 +7,7 @@ mod sdboot_view;
 use strum::VariantArray as _;
 use toolbox_plan::{
     DefaultEntry, GrubKey, GrubPicture, GrubSetting, GrubState, GrubThemeFile, GrubTimeout,
-    KernelParameter, MenuEntryId,
+    KernelParameter, MenuEntryId, Toggle,
 };
 
 use super::{
@@ -18,7 +18,7 @@ use crate::domains::{
     CurrentGrub, GrubDefaults, InstalledPackages, Packages, PlymouthState, PlymouthThemes,
 };
 use crate::test_support::{package, packages, plymouth_theme};
-use crate::{ChangeSet, Single, Snapshot, Toggle};
+use crate::{ChangeSet, Single, Snapshot};
 
 pub(super) const LIMA: &str = toolbox_plan::testing::grub::LIMA_DEFAULT_GRUB;
 
@@ -105,7 +105,7 @@ fn the_page_shows_the_file_with_the_queue_on_top() {
     let before = shown(&state, &changes).unwrap();
 
     assert_eq!(before.default, Ok(DefaultEntry::Entry(entry("0"))));
-    assert_eq!(before.timeout, Some(5));
+    assert_eq!(before.timeout, GrubTimeout::new(5).ok());
     assert!(!before.remember && before.submenus && before.os_prober);
 
     set(
@@ -138,7 +138,7 @@ fn the_page_shows_the_file_with_the_queue_on_top() {
     let after = shown(&state, &changes).unwrap();
 
     assert_eq!(after.default, Ok(DefaultEntry::Entry(entry("a>b"))));
-    assert_eq!(after.timeout, Some(9));
+    assert_eq!(after.timeout, GrubTimeout::new(9).ok());
     assert_eq!(
         after.background,
         Some(Ok(GrubPicture::new("/usr/share/a.png").unwrap()))

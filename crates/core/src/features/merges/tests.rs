@@ -282,7 +282,7 @@ fn a_comparison_holds_exactly_its_texts() {
     assert!(!comparison.holds(&CURRENT.replace('\n', "\r\n"), COPY));
 }
 
-fn merged_text(resolution: &Result<Resolution, toolbox_plan::InvalidConfigText>) -> *const u8 {
+fn merged_text(resolution: &Result<Resolution, toolbox_plan::InvalidConfigTextError>) -> *const u8 {
     match resolution {
         Ok(Resolution::Merged { text }) => text.as_str().as_ptr(),
         other => panic!("no merged text: {other:?}"),

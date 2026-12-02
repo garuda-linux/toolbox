@@ -1,12 +1,13 @@
 //! The guards of the page, applied to a queue restored from disk.
 
 use serde_json::{Value, json};
+use toolbox_plan::Toggle;
 
 use super::super::{RunningKernel, recheck};
 use super::guard::two_kernels;
 use super::wish;
 use crate::test_support::restore_saved;
-use crate::{ChangeSet, Snapshot, Toggle};
+use crate::{ChangeSet, Snapshot};
 
 fn restored_removals(names: &[&str]) -> ChangeSet {
     let saved: Vec<(&str, Value, Value)> = names

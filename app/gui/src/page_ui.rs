@@ -59,5 +59,5 @@ pub fn offer_boot_repair(ctx: &egui::Context, offered: bool) {
 }
 
 fn boot_repair_id() -> egui::Id {
-    egui::Id::unique("toolbox_gui::page::boot_repair")
+    egui::Id::unique("toolbox_services::page::boot_repair")
 }

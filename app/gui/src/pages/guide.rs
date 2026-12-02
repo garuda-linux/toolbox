@@ -16,7 +16,7 @@ mod results;
 
 use egui::{Rect, ScrollArea, Ui, UiBuilder, pos2};
 use toolbox_gui_kit::theme::show_scroll;
-use toolbox_gui_kit::toasts::ToastKind;
+use toolbox_gui_kit::toasts;
 use toolbox_gui_kit::widgets::{BodyShape, page_toolbar};
 use toolbox_guide::Hit;
 
@@ -133,7 +133,7 @@ impl PageView for GuidePage {
         if let Some(file) = self.missing.take() {
             let page = [("page", Arg::from(&file))];
             context.commands.send(AppCommand::Toast {
-                kind: ToastKind::Error,
+                kind: toasts::Kind::Error,
                 text: i18n::text_with(ui.ctx(), "guide-page-missing", &page).into_owned(),
             });
         }

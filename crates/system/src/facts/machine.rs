@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 
 use jiff::Timestamp;
 
-use crate::error::{Failure, ProbeError, Subject, from_io};
+use crate::error::{ProbeError, SourceError, Subject, from_io};
 use crate::files;
 use crate::host::boot_time;
 use crate::kernels::running_release;
@@ -87,7 +87,7 @@ impl MachineSource for SystemMachine {
 
     fn disk(&self) -> Result<DiskSpace, ProbeError> {
         let stat = rustix::fs::statvfs(&self.root).map_err(|error| {
-            ProbeError::Failed(Failure::Syscall {
+            ProbeError::Failed(SourceError::Syscall {
                 what: Subject::Data(self.root.display().to_string()),
                 error,
             })

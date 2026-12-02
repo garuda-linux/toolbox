@@ -12,7 +12,7 @@ use toolbox_plan::protocol::Mode;
 use toolbox_services::apply::{HelperLauncher, Launcher};
 use toolbox_state::aur::{AurRoute, RouteKind};
 
-use super::out::{Settings, warn};
+use super::out::{OutputSettings, warn};
 use super::terminal::Terminal;
 
 pub const SUDO_NOTE: &str = "pkexec is not available, asking through sudo";
@@ -40,7 +40,7 @@ impl Launcher for CommandLine {
 
 /// How a read reaches the root helper: sudo at once on a terminal when pkexec
 /// cannot raise at all, else pkexec.
-pub fn helper(settings: Settings) -> HelperLauncher {
+pub fn helper(settings: OutputSettings) -> HelperLauncher {
     let pkexec = HelperLauncher::from_process(toolbox_services::i18n::FALLBACK);
     if pkexec.pkexec_usable()
         || !(Terminal {
@@ -59,13 +59,13 @@ pub fn helper(settings: Settings) -> HelperLauncher {
 
 /// How a change reaches the root helper: sudo after a run where pkexec could
 /// not ask.
-pub fn launcher(settings: Settings) -> Arc<dyn Launcher> {
+pub fn launcher(settings: OutputSettings) -> Arc<dyn Launcher> {
     Arc::new(CommandLine(helper(settings)))
 }
 
 /// Whether the command line starts the helper through sudo: pkexec cannot
 /// ask on this terminal, and sudo can.
-pub fn through_sudo(settings: Settings) -> bool {
+pub fn through_sudo(settings: OutputSettings) -> bool {
     let pkexec = HelperLauncher::from_process(toolbox_services::i18n::FALLBACK);
 
     !pkexec.pkexec_usable()
@@ -78,7 +78,7 @@ pub fn through_sudo(settings: Settings) -> bool {
 
 /// The sudo route: sudo does not say which user asked, so the helper cannot
 /// find the build folder through it. An AUR build then takes paru's own way.
-pub fn sudo_route(settings: Settings, snapshot: &mut Snapshot) {
+pub fn sudo_route(settings: OutputSettings, snapshot: &mut Snapshot) {
     if through_sudo(settings) {
         mark_sudo_route(snapshot);
     }

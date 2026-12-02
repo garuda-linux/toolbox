@@ -2,7 +2,9 @@
 //! Every guard runs before anything is queued, so a refused home folder
 //! does not leave the typed name queued alone.
 
-use toolbox_plan::{FullName, HomeChange, HomeDirectory, InvalidFullName, ShellPath, UserName};
+use toolbox_plan::{
+    FullName, HomeChange, HomeDirectory, HomeFiles, InvalidFullNameError, ShellPath, UserName,
+};
 
 use super::home::check_home;
 use super::input::{self, InputProblem};
@@ -30,9 +32,10 @@ pub struct Fields {
 /// The typed values, each `None` while unchanged.
 #[derive(Debug)]
 pub struct Changes {
-    pub full_name: Option<Result<FullName, InvalidFullName>>,
+    pub full_name: Option<Result<FullName, InvalidFullNameError>>,
     pub shell: Option<ShellPath>,
     pub home: Option<Result<HomeDirectory, InputProblem>>,
+    pub files: HomeFiles,
 }
 
 impl Changes {
@@ -51,6 +54,11 @@ impl Changes {
                 .then(|| ShellPath::new(&now.shell).ok())
                 .flatten(),
             home: (now.home != start.home || moved).then(|| input::home(&now.home)),
+            files: if now.move_files {
+                HomeFiles::Move
+            } else {
+                HomeFiles::Leave
+            },
         }
     }
 
@@ -59,7 +67,7 @@ impl Changes {
     }
 
     /// The edit the changes make, `None` while a typed value is invalid.
-    pub fn edit(&self, move_files: bool) -> Option<AccountEdit> {
+    pub fn edit(&self) -> Option<AccountEdit> {
         let full_name = match &self.full_name {
             Some(Ok(name)) => Some(name.clone()),
             Some(Err(_)) => return None,
@@ -69,7 +77,7 @@ impl Changes {
         let home = match &self.home {
             Some(Ok(home)) => Some(HomeChange {
                 home: home.clone(),
-                move_files,
+                files: self.files,
             }),
             Some(Err(_)) => return None,
             None => None,

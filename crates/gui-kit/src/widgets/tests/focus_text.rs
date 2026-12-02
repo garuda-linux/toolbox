@@ -34,7 +34,7 @@ fn focused(kind: ButtonKind, theme: Theme) -> (Color32, Color32, Tokens) {
         .fallback_color;
 
     let fill = fill_under(&harness, centre).expect("the button is filled");
-    (ink, fill, tokens::current(&harness.ctx))
+    (ink, fill, Tokens::clone(&tokens::current(&harness.ctx)))
 }
 
 #[test]

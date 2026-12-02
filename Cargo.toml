@@ -6,7 +6,7 @@ resolver = "3"
 version = "7.0.0"
 edition = "2024"
 license = "GPL-3.0-or-later"
-# egui 0.37 needs 1.95.
+# egui 0.38 needs 1.95.
 rust-version = "1.95"
 publish = false
 
@@ -57,19 +57,19 @@ rustls = { version = "0.23", default-features = false, features = ["ring", "std"
 ureq = { version = "3", default-features = false, features = ["rustls-no-provider", "platform-verifier"] }
 flate2 = { version = "1.1", default-features = false, features = ["rust_backend"] }
 
-eframe = { version = "0.37", default-features = false, features = ["accesskit", "clipboard", "links", "persistence", "system_fonts", "wayland", "wgpu", "x11"] }
-egui = "0.37"
+eframe = { version = "0.38", default-features = false, features = ["accesskit", "clipboard", "links", "persistence", "system_fonts", "wayland", "wgpu", "x11"] }
+egui = "0.38"
 # Without color_fonts the system colour emoji font draws nothing.
-epaint-color-fonts = { package = "epaint", version = "0.37", default-features = false, features = ["color_fonts"] }
-# Pinned to the skrifa epaint 0.37 links, so the window carries one copy.
-skrifa = { version = "=0.44.0", default-features = false, features = ["std"] }
+epaint-color-fonts = { package = "epaint", version = "0.38", default-features = false, features = ["color_fonts"] }
+# Pinned to the skrifa epaint 0.38 links, so the window carries one copy.
+skrifa = { version = "=0.49.0", default-features = false, features = ["std"] }
 # GNOME leaves the title bar to the app. eframe does not pass this feature through.
 winit-csd = { package = "winit", version = "0.30", default-features = false, features = ["wayland-csd-adwaita"] }
-egui-wgpu = { version = "0.37", default-features = false }
-egui_extras = { version = "0.37", default-features = false, features = ["file", "image", "svg"] }
+egui-wgpu = { version = "0.38", default-features = false }
+egui_extras = { version = "0.38", default-features = false, features = ["file", "image", "svg"] }
 # egui_extras's own, for the options every SVG of the window is parsed with.
-# Pinned: it must be the usvg egui_extras 0.37 links, or the options differ in type.
-resvg = { version = "=0.45.1", default-features = false }
+# Pinned: it must be the usvg egui_extras 0.38 links, or the options differ in type.
+resvg = { version = "=0.50.0", default-features = false }
 clap = { version = "4.6", default-features = false, features = ["std", "color", "derive", "help", "usage", "error-context", "suggestions", "wrap_help"] }
 anstyle = { version = "1", default-features = false }
 anyhow = { version = "1.0.104", default-features = false, features = ["std"] }
@@ -87,13 +87,13 @@ icu_locale_core = "2.4"
 icu_provider = { version = "2.4", features = ["sync"] }
 # `memmap`: the system font scan maps each file instead of reading it whole.
 fontdb = { version = "0.24", default-features = false, features = ["fontconfig", "fs", "memmap"] }
-notify = { version = "8.2", default-features = false }
+notify = { version = "9.0", default-features = false }
 unicode-width = { version = "0.2", default-features = false }
 zeroize = { version = "1.9", default-features = false, features = ["alloc"] }
 # Safe close-on-exec by number, which rustix only offers through `borrow_raw`.
 close_fds = "0.3"
 # `video`: `KITTEST_RECORD=1` records each harness to an MP4 through ffmpeg.
-egui_kittest = { version = "0.37", features = ["eframe", "snapshot", "video", "wgpu"] }
+egui_kittest = { version = "0.38", features = ["eframe", "snapshot", "video", "wgpu"] }
 kittest = "0.5"
 image = { version = "0.25", default-features = false, features = ["gif", "ico", "png"] }
 dify = { version = "0.8", default-features = false }
@@ -108,7 +108,7 @@ tracy-client-sys = { version = "=0.28.0", default-features = false }
 criterion = { version = "0.8", default-features = false, features = ["cargo_bench_support", "plotters"] }
 futures-lite = { version = "2", default-features = false }
 log = { version = "0.4", features = ["std"] }
-jiff = { version = "1.0", default-features = false, features = ["std", "tz-system", "tzdb-zoneinfo"] }
+jiff = { version = "1.0", default-features = false, features = ["serde", "std", "tz-system", "tzdb-zoneinfo"] }
 # rustix has no stable signal disposition API.
 libc = { version = "0.2", default-features = false }
 # `log`: the root helper has no tracing subscriber, only a `log` logger.
@@ -134,7 +134,7 @@ strum = { version = "0.28", default-features = false, features = ["derive"] }
 tempfile = { version = "3", default-features = false, features = ["getrandom"] }
 thiserror = { version = "2", default-features = false, features = ["std"] }
 # The X11 path talks to the window manager directly, as winit does.
-x11rb = "0.13"
+x11rb = "0.14"
 proptest = { version = "1", default-features = false, features = ["std"] }
 tokio = { version = "1", default-features = false }
 toml = { version = "1", default-features = false, features = ["display", "parse", "serde", "std"] }

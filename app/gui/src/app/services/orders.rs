@@ -6,8 +6,9 @@ use std::sync::Arc;
 
 use toolbox_core::domains::{AurPackages, AurWish, waiting_orders};
 use toolbox_core::features::packages::aur::{needing_orders, route_refusal};
-use toolbox_gui_kit::toasts::ToastKind;
-use toolbox_services::aur_orders::route_text_id;
+use toolbox_gui_kit::toasts;
+use toolbox_plan::PackageName;
+use toolbox_services::aur_orders::{Ask, route_text_id};
 
 use crate::app::App;
 use crate::i18n::{self, Arg};
@@ -26,8 +27,9 @@ impl App {
 
         let snapshot = Arc::clone(&self.seen);
         let forced = self.services.packages.apply_revision().is_some();
+        let ask = if forced { Ask::Every } else { Ask::Waiting };
         let packages = &mut self.services.packages;
-        let started = packages.ask_orders(self.queue.changes(), &snapshot, forced);
+        let started = packages.ask_orders(self.queue.changes(), &snapshot, ask);
 
         if forced && !started && !packages.reading_orders() {
             packages.end_apply();
@@ -45,18 +47,19 @@ impl App {
             return;
         };
 
-        let forced = packages.orders_forced();
         let waiting = packages.apply_revision();
         let kept = waiting == Some(self.queue.revision()) && !matches!(landing, Landing::Failed);
 
-        self.queue.edit(&snapshot, |changes, snapshot| {
-            packages.land_orders(changes, snapshot, landing);
+        let asked = self.queue.edit(&snapshot, |changes, snapshot| {
+            packages.land_orders(changes, snapshot, landing)
         });
+
+        let forced = asked == Some(Ask::Every);
 
         for name in packages.take_dropped_builds() {
             let name = Arg::from(name.as_str());
             let dropped = i18n::text_with(ctx, "aur-dropped", &[("name", name)]);
-            self.toasts.add(ToastKind::Error, dropped);
+            self.toasts.add(toasts::Kind::Error, dropped);
         }
 
         match (waiting, forced) {
@@ -123,7 +126,7 @@ impl App {
     pub(in crate::app) fn holds(
         &self,
         ctx: &egui::Context,
-    ) -> (Option<Hold>, Vec<(String, BuildNote)>) {
+    ) -> (Option<Hold>, Vec<(PackageName, BuildNote)>) {
         let hold = self.apply_held().map(|reason| self.hold_of(ctx, reason));
         (hold, self.build_notes())
     }
@@ -154,7 +157,7 @@ impl App {
     fn queued_names(&self) -> String {
         needing_orders(self.queue.changes())
             .iter()
-            .map(toolbox_plan::PackageName::as_str)
+            .map(PackageName::as_str)
             .collect::<Vec<_>>()
             .join(", ")
     }
@@ -167,10 +170,7 @@ impl App {
         }
 
         let waiting = waiting_orders(self.queue.changes());
-        let name = waiting
-            .first()
-            .map(toolbox_plan::PackageName::as_str)
-            .unwrap_or_default();
+        let name = waiting.first().map(PackageName::as_str).unwrap_or_default();
 
         i18n::text_with(
             ctx,
@@ -179,7 +179,7 @@ impl App {
         )
     }
 
-    fn build_notes(&self) -> Vec<(String, BuildNote)> {
+    fn build_notes(&self) -> Vec<(PackageName, BuildNote)> {
         let packages = &self.services.packages;
         let route = route_refusal(&self.seen).map_or("aur-route-other", route_text_id);
 
@@ -201,7 +201,7 @@ impl App {
                     AurWish::Built(order) => BuildNote::Ready(order.outline()),
                 };
 
-                (name.as_str().to_owned(), note)
+                (name.clone(), note)
             })
             .collect()
     }

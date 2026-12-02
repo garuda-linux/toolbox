@@ -16,13 +16,13 @@ const KEPT_STDERR_BYTES: usize = 4096;
 /// The program that would not start, so a missing pkexec says which one.
 #[derive(Debug, thiserror::Error)]
 #[error("{program}: {error}")]
-pub(super) struct NotStarted {
+pub(super) struct NotStartedError {
     program: String,
     error: std::io::Error,
 }
 
 /// A socket, not a pipe: the helper reads the caller's identity from it.
-pub(super) fn spawn(launcher: &dyn Launcher) -> Result<(Child, UnixStream), NotStarted> {
+pub(super) fn spawn(launcher: &dyn Launcher) -> Result<(Child, UnixStream), NotStartedError> {
     let mut command = launcher.command();
     let program = command
         .as_std()
@@ -30,7 +30,7 @@ pub(super) fn spawn(launcher: &dyn Launcher) -> Result<(Child, UnixStream), NotS
         .to_string_lossy()
         .into_owned();
 
-    let failed = |error| NotStarted {
+    let failed = |error| NotStartedError {
         program: program.clone(),
         error,
     };

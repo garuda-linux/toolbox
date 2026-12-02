@@ -14,7 +14,7 @@ pub mod summary;
 mod tests;
 
 use toolbox_catalog::{Check, ToggleCatalog, ToggleEntry};
-use toolbox_plan::{EntryId, GroupName, PackageName, Protection};
+use toolbox_plan::{EntryId, GroupName, PackageName, Protection, Toggle};
 
 pub use self::subject::Subject;
 use crate::domains::{
@@ -22,7 +22,7 @@ use crate::domains::{
     Packages, SyncPackages, SystemUnits, UserConfigStates, UserConfigWish, UserConfigs, UserUnits,
 };
 use crate::features::{RefusalText as _, Refused, kernels, packages, users};
-use crate::{ChangeSet, Snapshot, Toggle};
+use crate::{ChangeSet, Snapshot};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct EntryState {

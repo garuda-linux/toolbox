@@ -13,7 +13,7 @@ use std::path::{Component, Path, PathBuf};
 
 use rustix::fs::{AtFlags, FileType, Mode, OFlags, ResolveFlags};
 use rustix::io::Errno;
-use toolbox_fs::{Owner, Permissions, Replace};
+use toolbox_fs::{Backup, Owner, Permissions, Replace};
 use toolbox_plan::MAX_CONFIG_BYTES;
 
 pub const DIR_FLAGS: OFlags = OFlags::DIRECTORY
@@ -65,7 +65,7 @@ pub struct Regular {
 }
 
 #[derive(Debug)]
-pub enum Unreadable {
+pub enum UnreadableError {
     Missing,
     /// A symlink, which is never followed.
     Link,
@@ -84,7 +84,7 @@ impl Attributes {
     }
 }
 
-impl From<Errno> for Unreadable {
+impl From<Errno> for UnreadableError {
     fn from(error: Errno) -> Self {
         match error {
             Errno::NOENT => Self::Missing,
@@ -198,11 +198,11 @@ fn plain_name(name: &str) -> io::Result<()> {
 fn read_file(dir: &OwnedFd, name: &str) -> io::Result<Option<Vec<u8>>> {
     match read_regular(dir, name, MAX_CONFIG_BYTES) {
         Ok(file) => Ok(Some(file.content)),
-        Err(Unreadable::Missing) => Ok(None),
-        Err(Unreadable::Link) => Err(Errno::LOOP.into()),
-        Err(Unreadable::NotRegular) => Err(Errno::NXIO.into()),
-        Err(Unreadable::TooLarge) => Err(Errno::FBIG.into()),
-        Err(Unreadable::Failed(error)) => Err(error),
+        Err(UnreadableError::Missing) => Ok(None),
+        Err(UnreadableError::Link) => Err(Errno::LOOP.into()),
+        Err(UnreadableError::NotRegular) => Err(Errno::NXIO.into()),
+        Err(UnreadableError::TooLarge) => Err(Errno::FBIG.into()),
+        Err(UnreadableError::Failed(error)) => Err(error),
     }
 }
 
@@ -274,7 +274,7 @@ pub fn replace_system_file(
     name: &str,
     content: &[u8],
     backup: Option<&str>,
-) -> io::Result<bool> {
+) -> io::Result<Backup> {
     plain_name(name)?;
     backup.map_or(Ok(()), plain_name)?;
 
@@ -308,28 +308,28 @@ pub fn replace_esp_file(
 
 /// # Errors
 ///
-/// [`Unreadable`] for anything but a regular file of at most `limit`
+/// [`UnreadableError`] for anything but a regular file of at most `limit`
 /// bytes that can be read.
-pub fn read_regular(dir: &OwnedFd, name: &str, limit: usize) -> Result<Regular, Unreadable> {
-    plain_name(name).map_err(Unreadable::Failed)?;
+pub fn read_regular(dir: &OwnedFd, name: &str, limit: usize) -> Result<Regular, UnreadableError> {
+    plain_name(name).map_err(UnreadableError::Failed)?;
 
     // Looked at before it is opened: opening a device or a FIFO can block
     // or do things to it. The look after the open is the one that counts.
     let seen =
-        rustix::fs::statat(dir, name, AtFlags::SYMLINK_NOFOLLOW).map_err(Unreadable::from)?;
+        rustix::fs::statat(dir, name, AtFlags::SYMLINK_NOFOLLOW).map_err(UnreadableError::from)?;
 
     refuse_other_kinds(FileType::from_raw_mode(seen.st_mode))?;
 
     let fd = rustix::fs::openat(dir, name, READ_FLAGS.union(OFlags::NONBLOCK), Mode::empty())
-        .map_err(Unreadable::from)?;
+        .map_err(UnreadableError::from)?;
 
-    let stat = rustix::fs::fstat(&fd).map_err(Unreadable::from)?;
+    let stat = rustix::fs::fstat(&fd).map_err(UnreadableError::from)?;
 
     refuse_other_kinds(FileType::from_raw_mode(stat.st_mode))?;
 
     let content = toolbox_fs::read_capped_secret(File::from(fd), limit)
-        .map_err(Unreadable::Failed)?
-        .ok_or(Unreadable::TooLarge)?;
+        .map_err(UnreadableError::Failed)?
+        .ok_or(UnreadableError::TooLarge)?;
 
     Ok(Regular {
         content,
@@ -372,15 +372,15 @@ pub fn regular_files(dir: &OwnedFd) -> io::Result<Vec<String>> {
     Ok(names)
 }
 
-const fn refuse_other_kinds(kind: FileType) -> Result<(), Unreadable> {
+const fn refuse_other_kinds(kind: FileType) -> Result<(), UnreadableError> {
     match kind {
         FileType::RegularFile => Ok(()),
-        FileType::Symlink => Err(Unreadable::Link),
+        FileType::Symlink => Err(UnreadableError::Link),
         FileType::Directory
         | FileType::Fifo
         | FileType::Socket
         | FileType::CharacterDevice
         | FileType::BlockDevice
-        | FileType::Unknown => Err(Unreadable::NotRegular),
+        | FileType::Unknown => Err(UnreadableError::NotRegular),
     }
 }

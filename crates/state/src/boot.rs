@@ -46,17 +46,24 @@ pub struct KernelCmdline {
     /// quoted value: the page leaves the line alone then.
     pub parameters: Option<KernelParameters>,
     pub line: String,
-    /// Read from `/proc/cmdline`, because `/etc/kernel/cmdline` is missing
-    /// and kernel-install takes the running one then.
-    pub running: bool,
+    pub source: CmdlineSource,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CmdlineSource {
+    /// `/etc/kernel/cmdline`.
+    KernelFile,
+    /// `/proc/cmdline`, because `/etc/kernel/cmdline` is missing and
+    /// kernel-install takes the running one then.
+    Running,
 }
 
 impl KernelCmdline {
-    pub fn read(text: &str, running: bool) -> Self {
+    pub fn read(text: &str, source: CmdlineSource) -> Self {
         Self {
             parameters: KernelParameters::parse(text),
             line: text.trim().to_owned(),
-            running,
+            source,
         }
     }
 }

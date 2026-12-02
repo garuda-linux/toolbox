@@ -10,13 +10,13 @@ mod tests;
 pub mod view;
 
 use toolbox_catalog::{Check, ToggleCatalog, ToggleEntry, ToggleSection};
-use toolbox_plan::{EntryId, PackageName};
+use toolbox_plan::{EntryId, PackageName, Toggle};
 
 use super::Refused;
 use super::search::ranked::Rank;
 use super::search::{Needle, folded};
 use super::toggles::{self, is_offered};
-use crate::{ChangeSet, Snapshot, Toggle};
+use crate::{ChangeSet, Snapshot};
 
 /// Endings of package builds and of Garuda's meta packages, whose icon
 /// carries the plain name.

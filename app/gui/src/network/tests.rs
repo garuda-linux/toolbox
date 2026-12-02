@@ -16,7 +16,7 @@ use toolbox_system::{
 
 use super::{Address, Network, NetworkSetup, Read};
 use crate::page::PageId;
-use crate::page_service::PageService as _;
+use crate::page_service::{PageService as _, PlanEnd};
 use crate::testing::until;
 
 #[derive(Default)]
@@ -34,7 +34,7 @@ impl NetworkSource for Machine {
         self.routes.fetch_add(1, Ordering::SeqCst);
         Ok(DefaultRoute {
             gateway: Some("192.168.1.1".parse().unwrap()),
-            interface: Some("wlan0".to_owned()),
+            interface: Some(toolbox_text::plain("wlan0")),
         })
     }
 
@@ -120,7 +120,7 @@ fn settle(network: &mut Network, done: impl Fn(&Network) -> bool) {
 fn nothing_is_read_before_the_page_opens() {
     let (_runtime, machine, mut network) = start(true);
 
-    network.plan_finished(true);
+    network.plan_finished(PlanEnd::Succeeded);
 
     // A wrong read would run on a runtime thread, so it gets the time to
     // land before the count.

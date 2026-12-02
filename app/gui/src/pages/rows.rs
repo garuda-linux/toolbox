@@ -33,7 +33,7 @@ pub const PICTURE_RADIUS: u8 = 6;
 #[derive(Clone, Debug, PartialEq)]
 pub struct Look {
     language: LanguageIdentifier,
-    tokens: Tokens,
+    tokens: std::sync::Arc<Tokens>,
     body: egui::FontId,
 }
 

@@ -8,7 +8,7 @@ use std::fmt;
 pub const MAX_SCHEME_ID_BYTES: usize = 48;
 
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
-pub enum InvalidSchemeId {
+pub enum InvalidSchemeIdError {
     #[error("the scheme id is empty")]
     Empty,
     #[error("the scheme id is longer than {max} bytes")]
@@ -22,22 +22,22 @@ pub enum InvalidSchemeId {
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct SchemeId(String);
 
-validated_string!(SchemeId, InvalidSchemeId);
+validated_string!(SchemeId, InvalidSchemeIdError);
 
 impl SchemeId {
     /// # Errors
     ///
-    /// [`InvalidSchemeId`] for an empty or overlong text, or one that is
+    /// [`InvalidSchemeIdError`] for an empty or overlong text, or one that is
     /// not lowercase words joined by single dashes.
-    pub fn new(value: impl Into<String>) -> Result<Self, InvalidSchemeId> {
+    pub fn new(value: impl Into<String>) -> Result<Self, InvalidSchemeIdError> {
         let value = value.into();
 
         if value.is_empty() {
-            return Err(InvalidSchemeId::Empty);
+            return Err(InvalidSchemeIdError::Empty);
         }
 
         if value.len() > MAX_SCHEME_ID_BYTES {
-            return Err(InvalidSchemeId::TooLong {
+            return Err(InvalidSchemeIdError::TooLong {
                 max: MAX_SCHEME_ID_BYTES,
             });
         }
@@ -50,7 +50,7 @@ impl SchemeId {
         });
 
         if !words {
-            return Err(InvalidSchemeId::NotWords);
+            return Err(InvalidSchemeIdError::NotWords);
         }
 
         Ok(Self(value))
@@ -59,18 +59,18 @@ impl SchemeId {
 
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 #[error("{0:?} is no colour of the form #rrggbb")]
-pub struct InvalidRgb(pub String);
+pub struct InvalidRgbError(pub String);
 
 /// An opaque sRGB colour as a scheme lists it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct Rgb([u8; 3]);
 
 impl core::str::FromStr for Rgb {
-    type Err = InvalidRgb;
+    type Err = InvalidRgbError;
 
     /// `#` and six hex digits.
     fn from_str(text: &str) -> Result<Self, Self::Err> {
-        let invalid = || InvalidRgb(text.to_owned());
+        let invalid = || InvalidRgbError(text.to_owned());
         let digits = text.strip_prefix('#').ok_or_else(invalid)?;
 
         if digits.len() != 6 || !digits.chars().all(|digit| digit.is_ascii_hexdigit()) {

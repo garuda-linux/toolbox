@@ -1,6 +1,7 @@
 use egui_kittest::kittest::Queryable as _;
 use toolbox_core::features::console::StepKind;
 use toolbox_plan::StepId;
+use toolbox_plan::protocol::Mode;
 
 use super::super::list::steps;
 use crate::console::{StepRow, StepState};
@@ -25,7 +26,7 @@ fn the_step_list_in_the_sheet_scrolls_over_a_scrolling_page() {
             }
         });
         _ = super::super::sheet::show(ui.ctx(), place, "Resize", egui::Frame::new(), |ui| {
-            steps(ui, &rows, false);
+            steps(ui, &rows, Mode::Run);
         });
     });
 
@@ -60,7 +61,7 @@ fn the_running_step_scrolls_into_view() {
             .collect();
 
         let mut harness = toolbox_gui_kit::testing::harness(600.0, 400.0)
-            .build_ui(move |ui| steps(ui, &rows, false));
+            .build_ui(move |ui| steps(ui, &rows, Mode::Run));
 
         harness.run();
         harness

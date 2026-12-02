@@ -3,7 +3,7 @@ mod refusals;
 
 use proptest::prelude::*;
 
-use super::{InvalidName, NameKind, Reason};
+use super::{InvalidNameError, NameKind, Reason};
 use crate::{
     Charset, DkmsModuleName, DkmsVersion, GroupName, KernelModule, KernelRelease, LocaleName,
     PackageName, UnitName, UserName,
@@ -28,7 +28,7 @@ fn package_name_accepts_repository_names() {
 fn package_name_rejects_option_like_and_hidden_names() {
     assert_eq!(
         PackageName::new("--overwrite").unwrap_err(),
-        InvalidName::new(NameKind::Package, "--overwrite", Reason::InvalidStart('-'))
+        InvalidNameError::new(NameKind::Package, "--overwrite", Reason::InvalidStart('-'))
     );
     assert_eq!(
         PackageName::new(".hidden").unwrap_err().reason(),

@@ -2,14 +2,14 @@ use std::collections::BTreeSet;
 
 use toolbox_core::domains::{AurPackages, AurWish, InstalledPackages};
 use toolbox_core::features::packages::aur::{AurNames, toggle};
-use toolbox_core::{ChangeSet, Snapshot, Toggle};
-use toolbox_plan::PackageName;
+use toolbox_core::{ChangeSet, Snapshot};
+use toolbox_plan::{PackageName, Toggle};
 use toolbox_state::aur::AurRoute;
 use toolbox_state::packages::PackageGraph;
 use toolbox_state::testing::aur::order::{AUR_SYNC_VOTE_STDOUT, MISSING_STDOUT, OCTOPI_GIT_STDOUT};
 use toolbox_system::testing::aur_orders::FakeAurOrders;
 
-use super::OrderReads;
+use super::{Ask, OrderReads};
 use crate::aur_orders::{NoOrder, Orders, read_orders};
 
 fn package(name: &str) -> PackageName {
@@ -53,11 +53,11 @@ fn a_queued_build_starts_one_read_that_names_it() {
     let mut reads = OrderReads::default();
 
     assert_eq!(
-        reads.ask(&changes, false),
+        reads.ask(&changes, Ask::Waiting),
         Some(vec![package("octopi-git")])
     );
     assert!(reads.running());
-    assert_eq!(reads.ask(&changes, false), None);
+    assert_eq!(reads.ask(&changes, Ask::Waiting), None);
 }
 
 #[test]
@@ -66,7 +66,7 @@ fn the_order_lands_and_the_build_is_built() {
     queue(&mut changes, "octopi-git");
     let snapshot = snapshot();
     let mut reads = OrderReads::default();
-    reads.ask(&changes, false);
+    reads.ask(&changes, Ask::Waiting);
 
     reads.landed(
         &mut changes,
@@ -79,7 +79,7 @@ fn the_order_lands_and_the_build_is_built() {
         wish(&changes, "octopi-git"),
         Some(AurWish::Built(_))
     ));
-    assert_eq!(reads.ask(&changes, false), None);
+    assert_eq!(reads.ask(&changes, Ask::Waiting), None);
 }
 
 #[test]
@@ -88,10 +88,14 @@ fn a_build_queued_during_a_read_is_read_with_the_others_under_one_run() {
     queue(&mut changes, "octopi-git");
     let snapshot = snapshot();
     let mut reads = OrderReads::default();
-    reads.ask(&changes, false);
+    reads.ask(&changes, Ask::Waiting);
 
     queue(&mut changes, "aur-sync-vote");
-    assert_eq!(reads.ask(&changes, false), None, "one read at a time");
+    assert_eq!(
+        reads.ask(&changes, Ask::Waiting),
+        None,
+        "one read at a time"
+    );
 
     reads.landed(
         &mut changes,
@@ -99,7 +103,7 @@ fn a_build_queued_during_a_read_is_read_with_the_others_under_one_run() {
         orders_of(&["octopi-git"], &octopi(), 1),
     );
     assert_eq!(
-        reads.ask(&changes, false),
+        reads.ask(&changes, Ask::Waiting),
         Some(vec![package("aur-sync-vote"), package("octopi-git")]),
         "the second read names every build, so both share its run"
     );
@@ -133,7 +137,7 @@ fn an_unread_order_stays_waiting_and_a_build_the_aur_lacks_leaves_the_queue() {
     queue(&mut changes, "no-such-package-toolbox");
     let snapshot = snapshot();
     let mut reads = OrderReads::default();
-    reads.ask(&changes, false);
+    reads.ask(&changes, Ask::Waiting);
 
     reads.landed(
         &mut changes,
@@ -149,7 +153,7 @@ fn an_unread_order_stays_waiting_and_a_build_the_aur_lacks_leaves_the_queue() {
         reads.missing(),
         [(name, NoOrder::Unread(_))] if *name == package("octopi-git")
     ));
-    assert_eq!(reads.ask(&changes, false), None);
+    assert_eq!(reads.ask(&changes, Ask::Waiting), None);
 
     assert_eq!(wish(&changes, "no-such-package-toolbox"), None);
     assert_eq!(reads.take_dropped(), [package("no-such-package-toolbox")]);
@@ -163,14 +167,17 @@ fn read_again_asks_for_every_build_even_one_already_read() {
     queue(&mut changes, "octopi-git");
     let snapshot = snapshot();
     let mut reads = OrderReads::default();
-    reads.ask(&changes, false);
+    reads.ask(&changes, Ask::Waiting);
     reads.landed(
         &mut changes,
         &snapshot,
         orders_of(&["octopi-git"], &source, 1),
     );
 
-    assert_eq!(reads.ask(&changes, true), Some(vec![package("octopi-git")]));
+    assert_eq!(
+        reads.ask(&changes, Ask::Every),
+        Some(vec![package("octopi-git")])
+    );
 }
 
 #[test]
@@ -179,7 +186,7 @@ fn an_apply_read_names_waiting_and_built_builds() {
     queue(&mut changes, "octopi-git");
     let snapshot = snapshot();
     let mut reads = OrderReads::default();
-    reads.ask(&changes, false);
+    reads.ask(&changes, Ask::Waiting);
     reads.landed(
         &mut changes,
         &snapshot,
@@ -188,7 +195,7 @@ fn an_apply_read_names_waiting_and_built_builds() {
     queue(&mut changes, "aur-sync-vote");
 
     assert_eq!(
-        reads.ask(&changes, true),
+        reads.ask(&changes, Ask::Every),
         Some(vec![package("aur-sync-vote"), package("octopi-git")])
     );
 }
@@ -196,8 +203,8 @@ fn an_apply_read_names_waiting_and_built_builds() {
 #[test]
 fn no_read_starts_without_a_queued_build() {
     let mut reads = OrderReads::default();
-    assert_eq!(reads.ask(&ChangeSet::default(), false), None);
-    assert_eq!(reads.ask(&ChangeSet::default(), true), None);
+    assert_eq!(reads.ask(&ChangeSet::default(), Ask::Waiting), None);
+    assert_eq!(reads.ask(&ChangeSet::default(), Ask::Every), None);
     assert!(!reads.running());
 }
 
@@ -207,7 +214,7 @@ fn a_package_removed_while_its_read_runs_is_not_put_back() {
     queue(&mut changes, "octopi-git");
     let snapshot = snapshot();
     let mut reads = OrderReads::default();
-    reads.ask(&changes, false);
+    reads.ask(&changes, Ask::Waiting);
 
     toggle(&package("octopi-git"), Toggle::Off, &snapshot, &mut changes).unwrap();
     reads.landed(
@@ -225,15 +232,39 @@ fn a_failed_start_frees_the_read_without_orders() {
     let mut changes = ChangeSet::default();
     queue(&mut changes, "octopi-git");
     let mut reads = OrderReads::default();
-    reads.ask(&changes, false);
+    reads.ask(&changes, Ask::Waiting);
 
     reads.failed();
 
     assert!(!reads.running());
     assert_eq!(
-        reads.ask(&changes, false),
+        reads.ask(&changes, Ask::Waiting),
         None,
         "the build is not asked again on its own"
     );
-    assert_eq!(reads.ask(&changes, true), Some(vec![package("octopi-git")]));
+    assert_eq!(
+        reads.ask(&changes, Ask::Every),
+        Some(vec![package("octopi-git")])
+    );
+}
+
+#[test]
+fn a_landed_read_says_whether_it_was_asked_for_every_build() {
+    let mut changes = ChangeSet::default();
+    queue(&mut changes, "octopi-git");
+    let snapshot = snapshot();
+    let mut reads = OrderReads::default();
+
+    reads.ask(&changes, Ask::Every);
+    let landed = reads.landed(
+        &mut changes,
+        &snapshot,
+        orders_of(&["octopi-git"], &octopi(), 1),
+    );
+
+    assert_eq!(landed, Some(Ask::Every));
+
+    reads.ask(&changes, Ask::Every);
+    assert_eq!(reads.failed(), Some(Ask::Every));
+    assert_eq!(reads.failed(), None, "no read runs");
 }

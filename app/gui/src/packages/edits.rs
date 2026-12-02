@@ -9,11 +9,12 @@ mod tests;
 use toolbox_core::features::packages::aur;
 use toolbox_core::features::packages::queue::toggle;
 use toolbox_core::{ChangeSet, Snapshot};
+use toolbox_services::aur_orders::Ask;
 
 use super::{Landed, Packages, PackagesRefusal, UpgradeRead};
 use crate::command::{AppCommand, PackagesCommand};
 use crate::page::PageId;
-use crate::page_service::{Answer, Handled, PageService, answers, dismissed};
+use crate::page_service::{Answer, Handled, PageService, PlanEnd, answers, dismissed};
 use crate::refused::queue_or_keep;
 
 impl Packages {
@@ -71,7 +72,7 @@ impl PageService for Packages {
 
     /// A plan may have installed or removed packages, but changed nothing
     /// of the AUR. Reads again once the page was opened.
-    fn plan_finished(&mut self, _succeeded: bool) -> Vec<AppCommand> {
+    fn plan_finished(&mut self, _end: PlanEnd) -> Vec<AppCommand> {
         if self.opened {
             self.read_local();
         }
@@ -86,7 +87,7 @@ impl PageService for Packages {
         snapshot: &Snapshot,
     ) -> Handled {
         let AppCommand::Packages(command) = command else {
-            return Handled::default();
+            return Handled::Passed;
         };
 
         match command {
@@ -109,7 +110,7 @@ impl PageService for Packages {
                 Handled::taken()
             }
             PackagesCommand::ReadOrders => {
-                self.ask_orders(changes, snapshot, true);
+                self.ask_orders(changes, snapshot, Ask::Every);
                 Handled::taken()
             }
             PackagesCommand::CancelApply => {
@@ -117,7 +118,7 @@ impl PageService for Packages {
                 Handled::taken()
             }
             // Home's status and facts count packages too, which App reads.
-            PackagesCommand::Refresh => Handled::default(),
+            PackagesCommand::Refresh => Handled::Passed,
         }
     }
 }

@@ -2,7 +2,7 @@ use egui::epaint::RectShape;
 use egui::{Color32, CornerRadius, Id, Margin, Rect, Shape, Theme, Ui};
 use egui_kittest::Harness;
 
-use super::super::{ModalWrapper, card, link_tile};
+use super::super::{Modal, card, link_tile};
 use crate::frost::Glass;
 use crate::icons;
 use crate::testing::{harness, rims_in, top_lights};
@@ -106,7 +106,7 @@ fn a_dark_menu_has_the_light() {
 #[test]
 fn a_dark_dialog_has_the_light() {
     let harness = shown(Theme::Dark, |ui| {
-        ModalWrapper::new(Id::unique("lit"), "Remove all changes").show(ui.ctx(), |ui| {
+        Modal::new(Id::unique("lit"), "Remove all changes").show(ui.ctx(), |ui| {
             ui.label("Remove all 3 queued changes?");
         });
 

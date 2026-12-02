@@ -14,7 +14,7 @@ use toolbox_state::bootrepair::{
 };
 
 use crate::command;
-use crate::error::{Failure, ProbeError, Subject};
+use crate::error::{ProbeError, SourceError, Subject};
 
 pub trait RepairSource: Send + Sync {
     /// # Errors
@@ -100,7 +100,7 @@ impl RepairSource for DryRunRepair {
 
 fn parsed(listing: &str) -> Result<Inventory, ProbeError> {
     parse_lsblk(listing).map_err(|error| {
-        ProbeError::Failed(Failure::Invalid {
+        ProbeError::Failed(SourceError::Invalid {
             what: Subject::Disks,
             error: error.into(),
         })

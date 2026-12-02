@@ -13,7 +13,7 @@ use toolbox_plan::{
 };
 use toolbox_state::configs::{ConfigEntryLocation, ConfigEntrySpec, Found, Link};
 
-use super::{ConfigFileSource as _, HelperFetch, ReadProblem, SystemConfigFiles};
+use super::{ConfigFileSource as _, ConfigReadError, HelperFetch, SystemConfigFiles};
 use crate::pkexec::{HelperError, Refusal};
 use crate::test_support::running_as_root;
 
@@ -184,14 +184,14 @@ fn a_readable_root_file_is_read_without_the_helper() {
             &ConfigFilePath::new("/etc/os-release").unwrap(),
             &Arc::default()
         ),
-        Err(ReadProblem::Refused(FetchRefusal::Outside))
+        Err(ConfigReadError::Refused(FetchRefusal::Outside))
     );
     assert_eq!(
         system.source().read(
             &ConfigFilePath::new("/etc/missing.conf").unwrap(),
             &Arc::default()
         ),
-        Err(ReadProblem::Refused(FetchRefusal::Missing))
+        Err(ConfigReadError::Refused(FetchRefusal::Missing))
     );
 }
 
@@ -218,7 +218,7 @@ fn a_file_kept_from_the_user_comes_from_the_helper() {
     system.helper("echo '{\"result\":\"refused\",\"reason\":\"not-text\"}'\n");
     assert_eq!(
         system.source().read(&locked, &Arc::default()),
-        Err(ReadProblem::Refused(FetchRefusal::NotText))
+        Err(ConfigReadError::Refused(FetchRefusal::NotText))
     );
 }
 
@@ -248,7 +248,7 @@ fn a_dismissed_password_or_a_broken_answer_is_no_text() {
         system.helper(&format!("echo '{words}' >&2\nexit {code}\n"));
         assert_eq!(
             system.source().read(&locked, &Arc::default()),
-            Err(ReadProblem::NotRun(refusal)),
+            Err(ConfigReadError::NotRun(refusal)),
             "{words}"
         );
     }
@@ -256,7 +256,7 @@ fn a_dismissed_password_or_a_broken_answer_is_no_text() {
     system.helper("exit 1\n");
     assert!(matches!(
         system.source().read(&locked, &Arc::default()),
-        Err(ReadProblem::Failed(HelperError::Ended {
+        Err(ConfigReadError::Failed(HelperError::Ended {
             code: Some(1_i32),
             words: _
         }))
@@ -275,7 +275,7 @@ fn a_dismissed_password_or_a_broken_answer_is_no_text() {
         assert!(
             matches!(
                 system.source().read(&locked, &Arc::default()),
-                Err(ReadProblem::Failed(HelperError::Unreadable))
+                Err(ConfigReadError::Failed(HelperError::Unreadable))
             ),
             "{answer}"
         );
@@ -378,7 +378,7 @@ fn a_link_is_read_as_the_file_it_leads_to() {
     );
     assert_eq!(
         read("/etc/missing.conf"),
-        Err(ReadProblem::Refused(FetchRefusal::Dangling))
+        Err(ConfigReadError::Refused(FetchRefusal::Dangling))
     );
 }
 

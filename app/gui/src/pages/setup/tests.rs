@@ -6,17 +6,18 @@ use egui::accesskit::Role;
 use egui::{Key, Modifiers};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
+use toolbox_core::ChangeSet;
 use toolbox_core::domains::Packages;
 use toolbox_core::features::console::ending::Ending;
 use toolbox_core::testing::Queue as _;
-use toolbox_core::{ChangeSet, Toggle};
 use toolbox_gui_kit::widgets::ButtonKind;
-use toolbox_plan::PackageName;
+use toolbox_plan::{PackageName, Toggle};
 
 use super::{SetupPage, Stage};
 use crate::catalogs::Catalogs;
 use crate::command::{Command, HomeCommand, UiCommand};
-use crate::pages::Plans;
+use crate::page_service::PlanEnd;
+use crate::pages::{LastPlan, Plans};
 use crate::testing::{PageFixture, PageState, button_kind};
 
 const WELCOME_NOTE: &str = "Nothing is installed until you apply your choices at the end. Apps that are already installed show as on, and turning one off removes it.";
@@ -58,8 +59,10 @@ fn shows(harness: &Shown, label: &str) -> bool {
 fn succeeded() -> Plans {
     Plans {
         finished: 1,
-        last_succeeded: true,
-        ..Plans::default()
+        last: Some(LastPlan {
+            end: PlanEnd::Succeeded,
+            ending: Ending::Applied,
+        }),
     }
 }
 
@@ -175,8 +178,10 @@ fn leads_with_finish_and_no_restart(harness: &Shown) {
 fn a_test_run_does_not_call_the_system_ready() {
     let plans = Plans {
         finished: 1,
-        last_succeeded: true,
-        last_ending: Ending::Tested,
+        last: Some(LastPlan {
+            end: PlanEnd::Succeeded,
+            ending: Ending::Tested,
+        }),
     };
 
     let harness = page(ChangeSet::default(), plans, Stage::Summary);
@@ -194,8 +199,10 @@ fn a_test_run_does_not_call_the_system_ready() {
 fn a_run_with_nothing_to_do_does_not_call_the_system_ready() {
     let plans = Plans {
         finished: 1,
-        last_succeeded: true,
-        last_ending: Ending::Nothing,
+        last: Some(LastPlan {
+            end: PlanEnd::Succeeded,
+            ending: Ending::Nothing,
+        }),
     };
 
     let harness = page(ChangeSet::default(), plans, Stage::Summary);

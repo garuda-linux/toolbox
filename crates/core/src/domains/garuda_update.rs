@@ -5,12 +5,12 @@ mod tests;
 
 use std::borrow::Cow;
 
-use toolbox_plan::{GarudaUpdateFlag, RootAction};
+use toolbox_plan::{GarudaUpdateFlag, RootAction, Toggle};
 pub use toolbox_state::settings::GarudaUpdateConfig;
 
 use super::each;
 use crate::SummaryCode;
-use crate::domain::{Domain, Stage, Staged, Summary, Toggle};
+use crate::domain::{Domain, Stage, Staged, Summary};
 
 #[derive(Debug)]
 pub struct GarudaUpdateFlags;

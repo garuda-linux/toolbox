@@ -20,7 +20,7 @@ use toolbox_plan::{
 };
 
 use crate::source::RawCatalog;
-use crate::{CatalogError, EntryProblem, Problem, SectionId, is_web_url, source};
+use crate::{CatalogError, EntryProblem, RuleError, SectionId, is_web_url, source};
 
 pub const CONFIG_FILES: &str = "config-files.toml";
 
@@ -47,8 +47,15 @@ pub struct ConfigEntry {
     description: Option<String>,
     location: ConfigEntryLocation,
     directory: bool,
-    read_only: bool,
+    access: Access,
     url: Option<String>,
+}
+
+/// Only a root-owned entry is ever [`Access::ReadOnly`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Access {
+    Editable,
+    ReadOnly,
 }
 
 #[derive(Debug, Deserialize)]
@@ -112,14 +119,14 @@ impl ConfigFileCatalog {
                 source::claim_id(&id, &mut seen).map_err(|problem| invalid(&id, problem))?;
 
                 if !paths.insert(entry.path.clone()) {
-                    return Err(invalid(&id, Problem::DuplicatePath(entry.path)));
+                    return Err(invalid(&id, RuleError::DuplicatePath(entry.path)));
                 }
 
                 entries.push(ConfigEntry::new(entry).map_err(|problem| invalid(&id, problem))?);
             }
 
             let id = SectionId::new(section.id.clone())
-                .map_err(|_invalid| invalid(&section.id, Problem::BadId))?;
+                .map_err(|_invalid| invalid(&section.id, RuleError::BadId))?;
 
             sections.push(ConfigSection {
                 id,
@@ -186,17 +193,17 @@ impl ConfigSection {
 }
 
 impl ConfigEntry {
-    fn new(raw: RawEntry) -> Result<Self, Problem> {
+    fn new(raw: RawEntry) -> Result<Self, RuleError> {
         if source::is_blank(&raw.name) {
-            return Err(Problem::EmptyName);
+            return Err(RuleError::EmptyName);
         }
 
         if raw.description.as_deref().is_some_and(source::is_blank) {
-            return Err(Problem::EmptyDescription);
+            return Err(RuleError::EmptyDescription);
         }
 
         if let Some(url) = raw.url.as_ref().filter(|url| !is_web_url(url)) {
-            return Err(Problem::BadUrl(url.clone()));
+            return Err(RuleError::BadUrl(url.clone()));
         }
 
         let location = match raw.path.strip_prefix(HOME_PREFIX) {
@@ -204,10 +211,13 @@ impl ConfigEntry {
             None => ConfigEntryLocation::Root(ConfigFilePath::new(raw.path)?),
         };
 
-        match &location {
-            ConfigEntryLocation::Home(_) if raw.read_only => return Err(Problem::ReadOnlyHome),
-            ConfigEntryLocation::Home(_) => {}
-            ConfigEntryLocation::Root(path) if raw.read_only => check_read_only(path)?,
+        let access = match &location {
+            ConfigEntryLocation::Home(_) if raw.read_only => return Err(RuleError::ReadOnlyHome),
+            ConfigEntryLocation::Home(_) => Access::Editable,
+            ConfigEntryLocation::Root(path) if raw.read_only => {
+                check_read_only(path)?;
+                Access::ReadOnly
+            }
             ConfigEntryLocation::Root(path) => {
                 let table: &[&str] = if raw.directory {
                     &WRITABLE_CONFIG_FOLDERS
@@ -216,18 +226,20 @@ impl ConfigEntry {
                 };
 
                 if !table.contains(&path.as_str()) {
-                    return Err(Problem::NotWritable(path.to_string()));
+                    return Err(RuleError::NotWritable(path.to_string()));
                 }
+
+                Access::Editable
             }
-        }
+        };
 
         Ok(Self {
-            id: EntryId::new(raw.id).map_err(|_invalid| Problem::BadId)?,
+            id: EntryId::new(raw.id).map_err(|_invalid| RuleError::BadId)?,
             name: raw.name,
             description: raw.description,
             location,
             directory: raw.directory,
-            read_only: raw.read_only,
+            access,
             url: raw.url,
         })
     }
@@ -258,7 +270,7 @@ impl ConfigEntry {
     /// Whether the page shows the entry without an edit: it hands out root
     /// or the accounts, so the helper's write table leaves it out.
     pub const fn is_read_only(&self) -> bool {
-        self.read_only
+        matches!(self.access, Access::ReadOnly)
     }
 
     /// The page about the file, an `https` link.
@@ -269,11 +281,11 @@ impl ConfigEntry {
 
 /// A read-only entry is neither a line of the write table nor a file in
 /// one of its folders, or the helper would write what the page only shows.
-fn check_read_only(path: &ConfigFilePath) -> Result<(), Problem> {
+fn check_read_only(path: &ConfigFilePath) -> Result<(), RuleError> {
     let text = path.as_str();
 
     if path.is_writable() || WRITABLE_CONFIG_FOLDERS.contains(&text) {
-        return Err(Problem::ReadOnlyWritable(text.to_owned()));
+        return Err(RuleError::ReadOnlyWritable(text.to_owned()));
     }
 
     Ok(())

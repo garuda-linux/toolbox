@@ -28,7 +28,7 @@ use toolbox_state::network::{
     rfkill_arguments, usb_devices,
 };
 
-use crate::error::{Failure, ProbeError, Subject, from_io};
+use crate::error::{ProbeError, SourceError, Subject, from_io};
 use crate::{command, files};
 
 const IP: &str = "/usr/bin/ip";
@@ -192,7 +192,7 @@ impl NetworkSource for SystemNetwork {
 /// The first route, as `ip route` prints the preferred one first.
 fn parse_default_route(json: &str) -> Result<DefaultRoute, ProbeError> {
     let routes: Vec<Route> = serde_json::from_str(json.trim()).map_err(|error| {
-        ProbeError::Failed(Failure::Json {
+        ProbeError::Failed(SourceError::Json {
             what: Subject::RouteList,
             error: std::sync::Arc::new(error),
         })
@@ -205,7 +205,10 @@ fn parse_default_route(json: &str) -> Result<DefaultRoute, ProbeError> {
             gateway: route
                 .gateway
                 .and_then(|gateway| gateway.parse::<IpAddr>().ok()),
-            interface: route.dev.filter(|name| is_interface_name(name)),
+            interface: route
+                .dev
+                .filter(|name| is_interface_name(name))
+                .map(|name| toolbox_text::plain(&name)),
         }))
 }
 

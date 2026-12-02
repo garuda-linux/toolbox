@@ -10,8 +10,8 @@ use tokio::runtime::Runtime;
 use toolbox_catalog::SkelCatalog;
 use toolbox_gui::catalogs::Catalogs;
 use toolbox_gui::maintenance::{MaintenanceSetup, SampleMirrors};
-use toolbox_gui::programs::Programs;
 use toolbox_gui::{App, Setup, reader};
+use toolbox_services::programs::Programs;
 
 use crate::common::{TALL, open_tab, palette, window};
 use crate::look::look_for;

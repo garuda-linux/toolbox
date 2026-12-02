@@ -350,27 +350,27 @@ const fn user_name_id(reason: ReasonCode) -> &'static str {
     }
 }
 
-const fn full_name_id(rule: toolbox_plan::InvalidFullName) -> &'static str {
-    use toolbox_plan::InvalidFullName;
+const fn full_name_id(rule: toolbox_plan::InvalidFullNameError) -> &'static str {
+    use toolbox_plan::InvalidFullNameError;
 
     match rule {
-        InvalidFullName::TooLong { max: _ } => "users-full-name-too-long",
-        InvalidFullName::InvalidCharacter(_) => "users-full-name-invalid-character",
-        InvalidFullName::LeadingDash => "users-full-name-leading-dash",
-        InvalidFullName::OuterBlank => "users-full-name-outer-blank",
+        InvalidFullNameError::TooLong { max: _ } => "users-full-name-too-long",
+        InvalidFullNameError::InvalidCharacter(_) => "users-full-name-invalid-character",
+        InvalidFullNameError::LeadingDash => "users-full-name-leading-dash",
+        InvalidFullNameError::OuterBlank => "users-full-name-outer-blank",
     }
 }
 
-const fn home_id(rule: toolbox_plan::InvalidHomeDirectory) -> &'static str {
-    use toolbox_plan::InvalidHomeDirectory;
+const fn home_id(rule: toolbox_plan::InvalidHomeDirectoryError) -> &'static str {
+    use toolbox_plan::InvalidHomeDirectoryError;
 
     match rule {
-        InvalidHomeDirectory::Empty => "users-home-empty",
-        InvalidHomeDirectory::TooLong { max: _ } => "users-home-too-long",
-        InvalidHomeDirectory::NotAbsolute => "users-home-not-absolute",
-        InvalidHomeDirectory::InvalidCharacter(_) => "users-home-invalid-character",
-        InvalidHomeDirectory::InvalidComponent => "users-home-invalid-component",
-        InvalidHomeDirectory::OuterBlank => "users-home-outer-blank",
-        InvalidHomeDirectory::OutsideRoots => "users-home-outside-roots",
+        InvalidHomeDirectoryError::Empty => "users-home-empty",
+        InvalidHomeDirectoryError::TooLong { max: _ } => "users-home-too-long",
+        InvalidHomeDirectoryError::NotAbsolute => "users-home-not-absolute",
+        InvalidHomeDirectoryError::InvalidCharacter(_) => "users-home-invalid-character",
+        InvalidHomeDirectoryError::InvalidComponent => "users-home-invalid-component",
+        InvalidHomeDirectoryError::OuterBlank => "users-home-outer-blank",
+        InvalidHomeDirectoryError::OutsideRoots => "users-home-outside-roots",
     }
 }

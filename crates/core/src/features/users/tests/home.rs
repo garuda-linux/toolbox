@@ -2,7 +2,8 @@ use std::collections::BTreeSet;
 
 use toolbox_plan::procedure::Invocation;
 use toolbox_plan::{
-    FullName, HomeChange, HomeDirectory, HomeFolder, NewHome, PlannedAction, UserId,
+    AccountKind, FullName, HomeChange, HomeDirectory, HomeFiles, HomeFolder, NewHome,
+    PlannedAction, UserId,
 };
 
 use super::super::home::{Placement, check_uid, place, set_home};
@@ -22,10 +23,10 @@ fn uid(value: u32) -> UserId {
     UserId::new(value).unwrap()
 }
 
-fn change(path: &str, move_files: bool) -> HomeChange {
+fn change(path: &str, files: HomeFiles) -> HomeChange {
     HomeChange {
         home: home(path),
-        move_files,
+        files,
     }
 }
 
@@ -61,7 +62,7 @@ fn a_new_user_takes_the_defaults_unless_the_dialog_says_otherwise() {
             Placement {
                 home: NewHome::At(home("/srv/hopper")),
                 uid: Some(uid(1500)),
-                system: false,
+                kind: AccountKind::Person,
             },
             &snapshot
         )
@@ -76,7 +77,7 @@ fn a_new_user_takes_the_defaults_unless_the_dialog_says_otherwise() {
             Placement {
                 home: NewHome::Absent,
                 uid: Some(uid(450)),
-                system: true,
+                kind: AccountKind::Service,
             },
             &snapshot
         )
@@ -89,24 +90,32 @@ fn a_new_user_takes_the_defaults_unless_the_dialog_says_otherwise() {
 fn a_user_id_must_be_free_and_fit_the_kind_of_account() {
     let snapshot = snapshot();
 
-    for (asked, system, answer) in [
-        (None, false, Ok(())),
-        (None, true, Ok(())),
-        (Some(uid(1500)), false, Ok(())),
-        (Some(uid(450)), true, Ok(())),
-        (Some(uid(1000)), false, Err(Refusal::UidInUse)),
-        (Some(uid(1001)), false, Err(Refusal::UidInUse)),
-        (Some(uid(33)), true, Err(Refusal::UidInUse)),
-        (Some(uid(450)), false, Err(Refusal::UidOutOfRange)),
-        (Some(uid(1500)), true, Err(Refusal::UidOutOfRange)),
+    for (asked, kind, answer) in [
+        (None, AccountKind::Person, Ok(())),
+        (None, AccountKind::Service, Ok(())),
+        (Some(uid(1500)), AccountKind::Person, Ok(())),
+        (Some(uid(450)), AccountKind::Service, Ok(())),
+        (Some(uid(1000)), AccountKind::Person, Err(Refusal::UidInUse)),
+        (Some(uid(1001)), AccountKind::Person, Err(Refusal::UidInUse)),
+        (Some(uid(33)), AccountKind::Service, Err(Refusal::UidInUse)),
+        (
+            Some(uid(450)),
+            AccountKind::Person,
+            Err(Refusal::UidOutOfRange),
+        ),
+        (
+            Some(uid(1500)),
+            AccountKind::Service,
+            Err(Refusal::UidOutOfRange),
+        ),
     ] {
-        assert_eq!(check_uid(asked, system, &snapshot), answer, "{asked:?}");
+        assert_eq!(check_uid(asked, kind, &snapshot), answer, "{asked:?}");
         assert_eq!(
             placed_grace(
                 Placement {
                     home: NewHome::Standard,
                     uid: asked,
-                    system,
+                    kind,
                 },
                 &snapshot
             )
@@ -117,7 +126,7 @@ fn a_user_id_must_be_free_and_fit_the_kind_of_account() {
     }
 
     assert_eq!(
-        check_uid(Some(uid(1500)), false, &Snapshot::default()),
+        check_uid(Some(uid(1500)), AccountKind::Person, &Snapshot::default()),
         Err(Refusal::Unavailable)
     );
 }
@@ -140,7 +149,7 @@ fn nobody_gets_the_home_of_another_account() {
     assert_eq!(
         set_home(
             &user_name("grace"),
-            change("/home/ada", true),
+            change("/home/ada", HomeFiles::Move),
             &mut changes,
             &snapshot
         ),
@@ -156,19 +165,25 @@ fn a_new_home_queues_with_its_choice_and_the_old_path_takes_it_back() {
     let mut changes = ChangeSet::default();
     let grace = user_name("grace");
 
-    set_home(&grace, change("/srv/grace", true), &mut changes, &snapshot).unwrap();
+    set_home(
+        &grace,
+        change("/srv/grace", HomeFiles::Move),
+        &mut changes,
+        &snapshot,
+    )
+    .unwrap();
 
     assert_eq!(queued(&changes), ["home-folders grace"]);
     assert_eq!(
         changes.wish::<HomeFolders>(&grace),
-        Some(&change("/srv/grace", true))
+        Some(&change("/srv/grace", HomeFiles::Move))
     );
 
     let rows = user_rows(accounts, &snapshot, &changes, true);
 
     assert_eq!(
         rows.first().unwrap().queued.home,
-        Some(change("/srv/grace", true))
+        Some(change("/srv/grace", HomeFiles::Move))
     );
     assert!(!rows.first().unwrap().queued.is_empty());
 
@@ -185,13 +200,25 @@ fn a_new_home_queues_with_its_choice_and_the_old_path_takes_it_back() {
 
     assert_eq!(shown, ["usermod -d /srv/grace -m -- grace"]);
 
-    set_home(&grace, change("/srv/grace", false), &mut changes, &snapshot).unwrap();
+    set_home(
+        &grace,
+        change("/srv/grace", HomeFiles::Leave),
+        &mut changes,
+        &snapshot,
+    )
+    .unwrap();
     assert_eq!(
         changes.wish::<HomeFolders>(&grace),
-        Some(&change("/srv/grace", false))
+        Some(&change("/srv/grace", HomeFiles::Leave))
     );
 
-    set_home(&grace, change("/home/grace", true), &mut changes, &snapshot).unwrap();
+    set_home(
+        &grace,
+        change("/home/grace", HomeFiles::Move),
+        &mut changes,
+        &snapshot,
+    )
+    .unwrap();
     assert!(changes.is_empty());
 }
 
@@ -211,7 +238,7 @@ fn the_home_of_root_of_the_own_account_and_of_a_stranger_stays() {
         assert_eq!(
             set_home(
                 &user_name(user),
-                change("/srv/elsewhere", true),
+                change("/srv/elsewhere", HomeFiles::Move),
                 &mut changes,
                 &snapshot
             ),
@@ -223,7 +250,7 @@ fn the_home_of_root_of_the_own_account_and_of_a_stranger_stays() {
     assert_eq!(
         set_home(
             &user_name("grace"),
-            change("/srv/grace", true),
+            change("/srv/grace", HomeFiles::Move),
             &mut changes,
             &Snapshot::default()
         ),
@@ -238,7 +265,13 @@ fn a_removed_user_takes_its_queued_home_change_along() {
     let mut changes = ChangeSet::default();
     let grace = user_name("grace");
 
-    set_home(&grace, change("/srv/grace", true), &mut changes, &snapshot).unwrap();
+    set_home(
+        &grace,
+        change("/srv/grace", HomeFiles::Move),
+        &mut changes,
+        &snapshot,
+    )
+    .unwrap();
     remove_user(&grace, HomeFolder::Keep, &mut changes, &snapshot).unwrap();
 
     assert_eq!(queued(&changes), ["removed-users grace"]);

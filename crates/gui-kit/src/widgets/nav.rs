@@ -36,11 +36,17 @@ const FADED: f32 = 0.25;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct NavLook {
-    /// The labels show. Collapsed, the icon alone does, and the label
-    /// names it and is its hover text.
-    pub expanded: bool,
+    pub width: NavWidth,
     /// One of the sidebar's row heights in the tokens.
     pub height: f32,
+}
+
+/// Expanded, the labels show. Collapsed, the icon alone does, and the label
+/// names it and is its hover text.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NavWidth {
+    Expanded,
+    Collapsed,
 }
 
 /// How a sidebar packs its groups: the normal one, or the compact one of a
@@ -125,7 +131,8 @@ impl EdgeFade {
 }
 
 pub fn nav_row(ui: &mut Ui, icon: Icon, label: &str, selected: bool, look: NavLook) -> Response {
-    let NavLook { expanded, height } = look;
+    let expanded = look.width == NavWidth::Expanded;
+    let height = look.height;
     let tokens = tokens::current(ui.ctx());
 
     // Collapsed, every entry keeps the full square, so the icons stay

@@ -4,12 +4,13 @@ use core::sync::atomic::{AtomicUsize, Ordering};
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
-use toolbox_aur::{Answer, AurError, AurSource, Cache, Clock, RequestError, Transport, Validators};
+use toolbox_aur::{Answer, AurError, AurSource, Cache, Transport};
 use toolbox_cli::args::{Confirm, PackageInstall};
 use toolbox_core::domains::{AurPackages, InstalledPackages};
 use toolbox_core::features::maintenance::Program;
 use toolbox_core::features::packages::aur::{AurIndex, AurPackage};
 use toolbox_core::{ChangeSet, Snapshot};
+use toolbox_https::{ClientError, Clock, RequestError, Validators};
 use toolbox_plan::sdboot::SdBootMenu;
 use toolbox_plan::{FetchRefusal, MergeCopy, PackageName, UnitScope};
 use toolbox_services::catalogs::Catalogs;
@@ -17,7 +18,7 @@ use toolbox_state::aur::{AurRoute, RouteKind};
 use toolbox_state::kernels::DkmsEntry;
 use toolbox_state::services::UnitInfo;
 use toolbox_system::systemd::UnitList;
-use toolbox_system::{MergePair, ProbeError, ReadProblem};
+use toolbox_system::{ConfigReadError, MergePair, ProbeError};
 
 use super::{Sources, SystemReads, build};
 use crate::change::Refused;
@@ -47,17 +48,17 @@ struct Offline {
 impl Transport for Offline {
     fn get(&self, _url: &str, _validators: &Validators) -> Result<Answer, RequestError> {
         self.requests.fetch_add(1, Ordering::SeqCst);
-        Err(RequestError::NoAnswer(Arc::new(
-            toolbox_aur::ClientError::Io(std::io::Error::other("offline")),
-        )))
+        Err(RequestError::NoAnswer(Arc::new(ClientError::Io(
+            std::io::Error::other("offline"),
+        ))))
     }
 }
 
 struct Fixed;
 
 impl Clock for Fixed {
-    fn now(&self) -> i64 {
-        1_736_467_200
+    fn now(&self) -> jiff::Timestamp {
+        jiff::Timestamp::constant(1_736_467_200, 0)
     }
 }
 
@@ -93,7 +94,7 @@ impl SystemReads for FakeSystem {
             .cloned()
             .unwrap_or_else(|| MergePair {
                 copy: copy.clone(),
-                copied: Err(ReadProblem::Refused(FetchRefusal::Missing)),
+                copied: Err(ConfigReadError::Refused(FetchRefusal::Missing)),
                 current: Ok(None),
             })
     }

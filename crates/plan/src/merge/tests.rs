@@ -1,6 +1,6 @@
 use super::{
-    CopyKind, InvalidMergeCopy, MergeChoice, MergeCopy, MergeResolve, Resolution, backup_files,
-    lists_backup,
+    CopyKind, InvalidMergeCopyError, MergeChoice, MergeCopy, MergeResolve, Resolution,
+    backup_files, lists_backup,
 };
 use crate::procedure::Program;
 use crate::testing::merge::{PACMAN_FILES, SUDO_FILES};
@@ -49,7 +49,7 @@ fn a_path_that_is_no_copy_is_refused() {
         "/etc/pacman.conf.bak",
     ] {
         assert!(
-            matches!(MergeCopy::new(path), Err(InvalidMergeCopy::NoCopy(_))),
+            matches!(MergeCopy::new(path), Err(InvalidMergeCopyError::NoCopy(_))),
             "{path}"
         );
     }
@@ -64,7 +64,7 @@ fn a_copy_of_a_withheld_file_or_outside_the_config_folders_is_refused() {
         "/etc/.pacnew",
     ] {
         assert!(
-            matches!(MergeCopy::new(path), Err(InvalidMergeCopy::Path(_))),
+            matches!(MergeCopy::new(path), Err(InvalidMergeCopyError::Path(_))),
             "{path}"
         );
     }
@@ -279,6 +279,6 @@ fn a_copy_parses_from_str_by_the_same_rules() {
     );
     assert!(matches!(
         "/etc/pacman.conf".parse::<MergeCopy>(),
-        Err(InvalidMergeCopy::NoCopy(_))
+        Err(InvalidMergeCopyError::NoCopy(_))
     ));
 }

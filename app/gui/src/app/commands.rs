@@ -54,7 +54,7 @@ impl App {
                 self.changes_ui.keyed |= command == UiCommand::ReviewChanges;
             }
             Command::App(AppCommand::Setting(setting)) => self.run_setting(ctx, setting),
-            Command::App(AppCommand::Activated(arrival)) => self.arrive(ctx, &arrival),
+            Command::App(AppCommand::Activated(arrival)) => self.arrive(ctx, arrival),
             Command::App(command) => self.run_app(ctx, command),
         }
     }
@@ -133,12 +133,12 @@ impl App {
             AppCommand::RemoveChange { domain, key } => {
                 self.queue.remove(domain, &key);
             }
-            AppCommand::CancelPlan => self.to_service(ApplyCommand::Cancel),
+            AppCommand::CancelPlan => self.send_apply(ApplyCommand::Cancel),
             AppCommand::ConsoleInput(bytes) => {
-                self.to_service(ApplyCommand::Input(bytes));
+                self.send_apply(ApplyCommand::Input(bytes));
             }
             AppCommand::ConsoleResize(size) => {
-                self.to_service(ApplyCommand::Resize(size));
+                self.send_apply(ApplyCommand::Resize(size));
             }
             AppCommand::ReadSystem => self.read_system(),
             // A page service takes these, see `hand_to_services`.
@@ -215,7 +215,7 @@ impl App {
         }
 
         let id = self.console.plan_sent(&plan);
-        self.to_service(ApplyCommand::Run { id, plan });
+        self.send_apply(ApplyCommand::Run { id, plan });
         Some(id)
     }
 
@@ -225,7 +225,7 @@ impl App {
         self.changes_ui.open = false;
     }
 
-    pub(super) fn to_service(&self, command: ApplyCommand) {
+    pub(super) fn send_apply(&self, command: ApplyCommand) {
         if let Some(apply) = &self.apply {
             apply.send(command);
         }

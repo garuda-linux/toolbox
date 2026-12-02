@@ -1,7 +1,9 @@
 //! Where accounts live: the home folder and user id a new account asks
 //! for, and a new home folder for an existing one.
 
-use toolbox_plan::{HomeChange, HomeDirectory, NewHome, NewUser, NewUserParts, UserId, UserName};
+use toolbox_plan::{
+    AccountKind, HomeChange, HomeDirectory, NewHome, NewUser, NewUserParts, UserId, UserName,
+};
 
 use super::guards::{in_user_range, is_current};
 use super::{Refusal, accounts, editable};
@@ -13,7 +15,7 @@ use crate::{ChangeSet, Snapshot};
 pub struct Placement {
     pub home: NewHome,
     pub uid: Option<UserId>,
-    pub system: bool,
+    pub kind: AccountKind,
 }
 
 /// `user` with `placement`, checked against the system.
@@ -25,7 +27,7 @@ pub struct Placement {
 /// [`Refusal::HomeTaken`] for the home folder of another account.
 pub fn place(user: NewUser, placement: Placement, snapshot: &Snapshot) -> Result<NewUser, Refusal> {
     let accounts = accounts(snapshot)?;
-    check_uid(placement.uid, placement.system, snapshot)?;
+    check_uid(placement.uid, placement.kind, snapshot)?;
 
     if let NewHome::At(home) = &placement.home
         && is_taken(home, None, accounts)
@@ -36,7 +38,7 @@ pub fn place(user: NewUser, placement: Placement, snapshot: &Snapshot) -> Result
     NewUser::new(NewUserParts {
         home: placement.home,
         uid: placement.uid,
-        system: placement.system,
+        kind: placement.kind,
         ..user.into_parts()
     })
     .map_err(|_out_of_range| Refusal::UidOutOfRange)
@@ -48,13 +50,17 @@ pub fn place(user: NewUser, placement: Placement, snapshot: &Snapshot) -> Result
 ///
 /// [`Refusal::UidOutOfRange`], [`Refusal::UidInUse`] or
 /// [`Refusal::Unavailable`].
-pub fn check_uid(uid: Option<UserId>, system: bool, snapshot: &Snapshot) -> Result<(), Refusal> {
+pub fn check_uid(
+    uid: Option<UserId>,
+    kind: AccountKind,
+    snapshot: &Snapshot,
+) -> Result<(), Refusal> {
     let accounts = accounts(snapshot)?;
     let Some(uid) = uid else {
         return Ok(());
     };
 
-    if uid.is_system() != system {
+    if uid.is_system() != (kind == AccountKind::Service) {
         return Err(Refusal::UidOutOfRange);
     }
 

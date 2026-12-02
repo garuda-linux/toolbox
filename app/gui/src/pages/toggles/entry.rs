@@ -3,7 +3,6 @@ use std::sync::Arc;
 
 use egui::{Label, Rect, Ui};
 use toolbox_catalog::{Check, ToggleEntry};
-use toolbox_core::Toggle;
 use toolbox_core::features::protection_text_id;
 use toolbox_core::features::search::Needle;
 use toolbox_core::features::toggles::shown::{Control, Entry};
@@ -13,6 +12,7 @@ use toolbox_gui_kit::widgets::{
     RowState, Tone, Wrap, dim_picture, paint_icon, paint_letter_tile, queued_tag, row_height,
     row_menu, split_row_in, status_dot, text_block_height,
 };
+use toolbox_plan::Toggle;
 
 use super::catalog_text;
 use super::control::{self, Setting};
@@ -37,7 +37,10 @@ pub struct Place {
 /// A row's height before it was laid out: the title and one line of
 /// description. A description of two lines grows it.
 pub fn estimate(ui: &Ui) -> f32 {
-    row_height(ui, text_block_height(ui, 1).max(picture_height(ui, true)))
+    row_height(
+        ui,
+        text_block_height(ui, 1).max(picture_height(ui, Wrap::Wrapped)),
+    )
 }
 
 pub fn show(
@@ -61,7 +64,7 @@ pub fn show(
         width,
         |ui| {
             ui.horizontal_top(|ui| {
-                let at = picture_slot(ui, true);
+                let at = picture_slot(ui, Wrap::Wrapped);
                 ui.vertical(|ui| text(ui, row, setting));
 
                 dim_picture(ui, at, !row.changeable, |ui| {

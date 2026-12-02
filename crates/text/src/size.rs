@@ -1,3 +1,6 @@
+/// Bytes in the next unit up.
+const UNIT_STEP: u128 = 1024;
+
 /// The binary units a size is written in.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Unit {
@@ -43,8 +46,8 @@ pub fn size_parts(bytes: u64) -> (String, Unit) {
     let bytes = u128::from(bytes);
     let mut unit = 0;
     let mut divisor: u128 = 1;
-    while bytes >= divisor * 1024 && unit + 1 < Unit::ALL.len() {
-        divisor *= 1024;
+    while bytes >= divisor * UNIT_STEP && unit + 1 < Unit::ALL.len() {
+        divisor *= UNIT_STEP;
         unit += 1;
     }
 
@@ -53,8 +56,8 @@ pub fn size_parts(bytes: u64) -> (String, Unit) {
     }
 
     let mut tenths = rounded_tenths(bytes, divisor);
-    if tenths >= 10240 && unit + 1 < Unit::ALL.len() {
-        divisor *= 1024;
+    if tenths >= UNIT_STEP * 10 && unit + 1 < Unit::ALL.len() {
+        divisor *= UNIT_STEP;
         unit += 1;
         tenths = rounded_tenths(bytes, divisor);
     }

@@ -31,11 +31,11 @@ pub trait LockSource: Send + Sync {
     /// # Errors
     ///
     /// Why the flags are not known.
-    fn locks(&self) -> Result<BTreeMap<UserName, Toggle>, LockProblem>;
+    fn locks(&self) -> Result<BTreeMap<UserName, Toggle>, LockError>;
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
-pub enum LockProblem {
+pub enum LockError {
     #[error("the helper did not run: {0}")]
     Refused(Refusal),
     #[error("the helper brought no answer")]
@@ -51,7 +51,7 @@ impl fmt::Debug for HelperLocks {
 }
 
 impl LockSource for HelperLocks {
-    fn locks(&self) -> Result<BTreeMap<UserName, Toggle>, LockProblem> {
+    fn locks(&self) -> Result<BTreeMap<UserName, Toggle>, LockError> {
         // The helper names the flags of people and of this account only,
         // which it learns from the socket.
         let policy = Policy::tail(MAX_ANSWER_BYTES)
@@ -67,12 +67,12 @@ impl LockSource for HelperLocks {
             &Arc::default(),
         )) {
             HelperRun::Answered(answer) => answer,
-            HelperRun::Refused(refusal) => return Err(LockProblem::Refused(refusal)),
-            HelperRun::Failed(error) => return Err(LockProblem::Failed(error)),
-            HelperRun::Cancelled => return Err(LockProblem::Failed(HelperError::Stopped)),
+            HelperRun::Refused(refusal) => return Err(LockError::Refused(refusal)),
+            HelperRun::Failed(error) => return Err(LockError::Failed(error)),
+            HelperRun::Cancelled => return Err(LockError::Failed(HelperError::Stopped)),
         };
 
-        parse(&answer).ok_or(LockProblem::Failed(HelperError::Unreadable))
+        parse(&answer).ok_or(LockError::Failed(HelperError::Unreadable))
     }
 }
 

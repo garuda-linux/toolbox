@@ -15,8 +15,8 @@ use toolbox_core::features::kernels::{
 };
 use toolbox_core::features::maintenance::page::{asks_first, run_now_plan};
 use toolbox_core::features::{Refused as CoreRefused, toggles};
-use toolbox_core::{ChangeSet, Snapshot, Toggle, plan};
-use toolbox_plan::{EntryId, PackageName, Plan, Upgrader};
+use toolbox_core::{ChangeSet, Snapshot, plan};
+use toolbox_plan::{EntryId, PackageName, Plan, Toggle, Upgrader};
 
 pub use self::service::{UnitLookup, service, service_onto};
 

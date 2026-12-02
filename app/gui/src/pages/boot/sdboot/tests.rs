@@ -7,7 +7,7 @@ mod segments;
 use egui::accesskit::Role;
 use egui_kittest::kittest::Queryable as _;
 use toolbox_core::Snapshot;
-use toolbox_core::domains::{BootLoader, KernelCmdline, SdBootKernel};
+use toolbox_core::domains::{BootLoader, CmdlineSource, KernelCmdline, SdBootKernel};
 use toolbox_core::features::boot::Flag;
 use toolbox_core::features::boot::edit::Edit;
 use toolbox_core::features::kernels::KernelReleases;
@@ -55,7 +55,10 @@ fn image(cmdline: KernelCmdline) -> Snapshot {
 
 fn shown(menu: Menu) -> Shown {
     page(
-        image(KernelCmdline::read(KERNEL_CMDLINE, false)),
+        image(KernelCmdline::read(
+            KERNEL_CMDLINE,
+            CmdlineSource::KernelFile,
+        )),
         Boot::showing(menu, None, None),
     )
 }
@@ -183,7 +186,7 @@ fn the_switches_change_the_kernel_command_line() {
 #[test]
 fn a_line_the_page_cannot_write_is_shown_with_where_to_edit_it() {
     let harness = page(
-        image(KernelCmdline::read(LIVE_CMDLINE, false)),
+        image(KernelCmdline::read(LIVE_CMDLINE, CmdlineSource::KernelFile)),
         Boot::showing(image_menu(LOADER_CONF), None, None),
     );
 
@@ -198,7 +201,7 @@ fn a_line_the_page_cannot_write_is_shown_with_where_to_edit_it() {
 #[test]
 fn the_running_command_line_says_the_file_comes_with_the_first_change() {
     let harness = page(
-        image(KernelCmdline::read(KERNEL_CMDLINE, true)),
+        image(KernelCmdline::read(KERNEL_CMDLINE, CmdlineSource::Running)),
         Boot::showing(image_menu(LOADER_CONF), None, None),
     );
 
@@ -221,7 +224,7 @@ fn the_splash_brings_the_plymouth_theme_and_nothing_of_grub() {
 
     let line = format!("{} splash", KERNEL_CMDLINE.trim_end());
     let with = page(
-        image(KernelCmdline::read(&line, false)),
+        image(KernelCmdline::read(&line, CmdlineSource::KernelFile)),
         Boot::showing(image_menu(LOADER_CONF), None, None),
     );
 
@@ -305,7 +308,10 @@ fn with_kernels(mut snapshot: Snapshot) -> Snapshot {
 
 fn proposed(conf: &str, kernel: &str) -> Shown {
     page(
-        with_kernels(image(KernelCmdline::read(KERNEL_CMDLINE, false))),
+        with_kernels(image(KernelCmdline::read(
+            KERNEL_CMDLINE,
+            CmdlineSource::KernelFile,
+        ))),
         Boot::showing(
             image_menu(conf),
             None,

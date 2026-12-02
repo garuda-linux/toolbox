@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 
 use toolbox_gui_kit::desktop::family::Family;
 use toolbox_gui_kit::desktop::gtk::settings::{self, Settings};
-use toolbox_gui_kit::desktop::{DesktopTheme, gtk, kde};
+use toolbox_gui_kit::desktop::{Theme, gtk, kde};
 use toolbox_plan::MAX_CONFIG_BYTES;
 
 const LOOK_FILES: [&str; 4] = ["kdeglobals", "gtk.css", "gtk-dark.css", "settings.ini"];
@@ -30,7 +30,7 @@ pub struct DesktopFiles {
 /// What the files say, before the portal is added.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Read {
-    pub desktop: Option<DesktopTheme>,
+    pub desktop: Option<Theme>,
     pub prefer_dark: Option<bool>,
 }
 
@@ -141,7 +141,7 @@ impl DesktopFiles {
             .join("\n");
 
         Read {
-            desktop: found.then(|| DesktopTheme {
+            desktop: found.then(|| Theme {
                 colors: gtk::parse(&css),
                 font: settings.font,
                 fixed_font: None,

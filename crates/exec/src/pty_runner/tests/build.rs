@@ -35,11 +35,19 @@ fn a_package_file_is_accepted_by_the_helper() {
     assert_eq!(mode(&file) & 0o022, 0, "mode {:o}", mode(&file));
     assert_eq!(mode(&file) & 0o400, 0o400);
 
-    let uid = rustix::process::geteuid().as_raw();
+    let caller = toolbox_plan::Caller::new(rustix::process::geteuid().as_raw()).unwrap();
     let packages =
         toolbox_plan::TargetList::new([PackageName::new("octopi-git").unwrap()]).unwrap();
 
-    let copies = aur::stage(root.path(), uid, Path::new("home/ada"), &run(), &packages).unwrap();
+    let copies = aur::stage(
+        root.path(),
+        caller,
+        Path::new("home/ada"),
+        &run(),
+        &packages,
+    )
+    .unwrap();
+
     assert_eq!(copies.len(), 1);
 }
 

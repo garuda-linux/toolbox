@@ -15,12 +15,12 @@ use toolbox_gui::command::{Command, KernelCommand, KernelEdit};
 use toolbox_gui::kernels::{DkmsReading, Kernels};
 use toolbox_gui::page_service::Services;
 use toolbox_gui::pages::kernels::KernelsPage;
-use toolbox_gui::queue::Queue;
 use toolbox_gui::testing::{PageFixture, PageState};
 use toolbox_gui::{App, Setup, reader, snapshot};
 use toolbox_gui_kit::tokens;
 use toolbox_plan::{KernelRelease, PackageName};
-use toolbox_services::dkms::{Dkms, DkmsFailure};
+use toolbox_services::dkms::{Dkms, DkmsError};
+use toolbox_services::queue::Queue;
 
 use crate::common::{TALL, button, packages, queued_shown, window};
 use crate::look::look_for;
@@ -107,7 +107,7 @@ pub fn kernels_on(system: Snapshot, theme: Theme) -> (Harness<'static, App>, Run
 
     let mut harness = window(TALL).with_theme(theme).build_eframe(move |cc| {
         let probe = move || (system.clone(), Vec::new());
-        let dkms = || Ok::<_, DkmsFailure>(Dkms::Modules(parse_status(DKMS_STATUS)));
+        let dkms = || Ok::<_, DkmsError>(Dkms::Modules(parse_status(DKMS_STATUS)));
 
         App::new(
             cc,
@@ -296,7 +296,7 @@ fn a_click_on_an_offered_kernel_asks_to_install_it() {
         harness.state().fixture.sent(),
         [Command::from(KernelCommand::Edit(KernelEdit::Toggle {
             kernel: package("linux-zen"),
-            on: toolbox_core::Toggle::On,
+            on: toolbox_plan::Toggle::On,
         }))]
     );
 }

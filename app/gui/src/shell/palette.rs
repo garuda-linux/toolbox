@@ -15,9 +15,7 @@ use egui::scroll_area::ScrollBarVisibility;
 use egui::{Context, Id, Key, Modifiers, ScrollArea};
 use toolbox_gui_kit::UiExt as _;
 use toolbox_gui_kit::theme::show_scroll;
-use toolbox_gui_kit::widgets::{
-    DialogWidth, ModalWrapper, SearchTexts, menu_heading, search_field,
-};
+use toolbox_gui_kit::widgets::{DialogWidth, Modal, SearchTexts, menu_heading, search_field};
 
 use self::found::{Asked, Pick, Row, Section};
 use crate::command::{Command, CommandSender};
@@ -64,7 +62,7 @@ impl Palette {
         let clear = i18n::text(ctx, "search-clear");
 
         // From the top, so the field stays put as the list changes length.
-        let modal = ModalWrapper::new(Id::unique("toolbox_gui::palette"), &title)
+        let modal = Modal::new(Id::unique("toolbox_gui::palette"), &title)
             .instant()
             .top_anchored()
             .width(DialogWidth::Small)

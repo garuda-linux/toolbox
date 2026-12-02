@@ -12,12 +12,12 @@ use core::sync::atomic::{AtomicU64, Ordering};
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
-pub use reads::OrderReads;
+pub use reads::{Ask, OrderReads};
 use toolbox_core::domains::{BuildOrder, InstalledPackages, drop_build};
 use toolbox_core::features::packages::aur::{give_order, needing_orders};
 use toolbox_core::{ChangeSet, Snapshot};
-pub use toolbox_exec::RouteProblem;
-use toolbox_plan::{BuildRun, InvalidName, PackageName};
+pub use toolbox_exec::RouteProblemError;
+use toolbox_plan::{BuildRun, InvalidNameError, PackageName};
 use toolbox_state::aur::RouteKind;
 use toolbox_system::{AurOrderSource, ProbeError};
 use toolbox_text::OutsideText;
@@ -30,7 +30,7 @@ pub enum NoOrder {
     /// paru could not be asked, or its answer did not read.
     Unread(ProbeError),
     /// The route to the build folder is refused, so paru was not asked.
-    Route(Arc<RouteProblem>),
+    Route(Arc<RouteProblemError>),
     /// The order lists these names as missing, so nothing can be built.
     Missing(Vec<OutsideText>),
     /// The order does not name the package as an AUR build.
@@ -77,15 +77,15 @@ fn run_at(nanos: u64) -> u64 {
 ///
 /// # Errors
 ///
-/// [`InvalidName`] when the run cannot be minted from `counter`. No order
+/// [`InvalidNameError`] when the run cannot be minted from `counter`. No order
 /// is read then.
 pub fn read_orders(
     packages: &[PackageName],
     source: &dyn AurOrderSource,
     installed: &BTreeSet<PackageName>,
-    route: Result<(), RouteProblem>,
+    route: Result<(), RouteProblemError>,
     counter: u64,
-) -> Result<Orders, InvalidName> {
+) -> Result<Orders, InvalidNameError> {
     let run = BuildRun::new(format!("{counter:x}"))?;
     let route = route.map_err(Arc::new);
 
@@ -109,7 +109,7 @@ pub fn read_every(
     packages: &[PackageName],
     source: &dyn AurOrderSource,
     installed: &BTreeSet<PackageName>,
-    route: Result<(), RouteProblem>,
+    route: Result<(), RouteProblemError>,
     counter: u64,
 ) -> Option<Vec<BuildOrder>> {
     let outcomes = read_orders(packages, source, installed, route, counter).ok()?;
@@ -164,14 +164,14 @@ pub(crate) fn fill_changes(
 ///
 /// # Errors
 ///
-/// [`InvalidName`] when the run cannot be minted from `counter`.
+/// [`InvalidNameError`] when the run cannot be minted from `counter`.
 pub fn read_into(
     changes: &mut ChangeSet,
     snapshot: &Snapshot,
     source: &dyn AurOrderSource,
-    route: Result<(), RouteProblem>,
+    route: Result<(), RouteProblemError>,
     counter: u64,
-) -> Result<Vec<(PackageName, NoOrder)>, InvalidName> {
+) -> Result<Vec<(PackageName, NoOrder)>, InvalidNameError> {
     let packages = needing_orders(changes);
     if packages.is_empty() {
         return Ok(Vec::new());

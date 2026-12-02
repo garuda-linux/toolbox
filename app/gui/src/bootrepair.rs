@@ -16,12 +16,12 @@ use toolbox_core::features::bootrepair::page::{Booted, Facts, Offer, Progress};
 use toolbox_core::features::bootrepair::{Refusal, RepairFacts};
 use toolbox_core::{ChangeSet, Snapshot};
 use toolbox_plan::Toggle;
-use toolbox_system::{Failure, Host, ProbeError, RepairSource};
+use toolbox_system::{Host, ProbeError, RepairSource, SourceError};
 
 use crate::command::{AppCommand, BootRepairCommand};
 use crate::lane::Asked;
 use crate::page::PageId;
-use crate::page_service::{self, Handled, PageService, answers, dismissed};
+use crate::page_service::{self, Handled, PageService, PlanEnd, answers, dismissed};
 use crate::refused::Refused;
 
 type Answer = Result<RepairFacts, ProbeError>;
@@ -30,15 +30,15 @@ pub struct BootRepairSetup {
     pub runtime: Handle,
     pub source: Arc<dyn RepairSource>,
     /// `--boot-repair` was given: the page shows on an installed system.
-    pub forced: bool,
+    pub forced: Toggle,
 }
 
 /// The texts of Boot Repair name nothing.
 pub type RepairRefusal = Refused<Refusal, ()>;
 
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub struct BootRepair {
-    forced: bool,
+    forced: Toggle,
     offer: Offer,
     facts: Facts,
     progress: Progress,
@@ -52,6 +52,20 @@ impl fmt::Debug for BootRepairSetup {
         f.debug_struct("BootRepairSetup")
             .field("forced", &self.forced)
             .finish_non_exhaustive()
+    }
+}
+
+/// Without `--boot-repair` and before the first read.
+impl Default for BootRepair {
+    fn default() -> Self {
+        Self {
+            forced: Toggle::Off,
+            offer: Offer::default(),
+            facts: Facts::default(),
+            progress: Progress::default(),
+            refusal: None,
+            reads: None,
+        }
     }
 }
 
@@ -76,18 +90,17 @@ impl BootRepair {
             return Self::default();
         };
 
-        let forced = setup.forced;
         let mut state = Self {
-            forced,
+            forced: setup.forced,
             reads: Some(Asked::new(
                 setup.runtime,
                 crate::waking::repaint(ctx),
                 move |lane| {
                     let source = Arc::clone(&setup.source);
                     lane.blocking(
-                        "facts",
+                        (),
                         move || source.facts(),
-                        |answer| answer.unwrap_or(Err(ProbeError::Failed(Failure::Panicked))),
+                        |answer| answer.unwrap_or(Err(ProbeError::Failed(SourceError::Panicked))),
                     );
                 },
             )),
@@ -116,7 +129,7 @@ impl BootRepair {
 
     /// It may come after the start, so the offer is worked out again on every look.
     pub const fn see_live(&mut self, booted: Booted) {
-        self.offer = Offer::of(booted, Toggle::from_on(self.forced));
+        self.offer = Offer::of(booted, self.forced);
     }
 
     pub fn open(&mut self) {
@@ -205,9 +218,9 @@ impl PageService for BootRepair {
     /// A plan ended. The repair of this page changes what the disks hold
     /// and may have left something unlocked after a failure, so the page
     /// reads them again.
-    fn plan_finished(&mut self, succeeded: bool) -> Vec<AppCommand> {
+    fn plan_finished(&mut self, end: PlanEnd) -> Vec<AppCommand> {
         if self.progress == Progress::Running {
-            self.progress = self.progress.finished(succeeded);
+            self.progress = self.progress.finished(end.succeeded());
             self.read();
         }
 
@@ -222,7 +235,7 @@ impl PageService for BootRepair {
         _snapshot: &Snapshot,
     ) -> Handled {
         let AppCommand::BootRepair(command) = command else {
-            return Handled::default();
+            return Handled::Passed;
         };
 
         match command {
@@ -234,7 +247,7 @@ impl PageService for BootRepair {
                 passphrase: _,
                 target: _,
             }
-            | BootRepairCommand::ShowConsole => return Handled::default(),
+            | BootRepairCommand::ShowConsole => return Handled::Passed,
         }
 
         Handled::taken()
@@ -245,7 +258,7 @@ impl PageService for BootRepair {
 impl BootRepair {
     pub fn showing(offer: Offer, facts: Facts, progress: Progress) -> Self {
         Self {
-            forced: offer == Offer::Test,
+            forced: Toggle::from_on(offer == Offer::Test),
             offer,
             facts,
             progress,

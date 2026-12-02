@@ -1,7 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use toolbox_plan::{
-    DnsProvider, GarudaUpdateFlag, ShellPath, UserName, VariantArray as _, WifiBackend,
+    DnsProvider, GarudaUpdateFlag, ShellPath, Toggle, UserName, VariantArray as _, WifiBackend,
 };
 use toolbox_state::probes::{FailedProbes, Probe};
 
@@ -10,7 +10,7 @@ use crate::domains::{
     AvailableShells, CurrentDns, CurrentShells, CurrentWifiBackend, Dns, GarudaUpdateConfig,
     GarudaUpdateFlags, Hblock, HblockState, LoginShells,
 };
-use crate::{ChangeSet, Single, Snapshot, Toggle};
+use crate::{ChangeSet, Single, Snapshot};
 
 fn chosen<T>(pick: &Pick<T>) -> Option<&T> {
     pick.options.get(pick.shown?)
@@ -32,7 +32,7 @@ fn nothing_probed_is_unknown_and_shows_no_option() {
         assert_eq!(read, Read::NotYet);
     }
 
-    assert!(!choices.hblock.known);
+    assert!(!choices.hblock.known());
     assert_eq!(choices.shell.options, []);
     assert_eq!(choices.dns.shown, None);
     assert_eq!(choices.dns.options.len(), DnsProvider::VARIANTS.len());
@@ -111,9 +111,8 @@ fn switches_show_the_queued_wish_before_the_systems_state() {
     assert_eq!(
         choices.hblock,
         Flip {
-            known: true,
-            on: true,
-            queued: true,
+            system: Some(Toggle::Off),
+            wish: Some(Toggle::On),
         }
     );
 
@@ -122,9 +121,8 @@ fn switches_show_the_queued_wish_before_the_systems_state() {
     assert!(flags.contains(&(
         GarudaUpdateFlag::UpdateAur,
         Flip {
-            known: true,
-            on: false,
-            queued: true,
+            system: Some(Toggle::On),
+            wish: Some(Toggle::Off),
         }
     )));
 }
@@ -174,17 +172,15 @@ fn the_garuda_update_tally_counts_the_flags_the_search_keeps() {
         (
             GarudaUpdateFlag::UpdateAur,
             Flip {
-                known: true,
-                on: true,
-                queued: false,
+                system: Some(Toggle::On),
+                wish: None,
             },
         ),
         (
             GarudaUpdateFlag::NoCheckSpace,
             Flip {
-                known: true,
-                on: false,
-                queued: false,
+                system: Some(Toggle::Off),
+                wish: None,
             },
         ),
     ];

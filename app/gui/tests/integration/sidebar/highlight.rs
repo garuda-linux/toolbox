@@ -2,10 +2,10 @@ use egui::accesskit::Role;
 use egui::{Event, Shape};
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable as _;
-use toolbox_gui::page::PageId;
 use toolbox_gui::{App, Setup};
 use toolbox_gui_kit::tokens;
 use toolbox_gui_kit::widgets::{SIDE_INSET, highlight_rect};
+use toolbox_services::page::PageId;
 
 use super::entry_name;
 use super::head::assert_edges_meet;

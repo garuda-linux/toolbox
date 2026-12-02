@@ -13,14 +13,13 @@ use toolbox_cli::Exit;
 use toolbox_cli::args::{BootRepairCommand, Read, RepairArgs};
 use toolbox_cli::confirm::Prompt;
 use toolbox_cli::output::{Mark, Paint, Row};
-use toolbox_core::Toggle;
 use toolbox_core::features::RefusalText as _;
 use toolbox_core::features::bootrepair::page::{Booted, Offer, target as chosen_target, targets};
 use toolbox_core::features::bootrepair::{
     Encryption, Firmware, Refusal, RepairFacts, System, Target, Wish, plan_regenerate,
     plan_reinstall,
 };
-use toolbox_plan::{PartitionDevice, Password, Plan, RepairRoot, VolumeDevice};
+use toolbox_plan::{PartitionDevice, Password, Plan, RepairRoot, Toggle, VolumeDevice};
 use toolbox_system::{Host, RepairSource as _, SystemRepair};
 
 use super::act::run;

@@ -3,7 +3,7 @@ use std::sync::Arc;
 use egui::accesskit::Role;
 use egui_kittest::kittest::Queryable as _;
 use toolbox_core::ChangeSet;
-use toolbox_core::domains::KernelCmdline;
+use toolbox_core::domains::{CmdlineSource, KernelCmdline};
 use toolbox_core::features::boot::set_loader;
 use toolbox_plan::LoaderDefault;
 use toolbox_plan::sdboot::LoaderSetting;
@@ -15,7 +15,11 @@ use crate::page_service::Services;
 use crate::testing::PageFixture;
 
 fn queued(default: Option<LoaderDefault>) -> Shown {
-    let snapshot = image(KernelCmdline::read(KERNEL_CMDLINE, false));
+    let snapshot = image(KernelCmdline::read(
+        KERNEL_CMDLINE,
+        CmdlineSource::KernelFile,
+    ));
+
     let mut changes = ChangeSet::default();
     set_loader(LoaderSetting::Default(default), &mut changes, &snapshot);
 

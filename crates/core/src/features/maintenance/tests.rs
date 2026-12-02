@@ -141,8 +141,12 @@ fn cleaning_up_runs_after_every_package_change() {
     snapshot.insert(installed(&["vlc"]));
     let mut changes = queue(&[Task::CleanPackageCache, Task::RemoveOrphans, UPGRADE]);
 
-    changes.want::<domains::Packages>(package("vlc"), crate::Toggle::Off, &snapshot);
-    changes.want::<domains::Hblock>(crate::Single, crate::Toggle::On, &Snapshot::default());
+    changes.want::<domains::Packages>(package("vlc"), toolbox_plan::Toggle::Off, &snapshot);
+    changes.want::<domains::Hblock>(
+        crate::Single,
+        toolbox_plan::Toggle::On,
+        &Snapshot::default(),
+    );
 
     let one = |name: &str| TargetList::one(package(name));
 

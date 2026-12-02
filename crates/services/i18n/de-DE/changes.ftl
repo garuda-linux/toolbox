@@ -1,4 +1,3 @@
-
 changes-title = Vorgemerkte Änderungen
 # The count in the footer bar under the page. $count is how many.
 changes-pill =

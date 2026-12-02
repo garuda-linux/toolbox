@@ -22,9 +22,10 @@ use rustix::fs::Mode;
 use rustix::io::Errno;
 use toolbox_plan::procedure::Program;
 use toolbox_plan::protocol::Outcome;
+use toolbox_plan::sdboot::EspPlace;
 use toolbox_plan::{
-    ESP_FOLDER, EspPlace, InstalledLoader, InstalledSystem, REPAIR_ROOT, RepairMount, RepairNeed,
-    RepairWork, RootAction, StepId,
+    ESP_FOLDER, InstalledLoader, InstalledSystem, REPAIR_ROOT, RepairMount, RepairNeed, RepairWork,
+    RootAction, StepId,
 };
 
 use crate::apply::EventSink;
@@ -282,11 +283,10 @@ pub fn execute_recheck(
     }
 }
 
-fn below_repair_root(point: &str) -> bool {
+fn below_repair_root(point: &Path) -> bool {
     point
-        .strip_prefix('/')
-        .and_then(|rest| rest.strip_prefix(REPAIR_ROOT))
-        .is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
+        .strip_prefix("/")
+        .is_ok_and(|rest| rest.starts_with(REPAIR_ROOT))
 }
 
 fn absent_as_none<T>(result: io::Result<T>) -> io::Result<Option<T>> {

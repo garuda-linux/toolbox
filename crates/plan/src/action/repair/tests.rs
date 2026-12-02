@@ -6,7 +6,7 @@ mod trust;
 
 use runs::every_run;
 
-use super::LoaderRefusal;
+use super::LoaderRefusalError;
 use crate::procedure::{Builtin, Command, InitramfsRoot, Invocation, Program};
 use crate::{
     BootloaderId, DiskDevice, InstalledLoader, InstalledSystem, PartitionDevice, Password,
@@ -341,7 +341,10 @@ fn every_repair_builds_the_initramfs_right_before_the_menu() {
 
 /// What the helper runs once it has seen `loader`: the
 /// [`Builtin::RepairBootLoader`] step replaced by its steps.
-fn as_run(action: &RootAction, loader: InstalledLoader) -> Result<Vec<Invocation>, LoaderRefusal> {
+fn as_run(
+    action: &RootAction,
+    loader: InstalledLoader,
+) -> Result<Vec<Invocation>, LoaderRefusalError> {
     let RootAction::RepairBoot {
         system,
         work,

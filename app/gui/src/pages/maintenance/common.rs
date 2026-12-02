@@ -88,7 +88,7 @@ fn operation_row(
                 if item(ui, queue, !context.busy) {
                     context.commands.send(MaintenanceCommand::Queue {
                         operation: operation.operation,
-                        on: toolbox_core::Toggle::from_on(!operation.queued),
+                        on: toolbox_plan::Toggle::from_on(!operation.queued),
                     });
                 }
             });

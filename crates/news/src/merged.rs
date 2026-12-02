@@ -10,6 +10,7 @@ use std::path::Path;
 use std::sync::Arc;
 use std::thread;
 
+use jiff::Timestamp;
 use strum::VariantArray as _;
 
 use crate::{Cache, News, NewsError, NewsSource, Source};
@@ -49,7 +50,7 @@ impl Feeds {
 impl NewsSource for Feeds {
     fn news(&self) -> Result<News, NewsError> {
         let mut posts = Vec::new();
-        let mut downloaded: Option<i64> = None;
+        let mut downloaded: Option<Timestamp> = None;
         let mut stale = false;
         let mut failure = None;
 

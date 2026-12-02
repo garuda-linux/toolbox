@@ -12,8 +12,8 @@ use toolbox_cli::args::{
     AppsList, KernelsList, LocalesList, ReadList, Search, ServicesList, ToggleList,
 };
 use toolbox_cli::output::json;
-use toolbox_core::Toggle;
 use toolbox_core::features::services::Shown;
+use toolbox_plan::Toggle;
 
 use super::lists::{KernelRow, LocaleRow, ServiceRow, ToggleRow};
 use super::out::{self, Listing};

@@ -5,9 +5,6 @@
 #[cfg(test)]
 mod tests;
 
-use core::fmt::Debug;
-
-use futures_lite::future::Boxed;
 use toolbox_plan::UnitScope;
 use zbus::OwnedFd;
 
@@ -42,26 +39,6 @@ trait Login {
     fn reboot(&self, interactive: bool) -> zbus::Result<()>;
 
     fn inhibit(&self, what: &str, who: &str, why: &str, mode: &str) -> zbus::Result<OwnedFd>;
-}
-
-/// Restarts the computer. Tests answer from a fake.
-pub trait Restart: Debug + Send + Sync {
-    /// Asks for the restart. A restart that works ends the session, so only
-    /// a refusal comes back.
-    ///
-    /// # Errors
-    ///
-    /// The failure to reach logind or its refusal.
-    fn restart(&self) -> Boxed<Result<(), CallError>>;
-}
-
-#[derive(Clone, Copy, Debug)]
-pub struct SystemRestart;
-
-impl Restart for SystemRestart {
-    fn restart(&self) -> Boxed<Result<(), CallError>> {
-        Box::pin(reboot())
-    }
 }
 
 /// Keeps shutdown and sleep back while the returned lock lives, so a
@@ -102,7 +79,13 @@ const fn inhibit(why: &str) -> Inhibit<'_> {
     }
 }
 
-async fn reboot() -> Result<(), CallError> {
+/// Asks for the restart. A restart that works ends the session, so only
+/// a refusal comes back.
+///
+/// # Errors
+///
+/// The failure to reach logind or its refusal.
+pub async fn reboot() -> Result<(), CallError> {
     let connection = connect(UnitScope::System).await?;
 
     bounded(INTERACTIVE_TIMEOUT, async {

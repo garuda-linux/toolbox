@@ -1,5 +1,5 @@
-use super::{InvalidShellPath, MAX_SHELL_PATH_BYTES, ShellPath};
-use crate::InvalidPathShape;
+use super::{InvalidShellPathError, MAX_SHELL_PATH_BYTES, ShellPath};
+use crate::InvalidPathShapeError;
 
 #[test]
 fn shells_from_etc_shells_are_accepted() {
@@ -18,11 +18,11 @@ fn shells_from_etc_shells_are_accepted() {
 fn a_shell_path_must_be_absolute() {
     assert_eq!(
         ShellPath::new("bash").unwrap_err(),
-        InvalidShellPath::NotAbsolute("bash".to_owned())
+        InvalidShellPathError::NotAbsolute("bash".to_owned())
     );
     assert_eq!(
         ShellPath::new("").unwrap_err(),
-        InvalidShellPath::Shape(InvalidPathShape::Empty)
+        InvalidShellPathError::Shape(InvalidPathShapeError::Empty)
     );
 }
 
@@ -39,9 +39,9 @@ fn a_shell_path_cannot_climb_or_hide_components() {
         assert!(
             matches!(
                 ShellPath::new(path),
-                Err(InvalidShellPath::Shape(InvalidPathShape::InvalidComponent(
-                    _
-                )))
+                Err(InvalidShellPathError::Shape(
+                    InvalidPathShapeError::InvalidComponent(_)
+                ))
             ),
             "{path}"
         );
@@ -52,15 +52,15 @@ fn a_shell_path_cannot_climb_or_hide_components() {
 fn a_shell_path_has_no_separator_space_or_control_character() {
     assert_eq!(
         ShellPath::new("/bin/a:b").unwrap_err(),
-        InvalidShellPath::Shape(InvalidPathShape::InvalidCharacter(':'))
+        InvalidShellPathError::Shape(InvalidPathShapeError::InvalidCharacter(':'))
     );
     assert_eq!(
         ShellPath::new("/bin/a b").unwrap_err(),
-        InvalidShellPath::Shape(InvalidPathShape::InvalidCharacter(' '))
+        InvalidShellPathError::Shape(InvalidPathShapeError::InvalidCharacter(' '))
     );
     assert_eq!(
         ShellPath::new("/bin/sh\n").unwrap_err(),
-        InvalidShellPath::Shape(InvalidPathShape::InvalidCharacter('\n'))
+        InvalidShellPathError::Shape(InvalidPathShapeError::InvalidCharacter('\n'))
     );
 }
 
@@ -76,7 +76,7 @@ fn a_shell_path_refuses_each_hidden_character_by_name() {
     ] {
         assert_eq!(
             ShellPath::new(path).unwrap_err(),
-            InvalidShellPath::Shape(InvalidPathShape::InvalidCharacter(character)),
+            InvalidShellPathError::Shape(InvalidPathShapeError::InvalidCharacter(character)),
             "{path:?}"
         );
     }
@@ -88,7 +88,7 @@ fn a_shell_path_has_a_length_limit() {
 
     assert_eq!(
         ShellPath::new(long).unwrap_err(),
-        InvalidShellPath::Shape(InvalidPathShape::TooLong {
+        InvalidShellPathError::Shape(InvalidPathShapeError::TooLong {
             max: MAX_SHELL_PATH_BYTES
         })
     );

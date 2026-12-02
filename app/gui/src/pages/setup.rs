@@ -15,6 +15,7 @@ use super::toggles::{Steps, TogglePage};
 use super::{PageContext, PageView, QueueShown};
 use crate::catalogs::CatalogId;
 use crate::i18n;
+use crate::page_service::PlanEnd;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
 pub enum Stage {
@@ -177,10 +178,14 @@ impl SetupPage {
         };
 
         let plans = context.plans;
-        if plans.finished > at && plans.last_succeeded && context.changes.is_empty() {
+        if plans.finished > at
+            && let Some(last) = plans.last
+            && last.end == PlanEnd::Succeeded
+            && context.changes.is_empty()
+        {
             self.stage = Stage::Success;
             self.review_at = None;
-            self.ending = Some(plans.last_ending);
+            self.ending = Some(last.ending);
         }
     }
 }

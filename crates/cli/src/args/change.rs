@@ -2,7 +2,7 @@
 //! shaped here, the app checks them against the system and the catalogs.
 
 use clap::{Args, Subcommand, ValueEnum};
-use toolbox_plan::{EntryId, InvalidName, PackageName, Reason, UnitName};
+use toolbox_plan::{EntryId, InvalidNameError, PackageName, Reason, UnitName};
 
 use super::{Confirm, KernelsList, Read, ReadList};
 
@@ -158,7 +158,7 @@ pub enum UnitChange {
 }
 
 /// A unit as systemctl takes it: a name without a known type is a service.
-fn unit(text: &str) -> Result<UnitName, InvalidName> {
+fn unit(text: &str) -> Result<UnitName, InvalidNameError> {
     match UnitName::new(text) {
         Err(error) if error.reason() == Reason::UnknownUnitType => {
             UnitName::new(format!("{text}.service")).map_err(|_suffixed| error)

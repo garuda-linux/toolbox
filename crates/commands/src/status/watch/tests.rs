@@ -4,7 +4,7 @@ use toolbox_cli::Exit;
 use toolbox_cli::output::{Paint, Style};
 
 use super::{Shape, Watch, watch};
-use crate::out::{Out, Settings};
+use crate::out::{Out, OutputSettings};
 use crate::status::{Package, Part, StatusView};
 
 /// A reader that left, as `| head` does.
@@ -104,7 +104,7 @@ fn a_watch_reads_until_ctrl_c_and_ends_with_0() {
         || reads.pop_front().unwrap(),
         || waits.pop_front().unwrap(),
         || "09:00".to_owned(),
-        &mut Out::new(&mut out, Settings::default()),
+        &mut Out::new(&mut out, OutputSettings::default()),
     );
 
     assert_eq!(exit, Exit::Success);
@@ -119,7 +119,7 @@ fn a_watch_reads_until_ctrl_c_and_ends_with_0() {
 fn a_watch_whose_output_is_gone_ends_after_its_first_write() {
     let mut reads = VecDeque::from([view(0), view(3)]);
     let mut writer = Gone;
-    let mut out = Out::new(&mut writer, Settings::default());
+    let mut out = Out::new(&mut writer, OutputSettings::default());
 
     let exit = watch(
         Watch::new(Shape::Brief),

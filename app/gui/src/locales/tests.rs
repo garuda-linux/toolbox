@@ -30,7 +30,7 @@ fn system() -> Snapshot {
 fn toggle(line: &str, on: bool) -> AppCommand {
     AppCommand::Locale(LocaleCommand::Toggle {
         entry: entry(line),
-        on: toolbox_core::Toggle::from_on(on),
+        on: toolbox_plan::Toggle::from_on(on),
     })
 }
 
@@ -44,7 +44,7 @@ fn turning_off_the_system_language_is_refused_with_its_name() {
         &system(),
     );
 
-    assert!(handled.edit.is_none());
+    assert!(handled.queued().is_none());
     let refused = locales.refusal().unwrap();
     assert_eq!(refused.refusal, Refusal::SystemLocale);
     assert_eq!(refused.subject, "en_US.UTF-8");
@@ -65,7 +65,7 @@ fn an_enabled_locale_is_an_edit_and_dismiss_clears_the_refusal() {
         &system(),
     );
 
-    assert!(handled.edit.is_some_and(|edit| edit.len() == 1));
+    assert!(handled.queued().is_some_and(|edit| edit.len() == 1));
     assert!(locales.refusal().is_none());
 
     locales.handle(

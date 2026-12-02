@@ -2,6 +2,7 @@
 //! what the Console and the reject event show.
 
 use std::io;
+use std::path::PathBuf;
 
 use crate::repair::disks::DiskError;
 
@@ -32,24 +33,27 @@ pub enum PreflightError {
     MountTable(io::Error),
     /// A mount at or below the repair's folder, left by an earlier run.
     #[error(
-        "{point} is still mounted from an earlier repair, unmount it or restart the live system"
+        "{} is still mounted from an earlier repair, unmount it or restart the live system",
+        .point.display()
     )]
-    Leftover { point: String },
+    Leftover { point: PathBuf },
     /// A mounted `/dev/…` device without a device node.
     #[error(
-        "{device} is mounted at {point} but has no device node, so no disk is known to be unused"
+        "{device} is mounted at {} but has no device node, so no disk is known to be unused",
+        .point.display()
     )]
-    NoNode { device: String, point: String },
+    NoNode { device: String, point: PathBuf },
     /// The whole disks below a mounted device cannot be found.
     #[error("cannot find the disk of {device}: {error}")]
     MountDisks { device: String, error: DiskError },
     /// A target lies on `disk`, which holds a mounted device.
     #[error(
-        "/dev/{disk} is in use by the running system ({device} is mounted at {point}), so nothing is written to it"
+        "/dev/{disk} is in use by the running system ({device} is mounted at {}), so nothing is written to it",
+        .point.display()
     )]
     InUse {
         disk: String,
         device: String,
-        point: String,
+        point: PathBuf,
     },
 }

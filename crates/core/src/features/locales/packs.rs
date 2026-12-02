@@ -6,10 +6,9 @@
 use core::cmp::Ordering;
 use std::collections::{BTreeMap, BTreeSet};
 
-use toolbox_plan::{LocaleEntry, LocaleName, PackageName};
+use toolbox_plan::{LocaleEntry, LocaleName, PackageName, Toggle};
 use toolbox_state::locales::LanguageName;
 
-use crate::Toggle;
 use crate::domains::{InstalledPackages, SyncPackages};
 use crate::features::search::Needle;
 

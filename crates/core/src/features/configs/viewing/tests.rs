@@ -85,7 +85,7 @@ fn a_refused_read_says_why() {
     let mut viewing = Viewing::default();
     let number = viewing.start(path("/etc/sudoers")).unwrap();
 
-    viewing.read(number, Err(Problem::new(ProblemCode::Dismissed, "")));
+    viewing.read(number, Err(Problem::of(ProblemCode::Dismissed)));
 
     let view = shown(&viewing);
 

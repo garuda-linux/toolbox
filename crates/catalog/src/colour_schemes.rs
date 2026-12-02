@@ -10,7 +10,7 @@ use std::path::Path;
 use serde::Deserialize;
 use toolbox_plan::{Rgb, SchemeId};
 
-use crate::{CatalogError, EntryProblem, Problem, is_web_url, source};
+use crate::{CatalogError, EntryProblem, RuleError, is_web_url, source};
 
 pub const COLOUR_SCHEMES: &str = "colour-schemes.toml";
 
@@ -173,20 +173,20 @@ impl ColourScheme {
     }
 }
 
-fn checked(entry: RawScheme, seen: &mut BTreeSet<String>) -> Result<ColourScheme, Problem> {
+fn checked(entry: RawScheme, seen: &mut BTreeSet<String>) -> Result<ColourScheme, RuleError> {
     source::claim_id(&entry.id, seen)?;
-    let id = SchemeId::new(&entry.id).map_err(|_invalid| Problem::BadId)?;
+    let id = SchemeId::new(&entry.id).map_err(|_invalid| RuleError::BadId)?;
 
     if source::is_blank(&entry.name) {
-        return Err(Problem::EmptyName);
+        return Err(RuleError::EmptyName);
     }
 
     if !is_web_url(&entry.source) {
-        return Err(Problem::BadUrl(entry.source));
+        return Err(RuleError::BadUrl(entry.source));
     }
 
     if source::is_blank(&entry.licence) {
-        return Err(Problem::EmptyLicence);
+        return Err(RuleError::EmptyLicence);
     }
 
     let colours = SchemeColours {
@@ -215,15 +215,15 @@ fn checked(entry: RawScheme, seen: &mut BTreeSet<String>) -> Result<ColourScheme
     })
 }
 
-fn colour(text: &str) -> Result<Rgb, Problem> {
+fn colour(text: &str) -> Result<Rgb, RuleError> {
     Ok(text.parse::<Rgb>()?)
 }
 
-fn ansi(texts: &[String]) -> Result<[Rgb; ANSI_COLOURS], Problem> {
+fn ansi(texts: &[String]) -> Result<[Rgb; ANSI_COLOURS], RuleError> {
     let colours = texts
         .iter()
         .map(|text| colour(text))
         .collect::<Result<Vec<_>, _>>()?;
 
-    <[Rgb; ANSI_COLOURS]>::try_from(colours).map_err(|_count| Problem::AnsiCount(texts.len()))
+    <[Rgb; ANSI_COLOURS]>::try_from(colours).map_err(|_count| RuleError::AnsiCount(texts.len()))
 }

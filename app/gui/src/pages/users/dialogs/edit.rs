@@ -15,7 +15,7 @@ use toolbox_core::features::users::home::home_movable;
 use toolbox_core::features::users::input::InputProblem;
 use toolbox_core::features::users::rows::UserRow;
 use toolbox_gui_kit::widgets::{ButtonKind, check_row};
-use toolbox_plan::UserName;
+use toolbox_plan::{HomeFiles, UserName};
 
 use super::shell::{ShellDefault, shell_choice};
 use super::{Next, dialog_why, field, note, title};
@@ -40,7 +40,11 @@ impl Edit {
             full_name: row.shown_full_name().to_owned(),
             shell: row.shown_shell().to_owned(),
             home: row.shown_home().to_owned(),
-            move_files: row.queued.home.as_ref().is_some_and(|home| home.move_files),
+            move_files: row
+                .queued
+                .home
+                .as_ref()
+                .is_some_and(|home| home.files == HomeFiles::Move),
         };
 
         Self {
@@ -56,7 +60,7 @@ impl Edit {
         let title = i18n::text_with(ctx, "users-edit-title", &[("user", Arg::from(user))]);
         let confirm = i18n::text(ctx, "users-queue-changes");
         let changes = Changes::between(&self.start, &self.fields, &self.current_home);
-        let edit = changes.edit(self.fields.move_files);
+        let edit = changes.edit();
         let refusal = edit
             .as_ref()
             .and_then(|typed| check_account(&self.user, typed, context.snapshot).err());

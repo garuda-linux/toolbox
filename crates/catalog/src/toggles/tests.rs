@@ -11,7 +11,7 @@ use std::fs;
 use toolbox_plan::{GroupName, PackageName, UnitName};
 
 use super::{Check, Requires, ToggleCatalog};
-use crate::{CatalogError, Problem};
+use crate::{CatalogError, RuleError};
 
 const SECTION: &str = "[[section]]\nid = \"containers\"\ntitle = \"Containers\"\nicon = \"x\"\n";
 
@@ -31,7 +31,7 @@ fn package(id: &str, requires: &str) -> String {
     entry(id, &format!("{{ package = \"{id}\" }}"), requires)
 }
 
-fn problem_of(text: &str) -> (String, String, Problem) {
+fn problem_of(text: &str) -> (String, String, RuleError) {
     match ToggleCatalog::parse(text, "test.toml") {
         Err(CatalogError::Invalid {
             source_name,
@@ -149,11 +149,11 @@ fn rejects_bad_section_and_entry_ids() {
 
     assert_eq!(
         problem_of(&format!("{section}{}", package("a", ""))),
-        ("test.toml".to_owned(), "Audio".to_owned(), Problem::BadId)
+        ("test.toml".to_owned(), "Audio".to_owned(), RuleError::BadId)
     );
     assert_eq!(
         problem_of(&format!("{SECTION}{}", package("network_manager", ""))).2,
-        Problem::BadId
+        RuleError::BadId
     );
 }
 
@@ -165,7 +165,7 @@ fn ids_are_unique_across_sections_and_entries() {
     let entry_named_like_section = format!("{SECTION}{}", package("containers", ""));
 
     for text in [twice, other_section, entry_named_like_section] {
-        assert_eq!(problem_of(&text).2, Problem::DuplicateId, "{text}");
+        assert_eq!(problem_of(&text).2, RuleError::DuplicateId, "{text}");
     }
 }
 
@@ -178,19 +178,23 @@ fn rejects_empty_texts() {
 
     assert_eq!(
         problem_of(&format!("{blank_title}{}", package("a", ""))).2,
-        Problem::EmptyTitle
+        RuleError::EmptyTitle
     );
     assert_eq!(
         problem_of(&format!("{blank_icon}{}", package("a", ""))).2,
-        Problem::EmptyIcon
+        RuleError::EmptyIcon
     );
     assert_eq!(
         problem_of(&format!("{SECTION}{entry_title}")),
-        ("test.toml".to_owned(), "a".to_owned(), Problem::EmptyTitle)
+        (
+            "test.toml".to_owned(),
+            "a".to_owned(),
+            RuleError::EmptyTitle
+        )
     );
     assert_eq!(
         problem_of(&format!("{SECTION}{entry_description}")).2,
-        Problem::EmptyDescription
+        RuleError::EmptyDescription
     );
 }
 
@@ -201,7 +205,7 @@ fn rejects_a_section_without_entries() {
         (
             "test.toml".to_owned(),
             "containers".to_owned(),
-            Problem::NoEntries
+            RuleError::NoEntries
         )
     );
 }
@@ -230,7 +234,7 @@ fn rejects_invalid_names_with_the_plan_rule() {
             (
                 "test.toml".to_owned(),
                 "a".to_owned(),
-                Problem::BadName(expected)
+                RuleError::BadName(expected)
             )
         );
     }
@@ -247,14 +251,14 @@ fn requires_must_name_another_entry_of_the_file() {
         (
             "test.toml".to_owned(),
             "a".to_owned(),
-            Problem::UnknownRequirement("b".to_owned())
+            RuleError::UnknownRequirement("b".to_owned())
         )
     );
     assert_eq!(
         problem_of(&section).2,
-        Problem::UnknownRequirement("containers".to_owned())
+        RuleError::UnknownRequirement("containers".to_owned())
     );
-    assert_eq!(problem_of(&itself).2, Problem::RequiresItself);
+    assert_eq!(problem_of(&itself).2, RuleError::RequiresItself);
 }
 
 #[test]
@@ -270,7 +274,7 @@ fn requires_names_no_entry_twice() {
         (
             "test.toml".to_owned(),
             "b".to_owned(),
-            Problem::RequirementRepeats("a".to_owned())
+            RuleError::RequirementRepeats("a".to_owned())
         )
     );
 }
@@ -301,7 +305,7 @@ fn rejects_requirement_cycles() {
     assert_eq!(id, "b");
     assert_eq!(
         problem,
-        Problem::RequirementCycle(vec!["b".to_owned(), "c".to_owned(), "d".to_owned()])
+        RuleError::RequirementCycle(vec!["b".to_owned(), "c".to_owned(), "d".to_owned()])
     );
     assert_eq!(
         problem.to_string(),
@@ -375,7 +379,7 @@ fn a_requires_list_must_name_something_and_use_all_or_any() {
         package("b", "{ all = [\"a\"], any = [\"a\"] }")
     );
 
-    assert_eq!(problem_of(&empty).2, Problem::EmptyRequirement);
+    assert_eq!(problem_of(&empty).2, RuleError::EmptyRequirement);
     assert!(matches!(
         ToggleCatalog::parse(&bare_list, "test.toml"),
         Err(CatalogError::Syntax {

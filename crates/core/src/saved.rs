@@ -19,7 +19,7 @@ use crate::{ChangeSet, Outcome, Snapshot, SummaryCode};
 
 /// Bumped when the file's shape changes. Older files are then dropped
 /// instead of misread.
-pub const SAVED_VERSION: u32 = 6;
+pub const SAVED_VERSION: u32 = 7;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SavedChanges {
@@ -35,14 +35,14 @@ struct Head {
 impl SavedChanges {
     /// # Errors
     ///
-    /// [`RestoreProblem::Version`] for a file of another version, checked
+    /// [`RestoreError::Version`] for a file of another version, checked
     /// before the shape, which another version may have changed.
-    /// [`RestoreProblem::Unreadable`] for text that is no saved queue.
-    pub fn parse(text: &str) -> Result<Self, RestoreProblem> {
-        let unreadable = |error: serde_json::Error| RestoreProblem::Unreadable(Arc::new(error));
+    /// [`RestoreError::Unreadable`] for text that is no saved queue.
+    pub fn parse(text: &str) -> Result<Self, RestoreError> {
+        let unreadable = |error: serde_json::Error| RestoreError::Unreadable(Arc::new(error));
         let Head { version } = serde_json::from_str(text).map_err(unreadable)?;
         if version != SAVED_VERSION {
-            return Err(RestoreProblem::Version(version));
+            return Err(RestoreError::Version(version));
         }
 
         serde_json::from_str(text).map_err(unreadable)
@@ -61,7 +61,7 @@ pub struct SavedChange {
 }
 
 #[derive(Clone, Debug, thiserror::Error)]
-pub enum RestoreProblem {
+pub enum RestoreError {
     #[error("the saved changes have version {0}, this app reads version {SAVED_VERSION}")]
     Version(u32),
     /// The text is no saved queue. Shared so the problem stays `Clone`.
@@ -85,14 +85,14 @@ pub enum RestoreProblem {
 
 /// `serde_json`'s errors have no equality, so two count as equal when they
 /// read the same.
-impl PartialEq for RestoreProblem {
+impl PartialEq for RestoreError {
     fn eq(&self, other: &Self) -> bool {
         self.to_string() == other.to_string()
             && core::mem::discriminant(self) == core::mem::discriminant(other)
     }
 }
 
-impl Eq for RestoreProblem {}
+impl Eq for RestoreError {}
 
 /// Two domains the registry cannot keep apart. A shared id would send the
 /// saved changes of one back as the other's, and the planner orders by
@@ -107,7 +107,7 @@ pub enum RegistryError {
     SharedCode(SummaryCode),
 }
 
-type Restore = fn(&mut ChangeSet, &SavedChange, &Snapshot) -> Result<(), RestoreProblem>;
+type Restore = fn(&mut ChangeSet, &SavedChange, &Snapshot) -> Result<(), RestoreError>;
 
 /// What the registry keeps of one domain type.
 struct Entry {
@@ -189,9 +189,9 @@ impl Domains {
         changes: &mut ChangeSet,
         saved: &SavedChanges,
         snapshot: &Snapshot,
-    ) -> Vec<RestoreProblem> {
+    ) -> Vec<RestoreError> {
         if saved.version != SAVED_VERSION {
-            return vec![RestoreProblem::Version(saved.version)];
+            return vec![RestoreError::Version(saved.version)];
         }
 
         saved
@@ -199,7 +199,7 @@ impl Domains {
             .iter()
             .filter_map(|change| {
                 self.entries.get(change.domain.as_str()).map_or_else(
-                    || Some(RestoreProblem::UnknownDomain(change.domain.clone())),
+                    || Some(RestoreError::UnknownDomain(change.domain.clone())),
                     |entry| (entry.restore)(changes, change, snapshot).err(),
                 )
             })
@@ -211,11 +211,11 @@ fn restore<D>(
     changes: &mut ChangeSet,
     saved: &SavedChange,
     snapshot: &Snapshot,
-) -> Result<(), RestoreProblem>
+) -> Result<(), RestoreError>
 where
     D: Domain,
 {
-    let invalid = |error: serde_json::Error| RestoreProblem::Malformed {
+    let invalid = |error: serde_json::Error| RestoreError::Malformed {
         domain: saved.domain.clone(),
         error: Arc::new(error),
     };
@@ -224,7 +224,7 @@ where
     let wish = D::Wish::deserialize(&saved.wish).map_err(invalid)?;
 
     if !D::fits(&item, &wish) {
-        return Err(RestoreProblem::WishMismatch {
+        return Err(RestoreError::WishMismatch {
             domain: saved.domain.clone(),
         });
     }

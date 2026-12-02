@@ -6,7 +6,7 @@ use std::path::Path;
 use toolbox_core::features::live::{INSTALLER, INSTALLER_ARGS};
 use toolbox_core::features::maintenance::RunNow;
 use toolbox_core::features::recent::remember;
-use toolbox_gui_kit::toasts::ToastKind;
+use toolbox_gui_kit::toasts;
 
 use super::App;
 use crate::command::HomeCommand;
@@ -87,7 +87,7 @@ impl App {
         let held = self.queue.applied_elsewhere();
         if held {
             let refused = i18n::text(ctx, "changes-wait-command");
-            self.toasts.add(ToastKind::Error, refused);
+            self.toasts.add(toasts::Kind::Error, refused);
         }
 
         held

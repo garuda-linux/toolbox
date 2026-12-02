@@ -12,7 +12,7 @@ use toolbox_plan::{MODPROBE_BLACKLIST, blacklist_entry};
 use toolbox_state::network::{BlacklistEntry, ModuleFacts, loaded_modules, network_modules};
 use toolbox_text::plain;
 
-use crate::error::{Failure, ProbeError, from_io};
+use crate::error::{ProbeError, SourceError, from_io};
 use crate::files;
 use crate::kernels::{MODULES, running_release};
 
@@ -55,7 +55,7 @@ impl SystemModules {
         let release = match running_release(&self.root) {
             Ok(release) => release,
             Err(ProbeError::Failed(
-                Failure::Invalid { what: _, error: _ } | Failure::Missing(_),
+                SourceError::Invalid { what: _, error: _ } | SourceError::Missing(_),
             )) => {
                 return Ok(None);
             }

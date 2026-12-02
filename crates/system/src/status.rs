@@ -31,7 +31,7 @@ pub use updates::{
     AurOrderSource, AurUpdateSource, Checkupdates, Paru, PendingUpdate, UpdateSource,
 };
 
-use crate::error::{Failure, ProbeError};
+use crate::error::{ProbeError, SourceError};
 use crate::host::{HostSource, SystemHost};
 
 /// The ports the status is probed from. Shared pointers, so a clone can
@@ -117,5 +117,5 @@ fn probe_health(sources: &StatusSources) -> Result<Vec<HealthIssue>, ProbeError>
 fn joined<T>(handle: thread::ScopedJoinHandle<'_, Result<T, ProbeError>>) -> Result<T, ProbeError> {
     handle
         .join()
-        .unwrap_or(Err(ProbeError::Failed(Failure::Panicked)))
+        .unwrap_or(Err(ProbeError::Failed(SourceError::Panicked)))
 }

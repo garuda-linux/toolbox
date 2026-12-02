@@ -1,5 +1,5 @@
 use toolbox_plan::{
-    DefaultEntry, GrubKey, GrubMenu, GrubPlatform, GrubSetting, GrubTimeout, MenuEntryId,
+    DefaultEntry, GrubKey, GrubMenu, GrubPlatform, GrubSetting, GrubTimeout, MenuEntryId, Toggle,
 };
 
 use super::{
@@ -12,7 +12,7 @@ use crate::features::boot::{
     Flag, VirtualMachine, plymouth_queued, set, set_flag, set_plymouth_theme, set_remember,
 };
 use crate::test_support::plymouth_theme;
-use crate::{ChangeSet, Snapshot, Toggle};
+use crate::{ChangeSet, Snapshot};
 
 /// `/etc/default/grub` and `grub.cfg` of a Garuda Mokka install, UUIDs
 /// of `grub.cfg` replaced by `x`.
@@ -80,8 +80,7 @@ fn a_grub_system_shows_its_file_and_menu() {
     assert_eq!(page.entry_value(Some(&menu)), Some(simple().as_str()));
     assert!(page.entry_listed(Some(&menu)));
     assert!(!is_queued(&changes, GrubKey::Default));
-    assert_eq!(page.timeout(), seconds(5));
-    assert!(page.timeout_known());
+    assert_eq!(page.timeout(), Some(seconds(5)));
     assert!(!is_queued(&changes, GrubKey::Timeout));
     assert!(!page.remember());
     assert!(!is_queued(&changes, GrubKey::SaveDefault));
@@ -190,7 +189,7 @@ fn queued_changes_show_on_top() {
     let menu = menu();
 
     assert!(virtual_machine(&state));
-    assert_eq!(Page::read(&state, &changes).timeout(), seconds(12));
+    assert_eq!(Page::read(&state, &changes).timeout(), Some(seconds(12)));
     assert!(is_queued(&changes, GrubKey::Timeout));
     assert_eq!(
         Page::read(&state, &changes).entry_value(Some(&menu)),
@@ -309,8 +308,7 @@ fn a_command_line_the_page_leaves_alone_is_shown_as_written() {
         Vec::<String>::new()
     );
     assert!(!Page::read(&snapshot, &changes).flag(Flag::Quiet));
-    assert_eq!(Page::read(&snapshot, &changes).timeout(), seconds(5));
-    assert!(!Page::read(&snapshot, &changes).timeout_known());
+    assert_eq!(Page::read(&snapshot, &changes).timeout(), None);
 }
 
 #[test]
@@ -369,6 +367,5 @@ fn a_negative_timeout_waits_for_a_key() {
     let snapshot = system(&edited("GRUB_TIMEOUT=5", "GRUB_TIMEOUT=-1"), &[]);
     let page = Page::read(&snapshot, &ChangeSet::default());
 
-    assert_eq!(page.timeout(), GrubTimeout::WaitForKey);
-    assert!(page.timeout_known());
+    assert_eq!(page.timeout(), Some(GrubTimeout::WaitForKey));
 }

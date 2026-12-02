@@ -1,7 +1,7 @@
 use egui::accesskit::{Role, Toggled};
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
 
-use super::super::{NavLook, Select, nav_row};
+use super::super::{NavLook, NavWidth, Select, nav_row};
 use crate::icons;
 use crate::testing::harness;
 
@@ -9,7 +9,7 @@ use crate::testing::harness;
 fn the_open_page_is_a_selected_tab_not_a_pressed_button() {
     let mut harness = harness(300.0, 200.0).build_ui(|ui| {
         let look = NavLook {
-            expanded: true,
+            width: NavWidth::Expanded,
             height: 32.0,
         };
 

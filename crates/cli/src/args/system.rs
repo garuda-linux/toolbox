@@ -231,7 +231,9 @@ pub struct SettingSet {
     pub value: String,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, ValueEnum)]
+/// Its string is the word clap takes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, ValueEnum, strum::IntoStaticStr)]
+#[strum(serialize_all = "kebab-case", const_into_str)]
 pub enum SettingKey {
     /// A language code such as `de`, or `system`.
     Language,

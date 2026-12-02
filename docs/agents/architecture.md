@@ -37,9 +37,10 @@
   parsed, computed and formatted with jiff. `icu` only lays out the text the
   user reads (`app/gui/src/dates.rs`). `SystemTime` is kept for clock reads
   that make a name or an age and hold no date: `fs` and `exec`, where jiff
-  may not link, and the run ids of `commands` and `services`. Whole Unix
-  seconds stay where the stored form is a number (`https::Clock`, the news
-  and AUR caches).
+  may not link, and the run ids of `commands` and `services`. `https::Clock`,
+  `toolbox-cache` and the news answer with a `Timestamp` and store it as
+  whole seconds (`jiff::fmt::serde::timestamp::second`), so older files
+  still read. The AUR index's `downloaded` stays whole seconds.
 - Packages: `PackageSource` (local) and `SyncSource` (the sync
   databases `/etc/pacman.conf` names) are read only, never synced. alpm's
   build script refuses another libalpm major, so bump `alpm` when Arch
@@ -278,7 +279,9 @@ prints the `String` as the usage error.
 - Slow reads run through `reader` on blocking threads. Requests during a
   read become one more read. The snapshot reads at start, after every plan
   and when the window comes to the front. Page reads go through a `Lane`:
-  only the newest answer of each kind lands. A read a page asks for again
+  only the newest answer of each kind lands. A service with several kinds
+  names them in its own `Kind` enum (`Lane<T, Kind>`), a lane of one kind
+  keeps `()`. A read a page asks for again
   and again (open, Refresh, after a plan) is an `Asked`: one runs at a
   time, and asks meanwhile become one more read.
 - `apply` runs root segments through the helper, user segments in the app.
@@ -315,9 +318,9 @@ prints the `String` as the usage error.
    impl are all `App` needs. The page reads it with
    `context.service::<Name>()`.
    - `PageService::handle` gets every command with the queue and the
-     snapshot. It returns `Handled { taken, edit, answers }`. `taken` says
-     the service ran the command, so `App` leaves it, also for a refused
-     click. The edit is a copy of the queue the click changed
+     snapshot. It returns `Handled::Passed`, or `Handled::Taken { edit,
+answers }` when the service ran the command, so `App` leaves it, also
+     for a refused click. The edit is a copy of the queue the click changed
      (`queue::clicked::on_copy`), which `App` takes in the same frame
      through `Queue::take_click`. That keeps the met guards, unlike
      `Queue::take` of the bus. Work that needs `App` goes back as an answer (`AppCommand::ReadSystem`, `Answer::ShowPage`).

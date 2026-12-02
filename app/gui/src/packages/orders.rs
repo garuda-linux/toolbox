@@ -7,9 +7,9 @@ use toolbox_core::domains::InstalledPackages;
 use toolbox_core::features::packages::aur::{give_order, needing_orders};
 use toolbox_core::{ChangeSet, Snapshot};
 use toolbox_plan::PackageName;
-use toolbox_services::aur_orders::{NoOrder, Orders, read_orders, run_counter};
+use toolbox_services::aur_orders::{Ask, NoOrder, Orders, read_orders, run_counter};
 
-use super::{Landed, Packages};
+use super::{Kind, Landed, Packages};
 
 /// The outcome of one read of build orders, as the window applies it to
 /// the queue.
@@ -23,15 +23,15 @@ pub enum Landing {
 impl Packages {
     /// Asks for the build orders of the queue, on a blocking thread. A
     /// read starts for a waiting build no read named yet, or for every
-    /// queued build when `force` is set, as an apply asks. Returns whether
+    /// queued build with [`Ask::Every`], as an apply asks. Returns whether
     /// one started. One read runs at a time, so a build queued meanwhile
     /// is named by the next ask, once this one landed.
-    pub fn ask_orders(&mut self, changes: &ChangeSet, snapshot: &Snapshot, force: bool) -> bool {
+    pub fn ask_orders(&mut self, changes: &ChangeSet, snapshot: &Snapshot, ask: Ask) -> bool {
         let Some(jobs) = &self.jobs else {
             return false;
         };
 
-        let Some(packages) = self.orders.ask(changes, force) else {
+        let Some(packages) = self.orders.ask(changes, ask) else {
             return false;
         };
 
@@ -43,7 +43,7 @@ impl Packages {
         let source = Arc::clone(&jobs.setup.orders);
         let route = Arc::clone(&jobs.setup.route);
         jobs.lane.blocking(
-            "orders",
+            Kind::Orders,
             move || {
                 let route = route.route();
                 read_orders(&packages, source.as_ref(), &installed, route, run_counter())
@@ -73,29 +73,29 @@ impl Packages {
         self.orders.running()
     }
 
-    /// Whether the running read of build orders is an apply's.
-    pub const fn orders_forced(&self) -> bool {
-        self.orders.forced()
-    }
-
     /// The landed read of build orders, once, for App to apply to the queue.
     pub const fn take_orders(&mut self) -> Option<Landing> {
         self.landing.take()
     }
 
     /// Applies a landed read to `changes`: the orders go to the queued builds
-    /// that still wait for one.
-    pub fn land_orders(&mut self, changes: &mut ChangeSet, snapshot: &Snapshot, landing: Landing) {
+    /// that still wait for one. Returns what the read was asked for.
+    pub fn land_orders(
+        &mut self,
+        changes: &mut ChangeSet,
+        snapshot: &Snapshot,
+        landing: Landing,
+    ) -> Option<Ask> {
         match landing {
             Landing::Read(orders) => self.orders.landed(changes, snapshot, orders),
             Landing::Failed => {
-                self.orders.failed();
-
                 // An order of an earlier read never builds, so every queued
                 // build waits for the next read.
                 for package in needing_orders(changes) {
                     give_order(changes, snapshot, &package, None);
                 }
+
+                self.orders.failed()
             }
         }
     }

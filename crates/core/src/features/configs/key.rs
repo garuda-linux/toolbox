@@ -7,18 +7,18 @@ mod tests;
 use core::str::FromStr;
 use std::fmt;
 
-use toolbox_plan::{ConfigFileName, EntryId, InvalidConfigFileName, InvalidEntryId};
+use toolbox_plan::{ConfigFileName, EntryId, InvalidConfigFileNameError, InvalidEntryIdError};
 
 /// Between an entry's id and the file name in the key's text. Neither
 /// holds one.
 const SEPARATOR: char = '/';
 
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
-pub enum InvalidConfigKey {
+pub enum ConfigKeyError {
     #[error("the config file key has no usable id")]
-    Entry(#[from] InvalidEntryId),
+    Entry(#[from] InvalidEntryIdError),
     #[error("the config file key has no usable file name")]
-    File(#[from] InvalidConfigFileName),
+    File(#[from] InvalidConfigFileNameError),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -52,7 +52,7 @@ impl fmt::Display for ConfigKey {
 }
 
 impl FromStr for ConfigKey {
-    type Err = InvalidConfigKey;
+    type Err = ConfigKeyError;
 
     fn from_str(text: &str) -> Result<Self, Self::Err> {
         match text.split_once(SEPARATOR) {

@@ -5,7 +5,7 @@
 use std::collections::BTreeSet;
 
 use super::ToggleCatalog;
-use crate::{EntryProblem, Problem};
+use crate::{EntryProblem, RuleError};
 
 pub fn check(catalog: &ToggleCatalog) -> Result<(), EntryProblem> {
     let mut seen = BTreeSet::new();
@@ -14,7 +14,7 @@ pub fn check(catalog: &ToggleCatalog) -> Result<(), EntryProblem> {
         if !seen.insert(entry.check()) {
             return Err(EntryProblem::new(
                 entry.id(),
-                Problem::DuplicateCheck(Box::new(entry.check().clone())),
+                RuleError::DuplicateCheck(Box::new(entry.check().clone())),
             ));
         }
     }

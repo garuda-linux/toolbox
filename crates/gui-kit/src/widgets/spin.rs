@@ -95,10 +95,9 @@ pub fn spin_field(
     }
 
     let number = ui.put(text, |ui: &mut Ui| {
-        NumberField::new(value, range.clone())
+        NumberField::new(texts.name, value, range.clone())
             .width(text.width())
             .inset_unit(texts.unit)
-            .name(texts.name)
             .id_salt(texts.salt)
             .show(ui)
             .response

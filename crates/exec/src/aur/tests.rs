@@ -23,6 +23,10 @@ fn uid() -> u32 {
     rustix::process::geteuid().as_raw()
 }
 
+fn caller() -> Caller {
+    Caller::new(uid()).unwrap()
+}
+
 fn run() -> BuildRun {
     BuildRun::new("1a2b").unwrap()
 }
@@ -45,7 +49,7 @@ fn system() -> (TempDir, PathBuf) {
 }
 
 fn staged(root: &Path, wanted: &[&str]) -> Result<Vec<PathBuf>, StageError> {
-    stage(root, uid(), Path::new(HOME), &run(), &packages(wanted))
+    stage(root, caller(), Path::new(HOME), &run(), &packages(wanted))
 }
 
 #[test]
@@ -213,7 +217,7 @@ fn a_folder_of_another_user_fails() {
     assert!(matches!(
         stage(
             root.path(),
-            uid() + 1,
+            Caller::new(uid() + 1).unwrap(),
             Path::new(HOME),
             &run(),
             &packages(&["octopi-git"])
@@ -279,7 +283,7 @@ fn installed_with(reason: InstallReason) -> (TempDir, Vec<String>) {
     fs::write(folder.join(OCTOPI), b"").unwrap();
 
     let mut ran = Vec::new();
-    let outcome = install(root.path(), Caller::new(uid()), octopi(reason), |command| {
+    let outcome = install(root.path(), Some(caller()), octopi(reason), |command| {
         ran.push(command.to_string());
         Outcome::Succeeded
     });

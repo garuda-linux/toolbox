@@ -14,23 +14,20 @@ use tokio::runtime::Handle;
 use toolbox_aur::Cache;
 use toolbox_catalog::{ConfigFileCatalog, LoadProblem, SKEL_ROOT};
 use toolbox_config::Paths;
-use toolbox_core::{ChangeSet, RestoreProblem};
-use toolbox_gui::apply::{self, ApplyHandle, HelperLauncher, Launcher as _};
+use toolbox_core::{ChangeSet, RestoreError};
 use toolbox_gui::boot::BootSetup;
 use toolbox_gui::bootrepair::BootRepairSetup;
 use toolbox_gui::catalogs::{DEVELOPMENT, catalog_dir_from_env};
 use toolbox_gui::command::CommandSender;
 use toolbox_gui::configs::ConfigsSetup;
 use toolbox_gui::desktop::icon_files::{Indexed, SystemIcons};
-use toolbox_gui::diagnostics::{DiagnosticsLink, DryRunTransport};
-use toolbox_gui::launch::{DryRunLauncher, Launcher, SystemLauncher};
+use toolbox_gui::launch::{DryRunLauncher, ProgramStarter, SystemLauncher};
 use toolbox_gui::maintenance::{MaintenanceSetup, SampleMirrors};
 use toolbox_gui::network::{DryRunActions, DryRunAddress, NetworkSetup};
 use toolbox_gui::packages::PackagesSetup;
 use toolbox_gui::pages::home::HomeProblem;
 use toolbox_gui::pictures::{FALLBACK_THEME, Pictures, SystemPictures};
 use toolbox_gui::power::{DryRunPower, Logind, Power};
-use toolbox_gui::queue::{self, Queue, Restored};
 use toolbox_gui::reader::ReaderHandle;
 use toolbox_gui::share::ShareLink;
 use toolbox_gui::users::UsersSetup;
@@ -40,13 +37,15 @@ use toolbox_plan::Toggle;
 use toolbox_plan::protocol::Mode;
 use toolbox_privatebin::{PrivateBinTransport, Transport};
 use toolbox_services::address::{AddressSource, KdeGeoIp};
+use toolbox_services::apply::{self, ApplyHandle, HelperLauncher, Launcher as _};
+use toolbox_services::diagnostics::{DiagnosticsLink, DryRunTransport};
+use toolbox_services::queue::{self, Queue, Restored};
 use toolbox_system::mirrors::{MirrorRanking, RateMirrors};
 use toolbox_system::{
     AurOrderSource, ConfigFileSource, DiagnosticSource as _, DryRunEditor, EditFolder, Editing,
     HelperLocks, Libalpm, MergeSource, NetworkActions, NetworkSource, PacmanLog, Paru,
     PortalChooser, RouteSource, Sources, StatusSources, SystemActions, SystemBootMenu,
-    SystemConfigFiles, SystemDiagnostics, SystemEditor, SystemNetwork, SystemRepair, SystemRestart,
-    SystemRoute,
+    SystemConfigFiles, SystemDiagnostics, SystemEditor, SystemNetwork, SystemRepair, SystemRoute,
 };
 
 const SELF_TEST_CONFIGS: &str = "GARUDA_TOOLBOX_SELFTEST_CONFIGS";
@@ -58,7 +57,7 @@ pub struct HelperServices {
     pub boot: BootSetup,
     pub users: UsersSetup,
     pub configs: ConfigsSetup,
-    pub dry_run: bool,
+    pub mode: Mode,
 }
 
 /// What restarts the machine and starts the installer. A dry run touches
@@ -69,14 +68,13 @@ pub fn machine(
     mode: Mode,
     commands: CommandSender,
     ctx: &egui::Context,
-) -> (Arc<dyn Power>, Arc<dyn Launcher>) {
-    let dry_run = mode.is_dry_run();
-    if dry_run {
+) -> (Arc<dyn Power>, Arc<dyn ProgramStarter>) {
+    if mode.is_dry_run() {
         return (Arc::new(DryRunPower), Arc::new(DryRunLauncher));
     }
 
     (
-        Arc::new(Logind::new(handle.clone(), Arc::new(SystemRestart))),
+        Arc::new(Logind::new(handle.clone())),
         Arc::new(SystemLauncher::new(handle.clone(), commands, ctx.clone())),
     )
 }
@@ -105,14 +103,14 @@ pub fn helper_services(
     language: LanguageIdentifier,
 ) -> HelperServices {
     let launcher = Arc::new(HelperLauncher::from_process(language));
-    let dry_run = launcher.mode() == Mode::DryRun;
+    let mode = launcher.mode();
     let apply_launcher: Arc<dyn apply::Launcher> = Arc::<HelperLauncher>::clone(&launcher);
     let wake = toolbox_gui::waking::repaint(ctx.clone());
     let apply = apply::spawn(handle, wake.clone(), apply_launcher);
 
     // The collectors read the real system in a dry run too: they change
     // nothing. Only the upload goes nowhere then.
-    let transport: Arc<dyn Transport> = if dry_run {
+    let transport: Arc<dyn Transport> = if mode.is_dry_run() {
         Arc::new(DryRunTransport)
     } else {
         Arc::new(PrivateBinTransport::new())
@@ -127,15 +125,20 @@ pub fn helper_services(
     let output_share =
         toolbox_gui::share::spawn(handle, wake.clone(), Arc::clone(&transport), known);
 
-    let diagnostics =
-        toolbox_gui::diagnostics::spawn(handle, wake, source, transport, Arc::new(SystemClock));
+    let diagnostics = toolbox_services::diagnostics::spawn(
+        handle,
+        wake,
+        source,
+        transport,
+        Arc::new(SystemClock),
+    );
 
     let users = UsersSetup {
         runtime: handle.clone(),
         locks: Arc::new(HelperLocks(Arc::<HelperLauncher>::clone(&launcher))),
     };
 
-    let configs = configs(handle, Arc::<HelperLauncher>::clone(&launcher), dry_run);
+    let configs = configs(handle, Arc::<HelperLauncher>::clone(&launcher), mode);
 
     let boot = BootSetup {
         runtime: handle.clone(),
@@ -150,7 +153,7 @@ pub fn helper_services(
         boot,
         users,
         configs,
-        dry_run,
+        mode,
     }
 }
 
@@ -189,7 +192,7 @@ pub fn pictures(ctx: &egui::Context, theme: Arc<Indexed<SystemIcons>>) -> Pictur
 /// Its copies live in the user's runtime folder, and `$VISUAL` and
 /// `$EDITOR` only pick one of the editors the app knows. A dry run starts
 /// no editor and opens no app.
-fn configs(handle: &Handle, launcher: Arc<HelperLauncher>, dry_run: bool) -> ConfigsSetup {
+fn configs(handle: &Handle, launcher: Arc<HelperLauncher>, mode: Mode) -> ConfigsSetup {
     let variable = |name: &str| std::env::var(name).ok().filter(|value| !value.is_empty());
     let (source, dir): (Arc<dyn ConfigFileSource>, PathBuf) =
         match self_test_configs(|key| std::env::var_os(key), DEVELOPMENT) {
@@ -204,7 +207,7 @@ fn configs(handle: &Handle, launcher: Arc<HelperLauncher>, dry_run: bool) -> Con
             ),
         };
 
-    let editing: Arc<dyn Editing> = if dry_run {
+    let editing: Arc<dyn Editing> = if mode.is_dry_run() {
         Arc::new(DryRunEditor)
     } else {
         Arc::new(SystemEditor)
@@ -223,7 +226,7 @@ fn configs(handle: &Handle, launcher: Arc<HelperLauncher>, dry_run: bool) -> Con
         editing,
         visual: variable("VISUAL"),
         editor: variable("EDITOR"),
-        dry_run,
+        mode,
     }
 }
 
@@ -281,10 +284,9 @@ fn snapshot_sources_with(lookup: impl Fn(&str) -> Option<OsString>, development:
 /// dry run, whose page must neither depend on the disks it runs on nor
 /// show them. Reading them writes nothing, so a release's dry run reads
 /// them too.
-pub fn repair(handle: &Handle, mode: Mode, test: Toggle) -> BootRepairSetup {
-    let forced = test.is_on();
-    let dry_run = mode.is_dry_run();
-    let source = dry_run
+pub fn repair(handle: &Handle, mode: Mode, forced: Toggle) -> BootRepairSetup {
+    let source = mode
+        .is_dry_run()
         .then(samples::repair)
         .flatten()
         .unwrap_or_else(|| Arc::new(SystemRepair::system()));
@@ -330,8 +332,8 @@ pub fn packages(handle: &Handle, mode: Mode) -> PackagesSetup {
 
 /// Garuda's and Arch's news. They are a download, which a self-test
 /// build's dry run answers with a sample.
-fn news(dry_run: bool) -> Arc<dyn NewsSource> {
-    dry_run
+fn news(mode: Mode) -> Arc<dyn NewsSource> {
+    mode.is_dry_run()
         .then(samples::news)
         .flatten()
         .unwrap_or_else(|| Arc::new(Feeds::system(&Paths::from_process().news_dir())))
@@ -344,8 +346,7 @@ pub fn news_reader(
     ctx: &egui::Context,
     mode: Mode,
 ) -> ReaderHandle<News, NewsError> {
-    let dry_run = mode.is_dry_run();
-    let source = news(dry_run);
+    let source = news(mode);
     toolbox_gui::reader::spawn_fallible(
         handle,
         toolbox_gui::waking::repaint(ctx.clone()),
@@ -360,7 +361,7 @@ pub fn news_reader(
 /// the window keeps a queue of its own in memory until the run ends.
 /// Without a `file` the queue stays in memory and no writer starts.
 pub fn kept_queue(
-    (changes, problems): (ChangeSet, Vec<RestoreProblem>),
+    (changes, problems): (ChangeSet, Vec<RestoreError>),
     file: Option<PathBuf>,
     handle: &Handle,
     ctx: &egui::Context,

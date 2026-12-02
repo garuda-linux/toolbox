@@ -4,7 +4,7 @@ use std::sync::Arc;
 use egui::accesskit::Role;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable as _;
-use toolbox_core::domains::{BootLoader, KernelCmdline, SdBootKernel};
+use toolbox_core::domains::{BootLoader, CmdlineSource, KernelCmdline, SdBootKernel};
 use toolbox_core::features::boot::set_loader;
 use toolbox_core::{ChangeSet, Snapshot};
 use toolbox_gui::App;
@@ -64,7 +64,7 @@ fn system() -> Snapshot {
     snapshot.insert(Host::default());
     snapshot.insert(BootLoader::SystemdBoot);
     snapshot.insert(SdBootKernel {
-        cmdline: KernelCmdline::read(KERNEL_CMDLINE, false),
+        cmdline: KernelCmdline::read(KERNEL_CMDLINE, CmdlineSource::KernelFile),
         theme: None,
     });
     snapshot

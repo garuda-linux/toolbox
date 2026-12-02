@@ -261,7 +261,7 @@ fn a_long_file_grows_to_the_window_and_keeps_close_in_it() {
 fn a_file_being_read_or_not_read_shows_in_a_small_dialog() {
     let mut failed = Viewing::default();
     let number = failed.start(super::path("/etc/sudoers")).unwrap();
-    failed.read(number, Err(Problem::new(ProblemCode::Missing, "")));
+    failed.read(number, Err(Problem::of(ProblemCode::Missing)));
     let mut reading = Viewing::default();
     reading.start(super::path("/etc/sudoers")).unwrap();
 
@@ -368,7 +368,7 @@ fn the_review_of_an_edit_is_pictured() {
 fn a_file_that_is_no_text_says_why_it_is_not_shown() {
     let mut refused = Viewing::default();
     let number = refused.start(super::path("/etc/sudoers")).unwrap();
-    refused.read(number, Err(Problem::new(ProblemCode::NotText, "")));
+    refused.read(number, Err(Problem::of(ProblemCode::NotText)));
     let mut shown = page(listed().with(Session::default(), refused));
     shown.run();
 

@@ -1,42 +1,45 @@
 use egui::{UserAttentionType, ViewportCommand};
 use toolbox_core::domains::AurPackages;
-use toolbox_gui_kit::toasts::ToastKind;
+use toolbox_gui_kit::toasts;
 use toolbox_instance::bus::queue::Question;
 
 use super::App;
 use crate::command::{AppCommand, DiagnosticsCommand, UiCommand};
 use crate::i18n;
-use crate::instance::Arrival;
+use crate::instance::{Arrival, Front, Opens};
+use crate::page::PageId;
 
 impl App {
     /// Shows the window, opens the page and starts its action. On Wayland
     /// the compositor decides, so the window asks for focus (X11 honours
     /// it) and for attention.
-    pub(super) fn arrive(&mut self, ctx: &egui::Context, arrival: &Arrival) {
+    pub(super) fn arrive(&mut self, ctx: &egui::Context, arrival: Arrival) {
         let minimized = ctx.input(|input| input.viewport().minimized.unwrap_or(false));
         let in_front = self.focused && !minimized;
 
         ctx.send_viewport_cmd(ViewportCommand::Minimized(false));
-        if !arrival.raised {
+        if arrival.front == Front::Behind {
             ctx.send_viewport_cmd(ViewportCommand::Focus);
             ctx.send_viewport_cmd(ViewportCommand::RequestUserAttention(
                 UserAttentionType::Informational,
             ));
         }
 
-        if let Some(page) = arrival.page {
-            self.run_ui(ctx, UiCommand::Navigate(page));
-        }
-
-        match arrival.collection(in_front) {
-            Some(selection) => {
-                let collect = DiagnosticsCommand::Collect(selection);
-                self.run_app(ctx, AppCommand::Diagnostics(collect));
+        match arrival.opens {
+            Opens::Window => {}
+            Opens::Page(page) => self.run_ui(ctx, UiCommand::Navigate(page)),
+            // Any process of the session can send an arrival, and a
+            // collection may ask for a password, so a window that was not
+            // in front only opens the page and waits for a click.
+            Opens::Collect(selection) => {
+                self.run_ui(ctx, UiCommand::Navigate(PageId::Diagnostics));
+                if in_front {
+                    let collect = DiagnosticsCommand::Collect(selection);
+                    self.run_app(ctx, AppCommand::Diagnostics(collect));
+                } else {
+                    tracing::info!("a collection asked from outside waits for a click");
+                }
             }
-            None if arrival.action.is_some() => {
-                tracing::info!("a collection asked from outside waits for a click");
-            }
-            None => {}
         }
     }
 
@@ -58,7 +61,7 @@ impl App {
             // the user did not make here never lands unseen.
             if edit && answer.is_ok() {
                 self.toasts.add(
-                    ToastKind::Info,
+                    toasts::Kind::Info,
                     i18n::text(ctx, "toast-queue-edited-outside"),
                 );
             }

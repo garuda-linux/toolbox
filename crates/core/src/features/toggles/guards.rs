@@ -2,11 +2,12 @@
 //! rules, a group change the Users page.
 
 use toolbox_catalog::{Check, ToggleEntry};
+use toolbox_plan::Toggle;
 
 use super::{Refusal, Subject, membership, removed_package};
 use crate::features::packages::queue::{self, Refusal as PackageRefusal};
 use crate::features::{Refused, kernels, users};
-use crate::{ChangeSet, Snapshot, Toggle};
+use crate::{ChangeSet, Snapshot};
 
 /// The rules every removal meets, for the package the switch takes away
 /// and the entry's `also` packages. Those count as removed even when another

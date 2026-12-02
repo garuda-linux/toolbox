@@ -7,12 +7,12 @@
 
 use egui::Ui;
 use egui::text::{LayoutJob, TextWrapping};
-use toolbox_core::Toggle;
 use toolbox_core::features::toggles::shown::{Control, Entry};
 use toolbox_gui_kit::UiExt as _;
 use toolbox_gui_kit::widgets::{
     ButtonKind, RowState, icon_button_width, pill_button_at_least, pill_width, switch,
 };
+use toolbox_plan::Toggle;
 
 use crate::catalogs::CatalogId;
 use crate::i18n;

@@ -1,5 +1,6 @@
 use super::{Settings, parse};
 use crate::desktop::FontSpec;
+use crate::fonts::CssWeight;
 
 /// `~/.config/gtk-3.0/settings.ini` of a Garuda Mokka install.
 const MOKKA: &str = include_str!("../fixtures/installed/gtk-3.0-settings.ini");
@@ -40,7 +41,7 @@ fn a_pango_font_with_a_comma_names_family_then_style() {
         Some(FontSpec {
             family: "Inter".to_owned(),
             points: 10.0,
-            weight: 700,
+            weight: CssWeight::new(700),
         })
     );
     assert_eq!(
@@ -48,7 +49,7 @@ fn a_pango_font_with_a_comma_names_family_then_style() {
         Some(FontSpec {
             family: "Fira Sans".to_owned(),
             points: 10.0,
-            weight: 400,
+            weight: CssWeight::new(400),
         })
     );
 }
@@ -60,7 +61,7 @@ fn a_pango_font_without_a_comma_loses_its_trailing_style_words() {
         Some(FontSpec {
             family: "Fira Sans".to_owned(),
             points: 10.5,
-            weight: 600,
+            weight: CssWeight::new(600),
         })
     );
 }
@@ -68,7 +69,7 @@ fn a_pango_font_without_a_comma_loses_its_trailing_style_words() {
 #[test]
 fn a_plain_font_is_regular() {
     assert_eq!(
-        skel_font("Fira Sans 10").map(|font| (font.family, font.weight)),
+        skel_font("Fira Sans 10").map(|font| (font.family, font.weight.get())),
         Some(("Fira Sans".to_owned(), 400))
     );
 }

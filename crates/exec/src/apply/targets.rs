@@ -182,22 +182,26 @@ fn asked_names(
 ) -> Result<Vec<PackageName>, Outcome> {
     let names = targets(step, query, kind, runner, sink)?;
 
-    stranger(step, query, &names, sink).map_or(Ok(names), Err)
+    no_stranger(step, query, &names, sink)?;
+    Ok(names)
 }
 
 /// A line of a query becomes an argument of the next command, so it must be
 /// one of the names the query was asked about.
-fn stranger(
+fn no_stranger(
     step: StepId,
     query: &Command,
     names: &[PackageName],
     sink: &mut dyn EventSink,
-) -> Option<Outcome> {
-    let stranger = names
+) -> Result<(), Outcome> {
+    let Some(stranger) = names
         .iter()
-        .find(|name| !query.arguments().iter().any(|asked| asked == name.as_str()))?;
+        .find(|name| !query.arguments().iter().any(|asked| asked == name.as_str()))
+    else {
+        return Ok(());
+    };
 
-    Some(failure(
+    Err(failure(
         step,
         sink,
         format!("{query} named {stranger}, which it was not asked about"),
@@ -216,7 +220,7 @@ fn targets(
         .map_err(|error| failure(step, sink, format!("{query} failed: {error}")))?;
 
     lines
-        .iter()
+        .into_iter()
         .map(PackageName::new)
         .collect::<Result<_, _>>()
         .map_err(|error| {

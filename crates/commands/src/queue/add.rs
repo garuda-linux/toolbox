@@ -14,9 +14,9 @@ use toolbox_cli::args::{
     RemoveUser, ServicesRead, TaskArgs, ToggleCommand, TweaksCommand, UnitArgs, UnitChange,
     UserArgs, UsersCommand,
 };
-use toolbox_core::Toggle;
 use toolbox_core::features::maintenance::page::operation_keys;
 use toolbox_core::features::services::critical;
+use toolbox_plan::Toggle;
 
 use crate::change::KernelChange;
 

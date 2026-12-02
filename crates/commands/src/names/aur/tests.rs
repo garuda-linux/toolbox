@@ -2,8 +2,9 @@ use core::sync::atomic::{AtomicUsize, Ordering};
 use std::path::Path;
 use std::sync::Arc;
 
-use toolbox_aur::{Answer, Cache, RequestError, SystemClock, Transport, Validators};
+use toolbox_aur::{Answer, Cache, Transport};
 use toolbox_core::features::packages::aur::{AurIndex, AurPackage};
+use toolbox_https::{ClientError, RequestError, SystemClock, Validators};
 use toolbox_plan::PackageName;
 
 use super::{names, of_copy, remembered};
@@ -14,9 +15,9 @@ struct Asked(AtomicUsize);
 impl Transport for Asked {
     fn get(&self, _url: &str, _validators: &Validators) -> Result<Answer, RequestError> {
         self.0.fetch_add(1, Ordering::SeqCst);
-        Err(RequestError::NoAnswer(Arc::new(
-            toolbox_aur::ClientError::Io(std::io::Error::other("offline")),
-        )))
+        Err(RequestError::NoAnswer(Arc::new(ClientError::Io(
+            std::io::Error::other("offline"),
+        ))))
     }
 }
 

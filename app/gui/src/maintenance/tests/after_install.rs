@@ -10,20 +10,20 @@ use tokio::runtime::Runtime;
 use toolbox_core::features::maintenance::Tool;
 use toolbox_core::features::maintenance::page::{LaunchCause, PageTool};
 use toolbox_plan::Mirrorlist;
-use toolbox_system::mirrors::{MirrorRanking, RankProblem};
+use toolbox_system::mirrors::{MirrorRanking, RankError};
 
 use super::{
     MIRRORS, Recorder, all_installed, as_launcher, landed, maintenance, none_installed, settle,
 };
 use crate::maintenance::{Maintenance, MaintenanceProblem, MaintenanceSetup};
-use crate::page_service::PageService as _;
+use crate::page_service::{PageService as _, PlanEnd};
 
 /// Counts its rankings, each of which answers at once.
 #[derive(Debug, Default)]
 struct Counted(Arc<AtomicUsize>);
 
 impl MirrorRanking for Counted {
-    fn rank(&self, _cancel: &Arc<AtomicBool>) -> Result<Mirrorlist, RankProblem> {
+    fn rank(&self, _cancel: &Arc<AtomicBool>) -> Result<Mirrorlist, RankError> {
         self.0.fetch_add(1, Ordering::SeqCst);
         Ok(Mirrorlist::new(MIRRORS).unwrap())
     }
@@ -41,7 +41,7 @@ fn a_tool_still_missing_after_its_install_says_so() {
     );
 
     maintenance.plan_started();
-    maintenance.finish_plan(true, |_| false, Some(as_launcher(&launcher)));
+    maintenance.finish_plan(PlanEnd::Succeeded, |_| false, Some(as_launcher(&launcher)));
     landed(&mut maintenance);
 
     assert!(launcher.started.lock().is_empty());
@@ -62,7 +62,7 @@ fn rate_mirrors_still_missing_after_its_install_says_so() {
     maintenance.open_tool(PageTool::ChaoticMirrors, &none_installed(), None);
 
     maintenance.plan_started();
-    maintenance.finish_plan(true, |_| false, None);
+    maintenance.finish_plan(PlanEnd::Succeeded, |_| false, None);
     landed(&mut maintenance);
 
     assert!(!maintenance.ranking());

@@ -28,7 +28,7 @@ fn each_page_keeps_its_own_refusal_until_dismissed() {
         &Snapshot::default(),
     );
 
-    assert!(handled.taken);
+    assert!(handled.is_taken());
     assert_eq!(pages.refusal(CatalogId::Gaming), None);
     assert_eq!(pages.refusal(CatalogId::Setup), Some(&unknown));
 }
@@ -46,7 +46,7 @@ fn the_tweaks_page_dismisses_the_settings_refusal() {
         &Snapshot::default(),
     );
 
-    assert!(handled.taken);
+    assert!(handled.is_taken());
     assert_eq!(pages.refusal(CatalogId::Settings), None);
 }
 
@@ -60,7 +60,7 @@ fn another_page_s_dismissal_is_not_taken() {
         &Snapshot::default(),
     );
 
-    assert!(!handled.taken);
+    assert!(!handled.is_taken());
 }
 
 /// Without a loaded catalog the click is the page's all the same, so App
@@ -73,14 +73,14 @@ fn a_click_on_an_unloaded_catalog_is_taken_and_changes_nothing() {
         &AppCommand::ToggleEntry {
             catalog: CatalogId::Gaming,
             entry: "steam".to_owned(),
-            wish: toolbox_core::Toggle::On,
+            wish: toolbox_plan::Toggle::On,
         },
         &ChangeSet::default(),
         &Snapshot::default(),
     );
 
-    assert!(handled.taken);
-    assert!(handled.edit.is_none());
+    assert!(handled.is_taken());
+    assert!(handled.queued().is_none());
 }
 
 /// Discover's switches meet the same guards. A refused one stays on the
@@ -92,14 +92,14 @@ fn a_refused_app_click_keeps_its_reason_until_dismissed() {
     let handled = pages.handle(
         &AppCommand::Discover(DiscoverCommand::Toggle {
             app: "nope".to_owned(),
-            wish: toolbox_core::Toggle::On,
+            wish: toolbox_plan::Toggle::On,
         }),
         &ChangeSet::default(),
         &Snapshot::default(),
     );
 
-    assert!(handled.taken);
-    assert!(handled.edit.is_none());
+    assert!(handled.is_taken());
+    assert!(handled.queued().is_none());
     assert_eq!(
         pages.app_refusal().map(|refused| refused.refusal),
         Some(Refusal::Unknown)
@@ -111,7 +111,7 @@ fn a_refused_app_click_keeps_its_reason_until_dismissed() {
         &Snapshot::default(),
     );
 
-    assert!(dismissed.taken);
+    assert!(dismissed.is_taken());
     assert_eq!(pages.app_refusal(), None);
 }
 
@@ -125,7 +125,7 @@ fn a_reveal_is_no_click() {
         &Snapshot::default(),
     );
 
-    assert!(!handled.taken);
+    assert!(!handled.is_taken());
 }
 
 #[test]
@@ -140,8 +140,8 @@ fn a_dns_choice_is_queued() {
         &snapshot,
     );
 
-    assert!(handled.taken);
-    assert!(handled.edit.is_some_and(|edit| edit.len() == 1));
+    assert!(handled.is_taken());
+    assert!(handled.queued().is_some_and(|edit| edit.len() == 1));
 }
 
 /// A wish the system already fulfils is not queued.
@@ -157,7 +157,7 @@ fn the_dns_the_system_uses_is_not_queued() {
         &snapshot,
     );
 
-    assert!(handled.edit.is_some_and(|edit| edit.is_empty()));
+    assert!(handled.queued().is_some_and(ChangeSet::is_empty));
 }
 
 /// Before the probe names the account there is nobody to give the shell.
@@ -171,6 +171,6 @@ fn a_shell_before_the_account_is_known_is_taken_and_queues_nothing() {
         &Snapshot::default(),
     );
 
-    assert!(handled.taken);
-    assert!(handled.edit.is_none());
+    assert!(handled.is_taken());
+    assert!(handled.queued().is_none());
 }

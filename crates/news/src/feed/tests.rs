@@ -28,7 +28,10 @@ fn every_item_gives_its_title_link_and_date() {
         posts[0].link.as_deref(),
         Some("https://forum.garudalinux.org/t/chaotic-aur-turns-8-years-old-today/49226")
     );
-    assert_eq!(posts[0].published, Some(1_792_327_265));
+    assert_eq!(
+        posts[0].published.map(jiff::Timestamp::as_second),
+        Some(1_792_327_265)
+    );
     assert_eq!(posts[1].title, "Testing backups the hard way");
 
     let maintenance = titles(MAINTENANCE, Source::Garuda);

@@ -9,6 +9,7 @@ use super::{
     MergesCommand, NetworkCommand, PackagesCommand, PacksCommand, ParamCommand, QueueCommand,
     ServicesCommand, SetupCommand, ToggleCommand, TweaksCommand, UsersCommand,
 };
+use crate::confirm::Asking;
 
 #[derive(Clone, Copy, Debug, Default, Args)]
 pub struct Read {
@@ -39,6 +40,10 @@ impl Confirm {
     /// asked, as its answer would land among the JSON lines.
     pub const fn cannot_ask(self) -> bool {
         self.json && !self.yes && !self.dry_run
+    }
+
+    pub const fn asking(self) -> Asking {
+        Asking::of_yes(self.yes)
     }
 }
 

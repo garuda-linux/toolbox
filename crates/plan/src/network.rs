@@ -21,6 +21,9 @@ pub const DEFAULT_HOPS: u32 = 30;
 
 const KEYWORD: &str = "blacklist";
 
+const MAC_PAIRS: usize = 6;
+const PAIR_DIGITS: usize = 2;
+
 const HEADER: &str = "# Written by Garuda Toolbox (Network, Drivers). Edit it there.\n";
 
 pub type PingCount = Bounded<1, 100>;
@@ -35,26 +38,26 @@ pub type HopLimit = Bounded<1, 255>;
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct MacAddress(String);
 
-validated_string!(MacAddress, InvalidMacAddress);
+validated_string!(MacAddress, InvalidMacAddressError);
 
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 #[error("{0:?} is no hardware address")]
-pub struct InvalidMacAddress(String);
+pub struct InvalidMacAddressError(String);
 
 impl MacAddress {
     /// # Errors
     ///
-    /// [`InvalidMacAddress`] for anything but six colon separated hex pairs.
-    pub fn new(value: impl Into<String>) -> Result<Self, InvalidMacAddress> {
+    /// [`InvalidMacAddressError`] for anything but six colon separated hex pairs.
+    pub fn new(value: impl Into<String>) -> Result<Self, InvalidMacAddressError> {
         let value = value.into();
         let pairs: Vec<&str> = value.split(':').collect();
-        let valid = pairs.len() == 6
-            && pairs
-                .iter()
-                .all(|pair| pair.len() == 2 && pair.bytes().all(|byte| byte.is_ascii_hexdigit()));
+        let valid = pairs.len() == MAC_PAIRS
+            && pairs.iter().all(|pair| {
+                pair.len() == PAIR_DIGITS && pair.bytes().all(|byte| byte.is_ascii_hexdigit())
+            });
 
         if !valid {
-            return Err(InvalidMacAddress(value));
+            return Err(InvalidMacAddressError(value));
         }
 
         Ok(Self(value))

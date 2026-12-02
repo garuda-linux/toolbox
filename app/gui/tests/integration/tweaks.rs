@@ -12,9 +12,9 @@ use toolbox_core::domains::{
     AvailableShells, CurrentDns, CurrentShells, CurrentWifiBackend, GarudaUpdateConfig, HblockState,
 };
 use toolbox_core::{ChangeSet, Snapshot};
-use toolbox_gui::queue::Queue;
 use toolbox_gui::{App, Setup, snapshot};
 use toolbox_plan::{DnsProvider, GarudaUpdateFlag, ShellPath, UserName, WifiBackend};
+use toolbox_services::queue::Queue;
 
 use crate::common::{TALL, queued_shown, type_into, window};
 use crate::discover::source_catalogs;

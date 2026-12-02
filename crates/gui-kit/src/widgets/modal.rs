@@ -10,8 +10,7 @@ mod question;
 
 pub use answers::{confirm_buttons, confirm_buttons_when, confirm_buttons_why, run_now_buttons};
 use egui::{
-    Align, Align2, AreaState, Color32, Context, CornerRadius, Id, LayerId, Layout, Modal, Sense,
-    Ui, vec2,
+    Align, Align2, AreaState, Color32, Context, CornerRadius, Id, LayerId, Layout, Sense, Ui, vec2,
 };
 pub use pending::Pending;
 pub use question::{Asked, Question, question};
@@ -51,7 +50,7 @@ impl DialogWidth {
 
 /// A modal dialog. egui's own area has no name, this one carries `name`.
 #[derive(Debug)]
-pub struct ModalWrapper<'a> {
+pub struct Modal<'a> {
     id: Id,
     name: &'a str,
     close: Option<&'a str>,
@@ -71,9 +70,9 @@ enum Place {
     Top,
 }
 
-/// What [`ModalWrapper::show`] returns: the content's result, and whether
+/// What [`Modal::show`] returns: the content's result, and whether
 /// the user closed the dialog with Close, Escape or a click beside it
-/// (not for a [`ModalWrapper::form`]).
+/// (not for a [`Modal::form`]).
 #[derive(Debug)]
 pub struct ModalOutcome<R> {
     pub inner: R,
@@ -86,7 +85,7 @@ pub enum Confirmation {
     Confirmed,
 }
 
-impl<'a> ModalWrapper<'a> {
+impl<'a> Modal<'a> {
     /// A dialog named `name` for screen readers, without a title bar.
     #[must_use = "a dialog does nothing until shown"]
     pub const fn new(id: Id, name: &'a str) -> Self {
@@ -150,7 +149,7 @@ impl<'a> ModalWrapper<'a> {
 
     pub fn show<R>(self, ctx: &Context, content: impl FnOnce(&mut Ui) -> R) -> ModalOutcome<R> {
         let hang = self.hang(ctx);
-        let mut area = Modal::default_area(self.id)
+        let mut area = egui::Modal::default_area(self.id)
             .accessible_name(self.name)
             .fade_in(self.fade_in);
 
@@ -173,7 +172,7 @@ impl<'a> ModalWrapper<'a> {
         focus::shown(ctx, self.id);
 
         let mut closed = false;
-        let modal = Modal::new(self.id.with("modal"))
+        let modal = egui::Modal::new(self.id.with("modal"))
             .area(area)
             .frame(frame)
             .backdrop_color(Color32::TRANSPARENT)

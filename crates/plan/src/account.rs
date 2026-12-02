@@ -7,8 +7,8 @@ mod tests;
 use std::collections::BTreeSet;
 
 pub use home::{
-    HomeChange, HomeDirectory, InvalidHomeDirectory, InvalidUserId, LAST_USER_ID, NewHome, PEOPLE,
-    UserId,
+    HomeChange, HomeDirectory, HomeFiles, InvalidHomeDirectoryError, InvalidUserIdError,
+    LAST_USER_ID, NewHome, PEOPLE, UserId,
 };
 pub use passwd::{GroupEntry, PasswdEntry, group_entries, passwd_entries};
 use serde::{Deserialize, Serialize};
@@ -24,7 +24,7 @@ pub const SHADOW: &str = "etc/shadow";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error, strum::IntoStaticStr)]
 #[strum(serialize_all = "kebab-case", const_into_str)]
-pub enum InvalidFullName {
+pub enum InvalidFullNameError {
     #[error("the full name is longer than {max} bytes")]
     TooLong { max: usize },
     #[error("the full name contains `{}`", .0.escape_debug())]
@@ -43,18 +43,18 @@ pub enum InvalidFullName {
 #[derive(Clone, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct FullName(String);
 
-validated_string!(FullName, InvalidFullName);
+validated_string!(FullName, InvalidFullNameError);
 
 impl FullName {
     /// # Errors
     ///
-    /// [`InvalidFullName`] for an overlong text, one with a separator or
+    /// [`InvalidFullNameError`] for an overlong text, one with a separator or
     /// control character, a leading `-` or blanks around it.
-    pub fn new(value: impl Into<String>) -> Result<Self, InvalidFullName> {
+    pub fn new(value: impl Into<String>) -> Result<Self, InvalidFullNameError> {
         let value = value.into();
 
         if value.len() > MAX_FULL_NAME_BYTES {
-            return Err(InvalidFullName::TooLong {
+            return Err(InvalidFullNameError::TooLong {
                 max: MAX_FULL_NAME_BYTES,
             });
         }
@@ -63,15 +63,15 @@ impl FullName {
             .chars()
             .find(|character| toolbox_text::is_hidden(*character) || ":,=\"".contains(*character))
         {
-            return Err(InvalidFullName::InvalidCharacter(character));
+            return Err(InvalidFullNameError::InvalidCharacter(character));
         }
 
         if value.starts_with('-') {
-            return Err(InvalidFullName::LeadingDash);
+            return Err(InvalidFullNameError::LeadingDash);
         }
 
         if value.trim() != value {
-            return Err(InvalidFullName::OuterBlank);
+            return Err(InvalidFullNameError::OuterBlank);
         }
 
         Ok(Self(value))
@@ -83,7 +83,7 @@ impl FullName {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
-pub enum InvalidNewUser {
+pub enum InvalidNewUserError {
     #[error("the user id {0} is not in the range of system accounts")]
     IdOfAPerson(UserId),
     #[error("the user id {0} is in the range of system accounts")]
@@ -105,9 +105,17 @@ pub struct NewUserParts {
     pub groups: BTreeSet<GroupName>,
     pub home: NewHome,
     pub uid: Option<UserId>,
-    /// An account of a service: useradd takes its id from the system
-    /// range and makes no entries for sub ids.
-    pub system: bool,
+    pub kind: AccountKind,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum AccountKind {
+    #[default]
+    Person,
+    /// useradd takes its id from the system range and makes no entries
+    /// for sub ids.
+    Service,
 }
 
 impl NewUser {
@@ -117,12 +125,14 @@ impl NewUser {
     ///
     /// # Errors
     ///
-    /// [`InvalidNewUser`] when it does not.
-    pub fn new(parts: NewUserParts) -> Result<Self, InvalidNewUser> {
+    /// [`InvalidNewUserError`] when it does not.
+    pub fn new(parts: NewUserParts) -> Result<Self, InvalidNewUserError> {
         match parts.uid {
-            Some(uid) if parts.system && !uid.is_system() => Err(InvalidNewUser::IdOfAPerson(uid)),
-            Some(uid) if !parts.system && uid.is_system() => {
-                Err(InvalidNewUser::IdOfTheSystem(uid))
+            Some(uid) if parts.kind == AccountKind::Service && !uid.is_system() => {
+                Err(InvalidNewUserError::IdOfAPerson(uid))
+            }
+            Some(uid) if parts.kind == AccountKind::Person && uid.is_system() => {
+                Err(InvalidNewUserError::IdOfTheSystem(uid))
             }
             Some(_) | None => Ok(Self(parts)),
         }
@@ -138,9 +148,9 @@ impl NewUser {
 }
 
 impl TryFrom<NewUserParts> for NewUser {
-    type Error = InvalidNewUser;
+    type Error = InvalidNewUserError;
 
-    fn try_from(parts: NewUserParts) -> Result<Self, InvalidNewUser> {
+    fn try_from(parts: NewUserParts) -> Result<Self, InvalidNewUserError> {
         Self::new(parts)
     }
 }

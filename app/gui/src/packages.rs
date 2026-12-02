@@ -101,9 +101,20 @@ enum Landed {
     Upgrade(AurUpgrade),
 }
 
+/// Two reads of one kind: only the newer one lands.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+enum Kind {
+    Index,
+    Aur,
+    Info,
+    History,
+    Orders,
+    Upgrade,
+}
+
 struct Jobs {
     setup: PackagesSetup,
-    lane: Lane<Landed>,
+    lane: Lane<Landed, Kind>,
 }
 
 impl Packages {
@@ -210,7 +221,7 @@ impl Packages {
         self.reads.index = true;
         let source = Arc::clone(&jobs.setup.source);
         jobs.lane.blocking(
-            "index",
+            Kind::Index,
             move || Read::of("the package index", source.index().map(Catalog::new)),
             |read| Landed::Index(read.map_or(Read::Failed, |read| read.map(Arc::new))),
         );
@@ -223,7 +234,7 @@ impl Packages {
 
         let source = Arc::clone(&jobs.setup.aur);
         jobs.lane.blocking(
-            "aur",
+            Kind::Aur,
             move || match source.index() {
                 Ok(index) => {
                     let catalog = AurCatalog::new(index);
@@ -257,7 +268,7 @@ impl Packages {
         let wanted = package.clone();
         let answer = package.clone();
         jobs.lane.blocking(
-            "info",
+            Kind::Info,
             move || Read::of("the package's details", source.details(&wanted)),
             move |read| Landed::Info(answer, Box::new(read.unwrap_or(Read::Failed))),
         );
@@ -266,7 +277,7 @@ impl Packages {
         let asked = package.clone();
         let landing = package.clone();
         jobs.lane.blocking(
-            "history",
+            Kind::History,
             move || {
                 let lines = log.recent().map(|text| history(&text, &asked));
                 Read::of("pacman's log", lines)

@@ -13,8 +13,8 @@ use toolbox_gui_kit::fonts::{self, SMALL, Weight};
 use toolbox_gui_kit::theme::show_scroll_rows;
 use toolbox_gui_kit::tokens::Tokens;
 use toolbox_gui_kit::widgets::{
-    ButtonKind, DialogWidth, ModalWrapper, Pending, Question, Tone, banner, mono_small,
-    pill_button, pill_button_with_icon, pill_width, pill_width_with_icon, question, right_buttons,
+    ButtonKind, DialogWidth, Modal, Pending, Question, Tone, banner, mono_small, pill_button,
+    pill_button_with_icon, pill_width, pill_width_with_icon, question, right_buttons,
 };
 use toolbox_gui_kit::{UiExt as _, icons};
 
@@ -52,7 +52,7 @@ pub fn show(ctx: &Context, context: &PageContext<'_>, session: &Session) -> bool
     let path = texts::path(session.path());
     let title = i18n::text_with(ctx, "configs-review-title", &[("path", Arg::from(&path))]);
     let close = i18n::text(ctx, "configs-review-close");
-    let outcome = ModalWrapper::new(Id::unique("toolbox_gui::configs::review"), &title)
+    let outcome = Modal::new(Id::unique("toolbox_gui::configs::review"), &title)
         .title_bar(&close)
         .width(DialogWidth::Wide)
         .show(ctx, |ui| {

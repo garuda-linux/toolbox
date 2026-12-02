@@ -13,9 +13,10 @@ use tokio::runtime::{Handle, Runtime};
 use toolbox_catalog::{ConfigFileCatalog, LoadProblem};
 use toolbox_core::ChangeSet;
 use toolbox_gui::configs::ConfigsSetup;
-use toolbox_gui::queue::Queue;
 use toolbox_gui::{App, Setup};
 use toolbox_plan::ConfigFilePath;
+use toolbox_plan::protocol::Mode;
+use toolbox_services::queue::Queue;
 use toolbox_system::{DryRunEditor, EditFolder, HelperFetch, SystemConfigFiles};
 
 use crate::common::{TALL, window};
@@ -70,7 +71,7 @@ fn setup_for(runtime: &Handle, dir: &Path, copies: EditFolder) -> ConfigsSetup {
         editing: Arc::new(DryRunEditor),
         visual: None,
         editor: None,
-        dry_run: true,
+        mode: Mode::DryRun,
     }
 }
 

@@ -8,9 +8,8 @@ use core::fmt::Write as _;
 use std::borrow::Cow;
 
 use toolbox_cli::output::{Mark, Row};
-use toolbox_core::Toggle;
 use toolbox_core::features::services::ActiveState;
-use toolbox_plan::{ShellPath, UnitScope, UserName};
+use toolbox_plan::{ShellPath, Toggle, UnitScope, UserName};
 
 use super::{GroupRow, KernelRow, LocaleRow, ServiceRow, ToggleRow, UserRow};
 use crate::out::Listing;
@@ -79,7 +78,7 @@ pub fn toggles<'a>(rows: &[&'a ToggleRow], title: &'a str, hint: &'static str) -
                     None => Mark::Unknown,
                 };
 
-                Row::new(mark, [&row.id, row.label(), &row.name])
+                Row::new(mark, [row.id.as_str(), row.label(), &row.name])
             })
             .collect(),
         hint: Some(Cow::Borrowed(hint)),
@@ -108,7 +107,11 @@ pub fn kernels<'a>(rows: &[&'a KernelRow]) -> Listing<'a> {
                     (Mark::Off, "")
                 };
 
-                let default = if row.default { "default" } else { "" };
+                let default = if row.default == Some(true) {
+                    "default"
+                } else {
+                    ""
+                };
 
                 Row::new(mark, [row.name.as_str(), &row.version, state, default])
             })

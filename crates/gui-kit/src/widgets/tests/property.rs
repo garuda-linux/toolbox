@@ -5,7 +5,7 @@ use egui_kittest::{Harness, SnapshotResults};
 
 use super::super::{NumberField, PropertyTexts, property_list};
 use crate::testing::harness;
-use crate::toasts::{ToastTexts, Toasts};
+use crate::toasts::{self, Toasts};
 
 fn copy(label: &str) -> String {
     format!("Copy {label}")
@@ -26,9 +26,8 @@ fn properties() -> Harness<'static, Toasts> {
                 list.row("Running since", "3 days");
                 list.row_with("Retries", None, |value| {
                     let mut retries = 3_u32;
-                    NumberField::new(&mut retries, 0..=10)
+                    NumberField::new("Retries", &mut retries, 0..=10)
                         .width(72.0)
-                        .name("Retries")
                         .show(value);
                 });
             });
@@ -37,7 +36,7 @@ fn properties() -> Harness<'static, Toasts> {
             toasts.show(
                 ui.ctx(),
                 page,
-                ToastTexts {
+                toasts::Texts {
                     name: "Notification",
                 },
             );

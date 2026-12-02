@@ -48,7 +48,17 @@ impl PartialEq for HelperError {
             | (Self::TooLong, Self::TooLong)
             | (Self::Unreadable, Self::Unreadable)
             | (Self::Stopped, Self::Stopped) => true,
-            _ => false,
+            (
+                Self::Missing
+                | Self::Start(_)
+                | Self::TimedOut
+                | Self::TooLong
+                | Self::Pkexec { words: _ }
+                | Self::Ended { code: _, words: _ }
+                | Self::Unreadable
+                | Self::Stopped,
+                _,
+            ) => false,
         }
     }
 }

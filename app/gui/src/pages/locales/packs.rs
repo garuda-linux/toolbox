@@ -139,7 +139,7 @@ fn row(ui: &mut Ui, context: &PageContext<'_>, item: &PackItem, state: &RowState
     control_row(ui, context, (state, &line), (control, item.on), || {
         LocaleCommand::TogglePack {
             package: item.package.clone(),
-            on: toolbox_core::Toggle::from_on(!item.on),
+            on: toolbox_plan::Toggle::from_on(!item.on),
         }
     });
 }

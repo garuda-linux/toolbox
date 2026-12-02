@@ -151,9 +151,10 @@ pub fn status(ctx: &Context, session: &Session) -> Option<Cow<'static, str>> {
                 .map(|failed| problem(ctx, failed.code, &path));
         }
         Phase::Reading => "configs-status-reading",
-        Phase::Starting(Stage::Editor) | Phase::Running(Stage::Editor) => "configs-status-editing",
+        Phase::Starting(Stage::Editor { cancelled: _ })
+        | Phase::Running(Stage::Editor { cancelled: _ }) => "configs-status-editing",
         Phase::Starting(Stage::Write) | Phase::Running(Stage::Write) => "configs-status-writing",
-        Phase::Comparing => "configs-status-comparing",
+        Phase::Comparing(_) => "configs-status-comparing",
         Phase::Review => "configs-status-review",
         Phase::Saved => "configs-status-saved",
         Phase::Unchanged => "configs-status-unchanged",
@@ -195,7 +196,7 @@ pub(super) fn row_status(ctx: &Context, row: &Row) -> Cow<'static, str> {
         return i18n::text(ctx, id);
     }
 
-    if row.link {
+    if row.target.is_some() {
         return link(ctx, row);
     }
 

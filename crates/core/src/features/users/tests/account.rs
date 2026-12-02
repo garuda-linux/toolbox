@@ -1,4 +1,4 @@
-use toolbox_plan::{FullName, HomeChange, HomeDirectory, ShellPath};
+use toolbox_plan::{FullName, HomeChange, HomeDirectory, HomeFiles, ShellPath};
 
 use super::super::Refusal;
 use super::super::account::{AccountEdit, Changes, Fields, check_account, set_account};
@@ -13,7 +13,7 @@ fn everything(home: &str) -> AccountEdit {
         shell: Some(ShellPath::new("/usr/bin/fish").unwrap()),
         home: Some(HomeChange {
             home: HomeDirectory::new(home).unwrap(),
-            move_files: true,
+            files: HomeFiles::Move,
         }),
     }
 }
@@ -46,10 +46,10 @@ fn a_moved_folder_takes_the_move_flag_along() {
     let changes = Changes::between(&start, &now, "/home/grace");
 
     assert_eq!(
-        changes.edit(true).and_then(|edit| edit.home),
+        changes.edit().and_then(|edit| edit.home),
         Some(HomeChange {
             home: HomeDirectory::new("/srv/grace").unwrap(),
-            move_files: true,
+            files: HomeFiles::Move,
         })
     );
 }

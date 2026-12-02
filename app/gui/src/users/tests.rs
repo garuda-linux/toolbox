@@ -9,12 +9,12 @@ use toolbox_core::features::users::run::{PageRun, RunKind};
 use toolbox_plan::{Toggle, UserName};
 use toolbox_services::locks::Locks;
 use toolbox_system::pkexec::Refusal;
-use toolbox_system::{LockProblem, LockSource};
+use toolbox_system::{LockError, LockSource};
 
 use super::{Users, UsersSetup};
 use crate::command::AppCommand;
 use crate::page::PageId;
-use crate::page_service::{Answer, PageService as _};
+use crate::page_service::{Answer, PageService as _, PlanEnd};
 use crate::testing::until;
 
 struct Helper {
@@ -23,10 +23,10 @@ struct Helper {
 }
 
 impl LockSource for Helper {
-    fn locks(&self) -> Result<BTreeMap<UserName, Toggle>, LockProblem> {
+    fn locks(&self) -> Result<BTreeMap<UserName, Toggle>, LockError> {
         self.reads.fetch_add(1, Ordering::SeqCst);
         if self.refuse {
-            return Err(LockProblem::Refused(Refusal::Dismissed));
+            return Err(LockError::Refused(Refusal::Dismissed));
         }
 
         Ok(BTreeMap::from([(name("ada"), Toggle::On)]))
@@ -67,7 +67,7 @@ fn settle(users: &mut Users) {
 fn nothing_is_asked_before_the_page_opens() {
     let (_runtime, helper, mut users) = users(false);
 
-    users.plan_finished(true);
+    users.plan_finished(PlanEnd::Succeeded);
     std::thread::sleep(Duration::from_millis(50));
 
     assert!(!take(&mut users));
@@ -109,7 +109,7 @@ fn a_run_takes_the_outcome_of_the_next_plan() {
 
     users.started(RunKind::Password, name("ada"));
     users.plan_started();
-    users.plan_finished(false);
+    users.plan_finished(PlanEnd::Failed);
 
     assert_eq!(
         *users.run(),
@@ -127,7 +127,7 @@ fn a_refused_run_is_not_reported_as_done() {
 
     users.started(RunKind::Password, name("ada"));
     users.plan_refused();
-    users.plan_finished(true);
+    users.plan_finished(PlanEnd::Succeeded);
 
     assert_eq!(*users.run(), PageRun::None);
 }

@@ -55,6 +55,20 @@ pub trait Prompt {
     }
 }
 
+/// Whether the question is still to be asked.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Asking {
+    /// `--yes` answered it.
+    Given,
+    Ask,
+}
+
+impl Asking {
+    pub const fn of_yes(yes: bool) -> Self {
+        if yes { Self::Given } else { Self::Ask }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Consent {
     Given,
@@ -74,8 +88,8 @@ impl Consent {
 }
 
 /// `typed` names a destructive change, which wants that name as the answer.
-pub fn consent(prompt: &mut dyn Prompt, yes: bool, typed: Option<&str>) -> Consent {
-    if yes {
+pub fn consent(prompt: &mut dyn Prompt, asking: Asking, typed: Option<&str>) -> Consent {
+    if asking == Asking::Given {
         return Consent::Given;
     }
 

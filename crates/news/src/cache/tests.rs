@@ -3,6 +3,7 @@ mod conditional;
 use core::sync::atomic::{AtomicI64, Ordering};
 use std::sync::Arc;
 
+use jiff::Timestamp;
 use parking_lot::Mutex;
 
 use super::{Cache, Clock};
@@ -30,8 +31,8 @@ struct BlocksCopy {
 }
 
 impl Clock for FakeClock {
-    fn now(&self) -> i64 {
-        self.0.load(Ordering::SeqCst)
+    fn now(&self) -> Timestamp {
+        Timestamp::from_second(self.0.load(Ordering::SeqCst)).unwrap()
     }
 }
 
@@ -121,7 +122,7 @@ fn the_first_read_downloads_and_keeps_the_posts() {
 
     assert_eq!(news.posts.len(), crate::feed::MAX_POSTS);
     assert_eq!(news.posts[0].title, NEWEST);
-    assert_eq!(news.downloaded, START);
+    assert_eq!(news.downloaded.as_second(), START);
     assert!(!news.stale);
     assert_eq!(transport.sent().len(), 1);
 }
@@ -148,7 +149,7 @@ fn offline_after_six_hours_the_copy_answers_as_stale() {
     let news = cache.news().unwrap();
 
     assert_eq!(news.posts[0].title, NEWEST);
-    assert_eq!(news.downloaded, START, "the old copy's time");
+    assert_eq!(news.downloaded.as_second(), START, "the old copy's time");
     assert!(news.stale);
     assert_eq!(transport.sent().len(), 2);
 }
@@ -163,7 +164,7 @@ fn offline_without_a_copy_says_why_then_waits() {
     assert_eq!(
         cache.news(),
         Err(NewsError::Waiting {
-            next: START + hours(6)
+            next: Timestamp::from_second(START + hours(6)).unwrap()
         })
     );
     assert_eq!(transport.sent().len(), 1);

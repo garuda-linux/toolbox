@@ -15,19 +15,19 @@ use toolbox_core::features::packages::aur::{AurCatalog, AurNames, needing_orders
 use toolbox_core::features::{Guard, Refusal, Unchecked};
 use toolbox_core::{ChangeSet, SavedChanges, Snapshot};
 use toolbox_plan::PackageName;
-use toolbox_services::aur_orders::{self, RouteProblem};
+use toolbox_services::aur_orders::{self, RouteProblemError};
 use toolbox_services::unprobed::{Needs, UnprobedReads, joined};
 use toolbox_system::{AurOrderSource, HelperLocks, LockSource as _};
 
 use super::said::say;
 use crate::change::Refused;
-use crate::out::{Out, Settings};
+use crate::out::{Out, OutputSettings};
 use crate::packages::aur;
 
 /// The helper's answers and the AUR's copy.
 pub(super) struct HelperReads<'a> {
     /// For the note when the helper goes through sudo.
-    pub settings: Settings,
+    pub settings: OutputSettings,
     pub aur: &'a dyn AurSource,
 }
 
@@ -115,7 +115,7 @@ pub(super) fn prepared(
     changes: &mut ChangeSet,
     system: &Snapshot,
     through_sudo: bool,
-    route: Result<(), RouteProblem>,
+    route: Result<(), RouteProblemError>,
     orders: &dyn AurOrderSource,
 ) -> Result<(), Refused> {
     sudo_waits(changes, through_sudo)?;
@@ -133,7 +133,7 @@ pub(super) fn prepared(
 pub fn filled(
     changes: &mut ChangeSet,
     system: &Snapshot,
-    route: Result<(), RouteProblem>,
+    route: Result<(), RouteProblemError>,
     orders: &dyn AurOrderSource,
 ) -> Result<(), Refused> {
     aur::filled(changes, system, orders, route, aur_orders::run_counter())?;

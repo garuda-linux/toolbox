@@ -12,10 +12,11 @@ use egui::accesskit::Role;
 use egui::{Key, Modifiers};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
+use toolbox_core::Snapshot;
 use toolbox_core::domains::{InstalledPackages, Packages, SyncPackages};
 use toolbox_core::testing::Queue as _;
-use toolbox_core::{Snapshot, Toggle};
-use toolbox_gui_kit::toasts::ToastKind;
+use toolbox_gui_kit::toasts;
+use toolbox_plan::Toggle;
 
 use super::DiscoverPage;
 use crate::catalogs::Catalogs;
@@ -255,7 +256,7 @@ fn copy_name_copies_the_app_and_says_so() {
     assert_eq!(
         harness.state().fixture.sent(),
         [Command::from(AppCommand::Toast {
-            kind: ToastKind::Info,
+            kind: toasts::Kind::Info,
             text: "Copied “Firefox” to the clipboard.".to_owned(),
         })]
     );

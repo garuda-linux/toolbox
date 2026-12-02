@@ -5,7 +5,7 @@ use std::time::Instant;
 
 use toolbox_system::testing::launch::FixedRunner;
 
-use super::{Launcher as _, SystemLauncher};
+use super::{ProgramStarter as _, SystemLauncher};
 use crate::command::{AppCommand, Command, CommandBus};
 use crate::testing::{PATIENCE, until};
 

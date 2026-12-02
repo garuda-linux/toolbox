@@ -1,8 +1,8 @@
 use crate::action::testing::shown;
 use crate::procedure::{Builtin, InitramfsRoot, Invocation, Program};
 use crate::{
-    DefaultEntry, GrubSetting, GrubSettings, GrubTimeout, KernelParameters, PlymouthTheme,
-    RootAction,
+    DefaultEntry, GrubSetting, GrubSettings, GrubTimeout, Initramfs, KernelParameters,
+    PlymouthTheme, RootAction,
 };
 
 fn settings() -> GrubSettings {
@@ -196,18 +196,27 @@ fn selecting_a_plymouth_theme_builds_nothing() {
 fn the_ukis_are_built_after_the_initramfs_only_when_asked() {
     let ukis = "kernel-install-uki add, or kernel-install add-all where kernel-install-uki is not installed";
 
-    assert_eq!(shown(&RootAction::RebuildUkis { initramfs: false }), [ukis]);
     assert_eq!(
-        shown(&RootAction::RebuildUkis { initramfs: true }),
+        shown(&RootAction::RebuildUkis {
+            initramfs: Initramfs::Keep
+        }),
+        [ukis]
+    );
+    assert_eq!(
+        shown(&RootAction::RebuildUkis {
+            initramfs: Initramfs::Rebuild
+        }),
         [
             "dracut-rebuild, or mkinitcpio -P where dracut-rebuild is not installed",
             ukis,
         ]
     );
     assert!(matches!(
-        RootAction::RebuildUkis { initramfs: true }
-            .procedure()
-            .as_slice(),
+        RootAction::RebuildUkis {
+            initramfs: Initramfs::Rebuild
+        }
+        .procedure()
+        .as_slice(),
         [
             Invocation::Builtin(Builtin::RebuildInitramfs {
                 root: InitramfsRoot::System
@@ -217,6 +226,13 @@ fn the_ukis_are_built_after_the_initramfs_only_when_asked() {
             }),
         ]
     ));
+    assert_eq!(
+        serde_json::to_string(&RootAction::RebuildUkis {
+            initramfs: Initramfs::Rebuild
+        })
+        .unwrap(),
+        r#"{"kind":"rebuild-ukis","initramfs":"rebuild"}"#
+    );
 }
 
 /// Garuda's script passes the initramfs dracut built, plain Arch lets
@@ -251,6 +267,7 @@ fn hostile_sdboot_kernel_actions_do_not_decode() {
         r#"{"kind":"set-kernel-cmdline","parameters":"quiet"}"#,
         r#"{"kind":"select-plymouth-theme","theme":"--reset"}"#,
         r#"{"kind":"rebuild-ukis","initramfs":"yes"}"#,
+        r#"{"kind":"rebuild-ukis","initramfs":true}"#,
     ] {
         assert!(serde_json::from_str::<RootAction>(json).is_err(), "{json}");
     }

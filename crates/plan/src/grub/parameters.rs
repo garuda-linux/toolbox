@@ -15,7 +15,7 @@ const MAX_BYTES: usize = 1024;
 
 /// A list longer than a command line holds.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
-pub enum InvalidKernelParameters {
+pub enum InvalidKernelParametersError {
     #[error("more than {max} kernel parameters")]
     TooMany { max: usize },
     #[error("a kernel command line longer than {max} bytes")]
@@ -30,11 +30,11 @@ pub struct KernelParameters(Vec<KernelParameter>);
 impl KernelParameters {
     /// # Errors
     ///
-    /// [`InvalidKernelParameters`] for more than `MAX_PARAMETERS` or
+    /// [`InvalidKernelParametersError`] for more than `MAX_PARAMETERS` or
     /// `MAX_BYTES`.
-    pub fn new(parameters: Vec<KernelParameter>) -> Result<Self, InvalidKernelParameters> {
+    pub fn new(parameters: Vec<KernelParameter>) -> Result<Self, InvalidKernelParametersError> {
         if parameters.len() > MAX_PARAMETERS {
-            return Err(InvalidKernelParameters::TooMany {
+            return Err(InvalidKernelParametersError::TooMany {
                 max: MAX_PARAMETERS,
             });
         }
@@ -47,7 +47,7 @@ impl KernelParameters {
             + blanks;
 
         if bytes > MAX_BYTES {
-            return Err(InvalidKernelParameters::TooLong { max: MAX_BYTES });
+            return Err(InvalidKernelParametersError::TooLong { max: MAX_BYTES });
         }
 
         Ok(Self(parameters))
@@ -76,28 +76,23 @@ impl KernelParameters {
     ///
     /// # Errors
     ///
-    /// [`InvalidKernelParameters`] when the list is full.
-    pub fn with(&self, parameter: KernelParameter) -> Result<Self, InvalidKernelParameters> {
+    /// [`InvalidKernelParametersError`] when the list is full.
+    pub fn with(self, parameter: KernelParameter) -> Result<Self, InvalidKernelParametersError> {
         if self.contains(parameter.as_str()) {
-            return Ok(self.clone());
+            return Ok(self);
         }
 
-        let mut parameters = self.0.clone();
+        let mut parameters = self.0;
 
         parameters.push(parameter);
         Self::new(parameters)
     }
 
     /// Without every `parameter`.
-    #[must_use = "returns a changed copy, the list itself stays as it was"]
-    pub fn without(&self, parameter: &str) -> Self {
-        Self(
-            self.0
-                .iter()
-                .filter(|own| own.as_str() != parameter)
-                .cloned()
-                .collect(),
-        )
+    #[must_use = "returns the changed list"]
+    pub fn without(mut self, parameter: &str) -> Self {
+        self.0.retain(|own| own.as_str() != parameter);
+        self
     }
 }
 
@@ -116,7 +111,7 @@ impl fmt::Display for KernelParameters {
 }
 
 impl TryFrom<Vec<KernelParameter>> for KernelParameters {
-    type Error = InvalidKernelParameters;
+    type Error = InvalidKernelParametersError;
 
     fn try_from(parameters: Vec<KernelParameter>) -> Result<Self, Self::Error> {
         Self::new(parameters)

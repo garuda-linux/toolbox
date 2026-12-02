@@ -1,6 +1,6 @@
 use proptest::prelude::*;
 
-use super::{InvalidMirrorlist, MAX_MIRRORLIST_BYTES, Mirrorlist, SAMPLE_MIRRORS};
+use super::{InvalidMirrorlistError, MAX_MIRRORLIST_BYTES, Mirrorlist, SAMPLE_MIRRORS};
 
 /// `/etc/pacman.d/chaotic-mirrorlist` of the Lima image.
 const CHAOTIC: &str = crate::testing::mirrorlist::CHAOTIC_MIRRORLIST;
@@ -41,11 +41,11 @@ fn a_mirrorlist_needs_a_server() {
 
     assert_eq!(
         Mirrorlist::new(comments).unwrap_err(),
-        InvalidMirrorlist::NoServer
+        InvalidMirrorlistError::NoServer
     );
     assert_eq!(
         Mirrorlist::new("").unwrap_err(),
-        InvalidMirrorlist::NoServer
+        InvalidMirrorlistError::NoServer
     );
 }
 
@@ -56,7 +56,7 @@ fn a_mirrorlist_has_a_size_limit() {
 
     assert_eq!(
         Mirrorlist::new(text).unwrap_err(),
-        InvalidMirrorlist::TooLarge {
+        InvalidMirrorlistError::TooLarge {
             max: MAX_MIRRORLIST_BYTES
         }
     );
@@ -91,7 +91,7 @@ fn only_comments_and_https_servers_are_allowed() {
         let text = format!("Server = https://ok.example/$repo/$arch\n{line}\n");
         assert_eq!(
             Mirrorlist::new(text).unwrap_err(),
-            InvalidMirrorlist::InvalidLine { line: 2 },
+            InvalidMirrorlistError::InvalidLine { line: 2 },
             "{line:?}"
         );
     }
@@ -106,7 +106,7 @@ fn hostnames_follow_the_dns_rules() {
         let text = format!("Server = https://{host}/x\n");
         assert_eq!(
             Mirrorlist::new(text).unwrap_err(),
-            InvalidMirrorlist::InvalidLine { line: 1 },
+            InvalidMirrorlistError::InvalidLine { line: 1 },
             "{host}"
         );
     }
@@ -161,7 +161,7 @@ proptest! {
         let text = format!("Server = https://ok.example/$repo/$arch\n{line}\u{7}\n");
         let reason = Mirrorlist::new(text).unwrap_err();
 
-        prop_assert_eq!(reason, InvalidMirrorlist::InvalidLine { line: 2 });
+        prop_assert_eq!(reason, InvalidMirrorlistError::InvalidLine { line: 2 });
     }
 
     #[test]

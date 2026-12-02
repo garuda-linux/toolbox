@@ -9,7 +9,7 @@ use core::ops::RangeInclusive;
 
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
-use crate::component::{InvalidPathShape, PathShape, has_plain_components};
+use crate::component::{InvalidPathShapeError, PathShape, has_plain_components};
 use crate::procedure::FIRST_USER_ID;
 
 /// `PATH_MAX` is far larger, but no home folder lives that deep.
@@ -33,7 +33,7 @@ pub const PEOPLE: RangeInclusive<u32> = FIRST_USER_ID..=LAST_USER_ID;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error, strum::IntoStaticStr)]
 #[strum(serialize_all = "kebab-case", prefix = "home-", const_into_str)]
-pub enum InvalidHomeDirectory {
+pub enum InvalidHomeDirectoryError {
     #[error("the home folder is empty")]
     Empty,
     #[error("the home folder is longer than {max} bytes")]
@@ -51,13 +51,13 @@ pub enum InvalidHomeDirectory {
 }
 
 /// By hand, so each shared reason keeps its own variant and code.
-impl From<InvalidPathShape> for InvalidHomeDirectory {
-    fn from(shape: InvalidPathShape) -> Self {
+impl From<InvalidPathShapeError> for InvalidHomeDirectoryError {
+    fn from(shape: InvalidPathShapeError) -> Self {
         match shape {
-            InvalidPathShape::Empty => Self::Empty,
-            InvalidPathShape::TooLong { max } => Self::TooLong { max },
-            InvalidPathShape::InvalidCharacter(character) => Self::InvalidCharacter(character),
-            InvalidPathShape::InvalidComponent(_) => Self::InvalidComponent,
+            InvalidPathShapeError::Empty => Self::Empty,
+            InvalidPathShapeError::TooLong { max } => Self::TooLong { max },
+            InvalidPathShapeError::InvalidCharacter(character) => Self::InvalidCharacter(character),
+            InvalidPathShapeError::InvalidComponent(_) => Self::InvalidComponent,
         }
     }
 }
@@ -72,34 +72,34 @@ impl From<InvalidPathShape> for InvalidHomeDirectory {
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct HomeDirectory(String);
 
-validated_string!(HomeDirectory, InvalidHomeDirectory);
+validated_string!(HomeDirectory, InvalidHomeDirectoryError);
 
 impl HomeDirectory {
     /// # Errors
     ///
-    /// [`InvalidHomeDirectory`] for an empty, overlong or relative path,
+    /// [`InvalidHomeDirectoryError`] for an empty, overlong or relative path,
     /// `/` itself, one with a control character or `:`, with blanks
     /// around it, with an empty, `.` or `..` component (which covers
     /// `//` and a trailing `/`), or outside the [`HOME_ROOTS`].
-    pub fn new(value: impl Into<String>) -> Result<Self, InvalidHomeDirectory> {
+    pub fn new(value: impl Into<String>) -> Result<Self, InvalidHomeDirectoryError> {
         let value = value.into();
 
         HOME_SHAPE.check_text(&value)?;
 
         if value.trim() != value {
-            return Err(InvalidHomeDirectory::OuterBlank);
+            return Err(InvalidHomeDirectoryError::OuterBlank);
         }
 
         let Some(rest) = value.strip_prefix('/') else {
-            return Err(InvalidHomeDirectory::NotAbsolute);
+            return Err(InvalidHomeDirectoryError::NotAbsolute);
         };
 
         if !has_plain_components(rest) {
-            return Err(InvalidHomeDirectory::InvalidComponent);
+            return Err(InvalidHomeDirectoryError::InvalidComponent);
         }
 
         if !HOME_ROOTS.iter().any(|root| value.starts_with(root)) {
-            return Err(InvalidHomeDirectory::OutsideRoots);
+            return Err(InvalidHomeDirectoryError::OutsideRoots);
         }
 
         Ok(Self(value))
@@ -108,7 +108,7 @@ impl HomeDirectory {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
 #[error("the user id {0} is not between 1 and {LAST_USER_ID}")]
-pub struct InvalidUserId(pub u32);
+pub struct InvalidUserIdError(pub u32);
 
 /// A user id a new account may ask for: never 0, never above `UID_MAX`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -117,10 +117,10 @@ pub struct UserId(u32);
 impl UserId {
     /// # Errors
     ///
-    /// [`InvalidUserId`] for 0 and for a number above [`LAST_USER_ID`].
-    pub const fn new(value: u32) -> Result<Self, InvalidUserId> {
+    /// [`InvalidUserIdError`] for 0 and for a number above [`LAST_USER_ID`].
+    pub const fn new(value: u32) -> Result<Self, InvalidUserIdError> {
         if value == 0 || value > LAST_USER_ID {
-            Err(InvalidUserId(value))
+            Err(InvalidUserIdError(value))
         } else {
             Ok(Self(value))
         }
@@ -181,6 +181,13 @@ pub enum NewHome {
 #[serde(deny_unknown_fields)]
 pub struct HomeChange {
     pub home: HomeDirectory,
-    /// Without it only the account's entry changes.
-    pub move_files: bool,
+    pub files: HomeFiles,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum HomeFiles {
+    Move,
+    /// Only the account's entry changes.
+    Leave,
 }

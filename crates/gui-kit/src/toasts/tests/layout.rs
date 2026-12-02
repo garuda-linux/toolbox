@@ -3,7 +3,7 @@ use egui::{Rect, Shape};
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable as _;
 
-use super::super::{MAX_WIDTH, ToastKind, Toasts};
+use super::super::{Kind, MAX_WIDTH, Toasts};
 use super::{TEXTS, shown, with};
 use crate::testing::{filled_rect, harness, painted_text};
 use crate::tokens;
@@ -23,10 +23,10 @@ fn note(harness: &Harness<'static, Toasts>) -> Rect {
 
 #[test]
 fn a_short_sentence_stays_on_one_line_and_the_note_grows_for_it() {
-    let one_word = shown(with(ToastKind::Info, "Failed"));
+    let one_word = shown(with(Kind::Info, "Failed"));
     let line = one_word.get_by_label("Failed").rect().height();
 
-    let harness = shown(with(ToastKind::Info, SHORT));
+    let harness = shown(with(Kind::Info, SHORT));
     let text = harness.get_by_label(SHORT).rect();
 
     assert!(
@@ -43,7 +43,7 @@ fn a_short_sentence_stays_on_one_line_and_the_note_grows_for_it() {
 
 #[test]
 fn a_long_text_wraps_at_the_widest_note() {
-    let harness = shown(with(ToastKind::Info, LONG));
+    let harness = shown(with(Kind::Info, LONG));
 
     let width = note(&harness).width();
     assert!((width - MAX_WIDTH).abs() < 0.5, "the note is {width} wide");
@@ -53,7 +53,7 @@ fn a_long_text_wraps_at_the_widest_note() {
 fn a_note_keeps_inside_a_narrow_window() {
     let mut harness = harness(320.0, 300.0).build_ui_state(
         |ui, toasts: &mut Toasts| toasts.show(ui.ctx(), ui.max_rect(), TEXTS),
-        with(ToastKind::Info, SHORT),
+        with(Kind::Info, SHORT),
     );
 
     harness.run_steps(2);
@@ -64,7 +64,7 @@ fn a_note_keeps_inside_a_narrow_window() {
 
 #[test]
 fn the_padding_is_kirigamis_large_spacing_all_round() {
-    let harness = shown(with(ToastKind::Info, SHORT));
+    let harness = shown(with(Kind::Info, SHORT));
     let note = note(&harness);
     let text = harness.get_by_label(SHORT).rect();
 
@@ -82,7 +82,7 @@ fn the_padding_is_kirigamis_large_spacing_all_round() {
 
 #[test]
 fn a_note_is_the_complementary_set_at_ninety_percent_with_its_own_text() {
-    let harness = shown(with(ToastKind::Info, SHORT));
+    let harness = shown(with(Kind::Info, SHORT));
     let tokens = tokens::current(&harness.ctx);
 
     let fill = filled_rect(&harness, tokens.roles.complementary.gamma_multiply(0.9));
@@ -109,7 +109,7 @@ fn rects_within(shape: &Shape) -> Vec<RectShape> {
 /// the shadow shade, and 3 px up and 10 px soft at 24 %.
 #[test]
 fn a_note_casts_darklys_two_layer_popup_shadow() {
-    let harness = shown(with(ToastKind::Info, SHORT));
+    let harness = shown(with(Kind::Info, SHORT));
     let tokens = tokens::current(&harness.ctx);
     let note = note(&harness);
 

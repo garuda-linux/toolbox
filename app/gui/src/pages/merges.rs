@@ -10,7 +10,9 @@ use egui::{Context, Id, Label, Layout, ScrollArea, Ui, vec2};
 use toolbox_core::features::merges::{CachedComparison, Pick};
 use toolbox_gui_kit::fonts::{BODY, Weight};
 use toolbox_gui_kit::theme::show_scroll;
-use toolbox_gui_kit::widgets::{DialogWidth, ModalWrapper, NavLook, Pending, Tone, nav_row, rich};
+use toolbox_gui_kit::widgets::{
+    DialogWidth, Modal, NavLook, NavWidth, Pending, Tone, nav_row, rich,
+};
 use toolbox_gui_kit::{UiExt as _, icons};
 use toolbox_plan::{CopyKind, MergeCopy};
 use toolbox_system::MergePair;
@@ -89,8 +91,7 @@ pub fn show(dialog: &mut MergeDialog, ctx: &Context, context: &PageContext<'_>) 
     let close = i18n::text(ctx, "dialog-close");
     let pairs = context.service::<Home>().merges().pairs();
 
-    let modal =
-        ModalWrapper::new(Id::unique("toolbox_gui::home::merges"), &title).title_bar(&close);
+    let modal = Modal::new(Id::unique("toolbox_gui::home::merges"), &title).title_bar(&close);
 
     // Two files side by side or the editor need the window. A copy that only
     // has a line and an answer fits beside the list in a medium dialog, a
@@ -195,7 +196,7 @@ fn list(ui: &mut Ui, dialog: &mut MergeDialog, context: &PageContext<'_>, pairs:
     ui.add_space(ui.tokens().sizes.control_gap);
 
     let look = NavLook {
-        expanded: true,
+        width: NavWidth::Expanded,
         height: ui.tokens().sizes.nav_row_height,
     };
 

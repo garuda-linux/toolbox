@@ -5,7 +5,7 @@
 mod tests;
 
 use serde::{Deserialize, Serialize};
-use toolbox_plan::{InvalidName, PackageName};
+use toolbox_plan::{InvalidNameError, PackageName};
 use toolbox_text::OutsideText;
 
 /// Why a package is in the order, in paru's words `TARGET`, `DEP` and `MAKE`.
@@ -41,11 +41,11 @@ pub struct AurOrder {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
-pub enum InvalidOrder {
+pub enum OrderError {
     #[error("paru printed an incomplete order line: {0}")]
     Line(OutsideText),
     #[error(transparent)]
-    Name(#[from] InvalidName),
+    Name(#[from] InvalidNameError),
 }
 
 /// Reads the output of `paru -Po`. Lines of other kinds are skipped, as a
@@ -54,13 +54,13 @@ pub enum InvalidOrder {
 ///
 /// # Errors
 ///
-/// [`InvalidOrder`] for a cut line or a name pacman would refuse.
-pub fn parse_order(text: &str) -> Result<AurOrder, InvalidOrder> {
+/// [`OrderError`] for a cut line or a name pacman would refuse.
+pub fn parse_order(text: &str) -> Result<AurOrder, OrderError> {
     let mut order = AurOrder::default();
 
     for line in text.lines() {
         let fields: Vec<&str> = line.split_whitespace().collect();
-        let whole = || InvalidOrder::Line(toolbox_text::plain(line));
+        let whole = || OrderError::Line(toolbox_text::plain(line));
         match fields.as_slice() {
             ["REPO", role, _repo, name] => order.repo.push(RepoInstall {
                 role: role_of(role).ok_or_else(whole)?,

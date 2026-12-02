@@ -6,12 +6,13 @@ use tokio::runtime::Runtime;
 use toolbox_core::features::bootrepair::page::{Booted, Facts, Offer, Progress};
 use toolbox_core::features::bootrepair::{Refusal, RepairFacts};
 use toolbox_core::{ChangeSet, Snapshot};
+use toolbox_plan::Toggle;
 use toolbox_system::{DryRunRepair, ProbeError, RepairSource};
 
 use super::{BootRepair, BootRepairSetup};
 use crate::command::{AppCommand, BootRepairCommand};
 use crate::page::PageId;
-use crate::page_service::{Answer, PageService as _};
+use crate::page_service::{Answer, PageService as _, PlanEnd};
 use crate::testing::until;
 
 #[derive(Default)]
@@ -24,7 +25,7 @@ impl RepairSource for Counted {
     }
 }
 
-fn repair(forced: bool) -> (Runtime, Arc<Counted>, BootRepair) {
+fn repair(forced: Toggle) -> (Runtime, Arc<Counted>, BootRepair) {
     let runtime = Runtime::new().unwrap();
     let source = Arc::new(Counted::default());
     let setup = BootRepairSetup {
@@ -65,7 +66,7 @@ fn handle(repair: &mut BootRepair, command: BootRepairCommand) -> bool {
             &ChangeSet::default(),
             &Snapshot::default(),
         )
-        .taken
+        .is_taken()
 }
 
 fn offers(answers: &[AppCommand]) -> Vec<bool> {
@@ -83,7 +84,7 @@ fn offers(answers: &[AppCommand]) -> Vec<bool> {
 
 #[test]
 fn an_installed_system_hides_the_page_and_reads_nothing() {
-    let (_runtime, source, mut repair) = repair(false);
+    let (_runtime, source, mut repair) = repair(Toggle::Off);
 
     repair.open();
     std::thread::sleep(Duration::from_millis(50));
@@ -96,7 +97,7 @@ fn an_installed_system_hides_the_page_and_reads_nothing() {
 
 #[test]
 fn the_live_iso_offers_the_page_and_reads_once() {
-    let (_runtime, source, mut repair) = repair(false);
+    let (_runtime, source, mut repair) = repair(Toggle::Off);
 
     repair.see_live(Booted::Live);
     assert_eq!(repair.offer(), Offer::Live);
@@ -111,7 +112,7 @@ fn the_live_iso_offers_the_page_and_reads_once() {
 
 #[test]
 fn the_flag_shows_the_test_mode_and_a_run_reads_again_after_it_ended() {
-    let (_runtime, source, mut repair) = repair(true);
+    let (_runtime, source, mut repair) = repair(Toggle::On);
 
     assert_eq!(repair.offer(), Offer::Test);
     repair.open();
@@ -119,7 +120,7 @@ fn the_flag_shows_the_test_mode_and_a_run_reads_again_after_it_ended() {
 
     repair.started();
     repair.plan_started();
-    repair.plan_finished(false);
+    repair.plan_finished(PlanEnd::Failed);
 
     assert_eq!(repair.progress(), Progress::Failed);
     until("the disks were never read again", || {
@@ -158,7 +159,7 @@ fn forget_is_the_services_and_a_refusal_goes_when_dismissed() {
         &Snapshot::default(),
     );
 
-    assert!(dismissed.taken);
+    assert!(dismissed.is_taken());
     assert!(repair.refusal().is_none());
 }
 

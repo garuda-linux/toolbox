@@ -28,12 +28,17 @@ const REACH: f32 = 32.0;
 
 struct Live {
     state: RenderState,
-    pipeline: Option<gpu::Pipeline>,
-    /// The GPU refused the pipeline, so surfaces keep their tint.
-    refused: bool,
+    pipeline: Pipeline,
     requests: Vec<Request>,
     targets: HashMap<(LayerId, usize), gpu::Target>,
     glyphs: Option<Glyphs>,
+}
+
+/// Refused, the GPU keeps surfaces at their tint until a restart.
+enum Pipeline {
+    Untried,
+    Ready(gpu::Pipeline),
+    Refused,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -48,8 +53,7 @@ impl Live {
         // targets' textures for good.
         self.release_all_but(&[]);
         self.state = state;
-        self.pipeline = None;
-        self.refused = false;
+        self.pipeline = Pipeline::Untried;
         self.glyphs = None;
     }
 
@@ -58,7 +62,7 @@ impl Live {
     /// hands over the whole atlas itself whenever it changed.
     fn sync_glyphs(&mut self, ctx: &Context) {
         let now = ctx.fonts(|fonts| Glyphs {
-            size: fonts.font_image_size(),
+            size: fonts.font_image_resolution(),
             fill: fonts.font_atlas_fill_ratio(),
         });
 
@@ -93,16 +97,12 @@ impl Live {
             self.sync_glyphs(ctx);
         }
 
-        if self.refused {
-            return;
+        if matches!(self.pipeline, Pipeline::Untried) {
+            self.pipeline =
+                gpu::Pipeline::new(&self.state).map_or(Pipeline::Refused, Pipeline::Ready);
         }
 
-        if self.pipeline.is_none() {
-            self.pipeline = gpu::Pipeline::new(&self.state);
-            self.refused = self.pipeline.is_none();
-        }
-
-        let Some(pipeline) = self.pipeline.as_ref() else {
+        let Pipeline::Ready(pipeline) = &self.pipeline else {
             return;
         };
 
@@ -227,8 +227,7 @@ pub fn install(ctx: &Context, state: RenderState) {
 
     let live = Arc::new(Mutex::new(Live {
         state,
-        pipeline: None,
-        refused: false,
+        pipeline: Pipeline::Untried,
         requests: Vec::new(),
         targets: HashMap::new(),
         glyphs: None,

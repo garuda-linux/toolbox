@@ -12,7 +12,7 @@ use toolbox_plan::{ConfigFilePath, ConfigText, FetchRefusal, Fingerprint, MAX_CO
 use super::resolve::resolve;
 use super::write::{Replaced, WriteError, write_real};
 use super::{ConfigRead, Found, ReadError, inspect, look, read_config_file};
-use crate::secure::Unreadable;
+use crate::secure::UnreadableError;
 pub(super) use crate::test_support::{BACKUPS, path, text};
 
 /// A root folder with `etc/fstab` and `etc/conf.d`.
@@ -231,7 +231,7 @@ fn a_read_error_says_why_in_the_words_of_the_console() {
 #[test]
 fn missing_content_maps_to_a_missing_file() {
     assert!(matches!(
-        ReadError::from(Unreadable::Missing),
+        ReadError::from(UnreadableError::Missing),
         ReadError::Refused(FetchRefusal::Missing)
     ));
 }
@@ -249,7 +249,7 @@ fn a_linked_folder_reads_as_missing() {
     assert_eq!(
         inspect(root.path(), &path("/etc/fstab")),
         Found::Link {
-            target: "/etc/fstab".to_owned(),
+            target: toolbox_text::plain("/etc/fstab"),
             reason: FetchRefusal::Outside,
         }
     );

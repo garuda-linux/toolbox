@@ -46,3 +46,18 @@ fn a_texture_the_renderer_lacks_is_left_out_and_the_render_is_incomplete() {
     assert_eq!(all.len(), 1);
     assert!(whole);
 }
+
+#[test]
+fn a_hole_an_embedded_view_cuts_is_kept_for_the_renderer_to_clear() {
+    use egui::epaint::{ClippedPrimitive, Primitive};
+    use egui::{Rect, pos2};
+
+    let hole = ClippedPrimitive {
+        clip_rect: Rect::EVERYTHING,
+        primitive: Primitive::Clear(Rect::from_min_max(pos2(0.0, 0.0), pos2(10.0, 10.0))),
+    };
+
+    let (kept, complete) = super::drawable(vec![hole], |_| false);
+    assert_eq!(kept.len(), 1);
+    assert!(complete);
+}

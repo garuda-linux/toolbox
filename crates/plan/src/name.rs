@@ -124,13 +124,13 @@ impl fmt::Display for Reason {
 
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 #[error("invalid {kind} `{}`: {reason}", Shown::new(.value))]
-pub struct InvalidName {
+pub struct InvalidNameError {
     kind: NameKind,
     value: String,
     reason: Reason,
 }
 
-impl InvalidName {
+impl InvalidNameError {
     pub fn new(kind: NameKind, value: impl Into<String>, reason: Reason) -> Self {
         Self {
             kind,
@@ -188,7 +188,7 @@ where
 {
     /// # Errors
     ///
-    /// [`InvalidName`] when `value` breaks the rule.
+    /// [`InvalidNameError`] when `value` breaks the rule.
     ///
     /// # Examples
     ///
@@ -197,16 +197,16 @@ where
     ///
     /// assert_eq!(PackageName::new("linux-zen")?.as_str(), "linux-zen");
     /// assert!(PackageName::new("vim;rm").is_err());
-    /// # Ok::<(), toolbox_plan::InvalidName>(())
+    /// # Ok::<(), toolbox_plan::InvalidNameError>(())
     /// ```
-    pub fn new(value: impl Into<String>) -> Result<Self, InvalidName> {
+    pub fn new(value: impl Into<String>) -> Result<Self, InvalidNameError> {
         let value = value.into();
         match R::check(&value) {
             Ok(()) => Ok(Self {
                 value: R::normalize(value),
                 rule: PhantomData,
             }),
-            Err(reason) => Err(InvalidName::new(R::KIND, value, reason)),
+            Err(reason) => Err(InvalidNameError::new(R::KIND, value, reason)),
         }
     }
 
@@ -275,7 +275,7 @@ impl<R> core::str::FromStr for Name<R>
 where
     R: Rule,
 {
-    type Err = InvalidName;
+    type Err = InvalidNameError;
 
     fn from_str(s: &str) -> Result<Self, Self::Err> {
         Self::new(s)
@@ -286,7 +286,7 @@ impl<R> TryFrom<String> for Name<R>
 where
     R: Rule,
 {
-    type Error = InvalidName;
+    type Error = InvalidNameError;
 
     fn try_from(value: String) -> Result<Self, Self::Error> {
         Self::new(value)

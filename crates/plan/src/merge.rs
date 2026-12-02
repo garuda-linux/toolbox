@@ -7,7 +7,7 @@ use std::fmt;
 
 use serde::{Deserialize, Serialize};
 
-use crate::config_file::{ConfigFilePath, ConfigText, Fingerprint, InvalidConfigFilePath};
+use crate::config_file::{ConfigFilePath, ConfigText, Fingerprint, InvalidConfigFilePathError};
 use crate::procedure::{Command, Program};
 use crate::shown::Shown;
 
@@ -44,9 +44,9 @@ pub enum CopyKind {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
-pub enum InvalidMergeCopy {
+pub enum InvalidMergeCopyError {
     #[error(transparent)]
-    Path(#[from] InvalidConfigFilePath),
+    Path(#[from] InvalidConfigFilePathError),
     #[error("`{}` is no copy pacman leaves beside a configuration file", Shown::new(.0))]
     NoCopy(String),
 }
@@ -91,7 +91,7 @@ pub struct MergeResolve {
 
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 #[error("`{}` cannot be resolved this way", Shown::new(.0.path.as_str()))]
-pub struct UnfitChoice(MergeCopy);
+pub struct UnfitChoiceError(MergeCopy);
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -103,12 +103,12 @@ struct RawMergeResolve {
 impl MergeCopy {
     /// # Errors
     ///
-    /// [`InvalidMergeCopy`] for a path that is no [`ConfigFilePath`], or
+    /// [`InvalidMergeCopyError`] for a path that is no [`ConfigFilePath`], or
     /// whose name does not end like one of pacman's copies.
-    pub fn new(value: impl Into<String>) -> Result<Self, InvalidMergeCopy> {
+    pub fn new(value: impl Into<String>) -> Result<Self, InvalidMergeCopyError> {
         let path = ConfigFilePath::new(value)?;
         let Some((kind, original)) = split_copy(path.as_str()) else {
-            return Err(InvalidMergeCopy::NoCopy(path.to_string()));
+            return Err(InvalidMergeCopyError::NoCopy(path.to_string()));
         };
 
         let original = ConfigFilePath::new(original)?;
@@ -151,7 +151,7 @@ impl fmt::Display for MergeCopy {
 }
 
 impl TryFrom<String> for MergeCopy {
-    type Error = InvalidMergeCopy;
+    type Error = InvalidMergeCopyError;
 
     fn try_from(value: String) -> Result<Self, Self::Error> {
         Self::new(value)
@@ -159,7 +159,7 @@ impl TryFrom<String> for MergeCopy {
 }
 
 impl core::str::FromStr for MergeCopy {
-    type Err = InvalidMergeCopy;
+    type Err = InvalidMergeCopyError;
 
     fn from_str(s: &str) -> Result<Self, Self::Err> {
         Self::new(s)
@@ -193,7 +193,7 @@ impl MergeChoice {
 }
 
 impl TryFrom<RawMergeResolve> for MergeResolve {
-    type Error = UnfitChoice;
+    type Error = UnfitChoiceError;
 
     fn try_from(raw: RawMergeResolve) -> Result<Self, Self::Error> {
         Self::new(raw.copy, raw.choice)
@@ -203,11 +203,11 @@ impl TryFrom<RawMergeResolve> for MergeResolve {
 impl MergeResolve {
     /// # Errors
     ///
-    /// [`UnfitChoice`] for a choice the copy does not allow, see
+    /// [`UnfitChoiceError`] for a choice the copy does not allow, see
     /// [`MergeChoice::fits`].
-    pub fn new(copy: MergeCopy, choice: MergeChoice) -> Result<Self, UnfitChoice> {
+    pub fn new(copy: MergeCopy, choice: MergeChoice) -> Result<Self, UnfitChoiceError> {
         if !choice.fits(&copy) {
-            return Err(UnfitChoice(copy));
+            return Err(UnfitChoiceError(copy));
         }
 
         Ok(Self { copy, choice })

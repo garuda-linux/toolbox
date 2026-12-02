@@ -3,6 +3,7 @@
 //! names.
 
 use toolbox_plan::PackageName;
+use toolbox_state::packages::Origin;
 
 pub(super) const PREFIX: &str = "linux";
 const HEADERS: &str = "-headers";
@@ -20,10 +21,10 @@ pub(super) fn headers_of(name: &PackageName) -> Option<PackageName> {
     PackageName::new(format!("{name}{HEADERS}")).ok()
 }
 
-pub(super) fn priority(repo: &str) -> usize {
+pub(super) fn priority(origin: &Origin) -> usize {
     REPO_PRIORITY
         .iter()
-        .position(|known| *known == repo)
+        .position(|known| matches!(origin, Origin::Repository(repo) if repo == known))
         .unwrap_or(REPO_PRIORITY.len())
 }
 

@@ -1,6 +1,8 @@
 //! The guards for a queue that came from disk. It was restored before
 //! the system was known, so nothing checked it.
 
+use toolbox_plan::Toggle;
+
 use super::guards::{is_current, lockable, removable, removable_group, takes_last_admin};
 use super::home::is_taken;
 use super::{Accounts, Refusal, accounts, editable, membership_allowed, shell_is_listed};
@@ -9,7 +11,7 @@ use crate::domains::{
     RemovedGroups, RemovedUsers,
 };
 use crate::features::{RefusalText as _, drop_refused};
-use crate::{ChangeSet, Queued, Snapshot, Toggle};
+use crate::{ChangeSet, Queued, Snapshot};
 
 /// Drops every queued removal, leave and account detail the page would
 /// refuse. The locks wait for their flags in [`recheck_locks`].

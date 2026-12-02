@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 use toolbox_config::Paths;
 
 #[derive(Debug, thiserror::Error)]
-enum NotPrivate {
+enum NotPrivateError {
     #[error("{0}")]
     Unreadable(std::io::Error),
     #[error("not a folder")]
@@ -46,25 +46,25 @@ fn temporary(dir: &Path) -> Option<PathBuf> {
 /// The temporary folder is shared, so another user may have made `dir`
 /// first as a link or as a writable folder. Only a real folder of ours that
 /// nobody else can write counts, and the check never follows a link.
-fn private_folder(dir: &Path) -> Result<(), NotPrivate> {
+fn private_folder(dir: &Path) -> Result<(), NotPrivateError> {
     if let Err(error) = std::fs::DirBuilder::new().mode(0o700).create(dir)
         && error.kind() != std::io::ErrorKind::AlreadyExists
     {
-        return Err(NotPrivate::Unreadable(error));
+        return Err(NotPrivateError::Unreadable(error));
     }
 
-    let meta = std::fs::symlink_metadata(dir).map_err(NotPrivate::Unreadable)?;
+    let meta = std::fs::symlink_metadata(dir).map_err(NotPrivateError::Unreadable)?;
 
     if !meta.file_type().is_dir() {
-        return Err(NotPrivate::NoFolder);
+        return Err(NotPrivateError::NoFolder);
     }
 
     if meta.uid() != rustix::process::getuid().as_raw() {
-        return Err(NotPrivate::Owner(meta.uid()));
+        return Err(NotPrivateError::Owner(meta.uid()));
     }
 
     if meta.mode() & 0o022 != 0 {
-        return Err(NotPrivate::Writable(meta.mode() & 0o7777));
+        return Err(NotPrivateError::Writable(meta.mode() & 0o7777));
     }
 
     Ok(())

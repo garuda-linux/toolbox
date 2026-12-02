@@ -16,7 +16,7 @@ use std::sync::Arc;
 
 use tokio::runtime::Handle;
 use toolbox_config::Paths;
-use toolbox_gui_kit::toasts::ToastKind;
+use toolbox_gui_kit::toasts;
 use toolbox_system::{ProgramRunner, RunError, SystemRunner};
 
 pub(crate) use self::stderr::StderrFile;
@@ -29,7 +29,7 @@ use crate::{i18n, log_folder};
 const TAIL_LINES: usize = 5;
 
 /// Starts programs outside the Console. Dry runs start nothing.
-pub trait Launcher: Debug + Send + Sync {
+pub trait ProgramStarter: Debug + Send + Sync {
     /// Starts `program` in the background and returns at once. A start
     /// that fails says so in a toast.
     fn start(&self, program: &Path, args: &[&str]);
@@ -101,7 +101,7 @@ struct Start {
     runner: Arc<dyn ProgramRunner>,
 }
 
-impl Launcher for SystemLauncher {
+impl ProgramStarter for SystemLauncher {
     fn start(&self, program: &Path, args: &[&str]) {
         let start = Start {
             program: program.to_path_buf(),
@@ -192,14 +192,14 @@ impl Start {
     fn toast(&self, id: &str, args: &[(&'static str, Arg<'_>)]) {
         let text = i18n::text_with(&self.ctx, id, args);
         self.commands.send(AppCommand::Toast {
-            kind: ToastKind::Error,
+            kind: toasts::Kind::Error,
             text: text.into_owned(),
         });
         self.ctx.request_repaint();
     }
 }
 
-impl Launcher for DryRunLauncher {
+impl ProgramStarter for DryRunLauncher {
     fn start(&self, program: &Path, _args: &[&str]) {
         tracing::info!("dry run: {} would start now", program.display());
     }

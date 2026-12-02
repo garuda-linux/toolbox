@@ -43,9 +43,8 @@ fn playground(steps: Vec<Step>, dir: &Path, patience: Duration) -> Harness<'stat
                 .labelled_by(label.id);
             ui.label(format!("Typed: {}", state.typed));
 
-            NumberField::new(&mut state.count, 1..=99)
+            NumberField::new("Count", &mut state.count, 1..=99)
                 .unit("x")
-                .name("Count")
                 .show(ui);
             ui.label(format!("Count: {}", state.count));
 

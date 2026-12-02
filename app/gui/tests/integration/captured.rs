@@ -27,10 +27,10 @@ use toolbox_plan::{
     PackageName, Toggle, UnitScope, UserConfigEdit, UserName, WifiBackend,
 };
 use toolbox_services::catalogs::Catalogs;
-use toolbox_services::dkms::{Dkms, DkmsFailure};
+use toolbox_services::dkms::{Dkms, DkmsError};
 use toolbox_state::parts::{MaskedUnits, MaskedUserUnits};
 use toolbox_system::{
-    BootMenuSource, CallError, Chosen, FileChooser, Host, LockProblem, LockSource, MenuRead,
+    BootMenuSource, CallError, Chosen, FileChooser, Host, LockError, LockSource, MenuRead,
     parse_accounts, parse_available_shells, parse_login_shells,
 };
 
@@ -68,7 +68,7 @@ impl UnitLister for CapturedUnits {
 struct NoLocks;
 
 impl LockSource for NoLocks {
-    fn locks(&self) -> Result<BTreeMap<UserName, Toggle>, LockProblem> {
+    fn locks(&self) -> Result<BTreeMap<UserName, Toggle>, LockError> {
         Ok(BTreeMap::new())
     }
 }
@@ -129,7 +129,7 @@ fn covered(mut setup: Setup, ctx: &egui::Context) -> Setup {
             SampleNews.news()
         })),
         dkms: Some(reader::spawn_fallible(handle, repaint(), "dkms", || {
-            Ok::<_, DkmsFailure>(Dkms::Modules(parse_status(INSTALLED_DKMS)))
+            Ok::<_, DkmsError>(Dkms::Modules(parse_status(INSTALLED_DKMS)))
         })),
         units: Some(units::spawn(
             handle,

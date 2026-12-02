@@ -19,7 +19,7 @@ use toolbox_core::domains::MergeCopies;
 use toolbox_core::features::configs::Diff;
 use toolbox_core::features::merges::{self, Standing, choice, standing};
 use toolbox_core::{ChangeSet, Snapshot};
-use toolbox_plan::{ConfigFilePath, ConfigText, MergeCopy, Resolution};
+use toolbox_plan::{ConfigText, MergeCopy, Resolution};
 use toolbox_system::{MergePair, MergeSource as _, Pacdiff, SystemConfigFiles, read_pair};
 use toolbox_text::OutsideText;
 
@@ -30,16 +30,44 @@ use crate::names::NoHelper;
 use crate::out::{self, Listing, Out};
 use crate::{filter, system, unavailable};
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+/// A copy the toolbox never opens is withheld as outside text. JSON gives
+/// it an empty `file` and `kind`.
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct MergeRow {
-    #[serde(serialize_with = "toolbox_text::serialize_text")]
     pub copy: Result<MergeCopy, OutsideText>,
-    /// `None` for a copy the toolbox never opens.
-    #[serde(serialize_with = "serialize_file")]
-    pub file: Option<ConfigFilePath>,
-    pub kind: String,
-    #[serde(flatten)]
     pub state: MergeState,
+}
+
+#[derive(Serialize)]
+struct MergeJson<'a> {
+    copy: &'a str,
+    file: &'a str,
+    kind: &'static str,
+    #[serde(flatten)]
+    state: MergeState,
+}
+
+impl MergeRow {
+    fn file(&self) -> &str {
+        self.copy
+            .as_ref()
+            .map_or("", |copy| copy.original().as_str())
+    }
+}
+
+impl Serialize for MergeRow {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        MergeJson {
+            copy: toolbox_text::checked_text(&self.copy),
+            file: self.file(),
+            kind: self.copy.as_ref().map_or("", |copy| copy.kind().into_str()),
+            state: self.state,
+        }
+        .serialize(serializer)
+    }
 }
 
 /// How a copy stands against its file. JSON has the variant as `state`
@@ -76,24 +104,8 @@ impl fmt::Display for MergeState {
 
 impl filter::Named for MergeRow {
     fn names(&self) -> impl Iterator<Item = &str> {
-        [
-            toolbox_text::checked_text(&self.copy),
-            self.file.as_ref().map_or("", ConfigFilePath::as_str),
-        ]
-        .into_iter()
+        [toolbox_text::checked_text(&self.copy), self.file()].into_iter()
     }
-}
-
-/// The file of a copy, `""` for a copy the toolbox never opens.
-#[expect(
-    clippy::ref_option,
-    reason = "serde hands a field over by reference, so the option cannot be taken by value"
-)]
-fn serialize_file<S>(file: &Option<ConfigFilePath>, serializer: S) -> Result<S::Ok, S::Error>
-where
-    S: serde::Serializer,
-{
-    serializer.serialize_str(file.as_ref().map_or("", ConfigFilePath::as_str))
 }
 
 pub fn command(command: &MergesCommand, runtime: &Runtime, out: &mut Out<'_>) -> Exit {
@@ -168,16 +180,12 @@ pub fn rows(paths: &[PathBuf], read: &dyn Fn(&MergeCopy) -> MergePair) -> Vec<Me
                 Ok(copy) => {
                     let pair = read(&copy);
                     MergeRow {
-                        file: Some(copy.original().clone()),
-                        kind: copy.kind().into_str().to_owned(),
                         state: state(&pair),
                         copy: Ok(copy),
                     }
                 }
                 Err(_withheld) => MergeRow {
                     copy: Err(toolbox_text::plain(&shown)),
-                    file: None,
-                    kind: String::new(),
                     state: MergeState::TerminalOnly,
                 },
             }
@@ -248,7 +256,7 @@ fn listing<'a>(rows: &[&'a MergeRow]) -> Listing<'a> {
                     mark,
                     [
                         Cow::from(toolbox_text::checked_text(&row.copy)),
-                        Cow::from(row.file.as_ref().map_or("", ConfigFilePath::as_str)),
+                        Cow::from(row.file()),
                         Cow::from(row.state.to_string()),
                     ],
                 )

@@ -25,7 +25,7 @@ use toolbox_plan::{ConfigReload, EntryId, GroupName, PackageName, UnitName, User
 use user_config::{RawUserFile, RawUserIni, RawUserJson};
 
 use crate::source::{RawCatalog, RawSection};
-use crate::{CatalogError, EntryProblem, Problem, SectionId, source};
+use crate::{CatalogError, EntryProblem, RuleError, SectionId, source};
 
 pub const COMPONENTS: &str = "components.toml";
 pub const SETTINGS: &str = "settings.toml";
@@ -221,7 +221,7 @@ impl RawSection<RawEntry> {
         source::claim_section(&self.id, &self.title, &self.icon, self.entry.len(), seen)
             .map_err(|problem| EntryProblem::new(self.id.clone(), problem))?;
         let id = SectionId::new(self.id.clone())
-            .map_err(|_invalid| EntryProblem::new(self.id, Problem::BadId))?;
+            .map_err(|_invalid| EntryProblem::new(self.id, RuleError::BadId))?;
 
         let entries = self
             .entry

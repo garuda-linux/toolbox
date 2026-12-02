@@ -250,7 +250,7 @@ fn another_scheme_gives_other_fills() {
 
 #[test]
 fn an_index_past_the_palette_wraps_round() {
-    let (_, _, tokens) = cases()[0];
+    let (_, _, tokens) = &cases()[0];
     assert_eq!(tokens.tiles.of(LETTER_HUES + 2), tokens.tiles.of(2));
 }
 

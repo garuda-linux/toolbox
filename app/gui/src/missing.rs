@@ -11,7 +11,7 @@ use eframe::CreationContext;
 use egui::{CentralPanel, Context, FontFamily, Id, Rect, Ui, UiBuilder, ViewportCommand, vec2};
 use fluent_templates::LanguageIdentifier;
 use toolbox_gui_kit::fonts::{BODY, Weight};
-use toolbox_gui_kit::toasts::{ToastTexts, Toasts};
+use toolbox_gui_kit::toasts::{self, Toasts};
 use toolbox_gui_kit::widgets::{
     ButtonKind, PropertyTexts, empty_state, pill_button, property_list, rich,
 };
@@ -53,7 +53,7 @@ impl eframe::App for MissingCatalog {
             .rect;
 
         let ctx = ui.ctx().clone();
-        let texts = ToastTexts {
+        let texts = toasts::Texts {
             name: &i18n::text(&ctx, "toast-name"),
         };
 

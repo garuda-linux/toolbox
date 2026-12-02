@@ -23,7 +23,7 @@ pub struct BuildPlan {
 /// that no order mentions is one the user asked for.
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 #[error("paru names no package for some queued names")]
-pub struct Missing {
+pub struct MissingOrderError {
     pub paru: Vec<OutsideText>,
     pub unordered: Vec<PackageName>,
 }
@@ -167,14 +167,14 @@ pub fn outline(order: &AurOrder) -> Outline {
 ///
 /// # Errors
 ///
-/// [`Missing`] when an order has a `MISSING` line or a queued name is in no
+/// [`MissingOrderError`] when an order has a `MISSING` line or a queued name is in no
 /// order. No plan is made then.
 pub fn plan(
     queued: &[PackageName],
     orders: &[AurOrder],
     run: &BuildRun,
     installed: &BTreeSet<PackageName>,
-) -> Result<BuildPlan, Missing> {
+) -> Result<BuildPlan, MissingOrderError> {
     check(queued, orders)?;
 
     let merged = Merged::of(orders);
@@ -186,8 +186,8 @@ pub fn plan(
 
 /// # Errors
 ///
-/// [`Missing`] for each `MISSING` line and each queued name in no order.
-fn check(queued: &[PackageName], orders: &[AurOrder]) -> Result<(), Missing> {
+/// [`MissingOrderError`] for each `MISSING` line and each queued name in no order.
+fn check(queued: &[PackageName], orders: &[AurOrder]) -> Result<(), MissingOrderError> {
     let mut paru: Vec<OutsideText> = Vec::new();
     for line in orders.iter().flat_map(|order| order.missing.iter()) {
         if !paru.contains(line) {
@@ -204,7 +204,7 @@ fn check(queued: &[PackageName], orders: &[AurOrder]) -> Result<(), Missing> {
     if paru.is_empty() && unordered.is_empty() {
         Ok(())
     } else {
-        Err(Missing { paru, unordered })
+        Err(MissingOrderError { paru, unordered })
     }
 }
 

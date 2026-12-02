@@ -1,12 +1,14 @@
 use std::collections::BTreeMap;
 
+use toolbox_plan::Toggle;
+
 use super::super::{
     Filter, LanguageName, LanguagePack, LocaleNames, PackOrder, PackRow, pack_order,
     parse_identification, source_name,
 };
 use super::{all, rows, snapshot};
 use crate::test_support::{locale, package};
-use crate::{ChangeSet, Snapshot, Toggle};
+use crate::{ChangeSet, Snapshot};
 
 /// `/usr/share/i18n/locales/de_DE` and `eo` of the Lima VM.
 const GERMAN: &str = toolbox_system::testing::locales::LOCALES_DE_DE;

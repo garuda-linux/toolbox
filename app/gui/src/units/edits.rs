@@ -12,7 +12,7 @@ use toolbox_plan::UnitScope;
 use super::{Units, UnitsHandle};
 use crate::command::{AppCommand, ServiceCommand};
 use crate::page::PageId;
-use crate::page_service::{Handled, PageService, dismissed};
+use crate::page_service::{Handled, PageService, PlanEnd, dismissed};
 use crate::refused::queue;
 
 impl PageService for Units {
@@ -36,7 +36,7 @@ impl PageService for Units {
 
     /// systemd's signals report the change too, this covers a bus that
     /// dropped them.
-    fn plan_finished(&mut self, _succeeded: bool) -> Vec<AppCommand> {
+    fn plan_finished(&mut self, _end: PlanEnd) -> Vec<AppCommand> {
         self.refresh(UnitScope::System);
         self.refresh(UnitScope::User);
         Vec::new()
@@ -49,7 +49,7 @@ impl PageService for Units {
         snapshot: &Snapshot,
     ) -> Handled {
         let AppCommand::Service(command) = command else {
-            return Handled::default();
+            return Handled::Passed;
         };
 
         let (scope, unit, wish) = match command {
@@ -64,7 +64,7 @@ impl PageService for Units {
                 unit: _,
                 operation: _,
             }
-            | ServiceCommand::Logs { scope: _, unit: _ } => return Handled::default(),
+            | ServiceCommand::Logs { scope: _, unit: _ } => return Handled::Passed,
         };
 
         queue(changes, |changes| {

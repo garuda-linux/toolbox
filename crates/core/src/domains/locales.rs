@@ -7,12 +7,12 @@ mod tests;
 
 use std::borrow::Cow;
 
-use toolbox_plan::{LocaleEntry, LocaleName, PlannedAction, RootAction, same_locale};
+use toolbox_plan::{LocaleEntry, LocaleName, PlannedAction, RootAction, Toggle, same_locale};
 pub use toolbox_state::locales::{CurrentSystemLocale, EnabledLocales};
 
 use super::each;
 use crate::SummaryCode;
-use crate::domain::{Domain, Single, Stage, Staged, Summary, Toggle};
+use crate::domain::{Domain, Single, Stage, Staged, Summary};
 
 #[derive(Debug)]
 pub struct Locales;

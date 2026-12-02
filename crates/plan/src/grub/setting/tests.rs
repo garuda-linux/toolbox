@@ -1,6 +1,8 @@
 mod background;
 
-use super::{DefaultEntry, GrubKey, GrubSetting, GrubSettings, GrubState, InvalidGrubSettings};
+use super::{
+    DefaultEntry, GrubKey, GrubSetting, GrubSettings, GrubState, InvalidGrubSettingsError,
+};
 use crate::{
     GrubPicture, GrubThemeFile, GrubTimeout, KernelParameter, KernelParameters, MenuEntryId,
 };
@@ -42,8 +44,7 @@ fn the_lima_file_reads_with_its_theme_and_os_prober() {
         GrubState {
             default: Ok(DefaultEntry::Entry(MenuEntryId::new("0").unwrap())),
             timeout: Some(5),
-            command_line: "loglevel=3 quiet".to_owned(),
-            parameters: Some(parameters("loglevel=3 quiet")),
+            kernel_parameters: Ok(parameters("loglevel=3 quiet")),
             submenus: true,
             save_default: false,
             os_prober: true,
@@ -66,11 +67,14 @@ fn the_installed_file_reads_with_its_single_quoted_command_line() {
         state.theme,
         Some(Ok(GrubThemeFile::new(INSTALLED_THEME).unwrap()))
     );
-    assert_eq!(state.command_line, "quiet loglevel=3");
+    assert_eq!(
+        state.kernel_parameters.as_ref().map(ToString::to_string),
+        Ok("quiet loglevel=3".to_owned())
+    );
     assert!(state.os_prober);
     assert!(state.submenus);
-    assert!(state.parameters.as_ref().unwrap().contains("quiet"));
-    assert!(!state.parameters.as_ref().unwrap().contains("splash"));
+    assert!(state.kernel_parameters.as_ref().unwrap().contains("quiet"));
+    assert!(!state.kernel_parameters.as_ref().unwrap().contains("splash"));
 }
 
 #[test]
@@ -82,7 +86,7 @@ fn an_empty_file_reads_as_grubs_defaults() {
         Ok(DefaultEntry::Entry(MenuEntryId::new("0").unwrap()))
     );
     assert_eq!(state.timeout, Some(5));
-    assert_eq!(state.parameters, Some(KernelParameters::default()));
+    assert_eq!(state.kernel_parameters, Ok(KernelParameters::default()));
     assert!(state.submenus && !state.save_default && !state.os_prober);
 }
 
@@ -103,8 +107,10 @@ fn every_spelling_of_no_submenus_counts() {
 fn a_command_line_with_quotes_is_not_taken_apart() {
     let state = GrubState::read("GRUB_CMDLINE_LINUX_DEFAULT='quiet acpi_osi=\"Windows 2015\"'\n");
 
-    assert_eq!(state.command_line, "quiet acpi_osi=\"Windows 2015\"");
-    assert_eq!(state.parameters, None);
+    assert_eq!(
+        state.kernel_parameters,
+        Err(toolbox_text::plain("quiet acpi_osi=\"Windows 2015\""))
+    );
     assert_eq!(GrubState::read("GRUB_TIMEOUT=soon\n").timeout, None);
     assert_eq!(GrubState::read("GRUB_TIMEOUT=-1\n").timeout, Some(-1));
 }
@@ -252,11 +258,11 @@ fn several_settings_are_one_edit_with_the_rest_untouched() {
 fn a_list_must_set_something_and_no_variable_twice() {
     assert_eq!(
         GrubSettings::new(Vec::new()).unwrap_err(),
-        InvalidGrubSettings::Empty
+        InvalidGrubSettingsError::Empty
     );
     assert_eq!(
         GrubSettings::new(vec![timeout(1), timeout(2)]).unwrap_err(),
-        InvalidGrubSettings::Repeated("GRUB_TIMEOUT")
+        InvalidGrubSettingsError::Repeated("GRUB_TIMEOUT")
     );
     serde_json::from_str::<GrubSettings>("[]").unwrap_err();
     serde_json::from_str::<GrubSettings>(
@@ -307,8 +313,8 @@ fn the_parameter_list_adds_once_removes_all_and_is_bounded() {
     let quiet = parameters("quiet splash quiet");
     let splash = KernelParameter::new("splash").unwrap();
 
-    assert_eq!(quiet.with(splash).unwrap(), quiet);
-    assert_eq!(quiet.without("quiet").to_string(), "splash");
+    assert_eq!(quiet.clone().with(splash).unwrap(), quiet);
+    assert_eq!(quiet.clone().without("quiet").to_string(), "splash");
     assert_eq!(
         quiet
             .with(KernelParameter::new("nowatchdog").unwrap())
@@ -381,4 +387,13 @@ fn the_review_names_an_unset_variable_with_a_hash() {
     let settings = GrubSettings::new(vec![GrubSetting::Theme(None), timeout(3)]).unwrap();
 
     assert_eq!(settings.to_string(), "#GRUB_THEME, GRUB_TIMEOUT=\"3\"");
+}
+
+#[test]
+fn a_default_entry_shows_as_written() {
+    assert_eq!(DefaultEntry::Saved.to_string(), "saved");
+    assert_eq!(
+        DefaultEntry::Entry(MenuEntryId::new("gnulinux-a>gnulinux-b").unwrap()).to_string(),
+        "gnulinux-a>gnulinux-b"
+    );
 }

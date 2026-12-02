@@ -2,8 +2,8 @@ use std::collections::BTreeSet;
 
 use toolbox_core::domains::{AurPackages, AurWish, BuildOrder, InstalledPackages, Packages};
 use toolbox_core::testing::Queue as _;
-use toolbox_core::{ChangeSet, Snapshot, Toggle};
-use toolbox_plan::{BuildRun, PackageName};
+use toolbox_core::{ChangeSet, Snapshot};
+use toolbox_plan::{BuildRun, PackageName, Toggle};
 use toolbox_state::aur::order::parse_order;
 use toolbox_state::testing::aur::order::OCTOPI_GIT_STDOUT;
 

@@ -20,6 +20,7 @@ use std::sync::Arc;
 
 use cache::Cache;
 pub use feed::{FeedError, Post};
+use jiff::Timestamp;
 pub use merged::Feeds;
 use serde::{Deserialize, Serialize};
 pub use source::Source;
@@ -32,8 +33,9 @@ pub(crate) const REFRESH_EVERY: Duration = Duration::from_hours(6);
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct News {
     pub posts: Vec<Post>,
-    /// Seconds since the epoch.
-    pub downloaded: i64,
+    /// Whole seconds on disk, as earlier versions wrote it.
+    #[serde(with = "jiff::fmt::serde::timestamp::second::required")]
+    pub downloaded: Timestamp,
     /// The last attempt failed, so newer posts may be missing. Set from
     /// the cache's meta file when the copy is read.
     #[serde(skip)]
@@ -90,8 +92,8 @@ pub enum NewsError {
     /// No copy yet, and the last attempt was too recent to try again.
     #[error("the forum's news is not downloaded again before {}", toolbox_cache::moment(*next))]
     Waiting {
-        /// Seconds since the epoch when the next attempt is allowed.
-        next: i64,
+        /// When the next attempt is allowed.
+        next: Timestamp,
     },
     /// The copy, its meta file or the cache folder could not be read or
     /// written.

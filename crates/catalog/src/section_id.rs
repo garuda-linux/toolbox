@@ -9,7 +9,7 @@ use crate::source::is_valid_id;
 
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 #[error("`{0}` is no section id: lowercase words of letters and digits joined by dashes")]
-pub struct InvalidSectionId(String);
+pub struct SectionIdError(String);
 
 /// A section of a catalog file, or one a page shows before them, as
 /// System Tweaks does. Lowercase words of ASCII letters and digits joined
@@ -20,14 +20,14 @@ pub struct SectionId(String);
 impl SectionId {
     /// # Errors
     ///
-    /// [`InvalidSectionId`] for a text the catalog files would refuse as
+    /// [`SectionIdError`] for a text the catalog files would refuse as
     /// an id.
-    pub fn new(id: impl Into<String>) -> Result<Self, InvalidSectionId> {
+    pub fn new(id: impl Into<String>) -> Result<Self, SectionIdError> {
         let id = id.into();
         if is_valid_id(&id) {
             Ok(Self(id))
         } else {
-            Err(InvalidSectionId(id))
+            Err(SectionIdError(id))
         }
     }
 

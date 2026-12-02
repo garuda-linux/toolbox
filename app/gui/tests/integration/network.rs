@@ -15,10 +15,10 @@ use toolbox_core::features::network::{
 use toolbox_core::features::services::{ActiveState, FileState, UnitInfo};
 use toolbox_core::{ChangeSet, Snapshot};
 use toolbox_gui::network::{DryRunAddress, NetworkSetup};
-use toolbox_gui::queue::Queue;
 use toolbox_gui::units::{self, UnitList, UnitLister};
 use toolbox_gui::{App, Setup, snapshot};
 use toolbox_plan::{KernelModule, UnitName, UnitScope};
+use toolbox_services::queue::Queue;
 use toolbox_system::{
     Cards, Checked, ConnectivityCheck, NetworkActions, NetworkSource, Probe, ProbeError, ProbeIssue,
 };
@@ -43,7 +43,7 @@ impl NetworkSource for Machine {
     fn default_route(&self) -> Result<DefaultRoute, ProbeError> {
         Ok(DefaultRoute {
             gateway: Some("192.168.1.1".parse().unwrap()),
-            interface: Some("wlan0".to_owned()),
+            interface: Some(toolbox_text::plain("wlan0")),
         })
     }
 

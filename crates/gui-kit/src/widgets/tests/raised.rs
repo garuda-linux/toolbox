@@ -3,7 +3,7 @@ use egui::{Id, Theme};
 use egui_kittest::kittest::Queryable as _;
 
 use super::super::list::ListItem;
-use super::super::{ButtonKind, ModalWrapper, RowHeights, RowList, card, card_row, pill_button};
+use super::super::{ButtonKind, Modal, RowHeights, RowList, card, card_row, pill_button};
 use crate::testing::{fill_under, filled_rect, harness, rim_colours_around};
 use crate::tokens;
 
@@ -123,7 +123,7 @@ fn a_focused_row_does_not_ring_its_soft_button() {
 
 fn dialog_with_keep(theme: Theme) -> egui_kittest::Harness<'static> {
     let mut harness = harness(600.0, 400.0).build_ui(|ui| {
-        ModalWrapper::new(Id::unique("keep"), "Discard edits")
+        Modal::new(Id::unique("keep"), "Discard edits")
             .instant()
             .show(ui.ctx(), |ui| _ = pill_button(ui, "Keep", ButtonKind::Soft));
     });

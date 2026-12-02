@@ -1,11 +1,11 @@
 //! The Kernels page's other clicks: a kernel's headers and the DKMS
 //! builds it lacks.
 
-use toolbox_plan::{DkmsBuild, KernelRelease};
+use toolbox_plan::{DkmsBuild, KernelRelease, Toggle};
 
 use super::{DkmsEntry, Kernel, KernelReleases, builds, lacks_headers};
 use crate::domains::{DkmsBuilds, Packages};
-use crate::{ChangeSet, Queued, Snapshot, Toggle};
+use crate::{ChangeSet, Queued, Snapshot};
 
 /// The release dkms builds for: only an installed kernel with its
 /// headers, since dkms needs both.

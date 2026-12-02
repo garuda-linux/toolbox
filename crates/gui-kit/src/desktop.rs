@@ -12,6 +12,7 @@ mod tests;
 use egui::Color32;
 
 use crate::Palette;
+use crate::fonts::CssWeight;
 
 /// The colours one desktop file sets. A missing role keeps the colour of
 /// the palette it is laid over.
@@ -43,12 +44,11 @@ pub struct Colors {
 pub struct FontSpec {
     pub family: String,
     pub points: f32,
-    /// CSS weight, 100 to 900.
-    pub weight: u16,
+    pub weight: CssWeight,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
-pub struct DesktopTheme {
+pub struct Theme {
     pub colors: Colors,
     pub font: Option<FontSpec>,
     pub fixed_font: Option<FontSpec>,

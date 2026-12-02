@@ -5,8 +5,8 @@
 use std::collections::BTreeSet;
 
 use toolbox_plan::{
-    FullName, GroupName, NewHome, NewUser, NewUserParts, Password, Plan, PlannedAction, RootAction,
-    ShellPath, UserName,
+    AccountKind, FullName, GroupName, NewHome, NewUser, NewUserParts, Password, Plan,
+    PlannedAction, RootAction, ShellPath, UserName,
 };
 
 use super::{Refusal, accounts, editable, shell_is_listed};
@@ -50,7 +50,7 @@ pub fn new_user(
         groups,
         home: NewHome::Standard,
         uid: None,
-        system: false,
+        kind: AccountKind::Person,
     })
     .map_err(|_out_of_range| Refusal::UidOutOfRange)
 }

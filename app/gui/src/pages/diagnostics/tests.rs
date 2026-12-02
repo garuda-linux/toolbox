@@ -113,7 +113,6 @@ fn a_running_full_report_names_its_part_and_its_row_cancels_it() {
         state: State::Running,
         selection: Some(Selection::All),
         part: Some(Collector::Journal),
-        step: 3,
         ..Page::default()
     });
 
@@ -237,7 +236,7 @@ fn a_failed_upload_names_the_cause_and_is_dismissed() {
     let mut harness = page(Page {
         share: Upload::Failed(UploadProblem {
             kind: UploadFailure::Network,
-            detail: "dns error".to_owned(),
+            detail: Some("dns error".to_owned()),
         }),
         ..report()
     });

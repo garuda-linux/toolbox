@@ -13,7 +13,7 @@ use toolbox_system::{BootMenuSource, Chosen, FileChooser, MenuRead};
 use super::{Boot, BootSetup, FileKind};
 use crate::command::AppCommand;
 use crate::page::PageId;
-use crate::page_service::{Answer, PageService};
+use crate::page_service::{Answer, PageService, PlanEnd};
 use crate::testing::captures::GRUB_CFG;
 use crate::testing::until;
 
@@ -102,12 +102,12 @@ fn a_finished_plan_reads_an_asked_menu_again() {
     let source = Arc::new(Source::default());
     let mut boot = boot(&runtime, &source);
 
-    boot.plan_finished(true);
+    boot.plan_finished(PlanEnd::Succeeded);
     assert_eq!(*boot.menu(), Menu::NotAsked, "never asked, never read");
 
     boot.open(true);
     settle(&mut boot, |boot, _| boot.menu().known().is_some());
-    boot.plan_finished(true);
+    boot.plan_finished(PlanEnd::Succeeded);
     assert!(
         boot.menu().known().is_some(),
         "the old menu shows while the menu is read again"

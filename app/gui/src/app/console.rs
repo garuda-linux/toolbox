@@ -4,7 +4,7 @@
 
 use toolbox_core::features::maintenance::page::upgrader;
 use toolbox_core::features::packages::mirror::retry_after_upgrade;
-use toolbox_gui_kit::toasts::ToastKind;
+use toolbox_gui_kit::toasts;
 
 use super::App;
 use crate::command::ConsoleCommand;
@@ -54,7 +54,7 @@ impl App {
         {
             ctx.copy_text(paste.link.clone());
             self.toasts
-                .add(ToastKind::Info, i18n::text(ctx, "share-link-copied"));
+                .add(toasts::Kind::Info, i18n::text(ctx, "share-link-copied"));
         }
     }
 }

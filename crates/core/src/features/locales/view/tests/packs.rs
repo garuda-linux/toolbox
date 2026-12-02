@@ -1,8 +1,10 @@
+use toolbox_plan::Toggle;
+
 use super::super::{packs_known, toggle_pack};
 use super::snapshot;
 use crate::domains::{InstalledPackages, SyncPackages};
 use crate::test_support::{package, packages};
-use crate::{ChangeSet, Snapshot, Toggle};
+use crate::{ChangeSet, Snapshot};
 
 #[test]
 fn packs_are_known_once_both_package_lists_are() {

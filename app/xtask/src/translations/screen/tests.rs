@@ -1,5 +1,5 @@
 use super::super::messages;
-use super::{HiddenChar, hidden, matches_english, screened};
+use super::{HiddenCharError, hidden, matches_english, screened};
 
 const ENGLISH: &str = "greeting = Hello { $name }\nbye = Bye\n";
 
@@ -40,9 +40,12 @@ fn a_foreign_id_does_not() {
 #[test]
 fn a_hidden_character_names_its_code_point() {
     assert_eq!(screened("Neu starten"), Ok("Neu starten"));
-    assert_eq!(screened("Neu\u{202E}starten"), Err(HiddenChar('\u{202E}')));
     assert_eq!(
-        HiddenChar('\u{202E}').to_string(),
+        screened("Neu\u{202E}starten"),
+        Err(HiddenCharError('\u{202E}'))
+    );
+    assert_eq!(
+        HiddenCharError('\u{202E}').to_string(),
         "holds the hidden character U+202E"
     );
 }

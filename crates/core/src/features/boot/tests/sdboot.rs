@@ -1,6 +1,6 @@
 use toolbox_plan::sdboot::{LoaderSetting, LoaderSettings, LoaderTimeout};
-use toolbox_plan::{KernelParameter, KernelParameters};
-use toolbox_state::boot::KernelCmdline;
+use toolbox_plan::{KernelParameter, KernelParameters, Toggle};
+use toolbox_state::boot::{CmdlineSource, KernelCmdline};
 
 use super::super::{
     Flag, Refusal, add_parameter, is_protected, parameters, plymouth_queued, remove_parameter,
@@ -11,7 +11,7 @@ use crate::domains::{
     SdBootKernelDomain,
 };
 use crate::test_support::{packages, plymouth_theme};
-use crate::{ChangeSet, Single, Snapshot, Toggle};
+use crate::{ChangeSet, Single, Snapshot};
 
 /// `/etc/kernel/cmdline` of the Garuda Lima image and `/proc/cmdline` of
 /// the Garuda live ISO.
@@ -23,7 +23,7 @@ pub(in crate::features::boot) fn image(line: &str, installed: &[&str]) -> Snapsh
 
     snapshot.insert(BootLoader::SystemdBoot);
     snapshot.insert(SdBootKernel {
-        cmdline: KernelCmdline::read(line, false),
+        cmdline: KernelCmdline::read(line, CmdlineSource::KernelFile),
         theme: Some(plymouth_theme("bgrt")),
     });
     snapshot.insert(PlymouthState {

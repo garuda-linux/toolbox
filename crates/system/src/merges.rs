@@ -9,14 +9,14 @@ use std::sync::Arc;
 
 use toolbox_plan::{ConfigText, FetchRefusal, MergeCopy};
 
-use crate::config_files::{ConfigFileSource, ReadProblem};
+use crate::config_files::{ConfigFileSource, ConfigReadError};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct MergePair {
     pub copy: MergeCopy,
-    pub copied: Result<ConfigText, ReadProblem>,
+    pub copied: Result<ConfigText, ConfigReadError>,
     /// `None` when the file in use is gone.
-    pub current: Result<Option<ConfigText>, ReadProblem>,
+    pub current: Result<Option<ConfigText>, ConfigReadError>,
 }
 
 /// Blocks, and may ask for a password once per file only root may read.
@@ -28,7 +28,7 @@ pub fn read_pair(
     let copied = source.read(copy.path(), cancel).map(|read| read.content);
     let current = match source.read(copy.original(), cancel) {
         Ok(read) => Ok(Some(read.content)),
-        Err(ReadProblem::Refused(FetchRefusal::Missing)) => Ok(None),
+        Err(ConfigReadError::Refused(FetchRefusal::Missing)) => Ok(None),
         Err(problem) => Err(problem),
     };
 

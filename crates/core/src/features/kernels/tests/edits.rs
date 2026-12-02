@@ -1,13 +1,13 @@
 //! A kernel's headers and its DKMS builds, queued and taken back.
 
-use toolbox_plan::{DkmsBuild, DkmsModuleName, DkmsVersion};
+use toolbox_plan::{DkmsBuild, DkmsModuleName, DkmsVersion, Toggle};
 use toolbox_state::kernels::parse_status;
 
 use super::super::{KernelReleases, builds_for, set_builds, set_headers};
 use super::{named, release, sample, wish};
+use crate::ChangeSet;
 use crate::domains::DkmsBuilds;
 use crate::test_support::package;
-use crate::{ChangeSet, Toggle};
 
 /// v4l2loopback is added but built for no kernel, broadcom-wl is built
 /// for `7.3.1-1-garuda`.

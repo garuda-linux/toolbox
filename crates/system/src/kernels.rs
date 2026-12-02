@@ -16,7 +16,7 @@ use std::path::{Path, PathBuf};
 use toolbox_plan::{KernelRelease, PackageName};
 use toolbox_state::kernels::{DkmsEntry, KernelReleases, RunningKernel, parse_status};
 
-use crate::error::{Failure, MissingFact, ProbeError, Subject, from_io};
+use crate::error::{MissingFactError, ProbeError, SourceError, Subject, from_io};
 use crate::{command, files};
 
 const OS_RELEASE: &str = "proc/sys/kernel/osrelease";
@@ -141,8 +141,8 @@ impl Dkms {
 ///
 /// # Errors
 ///
-/// [`ProbeError::Unavailable`] without `/proc`, [`Failure::Missing`] for
-/// an empty release file and [`Failure::Invalid`] for a release that is no
+/// [`ProbeError::Unavailable`] without `/proc`, [`SourceError::Missing`] for
+/// an empty release file and [`SourceError::Invalid`] for a release that is no
 /// single path component. Such a release names no folder, and no kernel
 /// prints one.
 pub fn running_release(root: &Path) -> Result<KernelRelease, ProbeError> {
@@ -150,11 +150,11 @@ pub fn running_release(root: &Path) -> Result<KernelRelease, ProbeError> {
     let text = text.trim();
 
     if text.is_empty() {
-        return Err(Failure::Missing(MissingFact::KernelRelease).into());
+        return Err(SourceError::Missing(MissingFactError::KernelRelease).into());
     }
 
     KernelRelease::new(text).map_err(|error| {
-        Failure::Invalid {
+        SourceError::Invalid {
             what: Subject::RunningKernel,
             error: error.into(),
         }

@@ -1,8 +1,8 @@
-use toolbox_plan::{PlannedAction, TargetList, UserAction};
+use toolbox_plan::{PlannedAction, TargetList, Toggle, UserAction};
 
 use super::{EnabledUserUnits, USER_TEARDOWN, UserUnits};
 use crate::SummaryCode;
-use crate::domain::{Domain as _, Staged, Summary, Toggle};
+use crate::domain::{Domain as _, Staged, Summary};
 use crate::test_support::unit;
 
 #[test]

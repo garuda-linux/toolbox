@@ -10,7 +10,7 @@ use crate::pages::kernels::fixtures::{dkms, package, system};
 fn toggle(kernel: &str, on: bool) -> AppCommand {
     AppCommand::Kernel(KernelCommand::Edit(KernelEdit::Toggle {
         kernel: package(kernel),
-        on: toolbox_core::Toggle::from_on(on),
+        on: toolbox_plan::Toggle::from_on(on),
     }))
 }
 
@@ -20,7 +20,7 @@ fn removing_the_running_kernel_is_refused_and_queues_nothing() {
 
     let handled = kernels.handle(&toggle("linux", false), &ChangeSet::default(), &system());
 
-    assert!(handled.edit.is_none());
+    assert!(handled.queued().is_none());
     let refused = kernels.refusal().unwrap();
     assert_eq!(refused.refusal, Refusal::Running);
     assert_eq!(refused.subject, package("linux"));
@@ -33,7 +33,7 @@ fn a_taken_click_answers_with_its_edit_and_clears_the_refusal() {
 
     let handled = kernels.handle(&toggle("linux-zen", true), &ChangeSet::default(), &system());
 
-    assert!(handled.edit.is_some_and(|edit| !edit.is_empty()));
+    assert!(handled.queued().is_some_and(|edit| !edit.is_empty()));
     assert!(kernels.refusal().is_none());
 }
 
@@ -48,7 +48,7 @@ fn dismissing_takes_the_refusal_away() {
         &system(),
     );
 
-    assert!(handled.taken);
+    assert!(handled.is_taken());
     assert!(kernels.refusal().is_none());
 }
 
@@ -71,6 +71,6 @@ fn another_page_s_command_is_not_taken() {
 
     let handled = kernels.handle(&AppCommand::ReadSystem, &ChangeSet::default(), &system());
 
-    assert!(handled.edit.is_none());
-    assert_eq!(handled.answers, []);
+    assert!(handled.queued().is_none());
+    assert_eq!(handled.asked(), []);
 }

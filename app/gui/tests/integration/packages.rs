@@ -12,8 +12,8 @@ use toolbox_core::domains::{InstalledPackages, SyncPackages};
 use toolbox_core::features::packages::PackageGraph;
 use toolbox_core::{ChangeSet, Snapshot};
 use toolbox_gui::packages::{PackagesSetup, SampleAur};
-use toolbox_gui::queue::Queue;
 use toolbox_gui::{App, PreferencesSetup, Setup, snapshot};
+use toolbox_services::queue::Queue;
 use toolbox_state::aur::{AurRoute, RouteKind};
 
 use self::source::{Database, Log};

@@ -6,7 +6,8 @@ use fluent_templates::LanguageIdentifier;
 use tokio::sync::watch;
 use toolbox_core::ChangeSet;
 use toolbox_news::{News, NewsError};
-use toolbox_services::dkms::{Dkms, DkmsFailure};
+use toolbox_plan::protocol::Mode;
+use toolbox_services::dkms::{Dkms, DkmsError};
 use toolbox_system::{Facts, Notifier, Status};
 
 use super::PreferencesSetup;
@@ -21,7 +22,7 @@ use crate::desktop::DesktopLook;
 use crate::diagnostics::DiagnosticsLink;
 use crate::i18n;
 use crate::instance::Arrivals;
-use crate::launch::Launcher;
+use crate::launch::ProgramStarter;
 use crate::maintenance::MaintenanceSetup;
 use crate::network::NetworkSetup;
 use crate::packages::PackagesSetup;
@@ -60,7 +61,7 @@ pub struct Setup {
     /// Reads the system. `None` leaves the queue unchecked.
     pub snapshot: Option<SnapshotHandle>,
     /// Asks dkms for its modules. `None` leaves them unknown.
-    pub dkms: Option<ReaderHandle<Dkms, DkmsFailure>>,
+    pub dkms: Option<ReaderHandle<Dkms, DkmsError>>,
     /// Checks updates, files to merge, the last update and garuda-health
     /// for Home. `None` leaves Home without a status.
     pub status: Option<ReaderHandle<Status, Infallible>>,
@@ -72,7 +73,7 @@ pub struct Setup {
     pub programs: Option<ReaderHandle<Programs, Infallible>>,
     /// `None` leaves Restart without effect.
     pub power: Option<Arc<dyn Power>>,
-    pub launcher: Option<Arc<dyn Launcher>>,
+    pub launcher: Option<Arc<dyn ProgramStarter>>,
     pub units: Option<UnitsHandle>,
     /// `None` shows a glyph for each.
     pub pictures: Option<Pictures>,
@@ -82,7 +83,7 @@ pub struct Setup {
     pub version: &'static str,
     /// The helper runs in dry-run mode: nothing is changed, the status bar
     /// says so.
-    pub dry_run: bool,
+    pub mode: Mode,
     /// The Boot options page's menu reads and file dialog. `None` does
     /// neither.
     pub boot: Option<BootSetup>,
@@ -136,7 +137,7 @@ impl Default for Setup {
             catalogs: Catalogs::default(),
             desktops: Vec::new(),
             version: FIXED_VERSION,
-            dry_run: false,
+            mode: Mode::Run,
             maintenance: None,
             menu_bar: None,
             diagnostics: None,

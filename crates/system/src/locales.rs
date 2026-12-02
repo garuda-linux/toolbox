@@ -152,6 +152,8 @@ impl LocaleSource for EtcLocales {
 
     fn names(&self) -> LocaleNames {
         let changed = self.sources_changed();
+
+        // Only blocking reader threads wait here, so a read under it never holds a frame.
         let mut kept = self.names.lock();
 
         match kept.as_ref() {

@@ -3,9 +3,10 @@ use egui::{Key, Rect};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
 use toolbox_gui::App;
-use toolbox_gui::page::PageId;
 use toolbox_gui_kit::theme::SIDEBAR_WIDTH;
 use toolbox_gui_kit::widgets::SIDE_INSET;
+use toolbox_plan::protocol::Mode;
+use toolbox_services::page::PageId;
 
 use super::{app, entry_name};
 use crate::common::{HEIGHT, SMALLEST};
@@ -29,7 +30,7 @@ fn sidebar_search(harness: &Harness<'_, App>) -> Rect {
 
 #[test]
 fn the_sidebar_names_no_app_above_its_search() {
-    let harness = app(HEIGHT, false);
+    let harness = app(HEIGHT, Mode::Run);
 
     let named = harness
         .query_all_by_label("Garuda Toolbox")
@@ -40,7 +41,7 @@ fn the_sidebar_names_no_app_above_its_search() {
 
 /// The row's edges meet the entries also while a scrollbar takes room.
 fn head_row_spans_the_entries(height: f32) {
-    let harness = app(height, false);
+    let harness = app(height, Mode::Run);
     let highlight = home_highlight(&harness);
     let field = sidebar_search(&harness);
     let toggle = harness.get_by_label("Collapse sidebar").rect();
@@ -83,7 +84,7 @@ fn focused(harness: &Harness<'_, App>, label: &str) -> bool {
 
 #[test]
 fn tab_reaches_the_search_field_then_the_menu_then_the_collapse_toggle() {
-    let mut harness = app(HEIGHT, false);
+    let mut harness = app(HEIGHT, Mode::Run);
 
     harness.key_press(Key::Tab);
     harness.run();

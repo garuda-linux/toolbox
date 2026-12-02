@@ -32,9 +32,9 @@ fn the_root_holds_the_menus_and_each_menu_its_entries_in_order() {
     assert_eq!(layout.node(1).unwrap().children, [2_i32, 3_i32]);
     assert_eq!(layout.node(4).unwrap().children, [5_i32]);
     assert_eq!(layout.node(1).unwrap().props.label.as_deref(), Some("File"));
-    assert_eq!(layout.node(2).unwrap().action, Some("open"));
-    assert_eq!(layout.node(3).unwrap().props.kind, Kind::Separator);
-    assert_eq!(layout.node(1).unwrap().props.kind, Kind::Submenu);
+    assert_eq!(layout.node(2).unwrap().kind, Kind::Item("open"));
+    assert_eq!(layout.node(3).unwrap().kind, Kind::Separator);
+    assert_eq!(layout.node(1).unwrap().kind, Kind::Submenu);
     assert!(layout.node(6).is_none());
 }
 

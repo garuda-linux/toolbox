@@ -5,7 +5,7 @@ use egui::Color32;
 use super::{CodeInks, LetterTiles, Roles, Sizes};
 use crate::terminal_colors::Ansi;
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Tokens {
     pub window: Color32,
     /// The window's background behind the page. Translucent with the glass on,

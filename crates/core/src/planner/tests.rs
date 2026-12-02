@@ -1,10 +1,10 @@
 use std::borrow::Cow;
 use std::collections::BTreeSet;
 
-use toolbox_plan::{PlannedAction, RootAction};
+use toolbox_plan::{PlannedAction, RootAction, Toggle};
 
 use super::plan;
-use crate::domain::{Domain, Stage, Staged, Summary, Toggle};
+use crate::domain::{Domain, Stage, Staged, Summary};
 use crate::domains::{
     EnabledUnits, EnabledUserUnits, Groups, InstalledPackages, Packages, SystemUnitMasks,
     SystemUnits, UserUnits,

@@ -2,7 +2,7 @@ mod placement;
 
 use std::collections::BTreeSet;
 
-use toolbox_plan::{GroupName, ShellPath, UserName};
+use toolbox_plan::{AccountKind, GroupName, ShellPath, UserName};
 
 use super::{InputProblem, NewAccount, login_from_full_name, name, new_account};
 use crate::Snapshot;
@@ -25,7 +25,7 @@ fn filled<'fields>(
         home: "",
         no_home: false,
         uid: "",
-        system: false,
+        kind: AccountKind::Person,
     }
 }
 
@@ -119,7 +119,7 @@ fn a_checked_add_user_form_builds_the_user() {
             home: "",
             no_home: false,
             uid: "",
-            system: false,
+            kind: AccountKind::Person,
         },
         &snapshot,
     )

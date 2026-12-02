@@ -1,11 +1,11 @@
 use toolbox_cli::Exit;
 use toolbox_cli::output::{ColorMode, Paint, Style};
 
-use super::{Json, Settings, failure_text};
+use super::{Json, OutputSettings, failure_text};
 
 const PLAIN: Paint = Paint::new(Style::Plain);
 
-impl Default for Settings {
+impl Default for OutputSettings {
     fn default() -> Self {
         Self {
             color: ColorMode::Auto,
@@ -55,11 +55,11 @@ fn a_failure_without_words_needs_no_hint() {
 #[test]
 fn an_error_under_json_is_an_error_line() {
     assert_eq!(
-        super::said(PLAIN, "no unit sshd", false),
+        super::said_text(PLAIN, "no unit sshd"),
         "error: no unit sshd\n"
     );
     assert_eq!(
-        super::said(PLAIN, "no unit sshd", true),
+        crate::apply::error_line("no unit sshd", None),
         "{\"schema\":1,\"event\":\"error\",\"message\":\"no unit sshd\"}\n"
     );
 }
@@ -86,7 +86,7 @@ fn a_failure_under_json_carries_the_program_text() {
 #[test]
 fn a_hint_of_an_error_gets_its_own_line() {
     assert_eq!(
-        super::said(PLAIN, "no unit sshd\ndid you mean `sshd.service`?", false),
+        super::said_text(PLAIN, "no unit sshd\ndid you mean `sshd.service`?"),
         "error: no unit sshd\nhint: did you mean `sshd.service`?\n"
     );
 }

@@ -30,8 +30,8 @@ pub enum Connectivity {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct DefaultRoute {
     pub gateway: Option<IpAddr>,
-    /// A kernel name, shown as plain text.
-    pub interface: Option<String>,
+    /// A kernel name. The kernel allows most bytes in it.
+    pub interface: Option<OutsideText>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -50,9 +50,8 @@ pub struct Radio {
     pub hard: bool,
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct RadioSummary {
-    pub present: bool,
     /// Every radio of the kind is blocked.
     pub blocked: bool,
     /// A hardware switch blocks one of them.

@@ -5,10 +5,10 @@
 mod tests;
 pub mod view;
 
-use toolbox_plan::{DnsProvider, GarudaUpdateFlag, ShellPath, UserName, WifiBackend};
+use toolbox_plan::{DnsProvider, GarudaUpdateFlag, ShellPath, Toggle, UserName, WifiBackend};
 
 use crate::domains::{Dns, GarudaUpdateFlags, Hblock, LoginShells, WifiBackends};
-use crate::{ChangeSet, Single, Snapshot, Toggle};
+use crate::{ChangeSet, Single, Snapshot};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Tweak {

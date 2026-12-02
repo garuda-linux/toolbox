@@ -1,6 +1,6 @@
 use std::collections::BTreeSet;
 
-use toolbox_plan::{KernelModule, PlannedAction};
+use toolbox_plan::{KernelModule, PlannedAction, Toggle};
 
 use crate::domains::{ModuleBlacklist, OwnBlacklist};
 use crate::features::network::{
@@ -9,7 +9,7 @@ use crate::features::network::{
     set_blacklisted, visible,
 };
 use crate::test_support::commands;
-use crate::{ChangeSet, Snapshot, Toggle};
+use crate::{ChangeSet, Snapshot};
 
 pub(super) const OWN_FILE: &str = "/etc/modprobe.d/garuda-toolbox-blacklist.conf";
 pub(super) const BROADCOM_FILE: &str = "/usr/lib/modprobe.d/broadcom-wl.conf";

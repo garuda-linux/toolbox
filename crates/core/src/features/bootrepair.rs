@@ -16,8 +16,8 @@ use toolbox_plan::{
     RepairWork, RootAction, RootLayout,
 };
 pub use toolbox_state::bootrepair::{
-    Disk, Encryption, Esp, Firmware, InvalidListing, Inventory, LSBLK_ARGUMENTS, RepairFacts,
-    System, Tool, parse_lsblk,
+    Disk, Encryption, Esp, Firmware, Inventory, LSBLK_ARGUMENTS, ListingError, RepairFacts, System,
+    Tool, parse_lsblk,
 };
 
 /// The boot entry name of Garuda's installer, so a reinstall replaces its
@@ -38,7 +38,7 @@ pub enum Refusal {
     UnknownTarget,
     UnknownLayout,
     /// A locked system came without a passphrase. The code of
-    /// `InvalidPassword::Empty`, so the page shows one text for both.
+    /// `InvalidPasswordError::Empty`, so the page shows one text for both.
     #[strum(serialize = "empty")]
     NoPassphrase,
 }

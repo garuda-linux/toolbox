@@ -5,7 +5,7 @@ use egui::{Context, Id, Label, TextEdit, Ui};
 use toolbox_core::features::configs::viewing::{Phase, Viewing};
 use toolbox_gui_kit::UiExt as _;
 use toolbox_gui_kit::widgets::{
-    ButtonKind, DialogWidth, ModalWrapper, Tone, banner, loading_label, pill_button, pill_width,
+    ButtonKind, DialogWidth, Modal, Tone, banner, loading_label, pill_button, pill_width,
     right_buttons, text_box,
 };
 
@@ -30,7 +30,7 @@ pub fn show(ctx: &Context, context: &PageContext<'_>, viewing: &Viewing) {
         Phase::Idle | Phase::Reading | Phase::Failed => DialogWidth::Small,
     };
 
-    let outcome = ModalWrapper::new(Id::unique("toolbox_gui::configs::view"), &title)
+    let outcome = Modal::new(Id::unique("toolbox_gui::configs::view"), &title)
         .title_bar(&close)
         .width(width)
         .show(ctx, |ui| {

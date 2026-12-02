@@ -2,18 +2,13 @@
 mod tests;
 
 use toolbox_plan::sdboot::SdBootMenu;
-use toolbox_plan::{DefaultEntry, GrubMenu, GrubState, PackageName};
+use toolbox_plan::{GrubMenu, GrubState, PackageName};
 
 use crate::features::kernels::{Kernel, KernelReleases};
 
 /// The kernel of the entry `GRUB_DEFAULT` names, resolved as the Boot
-/// page resolves it. `saved` keeps its entry in grubenv, which is not
-/// read, so it names none.
+/// page resolves it.
 pub fn grub(state: &GrubState, menu: &GrubMenu, kernels: &[Kernel]) -> Option<PackageName> {
-    if state.default == Ok(DefaultEntry::Saved) {
-        return None;
-    }
-
     let entry = menu
         .find(toolbox_text::checked_text(&state.default))
         .filter(|entry| !entry.submenu)?;

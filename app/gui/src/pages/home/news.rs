@@ -95,7 +95,7 @@ fn row(ui: &mut Ui, post: &Post) {
     ui.horizontal(|ui| {
         let date = post
             .published
-            .map(|seconds| dates::day(&ctx, seconds))
+            .map(|time| dates::day(&ctx, time.as_second()))
             .unwrap_or_default();
 
         let height = ui.spacing().interact_size.y;

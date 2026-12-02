@@ -5,7 +5,7 @@ use std::fmt;
 
 use egui::{Context, Id, TextBuffer, Ui};
 use toolbox_gui_kit::widgets::{ButtonKind, SecretText, forget_text};
-use toolbox_plan::{InvalidPassword, MAX_PASSWORD_BYTES, Password, UserName};
+use toolbox_plan::{InvalidPasswordError, MAX_PASSWORD_BYTES, Password, UserName};
 
 use super::{Next, busy_why, dialog_why, note, password_field};
 use crate::command::UsersCommand;
@@ -84,7 +84,7 @@ pub(super) struct PasswordPair {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 struct Check {
     agreed: bool,
-    first: Option<InvalidPassword>,
+    first: Option<InvalidPasswordError>,
     second: bool,
 }
 

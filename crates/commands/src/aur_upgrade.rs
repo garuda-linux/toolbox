@@ -9,15 +9,15 @@ use toolbox_core::Snapshot;
 use toolbox_core::domains::InstalledPackages;
 use toolbox_core::features::packages::aur::upgrade::{AurUpgrade, Start, start};
 use toolbox_plan::PackageName;
-use toolbox_services::aur_orders::{RouteProblem, read_every, run_counter};
+use toolbox_services::aur_orders::{RouteProblemError, read_every, run_counter};
 use toolbox_system::{AurOrderSource, AurUpdateSource, Paru, RouteSource as _, SystemRoute};
 
-use crate::out::Settings;
+use crate::out::OutputSettings;
 use crate::packages;
 
 /// The AUR steps of an upgrade on this system, read with paru. Says so
 /// when the setup takes the old paru path.
-pub fn of_system(settings: Settings, snapshot: &Snapshot) -> AurUpgrade {
+pub fn of_system(settings: OutputSettings, snapshot: &Snapshot) -> AurUpgrade {
     packages::aur::warn_old_path(settings, snapshot);
     let paru = Paru::default();
 
@@ -38,7 +38,7 @@ pub fn aur_steps(
     snapshot: &Snapshot,
     outdated: &dyn AurUpdateSource,
     orders: &dyn AurOrderSource,
-    route: Result<(), RouteProblem>,
+    route: Result<(), RouteProblemError>,
     counter: u64,
 ) -> AurUpgrade {
     let pending = outdated.pending_aur().ok().map(|updates| {

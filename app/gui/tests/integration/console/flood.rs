@@ -3,11 +3,11 @@
 
 use egui_kittest::kittest::Queryable as _;
 use toolbox_core::features::console::StepKind;
-use toolbox_gui::apply::{ApplyHandle, Listed, PlanId, Report};
 use toolbox_gui::waking::Wake;
 use toolbox_gui::{App, Setup};
 use toolbox_plan::StepId;
 use toolbox_plan::protocol::{Event, Outcome};
+use toolbox_services::apply::{ApplyHandle, Listed, PlanId, Report};
 
 use crate::common::{HEIGHT, window};
 

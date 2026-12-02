@@ -6,8 +6,7 @@ use toolbox_gui_kit::fonts::{BODY, SMALL, Weight};
 use toolbox_gui_kit::theme::show_scroll;
 use toolbox_gui_kit::tokens;
 use toolbox_gui_kit::widgets::{
-    ButtonKind, Confirmation, DialogWidth, ModalWrapper, Tone, confirm_buttons, rich, split_row,
-    tag,
+    ButtonKind, Confirmation, DialogWidth, Modal, Tone, confirm_buttons, rich, split_row, tag,
 };
 use toolbox_services::home::{Overview, Pending};
 
@@ -48,7 +47,7 @@ fn updates(page: &mut HomePage, ctx: &Context, overview: Option<&Overview<'_>>) 
 
     let title = i18n::text(ctx, "home-pending");
     let close = i18n::text(ctx, "dialog-close");
-    let modal = ModalWrapper::new(Id::unique("toolbox_gui::home::updates"), &title)
+    let modal = Modal::new(Id::unique("toolbox_gui::home::updates"), &title)
         .title_bar(&close)
         .width(DialogWidth::Small)
         .show(ctx, |ui| {
@@ -112,7 +111,7 @@ fn restart(page: &mut HomePage, ctx: &Context, context: &PageContext<'_>) {
     let tokens = tokens::current(ctx);
     let question = i18n::text(ctx, "home-restart-question");
     let close = i18n::text(ctx, "dialog-close");
-    let modal = ModalWrapper::new(Id::unique("toolbox_gui::home::restart"), &question)
+    let modal = Modal::new(Id::unique("toolbox_gui::home::restart"), &question)
         .title_bar(&close)
         .show(ctx, |ui| {
             let detail = i18n::text(ctx, "home-restart-question-detail");

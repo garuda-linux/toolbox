@@ -21,7 +21,11 @@ fn not_modified_keeps_the_copy_and_clears_the_mark() {
     let news = cache.news().unwrap();
 
     assert_eq!(news.posts[0].title, NEWEST);
-    assert_eq!(news.downloaded, START, "the copy the server confirmed");
+    assert_eq!(
+        news.downloaded.as_second(),
+        START,
+        "the copy the server confirmed"
+    );
     assert!(!news.stale);
     assert_eq!(transport.sent().len(), 2);
 }

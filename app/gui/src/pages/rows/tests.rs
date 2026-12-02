@@ -128,7 +128,7 @@ fn copy_name_copies_and_says_so() {
     assert_eq!(
         sent,
         [Command::from(AppCommand::Toast {
-            kind: toolbox_gui_kit::toasts::ToastKind::Info,
+            kind: toolbox_gui_kit::toasts::Kind::Info,
             text: "Copied “fake.service” to the clipboard.".to_owned(),
         })]
     );

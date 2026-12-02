@@ -1,4 +1,4 @@
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use super::{
     DeviceNodes, DeviceNumber, DiskError, Kind, Links, Mount, Nodes as _, disks, kind, mounts,
@@ -118,14 +118,14 @@ fn a_captured_mount_table_gives_every_source_and_mount_point() {
         table.first(),
         Some(&Mount {
             source: "/dev/vda2".to_owned(),
-            point: "/".to_owned(),
+            point: PathBuf::from("/"),
         })
     );
     assert_eq!(
         table.last(),
         Some(&Mount {
             source: "/dev/mapper/vg0-root".to_owned(),
-            point: "/mnt/fixture".to_owned(),
+            point: PathBuf::from("/mnt/fixture"),
         })
     );
 }
@@ -147,7 +147,7 @@ fn an_escaped_mount_point_is_unescaped() {
         mounts(machine.root()).unwrap().last(),
         Some(&Mount {
             source: "/dev/mapper/vg0-root".to_owned(),
-            point: "/run/media/garuda/My Disk".to_owned(),
+            point: PathBuf::from("/run/media/garuda/My Disk"),
         })
     );
 }
@@ -170,7 +170,7 @@ fn a_broken_line_in_the_mount_table_is_skipped() {
 
     assert_eq!(table.len(), captured.lines().count());
     assert_eq!(table.first().unwrap().source, "/dev/vda2");
-    assert_eq!(table.first().unwrap().point, "/");
+    assert_eq!(table.first().unwrap().point, Path::new("/"));
 }
 
 /// Edit: a mount at `/mnt/Ren\xE9` appended to the captured table of the
@@ -204,7 +204,7 @@ fn a_mount_point_that_is_no_utf8_keeps_the_table() {
     let table = mounts(dir.path()).unwrap();
 
     assert_eq!(table.len(), captured.lines().count() + 1);
-    assert_eq!(table.last().unwrap().point, "/mnt/Ren\u{fffd}");
+    assert_eq!(table.last().unwrap().point, Path::new("/mnt/Ren\u{fffd}"));
 }
 
 #[test]

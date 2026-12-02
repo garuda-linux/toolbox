@@ -5,7 +5,7 @@ use serde::Deserialize;
 use toolbox_plan::{ConfigReload, ConfigText, ConfigWord, HomePath, UnitName, UserConfigEdit};
 
 use super::extras;
-use crate::{Problem, source};
+use crate::{RuleError, source};
 
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -32,9 +32,9 @@ pub(super) struct RawUserJson {
 }
 
 impl RawUserFile {
-    pub(super) fn validate(self) -> Result<UserConfigEdit, Problem> {
+    pub(super) fn validate(self) -> Result<UserConfigEdit, RuleError> {
         if source::is_blank(&self.content) {
-            return Err(Problem::EmptyContent);
+            return Err(RuleError::EmptyContent);
         }
 
         Ok(UserConfigEdit::File {
@@ -45,7 +45,7 @@ impl RawUserFile {
 }
 
 impl RawUserIni {
-    pub(super) fn validate(self) -> Result<UserConfigEdit, Problem> {
+    pub(super) fn validate(self) -> Result<UserConfigEdit, RuleError> {
         Ok(UserConfigEdit::IniKey {
             path: path(self.path)?,
             group: word(self.group)?,
@@ -57,7 +57,7 @@ impl RawUserIni {
 }
 
 impl RawUserJson {
-    pub(super) fn validate(self) -> Result<UserConfigEdit, Problem> {
+    pub(super) fn validate(self) -> Result<UserConfigEdit, RuleError> {
         Ok(UserConfigEdit::JsonFlag {
             path: path(self.path)?,
             key: word(self.key)?,
@@ -69,43 +69,43 @@ impl RawUserJson {
 pub(super) fn restart_units(
     names: Vec<String>,
     edits_config: bool,
-) -> Result<Vec<UnitName>, Problem> {
+) -> Result<Vec<UnitName>, RuleError> {
     if names.is_empty() {
         return Ok(Vec::new());
     }
 
     if !edits_config {
-        return Err(Problem::RestartWithoutUserConfig);
+        return Err(RuleError::RestartWithoutUserConfig);
     }
 
     let mut units = Vec::with_capacity(names.len());
 
     for name in names {
-        extras::push_unit(&mut units, name, Problem::RestartRepeats)?;
+        extras::push_unit(&mut units, name, RuleError::RestartRepeats)?;
     }
 
     Ok(units)
 }
 
 /// The program to tell after the edit, only for an edit of a user config.
-pub fn reload(name: Option<&str>, edits_config: bool) -> Result<Option<ConfigReload>, Problem> {
+pub fn reload(name: Option<&str>, edits_config: bool) -> Result<Option<ConfigReload>, RuleError> {
     let Some(name) = name else {
         return Ok(None);
     };
 
     if !edits_config {
-        return Err(Problem::ReloadWithoutUserConfig);
+        return Err(RuleError::ReloadWithoutUserConfig);
     }
 
     name.parse::<ConfigReload>()
         .map(Some)
-        .map_err(|_unknown| Problem::UnknownReload(name.to_owned()))
+        .map_err(|_unknown| RuleError::UnknownReload(name.to_owned()))
 }
 
-fn path(value: String) -> Result<HomePath, Problem> {
+fn path(value: String) -> Result<HomePath, RuleError> {
     Ok(HomePath::new(value)?)
 }
 
-fn word(value: String) -> Result<ConfigWord, Problem> {
+fn word(value: String) -> Result<ConfigWord, RuleError> {
     Ok(ConfigWord::new(value)?)
 }

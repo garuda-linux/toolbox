@@ -7,8 +7,12 @@ mod tests;
 use zbus::{Connection, Variant};
 
 use crate::Error;
+use crate::layout::ROOT;
 use crate::server::PATH;
-use crate::wire::Item;
+use crate::wire::{CLICKED, Item};
+
+/// dbusmenu's `recursionDepth` for every level below the parent.
+const ALL_LEVELS: i32 = -1;
 
 #[zbus::proxy(interface = "com.canonical.dbusmenu")]
 trait DbusMenuClient {
@@ -36,13 +40,15 @@ trait DbusMenuClient {
 /// When the menu cannot be read or refuses the click.
 pub async fn click(connection: &Connection, service: &str, label: &str) -> Result<bool, Error> {
     let menu = DbusMenuClientProxy::new(connection, service, PATH).await?;
-    let (_, root) = menu.get_layout(0, -1, &["label", "enabled"]).await?;
+    let (_, root) = menu
+        .get_layout(ROOT, ALL_LEVELS, &["label", "enabled"])
+        .await?;
 
     let Some(id) = find(&root, label)? else {
         return Ok(false);
     };
 
-    menu.event(id, "clicked", &Variant::from(0_i32), 0).await?;
+    menu.event(id, CLICKED, &Variant::from(0_i32), 0).await?;
     Ok(true)
 }
 

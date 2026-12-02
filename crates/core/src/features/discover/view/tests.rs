@@ -1,14 +1,14 @@
 use std::collections::BTreeSet;
 
 use toolbox_catalog::ToggleCatalog;
-use toolbox_plan::PackageName;
+use toolbox_plan::{PackageName, Toggle};
 
 use super::{Query, Shown, category, groups, rows};
 use crate::domains::{InstalledPackages, SyncPackages};
 use crate::features::discover::{AppOrder, Apps};
 use crate::features::toggles::is_offered;
 use crate::test_support::entry_id;
-use crate::{ChangeSet, Snapshot, Toggle};
+use crate::{ChangeSet, Snapshot};
 
 const INTERNET: &str = r#"
 [[section]]

@@ -1,12 +1,12 @@
 use std::collections::BTreeMap;
 
 use toolbox_plan::{
-    ConfigReload, ConfigWord, HomePath, PlannedAction, TargetList, UnitName, UnitOperation,
+    ConfigReload, ConfigWord, HomePath, PlannedAction, TargetList, Toggle, UnitName, UnitOperation,
     UserAction, UserConfigEdit,
 };
 
 use super::{UserConfigStates, UserConfigWish, UserConfigs};
-use crate::domain::{Summary, Toggle};
+use crate::domain::Summary;
 use crate::test_support::{actions, failed_at, outcomes, restored, stopped_at, unit, views};
 use crate::{ChangeSet, Snapshot, SummaryCode, plan};
 

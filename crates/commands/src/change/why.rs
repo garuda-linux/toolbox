@@ -8,7 +8,7 @@ mod tests;
 use std::borrow::Cow;
 
 use toolbox_core::features::boot::Refusal as BootRefusal;
-use toolbox_core::features::boot::edit::EditProblem;
+use toolbox_core::features::boot::edit::BootEditError;
 use toolbox_core::features::bootrepair::Refusal as RepairRefusal;
 use toolbox_core::features::locales::Refusal as LocaleRefusal;
 use toolbox_core::features::network::{Refusal as DriverRefusal, SwitchRefusal};
@@ -77,7 +77,7 @@ pub fn driver_switch(refusal: SwitchRefusal) -> Cow<'static, str> {
 }
 
 /// `value` is the value as the user gave it, which the page's text names.
-pub fn boot_edit(problem: EditProblem, value: &str) -> String {
+pub fn boot_edit(problem: BootEditError, value: &str) -> String {
     text_with_in(
         &FALLBACK,
         boot_edit_id(problem),
@@ -133,17 +133,19 @@ const fn account_id(refusal: AccountRefusal) -> &'static str {
     }
 }
 
-fn boot_edit_id(problem: EditProblem) -> &'static str {
+fn boot_edit_id(problem: BootEditError) -> &'static str {
     match problem {
-        EditProblem::NeedsConfirm => "cli-boot-needs-confirm",
-        EditProblem::Refused(BootRefusal::Unavailable) => "cli-boot-unavailable",
-        EditProblem::Refused(BootRefusal::CustomCommandLine) => "cli-boot-custom-command-line",
-        EditProblem::Refused(BootRefusal::TooManyParameters) => "cli-boot-too-many-parameters",
-        EditProblem::Refused(BootRefusal::UnknownTheme) => "cli-boot-unknown-theme",
-        EditProblem::Refused(BootRefusal::NoKernelCmdline) => "cli-boot-no-kernel-cmdline",
-        EditProblem::Refused(BootRefusal::CustomKernelCmdline) => "cli-boot-custom-kernel-cmdline",
-        EditProblem::Refused(BootRefusal::ProtectedParameter) => "cli-boot-protected-parameter",
-        EditProblem::Invalid(invalid) => match invalid.reason() {
+        BootEditError::NeedsConfirm => "cli-boot-needs-confirm",
+        BootEditError::Refused(BootRefusal::Unavailable) => "cli-boot-unavailable",
+        BootEditError::Refused(BootRefusal::CustomCommandLine) => "cli-boot-custom-command-line",
+        BootEditError::Refused(BootRefusal::TooManyParameters) => "cli-boot-too-many-parameters",
+        BootEditError::Refused(BootRefusal::UnknownTheme) => "cli-boot-unknown-theme",
+        BootEditError::Refused(BootRefusal::NoKernelCmdline) => "cli-boot-no-kernel-cmdline",
+        BootEditError::Refused(BootRefusal::CustomKernelCmdline) => {
+            "cli-boot-custom-kernel-cmdline"
+        }
+        BootEditError::Refused(BootRefusal::ProtectedParameter) => "cli-boot-protected-parameter",
+        BootEditError::Invalid(invalid) => match invalid.reason() {
             Reason::Empty => "cli-boot-empty",
             Reason::TooLong { max: _ } => "cli-boot-too-long",
             Reason::InvalidStart(_) | Reason::InvalidCharacter(_) => "cli-boot-invalid-character",
@@ -151,6 +153,6 @@ fn boot_edit_id(problem: EditProblem) -> &'static str {
             Reason::WrongFileType => "cli-boot-wrong-file-type",
             Reason::UnknownUnitType | Reason::UnknownDevice => "cli-boot-not-usable",
         },
-        EditProblem::OutOfRange => "cli-boot-not-usable",
+        BootEditError::OutOfRange => "cli-boot-not-usable",
     }
 }

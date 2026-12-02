@@ -1,7 +1,7 @@
 use std::io::Write as _;
 
 use clap::Parser as _;
-use toolbox_cli::Cli;
+use toolbox_cli::args::Cli;
 
 use super::{Paged, argv, chosen, defaults, pages, text};
 

@@ -1,7 +1,7 @@
-use toolbox_plan::{InvalidRgb, Rgb, SchemeId};
+use toolbox_plan::{InvalidRgbError, Rgb, SchemeId};
 
 use super::{ColourSchemeCatalog, SchemeMode};
-use crate::{CatalogError, Problem};
+use crate::{CatalogError, RuleError};
 
 const DARK: [&str; 15] = [
     "catppuccin-frappe",
@@ -65,7 +65,7 @@ fn mocha(extra: &str) -> String {
     )
 }
 
-fn problem_of(text: &str) -> (String, Problem) {
+fn problem_of(text: &str) -> (String, RuleError) {
     match ColourSchemeCatalog::parse(text, "test.toml") {
         Err(CatalogError::Invalid {
             source_name: _,
@@ -174,7 +174,7 @@ fn a_bad_colour_names_the_text() {
         problem_of(&text),
         (
             "mocha".to_owned(),
-            Problem::BadColour(InvalidRgb("purple".to_owned()))
+            RuleError::BadColour(InvalidRgbError("purple".to_owned()))
         )
     );
 }
@@ -185,7 +185,7 @@ fn the_terminal_needs_all_sixteen_colours() {
 
     assert_eq!(
         problem_of(&text),
-        ("mocha".to_owned(), Problem::AnsiCount(2))
+        ("mocha".to_owned(), RuleError::AnsiCount(2))
     );
 }
 
@@ -197,10 +197,10 @@ fn each_entry_needs_an_id_a_name_a_source_and_a_licence() {
         "",
     );
 
-    assert_eq!(problem_of(&bad_id).1, Problem::BadId);
+    assert_eq!(problem_of(&bad_id).1, RuleError::BadId);
 
     let unnamed = mocha("").replace("name = \"Mocha\"", "name = \" \"");
-    assert_eq!(problem_of(&unnamed).1, Problem::EmptyName);
+    assert_eq!(problem_of(&unnamed).1, RuleError::EmptyName);
 
     let plain = mocha("").replace(
         "https://github.com/catppuccin/palette",
@@ -209,14 +209,14 @@ fn each_entry_needs_an_id_a_name_a_source_and_a_licence() {
 
     assert_eq!(
         problem_of(&plain).1,
-        Problem::BadUrl("http://example.org".to_owned())
+        RuleError::BadUrl("http://example.org".to_owned())
     );
 
     let unlicensed = mocha("").replace("licence = \"MIT\"", "licence = \"\"");
-    assert_eq!(problem_of(&unlicensed).1, Problem::EmptyLicence);
+    assert_eq!(problem_of(&unlicensed).1, RuleError::EmptyLicence);
 
     let twice = format!("{}{}", mocha(""), mocha(""));
-    assert_eq!(problem_of(&twice).1, Problem::DuplicateId);
+    assert_eq!(problem_of(&twice).1, RuleError::DuplicateId);
 }
 
 #[test]

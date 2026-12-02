@@ -34,6 +34,8 @@ pub struct IconNames(HashSet<String>);
 /// walked once for all.
 pub struct Indexed<L> {
     inner: L,
+    /// Held across the walk so no two threads walk the folders. Only the
+    /// pictures thread and blocking tasks wait on it, never the frame.
     names: Mutex<Option<Arc<IconNames>>>,
     read: Box<dyn Fn() -> IconNames + Send + Sync>,
 }

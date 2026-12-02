@@ -4,13 +4,13 @@
 use std::collections::BTreeSet;
 
 use toolbox_plan::procedure::FIRST_USER_ID;
-use toolbox_plan::{GroupName, LAST_USER_ID, UserName};
+use toolbox_plan::{GroupName, LAST_USER_ID, Toggle, UserName};
 
 use super::{ADMIN_GROUPS, Refusal, accounts, editable};
 use crate::domains::{
     AccountLockFlags, AccountLocks, Accounts, CurrentUser, Groups, Membership, RemovedUsers, User,
 };
-use crate::{ChangeSet, Snapshot, Toggle};
+use crate::{ChangeSet, Snapshot};
 
 /// The range the helper accepts for a lock or a home folder move.
 pub(super) fn in_user_range(user: &User) -> Result<(), Refusal> {

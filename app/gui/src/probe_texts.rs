@@ -12,7 +12,7 @@ use std::process::ExitStatus;
 
 use egui::Context;
 use toolbox_plan::{NameKind, Reason};
-use toolbox_system::{Failure, InvalidCause, MissingFact, ProbeError, Stop, Subject};
+use toolbox_system::{InvalidCause, MissingFactError, ProbeError, SourceError, Stop, Subject};
 use toolbox_text::OutsideText;
 
 use crate::i18n::{self, Arg};
@@ -28,9 +28,9 @@ pub fn failure(ctx: &Context, error: &ProbeError) -> Option<String> {
     Some(OutsideText::keep_lines(&cause(ctx, failure)).into_string())
 }
 
-fn cause(ctx: &Context, failure: &Failure) -> Cow<'static, str> {
+fn cause(ctx: &Context, failure: &SourceError) -> Cow<'static, str> {
     match failure {
-        Failure::Command {
+        SourceError::Command {
             command_line,
             status,
             stderr,
@@ -46,11 +46,11 @@ fn cause(ctx: &Context, failure: &Failure) -> Cow<'static, str> {
                 ],
             )
         }
-        Failure::TimedOut {
+        SourceError::TimedOut {
             command_line,
             after,
         } => timed_out(ctx, command_line, *after),
-        Failure::Stopped { command_line, why } => {
+        SourceError::Stopped { command_line, why } => {
             let id = match why {
                 Stop::Cancelled => "probe-cause-cancelled",
                 Stop::TooLarge => "probe-cause-too-large",
@@ -58,15 +58,15 @@ fn cause(ctx: &Context, failure: &Failure) -> Cow<'static, str> {
 
             fill(ctx, id, &[("command", Arg::from(command_line))])
         }
-        Failure::Json { what, error: cause } => what_error(ctx, what, &cause.to_string()),
-        Failure::Invalid { what, error: value } => {
+        SourceError::Json { what, error: cause } => what_error(ctx, what, &cause.to_string()),
+        SourceError::Invalid { what, error: value } => {
             let cause = invalid(ctx, &value.cause());
             what_error(ctx, what, &cause)
         }
-        Failure::Alpm { what, error: cause } => what_error(ctx, what, &cause.to_string()),
-        Failure::Syscall { what, error: cause } => what_error(ctx, what, &cause.to_string()),
-        Failure::Io { what, error: cause } => what_error(ctx, what, &cause.to_string()),
-        Failure::NotUtf8 { what, raw } => {
+        SourceError::Alpm { what, error: cause } => what_error(ctx, what, &cause.to_string()),
+        SourceError::Syscall { what, error: cause } => what_error(ctx, what, &cause.to_string()),
+        SourceError::Io { what, error: cause } => what_error(ctx, what, &cause.to_string()),
+        SourceError::NotUtf8 { what, raw } => {
             let what = subject(ctx, what);
             let raw = raw.display().to_string();
             fill(
@@ -75,10 +75,10 @@ fn cause(ctx: &Context, failure: &Failure) -> Cow<'static, str> {
                 &[("what", Arg::from(&what)), ("raw", Arg::from(&raw))],
             )
         }
-        Failure::Missing(fact) => missing(ctx, fact),
-        Failure::NotAFile { path } => path_words(ctx, "probe-cause-not-a-file", path),
-        Failure::NulInPath { path } => path_words(ctx, "probe-cause-nul-in-path", path),
-        Failure::Panicked => i18n::text(ctx, "probe-cause-panicked"),
+        SourceError::Missing(fact) => missing(ctx, fact),
+        SourceError::NotAFile { path } => path_words(ctx, "probe-cause-not-a-file", path),
+        SourceError::NulInPath { path } => path_words(ctx, "probe-cause-nul-in-path", path),
+        SourceError::Panicked => i18n::text(ctx, "probe-cause-panicked"),
     }
 }
 
@@ -139,12 +139,12 @@ fn path_words(ctx: &Context, id: &str, path: &Path) -> Cow<'static, str> {
     fill(ctx, id, &[("path", Arg::from(&path))])
 }
 
-fn missing(ctx: &Context, fact: &MissingFact) -> Cow<'static, str> {
+fn missing(ctx: &Context, fact: &MissingFactError) -> Cow<'static, str> {
     match fact {
-        MissingFact::UserId { path } => path_words(ctx, "probe-cause-user-id", path),
-        MissingFact::Root { path } => path_words(ctx, "probe-cause-root", path),
-        MissingFact::BootTime => i18n::text(ctx, "probe-cause-boot-time"),
-        MissingFact::KernelRelease => i18n::text(ctx, "probe-cause-kernel-release"),
+        MissingFactError::UserId { path } => path_words(ctx, "probe-cause-user-id", path),
+        MissingFactError::Root { path } => path_words(ctx, "probe-cause-root", path),
+        MissingFactError::BootTime => i18n::text(ctx, "probe-cause-boot-time"),
+        MissingFactError::KernelRelease => i18n::text(ctx, "probe-cause-kernel-release"),
     }
 }
 

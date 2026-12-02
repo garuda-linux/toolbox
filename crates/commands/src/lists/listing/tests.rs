@@ -1,7 +1,9 @@
+use toolbox_catalog::SectionId;
 use toolbox_cli::output::{Mark, Row};
 use toolbox_core::features::services::{ActiveState, FileState};
 use toolbox_plan::{
-    HomeDirectory, LocaleName, PackageName, ShellPath, Toggle, UnitName, UnitScope, UserName,
+    EntryId, HomeDirectory, LocaleName, PackageName, ShellPath, Toggle, UnitName, UnitScope,
+    UserName,
 };
 
 use super::super::{KernelRow, LocaleRow, ServiceRow, ToggleRow, UserRow};
@@ -66,8 +68,8 @@ fn a_user_service_hint_keeps_user() {
 fn toggle(id: &str, state: Option<Toggle>) -> ToggleRow {
     ToggleRow {
         page: "components",
-        section: "containers".to_owned(),
-        id: id.to_owned(),
+        section: SectionId::new("containers").unwrap(),
+        id: EntryId::new(id).unwrap(),
         name: id.to_uppercase(),
         state,
         available: true,
@@ -109,7 +111,7 @@ fn kernel(name: &str, installed: bool, running: bool) -> KernelRow {
         version: "6.1".to_owned(),
         installed,
         running,
-        default: false,
+        default: Some(false),
         headers: false,
     }
 }
@@ -141,7 +143,7 @@ fn kernels_say_which_runs_and_which_are_installed() {
 #[test]
 fn the_default_kernel_has_a_column_of_its_own() {
     let mut lts = kernel("linux-lts", true, false);
-    lts.default = true;
+    lts.default = Some(true);
 
     let rows = [kernel("linux", true, true), lts];
     let listing = kernels(&rows.iter().collect::<Vec<_>>());

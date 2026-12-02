@@ -3,10 +3,20 @@
 #[cfg(test)]
 mod tests;
 
+use serde::{Deserialize, Serialize};
+
 use super::run;
 use crate::procedure::{Builtin, Command, InitramfsRoot, Invocation, Program};
 use crate::sdboot::LoaderChange;
 use crate::{GRUB_CONFIG, GrubSettings, KernelParameters, PlymouthTheme};
+
+/// Whether a UKI rebuild builds the initramfs first.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Initramfs {
+    Rebuild,
+    Keep,
+}
 
 pub(super) fn set_grub_settings(settings: &GrubSettings) -> Vec<Invocation> {
     vec![Invocation::Builtin(Builtin::EditGrubDefaults(
@@ -41,15 +51,14 @@ pub(super) fn set_kernel_cmdline(parameters: &KernelParameters) -> Vec<Invocatio
 
 /// Garuda's script hands kernel-install `/boot/initramfs-<kernel>.img`,
 /// so a new theme needs that file built first.
-pub(super) fn rebuild_ukis(initramfs: bool) -> Vec<Invocation> {
+pub(super) fn rebuild_ukis(initramfs: Initramfs) -> Vec<Invocation> {
     let ukis = Invocation::Builtin(Builtin::RebuildUkis {
         root: InitramfsRoot::System,
     });
 
-    if initramfs {
-        vec![system_initramfs(), ukis]
-    } else {
-        vec![ukis]
+    match initramfs {
+        Initramfs::Rebuild => vec![system_initramfs(), ukis],
+        Initramfs::Keep => vec![ukis],
     }
 }
 

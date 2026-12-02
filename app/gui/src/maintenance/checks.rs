@@ -8,7 +8,8 @@ use toolbox_core::features::maintenance::page::{PageTool, RATE_MIRRORS_PROGRAM};
 
 use super::jobs::Jobs;
 use super::{Checking, Maintenance};
-use crate::launch::Launcher;
+use crate::launch::ProgramStarter;
+use crate::page_service::PlanEnd;
 
 impl Maintenance {
     /// Starts what waited for the install that just ended, when `exists`
@@ -19,12 +20,12 @@ impl Maintenance {
     /// in its own.
     pub(super) fn finish_plan(
         &mut self,
-        succeeded: bool,
+        end: PlanEnd,
         exists: fn(&Path) -> bool,
-        launcher: Option<Arc<dyn Launcher>>,
+        launcher: Option<Arc<dyn ProgramStarter>>,
     ) {
         self.mirrorlist = core::mem::take(&mut self.mirrorlist).finished();
-        let (next, left) = self.opening.finished(succeeded);
+        let (next, left) = self.opening.finished(end.succeeded());
         self.opening = left;
         let Some(next) = next else {
             return;
@@ -54,7 +55,12 @@ impl Maintenance {
     }
 
     /// Starts what waited for the install, or says it is missing.
-    pub(super) fn decide(&mut self, next: Next, found: bool, launcher: Option<&dyn Launcher>) {
+    pub(super) fn decide(
+        &mut self,
+        next: Next,
+        found: bool,
+        launcher: Option<&dyn ProgramStarter>,
+    ) {
         match next {
             Next::Tool(tool) if found => self.launch(tool, launcher),
             Next::Tool(tool) => self.absent(PageTool::Program(tool), tool.found_by()),

@@ -4,9 +4,9 @@ use std::collections::BTreeSet;
 
 use toolbox_core::domains::{AurPackages, AurWish, BuildOrder, InstalledPackages};
 use toolbox_core::features::packages::aur::{AurNames, needing_orders, toggle};
-use toolbox_core::{ChangeSet, Snapshot, Toggle};
-use toolbox_exec::RouteProblem;
-use toolbox_plan::PackageName;
+use toolbox_core::{ChangeSet, Snapshot};
+use toolbox_exec::RouteProblemError;
+use toolbox_plan::{PackageName, Toggle};
 use toolbox_state::aur::order::parse_order;
 use toolbox_state::aur::{AurRoute, RouteKind};
 use toolbox_state::packages::PackageGraph;
@@ -108,7 +108,7 @@ fn a_refused_route_gives_its_reason_to_every_package_and_asks_paru_for_none() {
         &[package("octopi-git"), package("aur-sync-vote")],
         &source,
         &BTreeSet::new(),
-        Err(RouteProblem::NoAccount(1000)),
+        Err(RouteProblemError::NoAccount(1000)),
         1,
     )
     .unwrap();
@@ -116,7 +116,7 @@ fn a_refused_route_gives_its_reason_to_every_package_and_asks_paru_for_none() {
     assert_eq!(orders.len(), 2);
     assert!(orders.iter().all(|(_, outcome)| matches!(
         outcome,
-        Err(NoOrder::Route(problem)) if matches!(**problem, RouteProblem::NoAccount(1000))
+        Err(NoOrder::Route(problem)) if matches!(**problem, RouteProblemError::NoAccount(1000))
     )));
     assert_eq!(source.asked(), 0);
 }
@@ -350,7 +350,7 @@ fn every_reason_and_route_text_is_in_both_languages() {
     let german: LanguageIdentifier = "de-DE".parse().unwrap();
     let reasons = [
         NoOrder::Unread(toolbox_system::ProbeError::Unavailable),
-        NoOrder::Route(std::sync::Arc::new(RouteProblem::NoAccount(1000))),
+        NoOrder::Route(std::sync::Arc::new(RouteProblemError::NoAccount(1000))),
         NoOrder::Missing(Vec::new()),
         NoOrder::NotNamed,
     ];

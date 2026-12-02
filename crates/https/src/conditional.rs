@@ -31,7 +31,7 @@ struct RawValidators {
 
 #[derive(Debug, thiserror::Error)]
 #[error("a stored validator is no short visible ASCII")]
-struct InvalidValidator;
+struct InvalidValidatorError;
 
 /// The server's answer to a conditional GET.
 #[derive(Debug)]
@@ -89,7 +89,7 @@ impl Https {
 }
 
 impl TryFrom<RawValidators> for Validators {
-    type Error = InvalidValidator;
+    type Error = InvalidValidatorError;
 
     fn try_from(raw: RawValidators) -> Result<Self, Self::Error> {
         if [&raw.etag, &raw.last_modified]
@@ -102,7 +102,7 @@ impl TryFrom<RawValidators> for Validators {
                 last_modified: raw.last_modified,
             })
         } else {
-            Err(InvalidValidator)
+            Err(InvalidValidatorError)
         }
     }
 }

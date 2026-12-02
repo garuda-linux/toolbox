@@ -7,14 +7,14 @@ use std::io::Cursor;
 use std::path::Path;
 use std::sync::Arc;
 
+use jiff::Timestamp;
 use parking_lot::Mutex;
+use toolbox_https::{Clock, RequestError, Validators};
 
-use super::{Cache, Clock};
+use super::Cache;
 use crate::dump::tests::{DUMP, gzipped, unpacked};
 use crate::transport::{Answer, Transport};
-use crate::{
-    AurError, AurSource as _, DUMP_URL, DownloadError, DumpError, RequestError, Validators,
-};
+use crate::{AurError, AurSource as _, DUMP_URL, DownloadError, DumpError};
 
 const DAY: i64 = 24 * 60 * 60;
 const START: i64 = 1_700_000_000;
@@ -88,8 +88,8 @@ impl FakeClock {
 }
 
 impl Clock for FakeClock {
-    fn now(&self) -> i64 {
-        self.0.load(Ordering::SeqCst)
+    fn now(&self) -> Timestamp {
+        Timestamp::from_second(self.0.load(Ordering::SeqCst)).unwrap()
     }
 }
 
@@ -170,7 +170,12 @@ fn a_failure_also_waits_a_day() {
     );
 
     clock.set(START + DAY - 1);
-    assert_eq!(cache.index(), Err(AurError::Waiting { next: START + DAY }));
+    assert_eq!(
+        cache.index(),
+        Err(AurError::Waiting {
+            next: at(START + DAY)
+        })
+    );
     assert_eq!(transport.sent().len(), 1);
 
     clock.set(START + DAY);
@@ -243,14 +248,23 @@ fn an_unreadable_dump_is_a_failed_attempt() {
             DumpError::Malformed(_)
         )))
     ));
-    assert_eq!(cache.index(), Err(AurError::Waiting { next: START + DAY }));
+    assert_eq!(
+        cache.index(),
+        Err(AurError::Waiting {
+            next: at(START + DAY)
+        })
+    );
     assert_eq!(transport.sent().len(), 1);
 }
 
 #[test]
 fn the_wait_names_a_moment_not_epoch_seconds() {
     assert_eq!(
-        AurError::Waiting { next: 86_400 }.to_string(),
+        AurError::Waiting { next: at(86_400) }.to_string(),
         "the AUR's package list is not downloaded again before 1970-01-02 00:00"
     );
+}
+
+fn at(seconds: i64) -> Timestamp {
+    Timestamp::from_second(seconds).unwrap()
 }

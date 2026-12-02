@@ -13,27 +13,27 @@ use std::sync::Arc;
 
 use eframe::CreationContext;
 use tokio::runtime::Handle;
-use toolbox_cli::Cli;
+use toolbox_cli::args::Cli;
 use toolbox_commands::window::{Opening, opening};
 use toolbox_config::{Paths, Settings};
-use toolbox_core::{ChangeSet, RestoreProblem, Snapshot};
+use toolbox_core::{ChangeSet, RestoreError, Snapshot};
 use toolbox_gui::catalogs::{Catalogs, catalog_dir_from_env};
 use toolbox_gui::desktop::files::DesktopFiles;
 use toolbox_gui::desktop::follow::CatalogApps;
 use toolbox_gui::desktop::icon_files::{Indexed, SystemIcons, app_index};
 use toolbox_gui::desktop::{self, follow};
 use toolbox_gui::instance::{Single, claim};
-use toolbox_gui::page::PageId;
-use toolbox_gui::programs::Programs;
 use toolbox_gui::reader::ReaderHandle;
 use toolbox_gui::units::{self, Systemd, UnitsHandle};
 use toolbox_gui::window_state::{self, WindowState};
-use toolbox_gui::{App, Setup, i18n, log_folder, panics, queue, reader, snapshot};
+use toolbox_gui::{App, Setup, i18n, panics, reader, snapshot};
 use toolbox_gui_kit::desktop::family::Family;
 use toolbox_log::subscriber;
 use toolbox_plan::Toggle;
-use toolbox_plan::protocol::Mode;
-use toolbox_services::dkms::{Dkms as DkmsAnswer, DkmsFailure, dkms_answer};
+use toolbox_services::dkms::{Dkms as DkmsAnswer, DkmsError, dkms_answer};
+use toolbox_services::page::PageId;
+use toolbox_services::programs::Programs;
+use toolbox_services::{log_folder, queue};
 use toolbox_system::systemd::{SystemUnitSignals, UnitSignals};
 use toolbox_system::{
     DesktopNotifier, Dkms, FactSources, Facts, Status, SystemLookPortal, probe_facts,
@@ -51,13 +51,14 @@ use self::start::{load_settings, preferences, profiler, skips_autostart};
 const APP_ID: &str = "garuda-toolbox";
 /// The log file is `<log folder>/<PROGRAM>.log`.
 const PROGRAM: &str = "garuda-toolbox";
+const SHUTDOWN_LIMIT: Duration = Duration::from_secs(2);
 
 struct Start {
     handle: Handle,
     family: Family,
     /// The queue restored from `changes.json` and what did not come back,
     /// written there again once the window can tell of a failed write.
-    saved: (ChangeSet, Vec<RestoreProblem>),
+    saved: (ChangeSet, Vec<RestoreError>),
     /// `None` without an absolute `HOME` or `XDG_STATE_HOME`.
     changes_file: Option<PathBuf>,
     catalogs: Catalogs,
@@ -65,7 +66,7 @@ struct Start {
     settings: Settings,
     paths: Paths,
     /// `--boot-repair`: Boot Repair shows on an installed system too.
-    boot_repair: bool,
+    boot_repair: Toggle,
     /// The command bus and where later starts arrive, made before the
     /// window so a start that comes meanwhile is kept.
     instance: Single,
@@ -76,7 +77,7 @@ struct Start {
 }
 
 struct Readers {
-    dkms: ReaderHandle<DkmsAnswer, DkmsFailure>,
+    dkms: ReaderHandle<DkmsAnswer, DkmsError>,
     status: ReaderHandle<Status, Infallible>,
     facts: ReaderHandle<Facts, Infallible>,
     programs: ReaderHandle<Programs, Infallible>,
@@ -144,7 +145,7 @@ fn main() -> ExitCode {
         Err(error) => return toolbox_commands::usage(&error.to_string()).into(),
     };
 
-    match run(&paths, opening, cli.window.boot_repair) {
+    match run(&paths, opening, Toggle::from_on(cli.window.boot_repair)) {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => refuse(&error.to_string()),
     }
@@ -153,7 +154,7 @@ fn main() -> ExitCode {
 fn run(
     paths: &Paths,
     opening: Opening,
-    boot_repair: bool,
+    boot_repair: Toggle,
 ) -> Result<(), Box<dyn core::error::Error>> {
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .thread_name("toolbox-worker")
@@ -220,7 +221,7 @@ fn run(
     // The window wrote the queue on close, a write the task had begun
     // still gets its moment. The bus name goes first, while its runtime runs.
     drop(held);
-    runtime.shutdown_timeout(Duration::from_secs(2));
+    runtime.shutdown_timeout(SHUTDOWN_LIMIT);
     ran.unwrap_or_else(|panic| std::panic::resume_unwind(panic))?;
     Ok(())
 }
@@ -272,7 +273,7 @@ fn create(cc: &CreationContext<'_>, start: Start) -> Created {
     );
 
     let helper = helper_services(&handle, &cc.egui_ctx, shown);
-    let mode = Mode::of_dry_run(helper.dry_run);
+    let mode = helper.mode;
 
     let readers = readers(&handle, &cc.egui_ctx, &preferences.settings);
     let commands = instance.commands.sender.clone();
@@ -307,7 +308,7 @@ fn create(cc: &CreationContext<'_>, start: Start) -> Created {
         packages: Some(packages(&handle, mode)),
         users: Some(helper.users),
         configs: Some(helper.configs),
-        boot_repair: Some(repair(&handle, mode, Toggle::from_on(boot_repair))),
+        boot_repair: Some(repair(&handle, mode, boot_repair)),
         open,
         state,
         commands: Some(instance.commands),
@@ -318,7 +319,7 @@ fn create(cc: &CreationContext<'_>, start: Start) -> Created {
         catalogs,
         desktops,
         version: env!("CARGO_PKG_VERSION"),
-        dry_run: helper.dry_run,
+        mode,
         preferences,
     };
 

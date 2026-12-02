@@ -7,6 +7,7 @@ mod tests;
 use toolbox_plan::ini;
 
 use crate::desktop::FontSpec;
+use crate::fonts::CssWeight;
 
 /// Pango's style words by CSS weight, written without `-` and lower case.
 const WEIGHTS: [(&str, u16); 15] = [
@@ -100,7 +101,7 @@ fn pango_font(value: &str) -> Option<FontSpec> {
     Some(FontSpec {
         family,
         points,
-        weight,
+        weight: CssWeight::new(weight),
     })
 }
 

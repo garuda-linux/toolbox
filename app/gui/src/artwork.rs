@@ -8,7 +8,7 @@ use toolbox_gui_kit::row_cache::Same;
 
 use crate::command::AppCommand;
 use crate::desktop::icon_files::AppIcons;
-use crate::page_service::PageService;
+use crate::page_service::{PageService, PlanEnd};
 use crate::pictures::Pictures;
 
 #[derive(Debug, Default)]
@@ -54,7 +54,7 @@ impl PageService for Artwork {
     /// A plan may have installed an app, whose picture an earlier miss
     /// would hide until the next start. A failed plan may have installed
     /// some of its packages too.
-    fn plan_finished(&mut self, _succeeded: bool) -> Vec<AppCommand> {
+    fn plan_finished(&mut self, _end: PlanEnd) -> Vec<AppCommand> {
         if let Some(pictures) = &self.pictures {
             pictures.forget_misses();
         }

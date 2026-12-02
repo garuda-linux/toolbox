@@ -15,23 +15,45 @@ const DATA_DIRS: [&str; 2] = ["/usr/local/share", "/usr/share"];
 /// depend on the real one.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Paths {
-    home: PathBuf,
-    /// The environment named an absolute home, so `home` is not the
-    /// `/root` fallback.
-    home_named: bool,
+    home: Place,
     config: PathBuf,
     data: PathBuf,
     /// The most important first.
     config_dirs: Vec<PathBuf>,
     /// The most important first.
     data_dirs: Vec<PathBuf>,
-    state: PathBuf,
-    cache: PathBuf,
-    /// The environment named the state folder or a home, so `state` is
-    /// not the `/root` fallback.
-    state_named: bool,
-    /// As `state_named`, for the cache folder.
-    cache_named: bool,
+    state: Place,
+    cache: Place,
+}
+
+/// A folder the environment named, or one below the `/root` fallback,
+/// which is no place for a user's files.
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum Place {
+    Named(PathBuf),
+    Fallback(PathBuf),
+}
+
+impl Place {
+    fn path(&self) -> &Path {
+        match self {
+            Self::Named(path) | Self::Fallback(path) => path,
+        }
+    }
+
+    fn named(&self) -> Option<&Path> {
+        match self {
+            Self::Named(path) => Some(path),
+            Self::Fallback(_) => None,
+        }
+    }
+
+    fn join(&self, below: &str) -> Self {
+        match self {
+            Self::Named(path) => Self::Named(path.join(below)),
+            Self::Fallback(path) => Self::Fallback(path.join(below)),
+        }
+    }
 }
 
 impl Paths {
@@ -65,40 +87,38 @@ impl Paths {
                 .unwrap_or_else(|| defaults.iter().map(PathBuf::from).collect())
         };
 
-        let named_home = named("HOME");
-        let home_named = named_home.is_some();
-        let home = named_home.unwrap_or_else(|| PathBuf::from("/root"));
+        let home =
+            named("HOME").map_or_else(|| Place::Fallback(PathBuf::from("/root")), Place::Named);
 
-        let base =
-            |variable: &str, fallback: &str| named(variable).unwrap_or_else(|| home.join(fallback));
+        let base = |variable: &str, fallback: &str| {
+            named(variable).unwrap_or_else(|| home.path().join(fallback))
+        };
 
-        let named_state = named("XDG_STATE_HOME");
-        let named_cache = named("XDG_CACHE_HOME");
+        let own = |variable: &str, fallback: &str| {
+            named(variable).map_or_else(|| home.join(fallback), Place::Named)
+        };
 
         Self {
             config: base("XDG_CONFIG_HOME", ".config"),
             data: base("XDG_DATA_HOME", ".local/share"),
             config_dirs: dirs("XDG_CONFIG_DIRS", &CONFIG_DIRS),
             data_dirs: dirs("XDG_DATA_DIRS", &DATA_DIRS),
-            state_named: home_named || named_state.is_some(),
-            state: named_state.unwrap_or_else(|| home.join(".local/state")),
-            cache_named: home_named || named_cache.is_some(),
-            cache: named_cache.unwrap_or_else(|| home.join(".cache")),
+            state: own("XDG_STATE_HOME", ".local/state"),
+            cache: own("XDG_CACHE_HOME", ".cache"),
             home,
-            home_named,
         }
     }
 
     #[must_use = "the path is only computed, nothing is read"]
     pub fn home(&self) -> &Path {
-        &self.home
+        self.home.path()
     }
 
     /// The home when the environment names an absolute one. `None` where
     /// [`Self::home`] would only be the `/root` fallback.
     #[must_use = "the path is only computed, nothing is read"]
     pub fn own_home(&self) -> Option<&Path> {
-        self.home_named.then_some(self.home.as_path())
+        self.home.named()
     }
 
     /// `XDG_CONFIG_HOME`, `~/.config` without it.
@@ -130,7 +150,7 @@ impl Paths {
     /// no place for a user's files.
     #[must_use = "the path is only computed, nothing is created"]
     pub fn own_state_dir(&self) -> Option<PathBuf> {
-        self.state_named.then(|| self.state_dir())
+        self.state.named().map(|state| state.join(APP_DIR))
     }
 
     #[must_use = "the path is only computed, nothing is created"]
@@ -139,7 +159,7 @@ impl Paths {
     }
 
     fn state_dir(&self) -> PathBuf {
-        self.state.join(APP_DIR)
+        self.state.path().join(APP_DIR)
     }
 
     /// In [`Self::own_state_dir`], `None` without it.
@@ -161,14 +181,14 @@ impl Paths {
     }
 
     fn cache_folder(&self) -> PathBuf {
-        self.cache.join(APP_DIR)
+        self.cache.path().join(APP_DIR)
     }
 
     /// The app's cache folder when the environment names a home or a cache
     /// folder. `None` when it would only be the `/root` fallback.
     #[must_use = "the path is only computed, nothing is created"]
     pub fn cache_dir(&self) -> Option<PathBuf> {
-        self.cache_named.then(|| self.cache_folder())
+        self.cache.named().map(|cache| cache.join(APP_DIR))
     }
 
     #[must_use = "the path is only computed, nothing is created"]

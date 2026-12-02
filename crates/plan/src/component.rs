@@ -11,7 +11,7 @@ pub const MAX_NAME_BYTES: usize = 255;
 /// What a path breaks of the rules all path types share. Each path error
 /// wraps it, so the sentence starts with the type's own name.
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
-pub enum InvalidPathShape {
+pub enum InvalidPathShapeError {
     #[error("is empty")]
     Empty,
     #[error("is longer than {max} bytes")]
@@ -44,20 +44,20 @@ impl PathShape {
 
     /// The rules on the whole text. Checked before anything that quotes
     /// the value, so an escape sequence never reaches a message.
-    pub fn check_text(self, value: &str) -> Result<(), InvalidPathShape> {
+    pub fn check_text(self, value: &str) -> Result<(), InvalidPathShapeError> {
         if value.is_empty() {
-            return Err(InvalidPathShape::Empty);
+            return Err(InvalidPathShapeError::Empty);
         }
 
         if value.len() > self.max {
-            return Err(InvalidPathShape::TooLong { max: self.max });
+            return Err(InvalidPathShapeError::TooLong { max: self.max });
         }
 
         value
             .chars()
             .find(|character| toolbox_text::is_hidden(*character) || (self.refuses)(*character))
             .map_or(Ok(()), |character| {
-                Err(InvalidPathShape::InvalidCharacter(character))
+                Err(InvalidPathShapeError::InvalidCharacter(character))
             })
     }
 }
@@ -70,12 +70,12 @@ pub fn has_plain_components(path: &str) -> bool {
 
 /// The rules on the parts of `value` after its leading `/`, if it has one,
 /// which every path type shares.
-pub fn check_parts(value: String) -> Result<String, InvalidPathShape> {
+pub fn check_parts(value: String) -> Result<String, InvalidPathShapeError> {
     let parts = value.strip_prefix('/').unwrap_or(&value);
 
     if has_plain_components(parts) && parts.split('/').all(|part| part.len() <= MAX_NAME_BYTES) {
         Ok(value)
     } else {
-        Err(InvalidPathShape::InvalidComponent(value))
+        Err(InvalidPathShapeError::InvalidComponent(value))
     }
 }

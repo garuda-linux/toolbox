@@ -1,4 +1,6 @@
-use super::{AccountLock, FullName, HomeFolder, InvalidFullName, MAX_FULL_NAME_BYTES, ShadowLocks};
+use super::{
+    AccountLock, FullName, HomeFolder, InvalidFullNameError, MAX_FULL_NAME_BYTES, ShadowLocks,
+};
 use crate::UserName;
 
 /// `/etc/shadow` of the Lima image with every salt and hash replaced by
@@ -59,18 +61,18 @@ fn full_names_refuse_what_would_break_passwd_or_gecos() {
     ] {
         assert_eq!(
             FullName::new(text),
-            Err(InvalidFullName::InvalidCharacter(character)),
+            Err(InvalidFullNameError::InvalidCharacter(character)),
             "{}",
             text.escape_debug()
         );
     }
 
-    assert_eq!(FullName::new("-c"), Err(InvalidFullName::LeadingDash));
-    assert_eq!(FullName::new(" Ada"), Err(InvalidFullName::OuterBlank));
-    assert_eq!(FullName::new("Ada "), Err(InvalidFullName::OuterBlank));
+    assert_eq!(FullName::new("-c"), Err(InvalidFullNameError::LeadingDash));
+    assert_eq!(FullName::new(" Ada"), Err(InvalidFullNameError::OuterBlank));
+    assert_eq!(FullName::new("Ada "), Err(InvalidFullNameError::OuterBlank));
     assert_eq!(
         FullName::new("x".repeat(MAX_FULL_NAME_BYTES + 1)),
-        Err(InvalidFullName::TooLong {
+        Err(InvalidFullNameError::TooLong {
             max: MAX_FULL_NAME_BYTES
         })
     );
@@ -93,7 +95,7 @@ fn a_full_name_hides_no_character() {
 
         assert_eq!(
             FullName::new(spoofed),
-            Err(InvalidFullName::InvalidCharacter(hidden))
+            Err(InvalidFullNameError::InvalidCharacter(hidden))
         );
     }
 }

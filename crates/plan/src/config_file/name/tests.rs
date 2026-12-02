@@ -1,5 +1,5 @@
-use super::{ConfigFileName, InvalidConfigFileName};
-use crate::InvalidPathShape;
+use super::{ConfigFileName, InvalidConfigFileNameError};
+use crate::InvalidPathShapeError;
 
 #[test]
 fn a_plain_name_is_kept() {
@@ -13,7 +13,7 @@ fn a_name_with_a_slash_is_more_than_one_component() {
     for text in ["a/b", "/etc", "a/"] {
         assert_eq!(
             ConfigFileName::new(text),
-            Err(InvalidConfigFileName::NotOneComponent(text.to_owned())),
+            Err(InvalidConfigFileNameError::NotOneComponent(text.to_owned())),
             "{text}"
         );
     }
@@ -24,7 +24,7 @@ fn dot_and_dot_dot_name_no_file() {
     for text in [".", ".."] {
         assert_eq!(
             ConfigFileName::new(text),
-            Err(InvalidConfigFileName::NotOneComponent(text.to_owned())),
+            Err(InvalidConfigFileNameError::NotOneComponent(text.to_owned())),
             "{text}"
         );
     }
@@ -34,19 +34,21 @@ fn dot_and_dot_dot_name_no_file() {
 fn an_empty_name_a_nul_and_an_overlong_name_are_refused() {
     assert_eq!(
         ConfigFileName::new(""),
-        Err(InvalidConfigFileName::Shape(InvalidPathShape::Empty))
+        Err(InvalidConfigFileNameError::Shape(
+            InvalidPathShapeError::Empty
+        ))
     );
     assert_eq!(
         ConfigFileName::new("a\0b"),
-        Err(InvalidConfigFileName::Shape(
-            InvalidPathShape::InvalidCharacter('\0')
+        Err(InvalidConfigFileNameError::Shape(
+            InvalidPathShapeError::InvalidCharacter('\0')
         ))
     );
     assert_eq!(
         ConfigFileName::new("a".repeat(256)),
-        Err(InvalidConfigFileName::Shape(InvalidPathShape::TooLong {
-            max: 255
-        }))
+        Err(InvalidConfigFileNameError::Shape(
+            InvalidPathShapeError::TooLong { max: 255 }
+        ))
     );
     ConfigFileName::new("a".repeat(255)).unwrap();
 }

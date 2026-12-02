@@ -1,10 +1,12 @@
 use std::collections::BTreeMap;
 
 use toolbox_plan::procedure::Invocation;
-use toolbox_plan::{FullName, HomeChange, HomeDirectory, HomeFolder, PlannedAction, ShellPath};
+use toolbox_plan::{
+    FullName, HomeChange, HomeDirectory, HomeFiles, HomeFolder, PlannedAction, ShellPath, Toggle,
+};
 
 use super::{AccountLocks, FullNames, HomeFolders, NewGroups, RemovedGroups, RemovedUsers};
-use crate::domain::{Queued, Summary, Toggle};
+use crate::domain::{Queued, Summary};
 use crate::domains::{Accounts, CurrentShells, Groups, LoginShells};
 use crate::test_support::{group, group_name, membership, restored, user, user_name, views};
 use crate::{ChangeSet, Snapshot, SummaryCode, plan};
@@ -55,7 +57,7 @@ fn account_changes_run_in_an_order_that_works() {
         user_name("ada"),
         HomeChange {
             home: HomeDirectory::new("/srv/people/ada").unwrap(),
-            move_files: true,
+            files: HomeFiles::Move,
         },
         &snapshot,
     );
@@ -254,7 +256,7 @@ fn a_move_to_what_a_home_with_a_hidden_character_looks_like_is_not_done_yet() {
 
     let wish = HomeChange {
         home: HomeDirectory::new("/home/ada").unwrap(),
-        move_files: true,
+        files: HomeFiles::Move,
     };
 
     assert!(!<HomeFolders as crate::Domain>::is_satisfied(

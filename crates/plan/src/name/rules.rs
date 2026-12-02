@@ -260,7 +260,7 @@ fn check_account(value: &str) -> Result<(), Reason> {
 pub(super) fn check_shape(
     value: &str,
     max: usize,
-    first_ok: impl Fn(char) -> bool,
+    first_ok: impl FnOnce(char) -> bool,
 ) -> Result<(), Reason> {
     let Some(first) = value.chars().next() else {
         return Err(Reason::Empty);

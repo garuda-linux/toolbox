@@ -1,4 +1,3 @@
-
 page-configs-subtitle = Bekannte Konfigurationsdateien des Systems und der installierten Apps.
 configs-refresh = Neu einlesen
 configs-search = Konfigurationsdateien suchen

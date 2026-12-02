@@ -6,15 +6,15 @@
 mod tests;
 
 use toolbox_plan::{
-    DefaultEntry, GrubPicture, GrubSetting, GrubThemeFile, GrubTimeout, InvalidName,
-    KernelParameter, MenuEntryId, PlymouthTheme, Reason,
+    DefaultEntry, GrubPicture, GrubSetting, GrubThemeFile, GrubTimeout, InvalidNameError,
+    KernelParameter, MenuEntryId, PlymouthTheme, Reason, Toggle,
 };
 
 use super::{
     Flag, Refusal, add_parameter, remove_parameter, set, set_flag, set_plymouth_theme, set_remember,
 };
 use crate::features::{ReasonCode, RefusalText as _};
-use crate::{ChangeSet, Snapshot, Toggle};
+use crate::{ChangeSet, Snapshot};
 
 /// One change the page asks for, as the user typed or picked it.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -45,11 +45,11 @@ pub enum Edit {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
-pub enum EditProblem {
+pub enum BootEditError {
     #[error("the change is refused: {}", <&str>::from(.0))]
     Refused(Refusal),
     #[error(transparent)]
-    Invalid(#[from] InvalidName),
+    Invalid(#[from] InvalidNameError),
     #[error("the number is out of range")]
     OutOfRange,
     /// One of `RISKY_PARAMETERS` that the user has not confirmed yet.
@@ -78,7 +78,7 @@ impl Edit {
     }
 }
 
-/// What the page keeps of an [`EditProblem`]: what names the text, without
+/// What the page keeps of an [`BootEditError`]: what names the text, without
 /// the parts no text shows.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum EditCode {
@@ -106,7 +106,7 @@ impl From<EditCode> for &'static str {
     }
 }
 
-impl EditProblem {
+impl BootEditError {
     pub const fn code(&self) -> EditCode {
         match self {
             Self::Refused(refusal) => EditCode::Refused(*refusal),
@@ -120,7 +120,11 @@ impl EditProblem {
 /// # Errors
 ///
 /// When the value breaks its rule, or the system or the queue refuses it.
-pub fn edit(change: Edit, changes: &mut ChangeSet, snapshot: &Snapshot) -> Result<(), EditProblem> {
+pub fn edit(
+    change: Edit,
+    changes: &mut ChangeSet,
+    snapshot: &Snapshot,
+) -> Result<(), BootEditError> {
     let queued = match change {
         Edit::Default(id) => set(
             GrubSetting::Default(DefaultEntry::Entry(MenuEntryId::new(id)?)),
@@ -128,7 +132,7 @@ pub fn edit(change: Edit, changes: &mut ChangeSet, snapshot: &Snapshot) -> Resul
             snapshot,
         ),
         Edit::Timeout(seconds) => {
-            let timeout = GrubTimeout::new(seconds).map_err(|_out| EditProblem::OutOfRange)?;
+            let timeout = GrubTimeout::new(seconds).map_err(|_out| BootEditError::OutOfRange)?;
             set(GrubSetting::Timeout(timeout), changes, snapshot)
         }
         Edit::Remember { on, fallback } => {
@@ -140,7 +144,7 @@ pub fn edit(change: Edit, changes: &mut ChangeSet, snapshot: &Snapshot) -> Resul
             let parameter = KernelParameter::new(text)?;
 
             if parameter.is_risky() && !confirmed {
-                return Err(EditProblem::NeedsConfirm);
+                return Err(BootEditError::NeedsConfirm);
             }
 
             add_parameter(parameter, changes, snapshot)
@@ -161,14 +165,14 @@ pub fn edit(change: Edit, changes: &mut ChangeSet, snapshot: &Snapshot) -> Resul
         }
     };
 
-    queued.map_err(EditProblem::Refused)
+    queued.map_err(BootEditError::Refused)
 }
 
 /// `None` for an empty `path`, which takes the file away.
 fn optional<T>(
     path: String,
-    parse: impl FnOnce(String) -> Result<T, InvalidName>,
-) -> Result<Option<T>, InvalidName> {
+    parse: impl FnOnce(String) -> Result<T, InvalidNameError>,
+) -> Result<Option<T>, InvalidNameError> {
     if path.is_empty() {
         Ok(None)
     } else {
@@ -176,7 +180,7 @@ fn optional<T>(
     }
 }
 
-const fn rule(error: &InvalidName) -> ReasonCode {
+const fn rule(error: &InvalidNameError) -> ReasonCode {
     match error.reason() {
         // The page words a character the same wherever it stands.
         Reason::InvalidStart(_) => ReasonCode::InvalidCharacter,

@@ -116,7 +116,7 @@ pub fn show(ui: &mut Ui, context: &PageContext<'_>, row: &UnitRow, state: &RowSt
                 context.commands.send(ServiceCommand::Enable {
                     scope: row.scope,
                     unit: row.unit.clone(),
-                    on: toolbox_core::Toggle::from_on(!row.enabled),
+                    on: toolbox_plan::Toggle::from_on(!row.enabled),
                 });
             }
         },

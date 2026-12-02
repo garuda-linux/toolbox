@@ -14,7 +14,7 @@ fn a_missing_line_gives_no_plan_and_names_the_package() {
             &run(),
             &none()
         ),
-        Err(Missing {
+        Err(MissingOrderError {
             paru: vec![plain("no-such-package-toolbox")],
             unordered: queued(&["no-such-package-toolbox"]),
         })
@@ -30,7 +30,7 @@ fn a_queued_name_in_no_order_gives_no_plan_and_names_the_package() {
             &run(),
             &none()
         ),
-        Err(Missing {
+        Err(MissingOrderError {
             paru: Vec::new(),
             unordered: queued(&["not-in-any-order"]),
         })

@@ -10,13 +10,13 @@ use std::sync::Arc;
 use tokio::runtime::Handle;
 use toolbox_catalog::SkelEntry;
 use toolbox_plan::Mirrorlist;
-use toolbox_system::mirrors::{MirrorRanking, RankProblem, StartProblem};
+use toolbox_system::mirrors::{MirrorRanking, RankError, StartError};
 use toolbox_system::skel::shelf::{self, Outcome, SkelRow};
 
 use crate::catalogs::Catalogs;
 use crate::lane::Lane;
 
-type Ranked = Result<Mirrorlist, RankProblem>;
+type Ranked = Result<Mirrorlist, RankError>;
 
 /// What the page's jobs need from outside.
 pub struct MaintenanceSetup {
@@ -74,14 +74,14 @@ impl Jobs {
         let cancel = Arc::clone(&self.cancel);
         cancel.store(false, Ordering::Relaxed);
         self.ranked.blocking(
-            "rank",
+            (),
             move || ranking.rank(&cancel),
-            |ranked| ranked.unwrap_or(Err(RankProblem::NotStarted(StartProblem::Panicked))),
+            |ranked| ranked.unwrap_or(Err(RankError::NotStarted(StartError::Panicked))),
         );
     }
 
     /// Stops the ranking under way. Its result comes back as
-    /// [`RankProblem::Cancelled`].
+    /// [`RankError::Cancelled`].
     pub(super) fn cancel_rank(&self) {
         self.cancel.store(true, Ordering::Relaxed);
     }
@@ -91,7 +91,7 @@ impl Jobs {
         let stopped = Outcome::stopped(&entries);
         let (skel_root, home) = (self.setup.skel_root.clone(), self.setup.home.clone());
         self.reset.blocking(
-            "reset",
+            (),
             move || shelf::reset(&entries, &skel_root, &home),
             |outcome| outcome.unwrap_or(stopped),
         );
@@ -101,7 +101,7 @@ impl Jobs {
     pub fn offer(&self, catalogs: Arc<Catalogs>) {
         let skel_root = self.setup.skel_root.clone();
         self.offered.blocking(
-            "offer",
+            (),
             move || {
                 catalogs
                     .skel
@@ -116,7 +116,7 @@ impl Jobs {
     /// Asks the disk whether `program` is there, off the frame.
     pub fn check(&self, program: &'static str, exists: fn(&Path) -> bool) {
         self.checked.blocking(
-            "check",
+            (),
             move || exists(Path::new(program)),
             |found| found.unwrap_or(false),
         );

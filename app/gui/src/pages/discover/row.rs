@@ -6,12 +6,11 @@ use std::sync::Arc;
 
 use egui::text::LayoutJob;
 use egui::{Key, Label, Modifiers, Ui};
-use toolbox_core::Toggle;
 use toolbox_gui_kit::UiExt as _;
 use toolbox_gui_kit::widgets::{
     RowState, Wrap, row_height, row_menu, split_row_in, status_dot, text_block_height,
 };
-use toolbox_plan::PackageName;
+use toolbox_plan::{PackageName, Toggle};
 
 use super::app_row::{AppRow, AppRows};
 use crate::artwork::Artwork;
@@ -25,13 +24,16 @@ use crate::pages::toggles::control::{self, DESCRIPTION_LINES, Setting};
 pub fn height(ui: &Ui) -> f32 {
     row_height(
         ui,
-        text_block_height(ui, DESCRIPTION_LINES).max(picture_height(ui, false)),
+        text_block_height(ui, DESCRIPTION_LINES).max(picture_height(ui, Wrap::OneLine)),
     )
 }
 
 /// A row beside the details: its name and one line of its description.
 pub(super) fn compact_height(ui: &Ui) -> f32 {
-    row_height(ui, text_block_height(ui, 1).max(picture_height(ui, false)))
+    row_height(
+        ui,
+        text_block_height(ui, 1).max(picture_height(ui, Wrap::OneLine)),
+    )
 }
 
 /// Draws one app and returns whether it asks for its details.
@@ -106,7 +108,7 @@ fn picture_and_text(
     description: &Arc<LayoutJob>,
 ) {
     ui.horizontal_top(|ui| {
-        let at = picture_slot(ui, false);
+        let at = picture_slot(ui, Wrap::OneLine);
         ui.vertical(|ui| text(ui, row, description));
         picture(ui, context, row, at);
     });

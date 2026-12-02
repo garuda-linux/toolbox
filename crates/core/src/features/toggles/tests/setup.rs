@@ -1,11 +1,12 @@
 use toolbox_catalog::ToggleCatalog;
+use toolbox_plan::Toggle;
 
 use super::{snapshot, toggle};
 use crate::domains::{EnabledUserUnits, Packages, SystemUnits, UserUnits};
 use crate::features::toggles::state;
 use crate::features::toggles::summary::summary;
 use crate::test_support::{package, unit};
-use crate::{ChangeSet, Snapshot, Toggle};
+use crate::{ChangeSet, Snapshot};
 
 const SETUP: &str = r#"
 [[section]]

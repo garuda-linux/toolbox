@@ -7,7 +7,7 @@ use super::{
     AurUpdateSource as _, Checkupdates, Paru, PendingUpdate, UpdateSource as _, parse_updates,
 };
 use crate::test_support::fake_program;
-use crate::{Failure, ProbeError};
+use crate::{ProbeError, SourceError};
 
 /// `checkupdates --nocolor` in the Lima VM, one pending update.
 const CHECKUPDATES: &str = include_str!("fixtures/checkupdates.stdout");
@@ -122,7 +122,7 @@ fn checkupdates_exit_1_fails_with_its_complaint() {
     let result = Checkupdates::with_program(fake).pending();
 
     assert!(
-        matches!(&result, Err(ProbeError::Failed(Failure::Command { command_line: _, status: _, stderr })) if stderr.contains("fake: complaint")),
+        matches!(&result, Err(ProbeError::Failed(SourceError::Command { command_line: _, status: _, stderr })) if stderr.contains("fake: complaint")),
         "{result:?}"
     );
 }
@@ -169,7 +169,7 @@ fn paru_exit_1_with_an_error_fails() {
     let result = Paru::with_program(fake).pending_aur();
 
     assert!(
-        matches!(&result, Err(ProbeError::Failed(Failure::Command { command_line: _, status: _, stderr })) if stderr.contains("aur.archlinux.org")),
+        matches!(&result, Err(ProbeError::Failed(SourceError::Command { command_line: _, status: _, stderr })) if stderr.contains("aur.archlinux.org")),
         "{result:?}"
     );
 }

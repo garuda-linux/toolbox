@@ -13,9 +13,9 @@ use egui::accesskit::Role;
 use egui::{Key, Modifiers, Ui};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
+use toolbox_core::Snapshot;
 use toolbox_core::domains::{Accounts, CurrentUser, EnabledUnits, Group, InstalledPackages};
-use toolbox_core::{Snapshot, Toggle};
-use toolbox_plan::{GroupName, UserName};
+use toolbox_plan::{GroupName, Toggle, UserName};
 
 use super::{NoLead, TogglePage};
 use crate::catalogs::{CatalogId, Catalogs};

@@ -21,7 +21,8 @@ fn of_copy(aur: &Cache) -> Vec<String> {
         return Vec::new();
     }
 
-    remembered(cache::dir().as_deref(), || aur.modified(), || names(aur))
+    let stamp = || u64::try_from(aur.modified()?.as_second()).ok();
+    remembered(cache::dir().as_deref(), stamp, || names(aur))
 }
 
 /// The copy in the cache folder.

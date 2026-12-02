@@ -24,6 +24,7 @@ use toolbox_gui_kit::motion::{self, Timing};
 use toolbox_gui_kit::theme::{POPOVER_RADIUS, show_scroll};
 use toolbox_gui_kit::widgets::{ButtonKind, Tone, icon_button, pill_button, rich, split_row, tag};
 use toolbox_gui_kit::{UiExt as _, icons, tokens};
+use toolbox_plan::PackageName;
 
 use self::bar::count_text;
 pub use self::bar::footer;
@@ -73,7 +74,7 @@ pub struct Queued<'view> {
     pub changes: &'view [ChangeView],
     pub held: Option<&'view Hold>,
     /// The notes of the queued AUR builds, by package name.
-    pub notes: &'view [(String, BuildNote)],
+    pub notes: &'view [(PackageName, BuildNote)],
     pub running: bool,
     pub console_open: bool,
 }
@@ -179,7 +180,7 @@ fn overlays(
 fn popover_at(
     ctx: &Context,
     (review, parent, rise): (Rect, LayerId, f32),
-    (list, held, notes): (&[ChangeView], Option<&Hold>, &[(String, BuildNote)]),
+    (list, held, notes): (&[ChangeView], Option<&Hold>, &[(PackageName, BuildNote)]),
     open: &mut bool,
     commands: &CommandSender,
 ) {
@@ -243,7 +244,7 @@ fn glass(ctx: &Context) -> Glass {
 fn popover(
     ui: &mut Ui,
     changes: &[ChangeView],
-    (held, notes, list): (Option<&Hold>, &[(String, BuildNote)], f32),
+    (held, notes, list): (Option<&Hold>, &[(PackageName, BuildNote)], f32),
     commands: &CommandSender,
 ) -> (f32, f32) {
     let ctx = ui.ctx().clone();
@@ -275,7 +276,7 @@ fn popover(
         for change in changes {
             let note = notes
                 .iter()
-                .find(|(key, _)| *key == change.key && change.domain == AurPackages::ID)
+                .find(|(name, _)| name.as_str() == change.key && change.domain == AurPackages::ID)
                 .map(|(_, note)| note);
 
             row(ui, change, note, commands);

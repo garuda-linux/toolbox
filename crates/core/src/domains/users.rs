@@ -8,11 +8,11 @@ mod tests;
 
 use std::borrow::Cow;
 
-use toolbox_plan::{FullName, GroupName, HomeChange, HomeFolder, RootAction, UserName};
+use toolbox_plan::{FullName, GroupName, HomeChange, HomeFolder, RootAction, Toggle, UserName};
 
 use super::accounts::{self, Accounts};
 use super::each;
-use crate::domain::{Domain, Queued, Stage, Staged, Summary, Toggle};
+use crate::domain::{Domain, Queued, Stage, Staged, Summary};
 use crate::{Snapshot, SummaryCode};
 
 /// Before the memberships, so one apply can add a group and fill it.

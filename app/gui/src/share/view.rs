@@ -5,14 +5,12 @@ use std::borrow::Cow;
 
 use egui::{Align, Id, Label, Layout, Ui, vec2};
 use toolbox_core::features::diagnostics::{Redacted, UploadFailure};
-use toolbox_gui_kit::UiExt as _;
 use toolbox_gui_kit::fonts::{BODY, Weight};
-use toolbox_gui_kit::toasts::ToastKind;
 use toolbox_gui_kit::widgets::{
-    ButtonKind, Confirmation, DialogWidth, ModalWrapper, Tone, banner, confirm_buttons,
-    icon_button_width, loading_label, menu_button, menu_item, pill_button, pill_width, push_height,
-    rich,
+    ButtonKind, Confirmation, DialogWidth, Modal, Tone, banner, confirm_buttons, icon_button_width,
+    loading_label, menu_button, menu_item, pill_button, pill_width, push_height, rich,
 };
+use toolbox_gui_kit::{UiExt as _, toasts};
 use toolbox_privatebin::{Paste, SERVER};
 use toolbox_services::share::{Upload, UploadProblem};
 
@@ -159,10 +157,9 @@ fn failure(
     problem: &UploadProblem,
 ) -> Cow<'static, str> {
     let words = view.text(ctx, failure_id(problem.kind));
-    let detail = problem.detail.as_str();
-    if detail.is_empty() {
+    let Some(detail) = problem.detail.as_deref() else {
         return words;
-    }
+    };
 
     i18n::text_with(
         ctx,
@@ -213,7 +210,7 @@ pub fn ask(
     let title = words(title);
     let close = i18n::text(ctx, "dialog-close");
     let id = Id::unique("toolbox_gui::share::question").with(view.subject.as_str());
-    let outcome = ModalWrapper::new(id, &title)
+    let outcome = Modal::new(id, &title)
         .title_bar(&close)
         .width(width)
         .show(ctx, |ui| {
@@ -250,7 +247,7 @@ pub fn ask(
 pub fn copy(ctx: &egui::Context, commands: &CommandSender, text: &str, id: &str) {
     ctx.copy_text(text.to_owned());
     commands.send(AppCommand::Toast {
-        kind: ToastKind::Info,
+        kind: toasts::Kind::Info,
         text: i18n::text(ctx, id).into_owned(),
     });
 }

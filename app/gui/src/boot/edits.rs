@@ -14,11 +14,11 @@ use toolbox_core::{ChangeSet, Snapshot};
 use toolbox_services::boot_menu::Menu;
 use toolbox_system::MenuRead;
 
-use super::jobs::Answer as Chooser;
-use super::{Boot, FileKind};
+use super::jobs::Answer as Dialog;
+use super::{Boot, Chooser, FileKind};
 use crate::command::{AppCommand, BootCommand};
 use crate::page::PageId;
-use crate::page_service::{Answer, Handled, PageService, answers, dismissed};
+use crate::page_service::{Answer, Handled, PageService, PlanEnd, answers, dismissed};
 use crate::refused::{queue, queue_or_refuse};
 
 impl PageService for Boot {
@@ -44,12 +44,14 @@ impl PageService for Boot {
             }
 
             if let Some(answered) = jobs.picked() {
-                self.choosing = false;
-                match answered {
-                    Chooser::Chose(file) => picked = Some(file),
-                    Chooser::Cancelled => {}
-                    Chooser::Failed => self.chooser_failed = true,
-                }
+                self.chooser = match answered {
+                    Dialog::Chose(file) => {
+                        picked = Some(file);
+                        Chooser::Idle
+                    }
+                    Dialog::Cancelled => Chooser::Idle,
+                    Dialog::Failed => Chooser::Failed,
+                };
             }
         }
 
@@ -65,7 +67,7 @@ impl PageService for Boot {
     }
 
     /// A plan may have generated the menu again.
-    fn plan_finished(&mut self, _succeeded: bool) -> Vec<AppCommand> {
+    fn plan_finished(&mut self, _end: PlanEnd) -> Vec<AppCommand> {
         self.refresh();
         Vec::new()
     }
@@ -77,7 +79,7 @@ impl PageService for Boot {
         snapshot: &Snapshot,
     ) -> Handled {
         let AppCommand::Boot(command) = command else {
-            return Handled::default();
+            return Handled::Passed;
         };
 
         match command {

@@ -196,10 +196,10 @@ fn carry_out(
     }
 
     if !confirm.json {
-        crate::apply::set_apart(prompt, confirm.yes, out);
+        crate::apply::set_apart(prompt, confirm.asking(), out);
     }
 
-    if let Some(refused) = crate::interrupt::asked(prompt, confirm.yes, None, runtime) {
+    if let Some(refused) = crate::interrupt::asked(prompt, confirm.asking(), None, runtime) {
         return refused;
     }
 

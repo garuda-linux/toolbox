@@ -15,7 +15,7 @@ use tokio::sync::{mpsc, watch};
 use toolbox_gui_kit::desktop::FontSpec;
 use toolbox_gui_kit::desktop::family::Family;
 use toolbox_gui_kit::desktop::look::{Look, Sources};
-use toolbox_gui_kit::fonts::{FontFile, UiFaces, Weight};
+use toolbox_gui_kit::fonts::{CssWeight, FontFile, UiFaces, Weight};
 use toolbox_gui_kit::icons::ThemeIcons;
 use toolbox_system::LookPortal;
 
@@ -240,7 +240,7 @@ fn watch_files(
 /// The UI font at the two steps the app draws: the desktop's own weight for
 /// regular text (KDE's Inter Bold is bold everywhere), and its bold face.
 fn ui_faces(spec: &FontSpec, find: impl Fn(FontSpec) -> Option<FontFile>) -> UiFaces {
-    let face = |weight: u16| {
+    let face = |weight: CssWeight| {
         find(FontSpec {
             weight,
             ..spec.clone()

@@ -3,7 +3,7 @@ use std::path::Path;
 use toolbox_plan::{PackageName, UnitName};
 
 use super::{SECTION, entry, problem_of};
-use crate::{CatalogError, Problem, ToggleCatalog, is_web_url};
+use crate::{CatalogError, RuleError, ToggleCatalog, is_web_url};
 
 fn gamemode(extra: &str) -> String {
     format!(
@@ -40,22 +40,22 @@ fn also_needs_a_package_check_and_new_valid_packages() {
         entry("a", "{ service = \"a.service\" }", "")
     );
 
-    assert_eq!(problem_of(&on_a_service).2, Problem::AlsoWithoutPackage);
-    assert_eq!(problem_of(&gamemode("also = []\n")).2, Problem::EmptyAlso);
+    assert_eq!(problem_of(&on_a_service).2, RuleError::AlsoWithoutPackage);
+    assert_eq!(problem_of(&gamemode("also = []\n")).2, RuleError::EmptyAlso);
     assert_eq!(
         problem_of(&gamemode("also = [{ package = \"gamemode\" }]\n")).2,
-        Problem::AlsoRepeats("gamemode".to_owned())
+        RuleError::AlsoRepeats("gamemode".to_owned())
     );
     assert_eq!(
         problem_of(&gamemode(
             "also = [{ package = \"lib32-gamemode\" }, { package = \"lib32-gamemode\" }]\n"
         ))
         .2,
-        Problem::AlsoRepeats("lib32-gamemode".to_owned())
+        RuleError::AlsoRepeats("lib32-gamemode".to_owned())
     );
     assert_eq!(
         problem_of(&gamemode("also = [{ package = \"-rf\" }]\n")).2,
-        Problem::BadName(PackageName::new("-rf").unwrap_err())
+        RuleError::BadName(PackageName::new("-rf").unwrap_err())
     );
 }
 
@@ -97,14 +97,14 @@ fn also_lists_units_of_the_system_and_of_the_user() {
 fn also_units_are_valid_and_named_once_per_scope() {
     assert_eq!(
         problem_of(&gamemode("also = [{ service = \"libvirtd\" }]\n")).2,
-        Problem::BadName(UnitName::new("libvirtd").unwrap_err())
+        RuleError::BadName(UnitName::new("libvirtd").unwrap_err())
     );
     assert_eq!(
         problem_of(&gamemode(
             "also = [{ service = \"a.service\" }, { service = \"a.service\" }]\n"
         ))
         .2,
-        Problem::AlsoRepeats("a.service".to_owned())
+        RuleError::AlsoRepeats("a.service".to_owned())
     );
 }
 
@@ -133,20 +133,20 @@ fn conflicts_needs_other_entries_of_the_file_each_once() {
         (
             "test.toml".to_owned(),
             "fresh".to_owned(),
-            Problem::EmptyConflicts
+            RuleError::EmptyConflicts
         )
     );
     assert_eq!(
         problem_of(&office("conflicts = [\"fresh\"]\n", "")).2,
-        Problem::ConflictsItself
+        RuleError::ConflictsItself
     );
     assert_eq!(
         problem_of(&office("", "conflicts = [\"gone\"]\n")).2,
-        Problem::UnknownConflict("gone".to_owned())
+        RuleError::UnknownConflict("gone".to_owned())
     );
     assert_eq!(
         problem_of(&office("conflicts = [\"still\", \"still\"]\n", "")).2,
-        Problem::ConflictRepeats("still".to_owned())
+        RuleError::ConflictRepeats("still".to_owned())
     );
 }
 
@@ -163,7 +163,7 @@ fn an_icon_is_a_plain_file_name() {
     for icon in ["", "../steam.png", "icons/steam.png", ".hidden", "a b.png"] {
         assert_eq!(
             problem_of(&gamemode(&format!("icon = \"{icon}\"\n"))).2,
-            Problem::BadIcon(icon.to_owned())
+            RuleError::BadIcon(icon.to_owned())
         );
     }
 }
@@ -181,7 +181,7 @@ fn a_glyph_is_a_freedesktop_icon_name() {
     for glyph in ["", "steam.png", "Audio", "a b", "-a", "a-", "../a"] {
         assert_eq!(
             problem_of(&gamemode(&format!("glyph = \"{glyph}\"\n"))).2,
-            Problem::BadGlyph(glyph.to_owned())
+            RuleError::BadGlyph(glyph.to_owned())
         );
     }
 }
@@ -242,7 +242,7 @@ fn a_url_without_https_or_host_or_with_blanks_is_refused() {
 
         assert_eq!(source_name, "test.toml");
         assert_eq!(id, "gamemode");
-        assert_eq!(problem, Problem::BadUrl(shown), "{url}");
+        assert_eq!(problem, RuleError::BadUrl(shown), "{url}");
     }
 }
 
@@ -277,7 +277,7 @@ fn conflicts_names_no_entry_the_entry_needs() {
         (
             "test.toml".to_owned(),
             "fresh".to_owned(),
-            Problem::ConflictsRequirement("still".to_owned())
+            RuleError::ConflictsRequirement("still".to_owned())
         )
     );
 }

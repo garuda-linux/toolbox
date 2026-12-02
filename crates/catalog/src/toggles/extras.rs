@@ -6,7 +6,7 @@ use serde::Deserialize;
 use toolbox_plan::{PackageName, UnitName};
 
 use super::Check;
-use crate::{Problem, source};
+use crate::{RuleError, source};
 
 const MAX_URL: usize = 2048;
 
@@ -28,17 +28,17 @@ pub(super) struct Also {
     pub user_units: Vec<UnitName>,
 }
 
-pub fn also(raw: Option<Vec<RawAlso>>, check: &Check) -> Result<Also, Problem> {
+pub fn also(raw: Option<Vec<RawAlso>>, check: &Check) -> Result<Also, RuleError> {
     let Some(raw) = raw else {
         return Ok(Also::default());
     };
 
     let Check::Package(main) = check else {
-        return Err(Problem::AlsoWithoutPackage);
+        return Err(RuleError::AlsoWithoutPackage);
     };
 
     if raw.is_empty() {
-        return Err(Problem::EmptyAlso);
+        return Err(RuleError::EmptyAlso);
     }
 
     let mut also = Also::default();
@@ -49,14 +49,14 @@ pub fn also(raw: Option<Vec<RawAlso>>, check: &Check) -> Result<Also, Problem> {
                 let package = PackageName::new(name)?;
 
                 if package == *main || also.packages.contains(&package) {
-                    return Err(Problem::AlsoRepeats(package.to_string()));
+                    return Err(RuleError::AlsoRepeats(package.to_string()));
                 }
 
                 also.packages.push(package);
             }
-            RawAlso::Service(name) => push_unit(&mut also.units, name, Problem::AlsoRepeats)?,
+            RawAlso::Service(name) => push_unit(&mut also.units, name, RuleError::AlsoRepeats)?,
             RawAlso::UserService(name) => {
-                push_unit(&mut also.user_units, name, Problem::AlsoRepeats)?;
+                push_unit(&mut also.user_units, name, RuleError::AlsoRepeats)?;
             }
         }
     }
@@ -67,8 +67,8 @@ pub fn also(raw: Option<Vec<RawAlso>>, check: &Check) -> Result<Also, Problem> {
 pub(super) fn push_unit(
     units: &mut Vec<UnitName>,
     name: String,
-    twice: fn(String) -> Problem,
-) -> Result<(), Problem> {
+    twice: fn(String) -> RuleError,
+) -> Result<(), RuleError> {
     let unit = UnitName::new(name)?;
 
     if units.contains(&unit) {
@@ -81,13 +81,13 @@ pub(super) fn push_unit(
 
 /// `XDG_CURRENT_DESKTOP` names. An empty list in the file would hide the
 /// entry everywhere, so it is refused rather than read as "any".
-pub(super) fn desktops(names: Option<Vec<String>>) -> Result<Vec<String>, Problem> {
+pub(super) fn desktops(names: Option<Vec<String>>) -> Result<Vec<String>, RuleError> {
     let Some(names) = names else {
         return Ok(Vec::new());
     };
 
     if names.is_empty() || names.iter().any(|name| source::is_blank(name)) {
-        return Err(Problem::EmptyDesktop);
+        return Err(RuleError::EmptyDesktop);
     }
 
     Ok(names)
@@ -95,7 +95,7 @@ pub(super) fn desktops(names: Option<Vec<String>>) -> Result<Vec<String>, Proble
 
 /// A file name in the catalog's icon folder. Plain names only, so an entry
 /// can never point the app at another file.
-pub fn icon(name: Option<String>) -> Result<Option<String>, Problem> {
+pub fn icon(name: Option<String>) -> Result<Option<String>, RuleError> {
     let Some(name) = name else {
         return Ok(None);
     };
@@ -109,13 +109,13 @@ pub fn icon(name: Option<String>) -> Result<Option<String>, Problem> {
     if plain {
         Ok(Some(name))
     } else {
-        Err(Problem::BadIcon(name))
+        Err(RuleError::BadIcon(name))
     }
 }
 
 /// A freedesktop name, as a section's `icon`. The app draws only the glyphs
 /// it bundles under such a name, so a file or a path never reaches it.
-pub fn glyph(name: Option<String>) -> Result<Option<String>, Problem> {
+pub fn glyph(name: Option<String>) -> Result<Option<String>, RuleError> {
     let Some(name) = name else {
         return Ok(None);
     };
@@ -128,14 +128,14 @@ pub fn glyph(name: Option<String>) -> Result<Option<String>, Problem> {
     if freedesktop {
         Ok(Some(name))
     } else {
-        Err(Problem::BadGlyph(name))
+        Err(RuleError::BadGlyph(name))
     }
 }
 
 /// The app hands this link to the browser, so only plain `https` links
 /// with a host pass: no other scheme, no credentials before the host, no
 /// blank or control character that could hide what is opened.
-pub fn url(link: Option<String>) -> Result<Option<String>, Problem> {
+pub fn url(link: Option<String>) -> Result<Option<String>, RuleError> {
     let Some(link) = link else {
         return Ok(None);
     };
@@ -143,7 +143,7 @@ pub fn url(link: Option<String>) -> Result<Option<String>, Problem> {
     if is_web_url(&link) {
         Ok(Some(link))
     } else {
-        Err(Problem::BadUrl(link))
+        Err(RuleError::BadUrl(link))
     }
 }
 

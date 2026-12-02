@@ -6,7 +6,7 @@ use toolbox_cli::args::Read;
 use toolbox_system::NetworkSource;
 
 use super::interfaces::{InterfaceView, interface_facts};
-use super::{radio_listing, view};
+use super::{Unread, radio_listing, view};
 use crate::json;
 use crate::out::{Out, failure};
 
@@ -26,16 +26,18 @@ pub fn status(
         write!(out, "{}", json(&view));
     } else {
         let paint = out.paint();
-        let absent = if view.unread.contains(&"router") {
+        let absent = if view.unread.iter().any(|(what, _)| *what == Unread::Router) {
             "not read"
         } else {
             "none"
         };
 
+        let gateway = view.gateway.map(|ip| ip.to_string());
+
         let facts = paint.facts(
             "Network",
             &[
-                ("router", view.gateway.as_deref().unwrap_or(absent)),
+                ("router", gateway.as_deref().unwrap_or(absent)),
                 ("interface", view.interface.as_deref().unwrap_or(absent)),
             ],
         );
@@ -54,8 +56,8 @@ pub fn status(
             writeln!(out, "\n{}", paint.hint(&hint));
         }
 
-        for (what, raw) in &view.reasons {
-            failure(out, what, raw);
+        for (what, raw) in &view.unread {
+            failure(out, what.failure(), raw);
         }
     }
 

@@ -3,10 +3,10 @@
 //! before it builds, paru's on the old path and the app's review otherwise.
 
 use egui::{Context, Id};
-use toolbox_core::Toggle;
 use toolbox_core::features::packages::aur::takes_split_path;
 use toolbox_gui_kit::icons;
 use toolbox_gui_kit::widgets::{ButtonKind, DialogWidth, Question, question};
+use toolbox_plan::Toggle;
 
 use super::super::PackagesPage;
 use crate::command::PackagesCommand;

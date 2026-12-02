@@ -5,14 +5,14 @@ use std::collections::BTreeSet;
 use self::kinds::KINDS;
 use crate::sdboot::{LoaderChange, LoaderSetting, LoaderTimeout};
 use crate::{
-    BootloaderId, BuildRun, ConfigFilePath, ConfigText, ConfigWrite, DiskDevice, DkmsBuild,
-    DkmsModuleName, DkmsVersion, DnsProvider, Fingerprint, FullName, GarudaUpdateFlag, GroupName,
-    GrubSetting, GrubSettings, HomeChange, HomeDirectory, HomeFolder, InstallReason,
-    InstalledSystem, KernelModule, KernelParameters, KernelRelease, LocaleEntry, LocaleName,
-    MergeChoice, MergeCopy, MergeResolve, Mirrorlist, NewHome, NewUser, NewUserParts, PackageName,
-    PartitionDevice, Password, PlymouthTheme, RemoteAction, RepairRoot, RepairWork, Resolution,
-    RootAction, RootLayout, ShellPath, TargetList, UnitName, UnitOperation, Upgrader, UserName,
-    VolumeDevice, WifiBackend, WritableConfigPath,
+    AccountKind, BootloaderId, BuildRun, ConfigFilePath, ConfigText, ConfigWrite, DiskDevice,
+    DkmsBuild, DkmsModuleName, DkmsVersion, DnsProvider, Fingerprint, FullName, GarudaUpdateFlag,
+    GroupName, GrubSetting, GrubSettings, HomeChange, HomeDirectory, HomeFiles, HomeFolder,
+    Initramfs, InstallReason, InstalledSystem, KernelModule, KernelParameters, KernelRelease,
+    LocaleEntry, LocaleName, MergeChoice, MergeCopy, MergeResolve, Mirrorlist, NewHome, NewUser,
+    NewUserParts, PackageName, PartitionDevice, Password, PlymouthTheme, RemoteAction, RepairRoot,
+    RepairWork, Resolution, RootAction, RootLayout, ShellPath, TargetList, UnitName, UnitOperation,
+    Upgrader, UserName, VolumeDevice, WifiBackend, WritableConfigPath,
 };
 
 /// The wire `kind` of every variant. It has no wildcard arm, so a new
@@ -130,7 +130,7 @@ pub(super) fn every_root_action() -> Vec<RootAction> {
         groups: BTreeSet::from([GroupName::new("wheel").unwrap()]),
         home: NewHome::Standard,
         uid: None,
-        system: false,
+        kind: AccountKind::Person,
     })
     .unwrap();
 
@@ -257,7 +257,7 @@ pub(super) fn every_root_action() -> Vec<RootAction> {
             user: user(),
             change: HomeChange {
                 home: HomeDirectory::new("/home/ada/moved").unwrap(),
-                move_files: true,
+                files: HomeFiles::Move,
             },
         },
         RootAction::CreateGroup { group: group() },
@@ -302,7 +302,9 @@ pub(super) fn every_root_action() -> Vec<RootAction> {
             parameters: KernelParameters::parse("quiet splash").unwrap(),
         },
         RootAction::SelectPlymouthTheme { theme: theme() },
-        RootAction::RebuildUkis { initramfs: true },
+        RootAction::RebuildUkis {
+            initramfs: Initramfs::Rebuild,
+        },
         RootAction::RepairBoot {
             system: closed.clone(),
             work: RepairWork::InstallBios {

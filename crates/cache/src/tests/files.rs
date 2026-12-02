@@ -1,5 +1,6 @@
 use std::os::unix::fs::PermissionsExt as _;
 
+use jiff::Timestamp;
 use toolbox_https::Validators;
 
 use super::{COPY, FakeClock, META, START, Scripted, Server, cache, refreshed};
@@ -76,5 +77,9 @@ fn the_copy_is_known_by_when_it_was_written() {
 
     refreshed(&cache, &server).unwrap();
 
-    assert!(cache.modified().is_some_and(|stamp| stamp > 0));
+    assert!(
+        cache
+            .modified()
+            .is_some_and(|stamp| stamp > Timestamp::UNIX_EPOCH)
+    );
 }

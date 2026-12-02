@@ -1,10 +1,10 @@
 use toolbox_cli::Exit;
 use toolbox_cli::args::Confirm;
 use toolbox_plan::{Mirrorlist, Plan, PlannedAction, RootAction, SAMPLE_MIRRORS};
-use toolbox_system::mirrors::{MirrorRanking, RankProblem};
+use toolbox_system::mirrors::{MirrorRanking, RankError};
 
 use super::steps;
-use crate::out::{Out, Settings};
+use crate::out::{Out, OutputSettings};
 
 /// The list `rate-mirrors` saved for Chaotic-AUR.
 const RANKED: &str = toolbox_plan::testing::mirrorlist::RATE_MIRRORS_CHAOTIC;
@@ -15,7 +15,7 @@ impl MirrorRanking for Ranked {
     fn rank(
         &self,
         _cancel: &std::sync::Arc<core::sync::atomic::AtomicBool>,
-    ) -> Result<Mirrorlist, RankProblem> {
+    ) -> Result<Mirrorlist, RankError> {
         Ok(Mirrorlist::new(RANKED.to_owned()).unwrap())
     }
 }
@@ -26,8 +26,8 @@ impl MirrorRanking for Offline {
     fn rank(
         &self,
         _cancel: &std::sync::Arc<core::sync::atomic::AtomicBool>,
-    ) -> Result<Mirrorlist, RankProblem> {
-        Err(RankProblem::Failed(
+    ) -> Result<Mirrorlist, RankError> {
+        Err(RankError::Failed(
             "exit status: 1: no mirror answered".to_owned(),
         ))
     }
@@ -53,7 +53,7 @@ fn ranked_with(
     ranking: &dyn MirrorRanking,
 ) -> (Exit, Vec<Plan>) {
     let mut sink = Vec::new();
-    let mut out = Out::new(&mut sink, Settings::default());
+    let mut out = Out::new(&mut sink, OutputSettings::default());
     let mut plans = Vec::new();
 
     let exit = steps(installed, confirm, ranking, &mut out, |plan, _out| {

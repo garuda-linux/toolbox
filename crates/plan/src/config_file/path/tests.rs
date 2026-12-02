@@ -1,15 +1,15 @@
-use super::{ConfigFilePath, InvalidConfigFilePath};
-use crate::InvalidPathShape;
+use super::{ConfigFilePath, InvalidConfigFilePathError};
+use crate::InvalidPathShapeError;
 
 #[test]
 fn non_ascii_characters_are_refused() {
     assert_eq!(
         ConfigFilePath::new("/etc/schön.conf").unwrap_err(),
-        InvalidConfigFilePath::Shape(InvalidPathShape::InvalidCharacter('ö'))
+        InvalidConfigFilePathError::Shape(InvalidPathShapeError::InvalidCharacter('ö'))
     );
     assert_eq!(
         ConfigFilePath::new("/etc/\u{202e}fstab").unwrap_err(),
-        InvalidConfigFilePath::Shape(InvalidPathShape::InvalidCharacter('\u{202e}'))
+        InvalidConfigFilePathError::Shape(InvalidPathShapeError::InvalidCharacter('\u{202e}'))
     );
 }
 
@@ -35,7 +35,7 @@ fn vpn_disk_signing_and_tls_secrets_are_never_read() {
     ] {
         assert_eq!(
             ConfigFilePath::new(text).unwrap_err(),
-            InvalidConfigFilePath::Withheld(text.to_owned()),
+            InvalidConfigFilePathError::Withheld(text.to_owned()),
             "{text}"
         );
     }
@@ -55,7 +55,7 @@ fn a_netdev_file_is_never_read_or_written() {
     ] {
         assert_eq!(
             ConfigFilePath::new(text).unwrap_err(),
-            InvalidConfigFilePath::Withheld(text.to_owned()),
+            InvalidConfigFilePathError::Withheld(text.to_owned()),
             "{text}"
         );
     }
@@ -78,7 +78,7 @@ fn a_copy_of_a_netdev_file_or_a_folder_named_so_is_withheld() {
     ] {
         assert_eq!(
             ConfigFilePath::new(text).unwrap_err(),
-            InvalidConfigFilePath::Withheld(text.to_owned()),
+            InvalidConfigFilePathError::Withheld(text.to_owned()),
             "{text}"
         );
     }

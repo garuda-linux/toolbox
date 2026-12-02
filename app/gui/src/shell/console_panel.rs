@@ -46,7 +46,7 @@ pub(super) struct Sheet {
     pub open: bool,
     /// The shortcut opened or closed it, so it jumps rather than slides.
     pub instant: bool,
-    pub dry_run: bool,
+    pub mode: Mode,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -93,10 +93,10 @@ pub fn show(
     let grip = i18n::text(ctx, "console-resize");
     let shown = sheet::show(ctx, place, &grip, frame, |ui| {
         ui.name_pane(&i18n::text(ui.ctx(), "pane-console"));
-        header(ui, console, sheet.dry_run, commands, pill);
+        header(ui, console, sheet.mode, commands, pill);
         notices(ui, console, editing);
         output::share(ui, console, commands);
-        steps(ui, console.steps(), sheet.dry_run);
+        steps(ui, console.steps(), sheet.mode);
         mirror::offer(ui, console, commands);
         terminal(ui, console, commands);
     });
@@ -150,7 +150,7 @@ fn ending_word(ctx: &Context, ending: Ending) -> (Cow<'static, str>, Tone) {
 fn header(
     ui: &mut Ui,
     console: &Console,
-    dry_run: bool,
+    mode: Mode,
     commands: &CommandSender,
     pill: impl FnOnce(&mut Ui),
 ) {
@@ -179,7 +179,7 @@ fn header(
                 Tone::Accent,
             ),
             Status::Succeeded => {
-                let (text, tone) = ending_word(&ctx, console.ending(Mode::of_dry_run(dry_run)));
+                let (text, tone) = ending_word(&ctx, console.ending(mode));
                 status_word(ui, &text, tone)
             }
             Status::Failed => {

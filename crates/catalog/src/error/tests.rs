@@ -2,7 +2,7 @@ use std::io;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use super::{CatalogError, LoadCode, LoadProblem, Problem};
+use super::{CatalogError, LoadCode, LoadProblem, RuleError};
 
 fn unreadable() -> CatalogError {
     CatalogError::Read {
@@ -29,7 +29,7 @@ fn every_kind_of_failure_has_its_own_code() {
     let invalid = CatalogError::Invalid {
         source_name: "gaming.toml".to_owned(),
         id: "steam".to_owned(),
-        problem: Problem::EmptyTitle,
+        problem: RuleError::EmptyTitle,
     };
 
     assert_eq!(unreadable().code(), LoadCode::Unreadable);

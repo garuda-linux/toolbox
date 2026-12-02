@@ -25,7 +25,7 @@ fn brief(menu: &GrubMenu) -> Vec<(String, String, bool)> {
         .iter()
         .map(|entry| {
             (
-                entry.position.clone(),
+                entry.position.to_string(),
                 entry.title.clone().into_string(),
                 entry.submenu,
             )
@@ -134,7 +134,7 @@ fn snapshot_submenus_nest_and_keep_their_blanks() {
     assert_eq!(
         menu.entries[..6]
             .iter()
-            .map(|entry| entry.position.as_str())
+            .map(|entry| entry.position.to_string())
             .collect::<Vec<_>>(),
         ["0", "1", "1>0", "1>1", "2", "2>0"]
     );
@@ -224,7 +224,7 @@ menuentry 'After' --id after {\n}\n";
             ("After", "after"),
         ]
     );
-    assert_eq!(menu.entries.last().unwrap().position, "5");
+    assert_eq!(menu.entries.last().unwrap().position.to_string(), "5");
 }
 
 /// An id the page could not write into `/etc/default/grub` safely is not

@@ -3,9 +3,10 @@ use std::sync::Arc;
 
 use egui::accesskit::Role;
 use egui_kittest::kittest::Queryable as _;
+use toolbox_core::Snapshot;
 use toolbox_core::domains::InstalledPackages;
 use toolbox_core::features::network::Connectivity;
-use toolbox_core::{Snapshot, Toggle};
+use toolbox_plan::Toggle;
 
 use super::{NetworkPage, Shown, facts, network, page, sent, tab};
 use crate::command::{Command, NetworkCommand};

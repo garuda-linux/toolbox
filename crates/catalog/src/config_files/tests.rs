@@ -7,7 +7,7 @@ use toolbox_plan::{
 };
 
 use super::ConfigFileCatalog;
-use crate::{CatalogError, Problem};
+use crate::{CatalogError, RuleError};
 
 const SOURCE: &str = "test.toml";
 
@@ -45,7 +45,7 @@ fn shipped() -> ConfigFileCatalog {
     ConfigFileCatalog::load(&crate::source_dir()).unwrap()
 }
 
-fn problem(text: &str) -> (String, Problem) {
+fn problem(text: &str) -> (String, RuleError) {
     match ConfigFileCatalog::parse(text, SOURCE).unwrap_err() {
         CatalogError::Invalid {
             source_name,
@@ -134,19 +134,19 @@ fn unknown_fields_and_broken_toml_are_syntax_errors() {
 fn ids_are_plain_and_unique_over_sections_and_entries() {
     assert_eq!(
         problem(&changed("id = \"bash\"", "id = \"Bash\"")),
-        ("Bash".to_owned(), Problem::BadId)
+        ("Bash".to_owned(), RuleError::BadId)
     );
     assert_eq!(
         problem(&changed("id = \"bash\"", "id = \"grub-default\"")),
-        ("grub-default".to_owned(), Problem::DuplicateId)
+        ("grub-default".to_owned(), RuleError::DuplicateId)
     );
     assert_eq!(
         problem(&changed("id = \"bash\"", "id = \"bootloader\"")),
-        ("bootloader".to_owned(), Problem::DuplicateId)
+        ("bootloader".to_owned(), RuleError::DuplicateId)
     );
     assert_eq!(
         problem(&changed("id = \"user\"", "id = \"bootloader\"")),
-        ("bootloader".to_owned(), Problem::DuplicateId)
+        ("bootloader".to_owned(), RuleError::DuplicateId)
     );
 }
 
@@ -154,15 +154,15 @@ fn ids_are_plain_and_unique_over_sections_and_entries() {
 fn texts_must_say_something() {
     assert_eq!(
         problem(&changed("title = \"Bootloader\"", "title = \" \"")).1,
-        Problem::EmptyTitle
+        RuleError::EmptyTitle
     );
     assert_eq!(
         problem(&changed("icon = \"system-reboot\"", "icon = \"\"")).1,
-        Problem::EmptyIcon
+        RuleError::EmptyIcon
     );
     assert_eq!(
         problem(&changed("name = \"Bash\"", "name = \"\"")).1,
-        Problem::EmptyName
+        RuleError::EmptyName
     );
     assert_eq!(
         problem(&changed(
@@ -170,11 +170,11 @@ fn texts_must_say_something() {
             "description = \"  \""
         ))
         .1,
-        Problem::EmptyDescription
+        RuleError::EmptyDescription
     );
     assert_eq!(
         problem("[[section]]\nid = \"empty\"\ntitle = \"Empty\"\nicon = \"folder\"\n"),
-        ("empty".to_owned(), Problem::NoEntries)
+        ("empty".to_owned(), RuleError::NoEntries)
     );
 }
 
@@ -188,7 +188,7 @@ fn links_are_https_only() {
     ] {
         assert_eq!(
             problem(&changed("https://wiki.archlinux.org/title/GRUB", url)),
-            ("grub-default".to_owned(), Problem::BadUrl(url.to_owned()))
+            ("grub-default".to_owned(), RuleError::BadUrl(url.to_owned()))
         );
     }
 }
@@ -199,7 +199,10 @@ fn home_paths_stay_below_the_home() {
         let (id, found) = problem(&changed("~/.bashrc", path));
 
         assert_eq!(id, "bash");
-        assert!(matches!(found, Problem::BadHomePath(_)), "{path}: {found}");
+        assert!(
+            matches!(found, RuleError::BadHomePath(_)),
+            "{path}: {found}"
+        );
     }
 }
 
@@ -224,7 +227,7 @@ fn root_paths_must_fit_the_helpers_allowlist() {
 
         assert_eq!(id, "grub-default");
         assert!(
-            matches!(found, Problem::BadConfigPath(_)),
+            matches!(found, RuleError::BadConfigPath(_)),
             "{path}: {found}"
         );
     }
@@ -240,7 +243,7 @@ fn two_entries_must_not_point_at_the_same_path() {
     assert_eq!(id, "user-units");
 
     assert!(
-        matches!(found, Problem::DuplicatePath(_)),
+        matches!(found, RuleError::DuplicatePath(_)),
         "expected a duplicate path, got {found:?}"
     );
 }
@@ -293,7 +296,10 @@ fn root_entries_must_be_in_the_helpers_write_table() {
         let (id, found) = problem(&changed("/etc/default/grub\"", path));
 
         assert_eq!(id, "grub-default");
-        assert!(matches!(found, Problem::NotWritable(_)), "{path}: {found}");
+        assert!(
+            matches!(found, RuleError::NotWritable(_)),
+            "{path}: {found}"
+        );
     }
 }
 

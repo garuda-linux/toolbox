@@ -16,7 +16,7 @@ use std::sync::Arc;
 
 use egui::{Context, Id};
 use toolbox_config::Paths;
-use toolbox_gui_kit::toasts::{ToastKind, raise};
+use toolbox_gui_kit::toasts::{self, raise};
 use toolbox_system::file_url;
 
 use crate::launch::StderrFile;
@@ -134,7 +134,11 @@ fn launch(ctx: &Context, url: String) {
 }
 
 fn failed(ctx: &Context) {
-    raise(ctx, ToastKind::Error, i18n::text(ctx, "toast-link-failed"));
+    raise(
+        ctx,
+        toasts::Kind::Error,
+        i18n::text(ctx, "toast-link-failed"),
+    );
     ctx.request_repaint();
 }
 

@@ -3,7 +3,7 @@ use toolbox_core::Snapshot;
 use toolbox_plan::sdboot::{LoaderSetting, LoaderSettings, LoaderTimeout, SdBootMenu};
 use toolbox_plan::testing::sdboot::uki;
 use toolbox_plan::{KernelRelease, LoaderDefault, PackageName, Toggle};
-use toolbox_state::boot::{KernelCmdline, SdBootKernel};
+use toolbox_state::boot::{CmdlineSource, KernelCmdline, SdBootKernel};
 use toolbox_state::kernels::KernelReleases;
 
 use super::{default_kernel, is_kernel_key, loader_setting, rows, view};
@@ -30,7 +30,7 @@ fn image_menu(conf: &str) -> SdBootMenu {
 
 fn kernel(line: &str) -> SdBootKernel {
     SdBootKernel {
-        cmdline: KernelCmdline::read(line, false),
+        cmdline: KernelCmdline::read(line, CmdlineSource::KernelFile),
         theme: None,
     }
 }
@@ -83,7 +83,10 @@ fn the_switches_and_plymouth_are_no_loader_conf_settings() {
 fn a_set_timeout_is_shown_as_loader_conf_spells_it() {
     let conf = LOADER_CONF.replace("#timeout", "timeout");
 
-    assert_eq!(view(&image_menu(&conf), None).timeout.as_deref(), Some("3"));
+    let view = view(&image_menu(&conf), None);
+
+    assert_eq!(view.timeout, Some(LoaderTimeout::Seconds(3)));
+    assert_eq!(serde_json::to_value(&view).unwrap()["timeout"], "3");
 }
 
 #[test]

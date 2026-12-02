@@ -5,7 +5,7 @@
 #[cfg(test)]
 mod tests;
 
-use crate::component::{InvalidPathShape, PathShape, check_parts};
+use crate::component::{InvalidPathShapeError, PathShape, check_parts};
 use crate::shown::Shown;
 
 /// `PATH_MAX` is far larger, but no shell lives that deep.
@@ -16,15 +16,15 @@ const SHAPE: PathShape = PathShape::new(MAX_SHELL_PATH_BYTES)
     .refusing(|character| character.is_whitespace() || character == ':');
 
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
-pub enum InvalidShellPath {
+pub enum InvalidShellPathError {
     #[error("the shell path {0}")]
-    Shape(InvalidPathShape),
+    Shape(InvalidPathShapeError),
     #[error("the shell path `{}` is not absolute", Shown::new(.0))]
     NotAbsolute(String),
 }
 
-impl From<InvalidPathShape> for InvalidShellPath {
-    fn from(shape: InvalidPathShape) -> Self {
+impl From<InvalidPathShapeError> for InvalidShellPathError {
+    fn from(shape: InvalidPathShapeError) -> Self {
         Self::Shape(shape)
     }
 }
@@ -33,21 +33,21 @@ impl From<InvalidPathShape> for InvalidShellPath {
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct ShellPath(String);
 
-validated_string!(ShellPath, InvalidShellPath);
+validated_string!(ShellPath, InvalidShellPathError);
 
 impl ShellPath {
     /// # Errors
     ///
-    /// [`InvalidShellPath`] for an empty, overlong or relative path, one
+    /// [`InvalidShellPathError`] for an empty, overlong or relative path, one
     /// with whitespace, a [hidden](toolbox_text::is_hidden) character or
     /// `:`, or one with an empty, `.` or `..` component.
-    pub fn new(value: impl Into<String>) -> Result<Self, InvalidShellPath> {
+    pub fn new(value: impl Into<String>) -> Result<Self, InvalidShellPathError> {
         let value = value.into();
 
         SHAPE.check_text(&value)?;
 
         if !value.starts_with('/') {
-            return Err(InvalidShellPath::NotAbsolute(value));
+            return Err(InvalidShellPathError::NotAbsolute(value));
         }
 
         Ok(Self(check_parts(value)?))

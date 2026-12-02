@@ -13,8 +13,8 @@ use toolbox_cli::args::{ReadList, TweaksCommand};
 use toolbox_cli::output::{Mark, Row};
 use toolbox_core::features::tweaks::view::{Choices, Flip, Pick};
 use toolbox_core::features::tweaks::{self, Tweak};
-use toolbox_core::{ChangeSet, Snapshot, Toggle};
-use toolbox_plan::{GarudaUpdateFlag, VariantArray as _};
+use toolbox_core::{ChangeSet, Snapshot};
+use toolbox_plan::{GarudaUpdateFlag, Toggle, VariantArray as _};
 
 use crate::act::run;
 use crate::change::fresh;
@@ -88,7 +88,7 @@ fn rows(snapshot: &Snapshot) -> Vec<TweakRow> {
     };
 
     let on_off = |flip: Flip| {
-        flip.known.then_some(if flip.on {
+        flip.known().then_some(if flip.on() {
             (Mark::On, "on")
         } else {
             (Mark::Off, "off")

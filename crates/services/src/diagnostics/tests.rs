@@ -35,7 +35,7 @@ fn diagnostics(runtime: &Runtime) -> Diagnostics {
         crate::waking::Wake::none(),
         Arc::new(Fake),
         Arc::new(DryRunTransport),
-        Arc::new(FixedClock(COLLECTED)),
+        Arc::new(FixedClock(jiff::Timestamp::from_second(COLLECTED).unwrap())),
     );
 
     Diagnostics::new(Some(link))

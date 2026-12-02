@@ -60,10 +60,10 @@ pub fn show(ui: &mut Ui, context: &PageContext<'_>) {
 
             // Without the radio device the switch states cannot be read, so
             // a switch never claims on.
-            let unknown = access == RadioAccess::Missing && summary.present;
+            let unknown = access == RadioAccess::Missing && summary.is_some();
             let detail = radio_detail(&ctx, id, summary, unknown);
 
-            let switch = summary.present.then_some(Switch {
+            let switch = summary.map(|summary| Switch {
                 on: !summary.blocked && !unknown,
                 enabled: allowed && !summary.hard,
             });
@@ -107,17 +107,14 @@ pub fn show(ui: &mut Ui, context: &PageContext<'_>) {
 fn radio_detail(
     ctx: &egui::Context,
     id: &str,
-    summary: RadioSummary,
+    summary: Option<RadioSummary>,
     unknown: bool,
 ) -> Cow<'static, str> {
-    if !summary.present {
-        i18n::text(ctx, &format!("{id}-missing"))
-    } else if unknown {
-        i18n::text(ctx, "network-radio-unknown")
-    } else if summary.hard {
-        i18n::text(ctx, "network-radio-hard")
-    } else {
-        Cow::default()
+    match summary {
+        None => i18n::text(ctx, &format!("{id}-missing")),
+        Some(_) if unknown => i18n::text(ctx, "network-radio-unknown"),
+        Some(summary) if summary.hard => i18n::text(ctx, "network-radio-hard"),
+        Some(_) => Cow::default(),
     }
 }
 

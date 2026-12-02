@@ -17,6 +17,7 @@ use tokio::runtime::Runtime;
 use toolbox_aur::{AurSource, Cache};
 use toolbox_cli::Exit;
 use toolbox_cli::args::{QueueAdd, QueueCommand, Read};
+use toolbox_cli::confirm::Asking;
 use toolbox_cli::output::json;
 use toolbox_config::Paths;
 use toolbox_core::features::Unchecked;
@@ -27,7 +28,7 @@ use toolbox_services::queue::edit::QueueEdit;
 
 use self::said::{changes, done, say, waiting, words};
 use self::show::Unpicked;
-use self::store::{Problem, Store};
+use self::store::{Store, StoreError};
 use super::change::Refused;
 use super::out::{warn, write_listing};
 use super::terminal::Terminal;
@@ -40,7 +41,7 @@ pub enum Failed {
     /// The change's own command would refuse it the same way.
     Refused(Refused),
     Unpicked(Unpicked),
-    Store(Problem),
+    Store(StoreError),
     /// No absolute `HOME` or `XDG_STATE_HOME`, so the queue has no file.
     Homeless,
     Nothing,
@@ -95,7 +96,12 @@ pub fn command(command: QueueCommand, runtime: &Runtime, out: &mut Out<'_>) -> E
                 color: out.settings().color,
             };
 
-            if let Some(exit) = asked(&mut terminal, args.yes, None, runtime.handle()) {
+            if let Some(exit) = asked(
+                &mut terminal,
+                Asking::of_yes(args.yes),
+                None,
+                runtime.handle(),
+            ) {
                 return exit;
             }
 
@@ -252,7 +258,7 @@ fn add(args: &QueueAdd, context: &Context<'_>, out: &mut Out<'_>) -> Exit {
 
     if let Some(exit) = change
         .typed()
-        .and_then(|name| asked(&mut terminal, false, Some(&name), runtime.handle()))
+        .and_then(|name| asked(&mut terminal, Asking::Ask, Some(&name), runtime.handle()))
     {
         return exit;
     }

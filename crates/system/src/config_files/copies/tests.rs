@@ -2,7 +2,7 @@ use std::fs;
 use std::os::unix::fs::{PermissionsExt as _, symlink};
 use std::path::Path;
 
-use toolbox_plan::{ConfigText, EditCopy, InvalidConfigText, MAX_CONFIG_BYTES};
+use toolbox_plan::{ConfigText, EditCopy, InvalidConfigTextError, MAX_CONFIG_BYTES};
 
 use super::{EditFolder, EditFolderError};
 
@@ -105,7 +105,7 @@ fn a_copy_grown_past_the_limit_reads_as_too_large() {
 
     assert_eq!(
         folder.read(&copy).unwrap(),
-        Err(InvalidConfigText::TooLarge {
+        Err(InvalidConfigTextError::TooLarge {
             max: MAX_CONFIG_BYTES
         })
     );

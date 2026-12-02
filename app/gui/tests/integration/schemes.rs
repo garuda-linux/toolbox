@@ -9,7 +9,6 @@ use egui_kittest::kittest::Queryable as _;
 use egui_kittest::{Harness, SnapshotResults};
 use toolbox_catalog::SchemeMode;
 use toolbox_config::{SettingChange, Settings};
-use toolbox_gui::page::PageId;
 use toolbox_gui::settings::SettingsStore;
 use toolbox_gui::settings::testing::KeptSettings;
 use toolbox_gui::{App, PreferencesSetup, Setup};
@@ -18,6 +17,7 @@ use toolbox_gui_kit::palette::colour;
 use toolbox_gui_kit::tokens::{self, LETTER_HUES, Tokens};
 use toolbox_gui_kit::widgets::{hue_of, paint_letter_tile};
 use toolbox_plan::SchemeId;
+use toolbox_services::page::PageId;
 
 use crate::common::{TALL, launch_in, window};
 
@@ -73,7 +73,7 @@ fn desktops(theme: Theme) -> Tokens {
 #[test]
 fn a_picked_dark_scheme_shows_at_once_with_its_own_accent() {
     let (mut harness, store) = app(Theme::Dark, PageId::Settings, Settings::default());
-    assert_eq!(tokens::current(&harness.ctx), desktops(Theme::Dark));
+    assert_eq!(*tokens::current(&harness.ctx), desktops(Theme::Dark));
 
     pick(&mut harness, DARK, "Dracula");
 
@@ -99,7 +99,7 @@ fn system_after_a_picked_scheme_brings_the_desktops_colours_back() {
 
     pick(&mut harness, DARK, "System");
 
-    assert_eq!(tokens::current(&harness.ctx), desktops(Theme::Dark));
+    assert_eq!(*tokens::current(&harness.ctx), desktops(Theme::Dark));
     assert_eq!(store.saved().last(), Some(&SettingChange::DarkScheme(None)));
 }
 
@@ -159,7 +159,7 @@ fn a_scheme_the_catalog_lost_keeps_the_desktops_colours() {
         picked(Some("removed-scheme"), None),
     );
 
-    assert_eq!(tokens::current(&harness.ctx), desktops(Theme::Dark));
+    assert_eq!(*tokens::current(&harness.ctx), desktops(Theme::Dark));
 }
 
 #[test]

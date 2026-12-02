@@ -1,4 +1,4 @@
-use super::{InvalidRgb, InvalidSchemeId, MAX_SCHEME_ID_BYTES, Rgb, SchemeId};
+use super::{InvalidRgbError, InvalidSchemeIdError, MAX_SCHEME_ID_BYTES, Rgb, SchemeId};
 
 #[test]
 fn a_scheme_id_is_lowercase_words_joined_by_dashes() {
@@ -9,7 +9,7 @@ fn a_scheme_id_is_lowercase_words_joined_by_dashes() {
 
 #[test]
 fn odd_scheme_ids_are_refused() {
-    assert_eq!(SchemeId::new(""), Err(InvalidSchemeId::Empty));
+    assert_eq!(SchemeId::new(""), Err(InvalidSchemeIdError::Empty));
     for odd in [
         "Nord",
         "nord-",
@@ -18,13 +18,17 @@ fn odd_scheme_ids_are_refused() {
         "nord light",
         "../nord",
     ] {
-        assert_eq!(SchemeId::new(odd), Err(InvalidSchemeId::NotWords), "{odd}");
+        assert_eq!(
+            SchemeId::new(odd),
+            Err(InvalidSchemeIdError::NotWords),
+            "{odd}"
+        );
     }
 
     SchemeId::new("a".repeat(MAX_SCHEME_ID_BYTES)).unwrap();
     assert_eq!(
         SchemeId::new("a".repeat(MAX_SCHEME_ID_BYTES + 1)),
-        Err(InvalidSchemeId::TooLong {
+        Err(InvalidSchemeIdError::TooLong {
             max: MAX_SCHEME_ID_BYTES
         })
     );
@@ -53,6 +57,10 @@ fn a_colour_is_a_hash_and_six_hex_digits() {
 #[test]
 fn other_colour_texts_are_refused() {
     for odd in ["", "1e1e2e", "#1e1e2", "#1e1e2e0", "#1e1g2e", "#ééé", "red"] {
-        assert_eq!(odd.parse::<Rgb>(), Err(InvalidRgb(odd.to_owned())), "{odd}");
+        assert_eq!(
+            odd.parse::<Rgb>(),
+            Err(InvalidRgbError(odd.to_owned())),
+            "{odd}"
+        );
     }
 }

@@ -6,7 +6,7 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use super::{
-    MirrorRanking as _, RANKING_DEADLINE, RankProblem, RateMirrors, StartProblem, rank_within,
+    MirrorRanking as _, RANKING_DEADLINE, RankError, RateMirrors, StartError, rank_within,
     stderr_tail,
 };
 use crate::test_support::runnable_script;
@@ -71,7 +71,7 @@ fn a_failing_ranking_names_its_status_and_the_end_of_its_complaint() {
     let problem = rank(&program).unwrap_err();
 
     assert!(
-        matches!(&problem, RankProblem::Failed(reason) if reason.contains("exit status: 1") && reason.contains("failed to connect to https://gitlab.com/")),
+        matches!(&problem, RankError::Failed(reason) if reason.contains("exit status: 1") && reason.contains("failed to connect to https://gitlab.com/")),
         "{problem:?}"
     );
 }
@@ -82,7 +82,7 @@ fn a_missing_program_did_not_start() {
 
     assert_eq!(
         problem,
-        RankProblem::NotStarted(StartProblem::Missing),
+        RankError::NotStarted(StartError::Missing),
         "{problem:?}"
     );
 }
@@ -93,10 +93,7 @@ fn a_result_that_is_no_mirrorlist_is_refused() {
     let folder = tempfile::tempdir().unwrap();
     let program = saving(folder.path(), &format!("{RATED}Include = /etc/passwd\n"));
 
-    assert!(matches!(
-        rank(&program).unwrap_err(),
-        RankProblem::Invalid(_)
-    ));
+    assert!(matches!(rank(&program).unwrap_err(), RankError::Invalid(_)));
 }
 
 #[test]
@@ -106,7 +103,7 @@ fn no_saved_file_is_unreadable() {
 
     let problem = rank(&program).unwrap_err();
 
-    assert!(matches!(problem, RankProblem::Unreadable(_)));
+    assert!(matches!(problem, RankError::Unreadable(_)));
     assert!(
         core::error::Error::source(&problem).is_none(),
         "the read error is in the text, so it is no source"
@@ -121,7 +118,7 @@ fn a_ranking_past_its_deadline_is_stopped() {
 
     let problem = rank_within(&program, Duration::from_millis(200), &Arc::default()).unwrap_err();
 
-    assert_eq!(problem, RankProblem::TimedOut);
+    assert_eq!(problem, RankError::TimedOut);
     assert!(started.elapsed() < Duration::from_secs(10));
 }
 
@@ -142,11 +139,11 @@ fn a_cancel_stops_the_ranking_at_once() {
 
     let problem = rank_within(&program, RANKING_DEADLINE, &cancel).unwrap_err();
 
-    assert_eq!(problem, RankProblem::Cancelled);
+    assert_eq!(problem, RankError::Cancelled);
     assert!(started.elapsed() < Duration::from_secs(10));
 }
 
-fn rank(program: &Path) -> Result<toolbox_plan::Mirrorlist, RankProblem> {
+fn rank(program: &Path) -> Result<toolbox_plan::Mirrorlist, RankError> {
     rank_within(program, RANKING_DEADLINE, &Arc::default())
 }
 

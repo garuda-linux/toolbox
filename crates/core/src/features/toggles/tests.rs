@@ -8,6 +8,7 @@ mod setup;
 use std::collections::BTreeMap;
 
 use toolbox_catalog::{Check, ToggleCatalog};
+use toolbox_plan::Toggle;
 use toolbox_state::packages::PackageGraph;
 
 use super::{EntryState, Refusal, Subject, state};
@@ -17,7 +18,7 @@ use crate::domains::{
 };
 use crate::features::Refused;
 use crate::test_support::{entry_id, membership, nina_in, package, packages, unit, user_name};
-use crate::{ChangeSet, Snapshot, Toggle};
+use crate::{ChangeSet, Snapshot};
 
 const CATALOG: &str = r#"
 [[section]]

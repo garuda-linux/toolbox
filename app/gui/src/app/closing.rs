@@ -5,7 +5,7 @@
 
 use egui::{Context, Id, Label, ViewportCommand};
 use toolbox_gui_kit::fonts::{BODY, Weight};
-use toolbox_gui_kit::widgets::{ButtonKind, Confirmation, ModalWrapper, confirm_buttons, rich};
+use toolbox_gui_kit::widgets::{ButtonKind, Confirmation, Modal, confirm_buttons, rich};
 use toolbox_gui_kit::{terminal_view, tokens};
 
 use super::App;
@@ -66,21 +66,6 @@ impl Question {
 }
 
 impl App {
-    /// The shortcuts pressed this frame. A program in the Console gets
-    /// every key, Ctrl+Tab leaves it.
-    pub(super) fn pressed(ctx: &Context) -> Vec<UiCommand> {
-        let terminal_owns_keys = terminal_view::owns_keys(ctx);
-        #[cfg(debug_assertions)]
-        crate::debug_overlay::follow_f12(ctx, terminal_owns_keys);
-
-        if terminal_owns_keys {
-            return Vec::new();
-        }
-
-        let text_focused = ctx.text_edit_focused();
-        ctx.input_mut(|input| UiCommand::pressed(input, text_focused))
-    }
-
     pub(super) fn guard_close(&mut self, ctx: &Context) {
         let asked = ctx.input(|input| input.viewport().close_requested());
         if !asked {
@@ -125,7 +110,7 @@ impl App {
         let tokens = tokens::current(ctx);
         let question = i18n::text(ctx, texts.question);
         let close = i18n::text(ctx, "dialog-close");
-        let modal = ModalWrapper::new(Id::unique("toolbox_gui::app::closing"), &question)
+        let modal = Modal::new(Id::unique("toolbox_gui::app::closing"), &question)
             .title_bar(&close)
             .show(ctx, |ui| {
                 let detail = i18n::text(ctx, texts.detail);
@@ -144,7 +129,7 @@ impl App {
             match asking {
                 Question::Running => {
                     self.closing.after_run = true;
-                    self.to_service(ApplyCommand::Cancel);
+                    self.send_apply(ApplyCommand::Cancel);
                 }
                 Question::Edit => {
                     self.closing.edit_dropped = true;
@@ -167,4 +152,19 @@ impl App {
 
         (self.services.configs.unapplied() && !self.closing.edit_dropped).then_some(Question::Edit)
     }
+}
+
+/// The shortcuts pressed this frame. A program in the Console gets every
+/// key, Ctrl+Tab leaves it.
+pub(super) fn pressed(ctx: &Context) -> Vec<UiCommand> {
+    let terminal_owns_keys = terminal_view::owns_keys(ctx);
+    #[cfg(debug_assertions)]
+    crate::debug_overlay::follow_f12(ctx, terminal_owns_keys);
+
+    if terminal_owns_keys {
+        return Vec::new();
+    }
+
+    let text_focused = ctx.text_edit_focused();
+    ctx.input_mut(|input| UiCommand::pressed(input, text_focused))
 }

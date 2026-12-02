@@ -39,7 +39,7 @@ impl fmt::Debug for Hidden {
 /// Never holds the text.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error, strum::IntoStaticStr)]
 #[strum(serialize_all = "kebab-case", const_into_str)]
-pub enum InvalidPassword {
+pub enum InvalidPasswordError {
     #[error("the password is empty")]
     Empty,
     #[error("the password is longer than {max} bytes")]
@@ -64,9 +64,9 @@ impl Password {
     ///
     /// # Errors
     ///
-    /// [`InvalidPassword`] for an empty or overlong text, or one with a
+    /// [`InvalidPasswordError`] for an empty or overlong text, or one with a
     /// control character.
-    pub fn new(text: String) -> Result<Self, InvalidPassword> {
+    pub fn new(text: String) -> Result<Self, InvalidPasswordError> {
         let checked = check(&text);
 
         // Wrapped before the answer, so a refused text is overwritten too.
@@ -149,15 +149,15 @@ impl fmt::Debug for SecretInput {
 
 /// Never holds the line.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
-pub enum InvalidSecretLine {
+pub enum InvalidSecretLineError {
     #[error("the line is no secret line")]
     Malformed,
     #[error("the secret is not valid: {0}")]
-    Password(InvalidPassword),
+    Password(InvalidPasswordError),
 }
 
-impl From<InvalidPassword> for InvalidSecretLine {
-    fn from(invalid: InvalidPassword) -> Self {
+impl From<InvalidPasswordError> for InvalidSecretLineError {
+    fn from(invalid: InvalidPasswordError) -> Self {
         Self::Password(invalid)
     }
 }
@@ -167,37 +167,40 @@ impl From<InvalidPassword> for InvalidSecretLine {
 ///
 /// # Errors
 ///
-/// [`InvalidSecretLine`] when the line has another shape or its password
+/// [`InvalidSecretLineError`] when the line has another shape or its password
 /// breaks a rule.
-pub fn parse_secret_line(line: Vec<u8>) -> Result<(StepId, Password), InvalidSecretLine> {
+pub fn parse_secret_line(line: Vec<u8>) -> Result<(StepId, Password), InvalidSecretLineError> {
     let line = Hidden::new(line);
-    let text = str::from_utf8(&line.0).map_err(|_unreadable| InvalidSecretLine::Malformed)?;
+    let text = str::from_utf8(&line.0).map_err(|_unreadable| InvalidSecretLineError::Malformed)?;
     let text = text.strip_suffix('\n').unwrap_or(text);
     let rest = text
         .strip_prefix(SECRET_PREFIX)
-        .ok_or(InvalidSecretLine::Malformed)?;
+        .ok_or(InvalidSecretLineError::Malformed)?;
 
-    let (step, password) = rest.split_once(' ').ok_or(InvalidSecretLine::Malformed)?;
+    let (step, password) = rest
+        .split_once(' ')
+        .ok_or(InvalidSecretLineError::Malformed)?;
+
     let step: u32 = step
         .parse()
-        .map_err(|_unreadable| InvalidSecretLine::Malformed)?;
+        .map_err(|_unreadable| InvalidSecretLineError::Malformed)?;
 
     Ok((StepId::new(step), Password::new(password.to_owned())?))
 }
 
-fn check(text: &str) -> Result<(), InvalidPassword> {
+fn check(text: &str) -> Result<(), InvalidPasswordError> {
     if text.is_empty() {
-        return Err(InvalidPassword::Empty);
+        return Err(InvalidPasswordError::Empty);
     }
 
     if text.len() > MAX_PASSWORD_BYTES {
-        return Err(InvalidPassword::TooLong {
+        return Err(InvalidPasswordError::TooLong {
             max: MAX_PASSWORD_BYTES,
         });
     }
 
     if text.chars().any(char::is_control) {
-        return Err(InvalidPassword::ControlCharacter);
+        return Err(InvalidPasswordError::ControlCharacter);
     }
 
     Ok(())

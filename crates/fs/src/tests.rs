@@ -5,7 +5,9 @@ use std::path::Path;
 
 use rustix::fs::{Mode, OFlags};
 
-use super::{Owner, Permissions, Replace, read_capped, read_capped_secret, replace, replace_at};
+use super::{
+    Backup, Owner, Permissions, Replace, read_capped, read_capped_secret, replace, replace_at,
+};
 use crate::testing::as_person;
 
 /// Fails the way a disk does, after the bytes before it.
@@ -75,7 +77,7 @@ fn a_file_is_replaced_with_exactly_the_given_mode() {
     )
     .unwrap();
 
-    assert!(!replaced.synced().unwrap());
+    assert_eq!(replaced.synced().unwrap(), Backup::None);
     assert_eq!(fs::read_to_string(&target).unwrap(), "new");
     assert_eq!(mode(&target), 0o644);
     assert_eq!(names(root.path()), ["list"]);
@@ -96,7 +98,7 @@ fn the_old_file_becomes_the_backup() {
         .synced()
         .unwrap();
 
-    assert!(kept);
+    assert_eq!(kept, Backup::Kept);
     assert_eq!(fs::read_to_string(root.path().join("list")).unwrap(), "new");
     assert_eq!(
         fs::read_to_string(root.path().join("list.bak")).unwrap(),
@@ -116,7 +118,7 @@ fn a_first_install_has_no_backup() {
         .synced()
         .unwrap();
 
-    assert!(!kept);
+    assert_eq!(kept, Backup::None);
     assert_eq!(names(root.path()), ["list"]);
 }
 

@@ -6,7 +6,7 @@ use toolbox_text::plain;
 
 use super::{GarudaHealth, HealthIssue, HealthLevel, HealthSource as _, parse_health};
 use crate::test_support::fake_program;
-use crate::{Failure, ProbeError};
+use crate::{ProbeError, SourceError};
 
 /// `garuda-health --json` 1.11.1 in the Lima VM, which exited with 1.
 const REPORT: &str = include_str!("fixtures/garuda-health.json");
@@ -181,7 +181,7 @@ fn a_failure_without_report_fails() {
     let result = GarudaHealth::with_program(fake).issues();
 
     assert!(
-        matches!(&result, Err(ProbeError::Failed(Failure::Command { command_line: _, status: _, stderr })) if stderr.contains("health: complaint")),
+        matches!(&result, Err(ProbeError::Failed(SourceError::Command { command_line: _, status: _, stderr })) if stderr.contains("health: complaint")),
         "{result:?}"
     );
 }

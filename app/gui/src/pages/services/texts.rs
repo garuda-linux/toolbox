@@ -4,12 +4,11 @@
 use std::borrow::Cow;
 
 use egui::Context;
-use toolbox_core::Toggle;
 use toolbox_core::features::services::{
     ActiveState, FileState, Shown, SubCode, UnitInfo, sub_code,
 };
 use toolbox_gui_kit::widgets::Tone;
-use toolbox_plan::UnitOperation;
+use toolbox_plan::{Toggle, UnitOperation};
 
 use crate::i18n;
 use crate::i18n::Arg;

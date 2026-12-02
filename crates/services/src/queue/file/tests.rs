@@ -5,8 +5,8 @@ use parking_lot::Mutex;
 use tempfile::TempDir;
 use toolbox_core::domains::Packages;
 use toolbox_core::testing::Queue as _;
-use toolbox_core::{ChangeSet, RestoreProblem, SAVED_VERSION, Snapshot, Toggle};
-use toolbox_plan::PackageName;
+use toolbox_core::{ChangeSet, RestoreError, SAVED_VERSION, Snapshot};
+use toolbox_plan::{PackageName, Toggle};
 
 use super::{Restored, applied_elsewhere, in_order, keep_aside, lock, lock_with_note, read};
 use crate::queue::Queue;
@@ -35,7 +35,7 @@ fn a_file_of_another_version_is_dropped_for_its_version() {
     let (changes, problems) = read(&path, &Snapshot::default());
 
     assert!(changes.is_empty());
-    assert_eq!(problems, [RestoreProblem::Version(SAVED_VERSION + 1)]);
+    assert_eq!(problems, [RestoreError::Version(SAVED_VERSION + 1)]);
 }
 
 #[test]

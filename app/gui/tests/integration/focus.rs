@@ -4,8 +4,8 @@
 use egui::Key;
 use egui_kittest::Harness;
 use egui_kittest::kittest::{self, NodeT as _, Queryable as _};
-use toolbox_gui::page::PageId;
 use toolbox_gui::{App, Setup};
+use toolbox_services::page::PageId;
 
 use crate::common::launch_in;
 

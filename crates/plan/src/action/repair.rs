@@ -23,7 +23,8 @@ use crate::repair::{
     ESP_FOLDER, InstalledLoader, REPAIR_MAPPER, REPAIR_VOLUME, ROOT_SUBVOLUME, RepairMount,
     RepairRoot, RootLayout,
 };
-use crate::{EspPlace, GRUB_CONFIG, InstalledSystem, PartitionDevice, Password, RepairWork};
+use crate::sdboot::EspPlace;
+use crate::{GRUB_CONFIG, InstalledSystem, PartitionDevice, Password, RepairWork};
 
 /// What the firmware of a 64 bit PC loads. Arch has no other.
 const EFI_TARGET: &str = "x86_64-efi";
@@ -37,7 +38,7 @@ const UNTRUSTED: &str = "nodev,nosuid";
 
 /// Why the work does not fit the boot loader of the mounted system.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
-pub enum LoaderRefusal {
+pub enum LoaderRefusalError {
     #[error("the system's /etc/fstab mounts no EFI system partition at /efi, /boot or /boot/efi")]
     NoEspInFstab,
     #[error(
@@ -113,11 +114,11 @@ pub fn boot_loader_steps(
     system: &InstalledSystem,
     work: &RepairWork,
     loader: InstalledLoader,
-) -> Result<Vec<Invocation>, LoaderRefusal> {
+) -> Result<Vec<Invocation>, LoaderRefusalError> {
     match loader {
         InstalledLoader::Grub => Ok(grub_steps(system, work)),
         InstalledLoader::SystemdBoot { esp: Some(place) } => sdboot_steps(system, work, place),
-        InstalledLoader::SystemdBoot { esp: None } => Err(LoaderRefusal::NoEspInFstab),
+        InstalledLoader::SystemdBoot { esp: None } => Err(LoaderRefusalError::NoEspInFstab),
     }
 }
 
@@ -155,7 +156,7 @@ fn sdboot_steps(
     system: &InstalledSystem,
     work: &RepairWork,
     place: EspPlace,
-) -> Result<Vec<Invocation>, LoaderRefusal> {
+) -> Result<Vec<Invocation>, LoaderRefusalError> {
     let mut steps = Vec::new();
 
     match work {
@@ -164,7 +165,7 @@ fn sdboot_steps(
             steps.push(recheck(system, work));
         }
         RepairWork::RegenerateConfig { esp: None } => {
-            return Err(LoaderRefusal::NoEspNamed);
+            return Err(LoaderRefusalError::NoEspNamed);
         }
         RepairWork::InstallUefi { esp, id: _ } => {
             steps.extend(esp_mounts(esp, place, EfiVariables::Mount));
@@ -175,7 +176,7 @@ fn sdboot_steps(
             ]))));
         }
         RepairWork::InstallBios { disk: _ } => {
-            return Err(LoaderRefusal::NotUefi);
+            return Err(LoaderRefusalError::NotUefi);
         }
     }
 

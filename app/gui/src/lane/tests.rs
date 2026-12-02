@@ -4,7 +4,14 @@ use std::time::Instant;
 use super::{Asked, Lane};
 use crate::testing::PATIENCE;
 
-fn collect(lane: &Lane<u32>, want: usize) -> Vec<u32> {
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+enum Kind {
+    Status,
+    Hardware,
+    Connectivity,
+}
+
+fn collect(lane: &Lane<u32, Kind>, want: usize) -> Vec<u32> {
     let started = Instant::now();
     let mut seen = Vec::new();
 
@@ -19,18 +26,18 @@ fn collect(lane: &Lane<u32>, want: usize) -> Vec<u32> {
 #[test]
 fn an_older_answer_that_lands_last_is_dropped() {
     let runtime = tokio::runtime::Runtime::new().unwrap();
-    let lane: Lane<u32> = Lane::new(runtime.handle().clone(), crate::waking::Wake::none());
+    let lane: Lane<u32, Kind> = Lane::new(runtime.handle().clone(), crate::waking::Wake::none());
     let (release, released) = crossbeam_channel::bounded::<()>(1);
 
     lane.blocking(
-        "status",
+        Kind::Status,
         move || {
             released.recv().ok();
             1
         },
         Result::unwrap_or_default,
     );
-    lane.blocking("status", || 2, Result::unwrap_or_default);
+    lane.blocking(Kind::Status, || 2, Result::unwrap_or_default);
 
     assert_eq!(collect(&lane, 1), vec![2]);
 
@@ -42,10 +49,10 @@ fn an_older_answer_that_lands_last_is_dropped() {
 #[test]
 fn answers_of_other_kinds_all_land() {
     let runtime = tokio::runtime::Runtime::new().unwrap();
-    let lane: Lane<u32> = Lane::new(runtime.handle().clone(), crate::waking::Wake::none());
+    let lane: Lane<u32, Kind> = Lane::new(runtime.handle().clone(), crate::waking::Wake::none());
 
-    lane.blocking("status", || 1, Result::unwrap_or_default);
-    lane.future("hardware", async { 2 }, Result::unwrap_or_default);
+    lane.blocking(Kind::Status, || 1, Result::unwrap_or_default);
+    lane.future(Kind::Hardware, async { 2 }, Result::unwrap_or_default);
 
     let mut seen = collect(&lane, 2);
     seen.sort_unstable();
@@ -55,10 +62,10 @@ fn answers_of_other_kinds_all_land() {
 #[test]
 fn a_panicking_job_lands_as_its_message() {
     let runtime = tokio::runtime::Runtime::new().unwrap();
-    let lane: Lane<u32> = Lane::new(runtime.handle().clone(), crate::waking::Wake::none());
+    let lane: Lane<u32, Kind> = Lane::new(runtime.handle().clone(), crate::waking::Wake::none());
 
     lane.blocking(
-        "status",
+        Kind::Status,
         || -> u32 { panic!("probe died") },
         |answer| u32::from(answer.is_err()),
     );
@@ -73,9 +80,9 @@ fn died() -> u32 {
 #[test]
 fn a_panicking_future_lands_as_an_error_answer() {
     let runtime = tokio::runtime::Runtime::new().unwrap();
-    let lane: Lane<u32> = Lane::new(runtime.handle().clone(), crate::waking::Wake::none());
+    let lane: Lane<u32, Kind> = Lane::new(runtime.handle().clone(), crate::waking::Wake::none());
 
-    lane.future("connectivity", async { died() }, |answer| {
+    lane.future(Kind::Connectivity, async { died() }, |answer| {
         u32::from(answer.is_err_and(|error| error.is_panic()))
     });
 
@@ -93,7 +100,7 @@ fn counting(runtime: &tokio::runtime::Runtime) -> (Asked<u32>, crossbeam_channel
             let runs = std::sync::Arc::clone(&runs);
             let released = released.clone();
             lane.blocking(
-                "count",
+                (),
                 move || {
                     released.recv().ok();
                     runs.fetch_add(1, core::sync::atomic::Ordering::SeqCst) + 1
@@ -151,7 +158,7 @@ fn asks_while_a_read_runs_become_one_more_read() {
     assert_eq!(asked.take(), None, "the asks made more than one more read");
 }
 
-fn arrived(lane: &Lane<u32>, count: usize) {
+fn arrived(lane: &Lane<u32, Kind>, count: usize) {
     let started = Instant::now();
     while lane.receiver.len() < count && started.elapsed() < PATIENCE {
         std::thread::sleep(Duration::from_millis(5));
@@ -161,11 +168,11 @@ fn arrived(lane: &Lane<u32>, count: usize) {
 #[test]
 fn the_last_landed_answer_takes_every_answer_that_came() {
     let runtime = tokio::runtime::Runtime::new().unwrap();
-    let lane: Lane<u32> = Lane::new(runtime.handle().clone(), crate::waking::Wake::none());
+    let lane: Lane<u32, Kind> = Lane::new(runtime.handle().clone(), crate::waking::Wake::none());
 
-    lane.blocking("status", || 1, Result::unwrap_or_default);
+    lane.blocking(Kind::Status, || 1, Result::unwrap_or_default);
     arrived(&lane, 1);
-    lane.blocking("hardware", || 2, Result::unwrap_or_default);
+    lane.blocking(Kind::Hardware, || 2, Result::unwrap_or_default);
     arrived(&lane, 2);
 
     assert_eq!(lane.last_landed(), Some(2));

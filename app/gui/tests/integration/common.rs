@@ -10,10 +10,10 @@ use egui_kittest::{Harness, HarnessBuilder};
 use tokio::runtime::Runtime;
 use toolbox_core::domains::Packages;
 use toolbox_core::testing::Queue as _;
-use toolbox_core::{ChangeSet, Snapshot, Toggle};
-use toolbox_gui::programs::Programs;
+use toolbox_core::{ChangeSet, Snapshot};
 use toolbox_gui::{App, Setup, reader};
-use toolbox_plan::PackageName;
+use toolbox_plan::{PackageName, Toggle};
+use toolbox_services::programs::Programs;
 
 use crate::captured::sample_reader;
 pub const WIDTH: f32 = 1024.0;

@@ -20,7 +20,7 @@ impl PageService for Diagnostics {
         _snapshot: &Snapshot,
     ) -> Handled {
         let AppCommand::Diagnostics(command) = command else {
-            return Handled::default();
+            return Handled::Passed;
         };
 
         match command {

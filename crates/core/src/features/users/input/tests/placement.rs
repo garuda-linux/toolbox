@@ -1,6 +1,6 @@
 use std::collections::BTreeSet;
 
-use toolbox_plan::{NewHome, UserId};
+use toolbox_plan::{AccountKind, NewHome, UserId};
 
 use super::super::{InputProblem, NewAccount, home, new_account, user_id};
 use super::snapshot;
@@ -10,7 +10,7 @@ fn account<'fields>(
     home: &'fields str,
     uid: &'fields str,
     no_home: bool,
-    system: bool,
+    kind: AccountKind,
 ) -> NewAccount<'fields> {
     NewAccount {
         name: "grace",
@@ -20,7 +20,7 @@ fn account<'fields>(
         home,
         no_home,
         uid,
-        system,
+        kind,
     }
 }
 
@@ -74,13 +74,17 @@ fn a_typed_home_folder_gets_the_code_of_its_rule() {
 #[test]
 fn the_fields_place_the_account_where_the_dialog_says() {
     let snapshot = snapshot();
-    let plain = new_account(&account("", "", false, false), &snapshot).unwrap();
+    let plain = new_account(&account("", "", false, AccountKind::Person), &snapshot).unwrap();
 
     assert_eq!(plain.parts().home, NewHome::Standard);
     assert_eq!(plain.parts().uid, None);
-    assert!(!plain.parts().system);
+    assert_eq!(plain.parts().kind, AccountKind::Person);
 
-    let placed = new_account(&account("/srv/grace", "1500", false, false), &snapshot).unwrap();
+    let placed = new_account(
+        &account("/srv/grace", "1500", false, AccountKind::Person),
+        &snapshot,
+    )
+    .unwrap();
 
     assert_eq!(
         placed.parts().home,
@@ -88,10 +92,14 @@ fn the_fields_place_the_account_where_the_dialog_says() {
     );
     assert_eq!(placed.parts().uid.map(UserId::get), Some(1500));
 
-    let service = new_account(&account("/srv/ignored", "450", true, true), &snapshot).unwrap();
+    let service = new_account(
+        &account("/srv/ignored", "450", true, AccountKind::Service),
+        &snapshot,
+    )
+    .unwrap();
 
     assert_eq!(service.parts().home, NewHome::Absent);
-    assert!(service.parts().system);
+    assert_eq!(service.parts().kind, AccountKind::Service);
 }
 
 #[test]
@@ -99,17 +107,35 @@ fn the_fields_refuse_bad_placements_with_a_code() {
     let snapshot = snapshot();
 
     for (fields, code) in [
-        (account("srv", "", false, false), "home-not-absolute"),
         (
-            account("/home/../root", "", false, false),
+            account("srv", "", false, AccountKind::Person),
+            "home-not-absolute",
+        ),
+        (
+            account("/home/../root", "", false, AccountKind::Person),
             "home-invalid-component",
         ),
-        (account("/home/ada", "", false, false), "home-taken"),
-        (account("", "abc", false, false), "uid-invalid"),
-        (account("", "0", false, false), "uid-invalid"),
-        (account("", "1000", false, false), "uid-in-use"),
-        (account("", "450", false, false), "uid-out-of-range"),
-        (account("", "1500", false, true), "uid-out-of-range"),
+        (
+            account("/home/ada", "", false, AccountKind::Person),
+            "home-taken",
+        ),
+        (
+            account("", "abc", false, AccountKind::Person),
+            "uid-invalid",
+        ),
+        (account("", "0", false, AccountKind::Person), "uid-invalid"),
+        (
+            account("", "1000", false, AccountKind::Person),
+            "uid-in-use",
+        ),
+        (
+            account("", "450", false, AccountKind::Person),
+            "uid-out-of-range",
+        ),
+        (
+            account("", "1500", false, AccountKind::Service),
+            "uid-out-of-range",
+        ),
     ] {
         assert_eq!(
             new_account(&fields, &snapshot).err().map(RefusalText::code),

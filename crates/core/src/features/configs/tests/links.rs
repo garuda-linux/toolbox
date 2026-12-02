@@ -31,7 +31,12 @@ fn a_link_to_an_editable_file_is_edited_and_names_its_target() {
     );
 
     assert_eq!(
-        (linked.action, linked.admin, linked.link, linked.refusal),
+        (
+            linked.action,
+            linked.admin,
+            linked.target.is_some(),
+            linked.refusal
+        ),
         (Some(Action::Edit), true, true, None)
     );
     assert_eq!(linked.path, "/etc/default/grub");
@@ -59,7 +64,12 @@ fn a_refused_link_offers_nothing_and_carries_the_reason() {
         );
 
         assert_eq!(
-            (linked.action, linked.admin, linked.link, linked.refusal),
+            (
+                linked.action,
+                linked.admin,
+                linked.target.is_some(),
+                linked.refusal
+            ),
             (None, true, true, Some(reason))
         );
         assert_eq!(
@@ -77,8 +87,8 @@ fn a_plain_file_has_no_target() {
     let plain = row(Found::File { link: None }, "grub");
 
     assert_eq!(
-        (plain.action, plain.link, plain.target, plain.refusal),
-        (Some(Action::Edit), false, None, None)
+        (plain.action, plain.target, plain.refusal),
+        (Some(Action::Edit), None, None)
     );
 }
 

@@ -26,7 +26,7 @@ pub mod testing;
 mod uki;
 
 pub use apply::{EventSink, Procedure, Runner, apply, apply_gated, step_span};
-pub use aur::route::{Route, RouteProblem, home_below, route};
+pub use aur::route::{Route, RouteProblemError, home_below, route, route_user_id};
 pub use builtin::FileChange;
 pub use capture::{CaptureError, Captured, Exited, MAX_ERROR_BYTES, Policy, capture, run_captured};
 pub use config_file::{

@@ -15,8 +15,8 @@ use std::fmt;
 use std::io::{self, ErrorKind};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::time::UNIX_EPOCH;
 
+use jiff::Timestamp;
 use parking_lot::Mutex;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
@@ -67,8 +67,8 @@ pub enum CacheError<E> {
     /// No copy yet, and the last attempt was less than a period ago.
     #[error("no copy yet, and none is downloaded before {}", moment(*next))]
     Waiting {
-        /// Seconds since the epoch when the next attempt is allowed.
-        next: i64,
+        /// When the next attempt is allowed.
+        next: Timestamp,
     },
     /// No copy yet and the download failed now.
     #[error(transparent)]
@@ -87,8 +87,9 @@ pub enum CacheError<E> {
 struct Meta {
     #[serde(flatten)]
     validators: Validators,
-    /// Seconds since the epoch.
-    last_attempt: Option<i64>,
+    /// Whole seconds since the epoch, as earlier versions wrote it.
+    #[serde(with = "jiff::fmt::serde::timestamp::second::optional")]
+    last_attempt: Option<Timestamp>,
     failed: bool,
 }
 
@@ -130,15 +131,14 @@ where
         }
     }
 
-    /// When the copy was last written, in seconds since the epoch, `None`
-    /// without a copy. It tells a changed copy apart without reading it.
-    pub fn modified(&self) -> Option<u64> {
-        std::fs::metadata(&self.copy)
+    /// When the copy was last written, `None` without a copy. It shows a
+    /// replaced copy without reading it.
+    pub fn modified(&self) -> Option<Timestamp> {
+        let written = std::fs::metadata(&self.copy)
             .and_then(|meta| meta.modified())
-            .ok()?
-            .duration_since(UNIX_EPOCH)
-            .ok()
-            .map(|since| since.as_secs())
+            .ok()?;
+
+        Timestamp::try_from(written).ok()
     }
 
     /// The copy as it is on disk, for a caller that must never wait on a
@@ -165,7 +165,7 @@ where
     pub fn refreshed<E, F>(&self, fetch: F) -> Result<Kept<T>, CacheError<E>>
     where
         E: fmt::Display,
-        F: FnOnce(&Validators, i64) -> Result<Fetched<T>, E>,
+        F: FnOnce(&Validators, Timestamp) -> Result<Fetched<T>, E>,
     {
         let _one = self.lock.lock();
         let mut meta = self.meta();
@@ -183,7 +183,7 @@ where
     pub fn stored<E, F>(&self, fetch: F) -> Result<Kept<T>, CacheError<E>>
     where
         E: fmt::Display,
-        F: FnOnce(&Validators, i64) -> Result<Fetched<T>, E>,
+        F: FnOnce(&Validators, Timestamp) -> Result<Fetched<T>, E>,
     {
         let _one = self.lock.lock();
         let mut meta = self.meta();
@@ -200,7 +200,7 @@ where
     ) -> Result<Kept<T>, CacheError<E>>
     where
         E: fmt::Display,
-        F: FnOnce(&Validators, i64) -> Result<Fetched<T>, E>,
+        F: FnOnce(&Validators, Timestamp) -> Result<Fetched<T>, E>,
     {
         let now = self.clock.now();
         let (refreshed, meta) = self.refresh(meta, now, kept.is_some(), fetch)?;
@@ -233,12 +233,12 @@ where
     fn refresh<E, F>(
         &self,
         mut meta: Meta,
-        now: i64,
+        now: Timestamp,
         with_copy: bool,
         fetch: F,
     ) -> Result<(Refreshed<T, E>, Meta), Unstored>
     where
-        F: FnOnce(&Validators, i64) -> Result<Fetched<T>, E>,
+        F: FnOnce(&Validators, Timestamp) -> Result<Fetched<T>, E>,
     {
         match due(meta.last_attempt, now, self.every) {
             Attempt::ClockAhead => {

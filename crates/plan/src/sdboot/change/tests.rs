@@ -1,4 +1,4 @@
-use super::{InvalidLoaderChange, LoaderChange, LoaderSetting};
+use super::{InvalidLoaderChangeError, LoaderChange, LoaderSetting};
 use crate::sdboot::{LoaderEntry, LoaderSettings, LoaderTimeout};
 use crate::testing::sdboot::{section, uki};
 use crate::{LoaderDefault, Toggle};
@@ -75,7 +75,7 @@ fn the_written_file_reads_back_as_the_wanted_settings() {
 fn a_change_names_each_setting_once() {
     assert_eq!(
         LoaderChange::new(Vec::new()).unwrap_err(),
-        InvalidLoaderChange::Empty
+        InvalidLoaderChangeError::Empty
     );
     assert_eq!(
         LoaderChange::new(vec![
@@ -83,7 +83,7 @@ fn a_change_names_each_setting_once() {
             LoaderSetting::Editor(None),
         ])
         .unwrap_err(),
-        InvalidLoaderChange::Repeated("editor")
+        InvalidLoaderChangeError::Repeated("editor")
     );
 }
 

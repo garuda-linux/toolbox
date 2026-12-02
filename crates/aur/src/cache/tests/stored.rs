@@ -1,5 +1,7 @@
-use super::{DAY, FakeClock, ONE_NAMES, START, Scripted, cache, names, one, two};
-use crate::{AurError, AurSource as _, Validators};
+use toolbox_https::Validators;
+
+use super::{DAY, FakeClock, ONE_NAMES, START, Scripted, at, cache, names, one, two};
+use crate::{AurError, AurSource as _};
 
 #[test]
 fn a_copy_answers_without_a_request_even_when_a_day_old() {
@@ -46,7 +48,12 @@ fn without_a_copy_it_keeps_the_once_a_day_rule() {
 
     let waiting = aur.stored();
 
-    assert_eq!(waiting, Err(AurError::Waiting { next: START + DAY }));
+    assert_eq!(
+        waiting,
+        Err(AurError::Waiting {
+            next: at(START + DAY)
+        })
+    );
     assert_eq!(transport.sent().len(), 1);
 }
 
@@ -60,7 +67,10 @@ fn the_copy_is_known_by_when_it_was_written() {
 
     aur.index().unwrap();
 
-    assert!(aur.modified().is_some_and(|stamp| stamp > 0));
+    assert!(
+        aur.modified()
+            .is_some_and(|stamp| stamp > jiff::Timestamp::UNIX_EPOCH)
+    );
 }
 
 #[test]

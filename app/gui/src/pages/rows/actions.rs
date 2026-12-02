@@ -8,10 +8,9 @@
 use std::fmt;
 
 use egui::{Context, Ui};
-use toolbox_gui_kit::UiExt as _;
 use toolbox_gui_kit::icons::{self, Icon};
-use toolbox_gui_kit::toasts::ToastKind;
 use toolbox_gui_kit::widgets::{menu_action, menu_heading};
+use toolbox_gui_kit::{UiExt as _, toasts};
 
 use crate::command::{AppCommand, CommandSender};
 use crate::i18n;
@@ -112,7 +111,7 @@ impl<T: Named + ?Sized> RowAction<T> for CopyName {
         run.ctx.copy_text(name.to_owned());
         let text = i18n::text_with(run.ctx, "toast-copied", &[("name", Arg::from(name))]);
         run.commands.send(AppCommand::Toast {
-            kind: ToastKind::Info,
+            kind: toasts::Kind::Info,
             text: text.into_owned(),
         });
     }

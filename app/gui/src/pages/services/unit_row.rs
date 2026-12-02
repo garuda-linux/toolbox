@@ -179,7 +179,7 @@ impl RowAction<UnitRow> for Mask {
         run.commands.send(ServiceCommand::Mask {
             scope: item.scope,
             unit: item.unit.clone(),
-            on: toolbox_core::Toggle::from_on(!item.masked),
+            on: toolbox_plan::Toggle::from_on(!item.masked),
         });
     }
 }

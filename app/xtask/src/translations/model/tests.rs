@@ -1,6 +1,6 @@
-use super::{Choice, Part, Plural, Untranslatable, Value, messages};
+use super::{Choice, Part, Plural, UntranslatableError, Value, messages};
 
-fn one(source: &str) -> Result<Value, Untranslatable> {
+fn one(source: &str) -> Result<Value, UntranslatableError> {
     let mut found = messages(source).expect("the source parses");
     assert_eq!(found.len(), 1, "one message");
     found.remove(0).value
@@ -83,21 +83,24 @@ fn the_comment_above_a_message_is_its_note() {
 #[test]
 fn what_cannot_round_trip_says_why() {
     for (source, reason) in [
-        ("f = { NUMBER($n) }\n", Untranslatable::Function),
-        ("r = { other-message }\n", Untranslatable::OtherMessage),
-        ("t = { -brand }\n", Untranslatable::Term),
+        ("f = { NUMBER($n) }\n", UntranslatableError::Function),
+        ("r = { other-message }\n", UntranslatableError::OtherMessage),
+        ("t = { -brand }\n", UntranslatableError::Term),
         (
             "k = { $n ->\n    [1] one\n   *[other] more\n}\n",
-            Untranslatable::NumberKey,
+            UntranslatableError::NumberKey,
         ),
         (
             "c = Pick { $s ->\n    [a] a\n   *[b] b\n} now\n",
-            Untranslatable::ChoiceInText,
+            UntranslatableError::ChoiceInText,
         ),
-        ("a = Value\n    .title = Title\n", Untranslatable::Attribute),
+        (
+            "a = Value\n    .title = Title\n",
+            UntranslatableError::Attribute,
+        ),
         (
             "n = { $a ->\n    [one] { $b ->\n        [one] x\n       *[other] y\n    }\n   *[other] z\n}\n",
-            Untranslatable::NestedChoice,
+            UntranslatableError::NestedChoice,
         ),
     ] {
         assert_eq!(one(source), Err(reason), "{source}");

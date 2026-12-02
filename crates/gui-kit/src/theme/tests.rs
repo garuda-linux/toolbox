@@ -40,7 +40,7 @@ fn both_themes_take_their_tokens() {
         ctx.style_of(Theme::Light).visuals.panel_fill,
         light_tokens.window
     );
-    assert_eq!(tokens::current(&ctx), dark_tokens, "egui starts dark");
+    assert_eq!(*tokens::current(&ctx), dark_tokens, "egui starts dark");
 }
 
 #[test]

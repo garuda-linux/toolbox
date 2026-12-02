@@ -21,7 +21,7 @@ use toolbox_gui_kit::widgets::{
     BodyShape, ButtonKind, Tone, banner, card, loading_label, pill_button, pill_width, rich,
 };
 use toolbox_plan::VariantArray as _;
-use toolbox_services::diagnostics::page::State;
+use toolbox_services::diagnostics::page::{State, step_of};
 
 use super::header::title_header;
 use super::{PageContext, PageView};
@@ -139,14 +139,14 @@ fn running(ui: &mut Ui, text: &str, detail: &str) {
     });
 }
 
-fn collecting_step(ctx: &egui::Context, collector: Collector, step: i32) -> Cow<'static, str> {
+fn collecting_step(ctx: &egui::Context, collector: Collector) -> Cow<'static, str> {
     let part = collector_name(ctx, collector);
     i18n::text_with(
         ctx,
         "diagnostics-collecting-step",
         &[
             ("name", Arg::from(&part)),
-            ("step", Arg::from(step)),
+            ("step", Arg::from(step_of(collector))),
             ("count", Arg::from(Collector::VARIANTS.len())),
         ],
     )
@@ -162,12 +162,12 @@ fn status(ui: &mut Ui, context: &PageContext<'_>) {
 
     let named = |id: &str| i18n::text_with(&ctx, id, &[("name", Arg::from(&selection))]);
 
-    match page.state {
+    match &page.state {
         State::Idle => {}
         State::Running => {
             let text = page.part.map_or_else(
                 || named("diagnostics-collecting"),
-                |collector| collecting_step(&ctx, collector, page.step),
+                |collector| collecting_step(&ctx, collector),
             );
 
             running(
@@ -189,14 +189,11 @@ fn status(ui: &mut Ui, context: &PageContext<'_>) {
             banner(ui, Tone::Warning, &text, &[]);
         }
         State::Refused(refusal) => {
-            let text = named(refusal_id(refusal));
+            let text = named(refusal_id(*refusal));
             banner(ui, Tone::Warning, &text, &[]);
         }
-        State::Failed => {
-            let reason = page
-                .problem
-                .as_ref()
-                .map_or_else(String::new, |failure| failure::text(&ctx, failure));
+        State::Failed(failure) => {
+            let reason = failure::text(&ctx, failure);
 
             let text = i18n::text_with(
                 &ctx,

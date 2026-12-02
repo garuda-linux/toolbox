@@ -378,6 +378,12 @@ $ garuda-toolbox kernels remove linux-zen
 an installed one, but never the running kernel. `headers` installs the headers
 of an installed kernel, which DKMS needs to build modules for it.
 
+In `kernels list --json` the `default` of a row is `true` for the kernel the
+boot menu starts first and `false` for the others. It is `null` when the boot
+menu or the boot settings could not be read, so the default is unknown. With
+`GRUB_DEFAULT=saved` it is `null` as well, because the saved entry lives in
+grubenv, which is not read.
+
 ### Maintenance
 
 For example:

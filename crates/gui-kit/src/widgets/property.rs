@@ -13,8 +13,7 @@ use super::buttons::{SMALL_BUTTON, paint_small_button, push_height};
 use super::press::describe_button;
 use super::{line, rich};
 use crate::fonts::{BODY, Weight};
-use crate::toasts::{self, ToastKind};
-use crate::{icons, tokens};
+use crate::{icons, toasts, tokens};
 
 #[derive(Clone, Copy)]
 pub struct PropertyTexts<'a> {
@@ -241,6 +240,6 @@ fn show_row(
 
     if response.clicked() {
         ui.ctx().copy_text(text.to_owned());
-        toasts::raise(ui.ctx(), ToastKind::Info, texts.copied);
+        toasts::raise(ui.ctx(), toasts::Kind::Info, texts.copied);
     }
 }

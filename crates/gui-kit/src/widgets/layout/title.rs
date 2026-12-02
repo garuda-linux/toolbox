@@ -20,7 +20,6 @@ pub enum Wrap {
 pub fn title_line<R>(ui: &mut Ui, layout: Wrap, add: impl FnOnce(&mut Ui) -> R) -> R {
     let text = ui.text_style_height(&egui::TextStyle::Body);
     let line = title_line_height(ui);
-    let wrap = layout == Wrap::Wrapped;
     let lines = |line_ui: &mut Ui| {
         line_ui.spacing_mut().interact_size.y = line;
         match layout {
@@ -42,7 +41,7 @@ pub fn title_line<R>(ui: &mut Ui, layout: Wrap, add: impl FnOnce(&mut Ui) -> R) 
         return drawn.inner;
     }
 
-    let rise = capitals_in_line(ui, title_font(ui), wrap, line) - last_descent(ui);
+    let rise = capitals_in_line(ui, title_font(ui), layout, line) - last_descent(ui);
     let width = ui.available_rect_before_wrap().width();
     let salt = ui.next_auto_id().with("title_line");
     let (mut child, room) = raised_column(ui, (rise, width), salt);
@@ -88,7 +87,7 @@ fn title_font(ui: &Ui) -> egui::FontId {
 }
 
 /// A picture beside the title starts here to meet its letters.
-pub fn title_capitals_top(ui: &Ui, font: egui::FontId, wrap: bool) -> f32 {
+pub fn title_capitals_top(ui: &Ui, font: egui::FontId, wrap: Wrap) -> f32 {
     let line = title_line_height(ui);
     let raised = if in_card_row(ui) {
         capitals_in_line(ui, title_font(ui), wrap, line) - last_descent(ui)
@@ -105,10 +104,10 @@ pub fn title_capitals_top(ui: &Ui, font: egui::FontId, wrap: bool) -> f32 {
 pub(in crate::widgets) fn capitals_in_line(
     ui: &Ui,
     font: egui::FontId,
-    wrap: bool,
+    wrap: Wrap,
     line: f32,
 ) -> f32 {
-    if wrap {
+    if wrap == Wrap::Wrapped {
         let format = egui::TextFormat {
             valign: Align::Center,
             ..egui::TextFormat::simple(font, egui::Color32::PLACEHOLDER)

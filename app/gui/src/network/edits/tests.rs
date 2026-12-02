@@ -13,12 +13,12 @@ fn a_blacklist_click_before_the_drivers_are_read_is_refused() {
     let mut network = Network::default();
     let command = AppCommand::Network(NetworkCommand::Blacklist {
         module: KernelModule::new("r8169").unwrap(),
-        on: toolbox_core::Toggle::On,
+        on: toolbox_plan::Toggle::On,
     });
 
     let handled = network.handle(&command, &ChangeSet::default(), &Snapshot::default());
 
-    assert!(handled.edit.is_none());
+    assert!(handled.queued().is_none());
     let refused = network.refusal().unwrap();
     assert_eq!(refused.refusal, Refusal::Unavailable);
     assert_eq!(refused.subject, "r8169");
@@ -35,7 +35,7 @@ fn dismissing_takes_only_the_network_refusal_away() {
         &Snapshot::default(),
     );
 
-    assert!(!other.taken);
+    assert!(!other.is_taken());
     assert!(network.refusal().is_some());
 
     let handled = network.receive(
@@ -44,7 +44,7 @@ fn dismissing_takes_only_the_network_refusal_away() {
         &Snapshot::default(),
     );
 
-    assert!(handled.taken);
+    assert!(handled.is_taken());
     assert!(network.refusal().is_none());
 }
 
@@ -59,9 +59,9 @@ fn refresh_asks_for_the_system_and_its_units() {
         &Snapshot::default(),
     );
 
-    assert!(handled.taken);
+    assert!(handled.is_taken());
     assert_eq!(
-        handled.answers,
+        handled.asked(),
         [
             AppCommand::ReadSystem,
             AppCommand::Service(ServiceCommand::Refresh(UnitScope::System)),
@@ -80,8 +80,8 @@ fn the_address_clicks_are_the_services() {
             &Snapshot::default(),
         );
 
-        assert!(handled.taken);
-        assert_eq!(handled.answers, []);
+        assert!(handled.is_taken());
+        assert_eq!(handled.asked(), []);
     }
 
     assert_eq!(network.address(), &Address::NotAsked);
@@ -101,5 +101,5 @@ fn a_driver_load_is_left_to_app() {
         &Snapshot::default(),
     );
 
-    assert!(!handled.taken);
+    assert!(!handled.is_taken());
 }

@@ -12,7 +12,6 @@ use crossbeam_channel::{Receiver, Sender};
 use toolbox_core::features::diagnostics::Selection;
 use toolbox_instance::activation::Activation;
 use toolbox_instance::bus::queue::Ask;
-pub use toolbox_services::instance::PageAction;
 
 pub use self::claim::{Single, claim};
 use crate::command::{AppCommand, CommandSender};
@@ -23,13 +22,27 @@ use crate::page::PageId;
 /// parked.
 pub const WAITING_ASKS: usize = 64;
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Arrival {
-    pub page: Option<PageId>,
-    pub action: Option<PageAction>,
+    pub opens: Opens,
+    pub front: Front,
+}
+
+/// What a start asks the window to show.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Opens {
+    Window,
+    Page(PageId),
+    /// The Diagnostics page with this collection, the only page action.
+    Collect(Selection),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Front {
     /// The window was opened for this start and is in front already.
-    /// Otherwise the app asks for focus and attention.
-    pub raised: bool,
+    Raised,
+    /// The app asks for focus and attention.
+    Behind,
 }
 
 pub struct Arrivals {
@@ -49,7 +62,7 @@ impl core::fmt::Debug for Arrivals {
 impl Arrival {
     /// `activation` with its page and action checked against this app.
     /// What it does not know is dropped, the window still comes up.
-    pub fn of(activation: &Activation, raised: bool) -> Self {
+    pub fn of(activation: &Activation, front: Front) -> Self {
         let page = activation
             .page
             .as_ref()
@@ -59,28 +72,19 @@ impl Arrival {
             tracing::warn!("another start asked for a page this app does not have");
         }
 
-        let action = activation
+        let collection = activation
             .action
             .as_ref()
             .filter(|_| page == Some(PageId::Diagnostics))
-            .and_then(|name| name.as_ref().parse::<Selection>().ok())
-            .map(PageAction::Collect);
+            .and_then(|name| name.as_ref().parse::<Selection>().ok());
 
-        Self {
-            page,
-            action,
-            raised,
-        }
-    }
+        let opens = match (page, collection) {
+            (_, Some(selection)) => Opens::Collect(selection),
+            (Some(page), None) => Opens::Page(page),
+            (None, None) => Opens::Window,
+        };
 
-    /// The collection to start now. Any process of the session can send
-    /// an arrival, and a collection may ask for a password, so a window
-    /// that was not `in_front` only opens the page and waits for a click.
-    pub const fn collection(&self, in_front: bool) -> Option<Selection> {
-        match &self.action {
-            Some(PageAction::Collect(selection)) if in_front => Some(*selection),
-            Some(PageAction::Collect(_)) | None => None,
-        }
+        Self { opens, front }
     }
 }
 
@@ -105,8 +109,8 @@ impl Arrivals {
 
 impl toolbox_instance::bus::Arrivals for Arrivals {
     fn arrive(&self, activation: Activation) {
-        let arrival = Arrival::of(&activation, false);
-        tracing::info!("another start asked for {:?}", arrival.page);
+        let arrival = Arrival::of(&activation, Front::Behind);
+        tracing::info!("another start asked for {:?}", arrival.opens);
         self.commands.send(AppCommand::Activated(arrival));
 
         if let Some(ctx) = self.ctx.get() {

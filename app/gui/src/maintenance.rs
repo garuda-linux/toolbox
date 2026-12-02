@@ -26,15 +26,15 @@ use toolbox_core::features::maintenance::{RATE_MIRRORS_PACKAGE, Tool};
 use toolbox_core::{ChangeSet, Snapshot};
 use toolbox_plan::{EntryId, Plan, RootAction, Toggle};
 use toolbox_services::shelf::Shelf;
-use toolbox_system::mirrors::RankProblem;
+use toolbox_system::mirrors::RankError;
 #[cfg(any(test, feature = "testing"))]
 use toolbox_system::skel::shelf;
 
 use crate::catalogs::Catalogs;
 use crate::command::{AppCommand, MaintenanceCommand};
-use crate::launch::Launcher;
+use crate::launch::ProgramStarter;
 use crate::page::PageId;
-use crate::page_service::{Answer, Handled, PageService, answers};
+use crate::page_service::{Answer, Handled, PageService, PlanEnd, answers};
 
 /// Why the last tool did not start or the mirrors were not ranked.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -45,7 +45,7 @@ pub enum MaintenanceProblem {
         cause: LaunchCause,
         reason: String,
     },
-    Mirrors(RankProblem),
+    Mirrors(RankError),
     /// A run of the page was not started, as another plan runs.
     Busy,
 }
@@ -53,10 +53,9 @@ pub enum MaintenanceProblem {
 #[derive(Debug, Default)]
 pub struct Maintenance {
     problem: Option<MaintenanceProblem>,
-    /// The Chaotic-AUR mirrors are being ranked, which takes minutes.
-    ranking: bool,
-    /// When the ranking under way started, for the time the page shows.
-    ranking_since: Option<std::time::Instant>,
+    /// When the ranking under way started. It takes minutes, so the page
+    /// shows its time.
+    ranking: Option<std::time::Instant>,
     /// The install of the last ranked list, until it started.
     mirrorlist: Install,
     /// The settings reset: what is on offer, what is chosen, what happened.
@@ -67,7 +66,7 @@ pub struct Maintenance {
     /// The install that ended and waits for the disk check to land.
     checking: Option<Checking>,
     /// Starts the tool that waited for its install.
-    launcher: Option<Arc<dyn Launcher>>,
+    launcher: Option<Arc<dyn ProgramStarter>>,
     /// Shared with App, which loads them once at the start. The reset
     /// copies what the skel catalog names.
     catalogs: Arc<Catalogs>,
@@ -81,7 +80,7 @@ impl Maintenance {
         }
     }
 
-    pub fn set_launcher(&mut self, launcher: Option<Arc<dyn Launcher>>) {
+    pub fn set_launcher(&mut self, launcher: Option<Arc<dyn ProgramStarter>>) {
         self.launcher = launcher;
     }
 
@@ -100,7 +99,7 @@ impl Maintenance {
         }
     }
 
-    pub fn launcher(&self) -> Option<Arc<dyn Launcher>> {
+    pub fn launcher(&self) -> Option<Arc<dyn ProgramStarter>> {
         self.launcher.clone()
     }
 
@@ -121,7 +120,7 @@ impl Maintenance {
         &mut self,
         tool: PageTool,
         tools: &[ToolRow],
-        launcher: Option<&dyn Launcher>,
+        launcher: Option<&dyn ProgramStarter>,
     ) -> Option<Plan> {
         let installed = page::installed(tools, tool);
         let tool = match tool {
@@ -151,11 +150,11 @@ impl Maintenance {
 
     /// How long the ranking under way has run.
     pub fn ranking_elapsed(&self) -> Option<core::time::Duration> {
-        self.ranking_since.map(|since| since.elapsed())
+        self.ranking.map(|since| since.elapsed())
     }
 
     pub const fn ranking(&self) -> bool {
-        self.ranking
+        self.ranking.is_some()
     }
 
     pub const fn shelf(&self) -> &Shelf {
@@ -210,12 +209,11 @@ impl Maintenance {
             return;
         };
 
-        if self.ranking {
+        if self.ranking.is_some() {
             return;
         }
 
-        self.ranking = true;
-        self.ranking_since = Some(std::time::Instant::now());
+        self.ranking = Some(std::time::Instant::now());
         self.problem = None;
         jobs.rank();
     }
@@ -231,7 +229,7 @@ impl Maintenance {
     }
 
     /// A start that fails is a toast from the launcher.
-    fn launch(&mut self, tool: Tool, launcher: Option<&dyn Launcher>) {
+    fn launch(&mut self, tool: Tool, launcher: Option<&dyn ProgramStarter>) {
         let Some(launcher) = launcher else {
             return;
         };
@@ -251,7 +249,7 @@ impl PageService for Maintenance {
         _snapshot: &Snapshot,
     ) -> Handled {
         let AppCommand::Maintenance(command) = command else {
-            return Handled::default();
+            return Handled::Passed;
         };
 
         match command {
@@ -271,7 +269,7 @@ impl PageService for Maintenance {
             | MaintenanceCommand::OpenTool(_)
             | MaintenanceCommand::InstallMissing
             | MaintenanceCommand::Reveal(_)
-            | MaintenanceCommand::Refresh => return Handled::default(),
+            | MaintenanceCommand::Refresh => return Handled::Passed,
         }
 
         Handled::taken()
@@ -302,13 +300,13 @@ impl PageService for Maintenance {
             return Vec::new();
         };
 
-        self.ranking = false;
+        self.ranking = None;
         let plan = match ranked {
             Ok(mirrorlist) => {
                 let plan = Plan::root(RootAction::InstallMirrorlist { mirrorlist });
                 Some(self.mirrorlist.landed(plan))
             }
-            Err(RankProblem::Cancelled) => {
+            Err(RankError::Cancelled) => {
                 tracing::info!("ranking the Chaotic-AUR mirrors was stopped");
                 None
             }
@@ -336,9 +334,9 @@ impl PageService for Maintenance {
 
     /// The last check of the programs may predate the end, so the disk is
     /// asked.
-    fn plan_finished(&mut self, succeeded: bool) -> Vec<AppCommand> {
+    fn plan_finished(&mut self, end: PlanEnd) -> Vec<AppCommand> {
         let launcher = self.launcher();
-        self.finish_plan(succeeded, Path::exists, launcher);
+        self.finish_plan(end, Path::exists, launcher);
         Vec::new()
     }
 }
@@ -367,7 +365,7 @@ impl Maintenance {
 
         Self {
             problem,
-            ranking,
+            ranking: ranking.then(std::time::Instant::now),
             shelf,
             ..Self::default()
         }
@@ -378,5 +376,5 @@ impl Maintenance {
 #[derive(Debug)]
 struct Checking {
     next: Next,
-    launcher: Option<Arc<dyn Launcher>>,
+    launcher: Option<Arc<dyn ProgramStarter>>,
 }

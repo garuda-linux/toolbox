@@ -16,7 +16,7 @@ use toolbox_catalog::{
 
 use crate::catalogs::{SOURCE_DIR, TOGGLE_FILES};
 use crate::translations::{plain_message, unmarked_values};
-use crate::{ENGLISH, Failure, LOCALES_DIR, read_optional, root};
+use crate::{ENGLISH, Failure, LOCALES_DIR, Mode, read_optional, root};
 
 const FILE: &str = "catalog.ftl";
 pub const UNTRANSLATED: &str = "# untranslated";
@@ -156,7 +156,7 @@ pub fn kept(file: &str) -> HashMap<String, String> {
 
 /// Writes every locale's `catalog.ftl`, or with `--check` fails when one
 /// differs from what it would write.
-pub fn catalog_ftl(check: bool) -> Result<String, Failure> {
+pub fn catalog_ftl(mode: Mode) -> Result<String, Failure> {
     let all = all_messages(&root().join(SOURCE_DIR))
         .map_err(|problem| Failure::Problems(vec![problem]))?;
 
@@ -172,15 +172,15 @@ pub fn catalog_ftl(check: bool) -> Result<String, Failure> {
             continue;
         }
 
-        if check {
-            stale.push(format!(
+        match mode {
+            Mode::Check => stale.push(format!(
                 "{} is out of date: run `cargo xtask catalog-ftl`",
                 target.display()
-            ));
-        } else {
-            fs::write(&target, text).map_err(|error| {
+            )),
+            Mode::Write => fs::write(&target, text).map_err(|error| {
                 Failure::Problems(vec![format!("cannot write {}: {error}", target.display())])
-            })?;
+            })?,
+            Mode::DryRun => {}
         }
     }
 

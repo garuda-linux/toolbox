@@ -14,7 +14,7 @@ use toolbox_state::diagnostics::{Collector, Failure, Outcome, Redacted, Refusal,
 use super::service::DiagnosticsNote;
 use crate::share::{ShareNote, Upload};
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub enum State {
     #[default]
     Idle,
@@ -22,7 +22,7 @@ pub enum State {
     Report,
     Unavailable,
     Refused(Refusal),
-    Failed,
+    Failed(Failure),
     Stopped,
 }
 
@@ -40,8 +40,6 @@ pub struct Page {
     pub state: State,
     pub selection: Option<Selection>,
     pub part: Option<Collector>,
-    /// Its place among the collectors of a full report, from 1.
-    pub step: i32,
     /// The report as plain text: what is copied.
     pub report: String,
     /// The report as the programs printed it, colours included. Only ever
@@ -50,8 +48,6 @@ pub struct Page {
     /// The plain report as it may leave the machine: what the upload
     /// question shows and the upload sends. `None` until it is ready.
     pub shareable: Option<Redacted>,
-    /// Why the collection failed, `None` unless the state is `Failed`.
-    pub problem: Option<Failure>,
     pub share: Upload,
     /// When the shown report came in. The owner of the clock stamps it, so
     /// a page stays plain state.
@@ -59,14 +55,14 @@ pub struct Page {
 }
 
 impl State {
-    pub const fn as_str(self) -> &'static str {
+    pub const fn as_str(&self) -> &'static str {
         match self {
             Self::Idle => "idle",
             Self::Running => "running",
             Self::Report => "report",
             Self::Unavailable => "unavailable",
             Self::Refused(refusal) => refusal.code(),
-            Self::Failed => "failed",
+            Self::Failed(_) => "failed",
             Self::Stopped => "stopped",
         }
     }
@@ -86,7 +82,6 @@ impl Page {
             }
             DiagnosticsNote::Collecting(collector) => {
                 self.part = Some(collector);
-                self.step = step_of(collector);
                 Changed::Status
             }
             DiagnosticsNote::Finished(selection, outcome) => {
@@ -158,8 +153,7 @@ impl Page {
                 Changed::Report { ready: false }
             }
             Outcome::Failed(reason) => {
-                self.state = State::Failed;
-                self.problem = Some(reason);
+                self.state = State::Failed(reason);
                 Changed::Report { ready: false }
             }
         }
@@ -169,14 +163,13 @@ impl Page {
         self.report.clear();
         self.raw.clear();
         self.shareable = None;
-        self.problem = None;
         self.collected = None;
         self.part = None;
-        self.step = 0_i32;
     }
 }
 
-fn step_of(collector: Collector) -> i32 {
+/// Its place among the collectors of a full report, from 1.
+pub fn step_of(collector: Collector) -> i32 {
     Collector::VARIANTS
         .iter()
         .position(|one| *one == collector)

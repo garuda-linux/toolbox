@@ -128,7 +128,7 @@ impl ImageLoader for SvgLoader {
             .cache
             .entries()
             .map(|entry| match &entry.result {
-                Ok(image) => image.pixels.len() * size_of::<egui::Color32>(),
+                Ok(image) => size_of_val(image.pixels()),
                 Err(error) => error.len(),
             })
             .sum()

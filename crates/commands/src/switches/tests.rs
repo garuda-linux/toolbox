@@ -1,6 +1,6 @@
-use toolbox_catalog::ToggleCatalog;
+use toolbox_catalog::{SectionId, ToggleCatalog};
 use toolbox_cli::output::{Paint, Style};
-use toolbox_plan::Toggle;
+use toolbox_plan::{EntryId, Toggle};
 
 use super::{shown, text};
 use crate::lists::ToggleRow;
@@ -28,8 +28,8 @@ check = { package = "podman" }
 fn row(id: &str, state: Option<Toggle>) -> ToggleRow {
     ToggleRow {
         page: "components",
-        section: "containers".to_owned(),
-        id: id.to_owned(),
+        section: SectionId::new("containers").unwrap(),
+        id: EntryId::new(id).unwrap(),
         name: id.to_owned(),
         state,
         available: true,

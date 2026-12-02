@@ -68,7 +68,7 @@ use users::UsersPage;
 use crate::catalogs::Catalogs;
 use crate::command::CommandSender;
 use crate::page::PageId;
-use crate::page_service::{Provides, Services};
+use crate::page_service::{PlanEnd, Provides, Services};
 use crate::settings::SettingsView;
 
 #[expect(
@@ -116,8 +116,14 @@ impl PageContext<'_> {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Plans {
     pub finished: u64,
-    pub last_succeeded: bool,
-    pub last_ending: Ending,
+    /// `None` until the first plan ends.
+    pub last: Option<LastPlan>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct LastPlan {
+    pub end: PlanEnd,
+    pub ending: Ending,
 }
 
 /// A page as the shell draws it: the header stays at the top while the

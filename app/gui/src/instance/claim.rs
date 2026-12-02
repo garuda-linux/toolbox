@@ -7,8 +7,9 @@ use tokio::runtime::Runtime;
 use toolbox_commands::window::Opening;
 use toolbox_instance::activation::Activation;
 use toolbox_instance::bus::{BUS_LIMIT, Held, SessionBus, Start, settle};
+use toolbox_services::instance::PageAction;
 
-use super::{Arrival, Arrivals};
+use super::{Arrival, Arrivals, Front, Opens};
 use crate::command::{AppCommand, CommandBus};
 
 #[derive(Debug)]
@@ -35,11 +36,10 @@ pub fn claim(runtime: &Runtime, opening: Opening) -> Option<(Single, Option<Held
 
     // A page action of this start runs once the window shows, as a later
     // start's would.
-    if opening.action.is_some() {
+    if let Some(PageAction::Collect(selection)) = opening.action {
         commands.sender.send(AppCommand::Activated(Arrival {
-            page: opening.page,
-            action: opening.action,
-            raised: true,
+            opens: Opens::Collect(selection),
+            front: Front::Raised,
         }));
     }
 

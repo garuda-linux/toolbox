@@ -24,9 +24,13 @@ const SERVER_PREFIX: &str = "Server = https://";
 /// The only variables pacman expands in a server URL.
 const PLACEHOLDERS: [&str; 2] = ["$repo", "$arch"];
 
+/// The limits of RFC 1123.
+const MAX_HOST_BYTES: usize = 253;
+const MAX_LABEL_BYTES: usize = 63;
+
 /// Why a text is not a valid [`Mirrorlist`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
-pub enum InvalidMirrorlist {
+pub enum InvalidMirrorlistError {
     #[error("the mirrorlist is larger than {max} bytes")]
     TooLarge { max: usize },
     #[error("the mirrorlist has no Server line")]
@@ -46,7 +50,7 @@ pub struct Mirrorlist {
 impl Mirrorlist {
     /// # Errors
     ///
-    /// [`InvalidMirrorlist`] for a text that is too large, has no server or
+    /// [`InvalidMirrorlistError`] for a text that is too large, has no server or
     /// holds a line that is neither a comment nor an https server.
     ///
     /// # Examples
@@ -57,13 +61,13 @@ impl Mirrorlist {
     /// let mirrorlist = Mirrorlist::new("Server = https://cdn.example/$repo/$arch\n")?;
     ///
     /// assert_eq!(mirrorlist.servers(), 1);
-    /// # Ok::<(), toolbox_plan::InvalidMirrorlist>(())
+    /// # Ok::<(), toolbox_plan::InvalidMirrorlistError>(())
     /// ```
-    pub fn new(text: impl Into<String>) -> Result<Self, InvalidMirrorlist> {
+    pub fn new(text: impl Into<String>) -> Result<Self, InvalidMirrorlistError> {
         let text = text.into();
 
         if text.len() > MAX_MIRRORLIST_BYTES {
-            return Err(InvalidMirrorlist::TooLarge {
+            return Err(InvalidMirrorlistError::TooLarge {
                 max: MAX_MIRRORLIST_BYTES,
             });
         }
@@ -78,7 +82,7 @@ impl Mirrorlist {
             }
 
             if line.chars().any(char::is_control) {
-                return Err(InvalidMirrorlist::InvalidLine { line: number });
+                return Err(InvalidMirrorlistError::InvalidLine { line: number });
             }
 
             if line.starts_with('#') {
@@ -86,14 +90,14 @@ impl Mirrorlist {
             }
 
             if !is_server(line) {
-                return Err(InvalidMirrorlist::InvalidLine { line: number });
+                return Err(InvalidMirrorlistError::InvalidLine { line: number });
             }
 
             servers += 1;
         }
 
         if servers == 0 {
-            return Err(InvalidMirrorlist::NoServer);
+            return Err(InvalidMirrorlistError::NoServer);
         }
 
         Ok(Self { text, servers })
@@ -149,9 +153,9 @@ fn is_server(line: &str) -> bool {
 
 /// RFC 1123 host names. No port, no user info, no IP literal in brackets.
 fn is_hostname(host: &str) -> bool {
-    (1..=253).contains(&host.len())
+    (1..=MAX_HOST_BYTES).contains(&host.len())
         && host.split('.').all(|label| {
-            (1..=63).contains(&label.len())
+            (1..=MAX_LABEL_BYTES).contains(&label.len())
                 && label
                     .chars()
                     .all(|character| character.is_ascii_alphanumeric() || character == '-')

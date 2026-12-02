@@ -11,7 +11,7 @@ pub mod upgrade;
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use toolbox_plan::PackageName;
+use toolbox_plan::{PackageName, Toggle};
 pub use toolbox_state::aur::{AurIndex, AurPackage};
 use toolbox_state::aur::{AurRoute, RouteKind};
 use toolbox_text::OutsideText;
@@ -25,7 +25,7 @@ use crate::domains::{
 use crate::features::search::ranked::Rank as SearchRank;
 use crate::features::search::{Needle, folded};
 use crate::features::{Refused, drop_refused};
-use crate::{ChangeSet, Snapshot, Toggle};
+use crate::{ChangeSet, Snapshot};
 
 /// The dump with its texts folded once, so a keystroke compares without
 /// a new string per package.

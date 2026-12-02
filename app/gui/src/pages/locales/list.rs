@@ -154,7 +154,7 @@ fn row(ui: &mut Ui, context: &PageContext<'_>, item: &LocaleItem, state: &RowSta
         (Control::Switch, item.on),
         || LocaleCommand::Toggle {
             entry: item.entry.clone(),
-            on: toolbox_core::Toggle::from_on(!item.on),
+            on: toolbox_plan::Toggle::from_on(!item.on),
         },
     );
 }

@@ -7,7 +7,10 @@ use core::ops::RangeInclusive;
 use std::fmt;
 
 use egui::accesskit::Role;
-use egui::{Align2, AsIdSalt, EventFilter, Id, IdSalt, Key, Modifiers, Response, TextEdit, Ui};
+use egui::{
+    Align2, AsIdSalt, EventFilter, Id, IdSalt, Key, Modifiers, Response, TextBuffer as _, TextEdit,
+    Ui,
+};
 
 pub use self::digits::Digits;
 use super::field::{Parts, field, inset_field_with_unit, text_field_with_unit};
@@ -21,7 +24,7 @@ enum Look<'a> {
 }
 
 /// A field for a `u32`, held to its range, as
-/// `NumberField::new(value, range).width(..).unit(..).show(ui)`.
+/// `NumberField::new(name, value, range).width(..).unit(..).show(ui)`.
 ///
 /// Only digits can be typed. The number counts once Enter or leaving the
 /// field commits it, held to the range. Escape keeps the value it had. Up
@@ -65,13 +68,15 @@ pub enum NumberCommit {
 }
 
 impl<'a> NumberField<'a> {
-    pub const fn new(value: &'a mut u32, range: RangeInclusive<u32>) -> Self {
+    /// `name` is what screen readers call the field. It also tells the field
+    /// apart from the others of its ui unless [`Self::id_salt`] does.
+    pub const fn new(name: &'a str, value: &'a mut u32, range: RangeInclusive<u32>) -> Self {
         Self {
             value,
             range,
             width: None,
             look: Look::Plain,
-            name: "",
+            name,
             salt: None,
         }
     }
@@ -95,13 +100,6 @@ impl<'a> NumberField<'a> {
         self
     }
 
-    /// What screen readers call the field. It also tells the field apart
-    /// from the others of its ui unless [`Self::id_salt`] does.
-    pub const fn name(mut self, name: &'a str) -> Self {
-        self.name = name;
-        self
-    }
-
     /// Tells the field apart from the other fields of its ui, which may
     /// share the name.
     pub fn id_salt(mut self, salt: impl AsIdSalt) -> Self {
@@ -121,8 +119,8 @@ impl<'a> NumberField<'a> {
 
         let salt = salt.unwrap_or_else(|| IdSalt::new(name));
         let id = ui.scope_id().with(("number_field", salt));
-        let typing = ui.data(|data| data.get_temp::<String>(id));
-        let mut digits = Digits(typing.unwrap_or_else(|| value.to_string()));
+        let typing = ui.data(|data| data.get_temp::<Digits>(id));
+        let mut digits = typing.unwrap_or_else(|| Digits::of(*value));
         let stepped_to = step(ui, id, &mut digits, value, &range);
 
         let edit = TextEdit::singleline(&mut digits)
@@ -153,16 +151,16 @@ impl<'a> NumberField<'a> {
             };
 
             ui.memory_mut(|memory| memory.set_focus_lock_filter(id, filter));
-            ui.data_mut(|data| data.insert_temp(id, digits.0));
+            ui.data_mut(|data| data.insert_temp(id, digits));
             return NumberResponse {
                 response,
                 commit: stepped_to,
             };
         }
 
-        ui.data_mut(|data| data.remove_temp::<String>(id));
+        ui.data_mut(|data| data.remove_temp::<Digits>(id));
         if response.lost_focus() {
-            let commit = left(ui, &digits.0, value, &range).or(stepped_to);
+            let commit = left(ui, digits.as_str(), value, &range).or(stepped_to);
             return NumberResponse { response, commit };
         }
 
@@ -211,9 +209,9 @@ fn step(
     }
 
     let step = step_key(ui)?;
-    let from = committed(&digits.0, range).unwrap_or(*value);
+    let from = committed(digits.as_str(), range).unwrap_or(*value);
     *value = stepped(from, step, range);
-    digits.0 = value.to_string();
+    digits.set(*value);
     Some(NumberCommit::Set {
         asked: *value,
         kept: *value,

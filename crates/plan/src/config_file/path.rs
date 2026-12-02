@@ -3,7 +3,7 @@
 #[cfg(test)]
 mod tests;
 
-use crate::component::{InvalidPathShape, PathShape, check_parts};
+use crate::component::{InvalidPathShapeError, PathShape, check_parts};
 use crate::shown::Shown;
 
 /// The folders whose files the helper hands out and replaces.
@@ -61,9 +61,9 @@ pub const MAX_PATH_BYTES: usize = 1024;
 const SHAPE: PathShape = PathShape::new(MAX_PATH_BYTES).refusing(|character| !character.is_ascii());
 
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
-pub enum InvalidConfigFilePath {
+pub enum InvalidConfigFilePathError {
     #[error("the config file path {0}")]
-    Shape(InvalidPathShape),
+    Shape(InvalidPathShapeError),
     #[error("the config file path `{}` is not absolute", Shown::new(.0))]
     Relative(String),
     #[error("the config file path `{}` is outside the folders the toolbox edits", Shown::new(.0))]
@@ -72,8 +72,8 @@ pub enum InvalidConfigFilePath {
     Withheld(String),
 }
 
-impl From<InvalidPathShape> for InvalidConfigFilePath {
-    fn from(shape: InvalidPathShape) -> Self {
+impl From<InvalidPathShapeError> for InvalidConfigFilePathError {
+    fn from(shape: InvalidPathShapeError) -> Self {
         Self::Shape(shape)
     }
 }
@@ -86,26 +86,26 @@ impl From<InvalidPathShape> for InvalidConfigFilePath {
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct ConfigFilePath(String);
 
-validated_string!(ConfigFilePath, InvalidConfigFilePath);
+validated_string!(ConfigFilePath, InvalidConfigFilePathError);
 
 impl ConfigFilePath {
     /// # Errors
     ///
-    /// [`InvalidConfigFilePath`] for a path that breaks one of the rules
+    /// [`InvalidConfigFilePathError`] for a path that breaks one of the rules
     /// of the type.
-    pub fn new(value: impl Into<String>) -> Result<Self, InvalidConfigFilePath> {
+    pub fn new(value: impl Into<String>) -> Result<Self, InvalidConfigFilePathError> {
         let value = value.into();
 
         SHAPE.check_text(&value)?;
 
         if !value.starts_with('/') {
-            return Err(InvalidConfigFilePath::Relative(value));
+            return Err(InvalidConfigFilePathError::Relative(value));
         }
 
         let value = check_parts(value)?;
 
         if !CONFIG_ROOTS.iter().any(|root| value.starts_with(root)) {
-            return Err(InvalidConfigFilePath::OutsideRoots(value));
+            return Err(InvalidConfigFilePathError::OutsideRoots(value));
         }
 
         if WITHHELD_CONFIG_FILES
@@ -115,7 +115,7 @@ impl ConfigFilePath {
                 .split('/')
                 .any(|part| WITHHELD_CONFIG_NAMES.iter().any(|name| part.contains(name)))
         {
-            return Err(InvalidConfigFilePath::Withheld(value));
+            return Err(InvalidConfigFilePathError::Withheld(value));
         }
 
         Ok(Self(value))
@@ -125,11 +125,11 @@ impl ConfigFilePath {
     ///
     /// # Errors
     ///
-    /// [`InvalidConfigFilePath`] when `name` is no single plain component
+    /// [`InvalidConfigFilePathError`] when `name` is no single plain component
     /// or the result breaks a rule of the type.
-    pub fn join(&self, name: &str) -> Result<Self, InvalidConfigFilePath> {
+    pub fn join(&self, name: &str) -> Result<Self, InvalidConfigFilePathError> {
         if name.contains('/') {
-            return Err(InvalidPathShape::InvalidComponent(name.to_owned()).into());
+            return Err(InvalidPathShapeError::InvalidComponent(name.to_owned()).into());
         }
 
         Self::new(format!("{}/{name}", self.0))

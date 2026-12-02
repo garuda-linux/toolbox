@@ -39,7 +39,7 @@ pub(super) fn lead(
     queued: Option<&str>,
 ) {
     ui.horizontal_top(|ui| {
-        let at = picture_slot(ui, true);
+        let at = picture_slot(ui, Wrap::Wrapped);
         ui.vertical(|ui| text(ui, (id, query), queued));
         dim_picture(ui, at, dim, |ui| paint_glyph(ui, at, glyph));
     });

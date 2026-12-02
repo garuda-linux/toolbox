@@ -4,7 +4,7 @@ use toolbox_cli::output::Mark;
 
 use super::{TaskRow, task_listing};
 use crate::change::Refused;
-use crate::out::{Out, Settings};
+use crate::out::{Out, OutputSettings};
 
 fn row(id: &str, available: bool, asks_first: bool) -> TaskRow {
     TaskRow {
@@ -58,7 +58,7 @@ fn a_refusal_under_json_is_one_error_line() {
         confirm,
         None,
         &runtime,
-        &mut Out::new(&mut out, Settings::default()),
+        &mut Out::new(&mut out, OutputSettings::default()),
     );
 
     assert_eq!(exit, Exit::Unavailable);
@@ -89,7 +89,7 @@ fn nothing_to_do_under_json_is_an_empty_plan_and_ends_with_0() {
         confirm,
         None,
         &runtime,
-        &mut Out::new(&mut out, Settings::default()),
+        &mut Out::new(&mut out, OutputSettings::default()),
     );
 
     assert_eq!(exit, Exit::Success);

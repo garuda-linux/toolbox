@@ -1,6 +1,8 @@
+use toolbox_plan::Toggle;
+
 use super::{InstalledPackages, Packages};
 use crate::SummaryCode;
-use crate::domain::{Domain as _, Summary, Toggle};
+use crate::domain::{Domain as _, Summary};
 use crate::test_support::{package, packages};
 
 fn installed(names: &[&str]) -> InstalledPackages {
