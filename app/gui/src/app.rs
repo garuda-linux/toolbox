@@ -175,8 +175,11 @@ impl App {
             console: Console::knowing(ShareLink::known_of(setup.output_share.as_ref())),
             apply: setup.apply,
             notifier: setup.notifier,
+            reading: match setup.snapshot {
+                Some(_) => Reading::Loading { previous: None },
+                None => Reading::default(),
+            },
             snapshot: setup.snapshot,
-            reading: Reading::default(),
             focused: true,
             catalogs: Arc::clone(&catalogs),
             desktops: setup.desktops,

@@ -120,10 +120,13 @@ fn a_missing_tool_offers_its_install_and_the_ranking_says_it_runs() {
             .query_by_label_contains("Testing the mirrors")
             .is_some()
     );
+
+    // The clock runs while a loaded build machine renders, so the seconds vary.
     assert!(
         harness
-            .query_by_role_and_label(Role::ProgressIndicator, "Ranking mirrors, 0:00")
-            .is_some()
+            .query_all_by_role(Role::ProgressIndicator)
+            .filter_map(|node| node.accesskit_node().label())
+            .any(|label| label.starts_with("Ranking mirrors, 0:"))
     );
 
     harness.get_by_label("Install and Open…").scroll_to_me();

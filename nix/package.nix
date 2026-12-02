@@ -160,10 +160,14 @@ in
         checkPhase = ''
           runHook preCheck
           status=0
-          cargo nextest run --offline --show-progress=none -j "$NIX_BUILD_CORES" \
-            ${lib.escapeShellArgs testCrates} || status=$?
-          cargo test --doc --offline -j "$NIX_BUILD_CORES" \
-            ${lib.escapeShellArgs testCrates} || status=$?
+          (set -o pipefail
+            cargo nextest run --offline --show-progress=none -j "$NIX_BUILD_CORES" \
+              ${lib.escapeShellArgs testCrates} 2>&1 | tee nextest.log) || status=$?
+          (set -o pipefail
+            cargo test --doc --offline -j "$NIX_BUILD_CORES" \
+              ${lib.escapeShellArgs testCrates} 2>&1 | tee doctest.log) || status=$?
+          sed 's/\x1b\[[0-9;]*m//g' nextest.log | sed -n '/^ *Summary \[/,$p' > failures.txt
+          sed -n '/^failures:$/,/^test result: FAILED/p' doctest.log >> failures.txt
           runHook postCheck
         '';
 
@@ -172,6 +176,9 @@ in
           echo "''${status:-1}" > $out/status
           if [ -e target/nextest/ci/junit.xml ]; then
             cp target/nextest/ci/junit.xml $out/
+          fi
+          if [ -e failures.txt ]; then
+            cp failures.txt $out/
           fi
         '';
 

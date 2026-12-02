@@ -188,6 +188,7 @@ rust-tests:
     - status=$(cat "$report/status")
     - |
       if [ "$status" != 0 ]; then
+        cat "$report/failures.txt" >&2 || true
         echo "The tests failed (nextest exit $status)." >&2
         exit 1
       fi

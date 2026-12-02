@@ -24,6 +24,31 @@ fn the_first_read_shows_and_then_drops_what_is_done() {
 }
 
 #[test]
+fn the_first_frame_says_the_system_is_read_before_the_reader_runs() {
+    let idle = tokio::runtime::Builder::new_current_thread()
+        .build()
+        .unwrap();
+
+    let handle = idle.handle().clone();
+    let mut harness = window(HEIGHT).build_eframe(move |cc| {
+        let setup = Setup {
+            snapshot: Some(snapshot::spawn(
+                &handle,
+                toolbox_gui::waking::repaint(cc.egui_ctx.clone()),
+                || (Snapshot::default(), Vec::new()),
+            )),
+            ..Setup::default()
+        };
+
+        App::new(cc, setup)
+    });
+
+    harness.step();
+
+    assert_eq!(harness.query_all_by_label("Reading the system…").count(), 1);
+}
+
+#[test]
 fn failed_probes_are_named_in_the_status_bar_which_reads_again() {
     let (mut harness, _runtime, answer, reads) = app();
     let issues = vec![

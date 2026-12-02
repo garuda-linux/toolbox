@@ -56,6 +56,7 @@ in
   tests = pkgs.runCommand "check-tests" { passthru.report = rustPkg.testReport; } ''
     status=$(cat ${rustPkg.testReport}/status)
     if [ "$status" != 0 ]; then
+      cat ${rustPkg.testReport}/failures.txt >&2 || true
       echo "the tests failed (nextest exit $status): nix log ${rustPkg.testReport}" >&2
       exit 1
     fi

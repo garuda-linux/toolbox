@@ -75,7 +75,7 @@ fn fetch(path: &str) -> Result<(Option<i32>, String), Box<dyn Error>> {
     Ok((output.status.code(), String::from_utf8(output.stdout)?))
 }
 
-fn write(path: &str, content: &str, original: &str) -> Result<RootAction, Box<dyn Error>> {
+pub fn write(path: &str, content: &str, original: &str) -> Result<RootAction, Box<dyn Error>> {
     Ok(RootAction::WriteConfigFile {
         write: ConfigWrite::new(
             WritableConfigPath::try_from(ConfigFilePath::new(path)?)?,
