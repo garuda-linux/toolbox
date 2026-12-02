@@ -79,10 +79,11 @@ maintenance-reset-busy = Resetting the chosen settings…
 maintenance-reset-done = Settings reset. The old files end in .bak and the date.
 # $names lists the applications, separated by commas.
 maintenance-reset-failed = Some settings could not be reset: { $names }
-maintenance-reset-question = { $count ->
-    [one] Reset 1 Setting?
-   *[other] Reset { $count } Settings?
-}
+maintenance-reset-question =
+    { $count ->
+        [one] Reset 1 Setting?
+       *[other] Reset { $count } Settings?
+    }
 # $files is the comma list of the home files a reset replaces.
 maintenance-reset-replaces = Replaces { $files }
 maintenance-reset-files = These files are replaced by Garuda's defaults. The current ones are kept as backups:
@@ -93,10 +94,11 @@ maintenance-repairs = Repairs
 maintenance-repairs-detail = Each repair runs in the Console, where it can ask its questions.
 # $packages lists the missing packages, separated by commas. $count is
 # how many they are.
-maintenance-repairs-missing = { $count ->
-    [one] The grayed out repairs below need { $packages }, which is not installed. Installing it unlocks them. It starts at once in the Console and asks for your password.
-   *[other] The grayed out repairs below need { $packages }, which are not installed. Installing them unlocks the repairs. It starts at once in the Console and asks for your password.
-}
+maintenance-repairs-missing =
+    { $count ->
+        [one] The grayed out repairs below need { $packages }, which is not installed. Installing it unlocks them. It starts at once in the Console and asks for your password.
+       *[other] The grayed out repairs below need { $packages }, which are not installed. Installing them unlocks the repairs. It starts at once in the Console and asks for your password.
+    }
 maintenance-install-missing = Install { $packages }
 maintenance-run = Run
 maintenance-repair-health-check = System health check

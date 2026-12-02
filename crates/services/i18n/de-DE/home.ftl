@@ -67,13 +67,15 @@ home-merges-keep = Beibehalten
 home-merges-take-new = Übernehmen
 home-merges-take-saved = Sicherung übernehmen
 home-merges-change = Änderung { $number }
-home-merges-unchanged = { $count ->
+home-merges-unchanged =
+    { $count ->
         [one] Eine unveränderte Zeile
        *[other] { $count } unveränderte Zeilen
     }
 home-merges-keep-all = Alle beibehalten
 home-merges-take-all = Alle übernehmen
-home-merges-taken = { $count ->
+home-merges-taken =
+    { $count ->
         [one] { $taken } von 1 Änderung übernommen
        *[other] { $taken } von { $count } Änderungen übernommen
     }

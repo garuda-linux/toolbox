@@ -16,7 +16,8 @@ configs-view = Ansehen
 configs-show-files = Dateien anzeigen
 configs-hide-files = Dateien ausblenden
 # $count is how many files the folder holds.
-configs-files = { $count ->
+configs-files =
+    { $count ->
         [one] 1 Datei
        *[other] { $count } Dateien
     }

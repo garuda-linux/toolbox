@@ -4,7 +4,7 @@ use toolbox_catalog::{ConfigFileCatalog, ToggleCatalog};
 
 use super::{config_messages, kept, messages, render};
 use crate::read_optional;
-use crate::translations::plain_value;
+use crate::translations::plain_message;
 
 const CATALOG: &str = r#"
 [[section]]
@@ -48,11 +48,17 @@ fn sections_and_entries_get_ids_from_the_file_and_their_own() {
 
 #[test]
 fn braces_and_leading_syntax_are_escaped() {
-    assert_eq!(plain_value("Low {x} y"), r#"Low {"{"}x{"}"} y"#);
-    assert_eq!(plain_value("[beta] tools"), r#"{"["}beta] tools"#);
-    assert_eq!(plain_value("*nix"), r#"{"*"}nix"#);
-    assert_eq!(plain_value(".NET"), r#"{"."}NET"#);
-    assert_eq!(plain_value("plain"), "plain");
+    assert_eq!(
+        plain_message("id", "Low {x} y"),
+        r#"id = Low { "{" }x{ "}" } y"#
+    );
+    assert_eq!(
+        plain_message("id", "[beta] tools"),
+        r#"id = { "[" }beta] tools"#
+    );
+    assert_eq!(plain_message("id", "*nix"), r#"id = { "*" }nix"#);
+    assert_eq!(plain_message("id", ".NET"), r#"id = { "." }NET"#);
+    assert_eq!(plain_message("id", "plain"), "id = plain");
 }
 
 #[test]

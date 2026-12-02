@@ -89,3 +89,13 @@ fn the_desktop_font_size_sets_the_text_size() {
     let body = harness.ctx.global_style().text_styles[&TextStyle::Body].size;
     assert!((body - 16.0).abs() < 0.01, "body text is {body} points");
 }
+
+#[test]
+fn without_a_home_one_dialog_says_the_queue_is_not_saved() {
+    let mut harness = launch(Setup {
+        homeless: true,
+        ..Setup::default()
+    });
+
+    harness.snapshot("shell/no_home_dark");
+}

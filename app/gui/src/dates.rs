@@ -4,7 +4,11 @@
 #[cfg(test)]
 mod tests;
 
-use egui::Context;
+use std::any::TypeId;
+use std::sync::Arc;
+
+use egui::{Context, Id};
+use fluent_templates::LanguageIdentifier;
 use icu_calendar::Iso;
 use icu_datetime::fieldsets::{YMD, YMDT};
 use icu_datetime::input::{Date, DateTime, Time};
@@ -16,6 +20,12 @@ use jiff::{Timestamp, civil};
 
 use crate::i18n;
 
+/// A formatter and the language it was built for.
+struct Built<T> {
+    language: LanguageIdentifier,
+    formatter: T,
+}
+
 /// The day `seconds` after the epoch falls on, in the system's time zone,
 /// in the language's medium date format.
 pub fn day(ctx: &Context, seconds: i64) -> String {
@@ -25,8 +35,11 @@ pub fn day(ctx: &Context, seconds: i64) -> String {
 
     let day = local.date();
     let formatted = iso_date(day).and_then(|date| {
-        let formatter = DateTimeFormatter::try_new(preferences(ctx), YMD::medium()).ok()?;
-        Some(formatter.format(&date).to_string())
+        let built = cached(ctx, |preferences| {
+            DateTimeFormatter::try_new(preferences, YMD::medium()).ok()
+        })?;
+
+        Some(built.formatter.format(&date).to_string())
     });
 
     formatted.unwrap_or_else(|| day.to_string())
@@ -77,10 +90,41 @@ fn moment_of(ctx: &Context, time: &civil::DateTime) -> Option<String> {
     )
     .ok()?;
 
-    let fields = YMDT::short().with_time_precision(TimePrecision::Minute);
-    let formatter = DateTimeFormatter::try_new(preferences(ctx), fields).ok()?;
+    let built = cached(ctx, |preferences| {
+        let fields = YMDT::short().with_time_precision(TimePrecision::Minute);
+        DateTimeFormatter::try_new(preferences, fields).ok()
+    })?;
+
     let moment = DateTime { date, time: clock };
-    Some(formatter.format(&moment).to_string())
+    Some(built.formatter.format(&moment).to_string())
+}
+
+/// The formatter of type `T` for the current language, built once per
+/// language, as building one loads its data and a list draws many dates
+/// each frame.
+fn cached<T>(
+    ctx: &Context,
+    make: impl FnOnce(DateTimeFormatterPreferences) -> Option<T>,
+) -> Option<Arc<Built<T>>>
+where
+    T: Send + Sync + 'static,
+{
+    let language = i18n::language(ctx);
+    let id = Id::unique(TypeId::of::<Built<T>>());
+
+    let kept = ctx.data(|data| data.get_temp::<Arc<Built<T>>>(id));
+    if let Some(built) = kept.filter(|built| built.language == language) {
+        return Some(built);
+    }
+
+    let formatter = make(preferences(&language))?;
+    let built = Arc::new(Built {
+        language,
+        formatter,
+    });
+
+    ctx.data_mut(|data| data.insert_temp(id, Arc::clone(&built)));
+    Some(built)
 }
 
 fn local(seconds: i64) -> Option<jiff::ZonedDateTime> {
@@ -91,9 +135,8 @@ fn local(seconds: i64) -> Option<jiff::ZonedDateTime> {
     )
 }
 
-fn preferences(ctx: &Context) -> DateTimeFormatterPreferences {
-    let tag = i18n::language(ctx).to_string();
-    Locale::try_from_str(&tag).map_or_else(
+fn preferences(language: &LanguageIdentifier) -> DateTimeFormatterPreferences {
+    Locale::try_from_str(&language.to_string()).map_or_else(
         |_| DateTimeFormatterPreferences::default(),
         DateTimeFormatterPreferences::from,
     )

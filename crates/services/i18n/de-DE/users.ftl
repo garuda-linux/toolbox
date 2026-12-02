@@ -34,7 +34,8 @@ users-keys = Mit den Pfeiltasten ein Konto wählen und mit der Eingabetaste bear
 users-tag-you = Eigenes Konto
 users-tag-locked = Gesperrt
 users-tag-system = System
-users-tag-queued = { $count ->
+users-tag-queued =
+    { $count ->
         [one] 1 Änderung vorgemerkt
        *[other] { $count } Änderungen vorgemerkt
     }

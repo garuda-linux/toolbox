@@ -47,10 +47,11 @@ changes-wait-command = Übernehmen wartet, bis garuda-toolbox queue apply im Ter
 
 changes-build-reading = Build-Reihenfolge wird gelesen
 changes-build-waiting = Wartet auf seine Build-Reihenfolge
-changes-build-ready = Baut { $bases }. { $count ->
-    [one] Installiert ein Repository-Paket als Abhängigkeit.
-   *[other] Installiert { $count } Repository-Pakete als Abhängigkeiten.
-}
+changes-build-ready =
+    Baut { $bases }. { $count ->
+        [one] Installiert ein Repository-Paket als Abhängigkeit.
+       *[other] Installiert { $count } Repository-Pakete als Abhängigkeiten.
+    }
 changes-build-packages = Pakete
 changes-old-path-password = paru fragt bei jedem Schritt nach dem Passwort, daher kann es mehrmals fragen.
 changes-unread-locks = Übernehmen wartet: Der Sperrstatus der Konten konnte nicht gelesen werden.

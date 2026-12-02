@@ -142,7 +142,9 @@ impl<'a> NumberField<'a> {
 
         describe(ui, &response, name, (*value, &range));
 
-        if response.has_focus() {
+        // `Response::has_focus` also asks for the window's focus, which a
+        // screen reader or the headless self-test may focus the field without.
+        if ui.memory(|memory| memory.has_focus(id)) {
             // Up and Down stay with the field rather than move the focus.
             let filter = EventFilter {
                 horizontal_arrows: true,

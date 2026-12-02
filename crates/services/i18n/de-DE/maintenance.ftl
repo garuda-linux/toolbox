@@ -55,7 +55,7 @@ maintenance-tool-btrfs-assistant-detail = Snapshots verwalten und Btrfs-Wartung 
 maintenance-tool-edit-repositories = Repositorys bearbeiten
 maintenance-tool-edit-repositories-detail = Repositorys mit pace, dem Editor für pacman.conf, aktivieren und deaktivieren.
 maintenance-tool-merge-pacdiff = Konfigurationsupdates zusammenführen
-maintenance-tool-merge-pacdiff-detail = .pacnew- und .pacsave-Dateien nebeneinander vergleichen und zusammenführen. Nach einem Update liegen sie neben einer geänderten Konfigurationsdatei, zusammen mit deren neuer Version.
+maintenance-tool-merge-pacdiff-detail = { "." }pacnew- und .pacsave-Dateien nebeneinander vergleichen und zusammenführen. Nach einem Update liegen sie neben einer geänderten Konfigurationsdatei, zusammen mit deren neuer Version.
 
 # Why a tool did not start or the mirrors were not ranked. $tool is the
 # tool's name, $reason the system's own words.
@@ -78,10 +78,11 @@ maintenance-reset-busy = Die gewählten Einstellungen werden zurückgesetzt…
 maintenance-reset-done = Einstellungen zurückgesetzt. Die alten Dateien tragen die Endung .bak mit Datum.
 # $names lists the applications, separated by commas.
 maintenance-reset-failed = Einige Einstellungen konnten nicht zurückgesetzt werden: { $names }
-maintenance-reset-question = { $count ->
-    [one] 1 Einstellung zurücksetzen?
-   *[other] { $count } Einstellungen zurücksetzen?
-}
+maintenance-reset-question =
+    { $count ->
+        [one] 1 Einstellung zurücksetzen?
+       *[other] { $count } Einstellungen zurücksetzen?
+    }
 # $files is the comma list of the home files a reset replaces.
 maintenance-reset-replaces = Ersetzt { $files }
 maintenance-reset-files = Diese Dateien werden durch Garudas Standardfassung ersetzt. Die aktuellen bleiben als Sicherung erhalten:
@@ -92,10 +93,11 @@ maintenance-repairs = Reparaturen
 maintenance-repairs-detail = Jede Reparatur läuft in der Konsole, damit sie Rückfragen stellen kann.
 # $packages lists the missing packages, separated by commas. $count is
 # how many they are.
-maintenance-repairs-missing = { $count ->
-    [one] Die ausgegrauten Reparaturen brauchen { $packages }, das nicht installiert ist. Zum Freischalten muss es installiert werden. Die Installation startet sofort in der Konsole und fragt nach dem Passwort.
-   *[other] Die ausgegrauten Reparaturen brauchen { $packages }, die nicht installiert sind. Zum Freischalten müssen sie installiert werden. Die Installation startet sofort in der Konsole und fragt nach dem Passwort.
-}
+maintenance-repairs-missing =
+    { $count ->
+        [one] Die ausgegrauten Reparaturen brauchen { $packages }, das nicht installiert ist. Zum Freischalten muss es installiert werden. Die Installation startet sofort in der Konsole und fragt nach dem Passwort.
+       *[other] Die ausgegrauten Reparaturen brauchen { $packages }, die nicht installiert sind. Zum Freischalten müssen sie installiert werden. Die Installation startet sofort in der Konsole und fragt nach dem Passwort.
+    }
 maintenance-install-missing = { $packages } installieren
 maintenance-run = Ausführen
 maintenance-repair-health-check = Systemprüfung

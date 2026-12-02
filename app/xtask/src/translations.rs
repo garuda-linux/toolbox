@@ -11,12 +11,12 @@ mod task;
 #[cfg(test)]
 mod tests;
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::Path;
 
 use ftl::Edit;
-pub use ftl::{plain_value, unmarked_values};
+pub use ftl::{plain_message, unmarked_values};
 use model::{Choice, Message, Part, Plural, Value, messages};
 use serde_json::{Map, Value as Json};
 pub use task::{i18n_export, i18n_import};
@@ -258,9 +258,9 @@ fn import_file(
     current: &str,
     incoming: &Json,
 ) -> Result<(String, Vec<String>), String> {
-    let existing: BTreeMap<String, Option<Value>> = parsed(stem, current)?
+    let existing: BTreeSet<String> = parsed(stem, current)?
         .into_iter()
-        .map(|message| (message.id, message.value.ok()))
+        .map(|message| message.id)
         .collect();
 
     let marked = ftl::marked(current);
@@ -269,17 +269,16 @@ fn import_file(
     let mut anchor: Option<String> = None;
 
     for message in parsed(stem, english)? {
-        let present = existing.contains_key(&message.id);
+        let present = existing.contains(&message.id);
         let Ok(source) = &message.value else {
             continue;
         };
 
         match translation(source, incoming.get(&message.id)) {
             Some(Ok(value)) if value != *source => {
-                let kept = existing.get(&message.id) == Some(&Some(value.clone()))
-                    && !marked.contains(&message.id);
-
                 let lines = ftl::render(&message.id, &value);
+                let kept = !marked.contains(&message.id)
+                    && ftl::message_lines(current, &message.id).as_ref() == Some(&lines);
 
                 match (present, kept) {
                     (true, true) => {}

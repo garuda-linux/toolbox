@@ -12,7 +12,7 @@ publish = false
 
 # Dependencies taken for a feature alone, which no code names.
 [workspace.metadata.cargo-shear]
-ignored = ["epaint-color-fonts", "tracy-client", "tracy-client-sys", "winit-csd"]
+ignored = ["epaint-color-fonts", "icu_provider", "tracy-client", "tracy-client-sys", "winit-csd"]
 
 [workspace.dependencies]
 toolbox-appmenu = { path = "crates/appmenu" }
@@ -80,6 +80,7 @@ freedesktop-icons = "0.4"
 icu_calendar = "2.4"
 icu_datetime = { version = "2.4", features = ["compiled_data"] }
 icu_locale_core = "2.4"
+icu_provider = { version = "2.4", features = ["sync"] }
 fontdb = "0.24"
 notify = "8.2"
 unicode-width = "0.2"

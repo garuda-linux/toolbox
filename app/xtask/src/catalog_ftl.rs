@@ -15,7 +15,7 @@ use toolbox_catalog::{
 };
 
 use crate::catalogs::{SOURCE_DIR, TOGGLE_FILES};
-use crate::translations::{plain_value, unmarked_values};
+use crate::translations::{plain_message, unmarked_values};
 use crate::{ENGLISH, Failure, LOCALES_DIR, flags, read_optional, root};
 
 const FILE: &str = "catalog.ftl";
@@ -128,7 +128,7 @@ pub fn render(
 
     for message in messages {
         text.push('\n');
-        let english = || format!("{} = {}", message.id, plain_value(&message.english));
+        let english = || plain_message(&message.id, &message.english);
         let line = if locale == ENGLISH {
             english()
         } else {

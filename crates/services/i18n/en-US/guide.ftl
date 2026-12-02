@@ -15,9 +15,10 @@ guide-enlarge = Show larger: { $alt }
 guide-code-copied = Copied the code to the clipboard.
 guide-page-missing = The guide has no page “{ $page }”, so its first page opened.
 guide-picture-missing = The picture is missing.
-guide-hits = { $count ->
-    [one] One place found
-   *[other] { $count } places found
-}
+guide-hits =
+    { $count ->
+        [one] One place found
+       *[other] { $count } places found
+    }
 guide-no-hits = Nothing in the guide matches “{ $search }”.
 guide-no-hits-body = Try fewer or other words.

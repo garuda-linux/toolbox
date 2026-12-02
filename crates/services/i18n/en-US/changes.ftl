@@ -62,10 +62,11 @@ changes-wait-command = Apply waits until garuda-toolbox queue apply in the termi
 # $count the repository packages it installs as dependencies.
 changes-build-reading = Reading the build order
 changes-build-waiting = Waits for its build order
-changes-build-ready = Builds { $bases }. { $count ->
-    [one] Installs one repository package as a dependency.
-   *[other] Installs { $count } repository packages as dependencies.
-}
+changes-build-ready =
+    Builds { $bases }. { $count ->
+        [one] Installs one repository package as a dependency.
+       *[other] Installs { $count } repository packages as dependencies.
+    }
 changes-build-packages = Packages
 changes-old-path-password = paru asks for the password for each step, so it may ask several times.
 # Why Apply is disabled after a read failed, for example when the password

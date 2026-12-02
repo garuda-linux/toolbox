@@ -5,10 +5,11 @@ share-link-copied = Link in die Zwischenablage kopiert.
 share-delete-link-copied = Löschlink in die Zwischenablage kopiert.
 
 # The question before an upload.
-share-upload-question = { $subject ->
-    [report] Diesen Bericht hochladen?
-   *[output] Diese Ausgabe hochladen?
-}
+share-upload-question =
+    { $subject ->
+        [report] Diesen Bericht hochladen?
+       *[output] Diese Ausgabe hochladen?
+    }
 share-upload-where = Der folgende Text wird an bin.garudalinux.org gesendet. Er wird auf diesem Computer verschlüsselt, sodass der Server ihn nicht lesen kann. Wer den Link hat, kann ihn aber lesen. Der Server löscht ihn nach einem Monat.
 share-upload-check = Den Text auf weitere Angaben prüfen, die nicht geteilt werden sollen. Die Suche markiert jeden Treffer.
 share-upload-replaced-none = Soweit die Toolbox es erkennt, nennt der Text weder den Benutzer noch diesen Computer.
@@ -27,10 +28,11 @@ share-upload-cancel = Abbrechen
 share-upload-confirm = Hochladen
 
 # The upload and its link.
-share-uploading = { $subject ->
-    [report] Der Bericht wird hochgeladen…
-   *[output] Die Ausgabe wird hochgeladen…
-}
+share-uploading =
+    { $subject ->
+        [report] Der Bericht wird hochgeladen…
+       *[output] Die Ausgabe wird hochgeladen…
+    }
 share-copy-link = Link kopieren
 # The row after an upload.
 share-uploaded-short = Hochgeladen.
@@ -39,25 +41,28 @@ share-open-link = Im Browser öffnen
 share-copy-delete-link = Löschlink kopieren
 share-delete-now = Jetzt löschen…
 share-hide = Ausblenden
-share-delete-question = { $subject ->
-    [report] Den Bericht vom Server löschen?
-   *[output] Die Ausgabe vom Server löschen?
-}
+share-delete-question =
+    { $subject ->
+        [report] Den Bericht vom Server löschen?
+       *[output] Die Ausgabe vom Server löschen?
+    }
 share-delete-detail = Danach lässt sich der Link von niemandem mehr öffnen. Der Löschlink wird im Browser geöffnet.
 share-delete-cancel = Abbrechen
 share-delete-confirm = Löschen
 
 # Why an upload failed. $detail is the system's or the server's words.
 share-upload-network = Das Hochladen ist fehlgeschlagen. bin.garudalinux.org ist nicht erreichbar. Die Netzwerkverbindung prüfen.
-share-upload-refused = { $subject ->
-    [report] Das Hochladen ist fehlgeschlagen. Der Paste-Dienst hat den Bericht abgelehnt, zum Beispiel weil er zu groß ist.
-   *[output] Das Hochladen ist fehlgeschlagen. Der Paste-Dienst hat die Ausgabe abgelehnt, zum Beispiel weil sie zu groß ist.
-}
+share-upload-refused =
+    { $subject ->
+        [report] Das Hochladen ist fehlgeschlagen. Der Paste-Dienst hat den Bericht abgelehnt, zum Beispiel weil er zu groß ist.
+       *[output] Das Hochladen ist fehlgeschlagen. Der Paste-Dienst hat die Ausgabe abgelehnt, zum Beispiel weil sie zu groß ist.
+    }
 share-upload-bad-answer = Das Hochladen ist fehlgeschlagen. Garuda Toolbox versteht die Antwort des Paste-Dienstes nicht.
-share-upload-seal = { $subject ->
-    [report] Das Hochladen ist fehlgeschlagen. Der Bericht konnte nicht verschlüsselt werden.
-   *[output] Das Hochladen ist fehlgeschlagen. Die Ausgabe konnte nicht verschlüsselt werden.
-}
+share-upload-seal =
+    { $subject ->
+        [report] Das Hochladen ist fehlgeschlagen. Der Bericht konnte nicht verschlüsselt werden.
+       *[output] Das Hochladen ist fehlgeschlagen. Die Ausgabe konnte nicht verschlüsselt werden.
+    }
 share-upload-stopped = Das Hochladen ist wegen eines Fehlers in Garuda Toolbox fehlgeschlagen. Der Fehler sollte im Forum oder im Issue-Tracker gemeldet werden.
 share-upload-detail = { $problem } ({ $detail })
 share-upload-dismiss = Ausblenden

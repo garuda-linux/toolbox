@@ -20,7 +20,8 @@ console-output-copied = Ausgabe in die Zwischenablage kopiert.
 console-status-running = Änderungen werden übernommen…
 console-status-succeeded = Alle Änderungen übernommen
 # Steps that found nothing to do, such as a file already as wanted.
-console-status-partly = { $count ->
+console-status-partly =
+    { $count ->
         [one] Übernommen, 1 Schritt war schon erledigt
        *[other] Übernommen, { $count } Schritte waren schon erledigt
     }

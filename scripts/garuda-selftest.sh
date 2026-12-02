@@ -7,8 +7,8 @@
 # under a headless weston as a user of its own, since the app refuses root.
 #   --keep      keep the container (podman exec -it garuda-toolbox-selftest bash)
 #   --no-build  take the binary of the last build in target/garuda-selftest
-#   suite...    default `all`, `packages-arch` and `packages-aur-orders` as the
-#               arch-selftest CI job, then `services-systemd`
+#   suite...    default `all`, `packages-arch`, `packages-aur-orders` and
+#               `queue-held` as the arch-selftest CI job, then `services-systemd`
 # Shots and logs land in target/garuda-selftest/runs/<suite>/, the JUnit
 # report in target/garuda-selftest/junit.xml.
 # shellcheck source-path=SCRIPTDIR
@@ -30,7 +30,7 @@ while [ $# -gt 0 ]; do
   esac
   shift
 done
-[ ${#suites[@]} -gt 0 ] || suites=(all packages-arch packages-aur-orders services-systemd)
+[ ${#suites[@]} -gt 0 ] || suites=(all packages-arch packages-aur-orders queue-held services-systemd)
 
 out=target/garuda-selftest
 binary=$out/garuda-toolbox

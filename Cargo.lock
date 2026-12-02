@@ -5750,6 +5750,7 @@ dependencies = [
  "icu_calendar",
  "icu_datetime",
  "icu_locale_core",
+ "icu_provider",
  "image",
  "jiff",
  "kittest",

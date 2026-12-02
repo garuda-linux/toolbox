@@ -6,7 +6,7 @@ users-tab-users = Users
 users-tab-groups = Groups
 users-dismiss = Dismiss
 users-cancel = Cancel
-users-list-separator = {", "}
+users-list-separator = { ", " }
 
 users-search = Search users
 users-search-hint = Search
@@ -34,7 +34,8 @@ users-keys = Arrow keys pick an account. Return edits it, the Menu key opens its
 users-tag-you = You
 users-tag-locked = Locked
 users-tag-system = System
-users-tag-queued = { $count ->
+users-tag-queued =
+    { $count ->
         [one] 1 change queued
        *[other] { $count } changes queued
     }

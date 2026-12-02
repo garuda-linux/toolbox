@@ -48,7 +48,7 @@ fn line_breaks_make_a_block() {
 
     assert_eq!(
         render("long", &value),
-        "long =\n    first\n    {\"[\"}second\n    third"
+        "long =\n    first\n    { \"[\" }second\n    third"
     );
     round_trip(&value);
 }
@@ -123,4 +123,29 @@ fn an_insert_follows_its_anchor_or_ends_the_file() {
     ];
 
     assert_eq!(apply(file, &edits), "a = A\nb = B\nc = C\nz = Z\n");
+}
+
+#[test]
+fn a_branch_with_line_breaks_starts_on_its_own_line() {
+    let value = Value::Plain(vec![Part::Plural(Plural {
+        var: "count".to_owned(),
+        variants: vec![
+            ("one".to_owned(), vec![text("eins\nzwei")]),
+            ("other".to_owned(), vec![text("viele")]),
+        ],
+    })]);
+
+    assert_eq!(
+        render("lines", &value),
+        "lines =\n    { $count ->\n        [one]\n            eins\n            zwei\n       *[other] viele\n    }"
+    );
+    round_trip(&value);
+}
+
+#[test]
+fn a_blank_line_in_a_block_has_no_trailing_spaces() {
+    let value = Value::Plain(vec![text("first\n\nthird")]);
+
+    assert_eq!(render("gap", &value), "gap =\n    first\n\n    third");
+    round_trip(&value);
 }

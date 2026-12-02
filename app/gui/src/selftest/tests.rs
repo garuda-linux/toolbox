@@ -3,9 +3,11 @@ use std::fs;
 use std::path::Path;
 use std::time::{Duration, Instant};
 
+use egui::accesskit::Role;
 use egui::{Key, TextEdit};
 use egui_kittest::Harness;
 use tempfile::TempDir;
+use toolbox_gui_kit::widgets::NumberField;
 
 use super::{RESULT_FILE, Runner, SUITES, Step, requested, steps};
 
@@ -13,6 +15,7 @@ struct Playground {
     pressed: bool,
     typed: String,
     shortcuts: usize,
+    count: u32,
 }
 
 fn playground(steps: Vec<Step>, dir: &Path, patience: Duration) -> Harness<'static, Playground> {
@@ -20,6 +23,7 @@ fn playground(steps: Vec<Step>, dir: &Path, patience: Duration) -> Harness<'stat
         pressed: false,
         typed: String::new(),
         shortcuts: 0,
+        count: 1,
     };
 
     let harness = toolbox_gui_kit::testing::harness(400.0, 300.0).build_ui_state(
@@ -37,6 +41,12 @@ fn playground(steps: Vec<Step>, dir: &Path, patience: Duration) -> Harness<'stat
             ui.add(TextEdit::singleline(&mut state.typed))
                 .labelled_by(label.id);
             ui.label(format!("Typed: {}", state.typed));
+
+            NumberField::new(&mut state.count, 1..=99)
+                .unit("x")
+                .name("Count")
+                .show(ui);
+            ui.label(format!("Count: {}", state.count));
 
             if ui.input_mut(|input| input.consume_key(egui::Modifiers::COMMAND, Key::P)) {
                 state.shortcuts += 1;
@@ -250,4 +260,23 @@ fn the_held_queue_suite_runs_alone_and_all_leaves_it_out() {
 
     assert!(held.contains(&Step::ReleaseQueue));
     assert!(!steps("all").unwrap().contains(&Step::ReleaseQueue));
+}
+
+#[test]
+fn a_spin_button_takes_the_focus_and_what_is_typed() {
+    let dir = TempDir::new().unwrap();
+    let suite = vec![
+        Step::Click {
+            role: Some(Role::SpinButton),
+            label: "Count",
+        },
+        Step::shortcut(Key::A),
+        Step::Text("7"),
+        Step::press(Key::Enter),
+        Step::wait("Count: 7"),
+    ];
+
+    let mut harness = playground(suite, dir.path(), Duration::from_secs(5));
+
+    assert_eq!(verdict(&mut harness, dir.path()), "PASS\n");
 }

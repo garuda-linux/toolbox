@@ -62,12 +62,14 @@ packages-no-repository = no repository
 
 # The question before a removal.
 packages-remove-title = Remove { $package }?
-packages-remove-required = { $count ->
+packages-remove-required =
+    { $count ->
         [one] 1 installed package needs it. pacman removes nothing while it stays:
        *[other] { $count } installed packages need it. pacman removes nothing while they stay:
     }
 packages-remove-alone = It is removed alone: it pulled in no dependency that nothing else needs.
-packages-remove-along = { $count ->
+packages-remove-along =
+    { $count ->
         [one] It takes along 1 dependency that nothing else needs:
        *[other] It takes along { $count } dependencies that nothing else needs:
     }
@@ -83,11 +85,13 @@ packages-back-to-name = Back to { $package }
 # Shows the rest of a list of names.
 packages-more = +{ $count } more
 packages-more-name = Show { $count } more
-packages-libraries = { $count ->
+packages-libraries =
+    { $count ->
         [one] +1 library
        *[other] +{ $count } libraries
     }
-packages-libraries-name = { $count ->
+packages-libraries-name =
+    { $count ->
         [one] Show 1 library
        *[other] Show { $count } libraries
     }
@@ -151,7 +155,8 @@ packages-aur-stale = The list could not be updated, so it may be out of date.
 packages-tag-aur = AUR
 packages-aur-out-of-date = Out of date
 packages-aur-builds = Builds with Apply
-packages-aur-votes = { $count ->
+packages-aur-votes =
+    { $count ->
         [one] 1 vote
        *[other] { $count } votes
     }

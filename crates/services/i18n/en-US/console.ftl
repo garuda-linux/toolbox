@@ -21,7 +21,8 @@ console-output-copied = Copied the output to the clipboard.
 console-status-running = Applying changes…
 console-status-succeeded = All changes applied
 # Steps that found nothing to do, such as a file already as wanted.
-console-status-partly = { $count ->
+console-status-partly =
+    { $count ->
         [one] Applied, 1 step had nothing to do
        *[other] Applied, { $count } steps had nothing to do
     }

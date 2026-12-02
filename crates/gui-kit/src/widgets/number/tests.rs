@@ -76,6 +76,17 @@ fn enter_commits_the_number_held_to_its_range() {
     assert_eq!(*harness.state(), 30);
 }
 
+/// A screen reader can focus the field of a window the desktop has not
+/// focused, as the headless self-test does.
+#[test]
+fn a_number_typed_while_the_window_lacks_focus_is_committed() {
+    let mut harness = shown(5);
+    harness.input_mut().focused = false;
+    type_and_press(&mut harness, "12", Key::Enter);
+
+    assert_eq!(*harness.state(), 12);
+}
+
 #[test]
 fn letters_are_not_typed_and_escape_keeps_the_value() {
     let mut harness = shown(5);

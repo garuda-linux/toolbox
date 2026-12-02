@@ -4,7 +4,8 @@ status-dry-run = Test mode: nothing is changed.
 # $parts lists the parts by their names below, joined by commas.
 status-probes-failed = Some parts of the system could not be read: { $parts }
 # The info button after it. $reasons is one line per part with its error.
-status-probes-reasons = Why they could not be read:
+status-probes-reasons =
+    Why they could not be read:
     { $reasons }
 
 probe-packages = installed packages

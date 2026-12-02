@@ -49,3 +49,12 @@ fn an_old_pacman_line_without_a_zone_reads_as_local_time() {
 fn other_text_is_no_moment() {
     assert_eq!(pacman_moment(&in_language("en-US"), "yesterday"), None);
 }
+
+#[test]
+fn a_new_language_on_the_same_context_takes_its_own_format() {
+    let ctx = in_language("en-US");
+    assert_eq!(day(&ctx, NOON), "Nov 14, 2026");
+
+    i18n::set_language(&ctx, &"de-DE".parse().expect("a language tag"));
+    assert_eq!(day(&ctx, NOON), "14.11.2026");
+}

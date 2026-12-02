@@ -67,13 +67,15 @@ home-merges-keep = Keep Current
 home-merges-take-new = Take New
 home-merges-take-saved = Take Saved
 home-merges-change = Change { $number }
-home-merges-unchanged = { $count ->
+home-merges-unchanged =
+    { $count ->
         [one] One unchanged line
        *[other] { $count } unchanged lines
     }
 home-merges-keep-all = Keep All
 home-merges-take-all = Take All
-home-merges-taken = { $count ->
+home-merges-taken =
+    { $count ->
         [one] { $taken } of 1 change taken
        *[other] { $taken } of { $count } changes taken
     }

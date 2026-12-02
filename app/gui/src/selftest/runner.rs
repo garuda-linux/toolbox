@@ -232,7 +232,7 @@ impl Runner {
 
         // A field takes the focus, everything else the click a screen
         // reader sends, so no layer above it gets in the way.
-        let action = if role == Some(Role::TextInput) {
+        let action = if matches!(role, Some(Role::TextInput | Role::SpinButton)) {
             Action::Focus
         } else {
             Action::Click

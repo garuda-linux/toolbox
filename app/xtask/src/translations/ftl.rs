@@ -4,10 +4,16 @@
 #[cfg(test)]
 mod tests;
 
+use fluent_syntax::ast::{
+    Entry, Expression, Identifier, InlineExpression, Message, Pattern, PatternElement, Resource,
+    Variant, VariantKey,
+};
+use fluent_syntax::serializer::serialize;
+
 use crate::catalog_ftl::UNTRANSLATED;
 use crate::translations::model::{Choice, Part, Plural, Value};
 
-const INDENT: &str = "    ";
+type Element = PatternElement<String>;
 
 #[derive(Debug)]
 pub enum Edit {
@@ -30,104 +36,112 @@ struct Span {
     mark: Option<usize>,
 }
 
-/// `id` with `value`, without a final line break.
+/// `id` with `value` as fluent-syntax's serializer lays it out, without
+/// a final line break.
 pub fn render(id: &str, value: &Value) -> String {
-    match value {
-        Value::Plain(parts) if parts.iter().all(|part| !is_block(part)) => {
-            format!("{id} = {}", inline(parts, true, true))
-        }
-        Value::Plain(parts) => format!("{id} =\n{INDENT}{}", inline(parts, true, true)),
+    let elements = match value {
+        Value::Plain(parts) => pattern(parts),
         Value::Choice(Choice {
             var,
             default,
             variants,
-        }) => format!(
-            "{id} =\n{INDENT}{}",
-            select(var, variants, |key| key == default)
-        ),
-    }
+        }) => vec![select(var, variants, |key| key == default)],
+    };
+
+    let message = Message {
+        id: Identifier {
+            name: id.to_owned(),
+        },
+        value: Some(Pattern { elements }),
+        attributes: Vec::new(),
+        comment: None,
+    };
+
+    let serialized = serialize(&Resource {
+        body: vec![Entry::Message(message)],
+    });
+
+    // The serializer indents a blank line of a block too.
+    serialized
+        .lines()
+        .map(str::trim_end)
+        .collect::<Vec<_>>()
+        .join("\n")
 }
 
-fn is_block(part: &Part) -> bool {
-    match part {
-        Part::Text(text) => text.contains('\n'),
-        Part::Var(_) => false,
-        Part::Plural(_) => true,
-    }
+/// The message `id` with the plain text `text`.
+pub fn plain_message(id: &str, text: &str) -> String {
+    render(id, &Value::Plain(vec![Part::Text(text.to_owned())]))
 }
 
-/// `first` and `last`: whether these parts start and end the pattern,
-/// where Fluent drops spaces.
-fn inline(parts: &[Part], first: bool, last: bool) -> String {
-    let mut out = String::new();
+fn pattern(parts: &[Part]) -> Vec<Element> {
+    let mut elements = Vec::new();
 
     for (at, part) in parts.iter().enumerate() {
         match part {
             Part::Text(text) => {
-                let starts = first && at == 0;
-                let ends = last && at + 1 == parts.len();
-                out.push_str(&text_value(text, starts, ends));
+                text_elements(text, at == 0, at + 1 == parts.len(), &mut elements);
             }
-            Part::Var(name) => {
-                out.push_str("{ $");
-                out.push_str(name);
-                out.push_str(" }");
-            }
+            Part::Var(name) => elements.push(placeable(Expression::Inline(variable(name)))),
             Part::Plural(Plural { var, variants }) => {
-                out.push_str(&select(var, variants, |key| key == "other"));
+                elements.push(select(var, variants, |key| key == "other"));
             }
         }
     }
 
-    out
+    elements
 }
 
-fn select(var: &str, variants: &[(String, Vec<Part>)], default: impl Fn(&str) -> bool) -> String {
-    let mut out = format!("{{ ${var} ->");
-    let continued = format!("\n{INDENT}{INDENT}{INDENT}");
+fn select(var: &str, variants: &[(String, Vec<Part>)], default: impl Fn(&str) -> bool) -> Element {
+    let variants = variants
+        .iter()
+        .map(|(key, branch)| Variant {
+            key: VariantKey::Identifier { name: key.clone() },
+            value: Pattern {
+                elements: pattern(branch),
+            },
+            default: default(key),
+        })
+        .collect();
 
-    for (key, branch) in variants {
-        let mark = if default(key) { "       *" } else { "        " };
-        let value = inline(branch, true, true).replace('\n', &continued);
+    placeable(Expression::Select {
+        selector: variable(var),
+        variants,
+    })
+}
 
-        out.push('\n');
-        out.push_str(mark);
-        out.push('[');
-        out.push_str(key);
-        out.push_str("] ");
-        out.push_str(&value);
+const fn placeable(expression: Expression<String>) -> Element {
+    PatternElement::Placeable { expression }
+}
+
+fn variable(name: &str) -> InlineExpression<String> {
+    InlineExpression::VariableReference {
+        id: Identifier {
+            name: name.to_owned(),
+        },
     }
-
-    out.push('\n');
-    out.push_str(INDENT);
-    out.push('}');
-    out
 }
 
-/// A whole message value of plain text, escaped as [`text_value`] does.
-pub fn plain_value(text: &str) -> String {
-    text_value(text, true, true)
-}
-
-/// Text as a Fluent value: braces, a line's leading `[`, `*` or `.`, and
-/// spaces Fluent would drop become string literals.
-fn text_value(text: &str, starts: bool, ends: bool) -> String {
+/// Text as pattern elements: braces, a line's leading `[`, `*` or `.`,
+/// and spaces Fluent would drop become string literals. `starts` and
+/// `ends`: whether the text starts and ends the pattern, where Fluent
+/// drops spaces.
+fn text_elements(text: &str, starts: bool, ends: bool, out: &mut Vec<Element>) {
     let lines: Vec<&str> = text.split('\n').collect();
     let count = lines.len();
 
-    lines
-        .iter()
-        .enumerate()
-        .map(|(number, line)| {
-            let line_starts = number > 0 || starts;
-            let line_ends = number + 1 == count && ends;
-            escape_line(line, line_starts, line_ends)
-        })
-        .collect::<Vec<_>>()
-        .join(&format!("\n{INDENT}"))
+    for (number, line) in lines.iter().enumerate() {
+        let line_starts = number > 0 || starts;
+        let line_ends = number + 1 == count && ends;
+        escape_line(line, line_starts, line_ends, out);
+
+        if number + 1 < count {
+            push_text(out, "\n");
+        }
+    }
 }
 
-fn escape_line(line: &str, starts: bool, ends: bool) -> String {
+fn escape_line(line: &str, starts: bool, ends: bool, out: &mut Vec<Element>) {
     let body = line.trim_start_matches(' ');
     let lead = line.strip_suffix(body).unwrap_or_default();
     let core = if ends {
@@ -138,34 +152,48 @@ fn escape_line(line: &str, starts: bool, ends: bool) -> String {
 
     let tail = body.strip_prefix(core).unwrap_or_default();
 
-    let mut out = String::new();
     if !lead.is_empty() {
-        out.push_str(&if starts {
-            literal(lead)
+        if starts {
+            out.push(literal(lead));
         } else {
-            lead.to_owned()
-        });
+            push_text(out, lead);
+        }
     }
 
     for (at, character) in core.chars().enumerate() {
         let leading = at == 0 && starts && lead.is_empty() && matches!(character, '[' | '*' | '.');
         if leading || matches!(character, '{' | '}') {
-            out.push_str(&literal(&character.to_string()));
+            out.push(literal(&character.to_string()));
         } else {
-            out.push(character);
+            push_text(out, character.encode_utf8(&mut [0; 4]));
         }
     }
 
     if !tail.is_empty() {
-        out.push_str(&literal(tail));
+        out.push(literal(tail));
     }
-
-    out
 }
 
-fn literal(text: &str) -> String {
-    let escaped = text.replace('\\', "\\\\").replace('"', "\\\"");
-    format!("{{\"{escaped}\"}}")
+/// Joins `text` to the text before it on its line. The serializer indents
+/// only what follows a line break it wrote, so a text element never runs
+/// past one.
+fn push_text(out: &mut Vec<Element>, text: &str) {
+    if let Some(PatternElement::TextElement { value }) = out.last_mut()
+        && !value.ends_with('\n')
+    {
+        value.push_str(text);
+    } else {
+        out.push(PatternElement::TextElement {
+            value: text.to_owned(),
+        });
+    }
+}
+
+fn literal(text: &str) -> Element {
+    let value = text.replace('\\', "\\\\").replace('"', "\\\"");
+    placeable(Expression::Inline(InlineExpression::StringLiteral {
+        value,
+    }))
 }
 
 fn message_id(line: &str) -> Option<&str> {
@@ -221,6 +249,15 @@ pub fn marked(file: &str) -> Vec<String> {
         .filter(|span| span.mark.is_some())
         .map(|span| span.id)
         .collect()
+}
+
+/// The lines of the message `id` as they stand in `file`, without its mark
+/// and final line break.
+pub fn message_lines(file: &str, id: &str) -> Option<String> {
+    let lines: Vec<&str> = file.lines().collect();
+    let span = spans(&lines).into_iter().find(|span| span.id == id)?;
+
+    Some(lines.get(span.start..span.end)?.join("\n"))
 }
 
 /// The messages not marked untranslated, each with its value as it
