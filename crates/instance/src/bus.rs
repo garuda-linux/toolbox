@@ -11,6 +11,7 @@ pub mod queue;
 mod tests;
 
 use std::collections::HashMap;
+use std::fmt;
 use std::fmt::Display;
 use std::sync::Arc;
 use std::time::Duration;
@@ -23,7 +24,6 @@ use crate::activation::{Activation, Call};
 const BUS_NAME: &str = "org.garudalinux.toolbox";
 /// The specification's path for the name: dots become slashes.
 const OBJECT_PATH: &str = "/org/garudalinux/toolbox";
-const INTERFACE: &str = "org.freedesktop.Application";
 
 /// Each of the claim and the hand-over gets this long. Both run before
 /// the window exists, so a hang looks like a click that does nothing.
@@ -35,6 +35,7 @@ pub trait Arrivals: Send + Sync + 'static {
     fn arrive(&self, activation: Activation);
 }
 
+#[derive(Debug)]
 pub enum Start<H> {
     /// This is the first start. Later ones reach [`Arrivals`] while `H`
     /// lives.
@@ -64,6 +65,13 @@ pub struct SessionBus {
     desk: Option<Arc<dyn queue::Desk>>,
 }
 
+impl fmt::Debug for SessionBus {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("SessionBus").finish_non_exhaustive()
+    }
+}
+
+#[derive(Debug)]
 pub struct Held {
     _connection: zbus::Connection,
 }
@@ -121,7 +129,7 @@ impl Application {
         };
 
         let activation = Activation::from_action(action_name, &texts)
-            .map_err(|refusal| zbus::fdo::Error::InvalidArgs(refusal.as_str().to_owned()))?
+            .map_err(|refusal| zbus::fdo::Error::InvalidArgs(refusal.to_string()))?
             .with_platform_data(strings(&platform_data));
 
         self.arrivals.arrive(activation);
@@ -180,6 +188,7 @@ impl Bus for SessionBus {
 
     async fn hand_over(&self, activation: &Activation) -> zbus::Result<()> {
         let connection = zbus::Connection::session().await?;
+        let application = ApplicationClientProxy::new(&connection, BUS_NAME, OBJECT_PATH).await?;
         let platform_data: HashMap<&str, Variant<'_>> = activation
             .platform_data()
             .into_iter()
@@ -187,35 +196,27 @@ impl Bus for SessionBus {
             .collect();
 
         match activation.call() {
-            Call::Activate => {
-                connection
-                    .call_method(
-                        Some(BUS_NAME),
-                        OBJECT_PATH,
-                        Some(INTERFACE),
-                        "Activate",
-                        &(platform_data,),
-                    )
-                    .await?;
-            }
+            Call::Activate => application.activate(platform_data).await,
             Call::ActivateAction { name, parameters } => {
-                let parameters: Vec<Variant<'_>> =
-                    parameters.into_iter().map(Variant::from).collect();
+                let parameters = parameters.into_iter().map(Variant::from).collect();
 
-                connection
-                    .call_method(
-                        Some(BUS_NAME),
-                        OBJECT_PATH,
-                        Some(INTERFACE),
-                        "ActivateAction",
-                        &(name, parameters, platform_data),
-                    )
-                    .await?;
+                application
+                    .activate_action(name, parameters, platform_data)
+                    .await
             }
         }
-
-        Ok(())
     }
+}
+
+#[zbus::proxy(interface = "org.freedesktop.Application")]
+trait ApplicationClient {
+    fn activate(&self, platform_data: HashMap<&str, Variant<'_>>) -> zbus::Result<()>;
+    fn activate_action(
+        &self,
+        action_name: &str,
+        parameter: Vec<Variant<'_>>,
+        platform_data: HashMap<&str, Variant<'_>>,
+    ) -> zbus::Result<()>;
 }
 
 pub async fn settle<B>(bus: &B, activation: &Activation, limit: Duration) -> Start<B::Held>
@@ -255,11 +256,7 @@ where
 }
 
 fn text(value: &OwnedVariant) -> Option<&str> {
-    if let Variant::Str(text) = &**value {
-        Some(text.as_str())
-    } else {
-        None
-    }
+    <&str>::try_from(&**value).ok()
 }
 
 fn strings(data: &HashMap<String, OwnedVariant>) -> impl Iterator<Item = (&str, Option<&str>)> {

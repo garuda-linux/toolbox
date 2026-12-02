@@ -10,13 +10,12 @@ use toolbox_gui_kit::widgets::{
 };
 use toolbox_plan::PackageName;
 
-use super::list::{Line, line_row};
+use super::list::{Line, control_row};
 use crate::command::LocaleCommand;
 use crate::i18n;
 use crate::i18n::Arg;
 use crate::pages::PageContext;
 use crate::pages::rows::Look;
-use crate::pages::toggles::control::{self, Setting};
 
 /// One pack as the list shows it, its texts made once.
 #[derive(Debug)]
@@ -137,22 +136,10 @@ fn row(ui: &mut Ui, context: &PageContext<'_>, item: &PackItem, state: &RowState
         Control::Install
     };
 
-    let shown = control::Shown {
-        control,
-        on: item.on,
-        title: &item.title,
-        enabled: true,
-        unknown: false,
-        setting: Setting::Button,
-    };
-
-    let width = control::button_width(ui);
-    if line_row(ui, state.row, &line, width, |ui| {
-        control::show(ui, shown, state)
-    }) {
-        context.commands.send(LocaleCommand::TogglePack {
+    control_row(ui, context, (state, &line), (control, item.on), || {
+        LocaleCommand::TogglePack {
             package: item.package.clone(),
             on: toolbox_core::Toggle::from_on(!item.on),
-        });
-    }
+        }
+    });
 }

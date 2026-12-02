@@ -24,6 +24,7 @@ const MAX_ANSWER_BYTES: u64 = 64 << 10;
 const REQUESTED_WITH: HeaderName = HeaderName::from_static("x-requested-with");
 
 /// Blocks while a request runs, so call it off the GUI thread.
+#[derive(Debug)]
 pub struct PrivateBinTransport {
     https: toolbox_https::Https,
 }

@@ -8,9 +8,9 @@ mod tests;
 
 use std::collections::HashSet;
 use std::ffi::OsStr;
-use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::{fmt, fs};
 
 use parking_lot::Mutex;
 
@@ -35,6 +35,14 @@ pub struct Indexed<L> {
     inner: L,
     names: Mutex<Option<Arc<IconNames>>>,
     read: Box<dyn Fn() -> IconNames + Send + Sync>,
+}
+
+impl<L> fmt::Debug for Indexed<L> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Indexed")
+            .field("names", &self.names)
+            .finish_non_exhaustive()
+    }
 }
 
 impl IconNames {

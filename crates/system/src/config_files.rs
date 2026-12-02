@@ -70,6 +70,7 @@ pub trait ConfigFileSource: Send + Sync {
     fn home_file(&self, path: &HomePath) -> Option<PathBuf>;
 }
 
+#[derive(Debug)]
 pub struct SystemConfigFiles<H> {
     root: PathBuf,
     home: Option<PathBuf>,

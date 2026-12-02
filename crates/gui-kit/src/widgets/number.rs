@@ -3,13 +3,15 @@
 
 mod digits;
 
+use std::fmt;
 use std::ops::RangeInclusive;
 
 use egui::accesskit::Role;
-use egui::{Align2, AsIdSalt, EventFilter, Key, Modifiers, Response, TextEdit, Ui};
+use egui::{Align2, AsIdSalt, EventFilter, Id, IdSalt, Key, Modifiers, Response, TextEdit, Ui};
 
 pub use self::digits::Digits;
 use super::field::{Parts, field, inset_field_with_unit, text_field_with_unit};
+use super::spin::Step;
 
 #[derive(Clone, Copy)]
 enum Look<'a> {
@@ -18,114 +20,209 @@ enum Look<'a> {
     Inset(&'a str),
 }
 
-/// A field for `value`, `width` wide, named `name`. `salt` tells it apart
-/// from the other fields of its ui, which may share the name.
+/// A field for a `u32`, held to its range, as
+/// `NumberField::new(value, range).width(..).unit(..).show(ui)`.
 ///
 /// Only digits can be typed. The number counts once Enter or leaving the
-/// field commits it, held to `range`. Escape keeps the value it had. Up
+/// field commits it, held to the range. Escape keeps the value it had. Up
 /// and Down step it at once.
-pub fn number_field(
-    ui: &mut Ui,
-    value: &mut u32,
+#[must_use = "a number field does nothing until it is shown"]
+pub struct NumberField<'a> {
+    value: &'a mut u32,
     range: RangeInclusive<u32>,
-    width: f32,
-    (salt, name): (impl AsIdSalt, &str),
-) -> Response {
-    number(ui, (value, range), width, (salt, name), Look::Plain)
+    width: Option<f32>,
+    look: Look<'a>,
+    name: &'a str,
+    salt: Option<IdSalt>,
 }
 
-/// A [`number_field`] with `unit`, such as "s", after the number inside
-/// the field. The name says the unit for screen readers, which do not hear
-/// the painted one.
-pub fn number_field_with_unit(
-    ui: &mut Ui,
-    value: &mut u32,
-    range: RangeInclusive<u32>,
-    width: f32,
-    (salt, name, unit): (impl AsIdSalt, &str, &str),
-) -> Response {
-    number(ui, (value, range), width, (salt, name), Look::Unit(unit))
+impl fmt::Debug for NumberField<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("NumberField")
+            .field("value", &self.value)
+            .field("range", &self.range)
+            .field("width", &self.width)
+            .field("name", &self.name)
+            .field("salt", &self.salt)
+            .finish_non_exhaustive()
+    }
 }
 
-/// A number field with `unit`, such as "s", after the number inside the
-/// field, without its own fill, for a control that paints the pill around
-/// it. The name says the unit for screen readers, which do not hear the
-/// painted one.
-pub(super) fn inset_number_with_unit(
-    ui: &mut Ui,
-    value: &mut u32,
-    range: RangeInclusive<u32>,
-    width: f32,
-    (salt, name, unit): (impl AsIdSalt, &str, &str),
-) -> Response {
-    number(ui, (value, range), width, (salt, name), Look::Inset(unit))
+/// What [`NumberField::show`] drew, and what the user set in it this frame.
+#[derive(Debug)]
+pub struct NumberResponse {
+    pub response: Response,
+    pub commit: Option<NumberCommit>,
 }
 
-fn number(
-    ui: &mut Ui,
-    (value, range): (&mut u32, RangeInclusive<u32>),
-    width: f32,
-    (salt, name): (impl AsIdSalt, &str),
-    look: Look<'_>,
-) -> Response {
-    let id = ui.scope_id().with(("number_field", salt));
-    let typing = ui.data(|data| data.get_temp::<String>(id));
-    let mut digits = Digits(typing.unwrap_or_else(|| value.to_string()));
+/// A number the user set: typed and committed, or stepped.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NumberCommit {
+    /// The field was emptied and left, so the value stays.
+    Cleared,
+    /// `asked` was typed or stepped to, `kept` is it held to the range.
+    Set { asked: u32, kept: u32 },
+}
 
-    // Taken before the text sees them, which would move the caret to an
-    // end instead.
-    if ui.memory(|memory| memory.has_focus(id))
-        && let Some(up) = step_key(ui)
-    {
-        let from = committed(&digits.0, &range).unwrap_or(*value);
-        *value = stepped(from, up, &range);
-        digits.0 = value.to_string();
+impl<'a> NumberField<'a> {
+    pub const fn new(value: &'a mut u32, range: RangeInclusive<u32>) -> Self {
+        Self {
+            value,
+            range,
+            width: None,
+            look: Look::Plain,
+            name: "",
+            salt: None,
+        }
     }
 
-    let edit = TextEdit::singleline(&mut digits)
-        .id(id)
-        .desired_width(width)
-        .align(Align2::RIGHT_CENTER);
+    pub const fn width(mut self, width: f32) -> Self {
+        self.width = Some(width);
+        self
+    }
 
-    let response = match look {
-        Look::Plain => field(ui, edit, Parts::default()).0,
-        Look::Unit(unit) => text_field_with_unit(ui, edit, unit),
-        Look::Inset(unit) => inset_field_with_unit(ui, edit, unit),
-    };
+    /// `unit`, such as "s", after the number inside the field. The name
+    /// should say it for screen readers, which do not hear the painted one.
+    pub const fn unit(mut self, unit: &'a str) -> Self {
+        self.look = Look::Unit(unit);
+        self
+    }
 
-    describe(ui, &response, name, (*value, &range));
+    /// The field with `unit` and without its own fill, for a control that
+    /// paints the pill around it.
+    pub(super) const fn inset_unit(mut self, unit: &'a str) -> Self {
+        self.look = Look::Inset(unit);
+        self
+    }
 
-    if response.has_focus() {
-        // Up and Down stay with the field rather than move the focus.
-        let filter = EventFilter {
-            horizontal_arrows: true,
-            vertical_arrows: true,
-            ..EventFilter::default()
+    /// What screen readers call the field. It also tells the field apart
+    /// from the others of its ui unless [`Self::id_salt`] does.
+    pub const fn name(mut self, name: &'a str) -> Self {
+        self.name = name;
+        self
+    }
+
+    /// Tells the field apart from the other fields of its ui, which may
+    /// share the name.
+    pub fn id_salt(mut self, salt: impl AsIdSalt) -> Self {
+        self.salt = Some(IdSalt::new(salt));
+        self
+    }
+
+    pub fn show(self, ui: &mut Ui) -> NumberResponse {
+        let Self {
+            value,
+            range,
+            width,
+            look,
+            name,
+            salt,
+        } = self;
+
+        let salt = salt.unwrap_or_else(|| IdSalt::new(name));
+        let id = ui.scope_id().with(("number_field", salt));
+        let typing = ui.data(|data| data.get_temp::<String>(id));
+        let mut digits = Digits(typing.unwrap_or_else(|| value.to_string()));
+        let stepped_to = step(ui, id, &mut digits, value, &range);
+
+        let edit = TextEdit::singleline(&mut digits)
+            .id(id)
+            .align(Align2::RIGHT_CENTER);
+
+        let edit = match width {
+            Some(width) => edit.desired_width(width),
+            None => edit,
         };
 
-        ui.memory_mut(|memory| memory.set_focus_lock_filter(id, filter));
-        ui.data_mut(|data| data.insert_temp(id, digits.0));
-        return response;
-    }
+        let response = match look {
+            Look::Plain => field(ui, edit, Parts::default()).0,
+            Look::Unit(unit) => text_field_with_unit(ui, edit, unit),
+            Look::Inset(unit) => inset_field_with_unit(ui, edit, unit),
+        };
 
-    ui.data_mut(|data| data.remove_temp::<String>(id));
+        describe(ui, &response, name, (*value, &range));
+
+        if response.has_focus() {
+            // Up and Down stay with the field rather than move the focus.
+            let filter = EventFilter {
+                horizontal_arrows: true,
+                vertical_arrows: true,
+                ..EventFilter::default()
+            };
+
+            ui.memory_mut(|memory| memory.set_focus_lock_filter(id, filter));
+            ui.data_mut(|data| data.insert_temp(id, digits.0));
+            return NumberResponse {
+                response,
+                commit: stepped_to,
+            };
+        }
+
+        ui.data_mut(|data| data.remove_temp::<String>(id));
+        if response.lost_focus() {
+            let commit = left(ui, &digits.0, value, &range).or(stepped_to);
+            return NumberResponse { response, commit };
+        }
+
+        NumberResponse {
+            response,
+            commit: stepped_to,
+        }
+    }
+}
+
+/// What leaving the field with `typed` in it sets. Escape keeps the value,
+/// and so does text the user never changed.
+fn left(
+    ui: &Ui,
+    typed: &str,
+    value: &mut u32,
+    range: &RangeInclusive<u32>,
+) -> Option<NumberCommit> {
     let kept = ui.input(|input| input.key_pressed(Key::Escape));
-    if response.lost_focus()
-        && !kept
-        && let Some(number) = committed(&digits.0, &range)
-    {
-        *value = number;
+    if kept || typed == value.to_string() {
+        return None;
     }
 
-    response
+    Some(
+        committed(typed, range).map_or(NumberCommit::Cleared, |number| {
+            *value = number;
+            NumberCommit::Set {
+                asked: asked(typed),
+                kept: number,
+            }
+        }),
+    )
+}
+
+/// Up or Down while the field has the focus, taken before the text sees
+/// them, which would move the caret to an end instead.
+fn step(
+    ui: &Ui,
+    id: Id,
+    digits: &mut Digits,
+    value: &mut u32,
+    range: &RangeInclusive<u32>,
+) -> Option<NumberCommit> {
+    if !ui.memory(|memory| memory.has_focus(id)) {
+        return None;
+    }
+
+    let step = step_key(ui)?;
+    let from = committed(&digits.0, range).unwrap_or(*value);
+    *value = stepped(from, step, range);
+    digits.0 = value.to_string();
+    Some(NumberCommit::Set {
+        asked: *value,
+        kept: *value,
+    })
 }
 
 fn describe(ui: &Ui, response: &Response, name: &str, (value, range): (u32, &RangeInclusive<u32>)) {
-    let label = name.to_owned();
     let (low, high) = (f64::from(*range.start()), f64::from(*range.end()));
     ui.ctx().accesskit_node_builder(response.id, |node| {
         node.set_role(Role::SpinButton);
-        node.set_label(label);
+        node.set_label(name);
         node.set_numeric_value(f64::from(value));
         node.set_min_numeric_value(low);
         node.set_max_numeric_value(high);
@@ -133,25 +230,24 @@ fn describe(ui: &Ui, response: &Response, name: &str, (value, range): (u32, &Ran
     });
 }
 
-/// `Some(true)` for Up, `Some(false)` for Down, taken from the input.
-fn step_key(ui: &Ui) -> Option<bool> {
+/// The step Up or Down asks for, taken from the input.
+fn step_key(ui: &Ui) -> Option<Step> {
     ui.input_mut(|input| {
         if input.consume_key(Modifiers::NONE, Key::ArrowUp) {
-            Some(true)
+            Some(Step::More)
         } else if input.consume_key(Modifiers::NONE, Key::ArrowDown) {
-            Some(false)
+            Some(Step::Less)
         } else {
             None
         }
     })
 }
 
-/// One step up or down from `from`, held to `range`.
-fn stepped(from: u32, up: bool, range: &RangeInclusive<u32>) -> u32 {
-    let next = if up {
-        from.saturating_add(1)
-    } else {
-        from.saturating_sub(1)
+/// One step from `from`, held to `range`.
+fn stepped(from: u32, step: Step, range: &RangeInclusive<u32>) -> u32 {
+    let next = match step {
+        Step::More => from.saturating_add(1),
+        Step::Less => from.saturating_sub(1),
     };
 
     next.clamp(*range.start(), *range.end())
@@ -164,9 +260,12 @@ fn committed(typed: &str, range: &RangeInclusive<u32>) -> Option<u32> {
         return None;
     }
 
-    // Digits past what a u32 holds are more than any range allows.
-    let number = typed.parse::<u32>().unwrap_or(u32::MAX);
-    Some(number.clamp(*range.start(), *range.end()))
+    Some(asked(typed).clamp(*range.start(), *range.end()))
+}
+
+/// Digits past what a u32 holds are more than any range allows.
+fn asked(typed: &str) -> u32 {
+    typed.parse::<u32>().unwrap_or(u32::MAX)
 }
 
 #[cfg(test)]

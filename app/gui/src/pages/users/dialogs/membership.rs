@@ -91,7 +91,7 @@ fn tick(ui: &mut Ui, choice: &GroupChoice, chosen: &mut BTreeSet<GroupName>) {
     let group = choice.group.as_str();
     let members = choice.members;
     let label = choice.gid.map_or_else(
-        || i18n::text_with(&ctx, "users-choice-new", &[("group", Arg::from(group))]).into_owned(),
+        || i18n::text_with(&ctx, "users-choice-new", &[("group", Arg::from(group))]),
         |gid| {
             let id = if choice.primary {
                 "users-choice-primary"
@@ -105,7 +105,7 @@ fn tick(ui: &mut Ui, choice: &GroupChoice, chosen: &mut BTreeSet<GroupName>) {
                 ("members", Arg::from(members)),
             ];
 
-            i18n::text_with(&ctx, id, &words).into_owned()
+            i18n::text_with(&ctx, id, &words)
         },
     );
 

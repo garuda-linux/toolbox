@@ -9,6 +9,7 @@ use super::{line, rich};
 use crate::fonts::{BODY, SMALL, Weight};
 use crate::icons::{self, Icon};
 use crate::tokens;
+use crate::ui_ext::UiExt as _;
 
 /// Entries and headings start their icon and text this far in, and a
 /// sidebar's own lines line up with them.
@@ -40,6 +41,14 @@ pub struct NavLook {
     pub expanded: bool,
     /// One of the sidebar's row heights in the tokens.
     pub height: f32,
+}
+
+/// How a sidebar packs its groups: the normal one, or the compact one of a
+/// short window, whose labels stand only as tall as their text.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NavDensity {
+    Normal,
+    Compact,
 }
 
 /// The fade of a scrolled list's entries toward an edge with more beyond.
@@ -111,16 +120,8 @@ impl EdgeFade {
 
     pub fn show<R>(&self, ui: &mut Ui, height: f32, entry: impl FnOnce(&mut Ui) -> R) -> R {
         let top = ui.cursor().top();
-        faded(ui, self.opacity(top, top + height), entry)
+        ui.faded(self.opacity(top, top + height), entry)
     }
-}
-
-fn faded<R>(ui: &mut Ui, opacity: f32, entry: impl FnOnce(&mut Ui) -> R) -> R {
-    ui.scope(|ui| {
-        ui.multiply_opacity(opacity);
-        entry(ui)
-    })
-    .inner
 }
 
 pub fn nav_row(ui: &mut Ui, icon: Icon, label: &str, selected: bool, look: NavLook) -> Response {
@@ -158,7 +159,7 @@ pub fn nav_row(ui: &mut Ui, icon: Icon, label: &str, selected: bool, look: NavLo
         };
 
         let theme = icons::theme_in_use(ui.ctx());
-        let image = icon.image(theme.as_deref(), ink);
+        let image = icon.image(ui.ctx(), theme.as_deref(), ink);
         let glyph = vec2(ICON, ICON);
         let icon_left = if expanded {
             rect.left() + NAV_INSET
@@ -194,9 +195,9 @@ pub fn highlight_rect(row: egui::Rect) -> egui::Rect {
     )
 }
 
-/// The label above a group of entries. `compact` is the packed
-/// sidebar of a short window.
-pub fn group_label(ui: &mut Ui, text: &str, compact: bool) {
+/// The label above a group of entries, packed in a short window.
+pub fn group_label(ui: &mut Ui, text: &str, density: NavDensity) {
+    let compact = density == NavDensity::Compact;
     let tokens = tokens::current(ui.ctx());
     if !compact {
         ui.add_space(LABEL_ROOM);
@@ -228,15 +229,14 @@ pub fn group_label(ui: &mut Ui, text: &str, compact: bool) {
 /// How tall [`group_label`] stands, its room above included, measured
 /// without drawing it, so the sidebar can tell beforehand whether its
 /// entries fit.
-pub fn group_label_height(ui: &Ui, compact: bool) -> f32 {
+pub fn group_label_height(ui: &Ui, density: NavDensity) -> f32 {
     let text = line(ui, "A", Weight::SemiBold, LABEL_SCALE, Color32::PLACEHOLDER)
         .size()
         .y;
 
-    if compact {
-        text
-    } else {
-        LABEL_ROOM + text.max(ui.spacing().interact_size.y)
+    match density {
+        NavDensity::Compact => text,
+        NavDensity::Normal => LABEL_ROOM + text.max(ui.spacing().interact_size.y),
     }
 }
 

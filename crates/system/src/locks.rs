@@ -6,6 +6,7 @@
 mod tests;
 
 use std::collections::BTreeMap;
+use std::fmt;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -40,6 +41,12 @@ pub enum LockProblem {
 }
 
 pub struct HelperLocks(pub Arc<dyn HelperReads>);
+
+impl fmt::Debug for HelperLocks {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_tuple("HelperLocks").finish_non_exhaustive()
+    }
+}
 
 impl LockSource for HelperLocks {
     fn locks(&self) -> Result<BTreeMap<UserName, bool>, LockProblem> {

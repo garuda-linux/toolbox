@@ -7,18 +7,19 @@ mod tests;
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use toolbox_core::features::toggles::{self, Refusal};
+use toolbox_core::features::toggles::{self, Refusal, Subject};
 use toolbox_core::features::tweaks::{self, Tweak};
 use toolbox_core::{ChangeSet, Snapshot, Toggle};
+use toolbox_plan::EntryId;
 use toolbox_system::Host;
 
 use crate::catalogs::{CatalogId, Catalogs};
 use crate::command::{AppCommand, DiscoverCommand, TweakCommand};
 use crate::page::PageId;
-use crate::page_service::Handled;
+use crate::page_service::{Handled, PageService};
 use crate::refused::{Refused, queue, queue_or_keep};
 
-pub type ToggleRefusal = Refused<Refusal>;
+pub type ToggleRefusal = Refused<Refusal, Subject>;
 
 #[derive(Debug, Default)]
 pub struct TogglePages {
@@ -54,8 +55,31 @@ impl TogglePages {
         }
     }
 
+    fn discover(
+        &mut self,
+        command: &DiscoverCommand,
+        changes: &ChangeSet,
+        snapshot: &Snapshot,
+    ) -> Handled {
+        match command {
+            DiscoverCommand::Toggle { app, wish } => {
+                let Some(id) = catalog_entry(app) else {
+                    return Handled::taken();
+                };
+
+                let apps = &self.catalogs.apps.apps;
+                queue_or_keep(&mut self.apps, changes, |changes| {
+                    apps.toggle(&id, *wish, snapshot, changes)
+                })
+            }
+            DiscoverCommand::Reveal(_) => Handled::default(),
+        }
+    }
+}
+
+impl PageService for TogglePages {
     /// Whether `page` is a toggle page or Discover, whose refusal goes.
-    pub fn dismiss_refusal(&mut self, page: PageId) -> bool {
+    fn dismiss_refusal(&mut self, page: PageId) -> bool {
         if page == PageId::Discover {
             self.apps = None;
             return true;
@@ -69,7 +93,7 @@ impl TogglePages {
         catalog.is_some()
     }
 
-    pub fn handle(
+    fn handle(
         &mut self,
         command: &AppCommand,
         changes: &ChangeSet,
@@ -96,30 +120,17 @@ impl TogglePages {
             return Handled::taken();
         };
 
+        let Some(id) = catalog_entry(entry) else {
+            return Handled::taken();
+        };
+
         let mut refusal = self.refusals.remove(catalog);
         let handled = queue_or_keep(&mut refusal, changes, |changes| {
-            toggles::toggle(toggle_catalog, entry, *wish, snapshot, changes)
+            toggles::toggle(toggle_catalog, &id, *wish, snapshot, changes)
         });
 
         self.set_refusal(*catalog, refusal);
         handled
-    }
-
-    fn discover(
-        &mut self,
-        command: &DiscoverCommand,
-        changes: &ChangeSet,
-        snapshot: &Snapshot,
-    ) -> Handled {
-        match command {
-            DiscoverCommand::Toggle { app, wish } => {
-                let apps = &self.catalogs.apps.apps;
-                queue_or_keep(&mut self.apps, changes, |changes| {
-                    apps.toggle(app, *wish, snapshot, changes)
-                })
-            }
-            DiscoverCommand::Reveal(_) => Handled::default(),
-        }
     }
 }
 
@@ -142,4 +153,12 @@ fn tweak(command: &TweakCommand, changes: &ChangeSet, snapshot: &Snapshot) -> Ha
     };
 
     queue(changes, |changes| tweaks::queue(changes, tweak, snapshot))
+}
+
+/// The pages send the ids their catalog holds, so an id that is no entry
+/// id is a page's mistake. The click is dropped with a line in the log.
+fn catalog_entry(id: &str) -> Option<EntryId> {
+    EntryId::new(id)
+        .inspect_err(|error| tracing::warn!("a click named no catalog entry: {error}"))
+        .ok()
 }

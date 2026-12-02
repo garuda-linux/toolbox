@@ -14,12 +14,14 @@ use std::sync::Arc;
 use tokio::runtime::Handle;
 use toolbox_core::features::bootrepair::page::{Booted, Facts, Offer, Progress};
 use toolbox_core::features::bootrepair::{Refusal, RepairFacts};
+use toolbox_core::{ChangeSet, Snapshot};
 use toolbox_plan::Toggle;
-use toolbox_system::{Failure, ProbeError, RepairSource};
+use toolbox_system::{Failure, Host, ProbeError, RepairSource};
 
 use crate::command::{AppCommand, BootRepairCommand};
 use crate::lane::Asked;
-use crate::page_service::Handled;
+use crate::page::PageId;
+use crate::page_service::{self, Handled, PageService, answers, dismissed};
 use crate::refused::Refused;
 
 type Answer = Result<RepairFacts, ProbeError>;
@@ -131,61 +133,8 @@ impl BootRepair {
         self.progress = Progress::Waiting;
     }
 
-    pub const fn plan_started(&mut self) {
-        self.progress = self.progress.started();
-    }
-
-    pub const fn plan_refused(&mut self) {
-        self.progress = self.progress.refused();
-    }
-
-    /// A plan ended. The repair of this page changes what the disks hold
-    /// and may have left something unlocked after a failure, so the page
-    /// reads them again.
-    pub fn plan_finished(&mut self, succeeded: bool) {
-        if self.progress == Progress::Running {
-            self.progress = self.progress.finished(succeeded);
-            self.read();
-        }
-    }
-
     pub const fn forget(&mut self) {
         self.progress = self.progress.forgotten();
-    }
-
-    /// A repair runs at once in App's Console, as does its output.
-    pub fn handle(&mut self, command: &AppCommand) -> Handled {
-        let AppCommand::BootRepair(command) = command else {
-            return Handled::default();
-        };
-
-        match command {
-            BootRepairCommand::Refresh => self.refresh(),
-            BootRepairCommand::Forget => self.forget(),
-            BootRepairCommand::Repair {
-                system: _,
-                layout: _,
-                passphrase: _,
-                target: _,
-            }
-            | BootRepairCommand::ShowConsole => return Handled::default(),
-        }
-
-        Handled::taken()
-    }
-
-    pub fn take(&mut self) {
-        let Some(answer) = self.reads.as_mut().and_then(Asked::take) else {
-            return;
-        };
-
-        self.facts = match answer {
-            Ok(facts) => Facts::Known(facts),
-            Err(error) => {
-                tracing::error!("the disks cannot be read: {error}");
-                Facts::Failed
-            }
-        };
     }
 
     /// A hidden page reads nothing.
@@ -205,6 +154,90 @@ impl BootRepair {
         if !matches!(self.facts, Facts::Known(_)) {
             self.facts = Facts::Loading;
         }
+    }
+}
+
+impl PageService for BootRepair {
+    fn dismiss_refusal(&mut self, page: PageId) -> bool {
+        dismissed(page, PageId::BootRepair, || self.set_refusal(None))
+    }
+
+    /// The live ISO may show up after the start, so the offer is worked
+    /// out again on every frame. The sidebar hears only of a change, App
+    /// tells it the first offer.
+    fn take(&mut self, page: PageId, snapshot: &Snapshot) -> Vec<AppCommand> {
+        let live = snapshot.part::<Host>().is_some_and(|host| host.live_iso);
+        let before = self.offered();
+        self.see_live(Booted::of_live(live));
+        let offered = self.offered();
+        let leave = (page == PageId::BootRepair && !offered)
+            .then_some(page_service::Answer::ShowPage(PageId::Home));
+
+        if page == PageId::BootRepair && offered {
+            self.open();
+        }
+
+        if let Some(answer) = self.reads.as_mut().and_then(Asked::take) {
+            self.facts = match answer {
+                Ok(facts) => Facts::Known(facts),
+                Err(error) => {
+                    tracing::error!("the disks cannot be read: {error}");
+                    Facts::Failed
+                }
+            };
+        }
+
+        let changed = (offered != before).then_some(page_service::Answer::OfferBootRepair(offered));
+
+        answers(changed.into_iter().chain(leave))
+    }
+
+    fn plan_started(&mut self) -> Vec<AppCommand> {
+        self.progress = self.progress.started();
+        Vec::new()
+    }
+
+    fn plan_refused(&mut self) -> Vec<AppCommand> {
+        self.progress = self.progress.refused();
+        Vec::new()
+    }
+
+    /// A plan ended. The repair of this page changes what the disks hold
+    /// and may have left something unlocked after a failure, so the page
+    /// reads them again.
+    fn plan_finished(&mut self, succeeded: bool) -> Vec<AppCommand> {
+        if self.progress == Progress::Running {
+            self.progress = self.progress.finished(succeeded);
+            self.read();
+        }
+
+        Vec::new()
+    }
+
+    /// A repair runs at once in App's Console, as does its output.
+    fn handle(
+        &mut self,
+        command: &AppCommand,
+        _changes: &ChangeSet,
+        _snapshot: &Snapshot,
+    ) -> Handled {
+        let AppCommand::BootRepair(command) = command else {
+            return Handled::default();
+        };
+
+        match command {
+            BootRepairCommand::Refresh => self.refresh(),
+            BootRepairCommand::Forget => self.forget(),
+            BootRepairCommand::Repair {
+                system: _,
+                layout: _,
+                passphrase: _,
+                target: _,
+            }
+            | BootRepairCommand::ShowConsole => return Handled::default(),
+        }
+
+        Handled::taken()
     }
 }
 

@@ -4,6 +4,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
 use tokio::runtime::Runtime;
+use toolbox_core::Snapshot;
 use toolbox_core::features::users::run::{PageRun, RunKind};
 use toolbox_plan::{Toggle, UserName};
 use toolbox_services::locks::Locks;
@@ -11,6 +12,9 @@ use toolbox_system::pkexec::Refusal;
 use toolbox_system::{LockProblem, LockSource};
 
 use super::{Users, UsersSetup};
+use crate::command::AppCommand;
+use crate::page::PageId;
+use crate::page_service::{Answer, PageService as _};
 use crate::testing::until;
 
 struct Helper {
@@ -49,8 +53,14 @@ fn users(refuse: bool) -> (Runtime, Arc<Helper>, Users) {
     (runtime, helper, users)
 }
 
+/// Whether new lock flags ask to join the snapshot again. Home is in
+/// view, so nothing opens the page.
+fn take(users: &mut Users) -> bool {
+    users.take(PageId::Home, &Snapshot::default()) == [AppCommand::Answer(Answer::Recombine)]
+}
+
 fn settle(users: &mut Users) {
-    until("the flags never changed", || users.take());
+    until("the flags never changed", || take(users));
 }
 
 #[test]
@@ -60,7 +70,7 @@ fn nothing_is_asked_before_the_page_opens() {
     users.plan_finished(true);
     std::thread::sleep(Duration::from_millis(50));
 
-    assert!(!users.take());
+    assert!(!take(&mut users));
     assert_eq!(*users.locks(), Locks::NotAsked);
     assert_eq!(helper.reads.load(Ordering::SeqCst), 0);
 }
@@ -85,7 +95,7 @@ fn a_refused_read_leaves_the_flags_unknown() {
 
     users.open();
     until("the locks were never read", || {
-        users.take();
+        take(&mut users);
         *users.locks() != Locks::Loading
     });
 

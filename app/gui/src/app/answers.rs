@@ -22,7 +22,7 @@ impl App {
                 self.queue.meet(&self.seen);
             }
             Answer::EditBoot(edit) => self.edit_boot(ctx, edit),
-            Answer::Configs(act) => self.act_configs(Some(act)),
+            Answer::Configs(act) => self.act_configs(ctx, act),
             Answer::CloseConsole => self.state.console_open = false,
             Answer::Copy { text, toast } => {
                 if self.prefs.setup.settings.diagnostics.copy_to_clipboard {

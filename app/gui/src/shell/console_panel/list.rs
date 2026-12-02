@@ -1,6 +1,8 @@
 //! The step list of the Console sheet: one row per step with its state
 //! and its command.
 
+use std::borrow::Cow;
+
 use egui::{Color32, Context, Frame, Label, ScrollArea, Ui, vec2};
 use toolbox_gui_kit::fonts::{SMALL, Weight};
 use toolbox_gui_kit::theme::show_scroll;
@@ -84,9 +86,9 @@ pub(super) fn step_state(ui: &mut Ui, state: StepState, dry_run: bool) {
     ui.label(rich(ui, &words, Weight::SemiBold, STATE_SIZE, color));
 }
 
-fn step_words(ctx: &Context, state: StepState, dry_run: bool) -> (String, Color32) {
+fn step_words(ctx: &Context, state: StepState, dry_run: bool) -> (Cow<'static, str>, Color32) {
     let tokens = tokens::current(ctx);
-    let text = |id: &str| i18n::text(ctx, id).into_owned();
+    let text = |id: &str| i18n::text(ctx, id);
     match state {
         StepState::Waiting => (text("step-waiting"), tokens.secondary),
         StepState::Running => (text("step-running"), tokens.accent),
@@ -97,12 +99,11 @@ fn step_words(ctx: &Context, state: StepState, dry_run: bool) -> (String, Color3
         StepState::Skipped => (text("step-nothing-to-do"), tokens.secondary),
         StepState::Cancelled => (text("step-cancelled"), tokens.warning),
         StepState::Failed(Failure::ExitCode { code }) => (
-            i18n::text_with(ctx, "step-failed-exit", &[("code", Arg::from(code))]).into_owned(),
+            i18n::text_with(ctx, "step-failed-exit", &[("code", Arg::from(code))]),
             tokens.error,
         ),
         StepState::Failed(Failure::Signal { signal }) => (
-            i18n::text_with(ctx, "step-failed-signal", &[("signal", Arg::from(signal))])
-                .into_owned(),
+            i18n::text_with(ctx, "step-failed-signal", &[("signal", Arg::from(signal))]),
             tokens.error,
         ),
         StepState::Failed(Failure::Unknown) => (text("step-failed-unknown"), tokens.error),

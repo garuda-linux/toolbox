@@ -1,23 +1,7 @@
 //! A waiting Apply is dropped by Cancel and by a closed popover.
 
-use std::sync::{Arc, mpsc};
-
-use toolbox_state::testing::aur::order::OCTOPI_GIT_STDOUT;
-use toolbox_system::testing::aur_orders::{FakeAurOrders, GatedAurOrders};
-
-use super::orders::{app_with, click_apply, plan_sent, queued, until_read_landed};
+use super::orders::{app_with, click_apply, gated, plan_sent, queued, until_read_landed};
 use crate::command::{AppCommand, Command, PackagesCommand};
-
-/// A read of octopi-git that waits for the test to release it.
-fn gated() -> (mpsc::Sender<()>, Arc<GatedAurOrders>) {
-    let (release, gate) = mpsc::channel();
-    let orders = Arc::new(GatedAurOrders::new(
-        FakeAurOrders::new(vec![("octopi-git", Ok(OCTOPI_GIT_STDOUT))]),
-        gate,
-    ));
-
-    (release, orders)
-}
 
 #[test]
 fn cancel_drops_the_apply_that_waits_for_its_read() {

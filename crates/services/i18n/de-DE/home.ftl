@@ -216,4 +216,4 @@ home-queue-lost =
 home-queue-lost-dismiss = Ausblenden
 # A run from Home did not start, as other changes are being applied.
 home-busy = Es werden gerade andere Änderungen übernommen, daher wurde der Vorgang nicht gestartet. Erneut starten, sobald sie abgeschlossen sind.
-home-queue-held = garuda-toolbox queue apply läuft in einem Terminal, daher wurden die vorgemerkten Änderungen nicht geladen und neue werden nicht gespeichert. Die Toolbox erneut öffnen, sobald es abgeschlossen ist.
+home-queue-held = garuda-toolbox queue apply läuft in einem Terminal, daher werden die vorgemerkten Änderungen noch nicht angezeigt. Sie kommen hierher zurück, sobald es abgeschlossen ist, zusammen mit allem, was in der Zwischenzeit vorgemerkt wird.

@@ -1,6 +1,7 @@
 //! The Network page's clicks that need no run: the queued blacklist and
 //! hotspot tool, the radios and the address. A refused one stays on the
-//! page until dismissed or the next blacklist click is taken.
+//! page until dismissed or the next blacklist click is taken. Also the
+//! reads that came in.
 
 #[cfg(test)]
 mod tests;
@@ -11,10 +12,13 @@ use toolbox_core::features::network::{
 use toolbox_core::features::packages::queue::toggle;
 use toolbox_core::{ChangeSet, Snapshot};
 use toolbox_plan::{KernelModule, Toggle, UnitScope};
+use toolbox_system::ConnectivityCheck;
 
-use super::{Network, NetworkRefusal};
+use super::jobs::{Jobs, Landed};
+use super::{Network, NetworkRefusal, settled};
 use crate::command::{AppCommand, NetworkCommand, ServiceCommand};
-use crate::page_service::Handled;
+use crate::page::PageId;
+use crate::page_service::{Handled, PageService, dismissed};
 use crate::refused::{Refused, queue, queue_or_keep, queue_or_refuse};
 
 impl Network {
@@ -26,7 +30,22 @@ impl Network {
         self.refusal = refusal;
     }
 
-    pub fn handle(
+    fn blacklist(
+        &mut self,
+        module: &KernelModule,
+        on: Toggle,
+        changes: &ChangeSet,
+        snapshot: &Snapshot,
+    ) -> Handled {
+        let subject = module.as_str().to_owned();
+        queue_or_refuse(&mut self.refusal, subject, changes, |changes| {
+            queue_blacklist(module, on, changes, snapshot)
+        })
+    }
+}
+
+impl PageService for Network {
+    fn handle(
         &mut self,
         command: &AppCommand,
         changes: &ChangeSet,
@@ -85,16 +104,46 @@ impl Network {
         }
     }
 
-    fn blacklist(
-        &mut self,
-        module: &KernelModule,
-        on: Toggle,
-        changes: &ChangeSet,
-        snapshot: &Snapshot,
-    ) -> Handled {
-        let subject = module.as_str().to_owned();
-        queue_or_refuse(&mut self.refusal, subject, changes, |changes| {
-            queue_blacklist(module, on, changes, snapshot)
-        })
+    fn dismiss_refusal(&mut self, page: PageId) -> bool {
+        dismissed(page, PageId::Network, || self.set_refusal(None))
+    }
+
+    fn take(&mut self, page: PageId, _snapshot: &Snapshot) -> Vec<AppCommand> {
+        if page == PageId::Network {
+            self.open();
+        }
+
+        let landed: Vec<Landed> = self.jobs.as_ref().map(Jobs::landed).unwrap_or_default();
+        for result in landed {
+            match result {
+                Landed::Status(status) => {
+                    self.status = Some(status);
+                    self.status_reading = false;
+                }
+                Landed::Connectivity(state) => self.connectivity = Some(state),
+                Landed::Hardware(lists) => self.hardware = Some(lists),
+                Landed::Interfaces(cards) => self.interfaces = cards,
+                Landed::Address(_) if self.forgotten => self.forgotten = false,
+                Landed::Address(answer) => self.address = settled(answer),
+                Landed::Radio(result) => {
+                    self.radio_failed = result.is_err();
+                    if let Some(jobs) = &self.jobs {
+                        jobs.read_status();
+                    }
+                }
+            }
+        }
+
+        Vec::new()
+    }
+
+    /// A plan may have changed drivers, services or packages. Read again,
+    /// once the page was opened, without a fresh check.
+    fn plan_finished(&mut self, _succeeded: bool) -> Vec<AppCommand> {
+        if self.opened {
+            self.read_all(ConnectivityCheck::Last);
+        }
+
+        Vec::new()
     }
 }

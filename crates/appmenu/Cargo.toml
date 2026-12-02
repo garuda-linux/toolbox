@@ -12,7 +12,6 @@ publish.workspace = true
 client = []
 
 [dependencies]
-parking_lot.workspace = true
 raw-window-handle.workspace = true
 serde.workspace = true
 thiserror.workspace = true
@@ -25,6 +24,7 @@ zbus = { workspace = true, features = ["proxy", "service"] }
 
 [dev-dependencies]
 futures-lite.workspace = true
+parking_lot.workspace = true
 tokio = { workspace = true, features = ["macros", "rt"] }
 zbus = { workspace = true, features = ["p2p", "proxy"] }
 

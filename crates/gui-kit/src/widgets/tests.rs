@@ -74,9 +74,9 @@ use egui_kittest::kittest::{NodeT as _, Queryable as _};
 use egui_kittest::{Harness, SnapshotResults};
 
 use super::{
-    ButtonKind, NavLook, SearchTexts, Select, Tone, card, card_row, chip, group_label, link_tile,
-    menu_button, menu_heading, menu_item, nav_row, page_header, pill_button, search_field,
-    section_heading, segmented, switch, tag,
+    ButtonKind, NavDensity, NavLook, SearchTexts, Select, Tone, card, card_row, chip, group_label,
+    link_tile, menu_button, menu_heading, menu_item, nav_row, page_header, pill_button,
+    search_field, section_heading, segmented, switch, tag,
 };
 use crate::testing::harness;
 use crate::{UiExt as _, icons};
@@ -98,7 +98,7 @@ fn gallery(ui: &mut Ui, state: &mut Gallery) {
     ui.horizontal(|ui| {
         ui.vertical(|ui| {
             ui.set_width(220.0);
-            group_label(ui, "System", false);
+            group_label(ui, "System", NavDensity::Normal);
             nav_row(ui, icons::GO_HOME, "Home", false, EXPANDED);
             nav_row(ui, icons::PLUGINS, "Components", true, EXPANDED);
             nav_row(ui, icons::INPUT_GAMEPAD, "Gaming", false, EXPANDED);

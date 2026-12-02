@@ -29,7 +29,7 @@ const SHADOW: Shadow = Shadow {
 pub(super) fn show(ui: &mut Ui, image: &Image, reader: &mut Reader<'_>) {
     let tokens = ui.tokens();
     let dark = ui.ctx().theme() == egui::Theme::Dark;
-    let shown = toolbox_guide::image_for(&image.src, dark);
+    let shown = toolbox_guide::image_for(&image.src, theme(dark));
     if let Some(bytes) = shown {
         let width = OUTLINE.mul_add(-2.0, ui.available_width()).max(0.0);
         let size = shown_size(bytes, vec2(width, f32::INFINITY));
@@ -88,7 +88,7 @@ fn placeholder(ui: &mut Ui) {
 /// is still open.
 pub(super) fn lightbox(ctx: &egui::Context, src: &str, alt: &str) -> bool {
     let dark = ctx.theme() == egui::Theme::Dark;
-    let Some(bytes) = toolbox_guide::image_for(src, dark) else {
+    let Some(bytes) = toolbox_guide::image_for(src, theme(dark)) else {
         return false;
     };
 
@@ -107,6 +107,14 @@ pub(super) fn lightbox(ctx: &egui::Context, src: &str, alt: &str) -> bool {
         });
 
     !(outcome.closed || outcome.inner)
+}
+
+const fn theme(dark: bool) -> toolbox_guide::Theme {
+    if dark {
+        toolbox_guide::Theme::Dark
+    } else {
+        toolbox_guide::Theme::Light
+    }
 }
 
 /// Each theme's capture has its own key, so the cache keeps both.

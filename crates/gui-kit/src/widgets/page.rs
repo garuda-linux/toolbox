@@ -20,6 +20,7 @@ const SHADOW_DEPTH: f32 = 8.0;
 /// What a page draws, each from the page in turn: the fixed header, the
 /// body that scrolls and the fixed footer. `header` and `footer` return
 /// whether they drew anything. One that drew nothing takes no room.
+#[derive(Debug)]
 pub struct PageParts<H, B, F> {
     pub header: H,
     pub body: B,

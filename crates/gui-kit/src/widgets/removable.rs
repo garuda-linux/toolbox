@@ -5,7 +5,7 @@ use egui::{Response, Role, Sense, Ui, WidgetInfo, pos2, vec2};
 
 use super::chip::{CHIP_RADIUS, TAG_HEIGHT, TAG_SCALE, paint_chip, tag};
 use super::focus::focus_from_keyboard;
-use super::press::{Pointer, item_look};
+use super::press::{Pointer, describe_button, item_look};
 use super::{Tone, line};
 use crate::fonts::Weight;
 use crate::ui_ext::icon_image;
@@ -66,7 +66,7 @@ pub fn removable_tag(ui: &mut Ui, text: &str, name: &str) -> Response {
     );
 
     let cross = ui.interact(cross_rect, label.id.with("remove"), Sense::click());
-    cross.widget_info(|| WidgetInfo::labeled(Role::Button, ui.is_enabled(), name));
+    describe_button(ui, &cross, name);
     let cross = cross.on_hover_text(name);
 
     if ui.is_rect_visible(rect) {

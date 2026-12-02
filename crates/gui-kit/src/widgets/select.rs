@@ -163,7 +163,6 @@ impl<'a> Select<'a> {
         });
 
         if let Some(detail) = detail {
-            let detail = detail.to_owned();
             ui.ctx()
                 .accesskit_node_builder(response.id, |node| node.set_description(detail));
         }

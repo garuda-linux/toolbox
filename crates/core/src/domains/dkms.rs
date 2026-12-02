@@ -14,6 +14,7 @@ use super::each;
 use crate::domain::{Domain, Queued, Stage, Staged, Summary};
 use crate::{Snapshot, SummaryCode};
 
+#[derive(Debug)]
 pub struct DkmsBuilds;
 
 impl crate::domain::Sealed for DkmsBuilds {}

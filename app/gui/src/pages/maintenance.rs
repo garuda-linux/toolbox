@@ -11,7 +11,10 @@ mod reset;
 #[cfg(test)]
 mod tests;
 
+use std::borrow::Cow;
+
 use egui::Ui;
+use strum::VariantArray as _;
 use toolbox_core::features::maintenance::page::LaunchCause;
 use toolbox_gui_kit::UiExt as _;
 use toolbox_gui_kit::icons::Icon;
@@ -30,7 +33,7 @@ use crate::i18n;
 use crate::i18n::Arg;
 use crate::maintenance::{Maintenance, MaintenanceProblem};
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, strum::VariantArray)]
 pub enum Tab {
     #[default]
     Common,
@@ -93,9 +96,8 @@ impl PageView for MaintenancePage {
             refresh: "maintenance-refresh",
         };
 
-        let tabs = [Tab::Common, Tab::Reset, Tab::Repairs];
         let reading = context.home.programs.is_none() && !context.home.programs_failed;
-        let done = tabbed_header_reading(ui, ids, &tabs, self.tab, reading);
+        let done = tabbed_header_reading(ui, ids, Tab::VARIANTS, self.tab, reading);
         if let Some(picked) = done.picked.filter(|picked| *picked != self.tab) {
             self.show_tab(picked);
         }
@@ -174,7 +176,7 @@ fn problem(ui: &mut Ui, context: &PageContext<'_>) {
                 | RankProblem::Failed(_)
                 | RankProblem::TooLarge
                 | RankProblem::Unreadable(_)
-                | RankProblem::Invalid(_) => String::new(),
+                | RankProblem::Invalid(_) => Cow::default(),
             };
 
             i18n::text_with(&ctx, id, &[("reason", Arg::from(&reason))])
@@ -189,15 +191,11 @@ fn problem(ui: &mut Ui, context: &PageContext<'_>) {
 
 /// The reason a ranking did not start, in words. Only the system's own
 /// words are not translated.
-fn start_words(ctx: &egui::Context, start: &StartProblem) -> String {
+fn start_words(ctx: &egui::Context, start: &StartProblem) -> Cow<'static, str> {
     match start {
-        StartProblem::Missing => {
-            i18n::text(ctx, "maintenance-problem-mirrors-missing").into_owned()
-        }
-        StartProblem::Failed(error) => error.to_string(),
-        StartProblem::Panicked => {
-            i18n::text(ctx, "maintenance-problem-mirrors-panicked").into_owned()
-        }
+        StartProblem::Missing => i18n::text(ctx, "maintenance-problem-mirrors-missing"),
+        StartProblem::Failed(error) => Cow::Owned(error.to_string()),
+        StartProblem::Panicked => i18n::text(ctx, "maintenance-problem-mirrors-panicked"),
     }
 }
 

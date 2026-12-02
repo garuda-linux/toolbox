@@ -48,15 +48,15 @@ fn the_gutter_is_as_wide_as_the_highest_number() {
 }
 
 #[test]
-fn rows_are_split_once_until_the_diff_changes() {
+fn rows_are_split_once_per_comparison() {
     let ctx = egui::Context::default();
     let plain = Diff::new(GRUB, &shorter_timeout()).plain();
 
-    let first = super::cached(&ctx, &plain);
-    let again = super::cached(&ctx, &plain);
+    let first = super::cached(&ctx, 1, &plain);
+    let again = super::cached(&ctx, 1, &plain);
     assert!(std::sync::Arc::ptr_eq(&first, &again));
 
     let other = Diff::new(GRUB, GRUB.strip_suffix('\n').unwrap()).plain();
-    let changed = super::cached(&ctx, &other);
+    let changed = super::cached(&ctx, 2, &other);
     assert!(!std::sync::Arc::ptr_eq(&first, &changed));
 }

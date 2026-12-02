@@ -5,7 +5,7 @@
 #[cfg(test)]
 mod tests;
 
-use std::collections::HashMap;
+use std::fmt;
 use std::path::PathBuf;
 use std::sync::mpsc::{self, Sender};
 use std::sync::{Arc, OnceLock};
@@ -14,14 +14,13 @@ use egui::load::{Bytes, BytesPoll, ImageLoadResult, ImageLoader, ImagePoll, Load
 use egui::{ColorImage, Context, ImageFit, ImageSize, TextStyle, Vec2, vec2};
 use parking_lot::Mutex;
 
+use super::cache::SizedCache;
 use super::picture;
 
 /// Where [`super::Icon::image`] puts a theme's file. The bundled glyphs
 /// have their own prefix and stay with `egui_extras`: they are small, ours,
 /// and must show in the first frame.
 pub(super) const THEME_URI: &str = "bytes://icons/theme/";
-
-type Key = (String, SizeHint);
 
 enum Slot {
     Rendering,
@@ -35,7 +34,7 @@ enum Slot {
 #[derive(Default)]
 struct State {
     pass: u64,
-    slots: HashMap<Key, Slot>,
+    slots: SizedCache<Slot>,
 }
 
 enum Source {
@@ -46,7 +45,8 @@ enum Source {
 }
 
 struct Job {
-    key: Key,
+    uri: String,
+    size: SizeHint,
     source: Source,
     ctx: Context,
 }
@@ -57,6 +57,14 @@ pub struct ThemeLoader {
     worker: OnceLock<Sender<Job>>,
 }
 
+impl fmt::Debug for ThemeLoader {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("ThemeLoader")
+            .field("worker", &self.worker)
+            .finish_non_exhaustive()
+    }
+}
+
 impl ThemeLoader {
     pub const ID: &'static str = egui::generate_loader_id!(ThemeLoader);
 
@@ -64,7 +72,8 @@ impl ThemeLoader {
         let worker = self.worker.get_or_init(|| spawn(Arc::clone(&self.state)));
         if let Err(failed) = worker.send(job) {
             self.state.lock().slots.insert(
-                failed.0.key,
+                &failed.0.uri,
+                failed.0.size,
                 Slot::Done {
                     result: Err("the icon worker stopped".to_owned()),
                     used: 0,
@@ -85,11 +94,10 @@ impl ImageLoader for ThemeLoader {
             return Err(LoadError::NotSupported);
         }
 
-        let key = (uri.to_owned(), size_hint);
         {
             let mut state = self.state.lock();
             let pass = state.pass;
-            match state.slots.get_mut(&key) {
+            match state.slots.get_mut(uri, size_hint) {
                 Some(Slot::Rendering) => return Ok(ImagePoll::Pending { size: None }),
                 Some(Slot::Done { result, used }) => {
                     *used = pass;
@@ -116,9 +124,13 @@ impl ImageLoader for ThemeLoader {
             },
         };
 
-        self.state.lock().slots.insert(key.clone(), Slot::Rendering);
+        self.state
+            .lock()
+            .slots
+            .insert(uri, size_hint, Slot::Rendering);
         self.send(Job {
-            key,
+            uri: uri.to_owned(),
+            size: size_hint,
             source,
             ctx: ctx.clone(),
         });
@@ -126,30 +138,19 @@ impl ImageLoader for ThemeLoader {
     }
 
     fn forget(&self, uri: &str) {
-        self.state.lock().slots.retain(|(key, _), _| key != uri);
+        self.state.lock().slots.forget(uri);
     }
 
     fn forget_all(&self) {
         self.state.lock().slots.clear();
     }
 
-    /// As in `egui_extras`: a file drawn at several sizes keeps only those
-    /// of the last pass, so a zoom does not pile up renders.
     fn end_pass(&self, pass_index: u64) {
         let mut state = self.state.lock();
         state.pass = pass_index;
-
-        let mut sizes: HashMap<String, usize> = HashMap::new();
-        for (uri, _) in state.slots.keys() {
-            *sizes.entry(uri.clone()).or_default() += 1;
-        }
-
-        state.slots.retain(|(uri, _), slot| match slot {
-            Slot::Rendering => true,
-            Slot::Done { used, result: _ } => {
-                sizes.get(uri).is_none_or(|count| *count < 2)
-                    || pass_index <= used.saturating_add(1)
-            }
+        state.slots.end_pass(pass_index, |slot| match slot {
+            Slot::Rendering => None,
+            Slot::Done { used, result: _ } => Some(*used),
         });
     }
 
@@ -157,7 +158,7 @@ impl ImageLoader for ThemeLoader {
         self.state
             .lock()
             .slots
-            .values()
+            .entries()
             .map(|slot| match slot {
                 Slot::Done {
                     result: Ok(image),
@@ -172,7 +173,7 @@ impl ImageLoader for ThemeLoader {
         self.state
             .lock()
             .slots
-            .values()
+            .entries()
             .any(|slot| matches!(slot, Slot::Rendering))
     }
 }
@@ -195,9 +196,8 @@ pub fn warm(ctx: &Context) {
         crate::widgets::removable::GLYPH,
     ];
 
-    for (name, file) in &theme.files {
-        let uri = format!("{THEME_URI}{}/{name}.svg", theme.theme);
-        ctx.include_bytes(uri.clone(), Arc::clone(&file.svg));
+    for file in theme.files.values() {
+        ctx.include_bytes(file.uri.clone(), Arc::clone(&file.svg));
         for edge in points {
             let size = ImageSize {
                 maintain_aspect_ratio: true,
@@ -206,8 +206,8 @@ pub fn warm(ctx: &Context) {
             };
 
             let hint = size.hint(Vec2::INFINITY, ctx.pixels_per_point());
-            if let Err(error) = ctx.try_load_image(&uri, hint) {
-                tracing::debug!("cannot warm {uri}: {error}");
+            if let Err(error) = ctx.try_load_image(&file.uri, hint) {
+                tracing::debug!("cannot warm {}: {error}", file.uri);
             }
         }
     }
@@ -221,22 +221,30 @@ fn spawn(state: Arc<Mutex<State>>) -> Sender<Job> {
         .name("theme-icons".to_owned())
         .spawn(move || {
             let options = super::svg::options();
-            for Job { key, source, ctx } in jobs {
+            for Job {
+                uri,
+                size,
+                source,
+                ctx,
+            } in jobs
+            {
                 let result = match &source {
                     Source::Theme(bytes) => {
-                        egui_extras::image::load_svg_bytes_with_size(bytes, key.1, &options)
+                        egui_extras::image::load_svg_bytes_with_size(bytes, size, &options)
                     }
-                    Source::Picture(path) => picture::decode(path, key.1, &options),
+                    Source::Picture(path) => {
+                        picture::decode(path, size, &options).map_err(|error| error_chain(&error))
+                    }
                 }
                 .map(Arc::new);
 
                 if let Err(error) = &result {
-                    tracing::info!("{} cannot be drawn: {error}", key.0);
+                    tracing::info!("{uri} cannot be drawn: {error}");
                 }
 
                 let mut state = state.lock();
                 let used = state.pass;
-                state.slots.insert(key, Slot::Done { result, used });
+                state.slots.insert(&uri, size, Slot::Done { result, used });
                 drop(state);
                 ctx.request_repaint();
             }
@@ -247,4 +255,17 @@ fn spawn(state: Arc<Mutex<State>>) -> Sender<Job> {
     }
 
     sender
+}
+
+/// The error and its sources in one line, as egui's `LoadError` holds text.
+fn error_chain(error: &dyn std::error::Error) -> String {
+    let mut text = error.to_string();
+    let mut source = error.source();
+    while let Some(cause) = source {
+        text.push_str(": ");
+        text.push_str(&cause.to_string());
+        source = cause.source();
+    }
+
+    text
 }

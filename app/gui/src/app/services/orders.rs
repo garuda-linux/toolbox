@@ -19,7 +19,7 @@ impl App {
     /// Asks for the build orders the queue needs. An apply that waits for a
     /// fresh read asks for every build, and sends its plan when that
     /// landed or runs nothing when no read can start.
-    pub(in crate::app) fn ask_orders(&mut self) {
+    pub(in crate::app) fn ask_orders(&mut self, ctx: &egui::Context) {
         if self.first_read() {
             return;
         }
@@ -31,7 +31,7 @@ impl App {
 
         if forced && !started && !packages.reading_orders() {
             packages.end_apply();
-            self.run_queue_plan();
+            self.run_queue_plan(ctx);
         }
     }
 
@@ -62,7 +62,7 @@ impl App {
         match (waiting, forced) {
             (Some(_), true) if kept => {
                 packages.end_apply();
-                self.run_queue_plan();
+                self.run_queue_plan(ctx);
             }
             (Some(_), false) if kept => packages.rebase_apply(self.queue.revision()),
             (Some(_), _) => packages.end_apply(),
@@ -72,8 +72,9 @@ impl App {
 
     /// Apply in the queue's window: a queue with AUR builds reads their
     /// orders first, a queue without them runs at once.
-    pub(in crate::app) fn apply_queue(&mut self) -> bool {
-        if self.first_read()
+    pub(in crate::app) fn apply_queue(&mut self, ctx: &egui::Context) -> bool {
+        if self.refuse_held(ctx)
+            || self.first_read()
             || self.console.running()
             || self.services.packages.apply_revision().is_some()
         {
@@ -82,16 +83,20 @@ impl App {
 
         if !aur_orders::needing(self.queue.changes()).is_empty() {
             self.services.packages.start_apply(self.queue.revision());
-            self.ask_orders();
+            self.ask_orders(ctx);
             return false;
         }
 
-        self.run_queue_plan()
+        self.run_queue_plan(ctx)
     }
 
-    /// Plans the queue and runs the plan. `false` when the queue refuses or
-    /// is empty.
-    pub(in crate::app) fn run_queue_plan(&mut self) -> bool {
+    /// Plans the queue and runs the plan. `false` when the queue refuses,
+    /// is empty or a `queue apply` started since the click.
+    pub(in crate::app) fn run_queue_plan(&mut self, ctx: &egui::Context) -> bool {
+        if self.refuse_held(ctx) {
+            return false;
+        }
+
         let Ok(plan) = self.queue.plan() else {
             return false;
         };

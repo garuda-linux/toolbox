@@ -46,12 +46,16 @@ pub struct Modifiers {
 }
 
 impl Modifiers {
+    /// xterm's weight of the held modifiers, which keys send plus one and
+    /// the mouse shifted into its button code.
+    pub(crate) fn weight(self) -> u8 {
+        u8::from(self.shift) + 2_u8 * u8::from(self.alt) + 4_u8 * u8::from(self.control)
+    }
+
     /// xterm's modifier parameter, `None` without modifiers.
     fn parameter(self) -> Option<u8> {
-        let value =
-            1_u8 + u8::from(self.shift) + 2_u8 * u8::from(self.alt) + 4_u8 * u8::from(self.control);
-
-        (value > 1_u8).then_some(value)
+        let weight = self.weight();
+        (weight > 0_u8).then_some(weight + 1_u8)
     }
 }
 

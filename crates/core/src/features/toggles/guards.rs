@@ -3,7 +3,7 @@
 
 use toolbox_catalog::{Check, ToggleEntry};
 
-use super::{Refusal, membership, removed_package};
+use super::{Refusal, Subject, membership, removed_package};
 use crate::features::packages::queue::{self, Refusal as PackageRefusal};
 use crate::features::{Refused, kernels, users};
 use crate::{ChangeSet, Snapshot, Toggle};
@@ -16,7 +16,7 @@ pub(super) fn removal_allowed(
     wish: Toggle,
     snapshot: &Snapshot,
     changes: &ChangeSet,
-) -> Result<(), Refused<Refusal>> {
+) -> Result<(), Refused<Refusal, Subject>> {
     let Check::Package(name) = entry.check() else {
         return Ok(());
     };
@@ -50,7 +50,7 @@ pub(super) fn account_allowed(
     wish: Toggle,
     snapshot: &Snapshot,
     changes: &ChangeSet,
-) -> Result<(), Refused<Refusal>> {
+) -> Result<(), Refused<Refusal, Subject>> {
     let Check::Group(group) = entry.check() else {
         return Ok(());
     };

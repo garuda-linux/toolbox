@@ -12,13 +12,21 @@ const BEFORE: usize = 40;
 const SNIPPET: usize = 140;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Hit {
-    pub file: String,
-    pub page_title: String,
+pub struct Hit<'guide> {
+    pub page: &'guide Page,
     /// The section's heading, `None` for the top of the page.
-    pub heading: Option<String>,
-    pub anchor: Option<String>,
+    pub heading: Option<&'guide str>,
+    pub anchor: Option<&'guide str>,
     pub snippet: String,
+}
+
+/// Where every term of a search shows, best first.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+enum Rank {
+    Title,
+    Heading,
+    /// Each term somewhere in the section, the title and heading included.
+    Anywhere,
 }
 
 #[derive(Debug, Default)]
@@ -89,16 +97,15 @@ impl Section {
         self
     }
 
-    /// Where every term shows: 0 the title, 1 the heading, 2 anywhere in
-    /// the section. `None` when a term is missing.
-    fn rank(&self, terms: &[String]) -> Option<u8> {
+    /// `None` when a term is missing.
+    fn rank(&self, terms: &[String]) -> Option<Rank> {
         let all = |text: &str| terms.iter().all(|term| text.contains(term.as_str()));
         if !self.title_lower.is_empty() && all(&self.title_lower) {
-            return Some(0);
+            return Some(Rank::Title);
         }
 
         if all(&self.heading_lower) {
-            return Some(1);
+            return Some(Rank::Heading);
         }
 
         terms
@@ -108,7 +115,7 @@ impl Section {
                     || self.heading_lower.contains(term.as_str())
                     || self.text_lower.contains(term.as_str())
             })
-            .then_some(2)
+            .then_some(Rank::Anywhere)
     }
 
     /// Up to [`SNIPPET`] characters of the text, from a little before the
@@ -148,13 +155,13 @@ impl Section {
     }
 }
 
-pub fn find(index: &Index, pages: &[Page], query: &str) -> Vec<Hit> {
+pub fn find<'guide>(index: &'guide Index, pages: &'guide [Page], query: &str) -> Vec<Hit<'guide>> {
     let terms: Vec<String> = query.split_whitespace().map(str::to_lowercase).collect();
     if terms.is_empty() {
         return Vec::new();
     }
 
-    let mut ranked: Vec<(u8, usize, &Section)> = index
+    let mut ranked: Vec<(Rank, usize, &Section)> = index
         .sections
         .iter()
         .enumerate()
@@ -169,10 +176,9 @@ pub fn find(index: &Index, pages: &[Page], query: &str) -> Vec<Hit> {
         .filter_map(|(_, _, section)| {
             let page = pages.get(section.page)?;
             Some(Hit {
-                file: page.file.clone(),
-                page_title: page.title.clone(),
-                heading: section.heading.as_ref().map(|(_, text)| text.clone()),
-                anchor: section.heading.as_ref().map(|(anchor, _)| anchor.clone()),
+                page,
+                heading: section.heading.as_ref().map(|(_, text)| text.as_str()),
+                anchor: section.heading.as_ref().map(|(anchor, _)| anchor.as_str()),
                 snippet: section.snippet(&terms),
             })
         })

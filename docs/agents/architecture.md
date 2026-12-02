@@ -157,6 +157,7 @@ toolbox-gui (bin garuda-toolbox)
   ├─ toolbox-core ─ toolbox-catalog ─ toolbox-state ─ toolbox-plan ─ toolbox-text
   ├─ toolbox-system ─ toolbox-exec ─ toolbox-pty, toolbox-fs
   ├─ toolbox-gui-kit ─ toolbox-terminal ─ toolbox-pty
+  │                  ─ toolbox-plan (the KDE INI reader), toolbox-fs (`read_capped`)
   ├─ toolbox-privatebin, toolbox-news, toolbox-aur ─ toolbox-https
   └─ toolbox-config, toolbox-log, toolbox-instance, toolbox-cli, toolbox-appmenu (with its `backdrop` module)
 toolbox-helper (bin, root) ─ toolbox-plan, toolbox-exec

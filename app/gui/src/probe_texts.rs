@@ -5,6 +5,7 @@
 #[cfg(test)]
 mod tests;
 
+use std::borrow::Cow;
 use std::path::Path;
 use std::process::ExitStatus;
 use std::time::Duration;
@@ -27,7 +28,7 @@ pub fn failure(ctx: &Context, error: &ProbeError) -> Option<String> {
     Some(OutsideText::keep_lines(&cause(ctx, failure)).into_string())
 }
 
-fn cause(ctx: &Context, failure: &Failure) -> String {
+fn cause(ctx: &Context, failure: &Failure) -> Cow<'static, str> {
     match failure {
         Failure::Command {
             command_line,
@@ -77,15 +78,15 @@ fn cause(ctx: &Context, failure: &Failure) -> String {
         Failure::Missing(fact) => missing(ctx, fact),
         Failure::NotAFile { path } => path_words(ctx, "probe-cause-not-a-file", path),
         Failure::NulInPath { path } => path_words(ctx, "probe-cause-nul-in-path", path),
-        Failure::Panicked => i18n::text(ctx, "probe-cause-panicked").into_owned(),
+        Failure::Panicked => i18n::text(ctx, "probe-cause-panicked"),
     }
 }
 
-fn fill(ctx: &Context, id: &str, args: &[(&'static str, Arg<'_>)]) -> String {
-    i18n::text_with(ctx, id, args).into_owned()
+fn fill(ctx: &Context, id: &str, args: &[(&'static str, Arg<'_>)]) -> Cow<'static, str> {
+    i18n::text_with(ctx, id, args)
 }
 
-fn timed_out(ctx: &Context, command_line: &str, after: Duration) -> String {
+fn timed_out(ctx: &Context, command_line: &str, after: Duration) -> Cow<'static, str> {
     let seconds = after.as_secs_f32().to_string();
     fill(
         ctx,
@@ -97,14 +98,14 @@ fn timed_out(ctx: &Context, command_line: &str, after: Duration) -> String {
     )
 }
 
-fn ended(ctx: &Context, status: ExitStatus) -> String {
+fn ended(ctx: &Context, status: ExitStatus) -> Cow<'static, str> {
     status.code().map_or_else(
-        || i18n::text(ctx, "probe-cause-signal").into_owned(),
+        || i18n::text(ctx, "probe-cause-signal"),
         |code| fill(ctx, "probe-cause-exit-code", &[("code", Arg::from(code))]),
     )
 }
 
-fn what_error(ctx: &Context, what: &Subject, error: &str) -> String {
+fn what_error(ctx: &Context, what: &Subject, error: &str) -> Cow<'static, str> {
     let what = subject(ctx, what);
     fill(
         ctx,
@@ -113,13 +114,13 @@ fn what_error(ctx: &Context, what: &Subject, error: &str) -> String {
     )
 }
 
-fn subject(ctx: &Context, what: &Subject) -> String {
+fn subject(ctx: &Context, what: &Subject) -> Cow<'static, str> {
     match what {
-        Subject::Data(text) => text.to_owned(),
-        Subject::LocalDatabase => i18n::text(ctx, "probe-subject-local-database").into_owned(),
-        Subject::Disks => i18n::text(ctx, "probe-subject-disks").into_owned(),
-        Subject::RunningKernel => i18n::text(ctx, "probe-subject-running-kernel").into_owned(),
-        Subject::RouteList => i18n::text(ctx, "probe-subject-route-list").into_owned(),
+        Subject::Data(text) => Cow::Owned(text.to_owned()),
+        Subject::LocalDatabase => i18n::text(ctx, "probe-subject-local-database"),
+        Subject::Disks => i18n::text(ctx, "probe-subject-disks"),
+        Subject::RunningKernel => i18n::text(ctx, "probe-subject-running-kernel"),
+        Subject::RouteList => i18n::text(ctx, "probe-subject-route-list"),
         Subject::BuildOrder { package } => fill(
             ctx,
             "probe-subject-build-order",
@@ -133,21 +134,21 @@ fn subject(ctx: &Context, what: &Subject) -> String {
     }
 }
 
-fn path_words(ctx: &Context, id: &str, path: &Path) -> String {
+fn path_words(ctx: &Context, id: &str, path: &Path) -> Cow<'static, str> {
     let path = path.display().to_string();
     fill(ctx, id, &[("path", Arg::from(&path))])
 }
 
-fn missing(ctx: &Context, fact: &MissingFact) -> String {
+fn missing(ctx: &Context, fact: &MissingFact) -> Cow<'static, str> {
     match fact {
         MissingFact::UserId { path } => path_words(ctx, "probe-cause-user-id", path),
         MissingFact::Root { path } => path_words(ctx, "probe-cause-root", path),
-        MissingFact::BootTime => i18n::text(ctx, "probe-cause-boot-time").into_owned(),
-        MissingFact::KernelRelease => i18n::text(ctx, "probe-cause-kernel-release").into_owned(),
+        MissingFact::BootTime => i18n::text(ctx, "probe-cause-boot-time"),
+        MissingFact::KernelRelease => i18n::text(ctx, "probe-cause-kernel-release"),
     }
 }
 
-fn invalid(ctx: &Context, cause: &InvalidCause) -> String {
+fn invalid(ctx: &Context, cause: &InvalidCause) -> Cow<'static, str> {
     match cause {
         InvalidCause::Name {
             kind,
@@ -175,9 +176,9 @@ fn invalid(ctx: &Context, cause: &InvalidCause) -> String {
     }
 }
 
-pub(super) fn reason_words(ctx: &Context, reason: Reason) -> String {
+pub(super) fn reason_words(ctx: &Context, reason: Reason) -> Cow<'static, str> {
     match reason {
-        Reason::Empty => i18n::text(ctx, "name-reason-empty").into_owned(),
+        Reason::Empty => i18n::text(ctx, "name-reason-empty"),
         Reason::TooLong { max } => fill(ctx, "name-reason-too-long", &[("max", Arg::from(max))]),
         Reason::InvalidStart(character) => {
             let character = character.to_string();
@@ -195,10 +196,10 @@ pub(super) fn reason_words(ctx: &Context, reason: Reason) -> String {
                 &[("character", Arg::from(&character))],
             )
         }
-        Reason::UnknownUnitType => i18n::text(ctx, "name-reason-unknown-unit-type").into_owned(),
-        Reason::InvalidComponent => i18n::text(ctx, "name-reason-invalid-component").into_owned(),
-        Reason::WrongFileType => i18n::text(ctx, "name-reason-wrong-file-type").into_owned(),
-        Reason::UnknownDevice => i18n::text(ctx, "name-reason-unknown-device").into_owned(),
+        Reason::UnknownUnitType => i18n::text(ctx, "name-reason-unknown-unit-type"),
+        Reason::InvalidComponent => i18n::text(ctx, "name-reason-invalid-component"),
+        Reason::WrongFileType => i18n::text(ctx, "name-reason-wrong-file-type"),
+        Reason::UnknownDevice => i18n::text(ctx, "name-reason-unknown-device"),
     }
 }
 

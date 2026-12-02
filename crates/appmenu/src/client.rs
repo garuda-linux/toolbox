@@ -4,11 +4,29 @@
 #[cfg(test)]
 mod tests;
 
-use zbus::{Connection, Proxy, Variant};
+use zbus::{Connection, Variant};
 
 use crate::Error;
 use crate::server::PATH;
 use crate::wire::Item;
+
+#[zbus::proxy(interface = "com.canonical.dbusmenu")]
+trait DbusMenuClient {
+    fn get_layout(
+        &self,
+        parent_id: i32,
+        recursion_depth: i32,
+        property_names: &[&str],
+    ) -> zbus::Result<(u32, Item)>;
+
+    fn event(
+        &self,
+        id: i32,
+        event_id: &str,
+        data: &Variant<'_>,
+        timestamp: u32,
+    ) -> zbus::Result<()>;
+}
 
 /// Clicks the enabled item labelled `label` in the menu `service` serves.
 /// `false` when the menu has no such item.
@@ -17,18 +35,14 @@ use crate::wire::Item;
 ///
 /// When the menu cannot be read or refuses the click.
 pub async fn click(connection: &Connection, service: &str, label: &str) -> Result<bool, Error> {
-    let menu = Proxy::new(connection, service, PATH, "com.canonical.dbusmenu").await?;
-    let (_, root): (u32, Item) = menu
-        .call("GetLayout", &(0_i32, -1_i32, &["label", "enabled"][..]))
-        .await?;
+    let menu = DbusMenuClientProxy::new(connection, service, PATH).await?;
+    let (_, root) = menu.get_layout(0, -1, &["label", "enabled"]).await?;
 
     let Some(id) = find(&root, label)? else {
         return Ok(false);
     };
 
-    let nothing = Variant::from(0_i32);
-    menu.call::<_, _, ()>("Event", &(id, "clicked", nothing, 0_u32))
-        .await?;
+    menu.event(id, "clicked", &Variant::from(0_i32), 0).await?;
     Ok(true)
 }
 

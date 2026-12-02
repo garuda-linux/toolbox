@@ -1,3 +1,5 @@
+use std::borrow::Cow;
+
 use egui::Context;
 use toolbox_catalog::LoadProblem;
 use toolbox_core::features::RefusalText as _;
@@ -9,15 +11,15 @@ use toolbox_core::features::configs::session::{
 use crate::i18n::Arg;
 use crate::{catalog_texts, i18n};
 
-pub fn problem(ctx: &Context, code: ProblemCode, path: &str) -> String {
-    code.text_id().map_or_else(String::new, |id| {
-        i18n::text_with(ctx, id, &[("path", Arg::from(path))]).into_owned()
+pub fn problem(ctx: &Context, code: ProblemCode, path: &str) -> Cow<'static, str> {
+    code.text_id().map_or_else(Cow::default, |id| {
+        i18n::text_with(ctx, id, &[("path", Arg::from(path))])
     })
 }
 
 /// The viewer shows a file instead of editing it, so a few problems read
 /// differently there.
-pub(super) fn view_problem(ctx: &Context, code: ProblemCode, path: &str) -> String {
+pub(super) fn view_problem(ctx: &Context, code: ProblemCode, path: &str) -> Cow<'static, str> {
     let id = match code {
         ProblemCode::TooLarge => "configs-view-too-large",
         ProblemCode::NotText => "configs-view-not-text",
@@ -49,18 +51,17 @@ pub(super) fn view_problem(ctx: &Context, code: ProblemCode, path: &str) -> Stri
         | ProblemCode::Failed => return problem(ctx, code, path),
     };
 
-    i18n::text_with(ctx, id, &[("path", Arg::from(path))]).into_owned()
+    i18n::text_with(ctx, id, &[("path", Arg::from(path))])
 }
 
 /// The review keeps the edit after a failed write, which its text says.
-pub(super) fn review_problem(ctx: &Context, code: ProblemCode, path: &str) -> String {
+pub(super) fn review_problem(ctx: &Context, code: ProblemCode, path: &str) -> Cow<'static, str> {
     match code {
         ProblemCode::WriteFailed => i18n::text_with(
             ctx,
             "configs-review-write-failed",
             &[("path", Arg::from(path))],
-        )
-        .into_owned(),
+        ),
         ProblemCode::Dismissed
         | ProblemCode::Denied
         | ProblemCode::NoAgent
@@ -135,7 +136,7 @@ const fn restated(code: ProblemCode) -> bool {
 
 /// What the page says while an edit runs or after it ended. `None`
 /// without an edit, or while it waits in the review dialog.
-pub fn status(ctx: &Context, session: &Session) -> Option<String> {
+pub fn status(ctx: &Context, session: &Session) -> Option<Cow<'static, str>> {
     let path = path(session.path());
     let id = match session.phase() {
         Phase::Idle => return None,
@@ -165,12 +166,12 @@ pub fn status(ctx: &Context, session: &Session) -> Option<String> {
         ("backup", Arg::from(backup.as_str())),
     ];
 
-    Some(i18n::text_with(ctx, id, &words).into_owned())
+    Some(i18n::text_with(ctx, id, &words))
 }
 
 /// The one status line of a row: why it is not edited, that it is only
 /// shown, that saving needs a password, or where its link leads.
-pub(super) fn row_status(ctx: &Context, row: &Row) -> String {
+pub(super) fn row_status(ctx: &Context, row: &Row) -> Cow<'static, str> {
     let id = match row.refusal {
         "" if row.read_only => "configs-read-only",
         "" => "",
@@ -180,23 +181,23 @@ pub(super) fn row_status(ctx: &Context, row: &Row) -> String {
     };
 
     if !id.is_empty() {
-        return i18n::text(ctx, id).into_owned();
+        return i18n::text(ctx, id);
     }
 
     if row.link {
         return link(ctx, row);
     }
 
-    String::new()
+    Cow::default()
 }
 
-pub fn link(ctx: &Context, row: &Row) -> String {
+pub fn link(ctx: &Context, row: &Row) -> Cow<'static, str> {
     let target = row.target.as_ref().map_or("", |target| target.as_str());
 
-    i18n::text_with(ctx, "configs-link", &[("target", Arg::from(target))]).into_owned()
+    i18n::text_with(ctx, "configs-link", &[("target", Arg::from(target))])
 }
 
-pub fn unreadable(ctx: &Context, problem: &LoadProblem) -> (String, String) {
+pub fn unreadable(ctx: &Context, problem: &LoadProblem) -> (Cow<'static, str>, String) {
     let detail = problem
         .problems
         .iter()
@@ -204,7 +205,7 @@ pub fn unreadable(ctx: &Context, problem: &LoadProblem) -> (String, String) {
         .collect::<Vec<_>>()
         .join("\n");
 
-    (i18n::text(ctx, "configs-unreadable").into_owned(), detail)
+    (i18n::text(ctx, "configs-unreadable"), detail)
 }
 
 pub fn path(path: Option<&EditedFile>) -> String {

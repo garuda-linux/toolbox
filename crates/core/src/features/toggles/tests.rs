@@ -10,12 +10,13 @@ use std::collections::BTreeMap;
 use toolbox_catalog::{Check, ToggleCatalog};
 use toolbox_state::packages::PackageGraph;
 
-use super::{EntryState, Refusal, state, toggle};
+use super::{EntryState, Refusal, Subject, state};
 use crate::domains::{
     CurrentUser, EnabledUnits, Groups, InstalledPackages, Packages, SystemUnits, UserConfigStates,
     UserConfigWish, UserConfigs,
 };
-use crate::test_support::{membership, nina_in, package, packages, unit, user_name};
+use crate::features::Refused;
+use crate::test_support::{entry_id, membership, nina_in, package, packages, unit, user_name};
 use crate::{ChangeSet, Snapshot, Toggle};
 
 const CATALOG: &str = r#"
@@ -341,4 +342,15 @@ fn a_user_config_entry_shows_its_probed_state_and_queues_with_its_restart() {
     toggle(&catalog, "discord", Toggle::Off, &system, &mut changes).unwrap();
 
     assert!(changes.is_empty());
+}
+
+/// [`super::toggle`] by the id as the catalog file writes it.
+fn toggle(
+    catalog: &ToggleCatalog,
+    id: &str,
+    wish: Toggle,
+    system: &Snapshot,
+    changes: &mut ChangeSet,
+) -> Result<(), Refused<Refusal, Subject>> {
+    super::toggle(catalog, &entry_id(id), wish, system, changes)
 }

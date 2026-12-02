@@ -1,8 +1,8 @@
 use toolbox_catalog::ToggleCatalog;
 
-use super::snapshot;
+use super::{snapshot, toggle};
 use crate::domains::{Packages, SyncPackages};
-use crate::features::toggles::{is_offered, state, toggle};
+use crate::features::toggles::{is_offered, state};
 use crate::test_support::{package, packages};
 use crate::{ChangeSet, Snapshot, Toggle};
 

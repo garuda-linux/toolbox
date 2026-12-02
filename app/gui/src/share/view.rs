@@ -1,6 +1,8 @@
 //! The links hold the key to the paste, so they are only shown and copied
 //! when asked, never logged.
 
+use std::borrow::Cow;
+
 use egui::{Align, Id, Label, Layout, Ui, vec2};
 use toolbox_core::features::diagnostics::{Redacted, UploadFailure};
 use toolbox_gui_kit::UiExt as _;
@@ -34,6 +36,7 @@ pub enum Question {
 }
 
 /// One upload as its view needs it.
+#[derive(Debug)]
 pub struct ShareView<'a> {
     pub upload: &'a Upload,
     pub subject: Subject,
@@ -52,8 +55,8 @@ impl Subject {
 }
 
 impl ShareView<'_> {
-    pub(super) fn text(&self, ctx: &egui::Context, id: &str) -> String {
-        i18n::text_with(ctx, id, &[("subject", Arg::from(self.subject.as_str()))]).into_owned()
+    pub(super) fn text(&self, ctx: &egui::Context, id: &str) -> Cow<'static, str> {
+        i18n::text_with(ctx, id, &[("subject", Arg::from(self.subject.as_str()))])
     }
 }
 
@@ -150,7 +153,11 @@ fn running_or_failed(ui: &mut Ui, view: &ShareView<'_>) -> bool {
 }
 
 /// Why the upload failed, with the system's words when there are any.
-fn failure(ctx: &egui::Context, view: &ShareView<'_>, problem: &UploadProblem) -> String {
+fn failure(
+    ctx: &egui::Context,
+    view: &ShareView<'_>,
+    problem: &UploadProblem,
+) -> Cow<'static, str> {
     let words = view.text(ctx, failure_id(problem.kind));
     let detail = problem.detail.as_str();
     if detail.is_empty() {
@@ -165,7 +172,6 @@ fn failure(ctx: &egui::Context, view: &ShareView<'_>, problem: &UploadProblem) -
             ("detail", Arg::from(detail)),
         ],
     )
-    .into_owned()
 }
 
 /// Only the paste server's own links open, whatever came back.

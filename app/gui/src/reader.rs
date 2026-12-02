@@ -207,29 +207,34 @@ async fn serve<T, E, R>(
 {
     let mut period = None;
     let mut next: Option<Instant> = None;
+    let mut batch = Vec::new();
 
     loop {
+        // Every request waiting comes at once, so a burst asks for one read.
         let due = tokio::select! {
-            request = requests.recv() => match request {
-                None => return,
-                Some(Request::Read) => true,
-                Some(Request::Every(new_period)) => {
-                    period = new_period;
-                    next = period.map(|every| Instant::now() + every);
-                    false
+            received = requests.recv_many(&mut batch, usize::MAX) => {
+                if received == 0 {
+                    return;
                 }
+
+                let mut due = false;
+                for request in std::mem::take(&mut batch) {
+                    match request {
+                        Request::Read => due = true,
+                        Request::Every(new_period) => {
+                            period = new_period;
+                            next = period.map(|every| Instant::now() + every);
+                        }
+                    }
+                }
+
+                due
             },
             () = sleep_until(next) => true,
         };
 
         if !due {
             continue;
-        }
-
-        while let Ok(request) = requests.try_recv() {
-            if let Request::Every(new_period) = request {
-                period = new_period;
-            }
         }
 
         outlet.send_modify(Loadable::start_loading);

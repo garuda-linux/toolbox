@@ -34,7 +34,7 @@ pub(super) fn menu(ui: &mut Ui, console: &Console, commands: &CommandSender) {
     }
 
     let ctx = ui.ctx().clone();
-    let text = |id: &str| i18n::text(&ctx, id).into_owned();
+    let text = |id: &str| i18n::text(&ctx, id);
     menu_button(ui, &text("console-output-menu"), |ui| {
         let copying = ui.enabled_ui(output, |ui| menu_item(ui, &text("console-copy-output")));
 

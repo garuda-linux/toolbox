@@ -77,7 +77,7 @@ pub(super) fn section_hides(
     let (room, height, below) = match group.heading_id() {
         Some(_) if density.expanded => (
             density.label_room,
-            group_label_height(ui, density.compact),
+            group_label_height(ui, density.nav),
             density.label_below,
         ),
         Some(_) => (0.0, nav_divider_height(density.divider), 0.0),

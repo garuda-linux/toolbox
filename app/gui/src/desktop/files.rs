@@ -43,36 +43,13 @@ impl DesktopFiles {
     /// real ones.
     #[must_use = "the paths are only computed, nothing is read"]
     pub fn from_env(lookup: impl Fn(&str) -> Option<OsString>) -> Self {
-        let home = toolbox_config::Paths::from_env(&lookup)
-            .home()
-            .to_path_buf();
-
-        let absolute = |key: &str| {
-            lookup(key)
-                .map(PathBuf::from)
-                .filter(|path| path.is_absolute())
-        };
-
-        let dirs = |key: &str, defaults: &[&str]| -> Vec<PathBuf> {
-            lookup(key)
-                .map(|dirs| {
-                    std::env::split_paths(&dirs)
-                        .filter(|dir| dir.is_absolute())
-                        .collect::<Vec<_>>()
-                })
-                .filter(|dirs| !dirs.is_empty())
-                .unwrap_or_else(|| defaults.iter().map(PathBuf::from).collect())
-        };
-
-        let config_dirs = dirs("XDG_CONFIG_DIRS", &["/etc/xdg"]);
-        let data_dirs = dirs("XDG_DATA_DIRS", &["/usr/local/share", "/usr/share"]);
-
+        let paths = toolbox_config::Paths::from_env(lookup);
         Self {
-            config: absolute("XDG_CONFIG_HOME").unwrap_or_else(|| home.join(".config")),
-            config_dirs,
-            data_home: absolute("XDG_DATA_HOME").unwrap_or_else(|| home.join(".local/share")),
-            home,
-            data_dirs,
+            config: paths.config_home().to_path_buf(),
+            config_dirs: paths.config_dirs().to_vec(),
+            data_home: paths.data_home().to_path_buf(),
+            home: paths.home().to_path_buf(),
+            data_dirs: paths.data_dirs().to_vec(),
         }
     }
 

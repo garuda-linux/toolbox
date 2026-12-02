@@ -4,6 +4,7 @@ mod text;
 use std::borrow::Cow;
 
 use egui::{Context, Ui};
+use strum::VariantArray as _;
 use toolbox_core::features::search::Needle;
 use toolbox_core::features::tweaks::view::{
     Choices, Flip, Pick, Read, flag_id, garuda_update_tally,
@@ -60,7 +61,7 @@ struct Entry {
     command: TweakCommand,
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, strum::VariantArray)]
 enum Choice {
     Shell,
     Dns,
@@ -69,8 +70,6 @@ enum Choice {
 }
 
 impl Choice {
-    const ALL: [Self; 4] = [Self::Shell, Self::Dns, Self::Wifi, Self::Hblock];
-
     /// The text id of the title. The description adds `-description`.
     const fn text_id(self) -> &'static str {
         match self {
@@ -110,8 +109,9 @@ pub(super) fn shell_network(
     query: &Needle,
 ) -> bool {
     let ctx = ui.ctx().clone();
-    let matching: Vec<Choice> = Choice::ALL
-        .into_iter()
+    let matching: Vec<Choice> = Choice::VARIANTS
+        .iter()
+        .copied()
         .filter(|choice| matches(&ctx, choice.text_id(), query))
         .collect();
 

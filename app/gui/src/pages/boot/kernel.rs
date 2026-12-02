@@ -109,7 +109,7 @@ fn parameters(
         let interact = ui.spacing().interact_size.y;
         ui.spacing_mut().interact_size.y = push_height(ui);
         ui.horizontal(|ui| {
-            let name = i18n::text(&ctx, "boot-parameter-new").into_owned();
+            let name = i18n::text(&ctx, "boot-parameter-new");
             let field = text_field(
                 ui,
                 TextEdit::singleline(typed)

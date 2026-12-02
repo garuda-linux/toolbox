@@ -64,7 +64,7 @@ impl PageView for BootRepairPage {
     fn ui(&mut self, ui: &mut Ui, context: &PageContext<'_>) {
         let _ui = tracing::trace_span!("boot repair ui").entered();
         let ctx = ui.ctx().clone();
-        let text = |id: &str| i18n::text(&ctx, id).into_owned();
+        let text = |id: &str| i18n::text(&ctx, id);
         let repair = context.service::<BootRepair>();
         notes(ui, context);
 

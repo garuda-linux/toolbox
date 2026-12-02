@@ -34,6 +34,9 @@ pub enum Step {
         label: &'static str,
         takes: bool,
     },
+    /// Lets go of the queue the suite held from the start, as the end of
+    /// `queue apply` in a terminal does.
+    ReleaseQueue,
 }
 
 impl Step {

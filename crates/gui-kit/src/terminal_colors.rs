@@ -6,7 +6,7 @@
 #[cfg(test)]
 mod tests;
 
-use egui::Color32;
+use egui::{Color32, Theme};
 use toolbox_terminal::Color;
 
 use crate::Palette;
@@ -29,7 +29,7 @@ impl Ansi {
     /// Derived where the palette names no ANSI colours. Magenta and cyan
     /// mix the accent with red and green, as the palette has no second
     /// link colour.
-    pub fn of(palette: &Palette, dark: bool) -> Self {
+    pub fn of(palette: &Palette, theme: Theme) -> Self {
         if let Some(own) = palette.ansi {
             return own;
         }
@@ -45,12 +45,9 @@ impl Ansi {
             palette.view.lerp_to_gamma(palette.text, 0.8),
         ];
 
-        let bright = base.map(|color| {
-            if dark {
-                color.lerp_to_gamma(Color32::WHITE, 0.3)
-            } else {
-                color.lerp_to_gamma(Color32::BLACK, 0.25)
-            }
+        let bright = base.map(|color| match theme {
+            Theme::Dark => color.lerp_to_gamma(Color32::WHITE, 0.3),
+            Theme::Light => color.lerp_to_gamma(Color32::BLACK, 0.25),
         });
 
         let mut colours = [Color32::BLACK; 16];

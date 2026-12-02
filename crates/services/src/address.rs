@@ -35,6 +35,7 @@ pub enum AddressProblem {
 
 /// [`AddressSource`] through KDE's service, the one request the page
 /// ever sends.
+#[derive(Debug)]
 pub struct KdeGeoIp(Https);
 
 impl KdeGeoIp {

@@ -158,7 +158,7 @@ fn tabs_and_refresh_width(ui: &Ui, labels: &[&str]) -> f32 {
 fn read_again(ui: &mut Ui, name: &str, reading: bool) -> bool {
     let busy = reading.then(|| {
         let ctx = ui.ctx().clone();
-        i18n::text(&ctx, "common-reading").into_owned()
+        i18n::text(&ctx, "common-reading")
     });
 
     refresh_button_busy(ui, name, busy.as_deref())

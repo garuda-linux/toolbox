@@ -16,7 +16,9 @@ const MAX_ENTRY_CHARS: usize = 255;
 pub type LoaderEntryId = Name<LoaderEntryRule>;
 pub type LoaderDefault = Name<LoaderDefaultRule>;
 
+#[derive(Debug)]
 pub struct LoaderEntryRule;
+#[derive(Debug)]
 pub struct LoaderDefaultRule;
 
 impl Rule for LoaderEntryRule {

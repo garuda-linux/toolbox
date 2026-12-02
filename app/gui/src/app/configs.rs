@@ -5,7 +5,7 @@ use super::App;
 use crate::apply::ApplyCommand;
 use crate::command::ConfigsCommand;
 use crate::configs::Act;
-use crate::page_service::Owner;
+use crate::page_service::{Owner, PageService as _};
 
 impl App {
     pub(super) const fn run_configs(&mut self, command: &ConfigsCommand) {
@@ -25,16 +25,16 @@ impl App {
     }
 
     /// A plan the Console cannot take now is refused, as the apply service would.
-    pub(super) fn act_configs(&mut self, act: Option<Act>) {
+    pub(super) fn act_configs(&mut self, ctx: &egui::Context, act: Act) {
         match act {
-            Some(Act::Run(plan)) => {
+            Act::Run(plan) => {
                 if !self.run_owned(plan, Owner::Configs) {
-                    let next = self.services.configs.plan_refused();
-                    self.act_configs(next);
+                    for next in self.services.configs.plan_refused() {
+                        self.run_app(ctx, next);
+                    }
                 }
             }
-            Some(Act::Cancel) => self.to_service(ApplyCommand::Cancel),
-            None => {}
+            Act::Cancel => self.to_service(ApplyCommand::Cancel),
         }
     }
 }

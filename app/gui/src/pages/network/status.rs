@@ -79,7 +79,7 @@ fn shown_or<'a>(shown: Option<&'a str>, missing: &'a str) -> Value<'a> {
 fn connection(ui: &mut Ui, context: &PageContext<'_>) {
     let ctx = ui.ctx().clone();
     let network = context.service::<Network>();
-    let text = |id: &str| i18n::text(&ctx, id).into_owned();
+    let text = |id: &str| i18n::text(&ctx, id);
     heading(ui, "network-connection");
 
     let (internet, tone) = internet_state(network.connectivity());
@@ -141,7 +141,7 @@ const fn internet_state(connectivity: Option<Connectivity>) -> (&'static str, To
 /// Nothing is asked before a click.
 fn address(ui: &mut Ui, context: &PageContext<'_>) {
     let ctx = ui.ctx().clone();
-    let text = |id: &str| i18n::text(&ctx, id).into_owned();
+    let text = |id: &str| i18n::text(&ctx, id);
     let address = context.service::<Network>().address();
     let title = text("network-address");
 

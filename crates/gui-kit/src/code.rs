@@ -4,6 +4,8 @@
 #[cfg(test)]
 mod tests;
 
+use std::fmt;
+
 use egui::text::LayoutJob;
 use egui::{Color32, FontId, TextFormat, TextStyle, Ui};
 use egui_extras::syntax_highlighting::{CodeTheme, TokenType, highlight};
@@ -17,6 +19,16 @@ pub struct CodeJob {
     theme: CodeTheme,
     inks: tokens::CodeInks,
     font: FontId,
+}
+
+impl fmt::Debug for CodeJob {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("CodeJob")
+            .field("job", &self.job)
+            .field("inks", &self.inks)
+            .field("font", &self.font)
+            .finish_non_exhaustive()
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

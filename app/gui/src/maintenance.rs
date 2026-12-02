@@ -23,6 +23,7 @@ use toolbox_catalog::SkelCatalog;
 use toolbox_core::features::maintenance::opening::{Next, Opening};
 use toolbox_core::features::maintenance::page::{self, LaunchCause, PageTool, ToolRow};
 use toolbox_core::features::maintenance::{RATE_MIRRORS_PACKAGE, Tool};
+use toolbox_core::{ChangeSet, Snapshot};
 use toolbox_plan::{Plan, RootAction, Toggle};
 use toolbox_services::shelf::Shelf;
 use toolbox_system::mirrors::RankProblem;
@@ -32,7 +33,8 @@ use toolbox_system::skel::shelf;
 use crate::catalogs::Catalogs;
 use crate::command::{AppCommand, MaintenanceCommand};
 use crate::launch::Launcher;
-use crate::page_service::Handled;
+use crate::page::PageId;
+use crate::page_service::{Answer, Handled, PageService, answers};
 
 /// Why the last tool did not start or the mirrors were not ranked.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -174,46 +176,6 @@ impl Maintenance {
         self.problem = Some(MaintenanceProblem::Busy);
     }
 
-    /// The runs, the queue and Refresh need what App holds: the Console
-    /// and garuda-update's program.
-    pub fn handle(&mut self, command: &AppCommand) -> Handled {
-        let AppCommand::Maintenance(command) = command else {
-            return Handled::default();
-        };
-
-        match command {
-            MaintenanceCommand::DismissProblem => self.dismiss_problem(),
-            MaintenanceCommand::CancelRanking => self.cancel_ranking(),
-            MaintenanceCommand::Choose { entry, on } => self.choose(entry, *on),
-            MaintenanceCommand::Reset => {
-                let catalogs = Arc::clone(&self.catalogs);
-                self.reset(catalogs.skel.as_ref());
-            }
-            MaintenanceCommand::RunOperation(_)
-            | MaintenanceCommand::RunRepair(_)
-            | MaintenanceCommand::Queue {
-                operation: _,
-                on: _,
-            }
-            | MaintenanceCommand::OpenTool(_)
-            | MaintenanceCommand::InstallMissing
-            | MaintenanceCommand::Reveal(_)
-            | MaintenanceCommand::Refresh => return Handled::default(),
-        }
-
-        Handled::taken()
-    }
-
-    /// The run of a plan began, the one this page sent if it waits.
-    pub const fn plan_started(&mut self) {
-        self.opening = self.opening.started();
-    }
-
-    /// Another plan was running, so the install never started.
-    pub const fn plan_refused(&mut self) {
-        self.opening = self.opening.refused();
-    }
-
     /// The install of the ranked list began.
     pub fn mirrorlist_started(&mut self) {
         self.mirrorlist = std::mem::take(&mut self.mirrorlist).started();
@@ -232,43 +194,6 @@ impl Maintenance {
 
         if let Some(entries) = catalog.and_then(|catalog| self.shelf.begin_reset(catalog)) {
             jobs.reset(entries);
-        }
-    }
-
-    /// The results that came in since the last frame. A ranked list comes
-    /// back as the plan that installs it, and so does one that waited for
-    /// the end of another plan.
-    pub fn take(&mut self) -> Option<Plan> {
-        self.land_check();
-        let jobs = self.jobs.as_ref()?;
-        if let Some(rows) = jobs.offered() {
-            self.shelf.stock(rows);
-        }
-
-        if let Some(outcome) = jobs.reset_outcome() {
-            self.shelf.finish_reset(outcome);
-        }
-
-        if let Some(plan) = self.mirrorlist.due() {
-            return Some(plan);
-        }
-
-        let ranked = jobs.ranked()?;
-        self.ranking = false;
-        match ranked {
-            Ok(mirrorlist) => {
-                let plan = Plan::root(RootAction::InstallMirrorlist { mirrorlist });
-                Some(self.mirrorlist.landed(plan))
-            }
-            Err(RankProblem::Cancelled) => {
-                tracing::info!("ranking the Chaotic-AUR mirrors was stopped");
-                None
-            }
-            Err(problem) => {
-                tracing::error!("ranking the Chaotic-AUR mirrors failed: {problem}");
-                self.problem = Some(MaintenanceProblem::Mirrors(problem));
-                None
-            }
         }
     }
 
@@ -313,6 +238,108 @@ impl Maintenance {
 
         self.problem = None;
         launcher.start(Path::new(tool.program()), tool.args());
+    }
+}
+
+impl PageService for Maintenance {
+    /// The runs, the queue and Refresh need what App holds: the Console
+    /// and garuda-update's program.
+    fn handle(
+        &mut self,
+        command: &AppCommand,
+        _changes: &ChangeSet,
+        _snapshot: &Snapshot,
+    ) -> Handled {
+        let AppCommand::Maintenance(command) = command else {
+            return Handled::default();
+        };
+
+        match command {
+            MaintenanceCommand::DismissProblem => self.dismiss_problem(),
+            MaintenanceCommand::CancelRanking => self.cancel_ranking(),
+            MaintenanceCommand::Choose { entry, on } => self.choose(entry, *on),
+            MaintenanceCommand::Reset => {
+                let catalogs = Arc::clone(&self.catalogs);
+                self.reset(catalogs.skel.as_ref());
+            }
+            MaintenanceCommand::RunOperation(_)
+            | MaintenanceCommand::RunRepair(_)
+            | MaintenanceCommand::Queue {
+                operation: _,
+                on: _,
+            }
+            | MaintenanceCommand::OpenTool(_)
+            | MaintenanceCommand::InstallMissing
+            | MaintenanceCommand::Reveal(_)
+            | MaintenanceCommand::Refresh => return Handled::default(),
+        }
+
+        Handled::taken()
+    }
+
+    /// The results that came in since the last frame. A ranked list comes
+    /// back as the plan that installs it, and so does one that waited for
+    /// the end of another plan.
+    fn take(&mut self, _page: PageId, _snapshot: &Snapshot) -> Vec<AppCommand> {
+        self.land_check();
+        let Some(jobs) = self.jobs.as_ref() else {
+            return Vec::new();
+        };
+
+        if let Some(rows) = jobs.offered() {
+            self.shelf.stock(rows);
+        }
+
+        if let Some(outcome) = jobs.reset_outcome() {
+            self.shelf.finish_reset(outcome);
+        }
+
+        if let Some(plan) = self.mirrorlist.due() {
+            return answers([Answer::InstallMirrorlist(plan)]);
+        }
+
+        let Some(ranked) = jobs.ranked() else {
+            return Vec::new();
+        };
+
+        self.ranking = false;
+        let plan = match ranked {
+            Ok(mirrorlist) => {
+                let plan = Plan::root(RootAction::InstallMirrorlist { mirrorlist });
+                Some(self.mirrorlist.landed(plan))
+            }
+            Err(RankProblem::Cancelled) => {
+                tracing::info!("ranking the Chaotic-AUR mirrors was stopped");
+                None
+            }
+            Err(problem) => {
+                tracing::error!("ranking the Chaotic-AUR mirrors failed: {problem}");
+                self.problem = Some(MaintenanceProblem::Mirrors(problem));
+                None
+            }
+        };
+
+        answers(plan.map(Answer::InstallMirrorlist))
+    }
+
+    /// The run of a plan began, the one this page sent if it waits.
+    fn plan_started(&mut self) -> Vec<AppCommand> {
+        self.opening = self.opening.started();
+        Vec::new()
+    }
+
+    /// Another plan was running, so the install never started.
+    fn plan_refused(&mut self) -> Vec<AppCommand> {
+        self.opening = self.opening.refused();
+        Vec::new()
+    }
+
+    /// The last check of the programs may predate the end, so the disk is
+    /// asked.
+    fn plan_finished(&mut self, succeeded: bool) -> Vec<AppCommand> {
+        let launcher = self.launcher();
+        self.finish_plan(succeeded, Path::exists, launcher);
+        Vec::new()
     }
 }
 

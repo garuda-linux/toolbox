@@ -5,6 +5,8 @@
 #[cfg(test)]
 mod tests;
 
+use std::borrow::Cow;
+
 use egui::Context;
 use toolbox_core::features::diagnostics::{AnswerFault, Failure, HelperFault, Refusal};
 use toolbox_text::OutsideText;
@@ -18,7 +20,7 @@ pub(super) fn text(ctx: &Context, failure: &Failure) -> String {
     OutsideText::keep_lines(&words(ctx, failure)).into_string()
 }
 
-fn words(ctx: &Context, failure: &Failure) -> String {
+fn words(ctx: &Context, failure: &Failure) -> Cow<'static, str> {
     match failure {
         Failure::NoProgramRan => plain(ctx, "diagnostics-failed-no-program"),
         Failure::ExitCode(code) => fill(
@@ -27,7 +29,7 @@ fn words(ctx: &Context, failure: &Failure) -> String {
             &[("code", Arg::from(code))],
         ),
         Failure::Signal => plain(ctx, "diagnostics-failed-signal"),
-        Failure::Stderr(text) => text.to_owned(),
+        Failure::Stderr(text) => Cow::Owned(text.to_owned()),
         Failure::Start { program, error } => fill(
             ctx,
             "diagnostics-failed-start",
@@ -74,7 +76,7 @@ const fn refused_id(refusal: Refusal) -> &'static str {
     }
 }
 
-fn helper(ctx: &Context, fault: &HelperFault) -> String {
+fn helper(ctx: &Context, fault: &HelperFault) -> Cow<'static, str> {
     match fault {
         HelperFault::Missing => plain(ctx, "diagnostics-failed-helper-missing"),
         HelperFault::Start { error } => fill(
@@ -112,21 +114,21 @@ fn helper(ctx: &Context, fault: &HelperFault) -> String {
     }
 }
 
-fn answer(ctx: &Context, fault: &AnswerFault) -> String {
+fn answer(ctx: &Context, fault: &AnswerFault) -> Cow<'static, str> {
     match fault {
         AnswerFault::TooLong { length, limit } => fill(
             ctx,
             "diagnostics-failed-answer-too-long",
             &[("length", Arg::from(length)), ("limit", Arg::from(limit))],
         ),
-        AnswerFault::Json(text) => text.to_owned(),
+        AnswerFault::Json(text) => Cow::Owned(text.to_owned()),
     }
 }
 
-fn plain(ctx: &Context, id: &str) -> String {
-    i18n::text(ctx, id).into_owned()
+fn plain(ctx: &Context, id: &str) -> Cow<'static, str> {
+    i18n::text(ctx, id)
 }
 
-fn fill(ctx: &Context, id: &str, args: &[(&'static str, Arg<'_>)]) -> String {
-    i18n::text_with(ctx, id, args).into_owned()
+fn fill(ctx: &Context, id: &str, args: &[(&'static str, Arg<'_>)]) -> Cow<'static, str> {
+    i18n::text_with(ctx, id, args)
 }

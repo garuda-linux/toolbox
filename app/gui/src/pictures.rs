@@ -10,6 +10,7 @@ mod tests;
 
 use std::cell::RefCell;
 use std::collections::HashMap;
+use std::fmt;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -44,6 +45,12 @@ pub struct Layered<L, S> {
     theme: L,
     read: Box<dyn Fn() -> S + Send>,
     cache: Option<S>,
+}
+
+impl<L, S> fmt::Debug for Layered<L, S> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Layered").finish_non_exhaustive()
+    }
 }
 
 pub type SystemPictures = Layered<Arc<Indexed<SystemIcons>>, AppStreamIcons>;
@@ -255,8 +262,8 @@ impl Pictures {
     }
 }
 
-impl std::fmt::Debug for Pictures {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+impl fmt::Debug for Pictures {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Pictures").finish_non_exhaustive()
     }
 }

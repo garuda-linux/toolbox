@@ -110,7 +110,7 @@ fn printed_colours_read_on_the_solid_terminal_and_on_the_glass() {
 #[test]
 fn printed_colours_move_in_lightness_only_and_away_from_the_terminal() {
     for (theme, palette, tokens) in every_theme() {
-        let desktop = Ansi::of(&view(&palette, &tokens), theme == Theme::Dark);
+        let desktop = Ansi::of(&view(&palette, &tokens), theme);
         for index in PRINTED {
             let was = ansi_colour(&desktop, &palette, &tokens, index);
             let now = ansi_colour(&tokens.terminal_ansi, &palette, &tokens, index);
@@ -139,7 +139,7 @@ fn a_colour_that_reads_already_is_kept() {
     let theme = Theme::Dark;
     let palette = Palette::fallback(theme);
     let tokens = Tokens::derive(&palette, theme);
-    let desktop = Ansi::of(&view(&palette, &tokens), true);
+    let desktop = Ansi::of(&view(&palette, &tokens), Theme::Dark);
 
     // The dark fallback's green reaches 12:1 on the terminal.
     assert_eq!(

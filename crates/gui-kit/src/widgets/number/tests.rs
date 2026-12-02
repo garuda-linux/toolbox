@@ -3,7 +3,7 @@ use egui::epaint::text::CharIndex;
 use egui::{Key, TextBuffer as _, TextEdit};
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
 
-use super::super::{number_field, text_field_with_unit};
+use super::super::{NumberCommit, NumberField, text_field_with_unit};
 use super::committed;
 use super::digits::Digits;
 use crate::testing::{harness, painted_text};
@@ -13,7 +13,10 @@ const WIDTH: f32 = 72.0;
 fn shown(value: u32) -> egui_kittest::Harness<'static, u32> {
     let mut harness = harness(300.0, 80.0).build_ui_state(
         |ui, value: &mut u32| {
-            number_field(ui, value, 1..=30, WIDTH, ("Pings", "Pings"));
+            NumberField::new(value, 1..=30)
+                .width(WIDTH)
+                .name("Pings")
+                .show(ui);
         },
         value,
     );
@@ -180,8 +183,16 @@ fn a_screen_reader_hears_the_number_and_its_range() {
 fn fields_named_alike_keep_their_own_typing() {
     let mut harness = harness(300.0, 120.0).build_ui_state(
         |ui, values: &mut (u32, u32)| {
-            number_field(ui, &mut values.0, 1..=30, WIDTH, ("first", "Pings"));
-            number_field(ui, &mut values.1, 1..=30, WIDTH, ("second", "Pings"));
+            NumberField::new(&mut values.0, 1..=30)
+                .width(WIDTH)
+                .name("Pings")
+                .id_salt("first")
+                .show(ui);
+            NumberField::new(&mut values.1, 1..=30)
+                .width(WIDTH)
+                .name("Pings")
+                .id_salt("second")
+                .show(ui);
         },
         (3, 7),
     );
@@ -208,4 +219,96 @@ fn fields_named_alike_keep_their_own_typing() {
         .collect();
 
     assert_eq!(values, [Some("9".to_owned()), Some("7".to_owned())]);
+}
+
+fn committing(value: u32) -> egui_kittest::Harness<'static, (u32, Option<NumberCommit>)> {
+    let mut harness = harness(300.0, 80.0).build_ui_state(
+        |ui, (value, last): &mut (u32, Option<NumberCommit>)| {
+            let shown = NumberField::new(value, 1..=30)
+                .width(WIDTH)
+                .name("Pings")
+                .show(ui);
+
+            *last = shown.commit.or(*last);
+        },
+        (value, None),
+    );
+
+    harness.run();
+    harness
+}
+
+fn type_into(
+    harness: &mut egui_kittest::Harness<'static, (u32, Option<NumberCommit>)>,
+    text: &str,
+) {
+    harness
+        .get_by_role_and_label(Role::SpinButton, "Pings")
+        .click();
+    harness.run();
+    harness.key_press_modifiers(egui::Modifiers::COMMAND, Key::A);
+    harness.run();
+    if text.is_empty() {
+        harness.key_press(Key::Backspace);
+    } else {
+        harness
+            .get_by_role_and_label(Role::SpinButton, "Pings")
+            .type_text(text);
+    }
+
+    harness.run();
+    harness.key_press(Key::Enter);
+    harness.run();
+}
+
+#[test]
+fn a_number_held_to_the_range_says_what_was_asked_and_kept() {
+    let mut harness = committing(5);
+
+    type_into(&mut harness, "99");
+
+    assert_eq!(
+        *harness.state(),
+        (
+            30,
+            Some(NumberCommit::Set {
+                asked: 99,
+                kept: 30
+            })
+        )
+    );
+}
+
+#[test]
+fn an_emptied_field_commits_cleared_and_keeps_the_value() {
+    let mut harness = committing(5);
+
+    type_into(&mut harness, "");
+
+    assert_eq!(*harness.state(), (5, Some(NumberCommit::Cleared)));
+}
+
+#[test]
+fn leaving_the_field_unchanged_commits_nothing() {
+    let mut harness = committing(5);
+
+    type_into(&mut harness, "5");
+
+    assert_eq!(*harness.state(), (5, None));
+}
+
+#[test]
+fn a_step_is_a_commit_of_its_own() {
+    let mut harness = committing(5);
+    harness
+        .get_by_role_and_label(Role::SpinButton, "Pings")
+        .click();
+    harness.run();
+    harness.key_press(Key::ArrowUp);
+    harness.run();
+
+    assert_eq!(
+        *harness.state(),
+        (6, Some(NumberCommit::Set { asked: 6, kept: 6 }))
+    );
 }

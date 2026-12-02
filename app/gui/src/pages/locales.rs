@@ -8,6 +8,7 @@ mod system;
 mod tests;
 
 use egui::Ui;
+use strum::VariantArray as _;
 use toolbox_core::features::locales::view::{locales_known, packs_known};
 use toolbox_core::features::locales::{Filter, PackOrder};
 use toolbox_gui_kit::icons::Icon;
@@ -30,7 +31,7 @@ use crate::page::PageId;
 /// fill a window.
 const SKELETON_ROWS: usize = 8;
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, strum::VariantArray)]
 enum Tab {
     #[default]
     Locales,
@@ -78,7 +79,7 @@ impl PageView for LocalesPage {
         // The system's state is read again through the app, so Read again
         // spins on every refresh and before the first reading.
         let reading = !context.probed || context.snapshot_reading;
-        let done = tabbed_header_reading(ui, ids, &[Tab::Locales, Tab::Packs], self.tab, reading);
+        let done = tabbed_header_reading(ui, ids, Tab::VARIANTS, self.tab, reading);
         if let Some(picked) = done.picked {
             self.tab = picked;
             if context.service::<Locales>().refusal().is_some() {
@@ -306,5 +307,11 @@ fn nothing(ui: &mut Ui, (icon, id): (Icon, &str), search: &mut String) {
 
 fn refusal(ui: &mut Ui, context: &PageContext<'_>) {
     let refused = context.service::<Locales>().refusal();
-    refused_page_banner(ui, context, refused, PageId::Locales, "locales-dismiss");
+    refused_page_banner(
+        ui,
+        context,
+        refused,
+        Tone::Error,
+        (PageId::Locales, "locales-dismiss"),
+    );
 }

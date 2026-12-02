@@ -1,9 +1,32 @@
+use std::cell::RefCell;
+use std::rc::Rc;
+
 use toolbox_appmenu::{Entry, Item, Menu, Modifier, Toggle};
 
-use super::{MenuState, menu};
+use super::{MenuBar, MenuState, Shown, menu};
 use crate::command::UiCommand;
 use crate::page::PageId;
 use crate::zoom::Zoom;
+
+/// A desktop's menu bar that keeps every menu it was given.
+#[derive(Clone, Default)]
+struct Bar(Rc<RefCell<Vec<Menu<UiCommand>>>>);
+
+impl MenuBar for Bar {
+    fn show(&mut self, menu: Menu<UiCommand>) {
+        self.0.borrow_mut().push(menu);
+    }
+}
+
+fn on_bar() -> (Shown, Bar) {
+    let bar = Bar::default();
+    let shown = Shown {
+        bar: Box::new(bar.clone()),
+        state: None,
+    };
+
+    (shown, bar)
+}
 
 fn state() -> MenuState {
     MenuState {
@@ -203,4 +226,28 @@ fn items_show_the_shortcuts_the_window_answers() {
         item(&menu, "appmenu-file", UiCommand::ReviewChanges).shortcut,
         None
     );
+}
+
+#[test]
+fn the_bar_shows_the_menu_of_a_new_state_and_nothing_for_the_same_one() {
+    let (mut shown, bar) = on_bar();
+    let queued = MenuState {
+        queued: true,
+        page: PageId::Packages,
+        ..state()
+    };
+
+    shown.follow(state(), ToOwned::to_owned);
+    shown.follow(state(), ToOwned::to_owned);
+    shown.follow(queued, ToOwned::to_owned);
+
+    let menus = bar.0.borrow();
+    assert_eq!(menus.len(), 2, "an unchanged state sends nothing");
+    let review = |menu| item(menu, "appmenu-file", UiCommand::ReviewChanges).enabled;
+    let packages = |menu| item(menu, "appmenu-go", UiCommand::Navigate(PageId::Packages)).toggle;
+    assert!(!review(&menus[0]));
+    assert!(review(&menus[1]));
+    assert_eq!(packages(&menus[0]), Toggle::Radio(false));
+    assert_eq!(packages(&menus[1]), Toggle::Radio(true));
+    assert_eq!(menus[1].menus[0].label, "appmenu-file");
 }

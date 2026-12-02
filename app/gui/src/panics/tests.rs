@@ -1,4 +1,6 @@
+use std::os::unix::fs::PermissionsExt as _;
 use std::panic::Location;
+use std::path::Path;
 
 use super::{MAX_CRASH_BYTES, headline, record};
 
@@ -30,10 +32,12 @@ fn what_a_panic_does_not_say_is_left_out() {
     );
 }
 
+fn mode_of(file: &Path) -> u32 {
+    std::fs::metadata(file).unwrap().permissions().mode() & 0o777
+}
+
 #[test]
 fn every_panic_is_added_to_the_crash_file_for_the_owner_alone() {
-    use std::os::unix::fs::PermissionsExt as _;
-
     let folder = tempfile::tempdir().unwrap();
     let file = folder.path().join("state/garuda-toolbox/crash.log");
 
@@ -41,10 +45,23 @@ fn every_panic_is_added_to_the_crash_file_for_the_owner_alone() {
     record(&file, "panic in main: second\n").unwrap();
 
     let text = std::fs::read_to_string(&file).unwrap();
-    let mode = std::fs::metadata(&file).unwrap().permissions().mode() & 0o777;
-
     assert_eq!(text, "panic in main: first\npanic in main: second\n");
-    assert_eq!(mode, 0o600, "the backtraces hold paths of the user");
+    assert_eq!(
+        mode_of(&file),
+        0o600,
+        "the backtraces hold paths of the user"
+    );
+}
+
+#[test]
+fn a_crash_file_left_readable_by_others_is_the_owners_again() {
+    let folder = tempfile::tempdir().unwrap();
+    let file = folder.path().join("crash.log");
+    std::fs::write(&file, "panic in main: older\n").unwrap();
+    std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o644)).unwrap();
+
+    record(&file, "panic in main: newer\n").unwrap();
+    assert_eq!(mode_of(&file), 0o600);
 }
 
 #[test]

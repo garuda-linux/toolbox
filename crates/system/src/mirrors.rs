@@ -70,6 +70,7 @@ pub trait MirrorRanking: Send + Sync {
     fn rank(&self, cancel: &Arc<AtomicBool>) -> Result<Mirrorlist, RankProblem>;
 }
 
+#[derive(Debug)]
 pub struct RateMirrors {
     program: PathBuf,
 }

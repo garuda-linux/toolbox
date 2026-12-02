@@ -152,7 +152,7 @@ fn merge_row(
 fn tool_row(ui: &mut Ui, context: &PageContext<'_>, (tool, button_width): (&ToolRow, f32)) {
     let ctx = ui.ctx().clone();
     let id = tool.tool.text_id();
-    let mut detail = i18n::text(&ctx, &format!("{id}-detail")).into_owned();
+    let mut detail = i18n::text(&ctx, &format!("{id}-detail"));
     let mirrors = tool.tool == PageTool::ChaoticMirrors;
     let ranking = mirrors && context.service::<Maintenance>().ranking();
     let note = if ranking {
@@ -166,8 +166,8 @@ fn tool_row(ui: &mut Ui, context: &PageContext<'_>, (tool, button_width): (&Tool
     };
 
     if let Some(note) = note {
-        detail.push('\n');
-        detail.push_str(&i18n::text(&ctx, note));
+        detail.to_mut().push('\n');
+        detail.to_mut().push_str(&i18n::text(&ctx, note));
     }
 
     let button = if tool.installed {

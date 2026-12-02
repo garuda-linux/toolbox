@@ -8,6 +8,7 @@
 
 mod more;
 
+use std::borrow::Cow;
 use std::collections::BTreeSet;
 use std::fmt;
 
@@ -64,10 +65,10 @@ enum Login {
 /// What each field says is wrong with it, `None` where nothing is.
 #[derive(Default)]
 struct Problems {
-    name: Option<String>,
-    full_name: Option<String>,
-    home: Option<String>,
-    uid: Option<String>,
+    name: Option<Cow<'static, str>>,
+    full_name: Option<Cow<'static, str>>,
+    home: Option<Cow<'static, str>>,
+    uid: Option<Cow<'static, str>>,
 }
 
 impl fmt::Debug for AddUser {
@@ -203,7 +204,7 @@ impl AddUser {
         context: &PageContext<'_>,
         problems: &Problems,
         password_ok: bool,
-    ) -> Option<String> {
+    ) -> Option<Cow<'static, str>> {
         let (first, second) = self.password.texts();
         let form = AddForm {
             name: &self.name,
@@ -222,7 +223,7 @@ impl AddUser {
             None => return None,
         };
 
-        Some(i18n::text(ctx, id).into_owned())
+        Some(i18n::text(ctx, id))
     }
 
     fn required(
@@ -232,7 +233,7 @@ impl AddUser {
         context: &PageContext<'_>,
         problems: &Problems,
     ) {
-        let text = |id: &str| i18n::text(ctx, id).into_owned();
+        let text = |id: &str| i18n::text(ctx, id);
         let full_labels = (
             text("users-field-full-name"),
             text("users-field-full-name-hint"),

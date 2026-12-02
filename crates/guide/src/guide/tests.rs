@@ -86,9 +86,9 @@ fn search_finds_a_heading_and_points_at_it() {
 
     let hits = guide.search("LTS switch");
     assert_eq!(hits.len(), 1);
-    assert_eq!(hits[0].file, "kernels.md");
-    assert_eq!(hits[0].anchor.as_deref(), Some("install-a-kernel"));
-    assert_eq!(hits[0].heading.as_deref(), Some("Install a kernel"));
+    assert_eq!(hits[0].page.file, "kernels.md");
+    assert_eq!(hits[0].anchor, Some("install-a-kernel"));
+    assert_eq!(hits[0].heading, Some("Install a kernel"));
     assert!(hits[0].snippet.contains("linux-lts"));
 }
 
@@ -99,7 +99,7 @@ fn search_ranks_a_page_title_above_a_word_in_the_text() {
     let hits = guide.search("kernel");
     let places: Vec<_> = hits
         .iter()
-        .map(|hit| (hit.file.as_str(), hit.anchor.as_deref()))
+        .map(|hit| (hit.page.file.as_str(), hit.anchor))
         .collect();
 
     assert_eq!(

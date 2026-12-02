@@ -11,6 +11,8 @@ mod rows;
 #[cfg(test)]
 mod tests;
 
+use std::borrow::Cow;
+
 use egui::{Label, Ui};
 use toolbox_core::features::diagnostics::{Collector, Refusal, Selection};
 use toolbox_gui_kit::UiExt as _;
@@ -137,7 +139,7 @@ fn running(ui: &mut Ui, text: &str, detail: &str) {
     });
 }
 
-fn collecting_step(ctx: &egui::Context, collector: Collector, step: i32) -> String {
+fn collecting_step(ctx: &egui::Context, collector: Collector, step: i32) -> Cow<'static, str> {
     let part = collector_name(ctx, collector);
     i18n::text_with(
         ctx,
@@ -148,7 +150,6 @@ fn collecting_step(ctx: &egui::Context, collector: Collector, step: i32) -> Stri
             ("count", Arg::from(Collector::VARIANTS.len())),
         ],
     )
-    .into_owned()
 }
 
 /// Nothing before the first collection: the rows above say what to do.
@@ -157,10 +158,9 @@ fn status(ui: &mut Ui, context: &PageContext<'_>) {
     let page = context.service::<Diagnostics>().page();
     let selection = page
         .selection
-        .map_or_else(String::new, |selection| selection_name(&ctx, selection));
+        .map_or_else(Cow::default, |selection| selection_name(&ctx, selection));
 
-    let named =
-        |id: &str| i18n::text_with(&ctx, id, &[("name", Arg::from(&selection))]).into_owned();
+    let named = |id: &str| i18n::text_with(&ctx, id, &[("name", Arg::from(&selection))]);
 
     match page.state {
         State::Idle => {}
@@ -215,12 +215,12 @@ fn status(ui: &mut Ui, context: &PageContext<'_>) {
     }
 }
 
-pub(super) fn selection_name(ctx: &egui::Context, selection: Selection) -> String {
-    i18n::text(ctx, selection_id(selection)).into_owned()
+pub(super) fn selection_name(ctx: &egui::Context, selection: Selection) -> Cow<'static, str> {
+    i18n::text(ctx, selection_id(selection))
 }
 
-fn collector_name(ctx: &egui::Context, collector: Collector) -> String {
-    i18n::text(ctx, collector_id(collector)).into_owned()
+fn collector_name(ctx: &egui::Context, collector: Collector) -> Cow<'static, str> {
+    i18n::text(ctx, collector_id(collector))
 }
 
 // The ids are literals, so grep and the catalog checks see every one.

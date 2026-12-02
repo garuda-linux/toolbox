@@ -1,10 +1,11 @@
 # Icon meanings
 
 One icon means one thing. A page's icon appears for that page only (the
-sidebar, the palette, links to it, its own empty states). Glyphs are the
-constants of `crates/gui-kit/src/icons.rs`, colour icons those of
-`crates/gui-kit/src/icons/colour.rs`. The list of every icon is
-`icons/all.rs`. Bundled files live in `crates/gui-kit/assets/icons/`
+sidebar, the palette, links to it, its own empty states). Every icon is a
+line `NAME: kind "name"` of the table in `crates/gui-kit/src/icons/table.rs`,
+its kind `glyph`, `action` or `colour`. The table makes the glyph constants
+of `icons`, the colour icons of `icons::colour` and the list `icons::ALL`.
+Bundled files live in `crates/gui-kit/assets/icons/`
 (glyphs) and `assets/icons/colour/` (colour icons). Page icons are in
 `app/gui/src/page_ui.rs`. Tests guarding these rules live in
 `icons/tests.rs`, `page_ui/tests.rs`, `tokens/tests/tiles.rs` and
@@ -30,7 +31,7 @@ constants of `crates/gui-kit/src/icons.rs`, colour icons those of
   note take the information icon, as KDE has no neutral one. Banners,
   toasts, error rows, empty states and Home status rows show this mark.
 - Row icons: `Icon::for_row` maps a glyph to the colour icon KDE apps use
-  for the same thing (`colour::of_row`). A glyph with no colour file keeps
+  for the same thing (`icons/row.rs`). A glyph with no colour file keeps
   its symbol. Row icons draw on no tile, at 22 px (`ICON_EDGE`), in the
   text colour for a glyph.
 - Sidebar entries draw their page icon at 22 px in a 36 px entry

@@ -1,6 +1,6 @@
 use std::collections::BTreeSet;
 
-use toolbox_plan::{ConfigReload, GroupName, PackageName, UnitName};
+use toolbox_plan::{ConfigReload, EntryId, GroupName, PackageName, UnitName};
 
 use super::{Check, RawCheck, RawEntry, Requires, ToggleEntry, conflicts, extras, user_config};
 use crate::{EntryProblem, Problem, source};
@@ -31,6 +31,7 @@ impl RawEntry {
         } = self;
 
         source::claim_id(&id, seen)?;
+        let id = EntryId::new(id).map_err(|_invalid| Problem::BadId)?;
         texts(&title, &description)?;
 
         let check = check.validate()?;
@@ -57,6 +58,11 @@ impl RawEntry {
 impl ToggleEntry {
     /// The stable id, unique in its catalog file.
     pub fn id(&self) -> &str {
+        self.id.as_str()
+    }
+
+    /// [`Self::id`] as the value object a command and a refusal carry.
+    pub const fn entry_id(&self) -> &EntryId {
         &self.id
     }
 

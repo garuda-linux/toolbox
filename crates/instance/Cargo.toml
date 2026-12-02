@@ -8,10 +8,12 @@ rust-version.workspace = true
 publish.workspace = true
 
 [dependencies]
+strum.workspace = true
+thiserror.workspace = true
 tokio = { workspace = true, features = ["sync", "time"] }
 tracing.workspace = true
 toolbox-plan.workspace = true
-zbus = { workspace = true, features = ["service"] }
+zbus = { workspace = true, features = ["proxy", "service"] }
 
 [dev-dependencies]
 parking_lot.workspace = true

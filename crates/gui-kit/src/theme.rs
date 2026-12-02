@@ -29,7 +29,8 @@ pub const CONTROL_RADIUS: u8 = 7;
 /// Section cards and frames, and the Console's terminal: Darkly's frame,
 /// `CornerRadius` less one (darklyhelper.cpp:466).
 pub const CARD_RADIUS: u8 = 8;
-/// Popovers, menus and sheets: Darkly's `CornerRadius` (darkly.kcfg:57).
+/// Popovers, menus and sheets: Darkly's `CornerRadius` (darkly.kcfg:57),
+/// as its menus draw it (darklystyle.cpp:4753).
 pub const POPOVER_RADIUS: u8 = 9;
 /// Text fields and spin boxes: Darkly's line edit, `CornerRadius` less one
 /// (darklyhelper.cpp:1045).

@@ -27,7 +27,7 @@ const ATTEMPTS: u32 = 16;
 const EXTENSION: &str = "stderr";
 
 #[derive(Debug)]
-pub(super) struct StderrFile {
+pub struct StderrFile {
     path: PathBuf,
 }
 

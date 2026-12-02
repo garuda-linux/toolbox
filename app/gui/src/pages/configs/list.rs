@@ -1,3 +1,4 @@
+use std::borrow::Cow;
 use std::collections::BTreeSet;
 
 use egui::{Key, Label, Ui};
@@ -59,7 +60,7 @@ pub fn show(
     cache: &mut Rows,
 ) {
     let ctx = ui.ctx().clone();
-    let text = |id: &str| i18n::text(&ctx, id).into_owned();
+    let text = |id: &str| i18n::text(&ctx, id);
     let configs = context.service::<Configs>();
     let catalog = match configs.catalog() {
         Ok(catalog) => catalog,
@@ -118,7 +119,7 @@ pub fn show(
 
 fn nothing(ui: &mut Ui, search: &mut String) {
     let ctx = ui.ctx().clone();
-    let text = |id: &str| i18n::text(&ctx, id).into_owned();
+    let text = |id: &str| i18n::text(&ctx, id);
     if search.is_empty() {
         empty_state(ui, icons::DOCUMENT_PREVIEW, &text("configs-none"), "");
         return;
@@ -241,7 +242,7 @@ fn controls(
     expanded: &mut BTreeSet<String>,
 ) {
     let ctx = ui.ctx().clone();
-    let text = |id: &str| i18n::text(&ctx, id).into_owned();
+    let text = |id: &str| i18n::text(&ctx, id);
 
     // Files of the user can also open in the desktop's app. The menu
     // comes before the button, as on every page.
@@ -328,7 +329,7 @@ fn hover(ctx: &egui::Context, row: &Row) -> String {
         .filter(|link| *link != texts::row_status(ctx, row));
 
     link.into_iter()
-        .chain((!description.is_empty()).then_some(description))
+        .chain((!description.is_empty()).then_some(Cow::Owned(description)))
         .collect::<Vec<_>>()
         .join("\n")
 }

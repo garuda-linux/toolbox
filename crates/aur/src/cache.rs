@@ -6,6 +6,7 @@
 #[cfg(test)]
 mod tests;
 
+use std::fmt;
 use std::io::{self, ErrorKind};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -38,6 +39,15 @@ pub struct Cache {
     transport: Arc<dyn Transport>,
     clock: Arc<dyn Clock>,
     lock: Mutex<()>,
+}
+
+impl fmt::Debug for Cache {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Cache")
+            .field("folder", &self.folder)
+            .field("lock", &self.lock)
+            .finish_non_exhaustive()
+    }
 }
 
 /// What the last attempt left behind besides the copy.

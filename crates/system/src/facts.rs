@@ -7,6 +7,7 @@ mod machine;
 #[cfg(test)]
 mod tests;
 
+use std::fmt;
 use std::sync::Arc;
 
 use jiff::Timestamp;
@@ -47,6 +48,12 @@ pub struct FactSources {
     pub orphans: Arc<dyn OrphanSource>,
     pub machine: Arc<dyn MachineSource>,
     pub units: Arc<dyn FailedUnitSource>,
+}
+
+impl fmt::Debug for FactSources {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("FactSources").finish_non_exhaustive()
+    }
 }
 
 impl FactSources {

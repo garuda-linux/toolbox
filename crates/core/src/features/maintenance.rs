@@ -165,6 +165,7 @@ impl RunNow {
 /// The queued operations. They are not system state, so nothing a probe
 /// sees fulfils them: they stay until removed or until their steps
 /// succeeded ([`crate::ChangeSet::drop_done_one_offs`]).
+#[derive(Debug)]
 pub struct Operations;
 
 impl Operations {

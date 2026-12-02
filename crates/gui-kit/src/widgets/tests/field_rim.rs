@@ -5,7 +5,7 @@ use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
 
 use super::super::{
-    SearchTexts, number_field, search_field, text_box, text_field, text_field_with_unit,
+    NumberField, SearchTexts, search_field, text_box, text_field, text_field_with_unit,
 };
 use super::top_light::rects_within;
 use crate::testing::{filled_rect, harness, rim_colours_around};
@@ -26,7 +26,12 @@ const KINDS: [fn(&mut Ui); 5] = [
         let response = text_field_with_unit(ui, TextEdit::singleline(&mut text), "min");
         named(ui, &response);
     },
-    |ui| _ = number_field(ui, &mut 5, 0..=10, 72.0, (NAME, NAME)),
+    |ui| {
+        NumberField::new(&mut 5, 0..=10)
+            .width(72.0)
+            .name(NAME)
+            .show(ui);
+    },
     |ui| {
         let texts = SearchTexts {
             name: NAME,

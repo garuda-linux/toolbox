@@ -4,8 +4,8 @@
 use toolbox_plan::Protection;
 use toolbox_state::packages::{InstallReason, LocalNode, PackageGraph};
 
-use super::super::{Refusal, toggle};
-use super::{catalog, snapshot};
+use super::super::{Refusal, Subject};
+use super::{catalog, snapshot, toggle};
 use crate::features::Refused;
 use crate::test_support::package;
 use crate::{ChangeSet, Toggle};
@@ -35,7 +35,7 @@ fn the_git_build_meets_the_package_rules() {
         toggle(&catalog(), "docker", Toggle::Off, &system, &mut changes),
         Err(Refused::new(
             Refusal::TakesAlong(Protection::Boot),
-            "efibootmgr".to_owned()
+            Subject::Package(package("efibootmgr"))
         ))
     );
     assert!(changes.is_empty());

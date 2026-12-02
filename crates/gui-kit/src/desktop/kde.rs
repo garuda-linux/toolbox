@@ -4,8 +4,9 @@
 mod tests;
 
 use egui::Color32;
+use toolbox_plan::ini;
 
-use super::{Colors, DesktopTheme, FontSpec, ini};
+use super::{Colors, DesktopTheme, FontSpec};
 
 /// Qt 5 wrote weights on a 0 to 99 scale, Qt 6 writes CSS weights. Each
 /// Qt 5 step maps to the CSS weight it stands for in `QFont::Weight`.

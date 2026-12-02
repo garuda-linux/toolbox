@@ -16,10 +16,7 @@
 //! raised face, the face inset 2 px, the focus as the fill, and the sizes of
 //! `pushButtonSizeFromContents` (darklystyle.cpp).
 
-use egui::{
-    Color32, CornerRadius, Rect, Response, Role, Sense, Stroke, StrokeKind, Ui, WidgetInfo, pos2,
-    vec2,
-};
+use egui::{Color32, CornerRadius, Rect, Response, Sense, Stroke, StrokeKind, Ui, pos2, vec2};
 
 mod flat;
 pub(super) mod look;
@@ -32,7 +29,7 @@ use look::{press_overlay, push_fill, push_shadow, push_width, tool_fill};
 
 use super::focus::focus_from_keyboard;
 use super::line;
-use super::press::{Pointer, faded, hover_amount};
+use super::press::{Pointer, describe_button, faded, hover_amount};
 use super::top_light::paint_button_top_light;
 use crate::fonts::{BODY, Weight};
 use crate::icons::{self, Icon};
@@ -178,7 +175,7 @@ fn pill(ui: &mut Ui, text: &str, kind: ButtonKind, width: f32, icon: Option<Icon
     let size = vec2(push_width(galley.size().x + run, width), push_height(ui));
 
     let (rect, response) = ui.allocate_exact_size(size, Sense::click());
-    response.widget_info(|| WidgetInfo::labeled(Role::Button, ui.is_enabled(), text));
+    describe_button(ui, &response, text);
 
     if ui.is_rect_visible(rect) {
         // A disabled Ui fades the button's own colours, the rule in
@@ -224,7 +221,7 @@ fn pill(ui: &mut Ui, text: &str, kind: ButtonKind, width: f32, icon: Option<Icon
             );
 
             let theme = icons::theme_in_use(ui.ctx());
-            icon.image(theme.as_deref(), ink)
+            icon.image(ui.ctx(), theme.as_deref(), ink)
                 .fit_to_exact_size(vec2(ICON_SIZE, ICON_SIZE))
                 .paint_at(ui, glyph);
         }

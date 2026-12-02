@@ -14,7 +14,7 @@ pub fn paint_icon(ui: &Ui, centre: Pos2, icon: Icon) {
     let edge = ICON_EDGE;
     let tint = tokens::current(ui.ctx()).text;
     let theme = crate::icons::theme_in_use(ui.ctx());
-    icon.image(theme.as_deref(), tint)
+    icon.image(ui.ctx(), theme.as_deref(), tint)
         .fit_to_exact_size(vec2(edge, edge))
         .paint_at(ui, Rect::from_center_size(centre, vec2(edge, edge)));
 }

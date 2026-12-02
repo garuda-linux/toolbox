@@ -4,45 +4,18 @@ use egui::Theme;
 use egui::accesskit::{Role, Toggled};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
-use parking_lot::Mutex;
 use toolbox_config::{RefreshInterval, Settings};
-use toolbox_gui::settings::SettingsStore;
+use toolbox_gui::settings::testing::KeptSettings;
 use toolbox_gui::{App, PreferencesSetup, Setup};
 
 use crate::common::{TALL, shared_runtime, window};
 use crate::look::look_for;
 
-#[derive(Debug, Default)]
-pub struct Kept {
-    saved: Vec<Settings>,
-    autostart: Vec<bool>,
-}
-
-#[derive(Debug, Default)]
-pub struct Recorder(Mutex<Kept>);
-
-impl Recorder {
-    /// Every settings file the app asked to write, the newest last.
-    pub fn saved(&self) -> Vec<Settings> {
-        self.0.lock().saved.clone()
-    }
-}
-
-impl SettingsStore for Recorder {
-    fn save(&self, settings: Settings) {
-        self.0.lock().saved.push(settings);
-    }
-
-    fn set_autostart(&self, on: bool) {
-        self.0.lock().autostart.push(on);
-    }
-}
-
-pub fn settings() -> (Harness<'static, App>, Arc<Recorder>) {
+pub fn settings() -> (Harness<'static, App>, Arc<KeptSettings>) {
     settings_on(Theme::Dark)
 }
 
-pub fn settings_on(theme: Theme) -> (Harness<'static, App>, Arc<Recorder>) {
+pub fn settings_on(theme: Theme) -> (Harness<'static, App>, Arc<KeptSettings>) {
     settings_on_with(theme, false)
 }
 
@@ -52,8 +25,8 @@ pub fn settings_on(theme: Theme) -> (Harness<'static, App>, Arc<Recorder>) {
 pub fn settings_on_with(
     theme: Theme,
     desktop_blur: bool,
-) -> (Harness<'static, App>, Arc<Recorder>) {
-    let store = Arc::new(Recorder::default());
+) -> (Harness<'static, App>, Arc<KeptSettings>) {
+    let store = Arc::new(KeptSettings::default());
     let kept = Arc::clone(&store);
     let look = look_for(shared_runtime(), theme);
     let mut harness = window(TALL).with_theme(theme).build_eframe(move |cc| {
@@ -121,7 +94,7 @@ fn start_at_login_reaches_the_store() {
         .click();
     harness.run();
 
-    assert_eq!(store.0.lock().autostart, [true]);
+    assert_eq!(store.autostart(), [true]);
 }
 
 #[test]
@@ -133,7 +106,7 @@ fn checks_turned_off_are_saved() {
         .click();
     harness.run();
 
-    let saved = &store.0.lock().saved;
+    let saved = store.saved();
     assert_eq!(
         saved.last().map(|settings| settings.status.refresh),
         Some(RefreshInterval::Off)
@@ -190,8 +163,8 @@ fn the_services_page_opens_on_the_users_units_at_once() {
 }
 
 #[test]
-fn another_language_changes_the_texts_at_once() {
-    let (mut harness, _store) = settings();
+fn another_language_changes_the_texts_at_once_and_is_saved() {
+    let (mut harness, store) = settings();
 
     harness
         .get_by_role_and_label(Role::ComboBox, "Language")
@@ -201,6 +174,15 @@ fn another_language_changes_the_texts_at_once() {
     harness.run();
 
     assert!(harness.query_all_by_label("Einstellungen").next().is_some());
+    let saved = store.saved();
+    let language = saved
+        .last()
+        .and_then(|settings| settings.general.language.as_ref());
+
+    assert_eq!(
+        language.map(toolbox_config::Language::as_str),
+        Some("de-DE")
+    );
 }
 
 #[test]

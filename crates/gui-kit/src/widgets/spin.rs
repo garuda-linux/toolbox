@@ -12,7 +12,7 @@ use egui::{Id, Pos2, Rect, Response, Sense, Shape, Stroke, Ui, WidgetInfo, pos2,
 
 use super::field::{INSET, field_height, paint_field};
 use super::focus::focus_from_keyboard;
-use super::number::inset_number_with_unit;
+use super::number::NumberField;
 use crate::theme::FIELD_RADIUS;
 use crate::tokens::{self, mix};
 
@@ -40,7 +40,7 @@ pub struct SpinTexts<'a> {
 }
 
 #[derive(Clone, Copy)]
-enum Step {
+pub(super) enum Step {
     Less,
     More,
 }
@@ -95,13 +95,13 @@ pub fn spin_field(
     }
 
     let number = ui.put(text, |ui: &mut Ui| {
-        inset_number_with_unit(
-            ui,
-            value,
-            range.clone(),
-            text.width(),
-            (texts.salt, texts.name, texts.unit),
-        )
+        NumberField::new(value, range.clone())
+            .width(text.width())
+            .inset_unit(texts.unit)
+            .name(texts.name)
+            .id_salt(texts.salt)
+            .show(ui)
+            .response
     });
 
     if stepper(

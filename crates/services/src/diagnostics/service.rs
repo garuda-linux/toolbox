@@ -47,7 +47,7 @@ pub trait DiagnosticsSink: Send + Sync {
     fn note(&self, note: DiagnosticsNote);
 }
 
-#[derive(Clone)]
+#[derive(Clone, Debug)]
 pub struct DiagnosticsHandle {
     commands: UnboundedSender<Request>,
 }

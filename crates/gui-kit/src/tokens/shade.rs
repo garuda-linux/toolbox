@@ -31,8 +31,8 @@ struct Khcy {
 impl Khcy {
     /// `KHCY::KHCY(const QColor &)` (kcolorspaces.cpp:57 to 87).
     fn of(colour: Color32) -> Self {
-        let [red, green, blue] =
-            [colour.r(), colour.g(), colour.b()].map(|value| gamma(f32::from(value) / 255.0));
+        let [red, green, blue, _] = colour.to_normalized_gamma_f32();
+        let [red, green, blue] = [red, green, blue].map(gamma);
 
         let luma = YC[0] * red + YC[1] * green + YC[2] * blue;
 
@@ -149,12 +149,8 @@ fn darken(colour: Color32, luma: f32) -> Color32 {
 }
 
 /// `normalize` (`kguiaddons_colorhelpers_p.h`:13) holds a value within 0 to 1.
-fn normalize(value: f32) -> f32 {
-    if value < 1.0 {
-        if value > 0.0 { value } else { 0.0 }
-    } else {
-        1.0
-    }
+const fn normalize(value: f32) -> f32 {
+    value.clamp(0.0, 1.0)
 }
 
 /// `KHCY::gamma` (kcolorspaces.cpp:34) and its inverse.
@@ -168,14 +164,7 @@ fn igamma(value: f32) -> f32 {
 
 /// `wrap` (kcolorspaces.cpp:16): the hue within one turn.
 fn wrap(value: f32) -> f32 {
-    let rest = value % 1.0;
-    if rest < 0.0 {
-        1.0 + rest
-    } else if rest > 0.0 {
-        rest
-    } else {
-        0.0
-    }
+    value.rem_euclid(1.0)
 }
 
 #[expect(

@@ -11,10 +11,10 @@ mod tests;
 
 mod sdboot;
 
-use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
+use std::{fmt, io};
 
 use toolbox_exec::{Environment, locate_program};
 use toolbox_plan::procedure::Program;
@@ -108,6 +108,14 @@ pub struct SystemBoot {
 pub struct SystemBootMenu {
     root: PathBuf,
     helper: Arc<dyn HelperReads>,
+}
+
+impl fmt::Debug for SystemBootMenu {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("SystemBootMenu")
+            .field("root", &self.root)
+            .finish_non_exhaustive()
+    }
 }
 
 impl SystemBoot {

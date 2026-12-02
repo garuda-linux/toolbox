@@ -353,27 +353,28 @@ pub fn news_reader(handle: &Handle, ctx: &egui::Context, mode: Mode) -> ReaderHa
 /// The queue restored from `file`, written there after every change, and
 /// what Home tells of it. A failed write wakes the window, which tells of
 /// it. While `queue apply` runs in a terminal the file is that run's, so
-/// the window keeps a queue of its own in memory.
+/// the window keeps a queue of its own in memory until the run ends.
+/// Without a `file` the queue stays in memory and no writer starts.
 pub fn kept_queue(
     (changes, problems): (ChangeSet, Vec<RestoreProblem>),
-    file: PathBuf,
+    file: Option<PathBuf>,
     handle: &Handle,
     ctx: &egui::Context,
 ) -> (Queue, Option<HomeProblem>) {
+    let wake = toolbox_gui::waking::repaint(ctx.clone());
+    let Some(file) = file else {
+        tracing::error!("no folder for the queued changes: set HOME or XDG_STATE_HOME");
+        return (Queue::in_memory(ChangeSet::default()), None);
+    };
+
     if queue::applied_elsewhere(&file) {
-        tracing::warn!("queue apply runs in a terminal, the queue was not restored");
-        let queue = Queue::in_memory(ChangeSet::default());
+        tracing::warn!("queue apply runs in a terminal, the queue comes back once it ends");
+        let queue = Queue::held(file, handle, wake);
         return (queue, Some(HomeProblem::QueueHeld));
     }
 
     let lost = problems.len();
-    let queue = Queue::with_file(
-        changes,
-        file,
-        handle,
-        toolbox_gui::waking::repaint(ctx.clone()),
-        Restored::of(&problems),
-    );
+    let queue = Queue::with_file(changes, file, handle, wake, Restored::of(&problems));
 
     (queue, (lost > 0).then_some(HomeProblem::QueueLost(lost)))
 }

@@ -11,7 +11,7 @@ mod reading;
 use egui::{Frame, Margin, Panel, Rect, Ui, UiBuilder, pos2};
 use toolbox_gui_kit::theme::{SIDEBAR_WIDTH, show_scroll, show_scroll_hidden};
 use toolbox_gui_kit::widgets::{
-    EdgeFade, HIGHLIGHT_TOP, NAV_ICON, group_label, group_label_height, nav_divider,
+    EdgeFade, HIGHLIGHT_TOP, NAV_ICON, NavDensity, group_label, group_label_height, nav_divider,
     nav_divider_height, nav_row,
 };
 use toolbox_gui_kit::{UiExt as _, motion};
@@ -122,7 +122,7 @@ fn pages_and_foot(
 ) {
     // The foot keeps its room first and draws after the list, so the
     // keyboard meets the pages in the order they show.
-    let label = group_label_height(ui, density.compact);
+    let label = group_label_height(ui, density.nav);
     let foot = Panel::bottom("sidebar-app")
         .show_separator_line(false)
         .frame(Frame::NONE)
@@ -230,7 +230,7 @@ fn pages(
         let name = i18n::text(ui.ctx(), page.text_id());
 
         let opacity = rail_strength(ui, &fade, rows, rail, (page == current, ends, &mut cut));
-        let row = faded(ui, opacity, |ui| {
+        let row = ui.faded(opacity, |ui| {
             nav_row(ui, page.icon(), &name, page == current, density.look())
         });
 
@@ -359,13 +359,13 @@ fn section_start(
     match group.heading_id() {
         Some(heading) if density.expanded => {
             ui.add_space(density.label_room);
-            let height = group_label_height(ui, density.compact);
-            let middle = faded(ui, opacity(ui, height), |ui| {
-                group_label(ui, &i18n::text(ui.ctx(), heading), density.compact);
+            let height = group_label_height(ui, density.nav);
+            let middle = ui.faded(opacity(ui, height), |ui| {
+                group_label(ui, &i18n::text(ui.ctx(), heading), density.nav);
 
                 // Only a packed list scrolls, and packed the heading's row
                 // is its text alone.
-                let text = group_label_height(ui, true);
+                let text = group_label_height(ui, NavDensity::Compact);
                 Some(ui.min_rect().bottom() - text / 2.0)
             });
 
@@ -374,7 +374,7 @@ fn section_start(
         }
         Some(_) => {
             let height = nav_divider_height(density.divider);
-            faded(ui, opacity(ui, height), |ui| {
+            ui.faded(opacity(ui, height), |ui| {
                 nav_divider(ui, density.divider);
                 Some(ui.min_rect().center().y)
             })
@@ -384,12 +384,4 @@ fn section_start(
             None
         }),
     }
-}
-
-fn faded<R>(ui: &mut Ui, opacity: f32, entry: impl FnOnce(&mut Ui) -> R) -> R {
-    ui.scope(|ui| {
-        ui.multiply_opacity(opacity);
-        entry(ui)
-    })
-    .inner
 }

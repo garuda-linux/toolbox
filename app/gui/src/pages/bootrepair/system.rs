@@ -1,3 +1,5 @@
+use std::borrow::Cow;
+
 use egui::Ui;
 use toolbox_core::features::bootrepair::page::{self, TargetChoice};
 use toolbox_core::features::bootrepair::{Encryption, Firmware, RepairFacts, System};
@@ -59,7 +61,7 @@ fn select_row(
 
 fn installed(ui: &mut Ui, (facts, system): (&RepairFacts, &System), page: &mut BootRepairPage) {
     let ctx = ui.ctx().clone();
-    let text = |id: &str| i18n::text(&ctx, id).into_owned();
+    let text = |id: &str| i18n::text(&ctx, id);
     heading(ui, "repair-system");
     card(ui, |ui| {
         root(ui, (facts, system), page);
@@ -98,14 +100,14 @@ fn fact(ui: &mut Ui, (title, detail): (&str, &str), value: &str) {
 
 fn layout(ui: &mut Ui, chosen: RootLayout, page: &mut BootRepairPage) {
     let ctx = ui.ctx().clone();
-    let title = i18n::text(&ctx, "repair-layout").into_owned();
-    let detail = i18n::text(&ctx, "repair-layout-detail").into_owned();
-    let names: Vec<String> = LAYOUTS
+    let title = i18n::text(&ctx, "repair-layout");
+    let detail = i18n::text(&ctx, "repair-layout-detail");
+    let names: Vec<Cow<'static, str>> = LAYOUTS
         .iter()
         .map(|each| texts::layout_short(&ctx, *each))
         .collect();
 
-    let options: Vec<&str> = names.iter().map(String::as_str).collect();
+    let options: Vec<&str> = names.iter().map(AsRef::as_ref).collect();
     let current = LAYOUTS.iter().position(|each| *each == chosen);
     if let Some(picked) = select_row(ui, false, (&title, &detail), &options, current)
         .and_then(|index| LAYOUTS.get(index))
@@ -121,7 +123,7 @@ fn repair(
     page: &mut BootRepairPage,
 ) -> Option<Dialog> {
     let ctx = ui.ctx().clone();
-    let text = |id: &str| i18n::text(&ctx, id).into_owned();
+    let text = |id: &str| i18n::text(&ctx, id);
     let title = text("repair-work");
     section_intro(ui, &title, &text("repair-asks-first"));
 
@@ -186,8 +188,8 @@ fn targets(
         Firmware::Bios => ("repair-target-disk", "repair-target-disk-detail"),
     };
 
-    let title = i18n::text(&ctx, title).into_owned();
-    let detail = i18n::text(&ctx, detail).into_owned();
+    let title = i18n::text(&ctx, title);
+    let detail = i18n::text(&ctx, detail);
     let lines: Vec<String> = choices
         .iter()
         .map(|choice| texts::target_line(ui.ctx(), choice))
@@ -216,8 +218,8 @@ fn root(ui: &mut Ui, (facts, system): (&RepairFacts, &System), page: &mut BootRe
         .iter()
         .position(|each| each.device() == system.device());
 
-    let title = i18n::text(&ctx, "repair-root").into_owned();
-    let detail = i18n::text(&ctx, "repair-root-detail").into_owned();
+    let title = i18n::text(&ctx, "repair-root");
+    let detail = i18n::text(&ctx, "repair-root-detail");
     if let Some(index) = select_row(ui, true, (&title, &detail), &names, current)
         && let Some(picked) = systems.get(index)
     {

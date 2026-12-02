@@ -19,8 +19,10 @@ pub(super) const USER_TEARDOWN: Stage = Stage::TEARDOWN.before(10);
 
 /// Disabling runs at [`Stage::TEARDOWN`]: `systemctl disable` fails for a
 /// unit whose package the same apply removed before it.
+#[derive(Debug)]
 pub struct SystemUnits;
 
+#[derive(Debug)]
 pub struct UserUnits;
 
 impl crate::domain::Sealed for SystemUnits {}

@@ -29,7 +29,7 @@ pub fn day(ctx: &Context, seconds: i64) -> String {
         Some(formatter.format(&date).to_string())
     });
 
-    formatted.unwrap_or_else(|| iso_day(day))
+    formatted.unwrap_or_else(|| day.to_string())
 }
 
 /// A moment written as pacman's log writes it, such as
@@ -39,12 +39,10 @@ pub fn day(ctx: &Context, seconds: i64) -> String {
 pub fn pacman_moment(ctx: &Context, text: &str) -> Option<String> {
     let zoned = if text.contains('T') {
         text.parse::<Timestamp>()
-            .ok()
-            .or_else(|| zone_with_colon(text)?.parse::<Timestamp>().ok())?
+            .ok()?
             .to_zoned_datetime(TimeZone::system())
     } else {
-        text.replace(' ', "T")
-            .parse::<civil::DateTime>()
+        text.parse::<civil::DateTime>()
             .ok()?
             .to_zoned_datetime(TimeZone::system())
             .ok()?
@@ -93,27 +91,10 @@ fn local(seconds: i64) -> Option<jiff::ZonedDateTime> {
     )
 }
 
-/// pacman writes the offset as `+0200`, which RFC 3339 spells `+02:00`.
-fn zone_with_colon(text: &str) -> Option<String> {
-    let (head, zone) = text.split_at_checked(text.len().checked_sub(5)?)?;
-    let (sign, digits) = zone.split_at_checked(1)?;
-    let (hours, minutes) = digits.split_at_checked(2)?;
-    let plain = matches!(sign, "+" | "-")
-        && [hours, minutes]
-            .iter()
-            .all(|part| part.bytes().all(|byte| byte.is_ascii_digit()));
-
-    plain.then(|| format!("{head}{sign}{hours}:{minutes}"))
-}
-
 fn preferences(ctx: &Context) -> DateTimeFormatterPreferences {
     let tag = i18n::language(ctx).to_string();
     Locale::try_from_str(&tag).map_or_else(
         |_| DateTimeFormatterPreferences::default(),
         DateTimeFormatterPreferences::from,
     )
-}
-
-fn iso_day(date: civil::Date) -> String {
-    format!("{:04}-{:02}-{:02}", date.year(), date.month(), date.day())
 }

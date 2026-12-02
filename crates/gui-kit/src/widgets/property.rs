@@ -2,6 +2,7 @@
 //! network's address, after Rerun's property list items. The labels of one
 //! list line up, and each value can be copied.
 
+use std::fmt;
 use std::sync::Arc;
 
 use egui::{
@@ -9,6 +10,7 @@ use egui::{
 };
 
 use super::buttons::{SMALL_BUTTON, paint_small_button, push_height};
+use super::press::describe_button;
 use super::{line, rich};
 use crate::fonts::{BODY, Weight};
 use crate::toasts::{self, ToastKind};
@@ -22,10 +24,24 @@ pub struct PropertyTexts<'a> {
     pub copied: &'a str,
 }
 
+impl fmt::Debug for PropertyTexts<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("PropertyTexts")
+            .field("copied", &self.copied)
+            .finish_non_exhaustive()
+    }
+}
+
 /// The rows of one list, gathered before any is drawn so the label column
 /// is measured first.
 pub struct PropertyList<'a> {
     rows: Vec<Property<'a>>,
+}
+
+impl fmt::Debug for PropertyList<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("PropertyList").finish_non_exhaustive()
+    }
 }
 
 struct Property<'a> {
@@ -207,7 +223,7 @@ fn show_row(
 
             let response = ui.interact(rect, caption.with("copy"), Sense::click());
 
-            response.widget_info(|| WidgetInfo::labeled(Role::Button, ui.is_enabled(), &alt));
+            describe_button(ui, &response, &alt);
 
             copy_button = Some((rect, response.on_hover_text(alt), text));
         } else {

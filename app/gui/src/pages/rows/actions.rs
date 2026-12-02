@@ -5,6 +5,8 @@
 //! and what it sends. The actions every kind may offer are written once
 //! here.
 
+use std::fmt;
+
 use egui::{Context, Ui};
 use toolbox_gui_kit::UiExt as _;
 use toolbox_gui_kit::icons::{self, Icon};
@@ -15,7 +17,7 @@ use crate::command::{AppCommand, CommandSender};
 use crate::i18n;
 use crate::i18n::Arg;
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug)]
 pub struct Run<'a> {
     pub ctx: &'a Context,
     pub commands: &'a CommandSender,
@@ -48,6 +50,14 @@ pub struct Section<Item: ?Sized + 'static> {
     pub actions: &'static [&'static dyn RowAction<Item>],
 }
 
+impl<Item: ?Sized + 'static> fmt::Debug for Section<Item> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Section")
+            .field("heading", &self.heading)
+            .finish_non_exhaustive()
+    }
+}
+
 pub trait RowKind {
     type Item: ?Sized + 'static;
 
@@ -62,8 +72,10 @@ pub trait Website {
     fn website(&self) -> Option<&str>;
 }
 
+#[derive(Debug)]
 pub struct OpenWebsite;
 
+#[derive(Debug)]
 pub struct CopyName;
 
 impl<T: Website + ?Sized> RowAction<T> for OpenWebsite {

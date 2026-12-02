@@ -1,6 +1,8 @@
 //! The radios card: a switch for each radio the machine has, and a plain
 //! row for one it lacks, as a switch that can never move only misleads.
 
+use std::borrow::Cow;
+
 use egui::Ui;
 use toolbox_core::features::network::{
     RadioAccess, RadioKind, RadioSummary, RadioTarget, flight_mode, radio_summary,
@@ -11,16 +13,32 @@ use toolbox_gui_kit::widgets::{Tone, banner, card};
 use crate::command::NetworkCommand;
 use crate::i18n;
 use crate::network::Network;
-use crate::pages::setting_row::{Words, row, switch_row};
+use crate::pages::setting_row::{Place, Switch, Words, row, switch_row};
 use crate::pages::{PageContext, heading};
 
-/// One radio row: its title id, the note under it, and its switch as
-/// whether it is on and can move. `None` for a radio the machine lacks.
+/// The radios with a row of their own, in the card's order.
+const RADIOS: [(Place, RadioKind, RadioTarget, &str); 2] = [
+    (
+        Place::First,
+        RadioKind::Wifi,
+        RadioTarget::Wifi,
+        "network-wifi",
+    ),
+    (
+        Place::Rest,
+        RadioKind::Bluetooth,
+        RadioTarget::Bluetooth,
+        "network-bluetooth",
+    ),
+];
+
+/// One radio row: its title id, the note under it, and its switch, `None`
+/// for a radio the machine lacks.
 struct Radio<'a> {
-    first: bool,
+    place: Place,
     id: &'a str,
     detail: &'a str,
-    switch: Option<(bool, bool)>,
+    switch: Option<Switch>,
 }
 
 pub fn show(ui: &mut Ui, context: &PageContext<'_>) {
@@ -37,15 +55,7 @@ pub fn show(ui: &mut Ui, context: &PageContext<'_>) {
     notes(ui, access, any, context.service::<Network>().radio_failed());
     let allowed = access == RadioAccess::Allowed;
     card(ui, |ui| {
-        for (first, kind, target, id) in [
-            (true, RadioKind::Wifi, RadioTarget::Wifi, "network-wifi"),
-            (
-                false,
-                RadioKind::Bluetooth,
-                RadioTarget::Bluetooth,
-                "network-bluetooth",
-            ),
-        ] {
+        for (place, kind, target, id) in RADIOS {
             let summary = radio_summary(radios, kind);
 
             // Without the radio device the switch states cannot be read, so
@@ -53,12 +63,13 @@ pub fn show(ui: &mut Ui, context: &PageContext<'_>) {
             let unknown = access == RadioAccess::Missing && summary.present;
             let detail = radio_detail(&ctx, id, summary, unknown);
 
-            let switch = summary
-                .present
-                .then_some((!summary.blocked && !unknown, allowed && !summary.hard));
+            let switch = summary.present.then_some(Switch {
+                on: !summary.blocked && !unknown,
+                enabled: allowed && !summary.hard,
+            });
 
             let radio = Radio {
-                first,
+                place,
                 id,
                 detail: &detail,
                 switch,
@@ -71,16 +82,19 @@ pub fn show(ui: &mut Ui, context: &PageContext<'_>) {
         }
 
         let detail = if any {
-            String::new()
+            Cow::default()
         } else {
-            i18n::text(&ctx, "network-flight-missing").into_owned()
+            i18n::text(&ctx, "network-flight-missing")
         };
 
         let flight = Radio {
-            first: false,
+            place: Place::Rest,
             id: "network-flight",
             detail: &detail,
-            switch: any.then_some((flight_mode(radios), allowed)),
+            switch: any.then_some(Switch {
+                on: flight_mode(radios),
+                enabled: allowed,
+            }),
         };
 
         show_radio(ui, context, &flight, |on| NetworkCommand::SetRadio {
@@ -90,15 +104,20 @@ pub fn show(ui: &mut Ui, context: &PageContext<'_>) {
     });
 }
 
-fn radio_detail(ctx: &egui::Context, id: &str, summary: RadioSummary, unknown: bool) -> String {
+fn radio_detail(
+    ctx: &egui::Context,
+    id: &str,
+    summary: RadioSummary,
+    unknown: bool,
+) -> Cow<'static, str> {
     if !summary.present {
-        i18n::text(ctx, &format!("{id}-missing")).into_owned()
+        i18n::text(ctx, &format!("{id}-missing"))
     } else if unknown {
-        i18n::text(ctx, "network-radio-unknown").into_owned()
+        i18n::text(ctx, "network-radio-unknown")
     } else if summary.hard {
-        i18n::text(ctx, "network-radio-hard").into_owned()
+        i18n::text(ctx, "network-radio-hard")
     } else {
-        String::new()
+        Cow::default()
     }
 }
 
@@ -117,13 +136,13 @@ fn show_radio(
         queued: None,
     };
 
-    let Some((on, enabled)) = radio.switch else {
-        row(ui, radio.first, &words, 0.0, |_| {});
+    let Some(state) = radio.switch else {
+        row(ui, radio.place == Place::First, &words, 0.0, |_| {});
         return;
     };
 
-    if switch_row(ui, radio.first, &words, on, enabled) {
-        context.commands.send(command(!on));
+    if switch_row(ui, radio.place, &words, state) {
+        context.commands.send(command(!state.on));
     }
 }
 

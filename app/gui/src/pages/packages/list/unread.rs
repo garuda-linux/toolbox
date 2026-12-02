@@ -3,15 +3,14 @@
 
 use egui::Ui;
 use toolbox_gui_kit::icons;
-use toolbox_gui_kit::widgets::{
-    SkeletonRows, Tone, banner, card, empty_state_action, skeleton_list,
-};
+use toolbox_gui_kit::widgets::{SkeletonRows, Tone, card, empty_state_action, skeleton_list};
 
 use super::super::row;
 use crate::command::PackagesCommand;
 use crate::i18n;
 use crate::packages::{Packages, Read};
 use crate::pages::PageContext;
+use crate::pages::rows::read_again_banner;
 
 /// Placeholder rows while the list comes, enough to fill a window.
 const SKELETON_ROWS: usize = 6;
@@ -50,12 +49,8 @@ pub(super) fn unreadable_index(ui: &mut Ui, context: &PageContext<'_>) {
 }
 
 pub fn unreadable(ui: &mut Ui, context: &PageContext<'_>, id: &str) {
-    let ctx = ui.ctx().clone();
-    let again = i18n::text(&ctx, "common-read-again");
-    if banner(ui, Tone::Warning, &i18n::text(&ctx, id), &[&again])
-        .value
-        .is_some()
-    {
+    let text = i18n::text(ui.ctx(), id);
+    if read_again_banner(ui, Tone::Warning, &text, true) {
         context.commands.send(PackagesCommand::Refresh);
     }
 }

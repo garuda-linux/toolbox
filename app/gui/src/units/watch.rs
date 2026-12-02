@@ -30,7 +30,7 @@ const MAX_RETRY: Duration = Duration::from_secs(30);
 const HEALTHY: Duration = Duration::from_secs(60);
 
 #[derive(Debug)]
-pub(crate) struct Backoff {
+struct Backoff {
     next: Duration,
     reported: bool,
 }
@@ -47,7 +47,7 @@ impl Default for Backoff {
 impl Backoff {
     /// After a stream that ran for `ran`: the wait before the next one,
     /// and whether this end repeats an outage already reported.
-    pub(crate) fn after(&mut self, ran: Duration) -> (Duration, bool) {
+    fn after(&mut self, ran: Duration) -> (Duration, bool) {
         if ran >= HEALTHY {
             *self = Self::default();
         }
@@ -67,18 +67,31 @@ pub fn spawn(runtime: &Handle, requests: &UnitRequests, signals: &Arc<dyn UnitSi
         let signals = Arc::clone(signals);
         spawn_logged(runtime, "unit watch", async move {
             requests.opened().await;
-            watch_with(scope, &requests, || {
-                live(scope, requests.clone(), Arc::clone(&signals))
-            })
+            let kind = scope.into_str();
+            watch_with(
+                || live(scope, requests.clone(), Arc::clone(&signals)),
+                |ended| match ended {
+                    Ok(()) => format!("the {kind} unit signals ended, watching again"),
+                    Err(error) => {
+                        format!("no live updates for the {kind} units ({error}), retrying")
+                    }
+                },
+                // The stream broke on a stale list, so ask for a fresh one.
+                || requests.refresh(scope),
+            )
             .await;
         });
     }
 }
 
-async fn watch_with<F, S>(scope: UnitScope, requests: &UnitRequests, mut live: F)
+/// Follows `live` again after each end, waiting with the backoff between.
+/// `note` words an end for the log and `after_end` runs before the wait.
+pub(crate) async fn watch_with<F, S, N, A>(mut live: F, note: N, mut after_end: A)
 where
     F: FnMut() -> S,
     S: Future<Output = Result<(), CallError>>,
+    N: Fn(&Result<(), CallError>) -> String,
+    A: FnMut(),
 {
     let mut backoff = Backoff::default();
 
@@ -86,16 +99,7 @@ where
         let started = Instant::now();
         let ended = live().await;
         let (wait, repeat) = backoff.after(started.elapsed());
-        let note = match ended {
-            Ok(()) => format!(
-                "the {} unit signals ended, watching again",
-                scope.into_str()
-            ),
-            Err(error) => format!(
-                "no live updates for the {} units ({error}), retrying",
-                scope.into_str()
-            ),
-        };
+        let note = note(&ended);
 
         // tracing takes no level from a variable.
         if repeat {
@@ -104,8 +108,7 @@ where
             tracing::warn!("{note}");
         }
 
-        // The stream broke on a stale list, so ask for a fresh one.
-        requests.refresh(scope);
+        after_end();
         tokio::time::sleep(wait).await;
     }
 }

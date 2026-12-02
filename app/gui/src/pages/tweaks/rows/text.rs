@@ -58,7 +58,7 @@ fn text(ui: &mut Ui, (id, query): (&str, &Needle), queued: Option<&str>) {
     });
 
     // The cut is the catalog rows' own, and the tooltip keeps the whole.
-    let whole = i18n::text(&ctx, &format!("{id}-description")).into_owned();
+    let whole = i18n::text(&ctx, &format!("{id}-description"));
     let small = fonts::font(ui.style(), Weight::Regular, SMALL);
     let cut = control::cut(highlighted(
         ui,

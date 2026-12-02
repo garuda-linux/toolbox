@@ -11,6 +11,7 @@ use toolbox_instance::bus::{BUS_LIMIT, Held, SessionBus, Start, settle};
 use super::{Arrival, Arrivals};
 use crate::command::{AppCommand, CommandBus};
 
+#[derive(Debug)]
 pub struct Single {
     pub commands: CommandBus,
     pub arrivals: Option<Arc<Arrivals>>,

@@ -25,6 +25,7 @@ pub const RESULT_FILE: &str = "result";
 /// or fade of the kit, so no control is caught halfway.
 const SETTLE: Duration = Duration::from_millis(400);
 
+#[derive(Debug)]
 pub struct Runner {
     steps: VecDeque<Step>,
     number: usize,
@@ -163,6 +164,10 @@ impl Runner {
             }
             Step::Shot(name) => self.shoot(ctx, name),
             Step::MenuClick { label, takes } => self.menu_click(ctx, label, takes),
+            Step::ReleaseQueue => {
+                super::release_queue(ctx);
+                Outcome::Done
+            }
         }
     }
 

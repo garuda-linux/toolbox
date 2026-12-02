@@ -6,10 +6,9 @@
 #[cfg(test)]
 mod tests;
 
-use std::sync::Arc;
+use std::fmt;
 
-use parking_lot::Mutex;
-use zbus::object_server::SignalEmitter;
+use zbus::object_server::{InterfaceRef, SignalEmitter};
 use zbus::{Connection, OwnedVariant, fdo};
 
 use crate::Error;
@@ -24,18 +23,22 @@ pub const PATH: &str = "/MenuBar";
 /// until the connection closes.
 pub struct Exported<A> {
     connection: Connection,
-    state: Arc<Mutex<State<A>>>,
-}
-
-struct State<A> {
-    /// Raised with every new shape, so a client knows to read it again.
-    revision: u32,
-    layout: Layout<A>,
+    served: InterfaceRef<DbusMenu<A>>,
 }
 
 struct DbusMenu<A> {
-    state: Arc<Mutex<State<A>>>,
+    /// Raised with every new shape, so a client knows to read it again.
+    revision: u32,
+    layout: Layout<A>,
     clicks: Box<dyn Fn(A) + Send + Sync>,
+}
+
+impl<A> fmt::Debug for Exported<A> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Exported")
+            .field("connection", &self.connection)
+            .finish_non_exhaustive()
+    }
 }
 
 impl<A: Clone + Send + Sync + 'static> Exported<A> {
@@ -47,21 +50,20 @@ impl<A: Clone + Send + Sync + 'static> Exported<A> {
     /// When the menu is too large to number or the path is taken.
     pub async fn serve(
         connection: Connection,
-        menu: &Menu<A>,
+        menu: Menu<A>,
         clicks: impl Fn(A) + Send + Sync + 'static,
     ) -> Result<Self, Error> {
-        let state = Arc::new(Mutex::new(State {
+        let dbusmenu = DbusMenu {
             revision: 1,
             layout: Layout::of(menu)?,
-        }));
-
-        let server = DbusMenu {
-            state: Arc::clone(&state),
             clicks: Box::new(clicks),
         };
 
-        connection.object_server().at(PATH, server).await?;
-        Ok(Self { connection, state })
+        let object_server = connection.object_server();
+        object_server.at(PATH, dbusmenu).await?;
+        let served = object_server.interface::<_, DbusMenu<A>>(PATH).await?;
+
+        Ok(Self { connection, served })
     }
 
     /// Shows `menu` from now on. A client that already read the menu
@@ -70,35 +72,35 @@ impl<A: Clone + Send + Sync + 'static> Exported<A> {
     /// # Errors
     ///
     /// When the menu is too large to number or a signal cannot be sent.
-    pub async fn update(&self, menu: &Menu<A>) -> Result<(), Error> {
+    pub async fn update(&self, menu: Menu<A>) -> Result<(), Error> {
         let new = Layout::of(menu)?;
         let news = {
-            let mut state = self.state.lock();
-            let news = if new.same_shape(&state.layout) {
+            let mut served = self.served.get_mut().await;
+            let news = if new.same_shape(&served.layout) {
                 let updated = new
-                    .changed(&state.layout)
+                    .changed(&served.layout)
                     .into_iter()
                     .map(|(id, props)| Ok((id, wire::properties(props, &[])?)))
                     .collect::<zbus::Result<Vec<_>>>()?;
 
                 News::Properties(updated)
             } else {
-                state.revision = state.revision.wrapping_add(1);
-                News::Layout(state.revision)
+                served.revision = served.revision.wrapping_add(1);
+                News::Layout(served.revision)
             };
 
-            state.layout = new;
+            served.layout = new;
             news
         };
 
-        let emitter = SignalEmitter::new(&self.connection, PATH)?;
+        let emitter = self.served.signal_emitter();
         match news {
             News::Properties(updated) if updated.is_empty() => {}
             News::Properties(updated) => {
-                DbusMenu::<A>::items_properties_updated(&emitter, updated, Vec::new()).await?;
+                DbusMenu::<A>::items_properties_updated(emitter, updated, Vec::new()).await?;
             }
             News::Layout(revision) => {
-                DbusMenu::<A>::layout_updated(&emitter, revision, ROOT).await?;
+                DbusMenu::<A>::layout_updated(emitter, revision, ROOT).await?;
             }
         }
 
@@ -141,16 +143,15 @@ impl<A: Clone + Send + Sync + 'static> DbusMenu<A> {
         recursion_depth: i32,
         property_names: Vec<String>,
     ) -> fdo::Result<(u32, Item)> {
-        let state = self.state.lock();
-        let node = known(&state.layout, parent_id)?;
+        let node = known(&self.layout, parent_id)?;
         let item = wire::item(
-            &state.layout,
+            &self.layout,
             (parent_id, node),
             recursion_depth,
             &property_names,
         )?;
 
-        Ok((state.revision, item))
+        Ok((self.revision, item))
     }
 
     #[expect(
@@ -162,16 +163,15 @@ impl<A: Clone + Send + Sync + 'static> DbusMenu<A> {
         ids: Vec<i32>,
         property_names: Vec<String>,
     ) -> fdo::Result<Vec<(i32, Properties)>> {
-        let state = self.state.lock();
         let asked: Vec<i32> = if ids.is_empty() {
-            state.layout.nodes().map(|(id, _)| id).collect()
+            self.layout.nodes().map(|(id, _)| id).collect()
         } else {
             ids
         };
 
         let mut found = Vec::new();
         for id in asked {
-            if let Some(node) = state.layout.node(id) {
+            if let Some(node) = self.layout.node(id) {
                 found.push((id, wire::properties(&node.props, &property_names)?));
             }
         }
@@ -184,8 +184,8 @@ impl<A: Clone + Send + Sync + 'static> DbusMenu<A> {
         reason = "zbus hands the arguments of a method over owned"
     )]
     fn get_property(&self, id: i32, name: String) -> fdo::Result<OwnedVariant> {
-        let props = known(&self.state.lock().layout, id)?.props.clone();
-        wire::properties(&props, std::slice::from_ref(&name))?
+        let props = &known(&self.layout, id)?.props;
+        wire::properties(props, std::slice::from_ref(&name))?
             .remove(&name)
             .ok_or_else(|| fdo::Error::InvalidArgs(format!("item {id} has no property {name}")))
     }
@@ -202,12 +202,7 @@ impl<A: Clone + Send + Sync + 'static> DbusMenu<A> {
         data: OwnedVariant,
         timestamp: u32,
     ) -> fdo::Result<()> {
-        let action = {
-            let state = self.state.lock();
-            clicked(known(&state.layout, id)?, &event_id)
-        };
-
-        if let Some(action) = action {
+        if let Some(action) = clicked(known(&self.layout, id)?, &event_id) {
             (self.clicks)(action);
         }
 
@@ -222,13 +217,10 @@ impl<A: Clone + Send + Sync + 'static> DbusMenu<A> {
     fn event_group(&self, events: Vec<(i32, String, OwnedVariant, u32)>) -> fdo::Result<Vec<i32>> {
         let mut missing = Vec::new();
         let mut actions = Vec::new();
-        {
-            let state = self.state.lock();
-            for (id, event_id, _, _) in &events {
-                match state.layout.node(*id) {
-                    Some(node) => actions.extend(clicked(node, event_id)),
-                    None => missing.push(*id),
-                }
+        for (id, event_id, _, _) in &events {
+            match self.layout.node(*id) {
+                Some(node) => actions.extend(clicked(node, event_id)),
+                None => missing.push(*id),
             }
         }
 
@@ -247,14 +239,13 @@ impl<A: Clone + Send + Sync + 'static> DbusMenu<A> {
 
     /// The menu is always up to date, so nothing needs a new layout.
     fn about_to_show(&self, id: i32) -> fdo::Result<bool> {
-        known(&self.state.lock().layout, id).map(|_| false)
+        known(&self.layout, id).map(|_| false)
     }
 
     fn about_to_show_group(&self, ids: Vec<i32>) -> (Vec<i32>, Vec<i32>) {
-        let state = self.state.lock();
         let missing = ids
             .into_iter()
-            .filter(|id| state.layout.node(*id).is_none())
+            .filter(|id| self.layout.node(*id).is_none())
             .collect();
 
         (Vec::new(), missing)

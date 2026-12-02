@@ -10,6 +10,7 @@ pub use line::{chips, counted_chips, named_chips, toggle_chips};
 use super::focus::focus_from_keyboard;
 use super::mark_word::mark_and_word;
 use super::press::{ItemLook, Pointer};
+use super::text::spoken_with_count;
 use super::{line, rich, roving};
 use crate::fonts::{self, BODY, SMALL, Weight};
 use crate::tokens::{self, Tokens, mix};
@@ -78,14 +79,8 @@ fn chip_in(
 
     // The painter of a chip does not take the fade of a disabled Ui, so the
     // chip fades its own colours.
-    let (enabled, visuals) = (ui.is_enabled(), ui.visuals().clone());
-    let fade = move |colour: Color32| {
-        if enabled {
-            colour
-        } else {
-            visuals.disable(colour)
-        }
-    };
+    let disabled = (!ui.is_enabled()).then(|| ui.visuals().disabled_alpha());
+    let fade = move |colour: Color32| disabled.map_or(colour, |alpha| colour.gamma_multiply(alpha));
 
     let ink = fade(tokens.text);
     let name = line(ui, label, Weight::Regular, BODY, ink);
@@ -107,8 +102,10 @@ fn chip_in(
         }
     };
 
-    let spoken = count.map_or_else(|| label.to_owned(), |count| format!("{label} {count}"));
-    response.widget_info(|| WidgetInfo::selected(Role::Button, ui.is_enabled(), selected, &spoken));
+    response.widget_info(|| {
+        let spoken = spoken_with_count(label, count);
+        WidgetInfo::selected(Role::Button, ui.is_enabled(), selected, spoken)
+    });
 
     if ui.is_rect_visible(rect) {
         let focused = focus_from_keyboard(ui, &response) && ui.is_enabled();

@@ -2,7 +2,7 @@ use egui::{Label, Rect, Ui};
 use egui_kittest::kittest::Queryable as _;
 
 use super::super::{
-    ButtonKind, ListItem, RowHeights, RowList, Select, card, card_row, icon_button, number_field,
+    ButtonKind, ListItem, NumberField, RowHeights, RowList, Select, card, card_row, icon_button,
     pill_button, rich, row_height, segmented, split_row, switch, text_block_height, title_line,
 };
 use crate::fonts::{BODY, SMALL, Weight};
@@ -88,7 +88,12 @@ fn choice(ui: &mut Ui) -> Rect {
 
 fn number(ui: &mut Ui) -> Rect {
     let mut value = 5;
-    number_field(ui, &mut value, 1..=10, 80.0, ("Count", "Count")).rect
+    NumberField::new(&mut value, 1..=10)
+        .width(80.0)
+        .name("Count")
+        .show(ui)
+        .response
+        .rect
 }
 
 fn kebab(ui: &mut Ui) -> Rect {

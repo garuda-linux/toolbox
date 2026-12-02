@@ -11,6 +11,7 @@ use toolbox_catalog::SchemeMode;
 use toolbox_config::Settings;
 use toolbox_gui::page::PageId;
 use toolbox_gui::settings::SettingsStore;
+use toolbox_gui::settings::testing::KeptSettings;
 use toolbox_gui::{App, PreferencesSetup, Setup};
 use toolbox_gui_kit::Palette;
 use toolbox_gui_kit::palette::colour;
@@ -19,16 +20,19 @@ use toolbox_gui_kit::widgets::{hue_of, paint_letter_tile};
 use toolbox_plan::SchemeId;
 
 use crate::common::{TALL, launch_in, window};
-use crate::settings::Recorder;
 
 const DARK: &str = "Dark color scheme";
 const LIGHT: &str = "Light color scheme";
 
 /// The app with the shipped catalogs in `theme`, on `page`, with
 /// `settings` as the file holds them.
-fn app(theme: Theme, page: PageId, settings: Settings) -> (Harness<'static, App>, Arc<Recorder>) {
-    let store = Arc::new(Recorder::default());
-    let kept: Arc<dyn SettingsStore> = Arc::<Recorder>::clone(&store);
+fn app(
+    theme: Theme,
+    page: PageId,
+    settings: Settings,
+) -> (Harness<'static, App>, Arc<KeptSettings>) {
+    let store = Arc::new(KeptSettings::default());
+    let kept: Arc<dyn SettingsStore> = Arc::<KeptSettings>::clone(&store);
     let setup = Setup {
         open: Some(page),
         catalogs: crate::discover::source_catalogs(),
@@ -197,7 +201,7 @@ fn pages_under_picked_schemes() {
 
 #[test]
 fn the_german_pickers_fit() {
-    let store = Arc::new(Recorder::default());
+    let store = Arc::new(KeptSettings::default());
     let setup = Setup {
         open: Some(PageId::Settings),
         system_language: "de-DE".parse().unwrap(),

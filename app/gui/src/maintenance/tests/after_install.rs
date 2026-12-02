@@ -16,6 +16,7 @@ use super::{
     MIRRORS, Recorder, all_installed, as_launcher, landed, maintenance, none_installed, settle,
 };
 use crate::maintenance::{Maintenance, MaintenanceProblem, MaintenanceSetup};
+use crate::page_service::PageService as _;
 
 /// Counts its rankings, each of which answers at once.
 #[derive(Debug, Default)]
@@ -40,7 +41,7 @@ fn a_tool_still_missing_after_its_install_says_so() {
     );
 
     maintenance.plan_started();
-    maintenance.plan_finished(true, |_| false, Some(as_launcher(&launcher)));
+    maintenance.finish_plan(true, |_| false, Some(as_launcher(&launcher)));
     landed(&mut maintenance);
 
     assert!(launcher.started.lock().is_empty());
@@ -61,7 +62,7 @@ fn rate_mirrors_still_missing_after_its_install_says_so() {
     maintenance.open_tool(PageTool::ChaoticMirrors, &none_installed(), None);
 
     maintenance.plan_started();
-    maintenance.plan_finished(true, |_| false, None);
+    maintenance.finish_plan(true, |_| false, None);
     landed(&mut maintenance);
 
     assert!(!maintenance.ranking());

@@ -39,6 +39,7 @@ pub enum InputProblem {
 /// An empty shell takes useradd's default, an empty `home` its default
 /// path, an empty `uid` (a text, so no digit is lost on the way) the next
 /// free id.
+#[derive(Debug)]
 pub struct NewAccount<'fields> {
     pub name: &'fields str,
     pub full_name: &'fields str,

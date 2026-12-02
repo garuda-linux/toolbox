@@ -54,23 +54,35 @@ pub type HostName = Name<HostRule>;
 /// The folder of one AUR build run below `~/.cache/garuda-toolbox/aur-built`.
 pub type BuildRun = Name<BuildRunRule>;
 
+#[derive(Debug)]
 pub struct PackageRule;
+#[derive(Debug)]
 pub struct BuildRunRule;
+#[derive(Debug)]
 pub struct UnitRule;
 /// Users and groups share shadow-utils' rule but stay distinct types, so a
 /// user can never be passed where a group belongs.
+#[derive(Debug)]
 pub struct UserRule;
+#[derive(Debug)]
 pub struct GroupRule;
+#[derive(Debug)]
 pub struct LocaleRule;
+#[derive(Debug)]
 pub struct KernelModuleRule;
 /// The second word of a `locale.gen` line, a file name below
 /// `/usr/share/i18n/charmaps`.
+#[derive(Debug)]
 pub struct CharsetRule;
+#[derive(Debug)]
 pub struct DkmsModuleRule;
+#[derive(Debug)]
 pub struct DkmsVersionRule;
 /// What `uname -r` prints, also the folder name below `/usr/lib/modules`.
+#[derive(Debug)]
 pub struct KernelReleaseRule;
 /// A DNS name or an IPv4 or IPv6 address, as ping and traceroute take it.
+#[derive(Debug)]
 pub struct HostRule;
 
 impl GroupName {

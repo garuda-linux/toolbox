@@ -241,3 +241,13 @@ fn the_systemd_suite_runs_alone_and_all_leaves_it_out() {
     assert!(systemd.contains(&Step::button("Masked")));
     assert!(!steps("all").unwrap().contains(&Step::button("Masked")));
 }
+
+/// The held queue refuses every Apply until the suite lets go, so its
+/// suite runs alone and `all` leaves it out.
+#[test]
+fn the_held_queue_suite_runs_alone_and_all_leaves_it_out() {
+    let held = steps("queue-held").unwrap();
+
+    assert!(held.contains(&Step::ReleaseQueue));
+    assert!(!steps("all").unwrap().contains(&Step::ReleaseQueue));
+}

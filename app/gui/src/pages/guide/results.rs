@@ -10,7 +10,7 @@ use super::Jump;
 use crate::i18n;
 use crate::i18n::Arg;
 
-pub(super) fn show(ui: &mut Ui, hits: &[Hit], query: &str) -> Option<Jump> {
+pub(super) fn show(ui: &mut Ui, hits: &[Hit<'_>], query: &str) -> Option<Jump> {
     let ctx = ui.ctx().clone();
     if hits.is_empty() {
         let title = i18n::text_with(&ctx, "guide-no-hits", &[("search", Arg::from(query))]);
@@ -30,8 +30,8 @@ pub(super) fn show(ui: &mut Ui, hits: &[Hit], query: &str) -> Option<Jump> {
         ui.push_id(at, |ui| {
             if place(ui, hit, query) {
                 jump = Some(Jump::Page {
-                    file: hit.file.clone(),
-                    anchor: hit.anchor.clone(),
+                    file: hit.page.file.clone(),
+                    anchor: hit.anchor.map(str::to_owned),
                 });
             }
         });
@@ -41,11 +41,11 @@ pub(super) fn show(ui: &mut Ui, hits: &[Hit], query: &str) -> Option<Jump> {
     jump
 }
 
-fn place(ui: &mut Ui, hit: &Hit, query: &str) -> bool {
+fn place(ui: &mut Ui, hit: &Hit<'_>, query: &str) -> bool {
     let tokens = ui.tokens();
-    let title = hit.heading.as_ref().map_or_else(
-        || hit.page_title.clone(),
-        |heading| format!("{} › {heading}", hit.page_title),
+    let title = hit.heading.map_or_else(
+        || hit.page.title.clone(),
+        |heading| format!("{} › {heading}", hit.page.title),
     );
 
     let shown = Frame::new()

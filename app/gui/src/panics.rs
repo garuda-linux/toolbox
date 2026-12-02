@@ -5,7 +5,7 @@
 mod tests;
 
 use std::backtrace::Backtrace;
-use std::fs::{self, OpenOptions};
+use std::fs;
 use std::io::Write as _;
 use std::panic::{Location, PanicHookInfo};
 use std::path::{Path, PathBuf};
@@ -49,12 +49,6 @@ pub fn log_panics(crash_file: PathBuf) {
 /// replaces `file.1` first, so a panic loop cannot fill the disk and the
 /// crashes before it are still there.
 fn record(file: &Path, text: &str) -> std::io::Result<()> {
-    use std::os::unix::fs::OpenOptionsExt as _;
-
-    if let Some(folder) = file.parent() {
-        fs::create_dir_all(folder)?;
-    }
-
     let adding = u64::try_from(text.len()).unwrap_or(u64::MAX);
     let full =
         fs::metadata(file).is_ok_and(|meta| meta.len().saturating_add(adding) > MAX_CRASH_BYTES);
@@ -65,13 +59,7 @@ fn record(file: &Path, text: &str) -> std::io::Result<()> {
         fs::rename(file, older)?;
     }
 
-    OpenOptions::new()
-        .create(true)
-        .append(true)
-        .mode(0o600)
-        .custom_flags(rustix::fs::OFlags::NOFOLLOW.bits().cast_signed())
-        .open(file)?
-        .write_all(text.as_bytes())
+    toolbox_log::open_append(file)?.write_all(text.as_bytes())
 }
 
 fn headline(

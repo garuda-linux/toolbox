@@ -55,7 +55,7 @@ pub fn show(
     dialog: &mut Option<Dialog>,
 ) {
     let ctx = ui.ctx().clone();
-    let text = |id: &str| i18n::text(&ctx, id).into_owned();
+    let text = |id: &str| i18n::text(&ctx, id);
     let known = view::accounts_known(context.snapshot);
     toolbar(ui, context, shown, dialog, known);
     let ids = ("users-reading", "users-unavailable");
@@ -133,7 +133,7 @@ fn toolbar(
     known: bool,
 ) {
     let ctx = ui.ctx().clone();
-    let text = |id: &str| i18n::text(&ctx, id).into_owned();
+    let text = |id: &str| i18n::text(&ctx, id);
     ui.horizontal(|ui| {
         let add = ui
             .enabled_ui(known && !context.busy, |ui| {
@@ -160,7 +160,7 @@ fn toolbar(
 
 fn nobody(ui: &mut Ui, shown: &mut Shown) {
     let ctx = ui.ctx().clone();
-    let text = |id: &str| i18n::text(&ctx, id).into_owned();
+    let text = |id: &str| i18n::text(&ctx, id);
     if shown.user_search.is_empty() {
         let detail = text("users-none-regular-detail");
         let show_all = text("users-show-all");

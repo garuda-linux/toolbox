@@ -13,8 +13,9 @@ mod tests;
 mod tools;
 
 use egui::Ui;
+use strum::VariantArray as _;
 use toolbox_core::features::network::DriverFilter;
-use toolbox_gui_kit::widgets::page_toolbar;
+use toolbox_gui_kit::widgets::{Tone, page_toolbar};
 
 use super::header::{TabText, TabbedIds, search, tabbed_header_reading};
 use super::rows::refused_page_banner;
@@ -23,7 +24,7 @@ use crate::command::{AppCommand, NetworkCommand};
 use crate::network::Network;
 use crate::page::PageId;
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, strum::VariantArray)]
 enum Tab {
     #[default]
     Status,
@@ -64,9 +65,8 @@ impl PageView for NetworkPage {
             refresh: "network-refresh",
         };
 
-        let tabs = [Tab::Status, Tab::Drivers, Tab::Hardware, Tab::Tools];
         let reading = context.service::<Network>().reading();
-        let done = tabbed_header_reading(ui, ids, &tabs, self.tab, reading);
+        let done = tabbed_header_reading(ui, ids, Tab::VARIANTS, self.tab, reading);
         if let Some(picked) = done.picked {
             self.tab = picked;
             if context.service::<Network>().refusal().is_some() {
@@ -118,5 +118,11 @@ impl PageView for NetworkPage {
 
 fn refusal(ui: &mut Ui, context: &PageContext<'_>) {
     let refused = context.service::<Network>().refusal();
-    refused_page_banner(ui, context, refused, PageId::Network, "network-dismiss");
+    refused_page_banner(
+        ui,
+        context,
+        refused,
+        Tone::Error,
+        (PageId::Network, "network-dismiss"),
+    );
 }

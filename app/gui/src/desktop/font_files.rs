@@ -17,6 +17,7 @@ const EMOJI_FAMILIES: [&str; 4] = [
     "Apple Color Emoji",
 ];
 
+#[derive(Debug)]
 pub struct FontFinder {
     database: fontdb::Database,
 }

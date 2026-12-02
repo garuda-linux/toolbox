@@ -60,7 +60,7 @@ fn menu(zoom_enabled: bool) -> Menu<&'static str> {
     }
 }
 
-async fn served(menu: &Menu<&'static str>) -> (Exported<&'static str>, Client, Clicks) {
+async fn served(menu: Menu<&'static str>) -> (Exported<&'static str>, Client, Clicks) {
     let (server, client) = pair(|builder| builder).await;
     let clicks = Clicks::default();
     let kept = Arc::clone(&clicks);
@@ -95,7 +95,7 @@ fn text(value: &'static str) -> OwnedVariant {
 
 #[tokio::test]
 async fn the_layout_lists_each_menu_with_its_entries_and_their_properties() {
-    let (_exported, client, _) = served(&menu(true)).await;
+    let (_exported, client, _) = served(menu(true)).await;
 
     let (revision, root) = client.layout(0, -1, &[]).await.unwrap();
 
@@ -128,7 +128,7 @@ async fn the_layout_lists_each_menu_with_its_entries_and_their_properties() {
 
 #[tokio::test]
 async fn a_depth_and_property_names_trim_the_layout() {
-    let (_exported, client, _) = served(&menu(true)).await;
+    let (_exported, client, _) = served(menu(true)).await;
 
     let (_, root) = client.layout(0, 1, &["label"]).await.unwrap();
 
@@ -139,7 +139,7 @@ async fn a_depth_and_property_names_trim_the_layout() {
 
 #[tokio::test]
 async fn a_click_hands_the_action_over_but_not_for_a_disabled_item_or_a_separator() {
-    let (_exported, client, clicks) = served(&menu(false)).await;
+    let (_exported, client, clicks) = served(menu(false)).await;
 
     client.click(2, "clicked").await.unwrap();
     client.click(2, "hovered").await.unwrap();
@@ -151,7 +151,7 @@ async fn a_click_hands_the_action_over_but_not_for_a_disabled_item_or_a_separato
 
 #[tokio::test]
 async fn an_unknown_item_is_refused() {
-    let (_exported, client, clicks) = served(&menu(true)).await;
+    let (_exported, client, clicks) = served(menu(true)).await;
 
     client.click(99, "clicked").await.unwrap_err();
     client.about_to_show(-1).await.unwrap_err();
@@ -161,14 +161,14 @@ async fn an_unknown_item_is_refused() {
 
 #[tokio::test]
 async fn a_changed_state_sends_only_the_changed_item() {
-    let (exported, client, _) = served(&menu(true)).await;
+    let (exported, client, _) = served(menu(true)).await;
     let mut stream = client
         .0
         .receive_signal("ItemsPropertiesUpdated")
         .await
         .unwrap();
 
-    exported.update(&menu(false)).await.unwrap();
+    exported.update(menu(false)).await.unwrap();
 
     let message = stream.next().await.unwrap();
     let (updated, removed): PropertyNews = message.body().deserialize().unwrap();
@@ -184,14 +184,14 @@ async fn a_changed_state_sends_only_the_changed_item() {
 
 #[tokio::test]
 async fn a_new_shape_raises_the_revision_and_asks_for_a_new_read() {
-    let (exported, client, _) = served(&menu(true)).await;
+    let (exported, client, _) = served(menu(true)).await;
     let mut layouts = client.0.receive_signal("LayoutUpdated").await.unwrap();
     let mut longer = menu(true);
     longer.menus[0]
         .entries
         .push(Entry::Item(Item::new("reset", "Reset".into())));
 
-    exported.update(&longer).await.unwrap();
+    exported.update(longer).await.unwrap();
 
     let message = layouts.next().await.unwrap();
     let news: (u32, i32) = message.body().deserialize().unwrap();

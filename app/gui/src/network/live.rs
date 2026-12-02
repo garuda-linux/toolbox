@@ -6,12 +6,11 @@ use std::time::Duration;
 
 use tokio::runtime::Handle;
 use tokio::sync::Notify;
-use tokio::time::Instant;
 use toolbox_system::{NetworkActions, follow_property_changes};
 
 use super::jobs::{Landed, cards_or_none};
 use crate::spawn::spawn_logged;
-use crate::units::Backoff;
+use crate::units::watch_with;
 use crate::waking::Waking;
 
 /// A burst of signals waits this long, so one read answers all of them.
@@ -29,28 +28,16 @@ pub fn spawn(runtime: &Handle, actions: Arc<dyn NetworkActions>, answers: Waking
 /// units' backoff. A permit of `changed` is kept while a read runs, so a
 /// signal in between asks for one more read.
 async fn watch(changed: Arc<Notify>) {
-    let mut backoff = Backoff::default();
-
-    loop {
-        let started = Instant::now();
-        let ended = follow_property_changes(|| changed.notify_one()).await;
-        let (wait, repeat) = backoff.after(started.elapsed());
-        let note = match &ended {
+    watch_with(
+        || follow_property_changes(|| changed.notify_one()),
+        |ended| match ended {
             Ok(()) => "the network signals ended, watching again".to_owned(),
             Err(error) => format!("no live updates for the interface cards ({error}), retrying"),
-        };
-
-        // tracing takes no level from a variable.
-        if repeat {
-            tracing::debug!("{note}");
-        } else {
-            tracing::warn!("{note}");
-        }
-
+        },
         // A stream that ended may have missed a change, so the cards are read again.
-        changed.notify_one();
-        tokio::time::sleep(wait).await;
-    }
+        || changed.notify_one(),
+    )
+    .await;
 }
 
 async fn reread(changed: Arc<Notify>, actions: Arc<dyn NetworkActions>, answers: Waking<Landed>) {

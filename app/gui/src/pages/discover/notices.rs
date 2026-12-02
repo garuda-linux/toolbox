@@ -8,8 +8,8 @@ use toolbox_gui_kit::UiExt as _;
 use toolbox_gui_kit::widgets::{Tone, banner};
 
 use super::super::PageContext;
-use super::super::rows::refusal_banner;
-use super::super::toggles::{self, refusal_text};
+use super::super::rows::{read_again_banner, refused_page_banner};
+use super::super::toggles::{self, has_banner};
 use crate::command::AppCommand;
 use crate::i18n;
 use crate::i18n::Arg;
@@ -34,22 +34,21 @@ pub fn notices(ui: &mut Ui, context: &PageContext<'_>, problem: Option<&LoadProb
     let refused = context
         .service::<TogglePages>()
         .app_refusal()
-        .and_then(|refused| refusal_text(&ctx, refused));
+        .filter(|refused| has_banner(refused));
 
-    if let Some(text) = refused
-        && refusal_banner(ui, Tone::Warning, &text, "toggles-dismiss")
-    {
-        context
-            .commands
-            .send(AppCommand::DismissRefusal(PageId::Discover));
-    }
+    refused_page_banner(
+        ui,
+        context,
+        refused,
+        Tone::Warning,
+        (PageId::Discover, "toggles-dismiss"),
+    );
 
     // Without the installed packages every switch shows off, and switching
     // an installed app on would queue nothing.
     if context.probed && context.snapshot.part::<InstalledPackages>().is_none() {
-        let again = i18n::text(&ctx, "common-read-again");
         let text = i18n::text(&ctx, "discover-unreadable");
-        if banner(ui, Tone::Warning, &text, &[&again]).value.is_some() {
+        if read_again_banner(ui, Tone::Warning, &text, true) {
             context.commands.send(AppCommand::ReadSystem);
         }
 

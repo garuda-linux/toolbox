@@ -15,7 +15,7 @@ use toolbox_state::testing::aur::order::{AUR_SYNC_VOTE_STDOUT, OCTOPI_GIT_STDOUT
 use toolbox_system::testing::aur_orders::{FakeAurOrders, GatedAurOrders};
 use toolbox_system::{AurOrderSource, SampleRoute};
 
-use super::{Aur, Log, Machine};
+use super::{Aur, Log, Machine, take};
 use crate::packages::{Packages, PackagesSetup};
 
 pub(super) fn name(text: &str) -> PackageName {
@@ -55,7 +55,7 @@ pub(super) fn packages(runtime: &Runtime, orders: Arc<dyn AurOrderSource>) -> Pa
 fn land(packages: &mut Packages, changes: &mut ChangeSet) {
     let snapshot = snapshot();
     until("the order read never landed", || {
-        packages.take();
+        take(packages);
         let Some(landing) = packages.take_orders() else {
             return false;
         };

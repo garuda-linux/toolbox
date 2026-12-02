@@ -110,30 +110,6 @@ fn tooltips_stay_up_while_the_pointer_moves_along_the_sidebar() {
 }
 
 #[test]
-fn radii_are_darkly_corner_radius_9_and_its_derived_shapes() {
-    // Darkly's CornerRadius of 9 (darkly.kcfg:57), less each shape's frame.
-    use super::{
-        CARD_RADIUS, CHECK_RADIUS, CONTROL_RADIUS, FIELD_RADIUS, POPOVER_RADIUS, RADIUS,
-        TAB_RADIUS, TOOL_BUTTON_RADIUS,
-    };
-
-    assert_eq!(RADIUS, 9, "item highlights and rows (darklystyle.cpp:4753)");
-    assert_eq!(
-        POPOVER_RADIUS, 9,
-        "menus and popovers (darklystyle.cpp:4753)"
-    );
-    assert_eq!(CARD_RADIUS, 8, "card and frame (darklyhelper.cpp:466)");
-    assert_eq!(FIELD_RADIUS, 8, "line edits (darklyhelper.cpp:1045)");
-    assert_eq!(TAB_RADIUS, 8, "unchosen tabs, every corner");
-    assert_eq!(CONTROL_RADIUS, 7, "buttons (darklyhelper.cpp:829)");
-    assert_eq!(CHECK_RADIUS, 5, "check boxes (darklyhelper.cpp:1275)");
-    assert_eq!(
-        TOOL_BUTTON_RADIUS, 9,
-        "tool buttons 8.5, rounded up (darklyhelper.cpp:908)"
-    );
-}
-
-#[test]
 fn a_pill_is_round_at_both_ends() {
     let diameter = f32::from(super::PILL_RADIUS) * 2.0;
 

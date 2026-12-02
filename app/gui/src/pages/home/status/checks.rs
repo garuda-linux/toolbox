@@ -1,6 +1,8 @@
 //! The all clear: which checks passed, so "nothing to do" says what was
 //! looked at.
 
+use std::borrow::Cow;
+
 use egui::Ui;
 use toolbox_gui_kit::icons;
 use toolbox_gui_kit::widgets::{ActionRow, card, card_row};
@@ -29,11 +31,11 @@ pub(super) fn all_clear(ui: &mut Ui, overview: &Overview<'_>) {
     let ctx = ui.ctx().clone();
     let count = overview.ran.len();
     let title = i18n::text_with(&ctx, "home-all-clear", &[("count", Arg::from(count))]);
-    let names: Vec<String> = overview
+    let names: Vec<Cow<'static, str>> = overview
         .ran
         .iter()
         .filter_map(|check| check_id(*check))
-        .map(|id| i18n::text(&ctx, id).into_owned())
+        .map(|id| i18n::text(&ctx, id))
         .collect();
 
     // The separator is a list's, the same in every language the app has.

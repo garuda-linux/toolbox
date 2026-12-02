@@ -9,6 +9,7 @@ mod testing;
 #[cfg(test)]
 mod tests;
 
+use std::fmt;
 use std::path::PathBuf;
 use std::process::Command;
 use std::sync::Arc;
@@ -57,6 +58,16 @@ pub struct SystemDiagnostics {
     helper: Arc<dyn HelperReads>,
     /// `None` in tests, which know no names.
     known: Option<KnownRoots>,
+}
+
+impl fmt::Debug for SystemDiagnostics {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("SystemDiagnostics")
+            .field("root", &self.root)
+            .field("programs", &self.programs)
+            .field("known", &self.known)
+            .finish_non_exhaustive()
+    }
 }
 
 impl SystemDiagnostics {

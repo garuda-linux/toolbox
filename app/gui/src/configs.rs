@@ -20,21 +20,13 @@ use toolbox_core::features::configs::{
 use toolbox_plan::Plan;
 
 pub use self::jobs::ConfigsSetup;
-use self::jobs::{Jobs, Landed};
+use self::jobs::Jobs;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Act {
     /// Runs in the Console: the editor, or the write as root.
     Run(Plan),
     Cancel,
-}
-
-#[derive(Debug, Default, PartialEq, Eq)]
-pub struct Taken {
-    pub acts: Vec<Act>,
-    /// The edit needs the user on the page again: changes to review, or
-    /// how it ended.
-    pub review: bool,
 }
 
 #[derive(Debug)]
@@ -44,12 +36,14 @@ pub struct Configs {
     /// Counts the listings that landed, so the page tells a new listing
     /// from the one its rows were built from without comparing it.
     revision: u64,
+    /// Counts the comparisons that landed, the same for the review's diff.
+    compared: u64,
     /// A listing is on its way. The page opens every frame, and a second
     /// read would make the first one's answer stale before it lands.
     listing_asked: bool,
     session: Session,
     viewing: Viewing,
-    /// The phase the last [`Configs::take`] saw, so every step that brings
+    /// The phase the last take saw, so every step that brings
     /// an edit to the user is told once, whatever made it.
     seen: Phase,
     refusal: Option<ConfigsRefusal>,
@@ -65,6 +59,7 @@ impl Default for Configs {
             catalog: Ok(ConfigFileCatalog::default()),
             listing: None,
             revision: 0,
+            compared: 0,
             listing_asked: false,
             session: Session::default(),
             viewing: Viewing::default(),
@@ -112,6 +107,12 @@ impl Configs {
     /// before any.
     pub const fn revision(&self) -> u64 {
         self.revision
+    }
+
+    /// Changes with every comparison that lands, and so with the changes
+    /// the review shows.
+    pub const fn compared(&self) -> u64 {
+        self.compared
     }
 
     pub const fn session(&self) -> &Session {
@@ -245,60 +246,6 @@ impl Configs {
 
     pub fn dismiss(&mut self) {
         self.session.dismiss();
-    }
-
-    pub fn plan_started(&mut self) -> Option<Act> {
-        let work = self.session.plan_started()?;
-        self.perform(work)
-    }
-
-    /// A plan was refused because another one runs.
-    pub fn plan_refused(&mut self) -> Option<Act> {
-        let work = self.session.plan_refused()?;
-        self.perform(work)
-    }
-
-    /// A plan ended. Any plan may have added or removed a file of the
-    /// catalog, so the page looks again once it looked at all.
-    pub fn plan_finished(&mut self, succeeded: bool) -> Option<Act> {
-        if self.listing.is_some() {
-            self.list();
-        }
-
-        let work = self.session.plan_finished(succeeded)?;
-        self.perform(work)
-    }
-
-    pub fn take(&mut self) -> Taken {
-        let landed = self.jobs.as_ref().map(Jobs::landed).unwrap_or_default();
-        let mut acts = Vec::new();
-        for result in landed {
-            let work = match result {
-                Landed::Listed(listing) => {
-                    self.listing = Some(listing);
-                    self.revision = self.revision.wrapping_add(1);
-                    self.listing_asked = false;
-                    None
-                }
-                Landed::Fetched(result) => self.session.fetched(result),
-                Landed::Compared(result) => self.session.compared(result),
-                Landed::Viewed(number, result) => {
-                    self.viewing.read(number, result);
-                    None
-                }
-            };
-
-            acts.extend(work.and_then(|work| self.perform(work)));
-        }
-
-        let phase = self.session.phase();
-        let review = phase != std::mem::replace(&mut self.seen, phase)
-            && matches!(
-                phase,
-                Phase::Review | Phase::Saved | Phase::Unchanged | Phase::Failed
-            );
-
-        Taken { acts, review }
     }
 
     fn target(&self, key: &str) -> Option<Target> {

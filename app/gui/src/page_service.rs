@@ -2,9 +2,10 @@
 //!
 //! App also tells them each end of a plan and does what they answer. A new
 //! service is a field here, its line in [`Services::all_mut`] and its
-//! [`Provides`] impl.
+//! [`Provides`] impl. Each service implements [`PageService`] in its own
+//! module.
 
-mod adapters;
+mod diagnostics;
 mod waiting;
 
 use toolbox_core::features::boot::edit::Edit;
@@ -306,4 +307,19 @@ impl Provides<Home> for Services {
     fn provide(&self) -> &Home {
         &self.home
     }
+}
+
+/// The answers a hook gives App, as the commands App runs.
+pub fn answers(answers: impl IntoIterator<Item = Answer>) -> Vec<AppCommand> {
+    answers.into_iter().map(AppCommand::Answer).collect()
+}
+
+/// Whether `page` is `own`, whose refusal `clear` drops then.
+pub fn dismissed(page: PageId, own: PageId, clear: impl FnOnce()) -> bool {
+    let own = page == own;
+    if own {
+        clear();
+    }
+
+    own
 }

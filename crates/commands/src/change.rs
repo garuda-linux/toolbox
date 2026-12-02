@@ -16,7 +16,7 @@ use toolbox_core::features::kernels::{
 use toolbox_core::features::maintenance::page::{asks_first, run_now_plan};
 use toolbox_core::features::{Refused as CoreRefused, toggles};
 use toolbox_core::{ChangeSet, Snapshot, Toggle, plan};
-use toolbox_plan::{PackageName, Plan, Upgrader};
+use toolbox_plan::{EntryId, PackageName, Plan, Upgrader};
 
 pub use self::service::{UnitLookup, service, service_onto};
 
@@ -132,9 +132,9 @@ pub fn toggle_onto(
     snapshot: &Snapshot,
     changes: &mut ChangeSet,
 ) -> Result<(), Refused> {
-    let catalog = catalogs
+    let (catalog, entry) = catalogs
         .iter()
-        .find(|catalog| catalog.entry(id).is_some())
+        .find_map(|catalog| catalog.entry(id).map(|entry| (catalog, entry)))
         .ok_or_else(|| {
             Refused::Unknown(format!("no switch is called `{id}`, see `toggle list`")).hinted(
                 id,
@@ -144,25 +144,26 @@ pub fn toggle_onto(
             )
         })?;
 
-    toggles::toggle(catalog, id, want, snapshot, changes).map_err(toggle_refused)
+    toggles::toggle(catalog, entry.entry_id(), want, snapshot, changes)
+        .map_err(|refused| toggle_refused(&refused))
 }
 
-pub fn toggle_refused(refused: CoreRefused<toggles::Refusal>) -> Refused {
-    let name = refused.subject;
+pub fn toggle_refused(refused: &CoreRefused<toggles::Refusal, toggles::Subject>) -> Refused {
+    let name = refused.subject.as_str();
 
     match refused.refusal {
-        toggles::Refusal::Kernel(kept) => crate::packages::kept_package(&name, kept.into(), ""),
+        toggles::Refusal::Kernel(kept) => crate::packages::kept_package(name, kept.into(), ""),
         // Of a dependency the subject is that dependency, which stays.
         toggles::Refusal::Protected(why) | toggles::Refusal::TakesAlong(why) => {
             crate::packages::kept_package(
-                &name,
+                name,
                 toolbox_core::features::packages::queue::Refusal::Protected(why),
                 "",
             )
         }
         toggles::Refusal::Unknown => Refused::page_rule(why::switch_unknown()),
         toggles::Refusal::Unmet => Refused::page_rule(why::switch_unmet()),
-        toggles::Refusal::Account(refusal) => Refused::page_rule(why::membership(refusal, &name)),
+        toggles::Refusal::Account(refusal) => Refused::page_rule(why::membership(refusal, name)),
     }
 }
 
@@ -183,17 +184,20 @@ pub fn app_onto(
     snapshot: &Snapshot,
     changes: &mut ChangeSet,
 ) -> Result<(), Refused> {
-    apps.toggle(id, want, snapshot, changes)
+    let unknown = || {
+        Refused::Unknown(format!("the catalog has no app `{id}`, see `apps list`"))
+            .hinted(id, apps.all().map(|hit| hit.entry.id()))
+    };
+
+    let entry = EntryId::new(id).map_err(|_invalid| unknown())?;
+    apps.toggle(&entry, want, snapshot, changes)
         .map_err(|refused| match refused.refusal {
-            toggles::Refusal::Unknown => {
-                Refused::Unknown(format!("the catalog has no app `{id}`, see `apps list`"))
-                    .hinted(id, apps.all().map(|hit| hit.entry.id()))
-            }
+            toggles::Refusal::Unknown => unknown(),
             toggles::Refusal::Unmet
             | toggles::Refusal::Account(_)
             | toggles::Refusal::Kernel(_)
             | toggles::Refusal::Protected(_)
-            | toggles::Refusal::TakesAlong(_) => toggle_refused(refused),
+            | toggles::Refusal::TakesAlong(_) => toggle_refused(&refused),
         })
 }
 

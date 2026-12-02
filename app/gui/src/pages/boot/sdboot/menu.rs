@@ -1,3 +1,5 @@
+use std::borrow::Cow;
+
 use egui::Ui;
 use toolbox_core::domains::LoaderSettingsDomain;
 use toolbox_core::features::boot::wanted_loader;
@@ -11,7 +13,7 @@ use super::super::queued;
 use crate::command::BootCommand;
 use crate::i18n;
 use crate::pages::PageContext;
-use crate::pages::setting_row::{Words, row, switch_row, wide_control};
+use crate::pages::setting_row::{Place, Switch, Words, row, switch_row, wide_control};
 
 pub fn show(ui: &mut Ui, context: &PageContext<'_>, menu: &SdBootMenu) {
     let settings = wanted_loader(&menu.settings, context.changes);
@@ -24,7 +26,11 @@ pub fn show(ui: &mut Ui, context: &PageContext<'_>, menu: &SdBootMenu) {
     switch(ui, context, LoaderKey::AutoFirmware, settings.auto_firmware);
 }
 
-fn tag(context: &PageContext<'_>, ctx: &egui::Context, key: LoaderKey) -> Option<String> {
+fn tag(
+    context: &PageContext<'_>,
+    ctx: &egui::Context,
+    key: LoaderKey,
+) -> Option<Cow<'static, str>> {
     queued(
         ctx,
         LoaderSettingsDomain::queued(context.changes, key).is_some(),
@@ -33,7 +39,11 @@ fn tag(context: &PageContext<'_>, ctx: &egui::Context, key: LoaderKey) -> Option
 
 /// The default entry and remembering the last one both write `default`.
 /// A queued `@saved` marks the remember row, any other value the entry.
-fn default_tag(context: &PageContext<'_>, ctx: &egui::Context, remember: bool) -> Option<String> {
+fn default_tag(
+    context: &PageContext<'_>,
+    ctx: &egui::Context,
+    remember: bool,
+) -> Option<Cow<'static, str>> {
     let queued_default = LoaderSettingsDomain::queued(context.changes, LoaderKey::Default);
     let marks = matches!(
         queued_default,
@@ -65,9 +75,9 @@ fn default_entry(
     });
 
     let placeholder = match &settings.default {
-        None => i18n::text(&ctx, "boot-sdboot-default-first").into_owned(),
-        Some(_) if remembered => i18n::text(&ctx, "boot-default-last").into_owned(),
-        Some(other) => other.as_str().to_owned(),
+        None => i18n::text(&ctx, "boot-sdboot-default-first"),
+        Some(_) if remembered => i18n::text(&ctx, "boot-default-last"),
+        Some(other) => Cow::Owned(other.as_str().to_owned()),
     };
 
     let title = i18n::text(&ctx, "boot-default");
@@ -118,7 +128,7 @@ fn remember(ui: &mut Ui, context: &PageContext<'_>, settings: &LoaderSettings) {
         current: None,
     };
 
-    if switch_row(ui, false, &words, on, true) {
+    if switch_row(ui, Place::Rest, &words, Switch { on, enabled: true }) {
         send(
             context,
             LoaderSetting::Default((!on).then(LoaderDefault::saved)),
@@ -129,13 +139,13 @@ fn remember(ui: &mut Ui, context: &PageContext<'_>, settings: &LoaderSettings) {
 fn timeout(ui: &mut Ui, context: &PageContext<'_>, settings: &LoaderSettings) {
     let ctx = ui.ctx().clone();
     let modes = [
-        i18n::text(&ctx, "boot-sdboot-unset").into_owned(),
-        i18n::text(&ctx, "boot-sdboot-timeout-seconds").into_owned(),
-        i18n::text(&ctx, "boot-sdboot-timeout-menu-force").into_owned(),
-        i18n::text(&ctx, "boot-sdboot-timeout-menu-hidden").into_owned(),
+        i18n::text(&ctx, "boot-sdboot-unset"),
+        i18n::text(&ctx, "boot-sdboot-timeout-seconds"),
+        i18n::text(&ctx, "boot-sdboot-timeout-menu-force"),
+        i18n::text(&ctx, "boot-sdboot-timeout-menu-hidden"),
     ];
 
-    let names: Vec<&str> = modes.iter().map(String::as_str).collect();
+    let names: Vec<&str> = modes.iter().map(AsRef::as_ref).collect();
     let mode = match settings.timeout {
         None => Some(0),
         Some(LoaderTimeout::Seconds(_)) => Some(1),

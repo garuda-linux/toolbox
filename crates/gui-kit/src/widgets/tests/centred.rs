@@ -5,9 +5,9 @@ use egui_kittest::kittest::Queryable as _;
 
 use super::super::select::LIST_MAX_WIDTH;
 use super::super::{
-    ButtonKind, Select, Tone, banner, card, card_row, chips, highlighted, menu_action, menu_button,
-    menu_item, number_field, pill_button, segmented, split_row, status_dot, switch, tag,
-    text_field, title_line, trailing,
+    ButtonKind, NumberField, Select, Tone, banner, card, card_row, chips, highlighted, menu_action,
+    menu_button, menu_item, pill_button, segmented, split_row, status_dot, switch, tag, text_field,
+    title_line, trailing,
 };
 use crate::fonts::FontFile;
 use crate::icons;
@@ -90,7 +90,10 @@ fn choice(ui: &mut Ui) {
 
 fn number(ui: &mut Ui) {
     let mut value = 5;
-    number_field(ui, &mut value, 1..=10, 80.0, ("Count", "Count"));
+    NumberField::new(&mut value, 1..=10)
+        .width(80.0)
+        .name("Count")
+        .show(ui);
 }
 
 fn field(ui: &mut Ui) {

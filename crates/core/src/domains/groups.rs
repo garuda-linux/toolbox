@@ -22,6 +22,7 @@ impl Membership {
     }
 }
 
+#[derive(Debug)]
 pub struct Groups;
 
 impl crate::domain::Sealed for Groups {}

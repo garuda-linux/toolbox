@@ -5,6 +5,8 @@
 //! the window's layout does not jump on every read. A read with nothing
 //! else to say shows in a small note over the page's corner instead.
 
+use std::borrow::Cow;
+
 use egui::{Align2, Area, Context, CornerRadius, Frame, Id, Order, Panel, Rect, Ui, pos2};
 use toolbox_gui_kit::frost::Glass;
 use toolbox_gui_kit::theme::RADIUS;
@@ -184,8 +186,8 @@ fn failed(reading: &Reading) -> &[FailedRead] {
         .map_or(&[][..], |probed| probed.failed.as_slice())
 }
 
-fn part_name(ctx: &Context, probe: Probe) -> String {
-    i18n::text(ctx, probe_id(probe)).into_owned()
+fn part_name(ctx: &Context, probe: Probe) -> Cow<'static, str> {
+    i18n::text(ctx, probe_id(probe))
 }
 
 /// The ids are literals, so grep and the catalog checks see each one.
@@ -227,14 +229,14 @@ const fn probe_id(probe: Probe) -> &'static str {
     }
 }
 
-fn failed_text(ctx: &Context, failed: &[FailedRead]) -> String {
+fn failed_text(ctx: &Context, failed: &[FailedRead]) -> Cow<'static, str> {
     let parts = failed
         .iter()
         .map(|read| part_name(ctx, read.probe))
         .collect::<Vec<_>>()
         .join(", ");
 
-    i18n::text_with(ctx, "status-probes-failed", &[("parts", Arg::from(&parts))]).into_owned()
+    i18n::text_with(ctx, "status-probes-failed", &[("parts", Arg::from(&parts))])
 }
 
 /// The reasons are system messages, too long for the bar. The button's

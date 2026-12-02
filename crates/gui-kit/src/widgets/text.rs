@@ -1,7 +1,9 @@
+use std::ops::Range;
 use std::sync::Arc;
 
+use egui::epaint::text::CharIndex;
 use egui::text::TextWrapping;
-use egui::{Color32, Galley, RichText, TextStyle, TextWrapMode, Ui, WidgetText};
+use egui::{Color32, Galley, RichText, TextBuffer, TextStyle, TextWrapMode, Ui, WidgetText};
 
 use crate::fonts::{self, SMALL, Weight};
 
@@ -48,4 +50,18 @@ pub(super) fn cut_lines(ui: &Ui, text: RichText, width: f32, rows: usize) -> Arc
         TextStyle::Body.into(),
         ui.text_valign(),
     )
+}
+
+/// What a screen reader hears for `label` with an optional `count` after
+/// it, built only when one asks.
+pub(super) fn spoken_with_count(label: &str, count: Option<&str>) -> String {
+    count.map_or_else(|| label.to_owned(), |count| format!("{label} {count}"))
+}
+
+/// The bytes of `buffer` that `chars` covers, for a buffer that deletes
+/// from its own `String`.
+pub(super) fn byte_range(buffer: &impl TextBuffer, chars: Range<CharIndex>) -> Range<usize> {
+    let start = buffer.byte_index_from_char_index(chars.start);
+    let end = buffer.byte_index_from_char_index(chars.end);
+    start.0..end.0
 }

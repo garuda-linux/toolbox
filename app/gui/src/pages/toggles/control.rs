@@ -126,7 +126,7 @@ pub fn show(ui: &mut Ui, shown: Shown<'_>, state: &RowState) -> bool {
     // The page banner says it once to the eye, a screen reader hears it
     // on the row it reads.
     if shown.unknown {
-        let unknown = i18n::text(ui.ctx(), "toggles-state-unknown").into_owned();
+        let unknown = i18n::text(ui.ctx(), "toggles-state-unknown");
         ui.ctx()
             .accesskit_node_builder(response.id, |node| node.set_description(unknown));
     }
@@ -159,8 +159,7 @@ fn button(ui: &mut Ui, shown: Shown<'_>) -> egui::Response {
             ("action", Arg::from(&*text)),
             ("name", Arg::from(shown.title)),
         ],
-    )
-    .into_owned();
+    );
 
     let width = button_width(ui);
     ui.enabled_ui(shown.enabled, |ui| {

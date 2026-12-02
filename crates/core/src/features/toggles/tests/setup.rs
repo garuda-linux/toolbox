@@ -1,9 +1,9 @@
 use toolbox_catalog::ToggleCatalog;
 
-use super::snapshot;
+use super::{snapshot, toggle};
 use crate::domains::{EnabledUserUnits, Packages, SystemUnits, UserUnits};
+use crate::features::toggles::state;
 use crate::features::toggles::summary::summary;
-use crate::features::toggles::{state, toggle};
 use crate::test_support::{package, unit};
 use crate::{ChangeSet, Snapshot, Toggle};
 

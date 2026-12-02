@@ -17,7 +17,6 @@ pub use jobs::{BootSetup, Chosen, FileChooser, FileKind, Picked};
 use toolbox_gui_kit::row_cache::Same;
 use toolbox_plan::PackageName;
 use toolbox_services::boot_menu::Menu;
-use toolbox_system::MenuRead;
 
 /// An edit the page did not queue, with the value as the user gave it.
 pub type BootRefusal = crate::refused::Refused<toolbox_core::features::boot::edit::EditCode>;
@@ -68,13 +67,9 @@ impl Boot {
         }
     }
 
-    /// A plan may have generated the menu again.
-    pub fn plan_finished(&mut self) {
-        self.refresh();
-    }
-
     /// Asks the desktop for a file of `kind`, unless its dialog is open
-    /// already. Its answer comes from [`Self::take`].
+    /// already. Its answer comes from
+    /// [`crate::page_service::PageService::take`].
     pub fn choose(&mut self, kind: FileKind, title: &str, filter: &str) {
         if self.choosing {
             return;
@@ -93,26 +88,6 @@ impl Boot {
 
     pub const fn chooser_failed(&self) -> bool {
         self.chooser_failed
-    }
-
-    /// Takes the results that came since the last frame. Returns a file
-    /// the user chose.
-    pub fn take(&mut self) -> Option<Picked> {
-        let jobs = self.jobs.as_mut()?;
-        if let Some(read) = jobs.menu_read().filter(|read| *read != MenuRead::Cancelled) {
-            self.menu = Arc::new(Menu::Read(read));
-        }
-
-        let answered = jobs.picked()?;
-        self.choosing = false;
-        match answered {
-            jobs::Answer::Chose(picked) => Some(picked),
-            jobs::Answer::Cancelled => None,
-            jobs::Answer::Failed => {
-                self.chooser_failed = true;
-                None
-            }
-        }
     }
 
     /// Whether the menu is read, for a Read again that spins meanwhile.

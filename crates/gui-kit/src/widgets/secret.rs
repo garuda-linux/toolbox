@@ -15,6 +15,8 @@ use egui::TextBuffer;
 use egui::epaint::text::CharIndex;
 use zeroize::Zeroizing;
 
+use super::text::byte_range;
+
 pub struct SecretText(Zeroizing<String>);
 
 impl SecretText {
@@ -61,10 +63,8 @@ impl TextBuffer for SecretText {
     }
 
     fn delete_char_range(&mut self, char_range: Range<CharIndex>) {
-        let start = self.byte_index_from_char_index(char_range.start);
-        let end = self.byte_index_from_char_index(char_range.end);
-
-        self.0.drain(start.0..end.0);
+        let bytes = byte_range(self, char_range);
+        self.0.drain(bytes);
     }
 
     /// Hands out nothing: a copy would be a plain `String` no one clears.

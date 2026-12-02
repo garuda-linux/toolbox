@@ -177,7 +177,7 @@ impl Dialog {
 
             // A name before the field, as the other dialogs' fields have,
             // because a placeholder goes once the first letter is typed.
-            let label = i18n::text(&ctx, "repair-passphrase").into_owned();
+            let label = i18n::text(&ctx, "repair-passphrase");
             ui.add_space(ui.tokens().sizes.card_gap);
             let (show, hide) = (text("password-show"), text("password-hide"));
             let secret = SecretTexts {

@@ -225,6 +225,55 @@ the queue with a message.
 Queue an AUR package only when its page in the AUR lists it. Apply the queue
 once the read has finished.
 
+## The queued changes are not shown
+
+**Symptoms**
+
+- Home says that garuda-toolbox queue apply runs in a terminal, so the queued
+  changes are not shown yet.
+- A click on **Apply** says that Apply waits until garuda-toolbox queue apply
+  in the terminal is done.
+
+**Cause**
+
+`garuda-toolbox queue apply` holds the queue for as long as it runs. A
+window that opens meanwhile does not load the queue, so no change runs
+twice.
+
+**Solution**
+
+1. Let `garuda-toolbox queue apply` finish in its terminal, or stop it with
+   `Ctrl+c`.
+2. Wait a second. The window loads what is left in the queue by itself and
+   the message on Home goes away. Changes you queued in the window meanwhile
+   stay queued.
+3. Click **Apply** to run what is left.
+
+## Queued changes are not saved
+
+**Symptoms**
+
+- A dialog **Queued changes are not saved** opens with the window.
+- `garuda-toolbox queue` commands print `error: the queue has no folder:
+set HOME or XDG_STATE_HOME to an absolute folder`.
+
+**Cause**
+
+Garuda Toolbox keeps the queue in `$XDG_STATE_HOME/garuda-toolbox`, or in
+`~/.local/state/garuda-toolbox` without it. When the environment names
+neither an absolute `HOME` nor an absolute `XDG_STATE_HOME`, there is no
+folder for it, which happens when the app is started from a service or with
+`env -i`.
+
+**Solution**
+
+1. Close the window. The changes queued in it are lost.
+2. Start Garuda Toolbox from your desktop session, or set `HOME` to your home
+   folder, for example `HOME=/home/ada garuda-toolbox`.
+
+> **Note:** Without a folder for the queue the window still works. Changes
+> you queue stay until the window closes, and **Apply** runs them.
+
 ## See also
 
 - [Review and apply changes](applying.md)

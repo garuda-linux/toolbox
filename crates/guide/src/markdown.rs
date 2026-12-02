@@ -47,6 +47,19 @@ pub struct Table {
 
 pub type Cell = Vec<Span>;
 
+impl List {
+    /// The bullet, or for a numbered list the number of the item at `at`.
+    pub fn marker(&self, at: usize) -> String {
+        self.start.map_or_else(
+            || "•".to_owned(),
+            |first| {
+                let number = u64::try_from(at).map_or(first, |at| first.saturating_add(at));
+                format!("{number}.")
+            },
+        )
+    }
+}
+
 impl Table {
     fn cells(&self) -> impl Iterator<Item = &Cell> {
         self.head.iter().chain(self.rows.iter().flatten())

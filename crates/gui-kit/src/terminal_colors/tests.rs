@@ -11,7 +11,7 @@ use crate::Palette;
 
 fn dark() -> (Palette, Ansi) {
     let palette = Palette::fallback(Theme::Dark);
-    (palette, Ansi::of(&palette, true))
+    (palette, Ansi::of(&palette, Theme::Dark))
 }
 
 #[test]
@@ -40,7 +40,7 @@ fn bright_colours_are_lighter_on_dark_and_darker_on_light() {
     assert!(bright_red.intensity() > red.intensity());
 
     let light = Palette::fallback(Theme::Light);
-    let light_ansi = Ansi::of(&light, false);
+    let light_ansi = Ansi::of(&light, Theme::Light);
     assert!(
         resolve(Color::Indexed(9), &light_ansi, &light).intensity()
             < resolve(Color::Indexed(1), &light_ansi, &light).intensity()
@@ -86,8 +86,8 @@ fn a_palette_with_terminal_colours_of_its_own_keeps_them() {
         ..Palette::fallback(Theme::Dark)
     };
 
-    for dark in [true, false] {
-        let ansi = Ansi::of(&palette, dark);
+    for theme in [Theme::Dark, Theme::Light] {
+        let ansi = Ansi::of(&palette, theme);
         for (index, colour) in own.iter().enumerate() {
             let index = u8::try_from(index).unwrap();
             assert_eq!(resolve(Color::Indexed(index), &ansi, &palette), *colour);

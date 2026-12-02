@@ -56,6 +56,14 @@ pub struct Shown {
     state: Option<MenuState>,
 }
 
+impl fmt::Debug for Shown {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Shown")
+            .field("state", &self.state)
+            .finish_non_exhaustive()
+    }
+}
+
 /// The menu served on the session bus. A watch keeps only the newest menu
 /// for the one task that sends them.
 struct Served {
@@ -123,9 +131,9 @@ pub fn on_session_bus(runtime: Handle) -> StartMenuBar {
             ctx.request_repaint();
         };
 
-        let empty = Menu { menus: Vec::new() };
+        let empty = || Menu { menus: Vec::new() };
         let started = runtime.block_on(async {
-            tokio::time::timeout(BUS_LIMIT, toolbox_appmenu::start(cc, &empty, clicks)).await
+            tokio::time::timeout(BUS_LIMIT, toolbox_appmenu::start(cc, empty(), clicks)).await
         });
 
         let exported = match started {
@@ -151,11 +159,11 @@ pub fn on_session_bus(runtime: Handle) -> StartMenuBar {
             }
         };
 
-        let (menus, mut fresh) = watch::channel(empty);
+        let (menus, mut fresh) = watch::channel(empty());
         runtime.spawn(async move {
             while fresh.changed().await.is_ok() {
                 let menu = fresh.borrow_and_update().clone();
-                if let Err(error) = exported.update(&menu).await {
+                if let Err(error) = exported.update(menu).await {
                     tracing::warn!("the global menu missed a change: {error}");
                 }
             }

@@ -252,9 +252,11 @@ shows the steps that did not run as cancelled, ends with `Cancelled` and
 exit code 130. After `queue apply`, what did not run stays in the queue.
 Under `--json` the note is a `warning` line.
 
-While `queue apply` runs, a window that opens does not load the queue and
-saves no new changes, and its Apply waits until the run is done. Open the
-window again afterwards to see what is left in the queue.
+While `queue apply` runs, a window that opens does not load the queue, and
+its Apply waits until the run is done. Once the run ends, the window loads
+what is left in the queue by itself, together with the changes you queued
+in the window meanwhile. See
+[The queued changes are not shown](troubleshooting.md#the-queued-changes-are-not-shown).
 
 `queue apply` checks a queue that an earlier run left, as the pages do.
 For a queued lock, account removal or group change it reads the lock state
@@ -655,6 +657,7 @@ The man page lists these too:
 | `COLUMNS`                       | The terminal's width, which long cells are cut to. `--width` comes first.                        |
 | `VISUAL`, `EDITOR`              | The editor of `configs edit`, see [Config files](config-files.md).                               |
 | `XDG_CACHE_HOME`                | Where completion keeps the system's names, `~/.cache` without it.                                |
+| `XDG_STATE_HOME`, `HOME`        | The folder of the queue, `~/.local/state` without the first. Without both, `queue` fails.        |
 | `COMPLETE`                      | Set by the completion hooks: the program answers the completion request of that shell and exits. |
 | `GARUDA_TOOLBOX_LOG`            | Replaces the log level of the settings, in the filter syntax of tracing, such as `debug`.        |
 

@@ -1,14 +1,12 @@
 //! The minutes field of the update checks.
 
-use egui::{TextEdit, Ui};
-use toolbox_config::RefreshInterval;
-use toolbox_gui_kit::widgets::{Digits, text_field_with_unit};
+use egui::Ui;
+use toolbox_config::{MAX_MINUTES, MIN_MINUTES, RefreshInterval};
+use toolbox_gui_kit::widgets::{NumberCommit, NumberField};
 
-/// The minutes being typed and what the last commit was held to.
+/// What the last commit was held to.
 #[derive(Debug, Default)]
 pub(super) struct MinutesField {
-    /// The text while it is typed, `None` shows the setting.
-    typed: Option<String>,
     /// A typed value was refused and became this: a number outside the
     /// limits, or nothing at all.
     held: Option<u16>,
@@ -21,7 +19,7 @@ impl MinutesField {
 
     /// The field for `minutes` with `unit` inside it, named `name`.
     /// Returns the interval to save once Enter or leaving the field
-    /// commits a number. Only digits can be typed.
+    /// commits a number, or Up or Down steps it. Only digits can be typed.
     pub fn show(
         &mut self,
         ui: &mut Ui,
@@ -29,36 +27,27 @@ impl MinutesField {
         (name, unit): (&str, &str),
         width: f32,
     ) -> Option<RefreshInterval> {
-        let mut text = Digits(self.typed.clone().unwrap_or_else(|| minutes.to_string()));
+        let mut value = u32::from(minutes);
+        let shown = NumberField::new(&mut value, u32::from(MIN_MINUTES)..=u32::from(MAX_MINUTES))
+            .width(width)
+            .unit(unit)
+            .name(name)
+            .show(ui);
 
-        let response = text_field_with_unit(
-            ui,
-            TextEdit::singleline(&mut text).desired_width(width),
-            unit,
-        )
-        .accessible_name(name);
+        let (asked, kept) = match shown.commit? {
+            NumberCommit::Set { asked, kept } => (asked, kept),
+            NumberCommit::Cleared => {
+                self.held = Some(minutes);
+                return None;
+            }
+        };
 
-        if response.changed() {
-            self.typed = Some(text.0);
-        }
-
-        if !response.lost_focus() {
-            return None;
-        }
-
-        let typed = self.typed.take()?;
-        self.held = None;
-        let Ok(number) = typed.trim().parse::<u32>() else {
-            self.held = Some(minutes);
+        let interval = RefreshInterval::clamped(kept);
+        let RefreshInterval::Minutes(saved) = interval else {
             return None;
         };
 
-        let interval = RefreshInterval::clamped(number);
-        let RefreshInterval::Minutes(kept) = interval else {
-            return None;
-        };
-
-        self.held = (u32::from(kept) != number).then_some(kept);
+        self.held = (u32::from(saved) != asked).then_some(saved);
 
         // The note is drawn from `held` before the field, so the next frame
         // shows it.

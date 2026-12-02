@@ -3,7 +3,7 @@
 //! The text transformations live here, without I/O, so the app's probe and
 //! the step that writes agree on what "on" means.
 
-mod ini;
+pub mod ini;
 mod json;
 mod path;
 mod reload;

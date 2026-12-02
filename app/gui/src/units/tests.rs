@@ -2,11 +2,14 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use futures_lite::future::Boxed;
+use toolbox_core::Snapshot;
 use toolbox_core::features::services::{ActiveState, FileState, UnitInfo};
 use toolbox_plan::{UnitName, UnitScope};
 use toolbox_system::CallError;
 
 use super::{UnitList, UnitLister, UnitLists, UnitsFailure, UnitsHandle, spawn};
+use crate::page::PageId;
+use crate::page_service::PageService as _;
 use crate::testing::PATIENCE;
 
 struct Recorded {
@@ -153,7 +156,7 @@ async fn the_units_await_only_lists_an_open_page_asked_for() {
     tokio::time::timeout(PATIENCE, async {
         while units.awaits() {
             tokio::time::sleep(Duration::from_millis(5)).await;
-            units.take();
+            units.take(PageId::Home, &Snapshot::default());
         }
     })
     .await

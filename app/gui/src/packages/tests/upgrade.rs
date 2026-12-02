@@ -15,6 +15,7 @@ use toolbox_state::testing::aur::order::OCTOPI_GIT_STDOUT;
 use toolbox_system::testing::aur_orders::{FakeAurOrders, GatedAurOrders};
 
 use super::orders::{name, packages};
+use super::take;
 use crate::packages::Packages;
 
 /// A system where `octopi-git` is installed and the helper accepts the build
@@ -43,7 +44,7 @@ fn request(packages: &mut Packages) {
 fn landed(packages: &mut Packages) -> AurUpgrade {
     let mut landed = None;
     until("the upgrade never landed", || {
-        packages.take();
+        take(packages);
         landed = packages.take_upgrade();
         landed.is_some()
     });

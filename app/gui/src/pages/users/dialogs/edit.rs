@@ -6,6 +6,8 @@
 //! The guards run while the dialog shows, so a home folder that cannot
 //! move says why in its place, and a refused value holds the button.
 
+use std::borrow::Cow;
+
 use egui::{Context, Ui};
 use toolbox_core::features::users::Refusal;
 use toolbox_core::features::users::account::{Changes, Fields, check_account};
@@ -82,7 +84,7 @@ impl Edit {
     }
 
     fn body(&mut self, ui: &mut Ui, ctx: &Context, context: &PageContext<'_>, changes: &Changes) {
-        let text = |id: &str| i18n::text(ctx, id).into_owned();
+        let text = |id: &str| i18n::text(ctx, id);
         let problem = match &changes.full_name {
             Some(Err(rule)) => Some(texts::full_name_problem(ctx, *rule)),
             Some(Ok(_)) | None => None,
@@ -151,14 +153,14 @@ impl Edit {
     }
 }
 
-fn refused(ctx: &Context, refusal: Refusal, user: &str) -> String {
+fn refused(ctx: &Context, refusal: Refusal, user: &str) -> Cow<'static, str> {
     texts::problem(ctx, InputProblem::Refused(refusal), user)
 }
 
 /// Why the home folder stays, said where its field would be.
-fn home_refused(ctx: &Context, refusal: Refusal, user: &str) -> String {
+fn home_refused(ctx: &Context, refusal: Refusal, user: &str) -> Cow<'static, str> {
     if refusal == Refusal::CurrentUser {
-        i18n::text(ctx, "users-home-current-user").into_owned()
+        i18n::text(ctx, "users-home-current-user")
     } else {
         refused(ctx, refusal, user)
     }

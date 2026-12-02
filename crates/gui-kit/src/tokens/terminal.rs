@@ -44,8 +44,7 @@ impl Surfaces {
         // A thicker glass only moves the backdrop further from the text,
         // so what reads on the thinnest reads on any.
         let thinnest = under.map(|backdrop| backdrop.blend(neutral.gamma_multiply(SCRIM_LEAST)));
-        let ansi = Ansi::of(&view, theme == Theme::Dark)
-            .fitted(|colour| lit(colour, theme, terminal, &thinnest));
+        let ansi = Ansi::of(&view, theme).fitted(|colour| lit(colour, theme, terminal, &thinnest));
 
         let inks: Vec<Color32> = std::iter::once(view.text)
             .chain(PRINTED.map(|index| resolve(Color::Indexed(index), &ansi, &view)))

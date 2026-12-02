@@ -1,3 +1,5 @@
+use std::borrow::Cow;
+
 use egui::{Label, Ui};
 use toolbox_core::features::users::listing::GroupOrder;
 use toolbox_core::features::users::rows::GroupRow;
@@ -51,7 +53,7 @@ pub fn show(
     dialog: &mut Option<Dialog>,
 ) {
     let ctx = ui.ctx().clone();
-    let text = |id: &str| i18n::text(&ctx, id).into_owned();
+    let text = |id: &str| i18n::text(&ctx, id);
     let known = view::accounts_known(context.snapshot);
     toolbar(ui, dialog, known);
     let ids = ("groups-reading", "groups-unavailable");
@@ -90,7 +92,7 @@ pub fn show(
 
 fn toolbar(ui: &mut Ui, dialog: &mut Option<Dialog>, known: bool) {
     let ctx = ui.ctx().clone();
-    let text = |id: &str| i18n::text(&ctx, id).into_owned();
+    let text = |id: &str| i18n::text(&ctx, id);
     ui.horizontal(|ui| {
         let add = ui
             .enabled_ui(known, |ui| {
@@ -113,7 +115,7 @@ fn group_height(ui: &Ui) -> f32 {
 fn row(ui: &mut Ui, context: &PageContext<'_>, group: &GroupRow, dialog: &mut Option<Dialog>) {
     let ctx = ui.ctx().clone();
     let tokens = ui.tokens();
-    let text = |id: &str| i18n::text(&ctx, id).into_owned();
+    let text = |id: &str| i18n::text(&ctx, id);
     split_row(
         ui,
         CONTROLS_WIDTH,
@@ -138,14 +140,13 @@ fn row(ui: &mut Ui, context: &PageContext<'_>, group: &GroupRow, dialog: &mut Op
     );
 }
 
-fn detail(ctx: &egui::Context, group: &GroupRow) -> String {
+fn detail(ctx: &egui::Context, group: &GroupRow) -> Cow<'static, str> {
     let Some(gid) = group.gid else {
-        return i18n::text(ctx, "groups-detail-new").into_owned();
+        return i18n::text(ctx, "groups-detail-new");
     };
 
     if group.members.is_empty() {
-        return i18n::text_with(ctx, "groups-detail-empty", &[("gid", Arg::from(gid))])
-            .into_owned();
+        return i18n::text_with(ctx, "groups-detail-empty", &[("gid", Arg::from(gid))]);
     }
 
     let members = texts::list(ctx, group.members.iter().map(toolbox_plan::Name::as_str));
@@ -154,7 +155,6 @@ fn detail(ctx: &egui::Context, group: &GroupRow) -> String {
         "groups-detail",
         &[("gid", Arg::from(gid)), ("members", Arg::from(&members))],
     )
-    .into_owned()
 }
 
 /// Remove, or take the queued change back. A system group and an

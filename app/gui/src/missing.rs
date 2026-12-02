@@ -28,6 +28,7 @@ const REINSTALL: &str = "sudo pacman -S garuda-toolbox";
 /// The state's column, so its lines do not run across a wide window.
 const COLUMN: f32 = 520.0;
 
+#[derive(Debug)]
 pub struct MissingCatalog {
     dir: PathBuf,
     toasts: Toasts,

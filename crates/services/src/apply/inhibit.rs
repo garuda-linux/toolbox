@@ -19,6 +19,7 @@ pub enum Inhibitor {
 }
 
 /// Open while the plan runs. logind drops the lock when it closes.
+#[derive(Debug)]
 pub struct Hold {
     _lock: Option<toolbox_system::ShutdownLock>,
 }

@@ -18,10 +18,12 @@ use crate::domain::{Domain, Single, Stage, Staged, Summary};
 
 static IWD: LazyLock<PackageName> = LazyLock::new(|| const { KnownPackage::new("iwd") }.name());
 
+#[derive(Debug)]
 pub struct Dns;
 
 /// Runs after the services, as the last system step: it restarts
 /// NetworkManager, and steps before it may still need the network.
+#[derive(Debug)]
 pub struct WifiBackends;
 
 impl crate::domain::Sealed for Dns {}

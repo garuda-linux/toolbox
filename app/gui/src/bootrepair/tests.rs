@@ -11,7 +11,7 @@ use toolbox_system::{DryRunRepair, ProbeError, RepairSource};
 use super::{BootRepair, BootRepairSetup};
 use crate::command::{AppCommand, BootRepairCommand};
 use crate::page::PageId;
-use crate::page_service::PageService as _;
+use crate::page_service::{Answer, PageService as _};
 use crate::testing::until;
 
 #[derive(Default)]
@@ -37,11 +37,48 @@ fn repair(forced: bool) -> (Runtime, Arc<Counted>, BootRepair) {
     (runtime, source, repair)
 }
 
-fn settle(repair: &mut BootRepair) {
+fn booted(live: bool) -> Snapshot {
+    let mut snapshot = Snapshot::default();
+    snapshot.insert(toolbox_system::Host {
+        user: None,
+        live_iso: live,
+        desktops: Vec::new(),
+        edition: None,
+        reboot_pending: false,
+    });
+
+    snapshot
+}
+
+/// Home is in view, so nothing opens the page.
+fn settle(repair: &mut BootRepair, live: bool) {
     until("the disks were never read", || {
-        repair.take();
+        repair.take(PageId::Home, &booted(live));
         matches!(repair.facts(), Facts::Known(_))
     });
+}
+
+fn handle(repair: &mut BootRepair, command: BootRepairCommand) -> bool {
+    repair
+        .handle(
+            &AppCommand::BootRepair(command),
+            &ChangeSet::default(),
+            &Snapshot::default(),
+        )
+        .taken
+}
+
+fn offers(answers: &[AppCommand]) -> Vec<bool> {
+    answers
+        .iter()
+        .filter_map(|answer| {
+            if let AppCommand::Answer(Answer::OfferBootRepair(offered)) = answer {
+                Some(*offered)
+            } else {
+                None
+            }
+        })
+        .collect()
 }
 
 #[test]
@@ -50,7 +87,7 @@ fn an_installed_system_hides_the_page_and_reads_nothing() {
 
     repair.open();
     std::thread::sleep(Duration::from_millis(50));
-    repair.take();
+    repair.take(PageId::Home, &booted(false));
 
     assert!(!repair.offered());
     assert_eq!(*repair.facts(), Facts::NotAsked);
@@ -65,7 +102,7 @@ fn the_live_iso_offers_the_page_and_reads_once() {
     assert_eq!(repair.offer(), Offer::Live);
 
     repair.open();
-    settle(&mut repair);
+    settle(&mut repair, true);
     repair.open();
 
     assert!(matches!(repair.facts(), Facts::Known(_)));
@@ -78,7 +115,7 @@ fn the_flag_shows_the_test_mode_and_a_run_reads_again_after_it_ended() {
 
     assert_eq!(repair.offer(), Offer::Test);
     repair.open();
-    settle(&mut repair);
+    settle(&mut repair, false);
 
     repair.started();
     repair.plan_started();
@@ -95,12 +132,24 @@ fn the_flag_shows_the_test_mode_and_a_run_reads_again_after_it_ended() {
 }
 
 #[test]
+fn the_sidebar_hears_of_the_boot_repair_offer_only_when_it_changes() {
+    let mut repair = BootRepair::default();
+    let live = booted(true);
+
+    assert_eq!(offers(&repair.take(PageId::Home, &live)), [true]);
+    assert_eq!(offers(&repair.take(PageId::Home, &live)), [false; 0]);
+    assert_eq!(
+        offers(&repair.take(PageId::Home, &Snapshot::default())),
+        [false]
+    );
+}
+
+#[test]
 fn forget_is_the_services_and_a_refusal_goes_when_dismissed() {
     let mut repair = BootRepair::default();
     repair.set_refusal(Some(Refusal::NotOffered));
 
-    let forgotten = repair.handle(&AppCommand::BootRepair(BootRepairCommand::Forget));
-    assert!(forgotten.taken);
+    assert!(handle(&mut repair, BootRepairCommand::Forget));
     assert!(repair.refusal().is_some());
 
     let dismissed = repair.receive(
@@ -118,7 +167,5 @@ fn forget_is_the_services_and_a_refusal_goes_when_dismissed() {
 fn show_console_is_left_to_app() {
     let mut repair = BootRepair::default();
 
-    let handled = repair.handle(&AppCommand::BootRepair(BootRepairCommand::ShowConsole));
-
-    assert!(!handled.taken);
+    assert!(!handle(&mut repair, BootRepairCommand::ShowConsole));
 }

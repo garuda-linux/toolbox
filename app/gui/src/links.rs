@@ -4,24 +4,26 @@
 //!
 //! `xdg-open` runs on a thread of its own: it may start the browser itself
 //! and wait for it to close, so it gets no deadline that would kill it.
+//! Its stderr goes to a file, as a pipe would end a browser it started by
+//! SIGPIPE once nobody reads it.
 
 #[cfg(test)]
 mod tests;
 
 use std::path::Path;
-use std::process::Command;
+use std::process::{Command, Stdio};
 use std::sync::Arc;
-use std::sync::atomic::AtomicBool;
 
 use egui::{Context, Id};
-use toolbox_exec::{Environment, Policy, capture};
+use toolbox_config::Paths;
 use toolbox_gui_kit::toasts::{ToastKind, raise};
 use toolbox_system::file_url;
 
-use crate::i18n;
+use crate::launch::StderrFile;
+use crate::{i18n, log_folder};
 
-/// What `xdg-open` may print, kept for the log.
-const OUTPUT_LIMIT: usize = 4096;
+/// How many of its last stderr lines a failed `xdg-open` leaves in the log.
+const ERROR_LINES: usize = 5;
 
 pub trait Opener: Send + Sync {
     fn open(&self, url: &str) -> bool;
@@ -32,21 +34,49 @@ pub struct XdgOpen;
 
 impl Opener for XdgOpen {
     fn open(&self, url: &str) -> bool {
-        let mut command = Command::new("xdg-open");
-        command.arg(url);
-        let never = Arc::new(AtomicBool::new(false));
-        let policy = Policy::tail(OUTPUT_LIMIT);
+        let stderr = log_folder::log_dir(&Paths::from_process()).and_then(|dir| {
+            StderrFile::create(&dir, "xdg-open")
+                .inspect_err(|error| {
+                    tracing::debug!("xdg-open runs without a file for its errors: {error}");
+                })
+                .ok()
+        });
 
-        match capture(&mut command, Environment::Inherited, &[], &policy, &never) {
-            Ok(done) if done.code == Some(0) => true,
-            Ok(done) => {
-                let errors = logged_errors(url, &done.errors);
-                tracing::warn!(code = ?done.code, errors = errors.as_deref(), "xdg-open failed");
+        let (file, errors_to) = stderr.map_or_else(
+            || (None, Stdio::null()),
+            |(file, handle)| (Some(file), Stdio::from(handle)),
+        );
 
+        let status = Command::new("xdg-open")
+            .arg(url)
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(errors_to)
+            .status();
+
+        match status {
+            Ok(status) if status.success() => {
+                if let Some(file) = file {
+                    file.remove();
+                }
+
+                true
+            }
+            Ok(status) => {
+                let lines = file
+                    .map(|file| file.finish(ERROR_LINES))
+                    .unwrap_or_default();
+
+                let errors = logged_errors(url, &lines.join("\n"));
+                tracing::warn!(code = ?status.code(), errors = errors.as_deref(), "xdg-open failed");
                 false
             }
             Err(error) => {
-                tracing::warn!("xdg-open did not run: {error:?}");
+                if let Some(file) = file {
+                    file.remove();
+                }
+
+                tracing::warn!("xdg-open did not run: {error}");
                 false
             }
         }

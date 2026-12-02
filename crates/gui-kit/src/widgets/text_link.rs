@@ -8,6 +8,7 @@ use super::buttons::look::tool_fill;
 use super::focus::focus_from_keyboard;
 use super::line;
 use super::press::Pointer;
+use super::text::spoken_with_count;
 use crate::fonts::{BODY, SMALL, Weight};
 use crate::theme::RADIUS;
 use crate::ui_ext::icon_image;
@@ -91,8 +92,13 @@ fn folding(ui: &mut Ui, title: &str, count: Option<&str>, open: bool) -> Respons
     );
 
     let (rect, response) = ui.allocate_exact_size(size, Sense::click());
-    let name = count.map_or_else(|| title.to_owned(), |count| format!("{title} {count}"));
-    response.widget_info(|| WidgetInfo::labeled(Role::Button, ui.is_enabled(), &name));
+    response.widget_info(|| {
+        WidgetInfo::labeled(
+            Role::Button,
+            ui.is_enabled(),
+            spoken_with_count(title, count),
+        )
+    });
     ui.ctx()
         .accesskit_node_builder(response.id, |node| node.set_expanded(open));
 

@@ -41,6 +41,8 @@ pub enum Failed {
     Refused(Refused),
     Unpicked(Unpicked),
     Store(Problem),
+    /// No absolute `HOME` or `XDG_STATE_HOME`, so the queue has no file.
+    Homeless,
     Nothing,
 }
 
@@ -55,14 +57,15 @@ struct Context<'a> {
 }
 
 pub fn command(command: QueueCommand, runtime: &Runtime, out: &mut Out<'_>) -> Exit {
+    // Before the system read, so its spinner does not stand above the error.
+    let Some(path) = Paths::from_process().staged_changes_file() else {
+        return Failed::Homeless.say(out);
+    };
+
     let quiet = matches!(&command, QueueCommand::Show(read) if read.json);
     let catalogs = catalogs();
     let mut system = spinner::while_reading(quiet || out.quiet(), || snapshot(&catalogs));
     root::sudo_route(out.settings(), &mut system);
-    let Some(path) = Paths::from_process().staged_changes_file() else {
-        let problem = Problem::File("no folder for it: set HOME or XDG_STATE_HOME".to_owned());
-        return Failed::Store(problem).say(out);
-    };
 
     let store = match store::open(runtime.handle(), path, out.settings()) {
         Ok(store) => store,

@@ -16,7 +16,7 @@ mod updates;
 
 use std::path::PathBuf;
 use std::sync::Arc;
-use std::thread;
+use std::{fmt, thread};
 
 pub use health::{GarudaHealth, HealthIssue, HealthLevel, HealthSource};
 use jiff::Timestamp;
@@ -45,6 +45,12 @@ pub struct StatusSources {
     pub health: Arc<dyn HealthSource>,
     /// Whether this is the live ISO, where health is skipped.
     pub host: Arc<dyn HostSource>,
+}
+
+impl fmt::Debug for StatusSources {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("StatusSources").finish_non_exhaustive()
+    }
 }
 
 /// The status as one snapshot part. Each field keeps its own result, so

@@ -6,7 +6,9 @@ use std::sync::Arc;
 
 use toolbox_gui_kit::row_cache::Same;
 
+use crate::command::AppCommand;
 use crate::desktop::icon_files::AppIcons;
+use crate::page_service::PageService;
 use crate::pictures::Pictures;
 
 #[derive(Debug, Default)]
@@ -46,12 +48,17 @@ impl Artwork {
             pictures.set_theme(theme);
         }
     }
+}
 
+impl PageService for Artwork {
     /// A plan may have installed an app, whose picture an earlier miss
-    /// would hide until the next start.
-    pub fn plan_finished(&self) {
+    /// would hide until the next start. A failed plan may have installed
+    /// some of its packages too.
+    fn plan_finished(&mut self, _succeeded: bool) -> Vec<AppCommand> {
         if let Some(pictures) = &self.pictures {
             pictures.forget_misses();
         }
+
+        Vec::new()
     }
 }

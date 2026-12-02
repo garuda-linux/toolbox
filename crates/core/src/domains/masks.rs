@@ -21,8 +21,10 @@ use crate::domain::{Domain, Stage, Staged, Summary, Toggle};
 const SYSTEM_MASK: Stage = Stage::TEARDOWN.after(5);
 const USER_MASK: Stage = USER_TEARDOWN.after(5);
 
+#[derive(Debug)]
 pub struct SystemUnitMasks;
 
+#[derive(Debug)]
 pub struct UserUnitMasks;
 
 impl crate::domain::Sealed for SystemUnitMasks {}

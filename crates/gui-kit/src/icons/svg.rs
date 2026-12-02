@@ -9,13 +9,15 @@
 #[cfg(test)]
 mod tests;
 
-use std::collections::HashMap;
+use std::fmt;
 use std::sync::Arc;
 
 use egui::load::{BytesPoll, ImageLoadResult, ImageLoader, ImagePoll, LoadError, SizeHint};
 use egui::{ColorImage, Context};
 use parking_lot::Mutex;
 use resvg::usvg::{ImageHrefResolver, Options};
+
+use super::cache::SizedCache;
 
 struct Entry {
     used: u64,
@@ -25,7 +27,7 @@ struct Entry {
 #[derive(Default)]
 struct State {
     pass: u64,
-    cache: HashMap<String, HashMap<SizeHint, Entry>>,
+    cache: SizedCache<Entry>,
 }
 
 /// The SVG loader of `egui_extras` with [`options`].
@@ -34,13 +36,21 @@ pub struct SvgLoader {
     options: Options<'static>,
 }
 
+impl fmt::Debug for SvgLoader {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("SvgLoader")
+            .field("options", &self.options)
+            .finish_non_exhaustive()
+    }
+}
+
 impl SvgLoader {
     pub const ID: &'static str = egui::generate_loader_id!(SvgLoader);
 
     fn cached(&self, uri: &str, size_hint: SizeHint) -> Option<ImageLoadResult> {
         let mut state = self.state.lock();
         let pass = state.pass;
-        let entry = state.cache.get_mut(uri)?.get_mut(&size_hint)?;
+        let entry = state.cache.get_mut(uri, size_hint)?;
         entry.used = pass;
         let result = entry.result.clone();
         drop(state);
@@ -89,7 +99,8 @@ impl ImageLoader for SvgLoader {
 
         let mut state = self.state.lock();
         let used = state.pass;
-        state.cache.entry(uri.to_owned()).or_default().insert(
+        state.cache.insert(
+            uri,
             size_hint,
             Entry {
                 used,
@@ -104,7 +115,7 @@ impl ImageLoader for SvgLoader {
     }
 
     fn forget(&self, uri: &str) {
-        self.state.lock().cache.remove(uri);
+        self.state.lock().cache.forget(uri);
     }
 
     fn forget_all(&self) {
@@ -115,8 +126,7 @@ impl ImageLoader for SvgLoader {
         self.state
             .lock()
             .cache
-            .values()
-            .flat_map(HashMap::values)
+            .entries()
             .map(|entry| match &entry.result {
                 Ok(image) => image.pixels.len() * size_of::<egui::Color32>(),
                 Err(error) => error.len(),
@@ -124,18 +134,10 @@ impl ImageLoader for SvgLoader {
             .sum()
     }
 
-    /// Of an SVG drawn at several sizes only the sizes of the last frame
-    /// stay, as a resized window would keep every size otherwise.
     fn end_pass(&self, pass_index: u64) {
         let mut state = self.state.lock();
         state.pass = pass_index;
-        state.cache.retain(|_uri, bucket| {
-            if bucket.len() >= 2 {
-                bucket.retain(|_size, entry| pass_index <= entry.used + 1);
-            }
-
-            !bucket.is_empty()
-        });
+        state.cache.end_pass(pass_index, |entry| Some(entry.used));
     }
 }
 

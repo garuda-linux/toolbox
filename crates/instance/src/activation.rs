@@ -46,9 +46,11 @@ pub enum Call<'a> {
     },
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum Refusal {
+    #[error("Garuda Toolbox has no such action")]
     UnknownAction,
+    #[error("the action wants a page name and maybe an action name")]
     BadParameter,
 }
 
@@ -70,15 +72,6 @@ impl Token {
 impl std::fmt::Debug for Token {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(f, "Token({} bytes)", self.0.len())
-    }
-}
-
-impl Refusal {
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::UnknownAction => "Garuda Toolbox has no such action",
-            Self::BadParameter => "the action wants a page name and maybe an action name",
-        }
     }
 }
 

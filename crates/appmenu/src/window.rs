@@ -7,8 +7,7 @@ mod tests;
 mod wayland;
 
 use raw_window_handle::{HasDisplayHandle, HasWindowHandle, RawDisplayHandle, RawWindowHandle};
-use zbus::proxy::{Builder, CacheProperties};
-use zbus::{Connection, ObjectPath, Proxy, fdo};
+use zbus::{Connection, ObjectPath, fdo};
 
 use crate::Error;
 use crate::menu::Menu;
@@ -18,6 +17,7 @@ const REGISTRAR: &str = "com.canonical.AppMenu.Registrar";
 const REGISTRAR_PATH: &str = "/com/canonical/AppMenu/Registrar";
 
 /// The served menu, and whether the desktop shows it for the window.
+#[derive(Debug)]
 pub struct Started<A> {
     pub exported: Exported<A>,
     pub bound: bool,
@@ -39,7 +39,7 @@ pub struct Started<A> {
 )]
 pub async fn start<A, H>(
     handles: &H,
-    menu: &Menu<A>,
+    menu: Menu<A>,
     clicks: impl Fn(A) + Send + Sync + 'static,
 ) -> Result<Started<A>, Error>
 where
@@ -71,19 +71,9 @@ where
 
 /// `false` when no Registrar runs, as outside Plasma.
 async fn register(connection: &Connection, window: u32) -> Result<bool, Error> {
-    let registrar: Proxy<'_> = Builder::new(connection)
-        .destination(REGISTRAR)
-        .path(REGISTRAR_PATH)
-        .interface(REGISTRAR)
-        .cache_properties(CacheProperties::No)
-        .build()
-        .await?;
-
+    let registrar = RegistrarClientProxy::new(connection, REGISTRAR, REGISTRAR_PATH).await?;
     let path = ObjectPath::from_static_str_unchecked(PATH);
-    match registrar
-        .call::<_, _, ()>("RegisterWindow", &(window, path))
-        .await
-    {
+    match registrar.register_window(window, &path).await {
         Ok(()) => Ok(true),
         Err(error) => {
             let error = fdo::Error::from(error);
@@ -94,4 +84,13 @@ async fn register(connection: &Connection, window: u32) -> Result<bool, Error> {
             }
         }
     }
+}
+
+#[zbus::proxy(interface = "com.canonical.AppMenu.Registrar")]
+trait RegistrarClient {
+    fn register_window(
+        &self,
+        window_id: u32,
+        menu_object_path: &ObjectPath<'_>,
+    ) -> zbus::Result<()>;
 }

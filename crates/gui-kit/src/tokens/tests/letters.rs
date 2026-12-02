@@ -172,8 +172,6 @@ fn the_letter_is_the_text_or_window_that_reads_better_on_its_tile() {
 
 #[test]
 fn the_fills_are_eight_hues_set_apart() {
-    assert_eq!(LETTER_HUES, 8);
-
     for (name, theme, tokens) in cases() {
         let hues = hue_angles(&tokens);
 

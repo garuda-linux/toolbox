@@ -22,6 +22,7 @@ use crate::command::HomeCommand;
 use crate::i18n;
 use crate::i18n::Arg;
 use crate::pages::PageContext;
+use crate::pages::rows::read_again_banner;
 
 pub fn show(
     page: &mut HomePage,
@@ -42,8 +43,7 @@ pub fn show(
     let Some(overview) = overview else {
         if reading.error().is_some() && !reading.is_loading() {
             let text = i18n::text(ui.ctx(), "home-status-failed");
-            let again = i18n::text(ui.ctx(), "common-read-again");
-            if banner(ui, Tone::Warning, &text, &[&again]).value == Some(0) {
+            if read_again_banner(ui, Tone::Warning, &text, true) {
                 context.commands.send(HomeCommand::Refresh);
             }
         } else {
@@ -119,7 +119,7 @@ fn heading(ui: &mut Ui, context: &PageContext<'_>, reading: &Loadable<Status>) {
             let name = i18n::text(&ctx, "home-refresh");
             let busy = reading
                 .is_loading()
-                .then(|| i18n::text(&ctx, "common-reading").into_owned());
+                .then(|| i18n::text(&ctx, "common-reading"));
 
             if refresh_button_busy(ui, &name, busy.as_deref())
                 .value

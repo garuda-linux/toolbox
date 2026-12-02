@@ -35,10 +35,14 @@ pub type VolumeDevice = Name<VolumeRule>;
 /// firmware's boot menu shows.
 pub type BootloaderId = Name<BootloaderIdRule>;
 
+#[derive(Debug)]
 pub struct DiskRule;
+#[derive(Debug)]
 pub struct PartitionRule;
+#[derive(Debug)]
 pub struct VolumeRule;
 struct MapperRule;
+#[derive(Debug)]
 pub struct BootloaderIdRule;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

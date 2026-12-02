@@ -6,13 +6,14 @@ mod listed;
 #[cfg(test)]
 mod tests;
 
+use std::borrow::Cow;
 use std::sync::Arc;
 
 use egui::Ui;
 pub use entry::paint_glyph;
 pub use lead::{LeadChip, LeadSections, NoLead};
 use listed::{Listed, SectionChip, SectionRows};
-use toolbox_catalog::{LoadCode, LoadProblem};
+use toolbox_catalog::{LoadCode, LoadProblem, SectionId};
 use toolbox_core::Snapshot;
 use toolbox_core::features::search::Needle;
 use toolbox_core::features::toggles::Refusal;
@@ -20,11 +21,11 @@ use toolbox_core::features::toggles::shown::{self as view, Section, Tally};
 use toolbox_gui_kit::UiExt as _;
 use toolbox_gui_kit::row_cache::{RowCache, Same};
 use toolbox_gui_kit::widgets::{
-    RowHeights, RowList, Tone, banner, counted_chips, dimmed, page_header, section_heading,
+    Chip, RowHeights, RowList, Tone, banner, dimmed, filter_chips, page_header, section_heading,
 };
 
 use super::header::search;
-use super::rows::{Look, refusal_banner};
+use super::rows::{Look, read_again_banner, refused_page_banner};
 use super::{PageContext, plan_running};
 use crate::artwork::Artwork;
 use crate::catalogs::CatalogId;
@@ -32,7 +33,6 @@ use crate::command::AppCommand;
 use crate::desktop::icon_files::AppIcons;
 use crate::i18n;
 use crate::i18n::Arg;
-use crate::refused::Shown as _;
 use crate::toggle_pages::{TogglePages, ToggleRefusal};
 
 #[derive(Debug)]
@@ -41,7 +41,7 @@ pub struct TogglePage {
     title: &'static str,
     subtitle: &'static str,
     search: String,
-    section: Option<String>,
+    section: Option<SectionId>,
     /// Its rows rest while a plan runs, see [`TogglePage::waiting_for_plans`].
     waits: bool,
     listed: RowCache<ListedKey, Listed>,
@@ -123,8 +123,8 @@ impl TogglePage {
         for chip in &*leads {
             if self
                 .section
-                .as_deref()
-                .is_none_or(|picked| picked == chip.id)
+                .as_ref()
+                .is_none_or(|picked| picked.as_str() == chip.id)
             {
                 any |= lead.show(ui, (context, data), chip.id, &query);
             }
@@ -135,7 +135,8 @@ impl TogglePage {
         }
 
         if !any {
-            let hidden = empty::elsewhere(self.section.as_deref(), &leads, &listed.chips);
+            let picked = self.section.as_ref().map(SectionId::as_str);
+            let hidden = empty::elsewhere(picked, &leads, &listed.chips);
             let search = self.search.trim().to_owned();
             match empty::show(ui, &search, hidden.as_ref()) {
                 Some(empty::Clear::Section) => self.section = None,
@@ -196,24 +197,23 @@ impl TogglePage {
     }
 
     fn notices(&self, ui: &mut Ui, context: &PageContext<'_>, unknown: usize) {
-        let ctx = ui.ctx().clone();
         let refused = context
             .service::<TogglePages>()
             .refusal(self.catalog)
-            .and_then(|refused| refusal_text(&ctx, refused));
+            .filter(|refused| has_banner(refused));
 
-        if let Some(text) = refused
-            && refusal_banner(ui, Tone::Warning, &text, "toggles-dismiss")
-        {
-            context
-                .commands
-                .send(AppCommand::DismissRefusal(self.catalog.page()));
-        }
+        refused_page_banner(
+            ui,
+            context,
+            refused,
+            Tone::Warning,
+            (self.catalog.page(), "toggles-dismiss"),
+        );
 
         if context.probed && unknown > 0 {
-            let text = i18n::text_with(&ctx, "toggles-unknown", &[("count", Arg::from(unknown))]);
-            let again = i18n::text(&ctx, "common-read-again");
-            if banner(ui, Tone::Warning, &text, &[&again]).value.is_some() {
+            let count = [("count", Arg::from(unknown))];
+            let text = i18n::text_with(ui.ctx(), "toggles-unknown", &count);
+            if read_again_banner(ui, Tone::Warning, &text, true) {
                 context.commands.send(AppCommand::ReadSystem);
             }
 
@@ -232,29 +232,33 @@ impl TogglePage {
 
         let read = sections.iter().all(|chip| chip.read) && leads.iter().all(|lead| lead.read);
         let all_count = shown_count(&ctx, tally, read);
-        let leads = leads
-            .iter()
-            .map(|lead| (Some(lead.id), &*lead.title, lead.count.as_deref()));
+        let every = Chip {
+            id: None,
+            title: &all,
+            count: all_count.as_deref(),
+        };
 
-        let sections = sections.iter().map(|chip| {
-            (
-                Some(chip.id.as_str()),
-                chip.title.as_str(),
-                Some(chip.count.as_str()),
-            )
+        let leads = leads.iter().map(|lead| Chip {
+            id: Some(lead.id),
+            title: &lead.title,
+            count: lead.count.as_deref(),
         });
 
-        let options: Vec<(Option<&str>, &str, Option<&str>)> =
-            std::iter::once((None, &*all, all_count.as_deref()))
-                .chain(leads)
-                .chain(sections)
-                .collect();
+        let sections = sections.iter().map(|chip| Chip {
+            id: Some(chip.id.as_str()),
+            title: chip.title.as_str(),
+            count: Some(chip.count.as_str()),
+        });
 
-        let current = self.section.as_deref();
-        if let Some(picked) = counted_chips(ui, "toggles-sections", &options, current).value {
-            self.section = picked
-                .filter(|picked| current != Some(*picked))
-                .map(str::to_owned);
+        let options: Vec<_> = std::iter::once(every)
+            .chain(leads)
+            .chain(sections)
+            .collect();
+
+        let current = self.section.as_ref().map(SectionId::as_str);
+        if let Some(picked) = filter_chips(ui, "toggles-sections", &options, current) {
+            // The catalog checked its ids as it loaded, the leads are the page's.
+            self.section = picked.and_then(|id| SectionId::new(id).ok());
         }
     }
 
@@ -267,8 +271,8 @@ impl TogglePage {
     ) -> bool {
         if self
             .section
-            .as_deref()
-            .is_some_and(|picked| picked != section.id)
+            .as_ref()
+            .is_some_and(|picked| picked.as_str() != section.id)
         {
             return false;
         }
@@ -341,14 +345,13 @@ pub(super) const fn problem_id(code: LoadCode) -> &'static str {
     }
 }
 
-fn problem_text(ctx: &egui::Context, problem: &LoadProblem) -> String {
+fn problem_text(ctx: &egui::Context, problem: &LoadProblem) -> Cow<'static, str> {
     let reason = i18n::text(ctx, problem_id(problem.code));
     i18n::text_with(
         ctx,
         "toggles-problem-reason",
         &[("reason", Arg::from(&reason))],
     )
-    .into_owned()
 }
 
 /// "on/total", the count of a chip and of a section's heading.
@@ -385,13 +388,13 @@ pub fn shown_count(ctx: &egui::Context, tally: Tally, read: bool) -> Option<Stri
     (tally.total > 0).then(|| count_text(ctx, tally, read))
 }
 
-/// `None` for a stale id or an unmet entry, whose switch already rests.
-pub fn refusal_text(ctx: &egui::Context, refused: &ToggleRefusal) -> Option<String> {
+/// False for a stale id or an unmet entry, whose switch already rests.
+pub const fn has_banner(refused: &ToggleRefusal) -> bool {
     match refused.refusal {
         Refusal::Account(_)
         | Refusal::Kernel(_)
         | Refusal::Protected(_)
-        | Refusal::TakesAlong(_) => Some(refused.text(ctx)),
-        Refusal::Unknown | Refusal::Unmet => None,
+        | Refusal::TakesAlong(_) => true,
+        Refusal::Unknown | Refusal::Unmet => false,
     }
 }

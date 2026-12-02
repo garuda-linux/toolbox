@@ -13,7 +13,7 @@ use crate::pages::PageContext;
 
 impl AddUser {
     pub(super) fn place(&mut self, ui: &mut Ui, ctx: &Context, problems: &Problems) {
-        let text = |id: &str| i18n::text(ctx, id).into_owned();
+        let text = |id: &str| i18n::text(ctx, id);
         if !self.no_home {
             let labels = (text("users-field-home"), text("users-field-home-hint"));
             field(

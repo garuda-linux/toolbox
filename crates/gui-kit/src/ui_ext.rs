@@ -33,6 +33,17 @@ pub trait UiExt {
         }
     }
 
+    /// `add` drawn at `opacity` of the ui's own, such as an entry half
+    /// scrolled out of a list.
+    fn faded<R>(&mut self, opacity: f32, add: impl FnOnce(&mut Ui) -> R) -> R {
+        self.ui_mut()
+            .scope(|ui| {
+                ui.multiply_opacity(opacity);
+                add(ui)
+            })
+            .inner
+    }
+
     /// Pulsing dots with what is being waited for, one line tall.
     fn loading(&mut self, text: &str) -> Response {
         crate::widgets::loading_label(self.ui_mut(), text)
@@ -62,6 +73,6 @@ impl UiExt for Ui {
 pub(crate) fn icon_image(ui: &Ui, icon: Icon, tint: Color32) -> Image<'static> {
     let size = ui.text_style_height(&TextStyle::Body) + ICON_OVER_TEXT;
     let theme = icons::theme_in_use(ui.ctx());
-    icon.image(theme.as_deref(), tint)
+    icon.image(ui.ctx(), theme.as_deref(), tint)
         .fit_to_exact_size(vec2(size, size))
 }

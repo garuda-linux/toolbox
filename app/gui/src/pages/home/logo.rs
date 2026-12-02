@@ -11,6 +11,7 @@ use std::sync::Arc;
 
 use egui::{Color32, Context, Id, Image};
 use toolbox_gui_kit::oklch::{hue_chroma, shift_hue};
+use toolbox_gui_kit::palette::rgb_hex;
 use toolbox_gui_kit::tokens;
 
 const SOURCE: &str = include_str!("../../../assets/garuda-logo.svg");
@@ -114,7 +115,7 @@ fn recolour(source: &str, turn: impl Fn(Color32) -> Color32) -> String {
         match token {
             Some(token) if token != b"#000000" && token != b"#ffffff" => {
                 let new = turn(parse(token));
-                out.extend_from_slice(hex(new).as_bytes());
+                out.extend_from_slice(rgb_hex(new).as_bytes());
                 index += TOKEN_LEN;
             }
             _ => {
@@ -127,10 +128,6 @@ fn recolour(source: &str, turn: impl Fn(Color32) -> Color32) -> String {
     String::from_utf8_lossy(&out).into_owned()
 }
 
-fn hex(colour: Color32) -> String {
-    format!("#{:02x}{:02x}{:02x}", colour.r(), colour.g(), colour.b())
-}
-
 fn is_colour(token: &[u8]) -> bool {
     token.first() == Some(&b'#')
         && token
@@ -138,18 +135,9 @@ fn is_colour(token: &[u8]) -> bool {
             .is_some_and(|digits| digits.iter().all(u8::is_ascii_hexdigit))
 }
 
-#[expect(
-    clippy::disallowed_methods,
-    reason = "the logo's own colour, read from its file, not a palette colour"
-)]
 fn parse(token: &[u8]) -> Color32 {
-    let channel = |at: usize| {
-        token
-            .get(at..at + 2)
-            .and_then(|digits| std::str::from_utf8(digits).ok())
-            .and_then(|digits| u8::from_str_radix(digits, 16).ok())
-            .unwrap_or_default()
-    };
-
-    Color32::from_rgb(channel(1), channel(3), channel(5))
+    std::str::from_utf8(token)
+        .ok()
+        .and_then(|text| Color32::from_hex(text).ok())
+        .unwrap_or_default()
 }

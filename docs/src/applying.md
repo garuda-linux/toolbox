@@ -36,6 +36,13 @@ keeps the queue.
 Waiting changes stay when you quit the app. They are there again on the
 next start.
 
+When `garuda-toolbox queue apply` runs in a terminal as the app starts, the
+app waits for it. Home says so, and **Apply** waits until the run is done.
+Once the run ends, the app loads what is left in the queue by itself,
+together with the changes you queued meanwhile, and the message on Home goes
+away. See
+[The queued changes are not shown](troubleshooting.md#the-queued-changes-are-not-shown).
+
 On that start, **Apply** waits until every page has checked the restored
 changes against the system. A queued lock, account removal or group
 change waits for the lock state of the accounts, a queued AUR build for

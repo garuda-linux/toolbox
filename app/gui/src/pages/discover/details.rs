@@ -92,10 +92,10 @@ pub fn body(page: &mut DiscoverPage, ui: &mut Ui, context: &PageContext<'_>) {
 /// The back button, as Kirigami's: a flat button that names the list.
 fn back(ui: &mut Ui) -> bool {
     let ctx = ui.ctx().clone();
-    let text = i18n::text(&ctx, "discover-back").into_owned();
-    let name = i18n::text(&ctx, "discover-back-name").into_owned();
+    let text = i18n::text(&ctx, "discover-back");
+    let name = i18n::text(&ctx, "discover-back-name");
     pill_button_with_icon(ui, &text, ButtonKind::Ghost, icons::GO_PREVIOUS)
-        .accessible_name(&name)
+        .accessible_name(name)
         .clicked()
 }
 
@@ -168,7 +168,7 @@ fn sources(ui: &mut Ui, detail: &Detail, catalog: Option<&Catalog>) {
 
     if let Some(url) = &detail.row.url {
         minor_heading(ui, &i18n::text(&ctx, "discover-details-website"), "");
-        let text = i18n::text(&ctx, "row-open-website").into_owned();
+        let text = i18n::text(&ctx, "row-open-website");
         if text_link(ui, &text, &text).clicked() {
             crate::links::open(&ctx, url);
         }

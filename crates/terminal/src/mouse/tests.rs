@@ -58,6 +58,15 @@ fn modifiers_and_the_wheel_change_the_button_code() {
     wheel.modifiers = Modifiers::CONTROL;
 
     assert_eq!(encode_mouse(wheel, SGR), Some(b"\x1b[<80;5;2M".to_vec()));
+
+    let mut click = event(Some(MouseButton::Left), MouseAction::Press);
+    click.modifiers = Modifiers {
+        shift: true,
+        alt: true,
+        control: false,
+    };
+
+    assert_eq!(encode_mouse(click, SGR), Some(b"\x1b[<12;5;2M".to_vec()));
 }
 
 #[test]

@@ -10,7 +10,7 @@ use super::{AppOrder, Apps, Hit, arrange, icon_name, toggles};
 use crate::domains::{InstalledPackages, Packages, SyncPackages};
 use crate::features::search::Needle;
 use crate::features::search::ranked::Rank;
-use crate::test_support::{package, packages};
+use crate::test_support::{entry_id, package, packages};
 use crate::{ChangeSet, Snapshot, Toggle};
 
 const INTERNET: &str = r#"
@@ -148,7 +148,7 @@ fn a_click_queues_the_packages_and_a_second_takes_them_back() {
     let mut changes = ChangeSet::default();
 
     assert_eq!(
-        apps.toggle("aerc", Toggle::On, &snapshot, &mut changes),
+        apps.toggle(&entry_id("aerc"), Toggle::On, &snapshot, &mut changes),
         Ok(())
     );
     assert_eq!(
@@ -158,12 +158,12 @@ fn a_click_queues_the_packages_and_a_second_takes_them_back() {
     assert_eq!(changes.wish::<Packages>(&package("w3m")), Some(&Toggle::On));
 
     assert_eq!(
-        apps.toggle("aerc", Toggle::Off, &snapshot, &mut changes),
+        apps.toggle(&entry_id("aerc"), Toggle::Off, &snapshot, &mut changes),
         Ok(())
     );
     assert!(changes.is_empty());
     assert_eq!(
-        apps.toggle("unknown", Toggle::On, &snapshot, &mut changes)
+        apps.toggle(&entry_id("unknown"), Toggle::On, &snapshot, &mut changes)
             .map_err(|refused| refused.refusal),
         Err(toggles::Refusal::Unknown)
     );
@@ -195,7 +195,7 @@ fn a_refused_removal_names_why() {
     let mut changes = ChangeSet::default();
 
     assert_eq!(
-        apps.toggle("aerc", Toggle::Off, &snapshot, &mut changes)
+        apps.toggle(&entry_id("aerc"), Toggle::Off, &snapshot, &mut changes)
             .map_err(|refused| refused.refusal),
         Err(toggles::Refusal::TakesAlong(Protection::Boot))
     );

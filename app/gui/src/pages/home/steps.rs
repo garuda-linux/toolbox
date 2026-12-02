@@ -3,15 +3,14 @@
 use egui::Ui;
 use toolbox_core::features::maintenance::RunNow;
 use toolbox_gui_kit::fonts::{SECTION, Weight};
-use toolbox_gui_kit::widgets::{
-    ActionRow, ButtonKind, Tone, banner, card, card_row, pill_button, rich,
-};
+use toolbox_gui_kit::widgets::{ActionRow, ButtonKind, Tone, card, card_row, pill_button, rich};
 use toolbox_gui_kit::{UiExt as _, icons, tokens};
 
 use super::status::run_row;
 use crate::command::HomeCommand;
 use crate::i18n;
 use crate::pages::PageContext;
+use crate::pages::rows::read_again_banner;
 
 /// The installer and the repair shell, each where its program exists.
 pub fn live(ui: &mut Ui, context: &PageContext<'_>) {
@@ -28,8 +27,7 @@ pub fn live(ui: &mut Ui, context: &PageContext<'_>) {
 
     if context.home.programs_failed {
         let text = i18n::text(&ctx, "home-programs-failed");
-        let again = i18n::text(&ctx, "common-read-again");
-        if banner(ui, Tone::Warning, &text, &[&again]).value == Some(0) {
+        if read_again_banner(ui, Tone::Warning, &text, true) {
             context.commands.send(HomeCommand::Refresh);
         }
 

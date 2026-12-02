@@ -1,5 +1,6 @@
 use std::sync::Arc;
 
+use eframe::CreationContext;
 use fluent_templates::LanguageIdentifier;
 use tokio::sync::watch;
 use toolbox_core::ChangeSet;
@@ -48,6 +49,9 @@ pub struct Setup {
     pub queue: Queue,
     /// What became of the saved queue at start, named on Home until dismissed.
     pub queue_problem: Option<HomeProblem>,
+    /// The environment names neither an absolute home nor a state folder,
+    /// so the queue has no file. A dialog says so at start.
+    pub homeless: bool,
     /// The apply service. `None` leaves Apply without effect.
     pub apply: Option<ApplyHandle>,
     pub notifier: Option<Arc<dyn Notifier>>,
@@ -112,6 +116,7 @@ impl Default for Setup {
             system_language: i18n::FALLBACK,
             queue: Queue::in_memory(ChangeSet::default()),
             queue_problem: None,
+            homeless: false,
             apply: None,
             notifier: None,
             snapshot: None,
@@ -143,5 +148,22 @@ impl Default for Setup {
             open: None,
             preferences: PreferencesSetup::default(),
         }
+    }
+}
+
+/// Styles, live blur, the window for later starts and the dialog of a
+/// queue without a file.
+pub(super) fn install(cc: &CreationContext<'_>, setup: &Setup) {
+    toolbox_gui_kit::install(&cc.egui_ctx);
+    if let Some(state) = cc.wgpu_render_state.clone() {
+        toolbox_gui_kit::frost::install(&cc.egui_ctx, state);
+    }
+
+    if let Some(arrivals) = &setup.arrivals {
+        arrivals.set_context(cc.egui_ctx.clone());
+    }
+
+    if setup.homeless {
+        super::homeless::raise(&cc.egui_ctx);
     }
 }

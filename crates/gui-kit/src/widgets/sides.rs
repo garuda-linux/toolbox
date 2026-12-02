@@ -3,6 +3,7 @@
 //! group of its two sides, each side one radio button as large as its
 //! lines with the mark in its gutter.
 
+use std::fmt;
 use std::sync::Arc;
 
 use egui::{
@@ -51,6 +52,14 @@ pub struct SidePick<'a, T> {
 pub struct Sides<'ui> {
     ui: &'ui mut Ui,
     columns: [Rangef; 2],
+}
+
+impl fmt::Debug for Sides<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Sides")
+            .field("columns", &self.columns)
+            .finish_non_exhaustive()
+    }
 }
 
 impl Sides<'_> {

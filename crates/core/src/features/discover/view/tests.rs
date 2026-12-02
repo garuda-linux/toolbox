@@ -7,6 +7,7 @@ use super::{Query, Shown, category, groups, rows};
 use crate::domains::{InstalledPackages, SyncPackages};
 use crate::features::discover::{AppOrder, Apps};
 use crate::features::toggles::is_offered;
+use crate::test_support::entry_id;
 use crate::{ChangeSet, Snapshot, Toggle};
 
 const INTERNET: &str = r#"
@@ -152,7 +153,7 @@ fn a_queued_app_shows_its_wish() {
     let snapshot = system(&[], &["firefox", "aerc"]);
     let mut changes = ChangeSet::default();
     assert_eq!(
-        apps.toggle("aerc", Toggle::On, &snapshot, &mut changes),
+        apps.toggle(&entry_id("aerc"), Toggle::On, &snapshot, &mut changes),
         Ok(())
     );
 

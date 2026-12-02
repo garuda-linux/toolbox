@@ -13,6 +13,8 @@ pub use sheet::{Place, cover, out};
 #[cfg(test)]
 mod tests;
 
+use std::borrow::Cow;
+
 use egui::{
     Align, Context, CornerRadius, Frame, Id, Label, Layout, Rect, Response, Ui, UiBuilder, vec2,
 };
@@ -129,29 +131,19 @@ const fn helper_id(kind: HelperFailure) -> &'static str {
     }
 }
 
-fn ending_word(ctx: &Context, ending: Ending) -> (String, Tone) {
+fn ending_word(ctx: &Context, ending: Ending) -> (Cow<'static, str>, Tone) {
     match ending {
-        Ending::Applied => (
-            i18n::text(ctx, "console-status-succeeded").into_owned(),
-            Tone::Success,
-        ),
+        Ending::Applied => (i18n::text(ctx, "console-status-succeeded"), Tone::Success),
         Ending::Partly { skipped } => (
             i18n::text_with(
                 ctx,
                 "console-status-partly",
                 &[("count", Arg::from(skipped))],
-            )
-            .into_owned(),
+            ),
             Tone::Success,
         ),
-        Ending::Nothing => (
-            i18n::text(ctx, "console-status-nothing").into_owned(),
-            Tone::Success,
-        ),
-        Ending::Tested => (
-            i18n::text(ctx, "console-status-tested").into_owned(),
-            Tone::Neutral,
-        ),
+        Ending::Nothing => (i18n::text(ctx, "console-status-nothing"), Tone::Success),
+        Ending::Tested => (i18n::text(ctx, "console-status-tested"), Tone::Neutral),
     }
 }
 

@@ -125,6 +125,18 @@ fn tight_and_loose_lists_hold_their_items_as_blocks() {
 }
 
 #[test]
+fn an_item_is_marked_by_a_bullet_or_its_number_from_the_list_s_start() {
+    let blocks = parse("3. Three\n4. Four\n\n- Dot\n");
+    let (Block::List(numbered), Block::List(bullets)) = (&blocks[0], &blocks[1]) else {
+        panic!("two lists, got {blocks:?}");
+    };
+
+    assert_eq!(numbered.marker(0), "3.");
+    assert_eq!(numbered.marker(1), "4.");
+    assert_eq!(bullets.marker(0), "•");
+}
+
+#[test]
 fn tables_keep_their_head_and_rows() {
     let blocks = parse("| Part | Meaning |\n| --- | --- |\n| `a` | The a |\n| **b** | The b |\n");
 

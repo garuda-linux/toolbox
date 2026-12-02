@@ -29,7 +29,7 @@ pub fn shift_hue(colour: Color32, degrees: f32) -> Color32 {
 
     let fitted = fit([lightness, chroma * cos, chroma * sin]);
     let turned = to_srgb(oklab_to_linear(fitted));
-    turned.gamma_multiply(f32::from(colour.a()) / 255.0)
+    turned.gamma_multiply_u8(colour.a())
 }
 
 /// The OKLCH lightness of `colour`, 0 black to 1 white.
@@ -42,7 +42,7 @@ pub fn lightness(colour: Color32) -> f32 {
 pub(crate) fn with_lightness(colour: Color32, lightness: f32) -> Color32 {
     let [_, green_red, blue_yellow] = to_oklab(colour);
     let fitted = fit([lightness.clamp(0.0, 1.0), green_red, blue_yellow]);
-    to_srgb(oklab_to_linear(fitted)).gamma_multiply(f32::from(colour.a()) / 255.0)
+    to_srgb(oklab_to_linear(fitted)).gamma_multiply_u8(colour.a())
 }
 
 /// The opaque colour at OKLCH `lightness`, `chroma` and `hue` in degrees.

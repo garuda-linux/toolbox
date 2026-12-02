@@ -17,6 +17,7 @@ use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
 use file::FileLogger;
+pub use file::open_append;
 
 pub(crate) static LOGGER: OnceLock<FileLogger> = OnceLock::new();
 

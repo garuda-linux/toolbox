@@ -28,7 +28,7 @@ async fn a_click_by_label_reaches_the_item_but_not_a_disabled_or_missing_one() {
     let (server, client) = pair(|builder| builder).await;
     let clicks = Arc::new(Mutex::new(Vec::new()));
     let kept = Arc::clone(&clicks);
-    let _exported = Exported::serve(server, &menu(), move |action| kept.lock().push(action))
+    let _exported = Exported::serve(server, menu(), move |action| kept.lock().push(action))
         .await
         .unwrap();
 

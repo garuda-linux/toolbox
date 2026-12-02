@@ -16,24 +16,30 @@ use crate::domain::{Domain, Queued, Stage, Staged, Summary, Toggle};
 use crate::{Snapshot, SummaryCode};
 
 /// Before the memberships, so one apply can add a group and fill it.
+#[derive(Debug)]
 pub struct NewGroups;
 
 /// `On` locks the password, `Off` unlocks it. The lock flags live in
 /// `/etc/shadow`, which no probe of the snapshot may read, so this is
 /// one-off work that leaves the queue after a successful apply.
+#[derive(Debug)]
 pub struct AccountLocks;
 
+#[derive(Debug)]
 pub struct FullNames;
 
 /// A new home folder for an existing account, with or without its files.
+#[derive(Debug)]
 pub struct HomeFolders;
 
 /// After everything that changes an account, so a queued change of a user
 /// that is removed in the same apply still finds the account.
+#[derive(Debug)]
 pub struct RemovedUsers;
 
 /// Last: a group can only go once no user has it as primary group, and
 /// userdel removes a user's own group itself.
+#[derive(Debug)]
 pub struct RemovedGroups;
 
 impl crate::domain::Sealed for NewGroups {}

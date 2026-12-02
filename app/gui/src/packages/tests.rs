@@ -9,6 +9,7 @@ use std::time::Duration;
 
 use tokio::runtime::Runtime;
 use toolbox_aur::{AurError, AurSource, DownloadError, RequestError};
+use toolbox_core::Snapshot;
 use toolbox_core::features::packages::aur::AurIndex;
 use toolbox_core::features::packages::history::HistoryAction;
 use toolbox_core::features::packages::{
@@ -19,6 +20,9 @@ use toolbox_system::testing::aur_orders::FakeAurOrders;
 use toolbox_system::{PackageIndexSource, ProbeError, RecentLogSource};
 
 use super::{Packages, PackagesSetup, Read};
+use crate::command::AppCommand;
+use crate::page::PageId;
+use crate::page_service::{Answer, PageService as _};
 use crate::testing::until;
 
 const LIMA_LOG: &str = toolbox_state::testing::status::pacman_log::PACMAN_LOG;
@@ -126,11 +130,23 @@ fn with_aur(runtime: &Runtime, machine: &Arc<Machine>, aur: &Arc<Aur>) -> Packag
     )
 }
 
-fn settle(packages: &mut Packages, done: impl Fn(&Packages) -> bool) {
+/// Home is in view, so nothing opens the page.
+fn take(packages: &mut Packages) -> Vec<AppCommand> {
+    packages.take(PageId::Home, &Snapshot::default())
+}
+
+/// Takes results until `done` holds. Returns how often a take asked to
+/// join the snapshot again.
+fn settle(packages: &mut Packages, done: impl Fn(&Packages) -> bool) -> usize {
+    let mut recombined = 0;
     until("the read never ended", || {
-        packages.take();
+        recombined += take(packages)
+            .iter()
+            .filter(|answer| **answer == AppCommand::Answer(Answer::Recombine))
+            .count();
         done(packages)
     });
+    recombined
 }
 
 #[test]
@@ -139,9 +155,9 @@ fn nothing_is_read_before_the_page_opens() {
     let machine = Arc::new(Machine::default());
     let mut packages = packages(&runtime, &machine);
 
-    packages.plan_finished();
+    packages.plan_finished(true);
     std::thread::sleep(Duration::from_millis(50));
-    packages.take();
+    take(&mut packages);
 
     assert_eq!(machine.index_reads.load(Ordering::SeqCst), 0);
     assert!(matches!(packages.index(), Read::Loading));
@@ -164,7 +180,7 @@ fn opening_reads_the_index_once_and_a_plan_reads_it_again() {
         Some(1)
     );
 
-    packages.plan_finished();
+    packages.plan_finished(true);
     until("the second read never ran", || {
         machine.index_reads.load(Ordering::SeqCst) == 2
     });
@@ -218,7 +234,7 @@ fn the_aur_is_read_only_once_its_chip_asks_and_then_once() {
     let mut packages = with_aur(&runtime, &machine, &aur);
 
     packages.open();
-    packages.plan_finished();
+    packages.plan_finished(true);
     settle(&mut packages, |shown| shown.index().known().is_some());
     assert_eq!(aur.reads.load(Ordering::SeqCst), 0);
     assert!(matches!(packages.aur(), Read::Loading));
@@ -231,9 +247,9 @@ fn the_aur_is_read_only_once_its_chip_asks_and_then_once() {
         Some(1_700_000_000)
     );
 
-    packages.plan_finished();
+    packages.plan_finished(true);
     std::thread::sleep(Duration::from_millis(50));
-    packages.take();
+    take(&mut packages);
     assert_eq!(aur.reads.load(Ordering::SeqCst), 1);
 }
 
@@ -273,11 +289,11 @@ fn the_aur_names_land_once_with_the_copy() {
     let machine = Arc::new(Machine::default());
     let mut packages = packages(&runtime, &machine);
 
-    assert!(!packages.aur_landed());
+    assert_eq!(take(&mut packages), []);
     packages.open_aur();
-    settle(&mut packages, |shown| shown.aur().known().is_some());
+    let recombined = settle(&mut packages, |shown| shown.aur().known().is_some());
 
     assert!(packages.aur_names().is_some());
-    assert!(packages.aur_landed());
-    assert!(!packages.aur_landed(), "the landing counts once");
+    assert_eq!(recombined, 1);
+    assert!(take(&mut packages).is_empty(), "the landing counts once");
 }

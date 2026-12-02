@@ -28,8 +28,10 @@ pub trait RepairSource: Send + Sync {
 /// build, whose page must neither depend on the disks of the machine it
 /// runs on nor show them.
 #[cfg(any(test, feature = "selftest"))]
+#[derive(Debug)]
 pub struct DryRunRepair;
 
+#[derive(Debug)]
 pub struct SystemRepair {
     root: PathBuf,
     lsblk: OsString,

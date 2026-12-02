@@ -22,7 +22,7 @@ use toolbox_plan::UnitScope;
 use toolbox_system::CallError;
 pub use toolbox_system::systemd::{Systemd, UnitList, UnitLister};
 use tracing::Instrument as _;
-pub(crate) use watch::Backoff;
+pub(crate) use watch::watch_with;
 
 use crate::reader::fresh;
 use crate::spawn::spawn_logged;
@@ -150,13 +150,6 @@ impl Units {
 
         opened && (pending(&self.lists.system) || pending(&self.lists.user))
     }
-
-    /// The lists that came in since the last frame.
-    pub fn take(&mut self) {
-        if let Some(lists) = self.handle.as_mut().and_then(UnitsHandle::changed) {
-            self.lists = lists;
-        }
-    }
 }
 
 impl UnitLists {
@@ -281,15 +274,20 @@ async fn serve(
     wake: Wake,
     settle: Duration,
 ) {
-    while let Some(first) = requests.recv().await {
-        if first.settle {
+    let mut batch = Vec::new();
+    while requests.recv_many(&mut batch, usize::MAX).await > 0 {
+        // What came while the first request settled joins the same lists.
+        if batch.first().is_some_and(|first| first.settle) {
             tokio::time::sleep(settle).await;
+            if !requests.is_empty() {
+                requests.recv_many(&mut batch, usize::MAX).await;
+            }
         }
 
-        let mut scopes = vec![first.scope];
-        while let Ok(next) = requests.try_recv() {
-            if !scopes.contains(&next.scope) {
-                scopes.push(next.scope);
+        let mut scopes = Vec::new();
+        for request in std::mem::take(&mut batch) {
+            if !scopes.contains(&request.scope) {
+                scopes.push(request.scope);
             }
         }
 

@@ -2,7 +2,9 @@
 //! the Console has it. A report holds up to megabytes, so only the rows in
 //! view are laid out. Long lines wrap at the edge.
 
-use egui::{Label, ScrollArea, TextStyle, Ui};
+use std::borrow::Cow;
+
+use egui::{Label, ScrollArea, TextStyle, Theme, Ui};
 use jiff::tz::TimeZone;
 use toolbox_gui_kit::fonts::{BODY, SMALL, Weight};
 use toolbox_gui_kit::terminal_colors::Ansi;
@@ -37,7 +39,7 @@ impl DiagnosticsPage {
     pub(super) fn report(&mut self, ui: &mut Ui, context: &PageContext<'_>) {
         let lines = context.service::<Diagnostics>().lines();
         let palette = palette::current(ui.ctx());
-        let ansi = Ansi::of(&palette, ui.visuals().dark_mode);
+        let ansi = Ansi::of(&palette, Theme::from_dark_mode(ui.visuals().dark_mode));
         let font = TextStyle::Monospace.resolve(ui.style());
         let row_height = ui.fonts_mut(|fonts| fonts.row_height(&font));
 
@@ -94,7 +96,7 @@ impl DiagnosticsPage {
         let tokens = ui.tokens();
         let diagnostics = context.service::<Diagnostics>();
         let page = diagnostics.page();
-        let caption = page.selection.map_or_else(String::new, |selection| {
+        let caption = page.selection.map_or_else(Cow::default, |selection| {
             super::selection_name(&ctx, selection)
         });
 
@@ -146,7 +148,11 @@ impl DiagnosticsPage {
 }
 
 /// "· 14:05 UTC · 312 lines", the time left out while unknown.
-fn meta(ctx: &egui::Context, collected: Option<jiff::Timestamp>, line_count: usize) -> String {
+fn meta(
+    ctx: &egui::Context,
+    collected: Option<jiff::Timestamp>,
+    line_count: usize,
+) -> Cow<'static, str> {
     let lines = i18n::text_with(
         ctx,
         "diagnostics-lines",
@@ -158,18 +164,16 @@ fn meta(ctx: &egui::Context, collected: Option<jiff::Timestamp>, line_count: usi
             ctx,
             "diagnostics-collected-unknown",
             &[("lines", Arg::from(&lines))],
-        )
-        .into_owned();
+        );
     };
 
     let time = when.to_zoned_datetime(TimeZone::UTC);
-    let clock = format!("{:02}:{:02}", time.hour(), time.minute());
+    let clock = time.strftime("%H:%M").to_string();
     i18n::text_with(
         ctx,
         "diagnostics-collected",
         &[("time", Arg::from(&clock)), ("lines", Arg::from(&lines))],
     )
-    .into_owned()
 }
 
 /// The search and the report's two buttons side by side.

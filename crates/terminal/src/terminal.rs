@@ -7,6 +7,7 @@ mod osc;
 mod scroll;
 mod select;
 
+use std::fmt;
 use std::time::Duration;
 
 use alacritty_terminal::Term;
@@ -100,6 +101,17 @@ pub struct Terminal {
     outbox: Outbox,
     size: TerminalSize,
     history: usize,
+}
+
+impl fmt::Debug for Terminal {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Terminal")
+            .field("osc", &self.osc)
+            .field("outbox", &self.outbox)
+            .field("size", &self.size)
+            .field("history", &self.history)
+            .finish_non_exhaustive()
+    }
 }
 
 impl Terminal {
@@ -236,9 +248,9 @@ impl Terminal {
             column: self.columns().saturating_sub(1),
         };
 
-        self.selection_text(CellPoint::default(), last)
-            .trim_end()
-            .to_owned()
+        let mut text = self.selection_text(CellPoint::default(), last);
+        text.truncate(text.trim_end().len());
+        text
     }
 
     /// The text from `start` to `end` inclusive, in reading order. The

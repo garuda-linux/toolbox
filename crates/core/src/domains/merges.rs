@@ -14,6 +14,7 @@ pub use toolbox_state::parts::MergeCopies;
 use crate::SummaryCode;
 use crate::domain::{Domain, Stage, Staged, Summary};
 
+#[derive(Debug)]
 pub struct ConfigMerges;
 
 impl crate::domain::Sealed for ConfigMerges {}

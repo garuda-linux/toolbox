@@ -47,6 +47,7 @@ enum Review {
     Cut,
 }
 
+#[derive(Debug)]
 pub struct Console {
     terminal: Terminal,
     steps: Vec<StepRow>,

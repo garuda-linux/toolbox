@@ -4,6 +4,8 @@
 #[cfg(test)]
 mod tests;
 
+use pulldown_cmark::{Event, HeadingLevel, Parser, Tag, TagEnd};
+
 /// A group of pages under one part heading. The pages before the first
 /// heading form a part without a title.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -19,6 +21,20 @@ pub struct Entry {
     pub file: String,
 }
 
+/// What the text read now belongs to.
+enum Reading {
+    Nothing,
+    Heading(String),
+    Link { title: String, file: String },
+}
+
+enum Step<'event> {
+    Open(Reading),
+    Text(&'event str),
+    Close,
+    Skip,
+}
+
 /// The parts of `summary`, in order. The first heading is the summary's
 /// own title, every later one starts a part. Nesting is flattened, as the
 /// app lists one level.
@@ -29,24 +45,21 @@ pub fn parse(summary: &str) -> Vec<Part> {
     }];
 
     let mut titled = false;
+    let mut reading = Reading::Nothing;
 
-    for line in summary.lines().map(str::trim) {
-        if let Some(heading) = line.strip_prefix("# ") {
-            if titled {
-                parts.push(Part {
-                    title: Some(heading.trim().to_owned()),
-                    entries: Vec::new(),
-                });
+    for event in Parser::new(summary) {
+        match step(&event) {
+            Step::Open(opened) => reading = opened,
+            Step::Text(text) => {
+                if let Reading::Heading(title) | Reading::Link { title, file: _ } = &mut reading {
+                    title.push_str(text);
+                }
             }
-
-            titled = true;
-            continue;
-        }
-
-        if let Some(entry) = entry(line)
-            && let Some(part) = parts.last_mut()
-        {
-            part.entries.push(entry);
+            Step::Close => {
+                let read = std::mem::replace(&mut reading, Reading::Nothing);
+                close(read, &mut parts, &mut titled);
+            }
+            Step::Skip => {}
         }
     }
 
@@ -54,21 +67,68 @@ pub fn parse(summary: &str) -> Vec<Part> {
     parts
 }
 
-/// The link of a line such as `- [Kernels](kernels.md)`.
-fn entry(line: &str) -> Option<Entry> {
-    let line = line
-        .strip_prefix("- ")
-        .or_else(|| line.strip_prefix("* "))
-        .unwrap_or(line);
+/// What `event` does to the summary. Only part headings and links name
+/// parts and pages.
+fn step<'event>(event: &'event Event<'_>) -> Step<'event> {
+    if let Event::Start(Tag::Heading {
+        level: HeadingLevel::H1,
+        id: _,
+        classes: _,
+        attrs: _,
+    }) = event
+    {
+        return Step::Open(Reading::Heading(String::new()));
+    }
 
-    let rest = line.strip_prefix('[')?;
-    let (title, rest) = rest.split_once("](")?;
-    let file = rest.strip_suffix(')')?;
+    if let Event::Start(Tag::Link {
+        dest_url,
+        link_type: _,
+        title: _,
+        id: _,
+    }) = event
+    {
+        let file = dest_url.strip_prefix("./").unwrap_or(dest_url);
+        return Step::Open(Reading::Link {
+            title: String::new(),
+            file: file.to_owned(),
+        });
+    }
 
-    let file = file.strip_prefix("./").unwrap_or(file);
+    if let Event::Text(text) | Event::Code(text) = event {
+        return Step::Text(text);
+    }
 
-    (!file.is_empty()).then(|| Entry {
-        title: title.to_owned(),
-        file: file.to_owned(),
-    })
+    if matches!(
+        event,
+        Event::End(TagEnd::Heading(HeadingLevel::H1) | TagEnd::Link)
+    ) {
+        return Step::Close;
+    }
+
+    Step::Skip
+}
+
+/// A part heading after the summary's title opens a part, a link with a
+/// file joins the last one.
+fn close(read: Reading, parts: &mut Vec<Part>, titled: &mut bool) {
+    match read {
+        Reading::Heading(title) => {
+            if *titled {
+                parts.push(Part {
+                    title: Some(title.trim().to_owned()),
+                    entries: Vec::new(),
+                });
+            }
+
+            *titled = true;
+        }
+        Reading::Link { title, file } => {
+            if !file.is_empty()
+                && let Some(part) = parts.last_mut()
+            {
+                part.entries.push(Entry { title, file });
+            }
+        }
+        Reading::Nothing => {}
+    }
 }

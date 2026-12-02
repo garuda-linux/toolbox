@@ -13,6 +13,7 @@ use super::{on_off, toggled};
 use crate::SummaryCode;
 use crate::domain::{Domain, Stage, Staged, Summary, Toggle};
 
+#[derive(Debug)]
 pub struct Packages;
 
 impl crate::domain::Sealed for Packages {}

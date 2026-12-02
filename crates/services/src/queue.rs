@@ -6,6 +6,7 @@ mod applying;
 pub mod clicked;
 pub mod edit;
 mod file;
+mod held;
 #[cfg(test)]
 mod tests;
 
@@ -13,13 +14,16 @@ use std::path::PathBuf;
 
 use tokio::runtime::Handle;
 use toolbox_core::features::{Guard, Refusal, Unchecked, may_plan};
-use toolbox_core::{ChangeSet, ChangeView, Domains, Owners, SavedChanges, Snapshot};
+use toolbox_core::{
+    ChangeSet, ChangeView, Domains, Owners, RestoreProblem, SavedChanges, Snapshot, domains,
+};
 use toolbox_plan::{Plan, PlannedAction, StepId};
 
 use self::applying::Applying;
 use self::edit::QueueEdit;
 use self::file::Writer;
 pub use self::file::{Restored, applied_elsewhere, keep_aside, lock, read, store};
+use self::held::Held;
 use crate::waking::Wake;
 
 /// The queue file was not written. The queue stays in memory, so only a
@@ -46,6 +50,9 @@ pub struct Queue {
     /// the one their rows were built from without comparing it.
     revision: u64,
     applying: Applying,
+    /// The file `queue apply` in a terminal holds. The queue stays in
+    /// memory until the run ends.
+    held: Option<Held>,
 }
 
 impl Queue {
@@ -58,6 +65,7 @@ impl Queue {
             writer: None,
             revision: 0,
             applying: Applying::None,
+            held: None,
         }
     }
 
@@ -88,7 +96,48 @@ impl Queue {
             writer: Some(writer),
             revision: 0,
             applying: Applying::None,
+            held: None,
         }
+    }
+
+    /// An empty queue in memory while `queue apply` holds the file at
+    /// `path`. A task tries the lock, and [`Queue::freed`] takes the file
+    /// back once the run ended.
+    pub fn held(path: PathBuf, runtime: &Handle, wake: Wake) -> Self {
+        Self {
+            held: Some(Held::watch(path, runtime, wake)),
+            ..Self::in_memory(ChangeSet::default())
+        }
+    }
+
+    /// Once the held file is free: its changes join what the window queued
+    /// meanwhile, which wins over the file's wish for the same thing, and
+    /// the queue is written to the file from then on. The problems are the
+    /// changes that did not come back, empty when all did. `None` while
+    /// the file is held or for a queue that never was.
+    pub fn freed(&mut self) -> Option<Vec<RestoreProblem>> {
+        let (mut changes, mut problems) = self.held.as_ref()?.freed()?;
+        let (path, runtime, wake) = self.held.take()?.into_parts();
+        let own = self.changes.to_saved();
+
+        match domains::all() {
+            Ok(domains) => {
+                problems.extend(domains.restore(&mut changes, &own, &Snapshot::default()));
+            }
+            Err(error) => tracing::error!("the change domains are broken: {error}"),
+        }
+
+        let mut kept = Self::with_file(changes, path, &runtime, wake, Restored::of(&problems));
+        kept.revision = self.revision;
+        let had_own = !own.changes.is_empty();
+        *self = kept;
+        self.revision = self.revision.wrapping_add(1);
+
+        if had_own {
+            self.save();
+        }
+
+        Some(problems)
     }
 
     /// The newest failed write since the last call, so the window tells
@@ -136,11 +185,15 @@ impl Queue {
     }
 
     /// Whether `queue apply` runs in a terminal now. Its run settles the
-    /// file, so Apply waits until it ends. A queue in memory has no file.
+    /// file, so Apply waits until it ends. A held queue counts as held
+    /// until [`Queue::freed`] took the file back. A queue in memory has
+    /// no file.
     pub fn applied_elsewhere(&self) -> bool {
-        self.writer
-            .as_ref()
-            .is_some_and(|writer| applied_elsewhere(writer.path()))
+        self.held.is_some()
+            || self
+                .writer
+                .as_ref()
+                .is_some_and(|writer| applied_elsewhere(writer.path()))
     }
 
     pub const fn changes(&self) -> &ChangeSet {

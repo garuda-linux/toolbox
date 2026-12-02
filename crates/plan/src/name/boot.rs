@@ -68,10 +68,15 @@ pub type GrubPicture = Name<GrubPictureRule>;
 /// The `theme.txt` of a GRUB theme, as an absolute path.
 pub type GrubThemeFile = Name<GrubThemeRule>;
 
+#[derive(Debug)]
 pub struct KernelParameterRule;
+#[derive(Debug)]
 pub struct PlymouthThemeRule;
+#[derive(Debug)]
 pub struct MenuEntryRule;
+#[derive(Debug)]
 pub struct GrubPictureRule;
+#[derive(Debug)]
 pub struct GrubThemeRule;
 
 impl KernelParameter {

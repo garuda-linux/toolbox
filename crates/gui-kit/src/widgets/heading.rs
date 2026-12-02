@@ -1,5 +1,6 @@
 //! The headings of pages and of their sections.
 
+mod debug;
 mod toolbar;
 
 use egui::{Align, Label, Layout, Rect, Sense, Ui, UiBuilder, pos2, vec2};
@@ -139,8 +140,8 @@ impl<'a> PageHeader<'a> {
 
     pub fn show(self, ui: &mut Ui) {
         let tokens = tokens::current(ui.ctx());
-        let (leading_width, leading) = unwrap_control(self.leading);
-        let (trailing_width, trailing) = unwrap_control(self.trailing);
+        let (leading_width, leading) = split(self.leading);
+        let (trailing_width, trailing) = split(self.trailing);
         let lead = if leading_width > 0.0 {
             leading_width + tokens.sizes.text_to_control
         } else {
@@ -180,8 +181,14 @@ fn control<'a>(width: f32, actions: impl FnOnce(&mut Ui) + 'a) -> Control<'a> {
 }
 
 /// A control's width and actions, or no width and nothing to draw.
-fn unwrap_control(control: Option<Control<'_>>) -> Control<'_> {
-    control.unwrap_or_else(|| (0.0, Box::new(|_: &mut Ui| {})))
+fn split(control: Option<Control<'_>>) -> (f32, Option<Actions<'_>>) {
+    control.map_or((0.0, None), |(width, actions)| (width, Some(actions)))
+}
+
+fn run(actions: Option<Actions<'_>>, ui: &mut Ui) {
+    if let Some(actions) = actions {
+        actions(ui);
+    }
 }
 
 /// Tells screen readers that `label` is a heading of `level`, so Orca's
@@ -212,8 +219,8 @@ pub fn page_header<'a>(
 fn stacked(
     ui: &mut Ui,
     row: &Row<'_>,
-    leading: impl FnOnce(&mut Ui),
-    trailing: impl FnOnce(&mut Ui),
+    leading: Option<Actions<'_>>,
+    trailing: Option<Actions<'_>>,
 ) {
     let tokens = tokens::current(ui.ctx());
     ui.vertical(|ui| {
@@ -223,7 +230,7 @@ fn stacked(
             Layout::left_to_right(Align::Center),
             |ui| {
                 if row.lead > 0.0 {
-                    leading(ui);
+                    run(leading, ui);
                     ui.add_space(tokens.sizes.text_to_control);
                 }
 
@@ -233,19 +240,14 @@ fn stacked(
         ui.allocate_ui_with_layout(
             vec2(row.trailing_width.min(row.full), 0.0),
             Layout::left_to_right(Align::Center),
-            trailing,
+            |ui| run(trailing, ui),
         );
     });
 }
 
 /// The title and its controls on one row, the title's free room kept for
 /// the search and sort that come after it.
-fn beside(
-    ui: &mut Ui,
-    row: &Row<'_>,
-    leading: impl FnOnce(&mut Ui),
-    trailing: impl FnOnce(&mut Ui),
-) {
+fn beside(ui: &mut Ui, row: &Row<'_>, leading: Option<Actions<'_>>, trailing: Option<Actions<'_>>) {
     let tokens = tokens::current(ui.ctx());
     let row_height = tokens.sizes.toolbar_height;
     let (bar, _) = ui.allocate_exact_size(vec2(row.full, row_height), Sense::hover());
@@ -256,7 +258,7 @@ fn beside(
             UiBuilder::new()
                 .max_rect(at)
                 .layout(Layout::left_to_right(Align::Min)),
-            leading,
+            |ui| run(leading, ui),
         );
     }
 
@@ -286,7 +288,9 @@ fn beside(
         |ui| title_heading(ui, row.title),
     );
 
-    trailing_slot(ui, bar, bar.right(), row.trailing_width, trailing);
+    trailing_slot(ui, bar, bar.right(), row.trailing_width, |ui| {
+        run(trailing, ui);
+    });
 
     // The title's own scope moves the cursor up to its words, so the row
     // is passed again for what comes below it.

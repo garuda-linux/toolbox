@@ -57,12 +57,20 @@ pub(super) fn app_with(
     orders: Arc<dyn AurOrderSource>,
     changes: ChangeSet,
 ) -> Harness<'static, App> {
+    app_with_queue(runtime, orders, Queue::in_memory(changes))
+}
+
+pub(super) fn app_with_queue(
+    runtime: &Runtime,
+    orders: Arc<dyn AurOrderSource>,
+    queue: Queue,
+) -> Harness<'static, App> {
     let handle = runtime.handle().clone();
     Harness::builder().build_eframe(move |cc| {
         App::new(
             cc,
             Setup {
-                queue: Queue::in_memory(changes),
+                queue,
                 packages: Some(PackagesSetup {
                     runtime: handle,
                     source: Arc::new(Libalpm::system()),
@@ -142,14 +150,21 @@ fn apply_sends_the_plan_once_a_fresh_read_landed_with_a_new_run() {
     assert_eq!(orders.asked(), 2);
 }
 
-#[test]
-fn a_second_apply_while_the_read_runs_is_ignored() {
-    let runtime = Runtime::new().unwrap();
+/// A read of octopi-git that waits for the test to release it.
+pub(super) fn gated() -> (mpsc::Sender<()>, Arc<GatedAurOrders>) {
     let (release, gate) = mpsc::channel();
     let orders = Arc::new(GatedAurOrders::new(
         FakeAurOrders::new(vec![("octopi-git", Ok(OCTOPI_GIT_STDOUT))]),
         gate,
     ));
+
+    (release, orders)
+}
+
+#[test]
+fn a_second_apply_while_the_read_runs_is_ignored() {
+    let runtime = Runtime::new().unwrap();
+    let (release, orders) = gated();
 
     let mut harness = app_with(&runtime, orders, queued(&["octopi-git"]));
     harness.run();
@@ -171,11 +186,7 @@ fn a_second_apply_while_the_read_runs_is_ignored() {
 #[test]
 fn a_queue_edit_during_the_read_drops_the_apply() {
     let runtime = Runtime::new().unwrap();
-    let (release, gate) = mpsc::channel();
-    let orders = Arc::new(GatedAurOrders::new(
-        FakeAurOrders::new(vec![("octopi-git", Ok(OCTOPI_GIT_STDOUT))]),
-        gate,
-    ));
+    let (release, orders) = gated();
 
     let mut harness = app_with(&runtime, orders, queued(&["octopi-git"]));
     harness.run();

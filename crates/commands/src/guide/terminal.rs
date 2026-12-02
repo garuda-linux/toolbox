@@ -63,13 +63,7 @@ fn one(out: &mut String, block: &Block, paint: Paint, width: usize, part: Option
 /// its first.
 fn items(out: &mut String, list: &List, paint: Paint, width: usize) {
     for (at, item) in list.items.iter().enumerate() {
-        let marker = list.start.map_or_else(
-            || "•".to_owned(),
-            |first| {
-                let number = u64::try_from(at).map_or(first, |at| first.saturating_add(at));
-                format!("{number}.")
-            },
-        );
+        let marker = list.marker(at);
 
         let lead = format!("{INDENT}{marker} ");
         let hang = " ".repeat(lead.width());

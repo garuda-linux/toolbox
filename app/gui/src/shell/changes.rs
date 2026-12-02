@@ -10,6 +10,8 @@ mod clear;
 mod held;
 mod place;
 
+use std::borrow::Cow;
+
 use egui::{
     Context, CornerRadius, Frame, Id, Label, LayerId, Popup, PopupCloseBehavior, PopupKind, Rect,
     RectAlign, Stroke, Ui, vec2,
@@ -75,14 +77,14 @@ pub struct Queued<'view> {
     pub console_open: bool,
 }
 
-fn count_words(ctx: &Context, count: usize, running: bool) -> String {
+fn count_words(ctx: &Context, count: usize, running: bool) -> Cow<'static, str> {
     let id = if running {
         "changes-running"
     } else {
         "changes-pill"
     };
 
-    i18n::text_with(ctx, id, &[("count", Arg::from(count))]).into_owned()
+    i18n::text_with(ctx, id, &[("count", Arg::from(count))])
 }
 
 /// In the Console's header while it is open, so nothing floats over the

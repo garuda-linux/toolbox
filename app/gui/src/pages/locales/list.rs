@@ -147,28 +147,46 @@ fn row(ui: &mut Ui, context: &PageContext<'_>, item: &LocaleItem, state: &RowSta
 
     // A locale is a setting, but this page also lists packages, so a
     // setting has the Enable and Disable buttons of a mixed page.
+    control_row(
+        ui,
+        context,
+        (state, &line),
+        (Control::Switch, item.on),
+        || LocaleCommand::Toggle {
+            entry: item.entry.clone(),
+            on: toolbox_core::Toggle::from_on(!item.on),
+        },
+    );
+}
+
+/// A row of either list with `control` at its end, showing `on`. A click
+/// sends what `flip` makes.
+pub(super) fn control_row(
+    ui: &mut Ui,
+    context: &PageContext<'_>,
+    (state, line): (&RowState, &Line<'_>),
+    (control, on): (Control, bool),
+    flip: impl FnOnce() -> LocaleCommand,
+) {
     let shown = control::Shown {
-        control: Control::Switch,
-        on: item.on,
-        title: &item.title,
+        control,
+        on,
+        title: line.title,
         enabled: true,
         unknown: false,
         setting: Setting::Button,
     };
 
     let width = control::button_width(ui);
-    if line_row(ui, state.row, &line, width, |ui| {
+    if line_row(ui, state.row, line, width, |ui| {
         control::show(ui, shown, state)
     }) {
-        context.commands.send(LocaleCommand::Toggle {
-            entry: item.entry.clone(),
-            on: toolbox_core::Toggle::from_on(!item.on),
-        });
+        context.commands.send(flip());
     }
 }
 
 /// A line with its words and the control `right` draws at the end.
-pub(super) fn line_row(
+fn line_row(
     ui: &mut Ui,
     row: Id,
     line: &Line<'_>,

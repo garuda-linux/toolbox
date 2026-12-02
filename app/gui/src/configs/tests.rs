@@ -1,3 +1,5 @@
+mod problems;
+
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
@@ -5,16 +7,19 @@ use std::time::Duration;
 
 use tokio::runtime::Runtime;
 use toolbox_catalog::ConfigFileCatalog;
+use toolbox_core::Snapshot;
 use toolbox_core::features::configs::session::{Phase, ProblemCode};
 use toolbox_core::features::configs::{ConfigEntrySpec, Found, Listing, Refusal, viewing};
 use toolbox_exec::ConfigRead;
 use toolbox_plan::{
     ConfigFilePath, ConfigText, Editor, HomePath, PlannedAction, RootAction, UserAction,
 };
-use toolbox_system::pkexec::HelperError;
 use toolbox_system::{ConfigFileSource, DryRunEditor, EditFolder, ReadProblem};
 
-use super::{Act, Configs, ConfigsSetup, Taken};
+use super::{Act, Configs, ConfigsSetup};
+use crate::command::AppCommand;
+use crate::page::PageId;
+use crate::page_service::{Answer, PageService as _};
 use crate::testing::until;
 
 const CATALOG: &str = r#"
@@ -101,6 +106,32 @@ impl ConfigFileSource for Machine {
     }
 }
 
+/// What the takes brought: the steps for App, and whether the edit needs
+/// the user on the page again.
+#[derive(Debug, Default)]
+struct Taken {
+    acts: Vec<Act>,
+    review: bool,
+}
+
+impl Taken {
+    fn add(&mut self, answers: Vec<AppCommand>) {
+        for answer in answers {
+            if let AppCommand::Answer(Answer::Configs(act)) = answer {
+                self.acts.push(act);
+            } else {
+                assert_eq!(answer, AppCommand::Answer(Answer::CloseConsole));
+                self.review = true;
+            }
+        }
+    }
+}
+
+/// Home is in view, so nothing opens the page.
+fn take(configs: &mut Configs) -> Vec<AppCommand> {
+    configs.take(PageId::Home, &Snapshot::default())
+}
+
 fn configs() -> (Runtime, Arc<Machine>, tempfile::TempDir, Configs) {
     configs_on(Machine::default())
 }
@@ -127,9 +158,7 @@ fn configs_on(machine: Machine) -> (Runtime, Arc<Machine>, tempfile::TempDir, Co
 fn settle(configs: &mut Configs, done: impl Fn(&Configs, &Taken) -> bool) -> Taken {
     let mut all = Taken::default();
     until("the results never came", || {
-        let taken = configs.take();
-        all.acts.extend(taken.acts);
-        all.review |= taken.review;
+        all.add(take(configs));
         done(configs, &all)
     });
     all
@@ -168,7 +197,7 @@ fn the_files_are_listed_once_the_page_opens() {
     // A second listing would run on a blocking thread, so it gets the time
     // to land before the count.
     std::thread::sleep(Duration::from_millis(50));
-    configs.take();
+    take(&mut configs);
 
     assert_eq!(machine.lists.load(Ordering::SeqCst), 1);
 }
@@ -182,7 +211,7 @@ fn each_listing_that_lands_changes_the_revision_and_nothing_else_does() {
     settle(&mut configs, |configs, _| configs.listing().is_some());
     assert_eq!(configs.revision(), first.wrapping_add(1));
 
-    configs.take();
+    take(&mut configs);
     assert_eq!(configs.revision(), first.wrapping_add(1));
 
     configs.refresh();
@@ -197,7 +226,7 @@ fn a_page_opened_every_frame_still_gets_its_one_listing() {
 
     until("the listing never landed", || {
         configs.open();
-        configs.take();
+        take(&mut configs);
         configs.listing().is_some()
     });
 
@@ -215,8 +244,8 @@ fn an_edit_runs_the_editor_and_writes_after_the_review() {
     let edited = settle(&mut configs, |_, taken| taken.acts.iter().any(is_editor));
     assert!(!edited.review);
 
-    assert_eq!(configs.plan_started(), None);
-    assert_eq!(configs.plan_finished(true), None);
+    assert_eq!(configs.plan_started(), []);
+    assert_eq!(configs.plan_finished(true), []);
 
     let reviewed = settle(&mut configs, |_, taken| taken.review);
     assert_eq!(
@@ -247,8 +276,8 @@ fn a_reviewed_edit_is_unapplied_and_leaving_removes_its_copy() {
     settle(&mut configs, |_, taken| taken.acts.iter().any(is_editor));
     assert!(!configs.unapplied(), "the editor did not run yet");
 
-    assert_eq!(configs.plan_started(), None);
-    assert_eq!(configs.plan_finished(true), None);
+    assert_eq!(configs.plan_started(), []);
+    assert_eq!(configs.plan_finished(true), []);
     settle(&mut configs, |_, taken| taken.review);
     assert!(configs.unapplied());
     assert_eq!(count(), 1);
@@ -316,43 +345,6 @@ fn a_file_of_the_user_without_a_home_folder_fails_with_a_code_of_its_own() {
     assert_eq!(
         (problem.code, problem.detail.as_str()),
         (ProblemCode::NoHome, "")
-    );
-}
-
-/// The helper's sentence is a code the window words, and only the words the
-/// helper printed stay as the detail.
-#[test]
-fn a_helper_failure_names_its_cause_and_keeps_the_helpers_words() {
-    let ended = super::jobs::problem_of(ReadProblem::Failed(HelperError::Ended {
-        code: Some(3_i32),
-        words: "no key".to_owned(),
-    }));
-
-    let timed_out = super::jobs::problem_of(ReadProblem::Failed(HelperError::TimedOut));
-
-    assert_eq!(
-        [
-            (ended.code, ended.detail.as_str()),
-            (timed_out.code, timed_out.detail.as_str())
-        ],
-        [
-            (ProblemCode::HelperEnded, "no key"),
-            (ProblemCode::HelperTimedOut, "")
-        ]
-    );
-}
-
-#[test]
-fn a_cancelled_read_and_a_stopped_worker_bring_no_english_detail() {
-    let cancelled = super::jobs::problem_of(ReadProblem::Cancelled);
-    let stopped = super::jobs::stopped();
-
-    assert_eq!(
-        [
-            (cancelled.code, cancelled.detail.as_str()),
-            (stopped.code, stopped.detail.as_str())
-        ],
-        [(ProblemCode::Cancelled, ""), (ProblemCode::Failed, "")]
     );
 }
 

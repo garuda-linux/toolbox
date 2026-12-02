@@ -29,6 +29,29 @@ pub struct Asked {
     pub done: bool,
 }
 
+impl<'a> Question<'a> {
+    /// A small question whose answer cannot be taken back, so its
+    /// affirmative answer is a danger button with the standard icon.
+    pub const fn danger(
+        title: &'a str,
+        close: &'a str,
+        body: &'a str,
+        cancel: &'a str,
+        confirm: &'a str,
+    ) -> Self {
+        Self {
+            title,
+            close,
+            body,
+            cancel,
+            confirm,
+            kind: ButtonKind::Danger,
+            icon: None,
+            width: DialogWidth::Small,
+        }
+    }
+}
+
 pub fn question(ctx: &Context, id: Id, question: Question<'_>) -> Asked {
     let outcome = ModalWrapper::new(id, question.title)
         .title_bar(question.close)

@@ -10,7 +10,8 @@ use toolbox_core::{ChangeSet, Snapshot};
 use toolbox_services::queue::clicked::on_copy;
 
 use crate::command::{AppCommand, LocaleCommand};
-use crate::page_service::Handled;
+use crate::page::PageId;
+use crate::page_service::{Handled, PageService, dismissed};
 use crate::refused::{Refused, queue_or_keep, queue_or_refuse};
 
 pub type LocaleRefusal = Refused<core_locales::Refusal>;
@@ -28,8 +29,14 @@ impl Locales {
     pub fn set_refusal(&mut self, refusal: Option<LocaleRefusal>) {
         self.refusal = refusal;
     }
+}
 
-    pub fn handle(
+impl PageService for Locales {
+    fn dismiss_refusal(&mut self, page: PageId) -> bool {
+        dismissed(page, PageId::Locales, || self.set_refusal(None))
+    }
+
+    fn handle(
         &mut self,
         command: &AppCommand,
         changes: &ChangeSet,

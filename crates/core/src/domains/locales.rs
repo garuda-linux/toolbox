@@ -14,10 +14,12 @@ use super::each;
 use crate::SummaryCode;
 use crate::domain::{Domain, Single, Stage, Staged, Summary, Toggle};
 
+#[derive(Debug)]
 pub struct Locales;
 
 /// After [`Locales`]: the helper refuses a language whose locale is not
 /// enabled, and an apply may enable it first.
+#[derive(Debug)]
 pub struct SystemLocales;
 
 impl crate::domain::Sealed for Locales {}

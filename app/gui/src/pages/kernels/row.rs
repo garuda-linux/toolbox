@@ -1,3 +1,5 @@
+use std::borrow::Cow;
+
 use egui::{Context, Label, Response, Ui};
 use toolbox_core::Toggle;
 use toolbox_core::features::kernels::view::{Module, Row};
@@ -47,9 +49,7 @@ pub fn show(ui: &mut Ui, context: &PageContext<'_>, row: &Row, glyph: Icon, stat
     let name = row.kernel.name.as_str();
     let details = row.kernel.is_installed() && row.queued != Some(Toggle::Off);
     let status = status(ui.ctx(), row);
-    let default = row
-        .default
-        .then(|| i18n::text(ui.ctx(), "kernels-default").into_owned());
+    let default = row.default.then(|| i18n::text(ui.ctx(), "kernels-default"));
 
     let words = ActionRow::new(glyph, name).row(state.row);
     let words = match (&status, &default) {
@@ -116,22 +116,13 @@ fn default_slot(ui: &mut Ui, row: egui::Id) {
 
 /// The state beside the name: a queued change, else that the kernel runs.
 /// A default kernel's own status comes beside it.
-fn status(ctx: &Context, row: &Row) -> Option<(String, Tone)> {
+fn status(ctx: &Context, row: &Row) -> Option<(Cow<'static, str>, Tone)> {
     match row.queued {
-        Some(Toggle::On) => Some((
-            i18n::text(ctx, "kernels-installs").into_owned(),
-            Tone::Accent,
-        )),
-        Some(Toggle::Off) => Some((
-            i18n::text(ctx, "kernels-removes").into_owned(),
-            Tone::Accent,
-        )),
-        None => row.running.then(|| {
-            (
-                i18n::text(ctx, "kernels-running").into_owned(),
-                Tone::Success,
-            )
-        }),
+        Some(Toggle::On) => Some((i18n::text(ctx, "kernels-installs"), Tone::Accent)),
+        Some(Toggle::Off) => Some((i18n::text(ctx, "kernels-removes"), Tone::Accent)),
+        None => row
+            .running
+            .then(|| (i18n::text(ctx, "kernels-running"), Tone::Success)),
     }
 }
 
@@ -187,9 +178,7 @@ fn text(ui: &mut Ui, row: &Row) {
             &ctx,
             "kernels-version-note",
             &[("version", Arg::from(&version)), ("note", Arg::from(&note))],
-        )
-        .into_owned()
-        .into();
+        );
     }
 
     ui.add(Label::new(rich(ui, &version, Weight::Regular, SMALL, tokens.secondary)).wrap());

@@ -5,6 +5,8 @@
 #[cfg(test)]
 mod tests;
 
+use std::borrow::Cow;
+
 use egui::accesskit::Role;
 use egui::{Align, CornerRadius, Layout, Rect, Sense, Ui, WidgetInfo, vec2};
 use toolbox_core::features::toggles::summary::summary;
@@ -26,7 +28,7 @@ const NARROW_CONTROL: f32 = toolbox_gui_kit::tokens::Sizes::DEFAULT.setting_cont
 const BAR_HEIGHT: f32 = 4.0;
 const BAR_RADIUS: u8 = 2;
 
-pub(super) fn stages(ctx: &egui::Context, steps: &Steps) -> Vec<(Stage, String)> {
+pub(super) fn stages(ctx: &egui::Context, steps: &Steps) -> Vec<(Stage, Cow<'static, str>)> {
     let numbered = steps.pairs().enumerate().map(|(index, (id, title))| {
         let number = index + 1;
         let name = i18n::text_with(
@@ -35,29 +37,26 @@ pub(super) fn stages(ctx: &egui::Context, steps: &Steps) -> Vec<(Stage, String)>
             &[("number", Arg::from(number)), ("title", Arg::from(title))],
         );
 
-        (Stage::Step(id.to_owned()), name.into_owned())
+        (Stage::Step(id.to_owned()), name)
     });
 
-    std::iter::once((
-        Stage::Welcome,
-        i18n::text(ctx, "setup-welcome").into_owned(),
-    ))
-    .chain(numbered)
-    .chain(std::iter::once((
-        Stage::Summary,
-        i18n::text(ctx, "setup-summary").into_owned(),
-    )))
-    .collect()
+    std::iter::once((Stage::Welcome, i18n::text(ctx, "setup-welcome")))
+        .chain(numbered)
+        .chain(std::iter::once((
+            Stage::Summary,
+            i18n::text(ctx, "setup-summary"),
+        )))
+        .collect()
 }
 
 pub fn bar(
     ui: &mut Ui,
     context: &PageContext<'_>,
     page: &mut SetupPage,
-    stages: &[(Stage, String)],
+    stages: &[(Stage, Cow<'static, str>)],
 ) -> bool {
     let ctx = ui.ctx().clone();
-    let text = |id: &str| i18n::text(&ctx, id).into_owned();
+    let text = |id: &str| i18n::text(&ctx, id);
     let current = stages.iter().position(|(stage, _)| *stage == page.stage);
     let mut moved = false;
     let middle = ui.max_rect().center().x;
@@ -89,7 +88,7 @@ pub fn bar(
             let width = NARROW_CONTROL.min(ui.available_width());
             let right = ui.cursor().right();
             ui.add_space((right - (middle + width / 2.0)).max(0.0));
-            let names: Vec<&str> = stages.iter().map(|(_, name)| name.as_str()).collect();
+            let names: Vec<&str> = stages.iter().map(|(_, name)| name.as_ref()).collect();
             if let Some((stage, _)) = Select::new(&text("setup-go-to"), &names)
                 .selected(current)
                 .width(width)
@@ -108,7 +107,7 @@ pub fn bar(
 
 /// The stage's name or "Step N of M" over a thin bar, a progress indicator
 /// for screen readers.
-fn progress(ui: &mut Ui, page: &SetupPage, stages: &[(Stage, String)], at: usize) {
+fn progress(ui: &mut Ui, page: &SetupPage, stages: &[(Stage, Cow<'static, str>)], at: usize) {
     let ctx = ui.ctx().clone();
     let tokens = ui.tokens();
 
@@ -122,7 +121,6 @@ fn progress(ui: &mut Ui, page: &SetupPage, stages: &[(Stage, String)], at: usize
                 "setup-progress",
                 &[("number", Arg::from(number)), ("count", Arg::from(count))],
             )
-            .into_owned()
         }
         Stage::Welcome | Stage::Summary | Stage::Success => stages
             .get(at)
@@ -193,7 +191,7 @@ const fn share_of(share: f64) -> f32 {
 pub fn keys(
     context: &PageContext<'_>,
     page: &mut SetupPage,
-    stages: &[(Stage, String)],
+    stages: &[(Stage, Cow<'static, str>)],
     (next, back): (bool, bool),
 ) {
     let current = stages.iter().position(|(stage, _)| *stage == page.stage);
@@ -219,7 +217,7 @@ fn next_label(context: &PageContext<'_>, page: &SetupPage) -> &'static str {
 fn forward(
     context: &PageContext<'_>,
     page: &mut SetupPage,
-    stages: &[(Stage, String)],
+    stages: &[(Stage, Cow<'static, str>)],
     current: Option<usize>,
 ) -> bool {
     if page.stage != Stage::Summary {
@@ -243,7 +241,7 @@ fn forward(
 
 fn go(
     page: &mut SetupPage,
-    stages: &[(Stage, String)],
+    stages: &[(Stage, Cow<'static, str>)],
     current: Option<usize>,
     ahead: bool,
 ) -> bool {

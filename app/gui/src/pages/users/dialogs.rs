@@ -10,6 +10,8 @@ mod password;
 mod remove;
 mod shell;
 
+use std::borrow::Cow;
+
 use egui::{Context, Id, Label, Response, TextEdit, Ui};
 use toolbox_gui_kit::UiExt as _;
 use toolbox_gui_kit::fonts::{BODY, SMALL, Weight};
@@ -210,8 +212,8 @@ fn check_with_note(ui: &mut Ui, on: bool, label: &str, detail: &str) -> bool {
 
 /// The search over the groups of a dialog, named for screen readers.
 pub(super) fn group_search(ui: &mut Ui, search: &mut String) {
-    let hint = i18n::text(ui.ctx(), "users-groups-search-hint").into_owned();
-    let name = i18n::text(ui.ctx(), "users-groups-search").into_owned();
+    let hint = i18n::text(ui.ctx(), "users-groups-search-hint");
+    let name = i18n::text(ui.ctx(), "users-groups-search");
     text_field(
         ui,
         TextEdit::singleline(search)
@@ -223,10 +225,8 @@ pub(super) fn group_search(ui: &mut Ui, search: &mut String) {
 }
 
 /// Why a dialog's button waits while a plan runs, `None` while it may run.
-fn busy_why(ctx: &Context, context: &PageContext<'_>) -> Option<String> {
-    context
-        .busy
-        .then(|| i18n::text(ctx, "users-add-why-busy").into_owned())
+fn busy_why(ctx: &Context, context: &PageContext<'_>) -> Option<Cow<'static, str>> {
+    context.busy.then(|| i18n::text(ctx, "users-add-why-busy"))
 }
 
 pub fn note(ui: &mut Ui, text: &str) {

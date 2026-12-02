@@ -30,7 +30,7 @@ fn sent(harness: &Harness<'static, PageState<SettingsPage>>) -> Vec<Command> {
 
 fn select_minutes(harness: &mut Harness<'static, PageState<SettingsPage>>) {
     harness
-        .get_by_role_and_label(Role::TextInput, "Minutes between checks")
+        .get_by_role_and_label(Role::SpinButton, "Minutes between checks")
         .focus();
     harness.run();
     harness.key_press_modifiers(egui::Modifiers::COMMAND, Key::A);
@@ -82,7 +82,7 @@ fn minutes_outside_the_limits_are_held_to_them_with_a_note() {
     let mut harness = page(Settings::default());
     select_minutes(&mut harness);
     harness
-        .get_by_role_and_label(Role::TextInput, "Minutes between checks")
+        .get_by_role_and_label(Role::SpinButton, "Minutes between checks")
         .type_text("2");
     harness.key_press(Key::Enter);
     harness.run();
@@ -105,7 +105,7 @@ fn a_letter_is_not_typed_into_the_minutes() {
     let mut harness = page(Settings::default());
     select_minutes(&mut harness);
     harness
-        .get_by_role_and_label(Role::TextInput, "Minutes between checks")
+        .get_by_role_and_label(Role::SpinButton, "Minutes between checks")
         .type_text("x");
     harness.key_press(Key::Enter);
     harness.run();
@@ -216,7 +216,7 @@ fn the_minutes_show_under_the_switch_only_while_the_checks_are_on() {
         .rect();
 
     let minutes = on
-        .get_by_role_and_label(Role::TextInput, "Minutes between checks")
+        .get_by_role_and_label(Role::SpinButton, "Minutes between checks")
         .rect();
 
     assert!(switch.bottom() <= minutes.top());
@@ -226,7 +226,7 @@ fn the_minutes_show_under_the_switch_only_while_the_checks_are_on() {
     let off = page(settings);
 
     assert!(
-        off.query_by_role_and_label(Role::TextInput, "Minutes between checks")
+        off.query_by_role_and_label(Role::SpinButton, "Minutes between checks")
             .is_none()
     );
     assert!(off.query_by_label("Time between checks").is_none());
@@ -236,7 +236,7 @@ fn the_minutes_show_under_the_switch_only_while_the_checks_are_on() {
 fn the_minutes_and_their_unit_sit_centred_in_the_field_as_one_group() {
     let harness = page(Settings::default());
     let field = harness
-        .get_by_role_and_label(Role::TextInput, "Minutes between checks")
+        .get_by_role_and_label(Role::SpinButton, "Minutes between checks")
         .rect();
 
     let painted = |text| {
@@ -354,7 +354,7 @@ fn the_longest_minutes_fit_their_field_in_english_and_german() {
         crate::i18n::set_language(&harness.ctx, &language);
         harness.run();
 
-        let field = harness.get_by_role_and_label(Role::TextInput, name).rect();
+        let field = harness.get_by_role_and_label(Role::SpinButton, name).rect();
         let padding = harness.ctx.global_style().spacing.button_padding.x;
         let painted = |text| {
             let shape = toolbox_gui_kit::testing::painted_text_within(&harness, text, field)

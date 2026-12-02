@@ -60,9 +60,9 @@ pub fn apply(
             )));
         }
 
-        toggles::toggle(catalog, id.as_str(), Toggle::On, snapshot, &mut changes).map_err(
-            |refusal| Refused::Rule(format!("`{id}`: {}", toggle_refused(refusal).message())),
-        )?;
+        toggles::toggle(catalog, id, Toggle::On, snapshot, &mut changes).map_err(|refusal| {
+            Refused::Rule(format!("`{id}`: {}", toggle_refused(&refusal).message()))
+        })?;
     }
 
     Ok(plan(&changes))

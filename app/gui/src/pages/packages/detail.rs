@@ -93,7 +93,7 @@ fn header_of<R>(
                     let busy = context
                         .service::<Packages>()
                         .reading()
-                        .then(|| i18n::text(actions.ctx(), "common-reading").into_owned());
+                        .then(|| i18n::text(actions.ctx(), "common-reading"));
 
                     refresh = refresh_button_busy(actions, &name, busy.as_deref())
                         .value

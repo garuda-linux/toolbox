@@ -5,6 +5,7 @@
 #[cfg(test)]
 mod tests;
 
+use std::fmt;
 use std::future::Future;
 use std::pin::Pin;
 use std::sync::Arc;
@@ -34,6 +35,12 @@ pub trait NetworkActions: Send + Sync {
 
 pub struct SystemActions {
     network: Arc<dyn NetworkSource>,
+}
+
+impl fmt::Debug for SystemActions {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("SystemActions").finish_non_exhaustive()
+    }
 }
 
 impl SystemActions {

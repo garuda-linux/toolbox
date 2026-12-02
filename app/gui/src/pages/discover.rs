@@ -11,12 +11,13 @@ use app_row::{AppGroup, AppRow};
 use chips::Chips;
 use egui::{Key, Modifiers, Ui};
 use notices::notices;
+use toolbox_catalog::SectionId;
 use toolbox_core::Snapshot;
 use toolbox_core::features::discover::{AppOrder, view};
 use toolbox_gui_kit::row_cache::{RowCache, Same};
 use toolbox_gui_kit::widgets::columns::{self, Columns};
 use toolbox_gui_kit::widgets::{
-    BodyShape, RowHeights, RowList, counted_chips, dimmed, empty_state, empty_state_action,
+    BodyShape, Chip, RowHeights, RowList, dimmed, empty_state, empty_state_action, filter_chips,
     page_toolbar, section_heading,
 };
 use toolbox_gui_kit::{UiExt as _, icons};
@@ -31,7 +32,7 @@ use crate::i18n::Arg;
 #[derive(Debug, Default)]
 pub struct DiscoverPage {
     search: String,
-    category: Option<String>,
+    category: Option<SectionId>,
     order: AppOrder,
     rows: RowCache<RowsKey, Vec<AppGroup>>,
     chips: RowCache<ChipsKey, Chips>,
@@ -172,7 +173,7 @@ impl DiscoverPage {
             Chips::of(&ctx, &categories)
         });
 
-        let category = view::category(chips.ids(), self.category.as_deref());
+        let category = view::category(chips.ids(), self.category.as_ref().map(SectionId::as_str));
         ui.enabled_ui(listed(context), |ui| self.filters(ui, &chips, category));
         ui.add_space(ui.tokens().sizes.header_gap);
 
@@ -245,25 +246,22 @@ impl DiscoverPage {
     /// The category chips. They count the matches while a search runs and
     /// still pick a category.
     fn filters(&mut self, ui: &mut Ui, chips: &Chips, current: Option<&str>) {
-        let categories = chips.categories.iter().map(|chip| {
-            (
-                Some(chip.id.as_str()),
-                chip.title.as_str(),
-                Some(chip.count.as_str()),
-            )
+        let all = Chip {
+            id: None,
+            title: chips.all.as_str(),
+            count: Some(chips.total.as_str()),
+        };
+
+        let categories = chips.categories.iter().map(|chip| Chip {
+            id: Some(chip.id.as_str()),
+            title: chip.title.as_str(),
+            count: Some(chip.count.as_str()),
         });
 
-        let options: Vec<(Option<&str>, &str, Option<&str>)> =
-            std::iter::once((None, chips.all.as_str(), Some(chips.total.as_str())))
-                .chain(categories)
-                .collect();
-
-        // A second click on the picked category shows them all again, as
-        // on the toggle pages.
-        if let Some(picked) = counted_chips(ui, "discover-categories", &options, current).value {
-            self.category = picked
-                .filter(|picked| current != Some(*picked))
-                .map(str::to_owned);
+        let options: Vec<_> = std::iter::once(all).chain(categories).collect();
+        if let Some(picked) = filter_chips(ui, "discover-categories", &options, current) {
+            // The catalog checked every category's id as it loaded.
+            self.category = picked.and_then(|id| SectionId::new(id).ok());
         }
     }
 

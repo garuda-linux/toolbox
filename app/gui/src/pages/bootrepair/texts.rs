@@ -1,5 +1,7 @@
 //! The words of the Boot Repair page that the page and its dialog share.
 
+use std::borrow::Cow;
+
 use egui::Context;
 use toolbox_core::features::bootrepair::page::{Progress, TargetChoice};
 use toolbox_core::features::bootrepair::{Encryption, Firmware, System};
@@ -43,39 +45,39 @@ pub fn disks(system: &System) -> String {
     disks.join(", ")
 }
 
-pub(super) fn firmware(ctx: &Context, firmware: Firmware) -> (String, String) {
+pub(super) fn firmware(
+    ctx: &Context,
+    firmware: Firmware,
+) -> (Cow<'static, str>, Cow<'static, str>) {
     let (name, detail) = match firmware {
         Firmware::Uefi => ("repair-uefi", "repair-uefi-detail"),
         Firmware::Bios => ("repair-bios", "repair-bios-detail"),
     };
 
-    (
-        i18n::text(ctx, name).into_owned(),
-        i18n::text(ctx, detail).into_owned(),
-    )
+    (i18n::text(ctx, name), i18n::text(ctx, detail))
 }
 
-pub(super) fn encryption(ctx: &Context, encryption: Encryption) -> String {
+pub(super) fn encryption(ctx: &Context, encryption: Encryption) -> Cow<'static, str> {
     let id = match encryption {
         Encryption::None => "repair-encryption-none",
         Encryption::Locked => "repair-encryption-locked",
         Encryption::Unlocked => "repair-encryption-unlocked",
     };
 
-    i18n::text(ctx, id).into_owned()
+    i18n::text(ctx, id)
 }
 
-pub fn layout(ctx: &Context, layout: RootLayout) -> String {
+pub fn layout(ctx: &Context, layout: RootLayout) -> Cow<'static, str> {
     let id = match layout {
         RootLayout::Plain => "repair-layout-plain",
         RootLayout::Subvolume => "repair-layout-subvolume",
     };
 
-    i18n::text(ctx, id).into_owned()
+    i18n::text(ctx, id)
 }
 
 /// How the repair this page started went, `None` without one.
-pub fn progress(ctx: &Context, progress: Progress) -> Option<String> {
+pub fn progress(ctx: &Context, progress: Progress) -> Option<Cow<'static, str>> {
     let id = match progress {
         Progress::None => return None,
         Progress::Waiting | Progress::Running => "repair-running",
@@ -84,15 +86,15 @@ pub fn progress(ctx: &Context, progress: Progress) -> Option<String> {
         Progress::Busy => "repair-busy",
     };
 
-    Some(i18n::text(ctx, id).into_owned())
+    Some(i18n::text(ctx, id))
 }
 
 /// The layout as the choice on the page names it.
-pub(super) fn layout_short(ctx: &Context, layout: RootLayout) -> String {
+pub(super) fn layout_short(ctx: &Context, layout: RootLayout) -> Cow<'static, str> {
     let id = match layout {
         RootLayout::Plain => "repair-layout-plain-short",
         RootLayout::Subvolume => "repair-layout-subvolume-short",
     };
 
-    i18n::text(ctx, id).into_owned()
+    i18n::text(ctx, id)
 }

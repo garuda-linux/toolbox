@@ -4,7 +4,9 @@
 #[cfg(test)]
 mod tests;
 
-use crate::desktop::{FontSpec, ini};
+use toolbox_plan::ini;
+
+use crate::desktop::FontSpec;
 
 /// Pango's style words by CSS weight, written without `-` and lower case.
 const WEIGHTS: [(&str, u16); 15] = [

@@ -30,6 +30,7 @@ const LOCKED: EventFilter = EventFilter {
     escape: true,
 };
 
+#[derive(Debug)]
 pub struct TerminalView<'a> {
     terminal: &'a mut Terminal,
     /// The accessible name, as Orca announces the Console.
@@ -352,7 +353,9 @@ fn asks(text: &str) -> bool {
 /// The rows of `view` as lines, each without its trailing blanks, and no
 /// blank lines after the last written one.
 fn screen_text(view: &Screen) -> String {
-    view.row_texts().join("\n").trim_end().to_owned()
+    let mut text = view.row_texts().join("\n");
+    text.truncate(text.trim_end().len());
+    text
 }
 
 /// While a terminal has the focus, every key belongs to its program, so

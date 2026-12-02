@@ -38,6 +38,7 @@ enum Guard {
     Shielded,
 }
 
+#[derive(Debug)]
 pub struct PtyRunner {
     answers: Receiver<Answer>,
     environment: Environment,

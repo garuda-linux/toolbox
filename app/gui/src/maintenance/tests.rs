@@ -9,6 +9,7 @@ use tokio::runtime::Runtime;
 use toolbox_catalog::SkelCatalog;
 use toolbox_core::features::maintenance::Tool;
 use toolbox_core::features::maintenance::page::{PageTool, ToolRow, tools};
+use toolbox_core::{ChangeSet, Snapshot};
 use toolbox_plan::{Mirrorlist, PackageName, Plan, PlannedAction, RootAction, Toggle};
 use toolbox_system::mirrors::{MirrorRanking, RankProblem};
 
@@ -16,6 +17,8 @@ use super::{Maintenance, MaintenanceProblem, MaintenanceSetup};
 use crate::catalogs::Catalogs;
 use crate::command::{AppCommand, MaintenanceCommand};
 use crate::launch::Launcher;
+use crate::page::PageId;
+use crate::page_service::{Answer, Handled, PageService as _};
 use crate::testing::poll;
 
 const MIRRORS: &str = "Server = https://cdn-mirror.chaotic.cx/$repo/$arch\n";
@@ -58,10 +61,32 @@ fn maintenance(
     )
 }
 
+/// The install of a ranked list the take answered with.
+fn take(maintenance: &mut Maintenance) -> Option<Plan> {
+    maintenance
+        .take(PageId::Home, &Snapshot::default())
+        .into_iter()
+        .find_map(|answer| {
+            if let AppCommand::Answer(Answer::InstallMirrorlist(plan)) = answer {
+                Some(plan)
+            } else {
+                None
+            }
+        })
+}
+
+fn handle(maintenance: &mut Maintenance, command: MaintenanceCommand) -> Handled {
+    maintenance.handle(
+        &AppCommand::Maintenance(command),
+        &ChangeSet::default(),
+        &Snapshot::default(),
+    )
+}
+
 /// Takes results until one is a plan or the ranking and reset are done.
 fn settle(maintenance: &mut Maintenance) -> Option<Plan> {
     poll("the job never ended", || {
-        if let Some(plan) = maintenance.take() {
+        if let Some(plan) = take(maintenance) {
             return Some(Some(plan));
         }
 
@@ -79,7 +104,7 @@ fn as_launcher(launcher: &Arc<Recorder>) -> Arc<dyn Launcher> {
 /// frame, and acts on it.
 pub(super) fn landed(maintenance: &mut Maintenance) -> Option<Plan> {
     poll("the disk check never landed", || {
-        if let Some(plan) = maintenance.take() {
+        if let Some(plan) = take(maintenance) {
             return Some(Some(plan));
         }
 
@@ -122,7 +147,7 @@ fn a_missing_tool_is_installed_and_opens_once_the_install_ends_well() {
     assert!(launcher.started.lock().is_empty());
 
     maintenance.plan_started();
-    maintenance.plan_finished(true, |_| true, Some(as_launcher(&launcher)));
+    maintenance.finish_plan(true, |_| true, Some(as_launcher(&launcher)));
     landed(&mut maintenance);
 
     assert_eq!(
@@ -144,7 +169,7 @@ fn a_refused_or_failed_install_opens_nothing() {
     );
     maintenance.plan_refused();
     maintenance.plan_started();
-    maintenance.plan_finished(true, |_| true, Some(as_launcher(&launcher)));
+    maintenance.finish_plan(true, |_| true, Some(as_launcher(&launcher)));
     landed(&mut maintenance);
 
     maintenance.open_tool(
@@ -153,7 +178,7 @@ fn a_refused_or_failed_install_opens_nothing() {
         Some(&*launcher),
     );
     maintenance.plan_started();
-    maintenance.plan_finished(false, |_| true, Some(as_launcher(&launcher)));
+    maintenance.finish_plan(false, |_| true, Some(as_launcher(&launcher)));
     landed(&mut maintenance);
 
     assert!(launcher.started.lock().is_empty());
@@ -206,13 +231,13 @@ fn a_refused_ranked_list_goes_out_after_the_running_plan() {
     let ranked = settle(&mut maintenance).expect("the ranking ends in a plan");
 
     maintenance.mirrorlist_refused();
-    assert_eq!(maintenance.take(), None, "the update still runs");
+    assert_eq!(take(&mut maintenance), None, "the update still runs");
 
-    maintenance.plan_finished(true, |_| true, None);
+    maintenance.finish_plan(true, |_| true, None);
     assert_eq!(landed(&mut maintenance), Some(ranked));
 
     maintenance.mirrorlist_started();
-    maintenance.plan_finished(true, |_| true, None);
+    maintenance.finish_plan(true, |_| true, None);
     assert_eq!(landed(&mut maintenance), None, "installed once");
 }
 
@@ -248,7 +273,7 @@ fn a_missing_rate_mirrors_is_installed_and_then_ranks() {
     assert!(!maintenance.ranking());
 
     maintenance.plan_started();
-    maintenance.plan_finished(true, |_| true, None);
+    maintenance.finish_plan(true, |_| true, None);
 
     let ranked = landed(&mut maintenance).or_else(|| settle(&mut maintenance));
     assert!(ranked.is_some(), "the ranking ends in a plan");
@@ -300,7 +325,7 @@ fn a_dismissed_problem_and_a_chosen_entry_are_the_services() {
             on: Toggle::On,
         },
     ] {
-        let handled = maintenance.handle(&AppCommand::Maintenance(command));
+        let handled = handle(&mut maintenance, command);
 
         assert!(handled.taken);
         assert!(handled.edit.is_none());
@@ -330,12 +355,12 @@ fn a_reset_click_copies_what_the_shared_skel_catalog_names() {
         ..Catalogs::default()
     }));
     poll("the offer never landed", || {
-        maintenance.take();
+        take(&mut maintenance);
         (!maintenance.shelf().rows().is_empty()).then_some(())
     });
     maintenance.choose("kitty", Toggle::On);
 
-    let handled = maintenance.handle(&AppCommand::Maintenance(MaintenanceCommand::Reset));
+    let handled = handle(&mut maintenance, MaintenanceCommand::Reset);
 
     assert!(handled.taken);
     assert_eq!(settle(&mut maintenance), None);

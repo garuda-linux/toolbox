@@ -7,8 +7,8 @@
 mod tests;
 
 use std::collections::HashMap;
-use std::io;
 use std::sync::Arc;
+use std::{fmt, io};
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -119,6 +119,12 @@ struct Entry {
 #[derive(Default)]
 pub struct Domains {
     entries: HashMap<&'static str, Entry>,
+}
+
+impl fmt::Debug for Domains {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Domains").finish_non_exhaustive()
+    }
 }
 
 impl Domains {

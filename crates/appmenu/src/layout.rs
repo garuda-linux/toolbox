@@ -23,10 +23,16 @@ pub struct Node<A> {
 pub struct Props {
     pub label: Option<String>,
     pub enabled: bool,
-    pub separator: bool,
-    pub submenu: bool,
+    pub kind: Kind,
     pub toggle: Toggle,
     pub shortcut: Option<Shortcut>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Kind {
+    Item,
+    Separator,
+    Submenu,
 }
 
 /// What a client keeps between two layouts: the numbering, the kinds and
@@ -34,21 +40,20 @@ pub struct Props {
 #[derive(PartialEq, Eq)]
 struct Shape<'node> {
     children: &'node [i32],
-    separator: bool,
-    submenu: bool,
+    kind: Kind,
     toggle: Option<&'static str>,
     shortcut: bool,
 }
 
-impl<A: Clone> Layout<A> {
-    pub fn of(menu: &Menu<A>) -> Result<Self, Error> {
+impl<A> Layout<A> {
+    pub fn of(menu: Menu<A>) -> Result<Self, Error> {
         let mut layout = Self {
             nodes: vec![Node::parent(None)],
         };
 
-        for submenu in &menu.menus {
-            let id = layout.push(ROOT, Node::parent(Some(submenu.label.clone())))?;
-            for entry in &submenu.entries {
+        for submenu in menu.menus {
+            let id = layout.push(ROOT, Node::parent(Some(submenu.label)))?;
+            for entry in submenu.entries {
                 let node = match entry {
                     Entry::Item(item) => Node::item(item),
                     Entry::Separator => Node::separator(),
@@ -60,9 +65,7 @@ impl<A: Clone> Layout<A> {
 
         Ok(layout)
     }
-}
 
-impl<A> Layout<A> {
     pub fn node(&self, id: i32) -> Option<&Node<A>> {
         self.nodes.get(usize::try_from(id).ok()?)
     }
@@ -105,11 +108,18 @@ impl<A> Layout<A> {
 
 impl<A> Node<A> {
     const fn parent(label: Option<String>) -> Self {
-        Self::with(None, Props::new(label, true, false, true))
+        Self::with(None, Props::new(label, true, Kind::Submenu))
     }
 
     const fn separator() -> Self {
-        Self::with(None, Props::new(None, true, true, false))
+        Self::with(None, Props::new(None, true, Kind::Separator))
+    }
+
+    fn item(item: Item<A>) -> Self {
+        let mut props = Props::new(Some(item.label), item.enabled, Kind::Item);
+        props.toggle = item.toggle;
+        props.shortcut = item.shortcut;
+        Self::with(Some(item.action), props)
     }
 
     const fn with(action: Option<A>, props: Props) -> Self {
@@ -123,30 +133,19 @@ impl<A> Node<A> {
     fn shape(&self) -> Shape<'_> {
         Shape {
             children: &self.children,
-            separator: self.props.separator,
-            submenu: self.props.submenu,
+            kind: self.props.kind,
             toggle: self.props.toggle.kind(),
             shortcut: self.props.shortcut.is_some(),
         }
     }
 }
 
-impl<A: Clone> Node<A> {
-    fn item(item: &Item<A>) -> Self {
-        let mut props = Props::new(Some(item.label.clone()), item.enabled, false, false);
-        props.toggle = item.toggle;
-        props.shortcut.clone_from(&item.shortcut);
-        Self::with(Some(item.action.clone()), props)
-    }
-}
-
 impl Props {
-    const fn new(label: Option<String>, enabled: bool, separator: bool, submenu: bool) -> Self {
+    const fn new(label: Option<String>, enabled: bool, kind: Kind) -> Self {
         Self {
             label,
             enabled,
-            separator,
-            submenu,
+            kind,
             toggle: Toggle::None,
             shortcut: None,
         }

@@ -16,8 +16,8 @@ mod tests;
 
 use std::net::IpAddr;
 
+use jobs::Jobs;
 pub use jobs::{DryRunActions, DryRunAddress, NetworkSetup};
-use jobs::{Jobs, Landed};
 use toolbox_core::features::ReadState;
 use toolbox_core::features::network::{
     Connectivity, DefaultRoute, Device, InterfaceCard, Radio, RadioAccess, RadioTarget,
@@ -173,14 +173,6 @@ impl Network {
         self.read_all(ConnectivityCheck::Again);
     }
 
-    /// A plan may have changed drivers, services or packages. Read again,
-    /// once the page was opened, without a fresh check.
-    pub fn plan_finished(&mut self) {
-        if self.opened {
-            self.read_all(ConnectivityCheck::Last);
-        }
-    }
-
     pub fn set_radio(&self, target: RadioTarget, blocked: bool) {
         if let Some(jobs) = &self.jobs {
             jobs.set_radio(target, blocked);
@@ -206,30 +198,6 @@ impl Network {
         }
 
         self.address = Address::NotAsked;
-    }
-
-    pub fn take(&mut self) {
-        let landed: Vec<Landed> = self.jobs.as_ref().map(Jobs::landed).unwrap_or_default();
-
-        for result in landed {
-            match result {
-                Landed::Status(status) => {
-                    self.status = Some(status);
-                    self.status_reading = false;
-                }
-                Landed::Connectivity(state) => self.connectivity = Some(state),
-                Landed::Hardware(lists) => self.hardware = Some(lists),
-                Landed::Interfaces(cards) => self.interfaces = cards,
-                Landed::Address(_) if self.forgotten => self.forgotten = false,
-                Landed::Address(answer) => self.address = settled(answer),
-                Landed::Radio(result) => {
-                    self.radio_failed = result.is_err();
-                    if let Some(jobs) = &self.jobs {
-                        jobs.read_status();
-                    }
-                }
-            }
-        }
     }
 
     fn read_all(&mut self, check: ConnectivityCheck) {

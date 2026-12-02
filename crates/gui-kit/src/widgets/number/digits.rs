@@ -7,6 +7,8 @@ use std::ops::Range;
 use egui::TextBuffer;
 use egui::epaint::text::CharIndex;
 
+use super::super::text::byte_range;
+
 #[derive(Clone, Debug, Default)]
 pub struct Digits(pub String);
 
@@ -28,9 +30,7 @@ impl TextBuffer for Digits {
     }
 
     fn delete_char_range(&mut self, char_range: Range<CharIndex>) {
-        let start = self.byte_index_from_char_index(char_range.start);
-        let end = self.byte_index_from_char_index(char_range.end);
-        self.0.drain(start.0..end.0);
+        self.0.drain(byte_range(self, char_range));
     }
 
     fn type_id(&self) -> TypeId {

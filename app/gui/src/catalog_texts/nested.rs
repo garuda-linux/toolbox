@@ -2,6 +2,8 @@
 //! config path, a config word or text, and the check of a duplicate. Each
 //! variant has its own id, so the window words it as its own message does.
 
+use std::borrow::Cow;
+
 use egui::Context;
 use toolbox_catalog::Check;
 use toolbox_plan::{
@@ -14,8 +16,8 @@ use crate::i18n::{self, Arg};
 use crate::probe_texts;
 
 /// A name the workspace's rules refuse, worded as the probe texts word one.
-pub(super) fn name(ctx: &Context, invalid: &InvalidName) -> String {
-    let kind = i18n::text(ctx, probe_texts::kind_id(invalid.kind())).into_owned();
+pub(super) fn name(ctx: &Context, invalid: &InvalidName) -> Cow<'static, str> {
+    let kind = i18n::text(ctx, probe_texts::kind_id(invalid.kind()));
     let reason = probe_texts::reason_words(ctx, invalid.reason());
     let value = invalid.shown_value();
     let args = [
@@ -24,11 +26,11 @@ pub(super) fn name(ctx: &Context, invalid: &InvalidName) -> String {
         ("reason", Arg::from(&reason)),
     ];
 
-    i18n::text_with(ctx, "catalog-problem-bad-name", &args).into_owned()
+    i18n::text_with(ctx, "catalog-problem-bad-name", &args)
 }
 
 /// The check another entry watches, with its kind of check in words.
-pub(super) fn duplicate_check(ctx: &Context, check: &Check) -> String {
+pub(super) fn duplicate_check(ctx: &Context, check: &Check) -> Cow<'static, str> {
     let watched = match check {
         Check::Package(package) => named(ctx, "catalog-check-package", package.as_str()),
         Check::Service(unit) => named(ctx, "catalog-check-service", unit.as_str()),
@@ -38,7 +40,7 @@ pub(super) fn duplicate_check(ctx: &Context, check: &Check) -> String {
             let text = edit.to_string();
             let args = [("edit", Arg::from(&text))];
 
-            i18n::text_with(ctx, "catalog-check-user-config", &args).into_owned()
+            i18n::text_with(ctx, "catalog-check-user-config", &args)
         }
     };
 
@@ -46,7 +48,7 @@ pub(super) fn duplicate_check(ctx: &Context, check: &Check) -> String {
 }
 
 /// A path below the home that breaks a rule of its type.
-pub(super) fn home_path(ctx: &Context, error: &InvalidHomePath) -> String {
+pub(super) fn home_path(ctx: &Context, error: &InvalidHomePath) -> Cow<'static, str> {
     match error {
         InvalidHomePath::Shape(InvalidPathShape::Empty) => {
             plain_text(ctx, "catalog-problem-home-path-empty")
@@ -69,7 +71,7 @@ pub(super) fn home_path(ctx: &Context, error: &InvalidHomePath) -> String {
 }
 
 /// A config word that breaks a rule of its type.
-pub(super) fn config_word(ctx: &Context, error: &InvalidConfigWord) -> String {
+pub(super) fn config_word(ctx: &Context, error: &InvalidConfigWord) -> Cow<'static, str> {
     match error {
         InvalidConfigWord::Empty => plain_text(ctx, "catalog-problem-config-word-empty"),
         InvalidConfigWord::TooLong { max } => {
@@ -87,7 +89,7 @@ pub(super) fn config_word(ctx: &Context, error: &InvalidConfigWord) -> String {
 }
 
 /// A config file text the helper refuses to write.
-pub(super) fn config_text(ctx: &Context, error: &InvalidConfigText) -> String {
+pub(super) fn config_text(ctx: &Context, error: &InvalidConfigText) -> Cow<'static, str> {
     match error {
         InvalidConfigText::TooLarge { max } => {
             counted_text(ctx, "catalog-problem-config-text-too-large", *max)
@@ -97,7 +99,7 @@ pub(super) fn config_text(ctx: &Context, error: &InvalidConfigText) -> String {
 }
 
 /// A root-owned config file path that breaks a rule of its type.
-pub(super) fn config_path(ctx: &Context, error: &InvalidConfigFilePath) -> String {
+pub(super) fn config_path(ctx: &Context, error: &InvalidConfigFilePath) -> Cow<'static, str> {
     match error {
         InvalidConfigFilePath::Shape(InvalidPathShape::Empty) => {
             plain_text(ctx, "catalog-problem-config-path-empty")
@@ -127,8 +129,8 @@ pub(super) fn config_path(ctx: &Context, error: &InvalidConfigFilePath) -> Strin
     }
 }
 
-fn named(ctx: &Context, id: &str, name: &str) -> String {
+fn named(ctx: &Context, id: &str, name: &str) -> Cow<'static, str> {
     let args = [("name", Arg::from(name))];
 
-    i18n::text_with(ctx, id, &args).into_owned()
+    i18n::text_with(ctx, id, &args)
 }

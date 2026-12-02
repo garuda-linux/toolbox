@@ -8,14 +8,16 @@ mod sdboot;
 #[cfg(test)]
 mod tests;
 
+use std::borrow::Cow;
+
 use egui::Ui;
 use toolbox_core::domains::BootLoader;
 use toolbox_core::features::boot::edit::Edit;
 use toolbox_core::features::boot::view::{self, Page, Probed, Readiness};
 use toolbox_core::features::boot::{Flag, kernel};
 use toolbox_gui_kit::widgets::{
-    ButtonKind, DialogWidth, Question, Tone, banner, card, empty_state, empty_state_action,
-    question, row_height, skeleton_rows, text_block_height,
+    Question, Tone, banner, card, empty_state, empty_state_action, question, row_height,
+    skeleton_rows, text_block_height,
 };
 use toolbox_gui_kit::{UiExt as _, icons};
 use toolbox_plan::PackageName;
@@ -97,7 +99,7 @@ impl PageView for BootPage {
 
         self.refusal(ui, context);
 
-        let text = |id: &str| i18n::text(&ctx, id).into_owned();
+        let text = |id: &str| i18n::text(&ctx, id);
         match view::state(context.snapshot, probed(context)) {
             Readiness::Ready => self.ready(ui, context),
             Readiness::Failed => {
@@ -218,7 +220,13 @@ fn refusal(ui: &mut Ui, context: &PageContext<'_>) -> bool {
         return risky(ui.ctx(), context, &refusal.subject);
     }
 
-    refused_page_banner(ui, context, Some(refusal), PageId::Boot, "boot-dismiss");
+    refused_page_banner(
+        ui,
+        context,
+        Some(refusal),
+        Tone::Error,
+        (PageId::Boot, "boot-dismiss"),
+    );
 
     false
 }
@@ -231,16 +239,7 @@ fn risky(ctx: &egui::Context, context: &PageContext<'_>, value: &str) -> bool {
     let close = i18n::text(ctx, "dialog-close");
     let cancel = i18n::text(ctx, "boot-risky-cancel");
     let confirm = i18n::text(ctx, "boot-risky-confirm");
-    let texts = Question {
-        title: &title,
-        close: &close,
-        body: &body,
-        cancel: &cancel,
-        confirm: &confirm,
-        kind: ButtonKind::Danger,
-        icon: None,
-        width: DialogWidth::Small,
-    };
+    let texts = Question::danger(&title, &close, &body, &cancel, &confirm);
 
     let asked = question(ctx, egui::Id::unique("toolbox_gui::boot::risky"), texts);
 
@@ -346,8 +345,8 @@ fn send(context: &PageContext<'_>, change: Edit) {
     context.commands.send(BootCommand::Edit(change));
 }
 
-fn queued(ctx: &egui::Context, queued: bool) -> Option<String> {
-    queued.then(|| i18n::text(ctx, "boot-queued").into_owned())
+fn queued(ctx: &egui::Context, queued: bool) -> Option<Cow<'static, str>> {
+    queued.then(|| i18n::text(ctx, "boot-queued"))
 }
 
 fn sdboot(context: &PageContext<'_>) -> bool {

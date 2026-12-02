@@ -8,6 +8,7 @@ use toolbox_plan::PackageName;
 /// 2025-01-10, so dates on the page read the same on every run.
 const DAY: i64 = 1_736_467_200;
 
+#[derive(Debug)]
 pub struct SampleAur;
 
 impl AurSource for SampleAur {

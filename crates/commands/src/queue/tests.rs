@@ -279,3 +279,21 @@ fn a_window_refusal_under_apply_json_is_one_error_line() {
         )
     );
 }
+
+/// Without a home the queue has no file. One line names the variables,
+/// with no hint to add `--verbose`, which would show nothing more.
+#[test]
+fn a_queue_without_a_home_is_one_error_line_naming_home() {
+    let mut out = Vec::new();
+    let settings = Settings {
+        json: Json::Lines,
+        ..Settings::default()
+    };
+
+    Failed::Homeless.say(&mut Out::new(&mut out, settings));
+
+    let said = String::from_utf8(out).unwrap();
+    assert_eq!(said.lines().count(), 1, "{said}");
+    assert!(said.contains("set HOME or XDG_STATE_HOME"), "{said}");
+    assert!(!said.contains("--verbose"), "{said}");
+}

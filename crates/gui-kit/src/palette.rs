@@ -7,6 +7,7 @@
 #[cfg(test)]
 mod tests;
 
+use egui::ecolor::HexColor;
 use egui::{Color32, Context, Id, Theme};
 
 use crate::terminal_colors::Ansi;
@@ -199,6 +200,11 @@ pub(crate) const fn letter_hues(theme: Theme) -> [Color32; 8] {
             Color32::from_rgb(0x8d, 0x54, 0x89),
         ],
     }
+}
+
+/// The `#rrggbb` form of a colour, which SVG fills take.
+pub fn rgb_hex(colour: Color32) -> String {
+    HexColor::Hex6(colour).to_string()
 }
 
 /// Keeps both themes' palettes for [`current`], as

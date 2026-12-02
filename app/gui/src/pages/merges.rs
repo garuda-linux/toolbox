@@ -10,9 +10,7 @@ use egui::{Context, Id, Label, Layout, ScrollArea, Ui, vec2};
 use toolbox_core::features::merges::{CachedComparison, Pick};
 use toolbox_gui_kit::fonts::{BODY, Weight};
 use toolbox_gui_kit::theme::show_scroll;
-use toolbox_gui_kit::widgets::{
-    DialogWidth, ModalWrapper, NavLook, Pending, Tone, banner, nav_row, rich,
-};
+use toolbox_gui_kit::widgets::{DialogWidth, ModalWrapper, NavLook, Pending, Tone, nav_row, rich};
 use toolbox_gui_kit::{UiExt as _, icons};
 use toolbox_plan::{CopyKind, MergeCopy};
 use toolbox_system::MergePair;
@@ -21,6 +19,7 @@ use crate::command::HomeCommand;
 use crate::home::Home;
 use crate::i18n;
 use crate::pages::PageContext;
+use crate::pages::rows::read_again_banner;
 
 /// Wide enough for `/etc/mkinitcpio.conf`, a longer path is cut.
 const LIST_WIDTH: f32 = 240.0;
@@ -102,8 +101,7 @@ pub fn show(dialog: &mut MergeDialog, ctx: &Context, context: &PageContext<'_>) 
             }
             None if pairs.error().is_some() => {
                 let failed = i18n::text(ctx, "home-merges-failed");
-                let again = i18n::text(ctx, "common-read-again");
-                if banner(ui, Tone::Error, &failed, &[&again]).value == Some(0) {
+                if read_again_banner(ui, Tone::Error, &failed, true) {
                     context.commands.send(HomeCommand::ReadMerges);
                 }
             }

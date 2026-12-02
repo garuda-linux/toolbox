@@ -1,11 +1,15 @@
 //! Home on the real system: the greeting with its stat tiles, the status once
 //! checked, the dry run's sample news, the merge dialog with the self-test's
 //! own copies, then a fresh check through the heading's button. A page
-//! opened before comes back as a recent chip.
+//! opened before comes back as a recent chip. The held suite opens the
+//! window while the queue is held, as `queue apply` in a terminal holds it.
 
 use egui::Key;
 
 use super::step::Step;
+
+/// Home's banner while `queue apply` in a terminal holds the queue.
+const HELD: &str = "garuda-toolbox queue apply runs in a terminal, so the queued changes are not shown yet. They come back here once it is done, together with the changes queued meanwhile.";
 
 #[must_use = "the steps do nothing until a suite runs them"]
 pub fn steps() -> Vec<Step> {
@@ -46,5 +50,23 @@ pub fn steps() -> Vec<Step> {
         Step::Shot("home-checked"),
         Step::button("About"),
         Step::wait("Copy System Details"),
+    ]
+}
+
+/// The window opens while the suite holds the queue. Apply waits and says
+/// why, and the banner goes once the suite lets go of the queue.
+#[must_use = "the steps do nothing until a suite runs them"]
+pub fn held_steps() -> Vec<Step> {
+    vec![
+        Step::WaitGone("Reading the system…"),
+        Step::wait(HELD),
+        Step::Shot("home-queue-held"),
+        Step::shortcut(Key::Enter),
+        Step::WaitContaining(
+            "Apply waits until garuda-toolbox queue apply in the terminal is done.",
+        ),
+        Step::ReleaseQueue,
+        Step::WaitGone(HELD),
+        Step::Shot("home-queue-back"),
     ]
 }

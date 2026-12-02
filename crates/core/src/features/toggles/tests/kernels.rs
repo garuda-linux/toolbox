@@ -5,7 +5,8 @@ use toolbox_catalog::ToggleCatalog;
 use toolbox_state::kernels::{LinuxPackages, LocalPackage, RunningKernel};
 use toolbox_state::packages::PackageGraph;
 
-use super::super::{Refusal, toggle};
+use super::super::{Refusal, Subject};
+use super::toggle;
 use crate::domains::{InstalledPackages, Packages};
 use crate::features::{RefusalText as _, Refused, kernels};
 use crate::test_support::{package, packages};
@@ -66,7 +67,7 @@ fn the_running_kernel_entry_cannot_be_turned_off() {
         refused,
         Err(Refused::new(
             Refusal::Kernel(kernels::Refusal::Running),
-            "linux-lts".to_owned()
+            Subject::Package(package("linux-lts"))
         ))
     );
     assert_eq!(changes.wish::<Packages>(&package("linux-lts")), None);
@@ -85,5 +86,5 @@ fn a_kernel_refusal_names_the_kernel_with_the_kernels_page_code() {
         refused.refusal.text_id(),
         Some("kernels-refusal-last-kernel")
     );
-    assert_eq!(refused.subject, "linux-lts");
+    assert_eq!(refused.subject, Subject::Package(package("linux-lts")));
 }

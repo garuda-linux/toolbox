@@ -1,5 +1,6 @@
 //! The Users and groups page's clicks that edit the queue. A refused one
-//! stays on the page until dismissed or the next click is taken.
+//! stays on the page until dismissed or the next click is taken. Also the
+//! lock flags that came in and the runs the page sent.
 
 #[cfg(test)]
 mod tests;
@@ -9,14 +10,17 @@ use toolbox_core::features::users::{
     self as core_users, add_group, keep_user, remove_group, remove_user, set_groups,
 };
 use toolbox_core::{ChangeSet, Snapshot, Toggle};
+use toolbox_services::locks::Locks;
 
 use super::Users;
 use crate::command::{AppCommand, UserEdit, UsersCommand};
-use crate::page_service::Handled;
+use crate::lane::Asked;
+use crate::page::PageId;
+use crate::page_service::{Answer, Handled, PageService, answers, dismissed};
 use crate::refused::{queue, queue_or_refuse};
 
-impl Users {
-    pub fn handle(
+impl PageService for Users {
+    fn handle(
         &mut self,
         command: &AppCommand,
         changes: &ChangeSet,
@@ -52,6 +56,53 @@ impl Users {
         }
     }
 
+    fn dismiss_refusal(&mut self, page: PageId) -> bool {
+        dismissed(page, PageId::Users, || self.set_refusal(None))
+    }
+
+    /// The answers since the last frame. New lock flags join the snapshot
+    /// the pages share.
+    fn take(&mut self, page: PageId, _snapshot: &Snapshot) -> Vec<AppCommand> {
+        if page == PageId::Users {
+            self.open();
+        }
+
+        let Some(answer) = self.reads.as_mut().and_then(Asked::take) else {
+            return Vec::new();
+        };
+
+        if let Err(problem) = &answer {
+            tracing::info!("the lock state of accounts is unknown: {problem:?}");
+        }
+
+        let before = self.flags();
+        self.locks = Locks::of_answer(answer);
+
+        answers((before != self.flags()).then_some(Answer::Recombine))
+    }
+
+    fn plan_started(&mut self) -> Vec<AppCommand> {
+        self.run = std::mem::take(&mut self.run).started();
+        Vec::new()
+    }
+
+    fn plan_refused(&mut self) -> Vec<AppCommand> {
+        self.run = std::mem::take(&mut self.run).refused();
+        Vec::new()
+    }
+
+    /// A plan ended: it may have locked an account or set a password.
+    fn plan_finished(&mut self, succeeded: bool) -> Vec<AppCommand> {
+        self.run = std::mem::take(&mut self.run).finished(succeeded);
+        if self.locks != Locks::NotAsked {
+            self.read();
+        }
+
+        Vec::new()
+    }
+}
+
+impl Users {
     fn edit(&mut self, edit: &UserEdit, changes: &ChangeSet, snapshot: &Snapshot) -> Handled {
         let subject = match edit {
             UserEdit::SetLocked { user, locked: _ }

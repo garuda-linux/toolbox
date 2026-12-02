@@ -12,6 +12,7 @@ use super::searching_firefox;
 use crate::catalogs::Catalogs;
 use crate::command::{AppCommand, Command, DiscoverCommand};
 use crate::page::PageId;
+use crate::page_service::PageService as _;
 use crate::testing::PageFixture;
 use crate::toggle_pages::TogglePages;
 

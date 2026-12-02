@@ -10,6 +10,7 @@ pub use toolbox_state::boot::CurrentLoader;
 use crate::domain::{Domain, Stage, Staged, Summary};
 use crate::{ChangeSet, Snapshot, SummaryCode};
 
+#[derive(Debug)]
 pub struct LoaderSettingsDomain;
 
 impl LoaderSettingsDomain {

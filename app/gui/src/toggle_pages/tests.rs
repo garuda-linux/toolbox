@@ -1,7 +1,7 @@
 use toolbox_core::domains::CurrentDns;
-use toolbox_core::features::toggles::Refusal;
+use toolbox_core::features::toggles::{Refusal, Subject};
 use toolbox_core::{ChangeSet, Snapshot};
-use toolbox_plan::{DnsProvider, ShellPath};
+use toolbox_plan::{DnsProvider, EntryId, ShellPath};
 
 use super::TogglePages;
 use crate::catalogs::CatalogId;
@@ -10,11 +10,15 @@ use crate::page::PageId;
 use crate::page_service::PageService as _;
 use crate::refused::Refused;
 
+fn entry(id: &str) -> Subject {
+    Subject::Entry(EntryId::new(id).unwrap())
+}
+
 #[test]
 fn each_page_keeps_its_own_refusal_until_dismissed() {
     let mut pages = TogglePages::default();
-    let unmet = Refused::new(Refusal::Unmet, "printing".to_owned());
-    let unknown = Refused::new(Refusal::Unknown, "nope".to_owned());
+    let unmet = Refused::new(Refusal::Unmet, entry("printing"));
+    let unknown = Refused::new(Refusal::Unknown, entry("nope"));
     pages.set_refusal(CatalogId::Gaming, Some(unmet));
     pages.set_refusal(CatalogId::Setup, Some(unknown.clone()));
 
@@ -33,7 +37,7 @@ fn each_page_keeps_its_own_refusal_until_dismissed() {
 #[test]
 fn the_tweaks_page_dismisses_the_settings_refusal() {
     let mut pages = TogglePages::default();
-    let unmet = Refused::new(Refusal::Unmet, "printing".to_owned());
+    let unmet = Refused::new(Refusal::Unmet, entry("printing"));
     pages.set_refusal(CatalogId::Settings, Some(unmet));
 
     let handled = pages.receive(

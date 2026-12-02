@@ -7,6 +7,7 @@ use toolbox_system::CallError;
 use super::{Home, HomeReaders};
 use crate::command::{AppCommand, HomeCommand};
 use crate::page::PageId;
+use crate::page_service::PageService as _;
 use crate::pages::home::HomeProblem;
 use crate::power::Power;
 use crate::waking::{Wake, Waking};
@@ -70,7 +71,7 @@ fn a_refused_restart_shows_until_dismissed() {
     home.restart();
     assert_eq!(home.shown(&[], false).problem, None);
 
-    home.take();
+    home.take(PageId::Home, &Snapshot::default());
     assert_eq!(
         home.shown(&[], false).problem,
         Some(&HomeProblem::Restart(CallError::Denied))

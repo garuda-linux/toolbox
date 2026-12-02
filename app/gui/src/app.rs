@@ -10,6 +10,7 @@ mod configs;
 mod console;
 mod fold;
 mod home;
+mod homeless;
 mod instance;
 mod maintenance;
 mod network;
@@ -87,6 +88,7 @@ struct State {
     zoom: Zoom,
 }
 
+#[derive(Debug)]
 pub struct App {
     state: State,
     look: Option<watch::Receiver<DesktopLook>>,
@@ -157,7 +159,7 @@ impl App {
         reason = "one line per field of the app, which groups would only hide"
     )]
     pub fn new(cc: &CreationContext<'_>, setup: Setup) -> Self {
-        install(cc, setup.arrivals.as_deref());
+        setup::install(cc, &setup);
 
         let prefs = Preferences::new(setup.preferences, setup.system_language);
         let catalogs = Arc::new(setup.catalogs);
@@ -353,6 +355,7 @@ impl eframe::App for App {
 
         shell::show(ui, view, &self.sender);
         self.ask(ui.ctx());
+        homeless::show(ui.ctx());
     }
 
     /// eframe's default is a translucent grey, which shows at the edges
@@ -382,16 +385,4 @@ fn restored(cc: &CreationContext<'_>, open: Option<PageId>) -> State {
     }
 
     state
-}
-
-/// Styles, live blur, and the window for later starts.
-fn install(cc: &CreationContext<'_>, arrivals: Option<&Arrivals>) {
-    toolbox_gui_kit::install(&cc.egui_ctx);
-    if let Some(state) = cc.wgpu_render_state.clone() {
-        toolbox_gui_kit::frost::install(&cc.egui_ctx, state);
-    }
-
-    if let Some(arrivals) = arrivals {
-        arrivals.set_context(cc.egui_ctx.clone());
-    }
 }

@@ -3,9 +3,10 @@
 //! area or the button holds the focus. Hidden, it keeps its Tab stop and
 //! its node for screen readers.
 
-use egui::{CornerRadius, Rect, Response, Role, Sense, Ui, UiBuilder, Vec2, WidgetInfo, pos2};
+use egui::{CornerRadius, Rect, Response, Sense, Ui, UiBuilder, Vec2, pos2};
 
 use super::buttons::{SMALL_BUTTON, paint_small_button};
+use super::press::describe_button;
 use crate::icons::Icon;
 use crate::theme::CONTROL_RADIUS;
 use crate::{motion, tokens};
@@ -34,7 +35,7 @@ pub fn corner_button(
     };
 
     let response = ui.interact(rect, id, sense);
-    response.widget_info(|| WidgetInfo::labeled(Role::Button, ui.is_enabled(), name));
+    describe_button(ui, &response, name);
 
     let opacity = motion::presence(ui.ctx(), id.with("shown"), shown, motion::CORNER_BUTTON);
     if opacity > 0.0 {

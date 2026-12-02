@@ -151,3 +151,6 @@ change-user-unit-mask = Benutzerdienst { $name } am Start hindern
 change-user-unit-unmask = Benutzerdienst { $name } wieder starten lassen
 change-wifi-backend = { $name } als WLAN-Backend verwenden
 changes-inhibit-why = Änderungen werden gerade angewendet
+
+changes-unsaved-title = Vorgemerkte Änderungen werden nicht gespeichert
+changes-unsaved-body = Weder HOME noch XDG_STATE_HOME nennt einen absoluten Ordner, daher hat die Toolbox keinen Ort, um die vorgemerkten Änderungen zu speichern. Beim Beenden der App gehen sie verloren. HOME auf den eigenen Home-Ordner setzen und die Toolbox erneut öffnen.

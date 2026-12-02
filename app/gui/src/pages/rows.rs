@@ -4,6 +4,8 @@ mod picture;
 #[cfg(test)]
 mod tests;
 
+use std::borrow::Cow;
+
 use egui::Ui;
 use fluent_templates::LanguageIdentifier;
 pub use picture::{Initial, package_picture, picture_height, picture_or_initial, picture_slot};
@@ -49,12 +51,9 @@ where
     T: Copy + PartialEq,
 {
     let ctx = ui.ctx().clone();
-    let names: Vec<String> = orders
-        .iter()
-        .map(|(_, id)| i18n::text(&ctx, id).into_owned())
-        .collect();
+    let names: Vec<Cow<'static, str>> = orders.iter().map(|(_, id)| i18n::text(&ctx, id)).collect();
 
-    let shown: Vec<&str> = names.iter().map(String::as_str).collect();
+    let shown: Vec<&str> = names.iter().map(AsRef::as_ref).collect();
     let current = orders.iter().position(|(each, _)| each == order);
     let label = i18n::text(&ctx, label_id);
     let sort_by = i18n::text(&ctx, "common-sort-by");
@@ -103,16 +102,16 @@ fn refused_banner(ui: &mut Ui, refused: Option<&impl Shown>, tone: Tone, dismiss
     })
 }
 
-/// The error banner of a page's refused click. Its dismiss sends
+/// The banner of a page's refused click. Its dismiss sends
 /// `DismissRefusal` for `page`, which clears the refusal.
 pub fn refused_page_banner(
     ui: &mut Ui,
     context: &PageContext<'_>,
     refused: Option<&impl Shown>,
-    page: PageId,
-    dismiss_id: &str,
+    tone: Tone,
+    (page, dismiss_id): (PageId, &str),
 ) {
-    if refused_banner(ui, refused, Tone::Error, dismiss_id) {
+    if refused_banner(ui, refused, tone, dismiss_id) {
         context.commands.send(AppCommand::DismissRefusal(page));
     }
 }

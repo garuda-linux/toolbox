@@ -17,7 +17,6 @@ const TAB_COLUMNS: usize = 4;
 
 #[derive(Debug, PartialEq, Eq)]
 pub struct Rows {
-    pub source: OutsideText,
     pub lines: Vec<Row>,
     /// The most columns a line's text takes, a tab as [`TAB_COLUMNS`].
     pub columns: u16,
@@ -43,7 +42,6 @@ impl Rows {
             .unwrap_or(1);
 
         Self {
-            source: plain.clone(),
             lines,
             columns: u16::try_from(widest).unwrap_or(u16::MAX),
             digits: u16::try_from(highest.checked_ilog10().unwrap_or(0) + 1).unwrap_or(u16::MAX),
@@ -51,18 +49,18 @@ impl Rows {
     }
 }
 
-/// The rows of `plain`, split again only when the text differs from the
-/// last frame's.
-pub fn cached(ctx: &Context, plain: &OutsideText) -> Arc<Rows> {
+/// The rows of `plain`, split again only for a new `comparison`, so a
+/// frame compares a number and not the whole diff.
+pub fn cached(ctx: &Context, comparison: u64, plain: &OutsideText) -> Arc<Rows> {
     let id = Id::unique("toolbox_gui::configs::review::rows");
-    let kept = ctx.data(|data| data.get_temp::<Arc<Rows>>(id));
+    let kept = ctx.data(|data| data.get_temp::<(u64, Arc<Rows>)>(id));
 
-    if let Some(rows) = kept.filter(|rows| rows.source == *plain) {
+    if let Some((_, rows)) = kept.filter(|(split, _)| *split == comparison) {
         return rows;
     }
 
     let rows = Arc::new(Rows::parse(plain));
-    ctx.data_mut(|data| data.insert_temp(id, Arc::clone(&rows)));
+    ctx.data_mut(|data| data.insert_temp(id, (comparison, Arc::clone(&rows))));
     rows
 }
 

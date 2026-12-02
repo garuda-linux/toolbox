@@ -22,6 +22,7 @@ static HBLOCK: LazyLock<PackageName> =
 ///
 /// Switching off is teardown: it needs the timer and the program of a
 /// package the same apply may remove.
+#[derive(Debug)]
 pub struct Hblock;
 
 impl crate::domain::Sealed for Hblock {}

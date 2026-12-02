@@ -1,6 +1,8 @@
 //! The stat tiles under the greeting. Each shows one figure with its mark,
 //! green while it is fine, and opens the Maintenance tab that acts on it.
 
+use std::borrow::Cow;
+
 use egui::accesskit::Role;
 use egui::{Align, CursorIcon, Frame, Layout, Response, Sense, Ui, UiBuilder, WidgetInfo};
 use toolbox_gui_kit::fonts::{SECTION, SMALL, Weight};
@@ -134,8 +136,8 @@ fn stat_tile(ui: &mut Ui, tile: &Tile, width: f32) -> Response {
     response
 }
 
-fn figure(ctx: &egui::Context, tile: &Tile) -> String {
-    let text = match tile.figure {
+fn figure(ctx: &egui::Context, tile: &Tile) -> Cow<'static, str> {
+    match tile.figure {
         Figure::Unknown => i18n::text(ctx, "home-stat-unknown"),
         Figure::Updates(0) => i18n::text(ctx, "home-stat-updates-none"),
         Figure::Updates(count) => i18n::text_with(
@@ -159,7 +161,5 @@ fn figure(ctx: &egui::Context, tile: &Tile) -> String {
             "home-stat-last-update-days",
             &[("days", Arg::from(days))],
         ),
-    };
-
-    text.into_owned()
+    }
 }

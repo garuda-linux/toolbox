@@ -27,12 +27,12 @@ pub(super) fn shell_choice(
     default: ShellDefault,
 ) {
     let ctx = ui.ctx().clone();
-    let text = |id: &str| i18n::text(&ctx, id).into_owned();
+    let text = |id: &str| i18n::text(&ctx, id);
     let shells = view::shells(context.snapshot);
     let default_name = text("users-shell-default");
     let shown = ShellPath::names(shells);
     let skip = usize::from(default == ShellDefault::Offered);
-    let names: Vec<&str> = std::iter::once(default_name.as_str())
+    let names: Vec<&str> = std::iter::once(&*default_name)
         .chain(shown.iter().map(String::as_str))
         .skip(1 - skip)
         .collect();

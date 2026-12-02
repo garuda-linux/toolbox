@@ -33,6 +33,9 @@ without cargo.
 - `SYSTEMD_SUITES` (`services-systemd`) need systemd on a system bus,
   which the `arch-selftest` container lacks. `all` leaves them out,
   `scripts/garuda-selftest.sh` runs each by name.
+- `HELD_SUITES` (`queue-held`) start while the suite holds the queue's
+  lock, as `queue apply` in a terminal does, until `Step::ReleaseQueue`.
+  `all` leaves them out, run each by name.
 - `scripts/coverage.sh` runs the suites of `COVERAGE_SELFTESTS` (default
   `all`) instrumented.
 - Real root actions are tested by `scripts/arch-it.sh` (see

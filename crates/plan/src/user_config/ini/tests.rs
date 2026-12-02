@@ -1,4 +1,4 @@
-use super::{set, value};
+use super::{entries, set, value};
 
 /// `~/.config/kwinrc` after `kwriteconfig6` set one key in the Lima image.
 const WRITTEN: &str = crate::testing::user_config::KWINRC;
@@ -103,4 +103,19 @@ fn keeps_crlf_line_endings_of_replaced_lines() {
 fn setting_the_current_value_changes_nothing() {
     assert_eq!(set(USED, "Windows", KEY, "true"), USED);
     assert_eq!(set(WRITTEN, "Windows", KEY, "true"), WRITTEN);
+}
+
+#[test]
+fn entries_keep_nested_groups_whole_and_skip_comments() {
+    const NESTED: &str = "Tiling][78ff4381-35e1-4543-8b70-416abd30cb76][";
+
+    // Edit: a commented entry in `[Windows]`.
+    let text = USED.replace("[Windows]\n", "[Windows]\n#Placement=Smart\n");
+
+    let all: Vec<_> = entries(&text).collect();
+
+    assert!(all.contains(&(NESTED, "padding", "4")));
+    assert!(all.contains(&("Windows", KEY, "true")));
+    assert!(!all.iter().any(|&(_, key, _)| key.contains("Placement")));
+    assert!(!all.iter().any(|&(group, ..)| group.is_empty()));
 }

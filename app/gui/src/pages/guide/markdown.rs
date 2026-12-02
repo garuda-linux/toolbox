@@ -113,13 +113,7 @@ fn title(ui: &mut Ui, heading: &Heading, reader: &mut Reader<'_>) {
 fn items(ui: &mut Ui, list: &List, reader: &mut Reader<'_>) {
     let tokens = ui.tokens();
     for (at, item) in list.items.iter().enumerate() {
-        let marker = list.start.map_or_else(
-            || "•".to_owned(),
-            |first| {
-                let number = u64::try_from(at).map_or(first, |at| first.saturating_add(at));
-                format!("{number}.")
-            },
-        );
+        let marker = list.marker(at);
 
         ui.push_id(at, |ui| {
             ui.with_layout(Layout::left_to_right(Align::Min), |ui| {

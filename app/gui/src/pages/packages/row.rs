@@ -246,7 +246,9 @@ fn chevron(ui: &mut Ui) {
     let ink = tokens::current(ui.ctx()).secondary;
     let (at, _) = ui.allocate_exact_size(Vec2::splat(CHEVRON), Sense::hover());
     let theme = icons::theme_in_use(ui.ctx());
-    icons::GO_NEXT.image(theme.as_deref(), ink).paint_at(ui, at);
+    icons::GO_NEXT
+        .image(ui.ctx(), theme.as_deref(), ink)
+        .paint_at(ui, at);
 }
 
 /// The row's and the detail header's button. Its name carries the

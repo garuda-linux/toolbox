@@ -7,7 +7,7 @@ use toolbox_core::features::bootrepair::{Refusal, Target, Wish, plan_regenerate,
 
 use super::App;
 use crate::command::BootRepairCommand;
-use crate::page_service::Owner;
+use crate::page_service::{Owner, PageService as _};
 
 impl App {
     pub(super) fn run_boot_repair(&mut self, command: BootRepairCommand) {

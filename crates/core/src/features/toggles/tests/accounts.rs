@@ -3,10 +3,10 @@
 
 use toolbox_catalog::ToggleCatalog;
 
-use super::super::{Refusal, toggle};
-use super::snapshot;
+use super::super::{Refusal, Subject};
+use super::{snapshot, toggle};
 use crate::features::{RefusalText as _, users};
-use crate::test_support::membership;
+use crate::test_support::{entry_id, group_name, membership, user_name};
 use crate::{ChangeSet, Toggle};
 
 const OWN_GROUP: &str = r#"
@@ -51,7 +51,11 @@ fn a_group_toggle_never_leaves_the_primary_group() {
         Refusal::Account(users::Refusal::PrimaryGroup)
     );
     assert_eq!(refused.refusal.code(), "primary-group");
-    assert_eq!(refused.subject, "ada", "the text names the group");
+    assert_eq!(
+        refused.subject,
+        Subject::Group(group_name("ada")),
+        "the text names the group"
+    );
     assert!(changes.is_empty(), "{changes:?}");
 }
 
@@ -61,8 +65,8 @@ fn an_account_refusal_names_the_user_unless_it_is_about_the_group() {
     let last_admin = Refusal::of_membership(users::Refusal::LastAdmin, &membership);
     let primary = Refusal::of_membership(users::Refusal::PrimaryGroup, &membership);
 
-    assert_eq!(last_admin.subject, "grace");
-    assert_eq!(primary.subject, "lp");
+    assert_eq!(last_admin.subject, Subject::User(user_name("grace")));
+    assert_eq!(primary.subject, Subject::Group(group_name("lp")));
 }
 
 #[test]
@@ -83,5 +87,7 @@ fn unknown_and_waiting_entries_say_so() {
 
     assert_eq!(unknown.refusal.code(), "unknown");
     assert_eq!(waiting.refusal.code(), "unmet");
+    assert_eq!(unknown.subject.as_str(), "nope");
+    assert_eq!(waiting.subject, Subject::Entry(entry_id("printing")));
     assert!(changes.is_empty(), "{changes:?}");
 }

@@ -17,7 +17,7 @@ pub fn steps() -> Vec<Step> {
         Step::Shot("settings-light"),
         Step::click("As the desktop"),
         Step::Click {
-            role: Some(Role::TextInput),
+            role: Some(Role::SpinButton),
             label: "Minutes between checks",
         },
         Step::shortcut(Key::A),

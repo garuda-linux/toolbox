@@ -127,7 +127,7 @@ impl ConfigsPage {
             ui.label(mono_small(ui, detail, ui.tokens().text));
         }
 
-        let word = |id: &str| i18n::text(&ctx, id).into_owned();
+        let word = |id: &str| i18n::text(&ctx, id);
         ui.horizontal(|ui| match phase {
             Phase::Starting(Stage::Editor) | Phase::Running(Stage::Editor) => {
                 if pill_button(ui, &word("configs-show-console"), ButtonKind::Soft).clicked() {
@@ -160,7 +160,13 @@ impl ConfigsPage {
 
 fn refusal(ui: &mut Ui, context: &PageContext<'_>) {
     let refused = context.service::<Configs>().refusal();
-    refused_page_banner(ui, context, refused, PageId::Configs, "configs-dismiss");
+    refused_page_banner(
+        ui,
+        context,
+        refused,
+        Tone::Error,
+        (PageId::Configs, "configs-dismiss"),
+    );
 }
 
 /// A dialog's `body` above its `buttons`, together as tall as they need

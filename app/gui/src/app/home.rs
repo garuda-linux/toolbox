@@ -6,9 +6,11 @@ use std::path::Path;
 use toolbox_core::features::live::{INSTALLER, INSTALLER_ARGS};
 use toolbox_core::features::maintenance::RunNow;
 use toolbox_core::features::recent::remember;
+use toolbox_gui_kit::toasts::ToastKind;
 
 use super::App;
 use crate::command::HomeCommand;
+use crate::i18n;
 use crate::page::PageId;
 use crate::pages::home::HomeProblem;
 
@@ -62,5 +64,32 @@ impl App {
         if page != PageId::Home && self.state.recent.first() != Some(&page) {
             remember(&mut self.state.recent, page);
         }
+    }
+
+    /// Takes the queue back once the `queue apply` that held it at start
+    /// ended. Read before the system was known, it meets the snapshot the
+    /// window has as a restore at start meets the first one.
+    pub(super) fn take_freed_queue(&mut self) {
+        let Some(problems) = self.queue.freed() else {
+            return;
+        };
+
+        self.services.home.queue_freed(problems.len());
+        if self.reading.get().is_some() {
+            self.queue.meet(&self.seen);
+        }
+    }
+
+    /// Apply while `queue apply` runs in a terminal would run the queue a
+    /// second time, so it says why it waits. Checked by the click and by
+    /// the apply that waited for build orders.
+    pub(super) fn refuse_held(&mut self, ctx: &egui::Context) -> bool {
+        let held = self.queue.applied_elsewhere();
+        if held {
+            let refused = i18n::text(ctx, "changes-wait-command");
+            self.toasts.add(ToastKind::Error, refused);
+        }
+
+        held
     }
 }

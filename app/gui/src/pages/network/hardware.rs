@@ -1,6 +1,8 @@
 //! The Hardware tab: the network devices as lspci and lsusb list them,
 //! each line to copy for a forum post.
 
+use std::borrow::Cow;
+
 use egui::{Frame, Label, Margin, Ui};
 use toolbox_core::Toggle;
 use toolbox_core::features::network::{
@@ -24,10 +26,10 @@ const COPY_WIDTH: f32 = 150.0;
 
 pub fn show(ui: &mut Ui, context: &PageContext<'_>) {
     let ctx = ui.ctx().clone();
-    let text = |id: &str| i18n::text(&ctx, id).into_owned();
+    let text = |id: &str| i18n::text(&ctx, id);
     let hardware = context.service::<Network>().hardware();
     let devices = hardware.map(devices).unwrap_or_default();
-    let reasons: Vec<String> = hardware
+    let reasons: Vec<Cow<'static, str>> = hardware
         .map(notes)
         .unwrap_or_default()
         .into_iter()
@@ -64,8 +66,8 @@ pub fn show(ui: &mut Ui, context: &PageContext<'_>) {
     for (index, note) in reasons.iter().enumerate() {
         // The PCI note comes first, the only one a package helps.
         let offered = action.filter(|_| index == 0);
-        let words: Vec<String> = offered.iter().map(|(id, _)| text(id)).collect();
-        let actions: Vec<&str> = words.iter().map(String::as_str).collect();
+        let words: Vec<Cow<'static, str>> = offered.iter().map(|(id, _)| text(id)).collect();
+        let actions: Vec<&str> = words.iter().map(AsRef::as_ref).collect();
         if banner(ui, Tone::Warning, note, &actions).value == Some(0)
             && let Some((_, wish)) = offered
         {
@@ -88,7 +90,7 @@ pub fn show(ui: &mut Ui, context: &PageContext<'_>) {
 /// edge as each line's button does.
 fn intro(ui: &mut Ui, context: &PageContext<'_>, devices: &[&Device]) {
     let ctx = ui.ctx().clone();
-    let text = |id: &str| i18n::text(&ctx, id).into_owned();
+    let text = |id: &str| i18n::text(&ctx, id);
     let all = text("network-hardware-copy-all");
 
     let padding = ui.tokens().sizes.card_padding;

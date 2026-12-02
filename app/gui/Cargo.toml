@@ -38,7 +38,7 @@ toolbox-cli.workspace = true
 toolbox-commands.workspace = true
 toolbox-config.workspace = true
 toolbox-core.workspace = true
-toolbox-exec.workspace = true
+toolbox-fs.workspace = true
 toolbox-gui-kit.workspace = true
 toolbox-guide.workspace = true
 toolbox-https.workspace = true
@@ -67,6 +67,7 @@ notify.workspace = true
 parking_lot.workspace = true
 rustix = { workspace = true, features = ["fs", "process"] }
 serde.workspace = true
+strum.workspace = true
 tokio = { workspace = true, features = ["rt-multi-thread", "macros", "sync", "time", "process", "io-util"] }
 zbus.workspace = true
 kittest = { workspace = true, optional = true }
@@ -90,7 +91,6 @@ toolbox-exec = { workspace = true, features = ["testing"] }
 egui_kittest.workspace = true
 image.workspace = true
 dify.workspace = true
-strum.workspace = true
 
 [lints]
 workspace = true

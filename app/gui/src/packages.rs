@@ -71,8 +71,6 @@ pub struct Packages {
     aur: Read<Arc<AurCatalog>>,
     /// The copy's names for the queue's guard, once read.
     aur_names: Option<AurNames>,
-    /// A copy landed since the app last asked.
-    aur_landed: bool,
     /// A new allocation with every answer, so a page tells new details from
     /// the ones its rows were built from without comparing them.
     details: Option<Arc<Details>>,
@@ -138,11 +136,6 @@ impl Packages {
         self.aur_names.as_ref()
     }
 
-    /// Whether a copy landed since the last call, so the queue meets it.
-    pub const fn aur_landed(&mut self) -> bool {
-        std::mem::replace(&mut self.aur_landed, false)
-    }
-
     /// The AUR chip shows: its first look reads the copy, which downloads
     /// the dump when the last attempt is a day old.
     pub fn open_aur(&mut self) {
@@ -173,14 +166,6 @@ impl Packages {
         }
     }
 
-    /// A plan may have installed or removed packages, but changed nothing
-    /// of the AUR. Reads again once the page was opened.
-    pub fn plan_finished(&mut self) {
-        if self.opened {
-            self.read_local();
-        }
-    }
-
     fn read_local(&mut self) {
         self.read_index();
         if let Some(package) = self.details.as_ref().map(|shown| shown.package.clone()) {
@@ -203,37 +188,6 @@ impl Packages {
             history: Read::Loading,
         }));
         self.read_details(package);
-    }
-
-    /// An answer for a package the view left is dropped.
-    pub fn take(&mut self) {
-        let landed = self.jobs.as_ref().map(|jobs| jobs.lane.landed());
-
-        for result in landed.into_iter().flatten() {
-            match result {
-                Landed::Index(index) => {
-                    self.index = index;
-                    self.reads.index = false;
-                }
-                Landed::Aur(aur, names) => {
-                    self.aur = aur;
-                    if names.is_some() {
-                        self.aur_names = names;
-                        self.aur_landed = true;
-                    }
-                }
-                Landed::Info(package, info) => {
-                    self.reads.info = false;
-                    self.change_shown(&package, |shown| shown.info = *info);
-                }
-                Landed::History(package, lines) => {
-                    self.reads.history = false;
-                    self.change_shown(&package, |shown| shown.history = lines);
-                }
-                Landed::Orders(landing) => self.landing = Some(landing),
-                Landed::Upgrade(plan) => self.upgrade = UpgradeRead::Planned(plan),
-            }
-        }
     }
 
     fn change_shown(&mut self, package: &PackageName, change: impl FnOnce(&mut Details)) {
@@ -342,7 +296,6 @@ impl Packages {
             aur_asked: true,
             aur: Read::Loading,
             aur_names: None,
-            aur_landed: false,
             details: details.map(Arc::new),
             refusal: None,
             jobs: None,

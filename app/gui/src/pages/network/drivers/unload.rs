@@ -3,7 +3,7 @@
 //! a module runs is not read, so every unload asks.
 
 use egui::{Context, Id};
-use toolbox_gui_kit::widgets::{self, ButtonKind, DialogWidth, Pending, Question};
+use toolbox_gui_kit::widgets::{self, Pending, Question};
 use toolbox_plan::KernelModule;
 
 use crate::command::NetworkCommand;
@@ -47,16 +47,7 @@ pub fn question(ctx: &Context, context: &PageContext<'_>) {
     let cancel = i18n::text(ctx, "network-driver-unload-keep");
 
     let confirm = i18n::text(ctx, "network-driver-unload");
-    let texts = Question {
-        title: &title,
-        close: &close,
-        body: &body,
-        cancel: &cancel,
-        confirm: &confirm,
-        kind: ButtonKind::Danger,
-        icon: None,
-        width: DialogWidth::Small,
-    };
+    let texts = Question::danger(&title, &close, &body, &cancel, &confirm);
 
     let asked = widgets::question(ctx, asking().dialog(), texts);
     if asked.confirmed {

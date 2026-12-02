@@ -5,6 +5,7 @@ mod apps;
 mod packages;
 mod shell;
 
+use std::borrow::Cow;
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -100,19 +101,27 @@ impl Asked {
         }
     }
 
-    fn same(&self, other: &Self) -> bool {
-        self.query == other.query
-            && self.expanded == other.expanded
-            && self.revision == other.revision
-            && self.language == other.language
-            && Arc::ptr_eq(&self.snapshot, &other.snapshot)
-            && self.boot_repair == other.boot_repair
-            && packages::same(&self.packages, &other.packages)
+    /// Compares with what the frame has, so an open palette copies no text
+    /// or list for a frame that changed nothing.
+    fn unchanged(
+        &self,
+        ctx: &Context,
+        context: &PageContext<'_>,
+        query: &str,
+        expanded: &[Section],
+    ) -> bool {
+        self.query == query
+            && self.expanded == expanded
+            && self.revision == context.revision
+            && Arc::ptr_eq(&self.snapshot, context.snapshot)
+            && self.boot_repair == listed(ctx, PageId::BootRepair)
+            && packages::unchanged(&self.packages, context)
+            && self.language == i18n::language(ctx)
     }
 }
 
 impl Section {
-    pub fn label(self, ctx: &Context) -> String {
+    pub fn label(self, ctx: &Context) -> Cow<'static, str> {
         let id = match self {
             Self::Pages => "palette-group-pages",
             Self::Commands => "palette-group-commands",
@@ -122,7 +131,7 @@ impl Section {
             Self::Aur => "palette-group-aur",
         };
 
-        i18n::text(ctx, id).into_owned()
+        i18n::text(ctx, id)
     }
 }
 
@@ -169,11 +178,15 @@ impl Part {
                     ("page", Arg::from(shown.as_ref())),
                 ];
 
-                let text = i18n::text_with(ctx, "palette-show-all", &args).into_owned();
+                let text = i18n::text_with(ctx, "palette-show-all", &args);
 
                 (
                     CAP,
-                    Some((text, shell::page_look(page), Pick::Run(command))),
+                    Some((
+                        text.into_owned(),
+                        shell::page_look(page),
+                        Pick::Run(command),
+                    )),
                 )
             }
         };
@@ -202,15 +215,14 @@ pub fn cached(
     query: &str,
     expanded: &[Section],
 ) -> Rc<[Row]> {
-    let asked = Asked::of(ctx, context, query, expanded);
     if let Some((before, rows)) = found.as_ref()
-        && before.same(&asked)
+        && before.unchanged(ctx, context, query, expanded)
     {
         return Rc::clone(rows);
     }
 
     let rows: Rc<[Row]> = matches(ctx, context, query, expanded).into();
-    *found = Some((asked, Rc::clone(&rows)));
+    *found = Some((Asked::of(ctx, context, query, expanded), Rc::clone(&rows)));
     rows
 }
 

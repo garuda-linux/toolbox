@@ -2,26 +2,46 @@
 //! `currentColor` parts take the colour of the place the icon is drawn in,
 //! as KDE recolours them.
 
-use egui::{Color32, Image};
+use std::borrow::Cow;
+
+use egui::load::{Bytes, BytesPoll};
+use egui::{Color32, Context, Image};
+
+use crate::palette::rgb_hex as hex;
 
 /// The class whose colour is the text ink.
 const TEXT_CLASS: &str = "ColorScheme-Text";
 
 /// A colour icon drawn with `ink` in its text parts. The URI carries the
-/// ink, so each colour gets its own texture.
-pub(super) fn inked_image(stem: &str, svg: &[u8], ink: Color32) -> Image<'static> {
-    inked(&String::from_utf8_lossy(svg), ink).map_or_else(
-        || Image::from_bytes(format!("{stem}.svg"), svg.to_vec()),
-        |text| {
-            let uri = format!("{stem}-{:02x}{:02x}{:02x}.svg", ink.r(), ink.g(), ink.b());
-            Image::from_bytes(uri, text.into_bytes())
-        },
-    )
-}
+/// ink, so each colour gets its own texture. The file is rewritten only
+/// until egui holds the inked bytes, not in every frame.
+pub(super) fn inked_image(
+    ctx: &Context,
+    uri: impl Into<Cow<'static, str>>,
+    svg: impl Into<Bytes>,
+    ink: Color32,
+) -> Image<'static> {
+    let uri = uri.into();
+    let stem = uri.strip_suffix(".svg").unwrap_or(&uri);
+    let inked_uri = format!("{stem}-{}.svg", hex(ink).trim_start_matches('#'));
+    let held = ctx.try_load_bytes(&inked_uri);
+    if matches!(
+        held,
+        Ok(BytesPoll::Ready {
+            size: _,
+            bytes: _,
+            mime: _
+        })
+    ) {
+        return Image::new(inked_uri);
+    }
 
-/// The `#rrggbb` form of a colour, for SVG colours.
-fn hex(colour: Color32) -> String {
-    format!("#{:02x}{:02x}{:02x}", colour.r(), colour.g(), colour.b())
+    let svg = svg.into();
+    let rewritten = inked(&String::from_utf8_lossy(&svg), ink);
+    rewritten.map_or_else(
+        || Image::from_bytes(uri, svg),
+        |text| Image::from_bytes(inked_uri, text.into_bytes()),
+    )
 }
 
 /// The file's SVG with its text parts set to `ink`: the `ColorScheme-Text`

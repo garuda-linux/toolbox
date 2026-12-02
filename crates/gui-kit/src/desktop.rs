@@ -4,7 +4,6 @@
 
 pub mod family;
 pub mod gtk;
-mod ini;
 pub mod kde;
 pub mod look;
 #[cfg(test)]

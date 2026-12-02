@@ -5,7 +5,7 @@ use std::collections::BTreeSet;
 use serde_json::Value;
 use toolbox_plan::procedure::Invocation;
 use toolbox_plan::{
-    GroupName, HomeDirectory, LocaleEntry, LocaleName, PackageName, Plan, PlannedAction,
+    EntryId, GroupName, HomeDirectory, LocaleEntry, LocaleName, PackageName, Plan, PlannedAction,
     PlymouthTheme, ShellPath, StepId, UnitName, UserName,
 };
 
@@ -20,6 +20,10 @@ pub const NOBODY_ID: u32 = 0xFFFE;
 
 pub fn user_name(name: &str) -> UserName {
     UserName::new(name).unwrap()
+}
+
+pub fn entry_id(id: &str) -> EntryId {
+    EntryId::new(id).unwrap()
 }
 
 pub fn group_name(name: &str) -> GroupName {

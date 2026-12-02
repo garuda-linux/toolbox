@@ -26,6 +26,7 @@ pub enum KernelSetting {
 
 /// What systemd-boot builds into its UKIs. One domain for the command
 /// line and the Plymouth theme, so both share one rebuild at the end.
+#[derive(Debug)]
 pub struct SdBootKernelDomain;
 
 impl KernelSetting {

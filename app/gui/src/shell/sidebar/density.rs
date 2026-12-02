@@ -1,6 +1,6 @@
 use egui::Ui;
 use toolbox_gui_kit::tokens::Sizes;
-use toolbox_gui_kit::widgets::{NavLook, group_label_height, nav_divider_height};
+use toolbox_gui_kit::widgets::{NavDensity, NavLook, group_label_height, nav_divider_height};
 use toolbox_plan::VariantArray as _;
 
 use crate::page::{Group, PageId};
@@ -20,7 +20,7 @@ pub(super) struct Density {
     pub(super) divider: f32,
     /// Above and below the search entry.
     pub(super) top_gap: f32,
-    pub(super) compact: bool,
+    pub(super) nav: NavDensity,
     /// Above a packed group heading: the room the packed list leaves,
     /// shared out, so the heading does not cling to the entry above it.
     pub(super) label_room: f32,
@@ -38,7 +38,7 @@ impl Density {
             group_gap: sizes.nav_group_gap,
             divider: divider_room(sizes, sizes.nav_group_gap, PITCH_GAP),
             top_gap: sizes.control_gap,
-            compact: false,
+            nav: NavDensity::Normal,
             label_room: 0.0,
             label_below: 0.0,
             expanded,
@@ -52,7 +52,7 @@ impl Density {
             group_gap: sizes.nav_group_gap_compact,
             divider: divider_room(sizes, sizes.nav_group_gap_compact, sizes.nav_gap_compact),
             top_gap: sizes.nav_group_gap_compact,
-            compact: true,
+            nav: NavDensity::Compact,
             label_room: 0.0,
             label_below: 0.0,
             expanded,
@@ -87,7 +87,7 @@ impl Density {
     }
 
     fn needed(self, ui: &Ui) -> f32 {
-        let label = group_label_height(ui, self.compact);
+        let label = group_label_height(ui, self.nav);
         let search = self.top_gap.mul_add(2.0, self.row) + ui.spacing().item_spacing.y;
         search
             + self.pages_height(ui.ctx(), label, false)

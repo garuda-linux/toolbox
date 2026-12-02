@@ -168,3 +168,9 @@ change-user-unit-mask = Keep the user service { $name } from starting
 change-user-unit-unmask = Let the user service { $name } start again
 change-wifi-backend = Run Wi-Fi through { $name }
 changes-inhibit-why = Changes are being applied
+
+# The dialog at start when the environment names no home folder, so the
+# queued changes have no file. HOME and XDG_STATE_HOME are environment
+# variables and stay as they are.
+changes-unsaved-title = Queued changes are not saved
+changes-unsaved-body = Neither HOME nor XDG_STATE_HOME names an absolute folder, so the Toolbox has no place to save the queued changes. They are lost when the app closes. Set HOME to the home folder and open the Toolbox again.

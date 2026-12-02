@@ -8,7 +8,6 @@ mod tests;
 
 use std::collections::BTreeMap;
 use std::fs::File;
-use std::io::Read as _;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -123,18 +122,15 @@ pub fn theme_icons(theme: &str, lookup: &impl IconLookup) -> ThemeIcons {
 
 /// `None` for a file over [`MAX_SVG_BYTES`], read no further than that.
 fn read_capped(path: &Path) -> Option<Vec<u8>> {
-    let mut content = Vec::new();
-    let limit = u64::try_from(MAX_SVG_BYTES).unwrap_or(u64::MAX);
-    File::open(path)
-        .and_then(|file| file.take(limit.saturating_add(1)).read_to_end(&mut content))
+    let content = File::open(path)
+        .and_then(|file| toolbox_fs::read_capped::<Vec<u8>>(file, MAX_SVG_BYTES))
         .ok()?;
 
-    if content.len() > MAX_SVG_BYTES {
+    if content.is_none() {
         tracing::info!("the theme's {} is too large to draw", path.display());
-        return None;
     }
 
-    Some(content)
+    content
 }
 
 /// Where `theme` (or the themes it inherits, hicolor last) has a picture

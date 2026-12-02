@@ -7,7 +7,7 @@ use crate::catalogs::CatalogId;
 #[test]
 fn a_picked_section_without_a_match_offers_all_matches() {
     let mut harness = page(CatalogId::Components, "pipewire");
-    harness.state_mut().page.0.section = Some("printing".to_owned());
+    harness.state_mut().page.0.section = Some(toolbox_catalog::SectionId::new("printing").unwrap());
     harness.run();
 
     assert!(

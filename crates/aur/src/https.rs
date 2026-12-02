@@ -24,6 +24,7 @@ const HOST: &str = "aur.archlinux.org";
 const MAX_VALIDATOR_BYTES: usize = 256;
 
 /// Blocks while a request runs, so call it off the GUI thread.
+#[derive(Debug)]
 pub struct AurTransport {
     https: toolbox_https::Https,
 }

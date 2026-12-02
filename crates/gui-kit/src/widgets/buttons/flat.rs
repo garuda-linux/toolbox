@@ -1,11 +1,11 @@
 //! Flat icon buttons: the frameless glyph buttons of a header, a row and a
 //! field, drawn as Darkly's tool buttons.
 
-use egui::{Color32, CornerRadius, Rect, Response, Role, Sense, Spinner, Ui, WidgetInfo, vec2};
+use egui::{Color32, CornerRadius, Rect, Response, Sense, Spinner, Ui, vec2};
 
 use super::super::Choice;
 use super::super::focus::focus_from_keyboard;
-use super::super::press::Pointer;
+use super::super::press::{Pointer, describe_button};
 use super::SMALL_GLYPH;
 use super::look::tool_fill;
 use crate::icons::Icon;
@@ -18,6 +18,13 @@ use crate::ui_ext::icon_image;
 const ICON_PADDING: f32 = 6.0;
 /// A flat button's face sits this far inside its widget (darklyhelper.cpp:896).
 const FLAT_INSET: f32 = 1.0;
+
+/// What a flat button shows: its glyph, or a spinner while its work runs.
+#[derive(Clone, Copy)]
+enum Face {
+    Icon(Icon),
+    Spinner,
+}
 
 /// How far an [`icon_button`]'s glyph sits inside its rect, for a row that
 /// places it by what it paints.
@@ -33,33 +40,32 @@ pub const fn icon_button_width() -> f32 {
 /// `name` names it and shows on hover.
 pub fn icon_button(ui: &mut Ui, icon: Icon, name: &str) -> Response {
     let idle = tokens::current(ui.ctx()).secondary;
-    glyph_button(ui, icon, name, idle, false).on_hover_text(name)
+    glyph_button(ui, Face::Icon(icon), name, idle).on_hover_text(name)
 }
 
 pub fn sidebar_button(ui: &mut Ui, icon: Icon, name: &str) -> Response {
     let idle = tokens::current(ui.ctx()).sidebar_text;
-    glyph_button(ui, icon, name, idle, false).on_hover_text(name)
+    glyph_button(ui, Face::Icon(icon), name, idle).on_hover_text(name)
 }
 
-fn glyph_button(ui: &mut Ui, icon: Icon, name: &str, idle: Color32, spinning: bool) -> Response {
+fn glyph_button(ui: &mut Ui, face: Face, name: &str, idle: Color32) -> Response {
     let glyph = vec2(SMALL_GLYPH, SMALL_GLYPH);
     let size = glyph + vec2(ICON_PADDING, ICON_PADDING) * 2.0;
     let (rect, response) = ui.allocate_exact_size(size, Sense::click());
-    response.widget_info(|| WidgetInfo::labeled(Role::Button, ui.is_enabled(), name));
+    describe_button(ui, &response, name);
 
     if ui.is_rect_visible(rect) {
         let tint = paint_face(ui, rect, &response, idle);
 
         let glyph_rect = Rect::from_center_size(rect.center(), glyph);
-        if spinning {
-            Spinner::new()
+        match face {
+            Face::Icon(icon) => icon_image(ui, icon, tint)
+                .fit_to_exact_size(glyph)
+                .paint_at(ui, glyph_rect),
+            Face::Spinner => Spinner::new()
                 .size(glyph.x)
                 .color(tint)
-                .paint_at(ui, glyph_rect);
-        } else {
-            icon_image(ui, icon, tint)
-                .fit_to_exact_size(glyph)
-                .paint_at(ui, glyph_rect);
+                .paint_at(ui, glyph_rect),
         }
     }
 
@@ -109,8 +115,13 @@ pub fn refresh_button_busy(ui: &mut Ui, name: &str, busy: Option<&str>) -> Choic
     let spinning = busy.is_some();
     let name = busy.unwrap_or(name);
     let idle = tokens::current(ui.ctx()).secondary;
-    let button =
-        glyph_button(ui, crate::icons::VIEW_REFRESH, name, idle, spinning).on_hover_text(name);
+    let face = if spinning {
+        Face::Spinner
+    } else {
+        Face::Icon(crate::icons::VIEW_REFRESH)
+    };
+
+    let button = glyph_button(ui, face, name, idle).on_hover_text(name);
 
     let clicked = button.clicked() && !spinning;
     let ctx = ui.ctx().clone();

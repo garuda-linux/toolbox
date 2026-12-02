@@ -3,7 +3,7 @@
 
 use egui::{Context, Id};
 use toolbox_gui_kit::icons::{self, Icon};
-use toolbox_gui_kit::widgets::{ButtonKind, DialogWidth, Question, question};
+use toolbox_gui_kit::widgets::{Question, question};
 use toolbox_plan::{UnitName, UnitOperation, UnitScope};
 
 use crate::command::{CommandSender, ServiceCommand};
@@ -89,14 +89,8 @@ pub fn show(ctx: &Context, commands: &CommandSender) {
     let why = i18n::text_with(ctx, "services-ask-why", &[("unit", Arg::from(&unit))]);
     let cancel = i18n::text(ctx, "services-ask-cancel");
     let texts = Question {
-        title: &title,
-        close: &close,
-        body: &why,
-        cancel: &cancel,
-        confirm: &verb,
-        kind: ButtonKind::Danger,
         icon: Some(pending.icon()),
-        width: DialogWidth::Small,
+        ..Question::danger(&title, &close, &why, &cancel, &verb)
     };
 
     let asked = question(ctx, pending_id().with("dialog"), texts);

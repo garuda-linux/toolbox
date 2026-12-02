@@ -75,7 +75,11 @@ fn find_file(dir: &Path, file: &OsStr) -> Option<PathBuf> {
 fn drawn_from(icon: toolbox_gui_kit::icons::Icon, theme: Theme) -> String {
     let icons = for_theme(theme);
     match icon
-        .image(Some(&icons), egui::Color32::WHITE)
+        .image(
+            &egui::Context::default(),
+            Some(&icons),
+            egui::Color32::WHITE,
+        )
         .source(&egui::Context::default())
     {
         egui::ImageSource::Bytes { uri, bytes: _ } | egui::ImageSource::Uri(uri) => {

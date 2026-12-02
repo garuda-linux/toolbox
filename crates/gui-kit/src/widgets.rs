@@ -17,6 +17,7 @@ mod corner_button;
 mod dim;
 mod empty;
 mod field;
+mod filter_chips;
 mod focus;
 mod form;
 mod heading;
@@ -77,6 +78,7 @@ pub use corner_button::corner_button;
 pub use dim::{dim_picture, dimmed};
 pub use empty::{empty_state, empty_state_action, empty_state_with};
 pub use field::{forget_text, text_field, text_field_with_unit};
+pub use filter_chips::{Chip, filter_chips};
 pub use focus::{edge_ring, focus_from_keyboard, install as install_focus};
 pub use form::{form_row, under_form_control};
 use heading::mark_heading;
@@ -106,10 +108,10 @@ pub use modal::{
 };
 use nav::mark_selected;
 pub use nav::{
-    EdgeFade, HIGHLIGHT_TOP, ICON as NAV_ICON, NAV_INSET, NavLook, SIDE_INSET, group_label,
-    group_label_height, highlight_rect, nav_divider, nav_divider_height, nav_row,
+    EdgeFade, HIGHLIGHT_TOP, ICON as NAV_ICON, NAV_INSET, NavDensity, NavLook, SIDE_INSET,
+    group_label, group_label_height, highlight_rect, nav_divider, nav_divider_height, nav_row,
 };
-pub use number::{Digits, number_field, number_field_with_unit};
+pub use number::{Digits, NumberCommit, NumberField, NumberResponse};
 pub use page::{BodyShape, PageParts, cover_page_bottom, page_layout_shaped, start_page_entry};
 pub use property::{PropertyList, PropertyTexts, property_list, property_text_rise};
 pub use removable::{lock_mark, locked_tag, removable_tag};

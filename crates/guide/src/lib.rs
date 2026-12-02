@@ -36,6 +36,13 @@ pub const FIRST_PAGE: &str = "introduction.md";
 
 const LIGHT: &str = "-light.png";
 
+/// The window's theme, which picks the capture of a picture.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Theme {
+    Dark,
+    Light,
+}
+
 /// The guide built into the binary, parsed on first use.
 pub fn embedded() -> &'static Guide {
     &GUIDE
@@ -55,9 +62,9 @@ pub fn image(path: &str) -> Option<&'static [u8]> {
 /// A picture is the dark capture `name.png`, and its light capture
 /// `name-light.png` beside it is shown in the light theme. The lookup
 /// allocates nothing, as pages ask on every frame.
-pub fn image_for(path: &str, dark: bool) -> Option<&'static [u8]> {
+pub fn image_for(path: &str, theme: Theme) -> Option<&'static [u8]> {
     let path = path.strip_prefix("./").unwrap_or(path);
-    if !dark
+    if theme == Theme::Light
         && let Some(stem) = path.strip_suffix(".png")
         && let Some((_, bytes)) = built_in::IMAGES
             .iter()

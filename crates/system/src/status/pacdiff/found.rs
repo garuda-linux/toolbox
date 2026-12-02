@@ -11,6 +11,7 @@ const FOLDER: &str = "etc";
 const SUFFIXES: [&str; 3] = [".pacnew", ".pacsave", ".pacorig"];
 
 /// Lists the copies directly in `etc` below `root`, as `/etc/<name>`.
+#[derive(Debug)]
 pub struct FoundCopies {
     root: PathBuf,
 }

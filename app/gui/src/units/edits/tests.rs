@@ -2,6 +2,7 @@ use toolbox_core::{ChangeSet, Snapshot};
 use toolbox_plan::{UnitName, UnitOperation, UnitScope};
 
 use crate::command::{AppCommand, ServiceCommand};
+use crate::page_service::PageService as _;
 use crate::units::Units;
 
 fn sshd() -> UnitName {

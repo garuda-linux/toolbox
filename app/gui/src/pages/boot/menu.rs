@@ -24,7 +24,7 @@ use crate::i18n;
 use crate::i18n::Arg;
 use crate::pages::PageContext;
 use crate::pages::rows::{Look, read_again_banner};
-use crate::pages::setting_row::{Words, row, switch_row, wide_control};
+use crate::pages::setting_row::{Place, Switch, Words, row, switch_row, wide_control};
 
 /// The timeout's limits, in seconds.
 pub(super) const TIMEOUT_MAX: u32 = 300;
@@ -344,7 +344,7 @@ pub(super) fn flipped(ui: &mut Ui, id: &str, detail: &str, queued: Option<&str>,
         queued,
     };
 
-    switch_row(ui, false, &words, on, true)
+    switch_row(ui, Place::Rest, &words, Switch { on, enabled: true })
 }
 
 fn label(ctx: &egui::Context, row: &EntryRow) -> String {

@@ -56,7 +56,8 @@ struct Start {
     /// The queue restored from `changes.json` and what did not come back,
     /// written there again once the window can tell of a failed write.
     saved: (ChangeSet, Vec<RestoreProblem>),
-    changes_file: PathBuf,
+    /// `None` without an absolute `HOME` or `XDG_STATE_HOME`.
+    changes_file: Option<PathBuf>,
     catalogs: Catalogs,
     desktops: Vec<String>,
     settings: Settings,
@@ -176,15 +177,15 @@ fn run(
 
     // Restored before the system is known. The queue meets the first
     // snapshot once the service read it.
-    let changes_file = paths
-        .staged_changes_file()
-        .ok_or("no folder for the queued changes: set HOME or XDG_STATE_HOME")?;
-
+    let changes_file = paths.staged_changes_file();
     let settings = load_settings(paths);
 
     let start = Start {
         family: Family::from_current_desktop(&current_desktop),
-        saved: queue::read(&changes_file, &Snapshot::default()),
+        saved: changes_file
+            .as_deref()
+            .map(|file| queue::read(file, &Snapshot::default()))
+            .unwrap_or_default(),
         changes_file,
         catalogs: Catalogs::load(&catalog),
         desktops: toolbox_services::desktop::desktops(&current_desktop),
@@ -268,12 +269,17 @@ fn create(cc: &CreationContext<'_>, start: Start) -> Created {
     let commands = instance.commands.sender.clone();
     let (power, starter) = machine(&handle, mode, commands, &cc.egui_ctx);
     let (desktop_look, app_pictures) = look(&handle, &cc.egui_ctx, family, &catalogs);
+    #[cfg(feature = "selftest")]
+    start_selftest(&cc.egui_ctx, changes_file.as_deref())?;
+
+    let homeless = changes_file.is_none();
     let (queue, queue_problem) = kept_queue(saved, changes_file, &handle, &cc.egui_ctx);
     let setup = Setup {
         look: Some(desktop_look),
         system_language,
         queue,
         queue_problem,
+        homeless,
         apply: Some(helper.apply),
         notifier: Some(Arc::new(DesktopNotifier::new(handle.clone()))),
         snapshot: Some(system_snapshot(&handle, &cc.egui_ctx, &catalogs)),
@@ -306,16 +312,14 @@ fn create(cc: &CreationContext<'_>, start: Start) -> Created {
         preferences,
     };
 
-    #[cfg(feature = "selftest")]
-    start_selftest(&cc.egui_ctx)?;
-
     Ok(Box::new(App::new(cc, setup)))
 }
 
 #[cfg(feature = "selftest")]
-fn start_selftest(ctx: &egui::Context) -> Result<(), String> {
+/// Before the window reads the queue, which a suite may hold.
+fn start_selftest(ctx: &egui::Context, queue: Option<&std::path::Path>) -> Result<(), String> {
     toolbox_gui::selftest::requested(|key| std::env::var_os(key)).map_or(Ok(()), |(dir, suite)| {
-        toolbox_gui::selftest::install(ctx, dir, &suite)
+        toolbox_gui::selftest::install(ctx, dir, &suite, queue)
     })
 }
 

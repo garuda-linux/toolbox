@@ -75,6 +75,7 @@ use crate::settings::SettingsView;
     clippy::struct_excessive_bools,
     reason = "independent facts each page reads, not states of one thing"
 )]
+#[derive(Debug)]
 pub struct PageContext<'app> {
     /// Shared, so a page tells a new snapshot from the last by identity.
     pub snapshot: &'app Arc<Snapshot>,

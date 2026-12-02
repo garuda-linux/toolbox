@@ -5,6 +5,7 @@
 #[cfg(test)]
 mod tests;
 
+use std::fmt;
 use std::sync::Arc;
 
 use toolbox_plan::UserConfigEdit;
@@ -49,6 +50,14 @@ pub struct Sources {
     pub route: Arc<dyn RouteSource>,
     /// The edits the catalogs offer, so the probe reads only their files.
     pub config_edits: Arc<[UserConfigEdit]>,
+}
+
+impl fmt::Debug for Sources {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Sources")
+            .field("config_edits", &self.config_edits)
+            .finish_non_exhaustive()
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

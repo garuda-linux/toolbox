@@ -20,6 +20,7 @@ const TIMEOUT: Duration = Duration::from_secs(30);
 const MAX_BYTES: u64 = 1 << 20;
 
 /// Blocks while a request runs, so call it off the GUI thread.
+#[derive(Debug)]
 pub struct NewsTransport {
     https: toolbox_https::Https,
 }

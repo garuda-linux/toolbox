@@ -27,7 +27,7 @@ pub fn empty_state(ui: &mut Ui, icon: Icon, title: &str, body: &str) -> Response
     ui.vertical_centered(|ui| {
         let (rect, _) = ui.allocate_exact_size(vec2(ICON, ICON), Sense::hover());
         let theme = icons::theme_in_use(ui.ctx());
-        icon.image(theme.as_deref(), tokens.dim)
+        icon.image(ui.ctx(), theme.as_deref(), tokens.dim)
             .fit_to_exact_size(vec2(ICON, ICON))
             .paint_at(ui, rect);
 

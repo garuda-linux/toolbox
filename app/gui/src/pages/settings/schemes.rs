@@ -1,6 +1,8 @@
 //! The colour scheme pickers beside Theme: one for dark, one for light,
 //! each with System first, which keeps the desktop's colours.
 
+use std::borrow::Cow;
+
 use egui::{Color32, Ui};
 use toolbox_catalog::{ColourSchemeCatalog, SchemeMode};
 use toolbox_config::Colours;
@@ -29,15 +31,15 @@ pub(super) fn scheme(
         .chain(catalog.of(mode).map(|scheme| Some(scheme.id())))
         .collect();
 
-    let system = i18n::text(&ctx, "settings-scheme-system").into_owned();
-    let names: Vec<String> = std::iter::once(system)
+    let system = i18n::text(&ctx, "settings-scheme-system");
+    let names: Vec<Cow<'static, str>> = std::iter::once(system)
         .chain(catalog.of(mode).map(|scheme| {
             let text = format!("catalog-colour-schemes-{}", scheme.id());
-            i18n::text_or(&ctx, &text, scheme.name()).into_owned()
+            i18n::text_or(&ctx, &text, scheme.name())
         }))
         .collect();
 
-    let shown: Vec<&str> = names.iter().map(String::as_str).collect();
+    let shown: Vec<&str> = names.iter().map(AsRef::as_ref).collect();
 
     // System keeps the desktop's colours, so its strip shows them.
     let own = match mode {

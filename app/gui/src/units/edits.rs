@@ -1,21 +1,49 @@
 //! The Services page's clicks that need no Console: a unit's boot and
 //! mask state, which wait in the queue, and a new list. A control and the
-//! journal run at once, which App does.
+//! journal run at once, which App does. Also the lists that came in.
 
 #[cfg(test)]
 mod tests;
 
 use toolbox_core::features::services::{self, UnitWish};
 use toolbox_core::{ChangeSet, Snapshot};
+use toolbox_plan::UnitScope;
 
-use super::Units;
+use super::{Units, UnitsHandle};
 use crate::command::{AppCommand, ServiceCommand};
-use crate::page_service::Handled;
+use crate::page::PageId;
+use crate::page_service::{Handled, PageService, dismissed};
 use crate::refused::queue;
 
-impl Units {
-    pub fn handle(
-        &self,
+impl PageService for Units {
+    fn dismiss_refusal(&mut self, page: PageId) -> bool {
+        dismissed(page, PageId::Services, || self.set_refused(false))
+    }
+
+    /// The lists that came in since the last frame. The Network page
+    /// shows the system's services too.
+    fn take(&mut self, page: PageId, _snapshot: &Snapshot) -> Vec<AppCommand> {
+        if matches!(page, PageId::Services | PageId::Network) {
+            self.open();
+        }
+
+        if let Some(lists) = self.handle.as_mut().and_then(UnitsHandle::changed) {
+            self.lists = lists;
+        }
+
+        Vec::new()
+    }
+
+    /// systemd's signals report the change too, this covers a bus that
+    /// dropped them.
+    fn plan_finished(&mut self, _succeeded: bool) -> Vec<AppCommand> {
+        self.refresh(UnitScope::System);
+        self.refresh(UnitScope::User);
+        Vec::new()
+    }
+
+    fn handle(
+        &mut self,
         command: &AppCommand,
         changes: &ChangeSet,
         snapshot: &Snapshot,

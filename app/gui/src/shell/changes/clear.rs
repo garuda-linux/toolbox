@@ -1,5 +1,5 @@
 use egui::{Context, Id};
-use toolbox_gui_kit::widgets::{ButtonKind, DialogWidth, Question, question};
+use toolbox_gui_kit::widgets::{Question, question};
 
 use crate::command::{Command, CommandSender, UiCommand};
 use crate::i18n;
@@ -22,16 +22,7 @@ pub(super) fn ask_to_clear(
     let cancel = i18n::text(ctx, "changes-keep");
 
     let confirm = i18n::text_with(ctx, "changes-remove-all", &[("count", Arg::from(count))]);
-    let texts = Question {
-        title: &title,
-        close: &close,
-        body: &body,
-        cancel: &cancel,
-        confirm: &confirm,
-        kind: ButtonKind::Danger,
-        icon: None,
-        width: DialogWidth::Small,
-    };
+    let texts = Question::danger(&title, &close, &body, &cancel, &confirm);
 
     let asked = question(ctx, Id::unique("toolbox_gui::changes::clear"), texts);
     if asked.confirmed {

@@ -17,6 +17,7 @@ const WIDE_SHARE: f32 = 0.4;
 /// The words of one row: its title, what it does, and a note below when
 /// one is due. `queued` is the tag beside the title of a row whose change
 /// waits for Apply.
+#[derive(Debug)]
 pub struct Words<'a> {
     pub title: &'a str,
     pub description: &'a str,
@@ -28,9 +29,26 @@ pub struct Words<'a> {
     pub current: Option<&'a str>,
 }
 
+/// Where a row stands in its card. The first draws no line above it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Place {
+    First,
+    Rest,
+}
+
+/// The switch of a [`switch_row`]. A disabled one shows `on` and takes no
+/// click.
+#[derive(Clone, Copy, Debug)]
+pub struct Switch {
+    pub on: bool,
+    pub enabled: bool,
+}
+
 /// A setting whose control is a switch named by the row's title. A click
 /// anywhere on the row flips it too, so its target is the whole row.
-pub fn switch_row(ui: &mut Ui, first: bool, words: &Words<'_>, on: bool, enabled: bool) -> bool {
+pub fn switch_row(ui: &mut Ui, place: Place, words: &Words<'_>, state: Switch) -> bool {
+    let Switch { on, enabled } = state;
+    let first = place == Place::First;
     let sense = if enabled && ui.is_enabled() {
         Sense::CLICK
     } else {

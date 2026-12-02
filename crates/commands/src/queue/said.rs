@@ -15,7 +15,7 @@ impl Failed {
         match self {
             Self::Refused(refused) => refused.exit(),
             Self::Unpicked(unpicked) => unpicked.exit(),
-            Self::Store(_) => Exit::Failure,
+            Self::Store(_) | Self::Homeless => Exit::Failure,
             Self::Nothing => Exit::Success,
         }
     }
@@ -36,6 +36,10 @@ impl Failed {
                 None => say_error(out, unpicked.message()),
             },
             Self::Store(Problem::File(raw)) => failure(out, "the queue could not be saved", raw),
+            Self::Homeless => say_error(
+                out,
+                "the queue has no folder: set HOME or XDG_STATE_HOME to an absolute folder",
+            ),
             Self::Store(Problem::Window(refusal)) => {
                 let (error, hint) = refused_words(*refusal);
                 say(out, error, hint);

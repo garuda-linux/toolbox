@@ -5,6 +5,7 @@
 mod tests;
 
 use std::cmp::Reverse;
+use std::fmt;
 use std::path::Path;
 use std::sync::Arc;
 
@@ -14,6 +15,12 @@ use crate::{Cache, News, NewsError, NewsSource, Source};
 
 pub struct Feeds {
     feeds: Vec<Arc<dyn NewsSource>>,
+}
+
+impl fmt::Debug for Feeds {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Feeds").finish_non_exhaustive()
+    }
 }
 
 impl Feeds {

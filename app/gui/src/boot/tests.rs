@@ -4,14 +4,16 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use tokio::runtime::Runtime;
 use toolbox_core::Snapshot;
 use toolbox_core::domains::CurrentGrub;
+use toolbox_core::features::boot::edit::Edit;
 use toolbox_plan::{GrubMenu, GrubPlatform, GrubState};
 use toolbox_services::boot_menu::Menu;
 use toolbox_system::testing::file_chooser::FixedChooser;
 use toolbox_system::{BootMenuSource, Chosen, FileChooser, MenuRead};
 
-use super::{Boot, BootSetup, FileKind, Picked};
+use super::{Boot, BootSetup, FileKind};
+use crate::command::AppCommand;
 use crate::page::PageId;
-use crate::page_service::PageService;
+use crate::page_service::{Answer, PageService};
 use crate::testing::captures::GRUB_CFG;
 use crate::testing::until;
 
@@ -57,12 +59,15 @@ fn boot(runtime: &Runtime, source: &Arc<Source>) -> Boot {
     )
 }
 
-/// Takes results until `done` holds, and returns the last picked file.
-fn settle(boot: &mut Boot, done: impl Fn(&Boot, Option<&Picked>) -> bool) -> Option<Picked> {
+/// Takes results until `done` holds, and returns the edit of the last
+/// picked file. Home is in view, so nothing opens the menu.
+fn settle(boot: &mut Boot, done: impl Fn(&Boot, Option<&Edit>) -> bool) -> Option<Edit> {
     let mut picked = None;
     until("the job never ended", || {
-        if let Some(file) = boot.take() {
-            picked = Some(file);
+        for answer in boot.take(PageId::Home, &Snapshot::default()) {
+            if let AppCommand::Answer(Answer::EditBoot(edit)) = answer {
+                picked = Some(edit);
+            }
         }
 
         done(boot, picked.as_ref())
@@ -97,12 +102,12 @@ fn a_finished_plan_reads_an_asked_menu_again() {
     let source = Arc::new(Source::default());
     let mut boot = boot(&runtime, &source);
 
-    boot.plan_finished();
+    boot.plan_finished(true);
     assert_eq!(*boot.menu(), Menu::NotAsked, "never asked, never read");
 
     boot.open(true);
     settle(&mut boot, |boot, _| boot.menu().known().is_some());
-    boot.plan_finished();
+    boot.plan_finished(true);
     assert!(
         boot.menu().known().is_some(),
         "the old menu shows while the menu is read again"
@@ -123,10 +128,14 @@ fn a_chosen_file_comes_back_with_its_kind() {
     let mut boot = boot(&runtime, &source);
 
     boot.choose(FileKind::Theme, "Choose a GRUB Theme", "GRUB theme");
-    let picked = settle(&mut boot, |_, picked| picked.is_some()).unwrap();
+    let picked = settle(&mut boot, |_, picked| picked.is_some());
 
-    assert_eq!(picked.kind, FileKind::Theme);
-    assert_eq!(picked.path, "/usr/share/grub/themes/garuda/theme.txt");
+    assert_eq!(
+        picked,
+        Some(Edit::Theme(
+            "/usr/share/grub/themes/garuda/theme.txt".to_owned()
+        ))
+    );
 }
 
 /// A second dialog would drop the first one's answer.

@@ -7,6 +7,8 @@ mod tests;
 
 mod nested;
 
+use std::borrow::Cow;
+
 use egui::Context;
 use toolbox_catalog::{FileProblem, Problem};
 use toolbox_text::OutsideText;
@@ -20,7 +22,7 @@ pub fn file(ctx: &Context, failed: &FileProblem) -> String {
     OutsideText::keep_lines(&file_words(ctx, failed)).into_string()
 }
 
-fn file_words(ctx: &Context, failed: &FileProblem) -> String {
+fn file_words(ctx: &Context, failed: &FileProblem) -> Cow<'static, str> {
     match failed {
         FileProblem::Read { path, error } => {
             let path_text = path.display().to_string();
@@ -30,7 +32,7 @@ fn file_words(ctx: &Context, failed: &FileProblem) -> String {
                 ("error", Arg::from(&error_text)),
             ];
 
-            i18n::text_with(ctx, "catalog-error-read", &args).into_owned()
+            i18n::text_with(ctx, "catalog-error-read", &args)
         }
         FileProblem::Syntax { source_name, error } => {
             let error_text = error.to_string();
@@ -39,7 +41,7 @@ fn file_words(ctx: &Context, failed: &FileProblem) -> String {
                 ("error", Arg::from(&error_text)),
             ];
 
-            i18n::text_with(ctx, "catalog-error-syntax", &args).into_owned()
+            i18n::text_with(ctx, "catalog-error-syntax", &args)
         }
         FileProblem::Invalid {
             source_name,
@@ -54,13 +56,13 @@ fn file_words(ctx: &Context, failed: &FileProblem) -> String {
                 ("problem", Arg::from(&sentence)),
             ];
 
-            i18n::text_with(ctx, "catalog-error-entry", &args).into_owned()
+            i18n::text_with(ctx, "catalog-error-entry", &args)
         }
     }
 }
 
 /// The sentence of a problem of the catalog, its values as arguments.
-pub fn problem_text(ctx: &Context, problem: &Problem) -> String {
+pub fn problem_text(ctx: &Context, problem: &Problem) -> Cow<'static, str> {
     let plain = |id: &str| plain_text(ctx, id);
     let escaped = |id: &str, value: &str| escaped_text(ctx, id, value);
     let counted = |id: &str, value: usize| counted_text(ctx, id, value);
@@ -125,21 +127,21 @@ fn cycle(ids: &[String]) -> String {
     format!("{} -> {first}", ids.join(" -> "))
 }
 
-fn plain_text(ctx: &Context, id: &str) -> String {
-    i18n::text(ctx, id).into_owned()
+fn plain_text(ctx: &Context, id: &str) -> Cow<'static, str> {
+    i18n::text(ctx, id)
 }
 
-fn escaped_text(ctx: &Context, id: &str, value: &str) -> String {
+fn escaped_text(ctx: &Context, id: &str, value: &str) -> Cow<'static, str> {
     let escaped = escape(value);
     let args = [("value", Arg::from(&escaped))];
 
-    i18n::text_with(ctx, id, &args).into_owned()
+    i18n::text_with(ctx, id, &args)
 }
 
-fn counted_text(ctx: &Context, id: &str, value: usize) -> String {
+fn counted_text(ctx: &Context, id: &str, value: usize) -> Cow<'static, str> {
     let args = [("value", Arg::from(value))];
 
-    i18n::text_with(ctx, id, &args).into_owned()
+    i18n::text_with(ctx, id, &args)
 }
 
 /// The value with its control characters and bidi overrides spelled out,

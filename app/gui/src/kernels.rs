@@ -14,7 +14,8 @@ use toolbox_plan::{PackageName, Toggle};
 use toolbox_services::dkms::Dkms;
 
 use crate::command::{AppCommand, KernelCommand, KernelEdit};
-use crate::page_service::Handled;
+use crate::page::PageId;
+use crate::page_service::{Handled, PageService, dismissed};
 use crate::reader::{ReaderHandle, Watched};
 use crate::refused::{Refused, queue, queue_or_keep};
 
@@ -79,18 +80,28 @@ impl Kernels {
             ..Self::default()
         }
     }
+}
+
+/// dkms only changes through the app's own plans, so it is not read again
+/// when the window comes back.
+impl PageService for Kernels {
+    fn dismiss_refusal(&mut self, page: PageId) -> bool {
+        dismissed(page, PageId::Kernels, || self.set_refusal(None))
+    }
 
     /// What `dkms status` printed since the last frame.
-    pub fn take_dkms(&mut self) {
+    fn take(&mut self, _page: PageId, _snapshot: &Snapshot) -> Vec<AppCommand> {
         self.dkms.take();
+        Vec::new()
     }
 
     /// A plan may have installed a kernel or built a module.
-    pub fn read_dkms(&self) {
+    fn plan_finished(&mut self, _succeeded: bool) -> Vec<AppCommand> {
         self.dkms.refresh();
+        Vec::new()
     }
 
-    pub fn handle(
+    fn handle(
         &mut self,
         command: &AppCommand,
         changes: &ChangeSet,

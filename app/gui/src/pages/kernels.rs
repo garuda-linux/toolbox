@@ -25,7 +25,7 @@ use toolbox_services::boot_menu::Menu;
 use toolbox_services::dkms::Dkms;
 
 use super::header::refresh_header_reading;
-use super::rows::refused_page_banner;
+use super::rows::{read_again_banner, refused_page_banner};
 use super::{PageContext, PageView, plan_running};
 use crate::boot::Boot;
 use crate::command::{KernelCommand, KernelEdit};
@@ -182,7 +182,13 @@ fn release_line(ui: &mut Ui, context: &PageContext<'_>) {
 
 fn refusal(ui: &mut Ui, context: &PageContext<'_>) {
     let refused = context.service::<Kernels>().refusal();
-    refused_page_banner(ui, context, refused, PageId::Kernels, "kernels-dismiss");
+    refused_page_banner(
+        ui,
+        context,
+        refused,
+        Tone::Error,
+        (PageId::Kernels, "kernels-dismiss"),
+    );
 }
 
 /// What dkms said, and the banners that queue what is missing.
@@ -195,8 +201,7 @@ fn notices(ui: &mut Ui, context: &PageContext<'_>, built: &Built) {
     let dkms = match (dkms.error(), dkms.get()) {
         (Some(_), _) => {
             let text = i18n::text(&ctx, "kernels-dkms-failed");
-            let again = i18n::text(&ctx, "common-read-again");
-            if banner(ui, Tone::Warning, &text, &[&again]).value == Some(0) {
+            if read_again_banner(ui, Tone::Warning, &text, true) {
                 context.commands.send(KernelCommand::Refresh);
             }
 

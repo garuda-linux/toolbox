@@ -5,7 +5,7 @@ use toolbox_plan::{Plan, Toggle};
 use super::App;
 use crate::command::MaintenanceCommand;
 use crate::page::PageId;
-use crate::page_service::Owner;
+use crate::page_service::{Owner, PageService as _};
 
 impl App {
     pub(super) fn run_maintenance(&mut self, ctx: &egui::Context, command: &MaintenanceCommand) {

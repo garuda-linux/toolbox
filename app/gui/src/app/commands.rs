@@ -1,6 +1,5 @@
 //! What the app does with a command from the bus or a shortcut.
 
-use toolbox_gui_kit::toasts::ToastKind;
 use toolbox_plan::Plan;
 
 use super::App;
@@ -8,8 +7,8 @@ use crate::apply::{ApplyCommand, PlanId};
 use crate::command::{AppCommand, Command, DiscoverCommand, PackagesCommand, Sent, UiCommand};
 use crate::page::PageId;
 use crate::page_service::Owner;
+use crate::page_ui;
 use crate::zoom::Zoom;
-use crate::{i18n, page_ui};
 
 impl App {
     /// Runs every command that reached the app this frame: the shortcuts
@@ -68,12 +67,8 @@ impl App {
             UiCommand::OpenPalette => self.open_palette(),
             UiCommand::Quit => ctx.send_viewport_cmd(egui::ViewportCommand::Close),
             UiCommand::ClearChanges => self.queue.clear(),
-            UiCommand::Apply if self.queue.applied_elsewhere() => {
-                let refused = i18n::text(ctx, "changes-wait-command");
-                self.toasts.add(ToastKind::Error, refused);
-            }
             UiCommand::Apply => {
-                if self.apply_queue() {
+                if self.apply_queue(ctx) {
                     crate::shell::focus_console_on_open(ctx);
                 }
             }

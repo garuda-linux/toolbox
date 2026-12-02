@@ -7,10 +7,9 @@ mod tests;
 
 use crate::Modifiers;
 
-// xterm's button codes and the bits added to them.
+// xterm's button codes and the bits added to them. The modifiers' weight
+// starts at the bit of Shift.
 const SHIFT: u16 = 4;
-const ALT: u16 = 8;
-const CONTROL: u16 = 16;
 const MOTION: u16 = 32;
 const WHEEL_UP: u16 = 64;
 const NO_BUTTON: u16 = 3;
@@ -49,7 +48,7 @@ pub struct MouseEvent {
 
 /// What the program wants to hear about. Each level includes the one
 /// before it, as xterm's modes 1000, 1002 and 1003 do.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum MouseReporting {
     #[default]
     Off,
@@ -89,9 +88,7 @@ pub fn encode_mouse(event: MouseEvent, mode: MouseMode) -> Option<Vec<u8>> {
         return None;
     }
 
-    let modifiers = u16::from(event.modifiers.shift) * SHIFT
-        + u16::from(event.modifiers.alt) * ALT
-        + u16::from(event.modifiers.control) * CONTROL;
+    let modifiers = u16::from(event.modifiers.weight()) * SHIFT;
 
     let button = match event.button {
         Some(MouseButton::Left) => 0,
@@ -146,24 +143,21 @@ pub fn encode_alternate_scroll(lines: i32) -> Vec<u8> {
 
 /// Whether the program's modes ask for `event`. The wheel has no
 /// release.
-const fn wanted(event: MouseEvent, mode: MouseMode) -> bool {
-    let level = mode.reporting;
+fn wanted(event: MouseEvent, mode: MouseMode) -> bool {
     let wheel = matches!(
         event.button,
         Some(MouseButton::WheelUp | MouseButton::WheelDown)
     );
 
-    match (event.action, event.button) {
-        (MouseAction::Release, _) if wheel => false,
-        (MouseAction::Press | MouseAction::Release, Some(_)) => {
-            !matches!(level, MouseReporting::Off)
-        }
-        (MouseAction::Motion, Some(_)) => {
-            matches!(level, MouseReporting::Drag | MouseReporting::Motion)
-        }
-        (MouseAction::Motion, None) => matches!(level, MouseReporting::Motion),
-        (MouseAction::Press | MouseAction::Release, None) => false,
-    }
+    let needed = match (event.action, event.button) {
+        (MouseAction::Release, _) if wheel => return false,
+        (MouseAction::Press | MouseAction::Release, None) => return false,
+        (MouseAction::Press | MouseAction::Release, Some(_)) => MouseReporting::Clicks,
+        (MouseAction::Motion, Some(_)) => MouseReporting::Drag,
+        (MouseAction::Motion, None) => MouseReporting::Motion,
+    };
+
+    mode.reporting >= needed
 }
 
 /// A 0 based cell as the classic form spells it: 32 plus the 1 based

@@ -94,8 +94,7 @@ fn shown(ui: &mut Ui, viewing: &Viewing, path: &str) {
     ui.add_space(ui.tokens().sizes.card_gap);
 
     let mut text = read.content.as_str();
-    let name =
-        i18n::text_with(&ctx, "configs-view-title", &[("path", Arg::from(path))]).into_owned();
+    let name = i18n::text_with(&ctx, "configs-view-title", &[("path", Arg::from(path))]);
 
     let room = (super::text_room(ui) - BOX_PADDING).max(super::MIN_TEXT_HEIGHT);
 
@@ -110,7 +109,7 @@ fn shown(ui: &mut Ui, viewing: &Viewing, path: &str) {
 /// Copy all, once a text was read, and Close.
 fn buttons(ui: &mut Ui, context: &PageContext<'_>, viewing: &Viewing) -> bool {
     let ctx = ui.ctx().clone();
-    let text = |id: &str| i18n::text(&ctx, id).into_owned();
+    let text = |id: &str| i18n::text(&ctx, id);
     let read = viewing.viewed();
     let copy_all = read.map(|_| text("configs-copy-all"));
     let close = text("configs-close");

@@ -108,7 +108,7 @@ impl Guide {
 
     /// The sections that hold every word of `query`, page titles first,
     /// then headings, then the text, each in reading order.
-    pub fn search(&self, query: &str) -> Vec<Hit> {
+    pub fn search(&self, query: &str) -> Vec<Hit<'_>> {
         search::find(&self.index, &self.pages, query)
     }
 

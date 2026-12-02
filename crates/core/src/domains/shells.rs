@@ -10,6 +10,7 @@ use super::each;
 use crate::SummaryCode;
 use crate::domain::{Domain, Stage, Staged, Summary};
 
+#[derive(Debug)]
 pub struct LoginShells;
 
 impl crate::domain::Sealed for LoginShells {}

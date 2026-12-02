@@ -21,7 +21,7 @@ pub use extras::is_web_url;
 use extras::{Also, RawAlso};
 pub use requires::Requires;
 use serde::Deserialize;
-use toolbox_plan::{ConfigReload, GroupName, PackageName, UnitName, UserConfigEdit};
+use toolbox_plan::{ConfigReload, EntryId, GroupName, PackageName, UnitName, UserConfigEdit};
 use user_config::{RawUserFile, RawUserIni, RawUserJson};
 
 use crate::source::{RawCatalog, RawSection};
@@ -51,7 +51,7 @@ pub struct ToggleSection {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ToggleEntry {
-    id: String,
+    id: EntryId,
     title: String,
     description: String,
     check: Check,
@@ -182,7 +182,7 @@ impl ToggleCatalog {
     }
 
     pub fn entry(&self, id: &str) -> Option<&ToggleEntry> {
-        self.entries().find(|entry| entry.id == id)
+        self.entries().find(|entry| entry.id.as_str() == id)
     }
 
     /// The user config edits of all entries, the files the probe reads.

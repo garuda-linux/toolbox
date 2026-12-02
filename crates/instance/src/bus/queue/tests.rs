@@ -137,16 +137,17 @@ async fn a_closing_window_is_no_answer() {
 }
 
 #[test]
-fn every_code_names_its_refusal_again() {
-    for refusal in [
-        Refusal::Busy,
-        Refusal::Invalid,
-        Refusal::TooLarge,
-        Refusal::TooMany,
-        Refusal::NoAnswer,
-        Refusal::Unsupported,
+fn every_refusal_keeps_its_wire_code() {
+    for (refusal, code) in [
+        (Refusal::Busy, "busy"),
+        (Refusal::Invalid, "invalid"),
+        (Refusal::TooLarge, "too-large"),
+        (Refusal::TooMany, "too-many"),
+        (Refusal::NoAnswer, "no-answer"),
+        (Refusal::Unsupported, "unsupported"),
     ] {
-        assert_eq!(Refusal::from_code(refusal.code()), Some(refusal));
+        assert_eq!(refusal.code(), code);
+        assert_eq!(Refusal::from_code(code), Some(refusal));
     }
 
     assert_eq!(Refusal::from_code("format-disk"), None);
@@ -163,4 +164,9 @@ fn an_older_window_without_the_interface_is_unsupported() {
     assert_eq!(refusal(&missing), Refusal::Unsupported);
     assert_eq!(refusal(&busy), Refusal::Busy);
     assert_eq!(refusal(&zbus::Error::InvalidReply), Refusal::NoAnswer);
+}
+
+#[test]
+fn a_reply_of_the_wrong_shape_is_invalid() {
+    assert_eq!(refusal(&zbus::Error::IncorrectType), Refusal::Invalid);
 }

@@ -1,6 +1,8 @@
 //! The Tools tab: ping and traceroute in the Console, and the hotspot
 //! tool.
 
+use std::borrow::Cow;
+
 use egui::{Key, Label, TextEdit, Ui};
 use toolbox_core::features::network::{
     HOTSPOT_PACKAGE, PackageState, TRACEROUTE_PACKAGE, package_state,
@@ -8,8 +10,8 @@ use toolbox_core::features::network::{
 use toolbox_gui_kit::UiExt as _;
 use toolbox_gui_kit::fonts::{SMALL, Weight};
 use toolbox_gui_kit::widgets::{
-    ButtonKind, SectionHeading, Tone, banner, card, number_field, number_field_with_unit,
-    pill_button, rich, run_now_button, text_field,
+    ButtonKind, NumberField, SectionHeading, Tone, banner, card, pill_button, rich, run_now_button,
+    text_field,
 };
 use toolbox_plan::{
     DEFAULT_HOPS, DEFAULT_PING_TIMEOUT, DEFAULT_PINGS, DEFAULT_TEST_HOST, HopLimit, HostName,
@@ -96,7 +98,7 @@ impl Form {
 
     fn tests(&mut self, ui: &mut Ui, context: &PageContext<'_>) {
         let ctx = ui.ctx().clone();
-        let text = |id: &str| i18n::text(&ctx, id).into_owned();
+        let text = |id: &str| i18n::text(&ctx, id);
         let title = text("network-tests");
         let detail = text("network-tests-detail");
         heading(ui, &title, &detail);
@@ -107,7 +109,7 @@ impl Form {
         let traceroute = package_state(&TRACEROUTE_PACKAGE, context.snapshot, context.changes);
         let missing = matches!(traceroute, PackageState::Missing | PackageState::Queued);
         let ready = host.is_some() && !context.busy;
-        let (ping, trace) = buttons(ui, ready, missing);
+        let clicked = buttons(ui, ready, missing);
         if missing {
             ui.add_space(ui.tokens().sizes.card_gap);
             banner(ui, Tone::Neutral, &text("network-traceroute-missing"), &[]);
@@ -118,10 +120,10 @@ impl Form {
             return;
         };
 
-        match (ping || entered, trace) {
-            (true, _) => self.ping(context, host),
-            (false, true) => self.traceroute(context, host),
-            (false, false) => {}
+        match entered.then_some(Tool::Ping).or(clicked) {
+            Some(Tool::Ping) => self.ping(context, host),
+            Some(Tool::Traceroute) => self.traceroute(context, host),
+            None => {}
         }
     }
 
@@ -129,11 +131,11 @@ impl Form {
     /// host field.
     fn fields(&mut self, ui: &mut Ui, host_ok: bool) -> bool {
         let ctx = ui.ctx().clone();
-        let text = |id: &str| i18n::text(&ctx, id).into_owned();
+        let text = |id: &str| i18n::text(&ctx, id);
         let mut entered = false;
         card(ui, |ui| {
             let problem = if host_ok {
-                String::new()
+                Cow::Borrowed("")
             } else {
                 text("network-host-problem")
             };
@@ -143,7 +145,7 @@ impl Form {
                 current: None,
                 title: &name,
                 description: "",
-                note: (!host_ok).then_some(problem.as_str()),
+                note: (!host_ok).then_some(&*problem),
                 queued: None,
             };
 
@@ -209,10 +211,10 @@ impl Form {
     }
 }
 
-/// Run ping and Run traceroute. Returns which was clicked.
-fn buttons(ui: &mut Ui, ready: bool, missing: bool) -> (bool, bool) {
+/// Run ping and Run traceroute. Returns the tool whose button was clicked.
+fn buttons(ui: &mut Ui, ready: bool, missing: bool) -> Option<Tool> {
     let ctx = ui.ctx().clone();
-    let text = |id: &str| i18n::text(&ctx, id).into_owned();
+    let text = |id: &str| i18n::text(&ctx, id);
     ui.horizontal(|ui| {
         let ping = ui
             .enabled_ui(ready, |ui| {
@@ -228,7 +230,8 @@ fn buttons(ui: &mut Ui, ready: bool, missing: bool) -> (bool, bool) {
             .inner
             .clicked();
 
-        (ping, trace)
+        ping.then_some(Tool::Ping)
+            .or_else(|| trace.then_some(Tool::Traceroute))
     })
     .inner
 }
@@ -245,7 +248,10 @@ fn number(ui: &mut Ui, title: &str, value: &mut u32, max: u32) {
 
     row(ui, false, &words, NUMBER_WIDTH, |ui| {
         // One width for every number, whatever its digits.
-        number_field(ui, value, 1..=max, NUMBER_FIELD_WIDTH, (title, title));
+        NumberField::new(value, 1..=max)
+            .width(NUMBER_FIELD_WIDTH)
+            .name(title)
+            .show(ui);
     });
 }
 
@@ -261,13 +267,18 @@ fn seconds(ui: &mut Ui, [title, name, unit]: [&str; 3], value: &mut u32, max: u3
     };
 
     row(ui, false, &words, NUMBER_WIDTH, |ui| {
-        number_field_with_unit(ui, value, 1..=max, NUMBER_FIELD_WIDTH, (title, name, unit));
+        NumberField::new(value, 1..=max)
+            .width(NUMBER_FIELD_WIDTH)
+            .unit(unit)
+            .name(name)
+            .id_salt(title)
+            .show(ui);
     });
 }
 
 fn hotspot(ui: &mut Ui, context: &PageContext<'_>) {
     let ctx = ui.ctx().clone();
-    let text = |id: &str| i18n::text(&ctx, id).into_owned();
+    let text = |id: &str| i18n::text(&ctx, id);
     let state = package_state(&HOTSPOT_PACKAGE, context.snapshot, context.changes);
     let detail = if state == PackageState::Installed {
         text("network-hotspot-detail")

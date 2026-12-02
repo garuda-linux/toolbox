@@ -1,5 +1,6 @@
 mod unload;
 
+use std::borrow::Cow;
 use std::sync::Arc;
 
 use egui::{Align, Galley, Label, Layout, Ui, vec2};
@@ -79,7 +80,7 @@ pub fn show(ui: &mut Ui, context: &PageContext<'_>, filter: &mut DriverFilter, r
     }
 
     let ctx = ui.ctx().clone();
-    let text = |id: &str| i18n::text(&ctx, id).into_owned();
+    let text = |id: &str| i18n::text(&ctx, id);
     filters(ui, filter);
 
     // A chip picked just now applies in this frame already.
@@ -161,7 +162,7 @@ fn drivers(
 /// Whether there are drivers, else the empty state that says why not.
 fn listed(ui: &mut Ui, context: &PageContext<'_>, drivers: Option<&Drivers>) -> bool {
     let ctx = ui.ctx().clone();
-    let text = |id: &str| i18n::text(&ctx, id).into_owned();
+    let text = |id: &str| i18n::text(&ctx, id);
     let (icon, title, detail) = match drivers {
         _ if !context.probed => (icons::NETWORK_WIRED, "network-drivers-reading", None),
         None => (icons::HELP_ABOUT, "network-drivers-unreadable", None),
@@ -185,8 +186,8 @@ fn listed(ui: &mut Ui, context: &PageContext<'_>, drivers: Option<&Drivers>) -> 
 fn filters(ui: &mut Ui, filter: &mut DriverFilter) {
     let states = STATES.map(|state| state.map_or("network-drivers-all", state_id));
     let kinds = KINDS.map(|kind| kind.map_or("network-drivers-all", kind_id));
-    let names = ["network-drivers-state", "network-drivers-kind"]
-        .map(|id| i18n::text(ui.ctx(), id).into_owned());
+    let names =
+        ["network-drivers-state", "network-drivers-kind"].map(|id| i18n::text(ui.ctx(), id));
 
     // Both names take one column, so the two chip rows start at one x.
     let column = names
@@ -225,15 +226,12 @@ fn pick<T>(
     T: Copy + PartialEq,
 {
     let ctx = ui.ctx().clone();
-    let names: Vec<String> = ids
-        .iter()
-        .map(|id| i18n::text(&ctx, id).into_owned())
-        .collect();
+    let names: Vec<Cow<'static, str>> = ids.iter().map(|id| i18n::text(&ctx, id)).collect();
 
     let options: Vec<(T, &str)> = values
         .iter()
         .copied()
-        .zip(names.iter().map(String::as_str))
+        .zip(names.iter().map(AsRef::as_ref))
         .collect();
 
     ui.horizontal(|ui| {
@@ -303,14 +301,10 @@ fn row(ui: &mut Ui, context: &PageContext<'_>, driver: &DriverRow) {
 }
 
 /// The queued change, else the other files that blacklist the driver.
-fn detail(ctx: &egui::Context, driver: &DriverRow) -> String {
+fn detail(ctx: &egui::Context, driver: &DriverRow) -> Cow<'static, str> {
     match driver.detail() {
-        Some(DriverDetail::Queued(Toggle::On)) => {
-            i18n::text(ctx, "network-driver-queued-on").into_owned()
-        }
-        Some(DriverDetail::Queued(Toggle::Off)) => {
-            i18n::text(ctx, "network-driver-queued-off").into_owned()
-        }
+        Some(DriverDetail::Queued(Toggle::On)) => i18n::text(ctx, "network-driver-queued-on"),
+        Some(DriverDetail::Queued(Toggle::Off)) => i18n::text(ctx, "network-driver-queued-off"),
         Some(DriverDetail::OtherFiles(files)) => i18n::text_with(
             ctx,
             "network-driver-other-files",
@@ -324,9 +318,8 @@ fn detail(ctx: &egui::Context, driver: &DriverRow) -> String {
                         .join(", "),
                 ),
             )],
-        )
-        .into_owned(),
-        None => String::new(),
+        ),
+        None => Cow::default(),
     }
 }
 

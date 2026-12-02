@@ -6,7 +6,7 @@ use std::collections::HashMap;
 use serde::{Deserialize, Serialize};
 use zbus::{OwnedVariant, Str, Type, Variant};
 
-use crate::layout::{Layout, Node, Props};
+use crate::layout::{Kind, Layout, Node, Props};
 
 pub type Properties = HashMap<String, OwnedVariant>;
 
@@ -52,12 +52,10 @@ pub fn properties(props: &Props, names: &[String]) -> zbus::Result<Properties> {
         all.push(("label", Str::from(escaped(label)).into()));
     }
 
-    if props.separator {
-        all.push(("type", Str::from_static("separator").into()));
-    }
-
-    if props.submenu {
-        all.push(("children-display", Str::from_static("submenu").into()));
+    match props.kind {
+        Kind::Item => {}
+        Kind::Separator => all.push(("type", Str::from_static("separator").into())),
+        Kind::Submenu => all.push(("children-display", Str::from_static("submenu").into())),
     }
 
     if let (Some(kind), Some(state)) = (props.toggle.kind(), props.toggle.state()) {

@@ -59,7 +59,7 @@ impl RemoveUser {
         let user = self.user.as_str();
         let home = self.home.as_str();
         let with = |id: &str, key: &'static str, value: &str| {
-            i18n::text_with(ctx, id, &[(key, Arg::from(value))]).into_owned()
+            i18n::text_with(ctx, id, &[(key, Arg::from(value))])
         };
 
         ui.add(Label::new(i18n::text(ctx, "users-remove-goes")).wrap());

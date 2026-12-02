@@ -266,11 +266,12 @@ impl App {
 
     pub(super) fn take_services(&mut self, ctx: &egui::Context) {
         self.take_page_services(ctx);
+        self.take_freed_queue();
         self.take_orders(ctx);
         self.take_aur_upgrade();
         self.take_output_share(ctx);
         self.read_held_parts();
-        self.ask_orders();
+        self.ask_orders(ctx);
 
         // The writer logged why, the toast says that a restart loses it.
         if self.queue.not_kept().is_some() {

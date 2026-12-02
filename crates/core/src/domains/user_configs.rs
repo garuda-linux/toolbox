@@ -28,6 +28,7 @@ pub struct UserConfigWish {
     pub reload: BTreeSet<ConfigReload>,
 }
 
+#[derive(Debug)]
 pub struct UserConfigs;
 
 impl UserConfigWish {

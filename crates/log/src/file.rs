@@ -214,6 +214,19 @@ impl State {
 }
 
 fn open_sink(path: &Path) -> io::Result<Sink> {
+    let file = open_append(path)?;
+    let size = file.metadata().map_or(0, |meta| meta.len());
+
+    Ok(Sink { file, size })
+}
+
+/// Opens `path` to add to it, for its owner alone, creating it and its
+/// folders. A link in its place is refused.
+///
+/// # Errors
+///
+/// When a folder cannot be created or the file cannot be opened.
+pub fn open_append(path: &Path) -> io::Result<File> {
     use std::os::unix::fs::{OpenOptionsExt as _, PermissionsExt as _};
 
     if let Some(dir) = path.parent() {
@@ -234,15 +247,10 @@ fn open_sink(path: &Path) -> io::Result<Sink> {
         .is_ok_and(|meta| meta.permissions().mode() & 0o777 != 0o600);
 
     if looser && let Err(error) = file.set_permissions(fs::Permissions::from_mode(0o600)) {
-        report(&format!(
-            "cannot restrict the log {}: {error}",
-            path.display()
-        ));
+        report(&format!("cannot restrict {}: {error}", path.display()));
     }
 
-    let size = file.metadata().map_or(0, |meta| meta.len());
-
-    Ok(Sink { file, size })
+    Ok(file)
 }
 
 /// `x.log` → `x.log.1` → … → `x.log.KEEP` (the oldest is dropped).

@@ -13,8 +13,11 @@ use crate::launch::Launcher;
 impl Maintenance {
     /// Starts what waited for the install that just ended, when `exists`
     /// finds its program now: the last check may have run before the end.
-    /// A ranked list that waited goes out with the next [`Self::take`].
-    pub fn plan_finished(
+    /// A ranked list that waited goes out with the next take. `exists`
+    /// and `launcher` stand apart from
+    /// [`crate::page_service::PageService::plan_finished`], so a test hands
+    /// in its own.
+    pub(super) fn finish_plan(
         &mut self,
         succeeded: bool,
         exists: fn(&Path) -> bool,

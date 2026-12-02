@@ -2,7 +2,7 @@
 //! answers a press alike. A disabled control fades once, egui's
 //! `disabled_alpha` over its own colours, so a Ghost button stays transparent.
 
-use egui::{Color32, CornerRadius, Rect, Response, Ui};
+use egui::{Color32, CornerRadius, Rect, Response, Role, Ui, WidgetInfo};
 
 use super::focus::focus_from_keyboard;
 use crate::motion;
@@ -118,4 +118,10 @@ pub(super) fn hover_fill(
     tokens
         .item_hover
         .gamma_multiply(hover_amount(ui, response, pointer))
+}
+
+/// Names a painted button for screen readers and kittest, enabled as its
+/// ui is.
+pub(super) fn describe_button(ui: &Ui, response: &Response, name: &str) {
+    response.widget_info(|| WidgetInfo::labeled(Role::Button, ui.is_enabled(), name));
 }

@@ -90,13 +90,7 @@ pub fn duration(ctx: &Context, seconds: f32) -> f32 {
 /// call for an id takes the end at once, so what was there before the
 /// window opened does not appear again.
 pub fn presence(ctx: &Context, id: Id, shown: bool, timing: Timing) -> f32 {
-    let seconds = if shown { timing.enter } else { timing.exit };
-    let linear = ctx.animate_bool_with_time(id, shown, duration(ctx, seconds));
-    if shown {
-        easing::cubic_out(linear)
-    } else {
-        linear
-    }
+    animate(ctx, id, shown, timing, std::convert::identity)
 }
 
 /// How far a sheet that slides from an edge is out, from 0 to 1.
@@ -105,12 +99,20 @@ pub fn presence(ctx: &Context, id: Id, shown: bool, timing: Timing) -> f32 {
 /// from the window rather than stopping short of the edge. The first call
 /// for an id takes the end at once.
 pub fn slide(ctx: &Context, id: Id, shown: bool, timing: Timing) -> f32 {
+    animate(ctx, id, shown, timing, |linear| {
+        1.0 - easing::cubic_in(1.0 - linear)
+    })
+}
+
+/// `id` moving toward `shown`: entering eases out, leaving takes `leave` of
+/// the straight progress.
+fn animate(ctx: &Context, id: Id, shown: bool, timing: Timing, leave: fn(f32) -> f32) -> f32 {
     let seconds = if shown { timing.enter } else { timing.exit };
     let linear = ctx.animate_bool_with_time(id, shown, duration(ctx, seconds));
     if shown {
         easing::cubic_out(linear)
     } else {
-        1.0 - easing::cubic_in(1.0 - linear)
+        leave(linear)
     }
 }
 

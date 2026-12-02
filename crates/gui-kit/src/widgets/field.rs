@@ -8,13 +8,14 @@ use egui::epaint::RectShape;
 use egui::layers::ShapeIdx;
 use egui::text_edit::TextEditState;
 use egui::{
-    Align2, Atom, Context, Frame, Id, IdSalt, Margin, Rect, Response, Role, Sense, Shadow, Shape,
-    Stroke, StrokeKind, TextEdit, Ui, WidgetInfo, vec2,
+    Align2, Atom, Context, Frame, Id, IdSalt, Margin, Rect, Response, Sense, Shadow, Shape, Stroke,
+    StrokeKind, TextEdit, Ui, vec2,
 };
 
 use super::buttons::look::BLUR_PER_RADIUS;
 use super::buttons::{SMALL_BUTTON, paint_small_button, push_height};
 use super::focus::field_halo;
+use super::press::describe_button;
 use super::rich;
 use super::secret_field::revealed_id;
 use crate::fonts::{BODY, Weight};
@@ -196,7 +197,7 @@ fn space(width: f32) -> Atom<'static> {
 /// Drawn after the text edit, so it lies over it and takes the click.
 fn field_button(ui: &Ui, field: Id, rect: Rect, button: FieldButton<'_>) -> bool {
     let response = ui.interact(rect, field.with("button"), Sense::click());
-    response.widget_info(|| WidgetInfo::labeled(Role::Button, ui.is_enabled(), button.name));
+    describe_button(ui, &response, button.name);
     paint_small_button(ui, rect, &response, button.icon);
     response.on_hover_text(button.name).clicked()
 }

@@ -3,7 +3,7 @@ use std::sync::Arc;
 use egui::Color32;
 
 use super::super::{GO_HOME, HELP_ABOUT, ThemeIcons};
-use super::uri_of;
+use super::{fresh, uri_of};
 
 /// Tela circle has `help-about` only as a colour app icon: a blue disc
 /// with a white mark. A mask would make both white, a disc of the tint.
@@ -15,7 +15,7 @@ fn an_action_icon_leaves_a_colour_file_of_the_theme_to_the_bundled_one() {
     let mut theme = ThemeIcons::new("Tela-circle-dark");
     theme.insert(HELP_ABOUT, Arc::from(TELA_CIRCLE_HELP_ABOUT.as_bytes()));
 
-    let image = HELP_ABOUT.image(Some(&theme), Color32::WHITE);
+    let image = HELP_ABOUT.image(&fresh(), Some(&theme), Color32::WHITE);
 
     assert_eq!(uri_of(&image), "bytes://icons/bundled/help-about.svg");
 }
@@ -26,7 +26,7 @@ fn an_action_icon_takes_a_theme_file_drawn_in_the_text_colour() {
     let mut theme = ThemeIcons::new("Tela-circle-dark");
     theme.insert(GO_HOME, Arc::from(drawn.as_bytes()));
 
-    let image = GO_HOME.image(Some(&theme), Color32::WHITE);
+    let image = GO_HOME.image(&fresh(), Some(&theme), Color32::WHITE);
 
     assert_eq!(
         uri_of(&image),

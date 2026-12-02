@@ -14,6 +14,7 @@ use super::each;
 use crate::SummaryCode;
 use crate::domain::{Domain, Stage, Staged, Summary, Toggle};
 
+#[derive(Debug)]
 pub struct ModuleBlacklist;
 
 impl crate::domain::Sealed for ModuleBlacklist {}

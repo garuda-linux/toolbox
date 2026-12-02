@@ -1,7 +1,7 @@
 use egui::Color32;
 use egui_kittest::kittest::Queryable as _;
 
-use super::super::{SectionHeading, group_label, menu_heading};
+use super::super::{NavDensity, SectionHeading, group_label, menu_heading};
 use crate::testing::{fill_under, harness, painted_text, text_colour};
 use crate::{UiExt as _, tokens};
 
@@ -32,14 +32,16 @@ fn a_menu_heading_is_secondary_text() {
 #[test]
 fn a_sidebar_group_label_takes_the_full_sidebar_text() {
     // The sidebar's text is the full text colour, as Darkly's sidebar entries take it.
-    let (colour, tokens) = painted("System", |ui| group_label(ui, "System", false));
+    let (colour, tokens) = painted("System", |ui| group_label(ui, "System", NavDensity::Normal));
 
     assert_eq!(colour, tokens.sidebar_text);
 }
 
 #[test]
 fn a_sidebar_group_label_is_a_heading_heard_as_written() {
-    let mut harness = harness(400.0, 200.0).build_ui(|ui| group_label(ui, "System", false));
+    let mut harness =
+        harness(400.0, 200.0).build_ui(|ui| group_label(ui, "System", NavDensity::Normal));
+
     harness.run();
 
     assert!(

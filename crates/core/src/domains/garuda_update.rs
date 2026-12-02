@@ -12,6 +12,7 @@ use super::each;
 use crate::SummaryCode;
 use crate::domain::{Domain, Stage, Staged, Summary, Toggle};
 
+#[derive(Debug)]
 pub struct GarudaUpdateFlags;
 
 impl crate::domain::Sealed for GarudaUpdateFlags {}

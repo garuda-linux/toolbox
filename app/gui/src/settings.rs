@@ -5,6 +5,8 @@
 //! autostart link are written on a thread of their own, so a slow disk
 //! never holds a frame.
 
+#[cfg(any(test, feature = "testing"))]
+pub mod testing;
 #[cfg(test)]
 mod tests;
 

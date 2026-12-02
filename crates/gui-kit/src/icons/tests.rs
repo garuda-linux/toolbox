@@ -1,4 +1,5 @@
 mod action;
+mod ink;
 
 use std::collections::BTreeSet;
 use std::sync::Arc;
@@ -16,6 +17,10 @@ const TWO_COLOURS: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0
 
 const TELA_CIRCLE_INSTALL: &str =
     include_str!("fixtures/installed/system-software-install-tela-circle-dark-22.svg");
+
+fn fresh() -> egui::Context {
+    egui::Context::default()
+}
 
 fn uri_of(image: &egui::Image<'_>) -> String {
     match image.source(&egui::Context::default()) {
@@ -54,7 +59,7 @@ fn every_bundled_icon_decodes_through_the_installed_loader() {
     crate::install(&ctx);
 
     for icon in ALL {
-        let uri = uri_of(&icon.image(None, Color32::WHITE));
+        let uri = uri_of(&icon.image(&fresh(), None, Color32::WHITE));
         ctx.include_bytes(uri.clone(), icon.bundled());
         let poll = ctx.try_load_image(&uri, egui::SizeHint::default());
 
@@ -69,7 +74,7 @@ fn every_bundled_icon_decodes_through_the_installed_loader() {
 
 #[test]
 fn without_a_theme_icon_the_bundled_one_is_drawn() {
-    let image = GO_HOME.image(None, Color32::WHITE);
+    let image = GO_HOME.image(&fresh(), None, Color32::WHITE);
 
     assert_eq!(uri_of(&image), "bytes://icons/bundled/go-home.svg");
 }
@@ -79,7 +84,7 @@ fn a_theme_icon_is_drawn_instead_of_the_bundled_one() {
     let mut theme = ThemeIcons::new("Papirus");
     theme.insert(GO_HOME, Arc::from(b"<svg/>".as_slice()));
 
-    let image = GO_HOME.image(Some(&theme), Color32::WHITE);
+    let image = GO_HOME.image(&fresh(), Some(&theme), Color32::WHITE);
 
     assert_eq!(uri_of(&image), "bytes://icons/theme/Papirus/go-home.svg");
 }
@@ -88,7 +93,7 @@ fn a_theme_icon_is_drawn_instead_of_the_bundled_one() {
 fn a_theme_without_this_icon_falls_back_to_the_bundled_one() {
     let theme = ThemeIcons::new("Papirus");
 
-    let image = GO_HOME.image(Some(&theme), Color32::WHITE);
+    let image = GO_HOME.image(&fresh(), Some(&theme), Color32::WHITE);
 
     assert_eq!(uri_of(&image), "bytes://icons/bundled/go-home.svg");
 }
@@ -217,46 +222,6 @@ fn a_colour_theme_file_keeps_its_text_parts_open_for_the_ink() {
 }
 
 #[test]
-fn the_ink_takes_the_text_class_and_current_colour_and_keeps_other_classes() {
-    let red = Color32::RED;
-
-    let inked = super::ink::inked(TWO_COLOURS, red).unwrap();
-
-    assert!(
-        inked.contains(".ColorScheme-Text { color: #ff0000; }"),
-        "{inked}"
-    );
-    assert!(inked.contains(r#"style="fill:#ff0000"#), "{inked}");
-    assert!(inked.contains(r##"fill="#27ae60""##), "{inked}");
-    assert!(!inked.contains("currentColor"), "{inked}");
-}
-
-#[test]
-fn a_file_with_no_text_part_is_not_rewritten() {
-    let plain = r##"<svg><path fill="#27ae60" d="M0 0h1v1H0z"/></svg>"##;
-
-    assert_eq!(super::ink::inked(plain, Color32::RED), None);
-}
-
-#[test]
-fn a_current_colour_part_of_another_class_keeps_that_class_colour() {
-    let highlight = r#"<svg><style>.ColorScheme-Highlight { color:#5294e2; }</style><path class="ColorScheme-Highlight" style="fill:currentColor" d="M0 0h1v1H0z"/></svg>"#;
-
-    let inked = super::ink::inked(highlight, Color32::RED).unwrap();
-
-    assert_eq!(colours(&inked), ["5294e2", "5294e2"], "{inked}");
-}
-
-#[test]
-fn the_same_colour_icon_in_two_inks_has_two_uris() {
-    let red = colour::COMPUTER.image(None, Color32::RED);
-    let blue = colour::COMPUTER.image(None, Color32::BLUE);
-
-    assert_ne!(uri_of(&red), uri_of(&blue));
-    assert!(uri_of(&red).ends_with("ff0000.svg"), "{}", uri_of(&red));
-}
-
-#[test]
 fn a_theme_colour_icon_takes_the_ink_under_its_own_uri() {
     let mut theme = ThemeIcons::new("Tela-circle-dark");
     theme.insert(
@@ -264,7 +229,7 @@ fn a_theme_colour_icon_takes_the_ink_under_its_own_uri() {
         Arc::from(TELA_CIRCLE_INSTALL.as_bytes()),
     );
 
-    let image = colour::SYSTEM_SOFTWARE_INSTALL.image(Some(&theme), Color32::RED);
+    let image = colour::SYSTEM_SOFTWARE_INSTALL.image(&fresh(), Some(&theme), Color32::RED);
 
     assert_eq!(
         uri_of(&image),
@@ -274,7 +239,7 @@ fn a_theme_colour_icon_takes_the_ink_under_its_own_uri() {
 
 #[test]
 fn a_colour_icon_is_never_tinted_and_takes_the_ink_for_its_text_parts() {
-    let image = colour::COMPUTER.image(None, Color32::BLACK);
+    let image = colour::COMPUTER.image(&fresh(), None, Color32::BLACK);
 
     assert_eq!(image.image_options().tint, Color32::WHITE);
     assert_eq!(uri_of(&image), "bytes://icons/bundled/computer-000000.svg");
@@ -282,7 +247,7 @@ fn a_colour_icon_is_never_tinted_and_takes_the_ink_for_its_text_parts() {
 
 #[test]
 fn a_bundled_colour_icon_without_a_text_part_keeps_its_own_uri() {
-    let image = colour::SYSTEM_SOFTWARE_INSTALL.image(None, Color32::BLACK);
+    let image = colour::SYSTEM_SOFTWARE_INSTALL.image(&fresh(), None, Color32::BLACK);
 
     assert_eq!(
         uri_of(&image),
@@ -295,7 +260,7 @@ fn a_colour_icon_takes_the_theme_file_when_the_theme_has_one() {
     let mut theme = ThemeIcons::new("Tela-circle-dark");
     theme.insert(colour::DIALOG_ERROR, Arc::from(b"<svg/>".as_slice()));
 
-    let image = colour::DIALOG_ERROR.image(Some(&theme), Color32::BLACK);
+    let image = colour::DIALOG_ERROR.image(&fresh(), Some(&theme), Color32::BLACK);
 
     assert_eq!(
         uri_of(&image),
@@ -315,7 +280,7 @@ fn every_tinted_glyph_renders_in_its_ink_alone() {
     };
 
     for icon in ALL.iter().filter(|icon| icon.is_glyph()) {
-        let uri = uri_of(&icon.image(None, Color32::WHITE));
+        let uri = uri_of(&icon.image(&fresh(), None, Color32::WHITE));
         ctx.include_bytes(uri.clone(), icon.bundled());
         let Ok(egui::load::ImagePoll::Ready { image }) = ctx.try_load_image(&uri, size) else {
             panic!("{} does not decode", icon.name());
@@ -343,10 +308,16 @@ fn a_glyph_takes_the_text_and_accent_of_both_themes() {
         let tokens = crate::tokens::Tokens::derive(&crate::Palette::fallback(side), side);
         for tint in [tokens.text, tokens.secondary, tokens.accent] {
             for icon in ALL.iter().filter(|icon| icon.is_glyph()) {
-                assert_eq!(icon.image(None, tint).image_options().tint, tint);
+                assert_eq!(icon.image(&fresh(), None, tint).image_options().tint, tint);
             }
 
-            assert_eq!(GO_HOME.image(Some(&theme), tint).image_options().tint, tint);
+            assert_eq!(
+                GO_HOME
+                    .image(&fresh(), Some(&theme), tint)
+                    .image_options()
+                    .tint,
+                tint
+            );
         }
     }
 }
@@ -380,14 +351,6 @@ fn one_colour_glyphs_carry_no_colour_besides_their_ink() {
         .collect();
 
     assert!(coloured.is_empty(), "{coloured:?}");
-}
-
-#[test]
-fn a_status_part_takes_the_colour_its_class_sets_in_a_theme() {
-    let status = r#"<svg><style>.ColorScheme-NeutralText { color: #f67400; }</style><path class="ColorScheme-NeutralText" fill="currentColor"/></svg>"#;
-    let inked = super::ink::inked(status, Color32::RED).unwrap();
-
-    assert!(inked.contains(r##"fill="#f67400"/>"##), "{inked}");
 }
 
 #[test]

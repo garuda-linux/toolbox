@@ -143,7 +143,7 @@ fn a_picked_category_without_a_match_offers_all_matches() {
     fixture.snapshot = std::sync::Arc::new(snapshot);
 
     let mut harness = fixture.harness(searching_firefox());
-    harness.state_mut().page.category = Some("documents".to_owned());
+    harness.state_mut().page.category = Some(toolbox_catalog::SectionId::new("documents").unwrap());
     harness.run();
 
     assert!(
@@ -212,7 +212,7 @@ fn a_frame_with_the_same_search_builds_no_chips() {
     let built = harness.state().page.chips.builds();
 
     harness.step();
-    harness.state_mut().page.category = Some("internet".to_owned());
+    harness.state_mut().page.category = Some(toolbox_catalog::SectionId::new("internet").unwrap());
     harness.run();
     assert_eq!(harness.state().page.chips.builds(), built);
 

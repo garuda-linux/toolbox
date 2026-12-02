@@ -4,6 +4,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
 use tokio::runtime::Runtime;
+use toolbox_core::Snapshot;
 use toolbox_core::features::network::{
     Connectivity, DefaultRoute, Device, Radio, RadioAccess, RadioKind, RadioTarget,
 };
@@ -14,6 +15,8 @@ use toolbox_system::{
 };
 
 use super::{Address, Network, NetworkSetup, Read};
+use crate::page::PageId;
+use crate::page_service::PageService as _;
 use crate::testing::until;
 
 #[derive(Default)]
@@ -108,7 +111,7 @@ fn start(online: bool) -> (Runtime, Arc<Machine>, Network) {
 
 fn settle(network: &mut Network, done: impl Fn(&Network) -> bool) {
     until("the read never ended", || {
-        network.take();
+        network.take(PageId::Home, &Snapshot::default());
         done(network)
     });
 }
@@ -117,12 +120,12 @@ fn settle(network: &mut Network, done: impl Fn(&Network) -> bool) {
 fn nothing_is_read_before_the_page_opens() {
     let (_runtime, machine, mut network) = start(true);
 
-    network.plan_finished();
+    network.plan_finished(true);
 
     // A wrong read would run on a runtime thread, so it gets the time to
     // land before the count.
     std::thread::sleep(Duration::from_millis(50));
-    network.take();
+    network.take(PageId::Home, &Snapshot::default());
 
     assert_eq!(machine.routes.load(Ordering::SeqCst), 0);
     assert_eq!(network.status(), None);
@@ -212,7 +215,7 @@ fn an_answer_that_lands_after_a_forget_is_dropped() {
 
     // The answer gets the time to land before the look.
     std::thread::sleep(Duration::from_millis(50));
-    network.take();
+    network.take(PageId::Home, &Snapshot::default());
 
     assert_eq!(*network.address(), Address::NotAsked);
 }

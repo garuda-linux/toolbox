@@ -9,7 +9,7 @@ use super::offered;
 #[test]
 fn a_second_click_on_the_picked_category_shows_every_category_again() {
     let mut harness = offered().harness(DiscoverPage::default());
-    harness.state_mut().page.category = Some("internet".to_owned());
+    harness.state_mut().page.category = Some(toolbox_catalog::SectionId::new("internet").unwrap());
     harness.run();
 
     harness

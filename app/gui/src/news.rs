@@ -10,6 +10,7 @@ const SECONDS_PER_DAY: i64 = 86_400;
 /// The news of a dry run: fixed posts of both sources, one of them asking
 /// for a manual step, so the self-test and a look at the page never reach
 /// the network.
+#[derive(Debug)]
 pub struct SampleNews;
 
 impl NewsSource for SampleNews {

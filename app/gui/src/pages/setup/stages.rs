@@ -1,11 +1,13 @@
+use std::borrow::Cow;
+
 use egui::{Id, Label, Ui};
 use toolbox_catalog::ToggleEntry;
 use toolbox_core::features::console::ending::Ending;
 use toolbox_core::features::toggles::summary::summary as queued;
 use toolbox_gui_kit::fonts::{SECTION, Weight};
 use toolbox_gui_kit::widgets::{
-    self as widgets, ActionRow, ButtonKind, DialogWidth, Question, Tone, card, card_row,
-    pill_button, rich, status_tile, text_link,
+    self as widgets, ActionRow, ButtonKind, Question, Tone, card, card_row, pill_button, rich,
+    status_tile, text_link,
 };
 use toolbox_gui_kit::{UiExt as _, icons};
 
@@ -139,7 +141,7 @@ pub fn summary(ui: &mut Ui, context: &PageContext<'_>) {
 
 pub fn success(ui: &mut Ui, context: &PageContext<'_>, page: &mut SetupPage) {
     let ctx = ui.ctx().clone();
-    let text = |id: &str| i18n::text(&ctx, id).into_owned();
+    let text = |id: &str| i18n::text(&ctx, id);
     ui.horizontal(|ui| {
         _ = status_tile(ui, Tone::Success);
         label(ui, &text("setup-success"));
@@ -197,7 +199,7 @@ pub fn success(ui: &mut Ui, context: &PageContext<'_>, page: &mut SetupPage) {
     }
 }
 
-fn links(ui: &mut Ui, text: &impl Fn(&str) -> String) {
+fn links(ui: &mut Ui, text: &impl Fn(&str) -> Cow<'static, str>) {
     let ctx = ui.ctx().clone();
     ui.horizontal_wrapped(|ui| {
         ui.spacing_mut().item_spacing.x = ui.tokens().sizes.block_gap;
@@ -216,16 +218,7 @@ fn restart(ctx: &egui::Context, context: &PageContext<'_>, page: &mut SetupPage)
     let body = i18n::text(ctx, "home-restart-question-detail");
     let cancel = i18n::text(ctx, "setup-cancel");
     let confirm = i18n::text(ctx, "home-restart-confirm");
-    let texts = Question {
-        title: &question,
-        close: &close,
-        body: &body,
-        cancel: &cancel,
-        confirm: &confirm,
-        kind: ButtonKind::Danger,
-        icon: None,
-        width: DialogWidth::Small,
-    };
+    let texts = Question::danger(&question, &close, &body, &cancel, &confirm);
 
     let asked = widgets::question(ctx, Id::unique("toolbox_gui::setup::restart"), texts);
     if asked.confirmed {

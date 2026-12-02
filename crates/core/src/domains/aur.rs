@@ -17,6 +17,7 @@ use crate::domain::{Domain, Stage, Staged, Summary};
 use crate::features::packages::aur::build;
 use crate::{ChangeSet, SummaryCode};
 
+#[derive(Debug)]
 pub struct AurPackages;
 
 /// What the user wishes for an AUR package. `Paru` installs through paru's

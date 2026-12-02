@@ -99,6 +99,7 @@ pub trait Clock: Send + Sync {
 pub struct SystemClock;
 
 /// Blocks while a request runs, so call it off the GUI thread.
+#[derive(Debug)]
 pub struct Https {
     agent: Agent,
     host: &'static str,

@@ -1,21 +1,76 @@
 //! The Boot options page's edits, which wait in the queue. A refused one
-//! stays on the page until dismissed or the next edit is taken.
+//! stays on the page until dismissed or the next edit is taken. Also the
+//! menu and the file that came in.
 
 #[cfg(test)]
 mod tests;
 
-use toolbox_core::features::boot::edit::{Edit, edit};
-use toolbox_core::features::boot::set_loader;
-use toolbox_core::{ChangeSet, Snapshot};
+use std::sync::Arc;
 
-use super::Boot;
+use toolbox_core::domains::BootLoader;
+use toolbox_core::features::boot::edit::{Edit, edit};
+use toolbox_core::features::boot::{grub, set_loader};
+use toolbox_core::{ChangeSet, Snapshot};
+use toolbox_services::boot_menu::Menu;
+use toolbox_system::MenuRead;
+
+use super::jobs::Answer as Chooser;
+use super::{Boot, FileKind};
 use crate::command::{AppCommand, BootCommand};
 use crate::page::PageId;
-use crate::page_service::{Answer, Handled};
+use crate::page_service::{Answer, Handled, PageService, answers, dismissed};
 use crate::refused::{queue, queue_or_refuse};
 
-impl Boot {
-    pub fn handle(
+impl PageService for Boot {
+    fn dismiss_refusal(&mut self, page: PageId) -> bool {
+        dismissed(page, PageId::Boot, || self.set_refusal(None))
+    }
+
+    /// The systemd-boot settings come with the menu, and a wish the file
+    /// now meets drops out of the queue. A file the user chose comes back
+    /// as its edit.
+    fn take(&mut self, page: PageId, snapshot: &Snapshot) -> Vec<AppCommand> {
+        // The Kernels page takes its default from the same menu read.
+        if matches!(page, PageId::Boot | PageId::Kernels) {
+            let sdboot = snapshot.part::<BootLoader>() == Some(&BootLoader::SystemdBoot);
+            self.open(sdboot || grub(snapshot).is_ok());
+        }
+
+        let before = self.menu_identity();
+        let mut picked = None;
+        if let Some(jobs) = self.jobs.as_mut() {
+            if let Some(read) = jobs.menu_read().filter(|read| *read != MenuRead::Cancelled) {
+                self.menu = Arc::new(Menu::Read(read));
+            }
+
+            if let Some(answered) = jobs.picked() {
+                self.choosing = false;
+                match answered {
+                    Chooser::Chose(file) => picked = Some(file),
+                    Chooser::Cancelled => {}
+                    Chooser::Failed => self.chooser_failed = true,
+                }
+            }
+        }
+
+        let menu = (self.menu_identity() != before).then_some(Answer::Recombine);
+        let edit = picked.map(|picked| {
+            Answer::EditBoot(match picked.kind {
+                FileKind::Background => Edit::Background(picked.path),
+                FileKind::Theme => Edit::Theme(picked.path),
+            })
+        });
+
+        answers(menu.into_iter().chain(edit))
+    }
+
+    /// A plan may have generated the menu again.
+    fn plan_finished(&mut self, _succeeded: bool) -> Vec<AppCommand> {
+        self.refresh();
+        Vec::new()
+    }
+
+    fn handle(
         &mut self,
         command: &AppCommand,
         changes: &ChangeSet,
@@ -52,7 +107,9 @@ impl Boot {
             }
         }
     }
+}
 
+impl Boot {
     /// Also for a file the chooser picked, which comes from the page's
     /// own reads.
     pub fn edit(&mut self, change: Edit, changes: &ChangeSet, snapshot: &Snapshot) -> Handled {

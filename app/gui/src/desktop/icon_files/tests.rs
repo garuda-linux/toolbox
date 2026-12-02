@@ -26,7 +26,7 @@ fn drawn_uri(
     icons: &toolbox_gui_kit::icons::ThemeIcons,
 ) -> String {
     match icon
-        .image(Some(icons), Color32::WHITE)
+        .image(&egui::Context::default(), Some(icons), Color32::WHITE)
         .source(&egui::Context::default())
     {
         ImageSource::Bytes { uri, bytes: _ } | ImageSource::Uri(uri) => uri.into_owned(),
@@ -160,7 +160,7 @@ fn an_action_icon_is_read_by_its_plain_name_and_a_glyph_by_its_symbolic_one() {
     );
     assert_eq!(
         GO_HOME
-            .image(Some(&icons), Color32::RED)
+            .image(&egui::Context::default(), Some(&icons), Color32::RED)
             .image_options()
             .tint,
         Color32::RED,

@@ -2,6 +2,8 @@
 //! title, the addresses, servers and link are the rows. Nothing shows
 //! while NetworkManager does not run.
 
+use std::borrow::Cow;
+
 use egui::Ui;
 use toolbox_core::features::network::{InterfaceCard, Link, Signal, SignalQuality};
 use toolbox_gui_kit::UiExt as _;
@@ -13,11 +15,11 @@ use crate::network::Network;
 use crate::pages::PageContext;
 
 struct Labels {
-    interface: String,
-    ipv4: String,
-    ipv6: String,
-    dns: String,
-    mac: String,
+    interface: Cow<'static, str>,
+    ipv4: Cow<'static, str>,
+    ipv6: Cow<'static, str>,
+    dns: Cow<'static, str>,
+    mac: Cow<'static, str>,
 }
 
 pub fn show(ui: &mut Ui, context: &PageContext<'_>) {
@@ -34,7 +36,7 @@ pub fn show(ui: &mut Ui, context: &PageContext<'_>) {
 
 fn interface_card(ui: &mut Ui, interface: &InterfaceCard) {
     let ctx = ui.ctx().clone();
-    let text = |id: &str| i18n::text(&ctx, id).into_owned();
+    let text = |id: &str| i18n::text(&ctx, id);
 
     SectionHeading::new(&interface.connection, "").show(ui);
     ui.add_space(ui.tokens().sizes.heading_gap);
@@ -97,20 +99,27 @@ fn interface_card(ui: &mut Ui, interface: &InterfaceCard) {
 
 /// The rows of the link as label, value and whether the value has a copy
 /// button: the speed of a wire, or the network name and the signal of Wi-Fi.
-fn link_rows(ctx: &egui::Context, link: &Link) -> Vec<(String, String, bool)> {
-    let text = |id: &str| i18n::text(ctx, id).into_owned();
+fn link_rows(
+    ctx: &egui::Context,
+    link: &Link,
+) -> Vec<(Cow<'static, str>, Cow<'static, str>, bool)> {
+    let text = |id: &str| i18n::text(ctx, id);
 
     match link {
         Link::Wired { speed: Some(speed) } => vec![(
             text("network-card-speed"),
-            i18n::text_with(ctx, "network-speed", &[("mbps", Arg::from(speed))]).into_owned(),
+            i18n::text_with(ctx, "network-speed", &[("mbps", Arg::from(speed))]),
             false,
         )],
         Link::Wired { speed: None } => Vec::new(),
         Link::Wireless { ssid, signal } => {
             let mut rows = Vec::new();
             if let Some(ssid) = ssid {
-                rows.push((text("network-card-ssid"), ssid.to_string(), true));
+                rows.push((
+                    text("network-card-ssid"),
+                    Cow::Owned(ssid.to_string()),
+                    true,
+                ));
             }
 
             if let Some(signal) = signal {
@@ -127,8 +136,8 @@ fn link_rows(ctx: &egui::Context, link: &Link) -> Vec<(String, String, bool)> {
 }
 
 /// The signal as its word and the percent, such as "Good (57 %)".
-fn signal_text(ctx: &egui::Context, signal: Signal) -> String {
-    let word = i18n::text(ctx, quality_id(signal.quality())).into_owned();
+fn signal_text(ctx: &egui::Context, signal: Signal) -> Cow<'static, str> {
+    let word = i18n::text(ctx, quality_id(signal.quality()));
     let percent = signal.percent;
 
     i18n::text_with(
@@ -136,7 +145,6 @@ fn signal_text(ctx: &egui::Context, signal: Signal) -> String {
         "network-signal",
         &[("word", Arg::from(&word)), ("percent", Arg::from(percent))],
     )
-    .into_owned()
 }
 
 const fn quality_id(quality: SignalQuality) -> &'static str {

@@ -3,7 +3,7 @@ use egui::{OutputCommand, Theme};
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
 use egui_kittest::{Harness, SnapshotResults};
 
-use super::super::{PropertyTexts, number_field, property_list};
+use super::super::{NumberField, PropertyTexts, property_list};
 use crate::testing::harness;
 use crate::toasts::{ToastTexts, Toasts};
 
@@ -26,7 +26,10 @@ fn properties() -> Harness<'static, Toasts> {
                 list.row("Running since", "3 days");
                 list.row_with("Retries", None, |value| {
                     let mut retries = 3_u32;
-                    number_field(value, &mut retries, 0..=10, 72.0, ("Retries", "Retries"));
+                    NumberField::new(&mut retries, 0..=10)
+                        .width(72.0)
+                        .name("Retries")
+                        .show(value);
                 });
             });
 

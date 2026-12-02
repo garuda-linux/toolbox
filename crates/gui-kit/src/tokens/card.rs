@@ -9,11 +9,7 @@ use super::{contrast, mix};
 /// `FormCardBackground`'s test of a dark surface: one minus the weighted
 /// luma of the colour, at 0.4 or more.
 pub fn is_dark_surface(color: Color32) -> bool {
-    let (red, green, blue) = (
-        f32::from(color.r()) / 255.0,
-        f32::from(color.g()) / 255.0,
-        f32::from(color.b()) / 255.0,
-    );
+    let [red, green, blue, _] = color.to_normalized_gamma_f32();
 
     let darkness = 1.0 - 0.114_f32.mul_add(blue, 0.299_f32.mul_add(red, 0.587 * green));
     darkness >= 0.4

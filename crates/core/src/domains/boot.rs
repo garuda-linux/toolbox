@@ -23,6 +23,7 @@ use crate::{ChangeSet, Snapshot, SummaryCode};
 
 /// The variables of `/etc/default/grub`, each queued under its
 /// [`GrubKey`] with the [`GrubSetting`] it should get as the wish.
+#[derive(Debug)]
 pub struct GrubDefaults;
 
 impl GrubDefaults {
@@ -38,6 +39,7 @@ impl GrubDefaults {
 
 /// After [`GrubDefaults`], so a failed GRUB step leaves the slow rebuild
 /// of the initramfs undone.
+#[derive(Debug)]
 pub struct PlymouthThemes;
 
 impl crate::domain::Sealed for GrubDefaults {}

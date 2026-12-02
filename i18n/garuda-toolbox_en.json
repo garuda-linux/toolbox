@@ -4530,6 +4530,13 @@
     },
     "changes-inhibit-why": {
       "string": "Changes are being applied"
+    },
+    "changes-unsaved-title": {
+      "string": "Queued changes are not saved",
+      "developer_comment": "The dialog at start when the environment names no home folder, so the\nqueued changes have no file. HOME and XDG_STATE_HOME are environment\nvariables and stay as they are."
+    },
+    "changes-unsaved-body": {
+      "string": "Neither HOME nor XDG_STATE_HOME names an absolute folder, so the Toolbox has no place to save the queued changes. They are lost when the app closes. Set HOME to the home folder and open the Toolbox again."
     }
   },
   "cli": {
@@ -6107,8 +6114,8 @@
       "developer_comment": "A run from Home did not start, as other changes are being applied."
     },
     "home-queue-held": {
-      "string": "garuda-toolbox queue apply runs in a terminal, so the queued changes were not loaded and new ones are not saved. Open the Toolbox again once it is done.",
-      "developer_comment": "Over Home when garuda-toolbox queue apply ran in a terminal as the window opened."
+      "string": "garuda-toolbox queue apply runs in a terminal, so the queued changes are not shown yet. They come back here once it is done, together with the changes queued meanwhile.",
+      "developer_comment": "Over Home while garuda-toolbox queue apply, which ran in a terminal as the\nwindow opened, has not ended yet."
     }
   },
   "kernels": {

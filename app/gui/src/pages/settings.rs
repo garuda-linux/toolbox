@@ -14,7 +14,7 @@ use toolbox_plan::Toggle;
 
 use self::minutes::MinutesField;
 use super::header::title_header;
-use super::setting_row::{Words, row, switch_row};
+use super::setting_row::{Place, Switch, Words, row, switch_row};
 use super::{PageContext, PageView};
 use crate::i18n;
 use crate::i18n::Arg;
@@ -145,12 +145,12 @@ fn language(ui: &mut Ui, view: &SettingsView<'_>, send: Send<'_>) {
         .chain(offered.iter().map(|language| Some(language.to_string())))
         .collect();
 
-    let system = i18n::text(&ctx, "settings-language-system").into_owned();
-    let names: Vec<String> = std::iter::once(system)
-        .chain(offered.iter().map(i18n::name_of))
+    let system = i18n::text(&ctx, "settings-language-system");
+    let names: Vec<Cow<'static, str>> = std::iter::once(system)
+        .chain(offered.iter().map(i18n::name_of).map(Cow::Owned))
         .collect();
 
-    let shown: Vec<&str> = names.iter().map(String::as_str).collect();
+    let shown: Vec<&str> = names.iter().map(AsRef::as_ref).collect();
     let current = codes
         .iter()
         .position(|code| code.as_deref() == view.language);
@@ -221,13 +221,29 @@ fn blur_desktop(ui: &mut Ui, view: &SettingsView<'_>, send: Send<'_>) {
         description: i18n::text(&ctx, "settings-blur-desktop-unavailable"),
     };
 
-    switch_row(ui, false, &words.borrowed(), false, false);
+    switch_row(
+        ui,
+        Place::Rest,
+        &words.borrowed(),
+        Switch {
+            on: false,
+            enabled: false,
+        },
+    );
 }
 
 fn autostart(ui: &mut Ui, view: &SettingsView<'_>, send: Send<'_>) {
     let ctx = ui.ctx().clone();
     let words = texts(&ctx, "settings-autostart");
-    if switch_row(ui, true, &words.borrowed(), view.autostart, true) {
+    if switch_row(
+        ui,
+        Place::First,
+        &words.borrowed(),
+        Switch {
+            on: view.autostart,
+            enabled: true,
+        },
+    ) {
         send(SettingsCommand::StartAtLogin(!view.autostart));
     }
 }
@@ -240,7 +256,12 @@ fn automatic(ui: &mut Ui, view: &SettingsView<'_>, send: Send<'_>) -> bool {
     let words = texts(&ctx, "settings-refresh-auto");
 
     let on = status.refresh != RefreshInterval::Off;
-    if switch_row(ui, false, &words.borrowed(), on, true) {
+    if switch_row(
+        ui,
+        Place::Rest,
+        &words.borrowed(),
+        Switch { on, enabled: true },
+    ) {
         send(SettingsCommand::Refresh(
             status.turned(Toggle::from_on(!on)),
         ));
@@ -281,7 +302,12 @@ fn switch_setting(
 ) {
     let ctx = ui.ctx().clone();
     let words = texts(&ctx, id);
-    if switch_row(ui, false, &words.borrowed(), on, true) {
+    if switch_row(
+        ui,
+        Place::Rest,
+        &words.borrowed(),
+        Switch { on, enabled: true },
+    ) {
         send(command(!on));
     }
 }
@@ -290,7 +316,15 @@ fn copy_reports(ui: &mut Ui, view: &SettingsView<'_>, send: Send<'_>) {
     let ctx = ui.ctx().clone();
     let words = texts(&ctx, "settings-copy-reports");
     let copy = view.settings.diagnostics.copy_to_clipboard;
-    if switch_row(ui, true, &words.borrowed(), copy, true) {
+    if switch_row(
+        ui,
+        Place::First,
+        &words.borrowed(),
+        Switch {
+            on: copy,
+            enabled: true,
+        },
+    ) {
         send(SettingsCommand::CopyReports(!copy));
     }
 }

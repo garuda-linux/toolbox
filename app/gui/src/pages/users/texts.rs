@@ -1,3 +1,5 @@
+use std::borrow::Cow;
+
 use egui::Context;
 use toolbox_core::features::RefusalText as _;
 use toolbox_core::features::users::input::InputProblem;
@@ -11,25 +13,25 @@ use crate::i18n::Arg;
 
 /// Why a change or a typed value was refused. `name` names the account
 /// or group a refusal is about.
-pub fn problem(ctx: &Context, problem: InputProblem, name: &str) -> String {
-    problem.text_id().map_or_else(String::new, |id| {
-        i18n::text_with(ctx, id, &[("name", Arg::from(name))]).into_owned()
+pub fn problem(ctx: &Context, problem: InputProblem, name: &str) -> Cow<'static, str> {
+    problem.text_id().map_or_else(Cow::default, |id| {
+        i18n::text_with(ctx, id, &[("name", Arg::from(name))])
     })
 }
 
-pub(super) fn full_name_problem(ctx: &Context, rule: InvalidFullName) -> String {
+pub(super) fn full_name_problem(ctx: &Context, rule: InvalidFullName) -> Cow<'static, str> {
     InputProblem::FullName(rule)
         .text_id()
-        .map_or_else(String::new, |id| i18n::text(ctx, id).into_owned())
+        .map_or_else(Cow::default, |id| i18n::text(ctx, id))
 }
 
 /// What is wrong with a typed password.
-pub(super) fn password_problem(ctx: &Context, problem: InvalidPassword) -> String {
-    i18n::text(ctx, password_id(problem)).into_owned()
+pub(super) fn password_problem(ctx: &Context, problem: InvalidPassword) -> Cow<'static, str> {
+    i18n::text(ctx, password_id(problem))
 }
 
-pub(super) fn mismatch(ctx: &Context) -> String {
-    i18n::text(ctx, "users-password-mismatch").into_owned()
+pub(super) fn mismatch(ctx: &Context) -> Cow<'static, str> {
+    i18n::text(ctx, "users-password-mismatch")
 }
 
 /// The ids are literals, so grep and the catalog checks see each one.
@@ -43,12 +45,12 @@ const fn password_id(problem: InvalidPassword) -> &'static str {
 
 /// The note on why the lock flags are missing, `None` once they are known
 /// or before the page asked.
-pub fn locks(ctx: &Context, locks: &Locks) -> Option<String> {
+pub fn locks(ctx: &Context, locks: &Locks) -> Option<Cow<'static, str>> {
     match locks {
         Locks::NotAsked | Locks::Known(_) => None,
-        Locks::Loading => Some(i18n::text(ctx, "users-locks-loading").into_owned()),
-        Locks::Refused(refusal) => Some(i18n::text(ctx, refused_lock_id(*refusal)).into_owned()),
-        Locks::Unknown => Some(i18n::text(ctx, "users-locks-unknown").into_owned()),
+        Locks::Loading => Some(i18n::text(ctx, "users-locks-loading")),
+        Locks::Refused(refusal) => Some(i18n::text(ctx, refused_lock_id(*refusal))),
+        Locks::Unknown => Some(i18n::text(ctx, "users-locks-unknown")),
     }
 }
 
@@ -63,7 +65,7 @@ pub const fn refused_lock_id(refusal: Refusal) -> &'static str {
     }
 }
 
-pub fn run(ctx: &Context, run: &PageRun) -> Option<String> {
+pub fn run(ctx: &Context, run: &PageRun) -> Option<Cow<'static, str>> {
     let id = match run {
         PageRun::None => return None,
         PageRun::Sent(kind, _) | PageRun::Running(kind, _) => match kind {
@@ -80,7 +82,7 @@ pub fn run(ctx: &Context, run: &PageRun) -> Option<String> {
         },
     };
 
-    Some(i18n::text_with(ctx, id, &[("user", Arg::from(run.user()))]).into_owned())
+    Some(i18n::text_with(ctx, id, &[("user", Arg::from(run.user()))]))
 }
 
 pub fn list(ctx: &Context, names: impl IntoIterator<Item = impl AsRef<str>>) -> String {

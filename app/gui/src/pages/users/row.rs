@@ -59,7 +59,7 @@ pub(super) fn controls_width(ui: &Ui, removing: bool) -> f32 {
 fn words(ui: &mut Ui, context: &PageContext<'_>, row: &UserRow) {
     let ctx = ui.ctx().clone();
     let tokens = ui.tokens();
-    let text = |id: &str| i18n::text(&ctx, id).into_owned();
+    let text = |id: &str| i18n::text(&ctx, id);
     toolbox_gui_kit::widgets::title_line(ui, false, |ui| {
         let title = rich(
             ui,
@@ -121,7 +121,7 @@ fn controls(
     dialog: &mut Option<Dialog>,
 ) {
     let ctx = ui.ctx().clone();
-    let text = |id: &str| i18n::text(&ctx, id).into_owned();
+    let text = |id: &str| i18n::text(&ctx, id);
     if !row.editable {
         // The controls lie in a row that never wraps, so a longer
         // translation ran past the row's edge. Two lines fit its height.
@@ -170,7 +170,7 @@ fn controls(
 /// An account queued for removal gets no new password.
 fn menu(ui: &mut Ui, context: &PageContext<'_>, row: &UserRow, dialog: &mut Option<Dialog>) {
     let ctx = ui.ctx().clone();
-    let text = |id: &str| i18n::text(&ctx, id).into_owned();
+    let text = |id: &str| i18n::text(&ctx, id);
     let name = &row.user.name;
     let removing = row.queued.removal.is_some();
     if !removing && text_item(ui, &text("users-password"), !context.busy) {

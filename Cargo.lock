@@ -5768,6 +5768,7 @@ dependencies = [
  "toolbox-config",
  "toolbox-core",
  "toolbox-exec",
+ "toolbox-fs",
  "toolbox-gui-kit",
  "toolbox-guide",
  "toolbox-https",
@@ -5805,6 +5806,9 @@ dependencies = [
  "parking_lot",
  "resvg",
  "skrifa",
+ "thiserror 2.0.21",
+ "toolbox-fs",
+ "toolbox-plan",
  "toolbox-pty",
  "toolbox-terminal",
  "tracing",
@@ -5853,6 +5857,8 @@ name = "toolbox-instance"
 version = "7.0.0"
 dependencies = [
  "parking_lot",
+ "strum",
+ "thiserror 2.0.21",
  "tokio",
  "toolbox-plan",
  "tracing",

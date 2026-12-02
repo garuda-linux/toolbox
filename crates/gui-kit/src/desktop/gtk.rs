@@ -12,7 +12,7 @@ pub mod settings;
 use std::collections::BTreeMap;
 
 use egui::Color32;
-use egui::ecolor::linear_u8_from_linear_f32;
+use egui::ecolor::{HexColor, linear_u8_from_linear_f32};
 
 use super::Colors;
 
@@ -110,27 +110,14 @@ fn color(value: &str) -> Option<Color32> {
     Some(Color32::from_rgba_unmultiplied(red, green, blue, alpha))
 }
 
-/// `rgb`, `rrggbb` or `rrggbbaa`.
-#[expect(
-    clippy::disallowed_methods,
-    reason = "the palette and the desktop parsers are where colours are made"
-)]
+/// `rgb`, `rgba`, `rrggbb` or `rrggbbaa`.
 fn hex_color(hex: &str) -> Option<Color32> {
+    // `from_str_radix` takes a leading sign, which no colour has.
     if !hex.chars().all(|digit| digit.is_ascii_hexdigit()) {
         return None;
     }
 
-    let full = match hex.len() {
-        3 => {
-            let doubled: String = hex.chars().flat_map(|digit| [digit, digit]).collect();
-            format!("{doubled}ff")
-        }
-        6 => format!("{hex}ff"),
-        8 => hex.to_owned(),
-        _ => return None,
-    };
-
-    let [red, green, blue, alpha] = u32::from_str_radix(&full, 16).ok()?.to_be_bytes();
-
-    Some(Color32::from_rgba_unmultiplied(red, green, blue, alpha))
+    HexColor::from_str_without_hash(hex)
+        .ok()
+        .map(|colour| colour.color())
 }

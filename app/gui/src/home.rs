@@ -21,7 +21,7 @@ use toolbox_system::{CallError, Facts, Status};
 pub use self::merge_reads::{MergeReads, Merges};
 use crate::command::{AppCommand, HomeCommand};
 use crate::page::PageId;
-use crate::page_service::Handled;
+use crate::page_service::{Handled, PageService};
 use crate::pages::home::{HomeFacts, HomeProblem};
 use crate::power::Power;
 use crate::programs::Programs;
@@ -123,6 +123,16 @@ impl Home {
         self.problem = problem;
     }
 
+    /// The queue `queue apply` held came back with `lost` changes
+    /// missing. A banner of another kind stays unless changes were lost.
+    pub fn queue_freed(&mut self, lost: usize) {
+        match lost {
+            0 if self.problem == Some(HomeProblem::QueueHeld) => self.problem = None,
+            0 => {}
+            count => self.problem = Some(HomeProblem::QueueLost(count)),
+        }
+    }
+
     /// The AUR packages the last status check found outdated. `None` while no
     /// check answered or the last one failed, which takes paru's own path, as
     /// the Packages page reads the same status.
@@ -193,8 +203,10 @@ impl Home {
             power.restart(self.restart_refused.0.clone());
         }
     }
+}
 
-    pub fn handle(
+impl PageService for Home {
+    fn handle(
         &mut self,
         command: &AppCommand,
         changes: &ChangeSet,
@@ -242,8 +254,11 @@ impl Home {
         }
     }
 
-    /// A failed read shows on the page, which offers to read again.
-    pub fn take(&mut self) {
+    /// A failed read shows on the page, which offers to read again. The
+    /// status and the programs are not read when the window comes back:
+    /// the programs only change through the app's own plans, and the
+    /// status checks reach the network, so they follow their period.
+    fn take(&mut self, _page: PageId, _snapshot: &Snapshot) -> Vec<AppCommand> {
         self.status.take();
         self.facts.take();
         self.news.take();
@@ -252,12 +267,15 @@ impl Home {
         if let Some(error) = self.restart_refused.1.try_iter().last() {
             self.problem = Some(HomeProblem::Restart(error));
         }
+
+        Vec::new()
     }
 
     /// A plan may have changed the packages and programs they count.
-    pub fn plan_finished(&self) {
+    fn plan_finished(&mut self, _succeeded: bool) -> Vec<AppCommand> {
         self.status.refresh();
         self.facts.refresh();
         self.programs.refresh();
+        Vec::new()
     }
 }

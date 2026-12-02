@@ -14,6 +14,7 @@ mod tests;
 pub mod texts;
 
 use egui::Ui;
+use strum::VariantArray as _;
 use toolbox_core::features::users::run::{PageRun, Retry, RetryStep};
 use toolbox_core::features::users::view::{self, Shown};
 use toolbox_gui_kit::widgets::{
@@ -35,7 +36,7 @@ use crate::users::Users;
 /// computer of one person has.
 const SKELETON_ROWS: usize = 4;
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, strum::VariantArray)]
 enum Tab {
     #[default]
     Users,
@@ -99,8 +100,7 @@ impl PageView for UsersPage {
         };
 
         let reading = context.service::<Users>().reading();
-        let tabs = [Tab::Users, Tab::Groups];
-        let done = tabbed_header_reading(ui, ids, &tabs, self.tab, reading);
+        let done = tabbed_header_reading(ui, ids, Tab::VARIANTS, self.tab, reading);
         if let Some(picked) = done.picked {
             self.tab = picked;
         }
@@ -215,7 +215,7 @@ pub fn accounts_ready(
     row_height: f32,
 ) -> bool {
     let ctx = ui.ctx().clone();
-    let text = |id: &str| i18n::text(&ctx, id).into_owned();
+    let text = |id: &str| i18n::text(&ctx, id);
     if !context.probed {
         let name = text(reading_id);
         card(ui, |ui| skeleton_rows(ui, SKELETON_ROWS, row_height, &name));
@@ -247,7 +247,13 @@ fn notes(ui: &mut Ui, context: &PageContext<'_>, tab: Tab) {
     let ctx = ui.ctx().clone();
     let dismiss = i18n::text(&ctx, "users-dismiss");
     let refused = context.service::<Users>().refusal();
-    refused_page_banner(ui, context, refused, PageId::Users, "users-dismiss");
+    refused_page_banner(
+        ui,
+        context,
+        refused,
+        Tone::Error,
+        (PageId::Users, "users-dismiss"),
+    );
 
     let run = context.service::<Users>().run();
     if let Some(text) = texts::run(&ctx, run) {

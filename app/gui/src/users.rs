@@ -113,41 +113,8 @@ impl Users {
         self.run = PageRun::Sent(kind, user);
     }
 
-    pub fn plan_started(&mut self) {
-        self.run = std::mem::take(&mut self.run).started();
-    }
-
-    pub fn plan_refused(&mut self) {
-        self.run = std::mem::take(&mut self.run).refused();
-    }
-
     pub fn dismiss_run(&mut self) {
         self.run = PageRun::None;
-    }
-
-    /// A plan ended: it may have locked an account or set a password.
-    pub fn plan_finished(&mut self, succeeded: bool) {
-        self.run = std::mem::take(&mut self.run).finished(succeeded);
-        if self.locks != Locks::NotAsked {
-            self.read();
-        }
-    }
-
-    /// Takes the answers since the last frame. Returns whether the lock
-    /// flags changed, so the snapshot takes them.
-    pub fn take(&mut self) -> bool {
-        let Some(answer) = self.reads.as_mut().and_then(Asked::take) else {
-            return false;
-        };
-
-        if let Err(problem) = &answer {
-            tracing::info!("the lock state of accounts is unknown: {problem:?}");
-        }
-
-        let before = self.flags();
-        self.locks = Locks::of_answer(answer);
-
-        before != self.flags()
     }
 
     fn read(&mut self) {

@@ -115,5 +115,5 @@ pub use strum::VariantArray;
 pub use toggle::{Toggle, option_as_bool};
 pub use user_config::{
     ConfigReload, ConfigWord, EditError, HomePath, InvalidConfigWord, InvalidHomePath, Rewrite,
-    UserConfigEdit,
+    UserConfigEdit, ini,
 };

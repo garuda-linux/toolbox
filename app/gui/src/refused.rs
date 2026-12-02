@@ -4,9 +4,11 @@
 #[cfg(test)]
 mod tests;
 
+use std::borrow::Cow;
+
 use toolbox_core::ChangeSet;
 pub use toolbox_core::features::Refused;
-use toolbox_core::features::{RefusalText, protection_text_id};
+use toolbox_core::features::{RefusalText, protection_text_id, toggles};
 use toolbox_plan::PackageName;
 use toolbox_services::queue::clicked::on_copy;
 
@@ -16,13 +18,17 @@ use crate::page_service::Handled;
 
 /// The text of a refusal, in the window's language.
 pub trait Shown {
-    fn text(&self, ctx: &egui::Context) -> String {
+    fn text(&self, ctx: &egui::Context) -> Cow<'static, str> {
         self.text_with(ctx, &[])
     }
 
     /// With the placeables a text needs beside `$name`, such as the
     /// `$why` of a protected package.
-    fn text_with<'a>(&'a self, ctx: &egui::Context, more: &[(&'static str, Arg<'a>)]) -> String;
+    fn text_with<'a>(
+        &'a self,
+        ctx: &egui::Context,
+        more: &[(&'static str, Arg<'a>)],
+    ) -> Cow<'static, str>;
 }
 
 /// What a text names as `$name`. `()` names nothing, as the texts of
@@ -43,6 +49,13 @@ impl Subject for PackageName {
     }
 }
 
+/// A switch names the package, the account or the entry its rule is about.
+impl Subject for toggles::Subject {
+    fn name(&self) -> Option<&str> {
+        Some(self.as_str())
+    }
+}
+
 impl Subject for () {
     fn name(&self) -> Option<&str> {
         None
@@ -51,7 +64,11 @@ impl Subject for () {
 
 /// A protected package's text also names why it stays, as `$why`.
 impl<R: RefusalText, S: Subject> Shown for Refused<R, S> {
-    fn text_with<'a>(&'a self, ctx: &egui::Context, more: &[(&'static str, Arg<'a>)]) -> String {
+    fn text_with<'a>(
+        &'a self,
+        ctx: &egui::Context,
+        more: &[(&'static str, Arg<'a>)],
+    ) -> Cow<'static, str> {
         let why = self
             .refusal
             .protection()
@@ -66,9 +83,9 @@ impl<R: RefusalText, S: Subject> Shown for Refused<R, S> {
             .collect();
 
         args.extend_from_slice(more);
-        self.refusal.text_id().map_or_else(String::new, |id| {
-            i18n::text_with(ctx, id, &args).into_owned()
-        })
+        self.refusal
+            .text_id()
+            .map_or_else(Cow::default, |id| i18n::text_with(ctx, id, &args))
     }
 }
 

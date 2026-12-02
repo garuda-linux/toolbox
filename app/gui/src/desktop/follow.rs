@@ -54,6 +54,7 @@ struct Kept {
 
 /// The apps the catalogs offer, whose pictures follow the icon theme, and
 /// the lookup the rows that ask as they show share.
+#[derive(Debug)]
 pub struct CatalogApps {
     pub names: Arc<[String]>,
     pub pictures: Arc<Indexed<SystemIcons>>,

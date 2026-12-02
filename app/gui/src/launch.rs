@@ -19,7 +19,7 @@ use toolbox_config::Paths;
 use toolbox_gui_kit::toasts::ToastKind;
 use toolbox_system::{ProgramRunner, RunError, SystemRunner};
 
-use self::stderr::StderrFile;
+pub(crate) use self::stderr::StderrFile;
 use crate::command::{AppCommand, CommandSender};
 use crate::i18n::Arg;
 use crate::spawn::spawn_logged;

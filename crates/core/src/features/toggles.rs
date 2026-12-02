@@ -8,13 +8,15 @@
 mod also;
 mod guards;
 pub mod shown;
+mod subject;
 pub mod summary;
 #[cfg(test)]
 mod tests;
 
 use toolbox_catalog::{Check, ToggleCatalog, ToggleEntry};
-use toolbox_plan::{GroupName, PackageName, Protection};
+use toolbox_plan::{EntryId, GroupName, PackageName, Protection};
 
+pub use self::subject::Subject;
 use crate::domains::{
     Accounts, CurrentUser, EnabledUnits, EnabledUserUnits, Groups, InstalledPackages, Membership,
     Packages, SyncPackages, SystemUnits, UserConfigStates, UserConfigWish, UserConfigs, UserUnits,
@@ -41,8 +43,7 @@ impl EntryState {
     }
 }
 
-/// What the refusal names is its [`Refused::subject`]: the kernel, the
-/// protected package, or the account of the membership.
+/// What the refusal names is its [`Subject`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Refusal {
     Unknown,
@@ -69,24 +70,6 @@ impl From<Refusal> for &'static str {
             Refusal::Kernel(refusal) => refusal.code(),
             Refusal::Protected(why) | Refusal::TakesAlong(why) => why.into_str(),
         }
-    }
-}
-
-impl Refusal {
-    /// The Users page's text for a membership names the group it is the
-    /// primary group of, else the user.
-    pub(super) fn of_membership(refusal: users::Refusal, membership: &Membership) -> Refused<Self> {
-        let name = if refusal == users::Refusal::PrimaryGroup {
-            membership.group.as_str()
-        } else {
-            membership.user.as_str()
-        };
-
-        Refused::new(Self::Account(refusal), name.to_owned())
-    }
-
-    pub(super) fn of_package(self, package: &PackageName) -> Refused<Self> {
-        Refused::new(self, package.as_str().to_owned())
     }
 }
 
@@ -149,17 +132,17 @@ pub fn is_offered(entry: &ToggleEntry, snapshot: &Snapshot, changes: &ChangeSet)
 /// a group change the Users page would refuse. Nothing is queued then.
 pub fn toggle(
     catalog: &ToggleCatalog,
-    id: &str,
+    id: &EntryId,
     wish: Toggle,
     snapshot: &Snapshot,
     changes: &mut ChangeSet,
-) -> Result<(), Refused<Refusal>> {
+) -> Result<(), Refused<Refusal, Subject>> {
     let entry = catalog
-        .entry(id)
-        .ok_or_else(|| Refused::new(Refusal::Unknown, id.to_owned()))?;
+        .entry(id.as_str())
+        .ok_or_else(|| Refusal::Unknown.of_entry(id))?;
 
     if wish.is_on() && !is_met(catalog, entry, snapshot, changes) {
-        return Err(Refused::new(Refusal::Unmet, id.to_owned()));
+        return Err(Refusal::Unmet.of_entry(id));
     }
 
     // The opposite wish queued means the user takes it back. Without a probe
@@ -182,7 +165,7 @@ pub fn toggle(
     }
 
     if !wish.is_on() {
-        drop_dependents(catalog, id, snapshot, changes);
+        drop_dependents(catalog, id.as_str(), snapshot, changes);
     }
 
     Ok(())
@@ -202,7 +185,7 @@ fn turn_off_conflicts(
         .collect();
 
     for rival in rivals {
-        if let Err(refusal) = toggle(catalog, rival.id(), Toggle::Off, snapshot, changes) {
+        if let Err(refusal) = toggle(catalog, rival.entry_id(), Toggle::Off, snapshot, changes) {
             tracing::warn!("{} stays on: {}", rival.id(), refusal.refusal.code());
         }
     }

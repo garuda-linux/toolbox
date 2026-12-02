@@ -77,7 +77,7 @@ impl PageView for SetupPage {
     fn ui(&mut self, ui: &mut Ui, context: &PageContext<'_>) {
         let _ui = tracing::trace_span!("setup ui").entered();
         let ctx = ui.ctx().clone();
-        let text = |id: &str| i18n::text(&ctx, id).into_owned();
+        let text = |id: &str| i18n::text(&ctx, id);
         if context.catalogs.setup.catalog.is_err() {
             empty_state(ui, icons::HELP_ABOUT, &text("setup-unavailable"), "");
             return;

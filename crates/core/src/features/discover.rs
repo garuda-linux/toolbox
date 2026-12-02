@@ -10,7 +10,7 @@ mod tests;
 pub mod view;
 
 use toolbox_catalog::{Check, ToggleCatalog, ToggleEntry, ToggleSection};
-use toolbox_plan::PackageName;
+use toolbox_plan::{EntryId, PackageName};
 
 use super::Refused;
 use super::search::ranked::Rank;
@@ -140,16 +140,16 @@ impl Apps {
     /// [`toggles::toggle`] refuses.
     pub fn toggle(
         &self,
-        id: &str,
+        id: &EntryId,
         wish: Toggle,
         snapshot: &Snapshot,
         changes: &mut ChangeSet,
-    ) -> Result<(), Refused<toggles::Refusal>> {
+    ) -> Result<(), Refused<toggles::Refusal, toggles::Subject>> {
         let catalog = self
             .catalogs
             .iter()
-            .find(|catalog| catalog.entry(id).is_some())
-            .ok_or_else(|| Refused::new(toggles::Refusal::Unknown, id.to_owned()))?;
+            .find(|catalog| catalog.entry(id.as_str()).is_some())
+            .ok_or_else(|| toggles::Refusal::Unknown.of_entry(id))?;
 
         toggles::toggle(catalog, id, wish, snapshot, changes)
     }

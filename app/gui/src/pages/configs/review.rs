@@ -20,6 +20,7 @@ use toolbox_gui_kit::{UiExt as _, icons};
 
 use super::texts;
 use crate::command::ConfigsCommand;
+use crate::configs::Configs;
 use crate::i18n;
 use crate::i18n::Arg;
 use crate::pages::PageContext;
@@ -59,7 +60,7 @@ pub fn show(ctx: &Context, context: &PageContext<'_>, session: &Session) -> bool
                 ui,
                 |ui| {
                     words(ui, session, changes, &path);
-                    diff(ui, changes);
+                    diff(ui, changes, context.service::<Configs>().compared());
                 },
                 |ui| buttons(ui, context, session),
             )
@@ -103,16 +104,7 @@ fn ask_discard(ctx: &Context, context: &PageContext<'_>, path: &str) {
     let cancel = i18n::text(ctx, "configs-discard-keep");
 
     let confirm = i18n::text(ctx, "configs-discard");
-    let texts = Question {
-        title: &title,
-        close: &close,
-        body: &body,
-        cancel: &cancel,
-        confirm: &confirm,
-        kind: ButtonKind::Danger,
-        icon: None,
-        width: DialogWidth::Small,
-    };
+    let texts = Question::danger(&title, &close, &body, &cancel, &confirm);
 
     let asked = question(ctx, discard_question().dialog(), texts);
     if asked.confirmed {
@@ -173,9 +165,9 @@ fn words(ui: &mut Ui, session: &Session, changes: &Changes, path: &str) {
 /// A unified diff with both files' line numbers in a gutter and tinted
 /// added and removed rows. A rewrite near the size cap has tens of
 /// thousands of lines, so only the rows in sight are painted.
-fn diff(ui: &mut Ui, changes: &Changes) {
+fn diff(ui: &mut Ui, changes: &Changes, comparison: u64) {
     let ctx = ui.ctx().clone();
-    let rows = lines::cached(&ctx, &changes.plain);
+    let rows = lines::cached(&ctx, comparison, &changes.plain);
     let font = TextStyle::Monospace.resolve(ui.style());
     let (line_height, column) =
         ctx.fonts_mut(|atlas| (atlas.row_height(&font), atlas.glyph_width(&font, ' ')));
@@ -192,7 +184,7 @@ fn diff(ui: &mut Ui, changes: &Changes) {
         extent: column.mul_add(f32::from(rows.columns) + 2.0, text_left + gap),
     };
 
-    let name = i18n::text(&ctx, "configs-review-diff").into_owned();
+    let name = i18n::text(&ctx, "configs-review-diff");
     let height = super::text_room(ui);
     let area = ui
         .scope(|ui| {
@@ -318,7 +310,7 @@ fn lines_in_words(ctx: &Context, covered: Covered) -> String {
 
 fn buttons(ui: &mut Ui, context: &PageContext<'_>, session: &Session) -> Option<ConfigsCommand> {
     let ctx = ui.ctx().clone();
-    let text = |id: &str| i18n::text(&ctx, id).into_owned();
+    let text = |id: &str| i18n::text(&ctx, id);
     let failed = session.problem().is_some();
     let (save, compare_again, discard, cancel) = (
         text("configs-save"),

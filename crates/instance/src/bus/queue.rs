@@ -9,10 +9,9 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use tokio::sync::oneshot;
+use zbus::names::BusName;
 
 use super::{BUS_NAME, OBJECT_PATH};
-
-const INTERFACE: &str = "org.garudalinux.toolbox.Queue";
 
 /// A whole queue fits many times over. Larger texts are refused unread.
 pub(crate) const MAX_QUEUE_TEXT: usize = 256 * 1024;
@@ -29,7 +28,8 @@ pub enum Question {
 
 /// Why the window did not do what a command asked. Crosses the bus as
 /// its code, so the command picks its own words.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, strum::IntoStaticStr, strum::EnumString)]
+#[strum(serialize_all = "kebab-case")]
 pub enum Refusal {
     Busy,
     Invalid,
@@ -60,34 +60,25 @@ pub(super) struct Queue {
     pub(super) limit: Duration,
 }
 
+#[zbus::proxy(interface = "org.garudalinux.toolbox.Queue")]
+trait QueueClient {
+    fn changes(&self) -> zbus::Result<String>;
+    fn edit(&self, change: &str) -> zbus::Result<()>;
+}
+
+#[derive(Debug)]
 pub struct Window {
-    connection: zbus::Connection,
+    queue: QueueClientProxy<'static>,
 }
 
 impl Refusal {
-    pub const fn code(self) -> &'static str {
-        match self {
-            Self::Busy => "busy",
-            Self::Invalid => "invalid",
-            Self::TooLarge => "too-large",
-            Self::TooMany => "too-many",
-            Self::NoAnswer => "no-answer",
-            Self::Unsupported => "unsupported",
-        }
+    pub fn code(self) -> &'static str {
+        self.into()
     }
 
     /// The refusal behind a code, `None` for one this version lacks.
     pub fn from_code(code: &str) -> Option<Self> {
-        [
-            Self::Busy,
-            Self::Invalid,
-            Self::TooLarge,
-            Self::TooMany,
-            Self::NoAnswer,
-            Self::Unsupported,
-        ]
-        .into_iter()
-        .find(|refusal| refusal.code() == code)
+        code.parse().ok()
     }
 }
 
@@ -134,38 +125,25 @@ impl Window {
             return Ok(None);
         };
 
-        let reply = connection
-            .call_method(
-                Some("org.freedesktop.DBus"),
-                "/org/freedesktop/DBus",
-                Some("org.freedesktop.DBus"),
-                "NameHasOwner",
-                &(BUS_NAME,),
-            )
+        let runs = zbus::fdo::DBusProxy::new(&connection)
+            .await?
+            .name_has_owner(BusName::try_from(BUS_NAME)?)
             .await?;
 
-        let runs: bool = reply.body().deserialize()?;
+        if !runs {
+            return Ok(None);
+        }
 
-        Ok(runs.then_some(Self { connection }))
+        let queue = QueueClientProxy::new(&connection, BUS_NAME, OBJECT_PATH).await?;
+
+        Ok(Some(Self { queue }))
     }
 
     /// # Errors
     ///
     /// The window's refusal, or [`Refusal::NoAnswer`] for a bus error.
     pub async fn changes(&self) -> Result<String, Refusal> {
-        let reply = answer(self.connection.call_method(
-            Some(BUS_NAME),
-            OBJECT_PATH,
-            Some(INTERFACE),
-            "Changes",
-            &(),
-        ))
-        .await?;
-
-        let text: String = reply.body().deserialize().map_err(|error| {
-            tracing::warn!("the window's queue came in an unknown shape: {error}");
-            Refusal::Invalid
-        })?;
+        let text = answer(self.queue.changes()).await?;
 
         if text.len() > MAX_QUEUE_TEXT {
             return Err(Refusal::TooLarge);
@@ -182,21 +160,11 @@ impl Window {
             return Err(Refusal::TooLarge);
         }
 
-        answer(self.connection.call_method(
-            Some(BUS_NAME),
-            OBJECT_PATH,
-            Some(INTERFACE),
-            "Edit",
-            &(change,),
-        ))
-        .await
-        .map(drop)
+        answer(self.queue.edit(change)).await
     }
 }
 
-async fn answer(
-    call: impl Future<Output = zbus::Result<zbus::message::Message>>,
-) -> Result<zbus::message::Message, Refusal> {
+async fn answer<T>(call: impl Future<Output = zbus::Result<T>>) -> Result<T, Refusal> {
     match tokio::time::timeout(ANSWER_LIMIT + super::BUS_LIMIT, call).await {
         Ok(Ok(reply)) => Ok(reply),
         Ok(Err(error)) => Err(refusal(&error)),
@@ -222,6 +190,14 @@ fn refusal(error: &zbus::Error) -> Refusal {
         ) {
             return Refusal::Unsupported;
         }
+    }
+
+    if matches!(
+        error,
+        zbus::Error::SignatureMismatch(..) | zbus::Error::IncorrectType
+    ) {
+        tracing::warn!("the window's queue came in an unknown shape: {error}");
+        return Refusal::Invalid;
     }
 
     tracing::warn!("the window's queue did not answer: {error}");

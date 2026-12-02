@@ -56,7 +56,7 @@ pub struct GuidePage {
     fresh: bool,
     search: String,
     /// The last search and its hits, kept while the search stays.
-    found: (String, Vec<Hit>),
+    found: (String, Vec<Hit<'static>>),
     /// A page asked for that the guide lacks, until the toast says so.
     missing: Option<String>,
     /// The source and description of the picture shown large.

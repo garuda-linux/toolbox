@@ -24,6 +24,7 @@ pub trait Editing: Send + Sync {
     fn after_edit(&self, copies: &EditFolder, copy: &EditCopy) -> io::Result<()>;
 }
 
+#[derive(Debug)]
 pub struct SystemEditor;
 
 impl Editing for SystemEditor {
@@ -37,6 +38,7 @@ impl Editing for SystemEditor {
 }
 
 /// Runs no editor. `stand_in_edit` takes the edit's place.
+#[derive(Debug)]
 pub struct DryRunEditor;
 
 impl Editing for DryRunEditor {

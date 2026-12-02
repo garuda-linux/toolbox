@@ -19,15 +19,14 @@ use unread::{placeholder, unreadable_index, unreadable_page};
 
 use super::row::{self, PackageRow, Row};
 use super::{PackagesPage, aur, shows_aur};
-use crate::command::{AppCommand, PackagesCommand};
+use crate::command::PackagesCommand;
 use crate::i18n;
 use crate::packages::{Packages, Read};
 use crate::page::PageId;
 use crate::pages::PageContext;
 use crate::pages::header::{refresh_header_reading, search};
-use crate::pages::rows::refusal_banner;
+use crate::pages::rows::refused_page_banner;
 use crate::pages::search_empty::search_empty_state;
-use crate::refused::Shown as _;
 
 /// The rows of `places` in `entries`, each built only when the list draws
 /// it: the AUR alone has about a hundred thousand.
@@ -323,14 +322,12 @@ pub fn nothing(page: &mut PackagesPage, ui: &mut Ui) {
 }
 
 pub fn refusal(ui: &mut Ui, context: &PageContext<'_>) {
-    let Some(refusal) = context.service::<Packages>().refusal() else {
-        return;
-    };
-
-    let text = refusal.text(ui.ctx());
-    if refusal_banner(ui, Tone::Error, &text, "packages-dismiss") {
-        context
-            .commands
-            .send(AppCommand::DismissRefusal(PageId::Packages));
-    }
+    let refused = context.service::<Packages>().refusal();
+    refused_page_banner(
+        ui,
+        context,
+        refused,
+        Tone::Error,
+        (PageId::Packages, "packages-dismiss"),
+    );
 }

@@ -22,10 +22,12 @@ use crate::pages::packages::repository;
 /// Kept so the palette finds its rows again once a read lands.
 pub(super) type Lists = (Option<Arc<Catalog>>, Option<Arc<AurCatalog>>);
 
-pub fn lists(context: &PageContext<'_>) -> Lists {
-    fn known<T>(read: &Read<Arc<T>>) -> Option<Arc<T>> {
+type Current<'a> = (Option<&'a Arc<Catalog>>, Option<&'a Arc<AurCatalog>>);
+
+fn current<'a>(context: &'a PageContext<'_>) -> Current<'a> {
+    const fn known<T>(read: &Read<Arc<T>>) -> Option<&Arc<T>> {
         match read {
-            Read::Known(list) => Some(Arc::clone(list)),
+            Read::Known(list) => Some(list),
             Read::Loading | Read::Unavailable | Read::Failed => None,
         }
     }
@@ -35,16 +37,24 @@ pub fn lists(context: &PageContext<'_>) -> Lists {
     (known(service.index()), aur)
 }
 
-pub fn same(one: &Lists, other: &Lists) -> bool {
-    fn same<T>(one: Option<&Arc<T>>, other: Option<&Arc<T>>) -> bool {
-        match (one, other) {
-            (Some(one), Some(other)) => Arc::ptr_eq(one, other),
+pub fn lists(context: &PageContext<'_>) -> Lists {
+    let (index, aur) = current(context);
+    (index.cloned(), aur.cloned())
+}
+
+/// Whether `kept` still holds the lists `context` shows, compared without
+/// taking them.
+pub fn unchanged(kept: &Lists, context: &PageContext<'_>) -> bool {
+    fn same<T>(kept: Option<&Arc<T>>, now: Option<&Arc<T>>) -> bool {
+        match (kept, now) {
+            (Some(kept), Some(now)) => Arc::ptr_eq(kept, now),
             (None, None) => true,
             (Some(_), None) | (None, Some(_)) => false,
         }
     }
 
-    same(one.0.as_ref(), other.0.as_ref()) && same(one.1.as_ref(), other.1.as_ref())
+    let (index, aur) = current(context);
+    same(kept.0.as_ref(), index) && same(kept.1.as_ref(), aur)
 }
 
 const fn shows_aur(context: &PageContext<'_>) -> bool {
