@@ -1,8 +1,9 @@
 //! News of Garuda Linux and Arch Linux, read from their RSS feeds only:
 //! fixed addresses, nothing built from input. A [`Cache`] per feed
-//! downloads it at most every [`REFRESH_EVERY`] and keeps its posts in the
-//! cache folder, [`Feeds`] answers with the posts of both, newest first,
-//! so Home shows the last posts offline too.
+//! downloads it at most every [`REFRESH_EVERY`] with a conditional
+//! request and keeps its posts in the cache folder, [`Feeds`] answers with
+//! the posts of both, newest first, so Home shows the last posts offline
+//! too.
 //!
 //! HTTP sits behind [`Transport`] and time behind [`Clock`], so the rules
 //! are tested without a network. [`NewsTransport`] is the real transport.
@@ -13,6 +14,8 @@ mod https;
 mod merged;
 mod source;
 
+use std::io;
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -22,7 +25,7 @@ pub use https::NewsTransport;
 pub use merged::Feeds;
 use serde::{Deserialize, Serialize};
 pub use source::Source;
-pub use toolbox_https::{Clock, RequestError, SystemClock};
+pub use toolbox_https::{Clock, RequestError, SystemClock, Validators};
 
 /// How long an attempt, failed or not, holds the next one back.
 pub const REFRESH_EVERY: Duration = Duration::from_hours(6);
@@ -33,6 +36,22 @@ pub struct News {
     pub posts: Vec<Post>,
     /// Seconds since the epoch.
     pub downloaded: i64,
+    /// The last attempt failed, so newer posts may be missing. Set from
+    /// the cache's meta file when the copy is read.
+    #[serde(skip)]
+    pub stale: bool,
+}
+
+/// The server's answer to one GET.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Answer {
+    /// 304: the copy is current.
+    NotModified,
+    /// 200 with the feed.
+    Fresh {
+        body: Vec<u8>,
+        validators: Validators,
+    },
 }
 
 pub trait NewsSource: Send + Sync {
@@ -50,12 +69,12 @@ pub trait Transport: Send + Sync {
     /// # Errors
     ///
     /// [`RequestError`] when the server gave no usable answer. Any status
-    /// but 200 is [`RequestError::Status`], a redirect too.
-    fn get(&self, url: &str) -> Result<Vec<u8>, RequestError>;
+    /// but 200 and 304 is [`RequestError::Status`], a redirect too.
+    fn get(&self, url: &str, validators: &Validators) -> Result<Answer, RequestError>;
 }
 
-/// Equal when of one kind and read the same, as an I/O or JSON error has
-/// no equality of its own.
+/// Equal when of one kind and read the same, as an I/O error has no
+/// equality of its own.
 #[derive(Clone, Debug, thiserror::Error)]
 pub enum NewsError {
     /// The download failed now. Returned only without a copy, with one the
@@ -76,38 +95,20 @@ pub enum NewsError {
         /// Seconds since the epoch when the next attempt is allowed.
         next: i64,
     },
-    #[error("the news copy could not be stored: {error}")]
+    /// The copy, its meta file or the cache folder could not be read or
+    /// written.
+    #[error("the news copy could not be stored at {}: {error}", path.display())]
     Storage {
-        step: StorageStep,
+        path: PathBuf,
         #[source]
-        error: Arc<std::io::Error>,
+        error: Arc<io::Error>,
     },
-    #[error("the news copy could not be stored: {0}")]
-    Encode(#[source] Arc<serde_json::Error>),
-}
-
-/// Where keeping the copy broke off.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum StorageStep {
-    Read,
-    CreateFolder,
-    Write,
 }
 
 impl PartialEq for NewsError {
     fn eq(&self, other: &Self) -> bool {
-        let kinds = match (self, other) {
-            (
-                Self::Storage { step, error: _ },
-                Self::Storage {
-                    step: theirs,
-                    error: _,
-                },
-            ) => step == theirs,
-            (ours, theirs) => std::mem::discriminant(ours) == std::mem::discriminant(theirs),
-        };
-
-        kinds && self.to_string() == other.to_string()
+        std::mem::discriminant(self) == std::mem::discriminant(other)
+            && self.to_string() == other.to_string()
     }
 }
 

@@ -50,6 +50,7 @@ impl NewsSource for SampleNews {
         Ok(News {
             posts,
             downloaded: DAY,
+            stale: false,
         })
     }
 }

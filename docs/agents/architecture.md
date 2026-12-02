@@ -158,7 +158,8 @@ toolbox-gui (bin garuda-toolbox)
   ├─ toolbox-system ─ toolbox-exec ─ toolbox-pty, toolbox-fs
   ├─ toolbox-gui-kit ─ toolbox-terminal ─ toolbox-pty
   │                  ─ toolbox-plan (the KDE INI reader), toolbox-fs (`read_capped`)
-  ├─ toolbox-privatebin, toolbox-news, toolbox-aur ─ toolbox-https
+  ├─ toolbox-privatebin ─ toolbox-https
+  ├─ toolbox-news, toolbox-aur ─ toolbox-cache ─ toolbox-https, toolbox-fs
   └─ toolbox-config, toolbox-log, toolbox-instance, toolbox-cli, toolbox-appmenu (with its `backdrop` module)
 toolbox-helper (bin, root) ─ toolbox-plan, toolbox-exec
 dev only: toolbox-lint, toolbox-xtask
@@ -175,6 +176,9 @@ Link rules (check with `cargo tree -p <crate> --edges normal`):
 - `toolbox-pty`, `toolbox-fs`, `toolbox-https`, `toolbox-appmenu` and
   `toolbox-text` link nothing of the workspace. Every outside request goes
   through `toolbox-https`, so the HTTPS rules live in one place.
+- `toolbox-cache` links `toolbox-https` and `toolbox-fs` only among the
+  workspace crates. It holds the refresh rule of every downloaded copy,
+  and its caller hands in the download, so it knows no server.
 - `toolbox-text` sits below `toolbox-plan`, so every crate that keeps
   outside text can hold it as `OutsideText`.
 - `toolbox-system` links neither `toolbox-https`, `toolbox-privatebin` nor
@@ -197,7 +201,8 @@ Link rules (check with `cargo tree -p <crate> --edges normal`):
 | `toolbox-core`       | `ChangeSet`, `Snapshot`, the planner, `features/<name>`                                                                                                                                                                                                                | do I/O                                                                         |
 | `toolbox-config`     | settings file, XDG paths, autostart link                                                                                                                                                                                                                               |                                                                                |
 | `toolbox-log`        | rotating log file, see [logging.md](logging.md)                                                                                                                                                                                                                        | look up XDG folders                                                            |
-| `toolbox-https`      | the one HTTPS agent (`Https`, `Rules` per caller, `Clock`)                                                                                                                                                                                                             | follow a redirect, read a body past its cap, know a server                     |
+| `toolbox-https`      | the one HTTPS agent (`Https`, `Rules` per caller, `Clock`, `Validators`, `conditional_get`)                                                                                                                                                                            | follow a redirect, read a body past its cap, know a server                     |
+| `toolbox-cache`      | a downloaded copy and its meta file in the cache folder (`Throttled`): one attempt a period, conditional requests, the stale mark                                                                                                                                      | know a server, keep a copy outside its folder                                  |
 | `toolbox-privatebin` | PrivateBin v2 paste format and upload                                                                                                                                                                                                                                  | take a server from input, log a link                                           |
 | `toolbox-aur`        | the AUR from its daily dump only (`Cache`, `parse`)                                                                                                                                                                                                                    | call the RPC, build a URL from input, ask twice a day                          |
 | `toolbox-news`       | Garuda's and Arch's RSS feeds (`Cache`, `Feeds`)                                                                                                                                                                                                                       | build a URL from input, ask more than every six hours                          |

@@ -49,6 +49,7 @@ impl NewsSource for Feeds {
     fn news(&self) -> Result<News, NewsError> {
         let mut posts = Vec::new();
         let mut downloaded: Option<i64> = None;
+        let mut stale = false;
         let mut failure = None;
 
         for feed in &self.feeds {
@@ -56,6 +57,7 @@ impl NewsSource for Feeds {
                 Ok(news) => {
                     posts.extend(news.posts);
                     downloaded = downloaded.max(Some(news.downloaded));
+                    stale |= news.stale;
                 }
                 // The page shows an error only when no feed answers, the log keeps each one.
                 Err(error) => {
@@ -72,6 +74,10 @@ impl NewsSource for Feeds {
         // A post without a date sorts last, its place is unknown.
         posts.sort_by_key(|post| Reverse(post.published));
 
-        Ok(News { posts, downloaded })
+        Ok(News {
+            posts,
+            downloaded,
+            stale,
+        })
     }
 }

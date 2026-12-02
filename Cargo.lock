@@ -5605,11 +5605,24 @@ dependencies = [
  "serde_json",
  "tempfile",
  "thiserror 2.0.21",
- "toolbox-fs",
+ "toolbox-cache",
  "toolbox-https",
  "toolbox-plan",
  "toolbox-state",
  "toolbox-text",
+]
+
+[[package]]
+name = "toolbox-cache"
+version = "7.0.0"
+dependencies = [
+ "parking_lot",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.21",
+ "toolbox-fs",
+ "toolbox-https",
  "tracing",
 ]
 
@@ -5850,6 +5863,7 @@ name = "toolbox-https"
 version = "7.0.0"
 dependencies = [
  "rustls",
+ "serde",
  "thiserror 2.0.21",
  "ureq",
 ]
@@ -5899,11 +5913,10 @@ dependencies = [
  "parking_lot",
  "quick-xml 0.42.0",
  "serde",
- "serde_json",
  "strum",
  "tempfile",
  "thiserror 2.0.21",
- "toolbox-fs",
+ "toolbox-cache",
  "toolbox-https",
  "toolbox-text",
  "tracing",

@@ -9,18 +9,17 @@ publish.workspace = true
 
 [dependencies]
 flate2.workspace = true
-parking_lot.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
-tracing.workspace = true
-toolbox-fs.workspace = true
+toolbox-cache.workspace = true
 toolbox-https.workspace = true
 toolbox-plan.workspace = true
 toolbox-text.workspace = true
 toolbox-state.workspace = true
 
 [dev-dependencies]
+parking_lot.workspace = true
 tempfile.workspace = true
 
 [lints]

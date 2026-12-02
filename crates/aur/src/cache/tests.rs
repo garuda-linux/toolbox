@@ -1,4 +1,3 @@
-mod failed;
 mod files;
 mod stale;
 mod stored;
@@ -7,14 +6,15 @@ use std::io::Cursor;
 use std::path::Path;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicI64, Ordering};
-use std::time::Duration;
 
 use parking_lot::Mutex;
 
 use super::{Cache, Clock};
 use crate::dump::tests::{DUMP, gzipped, unpacked};
-use crate::transport::{Answer, Transport, Validators};
-use crate::{AurError, AurSource as _, DUMP_URL, DownloadError, DumpError, RequestError};
+use crate::transport::{Answer, Transport};
+use crate::{
+    AurError, AurSource as _, DUMP_URL, DownloadError, DumpError, RequestError, Validators,
+};
 
 const DAY: i64 = 24 * 60 * 60;
 const START: i64 = 1_700_000_000;
@@ -42,8 +42,9 @@ enum Scripted {
 struct Fake {
     script: Mutex<Vec<Scripted>>,
     sent: Mutex<Vec<(String, Validators)>>,
-    slow: bool,
 }
+
+struct FakeClock(AtomicI64);
 
 impl Fake {
     fn new(script: impl IntoIterator<Item = Scripted>) -> Arc<Self> {
@@ -52,7 +53,6 @@ impl Fake {
         Arc::new(Self {
             script: Mutex::new(script),
             sent: Mutex::new(Vec::new()),
-            slow: false,
         })
     }
 
@@ -64,9 +64,6 @@ impl Fake {
 impl Transport for Fake {
     fn get(&self, url: &str, validators: &Validators) -> Result<Answer, RequestError> {
         self.sent.lock().push((url.to_owned(), validators.clone()));
-        if self.slow {
-            std::thread::sleep(Duration::from_millis(50));
-        }
 
         let next = self.script.lock().pop();
         match next {
@@ -75,14 +72,10 @@ impl Transport for Fake {
                 validators: answered,
             }),
             Some(Scripted::NotModified) => Ok(Answer::NotModified),
-            Some(Scripted::Fails) | None => Err(RequestError::NoAnswer(Arc::new(
-                toolbox_https::ClientError::Io(std::io::Error::other("offline")),
-            ))),
+            Some(Scripted::Fails) | None => Err(offline()),
         }
     }
 }
-
-struct FakeClock(AtomicI64);
 
 impl FakeClock {
     fn at(seconds: i64) -> Arc<Self> {
@@ -98,6 +91,12 @@ impl Clock for FakeClock {
     fn now(&self) -> i64 {
         self.0.load(Ordering::SeqCst)
     }
+}
+
+fn offline() -> RequestError {
+    RequestError::NoAnswer(Arc::new(toolbox_https::ClientError::Io(
+        std::io::Error::other("offline"),
+    )))
 }
 
 fn tagged(etag: &str, date: &str) -> Validators {
@@ -147,37 +146,11 @@ fn the_first_call_downloads_the_dump_without_validators() {
 
     assert_eq!(names(&index), ONE_NAMES);
     assert_eq!(index.downloaded, START);
+    assert!(!index.stale);
     assert_eq!(
         transport.sent(),
         [(DUMP_URL.to_owned(), Validators::default())]
     );
-}
-
-#[test]
-fn a_second_call_within_a_day_sends_nothing() {
-    let folder = tempfile::tempdir().unwrap();
-    let transport = Fake::new([Scripted::Fresh(one(), Validators::default())]);
-    let clock = FakeClock::at(START);
-    let cache = cache(folder.path(), &transport, &clock);
-    cache.index().unwrap();
-
-    clock.set(START + DAY - 1);
-    let index = cache.index().unwrap();
-
-    assert_eq!(names(&index), ONE_NAMES);
-    assert_eq!(transport.sent().len(), 1);
-}
-
-#[test]
-fn the_rule_survives_a_new_cache_on_the_same_folder() {
-    let folder = tempfile::tempdir().unwrap();
-    let transport = Fake::new([Scripted::Fresh(one(), Validators::default())]);
-    let clock = FakeClock::at(START);
-    cache(folder.path(), &transport, &clock).index().unwrap();
-
-    cache(folder.path(), &transport, &clock).index().unwrap();
-
-    assert_eq!(transport.sent().len(), 1);
 }
 
 #[test]
@@ -193,11 +166,7 @@ fn a_failure_also_waits_a_day() {
 
     assert_eq!(
         cache.index(),
-        Err(AurError::Download(DownloadError::Request(
-            RequestError::NoAnswer(Arc::new(toolbox_https::ClientError::Io(
-                std::io::Error::other("offline")
-            )))
-        )))
+        Err(AurError::Download(DownloadError::Request(offline())))
     );
 
     clock.set(START + DAY - 1);
@@ -259,24 +228,6 @@ fn not_modified_keeps_the_copy_and_counts_as_the_attempt() {
 }
 
 #[test]
-fn an_older_copy_answers_after_a_failed_refresh() {
-    let folder = tempfile::tempdir().unwrap();
-    let transport = Fake::new([
-        Scripted::Fresh(one(), Validators::default()),
-        Scripted::Fails,
-    ]);
-
-    let clock = FakeClock::at(START);
-    let cache = cache(folder.path(), &transport, &clock);
-    cache.index().unwrap();
-
-    clock.set(START + DAY);
-
-    assert_eq!(names(&cache.index().unwrap()), ONE_NAMES);
-    assert_eq!(transport.sent().len(), 2);
-}
-
-#[test]
 fn an_unreadable_dump_is_a_failed_attempt() {
     let folder = tempfile::tempdir().unwrap();
 
@@ -293,100 +244,5 @@ fn an_unreadable_dump_is_a_failed_attempt() {
         )))
     ));
     assert_eq!(cache.index(), Err(AurError::Waiting { next: START + DAY }));
-    assert_eq!(transport.sent().len(), 1);
-}
-
-#[test]
-fn a_last_attempt_in_the_future_counts_as_now() {
-    let folder = tempfile::tempdir().unwrap();
-    let transport = Fake::new([
-        Scripted::Fresh(one(), Validators::default()),
-        Scripted::NotModified,
-    ]);
-
-    let clock = FakeClock::at(START);
-    let cache = cache(folder.path(), &transport, &clock);
-    cache.index().unwrap();
-
-    let back = START - 10 * DAY;
-    clock.set(back);
-    cache.index().unwrap();
-    assert_eq!(
-        transport.sent().len(),
-        1,
-        "sent at once after the clock moved back"
-    );
-
-    clock.set(back + DAY - 1);
-    cache.index().unwrap();
-    assert_eq!(
-        transport.sent().len(),
-        1,
-        "sent before a day from the present"
-    );
-
-    clock.set(back + DAY);
-    cache.index().unwrap();
-    assert_eq!(transport.sent().len(), 2, "waited longer than a day");
-}
-
-#[test]
-fn without_a_copy_a_future_attempt_waits_a_day_from_now() {
-    let folder = tempfile::tempdir().unwrap();
-    let transport = Fake::new([Scripted::Fails]);
-    let clock = FakeClock::at(START);
-    let cache = cache(folder.path(), &transport, &clock);
-    cache.index().unwrap_err();
-
-    let back = START - 10 * DAY;
-    clock.set(back);
-
-    assert_eq!(
-        cache.index().unwrap_err(),
-        AurError::Waiting { next: back + DAY }
-    );
-    assert_eq!(transport.sent().len(), 1);
-}
-
-#[test]
-fn without_a_copy_the_request_carries_no_validators() {
-    let folder = tempfile::tempdir().unwrap();
-    let transport = Fake::new([
-        Scripted::Fresh(one(), tagged("\"a\"", "Mon")),
-        Scripted::Fresh(one(), Validators::default()),
-    ]);
-
-    let clock = FakeClock::at(START);
-    let cache = cache(folder.path(), &transport, &clock);
-    cache.index().unwrap();
-    std::fs::remove_file(folder.path().join("index.json")).unwrap();
-
-    clock.set(START + DAY);
-    cache.index().unwrap();
-
-    assert_eq!(
-        transport.sent().get(1).map(|sent| &sent.1),
-        Some(&Validators::default())
-    );
-}
-
-#[test]
-fn two_callers_at_once_make_one_request() {
-    let folder = tempfile::tempdir().unwrap();
-    let transport = Arc::new(Fake {
-        slow: true,
-        ..Arc::into_inner(Fake::new([Scripted::Fresh(one(), Validators::default())])).unwrap()
-    });
-
-    let clock = FakeClock::at(START);
-    let cache = cache(folder.path(), &transport, &clock);
-
-    std::thread::scope(|scope| {
-        let first = scope.spawn(|| cache.index());
-        let second = scope.spawn(|| cache.index());
-        first.join().unwrap().unwrap();
-        second.join().unwrap().unwrap();
-    });
-
     assert_eq!(transport.sent().len(), 1);
 }

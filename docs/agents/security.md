@@ -773,7 +773,10 @@ rustls with system certificates, HTTPS only, no redirects, a timeout and
 a body cap per caller. Each agent is pinned to one host in its `Rules`
 and port 443 and refuses a URL of another (`RequestError::OtherHost`)
 before connecting. Any status but 2xx is
-`RequestError::Status`, a redirect and `304` too. Addresses are
+`RequestError::Status`, a redirect and `304` too. Only
+`Https::conditional_get` reads a `304`, as `Conditional::NotModified`.
+It keeps an `ETag` or `Last-Modified` of at most 256 bytes of visible
+ASCII and sends it back only while a copy exists. Addresses are
 constants, never built from input or an answer.
 
 Proxies come from the environment, as ureq 3 reads them by default:
@@ -785,7 +788,9 @@ the host, so a proxy cannot read or change an answer. A `socks` proxy is
 not built in (no `socks-proxy` feature): ureq logs a warning and
 connects directly. A `User-Agent` says `garuda-toolbox/<version>`, nothing of the
 user. The news and the AUR dump store each attempt, failed or not, and
-wait the full interval after it instead of retrying.
+wait the full interval after it instead of retrying. Both keep their
+copy and the attempt's meta file under the rules of `toolbox-cache`
+(`toolbox_cache::Throttled`), each file mode 600.
 
 - News: a post's link is kept only when it starts with its source's post
   prefix.

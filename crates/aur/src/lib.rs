@@ -20,9 +20,9 @@ use std::time::Duration;
 pub use cache::Cache;
 pub use dump::DumpError;
 pub use https::AurTransport;
-pub use toolbox_https::{ClientError, Clock, RequestError, SystemClock};
+pub use toolbox_https::{ClientError, Clock, RequestError, SystemClock, Validators};
 use toolbox_state::aur::AurIndex;
-pub use transport::{Answer, Transport, Validators};
+pub use transport::{Answer, Transport};
 
 /// The app asks the AUR for nothing else.
 pub(crate) const DUMP_URL: &str = "https://aur.archlinux.org/packages-meta-ext-v1.json.gz";

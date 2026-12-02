@@ -9,6 +9,7 @@ publish.workspace = true
 
 [dependencies]
 rustls.workspace = true
+serde.workspace = true
 thiserror.workspace = true
 ureq.workspace = true
 

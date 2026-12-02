@@ -1,58 +1,32 @@
-//! The local copy of the posts and the six-hour rule. The lock covers the
-//! check and the download, so two readers of this process at once never
-//! ask twice.
+//! The local copy of one feed's posts under the six-hour rule of
+//! `toolbox-cache`.
 
 #[cfg(test)]
 mod tests;
 
 use std::fmt;
-use std::io::{self, ErrorKind};
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use parking_lot::Mutex;
-use serde::{Deserialize, Serialize};
-use toolbox_fs::{Mode, Permissions, Replace};
-use toolbox_https::{Attempt, due, next_attempt};
+use toolbox_cache::{CacheError, Fetched, Throttled};
 
 use crate::feed::parse;
 use crate::https::NewsTransport;
 use crate::{
-    Clock, News, NewsError, NewsSource, REFRESH_EVERY, Source, StorageStep, SystemClock, Transport,
+    Answer, Clock, News, NewsError, NewsSource, REFRESH_EVERY, Source, SystemClock, Transport,
+    Validators,
 };
 
-/// Only the user reads the copy, as the rest of the cache folder.
-const PRIVATE: Permissions = Permissions::Exactly(Mode::RUSR.union(Mode::WUSR));
-
-/// The posts of one feed in a file of their own, downloaded at most every
+/// The posts of one feed in files of their own, downloaded at most every
 /// [`REFRESH_EVERY`].
 pub struct Cache {
-    folder: PathBuf,
+    copy: Throttled<News>,
     source: Source,
     transport: Arc<dyn Transport>,
-    clock: Arc<dyn Clock>,
-    lock: Mutex<()>,
-}
-
-impl fmt::Debug for Cache {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("Cache")
-            .field("folder", &self.folder)
-            .field("source", &self.source)
-            .field("lock", &self.lock)
-            .finish_non_exhaustive()
-    }
-}
-
-#[derive(Default, Serialize, Deserialize)]
-#[serde(default)]
-struct Stored {
-    /// Seconds since the epoch.
-    last_attempt: Option<i64>,
-    news: Option<News>,
 }
 
 impl Cache {
+    /// The feed's own files, so one feed's state never touches the other's.
     #[must_use = "the cache does nothing until asked"]
     pub fn new(
         folder: PathBuf,
@@ -60,12 +34,13 @@ impl Cache {
         transport: Arc<dyn Transport>,
         clock: Arc<dyn Clock>,
     ) -> Self {
+        let copy = format!("{}.json", source.key());
+        let meta = format!("{}.meta.json", source.key());
+
         Self {
-            folder,
+            copy: Throttled::new(folder, &copy, &meta, REFRESH_EVERY, clock),
             source,
             transport,
-            clock,
-            lock: Mutex::new(()),
         }
     }
 
@@ -79,98 +54,54 @@ impl Cache {
         )
     }
 
-    /// Downloads when the attempt is due. Returns why the download failed,
-    /// `None` when none was due or it worked.
-    fn refresh(&self, stored: &mut Stored, now: i64) -> Result<Option<NewsError>, NewsError> {
-        match due(stored.last_attempt, now, REFRESH_EVERY) {
-            Attempt::ClockAhead => {
-                stored.last_attempt = Some(now);
-                self.write(stored)?;
-                return Ok(None);
-            }
-            Attempt::NotDue => return Ok(None),
-            Attempt::Due => {}
-        }
+    fn fetch(&self, sent: &Validators, now: i64) -> Result<Fetched<News>, NewsError> {
+        match self
+            .transport
+            .get(self.source.feed(), sent)
+            .map_err(NewsError::Request)?
+        {
+            Answer::Fresh { body, validators } => {
+                let posts = parse(&body, self.source).map_err(NewsError::Feed)?;
 
-        stored.last_attempt = Some(now);
-        self.write(stored)?;
-
-        let body = match self.transport.get(self.source.feed()) {
-            Ok(body) => body,
-            Err(error) => return Ok(Some(NewsError::Request(error))),
-        };
-
-        let posts = match parse(&body, self.source) {
-            Ok(posts) => posts,
-            Err(error) => return Ok(Some(NewsError::Feed(error))),
-        };
-
-        stored.news = Some(News {
-            posts,
-            downloaded: now,
-        });
-        if let Err(error) = self.write(stored) {
-            tracing::warn!("the news copy was not stored: {error}");
-        }
-
-        Ok(None)
-    }
-
-    /// The feed's own file, so one feed's state never touches the other's.
-    fn file(&self) -> PathBuf {
-        self.folder.join(format!("{}.json", self.source.key()))
-    }
-
-    /// A missing or broken file is no attempt and no copy yet. It is only
-    /// ever replaced whole, so a broken one is rare.
-    fn read(&self) -> Result<Stored, NewsError> {
-        let file = self.file();
-        match std::fs::read(&file) {
-            Ok(bytes) => Ok(serde_json::from_slice(&bytes)
-                .inspect_err(|error| {
-                    tracing::warn!("the news copy is broken, it is replaced: {error}");
+                Ok(Fetched::Fresh {
+                    copy: News {
+                        posts,
+                        downloaded: now,
+                        stale: false,
+                    },
+                    validators,
                 })
-                .unwrap_or_default()),
-            Err(error) if error.kind() == ErrorKind::NotFound => Ok(Stored::default()),
-            Err(error) => Err(storage(StorageStep::Read)(error)),
+            }
+            Answer::NotModified => Ok(Fetched::NotModified),
         }
     }
+}
 
-    fn write(&self, stored: &Stored) -> Result<(), NewsError> {
-        std::fs::create_dir_all(&self.folder).map_err(storage(StorageStep::CreateFolder))?;
-        let bytes =
-            serde_json::to_vec(stored).map_err(|error| NewsError::Encode(Arc::new(error)))?;
-
-        toolbox_fs::replace(&self.file(), &bytes, &Replace::new(PRIVATE))
-            .map(drop)
-            .map_err(storage(StorageStep::Write))
+impl fmt::Debug for Cache {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Cache")
+            .field("copy", &self.copy)
+            .field("source", &self.source)
+            .finish_non_exhaustive()
     }
 }
 
 impl NewsSource for Cache {
     fn news(&self) -> Result<News, NewsError> {
-        let _one = self.lock.lock();
-        let now = self.clock.now();
-        let mut stored = self.read()?;
-        let failure = self.refresh(&mut stored, now)?;
-
-        if let Some(why) = &failure {
-            tracing::warn!("the news were not refreshed: {why}");
-        }
-
-        stored.news.ok_or_else(|| {
-            failure.unwrap_or_else(|| NewsError::Waiting {
-                next: stored
-                    .last_attempt
-                    .map_or(now, |last| next_attempt(last, REFRESH_EVERY)),
+        self.copy
+            .refreshed(|sent, now| self.fetch(sent, now))
+            .map(|kept| News {
+                stale: kept.stale,
+                ..kept.copy
             })
-        })
+            .map_err(news_error)
     }
 }
 
-fn storage(step: StorageStep) -> impl Fn(io::Error) -> NewsError {
-    move |error| NewsError::Storage {
-        step,
-        error: Arc::new(error),
+fn news_error(failure: CacheError<NewsError>) -> NewsError {
+    match failure {
+        CacheError::Waiting { next } => NewsError::Waiting { next },
+        CacheError::Fetch(why) => why,
+        CacheError::Storage { path, error } => NewsError::Storage { path, error },
     }
 }

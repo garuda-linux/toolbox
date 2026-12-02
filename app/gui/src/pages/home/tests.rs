@@ -107,6 +107,7 @@ fn news(posts: Vec<Post>) -> Loadable<News> {
     Loadable::Loaded(Arc::new(News {
         posts,
         downloaded: 0,
+        stale: false,
     }))
 }
 

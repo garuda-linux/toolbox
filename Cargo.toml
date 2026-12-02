@@ -18,6 +18,7 @@ ignored = ["epaint-color-fonts", "icu_provider", "tracy-client", "tracy-client-s
 toolbox-appmenu = { path = "crates/appmenu" }
 toolbox-aur = { path = "crates/aur" }
 toolbox-news = { path = "crates/news" }
+toolbox-cache = { path = "crates/cache" }
 toolbox-catalog = { path = "crates/catalog" }
 toolbox-cli = { path = "crates/cli" }
 toolbox-commands = { path = "crates/commands" }

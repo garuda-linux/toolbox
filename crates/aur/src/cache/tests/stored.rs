@@ -1,6 +1,5 @@
 use super::{DAY, FakeClock, ONE_NAMES, START, Scripted, cache, names, one, two};
-use crate::transport::Validators;
-use crate::{AurError, AurSource as _};
+use crate::{AurError, AurSource as _, Validators};
 
 #[test]
 fn a_copy_answers_without_a_request_even_when_a_day_old() {

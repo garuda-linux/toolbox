@@ -1,18 +1,7 @@
 use std::fmt;
 use std::io::Read;
 
-use serde::{Deserialize, Serialize};
-use toolbox_https::RequestError;
-
-/// What the last download's answer said of its copy, sent back so the
-/// server can answer "not modified" instead of the whole dump.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Validators {
-    /// `ETag`, sent back as `If-None-Match`.
-    pub etag: Option<String>,
-    /// `Last-Modified`, sent back as `If-Modified-Since`.
-    pub last_modified: Option<String>,
-}
+use toolbox_https::{RequestError, Validators};
 
 /// The server's answer to one GET.
 pub enum Answer {

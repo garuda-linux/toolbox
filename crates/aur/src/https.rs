@@ -6,10 +6,9 @@ mod tests;
 
 use std::time::Duration;
 
-use toolbox_https::http::{HeaderMap, StatusCode, header};
-use toolbox_https::{RequestError, Rules};
+use toolbox_https::{Conditional, RequestError, Rules, Validators};
 
-use crate::transport::{Answer, Transport, Validators};
+use crate::transport::{Answer, Transport};
 
 /// About 14 MB over a slow line. A dead server does not hold the read
 /// for longer.
@@ -19,9 +18,6 @@ const TIMEOUT: Duration = Duration::from_mins(5);
 const MAX_GZIPPED_BYTES: u64 = 64 << 20;
 
 const HOST: &str = "aur.archlinux.org";
-
-/// A validator longer than this is no `ETag` or date and is not kept.
-const MAX_VALIDATOR_BYTES: usize = 256;
 
 /// Blocks while a request runs, so call it off the GUI thread.
 #[derive(Debug)]
@@ -57,48 +53,12 @@ impl Default for AurTransport {
 
 impl Transport for AurTransport {
     fn get(&self, url: &str, validators: &Validators) -> Result<Answer, RequestError> {
-        let mut headers = Vec::new();
-        if let Some(etag) = &validators.etag {
-            headers.push((header::IF_NONE_MATCH, etag.as_str()));
-        }
-
-        if let Some(date) = &validators.last_modified {
-            headers.push((header::IF_MODIFIED_SINCE, date.as_str()));
-        }
-
-        let response = match self.https.get(url, &headers) {
-            Ok(response) => response,
-            Err(RequestError::Status(304)) => return Ok(Answer::NotModified),
-            Err(error) => return Err(error),
-        };
-
-        match response.status() {
-            StatusCode::OK => {
-                let answered = Validators {
-                    etag: validator(response.headers(), header::ETAG),
-                    last_modified: validator(response.headers(), header::LAST_MODIFIED),
-                };
-
-                Ok(Answer::Fresh {
-                    body: Box::new(response.reader()),
-                    validators: answered,
-                })
-            }
-            other => Err(RequestError::Status(other.as_u16())),
-        }
-    }
-}
-
-/// A header's value when it is short visible ASCII, as validators are.
-fn validator(headers: &HeaderMap, name: header::HeaderName) -> Option<String> {
-    headers
-        .get(name)
-        .and_then(|value| value.to_str().ok())
-        .filter(|value| {
-            value.len() <= MAX_VALIDATOR_BYTES
-                && value
-                    .chars()
-                    .all(|character| character.is_ascii_graphic() || character == ' ')
+        Ok(match self.https.conditional_get(url, validators)? {
+            Conditional::NotModified => Answer::NotModified,
+            Conditional::Fresh { answer, validators } => Answer::Fresh {
+                body: Box::new(answer.reader()),
+                validators,
+            },
         })
-        .map(str::to_owned)
+    }
 }

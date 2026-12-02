@@ -4,11 +4,12 @@
 //! and reads no more than its cap. A caller picks the host, the timeout,
 //! the cap and the user agent.
 //!
-//! [`Clock`] lives here too, so every cache of a download reads the time
-//! the same way.
+//! [`Clock`] and [`Validators`] live here too, so every cache of a
+//! download reads the time and asks again the same way.
 
 mod answer;
 mod attempt;
+mod conditional;
 #[cfg(test)]
 mod tests;
 
@@ -17,6 +18,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 pub use answer::Answer;
 pub use attempt::{Attempt, due, next_attempt};
+pub use conditional::{Conditional, Validators};
 /// The client's own error, the source of [`RequestError::NoAnswer`] and
 /// [`RequestError::Unreadable`].
 pub use ureq::Error as ClientError;

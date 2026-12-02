@@ -1,4 +1,5 @@
-//! The real [`Transport`]: one HTTPS GET through `toolbox-https`.
+//! The real [`Transport`]: one conditional HTTPS GET through
+//! `toolbox-https`.
 
 #[cfg(test)]
 mod tests;
@@ -7,10 +8,9 @@ use std::io::Read as _;
 use std::sync::Arc;
 use std::time::Duration;
 
-use toolbox_https::http::StatusCode;
-use toolbox_https::{ClientError, RequestError, Rules};
+use toolbox_https::{ClientError, Conditional, RequestError, Rules};
 
-use crate::{Source, Transport};
+use crate::{Answer, Source, Transport, Validators};
 
 /// The feed is a few dozen KiB. A dead server does not hold Home's read
 /// for longer.
@@ -40,19 +40,19 @@ impl NewsTransport {
 }
 
 impl Transport for NewsTransport {
-    fn get(&self, url: &str) -> Result<Vec<u8>, RequestError> {
-        let response = self.https.get(url, &[])?;
-        if response.status() != StatusCode::OK {
-            return Err(RequestError::Status(response.status().as_u16()));
-        }
+    fn get(&self, url: &str, validators: &Validators) -> Result<Answer, RequestError> {
+        let (answer, validators) = match self.https.conditional_get(url, validators)? {
+            Conditional::NotModified => return Ok(Answer::NotModified),
+            Conditional::Fresh { answer, validators } => (answer, validators),
+        };
 
         // A body past the cap reads as no answer, as a broken connection.
         let mut body = Vec::new();
-        response
+        answer
             .reader()
             .read_to_end(&mut body)
             .map_err(|error| RequestError::NoAnswer(Arc::new(ClientError::Io(error))))?;
 
-        Ok(body)
+        Ok(Answer::Fresh { body, validators })
     }
 }

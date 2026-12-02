@@ -22,7 +22,11 @@ fn post(title: &str, published: Option<i64>, source: Source) -> Post {
 }
 
 fn feed(posts: Vec<Post>, downloaded: i64) -> Arc<dyn NewsSource> {
-    Arc::new(Fixed(Ok(News { posts, downloaded })))
+    Arc::new(Fixed(Ok(News {
+        posts,
+        downloaded,
+        stale: false,
+    })))
 }
 
 fn offline() -> Arc<dyn NewsSource> {
@@ -70,6 +74,25 @@ fn one_feed_offline_leaves_the_other() {
     ]);
 
     assert_eq!(feeds.news().unwrap().posts.len(), 1);
+}
+
+#[test]
+fn the_list_is_stale_when_one_feed_is() {
+    let stale: Arc<dyn NewsSource> = Arc::new(Fixed(Ok(News {
+        posts: vec![post("Garuda", Some(2), Source::Garuda)],
+        downloaded: 4,
+        stale: true,
+    })));
+
+    let fresh = feed(vec![post("Arch", Some(1), Source::Arch)], 5);
+
+    assert!(
+        Feeds::new(vec![stale, Arc::clone(&fresh)])
+            .news()
+            .unwrap()
+            .stale
+    );
+    assert!(!Feeds::new(vec![offline(), fresh]).news().unwrap().stale);
 }
 
 #[test]

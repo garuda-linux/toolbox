@@ -4,6 +4,7 @@
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::mpsc::{self, Receiver, Sender};
 
 use ureq::unversioned::transport::{
     Buffers, ConnectionDetails, Connector, LazyBuffers, NextTimeout, Transport,
@@ -12,7 +13,7 @@ use ureq::unversioned::transport::{
 use super::RULES;
 use crate::{Https, RequestError};
 
-const URL: &str = "https://127.0.0.1/feed";
+pub(super) const URL: &str = "https://127.0.0.1/feed";
 
 /// Hands out one [`Canned`] per connection and counts them, so a followed
 /// redirect would show as a second one.
@@ -20,12 +21,14 @@ const URL: &str = "https://127.0.0.1/feed";
 struct Server {
     answer: &'static [u8],
     connections: Arc<AtomicUsize>,
+    heard: Sender<Vec<u8>>,
 }
 
 #[derive(Debug)]
 struct Canned {
     buffers: LazyBuffers,
     answer: &'static [u8],
+    heard: Sender<Vec<u8>>,
 }
 
 impl Connector for Server {
@@ -41,6 +44,7 @@ impl Connector for Server {
         Ok(Some(Canned {
             buffers: LazyBuffers::new(16 << 10, 16 << 10),
             answer: self.answer,
+            heard: self.heard.clone(),
         }))
     }
 }
@@ -50,11 +54,9 @@ impl Transport for Canned {
         &mut self.buffers
     }
 
-    fn transmit_output(
-        &mut self,
-        _amount: usize,
-        _timeout: NextTimeout,
-    ) -> Result<(), ureq::Error> {
+    fn transmit_output(&mut self, amount: usize, _timeout: NextTimeout) -> Result<(), ureq::Error> {
+        // A test that does not listen has dropped the receiver.
+        drop(self.heard.send(self.buffers.output()[..amount].to_vec()));
         Ok(())
     }
 
@@ -79,13 +81,22 @@ impl Transport for Canned {
 }
 
 fn serving(answer: &'static [u8]) -> (Https, Arc<AtomicUsize>) {
+    let (https, connections, _heard) = listening(answer);
+
+    (https, connections)
+}
+
+/// Also hands out the bytes of every request, so a test reads its headers.
+pub(super) fn listening(answer: &'static [u8]) -> (Https, Arc<AtomicUsize>, Receiver<Vec<u8>>) {
     let connections = Arc::new(AtomicUsize::new(0));
+    let (heard, requests) = mpsc::channel();
     let server = Server {
         answer,
         connections: Arc::clone(&connections),
+        heard,
     };
 
-    (Https::with_connector(&RULES, server), connections)
+    (Https::with_connector(&RULES, server), connections, requests)
 }
 
 #[test]
