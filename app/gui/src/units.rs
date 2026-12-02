@@ -10,8 +10,8 @@ mod edits;
 mod tests;
 pub mod watch;
 
+use core::time::Duration;
 use std::sync::Arc;
-use std::time::Duration;
 
 use tokio::runtime::Handle;
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
@@ -191,7 +191,7 @@ impl UnitRequests {
         let closed = opened.wait_for(|open| *open).await.is_err();
         if closed {
             // The app ends, and no page opens anymore.
-            std::future::pending::<()>().await;
+            core::future::pending::<()>().await;
         }
     }
 
@@ -221,7 +221,7 @@ impl UnitsHandle {
     pub fn open(&self) {
         if self
             .opened
-            .send_if_modified(|open| !std::mem::replace(open, true))
+            .send_if_modified(|open| !core::mem::replace(open, true))
         {
             self.requests.now(UnitScope::System);
             self.requests.now(UnitScope::User);
@@ -285,7 +285,7 @@ async fn serve(
         }
 
         let mut scopes = Vec::new();
-        for request in std::mem::take(&mut batch) {
+        for request in core::mem::take(&mut batch) {
             if !scopes.contains(&request.scope) {
                 scopes.push(request.scope);
             }
@@ -298,12 +298,24 @@ async fn serve(
         });
         wake.wake();
 
-        for scope in scopes {
-            let span = tracing::debug_span!("read", what = "units", scope = scope.into_str());
-            let list = lister.list(scope).instrument(span).await;
+        let read = |scope: UnitScope| {
+            let (lister, outlet, wake) = (&lister, &outlet, &wake);
+            async move {
+                let span = tracing::debug_span!("read", what = "units", scope = scope.into_str());
+                let list = lister.list(scope).instrument(span).await;
 
-            outlet.send_modify(|units| units.finish(scope, list));
-            wake.wake();
+                outlet.send_modify(|units| units.finish(scope, list));
+                wake.wake();
+            }
+        };
+
+        let mut reads = scopes.into_iter().map(read);
+        match (reads.next(), reads.next()) {
+            (Some(first), Some(second)) => {
+                futures_lite::future::zip(first, second).await;
+            }
+            (Some(only), None) => only.await,
+            (None, _) => {}
         }
     }
 }

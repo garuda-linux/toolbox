@@ -113,7 +113,7 @@ fn cancel_during_the_fetch_stops_paru() {
     let (tx, rx) = std::sync::mpsc::channel();
     let canceller = crate::test_support::answer_after(
         tx.clone(),
-        std::time::Duration::from_millis(300),
+        core::time::Duration::from_millis(300),
         toolbox_plan::protocol::Answer::Cancel,
     );
 
@@ -122,7 +122,7 @@ fn cancel_during_the_fetch_stops_paru() {
     let (outcome, session) = review_in_pty(&case, &[OCTOPI], (tx, rx));
     canceller.join().unwrap();
 
-    assert!(started.elapsed() < std::time::Duration::from_secs(20));
+    assert!(started.elapsed() < core::time::Duration::from_secs(20));
     assert_eq!(outcome, Outcome::Cancelled);
     assert!(!asked(&session));
 }

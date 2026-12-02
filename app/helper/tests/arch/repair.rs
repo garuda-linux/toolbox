@@ -26,7 +26,10 @@ fn absent() -> bool {
         .all(|path| !Path::new(path).exists())
 }
 
-fn refused(action: RootAction, secret: Option<&str>) -> Result<String, Box<dyn std::error::Error>> {
+fn refused(
+    action: RootAction,
+    secret: Option<&str>,
+) -> Result<String, Box<dyn core::error::Error>> {
     let mut input = request(Mode::Run, vec![action])?;
 
     if let Some(secret) = secret {

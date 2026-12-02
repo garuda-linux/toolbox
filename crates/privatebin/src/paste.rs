@@ -19,11 +19,11 @@ use base64::engine::general_purpose::STANDARD;
 use serde::Serialize;
 use sha2::Sha256;
 
-pub(crate) const KEY_BYTES: usize = 32;
+pub const KEY_BYTES: usize = 32;
 /// PrivateBin uses a 16 byte nonce, not the 12 bytes common for GCM.
-pub(crate) const IV_BYTES: usize = 16;
-pub(crate) const SALT_BYTES: usize = 8;
-pub(crate) const ITERATIONS: u32 = 100_000;
+pub const IV_BYTES: usize = 16;
+pub const SALT_BYTES: usize = 8;
+pub const ITERATIONS: u32 = 100_000;
 const KEY_BITS: u32 = 256;
 const TAG_BITS: u32 = 128;
 /// zlib's default.
@@ -34,10 +34,10 @@ type Cipher = AesGcm<Aes256, U16>;
 
 /// The random parts of one paste. The key never reaches the server: it
 /// travels in the link's fragment only.
-pub(crate) struct Secrets {
-    pub(crate) key: [u8; KEY_BYTES],
-    pub(crate) iv: [u8; IV_BYTES],
-    pub(crate) salt: [u8; SALT_BYTES],
+pub struct Secrets {
+    pub key: [u8; KEY_BYTES],
+    pub iv: [u8; IV_BYTES],
+    pub salt: [u8; SALT_BYTES],
 }
 
 /// `[iv, salt, iterations, key bits, tag bits, "aes", "gcm", "zlib"]`
@@ -56,7 +56,7 @@ struct Spec(
 /// `[spec, format, open discussion, burn after reading]`. Its compact JSON
 /// text is what AES-GCM authenticates.
 #[derive(Serialize)]
-pub(crate) struct Adata(Spec, &'static str, u8, u8);
+pub struct Adata(Spec, &'static str, u8, u8);
 
 #[derive(Serialize)]
 struct Meta {
@@ -64,7 +64,7 @@ struct Meta {
 }
 
 #[derive(Serialize)]
-pub(crate) struct PasteRequest {
+pub struct PasteRequest {
     #[serde(rename = "v")]
     version: u8,
     ct: String,
@@ -91,14 +91,14 @@ pub enum SealError {
 
 impl PartialEq for SealError {
     fn eq(&self, other: &Self) -> bool {
-        std::mem::discriminant(self) == std::mem::discriminant(other)
+        core::mem::discriminant(self) == core::mem::discriminant(other)
     }
 }
 
 impl Eq for SealError {}
 
 impl Secrets {
-    pub(crate) fn random() -> Result<Self, SealError> {
+    pub fn random() -> Result<Self, SealError> {
         let mut secrets = Self {
             key: [0; KEY_BYTES],
             iv: [0; IV_BYTES],
@@ -117,20 +117,20 @@ impl Secrets {
     }
 
     /// The key as the link's fragment, base58 with Bitcoin's alphabet.
-    pub(crate) fn fragment(&self) -> String {
+    pub fn fragment(&self) -> String {
         bs58::encode(self.key).into_string()
     }
 }
 
 impl PasteRequest {
-    pub(crate) fn to_json(&self) -> Result<String, serde_json::Error> {
+    pub fn to_json(&self) -> Result<String, serde_json::Error> {
         serde_json::to_string(self)
     }
 }
 
 /// Fails with [`SealError::Encryption`] for a text beyond AES-GCM's size
 /// limit.
-pub(crate) fn seal(text: &str, secrets: &Secrets) -> Result<PasteRequest, SealError> {
+pub fn seal(text: &str, secrets: &Secrets) -> Result<PasteRequest, SealError> {
     encrypt(&compress(text)?, secrets)
 }
 

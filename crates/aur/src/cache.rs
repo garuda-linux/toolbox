@@ -86,14 +86,24 @@ impl AurSource for Cache {
         self.copy
             .refreshed(|sent, now| self.fetch(sent, now))
             .map(index)
-            .map_err(aur_error)
+            .map_err(AurError::from)
     }
 
     fn stored(&self) -> Result<AurIndex, AurError> {
         self.copy
             .stored(|sent, now| self.fetch(sent, now))
             .map(index)
-            .map_err(aur_error)
+            .map_err(AurError::from)
+    }
+}
+
+impl From<CacheError<DownloadError>> for AurError {
+    fn from(failure: CacheError<DownloadError>) -> Self {
+        match failure {
+            CacheError::Waiting { next } => Self::Waiting { next },
+            CacheError::Fetch(why) => Self::Download(why),
+            CacheError::Storage { path, error } => Self::Storage { path, error },
+        }
     }
 }
 
@@ -102,13 +112,5 @@ fn index(kept: Kept<AurIndex>) -> AurIndex {
     AurIndex {
         stale: kept.stale,
         ..kept.copy
-    }
-}
-
-fn aur_error(failure: CacheError<DownloadError>) -> AurError {
-    match failure {
-        CacheError::Waiting { next } => AurError::Waiting { next },
-        CacheError::Fetch(why) => AurError::Download(why),
-        CacheError::Storage { path, error } => AurError::Storage { path, error },
     }
 }

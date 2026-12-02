@@ -73,32 +73,17 @@ pub fn light_rim(colour: Color32) -> Stroke {
 }
 
 pub fn card_row<R>(ui: &mut Ui, first: bool, body: impl FnOnce(&mut Ui) -> R) -> InnerResponse<R> {
-    card_row_with(ui, first, true, body)
-}
-
-/// A [`card_row`] that shows the hover fill only when `activatable`, as
-/// a row a click acts on. A row of facts or of its own buttons alone
-/// stays still under the pointer.
-pub fn card_row_with<R>(
-    ui: &mut Ui,
-    first: bool,
-    activatable: bool,
-    body: impl FnOnce(&mut Ui) -> R,
-) -> InnerResponse<R> {
     divider(ui, first);
     let backdrop = ui.painter().add(Shape::Noop);
     let inner = ui.scope_builder(UiBuilder::new().sense(Sense::hover()), |ui| {
         let response = ui.response();
         let dragging = ui.ctx().dragged_id().is_some();
         let lit = shows_hover(response.hovered(), response.contains_pointer(), dragging);
-        mark_raised(ui, activatable && lit);
+        mark_raised(ui, lit);
         row_frame(ui, body)
     });
 
-    if activatable {
-        paint_hover(ui, backdrop, &inner.response);
-    }
-
+    paint_hover(ui, backdrop, &inner.response);
     inner
 }
 

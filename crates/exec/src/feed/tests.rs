@@ -1,4 +1,5 @@
-use std::time::{Duration, Instant};
+use core::time::Duration;
+use std::time::Instant;
 
 use toolbox_plan::procedure::{Command, Program};
 use toolbox_plan::protocol::{Event, Failure, Outcome};

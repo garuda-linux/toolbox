@@ -16,7 +16,7 @@ use toolbox_catalog::{
 
 use crate::catalogs::{SOURCE_DIR, TOGGLE_FILES};
 use crate::translations::{plain_message, unmarked_values};
-use crate::{ENGLISH, Failure, LOCALES_DIR, flags, read_optional, root};
+use crate::{ENGLISH, Failure, LOCALES_DIR, read_optional, root};
 
 const FILE: &str = "catalog.ftl";
 pub const UNTRANSLATED: &str = "# untranslated";
@@ -45,7 +45,7 @@ pub fn messages(code: &str, catalog: &ToggleCatalog) -> Vec<Message> {
     let sections = catalog
         .sections()
         .iter()
-        .map(|section| (section.id(), section.title(), section.entries()));
+        .map(|section| (section.id().as_str(), section.title(), section.entries()));
 
     walk(code, sections, ToggleEntry::id, |id, entry| {
         vec![
@@ -64,17 +64,22 @@ pub fn config_messages(code: &str, catalog: &ConfigFileCatalog) -> Vec<Message> 
     let sections = catalog
         .sections()
         .iter()
-        .map(|section| (section.id(), section.title(), section.entries()));
+        .map(|section| (section.id().as_str(), section.title(), section.entries()));
 
-    walk(code, sections, ConfigEntry::id, |id, entry| {
-        let description = entry
-            .description()
-            .map(|text| Message::new(format!("{id}-description"), text));
+    walk(
+        code,
+        sections,
+        |entry: &ConfigEntry| entry.id().as_str(),
+        |id, entry| {
+            let description = entry
+                .description()
+                .map(|text| Message::new(format!("{id}-description"), text));
 
-        std::iter::once(Message::new(id, entry.name()))
-            .chain(description)
-            .collect()
-    })
+            core::iter::once(Message::new(id, entry.name()))
+                .chain(description)
+                .collect()
+        },
+    )
 }
 
 /// Each section's title, then the texts `entry` gives each entry under
@@ -96,7 +101,7 @@ where
                 .iter()
                 .flat_map(|one| entry(format!("catalog-{code}-{}", id_of(one)), one));
 
-            std::iter::once(heading).chain(texts).collect::<Vec<_>>()
+            core::iter::once(heading).chain(texts).collect::<Vec<_>>()
         })
         .collect()
 }
@@ -151,9 +156,7 @@ pub fn kept(file: &str) -> HashMap<String, String> {
 
 /// Writes every locale's `catalog.ftl`, or with `--check` fails when one
 /// differs from what it would write.
-pub fn catalog_ftl(args: &[String]) -> Result<String, Failure> {
-    let check = !flags(args, &["--check"]).ok_or(Failure::Usage)?.is_empty();
-
+pub fn catalog_ftl(check: bool) -> Result<String, Failure> {
     let all = all_messages(&root().join(SOURCE_DIR))
         .map_err(|problem| Failure::Problems(vec![problem]))?;
 
@@ -162,7 +165,7 @@ pub fn catalog_ftl(args: &[String]) -> Result<String, Failure> {
 
     for locale in locale_names(&locales).map_err(|problem| Failure::Problems(vec![problem]))? {
         let target = locales.join(&locale).join(FILE);
-        let current = read_optional(&target).map_err(|problem| Failure::Problems(vec![problem]))?;
+        let current = read_optional(&target)?;
         let text = locale_file(&locale, &all, &current);
 
         if current == text {

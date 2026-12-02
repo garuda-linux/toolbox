@@ -1,5 +1,5 @@
-use std::future::Ready;
-use std::sync::atomic::{AtomicU32, Ordering};
+use core::future::Ready;
+use core::sync::atomic::{AtomicU32, Ordering};
 
 use toolbox_plan::UnitScope;
 
@@ -12,7 +12,7 @@ struct Bus(AtomicU32);
 
 impl Bus {
     fn connect(&self) -> Ready<Result<u32, CallError>> {
-        std::future::ready(Ok(self.0.fetch_add(1, Ordering::SeqCst)))
+        core::future::ready(Ok(self.0.fetch_add(1, Ordering::SeqCst)))
     }
 }
 
@@ -40,7 +40,7 @@ async fn a_failed_connect_keeps_nothing() {
 
     let failed = buses
         .get(UnitScope::User, || {
-            std::future::ready(Err(CallError::Unavailable))
+            core::future::ready(Err(CallError::Unavailable))
         })
         .await;
 

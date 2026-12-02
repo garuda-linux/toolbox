@@ -7,7 +7,7 @@ use toolbox_core::{ChangeSet, Snapshot, Toggle};
 use toolbox_services::queue::applied_elsewhere;
 use toolbox_services::queue::edit::QueueEdit;
 
-use super::{File, Store as _};
+use super::{File, Problem, Store as _};
 use crate::out::Settings;
 
 fn firefox() -> ChangeSet {
@@ -99,4 +99,17 @@ fn a_held_queue_takes_its_own_edits_and_shuts_out_the_window() {
 
     drop(held);
     assert!(!applied_elsewhere(&path));
+}
+
+#[test]
+fn a_folder_that_is_a_file_fails_the_edit_with_its_error() {
+    let folder = TempDir::new().unwrap();
+    std::fs::write(folder.path().join("state"), "").unwrap();
+    let file = file(folder.path().join("state").join("changes.json"));
+
+    let problem = file
+        .edit(&QueueEdit::between(&ChangeSet::default(), &firefox()))
+        .unwrap_err();
+
+    assert!(matches!(problem, Problem::File(_)), "{problem:?}");
 }

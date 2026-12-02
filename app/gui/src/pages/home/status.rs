@@ -4,6 +4,8 @@
 mod checks;
 mod rows;
 
+use core::convert::Infallible;
+
 use egui::{Label, Ui};
 use jiff::Timestamp;
 use toolbox_core::features::maintenance::RunNow;
@@ -23,6 +25,7 @@ use crate::i18n;
 use crate::i18n::Arg;
 use crate::pages::PageContext;
 use crate::pages::rows::read_again_banner;
+use crate::reader::ReadError;
 
 pub fn show(
     page: &mut HomePage,
@@ -100,7 +103,11 @@ pub(super) fn attention_rows(overview: &Overview<'_>, reboot: bool) -> usize {
     overview.rows(reboot).len()
 }
 
-fn heading(ui: &mut Ui, context: &PageContext<'_>, reading: &Loadable<Status>) {
+fn heading(
+    ui: &mut Ui,
+    context: &PageContext<'_>,
+    reading: &Loadable<Status, ReadError<Infallible>>,
+) {
     let ctx = ui.ctx().clone();
     let tokens = tokens::current(&ctx);
     split_row(

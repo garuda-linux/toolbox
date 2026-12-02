@@ -130,55 +130,75 @@ impl Block {
     }
 
     /// The blocks inside a list or callout, every item's in turn.
-    pub fn children(&self) -> Vec<&Self> {
-        match self {
-            Self::List(list) => list.items.iter().flatten().collect(),
-            Self::Callout(callout) => callout.blocks.iter().collect(),
+    pub(crate) fn children(&self) -> impl Iterator<Item = &Self> {
+        let (items, blocks): (&[Vec<Self>], &[Self]) = match self {
+            Self::List(list) => (&list.items, &[]),
+            Self::Callout(callout) => (&[], &callout.blocks),
             Self::Heading(_)
             | Self::Paragraph(_)
             | Self::Table(_)
             | Self::Code(_)
             | Self::Image(_)
-            | Self::Rule => Vec::new(),
-        }
+            | Self::Rule => (&[], &[]),
+        };
+
+        items.iter().flatten().chain(blocks)
     }
 
     /// The text runs of a heading, paragraph or every table cell.
-    pub fn spans(&self) -> Vec<&Span> {
-        match self {
-            Self::Heading(heading) => heading.spans.iter().collect(),
-            Self::Paragraph(spans) => spans.iter().collect(),
-            Self::Table(table) => table.cells().flatten().collect(),
+    pub(crate) fn spans(&self) -> impl Iterator<Item = &Span> {
+        let (spans, table): (&[Span], Option<&Table>) = match self {
+            Self::Heading(heading) => (&heading.spans, None),
+            Self::Paragraph(spans) => (spans, None),
+            Self::Table(table) => (&[], Some(table)),
             Self::List(_) | Self::Code(_) | Self::Callout(_) | Self::Image(_) | Self::Rule => {
-                Vec::new()
+                (&[], None)
             }
-        }
+        };
+
+        spans
+            .iter()
+            .chain(table.into_iter().flat_map(|table| table.cells().flatten()))
     }
 
     /// The block's words without styles, for the search.
     pub(crate) fn plain_text(&self) -> String {
-        let mut words = Vec::new();
-        self.collect_text(&mut words);
-        words.join(" ")
+        let mut text = String::new();
+        self.write_text(&mut text);
+        text
     }
 
-    fn collect_text(&self, out: &mut Vec<String>) {
+    /// Appends the block's words without styles to `out`, one space between
+    /// two of its texts.
+    pub(crate) fn write_text(&self, out: &mut String) {
+        self.write_texts(out, &mut true);
+    }
+
+    fn write_texts(&self, out: &mut String, first: &mut bool) {
+        let mut text = |buffer: &mut String, words: &mut dyn Iterator<Item = &str>| {
+            if !core::mem::replace(first, false) {
+                buffer.push(' ');
+            }
+
+            buffer.extend(words);
+        };
+
         match self {
             Self::Heading(_) | Self::Paragraph(_) => {
-                out.push(self.spans().iter().map(|span| span.text.as_str()).collect());
+                text(out, &mut self.spans().map(|span| span.text.as_str()));
             }
             Self::Table(table) => {
                 for cell in table.cells() {
-                    out.push(cell.iter().map(|span| span.text.as_str()).collect());
+                    text(out, &mut cell.iter().map(|span| span.text.as_str()));
                 }
             }
             Self::List(_) | Self::Callout(_) => {
                 for child in self.children() {
-                    child.collect_text(out);
+                    child.write_texts(out, first);
                 }
             }
-            Self::Code(code) => out.push(code.text.clone()),
-            Self::Image(image) => out.push(image.alt.clone()),
+            Self::Code(code) => text(out, &mut core::iter::once(code.text.as_str())),
+            Self::Image(image) => text(out, &mut core::iter::once(image.alt.as_str())),
             Self::Rule => {}
         }
     }

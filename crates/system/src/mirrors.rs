@@ -5,13 +5,13 @@
 #[cfg(test)]
 mod tests;
 
+use core::mem::discriminant;
+use core::sync::atomic::AtomicBool;
+use core::time::Duration;
 use std::io;
-use std::mem::discriminant;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::Arc;
-use std::sync::atomic::AtomicBool;
-use std::time::Duration;
 
 use toolbox_exec::{CaptureError, Environment, Policy, run_captured};
 use toolbox_plan::{InvalidMirrorlist, Mirrorlist};

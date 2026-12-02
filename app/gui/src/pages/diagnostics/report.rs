@@ -131,16 +131,20 @@ impl DiagnosticsPage {
     /// The rows of `lines` for the search and `columns`, found again only
     /// when one of them changed.
     fn rows(&mut self, lines: &[Vec<Run>], columns: Option<usize>) -> &[Row] {
-        let key = (
-            lines.as_ptr().addr(),
-            lines.len(),
-            self.query.clone(),
-            columns,
-        );
+        let (address, length, query, shown_columns) = &self.shown.key;
+        let same = *address == lines.as_ptr().addr()
+            && *length == lines.len()
+            && *query == self.query
+            && *shown_columns == columns;
 
-        if self.shown.key != key {
+        if !same {
             self.shown.rows = view::rows(lines, &self.query, columns);
-            self.shown.key = key;
+            self.shown.key = (
+                lines.as_ptr().addr(),
+                lines.len(),
+                self.query.clone(),
+                columns,
+            );
         }
 
         &self.shown.rows

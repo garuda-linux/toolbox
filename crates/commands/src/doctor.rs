@@ -7,7 +7,7 @@ mod facts;
 #[cfg(test)]
 mod tests;
 
-use std::fmt::Write as _;
+use core::fmt::Write as _;
 
 use serde::Serialize;
 use tokio::runtime::Runtime;
@@ -65,7 +65,7 @@ pub fn needs_fixing(checks: &[Check]) -> bool {
 pub fn text(checks: &[Check], paint: Paint) -> String {
     let rows: Vec<Row> = checks
         .iter()
-        .map(|check| Row::cells(mark(check.state), &[check.name, &check.text]))
+        .map(|check| Row::new(mark(check.state), [check.name, &check.text]))
         .collect();
 
     let mut text = paint.list("Doctor", Some(&summary(checks)), &[], &rows);

@@ -11,11 +11,7 @@ pub fn broken_links(guide: &Guide) -> Vec<String> {
 
     for page in guide.pages() {
         for block in all_blocks(page) {
-            for link in block
-                .spans()
-                .into_iter()
-                .filter_map(|span| span.link.as_ref())
-            {
+            for link in block.spans().filter_map(|span| span.link.as_ref()) {
                 if !found(guide, page, link) {
                     broken.push(format!("{}: {link:?}", page.file));
                 }
@@ -39,19 +35,18 @@ fn found(guide: &Guide, page: &Page, link: &Link) -> bool {
 }
 
 /// Every block of `page`, its children included, in reading order.
-pub(crate) fn all_blocks(page: &Page) -> Vec<&Block> {
-    fn walk<'page>(blocks: &'page [Block], found: &mut Vec<&'page Block>) {
-        for block in blocks {
-            found.push(block);
-            for child in block.children() {
-                walk(std::slice::from_ref(child), found);
-            }
+pub(crate) fn all_blocks(page: &Page) -> impl Iterator<Item = &Block> {
+    let mut waiting: Vec<&Block> = page.blocks.iter().rev().collect();
+    core::iter::from_fn(move || {
+        let block = waiting.pop()?;
+        let children = waiting.len();
+        waiting.extend(block.children());
+        if let Some(children) = waiting.get_mut(children..) {
+            children.reverse();
         }
-    }
 
-    let mut found = Vec::new();
-    walk(&page.blocks, &mut found);
-    found
+        Some(block)
+    })
 }
 
 fn has_anchor(page: &Page, anchor: &str) -> bool {

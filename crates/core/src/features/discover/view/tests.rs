@@ -69,7 +69,11 @@ fn all_categories_show_until_one_is_picked() {
     let apps = apps();
     let snapshot = Snapshot::default();
     let categories = apps.categories_matching("", &snapshot, &ChangeSet::default());
-    let ids = || categories.iter().map(|category| category.section.id());
+    let ids = || {
+        categories
+            .iter()
+            .map(|category| category.section.id().as_str())
+    };
 
     assert_eq!(category(ids(), None), None);
     assert_eq!(category(ids(), Some("science")), Some("science"));
@@ -81,7 +85,9 @@ fn a_picked_category_without_apps_gives_way_to_all() {
     let snapshot = system(&[], &["firefox"]);
     let categories = apps.categories_matching("", &snapshot, &ChangeSet::default());
 
-    let ids = categories.iter().map(|category| category.section.id());
+    let ids = categories
+        .iter()
+        .map(|category| category.section.id().as_str());
 
     assert_eq!(category(ids, Some("science")), None);
     assert_eq!(category([], Some("science")), None);
@@ -181,7 +187,7 @@ fn groups_keep_the_catalog_order_and_sort_within_each() {
         &changes,
     )
     .iter()
-    .map(|group| (group.category.id(), ids(&group.rows)))
+    .map(|group| (group.category.id().as_str(), ids(&group.rows)))
     .collect();
 
     assert_eq!(
@@ -206,7 +212,11 @@ fn a_category_without_a_match_has_no_group() {
         &changes,
     );
 
-    let categories: Vec<&str> = found.iter().map(|group| group.category.id()).collect();
+    let categories: Vec<&str> = found
+        .iter()
+        .map(|group| group.category.id().as_str())
+        .collect();
+
     assert_eq!(categories, ["science"]);
 }
 

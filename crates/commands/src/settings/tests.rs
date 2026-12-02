@@ -53,7 +53,7 @@ fn bad_values_say_what_they_should_have_been() {
 
     assert!(matches!(
         refused(SettingKey::LogLevel, "loud"),
-        SettingError::Word(_)
+        SettingError::LogLevel(_)
     ));
     assert!(matches!(
         refused(SettingKey::UpdateCheck, "soon"),

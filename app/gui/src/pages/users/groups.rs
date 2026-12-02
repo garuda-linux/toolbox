@@ -9,8 +9,8 @@ use toolbox_gui_kit::UiExt as _;
 use toolbox_gui_kit::fonts::{BODY, Weight};
 use toolbox_gui_kit::row_cache::{RowCache, Same};
 use toolbox_gui_kit::widgets::{
-    ButtonKind, ListItem, RowHeights, RowList, Tone, named_pill_button, pill_button, push_height,
-    rich, row_height, split_row, status_dot, text_block_height_with,
+    ButtonKind, ListItem, RowHeights, RowList, Tone, Wrap, named_pill_button, pill_button,
+    push_height, rich, row_height, split_row, status_dot, text_block_height_with,
 };
 
 use super::dialogs::{AddGroup, Dialog, RemoveGroup};
@@ -120,7 +120,7 @@ fn row(ui: &mut Ui, context: &PageContext<'_>, group: &GroupRow, dialog: &mut Op
         ui,
         CONTROLS_WIDTH,
         |ui| {
-            toolbox_gui_kit::widgets::title_line(ui, false, |ui| {
+            toolbox_gui_kit::widgets::title_line(ui, Wrap::OneLine, |ui| {
                 let title = rich(ui, group.name.as_str(), Weight::SemiBold, BODY, tokens.text);
                 ui.add(Label::new(title).truncate());
                 match group.queued {

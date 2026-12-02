@@ -1,6 +1,6 @@
 //! The TOML text of one category catalog, in the toggle catalog schema.
 
-use std::fmt::Write as _;
+use core::fmt::Write as _;
 
 use super::{App, Category};
 

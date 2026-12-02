@@ -11,8 +11,8 @@ mod sealed {
     pub trait Sealed {}
 }
 
+use core::fmt::Debug;
 use std::borrow::Cow;
-use std::fmt::Debug;
 
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};

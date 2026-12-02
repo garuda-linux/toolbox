@@ -1,9 +1,9 @@
 //! The one read of the answers that every wait of the runner shares.
 
+use core::sync::atomic::AtomicBool;
+use core::time::Duration;
 use std::sync::Arc;
-use std::sync::atomic::AtomicBool;
 use std::sync::mpsc::channel;
-use std::time::Duration;
 
 use toolbox_plan::protocol::{Answer, TerminalSize};
 use toolbox_pty::DEFAULT_SIZE;

@@ -1,10 +1,10 @@
 //! Helpers shared by the unit tests.
 
+use core::time::Duration;
 use std::io::ErrorKind;
 use std::os::unix::fs::PermissionsExt as _;
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::time::Duration;
 use std::{fs, thread};
 
 use tempfile::TempDir;

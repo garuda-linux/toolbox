@@ -2,11 +2,12 @@
 //! holding the sizes and marks the row's widgets left under its id. The
 //! list drops the struct of a row once the row left its items.
 
-use std::hash::{DefaultHasher, Hash as _, Hasher as _};
+use core::hash::{Hash as _, Hasher as _};
+use std::hash::DefaultHasher;
 
 use egui::{Context, Id, IdSet, Ui};
 
-use super::{ListItem as _, Rows, row_id};
+use super::{ListItem, Rows, row_id};
 
 /// One size a row keeps for the next frame, as a field of [`RowMemory`].
 pub type Size = fn(&mut RowMemory) -> &mut Option<f32>;
@@ -78,7 +79,7 @@ where
         }
 
         kept.items = now;
-        Some(std::mem::take(&mut kept.rows))
+        Some(core::mem::take(&mut kept.rows))
     });
 
     let Some(rows) = kept.filter(|rows| !rows.is_empty()) else {
@@ -106,10 +107,13 @@ where
     R: Rows + ?Sized,
 {
     let len = items.len();
-    let key = |index: usize| items.get(index).map(|item| item.key().to_owned());
-    let last = len.checked_sub(1).and_then(key);
     let mut hasher = DefaultHasher::new();
-    (len, key(0), last).hash(&mut hasher);
+    len.hash(&mut hasher);
+    for index in [Some(0), len.checked_sub(1)] {
+        let item = index.and_then(|index| items.get(index));
+        item.as_ref().map(ListItem::key).hash(&mut hasher);
+    }
+
     hasher.finish()
 }
 

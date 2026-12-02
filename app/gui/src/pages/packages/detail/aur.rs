@@ -10,8 +10,8 @@ use toolbox_core::features::packages::graph::dependency_name;
 use toolbox_core::features::packages::list::Catalog;
 use toolbox_plan::PackageName;
 
-use super::super::PackagesPage;
 use super::super::aur::row::AurRow;
+use super::super::{PackagesPage, Side};
 use super::{below, catalog, gone, group_gap, header_of, loading, split};
 use crate::packages::Packages;
 use crate::pages::PageContext;
@@ -65,8 +65,8 @@ pub fn body(
     );
 
     if let Some(next) = opened {
-        let to_aur = is_aur(repo.as_deref(), &aur, &next);
-        page.follow(&next, to_aur, context);
+        let side = side_of(repo.as_deref(), &aur, &next);
+        page.follow(&next, side, context);
         return;
     }
 
@@ -88,12 +88,16 @@ fn lead(repo: Option<&Catalog>, aur: &AurCatalog, dependency: &str) -> Option<Pa
     })
 }
 
-/// Whether `package` opens on its AUR side: no repository offers it and
+/// The side `package` opens on: the AUR's when no repository offers it and
 /// the AUR has it.
-fn is_aur(repo: Option<&Catalog>, aur: &AurCatalog, package: &PackageName) -> bool {
+fn side_of(repo: Option<&Catalog>, aur: &AurCatalog, package: &PackageName) -> Side {
     let offered = repo
         .and_then(|repo| repo.entry(package))
         .is_some_and(|entry| matches!(entry.origin, Origin::Repository(_)));
 
-    !offered && aur.entry(package).is_some()
+    if !offered && aur.entry(package).is_some() {
+        Side::Aur
+    } else {
+        Side::Repositories
+    }
 }

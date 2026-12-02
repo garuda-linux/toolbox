@@ -5,10 +5,10 @@
 #[cfg(test)]
 mod tests;
 
+use core::fmt::Write as _;
+use core::ops::Bound;
 use std::collections::BTreeMap;
-use std::fmt::Write as _;
 use std::fs;
-use std::ops::Bound;
 use std::path::{Path, PathBuf};
 
 /// Where the `AppStream` data puts its icons: the current location first,

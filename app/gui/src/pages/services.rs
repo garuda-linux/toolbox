@@ -15,7 +15,7 @@ use egui::Ui;
 use toolbox_core::features::services::{Counts, Filter, Shown, UnitInfo, UnitOrder, counts, view};
 use toolbox_gui_kit::row_cache::{RowCache, Same};
 use toolbox_gui_kit::widgets::{
-    ButtonKind, RowHeights, RowList, Tone, after_skeleton, banner, card, counted_chips,
+    ButtonKind, Chip, RowHeights, RowList, Tone, after_skeleton, banner, card, counted_chips,
     empty_state, empty_state_action, hold_content, page_toolbar, pill_button, skeleton_rows,
 };
 use toolbox_gui_kit::{UiExt as _, icons};
@@ -276,9 +276,13 @@ impl ServicesPage {
             .map(|&shown| (shown, i18n::text(&ctx, texts::show_id(shown))))
             .collect();
 
-        let options: Vec<(Shown, &str, Option<&str>)> = labels
+        let options: Vec<Chip<'_, Shown>> = labels
             .iter()
-            .map(|(shown, label)| (*shown, &**label, None))
+            .map(|(shown, label)| Chip {
+                id: *shown,
+                title: label,
+                count: None,
+            })
             .collect();
 
         let current = self.filter.shown;
@@ -307,9 +311,13 @@ impl ServicesPage {
             })
             .collect();
 
-        let options: Vec<(Shown, &str, Option<&str>)> = labels
+        let options: Vec<Chip<'_, Shown>> = labels
             .iter()
-            .map(|(shown, label, count)| (*shown, &**label, count.as_deref()))
+            .map(|(shown, label, count)| Chip {
+                id: *shown,
+                title: label,
+                count: count.as_deref(),
+            })
             .collect();
 
         if let Some(picked) = counted_chips(ui, "services-shown", &options, self.filter.shown).value

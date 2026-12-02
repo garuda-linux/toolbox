@@ -136,32 +136,32 @@ pub fn execute(
         Ok(Replaced::Written) => note(
             step,
             sink,
-            &format!("wrote {file}, the previous version is /{backup}"),
+            format!("wrote {file}, the previous version is /{backup}"),
             Outcome::Succeeded,
         ),
         Ok(Replaced::Unchanged) => note(
             step,
             sink,
-            &format!("{file} is already as wanted"),
+            format!("{file} is already as wanted"),
             Outcome::Skipped,
         ),
         Err(WriteError::Changed) => failure(
             step,
             sink,
-            &format!(
+            format!(
                 "{file} changed since it was opened, so it stays as it is. The edited copy is kept."
             ),
         ),
         Err(error @ WriteError::NotWritable { real: _ }) => {
-            failure(step, sink, &format!("{file} cannot be replaced: {error}"))
+            failure(step, sink, format!("{file} cannot be replaced: {error}"))
         }
         Err(WriteError::Refused(reason)) => failure(
             step,
             sink,
-            &format!("{file} cannot be replaced: {}", refusal_text(reason)),
+            format!("{file} cannot be replaced: {}", refusal_text(reason)),
         ),
         Err(WriteError::Failed(error)) => {
-            failure(step, sink, &format!("cannot replace {file}: {error}"))
+            failure(step, sink, format!("cannot replace {file}: {error}"))
         }
     }
 }

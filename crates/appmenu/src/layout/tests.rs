@@ -49,7 +49,7 @@ fn a_state_change_keeps_the_shape_and_names_only_the_changed_item() {
     let new = Layout::of(disabled).unwrap();
 
     assert!(new.same_shape(&old));
-    let changed: Vec<i32> = new.changed(&old).into_iter().map(|(id, _)| id).collect();
+    let changed: Vec<i32> = new.changed(&old).map(|(id, _)| id).collect();
     assert_eq!(changed, [5_i32]);
 }
 

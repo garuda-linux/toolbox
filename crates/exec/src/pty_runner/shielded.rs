@@ -1,6 +1,6 @@
 //! The runner while a step runs that a cancel must not stop.
 
-use std::ops::{Deref, DerefMut};
+use core::ops::{Deref, DerefMut};
 
 use super::{Guard, PtyRunner};
 

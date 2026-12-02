@@ -3,10 +3,11 @@
 #[cfg(test)]
 mod tests;
 
+use core::time::Duration;
 use std::ffi::OsStr;
 use std::process::{Command, ExitStatus};
 use std::sync::Arc;
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 use toolbox_exec::{CaptureError, Environment, Policy, run_captured};
 use toolbox_pty::strip_ansi;

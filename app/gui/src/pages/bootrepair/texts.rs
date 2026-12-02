@@ -14,8 +14,11 @@ pub(super) fn system_line(ctx: &Context, system: &System) -> String {
     line([
         Some(system.device().to_owned()),
         Some(system.label.to_string()),
-        (system.size > 0).then(|| i18n::size(ctx, system.size)),
-        Some(system.file_system.clone()),
+        system
+            .size
+            .filter(|&size| size > 0)
+            .map(|size| i18n::size(ctx, size)),
+        system.file_system.map(|kind| <&str>::from(kind).to_owned()),
     ])
 }
 
@@ -26,7 +29,10 @@ pub(super) fn target_line(ctx: &Context, choice: &TargetChoice) -> String {
     line([
         Some(device.to_owned()),
         Some(choice.label.clone()),
-        (choice.size > 0).then(|| i18n::size(ctx, choice.size)),
+        choice
+            .size
+            .filter(|&size| size > 0)
+            .map(|size| i18n::size(ctx, size)),
     ])
 }
 

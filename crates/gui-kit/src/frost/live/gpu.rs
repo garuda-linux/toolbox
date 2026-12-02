@@ -45,7 +45,7 @@ pub(super) struct Target {
 
 impl Target {
     pub fn new(state: &RenderState) -> Self {
-        let steps = std::array::from_fn(|_| {
+        let steps = core::array::from_fn(|_| {
             state.device.create_buffer(&wgpu::BufferDescriptor {
                 label: Some("toolbox-frost step"),
                 size: 16,
@@ -235,7 +235,7 @@ pub struct Job<'frame> {
 
 fn views(state: &RenderState, size: [u32; 2]) -> [wgpu::TextureView; 3] {
     let [width, height] = size;
-    std::array::from_fn(|_| {
+    core::array::from_fn(|_| {
         state
             .device
             .create_texture(&wgpu::TextureDescriptor {

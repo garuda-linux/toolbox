@@ -1,18 +1,20 @@
 mod actions;
 mod links;
+mod targets;
 
 use std::collections::BTreeSet;
 
 use toolbox_catalog::ConfigFileCatalog;
 use toolbox_plan::{
-    ConfigFilePath, ConfigText, ConfigWrite, EditCopy, Editor, FetchRefusal, HomePath, HomeWrite,
-    PlannedAction, RootAction, UserAction,
+    ConfigFilePath, ConfigText, ConfigWrite, EditCopy, Editor, EntryId, FetchRefusal, HomePath,
+    HomeWrite, PlannedAction, RootAction, UserAction,
 };
 
 use super::session::EditWrite;
 use super::{
-    Action, Found, Link, Listing, Row, Target, choose_editor, edit_plan, rows, target, write_plan,
+    Action, ConfigKey, Found, Link, Listing, Row, choose_editor, edit_plan, rows, write_plan,
 };
+use crate::test_support::{entry_id, file_names};
 
 const CATALOG: &str = r#"
 [[section]]
@@ -76,31 +78,47 @@ fn catalog() -> ConfigFileCatalog {
 fn listing() -> Listing {
     let mut listing = Listing::default();
 
-    listing.insert("grub", Found::File { link: None });
+    listing.insert(entry_id("grub"), Found::File { link: None });
     listing.insert(
-        "os-release",
+        entry_id("os-release"),
         Found::File {
             link: Some(Link::refused("/usr/lib/os-release", FetchRefusal::Outside)),
         },
     );
     listing.insert(
-        "modprobe",
-        Found::Folder(vec!["amdgpu.conf".to_owned(), "nvidia.conf".to_owned()]),
+        entry_id("modprobe"),
+        Found::Folder(file_names(&["amdgpu.conf", "nvidia.conf"])),
     );
-    listing.insert("bash", Found::File { link: None });
-    listing.insert("units", Found::Folder(vec!["sync.service".to_owned()]));
+    listing.insert(entry_id("bash"), Found::File { link: None });
+    listing.insert(
+        entry_id("units"),
+        Found::Folder(file_names(&["sync.service"])),
+    );
     listing
 }
 
 fn shown(search: &str, expanded: &[&str]) -> Vec<Row> {
-    let expanded: BTreeSet<String> = expanded.iter().map(|id| (*id).to_owned()).collect();
+    let expanded: BTreeSet<EntryId> = expanded.iter().map(|id| entry_id(id)).collect();
 
     rows(&catalog(), &listing(), &expanded, search)
 }
 
-fn keys(rows: &[Row]) -> Vec<(&str, &str)> {
+fn key(text: &str) -> ConfigKey {
+    text.parse().unwrap()
+}
+
+/// The key's text, or the section's id for a heading.
+fn key_of(row: &Row) -> String {
+    match (&row.key, &row.section) {
+        (Some(key), _) => key.to_string(),
+        (None, Some(section)) => section.to_string(),
+        (None, None) => String::new(),
+    }
+}
+
+fn keys(rows: &[Row]) -> Vec<String> {
     rows.iter()
-        .map(|row| (row.kind.into(), row.key.as_str()))
+        .map(|row| format!("{} {}", <&str>::from(row.kind), key_of(row)))
         .collect()
 }
 
@@ -111,14 +129,14 @@ fn only_existing_files_show_under_their_sections() {
     assert_eq!(
         keys(&rows),
         [
-            ("section", "boot"),
-            ("file", "grub"),
-            ("section", "system"),
-            ("file", "os-release"),
-            ("folder", "modprobe"),
-            ("section", "user"),
-            ("file", "bash"),
-            ("folder", "units"),
+            "section boot",
+            "file grub",
+            "section system",
+            "file os-release",
+            "folder modprobe",
+            "section user",
+            "file bash",
+            "folder units",
         ]
     );
 }
@@ -127,11 +145,11 @@ fn only_existing_files_show_under_their_sections() {
 fn a_section_without_existing_files_is_hidden() {
     let mut listing = Listing::default();
 
-    listing.insert("bash", Found::File { link: None });
+    listing.insert(entry_id("bash"), Found::File { link: None });
 
     let rows = rows(&catalog(), &listing, &BTreeSet::new(), "");
 
-    assert_eq!(keys(&rows), [("section", "user"), ("file", "bash")]);
+    assert_eq!(keys(&rows), ["section user", "file bash"]);
     assert_eq!(
         super::rows(&catalog(), &Listing::default(), &BTreeSet::new(), ""),
         []
@@ -142,14 +160,14 @@ fn a_section_without_existing_files_is_hidden() {
 fn a_folder_without_files_is_hidden() {
     let mut listing = Listing::default();
 
-    listing.insert("modprobe", Found::Folder(Vec::new()));
-    listing.insert("bash", Found::File { link: None });
+    listing.insert(entry_id("modprobe"), Found::Folder(Vec::new()));
+    listing.insert(entry_id("bash"), Found::File { link: None });
 
     for search in ["", "modprobe"] {
         assert!(
             !rows(&catalog(), &listing, &BTreeSet::new(), search)
                 .iter()
-                .any(|row| row.key == "modprobe"),
+                .any(|row| key_of(row) == "modprobe"),
             "{search}"
         );
     }
@@ -162,23 +180,23 @@ fn an_expanded_folder_lists_its_files() {
     assert_eq!(
         keys(&rows),
         [
-            ("section", "boot"),
-            ("file", "grub"),
-            ("section", "system"),
-            ("file", "os-release"),
-            ("folder", "modprobe"),
-            ("child", "modprobe/amdgpu.conf"),
-            ("child", "modprobe/nvidia.conf"),
-            ("section", "user"),
-            ("file", "bash"),
-            ("folder", "units"),
-            ("child", "units/sync.service"),
+            "section boot",
+            "file grub",
+            "section system",
+            "file os-release",
+            "folder modprobe",
+            "child modprobe/amdgpu.conf",
+            "child modprobe/nvidia.conf",
+            "section user",
+            "file bash",
+            "folder units",
+            "child units/sync.service",
         ]
     );
 
     let child = rows
         .iter()
-        .find(|row| row.key == "modprobe/nvidia.conf")
+        .find(|row| key_of(row) == "modprobe/nvidia.conf")
         .unwrap();
 
     assert_eq!(
@@ -206,7 +224,7 @@ fn an_expanded_folder_lists_its_files() {
 
     let unit = rows
         .iter()
-        .find(|row| row.key == "units/sync.service")
+        .find(|row| key_of(row) == "units/sync.service")
         .unwrap();
 
     assert_eq!(
@@ -221,81 +239,33 @@ fn an_expanded_folder_lists_its_files() {
 
 #[test]
 fn the_search_looks_at_names_paths_descriptions_and_folder_files() {
-    assert_eq!(
-        keys(&shown("grub", &[])),
-        [("section", "boot"), ("file", "grub")]
-    );
+    assert_eq!(keys(&shown("grub", &[])), ["section boot", "file grub"]);
     assert_eq!(
         keys(&shown("  BASHRC ", &[])),
-        [("section", "user"), ("file", "bash")]
+        ["section user", "file bash"]
     );
     assert_eq!(
         keys(&shown("variables", &[])),
-        [("section", "boot"), ("file", "grub")]
+        ["section boot", "file grub"]
     );
     assert_eq!(
         keys(&shown("nvidia", &[])),
         [
-            ("section", "system"),
-            ("folder", "modprobe"),
-            ("child", "modprobe/nvidia.conf"),
+            "section system",
+            "folder modprobe",
+            "child modprobe/nvidia.conf",
         ]
     );
     assert_eq!(
         keys(&shown("module options", &[])),
         [
-            ("section", "system"),
-            ("folder", "modprobe"),
-            ("child", "modprobe/amdgpu.conf"),
-            ("child", "modprobe/nvidia.conf"),
+            "section system",
+            "folder modprobe",
+            "child modprobe/amdgpu.conf",
+            "child modprobe/nvidia.conf",
         ]
     );
     assert_eq!(shown("no such file", &[]), []);
-}
-
-#[test]
-fn a_key_resolves_only_to_what_the_page_shows() {
-    let catalog = catalog();
-    let listing = listing();
-    let resolve = |key: &str| target(&catalog, &listing, key);
-
-    assert_eq!(
-        resolve("grub"),
-        Some(Target::Root(
-            ConfigFilePath::new("/etc/default/grub").unwrap()
-        ))
-    );
-    assert_eq!(resolve("bash").unwrap().shown(), "~/.bashrc");
-    assert_eq!(
-        resolve("modprobe/nvidia.conf").unwrap().shown(),
-        "/etc/modprobe.d/nvidia.conf"
-    );
-    assert_eq!(
-        resolve("units/sync.service").unwrap().shown(),
-        "~/.config/systemd/user/sync.service"
-    );
-    assert_eq!(
-        resolve("units/sync.service").unwrap().file_name(),
-        "sync.service"
-    );
-    assert_eq!(resolve("grub").unwrap().file_name(), "grub");
-
-    for key in [
-        "",
-        "nothing",
-        "grub-cfg",
-        "modprobe",
-        "modprobe/",
-        "modprobe/other.conf",
-        "modprobe/../shadow",
-        "modprobe/nvidia.conf/x",
-        "grub/grub",
-        "bash/.bashrc",
-        "/etc/shadow",
-        "units/../../.ssh/id_ed25519",
-    ] {
-        assert_eq!(resolve(key), None, "{key}");
-    }
 }
 
 #[test]

@@ -15,7 +15,7 @@ fn octopi_built() -> AurWish {
     AurWish::Built(BuildOrder {
         order: parse_order(OCTOPI_GIT_STDOUT).unwrap(),
         run: BuildRun::new("1a2b").unwrap(),
-        installed: std::iter::once(package("alpm_octopi_utils-git")).collect(),
+        installed: core::iter::once(package("alpm_octopi_utils-git")).collect(),
     })
 }
 

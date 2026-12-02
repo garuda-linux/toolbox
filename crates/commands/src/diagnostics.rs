@@ -28,16 +28,24 @@ impl DiagnosticsSink for Notes {
     }
 }
 
-/// Collects `selection`, prints it, and uploads it after the question
-/// when `upload` asks for it.
+/// Whether the report goes out once it is printed.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Share {
+    Skip,
+    /// After the question on the terminal.
+    Asking,
+    /// `--yes` answered the question already.
+    Confirmed,
+}
+
+/// Collects `selection`, prints it, and uploads it as `share` says.
 #[expect(
     clippy::too_many_arguments,
     reason = "the ports and the terminal, each a seam the tests use"
 )]
 pub fn collect(
     selection: Selection,
-    upload: bool,
-    yes: bool,
+    share: Share,
     runtime: &Handle,
     source: Arc<dyn DiagnosticSource>,
     transport: Arc<dyn Transport>,
@@ -91,7 +99,7 @@ pub fn collect(
         writeln!(out);
     }
 
-    if exit != Exit::Success || !upload {
+    if exit != Exit::Success || share == Share::Skip {
         return exit;
     }
 
@@ -110,6 +118,7 @@ pub fn collect(
     );
 
     writeln!(out, "{}", paint.item(&replaced));
+    let yes = share == Share::Confirmed;
     crate::apply::set_apart(prompt, yes, out);
 
     if let Some(refused) = consent(prompt, yes, None).exit() {

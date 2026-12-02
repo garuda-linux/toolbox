@@ -10,7 +10,7 @@ mod states;
 mod tests;
 pub mod view;
 
-use std::cmp::Ordering;
+use core::cmp::Ordering;
 
 pub use states::{SubCode, sub_code};
 use toolbox_plan::{
@@ -100,7 +100,7 @@ impl Shown {
         }
     }
 
-    pub const fn lets_through(self, unit: &UnitInfo) -> bool {
+    pub(crate) const fn lets_through(self, unit: &UnitInfo) -> bool {
         self.keeps(unit.active, unit.file_state)
     }
 

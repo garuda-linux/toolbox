@@ -3,7 +3,8 @@ mod status;
 #[cfg(test)]
 mod tests;
 
-use std::net::IpAddr;
+use core::net::IpAddr;
+use std::borrow::Cow;
 use std::sync::Arc;
 
 use interfaces::{InterfaceView, interface_views};
@@ -16,9 +17,9 @@ use toolbox_cli::args::{
 };
 use toolbox_cli::output::{Mark, Row};
 use toolbox_core::features::network::{
-    ModuleFacts, RadioKind, RadioTarget, Refusal as DriverRefusal, SwitchRefusal, driver_rows,
-    flight_mode, plan_ping, plan_switch, plan_traceroute, radio_summary, set_blacklisted,
-    switches_drivers,
+    ModuleFacts, RadioKind, RadioSwitch, RadioTarget, Refusal as DriverRefusal, SwitchRefusal,
+    driver_rows, flight_mode, plan_ping, plan_switch, plan_traceroute, radio_summary,
+    set_blacklisted, switches_drivers,
 };
 use toolbox_core::{ChangeSet, Snapshot};
 use toolbox_plan::{Bounded, HostName, KernelModule, Plan, Toggle};
@@ -224,14 +225,20 @@ pub fn view(source: &dyn NetworkSource) -> StatusView {
 /// does, so it asks nothing.
 fn radio(radio: Radio, state: OnOff, out: &mut Out<'_>) -> Exit {
     let on = state.on();
-    let (target, blocked) = match radio {
+    let (target, blocks) = match radio {
         Radio::Wifi => (RadioTarget::Wifi, !on),
         Radio::Bluetooth => (RadioTarget::Bluetooth, !on),
         Radio::Flight => (RadioTarget::All, on),
     };
 
+    let switch = if blocks {
+        RadioSwitch::Block
+    } else {
+        RadioSwitch::Unblock
+    };
+
     let source: Arc<dyn NetworkSource> = Arc::new(SystemNetwork::system());
-    match SystemActions::new(source).set_radio(target, blocked) {
+    match SystemActions::new(source).set_radio(target, switch) {
         Ok(()) => Exit::Success,
         Err(error) => {
             failure(out, "the radio was not switched", &error.to_string());
@@ -280,17 +287,18 @@ pub fn driver_listing<'a>(rows: &[&'a DriverLine]) -> Listing<'a> {
                 };
 
                 let cells = [row.module.as_str(), row.category, state];
-                Row::cells(mark, &cells)
+                Row::new(mark, cells)
             })
             .collect(),
-        hint: (!rows.is_empty())
-            .then(|| "garuda-toolbox network drivers blacklist <module>".to_owned()),
+        hint: (!rows.is_empty()).then_some(Cow::Borrowed(
+            "garuda-toolbox network drivers blacklist <module>",
+        )),
     }
 }
 
 pub fn radio_listing(view: &StatusView) -> Listing<'static> {
     let read = !view.unread.contains(&"radios");
-    let row = |name: &str, on: Option<Toggle>| {
+    let row = |name: &'static str, on: Option<Toggle>| {
         let (mark, state) = match (read, on) {
             (false, _) => (Mark::Unknown, "unknown"),
             (true, Some(Toggle::On)) => (Mark::On, "on"),
@@ -298,7 +306,7 @@ pub fn radio_listing(view: &StatusView) -> Listing<'static> {
             (true, None) => (Mark::Blank, "none"),
         };
 
-        Row::new(mark, vec![name.to_owned(), state.to_owned()])
+        Row::new(mark, [name, state])
     };
 
     let rows = vec![
@@ -314,7 +322,7 @@ pub fn radio_listing(view: &StatusView) -> Listing<'static> {
         summary: Some(format!("{on} on")),
         head: &[],
         rows,
-        hint: read.then(|| "garuda-toolbox network radio <radio> on|off".to_owned()),
+        hint: read.then_some(Cow::Borrowed("garuda-toolbox network radio <radio> on|off")),
     }
 }
 

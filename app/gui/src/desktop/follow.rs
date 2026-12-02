@@ -5,8 +5,8 @@
 #[cfg(test)]
 mod tests;
 
+use core::time::Duration;
 use std::sync::Arc;
-use std::time::Duration;
 
 use egui::Context;
 use notify::{RecommendedWatcher, RecursiveMode, Watcher as _};
@@ -107,11 +107,11 @@ async fn follow(
             portal: portal::look(look_portal.read().await),
             desktop: read.files.desktop,
             prefer_dark: read.files.prefer_dark,
-            gtk: family == Family::Gtk,
+            family,
         };
 
         let look = DesktopLook {
-            look: Look::resolve(&sources),
+            look: Look::resolve(sources),
             ui_fonts: Arc::new(read.ui_fonts),
             fixed_font: read.fixed_font.map(Arc::new),
             emoji_font: read.emoji_font,

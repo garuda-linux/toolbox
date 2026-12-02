@@ -54,12 +54,32 @@ pub enum Refusal {
     BadParameter,
 }
 
-impl Token {
-    pub fn new(text: &str) -> Option<Self> {
-        let valid = (1..=TOKEN_MAX).contains(&text.len())
-            && text.bytes().all(|byte| byte.is_ascii_graphic());
+/// Text that is no token: empty, too long, or with a space or a character
+/// past visible ASCII.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
+#[error("not an activation token")]
+pub struct InvalidToken;
 
-        valid.then(|| Self(text.to_owned()))
+impl TryFrom<String> for Token {
+    type Error = InvalidToken;
+
+    fn try_from(text: String) -> Result<Self, InvalidToken> {
+        if Self::is_token(&text) {
+            Ok(Self(text))
+        } else {
+            Err(InvalidToken)
+        }
+    }
+}
+
+impl Token {
+    /// For a token the bus lends, which is copied only once checked.
+    pub fn new(text: &str) -> Option<Self> {
+        Self::is_token(text).then(|| Self(text.to_owned()))
+    }
+
+    fn is_token(text: &str) -> bool {
+        (1..=TOKEN_MAX).contains(&text.len()) && text.bytes().all(|byte| byte.is_ascii_graphic())
     }
 
     pub fn as_str(&self) -> &str {
@@ -69,15 +89,15 @@ impl Token {
 
 /// The token lets whoever has it take the focus, so the log shows only
 /// that there is one.
-impl std::fmt::Debug for Token {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+impl core::fmt::Debug for Token {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         write!(f, "Token({} bytes)", self.0.len())
     }
 }
 
 impl Activation {
     pub fn from_env(lookup: impl Fn(&str) -> Option<String>) -> Self {
-        let token = |key: &str| lookup(key).as_deref().and_then(Token::new);
+        let token = |key: &str| Token::try_from(lookup(key)?).ok();
 
         Self {
             token: token("XDG_ACTIVATION_TOKEN"),
@@ -126,14 +146,13 @@ impl Activation {
         self
     }
 
-    pub(crate) fn platform_data(&self) -> Vec<(&'static str, &str)> {
+    pub(crate) fn platform_data(&self) -> impl Iterator<Item = (&'static str, &str)> {
         [
             (ACTIVATION_TOKEN, self.token.as_ref()),
             (DESKTOP_STARTUP_ID, self.startup_id.as_ref()),
         ]
         .into_iter()
         .filter_map(|(key, token)| token.map(|token| (key, token.as_str())))
-        .collect()
     }
 
     pub fn call(&self) -> Call<'_> {

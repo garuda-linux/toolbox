@@ -24,7 +24,7 @@ mod tools;
 mod tweaks;
 mod window;
 
-use std::num::NonZeroUsize;
+use core::num::NonZeroUsize;
 
 pub use accounts::{
     AddUser, EditUser, GroupArgs, GroupsCommand, PasswordArgs, PasswordSource, RemoveUser,
@@ -356,7 +356,11 @@ pub enum Command {
     Help(Help),
 }
 
-fn columns(text: &str) -> Result<NonZeroUsize, String> {
+#[derive(Debug, thiserror::Error)]
+#[error("`{0}` is no width: a number of columns, 1 or more")]
+struct ColumnsError(String);
+
+fn columns(text: &str) -> Result<NonZeroUsize, ColumnsError> {
     text.parse()
-        .map_err(|_nan_or_zero| format!("`{text}` is no width: a number of columns, 1 or more"))
+        .map_err(|_nan_or_zero| ColumnsError(text.to_owned()))
 }

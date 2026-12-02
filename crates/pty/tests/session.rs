@@ -1,6 +1,7 @@
+use core::time::Duration;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::RecvTimeoutError;
-use std::time::{Duration, Instant};
+use std::time::Instant;
 use std::{io, thread};
 
 use toolbox_pty::{Chunk, Exit, PtyCommand, Session, TerminalSize, strip_ansi};
@@ -244,7 +245,7 @@ fn input_to_a_program_that_never_reads_never_holds_the_caller() {
     let line = "x\n".repeat(32 * 1024);
     let started = Instant::now();
 
-    let refused = (0_u8..100_u8).find_map(|_| session.input(&line).err());
+    let refused = (0_u8..100_u8).find_map(|_| session.input(line.as_str()).err());
 
     assert!(
         started.elapsed() < Duration::from_secs(5),

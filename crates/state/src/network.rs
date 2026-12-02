@@ -2,8 +2,8 @@ mod address;
 pub mod drivers;
 pub mod hardware;
 
+use core::net::IpAddr;
 use std::fmt;
-use std::net::IpAddr;
 
 pub use address::{ADDRESS_SERVICE, public_address};
 pub use drivers::{
@@ -132,9 +132,9 @@ pub enum RadioTarget {
     All,
 }
 
-impl Connectivity {
-    /// Codes NetworkManager does not document count as unknown.
-    pub const fn from_code(code: u32) -> Self {
+/// Codes NetworkManager does not document count as unknown.
+impl From<u32> for Connectivity {
+    fn from(code: u32) -> Self {
         match code {
             1 => Self::None,
             2 => Self::Portal,

@@ -29,7 +29,12 @@ const LEVELS: [(&str, HealthLevel); 4] = [
     ("INFO", HealthLevel::Info),
 ];
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+/// Written lowercase in the CLI's text and JSON.
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize, strum::IntoStaticStr,
+)]
+#[serde(rename_all = "lowercase")]
+#[strum(serialize_all = "lowercase")]
 pub enum HealthLevel {
     Info,
     Low,

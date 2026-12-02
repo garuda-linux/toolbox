@@ -61,7 +61,11 @@ impl PageService for Locales {
             }
             LocaleCommand::TogglePack { package, on } => {
                 queue_or_keep(&mut self.refusal, changes, |changes| {
-                    let listed = toggle_pack(package, *on, changes, snapshot)?;
+                    let listed =
+                        toggle_pack(package, *on, changes, snapshot).map_err(|refused| {
+                            Refused::new(refused.refusal, refused.subject.as_str().to_owned())
+                        })?;
+
                     if !listed {
                         tracing::warn!(
                             "{package} is no listed language pack, so it was not queued"

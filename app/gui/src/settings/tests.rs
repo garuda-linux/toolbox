@@ -1,5 +1,6 @@
+use core::time::Duration;
 use std::path::Path;
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 use toolbox_config::{Autostart, RefreshInterval, Settings};
 

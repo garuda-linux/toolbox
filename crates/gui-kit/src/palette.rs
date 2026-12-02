@@ -47,9 +47,6 @@ pub struct Palette {
     /// KDE's `[KDE] contrast` on a 0 to 10 scale, which the Shadow shade
     /// reads. `None` takes KDE's default of 7.
     pub contrast: Option<i8>,
-    /// The icon tiles' hues of one of the app's own schemes. A desktop
-    /// names none, so `None` takes Catppuccin's ([`TileHues::of`]).
-    pub tiles: Option<TileHues>,
     /// The terminal's 16 colours of one of the app's own schemes. `None`
     /// derives them from the roles ([`Ansi::of`]).
     pub ansi: Option<Ansi>,
@@ -120,41 +117,8 @@ impl Palette {
             decoration_focus: None,
             tooltip: None,
             tooltip_text: None,
-            tiles: None,
             ansi: None,
             contrast: None,
-        }
-    }
-}
-
-/// The hues of the tiles behind row icons, one per part of the app. The
-/// desktop names no such colours, so Catppuccin's stand for every theme
-/// without a scheme of the app's own.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct TileHues {
-    pub blue: Color32,
-    pub green: Color32,
-    pub orange: Color32,
-}
-
-impl TileHues {
-    /// Mocha's blue, green and peach for dark, Latte's for light.
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "the palette is where colours are made"
-    )]
-    pub const fn of(theme: Theme) -> Self {
-        match theme {
-            Theme::Dark => Self {
-                blue: Color32::from_rgb(0x89, 0xb4, 0xfa),
-                green: Color32::from_rgb(0xa6, 0xe3, 0xa1),
-                orange: Color32::from_rgb(0xfa, 0xb3, 0x87),
-            },
-            Theme::Light => Self {
-                blue: Color32::from_rgb(0x1e, 0x66, 0xf5),
-                green: Color32::from_rgb(0x40, 0xa0, 0x2b),
-                orange: Color32::from_rgb(0xfe, 0x64, 0x0b),
-            },
         }
     }
 }

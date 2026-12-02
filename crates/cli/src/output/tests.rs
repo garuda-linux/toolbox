@@ -148,8 +148,8 @@ fn a_plain_list_has_no_marks() {
         Some("2, 1 running"),
         &[],
         &[
-            Row::cells(Mark::On, &["sshd.service", "running", "at boot"]),
-            Row::cells(Mark::Off, &["bluetooth.service", "stopped", ""]),
+            Row::new(Mark::On, ["sshd.service", "running", "at boot"]),
+            Row::new(Mark::Off, ["bluetooth.service", "stopped", ""]),
         ],
     );
 
@@ -166,8 +166,8 @@ fn a_coloured_list_marks_each_row_and_dims_the_later_columns() {
         None,
         &[],
         &[
-            Row::cells(Mark::On, &["a", "b"]),
-            Row::cells(Mark::Off, &["cc", "d"]),
+            Row::new(Mark::On, ["a", "b"]),
+            Row::new(Mark::Off, ["cc", "d"]),
         ],
     );
 
@@ -179,7 +179,7 @@ fn a_coloured_list_marks_each_row_and_dims_the_later_columns() {
 
 #[test]
 fn a_list_without_marks_keeps_its_rows_flush() {
-    let text = COLOR.list("U", None, &[], &[Row::cells(Mark::Blank, &["ada"])]);
+    let text = COLOR.list("U", None, &[], &[Row::new(Mark::Blank, ["ada"])]);
 
     assert_eq!(text, "\u{1b}[1mU\u{1b}[0m\n\n  ada\n");
 }
@@ -190,14 +190,14 @@ fn a_header_row_lines_up_over_marked_rows() {
         "U",
         None,
         &["USER", "SHELL"],
-        &[Row::cells(Mark::On, &["ada", "bash"])],
+        &[Row::new(Mark::On, ["ada", "bash"])],
     );
 
     let color = COLOR.list(
         "U",
         None,
         &["USER", "SHELL"],
-        &[Row::cells(Mark::On, &["ada", "bash"])],
+        &[Row::new(Mark::On, ["ada", "bash"])],
     );
 
     assert_eq!(plain, "U\n\n  USER  SHELL\n  ada   bash\n");
@@ -214,8 +214,8 @@ fn every_mark_has_its_own_sign() {
         None,
         &[],
         &[
-            Row::cells(Mark::Unknown, &["a"]),
-            Row::cells(Mark::Problem, &["b"]),
+            Row::new(Mark::Unknown, ["a"]),
+            Row::new(Mark::Problem, ["b"]),
         ],
     );
 
@@ -246,7 +246,7 @@ fn coloured_facts_dim_their_names() {
 }
 
 fn plain<'a>(cells: &[&'a str]) -> Row<'a> {
-    Row::cells(Mark::Blank, cells)
+    Row::new(Mark::Blank, cells.iter().copied())
 }
 
 #[test]
@@ -338,7 +338,7 @@ fn the_marks_count_toward_the_width() {
         "S",
         None,
         &[],
-        &[Row::cells(Mark::On, &["sshd", "the OpenSSH server daemon"])],
+        &[Row::new(Mark::On, ["sshd", "the OpenSSH server daemon"])],
     );
 
     assert!(text.contains("the OpenSSH serve…"), "{text}");
@@ -368,7 +368,7 @@ fn dim_text_is_dimmed_on_a_terminal_only() {
 #[test]
 fn a_row_takes_its_cells_as_borrowed_text() {
     assert_eq!(
-        Row::cells(Mark::On, &["sshd", "running"]),
+        Row::new(Mark::On, ["sshd", "running"]),
         Row::new(Mark::On, vec!["sshd".to_owned(), "running".to_owned()])
     );
 }
@@ -377,9 +377,9 @@ fn a_row_takes_its_cells_as_borrowed_text() {
 /// it must not reach the terminal.
 #[test]
 fn text_from_outside_loses_its_escapes() {
-    let rows = [Row::cells(
+    let rows = [Row::new(
         Mark::Blank,
-        &["evil", "nice\u{1b}]52;c;cHduZWQ=\u{7} tool"],
+        ["evil", "nice\u{1b}]52;c;cHduZWQ=\u{7} tool"],
     )];
 
     let listed = Paint::new(Style::Plain).list("Packages", None, &[], &rows);
@@ -391,7 +391,7 @@ fn text_from_outside_loses_its_escapes() {
 
 #[test]
 fn a_clean_cell_stays_borrowed_and_a_hidden_character_is_dropped() {
-    let row = Row::cells(Mark::Blank, &["sshd", "nice\u{1b}tool"]);
+    let row = Row::new(Mark::Blank, ["sshd", "nice\u{1b}tool"]);
 
     assert!(matches!(row.cells[0], Cow::Borrowed("sshd")), "{row:?}");
     assert_eq!(row.cells[1], "nicetool");

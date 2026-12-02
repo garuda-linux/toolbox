@@ -1,6 +1,7 @@
+use core::time::Duration;
 use std::io;
 use std::sync::mpsc::RecvTimeoutError;
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 use rustix::fs::Mode;
 use toolbox_pty::{Chunk, PtyCommand, Session};

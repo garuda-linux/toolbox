@@ -55,7 +55,7 @@ impl Install {
 
     /// The plan to send now, if the list is due.
     pub fn due(&mut self) -> Option<Plan> {
-        match std::mem::take(self) {
+        match core::mem::take(self) {
             Self::Due(plan) => Some(self.landed(plan)),
             other @ (Self::None | Self::Sent(_) | Self::Kept(_)) => {
                 *self = other;

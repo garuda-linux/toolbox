@@ -1,9 +1,8 @@
 use std::collections::BTreeSet;
 
 use strum::VariantArray as _;
-use toolbox_gui_kit::tokens::Hue;
 
-use super::{GroupLook as _, PageLook as _, SEARCH_ICON};
+use super::{PageLook as _, SEARCH_ICON};
 use crate::page::PageId;
 
 #[test]
@@ -43,16 +42,5 @@ fn only_about_takes_the_information_glyph() {
             "documentinfo",
             "{page:?} uses the circled i of documentinfo"
         );
-    }
-}
-
-#[test]
-fn a_pages_icons_take_the_hue_of_its_sidebar_group() {
-    let hue = |page: PageId| page.group().hue();
-    assert_eq!(hue(PageId::Gaming), Hue::Blue);
-    assert_eq!(hue(PageId::Kernels), Hue::Green);
-    assert_eq!(hue(PageId::Maintenance), Hue::Orange);
-    for page in [PageId::Home, PageId::Settings, PageId::About] {
-        assert_eq!(hue(page), Hue::Accent, "{page:?}");
     }
 }

@@ -11,6 +11,7 @@ mod settings;
 mod tests;
 mod user_config;
 
+use core::fmt::Display;
 use std::fs::Metadata;
 use std::io;
 use std::os::fd::OwnedFd;
@@ -265,12 +266,12 @@ fn database_lock(root: &Path, step: StepId, sink: &mut dyn EventSink) -> Outcome
         Ok(LockRemoval::Held { pid }) => failure(
             step,
             sink,
-            &format!("process {pid} holds the pacman lock, so it stays"),
+            format!("process {pid} holds the pacman lock, so it stays"),
         ),
         Err(error) => failure(
             step,
             sink,
-            &format!("cannot remove the pacman lock: {error}"),
+            format!("cannot remove the pacman lock: {error}"),
         ),
     }
 }
@@ -292,7 +293,7 @@ fn user_config(
         None => failure(
             step,
             sink,
-            &format!("{edit} is a file of the user, so only the app may change it"),
+            format!("{edit} is a file of the user, so only the app may change it"),
         ),
     }
 }
@@ -314,7 +315,7 @@ fn home_write(
         None => failure(
             step,
             sink,
-            &format!("{file} is a file of the user, so only the app may write it"),
+            format!("{file} is a file of the user, so only the app may write it"),
         ),
     }
 }
@@ -326,19 +327,18 @@ fn system_locale(
     sink: &mut dyn EventSink,
 ) -> Outcome {
     match set_system_locale(root, locale) {
-        Ok(SystemLocaleChange::Changed(change)) => {
-            changed(step, sink, &format!("/{LOCALE_CONF}"), Ok(change))
-        }
+        Ok(SystemLocaleChange::Changed(change)) => changed(
+            step,
+            sink,
+            &format!("/{LOCALE_CONF}"),
+            Ok::<_, io::Error>(change),
+        ),
         Ok(SystemLocaleChange::NotEnabled) => failure(
             step,
             sink,
-            &format!("{locale} is not enabled in /{LOCALE_GEN}, so it cannot be the system locale"),
+            format!("{locale} is not enabled in /{LOCALE_GEN}, so it cannot be the system locale"),
         ),
-        Err(error) => failure(
-            step,
-            sink,
-            &format!("cannot change /{LOCALE_CONF}: {error}"),
-        ),
+        Err(error) => failure(step, sink, format!("cannot change /{LOCALE_CONF}: {error}")),
     }
 }
 
@@ -348,18 +348,18 @@ fn changed(
     step: StepId,
     sink: &mut dyn EventSink,
     file: &str,
-    result: io::Result<FileChange>,
+    result: Result<FileChange, impl Display>,
 ) -> Outcome {
     match result {
-        Ok(FileChange::Written) => note(step, sink, &format!("wrote {file}"), Outcome::Succeeded),
-        Ok(FileChange::Removed) => note(step, sink, &format!("removed {file}"), Outcome::Succeeded),
+        Ok(FileChange::Written) => note(step, sink, format!("wrote {file}"), Outcome::Succeeded),
+        Ok(FileChange::Removed) => note(step, sink, format!("removed {file}"), Outcome::Succeeded),
         Ok(FileChange::Unchanged) => note(
             step,
             sink,
-            &format!("{file} is already as wanted"),
+            format!("{file} is already as wanted"),
             Outcome::Skipped,
         ),
-        Err(error) => failure(step, sink, &format!("cannot change {file}: {error}")),
+        Err(error) => failure(step, sink, format!("cannot change {file}: {error}")),
     }
 }
 
@@ -368,14 +368,14 @@ fn listed_shell(root: &Path, step: StepId, shell: &ShellPath, sink: &mut dyn Eve
         Ok(true) => note(
             step,
             sink,
-            &format!("{shell} is listed in /{SHELLS}"),
+            format!("{shell} is listed in /{SHELLS}"),
             Outcome::Succeeded,
         ),
         Ok(false) => failure(
             step,
             sink,
-            &format!("{shell} is not listed in /{SHELLS}, so it cannot be a login shell"),
+            format!("{shell} is not listed in /{SHELLS}, so it cannot be a login shell"),
         ),
-        Err(error) => failure(step, sink, &format!("cannot read /{SHELLS}: {error}")),
+        Err(error) => failure(step, sink, format!("cannot read /{SHELLS}: {error}")),
     }
 }

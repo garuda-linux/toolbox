@@ -5,8 +5,9 @@ mod merge_reads;
 #[cfg(test)]
 mod tests;
 
+use core::convert::Infallible;
+use core::time::Duration;
 use std::sync::Arc;
-use std::time::Duration;
 
 use crossbeam_channel::Receiver;
 use toolbox_core::features::maintenance::page::{RepairRow, ToolRow};
@@ -14,7 +15,7 @@ use toolbox_core::features::maintenance::{Program, queue_upgrade};
 use toolbox_core::features::merges;
 use toolbox_core::{ChangeSet, Snapshot, Toggle};
 use toolbox_gui_kit::Loadable;
-use toolbox_news::News;
+use toolbox_news::{News, NewsError};
 use toolbox_plan::{MergeCopy, PackageName};
 use toolbox_system::{CallError, Facts, Status};
 
@@ -32,18 +33,18 @@ use crate::waking::{self, Wake, Waking};
 /// The readers Home shows. `None` reads nothing, as in tests.
 #[derive(Debug, Default)]
 pub struct HomeReaders {
-    pub status: Option<ReaderHandle<Status>>,
-    pub facts: Option<ReaderHandle<Facts>>,
-    pub news: Option<ReaderHandle<News>>,
-    pub programs: Option<ReaderHandle<Programs>>,
+    pub status: Option<ReaderHandle<Status, Infallible>>,
+    pub facts: Option<ReaderHandle<Facts, Infallible>>,
+    pub news: Option<ReaderHandle<News, NewsError>>,
+    pub programs: Option<ReaderHandle<Programs, Infallible>>,
 }
 
 #[derive(Debug)]
 pub struct Home {
-    status: Watched<Status>,
-    facts: Watched<Facts>,
-    news: Watched<News>,
-    programs: Watched<Programs>,
+    status: Watched<Status, Infallible>,
+    facts: Watched<Facts, Infallible>,
+    news: Watched<News, NewsError>,
+    programs: Watched<Programs, Infallible>,
     /// `None` leaves Restart without effect.
     power: Option<Arc<dyn Power>>,
     /// Refusals of a restart, sent from logind's task.

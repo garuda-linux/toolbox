@@ -76,7 +76,7 @@ fn sections_and_entries_keep_their_order_and_fields() {
     assert_eq!(
         sections
             .iter()
-            .map(|section| (section.id(), section.title(), section.icon()))
+            .map(|section| (section.id().as_str(), section.title(), section.icon()))
             .collect::<Vec<_>>(),
         [
             ("bootloader", "Bootloader", "system-reboot"),

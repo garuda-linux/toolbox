@@ -1,12 +1,13 @@
 //! A helper running a script of protocol lines, and user steps that hold
 //! for a while and note what they were told in a log file.
 
+use core::time::Duration;
 use std::fs::OpenOptions;
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, RecvTimeoutError};
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 use tokio::process::Command as Process;
 use tokio::sync::mpsc::unbounded_channel;

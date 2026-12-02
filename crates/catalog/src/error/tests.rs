@@ -2,7 +2,7 @@ use std::io;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use super::{CatalogError, FileProblem, LoadCode, LoadProblem, Problem};
+use super::{CatalogError, LoadCode, LoadProblem, Problem};
 
 fn unreadable() -> CatalogError {
     CatalogError::Read {
@@ -12,8 +12,8 @@ fn unreadable() -> CatalogError {
 }
 
 /// The parser's error for the broken `text`.
-fn syntax_file(text: &str) -> FileProblem {
-    FileProblem::Syntax {
+fn syntax_file(text: &str) -> CatalogError {
+    CatalogError::Syntax {
         source_name: "a.toml".to_owned(),
         error: toml::from_str::<toml::Table>(text).unwrap_err(),
     }
@@ -44,7 +44,7 @@ fn a_load_problem_keeps_the_code_and_the_file_with_its_words() {
     assert_eq!(problem.code, LoadCode::Unreadable);
     assert_eq!(
         problem.problems,
-        [FileProblem::Read {
+        [CatalogError::Read {
             path: PathBuf::from("/usr/share/garuda-toolbox/catalog/gaming.toml"),
             error: Arc::new(io::Error::from(io::ErrorKind::NotFound)),
         }]
@@ -60,7 +60,7 @@ fn several_problems_take_the_first_code_and_every_file() {
 
     let second = LoadProblem {
         code: LoadCode::Unreadable,
-        problems: vec![FileProblem::Read {
+        problems: vec![CatalogError::Read {
             path: PathBuf::from("b.toml"),
             error: Arc::new(io::Error::from(io::ErrorKind::NotFound)),
         }],
@@ -72,7 +72,7 @@ fn several_problems_take_the_first_code_and_every_file() {
             code: LoadCode::Syntax,
             problems: vec![
                 syntax_file("= 3"),
-                FileProblem::Read {
+                CatalogError::Read {
                     path: PathBuf::from("b.toml"),
                     error: Arc::new(io::Error::from(io::ErrorKind::NotFound)),
                 },

@@ -26,7 +26,8 @@ const DIR_VARIABLE: &str = "GARUDA_TOOLBOX_CATALOG_DIR";
 /// so no variable of the caller swaps what the pages offer.
 pub const DEVELOPMENT: bool = cfg!(debug_assertions) || cfg!(feature = "selftest");
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, strum::VariantArray)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, strum::VariantArray, strum::IntoStaticStr)]
+#[strum(serialize_all = "lowercase", const_into_str)]
 pub enum CatalogId {
     Components,
     Gaming,
@@ -159,12 +160,7 @@ impl CatalogId {
 
     /// Stable code, part of the catalog texts' ids.
     pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::Components => "components",
-            Self::Gaming => "gaming",
-            Self::Settings => "settings",
-            Self::Setup => "setup",
-        }
+        self.into_str()
     }
 }
 

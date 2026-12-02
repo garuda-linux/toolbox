@@ -174,7 +174,7 @@ fn read_line_from(input: BorrowedFd<'_>) -> Option<String> {
     let text = complete
         .then(|| line.get(..length))
         .flatten()
-        .and_then(|typed| std::str::from_utf8(typed).ok())
+        .and_then(|typed| core::str::from_utf8(typed).ok())
         .map(str::to_owned);
 
     line.zeroize();
@@ -222,7 +222,7 @@ fn read_secret(input: &mut dyn Read) -> Typed {
 
         match byte {
             [b'\r' | b'\n'] => {
-                break match String::from_utf8(std::mem::take(&mut typed)) {
+                break match String::from_utf8(core::mem::take(&mut typed)) {
                     Ok(line) => Typed::Line(line),
                     Err(error) => {
                         wipe(error.into_bytes());

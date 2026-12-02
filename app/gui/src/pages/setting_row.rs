@@ -4,7 +4,7 @@
 use egui::{Label, Sense, Ui, UiBuilder};
 use toolbox_gui_kit::fonts::{BODY, SMALL, Weight};
 use toolbox_gui_kit::widgets::{
-    Tone, card_row, queued_tag, rich, split_row, status_dot, switch, title_line,
+    Tone, Wrap, card_row, queued_tag, rich, split_row, status_dot, switch, title_line,
 };
 use toolbox_gui_kit::{UiExt as _, tokens};
 
@@ -103,7 +103,7 @@ pub fn stated_row(
             |ui| {
                 let tokens = tokens::current(ui.ctx());
                 let title = rich(ui, words.title, Weight::SemiBold, BODY, tokens.text);
-                title_line(ui, true, |ui| {
+                title_line(ui, Wrap::Wrapped, |ui| {
                     ui.label(title);
                     if let Some((state, tone)) = state {
                         status_dot(ui, state, tone);

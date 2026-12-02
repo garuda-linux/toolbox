@@ -7,10 +7,11 @@ mod tests;
 use std::collections::BTreeSet;
 
 use toolbox_core::domains::waiting_orders;
+use toolbox_core::features::packages::aur::needing_orders;
 use toolbox_core::{ChangeSet, Snapshot};
 use toolbox_plan::PackageName;
 
-use super::{NoOrder, Orders, fill_changes, needing};
+use super::{NoOrder, Orders, fill_changes};
 
 /// The read state of the build orders. A read names every queued build
 /// that needs an order, so the builds of one read share its run.
@@ -32,7 +33,7 @@ impl OrderReads {
     /// asks for every queued build, as an apply does. Without it a read
     /// starts only for a waiting build no read named yet.
     pub fn ask(&mut self, changes: &ChangeSet, force: bool) -> Option<Vec<PackageName>> {
-        let queued = needing(changes);
+        let queued = needing_orders(changes);
         let waiting = waiting_orders(changes);
 
         self.named.retain(|name| queued.contains(name));
@@ -79,7 +80,7 @@ impl OrderReads {
 
     /// The builds that left the queue as the AUR cannot build them, once.
     pub fn take_dropped(&mut self) -> Vec<PackageName> {
-        std::mem::take(&mut self.dropped)
+        core::mem::take(&mut self.dropped)
     }
 
     /// The last read could not run at all. No order came back, and no

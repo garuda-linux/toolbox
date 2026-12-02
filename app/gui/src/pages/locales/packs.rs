@@ -72,7 +72,7 @@ pub fn rows(
             .map(|(row, shown)| {
                 let locale = super::system::choice(
                     ctx,
-                    &shown.locale_code,
+                    shown.locale_code.as_str(),
                     shown.language.as_deref(),
                     shown.territory.as_deref(),
                 );
@@ -81,13 +81,13 @@ pub fn rows(
                     ctx,
                     "locales-pack-detail",
                     &[
-                        ("base", Arg::from(&shown.base)),
+                        ("base", Arg::from(shown.base.as_str())),
                         ("locale", Arg::from(&locale)),
                     ],
                 );
 
                 PackItem {
-                    title: shown.pack.clone(),
+                    title: shown.pack.as_str().to_owned(),
                     detail: detail.into_owned(),
                     installed: shown.installed,
                     on: shown.on,

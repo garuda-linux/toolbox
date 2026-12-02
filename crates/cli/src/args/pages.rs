@@ -1,4 +1,4 @@
-use std::str::FromStr;
+use core::str::FromStr;
 
 use clap::{Args, Subcommand, ValueEnum};
 use toolbox_plan::PageName;
@@ -227,11 +227,15 @@ pub struct Update {
 
 /// A clap value parser, whose error clap prints as the usage error.
 impl FromStr for Report {
-    type Err = String;
+    type Err = ReportError;
 
-    fn from_str(text: &str) -> Result<Self, String> {
-        text.parse().map(Self).map_err(|_unknown| {
-            format!("`{text}` is no report, see `garuda-toolbox diagnostics --help`")
-        })
+    fn from_str(text: &str) -> Result<Self, ReportError> {
+        text.parse()
+            .map(Self)
+            .map_err(|_unknown| ReportError(text.to_owned()))
     }
 }
+
+#[derive(Debug, thiserror::Error)]
+#[error("`{0}` is no report, see `garuda-toolbox diagnostics --help`")]
+pub struct ReportError(String);

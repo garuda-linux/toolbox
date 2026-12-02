@@ -32,7 +32,7 @@ pub struct DesktopLook {
 impl Default for DesktopLook {
     fn default() -> Self {
         Self {
-            look: Look::resolve(&Sources::default()),
+            look: Look::resolve(Sources::default()),
             ui_fonts: Arc::default(),
             fixed_font: None,
             emoji_font: None,

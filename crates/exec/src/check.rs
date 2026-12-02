@@ -6,10 +6,10 @@
 #[cfg(test)]
 mod tests;
 
+use core::sync::atomic::AtomicBool;
+use core::time::Duration;
 use std::ffi::OsStr;
 use std::sync::Arc;
-use std::sync::atomic::AtomicBool;
-use std::time::Duration;
 
 use toolbox_plan::procedure::Command;
 use toolbox_plan::protocol::Outcome;
@@ -59,7 +59,7 @@ pub fn report(
             return failure(
                 step,
                 sink,
-                &format!(
+                format!(
                     "{}: it did not end within {} seconds and was stopped",
                     program.name(),
                     deadline.as_secs()
@@ -70,11 +70,11 @@ pub fn report(
             return failure(
                 step,
                 sink,
-                &format!("cannot run {command}: {} is not installed", program.path()),
+                format!("cannot run {command}: {} is not installed", program.path()),
             );
         }
         Err(error @ (CaptureError::Failed(_) | CaptureError::TooLarge)) => {
-            return failure(step, sink, &format!("cannot run {command}: {error}"));
+            return failure(step, sink, format!("cannot run {command}: {error}"));
         }
     };
 

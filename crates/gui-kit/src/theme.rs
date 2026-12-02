@@ -23,8 +23,7 @@ pub const RADIUS: u8 = 9;
 /// Buttons, dropdowns and the select.
 ///
 /// Darkly's `CornerRadius` less the two-pixel frame (darklyhelper.cpp:829).
-/// Text fields take [`FIELD_RADIUS`]. Filters keep [`PILL_RADIUS`], so a
-/// control reads apart from a chip or the search that narrows a list.
+/// Text fields, the search field among them, take [`FIELD_RADIUS`].
 pub const CONTROL_RADIUS: u8 = 7;
 /// Section cards and frames, and the Console's terminal: Darkly's frame,
 /// `CornerRadius` less one (darklyhelper.cpp:466).
@@ -48,13 +47,10 @@ pub(crate) const TILE_RADIUS: u8 = 6;
 pub const SMALL_TILE_RADIUS: u8 = 5;
 /// The least height of a card row's line and of a banner's action row.
 pub const PILL_HEIGHT: f32 = 32.0;
-/// The round ends of the search field and segmented controls, half of
-/// [`PILL_HEIGHT`].
-pub const PILL_RADIUS: u8 = 16;
 pub const SIDEBAR_WIDTH: f32 = 248.0;
 /// Kirigami's `Units.gridUnit` at the default 10 pt font: the font's line
 /// height, rounded up to even.
-pub const GRID_UNIT: f32 = 18.0;
+pub(crate) const GRID_UNIT: f32 = 18.0;
 /// Kirigami's `Units.smallSpacing`.
 pub(crate) const SMALL_SPACING: f32 = 4.0;
 /// Kirigami's `Units.largeSpacing`.
@@ -101,7 +97,7 @@ pub fn reduced_motion(ctx: &Context) -> bool {
     switch(ctx, reduced_motion_id())
 }
 
-/// The window's background is translucent at [`crate::tokens::WINDOW_OPACITY`]
+/// The window's background is translucent at the tokens' `WINDOW_OPACITY`
 /// while on, so the blurred desktop shows through it. Applies to the palettes
 /// in use and to every later [`apply`].
 pub fn set_translucent(ctx: &Context, on: bool) {

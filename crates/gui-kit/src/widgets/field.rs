@@ -69,7 +69,7 @@ pub fn text_field(ui: &mut Ui, edit: TextEdit<'_>) -> Response {
 /// A [`text_field`] with `unit`, such as "s", right after its text in
 /// the secondary colour, the two centred in the field as one group. The
 /// unit is only painted, so the field's accessible name has to say it.
-pub fn text_field_with_unit(ui: &mut Ui, edit: TextEdit<'_>, unit: &str) -> Response {
+pub(super) fn text_field_with_unit(ui: &mut Ui, edit: TextEdit<'_>, unit: &str) -> Response {
     let parts = Parts {
         unit: Some(unit),
         ..Parts::default()

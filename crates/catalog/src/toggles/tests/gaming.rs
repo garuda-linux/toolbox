@@ -1,11 +1,15 @@
 use toolbox_plan::PackageName;
 
-use crate::{Check, GAMING, ToggleCatalog, ToggleSection, source_dir};
+use crate::{Check, GAMING, ToggleCatalog, source_dir};
 
 #[test]
 fn the_shipped_gaming_catalog_has_its_seven_sections() {
     let catalog = ToggleCatalog::load(&source_dir(), GAMING).unwrap();
-    let sections: Vec<&str> = catalog.sections().iter().map(ToggleSection::id).collect();
+    let sections: Vec<&str> = catalog
+        .sections()
+        .iter()
+        .map(|section| section.id().as_str())
+        .collect();
 
     assert_eq!(
         sections,

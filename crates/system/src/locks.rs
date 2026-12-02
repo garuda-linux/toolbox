@@ -5,14 +5,14 @@
 #[cfg(test)]
 mod tests;
 
+use core::time::Duration;
 use std::collections::BTreeMap;
 use std::fmt;
 use std::sync::Arc;
-use std::time::Duration;
 
 use toolbox_exec::{Environment, Policy, capture};
 use toolbox_plan::protocol::{ReadKind, decode};
-use toolbox_plan::{ShadowLocks, UserName};
+use toolbox_plan::{ShadowLocks, Toggle, UserName};
 
 use crate::HelperReads;
 use crate::pkexec::{self, HelperError, HelperRun, Refusal};
@@ -31,13 +31,15 @@ pub trait LockSource: Send + Sync {
     /// # Errors
     ///
     /// Why the flags are not known.
-    fn locks(&self) -> Result<BTreeMap<UserName, bool>, LockProblem>;
+    fn locks(&self) -> Result<BTreeMap<UserName, Toggle>, LockProblem>;
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum LockProblem {
+    #[error("the helper did not run: {0}")]
     Refused(Refusal),
-    Failed(HelperError),
+    #[error("the helper brought no answer")]
+    Failed(#[source] HelperError),
 }
 
 pub struct HelperLocks(pub Arc<dyn HelperReads>);
@@ -49,7 +51,7 @@ impl fmt::Debug for HelperLocks {
 }
 
 impl LockSource for HelperLocks {
-    fn locks(&self) -> Result<BTreeMap<UserName, bool>, LockProblem> {
+    fn locks(&self) -> Result<BTreeMap<UserName, Toggle>, LockProblem> {
         // The helper names the flags of people and of this account only,
         // which it learns from the socket.
         let policy = Policy::tail(MAX_ANSWER_BYTES)
@@ -76,14 +78,14 @@ impl LockSource for HelperLocks {
 
 /// The helper's one answer line as a map. Names are validated while
 /// decoding, so an answer with anything else is refused whole.
-fn parse(answer: &str) -> Option<BTreeMap<UserName, bool>> {
+fn parse(answer: &str) -> Option<BTreeMap<UserName, Toggle>> {
     let locks: ShadowLocks = decode(answer.trim_end()).ok()?;
 
     Some(
         locks
             .locks
             .into_iter()
-            .map(|lock| (lock.user, lock.locked))
+            .map(|lock| (lock.user, Toggle::from_on(lock.locked)))
             .collect(),
     )
 }

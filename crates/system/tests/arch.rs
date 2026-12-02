@@ -11,7 +11,7 @@
 
 mod common;
 
-use std::error::Error;
+use core::error::Error;
 use std::fs;
 use std::io::Write as _;
 use std::process::Command;

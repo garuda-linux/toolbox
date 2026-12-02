@@ -8,7 +8,7 @@ fn ten_lines() -> Terminal {
 }
 
 fn first_text(screen: &Screen) -> String {
-    screen.row_texts().swap_remove(0)
+    crate::testing::row_texts(screen).swap_remove(0)
 }
 
 #[test]

@@ -8,7 +8,7 @@ use egui_kittest::kittest::Queryable as _;
 use toolbox_gui_kit::fonts::{BODY, SMALL, Weight};
 use toolbox_gui_kit::testing::{capitals_top, harness, painted_text};
 use toolbox_gui_kit::tokens;
-use toolbox_gui_kit::widgets::{Tone, card, card_row, rich, tag, title_line};
+use toolbox_gui_kit::widgets::{Tone, Wrap, card, card_row, rich, tag, title_line};
 
 use super::text_rect;
 
@@ -31,7 +31,7 @@ struct Rows {
 
 fn row(ui: &mut Ui, (name, below, tagged): (&str, &str, bool)) {
     let tokens = tokens::current(ui.ctx());
-    title_line(ui, false, |ui| {
+    title_line(ui, Wrap::OneLine, |ui| {
         ui.label(rich(ui, name, Weight::SemiBold, BODY, tokens.text));
         if tagged {
             tag(ui, TAG, Tone::Accent);

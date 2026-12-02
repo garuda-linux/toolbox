@@ -4,8 +4,9 @@
 #[cfg(test)]
 mod tests;
 
+use core::convert::Infallible;
+use core::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
 
 use tokio::runtime::Handle;
 use toolbox_gui_kit::Loadable;
@@ -13,9 +14,10 @@ use toolbox_plan::MergeCopy;
 use toolbox_system::{ConfigFileSource, MergePair, read_pair};
 
 use crate::lane::Lane;
+use crate::reader::ReadError;
 use crate::waking::Wake;
 
-type Landed = Result<Vec<MergePair>, String>;
+type Landed = Result<Vec<MergePair>, ReadError<Infallible>>;
 
 pub struct MergeReads {
     lane: Lane<Landed>,
@@ -25,13 +27,13 @@ pub struct MergeReads {
 #[derive(Debug, Default)]
 pub struct Merges {
     reads: Option<MergeReads>,
-    pairs: Loadable<Vec<MergePair>>,
+    pairs: Loadable<Vec<MergePair>, ReadError<Infallible>>,
     /// The running read's, so a closed dialog leaves no password prompt.
     cancel: Arc<AtomicBool>,
 }
 
-impl std::fmt::Debug for MergeReads {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+impl core::fmt::Debug for MergeReads {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         f.debug_struct("MergeReads").finish_non_exhaustive()
     }
 }
@@ -51,7 +53,7 @@ impl Merges {
         self.reads = Some(reads);
     }
 
-    pub const fn pairs(&self) -> &Loadable<Vec<MergePair>> {
+    pub const fn pairs(&self) -> &Loadable<Vec<MergePair>, ReadError<Infallible>> {
         &self.pairs
     }
 
@@ -80,7 +82,12 @@ impl Merges {
                     .map(|copy| read_pair(source.as_ref(), copy, &cancel))
                     .collect()
             },
-            |result| result.map_err(|error| error.to_string()),
+            |result| {
+                result.map_err(|error| {
+                    tracing::warn!("the files to merge were not read: {error}");
+                    ReadError::Stopped
+                })
+            },
         );
     }
 
@@ -92,14 +99,10 @@ impl Merges {
         let Some(landed) = self
             .reads
             .as_ref()
-            .and_then(|reads| reads.lane.landed().pop())
+            .and_then(|reads| reads.lane.last_landed())
         else {
             return;
         };
-
-        if let Err(error) = &landed {
-            tracing::warn!("the files to merge were not read: {error}");
-        }
 
         self.pairs.finish(landed);
     }

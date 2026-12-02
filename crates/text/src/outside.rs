@@ -1,5 +1,5 @@
+use core::ops::Deref;
 use std::fmt;
-use std::ops::Deref;
 
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 

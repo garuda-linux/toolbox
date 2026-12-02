@@ -217,7 +217,7 @@ fn a_repeated_name_is_kept_once_while_reading() {
     let mut copy = entries[0].clone();
 
     copy["Version"] = serde_json::Value::from("9.9.9-1");
-    entries.extend(std::iter::repeat_n(copy, 10));
+    entries.extend(core::iter::repeat_n(copy, 10));
 
     let json = serde_json::to_string(&entries).unwrap();
     let packages = parse_capped(gzipped(&json).as_slice(), LIMIT, 5).unwrap();

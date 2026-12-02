@@ -161,24 +161,19 @@ pub fn read_into(
     route: Result<(), RouteProblem>,
     counter: u64,
 ) -> Result<Vec<(PackageName, NoOrder)>, InvalidName> {
-    let packages = needing(changes);
+    let packages = needing_orders(changes);
     if packages.is_empty() {
         return Ok(Vec::new());
     }
 
+    let none = BTreeSet::new();
     let installed = snapshot
         .part::<InstalledPackages>()
-        .map(|installed| installed.0.clone())
-        .unwrap_or_default();
+        .map_or(&none, |installed| &installed.0);
 
-    let orders = read_orders(&packages, source, &installed, route, counter)?;
+    let orders = read_orders(&packages, source, installed, route, counter)?;
 
     Ok(fill_changes(changes, snapshot, orders))
-}
-
-/// The queued builds whose order an apply reads before its plan.
-pub fn needing(changes: &ChangeSet) -> Vec<PackageName> {
-    needing_orders(changes)
 }
 
 fn order_of(

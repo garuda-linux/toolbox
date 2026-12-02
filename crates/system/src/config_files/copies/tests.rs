@@ -2,9 +2,9 @@ use std::fs;
 use std::os::unix::fs::{PermissionsExt as _, symlink};
 use std::path::Path;
 
-use toolbox_plan::{ConfigText, EditCopy};
+use toolbox_plan::{ConfigText, EditCopy, InvalidConfigText, MAX_CONFIG_BYTES};
 
-use super::EditFolder;
+use super::{EditFolder, EditFolderError};
 
 fn mode(path: &Path) -> u32 {
     fs::metadata(path).unwrap().permissions().mode() & 0o7777
@@ -63,9 +63,11 @@ fn a_linked_edit_folder_is_refused() {
     fs::create_dir_all(base.path().join("garuda-toolbox")).unwrap();
     symlink(elsewhere.path(), folder.path().unwrap()).unwrap();
 
-    folder
+    let refused = folder
         .create("sudoers", &ConfigText::new("secret\n").unwrap())
         .unwrap_err();
+
+    assert!(matches!(refused, EditFolderError::Linked), "{refused:?}");
     assert_eq!(fs::read_dir(elsewhere.path()).unwrap().count(), 0);
 }
 
@@ -92,6 +94,24 @@ fn what_the_editor_left_is_read_back_or_refused() {
 }
 
 #[test]
+fn a_copy_grown_past_the_limit_reads_as_too_large() {
+    let base = tempfile::tempdir().unwrap();
+    let folder = EditFolder::new(base.path());
+    let copy = folder
+        .create("fstab", &ConfigText::new("a\n").unwrap())
+        .unwrap();
+
+    fs::write(copy.as_str(), vec![b'a'; MAX_CONFIG_BYTES + 1]).unwrap();
+
+    assert_eq!(
+        folder.read(&copy).unwrap(),
+        Err(InvalidConfigText::TooLarge {
+            max: MAX_CONFIG_BYTES
+        })
+    );
+}
+
+#[test]
 fn a_copy_of_another_folder_is_not_touched() {
     let base = tempfile::tempdir().unwrap();
     let other = tempfile::tempdir().unwrap();
@@ -101,9 +121,18 @@ fn a_copy_of_another_folder_is_not_touched() {
 
     let folder = EditFolder::new(base.path());
 
-    folder.read(&foreign).unwrap_err();
-    folder.remove(&foreign).unwrap_err();
-    folder.stand_in_edit(&foreign).unwrap_err();
+    assert!(matches!(
+        folder.read(&foreign),
+        Err(EditFolderError::Outside)
+    ));
+    assert!(matches!(
+        folder.remove(&foreign),
+        Err(EditFolderError::Outside)
+    ));
+    assert!(matches!(
+        folder.stand_in_edit(&foreign),
+        Err(EditFolderError::Outside)
+    ));
     assert_eq!(fs::read_to_string(foreign.as_str()).unwrap(), "theirs\n");
 }
 
@@ -145,9 +174,9 @@ fn without_a_runtime_folder_and_a_home_no_copy_is_made() {
     let text = ConfigText::new("ours\n").unwrap();
 
     assert_eq!(folder.path(), None);
-    assert_eq!(
-        folder.create("fstab", &text).unwrap_err().kind(),
-        std::io::ErrorKind::NotFound
-    );
+    assert!(matches!(
+        folder.create("fstab", &text),
+        Err(EditFolderError::NoFolder)
+    ));
     folder.clear().unwrap();
 }

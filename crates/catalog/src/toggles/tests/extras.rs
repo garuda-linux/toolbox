@@ -89,7 +89,7 @@ fn also_lists_units_of_the_system_and_of_the_user() {
     let socket = UnitName::new("podman.socket").unwrap();
 
     assert_eq!(entry.also().len(), 1);
-    assert_eq!(entry.also_units(), std::slice::from_ref(&socket));
+    assert_eq!(entry.also_units(), core::slice::from_ref(&socket));
     assert_eq!(entry.also_user_units(), [socket]);
 }
 

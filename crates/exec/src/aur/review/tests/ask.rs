@@ -1,5 +1,5 @@
+use core::sync::atomic::AtomicBool;
 use std::sync::Arc;
-use std::sync::atomic::AtomicBool;
 
 use toolbox_plan::protocol::{Answer, Outcome};
 

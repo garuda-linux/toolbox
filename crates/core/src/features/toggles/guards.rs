@@ -25,7 +25,7 @@ pub(super) fn removal_allowed(
         return Ok(());
     }
 
-    let removed: Vec<_> = std::iter::once(removed_package(name, snapshot))
+    let removed: Vec<_> = core::iter::once(removed_package(name, snapshot))
         .chain(entry.also().iter().cloned())
         .collect();
 

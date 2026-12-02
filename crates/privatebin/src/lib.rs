@@ -4,7 +4,8 @@
 
 mod client;
 mod https;
-pub mod paste;
+mod paste;
 
 pub use client::{Paste, RequestError, SERVER, Transport, UploadError, upload};
 pub use https::PrivateBinTransport;
+pub use paste::SealError;

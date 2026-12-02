@@ -1,7 +1,7 @@
 //! The text inside a block: styles, code and links as spans, pictures
 //! apart, raw HTML left out.
 
-use std::iter::Peekable;
+use core::iter::Peekable;
 
 use pulldown_cmark::{Event, Parser, Tag, TagEnd};
 

@@ -7,9 +7,9 @@ mod shared;
 #[cfg(test)]
 mod tests;
 
+use core::mem::discriminant;
+use core::time::Duration;
 use std::io;
-use std::mem::discriminant;
-use std::time::Duration;
 
 pub use client::{CALL_TIMEOUT, INTERACTIVE_TIMEOUT, bounded, connect};
 pub use shared::{forget_shared, shared};
@@ -77,18 +77,25 @@ impl PartialEq for CallError {
 
 impl Eq for CallError {}
 
-#[must_use = "the classified error is lost otherwise"]
-pub fn classify(error: &zbus::Error) -> CallError {
+impl From<zbus::Error> for CallError {
+    fn from(error: zbus::Error) -> Self {
+        sorted(&error).unwrap_or(Self::Bus { error })
+    }
+}
+
+/// The kind of `error` where its name or cause tells, `None` for one the
+/// bus keeps to itself.
+fn sorted(error: &zbus::Error) -> Option<CallError> {
     if let zbus::Error::MethodError(name, description, _) = error {
-        return from_name(name.as_str(), description.as_deref());
+        return Some(from_name(name.as_str(), description.as_deref()));
     }
 
     if let zbus::Error::FDO(fdo) = error {
-        return from_name(fdo.name().as_str(), fdo.description());
+        return Some(from_name(fdo.name().as_str(), fdo.description()));
     }
 
     if let zbus::Error::Address(_) = error {
-        return CallError::Unavailable;
+        return Some(CallError::Unavailable);
     }
 
     if let zbus::Error::InputOutput(io_error) | zbus::Error::Connection(io_error, _) = error
@@ -97,12 +104,10 @@ pub fn classify(error: &zbus::Error) -> CallError {
             io::ErrorKind::NotFound | io::ErrorKind::ConnectionRefused
         )
     {
-        return CallError::Unavailable;
+        return Some(CallError::Unavailable);
     }
 
-    CallError::Bus {
-        error: error.clone(),
-    }
+    None
 }
 
 fn from_name(name: &str, description: Option<&str>) -> CallError {

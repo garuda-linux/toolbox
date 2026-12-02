@@ -1,5 +1,5 @@
+use core::mem::discriminant;
 use std::io;
-use std::mem::discriminant;
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -14,9 +14,11 @@ use crate::toggles::Check;
 mod tests;
 
 /// Every variant names the file, so the log line points at what to fix.
-#[derive(Debug, thiserror::Error)]
+/// The pages word each part of it.
+#[derive(Clone, Debug, thiserror::Error)]
 pub enum CatalogError {
-    /// Shared, so a [`FileProblem`] can keep it.
+    /// The system's words for why the file cannot be read, shared so the
+    /// error stays `Clone`.
     #[error("{}: {error}", path.display())]
     Read {
         path: PathBuf,
@@ -68,77 +70,24 @@ pub enum LoadCode {
 pub struct LoadProblem {
     pub code: LoadCode,
     /// Every file that failed, in the order the catalogs were loaded.
-    pub problems: Vec<FileProblem>,
-}
-
-/// A file that failed to load. Its text is the [`CatalogError`] message,
-/// the parts are kept apart so the pages can word each one.
-#[derive(Clone, Debug, thiserror::Error)]
-pub enum FileProblem {
-    #[error("{}: {error}", path.display())]
-    Read {
-        path: PathBuf,
-        /// The system's words for why the file cannot be read.
-        #[source]
-        error: Arc<io::Error>,
-    },
-    #[error("{source_name}: {error}")]
-    Syntax {
-        source_name: String,
-        /// The parser's words for the damage.
-        #[source]
-        error: toml::de::Error,
-    },
-    #[error("{source_name}: entry {id:?}: {problem}")]
-    Invalid {
-        source_name: String,
-        id: String,
-        problem: Problem,
-    },
-}
-
-impl From<&CatalogError> for FileProblem {
-    fn from(error: &CatalogError) -> Self {
-        match error {
-            CatalogError::Read { path, error: cause } => Self::Read {
-                path: path.clone(),
-                error: Arc::clone(cause),
-            },
-            CatalogError::Syntax {
-                source_name,
-                error: cause,
-            } => Self::Syntax {
-                source_name: source_name.clone(),
-                error: cause.clone(),
-            },
-            CatalogError::Invalid {
-                source_name,
-                id,
-                problem,
-            } => Self::Invalid {
-                source_name: source_name.clone(),
-                id: id.clone(),
-                problem: problem.clone(),
-            },
-        }
-    }
+    pub problems: Vec<CatalogError>,
 }
 
 /// An I/O error has no equality of its own, so two problems count as equal
 /// when they are of one kind and read the same.
-impl PartialEq for FileProblem {
+impl PartialEq for CatalogError {
     fn eq(&self, other: &Self) -> bool {
         discriminant(self) == discriminant(other) && self.to_string() == other.to_string()
     }
 }
 
-impl Eq for FileProblem {}
+impl Eq for CatalogError {}
 
 impl From<&CatalogError> for LoadProblem {
     fn from(error: &CatalogError) -> Self {
         Self {
             code: error.code(),
-            problems: vec![FileProblem::from(error)],
+            problems: vec![error.clone()],
         }
     }
 }
@@ -177,7 +126,7 @@ impl EntryProblem {
 
     /// The [`CatalogError::Invalid`] of this entry in the catalog file
     /// `source_name`.
-    pub fn in_file(self, source_name: &str) -> CatalogError {
+    pub(crate) fn in_file(self, source_name: &str) -> CatalogError {
         CatalogError::Invalid {
             source_name: source_name.to_owned(),
             id: self.id,

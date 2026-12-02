@@ -5,6 +5,7 @@
 #[cfg(test)]
 mod tests;
 
+use std::borrow::Cow;
 use std::path::Path;
 
 use serde::Serialize;
@@ -45,8 +46,8 @@ struct Done<'a> {
 }
 
 impl filter::Named for ResetRow {
-    fn names(&self) -> Vec<&str> {
-        vec![&self.id, &self.name]
+    fn names(&self) -> impl Iterator<Item = &str> {
+        [self.id.as_str(), self.name.as_str()].into_iter()
     }
 }
 
@@ -81,7 +82,7 @@ fn rows(catalog: &SkelCatalog, skel_root: &Path) -> Vec<ResetRow> {
     offered(catalog, skel_root)
         .into_iter()
         .map(|row: SkelRow| ResetRow {
-            id: row.entry,
+            id: row.entry.to_string(),
             name: row.name,
             replaces: row.targets,
         })
@@ -103,9 +104,17 @@ fn list(read: &ReadList, catalog: &SkelCatalog, skel_root: &Path, out: &mut Out<
         head: &[],
         rows: rows
             .iter()
-            .map(|row| Row::new(Mark::On, vec![row.id.clone(), row.replaces.join(", ")]))
+            .map(|row| {
+                Row::new(
+                    Mark::On,
+                    [
+                        Cow::from(row.id.as_str()),
+                        Cow::from(row.replaces.join(", ")),
+                    ],
+                )
+            })
             .collect(),
-        hint: Some("garuda-toolbox maintenance reset <id>...".to_owned()),
+        hint: Some(Cow::Borrowed("garuda-toolbox maintenance reset <id>...")),
     })
 }
 

@@ -5,11 +5,9 @@
 #[cfg(test)]
 mod tests;
 
-use std::io;
-
 use toolbox_plan::{EditCopy, Editor};
 
-use super::EditFolder;
+use super::{EditFolder, EditFolderError};
 
 pub trait Editing: Send + Sync {
     /// The editor to start, given the one `$VISUAL` or `$EDITOR` picked
@@ -21,7 +19,7 @@ pub trait Editing: Send + Sync {
     /// # Errors
     ///
     /// When the copy cannot be written.
-    fn after_edit(&self, copies: &EditFolder, copy: &EditCopy) -> io::Result<()>;
+    fn after_edit(&self, copies: &EditFolder, copy: &EditCopy) -> Result<(), EditFolderError>;
 }
 
 #[derive(Debug)]
@@ -32,7 +30,7 @@ impl Editing for SystemEditor {
         chosen
     }
 
-    fn after_edit(&self, _copies: &EditFolder, _copy: &EditCopy) -> io::Result<()> {
+    fn after_edit(&self, _copies: &EditFolder, _copy: &EditCopy) -> Result<(), EditFolderError> {
         Ok(())
     }
 }
@@ -46,7 +44,7 @@ impl Editing for DryRunEditor {
         chosen.or(Some(Editor::Micro))
     }
 
-    fn after_edit(&self, copies: &EditFolder, copy: &EditCopy) -> io::Result<()> {
+    fn after_edit(&self, copies: &EditFolder, copy: &EditCopy) -> Result<(), EditFolderError> {
         copies.stand_in_edit(copy)
     }
 }

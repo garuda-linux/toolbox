@@ -51,8 +51,7 @@ const WITHOUT_ANSI: [&str; 12] = [
 const ROLES: &str = "window = \"#1e1e2e\"\nview = \"#181825\"\ntext = \"#cdd6f4\"\n\
     accent = \"#cba6f7\"\non_accent = \"#1e1e2e\"\nerror = \"#f38ba8\"\n\
     warning = \"#f9e2af\"\nsuccess = \"#a6e3a1\"\nlink = \"#89b4fa\"\n\
-    visited = \"#b4befe\"\n\
-    tiles = { blue = \"#89b4fa\", green = \"#a6e3a1\", orange = \"#fab387\" }\n";
+    visited = \"#b4befe\"\n";
 
 fn one(head: &str, extra: &str) -> String {
     format!("[[scheme]]\n{head}{ROLES}{extra}")

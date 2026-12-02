@@ -17,7 +17,7 @@ use crate::network::Read;
 use crate::packages::Packages;
 use crate::page::PageId;
 use crate::pages::PageContext;
-use crate::pages::packages::repository;
+use crate::pages::packages::{Side, repository};
 
 /// Kept so the palette finds its rows again once a read lands.
 pub(super) type Lists = (Option<Arc<Catalog>>, Option<Arc<AurCatalog>>);
@@ -80,12 +80,12 @@ pub fn found(
     let repositories = index.and_then(|catalog| {
         let best = top(catalog.ranked(needle), CAP)?.map(|entry| {
             let shown = detail(repository(ctx, &entry.origin), &entry.name);
-            row(&entry.name, shown, false)
+            row(&entry.name, shown, Side::Repositories)
         });
 
         let all = Reveal::Packages {
             search: query.trim().to_owned(),
-            aur: false,
+            side: Side::Repositories,
         };
 
         Some(Part::capped(best, PageId::Packages, all.into()))
@@ -99,12 +99,12 @@ pub fn found(
 
         let best = top(found, CAP)?.map(|name| {
             let shown = detail(i18n::text(ctx, "packages-tag-aur").into_owned(), name);
-            row(name, shown, true)
+            row(name, shown, Side::Aur)
         });
 
         let all = Reveal::Packages {
             search: query.trim().to_owned(),
-            aur: true,
+            side: Side::Aur,
         };
 
         Some(Part::capped(best, PageId::Packages, all.into()))
@@ -113,19 +113,22 @@ pub fn found(
     [repositories, from_aur]
 }
 
-fn row(name: &PackageName, detail: String, aur: bool) -> Row {
+fn row(name: &PackageName, detail: String, side: Side) -> Row {
     Row {
         name: name.as_str().to_owned(),
         detail,
         shortcut: None,
-        section: if aur { Section::Aur } else { Section::Packages },
+        section: match side {
+            Side::Repositories => Section::Packages,
+            Side::Aur => Section::Aur,
+        },
         look: Look::Letter {
             package: name.as_str().to_owned(),
         },
         pick: Pick::Run(
             Reveal::Package {
                 name: name.clone(),
-                aur,
+                side,
             }
             .into(),
         ),

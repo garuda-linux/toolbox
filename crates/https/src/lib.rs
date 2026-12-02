@@ -8,16 +8,15 @@
 //! download reads the time and asks again the same way.
 
 mod answer;
-mod attempt;
 mod conditional;
 #[cfg(test)]
 mod tests;
 
+use core::time::Duration;
 use std::sync::Arc;
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{SystemTime, UNIX_EPOCH};
 
 pub use answer::Answer;
-pub use attempt::{Attempt, due, next_attempt};
 pub use conditional::{Conditional, Validators};
 /// The client's own error, the source of [`RequestError::NoAnswer`] and
 /// [`RequestError::Unreadable`].
@@ -57,8 +56,7 @@ pub struct Rules {
 #[derive(Clone, Debug, thiserror::Error)]
 pub enum RequestError {
     /// The server was not reached or did not answer in time: no network,
-    /// DNS, TLS, a timeout, plain HTTP. The news feed puts a body past its
-    /// cap here too.
+    /// DNS, TLS, a timeout, plain HTTP.
     #[error("{0}")]
     NoAnswer(#[source] Arc<ureq::Error>),
     /// A URL the code names that does not parse, refused before any

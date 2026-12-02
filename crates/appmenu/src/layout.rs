@@ -84,12 +84,11 @@ impl<A> Layout<A> {
                 .all(|(new, old)| new.shape() == old.shape())
     }
 
-    pub fn changed(&self, old: &Self) -> Vec<(i32, &Props)> {
+    pub fn changed<'a>(&'a self, old: &'a Self) -> impl Iterator<Item = (i32, &'a Props)> {
         self.nodes()
             .zip(&old.nodes)
             .filter(|((_, new), old)| new.props != old.props)
             .map(|((id, new), _)| (id, &new.props))
-            .collect()
     }
 
     fn push(&mut self, parent: i32, node: Node<A>) -> Result<i32, Error> {

@@ -6,7 +6,8 @@ mod targets;
 #[cfg(test)]
 mod tests;
 
-use std::panic::{self, AssertUnwindSafe};
+use core::panic::AssertUnwindSafe;
+use std::panic;
 use std::path::Path;
 
 use toolbox_plan::procedure::{Builtin, Command, Invocation};
@@ -287,7 +288,7 @@ fn run_once(
         Invocation::Builtin(Builtin::RepairBootLoader { system, work }) => {
             match repair::boot_loader_steps(Path::new(SYSTEM_ROOT), system, work) {
                 Ok(steps) => run_procedure(step, &steps, runner, sink),
-                Err(error) => failure(step, sink, &error.to_string()),
+                Err(error) => failure(step, sink, error),
             }
         }
         Invocation::Builtin(builtin) => builtin_step(step, builtin, runner, sink),
@@ -301,7 +302,7 @@ fn run_once(
         } => failure(
             step,
             sink,
-            &format!("the secret for {} did not arrive", command.program().name()),
+            format!("the secret for {} did not arrive", command.program().name()),
         ),
     }
 }
@@ -340,7 +341,7 @@ fn builtin_step(
     aur::install(Path::new(SYSTEM_ROOT), runner.caller(), built, |command| {
         runner.run(step, command, sink)
     })
-    .unwrap_or_else(|error| failure(step, sink, &error.to_string()))
+    .unwrap_or_else(|error| failure(step, sink, error))
 }
 
 fn rebuilt(

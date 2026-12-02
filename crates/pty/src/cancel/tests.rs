@@ -1,4 +1,5 @@
-use std::time::{Duration, Instant};
+use core::time::Duration;
+use std::time::Instant;
 
 use super::{Cancellation, Signal};
 
@@ -49,7 +50,7 @@ fn a_second_cancel_does_not_restart_the_sequence() {
 fn signals_map_to_their_numbers() {
     assert_eq!(
         [Signal::Interrupt, Signal::Terminate, Signal::Kill]
-            .map(|signal| Signal::to_rustix(signal).as_raw()),
+            .map(|signal| rustix::process::Signal::from(signal).as_raw()),
         [2_i32, 15_i32, 9_i32]
     );
 }

@@ -14,6 +14,7 @@ mod tests;
 use std::io;
 use std::path::Path;
 
+pub use disks::DiskError;
 pub use loader::boot_loader_steps;
 use preflight::Moment;
 pub use preflight::PreflightError;
@@ -38,6 +39,10 @@ const KERNEL_PREFIX: &str = "vmlinuz";
 enum MountError {
     #[error("the mount point has no folder")]
     NoFolder,
+    #[error(transparent)]
+    Leftover(PreflightError),
+    #[error(transparent)]
+    Io(#[from] io::Error),
 }
 
 /// What the mounted file system lacks to be repaired.
@@ -87,22 +92,20 @@ pub fn preflight<'actions>(
 ///
 /// When a folder on the way is a symlink or cannot be made, the mount
 /// table cannot be read, or something is mounted at the mount point.
-fn prepare_mount(root: &Path) -> io::Result<()> {
+fn prepare_mount(root: &Path) -> Result<(), MountError> {
     let target = Path::new(REPAIR_ROOT);
-    let folder = target
-        .parent()
-        .ok_or_else(|| io::Error::other(MountError::NoFolder))?;
+    let folder = target.parent().ok_or(MountError::NoFolder)?;
 
     let private = secure::create_dirs(root, folder)?;
 
-    rustix::fs::fchmod(&private, Mode::RWXU)?;
+    rustix::fs::fchmod(&private, Mode::RWXU).map_err(io::Error::from)?;
     secure::create_dirs(root, target)?;
 
     match disks::mounts(root)?
         .into_iter()
         .find(|mount| below_repair_root(&mount.point))
     {
-        Some(mount) => Err(io::Error::other(PreflightError::Leftover {
+        Some(mount) => Err(MountError::Leftover(PreflightError::Leftover {
             point: mount.point,
         })),
         None => Ok(()),
@@ -203,13 +206,13 @@ pub fn execute_prepare(root: &Path, step: StepId, sink: &mut dyn EventSink) -> O
         Ok(()) => note(
             step,
             sink,
-            &format!("/{REPAIR_ROOT} is ready"),
+            format!("/{REPAIR_ROOT} is ready"),
             Outcome::Succeeded,
         ),
         Err(error) => failure(
             step,
             sink,
-            &format!("cannot prepare /{REPAIR_ROOT}: {error}"),
+            format!("cannot prepare /{REPAIR_ROOT}: {error}"),
         ),
     }
 }
@@ -253,7 +256,7 @@ pub fn execute_require(
         Err(error) => format!("cannot look into the mounted system: {error}"),
     };
 
-    failure(step, sink, &message)
+    failure(step, sink, message)
 }
 
 pub fn execute_recheck(
@@ -275,7 +278,7 @@ pub fn execute_recheck(
             "the devices of the repair are still usable",
             Outcome::Succeeded,
         ),
-        Err(reason) => failure(step, sink, &reason.to_string()),
+        Err(reason) => failure(step, sink, reason),
     }
 }
 

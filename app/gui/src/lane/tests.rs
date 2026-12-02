@@ -1,4 +1,5 @@
-use std::time::{Duration, Instant};
+use core::time::Duration;
+use std::time::Instant;
 
 use super::{Asked, Lane};
 use crate::testing::PATIENCE;
@@ -84,7 +85,7 @@ fn a_panicking_future_lands_as_an_error_answer() {
 /// An `Asked` whose reads count up from 1 and wait for `released`.
 fn counting(runtime: &tokio::runtime::Runtime) -> (Asked<u32>, crossbeam_channel::Sender<()>) {
     let (release, released) = crossbeam_channel::unbounded::<()>();
-    let runs = std::sync::Arc::new(std::sync::atomic::AtomicU32::new(0));
+    let runs = std::sync::Arc::new(core::sync::atomic::AtomicU32::new(0));
     let asked = Asked::new(
         runtime.handle().clone(),
         crate::waking::Wake::none(),
@@ -95,7 +96,7 @@ fn counting(runtime: &tokio::runtime::Runtime) -> (Asked<u32>, crossbeam_channel
                 "count",
                 move || {
                     released.recv().ok();
-                    runs.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1
+                    runs.fetch_add(1, core::sync::atomic::Ordering::SeqCst) + 1
                 },
                 Result::unwrap_or_default,
             );
@@ -148,4 +149,25 @@ fn asks_while_a_read_runs_become_one_more_read() {
     release.send(()).unwrap();
     std::thread::sleep(Duration::from_millis(50));
     assert_eq!(asked.take(), None, "the asks made more than one more read");
+}
+
+fn arrived(lane: &Lane<u32>, count: usize) {
+    let started = Instant::now();
+    while lane.receiver.len() < count && started.elapsed() < PATIENCE {
+        std::thread::sleep(Duration::from_millis(5));
+    }
+}
+
+#[test]
+fn the_last_landed_answer_takes_every_answer_that_came() {
+    let runtime = tokio::runtime::Runtime::new().unwrap();
+    let lane: Lane<u32> = Lane::new(runtime.handle().clone(), crate::waking::Wake::none());
+
+    lane.blocking("status", || 1, Result::unwrap_or_default);
+    arrived(&lane, 1);
+    lane.blocking("hardware", || 2, Result::unwrap_or_default);
+    arrived(&lane, 2);
+
+    assert_eq!(lane.last_landed(), Some(2));
+    assert_eq!(lane.last_landed(), None, "an older answer stayed");
 }

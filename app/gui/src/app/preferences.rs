@@ -3,7 +3,7 @@ use std::sync::Arc;
 use egui::{Context, Theme};
 use fluent_templates::LanguageIdentifier;
 use toolbox_catalog::SchemeMode;
-use toolbox_config::{Language, Settings};
+use toolbox_config::Settings;
 use toolbox_gui_kit::{Palette, theme};
 use toolbox_plan::UnitScope;
 
@@ -60,7 +60,7 @@ impl App {
         let prefs = &mut self.prefs.setup;
         match command {
             SettingsCommand::Language(code) => {
-                prefs.settings.general.language = code.and_then(|code| Language::new(code).ok());
+                prefs.settings.general.language = code;
                 prefs.save();
                 self.apply_language(ctx);
             }
@@ -155,7 +155,7 @@ impl App {
     }
 }
 
-pub(super) fn view(
+pub(super) const fn view(
     prefs: &Preferences,
     (theme, motion): (ThemeChoice, MotionChoice),
 ) -> SettingsView<'_> {
@@ -163,13 +163,7 @@ pub(super) fn view(
         settings: &prefs.setup.settings,
         autostart: prefs.setup.autostart,
         desktop_blur: prefs.setup.desktop_blur,
-        language: prefs
-            .setup
-            .settings
-            .general
-            .language
-            .as_ref()
-            .map(Language::as_str),
+        language: prefs.setup.settings.general.language.as_ref(),
         theme,
         motion,
         desktop: prefs.palettes,

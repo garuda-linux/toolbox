@@ -20,21 +20,17 @@ pub mod sizes;
 mod terminal;
 #[cfg(test)]
 mod tests;
-pub mod tiles;
 mod wash;
 
 use egui::{Color32, Context, Id, Theme};
-pub use letters::{LETTER_HUES, LetterTiles};
+pub use letters::{LETTER_HUES, LetterTiles, Tile};
 pub use model::Tokens;
 pub use readability::contrast;
 pub use sizes::Sizes;
-pub use tiles::{Hue, Tile, Tiles, page_hue, set_page_hue};
 
 use self::card::form_border;
-pub use self::card::is_dark_surface;
 pub use self::code::CodeInks;
 use self::frost::{thin, veil};
-pub use self::glass::WINDOW_OPACITY;
 use self::readability::{Ends, description, fitted, readable, toward_ends};
 pub use self::roles::Roles;
 use self::shades::{shades, shimmer, top_light};
@@ -209,7 +205,7 @@ impl Tokens {
             scrim: dialog_scrim(theme, shadow_shade),
             shadow,
             control_shadow,
-            tiles: Tiles::derive(card, palette, ends, theme),
+            tiles: LetterTiles::derive(palette, card, ends, theme),
             sizes: Sizes::DEFAULT,
         }
     }

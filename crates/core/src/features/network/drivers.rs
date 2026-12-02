@@ -5,8 +5,8 @@
 //! character, so every name here is in its `_` spelling, or a loaded
 //! module with a `-` in its file name would show as unloaded.
 
+use core::iter;
 use std::collections::BTreeMap;
-use std::iter;
 
 use toolbox_plan::{KernelModule, Plan, RootAction};
 pub use toolbox_state::network::drivers::{

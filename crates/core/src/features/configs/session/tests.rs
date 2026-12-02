@@ -1,5 +1,6 @@
 mod home;
 mod phase;
+mod problem;
 
 use toolbox_plan::{ConfigFilePath, ConfigText, ConfigWrite, EditCopy, Editor};
 

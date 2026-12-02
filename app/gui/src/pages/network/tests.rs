@@ -9,8 +9,8 @@ mod status_read;
 mod tools;
 mod unload;
 
+use core::net::{IpAddr, Ipv4Addr};
 use std::collections::BTreeSet;
-use std::net::{IpAddr, Ipv4Addr};
 use std::sync::Arc;
 
 use egui::accesskit::Role;

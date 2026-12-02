@@ -17,11 +17,12 @@ use toolbox_catalog::{LoadCode, LoadProblem, SectionId};
 use toolbox_core::Snapshot;
 use toolbox_core::features::search::Needle;
 use toolbox_core::features::toggles::Refusal;
-use toolbox_core::features::toggles::shown::{self as view, Section, Tally};
+use toolbox_core::features::toggles::shown::{self as view, Tally};
 use toolbox_gui_kit::UiExt as _;
 use toolbox_gui_kit::row_cache::{RowCache, Same};
 use toolbox_gui_kit::widgets::{
-    Chip, RowHeights, RowList, Tone, banner, dimmed, filter_chips, page_header, section_heading,
+    Chip, Filter, RowHeights, RowList, Tone, banner, dimmed, filter_chips, page_header,
+    section_heading,
 };
 
 use super::header::search;
@@ -233,31 +234,32 @@ impl TogglePage {
         let read = sections.iter().all(|chip| chip.read) && leads.iter().all(|lead| lead.read);
         let all_count = shown_count(&ctx, tally, read);
         let every = Chip {
-            id: None,
+            id: Filter::All,
             title: &all,
             count: all_count.as_deref(),
         };
 
         let leads = leads.iter().map(|lead| Chip {
-            id: Some(lead.id),
+            id: Filter::Only(lead.id),
             title: &lead.title,
             count: lead.count.as_deref(),
         });
 
         let sections = sections.iter().map(|chip| Chip {
-            id: Some(chip.id.as_str()),
+            id: Filter::Only(chip.id.as_str()),
             title: chip.title.as_str(),
             count: Some(chip.count.as_str()),
         });
 
-        let options: Vec<_> = std::iter::once(every)
+        let options: Vec<_> = core::iter::once(every)
             .chain(leads)
             .chain(sections)
             .collect();
 
-        let current = self.section.as_ref().map(SectionId::as_str);
+        let current = Filter::from(self.section.as_ref().map(SectionId::as_str));
         if let Some(picked) = filter_chips(ui, "toggles-sections", &options, current) {
             // The catalog checked its ids as it loaded, the leads are the page's.
+            let picked: Option<&str> = picked.into();
             self.section = picked.and_then(|id| SectionId::new(id).ok());
         }
     }
@@ -330,10 +332,6 @@ impl Steps {
 /// A catalog text in the user's language, else the catalog's English.
 pub fn catalog_text(ctx: &egui::Context, catalog: CatalogId, id: &str, english: &str) -> String {
     i18n::text_or(ctx, &format!("catalog-{}-{id}", catalog.as_str()), english).into_owned()
-}
-
-fn section_title(ctx: &egui::Context, catalog: CatalogId, section: &Section<'_>) -> String {
-    catalog_text(ctx, catalog, section.section.id(), section.section.title())
 }
 
 /// The ids are literals, so grep and the catalog checks see each one.

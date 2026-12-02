@@ -184,7 +184,7 @@ proptest! {
                     String::new()
                 }
             })
-            .chain(std::iter::repeat_n(
+            .chain(core::iter::repeat_n(
                 format!("Server = https://{host}{path}"),
                 servers,
             ))

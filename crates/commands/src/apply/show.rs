@@ -263,7 +263,7 @@ impl Show {
 fn marked(paint: Paint, mark: Mark, text: &str) -> String {
     // A list of one row keeps the look of every list, without a copy of
     // its colours here.
-    let list = paint.list("", None, &[], &[Row::cells(mark, &[text])]);
+    let list = paint.list("", None, &[], &[Row::new(mark, [text])]);
     list.lines().last().unwrap_or_default().to_owned()
 }
 

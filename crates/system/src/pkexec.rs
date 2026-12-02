@@ -5,10 +5,10 @@ mod error;
 #[cfg(test)]
 mod tests;
 
+use core::sync::atomic::AtomicBool;
 use std::fmt;
 use std::process::Command;
 use std::sync::Arc;
-use std::sync::atomic::AtomicBool;
 
 use toolbox_exec::{CaptureError, Captured, Environment, Policy, capture};
 
@@ -35,7 +35,8 @@ const HELPER_MISSING_MARKS: [&str; 2] = ["error accessing", "cannot run program"
 /// A wrong password or a user who is no administrator.
 const DENIED_MARK: &str = "not authorized";
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, strum::IntoStaticStr)]
+#[strum(serialize_all = "kebab-case", const_into_str)]
 pub enum Refusal {
     Dismissed,
     /// polkit said no: wrong password, no administrator, or a Cancel in
@@ -49,7 +50,7 @@ pub enum Refusal {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub enum HelperRun {
+pub(crate) enum HelperRun {
     /// Its answer line, as lossy UTF-8.
     Answered(String),
     Refused(Refusal),
@@ -60,13 +61,7 @@ pub enum HelperRun {
 
 impl Refusal {
     pub const fn code(self) -> &'static str {
-        match self {
-            Self::Dismissed => "dismissed",
-            Self::Denied => "denied",
-            Self::NoAgent => "no-agent",
-            Self::HelperMissing => "helper-missing",
-            Self::Broken => "broken",
-        }
+        self.into_str()
     }
 
     pub const fn not_authorized(self) -> bool {
@@ -89,7 +84,7 @@ impl fmt::Display for Refusal {
 /// At most `limit` bytes of its answer are kept, a longer one fails. No
 /// deadline: an unanswered password dialog waits for its user, and only
 /// `cancel` ends that wait.
-pub fn ask(command: &mut Command, limit: usize, cancel: &Arc<AtomicBool>) -> HelperRun {
+pub(crate) fn ask(command: &mut Command, limit: usize, cancel: &Arc<AtomicBool>) -> HelperRun {
     sorted(capture(
         command,
         Environment::Inherited,
@@ -100,7 +95,7 @@ pub fn ask(command: &mut Command, limit: usize, cancel: &Arc<AtomicBool>) -> Hel
 }
 
 /// What a run of the helper came to, for every caller that starts it.
-pub fn sorted(result: Result<Captured, CaptureError>) -> HelperRun {
+pub(crate) fn sorted(result: Result<Captured, CaptureError>) -> HelperRun {
     let captured = match result {
         Ok(captured) => captured,
         Err(CaptureError::Missing) => return HelperRun::Failed(HelperError::Missing),

@@ -7,7 +7,7 @@
 #[cfg(test)]
 mod tests;
 
-use std::str::CharIndices;
+use core::str::CharIndices;
 
 use crate::lines::push_line;
 

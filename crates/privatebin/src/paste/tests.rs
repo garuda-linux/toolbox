@@ -22,9 +22,9 @@ const NODE_FRAGMENT: &str = "1thX6LZfHDZZKUs92febYZhYRcXddmzfzF2NvTkPNE";
 
 fn fixed() -> Secrets {
     Secrets {
-        key: std::array::from_fn(|index| u8::try_from(index).unwrap()),
-        iv: std::array::from_fn(|index| 0xa0 + u8::try_from(index).unwrap()),
-        salt: std::array::from_fn(|index| 0x10 + u8::try_from(index).unwrap()),
+        key: core::array::from_fn(|index| u8::try_from(index).unwrap()),
+        iv: core::array::from_fn(|index| 0xa0 + u8::try_from(index).unwrap()),
+        salt: core::array::from_fn(|index| 0x10 + u8::try_from(index).unwrap()),
     }
 }
 

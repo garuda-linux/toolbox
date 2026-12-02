@@ -214,16 +214,14 @@ fn root(ui: &mut Ui, (facts, system): (&RepairFacts, &System), page: &mut BootRe
         .collect();
 
     let names: Vec<&str> = lines.iter().map(String::as_str).collect();
-    let current = systems
-        .iter()
-        .position(|each| each.device() == system.device());
+    let current = systems.iter().position(|each| each.root == system.root);
 
     let title = i18n::text(&ctx, "repair-root");
     let detail = i18n::text(&ctx, "repair-root-detail");
     if let Some(index) = select_row(ui, true, (&title, &detail), &names, current)
         && let Some(picked) = systems.get(index)
     {
-        page.system = Some(picked.device().to_owned());
+        page.system = Some(picked.root.clone());
         page.target = None;
         page.layout = None;
     }

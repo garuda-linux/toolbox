@@ -1,8 +1,9 @@
 mod refusals;
 
+use core::time::Duration;
 use std::fs;
 use std::os::unix::fs::PermissionsExt as _;
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 use toolbox_plan::protocol::{MAX_READ_OUTPUT_BYTES, ReadKind};
 use toolbox_state::diagnostics::{Access, Collector, Failure, Outcome};

@@ -5,8 +5,8 @@
 #[cfg(test)]
 mod tests;
 
+use core::time::Duration;
 use std::sync::Arc;
-use std::time::Duration;
 
 use tokio::sync::oneshot;
 use zbus::names::BusName;
@@ -69,17 +69,6 @@ trait QueueClient {
 #[derive(Debug)]
 pub struct Window {
     queue: QueueClientProxy<'static>,
-}
-
-impl Refusal {
-    pub fn code(self) -> &'static str {
-        self.into()
-    }
-
-    /// The refusal behind a code, `None` for one this version lacks.
-    pub fn from_code(code: &str) -> Option<Self> {
-        code.parse().ok()
-    }
 }
 
 #[zbus::interface(name = "org.garudalinux.toolbox.Queue")]
@@ -173,13 +162,13 @@ async fn answer<T>(call: impl Future<Output = zbus::Result<T>>) -> Result<T, Ref
 }
 
 fn failed(refusal: Refusal) -> zbus::fdo::Error {
-    zbus::fdo::Error::Failed(refusal.code().to_owned())
+    zbus::fdo::Error::Failed(<&str>::from(refusal).to_owned())
 }
 
 fn refusal(error: &zbus::Error) -> Refusal {
     if let zbus::Error::FDO(fdo) = error {
         if let zbus::fdo::Error::Failed(code) = &**fdo {
-            return Refusal::from_code(code).unwrap_or(Refusal::Invalid);
+            return code.parse().unwrap_or(Refusal::Invalid);
         }
 
         if matches!(

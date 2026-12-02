@@ -9,7 +9,7 @@ use toolbox_core::{ChangeSet, Snapshot};
 use toolbox_plan::{ConfigFilePath, ConfigText, FetchRefusal, MergeCopy, Resolution};
 use toolbox_system::{MergePair, ReadProblem, pkexec};
 
-use super::{MergeRow, onto, rows};
+use super::{MergeRow, MergeState, onto, rows};
 use crate::change::Refused;
 
 /// `/etc/pacman.conf` of the Lima VM.
@@ -152,31 +152,67 @@ fn a_copy_without_its_file_takes_its_place() {
 }
 
 /// The copy and its file are plain strings in JSON, `""` for no file.
+/// `state` is one word, the count of changes its own key.
 #[test]
-fn a_merge_row_as_json_keeps_copy_and_file_as_strings() {
+fn a_merge_row_as_json_keeps_copy_and_file_as_strings_and_its_state_as_a_word() {
     let checked = MergeRow {
         copy: Ok(MergeCopy::new("/etc/locale.gen.pacsave").unwrap()),
         file: Some(ConfigFilePath::new("/etc/locale.gen").unwrap()),
         kind: "saved".to_owned(),
-        state: "1 change".to_owned(),
-        unread: false,
+        state: MergeState::Differs { changes: 1 },
     };
 
     let terminal_only = MergeRow {
         copy: Err(toolbox_text::plain("/etc/shadow.pacnew")),
         file: None,
         kind: String::new(),
-        state: "merge it in a terminal".to_owned(),
-        unread: false,
+        state: MergeState::TerminalOnly,
     };
 
     assert_eq!(
         serde_json::to_string(&checked).unwrap(),
-        r#"{"copy":"/etc/locale.gen.pacsave","file":"/etc/locale.gen","kind":"saved","state":"1 change"}"#
+        r#"{"copy":"/etc/locale.gen.pacsave","file":"/etc/locale.gen","kind":"saved","state":"differs","changes":1}"#
     );
     assert_eq!(
         serde_json::to_string(&terminal_only).unwrap(),
-        r#"{"copy":"/etc/shadow.pacnew","file":"","kind":"","state":"merge it in a terminal"}"#
+        r#"{"copy":"/etc/shadow.pacnew","file":"","kind":"","state":"terminal-only"}"#
+    );
+}
+
+#[test]
+fn each_merge_state_reads_as_before_in_the_table() {
+    let words = [
+        (MergeState::Unread, "not read, only root may read it"),
+        (MergeState::Differs { changes: 1 }, "1 change"),
+        (MergeState::Differs { changes: 3 }, "3 changes"),
+        (MergeState::Same, "same as the file"),
+        (MergeState::CurrentGone, "the file is gone"),
+        (MergeState::OlderSave, "older save"),
+        (MergeState::TerminalOnly, "merge it in a terminal"),
+    ];
+
+    for (state, text) in words {
+        assert_eq!(state.to_string(), text);
+    }
+
+    let json: Vec<String> = [
+        MergeState::Unread,
+        MergeState::Same,
+        MergeState::CurrentGone,
+        MergeState::OlderSave,
+    ]
+    .iter()
+    .map(|state| serde_json::to_string(state).unwrap())
+    .collect();
+
+    assert_eq!(
+        json,
+        [
+            r#"{"state":"unread"}"#,
+            r#"{"state":"same"}"#,
+            r#"{"state":"current-gone"}"#,
+            r#"{"state":"older-save"}"#
+        ]
     );
 }
 
@@ -187,12 +223,11 @@ fn the_list_says_how_each_copy_stands() {
         .map(PathBuf::from)
         .collect();
 
-    let row = |copy: &str, file: &str, kind: &str, state: &str, unread: bool| MergeRow {
+    let row = |copy: &str, file: &str, kind: &str, state| MergeRow {
         copy: MergeCopy::new(copy).map_err(|_invalid| toolbox_text::plain(copy)),
         file: (!file.is_empty()).then(|| ConfigFilePath::new(file).unwrap()),
         kind: kind.to_owned(),
-        state: state.to_owned(),
-        unread,
+        state,
     };
 
     assert_eq!(
@@ -202,23 +237,15 @@ fn the_list_says_how_each_copy_stands() {
                 "/etc/locale.gen.pacsave",
                 "/etc/locale.gen",
                 "saved",
-                "not read, only root may read it",
-                true
+                MergeState::Unread
             ),
             row(
                 "/etc/pacman.conf.pacnew",
                 "/etc/pacman.conf",
                 "new",
-                "1 change",
-                false
+                MergeState::Differs { changes: 1 }
             ),
-            row(
-                "/etc/shadow.pacnew",
-                "",
-                "",
-                "merge it in a terminal",
-                false
-            ),
+            row("/etc/shadow.pacnew", "", "", MergeState::TerminalOnly),
         ]
     );
 }

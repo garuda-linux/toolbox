@@ -7,9 +7,9 @@ mod session;
 mod size;
 mod stdin;
 
+use core::time::Duration;
 use std::path::Path;
 use std::sync::Arc;
-use std::time::Duration;
 
 use tokio::process::Command as Process;
 use tokio::sync::mpsc::unbounded_channel;

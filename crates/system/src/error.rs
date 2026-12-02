@@ -3,15 +3,15 @@
 #[cfg(test)]
 mod tests;
 
-use std::error::Error;
+use core::error::Error;
+use core::fmt::{self, Display};
+use core::mem::discriminant;
+use core::time::Duration;
 use std::ffi::OsString;
-use std::fmt::{self, Display};
 use std::io;
-use std::mem::discriminant;
 use std::path::PathBuf;
 use std::process::ExitStatus;
 use std::sync::Arc;
-use std::time::Duration;
 
 use toolbox_plan::{InvalidName, NameKind, PackageName, Reason};
 use toolbox_state::aur::order::InvalidOrder;

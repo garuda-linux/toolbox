@@ -7,7 +7,8 @@ use toolbox_text::OutsideText;
 use super::Refusal;
 use super::session::Problem;
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, strum::IntoStaticStr)]
+#[strum(serialize_all = "lowercase", const_into_str)]
 pub enum Phase {
     #[default]
     Idle,
@@ -37,12 +38,7 @@ pub struct Viewing {
 
 impl Phase {
     pub const fn code(self) -> &'static str {
-        match self {
-            Self::Idle => "idle",
-            Self::Reading => "reading",
-            Self::Shown => "shown",
-            Self::Failed => "failed",
-        }
+        self.into_str()
     }
 }
 

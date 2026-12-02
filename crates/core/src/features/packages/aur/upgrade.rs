@@ -87,7 +87,7 @@ impl Awaiting {
 /// `outdated` is `None` while that list is not read. The split path needs
 /// the helper's accepted route and the installed packages, as the install
 /// path does.
-pub fn upgrade_path(snapshot: &Snapshot, outdated: Option<&[PackageName]>) -> UpgradePath {
+pub(crate) fn upgrade_path(snapshot: &Snapshot, outdated: Option<&[PackageName]>) -> UpgradePath {
     let split_ready = takes_split_path(snapshot) && snapshot.part::<InstalledPackages>().is_some();
 
     match outdated {
@@ -111,7 +111,7 @@ pub fn start(snapshot: &Snapshot, outdated: Option<&[PackageName]>) -> Start {
 ///
 /// `orders` holds the build orders read for a split path, and `None` when
 /// one of them could not be read.
-pub fn plan_upgrade(path: UpgradePath, orders: Option<&[BuildOrder]>) -> AurUpgrade {
+pub(crate) fn plan_upgrade(path: UpgradePath, orders: Option<&[BuildOrder]>) -> AurUpgrade {
     match path {
         UpgradePath::UpToDate => AurUpgrade {
             path: UpgradePath::UpToDate,

@@ -17,7 +17,7 @@ use toolbox_plan::{
     RootAction, RootLayout, VolumeDevice,
 };
 
-fn repairs() -> Result<Vec<RootAction>, Box<dyn std::error::Error>> {
+fn repairs() -> Result<Vec<RootAction>, Box<dyn core::error::Error>> {
     let open = InstalledSystem {
         root: RepairRoot::Open {
             device: VolumeDevice::new("/dev/sda2")?,

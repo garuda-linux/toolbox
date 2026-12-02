@@ -81,16 +81,15 @@ fn cascade(refusal: CascadeRefusal, package: &PackageName) -> Refused<Refusal, P
 /// The queued removals of the packages domain, in queue order.
 pub(super) fn queued_removals(changes: &ChangeSet) -> Vec<PackageName> {
     changes
-        .queued::<Packages>()
-        .into_iter()
+        .queued_iter::<Packages>()
         .filter(|(_, wish)| !wish.is_on())
-        .map(|(package, _)| package)
+        .map(|(package, _)| package.clone())
         .collect()
 }
 
 /// The removals queued in the packages domain plus `adding`: the targets
 /// of the next apply's one `pacman -Rns`.
-pub fn removal_batch(changes: &ChangeSet, adding: &[PackageName]) -> Vec<PackageName> {
+pub(crate) fn removal_batch(changes: &ChangeSet, adding: &[PackageName]) -> Vec<PackageName> {
     let mut batch = queued_removals(changes);
     batch.extend(adding.iter().cloned());
     batch
@@ -108,7 +107,7 @@ pub fn may_remove(
     changes: &ChangeSet,
     snapshot: &Snapshot,
 ) -> Result<(), Refused<Refusal, PackageName>> {
-    may_remove_all(std::slice::from_ref(package), changes, snapshot)
+    may_remove_all(core::slice::from_ref(package), changes, snapshot)
 }
 
 /// [`may_remove`] for packages that go together. Every page and command

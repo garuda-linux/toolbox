@@ -3,12 +3,13 @@
 mod ports;
 mod start;
 
+use core::convert::Infallible;
+use core::panic::AssertUnwindSafe;
+use core::time::Duration;
 use std::io::Write as _;
-use std::panic::AssertUnwindSafe;
 use std::path::PathBuf;
 use std::process::ExitCode;
 use std::sync::Arc;
-use std::time::Duration;
 
 use eframe::CreationContext;
 use tokio::runtime::Handle;
@@ -31,7 +32,7 @@ use toolbox_gui_kit::desktop::family::Family;
 use toolbox_log::subscriber;
 use toolbox_plan::Toggle;
 use toolbox_plan::protocol::Mode;
-use toolbox_services::dkms::{Dkms as DkmsAnswer, dkms_answer};
+use toolbox_services::dkms::{Dkms as DkmsAnswer, DkmsFailure, dkms_answer};
 use toolbox_system::systemd::{SystemUnitSignals, UnitSignals};
 use toolbox_system::{
     DesktopNotifier, Dkms, FactSources, Facts, Status, SystemLookPortal, probe_facts,
@@ -72,14 +73,14 @@ struct Start {
 }
 
 struct Readers {
-    dkms: ReaderHandle<DkmsAnswer>,
-    status: ReaderHandle<Status>,
-    facts: ReaderHandle<Facts>,
-    programs: ReaderHandle<Programs>,
+    dkms: ReaderHandle<DkmsAnswer, DkmsFailure>,
+    status: ReaderHandle<Status, Infallible>,
+    facts: ReaderHandle<Facts, Infallible>,
+    programs: ReaderHandle<Programs, Infallible>,
     units: UnitsHandle,
 }
 
-type Created = Result<Box<dyn eframe::App>, Box<dyn std::error::Error + Send + Sync>>;
+type Created = Result<Box<dyn eframe::App>, Box<dyn core::error::Error + Send + Sync>>;
 
 fn main() -> ExitCode {
     // A shell hook asking for completions gets them and nothing else: no
@@ -150,7 +151,7 @@ fn run(
     paths: &Paths,
     opening: Opening,
     boot_repair: bool,
-) -> Result<(), Box<dyn std::error::Error>> {
+) -> Result<(), Box<dyn core::error::Error>> {
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .thread_name("toolbox-worker")
         .enable_all()
@@ -181,7 +182,7 @@ fn run(
     let settings = load_settings(paths);
 
     let start = Start {
-        family: Family::from_current_desktop(&current_desktop),
+        family: current_desktop.parse().unwrap_or_default(),
         saved: changes_file
             .as_deref()
             .map(|file| queue::read(file, &Snapshot::default()))
@@ -270,7 +271,7 @@ fn create(cc: &CreationContext<'_>, start: Start) -> Created {
     let (power, starter) = machine(&handle, mode, commands, &cc.egui_ctx);
     let (desktop_look, app_pictures) = look(&handle, &cc.egui_ctx, family, &catalogs);
     #[cfg(feature = "selftest")]
-    start_selftest(&cc.egui_ctx, changes_file.as_deref())?;
+    toolbox_gui::selftest::install_from_env(&cc.egui_ctx, changes_file.as_deref())?;
 
     let homeless = changes_file.is_none();
     let (queue, queue_problem) = kept_queue(saved, changes_file, &handle, &cc.egui_ctx);
@@ -313,14 +314,6 @@ fn create(cc: &CreationContext<'_>, start: Start) -> Created {
     };
 
     Ok(Box::new(App::new(cc, setup)))
-}
-
-#[cfg(feature = "selftest")]
-/// Before the window reads the queue, which a suite may hold.
-fn start_selftest(ctx: &egui::Context, queue: Option<&std::path::Path>) -> Result<(), String> {
-    toolbox_gui::selftest::requested(|key| std::env::var_os(key)).map_or(Ok(()), |(dir, suite)| {
-        toolbox_gui::selftest::install(ctx, dir, &suite, queue)
-    })
 }
 
 /// The slow reads besides the snapshot. The status checks again on the

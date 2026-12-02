@@ -285,7 +285,7 @@ impl Tool {
     }
 }
 
-pub fn upgrader_for(installed: &InstalledPackages) -> Upgrader {
+pub(crate) fn upgrader_for(installed: &InstalledPackages) -> Upgrader {
     if installed.0.contains(&*GARUDA_UPDATE_PACKAGE) {
         Upgrader::GarudaUpdate
     } else {
@@ -299,25 +299,25 @@ pub fn plan_now(task: Task) -> Plan {
 }
 
 #[must_use = "a plan does nothing until it is run"]
-pub fn plan_remote(action: RemoteAction) -> Plan {
+pub(crate) fn plan_remote(action: RemoteAction) -> Plan {
     Plan::root(RootAction::GarudaUpdateRemote { action })
 }
 
 #[must_use = "a plan does nothing until it is run"]
-pub fn plan_health_fix() -> Plan {
+pub(crate) fn plan_health_fix() -> Plan {
     Plan::root(RootAction::GarudaHealthFix)
 }
 
 /// The check runs as the user in the Console, so its findings show there.
 #[must_use = "a plan does nothing until it is run"]
-pub fn plan_health_check() -> Plan {
+pub(crate) fn plan_health_check() -> Plan {
     Plan::user(UserAction::GarudaHealth)
 }
 
 /// paru runs in the Console's terminal without `--noconfirm`, so the user
 /// reviews the PKGBUILD diffs and answers its questions there.
 #[must_use = "a plan does nothing until it is run"]
-pub fn plan_aur_upgrade() -> Plan {
+pub(crate) fn plan_aur_upgrade() -> Plan {
     Plan::user(UserAction::UpgradeAur)
 }
 

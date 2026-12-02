@@ -9,13 +9,13 @@ mod git;
 #[cfg(test)]
 mod tests;
 
+use core::sync::atomic::AtomicBool;
+use core::time::Duration;
 use std::io;
 use std::os::fd::OwnedFd;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::Arc;
-use std::sync::atomic::AtomicBool;
-use std::time::Duration;
 
 use rustix::fs::{AtFlags, FileType, Mode};
 use toolbox_plan::protocol::Outcome;
@@ -64,27 +64,27 @@ enum ReviewError {
     #[error(transparent)]
     Route(#[from] RouteProblem),
     #[error("{base}: paru left no folder in ~/{AUR_CLONE}, so there is nothing to review")]
-    MissingFolder { base: String },
+    MissingFolder { base: PackageName },
     #[error(
         "{base}: its folder in ~/{AUR_CLONE} is a link or no folder, and links are not followed"
     )]
-    LinkedFolder { base: String },
+    LinkedFolder { base: PackageName },
     #[error("{base}: its folder has no PKGBUILD")]
-    MissingPkgbuild { base: String },
+    MissingPkgbuild { base: PackageName },
     #[error("{base}: its folder is no git repository")]
-    MissingRepository { base: String },
+    MissingRepository { base: PackageName },
     #[error("{base}: git has no commit to show")]
-    MissingCommit { base: String },
+    MissingCommit { base: PackageName },
     #[error(
         "{base}: its files on disk are not the files git holds, or one of them is a link, so they cannot be reviewed"
     )]
-    Altered { base: String },
+    Altered { base: PackageName },
     #[error("{base}: {source}")]
-    Git { base: String, source: GitError },
+    Git { base: PackageName, source: GitError },
     #[error(
         "{base}: the changes are too large to show in full, so nothing was asked and nothing was built"
     )]
-    TooLarge { base: String },
+    TooLarge { base: PackageName },
 }
 
 /// Why a build may not start from a folder.
@@ -125,11 +125,11 @@ pub fn run(
     };
 
     if let Err(error) = route_from_home(&home, rustix::process::geteuid().as_raw()) {
-        return failure(step, sink, &error.to_string());
+        return failure(step, sink, error);
     }
 
     if let Err(error) = make_clone(&home) {
-        return failure(step, sink, &format!("cannot make ~/{AUR_CLONE}: {error}"));
+        return failure(step, sink, format!("cannot make ~/{AUR_CLONE}: {error}"));
     }
 
     if let Err(outcome) = fetch(console, (paru, &home), bases, step, sink) {
@@ -139,7 +139,7 @@ pub fn run(
     let cancel = console.stop();
     let parts = match show_all(git, &home, bases, &cancel) {
         Ok(parts) => parts,
-        Err(error) => return failure(step, sink, &error.to_string()),
+        Err(error) => return failure(step, sink, error),
     };
 
     for part in &parts {
@@ -163,7 +163,7 @@ pub fn run(
             return failure(
                 step,
                 sink,
-                &format!("{}: cannot mark it reviewed: {error}", part.base),
+                format!("{}: cannot mark it reviewed: {error}", part.base),
             );
         }
 
@@ -239,24 +239,20 @@ fn part(
     let folder = base_folder(home, base)?;
     let runs = Git::new(git, &folder, cancel);
     let named = |source: GitError| ReviewError::Git {
-        base: base.as_str().to_owned(),
+        base: base.clone(),
         source,
     };
 
     let head = runs
         .commit(FETCHED)
         .map_err(named)?
-        .ok_or_else(|| ReviewError::MissingCommit {
-            base: base.as_str().to_owned(),
-        })?;
+        .ok_or_else(|| ReviewError::MissingCommit { base: base.clone() })?;
 
     // paru only fetches into a clone that exists, so the files are moved to
     // the fetched commit here. What is then on disk must be what git shows.
     runs.reset_to(&head).map_err(named)?;
     if !runs.files_are(&head).map_err(named)? {
-        return Err(ReviewError::Altered {
-            base: base.as_str().to_owned(),
-        });
+        return Err(ReviewError::Altered { base: base.clone() });
     }
 
     let reviewed = runs.commit(REVIEWED).map_err(named)?;
@@ -287,11 +283,9 @@ fn part(
 fn diff(runs: &Git<'_>, base: &PackageName, from: &str, to: &str) -> Result<String, ReviewError> {
     match runs.diff(from, to) {
         Ok(text) => Ok(OutsideText::keep_lines(&text).into_string()),
-        Err(GitError::TooLarge) => Err(ReviewError::TooLarge {
-            base: base.as_str().to_owned(),
-        }),
+        Err(GitError::TooLarge) => Err(ReviewError::TooLarge { base: base.clone() }),
         Err(source) => Err(ReviewError::Git {
-            base: base.as_str().to_owned(),
+            base: base.clone(),
             source,
         }),
     }
@@ -300,33 +294,24 @@ fn diff(runs: &Git<'_>, base: &PackageName, from: &str, to: &str) -> Result<Stri
 /// The base's folder below the clone, reached without a link, with a
 /// PKGBUILD and a repository of its own.
 fn base_folder(home: &Path, base: &PackageName) -> Result<PathBuf, ReviewError> {
-    let name = base.as_str();
-    let relative = Path::new(AUR_CLONE).join(name);
+    let relative = Path::new(AUR_CLONE).join(base.as_str());
 
     let folder = match secure::open_dir(home, &relative) {
         Ok(folder) => folder,
         Err(error) if error.kind() == io::ErrorKind::NotFound => {
-            return Err(ReviewError::MissingFolder {
-                base: name.to_owned(),
-            });
+            return Err(ReviewError::MissingFolder { base: base.clone() });
         }
         Err(_) => {
-            return Err(ReviewError::LinkedFolder {
-                base: name.to_owned(),
-            });
+            return Err(ReviewError::LinkedFolder { base: base.clone() });
         }
     };
 
     if !is_regular_file(&folder, "PKGBUILD") {
-        return Err(ReviewError::MissingPkgbuild {
-            base: name.to_owned(),
-        });
+        return Err(ReviewError::MissingPkgbuild { base: base.clone() });
     }
 
     if secure::open_dir(home, &relative.join(".git")).is_err() {
-        return Err(ReviewError::MissingRepository {
-            base: name.to_owned(),
-        });
+        return Err(ReviewError::MissingRepository { base: base.clone() });
     }
 
     Ok(home.join(relative))

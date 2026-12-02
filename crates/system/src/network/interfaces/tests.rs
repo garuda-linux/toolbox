@@ -1,5 +1,5 @@
-use std::future::Future;
-use std::net::IpAddr;
+use core::future::Future;
+use core::net::IpAddr;
 
 use serde_json::Value;
 use toolbox_plan::MacAddress;
@@ -66,7 +66,7 @@ impl PropertyReads for Replies {
             .map(|(_, _, json)| reply(json))
             .ok_or(CallError::Unavailable);
 
-        std::future::ready(reply)
+        core::future::ready(reply)
     }
 }
 

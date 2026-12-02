@@ -12,9 +12,9 @@ mod rules;
 #[cfg(test)]
 mod tests;
 
+use core::hash::{Hash, Hasher};
+use core::marker::PhantomData;
 use std::fmt;
-use std::hash::{Hash, Hasher};
-use std::marker::PhantomData;
 
 pub use boot::{GrubPicture, GrubThemeFile, KernelParameter, MenuEntryId, PlymouthTheme};
 pub use disk::{BootloaderId, DiskDevice, PartitionDevice, VolumeDevice};
@@ -233,13 +233,13 @@ impl<R> PartialEq for Name<R> {
 impl<R> Eq for Name<R> {}
 
 impl<R> PartialOrd for Name<R> {
-    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
+    fn partial_cmp(&self, other: &Self) -> Option<core::cmp::Ordering> {
         Some(self.cmp(other))
     }
 }
 
 impl<R> Ord for Name<R> {
-    fn cmp(&self, other: &Self) -> std::cmp::Ordering {
+    fn cmp(&self, other: &Self) -> core::cmp::Ordering {
         self.value.cmp(&other.value)
     }
 }
@@ -271,7 +271,7 @@ impl<R> AsRef<str> for Name<R> {
     }
 }
 
-impl<R> std::str::FromStr for Name<R>
+impl<R> core::str::FromStr for Name<R>
 where
     R: Rule,
 {

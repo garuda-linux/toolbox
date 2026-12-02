@@ -5,10 +5,10 @@
 #[cfg(test)]
 mod tests;
 
+use core::time::Duration;
 use std::borrow::Cow;
 use std::path::Path;
 use std::process::ExitStatus;
-use std::time::Duration;
 
 use egui::Context;
 use toolbox_plan::{NameKind, Reason};
@@ -176,7 +176,7 @@ fn invalid(ctx: &Context, cause: &InvalidCause) -> Cow<'static, str> {
     }
 }
 
-pub(super) fn reason_words(ctx: &Context, reason: Reason) -> Cow<'static, str> {
+pub fn reason_words(ctx: &Context, reason: Reason) -> Cow<'static, str> {
     match reason {
         Reason::Empty => i18n::text(ctx, "name-reason-empty"),
         Reason::TooLong { max } => fill(ctx, "name-reason-too-long", &[("max", Arg::from(max))]),
@@ -204,7 +204,7 @@ pub(super) fn reason_words(ctx: &Context, reason: Reason) -> Cow<'static, str> {
 }
 
 /// The ids are literals, so grep and the catalog checks see each one.
-pub(super) const fn kind_id(kind: NameKind) -> &'static str {
+pub const fn kind_id(kind: NameKind) -> &'static str {
     match kind {
         NameKind::Package => "name-kind-package",
         NameKind::Unit => "name-kind-unit",

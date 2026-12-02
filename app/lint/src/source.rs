@@ -186,5 +186,5 @@ pub fn parse(text: &str) -> Option<Tree> {
 }
 
 fn ancestors(node: Node<'_>) -> impl Iterator<Item = Node<'_>> {
-    std::iter::successors(node.parent(), Node::parent)
+    core::iter::successors(node.parent(), Node::parent)
 }

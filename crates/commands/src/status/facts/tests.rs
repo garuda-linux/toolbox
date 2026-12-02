@@ -122,3 +122,22 @@ fn a_view_without_facts_keeps_them_out_of_the_json() {
 
     assert!(!json.contains("\"kernel\""), "{json}");
 }
+
+#[test]
+fn failed_services_and_orphans_are_plain_names_in_json() {
+    let now = Timestamp::UNIX_EPOCH + DAY * 100_i32;
+    let mut found = facts(now);
+    found.failed_units = Ok(vec![UnitName::new("smb.service").unwrap()]);
+    found.orphans = Ok(vec![PackageName::new("old-lib").unwrap()]);
+    let shown = view(&quiet(), &Ok(false), now).with_facts(&found, now);
+    let json = serde_json::to_string(&shown).unwrap();
+
+    assert!(
+        json.contains(r#""failed_services":{"state":"ok","value":["smb.service"]}"#),
+        "{json}"
+    );
+    assert!(
+        json.contains(r#""orphans":{"state":"ok","value":["old-lib"]}"#),
+        "{json}"
+    );
+}

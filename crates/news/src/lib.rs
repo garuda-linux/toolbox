@@ -1,12 +1,11 @@
 //! News of Garuda Linux and Arch Linux, read from their RSS feeds only:
-//! fixed addresses, nothing built from input. A [`Cache`] per feed
-//! downloads it at most every [`REFRESH_EVERY`] with a conditional
-//! request and keeps its posts in the cache folder, [`Feeds`] answers with
-//! the posts of both, newest first, so Home shows the last posts offline
-//! too.
+//! fixed addresses, nothing built from input. A `Cache` per feed
+//! downloads it at most every six hours with a conditional request and
+//! keeps its posts in the cache folder, [`Feeds`] answers with the posts
+//! of both, newest first, so Home shows the last posts offline too.
 //!
-//! HTTP sits behind [`Transport`] and time behind [`Clock`], so the rules
-//! are tested without a network. [`NewsTransport`] is the real transport.
+//! HTTP sits behind `Transport` and time behind `Clock`, so the rules
+//! are tested without a network. `NewsTransport` is the real transport.
 
 mod cache;
 mod feed;
@@ -14,21 +13,20 @@ mod https;
 mod merged;
 mod source;
 
+use core::time::Duration;
 use std::io;
 use std::path::PathBuf;
 use std::sync::Arc;
-use std::time::Duration;
 
-pub use cache::Cache;
+use cache::Cache;
 pub use feed::{FeedError, Post};
-pub use https::NewsTransport;
 pub use merged::Feeds;
 use serde::{Deserialize, Serialize};
 pub use source::Source;
-pub use toolbox_https::{Clock, RequestError, SystemClock, Validators};
+use toolbox_https::{Clock, RequestError, SystemClock, Validators};
 
 /// How long an attempt, failed or not, holds the next one back.
-pub const REFRESH_EVERY: Duration = Duration::from_hours(6);
+pub(crate) const REFRESH_EVERY: Duration = Duration::from_hours(6);
 
 /// The posts of the last download that worked.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -44,7 +42,7 @@ pub struct News {
 
 /// The server's answer to one GET.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Answer {
+pub(crate) enum Answer {
     /// 304: the copy is current.
     NotModified,
     /// 200 with the feed.
@@ -56,7 +54,7 @@ pub enum Answer {
 
 pub trait NewsSource: Send + Sync {
     /// The local copy, downloaded first when the last attempt is older
-    /// than [`REFRESH_EVERY`]. Blocks while it downloads, so call it off
+    /// than six hours. Blocks while it downloads, so call it off
     /// the frame.
     ///
     /// # Errors
@@ -65,7 +63,7 @@ pub trait NewsSource: Send + Sync {
     fn news(&self) -> Result<News, NewsError>;
 }
 
-pub trait Transport: Send + Sync {
+pub(crate) trait Transport: Send + Sync {
     /// # Errors
     ///
     /// [`RequestError`] when the server gave no usable answer. Any status
@@ -107,7 +105,7 @@ pub enum NewsError {
 
 impl PartialEq for NewsError {
     fn eq(&self, other: &Self) -> bool {
-        std::mem::discriminant(self) == std::mem::discriminant(other)
+        core::mem::discriminant(self) == core::mem::discriminant(other)
             && self.to_string() == other.to_string()
     }
 }

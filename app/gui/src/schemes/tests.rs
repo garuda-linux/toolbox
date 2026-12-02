@@ -8,7 +8,7 @@ use toolbox_config::Colours;
 use toolbox_gui_kit::Palette;
 use toolbox_gui_kit::palette::colour;
 use toolbox_gui_kit::terminal_colors::{PRINTED, resolve};
-use toolbox_gui_kit::tokens::{Hue, Tokens, contrast};
+use toolbox_gui_kit::tokens::{Tokens, contrast};
 use toolbox_plan::SchemeId;
 use toolbox_terminal::Color;
 
@@ -63,7 +63,7 @@ fn picked(dark: Option<&str>, light: Option<&str>) -> Colours {
 }
 
 #[test]
-fn a_schemes_palette_takes_every_role_its_tiles_and_its_terminal() {
+fn a_schemes_palette_takes_every_role_and_its_terminal() {
     let catalog = shipped();
     let nord = catalog
         .find(&SchemeId::new("nord").unwrap(), SchemeMode::Dark)
@@ -78,10 +78,6 @@ fn a_schemes_palette_takes_every_role_its_tiles_and_its_terminal() {
     assert_eq!(palette.on_accent, colour(roles.on_accent.bytes()));
     assert_eq!(palette.link, Some(colour(roles.link.bytes())));
     assert_eq!(palette.visited, Some(colour(roles.visited.bytes())));
-    assert_eq!(
-        palette.tiles.map(|tiles| tiles.orange),
-        Some(colour(nord.tiles().orange.bytes()))
-    );
     assert!(palette.ansi.is_some());
 }
 
@@ -167,11 +163,6 @@ fn check_scheme(scheme: &ColourScheme, found: &mut Vec<String>) {
 
     for status in [tokens.success, tokens.warning, tokens.error] {
         check.at_least(status, &surfaces, 4.5, "status");
-    }
-
-    for hue in [Hue::Accent, Hue::Blue, Hue::Green, Hue::Orange] {
-        let tile = tokens.tiles.of(hue);
-        check.at_least(tile.ink, &[tile.fill], 3.0, "tile glyph");
     }
 
     let terminal = Palette {

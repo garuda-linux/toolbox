@@ -42,7 +42,7 @@ impl Needle {
     }
 
     /// For texts folded once with [`folded`], the other texts in one string.
-    pub fn rank_folded(&self, name: &str, text: &str) -> Option<Rank> {
+    pub(crate) fn rank_folded(&self, name: &str, text: &str) -> Option<Rank> {
         if self.is_empty() {
             return None;
         }

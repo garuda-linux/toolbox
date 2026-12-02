@@ -48,7 +48,7 @@ mod settings;
 #[path = "arch/users.rs"]
 mod users;
 
-use std::error::Error;
+use core::error::Error;
 use std::io::Write as _;
 use std::path::Path;
 use std::process::Command;

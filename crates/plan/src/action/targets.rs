@@ -42,7 +42,7 @@ impl<T> TargetList<T> {
         }
     }
 
-    pub fn iter(&self) -> std::slice::Iter<'_, T> {
+    pub fn iter(&self) -> core::slice::Iter<'_, T> {
         self.targets.iter()
     }
 
@@ -57,7 +57,7 @@ impl<T> TargetList<T> {
 }
 
 impl<'list, T> IntoIterator for &'list TargetList<T> {
-    type IntoIter = std::slice::Iter<'list, T>;
+    type IntoIter = core::slice::Iter<'list, T>;
     type Item = &'list T;
 
     fn into_iter(self) -> Self::IntoIter {

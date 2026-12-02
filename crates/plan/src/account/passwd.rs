@@ -4,7 +4,7 @@
 #[cfg(test)]
 mod tests;
 
-use std::str::Split;
+use core::str::Split;
 
 use crate::lines::entries;
 

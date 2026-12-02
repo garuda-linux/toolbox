@@ -10,7 +10,7 @@ use crate::status::{Package, Part, StatusView};
 fn view(updates: usize) -> StatusView {
     let packages = (0..updates)
         .map(|at| Package {
-            name: format!("package-{at}"),
+            name: toolbox_plan::PackageName::new(format!("package-{at}")).unwrap(),
             from: toolbox_text::plain("1"),
             to: toolbox_text::plain("2"),
         })

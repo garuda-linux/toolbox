@@ -13,7 +13,7 @@ use serde::Deserialize;
 use toolbox_plan::{DiskDevice, PartitionDevice, RepairRoot, VolumeDevice};
 use toolbox_text::{OutsideText, plain};
 
-use super::{Disk, Encryption, Esp, Inventory, System};
+use super::{Disk, Encryption, Esp, FileSystem, Inventory, System};
 
 /// The `lsblk` call that reads the disk layout.
 ///
@@ -34,9 +34,6 @@ const ESP_TYPES: [&str; 2] = ["c12a7328-f81f-11d2-ba4b-00a0c93ec93b", "0xef"];
 
 const ESP_FILE_SYSTEM: &str = "vfat";
 const LUKS: &str = "crypto_LUKS";
-
-/// The file systems an Arch based system is installed on.
-const ROOT_FILE_SYSTEMS: [&str; 7] = ["btrfs", "ext4", "ext3", "ext2", "xfs", "f2fs", "jfs"];
 
 /// How `lsblk` marks active swap in the mount point column. Swap does
 /// not keep a disk from getting a boot loader.
@@ -157,7 +154,7 @@ pub fn parse_lsblk(json: &str) -> Result<Inventory, InvalidListing> {
         inventory.disks.push(Disk {
             device: disk.clone(),
             model: Node::text(node.model.as_ref()),
-            size: node.size.unwrap_or_default(),
+            size: node.size,
             in_use,
         });
 
@@ -193,13 +190,14 @@ fn visit(node: &Node, place: &Place<'_>, inventory: &mut Inventory) {
         inventory.esps.push(Esp {
             device: partition.clone(),
             label: Node::text(node.label.as_ref()),
-            size: node.size.unwrap_or_default(),
+            size: node.size,
             disk: place.disk.clone(),
             in_use: place.in_use,
         });
     }
 
-    let root = if ROOT_FILE_SYSTEMS.contains(&node.file_system()) {
+    let file_system = node.file_system().parse::<FileSystem>().ok();
+    let root = if file_system.is_some() {
         partition
             .map(VolumeDevice::from)
             .or_else(|| VolumeDevice::new(path).ok().filter(VolumeDevice::is_mapped))
@@ -211,7 +209,7 @@ fn visit(node: &Node, place: &Place<'_>, inventory: &mut Inventory) {
     };
 
     if let Some(root) = root {
-        add_system(node, root, place, inventory);
+        add_system(node, (root, file_system), place, inventory);
     }
 
     for child in &node.children {
@@ -221,7 +219,12 @@ fn visit(node: &Node, place: &Place<'_>, inventory: &mut Inventory) {
 
 /// A volume group over several disks shows the same volume below each
 /// of them: one system then, on all those disks.
-fn add_system(node: &Node, root: RepairRoot, place: &Place<'_>, inventory: &mut Inventory) {
+fn add_system(
+    node: &Node,
+    (root, file_system): (RepairRoot, Option<FileSystem>),
+    place: &Place<'_>,
+    inventory: &mut Inventory,
+) {
     if let Some(known) = inventory
         .systems
         .iter_mut()
@@ -244,11 +247,8 @@ fn add_system(node: &Node, root: RepairRoot, place: &Place<'_>, inventory: &mut 
     inventory.systems.push(System {
         root,
         label: Node::text(node.label.as_ref()),
-        size: node.size.unwrap_or_default(),
-        file_system: match encryption {
-            Encryption::Locked => String::new(),
-            Encryption::None | Encryption::Unlocked => node.file_system().to_owned(),
-        },
+        size: node.size,
+        file_system,
         encryption,
         disks: vec![place.disk.clone()],
         in_use: place.in_use,

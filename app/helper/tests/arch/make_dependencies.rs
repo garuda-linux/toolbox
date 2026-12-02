@@ -3,7 +3,7 @@
 //! requires stays, an explicit package is never touched and a protected
 //! name is refused before anything runs.
 
-use std::error::Error;
+use core::error::Error;
 use std::process::Command;
 
 use toolbox_plan::RootAction;

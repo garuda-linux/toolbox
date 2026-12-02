@@ -8,7 +8,6 @@ mod error;
 mod tests;
 
 use std::collections::BTreeSet;
-use std::io;
 use std::path::Path;
 
 use toolbox_plan::{
@@ -17,7 +16,7 @@ use toolbox_plan::{
 
 pub use self::error::PreflightError;
 use super::below_repair_root;
-use super::disks::{DeviceNumber, Kind, Links, Nodes, disks, kind, mounts, property};
+use super::disks::{DeviceNumber, DiskError, Kind, Links, Nodes, disks, kind, mounts, property};
 
 /// The partition type of an EFI system partition on a GPT disk, and its
 /// counterpart in an MBR partition table.
@@ -232,7 +231,7 @@ fn unused(
 /// The disks below a mounted device and the media behind the loop
 /// devices among them. The live ISO is a loop device on `sr0` or a USB
 /// stick, which is never a mount source itself.
-fn held(system: &System<'_>, device: DeviceNumber) -> io::Result<BTreeSet<String>> {
+fn held(system: &System<'_>, device: DeviceNumber) -> Result<BTreeSet<String>, DiskError> {
     let mut found = disks(system.root, device)?;
     let mut open: Vec<String> = found.iter().cloned().collect();
 

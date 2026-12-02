@@ -7,9 +7,10 @@
 #[cfg(test)]
 mod tests;
 
+use core::sync::atomic::AtomicBool;
+use std::borrow::Cow;
 use std::path::Path;
 use std::sync::Arc;
-use std::sync::atomic::AtomicBool;
 
 use serde::Serialize;
 use tokio::runtime::Runtime;
@@ -20,7 +21,7 @@ use toolbox_cli::output::Row;
 use toolbox_cli::suggest::did_you_mean;
 use toolbox_core::features::configs::session::EditedFile;
 use toolbox_core::features::configs::{
-    Diff, Listing, RowKind, Target, choose_editor, rows, target, view_target, write_plan,
+    ConfigKey, Diff, Listing, RowKind, Target, choose_editor, rows, target, view_target, write_plan,
 };
 use toolbox_plan::{ConfigText, EditCopy, Editor};
 use toolbox_services::catalogs::catalog_dir_from_env;
@@ -83,20 +84,20 @@ pub fn files(catalog: &ConfigFileCatalog, listing: &Listing) -> Vec<FileRow> {
         .sections()
         .iter()
         .flat_map(ConfigSection::entries)
-        .map(|entry| entry.id().to_owned())
+        .map(|entry| entry.id().clone())
         .collect();
 
     rows(catalog, listing, &expanded, "")
         .into_iter()
-        .filter(|row| {
-            !row.path.is_empty() && row.kind != RowKind::Folder && row.kind != RowKind::Section
-        })
-        .map(|row| FileRow {
-            key: row.key,
-            path: row.path,
-            name: row.name,
-            admin: row.admin,
-            read_only: row.read_only,
+        .filter(|row| !row.path.is_empty() && row.kind != RowKind::Folder)
+        .filter_map(|row| {
+            Some(FileRow {
+                key: row.key?.to_string(),
+                path: row.path,
+                name: row.name,
+                admin: row.admin,
+                read_only: row.read_only,
+            })
         })
         .collect()
 }
@@ -139,15 +140,9 @@ fn file_listing<'a>(rows: &[&'a FileRow]) -> Shown<'a> {
         head: &["FILE", "PATH", "NOTE"],
         rows: rows
             .iter()
-            .map(|row| {
-                Row::plain(vec![
-                    row.key.clone(),
-                    row.path.clone(),
-                    note(row).to_owned(),
-                ])
-            })
+            .map(|row| Row::plain([row.key.as_str(), row.path.as_str(), note(row)]))
             .collect(),
-        hint: Some("garuda-toolbox configs edit <key>".to_owned()),
+        hint: Some(Cow::Borrowed("garuda-toolbox configs edit <key>")),
     }
 }
 
@@ -158,9 +153,11 @@ fn show(
     source: &dyn ConfigFileSource,
     out: &mut Out<'_>,
 ) -> Exit {
-    let found = view_target(catalog, listing, key)
-        .map(Target::Root)
-        .or_else(|| target(catalog, listing, key));
+    let found = key.parse::<ConfigKey>().ok().and_then(|key| {
+        view_target(catalog, listing, &key)
+            .map(Target::Root)
+            .or_else(|| target(catalog, listing, &key))
+    });
 
     let text = match found {
         Some(Target::Root(path)) => source
@@ -202,12 +199,16 @@ fn edit(
         return Exit::NeedsYes;
     }
 
-    if view_target(catalog, listing, &args.key).is_some() {
+    let Ok(key) = args.key.parse::<ConfigKey>() else {
+        return unknown(&args.key, out);
+    };
+
+    if view_target(catalog, listing, &key).is_some() {
         crate::say_error(out, "this file is shown, never edited here");
         return Exit::Failure;
     }
 
-    let Some(found) = target(catalog, listing, &args.key) else {
+    let Some(found) = target(catalog, listing, &key) else {
         return unknown(&args.key, out);
     };
 
@@ -226,7 +227,7 @@ fn edit(
     };
 
     let copies = EditFolder::from_env(
-        |key| std::env::var_os(key),
+        |name| std::env::var_os(name),
         toolbox_config::Paths::from_process().cache_dir().as_deref(),
     );
 
@@ -382,8 +383,8 @@ pub fn read_problem(problem: &ReadProblem) -> (String, String) {
         ReadProblem::Failed(error) => {
             return ("the file was not read".to_owned(), error.to_string());
         }
-        ReadProblem::Unreadable(kind) => {
-            return ("the file was not read".to_owned(), kind.to_string());
+        ReadProblem::Unreadable(error) => {
+            return ("the file was not read".to_owned(), error.to_string());
         }
     };
 

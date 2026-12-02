@@ -38,7 +38,7 @@ impl Flag {
         }
     }
 
-    pub fn kernel_parameter(self) -> &'static KernelParameter {
+    pub(crate) fn kernel_parameter(self) -> &'static KernelParameter {
         let [quiet, splash, mitigations_off, sysrq] = &*PARAMETERS;
         match self {
             Self::Quiet => quiet,
@@ -65,7 +65,7 @@ impl Flag {
         self.spellings().contains(&parameter)
     }
 
-    pub fn is_set(self, list: &KernelParameters) -> bool {
+    pub(crate) fn is_set(self, list: &KernelParameters) -> bool {
         list.iter().any(|own| self.matches(own.as_str()))
     }
 

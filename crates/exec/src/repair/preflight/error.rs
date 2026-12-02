@@ -3,6 +3,8 @@
 
 use std::io;
 
+use crate::repair::disks::DiskError;
+
 #[derive(Debug, thiserror::Error)]
 pub enum PreflightError {
     /// A UEFI install without `/sys/firmware/efi`.
@@ -29,7 +31,7 @@ pub enum PreflightError {
     },
     /// The whole disks below a target cannot be found.
     #[error("cannot find the disk of a device in /sys: {0}")]
-    TargetDisks(#[source] io::Error),
+    TargetDisks(#[source] DiskError),
     #[error("cannot read the mount table: {0}")]
     MountTable(#[source] io::Error),
     /// A mount at or below the repair's folder, left by an earlier run.
@@ -47,7 +49,7 @@ pub enum PreflightError {
     MountDisks {
         device: String,
         #[source]
-        error: io::Error,
+        error: DiskError,
     },
     /// A target lies on `disk`, which holds a mounted device.
     #[error(

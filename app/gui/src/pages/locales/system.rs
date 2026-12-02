@@ -2,9 +2,7 @@
 //! language and territory.
 
 use egui::Ui;
-use toolbox_core::features::locales::view::{
-    system_choice_names, system_choices, system_queued, system_shown,
-};
+use toolbox_core::features::locales::view::{system_choices, system_queued, system_shown};
 use toolbox_core::{ChangeSet, Snapshot};
 use toolbox_gui_kit::UiExt as _;
 use toolbox_gui_kit::row_cache::{RowCache, Same};
@@ -23,9 +21,9 @@ pub type Choices = RowCache<(Same<Snapshot>, u64, Look), Choice>;
 
 #[derive(Debug)]
 pub struct Choice {
-    codes: Vec<String>,
+    codes: Vec<LocaleName>,
     names: Vec<String>,
-    shown: Option<String>,
+    shown: Option<LocaleName>,
     /// The widest name, "Not set" and the shown code.
     fitting: f32,
 }
@@ -37,21 +35,26 @@ fn build(
     ctx: &egui::Context,
     unset: &str,
 ) -> Choice {
-    let codes = system_choices(snapshot, changes);
-    let names: Vec<String> = codes
-        .iter()
-        .zip(system_choice_names(snapshot, changes))
+    let (codes, names): (Vec<LocaleName>, Vec<String>) = system_choices(snapshot, changes)
+        .into_iter()
         .map(|(code, (language, territory))| {
-            choice(ctx, code, language.as_deref(), territory.as_deref())
-        })
-        .collect();
+            let name = choice(
+                ctx,
+                code.as_str(),
+                language.as_deref(),
+                territory.as_deref(),
+            );
 
-    let shown = system_shown(snapshot, changes).map(|name| name.as_str().to_owned());
+            (code, name)
+        })
+        .unzip();
+
+    let shown = system_shown(snapshot, changes);
     let measured = names
         .iter()
         .map(String::as_str)
         .chain([unset])
-        .chain(shown.as_deref());
+        .chain(shown.as_ref().map(LocaleName::as_str));
 
     let fitting = Select::fitting_width(ui, measured);
 
@@ -86,17 +89,14 @@ pub fn show(ui: &mut Ui, context: &PageContext<'_>, cache: &mut Choices) {
 
     // The whole locale code at a name's end outweighs the 40 % cap.
     let width = built.fitting.max(wide_control(ui));
-    let shown = built.shown.as_deref();
+    let shown = built.shown.as_ref();
 
     card(ui, |ui| {
         row(ui, true, &words, width, |ui| {
             let options: Vec<&str> = built.names.iter().map(String::as_str).collect();
-            let current = built
-                .codes
-                .iter()
-                .position(|code| Some(code.as_str()) == shown);
+            let current = built.codes.iter().position(|code| Some(code) == shown);
 
-            let placeholder = shown.unwrap_or(&unset);
+            let placeholder = shown.map_or(&*unset, LocaleName::as_str);
             let picked = ui
                 .enabled_ui(!built.codes.is_empty() && !context.busy, |ui| {
                     Select::new(&title, &options)
@@ -107,13 +107,10 @@ pub fn show(ui: &mut Ui, context: &PageContext<'_>, cache: &mut Choices) {
                 })
                 .inner;
 
-            let locale = picked
-                .value
-                .and_then(|index| built.codes.get(index))
-                .and_then(|code| LocaleName::new(code.clone()).ok());
+            let locale = picked.value.and_then(|index| built.codes.get(index));
 
             if let Some(locale) = locale {
-                context.commands.send(LocaleCommand::System(locale));
+                context.commands.send(LocaleCommand::System(locale.clone()));
             }
         });
     });

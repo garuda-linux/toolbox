@@ -1,7 +1,7 @@
 //! The polkit policy in `data/` must match how the app starts the helper:
 //! its installed path and the first argument of each command.
 
-use std::error::Error;
+use core::error::Error;
 use std::fs;
 use std::path::Path;
 

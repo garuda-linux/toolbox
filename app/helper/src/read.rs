@@ -13,16 +13,16 @@ mod capped_tests;
 #[cfg(test)]
 mod tests;
 
+use core::time::Duration;
 use std::fs::File;
 use std::io::{self, Read};
 use std::os::fd::AsFd;
 use std::path::Path;
 use std::process::{Command, ExitCode};
 use std::sync::Arc;
-use std::time::Duration;
 
 use toolbox_exec::{
-    CaptureError, Captured, Environment, Policy, capture, read_capped, sdboot_menu,
+    CaptureError, Captured, Environment, Policy, SdBootError, capture, read_capped, sdboot_menu,
 };
 use toolbox_plan::lines::lossy;
 use toolbox_plan::procedure::PASSWD;
@@ -63,6 +63,8 @@ pub enum ReadError {
     TooLarge,
     #[error(transparent)]
     Io(#[from] io::Error),
+    #[error(transparent)]
+    SdBoot(#[from] SdBootError),
     #[error("the answer could not be encoded: {0}")]
     Encode(#[from] serde_json::Error),
 }
@@ -151,7 +153,7 @@ fn read_text(
     answer: impl FnOnce(&str) -> Result<String, serde_json::Error>,
 ) -> Result<String, ReadError> {
     let content = capped::<Zeroizing<Vec<u8>>>(File::open(path)?)?;
-    let text = std::str::from_utf8(&content).map_err(|_not_text| ReadError::NotText)?;
+    let text = core::str::from_utf8(&content).map_err(|_not_text| ReadError::NotText)?;
 
     Ok(answer(text)?)
 }

@@ -6,6 +6,8 @@
 #[cfg(test)]
 mod tests;
 
+use std::sync::Arc;
+
 use quick_xml::Reader;
 use quick_xml::escape::resolve_predefined_entity;
 use quick_xml::events::Event;
@@ -35,9 +37,13 @@ pub struct Post {
     pub manual: bool,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
-#[error("the feed is no valid XML: {0}")]
-pub struct FeedError(String);
+#[derive(Clone, Debug, thiserror::Error)]
+pub enum FeedError {
+    #[error("the feed is no valid XML: {0}")]
+    Xml(#[source] Arc<quick_xml::Error>),
+    #[error("the feed is no valid XML: the feed ends early")]
+    EndsEarly,
+}
 
 #[derive(Default)]
 struct Item {
@@ -161,11 +167,11 @@ pub fn parse(feed: &[u8], source: Source) -> Result<Vec<Post>, FeedError> {
     loop {
         let event = reader
             .read_event_into(&mut buffer)
-            .map_err(|error| FeedError(error.to_string()))?;
+            .map_err(|error| FeedError::Xml(Arc::new(error)))?;
 
         if matches!(event, Event::Eof) {
             if reading.open > 0 {
-                return Err(FeedError("the feed ends early".to_owned()));
+                return Err(FeedError::EndsEarly);
             }
 
             break;

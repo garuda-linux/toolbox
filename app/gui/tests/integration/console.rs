@@ -5,8 +5,8 @@ mod mirror;
 mod quit;
 mod settle;
 
+use core::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
-use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Instant;
 
 use egui::{Key, Modifiers};

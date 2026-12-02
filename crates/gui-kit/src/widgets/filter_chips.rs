@@ -3,34 +3,45 @@
 
 use egui::{AsIdSalt, Ui};
 
-use super::counted_chips;
+use super::{Chip, counted_chips};
 
-/// One chip: what picking it filters by, its label and the count beside
-/// the label.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Chip<'a, T> {
-    pub id: T,
-    pub title: &'a str,
-    pub count: Option<&'a str>,
+pub enum Filter<T> {
+    All,
+    Only(T),
 }
 
-/// The chips in a row. The chip whose `id` is `None` shows every section.
-/// A second click on the picked chip shows every section again. `Some`
-/// with the new pick when a chip was clicked this frame.
+/// A page keeps its pick as an `Option`, `None` for every section.
+impl<T> From<Option<T>> for Filter<T> {
+    fn from(picked: Option<T>) -> Self {
+        picked.map_or(Self::All, Self::Only)
+    }
+}
+
+impl<T> From<Filter<T>> for Option<T> {
+    fn from(filter: Filter<T>) -> Self {
+        match filter {
+            Filter::All => None,
+            Filter::Only(picked) => Some(picked),
+        }
+    }
+}
+
+/// The chips in a row. The chip of [`Filter::All`] shows every section. A
+/// second click on the picked chip shows every section again. `Some` with
+/// the new pick when a chip was clicked this frame.
 pub fn filter_chips<T>(
     ui: &mut Ui,
     salt: impl AsIdSalt,
-    chips: &[Chip<'_, Option<T>>],
-    current: Option<T>,
-) -> Option<Option<T>>
+    chips: &[Chip<'_, Filter<T>>],
+    current: Filter<T>,
+) -> Option<Filter<T>>
 where
     T: PartialEq + Copy,
 {
-    let options: Vec<_> = chips
-        .iter()
-        .map(|chip| (chip.id, chip.title, chip.count))
-        .collect();
-
-    let clicked = counted_chips(ui, salt, &options, current).value?;
-    Some(clicked.filter(|clicked| current != Some(*clicked)))
+    let clicked = counted_chips(ui, salt, chips, current).value?;
+    match clicked {
+        Filter::Only(_) if clicked == current => Some(Filter::All),
+        Filter::Only(_) | Filter::All => Some(clicked),
+    }
 }

@@ -32,11 +32,11 @@ mod tests;
 mod tweaks;
 mod users;
 
+use core::time::Duration;
 use std::ffi::OsString;
 use std::fs::File;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::time::Duration;
 
 use egui::{Context, Id};
 pub use runner::{RESULT_FILE, Runner};
@@ -94,6 +94,45 @@ const HELD_SUITES: [(&str, Suite); 1] = [("queue-held", home::held_steps)];
 
 type Suite = fn() -> Vec<Step>;
 
+#[derive(Clone, Debug, thiserror::Error)]
+pub enum SelftestError {
+    #[error("there is no self-test suite {0}")]
+    NoSuite(String),
+    #[error("cannot hold the queue")]
+    Queue(#[source] Arc<std::io::Error>),
+    #[error("cannot start the thread that clicks the menu")]
+    MenuThread(#[source] Arc<std::io::Error>),
+    #[error("cannot start the runtime that clicks the menu")]
+    MenuRuntime(#[source] Arc<std::io::Error>),
+    #[error("the menu cannot be clicked over the session bus")]
+    MenuBus(#[source] Arc<zbus::Error>),
+    #[error("the menu did not take the click")]
+    MenuClick(#[source] Arc<toolbox_appmenu::Error>),
+    #[error("the shot is too large to save")]
+    ShotSize(#[source] core::num::TryFromIntError),
+    #[error("cannot save {}", path.display())]
+    Save {
+        path: PathBuf,
+        #[source]
+        source: Arc<image::ImageError>,
+    },
+}
+
+impl SelftestError {
+    /// The error and every cause below it, for the verdict line.
+    pub fn verdict(&self) -> String {
+        let mut text = self.to_string();
+        let mut cause = core::error::Error::source(self);
+        while let Some(error) = cause {
+            text.push_str(": ");
+            text.push_str(&error.to_string());
+            cause = error.source();
+        }
+
+        text
+    }
+}
+
 pub fn requested(lookup: impl Fn(&str) -> Option<OsString>) -> Option<(PathBuf, String)> {
     let dir = lookup(DIR_VARIABLE).filter(|dir| !dir.is_empty())?;
     let suite = lookup(SUITE_VARIABLE)
@@ -118,21 +157,29 @@ pub fn steps(suite: &str) -> Option<Vec<Step>> {
         .map(|(_, steps)| steps())
 }
 
-/// A suite of [`HELD_SUITES`] holds the queue at `queue` from here on.
+/// Installs the suite the environment names into the folder it names,
+/// nothing without a folder. Before the window reads the queue, which a
+/// suite may hold.
 ///
 /// # Errors
 ///
 /// The name of a suite that does not exist, or a queue it cannot hold.
-pub fn install(
+pub fn install_from_env(ctx: &Context, queue: Option<&Path>) -> Result<(), SelftestError> {
+    requested(|key| std::env::var_os(key))
+        .map_or(Ok(()), |(dir, suite)| install(ctx, dir, &suite, queue))
+}
+
+/// A suite of [`HELD_SUITES`] holds the queue at `queue` from here on.
+fn install(
     ctx: &Context,
     dir: PathBuf,
     suite: &str,
     queue: Option<&Path>,
-) -> Result<(), String> {
-    let steps = steps(suite).ok_or_else(|| format!("there is no self-test suite {suite}"))?;
+) -> Result<(), SelftestError> {
+    let steps = steps(suite).ok_or_else(|| SelftestError::NoSuite(suite.to_owned()))?;
     if let Some(file) = queue.filter(|_| HELD_SUITES.iter().any(|(name, _)| *name == suite)) {
         let lock =
-            crate::queue::lock(file).map_err(|error| format!("cannot hold the queue: {error}"))?;
+            crate::queue::lock(file).map_err(|error| SelftestError::Queue(Arc::new(error)))?;
 
         ctx.data_mut(|data| data.insert_temp(queue_lock(), Arc::new(lock)));
     }
@@ -140,6 +187,19 @@ pub fn install(
     ctx.enable_accesskit();
     ctx.add_plugin(Runner::new(steps, dir, PATIENCE));
     Ok(())
+}
+
+fn save(path: &Path, image: &egui::ColorImage) -> Result<(), SelftestError> {
+    let [width, height] = image.size;
+    let width = u32::try_from(width).map_err(SelftestError::ShotSize)?;
+    let height = u32::try_from(height).map_err(SelftestError::ShotSize)?;
+
+    image::save_buffer(path, image.as_raw(), width, height, image::ColorType::Rgba8).map_err(
+        |error| SelftestError::Save {
+            path: path.to_owned(),
+            source: Arc::new(error),
+        },
+    )
 }
 
 fn queue_lock() -> Id {

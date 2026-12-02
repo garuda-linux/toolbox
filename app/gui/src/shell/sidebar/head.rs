@@ -108,7 +108,7 @@ pub(super) fn search(ui: &mut Ui, density: Density, expanded: bool, commands: &C
             let width = (end - buttons - ui.cursor().left()).max(0.0);
             let response = search_field_unrequested(ui, "sidebar", &mut query, texts, width);
             if response.changed() && !query.is_empty() {
-                crate::shell::palette::pass_query(ui.ctx(), std::mem::take(&mut query));
+                crate::shell::palette::pass_query(ui.ctx(), core::mem::take(&mut query));
                 commands.send(UiCommand::OpenPalette);
             }
 

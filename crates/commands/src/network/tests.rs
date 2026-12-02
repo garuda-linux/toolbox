@@ -1,14 +1,14 @@
 mod json;
 mod switching;
 
-use std::net::IpAddr;
+use core::net::IpAddr;
 
 use toolbox_cli::Exit;
 use toolbox_cli::args::{Confirm, ModuleArgs, Read};
 use toolbox_core::Snapshot;
 use toolbox_core::features::network::{
-    DefaultRoute, Device, InterfaceCard, Link, Radio, RadioAccess, RadioKind, RadioTarget, Signal,
-    Subnet,
+    DefaultRoute, Device, InterfaceCard, Link, Radio, RadioAccess, RadioKind, RadioSwitch,
+    RadioTarget, Signal, Subnet,
 };
 use toolbox_plan::{HostName, KernelModule, Toggle};
 use toolbox_system::{NetworkSource, ProbeError};
@@ -32,7 +32,7 @@ impl NetworkSource for Broken {
         RadioAccess::Missing
     }
 
-    fn set_radio(&self, _target: RadioTarget, _blocked: bool) -> Result<(), ProbeError> {
+    fn set_radio(&self, _target: RadioTarget, _switch: RadioSwitch) -> Result<(), ProbeError> {
         Err(ProbeError::Unavailable)
     }
 
@@ -60,7 +60,7 @@ impl NetworkSource for NoRoute {
         RadioAccess::Missing
     }
 
-    fn set_radio(&self, _target: RadioTarget, _blocked: bool) -> Result<(), ProbeError> {
+    fn set_radio(&self, _target: RadioTarget, _switch: RadioSwitch) -> Result<(), ProbeError> {
         Err(ProbeError::Unavailable)
     }
 
@@ -88,7 +88,7 @@ impl NetworkSource for Radios {
         RadioAccess::Missing
     }
 
-    fn set_radio(&self, _target: RadioTarget, _blocked: bool) -> Result<(), ProbeError> {
+    fn set_radio(&self, _target: RadioTarget, _switch: RadioSwitch) -> Result<(), ProbeError> {
         Err(ProbeError::Unavailable)
     }
 

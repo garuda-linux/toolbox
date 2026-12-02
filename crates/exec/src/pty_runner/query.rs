@@ -6,10 +6,9 @@
 #[cfg(test)]
 mod tests;
 
-use std::io;
+use core::sync::atomic::AtomicBool;
+use core::time::Duration;
 use std::sync::Arc;
-use std::sync::atomic::AtomicBool;
-use std::time::Duration;
 
 use toolbox_plan::procedure::Command;
 
@@ -49,7 +48,7 @@ impl QueryKind {
 }
 
 #[derive(Debug, thiserror::Error)]
-enum QueryError {
+pub enum QueryError {
     #[error("{command} printed more than {limit} bytes")]
     TooLarge { command: Command, limit: usize },
     #[error("{command} did not end within {seconds} seconds")]
@@ -64,6 +63,8 @@ enum QueryError {
         code: Option<i32>,
         errors: String,
     },
+    #[error(transparent)]
+    Capture(#[from] CaptureError),
 }
 
 /// Exit 0 with the orphans, or exit 1 when none is one, where every error
@@ -102,12 +103,12 @@ pub fn run(
     kind: QueryKind,
     environment: Environment,
     cancel: &Arc<AtomicBool>,
-) -> io::Result<Vec<String>> {
+) -> Result<Vec<String>, QueryError> {
     let mut query = command_for(program, command);
 
     // English output on both sides: the lines are parsed, not shown. The
     // command's own variables come after, so they win.
-    let variables: Vec<(&str, &str)> = std::iter::once(("LANG", LOCALE))
+    let variables: Vec<(&str, &str)> = core::iter::once(("LANG", LOCALE))
         .chain(command.variables().iter().copied())
         .collect();
 
@@ -117,19 +118,16 @@ pub fn run(
 
     let captured = capture(&mut query, environment, &variables, &policy, cancel).map_err(
         |error| match error {
-            CaptureError::TooLarge => io::Error::other(QueryError::TooLarge {
+            CaptureError::TooLarge => QueryError::TooLarge {
                 command: command.clone(),
                 limit: MAX_QUERY_BYTES,
-            }),
-            CaptureError::TimedOut => io::Error::new(
-                io::ErrorKind::TimedOut,
-                QueryError::TimedOut {
-                    command: command.clone(),
-                    seconds: QUERY_DEADLINE.as_secs(),
-                },
-            ),
+            },
+            CaptureError::TimedOut => QueryError::TimedOut {
+                command: command.clone(),
+                seconds: QUERY_DEADLINE.as_secs(),
+            },
             other @ (CaptureError::Failed(_) | CaptureError::Missing | CaptureError::Cancelled) => {
-                other.into()
+                QueryError::Capture(other)
             }
         },
     )?;
@@ -150,11 +148,11 @@ pub fn run(
         return Ok(lines);
     }
 
-    Err(io::Error::other(QueryError::Ended {
+    Err(QueryError::Ended {
         command: command.clone(),
         code: captured.code,
         errors: captured.errors.trim().to_owned(),
-    }))
+    })
 }
 
 /// Only exit code 1 with no output and no error text is a miss: pacman

@@ -1,7 +1,7 @@
 //! The Chaotic-AUR mirrors of a dry run: `toolbox_plan::SAMPLE_MIRRORS`.
 
+use core::sync::atomic::AtomicBool;
 use std::sync::Arc;
-use std::sync::atomic::AtomicBool;
 
 use toolbox_plan::{Mirrorlist, SAMPLE_MIRRORS};
 use toolbox_system::mirrors::{MirrorRanking, RankProblem};

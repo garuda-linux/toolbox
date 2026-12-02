@@ -17,14 +17,12 @@ use clap::CommandFactory as _;
 use clap_complete::Shell;
 use toolbox_cli::Cli;
 
-use crate::{Failure, flags, root};
+use crate::{Failure, root};
 
 const DIR: &str = "data/cli";
 const BIN: &str = "garuda-toolbox";
 
-pub fn cli_docs(args: &[String]) -> Result<String, Failure> {
-    let check = !flags(args, &["--check"]).ok_or(Failure::Usage)?.is_empty();
-
+pub fn cli_docs(check: bool) -> Result<String, Failure> {
     write_or_check(&root().join(DIR), check)
 }
 

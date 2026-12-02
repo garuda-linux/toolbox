@@ -6,9 +6,9 @@ use toolbox_state::parts::SyncPackages;
 use toolbox_system::{ProbeError, SyncSource};
 
 use super::super::App;
-use super::super::tasks::{WikiOptions, Writing, offered_packages, parse_options};
+use super::super::tasks::{WikiOptions, Writing, offered_packages};
 use super::super::wiki::{WikiApp, keep, parse_app, split_fields};
-use super::args;
+use super::parse_options;
 
 const FIREFOX: &str = "* {{App|[[Firefox]]|Extensible browser from Mozilla based on Gecko with fast rendering.|https://www.firefox.com/en-US/|{{Pkg|firefox}}}}";
 const PKEXEC: &str = "* {{App|{{man|1|pkexec}}|A [[Polkit]] application that allows an authorized user to run commands or an interactive shell as another user. Configured using Polkit rules.|https://gitlab.freedesktop.org/polkit/polkit/|{{Pkg|polkit}}}}";
@@ -169,7 +169,7 @@ fn an_entry_stays_only_when_every_package_is_offered() {
     assert_eq!(skipped, 0);
 
     let first_only: BTreeSet<PackageName> =
-        std::iter::once(PackageName::new("monero-gui").unwrap()).collect();
+        core::iter::once(PackageName::new("monero-gui").unwrap()).collect();
 
     let (rest, left_out) = keep(apps, Some(&first_only), false);
 
@@ -248,7 +248,7 @@ fn apps_sort_by_title_with_case_last() {
 fn options_parse_every_flag() {
     assert_eq!(parse_options(&[]), Some(WikiOptions::default()));
     assert_eq!(
-        parse_options(&args(&["--local", "src", "--include-aur", "--out", "o"])),
+        parse_options(&["--local", "src", "--include-aur", "--out", "o"]),
         Some(WikiOptions {
             local: Some("src".into()),
             sources: None,
@@ -259,16 +259,29 @@ fn options_parse_every_flag() {
         })
     );
     assert_eq!(
-        parse_options(&args(&["--unfiltered", "--write", "--accept-moves"])),
+        parse_options(&["--unfiltered", "--write", "--accept-moves"]),
         Some(WikiOptions {
             unfiltered: true,
             writing: Writing::WriteAcceptingMoves,
             ..WikiOptions::default()
         })
     );
-    assert_eq!(parse_options(&args(&["--gaming"])), None);
-    assert_eq!(parse_options(&args(&["--local"])), None);
-    assert_eq!(parse_options(&args(&["--accept-moves"])), None);
+    assert_eq!(parse_options(&["--gaming"]), None);
+    assert_eq!(parse_options(&["--local"]), None);
+    assert_eq!(parse_options(&["--accept-moves"]), None);
+}
+
+#[test]
+fn write_is_an_option_of_its_own() {
+    let options = parse_options(&["--write"]).unwrap();
+
+    assert_eq!(options.writing, Writing::Write);
+    assert_eq!(parse_options(&[]).unwrap().writing, Writing::DryRun);
+}
+
+#[test]
+fn a_sources_flag_needs_its_folder() {
+    assert!(parse_options(&["--sources"]).is_none());
 }
 
 proptest! {

@@ -3,12 +3,37 @@
 //! user found the page that reads the part.
 
 use egui::{Id, Ui};
+use toolbox_core::features::{GuardHold, ReadPart, ReadState};
 use toolbox_gui_kit::UiExt as _;
 use toolbox_gui_kit::widgets::{Tone, banner};
 
 use super::Hold;
 use crate::command::{Command, CommandSender, PackagesCommand, UsersCommand};
 use crate::i18n;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum HoldReason {
+    Running,
+    FirstRead,
+    /// The build orders of the queued AUR packages are being read.
+    Reading,
+    /// A queued AUR build has no build order.
+    Orders,
+    /// A restored change waits for its guard.
+    Guard(GuardHold),
+}
+
+impl HoldReason {
+    pub const fn text_id(self) -> &'static str {
+        match self {
+            Self::Running => "changes-wait-running",
+            Self::FirstRead => "changes-wait-read",
+            Self::Reading => "changes-wait-reading",
+            Self::Orders => "changes-wait-orders",
+            Self::Guard(hold) => hold.text_id(),
+        }
+    }
+}
 
 /// The part whose read Read again started, so the banner stays while it
 /// reads. Gone, the popover would shrink and jump for that time.
@@ -18,25 +43,35 @@ fn again_id() -> Id {
 
 /// The read that Read again starts for `reason`, none for a reason that
 /// still waits on its own.
-fn read_again(reason: &str) -> Option<Command> {
+fn read_again(reason: HoldReason) -> Option<Command> {
     match reason {
-        "changes-unread-locks" => Some(UsersCommand::Refresh.into()),
-        "changes-unread-aur" => Some(PackagesCommand::Refresh.into()),
-        "changes-wait-orders" => Some(PackagesCommand::ReadOrders.into()),
-        _ => None,
+        HoldReason::Guard(GuardHold::Part(ReadPart::Locks, ReadState::Failed)) => {
+            Some(UsersCommand::Refresh.into())
+        }
+        HoldReason::Guard(GuardHold::Part(ReadPart::Aur, ReadState::Failed)) => {
+            Some(PackagesCommand::Refresh.into())
+        }
+        HoldReason::Orders => Some(PackagesCommand::ReadOrders.into()),
+        HoldReason::Guard(GuardHold::Part(_, ReadState::Waiting) | GuardHold::System)
+        | HoldReason::Running
+        | HoldReason::FirstRead
+        | HoldReason::Reading => None,
     }
 }
 
-fn part(reason: &str) -> Option<&'static str> {
+const fn part(reason: HoldReason) -> Option<ReadPart> {
     match reason {
-        "changes-unread-locks" | "changes-wait-locks" => Some("locks"),
-        "changes-unread-aur" | "changes-wait-aur" => Some("aur"),
-        _ => None,
+        HoldReason::Guard(GuardHold::Part(part, _)) => Some(part),
+        HoldReason::Guard(GuardHold::System)
+        | HoldReason::Running
+        | HoldReason::FirstRead
+        | HoldReason::Reading
+        | HoldReason::Orders => None,
     }
 }
 
 pub fn unread(ui: &mut Ui, hold: &Hold, commands: &CommandSender) {
-    let reason = hold.id;
+    let reason = hold.reason;
     let Some(part) = part(reason) else {
         if let Some(again) = read_again(reason) {
             let button = i18n::text(ui.ctx(), "common-read-again");
@@ -56,7 +91,7 @@ pub fn unread(ui: &mut Ui, hold: &Hold, commands: &CommandSender) {
 
     let button = i18n::text(ui.ctx(), "common-read-again");
     if let Some(again) = read_again(reason) {
-        let text = i18n::text(ui.ctx(), reason);
+        let text = i18n::text(ui.ctx(), reason.text_id());
         ui.add_space(ui.tokens().sizes.control_gap);
         if banner(ui, Tone::Warning, &text, &[&*button])
             .value
@@ -69,25 +104,21 @@ pub fn unread(ui: &mut Ui, hold: &Hold, commands: &CommandSender) {
         return;
     }
 
-    if ui.data(|data| data.get_temp::<&'static str>(again_id())) != Some(part) {
+    if ui.data(|data| data.get_temp::<ReadPart>(again_id())) != Some(part) {
         return;
     }
 
     // The text of the failed read, with the button resting, so nothing
     // changes size and the popover holds still.
-    let failed = match part {
-        "locks" => "changes-unread-locks",
-        _ => "changes-unread-aur",
-    };
-
-    let text = i18n::text(ui.ctx(), failed);
+    let failed = GuardHold::Part(part, ReadState::Failed);
+    let text = i18n::text(ui.ctx(), failed.text_id());
     ui.add_space(ui.tokens().sizes.control_gap);
     ui.enabled_ui(false, |ui| banner(ui, Tone::Warning, &text, &[&*button]));
 }
 
 /// Nothing holds Apply any more, so a later wait is a first read again.
 pub fn forget(ctx: &egui::Context) {
-    ctx.data_mut(|data| data.remove_temp::<&'static str>(again_id()));
+    ctx.data_mut(|data| data.remove::<ReadPart>(again_id()));
 }
 
 #[cfg(test)]

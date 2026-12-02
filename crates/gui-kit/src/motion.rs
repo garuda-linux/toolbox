@@ -8,7 +8,7 @@
 #[cfg(test)]
 mod tests;
 
-use std::time::Duration;
+use core::time::Duration;
 
 use egui::emath::easing;
 use egui::{Context, Id};
@@ -90,7 +90,7 @@ pub fn duration(ctx: &Context, seconds: f32) -> f32 {
 /// call for an id takes the end at once, so what was there before the
 /// window opened does not appear again.
 pub fn presence(ctx: &Context, id: Id, shown: bool, timing: Timing) -> f32 {
-    animate(ctx, id, shown, timing, std::convert::identity)
+    animate(ctx, id, shown, timing, core::convert::identity)
 }
 
 /// How far a sheet that slides from an edge is out, from 0 to 1.
@@ -120,7 +120,7 @@ fn animate(ctx: &Context, id: Id, shown: bool, timing: Timing, leave: fn(f32) ->
 /// call for an id starts it hidden, so it appears.
 pub(crate) fn fresh_presence(ctx: &Context, id: Id, shown: bool, timing: Timing) -> f32 {
     let seen = ctx.data_mut(|data| {
-        std::mem::replace(data.get_temp_mut_or_default::<bool>(seen_id(id)), true)
+        core::mem::replace(data.get_temp_mut_or_default::<bool>(seen_id(id)), true)
     });
 
     if !seen {

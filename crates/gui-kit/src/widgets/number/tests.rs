@@ -3,7 +3,8 @@ use egui::epaint::text::CharIndex;
 use egui::{Key, TextBuffer as _, TextEdit};
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
 
-use super::super::{NumberCommit, NumberField, text_field_with_unit};
+use super::super::field::text_field_with_unit;
+use super::super::{NumberCommit, NumberField};
 use super::committed;
 use super::digits::Digits;
 use crate::testing::{harness, painted_text};

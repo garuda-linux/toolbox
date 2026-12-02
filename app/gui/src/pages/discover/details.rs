@@ -60,7 +60,7 @@ pub fn build(ui: &Ui, context: &PageContext<'_>, id: &str) -> Option<Detail> {
 
 /// Draws the details of the open app, or Back, which closes them.
 pub fn body(page: &mut DiscoverPage, ui: &mut Ui, context: &PageContext<'_>) {
-    let Some(open) = page.open.clone() else {
+    let Some(open) = page.open.as_ref() else {
         return;
     };
 

@@ -7,7 +7,7 @@ use toolbox_plan::{DkmsBuild, GrubMenu, KernelRelease, PackageName};
 
 use super::{
     DkmsEntry, Kernel, KernelReleases, Listed, ModuleState, ModuleStatus, RunningKernel,
-    build_release, builds_for, kernels_of, lacks_headers, modules,
+    build_release, builds_for, kernels_of, lacks_headers, modules, releases_of,
 };
 use crate::domains::{BootLoader, DkmsBuilds, Packages};
 use crate::features::toggles::shown::Control;
@@ -22,10 +22,10 @@ pub struct BootMenus<'menus> {
 }
 
 #[derive(Debug)]
-pub struct Listing {
+pub struct Listing<'snapshot> {
     kernels: Vec<Kernel>,
     running: Option<PackageName>,
-    releases: KernelReleases,
+    releases: &'snapshot KernelReleases,
     default: Option<PackageName>,
 }
 
@@ -55,16 +55,13 @@ pub struct Module {
 }
 
 /// `dkms` in the methods is what dkms said last, empty until it answered.
-impl Listing {
+impl<'snapshot> Listing<'snapshot> {
     /// `None` without the kernel packages: pacman's databases were not read.
-    pub fn of(snapshot: &Snapshot, menus: BootMenus<'_>) -> Option<Self> {
+    pub fn of(snapshot: &'snapshot Snapshot, menus: BootMenus<'_>) -> Option<Self> {
         let (kernels, running) = kernels_of(snapshot)?;
-        let releases = snapshot
-            .part::<KernelReleases>()
-            .cloned()
-            .unwrap_or_default();
+        let releases = releases_of(snapshot);
 
-        let default = default_kernel(snapshot, &kernels, &releases, menus);
+        let default = default_kernel(snapshot, &kernels, releases, menus);
 
         Some(Self {
             kernels,
@@ -96,7 +93,7 @@ impl Listing {
     }
 
     pub fn builds(&self, kernel: &Kernel, dkms: &[DkmsEntry]) -> Vec<DkmsBuild> {
-        builds_for(kernel, &self.releases, dkms)
+        builds_for(kernel, self.releases, dkms)
     }
 
     pub fn all_builds(&self, dkms: &[DkmsEntry]) -> Vec<DkmsBuild> {
@@ -129,7 +126,7 @@ impl Listing {
 
     /// The row owns its kernel, so a page keeps rows without the listing.
     fn row(&self, kernel: &Kernel, changes: &ChangeSet, dkms: &[DkmsEntry]) -> Row {
-        let release = build_release(kernel, &self.releases);
+        let release = build_release(kernel, self.releases);
         let modules = release.map_or_else(Vec::new, |release| {
             modules(release, dkms)
                 .into_iter()

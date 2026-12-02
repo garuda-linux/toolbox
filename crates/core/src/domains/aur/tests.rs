@@ -300,7 +300,7 @@ fn the_octopi_split_plan_is_one_segment_per_place_change_in_order() {
 fn an_installed_name_of_the_order_is_kept_with_its_reason() {
     let order = octopi();
     let installed: BTreeSet<PackageName> =
-        std::iter::once(package("alpm_octopi_utils-git")).collect();
+        core::iter::once(package("alpm_octopi_utils-git")).collect();
 
     let wish = AurWish::Built(BuildOrder {
         order: order.clone(),

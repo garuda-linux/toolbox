@@ -1,5 +1,5 @@
+use core::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
 use egui::accesskit::Role;
 use egui_kittest::Harness;

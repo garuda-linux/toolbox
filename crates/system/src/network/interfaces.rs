@@ -8,9 +8,9 @@ mod system;
 #[cfg(test)]
 mod tests;
 
-use std::future::Future;
-use std::net::IpAddr;
-use std::pin::Pin;
+use core::future::Future;
+use core::net::IpAddr;
+use core::pin::Pin;
 
 use futures_lite::future::zip;
 use serde::Deserialize;
@@ -350,7 +350,7 @@ where
     T: Send + 'a,
 {
     let mut joined: Pin<Box<dyn Future<Output = Vec<T>> + Send + 'a>> =
-        Box::pin(std::future::ready(Vec::new()));
+        Box::pin(core::future::ready(Vec::new()));
 
     for future in futures {
         let earlier = joined;

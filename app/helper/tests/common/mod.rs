@@ -1,4 +1,4 @@
-use std::error::Error;
+use core::error::Error;
 use std::io::{self, BufRead as _, BufReader, Read as _, Write};
 use std::process::{Child, Command, ExitStatus, Stdio};
 

@@ -10,7 +10,7 @@ impl FileLogger {
     fn open_retrying(path: PathBuf, retry_after: Duration) -> Self {
         let mut state = State::empty();
 
-        state.reopen(&path);
+        state.output.reopen(&path);
         state.path = Some(path);
 
         Self {
@@ -255,23 +255,26 @@ fn a_log_that_cannot_open_starts_a_streak_until_a_line_lands() {
 
     let logger = FileLogger::open_retrying(path, Duration::ZERO);
     logger.write_line("lost\n");
-    assert!(logger.state.lock().streak.failing);
+    assert!(logger.state.lock().output.streak.failing);
 
     fs::remove_file(&blocker).unwrap();
     logger.write_line("kept\n");
-    assert!(!logger.state.lock().streak.failing);
+    assert!(!logger.state.lock().output.streak.failing);
 }
 
 #[test]
 fn a_line_that_cannot_be_written_starts_a_streak() {
     let logger = FileLogger::open(PathBuf::from("/dev/full"));
 
-    assert!(logger.state.lock().sink.is_some(), "/dev/full did not open");
+    assert!(
+        logger.state.lock().output.sink.is_some(),
+        "/dev/full did not open"
+    );
     logger.write_line("lost\n");
 
     let state = logger.state.lock();
-    assert!(state.streak.failing);
-    assert_eq!(state.sink.as_ref().map(|sink| sink.size), Some(0));
+    assert!(state.output.streak.failing);
+    assert_eq!(state.output.sink.as_ref().map(|sink| sink.size), Some(0));
 }
 
 #[test]

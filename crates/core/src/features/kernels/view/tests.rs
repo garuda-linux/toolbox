@@ -26,7 +26,8 @@ fn without_package_databases_there_is_no_listing() {
 
 #[test]
 fn a_row_has_the_kernel_its_state_and_its_modules() {
-    let listing = Listing::of(&system(), BootMenus::default()).unwrap();
+    let system = system();
+    let listing = Listing::of(&system, BootMenus::default()).unwrap();
     let changes = ChangeSet::default();
     let rows = listing.rows(&changes, &dkms());
     let linux = row(&rows, "linux");
@@ -64,7 +65,8 @@ fn a_row_has_the_kernel_its_state_and_its_modules() {
 
 #[test]
 fn a_kernel_without_headers_has_no_modules() {
-    let listing = Listing::of(&system(), BootMenus::default()).unwrap();
+    let system = system();
+    let listing = Listing::of(&system, BootMenus::default()).unwrap();
     let rows = listing.rows(&ChangeSet::default(), &dkms());
     let lts = row(&rows, "linux-lts");
 
@@ -75,7 +77,8 @@ fn a_kernel_without_headers_has_no_modules() {
 
 #[test]
 fn modules_wait_for_dkms() {
-    let listing = Listing::of(&system(), BootMenus::default()).unwrap();
+    let system = system();
+    let listing = Listing::of(&system, BootMenus::default()).unwrap();
     let rows = listing.rows(&ChangeSet::default(), &[]);
 
     assert!(row(&rows, "linux").modules.is_empty());

@@ -5,7 +5,7 @@
 //! An attempt stored in the future, from a clock set ahead, counts as now,
 //! or every download would wait until that time passed.
 
-use std::time::Duration;
+use core::time::Duration;
 
 /// What the stored time of the last attempt allows.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

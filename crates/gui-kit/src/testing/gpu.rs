@@ -4,7 +4,7 @@
 //! with Arch's mesa 26.3.1 and LLVM 23). The exit waits for the GPU, then
 //! ends the process with its status before those destructors run.
 
-use std::ffi::{c_int, c_void};
+use core::ffi::{c_int, c_void};
 use std::sync::Once;
 
 use egui_wgpu::wgpu;
@@ -29,7 +29,7 @@ pub fn wait_at_exit(device: &wgpu::Device) {
         // null one is fine. glibc runs it before the libraries' destructors,
         // which it registered earlier.
         unsafe {
-            on_exit(end, std::ptr::null_mut());
+            on_exit(end, core::ptr::null_mut());
         }
     });
 }

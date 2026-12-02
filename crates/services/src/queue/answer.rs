@@ -37,7 +37,7 @@ impl Queue {
                 })?;
 
                 let edit = QueueEdit::parse(&text, &domains).map_err(|invalid| {
-                    tracing::warn!("refused a queue edit from a command: {}", invalid.as_str());
+                    tracing::warn!("refused a queue edit from a command: {invalid}");
                     Refusal::Invalid
                 })?;
 

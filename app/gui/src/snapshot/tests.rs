@@ -1,6 +1,6 @@
+use core::time::Duration;
 use std::collections::BTreeSet;
 use std::sync::Arc;
-use std::time::Duration;
 
 use parking_lot::Mutex;
 use toolbox_core::Snapshot;
@@ -99,8 +99,8 @@ fn a_failure_is_logged_once_until_it_changes() {
         error: ProbeError::fake("/etc/default/grub"),
     };
 
-    assert!(warn_on_change(&logged, std::slice::from_ref(&units)));
-    assert!(!warn_on_change(&logged, std::slice::from_ref(&units)));
+    assert!(warn_on_change(&logged, core::slice::from_ref(&units)));
+    assert!(!warn_on_change(&logged, core::slice::from_ref(&units)));
     assert!(warn_on_change(&logged, &[units, grub]));
     assert!(warn_on_change(&logged, &[]));
     assert!(!warn_on_change(&logged, &[]));

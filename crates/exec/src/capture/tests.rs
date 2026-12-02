@@ -1,10 +1,11 @@
 mod broken;
 mod identified;
 
+use core::sync::atomic::{AtomicBool, Ordering};
+use core::time::Duration;
 use std::process::Command;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 use super::{CaptureError, Captured, MAX_ERROR_BYTES, Policy, Tail, capture};
 use crate::pty_runner::Environment;
@@ -211,7 +212,7 @@ fn given_variables_reach_the_program_in_a_clean_environment_too() {
 
 #[test]
 fn a_capture_error_is_an_error_that_keeps_its_cause() {
-    use std::error::Error as _;
+    use core::error::Error as _;
 
     let failed = CaptureError::Failed(std::io::Error::other("no pipe"));
 

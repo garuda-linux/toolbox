@@ -1,6 +1,6 @@
 mod changes;
 
-pub use self::changes::{BuildNote, Hold};
+pub use self::changes::{BuildNote, Hold, HoldReason};
 mod console_panel;
 mod palette;
 mod sidebar;
@@ -25,7 +25,6 @@ use crate::command::CommandSender;
 use crate::console::Console;
 use crate::i18n;
 use crate::page::PageId;
-use crate::page_ui::GroupLook as _;
 use crate::pages::{PageContext, Pages};
 use crate::snapshot::Reading;
 
@@ -240,12 +239,9 @@ fn notices(ctx: &egui::Context, page: Rect, stopping: bool, toasts: &mut Toasts)
     toasts.show(ctx, page, texts);
 }
 
-/// Gives the page's tiles its group's hue. Another page the pointer opened
-/// fades in. A shortcut's page and another tab of the same page show in
-/// place.
+/// Another page the pointer opened fades in. A shortcut's page and another
+/// tab of the same page show in place.
 fn open_page(ctx: &egui::Context, page: PageId, jump: bool) {
-    tokens::set_page_hue(ctx, page.group().hue());
-
     let shown = egui::Id::unique("toolbox_gui::shell::shown_page");
     let before = ctx.data_mut(|data| {
         let before = data.get_temp::<&'static str>(shown);

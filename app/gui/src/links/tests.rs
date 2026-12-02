@@ -1,7 +1,8 @@
+use core::sync::atomic::{AtomicUsize, Ordering};
+use core::time::Duration;
 use std::path::Path;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicUsize, Ordering};
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable as _;

@@ -44,27 +44,23 @@ pub struct Row<'a> {
 
 impl<'a> Row<'a> {
     /// Cells hold text from outside too (a packager's description), so
-    /// nothing in them may steer the terminal.
-    pub fn new(mark: Mark, cells: Vec<String>) -> Self {
-        Self::of(mark, cells.into_iter().map(Cow::Owned))
-    }
-
-    /// A row with no state of its own.
-    pub fn plain(cells: Vec<String>) -> Self {
-        Self::new(Mark::Blank, cells)
-    }
-
-    /// A row of borrowed text, as most lists build them. A cell stays
+    /// nothing in them may steer the terminal. A borrowed cell stays
     /// borrowed unless it holds a hidden character.
-    pub fn cells(mark: Mark, cells: &[&'a str]) -> Self {
-        Self::of(mark, cells.iter().copied().map(Cow::Borrowed))
-    }
-
-    fn of(mark: Mark, cells: impl Iterator<Item = Cow<'a, str>>) -> Self {
+    pub fn new<C>(mark: Mark, cells: impl IntoIterator<Item = C>) -> Self
+    where
+        C: Into<Cow<'a, str>>,
+    {
         Self {
             mark,
-            cells: cells.map(shown).collect(),
+            cells: cells.into_iter().map(|cell| shown(cell.into())).collect(),
         }
+    }
+
+    pub fn plain<C>(cells: impl IntoIterator<Item = C>) -> Self
+    where
+        C: Into<Cow<'a, str>>,
+    {
+        Self::new(Mark::Blank, cells)
     }
 }
 

@@ -1,7 +1,7 @@
 //! Build orders answered from captured `paru -Po --aur` output, for the
 //! tests of other crates.
 
-use std::sync::atomic::{AtomicUsize, Ordering};
+use core::sync::atomic::{AtomicUsize, Ordering};
 
 use toolbox_plan::PackageName;
 use toolbox_state::aur::order::{AurOrder, parse_order};

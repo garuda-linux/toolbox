@@ -4,7 +4,7 @@
 #[cfg(test)]
 mod tests;
 
-use std::any::TypeId;
+use core::any::TypeId;
 use std::sync::Arc;
 
 use egui::{Context, Id};
@@ -62,13 +62,6 @@ pub fn pacman_moment(ctx: &Context, text: &str) -> Option<String> {
     };
 
     moment_of(ctx, &zoned.datetime())
-}
-
-/// The local date and time of `seconds` after the epoch, in the language's
-/// short date and time, to the minute.
-pub fn moment(ctx: &Context, seconds: i64) -> Option<String> {
-    let local = local(seconds)?;
-    moment_of(ctx, &local.datetime())
 }
 
 fn iso_date(day: civil::Date) -> Option<Date<Iso>> {

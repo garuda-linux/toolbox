@@ -3,7 +3,7 @@ mod drivers;
 mod hardware;
 mod switching;
 
-use std::net::IpAddr;
+use core::net::IpAddr;
 
 use toolbox_plan::{HopLimit, HostName, PingCount, PingTimeout, PlannedAction, UnitName};
 
@@ -40,7 +40,7 @@ fn installed(names: &[&str]) -> Snapshot {
 
 #[test]
 fn connectivity_follows_network_managers_codes() {
-    let states: Vec<Connectivity> = (0_u32..=5).map(Connectivity::from_code).collect();
+    let states: Vec<Connectivity> = (0_u32..=5).map(Connectivity::from).collect();
 
     assert_eq!(
         states,
@@ -93,7 +93,7 @@ fn flight_mode_needs_every_shown_radio_blocked() {
     let nfc_on = radio(None, false, false);
 
     assert!(!flight_mode(&[]));
-    assert!(!flight_mode(std::slice::from_ref(&nfc_on)));
+    assert!(!flight_mode(core::slice::from_ref(&nfc_on)));
     assert!(!flight_mode(&[wifi_off.clone(), bluetooth_on]));
     assert!(flight_mode(&[wifi_off, bluetooth_off, nfc_on]));
 }

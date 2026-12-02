@@ -73,18 +73,18 @@ pub(super) fn require_ordinary_user(
         Ok(Listed::Id(id)) if !PEOPLE.contains(&id) => failure(
             step,
             sink,
-            &format!(
+            format!(
                 "{user} has the user id {id}, outside {FIRST_USER_ID} to {LAST_USER_ID}, so it stays as it is"
             ),
         ),
         Ok(Listed::Id(id)) => note(
             step,
             sink,
-            &format!("{user} has the user id {id}"),
+            format!("{user} has the user id {id}"),
             Outcome::Succeeded,
         ),
-        Ok(Listed::Missing) => failure(step, sink, &format!("{user} is not listed in /{PASSWD}")),
-        Err(error) => failure(step, sink, &format!("cannot read /{PASSWD}: {error}")),
+        Ok(Listed::Missing) => failure(step, sink, format!("{user} is not listed in /{PASSWD}")),
+        Err(error) => failure(step, sink, format!("cannot read /{PASSWD}: {error}")),
     }
 }
 
@@ -108,19 +108,19 @@ pub(super) fn require_free_home(
     };
 
     if let Err(refusal) = shared_ancestor(root, &path, account) {
-        return failure(step, sink, &format!("a folder above {home} {refusal}"));
+        return failure(step, sink, format!("a folder above {home} {refusal}"));
     }
 
     match fs::symlink_metadata(&path) {
         Ok(_) => failure(
             step,
             sink,
-            &format!("{home} exists already, so the files are not moved onto it"),
+            format!("{home} exists already, so the files are not moved onto it"),
         ),
         Err(error) if error.kind() == io::ErrorKind::NotFound => {
-            note(step, sink, &format!("{home} is free"), Outcome::Succeeded)
+            note(step, sink, format!("{home} is free"), Outcome::Succeeded)
         }
-        Err(error) => failure(step, sink, &format!("cannot check {home}: {error}")),
+        Err(error) => failure(step, sink, format!("cannot check {home}: {error}")),
     }
 }
 
@@ -135,7 +135,7 @@ pub(super) fn require_safe_home(
     let path = root.join(home.as_str().trim_start_matches('/'));
 
     shared_ancestor(root, &path, None).map_or_else(
-        |refusal| failure(step, sink, &format!("a folder above {home} {refusal}")),
+        |refusal| failure(step, sink, format!("a folder above {home} {refusal}")),
         |()| Outcome::Succeeded,
     )
 }
@@ -192,18 +192,18 @@ pub(super) fn require_user_group(
         Ok(Listed::Id(id)) if !PEOPLE.contains(&id) => failure(
             step,
             sink,
-            &format!(
+            format!(
                 "{group} has the group id {id}, outside {FIRST_USER_ID} to {LAST_USER_ID}, so it stays"
             ),
         ),
         Ok(Listed::Id(id)) => note(
             step,
             sink,
-            &format!("{group} has the group id {id}"),
+            format!("{group} has the group id {id}"),
             Outcome::Succeeded,
         ),
-        Ok(Listed::Missing) => failure(step, sink, &format!("{group} is not listed in /{GROUP}")),
-        Err(error) => failure(step, sink, &format!("cannot read /{GROUP}: {error}")),
+        Ok(Listed::Missing) => failure(step, sink, format!("{group} is not listed in /{GROUP}")),
+        Err(error) => failure(step, sink, format!("cannot read /{GROUP}: {error}")),
     }
 }
 

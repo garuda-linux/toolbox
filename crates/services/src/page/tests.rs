@@ -44,16 +44,22 @@ fn home_is_where_the_app_starts() {
 
 #[test]
 fn a_page_is_found_by_the_word_other_starts_name_it_with() {
-    assert_eq!(PageId::from_slug("diagnostics"), Some(PageId::Diagnostics));
     assert_eq!(
-        PageId::from_slug("system-settings"),
+        "diagnostics".parse::<PageId>().ok(),
+        Some(PageId::Diagnostics)
+    );
+    assert_eq!(
+        "system-settings".parse::<PageId>().ok(),
         Some(PageId::SystemSettings)
     );
-    assert_eq!(PageId::from_slug("boot-repair"), Some(PageId::BootRepair));
-    assert_eq!(PageId::from_slug("review"), None);
+    assert_eq!(
+        "boot-repair".parse::<PageId>().ok(),
+        Some(PageId::BootRepair)
+    );
+    assert_eq!("review".parse::<PageId>().ok(), None);
 
     for &page in PageId::VARIANTS {
-        assert_eq!(PageId::from_slug(page.slug()), Some(page));
+        assert_eq!(page.slug().parse::<PageId>().ok(), Some(page));
     }
 }
 

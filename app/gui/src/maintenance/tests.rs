@@ -1,8 +1,8 @@
 mod after_install;
 
+use core::sync::atomic::AtomicBool;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::sync::atomic::AtomicBool;
 
 use parking_lot::Mutex;
 use tokio::runtime::Runtime;
@@ -10,7 +10,7 @@ use toolbox_catalog::SkelCatalog;
 use toolbox_core::features::maintenance::Tool;
 use toolbox_core::features::maintenance::page::{PageTool, ToolRow, tools};
 use toolbox_core::{ChangeSet, Snapshot};
-use toolbox_plan::{Mirrorlist, PackageName, Plan, PlannedAction, RootAction, Toggle};
+use toolbox_plan::{EntryId, Mirrorlist, PackageName, Plan, PlannedAction, RootAction, Toggle};
 use toolbox_system::mirrors::{MirrorRanking, RankProblem};
 
 use super::{Maintenance, MaintenanceProblem, MaintenanceSetup};
@@ -295,7 +295,7 @@ fn a_reset_copies_the_chosen_settings_into_the_home() {
 
     let mut maintenance = maintenance(&runtime, Ok(MIRRORS), home.path(), skel.path());
     maintenance.stock(Some(&catalog));
-    maintenance.choose("kitty", Toggle::On);
+    maintenance.choose(&EntryId::new("kitty").unwrap(), Toggle::On);
     maintenance.reset(Some(&catalog));
 
     assert!(maintenance.shelf().resetting());
@@ -321,7 +321,7 @@ fn a_dismissed_problem_and_a_chosen_entry_are_the_services() {
     for command in [
         MaintenanceCommand::DismissProblem,
         MaintenanceCommand::Choose {
-            entry: "kitty".to_owned(),
+            entry: EntryId::new("kitty").unwrap(),
             on: Toggle::On,
         },
     ] {
@@ -358,7 +358,7 @@ fn a_reset_click_copies_what_the_shared_skel_catalog_names() {
         take(&mut maintenance);
         (!maintenance.shelf().rows().is_empty()).then_some(())
     });
-    maintenance.choose("kitty", Toggle::On);
+    maintenance.choose(&EntryId::new("kitty").unwrap(), Toggle::On);
 
     let handled = handle(&mut maintenance, MaintenanceCommand::Reset);
 

@@ -9,7 +9,7 @@ use toolbox_core::domains::{Accounts, Group, InstalledPackages, User};
 use toolbox_core::features::kernels::view::BootMenus;
 use toolbox_core::features::locales::{SupportedLocales, parse_supported};
 use toolbox_core::features::services::{ActiveState, FileState, UnitInfo};
-use toolbox_plan::{GroupName, HomeDirectory, PackageName, ShellPath, UnitName, UserName};
+use toolbox_plan::{GroupName, HomeDirectory, PackageName, ShellPath, Toggle, UnitName, UserName};
 
 use super::{UserRow, groups, kernels, locales, people, services, toggles, users};
 
@@ -64,7 +64,7 @@ fn accounts() -> Snapshot {
 
 #[test]
 fn services_say_their_state_and_whether_they_start_at_boot() {
-    let rows = services(&[
+    let rows = services(vec![
         unit("sshd.service", ActiveState::Active, FileState::Enabled),
         unit(
             "bluetooth.service",
@@ -84,17 +84,20 @@ fn toggles_tell_on_off_and_unknown() {
     let catalog = ToggleCatalog::parse(CATALOG, "test.toml").unwrap();
     let mut snapshot = Snapshot::default();
     snapshot.insert(InstalledPackages(
-        std::iter::once(PackageName::new("docker").unwrap()).collect(),
+        core::iter::once(PackageName::new("docker").unwrap()).collect(),
     ));
 
     let rows = toggles(&[(TogglePage::Components, &catalog)], &snapshot, &[]);
 
     let docker = rows.iter().find(|row| row.id == "docker").unwrap();
-    assert_eq!((docker.page, docker.state), ("components", "on"));
+    assert_eq!(
+        (docker.page, docker.state),
+        ("components", Some(Toggle::On))
+    );
     assert_eq!(docker.section, "containers");
     assert_eq!(
         rows.iter().find(|row| row.id == "podman").unwrap().state,
-        "off"
+        Some(Toggle::Off)
     );
 
     let unread = toggles(
@@ -103,7 +106,7 @@ fn toggles_tell_on_off_and_unknown() {
         &[],
     );
 
-    assert!(unread.iter().all(|row| row.state == "unknown"));
+    assert!(unread.iter().all(|row| row.state.is_none()));
 }
 
 #[test]
@@ -118,7 +121,7 @@ fn users_name_their_full_name_and_shell_and_groups_their_members() {
     );
 
     let teams = groups(&snapshot).unwrap();
-    assert_eq!(teams[0].members, ["ada"]);
+    assert_eq!(teams[0].members, [UserName::new("ada").unwrap()]);
     assert!(teams[0].system);
 }
 
@@ -169,7 +172,7 @@ fn only_people_and_root_are_shown_unless_all_are_asked_for() {
 /// words in `active` and `sub_state`, never one `state` that hides them.
 #[test]
 fn a_service_row_as_json_has_its_id_and_systemds_own_states() {
-    let rows = services(&[unit(
+    let rows = services(vec![unit(
         "sshd.service",
         ActiveState::Active,
         FileState::Enabled,
@@ -191,7 +194,7 @@ fn a_switch_as_json_is_on_true_false_or_null() {
     let catalog = ToggleCatalog::parse(CATALOG, "test.toml").unwrap();
     let mut snapshot = Snapshot::default();
     snapshot.insert(InstalledPackages(
-        std::iter::once(PackageName::new("docker").unwrap()).collect(),
+        core::iter::once(PackageName::new("docker").unwrap()).collect(),
     ));
 
     let read = toggles(&[(TogglePage::Components, &catalog)], &snapshot, &[]);

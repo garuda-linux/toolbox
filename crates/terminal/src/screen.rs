@@ -42,17 +42,22 @@ pub struct Screen {
 }
 
 impl Screen {
-    pub fn row_texts(&self) -> Vec<String> {
-        self.rows
-            .iter()
-            .map(|row| {
-                row.iter()
-                    .map(|run| run.text.as_str())
-                    .collect::<String>()
-                    .trim_end()
-                    .to_owned()
-            })
-            .collect()
+    /// Appends the rows to `out` as lines, each without its trailing
+    /// blanks.
+    pub fn write_text(&self, out: &mut String) {
+        for (index, row) in self.rows.iter().enumerate() {
+            if index > 0 {
+                out.push('\n');
+            }
+
+            let start = out.len();
+            for run in row {
+                out.push_str(&run.text);
+            }
+
+            let kept = out.get(start..).map_or(0, |line| line.trim_end().len());
+            out.truncate(start + kept);
+        }
     }
 }
 

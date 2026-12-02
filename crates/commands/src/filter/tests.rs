@@ -1,7 +1,9 @@
+use std::borrow::Cow;
+
 use toolbox_cli::args::{ReadList, Search, ServicesList, ToggleList};
 use toolbox_cli::output::{Mark, Row};
 use toolbox_core::features::services::{ActiveState, FileState};
-use toolbox_plan::{LocaleName, UnitName};
+use toolbox_plan::{LocaleName, Toggle, UnitName};
 
 use super::{Filter, Named, kept, narrow, print, services, summary, toggles};
 use crate::lists::{LocaleRow, ServiceRow, ToggleRow};
@@ -33,8 +35,8 @@ struct Fake {
 }
 
 impl Named for Fake {
-    fn names(&self) -> Vec<&str> {
-        vec![self.id, self.name]
+    fn names(&self) -> impl Iterator<Item = &str> {
+        [self.id, self.name].into_iter()
     }
 }
 
@@ -53,9 +55,9 @@ fn fake_listing<'a>(rows: &[&'a Fake]) -> Listing<'a> {
         head: &[],
         rows: rows
             .iter()
-            .map(|row| Row::new(Mark::On, vec![row.id.to_owned()]))
+            .map(|row| Row::new(Mark::On, [row.id]))
             .collect(),
-        hint: Some(format!("{} left", rows.len())),
+        hint: Some(Cow::Owned(format!("{} left", rows.len()))),
     }
 }
 
@@ -240,7 +242,7 @@ fn services_filter_by_state_and_boot() {
     );
 }
 
-fn toggle(id: &str, state: &'static str) -> ToggleRow {
+fn toggle(id: &str, state: Option<Toggle>) -> ToggleRow {
     ToggleRow {
         page: "gaming",
         section: String::new(),
@@ -254,9 +256,9 @@ fn toggle(id: &str, state: &'static str) -> ToggleRow {
 #[test]
 fn switches_filter_by_on_and_off_and_unknown_is_neither() {
     let rows = [
-        toggle("a", "on"),
-        toggle("b", "off"),
-        toggle("c", "unknown"),
+        toggle("a", Some(Toggle::On)),
+        toggle("b", Some(Toggle::Off)),
+        toggle("c", None),
     ];
 
     let list = |on, off| ToggleList {

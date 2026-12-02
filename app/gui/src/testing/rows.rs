@@ -134,7 +134,7 @@ pub fn picture_beside<S>(harness: &Harness<'_, S>, title: &str) -> egui::Rect {
     assert!(shape.is_some(), "{title} is not painted");
     let line = shape.map_or(f32::NAN, |shape| shape.pos.y + shape.galley.rect.center().y);
 
-    let fills = tokens::current(&harness.ctx).tiles.letters();
+    let fills = tokens::current(&harness.ctx).tiles;
     let picture = (0..LETTER_HUES)
         .flat_map(|hue| filled_rects(harness, fills.of(hue).fill))
         .chain(textured_rects(harness))

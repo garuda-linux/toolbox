@@ -8,13 +8,13 @@ mod tests;
 use std::collections::BTreeSet;
 
 use toolbox_catalog::{SkelCatalog, SkelEntry};
-use toolbox_plan::Toggle;
+use toolbox_plan::{EntryId, Toggle};
 use toolbox_system::skel::shelf::{Outcome, SkelRow};
 
 #[derive(Debug, Default)]
 pub struct Shelf {
     rows: Vec<SkelRow>,
-    chosen: BTreeSet<String>,
+    chosen: BTreeSet<EntryId>,
     resetting: bool,
     outcome: Outcome,
 }
@@ -33,7 +33,7 @@ impl Shelf {
 
     /// Also clears the last reset's outcome, as its banner would speak of
     /// an older choice.
-    pub fn choose(&mut self, entry: &str, wish: Toggle) {
+    pub fn choose(&mut self, entry: &EntryId, wish: Toggle) {
         self.outcome = Outcome::default();
         let on = wish.is_on();
         if !on {
@@ -41,12 +41,12 @@ impl Shelf {
             return;
         }
 
-        if self.rows.iter().any(|row| row.entry == entry) {
-            self.chosen.insert(entry.to_owned());
+        if self.rows.iter().any(|row| row.entry == *entry) {
+            self.chosen.insert(entry.clone());
         }
     }
 
-    pub fn is_chosen(&self, entry: &str) -> bool {
+    pub fn is_chosen(&self, entry: &EntryId) -> bool {
         self.chosen.contains(entry)
     }
 
@@ -73,7 +73,7 @@ impl Shelf {
     pub fn begin_reset(&mut self, catalog: &SkelCatalog) -> Option<Vec<SkelEntry>> {
         let entries: Vec<_> = self
             .chosen_rows()
-            .filter_map(|row| catalog.entry(&row.entry))
+            .filter_map(|row| catalog.entry(row.entry.as_str()))
             .cloned()
             .collect();
 

@@ -4,12 +4,13 @@
 #[cfg(test)]
 mod tests;
 
+use core::sync::atomic::AtomicBool;
+use core::time::Duration;
 use std::io;
 use std::os::fd::OwnedFd;
 use std::path::Path;
 use std::sync::Arc;
-use std::sync::atomic::AtomicBool;
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use rustix::fs::{AtFlags, FileType, Mode};
 use rustix::io::Errno;

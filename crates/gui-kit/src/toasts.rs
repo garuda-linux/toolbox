@@ -12,7 +12,7 @@
 #[cfg(test)]
 mod tests;
 
-use std::time::Duration;
+use core::time::Duration;
 
 use egui::layers::ShapeIdx;
 use egui::{
@@ -116,6 +116,7 @@ impl Toasts {
     }
 
     /// The texts on screen, oldest first.
+    #[cfg(any(test, feature = "testing"))]
     pub fn texts(&self) -> Vec<&str> {
         self.shown.iter().map(|toast| toast.text.as_str()).collect()
     }

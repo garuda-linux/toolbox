@@ -6,7 +6,7 @@ mod oneshot;
 use oneshot::output as helper;
 use toolbox_plan::{FetchAnswer, FetchRefusal};
 
-type TestResult = Result<(), Box<dyn std::error::Error>>;
+type TestResult = Result<(), Box<dyn core::error::Error>>;
 
 /// The path is the caller's, so the helper must refuse on its own what
 /// lies outside the folders the toolbox edits, before it touches a file.

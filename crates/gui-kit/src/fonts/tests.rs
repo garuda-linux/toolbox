@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use egui::{FontFamily, TextStyle};
 
 use super::{
@@ -8,7 +10,7 @@ use super::{
 fn desktop_font(name: &str, weight: u16) -> FontFile {
     FontFile {
         name: name.to_owned(),
-        data: include_bytes!("../../assets/fonts/InterVariable.ttf").to_vec(),
+        data: Arc::new(include_bytes!("../../assets/fonts/InterVariable.ttf").to_vec()),
         index: 0,
         weight,
     }

@@ -12,9 +12,9 @@ fn user(name: &str) -> UserName {
 }
 
 fn known() -> Locks {
-    Locks::of_answer(Ok(BTreeMap::from([
-        (user("ada"), false),
-        (user("guest"), true),
+    Locks::from(Ok(BTreeMap::from([
+        (user("ada"), Toggle::Off),
+        (user("guest"), Toggle::On),
     ])))
 }
 
@@ -30,8 +30,8 @@ fn an_answer_names_each_accounts_flag() {
 
 #[test]
 fn a_refused_or_unknown_read_is_a_failed_guard_read() {
-    let refused = Locks::of_answer(Err(LockProblem::Refused(Refusal::Denied)));
-    let unknown = Locks::of_answer(Err(LockProblem::Failed(HelperError::TimedOut)));
+    let refused = Locks::from(Err(LockProblem::Refused(Refusal::Denied)));
+    let unknown = Locks::from(Err(LockProblem::Failed(HelperError::TimedOut)));
 
     assert_eq!(refused.read_state(), ReadState::Failed);
     assert_eq!(unknown.read_state(), ReadState::Failed);
@@ -43,8 +43,8 @@ fn a_refused_or_unknown_read_is_a_failed_guard_read() {
 /// The guards wait for the flags, so a failed read gives them none.
 #[test]
 fn a_refused_or_failed_read_leaves_the_flags_unknown() {
-    let refused = Locks::of_answer(Err(LockProblem::Refused(Refusal::Denied)));
-    let failed = Locks::of_answer(Err(LockProblem::Failed(HelperError::TimedOut)));
+    let refused = Locks::from(Err(LockProblem::Refused(Refusal::Denied)));
+    let failed = Locks::from(Err(LockProblem::Failed(HelperError::TimedOut)));
 
     for locks in [&refused, &failed, &Locks::NotAsked, &Locks::Loading] {
         assert_eq!(locks.of(&user("ada")), None, "{locks:?}");

@@ -4,9 +4,11 @@
 #[cfg(test)]
 mod tests;
 
+use core::sync::atomic::AtomicBool;
+use std::borrow::Cow;
+use std::fmt;
 use std::path::PathBuf;
 use std::sync::Arc;
-use std::sync::atomic::AtomicBool;
 
 use serde::Serialize;
 use tokio::runtime::Runtime;
@@ -28,10 +30,6 @@ use crate::names::NoHelper;
 use crate::out::{self, Listing, Out};
 use crate::{filter, system, unavailable};
 
-/// The state of a copy the toolbox never opens, such as one of the
-/// password hashes.
-const TERMINAL_ONLY: &str = "merge it in a terminal";
-
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct MergeRow {
     #[serde(serialize_with = "toolbox_text::serialize_text")]
@@ -40,17 +38,49 @@ pub struct MergeRow {
     #[serde(serialize_with = "serialize_file")]
     pub file: Option<ConfigFilePath>,
     pub kind: String,
-    pub state: String,
-    #[serde(skip)]
-    pub unread: bool,
+    #[serde(flatten)]
+    pub state: MergeState,
+}
+
+/// How a copy stands against its file. JSON has the variant as `state`
+/// and the count of a differing copy as `changes`, the table the words of
+/// [`fmt::Display`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(tag = "state", rename_all = "kebab-case")]
+pub enum MergeState {
+    /// Only root may read the files.
+    Unread,
+    Differs {
+        changes: usize,
+    },
+    Same,
+    CurrentGone,
+    OlderSave,
+    /// A copy the toolbox never opens, such as one of the password hashes.
+    TerminalOnly,
+}
+
+impl fmt::Display for MergeState {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Unread => f.write_str("not read, only root may read it"),
+            Self::Differs { changes: 1 } => f.write_str("1 change"),
+            Self::Differs { changes } => write!(f, "{changes} changes"),
+            Self::Same => f.write_str("same as the file"),
+            Self::CurrentGone => f.write_str("the file is gone"),
+            Self::OlderSave => f.write_str("older save"),
+            Self::TerminalOnly => f.write_str("merge it in a terminal"),
+        }
+    }
 }
 
 impl filter::Named for MergeRow {
-    fn names(&self) -> Vec<&str> {
-        vec![
+    fn names(&self) -> impl Iterator<Item = &str> {
+        [
             toolbox_text::checked_text(&self.copy),
             self.file.as_ref().map_or("", ConfigFilePath::as_str),
         ]
+        .into_iter()
     }
 }
 
@@ -141,7 +171,6 @@ pub fn rows(paths: &[PathBuf], read: &dyn Fn(&MergeCopy) -> MergePair) -> Vec<Me
                         file: Some(copy.original().clone()),
                         kind: copy.kind().into_str().to_owned(),
                         state: state(&pair),
-                        unread: texts(&pair).is_err(),
                         copy: Ok(copy),
                     }
                 }
@@ -149,8 +178,7 @@ pub fn rows(paths: &[PathBuf], read: &dyn Fn(&MergeCopy) -> MergePair) -> Vec<Me
                     copy: Err(toolbox_text::plain(&shown)),
                     file: None,
                     kind: String::new(),
-                    state: TERMINAL_ONLY.to_owned(),
-                    unread: false,
+                    state: MergeState::TerminalOnly,
                 },
             }
         })
@@ -177,17 +205,16 @@ fn texts(pair: &MergePair) -> Result<(&str, Option<&str>), (String, String)> {
     Ok((copied.as_str(), current.as_ref().map(ConfigText::as_str)))
 }
 
-fn state(pair: &MergePair) -> String {
+fn state(pair: &MergePair) -> MergeState {
     let Ok((copied, current)) = texts(pair) else {
-        return "not read, only root may read it".to_owned();
+        return MergeState::Unread;
     };
 
     match standing(&pair.copy, current, copied) {
-        Standing::Differs { changes: 1 } => "1 change".to_owned(),
-        Standing::Differs { changes } => format!("{changes} changes"),
-        Standing::Same => "same as the file".to_owned(),
-        Standing::CurrentGone => "the file is gone".to_owned(),
-        Standing::OlderSave => "older save".to_owned(),
+        Standing::Differs { changes } => MergeState::Differs { changes },
+        Standing::Same => MergeState::Same,
+        Standing::CurrentGone => MergeState::CurrentGone,
+        Standing::OlderSave => MergeState::OlderSave,
     }
 }
 
@@ -211,7 +238,7 @@ fn listing<'a>(rows: &[&'a MergeRow]) -> Listing<'a> {
         rows: rows
             .iter()
             .map(|row| {
-                let mark = if row.unread {
+                let mark = if row.state == MergeState::Unread {
                     Mark::Unknown
                 } else {
                     Mark::Blank
@@ -219,17 +246,15 @@ fn listing<'a>(rows: &[&'a MergeRow]) -> Listing<'a> {
 
                 Row::new(
                     mark,
-                    vec![
-                        toolbox_text::checked_text(&row.copy).to_owned(),
-                        row.file
-                            .as_ref()
-                            .map_or_else(String::new, ToString::to_string),
-                        row.state.clone(),
+                    [
+                        Cow::from(toolbox_text::checked_text(&row.copy)),
+                        Cow::from(row.file.as_ref().map_or("", ConfigFilePath::as_str)),
+                        Cow::from(row.state.to_string()),
                     ],
                 )
             })
             .collect(),
-        hint: Some("garuda-toolbox merges show <copy>".to_owned()),
+        hint: Some(Cow::Borrowed("garuda-toolbox merges show <copy>")),
     }
 }
 

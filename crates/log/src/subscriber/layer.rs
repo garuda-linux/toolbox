@@ -4,8 +4,9 @@
 #[cfg(test)]
 mod tests;
 
-use std::fmt::{self, Write as _};
-use std::time::{Duration, Instant};
+use core::fmt::{self, Write as _};
+use core::time::Duration;
+use std::time::Instant;
 
 use tracing::field::{Field, Visit};
 use tracing::span::{Attributes, Id, Record};

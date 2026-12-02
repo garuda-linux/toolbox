@@ -115,10 +115,10 @@ const fn binding(index: u32, ty: wgpu::BindingType) -> wgpu::BindGroupLayoutEntr
 /// Native wgpu answers at once, so a scope still pending counts as no error.
 fn ready(scope: impl Future<Output = Option<wgpu::Error>>) -> Option<wgpu::Error> {
     let mut scope = std::pin::pin!(scope);
-    let mut context = std::task::Context::from_waker(std::task::Waker::noop());
+    let mut context = core::task::Context::from_waker(core::task::Waker::noop());
 
     match scope.as_mut().poll(&mut context) {
-        std::task::Poll::Ready(error) => error,
-        std::task::Poll::Pending => None,
+        core::task::Poll::Ready(error) => error,
+        core::task::Poll::Pending => None,
     }
 }

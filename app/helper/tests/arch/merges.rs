@@ -1,7 +1,7 @@
 //! Merges against the image's `/etc/pacman.conf`, a pacman backup file.
 //! Each test restores both files.
 
-use std::error::Error;
+use core::error::Error;
 use std::fs;
 use std::path::Path;
 

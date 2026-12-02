@@ -15,7 +15,7 @@ fn finished<E>(result: Result<u8, E>) -> Loadable<u8, E> {
 
 #[test]
 fn nothing_is_loaded_at_first() {
-    let loadable = Loadable::<u8>::default();
+    let loadable = Loadable::<u8, String>::default();
 
     assert_eq!(loadable, Loadable::NotLoaded);
     assert_eq!(loadable.get(), None);
@@ -90,7 +90,7 @@ fn a_finished_load_replaces_the_value() {
 #[test]
 fn a_shared_value_is_kept_without_a_copy() {
     let shared = Arc::new(vec![1_u8, 2]);
-    let mut loadable = Loadable::<Vec<u8>>::NotLoaded;
+    let mut loadable = Loadable::<Vec<u8>, String>::NotLoaded;
 
     loadable.set_loaded(Arc::clone(&shared));
 
@@ -103,7 +103,7 @@ fn a_shared_value_is_kept_without_a_copy() {
 
 #[test]
 fn a_first_load_that_fails_has_nothing_to_show() {
-    let mut loadable = Loadable::<u8>::NotLoaded;
+    let mut loadable = Loadable::<u8, String>::NotLoaded;
     loadable.start_loading();
     assert_eq!(loadable, Loadable::Loading { previous: None });
 

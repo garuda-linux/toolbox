@@ -209,6 +209,21 @@ fn a_package_row_as_json_keeps_its_name_as_a_string() {
 }
 
 #[test]
+fn an_installed_package_names_its_reason_in_json() {
+    use super::rows::InstalledRow;
+
+    let row = InstalledRow {
+        version: "2.10-1".to_owned(),
+        reason: InstallReason::Dependency,
+    };
+
+    assert_eq!(
+        serde_json::to_string(&row).unwrap(),
+        r#"{"version":"2.10-1","reason":"dependency"}"#
+    );
+}
+
+#[test]
 fn the_facts_name_every_field() {
     let info = PackageInfo {
         name: PackageName::new("gimp").unwrap(),

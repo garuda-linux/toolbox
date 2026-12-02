@@ -54,11 +54,7 @@ fn placed(id: &str, name: &str) -> Placed {
     let mut harness: Harness<'static, PageState<Plain>> = fixture.harness(Plain(page));
     harness.run();
 
-    let fill = tokens::current(&harness.ctx)
-        .tiles
-        .letters()
-        .of(hue_of(id))
-        .fill;
+    let fill = tokens::current(&harness.ctx).tiles.of(hue_of(id)).fill;
 
     let tile = filled_rect(&harness, fill).expect("the letter tile is painted");
     let shape = painted_text(&harness, name).expect("the title is painted");

@@ -2,8 +2,9 @@ use egui::{Label, Rect, Ui};
 use egui_kittest::kittest::Queryable as _;
 
 use super::super::{
-    ButtonKind, ListItem, NumberField, RowHeights, RowList, Select, card, card_row, icon_button,
-    pill_button, rich, row_height, segmented, split_row, switch, text_block_height, title_line,
+    ButtonKind, ListItem, NumberField, RowHeights, RowList, Select, Wrap, card, card_row,
+    icon_button, pill_button, rich, row_height, segmented, split_row, switch, text_block_height,
+    title_line,
 };
 use crate::fonts::{BODY, SMALL, Weight};
 use crate::icons;
@@ -148,7 +149,7 @@ fn titled(control: Control) -> (Rect, Rect) {
                     split_row(
                         ui,
                         160.0,
-                        |ui| title_line(ui, false, |ui| ui.label("Only when I ask")).rect,
+                        |ui| title_line(ui, Wrap::OneLine, |ui| ui.label("Only when I ask")).rect,
                         control,
                     )
                     .0
@@ -215,7 +216,7 @@ fn group_row(ui: &mut Ui, group: &Group) {
         ui,
         160.0,
         |ui| {
-            title_line(ui, false, |ui| {
+            title_line(ui, Wrap::OneLine, |ui| {
                 let title = rich(ui, group.0, Weight::SemiBold, BODY, egui::Color32::WHITE);
                 ui.add(Label::new(title).truncate());
             });
@@ -277,7 +278,7 @@ fn a_one_line_row_with_a_control_stays_centred() {
                     split_row(
                         ui,
                         160.0,
-                        |ui| title_line(ui, false, |ui| ui.label("Only when I ask").rect),
+                        |ui| title_line(ui, Wrap::OneLine, |ui| ui.label("Only when I ask").rect),
                         button,
                     )
                 });

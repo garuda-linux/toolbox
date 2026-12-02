@@ -3,7 +3,7 @@
 
 mod icons;
 
-use std::cell::Cell;
+use core::cell::Cell;
 use std::path::Path;
 
 use egui::Theme;
@@ -61,7 +61,7 @@ pub fn look_for(runtime: &Runtime, theme: Theme) -> Option<watch::Receiver<Deskt
 /// `pictured` reaches this, so the snapshot tests keep the bundled icons.
 fn pictured_look(theme: Theme) -> DesktopLook {
     let desktop = kde::parse(INSTALLED_KDEGLOBALS);
-    let mut look = Look::resolve(&Sources {
+    let mut look = Look::resolve(Sources {
         desktop: Some(desktop),
         ..Sources::default()
     });
@@ -94,7 +94,7 @@ fn send(runtime: &Runtime, look: DesktopLook) -> watch::Receiver<DesktopLook> {
     sender.send(look).expect("the receiver is alive");
     runtime.spawn(async move {
         let _keep_the_look = sender;
-        std::future::pending::<()>().await;
+        core::future::pending::<()>().await;
     });
     receiver
 }

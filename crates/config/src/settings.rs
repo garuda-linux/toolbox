@@ -269,18 +269,18 @@ fn lossy(text: &str) -> Option<Settings> {
         }
     };
 
-    for (name, section) in &given {
-        let Some(fields) = section.as_table() else {
+    for (name, section) in given {
+        let toml::Value::Table(fields) = section else {
             continue;
         };
 
-        let Some(known) = merged.get_mut(name).and_then(toml::Value::as_table_mut) else {
+        let Some(known) = merged.get_mut(&name).and_then(toml::Value::as_table_mut) else {
             continue;
         };
 
         for (key, value) in fields {
-            if parses_alone(name, key, value) {
-                known.insert(key.clone(), value.clone());
+            if parses_alone(&name, &key, &value) {
+                known.insert(key, value);
             }
         }
     }

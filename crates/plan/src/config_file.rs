@@ -5,6 +5,7 @@
 mod answer;
 mod home;
 mod location;
+mod name;
 mod path;
 mod readable;
 #[cfg(test)]
@@ -15,6 +16,7 @@ mod writable;
 pub use answer::{FetchAnswer, FetchRefusal};
 pub use home::{HOME_CONFIG_BACKUPS, HomeWrite};
 pub use location::ConfigEntryLocation;
+pub use name::{ConfigFileName, InvalidConfigFileName};
 pub use path::{CONFIG_ROOTS, ConfigFilePath, InvalidConfigFilePath};
 pub use text::{
     ConfigText, ConfigWrite, Fingerprint, InvalidConfigText, MAX_CONFIG_BYTES, NotWritable,

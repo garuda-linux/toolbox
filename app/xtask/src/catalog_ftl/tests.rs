@@ -157,8 +157,10 @@ fn a_file_that_is_not_utf8_is_an_error_and_a_missing_one_is_empty() {
     std::fs::write(&path, [0xff_u8, 0xfe, b'x']).expect("a file");
 
     let error = read_optional(&path).expect_err("bytes that are not UTF-8 are an error");
-    assert!(error.contains("cannot read"), "{error}");
-    assert_eq!(read_optional(&dir.join("missing.ftl")), Ok(String::new()));
+    let shown = format!("{error:#}");
+    assert!(shown.starts_with("cannot read "), "{shown}");
+    assert!(shown.contains("UTF-8"), "{shown}");
+    assert_eq!(read_optional(&dir.join("missing.ftl")).unwrap(), "");
 
     std::fs::remove_dir_all(&dir).expect("the temp folder goes");
 }

@@ -5,7 +5,7 @@
 #[cfg(test)]
 mod tests;
 
-use std::ops::RangeInclusive;
+use core::ops::RangeInclusive;
 
 use egui::accesskit::Role;
 use egui::{Id, Pos2, Rect, Response, Sense, Shape, Stroke, Ui, WidgetInfo, pos2, vec2};

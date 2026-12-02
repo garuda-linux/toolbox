@@ -2,9 +2,9 @@
 //! lock flags once the page opens, a queued lock and a queued group, and
 //! the snapshots.
 
+use core::sync::atomic::{AtomicUsize, Ordering};
 use std::collections::BTreeMap;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicUsize, Ordering};
 
 use egui::Theme;
 use egui::accesskit::Role;
@@ -43,12 +43,12 @@ impl Fixture {
 }
 
 impl LockSource for Helper {
-    fn locks(&self) -> Result<BTreeMap<UserName, bool>, LockProblem> {
+    fn locks(&self) -> Result<BTreeMap<UserName, Toggle>, LockProblem> {
         self.0.fetch_add(1, Ordering::SeqCst);
         Ok(BTreeMap::from([
-            (name("ada"), true),
-            (name("grace"), false),
-            (name("nico"), false),
+            (name("ada"), Toggle::On),
+            (name("grace"), Toggle::Off),
+            (name("nico"), Toggle::Off),
         ]))
     }
 }

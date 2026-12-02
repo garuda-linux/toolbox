@@ -92,13 +92,14 @@ pub fn is_backup(root: &Path, original: &ConfigFilePath) -> io::Result<bool> {
 /// Whether `fetch` may hand out `path` although no catalog entry names
 /// it: a copy of a backup file, or a backup file with a copy beside it.
 pub fn is_fetchable(root: &Path, path: &ConfigFilePath) -> bool {
-    let original = match MergeCopy::new(path.as_str()) {
-        Ok(copy) => copy.original().clone(),
-        Err(_no_copy) if has_copy(root, path) => path.clone(),
+    let copy = MergeCopy::new(path.as_str());
+    let original = match &copy {
+        Ok(copy) => copy.original(),
+        Err(_no_copy) if has_copy(root, path) => path,
         Err(_no_copy) => return false,
     };
 
-    is_backup(root, &original).unwrap_or(false)
+    is_backup(root, original).unwrap_or(false)
 }
 
 /// Where snapper is installed and has a configuration of `/` below `root`.
@@ -138,17 +139,17 @@ pub fn execute(
     });
 
     match resolved {
-        Ok(Resolved::Removed) => note(step, sink, &format!("removed {copy}"), Outcome::Succeeded),
+        Ok(Resolved::Removed) => note(step, sink, format!("removed {copy}"), Outcome::Succeeded),
         Ok(Resolved::Moved) => note(
             step,
             sink,
-            &format!("moved {copy} to {original}"),
+            format!("moved {copy} to {original}"),
             Outcome::Succeeded,
         ),
         Ok(Resolved::Written) => note(
             step,
             sink,
-            &format!(
+            format!(
                 "wrote {original}, the previous version is /{}, and removed {copy}",
                 original.backup()
             ),
@@ -157,27 +158,27 @@ pub fn execute(
         Err(MergeError::NoBackup) => failure(
             step,
             sink,
-            &format!("pacman lists no backup file {original}, so {copy} stays"),
+            format!("pacman lists no backup file {original}, so {copy} stays"),
         ),
         Err(MergeError::Write(WriteError::Changed)) => failure(
             step,
             sink,
-            &format!(
+            format!(
                 "{copy} or {original} changed since they were compared, so both stay as they are"
             ),
         ),
         Err(MergeError::Refused(outcome)) => note(
             step,
             sink,
-            &format!("visudo refused the new text of {original}, so both files stay as they are"),
+            format!("visudo refused the new text of {original}, so both files stay as they are"),
             outcome,
         ),
         Err(MergeError::Write(WriteError::Failed(error))) => {
-            failure(step, sink, &format!("cannot resolve {copy}: {error}"))
+            failure(step, sink, format!("cannot resolve {copy}: {error}"))
         }
         Err(
             error @ MergeError::Write(WriteError::Refused(_) | WriteError::NotWritable { real: _ }),
-        ) => failure(step, sink, &format!("{copy} cannot be resolved: {error}")),
+        ) => failure(step, sink, format!("{copy} cannot be resolved: {error}")),
     }
 }
 
@@ -208,12 +209,12 @@ fn resolve_pair(
             return Ok(Resolved::Removed);
         }
         (Resolution::Merged { text: _ }, None) => return Err(WriteError::Changed.into()),
-        (Resolution::TakeCopy, mark) => (copied, mark),
-        (Resolution::Merged { text }, Some(mark)) => (text.clone(), Some(mark)),
+        (Resolution::TakeCopy, mark) => (&copied, mark),
+        (Resolution::Merged { text }, Some(mark)) => (text, Some(mark)),
     };
 
     if let Some(command) = merge.syntax_check() {
-        let outcome = check(&command, &wanted);
+        let outcome = check(&command, wanted);
 
         if outcome != Outcome::Succeeded {
             return Err(MergeError::Refused(outcome));
@@ -227,7 +228,7 @@ fn resolve_pair(
         return Ok(Resolved::Moved);
     };
 
-    write_real(root, merge.copy().original(), &wanted, mark)?;
+    write_real(root, merge.copy().original(), wanted, mark)?;
     secure::remove_file(&dir, copy_name)?;
     Ok(Resolved::Written)
 }

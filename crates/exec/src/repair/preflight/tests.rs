@@ -1,7 +1,7 @@
 mod live;
 mod lost;
 
-use std::error::Error as _;
+use core::error::Error as _;
 
 use toolbox_plan::{
     BootloaderId, DiskDevice, InstalledSystem, PackageName, PartitionDevice, RepairRoot,

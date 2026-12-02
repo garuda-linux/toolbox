@@ -2,7 +2,7 @@ use egui::{Label, Rect, Ui, vec2};
 
 use super::super::list::text_line_height;
 use super::super::{
-    ButtonKind, card, card_row, pill_button, push_height, rich, split_row, text_block_height,
+    ButtonKind, Wrap, card, card_row, pill_button, push_height, rich, split_row, text_block_height,
     text_block_height_with, title_line,
 };
 use crate::fonts::{BODY, SMALL, Weight};
@@ -23,7 +23,7 @@ struct Placed {
 fn words(ui: &mut Ui) -> (Rect, Rect) {
     let tokens = tokens::current(ui.ctx());
     let words = rich(ui, "Login shell", Weight::SemiBold, BODY, tokens.text);
-    let line = title_line(ui, true, |ui| ui.label(words).rect);
+    let line = title_line(ui, Wrap::Wrapped, |ui| ui.label(words).rect);
 
     // egui gives the label the line's height and centres the text in it.
     let text = text_line_height(ui, Weight::SemiBold, BODY);

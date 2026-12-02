@@ -185,7 +185,7 @@ fn a_wait_that_runs_out_leaves_a_screenshot() {
     harness.run();
     harness.render().unwrap().save(&leftover).unwrap();
 
-    let waited = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+    let waited = std::panic::catch_unwind(core::panic::AssertUnwindSafe(|| {
         step_within(
             &mut harness,
             "a label that never shows",

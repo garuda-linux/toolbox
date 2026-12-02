@@ -1,7 +1,7 @@
 //! Entries that hand out root or the accounts are shown but never
 //! written, so the helper's write table must not name them.
 
-use super::super::{ConfigEntry, ConfigFileCatalog};
+use super::super::ConfigFileCatalog;
 use super::{SMALL, SOURCE, changed, problem, shipped};
 use crate::Problem;
 
@@ -63,7 +63,7 @@ fn the_shipped_catalog_keeps_root_and_the_accounts_read_only() {
     let read_only: Vec<&str> = catalog
         .entries()
         .filter(|entry| entry.is_read_only())
-        .map(ConfigEntry::id)
+        .map(|entry| entry.id().as_str())
         .collect();
 
     assert_eq!(

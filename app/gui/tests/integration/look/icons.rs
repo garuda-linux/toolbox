@@ -18,7 +18,7 @@ struct Installed;
 impl IconLookup for Installed {
     fn find(&self, theme: &str, name: &str) -> Option<PathBuf> {
         let file = format!("{name}.svg");
-        std::iter::once(theme.to_owned())
+        core::iter::once(theme.to_owned())
             .chain(inherits(theme))
             .find_map(|folder| find_file(&root().join(folder), OsStr::new(&file)))
     }

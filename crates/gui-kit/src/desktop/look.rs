@@ -3,13 +3,14 @@ mod tests;
 
 use egui::{Color32, Theme};
 
+use super::family::Family;
 use super::{DesktopTheme, FontSpec};
 use crate::Palette;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Portal {
     /// `None` for "no preference" or no portal.
-    pub dark: Option<bool>,
+    pub theme: Option<Theme>,
     pub accent: Option<Color32>,
     /// GNOME's `enable-animations`, `None` where the portal lacks it.
     pub animations: Option<bool>,
@@ -22,8 +23,8 @@ pub struct Sources {
     pub desktop: Option<DesktopTheme>,
     /// GTK's `gtk-application-prefer-dark-theme`.
     pub prefer_dark: Option<bool>,
-    /// A GTK desktop, whose roles the theme leaves open are libadwaita's.
-    pub gtk: bool,
+    /// On a GTK desktop the roles the theme leaves open are libadwaita's.
+    pub family: Family,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -58,8 +59,8 @@ impl Look {
     /// what its other apps show. The portal's accent fills in only where
     /// the desktop's files name none. The theme not in use keeps the
     /// base palette, libadwaita's on a GTK desktop.
-    pub fn resolve(sources: &Sources) -> Self {
-        let desktop = sources.desktop.clone().unwrap_or_default();
+    pub fn resolve(sources: Sources) -> Self {
+        let desktop = sources.desktop.unwrap_or_default();
 
         // A user who turned animations off in any of the places the
         // desktop keeps them wants less motion, whatever the others say.
@@ -68,7 +69,7 @@ impl Look {
             .colors
             .window
             .map(|window| theme_of(window.intensity() < 0.5))
-            .or_else(|| sources.portal.dark.map(theme_of))
+            .or(sources.portal.theme)
             .or_else(|| sources.prefer_dark.map(theme_of))
             .unwrap_or(Theme::Dark);
 
@@ -78,12 +79,9 @@ impl Look {
             colors.on_accent = Some(readable_on(accent));
         }
 
-        let base = |mode| {
-            if sources.gtk {
-                Palette::adwaita(mode)
-            } else {
-                Palette::fallback(mode)
-            }
+        let base = |mode| match sources.family {
+            Family::Gtk => Palette::adwaita(mode),
+            Family::Kde | Family::Other => Palette::fallback(mode),
         };
 
         let active = colors.over(base(theme));

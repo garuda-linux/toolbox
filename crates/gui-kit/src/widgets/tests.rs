@@ -384,7 +384,7 @@ fn a_menu_opens_its_items_and_reports_a_click() {
 
 fn page_layout<P>(
     ui: &mut Ui,
-    salt: impl std::hash::Hash + std::fmt::Debug,
+    salt: impl core::hash::Hash + core::fmt::Debug,
     page: &mut P,
     header: impl FnOnce(&mut P, &mut Ui) -> bool,
     body: impl FnOnce(&mut P, &mut Ui),

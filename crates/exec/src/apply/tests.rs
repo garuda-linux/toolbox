@@ -12,14 +12,13 @@ mod span;
 mod wifi;
 
 use std::collections::VecDeque;
-use std::io;
 
 use toolbox_plan::procedure::{Builtin, Command};
 use toolbox_plan::protocol::{Event, Failure, Mode, Outcome, Request};
 use toolbox_plan::{ConfigText, RootAction, SecretInput, Step, StepId};
 
 use super::{EventSink, Runner, apply_gated};
-use crate::QueryKind;
+use crate::{QueryError, QueryKind};
 
 #[derive(Default)]
 struct FakeRunner {
@@ -78,7 +77,7 @@ impl Runner for FakeRunner {
         self.outcomes.pop_front().unwrap_or(Outcome::Succeeded)
     }
 
-    fn query(&mut self, command: &Command, kind: QueryKind) -> io::Result<Vec<String>> {
+    fn query(&mut self, command: &Command, kind: QueryKind) -> Result<Vec<String>, QueryError> {
         self.ran.push(match kind {
             QueryKind::Listing => format!("query: {command}"),
             QueryKind::Deptest => format!("deptest: {command}"),

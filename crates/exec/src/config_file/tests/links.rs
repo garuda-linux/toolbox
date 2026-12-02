@@ -2,7 +2,7 @@
 //! followed once, the target must be a file the toolbox edits, and a link
 //! put in the way after that look is never followed.
 
-use std::fmt::Display;
+use core::fmt::Display;
 use std::fs;
 use std::os::unix::fs::{MetadataExt as _, PermissionsExt as _, symlink};
 use std::path::Path;

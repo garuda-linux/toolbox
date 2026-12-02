@@ -1,7 +1,7 @@
 use toolbox_cli::output::{Mark, Row};
 use toolbox_core::features::services::{ActiveState, FileState};
 use toolbox_plan::{
-    HomeDirectory, LocaleName, PackageName, ShellPath, UnitName, UnitScope, UserName,
+    HomeDirectory, LocaleName, PackageName, ShellPath, Toggle, UnitName, UnitScope, UserName,
 };
 
 use super::super::{KernelRow, LocaleRow, ServiceRow, ToggleRow, UserRow};
@@ -39,10 +39,10 @@ fn services_are_marked_by_their_state_and_counted() {
     assert_eq!(
         listing.rows,
         [
-            Row::cells(Mark::On, &["a.service", "running", "at boot"]),
-            Row::cells(Mark::Off, &["b.service", "stopped", "at boot"]),
-            Row::cells(Mark::Problem, &["c.service", "failed", ""]),
-            Row::cells(Mark::Blank, &["d.service", "activating", ""]),
+            Row::new(Mark::On, ["a.service", "running", "at boot"]),
+            Row::new(Mark::Off, ["b.service", "stopped", "at boot"]),
+            Row::new(Mark::Problem, ["c.service", "failed", ""]),
+            Row::new(Mark::Blank, ["d.service", "activating", ""]),
         ]
     );
     assert_eq!(
@@ -63,7 +63,7 @@ fn a_user_service_hint_keeps_user() {
     );
 }
 
-fn toggle(id: &str, state: &'static str) -> ToggleRow {
+fn toggle(id: &str, state: Option<Toggle>) -> ToggleRow {
     ToggleRow {
         page: "components",
         section: "containers".to_owned(),
@@ -77,9 +77,9 @@ fn toggle(id: &str, state: &'static str) -> ToggleRow {
 #[test]
 fn toggles_are_marked_and_say_on_off_or_unknown() {
     let rows = [
-        toggle("a", "on"),
-        toggle("b", "off"),
-        toggle("c", "unknown"),
+        toggle("a", Some(Toggle::On)),
+        toggle("b", Some(Toggle::Off)),
+        toggle("c", None),
     ];
 
     let listing = toggles(
@@ -92,9 +92,9 @@ fn toggles_are_marked_and_say_on_off_or_unknown() {
     assert_eq!(
         listing.rows,
         [
-            Row::cells(Mark::On, &["a", "on", "A"]),
-            Row::cells(Mark::Off, &["b", "off", "B"]),
-            Row::cells(Mark::Unknown, &["c", "unknown", "C"]),
+            Row::new(Mark::On, ["a", "on", "A"]),
+            Row::new(Mark::Off, ["b", "off", "B"]),
+            Row::new(Mark::Unknown, ["c", "unknown", "C"]),
         ]
     );
     assert_eq!(
@@ -131,9 +131,9 @@ fn kernels_say_which_runs_and_which_are_installed() {
     assert_eq!(
         listing.rows,
         [
-            Row::cells(Mark::On, &["linux", "6.1", "running", ""]),
-            Row::cells(Mark::On, &["linux-lts", "6.1", "installed", ""]),
-            Row::cells(Mark::Off, &["linux-zen", "6.1", "", ""]),
+            Row::new(Mark::On, ["linux", "6.1", "running", ""]),
+            Row::new(Mark::On, ["linux-lts", "6.1", "installed", ""]),
+            Row::new(Mark::Off, ["linux-zen", "6.1", "", ""]),
         ]
     );
 }
@@ -148,9 +148,9 @@ fn the_default_kernel_has_a_column_of_its_own() {
 
     assert_eq!(
         listing.rows.last(),
-        Some(&Row::cells(
+        Some(&Row::new(
             Mark::On,
-            &["linux-lts", "6.1", "installed", "default"]
+            ["linux-lts", "6.1", "installed", "default"]
         ))
     );
 }
@@ -177,9 +177,9 @@ fn locales_mark_the_enabled_ones_and_name_the_system_one() {
     assert_eq!(
         listing.rows,
         [
-            Row::cells(Mark::On, &["en_US.UTF-8", "UTF-8", "system"]),
-            Row::cells(Mark::On, &["de_DE.UTF-8", "UTF-8", "enabled"]),
-            Row::cells(Mark::Off, &["fr_FR.UTF-8", "UTF-8", ""]),
+            Row::new(Mark::On, ["en_US.UTF-8", "UTF-8", "system"]),
+            Row::new(Mark::On, ["de_DE.UTF-8", "UTF-8", "enabled"]),
+            Row::new(Mark::Off, ["fr_FR.UTF-8", "UTF-8", ""]),
         ]
     );
 }
@@ -203,7 +203,7 @@ fn hidden_accounts_are_counted_and_all_is_hinted() {
     );
     assert_eq!(
         listing.rows,
-        [Row::cells(Mark::Blank, &["ada", "Ada", "/bin/fish"])]
+        [Row::new(Mark::Blank, ["ada", "Ada", "/bin/fish"])]
     );
     assert!(listing.hint.unwrap().contains("--all"));
 

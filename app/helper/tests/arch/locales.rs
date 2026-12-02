@@ -7,7 +7,7 @@
 //! (`NoExtract` in its `pacman.conf`), so the test takes the first locale
 //! the image can generate.
 
-use std::error::Error;
+use core::error::Error;
 use std::fs;
 use std::path::Path;
 use std::process::Command;

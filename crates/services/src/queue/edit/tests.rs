@@ -80,11 +80,11 @@ fn an_edit_survives_its_text() {
 
 #[test]
 fn text_that_is_no_edit_is_refused() {
-    assert_eq!(parse("rm -rf /"), Err(Invalid::Shape));
-    assert_eq!(
+    assert!(matches!(parse("rm -rf /"), Err(Invalid::Shape(_))));
+    assert!(matches!(
         parse(&edit_text(&json!({"remove": [], "add": [], "run": "now"}))),
-        Err(Invalid::Shape)
-    );
+        Err(Invalid::Shape(_))
+    ));
 }
 
 /// The edit's own shape and the shape of the changes it carries change

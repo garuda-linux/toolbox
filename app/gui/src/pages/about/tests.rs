@@ -36,7 +36,7 @@ fn wait_for_open(opened: &Opened) -> Vec<String> {
             return seen;
         }
 
-        std::thread::sleep(std::time::Duration::from_millis(5));
+        std::thread::sleep(core::time::Duration::from_millis(5));
     }
 
     Vec::new()

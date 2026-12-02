@@ -4,6 +4,7 @@
 #[cfg(test)]
 mod tests;
 
+use core::convert::Infallible;
 use std::sync::Arc;
 
 use parking_lot::Mutex;
@@ -12,12 +13,12 @@ use toolbox_core::Snapshot;
 use toolbox_gui_kit::Loadable;
 use toolbox_system::{Probe, ProbeError, ProbeIssue};
 
-use crate::reader::{self, ReaderHandle};
+use crate::reader::{self, ReadError, ReaderHandle};
 use crate::waking::Wake;
 
-pub type Reading = Loadable<Probed>;
+pub type Reading = Loadable<Probed, ReadError<Infallible>>;
 
-pub type SnapshotHandle = ReaderHandle<Probed>;
+pub type SnapshotHandle = ReaderHandle<Probed, Infallible>;
 
 #[derive(Debug)]
 pub struct Probed {

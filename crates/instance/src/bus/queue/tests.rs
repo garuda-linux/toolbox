@@ -1,5 +1,5 @@
+use core::time::Duration;
 use std::sync::Arc;
-use std::time::Duration;
 
 use parking_lot::Mutex;
 
@@ -146,11 +146,11 @@ fn every_refusal_keeps_its_wire_code() {
         (Refusal::NoAnswer, "no-answer"),
         (Refusal::Unsupported, "unsupported"),
     ] {
-        assert_eq!(refusal.code(), code);
-        assert_eq!(Refusal::from_code(code), Some(refusal));
+        assert_eq!(<&str>::from(refusal), code);
+        assert_eq!(code.parse(), Ok(refusal));
     }
 
-    assert_eq!(Refusal::from_code("format-disk"), None);
+    "format-disk".parse::<Refusal>().unwrap_err();
 }
 
 #[test]

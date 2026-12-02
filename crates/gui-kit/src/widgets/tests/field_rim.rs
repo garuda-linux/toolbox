@@ -4,9 +4,8 @@ use egui::{Color32, TextEdit, Theme, Ui};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
 
-use super::super::{
-    NumberField, SearchTexts, search_field, text_box, text_field, text_field_with_unit,
-};
+use super::super::field::text_field_with_unit;
+use super::super::{NumberField, SearchTexts, search_field, text_box, text_field};
 use super::top_light::rects_within;
 use crate::testing::{filled_rect, harness, rim_colours_around};
 use crate::theme::FIELD_RADIUS;

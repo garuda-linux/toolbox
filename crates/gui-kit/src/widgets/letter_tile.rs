@@ -37,10 +37,7 @@ pub fn hue_of(package: &str) -> usize {
 /// Paints the tile of `package` into `at` with corner `radius`, showing
 /// the initial of `shown`, or of `package` when `shown` has none.
 pub fn paint_letter_tile(ui: &Ui, at: Rect, radius: u8, shown: &str, package: &str) {
-    let tile = tokens::current(ui.ctx())
-        .tiles
-        .letters()
-        .of(hue_of(package));
+    let tile = tokens::current(ui.ctx()).tiles.of(hue_of(package));
 
     let painter = ui.painter();
     painter.rect_filled(at, CornerRadius::same(radius), tile.fill);

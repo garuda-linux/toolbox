@@ -40,9 +40,9 @@ pub(super) fn stages(ctx: &egui::Context, steps: &Steps) -> Vec<(Stage, Cow<'sta
         (Stage::Step(id.to_owned()), name)
     });
 
-    std::iter::once((Stage::Welcome, i18n::text(ctx, "setup-welcome")))
+    core::iter::once((Stage::Welcome, i18n::text(ctx, "setup-welcome")))
         .chain(numbered)
-        .chain(std::iter::once((
+        .chain(core::iter::once((
             Stage::Summary,
             i18n::text(ctx, "setup-summary"),
         )))

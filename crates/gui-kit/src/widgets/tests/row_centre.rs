@@ -2,7 +2,7 @@ use egui::{Label, Rect, Ui};
 use egui_kittest::kittest::Queryable as _;
 
 use super::super::{
-    ActionRow, ButtonKind, card, card_row, pill_button, rich, split_row, switch, title_line,
+    ActionRow, ButtonKind, Wrap, card, card_row, pill_button, rich, split_row, switch, title_line,
 };
 use super::action_row_tile::{ink, row_content};
 use crate::fonts::{SMALL, Weight};
@@ -46,7 +46,7 @@ fn content_of(ui: &Ui, row: Rect) -> Rect {
 
 /// A title and `lines` lines of description, short enough to never wrap.
 fn words(ui: &mut Ui, lines: u8) -> Rect {
-    let title = title_line(ui, true, |ui| ui.label("Lutris").rect);
+    let title = title_line(ui, Wrap::Wrapped, |ui| ui.label("Lutris").rect);
     let ink = tokens::current(ui.ctx()).secondary;
     for line in 0..lines {
         let text = rich(ui, &format!("Line {line}"), Weight::Regular, SMALL, ink);

@@ -1,5 +1,6 @@
 use toolbox_catalog::ToggleCatalog;
 use toolbox_cli::output::{Paint, Style};
+use toolbox_plan::Toggle;
 
 use super::{shown, text};
 use crate::lists::ToggleRow;
@@ -24,7 +25,7 @@ description = "The other engine."
 check = { package = "podman" }
 "#;
 
-fn row(id: &str, state: &'static str) -> ToggleRow {
+fn row(id: &str, state: Option<Toggle>) -> ToggleRow {
     ToggleRow {
         page: "components",
         section: "containers".to_owned(),
@@ -38,7 +39,7 @@ fn row(id: &str, state: &'static str) -> ToggleRow {
 #[test]
 fn a_switch_shows_its_page_its_state_and_what_it_brings() {
     let catalog = ToggleCatalog::parse(CATALOG, "components.toml").unwrap();
-    let docker = row("docker", "on");
+    let docker = row("docker", Some(Toggle::On));
     let shown = shown(&docker, catalog.entry("docker").unwrap());
 
     assert_eq!(
@@ -58,7 +59,7 @@ fn a_switch_shows_its_page_its_state_and_what_it_brings() {
 #[test]
 fn a_switch_that_brings_nothing_says_none() {
     let catalog = ToggleCatalog::parse(CATALOG, "components.toml").unwrap();
-    let podman = row("podman", "unknown");
+    let podman = row("podman", None);
     let text = text(
         Paint::new(Style::Plain),
         &shown(&podman, catalog.entry("podman").unwrap()),
@@ -71,7 +72,7 @@ fn a_switch_that_brings_nothing_says_none() {
 #[test]
 fn the_json_is_the_row_of_the_list_and_what_the_catalog_says() {
     let catalog = ToggleCatalog::parse(CATALOG, "components.toml").unwrap();
-    let docker = row("docker", "off");
+    let docker = row("docker", Some(Toggle::Off));
     let shown = shown(&docker, catalog.entry("docker").unwrap());
     let value = serde_json::to_value(&shown).unwrap();
 

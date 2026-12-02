@@ -1,10 +1,10 @@
+use core::time::Duration;
 use std::ffi::OsString;
 use std::io;
 use std::os::unix::process::ExitStatusExt as _;
 use std::path::PathBuf;
 use std::process::ExitStatus;
 use std::sync::Arc;
-use std::time::Duration;
 
 use toolbox_plan::{InvalidName, NameKind, PackageName, Reason};
 use toolbox_state::aur::order::parse_order;

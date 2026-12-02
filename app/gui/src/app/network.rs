@@ -9,7 +9,7 @@ use toolbox_core::features::network::{
 use toolbox_plan::Plan;
 
 use super::App;
-use crate::command::NetworkCommand;
+use crate::command::{DriverAction, NetworkCommand};
 use crate::refused::Refused;
 
 impl App {
@@ -20,11 +20,10 @@ impl App {
                     self.run_for_network(plan, unit.unit().to_owned());
                 }
             }
-            NetworkCommand::LoadDriver { module, load } => {
-                let plan = if load {
-                    plan_load(&module)
-                } else {
-                    plan_unload(&module)
+            NetworkCommand::LoadDriver { module, action } => {
+                let plan = match action {
+                    DriverAction::Load => plan_load(&module),
+                    DriverAction::Unload => plan_unload(&module),
                 };
 
                 self.run_for_network(plan, module.to_string());

@@ -90,7 +90,7 @@ fn threads_that_ask_for_a_new_text_at_once_get_one_copy() {
         let id = format!("i18n-test-concurrent-{round}");
         let start = Arc::new(Barrier::new(THREADS));
 
-        let addresses: Vec<usize> = std::iter::repeat_n((), THREADS)
+        let addresses: Vec<usize> = core::iter::repeat_n((), THREADS)
             .map(|()| {
                 let (id, start) = (id.clone(), Arc::clone(&start));
                 thread::Builder::new()

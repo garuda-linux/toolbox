@@ -20,7 +20,7 @@ const APPLIED: &str = "Your changes were applied.";
 fn flood() -> Vec<Report> {
     let step = StepId::new(1);
     let line = format!("{}\r\n", "x".repeat(4 * KIB - 2));
-    let output = std::iter::repeat_n(Report::Step(Event::Output { step, data: line }), 256);
+    let output = core::iter::repeat_n(Report::Step(Event::Output { step, data: line }), 256);
 
     [
         Report::PlanStarted {

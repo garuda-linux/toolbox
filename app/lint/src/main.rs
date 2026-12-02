@@ -15,6 +15,7 @@ use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
+use anyhow::Context as _;
 use finding::Located;
 
 const DEFAULT_ROOTS: [&str; 2] = ["app", "crates"];
@@ -33,15 +34,18 @@ fn main() -> ExitCode {
         Ok(_) => ExitCode::FAILURE,
         Err(error) => {
             // A closed stderr leaves nowhere to report the error.
-            writeln!(std::io::stderr(), "toolbox-lint: {error}").ok();
+            writeln!(std::io::stderr(), "toolbox-lint: {error:#}").ok();
             ExitCode::from(2)
         }
     }
 }
 
-fn run(roots: &[PathBuf]) -> Result<usize, String> {
+fn run(roots: &[PathBuf]) -> anyhow::Result<usize> {
     let mut files = Vec::new();
-    let repo = std::env::current_dir().map_err(|err| format!("cannot read the folder: {err}"))?;
+    let repo = std::env::current_dir()
+        .and_then(|folder| folder.canonicalize())
+        .context("cannot read the folder")?;
+
     for root in roots {
         collect_files(root, &mut files, &repo)?;
     }
@@ -50,16 +54,17 @@ fn run(roots: &[PathBuf]) -> Result<usize, String> {
 
     let registry = rules::domain_registered::REGISTRY;
     let registry_text =
-        fs::read_to_string(registry).map_err(|err| format!("cannot read {registry}: {err}"))?;
+        fs::read_to_string(registry).with_context(|| format!("cannot read {registry}"))?;
 
-    let domains = rules::domain_registered::registered(&registry_text)?;
+    let domains =
+        rules::domain_registered::registered(&registry_text).map_err(anyhow::Error::msg)?;
 
     let mut out = std::io::stdout().lock();
     let mut count = 0;
 
     for path in &files {
-        let text = fs::read_to_string(path)
-            .map_err(|err| format!("cannot read {}: {err}", path.display()))?;
+        let text =
+            fs::read_to_string(path).with_context(|| format!("cannot read {}", path.display()))?;
 
         for finding in rules::lint_file_in(path, &text, &domains) {
             writeln!(
@@ -70,7 +75,7 @@ fn run(roots: &[PathBuf]) -> Result<usize, String> {
                     finding: &finding
                 }
             )
-            .map_err(|err| format!("cannot write the report: {err}"))?;
+            .context("cannot write the report")?;
             count += 1;
         }
     }
@@ -86,12 +91,16 @@ fn run(roots: &[PathBuf]) -> Result<usize, String> {
 
 /// The `result` link that `nix build` leaves in the repository root points
 /// at build output. A folder of that name anywhere else is source.
+/// `repo` is canonical already.
 fn is_build_result(child: &Path, repo: &Path) -> bool {
     child.file_name().is_some_and(|name| name == "result")
-        && child.parent().and_then(|parent| parent.canonicalize().ok()) == repo.canonicalize().ok()
+        && child
+            .parent()
+            .and_then(|parent| parent.canonicalize().ok())
+            .is_some_and(|parent| parent == repo)
 }
 
-fn collect_files(path: &Path, files: &mut Vec<PathBuf>, repo: &Path) -> Result<(), String> {
+fn collect_files(path: &Path, files: &mut Vec<PathBuf>, repo: &Path) -> anyhow::Result<()> {
     if path.is_file() {
         if source::is_linted(path) {
             files.push(path.to_owned());
@@ -100,11 +109,10 @@ fn collect_files(path: &Path, files: &mut Vec<PathBuf>, repo: &Path) -> Result<(
         return Ok(());
     }
 
-    let entries =
-        fs::read_dir(path).map_err(|err| format!("cannot read {}: {err}", path.display()))?;
+    let entries = fs::read_dir(path).with_context(|| format!("cannot read {}", path.display()))?;
 
     for entry in entries {
-        let entry = entry.map_err(|err| format!("cannot read {}: {err}", path.display()))?;
+        let entry = entry.with_context(|| format!("cannot read {}", path.display()))?;
         let child = entry.path();
         let skipped = child
             .file_name()

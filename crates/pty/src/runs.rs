@@ -5,7 +5,7 @@
 #[cfg(test)]
 mod tests;
 
-use std::str::Split;
+use core::str::Split;
 
 use crate::ansi::{ESCAPE, read_escape};
 use crate::style::{Color, Run, Style};
@@ -57,14 +57,12 @@ pub fn styled_lines(text: &str) -> Vec<Vec<Run>> {
     let mut line: Vec<Run> = Vec::new();
     let mut column = 0;
     let mut style = Style::default();
-    let mut chars = text.chars().peekable();
+    let mut chars = text.chars();
 
     while let Some(ch) = chars.next() {
         match ch {
             ESCAPE => {
-                let mut sequence = String::new();
-                read_escape(&mut chars, Some(&mut sequence));
-                if let Some(params) = sequence
+                if let Some(params) = read_escape(&mut chars)
                     .strip_prefix('[')
                     .and_then(|body| body.strip_suffix('m'))
                 {
@@ -72,7 +70,7 @@ pub fn styled_lines(text: &str) -> Vec<Vec<Run>> {
                 }
             }
             '\n' => {
-                lines.push(std::mem::take(&mut line));
+                lines.push(core::mem::take(&mut line));
                 column = 0;
             }
             '\t' => {

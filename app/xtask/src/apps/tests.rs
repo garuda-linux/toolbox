@@ -5,7 +5,7 @@ mod wiki;
 use toolbox_catalog::{Check, ToggleCatalog};
 use toolbox_plan::PackageName;
 
-use super::tasks::{Writing, finish, package_diff, parse_options, shipped_packages};
+use super::tasks::{WikiOptions, finish, package_diff, shipped_packages};
 use super::writer::{entry_id, quoted, render};
 use super::{App, CATEGORIES, Lists, https_url, wiki_text};
 
@@ -73,7 +73,7 @@ fn the_written_catalog_is_a_valid_toggle_catalog() {
     let catalog = ToggleCatalog::parse(&text, "internet.toml").unwrap();
     let section = &catalog.sections()[0];
 
-    assert_eq!(section.id(), "internet");
+    assert_eq!(section.id().as_str(), "internet");
     assert_eq!(section.title(), "Internet");
     assert_eq!(section.icon(), "applications-internet");
 
@@ -263,14 +263,6 @@ fn a_sync_writes_nothing_without_write() {
     assert!(std::fs::read_dir(folder.path()).unwrap().count() > 0);
 }
 
-#[test]
-fn write_is_an_option_of_its_own() {
-    let options = parse_options(&["--write".to_owned()]).unwrap();
-
-    assert_eq!(options.writing, Writing::Write);
-    assert_eq!(parse_options(&[]).unwrap().writing, Writing::DryRun);
-}
-
 fn pages(dir: &std::path::Path) {
     for category in CATEGORIES {
         std::fs::write(
@@ -281,8 +273,21 @@ fn pages(dir: &std::path::Path) {
     }
 }
 
-fn args(args: &[&str]) -> Vec<String> {
-    args.iter().map(|arg| (*arg).to_owned()).collect()
+fn options(words: &[&str]) -> WikiOptions {
+    parse_options(words).expect("the arguments parse")
+}
+
+/// The options `cargo xtask wiki-sync <words>` parses to, `None` for a
+/// usage error.
+fn parse_options(words: &[&str]) -> Option<WikiOptions> {
+    let typed = ["xtask", "wiki-sync"]
+        .into_iter()
+        .chain(words.iter().copied());
+
+    match <crate::Task as clap::Parser>::try_parse_from(typed) {
+        Ok(crate::Task::WikiSync(args)) => Some(args.into()),
+        Ok(_) | Err(_) => None,
+    }
 }
 
 #[test]
@@ -293,7 +298,7 @@ fn a_sync_over_saved_pages_reports_without_writing() {
     std::fs::create_dir_all(&local).unwrap();
     pages(&local);
 
-    let report = match super::tasks::wiki_sync(&args(&[
+    let report = match super::tasks::wiki_sync(options(&[
         "--local",
         local.to_str().unwrap(),
         "--unfiltered",
@@ -301,7 +306,7 @@ fn a_sync_over_saved_pages_reports_without_writing() {
         out.to_str().unwrap(),
     ])) {
         Ok(report) => report,
-        Err(crate::Failure::Usage) => panic!("saved pages fail the arguments"),
+        Err(crate::Failure::Error(error)) => panic!("saved pages fail: {error:#}"),
         Err(crate::Failure::Problems(lines)) => panic!("saved pages fail: {lines:?}"),
     };
 
@@ -317,20 +322,15 @@ fn a_sync_over_saved_pages_reports_without_writing() {
 fn missing_pages_fail_the_sync() {
     let dir = tempfile::tempdir().unwrap();
 
-    match super::tasks::wiki_sync(&args(&[
+    match super::tasks::wiki_sync(options(&[
         "--local",
         dir.path().to_str().unwrap(),
         "--unfiltered",
     ])) {
         Err(crate::Failure::Problems(_)) => {}
-        Err(crate::Failure::Usage) => panic!("missing pages fail the arguments"),
+        Err(crate::Failure::Error(error)) => panic!("missing pages stop the run: {error:#}"),
         Ok(report) => panic!("missing pages reported a sync:\n{report}"),
     }
-}
-
-#[test]
-fn a_sources_flag_needs_its_folder() {
-    assert!(parse_options(&args(&["--sources"])).is_none());
 }
 
 /// A broken catalog would count as empty and the diff would call every

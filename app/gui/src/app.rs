@@ -341,7 +341,7 @@ impl eframe::App for App {
             page: self.state.page,
             sidebar_expanded: &mut self.state.sidebar_expanded,
             console_open: self.state.console_open,
-            snap: std::mem::take(&mut self.snap),
+            snap: core::mem::take(&mut self.snap),
             console: &mut self.console,
             palette: &mut self.palette,
             changes: &changes,

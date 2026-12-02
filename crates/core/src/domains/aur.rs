@@ -50,7 +50,7 @@ pub struct BuildOrder {
 impl AurWish {
     /// Whether the build takes the split path: its own review and makepkg
     /// instead of paru's install.
-    pub const fn is_split(&self) -> bool {
+    pub(crate) const fn is_split(&self) -> bool {
         match self {
             Self::Paru => false,
             Self::Waiting | Self::Built(_) => true,

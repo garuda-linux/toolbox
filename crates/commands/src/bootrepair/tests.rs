@@ -3,7 +3,9 @@ use toolbox_cli::Exit;
 use toolbox_cli::args::{Confirm, RepairArgs};
 use toolbox_cli::confirm::Prompt;
 use toolbox_core::features::bootrepair::{Encryption, Firmware, RepairFacts, parse_lsblk};
-use toolbox_plan::{Plan, PlannedAction, RootAction, RootLayout, VolumeDevice};
+use toolbox_plan::{
+    PartitionDevice, Plan, PlannedAction, RepairRoot, RootAction, RootLayout, VolumeDevice,
+};
 
 use super::{pick_target, repair};
 use crate::change::Refused;
@@ -70,7 +72,11 @@ fn an_unknown_system_is_not_available() {
 #[test]
 fn a_locked_system_without_its_passphrase_is_refused() {
     let facts = locked_laptop();
-    let locked = facts.inventory.system("/dev/nvme0n1p1").unwrap();
+    let root = RepairRoot::Locked {
+        partition: PartitionDevice::new("/dev/nvme0n1p1").unwrap(),
+    };
+
+    let locked = facts.inventory.system(&root).unwrap();
 
     assert_eq!(locked.encryption, Encryption::Locked);
 

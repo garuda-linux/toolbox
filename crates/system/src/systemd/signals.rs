@@ -11,7 +11,7 @@ use toolbox_plan::UnitScope;
 use zbus::{Connection, MatchRule, MessageStream};
 
 use super::{MANAGER_INTERFACE, MANAGER_PATH, ManagerProxy, SYSTEMD_DESTINATION};
-use crate::bus::{CALL_TIMEOUT, CallError, bounded, classify, forget_shared, shared};
+use crate::bus::{CALL_TIMEOUT, CallError, bounded, forget_shared, shared};
 
 /// The manager's signals that change what the lists show.
 ///
@@ -96,9 +96,9 @@ async fn manager_signal(
         .interface(MANAGER_INTERFACE)
         .member(member)
         .build()
-        .map_err(|error| classify(&error))?;
+        .map_err(CallError::from)?;
 
     MessageStream::for_match_rule(rule, connection, None)
         .await
-        .map_err(|error| classify(&error))
+        .map_err(CallError::from)
 }

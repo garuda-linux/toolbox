@@ -6,7 +6,7 @@ use egui::{Context, Id};
 use toolbox_gui_kit::widgets::{self, Pending, Question};
 use toolbox_plan::KernelModule;
 
-use crate::command::NetworkCommand;
+use crate::command::{DriverAction, NetworkCommand};
 use crate::i18n;
 use crate::i18n::Arg;
 use crate::pages::PageContext;
@@ -53,7 +53,7 @@ pub fn question(ctx: &Context, context: &PageContext<'_>) {
     if asked.confirmed {
         context.commands.send(NetworkCommand::LoadDriver {
             module,
-            load: false,
+            action: DriverAction::Unload,
         });
     }
 

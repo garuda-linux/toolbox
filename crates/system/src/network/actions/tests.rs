@@ -1,7 +1,7 @@
+use core::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
-use std::sync::atomic::{AtomicUsize, Ordering};
 
-use toolbox_state::network::{DefaultRoute, Device, Radio, RadioAccess, RadioTarget};
+use toolbox_state::network::{DefaultRoute, Device, Radio, RadioAccess, RadioSwitch, RadioTarget};
 
 use super::{NetworkActions as _, SystemActions};
 use crate::{NetworkSource, ProbeError};
@@ -22,7 +22,7 @@ impl NetworkSource for Switches {
         RadioAccess::Missing
     }
 
-    fn set_radio(&self, _target: RadioTarget, _blocked: bool) -> Result<(), ProbeError> {
+    fn set_radio(&self, _target: RadioTarget, _switch: RadioSwitch) -> Result<(), ProbeError> {
         self.0.fetch_add(1, Ordering::SeqCst);
         Err(ProbeError::Unavailable)
     }
@@ -42,7 +42,7 @@ fn the_system_switches_through_rfkill() {
     let actions = SystemActions::new(Arc::<Switches>::clone(&switches));
 
     assert_eq!(
-        actions.set_radio(RadioTarget::Wifi, true),
+        actions.set_radio(RadioTarget::Wifi, RadioSwitch::Block),
         Err(ProbeError::Unavailable)
     );
     assert_eq!(switches.0.load(Ordering::SeqCst), 1);

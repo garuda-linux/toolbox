@@ -1,7 +1,7 @@
 //! The reads of one snapshot: `pacman.conf` is read once and one libalpm
 //! handle serves the local database and the sync databases alike.
 
-use std::cell::OnceCell;
+use core::cell::OnceCell;
 use std::path::Path;
 use std::sync::Arc;
 

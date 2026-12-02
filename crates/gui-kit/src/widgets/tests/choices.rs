@@ -1,7 +1,7 @@
 use egui::accesskit::{Role, Toggled};
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
 
-use super::super::{chips, counted_chips, named_chips, segmented, toggle_chips};
+use super::super::{Chip, chips, counted_chips, named_chips, segmented, toggle_chips};
 use crate::testing::harness;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -41,7 +41,19 @@ fn chips_report_the_value_clicked() {
 fn counted_chips_say_their_count() {
     let mut harness = harness(400.0, 120.0).build_ui_state(
         |ui, picked: &mut Option<Option<&'static str>>| {
-            let options = [(None, "All", None), (Some("audio"), "Audio", Some("2/8"))];
+            let options = [
+                Chip {
+                    id: None,
+                    title: "All",
+                    count: None,
+                },
+                Chip {
+                    id: Some("audio"),
+                    title: "Audio",
+                    count: Some("2/8"),
+                },
+            ];
+
             if let Some(value) = counted_chips(ui, "counted", &options, None).value {
                 *picked = Some(value);
             }

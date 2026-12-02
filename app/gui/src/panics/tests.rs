@@ -1,5 +1,5 @@
+use core::panic::Location;
 use std::os::unix::fs::PermissionsExt as _;
-use std::panic::Location;
 use std::path::Path;
 
 use super::{MAX_CRASH_BYTES, headline, record};

@@ -4,12 +4,12 @@
 //! They start from [`crate::palette::letter_hues`] and move with the scheme's
 //! own colours, so a muted scheme gives softer tiles.
 
-use std::array;
+use core::array;
 
 use egui::{Color32, Theme};
 
 use super::readability::Ends;
-use super::{Tile, contrast, mix};
+use super::{contrast, mix};
 use crate::oklch::{from_oklch, hue_chroma, lightness, with_lightness};
 use crate::palette::{Palette, letter_hues};
 
@@ -38,6 +38,13 @@ const LIGHTNESS_REACH: f32 = 0.03;
 const CHROMA_SCALE: (f32, f32) = (0.5, 1.5);
 /// How far a tile stands from the card at least (WCAG 1.4.11).
 const TILE_APART: f32 = 1.5;
+
+/// A tile's fill and the glyph's colour on it, at 3:1 (WCAG 1.4.11).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Tile {
+    pub fill: Color32,
+    pub ink: Color32,
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct LetterTiles {

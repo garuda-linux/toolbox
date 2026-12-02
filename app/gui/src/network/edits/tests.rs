@@ -2,7 +2,7 @@ use toolbox_core::features::network::Refusal;
 use toolbox_core::{ChangeSet, Snapshot};
 use toolbox_plan::{KernelModule, UnitScope};
 
-use crate::command::{AppCommand, NetworkCommand, ServiceCommand};
+use crate::command::{AppCommand, DriverAction, NetworkCommand, ServiceCommand};
 use crate::network::{Address, Network};
 use crate::page::PageId;
 use crate::page_service::PageService as _;
@@ -95,7 +95,7 @@ fn a_driver_load_is_left_to_app() {
     let handled = network.handle(
         &AppCommand::Network(NetworkCommand::LoadDriver {
             module: KernelModule::new("r8169").unwrap(),
-            load: true,
+            action: DriverAction::Load,
         }),
         &ChangeSet::default(),
         &Snapshot::default(),

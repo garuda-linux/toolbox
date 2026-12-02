@@ -6,15 +6,16 @@ use std::collections::BTreeSet;
 use toolbox_plan::{ConfigFilePath, FetchRefusal};
 
 use super::super::{Action, Found, Link, Listing, Row, Target, rows, target};
-use super::catalog;
+use super::{catalog, key, key_of};
+use crate::test_support::entry_id;
 
 fn row(found: Found, id: &str) -> Row {
     let mut listing = Listing::default();
 
-    listing.insert(id, found);
+    listing.insert(entry_id(id), found);
     rows(&catalog(), &listing, &BTreeSet::new(), "")
         .into_iter()
-        .find(|row| row.key == id)
+        .find(|row| key_of(row) == id)
         .unwrap()
 }
 
@@ -31,7 +32,7 @@ fn a_link_to_an_editable_file_is_edited_and_names_its_target() {
 
     assert_eq!(
         (linked.action, linked.admin, linked.link, linked.refusal),
-        (Some(Action::Edit), true, true, "")
+        (Some(Action::Edit), true, true, None)
     );
     assert_eq!(linked.path, "/etc/default/grub");
     assert_eq!(
@@ -45,10 +46,10 @@ fn a_link_to_an_editable_file_is_edited_and_names_its_target() {
 
 #[test]
 fn a_refused_link_offers_nothing_and_carries_the_reason() {
-    for (reason, code) in [
-        (FetchRefusal::Outside, "outside"),
-        (FetchRefusal::Dangling, "dangling"),
-        (FetchRefusal::NotRegular, "not-regular"),
+    for reason in [
+        FetchRefusal::Outside,
+        FetchRefusal::Dangling,
+        FetchRefusal::NotRegular,
     ] {
         let linked = row(
             Found::File {
@@ -59,7 +60,7 @@ fn a_refused_link_offers_nothing_and_carries_the_reason() {
 
         assert_eq!(
             (linked.action, linked.admin, linked.link, linked.refusal),
-            (None, true, true, code)
+            (None, true, true, Some(reason))
         );
         assert_eq!(
             linked
@@ -77,7 +78,7 @@ fn a_plain_file_has_no_target() {
 
     assert_eq!(
         (plain.action, plain.link, plain.target, plain.refusal),
-        (Some(Action::Edit), false, None, "")
+        (Some(Action::Edit), false, None, None)
     );
 }
 
@@ -88,14 +89,14 @@ fn the_key_of_a_link_is_the_path_of_the_catalog() {
     let mut listing = Listing::default();
 
     listing.insert(
-        "os-release",
+        entry_id("os-release"),
         Found::File {
             link: Some(Link::refused("/usr/lib/os-release", FetchRefusal::Outside)),
         },
     );
 
     assert_eq!(
-        target(&catalog(), &listing, "os-release"),
+        target(&catalog(), &listing, &key("os-release")),
         Some(Target::Root(
             ConfigFilePath::new("/etc/os-release").unwrap()
         ))

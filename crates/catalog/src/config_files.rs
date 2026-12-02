@@ -15,11 +15,12 @@ use std::path::Path;
 
 use serde::Deserialize;
 use toolbox_plan::{
-    ConfigEntryLocation, ConfigFilePath, HomePath, WRITABLE_CONFIG_FILES, WRITABLE_CONFIG_FOLDERS,
+    ConfigEntryLocation, ConfigFilePath, EntryId, HomePath, WRITABLE_CONFIG_FILES,
+    WRITABLE_CONFIG_FOLDERS,
 };
 
 use crate::source::RawCatalog;
-use crate::{CatalogError, EntryProblem, Problem, is_web_url, source};
+use crate::{CatalogError, EntryProblem, Problem, SectionId, is_web_url, source};
 
 pub const CONFIG_FILES: &str = "config-files.toml";
 
@@ -33,7 +34,7 @@ pub struct ConfigFileCatalog {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ConfigSection {
-    id: String,
+    id: SectionId,
     title: String,
     icon: String,
     entries: Vec<ConfigEntry>,
@@ -41,7 +42,7 @@ pub struct ConfigSection {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ConfigEntry {
-    id: String,
+    id: EntryId,
     name: String,
     description: Option<String>,
     location: ConfigEntryLocation,
@@ -117,8 +118,11 @@ impl ConfigFileCatalog {
                 entries.push(ConfigEntry::new(entry).map_err(|problem| invalid(&id, problem))?);
             }
 
+            let id = SectionId::new(section.id.clone())
+                .map_err(|_invalid| invalid(&section.id, Problem::BadId))?;
+
             sections.push(ConfigSection {
-                id: section.id,
+                id,
                 title: section.title,
                 icon: section.icon,
                 entries,
@@ -152,7 +156,7 @@ impl ConfigFileCatalog {
     }
 
     pub fn entry(&self, id: &str) -> Option<&ConfigEntry> {
-        self.entries().find(|entry| entry.id == id)
+        self.entries().find(|entry| entry.id.as_str() == id)
     }
 
     fn entries(&self) -> impl Iterator<Item = &ConfigEntry> {
@@ -162,7 +166,7 @@ impl ConfigFileCatalog {
 
 impl ConfigSection {
     /// The stable id, lowercase words joined by dashes.
-    pub fn id(&self) -> &str {
+    pub const fn id(&self) -> &SectionId {
         &self.id
     }
 
@@ -218,7 +222,7 @@ impl ConfigEntry {
         }
 
         Ok(Self {
-            id: raw.id,
+            id: EntryId::new(raw.id).map_err(|_invalid| Problem::BadId)?,
             name: raw.name,
             description: raw.description,
             location,
@@ -229,7 +233,7 @@ impl ConfigEntry {
     }
 
     /// The stable id, lowercase words joined by dashes.
-    pub fn id(&self) -> &str {
+    pub const fn id(&self) -> &EntryId {
         &self.id
     }
 

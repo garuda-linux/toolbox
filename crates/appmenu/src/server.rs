@@ -79,7 +79,6 @@ impl<A: Clone + Send + Sync + 'static> Exported<A> {
             let news = if new.same_shape(&served.layout) {
                 let updated = new
                     .changed(&served.layout)
-                    .into_iter()
                     .map(|(id, props)| Ok((id, wire::properties(props, &[])?)))
                     .collect::<zbus::Result<Vec<_>>>()?;
 
@@ -185,7 +184,7 @@ impl<A: Clone + Send + Sync + 'static> DbusMenu<A> {
     )]
     fn get_property(&self, id: i32, name: String) -> fdo::Result<OwnedVariant> {
         let props = &known(&self.layout, id)?.props;
-        wire::properties(props, std::slice::from_ref(&name))?
+        wire::properties(props, core::slice::from_ref(&name))?
             .remove(&name)
             .ok_or_else(|| fdo::Error::InvalidArgs(format!("item {id} has no property {name}")))
     }

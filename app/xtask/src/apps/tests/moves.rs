@@ -1,7 +1,7 @@
 //! On the shipped Documents catalog.
 
 use super::super::moves::{firsts, gate, moves};
-use super::super::tasks::shipped;
+use super::super::tasks::{Writing, shipped};
 use super::super::{CATEGORIES, Lists, TARGET_DIR};
 use super::app;
 use crate::root;
@@ -43,14 +43,14 @@ fn a_write_with_moves_needs_their_acceptance() {
     let found = ["first package moved: documents: \"AbiWord\"".to_owned()];
 
     assert_eq!(
-        gate(&found, false, false),
+        gate(&found, Writing::DryRun),
         Ok(()),
         "a dry run only lists them"
     );
-    assert_eq!(gate(&found, true, true), Ok(()));
-    assert_eq!(gate(&[], true, false), Ok(()));
+    assert_eq!(gate(&found, Writing::WriteAcceptingMoves), Ok(()));
+    assert_eq!(gate(&[], Writing::Write), Ok(()));
 
-    let refused = gate(&found, true, false).unwrap_err();
+    let refused = gate(&found, Writing::Write).unwrap_err();
 
     assert_eq!(refused.len(), 2);
     assert!(refused[1].contains("--accept-moves"));

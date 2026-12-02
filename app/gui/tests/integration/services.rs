@@ -1,5 +1,5 @@
+use core::time::Duration;
 use std::sync::Arc;
-use std::time::Duration;
 
 use egui::accesskit::Role;
 use egui::{Key, Modifiers, Theme};

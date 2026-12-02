@@ -1,19 +1,25 @@
 use egui::accesskit::Role;
 use egui_kittest::kittest::Queryable as _;
+use toolbox_core::features::{GuardHold, ReadPart, ReadState};
 
 use super::unread;
 use crate::command::{Command, CommandReceiver, PackagesCommand, UsersCommand, channel};
-use crate::shell::Hold;
+use crate::shell::{Hold, HoldReason};
+
+const UNREAD_LOCKS: HoldReason =
+    HoldReason::Guard(GuardHold::Part(ReadPart::Locks, ReadState::Failed));
+const WAIT_LOCKS: HoldReason =
+    HoldReason::Guard(GuardHold::Part(ReadPart::Locks, ReadState::Waiting));
 
 /// A hold whose sentence is not needed by the reasons that look it up.
-fn hold(id: &'static str) -> Hold {
+fn hold(reason: HoldReason) -> Hold {
     Hold {
-        id,
+        reason,
         text: String::new(),
     }
 }
 
-fn shown(reason: &'static str) -> egui_kittest::Harness<'static, CommandReceiver> {
+fn shown(reason: HoldReason) -> egui_kittest::Harness<'static, CommandReceiver> {
     let (sender, receiver) = channel();
     let mut harness = toolbox_gui_kit::testing::harness(500.0, 200.0).build_ui_state(
         move |ui, _: &mut CommandReceiver| unread(ui, &hold(reason), &sender),
@@ -34,7 +40,7 @@ fn read_again(harness: &mut egui_kittest::Harness<'static, CommandReceiver>) -> 
 
 #[test]
 fn locks_that_could_not_be_read_are_read_again_on_the_button() {
-    let mut harness = shown("changes-unread-locks");
+    let mut harness = shown(UNREAD_LOCKS);
 
     assert!(
         harness
@@ -50,7 +56,10 @@ fn locks_that_could_not_be_read_are_read_again_on_the_button() {
 
 #[test]
 fn an_aur_list_that_could_not_be_read_is_read_again_on_the_button() {
-    let mut harness = shown("changes-unread-aur");
+    let mut harness = shown(HoldReason::Guard(GuardHold::Part(
+        ReadPart::Aur,
+        ReadState::Failed,
+    )));
 
     assert_eq!(
         read_again(&mut harness),
@@ -64,7 +73,7 @@ fn an_aur_list_that_could_not_be_read_is_read_again_on_the_button() {
 fn a_build_without_its_order_names_it_and_read_again_reads_the_orders() {
     let (sender, receiver) = channel();
     let named = Hold {
-        id: "changes-wait-orders",
+        reason: HoldReason::Orders,
         text: "Apply waits for a build order. no-such-package has no build order: the AUR does not have it.".to_owned(),
     };
 
@@ -89,7 +98,7 @@ fn a_build_without_its_order_names_it_and_read_again_reads_the_orders() {
 /// A reason that still waits on its own offers nothing to press.
 #[test]
 fn a_reason_that_waits_shows_no_button() {
-    let harness = shown("changes-wait-locks");
+    let harness = shown(WAIT_LOCKS);
 
     assert!(
         harness
@@ -103,7 +112,7 @@ fn a_reason_that_waits_shows_no_button() {
 #[test]
 fn the_banner_stays_while_the_part_is_read_again() {
     let (sender, receiver) = channel();
-    let reason = std::rc::Rc::new(std::cell::Cell::new("changes-unread-locks"));
+    let reason = std::rc::Rc::new(core::cell::Cell::new(UNREAD_LOCKS));
     let shown_reason = std::rc::Rc::clone(&reason);
     let mut harness = toolbox_gui_kit::testing::harness(500.0, 200.0).build_ui_state(
         move |ui, _: &mut CommandReceiver| unread(ui, &hold(shown_reason.get()), &sender),
@@ -117,7 +126,7 @@ fn the_banner_stays_while_the_part_is_read_again() {
 
     read_again(&mut harness);
 
-    reason.set("changes-wait-locks");
+    reason.set(WAIT_LOCKS);
     harness.run();
 
     let during = harness

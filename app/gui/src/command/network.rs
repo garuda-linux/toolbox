@@ -5,6 +5,12 @@ use toolbox_plan::{HopLimit, HostName, KernelModule, PingCount, PingTimeout, Tog
 
 use super::{AppCommand, Command};
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DriverAction {
+    Load,
+    Unload,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum NetworkCommand {
     /// Reads the system, the page's lists and the internet again.
@@ -20,10 +26,10 @@ pub enum NetworkCommand {
     ForgetAddress,
     /// Starts one of the page's services in the Console.
     StartService(NetworkUnit),
-    /// Loads (`load`) or unloads a driver in the Console.
+    /// Loads or unloads a driver in the Console.
     LoadDriver {
         module: KernelModule,
-        load: bool,
+        action: DriverAction,
     },
     /// Queues the driver for the app's blacklist file (`on`), or off it.
     Blacklist {

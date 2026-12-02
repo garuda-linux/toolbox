@@ -3,6 +3,8 @@
 #[cfg(test)]
 mod tests;
 
+use std::sync::Arc;
+
 use tokio::runtime::Runtime;
 use toolbox_cli::Exit;
 use toolbox_cli::args::{ServicesList, UnitShow};
@@ -51,7 +53,7 @@ fn read(scope: UnitScope, json: bool, runtime: &Runtime, out: &Out<'_>) -> Optio
     });
 
     match listed {
-        Ok(units) => Some(lists::services(&units)),
+        Ok(units) => Some(lists::services(Arc::unwrap_or_clone(units))),
         Err(error) => {
             tracing::warn!("the units could not be listed: {error}");
             None

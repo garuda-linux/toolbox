@@ -15,7 +15,7 @@ fn matches_ignore_case() {
 fn an_empty_query_matches_nothing() {
     assert_eq!(
         matches("PipeWire", "  "),
-        Vec::<std::ops::Range<usize>>::new()
+        Vec::<core::ops::Range<usize>>::new()
     );
 }
 

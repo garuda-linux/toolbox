@@ -18,7 +18,7 @@ use toolbox_core::features::users::run::{PageRun, RunKind};
 use toolbox_core::{ChangeSet, Snapshot};
 use toolbox_gui_kit::icons;
 use toolbox_gui_kit::widgets::ButtonKind;
-use toolbox_plan::{GroupName, HomeDirectory, ShellPath, UserName};
+use toolbox_plan::{GroupName, HomeDirectory, ShellPath, Toggle, UserName};
 use toolbox_services::locks::Locks;
 
 use super::UsersPage;
@@ -85,7 +85,7 @@ pub fn system() -> Snapshot {
 }
 
 fn unlocked() -> Users {
-    let flags = BTreeMap::from([(name("ada"), false), (name("grace"), false)]);
+    let flags = BTreeMap::from([(name("ada"), Toggle::Off), (name("grace"), Toggle::Off)]);
     Users::showing(Locks::Known(flags), PageRun::None)
 }
 

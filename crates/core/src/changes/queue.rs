@@ -1,7 +1,7 @@
 //! One domain's queue, behind a trait so the change set holds every
 //! domain in one map.
 
-use std::any::Any;
+use core::any::Any;
 use std::collections::BTreeMap;
 
 use toolbox_plan::PlannedAction;

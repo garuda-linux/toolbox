@@ -4,8 +4,8 @@
 //! other homes live below `/srv/toolbox-test-homes`, and both are removed
 //! again.
 
+use core::error::Error;
 use std::collections::BTreeSet;
-use std::error::Error;
 use std::fs;
 use std::os::unix::fs::MetadataExt as _;
 use std::path::Path;

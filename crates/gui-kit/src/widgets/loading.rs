@@ -2,8 +2,8 @@
 //! shape to take (Rerun's loading indicator). Screen readers hear a
 //! progress indicator named by what is waited for.
 
-use std::f32::consts::TAU;
-use std::time::Duration;
+use core::f32::consts::TAU;
+use core::time::Duration;
 
 use egui::{Rect, Response, Role, Sense, TextStyle, Ui, WidgetInfo, pos2, vec2};
 

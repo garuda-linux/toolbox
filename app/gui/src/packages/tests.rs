@@ -3,9 +3,9 @@ mod orders;
 #[cfg(test)]
 mod upgrade;
 
+use core::sync::atomic::{AtomicUsize, Ordering};
+use core::time::Duration;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicUsize, Ordering};
-use std::time::Duration;
 
 use tokio::runtime::Runtime;
 use toolbox_aur::{AurError, AurSource, DownloadError, RequestError};
@@ -277,8 +277,8 @@ fn an_aur_copy_that_waits_for_its_day_is_unavailable_and_a_failed_download_faile
         settle(&mut packages, |shown| !matches!(shown.aur(), Read::Loading));
 
         assert_eq!(
-            std::mem::discriminant(packages.aur()),
-            std::mem::discriminant(&wanted)
+            core::mem::discriminant(packages.aur()),
+            core::mem::discriminant(&wanted)
         );
     }
 }

@@ -6,13 +6,14 @@ mod facts;
 mod tests;
 mod watch;
 
-use std::fmt::Write as _;
+use core::fmt::Write as _;
 
 use jiff::Timestamp;
-use serde::{Serialize, Serializer};
+use serde::Serialize;
 use toolbox_cli::Exit;
 use toolbox_cli::output::Paint;
 use toolbox_core::features::status::days_since;
+use toolbox_plan::PackageName;
 use toolbox_services::home::Overview;
 use toolbox_system::{Facts, HealthLevel, PendingUpdate, ProbeError, Status};
 use toolbox_text::OutsideText;
@@ -34,14 +35,13 @@ pub enum Part<T> {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct Package {
     #[serde(rename = "id")]
-    pub name: String,
+    pub name: PackageName,
     pub from: OutsideText,
     pub to: OutsideText,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct Issue {
-    #[serde(serialize_with = "serialize_level")]
     pub level: HealthLevel,
     pub message: OutsideText,
     pub fix_available: bool,
@@ -274,7 +274,7 @@ fn findings(view: &StatusView, paint: Paint) -> String {
     }
 
     issues.iter().fold(String::from("\n"), |mut text, issue| {
-        let line = format!("{}: {}", level(issue.level), issue.message);
+        let line = format!("{}: {}", <&str>::from(issue.level), issue.message);
 
         writeln!(text, "{}", paint.item(&line)).ok();
         text
@@ -330,17 +330,21 @@ fn packages(updates: &[PendingUpdate]) -> Vec<Package> {
     updates
         .iter()
         .map(|update| Package {
-            name: update.name.as_str().to_owned(),
+            name: update.name.clone(),
             from: update.from.clone(),
             to: update.to.clone(),
         })
         .collect()
 }
 
-fn joined_or_none(items: &[String]) -> String {
+fn joined_or_none<T>(items: &[T]) -> String
+where
+    T: AsRef<str>,
+{
     if items.is_empty() {
         "none".to_owned()
     } else {
+        let items: Vec<&str> = items.iter().map(AsRef::as_ref).collect();
         items.join(", ")
     }
 }
@@ -351,24 +355,4 @@ fn count(packages: usize) -> String {
         1 => "1 package".to_owned(),
         _ => format!("{packages} packages"),
     }
-}
-
-const fn level(level: HealthLevel) -> &'static str {
-    match level {
-        HealthLevel::Critical => "critical",
-        HealthLevel::High => "high",
-        HealthLevel::Low => "low",
-        HealthLevel::Info => "info",
-    }
-}
-
-#[expect(
-    clippy::trivially_copy_pass_by_ref,
-    reason = "serde's serialize_with hands the field by reference"
-)]
-fn serialize_level<S>(level: &HealthLevel, serializer: S) -> Result<S::Ok, S::Error>
-where
-    S: Serializer,
-{
-    serializer.serialize_str(self::level(*level))
 }

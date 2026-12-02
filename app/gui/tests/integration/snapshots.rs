@@ -21,7 +21,7 @@ fn app(theme: Theme, setup: Setup) -> Harness<'static, App> {
 
 fn step_while_threads_work(harness: &mut Harness<'static, App>, frames: u8) {
     for _ in 0..frames {
-        std::thread::sleep(std::time::Duration::from_millis(20));
+        std::thread::sleep(core::time::Duration::from_millis(20));
         harness.step();
     }
 }

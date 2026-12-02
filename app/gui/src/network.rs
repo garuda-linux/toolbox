@@ -14,13 +14,13 @@ pub mod samples;
 #[cfg(test)]
 mod tests;
 
-use std::net::IpAddr;
+use core::net::IpAddr;
 
 use jobs::Jobs;
 pub use jobs::{DryRunActions, DryRunAddress, NetworkSetup};
 use toolbox_core::features::ReadState;
 use toolbox_core::features::network::{
-    Connectivity, DefaultRoute, Device, InterfaceCard, Radio, RadioAccess, RadioTarget,
+    Connectivity, DefaultRoute, Device, InterfaceCard, Radio, RadioAccess, RadioSwitch, RadioTarget,
 };
 use toolbox_services::address::AddressProblem;
 use toolbox_system::{ConnectivityCheck, ProbeError};
@@ -173,9 +173,9 @@ impl Network {
         self.read_all(ConnectivityCheck::Again);
     }
 
-    pub fn set_radio(&self, target: RadioTarget, blocked: bool) {
+    pub fn set_radio(&self, target: RadioTarget, switch: RadioSwitch) {
         if let Some(jobs) = &self.jobs {
-            jobs.set_radio(target, blocked);
+            jobs.set_radio(target, switch);
         }
     }
 

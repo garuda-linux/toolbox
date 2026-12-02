@@ -5,6 +5,7 @@
 #[cfg(test)]
 mod tests;
 
+use std::borrow::Cow;
 use std::path::PathBuf;
 
 use clap::ValueEnum as _;
@@ -37,15 +38,23 @@ pub enum SettingError {
     Language(#[from] InvalidLanguage),
     #[error("`{0}` is no number of minutes, {MIN_MINUTES} to {MAX_MINUTES}, or never")]
     Minutes(String),
-    /// The words of `on_off` and `log_level`, which stay `String` errors
-    /// as clap value parsers have them.
-    #[error("{0}")]
-    Word(String),
+    #[error(transparent)]
+    OnOff(#[from] OnOffError),
+    #[error(transparent)]
+    LogLevel(#[from] LogLevelError),
     #[error("`{value}` is none of {offered}")]
     Scheme { value: String, offered: String },
     #[error("start at login is no setting of the file")]
     NotInFile,
 }
+
+#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
+#[error("`{0}` is neither on nor off")]
+pub struct OnOffError(String);
+
+#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
+#[error("`{0}` is not error, warn, info, debug or trace")]
+pub struct LogLevelError(String);
 
 pub fn command(command: SettingsCommand, out: &mut Out<'_>) -> Exit {
     let paths = Paths::from_process();
@@ -71,7 +80,7 @@ pub fn command(command: SettingsCommand, out: &mut Out<'_>) -> Exit {
             let switched = match on_off(&args.value) {
                 Ok(true) => autostart.enable(),
                 Ok(false) => autostart.disable(),
-                Err(message) => return usage(&message, out),
+                Err(error) => return usage(&error.to_string(), out),
             };
 
             switched.map_or_else(
@@ -108,7 +117,7 @@ pub fn set(
     value: &str,
     schemes: &ColourSchemeCatalog,
 ) -> Result<Settings, SettingError> {
-    let switch = |word: &str| on_off(word).map_err(SettingError::Word);
+    let switch = |word: &str| on_off(word).map_err(SettingError::from);
     match key {
         SettingKey::Language if value == "system" => settings.general.language = None,
         SettingKey::Language => settings.general.language = Some(Language::new(value)?),
@@ -127,7 +136,7 @@ pub fn set(
         SettingKey::Aur => settings.packages.show_aur = switch(value)?,
         SettingKey::BlurDesktop => settings.window.blur_desktop = switch(value)?,
         SettingKey::LogLevel => {
-            settings.general.log_level = log_level(value).map_err(SettingError::Word)?;
+            settings.general.log_level = log_level(value)?;
         }
         SettingKey::DarkScheme => {
             settings.colours.dark_scheme = scheme(value, SchemeMode::Dark, schemes)?;
@@ -194,9 +203,17 @@ pub fn setting_listing<'a>(rows: &[&'a SettingRow]) -> Listing<'a> {
         head: &[],
         rows: rows
             .iter()
-            .map(|row| Row::plain(vec![row.key.clone(), row.value.clone(), about(&row.key)]))
+            .map(|row| {
+                Row::plain([
+                    Cow::from(row.key.as_str()),
+                    Cow::from(row.value.as_str()),
+                    Cow::from(about(&row.key)),
+                ])
+            })
             .collect(),
-        hint: Some("garuda-toolbox settings set <setting> <value>".to_owned()),
+        hint: Some(Cow::Borrowed(
+            "garuda-toolbox settings set <setting> <value>",
+        )),
     }
 }
 
@@ -214,20 +231,20 @@ fn key_name(key: SettingKey) -> String {
         .map_or_else(String::new, |value| value.get_name().to_owned())
 }
 
-pub fn on_off(value: &str) -> Result<bool, String> {
+pub fn on_off(value: &str) -> Result<bool, OnOffError> {
     OnOff::from_str(value, false)
         .map(OnOff::on)
-        .map_err(|_unknown| format!("`{value}` is neither on nor off"))
+        .map_err(|_unknown| OnOffError(value.to_owned()))
 }
 
 pub fn on_off_text(on: bool) -> &'static str {
     OnOff::from(on).into()
 }
 
-fn log_level(value: &str) -> Result<LogLevel, String> {
+fn log_level(value: &str) -> Result<LogLevel, LogLevelError> {
     value
         .parse()
-        .map_err(|_unknown| format!("`{value}` is not error, warn, info, debug or trace"))
+        .map_err(|_unknown| LogLevelError(value.to_owned()))
 }
 
 fn schemes() -> ColourSchemeCatalog {
@@ -253,7 +270,7 @@ fn scheme(
         .filter(|id| schemes.find(id, mode).is_some());
 
     found.map(Some).ok_or_else(|| {
-        let offered: Vec<&str> = std::iter::once("system")
+        let offered: Vec<&str> = core::iter::once("system")
             .chain(schemes.of(mode).map(|scheme| scheme.id().as_str()))
             .collect();
 

@@ -1,11 +1,11 @@
-use std::fs;
 use std::os::unix::fs::{PermissionsExt as _, symlink};
 use std::path::Path;
+use std::{fs, io};
 
 use toolbox_fs::testing::as_person;
 use toolbox_plan::procedure::Builtin;
 use toolbox_plan::protocol::{Event, Outcome};
-use toolbox_plan::{ConfigWord, HomePath, StepId, Toggle, UserConfigEdit};
+use toolbox_plan::{ConfigWord, HomePath, MAX_CONFIG_BYTES, StepId, Toggle, UserConfigEdit};
 
 use super::edit_user_config;
 use crate::builtin::{FileChange, execute};
@@ -150,6 +150,23 @@ fn discord_keeps_its_other_settings() {
         json(&read(home.path(), ".config/discord/settings.json")),
         json(DISCORD)
     );
+}
+
+/// Edit: the captured settings padded with spaces past the cap, still
+/// valid JSON.
+#[test]
+fn a_file_past_the_cap_is_left_alone_and_fails() {
+    let home = tempfile::tempdir().unwrap();
+    let settings = home.path().join(".config/discord/settings.json");
+    let padded = format!("{DISCORD}{}", " ".repeat(MAX_CONFIG_BYTES));
+
+    fs::create_dir_all(settings.parent().unwrap()).unwrap();
+    fs::write(&settings, &padded).unwrap();
+
+    let error = edit_user_config(home.path(), &discord(), Toggle::On).unwrap_err();
+
+    assert_eq!(error.kind(), io::ErrorKind::FileTooLarge, "{error}");
+    assert_eq!(read(home.path(), ".config/discord/settings.json"), padded);
 }
 
 /// Edit: the file cut after its first key, as a crash in the middle of a

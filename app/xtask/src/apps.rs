@@ -10,11 +10,12 @@ mod tests;
 pub mod wiki;
 mod writer;
 
+use core::fmt::Write as _;
 use std::collections::BTreeSet;
-use std::fmt::Write as _;
 use std::fs;
 use std::path::Path;
 
+use anyhow::Context as _;
 pub use clean::{https_url, wiki_text};
 use toolbox_plan::{PackageName, protection};
 
@@ -153,9 +154,8 @@ impl Lists {
     /// # Errors
     ///
     /// The first file that cannot be written.
-    pub fn write(&self, dir: &Path) -> Result<String, String> {
-        fs::create_dir_all(dir)
-            .map_err(|error| format!("cannot create {}: {error}", dir.display()))?;
+    pub fn write(&self, dir: &Path) -> anyhow::Result<String> {
+        fs::create_dir_all(dir).with_context(|| format!("cannot create {}", dir.display()))?;
 
         let mut summary = String::new();
 
@@ -163,7 +163,7 @@ impl Lists {
             let path = dir.join(category.file_name());
 
             fs::write(&path, writer::render(*category, apps))
-                .map_err(|error| format!("cannot write {}: {error}", path.display()))?;
+                .with_context(|| format!("cannot write {}", path.display()))?;
 
             // Writing to a String cannot fail.
             writeln!(summary, "{}: {} apps", category.id, apps.len()).ok();

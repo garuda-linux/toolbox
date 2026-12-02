@@ -5,7 +5,7 @@
 #[cfg(test)]
 mod tests;
 
-use std::cell::RefCell;
+use core::cell::RefCell;
 use std::collections::HashMap;
 use std::fmt;
 
@@ -119,13 +119,24 @@ impl<T: Send + 'static> Lane<T> {
     /// The answers that arrived, without those a newer read of their kind
     /// has made stale.
     pub fn landed(&self) -> Vec<T> {
-        let newest = self.newest.borrow();
+        self.fresh(|answers| answers.collect())
+    }
 
-        self.receiver
+    /// The newest of [`Lane::landed`], for a lane of one kind. The older
+    /// answers are taken and dropped.
+    pub fn last_landed(&self) -> Option<T> {
+        self.fresh(|answers| answers.last())
+    }
+
+    fn fresh<R>(&self, take: impl FnOnce(&mut dyn Iterator<Item = T>) -> R) -> R {
+        let newest = self.newest.borrow();
+        let mut answers = self
+            .receiver
             .try_iter()
             .filter(|(ticket, _)| newest.get(ticket.kind) == Some(&ticket.number))
-            .map(|(_, answer)| answer)
-            .collect()
+            .map(|(_, answer)| answer);
+
+        take(&mut answers)
     }
 
     fn ticket(&self, kind: &'static str) -> Ticket {
@@ -152,7 +163,7 @@ impl OneRead {
     /// The read landed. Returns whether another one was asked meanwhile.
     pub fn landed(&mut self) -> bool {
         self.running = false;
-        std::mem::take(&mut self.again)
+        core::mem::take(&mut self.again)
     }
 }
 
@@ -186,7 +197,7 @@ impl<T: Send + 'static> Asked<T> {
     /// The answer that landed since the last frame, if any. A read asked
     /// meanwhile starts then.
     pub fn take(&mut self) -> Option<T> {
-        let answer = self.lane.landed().pop()?;
+        let answer = self.lane.last_landed()?;
         if self.reads.landed() {
             self.read();
         }

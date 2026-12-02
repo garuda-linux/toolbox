@@ -8,8 +8,8 @@ use egui::{Label, Rect, Sense, Ui, pos2, vec2};
 use toolbox_gui_kit::UiExt as _;
 use toolbox_gui_kit::fonts::{SMALL, Weight};
 use toolbox_gui_kit::widgets::{
-    RowState, Tone, line, rich, row_height, row_menu, split_row_in, status_dot, status_word, tag,
-    text_block_height,
+    RowState, Tone, Wrap, line, rich, row_height, row_menu, split_row_in, status_dot, status_word,
+    tag, text_block_height,
 };
 
 use super::unit_row::{UnitRow, UnitRows};
@@ -18,6 +18,7 @@ use crate::i18n;
 use crate::i18n::Arg;
 use crate::pages::PageContext;
 use crate::pages::rows::{MENU_AND_SWITCH, SWITCH_WIDTH, actions, row_switch};
+use crate::pages::setting_row::Switch;
 
 /// Every row's height in the fonts in use: the name and one line of
 /// description.
@@ -63,7 +64,7 @@ pub fn show(ui: &mut Ui, context: &PageContext<'_>, row: &UnitRow, state: &RowSt
         state.row,
         MENU_AND_SWITCH,
         |ui| {
-            toolbox_gui_kit::widgets::title_line(ui, false, |ui| {
+            toolbox_gui_kit::widgets::title_line(ui, Wrap::OneLine, |ui| {
                 ui.add(Label::new(Arc::clone(&row.title)).truncate());
                 if live {
                     status_word(ui, &row.state.0, row.state.1);
@@ -106,7 +107,12 @@ pub fn show(ui: &mut Ui, context: &PageContext<'_>, row: &UnitRow, state: &RowSt
                 &[("unit", Arg::from(row.unit.as_str()))],
             );
 
-            if row_switch(ui, state, row.enabled, &name, row.switchable) {
+            let toggle = Switch {
+                on: row.enabled,
+                enabled: row.switchable,
+            };
+
+            if row_switch(ui, state, toggle, &name) {
                 context.commands.send(ServiceCommand::Enable {
                     scope: row.scope,
                     unit: row.unit.clone(),

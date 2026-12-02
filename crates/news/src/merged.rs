@@ -4,10 +4,11 @@
 #[cfg(test)]
 mod tests;
 
-use std::cmp::Reverse;
-use std::fmt;
+use core::cmp::Reverse;
+use core::fmt;
 use std::path::Path;
 use std::sync::Arc;
+use std::thread;
 
 use strum::VariantArray as _;
 
@@ -52,8 +53,8 @@ impl NewsSource for Feeds {
         let mut stale = false;
         let mut failure = None;
 
-        for feed in &self.feeds {
-            match feed.news() {
+        for answer in asked_at_once(&self.feeds) {
+            match answer {
                 Ok(news) => {
                     posts.extend(news.posts);
                     downloaded = downloaded.max(Some(news.downloaded));
@@ -80,4 +81,35 @@ impl NewsSource for Feeds {
             stale,
         })
     }
+}
+
+/// Every feed on a thread of its own, so the slowest download sets the
+/// wait instead of their sum. The answers come in the order of `feeds`.
+fn asked_at_once(feeds: &[Arc<dyn NewsSource>]) -> Vec<Result<News, NewsError>> {
+    thread::scope(|scope| {
+        #[expect(
+            clippy::needless_collect,
+            reason = "every thread starts before the first join"
+        )]
+        let asked: Vec<_> = feeds
+            .iter()
+            .map(|feed| {
+                thread::Builder::new()
+                    .name("news-feed".to_owned())
+                    .spawn_scoped(scope, || feed.news())
+                    // Without a thread the feed is asked on this one.
+                    .map_err(|_no_thread| feed)
+            })
+            .collect();
+
+        asked
+            .into_iter()
+            .map(|thread| match thread {
+                Ok(handle) => handle
+                    .join()
+                    .unwrap_or_else(|panic| std::panic::resume_unwind(panic)),
+                Err(feed) => feed.news(),
+            })
+            .collect()
+    })
 }

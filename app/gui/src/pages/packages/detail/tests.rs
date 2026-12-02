@@ -13,15 +13,15 @@ use toolbox_gui_kit::testing::filled_rects;
 use toolbox_gui_kit::tokens;
 use toolbox_gui_kit::widgets::{MIN_TEXT_WIDTH, hue_of, icon_button_width};
 
-use super::super::PackagesPage;
 use super::super::tests::{fixture, gimp_details, listed, name};
+use super::super::{PackagesPage, Side};
 use crate::command::{Command, PackagesCommand};
 use crate::packages::{Details, Read};
 use crate::testing::{PageState, rect_of};
 
 fn gimp_page() -> PackagesPage {
     PackagesPage {
-        open: Some(name("gimp")),
+        open: Some((name("gimp"), Side::Repositories)),
         ..PackagesPage::default()
     }
 }
@@ -104,7 +104,10 @@ fn a_dependency_opens_its_package_and_back_walks_the_chain_to_the_list() {
         .get_by_role_and_label(Role::Button, "gegl>=0.4")
         .click();
     harness.run();
-    assert_eq!(harness.state().page.open, Some(name("gegl")));
+    assert_eq!(
+        harness.state().page.open,
+        Some((name("gegl"), Side::Repositories))
+    );
     assert_eq!(
         harness.state().fixture.sent(),
         [Command::from(PackagesCommand::Show(name("gegl")))]
@@ -112,7 +115,10 @@ fn a_dependency_opens_its_package_and_back_walks_the_chain_to_the_list() {
 
     harness.get_by_label("Back to gimp").click();
     harness.run();
-    assert_eq!(harness.state().page.open, Some(name("gimp")));
+    assert_eq!(
+        harness.state().page.open,
+        Some((name("gimp"), Side::Repositories))
+    );
 
     // Back would only lead to the list here, so Escape leaves the details instead.
     harness.key_press(Key::Escape);
@@ -267,11 +273,7 @@ fn the_letter_tile_is_as_tall_as_the_title_line_from_its_capitals() {
         .ctx
         .fonts_mut(|fonts| fonts.layout_no_wrap("H".to_owned(), font, Color32::PLACEHOLDER));
 
-    let fill = tokens::current(&harness.ctx)
-        .tiles
-        .letters()
-        .of(hue_of("gimp"))
-        .fill;
+    let fill = tokens::current(&harness.ctx).tiles.of(hue_of("gimp")).fill;
 
     // The list shows the same tile beside its row, so the title's is the one
     // nearest to the title.

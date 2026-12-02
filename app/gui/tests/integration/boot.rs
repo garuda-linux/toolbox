@@ -1,7 +1,7 @@
 //! Boot options with the menu, a chosen file and the Kernels proposal.
 
+use core::sync::atomic::AtomicBool;
 use std::sync::Arc;
-use std::sync::atomic::AtomicBool;
 
 use egui::accesskit::Role;
 use egui::{Key, Modifiers, Theme};

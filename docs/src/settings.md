@@ -63,7 +63,7 @@ color scheme** or **Light color scheme**. The colours change at once.
 
 **Theme** still decides which of the two shows: the dark scheme while the
 window is dark, the light one while it is light. A picked scheme replaces
-all of the desktop's colours, its accent too, and also colours the icon
+all of the desktop's colours, its accent too, and also colours the letter
 tiles and the **Console**'s terminal. Text that would be hard to read
 on a scheme's colours is made darker or lighter until it reads well.
 

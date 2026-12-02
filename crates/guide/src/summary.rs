@@ -56,7 +56,7 @@ pub fn parse(summary: &str) -> Vec<Part> {
                 }
             }
             Step::Close => {
-                let read = std::mem::replace(&mut reading, Reading::Nothing);
+                let read = core::mem::replace(&mut reading, Reading::Nothing);
                 close(read, &mut parts, &mut titled);
             }
             Step::Skip => {}

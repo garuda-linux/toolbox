@@ -5,7 +5,7 @@ mod rows;
 #[cfg(test)]
 mod tests;
 
-use std::fmt::Write as _;
+use core::fmt::Write as _;
 
 use toolbox_text::OutsideText;
 
@@ -288,7 +288,7 @@ fn push_line(text: &mut String, line: Line<'_>) {
 
 /// The first and last line of the new text a hunk header of
 /// [`Diff::plain`] covers. A hunk that only removes covers the line before.
-pub fn hunk_lines(line: &str) -> Option<(u32, u32)> {
+pub(crate) fn hunk_lines(line: &str) -> Option<(u32, u32)> {
     let new = line
         .strip_prefix("@@ -")?
         .split(' ')

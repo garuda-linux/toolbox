@@ -43,7 +43,10 @@ impl Needs {
     /// while a loader change is queued, as no probe ever shows it met.
     pub fn of(changes: &ChangeSet, holding: impl IntoIterator<Item = Guard>) -> Self {
         let mut needs = Self {
-            loader: !changes.queued::<LoaderSettingsDomain>().is_empty(),
+            loader: changes
+                .queued_iter::<LoaderSettingsDomain>()
+                .next()
+                .is_some(),
             ..Self::default()
         };
 

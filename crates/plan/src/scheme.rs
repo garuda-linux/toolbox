@@ -65,7 +65,7 @@ pub struct InvalidRgb(pub String);
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct Rgb([u8; 3]);
 
-impl std::str::FromStr for Rgb {
+impl core::str::FromStr for Rgb {
     type Err = InvalidRgb;
 
     /// `#` and six hex digits.

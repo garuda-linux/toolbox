@@ -1,7 +1,7 @@
 //! A list of many rows touches only those it draws, also with one of them
 //! focused. The AUR list has about a hundred thousand.
 
-use std::cell::Cell;
+use core::cell::Cell;
 
 use egui::ScrollArea;
 use egui::accesskit::Role;

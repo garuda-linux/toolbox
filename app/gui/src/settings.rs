@@ -17,7 +17,7 @@ use std::thread::JoinHandle;
 use egui::Context;
 use serde::{Deserialize, Serialize};
 use toolbox_catalog::SchemeMode;
-use toolbox_config::{Autostart, LogLevel, RefreshInterval, Settings};
+use toolbox_config::{Autostart, Language, LogLevel, RefreshInterval, Settings};
 use toolbox_gui_kit::palette::Palette;
 use toolbox_gui_kit::toasts::{ToastKind, raise};
 use toolbox_plan::SchemeId;
@@ -44,7 +44,7 @@ pub enum MotionChoice {
 /// A change on the Settings page.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum SettingsCommand {
-    Language(Option<String>),
+    Language(Option<Language>),
     Theme(ThemeChoice),
     /// The scheme of one mode, `None` takes the desktop's colours.
     Scheme(SchemeMode, Option<SchemeId>),
@@ -64,7 +64,7 @@ impl From<SettingsCommand> for Command {
     }
 }
 
-pub trait SettingsStore: Send + Sync + std::fmt::Debug {
+pub trait SettingsStore: Send + Sync + core::fmt::Debug {
     fn save(&self, settings: Settings);
     fn set_autostart(&self, on: bool);
 }
@@ -182,7 +182,7 @@ pub struct SettingsView<'a> {
     /// has no effect.
     pub desktop_blur: bool,
     /// The chosen language's code, `None` while it follows the system.
-    pub language: Option<&'a str>,
+    pub language: Option<&'a Language>,
     pub theme: ThemeChoice,
     pub motion: MotionChoice,
     /// The desktop's dark and light palettes, which System keeps.

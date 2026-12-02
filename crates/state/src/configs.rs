@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
 pub use toolbox_plan::ConfigEntryLocation;
-use toolbox_plan::{ConfigFilePath, FetchRefusal};
+use toolbox_plan::{ConfigFileName, ConfigFilePath, EntryId, FetchRefusal};
 use toolbox_text::OutsideText;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -10,7 +10,7 @@ pub enum Found {
     /// of the file the link leads to.
     File { link: Option<Link> },
     /// The names of the files in a folder, sorted.
-    Folder(Vec<String>),
+    Folder(Vec<ConfigFileName>),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -26,21 +26,21 @@ pub struct Link {
 /// What exists of the catalog, by entry id. An entry without a line is
 /// missing and not shown.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct Listing(BTreeMap<String, Found>);
+pub struct Listing(BTreeMap<EntryId, Found>);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ConfigEntrySpec {
-    pub id: String,
+    pub id: EntryId,
     pub location: ConfigEntryLocation,
     pub directory: bool,
 }
 
 impl Listing {
-    pub fn insert(&mut self, id: impl Into<String>, found: Found) {
-        self.0.insert(id.into(), found);
+    pub fn insert(&mut self, id: EntryId, found: Found) {
+        self.0.insert(id, found);
     }
 
-    pub fn get(&self, id: &str) -> Option<&Found> {
+    pub fn get(&self, id: &EntryId) -> Option<&Found> {
         self.0.get(id)
     }
 

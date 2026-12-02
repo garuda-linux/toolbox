@@ -5,7 +5,7 @@
 //! image has neither, so there the tests check that their steps fail
 //! without touching anything.
 
-use std::error::Error;
+use core::error::Error;
 use std::fs;
 use std::path::Path;
 

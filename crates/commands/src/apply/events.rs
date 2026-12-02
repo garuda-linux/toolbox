@@ -145,7 +145,7 @@ impl Events {
         };
 
         let rest = self.pending.split_off(end + 1);
-        let whole = std::mem::replace(&mut self.pending, rest);
+        let whole = core::mem::replace(&mut self.pending, rest);
         let number = self.number(step);
 
         whole
@@ -157,7 +157,7 @@ impl Events {
     fn finished(&mut self, step: StepId, outcome: &Outcome) -> String {
         let number = self.number(step);
         let mut text = String::new();
-        let rest = std::mem::take(&mut self.pending);
+        let rest = core::mem::take(&mut self.pending);
         if !rest.is_empty() {
             text.push_str(&json_line(&Line::Output {
                 step: number,

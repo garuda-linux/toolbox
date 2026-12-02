@@ -21,11 +21,11 @@ mod read;
 #[cfg(test)]
 mod tests;
 
+use core::sync::atomic::AtomicBool;
 use std::ffi::OsString;
 use std::io::BufReader;
 use std::process::ExitCode;
 use std::sync::Arc;
-use std::sync::atomic::AtomicBool;
 
 use rustix::process::{DumpableBehavior, Resource, Rlimit};
 use signal_hook::consts::{SIGHUP, SIGINT, SIGTERM};
@@ -96,12 +96,12 @@ fn run() -> ExitCode {
     let mut sink = StdoutSink;
     let mut input = match fds::stdin_copy() {
         Ok(stdin) => BufReader::new(stdin),
-        Err(error) => return reject(&mut sink, &format!("cannot read stdin: {error}")),
+        Err(error) => return reject(&mut sink, format!("cannot read stdin: {error}")),
     };
 
     let mut request = match read_request(&mut input) {
         Ok(request) => request,
-        Err(error) => return reject(&mut sink, &error.to_string()),
+        Err(error) => return reject(&mut sink, error.to_string()),
     };
 
     if request.mode == Mode::Run && !rustix::process::geteuid().is_root() {
@@ -114,7 +114,7 @@ fn run() -> ExitCode {
     // Only after the root check, because without root nothing runs and
     // no password should be taken in.
     if let Err(error) = read_secrets(&mut input, &mut request) {
-        return reject(&mut sink, &error.to_string());
+        return reject(&mut sink, error.to_string());
     }
 
     // The names in a boot repair are checked against the real devices
@@ -123,7 +123,7 @@ fn run() -> ExitCode {
     if request.mode == Mode::Run
         && let Err(reason) = preflight(request.steps.iter().map(|step| &step.action))
     {
-        return reject(&mut sink, &reason.to_string());
+        return reject(&mut sink, reason.to_string());
     }
 
     let mut runner = PtyRunner::new(spawn_answer_reader(input), Environment::Clean)
@@ -163,11 +163,10 @@ fn stop_on_signals() -> Arc<AtomicBool> {
     stop
 }
 
-fn reject(sink: &mut StdoutSink, reason: &str) -> ExitCode {
-    note(reason);
-    sink.send(Event::Rejected {
-        reason: reason.to_owned(),
-    });
+fn reject(sink: &mut StdoutSink, reason: impl Into<String>) -> ExitCode {
+    let reason = reason.into();
+    note(&reason);
+    sink.send(Event::Rejected { reason });
     sink.send(Event::Done);
     ExitCode::FAILURE
 }

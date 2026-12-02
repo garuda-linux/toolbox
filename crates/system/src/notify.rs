@@ -4,8 +4,8 @@
 #[cfg(test)]
 mod tests;
 
+use core::fmt::Debug;
 use std::collections::BTreeMap;
-use std::fmt::Debug;
 
 use tokio::runtime::Handle;
 use toolbox_plan::UnitScope;

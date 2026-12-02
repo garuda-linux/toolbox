@@ -1,4 +1,4 @@
-use std::cell::RefCell;
+use core::cell::RefCell;
 
 use toolbox_cli::Exit;
 use toolbox_core::domains::{InstalledPackages, Packages, all};
@@ -296,4 +296,27 @@ fn a_queue_without_a_home_is_one_error_line_naming_home() {
     assert_eq!(said.lines().count(), 1, "{said}");
     assert!(said.contains("set HOME or XDG_STATE_HOME"), "{said}");
     assert!(!said.contains("--verbose"), "{said}");
+}
+
+/// The file's own error shows under `--verbose` and in JSON, as before.
+#[test]
+fn a_queue_file_failure_says_the_queue_could_not_be_saved_and_why() {
+    let mut out = Vec::new();
+    let settings = Settings {
+        json: Json::Lines,
+        ..Settings::default()
+    };
+
+    Failed::Store(Problem::File(std::sync::Arc::new(std::io::Error::other(
+        "no space left",
+    ))))
+    .say(&mut Out::new(&mut out, settings));
+
+    assert_eq!(
+        String::from_utf8(out).unwrap(),
+        concat!(
+            r#"{"schema":1,"event":"error","message":"the queue could not be saved","detail":"no space left"}"#,
+            "\n"
+        )
+    );
 }

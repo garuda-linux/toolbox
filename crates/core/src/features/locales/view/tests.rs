@@ -1,11 +1,14 @@
+mod packs;
+
 use std::collections::{BTreeMap, BTreeSet};
 
 use toolbox_plan::LocaleName;
 
 use super::{
-    LanguagePackRow, LocaleRow, add_missing_packs, drop_stranded_packs, locales as all_locales,
-    locales_known, pack_rows, packs as pack_list, packs_known, packs_missing as missing,
-    system_choice_names, system_choices, system_current, system_queued, system_shown, toggle_pack,
+    LanguagePackRow, LocaleRow, LocaleWords, add_missing_packs, drop_stranded_packs,
+    locales as all_locales, locales_known, pack_rows, packs as pack_list, packs_known,
+    packs_missing as missing, system_choices, system_current, system_queued, system_shown,
+    toggle_pack,
 };
 use crate::domains::{
     CurrentSystemLocale, EnabledLocales, InstalledPackages, Locales, Packages, SyncPackages,
@@ -86,8 +89,11 @@ fn a_system_without_generated_locales_is_unknown() {
         Some("en_US.UTF-8")
     );
     assert_eq!(system_queued(&changes), None);
-    assert_eq!(system_choices(&snapshot, &changes), Vec::<String>::new());
-    assert!(!packs_known(&snapshot, &changes));
+    assert_eq!(
+        system_choices(&snapshot, &changes),
+        Vec::<(LocaleName, LocaleWords)>::new()
+    );
+    assert!(!packs_known(&snapshot));
     assert_eq!(packs_missing(&snapshot, &changes), 0);
     assert_eq!(
         packs(&snapshot, &changes, PackOrder::Package),
@@ -167,7 +173,10 @@ fn the_system_language_offers_enabled_and_queued_locales() {
         "without a queued language the current one shows"
     );
     assert_eq!(
-        system_choices(&snapshot, &changes),
+        system_choices(&snapshot, &changes)
+            .iter()
+            .map(|(locale, _)| locale.as_str())
+            .collect::<Vec<_>>(),
         ["de_DE.UTF-8", "en_US.UTF-8"]
     );
 }
@@ -177,15 +186,15 @@ fn packs_follow_the_enabled_locales_and_count_what_is_missing() {
     let snapshot = snapshot();
     let changes = ChangeSet::default();
 
-    assert!(packs_known(&snapshot, &changes));
+    assert!(packs_known(&snapshot));
     assert_eq!(packs_missing(&snapshot, &changes), 1);
     assert_eq!(
         packs(&snapshot, &changes, PackOrder::Package),
         [
             LanguagePackRow {
-                pack: "firefox-i18n-en-us".to_owned(),
-                base: "firefox".to_owned(),
-                locale_code: "en_US.UTF-8".to_owned(),
+                pack: package("firefox-i18n-en-us"),
+                base: package("firefox"),
+                locale_code: locale("en_US.UTF-8"),
                 language: Some("American English".to_owned()),
                 territory: Some("United States".to_owned()),
                 installed: false,
@@ -193,9 +202,9 @@ fn packs_follow_the_enabled_locales_and_count_what_is_missing() {
                 queued: None,
             },
             LanguagePackRow {
-                pack: "hunspell-en_us".to_owned(),
-                base: "hunspell".to_owned(),
-                locale_code: "en_US.UTF-8".to_owned(),
+                pack: package("hunspell-en_us"),
+                base: package("hunspell"),
+                locale_code: locale("en_US.UTF-8"),
                 language: Some("American English".to_owned()),
                 territory: Some("United States".to_owned()),
                 installed: true,
@@ -212,7 +221,7 @@ fn packs_follow_the_enabled_locales_and_count_what_is_missing() {
     let listed = packs(&snapshot, &queued, PackOrder::Package);
 
     assert_eq!(packs_missing(&snapshot, &queued), 1);
-    assert_eq!(listed[0].pack, "firefox-i18n-de");
+    assert_eq!(listed[0].pack.as_str(), "firefox-i18n-de");
     assert_eq!(listed[1].queued, Some(Toggle::On));
     assert!(listed[1].on);
 }
@@ -223,8 +232,8 @@ fn the_pack_order_is_followed() {
     let changes = ChangeSet::default();
     let listed = packs(&snapshot, &changes, PackOrder::Selected);
 
-    assert_eq!(listed[0].pack, "hunspell-en_us");
-    assert_eq!(listed[1].pack, "firefox-i18n-en-us");
+    assert_eq!(listed[0].pack.as_str(), "hunspell-en_us");
+    assert_eq!(listed[1].pack.as_str(), "firefox-i18n-en-us");
 }
 
 #[test]
@@ -247,12 +256,15 @@ fn every_system_choice_carries_its_language_where_one_is_known() {
     changes.want::<Locales>(locale_entry("de_DE.UTF-8 UTF-8"), Toggle::On, &snapshot);
 
     assert_eq!(
-        system_choice_names(&snapshot, &changes),
+        system_choices(&snapshot, &changes),
         [
-            (None, None),
+            (locale("de_DE.UTF-8"), (None, None)),
             (
-                Some("American English".to_owned()),
-                Some("United States".to_owned())
+                locale("en_US.UTF-8"),
+                (
+                    Some("American English".to_owned()),
+                    Some("United States".to_owned())
+                )
             ),
         ]
     );
@@ -347,48 +359,4 @@ fn a_restored_queue_loses_the_packs_of_locales_it_no_longer_has() {
         None,
         "without the package lists nothing is checked"
     );
-}
-
-/// `hunspell-en_us` alone pulled in `efibootmgr`, so the pack stays.
-#[test]
-fn a_pack_removal_meets_the_package_rules() {
-    use toolbox_plan::Protection;
-    use toolbox_state::packages::{InstallReason, LocalNode, PackageGraph};
-
-    use crate::features::Refused;
-    use crate::features::locales::Refusal;
-    use crate::features::packages::queue;
-
-    let mut snapshot = snapshot();
-    snapshot.insert(PackageGraph(vec![
-        LocalNode {
-            name: package("hunspell-en_us"),
-            depends: vec!["efibootmgr".to_owned()],
-            provides: Vec::new(),
-            optional: Vec::new(),
-            reason: InstallReason::Explicit,
-        },
-        LocalNode {
-            name: package("efibootmgr"),
-            depends: Vec::new(),
-            provides: Vec::new(),
-            optional: Vec::new(),
-            reason: InstallReason::Dependency,
-        },
-    ]));
-    let mut changes = ChangeSet::default();
-
-    assert_eq!(
-        toggle_pack(
-            &package("hunspell-en_us"),
-            Toggle::Off,
-            &mut changes,
-            &snapshot
-        ),
-        Err(Refused::new(
-            Refusal::Package(queue::Refusal::TakesAlong(Protection::Boot)),
-            "efibootmgr".to_owned()
-        ))
-    );
-    assert!(changes.is_empty());
 }

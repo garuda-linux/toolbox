@@ -3,7 +3,7 @@ mod conflicts;
 use std::collections::BTreeSet;
 
 use toolbox_core::domains::{AurPackages, AurWish, BuildOrder, InstalledPackages};
-use toolbox_core::features::packages::aur::{AurNames, toggle};
+use toolbox_core::features::packages::aur::{AurNames, needing_orders, toggle};
 use toolbox_core::{ChangeSet, Snapshot, Toggle};
 use toolbox_exec::RouteProblem;
 use toolbox_plan::PackageName;
@@ -15,7 +15,7 @@ use toolbox_state::testing::aur::order::{
 };
 use toolbox_system::testing::aur_orders::FakeAurOrders;
 
-use super::{NoOrder, Orders, fill, needing, read_orders, route_text_id};
+use super::{NoOrder, Orders, fill, read_orders, route_text_id};
 use crate::queue::Queue;
 
 fn package(name: &str) -> PackageName {
@@ -293,7 +293,7 @@ fn the_queue_is_held_while_one_build_has_no_order() {
     ));
     assert!(queue.ready().is_err());
     assert_eq!(
-        needing(queue.changes()),
+        needing_orders(queue.changes()),
         [package("aur-sync-vote"), package("octopi-git")]
     );
 }

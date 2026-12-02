@@ -1,8 +1,8 @@
 #[cfg(test)]
 mod tests;
 
+use core::sync::atomic::AtomicBool;
 use std::sync::Arc;
-use std::sync::atomic::AtomicBool;
 
 use clap::ValueEnum as _;
 use serde::Serialize;
@@ -246,14 +246,14 @@ pub fn loader_setting(
         "none" => Ok(None),
         other => crate::settings::on_off(other)
             .map(|on| Some(Toggle::from_on(on)))
-            .map_err(Refused::Rule),
+            .map_err(|error| Refused::Rule(error.to_string())),
     };
 
     match key {
         BootKey::Default => default(value, menu).map(LoaderSetting::Default),
         BootKey::Timeout => timeout(value).map(LoaderSetting::Timeout),
         BootKey::Remember => crate::settings::on_off(value)
-            .map_err(Refused::Rule)
+            .map_err(|error| Refused::Rule(error.to_string()))
             .map(|on| LoaderSetting::Default(on.then(LoaderDefault::saved))),
         BootKey::Editor => switch(value).map(LoaderSetting::Editor),
         BootKey::AutoEntries => switch(value).map(LoaderSetting::AutoEntries),

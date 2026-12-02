@@ -35,7 +35,7 @@ use toolbox_gui::reader::ReaderHandle;
 use toolbox_gui::share::ShareLink;
 use toolbox_gui::users::UsersSetup;
 use toolbox_https::SystemClock;
-use toolbox_news::{Feeds, News, NewsSource};
+use toolbox_news::{Feeds, News, NewsError, NewsSource};
 use toolbox_plan::Toggle;
 use toolbox_plan::protocol::Mode;
 use toolbox_privatebin::{PrivateBinTransport, Transport};
@@ -339,7 +339,11 @@ fn news(dry_run: bool) -> Arc<dyn NewsSource> {
 
 /// The news, read once at start and on Read again. The cache decides
 /// whether that asks the sites.
-pub fn news_reader(handle: &Handle, ctx: &egui::Context, mode: Mode) -> ReaderHandle<News> {
+pub fn news_reader(
+    handle: &Handle,
+    ctx: &egui::Context,
+    mode: Mode,
+) -> ReaderHandle<News, NewsError> {
     let dry_run = mode.is_dry_run();
     let source = news(dry_run);
     toolbox_gui::reader::spawn_fallible(

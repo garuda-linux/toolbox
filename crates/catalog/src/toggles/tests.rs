@@ -63,7 +63,7 @@ fn parses_sections_entries_and_every_kind_of_check() {
     let catalog = ToggleCatalog::parse(&text, "test.toml").unwrap();
     let section = &catalog.sections()[0];
 
-    assert_eq!(section.id(), "containers");
+    assert_eq!(section.id().as_str(), "containers");
     assert_eq!(section.title(), "Containers");
     assert_eq!(section.icon(), "x");
 

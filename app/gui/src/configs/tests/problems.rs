@@ -19,8 +19,8 @@ fn a_helper_failure_names_its_cause_and_keeps_the_helpers_words() {
 
     assert_eq!(
         [
-            (ended.code, ended.detail.as_str()),
-            (timed_out.code, timed_out.detail.as_str())
+            (ended.code, ended.detail().as_ref()),
+            (timed_out.code, timed_out.detail().as_ref())
         ],
         [
             (ProblemCode::HelperEnded, "no key"),
@@ -36,8 +36,8 @@ fn a_cancelled_read_and_a_stopped_worker_bring_no_english_detail() {
 
     assert_eq!(
         [
-            (cancelled.code, cancelled.detail.as_str()),
-            (worker.code, worker.detail.as_str())
+            (cancelled.code, cancelled.detail().as_ref()),
+            (worker.code, worker.detail().as_ref())
         ],
         [(ProblemCode::Cancelled, ""), (ProblemCode::Failed, "")]
     );

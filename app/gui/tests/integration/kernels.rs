@@ -20,7 +20,7 @@ use toolbox_gui::testing::{PageFixture, PageState};
 use toolbox_gui::{App, Setup, reader, snapshot};
 use toolbox_gui_kit::tokens;
 use toolbox_plan::{KernelRelease, PackageName};
-use toolbox_services::dkms::Dkms;
+use toolbox_services::dkms::{Dkms, DkmsFailure};
 
 use crate::common::{TALL, button, packages, queued_shown, window};
 use crate::look::look_for;
@@ -107,7 +107,7 @@ pub fn kernels_on(system: Snapshot, theme: Theme) -> (Harness<'static, App>, Run
 
     let mut harness = window(TALL).with_theme(theme).build_eframe(move |cc| {
         let probe = move || (system.clone(), Vec::new());
-        let dkms = || Dkms::Modules(parse_status(DKMS_STATUS));
+        let dkms = || Ok::<_, DkmsFailure>(Dkms::Modules(parse_status(DKMS_STATUS)));
 
         App::new(
             cc,
@@ -119,7 +119,7 @@ pub fn kernels_on(system: Snapshot, theme: Theme) -> (Harness<'static, App>, Run
                     toolbox_gui::waking::repaint(cc.egui_ctx.clone()),
                     probe,
                 )),
-                dkms: Some(reader::spawn(
+                dkms: Some(reader::spawn_fallible(
                     &handle,
                     toolbox_gui::waking::repaint(cc.egui_ctx.clone()),
                     "dkms",

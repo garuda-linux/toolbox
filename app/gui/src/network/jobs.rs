@@ -2,13 +2,13 @@
 //! internet check, the device lists, the public address and the radio
 //! switches. Each runs on the runtime and wakes the frame with its result.
 
+use core::net::IpAddr;
 use std::fmt;
-use std::net::IpAddr;
 use std::sync::Arc;
 
 use crossbeam_channel::Receiver;
 use tokio::runtime::Handle;
-use toolbox_core::features::network::{Connectivity, InterfaceCard, RadioTarget};
+use toolbox_core::features::network::{Connectivity, InterfaceCard, RadioSwitch, RadioTarget};
 use toolbox_https::{ClientError, RequestError};
 use toolbox_services::address::{AddressProblem, AddressSource, lookup_address};
 use toolbox_system::{
@@ -73,7 +73,7 @@ impl NetworkActions for DryRunActions {
 
     #[cfg(feature = "selftest")]
     fn interface_cards(&self) -> Cards {
-        Box::pin(std::future::ready(Ok(super::samples::cards())))
+        Box::pin(core::future::ready(Ok(super::samples::cards())))
     }
 
     #[cfg(not(feature = "selftest"))]
@@ -81,8 +81,8 @@ impl NetworkActions for DryRunActions {
         Box::pin(toolbox_system::system_cards())
     }
 
-    fn set_radio(&self, target: RadioTarget, blocked: bool) -> Result<(), ProbeError> {
-        tracing::info!("dry run: {target:?} would be blocked: {blocked}");
+    fn set_radio(&self, target: RadioTarget, switch: RadioSwitch) -> Result<(), ProbeError> {
+        tracing::info!("dry run: {target:?} would get {switch:?}");
         Ok(())
     }
 }
@@ -187,11 +187,11 @@ impl Jobs {
         );
     }
 
-    pub(super) fn set_radio(&self, target: RadioTarget, blocked: bool) {
+    pub(super) fn set_radio(&self, target: RadioTarget, switch: RadioSwitch) {
         let actions = Arc::clone(&self.setup.actions);
         self.lane.blocking(
             "radio",
-            move || actions.set_radio(target, blocked),
+            move || actions.set_radio(target, switch),
             |result| Landed::Radio(result.unwrap_or(Err(ProbeError::Failed(Failure::Panicked)))),
         );
     }

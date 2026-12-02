@@ -1,7 +1,7 @@
 //! A guide page as terminal text: headings in bold, prose wrapped to the
 //! width, lists and tables lined up, notes labelled and code indented.
 
-use std::fmt::Write as _;
+use core::fmt::Write as _;
 
 use toolbox_cli::output::Paint;
 use toolbox_guide::{Block, Callout, CalloutKind, Link, List, Page, Span, Table};
@@ -102,7 +102,7 @@ fn rows(out: &mut String, table: &Table, paint: Paint, width: usize) {
     let first = table
         .rows
         .iter()
-        .chain(std::iter::once(&table.head))
+        .chain(core::iter::once(&table.head))
         .map(|row| cell(row, 0).width())
         .max()
         .unwrap_or(0)
@@ -209,7 +209,7 @@ fn wrap(text: &str, width: usize) -> Vec<String> {
     for word in text.split_whitespace() {
         let wanted = line.width() + 1 + word.width();
         if !line.is_empty() && wanted > width {
-            lines.push(std::mem::take(&mut line));
+            lines.push(core::mem::take(&mut line));
         }
 
         if !line.is_empty() {

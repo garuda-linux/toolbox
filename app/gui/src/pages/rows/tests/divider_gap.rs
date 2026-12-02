@@ -6,7 +6,7 @@ use egui::{Label, Rect, Ui};
 use toolbox_gui_kit::fonts::{BODY, SMALL, Weight};
 use toolbox_gui_kit::testing::{harness, lines_in, painted_text};
 use toolbox_gui_kit::tokens;
-use toolbox_gui_kit::widgets::{card, card_row, rich, title_line};
+use toolbox_gui_kit::widgets::{Wrap, card, card_row, rich, title_line};
 
 use crate::testing::letters_top;
 
@@ -19,7 +19,7 @@ const LAST_LINE: &str = "Asks the admin first";
 
 fn row(ui: &mut Ui, (name, last): (&str, &str)) {
     let tokens = tokens::current(ui.ctx());
-    title_line(ui, false, |ui| {
+    title_line(ui, Wrap::OneLine, |ui| {
         ui.label(rich(ui, name, Weight::SemiBold, BODY, tokens.text));
     });
 

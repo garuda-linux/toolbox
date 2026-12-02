@@ -7,6 +7,7 @@ use egui::{Color32, Theme};
 
 use super::{Look, Portal, Sources};
 use crate::Palette;
+use crate::desktop::family::Family;
 use crate::desktop::{Colors, DesktopTheme, FontSpec};
 
 const BLUE: Color32 = Color32::from_rgb(0x35, 0x84, 0xe4);
@@ -31,7 +32,7 @@ fn light_desktop() -> DesktopTheme {
 
 #[test]
 fn without_any_source_the_fallback_is_dark() {
-    let look = Look::resolve(&Sources::default());
+    let look = Look::resolve(Sources::default());
 
     assert_eq!(look.theme, Theme::Dark);
     assert_eq!(look.dark, Palette::fallback(Theme::Dark));
@@ -40,9 +41,9 @@ fn without_any_source_the_fallback_is_dark() {
 
 #[test]
 fn the_portal_scheme_picks_the_fallback_theme() {
-    let look = Look::resolve(&Sources {
+    let look = Look::resolve(Sources {
         portal: Portal {
-            dark: Some(false),
+            theme: Some(Theme::Light),
             accent: None,
             animations: None,
         },
@@ -54,15 +55,15 @@ fn the_portal_scheme_picks_the_fallback_theme() {
 
 #[test]
 fn a_desktop_window_colour_decides_the_theme_over_the_portal() {
-    let look = Look::resolve(&Sources {
+    let look = Look::resolve(Sources {
         portal: Portal {
-            dark: Some(true),
+            theme: Some(Theme::Dark),
             accent: None,
             animations: None,
         },
         desktop: Some(light_desktop()),
         prefer_dark: None,
-        gtk: false,
+        family: Family::Kde,
     });
 
     assert_eq!(look.theme, Theme::Light);
@@ -72,7 +73,7 @@ fn a_desktop_window_colour_decides_the_theme_over_the_portal() {
 
 #[test]
 fn gtk_prefer_dark_counts_when_the_portal_says_nothing() {
-    let look = Look::resolve(&Sources {
+    let look = Look::resolve(Sources {
         prefer_dark: Some(false),
         ..Sources::default()
     });
@@ -82,15 +83,15 @@ fn gtk_prefer_dark_counts_when_the_portal_says_nothing() {
 
 #[test]
 fn the_portal_accent_fills_in_when_the_desktop_names_none() {
-    let look = Look::resolve(&Sources {
+    let look = Look::resolve(Sources {
         portal: Portal {
-            dark: None,
+            theme: None,
             accent: Some(BLUE),
             animations: None,
         },
         desktop: Some(light_desktop()),
         prefer_dark: None,
-        gtk: false,
+        family: Family::Kde,
     });
 
     assert_eq!(look.light.accent, BLUE);
@@ -101,15 +102,15 @@ fn the_portal_accent_fills_in_when_the_desktop_names_none() {
 fn the_desktop_accent_wins_over_the_portal() {
     let mut desktop = light_desktop();
     desktop.colors.accent = Some(Color32::from_rgb(0x3d, 0xae, 0xe9));
-    let look = Look::resolve(&Sources {
+    let look = Look::resolve(Sources {
         portal: Portal {
-            dark: None,
+            theme: None,
             accent: Some(BLUE),
             animations: None,
         },
         desktop: Some(desktop),
         prefer_dark: None,
-        gtk: false,
+        family: Family::Kde,
     });
 
     assert_eq!(look.light.accent, Color32::from_rgb(0x3d, 0xae, 0xe9));
@@ -117,9 +118,9 @@ fn the_desktop_accent_wins_over_the_portal() {
 
 #[test]
 fn a_light_portal_accent_gets_dark_text() {
-    let look = Look::resolve(&Sources {
+    let look = Look::resolve(Sources {
         portal: Portal {
-            dark: Some(true),
+            theme: Some(Theme::Dark),
             accent: Some(Color32::from_rgb(0xf9, 0xe2, 0xaf)),
             animations: None,
         },
@@ -146,7 +147,7 @@ fn a_portal_accent_out_of_range_means_unset() {
 
 #[test]
 fn fonts_and_icon_theme_come_from_the_desktop() {
-    let look = Look::resolve(&Sources {
+    let look = Look::resolve(Sources {
         desktop: Some(light_desktop()),
         ..Sources::default()
     });
@@ -160,7 +161,7 @@ fn fonts_and_icon_theme_come_from_the_desktop() {
 
 #[test]
 fn motion_is_full_while_no_source_turns_animations_off() {
-    let on = Look::resolve(&Sources {
+    let on = Look::resolve(Sources {
         portal: Portal {
             animations: Some(true),
             ..Portal::default()
@@ -168,13 +169,13 @@ fn motion_is_full_while_no_source_turns_animations_off() {
         ..Sources::default()
     });
 
-    assert!(!Look::resolve(&Sources::default()).reduced_motion);
+    assert!(!Look::resolve(Sources::default()).reduced_motion);
     assert!(!on.reduced_motion);
 }
 
 #[test]
 fn the_portal_turning_animations_off_reduces_motion() {
-    let look = Look::resolve(&Sources {
+    let look = Look::resolve(Sources {
         portal: Portal {
             animations: Some(false),
             ..Portal::default()
@@ -187,7 +188,7 @@ fn the_portal_turning_animations_off_reduces_motion() {
 
 #[test]
 fn the_desktop_files_turning_animations_off_reduce_motion_over_the_portal() {
-    let look = Look::resolve(&Sources {
+    let look = Look::resolve(Sources {
         portal: Portal {
             animations: Some(true),
             ..Portal::default()
@@ -205,13 +206,13 @@ fn the_desktop_files_turning_animations_off_reduce_motion_over_the_portal() {
 /// Default GNOME ships no gtk.css, as libadwaita keeps its colours inside.
 #[test]
 fn a_gtk_desktop_without_colours_takes_adwaita_with_its_accent() {
-    let look = Look::resolve(&Sources {
+    let look = Look::resolve(Sources {
         portal: Portal {
-            dark: Some(true),
+            theme: Some(Theme::Dark),
             accent: Some(BLUE),
             animations: None,
         },
-        gtk: true,
+        family: Family::Gtk,
         ..Sources::default()
     });
 
@@ -224,9 +225,9 @@ fn a_gtk_desktop_without_colours_takes_adwaita_with_its_accent() {
 
 #[test]
 fn a_gtk_theme_s_own_colours_still_win_over_adwaita() {
-    let look = Look::resolve(&Sources {
+    let look = Look::resolve(Sources {
         desktop: Some(light_desktop()),
-        gtk: true,
+        family: Family::Gtk,
         ..Sources::default()
     });
 

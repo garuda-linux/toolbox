@@ -1,15 +1,16 @@
 //! Starting a program with a new pseudo-terminal as its controlling
 //! terminal, with the failing stage named in every error.
 
+use core::ptr;
 use std::ffi::OsStr;
 use std::fs::File;
+use std::io;
 use std::os::fd::OwnedFd;
 use std::os::unix::ffi::OsStrExt as _;
 use std::os::unix::fs::OpenOptionsExt as _;
 use std::os::unix::process::CommandExt as _;
 use std::path::Path;
 use std::process::{Child, Stdio};
-use std::{io, ptr};
 
 #[cfg(test)]
 mod tests;
@@ -138,7 +139,7 @@ fn default_signals() -> io::Result<()> {
     }
 
     // SAFETY: an all-zero `sigset_t` is a valid value to fill.
-    let mut none = unsafe { std::mem::zeroed::<libc::sigset_t>() };
+    let mut none = unsafe { core::mem::zeroed::<libc::sigset_t>() };
 
     // SAFETY: `none` lives on this frame for the call.
     unsafe { libc::sigemptyset(&raw mut none) };

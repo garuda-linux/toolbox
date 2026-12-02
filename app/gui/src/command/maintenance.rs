@@ -3,6 +3,7 @@
 use toolbox_core::Toggle;
 use toolbox_core::features::maintenance::Operation;
 use toolbox_core::features::maintenance::page::{PageTool, Repair};
+use toolbox_plan::EntryId;
 
 use super::{AppCommand, Command};
 use crate::pages::maintenance::Tab;
@@ -27,7 +28,7 @@ pub enum MaintenanceCommand {
     CancelRanking,
     /// Chooses settings `entry` for the reset, or drops it.
     Choose {
-        entry: String,
+        entry: EntryId,
         on: Toggle,
     },
     /// Copies the chosen settings from `/etc/skel`, once the user agreed.

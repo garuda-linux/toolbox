@@ -9,7 +9,8 @@ pub mod route;
 #[cfg(test)]
 mod tests;
 
-use std::ffi::{CStr, CString};
+use core::ffi::CStr;
+use std::ffi::CString;
 use std::fs::File;
 use std::io;
 use std::os::fd::OwnedFd;

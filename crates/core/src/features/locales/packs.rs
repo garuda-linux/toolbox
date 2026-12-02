@@ -3,7 +3,7 @@
 //! name, since `firefox-developer-edition-i18n-de` has `-de` in its middle
 //! too. A program without one of the `INFIXES` still counts.
 
-use std::cmp::Ordering;
+use core::cmp::Ordering;
 use std::collections::{BTreeMap, BTreeSet};
 
 use toolbox_plan::{LocaleEntry, LocaleName, PackageName};
@@ -48,7 +48,7 @@ impl PackRow {
     }
 
     /// Neither installed nor queued: what Queue All Missing queues.
-    pub const fn is_missing(&self) -> bool {
+    pub(crate) const fn is_missing(&self) -> bool {
         !self.installed && self.queued.is_none()
     }
 
@@ -137,7 +137,7 @@ fn base(stem: &str, installed: &InstalledPackages) -> Option<PackageName> {
         .find_map(|infix| stem.strip_suffix(infix))
         .into_iter();
 
-    std::iter::once(stem)
+    core::iter::once(stem)
         .chain(shorter)
         .filter_map(|candidate| PackageName::new(candidate).ok())
         .find(|candidate| installed.0.contains(candidate))

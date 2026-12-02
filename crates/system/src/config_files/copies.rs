@@ -6,12 +6,15 @@
 mod tests;
 
 use std::ffi::OsString;
-use std::fs::{self, DirBuilder, OpenOptions, Permissions};
+use std::fs::{self, DirBuilder, File, OpenOptions, Permissions};
 use std::io::{self, Write as _};
 use std::os::unix::fs::{DirBuilderExt as _, OpenOptionsExt as _, PermissionsExt as _};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
-use toolbox_plan::{ConfigText, EDIT_FOLDER, EditCopy, InvalidConfigText};
+use toolbox_plan::{
+    ConfigText, EDIT_FOLDER, EditCopy, InvalidConfigText, InvalidEditCopy, MAX_CONFIG_BYTES,
+};
 
 /// The last part of [`EDIT_FOLDER`].
 const EDIT_NAME: &str = "edit";
@@ -22,6 +25,28 @@ const FILE_MODE: u32 = 0o600;
 /// What the dry run's stand-in for an editor adds, so the self-test has
 /// a change to review without running a program.
 const STAND_IN_LINE: &str = "# Edited by the dry run of Garuda Toolbox\n";
+
+#[derive(Debug, thiserror::Error)]
+pub enum EditFolderError {
+    #[error("no folder for the copy: neither XDG_RUNTIME_DIR nor a home is set")]
+    NoFolder,
+    #[error("the edit folder is a link")]
+    Linked,
+    #[error("the edit folder is no text")]
+    NotText,
+    #[error("the copy's path is refused")]
+    Refused(#[source] InvalidEditCopy),
+    #[error("the copy is not in the edit folder")]
+    Outside,
+    #[error(transparent)]
+    Io(Arc<io::Error>),
+}
+
+impl From<io::Error> for EditFolderError {
+    fn from(error: io::Error) -> Self {
+        Self::Io(Arc::new(error))
+    }
+}
 
 /// `<base>/garuda-toolbox/edit`, mode 0700.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -61,13 +86,8 @@ impl EditFolder {
         self.dir.as_deref()
     }
 
-    fn dir(&self) -> io::Result<&Path> {
-        self.path().ok_or_else(|| {
-            io::Error::new(
-                io::ErrorKind::NotFound,
-                "no folder for the copy: neither XDG_RUNTIME_DIR nor a home is set",
-            )
-        })
+    fn dir(&self) -> Result<&Path, EditFolderError> {
+        self.path().ok_or(EditFolderError::NoFolder)
     }
 
     /// Removes every copy. For the start of the app and of an edit: a
@@ -76,7 +96,7 @@ impl EditFolder {
     /// # Errors
     ///
     /// When a file cannot be removed. A missing folder is fine.
-    pub fn clear(&self) -> io::Result<()> {
+    pub fn clear(&self) -> Result<(), EditFolderError> {
         let Some(dir) = self.path() else {
             return Ok(());
         };
@@ -84,7 +104,7 @@ impl EditFolder {
         let entries = match fs::read_dir(dir) {
             Ok(entries) => entries,
             Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(()),
-            Err(error) => return Err(error),
+            Err(error) => return Err(error.into()),
         };
 
         for entry in entries {
@@ -101,7 +121,7 @@ impl EditFolder {
     ///
     /// When there is no folder, the folder is a symlink or cannot be made
     /// private, the name is no plain file name, or the write fails.
-    pub fn create(&self, name: &str, text: &ConfigText) -> io::Result<EditCopy> {
+    pub fn create(&self, name: &str, text: &ConfigText) -> Result<EditCopy, EditFolderError> {
         let dir = self.dir()?;
 
         DirBuilder::new()
@@ -110,7 +130,7 @@ impl EditFolder {
             .create(dir)?;
 
         if fs::symlink_metadata(dir)?.file_type().is_symlink() {
-            return Err(io::Error::other("the edit folder is a link"));
+            return Err(EditFolderError::Linked);
         }
 
         fs::set_permissions(dir, Permissions::from_mode(FOLDER_MODE))?;
@@ -119,8 +139,8 @@ impl EditFolder {
         let copy = dir
             .join(name)
             .to_str()
-            .ok_or_else(|| io::Error::other("the edit folder is no text"))
-            .and_then(|path| EditCopy::new(path).map_err(io::Error::other))?;
+            .ok_or(EditFolderError::NotText)
+            .and_then(|path| EditCopy::new(path).map_err(EditFolderError::Refused))?;
 
         let mut file = OpenOptions::new()
             .write(true)
@@ -139,9 +159,21 @@ impl EditFolder {
     ///
     /// When the copy cannot be read, or the editor left something that is
     /// no text or too large to write back.
-    pub fn read(&self, copy: &EditCopy) -> io::Result<Result<ConfigText, InvalidConfigText>> {
+    pub fn read(
+        &self,
+        copy: &EditCopy,
+    ) -> Result<Result<ConfigText, InvalidConfigText>, EditFolderError> {
         self.owned(copy)?;
-        Ok(ConfigText::from_bytes(fs::read(copy.as_str())?))
+        let file = File::open(copy.as_str())?;
+
+        let bytes = toolbox_fs::read_capped::<Vec<u8>>(file, MAX_CONFIG_BYTES)?;
+
+        Ok(bytes.map_or(
+            Err(InvalidConfigText::TooLarge {
+                max: MAX_CONFIG_BYTES,
+            }),
+            ConfigText::from_bytes,
+        ))
     }
 
     /// Removes the copy. A missing one is fine.
@@ -149,13 +181,13 @@ impl EditFolder {
     /// # Errors
     ///
     /// When the copy cannot be removed.
-    pub fn remove(&self, copy: &EditCopy) -> io::Result<()> {
+    pub fn remove(&self, copy: &EditCopy) -> Result<(), EditFolderError> {
         self.owned(copy)?;
 
         match fs::remove_file(copy.as_str()) {
             Ok(()) => Ok(()),
             Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
-            Err(error) => Err(error),
+            Err(error) => Err(error.into()),
         }
     }
 
@@ -164,20 +196,21 @@ impl EditFolder {
     /// # Errors
     ///
     /// When the copy cannot be written.
-    pub fn stand_in_edit(&self, copy: &EditCopy) -> io::Result<()> {
+    pub fn stand_in_edit(&self, copy: &EditCopy) -> Result<(), EditFolderError> {
         self.owned(copy)?;
 
         OpenOptions::new()
             .append(true)
             .open(copy.as_str())?
-            .write_all(STAND_IN_LINE.as_bytes())
+            .write_all(STAND_IN_LINE.as_bytes())?;
+        Ok(())
     }
 
-    fn owned(&self, copy: &EditCopy) -> io::Result<()> {
+    fn owned(&self, copy: &EditCopy) -> Result<(), EditFolderError> {
         if Path::new(copy.as_str()).parent() == Some(self.dir()?) {
             Ok(())
         } else {
-            Err(io::Error::other("the copy is not in the edit folder"))
+            Err(EditFolderError::Outside)
         }
     }
 }

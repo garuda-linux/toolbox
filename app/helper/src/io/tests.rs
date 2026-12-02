@@ -1,7 +1,7 @@
+use core::sync::atomic::{AtomicU64, Ordering};
+use core::time::Duration;
 use std::io::{self, BufRead, Cursor, Read};
 use std::sync::Arc;
-use std::sync::atomic::{AtomicU64, Ordering};
-use std::time::Duration;
 
 use toolbox_plan::protocol::{Answer, MAX_LINE_BYTES, Mode, Request, RequestError, encode};
 use toolbox_plan::{RootAction, Step, StepId};

@@ -10,10 +10,12 @@ mod steps;
 #[cfg(test)]
 mod tests;
 
+use core::convert::Infallible;
+
 use egui::Ui;
 use toolbox_gui_kit::widgets::{Tone, banner};
 use toolbox_gui_kit::{Loadable, UiExt as _};
-use toolbox_news::News;
+use toolbox_news::{News, NewsError};
 use toolbox_services::home::StatusRead;
 use toolbox_system::{CallError, Facts, Host, Status};
 
@@ -24,16 +26,17 @@ use crate::i18n;
 use crate::i18n::Arg;
 use crate::page::PageId;
 use crate::programs::Programs;
+use crate::reader::ReadError;
 
 /// What Home reads besides the snapshot.
 #[derive(Clone, Copy, Debug)]
 pub struct HomeFacts<'app> {
     /// `None` without a status reader, as in tests that need none.
-    pub status: Option<&'app Loadable<Status>>,
+    pub status: Option<&'app Loadable<Status, ReadError<Infallible>>>,
     /// Changes with every status reading, see [`crate::reader::Watched::revision`].
     pub status_revision: u64,
-    pub facts: Option<&'app Loadable<Facts>>,
-    pub news: Option<&'app Loadable<News>>,
+    pub facts: Option<&'app Loadable<Facts, ReadError<Infallible>>>,
+    pub news: Option<&'app Loadable<News, ReadError<NewsError>>>,
     /// `None` until the programs were looked for.
     pub programs: Option<&'app Programs>,
     pub programs_failed: bool,

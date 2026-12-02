@@ -12,10 +12,13 @@ pub mod view;
 
 use std::sync::LazyLock;
 
-pub use flags::{Flag, free_parameters};
+pub use flags::Flag;
+pub(crate) use flags::free_parameters;
 pub use picture::PictureSource;
-pub use recheck::{recheck, recheck_grub};
-pub use sdboot::{is_protected, kernel, kernel_default, set_loader, wanted_loader};
+pub use recheck::recheck;
+pub(crate) use recheck::recheck_grub;
+pub(crate) use sdboot::is_protected;
+pub use sdboot::{kernel, kernel_default, set_loader, wanted_loader};
 use toolbox_plan::{
     DefaultEntry, GrubKey, GrubPicture, GrubSetting, GrubState, GrubThemeFile, KernelParameter,
     KernelParameters, KnownPackage, MenuEntryId, PackageName, PlymouthTheme,
@@ -131,7 +134,7 @@ pub fn set(
 /// # Errors
 ///
 /// [`Refusal::Unavailable`] without `/etc/default/grub`.
-pub fn set_remember(
+pub(crate) fn set_remember(
     wish: Toggle,
     fallback: MenuEntryId,
     changes: &mut ChangeSet,
@@ -175,7 +178,7 @@ pub fn parameters(snapshot: &Snapshot, changes: &ChangeSet) -> Result<KernelPara
 /// # Errors
 ///
 /// As [`parameters`], and [`Refusal::TooManyParameters`] for a full list.
-pub fn add_parameter(
+pub(crate) fn add_parameter(
     parameter: KernelParameter,
     changes: &mut ChangeSet,
     snapshot: &Snapshot,
@@ -191,7 +194,7 @@ pub fn add_parameter(
 ///
 /// As [`parameters`], and [`Refusal::ProtectedParameter`] on systemd-boot
 /// for one [`is_protected`] names.
-pub fn remove_parameter(
+pub(crate) fn remove_parameter(
     parameter: &str,
     changes: &mut ChangeSet,
     snapshot: &Snapshot,
@@ -223,7 +226,7 @@ fn set_parameters(
 /// # Errors
 ///
 /// As [`add_parameter`].
-pub fn set_flag(
+pub(crate) fn set_flag(
     flag: Flag,
     wish: Toggle,
     changes: &mut ChangeSet,

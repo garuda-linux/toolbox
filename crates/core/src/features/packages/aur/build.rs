@@ -4,7 +4,7 @@
 #[cfg(test)]
 mod tests;
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use toolbox_plan::{
     BuildRun, InstallReason, PackageName, PlannedAction, RootAction, TargetList, UserAction,
@@ -32,7 +32,9 @@ pub struct Missing {
 struct Merged {
     repo: Vec<(PackageName, Role)>,
     aur: Vec<(PackageName, Role)>,
-    pkgbases: Vec<(PackageName, PackageName)>,
+    /// The pkgbase of each built package, the first order that names it
+    /// decides.
+    pkgbases: BTreeMap<PackageName, PackageName>,
 }
 
 impl Merged {
@@ -40,7 +42,7 @@ impl Merged {
         let mut merged = Self {
             repo: Vec::new(),
             aur: Vec::new(),
-            pkgbases: Vec::new(),
+            pkgbases: BTreeMap::new(),
         };
 
         for order in orders {
@@ -50,11 +52,10 @@ impl Merged {
 
             for build in &order.builds {
                 merge(&mut merged.aur, &build.name, build.role);
-                if !merged.pkgbases.iter().any(|(name, _)| *name == build.name) {
-                    merged
-                        .pkgbases
-                        .push((build.name.clone(), build.base.clone()));
-                }
+                merged
+                    .pkgbases
+                    .entry(build.name.clone())
+                    .or_insert_with(|| build.base.clone());
             }
         }
 
@@ -65,7 +66,7 @@ impl Merged {
     fn bases(&self) -> Vec<PackageName> {
         let mut bases: Vec<PackageName> = Vec::new();
         for (name, _) in &self.aur {
-            if let Some(base) = base_of(&self.pkgbases, name)
+            if let Some(base) = self.pkgbases.get(name)
                 && !bases.contains(base)
             {
                 bases.push(base.clone());
@@ -101,20 +102,25 @@ impl Merged {
             }));
         }
 
+        let mut built: BTreeMap<&PackageName, Vec<(PackageName, InstallReason)>> = BTreeMap::new();
+        for (name, role) in &self.aur {
+            if let Some(base) = self.pkgbases.get(name) {
+                built
+                    .entry(base)
+                    .or_default()
+                    .push((name.clone(), reason_of(name, *role, installed)));
+            }
+        }
+
         for base in bases {
             actions.push(PlannedAction::User(UserAction::BuildAur {
                 base: base.clone(),
                 run: run.clone(),
             }));
 
-            let built: Vec<(PackageName, InstallReason)> = self
-                .aur
-                .iter()
-                .filter(|(name, _)| base_of(&self.pkgbases, name) == Some(base))
-                .map(|(name, role)| (name.clone(), reason_of(name, *role, installed)))
-                .collect();
-
-            actions.extend(installs(run, &built));
+            if let Some(built) = built.get(base) {
+                actions.extend(installs(run, built));
+            }
         }
 
         if let Ok(packages) = TargetList::new(self.make_only(installed)) {
@@ -127,7 +133,7 @@ impl Merged {
     }
 
     /// The MAKE names that no installed package keeps. A protected name stays.
-    fn make_only(&self, installed: &BTreeSet<PackageName>) -> Vec<PackageName> {
+    fn make_only(&self, installed: &BTreeSet<PackageName>) -> BTreeSet<PackageName> {
         self.repo
             .iter()
             .chain(self.aur.iter())
@@ -135,8 +141,6 @@ impl Merged {
                 *role == Role::Make && !installed.contains(name) && protection(name).is_none()
             })
             .map(|(name, _)| name.clone())
-            .collect::<BTreeSet<PackageName>>()
-            .into_iter()
             .collect()
     }
 }
@@ -150,11 +154,11 @@ pub struct Outline {
 }
 
 pub fn outline(order: &AurOrder) -> Outline {
-    let merged = Merged::of(std::slice::from_ref(order));
+    let merged = Merged::of(core::slice::from_ref(order));
 
     Outline {
         bases: merged.bases(),
-        dependencies: names_with(&merged.repo, |role| role != Role::Target),
+        dependencies: names_with(&merged.repo, |role| role != Role::Target).collect(),
     }
 }
 
@@ -209,17 +213,6 @@ pub(crate) fn mentions(order: &AurOrder, name: &PackageName) -> bool {
         || order.builds.iter().any(|build| build.name == *name)
 }
 
-/// The pkgbase of a built package, the first order that names it decides.
-fn base_of<'list>(
-    pkgbases: &'list [(PackageName, PackageName)],
-    name: &PackageName,
-) -> Option<&'list PackageName> {
-    pkgbases
-        .iter()
-        .find(|(known, _)| known == name)
-        .map(|(_, base)| base)
-}
-
 fn merge(lines: &mut Vec<(PackageName, Role)>, name: &PackageName, role: Role) {
     match lines.iter_mut().find(|(known, _)| known == name) {
         Some((_, kept)) => *kept = stronger(*kept, role),
@@ -236,12 +229,14 @@ const fn stronger(left: Role, right: Role) -> Role {
     }
 }
 
-fn names_with(lines: &[(PackageName, Role)], wanted: impl Fn(Role) -> bool) -> Vec<PackageName> {
+fn names_with(
+    lines: &[(PackageName, Role)],
+    wanted: impl Fn(Role) -> bool,
+) -> impl Iterator<Item = PackageName> {
     lines
         .iter()
-        .filter(|(_, role)| wanted(*role))
+        .filter(move |(_, role)| wanted(*role))
         .map(|(name, _)| name.clone())
-        .collect()
 }
 
 /// A package that is installed keeps its reason. A queued target is

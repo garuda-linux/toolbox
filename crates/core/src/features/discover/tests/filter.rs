@@ -5,7 +5,7 @@ use crate::{ChangeSet, Snapshot};
 fn counts(apps: &Apps, search: &str, snapshot: &Snapshot) -> Vec<(String, usize)> {
     apps.categories_matching(search, snapshot, &ChangeSet::default())
         .iter()
-        .map(|category| (category.section.id().to_owned(), category.count))
+        .map(|category| (category.section.id().to_string(), category.count))
         .collect()
 }
 

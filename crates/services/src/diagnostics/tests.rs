@@ -1,5 +1,5 @@
+use core::sync::atomic::AtomicBool;
 use std::sync::Arc;
-use std::sync::atomic::AtomicBool;
 
 use tokio::runtime::Runtime;
 use toolbox_core::features::diagnostics::{Collector, Outcome, Selection};

@@ -24,7 +24,7 @@ pub fn entries() -> Vec<(&'static str, Tab)> {
 
     operations
         .chain(tools)
-        .chain(std::iter::once(reset))
+        .chain(core::iter::once(reset))
         .chain(repairs)
         .collect()
 }

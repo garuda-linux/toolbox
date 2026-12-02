@@ -4,8 +4,9 @@
 use std::fs::File;
 use std::io;
 use std::os::unix::process::ExitStatusExt as _;
-use std::path::Path;
+use std::path::PathBuf;
 use std::process::ExitStatus;
+use std::sync::Arc;
 
 use futures_lite::future::Boxed;
 
@@ -22,17 +23,17 @@ pub enum FixedRunner {
 impl ProgramRunner for FixedRunner {
     fn run(
         &self,
-        _program: &Path,
-        _args: &[String],
+        _program: PathBuf,
+        _args: Vec<String>,
         _stderr: Option<File>,
     ) -> Boxed<Result<ExitStatus, RunError>> {
         let answer = *self;
         Box::pin(async move {
             match answer {
                 Self::Exit(code) => Ok(ExitStatus::from_raw(code << 8)),
-                Self::Missing => Err(RunError::NotStarted(io::Error::from(
+                Self::Missing => Err(RunError::NotStarted(Arc::new(io::Error::from(
                     io::ErrorKind::NotFound,
-                ))),
+                )))),
             }
         })
     }

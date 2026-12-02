@@ -5,7 +5,7 @@
 
 use egui::{Context, Id, Label, ScrollArea, Ui};
 use toolbox_core::Toggle;
-use toolbox_core::features::packages::graph::{required_by, takes_along};
+use toolbox_core::features::packages::graph::Graph;
 use toolbox_core::features::packages::list::Catalog;
 use toolbox_gui_kit::fonts::{BODY, Weight};
 use toolbox_gui_kit::theme::show_scroll;
@@ -34,9 +34,9 @@ impl Removal {
     /// Works out who needs it and what goes along once, when the question
     /// opens.
     pub fn of(package: PackageName, catalog: &Catalog) -> Self {
-        let local = catalog.local();
-        let required = required_by(&package, local);
-        let along = takes_along(std::slice::from_ref(&package), local);
+        let graph = Graph::new(catalog.local());
+        let required = graph.required_by(&package);
+        let along = graph.takes_along(core::slice::from_ref(&package));
         Self {
             package,
             required,

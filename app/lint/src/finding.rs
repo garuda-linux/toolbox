@@ -8,7 +8,7 @@ use regex::Regex;
 use tree_sitter::Point;
 
 use crate::pattern::re;
-use crate::rules::NAMES;
+use crate::rules::names;
 use crate::source::Source;
 
 /// `toolbox-lint: allow(rule-a, rule-b) reason`, on the reported line or
@@ -109,7 +109,10 @@ pub fn apply_allows(source: &Source<'_>, findings: Vec<Finding>) -> Vec<Finding>
             .map(|rule| rule.trim().to_owned())
             .collect();
 
-        for unknown in rules.iter().filter(|rule| !NAMES.contains(&rule.as_str())) {
+        for unknown in rules
+            .iter()
+            .filter(|rule| !names().any(|name| name == rule.as_str()))
+        {
             kept.push(
                 Finding::new(
                     comment.start(),
@@ -117,7 +120,7 @@ pub fn apply_allows(source: &Source<'_>, findings: Vec<Finding>) -> Vec<Finding>
                     format!("`toolbox-lint: allow({unknown})` names no rule."),
                     "A misspelt rule suppresses nothing, and the finding it was meant for still fails.",
                 )
-                .fix(format!("Use one of: {}.", NAMES.join(", "))),
+                .fix(format!("Use one of: {}.", names().collect::<Vec<_>>().join(", "))),
             );
         }
 

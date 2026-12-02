@@ -9,26 +9,18 @@ use super::super::{
 };
 use crate::icons::{self, Icon, colour};
 use crate::testing::{circle_fills, filled_rects, harness, textured_rects};
-use crate::tokens::{self, Hue, Sizes, Tokens, set_page_hue};
+use crate::tokens::{self, Sizes, Tokens};
 
-/// Every fill a tile of any hue or status could paint.
-fn tile_fills(tokens: &Tokens) -> Vec<Color32> {
-    let mut fills: Vec<Color32> = [Hue::Blue, Hue::Green, Hue::Orange]
-        .into_iter()
-        .map(|hue| tokens.tiles.of(hue).fill)
-        .collect();
-
-    fills.extend(
-        [
-            tokens.accent,
-            tokens.secondary,
-            tokens.warning,
-            tokens.success,
-            tokens.error,
-        ]
-        .map(|colour| tokens.status_tile(colour).fill),
-    );
-    fills
+/// Every fill a status tile could paint.
+fn tile_fills(tokens: &Tokens) -> [Color32; 5] {
+    [
+        tokens.accent,
+        tokens.secondary,
+        tokens.warning,
+        tokens.success,
+        tokens.error,
+    ]
+    .map(|colour| tokens.status_tile(colour).fill)
 }
 
 fn tiles_painted<State>(harness: &egui_kittest::Harness<'_, State>) -> Vec<Rect> {
@@ -62,7 +54,6 @@ fn a_section_heading_draws_no_icon() {
 #[test]
 fn a_row_icon_is_a_plain_colour_icon_on_no_tile() {
     let mut harness = harness(600.0, 200.0).build_ui(|ui| {
-        set_page_hue(ui.ctx(), Hue::Green);
         ActionRow::new(icons::NETWORK_WIRED, "Wired").show_without_actions(ui);
     });
 
@@ -84,7 +75,6 @@ fn icon_sizes_follow_kirigami() {
 #[test]
 fn a_link_tile_paints_its_icon_without_a_tile() {
     let mut harness = harness(600.0, 200.0).build_ui(|ui| {
-        set_page_hue(ui.ctx(), Hue::Orange);
         link_tile(
             ui,
             icons::NETWORK_WIRED,

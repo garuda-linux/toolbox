@@ -1,6 +1,7 @@
+use core::time::Duration;
 use std::path::Path;
 use std::sync::Arc;
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 use toolbox_system::testing::launch::FixedRunner;
 

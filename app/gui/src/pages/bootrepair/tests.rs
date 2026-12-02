@@ -6,7 +6,7 @@ use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
 use toolbox_core::features::bootrepair::page::{Facts, Offer, Progress};
 use toolbox_core::features::bootrepair::{Firmware, RepairFacts, Target, Tool, parse_lsblk};
-use toolbox_plan::{PartitionDevice, Password, RootLayout, VolumeDevice};
+use toolbox_plan::{PartitionDevice, Password, RepairRoot, RootLayout, VolumeDevice};
 use toolbox_system::{DryRunRepair, RepairSource as _};
 
 use super::BootRepairPage;
@@ -146,7 +146,9 @@ fn the_boot_menu_is_written_again_after_asking() {
     assert_eq!(
         sent(&harness),
         [Command::from(BootRepairCommand::Repair {
-            system: VolumeDevice::new("/dev/nvme1n1p2").unwrap(),
+            system: RepairRoot::Open {
+                device: VolumeDevice::new("/dev/nvme1n1p2").unwrap(),
+            },
             layout: Some(RootLayout::Subvolume),
             passphrase: None,
             target: None,
@@ -157,7 +159,9 @@ fn the_boot_menu_is_written_again_after_asking() {
 #[test]
 fn a_locked_system_is_repaired_only_with_its_passphrase() {
     let start = BootRepairPage {
-        system: Some("/dev/nvme0n1p1".to_owned()),
+        system: Some(RepairRoot::Locked {
+            partition: PartitionDevice::new("/dev/nvme0n1p1").unwrap(),
+        }),
         ..BootRepairPage::default()
     };
 
@@ -193,7 +197,9 @@ fn a_locked_system_is_repaired_only_with_its_passphrase() {
     assert_eq!(
         sent(&harness),
         [Command::from(BootRepairCommand::Repair {
-            system: VolumeDevice::new("/dev/nvme0n1p1").unwrap(),
+            system: RepairRoot::Locked {
+                partition: PartitionDevice::new("/dev/nvme0n1p1").unwrap(),
+            },
             layout: Some(RootLayout::Subvolume),
             passphrase: Some(Password::new("secret words".to_owned()).unwrap()),
             target: Some(Target::Esp(PartitionDevice::new("/dev/nvme0n1p2").unwrap())),
@@ -233,7 +239,9 @@ fn missing_programs_are_named_and_nothing_is_offered() {
 #[test]
 fn the_passphrase_field_is_named_before_it_and_the_wait_is_explained() {
     let start = BootRepairPage {
-        system: Some("/dev/nvme0n1p1".to_owned()),
+        system: Some(RepairRoot::Locked {
+            partition: PartitionDevice::new("/dev/nvme0n1p1").unwrap(),
+        }),
         ..BootRepairPage::default()
     };
 

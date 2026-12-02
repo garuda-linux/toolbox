@@ -1,5 +1,5 @@
 use super::{LSBLK_ARGUMENTS, parse_lsblk};
-use crate::bootrepair::Encryption;
+use crate::bootrepair::{Encryption, FileSystem};
 
 /// `lsblk` with [`LSBLK_ARGUMENTS`] on the Garuda live ISO in QEMU with
 /// an empty 30 GiB disk.
@@ -23,8 +23,27 @@ fn lsblk_is_asked_for_sizes_in_bytes() {
 fn a_size_in_bytes_is_kept_as_a_number_for_the_page_to_word() {
     let inventory = parse_lsblk(LIMA_BTRFS).unwrap();
 
-    assert_eq!(inventory.disks[0].size, LIMA_DISK_SIZE);
-    assert_eq!(inventory.systems[0].size, LIMA_ROOT_SIZE);
+    assert_eq!(inventory.disks[0].size, Some(LIMA_DISK_SIZE));
+    assert_eq!(inventory.systems[0].size, Some(LIMA_ROOT_SIZE));
+}
+
+#[test]
+fn an_open_system_names_its_file_system() {
+    let inventory = parse_lsblk(LIMA_BTRFS).unwrap();
+
+    assert_eq!(inventory.systems[0].file_system, Some(FileSystem::Btrfs));
+    assert!(inventory.systems[0].asks_layout());
+}
+
+/// Edit: `/dev/vda2` formatted with a file system no Arch installer offers.
+#[test]
+fn a_partition_of_another_file_system_holds_no_system() {
+    let other = LIMA_BTRFS.replace("\"fstype\": \"btrfs\"", "\"fstype\": \"zfs_member\"");
+
+    assert_ne!(other, LIMA_BTRFS);
+    let inventory = parse_lsblk(&other).unwrap();
+
+    assert!(inventory.systems.is_empty(), "{:?}", inventory.systems);
 }
 
 /// Edit: the size of `/dev/vda2` in quotes.
@@ -38,7 +57,7 @@ fn an_lsblk_that_quotes_its_bytes_is_read_too() {
     assert_ne!(quoted, LIMA_BTRFS);
     let inventory = parse_lsblk(&quoted).unwrap();
 
-    assert_eq!(inventory.systems[0].size, LIMA_ROOT_SIZE);
+    assert_eq!(inventory.systems[0].size, Some(LIMA_ROOT_SIZE));
 }
 
 /// Edit: the size of `/dev/vda2` as `"19.5G"`, what `lsblk` prints
@@ -53,7 +72,7 @@ fn a_size_in_another_shape_is_no_size_and_no_error() {
     assert_ne!(worded, LIMA_BTRFS);
     let inventory = parse_lsblk(&worded).unwrap();
 
-    assert_eq!(inventory.systems[0].size, 0);
+    assert_eq!(inventory.systems[0].size, None);
     assert_eq!(inventory.disks.len(), 1);
 }
 
@@ -74,13 +93,13 @@ fn a_card_reader_without_a_card_is_no_disk() {
 #[test]
 fn the_live_iso_offers_only_the_empty_disk() {
     let inventory = parse_lsblk(LIVE).unwrap();
-    let disks: Vec<(&str, u64, bool)> = inventory
+    let disks: Vec<(&str, Option<u64>, bool)> = inventory
         .disks
         .iter()
         .map(|disk| (disk.device.as_str(), disk.size, disk.in_use))
         .collect();
 
-    assert_eq!(disks, [("/dev/vda", LIVE_DISK_SIZE, false)]);
+    assert_eq!(disks, [("/dev/vda", Some(LIVE_DISK_SIZE), false)]);
     assert!(inventory.esps.is_empty(), "{:?}", inventory.esps);
     assert!(inventory.systems.is_empty(), "{:?}", inventory.systems);
 }

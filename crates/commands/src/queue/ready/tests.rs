@@ -1,4 +1,4 @@
-use std::cell::Cell;
+use core::cell::Cell;
 use std::collections::{BTreeMap, BTreeSet};
 
 use toolbox_cli::Exit;
@@ -6,13 +6,12 @@ use toolbox_core::domains::{
     AccountLockFlags, AccountLocks, Accounts, AurPackages, AurWish, CurrentLoader, CurrentUser,
 };
 use toolbox_core::features::boot::set_loader;
-use toolbox_core::features::packages::aur::AurNames;
+use toolbox_core::features::packages::aur::{AurNames, needing_orders};
 use toolbox_core::features::{Guard, Refusal};
 use toolbox_core::testing::Queue as _;
 use toolbox_core::{ChangeSet, SavedChanges, Snapshot, Toggle};
 use toolbox_plan::sdboot::{LoaderSetting, LoaderSettings};
 use toolbox_plan::{PackageName, UserName};
-use toolbox_services::aur_orders::needing;
 use toolbox_services::unprobed::UnprobedReads;
 use toolbox_state::testing::aur::order::OCTOPI_GIT_STDOUT;
 use toolbox_system::testing::aur_orders::FakeAurOrders;
@@ -261,7 +260,10 @@ fn a_build_waiting_for_its_order_is_read_before_the_plan_and_refused_without_one
         refused.message(),
         "`yay-bin` has no build order: paru could not be asked\ncheck that paru runs, then try again"
     );
-    assert_eq!(needing(&changes), [PackageName::new("yay-bin").unwrap()]);
+    assert_eq!(
+        needing_orders(&changes),
+        [PackageName::new("yay-bin").unwrap()]
+    );
 }
 
 #[test]

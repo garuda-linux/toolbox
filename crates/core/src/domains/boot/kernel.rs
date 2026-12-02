@@ -43,14 +43,14 @@ impl SdBootKernelDomain {
         changes.want::<Self>(setting.key(), setting, snapshot);
     }
 
-    pub fn queued_parameters(changes: &ChangeSet) -> Option<KernelParameters> {
+    pub(crate) fn queued_parameters(changes: &ChangeSet) -> Option<KernelParameters> {
         match changes.wish::<Self>(&KernelKey::Parameters) {
             Some(KernelSetting::Parameters(list)) => Some(list.clone()),
             Some(KernelSetting::PlymouthTheme(_)) | None => None,
         }
     }
 
-    pub fn queued_theme(changes: &ChangeSet) -> Option<PlymouthTheme> {
+    pub(crate) fn queued_theme(changes: &ChangeSet) -> Option<PlymouthTheme> {
         match changes.wish::<Self>(&KernelKey::PlymouthTheme) {
             Some(KernelSetting::PlymouthTheme(theme)) => Some(theme.clone()),
             Some(KernelSetting::Parameters(_)) | None => None,

@@ -1,7 +1,7 @@
 use egui::accesskit::Role;
 use egui::vec2;
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
-use toolbox_plan::Toggle;
+use toolbox_plan::{EntryId, Toggle};
 use toolbox_system::skel::shelf::SkelRow;
 
 use super::{kitty, open_tab, page, programs, with};
@@ -28,7 +28,7 @@ fn a_reset_row_names_the_files_it_replaces_in_sight() {
 fn a_long_reset_list_scrolls_and_keeps_its_buttons_in_the_window() {
     let rows: Vec<SkelRow> = (0_u32..40)
         .map(|index| SkelRow {
-            entry: format!("app{index}"),
+            entry: EntryId::new(format!("app{index}")).unwrap(),
             name: format!("App {index}"),
             files: vec![format!("/etc/skel/.config/app{index}/app.conf")],
             targets: vec![format!("~/.config/app{index}/app.conf")],

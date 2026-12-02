@@ -11,10 +11,11 @@ mod tests;
 
 mod sdboot;
 
+use core::fmt;
+use core::sync::atomic::AtomicBool;
+use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::sync::atomic::AtomicBool;
-use std::{fmt, io};
 
 use toolbox_exec::{Environment, locate_program};
 use toolbox_plan::procedure::Program;

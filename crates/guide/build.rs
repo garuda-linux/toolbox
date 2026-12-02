@@ -3,7 +3,7 @@
 //! anything in the folder changes, and `include_str!` makes rustc rebuild
 //! the crate when a page's text changes.
 
-use std::fmt::Write as _;
+use core::fmt::Write as _;
 use std::path::{Path, PathBuf};
 use std::{env, fs, io};
 

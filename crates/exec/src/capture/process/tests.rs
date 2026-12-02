@@ -1,7 +1,8 @@
+use core::time::Duration;
 use std::path::Path;
 use std::process::Command;
 use std::sync::Arc;
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 use crate::capture::{
     CaptureError, Exited, MAX_ERROR_BYTES, MAX_STDIN_BYTES, Policy, run_captured,

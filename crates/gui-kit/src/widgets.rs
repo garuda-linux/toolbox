@@ -67,18 +67,18 @@ pub use buttons::{
     pill_width, pill_width_with_icon, push_height, refresh_button_busy, right_buttons,
     run_now_button, sidebar_button,
 };
-pub use card::{card, card_row, card_row_with, light_rim, padded_card};
+pub use card::{card, card_row, light_rim, padded_card};
 pub use check_row::{CHECK_ROW_HEIGHT, CheckRowTexts, check_row, check_row_with_line};
 pub use chip::{
-    Tone, chip, chips, counted_chips, named_chips, queued_tag, status_dot, status_dot_then, tag,
-    tag_on_row, toggle_chips,
+    Chip, Tone, chip, chips, counted_chips, named_chips, queued_tag, status_dot, status_dot_then,
+    tag, tag_on_row, toggle_chips,
 };
 pub use choice::Choice;
 pub use corner_button::corner_button;
 pub use dim::{dim_picture, dimmed};
 pub use empty::{empty_state, empty_state_action, empty_state_with};
-pub use field::{forget_text, text_field, text_field_with_unit};
-pub use filter_chips::{Chip, filter_chips};
+pub use field::{forget_text, text_field};
+pub use filter_chips::{Filter, filter_chips};
 pub use focus::{edge_ring, focus_from_keyboard, install as install_focus};
 pub use form::{form_row, under_form_control};
 use heading::mark_heading;
@@ -89,7 +89,7 @@ pub use heading::{
 pub use highlight::{highlighted, matches};
 pub use icon_tile::{ICON_EDGE, paint_icon};
 pub use layout::{
-    MIN_TEXT_WIDTH, split_row, split_row_in, title_capitals_top, title_line, trailing,
+    MIN_TEXT_WIDTH, Wrap, split_row, split_row_in, title_capitals_top, title_line, trailing,
 };
 pub use letter_tile::{hue_of, initial, paint_letter_tile};
 pub use link_row::link_row_at_least;
@@ -111,7 +111,7 @@ pub use nav::{
     EdgeFade, HIGHLIGHT_TOP, ICON as NAV_ICON, NAV_INSET, NavDensity, NavLook, SIDE_INSET,
     group_label, group_label_height, highlight_rect, nav_divider, nav_divider_height, nav_row,
 };
-pub use number::{Digits, NumberCommit, NumberField, NumberResponse};
+pub use number::{NumberCommit, NumberField, NumberResponse};
 pub use page::{BodyShape, PageParts, cover_page_bottom, page_layout_shaped, start_page_entry};
 pub use property::{PropertyList, PropertyTexts, property_list, property_text_rise};
 pub use removable::{lock_mark, locked_tag, removable_tag};
@@ -127,7 +127,7 @@ pub use spin::{SpinTexts, spin_field};
 pub use status_tile::{paint_status_tile, status_tile, status_word};
 pub use switch::switch;
 pub use text::{line, mono_small, rich};
-pub use text_box::{text_box, text_box_at};
+pub use text_box::text_box;
 pub use text_link::{counted_disclosure, disclosure, text_button, text_link};
 pub use tile::link_tile;
-pub use top_light::paint_top_light;
+pub(crate) use top_light::paint_top_light;

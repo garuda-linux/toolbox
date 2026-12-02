@@ -40,6 +40,6 @@ fn user_unit_changes_are_named_like_their_unit() {
     assert!(UserUnits::is_satisfied(
         &unit("a.service"),
         &Toggle::On,
-        &EnabledUserUnits(std::iter::once(unit("a.service")).collect())
+        &EnabledUserUnits(core::iter::once(unit("a.service")).collect())
     ));
 }

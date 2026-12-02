@@ -12,8 +12,8 @@ mod tests;
 use std::sync::LazyLock;
 
 use toolbox_plan::{
-    BootloaderId, DiskDevice, InstalledSystem, PartitionDevice, Password, Plan, RepairWork,
-    RootAction, RootLayout, VolumeDevice,
+    BootloaderId, DiskDevice, InstalledSystem, PartitionDevice, Password, Plan, RepairRoot,
+    RepairWork, RootAction, RootLayout,
 };
 pub use toolbox_state::bootrepair::{
     Disk, Encryption, Esp, Firmware, InvalidListing, Inventory, LSBLK_ARGUMENTS, RepairFacts,
@@ -48,7 +48,7 @@ pub enum Refusal {
 /// a locked system.
 #[derive(Debug)]
 pub struct Wish {
-    pub system: VolumeDevice,
+    pub system: RepairRoot,
     pub layout: Option<RootLayout>,
     pub passphrase: Option<Password>,
 }
@@ -86,12 +86,12 @@ pub fn plan_regenerate(facts: &RepairFacts, wish: Wish) -> Result<Plan, Refusal>
 
 /// The free ESP on a disk of `system`, where systemd-boot builds its
 /// images. Only on UEFI, the only way systemd-boot starts.
-pub fn rebuild_esp(facts: &RepairFacts, system: &VolumeDevice) -> Option<PartitionDevice> {
+pub fn rebuild_esp(facts: &RepairFacts, system: &RepairRoot) -> Option<PartitionDevice> {
     if facts.firmware != Firmware::Uefi {
         return None;
     }
 
-    let disks = &facts.inventory.system(system.as_str())?.disks;
+    let disks = &facts.inventory.system(system)?.disks;
 
     facts
         .inventory
@@ -160,7 +160,7 @@ fn chosen(facts: &RepairFacts, wish: Wish) -> Result<(InstalledSystem, Option<Pa
 
     let system = facts
         .inventory
-        .system(wish.system.as_str())
+        .system(&wish.system)
         .ok_or(Refusal::UnknownSystem)?;
 
     if system.in_use {

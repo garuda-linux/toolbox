@@ -40,8 +40,8 @@ pub struct Arrivals {
     asks: (Sender<Ask>, Receiver<Ask>),
 }
 
-impl std::fmt::Debug for Arrivals {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+impl core::fmt::Debug for Arrivals {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         f.debug_struct("Arrivals").finish_non_exhaustive()
     }
 }
@@ -53,7 +53,7 @@ impl Arrival {
         let page = activation
             .page
             .as_ref()
-            .and_then(|name| PageId::from_slug(name.as_ref()));
+            .and_then(|name| name.as_ref().parse::<PageId>().ok());
 
         if activation.page.is_some() && page.is_none() {
             tracing::warn!("another start asked for a page this app does not have");

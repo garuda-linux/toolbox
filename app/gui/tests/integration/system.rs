@@ -1,9 +1,10 @@
 //! Reading the system: the status bar while a read runs and after one
 //! failed, and the queue meeting each new snapshot.
 
+use core::sync::atomic::{AtomicUsize, Ordering};
+use core::time::Duration;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicUsize, Ordering};
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 use crossbeam_channel::{Receiver, Sender};
 use egui::Theme;

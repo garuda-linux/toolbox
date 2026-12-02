@@ -11,7 +11,7 @@ use std::sync::Arc;
 use toolbox_aur::AurSource;
 use toolbox_cli::Exit;
 use toolbox_core::domains::{AccountLockFlags, CurrentLoader, waiting_orders};
-use toolbox_core::features::packages::aur::{AurCatalog, AurNames};
+use toolbox_core::features::packages::aur::{AurCatalog, AurNames, needing_orders};
 use toolbox_core::features::{Guard, Refusal, Unchecked};
 use toolbox_core::{ChangeSet, SavedChanges, Snapshot};
 use toolbox_plan::PackageName;
@@ -94,7 +94,7 @@ pub fn checked(
 ///
 /// [`Refused::Unavailable`] naming the waiting builds.
 fn sudo_waits(changes: &ChangeSet, through_sudo: bool) -> Result<(), Refused> {
-    let waiting = aur_orders::needing(changes);
+    let waiting = needing_orders(changes);
     if !through_sudo || waiting.is_empty() {
         return Ok(());
     }

@@ -42,13 +42,14 @@ toolbox-text = { path = "crates/text" }
 
 alacritty_terminal = { version = "0.26", default-features = false }
 # Each alpm major targets one libalpm major (5: libalpm 16).
-alpm = "5.0.2"
+# `checkver`: the build stops on a libalpm whose ABI this alpm does not match.
+alpm = { version = "5.0.2", default-features = false, features = ["checkver", "pkg-config"] }
 
 aes-gcm = { version = "0.11", default-features = false, features = ["alloc", "aes"] }
-base64 = "0.23"
+base64 = { version = "0.23", default-features = false, features = ["alloc"] }
 bs58 = { version = "0.5", default-features = false, features = ["alloc"] }
 getrandom = "0.4"
-miniz_oxide = "0.9"
+miniz_oxide = { version = "0.9", default-features = false, features = ["with-alloc"] }
 pbkdf2 = { version = "0.13", default-features = false, features = ["hmac"] }
 sha2 = { version = "0.11", default-features = false }
 # System certificates, no bundled list that would age with the package.
@@ -61,7 +62,7 @@ egui = "0.37"
 # Without color_fonts the system colour emoji font draws nothing.
 epaint-color-fonts = { package = "epaint", version = "0.37", default-features = false, features = ["color_fonts"] }
 # Pinned to the skrifa epaint 0.37 links, so the window carries one copy.
-skrifa = "=0.44.0"
+skrifa = { version = "=0.44.0", default-features = false, features = ["std"] }
 # GNOME leaves the title bar to the app. eframe does not pass this feature through.
 winit-csd = { package = "winit", version = "0.30", default-features = false, features = ["wayland-csd-adwaita"] }
 egui-wgpu = { version = "0.37", default-features = false }
@@ -70,22 +71,25 @@ egui_extras = { version = "0.37", default-features = false, features = ["file", 
 # Pinned: it must be the usvg egui_extras 0.37 links, or the options differ in type.
 resvg = { version = "=0.45.1", default-features = false }
 clap = { version = "4.6", default-features = false, features = ["std", "color", "derive", "help", "usage", "error-context", "suggestions", "wrap_help"] }
-anstyle = "1"
+anstyle = { version = "1", default-features = false }
+anyhow = { version = "1.0.104", default-features = false, features = ["std"] }
 clap_complete = { version = "4.6", features = ["unstable-dynamic"] }
 clap_mangen = "0.3"
-crossbeam-channel = "0.5"
+crossbeam-channel = { version = "0.5", default-features = false, features = ["std"] }
 ashpd = { version = "0.14", default-features = false, features = ["file_chooser", "settings", "tokio"] }
-fluent-templates = "0.15"
+# `ignore`: the .ftl walk of `static_loader!` skips hidden and git-ignored files.
+fluent-templates = { version = "0.15", default-features = false, features = ["macros", "ignore"] }
 fluent-syntax = "0.12"
 freedesktop-icons = "0.4"
-icu_calendar = "2.4"
-icu_datetime = { version = "2.4", features = ["compiled_data"] }
+icu_calendar = { version = "2.4", default-features = false, features = ["compiled_data"] }
+icu_datetime = { version = "2.4", default-features = false, features = ["compiled_data"] }
 icu_locale_core = "2.4"
 icu_provider = { version = "2.4", features = ["sync"] }
-fontdb = "0.24"
-notify = "8.2"
-unicode-width = "0.2"
-zeroize = "1.9"
+# `memmap`: the system font scan maps each file instead of reading it whole.
+fontdb = { version = "0.24", default-features = false, features = ["fontconfig", "fs", "memmap"] }
+notify = { version = "8.2", default-features = false }
+unicode-width = { version = "0.2", default-features = false }
+zeroize = { version = "1.9", default-features = false, features = ["alloc"] }
 # Safe close-on-exec by number, which rustix only offers through `borrow_raw`.
 close_fds = "0.3"
 # `video`: `KITTEST_RECORD=1` records each harness to an MP4 through ffmpeg.
@@ -100,12 +104,13 @@ tracing-tracy = { version = "=0.11.4", default-features = false, features = ["en
 tracy-client = { version = "=0.18.4", default-features = false }
 tracy-client-sys = { version = "=0.28.0", default-features = false }
 
-criterion = "0.8"
+# `plotters`: the report draws its plots without gnuplot.
+criterion = { version = "0.8", default-features = false, features = ["cargo_bench_support", "plotters"] }
 futures-lite = { version = "2", default-features = false }
 log = { version = "0.4", features = ["std"] }
 jiff = { version = "1.0", default-features = false, features = ["std", "tz-system", "tzdb-zoneinfo"] }
 # rustix has no stable signal disposition API.
-libc = "0.2"
+libc = { version = "0.2", default-features = false }
 # `log`: the root helper has no tracing subscriber, only a `log` logger.
 tracing = { version = "0.1", default-features = false, features = ["std", "log"] }
 tracing-subscriber = { version = "0.3", default-features = false, features = ["env-filter", "registry", "std"] }
@@ -117,22 +122,23 @@ quick-xml = { version = "0.42", default-features = false }
 # `std`: its HandleError is an Error only with it.
 raw-window-handle = { version = "0.6", features = ["std"] }
 pulldown-cmark = { version = "0.13", default-features = false }
-regex = "1"
-rustix = "1"
-serde = { version = "1", features = ["derive"] }
+# `unicode`: diagnostics redact user and host names between Unicode word boundaries.
+regex = { version = "1", default-features = false, features = ["perf", "std", "unicode"] }
+rustix = { version = "1", default-features = false, features = ["std"] }
+serde = { version = "1", default-features = false, features = ["derive", "std"] }
 # `preserve_order`: a user's JSON file keeps its key order when written back.
-serde_json = { version = "1", features = ["preserve_order"] }
+serde_json = { version = "1", default-features = false, features = ["preserve_order", "std"] }
 signal-hook = { version = "0.4", default-features = false }
 strsim = "0.11"
 strum = { version = "0.28", default-features = false, features = ["derive"] }
-tempfile = "3"
-thiserror = "2"
+tempfile = { version = "3", default-features = false, features = ["getrandom"] }
+thiserror = { version = "2", default-features = false, features = ["std"] }
 # The X11 path talks to the window manager directly, as winit does.
 x11rb = "0.13"
-proptest = "1"
+proptest = { version = "1", default-features = false, features = ["std"] }
 tokio = { version = "1", default-features = false }
-toml = "1"
-tree-sitter = "0.27"
+toml = { version = "1", default-features = false, features = ["display", "parse", "serde", "std"] }
+tree-sitter = { version = "0.27", default-features = false }
 tree-sitter-rust = "0.24"
 zbus = { version = "6", default-features = false, features = ["tokio"] }
 # `system`: winit's display is libwayland's, which only the system backend can share.
@@ -207,6 +213,7 @@ rest_pattern_accessible_field = "deny"
 return_and_then = "deny"
 shadow_same = "deny"
 shadow_unrelated = "deny"
+std_instead_of_core = "deny"
 string_slice = "deny"
 todo = "deny"
 undocumented_unsafe_blocks = "deny"

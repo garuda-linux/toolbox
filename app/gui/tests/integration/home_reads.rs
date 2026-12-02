@@ -14,7 +14,8 @@ use crate::common::{TALL, no_note, window};
 use crate::home::{home, host, quiet};
 use crate::system::step_until;
 
-/// Home with a status and a programs reader that always fail.
+/// Home with a status and a programs reader that always stop. Neither
+/// read has an error of its own, so a panic is how they fail.
 fn failing(system: Snapshot) -> (Harness<'static, App>, Runtime) {
     let runtime = Runtime::new().unwrap();
     let handle = runtime.handle().clone();
@@ -22,8 +23,8 @@ fn failing(system: Snapshot) -> (Harness<'static, App>, Runtime) {
     let harness = window(TALL).build_eframe(move |cc| {
         let ctx = cc.egui_ctx.clone();
         let probe = move || (system.clone(), Vec::new());
-        let status = || Err::<Status, _>("no network".to_owned());
-        let programs = || Err::<Programs, _>("no PATH".to_owned());
+        let status = || -> Status { panic!("no network") };
+        let programs = || -> Programs { panic!("no PATH") };
 
         App::new(
             cc,
@@ -34,13 +35,13 @@ fn failing(system: Snapshot) -> (Harness<'static, App>, Runtime) {
                     toolbox_gui::waking::repaint(ctx.clone()),
                     probe,
                 )),
-                status: Some(reader::spawn_fallible(
+                status: Some(reader::spawn(
                     &handle,
                     toolbox_gui::waking::repaint(ctx.clone()),
                     "status",
                     status,
                 )),
-                programs: Some(reader::spawn_fallible(
+                programs: Some(reader::spawn(
                     &handle,
                     toolbox_gui::waking::repaint(ctx),
                     "programs",

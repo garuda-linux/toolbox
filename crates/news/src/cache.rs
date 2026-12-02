@@ -94,14 +94,16 @@ impl NewsSource for Cache {
                 stale: kept.stale,
                 ..kept.copy
             })
-            .map_err(news_error)
+            .map_err(NewsError::from)
     }
 }
 
-fn news_error(failure: CacheError<NewsError>) -> NewsError {
-    match failure {
-        CacheError::Waiting { next } => NewsError::Waiting { next },
-        CacheError::Fetch(why) => why,
-        CacheError::Storage { path, error } => NewsError::Storage { path, error },
+impl From<CacheError<Self>> for NewsError {
+    fn from(failure: CacheError<Self>) -> Self {
+        match failure {
+            CacheError::Waiting { next } => Self::Waiting { next },
+            CacheError::Fetch(why) => why,
+            CacheError::Storage { path, error } => Self::Storage { path, error },
+        }
     }
 }

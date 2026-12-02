@@ -1,4 +1,4 @@
-use std::f32::consts::PI;
+use core::f32::consts::PI;
 
 use egui::accesskit::Role;
 use egui::{Key, Shape};

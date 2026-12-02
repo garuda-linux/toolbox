@@ -7,7 +7,7 @@ use strum::IntoEnumIterator;
 use toolbox_core::features::RefusalText;
 use toolbox_system::Probe;
 
-use super::{available, set_language, text, text_or};
+use super::{available, offered, set_language, shown, text, text_or};
 
 fn ids_of(locale: &Path) -> BTreeSet<String> {
     fs::read_dir(locale)
@@ -171,9 +171,9 @@ fn a_text_without_arguments_is_looked_up_once_per_language() {
     let german = text(&ctx, "page-home");
 
     assert!(matches!(again, Cow::Borrowed(_)));
-    assert!(std::ptr::eq(first.as_ptr(), again.as_ptr()));
+    assert!(core::ptr::eq(first.as_ptr(), again.as_ptr()));
     assert_ne!(first, german);
-    assert!(std::ptr::eq(
+    assert!(core::ptr::eq(
         german.as_ptr(),
         text(&ctx, "page-home").as_ptr()
     ));
@@ -274,17 +274,20 @@ fn every_failed_collection_reason_has_its_text_in_each_language() {
 fn every_apply_hold_has_its_text_in_each_language() {
     use toolbox_core::features::{Guard, ReadState};
 
+    use crate::shell::HoldReason;
+
     let states = [ReadState::Failed, ReadState::Waiting];
     let mut ids = vec![
-        "changes-wait-running",
-        "changes-wait-reading",
-        "changes-wait-orders",
+        HoldReason::Running.text_id(),
+        HoldReason::FirstRead.text_id(),
+        HoldReason::Reading.text_id(),
+        HoldReason::Orders.text_id(),
     ];
 
     for guard in Guard::iter() {
         for locks in states {
             for aur in states {
-                ids.push(guard.hold_text(locks, aur));
+                ids.push(HoldReason::Guard(guard.hold(locks, aur)).text_id());
             }
         }
     }
@@ -307,5 +310,15 @@ fn assert_texts_in_each_language(ids: &[&str]) {
             .collect();
 
         assert!(missing.is_empty(), "no {locale} text for {missing:?}");
+    }
+}
+
+#[test]
+fn every_language_with_texts_is_offered_under_a_code_the_settings_keep() {
+    let offered = offered();
+
+    assert_eq!(offered.len(), available().len());
+    for (code, language) in &offered {
+        assert_eq!(&shown(Some(code), &super::FALLBACK), language);
     }
 }

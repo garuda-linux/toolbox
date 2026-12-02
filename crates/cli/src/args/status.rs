@@ -3,8 +3,8 @@
 #[cfg(test)]
 mod tests;
 
-use std::str::FromStr;
-use std::time::Duration;
+use core::str::FromStr;
+use core::time::Duration;
 
 use clap::Args;
 use jiff::SignedDuration;
@@ -61,17 +61,27 @@ impl Default for Interval {
 
 /// A clap value parser, whose error clap prints as the usage error.
 impl FromStr for Interval {
-    type Err = String;
+    type Err = IntervalError;
 
-    fn from_str(text: &str) -> Result<Self, String> {
-        let parsed: SignedDuration = text.parse().map_err(|_unreadable| {
-            format!("{text:?} is no duration, write it as 30s, 5m or 1h30m")
-        })?;
+    fn from_str(text: &str) -> Result<Self, IntervalError> {
+        let parsed: SignedDuration = text
+            .parse()
+            .map_err(|_unreadable| IntervalError::NoDuration(text.to_owned()))?;
 
         match Duration::try_from(parsed) {
-            Ok(wait) if wait > LONGEST => Err("wait at most 24h between two looks".to_owned()),
+            Ok(wait) if wait > LONGEST => Err(IntervalError::TooLong),
             Ok(wait) if wait >= SHORTEST => Ok(Self(wait)),
-            Ok(_) | Err(_) => Err("wait at least 1s between two looks".to_owned()),
+            Ok(_) | Err(_) => Err(IntervalError::TooShort),
         }
     }
+}
+
+#[derive(Debug, PartialEq, Eq, thiserror::Error)]
+pub enum IntervalError {
+    #[error("{0:?} is no duration, write it as 30s, 5m or 1h30m")]
+    NoDuration(String),
+    #[error("wait at most 24h between two looks")]
+    TooLong,
+    #[error("wait at least 1s between two looks")]
+    TooShort,
 }

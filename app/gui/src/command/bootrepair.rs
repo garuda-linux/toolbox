@@ -3,7 +3,7 @@
 //! plan and nowhere else.
 
 use toolbox_core::features::bootrepair::Target;
-use toolbox_plan::{Password, RootLayout, VolumeDevice};
+use toolbox_plan::{Password, RepairRoot, RootLayout};
 
 use super::{AppCommand, Command};
 
@@ -13,7 +13,7 @@ pub enum BootRepairCommand {
     /// Installs GRUB to `target` again (`Some`), or only writes the boot
     /// menu again (`None`).
     Repair {
-        system: VolumeDevice,
+        system: RepairRoot,
         layout: Option<RootLayout>,
         passphrase: Option<Password>,
         target: Option<Target>,

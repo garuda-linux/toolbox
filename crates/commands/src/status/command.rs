@@ -4,7 +4,8 @@
 #[cfg(test)]
 mod tests;
 
-use std::time::{Duration, Instant};
+use core::time::Duration;
+use std::time::Instant;
 
 use jiff::Timestamp;
 use tokio::runtime::Handle;

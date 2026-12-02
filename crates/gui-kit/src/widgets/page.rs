@@ -1,8 +1,9 @@
 mod body;
 mod purpose;
 
-use std::fmt::Debug;
-use std::hash::{BuildHasher as _, BuildHasherDefault, DefaultHasher, Hash};
+use core::fmt::Debug;
+use core::hash::{BuildHasher as _, BuildHasherDefault, Hash};
+use std::hash::DefaultHasher;
 
 pub use body::BodyShape;
 use body::Room;

@@ -2,11 +2,12 @@
 //! reads the AccessKit tree egui built and decides the step, before the
 //! next frame it hands egui the pointer and key events of that step.
 
+use core::fmt::{self, Debug, Formatter};
+use core::time::Duration;
 use std::collections::VecDeque;
-use std::fmt::{self, Debug, Formatter};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::Arc;
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 use crossbeam_channel::Receiver;
 use egui::accesskit::{Action, ActionRequest, NodeId, Role, TreeId};
@@ -197,7 +198,7 @@ impl Runner {
 
         let root = Found(self.tree.as_ref()?.root());
         let node = root.query_all_by_label(label).next()?.0;
-        let parents: Vec<String> = std::iter::successors(node.parent(), AccessKitNode::parent)
+        let parents: Vec<String> = core::iter::successors(node.parent(), AccessKitNode::parent)
             .map(|parent| described(&parent))
             .collect();
 
@@ -281,9 +282,9 @@ impl Runner {
         };
 
         self.shot = None;
-        match save(&self.dir.join(format!("{name}.png")), &image) {
+        match super::save(&self.dir.join(format!("{name}.png")), &image) {
             Ok(()) => Outcome::Done,
-            Err(reason) => Outcome::Failed(reason),
+            Err(error) => Outcome::Failed(error.verdict()),
         }
     }
 
@@ -292,7 +293,7 @@ impl Runner {
         let Some(answer) = &self.menu else {
             match menu::click(ctx, label) {
                 Some(Ok(answer)) => self.menu = Some(answer),
-                Some(Err(reason)) => return Outcome::Failed(reason),
+                Some(Err(error)) => return Outcome::Failed(error.verdict()),
                 None => {}
             }
 
@@ -308,7 +309,7 @@ impl Runner {
             Ok(took) if took == takes => Outcome::Done,
             Ok(true) => Outcome::Failed(format!("the menu item {label:?} took the click")),
             Ok(false) => Outcome::Failed(format!("no enabled menu item {label:?}")),
-            Err(reason) => Outcome::Failed(reason),
+            Err(error) => Outcome::Failed(error.verdict()),
         }
     }
 
@@ -363,15 +364,6 @@ const fn done_if(done: bool) -> Outcome {
     } else {
         Outcome::Waiting
     }
-}
-
-fn save(path: &Path, image: &ColorImage) -> Result<(), String> {
-    let [width, height] = image.size;
-    let width = u32::try_from(width).map_err(|error| error.to_string())?;
-    let height = u32::try_from(height).map_err(|error| error.to_string())?;
-
-    image::save_buffer(path, image.as_raw(), width, height, image::ColorType::Rgba8)
-        .map_err(|error| format!("cannot save {}: {error}", path.display()))
 }
 
 /// Whether `elapsed` since the last step lets every slide and fade end.

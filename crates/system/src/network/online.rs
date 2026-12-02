@@ -1,7 +1,7 @@
 //! What the Network page asks outside the snapshot: NetworkManager's
 //! connectivity over D-Bus. The public address is `toolbox-services`'s.
 
-use std::time::Duration;
+use core::time::Duration;
 
 use toolbox_plan::UnitScope;
 use toolbox_state::network::Connectivity;
@@ -47,7 +47,7 @@ pub async fn connectivity(check: ConnectivityCheck) -> Connectivity {
         });
 
         match checked.await {
-            Ok(code) => return Connectivity::from_code(code),
+            Ok(code) => return Connectivity::from(code),
             Err(CallError::Unavailable) => return Connectivity::Unknown,
             // A session that may not ask for a check, or a check that took
             // too long, still leaves the state of the last one to read.

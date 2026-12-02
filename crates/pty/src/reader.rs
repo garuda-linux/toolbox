@@ -126,5 +126,5 @@ fn take_text(pending: &mut Vec<u8>) -> String {
 }
 
 fn is_cut_off(bytes: &[u8]) -> bool {
-    std::str::from_utf8(bytes).is_err_and(|error| error.error_len().is_none())
+    core::str::from_utf8(bytes).is_err_and(|error| error.error_len().is_none())
 }

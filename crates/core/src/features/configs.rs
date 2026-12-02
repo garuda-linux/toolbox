@@ -6,6 +6,7 @@
 //! its text only.
 
 pub mod diff;
+mod key;
 pub mod session;
 #[cfg(test)]
 mod tests;
@@ -13,18 +14,18 @@ pub mod viewing;
 
 use std::collections::BTreeSet;
 
-pub use diff::{Change, Diff, Line, hunk_lines};
-use toolbox_catalog::{ConfigEntry, ConfigFileCatalog};
-use toolbox_plan::{ConfigFilePath, EditCopy, Editor, HomePath, Plan, RootAction, UserAction};
+pub use diff::{Change, Diff, Line};
+pub use key::{ConfigKey, InvalidConfigKey};
+use toolbox_catalog::{ConfigEntry, ConfigFileCatalog, SectionId};
+use toolbox_plan::{
+    ConfigFileName, ConfigFilePath, EditCopy, Editor, EntryId, FetchRefusal, HomePath, Plan,
+    RootAction, UserAction,
+};
 pub use toolbox_state::configs::{ConfigEntryLocation, ConfigEntrySpec, Found, Link, Listing};
 use toolbox_text::OutsideText;
 
 use self::session::EditWrite;
 use super::search::{Needle, Searchable};
-
-/// Between an entry's id and the name of a file in its folder. No id and
-/// no file name holds one.
-const KEY_SEPARATOR: char = '/';
 
 /// Why a click on a row did nothing.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, strum::IntoStaticStr, strum::EnumIter)]
@@ -70,8 +71,10 @@ pub enum Action {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Row {
     pub kind: RowKind,
-    /// What the page's commands take: the entry id, or id and file name.
-    pub key: String,
+    /// What the page's commands take. `None` for a section's heading.
+    pub key: Option<ConfigKey>,
+    /// The section a heading names. `None` for every other row.
+    pub section: Option<SectionId>,
     /// English from the catalog, except for a `child`: its file name.
     pub name: String,
     pub path: String,
@@ -88,8 +91,8 @@ pub struct Row {
     /// Where a link leads, as far as it could be followed. `None` without
     /// a link.
     pub target: Option<OutsideText>,
-    /// The code of why a link is not edited here, or empty.
-    pub refusal: &'static str,
+    /// Why a link is not edited here, `None` for a file that is.
+    pub refusal: Option<FetchRefusal>,
     pub expanded: bool,
     pub count: usize,
 }
@@ -134,7 +137,7 @@ impl Searchable for Row {
 pub fn rows(
     catalog: &ConfigFileCatalog,
     listing: &Listing,
-    expanded: &BTreeSet<String>,
+    expanded: &BTreeSet<EntryId>,
     search: &str,
 ) -> Vec<Row> {
     let needle = Needle::new(search);
@@ -154,7 +157,7 @@ pub fn rows(
 
         rows.push(Row {
             kind: RowKind::Section,
-            key: section.id().to_owned(),
+            section: Some(section.id().clone()),
             name: section.title().to_owned(),
             icon: section.icon().to_owned(),
             ..Row::default()
@@ -168,22 +171,15 @@ pub fn rows(
 /// The file behind a row's `key`, when the catalog lists it and the
 /// system has it. A file of a folder must be one the listing found, so a
 /// key can never name a file the page did not show.
-pub fn target(catalog: &ConfigFileCatalog, listing: &Listing, key: &str) -> Option<Target> {
-    let (id, file) = match key.split_once(KEY_SEPARATOR) {
-        Some((id, file)) => (id, Some(file)),
-        None => (key, None),
-    };
+pub fn target(catalog: &ConfigFileCatalog, listing: &Listing, key: &ConfigKey) -> Option<Target> {
+    let entry = catalog.entry(key.entry.as_str())?;
 
-    let entry = catalog.entry(id)?;
-
-    match (listing.get(id)?, file) {
+    match (listing.get(&key.entry)?, &key.file) {
         (Found::File { link: _ }, None) => Some(location(entry)),
-        (Found::Folder(files), Some(file)) if files.iter().any(|name| name == file) => {
-            match entry.location() {
-                ConfigEntryLocation::Home(folder) => folder.join(file).ok().map(Target::Home),
-                ConfigEntryLocation::Root(folder) => folder.join(file).ok().map(Target::Root),
-            }
-        }
+        (Found::Folder(files), Some(file)) if files.contains(file) => match entry.location() {
+            ConfigEntryLocation::Home(folder) => folder.join(file.as_str()).ok().map(Target::Home),
+            ConfigEntryLocation::Root(folder) => folder.join(file.as_str()).ok().map(Target::Root),
+        },
         (Found::File { link: _ } | Found::Folder(_), Some(_) | None) => None,
     }
 }
@@ -194,15 +190,13 @@ pub fn target(catalog: &ConfigFileCatalog, listing: &Listing, key: &str) -> Opti
 pub fn view_target(
     catalog: &ConfigFileCatalog,
     listing: &Listing,
-    key: &str,
+    key: &ConfigKey,
 ) -> Option<ConfigFilePath> {
-    let id = key.split_once(KEY_SEPARATOR).map_or(key, |(id, _file)| id);
-
-    if !catalog.entry(id)?.is_read_only() {
+    if !catalog.entry(key.entry.as_str())?.is_read_only() {
         return None;
     }
 
-    if let Some(Found::File { link: Some(link) }) = listing.get(id)
+    if let Some(Found::File { link: Some(link) }) = listing.get(&key.entry)
         && link.refusal.is_some()
     {
         return None;
@@ -255,13 +249,13 @@ fn location(entry: &ConfigEntry) -> Target {
 fn entry_rows(
     entry: &ConfigEntry,
     found: &Found,
-    expanded: &BTreeSet<String>,
+    expanded: &BTreeSet<EntryId>,
     needle: &Needle,
 ) -> Vec<Row> {
     let target = location(entry);
     let admin = matches!(target, Target::Root(_));
     let base = Row {
-        key: entry.id().to_owned(),
+        key: Some(ConfigKey::entry(entry.id().clone())),
         name: entry.name().to_owned(),
         path: target.shown(),
         description: entry.description().unwrap_or_default().to_owned(),
@@ -274,12 +268,12 @@ fn entry_rows(
     let own_match = needle.finds(&base);
 
     match found {
-        Found::File { link } if own_match => vec![file_row(base, link.as_ref())],
+        Found::File { link } if own_match => vec![file_row(base, &target, link.as_ref())],
         Found::File { link: _ } => Vec::new(),
         Found::Folder(files) => {
-            let shown: Vec<&String> = files
+            let shown: Vec<&ConfigFileName> = files
                 .iter()
-                .filter(|file| own_match || needle.is_in(file))
+                .filter(|file| own_match || needle.is_in(file.as_str()))
                 .collect();
 
             if shown.is_empty() {
@@ -292,12 +286,12 @@ fn entry_rows(
                 .filter(|_| open)
                 .map(|file| Row {
                     kind: RowKind::Child,
-                    key: format!("{}{KEY_SEPARATOR}{file}", entry.id()),
-                    name: file.clone(),
-                    path: format!("{}{KEY_SEPARATOR}{file}", target.shown()),
+                    key: Some(ConfigKey::file(entry.id().clone(), file.clone())),
+                    name: file.to_string(),
+                    path: format!("{}/{file}", target.shown()),
                     description: base.description.clone(),
                     url: base.url.clone(),
-                    action: action(admin, entry.is_read_only(), false),
+                    action: action(&target, entry.is_read_only(), None),
                     admin,
                     read_only: entry.is_read_only(),
                     ..Row::default()
@@ -311,20 +305,20 @@ fn entry_rows(
                 ..base
             };
 
-            std::iter::once(folder).chain(children).collect()
+            core::iter::once(folder).chain(children).collect()
         }
     }
 }
 
-fn file_row(base: Row, link: Option<&Link>) -> Row {
+fn file_row(base: Row, target: &Target, link: Option<&Link>) -> Row {
     let refusal = link.and_then(|link| link.refusal);
 
     Row {
         kind: RowKind::File,
-        action: action(base.admin, base.read_only, refusal.is_some()),
+        action: action(target, base.read_only, refusal),
         link: link.is_some(),
         target: link.map(|link| link.target.clone()),
-        refusal: refusal.map(<&str>::from).unwrap_or_default(),
+        refusal,
         ..base
     }
 }
@@ -332,10 +326,10 @@ fn file_row(base: Row, link: Option<&Link>) -> Row {
 /// A root-owned file is edited, or viewed when it is read-only, unless
 /// it is a link the helper refuses. A file of the user is always edited:
 /// its write follows links as the user, so no link is refused.
-const fn action(admin: bool, read_only: bool, refused: bool) -> Option<Action> {
-    match (admin, read_only, refused) {
-        (true, _, true) => None,
-        (true, true, false) => Some(Action::View),
-        (true, false, false) | (false, _, _) => Some(Action::Edit),
+const fn action(target: &Target, read_only: bool, refusal: Option<FetchRefusal>) -> Option<Action> {
+    match (target, read_only, refusal) {
+        (Target::Root(_), _, Some(_)) => None,
+        (Target::Root(_), true, None) => Some(Action::View),
+        (Target::Root(_), false, None) | (Target::Home(_), _, _) => Some(Action::Edit),
     }
 }

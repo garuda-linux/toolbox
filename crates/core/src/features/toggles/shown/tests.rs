@@ -58,7 +58,7 @@ fn entries_come_with_their_state_and_needs() {
     let shown = sections(&catalog, &snapshot(), &ChangeSet::default(), &[]);
 
     let audio = shown.first().unwrap();
-    assert_eq!(audio.section.id(), "audio");
+    assert_eq!(audio.section.id().as_str(), "audio");
     let ids: Vec<&str> = audio.entries.iter().map(|entry| entry.entry.id()).collect();
     assert_eq!(ids, ["pipewire-support", "jack-support"]);
 
@@ -79,7 +79,11 @@ fn what_the_system_cannot_install_and_empty_sections_are_left_out() {
     let catalog = catalog();
     let shown = sections(&catalog, &snapshot(), &ChangeSet::default(), &[]);
 
-    let ids: Vec<&str> = shown.iter().map(|section| section.section.id()).collect();
+    let ids: Vec<&str> = shown
+        .iter()
+        .map(|section| section.section.id().as_str())
+        .collect();
+
     assert_eq!(ids, ["audio"]);
 }
 
@@ -199,7 +203,10 @@ fn tallies_add_up_to_the_page_count() {
         tallies.into_iter().sum::<Tally>(),
         Tally { on: 1, total: 5 }
     );
-    assert_eq!(std::iter::empty::<Tally>().sum::<Tally>(), Tally::default());
+    assert_eq!(
+        core::iter::empty::<Tally>().sum::<Tally>(),
+        Tally::default()
+    );
 }
 
 /// An installed package the protected list keeps shows on, with its

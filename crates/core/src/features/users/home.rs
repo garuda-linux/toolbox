@@ -105,7 +105,7 @@ pub fn home_movable(user: &UserName, snapshot: &Snapshot) -> Result<(), Refusal>
 /// # Errors
 ///
 /// As [`set_home`].
-pub fn check_home(
+pub(crate) fn check_home(
     user: &UserName,
     home: &HomeDirectory,
     snapshot: &Snapshot,

@@ -103,7 +103,7 @@ impl UserAction {
             )],
             Self::InstallAur { packages } => vec![run(Command::new(Program::Paru)
                 .args(["--sudo", "pkexec", "-S", "--aur", "--"])
-                .args(packages.iter().map(|package| package.as_str().to_owned())))],
+                .args(packages.iter().map(PackageName::as_str)))],
             Self::BuildAur { base, run } => vec![Invocation::Builtin(Builtin::BuildAur {
                 base: base.clone(),
                 run: run.clone(),

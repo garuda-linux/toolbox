@@ -11,7 +11,7 @@ fn is_empty(diff: &Diff<'_>) -> bool {
 }
 
 /// One line per number: `<word> <number>`.
-fn numbered(word: &str, numbers: std::ops::Range<u32>) -> String {
+fn numbered(word: &str, numbers: core::ops::Range<u32>) -> String {
     numbers
         .map(|number| format!("{word} {number}\n"))
         .collect::<Vec<_>>()

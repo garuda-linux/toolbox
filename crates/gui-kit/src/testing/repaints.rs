@@ -1,8 +1,8 @@
 //! The repaints a harness at rest still asks for. egui's own repaint
 //! delay keeps only the soonest request, the observer sees every one.
 
+use core::time::Duration;
 use std::sync::Arc;
-use std::time::Duration;
 
 use egui::{RepaintCause, ViewportId};
 use egui_kittest::Harness;
@@ -44,7 +44,7 @@ pub fn repaints_once_settled<State>(harness: &mut Harness<'_, State>) -> Repaint
     // egui hands out a frame's causes only once the next one began.
     harness.step();
 
-    let delays = std::mem::take(&mut *seen.lock());
+    let delays = core::mem::take(&mut *seen.lock());
     Repaints {
         delays,
         causes: harness.ctx.repaint_causes(),

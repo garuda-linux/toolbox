@@ -1,4 +1,4 @@
-use std::sync::atomic::{AtomicUsize, Ordering};
+use core::sync::atomic::{AtomicUsize, Ordering};
 
 use toolbox_aur::{AurError, AurSource, DownloadError, RequestError};
 use toolbox_core::features::packages::aur::{AurIndex, AurPackage};

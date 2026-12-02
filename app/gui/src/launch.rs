@@ -9,7 +9,7 @@ mod stderr;
 #[cfg(test)]
 mod tests;
 
-use std::fmt::Debug;
+use core::fmt::Debug;
 use std::fs::File;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -117,7 +117,7 @@ impl Launcher for SystemLauncher {
 }
 
 impl Start {
-    async fn run(self) {
+    async fn run(mut self) {
         let name = self.program.display().to_string();
         let short = self
             .program
@@ -125,7 +125,9 @@ impl Start {
             .map_or_else(|| name.clone(), |file| file.to_string_lossy().into_owned());
 
         let (output, stderr) = self.stderr_file(&short).await;
-        let status = match self.runner.run(&self.program, &self.args, stderr).await {
+        let program = core::mem::take(&mut self.program);
+        let args = core::mem::take(&mut self.args);
+        let status = match self.runner.run(program, args, stderr).await {
             Ok(status) => status,
             Err(RunError::NotStarted(error)) => {
                 tracing::error!("cannot start {name}: {error}");

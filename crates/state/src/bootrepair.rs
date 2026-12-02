@@ -9,8 +9,6 @@ pub use lsblk::{InvalidListing, LSBLK_ARGUMENTS, parse_lsblk};
 use toolbox_plan::{DiskDevice, PartitionDevice, RepairRoot, RootLayout};
 use toolbox_text::OutsideText;
 
-const BTRFS: &str = "btrfs";
-
 /// How the running system was started, which is how GRUB must be
 /// installed to be found again.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -40,6 +38,20 @@ impl Tool {
     }
 }
 
+/// The file systems an Arch based system is installed on, named as
+/// `lsblk` names them.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, strum::IntoStaticStr, strum::EnumString)]
+#[strum(serialize_all = "lowercase", const_into_str)]
+pub enum FileSystem {
+    Btrfs,
+    Ext4,
+    Ext3,
+    Ext2,
+    Xfs,
+    F2fs,
+    Jfs,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, strum::IntoStaticStr)]
 #[strum(serialize_all = "lowercase", const_into_str)]
 pub enum Encryption {
@@ -52,10 +64,10 @@ pub enum Encryption {
 pub struct System {
     pub root: RepairRoot,
     pub label: OutsideText,
-    /// In bytes, 0 when lsblk did not say.
-    pub size: u64,
-    /// Empty for a locked root: what is inside shows only once it is open.
-    pub file_system: String,
+    /// In bytes, `None` when lsblk did not say.
+    pub size: Option<u64>,
+    /// `None` for a locked root: what is inside shows only once it is open.
+    pub file_system: Option<FileSystem>,
     pub encryption: Encryption,
     /// The whole disks it lies on, more than one for a volume group.
     pub disks: Vec<DiskDevice>,
@@ -76,7 +88,7 @@ impl System {
     /// on btrfs it may be in the `@` subvolume or at the top, and a
     /// locked root does not show its file system at all.
     pub fn asks_layout(&self) -> bool {
-        self.encryption == Encryption::Locked || self.file_system == BTRFS
+        self.encryption == Encryption::Locked || self.file_system == Some(FileSystem::Btrfs)
     }
 
     /// The layout a repair uses when the page asked for none: Garuda's
@@ -94,8 +106,8 @@ impl System {
 pub struct Esp {
     pub device: PartitionDevice,
     pub label: OutsideText,
-    /// In bytes, 0 when lsblk did not say.
-    pub size: u64,
+    /// In bytes, `None` when lsblk did not say.
+    pub size: Option<u64>,
     pub disk: DiskDevice,
     pub in_use: bool,
 }
@@ -104,8 +116,8 @@ pub struct Esp {
 pub struct Disk {
     pub device: DiskDevice,
     pub model: OutsideText,
-    /// In bytes, 0 when lsblk did not say.
-    pub size: u64,
+    /// In bytes, `None` when lsblk did not say.
+    pub size: Option<u64>,
     pub in_use: bool,
 }
 
@@ -117,8 +129,8 @@ pub struct Inventory {
 }
 
 impl Inventory {
-    pub fn system(&self, device: &str) -> Option<&System> {
-        self.systems.iter().find(|system| system.device() == device)
+    pub fn system(&self, root: &RepairRoot) -> Option<&System> {
+        self.systems.iter().find(|system| &system.root == root)
     }
 
     /// The EFI system partition a reinstall for `system` would take

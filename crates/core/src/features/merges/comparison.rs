@@ -1,7 +1,7 @@
 //! A copy compared with the file in use as byte ranges, so the dialog diffs
 //! once per text, not per frame.
 
-use std::ops::Range;
+use core::ops::Range;
 
 use toolbox_plan::{ConfigText, InvalidConfigText, Resolution};
 

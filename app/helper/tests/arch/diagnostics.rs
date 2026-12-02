@@ -8,7 +8,7 @@ use toolbox_plan::protocol::{MAX_READ_OUTPUT_BYTES, ProgramAnswer};
 use crate::common::TestResult;
 use crate::in_test_image;
 
-fn read(kind: &str) -> Result<ProgramAnswer, Box<dyn std::error::Error>> {
+fn read(kind: &str) -> Result<ProgramAnswer, Box<dyn core::error::Error>> {
     let output = crate::oneshot::output(&["logs", kind])?;
 
     let answer = String::from_utf8(output.stdout)?;

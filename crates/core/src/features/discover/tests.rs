@@ -126,7 +126,7 @@ fn apps_the_repositories_do_not_offer_are_hidden_and_not_counted() {
     let counts: Vec<(&str, usize)> = apps
         .categories_matching("", &snapshot, &changes)
         .iter()
-        .map(|category| (category.section.id(), category.count))
+        .map(|category| (category.section.id().as_str(), category.count))
         .collect();
 
     assert_eq!(counts, [("internet", 1), ("utilities", 1)]);
@@ -135,7 +135,7 @@ fn apps_the_repositories_do_not_offer_are_hidden_and_not_counted() {
     let left: Vec<&str> = apps
         .categories_matching("", &none, &changes)
         .iter()
-        .map(|category| category.section.id())
+        .map(|category| category.section.id().as_str())
         .collect();
 
     assert_eq!(left, ["internet"], "an empty category is hidden");

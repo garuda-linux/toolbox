@@ -8,8 +8,8 @@
 #[cfg(test)]
 mod tests;
 
+use core::time::Duration;
 use std::sync::Arc;
-use std::time::Duration;
 
 use tokio::runtime::Handle;
 use tokio::time::Instant;

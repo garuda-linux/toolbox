@@ -379,3 +379,18 @@ fn attention_wins_over_a_part_that_failed() {
 
     assert_eq!(exit(&shown), Exit::Attention);
 }
+
+#[test]
+fn updates_and_health_as_json_keep_their_words() {
+    let now = Timestamp::UNIX_EPOCH + DAY * 100_i32;
+    let json = serde_json::to_string(&view(&status(now), &Ok(false), now)).unwrap();
+
+    assert!(
+        json.contains(r#""updates":{"state":"ok","value":[{"id":"firefox","from":"1","to":"2"},"#),
+        "{json}"
+    );
+    assert!(
+        json.contains(r#""health":{"state":"ok","value":[{"level":"low","message":"The keyring is older than three months.","fix_available":true}]}"#),
+        "{json}"
+    );
+}

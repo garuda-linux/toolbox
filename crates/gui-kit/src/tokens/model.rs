@@ -2,7 +2,7 @@
 
 use egui::Color32;
 
-use super::{CodeInks, Roles, Sizes, Tiles};
+use super::{CodeInks, LetterTiles, Roles, Sizes};
 use crate::terminal_colors::Ansi;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -154,6 +154,6 @@ pub struct Tokens {
     pub shadow: Color32,
     /// The shadow under a control, the shadow shade at 40 of 255 (darklyhelper.cpp:592).
     pub control_shadow: Color32,
-    pub tiles: Tiles,
+    pub tiles: LetterTiles,
     pub sizes: Sizes,
 }

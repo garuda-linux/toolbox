@@ -2,10 +2,10 @@
 //! questions. Only from a terminal, and only while a step runs: pkexec asks
 //! for the password before any step, so nothing typed for it is read here.
 
+use core::time::Duration;
 use std::io::{BufRead as _, IsTerminal as _};
 use std::sync::Arc;
 use std::thread::JoinHandle;
-use std::time::Duration;
 
 use rustix::event::{PollFd, PollFlags, Timespec, poll};
 use toolbox_services::apply::ApplyCommand;

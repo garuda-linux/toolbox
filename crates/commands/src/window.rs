@@ -51,7 +51,9 @@ pub fn opening(window: &Window) -> Result<Opening, OpeningError> {
             .page
             .as_ref()
             .map(|id| {
-                PageId::from_slug(id.as_ref()).ok_or_else(|| OpeningError::NoPage(id.clone()))
+                id.as_ref()
+                    .parse::<PageId>()
+                    .map_err(|_unknown| OpeningError::NoPage(id.clone()))
             })
             .transpose()?
     };

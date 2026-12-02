@@ -87,9 +87,14 @@ pub fn run(ctx: &Context, run: &PageRun) -> Option<Cow<'static, str>> {
 
 pub fn list(ctx: &Context, names: impl IntoIterator<Item = impl AsRef<str>>) -> String {
     let separator = i18n::text(ctx, "users-list-separator");
-    names
-        .into_iter()
-        .map(|name| name.as_ref().to_owned())
-        .collect::<Vec<_>>()
-        .join(&separator)
+    let mut text = String::new();
+    for (index, name) in names.into_iter().enumerate() {
+        if index > 0 {
+            text.push_str(&separator);
+        }
+
+        text.push_str(name.as_ref());
+    }
+
+    text
 }

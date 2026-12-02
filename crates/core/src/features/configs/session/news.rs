@@ -1,6 +1,10 @@
 //! What goes into an edit and comes out of it: the work a step asks
 //! for and the results the worker threads bring back.
 
+use core::error::Error;
+use std::borrow::Cow;
+use std::sync::Arc;
+
 use toolbox_plan::{ConfigText, EditCopy, Editor, FetchRefusal};
 use toolbox_text::OutsideText;
 
@@ -69,12 +73,23 @@ pub struct Changes {
 }
 
 /// Why a step failed: a code the pages have words for, and the system's own
-/// words when it has some.
-#[derive(Clone, Debug, PartialEq, Eq)]
+/// words or the error behind it when it has some.
+#[derive(Clone, Debug)]
 pub struct Problem {
     pub code: ProblemCode,
-    pub detail: OutsideText,
+    /// What a program printed, such as the helper.
+    pub words: OutsideText,
+    pub source: Option<Arc<dyn Error + Send + Sync>>,
 }
+
+/// An error has no equality of its own, so the text it shows stands in.
+impl PartialEq for Problem {
+    fn eq(&self, other: &Self) -> bool {
+        self.code == other.code && self.detail() == other.detail()
+    }
+}
+
+impl Eq for Problem {}
 
 /// The password dialog's answers mirror `pkexec::Refusal` and the helper's
 /// refusals mirror [`FetchRefusal`], since each has a sentence of its own.
@@ -138,10 +153,29 @@ impl From<FetchRefusal> for ProblemCode {
 }
 
 impl Problem {
-    pub fn new(code: ProblemCode, detail: impl AsRef<str>) -> Self {
+    pub fn new(code: ProblemCode, words: impl AsRef<str>) -> Self {
         Self {
             code,
-            detail: OutsideText::keep_lines(detail.as_ref()),
+            words: OutsideText::keep_lines(words.as_ref()),
+            source: None,
+        }
+    }
+
+    pub fn caused_by(code: ProblemCode, source: Arc<dyn Error + Send + Sync>) -> Self {
+        Self {
+            code,
+            words: OutsideText::keep_lines(""),
+            source: Some(source),
+        }
+    }
+
+    /// The system's own words, else the text of the error behind it.
+    pub fn detail(&self) -> Cow<'_, str> {
+        match &self.source {
+            Some(source) if self.words.is_empty() => {
+                Cow::Owned(OutsideText::keep_lines(&source.to_string()).into_string())
+            }
+            Some(_) | None => Cow::Borrowed(self.words.as_str()),
         }
     }
 }

@@ -1,7 +1,7 @@
 //! The public address, asked only after a click: the one service and the
 //! one part of its answer the page reads.
 
-use std::net::IpAddr;
+use core::net::IpAddr;
 
 /// KDE's service, as Plasma's own setup uses it.
 pub const ADDRESS_SERVICE: &str = "https://geoip.kde.org/v1/ubiquity";

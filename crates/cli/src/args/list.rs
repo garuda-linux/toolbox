@@ -62,8 +62,8 @@ pub struct LocalesList {
     pub read: ReadList,
 }
 
-impl std::str::FromStr for Search {
-    type Err = std::convert::Infallible;
+impl core::str::FromStr for Search {
+    type Err = core::convert::Infallible;
 
     fn from_str(text: &str) -> Result<Self, Self::Err> {
         Ok(Self::new(text))

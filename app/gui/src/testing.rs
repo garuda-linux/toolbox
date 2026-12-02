@@ -27,7 +27,7 @@ use toolbox_config::Settings;
 use toolbox_core::{ChangeSet, Snapshot};
 use toolbox_gui_kit::Loadable;
 use toolbox_gui_kit::widgets::{ButtonKind, PageParts, page_layout_shaped};
-use toolbox_news::News;
+use toolbox_news::{News, NewsError};
 pub use toolbox_services::testing::{FixedClock, PATIENCE, poll, until};
 use toolbox_system::{Facts, Status};
 
@@ -67,13 +67,13 @@ pub struct PageFixture {
     pub busy: bool,
     pub console_open: bool,
     /// `None` leaves Home without a status, as without a reader.
-    pub status: Option<Loadable<Status>>,
+    pub status: Option<Loadable<Status, crate::reader::ReadError<core::convert::Infallible>>>,
     /// Raise it with every change to `status` after the first frame, as
     /// the reader does.
     pub status_revision: u64,
     /// `None` leaves Home without its facts, as without a reader.
-    pub facts: Option<Loadable<Facts>>,
-    pub news: Option<Loadable<News>>,
+    pub facts: Option<Loadable<Facts, crate::reader::ReadError<core::convert::Infallible>>>,
+    pub news: Option<Loadable<News, crate::reader::ReadError<NewsError>>>,
     pub recent: Vec<PageId>,
     pub setup_finished: bool,
     pub programs: Option<Programs>,

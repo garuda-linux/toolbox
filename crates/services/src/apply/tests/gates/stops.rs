@@ -1,7 +1,7 @@
 //! A gated plan when the user asks it to stop and the running step still
 //! ends well: nothing behind it may start.
 
-use std::time::Duration;
+use core::time::Duration;
 
 use toolbox_plan::protocol::{Answer, Event, Mode, Outcome};
 

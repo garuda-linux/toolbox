@@ -15,6 +15,7 @@ use toolbox_gui_kit::tokens::{self, Tokens};
 use toolbox_gui_kit::widgets::{RowState, Select, Tone, banner, switch};
 
 use super::PageContext;
+use super::setting_row::Switch;
 use crate::command::AppCommand;
 use crate::i18n;
 use crate::page::PageId;
@@ -69,9 +70,10 @@ where
     }
 }
 
-/// The switch at a list row's edge, `enabled` false while the list waits for
+/// The switch at a list row's edge, disabled while the list waits for
 /// a plan. Returns whether it flipped, by a click or by Space on the focused row.
-pub fn row_switch(ui: &mut Ui, state: &RowState, on: bool, name: &str, enabled: bool) -> bool {
+pub fn row_switch(ui: &mut Ui, state: &RowState, toggle: Switch, name: &str) -> bool {
+    let Switch { on, enabled } = toggle;
     let enabled = enabled && ui.is_enabled();
     let clicked = ui
         .enabled_ui(enabled, |ui| switch(ui, on, name).clicked())

@@ -1,5 +1,5 @@
+use core::time::Duration;
 use std::sync::Arc;
-use std::time::Duration;
 
 use futures_lite::future::Boxed;
 use toolbox_core::Snapshot;
@@ -23,6 +23,26 @@ impl UnitLister for Recorded {
             match scope {
                 UnitScope::System => Ok(Arc::new(vec![unit("sshd.service")])),
                 UnitScope::User => Err(CallError::Unavailable),
+            }
+        })
+    }
+}
+
+/// Answers the user's list at once and the system's only once let go.
+struct SlowSystem {
+    release: Arc<tokio::sync::Notify>,
+}
+
+impl UnitLister for SlowSystem {
+    fn list(&self, scope: UnitScope) -> Boxed<UnitList> {
+        let release = Arc::clone(&self.release);
+        Box::pin(async move {
+            match scope {
+                UnitScope::System => {
+                    release.notified().await;
+                    Ok(Arc::new(vec![unit("sshd.service")]))
+                }
+                UnitScope::User => Ok(Arc::new(vec![unit("pipewire.service")])),
             }
         })
     }
@@ -166,4 +186,23 @@ async fn the_units_await_only_lists_an_open_page_asked_for() {
         units.get(UnitScope::User).error().is_some(),
         "a failure ends the wait"
     );
+}
+#[tokio::test]
+async fn each_scope_lands_as_soon_as_its_own_list_does() {
+    let release = Arc::new(tokio::sync::Notify::new());
+    let mut handle = spawn(
+        &tokio::runtime::Handle::current(),
+        crate::waking::Wake::none(),
+        Arc::new(SlowSystem {
+            release: Arc::clone(&release),
+        }),
+        Duration::ZERO,
+    );
+
+    handle.open();
+    let units = units_where(&mut handle, |units| units.user.get().is_some()).await;
+    assert!(units.system.is_loading(), "the system's list still runs");
+
+    release.notify_one();
+    units_where(&mut handle, |lists| lists.system.get().is_some()).await;
 }

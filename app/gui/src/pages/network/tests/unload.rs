@@ -1,7 +1,7 @@
 use egui_kittest::kittest::Queryable as _;
 
 use super::{module, page, sent, tab};
-use crate::command::{Command, NetworkCommand};
+use crate::command::{Command, DriverAction, NetworkCommand};
 
 #[test]
 fn unloading_a_driver_asks_first_and_keeps_it_on_no() {
@@ -32,7 +32,7 @@ fn unloading_a_driver_asks_first_and_keeps_it_on_no() {
         sent(&harness),
         [Command::from(NetworkCommand::LoadDriver {
             module: module("e1000e"),
-            load: false,
+            action: DriverAction::Unload,
         })]
     );
 }

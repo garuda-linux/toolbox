@@ -43,8 +43,9 @@ mod tweaks;
 pub mod window;
 mod written;
 
+use core::num::NonZeroUsize;
+use std::borrow::Cow;
 use std::io::Write;
-use std::num::NonZeroUsize;
 use std::sync::Arc;
 
 use serde::Serialize;
@@ -287,9 +288,9 @@ fn pages(read: Read, out: &mut Out<'_>) -> Exit {
         head: &["PAGE", "NAME"],
         rows: rows
             .iter()
-            .map(|row| Row::cells(Mark::Blank, &[row.id, &row.name]))
+            .map(|row| Row::new(Mark::Blank, [row.id, &row.name]))
             .collect(),
-        hint: Some("garuda-toolbox --page <page>".to_owned()),
+        hint: Some(Cow::Borrowed("garuda-toolbox --page <page>")),
     })
 }
 
@@ -313,8 +314,11 @@ fn diagnose(args: &Diagnostics, runtime: &Runtime, out: &mut Out<'_>) -> Exit {
         args.report.0,
         // Diagnostics change nothing, so a dry run only keeps the
         // report from going out.
-        args.upload && !args.confirm.dry_run,
-        args.confirm.yes,
+        match (args.upload && !args.confirm.dry_run, args.confirm.yes) {
+            (false, _) => diagnostics::Share::Skip,
+            (true, false) => diagnostics::Share::Asking,
+            (true, true) => diagnostics::Share::Confirmed,
+        },
         runtime.handle(),
         Arc::new(SystemDiagnostics::system(launcher)),
         transport,

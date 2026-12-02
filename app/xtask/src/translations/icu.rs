@@ -245,6 +245,6 @@ pub fn parse(written: &str) -> Result<Vec<Part>, String> {
 
 fn push_text(parts: &mut Vec<Part>, text: &mut String) {
     if !text.is_empty() {
-        parts.push(Part::Text(std::mem::take(text)));
+        parts.push(Part::Text(core::mem::take(text)));
     }
 }

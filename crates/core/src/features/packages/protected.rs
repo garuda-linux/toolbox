@@ -8,7 +8,7 @@ mod tests;
 use toolbox_plan::{PackageName, Protection, protection};
 use toolbox_state::packages::PackageGraph;
 
-use super::graph::takes_along;
+use super::graph::Graph;
 use crate::Snapshot;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -33,7 +33,7 @@ pub fn may_remove(package: &PackageName) -> Result<(), Protection> {
 ///
 /// [`CascadeRefusal`] without the graph or for the first protected
 /// dependency that would go.
-pub fn may_remove_with_cascade(
+pub(crate) fn may_remove_with_cascade(
     targets: &[PackageName],
     snapshot: &Snapshot,
 ) -> Result<(), CascadeRefusal> {
@@ -41,7 +41,8 @@ pub fn may_remove_with_cascade(
         .part::<PackageGraph>()
         .ok_or(CascadeRefusal::Unread)?;
 
-    takes_along(targets, &graph.0)
+    Graph::new(&graph.0)
+        .takes_along(targets)
         .into_iter()
         .find_map(|along| protection(&along).map(|why| CascadeRefusal::TakesAlong(why, along)))
         .map_or(Ok(()), Err)

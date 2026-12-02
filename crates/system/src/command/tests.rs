@@ -1,7 +1,8 @@
+use core::time::Duration;
 use std::ffi::OsStr;
 use std::path::Path;
 use std::thread;
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 use super::{output, run, run_within};
 use crate::{Failure, ProbeError};

@@ -3,7 +3,8 @@ mod tests;
 
 pub mod terminal;
 
-use std::num::NonZeroUsize;
+use core::num::NonZeroUsize;
+use std::borrow::Cow;
 
 use serde::Serialize;
 use toolbox_cli::Exit;
@@ -45,8 +46,8 @@ struct Heading<'a> {
 }
 
 impl Named for GuideRow {
-    fn names(&self) -> Vec<&str> {
-        vec![&self.page, &self.title]
+    fn names(&self) -> impl Iterator<Item = &str> {
+        [self.page.as_str(), self.title.as_str()].into_iter()
     }
 }
 
@@ -75,14 +76,14 @@ fn list(list: &ReadList, out: &mut Out<'_>) -> Exit {
         rows: rows
             .iter()
             .map(|row| {
-                Row::plain(vec![
-                    row.page.clone(),
-                    row.title.clone(),
-                    row.part.clone().unwrap_or_default(),
+                Row::plain([
+                    row.page.as_str(),
+                    row.title.as_str(),
+                    row.part.as_deref().unwrap_or_default(),
                 ])
             })
             .collect(),
-        hint: Some("garuda-toolbox guide show <page>".to_owned()),
+        hint: Some(Cow::Borrowed("garuda-toolbox guide show <page>")),
     })
 }
 

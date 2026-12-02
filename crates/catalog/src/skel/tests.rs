@@ -47,7 +47,7 @@ fn parses_entries_with_paths_relative_to_skel() {
     let catalog = SkelCatalog::parse(&text, "test.toml").unwrap();
     let entry = &catalog.entries()[0];
 
-    assert_eq!(entry.id(), "bash");
+    assert_eq!(entry.id().as_str(), "bash");
     assert_eq!(entry.name(), "Bash");
     assert_eq!(
         entry.files(),
@@ -199,7 +199,11 @@ fn load_errors_name_the_file() {
 #[test]
 fn the_shipped_catalog_has_its_nineteen_entries() {
     let catalog = SkelCatalog::load(&crate::source_dir()).unwrap();
-    let ids: Vec<&str> = catalog.entries().iter().map(super::SkelEntry::id).collect();
+    let ids: Vec<&str> = catalog
+        .entries()
+        .iter()
+        .map(|entry| entry.id().as_str())
+        .collect();
 
     assert_eq!(ids, EXPECTED_IDS);
 

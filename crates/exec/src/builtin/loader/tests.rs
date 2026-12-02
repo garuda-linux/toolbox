@@ -5,6 +5,7 @@ use toolbox_plan::sdboot::{LoaderChange, LoaderSetting, LoaderTimeout};
 
 use super::edit_loader_conf;
 use crate::builtin::FileChange;
+use crate::sdboot::SdBootError;
 
 /// Files of the Garuda Lima image.
 const MOUNTINFO: &[u8] = toolbox_plan::testing::sdboot::MOUNTINFO.as_bytes();
@@ -86,7 +87,10 @@ fn without_a_mounted_esp_nothing_is_written() {
 
     fs::write(dir.path().join("proc/self/mountinfo"), without).unwrap();
 
-    edit_loader_conf(dir.path(), &timeout(5)).unwrap_err();
+    assert!(matches!(
+        edit_loader_conf(dir.path(), &timeout(5)),
+        Err(SdBootError::NoEsp)
+    ));
     assert_eq!(
         fs::read_to_string(dir.path().join("efi/loader/loader.conf")).unwrap(),
         LOADER_CONF

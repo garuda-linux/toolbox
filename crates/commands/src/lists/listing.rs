@@ -4,11 +4,13 @@
 #[cfg(test)]
 mod tests;
 
-use std::fmt::Write as _;
+use core::fmt::Write as _;
+use std::borrow::Cow;
 
 use toolbox_cli::output::{Mark, Row};
+use toolbox_core::Toggle;
 use toolbox_core::features::services::ActiveState;
-use toolbox_plan::{ShellPath, UnitScope};
+use toolbox_plan::{ShellPath, UnitScope, UserName};
 
 use super::{GroupRow, KernelRow, LocaleRow, ServiceRow, ToggleRow, UserRow};
 use crate::out::Listing;
@@ -46,17 +48,19 @@ pub fn services<'a>(rows: &[&'a ServiceRow], scope: UnitScope) -> Listing<'a> {
                 };
 
                 let boot = if row.at_boot { "at boot" } else { "" };
-                Row::cells(mark, &[row.name.as_str(), state, boot])
+                Row::new(mark, [row.name.as_str(), state, boot])
             })
             .collect(),
-        hint: Some(format!("garuda-toolbox services start{user} <name>")),
+        hint: Some(Cow::Owned(format!(
+            "garuda-toolbox services start{user} <name>"
+        ))),
     }
 }
 
 /// Switches and apps alike: the id to type first, then the title.
-pub fn toggles<'a>(rows: &[&'a ToggleRow], title: &'a str, hint: &str) -> Listing<'a> {
-    let on = count(rows, |row| row.state == "on");
-    let unknown = count(rows, |row| row.state == "unknown");
+pub fn toggles<'a>(rows: &[&'a ToggleRow], title: &'a str, hint: &'static str) -> Listing<'a> {
+    let on = count(rows, |row| row.state == Some(Toggle::On));
+    let unknown = count(rows, |row| row.state.is_none());
     let mut summary = format!("{}, {on} on", rows.len());
     if unknown > 0 {
         write!(summary, ", {unknown} unknown").ok();
@@ -70,15 +74,15 @@ pub fn toggles<'a>(rows: &[&'a ToggleRow], title: &'a str, hint: &str) -> Listin
             .iter()
             .map(|row| {
                 let mark = match row.state {
-                    "on" => Mark::On,
-                    "off" => Mark::Off,
-                    _ => Mark::Unknown,
+                    Some(Toggle::On) => Mark::On,
+                    Some(Toggle::Off) => Mark::Off,
+                    None => Mark::Unknown,
                 };
 
-                Row::cells(mark, &[&row.id, row.state, &row.name])
+                Row::new(mark, [&row.id, row.label(), &row.name])
             })
             .collect(),
-        hint: Some(hint.to_owned()),
+        hint: Some(Cow::Borrowed(hint)),
     }
 }
 
@@ -106,10 +110,10 @@ pub fn kernels<'a>(rows: &[&'a KernelRow]) -> Listing<'a> {
 
                 let default = if row.default { "default" } else { "" };
 
-                Row::cells(mark, &[row.name.as_str(), &row.version, state, default])
+                Row::new(mark, [row.name.as_str(), &row.version, state, default])
             })
             .collect(),
-        hint: Some("garuda-toolbox kernels install <name>".to_owned()),
+        hint: Some(Cow::Borrowed("garuda-toolbox kernels install <name>")),
     }
 }
 
@@ -129,10 +133,10 @@ pub fn locales<'a>(rows: &[&'a LocaleRow]) -> Listing<'a> {
                     (false, false) => (Mark::Off, ""),
                 };
 
-                Row::cells(mark, &[row.locale.as_str(), &row.charset, state])
+                Row::new(mark, [row.locale.as_str(), &row.charset, state])
             })
             .collect(),
-        hint: Some("garuda-toolbox locales enable <locale>".to_owned()),
+        hint: Some(Cow::Borrowed("garuda-toolbox locales enable <locale>")),
     }
 }
 
@@ -143,7 +147,7 @@ pub fn users<'a>(rows: &[&'a UserRow], hidden: usize) -> Listing<'a> {
     } else {
         (
             format!("{} shown, {hidden} system accounts hidden", rows.len()),
-            Some("add --all to see them".to_owned()),
+            Some(Cow::Borrowed("add --all to see them")),
         )
     };
 
@@ -159,9 +163,9 @@ pub fn users<'a>(rows: &[&'a UserRow], hidden: usize) -> Listing<'a> {
                     .as_ref()
                     .map_or_else(|text| text.as_str(), ShellPath::as_str);
 
-                Row::cells(
+                Row::new(
                     Mark::Blank,
-                    &[row.name.as_str(), row.full_name.as_str(), shell],
+                    [row.name.as_str(), row.full_name.as_str(), shell],
                 )
             })
             .collect(),
@@ -176,7 +180,10 @@ pub fn groups<'a>(rows: &[&'a GroupRow]) -> Listing<'a> {
         head: &["GROUP", "MEMBERS"],
         rows: rows
             .iter()
-            .map(|row| Row::plain(vec![row.name.as_str().to_owned(), row.members.join(", ")]))
+            .map(|row| {
+                let members: Vec<&str> = row.members.iter().map(UserName::as_str).collect();
+                Row::plain([Cow::from(row.name.as_str()), Cow::from(members.join(", "))])
+            })
             .collect(),
         hint: None,
     }

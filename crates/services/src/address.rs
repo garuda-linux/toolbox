@@ -4,8 +4,8 @@
 #[cfg(test)]
 mod tests;
 
-use std::net::IpAddr;
-use std::time::Duration;
+use core::net::IpAddr;
+use core::time::Duration;
 
 use toolbox_https::{Https, RequestError, Rules};
 use toolbox_state::network::{ADDRESS_SERVICE, public_address};

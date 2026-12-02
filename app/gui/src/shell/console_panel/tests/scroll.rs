@@ -51,9 +51,9 @@ fn the_running_step_scrolls_into_view() {
                 id: StepId::new(number),
                 command: format!("step {number}"),
                 state: match number.cmp(&running) {
-                    std::cmp::Ordering::Less => StepState::Succeeded,
-                    std::cmp::Ordering::Equal => StepState::Running,
-                    std::cmp::Ordering::Greater => StepState::Waiting,
+                    core::cmp::Ordering::Less => StepState::Succeeded,
+                    core::cmp::Ordering::Equal => StepState::Running,
+                    core::cmp::Ordering::Greater => StepState::Waiting,
                 },
                 kind: StepKind::Plain,
             })

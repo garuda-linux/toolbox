@@ -5,12 +5,12 @@
 #[cfg(test)]
 mod tests;
 
+use core::future::Future;
+use core::pin::Pin;
 use std::fmt;
-use std::future::Future;
-use std::pin::Pin;
 use std::sync::Arc;
 
-use toolbox_state::network::{Connectivity, InterfaceCard, RadioTarget};
+use toolbox_state::network::{Connectivity, InterfaceCard, RadioSwitch, RadioTarget};
 
 use super::interfaces::system_cards;
 use super::online::{ConnectivityCheck, connectivity};
@@ -30,7 +30,7 @@ pub trait NetworkActions: Send + Sync {
     /// Blocks or unblocks a radio. Blocks, so call it off the GUI thread.
     ///
     /// # Errors
-    fn set_radio(&self, target: RadioTarget, blocked: bool) -> Result<(), ProbeError>;
+    fn set_radio(&self, target: RadioTarget, switch: RadioSwitch) -> Result<(), ProbeError>;
 }
 
 pub struct SystemActions {
@@ -58,7 +58,7 @@ impl NetworkActions for SystemActions {
         Box::pin(system_cards())
     }
 
-    fn set_radio(&self, target: RadioTarget, blocked: bool) -> Result<(), ProbeError> {
-        self.network.set_radio(target, blocked)
+    fn set_radio(&self, target: RadioTarget, switch: RadioSwitch) -> Result<(), ProbeError> {
+        self.network.set_radio(target, switch)
     }
 }

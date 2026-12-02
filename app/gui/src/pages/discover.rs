@@ -17,8 +17,8 @@ use toolbox_core::features::discover::{AppOrder, view};
 use toolbox_gui_kit::row_cache::{RowCache, Same};
 use toolbox_gui_kit::widgets::columns::{self, Columns};
 use toolbox_gui_kit::widgets::{
-    BodyShape, Chip, RowHeights, RowList, dimmed, empty_state, empty_state_action, filter_chips,
-    page_toolbar, section_heading,
+    BodyShape, Chip, Filter, RowHeights, RowList, dimmed, empty_state, empty_state_action,
+    filter_chips, page_toolbar, section_heading,
 };
 use toolbox_gui_kit::{UiExt as _, icons};
 
@@ -173,8 +173,9 @@ impl DiscoverPage {
             Chips::of(&ctx, &categories)
         });
 
-        let category = view::category(chips.ids(), self.category.as_ref().map(SectionId::as_str));
-        ui.enabled_ui(listed(context), |ui| self.filters(ui, &chips, category));
+        let picked = view::category(chips.ids(), self.category.as_ref());
+        let category = picked.map(SectionId::as_str);
+        ui.enabled_ui(listed(context), |ui| self.filters(ui, &chips, picked));
         ui.add_space(ui.tokens().sizes.header_gap);
 
         let beside = self.open.is_some();
@@ -245,23 +246,23 @@ impl DiscoverPage {
 
     /// The category chips. They count the matches while a search runs and
     /// still pick a category.
-    fn filters(&mut self, ui: &mut Ui, chips: &Chips, current: Option<&str>) {
+    fn filters(&mut self, ui: &mut Ui, chips: &Chips, current: Option<&SectionId>) {
         let all = Chip {
-            id: None,
+            id: Filter::All,
             title: chips.all.as_str(),
             count: Some(chips.total.as_str()),
         };
 
         let categories = chips.categories.iter().map(|chip| Chip {
-            id: Some(chip.id.as_str()),
+            id: Filter::Only(&chip.id),
             title: chip.title.as_str(),
             count: Some(chip.count.as_str()),
         });
 
-        let options: Vec<_> = std::iter::once(all).chain(categories).collect();
+        let options: Vec<_> = core::iter::once(all).chain(categories).collect();
+        let current = Filter::from(current);
         if let Some(picked) = filter_chips(ui, "discover-categories", &options, current) {
-            // The catalog checked every category's id as it loaded.
-            self.category = picked.and_then(|id| SectionId::new(id).ok());
+            self.category = Option::<&SectionId>::from(picked).cloned();
         }
     }
 

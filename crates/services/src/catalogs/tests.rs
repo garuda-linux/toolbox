@@ -135,7 +135,10 @@ fn the_app_categories_load_together() {
     let apps = AppCatalogs::load(&source_tree());
 
     assert!(apps.problem.is_none());
-    assert_eq!(apps.apps.all().next().unwrap().category.id(), "documents");
+    assert_eq!(
+        apps.apps.all().next().unwrap().category.id().as_str(),
+        "documents"
+    );
     assert!(apps.apps.all().any(|hit| hit.entry.id() == "firefox"));
 }
 
@@ -153,7 +156,12 @@ fn a_broken_category_leaves_the_others() {
     let loaded = AppCatalogs::load(dir.path());
 
     assert_eq!(loaded.problem.unwrap().code, LoadCode::Unreadable);
-    assert!(loaded.apps.all().all(|hit| hit.category.id() == "science"));
+    assert!(
+        loaded
+            .apps
+            .all()
+            .all(|hit| hit.category.id().as_str() == "science")
+    );
     assert!(loaded.apps.all().next().is_some());
 }
 

@@ -1,6 +1,7 @@
+use core::time::Duration;
 use std::sync::Arc;
 use std::thread;
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 use super::waited;
 use crate::interrupt::{Presses, Stopper};

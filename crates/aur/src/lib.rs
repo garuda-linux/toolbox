@@ -12,10 +12,10 @@ mod dump;
 mod https;
 mod transport;
 
+use core::time::Duration;
 use std::io;
 use std::path::PathBuf;
 use std::sync::Arc;
-use std::time::Duration;
 
 pub use cache::Cache;
 pub use dump::DumpError;
@@ -28,7 +28,7 @@ pub use transport::{Answer, Transport};
 pub(crate) const DUMP_URL: &str = "https://aur.archlinux.org/packages-meta-ext-v1.json.gz";
 
 /// The AUR builds the dump once a day, and a failing client must not retry in a loop.
-pub const REFRESH_EVERY: Duration = Duration::from_hours(24);
+pub(crate) const REFRESH_EVERY: Duration = Duration::from_hours(24);
 
 pub trait AurSource: Send + Sync {
     /// Blocks while it downloads, so call it off the frame.
@@ -81,7 +81,7 @@ pub enum AurError {
 
 impl PartialEq for AurError {
     fn eq(&self, other: &Self) -> bool {
-        std::mem::discriminant(self) == std::mem::discriminant(other)
+        core::mem::discriminant(self) == core::mem::discriminant(other)
             && self.to_string() == other.to_string()
     }
 }

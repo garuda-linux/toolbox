@@ -39,7 +39,7 @@ fn every_picture_a_page_shows_is_built_in() {
         .pages()
         .iter()
         .flat_map(|page| {
-            all_blocks(page).into_iter().filter_map(move |block| {
+            all_blocks(page).filter_map(move |block| {
                 let Block::Image(picture) = block else {
                     return None;
                 };

@@ -1,12 +1,12 @@
 //! Fixtures of the review tests: a home, a source repository per base and a
 //! stand-in for paru that copies that repository into the clone.
 
+use core::sync::atomic::{AtomicBool, Ordering};
 use std::fs;
 use std::os::unix::fs::PermissionsExt as _;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, Sender, channel};
 
 use tempfile::TempDir;

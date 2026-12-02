@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use toolbox_plan::PackageName;
 use toolbox_state::packages::{IndexEntry, LocalNode, PackageIndex};
 
-use super::graph::{dependency_name, optional_only, orphans};
+use super::graph::{Graph, dependency_name};
 use crate::domains::{InstalledPackages, Packages};
 use crate::features::search::ranked::Rank;
 use crate::features::search::{Needle, folded};
@@ -81,8 +81,9 @@ impl Catalog {
             })
             .collect();
 
-        let orphans = orphans(&index.local);
-        let optional = optional_only(&index.local);
+        let graph = Graph::new(&index.local);
+        let orphans = graph.orphans();
+        let optional = graph.optional_only();
         let mut providers = BTreeMap::new();
         for node in &index.local {
             for provided in &node.provides {
@@ -125,7 +126,7 @@ impl Catalog {
     }
 
     #[cfg(test)]
-    pub fn is_orphan(&self, name: &PackageName) -> bool {
+    pub(crate) fn is_orphan(&self, name: &PackageName) -> bool {
         self.orphans.contains(name)
     }
 
@@ -195,7 +196,7 @@ impl Filter {
 
 impl RowState {
     #[cfg(test)]
-    pub fn shown_installed(self) -> bool {
+    pub(crate) fn shown_installed(self) -> bool {
         self.queued.map_or(self.installed, Toggle::is_on)
     }
 }

@@ -1,5 +1,4 @@
 use std::collections::VecDeque;
-use std::io;
 
 use toolbox_plan::procedure::{Builtin, Command, Program};
 use toolbox_plan::protocol::{Failure, Outcome};
@@ -8,8 +7,9 @@ use toolbox_plan::{ConfigText, EditCopy, Editor, SecretInput, StepId, UserAction
 use super::super::targets::repeated;
 use super::super::{Procedure, run_once};
 use super::FakeRunner;
-use crate::QueryKind;
 use crate::apply::{EventSink, Runner};
+use crate::capture::CaptureError;
+use crate::{QueryError, QueryKind};
 
 struct QueryFails;
 
@@ -27,8 +27,8 @@ impl Runner for QueryFails {
         Outcome::Succeeded
     }
 
-    fn query(&mut self, _command: &Command, _kind: QueryKind) -> io::Result<Vec<String>> {
-        Err(io::Error::other("pacman is not installed"))
+    fn query(&mut self, _command: &Command, _kind: QueryKind) -> Result<Vec<String>, QueryError> {
+        Err(CaptureError::Missing.into())
     }
 
     fn finish_requested(&mut self) -> bool {

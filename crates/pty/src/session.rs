@@ -111,10 +111,10 @@ impl Session {
     ///
     /// `WouldBlock` when too much input already waits for the program,
     /// `BrokenPipe` after a cancel or once the terminal is closed.
-    pub fn input(&self, data: &str) -> io::Result<()> {
+    pub fn input(&self, data: impl Into<Vec<u8>>) -> io::Result<()> {
         self.writer.as_ref().map_or_else(
             || Err(io::ErrorKind::BrokenPipe.into()),
-            |writer| writer.send(data.as_bytes()),
+            |writer| writer.send(data.into()),
         )
     }
 

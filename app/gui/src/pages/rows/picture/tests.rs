@@ -26,10 +26,7 @@ fn a_package_without_a_finder_shows_the_initial_of_its_shown_name() {
     });
 
     harness.run();
-    let tile = tokens::current(&harness.ctx)
-        .tiles
-        .letters()
-        .of(hue_of("strawberry"));
+    let tile = tokens::current(&harness.ctx).tiles.of(hue_of("strawberry"));
 
     assert_eq!(filled_rect(&harness, tile.fill), Some(slot()));
     assert!(painted_text(&harness, "S").is_some());
@@ -64,7 +61,7 @@ fn a_loaded_picture_replaces_the_initial() {
             break;
         }
 
-        std::thread::sleep(std::time::Duration::from_millis(10));
+        std::thread::sleep(core::time::Duration::from_millis(10));
     }
 
     assert_eq!(textured_rects(&harness), [slot()]);

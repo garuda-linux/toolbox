@@ -5,15 +5,15 @@ use std::borrow::Cow;
 use std::sync::Arc;
 
 use toolbox_core::domains::{AurPackages, AurWish, waiting_orders};
-use toolbox_core::features::packages::aur::route_refusal;
+use toolbox_core::features::packages::aur::{needing_orders, route_refusal};
 use toolbox_gui_kit::toasts::ToastKind;
-use toolbox_services::aur_orders::{self, route_text_id};
+use toolbox_services::aur_orders::route_text_id;
 
 use crate::app::App;
 use crate::i18n::{self, Arg};
 use crate::packages::Landing;
 use crate::page_service::Owner;
-use crate::shell::{BuildNote, Hold};
+use crate::shell::{BuildNote, Hold, HoldReason};
 
 impl App {
     /// Asks for the build orders the queue needs. An apply that waits for a
@@ -81,7 +81,7 @@ impl App {
             return false;
         }
 
-        if !aur_orders::needing(self.queue.changes()).is_empty() {
+        if !needing_orders(self.queue.changes()).is_empty() {
             self.services.packages.start_apply(self.queue.revision());
             self.ask_orders(ctx);
             return false;
@@ -124,32 +124,35 @@ impl App {
         &self,
         ctx: &egui::Context,
     ) -> (Option<Hold>, Vec<(String, BuildNote)>) {
-        let hold = self.apply_held().map(|id| self.hold_of(ctx, id));
+        let hold = self.apply_held().map(|reason| self.hold_of(ctx, reason));
         (hold, self.build_notes())
     }
 
-    fn hold_of(&self, ctx: &egui::Context, id: &'static str) -> Hold {
-        let text = match id {
-            "changes-wait-reading" => {
+    fn hold_of(&self, ctx: &egui::Context, reason: HoldReason) -> Hold {
+        let id = reason.text_id();
+        let text = match reason {
+            HoldReason::Reading => {
                 let names = self.queued_names();
                 i18n::text_with(ctx, id, &[("names", Arg::from(names.as_str()))])
             }
-            "changes-wait-orders" => {
-                let reason = self.order_reason(ctx);
-                i18n::text_with(ctx, id, &[("reason", Arg::from(&*reason))])
+            HoldReason::Orders => {
+                let why = self.order_reason(ctx);
+                i18n::text_with(ctx, id, &[("reason", Arg::from(&*why))])
             }
-            _ => i18n::text(ctx, id),
+            HoldReason::Running | HoldReason::FirstRead | HoldReason::Guard(_) => {
+                i18n::text(ctx, id)
+            }
         };
 
         Hold {
-            id,
+            reason,
             text: text.into_owned(),
         }
     }
 
     /// The names of the queued AUR builds, comma separated.
     fn queued_names(&self) -> String {
-        aur_orders::needing(self.queue.changes())
+        needing_orders(self.queue.changes())
             .iter()
             .map(toolbox_plan::PackageName::as_str)
             .collect::<Vec<_>>()

@@ -1,8 +1,9 @@
+use core::sync::atomic::{AtomicBool, Ordering};
+use core::time::Duration;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 use super::{
     MirrorRanking as _, RANKING_DEADLINE, RankProblem, RateMirrors, StartProblem, rank_within,
@@ -107,7 +108,7 @@ fn no_saved_file_is_unreadable() {
 
     assert!(matches!(problem, RankProblem::Unreadable(_)));
     assert!(
-        std::error::Error::source(&problem).is_some(),
+        core::error::Error::source(&problem).is_some(),
         "the read error stays the source"
     );
 }

@@ -1,17 +1,22 @@
+use core::convert::Infallible;
+use core::sync::atomic::{AtomicUsize, Ordering};
+use core::time::Duration;
+use std::io;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicUsize, Ordering};
-use std::time::Duration;
 
 use crossbeam_channel::{Receiver, Sender};
 use toolbox_gui_kit::Loadable;
 
-use super::{ReaderHandle, Watched, spawn, spawn_fallible};
+use super::{ReadError, ReaderHandle, Watched, spawn, spawn_fallible};
 use crate::testing::PATIENCE;
 
-async fn reading_where(
-    handle: &mut ReaderHandle<usize>,
-    wanted: impl FnMut(&Loadable<usize>) -> bool,
-) -> Loadable<usize> {
+async fn reading_where<E>(
+    handle: &mut ReaderHandle<usize, E>,
+    wanted: impl FnMut(&Loadable<usize, ReadError<E>>) -> bool,
+) -> Loadable<usize, ReadError<E>>
+where
+    E: core::error::Error + Send + Sync,
+{
     tokio::time::timeout(PATIENCE, handle.reading.wait_for(wanted))
         .await
         .unwrap()
@@ -19,7 +24,7 @@ async fn reading_where(
         .clone()
 }
 
-fn start<R>(read: R) -> ReaderHandle<usize>
+fn start<R>(read: R) -> ReaderHandle<usize, Infallible>
 where
     R: Fn() -> usize + Send + Sync + 'static,
 {
@@ -158,7 +163,7 @@ async fn a_watch_keeps_the_newest_reading() {
     .unwrap();
 
     assert_eq!(watched.latest(), Some(&7));
-    assert!(Watched::<usize>::new(None).latest().is_none());
+    assert!(Watched::<usize, Infallible>::new(None).latest().is_none());
 }
 
 #[tokio::test]
@@ -192,7 +197,7 @@ async fn a_failed_read_keeps_the_last_value_beside_its_error() {
         "a number",
         move || match counted.fetch_add(1, Ordering::SeqCst) {
             0 => Ok(7),
-            _ => Err("gone".to_owned()),
+            _ => Err(io::Error::other("gone")),
         },
     );
 
@@ -200,7 +205,28 @@ async fn a_failed_read_keeps_the_last_value_beside_its_error() {
     handle.refresh();
     let reading = reading_where(&mut handle, |reading| reading.error().is_some()).await;
 
-    assert_eq!(reading.error().map(String::as_str), Some("gone"));
+    let Some(ReadError::Failed(error)) = reading.error() else {
+        panic!("not the read's own error: {:?}", reading.error());
+    };
+
+    assert_eq!(error.to_string(), "gone");
+    assert_eq!(reading.get(), Some(&7));
+}
+
+#[tokio::test]
+async fn a_read_that_panics_stops_and_keeps_the_last_value() {
+    let runs = Arc::new(AtomicUsize::new(0));
+    let counted = Arc::clone(&runs);
+    let mut handle = start(move || match counted.fetch_add(1, Ordering::SeqCst) {
+        0 => 7,
+        _ => panic!("the read broke"),
+    });
+
+    reading_where(&mut handle, |reading| reading.get().is_some()).await;
+    handle.refresh();
+    let reading = reading_where(&mut handle, |reading| reading.error().is_some()).await;
+
+    assert!(matches!(reading.error(), Some(ReadError::Stopped)));
     assert_eq!(reading.get(), Some(&7));
 }
 
@@ -222,5 +248,5 @@ async fn a_watch_awaits_its_reader_until_the_first_answer_is_taken() {
     .unwrap();
 
     assert!(!watched.awaits());
-    assert!(!Watched::<usize>::new(None).awaits());
+    assert!(!Watched::<usize, Infallible>::new(None).awaits());
 }

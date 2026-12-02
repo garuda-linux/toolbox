@@ -1,7 +1,7 @@
 //! Output counts even when the program exits with an error, because tools
 //! like garuda-health report findings through their exit code.
 
-use std::fmt::Write as _;
+use core::fmt::Write as _;
 
 use super::{Collector, Failure};
 
@@ -22,7 +22,8 @@ pub struct Ran {
 }
 
 /// The same four codes the app shows wherever a password dialog can fail.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, strum::IntoStaticStr)]
+#[strum(serialize_all = "kebab-case", const_into_str)]
 pub enum Refusal {
     Dismissed,
     Denied,
@@ -33,15 +34,10 @@ pub enum Refusal {
 
 impl Refusal {
     pub const fn code(self) -> &'static str {
-        match self {
-            Self::Dismissed => "dismissed",
-            Self::Denied => "denied",
-            Self::NoAgent => "no-agent",
-            Self::HelperMissing => "helper-missing",
-        }
+        self.into_str()
     }
 
-    pub const fn report_note(self) -> &'static str {
+    pub(crate) const fn report_note(self) -> &'static str {
         match self {
             Self::Dismissed => "Not collected: the password dialog was dismissed.",
             Self::Denied => "Not collected: root rights were not given.",
@@ -123,26 +119,29 @@ pub fn outcome(attempts: &[Attempt]) -> Outcome {
     }
 
     merged.map_or(Outcome::Failed(Failure::NoProgramRan), |ran| {
-        render(&ran, cause)
+        render(ran, cause)
     })
 }
 
 pub fn full_report(parts: &[(Collector, Outcome)]) -> String {
     let mut report = String::new();
 
+    // Writing to a string cannot fail.
     for (collector, outcome) in parts {
         let name = collector.into_str();
-        let mut body = match outcome {
-            Outcome::Report(text) => text.clone(),
-            Outcome::Unavailable => "Not available on this system.".to_owned(),
-            Outcome::Refused(refusal) => refusal.report_note().to_owned(),
-            Outcome::Failed(reason) => format!("Failed: {reason}"),
-        };
+        writeln!(report, "### {name} ###").ok();
 
-        end_line(&mut body);
+        match outcome {
+            Outcome::Report(text) => report.push_str(text),
+            Outcome::Unavailable => report.push_str("Not available on this system."),
+            Outcome::Refused(refusal) => report.push_str(refusal.report_note()),
+            Outcome::Failed(reason) => {
+                write!(report, "Failed: {reason}").ok();
+            }
+        }
 
-        // Writing to a string cannot fail.
-        write!(report, "### {name} ###\n{body}### END {name} ###\n\n").ok();
+        end_line(&mut report);
+        write!(report, "### END {name} ###\n\n").ok();
     }
 
     report
@@ -182,12 +181,12 @@ fn fail(ran: &mut Ran, cause: &mut Option<Failure>, reason: Failure) {
     }
 }
 
-fn render(ran: &Ran, cause: Option<Failure>) -> Outcome {
-    let errors = ran.errors.trim();
-
+fn render(ran: Ran, cause: Option<Failure>) -> Outcome {
     if ran.succeeded() {
-        return Outcome::Report(with_cut_note(ran, ran.output.clone()));
+        return Outcome::Report(with_cut_note(ran.truncated, ran.output));
     }
+
+    let errors = ran.errors.trim();
 
     if ran.output.trim().is_empty() {
         let shown = cause.unwrap_or_else(|| {
@@ -210,11 +209,11 @@ fn render(ran: &Ran, cause: Option<Failure>) -> Outcome {
 
     text.push_str(&ran.exit_note());
     text.push('\n');
-    Outcome::Report(with_cut_note(ran, text))
+    Outcome::Report(with_cut_note(ran.truncated, text))
 }
 
-fn with_cut_note(ran: &Ran, text: String) -> String {
-    if ran.truncated {
+fn with_cut_note(truncated: bool, text: String) -> String {
+    if truncated {
         format!("{CUT_NOTE}\n{text}")
     } else {
         text

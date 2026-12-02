@@ -1,7 +1,7 @@
+use core::sync::atomic::AtomicBool;
 use std::fs;
 use std::process::Command;
 use std::sync::Arc;
-use std::sync::atomic::AtomicBool;
 
 use super::support::{Fetch, OCTOPI, case, commit, git_program, marker_program};
 use crate::Environment;

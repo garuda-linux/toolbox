@@ -3,7 +3,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use toolbox_plan::PackageName;
 use toolbox_state::packages::{InstallReason, LocalNode};
 
-use super::{dependency_name, optional_only, orphans, required_by, takes_along};
+use super::{Graph, dependency_name};
 
 fn name(text: &str) -> PackageName {
     PackageName::new(text).unwrap_or_else(|error| panic!("{text}: {error}"))
@@ -49,7 +49,7 @@ fn removal_takes_the_dependencies_nothing_else_needs() {
     ];
 
     assert_eq!(
-        takes_along(&names(&["gimp"]), &local),
+        Graph::new(&local).takes_along(&names(&["gimp"])),
         names(&["babl", "gegl"])
     );
 }
@@ -63,14 +63,17 @@ fn a_dependency_another_package_still_needs_stays() {
         explicit("gtk3", &["glib2"]),
     ];
 
-    assert_eq!(takes_along(&names(&["gimp"]), &local), names(&["gegl"]));
+    assert_eq!(
+        Graph::new(&local).takes_along(&names(&["gimp"])),
+        names(&["gegl"])
+    );
 }
 
 #[test]
 fn an_explicitly_installed_dependency_stays() {
     let local = [explicit("gimp", &["gegl"]), explicit("gegl", &[])];
 
-    assert_eq!(takes_along(&names(&["gimp"]), &local).len(), 0);
+    assert_eq!(Graph::new(&local).takes_along(&names(&["gimp"])).len(), 0);
 }
 
 #[test]
@@ -80,7 +83,10 @@ fn a_dependency_met_through_provides_goes_with_its_last_user() {
         node("libva", InstallReason::Dependency, &[], &["libva.so=2-64"]),
     ];
 
-    assert_eq!(takes_along(&names(&["ffmpeg"]), &local), names(&["libva"]));
+    assert_eq!(
+        Graph::new(&local).takes_along(&names(&["ffmpeg"])),
+        names(&["libva"])
+    );
 }
 
 #[test]
@@ -91,8 +97,11 @@ fn packages_removed_together_do_not_keep_each_other() {
         dependency("shared", &[]),
     ];
 
-    assert_eq!(takes_along(&names(&["a", "b"]), &local), names(&["shared"]));
-    assert_eq!(takes_along(&names(&["a"]), &local).len(), 0);
+    assert_eq!(
+        Graph::new(&local).takes_along(&names(&["a", "b"])),
+        names(&["shared"])
+    );
+    assert_eq!(Graph::new(&local).takes_along(&names(&["a"])).len(), 0);
 }
 
 #[test]
@@ -104,7 +113,7 @@ fn a_dependency_cycle_goes_as_a_whole() {
     ];
 
     assert_eq!(
-        takes_along(&names(&["app"]), &local),
+        Graph::new(&local).takes_along(&names(&["app"])),
         names(&["left", "right"])
     );
 }
@@ -120,7 +129,7 @@ fn orphans_are_dependencies_nothing_requires() {
     ];
 
     assert_eq!(
-        orphans(&local),
+        Graph::new(&local).orphans(),
         BTreeSet::from([name("leftover")]),
         "pacman -Qdt lists only the top of an unused chain"
     );
@@ -133,7 +142,7 @@ fn a_package_required_through_what_it_provides_is_no_orphan() {
         node("dash", InstallReason::Dependency, &[], &["sh"]),
     ];
 
-    assert_eq!(orphans(&local).len(), 0);
+    assert_eq!(Graph::new(&local).orphans().len(), 0);
 }
 
 #[test]
@@ -146,11 +155,11 @@ fn the_packages_that_need_a_package_are_named_by_name() {
     ];
 
     assert_eq!(
-        required_by(&name("glib2"), &local),
+        Graph::new(&local).required_by(&name("glib2")),
         names(&["gegl", "gimp", "inkscape"])
     );
-    assert_eq!(required_by(&name("gimp"), &local), names(&[]));
-    assert_eq!(required_by(&name("kate"), &local), names(&[]));
+    assert_eq!(Graph::new(&local).required_by(&name("gimp")), names(&[]));
+    assert_eq!(Graph::new(&local).required_by(&name("kate")), names(&[]));
 }
 
 #[test]
@@ -161,8 +170,11 @@ fn a_package_needed_through_what_it_provides_names_its_users() {
         explicit("makepkg", &["sh"]),
     ];
 
-    assert_eq!(required_by(&name("bash"), &local), names(&[]));
-    assert_eq!(required_by(&name("dash"), &local), names(&["makepkg"]));
+    assert_eq!(Graph::new(&local).required_by(&name("bash")), names(&[]));
+    assert_eq!(
+        Graph::new(&local).required_by(&name("dash")),
+        names(&["makepkg"])
+    );
 }
 
 fn listing_as_optional(text: &str, optional: &[&str]) -> LocalNode {
@@ -181,9 +193,12 @@ fn a_dependency_only_listed_as_optional_is_no_orphan_but_optional() {
         dependency("leftover", &[]),
     ];
 
-    assert_eq!(orphans(&local), BTreeSet::from([name("leftover")]));
     assert_eq!(
-        optional_only(&local),
+        Graph::new(&local).orphans(),
+        BTreeSet::from([name("leftover")])
+    );
+    assert_eq!(
+        Graph::new(&local).optional_only(),
         BTreeMap::from([(name("atomicparsley"), names(&["yt-dlp"]))]),
         "an explicit package and a missing one are neither"
     );
@@ -199,9 +214,9 @@ fn a_required_dependency_is_not_optional_only() {
         listing_as_optional("inkscape", &["sh"]),
     ];
 
-    assert_eq!(orphans(&local).len(), 0);
+    assert_eq!(Graph::new(&local).orphans().len(), 0);
     assert_eq!(
-        optional_only(&local),
+        Graph::new(&local).optional_only(),
         BTreeMap::from([(name("dash"), names(&["darktable", "inkscape"]))]),
         "an optional dependency resolves through what provides it, as a required one does"
     );

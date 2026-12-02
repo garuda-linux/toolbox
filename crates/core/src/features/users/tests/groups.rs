@@ -1,8 +1,8 @@
-use super::super::{Refusal, add_group, remove_group, set_groups};
+use super::super::{Refusal, add_group, group_refusal, remove_group, set_groups};
 use super::{groups, queued, snapshot};
-use crate::ChangeSet;
 use crate::domains::{Groups, NewGroups, RemovedGroups};
 use crate::test_support::{group_name, membership, user_name};
+use crate::{ChangeSet, Snapshot};
 
 #[test]
 fn groups_are_added_once_and_system_or_primary_groups_stay() {
@@ -85,4 +85,33 @@ fn removing_a_group_drops_its_queued_memberships_and_can_be_taken_back() {
     assert_eq!(changes.wish::<NewGroups>(&group_name("crafts")), None);
     assert_eq!(changes.wish::<Groups>(&membership("grace", "crafts")), None);
     assert!(changes.is_empty(), "{changes:?}");
+}
+
+#[test]
+fn the_rule_of_a_new_group_is_asked_without_a_change() {
+    let snapshot = snapshot();
+    let mut changes = ChangeSet::default();
+    add_group(&group_name("crafts"), &mut changes, &snapshot).unwrap();
+    remove_group(&group_name("makers"), &mut changes, &snapshot).unwrap();
+    let before = queued(&changes);
+
+    for (name, answer) in [
+        ("wheel", Err(Refusal::GroupExists)),
+        ("crafts", Err(Refusal::GroupExists)),
+        ("makers", Ok(())),
+        ("knitting", Ok(())),
+    ] {
+        assert_eq!(
+            group_refusal(&group_name(name), &changes, &snapshot),
+            answer,
+            "{name}"
+        );
+    }
+
+    assert_eq!(queued(&changes), before);
+
+    assert_eq!(
+        group_refusal(&group_name("crafts"), &changes, &Snapshot::default()),
+        Err(Refusal::Unavailable)
+    );
 }

@@ -1,6 +1,6 @@
+use core::sync::atomic::AtomicBool;
 use std::process::Command;
 use std::sync::Arc;
-use std::sync::atomic::AtomicBool;
 
 use super::{HelperError, HelperRun, Refusal, ask, reason, refusal};
 use crate::test_support::fake_program;

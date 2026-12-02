@@ -74,20 +74,8 @@ pub enum AddBlocker {
     Fields,
 }
 
-impl AddBlocker {
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::NoName => "no-name",
-            Self::BadName => "bad-name",
-            Self::NoPassword => "no-password",
-            Self::NoRepeat => "no-repeat",
-            Self::Fields => "fields",
-        }
-    }
-}
-
 /// Why a typed account name breaks the rule of shadow-utils.
-pub const fn name_code(error: &InvalidName) -> ReasonCode {
+pub(crate) const fn name_code(error: &InvalidName) -> ReasonCode {
     match error.reason() {
         Reason::InvalidComponent | Reason::WrongFileType => ReasonCode::Invalid,
         reason @ (Reason::Empty

@@ -3,7 +3,7 @@
 //! are named `toolbox-test-user-*` or `toolbox-test-grp-*` and removed
 //! again.
 
-use std::error::Error;
+use core::error::Error;
 use std::process::Command;
 
 use toolbox_plan::protocol::{Mode, Outcome};

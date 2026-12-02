@@ -1,6 +1,7 @@
-use std::sync::atomic::Ordering;
+use core::sync::atomic::Ordering;
+use core::time::Duration;
 use std::thread;
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 use parking_lot::Mutex;
 use rustix::process::{Signal, getpid, kill_process};

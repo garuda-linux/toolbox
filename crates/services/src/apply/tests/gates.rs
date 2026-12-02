@@ -5,8 +5,8 @@ mod failures;
 mod fakes;
 mod stops;
 
+use core::time::Duration;
 use std::path::Path;
-use std::time::Duration;
 
 use toolbox_plan::protocol::{Answer, Event, Failure, Mode, Outcome, Request, TerminalSize};
 use toolbox_plan::{Password, Plan, PlannedAction, RootAction, StepId, UserAction, UserName};

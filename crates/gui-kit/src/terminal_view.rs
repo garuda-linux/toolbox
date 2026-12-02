@@ -353,7 +353,8 @@ fn asks(text: &str) -> bool {
 /// The rows of `view` as lines, each without its trailing blanks, and no
 /// blank lines after the last written one.
 fn screen_text(view: &Screen) -> String {
-    let mut text = view.row_texts().join("\n");
+    let mut text = String::new();
+    view.write_text(&mut text);
     text.truncate(text.trim_end().len());
     text
 }

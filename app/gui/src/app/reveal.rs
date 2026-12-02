@@ -15,7 +15,7 @@ impl App {
     }
 
     pub(super) fn run_reveal(&mut self, ctx: &egui::Context, reveal: &Reveal) {
-        if let Reveal::Package { name, aur: _ } = reveal {
+        if let Reveal::Package { name, side: _ } = reveal {
             self.services.packages.show(name);
         }
 

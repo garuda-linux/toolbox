@@ -49,7 +49,7 @@ fn every_domains_command_queues_a_change_of_that_domain() {
     let mut failed = Vec::new();
 
     for (domain, words) in COMMANDS {
-        let argv = std::iter::once("garuda-toolbox").chain(words.iter().copied());
+        let argv = core::iter::once("garuda-toolbox").chain(words.iter().copied());
         let command = Cli::try_parse_from(argv).unwrap().command.unwrap();
         let change = queueable(&command).unwrap();
         let mut changes = ChangeSet::default();

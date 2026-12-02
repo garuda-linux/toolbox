@@ -3,8 +3,8 @@
 //! Every account made here is named `toolbox-test-user-*` and removed
 //! again, also after a failed assertion of an earlier run.
 
+use core::error::Error;
 use std::collections::BTreeSet;
-use std::error::Error;
 use std::path::Path;
 use std::process::Command;
 
@@ -101,7 +101,7 @@ pub fn run_with_secrets(
     for (step, secret) in secrets {
         let line = Password::new((*secret).to_owned())?.wire_line(StepId::new(*step));
 
-        input.push_str(std::str::from_utf8(line.expose())?);
+        input.push_str(core::str::from_utf8(line.expose())?);
     }
 
     helper(&["apply"], &input)

@@ -19,7 +19,8 @@ use toolbox_system::{Facts, HealthLevel, PendingUpdate, ProbeError, Status};
 
 /// One of the status checks, for the words of its failure and of the all
 /// clear. The order is the order the all clear lists them in.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, strum::IntoStaticStr)]
+#[strum(serialize_all = "kebab-case", const_into_str)]
 pub enum Check {
     Updates,
     Aur,
@@ -112,7 +113,7 @@ pub enum Updates {
 impl<'status> Overview<'status> {
     /// Whether `check` could not be read.
     #[cfg(test)]
-    pub fn failed_check(&self, check: Check) -> bool {
+    pub(crate) fn failed_check(&self, check: Check) -> bool {
         self.failed.iter().any(|(failed, _)| *failed == check)
     }
 
@@ -273,16 +274,7 @@ impl Updates {
 impl Check {
     /// Stable code, part of the text ids.
     pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::Updates => "updates",
-            Self::Aur => "aur",
-            Self::Merges => "merges",
-            Self::LastUpdate => "last-update",
-            Self::Disk => "disk",
-            Self::Services => "services",
-            Self::Cleanup => "cleanup",
-            Self::Health => "health",
-        }
+        self.into_str()
     }
 }
 

@@ -12,6 +12,6 @@ pub const INSTALLER: &str = "/usr/lib/garuda/pkexec-gui";
 pub const INSTALLER_ARGS: [&str; 1] = ["calamares"];
 
 #[must_use = "a plan does nothing until it is run"]
-pub fn plan_chroot() -> Plan {
+pub(crate) fn plan_chroot() -> Plan {
     Plan::root(RootAction::ChrootInstallation)
 }

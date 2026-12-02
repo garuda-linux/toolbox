@@ -1,7 +1,7 @@
 //! The man pages of the command tree, one per command down to the last
 //! level. The main page also lists the environment the program reads.
 
-use std::fmt::Write as _;
+use core::fmt::Write as _;
 
 use super::BIN;
 

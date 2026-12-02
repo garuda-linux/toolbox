@@ -230,3 +230,14 @@ fn plain_text_joins_every_span_of_a_block() {
 
     assert_eq!(blocks[0].plain_text(), "Turn on the switch Apply");
 }
+
+#[test]
+fn a_table_writes_one_text_per_cell_after_what_the_buffer_holds() {
+    let blocks = parse("| Key | Does |\n| --- | --- |\n| `F1` | Opens **help** |\n");
+    let mut text = String::from("Keys:");
+    text.push(' ');
+
+    blocks[0].write_text(&mut text);
+
+    assert_eq!(text, "Keys: Key Does F1 Opens help");
+}

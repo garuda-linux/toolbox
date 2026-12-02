@@ -6,6 +6,7 @@ use std::collections::BTreeMap;
 
 use toolbox_catalog::{Check, ToggleCatalog};
 
+use super::tasks::Writing;
 use super::{Category, Lists};
 
 /// The first package per app, by category id and title.
@@ -57,8 +58,8 @@ pub fn moves(shipped: &Firsts, lists: &Lists) -> Vec<String> {
 /// # Errors
 ///
 /// The moves and the flag that accepts them.
-pub fn gate(moves: &[String], write: bool, accept: bool) -> Result<(), Vec<String>> {
-    if !write || accept || moves.is_empty() {
+pub fn gate(moves: &[String], writing: Writing) -> Result<(), Vec<String>> {
+    if writing != Writing::Write || moves.is_empty() {
         return Ok(());
     }
 

@@ -40,7 +40,7 @@ fn a_missing_file_fails_unless_it_is_optional() {
 /// here and not read from a file.
 #[test]
 fn a_time_no_date_can_hold_is_the_first_or_the_last_moment() {
-    let far = std::time::Duration::from_secs(400_000_000_000);
+    let far = core::time::Duration::from_secs(400_000_000_000);
 
     assert_eq!(
         super::moment(std::time::SystemTime::UNIX_EPOCH + far),

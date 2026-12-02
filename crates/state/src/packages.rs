@@ -12,7 +12,10 @@ pub enum Origin {
     Foreign,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+/// Written lowercase in the CLI's text and JSON.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, strum::IntoStaticStr)]
+#[serde(rename_all = "lowercase")]
+#[strum(serialize_all = "lowercase")]
 pub enum InstallReason {
     /// Asked for by name.
     Explicit,

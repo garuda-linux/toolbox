@@ -1,6 +1,6 @@
 use egui::Context;
 use toolbox_core::features::users::input::{self, InputProblem};
-use toolbox_core::features::users::{Refusal, add_group};
+use toolbox_core::features::users::{Refusal, group_refusal};
 use toolbox_gui_kit::widgets::ButtonKind;
 use toolbox_plan::GroupName;
 
@@ -52,9 +52,9 @@ impl AddGroup {
 fn check(text: &str, context: &PageContext<'_>) -> Result<GroupName, InputProblem> {
     let group: GroupName = input::name(text)?;
 
-    // Core's rule, asked on a copy of the queue: it also refuses a group
-    // queued as new, and takes back one queued for removal.
-    let refused = add_group(&group, &mut context.changes.clone(), context.snapshot);
+    // Core's rule: it also refuses a group queued as new, and takes back
+    // one queued for removal.
+    let refused = group_refusal(&group, context.changes, context.snapshot);
 
     if refused == Err(Refusal::GroupExists) {
         return Err(InputProblem::Refused(Refusal::GroupExists));

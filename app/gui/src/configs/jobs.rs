@@ -4,9 +4,9 @@
 
 mod problems;
 
+use core::sync::atomic::{AtomicBool, Ordering};
 use std::fmt;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
 
 use tokio::runtime::Handle;
 use toolbox_catalog::{ConfigFileCatalog, LoadProblem};
@@ -254,7 +254,7 @@ impl Tools {
         let copy = self
             .copies
             .create(name, &original)
-            .map_err(|error| Problem::new(ProblemCode::CopyFailed, error.to_string()))?;
+            .map_err(|error| Problem::caused_by(ProblemCode::CopyFailed, Arc::new(error)))?;
 
         tracing::info!(
             "editing a copy of {target} (asked for as {file}) with {}",
@@ -291,7 +291,7 @@ impl Tools {
     fn compare(&self, copy: &EditCopy, original: ConfigText) -> Result<Compared, Problem> {
         self.editing
             .after_edit(&self.copies, copy)
-            .map_err(|error| Problem::new(ProblemCode::CopyFailed, error.to_string()))?;
+            .map_err(|error| Problem::caused_by(ProblemCode::CopyFailed, Arc::new(error)))?;
 
         self.edited(copy)
             .map(|edited| Compared::between(original, edited))
@@ -325,7 +325,7 @@ impl Tools {
             Ok(Ok(text)) => Ok(text),
             Ok(Err(InvalidConfigText::NotText)) => Err(refused(FetchRefusal::NotText)),
             Ok(Err(InvalidConfigText::TooLarge { max: _ })) => Err(refused(FetchRefusal::TooLarge)),
-            Err(error) => Err(Problem::new(ProblemCode::CopyFailed, error.to_string())),
+            Err(error) => Err(Problem::caused_by(ProblemCode::CopyFailed, Arc::new(error))),
         }
     }
 }

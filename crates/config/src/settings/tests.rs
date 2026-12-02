@@ -1,7 +1,7 @@
 mod levels;
 
+use core::time::Duration;
 use std::fs;
-use std::time::Duration;
 
 use toolbox_plan::{SchemeId, Toggle};
 

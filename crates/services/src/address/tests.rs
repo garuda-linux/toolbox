@@ -1,5 +1,5 @@
-use std::net::IpAddr;
-use std::sync::atomic::{AtomicUsize, Ordering};
+use core::net::IpAddr;
+use core::sync::atomic::{AtomicUsize, Ordering};
 
 use toolbox_https::RequestError;
 

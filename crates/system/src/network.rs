@@ -12,10 +12,10 @@ mod online;
 mod tests;
 mod usb;
 
+use core::net::IpAddr;
 use std::ffi::OsString;
 use std::fs::OpenOptions;
 use std::io;
-use std::net::IpAddr;
 use std::path::PathBuf;
 
 pub use actions::{Cards, Checked, NetworkActions, SystemActions};
@@ -62,7 +62,7 @@ pub trait NetworkSource: Send + Sync {
     ///
     /// [`ProbeError::Unavailable`] without `rfkill`,
     /// A failed [`ProbeError`] with its first complaint when it refuses.
-    fn set_radio(&self, target: RadioTarget, blocked: bool) -> Result<(), ProbeError>;
+    fn set_radio(&self, target: RadioTarget, switch: RadioSwitch) -> Result<(), ProbeError>;
 
     /// # Errors
     ///
@@ -175,13 +175,7 @@ impl NetworkSource for SystemNetwork {
         }
     }
 
-    fn set_radio(&self, target: RadioTarget, blocked: bool) -> Result<(), ProbeError> {
-        let switch = if blocked {
-            RadioSwitch::Block
-        } else {
-            RadioSwitch::Unblock
-        };
-
+    fn set_radio(&self, target: RadioTarget, switch: RadioSwitch) -> Result<(), ProbeError> {
         command::output(&self.programs.rfkill, &rfkill_arguments(target, switch)).map(drop)
     }
 

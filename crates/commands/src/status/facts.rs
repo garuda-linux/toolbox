@@ -1,6 +1,7 @@
 use jiff::Timestamp;
 use serde::Serialize;
 use toolbox_core::features::status::{cleanup_due, disk_low};
+use toolbox_plan::{PackageName, UnitName};
 use toolbox_system::Facts;
 use toolbox_text::size;
 
@@ -31,8 +32,8 @@ pub struct FactsView {
     pub kernel: Part<String>,
     pub uptime_hours: Part<u64>,
     pub disk: Part<Disk>,
-    pub failed_services: Part<Vec<String>>,
-    pub orphans: Part<Vec<String>>,
+    pub failed_services: Part<Vec<UnitName>>,
+    pub orphans: Part<Vec<PackageName>>,
     pub package_cache_bytes: Part<u64>,
 }
 
@@ -58,15 +59,8 @@ pub fn facts_view(facts: &Facts, now: Timestamp) -> FactsView {
             free_bytes: disk.free,
             low: disk_low(disk.free, disk.total),
         }),
-        failed_services: part(&facts.failed_units, |units| {
-            units.iter().map(|unit| unit.as_str().to_owned()).collect()
-        }),
-        orphans: part(&facts.orphans, |orphans| {
-            orphans
-                .iter()
-                .map(|package| package.as_str().to_owned())
-                .collect()
-        }),
+        failed_services: part(&facts.failed_units, Clone::clone),
+        orphans: part(&facts.orphans, Clone::clone),
         package_cache_bytes: part(&facts.package_cache, |bytes| *bytes),
     }
 }

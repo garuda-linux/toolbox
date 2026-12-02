@@ -44,7 +44,7 @@ impl UserConfigWish {
     }
 
     #[must_use = "returns the new value, the old one stays as it was"]
-    pub fn with_reload(mut self, reload: Option<ConfigReload>) -> Self {
+    pub(crate) fn with_reload(mut self, reload: Option<ConfigReload>) -> Self {
         self.reload.extend(reload);
         self
     }

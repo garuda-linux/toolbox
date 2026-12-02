@@ -65,7 +65,7 @@ pub struct GroupChoice {
     pub members: usize,
 }
 
-pub fn user_rows(
+pub(crate) fn user_rows(
     accounts: &Accounts,
     snapshot: &Snapshot,
     changes: &ChangeSet,
@@ -97,7 +97,7 @@ fn user_row(
     }
 }
 
-pub fn group_rows(accounts: &Accounts, changes: &ChangeSet) -> Vec<GroupRow> {
+pub(crate) fn group_rows(accounts: &Accounts, changes: &ChangeSet) -> Vec<GroupRow> {
     let existing = accounts.groups.iter().map(|group| GroupRow {
         name: group.name.clone(),
         gid: Some(group.gid),
@@ -126,7 +126,7 @@ pub fn group_rows(accounts: &Accounts, changes: &ChangeSet) -> Vec<GroupRow> {
     rows
 }
 
-pub fn group_choices(
+pub(crate) fn group_choices(
     user: &UserName,
     accounts: &Accounts,
     changes: &ChangeSet,
@@ -168,11 +168,10 @@ fn queued_new_groups(changes: &ChangeSet) -> Vec<GroupName> {
         .collect()
 }
 
-pub fn queued_memberships(changes: &ChangeSet) -> Vec<(Membership, bool)> {
+pub(crate) fn queued_memberships(changes: &ChangeSet) -> Vec<(Membership, bool)> {
     changes
-        .queued::<Groups>()
-        .into_iter()
-        .map(|(membership, wish)| (membership, wish.is_on()))
+        .queued_iter::<Groups>()
+        .map(|(membership, wish)| (membership.clone(), wish.is_on()))
         .collect()
 }
 

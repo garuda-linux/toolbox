@@ -53,9 +53,9 @@ pub use aur::{AUR_BUILT, AUR_CLONE, AUR_STORE, InstallReason, MAKEPKG_ARGS, REVI
 pub use bounded::{Bounded, OutOfRange};
 pub use component::InvalidPathShape;
 pub use config_file::{
-    CONFIG_ROOTS, ConfigEntryLocation, ConfigFilePath, ConfigText, ConfigWrite, FetchAnswer,
-    FetchRefusal, Fingerprint, HOME_CONFIG_BACKUPS, HomeWrite, InvalidConfigFilePath,
-    InvalidConfigText, MAX_CONFIG_BYTES, NotWritable, WRITABLE_CONFIG_FILES,
+    CONFIG_ROOTS, ConfigEntryLocation, ConfigFileName, ConfigFilePath, ConfigText, ConfigWrite,
+    FetchAnswer, FetchRefusal, Fingerprint, HOME_CONFIG_BACKUPS, HomeWrite, InvalidConfigFileName,
+    InvalidConfigFilePath, InvalidConfigText, MAX_CONFIG_BYTES, NotWritable, WRITABLE_CONFIG_FILES,
     WRITABLE_CONFIG_FOLDERS,
 };
 pub use dkms::DkmsBuild;

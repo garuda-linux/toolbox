@@ -7,7 +7,7 @@
 #[cfg(test)]
 mod tests;
 
-use std::str::FromStr;
+use core::str::FromStr;
 
 use jiff::civil::DateTime;
 use jiff::tz::TimeZone;

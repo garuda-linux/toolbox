@@ -7,69 +7,67 @@ use crate::network::DriverLine;
 use crate::settings::SettingRow;
 
 impl Named for ServiceRow {
-    fn names(&self) -> Vec<&str> {
-        vec![self.name.as_str()]
+    fn names(&self) -> impl Iterator<Item = &str> {
+        [self.name.as_str()].into_iter()
     }
 }
 
 impl Named for ToggleRow {
-    fn names(&self) -> Vec<&str> {
-        vec![&self.id, &self.name]
+    fn names(&self) -> impl Iterator<Item = &str> {
+        [self.id.as_str(), self.name.as_str()].into_iter()
     }
 }
 
 impl Named for KernelRow {
-    fn names(&self) -> Vec<&str> {
-        vec![self.name.as_str()]
+    fn names(&self) -> impl Iterator<Item = &str> {
+        [self.name.as_str()].into_iter()
     }
 }
 
 impl Named for LocaleRow {
-    fn names(&self) -> Vec<&str> {
-        std::iter::once(self.locale.as_str())
-            .chain(self.name.as_deref())
-            .collect()
+    fn names(&self) -> impl Iterator<Item = &str> {
+        core::iter::once(self.locale.as_str()).chain(self.name.as_deref())
     }
 }
 
 impl Named for UserRow {
-    fn names(&self) -> Vec<&str> {
-        vec![self.name.as_str(), self.full_name.as_str()]
+    fn names(&self) -> impl Iterator<Item = &str> {
+        [self.name.as_str(), self.full_name.as_str()].into_iter()
     }
 }
 
 impl Named for GroupRow {
-    fn names(&self) -> Vec<&str> {
-        vec![self.name.as_str()]
+    fn names(&self) -> impl Iterator<Item = &str> {
+        [self.name.as_str()].into_iter()
     }
 }
 
 impl Named for ModuleRow {
-    fn names(&self) -> Vec<&str> {
-        vec![self.module.as_str()]
+    fn names(&self) -> impl Iterator<Item = &str> {
+        [self.module.as_str()].into_iter()
     }
 }
 
 impl Named for FileRow {
-    fn names(&self) -> Vec<&str> {
-        vec![&self.key, &self.name]
+    fn names(&self) -> impl Iterator<Item = &str> {
+        [self.key.as_str(), self.name.as_str()].into_iter()
     }
 }
 
 impl Named for PackRow {
-    fn names(&self) -> Vec<&str> {
-        vec![self.package.as_str(), self.program.as_str()]
+    fn names(&self) -> impl Iterator<Item = &str> {
+        [self.package.as_str(), self.program.as_str()].into_iter()
     }
 }
 
 impl Named for DriverLine {
-    fn names(&self) -> Vec<&str> {
-        vec![self.module.as_str()]
+    fn names(&self) -> impl Iterator<Item = &str> {
+        [self.module.as_str()].into_iter()
     }
 }
 
 impl Named for SettingRow {
-    fn names(&self) -> Vec<&str> {
-        vec![self.key.as_str()]
+    fn names(&self) -> impl Iterator<Item = &str> {
+        [self.key.as_str()].into_iter()
     }
 }

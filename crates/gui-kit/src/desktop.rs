@@ -80,7 +80,6 @@ impl Colors {
             tooltip: self.tooltip.or(base.tooltip),
             tooltip_text: self.tooltip_text.or(base.tooltip_text),
             contrast: self.contrast.or(base.contrast),
-            tiles: base.tiles,
             ansi: base.ansi,
         }
     }

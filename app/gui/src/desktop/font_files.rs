@@ -3,6 +3,8 @@
 #[cfg(test)]
 mod tests;
 
+use std::sync::Arc;
+
 use toolbox_gui_kit::desktop::FontSpec;
 use toolbox_gui_kit::fonts::{self, FontFile};
 
@@ -78,7 +80,7 @@ impl FontFinder {
 
         Some(FontFile {
             name: family.clone(),
-            data,
+            data: Arc::new(data),
             index,
             weight: spec.weight,
         })

@@ -1,13 +1,12 @@
 use toolbox_plan::PackageName;
 
 use super::{AppCommand, Command};
+use crate::pages::packages::Side;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Reveal {
-    /// The details of a package, its AUR side when `aur`.
-    Package { name: PackageName, aur: bool },
-    /// The repositories' packages, or the AUR's when `aur`, searched.
-    Packages { search: String, aur: bool },
+    Package { name: PackageName, side: Side },
+    Packages { search: String, side: Side },
 }
 
 impl From<Reveal> for Command {

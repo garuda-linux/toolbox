@@ -7,9 +7,9 @@ mod row;
 #[cfg(test)]
 mod tests;
 
+use core::fmt::Write as _;
 use std::borrow::Cow;
 use std::ffi::OsString;
-use std::fmt::Write as _;
 
 use anstyle::{AnsiColor, Color};
 use toolbox_text::OutsideText;

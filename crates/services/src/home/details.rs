@@ -5,7 +5,7 @@
 #[cfg(test)]
 mod tests;
 
-use std::fmt::Write as _;
+use core::fmt::Write as _;
 
 use toolbox_system::{Facts, Host};
 

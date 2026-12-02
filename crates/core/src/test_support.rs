@@ -5,8 +5,8 @@ use std::collections::BTreeSet;
 use serde_json::Value;
 use toolbox_plan::procedure::Invocation;
 use toolbox_plan::{
-    EntryId, GroupName, HomeDirectory, LocaleEntry, LocaleName, PackageName, Plan, PlannedAction,
-    PlymouthTheme, ShellPath, StepId, UnitName, UserName,
+    ConfigFileName, EntryId, GroupName, HomeDirectory, LocaleEntry, LocaleName, PackageName, Plan,
+    PlannedAction, PlymouthTheme, ShellPath, StepId, Toggle, UnitName, UserName,
 };
 
 use crate::domains::{AccountLockFlags, Accounts, Group, Membership, User};
@@ -62,7 +62,7 @@ pub fn lock_flags(flags: &[(&str, bool)]) -> AccountLockFlags {
     AccountLockFlags(
         flags
             .iter()
-            .map(|(name, locked)| (user_name(name), *locked))
+            .map(|(name, locked)| (user_name(name), Toggle::from_on(*locked)))
             .collect(),
     )
 }
@@ -220,4 +220,11 @@ pub const fn failed_at(step: u32) -> Outcome {
     Outcome::Failed {
         step: StepId::new(step),
     }
+}
+
+pub fn file_names(names: &[&str]) -> Vec<ConfigFileName> {
+    names
+        .iter()
+        .map(|name| ConfigFileName::new(*name).unwrap())
+        .collect()
 }

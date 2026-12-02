@@ -4,11 +4,9 @@
 #[cfg(test)]
 mod tests;
 
-use std::io::Read as _;
-use std::sync::Arc;
-use std::time::Duration;
+use core::time::Duration;
 
-use toolbox_https::{ClientError, Conditional, RequestError, Rules};
+use toolbox_https::{Conditional, RequestError, Rules};
 
 use crate::{Answer, Source, Transport, Validators};
 
@@ -46,13 +44,9 @@ impl Transport for NewsTransport {
             Conditional::Fresh { answer, validators } => (answer, validators),
         };
 
-        // A body past the cap reads as no answer, as a broken connection.
-        let mut body = Vec::new();
-        answer
-            .reader()
-            .read_to_end(&mut body)
-            .map_err(|error| RequestError::NoAnswer(Arc::new(ClientError::Io(error))))?;
-
-        Ok(Answer::Fresh { body, validators })
+        Ok(Answer::Fresh {
+            body: answer.bytes()?,
+            validators,
+        })
     }
 }

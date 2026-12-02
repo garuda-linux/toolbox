@@ -187,3 +187,13 @@ fn hidden_text_keeps_its_cells_blank() {
 
     assert_eq!(texts(&terminal), ["      !"]);
 }
+
+#[test]
+fn the_screen_writes_its_rows_as_lines_without_trailing_blanks() {
+    let terminal = fed(10, 3, b"one  \r\ntwo");
+    let mut text = String::from("before\n");
+
+    terminal.view().write_text(&mut text);
+
+    assert_eq!(text, "before\none\ntwo\n");
+}

@@ -50,7 +50,7 @@ fn refusal(package: &PackageName, kept: &[PackageName], snapshot: &Snapshot) -> 
     let mut batch = kept.to_vec();
     batch.push(package.clone());
 
-    queue::protection_over(std::slice::from_ref(package), &batch, snapshot)
+    queue::protection_over(core::slice::from_ref(package), &batch, snapshot)
         .err()
         .map(|refused| why(&refused))
 }

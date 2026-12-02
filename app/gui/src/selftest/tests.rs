@@ -1,7 +1,8 @@
+use core::time::Duration;
 use std::ffi::OsString;
 use std::fs;
 use std::path::Path;
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 use egui::accesskit::Role;
 use egui::{Key, TextEdit};
@@ -9,7 +10,7 @@ use egui_kittest::Harness;
 use tempfile::TempDir;
 use toolbox_gui_kit::widgets::NumberField;
 
-use super::{RESULT_FILE, Runner, SUITES, Step, requested, steps};
+use super::{RESULT_FILE, Runner, SUITES, SelftestError, Step, requested, steps};
 
 struct Playground {
     pressed: bool,
@@ -279,4 +280,16 @@ fn a_spin_button_takes_the_focus_and_what_is_typed() {
     let mut harness = playground(suite, dir.path(), Duration::from_secs(5));
 
     assert_eq!(verdict(&mut harness, dir.path()), "PASS\n");
+}
+
+/// The verdict line names the cause, as a log of the run is all there is.
+#[test]
+fn an_error_of_the_self_test_names_its_cause_in_the_verdict() {
+    let held = SelftestError::Queue(std::sync::Arc::new(std::io::Error::other("locked")));
+
+    assert_eq!(held.verdict(), "cannot hold the queue: locked");
+    assert_eq!(
+        SelftestError::NoSuite("nope".to_owned()).verdict(),
+        "there is no self-test suite nope"
+    );
 }

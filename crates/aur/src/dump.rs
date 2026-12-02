@@ -5,7 +5,7 @@
 #[cfg(test)]
 pub mod tests;
 
-use std::cell::Cell;
+use core::cell::Cell;
 use std::collections::BTreeMap;
 use std::fmt;
 use std::io::{BufReader, Read};

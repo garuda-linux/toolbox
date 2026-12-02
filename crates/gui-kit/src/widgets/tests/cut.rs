@@ -120,7 +120,7 @@ fn a_caption_names_a_select_to_the_eye_left_of_its_pill() {
 
 #[test]
 fn a_captioned_select_measures_its_caption_too() {
-    let widths = std::rc::Rc::new(std::cell::Cell::new((0.0_f32, 0.0_f32)));
+    let widths = std::rc::Rc::new(core::cell::Cell::new((0.0_f32, 0.0_f32)));
     let seen = std::rc::Rc::clone(&widths);
     let mut harness = harness(400.0, 200.0).build_ui(move |ui| {
         let options = ["Name"];
@@ -140,7 +140,7 @@ fn a_captioned_select_measures_its_caption_too() {
 
 #[test]
 fn a_captioned_select_takes_no_more_than_its_full_width() {
-    let widths = std::rc::Rc::new(std::cell::Cell::new((0.0_f32, 0.0_f32)));
+    let widths = std::rc::Rc::new(core::cell::Cell::new((0.0_f32, 0.0_f32)));
     let seen = std::rc::Rc::clone(&widths);
     let mut harness = harness(400.0, 200.0).build_ui(move |ui| {
         let options = ["Name"];

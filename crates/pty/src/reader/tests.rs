@@ -1,8 +1,8 @@
+use core::time::Duration;
 use std::fs::{self, File};
 use std::io::Write as _;
 use std::os::fd::OwnedFd;
 use std::sync::mpsc::{Receiver, SyncSender, sync_channel};
-use std::time::Duration;
 
 use rustix::event::{PollFlags, Timespec};
 use tempfile::TempDir;

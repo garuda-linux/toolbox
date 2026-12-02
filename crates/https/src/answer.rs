@@ -51,4 +51,16 @@ impl Answer {
             .read_to_string()
             .map_err(|error| RequestError::Unreadable(Arc::new(error)))
     }
+
+    /// # Errors
+    ///
+    /// [`RequestError::Unreadable`] for a body past the cap.
+    pub fn bytes(mut self) -> Result<Vec<u8>, RequestError> {
+        self.response
+            .body_mut()
+            .with_config()
+            .limit(self.max_body_bytes)
+            .read_to_vec()
+            .map_err(|error| RequestError::Unreadable(Arc::new(error)))
+    }
 }

@@ -165,7 +165,7 @@ fn a_web_link_opens_in_the_browser() {
             break;
         }
 
-        std::thread::sleep(std::time::Duration::from_millis(5));
+        std::thread::sleep(core::time::Duration::from_millis(5));
     }
 
     assert_eq!(

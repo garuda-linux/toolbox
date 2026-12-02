@@ -43,7 +43,7 @@ impl LeadChip {
 pub trait LeadSections {
     /// What the sections show, read from the system and the queue alone,
     /// so the page keeps it until either changes.
-    type Data: std::fmt::Debug;
+    type Data: core::fmt::Debug;
 
     fn data(&self, context: &PageContext<'_>) -> Self::Data;
 

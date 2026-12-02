@@ -5,21 +5,25 @@
 //! The lock covers the check and the download, so two readers of this
 //! process at once never ask twice. Another process asks on its own.
 
+mod attempt;
 #[cfg(test)]
 mod tests;
 
+use core::marker::PhantomData;
+use core::time::Duration;
 use std::fmt;
 use std::io::{self, ErrorKind};
-use std::marker::PhantomData;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::time::{Duration, UNIX_EPOCH};
+use std::time::UNIX_EPOCH;
 
 use parking_lot::Mutex;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use toolbox_fs::{Mode, Permissions, Replace};
-use toolbox_https::{Attempt, Clock, Validators, due, next_attempt};
+use toolbox_https::{Clock, Validators};
+
+use crate::attempt::{Attempt, due, next_attempt};
 
 /// Only the user reads the copy, as the rest of the cache folder.
 const PRIVATE: Permissions = Permissions::Exactly(Mode::RUSR.union(Mode::WUSR));
@@ -151,7 +155,10 @@ where
         F: FnOnce(&Validators, i64) -> Result<Fetched<T>, E>,
     {
         let _one = self.lock.lock();
-        self.refreshed_locked(fetch)
+        let mut meta = self.meta();
+        let kept = self.copy(&mut meta)?;
+
+        self.refreshed_locked(meta, kept, fetch)
     }
 
     /// The copy without a refresh, a caller that must answer at once waits
@@ -166,24 +173,29 @@ where
         F: FnOnce(&Validators, i64) -> Result<Fetched<T>, E>,
     {
         let _one = self.lock.lock();
-        self.copy()?
-            .map_or_else(|| self.refreshed_locked(fetch), Ok)
+        let mut meta = self.meta();
+
+        self.copy(&mut meta)?
+            .map_or_else(|| self.refreshed_locked(meta, None, fetch), Ok)
     }
 
-    fn refreshed_locked<E, F>(&self, fetch: F) -> Result<Kept<T>, CacheError<E>>
+    fn refreshed_locked<E, F>(
+        &self,
+        meta: Meta,
+        kept: Option<Kept<T>>,
+        fetch: F,
+    ) -> Result<Kept<T>, CacheError<E>>
     where
         E: fmt::Display,
         F: FnOnce(&Validators, i64) -> Result<Fetched<T>, E>,
     {
         let now = self.clock.now();
-        let kept = self.copy()?;
+        let (refreshed, meta) = self.refresh(meta, now, kept.is_some(), fetch)?;
 
-        match self.refresh(now, kept.is_some(), fetch)? {
+        match refreshed {
             Refreshed::Fresh(copy) => Ok(Kept { copy, stale: false }),
-            Refreshed::Unchanged => {
-                let meta = self.meta();
-
-                kept.map(|kept| Kept {
+            Refreshed::Unchanged => kept
+                .map(|kept| Kept {
                     copy: kept.copy,
                     stale: meta.failed,
                 })
@@ -191,8 +203,7 @@ where
                     next: meta
                         .last_attempt
                         .map_or(now, |last| next_attempt(last, self.every)),
-                })
-            }
+                }),
             Refreshed::Failed(why) => {
                 tracing::warn!("{} was not refreshed: {why}", self.copy.display());
                 kept.map(|kept| Kept {
@@ -208,22 +219,21 @@ where
     /// `with_copy`, else a "not modified" would leave nothing to show.
     fn refresh<E, F>(
         &self,
+        mut meta: Meta,
         now: i64,
         with_copy: bool,
         fetch: F,
-    ) -> Result<Refreshed<T, E>, Unstored>
+    ) -> Result<(Refreshed<T, E>, Meta), Unstored>
     where
         F: FnOnce(&Validators, i64) -> Result<Fetched<T>, E>,
     {
-        let mut meta = self.meta();
-
         match due(meta.last_attempt, now, self.every) {
             Attempt::ClockAhead => {
                 meta.last_attempt = Some(now);
                 self.write(&self.meta, &meta)?;
-                return Ok(Refreshed::Unchanged);
+                return Ok((Refreshed::Unchanged, meta));
             }
-            Attempt::NotDue => return Ok(Refreshed::Unchanged),
+            Attempt::NotDue => return Ok((Refreshed::Unchanged, meta)),
             Attempt::Due => {}
         }
 
@@ -261,7 +271,7 @@ where
         };
 
         self.write(&self.meta, &meta)?;
-        Ok(refreshed)
+        Ok((refreshed, meta))
     }
 
     /// A missing or broken meta file is no attempt yet. Both files are
@@ -275,7 +285,7 @@ where
 
     /// A copy this version cannot read, such as one an older version
     /// wrote, is removed with its attempt, so the next read downloads.
-    fn copy(&self) -> Result<Option<Kept<T>>, Unstored> {
+    fn copy(&self, meta: &mut Meta) -> Result<Option<Kept<T>>, Unstored> {
         let bytes = match std::fs::read(&self.copy) {
             Ok(bytes) => bytes,
             Err(error) if error.kind() == ErrorKind::NotFound => return Ok(None),
@@ -285,7 +295,7 @@ where
         match serde_json::from_slice(&bytes) {
             Ok(copy) => Ok(Some(Kept {
                 copy,
-                stale: self.meta().failed,
+                stale: meta.failed,
             })),
             Err(error) => {
                 tracing::warn!(
@@ -294,7 +304,8 @@ where
                 );
                 std::fs::remove_file(&self.copy)
                     .map_err(|removing| Unstored::at(&self.copy, removing))?;
-                self.write(&self.meta, &Meta::default())?;
+                *meta = Meta::default();
+                self.write(&self.meta, meta)?;
                 Ok(None)
             }
         }

@@ -45,7 +45,7 @@ pub(super) fn mirrorlist_written(
         Err(error) => failure(
             step,
             sink,
-            &format!("cannot write the Chaotic-AUR mirrorlist: {error}"),
+            format!("cannot write the Chaotic-AUR mirrorlist: {error}"),
         ),
     }
 }

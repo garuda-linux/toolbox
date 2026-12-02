@@ -15,7 +15,7 @@ fn the_own_module_blacklist_is_a_part_of_the_snapshot() {
     assert_eq!(issues, []);
     assert_eq!(
         snapshot.part::<OwnBlacklist>(),
-        Some(&OwnBlacklist(std::iter::once(wl).collect()))
+        Some(&OwnBlacklist(core::iter::once(wl).collect()))
     );
 }
 

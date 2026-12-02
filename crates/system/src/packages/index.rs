@@ -117,13 +117,10 @@ impl PackageIndexSource for Libalpm {
 
         let shown: &Pkg = match (local, offered.map(|entry| &entry.origin)) {
             (Some(installed), _) => installed,
-            (None, Some(Origin::Repository(repo))) => {
-                let db = handle
-                    .register_syncdb(repo.as_str(), SigLevel::NONE)
-                    .map_err(failed(Subject::Data(repo.clone())))?;
-
-                db.pkg(name).map_err(failed(Subject::Data(repo.clone())))?
-            }
+            (None, Some(Origin::Repository(repo))) => handle
+                .register_syncdb(repo.as_str(), SigLevel::NONE)
+                .and_then(|db| db.pkg(name))
+                .map_err(failed(|| Subject::Data(repo.clone())))?,
             (None, _) => return Ok(None),
         };
 

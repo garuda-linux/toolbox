@@ -12,7 +12,7 @@ use toolbox_core::features::maintenance::page::{PageTool, Repair};
 use toolbox_core::features::maintenance::{Operation, Tool};
 use toolbox_gui_kit::icons;
 use toolbox_gui_kit::widgets::ButtonKind;
-use toolbox_plan::Toggle;
+use toolbox_plan::{EntryId, Toggle};
 use toolbox_system::skel::shelf::{Outcome, SkelRow};
 
 use super::MaintenancePage;
@@ -32,7 +32,7 @@ fn programs() -> Programs {
 
 fn kitty() -> SkelRow {
     SkelRow {
-        entry: "kitty".to_owned(),
+        entry: EntryId::new("kitty").unwrap(),
         name: "Kitty".to_owned(),
         files: vec!["/etc/skel/.config/kitty/kitty.conf".to_owned()],
         targets: vec!["~/.config/kitty/kitty.conf".to_owned()],
@@ -253,12 +253,12 @@ fn a_chosen_setting_is_reset_after_the_question_lists_its_files() {
     assert_eq!(
         sent(&harness),
         [Command::from(MaintenanceCommand::Choose {
-            entry: "kitty".to_owned(),
+            entry: EntryId::new("kitty").unwrap(),
             on: Toggle::On,
         })]
     );
 
-    maintenance.choose("kitty", Toggle::On);
+    maintenance.choose(&EntryId::new("kitty").unwrap(), Toggle::On);
     harness.state_mut().fixture.services.maintenance = maintenance;
     harness.run();
     harness.get_by_label("Reset Selected…").click();
@@ -332,7 +332,7 @@ fn only_the_system_update_leads_the_common_tab() {
 #[test]
 fn the_reset_question_answers_without_a_red_fill() {
     let mut maintenance = Maintenance::showing(None, false, vec![kitty()], None);
-    maintenance.choose("kitty", Toggle::On);
+    maintenance.choose(&EntryId::new("kitty").unwrap(), Toggle::On);
     let mut harness = page(with(programs(), maintenance));
     open_tab(&mut harness, "Reset Settings");
     harness.get_by_label("Reset Selected…").click();

@@ -49,14 +49,14 @@ pub struct Diagnostics {
     link: Option<DiagnosticsLink>,
 }
 
-impl std::fmt::Debug for DiagnosticsLink {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+impl core::fmt::Debug for DiagnosticsLink {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         f.debug_struct("DiagnosticsLink").finish_non_exhaustive()
     }
 }
 
-impl std::fmt::Debug for Diagnostics {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+impl core::fmt::Debug for Diagnostics {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         f.debug_struct("Diagnostics")
             .field("state", &self.page.state)
             .field("upload", &self.page.share)

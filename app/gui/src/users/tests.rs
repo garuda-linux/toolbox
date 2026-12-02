@@ -1,7 +1,7 @@
+use core::sync::atomic::{AtomicUsize, Ordering};
+use core::time::Duration;
 use std::collections::BTreeMap;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicUsize, Ordering};
-use std::time::Duration;
 
 use tokio::runtime::Runtime;
 use toolbox_core::Snapshot;
@@ -23,13 +23,13 @@ struct Helper {
 }
 
 impl LockSource for Helper {
-    fn locks(&self) -> Result<BTreeMap<UserName, bool>, LockProblem> {
+    fn locks(&self) -> Result<BTreeMap<UserName, Toggle>, LockProblem> {
         self.reads.fetch_add(1, Ordering::SeqCst);
         if self.refuse {
             return Err(LockProblem::Refused(Refusal::Dismissed));
         }
 
-        Ok(BTreeMap::from([(name("ada"), true)]))
+        Ok(BTreeMap::from([(name("ada"), Toggle::On)]))
     }
 }
 

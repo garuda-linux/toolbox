@@ -38,7 +38,7 @@ impl Applying {
     /// The plan and its owners, when the plan that ended is the queue's.
     /// `None` for the end of another plan.
     pub fn finished(&mut self) -> Option<(Plan, Owners)> {
-        match std::mem::take(self) {
+        match core::mem::take(self) {
             Self::Running(plan, owners) => Some((plan, owners)),
             other @ (Self::None | Self::Sent(..)) => {
                 *self = other;

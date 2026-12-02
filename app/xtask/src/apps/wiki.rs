@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::LazyLock;
 
+use anyhow::Context as _;
 use regex::Regex;
 use toolbox_plan::PackageName;
 
@@ -89,7 +90,7 @@ pub fn split_fields(content: &str) -> Vec<String> {
         }
 
         if letter == '|' && depth == 0 {
-            parts.push(std::mem::take(&mut current));
+            parts.push(core::mem::take(&mut current));
         } else {
             current.push(letter);
         }
@@ -145,7 +146,7 @@ fn every_package_offered(packages: &[String], offered: &BTreeSet<PackageName>) -
 /// # Errors
 ///
 /// curl's message when it cannot fetch the page.
-pub fn fetch(category: Category, sources: &Path) -> Result<String, String> {
+pub fn fetch(category: Category, sources: &Path) -> anyhow::Result<String> {
     let file = source_file(category, sources);
     let page = format!("{RAW_PAGE}{}", category.wiki_page());
     let output = Command::new("curl")
@@ -154,13 +155,10 @@ pub fn fetch(category: Category, sources: &Path) -> Result<String, String> {
         .arg(&file)
         .arg(&page)
         .output()
-        .map_err(|error| format!("cannot run curl: {error}"))?;
+        .context("cannot run curl")?;
 
     if !output.status.success() {
-        return Err(format!(
-            "{page}: {}",
-            String::from_utf8_lossy(&output.stderr).trim()
-        ));
+        anyhow::bail!("{page}: {}", String::from_utf8_lossy(&output.stderr).trim());
     }
 
     read_source(category, sources)
@@ -171,10 +169,10 @@ pub fn fetch(category: Category, sources: &Path) -> Result<String, String> {
 /// # Errors
 ///
 /// The file cannot be read.
-pub fn read_source(category: Category, sources: &Path) -> Result<String, String> {
+pub fn read_source(category: Category, sources: &Path) -> anyhow::Result<String> {
     let file = source_file(category, sources);
 
-    fs::read_to_string(&file).map_err(|error| format!("cannot read {}: {error}", file.display()))
+    fs::read_to_string(&file).with_context(|| format!("cannot read {}", file.display()))
 }
 
 fn source_file(category: Category, sources: &Path) -> PathBuf {

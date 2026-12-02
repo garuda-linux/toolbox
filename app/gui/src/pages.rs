@@ -244,8 +244,9 @@ impl Pages {
 }
 
 /// A [`PageView::place`] from any value that tells views apart.
-pub fn place_of(view: &impl std::hash::Hash) -> u64 {
-    use std::hash::{BuildHasher as _, BuildHasherDefault, DefaultHasher};
+pub fn place_of(view: &impl core::hash::Hash) -> u64 {
+    use core::hash::{BuildHasher as _, BuildHasherDefault};
+    use std::hash::DefaultHasher;
     BuildHasherDefault::<DefaultHasher>::default().hash_one(view)
 }
 

@@ -6,9 +6,10 @@
 mod tests;
 mod text;
 
+use core::num::NonZeroUsize;
+use std::borrow::Cow;
 use std::fmt;
 use std::io::{self, IsTerminal as _, Write};
-use std::num::NonZeroUsize;
 
 use serde::Serialize;
 use toolbox_cli::Exit;
@@ -26,7 +27,7 @@ pub struct Listing<'a> {
     pub head: &'a [&'a str],
     pub rows: Vec<Row<'a>>,
     /// What to do next, under the list.
-    pub hint: Option<String>,
+    pub hint: Option<Cow<'static, str>>,
 }
 
 /// What `--json` asks of errors. A change's JSON Lines win over a read's.

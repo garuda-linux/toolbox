@@ -3,13 +3,12 @@
 //! the surface lives on, so the objects must come from that connection.
 
 use raw_window_handle::{WaylandDisplayHandle, WaylandWindowHandle};
-use wayland_client::backend::{Backend, ObjectId};
 use wayland_client::globals::{GlobalList, GlobalListContents, registry_queue_init};
 use wayland_client::protocol::wl_compositor::WlCompositor;
 use wayland_client::protocol::wl_region::WlRegion;
 use wayland_client::protocol::wl_registry::{self, WlRegistry};
 use wayland_client::protocol::wl_surface::WlSurface;
-use wayland_client::{Connection, Dispatch, Proxy as _, QueueHandle, WEnum, delegate_noop};
+use wayland_client::{Connection, Dispatch, QueueHandle, WEnum, delegate_noop};
 use wayland_protocols::ext::background_effect::v1::client::ext_background_effect_manager_v1::{
     self, ExtBackgroundEffectManagerV1,
 };
@@ -19,6 +18,7 @@ use wayland_protocols_plasma::blur::client::org_kde_kwin_blur_manager::OrgKdeKwi
 
 use super::Error;
 use super::choice::{Path, decide, wayland_offers};
+use crate::winit_wayland::{connect, surface};
 
 const EXTENSION: &str = "ext_background_effect_manager_v1";
 
@@ -101,7 +101,7 @@ pub fn apply(display: WaylandDisplayHandle, window: WaylandWindowHandle) -> Resu
     // long as the surface, and the connection is winit's, which may be gone
     // before a destructor could run, so nothing is dropped here.
     queue.roundtrip(&mut probe)?;
-    std::mem::forget((connection, queue));
+    core::mem::forget((connection, queue));
     Ok(path)
 }
 
@@ -129,7 +129,7 @@ fn take(
             effect.set_blur_region(Some(&region));
             region.destroy();
 
-            std::mem::forget((manager, effect));
+            core::mem::forget((manager, effect));
         }
         Path::KdeBlur => {
             let compositor: WlCompositor = globals.bind(handle, 1..=6, ())?;
@@ -140,38 +140,13 @@ fn take(
             blur.commit();
             region.destroy();
 
-            std::mem::forget((manager, blur));
+            core::mem::forget((manager, blur));
         }
         // A Wayland compositor never offers the X11 property.
         Path::X11Kwin | Path::Opaque => {}
     }
 
     Ok(())
-}
-
-/// The connection on winit's display. Requests on it go out on winit's socket.
-fn connect(display: WaylandDisplayHandle) -> Connection {
-    #[expect(
-        unsafe_code,
-        reason = "winit hands its display over as a libwayland pointer"
-    )]
-    // SAFETY: the display comes from the handle of a window the caller
-    // borrows until the probe returns, so it stays valid that long. Nothing
-    // here closes it, and the backend is only forgotten by `apply`.
-    let backend = unsafe { Backend::from_foreign_display(display.display.as_ptr().cast()) };
-    Connection::from_backend(backend)
-}
-
-/// The window's surface on `connection`, by the id winit made it with.
-fn surface(connection: &Connection, window: WaylandWindowHandle) -> Result<WlSurface, Error> {
-    #[expect(
-        unsafe_code,
-        reason = "winit hands its surface over as a libwayland pointer"
-    )]
-    // SAFETY: the surface comes from the same borrowed window handle and is
-    // only used before the probe returns.
-    let id = unsafe { ObjectId::from_ptr(WlSurface::interface(), window.surface.as_ptr().cast()) };
-    Ok(WlSurface::from_id(connection, id?)?)
 }
 
 fn whole_region(compositor: &WlCompositor, handle: &QueueHandle<Probe>) -> WlRegion {

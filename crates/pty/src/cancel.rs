@@ -5,8 +5,9 @@
 #[cfg(test)]
 mod tests;
 
+use core::time::Duration;
 use std::io;
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 use rustix::io::Errno;
 use rustix::process::{Pid, kill_process_group};
@@ -24,12 +25,12 @@ pub enum Signal {
     Kill,
 }
 
-impl Signal {
-    pub(crate) const fn to_rustix(self) -> rustix::process::Signal {
-        match self {
-            Self::Interrupt => rustix::process::Signal::INT,
-            Self::Terminate => rustix::process::Signal::TERM,
-            Self::Kill => rustix::process::Signal::KILL,
+impl From<Signal> for rustix::process::Signal {
+    fn from(signal: Signal) -> Self {
+        match signal {
+            Signal::Interrupt => Self::INT,
+            Signal::Terminate => Self::TERM,
+            Signal::Kill => Self::KILL,
         }
     }
 }
@@ -103,7 +104,7 @@ impl Default for Cancellation {
 ///
 /// When the kernel refuses the signal.
 pub fn signal_group(group: Pid, signal: Signal) -> io::Result<()> {
-    match kill_process_group(group, signal.to_rustix()) {
+    match kill_process_group(group, signal.into()) {
         Ok(()) | Err(Errno::SRCH) => Ok(()),
         Err(error) => Err(error.into()),
     }

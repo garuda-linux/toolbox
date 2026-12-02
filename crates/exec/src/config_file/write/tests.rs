@@ -1,7 +1,7 @@
 mod steps;
 mod writable;
 
-use std::error::Error as _;
+use core::error::Error as _;
 use std::fs;
 use std::os::unix::fs::{MetadataExt as _, PermissionsExt as _, symlink};
 

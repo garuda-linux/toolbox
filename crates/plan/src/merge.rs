@@ -158,7 +158,7 @@ impl TryFrom<String> for MergeCopy {
     }
 }
 
-impl std::str::FromStr for MergeCopy {
+impl core::str::FromStr for MergeCopy {
     type Err = InvalidMergeCopy;
 
     fn from_str(s: &str) -> Result<Self, Self::Err> {

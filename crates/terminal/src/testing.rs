@@ -1,6 +1,6 @@
-use std::ops::Range;
+use core::ops::Range;
 
-use crate::{Terminal, TerminalSize};
+use crate::{Screen, Terminal, TerminalSize};
 
 pub fn fed(columns: u16, rows: u16, bytes: &[u8]) -> Terminal {
     let mut terminal = Terminal::new(TerminalSize { columns, rows });
@@ -9,7 +9,14 @@ pub fn fed(columns: u16, rows: u16, bytes: &[u8]) -> Terminal {
 }
 
 pub fn texts(terminal: &Terminal) -> Vec<String> {
-    terminal.view().row_texts()
+    row_texts(&terminal.view())
+}
+
+/// One text per row, each without its trailing blanks.
+pub fn row_texts(screen: &Screen) -> Vec<String> {
+    let mut text = String::new();
+    screen.write_text(&mut text);
+    text.split('\n').map(str::to_owned).collect()
 }
 
 pub fn numbered_lines(numbers: Range<usize>) -> Vec<u8> {

@@ -10,21 +10,21 @@ mod nested;
 use std::borrow::Cow;
 
 use egui::Context;
-use toolbox_catalog::{FileProblem, Problem};
+use toolbox_catalog::{CatalogError, Problem};
 use toolbox_text::OutsideText;
 
 use crate::i18n::{self, Arg};
 
 /// The sentence of a file that failed to load, with its problem in it.
-pub fn file(ctx: &Context, failed: &FileProblem) -> String {
+pub fn file(ctx: &Context, failed: &CatalogError) -> String {
     // A parser's message quotes the file, and a Fluent argument is not
     // cleaned, so the whole sentence is.
     OutsideText::keep_lines(&file_words(ctx, failed)).into_string()
 }
 
-fn file_words(ctx: &Context, failed: &FileProblem) -> Cow<'static, str> {
+fn file_words(ctx: &Context, failed: &CatalogError) -> Cow<'static, str> {
     match failed {
-        FileProblem::Read { path, error } => {
+        CatalogError::Read { path, error } => {
             let path_text = path.display().to_string();
             let error_text = error.to_string();
             let args = [
@@ -34,7 +34,7 @@ fn file_words(ctx: &Context, failed: &FileProblem) -> Cow<'static, str> {
 
             i18n::text_with(ctx, "catalog-error-read", &args)
         }
-        FileProblem::Syntax { source_name, error } => {
+        CatalogError::Syntax { source_name, error } => {
             let error_text = error.to_string();
             let args = [
                 ("source", Arg::from(source_name)),
@@ -43,7 +43,7 @@ fn file_words(ctx: &Context, failed: &FileProblem) -> Cow<'static, str> {
 
             i18n::text_with(ctx, "catalog-error-syntax", &args)
         }
-        FileProblem::Invalid {
+        CatalogError::Invalid {
             source_name,
             id,
             problem,

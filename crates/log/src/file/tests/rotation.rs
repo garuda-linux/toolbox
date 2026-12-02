@@ -70,8 +70,8 @@ fn a_failed_rotation_pauses_like_a_failed_open() {
     logger.write_line("paused\n");
 
     let state = logger.state.lock();
-    assert!(state.sink.is_none());
-    assert!(state.failed.is_some());
+    assert!(state.output.sink.is_none());
+    assert!(state.output.failed.is_some());
     drop(state);
     assert_eq!(size_of(&path), MAX_SIZE);
 }

@@ -44,7 +44,7 @@ fn failed_lookups_name_the_device_and_the_system_file() {
         "cannot look up /dev/nvme1n1p2 in /sys: gone"
     );
 
-    let targets = PreflightError::TargetDisks(std::io::Error::other("gone"));
+    let targets = PreflightError::TargetDisks(std::io::Error::other("gone").into());
 
     assert_eq!(
         targets.to_string(),
@@ -53,7 +53,7 @@ fn failed_lookups_name_the_device_and_the_system_file() {
 
     let mounts = PreflightError::MountDisks {
         device: "/dev/nvme0n1p2".to_owned(),
-        error: std::io::Error::other("gone"),
+        error: std::io::Error::other("gone").into(),
     };
 
     assert_eq!(

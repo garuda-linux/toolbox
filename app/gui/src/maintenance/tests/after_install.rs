@@ -1,10 +1,10 @@
 //! What follows an install the page sent: a program that is still not
 //! there says so, and a ranking under way is never started twice.
 
+use core::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use core::time::Duration;
 use std::path::Path;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-use std::time::Duration;
 
 use tokio::runtime::Runtime;
 use toolbox_core::features::maintenance::Tool;

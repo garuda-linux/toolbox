@@ -155,7 +155,6 @@ fn spaced() -> (Rect, Rect, Rect, Rect) {
                   and checks after, and tells what changed once it is done.";
 
     let mut harness = harness(700.0, 300.0).build_ui(move |ui| {
-        crate::tokens::set_page_hue(ui.ctx(), crate::tokens::Hue::Green);
         ActionRow::new(icons::CHECKMARK, "Update the system")
             .detail(detail)
             .show(ui, |ui| {

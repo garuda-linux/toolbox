@@ -18,7 +18,7 @@ pub struct Outbox {
 
 impl Outbox {
     pub fn take_replies(&self) -> Vec<u8> {
-        std::mem::take(&mut *self.replies.lock())
+        core::mem::take(&mut *self.replies.lock())
     }
 }
 

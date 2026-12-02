@@ -6,7 +6,7 @@ mod queue;
 #[cfg(test)]
 mod tests;
 
-use std::any::{Any, TypeId};
+use core::any::{Any, TypeId};
 use std::collections::HashMap;
 use std::fmt;
 

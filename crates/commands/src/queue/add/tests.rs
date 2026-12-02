@@ -5,7 +5,7 @@ use super::{NotQueued, Queueable, queueable};
 use crate::parity::{AT_ONCE, COMMANDS};
 
 fn command(words: &[&str]) -> Command {
-    let argv = std::iter::once("garuda-toolbox").chain(words.iter().copied());
+    let argv = core::iter::once("garuda-toolbox").chain(words.iter().copied());
     Cli::try_parse_from(argv).unwrap().command.unwrap()
 }
 

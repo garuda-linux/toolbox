@@ -1,7 +1,7 @@
+use core::sync::atomic::{AtomicBool, Ordering};
+use core::time::Duration;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
-use std::time::Duration;
 
 use toolbox_cli::Exit;
 use toolbox_cli::args::Confirm;

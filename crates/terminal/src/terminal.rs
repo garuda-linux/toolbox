@@ -7,8 +7,8 @@ mod osc;
 mod scroll;
 mod select;
 
+use core::time::Duration;
 use std::fmt;
-use std::time::Duration;
 
 use alacritty_terminal::Term;
 use alacritty_terminal::grid::Dimensions;

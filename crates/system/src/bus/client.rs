@@ -2,12 +2,12 @@
 //! their own connection: they are rare. The unit lists read on every
 //! change and share one, see `shared`.
 
-use std::time::Duration;
+use core::time::Duration;
 
 use toolbox_plan::UnitScope;
 use zbus::Connection;
 
-use super::{CallError, classify};
+use super::CallError;
 
 pub const CALL_TIMEOUT: Duration = Duration::from_secs(10);
 
@@ -24,7 +24,7 @@ pub async fn connect(scope: UnitScope) -> Result<Connection, CallError> {
         UnitScope::User => Connection::session().await,
     };
 
-    connection.map_err(|error| classify(&error))
+    connection.map_err(CallError::from)
 }
 
 /// A proxy call, cut off after `timeout`. [`CALL_TIMEOUT`] fits most
@@ -42,5 +42,5 @@ pub async fn bounded<T>(
     tokio::time::timeout(timeout, reply)
         .await
         .map_err(|_elapsed| CallError::TimedOut { after: timeout })?
-        .map_err(|error| classify(&error))
+        .map_err(CallError::from)
 }

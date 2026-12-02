@@ -321,7 +321,7 @@ fn the_config_edits_of_the_catalogs_are_probed() {
     assert_eq!(issues, Vec::new());
     assert_eq!(
         snapshot.part::<UserConfigStates>(),
-        Some(&UserConfigStates(std::iter::once((edit, true)).collect()))
+        Some(&UserConfigStates(core::iter::once((edit, true)).collect()))
     );
 }
 

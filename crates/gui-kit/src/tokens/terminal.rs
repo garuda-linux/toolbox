@@ -46,7 +46,7 @@ impl Surfaces {
         let thinnest = under.map(|backdrop| backdrop.blend(neutral.gamma_multiply(SCRIM_LEAST)));
         let ansi = Ansi::of(&view, theme).fitted(|colour| lit(colour, theme, terminal, &thinnest));
 
-        let inks: Vec<Color32> = std::iter::once(view.text)
+        let inks: Vec<Color32> = core::iter::once(view.text)
             .chain(PRINTED.map(|index| resolve(Color::Indexed(index), &ansi, &view)))
             .collect();
 
@@ -66,7 +66,7 @@ impl Surfaces {
 /// chroma stay as far as sRGB holds them.
 fn lit(colour: Color32, theme: Theme, terminal: Color32, under: &[Color32]) -> Color32 {
     let reads = |candidate: Color32| {
-        std::iter::once(&terminal)
+        core::iter::once(&terminal)
             .chain(under)
             .all(|backdrop| contrast(candidate, *backdrop) >= SECONDARY_CONTRAST)
     };
@@ -77,7 +77,7 @@ fn lit(colour: Color32, theme: Theme, terminal: Color32, under: &[Color32]) -> C
     };
 
     let start = lightness(colour);
-    std::iter::once(colour)
+    core::iter::once(colour)
         .chain(
             (1..=LIGHTNESS_STEPS)
                 .map(|count| with_lightness(colour, f32::from(count).mul_add(step, start))),

@@ -2,7 +2,7 @@
 //! a gate waits for its `Proceed`, and a cancel or a closed stdin at the gate
 //! runs nothing after it.
 
-use std::error::Error;
+use core::error::Error;
 
 use toolbox_plan::protocol::{Answer, Event, Outcome, PROTOCOL_VERSION, encode};
 use toolbox_plan::{RootAction, StepId};

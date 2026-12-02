@@ -1,6 +1,7 @@
+use core::time::Duration;
 use std::io::Write;
 use std::sync::Arc;
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 use super::{CLEAR, Spinner, drawn, frame, wanted};
 

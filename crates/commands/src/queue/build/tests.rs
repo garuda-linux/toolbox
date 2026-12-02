@@ -1,8 +1,8 @@
 mod parity;
 
+use core::sync::atomic::{AtomicUsize, Ordering};
 use std::collections::BTreeSet;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicUsize, Ordering};
 
 use toolbox_aur::{Answer, AurError, AurSource, Cache, Clock, RequestError, Transport, Validators};
 use toolbox_cli::args::{Confirm, PackageInstall};

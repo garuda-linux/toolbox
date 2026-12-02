@@ -17,7 +17,7 @@ fn first_stop(svg: &str) -> Color32 {
     let at = svg.find("stop-color:#").expect("a stop") + "stop-color:".len();
     let hex = svg.as_bytes().get(at..at + 7).expect("seven bytes");
     let channel = |offset: usize| {
-        u8::from_str_radix(std::str::from_utf8(&hex[offset..offset + 2]).unwrap(), 16).unwrap()
+        u8::from_str_radix(core::str::from_utf8(&hex[offset..offset + 2]).unwrap(), 16).unwrap()
     };
 
     Color32::from_rgb(channel(1), channel(3), channel(5))

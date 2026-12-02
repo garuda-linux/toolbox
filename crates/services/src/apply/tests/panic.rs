@@ -1,5 +1,5 @@
+use core::time::Duration;
 use std::sync::Arc;
-use std::time::Duration;
 
 use tokio::process::Command as Process;
 use toolbox_core::features::console::HelperFailure;

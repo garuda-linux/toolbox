@@ -47,7 +47,6 @@ fn breeze_dark() -> Palette {
         tooltip: None,
         tooltip_text: None,
         contrast: None,
-        tiles: None,
         ansi: None,
     }
 }
@@ -113,7 +112,7 @@ fn cases() -> [(&'static str, Theme, Tokens); 7] {
 
 pub(super) fn fills(tokens: &Tokens) -> Vec<Color32> {
     (0..LETTER_HUES)
-        .map(|index| tokens.tiles.letters().of(index).fill)
+        .map(|index| tokens.tiles.of(index).fill)
         .collect()
 }
 
@@ -129,7 +128,7 @@ fn every_letter_reads_at_four_and_a_half_to_one_on_its_tile() {
     let mut below_target = Vec::new();
     for (name, theme, tokens) in cases() {
         for index in 0..LETTER_HUES {
-            let tile = tokens.tiles.letters().of(index);
+            let tile = tokens.tiles.of(index);
             let ratio = contrast(tile.ink, tile.fill);
             if ratio >= 4.5 {
                 continue;
@@ -158,7 +157,7 @@ fn every_letter_reads_at_four_and_a_half_to_one_on_its_tile() {
 fn the_letter_is_the_text_or_window_that_reads_better_on_its_tile() {
     for (name, theme, tokens) in cases() {
         for index in 0..LETTER_HUES {
-            let tile = tokens.tiles.letters().of(index);
+            let tile = tokens.tiles.of(index);
             let better = if contrast(tokens.text, tile.fill) >= contrast(tokens.window, tile.fill) {
                 tokens.text
             } else {
@@ -252,10 +251,7 @@ fn another_scheme_gives_other_fills() {
 #[test]
 fn an_index_past_the_palette_wraps_round() {
     let (_, _, tokens) = cases()[0];
-    assert_eq!(
-        tokens.tiles.letters().of(LETTER_HUES + 2),
-        tokens.tiles.letters().of(2)
-    );
+    assert_eq!(tokens.tiles.of(LETTER_HUES + 2), tokens.tiles.of(2));
 }
 
 /// Ayu Light, whose near-white window gives KDE's mid-grey shadow shade.
@@ -282,7 +278,7 @@ fn a_shadow_shade_too_light_to_carry_the_letter_leaves_the_fill_to_its_lightness
     let tokens = Tokens::derive(&ayu_light(), Theme::Light);
 
     for index in 0..LETTER_HUES {
-        let tile = tokens.tiles.letters().of(index);
+        let tile = tokens.tiles.of(index);
         let ratio = contrast(tile.ink, tile.fill);
         assert!(ratio >= 4.5, "hue {index}: {ratio:.2}:1");
         assert!(contrast(tile.fill, tokens.card) >= 1.5, "hue {index}");

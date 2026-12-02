@@ -1,6 +1,9 @@
 //! What the global menu shows, as plain values the app builds from its
 //! state.
 
+#[cfg(test)]
+mod tests;
+
 /// The menus of the bar, left to right.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Menu<A> {
@@ -29,9 +32,12 @@ pub struct Item<A> {
     pub shortcut: Option<Shortcut>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// The names are dbusmenu's `toggle-type`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, strum::IntoStaticStr)]
+#[strum(serialize_all = "lowercase")]
 pub enum Toggle {
     None,
+    #[strum(serialize = "checkmark")]
     Check(bool),
     Radio(bool),
 }
@@ -44,7 +50,8 @@ pub struct Shortcut {
     pub key: &'static str,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// The names are the ones Qt gives a shortcut's modifiers.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, strum::IntoStaticStr)]
 pub enum Modifier {
     Control,
     Alt,
@@ -66,11 +73,10 @@ impl<A> Item<A> {
 }
 
 impl Toggle {
-    pub(crate) const fn kind(self) -> Option<&'static str> {
+    pub(crate) fn kind(self) -> Option<&'static str> {
         match self {
             Self::None => None,
-            Self::Check(_) => Some("checkmark"),
-            Self::Radio(_) => Some("radio"),
+            Self::Check(_) | Self::Radio(_) => Some(self.into()),
         }
     }
 
@@ -84,18 +90,11 @@ impl Toggle {
 
 impl Shortcut {
     pub(crate) fn chords(&self) -> Vec<Vec<String>> {
-        let names = self.modifiers.iter().map(|modifier| modifier.name());
-        vec![names.chain([self.key]).map(String::from).collect()]
-    }
-}
+        let names = self
+            .modifiers
+            .iter()
+            .map(|&modifier| <&str>::from(modifier));
 
-impl Modifier {
-    const fn name(self) -> &'static str {
-        match self {
-            Self::Control => "Control",
-            Self::Alt => "Alt",
-            Self::Shift => "Shift",
-            Self::Super => "Super",
-        }
+        vec![names.chain([self.key]).map(String::from).collect()]
     }
 }

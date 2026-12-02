@@ -55,7 +55,7 @@ pub struct Session {
 
 impl Phase {
     /// Whether the edit ended, well or not, so the page may close it.
-    pub const fn is_done(self) -> bool {
+    pub(crate) const fn is_done(self) -> bool {
         match self {
             Self::Saved | Self::Unchanged | Self::Failed => true,
             Self::Idle
@@ -249,7 +249,7 @@ impl Session {
             return None;
         }
 
-        let rereading = std::mem::take(&mut self.rereading);
+        let rereading = core::mem::take(&mut self.rereading);
 
         match result {
             Ok(Compared::Changed(changes)) => {

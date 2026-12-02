@@ -3,10 +3,10 @@
 //! room. That wait happens here, so the caller's thread stays free to
 //! read output, cancel and see the exit.
 
+use core::sync::atomic::{AtomicBool, Ordering};
 use std::fs::File;
 use std::io::{self, Write as _};
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Receiver, SyncSender, TrySendError};
 
 use rustix::event::{PollFlags, Timespec};
@@ -52,7 +52,7 @@ impl Writer {
     ///
     /// `WouldBlock` when [`INPUT_QUEUE`] inputs still wait, `BrokenPipe`
     /// once the writer gave up (abandoned or the terminal closed).
-    pub fn send(&self, data: &[u8]) -> io::Result<()> {
+    pub fn send(&self, data: Vec<u8>) -> io::Result<()> {
         if self.abandoned.load(Ordering::Relaxed) {
             return Err(io::Error::new(
                 io::ErrorKind::BrokenPipe,
@@ -60,7 +60,7 @@ impl Writer {
             ));
         }
 
-        match self.queue.try_send(data.to_vec()) {
+        match self.queue.try_send(data) {
             Ok(()) => Ok(()),
             Err(TrySendError::Full(_)) => Err(io::Error::new(
                 io::ErrorKind::WouldBlock,

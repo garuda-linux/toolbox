@@ -258,7 +258,7 @@ fn spawn(state: Arc<Mutex<State>>) -> Sender<Job> {
 }
 
 /// The error and its sources in one line, as egui's `LoadError` holds text.
-fn error_chain(error: &dyn std::error::Error) -> String {
+fn error_chain(error: &dyn core::error::Error) -> String {
     let mut text = error.to_string();
     let mut source = error.source();
     while let Some(cause) = source {

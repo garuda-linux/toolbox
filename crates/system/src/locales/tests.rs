@@ -1,7 +1,8 @@
+use core::time::Duration;
 use std::collections::BTreeSet;
 use std::fs::{self, File};
 use std::path::Path;
-use std::time::{Duration, SystemTime};
+use std::time::SystemTime;
 
 use tempfile::TempDir;
 use toolbox_plan::{LocaleEntry, LocaleName};
@@ -213,7 +214,7 @@ fn only_the_head_of_a_source_is_read_and_odd_bytes_do_not_matter() {
     let root = system(Some(SUPPORTED), None, None);
     let mut japanese = captured("ja_JP").to_vec();
 
-    japanese.extend(std::iter::repeat_n(0xFF_u8, 1 << 20));
+    japanese.extend(core::iter::repeat_n(0xFF_u8, 1 << 20));
     source(&root, "ja_JP", &japanese);
 
     let mut late = vec![b'%'; 16 * 1024];

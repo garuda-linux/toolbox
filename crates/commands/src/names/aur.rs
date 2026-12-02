@@ -1,9 +1,9 @@
 #[cfg(test)]
 mod tests;
 
+use core::time::Duration;
 use std::path::Path;
 use std::sync::Arc;
-use std::time::Duration;
 
 use toolbox_aur::{AurSource, AurTransport, Cache, SystemClock};
 use toolbox_cli::complete::Names;

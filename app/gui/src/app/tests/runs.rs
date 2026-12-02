@@ -10,6 +10,7 @@ use crate::command::{AppCommand, Command, ServiceCommand, UiCommand};
 use crate::page::PageId;
 use crate::page_service::Owner;
 use crate::queue::{Queue, Restored};
+use crate::shell::HoldReason;
 use crate::waking::Wake;
 
 fn plan() -> Plan {
@@ -66,14 +67,14 @@ fn apply_waits_while_a_plan_runs() {
         steps: Vec::new(),
     });
 
-    assert_eq!(harness.state().apply_held(), Some("changes-wait-running"));
+    assert_eq!(harness.state().apply_held(), Some(HoldReason::Running));
 
     harness.state_mut().console.take(Report::PlanFinished {
         plan: PlanId::new(1),
         succeeded: true,
     });
 
-    assert_ne!(harness.state().apply_held(), Some("changes-wait-running"));
+    assert_ne!(harness.state().apply_held(), Some(HoldReason::Running));
 }
 
 #[test]

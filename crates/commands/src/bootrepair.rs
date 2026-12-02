@@ -5,6 +5,8 @@
 #[cfg(test)]
 mod tests;
 
+use std::borrow::Cow;
+
 use serde::Serialize;
 use tokio::runtime::Runtime;
 use toolbox_cli::Exit;
@@ -15,9 +17,10 @@ use toolbox_core::Toggle;
 use toolbox_core::features::RefusalText as _;
 use toolbox_core::features::bootrepair::page::{Booted, Offer, target as chosen_target, targets};
 use toolbox_core::features::bootrepair::{
-    Encryption, Firmware, Refusal, RepairFacts, Target, Wish, plan_regenerate, plan_reinstall,
+    Encryption, Firmware, Refusal, RepairFacts, System, Target, Wish, plan_regenerate,
+    plan_reinstall,
 };
-use toolbox_plan::{Password, Plan, VolumeDevice};
+use toolbox_plan::{PartitionDevice, Password, Plan, RepairRoot, VolumeDevice};
 use toolbox_system::{Host, RepairSource as _, SystemRepair};
 
 use super::act::run;
@@ -100,15 +103,12 @@ pub fn repair(
     target: Option<&Target>,
     prompt: &mut dyn Prompt,
 ) -> Result<Plan, Refused> {
-    let found = facts.inventory.system(&args.system).ok_or_else(|| {
+    let found = installed(facts, &args.system).ok_or_else(|| {
         Refused::Unknown(format!(
             "`{}` is no installed system here, see `bootrepair show`",
             args.system
         ))
     })?;
-
-    let device = VolumeDevice::new(found.device())
-        .map_err(|_invalid| Refused::Rule(format!("`{}` is no device", args.system)))?;
 
     let passphrase = if found.encryption == Encryption::Locked {
         Some(passphrase(args, prompt)?)
@@ -117,7 +117,7 @@ pub fn repair(
     };
 
     let wish = Wish {
-        system: device,
+        system: found.root.clone(),
         layout: args.layout,
         passphrase,
     };
@@ -137,7 +137,7 @@ pub fn pick_target(
     system: &str,
     asked: Option<&str>,
 ) -> Result<Target, Refused> {
-    let found = facts.inventory.system(system);
+    let found = installed(facts, system);
     let picked = asked.and_then(|device| {
         targets(facts)
             .into_iter()
@@ -154,6 +154,22 @@ pub fn pick_target(
     chosen_target(facts, picked.as_ref(), found)
         .map(|choice| choice.target)
         .ok_or_else(|| Refused::Unknown("no boot target found, pass --target".to_owned()))
+}
+
+/// The system the command line names by its bare device path, which reads
+/// as an open volume and as a locked partition alike.
+fn installed<'facts>(facts: &'facts RepairFacts, path: &str) -> Option<&'facts System> {
+    let open = VolumeDevice::new(path)
+        .ok()
+        .map(|device| RepairRoot::Open { device });
+
+    let locked = PartitionDevice::new(path)
+        .ok()
+        .map(|partition| RepairRoot::Locked { partition });
+
+    open.into_iter()
+        .chain(locked)
+        .find_map(|root| facts.inventory.system(&root))
 }
 
 /// As the page: offered on the live ISO, or with `--boot-repair` for a
@@ -234,7 +250,7 @@ fn status_text(paint: Paint, view: &Status) -> String {
     let targets: Vec<Row> = view
         .targets
         .iter()
-        .map(|target| Row::cells(Mark::Blank, &[target]))
+        .map(|target| Row::new(Mark::Blank, [target]))
         .collect();
 
     let count = targets.len().to_string();
@@ -268,14 +284,15 @@ pub fn system_listing(rows: &[SystemRow]) -> Listing<'_> {
             .iter()
             .map(|row| {
                 let state = if row.in_use { "in use" } else { row.encryption };
-                Row::plain(vec![
-                    toolbox_text::checked_text(&row.device).to_owned(),
-                    row.label.to_string(),
-                    state.to_owned(),
+                Row::plain([
+                    toolbox_text::checked_text(&row.device),
+                    row.label.as_str(),
+                    state,
                 ])
             })
             .collect(),
-        hint: (in_use < rows.len())
-            .then(|| "garuda-toolbox bootrepair regenerate <device>".to_owned()),
+        hint: (in_use < rows.len()).then_some(Cow::Borrowed(
+            "garuda-toolbox bootrepair regenerate <device>",
+        )),
     }
 }

@@ -11,7 +11,7 @@ use zbus::{Connection, MatchRule, MessageStream};
 
 use super::json::properties_json;
 use super::{DESTINATION, PropertyReads, ROOT_PATH, cards};
-use crate::bus::{CALL_TIMEOUT, CallError, bounded, classify, forget_shared, shared};
+use crate::bus::{CALL_TIMEOUT, CallError, bounded, forget_shared, shared};
 
 const PROPERTIES: &str = "org.freedesktop.DBus.Properties";
 
@@ -90,9 +90,9 @@ async fn property_changes(connection: &Connection) -> Result<MessageStream, Call
         .member("PropertiesChanged")
         .path_namespace(ROOT_PATH)
         .build()
-        .map_err(|error| classify(&error))?;
+        .map_err(CallError::from)?;
 
     MessageStream::for_match_rule(rule, connection, None)
         .await
-        .map_err(|error| classify(&error))
+        .map_err(CallError::from)
 }

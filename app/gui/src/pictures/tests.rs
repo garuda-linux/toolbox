@@ -1,6 +1,7 @@
+use core::time::Duration;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 use toolbox_plan::PackageName;
 use toolbox_system::AppIconSource;
@@ -202,10 +203,10 @@ fn a_miss_is_asked_again_once_a_plan_may_have_installed_the_app() {
 
 #[test]
 fn the_layers_forget_the_index_and_read_the_cache_again() {
-    let reads = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let reads = std::sync::Arc::new(core::sync::atomic::AtomicUsize::new(0));
     let counted = std::sync::Arc::clone(&reads);
     let mut finder = Layered::new(Theme(&[]), move || {
-        counted.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        counted.fetch_add(1, core::sync::atomic::Ordering::SeqCst);
         Cache(&[])
     });
 
@@ -214,5 +215,5 @@ fn the_layers_forget_the_index_and_read_the_cache_again() {
     finder.forget();
     finder.find("Breeze", &package("kate"));
 
-    assert_eq!(reads.load(std::sync::atomic::Ordering::SeqCst), 2);
+    assert_eq!(reads.load(core::sync::atomic::Ordering::SeqCst), 2);
 }

@@ -1,14 +1,16 @@
 //! A click on the Config Files page. Rows are named by their key: the
 //! catalog entry, or the entry and the file name of a folder's file.
 
+use toolbox_core::features::configs::ConfigKey;
+
 use super::{AppCommand, Command};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ConfigsCommand {
     Refresh,
-    Open(String),
-    Edit(String),
-    View(String),
+    Open(ConfigKey),
+    Edit(ConfigKey),
+    View(ConfigKey),
     CloseView,
     Apply,
     Reread,

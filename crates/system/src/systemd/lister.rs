@@ -9,7 +9,7 @@ use toolbox_state::services::UnitInfo;
 use zbus::fdo::PeerProxy;
 
 use super::{MANAGER_PATH, ManagerProxy, SYSTEMD_DESTINATION, unit_infos};
-use crate::bus::{CALL_TIMEOUT, CallError, bounded, classify, connect, forget_shared, shared};
+use crate::bus::{CALL_TIMEOUT, CallError, bounded, connect, forget_shared, shared};
 
 pub type UnitList = Result<Arc<Vec<UnitInfo>>, CallError>;
 
@@ -63,7 +63,7 @@ async fn list(scope: UnitScope) -> UnitList {
     let connection = shared(scope).await?;
     let manager = ManagerProxy::new(&connection)
         .await
-        .map_err(|error| classify(&error))?;
+        .map_err(CallError::from)?;
 
     let (units, files) = tokio::try_join!(
         bounded(CALL_TIMEOUT, manager.list_units()),

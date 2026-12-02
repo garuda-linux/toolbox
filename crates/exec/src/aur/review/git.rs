@@ -2,11 +2,11 @@
 //! against what the repository or the user's config could make git run or
 //! hide, so the text shown is the text git reads.
 
+use core::sync::atomic::AtomicBool;
+use core::time::Duration;
 use std::path::Path;
 use std::process::Command;
 use std::sync::Arc;
-use std::sync::atomic::AtomicBool;
-use std::time::Duration;
 
 use crate::Environment;
 use crate::capture::{CaptureError, Policy, capture};

@@ -2,8 +2,8 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::Arc;
 
-use toolbox_plan::UserName;
 use toolbox_plan::protocol::ReadKind;
+use toolbox_plan::{Toggle, UserName};
 
 use super::{HelperLocks, LockProblem, LockSource as _, parse};
 use crate::HelperReads;
@@ -30,8 +30,14 @@ fn the_answer_becomes_a_map_of_flags() {
     )
     .unwrap();
 
-    assert_eq!(locks.get(&UserName::new("ada").unwrap()), Some(&false));
-    assert_eq!(locks.get(&UserName::new("guest").unwrap()), Some(&true));
+    assert_eq!(
+        locks.get(&UserName::new("ada").unwrap()),
+        Some(&Toggle::Off)
+    );
+    assert_eq!(
+        locks.get(&UserName::new("guest").unwrap()),
+        Some(&Toggle::On)
+    );
     assert_eq!(locks.len(), 2);
 }
 

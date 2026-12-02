@@ -3,7 +3,7 @@
 //! than anything else the snapshot probes do, and the files only change
 //! with `pacman -Sy`.
 
-use std::borrow::Borrow;
+use core::borrow::Borrow;
 use std::collections::BTreeSet;
 use std::path::Path;
 use std::sync::Arc;
@@ -109,10 +109,10 @@ fn read(handle: &Alpm, synced: &[Database]) -> Result<SyncRead, ProbeError> {
         // read it, one whose key is not trusted here will do.
         let db = handle
             .register_syncdb(repo, SigLevel::NONE)
-            .map_err(failed(Subject::Data(repo.to_owned())))?;
+            .map_err(failed(|| Subject::Data(repo.to_owned())))?;
 
         db.is_valid()
-            .map_err(failed(Subject::Data(repo.to_owned())))?;
+            .map_err(failed(|| Subject::Data(repo.to_owned())))?;
 
         let mut kernels = Vec::new();
 

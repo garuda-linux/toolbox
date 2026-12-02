@@ -9,17 +9,23 @@ use super::super::card::in_card_row;
 use super::{SETTLED, line_height};
 use crate::fonts::{self, BODY, SMALL, Weight};
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Wrap {
+    Wrapped,
+    OneLine,
+}
+
 /// At the top of a card's row the title's capitals start as far under
 /// the row's top as the last line's baseline ends above its bottom.
-pub fn title_line<R>(ui: &mut Ui, wrap: bool, add: impl FnOnce(&mut Ui) -> R) -> R {
+pub fn title_line<R>(ui: &mut Ui, layout: Wrap, add: impl FnOnce(&mut Ui) -> R) -> R {
     let text = ui.text_style_height(&egui::TextStyle::Body);
     let line = title_line_height(ui);
+    let wrap = layout == Wrap::Wrapped;
     let lines = |line_ui: &mut Ui| {
         line_ui.spacing_mut().interact_size.y = line;
-        if wrap {
-            line_ui.horizontal_wrapped(add).inner
-        } else {
-            line_ui.horizontal(add).inner
+        match layout {
+            Wrap::Wrapped => line_ui.horizontal_wrapped(add).inner,
+            Wrap::OneLine => line_ui.horizontal(add).inner,
         }
     };
 

@@ -4,6 +4,8 @@
 #[cfg(test)]
 mod tests;
 
+use std::sync::Arc;
+
 use serde_json::{Map, Value};
 
 use super::EditError;
@@ -38,7 +40,7 @@ pub fn set(text: &str, key: &str, wish: Toggle) -> Result<Option<String>, EditEr
     }
 
     let mut out = serde_json::to_string_pretty(&Value::Object(object))
-        .map_err(|error| EditError::InvalidJson(error.to_string()))?;
+        .map_err(|error| EditError::InvalidJson(Arc::new(error)))?;
 
     out.push('\n');
     Ok(Some(out))
@@ -50,7 +52,7 @@ fn object(text: &str) -> Result<Map<String, Value>, EditError> {
     }
 
     let value: Value =
-        serde_json::from_str(text).map_err(|error| EditError::InvalidJson(error.to_string()))?;
+        serde_json::from_str(text).map_err(|error| EditError::InvalidJson(Arc::new(error)))?;
 
     match value {
         Value::Object(object) => Ok(object),

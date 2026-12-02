@@ -8,8 +8,8 @@ mod show;
 #[cfg(test)]
 mod tests;
 
+use core::sync::atomic::AtomicBool;
 use std::sync::Arc;
-use std::sync::atomic::AtomicBool;
 
 use serde::Serialize;
 use tokio::runtime::Runtime;
@@ -24,8 +24,8 @@ use toolbox_core::features::kernels::{DkmsEntry, DkmsState, set_builds};
 use toolbox_core::{ChangeSet, Snapshot, Toggle};
 use toolbox_plan::sdboot::SdBootMenu;
 use toolbox_plan::{
-    DefaultEntry, DkmsBuild as Build, DkmsModuleName, GrubMenu, GrubPicture, GrubThemeFile,
-    PackageName, Plan,
+    DefaultEntry, DkmsBuild as Build, DkmsModuleName, DkmsVersion, GrubMenu, GrubPicture,
+    GrubThemeFile, KernelRelease, PackageName, Plan,
 };
 use toolbox_services::dkms::{DkmsFailure, dkms_answer};
 use toolbox_state::boot::BootLoader;
@@ -64,10 +64,11 @@ pub struct BootView {
 pub struct ModuleRow {
     #[serde(rename = "id")]
     pub module: DkmsModuleName,
-    pub version: String,
-    pub kernel: String,
-    /// dkms's own word: `added`, `built`, `installed` or `broken`.
-    pub state: &'static str,
+    pub version: DkmsVersion,
+    /// An empty string in JSON for a module built for no kernel.
+    #[serde(serialize_with = "empty_without")]
+    pub kernel: Option<KernelRelease>,
+    pub state: DkmsState,
 }
 
 /// The menu the default kernel comes from, as one read of the boot menu:
@@ -291,20 +292,22 @@ fn module_rows(entries: &[DkmsEntry]) -> Vec<ModuleRow> {
         .iter()
         .map(|entry| ModuleRow {
             module: entry.module.clone(),
-            version: entry.version.as_str().to_owned(),
-            kernel: entry
-                .kernel
-                .as_ref()
-                .map(|release| release.as_str().to_owned())
-                .unwrap_or_default(),
-            state: match entry.state {
-                DkmsState::Added => "added",
-                DkmsState::Built => "built",
-                DkmsState::Installed => "installed",
-                DkmsState::Broken => "broken",
-            },
+            version: entry.version.clone(),
+            kernel: entry.kernel.clone(),
+            state: entry.state,
         })
         .collect()
+}
+
+#[expect(
+    clippy::ref_option,
+    reason = "serde's `serialize_with` passes the field by reference"
+)]
+fn empty_without<S>(kernel: &Option<KernelRelease>, serializer: S) -> Result<S::Ok, S::Error>
+where
+    S: serde::Serializer,
+{
+    serializer.serialize_str(kernel.as_ref().map_or("", KernelRelease::as_str))
 }
 
 fn boot_edit(change: Edit, snapshot: &Snapshot) -> Result<Plan, Refused> {
@@ -332,7 +335,7 @@ pub fn edit_onto(
 }
 
 fn on_off(value: &str) -> Result<bool, Refused> {
-    super::settings::on_off(value).map_err(Refused::Rule)
+    super::settings::on_off(value).map_err(|error| Refused::Rule(error.to_string()))
 }
 
 fn toggle(value: &str) -> Result<Toggle, Refused> {

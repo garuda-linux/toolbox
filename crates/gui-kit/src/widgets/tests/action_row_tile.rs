@@ -2,9 +2,8 @@ use egui::Rect;
 
 use super::super::{ActionRow, ButtonKind, card, card_row, pill_button};
 use crate::fonts::FontFile;
-use crate::icons;
 use crate::testing::{harness_with_font, painted_text, test_fonts, textured_rects};
-use crate::tokens::{self, set_page_hue};
+use crate::{icons, tokens};
 
 /// Two centres count as one, within the ink of a line rather than its box.
 const TEXT: f32 = 1.0;
@@ -20,7 +19,6 @@ const TITLE: &str = "Lutris";
 /// An action row with `detail` in a card, and the row's content, inside
 /// its padding. Shared with `row_centre`.
 pub(super) fn row_content(ui: &mut egui::Ui, detail: &str) -> Rect {
-    set_page_hue(ui.ctx(), tokens::Hue::Green);
     let mut content = Rect::NOTHING;
     card(ui, |ui| {
         let drawn = card_row(ui, true, |ui| {

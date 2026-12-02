@@ -235,7 +235,7 @@ impl Session {
         }
 
         self.span = step_span(self.span.take(), Some(&event), &self.steps);
-        self.steps_ok &= step_ok(&event) != Some(false);
+        self.steps_ok &= !step_failed(&event);
         if matches!(event, Event::Done) {
             self.heard = Heard::Done;
             self.ended = true;
@@ -277,17 +277,19 @@ fn step_span(
     }
 }
 
-const fn step_ok(event: &Event) -> Option<bool> {
+/// Whether `event` ends a step badly: a refused plan, or a step that
+/// neither succeeded nor was skipped.
+const fn step_failed(event: &Event) -> bool {
     match event {
         Event::Finished { step: _, outcome } => {
-            Some(matches!(outcome, Outcome::Succeeded | Outcome::Skipped))
+            !matches!(outcome, Outcome::Succeeded | Outcome::Skipped)
         }
-        Event::Rejected { reason: _ } => Some(false),
+        Event::Rejected { reason: _ } => true,
         Event::Accepted
         | Event::Waiting { step: _ }
         | Event::Started { step: _ }
         | Event::Output { step: _, data: _ }
-        | Event::Done => None,
+        | Event::Done => false,
     }
 }
 

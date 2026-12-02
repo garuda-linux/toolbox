@@ -3,8 +3,8 @@
 
 mod digits;
 
+use core::ops::RangeInclusive;
 use std::fmt;
-use std::ops::RangeInclusive;
 
 use egui::accesskit::Role;
 use egui::{Align2, AsIdSalt, EventFilter, Id, IdSalt, Key, Modifiers, Response, TextEdit, Ui};

@@ -4,7 +4,7 @@
 //! garuda-update switches. hblock and the Wi-Fi backend need a booted
 //! system and are covered by the argv and executor tests.
 
-use std::error::Error;
+use core::error::Error;
 use std::fs;
 use std::path::Path;
 use std::process::Command;

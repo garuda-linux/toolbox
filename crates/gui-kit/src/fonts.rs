@@ -11,7 +11,7 @@ mod tests;
 
 use std::sync::Arc;
 
-pub use cap::cap_centring;
+pub(crate) use cap::cap_centring;
 use egui::epaint::text::{FontTweak, VariationCoords};
 use egui::{Context, FontData, FontDefinitions, FontFamily, FontId, Style, TextStyle};
 use skrifa::{FontRef, MetadataProvider as _, Tag};
@@ -42,7 +42,8 @@ const PIXELS_PER_POINT: f32 = 96.0 / 72.0;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FontFile {
     pub name: String,
-    pub data: Vec<u8>,
+    /// Shared with every `FontData` made of it, as a file is megabytes.
+    pub data: Arc<Vec<u8>>,
     /// The face inside a font collection.
     pub index: u32,
     /// CSS weight, set on the weight axis of a variable font.
@@ -228,8 +229,7 @@ pub fn has_weight_axis(data: &[u8], index: u32) -> bool {
 }
 
 fn desktop_data(file: &FontFile) -> FontData {
-    let mut data = FontData::from_owned(file.data.clone());
-    data.index = file.index;
+    let data = FontData::from_blob(Arc::<Vec<u8>>::clone(&file.data), file.index);
     weighted(data, file.weight)
 }
 

@@ -7,7 +7,7 @@ use super::*;
 #[test]
 fn a_queued_name_that_resolves_to_a_repository_is_installed_explicitly_without_a_build() {
     let order = capture(FIREFOX_STDOUT);
-    let planned = plan_of(&["firefox"], std::slice::from_ref(&order));
+    let planned = plan_of(&["firefox"], core::slice::from_ref(&order));
 
     assert_eq!(planned.actions.len(), 2);
     assert_eq!(
@@ -26,7 +26,7 @@ fn a_queued_name_that_resolves_to_a_repository_is_installed_explicitly_without_a
 #[test]
 fn a_build_with_make_lines_installs_its_dependencies_and_reports_the_make_names() {
     let order = capture(AUR_SYNC_VOTE_STDOUT);
-    let planned = plan_of(&["aur-sync-vote"], std::slice::from_ref(&order));
+    let planned = plan_of(&["aur-sync-vote"], core::slice::from_ref(&order));
 
     assert_eq!(
         planned.actions,
@@ -44,7 +44,7 @@ fn a_build_with_make_lines_installs_its_dependencies_and_reports_the_make_names(
 #[test]
 fn a_plan_of_repository_targets_has_no_review() {
     let order = capture(FIREFOX_STDOUT);
-    let planned = plan_of(&["firefox"], std::slice::from_ref(&order));
+    let planned = plan_of(&["firefox"], core::slice::from_ref(&order));
 
     assert!(!planned.actions.iter().any(is_review));
     assert_eq!(planned.bases, Vec::<PackageName>::new());
@@ -56,7 +56,7 @@ fn a_plan_without_make_only_names_has_no_removal() {
     let nvidia = capture(NVIDIA_SPLIT_STDOUT);
 
     assert!(
-        !plan_of(&["firefox"], std::slice::from_ref(&firefox))
+        !plan_of(&["firefox"], core::slice::from_ref(&firefox))
             .actions
             .iter()
             .any(is_removal)
@@ -64,7 +64,7 @@ fn a_plan_without_make_only_names_has_no_removal() {
     assert!(
         !plan_of(
             &["nvidia-470xx-utils", "opencl-nvidia-470xx"],
-            std::slice::from_ref(&nvidia)
+            core::slice::from_ref(&nvidia)
         )
         .actions
         .iter()
@@ -77,7 +77,7 @@ fn a_split_package_is_built_once_and_its_packages_are_installed() {
     let order = capture(NVIDIA_SPLIT_STDOUT);
     let planned = plan_of(
         &["nvidia-470xx-utils", "opencl-nvidia-470xx"],
-        std::slice::from_ref(&order),
+        core::slice::from_ref(&order),
     );
 
     assert_eq!(

@@ -1,9 +1,9 @@
 #[cfg(test)]
 mod tests;
 
-use toolbox_plan::{DiskDevice, RootLayout, Toggle};
+use toolbox_plan::{DiskDevice, RepairRoot, RootLayout, Toggle};
 
-use super::{Firmware, RepairFacts, System, Target};
+use super::{Disk, Esp, Firmware, RepairFacts, System, Target};
 
 /// What the app runs on: the live ISO, where Boot Repair belongs, or an
 /// installed system.
@@ -64,8 +64,8 @@ pub enum State {
 pub struct TargetChoice {
     pub target: Target,
     pub label: String,
-    /// In bytes, 0 when not known.
-    pub size: u64,
+    /// In bytes, `None` when not known.
+    pub size: Option<u64>,
     /// The disk it lies on, or the disk itself.
     pub disk: DiskDevice,
 }
@@ -142,11 +142,14 @@ pub const fn state(offer: Offer, facts: &Facts) -> State {
     }
 }
 
-pub fn system<'facts>(facts: &'facts RepairFacts, picked: Option<&str>) -> Option<&'facts System> {
+pub fn system<'facts>(
+    facts: &'facts RepairFacts,
+    picked: Option<&RepairRoot>,
+) -> Option<&'facts System> {
     let systems = &facts.inventory.systems;
 
     picked
-        .and_then(|device| facts.inventory.system(device))
+        .and_then(|root| facts.inventory.system(root))
         .or_else(|| systems.iter().find(|system| !system.in_use))
         .or_else(|| systems.first())
 }
@@ -158,24 +161,50 @@ pub fn targets(facts: &RepairFacts) -> Vec<TargetChoice> {
             .esps
             .iter()
             .filter(|esp| !esp.in_use)
-            .map(|esp| TargetChoice {
-                target: Target::Esp(esp.device.clone()),
-                label: esp.label.clone().into_string(),
-                size: esp.size,
-                disk: esp.disk.clone(),
-            })
+            .map(esp_choice)
             .collect(),
         Firmware::Bios => inventory
             .disks
             .iter()
             .filter(|disk| !disk.in_use)
-            .map(|disk| TargetChoice {
-                target: Target::Disk(disk.device.clone()),
-                label: disk.model.clone().into_string(),
-                size: disk.size,
-                disk: disk.device.clone(),
-            })
+            .map(disk_choice)
             .collect(),
+    }
+}
+
+/// `wanted` as [`targets`] lists it, `None` where it does not.
+fn listed(facts: &RepairFacts, wanted: &Target) -> Option<TargetChoice> {
+    let inventory = &facts.inventory;
+    match (facts.firmware, wanted) {
+        (Firmware::Uefi, Target::Esp(device)) => inventory
+            .esps
+            .iter()
+            .find(|esp| !esp.in_use && esp.device == *device)
+            .map(esp_choice),
+        (Firmware::Bios, Target::Disk(device)) => inventory
+            .disks
+            .iter()
+            .find(|disk| !disk.in_use && disk.device == *device)
+            .map(disk_choice),
+        (Firmware::Uefi, Target::Disk(_)) | (Firmware::Bios, Target::Esp(_)) => None,
+    }
+}
+
+fn esp_choice(esp: &Esp) -> TargetChoice {
+    TargetChoice {
+        target: Target::Esp(esp.device.clone()),
+        label: esp.label.clone().into_string(),
+        size: esp.size,
+        disk: esp.disk.clone(),
+    }
+}
+
+fn disk_choice(disk: &Disk) -> TargetChoice {
+    TargetChoice {
+        target: Target::Disk(disk.device.clone()),
+        label: disk.model.clone().into_string(),
+        size: disk.size,
+        disk: disk.device.clone(),
     }
 }
 
@@ -197,17 +226,9 @@ pub fn target(
     picked: Option<&Target>,
     system: Option<&System>,
 ) -> Option<TargetChoice> {
-    let choices = targets(facts);
-    let listed = |wanted: &Target| {
-        choices
-            .iter()
-            .find(|choice| choice.target == *wanted)
-            .cloned()
-    };
-
     picked
-        .and_then(listed)
-        .or_else(|| usual_target(facts, system?).as_ref().and_then(listed))
+        .and_then(|wanted| listed(facts, wanted))
+        .or_else(|| listed(facts, &usual_target(facts, system?)?))
 }
 
 /// `None` for a system that has only one layout.

@@ -1,8 +1,8 @@
 //! Live interface cards: NetworkManager's property signals ask for a fresh
 //! read, and a burst of them settles into one read.
 
+use core::time::Duration;
 use std::sync::Arc;
-use std::time::Duration;
 
 use tokio::runtime::Handle;
 use tokio::sync::Notify;

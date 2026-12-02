@@ -1,7 +1,7 @@
 //! The value a [`question`](super::question) asks about, held in the frame's
 //! temp data so the page keeps no dialog state of its own.
 
-use std::marker::PhantomData;
+use core::marker::PhantomData;
 
 use egui::{Context, Id};
 

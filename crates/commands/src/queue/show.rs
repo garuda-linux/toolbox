@@ -1,6 +1,8 @@
 #[cfg(test)]
 mod tests;
 
+use std::borrow::Cow;
+
 use serde::Serialize;
 use toolbox_cli::Exit;
 use toolbox_cli::output::Row;
@@ -93,9 +95,14 @@ pub fn listing(rows: &[ChangeRow], in_window: bool) -> Listing<'_> {
         head: &[],
         rows: rows
             .iter()
-            .map(|row| Row::plain(vec![row.number.to_string(), row.change.clone()]))
+            .map(|row| {
+                Row::plain([
+                    Cow::from(row.number.to_string()),
+                    Cow::from(row.change.as_str()),
+                ])
+            })
             .collect(),
-        hint: Some(hint.to_owned()),
+        hint: Some(Cow::Borrowed(hint)),
     }
 }
 

@@ -2,8 +2,7 @@ use std::io;
 use std::sync::Arc;
 
 use toolbox_https::ClientError;
-use toolbox_privatebin::paste::SealError;
-use toolbox_privatebin::{RequestError, UploadError};
+use toolbox_privatebin::{RequestError, SealError, UploadError};
 use toolbox_state::diagnostics::UploadFailure;
 
 use super::UploadProblem;

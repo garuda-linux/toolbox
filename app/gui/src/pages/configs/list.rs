@@ -2,15 +2,16 @@ use std::borrow::Cow;
 use std::collections::BTreeSet;
 
 use egui::{Key, Label, Ui};
-use toolbox_core::features::configs::{Action, Row, RowKind, rows};
+use toolbox_core::features::configs::{Action, ConfigKey, Row, RowKind, rows};
 use toolbox_gui_kit::fonts::{BODY, SMALL, Weight};
 use toolbox_gui_kit::row_cache::RowCache;
 use toolbox_gui_kit::widgets::{
-    ButtonKind, ListItem, RowHeights, RowList, RowState, SectionHeading, card, empty_state,
+    ButtonKind, ListItem, RowHeights, RowList, RowState, SectionHeading, Wrap, card, empty_state,
     lock_mark, pill_button, push_height, rich, row_height, skeleton_rows, split_row_in,
     text_block_height_with,
 };
 use toolbox_gui_kit::{UiExt as _, icons};
+use toolbox_plan::EntryId;
 
 use super::texts;
 use crate::command::ConfigsCommand;
@@ -29,6 +30,10 @@ const SKELETON_ROWS: usize = 5;
 #[derive(Debug)]
 pub struct Item {
     row: Row,
+    key: ConfigKey,
+    /// The key's text, made once with the rows, as the list asks for it
+    /// every frame.
+    key_text: String,
     name: String,
 }
 
@@ -41,7 +46,7 @@ pub struct Section {
 
 impl ListItem for Item {
     fn key(&self) -> &str {
-        &self.row.key
+        &self.key_text
     }
 
     fn name(&self) -> &str {
@@ -56,7 +61,7 @@ pub type Rows = RowCache<(u64, Look), Vec<Section>>;
 pub fn show(
     ui: &mut Ui,
     context: &PageContext<'_>,
-    (search, expanded): (&mut String, &mut BTreeSet<String>),
+    (search, expanded): (&mut String, &mut BTreeSet<EntryId>),
     cache: &mut Rows,
 ) {
     let ctx = ui.ctx().clone();
@@ -79,8 +84,8 @@ pub fn show(
     };
 
     // The search first, so a search never passes for an open folder.
-    let texts: Vec<&str> = std::iter::once(search.as_str())
-        .chain(expanded.iter().map(String::as_str))
+    let texts: Vec<&str> = core::iter::once(search.as_str())
+        .chain(expanded.iter().map(EntryId::as_str))
         .collect();
 
     let rest = (configs.revision(), Look::of(ui));
@@ -133,23 +138,32 @@ fn nothing(ui: &mut Ui, search: &mut String) {
 fn sections(ctx: &egui::Context, rows: Vec<Row>) -> Vec<Section> {
     let mut sections: Vec<Section> = Vec::new();
     for row in rows {
-        if row.kind == RowKind::Section {
+        if let Some(id) = &row.section {
             sections.push(Section {
-                title: catalog_text(ctx, &row.key, &row.name),
+                title: catalog_text(ctx, id.as_str(), &row.name),
                 icon: row.icon,
                 items: Vec::new(),
             });
             continue;
         }
 
+        let Some(key) = row.key.clone() else {
+            continue;
+        };
+
         let name = if row.kind == RowKind::Child {
             row.name.clone()
         } else {
-            catalog_text(ctx, &row.key, &row.name)
+            catalog_text(ctx, key.entry.as_str(), &row.name)
         };
 
         if let Some(section) = sections.last_mut() {
-            section.items.push(Item { row, name });
+            section.items.push(Item {
+                key_text: key.to_string(),
+                key,
+                row,
+                name,
+            });
         }
     }
 
@@ -160,13 +174,13 @@ fn row(
     ui: &mut Ui,
     context: &PageContext<'_>,
     (item, state): (&Item, &RowState),
-    expanded: &mut BTreeSet<String>,
+    expanded: &mut BTreeSet<EntryId>,
 ) {
     let row = &item.row;
     let activated = state.toggle
         || (state.response.has_focus() && ui.input(|input| input.key_pressed(Key::Enter)));
 
-    let hint = hover(ui.ctx(), row);
+    let hint = hover(ui.ctx(), row, &item.key);
     if !hint.is_empty() {
         state.response.clone().on_hover_text(hint);
     }
@@ -176,7 +190,15 @@ fn row(
         state.row,
         CONTROLS_WIDTH,
         |ui| words(ui, item),
-        |ui| controls(ui, context, (row, &item.name), activated, expanded),
+        |ui| {
+            controls(
+                ui,
+                context,
+                (row, &item.key, &item.name),
+                activated,
+                expanded,
+            );
+        },
     );
 }
 
@@ -198,7 +220,7 @@ fn lines(ui: &mut Ui, item: &Item) {
     let ctx = ui.ctx().clone();
     let tokens = ui.tokens();
     let row = &item.row;
-    toolbox_gui_kit::widgets::title_line(ui, false, |ui| {
+    toolbox_gui_kit::widgets::title_line(ui, Wrap::OneLine, |ui| {
         let title = rich(ui, &item.name, Weight::SemiBold, BODY, tokens.text);
         ui.add(Label::new(title).truncate());
         if row.admin {
@@ -237,9 +259,9 @@ fn lines(ui: &mut Ui, item: &Item) {
 fn controls(
     ui: &mut Ui,
     context: &PageContext<'_>,
-    (row, name): (&Row, &str),
+    (row, key, name): (&Row, &ConfigKey, &str),
     activated: bool,
-    expanded: &mut BTreeSet<String>,
+    expanded: &mut BTreeSet<EntryId>,
 ) {
     let ctx = ui.ctx().clone();
     let text = |id: &str| i18n::text(&ctx, id);
@@ -250,7 +272,7 @@ fn controls(
     if in_app || !row.url.is_empty() {
         more(ui, name, |ui| {
             if in_app && item(ui, "configs-open-in-app", true) {
-                context.commands.send(ConfigsCommand::Open(row.key.clone()));
+                context.commands.send(ConfigsCommand::Open(key.clone()));
             }
 
             if !row.url.is_empty() && item(ui, "configs-wiki-open", true) {
@@ -268,33 +290,40 @@ fn controls(
 
         pill_button(ui, &text(id), ButtonKind::Soft).clicked()
     } else {
-        action(ui, context, row)
+        action(ui, context, row, key)
     };
 
     if !(clicked || activated) {
         return;
     }
 
-    let key = row.key.clone();
     let command = match (row.kind, row.action) {
         (RowKind::Folder, _) => {
-            if !expanded.remove(&key) {
-                expanded.insert(key);
+            if !expanded.remove(&key.entry) {
+                expanded.insert(key.entry.clone());
             }
 
             return;
         }
-        (_, Some(Action::Edit)) if editable(context, &key) => ConfigsCommand::Edit(key),
-        (_, Some(Action::View)) => ConfigsCommand::View(key),
-        _ => return,
+        (RowKind::Section | RowKind::File | RowKind::Child, Some(Action::Edit)) => {
+            if !editable(context, key) {
+                return;
+            }
+
+            ConfigsCommand::Edit(key.clone())
+        }
+        (RowKind::Section | RowKind::File | RowKind::Child, Some(Action::View)) => {
+            ConfigsCommand::View(key.clone())
+        }
+        (RowKind::Section | RowKind::File | RowKind::Child, None) => return,
     };
 
     context.commands.send(command);
 }
 
-fn action(ui: &mut Ui, context: &PageContext<'_>, row: &Row) -> bool {
+fn action(ui: &mut Ui, context: &PageContext<'_>, row: &Row, key: &ConfigKey) -> bool {
     let (id, enabled) = match row.action {
-        Some(Action::Edit) => ("configs-edit", editable(context, &row.key)),
+        Some(Action::Edit) => ("configs-edit", editable(context, key)),
         Some(Action::View) => ("configs-view", true),
         None => return false,
     };
@@ -306,12 +335,12 @@ fn action(ui: &mut Ui, context: &PageContext<'_>, row: &Row) -> bool {
 }
 
 /// Not while another plan runs.
-fn editable(context: &PageContext<'_>, key: &str) -> bool {
+fn editable(context: &PageContext<'_>, key: &ConfigKey) -> bool {
     context.service::<Configs>().editable(key) && !context.busy
 }
 
-fn hover(ctx: &egui::Context, row: &Row) -> String {
-    let id = row.key.split('/').next().unwrap_or(&row.key);
+fn hover(ctx: &egui::Context, row: &Row, key: &ConfigKey) -> String {
+    let id = &key.entry;
     let description = if row.description.is_empty() {
         String::new()
     } else {

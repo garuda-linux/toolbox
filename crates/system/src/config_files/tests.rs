@@ -8,7 +8,9 @@ use std::sync::Arc;
 
 use tempfile::TempDir;
 use toolbox_exec::ConfigRead;
-use toolbox_plan::{ConfigFilePath, ConfigText, Editor, FetchRefusal, HomePath};
+use toolbox_plan::{
+    ConfigFileName, ConfigFilePath, ConfigText, Editor, EntryId, FetchRefusal, HomePath,
+};
 use toolbox_state::configs::{ConfigEntryLocation, ConfigEntrySpec, Found, Link};
 
 use super::{ConfigFileSource as _, HelperFetch, ReadProblem, SystemConfigFiles};
@@ -84,9 +86,17 @@ impl System {
     }
 }
 
+fn id(text: &str) -> EntryId {
+    EntryId::new(text).unwrap()
+}
+
+fn name(text: &str) -> ConfigFileName {
+    ConfigFileName::new(text).unwrap()
+}
+
 fn spec(id: &str, location: ConfigEntryLocation, directory: bool) -> ConfigEntrySpec {
     ConfigEntrySpec {
-        id: id.to_owned(),
+        id: self::id(id),
         location,
         directory,
     }
@@ -126,31 +136,31 @@ fn the_listing_holds_what_exists_of_the_catalog() {
     let system = System::new();
     let listing = system.source().listing(&specs());
 
-    assert_eq!(listing.get("fstab"), Some(&Found::File { link: None }));
+    assert_eq!(listing.get(&id("fstab")), Some(&Found::File { link: None }));
     assert_eq!(
-        listing.get("os-release"),
+        listing.get(&id("os-release")),
         Some(&Found::File {
             link: Some(Link::refused("/usr/lib/os-release", FetchRefusal::Outside))
         })
     );
-    assert_eq!(listing.get("missing"), None);
+    assert_eq!(listing.get(&id("missing")), None);
     assert_eq!(
-        listing.get("modprobe"),
+        listing.get(&id("modprobe")),
         Some(&Found::Folder(vec![
-            "amdgpu.conf".to_owned(),
-            "nvidia.conf".to_owned()
+            name("amdgpu.conf"),
+            name("nvidia.conf"),
         ]))
     );
-    assert_eq!(listing.get("folder-as-file"), None);
-    assert_eq!(listing.get("bash"), Some(&Found::File { link: None }));
+    assert_eq!(listing.get(&id("folder-as-file")), None);
+    assert_eq!(listing.get(&id("bash")), Some(&Found::File { link: None }));
     assert_eq!(
-        listing.get("units"),
+        listing.get(&id("units")),
         Some(&Found::Folder(vec![
-            "linked.service".to_owned(),
-            "sync.service".to_owned()
+            name("linked.service"),
+            name("sync.service"),
         ]))
     );
-    assert_eq!(listing.get("zsh"), None);
+    assert_eq!(listing.get(&id("zsh")), None);
     assert_eq!(listing.len(), 5);
 }
 
@@ -317,26 +327,26 @@ fn a_link_is_listed_with_where_it_leads() {
     let listing = linked().source().listing(&specs());
 
     assert_eq!(
-        listing.get("fstab"),
+        listing.get(&id("fstab")),
         Some(&Found::File {
             link: Some(Link::to(&ConfigFilePath::new("/etc/real/fstab").unwrap()))
         })
     );
     assert_eq!(
-        listing.get("missing"),
+        listing.get(&id("missing")),
         Some(&Found::File {
             link: Some(Link::refused("/etc/gone.conf", FetchRefusal::Dangling))
         })
     );
     assert_eq!(
-        listing.get("modprobe"),
+        listing.get(&id("modprobe")),
         Some(&Found::Folder(vec![
-            "amdgpu.conf".to_owned(),
-            "nvidia.conf".to_owned()
+            name("amdgpu.conf"),
+            name("nvidia.conf"),
         ]))
     );
     assert_eq!(
-        listing.get("folder-as-file"),
+        listing.get(&id("folder-as-file")),
         Some(&Found::File {
             link: Some(Link::refused(
                 "/etc/real/modprobe.d",

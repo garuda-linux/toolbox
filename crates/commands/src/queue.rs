@@ -181,7 +181,7 @@ fn clear_all(store: &dyn Store) -> Result<usize, Failed> {
     let removals = changes
         .views()
         .into_iter()
-        .map(toolbox_services::queue::edit::Removal::of)
+        .map(toolbox_services::queue::edit::Removal::from)
         .collect();
 
     edit(store, &QueueEdit::removing(removals))?;

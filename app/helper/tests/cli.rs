@@ -5,7 +5,7 @@ mod handmade;
 mod oneshot;
 mod person;
 
-use std::error::Error;
+use core::error::Error;
 use std::fs::OpenOptions;
 use std::os::fd::OwnedFd;
 use std::process::{Command, Stdio};

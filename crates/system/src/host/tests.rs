@@ -1,7 +1,8 @@
+use core::time::Duration;
 use std::ffi::OsString;
 use std::fs::{self, File};
 use std::path::Path;
-use std::time::{Duration, SystemTime};
+use std::time::SystemTime;
 
 use tempfile::TempDir;
 use toolbox_plan::UserName;

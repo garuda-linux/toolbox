@@ -1,4 +1,4 @@
-use std::time::Duration;
+use core::time::Duration;
 
 use clap::error::ErrorKind;
 
@@ -68,4 +68,16 @@ fn a_watch_takes_brief_and_json() {
 
     assert!(both.watch && both.brief && both.read.json);
     assert_eq!(Interval::default().duration(), Duration::from_mins(1));
+}
+
+#[test]
+fn a_refused_interval_reads_as_before_the_error_type() {
+    let refused = |text: &str| text.parse::<Interval>().unwrap_err().to_string();
+
+    assert_eq!(
+        refused("soon"),
+        "\"soon\" is no duration, write it as 30s, 5m or 1h30m"
+    );
+    assert_eq!(refused("24h1s"), "wait at most 24h between two looks");
+    assert_eq!(refused("500ms"), "wait at least 1s between two looks");
 }

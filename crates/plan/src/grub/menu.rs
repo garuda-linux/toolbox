@@ -59,7 +59,7 @@ struct Header {
 struct Open {
     /// `None` when its id is no [`MenuEntryId`]: nothing in it can be
     /// named then.
-    id: Option<String>,
+    id: Option<MenuEntryId>,
     title: OutsideText,
     position: String,
     /// How many braces were open before its own.
@@ -251,7 +251,7 @@ impl Walk {
 
         if header.submenu && opens {
             self.open.push(Open {
-                id: id.map(|id| id.as_str().to_owned()),
+                id,
                 title,
                 position,
                 depth: self.depth,

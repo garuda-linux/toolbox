@@ -1,6 +1,6 @@
 mod links;
 
-use std::error::Error as _;
+use core::error::Error as _;
 use std::fs;
 use std::os::unix::fs::{PermissionsExt as _, symlink};
 use std::path::Path;
@@ -39,7 +39,7 @@ pub(super) fn write_config_file(
 
 fn refused<T>(result: Result<T, ReadError>) -> FetchRefusal
 where
-    T: std::fmt::Debug,
+    T: core::fmt::Debug,
 {
     match result.unwrap_err() {
         ReadError::Refused(reason) => reason,

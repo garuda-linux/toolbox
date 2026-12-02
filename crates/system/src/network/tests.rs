@@ -1,12 +1,12 @@
+use core::net::IpAddr;
 use std::fs;
-use std::net::IpAddr;
 use std::os::unix::fs::PermissionsExt as _;
 use std::path::Path;
 
 use tempfile::TempDir;
 use toolbox_fs::testing::as_person;
 use toolbox_state::network::{
-    Connectivity, DefaultRoute, DeviceKind, Radio, RadioAccess, RadioKind, RadioTarget,
+    Connectivity, DefaultRoute, DeviceKind, Radio, RadioAccess, RadioKind, RadioSwitch, RadioTarget,
 };
 use zbus::OwnedVariant;
 
@@ -246,7 +246,7 @@ fn a_refusing_rfkill_reports_its_complaint() {
         command_line: _,
         status: _,
         stderr: reason,
-    })) = network.set_radio(RadioTarget::Wifi, true)
+    })) = network.set_radio(RadioTarget::Wifi, RadioSwitch::Block)
     else {
         panic!("a refused switch counts as done");
     };
@@ -267,9 +267,11 @@ fn a_willing_rfkill_switches_and_a_missing_one_is_unavailable() {
 
     let (_root, without) = system();
 
-    assert_eq!(willing.set_radio(RadioTarget::All, false), Ok(()));
+    willing
+        .set_radio(RadioTarget::All, RadioSwitch::Unblock)
+        .unwrap();
     assert_eq!(
-        without.set_radio(RadioTarget::All, false),
+        without.set_radio(RadioTarget::All, RadioSwitch::Unblock),
         Err(ProbeError::Unavailable)
     );
 }

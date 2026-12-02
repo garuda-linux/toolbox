@@ -3,7 +3,7 @@
 //! A Wi-Fi card with its signal and an Ethernet card with its link speed.
 //! They are values, so the self-test shows the same cards on every machine.
 
-use std::net::{IpAddr, Ipv6Addr};
+use core::net::{IpAddr, Ipv6Addr};
 
 use toolbox_core::features::network::{InterfaceCard, Link, Signal, Subnet};
 use toolbox_text::plain;

@@ -11,6 +11,7 @@ mod reload;
 mod tests;
 
 use std::fmt;
+use std::sync::Arc;
 
 pub use path::{ConfigWord, HomePath, InvalidConfigWord, InvalidHomePath};
 pub use reload::ConfigReload;
@@ -44,15 +45,28 @@ pub enum Rewrite {
     Unchanged,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
+#[derive(Clone, Debug, thiserror::Error)]
 pub enum EditError {
     #[error("the file is not UTF-8 text")]
     NotText,
     #[error("the file is not valid JSON ({0})")]
-    InvalidJson(String),
+    InvalidJson(#[source] Arc<serde_json::Error>),
     #[error("the file holds JSON, but not an object")]
     NotJsonObject,
 }
+
+impl PartialEq for EditError {
+    fn eq(&self, other: &Self) -> bool {
+        matches!(
+            (self, other),
+            (Self::NotText, Self::NotText)
+                | (Self::InvalidJson(_), Self::InvalidJson(_))
+                | (Self::NotJsonObject, Self::NotJsonObject)
+        )
+    }
+}
+
+impl Eq for EditError {}
 
 impl UserConfigEdit {
     pub const fn path(&self) -> &HomePath {
@@ -72,7 +86,7 @@ impl UserConfigEdit {
     /// Whether the edit is on, given the file's bytes (`None` when it is
     /// missing). A file the edit cannot read counts as off.
     pub fn is_on(&self, current: Option<&[u8]>) -> bool {
-        let text = || std::str::from_utf8(current?).ok();
+        let text = || core::str::from_utf8(current?).ok();
 
         match self {
             Self::File {
@@ -189,7 +203,7 @@ impl fmt::Display for UserConfigEdit {
 /// A missing file reads as empty, so a first edit creates it.
 fn text_of(current: Option<&[u8]>) -> Result<&str, EditError> {
     current.map_or(Ok(""), |bytes| {
-        std::str::from_utf8(bytes).map_err(|_error| EditError::NotText)
+        core::str::from_utf8(bytes).map_err(|_error| EditError::NotText)
     })
 }
 

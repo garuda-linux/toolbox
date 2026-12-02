@@ -3,12 +3,12 @@
     reason = "tests compare against literal colours"
 )]
 
-use std::cell::RefCell;
+use core::cell::RefCell;
+use core::time::Duration;
 use std::ffi::OsString;
 use std::fs;
 use std::path::Path;
 use std::sync::Arc;
-use std::time::Duration;
 
 use egui::{Color32, Theme};
 use tempfile::TempDir;
@@ -125,7 +125,7 @@ fn the_regular_face_is_the_desktop_weight_and_bold_asks_for_700() {
         asked.borrow_mut().push(wanted.weight);
         Some(FontFile {
             name: wanted.family,
-            data: Vec::new(),
+            data: Arc::default(),
             index: 0,
             weight: wanted.weight,
         })

@@ -2,8 +2,8 @@
 //! bytes. No server sends a redirect or a `304` on demand, and a local TLS
 //! server would need a certificate the platform verifier trusts.
 
+use core::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
-use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc::{self, Receiver, Sender};
 
 use ureq::unversioned::transport::{

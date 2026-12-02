@@ -156,7 +156,7 @@ fn queued_aur_builds_wait_for_the_aur_copy_and_unknown_names_go() {
 
     let mut with_copy = without_aur();
     with_copy.insert(AurNames {
-        names: std::iter::once(package("yay-bin")).collect(),
+        names: core::iter::once(package("yay-bin")).collect(),
         ..AurNames::default()
     });
     assert_eq!(unchecked.recheck(&mut changes, &with_copy), 1);

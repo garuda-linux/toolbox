@@ -9,17 +9,17 @@ mod testing;
 #[cfg(test)]
 mod tests;
 
+use core::sync::atomic::AtomicBool;
 use std::fmt;
 use std::path::PathBuf;
 use std::process::Command;
 use std::sync::Arc;
-use std::sync::atomic::AtomicBool;
 use std::time::Instant;
 
 pub(crate) use access::{access, pacman_log};
 use known::KnownRoots;
 use toolbox_exec::{CaptureError, Captured, Environment, Policy, capture, locate_program};
-use toolbox_plan::protocol::{DecodeError, MAX_READ_OUTPUT_BYTES, ProgramAnswer, ReadKind};
+use toolbox_plan::protocol::{MAX_READ_OUTPUT_BYTES, ProgramAnswer, ReadKind};
 use toolbox_pty::strip_ansi;
 use toolbox_state::diagnostics::{
     AnswerFault, Attempt, Collector, Failure, HelperFault, Known, Outcome, Program, Ran,
@@ -183,7 +183,7 @@ impl SystemDiagnostics {
             HelperRun::Answered(answer) => Some(answered(&answer)),
             HelperRun::Refused(refusal) => Some(refused(refusal)),
             HelperRun::Failed(error) => {
-                Some(Attempt::Failed(Failure::Helper(helper_fault(&error))))
+                Some(Attempt::Failed(Failure::Helper(HelperFault::from(&error))))
             }
             HelperRun::Cancelled => None,
         }
@@ -214,6 +214,30 @@ impl DiagnosticSource for SystemDiagnostics {
 
 /// The helper's answer line: what the program printed, or that it is
 /// not installed.
+/// The report names why the helper did not start too, such as the
+/// system's own words for a missing file.
+impl From<&HelperError> for HelperFault {
+    fn from(error: &HelperError) -> Self {
+        match error {
+            HelperError::Missing => Self::Missing,
+            HelperError::Start(source) => Self::Start {
+                error: source.to_string(),
+            },
+            HelperError::TimedOut => Self::TimedOut,
+            HelperError::TooLong => Self::TooLong,
+            HelperError::Pkexec { words } => Self::Pkexec {
+                words: words.clone(),
+            },
+            HelperError::Ended { code, words } => Self::Ended {
+                code: *code,
+                words: words.clone(),
+            },
+            HelperError::Unreadable => Self::Unreadable,
+            HelperError::Stopped => Self::Stopped,
+        }
+    }
+}
+
 fn answered(answer: &str) -> Attempt {
     match ProgramAnswer::parse(answer.trim_end()) {
         Ok(ProgramAnswer::Ran {
@@ -228,7 +252,7 @@ fn answered(answer: &str) -> Attempt {
             truncated,
         })),
         Ok(ProgramAnswer::Missing) => Attempt::Missing,
-        Err(error) => Attempt::Failed(Failure::Answer(answer_fault(&error))),
+        Err(error) => Attempt::Failed(Failure::Answer(AnswerFault::from(&error))),
     }
 }
 
@@ -279,36 +303,4 @@ fn timed_out(program: &Program) -> Attempt {
         program: program.tool.name().to_owned(),
         seconds: DEADLINE.as_secs(),
     })
-}
-
-/// The report names why the helper did not start too, such as the
-/// system's own words for a missing file.
-fn helper_fault(error: &HelperError) -> HelperFault {
-    match error {
-        HelperError::Missing => HelperFault::Missing,
-        HelperError::Start(source) => HelperFault::Start {
-            error: source.to_string(),
-        },
-        HelperError::TimedOut => HelperFault::TimedOut,
-        HelperError::TooLong => HelperFault::TooLong,
-        HelperError::Pkexec { words } => HelperFault::Pkexec {
-            words: words.clone(),
-        },
-        HelperError::Ended { code, words } => HelperFault::Ended {
-            code: *code,
-            words: words.clone(),
-        },
-        HelperError::Unreadable => HelperFault::Unreadable,
-        HelperError::Stopped => HelperFault::Stopped,
-    }
-}
-
-fn answer_fault(error: &DecodeError) -> AnswerFault {
-    match error {
-        DecodeError::TooLong { length, limit } => AnswerFault::TooLong {
-            length: *length,
-            limit: *limit,
-        },
-        DecodeError::Json(error) => AnswerFault::Json(error.to_string()),
-    }
 }

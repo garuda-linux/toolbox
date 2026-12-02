@@ -146,17 +146,18 @@ fn paint_cursor(painter: &Painter, grid: &Grid, screen: &Screen, look: &Look<'_>
 
 /// `text` as one cluster per cell-starting character, with the cells it
 /// takes. Zero-width characters join the cluster before them.
-fn clusters(text: &str) -> Vec<(String, usize)> {
-    let mut clusters: Vec<(String, usize)> = Vec::new();
-    for character in text.chars() {
-        let cells = character.width().unwrap_or(0);
-        match clusters.last_mut() {
-            Some((cluster, _)) if cells == 0 => cluster.push(character),
-            Some(_) | None => clusters.push((character.to_string(), cells)),
+pub(super) fn clusters(text: &str) -> impl Iterator<Item = (&str, usize)> {
+    let mut characters = text.char_indices().peekable();
+    core::iter::from_fn(move || {
+        let (start, first) = characters.next()?;
+        let mut end = start + first.len_utf8();
+        while let Some((at, mark)) = characters.next_if(|(_, next)| next.width().unwrap_or(0) == 0)
+        {
+            end = at + mark.len_utf8();
         }
-    }
 
-    clusters
+        Some((text.get(start..end)?, first.width().unwrap_or(0)))
+    })
 }
 
 /// The character in `column` of `row`, for drawing it over a block

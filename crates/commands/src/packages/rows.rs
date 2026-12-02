@@ -2,6 +2,8 @@
 //! and one package's facts. JSON keeps sizes in bytes and dates in
 //! seconds, the text shows them as people read them.
 
+use std::borrow::Cow;
+
 use serde::Serialize;
 use toolbox_cli::output::{Mark, Paint, Row};
 use toolbox_core::features::packages::{
@@ -30,8 +32,7 @@ pub struct PackageRow {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct InstalledRow {
     pub version: String,
-    /// `explicit` or `dependency`.
-    pub reason: &'static str,
+    pub reason: InstallReason,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -64,7 +65,7 @@ pub struct OptionalRow {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct InstalledInfo {
     pub version: String,
-    pub reason: &'static str,
+    pub reason: InstallReason,
     /// Seconds since the epoch.
     pub date: Option<i64>,
     pub files: Vec<OutsideText>,
@@ -80,7 +81,7 @@ impl PackageRow {
             size: entry.size,
             installed: entry.installed.as_ref().map(|installed| InstalledRow {
                 version: installed.version.clone(),
-                reason: reason(installed.reason),
+                reason: installed.reason,
             }),
         }
     }
@@ -89,7 +90,7 @@ impl PackageRow {
 impl PackageInfo {
     pub fn of(details: PackageDetails) -> Self {
         Self {
-            name: details.name.clone(),
+            name: details.name,
             description: details.description,
             version: details.version,
             repository: repository(&details.origin),
@@ -109,7 +110,7 @@ impl PackageInfo {
             replaces: details.replaces,
             installed: details.installed.map(|installed| InstalledInfo {
                 version: installed.version,
-                reason: reason(installed.reason),
+                reason: installed.reason,
                 date: installed.date,
                 files: installed.files,
             }),
@@ -146,10 +147,10 @@ pub fn listing(rows: &[PackageRow]) -> Listing<'_> {
                     &row.description,
                 ];
 
-                Row::cells(mark, &cells)
+                Row::new(mark, cells)
             })
             .collect(),
-        hint: (!rows.is_empty()).then(|| "garuda-toolbox packages show <package>".to_owned()),
+        hint: (!rows.is_empty()).then_some(Cow::Borrowed("garuda-toolbox packages show <package>")),
     }
 }
 
@@ -173,7 +174,7 @@ pub fn info_text(paint: Paint, info: &PackageInfo) -> String {
             "installed",
             installed.map_or_else(
                 || "no".to_owned(),
-                |installed| format!("{} ({})", installed.version, installed.reason),
+                |installed| format!("{} ({})", installed.version, <&str>::from(installed.reason)),
             ),
         ),
         ("size", size(info.size)),
@@ -207,12 +208,5 @@ fn repository(origin: &Origin) -> Option<String> {
     match origin {
         Origin::Repository(repo) => Some(repo.clone()),
         Origin::Foreign => None,
-    }
-}
-
-const fn reason(reason: InstallReason) -> &'static str {
-    match reason {
-        InstallReason::Explicit => "explicit",
-        InstallReason::Dependency => "dependency",
     }
 }

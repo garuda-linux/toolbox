@@ -88,7 +88,7 @@ fn a_toolbar_without_room_beside_the_title_takes_its_own_row() {
 
 #[test]
 fn an_icon_button_is_as_wide_as_its_width_says() {
-    let widths = std::rc::Rc::new(std::cell::Cell::new((0.0_f32, 0.0_f32)));
+    let widths = std::rc::Rc::new(core::cell::Cell::new((0.0_f32, 0.0_f32)));
     let seen = std::rc::Rc::clone(&widths);
     let mut harness = harness(300.0, 100.0).build_ui(move |ui| {
         let drawn = icon_button(ui, icons::VIEW_REFRESH, "Refresh").rect.width();

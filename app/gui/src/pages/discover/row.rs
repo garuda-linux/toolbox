@@ -9,7 +9,7 @@ use egui::{Key, Label, Modifiers, Ui};
 use toolbox_core::Toggle;
 use toolbox_gui_kit::UiExt as _;
 use toolbox_gui_kit::widgets::{
-    RowState, row_height, row_menu, split_row_in, status_dot, text_block_height,
+    RowState, Wrap, row_height, row_menu, split_row_in, status_dot, text_block_height,
 };
 use toolbox_plan::PackageName;
 
@@ -130,7 +130,7 @@ pub fn picture(ui: &Ui, context: &PageContext<'_>, row: &AppRow, at: egui::Rect)
 }
 
 fn text(ui: &mut Ui, row: &AppRow, description: &Arc<LayoutJob>) {
-    toolbox_gui_kit::widgets::title_line(ui, false, |ui| {
+    toolbox_gui_kit::widgets::title_line(ui, Wrap::OneLine, |ui| {
         ui.add(Label::new(Arc::clone(&row.title_job)).truncate());
 
         if let Some((note, tone)) = row.note() {

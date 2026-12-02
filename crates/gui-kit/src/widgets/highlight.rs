@@ -1,7 +1,7 @@
 //! Text with the parts a search matched washed in the accent, as Rerun's
 //! filter widget marks them, so a hit is found at a glance.
 
-use std::ops::Range;
+use core::ops::Range;
 
 use egui::text::{LayoutJob, TextFormat};
 use egui::{Align, Color32, FontId, Ui};
@@ -59,7 +59,7 @@ pub fn matches(text: &str, query: &str) -> Vec<Range<usize>> {
         let end = start + character.len_utf8();
         for folded in lower(character) {
             lower_text.push(folded);
-            origin.extend(std::iter::repeat_n(start..end, folded.len_utf8()));
+            origin.extend(core::iter::repeat_n(start..end, folded.len_utf8()));
         }
     }
 

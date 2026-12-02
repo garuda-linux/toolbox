@@ -18,7 +18,7 @@ pub use unread::unreadable;
 use unread::{placeholder, unreadable_index, unreadable_page};
 
 use super::row::{self, PackageRow, Row};
-use super::{PackagesPage, aur, shows_aur};
+use super::{PackagesPage, Side, aur, shows_aur};
 use crate::command::PackagesCommand;
 use crate::i18n;
 use crate::packages::{Packages, Read};
@@ -204,12 +204,13 @@ fn view_of(
     let key = (page.filter, Same::of(catalog), context.home.status_revision);
     page.view.get(&[&page.search], key, || {
         let _build = tracing::trace_span!("filter packages").entered();
+        let none = BTreeSet::new();
         let pending = match updates {
-            Updates::Known(pending) => pending.clone(),
-            Updates::Unread | Updates::Failed => BTreeSet::new(),
+            Updates::Known(pending) => pending,
+            Updates::Unread | Updates::Failed => &none,
         };
 
-        catalog.view(page.filter, &page.search, &pending)
+        catalog.view(page.filter, &page.search, pending)
     })
 }
 
@@ -227,21 +228,27 @@ fn rows(
     };
 
     let list = i18n::text(ui.ctx(), "page-packages");
-    if let Some(package) = shown_rows(page, ui, context, &shown, ("packages", &list, false)) {
-        page.open(&package, false, context);
+    if let Some(package) = shown_rows(
+        page,
+        ui,
+        context,
+        &shown,
+        ("packages", &list, Side::Repositories),
+    ) {
+        page.open(&package, Side::Repositories, context);
     }
 }
 
 /// One list under its id salt and name. Returns the package whose row
 /// asked for its detail view, which the caller opens on its own side. The
-/// row of the open package is selected when `aur` is the side it opened on.
+/// row of the open package is selected when `side` is the side it opened on.
 #[must_use = "a dropped package loses the click that asked to open it"]
 pub(super) fn shown_rows<'rows, S>(
     page: &mut PackagesPage,
     ui: &mut Ui,
     context: &PageContext<'_>,
     shown: &'rows S,
-    (salt, list, aur): (&'static str, &str, bool),
+    (salt, list, side): (&'static str, &str, Side),
 ) -> Option<PackageName>
 where
     S: Rows,
@@ -249,7 +256,7 @@ where
 {
     let heights = RowHeights::Fixed(row::height(ui, page.open.is_some()));
     let revealed = page.back_to.as_ref().map(|name| name.as_str().to_owned());
-    let selected = page.selection(aur);
+    let selected = page.selection(side).map(str::to_owned);
     let mut opened = None;
 
     let holds = RowList::new(salt, list, heights)

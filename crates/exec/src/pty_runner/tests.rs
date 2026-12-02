@@ -4,11 +4,12 @@ mod gates;
 mod late;
 mod shielded;
 
+use core::sync::atomic::{AtomicBool, Ordering};
+use core::time::Duration;
 use std::path::Path;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 use toolbox_plan::procedure::{Builtin, Command, Program};
 use toolbox_plan::protocol::{Answer, Event, Outcome, TerminalSize};

@@ -75,19 +75,22 @@ fn catalog() -> ConfigFileCatalog {
 
 fn listing() -> Listing {
     let mut listing = Listing::default();
-    listing.insert("grub", Found::File { link: None });
+    listing.insert("grub".parse().unwrap(), Found::File { link: None });
     listing.insert(
-        "os-release",
+        "os-release".parse().unwrap(),
         Found::File {
             link: Some(Link::refused("/usr/lib/os-release", FetchRefusal::Outside)),
         },
     );
     listing.insert(
-        "modprobe",
-        Found::Folder(vec!["audio.conf".to_owned(), "nvidia.conf".to_owned()]),
+        "modprobe".parse().unwrap(),
+        Found::Folder(vec![
+            "audio.conf".parse().unwrap(),
+            "nvidia.conf".parse().unwrap(),
+        ]),
     );
-    listing.insert("sudoers", Found::File { link: None });
-    listing.insert("bash", Found::File { link: None });
+    listing.insert("sudoers".parse().unwrap(), Found::File { link: None });
+    listing.insert("bash".parse().unwrap(), Found::File { link: None });
     listing
 }
 
@@ -216,10 +219,10 @@ fn system_and_home_files_are_edited_a_guarded_one_viewed_and_a_home_one_opened_i
     assert_eq!(
         sent(&harness),
         [
-            Command::from(ConfigsCommand::Edit("grub".to_owned())),
-            Command::from(ConfigsCommand::Edit("bash".to_owned())),
-            Command::from(ConfigsCommand::View("sudoers".to_owned())),
-            Command::from(ConfigsCommand::Open("bash".to_owned())),
+            Command::from(ConfigsCommand::Edit("grub".parse().unwrap())),
+            Command::from(ConfigsCommand::Edit("bash".parse().unwrap())),
+            Command::from(ConfigsCommand::View("sudoers".parse().unwrap())),
+            Command::from(ConfigsCommand::Open("bash".parse().unwrap())),
         ]
     );
 }

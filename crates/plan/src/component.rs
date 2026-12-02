@@ -6,7 +6,7 @@ mod tests;
 use crate::shown::Shown;
 
 /// The longest file name Linux takes.
-const MAX_NAME_BYTES: usize = 255;
+pub const MAX_NAME_BYTES: usize = 255;
 
 /// What a path breaks of the rules all path types share. Each path error
 /// wraps it, so the sentence starts with the type's own name.

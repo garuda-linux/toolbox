@@ -1,6 +1,7 @@
 //! The portal's settings as the look takes them. The portal itself is
 //! `toolbox_system::LookPortal`.
 
+use egui::Theme;
 use toolbox_gui_kit::desktop::look::Portal;
 use toolbox_system::PortalSettings;
 
@@ -8,7 +9,9 @@ use toolbox_system::PortalSettings;
 /// range counts as unset too.
 pub fn look(settings: PortalSettings) -> Portal {
     Portal {
-        dark: settings.dark,
+        theme: settings
+            .dark
+            .map(|dark| if dark { Theme::Dark } else { Theme::Light }),
         accent: settings
             .accent
             .and_then(|(red, green, blue)| Portal::accent_from_unit_rgb(red, green, blue)),

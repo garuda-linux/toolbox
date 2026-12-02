@@ -8,7 +8,7 @@ mod budget;
 #[cfg(test)]
 mod tests;
 
-use std::cell::RefCell;
+use core::cell::RefCell;
 use std::collections::HashMap;
 use std::fmt;
 use std::path::{Path, PathBuf};

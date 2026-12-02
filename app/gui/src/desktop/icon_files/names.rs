@@ -6,11 +6,12 @@
 #[cfg(test)]
 mod tests;
 
+use core::fmt;
 use std::collections::HashSet;
 use std::ffi::OsStr;
+use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::{fmt, fs};
 
 use parking_lot::Mutex;
 

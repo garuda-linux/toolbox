@@ -26,8 +26,8 @@ use toolbox_gui_kit::widgets::{
 use toolbox_gui_kit::{UiExt as _, icons, tokens};
 use toolbox_plan::PackageName;
 
-use super::PackagesPage;
 use super::row::{self, Act, PackageRow, Row};
+use super::{PackagesPage, Side};
 use crate::command::PackagesCommand;
 use crate::i18n;
 use crate::i18n::Arg;
@@ -143,14 +143,17 @@ where
 }
 
 pub fn body(page: &mut PackagesPage, ui: &mut Ui, context: &PageContext<'_>) {
-    let Some(package) = page.open.clone() else {
+    let Some((package, side)) = page.open.clone() else {
         return;
     };
 
-    if page.open_aur {
-        aur::header(page, ui, context, &package);
-        aur::body(page, ui, context, &package);
-        return;
+    match side {
+        Side::Aur => {
+            aur::header(page, ui, context, &package);
+            aur::body(page, ui, context, &package);
+            return;
+        }
+        Side::Repositories => {}
     }
 
     let catalog = catalog(context);
@@ -216,7 +219,7 @@ fn columns(
     );
 
     if let Some(package) = opened {
-        page.follow(&package, false, context);
+        page.follow(&package, Side::Repositories, context);
     }
 }
 

@@ -82,7 +82,7 @@ pub(super) fn inked(text: &str, ink: Color32) -> Option<String> {
     }
 
     out.push_str(text.get(last..).unwrap_or_default());
-    Some(set_text_rule(&out, &ink_hex))
+    Some(set_text_rule(out, &ink_hex))
 }
 
 /// The first class the element names.
@@ -100,9 +100,9 @@ fn rule_colour<'a>(text: &'a str, class: &str) -> Option<&'a str> {
 }
 
 /// Sets the colour of the `ColorScheme-Text` rule to `hex`.
-fn set_text_rule(svg: &str, hex: &str) -> String {
+fn set_text_rule(mut svg: String, hex: &str) -> String {
     let Some(rule) = svg.find(&format!(".{TEXT_CLASS} {{")) else {
-        return svg.to_owned();
+        return svg;
     };
 
     let Some(value) = svg
@@ -110,7 +110,7 @@ fn set_text_rule(svg: &str, hex: &str) -> String {
         .and_then(|rest| rest.find("color:"))
         .map(|at| rule + at + "color:".len())
     else {
-        return svg.to_owned();
+        return svg;
     };
 
     let Some(end) = svg
@@ -118,12 +118,9 @@ fn set_text_rule(svg: &str, hex: &str) -> String {
         .and_then(|rest| rest.find(';'))
         .map(|at| value + at)
     else {
-        return svg.to_owned();
+        return svg;
     };
 
-    format!(
-        "{} {hex}{}",
-        svg.get(..value).unwrap_or_default(),
-        svg.get(end..).unwrap_or_default()
-    )
+    svg.replace_range(value..end, &format!(" {hex}"));
+    svg
 }

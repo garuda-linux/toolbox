@@ -7,7 +7,7 @@ use toolbox_core::features::search::Needle;
 use toolbox_gui_kit::fonts::{self, BODY, SMALL, Weight};
 use toolbox_gui_kit::icons::Icon;
 use toolbox_gui_kit::tokens;
-use toolbox_gui_kit::widgets::{Tone, dim_picture, highlighted, status_dot};
+use toolbox_gui_kit::widgets::{Tone, Wrap, dim_picture, highlighted, status_dot};
 use toolbox_plan::{DnsProvider, WifiBackend};
 
 use crate::i18n;
@@ -48,7 +48,7 @@ pub(super) fn lead(
 fn text(ui: &mut Ui, (id, query): (&str, &Needle), queued: Option<&str>) {
     let ctx = ui.ctx().clone();
     let tokens = tokens::current(&ctx);
-    toolbox_gui_kit::widgets::title_line(ui, true, |ui| {
+    toolbox_gui_kit::widgets::title_line(ui, Wrap::Wrapped, |ui| {
         let title = i18n::text(&ctx, id);
         let strong = fonts::font(ui.style(), Weight::SemiBold, BODY);
         ui.label(highlighted(ui, &title, query.as_str(), strong, tokens.text));

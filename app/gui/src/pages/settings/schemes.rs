@@ -27,12 +27,12 @@ pub(super) fn scheme(
         SchemeMode::Light => ("settings-light-scheme", colours.light_scheme.as_ref()),
     };
 
-    let ids: Vec<Option<&SchemeId>> = std::iter::once(None)
+    let ids: Vec<Option<&SchemeId>> = core::iter::once(None)
         .chain(catalog.of(mode).map(|scheme| Some(scheme.id())))
         .collect();
 
     let system = i18n::text(&ctx, "settings-scheme-system");
-    let names: Vec<Cow<'static, str>> = std::iter::once(system)
+    let names: Vec<Cow<'static, str>> = core::iter::once(system)
         .chain(catalog.of(mode).map(|scheme| {
             let text = format!("catalog-colour-schemes-{}", scheme.id());
             i18n::text_or(&ctx, &text, scheme.name())
@@ -47,7 +47,7 @@ pub(super) fn scheme(
         SchemeMode::Light => desktop.1,
     };
 
-    let swatches: Vec<[Color32; 3]> = std::iter::once([own.window, own.text, own.accent])
+    let swatches: Vec<[Color32; 3]> = core::iter::once([own.window, own.text, own.accent])
         .chain(catalog.of(mode).map(|scheme| {
             let roles = scheme.colours();
             [roles.window, roles.text, roles.accent].map(|rgb| colour(rgb.bytes()))

@@ -11,6 +11,8 @@ mod process;
 #[cfg(test)]
 mod tests;
 
+use core::sync::atomic::AtomicBool;
+use core::time::Duration;
 use std::collections::VecDeque;
 use std::ffi::OsStr;
 use std::io;
@@ -19,8 +21,7 @@ use std::os::unix::net::UnixStream;
 use std::os::unix::process::CommandExt as _;
 use std::process::{Command, ExitStatus, Stdio};
 use std::sync::Arc;
-use std::sync::atomic::AtomicBool;
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 use crate::environment::Environment;
 

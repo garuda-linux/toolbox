@@ -126,7 +126,7 @@ impl From<PartitionDevice> for VolumeDevice {
     fn from(partition: PartitionDevice) -> Self {
         Self {
             value: partition.value,
-            rule: std::marker::PhantomData,
+            rule: core::marker::PhantomData,
         }
     }
 }

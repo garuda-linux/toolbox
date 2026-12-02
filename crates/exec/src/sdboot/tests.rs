@@ -6,7 +6,7 @@ use toolbox_fs::testing::as_person;
 use toolbox_plan::KernelRelease;
 use toolbox_plan::sdboot::{LoaderSettings, LoaderTimeout, MAX_ENTRIES};
 
-use super::sdboot_menu as menu;
+use super::{SdBootError, sdboot_menu as menu};
 
 /// Files of the Garuda Lima image. A UKI is cut after `.uname`, the last
 /// part the read takes.
@@ -141,7 +141,7 @@ fn without_a_mounted_esp_there_is_no_menu() {
 
     write(dir.path(), "proc/self/mountinfo", without.as_bytes());
 
-    menu(dir.path()).unwrap_err();
+    assert!(matches!(menu(dir.path()), Err(SdBootError::NoEsp)));
 }
 
 /// The image's mount table with the lines before its ESP repeated 30
@@ -167,10 +167,11 @@ fn an_esp_far_down_a_long_mount_table_is_found() {
         long(past_the_cap).as_bytes(),
     );
 
-    assert_eq!(
-        menu(dir.path()).unwrap_err().raw_os_error(),
-        Some(rustix::io::Errno::FBIG.raw_os_error())
-    );
+    assert!(matches!(
+        menu(dir.path()),
+        Err(SdBootError::Io(error))
+            if error.raw_os_error() == Some(rustix::io::Errno::FBIG.raw_os_error())
+    ));
 }
 
 /// The image's UKI also lies in the entries folder as a `.conf`,

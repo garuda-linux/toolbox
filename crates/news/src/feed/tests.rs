@@ -1,4 +1,4 @@
-use super::{MAX_POSTS, TITLE_CHARS, parse};
+use super::{FeedError, MAX_POSTS, TITLE_CHARS, parse};
 use crate::Source;
 
 /// The forum's announcements feed: 25 posts, titles with emoji, CDATA
@@ -128,7 +128,20 @@ fn only_the_newest_posts_are_kept() {
 
 #[test]
 fn broken_xml_is_an_error() {
-    parse(b"<rss><channel><item><title>a</item></rss>", Source::Garuda).unwrap_err();
+    let error = parse(b"<rss><channel><item><title>a</item></rss>", Source::Garuda).unwrap_err();
+
+    assert!(matches!(error, FeedError::Xml(_)), "{error:?}");
+}
+
+#[test]
+fn a_feed_cut_short_ends_early() {
+    let error = parse(b"<rss><channel><item>", Source::Garuda).unwrap_err();
+
+    assert!(matches!(error, FeedError::EndsEarly), "{error:?}");
+    assert_eq!(
+        error.to_string(),
+        "the feed is no valid XML: the feed ends early"
+    );
 }
 
 #[test]

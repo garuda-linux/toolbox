@@ -1,6 +1,8 @@
 //! What a failed step of the page tells the user, and the read of a file
 //! in the user's home, which needs no helper.
 
+use std::sync::Arc;
+
 use toolbox_core::features::configs::session::{Problem, ProblemCode};
 use toolbox_plan::{ConfigText, FetchRefusal, InvalidConfigText, MAX_CONFIG_BYTES};
 use toolbox_system::{ReadProblem, pkexec};
@@ -18,7 +20,7 @@ pub(in crate::configs) fn problem_of(problem: ReadProblem) -> Problem {
             tracing::warn!("the helper failed a config read: {error}");
             helper_problem(&error)
         }
-        ReadProblem::Unreadable(kind) => Problem::new(ProblemCode::ReadFailed, kind.to_string()),
+        ReadProblem::Unreadable(error) => Problem::caused_by(ProblemCode::ReadFailed, error),
         ReadProblem::Cancelled => Problem::new(ProblemCode::Cancelled, ""),
     }
 }
@@ -28,9 +30,10 @@ pub(in crate::configs) fn problem_of(problem: ReadProblem) -> Problem {
 fn helper_problem(error: &pkexec::HelperError) -> Problem {
     match error {
         pkexec::HelperError::Missing => Problem::new(ProblemCode::HelperMissing, ""),
-        pkexec::HelperError::Start(start) => {
-            Problem::new(ProblemCode::HelperStart, start.to_string())
-        }
+        pkexec::HelperError::Start(start) => Problem::caused_by(
+            ProblemCode::HelperStart,
+            Arc::<std::io::Error>::clone(start),
+        ),
         pkexec::HelperError::TimedOut => Problem::new(ProblemCode::HelperTimedOut, ""),
         pkexec::HelperError::TooLong => Problem::new(ProblemCode::HelperTooLong, ""),
         pkexec::HelperError::Pkexec { words } => Problem::new(ProblemCode::HelperPkexec, words),
@@ -50,7 +53,7 @@ pub(super) fn read_home(file: &std::path::Path) -> Result<ConfigText, Problem> {
             if error.kind() == std::io::ErrorKind::NotFound {
                 refused(FetchRefusal::Missing)
             } else {
-                Problem::new(ProblemCode::ReadFailed, error.to_string())
+                Problem::caused_by(ProblemCode::ReadFailed, Arc::new(error))
             }
         })?
         .ok_or_else(|| refused(FetchRefusal::TooLarge))?;

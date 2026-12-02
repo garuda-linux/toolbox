@@ -24,6 +24,7 @@ use crate::apply::{ApplyCommand, Report};
 use crate::console::StepState;
 use crate::i18n;
 use crate::page_service::Services;
+use crate::shell::HoldReason;
 
 /// The program output one frame feeds to the Console's terminal. A
 /// program that prints faster than that still leaves the window usable.
@@ -191,33 +192,33 @@ impl App {
             || *services.users.locks() == Locks::Loading
     }
 
-    /// Why Apply waits, as the id of its text. A guard that has not
+    /// Why Apply waits. A guard that has not
     /// checked a restored change fails closed. A read that failed says
     /// so, as the Changes popover then offers to read it again. A queued
     /// AUR build without its build order holds Apply until it is taken out.
-    pub(super) fn apply_held(&self) -> Option<&'static str> {
+    pub(super) fn apply_held(&self) -> Option<HoldReason> {
         if self.console.running() {
-            return Some("changes-wait-running");
+            return Some(HoldReason::Running);
         }
 
         if self.first_read() {
-            return Some("changes-wait-read");
+            return Some(HoldReason::FirstRead);
         }
 
         if self.services.packages.reading_orders() {
-            return Some("changes-wait-reading");
+            return Some(HoldReason::Reading);
         }
 
         self.queue
             .holding()
             .next()
             .map(|guard| {
-                guard.hold_text(
+                HoldReason::Guard(guard.hold(
                     self.services.users.locks().read_state(),
                     self.services.packages.aur().read_state(),
-                )
+                ))
             })
-            .or_else(|| self.queue.ready().is_err().then_some("changes-wait-orders"))
+            .or_else(|| self.queue.ready().is_err().then_some(HoldReason::Orders))
     }
 
     /// No probe reads the lock flags, the AUR's names or the loader's

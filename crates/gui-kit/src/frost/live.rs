@@ -84,7 +84,7 @@ impl Live {
     }
 
     fn frame(&mut self, ctx: &Context) {
-        let requests = std::mem::take(&mut self.requests);
+        let requests = core::mem::take(&mut self.requests);
         if requests.is_empty() && self.targets.is_empty() {
             return;
         }

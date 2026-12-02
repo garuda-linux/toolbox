@@ -9,10 +9,10 @@
 #[cfg(test)]
 mod tests;
 
-use std::convert::Infallible;
-use std::fmt::Display;
+use core::convert::Infallible;
+use core::error::Error;
+use core::time::Duration;
 use std::sync::Arc;
-use std::time::Duration;
 
 use tokio::runtime::Handle;
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
@@ -24,20 +24,39 @@ use crate::spawn::spawn_logged;
 use crate::waking::Wake;
 
 #[derive(Debug)]
-pub struct ReaderHandle<T> {
+pub struct ReaderHandle<T, E> {
     requests: UnboundedSender<Request>,
-    reading: watch::Receiver<Loadable<T>>,
+    reading: watch::Receiver<Loadable<T, ReadError<E>>>,
 }
 
 /// A reader and its last reading, as the app keeps them. Without a reader
 /// (tests that need none) nothing is ever loaded.
 #[derive(Debug)]
-pub struct Watched<T> {
-    handle: Option<ReaderHandle<T>>,
-    reading: Loadable<T>,
+pub struct Watched<T, E> {
+    handle: Option<ReaderHandle<T, E>>,
+    reading: Loadable<T, ReadError<E>>,
     /// Counts the readings taken, so a page tells a new reading from the
     /// one its rows were built from without comparing it.
     revision: u64,
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum ReadError<E> {
+    #[error("the read failed")]
+    Failed(#[source] Arc<E>),
+    /// The read panicked, which the log tells with its message.
+    #[error("the read stopped")]
+    Stopped,
+}
+
+/// Only the [`Arc`] is copied, so `E` needs no `Clone`.
+impl<E> Clone for ReadError<E> {
+    fn clone(&self) -> Self {
+        match self {
+            Self::Failed(error) => Self::Failed(Arc::clone(error)),
+            Self::Stopped => Self::Stopped,
+        }
+    }
 }
 
 #[derive(Debug)]
@@ -46,7 +65,7 @@ enum Request {
     Every(Option<Duration>),
 }
 
-impl<T> ReaderHandle<T> {
+impl<T, E> ReaderHandle<T, E> {
     pub fn refresh(&self) {
         self.send(Request::Read);
     }
@@ -62,20 +81,20 @@ impl<T> ReaderHandle<T> {
         }
     }
 
-    pub fn changed(&mut self) -> Option<Loadable<T>> {
+    pub fn changed(&mut self) -> Option<Loadable<T, ReadError<E>>> {
         fresh(&mut self.reading)
     }
 }
 
 /// Without a reader, as a service in tests that need none.
-impl<T> Default for Watched<T> {
+impl<T, E> Default for Watched<T, E> {
     fn default() -> Self {
         Self::new(None)
     }
 }
 
-impl<T> Watched<T> {
-    pub fn new(handle: Option<ReaderHandle<T>>) -> Self {
+impl<T, E> Watched<T, E> {
+    pub fn new(handle: Option<ReaderHandle<T, E>>) -> Self {
         Self {
             handle,
             reading: Loadable::default(),
@@ -85,7 +104,7 @@ impl<T> Watched<T> {
 
     /// A reading without a reader, for a page test.
     #[cfg(any(test, feature = "testing"))]
-    pub const fn loaded(reading: Loadable<T>) -> Self {
+    pub const fn loaded(reading: Loadable<T, ReadError<E>>) -> Self {
         Self {
             handle: None,
             reading,
@@ -113,12 +132,12 @@ impl<T> Watched<T> {
         }
     }
 
-    pub const fn reading(&self) -> &Loadable<T> {
+    pub const fn reading(&self) -> &Loadable<T, ReadError<E>> {
         &self.reading
     }
 
     /// The reading while a reader feeds it, `None` without one.
-    pub const fn fed(&self) -> Option<&Loadable<T>> {
+    pub const fn fed(&self) -> Option<&Loadable<T, ReadError<E>>> {
         match self.handle {
             Some(_) => Some(&self.reading),
             None => None,
@@ -159,7 +178,12 @@ where
 
 /// Starts the reader and its first read. `what` names it in the log.
 #[must_use = "the handle is the only way to the reader"]
-pub fn spawn<T, R>(runtime: &Handle, wake: Wake, what: &'static str, read: R) -> ReaderHandle<T>
+pub fn spawn<T, R>(
+    runtime: &Handle,
+    wake: Wake,
+    what: &'static str,
+    read: R,
+) -> ReaderHandle<T, Infallible>
 where
     T: Send + Sync + 'static,
     R: Fn() -> T + Send + Sync + 'static,
@@ -168,17 +192,17 @@ where
 }
 
 /// [`spawn`] for a read that can fail. The reading then keeps the last
-/// value beside the error's text.
+/// value beside the error.
 #[must_use = "the handle is the only way to the reader"]
 pub fn spawn_fallible<T, E, R>(
     runtime: &Handle,
     wake: Wake,
     what: &'static str,
     read: R,
-) -> ReaderHandle<T>
+) -> ReaderHandle<T, E>
 where
     T: Send + Sync + 'static,
-    E: Display + Send + 'static,
+    E: Error + Send + Sync + 'static,
     R: Fn() -> Result<T, E> + Send + Sync + 'static,
 {
     let (requests, queue) = unbounded_channel();
@@ -197,12 +221,12 @@ where
 async fn serve<T, E, R>(
     mut requests: UnboundedReceiver<Request>,
     read: Arc<R>,
-    outlet: watch::Sender<Loadable<T>>,
+    outlet: watch::Sender<Loadable<T, ReadError<E>>>,
     wake: Wake,
     what: &'static str,
 ) where
     T: Send + Sync + 'static,
-    E: Display + Send + 'static,
+    E: Error + Send + Sync + 'static,
     R: Fn() -> Result<T, E> + Send + Sync + 'static,
 {
     let mut period = None;
@@ -218,7 +242,7 @@ async fn serve<T, E, R>(
                 }
 
                 let mut due = false;
-                for request in std::mem::take(&mut batch) {
+                for request in core::mem::take(&mut batch) {
                     match request {
                         Request::Read => due = true,
                         Request::Every(new_period) => {
@@ -245,10 +269,10 @@ async fn serve<T, E, R>(
         // Its close line says how long the read took.
         let span = tracing::debug_span!("read", what);
         let result = match tokio::task::spawn_blocking(move || span.in_scope(|| run())).await {
-            Ok(answer) => answer.map_err(|error| error.to_string()),
+            Ok(answer) => answer.map_err(|error| ReadError::Failed(Arc::new(error))),
             Err(error) => {
                 tracing::error!("reading {what} stopped: {error}");
-                Err(error.to_string())
+                Err(ReadError::Stopped)
             }
         };
 
@@ -262,6 +286,6 @@ async fn serve<T, E, R>(
 async fn sleep_until(deadline: Option<Instant>) {
     match deadline {
         Some(deadline) => tokio::time::sleep_until(deadline).await,
-        None => std::future::pending().await,
+        None => core::future::pending().await,
     }
 }

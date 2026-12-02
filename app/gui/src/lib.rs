@@ -2,15 +2,15 @@
 
 mod app;
 pub mod appmenu;
-pub mod artwork;
+mod artwork;
 pub mod boot;
 pub mod bootrepair;
-pub mod catalog_texts;
+mod catalog_texts;
 pub mod catalogs;
 pub mod command;
 pub mod configs;
 pub mod console;
-pub mod dates;
+mod dates;
 #[cfg(debug_assertions)]
 pub mod debug_overlay;
 pub mod desktop;
@@ -20,10 +20,10 @@ pub mod home;
 pub mod i18n;
 pub mod instance;
 pub mod kernels;
-pub mod lane;
+mod lane;
 pub mod launch;
 pub mod links;
-pub mod locales;
+mod locales;
 pub mod maintenance;
 pub mod missing;
 pub mod network;
@@ -36,10 +36,10 @@ pub mod pages;
 pub mod panics;
 pub mod pictures;
 pub mod power;
-pub mod probe_texts;
+mod probe_texts;
 pub mod profiling;
 pub mod reader;
-pub mod refused;
+mod refused;
 pub mod schemes;
 #[cfg(feature = "selftest")]
 pub mod selftest;
@@ -47,10 +47,10 @@ pub mod settings;
 pub mod share;
 mod shell;
 pub mod snapshot;
-pub mod spawn;
+mod spawn;
 #[cfg(any(test, feature = "testing"))]
 pub mod testing;
-pub mod toggle_pages;
+mod toggle_pages;
 pub mod units;
 pub mod users;
 pub mod waking;

@@ -43,7 +43,7 @@ fn a_copy_keeps_the_parts_and_takes_more_alone() {
     copy.insert(Locales(vec!["de_DE.UTF-8".to_owned()]));
 
     assert_eq!(copy.part::<Kernels>(), probed.part::<Kernels>());
-    assert!(std::ptr::eq(
+    assert!(core::ptr::eq(
         copy.part::<Kernels>().unwrap(),
         probed.part::<Kernels>().unwrap()
     ));

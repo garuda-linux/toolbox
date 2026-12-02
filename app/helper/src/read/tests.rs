@@ -100,7 +100,7 @@ fn program(root: &Path, path: &str, script: &str) {
             .output()
         {
             Err(error) if error.kind() == std::io::ErrorKind::ExecutableFileBusy => {
-                std::thread::sleep(std::time::Duration::from_millis(10));
+                std::thread::sleep(core::time::Duration::from_millis(10));
             }
             Ok(_) | Err(_) => break,
         }

@@ -1,4 +1,4 @@
-use std::cell::Cell;
+use core::cell::Cell;
 use std::fs;
 use std::os::unix::fs::symlink;
 use std::path::{Path, PathBuf};

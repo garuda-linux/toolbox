@@ -1,4 +1,4 @@
-use std::f32::consts::PI;
+use core::f32::consts::PI;
 
 use egui::epaint::Mesh;
 use egui::{Color32, Painter, Rect, Shape, Ui, pos2};

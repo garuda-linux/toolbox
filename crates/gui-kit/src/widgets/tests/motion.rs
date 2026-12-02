@@ -1,4 +1,4 @@
-use std::time::Duration;
+use core::time::Duration;
 
 use egui::accesskit::Role;
 use egui::style::ScrollAnimation;
@@ -293,7 +293,7 @@ fn content_there_from_the_start_and_with_less_motion_shows_at_once() {
 #[test]
 fn a_pill_is_as_wide_as_its_layout_reserves() {
     for label in ["OK", "Remove", "Update in Console"] {
-        let (drawn, reserved) = (std::cell::Cell::new(0.0), std::cell::Cell::new(0.0));
+        let (drawn, reserved) = (core::cell::Cell::new(0.0), core::cell::Cell::new(0.0));
         let mut harness = harness(400.0, 80.0).build_ui(|ui| {
             reserved.set(super::super::buttons::pill_width(ui, label));
             drawn.set(pill_button(ui, label, ButtonKind::Soft).rect.width());

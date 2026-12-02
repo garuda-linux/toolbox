@@ -12,6 +12,7 @@ use toolbox_cli::args::{
     AppsList, KernelsList, LocalesList, ReadList, Search, ServicesList, ToggleList,
 };
 use toolbox_cli::output::json;
+use toolbox_core::Toggle;
 use toolbox_core::features::services::Shown;
 
 use super::lists::{KernelRow, LocaleRow, ServiceRow, ToggleRow};
@@ -22,7 +23,7 @@ type Wanted<'a, T> = Box<dyn Fn(&T) -> bool + 'a>;
 
 /// The texts `--search` looks in: the name or id, and the shown name.
 pub trait Named {
-    fn names(&self) -> Vec<&str>;
+    fn names(&self) -> impl Iterator<Item = &str>;
 }
 
 /// What a list's own flags keep. A row stays when every flag given keeps it.
@@ -137,12 +138,14 @@ pub fn services(list: &ServicesList) -> Filter<'static, ServiceRow> {
 /// An unknown state is neither on nor off.
 pub fn toggles(list: &ToggleList) -> Filter<'static, ToggleRow> {
     Filter::all()
-        .only(list.on, |row: &ToggleRow| row.state == "on")
-        .only(list.off, |row: &ToggleRow| row.state == "off")
+        .only(list.on, |row: &ToggleRow| row.state == Some(Toggle::On))
+        .only(list.off, |row: &ToggleRow| row.state == Some(Toggle::Off))
 }
 
 pub fn apps(list: &AppsList) -> Filter<'static, ToggleRow> {
-    Filter::all().only(list.installed, |row: &ToggleRow| row.state == "on")
+    Filter::all().only(list.installed, |row: &ToggleRow| {
+        row.state == Some(Toggle::On)
+    })
 }
 
 pub fn kernels(list: &KernelsList) -> Filter<'static, KernelRow> {

@@ -11,7 +11,7 @@ mod names;
 mod tests;
 pub mod view;
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 use toolbox_plan::PackageName;
 pub use toolbox_state::kernels::{
@@ -19,7 +19,8 @@ pub use toolbox_state::kernels::{
     RepoPackage, RunningKernel, builds, modules, parse_status,
 };
 
-pub use self::edits::{build_release, builds_for, set_builds, set_headers};
+pub(crate) use self::edits::{build_release, builds_for};
+pub use self::edits::{set_builds, set_headers};
 use self::names::{PREFIX, flavour_match, headers_of, is_base, priority};
 use crate::domains::Packages;
 use crate::features::packages::queue;
@@ -140,18 +141,20 @@ pub fn kernels(packages: &LinuxPackages, releases: &KernelReleases) -> Vec<Kerne
 
 /// `None` without the kernel packages: pacman's databases were not read.
 pub fn kernels_of(snapshot: &Snapshot) -> Option<(Vec<Kernel>, Option<PackageName>)> {
-    let releases = snapshot
-        .part::<KernelReleases>()
-        .cloned()
-        .unwrap_or_default();
-
-    let listed = kernels(snapshot.part::<LinuxPackages>()?, &releases);
+    let listed = kernels(snapshot.part::<LinuxPackages>()?, releases_of(snapshot));
     let booted = snapshot
         .part::<RunningKernel>()
         .and_then(|booted| running(booted, &listed))
         .map(|kernel| kernel.name.clone());
 
     Some((listed, booted))
+}
+
+/// The releases the snapshot read, none before they were read.
+fn releases_of(snapshot: &Snapshot) -> &KernelReleases {
+    static NONE_READ: KernelReleases = KernelReleases(BTreeMap::new());
+
+    snapshot.part::<KernelReleases>().unwrap_or(&NONE_READ)
 }
 
 /// The modules folder names it exactly. Once an update removed that

@@ -7,6 +7,7 @@ use toolbox_core::features::configs::Row;
 use toolbox_core::features::configs::session::{
     EditedFile, Phase, Problem, ProblemCode, Session, Stage,
 };
+use toolbox_plan::FetchRefusal;
 
 use crate::i18n::Arg;
 use crate::{catalog_texts, i18n};
@@ -94,9 +95,10 @@ pub(super) fn review_problem(ctx: &Context, code: ProblemCode, path: &str) -> Co
 
 /// The system's own words below a problem, when its sentence does not
 /// say it already.
-pub fn detail(problem: &Problem) -> Option<&str> {
-    let shown = !problem.detail.is_empty() && !restated(problem.code);
-    shown.then_some(problem.detail.as_str())
+pub fn detail(problem: &Problem) -> Option<Cow<'_, str>> {
+    let detail = problem.detail();
+    let shown = !detail.is_empty() && !restated(problem.code);
+    shown.then_some(detail)
 }
 
 /// The problems whose sentence already says what the system found, so its
@@ -173,11 +175,17 @@ pub fn status(ctx: &Context, session: &Session) -> Option<Cow<'static, str>> {
 /// shown, that saving needs a password, or where its link leads.
 pub(super) fn row_status(ctx: &Context, row: &Row) -> Cow<'static, str> {
     let id = match row.refusal {
-        "" if row.read_only => "configs-read-only",
-        "" => "",
-        "dangling" => "configs-not-edited-dangling",
-        "not-regular" => "configs-not-edited-not-regular",
-        _ => "configs-not-edited-outside",
+        None if row.read_only => "configs-read-only",
+        None => "",
+        Some(FetchRefusal::Dangling) => "configs-not-edited-dangling",
+        Some(FetchRefusal::NotRegular) => "configs-not-edited-not-regular",
+        Some(
+            FetchRefusal::Outside
+            | FetchRefusal::Missing
+            | FetchRefusal::Link
+            | FetchRefusal::TooLarge
+            | FetchRefusal::NotText,
+        ) => "configs-not-edited-outside",
     };
 
     if !id.is_empty() {

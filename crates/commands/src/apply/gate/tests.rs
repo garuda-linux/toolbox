@@ -1,5 +1,6 @@
+use core::time::Duration;
 use std::thread;
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 use toolbox_plan::StepId;
 use toolbox_plan::protocol::{Event, Outcome};

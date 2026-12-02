@@ -1,7 +1,7 @@
 //! The search and the order of the two lists.
 
-use std::cmp::Ordering;
-use std::iter;
+use core::cmp::Ordering;
+use core::iter;
 
 use toolbox_plan::{GroupName, UserName};
 
@@ -91,7 +91,7 @@ impl Searchable for GroupName {
 
 /// Keeps the users with `search` in their name, user id, full name, home
 /// folder, shell or a group name (any case), ordered by `order`.
-pub fn arrange_users(rows: &mut Vec<UserRow>, search: &str, order: UserOrder) {
+pub(crate) fn arrange_users(rows: &mut Vec<UserRow>, search: &str, order: UserOrder) {
     let needle = Needle::new(search);
 
     rows.retain(|row| needle.finds(row));
@@ -114,7 +114,7 @@ pub fn arrange_users(rows: &mut Vec<UserRow>, search: &str, order: UserOrder) {
 /// Keeps the groups with `search` in their name, group id or a member's
 /// name (any case), ordered by `order`. A queued group has no id yet and
 /// comes last by id.
-pub fn arrange_groups(rows: &mut Vec<GroupRow>, search: &str, order: GroupOrder) {
+pub(crate) fn arrange_groups(rows: &mut Vec<GroupRow>, search: &str, order: GroupOrder) {
     let needle = Needle::new(search);
 
     rows.retain(|row| needle.finds(row));

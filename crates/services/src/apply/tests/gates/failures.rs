@@ -2,7 +2,7 @@
 //! step that fails or is cancelled, a missing password, a dismissed dialog and
 //! a helper ending at its gate.
 
-use std::time::Duration;
+use core::time::Duration;
 
 use toolbox_core::features::console::HelperFailure;
 use toolbox_plan::protocol::{Answer, Event, Mode, Outcome};

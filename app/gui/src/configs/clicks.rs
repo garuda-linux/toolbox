@@ -6,8 +6,8 @@
 #[cfg(test)]
 mod tests;
 
-use toolbox_core::features::configs::Refusal;
 use toolbox_core::features::configs::session::Phase;
+use toolbox_core::features::configs::{ConfigKey, Refusal};
 use toolbox_core::{ChangeSet, Snapshot};
 
 use super::jobs::{Jobs, Landed};
@@ -55,7 +55,7 @@ impl PageService for Configs {
         }
 
         let phase = self.session.phase();
-        let review = phase != std::mem::replace(&mut self.seen, phase)
+        let review = phase != core::mem::replace(&mut self.seen, phase)
             && matches!(
                 phase,
                 Phase::Review | Phase::Saved | Phase::Unchanged | Phase::Failed
@@ -141,10 +141,10 @@ impl PageService for Configs {
 }
 
 impl Configs {
-    fn refuse(&mut self, result: Result<(), Refusal>, subject: &str) {
+    fn refuse(&mut self, result: Result<(), Refusal>, key: &ConfigKey) {
         let refusal = result
             .err()
-            .map(|refusal| Refused::new(refusal, subject.to_owned()));
+            .map(|refusal| Refused::new(refusal, key.to_string()));
 
         self.set_refusal(refusal);
     }

@@ -1,7 +1,7 @@
 //! A page that shows one toggle catalog under its header: Components,
 //! Gaming and System Tweaks differ only in what [`CatalogKind`] names.
 
-use std::marker::PhantomData;
+use core::marker::PhantomData;
 
 use egui::Ui;
 use toolbox_core::Snapshot;

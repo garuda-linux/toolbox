@@ -26,7 +26,7 @@ fn a_queued_name_in_no_order_gives_no_plan_and_names_the_package() {
     assert_eq!(
         plan(
             &queued(&["octopi-git", "not-in-any-order"]),
-            std::slice::from_ref(&octopi()),
+            core::slice::from_ref(&octopi()),
             &run(),
             &none()
         ),

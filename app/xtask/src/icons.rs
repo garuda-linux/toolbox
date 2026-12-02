@@ -77,26 +77,27 @@ pub fn check(used: &[(String, String)], theme: &BTreeSet<String>) -> Vec<String>
 
 /// The Breeze folder: the argument, or the first `icons/breeze` of
 /// `XDG_DATA_DIRS` (the dev shell has breeze-icons there).
-fn theme_dir(args: &[String]) -> Result<PathBuf, Failure> {
-    match args {
-        [dir] => Ok(PathBuf::from(dir)),
-        [] => std::env::var("XDG_DATA_DIRS")
-            .unwrap_or_default()
-            .split(':')
-            .map(|dir| Path::new(dir).join("icons/breeze"))
-            .find(|dir| dir.join("index.theme").is_file())
-            .ok_or_else(|| {
-                Failure::Problems(vec![
-                    "no Breeze icon theme in XDG_DATA_DIRS: run inside `nix develop` or pass its folder"
-                        .to_owned(),
-                ])
-            }),
-        [_, _, ..] => Err(Failure::Usage),
-    }
+fn theme_dir(theme: Option<PathBuf>) -> Result<PathBuf, Failure> {
+    theme.map_or_else(
+        || {
+            std::env::var("XDG_DATA_DIRS")
+                .unwrap_or_default()
+                .split(':')
+                .map(|dir| Path::new(dir).join("icons/breeze"))
+                .find(|dir| dir.join("index.theme").is_file())
+                .ok_or_else(|| {
+                    Failure::Problems(vec![
+                        "no Breeze icon theme in XDG_DATA_DIRS: run inside `nix develop` or pass its folder"
+                            .to_owned(),
+                    ])
+                })
+        },
+        Ok,
+    )
 }
 
-pub fn icons_check(args: &[String]) -> Result<String, Failure> {
-    let theme = theme_names(&theme_dir(args)?);
+pub fn icons_check(theme: Option<PathBuf>) -> Result<String, Failure> {
+    let theme = theme_names(&theme_dir(theme)?);
     let catalog = root().join(catalogs::SOURCE_DIR);
     let mut used = Vec::new();
 

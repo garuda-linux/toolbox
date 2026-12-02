@@ -1,10 +1,8 @@
-use std::io;
-
 use toolbox_plan::procedure::{Builtin, Command, Invocation};
 use toolbox_plan::protocol::{Event, Outcome};
 use toolbox_plan::{Caller, ConfigText, RootAction, SecretInput, StepId, UserAction};
 
-use crate::QueryKind;
+use crate::{QueryError, QueryKind};
 
 pub trait Procedure {
     fn procedure(&self) -> Vec<Invocation>;
@@ -36,7 +34,7 @@ pub trait Runner {
     /// # Errors
     ///
     /// When the command cannot start or ends in a way `kind` takes as no answer.
-    fn query(&mut self, command: &Command, kind: QueryKind) -> io::Result<Vec<String>>;
+    fn query(&mut self, command: &Command, kind: QueryKind) -> Result<Vec<String>, QueryError>;
 
     fn builtin(&mut self, step: StepId, builtin: &Builtin, sink: &mut dyn EventSink) -> Outcome;
 

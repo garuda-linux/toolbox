@@ -172,7 +172,7 @@ fn the_shipped_settings_catalog_has_the_desktop_and_apps_section() {
     let section = catalog
         .sections()
         .iter()
-        .find(|section| section.id() == "desktop-and-apps")
+        .find(|section| section.id().as_str() == "desktop-and-apps")
         .unwrap();
 
     let ids: Vec<&str> = section.entries().iter().map(ToggleEntry::id).collect();

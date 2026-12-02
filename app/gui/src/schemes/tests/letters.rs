@@ -12,7 +12,7 @@ fn gap(one: f32, other: f32) -> f32 {
 
 fn fills(tokens: &Tokens) -> Vec<Color32> {
     (0..LETTER_HUES)
-        .map(|index| tokens.tiles.letters().of(index).fill)
+        .map(|index| tokens.tiles.of(index).fill)
         .collect()
 }
 
@@ -39,7 +39,7 @@ fn every_scheme_s_letters_read_on_tiles_set_apart() {
     for scheme in shipped().schemes() {
         let tokens = tokens_of(scheme);
         let name = scheme.id().as_str();
-        let letters = tokens.tiles.letters();
+        let letters = tokens.tiles;
 
         for index in 0..LETTER_HUES {
             let tile = letters.of(index);

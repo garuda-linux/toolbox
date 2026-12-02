@@ -6,10 +6,10 @@
 #[cfg(test)]
 mod tests;
 
+use core::time::Duration;
 use std::io;
 use std::process::Output;
 use std::sync::Arc;
-use std::time::Duration;
 
 use toolbox_plan::procedure::Command;
 use toolbox_plan::protocol::Outcome;
@@ -66,11 +66,11 @@ fn report(
     let output = match result {
         Ok(output) => output,
         Err(FeedError::Failed(error)) => {
-            return failure(step, sink, &format!("cannot run {command}: {error}"));
+            return failure(step, sink, format!("cannot run {command}: {error}"));
         }
         // Without what it printed: nothing scrubbed it.
         Err(late @ FeedError::Late(_)) => {
-            return failure(step, sink, &format!("{}: {late}", command.program().name()));
+            return failure(step, sink, format!("{}: {late}", command.program().name()));
         }
     };
 

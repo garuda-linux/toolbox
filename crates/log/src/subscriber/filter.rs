@@ -4,8 +4,8 @@
 #[cfg(test)]
 mod tests;
 
+use core::fmt::Write as _;
 use std::ffi::OsStr;
-use std::fmt::Write as _;
 
 use tracing::level_filters::LevelFilter;
 use tracing_subscriber::EnvFilter;

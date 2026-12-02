@@ -18,7 +18,7 @@ fn service_group_and_locale_rows_as_json_keep_their_ids_as_strings() {
     let group = GroupRow {
         name: GroupName::new("wheel").unwrap(),
         gid: 998,
-        members: vec!["ada".to_owned()],
+        members: vec![UserName::new("ada").unwrap()],
         system: true,
     };
 

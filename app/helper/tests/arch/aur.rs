@@ -3,7 +3,7 @@
 //! makes, and the helper installs what it built. The helper learns `ada`
 //! from the peer of its stdin socket, as it learns the app's user.
 
-use std::error::Error;
+use core::error::Error;
 use std::os::unix::fs::{PermissionsExt as _, chown};
 use std::os::unix::process::CommandExt as _;
 use std::path::{Path, PathBuf};

@@ -43,7 +43,8 @@ fn only_the_repository_root_result_is_skipped() {
     }
 
     let mut files = Vec::new();
-    crate::collect_files(&repo, &mut files, &repo).expect("the folders are read");
+    let canonical = repo.canonicalize().expect("the folder exists");
+    crate::collect_files(&repo, &mut files, &canonical).expect("the folders are read");
 
     assert_eq!(files, vec![repo.join("app/src/result/lib.rs")]);
     std::fs::remove_dir_all(&repo).expect("the temp folder goes");

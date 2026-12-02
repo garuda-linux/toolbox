@@ -35,8 +35,8 @@ pub use config_file::{
 };
 pub use located::{editor as locate_editor, program as locate_program};
 pub use merge::is_fetchable;
-pub use pty_runner::{Environment, PtyRunner, QueryKind};
-pub use repair::{PreflightError, preflight};
-pub use sdboot::sdboot_menu;
+pub use pty_runner::{Environment, PtyRunner, QueryError, QueryKind};
+pub use repair::{DiskError, PreflightError, preflight};
+pub use sdboot::{SdBootError, sdboot_menu};
 /// For the helper, which links no crate of the workspace but plan and exec.
 pub use toolbox_fs::read_capped;

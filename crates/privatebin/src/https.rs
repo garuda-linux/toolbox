@@ -3,7 +3,7 @@
 #[cfg(test)]
 mod tests;
 
-use std::time::Duration;
+use core::time::Duration;
 
 use toolbox_https::http::HeaderName;
 use toolbox_https::http::header::CONTENT_TYPE;

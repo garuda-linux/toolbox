@@ -10,8 +10,8 @@ use toolbox_gui_kit::Loadable;
 use toolbox_plan::PackageName;
 use toolbox_system::{PendingUpdate, ProbeError, Status};
 
-use super::super::PackagesPage;
 use super::super::tests::{catalog, fixture, listed, name};
+use super::super::{PackagesPage, Side};
 use crate::command::{Command, PackagesCommand, UiCommand};
 use crate::packages::{Packages, Read, SampleAur};
 use crate::page::PageId;
@@ -165,7 +165,7 @@ fn an_aur_row_opens_the_aur_details() {
     harness.run();
     harness.run();
 
-    assert!(harness.state().page.open_aur);
+    assert!(matches!(harness.state().page.open, Some((_, Side::Aur))));
     for label in [
         "Maintainer",
         "Votes",

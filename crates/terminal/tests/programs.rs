@@ -1,9 +1,10 @@
 //! Real programs in a real pseudo-terminal feeding the terminal, with keys
 //! and replies written back the way the Console does it.
 
-use std::error::Error;
+use core::error::Error;
+use core::time::Duration;
 use std::sync::mpsc::RecvTimeoutError;
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 use toolbox_pty::{Chunk, PtyCommand, Session};
 use toolbox_terminal::{Key, Modifiers, Terminal, TerminalSize, encode_key};
@@ -57,7 +58,7 @@ where
                 terminal.feed_str(&text);
                 let replies = terminal.take_replies();
                 if !replies.is_empty() {
-                    session.input(&String::from_utf8(replies)?)?;
+                    session.input(replies)?;
                 }
             }
             Ok(Chunk::Closed) | Err(RecvTimeoutError::Disconnected) => {
@@ -76,7 +77,7 @@ where
 
 fn type_key(session: &Session, terminal: &Terminal, key: Key, modifiers: Modifiers) -> TestResult {
     let bytes = encode_key(key, modifiers, terminal.key_mode());
-    session.input(&String::from_utf8(bytes)?)?;
+    session.input(bytes)?;
     Ok(())
 }
 

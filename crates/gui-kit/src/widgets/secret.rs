@@ -7,9 +7,9 @@
 #[cfg(test)]
 mod tests;
 
-use std::any::TypeId;
+use core::any::TypeId;
+use core::ops::Range;
 use std::fmt;
-use std::ops::Range;
 
 use egui::TextBuffer;
 use egui::epaint::text::CharIndex;

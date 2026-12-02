@@ -96,10 +96,7 @@ fn the_tile_fills_the_slot_in_the_package_hue_with_the_initial_on_it() {
 
     harness.run();
 
-    let tile = tokens::current(&harness.ctx)
-        .tiles
-        .letters()
-        .of(hue_of("strawberry"));
+    let tile = tokens::current(&harness.ctx).tiles.of(hue_of("strawberry"));
 
     assert_eq!(filled_rect(&harness, tile.fill), Some(at));
 
@@ -167,7 +164,7 @@ fn the_tile_of_a_row_that_cannot_change_takes_the_dim_texts_fade() {
     harness.run();
 
     let tokens = tokens::current(&harness.ctx);
-    let tile = tokens.tiles.letters().of(hue_of("strawberry"));
+    let tile = tokens.tiles.of(hue_of("strawberry"));
     let faded = tile.fill.gamma_multiply(dim_opacity(&tokens));
 
     assert_eq!(filled_rect(&harness, faded), Some(at));
@@ -185,10 +182,7 @@ fn the_tile_of_a_row_that_can_change_keeps_its_fill() {
 
     harness.run();
 
-    let tile = tokens::current(&harness.ctx)
-        .tiles
-        .letters()
-        .of(hue_of("strawberry"));
+    let tile = tokens::current(&harness.ctx).tiles.of(hue_of("strawberry"));
 
     assert_eq!(filled_rect(&harness, tile.fill), Some(at));
 }

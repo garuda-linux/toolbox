@@ -10,14 +10,15 @@ mod program;
 mod tests;
 mod uki;
 
-use std::fmt::{self, Write as _};
+use core::fmt::{self, Write as _};
 
 pub use builtin::Builtin;
 pub use initramfs::{InitramfsRoot, initramfs_rebuilds};
 pub use invocation::Invocation;
 pub(crate) use notes::Shown;
 pub use program::Program;
-pub use uki::{in_root, relaxed, uki_rebuilds};
+pub(crate) use uki::relaxed;
+pub use uki::{in_root, uki_rebuilds};
 
 /// Where [`Builtin::InstallMirrorlist`] writes, relative to `/`.
 pub const CHAOTIC_MIRRORLIST: &str = "etc/pacman.d/chaotic-mirrorlist";

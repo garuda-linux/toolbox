@@ -19,7 +19,7 @@ pub mod shortcuts;
 mod tests;
 pub mod users;
 
-use std::panic::Location;
+use core::panic::Location;
 
 use crossbeam_channel::{Receiver, Sender};
 use toolbox_core::Toggle;
@@ -36,7 +36,7 @@ pub use self::bootrepair::BootRepairCommand;
 pub use self::configs::ConfigsCommand;
 pub use self::diagnostics::DiagnosticsCommand;
 pub use self::maintenance::MaintenanceCommand;
-pub use self::network::NetworkCommand;
+pub use self::network::{DriverAction, NetworkCommand};
 pub use self::packages::PackagesCommand;
 pub use self::reveal::Reveal;
 pub use self::users::{UserEdit, UsersCommand};

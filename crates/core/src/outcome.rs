@@ -9,7 +9,7 @@ mod tests;
 use serde::{Deserialize, Serialize};
 use toolbox_plan::StepId;
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum Outcome {
     #[default]

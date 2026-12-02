@@ -11,6 +11,31 @@ impl NewsSource for Fixed {
     }
 }
 
+/// Answers only once the other feed has started, so asked one after the
+/// other the first one gives up.
+struct Waits {
+    started: std::sync::mpsc::Sender<()>,
+    other: parking_lot::Mutex<std::sync::mpsc::Receiver<()>>,
+    posts: Vec<Post>,
+}
+
+impl NewsSource for Waits {
+    fn news(&self) -> Result<News, NewsError> {
+        self.started.send(()).ok();
+
+        self.other
+            .lock()
+            .recv_timeout(core::time::Duration::from_secs(10))
+            .map_err(|_timeout| NewsError::NoFeed)?;
+
+        Ok(News {
+            posts: self.posts.clone(),
+            downloaded: 1,
+            stale: false,
+        })
+    }
+}
+
 fn post(title: &str, published: Option<i64>, source: Source) -> Post {
     Post {
         title: toolbox_text::plain(title),
@@ -104,5 +129,46 @@ fn every_feed_offline_says_why() {
         Err(NewsError::Request(crate::RequestError::NoAnswer(Arc::new(
             toolbox_https::ClientError::Io(std::io::Error::other("no network"))
         ))))
+    );
+}
+
+#[test]
+fn the_feeds_download_at_the_same_time() {
+    let (garuda_started, garuda_seen) = std::sync::mpsc::channel();
+    let (arch_started, arch_seen) = std::sync::mpsc::channel();
+    let waits = |started, other, posts| -> Arc<dyn NewsSource> {
+        Arc::new(Waits {
+            started,
+            other: parking_lot::Mutex::new(other),
+            posts,
+        })
+    };
+
+    let feeds = Feeds::new(vec![
+        waits(
+            garuda_started,
+            arch_seen,
+            vec![post("Garuda", Some(1), Source::Garuda)],
+        ),
+        waits(
+            arch_started,
+            garuda_seen,
+            vec![post("Arch", Some(2), Source::Arch)],
+        ),
+    ]);
+
+    let news = feeds.news().unwrap();
+    let titles: Vec<&str> = news.posts.iter().map(|post| post.title.as_str()).collect();
+
+    assert_eq!(titles, ["Arch", "Garuda"]);
+}
+
+#[test]
+fn the_first_feed_in_order_names_the_failure() {
+    let first = Arc::new(Fixed(Err(NewsError::Waiting { next: 7 })));
+
+    assert_eq!(
+        Feeds::new(vec![first, offline()]).news(),
+        Err(NewsError::Waiting { next: 7 })
     );
 }

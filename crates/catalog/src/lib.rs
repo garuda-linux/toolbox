@@ -16,10 +16,10 @@ mod toggles;
 
 pub use apps::APPS;
 pub use colour_schemes::{
-    COLOUR_SCHEMES, ColourScheme, ColourSchemeCatalog, SchemeColours, SchemeMode, SchemeTiles,
+    COLOUR_SCHEMES, ColourScheme, ColourSchemeCatalog, SchemeColours, SchemeMode,
 };
 pub use config_files::{CONFIG_FILES, ConfigEntry, ConfigFileCatalog, ConfigSection};
-pub use error::{CatalogError, EntryProblem, FileProblem, LoadCode, LoadProblem, Problem};
+pub use error::{CatalogError, EntryProblem, LoadCode, LoadProblem, Problem};
 pub use section_id::{InvalidSectionId, SectionId};
 pub use skel::{SKEL_ROOT, SkelCatalog, SkelEntry};
 pub use toggles::{

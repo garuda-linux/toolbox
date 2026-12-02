@@ -22,6 +22,7 @@ use crate::app::{App, Setup};
 use crate::command::{Command, UiCommand};
 use crate::packages::{PackagesSetup, SampleAur};
 use crate::queue::Queue;
+use crate::shell::HoldReason;
 
 fn name(text: &str) -> PackageName {
     PackageName::new(text).unwrap()
@@ -223,7 +224,7 @@ fn an_unread_order_holds_apply_and_sends_no_plan() {
     });
 
     assert!(!plan_sent(&harness));
-    assert_eq!(harness.state().apply_held(), Some("changes-wait-orders"));
+    assert_eq!(harness.state().apply_held(), Some(HoldReason::Orders));
 
     let ctx = harness.ctx.clone();
     let (hold, _notes) = harness.state().holds(&ctx);

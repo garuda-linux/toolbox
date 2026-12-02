@@ -10,11 +10,11 @@ pub mod queue;
 #[cfg(test)]
 mod tests;
 
+use core::fmt::Display;
+use core::time::Duration;
 use std::collections::HashMap;
 use std::fmt;
-use std::fmt::Display;
 use std::sync::Arc;
-use std::time::Duration;
 
 use zbus::fdo::{RequestNameFlags, RequestNameReply};
 use zbus::{OwnedVariant, Variant};
@@ -191,7 +191,6 @@ impl Bus for SessionBus {
         let application = ApplicationClientProxy::new(&connection, BUS_NAME, OBJECT_PATH).await?;
         let platform_data: HashMap<&str, Variant<'_>> = activation
             .platform_data()
-            .into_iter()
             .map(|(key, token)| (key, Variant::from(token)))
             .collect();
 

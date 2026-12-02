@@ -19,7 +19,8 @@ use std::collections::BTreeSet;
 use std::sync::LazyLock;
 
 use guards::{lockable, removable, removable_group, takes_last_admin};
-pub use recheck::{recheck, recheck_groups, recheck_locks};
+pub use recheck::recheck;
+pub(crate) use recheck::{recheck_groups, recheck_locks};
 use toolbox_plan::{FullName, GroupName, HomeFolder, ShellPath, UserName};
 
 use crate::domains::{
@@ -115,7 +116,7 @@ pub fn editable<'accounts>(
 ///
 /// [`Refusal`] for root, an unknown user, the user's primary group, or
 /// when the last admin would leave [`ADMIN_GROUPS`].
-pub fn membership_allowed(
+pub(crate) fn membership_allowed(
     membership: &Membership,
     wish: Toggle,
     changes: &ChangeSet,
@@ -243,10 +244,30 @@ pub fn add_group(
     changes: &mut ChangeSet,
     snapshot: &Snapshot,
 ) -> Result<(), Refusal> {
-    let accounts = accounts(snapshot)?;
+    group_refusal(group, changes, snapshot)?;
 
     if changes.wish::<RemovedGroups>(group).is_some() {
         changes.remove::<RemovedGroups>(group);
+        return Ok(());
+    }
+
+    changes.want::<NewGroups>(group.clone(), Queued, snapshot);
+    Ok(())
+}
+
+/// Whether [`add_group`] would take `group`, without a change to the queue.
+///
+/// # Errors
+///
+/// [`Refusal`] for a group that exists or is queued as new.
+pub fn group_refusal(
+    group: &GroupName,
+    changes: &ChangeSet,
+    snapshot: &Snapshot,
+) -> Result<(), Refusal> {
+    let accounts = accounts(snapshot)?;
+
+    if changes.wish::<RemovedGroups>(group).is_some() {
         return Ok(());
     }
 
@@ -254,7 +275,6 @@ pub fn add_group(
         return Err(Refusal::GroupExists);
     }
 
-    changes.want::<NewGroups>(group.clone(), Queued, snapshot);
     Ok(())
 }
 

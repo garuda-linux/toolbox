@@ -5,6 +5,7 @@
 
 mod ftl;
 mod icu;
+mod incoming;
 mod model;
 mod screen;
 mod task;
@@ -15,31 +16,43 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::Path;
 
+use anyhow::Context as _;
 use ftl::Edit;
 pub use ftl::{plain_message, unmarked_values};
-use model::{Choice, Message, Part, Plural, Value, messages};
+use incoming::translation;
+use model::{Choice, Message, Value, messages};
 use serde_json::{Map, Value as Json};
 pub use task::{i18n_export, i18n_import};
 
 /// A locale's Fluent files by name without `.ftl`.
 type Files = BTreeMap<String, String>;
 
+/// The English files' messages by name, or why a file is no valid Fluent.
+type English = BTreeMap<String, Result<Vec<Message>, String>>;
+
 /// The messages of `stem.ftl`, or why the file is no valid Fluent.
 fn parsed(stem: &str, text: &str) -> Result<Vec<Message>, String> {
     messages(text).map_err(|error| format!("{stem}.ftl: {error}"))
 }
 
-fn read_files(dir: &Path) -> Result<Files, String> {
+/// Each English file parsed once, for every locale to read.
+fn parse_english(files: &Files) -> English {
+    files
+        .iter()
+        .map(|(stem, text)| (stem.clone(), parsed(stem, text)))
+        .collect()
+}
+
+fn read_files(dir: &Path) -> anyhow::Result<Files> {
     let mut files = Files::new();
-    let entries = fs::read_dir(dir).map_err(|error| format!("{}: {error}", dir.display()))?;
+    let entries = fs::read_dir(dir).with_context(|| dir.display().to_string())?;
 
     for entry in entries.flatten() {
         let path = entry.path();
         if path.extension().is_some_and(|ext| ext == "ftl")
             && let Some(stem) = path.file_stem().and_then(|stem| stem.to_str())
         {
-            let text = fs::read_to_string(&path)
-                .map_err(|error| format!("{}: {error}", path.display()))?;
+            let text = fs::read_to_string(&path).with_context(|| path.display().to_string())?;
 
             files.insert(stem.to_owned(), text);
         }
@@ -136,14 +149,14 @@ fn to_json(value: &Value, note: Option<&str>) -> Json {
 /// # Errors
 ///
 /// The first English file that is no valid Fluent.
-fn source_json(english: &Files) -> Result<(Json, Vec<String>), String> {
+fn source_json(english: &English) -> Result<(Json, Vec<String>), String> {
     let mut root = Map::new();
     let mut untranslatable = Vec::new();
 
-    for (stem, text) in english {
+    for (stem, messages) in english {
         let mut file = Map::new();
 
-        for message in parsed(stem, text)? {
+        for message in messages.as_ref().map_err(String::clone)? {
             match &message.value {
                 Ok(value) => {
                     file.insert(message.id.clone(), to_json(value, message.note.as_deref()));
@@ -164,29 +177,32 @@ fn source_json(english: &Files) -> Result<(Json, Vec<String>), String> {
 /// # Errors
 ///
 /// The first English or locale file that is no valid Fluent.
-fn locale_json(english: &Files, locale: &Files) -> Result<Json, String> {
+fn locale_json(english: &English, locale: &Files) -> anyhow::Result<Json> {
     let mut root = Map::new();
 
-    for (stem, english_text) in english {
+    for (stem, messages) in english {
         let Some(text) = locale.get(stem) else {
             continue;
         };
 
         let marked = ftl::marked(text);
-        let shapes: BTreeMap<String, Value> = parsed(stem, english_text)?
-            .into_iter()
-            .filter_map(|message| Some((message.id, message.value.ok()?)))
+        let shapes: BTreeMap<&str, &Value> = messages
+            .as_ref()
+            .map_err(|error| anyhow::Error::msg(error.clone()))?
+            .iter()
+            .filter_map(|message| Some((message.id.as_str(), message.value.as_ref().ok()?)))
             .collect();
 
         let mut file = Map::new();
 
-        for message in parsed(stem, text)? {
-            let (Some(source), Ok(value)) = (shapes.get(&message.id), &message.value) else {
+        for message in parsed(stem, text).map_err(anyhow::Error::msg)? {
+            let (Some(source), Ok(value)) = (shapes.get(message.id.as_str()), &message.value)
+            else {
                 continue;
             };
 
             if !marked.contains(&message.id) && same_shape(source, value) {
-                file.insert(message.id.clone(), to_json(value, None));
+                file.insert(message.id, to_json(value, None));
             }
         }
 
@@ -209,17 +225,22 @@ fn same_shape(source: &Value, value: &Value) -> bool {
 /// What `json` brings for one locale: the changed files and every
 /// translation that was refused. A file that is no valid Fluent is left
 /// as it is and reported, so no message is written twice.
-fn import_locale(english: &Files, locale: &Files, json: &Json) -> (Files, Vec<String>) {
+fn import_locale(english: &English, locale: &Files, json: &Json) -> (Files, Vec<String>) {
     let mut changed = Files::new();
     let mut problems = Vec::new();
 
-    for (stem, english_text) in english {
+    for (stem, source) in english {
         let Some(incoming) = json.get(stem) else {
             continue;
         };
 
         let current = locale.get(stem).cloned().unwrap_or_default();
-        let (text, refused) = match import_file(stem, english_text, &current, incoming) {
+        let imported = source
+            .as_ref()
+            .map_err(String::clone)
+            .and_then(|messages| Ok((messages, import_file(stem, messages, &current, incoming)?)));
+
+        let (messages, (text, refused)) = match imported {
             Ok(imported) => imported,
             Err(error) => {
                 problems.push(error);
@@ -233,8 +254,8 @@ fn import_locale(english: &Files, locale: &Files, json: &Json) -> (Files, Vec<St
                 .map(|line| format!("{stem}.ftl: {line}")),
         );
 
-        if let Err(error) = screen::matches_english(stem, english_text, &text) {
-            problems.push(error);
+        if let Err(error) = screen::matches_english(stem, messages, &text) {
+            problems.push(format!("{error:#}"));
             continue;
         }
 
@@ -254,7 +275,7 @@ fn import_locale(english: &Files, locale: &Files, json: &Json) -> (Files, Vec<St
 /// The English or the locale file is no valid Fluent.
 fn import_file(
     stem: &str,
-    english: &str,
+    english: &[Message],
     current: &str,
     incoming: &Json,
 ) -> Result<(String, Vec<String>), String> {
@@ -268,7 +289,7 @@ fn import_file(
     let mut refused = Vec::new();
     let mut anchor: Option<String> = None;
 
-    for message in parsed(stem, english)? {
+    for message in english {
         let present = existing.contains(&message.id);
         let Ok(source) = &message.value else {
             continue;
@@ -302,91 +323,6 @@ fn import_file(
     }
 
     Ok((ftl::apply(current, &edits), refused))
-}
-
-/// The incoming translation in the source's shape, `None` when it has
-/// none.
-fn translation(source: &Value, incoming: Option<&Json>) -> Option<Result<Value, String>> {
-    let incoming = incoming?;
-
-    let value = match source {
-        Value::Plain(_) => {
-            let text = incoming.get("string")?.as_str()?;
-            screen::screened(text)
-                .and_then(icu::parse)
-                .map(Value::Plain)
-        }
-        Value::Choice(Choice {
-            var,
-            default,
-            variants,
-        }) => variants
-            .iter()
-            .map(|(key, _)| {
-                let text = incoming.get(key)?.get("string")?.as_str()?;
-                Some(
-                    screen::screened(text)
-                        .and_then(icu::parse)
-                        .map(|parts| (key.clone(), parts)),
-                )
-            })
-            .collect::<Option<Result<Vec<_>, String>>>()?
-            .map(|variants| {
-                Value::Choice(Choice {
-                    var: var.clone(),
-                    default: default.clone(),
-                    variants,
-                })
-            }),
-    };
-
-    Some(value.and_then(|value| {
-        let allowed = variables(source);
-        let foreign = variables(&value)
-            .into_iter()
-            .find(|name| !allowed.contains(name));
-
-        foreign.map_or(Ok(value), |name| {
-            Err(format!(
-                "uses `{name}`, which the English text does not have"
-            ))
-        })
-    }))
-}
-
-fn variables(value: &Value) -> Vec<String> {
-    let mut found = Vec::new();
-
-    match value {
-        Value::Plain(parts) => collect_variables(parts, &mut found),
-        Value::Choice(Choice {
-            var,
-            default: _,
-            variants,
-        }) => {
-            found.push(var.clone());
-            for (_, branch) in variants {
-                collect_variables(branch, &mut found);
-            }
-        }
-    }
-
-    found
-}
-
-fn collect_variables(parts: &[Part], found: &mut Vec<String>) {
-    for part in parts {
-        match part {
-            Part::Text(_) => {}
-            Part::Var(name) => found.push(name.clone()),
-            Part::Plural(Plural { var, variants }) => {
-                found.push(var.clone());
-                for (_, branch) in variants {
-                    collect_variables(branch, found);
-                }
-            }
-        }
-    }
 }
 
 fn pretty(json: &Json) -> String {

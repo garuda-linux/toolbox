@@ -1,7 +1,8 @@
 use std::path::Path;
 
 use super::{
-    DeviceNodes, DeviceNumber, Kind, Links, Mount, Nodes as _, disks, kind, mounts, property,
+    DeviceNodes, DeviceNumber, DiskError, Kind, Links, Mount, Nodes as _, disks, kind, mounts,
+    property,
 };
 use crate::repair::testing::{ESP_TYPE, Machine};
 
@@ -240,5 +241,8 @@ fn a_stack_deeper_than_any_real_one_is_refused() {
     }
 
     kind(machine.root(), number(253, 19)).unwrap();
-    disks(machine.root(), number(253, 19)).unwrap_err();
+    assert!(matches!(
+        disks(machine.root(), number(253, 19)),
+        Err(DiskError::TooDeep)
+    ));
 }

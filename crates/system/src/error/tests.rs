@@ -1,7 +1,7 @@
+use core::time::Duration;
 use std::io;
 use std::path::PathBuf;
 use std::sync::Arc;
-use std::time::Duration;
 
 use super::{Failure, MissingFact, ProbeError, Stop, Subject, from_io};
 
@@ -66,8 +66,8 @@ fn a_wrapped_error_stays_the_source() {
         error: json(),
     });
 
-    assert!(std::error::Error::source(&error).is_some());
-    assert!(std::error::Error::source(&ProbeError::Failed(Failure::Panicked)).is_none());
+    assert!(core::error::Error::source(&error).is_some());
+    assert!(core::error::Error::source(&ProbeError::Failed(Failure::Panicked)).is_none());
 }
 
 #[test]

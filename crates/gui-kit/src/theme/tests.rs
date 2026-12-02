@@ -110,13 +110,6 @@ fn tooltips_stay_up_while_the_pointer_moves_along_the_sidebar() {
 }
 
 #[test]
-fn a_pill_is_round_at_both_ends() {
-    let diameter = f32::from(super::PILL_RADIUS) * 2.0;
-
-    assert!((diameter - super::PILL_HEIGHT).abs() < f32::EPSILON);
-}
-
-#[test]
 fn the_translucent_window_takes_its_panel_fill_and_gives_it_back() {
     let ctx = egui::Context::default();
     let dark = Palette::fallback(Theme::Dark);

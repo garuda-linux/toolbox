@@ -1,4 +1,4 @@
-use std::sync::atomic::Ordering;
+use core::sync::atomic::Ordering;
 
 use super::{FEED, NEWEST, START, feed, hours, setup, tagged};
 use crate::{Answer, NewsSource as _, Validators};

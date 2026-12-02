@@ -8,7 +8,8 @@ use toolbox_gui_kit::fonts::{BODY, SMALL, Weight};
 use toolbox_gui_kit::testing::{harness, painted_text};
 use toolbox_gui_kit::tokens;
 use toolbox_gui_kit::widgets::{
-    ButtonKind, card, card_row, paint_letter_tile, pill_button, rich, split_row, switch, title_line,
+    ButtonKind, Wrap, card, card_row, paint_letter_tile, pill_button, rich, split_row, switch,
+    title_line,
 };
 
 use super::text_rect;
@@ -42,7 +43,7 @@ fn small(ui: &mut Ui, text: &str) {
 
 fn title(ui: &mut Ui, text: &str) {
     let ink = tokens::current(ui.ctx()).text;
-    title_line(ui, false, |ui| {
+    title_line(ui, Wrap::OneLine, |ui| {
         ui.label(rich(ui, text, Weight::SemiBold, BODY, ink));
     });
 }

@@ -8,7 +8,7 @@ const COLLECT: &str = "Collect Another Report";
 
 fn long_report() -> Page {
     let text = (0_u16..400).fold(String::new(), |mut text, line| {
-        use std::fmt::Write as _;
+        use core::fmt::Write as _;
         _ = writeln!(text, "kernel: line {line}");
         text
     });

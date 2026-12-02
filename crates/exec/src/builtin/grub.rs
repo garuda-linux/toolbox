@@ -15,9 +15,11 @@ use super::FileChange;
 use crate::secure;
 
 #[derive(Debug, thiserror::Error)]
-enum GrubError {
+pub enum GrubError {
     #[error("the file does not exist, so GRUB is not the boot loader of this system")]
     Missing,
+    #[error(transparent)]
+    Io(#[from] io::Error),
 }
 
 /// Sets `settings` in `/etc/default/grub` below `root` and keeps the
@@ -28,13 +30,19 @@ enum GrubError {
 /// When the file is missing (GRUB is not the boot loader, and the helper
 /// never creates the file), a folder on the way is a symlink, the file is
 /// a symlink or not UTF-8, or the write fails.
-pub fn edit_grub_defaults(root: &Path, settings: &GrubSettings) -> io::Result<FileChange> {
+pub fn edit_grub_defaults(root: &Path, settings: &GrubSettings) -> Result<FileChange, GrubError> {
     let (dir, name) = secure::open_parent(root, GRUB_DEFAULTS)?;
     let Some(current) = secure::read_text(&dir, name)? else {
-        return Err(io::Error::new(io::ErrorKind::NotFound, GrubError::Missing));
+        return Err(GrubError::Missing);
     };
 
     let wanted = settings.apply(&current);
 
-    super::rewritten(&dir, name, &current, &wanted, Some(GRUB_DEFAULTS_BACKUP))
+    Ok(super::rewritten(
+        &dir,
+        name,
+        &current,
+        &wanted,
+        Some(GRUB_DEFAULTS_BACKUP),
+    )?)
 }

@@ -1,6 +1,6 @@
+use core::sync::atomic::{AtomicUsize, Ordering};
 use std::path::Path;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicUsize, Ordering};
 
 use egui::Theme;
 use egui::accesskit::Role;
@@ -16,7 +16,7 @@ use toolbox_gui::queue::Queue;
 use toolbox_gui::reader::ReaderHandle;
 use toolbox_gui::waking::Waking;
 use toolbox_gui::{App, Setup, reader, snapshot};
-use toolbox_news::{News, NewsSource as _};
+use toolbox_news::{News, NewsError, NewsSource as _};
 use toolbox_plan::{PackageName, UserName};
 use toolbox_system::{
     CallError, DiskSpace, Facts, Host, PackageCount, PendingUpdate, ProbeError, Status,
@@ -376,7 +376,10 @@ fn when_every_check_failed_one_banner_says_it_and_no_all_clear() {
 }
 
 /// The dry run's news, as the self-test sees them.
-fn sample_news(handle: &tokio::runtime::Handle, ctx: &egui::Context) -> ReaderHandle<News> {
+fn sample_news(
+    handle: &tokio::runtime::Handle,
+    ctx: &egui::Context,
+) -> ReaderHandle<News, NewsError> {
     reader::spawn_fallible(
         handle,
         toolbox_gui::waking::repaint(ctx.clone()),

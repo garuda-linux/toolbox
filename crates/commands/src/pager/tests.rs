@@ -4,7 +4,7 @@ use toolbox_cli::Cli;
 use super::{argv, chosen, defaults, pages, text};
 
 fn command(args: &[&str]) -> toolbox_cli::args::Command {
-    Cli::try_parse_from(std::iter::once("garuda-toolbox").chain(args.iter().copied()))
+    Cli::try_parse_from(core::iter::once("garuda-toolbox").chain(args.iter().copied()))
         .unwrap()
         .command
         .unwrap()

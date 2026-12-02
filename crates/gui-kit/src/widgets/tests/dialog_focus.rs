@@ -76,7 +76,7 @@ fn tab_from_an_opened_dialog_reaches_close_then_cycles_its_controls() {
     let mut harness = page();
     open_by_keyboard(&mut harness);
 
-    let order: Vec<_> = std::iter::repeat_with(|| tab(&mut harness))
+    let order: Vec<_> = core::iter::repeat_with(|| tab(&mut harness))
         .take(4)
         .collect();
 

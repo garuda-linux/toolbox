@@ -8,8 +8,8 @@ use toolbox_gui_kit::fonts::{self, BODY, SMALL, Weight};
 use toolbox_gui_kit::row_cache::{RowCache, Same};
 use toolbox_gui_kit::tokens;
 use toolbox_gui_kit::widgets::{
-    ListItem, RowHeights, RowList, RowState, Tone, highlighted, rich, row_height, split_row_in,
-    status_dot, text_block_height,
+    ListItem, RowHeights, RowList, RowState, Tone, Wrap, highlighted, rich, row_height,
+    split_row_in, status_dot, text_block_height,
 };
 use toolbox_plan::LocaleEntry;
 
@@ -201,7 +201,7 @@ fn line_row(
         width,
         |ui| {
             let tokens = tokens::current(&ctx);
-            toolbox_gui_kit::widgets::title_line(ui, false, |ui| {
+            toolbox_gui_kit::widgets::title_line(ui, Wrap::OneLine, |ui| {
                 ui.add(
                     Label::new(rich(ui, line.title, Weight::SemiBold, BODY, tokens.text))
                         .truncate(),

@@ -4,7 +4,7 @@ use super::{
     Booted, Facts, Offer, Progress, State, layout, state, system, target, targets, usual_target,
 };
 use crate::features::bootrepair::tests::listings::{BARE_METAL, laptop_from_the_live_iso};
-use crate::features::bootrepair::tests::{esp, facts};
+use crate::features::bootrepair::tests::{esp, facts, open};
 use crate::features::bootrepair::{Firmware, RepairFacts, Target, Tool};
 
 #[test]
@@ -59,7 +59,7 @@ fn the_pick_falls_back_to_the_first_free_system_and_its_target() {
         Some(RootLayout::Plain)
     );
 
-    let other = system(&facts, Some("/dev/nvme1n1p2")).unwrap();
+    let other = system(&facts, Some(&open("/dev/nvme1n1p2"))).unwrap();
 
     assert_eq!(
         target(&facts, None, Some(other)).map(|choice| choice.target),
@@ -67,7 +67,7 @@ fn the_pick_falls_back_to_the_first_free_system_and_its_target() {
     );
     assert_eq!(layout(other, None), Some(RootLayout::Subvolume));
     assert_eq!(
-        system(&facts, Some("/dev/nothing")).unwrap().device(),
+        system(&facts, Some(&open("/dev/sdz2"))).unwrap().device(),
         "/dev/nvme0n1p1"
     );
 }

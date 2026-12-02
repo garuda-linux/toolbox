@@ -15,7 +15,7 @@ use toolbox_catalog::{ConfigFileCatalog, LoadProblem};
 use toolbox_core::features::configs::session::{EditedFile, Phase, Session, Work};
 use toolbox_core::features::configs::viewing::Viewing;
 use toolbox_core::features::configs::{
-    Listing, Refusal, Target, edit_plan, target as target_of, view_target, write_plan,
+    ConfigKey, Listing, Refusal, Target, edit_plan, target as target_of, view_target, write_plan,
 };
 use toolbox_plan::Plan;
 
@@ -161,7 +161,7 @@ impl Configs {
     ///
     /// [`Refusal::Unknown`] for a row that is no file of the user, or one that is
     /// gone.
-    pub fn open_home(&self, key: &str) -> Result<(), Refusal> {
+    pub fn open_home(&self, key: &ConfigKey) -> Result<(), Refusal> {
         let target = self.target(key).ok_or(Refusal::Unknown)?;
         let jobs = self.jobs.as_ref().ok_or(Refusal::Unknown)?;
         jobs.open_home(&target)
@@ -171,7 +171,7 @@ impl Configs {
 
     /// One file is edited at a time. The file whose edit waits for review
     /// opens in the editor again.
-    pub fn editable(&self, key: &str) -> bool {
+    pub fn editable(&self, key: &ConfigKey) -> bool {
         if self.session.phase() != Phase::Review {
             return self.session.phase().is_free();
         }
@@ -190,7 +190,7 @@ impl Configs {
     ///
     /// [`Refusal::Busy`] while another edit is open, [`Refusal::Unknown`] for a row that is
     /// no file, [`Refusal::ReadOnly`] for a file the catalog only shows.
-    pub fn edit(&mut self, key: &str) -> Result<Option<Act>, Refusal> {
+    pub fn edit(&mut self, key: &ConfigKey) -> Result<Option<Act>, Refusal> {
         let file: EditedFile = match self.target(key).ok_or(Refusal::Unknown)? {
             // The row offers no edit. A caller that asks anyway learns why
             // before the user edits a copy the helper would never write.
@@ -209,7 +209,7 @@ impl Configs {
     ///
     /// [`Refusal::Unknown`] for a row with nothing to view, [`Refusal::Busy`] while a read
     /// for the view runs.
-    pub fn view(&mut self, key: &str) -> Result<(), Refusal> {
+    pub fn view(&mut self, key: &ConfigKey) -> Result<(), Refusal> {
         let (Ok(catalog), Some(listing)) = (&self.catalog, &self.listing) else {
             return Err(Refusal::Unknown);
         };
@@ -248,7 +248,7 @@ impl Configs {
         self.session.dismiss();
     }
 
-    fn target(&self, key: &str) -> Option<Target> {
+    fn target(&self, key: &ConfigKey) -> Option<Target> {
         let catalog = self.catalog.as_ref().ok()?;
         target_of(catalog, self.listing.as_ref()?, key)
     }

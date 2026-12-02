@@ -30,6 +30,7 @@ pub use self::bar::footer;
 pub use self::build::BuildNote;
 use self::buttons::{apply_button, apply_pill, review_button};
 use self::clear::ask_to_clear;
+pub use self::held::HoldReason;
 use self::held::unread;
 use self::place::{Fit, place};
 use super::PANE_TITLE;
@@ -54,16 +55,16 @@ pub struct ChangesState {
 impl ChangesState {
     /// Whether the popover closed since the last call.
     pub const fn take_dismissed(&mut self) -> bool {
-        std::mem::replace(&mut self.dismissed, false)
+        core::mem::replace(&mut self.dismissed, false)
     }
 }
 
-/// Why Apply waits: the id of its text, and the sentence it shows. The
+/// Why Apply waits, and the sentence it shows. The
 /// sentence names the packages a build waits for, so it is built with its
 /// arguments.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Hold {
-    pub id: &'static str,
+    pub reason: HoldReason,
     pub text: String,
 }
 
@@ -140,7 +141,7 @@ fn overlays(
     // goes at once, and the next opening starts low again. A key's opening
     // does not rise.
     let id = popover_id();
-    if state.open && std::mem::take(&mut state.keyed) {
+    if state.open && core::mem::take(&mut state.keyed) {
         motion::settle(ctx, id.with("shown"), true);
     }
 
@@ -312,7 +313,7 @@ fn list_footer(ui: &mut Ui, count: usize, held: Option<&Hold>, commands: &Comman
                 commands.send(UiCommand::Apply);
             }
 
-            if held.is_some_and(|hold| hold.id == "changes-wait-reading") {
+            if held.is_some_and(|hold| hold.reason == HoldReason::Reading) {
                 let cancel = i18n::text(&ctx, "changes-cancel-apply");
                 if pill_button(ui, &cancel, ButtonKind::Soft).clicked() {
                     commands.send(PackagesCommand::CancelApply);

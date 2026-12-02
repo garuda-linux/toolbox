@@ -2,7 +2,11 @@ use toolbox_cli::Exit;
 use toolbox_cli::args::{BootKey, BootSet, Confirm, DkmsBuild};
 use toolbox_core::Snapshot;
 use toolbox_core::domains::{CurrentGrub, InstalledPackages};
-use toolbox_plan::{DefaultEntry, DkmsModuleName, GrubMenu, GrubPlatform, GrubState, MenuEntryId};
+use toolbox_core::features::kernels::DkmsState;
+use toolbox_plan::{
+    DefaultEntry, DkmsModuleName, DkmsVersion, GrubMenu, GrubPlatform, GrubState, KernelRelease,
+    MenuEntryId,
+};
 use toolbox_system::Host;
 
 use super::{BootView, build, default_kernel, set};
@@ -89,15 +93,31 @@ fn a_module_row_as_json_keeps_its_module_as_a_string() {
 
     let row = ModuleRow {
         module: DkmsModuleName::new("nvidia").unwrap(),
-        version: "550.1".to_owned(),
-        kernel: "linux-garuda".to_owned(),
-        state: "installed",
+        version: DkmsVersion::new("550.1").unwrap(),
+        kernel: Some(KernelRelease::new("6.18.60-1-lts").unwrap()),
+        state: DkmsState::Installed,
     };
 
     assert_eq!(
         serde_json::to_string(&row).unwrap(),
-        r#"{"id":"nvidia","version":"550.1","kernel":"linux-garuda","state":"installed"}"#
+        r#"{"id":"nvidia","version":"550.1","kernel":"6.18.60-1-lts","state":"installed"}"#
     );
+}
+
+#[test]
+fn a_module_built_for_no_kernel_has_an_empty_kernel_in_json() {
+    use super::ModuleRow;
+
+    let row = serde_json::to_value(ModuleRow {
+        module: DkmsModuleName::new("v4l2loopback").unwrap(),
+        version: DkmsVersion::new("0.15.4").unwrap(),
+        kernel: None,
+        state: DkmsState::Added,
+    })
+    .unwrap();
+
+    assert_eq!(row["kernel"], "");
+    assert_eq!(row["state"], "added");
 }
 
 #[test]
@@ -108,16 +128,16 @@ fn dkms_modules_are_marked_by_their_build() {
 
     let row = |module: &str, state| ModuleRow {
         module: DkmsModuleName::new(module).unwrap(),
-        version: "1.0".to_owned(),
-        kernel: "6.1.0".to_owned(),
+        version: DkmsVersion::new("1.0").unwrap(),
+        kernel: Some(KernelRelease::new("6.1.0").unwrap()),
         state,
     };
 
     let rows = [
-        row("nvidia", "installed"),
-        row("zfs", "built"),
-        row("vbox", "added"),
-        row("v4l2", "broken"),
+        row("nvidia", DkmsState::Installed),
+        row("zfs", DkmsState::Built),
+        row("vbox", DkmsState::Added),
+        row("v4l2", DkmsState::Broken),
     ];
 
     let listing = module_listing(&rows.iter().collect::<Vec<_>>());
@@ -156,9 +176,9 @@ fn a_dkms_row_as_json_names_its_state() {
 
     let row = serde_json::to_value(ModuleRow {
         module: DkmsModuleName::new("nvidia").unwrap(),
-        version: "1.0".to_owned(),
-        kernel: "6.1.0".to_owned(),
-        state: "installed",
+        version: DkmsVersion::new("1.0").unwrap(),
+        kernel: Some(KernelRelease::new("6.1.0").unwrap()),
+        state: DkmsState::Installed,
     })
     .unwrap();
 

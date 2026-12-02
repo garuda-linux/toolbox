@@ -1,4 +1,4 @@
-use std::cell::Cell;
+use core::cell::Cell;
 use std::io::{self, Cursor, Read, Seek, SeekFrom};
 
 use jiff::Timestamp;

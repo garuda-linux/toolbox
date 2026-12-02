@@ -16,7 +16,7 @@ use tokio::signal::unix::{Signal, SignalKind, signal};
 use toolbox_cli::args::{Command, ConfigsCommand};
 use toolbox_plan::procedure::Program;
 
-use crate::reads::read_json;
+use crate::reads::{Reads, reads};
 
 const OWN: &str = "GARUDA_TOOLBOX_PAGER";
 
@@ -137,5 +137,5 @@ pub const fn pages(command: &Command) -> bool {
     }
 
     matches!(command, Command::Configs(ConfigsCommand::Show(_)))
-        || matches!(read_json(command), Some(false))
+        || matches!(reads(command), Some(Reads::Text))
 }

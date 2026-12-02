@@ -1,4 +1,4 @@
-use std::cell::Cell;
+use core::cell::Cell;
 use std::rc::Rc;
 
 use egui::Rect;

@@ -8,7 +8,7 @@ of `icons`, the colour icons of `icons::colour` and the list `icons::ALL`.
 Bundled files live in `crates/gui-kit/assets/icons/`
 (glyphs) and `assets/icons/colour/` (colour icons). Page icons are in
 `app/gui/src/page_ui.rs`. Tests guarding these rules live in
-`icons/tests.rs`, `page_ui/tests.rs`, `tokens/tests/tiles.rs` and
+`icons/tests.rs`, `page_ui/tests.rs` and
 `widgets/tests/icon_tile.rs`.
 
 ## Rules

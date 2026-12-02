@@ -7,9 +7,9 @@
 //! older versions had no flag and wrote `refresh = "off"` instead, which
 //! still reads as off at the usual hour.
 
+use core::str::FromStr;
+use core::time::Duration;
 use std::fmt;
-use std::str::FromStr;
-use std::time::Duration;
 
 use serde::{Deserialize, Deserializer, Serialize, Serializer, de};
 use toolbox_plan::Toggle;

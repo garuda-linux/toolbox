@@ -248,10 +248,10 @@ fn a_set_flag_ends_the_wait_for_the_helper_as_cancelled() {
 
     assert_eq!(
         SystemBootMenu::new(root.path(), Arc::new(SlowHelper))
-            .menu(&Arc::new(std::sync::atomic::AtomicBool::new(true))),
+            .menu(&Arc::new(core::sync::atomic::AtomicBool::new(true))),
         MenuRead::Cancelled
     );
-    assert!(started.elapsed() < std::time::Duration::from_secs(20));
+    assert!(started.elapsed() < core::time::Duration::from_secs(20));
 }
 
 /// With a readable `grub.cfg` beside it, a guess would show GRUB's menu

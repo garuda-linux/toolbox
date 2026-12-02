@@ -65,7 +65,7 @@ fn a_start_option_under_json_is_an_object_else_text() {
 
 fn text_of(words: &[&str]) -> String {
     let error = toolbox_cli::command()
-        .try_get_matches_from(std::iter::once("garuda-toolbox").chain(words.iter().copied()))
+        .try_get_matches_from(core::iter::once("garuda-toolbox").chain(words.iter().copied()))
         .unwrap_err();
 
     clap_text(&error.render().to_string())

@@ -1,5 +1,6 @@
-use std::cell::Cell;
-use std::time::{Duration, Instant};
+use core::cell::Cell;
+use core::time::Duration;
+use std::time::Instant;
 
 use toolbox_cli::output::Style;
 use toolbox_core::features::console::{HelperFailure, StepKind};

@@ -17,7 +17,7 @@ use crate::pages::users::texts;
 pub struct RemoveUser {
     pub user: UserName,
     pub home: String,
-    pub groups: Vec<String>,
+    pub groups: Vec<GroupName>,
     pub delete_home: bool,
 }
 

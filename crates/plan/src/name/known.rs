@@ -5,7 +5,7 @@
 #[cfg(test)]
 mod tests;
 
-use std::marker::PhantomData;
+use core::marker::PhantomData;
 
 use super::Name;
 use super::rules::{MAX_PACKAGE_CHARS, PackageName};

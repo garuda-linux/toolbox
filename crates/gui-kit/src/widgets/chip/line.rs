@@ -7,6 +7,15 @@ use super::super::roving::{Axes, Roving, Setup};
 use super::chip_in;
 use crate::tokens;
 
+/// One chip: what picking it chooses, its label and the count beside the
+/// label.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Chip<'a, T> {
+    pub id: T,
+    pub title: &'a str,
+    pub count: Option<&'a str>,
+}
+
 /// Returns the option clicked this frame. `salt` keeps the group's Tab stop
 /// its own when the page around it changes.
 pub fn chips<T>(ui: &mut Ui, salt: impl AsIdSalt, options: &[(T, &str)], current: T) -> Choice<T>
@@ -38,7 +47,7 @@ where
 pub fn counted_chips<T>(
     ui: &mut Ui,
     salt: impl AsIdSalt,
-    options: &[(T, &str, Option<&str>)],
+    options: &[Chip<'_, T>],
     current: T,
 ) -> Choice<T>
 where
@@ -66,24 +75,24 @@ where
     .inner
 }
 
-fn uncounted<'a, T>(options: &[(T, &'a str)]) -> Vec<(T, &'a str, Option<&'a str>)>
+fn uncounted<'a, T>(options: &[(T, &'a str)]) -> Vec<Chip<'a, T>>
 where
     T: Copy,
 {
     options
         .iter()
-        .map(|(value, label)| (*value, *label, None))
+        .map(|&(id, title)| Chip {
+            id,
+            title,
+            count: None,
+        })
         .collect()
 }
 
 /// Chips that wrap onto as many lines as their width needs. The group takes
 /// one Tab stop, on the first selected chip, and the arrow keys, Home and
 /// End move along the chips in reading order.
-fn chip_row<T>(
-    ui: &mut Ui,
-    options: &[(T, &str, Option<&str>)],
-    selected: impl Fn(T) -> bool,
-) -> Choice<T>
+fn chip_row<T>(ui: &mut Ui, options: &[Chip<'_, T>], selected: impl Fn(T) -> bool) -> Choice<T>
 where
     T: Copy,
 {
@@ -94,7 +103,7 @@ where
     // group's own id is an automatic one inside it.
     let group = ui.next_auto_id();
     let item = |index: usize| group.with(index);
-    let rest = options.iter().position(|(value, _, _)| selected(*value));
+    let rest = options.iter().position(|option| selected(option.id));
     let roving = Roving::read(
         ui,
         group,
@@ -109,13 +118,14 @@ where
     let row = ui.horizontal_wrapped(|ui| {
         ui.spacing_mut().item_spacing = vec2(gap, gap);
         let mut clicked = None;
-        for (index, (value, label, count)) in options.iter().enumerate() {
+        for (index, option) in options.iter().enumerate() {
             let id = item(index);
             let stop = roving.is_stop(index);
-            let chip = chip_in(ui, label, *count, selected(*value), Some((id, stop)));
+            let picked = selected(option.id);
+            let chip = chip_in(ui, option.title, option.count, picked, Some((id, stop)));
             roving.apply(ui, index, id, &chip);
             if chip.clicked() {
-                clicked = Some(*value);
+                clicked = Some(option.id);
             }
         }
 

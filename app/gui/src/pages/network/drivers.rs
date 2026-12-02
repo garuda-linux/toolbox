@@ -12,14 +12,14 @@ use toolbox_core::features::network::{
 use toolbox_gui_kit::fonts::{BODY, SMALL, Weight};
 use toolbox_gui_kit::row_cache::{RowCache, Same};
 use toolbox_gui_kit::widgets::{
-    ButtonKind, ListItem, RowHeights, RowList, Tone, empty_state, empty_state_action, line,
+    ButtonKind, ListItem, RowHeights, RowList, Tone, Wrap, empty_state, empty_state_action, line,
     named_chips, pill_button, push_height, rich, row_height, split_row, status_dot,
     text_block_height_with,
 };
 use toolbox_gui_kit::{UiExt as _, icons, tokens};
 pub(super) use unload::forget;
 
-use crate::command::NetworkCommand;
+use crate::command::{DriverAction, NetworkCommand};
 use crate::i18n;
 use crate::i18n::Arg;
 use crate::pages::PageContext;
@@ -256,7 +256,7 @@ fn row(ui: &mut Ui, context: &PageContext<'_>, driver: &DriverRow) {
         ui,
         CONTROLS_WIDTH,
         |ui| {
-            toolbox_gui_kit::widgets::title_line(ui, false, |ui| {
+            toolbox_gui_kit::widgets::title_line(ui, Wrap::OneLine, |ui| {
                 let name = rich(
                     ui,
                     driver.name.as_str(),
@@ -366,7 +366,7 @@ fn load_button(ui: &mut Ui, context: &PageContext<'_>, driver: &DriverRow) {
     } else {
         context.commands.send(NetworkCommand::LoadDriver {
             module: driver.name.clone(),
-            load: true,
+            action: DriverAction::Load,
         });
     }
 }

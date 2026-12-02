@@ -16,7 +16,7 @@ use std::sync::Arc;
 use tokio::runtime::Handle;
 use toolbox_core::domains::AccountLockFlags;
 use toolbox_core::features::users::run::{PageRun, RunKind};
-use toolbox_plan::UserName;
+use toolbox_plan::{Toggle, UserName};
 use toolbox_services::locks::Locks;
 use toolbox_system::pkexec::HelperError;
 use toolbox_system::{LockProblem, LockSource};
@@ -26,7 +26,7 @@ use crate::refused::Refused;
 
 pub type UsersRefusal = Refused<toolbox_core::features::users::Refusal>;
 
-type Answer = Result<BTreeMap<UserName, bool>, LockProblem>;
+type Answer = Result<BTreeMap<UserName, Toggle>, LockProblem>;
 
 pub struct UsersSetup {
     pub runtime: Handle,

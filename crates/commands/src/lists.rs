@@ -16,7 +16,7 @@ use toolbox_core::features::kernels::view::{BootMenus, Listing};
 use toolbox_core::features::locales::all_rows;
 use toolbox_core::features::services::{ActiveState, FileState, UnitInfo};
 use toolbox_core::features::toggles::shown::sections;
-use toolbox_core::features::toggles::{EntryState, is_offered, state};
+use toolbox_core::features::toggles::{is_offered, state};
 use toolbox_core::features::users::accounts;
 use toolbox_core::{ChangeSet, Snapshot, Toggle};
 use toolbox_plan::{
@@ -48,10 +48,13 @@ pub struct ToggleRow {
     pub section: String,
     pub id: String,
     pub name: String,
-    /// `on`, `off`, or `unknown` when the system part was not read. JSON
-    /// has it as `on`: true, false, or null for unknown.
-    #[serde(rename = "on", serialize_with = "on_or_null")]
-    pub state: &'static str,
+    /// `None` when the system part was not read. JSON has it as `on`:
+    /// true, false, or null for unknown.
+    #[serde(
+        rename = "on",
+        serialize_with = "toolbox_plan::option_as_bool::serialize"
+    )]
+    pub state: Option<Toggle>,
     /// Whether it can be switched now: its requirement holds.
     pub available: bool,
 }
@@ -101,20 +104,27 @@ pub struct GroupRow {
     #[serde(rename = "id")]
     pub name: GroupName,
     pub gid: u32,
-    pub members: Vec<String>,
+    pub members: Vec<UserName>,
     pub system: bool,
 }
 
-pub fn services(units: &[UnitInfo]) -> Vec<ServiceRow> {
+impl ToggleRow {
+    /// `on`, `off`, or `unknown` when the system part was not read.
+    pub fn label(&self) -> &'static str {
+        self.state.map_or("unknown", Into::into)
+    }
+}
+
+pub fn services(units: Vec<UnitInfo>) -> Vec<ServiceRow> {
     let mut rows: Vec<ServiceRow> = units
-        .iter()
+        .into_iter()
         .map(|unit| ServiceRow {
-            name: unit.name.clone(),
+            name: unit.name,
             active: unit.active,
-            state: unit.sub_state.clone(),
+            state: unit.sub_state,
             at_boot: matches!(unit.file_state, FileState::Enabled),
             file_state: unit.file_state,
-            description: unit.description.clone(),
+            description: unit.description,
         })
         .collect();
 
@@ -138,10 +148,10 @@ pub fn toggles(
                 .flat_map(move |section| {
                     section.entries.into_iter().map(move |entry| ToggleRow {
                         page: page_id(*page),
-                        section: section.section.id().to_owned(),
+                        section: section.section.id().to_string(),
                         id: entry.entry.id().to_owned(),
                         name: entry.entry.title().to_owned(),
-                        state: shown(entry.state),
+                        state: entry.state.system,
                         available: entry.state.available,
                     })
                 })
@@ -154,16 +164,16 @@ pub fn apps(apps: &Apps, category: Option<&str>, snapshot: &Snapshot) -> Vec<Tog
     let changes = ChangeSet::default();
 
     apps.all()
-        .filter(|hit| category.is_none_or(|id| hit.category.id() == id))
+        .filter(|hit| category.is_none_or(|id| hit.category.id().as_str() == id))
         .filter(|hit| is_offered(hit.entry, snapshot, &changes))
         .map(|hit| {
             let entry = state(hit.catalog, hit.entry, snapshot, &changes);
             ToggleRow {
                 page: "apps",
-                section: hit.category.id().to_owned(),
+                section: hit.category.id().to_string(),
                 id: hit.entry.id().to_owned(),
                 name: hit.entry.title().to_owned(),
-                state: shown(entry),
+                state: entry.system,
                 available: entry.available,
             }
         })
@@ -177,16 +187,13 @@ pub fn kernels(snapshot: &Snapshot, menus: BootMenus<'_>) -> Option<Vec<KernelRo
 
     Some(
         listed
-            .iter()
+            .into_iter()
             .map(|kernel| KernelRow {
-                name: kernel.name.clone(),
-                version: kernel
-                    .installed
-                    .clone()
-                    .unwrap_or_else(|| kernel.version.clone()),
-                installed: kernel.installed.is_some(),
                 running: booted.as_ref() == Some(&kernel.name),
                 default: default.as_ref() == Some(&kernel.name),
+                installed: kernel.installed.is_some(),
+                version: kernel.installed.unwrap_or(kernel.version),
+                name: kernel.name,
                 headers: kernel.headers_installed,
             })
             .collect(),
@@ -197,7 +204,7 @@ pub fn locales(snapshot: &Snapshot) -> Vec<LocaleRow> {
     all_rows(snapshot, &ChangeSet::default())
         .into_iter()
         .map(|row| LocaleRow {
-            locale: row.entry.locale.clone(),
+            locale: row.entry.locale,
             charset: row.entry.charset.to_string(),
             name: row.name.map(|name| {
                 if name.territory.is_empty() {
@@ -259,11 +266,7 @@ pub fn groups(snapshot: &Snapshot) -> Option<Vec<GroupRow>> {
         .map(|group| GroupRow {
             name: group.name.clone(),
             gid: group.gid,
-            members: group
-                .members
-                .iter()
-                .map(|member| member.as_str().to_owned())
-                .collect(),
+            members: group.members.iter().cloned().collect(),
             system: group.is_system(),
         })
         .collect();
@@ -281,26 +284,6 @@ fn page_id(page: TogglePage) -> &'static str {
         TogglePage::Setup => PageId::Setup,
     }
     .slug()
-}
-
-/// `on` and `off` as a bool, `unknown` as null.
-fn on_or_null<S>(state: &&'static str, serializer: S) -> Result<S::Ok, S::Error>
-where
-    S: serde::Serializer,
-{
-    match *state {
-        "on" => serializer.serialize_bool(true),
-        "off" => serializer.serialize_bool(false),
-        _ => serializer.serialize_none(),
-    }
-}
-
-const fn shown(entry: EntryState) -> &'static str {
-    match entry.system {
-        None => "unknown",
-        Some(Toggle::On) => "on",
-        Some(Toggle::Off) => "off",
-    }
 }
 
 /// A state as its strum string, which the page's code and the JSON share.

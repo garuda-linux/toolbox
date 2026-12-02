@@ -1,13 +1,20 @@
 //! Messages the runner and the builtins show in the Console beside a
 //! step's outcome.
 
+use core::fmt::Display;
+
 use toolbox_plan::StepId;
 use toolbox_plan::protocol::{Event, Failure, Outcome};
 use toolbox_pty::Exit;
 
 use crate::apply::EventSink;
 
-pub fn note(step: StepId, sink: &mut dyn EventSink, message: &str, outcome: Outcome) -> Outcome {
+pub fn note(
+    step: StepId,
+    sink: &mut dyn EventSink,
+    message: impl Display,
+    outcome: Outcome,
+) -> Outcome {
     sink.send(Event::Output {
         step,
         data: format!("{message}\r\n"),
@@ -26,7 +33,7 @@ pub fn output(step: StepId, sink: &mut dyn EventSink, text: &str) {
     }
 }
 
-pub fn failure(step: StepId, sink: &mut dyn EventSink, message: &str) -> Outcome {
+pub fn failure(step: StepId, sink: &mut dyn EventSink, message: impl Display) -> Outcome {
     note(
         step,
         sink,

@@ -111,7 +111,7 @@ impl Repair {
         }
     }
 
-    pub fn from_key(key: &str) -> Option<Self> {
+    pub(crate) fn from_key(key: &str) -> Option<Self> {
         Self::ALL.into_iter().find(|repair| repair.key() == key)
     }
 
@@ -302,7 +302,7 @@ where
                 installed: exists(Path::new(RATE_MIRRORS_PROGRAM)),
             });
 
-            std::iter::once(row).chain(ranking)
+            core::iter::once(row).chain(ranking)
         })
         .collect()
 }

@@ -13,7 +13,7 @@ use toolbox_gui_kit::widgets::{
     ButtonKind, Confirmation, DialogWidth, ModalWrapper, PropertyTexts, SecretText, SecretTexts,
     Tone, banner, forget_text, form_row, property_list, run_now_buttons, secret_field,
 };
-use toolbox_plan::{MAX_PASSWORD_BYTES, Password, RootLayout, VolumeDevice};
+use toolbox_plan::{MAX_PASSWORD_BYTES, Password, RepairRoot, RootLayout};
 
 use super::texts;
 use crate::bootrepair::BootRepair;
@@ -23,7 +23,7 @@ use crate::i18n::Arg;
 use crate::pages::PageContext;
 
 pub struct Dialog {
-    device: String,
+    root: RepairRoot,
     /// Where GRUB goes, `None` for a new boot menu only.
     target: Option<Target>,
     layout: Option<RootLayout>,
@@ -43,7 +43,7 @@ struct Said {
 impl fmt::Debug for Dialog {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Dialog")
-            .field("device", &self.device)
+            .field("root", &self.root)
             .field("target", &self.target)
             .finish_non_exhaustive()
     }
@@ -52,7 +52,7 @@ impl fmt::Debug for Dialog {
 impl Dialog {
     pub fn new(system: &System, target: Option<Target>, layout: Option<RootLayout>) -> Self {
         Self {
-            device: system.device().to_owned(),
+            root: system.root.clone(),
             target,
             layout,
             passphrase: SecretText::with_room(MAX_PASSWORD_BYTES),
@@ -73,7 +73,7 @@ impl Dialog {
     }
 
     pub fn show(&mut self, ctx: &Context, context: &PageContext<'_>, facts: &RepairFacts) -> bool {
-        let Some(system) = facts.inventory.system(&self.device) else {
+        let Some(system) = facts.inventory.system(&self.root) else {
             return true;
         };
 
@@ -154,7 +154,7 @@ impl Dialog {
             property_list(ui, words, |list| {
                 list.row(&writes, &said.writes);
                 list.row(&disk, &said.disk);
-                list.row(&name, &self.device);
+                list.row(&name, system.device());
                 if let Some(layout) = &lies_in {
                     list.row(&lies, layout);
                 }
@@ -170,7 +170,7 @@ impl Dialog {
             let note = i18n::text_with(
                 &ctx,
                 "repair-encrypted",
-                &[("system", Arg::from(&self.device))],
+                &[("system", Arg::from(system.device()))],
             );
 
             ui.add(Label::new(note).wrap());
@@ -207,9 +207,7 @@ impl Dialog {
             i18n::text_with(ctx, id, words).into_owned()
         };
 
-        let rebuilt = VolumeDevice::new(self.device.as_str())
-            .ok()
-            .and_then(|device| rebuild_esp(facts, &device));
+        let rebuilt = rebuild_esp(facts, &self.root);
 
         match (&self.target, rebuilt) {
             (None, Some(esp)) => Said {
@@ -245,12 +243,8 @@ impl Dialog {
     }
 
     fn send(&self, context: &PageContext<'_>, system: &System, passphrase: Option<Password>) {
-        let Ok(device) = VolumeDevice::new(system.device()) else {
-            return;
-        };
-
         context.commands.send(BootRepairCommand::Repair {
-            system: device,
+            system: system.root.clone(),
             layout: page::layout(system, self.layout),
             passphrase,
             target: self.target.clone(),

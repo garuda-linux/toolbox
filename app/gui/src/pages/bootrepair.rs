@@ -19,7 +19,7 @@ use toolbox_gui_kit::widgets::{
     text_block_height,
 };
 use toolbox_gui_kit::{UiExt as _, icons};
-use toolbox_plan::RootLayout;
+use toolbox_plan::{RepairRoot, RootLayout};
 
 use self::dialog::Dialog;
 use super::header::refresh_header_reading;
@@ -36,8 +36,8 @@ const SKELETON_ROWS: usize = 4;
 
 #[derive(Debug, Default)]
 pub struct BootRepairPage {
-    /// The device of the picked system, `None` for the usual one.
-    system: Option<String>,
+    /// The root of the picked system, `None` for the usual one.
+    system: Option<RepairRoot>,
     target: Option<Target>,
     layout: Option<RootLayout>,
     dialog: Option<Dialog>,
@@ -112,7 +112,7 @@ impl PageView for BootRepairPage {
             return;
         };
 
-        let Some(system) = page::system(facts, self.system.as_deref()) else {
+        let Some(system) = page::system(facts, self.system.as_ref()) else {
             empty_state(ui, icon, &text("repair-none"), &text("repair-none-detail"));
             return;
         };

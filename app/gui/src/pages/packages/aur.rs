@@ -19,7 +19,7 @@ use toolbox_gui_kit::widgets::{Tone, banner, line, loading_indicator, rich, text
 use toolbox_gui_kit::{UiExt as _, tokens};
 
 use self::row::AurRow;
-use super::PackagesPage;
+use super::{PackagesPage, Side};
 use crate::command::{PackagesCommand, UiCommand};
 use crate::i18n::Arg;
 use crate::packages::{Packages, Read};
@@ -40,10 +40,10 @@ pub(super) fn rows_of(
     }
 
     let catalog = context.service::<Packages>().aur().known()?;
-    let search = page.search.clone();
-    Some(page.aur_view.get(&[&search], Same::of(catalog), || {
+    let search = &page.search;
+    Some(page.aur_view.get(&[search], Same::of(catalog), || {
         let _build = tracing::trace_span!("filter aur packages").entered();
-        catalog.view(&search)
+        catalog.view(search)
     }))
 }
 
@@ -134,9 +134,9 @@ pub fn body(
     };
 
     let list = i18n::text(&ctx, "packages-filter-aur");
-    let rows = ("packages-aur", list.as_ref(), true);
+    let rows = ("packages-aur", list.as_ref(), Side::Aur);
     if let Some(package) = super::list::shown_rows(page, ui, context, &shown, rows) {
-        page.open(&package, true, context);
+        page.open(&package, Side::Aur, context);
     }
 }
 

@@ -1,7 +1,9 @@
 //! Why a collection failed. The report carries the English sentence of
 //! each code, the window words the code in the user's language.
 
-use std::fmt::{self, Display};
+use core::fmt::{self, Display};
+
+use toolbox_plan::protocol::DecodeError;
 
 use super::report::Refusal;
 
@@ -66,6 +68,18 @@ pub enum AnswerFault {
     },
     /// The words the JSON decoder gave.
     Json(String),
+}
+
+impl From<&DecodeError> for AnswerFault {
+    fn from(error: &DecodeError) -> Self {
+        match error {
+            DecodeError::TooLong { length, limit } => Self::TooLong {
+                length: *length,
+                limit: *limit,
+            },
+            DecodeError::Json(error) => Self::Json(error.to_string()),
+        }
+    }
 }
 
 impl Failure {

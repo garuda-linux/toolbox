@@ -2,10 +2,10 @@ mod files;
 mod stale;
 mod stored;
 
+use core::sync::atomic::{AtomicI64, Ordering};
 use std::io::Cursor;
 use std::path::Path;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicI64, Ordering};
 
 use parking_lot::Mutex;
 

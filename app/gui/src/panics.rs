@@ -4,10 +4,11 @@
 #[cfg(test)]
 mod tests;
 
+use core::panic::Location;
 use std::backtrace::Backtrace;
 use std::fs;
 use std::io::Write as _;
-use std::panic::{Location, PanicHookInfo};
+use std::panic::PanicHookInfo;
 use std::path::{Path, PathBuf};
 
 const MAX_CRASH_BYTES: u64 = 1024 * 1024;

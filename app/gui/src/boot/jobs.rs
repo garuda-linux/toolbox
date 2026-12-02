@@ -2,9 +2,9 @@
 //! ask for a password, and the file chooser, which waits for the user.
 //! Each runs on a blocking thread and wakes the frame with its result.
 
+use core::sync::atomic::{AtomicBool, Ordering};
 use std::fmt;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
 
 use tokio::runtime::Handle;
 use toolbox_system::pkexec::HelperError;
@@ -129,6 +129,6 @@ impl Jobs {
 
     /// `None` while no dialog answered.
     pub fn picked(&self) -> Option<Answer> {
-        self.picked.landed().pop()
+        self.picked.last_landed()
     }
 }

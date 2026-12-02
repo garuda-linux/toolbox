@@ -23,7 +23,7 @@ impl Maintenance {
         exists: fn(&Path) -> bool,
         launcher: Option<Arc<dyn Launcher>>,
     ) {
-        self.mirrorlist = std::mem::take(&mut self.mirrorlist).finished();
+        self.mirrorlist = core::mem::take(&mut self.mirrorlist).finished();
         let (next, left) = self.opening.finished(succeeded);
         self.opening = left;
         let Some(next) = next else {

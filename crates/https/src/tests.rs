@@ -1,15 +1,13 @@
 mod conditional;
 mod served;
 
+use core::time::Duration;
 use std::io::Read as _;
-use std::time::Duration;
 
 use ureq::Body;
 use ureq::http::Response;
 
-use crate::{
-    Answer, Attempt, Clock as _, Https, RequestError, Rules, SystemClock, due, next_attempt,
-};
+use crate::{Answer, Clock as _, Https, RequestError, Rules, SystemClock};
 
 const CAP: u64 = 16;
 
@@ -92,6 +90,23 @@ fn a_text_over_the_cap_is_unreadable() {
 }
 
 #[test]
+fn bytes_up_to_the_cap_are_read() {
+    let at = usize::try_from(CAP).unwrap();
+
+    assert_eq!(answer(at).bytes(), Ok(vec![b'a'; at]));
+}
+
+#[test]
+fn bytes_over_the_cap_are_unreadable() {
+    let over = usize::try_from(CAP + 1).unwrap();
+
+    assert!(matches!(
+        answer(over).bytes(),
+        Err(RequestError::Unreadable(_))
+    ));
+}
+
+#[test]
 fn a_reader_stops_at_the_cap() {
     let over = usize::try_from(CAP + 1).unwrap();
     let mut body = Vec::new();
@@ -151,23 +166,5 @@ fn port_443_said_aloud_is_the_same_server() {
     assert!(
         !matches!(refused, Err(RequestError::OtherHost(_))),
         "{refused:?}"
-    );
-}
-
-#[test]
-fn a_stored_attempt_allows_the_next_one_after_the_period() {
-    let every = Duration::from_secs(100);
-
-    assert_eq!(due(None, 1_000, every), Attempt::Due);
-    assert_eq!(due(Some(1_000), 1_099, every), Attempt::NotDue);
-    assert_eq!(due(Some(1_000), 1_100, every), Attempt::Due);
-    assert_eq!(next_attempt(1_000, every), 1_100);
-}
-
-#[test]
-fn an_attempt_stored_in_the_future_counts_as_now() {
-    assert_eq!(
-        due(Some(2_000), 1_000, Duration::from_secs(100)),
-        Attempt::ClockAhead
     );
 }

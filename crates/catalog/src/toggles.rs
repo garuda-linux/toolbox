@@ -25,7 +25,7 @@ use toolbox_plan::{ConfigReload, EntryId, GroupName, PackageName, UnitName, User
 use user_config::{RawUserFile, RawUserIni, RawUserJson};
 
 use crate::source::{RawCatalog, RawSection};
-use crate::{CatalogError, EntryProblem, source};
+use crate::{CatalogError, EntryProblem, Problem, SectionId, source};
 
 pub const COMPONENTS: &str = "components.toml";
 pub const SETTINGS: &str = "settings.toml";
@@ -43,7 +43,7 @@ pub struct ToggleCatalog {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ToggleSection {
-    id: String,
+    id: SectionId,
     title: String,
     icon: String,
     entries: Vec<ToggleEntry>,
@@ -196,7 +196,7 @@ impl ToggleCatalog {
 
 impl ToggleSection {
     /// The stable id, lowercase words joined by dashes.
-    pub fn id(&self) -> &str {
+    pub const fn id(&self) -> &SectionId {
         &self.id
     }
 
@@ -220,6 +220,8 @@ impl RawSection<RawEntry> {
     fn validate(self, seen: &mut BTreeSet<String>) -> Result<ToggleSection, EntryProblem> {
         source::claim_section(&self.id, &self.title, &self.icon, self.entry.len(), seen)
             .map_err(|problem| EntryProblem::new(self.id.clone(), problem))?;
+        let id = SectionId::new(self.id.clone())
+            .map_err(|_invalid| EntryProblem::new(self.id, Problem::BadId))?;
 
         let entries = self
             .entry
@@ -228,7 +230,7 @@ impl RawSection<RawEntry> {
             .collect::<Result<Vec<_>, _>>()?;
 
         Ok(ToggleSection {
-            id: self.id,
+            id,
             title: self.title,
             icon: self.icon,
             entries,

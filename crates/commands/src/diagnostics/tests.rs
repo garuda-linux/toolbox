@@ -1,6 +1,6 @@
+use core::sync::atomic::AtomicBool;
 use std::collections::VecDeque;
 use std::sync::Arc;
-use std::sync::atomic::AtomicBool;
 
 use toolbox_cli::Exit;
 use toolbox_cli::confirm::Prompt;
@@ -10,7 +10,7 @@ use toolbox_services::diagnostics::page::Page;
 use toolbox_services::diagnostics::service::DiagnosticsNote;
 use toolbox_system::DiagnosticSource;
 
-use super::collect;
+use super::{Share, collect};
 use crate::out::{Out, Settings};
 
 struct Fixed(Outcome);
@@ -33,13 +33,12 @@ impl Prompt for Answers {
     }
 }
 
-fn run(outcome: Outcome, upload: bool, answers: &[&'static str]) -> (Exit, String) {
+fn run(outcome: Outcome, share: Share, answers: &[&'static str]) -> (Exit, String) {
     let runtime = tokio::runtime::Runtime::new().unwrap();
     let mut out = Vec::new();
     let exit = collect(
         Selection::One(Collector::Inxi),
-        upload,
-        false,
+        share,
         runtime.handle(),
         Arc::new(Fixed(outcome)),
         Arc::new(DryRunTransport),
@@ -52,7 +51,7 @@ fn run(outcome: Outcome, upload: bool, answers: &[&'static str]) -> (Exit, Strin
 
 #[test]
 fn the_report_is_printed_as_the_page_shows_it() {
-    let (exit, out) = run(Outcome::Report("CPU: fast".to_owned()), false, &[]);
+    let (exit, out) = run(Outcome::Report("CPU: fast".to_owned()), Share::Skip, &[]);
 
     assert_eq!(exit, Exit::Success);
     assert!(out.contains("CPU: fast"), "{out}");
@@ -60,14 +59,18 @@ fn the_report_is_printed_as_the_page_shows_it() {
 
 #[test]
 fn a_missing_program_is_unavailable() {
-    let (exit, _) = run(Outcome::Unavailable, false, &[]);
+    let (exit, _) = run(Outcome::Unavailable, Share::Skip, &[]);
 
     assert_eq!(exit, Exit::Unavailable);
 }
 
 #[test]
 fn an_upload_asks_first_and_prints_both_links() {
-    let (exit, out) = run(Outcome::Report("CPU: fast".to_owned()), true, &["y"]);
+    let (exit, out) = run(
+        Outcome::Report("CPU: fast".to_owned()),
+        Share::Asking,
+        &["y"],
+    );
 
     assert_eq!(exit, Exit::Success);
     assert!(
@@ -80,7 +83,11 @@ fn an_upload_asks_first_and_prints_both_links() {
 
 #[test]
 fn a_declined_upload_keeps_the_report_local() {
-    let (exit, out) = run(Outcome::Report("CPU: fast".to_owned()), true, &["n"]);
+    let (exit, out) = run(
+        Outcome::Report("CPU: fast".to_owned()),
+        Share::Asking,
+        &["n"],
+    );
 
     assert_eq!(exit, Exit::Declined);
     assert!(!out.contains("Uploaded"), "{out}");
@@ -108,7 +115,7 @@ fn an_upload_that_never_ends_is_a_failure_without_links() {
 #[test]
 fn the_upload_names_the_count_of_replaced_values_before_it_asks() {
     let report = "CPU: fast\nmirror 8.8.4.4 and 8.8.4.4 again\n".to_owned();
-    let (exit, out) = run(Outcome::Report(report), true, &["n"]);
+    let (exit, out) = run(Outcome::Report(report), Share::Asking, &["n"]);
 
     assert_eq!(exit, Exit::Declined);
     assert!(out.contains("replaced before it goes: 2"), "{out}");
@@ -116,7 +123,23 @@ fn the_upload_names_the_count_of_replaced_values_before_it_asks() {
 
 #[test]
 fn a_blank_line_sets_the_upload_question_apart() {
-    let (_, out) = run(Outcome::Report("CPU: fast".to_owned()), true, &["n"]);
+    let (_, out) = run(
+        Outcome::Report("CPU: fast".to_owned()),
+        Share::Asking,
+        &["n"],
+    );
 
     assert!(out.ends_with("replaced before it goes: 0\n\n"), "{out:?}");
+}
+
+#[test]
+fn a_confirmed_upload_asks_nothing() {
+    let (exit, out) = run(
+        Outcome::Report("CPU: fast".to_owned()),
+        Share::Confirmed,
+        &[],
+    );
+
+    assert_eq!(exit, Exit::Success);
+    assert!(out.contains("\n\nUploaded\n\n  link    "), "{out}");
 }

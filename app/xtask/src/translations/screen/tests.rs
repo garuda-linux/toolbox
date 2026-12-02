@@ -1,4 +1,5 @@
-use super::{hidden, matches_english};
+use super::super::messages;
+use super::{HiddenChar, hidden, matches_english, screened};
 
 const ENGLISH: &str = "greeting = Hello { $name }\nbye = Bye\n";
 
@@ -23,13 +24,25 @@ fn plain_text_line_breaks_and_tabs_pass() {
 
 #[test]
 fn a_file_with_english_ids_and_placeables_matches() {
-    assert_eq!(
-        matches_english("pages", ENGLISH, "greeting = Hallo { $name }\n"),
-        Ok(())
-    );
+    let english = messages(ENGLISH).unwrap();
+
+    matches_english("pages", &english, "greeting = Hallo { $name }\n").unwrap();
 }
 
 #[test]
 fn a_foreign_id_does_not() {
-    matches_english("pages", ENGLISH, "other = Hallo\n").unwrap_err();
+    let english = messages(ENGLISH).unwrap();
+    let error = matches_english("pages", &english, "other = Hallo\n").unwrap_err();
+
+    assert_eq!(error.to_string(), "pages.ftl: other is no English message");
+}
+
+#[test]
+fn a_hidden_character_names_its_code_point() {
+    assert_eq!(screened("Neu starten"), Ok("Neu starten"));
+    assert_eq!(screened("Neu\u{202E}starten"), Err(HiddenChar('\u{202E}')));
+    assert_eq!(
+        HiddenChar('\u{202E}').to_string(),
+        "holds the hidden character U+202E"
+    );
 }

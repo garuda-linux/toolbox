@@ -7,7 +7,9 @@
 #[cfg(test)]
 mod tests;
 
-use std::collections::BTreeSet;
+use core::mem::discriminant;
+use std::collections::{BTreeSet, HashSet};
+use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
 use toolbox_core::{
@@ -43,21 +45,37 @@ pub struct Removal {
 }
 
 /// Why a text is no edit the queue takes.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, thiserror::Error)]
 pub enum Invalid {
-    Shape,
+    #[error("the text is no queue edit")]
+    Shape(#[source] Arc<serde_json::Error>),
+    #[error("the queue edit has another version")]
     Version,
+    #[error("the queue edit has too many changes")]
     TooMany,
+    #[error("the queue edit names an unknown kind of change")]
     Domain,
+    #[error("the queue edit names a change with a control character or too long")]
     Key,
+    #[error("the queue edit has a change this app does not take")]
     Change,
 }
+
+/// A decoder error has no equality of its own, so two count as equal
+/// when they are of one kind.
+impl PartialEq for Invalid {
+    fn eq(&self, other: &Self) -> bool {
+        discriminant(self) == discriminant(other)
+    }
+}
+
+impl Eq for Invalid {}
 
 impl QueueEdit {
     /// What turns `before` into `after`.
     pub fn between(before: &ChangeSet, after: &ChangeSet) -> Self {
-        let kept: BTreeSet<Removal> = after.views().into_iter().map(Removal::of).collect();
-        let old = before.to_saved().changes;
+        let kept: BTreeSet<Removal> = after.views().into_iter().map(Removal::from).collect();
+        let old: HashSet<SavedChange> = before.to_saved().changes.into_iter().collect();
 
         Self {
             version: QUEUE_EDIT_VERSION,
@@ -65,7 +83,7 @@ impl QueueEdit {
             remove: before
                 .views()
                 .into_iter()
-                .map(Removal::of)
+                .map(Removal::from)
                 .filter(|removal| !kept.contains(removal))
                 .collect(),
             add: after
@@ -95,7 +113,8 @@ impl QueueEdit {
     /// [`Invalid`] for text from another process that is no edit of a
     /// queue `domains` restores.
     pub fn parse(text: &str, domains: &Domains) -> Result<Self, Invalid> {
-        let edit: Self = serde_json::from_str(text).map_err(|_shape| Invalid::Shape)?;
+        let edit: Self =
+            serde_json::from_str(text).map_err(|error| Invalid::Shape(Arc::new(error)))?;
 
         if edit.version != QUEUE_EDIT_VERSION || edit.saved_version != SAVED_VERSION {
             return Err(Invalid::Version);
@@ -105,11 +124,10 @@ impl QueueEdit {
             return Err(Invalid::TooMany);
         }
 
-        let ids = domains.ids();
         if !edit
             .remove
             .iter()
-            .all(|removal| ids.contains(&removal.domain.as_str()))
+            .all(|removal| domains.knows(&removal.domain))
         {
             return Err(Invalid::Domain);
         }
@@ -160,24 +178,11 @@ impl QueueEdit {
     }
 }
 
-impl Removal {
-    pub fn of(view: toolbox_core::ChangeView) -> Self {
+impl From<toolbox_core::ChangeView> for Removal {
+    fn from(view: toolbox_core::ChangeView) -> Self {
         Self {
             domain: view.domain.to_owned(),
             key: view.key,
-        }
-    }
-}
-
-impl Invalid {
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::Shape => "the text is no queue edit",
-            Self::Version => "the queue edit has another version",
-            Self::TooMany => "the queue edit has too many changes",
-            Self::Domain => "the queue edit names an unknown kind of change",
-            Self::Key => "the queue edit names a change with a control character or too long",
-            Self::Change => "the queue edit has a change this app does not take",
         }
     }
 }

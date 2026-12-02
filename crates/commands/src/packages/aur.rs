@@ -8,6 +8,7 @@ pub use install::{filled, old_path_note, plan_install, warn_old_path};
 #[cfg(test)]
 mod tests;
 
+use std::borrow::Cow;
 use std::collections::BTreeSet;
 
 use serde::Serialize;
@@ -27,7 +28,7 @@ use super::{facts_text, listed};
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct AurRow {
     #[serde(rename = "id")]
-    pub name: String,
+    pub name: PackageName,
     pub description: OutsideText,
     pub version: OutsideText,
     pub votes: u32,
@@ -41,7 +42,7 @@ pub struct AurRow {
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct AurInfo {
     #[serde(rename = "id")]
-    pub name: String,
+    pub name: PackageName,
     pub version: OutsideText,
     pub description: OutsideText,
     pub url: Option<OutsideText>,
@@ -67,7 +68,7 @@ pub struct AurInfo {
 impl AurRow {
     fn of(package: &AurPackage, installed: &BTreeSet<PackageName>) -> Self {
         Self {
-            name: package.name.as_str().to_owned(),
+            name: package.name.clone(),
             description: package.description.clone(),
             version: package.version.clone(),
             votes: package.votes,
@@ -83,7 +84,7 @@ impl AurInfo {
         Self {
             aur_page: package_page(&package.name),
             installed: installed.contains(&package.name),
-            name: package.name.as_str().to_owned(),
+            name: package.name.clone(),
             version: package.version,
             description: package.description,
             url: package.url,
@@ -233,17 +234,19 @@ pub fn aur_listing(rows: &[AurRow]) -> Listing<'_> {
                 };
 
                 let cells = [
-                    row.name.as_str(),
-                    row.version.as_str(),
-                    votes.as_str(),
-                    flagged,
-                    row.description.as_str(),
+                    Cow::from(row.name.as_str()),
+                    Cow::from(row.version.as_str()),
+                    Cow::from(votes),
+                    Cow::from(flagged),
+                    Cow::from(row.description.as_str()),
                 ];
 
-                Row::new(mark, cells.map(str::to_owned).to_vec())
+                Row::new(mark, cells)
             })
             .collect(),
-        hint: (!rows.is_empty()).then(|| "garuda-toolbox packages show --aur <package>".to_owned()),
+        hint: (!rows.is_empty()).then_some(Cow::Borrowed(
+            "garuda-toolbox packages show --aur <package>",
+        )),
     }
 }
 
@@ -285,7 +288,7 @@ pub fn aur_info_text(paint: Paint, info: &AurInfo) -> String {
         ("keywords", listed(&info.keywords)),
     ];
 
-    facts_text(paint, &info.name, &facts)
+    facts_text(paint, info.name.as_str(), &facts)
 }
 
 /// Why there is no copy yet, with the time of the next allowed download.

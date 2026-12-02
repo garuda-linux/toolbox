@@ -4,6 +4,8 @@
 #[cfg(test)]
 mod tests;
 
+use std::borrow::Cow;
+
 use serde::Serialize;
 use tokio::runtime::Runtime;
 use toolbox_cli::Exit;
@@ -31,8 +33,8 @@ struct TweakRow {
 }
 
 impl filter::Named for TweakRow {
-    fn names(&self) -> Vec<&str> {
-        vec![&self.id]
+    fn names(&self) -> impl Iterator<Item = &str> {
+        [self.id.as_str()].into_iter()
     }
 }
 
@@ -131,8 +133,8 @@ fn list(read: &ReadList, snapshot: &Snapshot, out: &mut Out<'_>) -> Exit {
         head: &[],
         rows: rows
             .iter()
-            .map(|row| Row::cells(row.mark, &[&row.id, &row.value]))
+            .map(|row| Row::new(row.mark, [&row.id, &row.value]))
             .collect(),
-        hint: Some("garuda-toolbox tweaks dns cloudflare".to_owned()),
+        hint: Some(Cow::Borrowed("garuda-toolbox tweaks dns cloudflare")),
     })
 }

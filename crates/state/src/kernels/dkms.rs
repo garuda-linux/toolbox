@@ -13,7 +13,10 @@ mod tests;
 
 use toolbox_plan::{DkmsBuild, DkmsModuleName, DkmsVersion, KernelRelease};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// dkms's own word, in the CLI's table and JSON too.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, strum::IntoStaticStr)]
+#[serde(rename_all = "lowercase")]
+#[strum(serialize_all = "lowercase")]
 pub enum DkmsState {
     /// Its source is registered, nothing is built.
     Added,

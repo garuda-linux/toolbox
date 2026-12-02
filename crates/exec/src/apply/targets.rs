@@ -45,7 +45,7 @@ pub(super) fn repeated(
             note(
                 step,
                 sink,
-                &format!("kept, as protected: {}", new.join(" ")),
+                format!("kept, as protected: {}", new.join(" ")),
                 Outcome::Skipped,
             );
         }
@@ -56,7 +56,7 @@ pub(super) fn repeated(
 
         // pacman succeeded yet left them, another round would not end.
         if removed == last {
-            return failure(step, sink, &format!("{run} left its targets installed"));
+            return failure(step, sink, format!("{run} left its targets installed"));
         }
 
         outcome = runner.run(
@@ -96,7 +96,7 @@ pub(super) fn unless_protected(
     failure(
         step,
         sink,
-        &format!(
+        format!(
             "nothing was removed, as this would also remove the protected {}",
             protected.join(" ")
         ),
@@ -158,7 +158,7 @@ pub(super) fn orphans(
         return failure(
             step,
             sink,
-            &format!(
+            format!(
                 "nothing was removed, as the protected {} may not go",
                 protected.join(" ")
             ),
@@ -200,7 +200,7 @@ fn stranger(
     Some(failure(
         step,
         sink,
-        &format!("{query} named {stranger}, which it was not asked about"),
+        format!("{query} named {stranger}, which it was not asked about"),
     ))
 }
 
@@ -213,7 +213,7 @@ fn targets(
 ) -> Result<Vec<PackageName>, Outcome> {
     let lines = runner
         .query(query, kind)
-        .map_err(|error| failure(step, sink, &format!("{query} failed: {error}")))?;
+        .map_err(|error| failure(step, sink, format!("{query} failed: {error}")))?;
 
     lines
         .iter()
@@ -223,7 +223,7 @@ fn targets(
             failure(
                 step,
                 sink,
-                &format!("{query} printed something unexpected: {error}"),
+                format!("{query} printed something unexpected: {error}"),
             )
         })
 }

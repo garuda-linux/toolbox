@@ -1,8 +1,8 @@
 //! The text of a number field while it is typed. Only digits go in, so a
 //! refused letter never moves the caret.
 
-use std::any::TypeId;
-use std::ops::Range;
+use core::any::TypeId;
+use core::ops::Range;
 
 use egui::TextBuffer;
 use egui::epaint::text::CharIndex;

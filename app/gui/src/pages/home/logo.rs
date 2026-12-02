@@ -136,7 +136,7 @@ fn is_colour(token: &[u8]) -> bool {
 }
 
 fn parse(token: &[u8]) -> Color32 {
-    std::str::from_utf8(token)
+    core::str::from_utf8(token)
         .ok()
         .and_then(|text| Color32::from_hex(text).ok())
         .unwrap_or_default()

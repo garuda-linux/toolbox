@@ -8,6 +8,7 @@ use std::collections::BTreeSet;
 use std::path::{Component, Path, PathBuf};
 
 use serde::Deserialize;
+use toolbox_plan::EntryId;
 
 use crate::{CatalogError, EntryProblem, Problem, source};
 
@@ -23,7 +24,7 @@ pub struct SkelCatalog {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SkelEntry {
-    id: String,
+    id: EntryId,
     name: String,
     files: Vec<PathBuf>,
 }
@@ -90,8 +91,10 @@ impl SkelCatalog {
                 .collect::<Result<Vec<_>, _>>()
                 .map_err(invalid)?;
 
+            let id = EntryId::new(entry.id.clone()).map_err(|_bad| invalid(Problem::BadId))?;
+
             entries.push(SkelEntry {
-                id: entry.id,
+                id,
                 name: entry.name,
                 files,
             });
@@ -105,13 +108,13 @@ impl SkelCatalog {
     }
 
     pub fn entry(&self, id: &str) -> Option<&SkelEntry> {
-        self.entries.iter().find(|entry| entry.id == id)
+        self.entries.iter().find(|entry| entry.id.as_str() == id)
     }
 }
 
 impl SkelEntry {
     /// The stable id, lowercase words joined by dashes.
-    pub fn id(&self) -> &str {
+    pub const fn id(&self) -> &EntryId {
         &self.id
     }
 

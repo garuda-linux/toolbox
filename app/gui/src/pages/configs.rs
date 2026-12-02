@@ -18,6 +18,7 @@ use toolbox_core::features::configs::viewing;
 use toolbox_gui_kit::UiExt as _;
 use toolbox_gui_kit::theme::PILL_HEIGHT;
 use toolbox_gui_kit::widgets::{ButtonKind, Tone, banner, mono_small, page_toolbar, pill_button};
+use toolbox_plan::EntryId;
 
 use super::header::{refresh_header_reading, search};
 use super::rows::refused_page_banner;
@@ -32,7 +33,7 @@ const MIN_TEXT_HEIGHT: f32 = 120.0;
 #[derive(Debug, Default)]
 pub struct ConfigsPage {
     search: String,
-    expanded: BTreeSet<String>,
+    expanded: BTreeSet<EntryId>,
     rows: list::Rows,
     /// The review dialog was closed, the changes still wait.
     review_closed: bool,
@@ -104,19 +105,18 @@ impl ConfigsPage {
         };
 
         let phase = session.phase();
-        let tone = match phase {
-            Phase::Failed => Tone::Error,
-            Phase::Saved => Tone::Success,
+        let (tone, finished) = match phase {
+            Phase::Failed => (Tone::Error, true),
+            Phase::Saved => (Tone::Success, true),
+            Phase::Unchanged => (Tone::Neutral, true),
             Phase::Idle
             | Phase::Reading
             | Phase::Starting(_)
             | Phase::Running(_)
             | Phase::Comparing
-            | Phase::Review
-            | Phase::Unchanged => Tone::Neutral,
+            | Phase::Review => (Tone::Neutral, false),
         };
 
-        let finished = matches!(phase, Phase::Saved | Phase::Unchanged | Phase::Failed);
         let dismiss = i18n::text(&ctx, "configs-dismiss");
         let action = finished.then_some(dismiss.as_ref());
         if banner(ui, tone, &text, action.as_slice()).value == Some(0) {
@@ -124,7 +124,7 @@ impl ConfigsPage {
         }
 
         if let (Phase::Failed, Some(detail)) = (phase, session.problem().and_then(texts::detail)) {
-            ui.label(mono_small(ui, detail, ui.tokens().text));
+            ui.label(mono_small(ui, &detail, ui.tokens().text));
         }
 
         let word = |id: &str| i18n::text(&ctx, id);

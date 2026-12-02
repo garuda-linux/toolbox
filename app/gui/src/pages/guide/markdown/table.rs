@@ -56,7 +56,7 @@ pub(super) fn show(ui: &mut Ui, table: &Table, reader: &mut Reader<'_>) {
                 ui.spacing_mut().item_spacing.y = 0.0;
                 let start = ui.cursor().min;
                 let mut top = start.y;
-                let rows = std::iter::once(&table.head).chain(&table.rows);
+                let rows = core::iter::once(&table.head).chain(&table.rows);
                 for (at, row) in rows.enumerate() {
                     let weight = if at == 0 {
                         Weight::SemiBold
@@ -89,14 +89,14 @@ pub(super) fn show(ui: &mut Ui, table: &Table, reader: &mut Reader<'_>) {
 
     reader.in_table = false;
     let frame = framed.response.rect;
-    let edges: Vec<f32> = std::iter::once(frame.top())
+    let edges: Vec<f32> = core::iter::once(frame.top())
         .chain(
             bottoms
                 .iter()
                 .take(bottoms.len().saturating_sub(1))
                 .map(|bottom| bottom + half_gap),
         )
-        .chain(std::iter::once(frame.bottom()))
+        .chain(core::iter::once(frame.bottom()))
         .collect();
 
     let shapes = backdrop_shapes(ui, frame, &edges);

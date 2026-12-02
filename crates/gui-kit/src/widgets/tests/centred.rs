@@ -5,9 +5,9 @@ use egui_kittest::kittest::Queryable as _;
 
 use super::super::select::LIST_MAX_WIDTH;
 use super::super::{
-    ButtonKind, NumberField, Select, Tone, banner, card, card_row, chips, highlighted, menu_action,
-    menu_button, menu_item, pill_button, segmented, split_row, status_dot, switch, tag, text_field,
-    title_line, trailing,
+    ButtonKind, NumberField, Select, Tone, Wrap, banner, card, card_row, chips, highlighted,
+    menu_action, menu_button, menu_item, pill_button, segmented, split_row, status_dot, switch,
+    tag, text_field, title_line, trailing,
 };
 use crate::fonts::FontFile;
 use crate::icons;
@@ -250,7 +250,7 @@ fn a_caption_beside_a_switch_in_a_row_is_centred_on_it() {
             split_row(
                 ui,
                 200.0,
-                |ui| title_line(ui, false, |ui| ui.label("Bluetooth service")),
+                |ui| title_line(ui, Wrap::OneLine, |ui| ui.label("Bluetooth service")),
                 at_boot,
             );
         });
@@ -278,7 +278,7 @@ fn a_caption_beside_a_switch_at_a_line_end_is_centred_on_it() {
 
 fn tagged(ui: &mut Ui) {
     // Wrapping, as the Components rows lay their title and tags out.
-    title_line(ui, true, |ui| {
+    title_line(ui, Wrap::Wrapped, |ui| {
         ui.label("Power profiles service");
         status_dot(ui, "Active", Tone::Success);
         tag(ui, "Linked", Tone::Neutral);
@@ -322,7 +322,7 @@ fn a_title_beside_a_button_shares_its_middle() {
             split_row(
                 ui,
                 120.0,
-                |ui| title_line(ui, false, |ui| ui.label("Only when I ask")),
+                |ui| title_line(ui, Wrap::OneLine, |ui| ui.label("Only when I ask")),
                 button,
             );
         });
@@ -356,7 +356,7 @@ fn highlighted_title(ui: &mut Ui) {
         120.0,
         |ui| {
             // Wrapping, as the toggle and tweak rows lay their titles out.
-            title_line(ui, true, |ui| {
+            title_line(ui, Wrap::Wrapped, |ui| {
                 let font = crate::fonts::font(ui.style(), crate::fonts::Weight::SemiBold, 1.0);
                 let job = highlighted(ui, "Ad blocking", "block", font, egui::Color32::WHITE);
                 ui.label(job);

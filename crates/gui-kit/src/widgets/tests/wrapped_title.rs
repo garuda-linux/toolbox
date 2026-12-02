@@ -1,7 +1,7 @@
 use egui::{Label, Rect, Ui};
 
 use super::super::layout::title_line_height;
-use super::super::{ButtonKind, card, card_row, pill_button, rich, split_row, title_line};
+use super::super::{ButtonKind, Wrap, card, card_row, pill_button, rich, split_row, title_line};
 use crate::fonts::{BODY, SMALL, Weight};
 use crate::testing::harness;
 use crate::tokens;
@@ -23,7 +23,7 @@ struct Placed {
 fn words(ui: &mut Ui) -> (Rect, Rect) {
     let tokens = tokens::current(ui.ctx());
     let title = rich(ui, NAME, Weight::SemiBold, BODY, tokens.text);
-    let title = title_line(ui, true, |ui| ui.label(title).rect);
+    let title = title_line(ui, Wrap::Wrapped, |ui| ui.label(title).rect);
     let kind = rich(ui, "Ethernet", Weight::Regular, SMALL, tokens.secondary);
     (title, ui.add(Label::new(kind).wrap()).rect)
 }

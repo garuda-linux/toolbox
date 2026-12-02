@@ -60,7 +60,7 @@ impl Packages {
 
     /// The plan of an AUR upgrade whose orders were read, once.
     pub fn take_upgrade(&mut self) -> Option<AurUpgrade> {
-        match std::mem::take(&mut self.upgrade) {
+        match core::mem::take(&mut self.upgrade) {
             UpgradeRead::Planned(plan) => Some(plan),
             UpgradeRead::Reading => {
                 self.upgrade = UpgradeRead::Reading;

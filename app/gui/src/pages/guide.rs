@@ -215,7 +215,7 @@ impl PageView for GuidePage {
 fn pane<R>(
     ui: &mut Ui,
     rect: Rect,
-    salt: impl std::hash::Hash + std::fmt::Debug,
+    salt: impl core::hash::Hash + core::fmt::Debug,
     body: impl FnOnce(&mut Ui) -> R,
 ) -> R {
     let mut inner = ui.new_child(UiBuilder::new().max_rect(rect));

@@ -4,7 +4,7 @@
 #[cfg(test)]
 mod tests;
 
-use std::ops::Range;
+use core::ops::Range;
 
 use crate::markdown::{self, Block};
 use crate::search::{self, Hit, Index};

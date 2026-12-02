@@ -29,7 +29,7 @@ const fn refused(results: &[Outcome]) -> bool {
 
 /// Asks for `run` as `uid`, which must be refused and install nothing. The
 /// printed text comes back for the reason check.
-fn refused_for(uid: u32, run: &str) -> Result<String, Box<dyn std::error::Error>> {
+fn refused_for(uid: u32, run: &str) -> Result<String, Box<dyn core::error::Error>> {
     let (results, text) = install(uid, run, InstallReason::Explicit)?;
 
     assert!(refused(&results), "{text}");

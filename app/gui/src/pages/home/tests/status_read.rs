@@ -1,3 +1,4 @@
+use core::convert::Infallible;
 use std::sync::Arc;
 
 use toolbox_gui_kit::Loadable;
@@ -5,6 +6,7 @@ use toolbox_services::home::StatusRead;
 use toolbox_system::Status;
 
 use crate::pages::home::HomeFacts;
+use crate::reader::ReadError;
 
 fn quiet_status() -> Status {
     Status {
@@ -16,7 +18,7 @@ fn quiet_status() -> Status {
     }
 }
 
-fn facts(status: Option<&Loadable<Status>>) -> HomeFacts<'_> {
+fn facts(status: Option<&Loadable<Status, ReadError<Infallible>>>) -> HomeFacts<'_> {
     HomeFacts {
         status,
         status_revision: 0,
@@ -33,7 +35,7 @@ fn facts(status: Option<&Loadable<Status>>) -> HomeFacts<'_> {
 #[test]
 fn a_failed_status_read_stays_failed_beside_an_older_status() {
     let failed = Loadable::Failed {
-        error: "no answer".to_owned(),
+        error: ReadError::Stopped,
         previous: Some(Arc::new(quiet_status())),
     };
 
@@ -54,7 +56,7 @@ fn a_failed_status_read_stays_failed_beside_an_older_status() {
 
 #[test]
 fn a_status_read_that_is_loading_without_an_older_status_is_unread() {
-    let loading = Loadable::<Status>::Loading { previous: None };
+    let loading = Loadable::<Status, ReadError<Infallible>>::Loading { previous: None };
 
     assert!(matches!(
         facts(Some(&loading)).status_read(),

@@ -25,5 +25,5 @@ pub(super) trait NetworkManager {
 /// The state in the variant a property read answers. Anything but an
 /// unsigned number counts as unknown.
 pub(super) fn connectivity_from_value(value: &OwnedVariant) -> Connectivity {
-    u32::try_from(value).map_or(Connectivity::Unknown, Connectivity::from_code)
+    u32::try_from(value).map_or(Connectivity::Unknown, Connectivity::from)
 }

@@ -3,12 +3,12 @@
 //! own rules need nothing more, the [`crate::PtyRunner`] keeps its tests for
 //! a cancel while paru runs.
 
+use core::sync::atomic::{AtomicBool, Ordering};
+use core::time::Duration;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, RecvTimeoutError};
-use std::time::Duration;
 
 use toolbox_plan::protocol::Answer;
 

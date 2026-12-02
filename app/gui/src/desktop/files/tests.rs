@@ -187,3 +187,17 @@ fn the_users_kdeglobals_wins_over_the_kdedefaults_layer() {
 
     assert_eq!(desktop.icon_theme.as_deref(), Some("breeze-dark"));
 }
+
+/// A file past the cap of a configuration file is not read at all, as no
+/// real one comes near it.
+#[test]
+fn a_kdeglobals_past_the_cap_counts_as_missing() {
+    let home = TempDir::new().unwrap();
+    let padding = "#".repeat(toolbox_plan::MAX_CONFIG_BYTES);
+    let padded = format!("{MOKKA_KDEGLOBALS}\n{padding}\n");
+    write(&home.path().join(".config/kdeglobals"), &padded);
+
+    let desktop = files_in(home.path()).read(Family::Kde).desktop;
+
+    assert!(desktop.is_none(), "{desktop:?}");
+}

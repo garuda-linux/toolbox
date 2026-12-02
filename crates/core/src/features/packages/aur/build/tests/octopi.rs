@@ -3,7 +3,7 @@ use super::*;
 #[test]
 fn the_octopi_git_plan_installs_dependencies_then_builds_in_paru_order() {
     let order = octopi();
-    let planned = plan_of(&["octopi-git"], std::slice::from_ref(&order));
+    let planned = plan_of(&["octopi-git"], core::slice::from_ref(&order));
 
     assert_eq!(
         planned.actions,
@@ -22,7 +22,7 @@ fn the_octopi_git_plan_installs_dependencies_then_builds_in_paru_order() {
 #[test]
 fn the_review_is_the_first_action_with_every_base_in_build_order() {
     let order = octopi();
-    let planned = plan_of(&["octopi-git"], std::slice::from_ref(&order));
+    let planned = plan_of(&["octopi-git"], core::slice::from_ref(&order));
 
     assert_eq!(
         planned.actions.first(),
@@ -37,7 +37,7 @@ fn the_review_is_the_first_action_with_every_base_in_build_order() {
 #[test]
 fn the_make_only_repository_names_are_removed_last() {
     let order = octopi();
-    let planned = plan_of(&["octopi-git"], std::slice::from_ref(&order));
+    let planned = plan_of(&["octopi-git"], core::slice::from_ref(&order));
 
     assert_eq!(
         planned.actions.last(),
@@ -56,7 +56,7 @@ fn a_protected_make_only_name_is_left_out_and_the_others_stay() {
         }
     }
 
-    let planned = plan_of(&["octopi-git"], std::slice::from_ref(&order));
+    let planned = plan_of(&["octopi-git"], core::slice::from_ref(&order));
 
     let expected: Vec<PackageName> = make_names(&octopi())
         .into_iter()
@@ -80,7 +80,7 @@ fn an_aur_make_dependency_is_installed_as_a_dependency_and_listed_for_removal() 
         }
     }
 
-    let planned = plan_of(&["octopi-git"], std::slice::from_ref(&order));
+    let planned = plan_of(&["octopi-git"], core::slice::from_ref(&order));
 
     assert!(planned.actions.contains(&install_built(
         &["alpm_octopi_utils-git"],
@@ -103,7 +103,7 @@ fn packages_of_one_pkgbase_with_two_reasons_are_installed_together_then_marked()
     let mut order = octopi();
     order.builds[0].base = package("octopi-git");
 
-    let planned = plan_of(&["octopi-git"], std::slice::from_ref(&order));
+    let planned = plan_of(&["octopi-git"], core::slice::from_ref(&order));
 
     assert_eq!(
         planned.actions,
@@ -127,7 +127,7 @@ fn an_installed_target_keeps_its_install_reason() {
     let order = octopi();
     let planned = plan(
         &queued(&["octopi-git"]),
-        std::slice::from_ref(&order),
+        core::slice::from_ref(&order),
         &run(),
         &installed(&["octopi-git"]),
     )

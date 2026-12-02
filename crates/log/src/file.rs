@@ -4,12 +4,13 @@
 //! rotation runs under that same lock, so no second writer can interleave
 //! a rename with a line.
 
+use core::sync::atomic::{AtomicBool, Ordering};
+use core::time::Duration;
 use std::collections::VecDeque;
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Write as _};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 use jiff::Timestamp;
 use parking_lot::Mutex;
@@ -42,11 +43,17 @@ pub struct FileLogger {
 struct State {
     /// `None` until `open_file`: lines are buffered meanwhile.
     path: Option<PathBuf>,
-    sink: Option<Sink>,
-    failed: Option<Instant>,
+    // Apart from `path`, so a line can reopen the file while it reads the
+    // path without copying it.
+    output: Output,
     buffered: VecDeque<String>,
     /// No file will ever open, so nothing is buffered either.
     stderr_only: bool,
+}
+
+struct Output {
+    sink: Option<Sink>,
+    failed: Option<Instant>,
     streak: Streak,
 }
 
@@ -64,7 +71,7 @@ struct Streak {
 
 impl Streak {
     const fn failed(&mut self) -> bool {
-        !std::mem::replace(&mut self.failing, true)
+        !core::mem::replace(&mut self.failing, true)
     }
 
     const fn recovered(&mut self) {
@@ -95,11 +102,11 @@ impl FileLogger {
         let mut state = self.state.lock();
 
         state.path = Some(path.to_owned());
-        state.reopen(path);
-        let buffered = std::mem::take(&mut state.buffered);
+        state.output.reopen(path);
+        let buffered = core::mem::take(&mut state.buffered);
 
         for line in buffered {
-            state.write(&line);
+            state.output.write(&line);
         }
     }
 
@@ -120,10 +127,15 @@ impl FileLogger {
         !self.quiet.load(Ordering::Relaxed)
     }
 
+    #[expect(
+        clippy::significant_drop_tightening,
+        reason = "`state` borrows the guard to the end, so the lock cannot go sooner"
+    )]
     fn write_line(&self, line: &str) {
-        let mut state = self.state.lock();
+        let mut guard = self.state.lock();
+        let state = &mut *guard;
 
-        let Some(path) = state.path.clone() else {
+        let Some(path) = state.path.as_deref() else {
             if state.stderr_only {
                 return;
             }
@@ -136,30 +148,32 @@ impl FileLogger {
             return;
         };
 
-        match state.sink.as_ref().map(|sink| sink.size >= MAX_SIZE) {
+        let output = &mut state.output;
+
+        match output.sink.as_ref().map(|sink| sink.size >= MAX_SIZE) {
             Some(true) => {
-                state.sink = None;
+                output.sink = None;
 
                 // A failed rotation leaves the full file in place, so it
                 // waits like a failed open instead of trying on every line.
-                if rotate(&path) {
-                    state.reopen(&path);
+                if rotate(path) {
+                    output.reopen(path);
                 } else {
-                    state.failed = Some(Instant::now());
+                    output.failed = Some(Instant::now());
                 }
             }
             Some(false) => {}
             None => {
-                if state
+                if output
                     .failed
                     .is_none_or(|failed| failed.elapsed() >= self.retry_after)
                 {
-                    state.reopen(&path);
+                    output.reopen(path);
                 }
             }
         }
 
-        state.write(line);
+        output.write(line);
     }
 }
 
@@ -167,14 +181,18 @@ impl State {
     const fn empty() -> Self {
         Self {
             path: None,
-            sink: None,
-            failed: None,
+            output: Output {
+                sink: None,
+                failed: None,
+                streak: Streak { failing: false },
+            },
             buffered: VecDeque::new(),
             stderr_only: false,
-            streak: Streak { failing: false },
         }
     }
+}
 
+impl Output {
     fn reopen(&mut self, path: &Path) {
         match open_sink(path) {
             Ok(sink) => {

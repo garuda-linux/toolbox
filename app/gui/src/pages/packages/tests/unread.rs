@@ -10,6 +10,7 @@ use toolbox_system::{PendingUpdate, ProbeError, Status};
 use super::super::PackagesPage;
 use super::{fixture, listed};
 use crate::command::{Command, PackagesCommand};
+use crate::reader::ReadError;
 
 fn updates_page() -> PackagesPage {
     PackagesPage {
@@ -51,7 +52,7 @@ fn before_the_status_is_read_the_updates_chip_has_no_count_and_a_loading_line() 
 fn a_failed_check_shows_a_banner_that_reads_again_and_no_count() {
     let mut fixture = fixture(None);
     fixture.status = Some(Loadable::Failed {
-        error: "checkupdates stopped".to_owned(),
+        error: ReadError::Stopped,
         previous: None,
     });
 

@@ -1,16 +1,16 @@
+use core::time::Duration;
 use std::io;
 use std::sync::Arc;
-use std::time::Duration;
 
 use zbus::fdo;
 
 use super::client::bounded;
-use super::{CALL_TIMEOUT, CallError, classify};
+use super::{CALL_TIMEOUT, CallError};
 
 const LONGER: Duration = Duration::from_secs(15);
 
 fn silent_bus() -> impl Future<Output = Result<(), zbus::Error>> {
-    std::future::pending()
+    core::future::pending()
 }
 
 #[tokio::test(start_paused = true)]
@@ -40,7 +40,7 @@ fn a_missing_service_is_unavailable() {
         "org.freedesktop.Notifications".to_owned(),
     )));
 
-    assert_eq!(classify(&error), CallError::Unavailable);
+    assert_eq!(CallError::from(error), CallError::Unavailable);
 }
 
 #[test]
@@ -48,8 +48,8 @@ fn a_missing_bus_is_unavailable() {
     let no_address = zbus::Error::Address("no session bus".to_owned());
     let no_socket = zbus::Error::InputOutput(Arc::new(io::Error::from(io::ErrorKind::NotFound)));
 
-    assert_eq!(classify(&no_address), CallError::Unavailable);
-    assert_eq!(classify(&no_socket), CallError::Unavailable);
+    assert_eq!(CallError::from(no_address), CallError::Unavailable);
+    assert_eq!(CallError::from(no_socket), CallError::Unavailable);
 }
 
 #[test]
@@ -58,7 +58,7 @@ fn a_refused_authorization_is_denied() {
         "Interactive authentication required.".to_owned(),
     )));
 
-    assert_eq!(classify(&error), CallError::Denied);
+    assert_eq!(CallError::from(error), CallError::Denied);
 }
 
 #[test]
@@ -66,7 +66,7 @@ fn other_errors_keep_their_name_and_text() {
     let error = zbus::Error::FDO(Box::new(fdo::Error::Failed("busy".to_owned())));
 
     assert_eq!(
-        classify(&error),
+        CallError::from(error),
         CallError::Failed {
             name: "org.freedesktop.DBus.Error.Failed".to_owned(),
             description: Some("busy".to_owned()),
@@ -79,12 +79,15 @@ fn errors_without_a_name_keep_their_text() {
     let error = zbus::Error::Failure("handshake".to_owned());
 
     assert_eq!(
-        classify(&error),
+        CallError::from(error.clone()),
         CallError::Bus {
             error: error.clone()
         }
     );
-    assert_eq!(classify(&error).reason(), Some(error.to_string()));
+    assert_eq!(
+        CallError::from(error.clone()).reason(),
+        Some(error.to_string())
+    );
 }
 
 /// The log and the window's fallback read these words.

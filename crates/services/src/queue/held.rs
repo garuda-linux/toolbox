@@ -5,8 +5,8 @@
 #[cfg(test)]
 mod tests;
 
+use core::time::Duration;
 use std::path::{Path, PathBuf};
-use std::time::Duration;
 
 use crossbeam_channel::Receiver;
 use tokio::runtime::Handle;

@@ -7,7 +7,7 @@
 mod tests;
 
 use toolbox_core::features::network::{
-    HOTSPOT_PACKAGE, PCIUTILS_PACKAGE, Refusal, queue_blacklist, toggle_install,
+    HOTSPOT_PACKAGE, PCIUTILS_PACKAGE, RadioSwitch, Refusal, queue_blacklist, toggle_install,
 };
 use toolbox_core::features::packages::queue::toggle;
 use toolbox_core::{ChangeSet, Snapshot};
@@ -81,7 +81,13 @@ impl PageService for Network {
                 ])
             }
             NetworkCommand::SetRadio { target, blocked } => {
-                self.set_radio(*target, *blocked);
+                let switch = if *blocked {
+                    RadioSwitch::Block
+                } else {
+                    RadioSwitch::Unblock
+                };
+
+                self.set_radio(*target, switch);
                 Handled::taken()
             }
             NetworkCommand::LookupAddress => {
@@ -93,7 +99,10 @@ impl PageService for Network {
                 Handled::taken()
             }
             NetworkCommand::StartService(_)
-            | NetworkCommand::LoadDriver { module: _, load: _ }
+            | NetworkCommand::LoadDriver {
+                module: _,
+                action: _,
+            }
             | NetworkCommand::Ping {
                 host: _,
                 count: _,

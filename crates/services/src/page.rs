@@ -89,10 +89,6 @@ impl PageId {
         self.into()
     }
 
-    pub fn from_slug(slug: &str) -> Option<Self> {
-        slug.parse().ok()
-    }
-
     /// The user guide's page on this page, under `docs/src`, and the
     /// heading it starts at. F1 opens it.
     pub const fn guide_topic(self) -> (&'static str, Option<&'static str>) {

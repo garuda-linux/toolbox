@@ -16,7 +16,7 @@ const OWN_FILE: &str = "/etc/modprobe.d/garuda-toolbox-blacklist.conf";
 const OTHER_FILE: &str = "/etc/modprobe.d/toolbox-test-other.conf";
 const PACKAGE_FILE: &str = "/usr/lib/modprobe.d/toolbox-test-package.conf";
 
-fn blacklist(module: &str, blacklisted: bool) -> Result<RootAction, Box<dyn std::error::Error>> {
+fn blacklist(module: &str, blacklisted: bool) -> Result<RootAction, Box<dyn core::error::Error>> {
     Ok(RootAction::SetModuleBlacklisted {
         module: KernelModule::new(module)?,
         blacklisted: toolbox_plan::Toggle::from_on(blacklisted),

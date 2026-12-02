@@ -41,7 +41,7 @@ pub enum Control {
     TakeBack,
 }
 
-impl std::iter::Sum for Tally {
+impl core::iter::Sum for Tally {
     fn sum<I>(iter: I) -> Self
     where
         I: Iterator<Item = Self>,

@@ -1,7 +1,7 @@
+use core::sync::atomic::AtomicBool;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::Arc;
-use std::sync::atomic::AtomicBool;
 
 use toolbox_plan::LoaderEntryId;
 use toolbox_plan::protocol::{ProgramAnswer, ReadKind, encode};

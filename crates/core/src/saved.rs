@@ -6,9 +6,10 @@
 #[cfg(test)]
 mod tests;
 
+use core::fmt;
 use std::collections::HashMap;
+use std::io;
 use std::sync::Arc;
-use std::{fmt, io};
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -48,7 +49,7 @@ impl SavedChanges {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SavedChange {
     pub domain: String,
@@ -88,7 +89,7 @@ pub enum RestoreProblem {
 impl PartialEq for RestoreProblem {
     fn eq(&self, other: &Self) -> bool {
         self.to_string() == other.to_string()
-            && std::mem::discriminant(self) == std::mem::discriminant(other)
+            && core::mem::discriminant(self) == core::mem::discriminant(other)
     }
 }
 
@@ -168,6 +169,10 @@ impl Domains {
         let mut ids: Vec<&'static str> = self.entries.keys().copied().collect();
         ids.sort_unstable();
         ids
+    }
+
+    pub fn knows(&self, id: &str) -> bool {
+        self.entries.contains_key(id)
     }
 
     /// Whether a registered domain gives `code`.

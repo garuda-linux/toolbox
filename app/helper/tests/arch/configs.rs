@@ -1,4 +1,4 @@
-use std::error::Error;
+use core::error::Error;
 use std::fs;
 use std::os::unix::fs::{MetadataExt as _, PermissionsExt as _, chown, symlink};
 use std::path::Path;

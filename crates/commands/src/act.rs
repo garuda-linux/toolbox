@@ -5,6 +5,7 @@
 #[cfg(test)]
 mod tests;
 
+use std::borrow::Cow;
 use std::path::Path;
 
 use serde::Serialize;
@@ -37,8 +38,8 @@ struct TaskRow {
 }
 
 impl super::filter::Named for TaskRow {
-    fn names(&self) -> Vec<&str> {
-        vec![&self.id]
+    fn names(&self) -> impl Iterator<Item = &str> {
+        [self.id.as_str()].into_iter()
     }
 }
 
@@ -199,7 +200,14 @@ fn task_listing<'a>(rows: &[&'a TaskRow]) -> Listing<'a> {
                 (true, false) => (Mark::On, ""),
             };
 
-            Row::new(mark, vec![row.id.clone(), note.to_owned(), about(&row.id)])
+            Row::new(
+                mark,
+                [
+                    Cow::from(row.id.as_str()),
+                    Cow::from(note),
+                    Cow::from(about(&row.id)),
+                ],
+            )
         })
         .collect();
 
@@ -208,7 +216,7 @@ fn task_listing<'a>(rows: &[&'a TaskRow]) -> Listing<'a> {
         summary: Some(summary),
         head: &[],
         rows,
-        hint: Some("garuda-toolbox maintenance run <task>".to_owned()),
+        hint: Some(Cow::Borrowed("garuda-toolbox maintenance run <task>")),
     }
 }
 

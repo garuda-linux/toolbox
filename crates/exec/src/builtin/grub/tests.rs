@@ -6,7 +6,7 @@ use toolbox_plan::{
     DefaultEntry, GrubPicture, GrubSetting, GrubSettings, GrubTimeout, KernelParameters,
 };
 
-use super::edit_grub_defaults;
+use super::{GrubError, edit_grub_defaults};
 use crate::builtin::FileChange;
 use crate::test_support::mode;
 
@@ -115,7 +115,7 @@ fn a_missing_file_is_never_created() {
 
     let error = edit_grub_defaults(root.path(), &settings()).unwrap_err();
 
-    assert_eq!(error.kind(), std::io::ErrorKind::NotFound);
+    assert!(matches!(error, GrubError::Missing), "{error}");
     assert!(!file(root.path()).exists());
 }
 

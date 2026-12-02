@@ -2,10 +2,10 @@
 //! and the Console of a review. A child of the runner, so it reads its
 //! answers, home and stop flag directly.
 
+use core::sync::atomic::{AtomicBool, Ordering};
 use std::path::Path;
 use std::process::Command;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::SystemTime;
 use std::{io, thread};
 
@@ -53,7 +53,7 @@ impl PtyRunner {
             &cancel,
         ) {
             Ok(pty) => self.spawn_pty(step, &"makepkg", &pty, sink),
-            Err(error) => failure(step, sink, &error.to_string()),
+            Err(error) => failure(step, sink, error),
         }
     }
 }

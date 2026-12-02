@@ -5,7 +5,7 @@
 #[cfg(test)]
 mod tests;
 
-use std::time::Duration;
+use core::time::Duration;
 
 use parking_lot::{Condvar, Mutex};
 use toolbox_plan::protocol::Event;

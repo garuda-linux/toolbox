@@ -7,7 +7,7 @@ pub fn specs(catalog: &ConfigFileCatalog) -> Vec<ConfigEntrySpec> {
         .iter()
         .flat_map(ConfigSection::entries)
         .map(|entry| ConfigEntrySpec {
-            id: entry.id().to_owned(),
+            id: entry.id().clone(),
             location: entry.location().clone(),
             directory: entry.is_directory(),
         })

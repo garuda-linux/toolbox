@@ -11,6 +11,7 @@ use std::path::{Path, PathBuf};
 use toolbox_gui_kit::desktop::family::Family;
 use toolbox_gui_kit::desktop::gtk::settings::{self, Settings};
 use toolbox_gui_kit::desktop::{DesktopTheme, gtk, kde};
+use toolbox_plan::MAX_CONFIG_BYTES;
 
 const LOOK_FILES: [&str; 4] = ["kdeglobals", "gtk.css", "gtk-dark.css", "settings.ini"];
 /// GTK reads the newest folder first.
@@ -75,10 +76,10 @@ impl DesktopFiles {
             .iter()
             .rev()
             .filter(|dir| **dir != defaults)
-            .chain(std::iter::once(&defaults));
+            .chain(core::iter::once(&defaults));
 
         let layers: Vec<String> = lower
-            .chain(std::iter::once(&self.config))
+            .chain(core::iter::once(&self.config))
             .filter_map(|dir| read_text(&dir.join("kdeglobals")))
             .collect();
 
@@ -193,6 +194,9 @@ fn merged(first: Settings, second: Settings) -> Settings {
     }
 }
 
+/// No look file comes near the cap of a configuration file.
 fn read_text(path: &Path) -> Option<String> {
-    fs::read_to_string(path).ok()
+    let file = fs::File::open(path).ok()?;
+    let bytes = toolbox_fs::read_capped::<Vec<u8>>(file, MAX_CONFIG_BYTES).ok()??;
+    String::from_utf8(bytes).ok()
 }

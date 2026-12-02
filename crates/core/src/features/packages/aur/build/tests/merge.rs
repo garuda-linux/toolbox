@@ -5,7 +5,7 @@ use super::*;
 #[test]
 fn a_queued_repository_name_is_installed_by_name_and_builds_nothing() {
     let order = repo_as("qt-sudo", Role::Target);
-    let planned = plan_of(&["qt-sudo"], std::slice::from_ref(&order));
+    let planned = plan_of(&["qt-sudo"], core::slice::from_ref(&order));
 
     let wanted = [
         root(RootAction::InstallPackages {

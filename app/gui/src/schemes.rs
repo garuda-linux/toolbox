@@ -7,15 +7,14 @@ mod tests;
 use toolbox_catalog::{ColourScheme, ColourSchemeCatalog, SchemeMode};
 use toolbox_config::Colours;
 use toolbox_gui_kit::Palette;
-use toolbox_gui_kit::palette::{TileHues, colour};
+use toolbox_gui_kit::palette::colour;
 use toolbox_gui_kit::terminal_colors::Ansi;
 use toolbox_plan::{Rgb, SchemeId};
 
-/// `scheme` as a palette, accent, tile hues and terminal colours
-/// included, so nothing of the desktop's shows through.
+/// `scheme` as a palette, accent and terminal colours included, so
+/// nothing of the desktop's shows through.
 pub fn palette_of(scheme: &ColourScheme) -> Palette {
     let roles = scheme.colours();
-    let tiles = scheme.tiles();
     let of = |rgb: Rgb| colour(rgb.bytes());
 
     Palette {
@@ -38,11 +37,6 @@ pub fn palette_of(scheme: &ColourScheme) -> Palette {
         tooltip: None,
         tooltip_text: None,
         contrast: None,
-        tiles: Some(TileHues {
-            blue: of(tiles.blue),
-            green: of(tiles.green),
-            orange: of(tiles.orange),
-        }),
         ansi: scheme.ansi().map(|own| Ansi::new(own.map(of))),
     }
 }

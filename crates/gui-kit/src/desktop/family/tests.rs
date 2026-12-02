@@ -1,9 +1,14 @@
 use super::Family;
 
+fn family(value: &str) -> Family {
+    let Ok(family) = value.parse();
+    family
+}
+
 #[test]
 fn kde_and_lxqt_read_kdeglobals() {
-    assert_eq!(Family::from_current_desktop("KDE"), Family::Kde);
-    assert_eq!(Family::from_current_desktop("LXQt"), Family::Kde);
+    assert_eq!(family("KDE"), Family::Kde);
+    assert_eq!(family("LXQt"), Family::Kde);
 }
 
 #[test]
@@ -15,27 +20,19 @@ fn gtk_desktops_read_gtk_files() {
         "XFCE",
         "Budgie:GNOME",
     ] {
-        assert_eq!(
-            Family::from_current_desktop(desktop),
-            Family::Gtk,
-            "{desktop}"
-        );
+        assert_eq!(family(desktop), Family::Gtk, "{desktop}");
     }
 }
 
 #[test]
 fn names_match_without_case() {
-    assert_eq!(Family::from_current_desktop("kde"), Family::Kde);
-    assert_eq!(Family::from_current_desktop("gnome"), Family::Gtk);
+    assert_eq!(family("kde"), Family::Kde);
+    assert_eq!(family("gnome"), Family::Gtk);
 }
 
 #[test]
 fn other_desktops_use_only_the_portal() {
     for desktop in ["Hyprland", "sway", "", "niri"] {
-        assert_eq!(
-            Family::from_current_desktop(desktop),
-            Family::Other,
-            "{desktop}"
-        );
+        assert_eq!(family(desktop), Family::Other, "{desktop}");
     }
 }

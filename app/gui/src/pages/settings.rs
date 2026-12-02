@@ -7,7 +7,7 @@ use std::borrow::Cow;
 
 use egui::{Context, Ui};
 use toolbox_catalog::SchemeMode;
-use toolbox_config::{LogLevel, RefreshInterval};
+use toolbox_config::{Language, LogLevel, RefreshInterval};
 use toolbox_gui_kit::UiExt as _;
 use toolbox_gui_kit::widgets::{Select, card, section_intro, segmented, segmented_width};
 use toolbox_plan::Toggle;
@@ -140,20 +140,22 @@ fn section(ui: &mut Ui, id: &str) {
 
 fn language(ui: &mut Ui, view: &SettingsView<'_>, send: Send<'_>) {
     let ctx = ui.ctx().clone();
-    let offered = i18n::available();
-    let codes: Vec<Option<String>> = std::iter::once(None)
-        .chain(offered.iter().map(|language| Some(language.to_string())))
+    let offered = i18n::offered();
+    let system = i18n::text(&ctx, "settings-language-system");
+    let names: Vec<Cow<'static, str>> = core::iter::once(system)
+        .chain(
+            offered
+                .iter()
+                .map(|(_, language)| Cow::Owned(i18n::name_of(language))),
+        )
         .collect();
 
-    let system = i18n::text(&ctx, "settings-language-system");
-    let names: Vec<Cow<'static, str>> = std::iter::once(system)
-        .chain(offered.iter().map(i18n::name_of).map(Cow::Owned))
+    let codes: Vec<Option<Language>> = core::iter::once(None)
+        .chain(offered.into_iter().map(|(code, _)| Some(code)))
         .collect();
 
     let shown: Vec<&str> = names.iter().map(AsRef::as_ref).collect();
-    let current = codes
-        .iter()
-        .position(|code| code.as_deref() == view.language);
+    let current = codes.iter().position(|code| code.as_ref() == view.language);
 
     let words = texts(&ctx, "settings-language");
     row(ui, true, &words.borrowed(), NARROW_CONTROL, |ui| {

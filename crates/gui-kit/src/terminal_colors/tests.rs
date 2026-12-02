@@ -79,7 +79,7 @@ fn true_colours_pass_through() {
 #[test]
 fn a_palette_with_terminal_colours_of_its_own_keeps_them() {
     let own: [Color32; 16] =
-        std::array::from_fn(|index| Color32::from_rgb(u8::try_from(index).unwrap(), 0x40, 0x80));
+        core::array::from_fn(|index| Color32::from_rgb(u8::try_from(index).unwrap(), 0x40, 0x80));
 
     let palette = Palette {
         ansi: Some(Ansi::new(own)),

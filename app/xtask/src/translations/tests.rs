@@ -3,7 +3,9 @@ use std::fs;
 use serde_json::json;
 
 use super::task::{SOURCE_CODE, codes_in, json_path};
-use super::{Files, folder_for, import_locale, locale_json, read_files, source_json, tx_code};
+use super::{
+    Files, folder_for, import_locale, locale_json, parse_english, read_files, source_json, tx_code,
+};
 use crate::{LOCALES_DIR, root};
 
 fn files(pairs: &[(&str, &str)]) -> Files {
@@ -21,9 +23,9 @@ fn real(locale: &str) -> Files {
 fn exporting_and_importing_the_real_files_changes_nothing() {
     let english = real("en-US");
     let german = real("de-DE");
-    let exported = locale_json(&english, &german).unwrap();
+    let exported = locale_json(&parse_english(&english), &german).unwrap();
 
-    let (changed, problems) = import_locale(&english, &german, &exported);
+    let (changed, problems) = import_locale(&parse_english(&english), &german, &exported);
 
     assert_eq!(problems, Vec::<String>::new());
     assert_eq!(
@@ -35,7 +37,7 @@ fn exporting_and_importing_the_real_files_changes_nothing() {
 
 #[test]
 fn every_real_message_can_go_to_transifex() {
-    let (_, untranslatable) = source_json(&real("en-US")).unwrap();
+    let (_, untranslatable) = source_json(&parse_english(&real("en-US"))).unwrap();
 
     assert_eq!(untranslatable, Vec::<String>::new());
 }
@@ -47,7 +49,7 @@ fn the_source_json_carries_the_note_and_the_icu_text() {
         "# Steps with nothing to do.\npartly = { $count ->\n        [one] 1 step\n       *[other] { $count } steps\n    }\n",
     )]);
 
-    let (json, _) = source_json(&english).unwrap();
+    let (json, _) = source_json(&parse_english(&english)).unwrap();
 
     assert_eq!(
         json,
@@ -65,7 +67,7 @@ fn a_choice_goes_out_as_one_entry_per_variant() {
         "ask = { $subject ->\n    [report] Upload the report?\n   *[output] Upload the output?\n}\n",
     )]);
 
-    let (json, _) = source_json(&english).unwrap();
+    let (json, _) = source_json(&parse_english(&english)).unwrap();
 
     assert_eq!(
         json["share"]["ask"]["report"]["string"],
@@ -81,7 +83,7 @@ fn a_choice_goes_out_as_one_entry_per_variant() {
 fn an_untranslatable_message_is_named_and_left_out() {
     let english = files(&[("f", "ok = Fine\nbad = { NUMBER($n) }\n")]);
 
-    let (json, untranslatable) = source_json(&english).unwrap();
+    let (json, untranslatable) = source_json(&parse_english(&english)).unwrap();
 
     assert!(json["f"].get("bad").is_none());
     assert_eq!(untranslatable, ["f.ftl: bad calls a function"]);
@@ -93,7 +95,7 @@ fn a_new_translation_replaces_only_its_message_and_its_mark() {
     let german = files(&[("c", "a = Apfel\n# untranslated\nb = Banana\n")]);
     let incoming = json!({"c": {"a": {"string": "Apfel"}, "b": {"string": "Banane"}}});
 
-    let (changed, problems) = import_locale(&english, &german, &incoming);
+    let (changed, problems) = import_locale(&parse_english(&english), &german, &incoming);
 
     assert_eq!(problems, Vec::<String>::new());
     assert_eq!(changed["c"], "a = Apfel\nb = Banane\n");
@@ -105,7 +107,7 @@ fn the_english_text_coming_back_never_replaces_a_translation() {
     let german = files(&[("c", "a = Apfel\n")]);
     let incoming = json!({"c": {"a": {"string": "Apple"}}});
 
-    let (changed, _) = import_locale(&english, &german, &incoming);
+    let (changed, _) = import_locale(&parse_english(&english), &german, &incoming);
 
     assert!(changed.is_empty());
 }
@@ -116,7 +118,7 @@ fn a_missing_message_is_added_after_the_one_before_it() {
     let german = files(&[("c", "a = Apfel\nc = Kirsche\n")]);
     let incoming = json!({"c": {"b": {"string": "Banane"}}});
 
-    let (changed, _) = import_locale(&english, &german, &incoming);
+    let (changed, _) = import_locale(&parse_english(&english), &german, &incoming);
 
     assert_eq!(changed["c"], "a = Apfel\nb = Banane\nc = Kirsche\n");
 }
@@ -130,7 +132,7 @@ fn a_translation_with_a_foreign_variable_or_bad_syntax_is_refused() {
         "b": {"string": "Tschüss {s, select, x {y} other {z}}"}
     }});
 
-    let (changed, problems) = import_locale(&english, &german, &incoming);
+    let (changed, problems) = import_locale(&parse_english(&english), &german, &incoming);
 
     assert!(changed.is_empty());
     assert_eq!(problems.len(), 2, "{problems:?}");
@@ -142,7 +144,7 @@ fn a_translation_with_a_foreign_variable_or_bad_syntax_is_refused() {
 fn an_english_file_that_is_no_fluent_fails_the_export() {
     let english = files(&[("c", "a = Apple\nbroken =\n")]);
 
-    let error = source_json(&english).unwrap_err();
+    let error = source_json(&parse_english(&english)).unwrap_err();
 
     assert!(error.starts_with("c.ftl: not valid Fluent"), "{error}");
 }
@@ -153,7 +155,7 @@ fn a_locale_file_that_is_no_fluent_is_reported_and_left_alone() {
     let german = files(&[("c", "a = Apfel\nbroken =\n")]);
     let incoming = json!({"c": {"a": {"string": "Apfelchen"}}});
 
-    let (changed, problems) = import_locale(&english, &german, &incoming);
+    let (changed, problems) = import_locale(&parse_english(&english), &german, &incoming);
 
     assert!(changed.is_empty(), "{changed:?}");
     assert_eq!(problems.len(), 1, "{problems:?}");
@@ -161,7 +163,7 @@ fn a_locale_file_that_is_no_fluent_is_reported_and_left_alone() {
         problems[0].starts_with("c.ftl: not valid Fluent"),
         "{problems:?}"
     );
-    locale_json(&english, &german).unwrap_err();
+    locale_json(&parse_english(&english), &german).unwrap_err();
 }
 
 #[test]
@@ -177,7 +179,7 @@ fn locale_folders_and_transifex_codes_map_both_ways() {
 
 #[test]
 fn the_checked_in_source_json_is_current() {
-    let (json, _) = source_json(&real("en-US")).unwrap();
+    let (json, _) = source_json(&parse_english(&real("en-US"))).unwrap();
     let written = fs::read_to_string(json_path(SOURCE_CODE)).unwrap_or_default();
 
     assert_eq!(written, super::pretty(&json));

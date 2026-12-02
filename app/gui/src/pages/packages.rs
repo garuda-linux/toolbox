@@ -30,13 +30,12 @@ use crate::command::PackagesCommand;
 pub struct PackagesPage {
     search: String,
     filter: Filter,
-    /// The package the detail page shows, `None` for the list.
-    open: Option<PackageName>,
-    open_aur: bool,
-    /// The packages the detail page came through, each with whether it
-    /// showed its AUR side, the first one opened from the list first. Back
-    /// returns to the last of them.
-    trail: Vec<(PackageName, bool)>,
+    /// The package the detail page shows and its side, `None` for the list.
+    open: Option<(PackageName, Side)>,
+    /// The packages the detail page came through, each with the side it
+    /// showed, the first one opened from the list first. Back returns to
+    /// the last of them.
+    trail: Vec<(PackageName, Side)>,
     /// Whether the page is too narrow for the list and the details side by
     /// side, the details then replace the list.
     narrow: bool,
@@ -118,60 +117,72 @@ impl PageView for PackagesPage {
     }
 
     fn place(&self) -> u64 {
-        place_of(&self.open)
+        place_of(&self.open.as_ref().map(|(package, _)| package))
     }
+}
+
+/// Which list a package shows in, and which side of it its detail page
+/// shows.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Side {
+    Repositories,
+    Aur,
 }
 
 impl PackagesPage {
     /// Back returns to the list searched for the package.
-    pub fn reveal(&mut self, package: &PackageName, aur: bool) {
-        self.search_for(package.as_str(), aur);
-        self.opens(package, aur);
+    pub fn reveal(&mut self, package: &PackageName, side: Side) {
+        self.search_for(package.as_str(), side);
+        self.opens(package, side);
     }
 
-    pub fn search_for(&mut self, text: &str, aur: bool) {
+    pub fn search_for(&mut self, text: &str, side: Side) {
         text.clone_into(&mut self.search);
-        self.filter = if aur { Filter::Aur } else { Filter::All };
+        self.filter = match side {
+            Side::Repositories => Filter::All,
+            Side::Aur => Filter::Aur,
+        };
         self.open = None;
         self.trail.clear();
     }
 
-    fn opens(&mut self, package: &PackageName, aur: bool) {
-        self.open = Some(package.clone());
-        self.open_aur = aur;
+    fn opens(&mut self, package: &PackageName, side: Side) {
+        self.open = Some((package.clone(), side));
         self.unfolded = Unfolded::default();
         self.file_filter.clear();
     }
 
-    /// Opens the detail page of `package` from the list, its AUR side for
-    /// a row of the AUR chip.
-    fn open(&mut self, package: &PackageName, aur: bool, context: &PageContext<'_>) {
+    fn open(&mut self, package: &PackageName, side: Side, context: &PageContext<'_>) {
         // The arrow keys open a row before Space or a click asks for it again.
-        if self.open.as_ref() == Some(package) && self.open_aur == aur {
+        if self
+            .open
+            .as_ref()
+            .is_some_and(|(open, open_side)| open == package && *open_side == side)
+        {
             return;
         }
 
         self.trail.clear();
-        self.show(package, aur, context);
+        self.show(package, side, context);
     }
 
     /// Opens the detail page of `package` from the one that shows, which
     /// Back returns to.
-    fn follow(&mut self, package: &PackageName, aur: bool, context: &PageContext<'_>) {
+    fn follow(&mut self, package: &PackageName, side: Side, context: &PageContext<'_>) {
         if let Some(from) = self.open.take() {
-            self.trail.push((from, self.open_aur));
+            self.trail.push(from);
         }
 
-        self.show(package, aur, context);
+        self.show(package, side, context);
     }
 
-    /// The open package as the list of its side shows it, the AUR's or the
-    /// repositories'. Another side's list has no selected row.
-    fn selection(&self, aur: bool) -> Option<String> {
+    /// The open package as the list of `side` shows it. Another side's
+    /// list has no selected row.
+    fn selection(&self, side: Side) -> Option<&str> {
         self.open
             .as_ref()
-            .filter(|_| self.open_aur == aur)
-            .map(|package| package.as_str().to_owned())
+            .filter(|(_, open_side)| *open_side == side)
+            .map(|(package, _)| package.as_str())
     }
 
     /// Escape returns from the details like Back does, unless a question
@@ -189,13 +200,13 @@ impl PackagesPage {
     /// with the row of the first package focused again.
     fn back(&mut self, context: &PageContext<'_>) {
         match self.trail.pop() {
-            Some((previous, aur)) => self.show(&previous, aur, context),
-            None => self.back_to = self.open.take(),
+            Some((previous, side)) => self.show(&previous, side, context),
+            None => self.back_to = self.open.take().map(|(package, _)| package),
         }
     }
 
-    fn show(&mut self, package: &PackageName, aur: bool, context: &PageContext<'_>) {
-        self.opens(package, aur);
+    fn show(&mut self, package: &PackageName, side: Side, context: &PageContext<'_>) {
+        self.opens(package, side);
         context
             .commands
             .send(PackagesCommand::Show(package.clone()));

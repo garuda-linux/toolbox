@@ -1,11 +1,12 @@
+mod attempt;
 mod files;
 mod stale;
 mod stored;
 
+use core::sync::atomic::{AtomicI64, Ordering};
+use core::time::Duration;
 use std::path::Path;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicI64, Ordering};
-use std::time::Duration;
 
 use parking_lot::Mutex;
 use serde::{Deserialize, Serialize};

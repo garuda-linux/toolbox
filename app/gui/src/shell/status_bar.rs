@@ -131,7 +131,7 @@ fn height_id() -> Id {
 /// A thin upright line before a message that follows another, so two
 /// messages do not read as one sentence.
 fn part(ui: &mut Ui, said: &mut bool) {
-    if !std::mem::replace(said, true) {
+    if !core::mem::replace(said, true) {
         return;
     }
 

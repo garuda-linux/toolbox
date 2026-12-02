@@ -1,7 +1,7 @@
 //! The helper runs as root, so every crate it links is code with root. Its
 //! graph stays free of a runtime, a GUI, D-Bus, HTTP and `parking_lot`.
 
-use std::error::Error;
+use core::error::Error;
 use std::path::Path;
 use std::process::Command;
 

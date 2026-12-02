@@ -1,4 +1,4 @@
-use std::cmp::Reverse;
+use core::cmp::Reverse;
 use std::sync::LazyLock;
 
 use egui::{InputState, Key, KeyboardShortcut, Modifiers};

@@ -29,10 +29,13 @@ pub struct Group<'apps> {
 
 /// The category whose apps show: the picked one while it has apps, else
 /// `None` for all of them. `ids` are the categories with apps.
-pub fn category<'ids>(
-    ids: impl IntoIterator<Item = &'ids str>,
-    picked: Option<&str>,
-) -> Option<&'ids str> {
+pub fn category<'ids, T>(
+    ids: impl IntoIterator<Item = &'ids T>,
+    picked: Option<&T>,
+) -> Option<&'ids T>
+where
+    T: PartialEq + ?Sized + 'ids,
+{
     let picked = picked?;
     ids.into_iter().find(|id| *id == picked)
 }
@@ -58,7 +61,7 @@ pub fn groups<'apps>(
     for row in rows(apps, query, snapshot, changes) {
         let group = groups
             .iter_mut()
-            .find(|group| std::ptr::eq(group.category, row.hit.category));
+            .find(|group| core::ptr::eq(group.category, row.hit.category));
 
         if let Some(group) = group {
             group.rows.push(row);

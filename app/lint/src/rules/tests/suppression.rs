@@ -25,7 +25,7 @@ fn an_allow_naming_no_rule_is_reported_and_suppresses_nothing() {
 
 #[test]
 fn every_rule_a_finding_can_have_is_a_known_name() {
-    for name in super::super::NAMES {
+    for name in super::super::names() {
         let text = format!("// toolbox-lint: allow({name}) a reason\nfn f() {{}}\n");
 
         assert_eq!(rules(&text), Vec::<&str>::new(), "{name}");

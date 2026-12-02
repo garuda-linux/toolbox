@@ -10,15 +10,15 @@ use toolbox_state::probes::{FailedProbes, Probe};
 use crate::domains::{Hblock, NewGroups, WifiBackends};
 use crate::{ChangeSet, Domain, Snapshot};
 
-pub fn recheck_new_groups(changes: &mut ChangeSet, snapshot: &Snapshot) -> Option<usize> {
+pub(crate) fn recheck_new_groups(changes: &mut ChangeSet, snapshot: &Snapshot) -> Option<usize> {
     drop_without_part::<NewGroups>(changes, snapshot, Probe::Accounts)
 }
 
-pub fn recheck_hblock(changes: &mut ChangeSet, snapshot: &Snapshot) -> Option<usize> {
+pub(crate) fn recheck_hblock(changes: &mut ChangeSet, snapshot: &Snapshot) -> Option<usize> {
     drop_without_part::<Hblock>(changes, snapshot, Probe::Hblock)
 }
 
-pub fn recheck_wifi_backend(changes: &mut ChangeSet, snapshot: &Snapshot) -> Option<usize> {
+pub(crate) fn recheck_wifi_backend(changes: &mut ChangeSet, snapshot: &Snapshot) -> Option<usize> {
     drop_without_part::<WifiBackends>(changes, snapshot, Probe::WifiBackend)
 }
 

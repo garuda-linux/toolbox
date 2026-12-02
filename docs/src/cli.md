@@ -522,6 +522,10 @@ files the toolbox never opens, such as `/etc/shadow.pacnew`, are listed to
 be merged in a terminal. Picking single changes is done in the window, see
 [Home](home.md).
 
+In `merges list --json` the `state` of a copy is `differs`, with the count
+in `changes`, `same`, `current-gone`, `older-save`, `unread` when only root
+may read it, or `terminal-only`.
+
 ### Network
 
 For example:

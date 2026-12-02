@@ -7,7 +7,7 @@
 
 mod common;
 
-use std::error::Error;
+use core::error::Error;
 use std::process::Command;
 use std::sync::Arc;
 

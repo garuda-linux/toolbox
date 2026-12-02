@@ -1,4 +1,4 @@
-use super::{Activation, Call, Refusal, Token};
+use super::{Activation, Call, InvalidToken, Refusal, Token};
 
 fn env<'a>(pairs: &'a [(&'a str, &'a str)]) -> impl Fn(&str) -> Option<String> + 'a {
     move |key| {
@@ -59,7 +59,7 @@ fn platform_data_carries_the_tokens_and_ignores_the_rest() {
         Some("x11-id")
     );
     assert_eq!(
-        activation.platform_data(),
+        activation.platform_data().collect::<Vec<_>>(),
         vec![
             ("activation-token", "wayland-token"),
             ("desktop-startup-id", "x11-id")
@@ -109,4 +109,13 @@ fn the_call_names_the_page_only_when_there_is_one() {
             parameters: vec!["diagnostics", "inxi"],
         }
     );
+}
+
+/// A token read from the environment is kept as it came, without a copy.
+#[test]
+fn an_owned_token_is_taken_as_it_is_or_refused() {
+    let taken = Token::try_from("kwin-4711".to_owned()).map(|token| token.as_str().to_owned());
+
+    assert_eq!(taken, Ok("kwin-4711".to_owned()));
+    assert_eq!(Token::try_from("a b".to_owned()), Err(InvalidToken));
 }

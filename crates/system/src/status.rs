@@ -14,9 +14,10 @@ mod tests;
 mod timestamp;
 mod updates;
 
+use core::fmt;
 use std::path::PathBuf;
 use std::sync::Arc;
-use std::{fmt, thread};
+use std::thread;
 
 pub use health::{GarudaHealth, HealthIssue, HealthLevel, HealthSource};
 use jiff::Timestamp;

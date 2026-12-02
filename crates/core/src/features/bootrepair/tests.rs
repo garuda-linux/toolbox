@@ -27,17 +27,29 @@ pub(super) fn facts(listing: &str, firmware: Firmware) -> RepairFacts {
     }
 }
 
+pub(super) fn open(device: &str) -> RepairRoot {
+    RepairRoot::Open {
+        device: VolumeDevice::new(device).unwrap(),
+    }
+}
+
+pub(super) fn locked(partition: &str) -> RepairRoot {
+    RepairRoot::Locked {
+        partition: PartitionDevice::new(partition).unwrap(),
+    }
+}
+
 fn wish(system: &str) -> Wish {
     Wish {
-        system: VolumeDevice::new(system).unwrap(),
+        system: open(system),
         layout: None,
         passphrase: None,
     }
 }
 
-fn locked_wish(system: &str, layout: Option<RootLayout>) -> Wish {
+fn locked_wish(system: RepairRoot, layout: Option<RootLayout>) -> Wish {
     Wish {
-        system: VolumeDevice::new(system).unwrap(),
+        system,
         layout,
         passphrase: Some(Password::new(PASSPHRASE.to_owned()).unwrap()),
     }
@@ -176,10 +188,14 @@ fn only_a_listed_system_is_repaired() {
 #[test]
 fn a_locked_system_needs_a_passphrase_and_takes_the_chosen_layout() {
     let facts = facts(&laptop_from_the_live_iso(), Firmware::Uefi);
-    let locked = "/dev/nvme0n1p1";
+    let root = locked("/dev/nvme0n1p1");
+    let without = Wish {
+        passphrase: None,
+        ..locked_wish(root.clone(), None)
+    };
 
     assert_eq!(
-        plan_regenerate(&facts, wish(locked)).unwrap_err().code(),
+        plan_regenerate(&facts, without).unwrap_err().code(),
         "empty"
     );
     for (layout, expected) in [
@@ -187,7 +203,7 @@ fn a_locked_system_needs_a_passphrase_and_takes_the_chosen_layout() {
         (Some(RootLayout::Subvolume), RootLayout::Subvolume),
         (Some(RootLayout::Plain), RootLayout::Plain),
     ] {
-        let plan = plan_regenerate(&facts, locked_wish(locked, layout)).unwrap();
+        let plan = plan_regenerate(&facts, locked_wish(root.clone(), layout)).unwrap();
         let repair = action(&plan);
 
         assert!(repair.needs_secret());
@@ -205,7 +221,7 @@ fn an_open_system_drops_a_passphrase_and_a_layout_it_cannot_have() {
     let facts = facts(&lvm_with_only_swap(), Firmware::Uefi);
     let plan = plan_regenerate(
         &facts,
-        locked_wish("/dev/mapper/vg0-root", Some(RootLayout::Subvolume)),
+        locked_wish(open("/dev/mapper/vg0-root"), Some(RootLayout::Subvolume)),
     )
     .unwrap();
 

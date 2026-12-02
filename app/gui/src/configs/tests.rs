@@ -1,9 +1,9 @@
 mod problems;
 
+use core::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use core::time::Duration;
 use std::path::PathBuf;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-use std::time::Duration;
 
 use tokio::runtime::Runtime;
 use toolbox_catalog::ConfigFileCatalog;
@@ -71,9 +71,9 @@ impl ConfigFileSource for Machine {
     fn listing(&self, _entries: &[ConfigEntrySpec]) -> Listing {
         self.lists.fetch_add(1, Ordering::SeqCst);
         let mut listing = Listing::default();
-        listing.insert("grub", Found::File { link: None });
-        listing.insert("passwd", Found::File { link: None });
-        listing.insert("fish", Found::File { link: None });
+        listing.insert("grub".parse().unwrap(), Found::File { link: None });
+        listing.insert("passwd".parse().unwrap(), Found::File { link: None });
+        listing.insert("fish".parse().unwrap(), Found::File { link: None });
         listing
     }
 
@@ -239,7 +239,7 @@ fn an_edit_runs_the_editor_and_writes_after_the_review() {
     configs.open();
     settle(&mut configs, |configs, _| configs.listing().is_some());
 
-    assert_eq!(configs.edit("grub"), Ok(None));
+    assert_eq!(configs.edit(&"grub".parse().unwrap()), Ok(None));
 
     let edited = settle(&mut configs, |_, taken| taken.acts.iter().any(is_editor));
     assert!(!edited.review);
@@ -272,7 +272,7 @@ fn a_reviewed_edit_is_unapplied_and_leaving_removes_its_copy() {
     let count = || std::fs::read_dir(&copies).map_or(0, Iterator::count);
     configs.open();
     settle(&mut configs, |configs, _| configs.listing().is_some());
-    assert_eq!(configs.edit("grub"), Ok(None));
+    assert_eq!(configs.edit(&"grub".parse().unwrap()), Ok(None));
     settle(&mut configs, |_, taken| taken.acts.iter().any(is_editor));
     assert!(!configs.unapplied(), "the editor did not run yet");
 
@@ -293,9 +293,12 @@ fn a_read_only_file_is_viewed_and_never_edited() {
     configs.open();
     settle(&mut configs, |configs, _| configs.listing().is_some());
 
-    assert_eq!(configs.edit("passwd"), Err(Refusal::ReadOnly));
-    assert_eq!(configs.view("passwd"), Ok(()));
-    assert_eq!(configs.view("passwd"), Err(Refusal::Busy));
+    assert_eq!(
+        configs.edit(&"passwd".parse().unwrap()),
+        Err(Refusal::ReadOnly)
+    );
+    assert_eq!(configs.view(&"passwd".parse().unwrap()), Ok(()));
+    assert_eq!(configs.view(&"passwd".parse().unwrap()), Err(Refusal::Busy));
 
     settle(&mut configs, |configs, _| {
         configs.viewing().phase() == viewing::Phase::Shown
@@ -304,7 +307,10 @@ fn a_read_only_file_is_viewed_and_never_edited() {
     configs.close_view();
 
     assert_eq!(configs.viewing().phase(), viewing::Phase::Idle);
-    assert_eq!(configs.edit("nothing"), Err(Refusal::Unknown));
+    assert_eq!(
+        configs.edit(&"nothing".parse().unwrap()),
+        Err(Refusal::Unknown)
+    );
 }
 
 #[test]
@@ -317,7 +323,7 @@ fn a_read_behind_the_password_dialog_ends_with_the_page() {
     configs.open();
     settle(&mut configs, |configs, _| configs.listing().is_some());
 
-    assert_eq!(configs.view("passwd"), Ok(()));
+    assert_eq!(configs.view(&"passwd".parse().unwrap()), Ok(()));
     until("the read never started", || {
         machine.waiting.load(Ordering::SeqCst)
     });
@@ -336,14 +342,14 @@ fn a_file_of_the_user_without_a_home_folder_fails_with_a_code_of_its_own() {
     configs.open();
     settle(&mut configs, |configs, _| configs.listing().is_some());
 
-    assert_eq!(configs.edit("fish"), Ok(None));
+    assert_eq!(configs.edit(&"fish".parse().unwrap()), Ok(None));
     settle(&mut configs, |configs, _| {
         configs.session().phase() == Phase::Failed
     });
 
     let problem = configs.session().problem().unwrap();
     assert_eq!(
-        (problem.code, problem.detail.as_str()),
+        (problem.code, problem.detail().as_ref()),
         (ProblemCode::NoHome, "")
     );
 }
@@ -361,7 +367,7 @@ fn a_file_of_the_user_is_edited_as_a_copy_and_written_as_the_user() {
     configs.open();
     settle(&mut configs, |configs, _| configs.listing().is_some());
 
-    assert_eq!(configs.edit("fish"), Ok(None));
+    assert_eq!(configs.edit(&"fish".parse().unwrap()), Ok(None));
     settle(&mut configs, |_, taken| taken.acts.iter().any(is_editor));
     configs.plan_started();
     configs.plan_finished(true);

@@ -2,10 +2,10 @@
 //! copying settings from `/etc/skel`. Each runs on a blocking thread and
 //! sends its result back for the next frame, which it wakes.
 
+use core::sync::atomic::{AtomicBool, Ordering};
 use std::fmt;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
 
 use tokio::runtime::Handle;
 use toolbox_catalog::SkelEntry;
@@ -123,18 +123,18 @@ impl Jobs {
     }
 
     pub fn checked(&self) -> Option<bool> {
-        self.checked.landed().pop()
+        self.checked.last_landed()
     }
 
     pub fn offered(&self) -> Option<Vec<SkelRow>> {
-        self.offered.landed().pop()
+        self.offered.last_landed()
     }
 
     pub fn ranked(&self) -> Option<Ranked> {
-        self.ranked.landed().pop()
+        self.ranked.last_landed()
     }
 
     pub(super) fn reset_outcome(&self) -> Option<Outcome> {
-        self.reset.landed().pop()
+        self.reset.last_landed()
     }
 }

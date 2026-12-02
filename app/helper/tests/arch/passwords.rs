@@ -3,7 +3,7 @@
 //! the `read shadow-locks` answer. Accounts are made with the helpers of
 //! the users module and removed again.
 
-use std::error::Error;
+use core::error::Error;
 
 use toolbox_plan::RootAction;
 use toolbox_plan::protocol::{Event, Mode, Outcome};

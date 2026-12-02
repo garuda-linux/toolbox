@@ -70,7 +70,7 @@ fn specs() -> Vec<SkelEntry> {
 }
 
 fn entry<'specs>(specs: &'specs [SkelEntry], id: &str) -> &'specs SkelEntry {
-    specs.iter().find(|spec| spec.id() == id).unwrap()
+    specs.iter().find(|spec| spec.id().as_str() == id).unwrap()
 }
 
 #[test]
@@ -86,7 +86,7 @@ fn available_lists_entries_with_at_least_one_skel_file() {
 
     let ids: Vec<&str> = available(&specs, roots.skel())
         .into_iter()
-        .map(SkelEntry::id)
+        .map(|entry| entry.id().as_str())
         .collect();
 
     assert_eq!(ids, ["bash", "gtk"]);

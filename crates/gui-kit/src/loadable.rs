@@ -9,10 +9,10 @@ mod tests;
 
 use std::sync::Arc;
 
-/// Where a background value stands. `E` says why a load failed: a reason
-/// for the log by default, or a type the page words.
+/// Where a background value stands. `E` says why a load failed, a type
+/// of the reader's own.
 #[derive(Debug, PartialEq, Eq)]
-pub enum Loadable<T, E = String> {
+pub enum Loadable<T, E> {
     NotLoaded,
     Loading { previous: Option<Arc<T>> },
     Loaded(Arc<T>),
@@ -97,7 +97,7 @@ impl<T, E> Loadable<T, E> {
     }
 
     fn take_latest(&mut self) -> Option<Arc<T>> {
-        match std::mem::take(self) {
+        match core::mem::take(self) {
             Self::NotLoaded => None,
             Self::Loaded(value) => Some(value),
             Self::Loading { previous } | Self::Failed { error: _, previous } => previous,

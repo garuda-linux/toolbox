@@ -2,7 +2,7 @@ mod changed_controls;
 
 use egui::{Rect, vec2};
 
-use super::super::{MIN_TEXT_WIDTH, split_row, status_dot, text_block_height, title_line};
+use super::super::{MIN_TEXT_WIDTH, Wrap, split_row, status_dot, text_block_height, title_line};
 use crate::testing::harness;
 use crate::widgets::Tone;
 
@@ -178,7 +178,7 @@ fn a_caption_beside_a_taller_control_is_centred_on_it() {
 
 #[test]
 fn a_status_dot_is_centred_on_its_title() {
-    for wrap in [false, true] {
+    for wrap in [Wrap::OneLine, Wrap::Wrapped] {
         let mut harness = harness(600.0, 200.0).build_ui_state(
             |ui, placed: &mut (Rect, Rect)| {
                 // Rows run with the controls' height, taller than a line.
@@ -195,13 +195,10 @@ fn a_status_dot_is_centred_on_its_title() {
         harness.run();
         let (title, dot) = *harness.state();
 
-        assert!(
-            title.height() < 25.0,
-            "wrap {wrap}: the title took {title:?}"
-        );
+        assert!(title.height() < 25.0, "{wrap:?}: the title took {title:?}");
         assert!(
             (title.center().y - dot.center().y).abs() < 1.0,
-            "wrap {wrap}: title at {title:?}, dot at {dot:?}"
+            "{wrap:?}: title at {title:?}, dot at {dot:?}"
         );
     }
 }
@@ -254,7 +251,8 @@ fn levelled(title: fn(&mut egui::Ui) -> Rect) -> (Rect, Rect) {
 
 #[test]
 fn controls_beside_several_lines_are_centred_on_them_all() {
-    let (text, controls) = levelled(|ui| title_line(ui, false, |ui| ui.label("linux").rect));
+    let (text, controls) =
+        levelled(|ui| title_line(ui, Wrap::OneLine, |ui| ui.label("linux").rect));
 
     assert!(
         (text.center().y - controls.center().y).abs() < 1.0,
@@ -281,7 +279,7 @@ fn a_tall_text_beside_short_controls_starts_at_the_top_of_its_row() {
                 ui,
                 200.0,
                 |ui| {
-                    title_line(ui, false, |ui| ui.label("linux"));
+                    title_line(ui, Wrap::OneLine, |ui| ui.label("linux"));
                     for line in 0_u8..8 {
                         ui.label(format!("Line {line} of the kernel's details"));
                     }
@@ -355,7 +353,7 @@ fn controls_that_grow_end_at_the_right_in_their_first_frame() {
 fn a_status_word_is_cut_inside_a_narrow_title_line() {
     let mut harness = harness(180.0, 200.0).build_ui_state(
         |ui, placed: &mut (Rect, Rect)| {
-            *placed = title_line(ui, false, |ui| {
+            *placed = title_line(ui, Wrap::OneLine, |ui| {
                 let line = ui.max_rect();
                 _ = ui.label("toolbox-sample-git");
                 let dot = status_dot(ui, "Out of date since the last build run", Tone::Warning);

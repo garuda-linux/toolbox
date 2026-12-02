@@ -76,24 +76,24 @@ impl PageService for Users {
         }
 
         let before = self.flags();
-        self.locks = Locks::of_answer(answer);
+        self.locks = Locks::from(answer);
 
         answers((before != self.flags()).then_some(Answer::Recombine))
     }
 
     fn plan_started(&mut self) -> Vec<AppCommand> {
-        self.run = std::mem::take(&mut self.run).started();
+        self.run = core::mem::take(&mut self.run).started();
         Vec::new()
     }
 
     fn plan_refused(&mut self) -> Vec<AppCommand> {
-        self.run = std::mem::take(&mut self.run).refused();
+        self.run = core::mem::take(&mut self.run).refused();
         Vec::new()
     }
 
     /// A plan ended: it may have locked an account or set a password.
     fn plan_finished(&mut self, succeeded: bool) -> Vec<AppCommand> {
-        self.run = std::mem::take(&mut self.run).finished(succeeded);
+        self.run = core::mem::take(&mut self.run).finished(succeeded);
         if self.locks != Locks::NotAsked {
             self.read();
         }

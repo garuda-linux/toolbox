@@ -1,8 +1,8 @@
 //! The Kernels page with a running default kernel: its row shows Running
 //! and Default side by side, in English, German and at the smallest window.
 
+use core::sync::atomic::AtomicBool;
 use std::sync::Arc;
-use std::sync::atomic::AtomicBool;
 
 use egui::{Key, Modifiers, Theme};
 use egui_kittest::Harness;
@@ -15,7 +15,7 @@ use toolbox_gui::boot::BootSetup;
 use toolbox_gui::queue::Queue;
 use toolbox_gui::{App, Setup, reader, snapshot};
 use toolbox_plan::{GrubMenu, GrubPlatform, GrubState, KernelRelease};
-use toolbox_services::dkms::Dkms;
+use toolbox_services::dkms::{Dkms, DkmsFailure};
 use toolbox_system::{BootMenuSource, Chosen, FileChooser, MenuRead};
 
 use crate::common::{SMALLEST, TALL, window};
@@ -77,7 +77,7 @@ fn running_default(
     let menu: Arc<dyn BootMenuSource> = Arc::new(LimaMenu);
     let mut harness = window(TALL).with_theme(theme).build_eframe(move |cc| {
         let probe = move || (system.clone(), Vec::new());
-        let dkms = || Dkms::Modules(parse_status(DKMS_STATUS));
+        let dkms = || Ok::<_, DkmsFailure>(Dkms::Modules(parse_status(DKMS_STATUS)));
 
         App::new(
             cc,
@@ -90,7 +90,7 @@ fn running_default(
                     toolbox_gui::waking::repaint(cc.egui_ctx.clone()),
                     probe,
                 )),
-                dkms: Some(reader::spawn(
+                dkms: Some(reader::spawn_fallible(
                     &handle,
                     toolbox_gui::waking::repaint(cc.egui_ctx.clone()),
                     "dkms",

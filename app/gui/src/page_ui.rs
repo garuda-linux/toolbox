@@ -1,14 +1,13 @@
-//! What the window adds to a page: its icon, the hue of its section, and
-//! whether the sidebar lists it this frame. [`PageId`] itself stays free
-//! of egui, so the command line can name pages.
+//! What the window adds to a page: its icon and whether the sidebar lists
+//! it this frame. [`PageId`] itself stays free of egui, so the command
+//! line can name pages.
 
 #[cfg(test)]
 mod tests;
 
 use toolbox_gui_kit::icons::{self, Icon, colour};
-use toolbox_gui_kit::tokens::Hue;
 
-use crate::page::{Group, PageId};
+use crate::page::PageId;
 
 /// The sidebar's Search entry. It sits among the pages, so its glyph
 /// belongs to no page.
@@ -16,10 +15,6 @@ pub const SEARCH_ICON: Icon = icons::EDIT_FIND;
 
 pub trait PageLook {
     fn icon(self) -> Icon;
-}
-
-pub trait GroupLook {
-    fn hue(self) -> Hue;
 }
 
 impl PageLook for PageId {
@@ -45,17 +40,6 @@ impl PageLook for PageId {
             Self::Settings => icons::CONFIGURE,
             Self::Guide => icons::HELP_CONTENTS,
             Self::About => icons::HELP_ABOUT,
-        }
-    }
-}
-
-impl GroupLook for Group {
-    fn hue(self) -> Hue {
-        match self {
-            Self::Start | Self::App => Hue::Accent,
-            Self::Install => Hue::Blue,
-            Self::System => Hue::Green,
-            Self::Care => Hue::Orange,
         }
     }
 }

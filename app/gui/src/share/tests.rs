@@ -1,5 +1,6 @@
+use core::time::Duration;
 use std::sync::Arc;
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 use egui::accesskit::Role;
 use egui_kittest::kittest::Queryable as _;

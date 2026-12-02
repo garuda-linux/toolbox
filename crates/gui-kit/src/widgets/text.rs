@@ -1,4 +1,4 @@
-use std::ops::Range;
+use core::ops::Range;
 use std::sync::Arc;
 
 use egui::epaint::text::CharIndex;

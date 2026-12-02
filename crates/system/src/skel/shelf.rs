@@ -5,11 +5,12 @@ use std::path::Path;
 
 use jiff::Timestamp;
 use toolbox_catalog::{SkelCatalog, SkelEntry};
+use toolbox_plan::EntryId;
 
 /// `files` are full skel paths, for the confirmation that lists what gets replaced.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SkelRow {
-    pub entry: String,
+    pub entry: EntryId,
     pub name: String,
     pub files: Vec<String>,
     /// The same files in the home folder, such as `~/.bashrc`, which a
@@ -72,7 +73,7 @@ pub fn offered(catalog: &SkelCatalog, skel_root: &Path) -> Vec<SkelRow> {
     super::available(catalog.entries(), skel_root)
         .into_iter()
         .map(|entry| SkelRow {
-            entry: entry.id().to_owned(),
+            entry: entry.id().clone(),
             name: entry.name().to_owned(),
             files: entry
                 .files()

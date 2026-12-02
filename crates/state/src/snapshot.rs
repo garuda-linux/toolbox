@@ -6,7 +6,7 @@
 #[cfg(test)]
 mod tests;
 
-use std::any::{Any, TypeId};
+use core::any::{Any, TypeId};
 use std::collections::{BTreeSet, HashMap};
 use std::fmt;
 use std::sync::Arc;

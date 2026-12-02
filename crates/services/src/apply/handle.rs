@@ -2,7 +2,7 @@
 //! window and the command line feed, and the reporter the plan's steps
 //! write their events to.
 
-use std::time::Duration;
+use core::time::Duration;
 
 use crossbeam_channel::{Receiver, RecvError, RecvTimeoutError};
 use tokio::runtime::Handle;
@@ -29,7 +29,7 @@ pub(super) struct Reporter {
 }
 
 impl Report {
-    pub const fn output_len(&self) -> usize {
+    pub(crate) const fn output_len(&self) -> usize {
         match self {
             Self::Step(event) => output_len(event),
             Self::PlanStarted { plan: _, steps: _ }

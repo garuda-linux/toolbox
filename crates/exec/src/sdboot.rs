@@ -32,22 +32,37 @@ struct Listing {
 }
 
 #[derive(Debug, thiserror::Error)]
-enum SdBootError {
+pub enum SdBootError {
     #[error("no ESP is mounted")]
     NoEsp,
     #[error("the file is no text")]
     NotText,
+    #[error(transparent)]
+    Io(#[from] io::Error),
+}
+
+impl SdBootError {
+    /// The kind a caller asks for the helper or reports by.
+    pub fn kind(&self) -> io::ErrorKind {
+        match self {
+            Self::NoEsp => io::ErrorKind::NotFound,
+            Self::NotText => io::ErrorKind::InvalidData,
+            Self::Io(error) => error.kind(),
+        }
+    }
 }
 
 /// # Errors
 ///
 /// When no ESP is mounted, or the mount table or `loader.conf` cannot be
 /// read. A file that is no entry is left out instead.
-pub fn sdboot_menu(root: &Path) -> io::Result<SdBootMenu> {
+pub fn sdboot_menu(root: &Path) -> Result<SdBootMenu, SdBootError> {
     let esp = root.join(esp(root)?.inside());
     let settings = match text(&esp.join(LOADER_CONF)) {
         Ok(conf) => LoaderSettings::parse(&conf),
-        Err(error) if error.kind() == io::ErrorKind::NotFound => LoaderSettings::default(),
+        Err(SdBootError::Io(error)) if error.kind() == io::ErrorKind::NotFound => {
+            LoaderSettings::default()
+        }
         Err(error) => return Err(error),
     };
 
@@ -79,7 +94,7 @@ pub fn sdboot_menu(root: &Path) -> io::Result<SdBootMenu> {
     Ok(menu)
 }
 
-pub fn esp(root: &Path) -> io::Result<EspPlace> {
+pub fn esp(root: &Path) -> Result<EspPlace, SdBootError> {
     let place = || {
         text_up_to(&root.join(MOUNTINFO), MAX_MOUNTINFO_BYTES)
             .map(|mountinfo| esp_place(&mountinfo))
@@ -95,7 +110,7 @@ pub fn esp(root: &Path) -> io::Result<EspPlace> {
         drop(fs::metadata(root.join(candidate.inside()).join("EFI")));
     }
 
-    place()?.ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, SdBootError::NoEsp))
+    place()?.ok_or(SdBootError::NoEsp)
 }
 
 /// The ESP is FAT, which has no links, so a plain listing is all there is.
@@ -176,14 +191,13 @@ fn uki(name: &str, path: &Path) -> Option<LoaderEntry> {
     LoaderEntry::uki(name, os_release.as_deref().unwrap_or(""), uname.as_deref())
 }
 
-fn text(path: &Path) -> io::Result<String> {
+fn text(path: &Path) -> Result<String, SdBootError> {
     text_up_to(path, MAX_TEXT_BYTES)
 }
 
-fn text_up_to(path: &Path, max: usize) -> io::Result<String> {
+fn text_up_to(path: &Path, max: usize) -> Result<String, SdBootError> {
     let content = toolbox_fs::read_capped(File::open(path)?, max)?
         .ok_or_else(|| io::Error::from(Errno::FBIG))?;
 
-    String::from_utf8(content)
-        .map_err(|_not_text| io::Error::new(io::ErrorKind::InvalidData, SdBootError::NotText))
+    String::from_utf8(content).map_err(|_not_text| SdBootError::NotText)
 }

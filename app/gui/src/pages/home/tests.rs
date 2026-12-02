@@ -18,7 +18,7 @@ use toolbox_core::testing::Queue as _;
 use toolbox_core::{ChangeSet, Toggle};
 use toolbox_gui_kit::Loadable;
 use toolbox_gui_kit::fonts::{self, SMALL, Weight};
-use toolbox_news::{News, Post, Source};
+use toolbox_news::{News, NewsError, Post, Source};
 use toolbox_plan::PackageName;
 use toolbox_system::{DiskSpace, Facts, PackageCount, Status};
 
@@ -26,6 +26,7 @@ use super::HomePage;
 use crate::command::{Command, MaintenanceCommand, UiCommand};
 use crate::page::PageId;
 use crate::pages::maintenance::Tab;
+use crate::reader::ReadError;
 use crate::testing::{PageFixture, PageState};
 
 const GB: u64 = 1_000_000_000;
@@ -103,7 +104,7 @@ fn without_pages_used_last_there_is_no_row() {
     assert!(harness.query_by_label("Recently Used").is_none());
 }
 
-fn news(posts: Vec<Post>) -> Loadable<News> {
+fn news(posts: Vec<Post>) -> Loadable<News, ReadError<NewsError>> {
     Loadable::Loaded(Arc::new(News {
         posts,
         downloaded: 0,
@@ -259,7 +260,7 @@ fn four_stat_tiles_share_one_line_and_open_the_maintenance_tab_that_acts() {
     let tops: Vec<f32> = names
         .iter()
         .map(|name| harness.get_by_role_and_label(Role::Link, name).rect().top())
-        .chain(std::iter::once(
+        .chain(core::iter::once(
             harness.get_by_label_contains("Disk: ").rect().top(),
         ))
         .collect();

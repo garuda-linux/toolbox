@@ -11,7 +11,7 @@ mod sync;
 #[cfg(test)]
 mod tests;
 
-use std::borrow::Borrow;
+use core::borrow::Borrow;
 use std::os::unix::ffi::OsStrExt as _;
 use std::path::{Path, PathBuf};
 
@@ -193,14 +193,14 @@ where
         .borrow()
         .localdb()
         .is_valid()
-        .map_err(failed(Subject::LocalDatabase))?;
+        .map_err(failed(|| Subject::LocalDatabase))?;
 
     Ok(handle)
 }
 
 fn open(conf: &PacmanConf) -> Result<Alpm, ProbeError> {
     Alpm::new(c_path(&conf.root)?, c_path(&conf.db_path)?)
-        .map_err(failed(Subject::Data("libalpm".to_owned())))
+        .map_err(failed(|| Subject::Data("libalpm".to_owned())))
 }
 
 /// libalpm takes C strings, and the `alpm` crate panics on an inner NUL.
@@ -216,10 +216,14 @@ fn c_path(path: &Path) -> Result<Vec<u8>, ProbeError> {
     Ok(bytes.to_vec())
 }
 
-fn failed(what: Subject) -> impl Fn(alpm::Error) -> ProbeError {
+/// `what` runs only on an error, so a call that works builds no subject.
+fn failed<W>(what: W) -> impl FnOnce(alpm::Error) -> ProbeError
+where
+    W: FnOnce() -> Subject,
+{
     move |error| {
         ProbeError::Failed(Failure::Alpm {
-            what: what.clone(),
+            what: what(),
             error,
         })
     }

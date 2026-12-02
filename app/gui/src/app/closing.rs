@@ -101,7 +101,7 @@ impl App {
     }
 
     pub(super) fn close_after_run(&mut self, ctx: &Context) {
-        if std::mem::take(&mut self.closing.after_run) {
+        if core::mem::take(&mut self.closing.after_run) {
             ctx.send_viewport_cmd(ViewportCommand::Close);
         }
     }

@@ -14,6 +14,8 @@ use std::io::{self, Write as _};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
+use anyhow::Context as _;
+use clap::Parser as _;
 use regex::Regex;
 
 /// The catalogs besides the toggle catalogs: skel, config files and colour schemes.
@@ -22,57 +24,93 @@ const FIXED_CATALOGS: usize = 3;
 const LOCALES_DIR: &str = "crates/services/i18n";
 const ENGLISH: &str = "en-US";
 
-const TASKS: [(&str, &str, Task); 9] = [
-    ("catalog-ftl", "[--check]", catalog_ftl::catalog_ftl),
-    (
-        "catalog-readable",
-        "[--check]",
-        catalog_readable::catalog_readable,
-    ),
-    ("catalog-validate", "[dir]", catalog_validate),
-    ("cli-docs", "[--check]", cli_docs::cli_docs),
-    ("guide-links", "", guide_links::guide_links),
-    (
-        "i18n-export",
-        "[--translations] [--check]",
-        translations::i18n_export,
-    ),
-    (
-        "i18n-import",
-        "[--check] [--dry-run]",
-        translations::i18n_import,
-    ),
-    ("icons-check", "[theme dir]", icons::icons_check),
-    (
-        "wiki-sync",
-        "[--local <dir>] [--sources <dir>] [--out <dir>] [--include-aur] [--unfiltered] [--write] [--accept-moves]",
-        apps::tasks::wiki_sync,
-    ),
-];
+/// Repository tasks for development and CI.
+#[derive(Debug, clap::Parser)]
+#[command(name = "cargo xtask", bin_name = "cargo xtask")]
+enum Task {
+    /// Writes every locale's catalog.ftl from the catalogs
+    CatalogFtl(Check),
+    /// Writes the helper's table of the read-only configuration files
+    CatalogReadable(Check),
+    /// Loads every catalog and reports each broken one
+    CatalogValidate {
+        /// The catalog folder, data/catalog by default
+        dir: Option<PathBuf>,
+    },
+    /// Writes the shell completion hooks and the man pages
+    CliDocs(Check),
+    /// Checks that every link of the guide finds its page and heading
+    GuideLinks,
+    /// Writes the source JSON for Transifex
+    I18nExport {
+        /// Also each locale's current translations, to seed Transifex
+        #[arg(long)]
+        translations: bool,
+        /// Fails when the source JSON is out of date, writes nothing
+        #[arg(long)]
+        check: bool,
+    },
+    /// Writes the translations from Transifex into the Fluent files
+    I18nImport {
+        /// Fails when a Fluent file is behind its translations, writes nothing
+        #[arg(long)]
+        check: bool,
+        /// Lists the files it would change, writes nothing
+        #[arg(long)]
+        dry_run: bool,
+    },
+    /// Checks that every icon name of the catalogs exists in Breeze
+    IconsCheck {
+        /// The Breeze folder, the first in `XDG_DATA_DIRS` by default
+        theme: Option<PathBuf>,
+    },
+    /// Writes the Discover catalogs from the Arch wiki's lists
+    WikiSync(apps::tasks::WikiArgs),
+}
 
-/// A task: its arguments in, a success message or a [`Failure`] out.
-type Task = fn(&[String]) -> Result<String, Failure>;
+#[derive(Debug, clap::Args)]
+struct Check {
+    /// Fails when a file differs from what the task would write, writes nothing
+    #[arg(long)]
+    check: bool,
+}
 
 #[derive(Debug)]
 enum Failure {
-    Usage,
     /// The task ran and found problems, one line each.
     Problems(Vec<String>),
+    /// The task could not run to its end.
+    Error(anyhow::Error),
+}
+
+impl From<anyhow::Error> for Failure {
+    fn from(error: anyhow::Error) -> Self {
+        Self::Error(error)
+    }
+}
+
+impl Task {
+    fn run(self) -> Result<String, Failure> {
+        match self {
+            Self::CatalogFtl(Check { check }) => catalog_ftl::catalog_ftl(check),
+            Self::CatalogReadable(Check { check }) => catalog_readable::catalog_readable(check),
+            Self::CatalogValidate { dir } => catalog_validate(dir),
+            Self::CliDocs(Check { check }) => cli_docs::cli_docs(check),
+            Self::GuideLinks => guide_links::guide_links(),
+            Self::I18nExport {
+                translations,
+                check,
+            } => translations::i18n_export(translations, check),
+            Self::I18nImport { check, dry_run } => translations::i18n_import(check, dry_run),
+            Self::IconsCheck { theme } => icons::icons_check(theme),
+            Self::WikiSync(args) => apps::tasks::wiki_sync(args.into()),
+        }
+    }
 }
 
 fn main() -> ExitCode {
-    let args: Vec<String> = std::env::args().skip(1).collect();
-    let task = args
-        .split_first()
-        .and_then(|(name, rest)| find(name).map(|task| (task, rest)));
-
-    let result = match task {
-        Some((task, rest)) => task(rest),
-        None => Err(Failure::Usage),
-    };
-
     // A closed stdout or stderr leaves nowhere to report to.
-    match result {
+    match Task::parse().run() {
         Ok(message) => {
             writeln!(io::stdout(), "{message}").ok();
             ExitCode::SUCCESS
@@ -86,34 +124,11 @@ fn main() -> ExitCode {
 
             ExitCode::FAILURE
         }
-        Err(Failure::Usage) => {
-            writeln!(io::stderr(), "{}", usage()).ok();
-            ExitCode::from(2)
+        Err(Failure::Error(error)) => {
+            writeln!(io::stderr(), "{error:#}").ok();
+            ExitCode::FAILURE
         }
     }
-}
-
-fn find(name: &str) -> Option<Task> {
-    TASKS
-        .iter()
-        .find(|(task, _, _)| *task == name)
-        .map(|(_, _, task)| *task)
-}
-
-fn usage() -> String {
-    let tasks: Vec<String> = TASKS
-        .iter()
-        .map(|(name, synopsis, _)| format!("  cargo xtask {name} {synopsis}"))
-        .collect();
-
-    format!("usage:\n{}", tasks.join("\n"))
-}
-
-/// Which of `allowed` the arguments name, or `None` for anything else.
-fn flags<'a>(args: &[String], allowed: &[&'a str]) -> Option<Vec<&'a str>> {
-    args.iter()
-        .map(|arg| allowed.iter().find(|flag| **flag == arg).copied())
-        .collect()
 }
 
 /// The repository root: xtask always runs from the source tree.
@@ -124,11 +139,11 @@ fn root() -> PathBuf {
 /// The text of a file that may not exist yet. Any other failure, such as
 /// bytes that are not UTF-8, stops the task, so a write never replaces a
 /// file that could not be read.
-pub(crate) fn read_optional(path: &Path) -> Result<String, String> {
+pub(crate) fn read_optional(path: &Path) -> anyhow::Result<String> {
     match std::fs::read_to_string(path) {
         Ok(text) => Ok(text),
         Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(String::new()),
-        Err(error) => Err(format!("cannot read {}: {error}", path.display())),
+        Err(error) => Err(error).with_context(|| format!("cannot read {}", path.display())),
     }
 }
 
@@ -144,12 +159,19 @@ fn regex(pattern: &str) -> Regex {
 
 /// Loads every catalog in `dir` (default `data/catalog`) and reports each
 /// broken one.
-fn catalog_validate(args: &[String]) -> Result<String, Failure> {
-    let (dir, shown) = match args {
-        [] => (root().join(catalogs::SOURCE_DIR), catalogs::SOURCE_DIR),
-        [dir] => (PathBuf::from(dir), dir.as_str()),
-        [_, _, ..] => return Err(Failure::Usage),
-    };
+fn catalog_validate(dir: Option<PathBuf>) -> Result<String, Failure> {
+    let (dir, shown) = dir.map_or_else(
+        || {
+            (
+                root().join(catalogs::SOURCE_DIR),
+                catalogs::SOURCE_DIR.to_owned(),
+            )
+        },
+        |dir| {
+            let shown = dir.display().to_string();
+            (dir, shown)
+        },
+    );
 
     let loaded = catalogs::load(&dir)
         .map_err(|errors| Failure::Problems(errors.iter().map(ToString::to_string).collect()))?;

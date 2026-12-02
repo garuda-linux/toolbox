@@ -5,7 +5,15 @@
 #[cfg(test)]
 mod tests;
 
+use std::collections::HashSet;
+
+use super::model::Message;
 use super::parsed;
+
+/// A character in a translation that its reviewer cannot see.
+#[derive(Debug, PartialEq, Eq, thiserror::Error)]
+#[error("holds the hidden character U+{:04X}", u32::from(*.0))]
+pub struct HiddenChar(pub char);
 
 /// The first character of `text` that hides itself or reorders what is
 /// shown: controls but line breaks and tabs, bidi controls and
@@ -20,12 +28,16 @@ pub(super) fn hidden(text: &str) -> Option<char> {
 /// # Errors
 ///
 /// The first message that is not, or a file that no longer parses.
-pub(super) fn matches_english(stem: &str, english: &str, written: &str) -> Result<(), String> {
-    let english = parsed(stem, english)?;
+pub(super) fn matches_english(
+    stem: &str,
+    english: &[Message],
+    written: &str,
+) -> anyhow::Result<()> {
+    let ids: HashSet<&str> = english.iter().map(|source| source.id.as_str()).collect();
 
-    for message in parsed(stem, written)? {
-        if !english.iter().any(|source| source.id == message.id) {
-            return Err(format!("{stem}.ftl: {} is no English message", message.id));
+    for message in parsed(stem, written).map_err(anyhow::Error::msg)? {
+        if !ids.contains(message.id.as_str()) {
+            anyhow::bail!("{stem}.ftl: {} is no English message", message.id);
         }
     }
 
@@ -33,11 +45,6 @@ pub(super) fn matches_english(stem: &str, english: &str, written: &str) -> Resul
 }
 
 /// `text`, unless it hides a character from its reviewer.
-pub(super) fn screened(text: &str) -> Result<&str, String> {
-    hidden(text).map_or(Ok(text), |letter| {
-        Err(format!(
-            "holds the hidden character U+{:04X}",
-            u32::from(letter)
-        ))
-    })
+pub(super) fn screened(text: &str) -> Result<&str, HiddenChar> {
+    hidden(text).map_or(Ok(text), |letter| Err(HiddenChar(letter)))
 }

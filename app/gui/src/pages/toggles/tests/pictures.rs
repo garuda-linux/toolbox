@@ -29,10 +29,7 @@ fn the_tile_hue_follows_the_package_an_entry_checks_else_its_id() {
 #[test]
 fn an_entry_without_a_picture_shows_its_initial_on_its_package_hue() {
     let harness = page(CatalogId::Setup, "strawberry");
-    let tile = tokens::current(&harness.ctx)
-        .tiles
-        .letters()
-        .of(hue_of("strawberry"));
+    let tile = tokens::current(&harness.ctx).tiles.of(hue_of("strawberry"));
 
     let at = filled_rect(&harness, tile.fill).expect("no letter tile in the package's hue");
     assert!(
@@ -52,7 +49,7 @@ fn an_entry_without_a_picture_shows_its_initial_on_its_package_hue() {
 #[test]
 fn rows_with_and_without_a_picture_start_their_picture_at_one_edge() {
     let harness = page(CatalogId::Gaming, "");
-    let fills = tokens::current(&harness.ctx).tiles.letters();
+    let fills = tokens::current(&harness.ctx).tiles;
     let mut slots: Vec<egui::Rect> = (0..LETTER_HUES)
         .flat_map(|hue| filled_rects(&harness, fills.of(hue).fill))
         .chain(textured_rects(&harness))

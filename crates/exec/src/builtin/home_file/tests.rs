@@ -1,10 +1,10 @@
-use std::fs;
 use std::os::unix::fs::{PermissionsExt as _, symlink};
 use std::path::Path;
+use std::{fs, io};
 
-use toolbox_plan::{ConfigText, Fingerprint, HomePath, HomeWrite};
+use toolbox_plan::{ConfigText, Fingerprint, HomePath, HomeWrite, MAX_CONFIG_BYTES};
 
-use super::write_home_file;
+use super::{HomeFileError, write_home_file};
 use crate::test_support::mode;
 
 const FILE: &str = ".config/kwinrc";
@@ -68,7 +68,7 @@ fn a_file_that_changed_since_it_was_read_is_left_alone() {
 
     let error = write_home_file(home.path(), &write(&new(), OLD.as_bytes())).unwrap_err();
 
-    assert!(error.to_string().contains("changed"), "{error}");
+    assert!(matches!(error, HomeFileError::Changed), "{error}");
     assert_eq!(read(home.path(), FILE), changed);
     assert!(!home.path().join(BACKUP).exists());
 }
@@ -101,4 +101,20 @@ fn a_linked_file_is_written_where_the_link_leads_and_the_link_stays() {
     );
     assert_eq!(read(&dotfiles, "kwinrc"), new());
     assert_eq!(read(home.path(), BACKUP), OLD);
+}
+
+/// Edit: the captured `kwinrc` padded with comment lines past the cap.
+#[test]
+fn a_file_past_the_cap_is_left_alone() {
+    let padded = format!("{OLD}{}", "#\n".repeat(MAX_CONFIG_BYTES / 2));
+    let home = home_with(&padded);
+
+    let error = write_home_file(home.path(), &write(&new(), padded.as_bytes())).unwrap_err();
+
+    assert!(
+        matches!(&error, HomeFileError::Io(io) if io.kind() == io::ErrorKind::FileTooLarge),
+        "{error}"
+    );
+    assert_eq!(read(home.path(), FILE), padded);
+    assert!(!home.path().join(BACKUP).exists());
 }

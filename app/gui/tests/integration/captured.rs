@@ -1,9 +1,9 @@
 //! The system the readers answer with when a test gives none, from the Lima VM captures.
 
+use core::sync::atomic::AtomicBool;
+use core::time::Duration;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
-use std::sync::atomic::AtomicBool;
-use std::time::Duration;
 
 use egui_kittest::{Harness, HarnessBuilder};
 use futures_lite::future::Boxed;
@@ -24,10 +24,10 @@ use toolbox_gui::{App, Setup, reader, snapshot};
 use toolbox_news::NewsSource as _;
 use toolbox_plan::{
     DnsProvider, GarudaUpdateFlag, GrubMenu, GrubPlatform, GrubState, LocaleEntry, LocaleName,
-    PackageName, UnitScope, UserConfigEdit, UserName, WifiBackend,
+    PackageName, Toggle, UnitScope, UserConfigEdit, UserName, WifiBackend,
 };
 use toolbox_services::catalogs::Catalogs;
-use toolbox_services::dkms::Dkms;
+use toolbox_services::dkms::{Dkms, DkmsFailure};
 use toolbox_state::parts::{MaskedUnits, MaskedUserUnits};
 use toolbox_system::{
     BootMenuSource, CallError, Chosen, FileChooser, Host, LockProblem, LockSource, MenuRead,
@@ -60,7 +60,7 @@ impl UnitLister for CapturedUnits {
             UnitScope::User => Err(CallError::Unavailable),
         };
 
-        Box::pin(std::future::ready(listed))
+        Box::pin(core::future::ready(listed))
     }
 }
 
@@ -68,7 +68,7 @@ impl UnitLister for CapturedUnits {
 struct NoLocks;
 
 impl LockSource for NoLocks {
-    fn locks(&self) -> Result<BTreeMap<UserName, bool>, LockProblem> {
+    fn locks(&self) -> Result<BTreeMap<UserName, Toggle>, LockProblem> {
         Ok(BTreeMap::new())
     }
 }
@@ -128,8 +128,8 @@ fn covered(mut setup: Setup, ctx: &egui::Context) -> Setup {
         news: Some(reader::spawn_fallible(handle, repaint(), "news", || {
             SampleNews.news()
         })),
-        dkms: Some(reader::spawn(handle, repaint(), "dkms", || {
-            Dkms::Modules(parse_status(INSTALLED_DKMS))
+        dkms: Some(reader::spawn_fallible(handle, repaint(), "dkms", || {
+            Ok::<_, DkmsFailure>(Dkms::Modules(parse_status(INSTALLED_DKMS)))
         })),
         units: Some(units::spawn(
             handle,

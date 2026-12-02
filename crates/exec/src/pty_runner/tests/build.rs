@@ -1,7 +1,8 @@
+use core::time::Duration;
 use std::fs;
 use std::path::Path;
 use std::sync::mpsc::channel;
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 use toolbox_plan::procedure::Builtin;
 use toolbox_plan::protocol::{Answer, Event, Outcome};

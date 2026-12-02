@@ -1,10 +1,10 @@
 #[cfg(test)]
 mod tests;
 
+use core::sync::atomic::AtomicBool;
 use std::io;
 use std::path::Path;
 use std::sync::Arc;
-use std::sync::atomic::AtomicBool;
 
 use toolbox_exec::{Environment, locate_program, sdboot_menu};
 use toolbox_plan::procedure::uki_rebuilds;

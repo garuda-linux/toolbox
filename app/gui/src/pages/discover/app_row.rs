@@ -67,8 +67,8 @@ impl AppGroup {
         let ctx = ui.ctx();
         let category = group.category;
         Self {
-            id: category.id().to_owned(),
-            title: category_title(ctx, category.id(), category.title()),
+            id: category.id().to_string(),
+            title: category_title(ctx, category.id().as_str(), category.title()),
             count: group.rows.len().to_string(),
             rows: group
                 .rows

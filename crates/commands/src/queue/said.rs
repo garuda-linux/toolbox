@@ -35,7 +35,9 @@ impl Failed {
                 Some((error, hint)) => say(out, error, hint),
                 None => say_error(out, unpicked.message()),
             },
-            Self::Store(Problem::File(raw)) => failure(out, "the queue could not be saved", raw),
+            Self::Store(problem @ (Problem::File(_) | Problem::Domains(_))) => {
+                failure(out, "the queue could not be saved", &problem.to_string());
+            }
             Self::Homeless => say_error(
                 out,
                 "the queue has no folder: set HOME or XDG_STATE_HOME to an absolute folder",

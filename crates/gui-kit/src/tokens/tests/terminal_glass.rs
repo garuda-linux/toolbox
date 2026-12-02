@@ -47,7 +47,7 @@ fn printed(palette: &Palette, tokens: &Tokens) -> Vec<(String, Color32)> {
         )
     });
 
-    std::iter::once(("text".to_owned(), palette.text))
+    core::iter::once(("text".to_owned(), palette.text))
         .chain(colours)
         .collect()
 }
@@ -96,7 +96,7 @@ fn printed_colours_read_on_the_solid_terminal_and_on_the_glass() {
             own.map(|backdrop| laid_on(tokens.terminal_glass, laid_on(tokens.frost, backdrop)));
 
         for (name, ink) in printed(&palette, &tokens) {
-            for backdrop in std::iter::once(tokens.terminal).chain(glassy) {
+            for backdrop in core::iter::once(tokens.terminal).chain(glassy) {
                 let ratio = contrast(ink, backdrop);
                 assert!(
                     ratio >= 4.5,

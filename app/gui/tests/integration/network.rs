@@ -1,6 +1,6 @@
+use core::time::Duration;
 use std::collections::BTreeSet;
 use std::sync::Arc;
-use std::time::Duration;
 
 use egui::Theme;
 use egui::accesskit::Role;
@@ -10,7 +10,7 @@ use tokio::runtime::Runtime;
 use toolbox_core::domains::{CurrentWifiBackend, InstalledPackages};
 use toolbox_core::features::network::{
     BlacklistEntry, Category, Connectivity, DefaultRoute, Device, ModuleFacts, NetworkModule,
-    Radio, RadioAccess, RadioKind, RadioTarget, pci_devices,
+    Radio, RadioAccess, RadioKind, RadioSwitch, RadioTarget, pci_devices,
 };
 use toolbox_core::features::services::{ActiveState, FileState, UnitInfo};
 use toolbox_core::{ChangeSet, Snapshot};
@@ -59,7 +59,7 @@ impl NetworkSource for Machine {
         RadioAccess::Allowed
     }
 
-    fn set_radio(&self, _target: RadioTarget, _blocked: bool) -> Result<(), ProbeError> {
+    fn set_radio(&self, _target: RadioTarget, _switch: RadioSwitch) -> Result<(), ProbeError> {
         Ok(())
     }
 
@@ -106,7 +106,7 @@ impl NetworkActions for Actions {
         Box::pin(async { Ok(Vec::new()) })
     }
 
-    fn set_radio(&self, _target: RadioTarget, _blocked: bool) -> Result<(), ProbeError> {
+    fn set_radio(&self, _target: RadioTarget, _switch: RadioSwitch) -> Result<(), ProbeError> {
         Ok(())
     }
 }

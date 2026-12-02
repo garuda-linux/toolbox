@@ -7,11 +7,12 @@
 #[cfg(test)]
 mod tests;
 
+use std::fs::{self, File};
+use std::io;
 use std::path::{Path, PathBuf};
-use std::{fs, io};
 
 use toolbox_fs::{Mode, Permissions, Replace};
-use toolbox_plan::{Rewrite, Toggle, UserConfigEdit};
+use toolbox_plan::{MAX_CONFIG_BYTES, Rewrite, Toggle, UserConfigEdit};
 
 use super::settings::FileChange;
 
@@ -66,8 +67,9 @@ pub(super) fn resolve(path: &Path) -> io::Result<PathBuf> {
 }
 
 fn read_optional(path: &Path) -> io::Result<Option<Vec<u8>>> {
-    match fs::read(path) {
-        Ok(bytes) => Ok(Some(bytes)),
+    match File::open(path).and_then(|file| toolbox_fs::read_capped(file, MAX_CONFIG_BYTES)) {
+        Ok(Some(bytes)) => Ok(Some(bytes)),
+        Ok(None) => Err(io::ErrorKind::FileTooLarge.into()),
         Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
         Err(error) => Err(error),
     }

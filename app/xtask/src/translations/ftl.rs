@@ -271,7 +271,7 @@ pub fn unmarked_values(file: &str) -> Vec<(String, String)> {
         .filter_map(|span| {
             let (_, first) = lines.get(span.start)?.split_once('=')?;
             let rest = lines.get(span.start + 1..span.end)?;
-            let value = std::iter::once(first.strip_prefix(' ').unwrap_or(first))
+            let value = core::iter::once(first.strip_prefix(' ').unwrap_or(first))
                 .chain(rest.iter().copied())
                 .collect::<Vec<_>>()
                 .join("\n");

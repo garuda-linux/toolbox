@@ -10,7 +10,7 @@ use toolbox_plan::protocol::Outcome;
 use toolbox_plan::{REPAIR_ROOT, RepairMount, RepairNeed};
 
 use super::testing::Machine;
-use super::{Lacking, installed_system, prepare_mount};
+use super::{Lacking, MountError, PreflightError, installed_system, prepare_mount};
 use crate::test_support::run_builtin as run;
 
 fn mounted(root: &Path) -> PathBuf {
@@ -59,8 +59,25 @@ fn a_symlink_on_the_way_to_the_mount_point_is_refused() {
     fs::create_dir_all(&elsewhere).unwrap();
     symlink(&elsewhere, machine.root().join("run/garuda-toolbox")).unwrap();
 
-    assert!(prepare_mount(machine.root()).is_err());
+    assert!(matches!(
+        prepare_mount(machine.root()),
+        Err(MountError::Io(_))
+    ));
     assert_eq!(fs::read_dir(&elsewhere).unwrap().count(), 0);
+}
+
+/// Edit: the captured `/` mount of the Lima VM added again at the
+/// repair's folder.
+#[test]
+fn a_mount_left_at_the_mount_point_is_a_leftover_not_an_io_error() {
+    let mut machine = Machine::lima();
+
+    machine.mount_as("/", "/dev/vda2", &format!("/{REPAIR_ROOT}"));
+
+    assert!(matches!(
+        prepare_mount(machine.root()),
+        Err(MountError::Leftover(PreflightError::Leftover { point: _ }))
+    ));
 }
 
 #[test]

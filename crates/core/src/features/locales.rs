@@ -3,8 +3,8 @@ mod packs;
 mod tests;
 pub mod view;
 
+use core::iter;
 use std::collections::BTreeSet;
-use std::iter;
 
 pub use packs::{LanguagePack, PackOrder, PackRow, language_packs, pack_order, pack_pick};
 use toolbox_plan::{LocaleEntry, LocaleName, is_builtin_locale};
@@ -99,7 +99,7 @@ pub fn wanted_enabled(snapshot: &Snapshot, changes: &ChangeSet) -> BTreeSet<Loca
         .collect()
 }
 
-pub fn wanted_system(snapshot: &Snapshot, changes: &ChangeSet) -> Option<LocaleName> {
+pub(crate) fn wanted_system(snapshot: &Snapshot, changes: &ChangeSet) -> Option<LocaleName> {
     changes
         .wish::<SystemLocales>(&Single)
         .cloned()

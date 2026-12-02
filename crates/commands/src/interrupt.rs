@@ -7,8 +7,8 @@
 #[cfg(test)]
 mod tests;
 
-use std::ops::RangeInclusive;
-use std::sync::atomic::{AtomicU8, Ordering};
+use core::ops::RangeInclusive;
+use core::sync::atomic::{AtomicU8, Ordering};
 use std::sync::{Arc, OnceLock};
 
 use crossbeam_channel::{Receiver, Sender, TrySendError};

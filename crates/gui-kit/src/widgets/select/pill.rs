@@ -1,7 +1,7 @@
 //! The closed pill of a dropdown, painted as the app's push button, with
 //! its chevron.
 
-use std::f32::consts::PI;
+use core::f32::consts::PI;
 
 use egui::{Color32, Event, Rect, Response, Ui, Vec2, pos2, vec2};
 

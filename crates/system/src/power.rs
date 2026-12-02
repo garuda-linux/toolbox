@@ -5,7 +5,7 @@
 #[cfg(test)]
 mod tests;
 
-use std::fmt::Debug;
+use core::fmt::Debug;
 
 use futures_lite::future::Boxed;
 use toolbox_plan::UnitScope;

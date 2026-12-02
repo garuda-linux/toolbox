@@ -18,7 +18,7 @@ fn click(configs: &mut Configs, command: ConfigsCommand) -> crate::page_service:
 fn an_unknown_row_is_refused_with_its_key_until_dismissed() {
     let mut configs = Configs::default();
 
-    let handled = click(&mut configs, ConfigsCommand::Edit("nope".to_owned()));
+    let handled = click(&mut configs, ConfigsCommand::Edit("nope".parse().unwrap()));
 
     assert!(handled.taken);
     assert_eq!(handled.answers, []);
@@ -40,13 +40,16 @@ fn an_unknown_row_is_refused_with_its_key_until_dismissed() {
 fn an_open_and_a_view_of_an_unknown_row_are_refused_too() {
     let mut configs = Configs::default();
 
-    click(&mut configs, ConfigsCommand::Open("home".to_owned()));
+    click(&mut configs, ConfigsCommand::Open("home".parse().unwrap()));
     assert_eq!(
         configs.refusal().map(|refused| refused.subject.as_str()),
         Some("home")
     );
 
-    click(&mut configs, ConfigsCommand::View("passwd".to_owned()));
+    click(
+        &mut configs,
+        ConfigsCommand::View("passwd".parse().unwrap()),
+    );
     assert_eq!(
         configs.refusal().map(|refused| refused.subject.as_str()),
         Some("passwd")

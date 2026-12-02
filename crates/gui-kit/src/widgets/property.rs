@@ -47,7 +47,7 @@ impl fmt::Debug for PropertyList<'_> {
 struct Property<'a> {
     label: &'a str,
     /// What the copy button copies, `None` for a value without text.
-    copy: Option<String>,
+    copy: Option<&'a str>,
     value: Value<'a>,
 }
 
@@ -77,7 +77,7 @@ impl<'a> PropertyList<'a> {
     pub fn row_copied(&mut self, label: &'a str, value: &'a str) {
         self.rows.push(Property {
             label,
-            copy: Some(value.to_owned()),
+            copy: Some(value),
             value: Value::Text(value),
         });
     }
@@ -87,12 +87,12 @@ impl<'a> PropertyList<'a> {
     pub fn row_with(
         &mut self,
         label: &'a str,
-        copy: Option<&str>,
+        copy: Option<&'a str>,
         value: impl FnOnce(&mut Ui) + 'a,
     ) {
         self.rows.push(Property {
             label,
-            copy: copy.map(str::to_owned),
+            copy,
             value: Value::Widget(Box::new(value)),
         });
     }
@@ -240,7 +240,7 @@ fn show_row(
     paint_small_button(ui, rect, &response, icons::EDIT_COPY);
 
     if response.clicked() {
-        ui.ctx().copy_text(text);
+        ui.ctx().copy_text(text.to_owned());
         toasts::raise(ui.ctx(), ToastKind::Info, texts.copied);
     }
 }

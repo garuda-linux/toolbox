@@ -1,7 +1,7 @@
 //! An Apply whose fresh read of the build orders breaks.
 
+use core::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
-use std::sync::atomic::{AtomicUsize, Ordering};
 
 use tokio::runtime::Runtime;
 use toolbox_plan::PackageName;

@@ -8,17 +8,17 @@ mod editing;
 #[cfg(test)]
 mod tests;
 
+use core::sync::atomic::AtomicBool;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::Arc;
-use std::sync::atomic::AtomicBool;
 use std::{fs, io};
 
-pub use copies::EditFolder;
+pub use copies::{EditFolder, EditFolderError};
 pub use editing::{DryRunEditor, Editing, SystemEditor};
 use toolbox_exec::{ConfigRead, MAX_FOLDER_FILES, ReadError, inspect, read_config_file};
 use toolbox_plan::protocol::MAX_LINE_BYTES;
-use toolbox_plan::{ConfigFilePath, Editor, FetchAnswer, FetchRefusal, HomePath};
+use toolbox_plan::{ConfigFileName, ConfigFilePath, Editor, FetchAnswer, FetchRefusal, HomePath};
 use toolbox_state::configs::{ConfigEntryLocation, ConfigEntrySpec, Found, Link, Listing};
 
 use crate::pkexec::{self, HelperError, HelperRun};
@@ -38,16 +38,38 @@ where
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, thiserror::Error)]
 pub enum ReadProblem {
     /// The file is there for nobody to edit through the toolbox.
+    #[error("the file is refused ({})", .0.into_str())]
     Refused(FetchRefusal),
+    #[error("the helper did not run: {0}")]
     NotRun(pkexec::Refusal),
-    Failed(HelperError),
+    #[error("the helper brought no answer")]
+    Failed(#[source] HelperError),
     /// The user may read the file, yet it could not be read.
-    Unreadable(io::ErrorKind),
+    #[error("the file is unreadable")]
+    Unreadable(#[source] Arc<io::Error>),
+    #[error("the read was cancelled")]
     Cancelled,
 }
+
+/// A read error compares by its kind, as `std::io::Error` has no equality
+/// of its own.
+impl PartialEq for ReadProblem {
+    fn eq(&self, other: &Self) -> bool {
+        match (self, other) {
+            (Self::Refused(one), Self::Refused(two)) => one == two,
+            (Self::NotRun(one), Self::NotRun(two)) => one == two,
+            (Self::Failed(one), Self::Failed(two)) => one == two,
+            (Self::Unreadable(one), Self::Unreadable(two)) => one.kind() == two.kind(),
+            (Self::Cancelled, Self::Cancelled) => true,
+            _ => false,
+        }
+    }
+}
+
+impl Eq for ReadProblem {}
 
 /// Every call blocks.
 pub trait ConfigFileSource: Send + Sync {
@@ -137,7 +159,7 @@ where
                 tracing::info!("{path} is kept from the user, asking the helper");
                 fetch(self.helper.fetch_command(path), cancel)
             }
-            Err(ReadError::Failed(error)) => Err(ReadProblem::Unreadable(error.kind())),
+            Err(ReadError::Failed(error)) => Err(ReadProblem::Unreadable(Arc::new(error))),
         }
     }
 
@@ -169,12 +191,13 @@ fn home_entry(path: &Path, relative: &HomePath, directory: bool) -> Option<Found
         return None;
     }
 
-    let mut names: Vec<String> = fs::read_dir(path)
+    let mut names: Vec<ConfigFileName> = fs::read_dir(path)
         .ok()?
         .flatten()
         .filter(|file| file.path().is_file())
         .filter_map(|file| file.file_name().into_string().ok())
         .filter(|name| HomePath::new(format!("{}/{name}", relative.as_str())).is_ok())
+        .filter_map(|name| ConfigFileName::new(name).ok())
         .collect();
 
     names.sort();
@@ -196,6 +219,7 @@ fn root_entry(root: &Path, path: &ConfigFilePath, directory: bool) -> Option<Fou
             files
                 .into_iter()
                 .filter(|name| path.join(name).is_ok())
+                .filter_map(|name| ConfigFileName::new(name).ok())
                 .collect(),
         )),
         // A link where the catalog has a file is worth a line that says

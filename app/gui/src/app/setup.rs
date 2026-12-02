@@ -1,11 +1,12 @@
+use core::convert::Infallible;
 use std::sync::Arc;
 
 use eframe::CreationContext;
 use fluent_templates::LanguageIdentifier;
 use tokio::sync::watch;
 use toolbox_core::ChangeSet;
-use toolbox_news::News;
-use toolbox_services::dkms::Dkms;
+use toolbox_news::{News, NewsError};
+use toolbox_services::dkms::{Dkms, DkmsFailure};
 use toolbox_system::{Facts, Notifier, Status};
 
 use super::PreferencesSetup;
@@ -58,16 +59,16 @@ pub struct Setup {
     /// Reads the system. `None` leaves the queue unchecked.
     pub snapshot: Option<SnapshotHandle>,
     /// Asks dkms for its modules. `None` leaves them unknown.
-    pub dkms: Option<ReaderHandle<Dkms>>,
+    pub dkms: Option<ReaderHandle<Dkms, DkmsFailure>>,
     /// Checks updates, files to merge, the last update and garuda-health
     /// for Home. `None` leaves Home without a status.
-    pub status: Option<ReaderHandle<Status>>,
+    pub status: Option<ReaderHandle<Status, Infallible>>,
     /// Reads the packages, the kernel, the disk and the checks besides the
     /// updates for Home. `None` leaves them unknown.
-    pub facts: Option<ReaderHandle<Facts>>,
+    pub facts: Option<ReaderHandle<Facts, Infallible>>,
     /// Reads the forum's announcements for Home. `None` shows none.
-    pub news: Option<ReaderHandle<News>>,
-    pub programs: Option<ReaderHandle<Programs>>,
+    pub news: Option<ReaderHandle<News, NewsError>>,
+    pub programs: Option<ReaderHandle<Programs, Infallible>>,
     /// `None` leaves Restart without effect.
     pub power: Option<Arc<dyn Power>>,
     pub launcher: Option<Arc<dyn Launcher>>,

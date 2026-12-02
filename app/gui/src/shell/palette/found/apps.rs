@@ -29,7 +29,7 @@ pub fn found(
 
         let row = Row {
             name: title.to_owned(),
-            detail: category_title(ctx, hit.category.id(), hit.category.title()),
+            detail: category_title(ctx, hit.category.id().as_str(), hit.category.title()),
             shortcut: None,
             section: Section::Apps,
             look: Look::Letter {

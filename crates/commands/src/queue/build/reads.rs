@@ -1,8 +1,8 @@
 //! What `queue add` reads of the running system beyond the snapshot, behind
 //! one port so the parity test can answer from memory.
 
+use core::sync::atomic::AtomicBool;
 use std::sync::Arc;
-use std::sync::atomic::AtomicBool;
 
 use tokio::runtime::Runtime;
 use toolbox_core::features::maintenance::Program;

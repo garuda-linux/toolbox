@@ -88,19 +88,13 @@ impl Guard {
         }
     }
 
-    /// The id of the text that says why Apply waits for this guard. Only
-    /// the locks and the AUR read name their own text, the other guards
-    /// wait for the system as a whole.
-    pub const fn hold_text(self, locks: ReadState, aur: ReadState) -> &'static str {
+    /// Why Apply waits for this guard. Only the locks and the AUR read
+    /// name their own part, the other guards wait for the system as a
+    /// whole.
+    pub const fn hold(self, locks: ReadState, aur: ReadState) -> GuardHold {
         match self {
-            Self::UserLocks => match locks {
-                ReadState::Failed => "changes-unread-locks",
-                ReadState::Waiting => "changes-wait-locks",
-            },
-            Self::AurPackages => match aur {
-                ReadState::Failed => "changes-unread-aur",
-                ReadState::Waiting => "changes-wait-aur",
-            },
+            Self::UserLocks => GuardHold::Part(ReadPart::Locks, locks),
+            Self::AurPackages => GuardHold::Part(ReadPart::Aur, aur),
             Self::Users
             | Self::Memberships
             | Self::Kernels
@@ -112,7 +106,35 @@ impl Guard {
             | Self::ModuleBlacklist
             | Self::NewGroups
             | Self::Hblock
-            | Self::WifiBackend => "changes-wait-read",
+            | Self::WifiBackend => GuardHold::System,
+        }
+    }
+}
+
+/// A part of the system no probe reads, read only when a page asks.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum ReadPart {
+    Locks,
+    Aur,
+}
+
+/// Why Apply waits for a guard.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum GuardHold {
+    /// A part read on demand, failed or still due.
+    Part(ReadPart, ReadState),
+    /// The read of the system as a whole.
+    System,
+}
+
+impl GuardHold {
+    pub const fn text_id(self) -> &'static str {
+        match self {
+            Self::Part(ReadPart::Locks, ReadState::Failed) => "changes-unread-locks",
+            Self::Part(ReadPart::Locks, ReadState::Waiting) => "changes-wait-locks",
+            Self::Part(ReadPart::Aur, ReadState::Failed) => "changes-unread-aur",
+            Self::Part(ReadPart::Aur, ReadState::Waiting) => "changes-wait-aur",
+            Self::System => "changes-wait-read",
         }
     }
 }

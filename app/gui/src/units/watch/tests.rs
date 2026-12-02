@@ -1,5 +1,5 @@
+use core::time::Duration;
 use std::sync::Arc;
-use std::time::Duration;
 
 use futures_lite::future::Boxed;
 use tokio::runtime::Handle;
@@ -29,7 +29,7 @@ const fn secs(count: u64) -> Duration {
 fn waits_double_up_to_the_limit() {
     let mut backoff = Backoff::default();
 
-    let waits: Vec<Duration> = std::iter::repeat_with(|| backoff.after(Duration::ZERO).0)
+    let waits: Vec<Duration> = core::iter::repeat_with(|| backoff.after(Duration::ZERO).0)
         .take(7)
         .collect();
 

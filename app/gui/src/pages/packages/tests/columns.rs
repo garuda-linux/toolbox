@@ -6,7 +6,7 @@ use egui::{Key, vec2};
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable as _;
 
-use super::super::PackagesPage;
+use super::super::{PackagesPage, Side};
 use super::{fixture, gimp_details, name, open_row};
 use crate::testing::PageState;
 
@@ -66,7 +66,10 @@ fn the_arrow_keys_move_the_selection_and_the_details_follow() {
 
     // The start view lists gegl, gimp, leftover and paru, so Down from gimp
     // lands on leftover, whose details replace gimp's.
-    assert_eq!(harness.state().page.open, Some(name("leftover")));
+    assert_eq!(
+        harness.state().page.open,
+        Some((name("leftover"), Side::Repositories))
+    );
     assert!(
         harness
             .query_by_role_and_label(Role::Heading, "leftover")
@@ -78,7 +81,7 @@ fn the_arrow_keys_move_the_selection_and_the_details_follow() {
             .is_none()
     );
     assert_eq!(
-        harness.state().page.selection(false).as_deref(),
+        harness.state().page.selection(Side::Repositories),
         Some("leftover")
     );
     assert!(

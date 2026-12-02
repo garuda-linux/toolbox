@@ -40,7 +40,7 @@ impl Bus for Fake {
     async fn claim(&self) -> Result<Option<Self::Held>, Self::Error> {
         match self.claim.clone() {
             Some(answer) => answer.map(|first| first.then_some("held")),
-            None => std::future::pending().await,
+            None => core::future::pending().await,
         }
     }
 
@@ -48,7 +48,7 @@ impl Bus for Fake {
         self.handed.lock().push(activation.clone());
         match self.hand_over.clone() {
             Some(answer) => answer,
-            None => std::future::pending().await,
+            None => core::future::pending().await,
         }
     }
 }

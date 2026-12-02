@@ -1,8 +1,9 @@
 //! A read waits for the password dialog until the caller's flag ends it.
 
+use core::sync::atomic::AtomicBool;
+use core::time::Duration;
 use std::sync::Arc;
-use std::sync::atomic::AtomicBool;
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 use super::super::{ConfigFileSource as _, ReadProblem};
 use super::System;

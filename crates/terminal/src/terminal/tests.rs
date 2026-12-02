@@ -33,7 +33,7 @@ fn lines_scrolled_off_the_top_stay_in_the_scrollback() {
     let mut terminal = fed(10, 3, &numbered_lines(0..10));
     let mut scrolled = |lines: i32| {
         terminal.scroll(lines);
-        terminal.view().row_texts()
+        crate::testing::row_texts(&terminal.view())
     };
 
     assert_eq!(scrolled(0_i32), ["line8", "line9", ""]);

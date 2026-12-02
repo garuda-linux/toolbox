@@ -1,6 +1,6 @@
 //! Restarting the computer through logind, which asks polkit itself.
 
-use std::fmt::Debug;
+use core::fmt::Debug;
 use std::sync::Arc;
 
 use tokio::runtime::Handle;

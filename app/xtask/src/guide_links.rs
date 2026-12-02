@@ -4,11 +4,7 @@
 
 use crate::Failure;
 
-pub fn guide_links(args: &[String]) -> Result<String, Failure> {
-    if !args.is_empty() {
-        return Err(Failure::Usage);
-    }
-
+pub fn guide_links() -> Result<String, Failure> {
     let broken = toolbox_guide::broken_links(toolbox_guide::embedded());
     if broken.is_empty() {
         Ok("every link in the guide finds its page and heading".to_owned())

@@ -1,6 +1,8 @@
 #[cfg(test)]
 mod tests;
 
+use std::borrow::Cow;
+
 use serde::Serialize;
 use tokio::runtime::Runtime;
 use toolbox_cli::Exit;
@@ -168,7 +170,7 @@ pub fn pack(args: &PackArgs, want: Toggle, snapshot: &Snapshot) -> Result<Plan, 
     toggle_pack(&package, want, &mut changes, snapshot).map_err(|refused| {
         match refused.refusal {
             LocaleRefusal::Package(kept) => {
-                crate::packages::kept_package(package.as_str(), kept, &refused.subject)
+                crate::packages::kept_package(package.as_str(), kept, refused.subject.as_str())
             }
             LocaleRefusal::SystemLocale | LocaleRefusal::LastLocale | LocaleRefusal::NotEnabled => {
                 Refused::page_rule(why::locale(refused.refusal))
@@ -230,9 +232,9 @@ pub fn pack_listing<'a>(rows: &[&'a PackRow]) -> Listing<'a> {
                 };
 
                 let cells = [row.package.as_str(), row.locale.as_str(), state];
-                Row::cells(mark, &cells)
+                Row::new(mark, cells)
             })
             .collect(),
-        hint: hint.map(str::to_owned),
+        hint: hint.map(Cow::Borrowed),
     }
 }

@@ -1,7 +1,8 @@
 //! Waiting for a background job in tests, shared with the app's own
 //! tests through `toolbox_gui::testing`.
 
-use std::time::{Duration, Instant};
+use core::time::Duration;
+use std::time::Instant;
 
 /// How long a test waits for a background job: long enough for a loaded
 /// machine, short enough for a hung test.

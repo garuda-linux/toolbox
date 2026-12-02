@@ -1,6 +1,6 @@
+use core::sync::atomic::{AtomicUsize, Ordering};
+use core::time::Duration;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicUsize, Ordering};
-use std::time::Duration;
 
 use tokio::runtime::Runtime;
 use toolbox_core::features::bootrepair::page::{Booted, Facts, Offer, Progress};

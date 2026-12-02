@@ -18,11 +18,12 @@ mod units;
 mod user_configs;
 mod users;
 
+use core::fmt::Display;
 use std::borrow::Cow;
-use std::fmt::Display;
 
 pub use accounts::{AccountLockFlags, Accounts, CurrentUser, Group, User};
-pub use aur::{AurPackages, AurWish, BuildOrder, drop_build, queued_builds, waiting_orders};
+pub(crate) use aur::queued_builds;
+pub use aur::{AurPackages, AurWish, BuildOrder, drop_build, waiting_orders};
 pub use boot::{
     BootLoader, CurrentGrub, CurrentLoader, GrubDefaults, KernelCmdline, KernelKey, KernelSetting,
     LoaderSettingsDomain, PlymouthState, PlymouthThemes, SdBootKernel, SdBootKernelDomain,

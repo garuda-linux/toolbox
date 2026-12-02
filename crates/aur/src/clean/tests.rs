@@ -23,7 +23,7 @@ fn a_blank_optional_value_is_none() {
 #[test]
 fn a_list_is_bounded_in_entries_and_length() {
     let long = "x".repeat(ENTRY_CHARS + 10);
-    let entries: Vec<String> = std::iter::repeat_n(long, LIST_ENTRIES + 5).collect();
+    let entries: Vec<String> = core::iter::repeat_n(long, LIST_ENTRIES + 5).collect();
 
     let kept = list(&entries);
 

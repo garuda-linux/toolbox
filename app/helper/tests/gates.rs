@@ -7,7 +7,7 @@ use common::{TestResult, events, helper, outcomes, request};
 use toolbox_plan::protocol::{Event, Mode, Outcome, Request, encode};
 use toolbox_plan::{RootAction, Step, StepId};
 
-fn gated_request(gates: &[u32]) -> Result<String, Box<dyn std::error::Error>> {
+fn gated_request(gates: &[u32]) -> Result<String, Box<dyn core::error::Error>> {
     let steps = [RootAction::RefreshKeyring, RootAction::CleanPackageCache]
         .into_iter()
         .zip(1_u32..)

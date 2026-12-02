@@ -10,7 +10,7 @@
 #[cfg(test)]
 mod tests;
 
-use std::ops::Range;
+use core::ops::Range;
 
 use egui::scroll_area::{ScrollArea, ScrollAreaOutput, ScrollBarVisibility};
 use egui::{Color32, Context, CornerRadius, Rangef, Rect, Ui, lerp, pos2};

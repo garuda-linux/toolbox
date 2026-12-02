@@ -11,10 +11,11 @@ mod tests;
 mod aur;
 mod cache;
 
+use core::time::Duration;
 use std::collections::BTreeSet;
 use std::path::Path;
 use std::process::Command;
-use std::time::Duration;
+use std::sync::Arc;
 
 use toolbox_catalog::{
     ColourSchemeCatalog, ConfigFileCatalog, SKEL_ROOT, SchemeMode, ToggleCatalog,
@@ -332,7 +333,7 @@ fn services(scope: UnitScope) -> Vec<String> {
         runtime.block_on(async { tokio::time::timeout(SYSTEMD_WAIT, Systemd.list(scope)).await });
 
     match listed {
-        Ok(Ok(units)) => lists::services(&units)
+        Ok(Ok(units)) => lists::services(Arc::unwrap_or_clone(units))
             .into_iter()
             .map(|row| row.name.as_str().to_owned())
             .collect(),
@@ -355,7 +356,7 @@ pub fn config_keys() -> Vec<String> {
 /// `system` and the colour schemes of dark or light mode, as
 /// `settings set` takes them.
 pub fn scheme_names(catalog: &ColourSchemeCatalog, mode: SchemeMode) -> Vec<String> {
-    std::iter::once("system".to_owned())
+    core::iter::once("system".to_owned())
         .chain(catalog.of(mode).map(|scheme| scheme.id().to_string()))
         .collect()
 }

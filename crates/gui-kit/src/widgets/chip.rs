@@ -5,7 +5,7 @@ use egui::{
     Align, Color32, Id, Rect, Response, Role, Sense, Stroke, StrokeKind, Ui, Vec2, WidgetInfo,
     pos2, vec2,
 };
-pub use line::{chips, counted_chips, named_chips, toggle_chips};
+pub use line::{Chip, chips, counted_chips, named_chips, toggle_chips};
 
 use super::focus::focus_from_keyboard;
 use super::mark_word::mark_and_word;

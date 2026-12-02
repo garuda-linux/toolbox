@@ -19,23 +19,25 @@ pub enum Locks {
     #[default]
     NotAsked,
     Loading,
-    Known(BTreeMap<UserName, bool>),
+    Known(BTreeMap<UserName, Toggle>),
     Refused(Refusal),
     Unknown,
 }
 
-impl Locks {
-    pub fn of_answer(answer: Result<BTreeMap<UserName, bool>, LockProblem>) -> Self {
+impl From<Result<BTreeMap<UserName, Toggle>, LockProblem>> for Locks {
+    fn from(answer: Result<BTreeMap<UserName, Toggle>, LockProblem>) -> Self {
         match answer {
             Ok(flags) => Self::Known(flags),
             Err(LockProblem::Refused(refusal)) => Self::Refused(refusal),
             Err(LockProblem::Failed(_)) => Self::Unknown,
         }
     }
+}
 
+impl Locks {
     pub fn of(&self, user: &UserName) -> Option<Toggle> {
         match self {
-            Self::Known(flags) => flags.get(user).copied().map(Toggle::from_on),
+            Self::Known(flags) => flags.get(user).copied(),
             Self::NotAsked | Self::Loading | Self::Refused(_) | Self::Unknown => None,
         }
     }

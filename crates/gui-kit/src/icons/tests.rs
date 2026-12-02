@@ -48,7 +48,7 @@ fn every_icon_asks_the_theme_for_its_own_file() {
 
     assert_eq!(files.len(), ALL.len());
     for icon in ALL {
-        let text = std::str::from_utf8(icon.bundled()).unwrap();
+        let text = core::str::from_utf8(icon.bundled()).unwrap();
         assert!(text.contains("<svg"), "{} is no SVG", icon.name());
     }
 }
@@ -126,7 +126,7 @@ fn a_glyph_and_a_colour_icon_of_one_name_ask_for_different_files() {
 #[test]
 fn tinted_glyphs_come_from_breeze_dark() {
     for icon in ALL.iter().filter(|icon| icon.is_glyph()) {
-        let text = std::str::from_utf8(icon.bundled()).unwrap();
+        let text = core::str::from_utf8(icon.bundled()).unwrap();
 
         assert!(
             !text.contains("#232629"),
@@ -189,7 +189,7 @@ fn a_glyph_theme_file_is_a_mask_that_keeps_only_shape_and_alpha() {
     theme.insert(super::SECURITY_HIGH, Arc::from(TWO_COLOURS.as_bytes()));
 
     let file = &theme.files[super::SECURITY_HIGH.theme_name()];
-    let text = std::str::from_utf8(&file.svg).unwrap();
+    let text = core::str::from_utf8(&file.svg).unwrap();
 
     assert!(file.tinted);
     let painted: Vec<String> = colours(text)
@@ -211,7 +211,7 @@ fn a_colour_theme_file_keeps_its_text_parts_open_for_the_ink() {
     );
 
     let file = &theme.files[colour::SYSTEM_SOFTWARE_INSTALL.theme_name()];
-    let text = std::str::from_utf8(&file.svg).unwrap();
+    let text = core::str::from_utf8(&file.svg).unwrap();
 
     assert!(!file.tinted);
     assert!(text.contains("currentColor"), "{text}");
@@ -340,7 +340,7 @@ fn one_colour_glyphs_carry_no_colour_besides_their_ink() {
         .iter()
         .filter(|icon| icon.is_glyph())
         .filter_map(|icon| {
-            let text = std::str::from_utf8(icon.bundled()).unwrap();
+            let text = core::str::from_utf8(icon.bundled()).unwrap();
             let fixed: Vec<String> = colours(text)
                 .into_iter()
                 .filter(|colour| colour != "fcfcfc")
@@ -355,7 +355,7 @@ fn one_colour_glyphs_carry_no_colour_besides_their_ink() {
 
 #[test]
 fn a_bundled_warning_is_drawn_in_its_class_colour() {
-    let warning = std::str::from_utf8(colour::DIALOG_WARNING.bundled()).unwrap();
+    let warning = core::str::from_utf8(colour::DIALOG_WARNING.bundled()).unwrap();
 
     assert!(warning.contains(r##"fill="#f67400""##), "{warning}");
 }

@@ -3,7 +3,7 @@
 #[cfg(test)]
 mod tests;
 
-use std::time::Duration;
+use core::time::Duration;
 
 /// `took` as `4.2 s`, `1 min 3 s` or `1 h 5 min`. Each form rounds to its
 /// own unit, so a step of 59.96 seconds reads `1 min`, not `60.0 s`.

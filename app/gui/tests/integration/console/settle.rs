@@ -1,8 +1,9 @@
 //! Waits for the Console to reach the state a test looks at, never for a
 //! fixed time.
 
+use core::time::Duration;
 use std::path::PathBuf;
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable as _;

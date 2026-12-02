@@ -55,7 +55,7 @@ pub use aur_route::{RouteSource, SystemRoute};
 pub use boot::{BootMenuSource, BootSource, MenuRead, SystemBoot, SystemBootMenu, grub_platform};
 pub use bus::CallError;
 pub use config_files::{
-    ConfigFileSource, DryRunEditor, EditFolder, Editing, HelperFetch, ReadProblem,
+    ConfigFileSource, DryRunEditor, EditFolder, EditFolderError, Editing, HelperFetch, ReadProblem,
     SystemConfigFiles, SystemEditor,
 };
 pub use diagnostics::{DiagnosticSource, HelperReads, SystemDiagnostics};

@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 use std::fs;
 
-use toolbox_plan::{ConfigWord, HomePath, UserConfigEdit};
+use toolbox_plan::{ConfigWord, HomePath, MAX_CONFIG_BYTES, UserConfigEdit};
 use toolbox_state::parts::UserConfigStates;
 
 use super::{HomeConfigs, UserConfigSource as _};
@@ -49,6 +49,19 @@ fn reads_each_edit_and_leaves_out_what_cannot_be_read() {
         states,
         UserConfigStates(BTreeMap::from([(kwin(), true), (audio(), false)]))
     );
+}
+
+#[test]
+fn a_file_past_the_limit_is_left_out() {
+    let home = tempfile::tempdir().unwrap();
+    let mut huge = toolbox_plan::testing::user_config::INSTALLED_KWINRC.to_owned();
+    huge.push_str(&"#".repeat(MAX_CONFIG_BYTES));
+    fs::create_dir_all(home.path().join(".config")).unwrap();
+    fs::write(home.path().join(".config/kwinrc"), huge).unwrap();
+
+    let states = HomeConfigs::new(home.path()).states(&[kwin()]).unwrap();
+
+    assert_eq!(states, UserConfigStates::default());
 }
 
 #[test]

@@ -1,6 +1,6 @@
 mod layout;
 
-use std::time::Duration;
+use core::time::Duration;
 
 use egui::accesskit::Role;
 use egui::{Ui, ViewportId};

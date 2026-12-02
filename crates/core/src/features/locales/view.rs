@@ -17,13 +17,18 @@ use crate::features::locales::{
     all_rows, language_packs, system_choices as offered, wanted_enabled,
 };
 use crate::features::packages::queue;
+use crate::features::toggles::Subject;
 use crate::{ChangeSet, Single, Snapshot, Toggle};
+
+/// The language and territory of a locale, `None` where the system names
+/// none.
+pub type LocaleWords = (Option<String>, Option<String>);
 
 #[derive(Debug, PartialEq, Eq)]
 pub struct LanguagePackRow {
-    pub pack: String,
-    pub base: String,
-    pub locale_code: String,
+    pub pack: PackageName,
+    pub base: PackageName,
+    pub locale_code: LocaleName,
     /// `None` where the system names no language for the locale.
     pub language: Option<String>,
     /// `None` where the language has no territory.
@@ -47,7 +52,7 @@ pub fn locales(snapshot: &Snapshot, changes: &ChangeSet) -> Vec<LocaleRow> {
     all_rows(snapshot, changes)
 }
 
-pub fn system_current(snapshot: &Snapshot) -> Option<LocaleName> {
+pub(crate) fn system_current(snapshot: &Snapshot) -> Option<LocaleName> {
     snapshot.part::<CurrentSystemLocale>()?.0.clone()
 }
 
@@ -60,30 +65,19 @@ pub fn system_shown(snapshot: &Snapshot, changes: &ChangeSet) -> Option<LocaleNa
     system_queued(changes).or_else(|| system_current(snapshot))
 }
 
-pub fn system_choices(snapshot: &Snapshot, changes: &ChangeSet) -> Vec<String> {
-    offered(snapshot, changes)
-        .iter()
-        .map(LocaleName::to_string)
-        .collect()
-}
-
-/// The language and territory of each system choice, in the same order,
-/// `None` where the system names none.
-pub fn system_choice_names(
-    snapshot: &Snapshot,
-    changes: &ChangeSet,
-) -> Vec<(Option<String>, Option<String>)> {
+pub fn system_choices(snapshot: &Snapshot, changes: &ChangeSet) -> Vec<(LocaleName, LocaleWords)> {
     let names = snapshot.part::<LocaleNames>();
 
     offered(snapshot, changes)
-        .iter()
+        .into_iter()
         .map(|locale| {
-            let name = names.and_then(|names| names.of(locale));
-
-            (
+            let name = names.and_then(|names| names.of(&locale));
+            let words = (
                 language(name).map(str::to_owned),
                 territory(name).map(str::to_owned),
-            )
+            );
+
+            (locale, words)
         })
         .collect()
 }
@@ -101,7 +95,7 @@ pub fn toggle_pack(
     wish: Toggle,
     changes: &mut ChangeSet,
     snapshot: &Snapshot,
-) -> Result<bool, Refused<Refusal>> {
+) -> Result<bool, Refused<Refusal, Subject>> {
     let listed = packs_of(snapshot, changes)
         .is_some_and(|packs| packs.iter().any(|pack| pack.package == *package));
 
@@ -117,7 +111,7 @@ pub fn toggle_pack(
         queue::may_remove(package, changes, snapshot).map_err(|refused| {
             Refused::new(
                 Refusal::Package(refused.refusal),
-                refused.subject.to_string(),
+                Subject::Package(refused.subject),
             )
         })?;
     }
@@ -144,7 +138,7 @@ pub fn add_missing_packs(changes: &mut ChangeSet, snapshot: &Snapshot) -> usize 
 
 /// Drops the queued installs of language packs whose locale is no longer
 /// wanted. Returns how many went, `None` without the package lists.
-pub fn drop_stranded_packs(changes: &mut ChangeSet, snapshot: &Snapshot) -> Option<usize> {
+pub(crate) fn drop_stranded_packs(changes: &mut ChangeSet, snapshot: &Snapshot) -> Option<usize> {
     let offered = snapshot.part::<SyncPackages>()?;
     let installed = snapshot.part::<InstalledPackages>()?;
     let every: BTreeSet<LocaleEntry> = super::known(snapshot).into_iter().collect();
@@ -177,8 +171,9 @@ fn packs_of(snapshot: &Snapshot, changes: &ChangeSet) -> Option<Vec<LanguagePack
     ))
 }
 
-pub fn packs_known(snapshot: &Snapshot, changes: &ChangeSet) -> bool {
-    packs_of(snapshot, changes).is_some()
+/// Whether [`pack_rows`] can list the packs: it needs both package lists.
+pub fn packs_known(snapshot: &Snapshot) -> bool {
+    snapshot.part::<SyncPackages>().is_some() && snapshot.part::<InstalledPackages>().is_some()
 }
 
 pub fn packs_missing(rows: &[PackRow]) -> usize {
@@ -211,9 +206,9 @@ pub fn pack_rows(snapshot: &Snapshot, changes: &ChangeSet) -> Vec<PackRow> {
 
 fn pack_row(row: &PackRow) -> LanguagePackRow {
     LanguagePackRow {
-        pack: row.pack.package.as_str().to_owned(),
-        base: row.pack.base.as_str().to_owned(),
-        locale_code: row.pack.locale.as_str().to_owned(),
+        pack: row.pack.package.clone(),
+        base: row.pack.base.clone(),
+        locale_code: row.pack.locale.clone(),
         language: language(row.name.as_ref()).map(str::to_owned),
         territory: territory(row.name.as_ref()).map(str::to_owned),
         installed: row.installed,

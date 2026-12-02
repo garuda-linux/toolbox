@@ -4,7 +4,7 @@ use toolbox_core::features::users::view::LockAction;
 use toolbox_gui_kit::UiExt as _;
 use toolbox_gui_kit::fonts::{BODY, SMALL, Weight};
 use toolbox_gui_kit::widgets::{
-    ButtonKind, RowState, Tone, icon_button_width, menu_item, named_pill_button, pill_button,
+    ButtonKind, RowState, Tone, Wrap, icon_button_width, menu_item, named_pill_button, pill_button,
     pill_width, push_height, rich, row_height, row_menu, split_row_in, status_dot,
     text_block_height_with,
 };
@@ -60,7 +60,7 @@ fn words(ui: &mut Ui, context: &PageContext<'_>, row: &UserRow) {
     let ctx = ui.ctx().clone();
     let tokens = ui.tokens();
     let text = |id: &str| i18n::text(&ctx, id);
-    toolbox_gui_kit::widgets::title_line(ui, false, |ui| {
+    toolbox_gui_kit::widgets::title_line(ui, Wrap::OneLine, |ui| {
         let title = rich(
             ui,
             row.user.name.as_str(),
@@ -211,7 +211,7 @@ fn menu(ui: &mut Ui, context: &PageContext<'_>, row: &UserRow, dialog: &mut Opti
         *dialog = Some(Dialog::Remove(RemoveUser {
             user: name.clone(),
             home: row.user.home_text().to_owned(),
-            groups: row.groups.iter().map(ToString::to_string).collect(),
+            groups: row.groups.iter().cloned().collect(),
             delete_home: false,
         }));
         ui.close();

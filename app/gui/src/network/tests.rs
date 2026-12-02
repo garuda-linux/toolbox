@@ -1,12 +1,12 @@
-use std::net::IpAddr;
+use core::net::IpAddr;
+use core::sync::atomic::{AtomicUsize, Ordering};
+use core::time::Duration;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicUsize, Ordering};
-use std::time::Duration;
 
 use tokio::runtime::Runtime;
 use toolbox_core::Snapshot;
 use toolbox_core::features::network::{
-    Connectivity, DefaultRoute, Device, Radio, RadioAccess, RadioKind, RadioTarget,
+    Connectivity, DefaultRoute, Device, Radio, RadioAccess, RadioKind, RadioSwitch, RadioTarget,
 };
 use toolbox_https::RequestError;
 use toolbox_services::address::AddressSource;
@@ -50,7 +50,7 @@ impl NetworkSource for Machine {
         RadioAccess::Allowed
     }
 
-    fn set_radio(&self, _target: RadioTarget, _blocked: bool) -> Result<(), ProbeError> {
+    fn set_radio(&self, _target: RadioTarget, _switch: RadioSwitch) -> Result<(), ProbeError> {
         self.switches.fetch_add(1, Ordering::SeqCst);
         Err(ProbeError::fake("denied"))
     }
@@ -85,8 +85,8 @@ impl NetworkActions for Actions {
         Box::pin(async { Ok(Vec::new()) })
     }
 
-    fn set_radio(&self, target: RadioTarget, blocked: bool) -> Result<(), ProbeError> {
-        self.0.set_radio(target, blocked)
+    fn set_radio(&self, target: RadioTarget, switch: RadioSwitch) -> Result<(), ProbeError> {
+        self.0.set_radio(target, switch)
     }
 }
 
@@ -188,7 +188,7 @@ fn an_unreachable_service_leaves_the_address_unknown() {
 fn a_refused_radio_switch_is_remembered() {
     let (_runtime, machine, mut network) = start(true);
 
-    network.set_radio(RadioTarget::Wifi, true);
+    network.set_radio(RadioTarget::Wifi, RadioSwitch::Block);
     settle(&mut network, Network::radio_failed);
 
     assert_eq!(machine.switches.load(Ordering::SeqCst), 1);
@@ -197,7 +197,7 @@ fn a_refused_radio_switch_is_remembered() {
 #[test]
 fn a_refresh_forgets_a_refused_radio_switch() {
     let (_runtime, _machine, mut network) = start(true);
-    network.set_radio(RadioTarget::Wifi, true);
+    network.set_radio(RadioTarget::Wifi, RadioSwitch::Block);
     settle(&mut network, Network::radio_failed);
 
     network.refresh();

@@ -1,8 +1,9 @@
+use core::fmt::Write as _;
 use std::collections::BTreeSet;
-use std::fmt::Write as _;
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use anyhow::Context as _;
 use toolbox_catalog::{Check, ToggleCatalog};
 use toolbox_plan::PackageName;
 use toolbox_system::{Libalpm, SyncSource};
@@ -34,8 +35,53 @@ pub struct WikiOptions {
     pub writing: Writing,
 }
 
-pub fn wiki_sync(args: &[String]) -> Result<String, Failure> {
-    let options = parse_options(args).ok_or(Failure::Usage)?;
+#[derive(Debug, clap::Args)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each is a flag of its own on the command line"
+)]
+pub struct WikiArgs {
+    /// Reads the saved pages in this folder instead of fetching them
+    #[arg(long)]
+    local: Option<PathBuf>,
+    /// Where the fetched pages are saved
+    #[arg(long)]
+    sources: Option<PathBuf>,
+    /// Where the catalogs go, data/catalog/apps by default
+    #[arg(long)]
+    out: Option<PathBuf>,
+    /// Keeps the apps only the AUR offers
+    #[arg(long)]
+    include_aur: bool,
+    /// Keeps every repository app when the sync databases cannot be read
+    #[arg(long)]
+    unfiltered: bool,
+    /// Writes the catalogs, else the run only reports
+    #[arg(long)]
+    write: bool,
+    /// Lets the write move an app to another first package
+    #[arg(long, requires = "write")]
+    accept_moves: bool,
+}
+
+impl From<WikiArgs> for WikiOptions {
+    fn from(args: WikiArgs) -> Self {
+        Self {
+            local: args.local,
+            sources: args.sources,
+            out: args.out,
+            include_aur: args.include_aur,
+            unfiltered: args.unfiltered,
+            writing: match (args.write, args.accept_moves) {
+                (true, true) => Writing::WriteAcceptingMoves,
+                (true, false) => Writing::Write,
+                (false, _) => Writing::DryRun,
+            },
+        }
+    }
+}
+
+pub fn wiki_sync(options: WikiOptions) -> Result<String, Failure> {
     let mut report = String::new();
 
     let offered = offered_packages(&Libalpm::system(), &mut report, options.unfiltered)
@@ -63,7 +109,7 @@ pub fn wiki_sync(args: &[String]) -> Result<String, Failure> {
                 .ok();
                 found.push((category, apps));
             }
-            Err(error) => problems.push(error),
+            Err(error) => problems.push(format!("{error:#}")),
         }
     }
 
@@ -87,15 +133,14 @@ pub fn wiki_sync(args: &[String]) -> Result<String, Failure> {
     let moved = moves::moves(&moves::firsts(&catalogs), &lists);
 
     let writes = options.writing != Writing::DryRun;
-    let accepted = options.writing == Writing::WriteAcceptingMoves;
 
-    moves::gate(&moved, writes, accepted).map_err(Failure::Problems)?;
+    moves::gate(&moved, options.writing).map_err(Failure::Problems)?;
 
     for line in &moved {
         writeln!(report, "{line}").ok();
     }
 
-    let summary = finish(&lists, &out, writes).map_err(|error| Failure::Problems(vec![error]))?;
+    let summary = finish(&lists, &out, writes)?;
 
     report.push_str(&summary);
 
@@ -112,7 +157,7 @@ pub fn wiki_sync(args: &[String]) -> Result<String, Failure> {
 /// # Errors
 ///
 /// When a catalog cannot be written.
-pub fn finish(lists: &Lists, out: &Path, write: bool) -> Result<String, String> {
+pub fn finish(lists: &Lists, out: &Path, write: bool) -> anyhow::Result<String> {
     if write {
         return lists.write(out);
     }
@@ -121,36 +166,6 @@ pub fn finish(lists: &Lists, out: &Path, write: bool) -> Result<String, String> 
         "dry run: nothing written to {}. Check the lines above, then pass --write.",
         out.display()
     ))
-}
-
-pub fn parse_options(args: &[String]) -> Option<WikiOptions> {
-    let mut options = WikiOptions::default();
-    let mut write = false;
-    let mut accept_moves = false;
-    let mut rest = args.iter();
-
-    while let Some(arg) = rest.next() {
-        match arg.as_str() {
-            "--include-aur" => options.include_aur = true,
-            "--unfiltered" => options.unfiltered = true,
-            "--write" => write = true,
-            "--accept-moves" => accept_moves = true,
-            "--local" => options.local = Some(PathBuf::from(rest.next()?)),
-            "--sources" => options.sources = Some(PathBuf::from(rest.next()?)),
-            "--out" => options.out = Some(PathBuf::from(rest.next()?)),
-            _ => return None,
-        }
-    }
-
-    // Accepting moves means nothing for a run that writes nothing.
-    options.writing = match (write, accept_moves) {
-        (true, true) => Writing::WriteAcceptingMoves,
-        (true, false) => Writing::Write,
-        (false, false) => Writing::DryRun,
-        (false, true) => return None,
-    };
-
-    Some(options)
 }
 
 /// The packages of the sync databases. Without them the sync fails,
@@ -243,7 +258,7 @@ pub fn shipped(dir: &Path) -> Result<Vec<(Category, ToggleCatalog)>, String> {
     Ok(catalogs)
 }
 
-fn page_text(category: Category, options: &WikiOptions) -> Result<String, String> {
+fn page_text(category: Category, options: &WikiOptions) -> anyhow::Result<String> {
     if let Some(dir) = &options.local {
         return wiki::read_source(category, dir);
     }
@@ -253,8 +268,7 @@ fn page_text(category: Category, options: &WikiOptions) -> Result<String, String
         .clone()
         .unwrap_or_else(|| root().join(SOURCES_DIR));
 
-    fs::create_dir_all(&sources)
-        .map_err(|error| format!("cannot create {}: {error}", sources.display()))?;
+    fs::create_dir_all(&sources).with_context(|| format!("cannot create {}", sources.display()))?;
 
     wiki::fetch(category, &sources)
 }

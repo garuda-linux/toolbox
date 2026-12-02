@@ -24,7 +24,7 @@ use toolbox_core::features::maintenance::opening::{Next, Opening};
 use toolbox_core::features::maintenance::page::{self, LaunchCause, PageTool, ToolRow};
 use toolbox_core::features::maintenance::{RATE_MIRRORS_PACKAGE, Tool};
 use toolbox_core::{ChangeSet, Snapshot};
-use toolbox_plan::{Plan, RootAction, Toggle};
+use toolbox_plan::{EntryId, Plan, RootAction, Toggle};
 use toolbox_services::shelf::Shelf;
 use toolbox_system::mirrors::RankProblem;
 #[cfg(any(test, feature = "testing"))]
@@ -150,7 +150,7 @@ impl Maintenance {
     }
 
     /// How long the ranking under way has run.
-    pub fn ranking_elapsed(&self) -> Option<std::time::Duration> {
+    pub fn ranking_elapsed(&self) -> Option<core::time::Duration> {
         self.ranking_since.map(|since| since.elapsed())
     }
 
@@ -163,7 +163,7 @@ impl Maintenance {
     }
 
     /// Chooses the settings `entry` for the reset, or drops it.
-    pub fn choose(&mut self, entry: &str, wish: Toggle) {
+    pub fn choose(&mut self, entry: &EntryId, wish: Toggle) {
         self.shelf.choose(entry, wish);
     }
 
@@ -178,12 +178,12 @@ impl Maintenance {
 
     /// The install of the ranked list began.
     pub fn mirrorlist_started(&mut self) {
-        self.mirrorlist = std::mem::take(&mut self.mirrorlist).started();
+        self.mirrorlist = core::mem::take(&mut self.mirrorlist).started();
     }
 
     /// Another plan was running, so the list waits for its end.
     pub fn mirrorlist_refused(&mut self) {
-        self.mirrorlist = std::mem::take(&mut self.mirrorlist).refused();
+        self.mirrorlist = core::mem::take(&mut self.mirrorlist).refused();
     }
 
     /// Copies the chosen settings from `/etc/skel` on a blocking thread.

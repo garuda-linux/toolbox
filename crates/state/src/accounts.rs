@@ -80,12 +80,12 @@ pub struct CurrentUser(pub UserName);
 /// So this part arrives later than the others, once the Users page asked
 /// the helper, and is missing while the helper could not be asked.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct AccountLockFlags(pub BTreeMap<UserName, bool>);
+pub struct AccountLockFlags(pub BTreeMap<UserName, Toggle>);
 
 impl AccountLockFlags {
     /// `None` for an account the answer does not name.
     pub fn is_locked(&self, user: &UserName) -> Option<Toggle> {
-        self.0.get(user).copied().map(Toggle::from_on)
+        self.0.get(user).copied()
     }
 }
 
@@ -113,24 +113,29 @@ impl Accounts {
             || self.is_primary(user, group)
     }
 
+    /// The groups [`Accounts::is_member`] counts `user` in.
     pub fn groups_of(&self, user: &UserName) -> BTreeSet<GroupName> {
+        let primary = self.user(user).map(|entry| entry.gid);
+
         self.groups
             .iter()
-            .filter(|group| self.is_member(user, &group.name))
+            .filter(|group| group.members.contains(user) || Some(group.gid) == primary)
             .map(|group| group.name.clone())
             .collect()
     }
 
+    /// The users [`Accounts::is_member`] counts in `group`, and the names
+    /// the group lists without an account.
     pub fn members_of(&self, group: &GroupName) -> BTreeSet<UserName> {
+        let Some(entry) = self.group(group) else {
+            return BTreeSet::new();
+        };
+
         self.users
             .iter()
-            .filter(|user| self.is_member(&user.name, group))
+            .filter(|user| user.gid == entry.gid)
             .map(|user| user.name.clone())
-            .chain(
-                self.group(group)
-                    .into_iter()
-                    .flat_map(|entry| entry.members.iter().cloned()),
-            )
+            .chain(entry.members.iter().cloned())
             .collect()
     }
 

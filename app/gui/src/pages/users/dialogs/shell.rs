@@ -32,7 +32,7 @@ pub(super) fn shell_choice(
     let default_name = text("users-shell-default");
     let shown = ShellPath::names(shells);
     let skip = usize::from(default == ShellDefault::Offered);
-    let names: Vec<&str> = std::iter::once(&*default_name)
+    let names: Vec<&str> = core::iter::once(&*default_name)
         .chain(shown.iter().map(String::as_str))
         .skip(1 - skip)
         .collect();

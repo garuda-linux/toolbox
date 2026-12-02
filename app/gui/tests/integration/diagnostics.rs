@@ -1,7 +1,7 @@
 //! Diagnostics with its real service and the dry-run paste server.
 
+use core::sync::atomic::AtomicBool;
 use std::sync::Arc;
-use std::sync::atomic::AtomicBool;
 
 use egui::Theme;
 use egui::accesskit::Role;

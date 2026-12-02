@@ -5,14 +5,16 @@ mod shielded;
 #[cfg(test)]
 mod tests;
 
+use core::fmt;
+use core::sync::atomic::{AtomicBool, Ordering};
+use core::time::Duration;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, RecvTimeoutError};
-use std::time::{Duration, Instant};
-use std::{fmt, io, thread};
+use std::time::Instant;
+use std::{io, thread};
 
-pub use query::QueryKind;
+pub use query::{QueryError, QueryKind};
 use toolbox_plan::procedure::{Builtin, Command, Program};
 use toolbox_plan::protocol::{Answer, Event, Outcome, TerminalSize as WireSize};
 use toolbox_plan::{Caller, ConfigText, SecretInput, StepId};
@@ -151,7 +153,7 @@ impl PtyRunner {
                     }
                 }
                 (Answer::Input { data }, Some(running)) => {
-                    report(running.input(&data), "answer");
+                    report(running.input(data), "answer");
                 }
                 (Answer::Resize { size: _ }, running) => {
                     if let Some(running) = running {
@@ -224,14 +226,14 @@ impl PtyRunner {
     ) -> Outcome {
         let mut session = match Session::spawn(pty) {
             Ok(session) => session,
-            Err(error) => return failure(step, sink, &format!("cannot start {what}: {error}")),
+            Err(error) => return failure(step, sink, format!("cannot start {what}: {error}")),
         };
 
         let cancelled = self.cancelled && self.guard == Guard::Cancellable;
 
         match self.pump(step, &mut session, sink) {
             Ok(exit) => after(step, exit, cancelled, sink),
-            Err(error) => failure(step, sink, &format!("lost track of {what}: {error}")),
+            Err(error) => failure(step, sink, format!("lost track of {what}: {error}")),
         }
     }
 }
@@ -252,7 +254,7 @@ impl Runner for PtyRunner {
 
     /// See [`query::run`]. The stop flag ends it, an [`Answer::Cancel`]
     /// is only read once it returned.
-    fn query(&mut self, command: &Command, kind: QueryKind) -> io::Result<Vec<String>> {
+    fn query(&mut self, command: &Command, kind: QueryKind) -> Result<Vec<String>, QueryError> {
         let cancel = self.stop.clone().unwrap_or_default();
 
         let program = crate::located::program(command.program(), self.environment);

@@ -29,27 +29,65 @@ use tree_sitter::Tree;
 use crate::finding::{Finding, apply_allows};
 use crate::source::{Place, Source, parse};
 
-/// Every name an allow directive may give: each rule's own and the two
-/// the directives themselves report under.
-pub const NAMES: [&str; 20] = [
-    artifacts::RULE,
-    blank_before::RULE,
-    comment_lines::RULE,
-    comment_style::RULE,
-    commented_code::RULE,
-    doc_restating::RULE,
-    domain_registered::RULE,
-    filler::RULE,
-    no_shell_command::RULE,
-    program_path::RULE,
-    restating::RULE,
-    scroll_bars::RULE,
-    semicolon::RULE,
-    separate::RULE,
-    sudo_once::RULE,
-    tests_in_file::RULE,
+/// Every rule that checks a parsed file, under the name it reports.
+const RULES: [(&str, Check); 17] = [
+    (artifacts::RULE, |input, found| {
+        artifacts::check(input.source, found);
+    }),
+    (blank_before::RULE, |input, found| {
+        blank_before::check(input.source, found);
+    }),
+    (comment_lines::RULE, |input, found| {
+        comment_lines::check(input.source, found);
+    }),
+    (comment_style::RULE, |input, found| {
+        comment_style::check(input.source, found);
+    }),
+    (commented_code::RULE, |input, found| {
+        commented_code::check(input.source, found);
+    }),
+    (doc_restating::RULE, |input, found| {
+        doc_restating::check(input.source, found);
+    }),
+    (domain_registered::RULE, |input, found| {
+        domain_registered::check(input.source, input.place, input.domains, found);
+    }),
+    (filler::RULE, |input, found| {
+        filler::check(input.source, found);
+    }),
+    (no_shell_command::RULE, |input, found| {
+        no_shell_command::check(input.source, input.place, found);
+    }),
+    (program_path::RULE, |input, found| {
+        program_path::check(input.source, input.place, found);
+    }),
+    (restating::RULE, |input, found| {
+        restating::check(input.source, found);
+    }),
+    (scroll_bars::RULE, |input, found| {
+        scroll_bars::check(input.source, input.place, found);
+    }),
+    (semicolon::RULE, |input, found| {
+        semicolon::check(input.source, found);
+    }),
+    (separate::RULE, |input, found| {
+        separate::check(input.source, found);
+    }),
+    (sudo_once::RULE, |input, found| {
+        sudo_once::check(input.source, input.place, found);
+    }),
+    (tests_in_file::RULE, |input, found| {
+        tests_in_file::check(input.source, input.place, found);
+    }),
+    (variant_label::RULE, |input, found| {
+        variant_label::check(input.source, found);
+    }),
+];
+
+/// Names a finding reports under without a check in [`RULES`]: a file
+/// without a tree and the allow directives themselves.
+const OTHER_NAMES: [&str; 3] = [
     unparsed::RULE,
-    variant_label::RULE,
     crate::finding::WITHOUT_REASON,
     crate::finding::UNKNOWN_RULE,
 ];
@@ -57,6 +95,14 @@ pub const NAMES: [&str; 20] = [
 /// The most characters of comment text a message quotes.
 const EXCERPT_CHARS: usize = 50;
 const ELLIPSIS: &str = "...";
+
+struct Input<'a> {
+    source: &'a Source<'a>,
+    place: &'a Place<'a>,
+    domains: &'a BTreeSet<String>,
+}
+
+type Check = fn(&Input<'_>, &mut Vec<Finding>);
 
 /// Every finding in `text`, the file at `path`, after allow directives.
 #[cfg(test)]
@@ -86,27 +132,24 @@ fn lint_tree(
     };
 
     let source = Source::new(text, tree);
+    let input = Input {
+        source: &source,
+        place,
+        domains,
+    };
+
     let mut findings = Vec::new();
 
-    artifacts::check(&source, &mut findings);
-    blank_before::check(&source, &mut findings);
-    comment_lines::check(&source, &mut findings);
-    comment_style::check(&source, &mut findings);
-    commented_code::check(&source, &mut findings);
-    doc_restating::check(&source, &mut findings);
-    domain_registered::check(&source, place, domains, &mut findings);
-    filler::check(&source, &mut findings);
-    no_shell_command::check(&source, place, &mut findings);
-    program_path::check(&source, place, &mut findings);
-    restating::check(&source, &mut findings);
-    scroll_bars::check(&source, place, &mut findings);
-    semicolon::check(&source, &mut findings);
-    separate::check(&source, &mut findings);
-    sudo_once::check(&source, place, &mut findings);
-    tests_in_file::check(&source, place, &mut findings);
-    variant_label::check(&source, &mut findings);
+    for (_, check) in RULES {
+        check(&input, &mut findings);
+    }
 
     apply_allows(&source, findings)
+}
+
+/// Every name an allow directive may give.
+pub fn names() -> impl Iterator<Item = &'static str> {
+    RULES.iter().map(|(name, _)| *name).chain(OTHER_NAMES)
 }
 
 /// Comment text on one line, every run of blanks one space.

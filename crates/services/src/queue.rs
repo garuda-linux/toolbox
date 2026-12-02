@@ -269,11 +269,11 @@ impl Queue {
     }
 
     pub fn plan_started(&mut self) {
-        self.applying = std::mem::take(&mut self.applying).started();
+        self.applying = core::mem::take(&mut self.applying).started();
     }
 
     pub fn plan_refused(&mut self) {
-        self.applying = std::mem::take(&mut self.applying).refused();
+        self.applying = core::mem::take(&mut self.applying).refused();
     }
 
     /// After the queue's plan: each change learns from `ended_well` (`None`

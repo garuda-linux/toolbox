@@ -156,7 +156,7 @@ fn words(ui: &mut Ui, session: &Session, changes: &Changes, path: &str) {
 
     banner(ui, Tone::Error, &text, &[]);
     if let Some(detail) = texts::detail(problem) {
-        ui.add(Label::new(mono_small(ui, detail, ui.tokens().text)).wrap());
+        ui.add(Label::new(mono_small(ui, &detail, ui.tokens().text)).wrap());
     }
 
     ui.add_space(ui.tokens().sizes.card_gap);
@@ -319,7 +319,7 @@ fn buttons(ui: &mut Ui, context: &PageContext<'_>, session: &Session) -> Option<
         text("configs-review-cancel"),
     );
 
-    let widths: Vec<f32> = std::iter::once(pill_width_with_icon(ui, &save))
+    let widths: Vec<f32> = core::iter::once(pill_width_with_icon(ui, &save))
         .chain(failed.then(|| pill_width(ui, &compare_again)))
         .chain([
             pill_width_with_icon(ui, &discard),

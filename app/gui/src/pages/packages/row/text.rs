@@ -5,7 +5,7 @@ use egui::{Context, Label, Ui};
 use toolbox_core::features::packages::{IndexEntry, InstallReason, Origin};
 use toolbox_gui_kit::fonts::{BODY, SMALL, Weight};
 use toolbox_gui_kit::tokens;
-use toolbox_gui_kit::widgets::{Tone, rich, status_dot, tag_on_row, title_line};
+use toolbox_gui_kit::widgets::{Tone, Wrap, rich, status_dot, tag_on_row, title_line};
 use toolbox_plan::PackageName;
 
 use super::PackageRow;
@@ -32,7 +32,7 @@ pub(super) fn text<R>(
         (tokens.text, tokens.secondary)
     };
 
-    title_line(ui, false, |ui| {
+    title_line(ui, Wrap::OneLine, |ui| {
         let title = rich(ui, row.package().as_str(), Weight::SemiBold, BODY, name);
         ui.add(Label::new(title).truncate());
 

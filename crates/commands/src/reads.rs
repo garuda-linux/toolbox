@@ -12,17 +12,24 @@ use toolbox_cli::args::{
     TweaksCommand, UsersCommand,
 };
 
-pub const fn json_read(command: &Command) -> bool {
-    matches!(read_json(command), Some(true))
+/// How a command that only reads prints its answer.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Reads {
+    Json,
+    Text,
 }
 
-/// `Some(json)` for a command that only reads, with whether it reads as JSON.
+pub const fn json_read(command: &Command) -> bool {
+    matches!(reads(command), Some(Reads::Json))
+}
+
+/// `None` for a command that changes something.
 #[expect(
     clippy::too_many_lines,
     reason = "one table with an arm per read, so a new command must say whether it reads"
 )]
-pub const fn read_json(command: &Command) -> Option<bool> {
-    Some(match command {
+pub const fn reads(command: &Command) -> Option<Reads> {
+    let json = match command {
         Command::Status(args) => args.read.json,
         Command::Services(ServicesCommand::List(list)) => list.read.json,
         Command::Services(ServicesCommand::Show(show)) => show.read.json,
@@ -85,5 +92,7 @@ pub const fn read_json(command: &Command) -> Option<bool> {
         | Command::Completions(_)
         | Command::Help(_)
         | Command::Update(_) => return None,
-    })
+    };
+
+    Some(if json { Reads::Json } else { Reads::Text })
 }

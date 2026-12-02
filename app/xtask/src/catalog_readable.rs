@@ -12,7 +12,7 @@ use toolbox_catalog::{ConfigFileCatalog, ConfigSection};
 use toolbox_plan::ConfigEntryLocation;
 
 use crate::catalogs::SOURCE_DIR;
-use crate::{Failure, flags, read_optional, root};
+use crate::{Failure, read_optional, root};
 
 /// The generated file, relative to the repository root.
 pub const TARGET: &str = "crates/plan/src/config_file/readable.rs";
@@ -106,16 +106,14 @@ fn constant(docs: &str, name: &str, items: &[String]) -> String {
 
 /// Writes the table, or with `--check` fails when the checked-in one
 /// differs from what it would write.
-pub fn catalog_readable(args: &[String]) -> Result<String, Failure> {
-    let check = !flags(args, &["--check"]).ok_or(Failure::Usage)?.is_empty();
-
+pub fn catalog_readable(check: bool) -> Result<String, Failure> {
     let catalog = ConfigFileCatalog::load(&root().join(SOURCE_DIR))
         .map_err(|error| Failure::Problems(vec![error.to_string()]))?;
 
     let table = readable(&catalog);
     let text = render(&table);
     let target = root().join(TARGET);
-    let current = read_optional(&target).map_err(|problem| Failure::Problems(vec![problem]))?;
+    let current = read_optional(&target)?;
 
     if current != text {
         if check {

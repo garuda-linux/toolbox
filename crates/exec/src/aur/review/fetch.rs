@@ -35,10 +35,10 @@ pub(super) fn fetch(
             return Err(failure(
                 step,
                 sink,
-                &format!("paru printed more than {FETCH_CAP} bytes, so the fetch is stopped"),
+                format!("paru printed more than {FETCH_CAP} bytes, so the fetch is stopped"),
             ));
         }
-        Err(error) => return Err(failure(step, sink, &format!("paru: {error}"))),
+        Err(error) => return Err(failure(step, sink, format!("paru: {error}"))),
     };
 
     output(
@@ -56,7 +56,7 @@ pub(super) fn fetch(
         return Err(failure(
             step,
             sink,
-            &format!("paru exited with {:?}", fetched.code),
+            format!("paru exited with {:?}", fetched.code),
         ));
     }
 

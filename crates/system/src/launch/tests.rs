@@ -1,6 +1,6 @@
 use std::fs::File;
 use std::io;
-use std::path::Path;
+use std::path::PathBuf;
 
 use super::{ProgramRunner as _, RunError, SystemRunner};
 
@@ -11,7 +11,11 @@ fn words(list: &[&str]) -> Vec<String> {
 #[tokio::test]
 async fn a_missing_program_is_not_started() {
     let error = SystemRunner
-        .run(Path::new("/nonexistent/garuda-installer"), &[], None)
+        .run(
+            PathBuf::from("/nonexistent/garuda-installer"),
+            Vec::new(),
+            None,
+        )
         .await
         .unwrap_err();
 
@@ -26,7 +30,7 @@ async fn a_missing_program_is_not_started() {
 #[tokio::test]
 async fn a_program_that_ends_well_reports_success() {
     let status = SystemRunner
-        .run(Path::new("true"), &[], None)
+        .run(PathBuf::from("true"), Vec::new(), None)
         .await
         .unwrap();
 
@@ -36,7 +40,7 @@ async fn a_program_that_ends_well_reports_success() {
 #[tokio::test]
 async fn a_program_that_fails_reports_its_code() {
     let status = SystemRunner
-        .run(Path::new("sh"), &words(&["-c", "exit 3"]), None)
+        .run(PathBuf::from("sh"), words(&["-c", "exit 3"]), None)
         .await
         .unwrap();
 
@@ -51,8 +55,8 @@ async fn the_stderr_file_receives_what_the_program_writes() {
 
     SystemRunner
         .run(
-            Path::new("sh"),
-            &words(&["-c", "echo oops >&2"]),
+            PathBuf::from("sh"),
+            words(&["-c", "echo oops >&2"]),
             Some(file),
         )
         .await

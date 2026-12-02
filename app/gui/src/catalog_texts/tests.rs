@@ -2,7 +2,7 @@ use std::io;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use toolbox_catalog::{Check, FileProblem, Problem, ToggleCatalog};
+use toolbox_catalog::{CatalogError, Check, Problem, ToggleCatalog};
 use toolbox_plan::{
     ConfigWord, GroupName, HomePath, InvalidConfigFilePath, InvalidConfigText, InvalidConfigWord,
     InvalidHomePath, InvalidName, InvalidPathShape, InvalidRgb, NameKind, PackageName, Reason,
@@ -158,18 +158,18 @@ fn samples() -> Vec<Problem> {
 }
 
 /// The parser's problem with the catalog file `gaming.toml` holding `text`.
-fn broken(text: &str) -> FileProblem {
-    FileProblem::from(&ToggleCatalog::parse(text, "gaming.toml").unwrap_err())
+fn broken(text: &str) -> CatalogError {
+    ToggleCatalog::parse(text, "gaming.toml").unwrap_err()
 }
 
-fn files_of_every_kind() -> Vec<FileProblem> {
+fn files_of_every_kind() -> Vec<CatalogError> {
     vec![
-        FileProblem::Read {
+        CatalogError::Read {
             path: PathBuf::from("/usr/share/garuda-toolbox/catalog/gaming.toml"),
             error: Arc::new(io::Error::from(io::ErrorKind::NotFound)),
         },
         broken("= 3"),
-        FileProblem::Invalid {
+        CatalogError::Invalid {
             source_name: "gaming.toml".to_owned(),
             id: "steam".to_owned(),
             problem: Problem::EmptyTitle,
@@ -220,7 +220,7 @@ fn every_file_problem_has_its_text_in_each_language() {
 #[test]
 fn an_invalid_entry_names_its_file_and_id() {
     let ctx = egui::Context::default();
-    let failed = FileProblem::Invalid {
+    let failed = CatalogError::Invalid {
         source_name: "gaming.toml".to_owned(),
         id: "steam".to_owned(),
         problem: Problem::EmptyTitle,

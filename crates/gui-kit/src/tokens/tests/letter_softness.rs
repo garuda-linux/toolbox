@@ -32,7 +32,6 @@ fn nord() -> Palette {
         tooltip: None,
         tooltip_text: None,
         contrast: None,
-        tiles: None,
         ansi: None,
     }
 }
@@ -59,7 +58,6 @@ fn dracula() -> Palette {
         tooltip_text: None,
         contrast: None,
         visited: Some(Color32::from_rgb(0xff, 0x79, 0xc6)),
-        tiles: None,
         ansi: None,
     }
 }

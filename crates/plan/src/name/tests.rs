@@ -371,7 +371,7 @@ fn mapper_names_have_their_kind() {
 
 #[test]
 fn names_read_as_their_text_and_parse_from_it() {
-    use std::str::FromStr as _;
+    use core::str::FromStr as _;
 
     let name = PackageName::new("linux-zen").unwrap();
 

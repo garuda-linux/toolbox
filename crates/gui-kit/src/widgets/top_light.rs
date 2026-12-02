@@ -3,7 +3,7 @@
 //! raised without a rim round it. A push button takes Darkly's even line
 //! instead, see [`paint_button_top_light`].
 
-use std::f32::consts::{FRAC_PI_2, PI};
+use core::f32::consts::{FRAC_PI_2, PI};
 
 use egui::emath::GuiRounding as _;
 use egui::epaint::{Mesh, PathShape, PathStroke, Tessellator};

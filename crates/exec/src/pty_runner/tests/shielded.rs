@@ -1,7 +1,9 @@
 //! A step that runs always is shielded from a cancel only while it runs.
 
-use std::panic::{AssertUnwindSafe, catch_unwind};
-use std::time::{Duration, Instant};
+use core::panic::AssertUnwindSafe;
+use core::time::Duration;
+use std::panic::catch_unwind;
+use std::time::Instant;
 
 use toolbox_plan::StepId;
 use toolbox_plan::procedure::{Command, Program};

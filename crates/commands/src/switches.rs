@@ -110,7 +110,7 @@ fn text(paint: Paint, shown: &Shown<'_>) -> String {
             ("id", &shown.row.id),
             ("page", shown.row.page),
             ("section", &shown.row.section),
-            ("state", shown.row.state),
+            ("state", shown.row.label()),
             ("available", available),
             ("checks", &shown.check),
             ("brings", &also),

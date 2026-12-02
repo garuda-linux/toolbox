@@ -15,7 +15,7 @@ use toolbox_gui_kit::icons::{self, Icon};
 use toolbox_gui_kit::tokens;
 use toolbox_gui_kit::widgets::{ListItem, Tone, highlighted};
 
-use super::{catalog_text, control, count_text, entry, section_title};
+use super::{catalog_text, control, count_text, entry};
 use crate::catalogs::CatalogId;
 use crate::i18n;
 use crate::i18n::Arg;
@@ -109,7 +109,7 @@ impl Listed {
                 let tally = section.tally(matched);
                 let read = section.read(matched);
                 SectionChip {
-                    id: section.section.id().to_owned(),
+                    id: section.section.id().to_string(),
                     title: section_title(ctx, catalog, section),
                     tally,
                     read,
@@ -154,7 +154,7 @@ impl SectionRows {
 
         let matched = |entry: &Entry<'_>| entry::matches(ctx, catalog, entry, query);
         Some(Self {
-            id: section.section.id().to_owned(),
+            id: section.section.id().to_string(),
             title: section_title(ctx, catalog, section),
             count: count_text(ctx, section.tally(matched), section.read(matched)),
             entries,
@@ -245,4 +245,9 @@ impl Website for EntryRow {
     fn website(&self) -> Option<&str> {
         self.url.as_deref()
     }
+}
+
+fn section_title(ctx: &egui::Context, catalog: CatalogId, section: &Section<'_>) -> String {
+    let section = section.section;
+    catalog_text(ctx, catalog, section.id().as_str(), section.title())
 }

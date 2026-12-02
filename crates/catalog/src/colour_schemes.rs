@@ -38,7 +38,6 @@ pub struct ColourScheme {
     source: String,
     licence: String,
     colours: SchemeColours,
-    tiles: SchemeTiles,
     ansi: Option<[Rgb; ANSI_COLOURS]>,
 }
 
@@ -55,14 +54,6 @@ pub struct SchemeColours {
     pub success: Rgb,
     pub link: Rgb,
     pub visited: Rgb,
-}
-
-/// The hues of the icon tiles of the Install, System and Care pages.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct SchemeTiles {
-    pub blue: Rgb,
-    pub green: Rgb,
-    pub orange: Rgb,
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -90,16 +81,7 @@ struct RawScheme {
     success: String,
     link: String,
     visited: String,
-    tiles: RawTiles,
     ansi: Option<Vec<String>>,
-}
-
-#[derive(Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
-struct RawTiles {
-    blue: String,
-    green: String,
-    orange: String,
 }
 
 impl ColourSchemeCatalog {
@@ -185,10 +167,6 @@ impl ColourScheme {
         &self.colours
     }
 
-    pub const fn tiles(&self) -> SchemeTiles {
-        self.tiles
-    }
-
     /// The scheme's own 16 terminal colours, `None` where it names none.
     pub const fn ansi(&self) -> Option<&[Rgb; ANSI_COLOURS]> {
         self.ansi.as_ref()
@@ -224,12 +202,6 @@ fn checked(entry: RawScheme, seen: &mut BTreeSet<String>) -> Result<ColourScheme
         visited: colour(&entry.visited)?,
     };
 
-    let tiles = SchemeTiles {
-        blue: colour(&entry.tiles.blue)?,
-        green: colour(&entry.tiles.green)?,
-        orange: colour(&entry.tiles.orange)?,
-    };
-
     let ansi = entry.ansi.as_deref().map(ansi).transpose()?;
 
     Ok(ColourScheme {
@@ -239,7 +211,6 @@ fn checked(entry: RawScheme, seen: &mut BTreeSet<String>) -> Result<ColourScheme
         source: entry.source,
         licence: entry.licence,
         colours,
-        tiles,
         ansi,
     })
 }

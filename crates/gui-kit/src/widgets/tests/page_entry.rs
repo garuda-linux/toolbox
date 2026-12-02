@@ -21,7 +21,7 @@ fn pages(reduced: bool) -> Harness<'static, Shown> {
         .build_ui_state(
             |root, shown: &mut Shown| {
                 theme::set_reduced_motion(root.ctx(), shown.reduced);
-                if std::mem::take(&mut shown.start) {
+                if core::mem::take(&mut shown.start) {
                     start_page_entry(root.ctx());
                 }
 
@@ -121,7 +121,7 @@ fn the_header_stays_while_another_tab_comes_in() {
     // come out right in the first.
     harness
         .ctx
-        .options_mut(|options| options.max_passes = std::num::NonZeroUsize::MIN);
+        .options_mut(|options| options.max_passes = core::num::NonZeroUsize::MIN);
 
     harness.state_mut().place += 1;
     harness.step();

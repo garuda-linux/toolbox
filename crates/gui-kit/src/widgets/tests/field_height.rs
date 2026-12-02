@@ -1,10 +1,11 @@
-use std::cell::Cell;
+use core::cell::Cell;
 use std::rc::Rc;
 
 use egui::accesskit::Role;
 use egui::{Rect, TextEdit, Theme, Ui};
 use egui_kittest::kittest::Queryable as _;
 
+use super::super::field::text_field_with_unit;
 use super::super::*;
 use crate::testing::{filled_rect, harness};
 use crate::tokens;

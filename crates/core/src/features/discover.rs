@@ -91,7 +91,9 @@ impl Apps {
         {
             let matched = usize::from(hit.matches(&needle));
             match tallies.last_mut() {
-                Some((section, count)) if std::ptr::eq(*section, hit.category) => *count += matched,
+                Some((section, count)) if core::ptr::eq(*section, hit.category) => {
+                    *count += matched;
+                }
                 _ => tallies.push((hit.category, matched)),
             }
         }
@@ -114,7 +116,7 @@ impl Apps {
         let needle = Needle::new(search);
 
         self.all()
-            .filter(|hit| category.is_none_or(|id| hit.category.id() == id))
+            .filter(|hit| category.is_none_or(|id| hit.category.id().as_str() == id))
             .filter(|hit| hit.matches(&needle))
             .filter(|hit| is_offered(hit.entry, snapshot, changes))
             .collect()
@@ -237,7 +239,12 @@ fn packages(entry: &ToggleEntry) -> impl Iterator<Item = &PackageName> {
     package(entry).into_iter().chain(entry.also())
 }
 
-pub fn arrange(hits: &mut [Hit<'_>], order: AppOrder, snapshot: &Snapshot, changes: &ChangeSet) {
+pub(crate) fn arrange(
+    hits: &mut [Hit<'_>],
+    order: AppOrder,
+    snapshot: &Snapshot,
+    changes: &ChangeSet,
+) {
     let selected = |hit: &Hit<'_>| {
         order == AppOrder::Selected
             && toggles::state(hit.catalog, hit.entry, snapshot, changes).shown_on()

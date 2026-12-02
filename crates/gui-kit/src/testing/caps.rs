@@ -1,5 +1,7 @@
 //! Where painted text sits to the eye, and a font that tests it hard.
 
+use std::sync::Arc;
+
 use egui::epaint::text::Glyph;
 use egui::{Color32, Rect};
 use egui_kittest::Harness;
@@ -136,7 +138,7 @@ pub fn deep_descent_font() -> FontFile {
 
     FontFile {
         name: "Inter with a deep descent".to_owned(),
-        data,
+        data: Arc::new(data),
         index: 0,
         weight: 400,
     }
@@ -155,7 +157,7 @@ pub fn test_fonts() -> Vec<Option<FontFile>> {
             let data = std::fs::read(path).ok()?;
             Some(FontFile {
                 name: path.to_owned(),
-                data,
+                data: Arc::new(data),
                 index: 0,
                 weight: 400,
             })

@@ -11,28 +11,28 @@ use toolbox_core::features::kernels::{
 use toolbox_core::{ChangeSet, Snapshot};
 use toolbox_gui_kit::Loadable;
 use toolbox_plan::{PackageName, Toggle};
-use toolbox_services::dkms::Dkms;
+use toolbox_services::dkms::{Dkms, DkmsFailure};
 
 use crate::command::{AppCommand, KernelCommand, KernelEdit};
 use crate::page::PageId;
 use crate::page_service::{Handled, PageService, dismissed};
-use crate::reader::{ReaderHandle, Watched};
+use crate::reader::{ReadError, ReaderHandle, Watched};
 use crate::refused::{Refused, queue, queue_or_keep};
 
 pub type KernelRefusal = Refused<core_kernels::Refusal, PackageName>;
 
 /// What dkms said last. It is slow, so it is no part of the snapshot.
-pub type DkmsReading = Loadable<Dkms>;
+pub type DkmsReading = Loadable<Dkms, ReadError<DkmsFailure>>;
 
 #[derive(Debug, Default)]
 pub struct Kernels {
     refusal: Option<KernelRefusal>,
     /// `dkms status` runs on a blocking thread, at start and after plans.
-    dkms: Watched<Dkms>,
+    dkms: Watched<Dkms, DkmsFailure>,
 }
 
 impl Kernels {
-    pub fn new(dkms: Option<ReaderHandle<Dkms>>) -> Self {
+    pub fn new(dkms: Option<ReaderHandle<Dkms, DkmsFailure>>) -> Self {
         Self {
             refusal: None,
             dkms: Watched::new(dkms),

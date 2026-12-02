@@ -1,8 +1,9 @@
+use core::time::Duration;
 use std::fs;
 use std::os::unix::fs::{MetadataExt as _, PermissionsExt as _, symlink};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::time::{Duration, SystemTime};
+use std::time::SystemTime;
 
 use toolbox_plan::{AUR_BUILT, AUR_CLONE, BuildRun, PackageName};
 

@@ -18,13 +18,15 @@ use toolbox_plan::lines::lossy;
 const MAX_STACK: usize = 8;
 
 #[derive(Debug, thiserror::Error)]
-enum DiskError {
+pub enum DiskError {
     #[error("a device folder without a name")]
     NoName,
     #[error("a partition without a disk")]
     NoDisk,
     #[error("the devices are stacked too deep")]
     TooDeep,
+    #[error(transparent)]
+    Io(#[from] io::Error),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -123,20 +125,24 @@ pub fn kind(root: &Path, device: DeviceNumber) -> io::Result<Kind> {
 ///
 /// When `/sys` below `root` does not know the device or the stack is
 /// deeper than any real one.
-pub(super) fn disks(root: &Path, device: DeviceNumber) -> io::Result<BTreeSet<String>> {
+pub(super) fn disks(root: &Path, device: DeviceNumber) -> Result<BTreeSet<String>, DiskError> {
     let mut found = BTreeSet::new();
 
     collect_disks(&device_folder(root, device)?, MAX_STACK, &mut found)?;
     Ok(found)
 }
 
-fn collect_disks(folder: &Path, depth: usize, found: &mut BTreeSet<String>) -> io::Result<()> {
+fn collect_disks(
+    folder: &Path,
+    depth: usize,
+    found: &mut BTreeSet<String>,
+) -> Result<(), DiskError> {
     let name_of = |device: &Path| {
         device
             .file_name()
             .and_then(|name| name.to_str())
             .map(str::to_owned)
-            .ok_or_else(|| io::Error::other(DiskError::NoName))
+            .ok_or(DiskError::NoName)
     };
 
     match kind_of(folder)? {
@@ -144,15 +150,13 @@ fn collect_disks(folder: &Path, depth: usize, found: &mut BTreeSet<String>) -> i
             found.insert(name_of(folder)?);
         }
         Kind::Partition => {
-            let disk = folder
-                .parent()
-                .ok_or_else(|| io::Error::other(DiskError::NoDisk))?;
+            let disk = folder.parent().ok_or(DiskError::NoDisk)?;
 
             found.insert(name_of(disk)?);
         }
         Kind::Stacked => {
             let Some(depth) = depth.checked_sub(1) else {
-                return Err(io::Error::other(DiskError::TooDeep));
+                return Err(DiskError::TooDeep);
             };
 
             for below in slaves(folder)? {

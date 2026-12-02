@@ -64,7 +64,7 @@ pub(super) fn show(ui: &mut Ui, view: &ShareView<'_>, shareable: &Redacted) {
     // Taken out and put back, as the rows of a long text are not worth a
     // copy every frame.
     let mut search =
-        ctx.data_mut(|data| std::mem::take(data.get_temp_mut_or_default::<Search>(id)));
+        ctx.data_mut(|data| core::mem::take(data.get_temp_mut_or_default::<Search>(id)));
 
     let font = TextStyle::Monospace.resolve(ui.style());
     let glyph = ui.fonts_mut(|fonts| fonts.glyph_width(&font, 'M'));

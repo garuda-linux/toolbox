@@ -51,20 +51,29 @@ impl Index {
         let mut sections = Vec::new();
         for (at, page) in pages.iter().enumerate() {
             let mut current = Section::top(at, &page.title);
-            let mut words = Vec::new();
+
+            // Whether a block wrote into the section yet, as a block without
+            // words still takes its space.
+            let mut started = false;
             for block in &page.blocks {
                 match block.heading() {
                     Some(heading) if heading.level == 1 => {}
                     Some(heading) => {
-                        sections.push(current.with_text(&words));
-                        words.clear();
-                        current = Section::under(at, &heading.anchor, &block.plain_text());
+                        let next = Section::under(at, &heading.anchor, &block.plain_text());
+                        sections.push(core::mem::replace(&mut current, next).lowered());
+                        started = false;
                     }
-                    None => words.push(block.plain_text()),
+                    None => {
+                        if core::mem::replace(&mut started, true) {
+                            current.text.push(' ');
+                        }
+
+                        block.write_text(&mut current.text);
+                    }
                 }
             }
 
-            sections.push(current.with_text(&words));
+            sections.push(current.lowered());
         }
 
         Self { sections }
@@ -91,8 +100,7 @@ impl Section {
         }
     }
 
-    fn with_text(mut self, words: &[String]) -> Self {
-        self.text = words.join(" ");
+    fn lowered(mut self) -> Self {
         self.text_lower = self.text.to_lowercase();
         self
     }

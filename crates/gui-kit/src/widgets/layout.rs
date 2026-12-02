@@ -6,9 +6,9 @@ mod title;
 use egui::{Align, Id, Layout, Ui, UiBuilder, Vec2, vec2};
 #[cfg(test)]
 pub use title::title_line_height;
+pub use title::{Wrap, title_capitals_top, title_line};
 pub(super) use title::{capitals_in_line, last_descent, raised_column, slack_below};
 use title::{tail_id, title_tail};
-pub use title::{title_capitals_top, title_line};
 
 use super::card::in_card_row;
 use super::list::memory::{self, Size};

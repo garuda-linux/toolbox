@@ -10,8 +10,8 @@ use toolbox_core::features::toggles::shown::{Control, Entry};
 use toolbox_gui_kit::UiExt as _;
 use toolbox_gui_kit::icons::Icon;
 use toolbox_gui_kit::widgets::{
-    RowState, Tone, dim_picture, paint_icon, paint_letter_tile, queued_tag, row_height, row_menu,
-    split_row_in, status_dot, text_block_height,
+    RowState, Tone, Wrap, dim_picture, paint_icon, paint_letter_tile, queued_tag, row_height,
+    row_menu, split_row_in, status_dot, text_block_height,
 };
 
 use super::catalog_text;
@@ -120,7 +120,7 @@ pub fn paint_glyph(ui: &Ui, at: Rect, glyph: Icon) {
 }
 
 fn text(ui: &mut Ui, row: &EntryRow, setting: Setting) {
-    toolbox_gui_kit::widgets::title_line(ui, true, |ui| {
+    toolbox_gui_kit::widgets::title_line(ui, Wrap::Wrapped, |ui| {
         ui.label(Arc::clone(&row.title_job));
         if let Some((note, tone)) = &row.note {
             queued_tag(ui, note, *tone);

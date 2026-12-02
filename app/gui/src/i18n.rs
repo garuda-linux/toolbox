@@ -54,6 +54,22 @@ fn language_id() -> Id {
     Id::unique("toolbox_gui::i18n::language")
 }
 
+/// The languages there are texts for, each under the code the settings
+/// file keeps. A language without such a code cannot be chosen, so it is
+/// logged and left out.
+pub fn offered() -> Vec<(Language, LanguageIdentifier)> {
+    available()
+        .into_iter()
+        .filter_map(|language| match Language::new(language.to_string()) {
+            Ok(code) => Some((code, language)),
+            Err(error) => {
+                tracing::warn!("a language with texts cannot be chosen: {error}");
+                None
+            }
+        })
+        .collect()
+}
+
 /// The language the window shows: the one the settings choose when there
 /// are texts for it, else the `system` one.
 pub fn shown(chosen: Option<&Language>, system: &LanguageIdentifier) -> LanguageIdentifier {

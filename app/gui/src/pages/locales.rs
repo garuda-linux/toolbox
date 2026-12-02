@@ -98,7 +98,7 @@ impl PageView for LocalesPage {
         let listed = context.probed
             && match self.tab {
                 Tab::Locales => locales_known(context.snapshot),
-                Tab::Packs => packs_known(context.snapshot, context.changes),
+                Tab::Packs => packs_known(context.snapshot),
             };
 
         page_toolbar(
@@ -201,7 +201,7 @@ impl LocalesPage {
             return;
         }
 
-        if !packs_known(context.snapshot, context.changes) {
+        if !packs_known(context.snapshot) {
             unread(ui, context, "locales-packs-unavailable");
             return;
         }

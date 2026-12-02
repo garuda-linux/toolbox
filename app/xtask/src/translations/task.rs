@@ -4,10 +4,10 @@ use std::path::{Path, PathBuf};
 use serde_json::Value as Json;
 
 use super::{
-    Files, folder_for, import_locale, is_locale, locale_json, pretty, read_files, source_json,
-    tx_code,
+    Files, folder_for, import_locale, is_locale, locale_json, parse_english, pretty, read_files,
+    source_json, tx_code,
 };
-use crate::{ENGLISH, Failure, LOCALES_DIR, flags, root};
+use crate::{ENGLISH, Failure, LOCALES_DIR, root};
 const JSON_DIR: &str = "i18n";
 const JSON_PREFIX: &str = "garuda-toolbox_";
 pub(super) const SOURCE_CODE: &str = "en";
@@ -30,7 +30,7 @@ fn folders() -> Result<Vec<String>, Failure> {
 }
 
 fn locale_files(folder: &str) -> Result<Files, Failure> {
-    read_files(&root().join(LOCALES_DIR).join(folder)).map_err(problem)
+    Ok(read_files(&root().join(LOCALES_DIR).join(folder))?)
 }
 
 pub(super) fn json_path(code: &str) -> PathBuf {
@@ -43,18 +43,15 @@ pub(super) fn json_path(code: &str) -> PathBuf {
 /// source JSON, with `--translations` also each locale's current
 /// translations (to seed Transifex). `--check` fails when the source
 /// JSON is out of date.
-pub fn i18n_export(args: &[String]) -> Result<String, Failure> {
-    let given = flags(args, &["--check", "--translations"]).ok_or(Failure::Usage)?;
-    let check = given.contains(&"--check");
-
+pub fn i18n_export(translations: bool, check: bool) -> Result<String, Failure> {
     let folders = folders()?;
-    let english = locale_files(ENGLISH)?;
+    let english = parse_english(&locale_files(ENGLISH)?);
     let (source, untranslatable) = source_json(&english).map_err(problem)?;
     let mut outputs = vec![(json_path(SOURCE_CODE), pretty(&source))];
 
-    if given.contains(&"--translations") {
+    if translations {
         for folder in folders.iter().filter(|folder| *folder != ENGLISH) {
-            let json = locale_json(&english, &locale_files(folder)?).map_err(problem)?;
+            let json = locale_json(&english, &locale_files(folder)?)?;
             outputs.push((json_path(&tx_code(folder, &folders)), pretty(&json)));
         }
     }
@@ -120,13 +117,9 @@ pub(super) fn codes_in(dir: &Path) -> Result<Vec<String>, Failure> {
 /// translations of every `i18n/garuda-toolbox_<code>.json` into its
 /// locale's Fluent files. English is never touched. Refused translations
 /// fail the task after the others are written.
-pub fn i18n_import(args: &[String]) -> Result<String, Failure> {
-    let given = flags(args, &["--check", "--dry-run"]).ok_or(Failure::Usage)?;
-    let check = given.contains(&"--check");
-    let dry_run = given.contains(&"--dry-run");
-
+pub fn i18n_import(check: bool, dry_run: bool) -> Result<String, Failure> {
     let folders = folders()?;
-    let english = locale_files(ENGLISH)?;
+    let english = parse_english(&locale_files(ENGLISH)?);
     let mut changed_paths = Vec::new();
     let mut problems = Vec::new();
 

@@ -87,8 +87,8 @@ pub fn planned(paint: Paint, plan: &Plan) -> String {
         .iter()
         .flat_map(|step| step.action.command_lines().into_iter().enumerate())
         .map(|(part, line)| match part {
-            0 => Row::plain(vec![line]),
-            _ => Row::plain(vec![format!("{INDENT}{line}")]),
+            0 => Row::plain([line]),
+            _ => Row::plain([format!("{INDENT}{line}")]),
         })
         .collect();
 

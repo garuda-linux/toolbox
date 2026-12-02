@@ -21,7 +21,7 @@ fn every_kind_of_queued_change_has_a_command() {
 #[test]
 fn every_listed_command_is_one_the_binary_takes() {
     for (what, command) in COMMANDS.iter().chain(AT_ONCE) {
-        let argv = std::iter::once("garuda-toolbox").chain(command.iter().copied());
+        let argv = core::iter::once("garuda-toolbox").chain(command.iter().copied());
         let parsed = Cli::try_parse_from(argv);
 
         assert!(
