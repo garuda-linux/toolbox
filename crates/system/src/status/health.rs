@@ -19,7 +19,7 @@ use toolbox_plan::procedure::Program;
 use toolbox_text::OutsideText;
 
 use crate::command;
-use crate::error::{ProbeError, Subject};
+use crate::error::{Failure, ProbeError, Subject};
 
 /// The report's keys, most severe first: the order of the issues.
 const LEVELS: [(&str, HealthLevel); 4] = [
@@ -136,8 +136,8 @@ fn parse_health(report: &str) -> Result<Vec<HealthIssue>, ProbeError> {
 }
 
 fn invalid(error: serde_json::Error) -> ProbeError {
-    ProbeError::Json {
+    ProbeError::Failed(Failure::Json {
         what: Subject::Data("garuda-health --json".to_owned()),
         error: std::sync::Arc::new(error),
-    }
+    })
 }

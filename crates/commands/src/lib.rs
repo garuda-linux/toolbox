@@ -2,28 +2,28 @@
 //! egui or wgpu. The arguments live in `toolbox-cli`, the work in the same
 //! core, system and apply code the window uses.
 
-pub mod accounts;
+mod accounts;
 mod act;
-pub mod apply;
+mod apply;
 mod aur_upgrade;
-pub mod boot;
-pub mod bootrepair;
-pub mod change;
-pub mod configs;
-pub mod diagnostics;
-pub mod doctor;
-pub mod filter;
+mod boot;
+mod bootrepair;
+mod change;
+mod configs;
+mod diagnostics;
+mod doctor;
+mod filter;
 mod guide;
 mod help;
 mod interrupt;
-pub mod lists;
-pub mod locales;
-pub mod merges;
+mod lists;
+mod locales;
+mod merges;
 mod mirrors;
-pub mod names;
-pub mod network;
+mod names;
+mod network;
 mod out;
-pub mod packages;
+mod packages;
 mod pager;
 #[cfg(test)]
 mod parity;
@@ -31,12 +31,12 @@ mod queue;
 mod reads;
 mod reset;
 mod root;
-pub mod services;
-pub mod settings;
-pub mod setup;
+mod services;
+mod settings;
+mod setup;
 mod spinner;
 mod start;
-pub mod status;
+mod status;
 mod switches;
 mod terminal;
 mod tweaks;
@@ -44,6 +44,7 @@ pub mod window;
 mod written;
 
 use std::io::Write;
+use std::num::NonZeroUsize;
 use std::sync::Arc;
 
 use serde::Serialize;
@@ -53,11 +54,11 @@ use toolbox_cli::args::{
     AppsCommand, AppsList, Command, Diagnostics, Group, KernelsCommand, KernelsList, LocalesList,
     MaintenanceCommand, Read, ReadList, ServicesRead, ToggleCommand, Update,
 };
-use toolbox_cli::output::{ColorMode, Row, json};
-use toolbox_core::features::maintenance::{Program, RunNow};
+use toolbox_cli::output::{ColorMode, Mark, Row, json};
+use toolbox_core::features::maintenance::RunNow;
 use toolbox_core::{Snapshot, Toggle};
 use toolbox_plan::protocol::Mode;
-use toolbox_plan::{Plan, PlannedAction};
+use toolbox_plan::{Plan, PlannedAction, VariantArray as _};
 use toolbox_privatebin::{PrivateBinTransport, Transport};
 use toolbox_services::apply::Launcher as _;
 use toolbox_services::catalogs::Catalogs;
@@ -66,12 +67,12 @@ use toolbox_services::i18n;
 use toolbox_services::page::PageId;
 use toolbox_services::programs::Programs;
 use toolbox_system::{Sources, SystemDiagnostics, probe_snapshot};
-use written::Written;
 
 use self::change::KernelChange;
 use self::lists::listing;
-use self::out::{Json, Listing, Out, Settings, print, unavailable};
-pub use self::out::{error_text, say_error};
+pub use self::names::of as names_of;
+pub use self::out::error_text;
+use self::out::{Json, Listing, Out, Settings, print, say_error, unavailable};
 use self::pager::Pager;
 pub use self::start::{parse_failed, usage};
 use self::terminal::Terminal;
@@ -87,7 +88,7 @@ pub struct Options {
     pub verbose: bool,
     pub no_pager: bool,
     pub color: ColorMode,
-    pub width: Option<usize>,
+    pub width: Option<NonZeroUsize>,
     pub quiet: bool,
 }
 
@@ -126,16 +127,20 @@ fn run(command: Command, runtime: &Runtime, no_pager: bool, mut settings: Settin
     }
 
     if let Some((pager, input)) = Pager::open(&command, no_pager, runtime) {
-        let mut written = Written::new(std::io::BufWriter::new(input));
-        let (exit, kept) = written_out(command, runtime, &mut written, settings);
-        let exit = written::ended(written.finish(exit), kept, settings);
+        let (exit, ended) = written_out(
+            command,
+            runtime,
+            &mut std::io::BufWriter::new(input),
+            settings,
+        );
+
+        let exit = written::ended(exit, ended, settings);
         pager.wait();
         return exit;
     }
 
-    let mut written = Written::new(std::io::stdout().lock());
-    let (exit, kept) = written_out(command, runtime, &mut written, settings);
-    written::ended(written.finish(exit), kept, settings)
+    let (exit, ended) = written_out(command, runtime, &mut std::io::stdout().lock(), settings);
+    written::ended(exit, ended, settings)
 }
 
 fn written_out(
@@ -143,10 +148,10 @@ fn written_out(
     runtime: &Runtime,
     writer: &mut dyn Write,
     settings: Settings,
-) -> (Exit, Vec<out::Said>) {
+) -> (Exit, out::Ended) {
     let mut out = Out::new(writer, settings);
     let exit = dispatch(command, runtime, &mut out);
-    (exit, out.into_kept())
+    (exit, out.finish())
 }
 
 fn dispatch(command: Command, runtime: &Runtime, out: &mut Out<'_>) -> Exit {
@@ -267,12 +272,12 @@ fn groups(list: &ReadList, snapshot: &Snapshot, out: &mut Out<'_>) -> Exit {
 }
 
 fn pages(read: Read, out: &mut Out<'_>) -> Exit {
-    let rows: Vec<PageRow> = PageId::ALL
+    let rows: Vec<PageRow> = PageId::VARIANTS
         .iter()
         .map(|page| PageRow {
             id: page.slug(),
             // English, as all command line output, whatever the session.
-            name: i18n::text_in(i18n::FALLBACK, page.text_id()).into_owned(),
+            name: i18n::text_in(&i18n::FALLBACK, page.text_id()).into_owned(),
         })
         .collect();
 
@@ -282,7 +287,7 @@ fn pages(read: Read, out: &mut Out<'_>) -> Exit {
         head: &["PAGE", "NAME"],
         rows: rows
             .iter()
-            .map(|row| Row::plain(vec![row.id.to_owned(), row.name.clone()]))
+            .map(|row| Row::cells(Mark::Blank, &[row.id, &row.name]))
             .collect(),
         hint: Some("garuda-toolbox --page <page>".to_owned()),
     })
@@ -323,10 +328,10 @@ fn diagnose(args: &Diagnostics, runtime: &Runtime, out: &mut Out<'_>) -> Exit {
 fn update(args: &Update, runtime: &Runtime, out: &mut Out<'_>) -> Exit {
     let mut snapshot = system();
     root::sudo_route(out.settings(), &mut snapshot);
-    let garuda_update = Programs::check().garuda_update;
+    let program = Programs::check().garuda_update;
 
     let system: Vec<PlannedAction> = RunNow::UpgradeSystem
-        .plan(&snapshot, Program::of_found(garuda_update))
+        .plan(&snapshot, program)
         .steps()
         .iter()
         .map(|step| step.action.clone())

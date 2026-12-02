@@ -5,7 +5,7 @@
 use toolbox_aur::AurSource;
 use toolbox_core::{ChangeSet, Snapshot, plan};
 use toolbox_plan::{PackageName, Plan};
-use toolbox_services::aur_orders::{NoOrder, RouteProblem, read_into};
+use toolbox_services::aur_orders::{NoOrder, RouteProblem, read_into, run_counter};
 use toolbox_state::aur::{AurRoute, RouteKind};
 use toolbox_system::AurOrderSource;
 use toolbox_text::OutsideText;
@@ -13,7 +13,6 @@ use toolbox_text::OutsideText;
 use super::install_onto;
 use crate::change::Refused;
 use crate::out::{Settings, warn};
-use crate::root;
 
 /// The plan of `packages install --aur`: the builds queued as the route
 /// allows, their build orders read and filled, then the plan.
@@ -32,7 +31,7 @@ pub fn plan_install(
     let mut changes = ChangeSet::default();
     install_onto(packages, aur, snapshot, &mut changes)?;
 
-    filled(&mut changes, snapshot, orders, route, root::run_counter())?;
+    filled(&mut changes, snapshot, orders, route, run_counter())?;
     Ok(plan(&changes))
 }
 

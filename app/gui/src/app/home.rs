@@ -4,7 +4,7 @@
 use std::path::Path;
 
 use toolbox_core::features::live::{INSTALLER, INSTALLER_ARGS};
-use toolbox_core::features::maintenance::{Program, RunNow};
+use toolbox_core::features::maintenance::RunNow;
 use toolbox_core::features::recent::remember;
 
 use super::App;
@@ -34,10 +34,7 @@ impl App {
     }
 
     fn run_now(&mut self, run: RunNow) {
-        let plan = run.plan(
-            &self.current_snapshot(),
-            Program::of_found(self.services.home.garuda_update()),
-        );
+        let plan = run.plan(&self.current_snapshot(), self.services.home.garuda_update());
 
         if self.run_at_once(plan).is_none() {
             self.services.home.set_problem(Some(HomeProblem::Busy));

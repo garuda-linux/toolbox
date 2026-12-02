@@ -7,20 +7,24 @@ mod tests;
 use std::fmt::Write as _;
 
 use toolbox_cli::output::{Mark, Row};
-use toolbox_plan::ShellPath;
+use toolbox_core::features::services::ActiveState;
+use toolbox_plan::{ShellPath, UnitScope};
 
 use super::{GroupRow, KernelRow, LocaleRow, ServiceRow, ToggleRow, UserRow};
 use crate::out::Listing;
 
-pub fn services(rows: &[ServiceRow], user: bool) -> Listing<'_> {
-    let running = count(rows, |row| row.active == "active");
-    let failed = count(rows, |row| row.active == "failed");
+pub fn services<'a>(rows: &[&'a ServiceRow], scope: UnitScope) -> Listing<'a> {
+    let running = count(rows, |row| row.active == ActiveState::Active);
+    let failed = count(rows, |row| row.active == ActiveState::Failed);
     let mut summary = format!("{}, {running} running", rows.len());
     if failed > 0 {
         write!(summary, ", {failed} failed").ok();
     }
 
-    let user = if user { " --user" } else { "" };
+    let user = match scope {
+        UnitScope::User => " --user",
+        UnitScope::System => "",
+    };
 
     Listing {
         title: "Services",
@@ -30,10 +34,15 @@ pub fn services(rows: &[ServiceRow], user: bool) -> Listing<'_> {
             .iter()
             .map(|row| {
                 let (mark, state) = match row.active {
-                    "active" => (Mark::On, "running"),
-                    "inactive" => (Mark::Off, "stopped"),
-                    "failed" => (Mark::Problem, "failed"),
-                    other => (Mark::Blank, other),
+                    ActiveState::Active => (Mark::On, "running"),
+                    ActiveState::Inactive => (Mark::Off, "stopped"),
+                    ActiveState::Failed => (Mark::Problem, "failed"),
+                    other @ (ActiveState::Reloading
+                    | ActiveState::Activating
+                    | ActiveState::Deactivating
+                    | ActiveState::Maintenance
+                    | ActiveState::Refreshing
+                    | ActiveState::Other) => (Mark::Blank, other.into_str()),
                 };
 
                 let boot = if row.at_boot { "at boot" } else { "" };
@@ -45,7 +54,7 @@ pub fn services(rows: &[ServiceRow], user: bool) -> Listing<'_> {
 }
 
 /// Switches and apps alike: the id to type first, then the title.
-pub fn toggles<'a>(rows: &'a [ToggleRow], title: &'a str, hint: &str) -> Listing<'a> {
+pub fn toggles<'a>(rows: &[&'a ToggleRow], title: &'a str, hint: &str) -> Listing<'a> {
     let on = count(rows, |row| row.state == "on");
     let unknown = count(rows, |row| row.state == "unknown");
     let mut summary = format!("{}, {on} on", rows.len());
@@ -73,7 +82,7 @@ pub fn toggles<'a>(rows: &'a [ToggleRow], title: &'a str, hint: &str) -> Listing
     }
 }
 
-pub fn kernels(rows: &[KernelRow]) -> Listing<'_> {
+pub fn kernels<'a>(rows: &[&'a KernelRow]) -> Listing<'a> {
     let installed = count(rows, |row| row.installed);
     let running = count(rows, |row| row.running);
 
@@ -104,7 +113,7 @@ pub fn kernels(rows: &[KernelRow]) -> Listing<'_> {
     }
 }
 
-pub fn locales(rows: &[LocaleRow]) -> Listing<'_> {
+pub fn locales<'a>(rows: &[&'a LocaleRow]) -> Listing<'a> {
     let enabled = count(rows, |row| row.enabled);
 
     Listing {
@@ -128,7 +137,7 @@ pub fn locales(rows: &[LocaleRow]) -> Listing<'_> {
 }
 
 /// `hidden` is how many system accounts the filter left out.
-pub fn users(rows: &[UserRow], hidden: usize) -> Listing<'_> {
+pub fn users<'a>(rows: &[&'a UserRow], hidden: usize) -> Listing<'a> {
     let (summary, hint) = if hidden == 0 {
         (rows.len().to_string(), None)
     } else {
@@ -160,7 +169,7 @@ pub fn users(rows: &[UserRow], hidden: usize) -> Listing<'_> {
     }
 }
 
-pub fn groups(rows: &[GroupRow]) -> Listing<'_> {
+pub fn groups<'a>(rows: &[&'a GroupRow]) -> Listing<'a> {
     Listing {
         title: "Groups",
         summary: Some(rows.len().to_string()),

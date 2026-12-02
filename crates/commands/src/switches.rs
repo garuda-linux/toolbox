@@ -4,19 +4,17 @@
 #[cfg(test)]
 mod tests;
 
-use std::io::Write as _;
-
 use serde::Serialize;
 use toolbox_catalog::{ToggleCatalog, ToggleEntry};
 use toolbox_cli::Exit;
 use toolbox_cli::args::{EntryShow, ToggleList, TogglePage};
-use toolbox_cli::output::{Paint, json};
+use toolbox_cli::output::Paint;
 use toolbox_services::catalogs::Catalogs;
 use toolbox_services::desktop;
 
 use super::change::Refused;
 use super::lists::{self, ToggleRow, listing};
-use super::out::{Out, say_error};
+use super::out::{Out, print_one, say_error};
 use super::{catalogs, filter, snapshot};
 
 /// One switch as `toggle show` prints it: its row of `toggle list`, then
@@ -66,13 +64,7 @@ pub fn show(show: &EntryShow, out: &mut Out<'_>) -> Exit {
         return refused.exit();
     };
 
-    let text = if show.read.json {
-        json(&shown)
-    } else {
-        text(out.paint(), &shown)
-    };
-
-    write!(out, "{text}").ok();
+    print_one(show.read, &shown, out, text);
     Exit::Success
 }
 

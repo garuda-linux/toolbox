@@ -14,7 +14,8 @@ use toolbox_services::apply::launcher::{
 };
 use toolbox_services::catalogs::{Catalogs, catalog_dir_from_env};
 use toolbox_services::log_folder::log_dir;
-use toolbox_system::{CallError, Method, call, connect};
+use toolbox_system::CallError;
+use toolbox_system::systemd::ping;
 
 /// The policy's file name, as `scripts/install.sh` installs it.
 const POLICY: &str = "org.garudalinux.toolbox.policy";
@@ -31,14 +32,6 @@ const PACMAN_SYNC: &str = "/var/lib/pacman/sync";
 
 /// The log file's name, as `main.rs` opens it.
 const LOG_FILE: &str = "garuda-toolbox.log";
-
-/// A ping reaches the manager without asking it anything.
-const PING: Method = Method {
-    destination: "org.freedesktop.systemd1",
-    path: "/org/freedesktop/systemd1",
-    interface: "org.freedesktop.DBus.Peer",
-    name: "Ping",
-};
 
 /// The names of known polkit agents that have neither `polkit` nor
 /// `policykit` in their name. A desktop shell may carry its own.
@@ -170,11 +163,6 @@ fn tool(name: &str, fixed: &str, path: Option<&OsStr>, development: bool) -> Too
         setuid_root: is_setuid_root(&found),
         path: found,
     }
-}
-
-async fn ping(scope: UnitScope) -> Result<(), CallError> {
-    let connection = connect(scope).await?;
-    call::<(), ()>(&connection, &PING, &()).await
 }
 
 /// The names of this user's processes. `comm` is cut to 15 bytes.

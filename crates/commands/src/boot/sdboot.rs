@@ -1,7 +1,6 @@
 #[cfg(test)]
 mod tests;
 
-use std::io::Write as _;
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 
@@ -10,6 +9,7 @@ use serde::Serialize;
 use tokio::runtime::Runtime;
 use toolbox_cli::Exit;
 use toolbox_cli::args::{BootKey, BootSet, KernelArgs, Read};
+use toolbox_cli::output::Paint;
 use toolbox_core::domains::{CurrentLoader, SdBootKernel};
 use toolbox_core::features::boot::view::EntryRow;
 use toolbox_core::features::boot::{self as boot, kernel, set_loader};
@@ -22,9 +22,9 @@ use super::{entry_listing, unknown_kernel};
 use crate::act::run;
 use crate::boot::MAX_TIMEOUT;
 use crate::change::{Refused, fresh};
-use crate::out::{Out, Settings};
+use crate::out::{Out, Settings, print_one};
 use crate::settings::on_off_text;
-use crate::{json, print, unavailable};
+use crate::{print, unavailable};
 
 #[derive(Debug, PartialEq, Eq, Serialize)]
 pub struct SdBootView {
@@ -85,36 +85,31 @@ pub fn show(read: Read, snapshot: &Snapshot, out: &mut Out<'_>) -> Exit {
         return unavailable("the systemd-boot menu could not be read", out);
     };
 
-    let view = view(&menu, kernel(snapshot));
-    let text = if read.json {
-        json(&view)
-    } else {
-        let unset = |value: Option<Toggle>| value.map_or("", |on| on_off_text(on.is_on()));
-        let parameters = view
-            .parameters
-            .as_ref()
-            .map_or_else(String::new, |list| list.join(" "));
-
-        let paint = out.paint();
-
-        let facts = paint.facts(
-            "Boot menu (systemd-boot)",
-            &[
-                ("default", view.default.as_deref().unwrap_or("")),
-                ("timeout", view.timeout.as_deref().unwrap_or("")),
-                ("editor", unset(view.editor)),
-                ("auto-entries", unset(view.auto_entries)),
-                ("auto-firmware", unset(view.auto_firmware)),
-                ("parameters", &parameters),
-                ("plymouth", view.plymouth.as_deref().unwrap_or("")),
-            ],
-        );
-
-        format!("{facts}\n")
-    };
-
-    write!(out, "{text}").ok();
+    print_one(read, &view(&menu, kernel(snapshot)), out, text);
     Exit::Success
+}
+
+fn text(paint: Paint, view: &SdBootView) -> String {
+    let unset = |value: Option<Toggle>| value.map_or("", |on| on_off_text(on.is_on()));
+    let parameters = view
+        .parameters
+        .as_ref()
+        .map_or_else(String::new, |list| list.join(" "));
+
+    let facts = paint.facts(
+        "Boot menu (systemd-boot)",
+        &[
+            ("default", view.default.as_deref().unwrap_or("")),
+            ("timeout", view.timeout.as_deref().unwrap_or("")),
+            ("editor", unset(view.editor)),
+            ("auto-entries", unset(view.auto_entries)),
+            ("auto-firmware", unset(view.auto_firmware)),
+            ("parameters", &parameters),
+            ("plymouth", view.plymouth.as_deref().unwrap_or("")),
+        ],
+    );
+
+    format!("{facts}\n")
 }
 
 pub fn entries(read: Read, out: &mut Out<'_>) -> Exit {
@@ -196,7 +191,7 @@ pub fn default_kernel(
 ///
 /// As [`set`] refuses, or [`Refused::Unavailable`] when the menu could
 /// not be read.
-pub(crate) fn set_onto(
+pub fn set_onto(
     args: &BootSet,
     menu: impl FnOnce() -> Option<SdBootMenu>,
     snapshot: &Snapshot,
@@ -242,7 +237,7 @@ fn want_onto(
 ///
 /// [`Refused::Rule`] for a value the setting does not take, an entry the
 /// menu lacks, or a setting systemd-boot does not have.
-pub(crate) fn loader_setting(
+pub fn loader_setting(
     key: BootKey,
     value: &str,
     menu: &SdBootMenu,
@@ -281,7 +276,7 @@ pub(crate) fn loader_setting(
 }
 
 /// Built into the UKIs, not read from loader.conf.
-pub(crate) const fn is_kernel_key(key: BootKey) -> bool {
+pub const fn is_kernel_key(key: BootKey) -> bool {
     matches!(
         key,
         BootKey::Quiet

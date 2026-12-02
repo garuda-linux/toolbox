@@ -297,7 +297,7 @@ prints the `String` as the usage error.
 3. `app/gui/src/pages/<name>.rs`: a `PageView`, tests in
    `pages/<name>/tests.rs`.
 4. `app/gui/src/pages.rs`: its field and its line in `Pages::view`.
-   `PageId::ALL` drives the sidebar, the palette and the start options.
+   `PageId::VARIANTS` (declaration order) drives the sidebar, the palette and the start options.
 5. A service in `app/gui/src/<name>.rs` for reads outside the snapshot and
    for the page's clicks, and its dry-run stand-in in `ports.rs` when the
    read changes or leaves the machine. It implements `PageService`
@@ -376,7 +376,11 @@ only `/usr/share/garuda-toolbox/catalog` and never the source tree.
   its own `QUEUE_EDIT_VERSION` and the `SAVED_VERSION` of the changes it
   carries, and a mismatch of either is refused. The window
   refuses an edit while its Console runs a plan. `queue apply` runs only
-  without a window, so a change never runs twice.
+  without a window, so a change never runs twice. It holds
+  `changes.json.lock` (`queue::lock`) from its read to its settled write. A
+  window that starts meanwhile keeps a queue in memory and says so on Home
+  (`HomeProblem::QueueHeld`), and its Apply refuses while the lock is held
+  (`queue::applied_elsewhere`).
 - The item is the key of a change, the wish its value. A second wish
   replaces the first. Work to do has the wish `Queued`. `ChangeSet::want`
   ignores a wish that `Domain::fits` refuses.

@@ -4,14 +4,18 @@
 #[cfg(test)]
 mod tests;
 
+use std::borrow::Cow;
+
 use toolbox_plan::{PackageName, PlannedAction, RootAction};
 pub use toolbox_state::parts::{InstalledPackages, SyncPackages};
 
-use super::{batch, split, staged};
+use super::{on_off, toggled};
 use crate::SummaryCode;
 use crate::domain::{Domain, Stage, Staged, Summary, Toggle};
 
 pub struct Packages;
+
+impl crate::domain::Sealed for Packages {}
 
 impl Domain for Packages {
     type Item = PackageName;
@@ -24,25 +28,26 @@ impl Domain for Packages {
         &[SummaryCode::PackageInstall, SummaryCode::PackageRemove];
 
     fn is_satisfied(item: &PackageName, wish: &Toggle, state: &InstalledPackages) -> bool {
-        state.0.contains(item) == wish.is_on()
+        toggled(item, *wish, state)
     }
 
     /// Removals first: a replacement must not conflict with what it
     /// replaces.
     fn plan(changes: &[(&PackageName, &Toggle)]) -> Vec<Staged> {
-        let (install, remove) = split(changes);
-
-        staged([
-            batch(Self::STAGE, remove, |packages| {
+        on_off(
+            changes,
+            (Self::STAGE, |packages| {
                 PlannedAction::Root(RootAction::RemovePackages { packages })
             }),
-            batch(Self::STAGE, install, |packages| {
+            (Self::STAGE, |packages| {
                 PlannedAction::Root(RootAction::InstallPackages { packages })
             }),
-        ])
+        )
     }
 
-    named_key!();
+    fn key(item: &Self::Item) -> Cow<'_, str> {
+        super::named_key(item)
+    }
 
     fn summary(item: &PackageName, wish: &Toggle) -> Summary {
         Summary::toggle(

@@ -7,7 +7,7 @@ use toolbox_core::testing::Queue as _;
 use toolbox_core::{ChangeSet, RestoreProblem, SAVED_VERSION, Snapshot, Toggle};
 use toolbox_plan::PackageName;
 
-use super::{Restored, keep_aside, read};
+use super::{Restored, applied_elsewhere, keep_aside, lock, read};
 use crate::queue::Queue;
 use crate::testing::until;
 use crate::waking::Wake;
@@ -140,4 +140,34 @@ fn a_writer_that_stops_twice_is_told_once() {
     let told = queue.not_kept().expect("the second stop is told");
     assert!(told.to_string().contains("stopped"), "{told}");
     assert!(queue.not_kept().is_none(), "told once");
+}
+
+/// `queue apply` holds the lock for its whole run. The window must not
+/// restore or apply the queue meanwhile.
+#[test]
+fn a_held_lock_means_the_queue_is_applied_elsewhere() {
+    let folder = TempDir::new().unwrap();
+    let path = folder.path().join("changes.json");
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .build()
+        .unwrap();
+
+    let queue = Queue::with_file(
+        firefox(),
+        path.clone(),
+        runtime.handle(),
+        Wake::none(),
+        Restored::Whole,
+    );
+
+    assert!(!applied_elsewhere(&path), "no lock file yet");
+
+    let held = lock(&path).unwrap();
+    assert!(applied_elsewhere(&path));
+    assert!(queue.applied_elsewhere());
+
+    drop(held);
+    assert!(!applied_elsewhere(&path));
+    assert!(!queue.applied_elsewhere());
+    assert!(!Queue::in_memory(firefox()).applied_elsewhere());
 }

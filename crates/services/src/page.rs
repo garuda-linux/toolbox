@@ -4,8 +4,10 @@
 mod tests;
 
 use serde::{Deserialize, Serialize};
+use strum::VariantArray as _;
 
 /// One page of the app. The queue and the console are panels, not pages.
+/// The declaration order is the sidebar's.
 #[derive(
     Clone,
     Copy,
@@ -18,6 +20,7 @@ use serde::{Deserialize, Serialize};
     Serialize,
     strum::IntoStaticStr,
     strum::EnumString,
+    strum::VariantArray,
 )]
 #[strum(serialize_all = "kebab-case")]
 pub enum PageId {
@@ -55,29 +58,6 @@ pub enum Group {
 }
 
 impl PageId {
-    pub const ALL: [Self; 20] = [
-        Self::Home,
-        Self::Setup,
-        Self::Components,
-        Self::Gaming,
-        Self::Discover,
-        Self::Packages,
-        Self::Services,
-        Self::SystemSettings,
-        Self::Kernels,
-        Self::Locales,
-        Self::Users,
-        Self::Configs,
-        Self::Network,
-        Self::Boot,
-        Self::Maintenance,
-        Self::BootRepair,
-        Self::Diagnostics,
-        Self::Settings,
-        Self::Guide,
-        Self::About,
-    ];
-
     pub const fn text_id(self) -> &'static str {
         match self {
             Self::Home => "page-home",
@@ -143,8 +123,9 @@ impl PageId {
     /// The page a guide page is about, for its Open button. Settings and
     /// About share one guide page, which opens Settings.
     pub fn of_guide_file(file: &str) -> Option<Self> {
-        Self::ALL
-            .into_iter()
+        Self::VARIANTS
+            .iter()
+            .copied()
             .filter(|page| *page != Self::Guide && *page != Self::About)
             .find(|page| page.guide_topic().0 == file)
     }

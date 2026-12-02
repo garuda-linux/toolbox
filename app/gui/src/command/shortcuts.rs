@@ -2,6 +2,7 @@ use std::cmp::Reverse;
 use std::sync::LazyLock;
 
 use egui::{InputState, Key, KeyboardShortcut, Modifiers};
+use toolbox_plan::VariantArray as _;
 
 use super::UiCommand;
 use crate::page::PageId;
@@ -26,7 +27,7 @@ pub const CONFIGURE: KeyboardShortcut =
 /// The app's shortcuts never change, so the frame does not list and rank
 /// them again.
 static BOUND: LazyLock<Vec<(KeyboardShortcut, UiCommand)>> = LazyLock::new(|| {
-    let pages = PageId::ALL.into_iter().map(UiCommand::Navigate);
+    let pages = PageId::VARIANTS.iter().copied().map(UiCommand::Navigate);
 
     // `+` needs Shift on a US keyboard, so browsers zoom in on Ctrl+= too.
     let zoom_in = KeyboardShortcut::new(Modifiers::COMMAND, Key::Equals);
@@ -46,7 +47,7 @@ static BOUND: LazyLock<Vec<(KeyboardShortcut, UiCommand)>> = LazyLock::new(|| {
 impl UiCommand {
     pub fn shortcut(self) -> Option<KeyboardShortcut> {
         let key = match self {
-            Self::Navigate(page) => PageId::ALL
+            Self::Navigate(page) => PageId::VARIANTS
                 .iter()
                 .zip(PAGE_KEYS)
                 .find_map(|(each, key)| (*each == page).then_some(key))?,

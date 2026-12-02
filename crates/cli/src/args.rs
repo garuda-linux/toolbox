@@ -24,6 +24,8 @@ mod tools;
 mod tweaks;
 mod window;
 
+use std::num::NonZeroUsize;
+
 pub use accounts::{
     AddUser, EditUser, GroupArgs, GroupsCommand, PasswordArgs, PasswordSource, RemoveUser,
     UserArgs, UsersCommand, UsersList,
@@ -56,7 +58,7 @@ pub use system::{
     BootCommand, BootKey, BootSet, DkmsBuild, DkmsCommand, LocaleArgs, LocalesCommand, PackArgs,
     PacksCommand, ParamArgs, ParamCommand, SettingKey, SettingKeyArgs, SettingSet, SettingsCommand,
 };
-use toolbox_plan::{MAX_PAGE_NAME_BYTES, PageName};
+use toolbox_plan::PageName;
 pub use tools::{Completions, Help};
 pub use tweaks::{DnsArgs, HblockArgs, TweaksCommand, UpdateFlagArgs, WifiBackendArgs};
 
@@ -98,7 +100,7 @@ pub struct Cli {
 
     /// Cut long cells to this many columns.
     #[arg(long, global = true, value_name = "COLUMNS", value_parser = columns)]
-    pub width: Option<usize>,
+    pub width: Option<NonZeroUsize>,
 
     /// Leave out the spinner and the hints.
     #[arg(long, short = 'q', global = true)]
@@ -112,12 +114,12 @@ pub struct Cli {
 #[derive(Debug, Default, Args)]
 pub struct Window {
     /// Open the window on this page (see `garuda-toolbox pages`).
-    #[arg(long, value_name = "PAGE", value_parser = name)]
+    #[arg(long, value_name = "PAGE")]
     pub page: Option<PageName>,
 
     /// Run this action of the page once it is open (for example a report
     /// on the diagnostics page).
-    #[arg(long, value_name = "ACTION", value_parser = name, requires = "page")]
+    #[arg(long, value_name = "ACTION", requires = "page")]
     pub action: Option<PageName>,
 
     /// Open the window on the Setup Assistant.
@@ -354,17 +356,7 @@ pub enum Command {
     Help(Help),
 }
 
-/// A page, an action or a category, by the rule the session bus applies
-/// to a later start's wish too.
-fn name(text: &str) -> Result<PageName, String> {
-    PageName::new(text).map_err(|_invalid| {
-        format!("`{text}` is no name: small letters and hyphens, at most {MAX_PAGE_NAME_BYTES}")
-    })
-}
-
-fn columns(text: &str) -> Result<usize, String> {
+fn columns(text: &str) -> Result<NonZeroUsize, String> {
     text.parse()
-        .ok()
-        .filter(|cols| *cols > 0)
-        .ok_or_else(|| format!("`{text}` is no width: a number of columns, 1 or more"))
+        .map_err(|_nan_or_zero| format!("`{text}` is no width: a number of columns, 1 or more"))
 }

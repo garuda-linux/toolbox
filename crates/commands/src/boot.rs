@@ -43,7 +43,7 @@ use crate::out::{Out, Settings};
 
 /// The longest timeout in seconds the page takes, for GRUB and systemd-boot
 /// alike.
-pub(crate) const MAX_TIMEOUT: u32 = 300;
+pub const MAX_TIMEOUT: u32 = 300;
 
 #[derive(Debug, PartialEq, Eq, Serialize)]
 pub struct BootView {
@@ -180,17 +180,17 @@ pub fn setting(args: &BootSet, snapshot: &Snapshot) -> Result<Edit, Refused> {
             ))
         })?),
         BootKey::Remember => Edit::Remember {
-            on: on_off(value)?,
+            on: toggle(value)?,
             fallback: shown(snapshot, &ChangeSet::default())
                 .map(|now| toolbox_text::checked_text(&now.default).to_owned())
                 .unwrap_or_default(),
         },
         BootKey::Submenus => Edit::Submenus(on_off(value)?),
         BootKey::OsProber => Edit::OsProber(on_off(value)?),
-        BootKey::Quiet => Edit::Flag(Flag::Quiet, on_off(value)?),
-        BootKey::Splash => Edit::Flag(Flag::Splash, on_off(value)?),
-        BootKey::MitigationsOff => Edit::Flag(Flag::MitigationsOff, on_off(value)?),
-        BootKey::Sysrq => Edit::Flag(Flag::SysRq, on_off(value)?),
+        BootKey::Quiet => Edit::Flag(Flag::Quiet, toggle(value)?),
+        BootKey::Splash => Edit::Flag(Flag::Splash, toggle(value)?),
+        BootKey::MitigationsOff => Edit::Flag(Flag::MitigationsOff, toggle(value)?),
+        BootKey::Sysrq => Edit::Flag(Flag::SysRq, toggle(value)?),
         BootKey::Background => Edit::Background(path_or_none(value)),
         BootKey::Theme => Edit::Theme(path_or_none(value)),
         BootKey::Plymouth => Edit::PlymouthTheme(value.to_owned()),
@@ -222,7 +222,7 @@ pub fn default_kernel(
     boot_edit(Edit::Default(entry.id.as_str().to_owned()), snapshot)
 }
 
-pub(super) fn unknown_kernel(text: String, kernel: &PackageName, snapshot: &Snapshot) -> Refused {
+pub fn unknown_kernel(text: String, kernel: &PackageName, snapshot: &Snapshot) -> Refused {
     let known = kernel_names(snapshot);
     Refused::Unknown(text).hinted(kernel.as_str(), known.iter().map(String::as_str))
 }
@@ -247,7 +247,7 @@ pub fn build(
 /// # Errors
 ///
 /// As [`build`].
-pub(crate) fn build_onto(
+pub fn build_onto(
     args: &DkmsBuild,
     entries: &[DkmsEntry],
     snapshot: &Snapshot,
@@ -335,6 +335,10 @@ fn on_off(value: &str) -> Result<bool, Refused> {
     super::settings::on_off(value).map_err(Refused::Rule)
 }
 
+fn toggle(value: &str) -> Result<Toggle, Refused> {
+    on_off(value).map(Toggle::from_on)
+}
+
 fn path_or_none(value: &str) -> String {
     if value == "none" {
         String::new()
@@ -343,7 +347,7 @@ fn path_or_none(value: &str) -> String {
     }
 }
 
-pub(crate) fn default_menus(settings: Settings) -> DefaultMenus {
+pub fn default_menus(settings: Settings) -> DefaultMenus {
     let source = SystemBootMenu::system(Arc::new(super::root::helper(settings)));
     match source.menu(&Arc::new(AtomicBool::new(false))) {
         MenuRead::Known(grub) => DefaultMenus {
@@ -365,7 +369,7 @@ pub(crate) fn default_menus(settings: Settings) -> DefaultMenus {
     }
 }
 
-pub(super) fn read_menu(settings: Settings) -> Option<GrubMenu> {
+pub fn read_menu(settings: Settings) -> Option<GrubMenu> {
     let source = SystemBootMenu::system(Arc::new(super::root::helper(settings)));
     match source.menu(&Arc::new(AtomicBool::new(false))) {
         MenuRead::Known(menu) => Some(menu),

@@ -1,6 +1,7 @@
 use std::collections::BTreeSet;
 use std::fs;
 use std::path::Path;
+use std::sync::Arc;
 
 use serde::Deserialize;
 
@@ -32,7 +33,10 @@ pub fn read(dir: &Path, file: &str) -> Result<(String, String), CatalogError> {
 
     match fs::read_to_string(&path) {
         Ok(text) => Ok((text, path.display().to_string())),
-        Err(error) => Err(CatalogError::Read { path, error }),
+        Err(error) => Err(CatalogError::Read {
+            path,
+            error: Arc::new(error),
+        }),
     }
 }
 

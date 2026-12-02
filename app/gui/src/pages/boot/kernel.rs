@@ -9,6 +9,7 @@ use toolbox_gui_kit::widgets::{
     ButtonKind, card, card_row, locked_tag, pill_button, push_height, removable_tag, rich,
     text_field,
 };
+use toolbox_plan::{Toggle, VariantArray as _};
 
 use super::menu::flipped;
 use super::{heading, queued, send};
@@ -50,12 +51,12 @@ pub fn show(
     card(ui, |ui| {
         let added = parameters(ui, context, page, sdboot, typed);
         let queued_flags = page.flags_queued();
-        for flag in Flag::ALL {
+        for &flag in Flag::VARIANTS {
             let on = page.flag(flag);
             let tag = queued(&ctx, queued_flags.contains(&flag.as_str()));
             let (id, detail) = flag_ids(flag);
             if flipped(ui, id, detail, tag.as_deref(), on) {
-                send(context, Edit::Flag(flag, !on));
+                send(context, Edit::Flag(flag, Toggle::from_on(!on)));
             }
         }
 

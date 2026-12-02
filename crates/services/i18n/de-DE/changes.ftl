@@ -43,6 +43,7 @@ changes-wait-order-unknown = { $name } wartet auf seine Build-Reihenfolge.
 changes-wait-reading = Übernehmen wartet, bis die Build-Reihenfolgen von { $names } gelesen sind.
 changes-cancel-apply = Abbrechen
 changes-wait-running = Übernehmen wartet, bis die laufenden Änderungen abgeschlossen sind.
+changes-wait-command = Übernehmen wartet, bis garuda-toolbox queue apply im Terminal abgeschlossen ist.
 
 changes-build-reading = Build-Reihenfolge wird gelesen
 changes-build-waiting = Wartet auf seine Build-Reihenfolge

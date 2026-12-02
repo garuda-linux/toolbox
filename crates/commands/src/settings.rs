@@ -5,14 +5,13 @@
 #[cfg(test)]
 mod tests;
 
-use std::io::Write as _;
 use std::path::PathBuf;
 
 use clap::ValueEnum as _;
 use serde::Serialize;
 use toolbox_catalog::{ColourSchemeCatalog, SchemeMode};
 use toolbox_cli::Exit;
-use toolbox_cli::args::{Read, SettingKey, SettingsCommand};
+use toolbox_cli::args::{OnOff, Read, SettingKey, SettingsCommand};
 use toolbox_cli::output::{Row, json};
 use toolbox_config::{
     AUTOSTART_ENTRY, Autostart, InvalidLanguage, Language, LogLevel, MAX_MINUTES, MIN_MINUTES,
@@ -27,7 +26,7 @@ use crate::out::{Out, warn};
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct SettingRow {
     #[serde(rename = "id")]
-    pub key: &'static str,
+    pub key: String,
     pub value: String,
 }
 
@@ -65,7 +64,7 @@ pub fn command(command: SettingsCommand, out: &mut Out<'_>) -> Exit {
         }
         SettingsCommand::Get(args) => {
             let text = get_text(args.read, &settings, args.key, autostart.is_enabled());
-            write!(out, "{text}").ok();
+            write!(out, "{text}");
             Exit::Success
         }
         SettingsCommand::Set(args) if args.key == SettingKey::StartAtLogin => {
@@ -159,7 +158,7 @@ pub fn value(settings: &Settings, key: SettingKey, autostart: bool) -> String {
         SettingKey::CopyReports => switch(settings.diagnostics.copy_to_clipboard),
         SettingKey::Aur => switch(settings.packages.show_aur),
         SettingKey::BlurDesktop => switch(settings.window.blur_desktop),
-        SettingKey::LogLevel => log_level_name(settings.general.log_level).to_owned(),
+        SettingKey::LogLevel => <&str>::from(settings.general.log_level).to_owned(),
         SettingKey::DarkScheme => scheme_name(settings.colours.dark_scheme.as_ref()),
         SettingKey::LightScheme => scheme_name(settings.colours.light_scheme.as_ref()),
     }
@@ -175,12 +174,7 @@ pub fn rows(settings: &Settings, autostart: bool) -> Vec<SettingRow> {
         .collect()
 }
 
-pub(crate) fn get_text(
-    read: Read,
-    settings: &Settings,
-    key: SettingKey,
-    autostart: bool,
-) -> String {
+pub fn get_text(read: Read, settings: &Settings, key: SettingKey, autostart: bool) -> String {
     let value = value(settings, key, autostart);
     if read.json {
         json(&SettingRow {
@@ -193,14 +187,14 @@ pub(crate) fn get_text(
 }
 
 /// What a setting takes is its help text from `settings set --help`.
-pub(crate) fn setting_listing(rows: &[SettingRow]) -> Listing<'_> {
+pub fn setting_listing<'a>(rows: &[&'a SettingRow]) -> Listing<'a> {
     Listing {
         title: "Settings",
         summary: Some(rows.len().to_string()),
         head: &[],
         rows: rows
             .iter()
-            .map(|row| Row::plain(vec![row.key.to_owned(), row.value.clone(), about(row.key)]))
+            .map(|row| Row::plain(vec![row.key.clone(), row.value.clone(), about(&row.key)]))
             .collect(),
         hint: Some("garuda-toolbox settings set <setting> <value>".to_owned()),
     }
@@ -214,56 +208,26 @@ fn about(key: &str) -> String {
         .unwrap_or_default()
 }
 
-const fn key_name(key: SettingKey) -> &'static str {
-    match key {
-        SettingKey::Language => "language",
-        SettingKey::StartAtLogin => "start-at-login",
-        SettingKey::UpdateCheck => "update-check",
-        SettingKey::UserServices => "user-services",
-        SettingKey::CopyReports => "copy-reports",
-        SettingKey::Aur => "aur",
-        SettingKey::BlurDesktop => "blur-desktop",
-        SettingKey::LogLevel => "log-level",
-        SettingKey::DarkScheme => "dark-scheme",
-        SettingKey::LightScheme => "light-scheme",
-    }
+/// The name `settings set` takes, as clap spells the value.
+fn key_name(key: SettingKey) -> String {
+    key.to_possible_value()
+        .map_or_else(String::new, |value| value.get_name().to_owned())
 }
 
-pub(super) fn on_off(value: &str) -> Result<bool, String> {
-    match value {
-        "on" => Ok(true),
-        "off" => Ok(false),
-        _ => Err(format!("`{value}` is neither on nor off")),
-    }
+pub fn on_off(value: &str) -> Result<bool, String> {
+    OnOff::from_str(value, false)
+        .map(OnOff::on)
+        .map_err(|_unknown| format!("`{value}` is neither on nor off"))
 }
 
-pub(super) const fn on_off_text(on: bool) -> &'static str {
-    if on { "on" } else { "off" }
-}
-
-const fn log_level_name(level: LogLevel) -> &'static str {
-    match level {
-        LogLevel::Error => "error",
-        LogLevel::Warn => "warn",
-        LogLevel::Info => "info",
-        LogLevel::Debug => "debug",
-        LogLevel::Trace => "trace",
-    }
+pub fn on_off_text(on: bool) -> &'static str {
+    OnOff::from(on).into()
 }
 
 fn log_level(value: &str) -> Result<LogLevel, String> {
-    Ok(match value {
-        "error" => LogLevel::Error,
-        "warn" => LogLevel::Warn,
-        "info" => LogLevel::Info,
-        "debug" => LogLevel::Debug,
-        "trace" => LogLevel::Trace,
-        _ => {
-            return Err(format!(
-                "`{value}` is not error, warn, info, debug or trace"
-            ));
-        }
-    })
+    value
+        .parse()
+        .map_err(|_unknown| format!("`{value}` is not error, warn, info, debug or trace"))
 }
 
 fn schemes() -> ColourSchemeCatalog {

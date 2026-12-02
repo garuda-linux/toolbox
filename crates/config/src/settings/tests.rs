@@ -1,7 +1,9 @@
+mod levels;
+
 use std::fs;
 use std::time::Duration;
 
-use toolbox_plan::SchemeId;
+use toolbox_plan::{SchemeId, Toggle};
 
 use super::{Language, Loaded, LogLevel, Settings};
 use crate::RefreshInterval;
@@ -164,7 +166,7 @@ fn checks_turned_off_keep_their_minutes_in_the_file() {
     assert!(loaded.problem.is_none(), "{:?}", loaded.problem);
     assert_eq!(loaded.settings.status.refresh, RefreshInterval::Off);
     assert_eq!(
-        loaded.settings.status.turned(true),
+        loaded.settings.status.turned(Toggle::On),
         RefreshInterval::Minutes(30)
     );
 }

@@ -102,16 +102,17 @@ impl crate::Part for BootLoader {}
 impl crate::Part for VirtualMachine {}
 
 fn loader_name(variable: &[u8]) -> Option<String> {
-    let units: Vec<u16> = variable
+    let units = variable
         .get(ATTRIBUTE_BYTES..)?
         .as_chunks::<2>()
         .0
         .iter()
         .map(|pair| u16::from_le_bytes(*pair))
-        .take_while(|unit| *unit != 0)
-        .collect();
+        .take_while(|unit| *unit != 0);
 
-    String::from_utf16(&units).ok()
+    char::decode_utf16(units)
+        .collect::<Result<String, _>>()
+        .ok()
 }
 
 /// Whether GRUB booted a Btrfs snapshot, whose root subvolume lies under

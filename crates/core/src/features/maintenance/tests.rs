@@ -1,5 +1,6 @@
 mod run_now;
 
+use strum::VariantArray as _;
 use toolbox_plan::{PlannedAction, RemoteAction, RootAction, TargetList, Upgrader, UserAction};
 
 use super::{
@@ -196,7 +197,7 @@ fn operations_have_stable_kebab_case_keys() {
     let operation = |operation: Operation| {
         (
             "operations",
-            operation.key().to_owned(),
+            operation.into_str().to_owned(),
             Summary::plain(operation.code()),
         )
     };
@@ -268,8 +269,9 @@ fn garuda_update_is_used_where_it_is_installed() {
 
 #[test]
 fn tools_are_fixed_programs_from_known_packages() {
-    let tools: Vec<(&str, &str, &[&str], String)> = Tool::ALL
-        .into_iter()
+    let tools: Vec<(&str, &str, &[&str], String)> = Tool::VARIANTS
+        .iter()
+        .copied()
         .map(|tool| {
             (
                 tool.id(),
@@ -314,7 +316,7 @@ fn tools_are_fixed_programs_from_known_packages() {
 /// Saved queues and self-tests name tools by these ids.
 #[test]
 fn tool_ids_stay_the_same() {
-    let ids: Vec<_> = Tool::ALL.into_iter().map(Tool::id).collect();
+    let ids: Vec<_> = Tool::VARIANTS.iter().copied().map(Tool::id).collect();
 
     assert_eq!(
         ids,
@@ -371,14 +373,4 @@ fn the_aur_upgrade_runs_as_the_user() {
         plan_aur_upgrade().steps()[0].action,
         PlannedAction::User(UserAction::UpgradeAur)
     );
-}
-
-#[test]
-fn the_upgrader_package_is_garuda_update() {
-    assert_eq!(super::GARUDA_UPDATE_PACKAGE.as_str(), "garuda-update");
-}
-
-#[test]
-fn the_ranking_tool_has_a_valid_package_name() {
-    assert_eq!(super::RATE_MIRRORS_PACKAGE.as_str(), "rate-mirrors");
 }

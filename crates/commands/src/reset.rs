@@ -5,7 +5,6 @@
 #[cfg(test)]
 mod tests;
 
-use std::io::Write as _;
 use std::path::Path;
 
 use serde::Serialize;
@@ -159,17 +158,16 @@ fn carry_out(
 
     if !confirm.json {
         let paint = out.paint();
-        writeln!(out, "{}", paint.title("Reset settings", None)).ok();
+        writeln!(out, "{}", paint.title("Reset settings", None));
         for file in &replaced {
-            writeln!(out, "{}", paint.item(file)).ok();
+            writeln!(out, "{}", paint.item(file));
         }
 
         writeln!(
             out,
             "{}",
             paint.hint("Each replaced file is kept as a backup beside it.")
-        )
-        .ok();
+        );
     }
 
     if confirm.dry_run {
@@ -201,7 +199,7 @@ fn report(outcome: &Outcome, as_json: bool, out: &mut Out<'_>) -> Exit {
             failed: &outcome.failed,
         };
 
-        writeln!(out, "{}", json(&done)).ok();
+        writeln!(out, "{}", json(&done));
         return exit;
     }
 
@@ -211,11 +209,10 @@ fn report(outcome: &Outcome, as_json: bool, out: &mut Out<'_>) -> Exit {
             out,
             "{}",
             paint.item(&format!("Reset {} files.", outcome.copied))
-        )
-        .ok();
+        );
     } else {
         let names = outcome.failed.join(", ");
-        writeln!(out, "{}", paint.error(&format!("could not reset: {names}"))).ok();
+        writeln!(out, "{}", paint.error(&format!("could not reset: {names}")));
     }
 
     exit

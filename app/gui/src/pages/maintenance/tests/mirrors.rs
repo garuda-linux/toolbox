@@ -1,5 +1,8 @@
 //! What the page says when the mirror ranking did not start.
 
+use std::io;
+use std::sync::Arc;
+
 use egui_kittest::kittest::Queryable as _;
 use toolbox_system::mirrors::{RankProblem, StartProblem};
 
@@ -9,7 +12,7 @@ use crate::maintenance::{Maintenance, MaintenanceProblem};
 #[test]
 fn a_failed_ranking_names_the_system_reason() {
     let problem = MaintenanceProblem::Mirrors(RankProblem::NotStarted(StartProblem::Failed(
-        "denied".to_owned(),
+        Arc::new(io::Error::other("denied")),
     )));
 
     let maintenance = Maintenance::showing(Some(problem), false, Vec::new(), None);

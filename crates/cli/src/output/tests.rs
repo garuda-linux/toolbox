@@ -1,3 +1,6 @@
+mod facts;
+
+use std::borrow::Cow;
 use std::ffi::OsString;
 
 use super::{ColorEnv, ColorMode, Mark, Paint, Row, Style, style};
@@ -242,7 +245,7 @@ fn coloured_facts_dim_their_names() {
     assert_eq!(text, "\u{1b}[1mN\u{1b}[0m\n\n  \u{1b}[2ma\u{1b}[0m  b\n");
 }
 
-fn plain(cells: &[&str]) -> Row {
+fn plain<'a>(cells: &[&'a str]) -> Row<'a> {
     Row::cells(Mark::Blank, cells)
 }
 
@@ -384,4 +387,12 @@ fn text_from_outside_loses_its_escapes() {
 
     assert!(!listed.contains('\u{1b}'), "{listed:?}");
     assert!(!facts.contains('\u{1b}'), "{facts:?}");
+}
+
+#[test]
+fn a_clean_cell_stays_borrowed_and_a_hidden_character_is_dropped() {
+    let row = Row::cells(Mark::Blank, &["sshd", "nice\u{1b}tool"]);
+
+    assert!(matches!(row.cells[0], Cow::Borrowed("sshd")), "{row:?}");
+    assert_eq!(row.cells[1], "nicetool");
 }

@@ -45,11 +45,14 @@ fn ids_come_from_the_first_package() {
 }
 
 #[test]
-fn toml_strings_escape_quotes_backslashes_and_controls() {
+fn toml_strings_read_back_as_written() {
     assert_eq!(quoted("plain"), "\"plain\"");
-    assert_eq!(quoted("say \"hi\""), "\"say \\\"hi\\\"\"");
-    assert_eq!(quoted("C:\\dos"), "\"C:\\\\dos\"");
-    assert_eq!(quoted("a\nb\tc\u{7}"), "\"a\\nb\\tc\\u0007\"");
+
+    for text in ["say \"hi\"", "C:\\dos", "a\nb\tc\u{7}", "it's \"both\""] {
+        let table: toml::Table = toml::from_str(&format!("value = {}", quoted(text))).unwrap();
+
+        assert_eq!(table["value"].as_str(), Some(text), "{}", quoted(text));
+    }
 }
 
 #[test]

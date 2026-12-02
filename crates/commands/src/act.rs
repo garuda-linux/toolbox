@@ -5,7 +5,6 @@
 #[cfg(test)]
 mod tests;
 
-use std::io::Write as _;
 use std::path::Path;
 
 use serde::Serialize;
@@ -21,7 +20,7 @@ use toolbox_core::features::services::{asks_first as asks_first_unit, critical};
 use toolbox_plan::{Plan, UnitOperation, UnitScope};
 use toolbox_services::catalogs::Catalogs;
 use toolbox_services::programs::Programs;
-use toolbox_services::units::{Systemd, UnitList, UnitLister as _};
+use toolbox_system::systemd::{Systemd, UnitList, UnitLister as _};
 
 use super::change::{self, KernelChange, Refused, UnitLookup};
 use super::mirrors::RANK_MIRRORS;
@@ -160,8 +159,8 @@ pub fn task(args: &TaskArgs, runtime: &Runtime, out: &mut Out<'_>) -> Exit {
     }
 
     let snapshot = system();
-    let found = Programs::check().garuda_update;
-    match change::task(args.task.as_str(), upgrader(&snapshot, found)) {
+    let program = Programs::check().garuda_update;
+    match change::task(args.task.as_str(), upgrader(&snapshot, program)) {
         Ok((plan, typed)) => run(Ok(plan), args.confirm, typed.as_deref(), runtime, out),
         Err(refused) => run(Err(refused), args.confirm, None, runtime, out),
     }
@@ -188,7 +187,7 @@ pub fn tasks(read: &ReadList, out: &mut Out<'_>) -> Exit {
     super::filter::print_all(read, &rows, out, task_listing)
 }
 
-fn task_listing(rows: &[TaskRow]) -> Listing<'_> {
+fn task_listing<'a>(rows: &[&'a TaskRow]) -> Listing<'a> {
     let available = rows.iter().filter(|row| row.available).count();
     let summary = format!("{}, {available} available", rows.len());
     let rows = rows
@@ -223,8 +222,7 @@ fn about(id: &str) -> String {
         format!("maintenance-repair-{id}-detail")
     };
 
-    let text = toolbox_services::i18n::text_or_in(&toolbox_services::i18n::FALLBACK, &key, "")
-        .into_owned();
+    let text = toolbox_services::i18n::text_or_in(&toolbox_services::i18n::FALLBACK, &key, "");
 
     if text.is_empty() {
         tracing::warn!("no detail text for {key}");
@@ -254,15 +252,15 @@ pub fn run(
         ),
         Err(refused @ Refused::Interrupted) => refused.exit(),
         Err(Refused::NothingToDo(_)) if confirm.json => {
-            write!(out, "{}", apply::nothing_lines()).ok();
+            write!(out, "{}", apply::nothing_lines());
             Exit::Success
         }
         Err(refused) if confirm.json => {
-            write!(out, "{}", apply::error_line(refused.message(), None)).ok();
+            write!(out, "{}", apply::error_line(refused.message(), None));
             refused.exit()
         }
         Err(refused) => {
-            writeln!(out, "{}", refused.line(out.paint())).ok();
+            writeln!(out, "{}", refused.line(out.paint()));
             refused.exit()
         }
     }

@@ -1,6 +1,8 @@
 #[cfg(test)]
 mod tests;
 
+use std::borrow::Cow;
+
 use serde::{Deserialize, Serialize};
 use toolbox_plan::{KernelParameters, PlannedAction, PlymouthTheme, RootAction};
 pub use toolbox_state::boot::SdBootKernel;
@@ -55,6 +57,8 @@ impl SdBootKernelDomain {
     }
 }
 
+impl crate::domain::Sealed for SdBootKernelDomain {}
+
 impl Domain for SdBootKernelDomain {
     type Item = KernelKey;
     type State = SdBootKernel;
@@ -63,7 +67,7 @@ impl Domain for SdBootKernelDomain {
     const ID: &'static str = "sdboot-kernel";
     /// After the loader settings: a failed one leaves the slow rebuild
     /// undone.
-    const STAGE: Stage = Stage::new(Stage::BOOT.rank() + 11);
+    const STAGE: Stage = Stage::BOOT.after(11);
     const CODES: &'static [SummaryCode] = &[
         SummaryCode::SdbootParameters,
         SummaryCode::SdbootParametersNone,
@@ -108,12 +112,11 @@ impl Domain for SdBootKernelDomain {
             .collect()
     }
 
-    fn key(item: &KernelKey) -> String {
-        match item {
+    fn key(item: &KernelKey) -> Cow<'_, str> {
+        Cow::Borrowed(match item {
             KernelKey::Parameters => "parameters",
             KernelKey::PlymouthTheme => "plymouth-theme",
-        }
-        .to_owned()
+        })
     }
 
     fn summary(_item: &KernelKey, wish: &KernelSetting) -> Summary {

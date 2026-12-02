@@ -131,7 +131,7 @@ fn list(read: &ReadList, snapshot: &Snapshot, out: &mut Out<'_>) -> Exit {
         head: &[],
         rows: rows
             .iter()
-            .map(|row| Row::new(row.mark, vec![row.id.clone(), row.value.clone()]))
+            .map(|row| Row::cells(row.mark, &[&row.id, &row.value]))
             .collect(),
         hint: Some("garuda-toolbox tweaks dns cloudflare".to_owned()),
     })

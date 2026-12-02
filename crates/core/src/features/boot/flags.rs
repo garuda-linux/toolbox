@@ -4,16 +4,17 @@
 
 use std::sync::LazyLock;
 
+use strum::VariantArray as _;
 use toolbox_plan::{KernelParameter, KernelParameters};
 
 #[expect(clippy::expect_used, reason = "constant parameters, parsed by a test")]
 static PARAMETERS: LazyLock<[KernelParameter; 4]> = LazyLock::new(|| {
-    Flag::ALL.map(|flag| {
+    [Flag::Quiet, Flag::Splash, Flag::MitigationsOff, Flag::SysRq].map(|flag| {
         KernelParameter::new(flag.parameter()).expect("a switch's parameter is a kernel parameter")
     })
 });
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, strum::IntoStaticStr)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, strum::IntoStaticStr, strum::VariantArray)]
 #[strum(serialize_all = "kebab-case")]
 pub enum Flag {
     Quiet,
@@ -24,8 +25,6 @@ pub enum Flag {
 }
 
 impl Flag {
-    pub const ALL: [Self; 4] = [Self::Quiet, Self::Splash, Self::MitigationsOff, Self::SysRq];
-
     pub fn as_str(self) -> &'static str {
         self.into()
     }
@@ -96,7 +95,7 @@ impl Flag {
 }
 
 pub(super) fn is_flag_parameter(parameter: &str) -> bool {
-    Flag::ALL.iter().any(|flag| flag.matches(parameter))
+    Flag::VARIANTS.iter().any(|flag| flag.matches(parameter))
 }
 
 /// The queue still holds the whole list, only the display hides the owned words.

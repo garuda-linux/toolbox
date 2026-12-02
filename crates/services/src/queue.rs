@@ -19,7 +19,7 @@ use toolbox_plan::{Plan, PlannedAction, StepId};
 use self::applying::Applying;
 use self::edit::QueueEdit;
 use self::file::Writer;
-pub use self::file::{Restored, keep_aside, read, store};
+pub use self::file::{Restored, applied_elsewhere, keep_aside, lock, read, store};
 use crate::waking::Wake;
 
 /// The queue file was not written. The queue stays in memory, so only a
@@ -133,6 +133,14 @@ impl Queue {
         self.save_if_changed(&before);
 
         result
+    }
+
+    /// Whether `queue apply` runs in a terminal now. Its run settles the
+    /// file, so Apply waits until it ends. A queue in memory has no file.
+    pub fn applied_elsewhere(&self) -> bool {
+        self.writer
+            .as_ref()
+            .is_some_and(|writer| applied_elsewhere(writer.path()))
     }
 
     pub const fn changes(&self) -> &ChangeSet {

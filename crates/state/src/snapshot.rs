@@ -7,7 +7,7 @@
 mod tests;
 
 use std::any::{Any, TypeId};
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 use std::fmt;
 use std::sync::Arc;
 
@@ -17,6 +17,14 @@ pub trait Part: Send + Sync + 'static {}
 
 /// The state of a domain that needs none.
 impl Part for () {}
+
+/// A part that is the set of what is on, such as the enabled units, so a
+/// toggle domain asks it the same way whatever it holds.
+pub trait SetPart: Part {
+    type Of: Ord;
+
+    fn set(&self) -> &BTreeSet<Self::Of>;
+}
 
 /// A copy shares its parts with the original, so the store can add a part
 /// no probe reads (the lock flags) to a snapshot the pages share already.

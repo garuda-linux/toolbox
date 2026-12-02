@@ -97,7 +97,7 @@ fn threads_that_ask_for_a_new_text_at_once_get_one_copy() {
                     .name("i18n-test".to_owned())
                     .spawn(move || {
                         start.wait();
-                        text_in(FALLBACK, &id).as_ptr().addr()
+                        text_in(&FALLBACK, &id).as_ptr().addr()
                     })
                     .unwrap()
             })
@@ -106,7 +106,7 @@ fn threads_that_ask_for_a_new_text_at_once_get_one_copy() {
             .map(|thread| thread.join().unwrap())
             .collect();
 
-        let cached = text_in(FALLBACK, &id).as_ptr().addr();
+        let cached = text_in(&FALLBACK, &id).as_ptr().addr();
         assert!(
             addresses.iter().all(|address| *address == cached),
             "round {round}"

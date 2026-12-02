@@ -9,11 +9,14 @@ use std::ops::RangeInclusive;
 
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
-use crate::component::has_plain_components;
+use crate::component::{InvalidPathShape, PathShape, has_plain_components};
 use crate::procedure::FIRST_USER_ID;
 
 /// `PATH_MAX` is far larger, but no home folder lives that deep.
 const MAX_HOME_BYTES: usize = 255;
+
+/// `:` separates the fields of `/etc/passwd`.
+const HOME_SHAPE: PathShape = PathShape::new(MAX_HOME_BYTES).refusing(|character| character == ':');
 
 /// Elsewhere usermod and useradd would put files the user owns into a
 /// tree root trusts, such as `/etc/systemd/system`, or below a shared
@@ -47,6 +50,18 @@ pub enum InvalidHomeDirectory {
     OutsideRoots,
 }
 
+/// By hand, so each shared reason keeps its own variant and code.
+impl From<InvalidPathShape> for InvalidHomeDirectory {
+    fn from(shape: InvalidPathShape) -> Self {
+        match shape {
+            InvalidPathShape::Empty => Self::Empty,
+            InvalidPathShape::TooLong { max } => Self::TooLong { max },
+            InvalidPathShape::InvalidCharacter(character) => Self::InvalidCharacter(character),
+            InvalidPathShape::InvalidComponent(_) => Self::InvalidComponent,
+        }
+    }
+}
+
 /// An absolute path below one of the [`HOME_ROOTS`] such as `/home/ada`,
 /// without `..`.
 ///
@@ -69,22 +84,7 @@ impl HomeDirectory {
     pub fn new(value: impl Into<String>) -> Result<Self, InvalidHomeDirectory> {
         let value = value.into();
 
-        if value.is_empty() {
-            return Err(InvalidHomeDirectory::Empty);
-        }
-
-        if value.len() > MAX_HOME_BYTES {
-            return Err(InvalidHomeDirectory::TooLong {
-                max: MAX_HOME_BYTES,
-            });
-        }
-
-        if let Some(character) = value
-            .chars()
-            .find(|character| toolbox_text::is_hidden(*character) || *character == ':')
-        {
-            return Err(InvalidHomeDirectory::InvalidCharacter(character));
-        }
+        HOME_SHAPE.check_text(&value)?;
 
         if value.trim() != value {
             return Err(InvalidHomeDirectory::OuterBlank);

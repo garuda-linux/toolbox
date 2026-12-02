@@ -1,3 +1,4 @@
+use strum::VariantArray as _;
 use toolbox_plan::protocol::ReadKind;
 
 use super::{
@@ -94,11 +95,11 @@ fn root_is_asked_only_for_what_the_user_may_not_read() {
         Source::Programs(_)
     ));
 
-    for collector in Collector::ALL {
+    for &collector in Collector::VARIANTS {
         assert!(
             !matches!(collector.source(OPEN), Source::Helper(_)),
             "{} asks for root on an open system",
-            collector.as_str()
+            collector.into_str()
         );
     }
 }
@@ -121,7 +122,10 @@ fn the_helper_runs_the_same_command_the_user_would() {
 
 #[test]
 fn ids_are_stable_and_all_is_the_full_report() {
-    let ids: Vec<&str> = Collector::ALL.iter().map(|one| one.as_str()).collect();
+    let ids: Vec<&str> = Collector::VARIANTS
+        .iter()
+        .map(Collector::into_str)
+        .collect();
 
     assert_eq!(
         ids,
@@ -135,20 +139,17 @@ fn ids_are_stable_and_all_is_the_full_report() {
         ]
     );
 
-    for collector in Collector::ALL {
-        assert_eq!(
-            Selection::from_id(collector.as_str()),
-            Some(Selection::One(collector))
-        );
+    for &collector in Collector::VARIANTS {
+        assert_eq!(collector.into_str().parse(), Ok(Selection::One(collector)));
         assert_eq!(Selection::One(collector).collectors(), [collector]);
     }
 
-    assert_eq!(Selection::from_id("all"), Some(Selection::All));
+    assert_eq!("all".parse(), Ok(Selection::All));
     assert_eq!(Selection::All.as_str(), "all");
-    assert_eq!(Selection::All.collectors(), Collector::ALL);
+    assert_eq!(Selection::All.collectors(), Collector::VARIANTS);
 
     for id in ["", "ALL", "inxi ", "upload", "rm -rf /", "full-logs"] {
-        assert_eq!(Selection::from_id(id), None, "{id}");
+        assert!(id.parse::<Selection>().is_err(), "{id}");
     }
 }
 

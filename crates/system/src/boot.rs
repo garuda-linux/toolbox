@@ -26,7 +26,7 @@ use toolbox_plan::{
 use toolbox_state::boot::{BootLoader, CurrentGrub, KernelCmdline, PlymouthState, VirtualMachine};
 
 use crate::diagnostics::HelperReads;
-use crate::error::{ProbeError, from_io};
+use crate::error::{Failure, ProbeError, from_io};
 use crate::pkexec::{self, HelperError, HelperRun, Refusal};
 use crate::{command, files};
 
@@ -235,7 +235,9 @@ impl BootMenuSource for SystemBootMenu {
         match sdboot::loader(&self.root) {
             Ok(BootLoader::SystemdBoot) => return self.sdboot_menu(cancel),
             Ok(BootLoader::Grub | BootLoader::Unknown) => {}
-            Err(ProbeError::Io { what: _, error }) => return MenuRead::Unreadable(error.kind()),
+            Err(ProbeError::Failed(Failure::Io { what: _, error })) => {
+                return MenuRead::Unreadable(error.kind());
+            }
             Err(_) => return MenuRead::Unreadable(io::ErrorKind::Other),
         }
 

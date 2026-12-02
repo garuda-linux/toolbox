@@ -14,7 +14,7 @@ use toolbox_core::features::discover::Apps;
 use toolbox_core::features::kernels::kernels_of;
 use toolbox_core::features::kernels::view::{BootMenus, Listing};
 use toolbox_core::features::locales::all_rows;
-use toolbox_core::features::services::{FileState, UnitInfo};
+use toolbox_core::features::services::{ActiveState, FileState, UnitInfo};
 use toolbox_core::features::toggles::shown::sections;
 use toolbox_core::features::toggles::{EntryState, is_offered, state};
 use toolbox_core::features::users::accounts;
@@ -29,14 +29,16 @@ use toolbox_text::OutsideText;
 pub struct ServiceRow {
     #[serde(rename = "id")]
     pub name: UnitName,
-    /// systemd's `ActiveState`, such as `active` or `failed`.
-    pub active: &'static str,
+    /// systemd's `ActiveState`, written as `active` or `failed`.
+    #[serde(serialize_with = "as_str")]
+    pub active: ActiveState,
     /// systemd's `SubState`, such as `running` or `exited`.
     #[serde(rename = "sub_state")]
     pub state: String,
     pub at_boot: bool,
-    /// systemd's `UnitFileState`, such as `enabled`, `disabled` or `masked`.
-    pub file_state: &'static str,
+    /// systemd's `UnitFileState`, written as `enabled`, `disabled` or `masked`.
+    #[serde(serialize_with = "as_str")]
+    pub file_state: FileState,
     pub description: OutsideText,
 }
 
@@ -108,10 +110,10 @@ pub fn services(units: &[UnitInfo]) -> Vec<ServiceRow> {
         .iter()
         .map(|unit| ServiceRow {
             name: unit.name.clone(),
-            active: unit.active.as_str(),
+            active: unit.active,
             state: unit.sub_state.clone(),
             at_boot: matches!(unit.file_state, FileState::Enabled),
-            file_state: unit.file_state.as_str(),
+            file_state: unit.file_state,
             description: unit.description.clone(),
         })
         .collect();
@@ -299,4 +301,13 @@ const fn shown(entry: EntryState) -> &'static str {
         Some(Toggle::On) => "on",
         Some(Toggle::Off) => "off",
     }
+}
+
+/// A state as its strum string, which the page's code and the JSON share.
+fn as_str<T, S>(value: &T, serializer: S) -> Result<S::Ok, S::Error>
+where
+    T: Copy + Into<&'static str>,
+    S: serde::Serializer,
+{
+    serializer.serialize_str((*value).into())
 }

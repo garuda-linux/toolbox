@@ -13,8 +13,6 @@ mod store;
 #[cfg(test)]
 mod tests;
 
-use std::io::Write as _;
-
 use tokio::runtime::Runtime;
 use toolbox_aur::{AurSource, Cache};
 use toolbox_cli::Exit;
@@ -61,7 +59,10 @@ pub fn command(command: QueueCommand, runtime: &Runtime, out: &mut Out<'_>) -> E
     let catalogs = catalogs();
     let mut system = spinner::while_reading(quiet || out.quiet(), || snapshot(&catalogs));
     root::sudo_route(out.settings(), &mut system);
-    let path = Paths::from_process().staged_changes_file();
+    let Some(path) = Paths::from_process().staged_changes_file() else {
+        let problem = Problem::File("no folder for it: set HOME or XDG_STATE_HOME".to_owned());
+        return Failed::Store(problem).say(out);
+    };
 
     let store = match store::open(runtime.handle(), path, out.settings()) {
         Ok(store) => store,
@@ -308,8 +309,7 @@ fn show(store: &dyn Store, system: &Snapshot, read: Read, out: &mut Out<'_>) -> 
                 changes: &rows,
                 steps
             })
-        )
-        .ok();
+        );
         return Exit::Success;
     }
 
@@ -317,11 +317,11 @@ fn show(store: &dyn Store, system: &Snapshot, read: Read, out: &mut Out<'_>) -> 
     let hint = listing.hint.take();
     let exit = write_listing(listing, out);
     if !plan.steps().is_empty() {
-        write!(out, "\n{}", apply::planned(out.paint(), &plan)).ok();
+        write!(out, "\n{}", apply::planned(out.paint(), &plan));
     }
 
     if let Some(hint) = hint {
-        writeln!(out, "\n{}", out.paint().hint(&hint)).ok();
+        writeln!(out, "\n{}", out.paint().hint(&hint));
     }
 
     exit

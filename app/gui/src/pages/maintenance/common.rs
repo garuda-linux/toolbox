@@ -7,6 +7,7 @@ use toolbox_gui_kit::widgets::{
     ActionRow, ButtonKind, Tone, card, card_row, loading_label, pill_button, pill_button_at_least,
     pill_width, run_now_button,
 };
+use toolbox_plan::VariantArray as _;
 
 use super::repairs::Asked;
 use super::{heading, plan_button_at_least};
@@ -40,7 +41,7 @@ pub fn show(
     ui.add_space(ui.tokens().sizes.section_gap);
     heading(ui, "maintenance-tools");
     let Some(programs) = context.home.programs else {
-        super::waiting(ui, "maintenance-tools", Tool::ALL.len() + 1);
+        super::waiting(ui, "maintenance-tools", Tool::VARIANTS.len() + 1);
         return;
     };
 

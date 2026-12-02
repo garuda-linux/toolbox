@@ -8,13 +8,13 @@ mod tests;
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
-use toolbox_plan::{KernelRelease, MODPROBE_BLACKLIST, blacklist_entry};
+use toolbox_plan::{MODPROBE_BLACKLIST, blacklist_entry};
 use toolbox_state::network::{BlacklistEntry, ModuleFacts, loaded_modules, network_modules};
 use toolbox_text::plain;
 
-use crate::error::{ProbeError, from_io};
+use crate::error::{Failure, ProbeError, from_io};
 use crate::files;
-use crate::kernels::{MODULES, OS_RELEASE};
+use crate::kernels::{MODULES, running_release};
 
 const PROC_MODULES: &str = "proc/modules";
 const MODULES_DEP: &str = "modules.dep";
@@ -50,11 +50,16 @@ impl SystemModules {
 
     /// `modules.dep` of the running kernel. `None` once an update removed
     /// that kernel's folder: until the restart nothing can be loaded
-    /// anyway.
+    /// anyway. A release that names no folder reads no file either.
     fn modules_dep(&self) -> Result<Option<String>, ProbeError> {
-        let release = files::read(&self.root.join(OS_RELEASE))?;
-        let Ok(release) = KernelRelease::new(release.trim()) else {
-            return Ok(None);
+        let release = match running_release(&self.root) {
+            Ok(release) => release,
+            Err(ProbeError::Failed(
+                Failure::Invalid { what: _, error: _ } | Failure::Missing(_),
+            )) => {
+                return Ok(None);
+            }
+            Err(error) => return Err(error),
         };
 
         files::read_optional(

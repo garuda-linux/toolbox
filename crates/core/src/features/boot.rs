@@ -244,7 +244,7 @@ pub fn set_flag(
     set_parameters(list, changes, snapshot)?;
 
     if flag == Flag::Splash {
-        want_plymouth(on, changes, snapshot);
+        want_plymouth(wish, changes, snapshot);
     }
 
     Ok(())
@@ -282,7 +282,7 @@ pub fn plymouth_queued(changes: &ChangeSet) -> bool {
 }
 
 /// Without the installed package list nothing is queued, and the page reports Plymouth as missing.
-fn want_plymouth(on: bool, changes: &mut ChangeSet, snapshot: &Snapshot) {
+fn want_plymouth(wish: Toggle, changes: &mut ChangeSet, snapshot: &Snapshot) {
     let Some(installed) = snapshot.part::<InstalledPackages>() else {
         return;
     };
@@ -291,7 +291,7 @@ fn want_plymouth(on: bool, changes: &mut ChangeSet, snapshot: &Snapshot) {
         return;
     }
 
-    if on {
+    if wish.is_on() {
         changes.want::<Packages>(PLYMOUTH_PACKAGE.clone(), Toggle::On, snapshot);
     } else if plymouth_queued(changes) {
         changes.remove::<Packages>(&PLYMOUTH_PACKAGE);

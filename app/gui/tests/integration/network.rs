@@ -20,7 +20,7 @@ use toolbox_gui::units::{self, UnitList, UnitLister};
 use toolbox_gui::{App, Setup, snapshot};
 use toolbox_plan::{KernelModule, UnitName, UnitScope};
 use toolbox_system::{
-    Cards, Checked, NetworkActions, NetworkSource, Probe, ProbeError, ProbeIssue,
+    Cards, Checked, ConnectivityCheck, NetworkActions, NetworkSource, Probe, ProbeError, ProbeIssue,
 };
 
 use crate::common::{Fixture, SMALLEST, TALL, WIDTH, open_tab, packages, queued_shown, window};
@@ -98,7 +98,7 @@ impl UnitLister for Units {
 }
 
 impl NetworkActions for Actions {
-    fn connectivity(&self, _recheck: bool) -> Checked {
+    fn connectivity(&self, _check: ConnectivityCheck) -> Checked {
         Box::pin(async { Connectivity::Full })
     }
 

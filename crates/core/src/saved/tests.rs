@@ -230,3 +230,31 @@ fn text_that_is_no_queue_is_unreadable() {
         Err(RestoreProblem::Unreadable(_))
     ));
 }
+
+/// A file edited by hand could pair an operation with another's task.
+#[test]
+fn a_wish_for_another_item_is_refused() {
+    let domains = Domains::default()
+        .with::<crate::features::maintenance::Operations>()
+        .unwrap();
+
+    let saved = SavedChanges {
+        version: SAVED_VERSION,
+        changes: vec![SavedChange {
+            domain: "operations".to_owned(),
+            item: json!("remove-orphans"),
+            wish: json!({ "kind": "refresh-keyring" }),
+            outcome: Outcome::Untried,
+        }],
+    };
+
+    let mut restored = ChangeSet::default();
+
+    assert_eq!(
+        domains.restore(&mut restored, &saved, &Snapshot::default()),
+        [RestoreProblem::WishMismatch {
+            domain: "operations".to_owned()
+        }]
+    );
+    assert!(restored.is_empty());
+}

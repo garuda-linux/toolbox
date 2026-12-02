@@ -9,11 +9,11 @@ use toolbox_core::Snapshot;
 use toolbox_core::domains::InstalledPackages;
 use toolbox_core::features::packages::aur::upgrade::{AurUpgrade, Start, start};
 use toolbox_plan::PackageName;
-use toolbox_services::aur_orders::{RouteProblem, read_every};
+use toolbox_services::aur_orders::{RouteProblem, read_every, run_counter};
 use toolbox_system::{AurOrderSource, AurUpdateSource, Paru, RouteSource as _, SystemRoute};
 
 use crate::out::Settings;
-use crate::{packages, root};
+use crate::packages;
 
 /// The AUR steps of an upgrade on this system, read with paru. Says so
 /// when the setup takes the old paru path.
@@ -26,7 +26,7 @@ pub fn of_system(settings: Settings, snapshot: &Snapshot) -> AurUpgrade {
         &paru,
         &paru,
         SystemRoute::system().route(),
-        root::run_counter(),
+        run_counter(),
     )
 }
 

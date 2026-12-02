@@ -105,3 +105,12 @@ fn volumes_on_a_luks_disk_without_partitions_are_unlocked_systems() {
         ]
     );
 }
+
+/// The JSON status of the bootloader repair prints these words.
+#[test]
+fn encryption_states_keep_their_names() {
+    assert_eq!(
+        [Encryption::None, Encryption::Locked, Encryption::Unlocked].map(<&str>::from),
+        ["none", "locked", "unlocked"]
+    );
+}

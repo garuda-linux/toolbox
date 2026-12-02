@@ -2,7 +2,7 @@
 //! a change.
 
 use futures_lite::future::Boxed;
-use tokio::sync::mpsc::{UnboundedReceiver, unbounded_channel};
+use tokio::sync::watch;
 
 use crate::look_portal::{LookPortal, PortalSettings};
 
@@ -15,8 +15,8 @@ impl LookPortal for FixedLook {
         Box::pin(async move { settings })
     }
 
-    fn changes(&self) -> Boxed<UnboundedReceiver<()>> {
-        let (sender, receiver) = unbounded_channel();
+    fn changes(&self) -> Boxed<watch::Receiver<()>> {
+        let (sender, receiver) = watch::channel(());
         drop(sender);
         Box::pin(async move { receiver })
     }

@@ -1,6 +1,7 @@
 use egui::Ui;
 use toolbox_gui_kit::tokens::Sizes;
 use toolbox_gui_kit::widgets::{NavLook, group_label_height, nav_divider_height};
+use toolbox_plan::VariantArray as _;
 
 use crate::page::{Group, PageId};
 use crate::page_ui;
@@ -94,8 +95,9 @@ impl Density {
     }
 
     fn headings(ctx: &egui::Context) -> f32 {
-        let mut groups: Vec<Group> = PageId::ALL
-            .into_iter()
+        let mut groups: Vec<Group> = PageId::VARIANTS
+            .iter()
+            .copied()
             .filter(|page| page_ui::listed(ctx, *page) && page.group().heading_id().is_some())
             .map(PageId::group)
             .collect();
@@ -109,7 +111,7 @@ impl Density {
     pub(super) fn pages_height(self, ctx: &egui::Context, label: f32, foot: bool) -> f32 {
         let mut height = 0.0;
         let mut group = None;
-        for page in PageId::ALL {
+        for &page in PageId::VARIANTS {
             if (page.group() == Group::App) != foot || !page_ui::listed(ctx, page) {
                 continue;
             }

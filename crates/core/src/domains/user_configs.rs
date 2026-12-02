@@ -5,6 +5,7 @@
 #[cfg(test)]
 mod tests;
 
+use std::borrow::Cow;
 use std::collections::BTreeSet;
 
 use serde::{Deserialize, Serialize};
@@ -47,6 +48,8 @@ impl UserConfigWish {
         self
     }
 }
+
+impl crate::domain::Sealed for UserConfigs {}
 
 impl Domain for UserConfigs {
     type Item = UserConfigEdit;
@@ -101,7 +104,9 @@ impl Domain for UserConfigs {
             .collect()
     }
 
-    named_key!();
+    fn key(item: &Self::Item) -> Cow<'_, str> {
+        super::named_key(item)
+    }
 
     fn summary(item: &UserConfigEdit, wish: &UserConfigWish) -> Summary {
         Summary::toggle(

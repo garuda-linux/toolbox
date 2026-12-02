@@ -6,7 +6,7 @@ mod queue;
 #[cfg(test)]
 mod tests;
 
-use std::any::TypeId;
+use std::any::{Any, TypeId};
 use std::collections::HashMap;
 use std::fmt;
 
@@ -94,6 +94,20 @@ impl ChangeSet {
             .changes
             .get(item)
             .map(|entry| &entry.wish)
+    }
+
+    /// The queued changes of `D` as they are held, for a caller that only
+    /// reads them.
+    pub fn queued_iter<D>(&self) -> impl Iterator<Item = (&D::Item, &D::Wish)>
+    where
+        D: Domain,
+    {
+        self.queue::<D>().into_iter().flat_map(|queue| {
+            queue
+                .changes
+                .iter()
+                .map(|(item, entry)| (item, &entry.wish))
+        })
     }
 
     pub fn queued<D>(&self) -> Vec<(D::Item, D::Wish)>
@@ -208,8 +222,7 @@ impl ChangeSet {
         self.queues
             .values()
             .filter(|queue| queue.domain() == domain)
-            .flat_map(|queue| queue.views())
-            .map(|change| change.key)
+            .flat_map(|queue| queue.keys())
             .collect()
     }
 
@@ -234,7 +247,7 @@ impl ChangeSet {
     {
         self.queues
             .get(&TypeId::of::<D>())
-            .and_then(|queue| queue.as_any().downcast_ref())
+            .and_then(|queue| <dyn Any>::downcast_ref(&**queue))
     }
 
     /// `None` only if the queue under `D`'s type id belongs to another
@@ -243,12 +256,12 @@ impl ChangeSet {
     where
         D: Domain,
     {
-        let queue = self
+        let queue: &mut dyn Any = &mut **self
             .queues
             .entry(TypeId::of::<D>())
-            .or_insert_with(|| Box::new(DomainQueue::<D>::default()))
-            .as_any_mut()
-            .downcast_mut();
+            .or_insert_with(|| Box::new(DomainQueue::<D>::default()));
+
+        let queue = queue.downcast_mut();
 
         if queue.is_none() {
             tracing::error!("the queue of {} holds another domain's changes", D::ID);

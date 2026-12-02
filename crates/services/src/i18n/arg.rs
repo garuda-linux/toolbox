@@ -27,10 +27,10 @@ pub enum Arg<'a> {
     Count(i64),
 }
 
-impl Arg<'_> {
-    pub(super) fn value(self) -> FluentValue<'static> {
+impl<'a> Arg<'a> {
+    pub(super) fn value(self) -> FluentValue<'a> {
         match self {
-            Self::Text(text) => FluentValue::from(text.to_owned()),
+            Self::Text(text) => FluentValue::from(text),
             Self::Count(count) => FluentValue::from(count),
         }
     }

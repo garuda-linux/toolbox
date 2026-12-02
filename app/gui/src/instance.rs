@@ -63,7 +63,7 @@ impl Arrival {
             .action
             .as_ref()
             .filter(|_| page == Some(PageId::Diagnostics))
-            .and_then(|name| Selection::from_id(name.as_ref()))
+            .and_then(|name| name.as_ref().parse::<Selection>().ok())
             .map(PageAction::Collect);
 
         Self {

@@ -2,6 +2,7 @@
 mod tests;
 
 use serde::Serialize;
+use strum::VariantArray as _;
 use toolbox_plan::{
     DefaultEntry, GrubKey, GrubMenu, GrubPicture, GrubThemeFile, GrubTimeout, KernelParameters,
     MenuEntry, PlymouthTheme,
@@ -213,8 +214,9 @@ impl Page {
 }
 
 fn set_flags(list: Option<&KernelParameters>) -> Vec<Flag> {
-    Flag::ALL
-        .into_iter()
+    Flag::VARIANTS
+        .iter()
+        .copied()
         .filter(|flag| list.is_some_and(|list| flag.is_set(list)))
         .collect()
 }
@@ -227,8 +229,9 @@ fn items(list: Option<&KernelParameters>) -> Vec<String> {
 }
 
 fn differing(flags: &[Flag], current: &[Flag]) -> Vec<&'static str> {
-    Flag::ALL
-        .into_iter()
+    Flag::VARIANTS
+        .iter()
+        .copied()
         .filter(|flag| flags.contains(flag) != current.contains(flag))
         .map(Flag::as_str)
         .collect()

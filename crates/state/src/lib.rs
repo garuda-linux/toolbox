@@ -21,5 +21,5 @@ pub mod snapshot;
 #[cfg(any(test, feature = "testing"))]
 pub mod testing;
 
-pub use snapshot::{Part, Snapshot};
+pub use snapshot::{Part, SetPart, Snapshot};
 pub use toolbox_plan::Toggle;

@@ -3,6 +3,7 @@
 #[cfg(test)]
 mod tests;
 
+use std::error::Error;
 use std::ffi::OsString;
 use std::fmt::{self, Display};
 use std::io;
@@ -12,19 +13,26 @@ use std::process::ExitStatus;
 use std::sync::Arc;
 use std::time::Duration;
 
-use toolbox_plan::{InvalidName, NameKind, Reason};
+use toolbox_plan::{InvalidName, NameKind, PackageName, Reason};
 use toolbox_state::aur::order::InvalidOrder;
 use toolbox_state::bootrepair::InvalidListing;
 
-/// Every failure but [`ProbeError::Unavailable`] reads `probe failed: `
-/// and its [`ProbeError::reason`].
+/// A [`ProbeError::Failed`] reads `probe failed: ` and its
+/// [`ProbeError::reason`].
 #[derive(Clone, Debug)]
 pub enum ProbeError {
     /// The program or file does not exist on this system, for example
     /// pacman on a distribution without it. The app shows the part as not
     /// available instead of as an error.
     Unavailable,
+    Failed(Failure),
+}
+
+/// Why a source that exists gave no answer.
+#[derive(Clone, Debug, thiserror::Error)]
+pub enum Failure {
     /// The program ended with an error.
+    #[error("{command_line} {status}: {stderr}")]
     Command {
         command_line: String,
         status: ExitStatus,
@@ -32,49 +40,56 @@ pub enum ProbeError {
         stderr: String,
     },
     /// The program gave no answer within `after` and was stopped.
+    #[error("{command_line}: no answer within {} s, stopped", after.as_secs_f32())]
     TimedOut {
         command_line: String,
         after: Duration,
     },
-    Stopped {
-        command_line: String,
-        why: Stop,
-    },
+    #[error("{command_line}: {why}")]
+    Stopped { command_line: String, why: Stop },
     /// Shared so the error stays `Clone`.
+    #[error("{what}: {error}")]
     Json {
         what: Subject,
+        #[source]
         error: Arc<serde_json::Error>,
     },
+    #[error("{what}: {error}")]
     Invalid {
         what: Subject,
+        #[source]
         error: InvalidValue,
     },
+    #[error("{what}: {error}")]
     Alpm {
         what: Subject,
+        #[source]
         error: alpm::Error,
     },
+    #[error("{what}: {error}")]
     Syscall {
         what: Subject,
+        #[source]
         error: rustix::io::Errno,
     },
-    NotUtf8 {
-        what: Subject,
-        raw: OsString,
-    },
+    #[error("{what} is not UTF-8: {}", raw.display())]
+    NotUtf8 { what: Subject, raw: OsString },
     /// A source that exists names nothing where it should.
+    #[error("{0}")]
     Missing(MissingFact),
-    NotAFile {
-        path: PathBuf,
-    },
+    #[error("{} is no file", path.display())]
+    NotAFile { path: PathBuf },
     /// libalpm takes C strings, which end at a NUL.
-    NulInPath {
-        path: PathBuf,
-    },
+    #[error("{}: NUL in the path", path.display())]
+    NulInPath { path: PathBuf },
     /// The thread or task that read the part panicked.
+    #[error("the probe panicked")]
     Panicked,
     /// Reading `what` failed. Shared so the error stays `Clone`.
+    #[error("{what}: {error}")]
     Io {
         what: Subject,
+        #[source]
         error: Arc<io::Error>,
     },
 }
@@ -97,9 +112,9 @@ pub enum Subject {
     /// The output of `ip route` that no route list could be read from.
     RouteList,
     /// The build order of an AUR package as paru gave it.
-    BuildOrder { package: String },
+    BuildOrder { package: PackageName },
     /// The build order of an AUR package from the sample listing.
-    SampleBuildOrder { package: String },
+    SampleBuildOrder { package: PackageName },
 }
 
 /// Why a program was stopped before its end.
@@ -109,29 +124,21 @@ pub enum Stop {
     TooLarge,
 }
 
-/// What a source that exists lacks.
-#[derive(Clone, Debug, PartialEq, Eq)]
+/// What a source that exists lacks. Each reads as a whole sentence.
+#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum MissingFact {
     /// The effective user id is not in the process status file.
+    #[error("{} names no user id", path.display())]
     UserId { path: PathBuf },
     /// The mount table lists no root filesystem.
+    #[error("{} lists no root", path.display())]
     Root { path: PathBuf },
     /// The kernel statistics have no boot time.
+    #[error("no boot time in /proc/stat")]
     BootTime,
     /// The OS release file names no kernel release.
+    #[error("the kernel names no release")]
     KernelRelease,
-}
-
-impl MissingFact {
-    /// The reason in words, a whole sentence.
-    fn reason(&self) -> String {
-        match self {
-            Self::UserId { path } => format!("{} names no user id", path.display()),
-            Self::Root { path } => format!("{} lists no root", path.display()),
-            Self::BootTime => "no boot time in /proc/stat".to_owned(),
-            Self::KernelRelease => "the kernel names no release".to_owned(),
-        }
-    }
 }
 
 /// A value the source printed that the workspace's parsers refuse.
@@ -165,7 +172,7 @@ impl InvalidValue {
         match self {
             Self::Name(name) | Self::Order(InvalidOrder::Name(name)) => name_cause(name),
             Self::Listing(listing) => InvalidCause::Listing {
-                words: listing.words().to_owned(),
+                words: listing.words(),
             },
             Self::Order(InvalidOrder::Line(line)) => InvalidCause::OrderLine {
                 line: line.as_str().to_owned(),
@@ -177,34 +184,10 @@ impl InvalidValue {
 impl ProbeError {
     /// What went wrong in words, `None` when the source is not there.
     pub fn reason(&self) -> Option<String> {
-        let reason = match self {
-            Self::Unavailable => return None,
-            Self::Command {
-                command_line,
-                status,
-                stderr,
-            } => format!("{command_line} {status}: {stderr}"),
-            Self::TimedOut {
-                command_line,
-                after,
-            } => format!(
-                "{command_line}: no answer within {} s, stopped",
-                after.as_secs_f32()
-            ),
-            Self::Stopped { command_line, why } => format!("{command_line}: {why}"),
-            Self::Json { what, error } => format!("{what}: {error}"),
-            Self::Invalid { what, error } => format!("{what}: {error}"),
-            Self::Alpm { what, error } => format!("{what}: {error}"),
-            Self::Syscall { what, error } => format!("{what}: {error}"),
-            Self::NotUtf8 { what, raw } => format!("{what} is not UTF-8: {}", raw.display()),
-            Self::Missing(fact) => fact.reason(),
-            Self::NotAFile { path } => format!("{} is no file", path.display()),
-            Self::NulInPath { path } => format!("{}: NUL in the path", path.display()),
-            Self::Panicked => "the probe panicked".to_owned(),
-            Self::Io { what, error } => format!("{what}: {error}"),
-        };
-
-        Some(reason)
+        match self {
+            Self::Unavailable => None,
+            Self::Failed(failure) => Some(failure.to_string()),
+        }
     }
 
     pub const fn is_failure(&self) -> bool {
@@ -214,49 +197,35 @@ impl ProbeError {
     /// A failed read of `what`, for fakes that stand in for a source.
     #[cfg(any(test, feature = "testing"))]
     pub fn fake(what: impl Into<String>) -> Self {
-        Self::Io {
+        Self::Failed(Failure::Io {
             what: Subject::Data(what.into()),
             error: Arc::new(io::Error::other("fake source")),
-        }
+        })
+    }
+}
+
+impl From<Failure> for ProbeError {
+    fn from(failure: Failure) -> Self {
+        Self::Failed(failure)
     }
 }
 
 impl Display for ProbeError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self.reason() {
-            None => f.write_str("not available on this system"),
-            Some(reason) => write!(f, "probe failed: {reason}"),
+        match self {
+            Self::Unavailable => f.write_str("not available on this system"),
+            Self::Failed(failure) => write!(f, "probe failed: {failure}"),
         }
     }
 }
 
-impl std::error::Error for ProbeError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+/// The failure's words are already in the message, so its own cause is
+/// the source.
+impl Error for ProbeError {
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
         match self {
-            Self::Json { what: _, error } => Some(&**error),
-            Self::Invalid { what: _, error } => Some(error),
-            Self::Alpm { what: _, error } => Some(error),
-            Self::Syscall { what: _, error } => Some(error),
-            Self::Io { what: _, error } => Some(&**error),
-            Self::Unavailable
-            | Self::Command {
-                command_line: _,
-                status: _,
-                stderr: _,
-            }
-            | Self::TimedOut {
-                command_line: _,
-                after: _,
-            }
-            | Self::Stopped {
-                command_line: _,
-                why: _,
-            }
-            | Self::NotUtf8 { what: _, raw: _ }
-            | Self::Missing(_)
-            | Self::NotAFile { path: _ }
-            | Self::NulInPath { path: _ }
-            | Self::Panicked => None,
+            Self::Unavailable => None,
+            Self::Failed(failure) => failure.source(),
         }
     }
 }
@@ -286,9 +255,21 @@ impl Display for Stop {
     }
 }
 
+impl PartialEq for ProbeError {
+    fn eq(&self, other: &Self) -> bool {
+        match (self, other) {
+            (Self::Unavailable, Self::Unavailable) => true,
+            (Self::Failed(ours), Self::Failed(theirs)) => ours == theirs,
+            (Self::Unavailable, Self::Failed(_)) | (Self::Failed(_), Self::Unavailable) => false,
+        }
+    }
+}
+
+impl Eq for ProbeError {}
+
 /// An I/O or JSON error has no equality of its own, so two failures count
 /// as equal when they are of one kind and read the same.
-impl PartialEq for ProbeError {
+impl PartialEq for Failure {
     fn eq(&self, other: &Self) -> bool {
         let kinds = match (self, other) {
             (
@@ -301,11 +282,11 @@ impl PartialEq for ProbeError {
             (ours, theirs) => discriminant(ours) == discriminant(theirs),
         };
 
-        kinds && self.reason() == other.reason()
+        kinds && self.to_string() == other.to_string()
     }
 }
 
-impl Eq for ProbeError {}
+impl Eq for Failure {}
 
 /// Sorts an I/O error into the two kinds a caller tells apart.
 pub fn from_io<W>(what: W, error: io::Error) -> ProbeError
@@ -315,10 +296,10 @@ where
     if error.kind() == io::ErrorKind::NotFound {
         ProbeError::Unavailable
     } else {
-        ProbeError::Io {
+        ProbeError::Failed(Failure::Io {
             what: Subject::Data(what.to_string()),
             error: Arc::new(error),
-        }
+        })
     }
 }
 

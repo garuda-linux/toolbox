@@ -1,5 +1,7 @@
 //! Each single-choice filter lists what its chip names, and the counts agree.
 
+use strum::VariantArray as _;
+
 use super::super::{ActiveState, Counts, FileState, Filter, Shown, UnitOrder, counts};
 use super::{info, listed, names, only, units};
 
@@ -56,7 +58,7 @@ fn the_counts_follow_the_search_and_match_what_each_choice_lists() {
     );
 
     let searched = counts(&units, "service");
-    for shown in Shown::EVERY {
+    for &shown in Shown::VARIANTS {
         let filter = Filter {
             search: "service".to_owned(),
             shown,

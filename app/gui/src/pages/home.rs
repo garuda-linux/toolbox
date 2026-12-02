@@ -47,6 +47,9 @@ pub enum HomeProblem {
     Restart(CallError),
     /// This many saved changes did not come back at start.
     QueueLost(usize),
+    /// `queue apply` ran in a terminal at start, so the queue stays in
+    /// memory.
+    QueueHeld,
     /// A run of the page did not start, as another plan runs.
     Busy,
 }
@@ -111,6 +114,7 @@ fn notice(ui: &mut Ui, context: &PageContext<'_>) {
             i18n::text_with(&ctx, "home-queue-lost", &[("count", Arg::from(count))])
         }
         Some(HomeProblem::Busy) => i18n::text(&ctx, "home-busy"),
+        Some(HomeProblem::QueueHeld) => i18n::text(&ctx, "home-queue-held"),
         Some(HomeProblem::Restart(_)) | None => return,
     };
 

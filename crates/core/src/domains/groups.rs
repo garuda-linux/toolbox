@@ -1,5 +1,7 @@
 //! The catalog toggles queue it for the app's user, the Users page for any account.
 
+use std::borrow::Cow;
+
 use serde::{Deserialize, Serialize};
 use toolbox_plan::{GroupName, RootAction, UserName};
 
@@ -21,6 +23,8 @@ impl Membership {
 }
 
 pub struct Groups;
+
+impl crate::domain::Sealed for Groups {}
 
 impl Domain for Groups {
     type Item = Membership;
@@ -49,8 +53,8 @@ impl Domain for Groups {
         })
     }
 
-    fn key(item: &Membership) -> String {
-        format!("{} {}", item.user, item.group)
+    fn key(item: &Membership) -> Cow<'_, str> {
+        Cow::Owned(format!("{} {}", item.user, item.group))
     }
 
     fn summary(item: &Membership, wish: &Toggle) -> Summary {

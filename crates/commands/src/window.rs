@@ -6,7 +6,6 @@
 mod tests;
 
 use toolbox_cli::args::Window;
-use toolbox_core::features::diagnostics::Selection;
 use toolbox_instance::activation::Activation;
 use toolbox_plan::PageName;
 use toolbox_services::instance::PageAction;
@@ -61,9 +60,11 @@ pub fn opening(window: &Window) -> Result<Opening, OpeningError> {
         .action
         .as_ref()
         .map(|id| match page {
-            Some(PageId::Diagnostics) => Selection::from_id(id.as_ref())
+            Some(PageId::Diagnostics) => id
+                .as_ref()
+                .parse()
                 .map(PageAction::Collect)
-                .ok_or_else(|| OpeningError::NoAction(id.clone())),
+                .map_err(|_unknown| OpeningError::NoAction(id.clone())),
             Some(
                 PageId::Home
                 | PageId::Setup

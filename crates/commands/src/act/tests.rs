@@ -22,7 +22,7 @@ fn tasks_are_marked_by_whether_they_can_run_here() {
         row("grub-fix", false, false),
     ];
 
-    let listing = task_listing(&rows);
+    let listing = task_listing(&rows.iter().collect::<Vec<_>>());
 
     assert_eq!(listing.title, "Maintenance tasks");
     assert_eq!(listing.summary.as_deref(), Some("3, 2 available"));

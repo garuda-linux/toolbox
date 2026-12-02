@@ -295,7 +295,7 @@ impl Tools {
 
     fn clear(&self) {
         if let Err(error) = self.copies.clear() {
-            tracing::warn!("cannot empty {}: {error}", self.copies.path().display());
+            tracing::warn!("cannot empty the folder of copies: {error}");
         }
     }
 

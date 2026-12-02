@@ -1,6 +1,8 @@
 #[cfg(test)]
 mod tests;
 
+use std::borrow::Cow;
+
 use toolbox_plan::{RootAction, ShellPath, UserName};
 pub use toolbox_state::parts::{AvailableShells, CurrentShells};
 
@@ -9,6 +11,8 @@ use crate::SummaryCode;
 use crate::domain::{Domain, Stage, Staged, Summary};
 
 pub struct LoginShells;
+
+impl crate::domain::Sealed for LoginShells {}
 
 impl Domain for LoginShells {
     type Item = UserName;
@@ -31,7 +35,9 @@ impl Domain for LoginShells {
         })
     }
 
-    named_key!();
+    fn key(item: &Self::Item) -> Cow<'_, str> {
+        super::named_key(item)
+    }
 
     /// The summary has no access to the snapshot, so the page shows the
     /// current shell beside it.

@@ -5635,6 +5635,8 @@ dependencies = [
  "jiff",
  "serde",
  "serde_json",
+ "strsim",
+ "strum",
  "toolbox-plan",
  "toolbox-state",
  "toolbox-text",
@@ -5652,6 +5654,7 @@ dependencies = [
  "rustix 1.1.6",
  "serde",
  "serde_json",
+ "strum",
  "tempfile",
  "thiserror 2.0.21",
  "tokio",
@@ -5671,6 +5674,7 @@ dependencies = [
  "toolbox-system",
  "toolbox-text",
  "tracing",
+ "unicode-width",
 ]
 
 [[package]]
@@ -5678,6 +5682,7 @@ name = "toolbox-config"
 version = "7.0.0"
 dependencies = [
  "serde",
+ "strum",
  "tempfile",
  "thiserror 2.0.21",
  "toml",
@@ -5752,7 +5757,6 @@ dependencies = [
  "parking_lot",
  "rustix 1.1.6",
  "serde",
- "serde_json",
  "strum",
  "tempfile",
  "tokio",
@@ -5888,6 +5892,7 @@ dependencies = [
  "quick-xml 0.42.0",
  "serde",
  "serde_json",
+ "strum",
  "tempfile",
  "thiserror 2.0.21",
  "toolbox-fs",
@@ -5946,7 +5951,6 @@ version = "7.0.0"
 dependencies = [
  "crossbeam-channel",
  "fluent-templates",
- "futures-lite",
  "jiff",
  "parking_lot",
  "rustix 1.1.6",
@@ -6000,6 +6004,7 @@ dependencies = [
  "thiserror 2.0.21",
  "tokio",
  "toolbox-catalog",
+ "toolbox-config",
  "toolbox-exec",
  "toolbox-fs",
  "toolbox-plan",
@@ -6040,6 +6045,7 @@ dependencies = [
  "regex",
  "serde_json",
  "tempfile",
+ "toml",
  "toolbox-catalog",
  "toolbox-cli",
  "toolbox-guide",

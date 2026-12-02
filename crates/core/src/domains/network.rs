@@ -4,6 +4,7 @@
 #[cfg(test)]
 mod tests;
 
+use std::borrow::Cow;
 use std::sync::LazyLock;
 
 use toolbox_plan::{
@@ -22,6 +23,8 @@ pub struct Dns;
 /// Runs after the services, as the last system step: it restarts
 /// NetworkManager, and steps before it may still need the network.
 pub struct WifiBackends;
+
+impl crate::domain::Sealed for Dns {}
 
 impl Domain for Dns {
     type Item = Single;
@@ -42,12 +45,16 @@ impl Domain for Dns {
         })
     }
 
-    single_key!();
+    fn key(_item: &Single) -> Cow<'_, str> {
+        super::single_key::<Self>()
+    }
 
     fn summary(_item: &Single, wish: &DnsProvider) -> Summary {
         Summary::of(SummaryCode::Dns, wish.into_str())
     }
 }
+
+impl crate::domain::Sealed for WifiBackends {}
 
 impl Domain for WifiBackends {
     type Item = Single;
@@ -55,7 +62,7 @@ impl Domain for WifiBackends {
     type Wish = WifiBackend;
 
     const ID: &'static str = "wifi-backend";
-    const STAGE: Stage = Stage::new(Stage::SERVICES.rank() + 20);
+    const STAGE: Stage = Stage::SERVICES.after(20);
     const CODES: &'static [SummaryCode] = &[SummaryCode::WifiBackend];
 
     fn is_satisfied(_item: &Single, wish: &WifiBackend, state: &CurrentWifiBackend) -> bool {
@@ -82,7 +89,9 @@ impl Domain for WifiBackends {
             .collect()
     }
 
-    single_key!();
+    fn key(_item: &Single) -> Cow<'_, str> {
+        super::single_key::<Self>()
+    }
 
     fn summary(_item: &Single, wish: &WifiBackend) -> Summary {
         Summary::of(SummaryCode::WifiBackend, wish.into_str())

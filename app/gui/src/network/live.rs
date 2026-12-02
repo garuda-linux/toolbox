@@ -4,12 +4,10 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use futures_lite::StreamExt as _;
 use tokio::runtime::Handle;
 use tokio::sync::Notify;
 use tokio::time::Instant;
-use toolbox_plan::UnitScope;
-use toolbox_system::{CallError, NetworkActions, forget_shared, property_changes, shared};
+use toolbox_system::{NetworkActions, follow_property_changes};
 
 use super::jobs::{Landed, cards_or_none};
 use crate::spawn::spawn_logged;
@@ -35,7 +33,7 @@ async fn watch(changed: Arc<Notify>) {
 
     loop {
         let started = Instant::now();
-        let ended = follow(&changed).await;
+        let ended = follow_property_changes(|| changed.notify_one()).await;
         let (wait, repeat) = backoff.after(started.elapsed());
         let note = match &ended {
             Ok(()) => "the network signals ended, watching again".to_owned(),
@@ -53,25 +51,6 @@ async fn watch(changed: Arc<Notify>) {
         changed.notify_one();
         tokio::time::sleep(wait).await;
     }
-}
-
-/// One live stream on the connection the units share. Its end drops the
-/// connection, so the next stream connects again.
-async fn follow(changed: &Notify) -> Result<(), CallError> {
-    let ended = stream(changed).await;
-    forget_shared(UnitScope::System);
-    ended
-}
-
-async fn stream(changed: &Notify) -> Result<(), CallError> {
-    let connection = shared(UnitScope::System).await?;
-    let mut signals = property_changes(&connection).await?;
-
-    while signals.next().await.is_some() {
-        changed.notify_one();
-    }
-
-    Ok(())
 }
 
 async fn reread(changed: Arc<Notify>, actions: Arc<dyn NetworkActions>, answers: Waking<Landed>) {

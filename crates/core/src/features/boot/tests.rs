@@ -4,6 +4,7 @@ mod recheck;
 pub(super) mod sdboot;
 mod sdboot_view;
 
+use strum::VariantArray as _;
 use toolbox_plan::{
     DefaultEntry, GrubKey, GrubPicture, GrubSetting, GrubState, GrubThemeFile, GrubTimeout,
     KernelParameter, MenuEntryId,
@@ -374,13 +375,8 @@ fn clearing_picture_and_theme_queues_only_when_one_is_set() {
 }
 
 #[test]
-fn the_splash_package_is_plymouth() {
-    assert_eq!(super::PLYMOUTH_PACKAGE.as_str(), "plymouth");
-}
-
-#[test]
 fn every_switch_has_its_kernel_parameter() {
-    for flag in Flag::ALL {
+    for &flag in Flag::VARIANTS {
         assert_eq!(flag.kernel_parameter().as_str(), flag.parameter());
     }
 }

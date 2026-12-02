@@ -70,6 +70,6 @@ impl Named for DriverLine {
 
 impl Named for SettingRow {
     fn names(&self) -> Vec<&str> {
-        vec![self.key]
+        vec![self.key.as_str()]
     }
 }

@@ -5,7 +5,7 @@ use toolbox_plan::{GroupName, ShellPath, UserName};
 use toolbox_state::parts::CurrentShells;
 
 use super::{AccountSource as _, EtcAccounts, accounts, available_shells, login_shells};
-use crate::ProbeError;
+use crate::{Failure, ProbeError};
 
 /// The Lima VM after `guest` and `nopass` were added. The login name of
 /// the VM's own account was replaced with `user`.
@@ -103,7 +103,7 @@ fn an_unreadable_file_is_a_failure() {
 
     assert!(matches!(
         accounts.accounts(),
-        Err(ProbeError::Io { what: _, error: _ })
+        Err(ProbeError::Failed(Failure::Io { what: _, error: _ }))
     ));
 }
 

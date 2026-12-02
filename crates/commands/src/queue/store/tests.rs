@@ -1,7 +1,10 @@
+use std::path::PathBuf;
+
 use tempfile::TempDir;
 use toolbox_core::domains::Packages;
 use toolbox_core::testing::Queue as _;
 use toolbox_core::{ChangeSet, Snapshot, Toggle};
+use toolbox_services::queue::applied_elsewhere;
 use toolbox_services::queue::edit::QueueEdit;
 
 use super::{File, Store as _};
@@ -13,13 +16,14 @@ fn firefox() -> ChangeSet {
     changes
 }
 
+fn file(path: PathBuf) -> File {
+    File::new(path, Settings::default())
+}
+
 #[test]
 fn without_a_file_the_queue_is_empty() {
     let folder = TempDir::new().unwrap();
-    let file = File {
-        path: folder.path().join("changes.json"),
-        settings: Settings::default(),
-    };
+    let file = file(folder.path().join("changes.json"));
 
     assert_eq!(file.saved().unwrap().changes, []);
     assert!(!file.in_window());
@@ -28,10 +32,7 @@ fn without_a_file_the_queue_is_empty() {
 #[test]
 fn an_edit_lands_in_the_file_and_its_folder_is_made() {
     let folder = TempDir::new().unwrap();
-    let file = File {
-        path: folder.path().join("state").join("changes.json"),
-        settings: Settings::default(),
-    };
+    let file = file(folder.path().join("state").join("changes.json"));
 
     file.edit(&QueueEdit::between(&ChangeSet::default(), &firefox()))
         .unwrap();
@@ -47,8 +48,6 @@ fn an_edit_lands_in_the_file_and_its_folder_is_made() {
 /// makes the second wait, so neither change is lost.
 #[test]
 fn an_edit_waits_for_the_lock_of_another_command() {
-    use std::time::Duration;
-
     use rustix::fs::{FlockOperation, flock};
 
     let folder = TempDir::new().unwrap();
@@ -57,35 +56,47 @@ fn an_edit_waits_for_the_lock_of_another_command() {
 
     flock(&held, FlockOperation::LockExclusive).unwrap();
 
+    let (editing, started) = crossbeam_channel::bounded(1);
     let waiting = std::thread::Builder::new()
         .name("second command".to_owned())
         .spawn({
             let path = path.clone();
 
             move || {
-                File {
-                    path,
-                    settings: Settings::default(),
-                }
-                .edit(&QueueEdit::between(&ChangeSet::default(), &firefox()))
-                .unwrap();
+                editing.send(()).unwrap();
+                file(path)
+                    .edit(&QueueEdit::between(&ChangeSet::default(), &firefox()))
+                    .unwrap();
             }
         })
         .unwrap();
 
-    std::thread::sleep(Duration::from_millis(200));
+    started.recv().unwrap();
     assert!(!path.exists(), "the edit did not wait for the lock");
 
     drop(held);
     waiting.join().unwrap();
 
-    assert_eq!(
-        File {
-            path,
-            settings: Settings::default()
-        }
-        .saved()
-        .unwrap(),
-        firefox().to_saved()
-    );
+    assert_eq!(file(path).saved().unwrap(), firefox().to_saved());
+}
+
+/// `queue apply` holds the queue for its whole run. Its own settling edit
+/// goes on under the held lock, a window sees the queue as taken until the
+/// run ends.
+#[test]
+fn a_held_queue_takes_its_own_edits_and_shuts_out_the_window() {
+    let folder = TempDir::new().unwrap();
+    let path = folder.path().join("changes.json");
+    let held = file(path.clone());
+
+    held.hold().unwrap();
+    held.hold().unwrap();
+    assert!(applied_elsewhere(&path));
+
+    held.edit(&QueueEdit::between(&ChangeSet::default(), &firefox()))
+        .unwrap();
+    assert_eq!(held.saved().unwrap(), firefox().to_saved());
+
+    drop(held);
+    assert!(!applied_elsewhere(&path));
 }

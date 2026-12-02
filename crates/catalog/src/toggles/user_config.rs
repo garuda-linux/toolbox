@@ -39,7 +39,7 @@ impl RawUserFile {
 
         Ok(UserConfigEdit::File {
             path: path(self.path)?,
-            content: ConfigText::new(self.content).map_err(Problem::BadConfigText)?,
+            content: ConfigText::new(self.content)?,
         })
     }
 }
@@ -103,9 +103,9 @@ pub fn reload(name: Option<&str>, edits_config: bool) -> Result<Option<ConfigRel
 }
 
 fn path(value: String) -> Result<HomePath, Problem> {
-    HomePath::new(value).map_err(Problem::BadHomePath)
+    Ok(HomePath::new(value)?)
 }
 
 fn word(value: String) -> Result<ConfigWord, Problem> {
-    ConfigWord::new(value).map_err(Problem::BadConfigWord)
+    Ok(ConfigWord::new(value)?)
 }

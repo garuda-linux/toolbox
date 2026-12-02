@@ -18,7 +18,7 @@ use toolbox_system::{Facts, HealthLevel, PendingUpdate, ProbeError, Status};
 use toolbox_text::OutsideText;
 
 pub use self::command::status;
-pub use self::facts::{Disk, FactsView, Packages, facts_view};
+pub use self::facts::{FactsView, facts_view};
 use super::out::failure_text;
 
 /// One fact and whether it could be read. Scripts tell them apart by
@@ -151,7 +151,7 @@ pub fn brief(view: &StatusView) -> String {
 }
 
 /// Whether `status` exits with [`toolbox_cli::Exit::Attention`].
-pub(crate) fn needs_attention(view: &StatusView) -> bool {
+pub fn needs_attention(view: &StatusView) -> bool {
     !attention(view).is_empty()
 }
 

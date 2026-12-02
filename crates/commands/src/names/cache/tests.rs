@@ -35,6 +35,16 @@ fn a_list_older_than_the_ttl_is_ignored() {
     assert_eq!(read(dir.path(), Names::Apps, 10 + super::TTL + 1), None);
 }
 
+/// A clock set back after the write would keep the list for good.
+#[test]
+fn a_list_written_in_the_future_is_ignored() {
+    let dir = tempfile::tempdir().unwrap();
+
+    write(dir.path(), Names::Apps, 100, &["firefox".to_owned()]);
+
+    assert_eq!(read(dir.path(), Names::Apps, 99), None);
+}
+
 #[test]
 fn a_file_of_an_older_version_is_ignored() {
     let dir = tempfile::tempdir().unwrap();

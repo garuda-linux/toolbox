@@ -1,10 +1,15 @@
 use std::collections::BTreeSet;
 
+use strum::VariantArray as _;
+
 use super::Exit;
 
 #[test]
 fn the_codes_scripts_rely_on_never_change() {
-    let codes: Vec<(Exit, u8)> = Exit::ALL.iter().map(|exit| (*exit, exit.code())).collect();
+    let codes: Vec<(Exit, u8)> = Exit::VARIANTS
+        .iter()
+        .map(|exit| (*exit, exit.code()))
+        .collect();
 
     assert_eq!(
         codes,
@@ -27,7 +32,11 @@ fn the_codes_scripts_rely_on_never_change() {
 
 #[test]
 fn the_retired_codes_are_given_no_more() {
-    assert!(Exit::ALL.iter().all(|exit| ![7, 10].contains(&exit.code())));
+    assert!(
+        Exit::VARIANTS
+            .iter()
+            .all(|exit| ![7, 10].contains(&exit.code()))
+    );
 }
 
 #[test]
@@ -53,15 +62,15 @@ fn the_table_lists_one_code_per_line() {
 
 #[test]
 fn every_meaning_is_told_apart() {
-    let meanings: BTreeSet<&str> = Exit::ALL.iter().map(|exit| exit.meaning()).collect();
+    let meanings: BTreeSet<&str> = Exit::VARIANTS.iter().map(|exit| exit.meaning()).collect();
 
-    assert_eq!(meanings.len(), Exit::ALL.len());
+    assert_eq!(meanings.len(), Exit::VARIANTS.len());
 }
 
 /// Scripts match the reason, so its words never change, as with the code.
 #[test]
 fn every_code_has_a_stable_reason() {
-    let reasons: Vec<(u8, &str)> = Exit::ALL
+    let reasons: Vec<(u8, &str)> = Exit::VARIANTS
         .iter()
         .map(|exit| (exit.code(), exit.reason()))
         .collect();
@@ -87,9 +96,9 @@ fn every_code_has_a_stable_reason() {
 
 #[test]
 fn the_reasons_are_kebab_case_and_told_apart() {
-    let reasons: BTreeSet<&str> = Exit::ALL.iter().map(|exit| exit.reason()).collect();
+    let reasons: BTreeSet<&str> = Exit::VARIANTS.iter().map(|exit| exit.reason()).collect();
 
-    assert_eq!(reasons.len(), Exit::ALL.len());
+    assert_eq!(reasons.len(), Exit::VARIANTS.len());
     assert!(reasons.iter().all(|reason| {
         !reason.starts_with('-')
             && !reason.ends_with('-')

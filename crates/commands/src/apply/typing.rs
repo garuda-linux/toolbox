@@ -10,8 +10,12 @@ use std::time::Duration;
 use rustix::event::{PollFd, PollFlags, Timespec, poll};
 use toolbox_services::apply::ApplyCommand;
 
-use super::{LOOK_AGAIN, Running};
+use super::Running;
 use crate::terminal::{self, Typed};
+
+/// Bounds each wait, so the reader notices a plan that ended without a
+/// report.
+const LOOK_AGAIN: Duration = Duration::from_millis(100);
 
 pub(super) fn forward_input(run: &Arc<Running>) -> Option<JoinHandle<()>> {
     if !std::io::stdin().is_terminal() {
@@ -31,8 +35,7 @@ fn type_into(run: &Running) {
     let gate = &run.gate;
 
     while !gate.done() {
-        if !gate.open() {
-            std::thread::sleep(LOOK_AGAIN);
+        if !gate.wait_open(LOOK_AGAIN) {
             continue;
         }
 

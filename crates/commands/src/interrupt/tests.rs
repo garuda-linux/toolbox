@@ -30,15 +30,15 @@ fn only_the_presses_of_this_run_count() {
     presses.press();
 
     let mut stopper = Stopper::new(Arc::clone(&presses));
-    assert_eq!(stopper.take(), Vec::<u8>::new());
+    assert!(stopper.take().is_empty());
 
     presses.press();
-    assert_eq!(stopper.take(), [1]);
+    assert_eq!(stopper.take(), 1..=1);
 
     presses.press();
     presses.press();
-    assert_eq!(stopper.take(), [2, 3]);
-    assert_eq!(stopper.take(), Vec::<u8>::new());
+    assert_eq!(stopper.take(), 2..=3);
+    assert!(stopper.take().is_empty());
 }
 
 /// SIGTERM and SIGHUP stop a change as Ctrl+C does, and the exit code is
@@ -51,7 +51,7 @@ fn a_signal_counts_as_a_press_and_names_the_exit_code() {
     presses.signal(Signal::HangUp);
     presses.signal(Signal::Terminate);
 
-    assert_eq!(stopper.take(), [1, 2]);
+    assert_eq!(stopper.take(), 1..=2);
     assert_eq!(stopper.exit(), Exit::HungUp);
 }
 

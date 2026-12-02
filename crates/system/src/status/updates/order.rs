@@ -7,7 +7,7 @@ use toolbox_plan::PackageName;
 use toolbox_state::aur::order::{AurOrder, parse_order};
 
 use super::Paru;
-use crate::error::{ProbeError, Subject};
+use crate::error::{Failure, ProbeError, Subject};
 
 pub trait AurOrderSource: Send + Sync {
     /// The repo packages and AUR builds `package` needs, in order.
@@ -28,11 +28,13 @@ impl AurOrderSource for Paru {
         )?;
 
         let order = |text: &str| {
-            parse_order(text).map_err(|error| ProbeError::Invalid {
-                what: Subject::BuildOrder {
-                    package: package.to_string(),
-                },
-                error: error.into(),
+            parse_order(text).map_err(|error| {
+                ProbeError::Failed(Failure::Invalid {
+                    what: Subject::BuildOrder {
+                        package: package.clone(),
+                    },
+                    error: error.into(),
+                })
             })
         };
 
@@ -68,11 +70,13 @@ impl AurOrderSource for SampleAurOrders {
             _ => return Err(ProbeError::Unavailable),
         };
 
-        parse_order(text).map_err(|error| ProbeError::Invalid {
-            what: Subject::SampleBuildOrder {
-                package: package.to_string(),
-            },
-            error: error.into(),
+        parse_order(text).map_err(|error| {
+            ProbeError::Failed(Failure::Invalid {
+                what: Subject::SampleBuildOrder {
+                    package: package.clone(),
+                },
+                error: error.into(),
+            })
         })
     }
 }

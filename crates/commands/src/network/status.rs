@@ -1,8 +1,6 @@
 //! `network show`: the route, the radios, the interface cards and the reads
 //! that failed, as text or JSON.
 
-use std::io::Write as _;
-
 use toolbox_cli::Exit;
 use toolbox_cli::args::Read;
 use toolbox_system::NetworkSource;
@@ -25,7 +23,7 @@ pub fn status(
     });
 
     if read.json {
-        write!(out, "{}", json(&view)).ok();
+        write!(out, "{}", json(&view));
     } else {
         let paint = out.paint();
         let absent = if view.unread.contains(&"router") {
@@ -45,15 +43,15 @@ pub fn status(
         let radios = radio_listing(&view);
         let summary = radios.summary.as_deref();
         let list = paint.list(radios.title, summary, radios.head, &radios.rows);
-        writeln!(out, "{facts}").ok();
+        writeln!(out, "{facts}");
         for card in &view.interfaces {
-            writeln!(out, "\n{}", interface_facts(paint, card)).ok();
+            writeln!(out, "\n{}", interface_facts(paint, card));
         }
 
-        write!(out, "{list}").ok();
+        write!(out, "{list}");
 
         if let Some(hint) = radios.hint {
-            writeln!(out, "\n{}", paint.hint(&hint)).ok();
+            writeln!(out, "\n{}", paint.hint(&hint));
         }
 
         for (what, raw) in &view.reasons {

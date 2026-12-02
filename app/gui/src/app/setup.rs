@@ -24,6 +24,7 @@ use crate::maintenance::MaintenanceSetup;
 use crate::network::NetworkSetup;
 use crate::packages::PackagesSetup;
 use crate::page::PageId;
+use crate::pages::home::HomeProblem;
 use crate::pictures::Pictures;
 use crate::power::Power;
 use crate::programs::Programs;
@@ -45,8 +46,8 @@ pub struct Setup {
     pub system_language: LanguageIdentifier,
     /// The queued changes, read before the window opens.
     pub queue: Queue,
-    /// Saved changes that could not be restored, named on Home until dismissed.
-    pub queue_lost: usize,
+    /// What became of the saved queue at start, named on Home until dismissed.
+    pub queue_problem: Option<HomeProblem>,
     /// The apply service. `None` leaves Apply without effect.
     pub apply: Option<ApplyHandle>,
     pub notifier: Option<Arc<dyn Notifier>>,
@@ -110,7 +111,7 @@ impl Default for Setup {
             look: None,
             system_language: i18n::FALLBACK,
             queue: Queue::in_memory(ChangeSet::default()),
-            queue_lost: 0,
+            queue_problem: None,
             apply: None,
             notifier: None,
             snapshot: None,

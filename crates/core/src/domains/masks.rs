@@ -8,20 +8,24 @@
 #[cfg(test)]
 mod tests;
 
+use std::borrow::Cow;
+
 use toolbox_plan::{PlannedAction, RootAction, UnitName, UserAction};
 use toolbox_state::parts::{MaskedUnits, MaskedUserUnits};
 
 use super::units::USER_TEARDOWN;
-use super::{batch, split, staged};
+use super::{on_off, toggled};
 use crate::SummaryCode;
 use crate::domain::{Domain, Stage, Staged, Summary, Toggle};
 
-const SYSTEM_MASK: Stage = Stage::new(Stage::TEARDOWN.rank() + 5);
-const USER_MASK: Stage = Stage::new(USER_TEARDOWN.rank() + 5);
+const SYSTEM_MASK: Stage = Stage::TEARDOWN.after(5);
+const USER_MASK: Stage = USER_TEARDOWN.after(5);
 
 pub struct SystemUnitMasks;
 
 pub struct UserUnitMasks;
+
+impl crate::domain::Sealed for SystemUnitMasks {}
 
 impl Domain for SystemUnitMasks {
     type Item = UnitName;
@@ -29,27 +33,28 @@ impl Domain for SystemUnitMasks {
     type Wish = Toggle;
 
     const ID: &'static str = "unit-masks";
-    const STAGE: Stage = Stage::new(Stage::SERVICES.rank() - 10);
+    const STAGE: Stage = Stage::SERVICES.before(10);
     const CODES: &'static [SummaryCode] = &[SummaryCode::UnitMask, SummaryCode::UnitUnmask];
 
     fn is_satisfied(item: &UnitName, wish: &Toggle, state: &MaskedUnits) -> bool {
-        state.0.contains(item) == wish.is_on()
+        toggled(item, *wish, state)
     }
 
     fn plan(changes: &[(&UnitName, &Toggle)]) -> Vec<Staged> {
-        let (mask, unmask) = split(changes);
-
-        staged([
-            batch(SYSTEM_MASK, mask, |units| {
-                PlannedAction::Root(RootAction::MaskUnits { units })
-            }),
-            batch(Self::STAGE, unmask, |units| {
+        on_off(
+            changes,
+            (Self::STAGE, |units| {
                 PlannedAction::Root(RootAction::UnmaskUnits { units })
             }),
-        ])
+            (SYSTEM_MASK, |units| {
+                PlannedAction::Root(RootAction::MaskUnits { units })
+            }),
+        )
     }
 
-    named_key!();
+    fn key(item: &Self::Item) -> Cow<'_, str> {
+        super::named_key(item)
+    }
 
     fn summary(item: &UnitName, wish: &Toggle) -> Summary {
         Summary::toggle(
@@ -61,33 +66,36 @@ impl Domain for SystemUnitMasks {
     }
 }
 
+impl crate::domain::Sealed for UserUnitMasks {}
+
 impl Domain for UserUnitMasks {
     type Item = UnitName;
     type State = MaskedUserUnits;
     type Wish = Toggle;
 
     const ID: &'static str = "user-unit-masks";
-    const STAGE: Stage = Stage::new(Stage::USER_SESSION.rank() - 10);
+    const STAGE: Stage = Stage::USER_SESSION.before(10);
     const CODES: &'static [SummaryCode] = &[SummaryCode::UserUnitMask, SummaryCode::UserUnitUnmask];
 
     fn is_satisfied(item: &UnitName, wish: &Toggle, state: &MaskedUserUnits) -> bool {
-        state.0.contains(item) == wish.is_on()
+        toggled(item, *wish, state)
     }
 
     fn plan(changes: &[(&UnitName, &Toggle)]) -> Vec<Staged> {
-        let (mask, unmask) = split(changes);
-
-        staged([
-            batch(USER_MASK, mask, |units| {
-                PlannedAction::User(UserAction::MaskUserUnits { units })
-            }),
-            batch(Self::STAGE, unmask, |units| {
+        on_off(
+            changes,
+            (Self::STAGE, |units| {
                 PlannedAction::User(UserAction::UnmaskUserUnits { units })
             }),
-        ])
+            (USER_MASK, |units| {
+                PlannedAction::User(UserAction::MaskUserUnits { units })
+            }),
+        )
     }
 
-    named_key!();
+    fn key(item: &Self::Item) -> Cow<'_, str> {
+        super::named_key(item)
+    }
 
     fn summary(item: &UnitName, wish: &Toggle) -> Summary {
         Summary::toggle(

@@ -1,7 +1,7 @@
 #[cfg(test)]
 mod tests;
 
-use std::io::{IsTerminal as _, Write as _};
+use std::io::IsTerminal as _;
 
 use toolbox_cli::Exit;
 use toolbox_cli::args::{Completions, Help};
@@ -32,7 +32,7 @@ pub fn help(args: &Help, out: &mut Out<'_>) -> Exit {
     };
 
     let style = style_on(out.settings().color, std::io::stdout().is_terminal());
-    write!(out, "{}", long_help(&command, style)).ok();
+    write!(out, "{}", long_help(&command, style));
     Exit::Success
 }
 

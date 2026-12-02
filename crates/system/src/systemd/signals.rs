@@ -10,8 +10,8 @@ use futures_lite::future::Boxed;
 use toolbox_plan::UnitScope;
 use zbus::{Connection, MatchRule, MessageStream};
 
-use super::{MANAGER_INTERFACE, MANAGER_PATH, SUBSCRIBE, SYSTEMD_DESTINATION};
-use crate::bus::{CallError, call, classify, forget_shared, shared};
+use super::{MANAGER_INTERFACE, MANAGER_PATH, ManagerProxy, SYSTEMD_DESTINATION};
+use crate::bus::{CALL_TIMEOUT, CallError, bounded, classify, forget_shared, shared};
 
 /// The manager's signals that change what the lists show.
 ///
@@ -55,7 +55,10 @@ impl UnitSignals for SystemUnitSignals {
 async fn follow(scope: UnitScope, mut on_signal: OnSignal) -> Result<(), CallError> {
     let connection = shared(scope).await?;
 
-    call::<_, ()>(&connection, &SUBSCRIBE, &()).await?;
+    bounded(CALL_TIMEOUT, async {
+        ManagerProxy::new(&connection).await?.subscribe().await
+    })
+    .await?;
 
     let [
         unit_new,

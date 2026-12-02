@@ -9,6 +9,7 @@ mod strength;
 use egui::accesskit::Role;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable as _;
+use strum::VariantArray as _;
 use toolbox_gui::page::{Group, PageId};
 use toolbox_gui::{App, Setup};
 use toolbox_gui_kit::testing::lines_in;
@@ -30,8 +31,9 @@ fn entry_name(harness: &Harness<'_, App>, page: PageId) -> String {
 }
 
 fn sidebar_pages() -> impl Iterator<Item = PageId> {
-    PageId::ALL
-        .into_iter()
+    PageId::VARIANTS
+        .iter()
+        .copied()
         .filter(|page| *page != PageId::BootRepair)
 }
 

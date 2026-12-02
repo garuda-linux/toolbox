@@ -6,15 +6,13 @@ mod named;
 #[cfg(test)]
 mod tests;
 
-use std::io::Write as _;
-
 use serde::Serialize;
 use toolbox_cli::Exit;
 use toolbox_cli::args::{
     AppsList, KernelsList, LocalesList, ReadList, Search, ServicesList, ToggleList,
 };
 use toolbox_cli::output::json;
-use toolbox_core::features::services::{ActiveState, FileState, Shown};
+use toolbox_core::features::services::Shown;
 
 use super::lists::{KernelRow, LocaleRow, ServiceRow, ToggleRow};
 use super::out::{self, Listing};
@@ -77,7 +75,7 @@ pub fn summary(whole: Option<String>, shown: usize) -> String {
     )
 }
 
-pub fn narrow<'a>(whole: Listing<'a>, part: Listing<'_>, shown: usize) -> Listing<'a> {
+pub fn narrow<'a>(whole: Listing<'a>, part: Listing<'a>, shown: usize) -> Listing<'a> {
     Listing {
         title: whole.title,
         summary: Some(summary(whole.summary, shown)),
@@ -92,47 +90,40 @@ pub fn print<T>(
     rows: &[T],
     filter: &Filter<'_, T>,
     out: &mut Out<'_>,
-    show: impl Fn(&[T]) -> Listing<'_>,
+    show: impl for<'s> Fn(&'s [&'s T]) -> Listing<'s>,
 ) -> Exit
 where
-    T: Serialize + Named + Clone,
+    T: Serialize + Named,
 {
-    let Some(found) = kept(rows, list.search.as_ref(), filter) else {
-        return out::print(list.read(), rows, out, show);
+    let all: Vec<&T> = rows.iter().collect();
+    let Some(part) = kept(rows, list.search.as_ref(), filter) else {
+        return out::print(list.read(), &all, out, |all| show(all));
     };
 
     if list.json {
-        write!(out, "{}", json(&found)).ok();
+        write!(out, "{}", json(&part));
         return Exit::Success;
     }
 
-    let part: Vec<T> = found.into_iter().cloned().collect();
-    out::write_listing(narrow(show(rows), show(&part), part.len()), out)
+    out::write_listing(narrow(show(&all), show(&part), part.len()), out)
 }
 
 /// [`print`] of a list with no flags of its own, only `--search`.
-pub(crate) fn print_all<T>(
+pub fn print_all<T>(
     list: &ReadList,
     rows: &[T],
     out: &mut Out<'_>,
-    show: impl Fn(&[T]) -> Listing<'_>,
+    show: impl for<'s> Fn(&'s [&'s T]) -> Listing<'s>,
 ) -> Exit
 where
-    T: Serialize + Named + Clone,
+    T: Serialize + Named,
 {
     print(list, rows, &Filter::all(), out, show)
 }
 
 /// Each flag keeps what the chip of its name on the Services page lists.
 pub fn services(list: &ServicesList) -> Filter<'static, ServiceRow> {
-    let keeps = |shown: Shown| {
-        move |row: &ServiceRow| {
-            shown.keeps(
-                ActiveState::parse(row.active),
-                FileState::parse(row.file_state),
-            )
-        }
-    };
+    let keeps = |shown: Shown| move |row: &ServiceRow| shown.keeps(row.active, row.file_state);
 
     Filter::all()
         .only(list.running, keeps(Shown::Running))

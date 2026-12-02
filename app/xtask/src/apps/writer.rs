@@ -86,25 +86,7 @@ pub fn render(category: Category, apps: &[(String, App)]) -> String {
     text
 }
 
+/// A TOML string of `text`, escaped as the format wants.
 pub fn quoted(text: &str) -> String {
-    let mut literal = String::with_capacity(text.len() + 2);
-
-    literal.push('"');
-
-    for letter in text.chars() {
-        match letter {
-            '"' => literal.push_str("\\\""),
-            '\\' => literal.push_str("\\\\"),
-            '\n' => literal.push_str("\\n"),
-            '\t' => literal.push_str("\\t"),
-            control if control.is_control() => {
-                write!(literal, "\\u{:04X}", u32::from(control)).ok();
-            }
-            other => literal.push(other),
-        }
-    }
-
-    literal.push('"');
-
-    literal
+    toml::Value::String(text.to_owned()).to_string()
 }

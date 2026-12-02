@@ -1,5 +1,7 @@
 //! Keeps the global menu in step with the app.
 
+use toolbox_plan::VariantArray as _;
+
 use super::App;
 use crate::appmenu::MenuState;
 use crate::page::PageId;
@@ -10,8 +12,9 @@ impl App {
         let state = MenuState {
             language: i18n::language(ctx),
             page: self.state.page,
-            listed: PageId::ALL
-                .into_iter()
+            listed: PageId::VARIANTS
+                .iter()
+                .copied()
                 .filter(|page| page_ui::listed(ctx, *page))
                 .collect(),
             sidebar_expanded: self.state.sidebar_expanded,

@@ -5,21 +5,31 @@ use std::time::Duration;
 
 use toolbox_plan::UnitScope;
 use toolbox_state::network::Connectivity;
-use zbus::OwnedVariant;
+use zbus::fdo::PropertiesProxy;
+use zbus::names::InterfaceName;
 
 use super::network_manager::{
-    CHECK_CONNECTIVITY, CONNECTIVITY_PROPERTY, connectivity_from_value, connectivity_property_body,
+    CONNECTIVITY_PROPERTY, NETWORK_MANAGER, NETWORK_MANAGER_PATH, NetworkManagerProxy,
+    connectivity_from_value,
 };
-use crate::bus::{CallError, call, call_with_timeout, connect};
+use crate::bus::{CALL_TIMEOUT, CallError, bounded, connect};
 
 /// NetworkManager's own check waits for its test page. The page shows
 /// "unknown" rather than wait longer.
 const CHECK_TIMEOUT: Duration = Duration::from_secs(15);
 
+/// How fresh the answer about the way to the internet is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ConnectivityCheck {
+    /// NetworkManager checks now, which makes it fetch its test page.
+    Again,
+    /// The state of NetworkManager's last check.
+    Last,
+}
+
 /// What NetworkManager says about the way to the internet, unknown
-/// without it. With `recheck` it checks now, which makes NetworkManager
-/// fetch its test page. Without, the state of its last check is read.
-pub async fn connectivity(recheck: bool) -> Connectivity {
+/// without it.
+pub async fn connectivity(check: ConnectivityCheck) -> Connectivity {
     let connection = match connect(UnitScope::System).await {
         Ok(connection) => connection,
         Err(error) => {
@@ -28,11 +38,15 @@ pub async fn connectivity(recheck: bool) -> Connectivity {
         }
     };
 
-    if recheck {
-        let check =
-            call_with_timeout::<_, u32>(&connection, &CHECK_CONNECTIVITY, &(), CHECK_TIMEOUT);
+    if check == ConnectivityCheck::Again {
+        let checked = bounded(CHECK_TIMEOUT, async {
+            NetworkManagerProxy::new(&connection)
+                .await?
+                .check_connectivity()
+                .await
+        });
 
-        match check.await {
+        match checked.await {
             Ok(code) => return Connectivity::from_code(code),
             Err(CallError::Unavailable) => return Connectivity::Unknown,
             // A session that may not ask for a check, or a check that took
@@ -41,9 +55,21 @@ pub async fn connectivity(recheck: bool) -> Connectivity {
         }
     }
 
-    let body = connectivity_property_body();
+    let last = bounded(CALL_TIMEOUT, async {
+        PropertiesProxy::builder(&connection)
+            .destination(NETWORK_MANAGER)
+            .path(NETWORK_MANAGER_PATH)
+            .build()
+            .await?
+            .get(
+                InterfaceName::from_static_str_unchecked(NETWORK_MANAGER),
+                CONNECTIVITY_PROPERTY,
+            )
+            .await
+            .map_err(zbus::Error::from)
+    });
 
-    match call::<_, OwnedVariant>(&connection, &CONNECTIVITY_PROPERTY, &body).await {
+    match last.await {
         Ok(value) => connectivity_from_value(&value),
         Err(error) => {
             tracing::debug!("no connectivity state: {error}");

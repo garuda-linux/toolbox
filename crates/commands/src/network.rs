@@ -3,7 +3,6 @@ mod status;
 #[cfg(test)]
 mod tests;
 
-use std::io::Write as _;
 use std::net::IpAddr;
 use std::sync::Arc;
 
@@ -13,7 +12,7 @@ use status::status;
 use tokio::runtime::Runtime;
 use toolbox_cli::Exit;
 use toolbox_cli::args::{
-    Confirm, DriversCommand, ModuleArgs, NetworkCommand, Radio, Read, ReadList,
+    Confirm, DriversCommand, ModuleArgs, NetworkCommand, OnOff, Radio, Read, ReadList,
 };
 use toolbox_cli::output::{Mark, Row};
 use toolbox_core::features::network::{
@@ -75,7 +74,7 @@ pub fn command(command: NetworkCommand, runtime: &Runtime, out: &mut Out<'_>) ->
 
             status(read, &SystemNetwork::system(), interfaces, out)
         }
-        NetworkCommand::Radio(args) => radio(args.radio, args.state.on(), out),
+        NetworkCommand::Radio(args) => radio(args.radio, args.state, out),
         NetworkCommand::Drivers(DriversCommand::List(read)) => drivers(&read, out),
         NetworkCommand::Drivers(DriversCommand::Blacklist(args)) => {
             let planned = blacklist(&args, Toggle::On, &system());
@@ -151,7 +150,7 @@ pub fn blacklist(args: &ModuleArgs, wish: Toggle, snapshot: &Snapshot) -> Result
 /// # Errors
 ///
 /// As [`blacklist`].
-pub(crate) fn blacklist_onto(
+pub fn blacklist_onto(
     args: &ModuleArgs,
     wish: Toggle,
     snapshot: &Snapshot,
@@ -223,7 +222,8 @@ pub fn view(source: &dyn NetworkSource) -> StatusView {
 
 /// The switch runs at once through rfkill or NetworkManager, as the page
 /// does, so it asks nothing.
-fn radio(radio: Radio, on: bool, out: &mut Out<'_>) -> Exit {
+fn radio(radio: Radio, state: OnOff, out: &mut Out<'_>) -> Exit {
+    let on = state.on();
     let (target, blocked) = match radio {
         Radio::Wifi => (RadioTarget::Wifi, !on),
         Radio::Bluetooth => (RadioTarget::Bluetooth, !on),
@@ -250,7 +250,7 @@ fn drivers(read: &ReadList, out: &mut Out<'_>) -> Exit {
         .into_iter()
         .map(|row| DriverLine {
             module: row.name.clone(),
-            category: row.category.as_str(),
+            category: row.category.into_str(),
             loaded: row.loaded,
             blacklisted: row.own || !row.other_files.is_empty(),
         })
@@ -259,7 +259,7 @@ fn drivers(read: &ReadList, out: &mut Out<'_>) -> Exit {
     super::filter::print_all(read, &rows, out, driver_listing)
 }
 
-pub(crate) fn driver_listing(rows: &[DriverLine]) -> Listing<'_> {
+pub fn driver_listing<'a>(rows: &[&'a DriverLine]) -> Listing<'a> {
     let loaded = rows.iter().filter(|row| row.loaded).count();
     let blacklisted = rows.iter().filter(|row| row.blacklisted).count();
 
@@ -280,7 +280,7 @@ pub(crate) fn driver_listing(rows: &[DriverLine]) -> Listing<'_> {
                 };
 
                 let cells = [row.module.as_str(), row.category, state];
-                Row::new(mark, cells.map(str::to_owned).to_vec())
+                Row::cells(mark, &cells)
             })
             .collect(),
         hint: (!rows.is_empty())
@@ -288,7 +288,7 @@ pub(crate) fn driver_listing(rows: &[DriverLine]) -> Listing<'_> {
     }
 }
 
-pub(crate) fn radio_listing(view: &StatusView) -> Listing<'static> {
+pub fn radio_listing(view: &StatusView) -> Listing<'static> {
     let read = !view.unread.contains(&"radios");
     let row = |name: &str, on: Option<Toggle>| {
         let (mark, state) = match (read, on) {
@@ -321,7 +321,7 @@ pub(crate) fn radio_listing(view: &StatusView) -> Listing<'static> {
 fn public_address(read: Read, out: &mut Out<'_>) -> Exit {
     match lookup_address(&KdeGeoIp::new()) {
         Ok(address) => {
-            write!(out, "{}", address_shown(address, read.json)).ok();
+            write!(out, "{}", address_shown(address, read.json));
             Exit::Success
         }
         Err(problem) => {

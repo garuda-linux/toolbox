@@ -6,9 +6,9 @@ use tempfile::TempDir;
 use toolbox_plan::{KernelRelease, PackageName};
 use toolbox_state::kernels::{DkmsState, KernelReleases, RunningKernel};
 
-use super::{Dkms, KernelSource as _, SystemKernels};
-use crate::ProbeError;
+use super::{Dkms, KernelSource as _, SystemKernels, running_release};
 use crate::test_support::fake_program;
+use crate::{Failure, MissingFact, ProbeError, Subject};
 
 /// The Lima VM with `linux-garuda` only.
 const IMAGE_RELEASE: &str = include_str!("fixtures/image/osrelease");
@@ -213,4 +213,31 @@ fn a_system_without_dkms_is_unavailable() {
         Dkms::with_program("/nonexistent/dkms").status(),
         Err(ProbeError::Unavailable)
     );
+}
+
+/// The image's release file emptied.
+#[test]
+fn an_empty_release_file_names_no_release() {
+    let root = booted("\n");
+
+    assert_eq!(
+        running_release(root.path()),
+        Err(ProbeError::Failed(Failure::Missing(
+            MissingFact::KernelRelease
+        )))
+    );
+}
+
+/// The image's release file with a path in place of the release.
+#[test]
+fn a_release_that_is_no_folder_name_is_invalid() {
+    let root = booted("../../etc\n");
+
+    assert!(matches!(
+        running_release(root.path()),
+        Err(ProbeError::Failed(Failure::Invalid {
+            what: Subject::RunningKernel,
+            error: _,
+        }))
+    ));
 }

@@ -8,18 +8,16 @@ mod facts;
 mod tests;
 
 use std::fmt::Write as _;
-use std::io::Write as _;
 
 use serde::Serialize;
 use tokio::runtime::Runtime;
 use toolbox_cli::Exit;
 use toolbox_cli::args::Read;
-use toolbox_cli::output::{Mark, Paint, Row, json};
+use toolbox_cli::output::{Mark, Paint, Row};
 
 pub use self::checks::checks;
-pub use self::facts::Facts;
 use super::spinner;
-use crate::out::Out;
+use crate::out::{Out, print_one};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "kebab-case")]
@@ -60,19 +58,14 @@ pub struct Check {
     pub hint: Option<String>,
 }
 
-pub(crate) fn needs_fixing(checks: &[Check]) -> bool {
+pub fn needs_fixing(checks: &[Check]) -> bool {
     checks.iter().any(|check| check.state == State::Problem)
 }
 
 pub fn text(checks: &[Check], paint: Paint) -> String {
     let rows: Vec<Row> = checks
         .iter()
-        .map(|check| {
-            Row::new(
-                mark(check.state),
-                vec![check.name.to_owned(), check.text.clone()],
-            )
-        })
+        .map(|check| Row::cells(mark(check.state), &[check.name, &check.text]))
         .collect();
 
     let mut text = paint.list("Doctor", Some(&summary(checks)), &[], &rows);
@@ -98,13 +91,7 @@ pub fn run(read: Read, runtime: &Runtime, out: &mut Out<'_>) -> Exit {
     let facts = spinner::while_reading(read.json || out.quiet(), || facts::gather(runtime));
     let found = checks(&facts);
 
-    let shown = if read.json {
-        json(&found)
-    } else {
-        text(&found, out.paint())
-    };
-
-    write!(out, "{shown}").ok();
+    print_one(read, &found, out, |paint, found| text(found, paint));
     if needs_fixing(&found) {
         Exit::Attention
     } else {

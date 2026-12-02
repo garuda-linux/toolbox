@@ -25,6 +25,5 @@ pub mod share;
 pub mod shelf;
 #[cfg(any(test, feature = "testing"))]
 pub mod testing;
-pub mod units;
 pub mod unprobed;
 pub mod waking;

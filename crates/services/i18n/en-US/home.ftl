@@ -216,3 +216,5 @@ home-queue-lost =
 home-queue-lost-dismiss = Dismiss
 # A run from Home did not start, as other changes are being applied.
 home-busy = Other changes are still being applied, so this did not start. Start it again once they are done.
+# Over Home when garuda-toolbox queue apply ran in a terminal as the window opened.
+home-queue-held = garuda-toolbox queue apply runs in a terminal, so the queued changes were not loaded and new ones are not saved. Open the Toolbox again once it is done.

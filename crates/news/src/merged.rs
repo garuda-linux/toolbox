@@ -8,6 +8,8 @@ use std::cmp::Reverse;
 use std::path::Path;
 use std::sync::Arc;
 
+use strum::VariantArray as _;
+
 use crate::{Cache, News, NewsError, NewsSource, Source};
 
 pub struct Feeds {
@@ -23,9 +25,9 @@ impl Feeds {
     #[must_use = "the feeds do nothing until asked"]
     pub fn system(folder: &Path) -> Self {
         Self::new(
-            Source::ALL
-                .into_iter()
-                .map(|source| {
+            Source::VARIANTS
+                .iter()
+                .map(|&source| {
                     let feed: Arc<dyn NewsSource> =
                         Arc::new(Cache::system(folder.to_path_buf(), source));
 

@@ -15,6 +15,7 @@ use toolbox_gui_kit::widgets::{
     nav_divider_height, nav_row,
 };
 use toolbox_gui_kit::{UiExt as _, motion};
+use toolbox_plan::VariantArray as _;
 
 use self::density::Density;
 use self::edges::{
@@ -185,8 +186,9 @@ fn pages(
     let fade = list.unwrap_or_else(|| EdgeFade::of(ui, 0.0, density.row));
     ui.spacing_mut().item_spacing.y = density.gap;
     let start = ui.cursor().top();
-    let listed: Vec<PageId> = PageId::ALL
-        .into_iter()
+    let listed: Vec<PageId> = PageId::VARIANTS
+        .iter()
+        .copied()
         .filter(|page| (page.group() == Group::App) == foot && page_ui::listed(ui.ctx(), *page))
         .collect();
 

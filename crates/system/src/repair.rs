@@ -8,13 +8,13 @@ mod tests;
 use std::ffi::OsString;
 use std::path::PathBuf;
 
-use toolbox_plan::EFI_FIRMWARE;
+use toolbox_plan::{EFI_FIRMWARE, VariantArray as _};
 use toolbox_state::bootrepair::{
     Firmware, Inventory, LSBLK_ARGUMENTS, RepairFacts, Tool, parse_lsblk,
 };
 
 use crate::command;
-use crate::error::{ProbeError, Subject};
+use crate::error::{Failure, ProbeError, Subject};
 
 pub trait RepairSource: Send + Sync {
     /// # Errors
@@ -45,8 +45,9 @@ impl SystemRepair {
     }
 
     fn missing(&self) -> Vec<Tool> {
-        Tool::ALL
-            .into_iter()
+        Tool::VARIANTS
+            .iter()
+            .copied()
             .filter(|tool| {
                 !self
                     .root
@@ -96,8 +97,10 @@ impl RepairSource for DryRunRepair {
 }
 
 fn parsed(listing: &str) -> Result<Inventory, ProbeError> {
-    parse_lsblk(listing).map_err(|error| ProbeError::Invalid {
-        what: Subject::Disks,
-        error: error.into(),
+    parse_lsblk(listing).map_err(|error| {
+        ProbeError::Failed(Failure::Invalid {
+            what: Subject::Disks,
+            error: error.into(),
+        })
     })
 }

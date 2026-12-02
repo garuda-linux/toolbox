@@ -10,11 +10,13 @@ mod tests;
 
 use std::future::Future;
 use std::net::IpAddr;
+use std::pin::Pin;
 
+use futures_lite::future::zip;
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
-pub use system::{property_changes, system_cards};
+pub use system::{follow_property_changes, system_cards};
 use toolbox_plan::MacAddress;
 use toolbox_state::network::{InterfaceCard, Link, Signal, Subnet};
 use toolbox_text::plain;
@@ -148,14 +150,25 @@ async fn cards<R>(reads: &R) -> Result<Vec<InterfaceCard>, CallError>
 where
     R: PropertyReads,
 {
-    let manager: Manager = typed(reads.all(ROOT_PATH, MANAGER).await?)?;
-    let dns = optional::<Dns, _>(reads, DNS_PATH, DNS)
-        .await
-        .map_or_else(Vec::new, |dns| dns.configuration);
+    let (manager, dns) = zip(
+        reads.all(ROOT_PATH, MANAGER),
+        optional::<Dns, _>(reads, DNS_PATH, DNS),
+    )
+    .await;
+
+    let manager: Manager = typed(manager?)?;
+    let dns = dns.map_or_else(Vec::new, |dns| dns.configuration);
+    let read = in_order(
+        manager
+            .devices
+            .iter()
+            .map(|path| device_card(reads, path, &dns)),
+    )
+    .await;
 
     let mut found = Vec::new();
-    for path in &manager.devices {
-        match device_card(reads, path, &dns).await {
+    for (path, card) in manager.devices.iter().zip(read) {
+        match card {
             Ok(Some(card)) => found.push(card),
             Ok(None) => {}
             Err(error) => tracing::debug!("network device {path} skipped: {error}"),
@@ -323,6 +336,30 @@ where
     serde_json::from_value(value).map_err(|error| unexpected(&error))
 }
 
-pub(super) fn unexpected(error: &serde_json::Error) -> CallError {
-    CallError::Failed(format!("unexpected properties: {error}"))
+fn unexpected(error: &serde_json::Error) -> CallError {
+    CallError::Failed {
+        name: "unexpected properties".to_owned(),
+        description: Some(error.to_string()),
+    }
+}
+
+/// Runs `futures` at once and answers their outputs in their order.
+async fn in_order<'a, T, F>(futures: impl IntoIterator<Item = F>) -> Vec<T>
+where
+    F: Future<Output = T> + Send + 'a,
+    T: Send + 'a,
+{
+    let mut joined: Pin<Box<dyn Future<Output = Vec<T>> + Send + 'a>> =
+        Box::pin(std::future::ready(Vec::new()));
+
+    for future in futures {
+        let earlier = joined;
+        joined = Box::pin(async move {
+            let (mut outputs, output) = zip(earlier, future).await;
+            outputs.push(output);
+            outputs
+        });
+    }
+
+    joined.await
 }

@@ -1,7 +1,7 @@
 use clap::{Args, Subcommand};
 use toolbox_plan::PageName;
 
-use super::{Read, ReadList, name};
+use super::{Read, ReadList};
 
 #[derive(Debug, Subcommand)]
 pub enum GuideCommand {
@@ -17,7 +17,7 @@ pub enum GuideCommand {
 #[derive(Debug, Args)]
 pub struct GuideShow {
     /// The page, as `guide list` names it.
-    #[arg(value_name = "PAGE", value_parser = name)]
+    #[arg(value_name = "PAGE")]
     pub page: PageName,
 
     #[command(flatten)]

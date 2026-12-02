@@ -15,7 +15,7 @@ use tokio::runtime::Handle;
 use toolbox_cli::Cli;
 use toolbox_commands::window::{Opening, opening};
 use toolbox_config::{Paths, Settings};
-use toolbox_core::{ChangeSet, Snapshot};
+use toolbox_core::{ChangeSet, RestoreProblem, Snapshot};
 use toolbox_gui::catalogs::{Catalogs, catalog_dir_from_env};
 use toolbox_gui::desktop::files::DesktopFiles;
 use toolbox_gui::desktop::follow::CatalogApps;
@@ -24,7 +24,6 @@ use toolbox_gui::desktop::{self, follow};
 use toolbox_gui::instance::{Single, claim};
 use toolbox_gui::page::PageId;
 use toolbox_gui::programs::Programs;
-use toolbox_gui::queue::Restored;
 use toolbox_gui::reader::ReaderHandle;
 use toolbox_gui::units::{self, Systemd, UnitsHandle};
 use toolbox_gui::{App, Setup, i18n, log_folder, panics, queue, reader, snapshot};
@@ -54,12 +53,9 @@ const PROGRAM: &str = "garuda-toolbox";
 struct Start {
     handle: Handle,
     family: Family,
-    /// The queue restored from `changes.json`, written there again once
-    /// the window can tell of a failed write.
-    changes: ChangeSet,
-    restored: Restored,
-    /// How many saved changes did not come back, for Home's banner.
-    lost: usize,
+    /// The queue restored from `changes.json` and what did not come back,
+    /// written there again once the window can tell of a failed write.
+    saved: (ChangeSet, Vec<RestoreProblem>),
     changes_file: PathBuf,
     catalogs: Catalogs,
     desktops: Vec<String>,
@@ -87,7 +83,7 @@ type Created = Result<Box<dyn eframe::App>, Box<dyn std::error::Error + Send + S
 fn main() -> ExitCode {
     // A shell hook asking for completions gets them and nothing else: no
     // log, no root check, no window.
-    toolbox_cli::complete::run(toolbox_commands::names::of);
+    toolbox_cli::complete::run(toolbox_commands::names_of);
 
     let parsed = toolbox_cli::command()
         .try_get_matches()
@@ -180,15 +176,15 @@ fn run(
 
     // Restored before the system is known. The queue meets the first
     // snapshot once the service read it.
-    let changes_file = paths.staged_changes_file();
-    let (changes, problems) = queue::read(&changes_file, &Snapshot::default());
+    let changes_file = paths
+        .staged_changes_file()
+        .ok_or("no folder for the queued changes: set HOME or XDG_STATE_HOME")?;
+
     let settings = load_settings(paths);
 
     let start = Start {
         family: Family::from_current_desktop(&current_desktop),
-        changes,
-        restored: Restored::of(&problems),
-        lost: problems.len(),
+        saved: queue::read(&changes_file, &Snapshot::default()),
         changes_file,
         catalogs: Catalogs::load(&catalog),
         desktops: toolbox_services::desktop::desktops(&current_desktop),
@@ -245,9 +241,7 @@ fn create(cc: &CreationContext<'_>, start: Start) -> Created {
     let Start {
         handle,
         family,
-        changes,
-        restored,
-        lost,
+        saved,
         changes_file,
         catalogs,
         desktops,
@@ -274,11 +268,12 @@ fn create(cc: &CreationContext<'_>, start: Start) -> Created {
     let commands = instance.commands.sender.clone();
     let (power, starter) = machine(&handle, mode, commands, &cc.egui_ctx);
     let (desktop_look, app_pictures) = look(&handle, &cc.egui_ctx, family, &catalogs);
+    let (queue, queue_problem) = kept_queue(saved, changes_file, &handle, &cc.egui_ctx);
     let setup = Setup {
         look: Some(desktop_look),
         system_language,
-        queue: kept_queue((changes, restored), changes_file, &handle, &cc.egui_ctx),
-        queue_lost: lost,
+        queue,
+        queue_problem,
         apply: Some(helper.apply),
         notifier: Some(Arc::new(DesktopNotifier::new(handle.clone()))),
         snapshot: Some(system_snapshot(&handle, &cc.egui_ctx, &catalogs)),

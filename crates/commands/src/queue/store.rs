@@ -5,14 +5,14 @@
 #[cfg(test)]
 mod tests;
 
+use std::cell::OnceCell;
 use std::path::PathBuf;
 
-use rustix::fs::{FlockOperation, flock};
 use tokio::runtime::Handle;
 use toolbox_core::{ChangeSet, RestoreProblem, SAVED_VERSION, SavedChanges, Snapshot, domains};
 use toolbox_instance::bus::queue::{Refusal, Window};
 use toolbox_services::queue::edit::QueueEdit;
-use toolbox_services::queue::{Restored, keep_aside, read, store};
+use toolbox_services::queue::{Restored, keep_aside, lock, read, store};
 
 use super::said::changes;
 use crate::out::{Settings, warn};
@@ -36,13 +36,24 @@ pub(super) trait Store {
     ///
     /// [`Problem`] when the queue did not take the edit.
     fn edit(&self, edit: &QueueEdit) -> Result<(), Problem>;
+
+    /// Holds the queue for as long as the store lives, for `queue apply`:
+    /// no other command edits it and no window restores or applies it
+    /// meanwhile, so no change runs twice.
+    ///
+    /// # Errors
+    ///
+    /// [`Problem`] when the queue cannot be held.
+    fn hold(&self) -> Result<(), Problem>;
 }
 
 pub struct File {
-    pub path: PathBuf,
+    path: PathBuf,
     /// For the warning about changes that could not be restored, in the
     /// form of the command's `--json`.
-    pub settings: Settings,
+    settings: Settings,
+    /// The lock [`Store::hold`] took. Edits run under it then.
+    held: OnceCell<std::fs::File>,
 }
 
 struct InWindow {
@@ -65,11 +76,12 @@ impl Store for File {
         let file = |error: std::io::Error| Problem::File(error.to_string());
         let domains = domains::all().map_err(|error| Problem::File(error.to_string()))?;
 
-        if let Some(folder) = self.path.parent() {
-            std::fs::create_dir_all(folder).map_err(file)?;
-        }
+        // A second lock beside the held one would wait for itself.
+        let _locked = match self.held.get() {
+            Some(_held) => None,
+            None => Some(lock(&self.path).map_err(file)?),
+        };
 
-        let _held = self.lock().map_err(file)?;
         let (mut changes, restored) = self.restored();
 
         for problem in edit.apply(&mut changes, &domains, &Snapshot::default()) {
@@ -82,9 +94,26 @@ impl Store for File {
 
         store(&self.path, &changes.to_saved()).map_err(file)
     }
+
+    fn hold(&self) -> Result<(), Problem> {
+        if self.held.get().is_none() {
+            let held = lock(&self.path).map_err(|error| Problem::File(error.to_string()))?;
+            self.held.get_or_init(|| held);
+        }
+
+        Ok(())
+    }
 }
 
 impl File {
+    pub const fn new(path: PathBuf, settings: Settings) -> Self {
+        Self {
+            path,
+            settings,
+            held: OnceCell::new(),
+        }
+    }
+
     /// The file's queue. What could not be restored is told in one
     /// `warning:` line, as the next write would lose it unseen.
     fn restored(&self) -> (ChangeSet, Restored) {
@@ -94,26 +123,6 @@ impl File {
         }
 
         (changes, Restored::of(&problems))
-    }
-
-    /// Held from the read to the write of an edit, so two commands at
-    /// once do not lose one's change. The lock file stays, as removing it
-    /// would race.
-    fn lock(&self) -> std::io::Result<std::fs::File> {
-        use std::os::unix::fs::OpenOptionsExt as _;
-
-        let mut name = self.path.as_os_str().to_owned();
-        name.push(".lock");
-
-        let file = std::fs::OpenOptions::new()
-            .create(true)
-            .truncate(false)
-            .write(true)
-            .mode(0o600)
-            .open(name)?;
-
-        flock(&file, FlockOperation::LockExclusive)?;
-        Ok(file)
     }
 }
 
@@ -150,6 +159,11 @@ impl Store for InWindow {
             .block_on(self.window.edit(&text))
             .map_err(Problem::Window)
     }
+
+    /// `queue apply` refuses a window's queue before it holds anything.
+    fn hold(&self) -> Result<(), Problem> {
+        Ok(())
+    }
 }
 
 /// # Errors
@@ -166,7 +180,7 @@ pub fn open(
             window,
             runtime: runtime.clone(),
         })),
-        Ok(None) => Ok(Box::new(File { path, settings })),
+        Ok(None) => Ok(Box::new(File::new(path, settings))),
         Err(error) => {
             tracing::warn!("cannot tell whether the window runs: {error}");
             Err(Problem::Window(Refusal::NoAnswer))
@@ -178,14 +192,11 @@ pub fn open(
 fn lost(problems: &[RestoreProblem]) -> Option<String> {
     let first = problems.first()?;
     let line = match first {
-        RestoreProblem::Version(_) | RestoreProblem::Unreadable(_) => {
+        RestoreProblem::Version(_) | RestoreProblem::Unreadable(_) | RestoreProblem::NotRead(_) => {
             format!("the queued changes could not be restored: {first}")
         }
         RestoreProblem::UnknownDomain(_)
-        | RestoreProblem::Invalid {
-            domain: _,
-            reason: _,
-        }
+        | RestoreProblem::WishMismatch { domain: _ }
         | RestoreProblem::Malformed {
             domain: _,
             error: _,

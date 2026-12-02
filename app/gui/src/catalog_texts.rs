@@ -24,14 +24,19 @@ fn file_words(ctx: &Context, failed: &FileProblem) -> String {
     match failed {
         FileProblem::Read { path, error } => {
             let path_text = path.display().to_string();
-            let args = [("path", Arg::from(&path_text)), ("error", Arg::from(error))];
+            let error_text = error.to_string();
+            let args = [
+                ("path", Arg::from(&path_text)),
+                ("error", Arg::from(&error_text)),
+            ];
 
             i18n::text_with(ctx, "catalog-error-read", &args).into_owned()
         }
         FileProblem::Syntax { source_name, error } => {
+            let error_text = error.to_string();
             let args = [
                 ("source", Arg::from(source_name)),
-                ("error", Arg::from(error)),
+                ("error", Arg::from(&error_text)),
             ];
 
             i18n::text_with(ctx, "catalog-error-syntax", &args).into_owned()

@@ -3,6 +3,7 @@
 #[cfg(test)]
 mod tests;
 
+use std::str::FromStr;
 use std::time::Duration;
 
 use clap::Args;
@@ -12,6 +13,10 @@ use super::Read;
 
 /// The shortest wait between two looks: each one runs pacman and paru.
 const SHORTEST: Duration = Duration::from_secs(1);
+
+/// A longer wait reads as a typo, and the time of the next look stays far
+/// from the end of the clock.
+const LONGEST: Duration = Duration::from_hours(24);
 
 /// `status`: the facts, or one line for a login message.
 #[derive(Clone, Copy, Debug, Default, Args)]
@@ -29,7 +34,6 @@ pub struct StatusArgs {
     #[arg(
         long,
         value_name = "DURATION",
-        value_parser = interval,
         default_value = "60s",
         requires = "watch"
     )]
@@ -39,7 +43,7 @@ pub struct StatusArgs {
     pub read: Read,
 }
 
-/// The wait between two looks of `status --watch`, at least a second.
+/// The wait between two looks of `status --watch`, a second to a day.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Interval(Duration);
 
@@ -55,13 +59,19 @@ impl Default for Interval {
     }
 }
 
-fn interval(text: &str) -> Result<Interval, String> {
-    let parsed: SignedDuration = text
-        .parse()
-        .map_err(|_unreadable| format!("{text:?} is no duration, write it as 30s, 5m or 1h30m"))?;
+/// A clap value parser, whose error clap prints as the usage error.
+impl FromStr for Interval {
+    type Err = String;
 
-    match Duration::try_from(parsed) {
-        Ok(wait) if wait >= SHORTEST => Ok(Interval(wait)),
-        Ok(_) | Err(_) => Err("wait at least 1s between two looks".to_owned()),
+    fn from_str(text: &str) -> Result<Self, String> {
+        let parsed: SignedDuration = text.parse().map_err(|_unreadable| {
+            format!("{text:?} is no duration, write it as 30s, 5m or 1h30m")
+        })?;
+
+        match Duration::try_from(parsed) {
+            Ok(wait) if wait > LONGEST => Err("wait at most 24h between two looks".to_owned()),
+            Ok(wait) if wait >= SHORTEST => Ok(Self(wait)),
+            Ok(_) | Err(_) => Err("wait at least 1s between two looks".to_owned()),
+        }
     }
 }

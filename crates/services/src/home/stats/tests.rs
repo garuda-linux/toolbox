@@ -1,3 +1,4 @@
+use strum::VariantArray as _;
 use toolbox_plan::PackageName;
 use toolbox_system::{
     DiskSpace, Facts, HealthIssue, HealthLevel, PackageCount, PendingUpdate, ProbeError,
@@ -25,8 +26,12 @@ fn facts(free: u64) -> Facts {
     }
 }
 
-fn standings(tiles: &[Tile; 4]) -> [Standing; 4] {
-    tiles.map(|tile| tile.standing)
+fn standings(tiles: &[Tile]) -> Vec<Standing> {
+    tiles.iter().map(|tile| tile.standing).collect()
+}
+
+fn stats(tiles: &[Tile]) -> Vec<Stat> {
+    tiles.iter().map(|tile| tile.stat).collect()
 }
 
 #[test]
@@ -36,10 +41,10 @@ fn a_quiet_system_shows_four_fine_tiles_in_order() {
     let overview = Overview::of(&status, now());
     let shown = tiles(Some(&overview), Some(&read));
 
-    assert_eq!(shown.map(|tile| tile.stat), Stat::ALL);
+    assert_eq!(stats(&shown), Stat::VARIANTS);
     assert_eq!(standings(&shown), [Standing::Fine; 4]);
     assert_eq!(
-        shown.map(|tile| tile.figure),
+        shown.iter().map(|tile| tile.figure).collect::<Vec<_>>(),
         [
             Figure::Updates(0),
             Figure::Free(200 * GB),
@@ -107,7 +112,10 @@ fn only_the_disk_tile_carries_the_share_in_use() {
     let overview = Overview::of(&status, now());
     let shown = tiles(Some(&overview), Some(&read));
 
-    assert_eq!(shown.map(|tile| tile.used), [None, Some(0.6), None, None]);
+    assert_eq!(
+        shown.iter().map(|tile| tile.used).collect::<Vec<_>>(),
+        [None, Some(0.6), None, None]
+    );
     assert_eq!(tiles(None, None)[1].used, None, "not read yet");
 }
 

@@ -9,7 +9,7 @@ use std::path::{Component, Path, PathBuf};
 
 use serde::Deserialize;
 
-use crate::{CatalogError, Problem, source};
+use crate::{CatalogError, EntryProblem, Problem, source};
 
 pub const SKEL_ROOT: &str = "/etc/skel";
 
@@ -69,11 +69,8 @@ impl SkelCatalog {
         let mut entries = Vec::with_capacity(raw.config.len());
 
         for entry in raw.config {
-            let invalid = |problem| CatalogError::Invalid {
-                source_name: source_name.to_owned(),
-                id: entry.id.clone(),
-                problem,
-            };
+            let invalid =
+                |problem| EntryProblem::new(entry.id.clone(), problem).in_file(source_name);
 
             source::claim_id(&entry.id, &mut seen).map_err(invalid)?;
 

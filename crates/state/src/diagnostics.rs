@@ -64,14 +64,25 @@ const DMESG: &[Program] = &[Program {
     environment: &[],
 }];
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// Declared in the order of the full report. Its string is the id the UI
+/// and `--action` use, and its heading in the full report.
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, strum::VariantArray, strum::IntoStaticStr, strum::EnumString,
+)]
+#[strum(const_into_str)]
 pub enum Collector {
+    #[strum(serialize = "inxi")]
     Inxi,
-    Health,
+    #[strum(serialize = "systemd-analyze")]
     SystemdAnalyze,
+    #[strum(serialize = "journalctl")]
     Journal,
+    #[strum(serialize = "pacman")]
     PacmanLog,
+    #[strum(serialize = "dmesg")]
     Dmesg,
+    #[strum(serialize = "garuda-health")]
+    Health,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -99,27 +110,6 @@ pub enum Source {
 }
 
 impl Collector {
-    pub const ALL: [Self; 6] = [
-        Self::Inxi,
-        Self::SystemdAnalyze,
-        Self::Journal,
-        Self::PacmanLog,
-        Self::Dmesg,
-        Self::Health,
-    ];
-
-    /// The id the UI and `--action` use, and the heading in the full report.
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::Inxi => "inxi",
-            Self::Health => "garuda-health",
-            Self::SystemdAnalyze => "systemd-analyze",
-            Self::Journal => "journalctl",
-            Self::PacmanLog => "pacman",
-            Self::Dmesg => "dmesg",
-        }
-    }
-
     /// Where the text comes from, given what the user may read. Root is
     /// asked only where the user's own rights do not reach.
     pub const fn source(self, access: Access) -> Source {

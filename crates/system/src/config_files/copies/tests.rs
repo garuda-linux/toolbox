@@ -24,7 +24,7 @@ fn a_copy_is_private_and_the_only_one() {
             .to_str()
             .unwrap()
     );
-    assert_eq!(mode(folder.path()), 0o700);
+    assert_eq!(mode(folder.path().unwrap()), 0o700);
     assert_eq!(mode(Path::new(first.as_str())), 0o600);
     assert_eq!(folder.read(&first).unwrap().unwrap(), text);
 
@@ -37,7 +37,7 @@ fn a_copy_is_private_and_the_only_one() {
 
     folder.remove(&second).unwrap();
     folder.remove(&second).unwrap();
-    assert_eq!(fs::read_dir(folder.path()).unwrap().count(), 0);
+    assert_eq!(fs::read_dir(folder.path().unwrap()).unwrap().count(), 0);
 }
 
 #[test]
@@ -45,13 +45,13 @@ fn a_wide_open_edit_folder_is_made_private_again() {
     let base = tempfile::tempdir().unwrap();
     let folder = EditFolder::new(base.path());
 
-    fs::create_dir_all(folder.path()).unwrap();
-    fs::set_permissions(folder.path(), fs::Permissions::from_mode(0o777)).unwrap();
+    fs::create_dir_all(folder.path().unwrap()).unwrap();
+    fs::set_permissions(folder.path().unwrap(), fs::Permissions::from_mode(0o777)).unwrap();
     folder
         .create("fstab", &ConfigText::new("a\n").unwrap())
         .unwrap();
 
-    assert_eq!(mode(folder.path()), 0o700);
+    assert_eq!(mode(folder.path().unwrap()), 0o700);
 }
 
 #[test]
@@ -61,7 +61,7 @@ fn a_linked_edit_folder_is_refused() {
     let folder = EditFolder::new(base.path());
 
     fs::create_dir_all(base.path().join("garuda-toolbox")).unwrap();
-    symlink(elsewhere.path(), folder.path()).unwrap();
+    symlink(elsewhere.path(), folder.path().unwrap()).unwrap();
 
     folder
         .create("sudoers", &ConfigText::new("secret\n").unwrap())
@@ -119,18 +119,35 @@ fn the_edit_folder_prefers_the_runtime_folder() {
                 assert_eq!(key, "XDG_RUNTIME_DIR");
                 value.clone()
             },
-            cache,
+            Some(cache),
         )
     };
 
     assert_eq!(
         with(runtime.path().to_str()).path(),
-        runtime.path().join("garuda-toolbox/edit")
+        Some(runtime.path().join("garuda-toolbox/edit").as_path())
     );
 
     for unusable in [None, Some("relative/run"), Some("/no/such/runtime/folder")] {
-        assert_eq!(with(unusable).path(), cache.join("edit"), "{unusable:?}");
+        assert_eq!(
+            with(unusable).path(),
+            Some(cache.join("edit").as_path()),
+            "{unusable:?}"
+        );
     }
 
-    EditCopy::new(format!("{}/fstab", with(None).path().display())).unwrap();
+    EditCopy::new(format!("{}/fstab", with(None).path().unwrap().display())).unwrap();
+}
+
+#[test]
+fn without_a_runtime_folder_and_a_home_no_copy_is_made() {
+    let folder = EditFolder::from_env(|_| None, None);
+    let text = ConfigText::new("ours\n").unwrap();
+
+    assert_eq!(folder.path(), None);
+    assert_eq!(
+        folder.create("fstab", &text).unwrap_err().kind(),
+        std::io::ErrorKind::NotFound
+    );
+    folder.clear().unwrap();
 }

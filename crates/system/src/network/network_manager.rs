@@ -5,33 +5,21 @@
 use toolbox_state::network::Connectivity;
 use zbus::OwnedVariant;
 
-use crate::bus::Method;
+pub(super) const NETWORK_MANAGER: &str = "org.freedesktop.NetworkManager";
+pub(super) const NETWORK_MANAGER_PATH: &str = "/org/freedesktop/NetworkManager";
 
-const NETWORK_MANAGER: &str = "org.freedesktop.NetworkManager";
-const NETWORK_MANAGER_PATH: &str = "/org/freedesktop/NetworkManager";
+/// The property that holds the state of the last check, for a session
+/// that may not ask for a new one.
+pub(super) const CONNECTIVITY_PROPERTY: &str = "Connectivity";
 
-/// `CheckConnectivity() -> u`: checks again now and answers the state.
-pub(super) const CHECK_CONNECTIVITY: Method = Method {
-    destination: NETWORK_MANAGER,
-    path: NETWORK_MANAGER_PATH,
-    interface: NETWORK_MANAGER,
-    name: "CheckConnectivity",
-};
-
-/// The `Connectivity` property: the state of the last check, for a
-/// session that may not ask for a new one.
-pub(super) const CONNECTIVITY_PROPERTY: Method = Method {
-    destination: NETWORK_MANAGER,
-    path: NETWORK_MANAGER_PATH,
-    interface: "org.freedesktop.DBus.Properties",
-    name: "Get",
-};
-
-/// `Get(interface, property)`.
-type PropertyBody = (&'static str, &'static str);
-
-pub(super) const fn connectivity_property_body() -> PropertyBody {
-    (NETWORK_MANAGER, "Connectivity")
+#[zbus::proxy(
+    interface = "org.freedesktop.NetworkManager",
+    default_service = "org.freedesktop.NetworkManager",
+    default_path = "/org/freedesktop/NetworkManager"
+)]
+pub(super) trait NetworkManager {
+    /// Checks again now and answers the state.
+    fn check_connectivity(&self) -> zbus::Result<u32>;
 }
 
 /// The state in the variant a property read answers. Anything but an

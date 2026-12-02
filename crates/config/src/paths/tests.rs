@@ -40,7 +40,10 @@ fn xdg_variables_win_over_home() {
         PathBuf::from("/cfg/garuda-toolbox/settings.toml")
     );
     assert_eq!(paths.state_dir(), PathBuf::from("/state/garuda-toolbox"));
-    assert_eq!(paths.cache_dir(), PathBuf::from("/cache/garuda-toolbox"));
+    assert_eq!(
+        paths.cache_dir(),
+        Some(PathBuf::from("/cache/garuda-toolbox"))
+    );
     assert_eq!(paths.aur_dir(), PathBuf::from("/cache/garuda-toolbox/aur"));
     assert_eq!(paths.autostart_dir(), PathBuf::from("/cfg/autostart"));
 }
@@ -59,7 +62,7 @@ fn home_gives_the_xdg_defaults() {
     );
     assert_eq!(
         paths.cache_dir(),
-        PathBuf::from("/home/ada/.cache/garuda-toolbox")
+        Some(PathBuf::from("/home/ada/.cache/garuda-toolbox"))
     );
 }
 
@@ -79,7 +82,9 @@ fn state_files_live_below_the_state_dir() {
 
     assert_eq!(
         paths.staged_changes_file(),
-        PathBuf::from("/home/ada/.local/state/garuda-toolbox/changes.json")
+        Some(PathBuf::from(
+            "/home/ada/.local/state/garuda-toolbox/changes.json"
+        ))
     );
     assert_eq!(
         paths.crash_file(),
@@ -116,11 +121,6 @@ fn the_process_paths_name_the_app() {
             .settings_file()
             .ends_with("garuda-toolbox/settings.toml")
     );
-    assert!(
-        paths
-            .staged_changes_file()
-            .ends_with("garuda-toolbox/changes.json")
-    );
     assert!(paths.crash_file().ends_with("garuda-toolbox/crash.log"));
 }
 
@@ -150,6 +150,9 @@ fn a_relative_home_counts_as_none() {
 
     assert_eq!(paths.home(), PathBuf::from("/root"));
     assert_eq!(paths.own_state_dir(), None);
+    assert_eq!(paths.own_home(), None);
+    assert_eq!(paths.staged_changes_file(), None);
+    assert_eq!(paths.cache_dir(), None);
 }
 
 #[test]
@@ -157,12 +160,70 @@ fn a_cache_folder_counts_as_own_only_when_named() {
     let cached = Paths::from_env(env(&[("XDG_CACHE_HOME", "/cache")]));
 
     assert_eq!(
-        cached.own_cache_dir(),
+        cached.cache_dir(),
         Some(PathBuf::from("/cache/garuda-toolbox"))
     );
     assert_eq!(
-        Paths::from_env(env(&[("XDG_CACHE_HOME", "cache")])).own_cache_dir(),
+        Paths::from_env(env(&[("XDG_CACHE_HOME", "cache")])).cache_dir(),
         None
     );
-    assert_eq!(Paths::from_env(env(&[])).own_cache_dir(), None);
+    assert_eq!(Paths::from_env(env(&[])).cache_dir(), None);
+}
+
+#[test]
+fn the_own_home_is_only_a_named_absolute_one() {
+    let named = Paths::from_env(env(&[("HOME", "/home/ada")]));
+
+    assert_eq!(named.own_home(), Some(PathBuf::from("/home/ada").as_path()));
+    assert_eq!(Paths::from_env(env(&[])).own_home(), None);
+}
+
+#[test]
+fn data_and_config_homes_follow_the_spec() {
+    let homed = Paths::from_env(env(&[("HOME", "/home/ada")]));
+    let named = Paths::from_env(env(&[
+        ("HOME", "/home/ada"),
+        ("XDG_DATA_HOME", "/data"),
+        ("XDG_CONFIG_HOME", "/cfg"),
+    ]));
+
+    assert_eq!(homed.data_home(), PathBuf::from("/home/ada/.local/share"));
+    assert_eq!(homed.config_home(), PathBuf::from("/home/ada/.config"));
+    assert_eq!(named.data_home(), PathBuf::from("/data"));
+    assert_eq!(named.config_home(), PathBuf::from("/cfg"));
+}
+
+#[test]
+fn search_folders_keep_their_order_and_drop_relative_ones() {
+    let paths = Paths::from_env(env(&[
+        ("XDG_DATA_DIRS", "/opt/share:relative:/usr/share"),
+        ("XDG_CONFIG_DIRS", "/etc/xdg/ada:/etc/xdg"),
+    ]));
+
+    assert_eq!(
+        paths.data_dirs(),
+        [PathBuf::from("/opt/share"), PathBuf::from("/usr/share")]
+    );
+    assert_eq!(
+        paths.config_dirs(),
+        [PathBuf::from("/etc/xdg/ada"), PathBuf::from("/etc/xdg")]
+    );
+}
+
+#[test]
+fn without_search_folders_the_spec_defaults_hold() {
+    let unset = Paths::from_env(env(&[]));
+    let only_relative =
+        Paths::from_env(env(&[("XDG_DATA_DIRS", "share"), ("XDG_CONFIG_DIRS", "")]));
+
+    for paths in [unset, only_relative] {
+        assert_eq!(
+            paths.data_dirs(),
+            [
+                PathBuf::from("/usr/local/share"),
+                PathBuf::from("/usr/share")
+            ]
+        );
+        assert_eq!(paths.config_dirs(), [PathBuf::from("/etc/xdg")]);
+    }
 }

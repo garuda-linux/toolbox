@@ -6,6 +6,7 @@ mod idle;
 use egui::{Key, Theme};
 use egui_kittest::kittest::Queryable as _;
 use egui_kittest::{Harness, SnapshotResults};
+use strum::VariantArray as _;
 use toolbox_gui::page::PageId;
 use toolbox_gui::{App, Setup};
 
@@ -31,8 +32,9 @@ fn page(page: PageId, theme: Theme, size: (f32, f32), setup: Setup) -> Harness<'
 }
 
 fn pages() -> impl Iterator<Item = PageId> {
-    PageId::ALL
-        .into_iter()
+    PageId::VARIANTS
+        .iter()
+        .copied()
         .filter(|page| !SKIPPED.contains(page))
 }
 

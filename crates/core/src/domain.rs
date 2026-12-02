@@ -5,6 +5,13 @@
 //! it compares with, where it runs in a plan, the actions that carry it out and
 //! how the Review page shows it. Nothing else in the core changes for it.
 
+mod sealed {
+    /// Only this crate's types are domains: the planner, the saved file and
+    /// the registry trust what a domain gives.
+    pub trait Sealed {}
+}
+
+use std::borrow::Cow;
 use std::fmt::Debug;
 
 use serde::de::DeserializeOwned;
@@ -14,6 +21,7 @@ use toolbox_plan::PlannedAction;
 /// probes that read the current state.
 pub use toolbox_state::Toggle;
 
+pub(crate) use self::sealed::Sealed;
 use crate::Snapshot;
 use crate::outcome::Outcome;
 use crate::summary_code::SummaryCode;
@@ -42,6 +50,9 @@ impl Stage {
     pub const TEARDOWN: Self = Self(50);
     pub const REPOSITORIES: Self = Self(100);
     pub const PACKAGES: Self = Self(200);
+    /// A build may need what the repository stage installs, and the DKMS
+    /// stage may build a module an AUR package ships.
+    pub const AUR_BUILDS: Self = Self(300);
     /// A build needs the kernel headers the package stage may install.
     pub const DKMS_BUILDS: Self = Self(350);
     pub const ACCOUNTS: Self = Self(400);
@@ -57,6 +68,19 @@ impl Stage {
 
     pub const fn rank(self) -> u16 {
         self.0
+    }
+
+    /// The stage `steps` ranks later, for a domain that runs right after
+    /// another.
+    #[must_use = "the stage is only computed"]
+    pub const fn after(self, steps: u16) -> Self {
+        Self(self.0 + steps)
+    }
+
+    /// The stage `steps` ranks earlier.
+    #[must_use = "the stage is only computed"]
+    pub const fn before(self, steps: u16) -> Self {
+        Self(self.0 - steps)
     }
 }
 
@@ -137,7 +161,7 @@ impl ChangeView {
 
 /// Implementations are plain types without state: everything they need comes
 /// in through the arguments.
-pub trait Domain: 'static {
+pub trait Domain: Sealed + 'static {
     /// What a change targets, for example a package name.
     type Item: Clone + Debug + Ord + Serialize + DeserializeOwned + Send + Sync + 'static;
     type Wish: Clone + Debug + PartialEq + Serialize + DeserializeOwned + Send + Sync + 'static;
@@ -187,7 +211,7 @@ pub trait Domain: 'static {
 
     /// Never taken apart again: what a sentence names comes from
     /// [`Domain::summary`].
-    fn key(item: &Self::Item) -> String;
+    fn key(item: &Self::Item) -> Cow<'_, str>;
 
     fn summary(item: &Self::Item, wish: &Self::Wish) -> Summary;
 }

@@ -2,15 +2,14 @@
 //! installed packages or the AUR, one package shown, and an install or a
 //! removal through the page's own rule.
 
-pub(crate) mod aur;
+pub mod aur;
 mod rows;
 #[cfg(test)]
 mod tests;
 
 use std::collections::BTreeSet;
-use std::io::Write as _;
 
-pub use aur::{AurInfo, AurRow, aur_info_text, aur_listing};
+pub use aur::{aur_info_text, aur_listing};
 pub use rows::{PackageInfo, PackageRow, info_text, listing};
 use tokio::runtime::Runtime;
 use toolbox_aur::{AurError, AurSource, Cache};
@@ -18,7 +17,7 @@ use toolbox_cli::Exit;
 use toolbox_cli::args::{
     PackageArgs, PackageInstall, PackageShow, PackagesCommand, PackagesSearch,
 };
-use toolbox_cli::output::{Paint, json};
+use toolbox_cli::output::Paint;
 use toolbox_config::Paths;
 use toolbox_core::domains::{InstalledPackages, SyncPackages};
 use toolbox_core::features::packages::list::{Catalog, Filter};
@@ -32,7 +31,7 @@ use toolbox_system::{
 
 use super::act::run;
 use super::change::{DATABASES_UNREAD, Refused, fresh};
-use super::out::{failure, print};
+use super::out::{failure, print, print_one};
 use super::{root, spinner, system, unavailable};
 use crate::out::Out;
 
@@ -141,11 +140,7 @@ fn show(args: &PackageShow, source: &dyn PackageIndexSource, out: &mut Out<'_>) 
     };
 
     let info = PackageInfo::of(details);
-    if args.read.json {
-        write!(out, "{}", json(&info)).ok();
-    } else {
-        write!(out, "{}", info_text(out.paint(), &info)).ok();
-    }
+    print_one(args.read, &info, out, info_text);
 
     Exit::Success
 }
@@ -164,6 +159,20 @@ fn installed() -> Result<BTreeSet<PackageName>, ProbeError> {
         Err(ProbeError::Unavailable) => Ok(BTreeSet::new()),
         Err(error) => Err(error),
     }
+}
+
+/// `read` with the installed packages, behind the spinner. `Err` is the
+/// exit after the installed packages could not be read.
+fn read_with_installed<T>(
+    json: bool,
+    out: &mut Out<'_>,
+    read: impl FnOnce(&BTreeSet<PackageName>) -> T,
+) -> Result<T, Exit> {
+    let installed = installed().map_err(|error| unreadable(&error, out))?;
+
+    Ok(spinner::while_reading(json || out.quiet(), || {
+        read(&installed)
+    }))
 }
 
 fn listed<T>(values: &[T]) -> String
@@ -191,30 +200,24 @@ fn facts_text(paint: Paint, title: &str, facts: &[(&str, String)]) -> String {
 }
 
 fn search_aur(args: &PackagesSearch, aur: &dyn AurSource, out: &mut Out<'_>) -> Exit {
-    let installed = match installed() {
-        Ok(installed) => installed,
-        Err(error) => return unreadable(&error, out),
-    };
-
-    let read = spinner::while_reading(args.read.json || out.quiet(), || {
-        aur::found(args.text.as_deref(), aur, &installed)
+    let read = read_with_installed(args.read.json, out, |installed| {
+        aur::found(args.text.as_deref(), aur, installed)
     });
 
     match read {
-        Ok(rows) => print(args.read, &rows, out, aur_listing),
-        Err(error) => aur_unreadable(&error, out),
+        Ok(Ok(rows)) => print(args.read, &rows, out, aur_listing),
+        Ok(Err(error)) => aur_unreadable(&error, out),
+        Err(exit) => exit,
     }
 }
 
 fn show_aur(args: &PackageShow, aur: &dyn AurSource, out: &mut Out<'_>) -> Exit {
-    let installed = match installed() {
-        Ok(installed) => installed,
-        Err(error) => return unreadable(&error, out),
+    let read = match read_with_installed(args.read.json, out, |installed| {
+        aur::aur_info(&args.package, aur, installed)
+    }) {
+        Ok(read) => read,
+        Err(exit) => return exit,
     };
-
-    let read = spinner::while_reading(args.read.json || out.quiet(), || {
-        aur::aur_info(&args.package, aur, &installed)
-    });
 
     let info = match read {
         Ok(Some(info)) => info,
@@ -231,11 +234,7 @@ fn show_aur(args: &PackageShow, aur: &dyn AurSource, out: &mut Out<'_>) -> Exit 
         Err(error) => return aur_unreadable(&error, out),
     };
 
-    if args.read.json {
-        write!(out, "{}", json(&info)).ok();
-    } else {
-        write!(out, "{}", aur_info_text(out.paint(), &info)).ok();
-    }
+    print_one(args.read, &info, out, aur_info_text);
 
     Exit::Success
 }
@@ -310,7 +309,7 @@ pub fn change(args: &PackageArgs, want: Toggle, snapshot: &Snapshot) -> Result<P
 /// # Errors
 ///
 /// As [`change`].
-pub(crate) fn change_onto(
+pub fn change_onto(
     args: &PackageArgs,
     want: Toggle,
     snapshot: &Snapshot,
@@ -365,7 +364,7 @@ fn wish_onto(
 /// The protected list and the Kernels page's rules, for a removal asked
 /// on another page. `along` is the protected dependency a removal would
 /// take along.
-pub(crate) fn kept_package(package: &str, refusal: Refusal, along: &str) -> Refused {
+pub fn kept_package(package: &str, refusal: Refusal, along: &str) -> Refused {
     Refused::Rule(match refusal {
         Refusal::Protected(why) => format!("{package} stays installed: {}", protection(why)),
         Refusal::Conflicts => {

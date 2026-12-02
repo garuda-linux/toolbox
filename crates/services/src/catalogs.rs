@@ -8,6 +8,7 @@ use std::collections::BTreeSet;
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
+use strum::VariantArray as _;
 use toolbox_catalog::{
     APPS, COMPONENTS, Check, ColourSchemeCatalog, GAMING, LoadProblem, SETTINGS, SETUP,
     SkelCatalog, ToggleCatalog, ToggleEntry,
@@ -25,7 +26,7 @@ const DIR_VARIABLE: &str = "GARUDA_TOOLBOX_CATALOG_DIR";
 /// so no variable of the caller swaps what the pages offer.
 pub const DEVELOPMENT: bool = cfg!(debug_assertions) || cfg!(feature = "selftest");
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, strum::VariantArray)]
 pub enum CatalogId {
     Components,
     Gaming,
@@ -129,8 +130,6 @@ impl Catalogs {
 }
 
 impl CatalogId {
-    pub const ALL: [Self; 4] = [Self::Components, Self::Gaming, Self::Settings, Self::Setup];
-
     /// The page that shows the catalog.
     pub const fn page(self) -> PageId {
         match self {
@@ -143,7 +142,10 @@ impl CatalogId {
 
     /// The catalog `page` shows, `None` for a page that shows none.
     pub fn of_page(page: PageId) -> Option<Self> {
-        Self::ALL.into_iter().find(|catalog| catalog.page() == page)
+        Self::VARIANTS
+            .iter()
+            .copied()
+            .find(|catalog| catalog.page() == page)
     }
 
     pub const fn file(self) -> &'static str {

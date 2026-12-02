@@ -5,11 +5,12 @@ use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 
 use tokio::runtime::Runtime;
+use toolbox_core::features::maintenance::Program;
 use toolbox_plan::sdboot::SdBootMenu;
 use toolbox_plan::{MergeCopy, UnitScope};
 use toolbox_services::programs::Programs;
-use toolbox_services::units::{Systemd, UnitList, UnitLister as _};
 use toolbox_state::kernels::DkmsEntry;
+use toolbox_system::systemd::{Systemd, UnitList, UnitLister as _};
 use toolbox_system::{Dkms, MergePair, ProbeError, SystemConfigFiles, read_pair};
 
 use crate::out::Settings;
@@ -24,7 +25,7 @@ pub trait SystemReads {
     fn dkms(&self) -> Result<Vec<DkmsEntry>, ProbeError>;
 
     /// Whether garuda-update is installed, which the upgrade prefers.
-    fn garuda_update(&self) -> bool;
+    fn garuda_update(&self) -> Program;
 
     /// Both files of a copy pacman left, which a merge marks.
     fn merge_pair(&self, copy: &MergeCopy) -> MergePair;
@@ -50,7 +51,7 @@ impl SystemReads for LiveReads<'_> {
         Dkms::system().status()
     }
 
-    fn garuda_update(&self) -> bool {
+    fn garuda_update(&self) -> Program {
         Programs::check().garuda_update
     }
 

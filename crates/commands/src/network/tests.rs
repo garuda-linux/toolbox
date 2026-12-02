@@ -175,7 +175,7 @@ fn drivers_are_on_unless_blacklisted() {
     };
 
     let rows = [line("r8169", true, false), line("e1000", false, true)];
-    let listing = driver_listing(&rows);
+    let listing = driver_listing(&rows.iter().collect::<Vec<_>>());
     let marks: Vec<Mark> = listing.rows.iter().map(|shown| shown.mark).collect();
 
     assert_eq!(marks, [Mark::On, Mark::Off]);

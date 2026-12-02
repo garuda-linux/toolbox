@@ -4,7 +4,6 @@
 #[cfg(test)]
 mod tests;
 
-use std::io::Write as _;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
@@ -204,7 +203,7 @@ fn list(read: &ReadList, out: &mut Out<'_>) -> Exit {
     filter::print_all(read, &rows, out, listing)
 }
 
-fn listing(rows: &[MergeRow]) -> Listing<'_> {
+fn listing<'a>(rows: &[&'a MergeRow]) -> Listing<'a> {
     Listing {
         title: "Configuration files to merge",
         summary: Some(rows.len().to_string()),
@@ -254,7 +253,7 @@ fn show(pair: &MergePair, out: &mut Out<'_>) -> Exit {
         None => format!("{file} is gone, {copy} holds:\n{copied}"),
     };
 
-    write!(out, "{}", OutsideText::keep_lines(&text)).ok();
+    write!(out, "{}", OutsideText::keep_lines(&text));
     Exit::Success
 }
 

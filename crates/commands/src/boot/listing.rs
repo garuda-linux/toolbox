@@ -6,7 +6,7 @@ use toolbox_core::features::boot::view::EntryRow;
 use super::ModuleRow;
 use crate::out::Listing;
 
-pub fn module_listing(rows: &[ModuleRow]) -> Listing<'_> {
+pub fn module_listing<'a>(rows: &[&'a ModuleRow]) -> Listing<'a> {
     let mark = |state: &str| match state {
         "built" | "installed" => Mark::On,
         "broken" => Mark::Problem,
@@ -46,7 +46,7 @@ pub fn entry_listing(rows: &[EntryRow]) -> Listing<'_> {
         head: &["ENTRY", "TITLE"],
         rows: rows
             .iter()
-            .map(|row| Row::plain(vec![row.entry.clone(), row.title.as_str().to_owned()]))
+            .map(|row| Row::cells(Mark::Blank, &[&row.entry, row.title.as_str()]))
             .collect(),
         hint: (!rows.is_empty()).then(|| "garuda-toolbox boot set default <entry>".to_owned()),
     }

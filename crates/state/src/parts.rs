@@ -68,3 +68,51 @@ impl crate::Part for MaskedUserUnits {}
 impl crate::Part for SyncPackages {}
 
 impl crate::Part for UserConfigStates {}
+
+impl crate::SetPart for MaskedUnits {
+    type Of = UnitName;
+
+    fn set(&self) -> &BTreeSet<UnitName> {
+        &self.0
+    }
+}
+
+impl crate::SetPart for MaskedUserUnits {
+    type Of = UnitName;
+
+    fn set(&self) -> &BTreeSet<UnitName> {
+        &self.0
+    }
+}
+
+impl crate::SetPart for OwnBlacklist {
+    type Of = KernelModule;
+
+    fn set(&self) -> &BTreeSet<KernelModule> {
+        &self.0
+    }
+}
+
+impl crate::SetPart for EnabledUnits {
+    type Of = UnitName;
+
+    fn set(&self) -> &BTreeSet<UnitName> {
+        &self.0
+    }
+}
+
+impl crate::SetPart for EnabledUserUnits {
+    type Of = UnitName;
+
+    fn set(&self) -> &BTreeSet<UnitName> {
+        &self.0
+    }
+}
+
+impl crate::SetPart for InstalledPackages {
+    type Of = PackageName;
+
+    fn set(&self) -> &BTreeSet<PackageName> {
+        &self.0
+    }
+}

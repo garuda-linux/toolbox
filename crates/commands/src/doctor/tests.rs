@@ -3,8 +3,8 @@ use std::path::PathBuf;
 use toolbox_cli::output::{Paint, Style};
 use toolbox_system::CallError;
 
-use super::facts::{CatalogFacts, LogFacts, PROGRAMS, Pacman, ProgramFacts, Tool, agent};
-use super::{Check, Facts, State, checks, needs_fixing, text};
+use super::facts::{CatalogFacts, Facts, LogFacts, PROGRAMS, Pacman, ProgramFacts, Tool, agent};
+use super::{Check, State, checks, needs_fixing, text};
 
 fn tool(path: &str) -> Tool {
     Tool {

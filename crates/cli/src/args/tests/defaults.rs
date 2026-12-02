@@ -1,3 +1,5 @@
+use std::num::NonZeroUsize;
+
 use clap::error::ErrorKind;
 
 use super::super::{
@@ -89,5 +91,5 @@ fn the_output_flags_still_go_anywhere_in_a_group() {
         cli.command,
         Some(Command::Tweaks(Group(TweaksCommand::List(_))))
     ));
-    assert_eq!(cli.width, Some(50));
+    assert_eq!(cli.width.map(NonZeroUsize::get), Some(50));
 }

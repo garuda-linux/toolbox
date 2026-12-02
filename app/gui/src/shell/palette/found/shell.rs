@@ -5,6 +5,7 @@ use egui::Context;
 use toolbox_core::features::search::Needle;
 use toolbox_core::features::search::ranked::top;
 use toolbox_gui_kit::icons;
+use toolbox_plan::VariantArray as _;
 
 use super::{Look, Part, Pick, Row, Section};
 use crate::command::{MaintenanceCommand, UiCommand};
@@ -39,8 +40,9 @@ fn command_look(command: UiCommand) -> (Section, Look) {
 }
 
 pub fn all(ctx: &Context, context: &PageContext<'_>) -> Vec<Row> {
-    let pages = PageId::ALL
-        .into_iter()
+    let pages = PageId::VARIANTS
+        .iter()
+        .copied()
         .filter(|page| listed(ctx, *page))
         .map(UiCommand::Navigate);
 

@@ -9,31 +9,40 @@ use std::fmt::Debug;
 
 use futures_lite::future::Boxed;
 use toolbox_plan::UnitScope;
+use zbus::OwnedFd;
 
-use crate::bus::{CallError, INTERACTIVE_TIMEOUT, Method, call, call_with_timeout, connect};
+use crate::bus::{CALL_TIMEOUT, CallError, INTERACTIVE_TIMEOUT, bounded, connect};
 
-pub const REBOOT: Method = Method {
-    destination: "org.freedesktop.login1",
-    path: "/org/freedesktop/login1",
-    interface: "org.freedesktop.login1.Manager",
-    name: "Reboot",
-};
+/// Interactive, so polkit may show a password prompt when other users are
+/// logged in or the policy wants one.
+const INTERACTIVE_REBOOT: bool = true;
 
-pub const INHIBIT: Method = Method {
-    destination: "org.freedesktop.login1",
-    path: "/org/freedesktop/login1",
-    interface: "org.freedesktop.login1.Manager",
-    name: "Inhibit",
-};
+/// The arguments of `Inhibit(what, who, why, mode)`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct Inhibit<'why> {
+    what: &'static str,
+    who: &'static str,
+    why: &'why str,
+    mode: &'static str,
+}
 
-/// `Reboot(interactive)`.
-pub type RebootBody = (bool,);
+/// Holds shutdown back until it is dropped, which closes logind's
+/// descriptor.
+#[derive(Debug)]
+pub struct ShutdownLock {
+    _descriptor: OwnedFd,
+}
 
-/// Holds shutdown back until it closes.
-pub type ShutdownLock = zbus::OwnedFd;
+#[zbus::proxy(
+    interface = "org.freedesktop.login1.Manager",
+    default_service = "org.freedesktop.login1",
+    default_path = "/org/freedesktop/login1"
+)]
+trait Login {
+    fn reboot(&self, interactive: bool) -> zbus::Result<()>;
 
-/// `Inhibit(what, who, why, mode)`.
-pub type InhibitBody = (&'static str, &'static str, String, &'static str);
+    fn inhibit(&self, what: &str, who: &str, why: &str, mode: &str) -> zbus::Result<OwnedFd>;
+}
 
 /// Restarts the computer. Tests answer from a fake.
 pub trait Restart: Debug + Send + Sync {
@@ -55,18 +64,8 @@ impl Restart for SystemRestart {
     }
 }
 
-/// Interactive, so polkit may show a password prompt when other users are
-/// logged in or the policy wants one.
-pub const fn reboot_body() -> RebootBody {
-    (true,)
-}
-
-pub fn inhibit_body(why: &str) -> InhibitBody {
-    ("shutdown:sleep", "Garuda Toolbox", why.to_owned(), "block")
-}
-
-/// Keeps shutdown and sleep back while the returned descriptor is open,
-/// so a restart from the desktop's menu waits for pacman. logind lets an
+/// Keeps shutdown and sleep back while the returned lock lives, so a
+/// restart from the desktop's menu waits for pacman. logind lets an
 /// active session's user take it without a password.
 ///
 /// # Errors
@@ -74,11 +73,43 @@ pub fn inhibit_body(why: &str) -> InhibitBody {
 /// The failure to reach logind or its refusal.
 pub async fn inhibit_shutdown(why: &str) -> Result<ShutdownLock, CallError> {
     let connection = connect(UnitScope::System).await?;
-    call(&connection, &INHIBIT, &inhibit_body(why)).await
+    let Inhibit {
+        what,
+        who,
+        why,
+        mode,
+    } = inhibit(why);
+
+    let descriptor = bounded(CALL_TIMEOUT, async {
+        LoginProxy::new(&connection)
+            .await?
+            .inhibit(what, who, why, mode)
+            .await
+    })
+    .await?;
+
+    Ok(ShutdownLock {
+        _descriptor: descriptor,
+    })
+}
+
+const fn inhibit(why: &str) -> Inhibit<'_> {
+    Inhibit {
+        what: "shutdown:sleep",
+        who: "Garuda Toolbox",
+        why,
+        mode: "block",
+    }
 }
 
 async fn reboot() -> Result<(), CallError> {
     let connection = connect(UnitScope::System).await?;
 
-    call_with_timeout(&connection, &REBOOT, &reboot_body(), INTERACTIVE_TIMEOUT).await
+    bounded(INTERACTIVE_TIMEOUT, async {
+        LoginProxy::new(&connection)
+            .await?
+            .reboot(INTERACTIVE_REBOOT)
+            .await
+    })
+    .await
 }

@@ -1,3 +1,4 @@
+use toolbox_core::features::services::{ActiveState, FileState};
 use toolbox_plan::{GroupName, HomeDirectory, LocaleName, ShellPath, UnitName, UserName};
 
 use crate::lists::{GroupRow, LocaleRow, ServiceRow, UserRow};
@@ -7,10 +8,10 @@ use crate::lists::{GroupRow, LocaleRow, ServiceRow, UserRow};
 fn service_group_and_locale_rows_as_json_keep_their_ids_as_strings() {
     let service = ServiceRow {
         name: UnitName::new("sshd.service").unwrap(),
-        active: "active",
+        active: ActiveState::Active,
         state: "running".to_owned(),
         at_boot: true,
-        file_state: "enabled",
+        file_state: FileState::Enabled,
         description: toolbox_text::plain("OpenSSH"),
     };
 

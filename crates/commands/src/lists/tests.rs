@@ -74,7 +74,7 @@ fn services_say_their_state_and_whether_they_start_at_boot() {
     ]);
 
     assert_eq!(rows[0].name.as_str(), "bluetooth.service");
-    assert_eq!(rows[0].active, "failed");
+    assert_eq!(rows[0].active, ActiveState::Failed);
     assert!(!rows[0].at_boot);
     assert!(rows[1].at_boot);
 }

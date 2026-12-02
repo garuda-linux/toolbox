@@ -1,15 +1,15 @@
 //! `garuda-toolbox status`: the facts read from the system once, or with
 //! `--watch` again and again.
 
-use std::io::Write as _;
-use std::thread;
+#[cfg(test)]
+mod tests;
+
 use std::time::{Duration, Instant};
 
 use jiff::Timestamp;
 use tokio::runtime::Handle;
 use toolbox_cli::Exit;
 use toolbox_cli::args::StatusArgs;
-use toolbox_cli::output::json;
 use toolbox_system::{
     FactSources, HostSource as _, StatusSources, SystemHost, probe_facts, probe_status,
 };
@@ -17,10 +17,8 @@ use toolbox_system::{
 use super::watch::{Shape, Watch, watch};
 use super::{StatusView, brief, exit, text, view};
 use crate::interrupt::{self, Stopper};
-use crate::out::Out;
+use crate::out::{Out, print_one};
 use crate::spinner;
-
-const LOOK_AGAIN: Duration = Duration::from_millis(100);
 
 pub fn status(args: StatusArgs, runtime: &Handle, out: &mut Out<'_>) -> Exit {
     if args.watch {
@@ -28,15 +26,15 @@ pub fn status(args: StatusArgs, runtime: &Handle, out: &mut Out<'_>) -> Exit {
     }
 
     let view = read(args.read.json || out.quiet());
-    let text = if args.read.json {
-        json(&view)
-    } else if args.brief {
-        format!("{}\n", brief(&view))
-    } else {
-        text(&view, out.paint(), out.verbose())
-    };
+    let verbose = out.verbose();
+    print_one(args.read, &view, out, |paint, view| {
+        if args.brief {
+            format!("{}\n", brief(view))
+        } else {
+            text(view, paint, verbose)
+        }
+    });
 
-    write!(out, "{text}").ok();
     exit(&view)
 }
 
@@ -77,20 +75,25 @@ fn read(quiet: bool) -> StatusView {
     view(&found, &restart, now).with_facts(&facts, now)
 }
 
-/// Waits `interval`. A Ctrl+C during the read before counts too.
+/// Waits `interval`, or until a signal. A Ctrl+C during the read before
+/// counts too.
 fn waited(stopper: &mut Stopper, interval: Duration) -> bool {
-    let until = Instant::now() + interval;
+    // Past the clock's end only a signal ends the wait.
+    let until = Instant::now().checked_add(interval);
 
-    loop {
-        if !stopper.take().is_empty() {
-            return true;
+    while stopper.take().is_empty() {
+        // A wake of an earlier run ends this one early, so the loop looks
+        // at the count again.
+        let woken = stopper.woken();
+        let woke = until.map_or_else(
+            || woken.recv().is_ok(),
+            |until| woken.recv_deadline(until).is_ok(),
+        );
+
+        if !woke {
+            return !stopper.take().is_empty();
         }
-
-        let left = until.saturating_duration_since(Instant::now());
-        if left.is_zero() {
-            return false;
-        }
-
-        thread::sleep(left.min(LOOK_AGAIN));
     }
+
+    true
 }

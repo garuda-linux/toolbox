@@ -146,7 +146,7 @@ pub fn listing(rows: &[PackageRow]) -> Listing<'_> {
                     &row.description,
                 ];
 
-                Row::new(mark, cells.map(str::to_owned).to_vec())
+                Row::cells(mark, &cells)
             })
             .collect(),
         hint: (!rows.is_empty()).then(|| "garuda-toolbox packages show <package>".to_owned()),

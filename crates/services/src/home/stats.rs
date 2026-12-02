@@ -4,6 +4,7 @@
 #[cfg(test)]
 mod tests;
 
+use strum::VariantArray as _;
 use toolbox_core::features::status::disk_low;
 use toolbox_system::{Facts, HealthLevel};
 
@@ -12,7 +13,8 @@ use super::{Check, Overview};
 const UNKNOWN: (Figure, Standing) = (Figure::Unknown, Standing::Unknown);
 
 /// One tile, in the order Home shows them.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, strum::VariantArray, strum::IntoStaticStr)]
+#[strum(serialize_all = "kebab-case")]
 pub enum Stat {
     Updates,
     Disk,
@@ -52,45 +54,34 @@ pub struct Tile {
     pub used: Option<f32>,
 }
 
-impl Stat {
-    pub const ALL: [Self; 4] = [Self::Updates, Self::Disk, Self::Health, Self::LastUpdate];
-
-    /// Stable code, part of the text ids.
-    pub const fn key(self) -> &'static str {
-        match self {
-            Self::Updates => "updates",
-            Self::Disk => "disk",
-            Self::Health => "health",
-            Self::LastUpdate => "last-update",
-        }
-    }
-}
-
 /// The four tiles. `overview` is `None` until the status was read,
 /// `facts` until the facts were.
-pub fn tiles(overview: Option<&Overview<'_>>, facts: Option<&Facts>) -> [Tile; 4] {
-    Stat::ALL.map(|stat| {
-        let (figure, standing) = match stat {
-            Stat::Updates => updates(overview),
-            Stat::Disk => disk(facts),
-            Stat::Health => health(overview),
-            Stat::LastUpdate => last_update(overview),
-        };
+pub fn tiles(overview: Option<&Overview<'_>>, facts: Option<&Facts>) -> Vec<Tile> {
+    Stat::VARIANTS
+        .iter()
+        .map(|&stat| {
+            let (figure, standing) = match stat {
+                Stat::Updates => updates(overview),
+                Stat::Disk => disk(facts),
+                Stat::Health => health(overview),
+                Stat::LastUpdate => last_update(overview),
+            };
 
-        let used = match stat {
-            Stat::Disk => facts
-                .and_then(|facts| facts.disk.as_ref().ok())
-                .and_then(|disk| used_share(disk.free, disk.total)),
-            Stat::Updates | Stat::Health | Stat::LastUpdate => None,
-        };
+            let used = match stat {
+                Stat::Disk => facts
+                    .and_then(|facts| facts.disk.as_ref().ok())
+                    .and_then(|disk| used_share(disk.free, disk.total)),
+                Stat::Updates | Stat::Health | Stat::LastUpdate => None,
+            };
 
-        Tile {
-            stat,
-            figure,
-            standing,
-            used,
-        }
-    })
+            Tile {
+                stat,
+                figure,
+                standing,
+                used,
+            }
+        })
+        .collect()
 }
 
 /// `None` for a disk of no size. A file system that reports more free

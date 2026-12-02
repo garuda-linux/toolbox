@@ -3,7 +3,7 @@ mod tests;
 
 pub mod terminal;
 
-use std::io::Write as _;
+use std::num::NonZeroUsize;
 
 use serde::Serialize;
 use toolbox_cli::Exit;
@@ -115,12 +115,12 @@ fn show(args: &GuideShow, out: &mut Out<'_>) -> Exit {
             text: terminal::page(page, Paint::new(Style::Plain), PIPE_WIDTH),
         };
 
-        write!(out, "{}", json(&shown)).ok();
+        write!(out, "{}", json(&shown));
         return Exit::Success;
     }
 
-    let width = out.columns().unwrap_or(PIPE_WIDTH);
-    write!(out, "{}", terminal::page(page, paint, width)).ok();
+    let width = out.columns().map_or(PIPE_WIDTH, NonZeroUsize::get);
+    write!(out, "{}", terminal::page(page, paint, width));
     Exit::Success
 }
 

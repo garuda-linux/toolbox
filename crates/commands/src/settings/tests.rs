@@ -123,7 +123,7 @@ fn the_settings_list_has_a_summary_and_a_hint() {
     use super::setting_listing;
 
     let listed = rows(&Settings::default(), false);
-    let listing = setting_listing(&listed);
+    let listing = setting_listing(&listed.iter().collect::<Vec<_>>());
     assert_eq!(listing.summary.as_deref(), Some("10"));
     assert!(listing.hint.unwrap().contains("settings set"));
 }
@@ -133,7 +133,7 @@ fn each_setting_says_what_it_takes() {
     use super::setting_listing;
 
     let listed = rows(&Settings::default(), false);
-    let listing = setting_listing(&listed);
+    let listing = setting_listing(&listed.iter().collect::<Vec<_>>());
     let update_check = listing
         .rows
         .iter()
@@ -160,10 +160,10 @@ fn every_log_level_reads_as_the_word_that_sets_it() {
         LogLevel::Debug,
         LogLevel::Trace,
     ] {
-        assert_eq!(super::log_level(super::log_level_name(level)), Ok(level));
+        assert_eq!(super::log_level(level.into()), Ok(level));
     }
 
-    assert_eq!(super::log_level_name(LogLevel::Warn), "warn");
+    assert_eq!(<&str>::from(LogLevel::Warn), "warn");
 }
 
 fn schemes() -> ColourSchemeCatalog {

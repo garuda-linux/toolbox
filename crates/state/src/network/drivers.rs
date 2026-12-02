@@ -21,7 +21,8 @@ const ELSEWHERE: [(&str, Category); 4] = [
     ("r8168", Category::Ethernet),
 ];
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, strum::IntoStaticStr)]
+#[strum(serialize_all = "lowercase", const_into_str)]
 pub enum Category {
     Ethernet,
     Wireless,
@@ -51,14 +52,6 @@ pub struct ModuleFacts {
 }
 
 impl Category {
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::Ethernet => "ethernet",
-            Self::Wireless => "wireless",
-            Self::Other => "other",
-        }
-    }
-
     fn of_path(path: &str) -> Self {
         if path.contains("/net/wireless/") {
             Self::Wireless

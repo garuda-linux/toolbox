@@ -29,7 +29,6 @@ use toolbox_plan::{
 use toolbox_services::catalogs::Catalogs;
 use toolbox_services::dkms::Dkms;
 use toolbox_state::parts::{MaskedUnits, MaskedUserUnits};
-use toolbox_system::systemd::{ListUnitsRow, UnitFileRow, unit_infos};
 use toolbox_system::{
     BootMenuSource, CallError, Chosen, FileChooser, Host, LockProblem, LockSource, MenuRead,
     parse_accounts, parse_available_shells, parse_login_shells,
@@ -47,8 +46,6 @@ const SUPPORTED: &str = toolbox_plan::testing::locales::SUPPORTED;
 const LIMA_DEFAULT_GRUB: &str = toolbox_plan::testing::grub::LIMA_DEFAULT_GRUB;
 const LIMA_GRUB_CFG: &str = toolbox_plan::testing::grub::LIMA_GRUB_CFG;
 const INSTALLED_DKMS: &str = toolbox_state::testing::kernels::dkms::INSTALLED_STDOUT;
-const LIST_UNITS_JSON: &str = toolbox_system::testing::systemd::LIST_UNITS_JSON;
-const LIST_UNIT_FILES_JSON: &str = toolbox_system::testing::systemd::LIST_UNIT_FILES_JSON;
 
 /// The Lima VM's units, read through the probe's own parse of its replies.
 struct CapturedUnits;
@@ -56,7 +53,10 @@ struct CapturedUnits;
 impl UnitLister for CapturedUnits {
     fn list(&self, scope: UnitScope) -> Boxed<UnitList> {
         let listed = match scope {
-            UnitScope::System => Ok(Arc::new(unit_infos(unit_rows(), file_rows()))),
+            UnitScope::System => Ok(Arc::new(
+                toolbox_system::testing::systemd::captured_unit_infos()
+                    .expect("the captured units"),
+            )),
             UnitScope::User => Err(CallError::Unavailable),
         };
 
@@ -89,20 +89,6 @@ impl FileChooser for NoChooser {
     fn choose(&self, _title: &str, _filter: &str, _globs: &[&str]) -> Chosen {
         Chosen::Cancelled
     }
-}
-
-/// A `busctl` reply is a `{"type", "data"}` envelope around one array.
-fn reply(json: &str) -> serde_json::Value {
-    let mut envelope: serde_json::Value = serde_json::from_str(json).expect("a capture");
-    envelope["data"][0].take()
-}
-
-fn unit_rows() -> Vec<ListUnitsRow> {
-    serde_json::from_value(reply(LIST_UNITS_JSON)).expect("the captured units")
-}
-
-fn file_rows() -> Vec<UnitFileRow> {
-    serde_json::from_value(reply(LIST_UNIT_FILES_JSON)).expect("the captured unit files")
 }
 
 /// Returns once every read has landed, as the readers answer on threads

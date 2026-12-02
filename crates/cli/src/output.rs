@@ -145,14 +145,20 @@ impl Paint {
     /// A titled list: an optional header row, then the rows in columns as
     /// wide as their widest cell. On a terminal each row starts with its
     /// mark and the columns after the name are dimmed.
-    pub fn list(self, title: &str, summary: Option<&str>, head: &[&str], rows: &[Row]) -> String {
+    pub fn list(
+        self,
+        title: &str,
+        summary: Option<&str>,
+        head: &[&str],
+        rows: &[Row<'_>],
+    ) -> String {
         let mut text = format!("{}\n\n", self.title(title, summary));
         if rows.is_empty() {
             writeln!(text, "{}", self.item(&self.painted(DIM, "none"))).ok();
             return text;
         }
 
-        let head: Vec<String> = head.iter().map(|cell| (*cell).to_owned()).collect();
+        let head: Vec<Cow<'_, str>> = head.iter().copied().map(Cow::Borrowed).collect();
         let mut widths = widths(rows.iter().map(|row| &row.cells).chain([&head]));
         let marked = self.style == Style::Color && rows.iter().any(|row| row.mark != Mark::Blank);
         let room = if marked { "  " } else { "" };
@@ -190,14 +196,14 @@ impl Paint {
     pub fn facts(self, title: &str, facts: &[(&str, &str)]) -> String {
         let width = facts
             .iter()
-            .map(|(name, _)| name.chars().count())
+            .map(|(name, _)| name.width())
             .max()
             .unwrap_or(0);
 
         let mut text = format!("{}\n\n", self.title(title, None));
         for (name, value) in facts {
             let value = toolbox_text::plain(value);
-            let room = width - name.chars().count() + GAP;
+            let room = width - name.width() + GAP;
             let line = format!("{}{:room$}{value}", self.painted(DIM, name), "");
             writeln!(text, "{}", self.item(line.trim_end())).ok();
         }
@@ -257,7 +263,7 @@ pub const fn style(mode: ColorMode, env: ColorEnv, terminal: bool) -> Style {
     if coloured { Style::Color } else { Style::Plain }
 }
 
-fn widths<'a>(rows: impl Iterator<Item = &'a Vec<String>>) -> Vec<usize> {
+fn widths<'a>(rows: impl Iterator<Item = &'a Vec<Cow<'a, str>>>) -> Vec<usize> {
     rows.fold(Vec::new(), |mut widths, row| {
         for (column, cell) in row.iter().enumerate() {
             let width = cell.width();
@@ -273,7 +279,7 @@ fn widths<'a>(rows: impl Iterator<Item = &'a Vec<String>>) -> Vec<usize> {
 
 /// `cells` padded to `widths` and cut to them, each painted by `look`,
 /// without the empty cells at the end.
-fn line(cells: &[String], widths: &[usize], look: impl Fn(&str, usize) -> String) -> String {
+fn line(cells: &[Cow<'_, str>], widths: &[usize], look: impl Fn(&str, usize) -> String) -> String {
     let used = cells
         .iter()
         .rposition(|cell| !cell.is_empty())

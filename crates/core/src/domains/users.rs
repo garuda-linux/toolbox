@@ -6,6 +6,8 @@
 #[cfg(test)]
 mod tests;
 
+use std::borrow::Cow;
+
 use toolbox_plan::{FullName, GroupName, HomeChange, HomeFolder, RootAction, UserName};
 
 use super::accounts::{self, Accounts};
@@ -34,6 +36,8 @@ pub struct RemovedUsers;
 /// userdel removes a user's own group itself.
 pub struct RemovedGroups;
 
+impl crate::domain::Sealed for NewGroups {}
+
 impl Domain for NewGroups {
     type Item = GroupName;
     type State = Accounts;
@@ -53,12 +57,16 @@ impl Domain for NewGroups {
         })
     }
 
-    named_key!();
+    fn key(item: &Self::Item) -> Cow<'_, str> {
+        super::named_key(item)
+    }
 
     fn summary(item: &GroupName, _wish: &Queued) -> Summary {
         Summary::of(SummaryCode::GroupAdd, item.as_str())
     }
 }
+
+impl crate::domain::Sealed for AccountLocks {}
 
 impl Domain for AccountLocks {
     type Item = UserName;
@@ -88,7 +96,9 @@ impl Domain for AccountLocks {
         })
     }
 
-    named_key!();
+    fn key(item: &Self::Item) -> Cow<'_, str> {
+        super::named_key(item)
+    }
 
     fn summary(item: &UserName, wish: &Toggle) -> Summary {
         Summary::toggle(
@@ -99,6 +109,8 @@ impl Domain for AccountLocks {
         )
     }
 }
+
+impl crate::domain::Sealed for FullNames {}
 
 impl Domain for FullNames {
     type Item = UserName;
@@ -124,7 +136,9 @@ impl Domain for FullNames {
         })
     }
 
-    named_key!();
+    fn key(item: &Self::Item) -> Cow<'_, str> {
+        super::named_key(item)
+    }
 
     fn summary(item: &UserName, wish: &FullName) -> Summary {
         if wish.is_empty() {
@@ -134,6 +148,8 @@ impl Domain for FullNames {
         }
     }
 }
+
+impl crate::domain::Sealed for HomeFolders {}
 
 impl Domain for HomeFolders {
     type Item = UserName;
@@ -161,12 +177,16 @@ impl Domain for HomeFolders {
         })
     }
 
-    named_key!();
+    fn key(item: &Self::Item) -> Cow<'_, str> {
+        super::named_key(item)
+    }
 
     fn summary(item: &UserName, wish: &HomeChange) -> Summary {
         Summary::pair(SummaryCode::HomeFolder, item.as_str(), wish.home.as_str())
     }
 }
+
+impl crate::domain::Sealed for RemovedUsers {}
 
 impl Domain for RemovedUsers {
     type Item = UserName;
@@ -191,7 +211,9 @@ impl Domain for RemovedUsers {
         })
     }
 
-    named_key!();
+    fn key(item: &Self::Item) -> Cow<'_, str> {
+        super::named_key(item)
+    }
 
     fn summary(item: &UserName, wish: &HomeFolder) -> Summary {
         let code = match wish {
@@ -202,6 +224,8 @@ impl Domain for RemovedUsers {
         Summary::of(code, item.as_str())
     }
 }
+
+impl crate::domain::Sealed for RemovedGroups {}
 
 impl Domain for RemovedGroups {
     type Item = GroupName;
@@ -222,7 +246,9 @@ impl Domain for RemovedGroups {
         })
     }
 
-    named_key!();
+    fn key(item: &Self::Item) -> Cow<'_, str> {
+        super::named_key(item)
+    }
 
     fn summary(item: &GroupName, _wish: &Queued) -> Summary {
         Summary::of(SummaryCode::GroupRemove, item.as_str())

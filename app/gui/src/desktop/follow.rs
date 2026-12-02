@@ -141,7 +141,7 @@ async fn follow(
         }
 
         tokio::select! {
-            Some(()) = portal_changes.recv() => {}
+            Ok(()) = portal_changes.changed() => {}
             Some(()) = file_changes.recv() => {}
             else => return,
         }

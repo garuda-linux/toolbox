@@ -91,12 +91,3 @@ pub fn mark_sudo_route(snapshot: &mut Snapshot) {
         detail: "the helper runs through sudo".to_owned(),
     });
 }
-
-/// A number that differs from every earlier run's, for a build run's name.
-pub fn run_counter() -> u64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_or(0, |since| {
-            u64::try_from(since.as_nanos()).unwrap_or(u64::MAX)
-        })
-}

@@ -3,6 +3,7 @@ use toolbox_cli::args::{GuideShow, Read, ReadList, Search};
 use toolbox_cli::output::{Paint, Style};
 use toolbox_guide::Guide;
 use toolbox_plan::PageName;
+use unicode_width::UnicodeWidthStr as _;
 
 use super::{list, show, terminal};
 use crate::out::{Out, Settings};
@@ -116,4 +117,21 @@ fn show_of_an_unknown_page_says_so() {
 
     assert_eq!(exit, Exit::Unavailable);
     assert_eq!(text, "");
+}
+
+/// A wide character takes two columns, so a line of them wraps by its
+/// width on the terminal and not by its count of characters.
+#[test]
+fn wide_text_wraps_at_the_width_of_the_terminal() {
+    let guide = Guide::new(
+        SUMMARY,
+        &[(
+            "kernels.md",
+            "# Kernels\n\n日本語の文書 日本語の文書 日本語の文書\n",
+        )],
+    );
+
+    let text = terminal::page(guide.page("kernels.md").expect("listed"), plain(), 30);
+
+    assert!(text.lines().all(|line| line.width() <= 30), "{text}");
 }

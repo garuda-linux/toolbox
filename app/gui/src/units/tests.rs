@@ -124,7 +124,9 @@ fn a_failed_list_keeps_the_last_units_beside_its_failure() {
 
     units.finish(
         UnitScope::System,
-        Err(CallError::Failed("timed out".to_owned())),
+        Err(CallError::TimedOut {
+            after: Duration::from_secs(10),
+        }),
     );
 
     assert_eq!(units.system.error(), Some(&UnitsFailure::Failed));

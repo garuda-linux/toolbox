@@ -5,14 +5,12 @@
 #[cfg(test)]
 mod tests;
 
-use std::io::Write as _;
-
 use serde::Serialize;
 use tokio::runtime::Runtime;
 use toolbox_cli::Exit;
 use toolbox_cli::args::{BootRepairCommand, Read, RepairArgs};
 use toolbox_cli::confirm::Prompt;
-use toolbox_cli::output::Row;
+use toolbox_cli::output::{Mark, Paint, Row};
 use toolbox_core::Toggle;
 use toolbox_core::features::RefusalText as _;
 use toolbox_core::features::bootrepair::page::{Booted, Offer, target as chosen_target, targets};
@@ -24,9 +22,9 @@ use toolbox_system::{Host, RepairSource as _, SystemRepair};
 
 use super::act::run;
 use super::change::{Refused, why};
-use super::out::{Listing, failure};
+use super::out::{Listing, failure, print_one};
+use super::system;
 use super::terminal::{Terminal, without_line_end};
-use super::{json, system};
 use crate::out::Out;
 
 #[derive(Debug, PartialEq, Eq, Serialize)]
@@ -134,7 +132,7 @@ pub fn repair(
 /// # Errors
 ///
 /// [`Refused::Unknown`] when neither is a target the page lists.
-pub(crate) fn pick_target(
+pub fn pick_target(
     facts: &RepairFacts,
     system: &str,
     asked: Option<&str>,
@@ -211,7 +209,7 @@ fn status(read: Read, live: bool, facts: &RepairFacts, out: &mut Out<'_>) -> Exi
                 device: VolumeDevice::new(system.device())
                     .map_err(|_invalid| toolbox_text::plain(system.device())),
                 label: system.label.clone(),
-                encryption: system.encryption.as_str(),
+                encryption: system.encryption.into_str(),
                 in_use: system.in_use,
             })
             .collect(),
@@ -221,13 +219,12 @@ fn status(read: Read, live: bool, facts: &RepairFacts, out: &mut Out<'_>) -> Exi
             .collect(),
     };
 
-    if read.json {
-        write!(out, "{}", json(&view)).ok();
-        return Exit::Success;
-    }
+    print_one(read, &view, out, status_text);
+    Exit::Success
+}
 
-    let paint = out.paint();
-    let live = if live { "yes" } else { "no" };
+fn status_text(paint: Paint, view: &Status) -> String {
+    let live = if view.offered { "yes" } else { "no" };
     let summary = paint.facts(
         "Boot repair",
         &[("firmware", view.firmware), ("live ISO", live)],
@@ -237,13 +234,17 @@ fn status(read: Read, live: bool, facts: &RepairFacts, out: &mut Out<'_>) -> Exi
     let targets: Vec<Row> = view
         .targets
         .iter()
-        .map(|target| Row::plain(vec![target.clone()]))
+        .map(|target| Row::cells(Mark::Blank, &[target]))
         .collect();
 
     let count = targets.len().to_string();
-    write!(
-        out,
-        "{summary}\n{}\n{}",
+    let hint = systems
+        .hint
+        .as_deref()
+        .map_or_else(String::new, |hint| format!("\n{}\n", paint.hint(hint)));
+
+    format!(
+        "{summary}\n{}\n{}{hint}",
         paint.list(
             systems.title,
             systems.summary.as_deref(),
@@ -252,18 +253,11 @@ fn status(read: Read, live: bool, facts: &RepairFacts, out: &mut Out<'_>) -> Exi
         ),
         paint.list("Boot targets", Some(&count), &[], &targets),
     )
-    .ok();
-
-    if let Some(hint) = systems.hint {
-        writeln!(out, "\n{}", paint.hint(&hint)).ok();
-    }
-
-    Exit::Success
 }
 
 /// The installed systems. The columns need their names, as a state is
 /// either in use or the kind of encryption.
-pub(crate) fn system_listing(rows: &[SystemRow]) -> Listing<'_> {
+pub fn system_listing(rows: &[SystemRow]) -> Listing<'_> {
     let in_use = rows.iter().filter(|row| row.in_use).count();
 
     Listing {

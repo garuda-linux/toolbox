@@ -7,7 +7,9 @@
 #[cfg(test)]
 mod tests;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+use strum::VariantArray as _;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, strum::VariantArray)]
 pub enum Exit {
     Success,
     Failure,
@@ -31,21 +33,6 @@ pub enum Exit {
 }
 
 impl Exit {
-    pub const ALL: [Self; 12] = [
-        Self::Success,
-        Self::Failure,
-        Self::Usage,
-        Self::Declined,
-        Self::NeedsYes,
-        Self::Unavailable,
-        Self::Refused,
-        Self::PageRule,
-        Self::Attention,
-        Self::HungUp,
-        Self::Interrupted,
-        Self::Terminated,
-    ];
-
     pub const fn code(self) -> u8 {
         match self {
             Self::Success => 0,
@@ -101,13 +88,13 @@ impl Exit {
     /// The man page's end: every code, its reason and its meaning. The
     /// help leaves it out.
     pub fn table() -> String {
-        let wide = Self::ALL
+        let wide = Self::VARIANTS
             .iter()
             .map(|exit| exit.reason().len())
             .max()
             .unwrap_or(0);
 
-        let lines: Vec<String> = Self::ALL
+        let lines: Vec<String> = Self::VARIANTS
             .iter()
             .map(|exit| {
                 format!(

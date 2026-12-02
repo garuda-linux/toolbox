@@ -18,7 +18,7 @@ const TTL: u64 = 10;
 /// The folder the lists live in, `None` without a home.
 pub fn dir() -> Option<PathBuf> {
     toolbox_config::Paths::from_process()
-        .own_cache_dir()
+        .cache_dir()
         .map(|cache| cache.join("completion"))
 }
 
@@ -58,7 +58,11 @@ fn file(names: Names) -> String {
 
 pub fn read(dir: &Path, names: Names, now: u64) -> Option<Vec<String>> {
     let (written, found) = stored(dir, names)?;
-    (now.saturating_sub(written) <= TTL).then_some(found)
+
+    // A stamp after `now`, from a clock set back, counts as expired.
+    now.checked_sub(written)
+        .is_some_and(|age| age <= TTL)
+        .then_some(found)
 }
 
 /// The list in `dir` for `names` when it was written with `stamp`, however

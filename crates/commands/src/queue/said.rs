@@ -1,8 +1,6 @@
 //! What the queue commands print: each failure as an `error:` line with
 //! its hint, and how an edit ended.
 
-use std::io::Write as _;
-
 use toolbox_cli::Exit;
 use toolbox_core::Summary;
 use toolbox_instance::bus::queue::Refusal;
@@ -29,7 +27,7 @@ impl Failed {
                     say_error(out, refused.message());
                 }
                 Refused::NothingToDo(message) => {
-                    writeln!(out, "{message}").ok();
+                    writeln!(out, "{message}");
                 }
                 Refused::Interrupted => {}
             },
@@ -43,7 +41,7 @@ impl Failed {
                 say(out, error, hint);
             }
             Self::Nothing => {
-                writeln!(out, "Nothing to do: the queue is like this already.").ok();
+                writeln!(out, "Nothing to do: the queue is like this already.");
             }
         }
 
@@ -92,7 +90,7 @@ pub(super) fn done(said: &str, store: &dyn Store, out: &mut Out<'_>) -> Exit {
         "garuda-toolbox queue show, then garuda-toolbox queue apply"
     };
 
-    writeln!(out, "{said}.\n{}", out.paint().hint(hint)).ok();
+    writeln!(out, "{said}.\n{}", out.paint().hint(hint));
     Exit::Success
 }
 

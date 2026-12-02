@@ -19,7 +19,7 @@ async fn a_longer_timeout_outlasts_the_default_one() {
 
     let answer = bounded(LONGER, silent_bus()).await;
 
-    assert_eq!(answer, Err(CallError::Failed("timed out".to_owned())));
+    assert_eq!(answer, Err(CallError::TimedOut { after: LONGER }));
     assert_eq!(started.elapsed(), LONGER);
     assert!(started.elapsed() > CALL_TIMEOUT);
 }
@@ -67,7 +67,10 @@ fn other_errors_keep_their_name_and_text() {
 
     assert_eq!(
         classify(&error),
-        CallError::Failed("org.freedesktop.DBus.Error.Failed: busy".to_owned())
+        CallError::Failed {
+            name: "org.freedesktop.DBus.Error.Failed".to_owned(),
+            description: Some("busy".to_owned()),
+        }
     );
 }
 
@@ -82,4 +85,46 @@ fn errors_without_a_name_keep_their_text() {
         }
     );
     assert_eq!(classify(&error).reason(), Some(error.to_string()));
+}
+
+/// The log and the window's fallback read these words.
+#[test]
+fn a_failure_reads_as_before() {
+    let described = CallError::Failed {
+        name: "org.freedesktop.DBus.Error.Failed".to_owned(),
+        description: Some("busy".to_owned()),
+    };
+
+    let bare = CallError::Failed {
+        name: "org.freedesktop.DBus.Error.Failed".to_owned(),
+        description: None,
+    };
+
+    assert_eq!(
+        described.to_string(),
+        "call failed: org.freedesktop.DBus.Error.Failed: busy"
+    );
+    assert_eq!(
+        described.reason().as_deref(),
+        Some("org.freedesktop.DBus.Error.Failed: busy")
+    );
+    assert_eq!(
+        bare.to_string(),
+        "call failed: org.freedesktop.DBus.Error.Failed"
+    );
+    assert_eq!(
+        CallError::TimedOut { after: LONGER }.to_string(),
+        "call failed: timed out after 15 s"
+    );
+}
+
+/// zbus's own `PartialEq` finds an I/O error unequal to itself.
+#[test]
+fn a_bus_error_equals_itself() {
+    let error = CallError::Bus {
+        error: zbus::Error::InputOutput(Arc::new(io::Error::other("reset"))),
+    };
+
+    assert_eq!(error, error.clone());
+    assert_ne!(error, CallError::Unavailable);
 }

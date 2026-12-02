@@ -123,7 +123,8 @@ pub enum RadioAccess {
     Missing,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, strum::IntoStaticStr)]
+#[strum(serialize_all = "lowercase", const_into_str)]
 pub enum RadioTarget {
     Wifi,
     Bluetooth,
@@ -174,18 +175,16 @@ impl RadioKind {
     }
 }
 
-impl RadioTarget {
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::Wifi => "wifi",
-            Self::Bluetooth => "bluetooth",
-            Self::All => "all",
-        }
-    }
+/// The command `rfkill` gets for a radio, named as rfkill names it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, strum::IntoStaticStr)]
+#[strum(serialize_all = "lowercase", const_into_str)]
+pub enum RadioSwitch {
+    Block,
+    Unblock,
 }
 
 /// What `rfkill` gets after its name: two fixed words, never text from
 /// the page.
-pub const fn rfkill_arguments(target: RadioTarget, blocked: bool) -> [&'static str; 2] {
-    [if blocked { "block" } else { "unblock" }, target.as_str()]
+pub const fn rfkill_arguments(target: RadioTarget, switch: RadioSwitch) -> [&'static str; 2] {
+    [switch.into_str(), target.into_str()]
 }

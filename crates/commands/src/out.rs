@@ -6,7 +6,9 @@
 mod tests;
 mod text;
 
+use std::fmt;
 use std::io::{self, IsTerminal as _, Write};
+use std::num::NonZeroUsize;
 
 use serde::Serialize;
 use toolbox_cli::Exit;
@@ -22,7 +24,7 @@ pub struct Listing<'a> {
     pub summary: Option<String>,
     /// Column names, for lists whose columns do not explain themselves.
     pub head: &'a [&'a str],
-    pub rows: Vec<Row>,
+    pub rows: Vec<Row<'a>>,
     /// What to do next, under the list.
     pub hint: Option<String>,
 }
@@ -44,7 +46,7 @@ pub enum Json {
 #[derive(Clone, Copy, Debug)]
 pub struct Settings {
     pub color: ColorMode,
-    pub width: Option<usize>,
+    pub width: Option<NonZeroUsize>,
     pub quiet: bool,
     pub verbose: bool,
     pub json: Json,
@@ -56,6 +58,15 @@ pub struct Out<'w> {
     settings: Settings,
     /// The errors of a read under `--json`, in the order they came.
     kept: Vec<Said>,
+    /// The kind of the first write that failed. Later writes go on, so the
+    /// command ends as it would and the run reports the loss once.
+    failed: Option<io::ErrorKind>,
+}
+
+/// What a run left once its output is flushed.
+pub struct Ended {
+    pub kept: Vec<Said>,
+    pub failed: Option<io::ErrorKind>,
 }
 
 impl<'w> Out<'w> {
@@ -64,7 +75,16 @@ impl<'w> Out<'w> {
             writer,
             settings,
             kept: Vec::new(),
+            failed: None,
         }
+    }
+
+    /// Shadows [`Write::write_fmt`] so `write!(out, …)` needs no result
+    /// handling at each call. The first error stays for the end of the
+    /// run, where [`Out::finish`] hands it over.
+    pub fn write_fmt(&mut self, arguments: fmt::Arguments<'_>) {
+        let result = Write::write_fmt(self, arguments);
+        self.keep(&result);
     }
 
     pub const fn settings(&self) -> Settings {
@@ -87,25 +107,59 @@ impl<'w> Out<'w> {
 
     /// The width of standard output: `--width`, else `COLUMNS` or the
     /// terminal's. A pipe has none.
-    pub fn columns(&self) -> Option<usize> {
+    pub fn columns(&self) -> Option<NonZeroUsize> {
         columns(self.settings)
     }
 
-    /// The errors kept under `--json`, for [`kept_errors`] once the exit
-    /// code is known.
-    pub fn into_kept(self) -> Vec<Said> {
-        self.kept
+    /// Flushes, then hands over the errors kept under `--json`, for
+    /// [`kept_errors`] once the exit code is known, and the first write
+    /// that failed.
+    pub fn finish(mut self) -> Ended {
+        let flushed = self.writer.flush();
+        self.keep(&flushed);
+        Ended {
+            kept: self.kept,
+            failed: self.failed,
+        }
+    }
+
+    fn keep<T>(&mut self, result: &io::Result<T>) {
+        if let Err(error) = result {
+            self.failed.get_or_insert_with(|| error.kind());
+        }
     }
 }
 
 impl Write for Out<'_> {
     fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
-        self.writer.write(buf)
+        let result = self.writer.write(buf);
+        self.keep(&result);
+        result
     }
 
     fn flush(&mut self) -> io::Result<()> {
-        self.writer.flush()
+        let result = self.writer.flush();
+        self.keep(&result);
+        result
     }
+}
+
+/// One value as JSON for `--json`, else as the text `text` makes of it.
+pub fn print_one<T>(
+    read: Read,
+    value: &T,
+    out: &mut Out<'_>,
+    text: impl FnOnce(Paint, &T) -> String,
+) where
+    T: Serialize,
+{
+    let shown = if read.json {
+        json(value)
+    } else {
+        text(out.paint(), value)
+    };
+
+    write!(out, "{shown}");
 }
 
 /// Rows as JSON for `--json`, else as the [`Listing`] `show` makes.
@@ -119,7 +173,7 @@ where
     T: Serialize,
 {
     if read.json {
-        write!(out, "{}", json(&rows)).ok();
+        write!(out, "{}", json(&rows));
         return Exit::Success;
     }
 
@@ -133,13 +187,12 @@ pub fn write_listing(listing: Listing<'_>, out: &mut Out<'_>) -> Exit {
         out,
         "{}",
         paint.list(listing.title, summary, listing.head, &listing.rows)
-    )
-    .ok();
+    );
 
     if let Some(hint) = listing.hint
         && !paint.is_quiet()
     {
-        writeln!(out, "\n{}", paint.hint(&hint)).ok();
+        writeln!(out, "\n{}", paint.hint(&hint));
     }
 
     Exit::Success
@@ -149,11 +202,11 @@ pub fn write_listing(listing: Listing<'_>, out: &mut Out<'_>) -> Exit {
 pub fn paint(settings: Settings) -> Paint {
     let terminal = io::stdout().is_terminal();
     Paint::new(style_on(settings.color, terminal))
-        .width(columns(settings))
+        .width(columns(settings).map(NonZeroUsize::get))
         .quiet(settings.quiet)
 }
 
-fn columns(settings: Settings) -> Option<usize> {
+fn columns(settings: Settings) -> Option<NonZeroUsize> {
     let stdout = io::stdout();
     let terminal = stdout.is_terminal();
     settings
@@ -167,19 +220,14 @@ pub fn style_on(color: ColorMode, terminal: bool) -> Style {
     style(color, ColorEnv::read(|key| std::env::var_os(key)), terminal)
 }
 
-fn env_columns() -> Option<usize> {
-    std::env::var("COLUMNS")
-        .ok()?
-        .parse()
-        .ok()
-        .filter(|cols| *cols > 0)
+fn env_columns() -> Option<NonZeroUsize> {
+    std::env::var("COLUMNS").ok()?.parse().ok()
 }
 
-fn terminal_width(stdout: &io::Stdout) -> Option<usize> {
-    rustix::termios::tcgetwinsize(stdout)
-        .ok()
-        .map(|size| usize::from(size.ws_col))
-        .filter(|cols| *cols > 0)
+fn terminal_width(stdout: &io::Stdout) -> Option<NonZeroUsize> {
+    let size = rustix::termios::tcgetwinsize(stdout).ok()?;
+
+    NonZeroUsize::new(usize::from(size.ws_col))
 }
 
 pub fn unavailable(what: &str, out: &mut Out<'_>) -> Exit {
@@ -194,7 +242,7 @@ pub fn say_error(out: &mut Out<'_>, text: &str) {
     let settings = out.settings;
     match sink(settings.json) {
         Sink::Line => {
-            write!(out, "{}", said(out.paint(), text, true)).ok();
+            write!(out, "{}", said(out.paint(), text, true));
         }
         Sink::Text => {
             write!(io::stderr(), "{}", said(out.paint(), text, false)).ok();
@@ -249,7 +297,7 @@ pub fn failure(out: &mut Out<'_>, what: &str, raw: &str) {
 
     match sink(settings.json) {
         Sink::Line => {
-            write!(out, "{text}").ok();
+            write!(out, "{text}");
         }
         Sink::Text => {
             write!(io::stderr(), "{text}").ok();

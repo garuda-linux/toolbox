@@ -5,6 +5,7 @@ use std::time::{Duration, Instant};
 use parking_lot::Mutex;
 use tokio::runtime::Handle;
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
+use toolbox_plan::VariantArray as _;
 use toolbox_privatebin::{RequestError, Transport};
 use toolbox_state::diagnostics::{
     Collector, Known, Outcome, RedactedKind, Selection, UploadFailure,
@@ -32,7 +33,7 @@ impl DiagnosticSource for Fake {
             Collector::SystemdAnalyze
             | Collector::Journal
             | Collector::PacmanLog
-            | Collector::Dmesg => Some(Outcome::Report(format!("{}\n", collector.as_str()))),
+            | Collector::Dmesg => Some(Outcome::Report(format!("{}\n", collector.into_str()))),
         }
     }
 
@@ -54,7 +55,7 @@ impl DiagnosticSource for Quick {
             Collector::SystemdAnalyze
             | Collector::Journal
             | Collector::PacmanLog
-            | Collector::Dmesg => Some(Outcome::Report(format!("{}\n", collector.as_str()))),
+            | Collector::Dmesg => Some(Outcome::Report(format!("{}\n", collector.into_str()))),
         }
     }
 }
@@ -188,7 +189,7 @@ async fn the_full_report_names_each_collector_as_it_runs() {
         Some(DiagnosticsNote::Started(Selection::All))
     );
 
-    for collector in Collector::ALL {
+    for &collector in Collector::VARIANTS {
         assert_eq!(
             heard.recv().await,
             Some(DiagnosticsNote::Collecting(collector))

@@ -11,15 +11,15 @@ mod tests;
 
 use std::collections::BTreeMap;
 use std::ffi::OsString;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use toolbox_plan::{KernelRelease, PackageName};
 use toolbox_state::kernels::{DkmsEntry, KernelReleases, RunningKernel, parse_status};
 
-use crate::error::{ProbeError, Subject, from_io};
+use crate::error::{Failure, MissingFact, ProbeError, Subject, from_io};
 use crate::{command, files};
 
-pub const OS_RELEASE: &str = "proc/sys/kernel/osrelease";
+const OS_RELEASE: &str = "proc/sys/kernel/osrelease";
 pub const MODULES: &str = "usr/lib/modules";
 const PKGBASE: &str = "pkgbase";
 const DKMS: &str = "/usr/bin/dkms";
@@ -85,15 +85,7 @@ impl Dkms {
 
 impl KernelSource for SystemKernels {
     fn running(&self) -> Result<RunningKernel, ProbeError> {
-        let text = files::read(&self.root.join(OS_RELEASE))?;
-
-        // A release that is no single path component names no folder, and
-        // no kernel prints one.
-        let release = KernelRelease::new(text.trim()).map_err(|error| ProbeError::Invalid {
-            what: Subject::RunningKernel,
-            error: error.into(),
-        })?;
-
+        let release = running_release(&self.root)?;
         let package = self.package_of(release.as_str());
 
         Ok(RunningKernel { release, package })
@@ -142,4 +134,30 @@ impl Dkms {
 
         Ok(entries)
     }
+}
+
+/// The release of the kernel that runs below `root`, as `uname -r`
+/// prints it.
+///
+/// # Errors
+///
+/// [`ProbeError::Unavailable`] without `/proc`, [`Failure::Missing`] for
+/// an empty release file and [`Failure::Invalid`] for a release that is no
+/// single path component. Such a release names no folder, and no kernel
+/// prints one.
+pub fn running_release(root: &Path) -> Result<KernelRelease, ProbeError> {
+    let text = files::read(&root.join(OS_RELEASE))?;
+    let text = text.trim();
+
+    if text.is_empty() {
+        return Err(Failure::Missing(MissingFact::KernelRelease).into());
+    }
+
+    KernelRelease::new(text).map_err(|error| {
+        Failure::Invalid {
+            what: Subject::RunningKernel,
+            error: error.into(),
+        }
+        .into()
+    })
 }

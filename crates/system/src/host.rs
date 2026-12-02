@@ -9,7 +9,7 @@ use std::path::PathBuf;
 use jiff::Timestamp;
 use toolbox_plan::UserName;
 
-use crate::error::{MissingFact, ProbeError, Subject};
+use crate::error::{Failure, MissingFact, ProbeError, Subject};
 use crate::{accounts, files};
 
 /// Filesystems an ISO mounts as its root, the writable layer over the
@@ -154,9 +154,11 @@ where
     fn variable(&self, key: &str) -> Result<Option<String>, ProbeError> {
         (self.lookup)(key)
             .map(|value| {
-                value.into_string().map_err(|raw| ProbeError::NotUtf8 {
-                    what: Subject::Data(key.to_owned()),
-                    raw,
+                value.into_string().map_err(|raw| {
+                    ProbeError::Failed(Failure::NotUtf8 {
+                        what: Subject::Data(key.to_owned()),
+                        raw,
+                    })
                 })
             })
             .transpose()
@@ -169,8 +171,9 @@ where
 {
     fn user(&self) -> Result<UserName, ProbeError> {
         let path = self.roots.proc.join("self/status");
-        let uid = effective_uid(&files::read(&path)?)
-            .ok_or_else(|| ProbeError::Missing(MissingFact::UserId { path: path.clone() }))?;
+        let uid = effective_uid(&files::read(&path)?).ok_or_else(|| {
+            ProbeError::Failed(Failure::Missing(MissingFact::UserId { path: path.clone() }))
+        })?;
 
         let passwd = files::read(&self.roots.etc.join("passwd"))?;
 
@@ -181,8 +184,9 @@ where
         let path = self.roots.proc.join("self/mounts");
         let mounts = files::read(&path)?;
 
-        let live = root_is_live(&mounts)
-            .ok_or_else(|| ProbeError::Missing(MissingFact::Root { path: path.clone() }))?;
+        let live = root_is_live(&mounts).ok_or_else(|| {
+            ProbeError::Failed(Failure::Missing(MissingFact::Root { path: path.clone() }))
+        })?;
 
         Ok(live && !self.in_container()?)
     }
@@ -265,7 +269,7 @@ fn parse_boot_time(stat: &str) -> Option<u64> {
 pub fn boot_time(stat: &str) -> Result<Timestamp, ProbeError> {
     parse_boot_time(stat)
         .and_then(|seconds| Timestamp::from_second(i64::try_from(seconds).ok()?).ok())
-        .ok_or(ProbeError::Missing(MissingFact::BootTime))
+        .ok_or(ProbeError::Failed(Failure::Missing(MissingFact::BootTime)))
 }
 
 fn parse_desktops(value: &str) -> Vec<String> {

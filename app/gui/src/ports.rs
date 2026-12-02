@@ -14,7 +14,7 @@ use tokio::runtime::Handle;
 use toolbox_aur::Cache;
 use toolbox_catalog::{ConfigFileCatalog, LoadProblem, SKEL_ROOT};
 use toolbox_config::Paths;
-use toolbox_core::ChangeSet;
+use toolbox_core::{ChangeSet, RestoreProblem};
 use toolbox_gui::apply::{self, ApplyHandle, HelperLauncher, Launcher as _};
 use toolbox_gui::boot::BootSetup;
 use toolbox_gui::bootrepair::BootRepairSetup;
@@ -27,9 +27,10 @@ use toolbox_gui::launch::{DryRunLauncher, Launcher, SystemLauncher};
 use toolbox_gui::maintenance::{MaintenanceSetup, SampleMirrors};
 use toolbox_gui::network::{DryRunActions, DryRunAddress, NetworkSetup};
 use toolbox_gui::packages::PackagesSetup;
+use toolbox_gui::pages::home::HomeProblem;
 use toolbox_gui::pictures::{FALLBACK_THEME, Pictures, SystemPictures};
 use toolbox_gui::power::{DryRunPower, Logind, Power};
-use toolbox_gui::queue::{Queue, Restored};
+use toolbox_gui::queue::{self, Queue, Restored};
 use toolbox_gui::reader::ReaderHandle;
 use toolbox_gui::share::ShareLink;
 use toolbox_gui::users::UsersSetup;
@@ -217,7 +218,7 @@ fn configs(handle: &Handle, launcher: Arc<HelperLauncher>, dry_run: bool) -> Con
             .map_err(|error| LoadProblem::from(&error)),
         copies: EditFolder::from_env(
             |key| std::env::var_os(key),
-            &Paths::from_process().cache_dir(),
+            Paths::from_process().cache_dir().as_deref(),
         ),
         editing,
         visual: variable("VISUAL"),
@@ -349,19 +350,30 @@ pub fn news_reader(handle: &Handle, ctx: &egui::Context, mode: Mode) -> ReaderHa
     )
 }
 
-/// The queue restored from `file`, written there after every change. A
-/// failed write wakes the window, which tells of it.
+/// The queue restored from `file`, written there after every change, and
+/// what Home tells of it. A failed write wakes the window, which tells of
+/// it. While `queue apply` runs in a terminal the file is that run's, so
+/// the window keeps a queue of its own in memory.
 pub fn kept_queue(
-    (changes, restored): (ChangeSet, Restored),
+    (changes, problems): (ChangeSet, Vec<RestoreProblem>),
     file: PathBuf,
     handle: &Handle,
     ctx: &egui::Context,
-) -> Queue {
-    Queue::with_file(
+) -> (Queue, Option<HomeProblem>) {
+    if queue::applied_elsewhere(&file) {
+        tracing::warn!("queue apply runs in a terminal, the queue was not restored");
+        let queue = Queue::in_memory(ChangeSet::default());
+        return (queue, Some(HomeProblem::QueueHeld));
+    }
+
+    let lost = problems.len();
+    let queue = Queue::with_file(
         changes,
         file,
         handle,
         toolbox_gui::waking::repaint(ctx.clone()),
-        restored,
-    )
+        Restored::of(&problems),
+    );
+
+    (queue, (lost > 0).then_some(HomeProblem::QueueLost(lost)))
 }

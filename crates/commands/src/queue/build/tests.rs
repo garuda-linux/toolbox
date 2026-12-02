@@ -7,15 +7,16 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use toolbox_aur::{Answer, AurError, AurSource, Cache, Clock, RequestError, Transport, Validators};
 use toolbox_cli::args::{Confirm, PackageInstall};
 use toolbox_core::domains::{AurPackages, InstalledPackages};
+use toolbox_core::features::maintenance::Program;
 use toolbox_core::features::packages::aur::{AurIndex, AurPackage};
 use toolbox_core::{ChangeSet, Snapshot};
 use toolbox_plan::sdboot::SdBootMenu;
 use toolbox_plan::{FetchRefusal, MergeCopy, PackageName, UnitScope};
 use toolbox_services::catalogs::Catalogs;
-use toolbox_services::units::UnitList;
 use toolbox_state::aur::{AurRoute, RouteKind};
 use toolbox_state::kernels::DkmsEntry;
 use toolbox_state::services::UnitInfo;
+use toolbox_system::systemd::UnitList;
 use toolbox_system::{MergePair, ProbeError, ReadProblem};
 
 use super::{Sources, SystemReads, build};
@@ -80,8 +81,8 @@ impl SystemReads for FakeSystem {
         Ok(self.dkms.clone())
     }
 
-    fn garuda_update(&self) -> bool {
-        true
+    fn garuda_update(&self) -> Program {
+        Program::Found
     }
 
     /// A copy it holds no files of is gone, as is its file.

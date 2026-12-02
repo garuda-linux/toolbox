@@ -6,9 +6,10 @@
 mod tests;
 
 use std::collections::BTreeMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::{fs, io};
 
+use toolbox_config::Paths;
 use toolbox_plan::UserConfigEdit;
 use toolbox_state::parts::UserConfigStates;
 
@@ -74,8 +75,7 @@ impl UserConfigSource for HomeConfigs {
     }
 }
 
+/// The home `HOME` names, `None` without an absolute one.
 pub fn env_home() -> Option<PathBuf> {
-    std::env::var_os("HOME")
-        .filter(|home| !home.is_empty())
-        .map(PathBuf::from)
+    Paths::from_process().own_home().map(Path::to_path_buf)
 }

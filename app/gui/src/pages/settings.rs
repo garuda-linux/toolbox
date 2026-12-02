@@ -10,6 +10,7 @@ use toolbox_catalog::SchemeMode;
 use toolbox_config::{LogLevel, RefreshInterval};
 use toolbox_gui_kit::UiExt as _;
 use toolbox_gui_kit::widgets::{Select, card, section_intro, segmented, segmented_width};
+use toolbox_plan::Toggle;
 
 use self::minutes::MinutesField;
 use super::header::title_header;
@@ -240,7 +241,9 @@ fn automatic(ui: &mut Ui, view: &SettingsView<'_>, send: Send<'_>) -> bool {
 
     let on = status.refresh != RefreshInterval::Off;
     if switch_row(ui, false, &words.borrowed(), on, true) {
-        send(SettingsCommand::Refresh(status.turned(!on)));
+        send(SettingsCommand::Refresh(
+            status.turned(Toggle::from_on(!on)),
+        ));
         return !on;
     }
 

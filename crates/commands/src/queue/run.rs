@@ -35,7 +35,9 @@ pub(super) fn apply_queue(confirm: Confirm, context: &Context<'_>, out: &mut Out
         return Exit::Unavailable;
     }
 
-    let saved = match store.saved() {
+    // Held from the read to the settled write, so a window that starts
+    // meanwhile neither restores nor applies what runs here.
+    let saved = match store.hold().and_then(|()| store.saved()) {
         Ok(saved) => saved,
         Err(problem) => return Failed::Store(problem).say(out),
     };

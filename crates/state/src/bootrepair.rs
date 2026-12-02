@@ -19,7 +19,7 @@ pub enum Firmware {
     Bios,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, strum::VariantArray)]
 pub enum Tool {
     Lsblk,
     GrubInstall,
@@ -27,8 +27,6 @@ pub enum Tool {
 }
 
 impl Tool {
-    pub const ALL: [Self; 3] = [Self::Lsblk, Self::GrubInstall, Self::Cryptsetup];
-
     pub const fn path(self) -> &'static str {
         match self {
             Self::Lsblk => "/usr/bin/lsblk",
@@ -42,21 +40,12 @@ impl Tool {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, strum::IntoStaticStr)]
+#[strum(serialize_all = "lowercase", const_into_str)]
 pub enum Encryption {
     None,
     Locked,
     Unlocked,
-}
-
-impl Encryption {
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::None => "none",
-            Self::Locked => "locked",
-            Self::Unlocked => "unlocked",
-        }
-    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

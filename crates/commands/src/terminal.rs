@@ -107,6 +107,9 @@ impl Read for Waiting<'_> {
 
 impl Quiet {
     fn on(tty: &File, wait: Wait) -> Option<Self> {
+        // Cloned first: a failed clone after the change would leave the
+        // terminal without echo and nothing to turn it back on.
+        let kept = tty.try_clone().ok()?;
         let saved = tcgetattr(tty).ok()?;
         let mut quiet = saved.clone();
         quiet
@@ -123,10 +126,7 @@ impl Quiet {
         // Flush drops what was typed ahead, so it cannot become the secret.
         tcsetattr(tty, OptionalActions::Flush, &quiet).ok()?;
 
-        Some(Self {
-            tty: tty.try_clone().ok()?,
-            saved,
-        })
+        Some(Self { tty: kept, saved })
     }
 }
 

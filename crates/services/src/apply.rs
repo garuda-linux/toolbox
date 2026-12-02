@@ -164,7 +164,17 @@ pub fn spawn(runtime: &Handle, wake: Wake, launcher: Arc<dyn Launcher>) -> Apply
         gate: gate.clone(),
     };
 
-    drop(runtime.spawn(serve(command_queue, launcher, reporter)));
+    let serving = runtime.spawn(serve(command_queue, launcher, reporter.clone()));
+
+    // tokio keeps a task's panic in its handle. Without this watch the
+    // window would wait for the end of a plan that never comes.
+    drop(runtime.spawn(async move {
+        if let Err(error) = serving.await
+            && error.is_panic()
+        {
+            reporter.helper_failed(HelperFailure::Lost, "the apply service panicked".to_owned());
+        }
+    }));
     ApplyHandle {
         commands,
         reports: report_queue,

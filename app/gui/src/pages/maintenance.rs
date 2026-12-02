@@ -158,7 +158,7 @@ fn problem(ui: &mut Ui, context: &PageContext<'_>) {
             let id = match problem {
                 RankProblem::TimedOut => "maintenance-problem-mirrors-timeout",
                 RankProblem::NotStarted(_) => "maintenance-problem-mirrors-start",
-                RankProblem::Failed(_) | RankProblem::Cancelled => {
+                RankProblem::Failed(_) | RankProblem::TooLarge | RankProblem::Cancelled => {
                     "maintenance-problem-mirrors-exit"
                 }
 
@@ -172,6 +172,7 @@ fn problem(ui: &mut Ui, context: &PageContext<'_>) {
                 RankProblem::TimedOut
                 | RankProblem::Cancelled
                 | RankProblem::Failed(_)
+                | RankProblem::TooLarge
                 | RankProblem::Unreadable(_)
                 | RankProblem::Invalid(_) => String::new(),
             };
@@ -193,7 +194,7 @@ fn start_words(ctx: &egui::Context, start: &StartProblem) -> String {
         StartProblem::Missing => {
             i18n::text(ctx, "maintenance-problem-mirrors-missing").into_owned()
         }
-        StartProblem::Failed(words) => words.clone(),
+        StartProblem::Failed(error) => error.to_string(),
         StartProblem::Panicked => {
             i18n::text(ctx, "maintenance-problem-mirrors-panicked").into_owned()
         }

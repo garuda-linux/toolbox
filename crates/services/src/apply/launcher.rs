@@ -10,6 +10,7 @@ use std::sync::mpsc::Receiver;
 
 use fluent_templates::LanguageIdentifier;
 use tokio::process::Command;
+use toolbox_config::Paths;
 use toolbox_exec::{Environment, EventSink, PtyRunner, apply, home_below};
 use toolbox_plan::protocol::{Answer, Mode, ReadKind};
 use toolbox_plan::{ConfigFilePath, Step, UserAction};
@@ -85,11 +86,7 @@ pub trait Launcher: Send + Sync {
                 tracing::warn!("no home in /etc/passwd for the build, using HOME: {error}");
             })
             .ok()
-            .or_else(|| {
-                std::env::var_os("HOME")
-                    .filter(|home| !home.is_empty())
-                    .map(PathBuf::from)
-            });
+            .or_else(|| Paths::from_process().own_home().map(Path::to_path_buf));
 
         let mut runner = match home {
             Some(home) => runner.with_home(home),

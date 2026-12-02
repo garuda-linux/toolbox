@@ -13,7 +13,7 @@ use toolbox_core::features::boot::edit::Edit;
 use toolbox_core::features::kernels::KernelReleases;
 use toolbox_plan::sdboot::{LoaderSetting, LoaderSettings, LoaderTimeout, SdBootMenu};
 use toolbox_plan::testing::sdboot::uki;
-use toolbox_plan::{KernelRelease, LoaderDefault, PackageName};
+use toolbox_plan::{KernelRelease, LoaderDefault, PackageName, Toggle};
 use toolbox_services::boot_menu::Menu;
 use toolbox_system::{Host, MenuRead};
 
@@ -176,7 +176,7 @@ fn the_switches_change_the_kernel_command_line() {
         .click();
     harness.run();
 
-    assert_eq!(sent(&harness), [edit(Edit::Flag(Flag::Quiet, false))]);
+    assert_eq!(sent(&harness), [edit(Edit::Flag(Flag::Quiet, Toggle::Off))]);
 }
 
 /// The live ISO's `initrd=\…` words cannot be written back word for word.

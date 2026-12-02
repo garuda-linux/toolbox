@@ -7,26 +7,33 @@
 #[cfg(test)]
 mod tests;
 
+use std::ops::RangeInclusive;
 use std::sync::atomic::{AtomicU8, Ordering};
 use std::sync::{Arc, OnceLock};
 
+use crossbeam_channel::{Receiver, Sender, TrySendError};
+use strum::VariantArray as _;
 use tokio::runtime::Handle;
 use tokio::signal::unix::{SignalKind, signal};
 use toolbox_cli::Exit;
 use toolbox_services::apply::ApplyCommand;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, strum::VariantArray)]
 pub enum Signal {
     Interrupt,
     Terminate,
     HangUp,
 }
 
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub struct Presses {
     count: AtomicU8,
-    /// `0` until a signal came, else its [`Signal::number`].
-    first: AtomicU8,
+    /// The first signal that came, which names the exit code.
+    first: OnceLock<Signal>,
+    /// One wake per signal for a waiting [`Stopper`]. One slot is enough,
+    /// as the count, not the wake, says how many came.
+    wake: Sender<()>,
+    woken: Receiver<()>,
 }
 
 #[derive(Debug)]
@@ -37,8 +44,6 @@ pub struct Stopper {
 }
 
 impl Signal {
-    const ALL: [Self; 3] = [Self::Interrupt, Self::Terminate, Self::HangUp];
-
     /// The code a shell reports for a command this signal ended: 128 and
     /// the signal's number.
     pub const fn exit(self) -> Exit {
@@ -49,14 +54,6 @@ impl Signal {
         }
     }
 
-    const fn number(self) -> u8 {
-        match self {
-            Self::HangUp => 1,
-            Self::Interrupt => 2,
-            Self::Terminate => 15,
-        }
-    }
-
     const fn kind(self) -> SignalKind {
         match self {
             Self::Interrupt => SignalKind::interrupt(),
@@ -64,11 +61,17 @@ impl Signal {
             Self::HangUp => SignalKind::hangup(),
         }
     }
+}
 
-    fn from_number(number: u8) -> Option<Self> {
-        Self::ALL
-            .into_iter()
-            .find(|signal| signal.number() == number)
+impl Default for Presses {
+    fn default() -> Self {
+        let (wake, woken) = crossbeam_channel::bounded(1);
+        Self {
+            count: AtomicU8::default(),
+            first: OnceLock::new(),
+            wake,
+            woken,
+        }
     }
 }
 
@@ -79,15 +82,20 @@ impl Presses {
     }
 
     pub fn signal(&self, signal: Signal) {
-        self.first
-            .compare_exchange(0, signal.number(), Ordering::Relaxed, Ordering::Relaxed)
-            .ok();
+        self.first.set(signal).ok();
 
         self.count
             .try_update(Ordering::Relaxed, Ordering::Relaxed, |count| {
                 Some(count.saturating_add(1))
             })
             .ok();
+
+        match self.wake.try_send(()) {
+            Ok(()) | Err(TrySendError::Full(())) => {}
+            Err(TrySendError::Disconnected(())) => {
+                tracing::debug!("no stopper waits for the signal");
+            }
+        }
     }
 
     fn count(&self) -> u8 {
@@ -95,7 +103,7 @@ impl Presses {
     }
 
     fn first(&self) -> Signal {
-        Signal::from_number(self.first.load(Ordering::Relaxed)).unwrap_or(Signal::Interrupt)
+        self.first.get().copied().unwrap_or(Signal::Interrupt)
     }
 }
 
@@ -109,11 +117,17 @@ impl Stopper {
         }
     }
 
+    /// Ready after a signal. A wake may be left from an earlier run, so
+    /// [`Stopper::take`] says whether one of this run came.
+    pub fn woken(&self) -> &Receiver<()> {
+        &self.presses.woken
+    }
+
     /// The numbers of the presses since the last call, counted from the
     /// start of the run.
-    pub fn take(&mut self) -> Vec<u8> {
+    pub fn take(&mut self) -> RangeInclusive<u8> {
         let now = self.presses.count().saturating_sub(self.start);
-        let new = (self.seen.saturating_add(1)..=now).collect();
+        let new = self.seen.saturating_add(1)..=now;
         self.seen = now;
         new
     }
@@ -155,7 +169,7 @@ pub fn listen(runtime: &Handle) -> Arc<Presses> {
         // Registered here, not in the task, so a Ctrl+C right after the
         // question is already caught.
         let _runtime = runtime.enter();
-        for kind in Signal::ALL {
+        for &kind in Signal::VARIANTS {
             match signal(kind.kind()) {
                 Ok(mut signals) => {
                     let counted = Arc::clone(&presses);

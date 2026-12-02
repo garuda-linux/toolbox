@@ -239,7 +239,7 @@ fn an_edit_runs_the_editor_and_writes_after_the_review() {
 #[test]
 fn a_reviewed_edit_is_unapplied_and_leaving_removes_its_copy() {
     let (_runtime, _machine, folder, mut configs) = configs();
-    let copies = EditFolder::new(folder.path()).path().to_owned();
+    let copies = EditFolder::new(folder.path()).path().unwrap().to_owned();
     let count = || std::fs::read_dir(&copies).map_or(0, Iterator::count);
     configs.open();
     settle(&mut configs, |configs, _| configs.listing().is_some());

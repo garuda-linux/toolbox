@@ -14,9 +14,8 @@ mod typing;
 
 use std::io::Write as _;
 use std::sync::Arc;
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
-use crossbeam_channel::RecvTimeoutError;
 use tokio::runtime::Handle;
 use toolbox_cli::Exit;
 use toolbox_cli::args::Confirm;
@@ -31,13 +30,12 @@ use toolbox_system::pkexec::Refusal;
 use self::events::Events;
 pub use self::events::{error as error_line, nothing as nothing_lines, warning as warning_line};
 use self::gate::Gate;
-pub(super) use self::planned::planned;
+pub use self::planned::planned;
 use self::planned::planned_out;
 use self::show::Show;
 use super::interrupt::{self, Stopper};
 use crate::out::{Out, Settings};
 
-const LOOK_AGAIN: Duration = Duration::from_millis(100);
 const PLAN: PlanId = PlanId::new(1);
 
 struct Running {
@@ -104,7 +102,7 @@ impl Ended {
     clippy::too_many_arguments,
     reason = "the ports and the terminal, each a seam the tests use"
 )]
-pub(crate) fn carry_out(
+pub fn carry_out(
     plan: Plan,
     confirm: Confirm,
     typed: Option<&str>,
@@ -122,7 +120,7 @@ pub(crate) fn carry_out(
     clippy::too_many_arguments,
     reason = "the ports and the terminal, each a seam the tests use"
 )]
-pub(crate) fn carry_out_steps(
+pub fn carry_out_steps(
     plan: Plan,
     confirm: Confirm,
     typed: Option<&str>,
@@ -147,7 +145,7 @@ pub(crate) fn carry_out_steps(
         if exit == Exit::NeedsYes {
             let error = paint.error("no terminal to ask on");
             let hint = paint.hint("pass --yes to carry it out");
-            writeln!(out, "\n{error}\n{hint}").ok();
+            writeln!(out, "\n{error}\n{hint}");
         }
 
         return Ended::early(exit);
@@ -170,9 +168,9 @@ pub(crate) fn carry_out_steps(
     match fallback {
         Some(sudo) if first_run.asked_not => {
             if json {
-                write!(out, "{}", warning_line(super::root::SUDO_NOTE)).ok();
+                write!(out, "{}", warning_line(super::root::SUDO_NOTE));
             } else {
-                writeln!(out, "\n{}", paint.warning(super::root::SUDO_NOTE)).ok();
+                writeln!(out, "\n{}", paint.warning(super::root::SUDO_NOTE));
             }
 
             let sudo = Attempt {
@@ -213,9 +211,9 @@ pub fn cannot_ask(settings: Settings) -> Exit {
 
 /// A blank line between printed text and the question after it. A
 /// question with nothing printed above goes without, it would look stray.
-pub(crate) fn set_apart(prompt: &dyn Prompt, yes: bool, out: &mut Out<'_>) {
+pub fn set_apart(prompt: &dyn Prompt, yes: bool, out: &mut Out<'_>) {
     if !yes && prompt.is_terminal() {
-        writeln!(out).ok();
+        writeln!(out);
     }
 }
 
@@ -322,11 +320,13 @@ fn follow(
             stop(run, press, &mut look, out);
         }
 
-        let report = match run.service.wait_for(LOOK_AGAIN) {
-            Ok(report) => report,
-            Err(RecvTimeoutError::Timeout) => continue,
-            Err(RecvTimeoutError::Disconnected) => break,
+        let received = crossbeam_channel::select! {
+            recv(run.service.reports()) -> received => run.service.took(received),
+            // The presses are counted, so the top of the loop takes them.
+            recv(stopper.woken()) -> _woken => continue,
         };
+
+        let Some(report) = received else { break };
 
         run.gate.note(&report);
 

@@ -24,6 +24,7 @@ toolbox-text.workspace = true
 regex.workspace = true
 fluent-syntax.workspace = true
 serde_json.workspace = true
+toml.workspace = true
 
 [dev-dependencies]
 proptest.workspace = true

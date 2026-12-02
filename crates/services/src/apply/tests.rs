@@ -1,6 +1,7 @@
 mod budget;
 mod finish;
 mod gates;
+mod panic;
 mod secrets;
 mod session;
 mod size;

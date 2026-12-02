@@ -1,5 +1,4 @@
 use jiff::Timestamp;
-use jiff::tz::TimeZone;
 
 #[cfg(test)]
 mod tests;
@@ -62,17 +61,5 @@ pub fn format_record(
 
 /// UTC ISO 8601 with milliseconds.
 fn timestamp(time: Timestamp) -> String {
-    let since = time.max(Timestamp::UNIX_EPOCH);
-    let utc = since.to_zoned_datetime(TimeZone::UTC);
-
-    format!(
-        "{:04}-{:02}-{:02}T{:02}:{:02}:{:02}.{:03}Z",
-        utc.year(),
-        utc.month(),
-        utc.day(),
-        utc.hour(),
-        utc.minute(),
-        utc.second(),
-        since.subsec_nanosecond() / 1_000_000
-    )
+    format!("{:.3}", time.max(Timestamp::UNIX_EPOCH))
 }

@@ -1,5 +1,6 @@
 mod one_offs;
 
+use std::borrow::Cow;
 use std::collections::BTreeSet;
 
 use super::ChangeSet;
@@ -13,6 +14,8 @@ use crate::{Snapshot, SummaryCode};
 /// Work that leaves no state behind, like the maintenance operations: it
 /// needs no probe and is done once an apply succeeded.
 struct Chores;
+
+impl crate::domain::Sealed for Chores {}
 
 impl Domain for Chores {
     type Item = String;
@@ -36,7 +39,9 @@ impl Domain for Chores {
         Vec::new()
     }
 
-    named_key!();
+    fn key(item: &Self::Item) -> Cow<'_, str> {
+        crate::domains::named_key(item)
+    }
 
     fn summary(item: &String, wish: &Toggle) -> Summary {
         Summary::toggle(*wish, SummaryCode::HblockOn, SummaryCode::HblockOff, item)
@@ -66,6 +71,8 @@ impl<'de> serde::Deserialize<'de> for BadWish {
 
 struct BadSave;
 
+impl crate::domain::Sealed for BadSave {}
+
 impl Domain for BadSave {
     type Item = String;
     type State = ();
@@ -87,7 +94,9 @@ impl Domain for BadSave {
         Vec::new()
     }
 
-    named_key!();
+    fn key(item: &Self::Item) -> Cow<'_, str> {
+        crate::domains::named_key(item)
+    }
 
     fn summary(item: &String, _wish: &BadWish) -> Summary {
         Summary::of(SummaryCode::PackageInstall, item)

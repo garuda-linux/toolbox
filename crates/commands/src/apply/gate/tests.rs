@@ -1,3 +1,6 @@
+use std::thread;
+use std::time::{Duration, Instant};
+
 use toolbox_plan::StepId;
 use toolbox_plan::protocol::{Event, Outcome};
 use toolbox_services::apply::{PlanId, Report};
@@ -108,4 +111,35 @@ fn only_a_question_for_a_secret_counts() {
         .unwrap();
 
     assert!(!asks_secret(provider));
+}
+
+#[test]
+fn a_step_that_starts_wakes_the_wait_at_once() {
+    let gate = Gate::default();
+    let started = Instant::now();
+
+    let opened = thread::scope(|scope| {
+        let waited = scope.spawn(|| gate.wait_open(Duration::from_secs(60)));
+
+        // Lets the wait begin first, so only the note can end it early.
+        thread::sleep(Duration::from_millis(50));
+        gate.note(&Report::Step(Event::Started { step: step() }));
+        waited.join().unwrap()
+    });
+
+    assert!(opened);
+    assert!(started.elapsed() < Duration::from_secs(30));
+}
+
+#[test]
+fn a_finished_plan_ends_the_wait_with_the_gate_shut() {
+    let gate = Gate::default();
+    gate.note(&Report::PlanFinished {
+        plan: PlanId::new(1),
+        succeeded: true,
+    });
+
+    let started = Instant::now();
+    assert!(!gate.wait_open(Duration::from_secs(60)));
+    assert!(started.elapsed() < Duration::from_secs(30));
 }

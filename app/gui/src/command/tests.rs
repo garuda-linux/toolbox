@@ -1,6 +1,7 @@
 use std::collections::BTreeSet;
 
 use egui::{Event, InputState, Key, KeyboardShortcut, Modifiers};
+use strum::VariantArray as _;
 
 use super::shortcuts::{consume, ranked};
 use super::{AppCommand, Command, ConsoleCommand, UiCommand, channel};
@@ -21,8 +22,9 @@ fn the_first_nine_pages_have_a_digit_and_the_rest_none() {
 
 #[test]
 fn no_two_commands_share_a_shortcut() {
-    let commands = PageId::ALL
-        .into_iter()
+    let commands = PageId::VARIANTS
+        .iter()
+        .copied()
         .map(UiCommand::Navigate)
         .chain(UiCommand::ACTIONS);
 
@@ -133,8 +135,9 @@ fn the_shortcut_with_the_most_modifiers_takes_the_press() {
 
 #[test]
 fn only_removing_every_change_is_destructive() {
-    let commands = PageId::ALL
-        .into_iter()
+    let commands = PageId::VARIANTS
+        .iter()
+        .copied()
         .map(UiCommand::Navigate)
         .chain(UiCommand::ACTIONS)
         .chain([UiCommand::ReviewChanges, UiCommand::ClearChanges]);
@@ -149,8 +152,9 @@ fn only_removing_every_change_is_destructive() {
 #[test]
 fn every_command_has_a_tooltip_in_every_language() {
     let ctx = egui::Context::default();
-    let commands: Vec<UiCommand> = PageId::ALL
-        .into_iter()
+    let commands: Vec<UiCommand> = PageId::VARIANTS
+        .iter()
+        .copied()
         .map(UiCommand::Navigate)
         .chain(UiCommand::ACTIONS)
         .chain([UiCommand::ReviewChanges, UiCommand::ClearChanges])

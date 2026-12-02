@@ -4,7 +4,7 @@ pub(super) mod listings;
 use listings::{BARE_METAL, INSTALLED, laptop_from_the_live_iso, lvm_with_only_swap};
 use toolbox_plan::{
     DiskDevice, PartitionDevice, Password, PlannedAction, RepairRoot, RepairWork, RootAction,
-    RootLayout, Segment, VolumeDevice,
+    RootLayout, Segment, VariantArray as _, VolumeDevice,
 };
 
 use super::{
@@ -278,7 +278,7 @@ fn a_rebuild_on_uefi_names_the_esp_of_the_systems_disk() {
 
 #[test]
 fn tools_are_named_by_their_program() {
-    let names: Vec<_> = Tool::ALL.into_iter().map(Tool::name).collect();
+    let names: Vec<_> = Tool::VARIANTS.iter().copied().map(Tool::name).collect();
 
     assert_eq!(names, ["lsblk", "grub-install", "cryptsetup"]);
 }

@@ -21,13 +21,13 @@ pub fn set_language(ctx: &Context, language: &LanguageIdentifier) {
 }
 
 pub fn text(ctx: &Context, id: &str) -> Cow<'static, str> {
-    text_in(language(ctx), id)
+    text_in(&language(ctx), id)
 }
 
 /// [`text`], or `fallback` for an id no file has: catalog texts, whose
 /// English stands in the catalog itself.
 pub fn text_or(ctx: &Context, id: &str, fallback: &str) -> Cow<'static, str> {
-    text_or_in(&language(ctx), id, fallback)
+    Cow::Owned(text_or_in(&language(ctx), id, fallback))
 }
 
 pub fn text_with(ctx: &Context, id: &str, args: &[(&'static str, Arg<'_>)]) -> Cow<'static, str> {

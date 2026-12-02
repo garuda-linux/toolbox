@@ -1,3 +1,5 @@
+use std::num::NonZeroUsize;
+
 use clap::error::ErrorKind;
 
 use super::super::{Command, ToggleCommand};
@@ -23,7 +25,7 @@ fn output_flags_go_after_the_command_as_before() {
         Some(Command::Toggle(ToggleCommand::List(_)))
     ));
     assert_eq!(cli.color, ColorMode::Never);
-    assert_eq!(cli.width, Some(60));
+    assert_eq!(cli.width.map(NonZeroUsize::get), Some(60));
 }
 
 #[test]

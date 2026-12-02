@@ -12,7 +12,7 @@ use jiff::Timestamp;
 pub use recent::RecentLogSource;
 
 use super::timestamp::parse_timestamp;
-use crate::error::{ProbeError, from_io};
+use crate::error::{Failure, ProbeError, from_io};
 
 /// Relative to the root, so every reader of the log joins it to the root
 /// it was given, and a test root holds its own copy.
@@ -74,9 +74,9 @@ fn open_log(path: &Path) -> Result<File, ProbeError> {
     let kind = file.metadata().map_err(|error| unreadable(path, error))?;
 
     if !kind.is_file() {
-        return Err(ProbeError::NotAFile {
+        return Err(ProbeError::Failed(Failure::NotAFile {
             path: path.to_path_buf(),
-        });
+        }));
     }
 
     Ok(file)

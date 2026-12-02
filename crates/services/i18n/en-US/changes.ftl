@@ -55,6 +55,8 @@ changes-wait-reading = Apply waits until the build orders of { $names } are read
 # Drops an Apply that waits for the build orders.
 changes-cancel-apply = Cancel
 changes-wait-running = Apply waits until the changes being applied are done.
+# Why Apply did not start while garuda-toolbox queue apply runs in a terminal.
+changes-wait-command = Apply waits until garuda-toolbox queue apply in the terminal is done.
 
 # The lines under a queued AUR package. $bases are the packages paru builds,
 # $count the repository packages it installs as dependencies.

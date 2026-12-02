@@ -4,7 +4,7 @@
 
 use std::time::Duration;
 
-use crossbeam_channel::{Receiver, RecvTimeoutError};
+use crossbeam_channel::{Receiver, RecvError, RecvTimeoutError};
 use tokio::runtime::Handle;
 use tokio::sync::mpsc::UnboundedSender;
 use toolbox_core::features::console::HelperFailure;
@@ -92,7 +92,19 @@ impl ApplyHandle {
     /// The next report, `None` once the service is gone. For the command
     /// line, which has no frame to wait for.
     pub fn wait(&self) -> Option<Report> {
-        let report = self.reports.recv().ok()?;
+        self.took(self.reports.recv())
+    }
+
+    /// The reports, for a command line that waits on them and on a signal
+    /// in one `select!`. What it receives goes through [`Self::took`].
+    pub const fn reports(&self) -> &Receiver<Report> {
+        &self.reports
+    }
+
+    /// A report received from [`Self::reports`], `None` once the service
+    /// is gone. Its output counts as read from now on.
+    pub fn took(&self, received: Result<Report, RecvError>) -> Option<Report> {
+        let report = received.ok()?;
         self.gate.leave(report.output_len());
         Some(report)
     }

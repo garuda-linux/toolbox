@@ -1,6 +1,7 @@
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
+use strum::VariantArray as _;
 use tempfile::TempDir;
 use toolbox_catalog::{COMPONENTS, LoadCode};
 
@@ -169,7 +170,7 @@ fn the_colour_schemes_load_and_a_missing_file_leaves_only_the_desktops() {
 /// A dismissed refusal names its page, so each catalog needs a page of its own.
 #[test]
 fn each_catalog_has_its_own_page_and_comes_back_from_it() {
-    for catalog in CatalogId::ALL {
+    for &catalog in CatalogId::VARIANTS {
         assert_eq!(CatalogId::of_page(catalog.page()), Some(catalog));
     }
 

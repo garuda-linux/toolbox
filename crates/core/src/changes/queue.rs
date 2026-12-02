@@ -11,7 +11,8 @@ use crate::domain::{ChangeView, Domain, Stage, Staged};
 use crate::outcome::Outcome;
 use crate::saved::SavedChange;
 
-pub(super) trait Queue: Send + Sync {
+/// `Any`, so the change set finds a domain's own queue behind the trait.
+pub(super) trait Queue: Any + Send + Sync {
     fn domain(&self) -> &'static str;
     fn stage(&self) -> Stage;
     fn one_off(&self) -> bool;
@@ -20,11 +21,10 @@ pub(super) trait Queue: Send + Sync {
     fn drop_done(&mut self, done: &[PlannedAction]);
     fn plan(&self) -> Vec<Staged>;
     fn views(&self) -> Vec<ChangeView>;
+    fn keys(&self) -> Vec<String>;
     fn save(&self) -> Vec<SavedChange>;
     fn remove_key(&mut self, key: &str) -> bool;
     fn set_outcome(&mut self, key: &str, outcome: Outcome);
-    fn as_any(&self) -> &dyn Any;
-    fn as_any_mut(&mut self) -> &mut dyn Any;
     fn boxed_clone(&self) -> Box<dyn Queue>;
 }
 
@@ -115,10 +115,17 @@ where
             .iter()
             .map(|(item, entry)| ChangeView {
                 domain: D::ID,
-                key: D::key(item),
+                key: D::key(item).into_owned(),
                 summary: D::summary(item, &entry.wish),
                 outcome: entry.outcome,
             })
+            .collect()
+    }
+
+    fn keys(&self) -> Vec<String> {
+        self.changes
+            .keys()
+            .map(|item| D::key(item).into_owned())
             .collect()
     }
 
@@ -166,14 +173,6 @@ where
         {
             entry.outcome = outcome;
         }
-    }
-
-    fn as_any(&self) -> &dyn Any {
-        self
-    }
-
-    fn as_any_mut(&mut self) -> &mut dyn Any {
-        self
     }
 
     fn boxed_clone(&self) -> Box<dyn Queue> {

@@ -1,19 +1,21 @@
 use std::io;
 use std::path::PathBuf;
+use std::sync::Arc;
 
 use super::{CatalogError, FileProblem, LoadCode, LoadProblem, Problem};
 
 fn unreadable() -> CatalogError {
     CatalogError::Read {
         path: PathBuf::from("/usr/share/garuda-toolbox/catalog/gaming.toml"),
-        error: io::Error::from(io::ErrorKind::NotFound),
+        error: Arc::new(io::Error::from(io::ErrorKind::NotFound)),
     }
 }
 
-fn syntax_file(error: &str) -> FileProblem {
+/// The parser's error for the broken `text`.
+fn syntax_file(text: &str) -> FileProblem {
     FileProblem::Syntax {
         source_name: "a.toml".to_owned(),
-        error: error.to_owned(),
+        error: toml::from_str::<toml::Table>(text).unwrap_err(),
     }
 }
 
@@ -44,7 +46,7 @@ fn a_load_problem_keeps_the_code_and_the_file_with_its_words() {
         problem.problems,
         [FileProblem::Read {
             path: PathBuf::from("/usr/share/garuda-toolbox/catalog/gaming.toml"),
-            error: io::Error::from(io::ErrorKind::NotFound).to_string(),
+            error: Arc::new(io::Error::from(io::ErrorKind::NotFound)),
         }]
     );
 }
@@ -53,14 +55,14 @@ fn a_load_problem_keeps_the_code_and_the_file_with_its_words() {
 fn several_problems_take_the_first_code_and_every_file() {
     let first = LoadProblem {
         code: LoadCode::Syntax,
-        problems: vec![syntax_file("line 1")],
+        problems: vec![syntax_file("= 3")],
     };
 
     let second = LoadProblem {
         code: LoadCode::Unreadable,
         problems: vec![FileProblem::Read {
             path: PathBuf::from("b.toml"),
-            error: "not found".to_owned(),
+            error: Arc::new(io::Error::from(io::ErrorKind::NotFound)),
         }],
     };
 
@@ -69,10 +71,10 @@ fn several_problems_take_the_first_code_and_every_file() {
         Some(LoadProblem {
             code: LoadCode::Syntax,
             problems: vec![
-                syntax_file("line 1"),
+                syntax_file("= 3"),
                 FileProblem::Read {
                     path: PathBuf::from("b.toml"),
-                    error: "not found".to_owned(),
+                    error: Arc::new(io::Error::from(io::ErrorKind::NotFound)),
                 },
             ],
         })

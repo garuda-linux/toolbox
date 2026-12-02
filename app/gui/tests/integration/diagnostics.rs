@@ -28,7 +28,7 @@ impl DiagnosticSource for Fake {
     fn collect(&self, collector: Collector, _cancel: &Arc<AtomicBool>) -> Option<Outcome> {
         Some(Outcome::Report(format!(
             "{} says hello\n\u{1b}[33mwarning: something\u{1b}[0m\nlast line\n",
-            collector.as_str()
+            collector.into_str()
         )))
     }
 }

@@ -6,7 +6,7 @@ use ashpd::desktop::ResponseError;
 use ashpd::desktop::file_chooser::{FileFilter, SelectedFiles};
 use tokio::runtime::Handle;
 
-use crate::file_path;
+use crate::app_icons::file_path;
 
 /// What the desktop's file dialog gave back.
 #[derive(Clone, Debug, PartialEq, Eq)]

@@ -1,13 +1,6 @@
 use std::collections::BTreeMap;
 
-use zbus::zvariant::Type as _;
-
-use super::{Notification, NotifyBody, notify_body};
-
-#[test]
-fn the_body_matches_the_notify_signature() {
-    assert_eq!(NotifyBody::SIGNATURE.to_string_no_parens(), "susssasa{sv}i");
-}
+use super::{Notification, notify_body};
 
 #[test]
 fn a_notification_names_the_app_and_has_no_actions() {

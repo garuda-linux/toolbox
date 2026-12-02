@@ -7,7 +7,6 @@
 #[cfg(test)]
 mod tests;
 
-use std::io::Write as _;
 use std::path::Path;
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
@@ -104,7 +103,7 @@ pub fn files(catalog: &ConfigFileCatalog, listing: &Listing) -> Vec<FileRow> {
 
 /// The write-back plan of an edit that changed something, `None` when
 /// the copy is as the file was.
-pub(crate) fn write_back(
+pub fn write_back(
     file: &EditedFile,
     original: &ConfigText,
     edited: ConfigText,
@@ -113,7 +112,7 @@ pub(crate) fn write_back(
 }
 
 /// The files as a list with a header, since a key and a path look alike.
-fn file_listing(rows: &[FileRow]) -> Shown<'_> {
+fn file_listing<'a>(rows: &[&'a FileRow]) -> Shown<'a> {
     let note = |row: &FileRow| match (row.read_only, row.admin) {
         (true, _) => "read only",
         (false, true) => "root",
@@ -121,7 +120,7 @@ fn file_listing(rows: &[FileRow]) -> Shown<'_> {
     };
 
     let read_only = rows.iter().filter(|row| row.read_only).count();
-    let needs_root = |row: &&FileRow| row.admin && !row.read_only;
+    let needs_root = |row: &&&FileRow| row.admin && !row.read_only;
     let root = rows.iter().filter(needs_root).count();
     let mut summary = vec![rows.len().to_string()];
     match root {
@@ -178,7 +177,7 @@ fn show(
 
     match text {
         Ok(text) => {
-            write!(out, "{}", OutsideText::keep_lines(&text)).ok();
+            write!(out, "{}", OutsideText::keep_lines(&text));
             Exit::Success
         }
         Err((what, raw)) => {
@@ -228,7 +227,7 @@ fn edit(
 
     let copies = EditFolder::from_env(
         |key| std::env::var_os(key),
-        &toolbox_config::Paths::from_process().cache_dir(),
+        toolbox_config::Paths::from_process().cache_dir().as_deref(),
     );
 
     let name = match &file {
@@ -324,11 +323,11 @@ fn review(
 
     let shown = Diff::new(original.as_str(), edited.as_str()).plain();
     let Some(plan) = write_back(file, original, edited) else {
-        writeln!(out, "Nothing to do, the file is unchanged").ok();
+        writeln!(out, "Nothing to do, the file is unchanged");
         return Exit::Success;
     };
 
-    write!(out, "{shown}").ok();
+    write!(out, "{shown}");
     run(Ok(plan), args.confirm, None, runtime, out)
 }
 
@@ -367,7 +366,7 @@ fn unknown(key: &str, out: &mut Out<'_>) -> Exit {
 
     let known = super::names::config_keys();
     if let Some(hint) = did_you_mean(key, known.iter().map(String::as_str)) {
-        writeln!(out, "{}", out.paint().hint(&hint)).ok();
+        writeln!(out, "{}", out.paint().hint(&hint));
     }
 
     Exit::Unavailable
@@ -375,7 +374,7 @@ fn unknown(key: &str, out: &mut Out<'_>) -> Exit {
 
 /// Why a root-owned file was not read, in the page's codes, and the
 /// program's own words for `--verbose`.
-pub(crate) fn read_problem(problem: &ReadProblem) -> (String, String) {
+pub fn read_problem(problem: &ReadProblem) -> (String, String) {
     let code = match problem {
         ReadProblem::Refused(reason) => reason.into_str(),
         ReadProblem::NotRun(refusal) => refusal.code(),

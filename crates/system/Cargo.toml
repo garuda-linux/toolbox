@@ -26,11 +26,12 @@ serde_json.workspace = true
 thiserror.workspace = true
 toolbox-exec.workspace = true
 toolbox-catalog.workspace = true
+toolbox-config.workspace = true
 toolbox-plan.workspace = true
 toolbox-text.workspace = true
 toolbox-state.workspace = true
 toolbox-pty.workspace = true
-zbus.workspace = true
+zbus = { workspace = true, features = ["proxy"] }
 tokio = { workspace = true, features = ["rt", "sync", "macros", "time", "process"] }
 tempfile.workspace = true
 

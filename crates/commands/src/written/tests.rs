@@ -2,7 +2,8 @@ use std::io::{self, Write};
 
 use toolbox_cli::Exit;
 
-use super::Written;
+use super::finished;
+use crate::out::{Out, Settings};
 
 struct Failing(io::ErrorKind);
 
@@ -12,30 +13,37 @@ impl Write for Failing {
     }
 
     fn flush(&mut self) -> io::Result<()> {
-        Ok(())
+        Err(io::Error::from(io::ErrorKind::Other))
     }
+}
+
+fn written(writer: &mut dyn Write, exit: Exit) -> Result<Exit, io::ErrorKind> {
+    let mut out = Out::new(writer, Settings::default());
+    write!(out, "rows");
+    write!(out, "more rows");
+    finished(exit, out.finish().failed)
 }
 
 #[test]
 fn output_that_reached_its_reader_keeps_the_exit_code() {
-    let mut out = Written::new(Vec::new());
-    write!(out, "rows").ok();
-
-    assert_eq!(out.finish(Exit::Attention), Ok(Exit::Attention));
+    assert_eq!(
+        written(&mut Vec::new(), Exit::Attention),
+        Ok(Exit::Attention)
+    );
 }
 
 #[test]
-fn output_that_failed_ends_as_a_failure() {
-    let mut out = Written::new(Failing(io::ErrorKind::StorageFull));
-    write!(out, "rows").ok();
-
-    assert_eq!(out.finish(Exit::Success), Err(io::ErrorKind::StorageFull));
+fn output_that_failed_ends_as_a_failure_of_the_first_error() {
+    assert_eq!(
+        written(&mut Failing(io::ErrorKind::StorageFull), Exit::Success),
+        Err(io::ErrorKind::StorageFull)
+    );
 }
 
 #[test]
 fn a_reader_that_stopped_reading_ends_the_command_quietly() {
-    let mut out = Written::new(Failing(io::ErrorKind::BrokenPipe));
-    write!(out, "rows").ok();
-
-    assert_eq!(out.finish(Exit::Success), Ok(Exit::Success));
+    assert_eq!(
+        written(&mut Failing(io::ErrorKind::BrokenPipe), Exit::Success),
+        Ok(Exit::Success)
+    );
 }

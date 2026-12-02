@@ -9,7 +9,7 @@ use super::{
     AurUpdateSource, HealthIssue, HealthLevel, HealthSource, MergeSource, PendingUpdate, Status,
     StatusSources, UpdateLogSource, UpdateSource, probe_status,
 };
-use crate::{HostSource, ProbeError};
+use crate::{Failure, HostSource, ProbeError};
 
 struct FakeUpdates(Result<Vec<PendingUpdate>, ProbeError>);
 
@@ -180,6 +180,6 @@ fn a_panicking_probe_fails_only_its_field() {
 
     let status = probe_status(&sources);
 
-    assert_eq!(status.updates, Err(ProbeError::Panicked));
+    assert_eq!(status.updates, Err(ProbeError::Failed(Failure::Panicked)));
     assert_eq!(status.aur_updates, Err(ProbeError::Unavailable));
 }

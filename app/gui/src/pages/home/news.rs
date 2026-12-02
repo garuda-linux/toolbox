@@ -7,6 +7,7 @@ use toolbox_gui_kit::fonts::{BODY, SECTION, SMALL, Weight};
 use toolbox_gui_kit::widgets::{Tone, card, card_row, rich, split_row, tag, text_link};
 use toolbox_gui_kit::{Loadable, UiExt as _, tokens};
 use toolbox_news::{News, Post, Source};
+use toolbox_plan::VariantArray as _;
 
 use crate::i18n::Arg;
 use crate::pages::PageContext;
@@ -54,7 +55,7 @@ fn heading(ui: &mut Ui) {
         |ui| {
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 // Right to left, so Garuda's link stands first when read.
-                for source in Source::ALL.into_iter().rev() {
+                for &source in Source::VARIANTS.iter().rev() {
                     let text = i18n::text(&ctx, source_page_id(source));
                     if text_link(ui, &text, &text).clicked() {
                         links::open(&ctx, source.page());

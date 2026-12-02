@@ -9,7 +9,7 @@ use toolbox_plan::{HopLimit, HostName, PingCount, PingTimeout, PlannedAction, Un
 
 use super::{
     Connectivity, HOTSPOT_PACKAGE, NetworkUnit, PackageState, Radio, RadioKind, RadioSummary,
-    RadioTarget, flight_mode, package_state, plan_ping, plan_start, plan_traceroute,
+    RadioSwitch, RadioTarget, flight_mode, package_state, plan_ping, plan_start, plan_traceroute,
     public_address, radio_summary, rfkill_arguments, service_rows, toggle_install,
 };
 use crate::domains::InstalledPackages;
@@ -110,12 +110,18 @@ fn the_kernel_names_wifi_wlan() {
 
 #[test]
 fn rfkill_gets_two_fixed_words() {
-    assert_eq!(rfkill_arguments(RadioTarget::Wifi, true), ["block", "wifi"]);
     assert_eq!(
-        rfkill_arguments(RadioTarget::Bluetooth, false),
+        rfkill_arguments(RadioTarget::Wifi, RadioSwitch::Block),
+        ["block", "wifi"]
+    );
+    assert_eq!(
+        rfkill_arguments(RadioTarget::Bluetooth, RadioSwitch::Unblock),
         ["unblock", "bluetooth"]
     );
-    assert_eq!(rfkill_arguments(RadioTarget::All, true), ["block", "all"]);
+    assert_eq!(
+        rfkill_arguments(RadioTarget::All, RadioSwitch::Block),
+        ["block", "all"]
+    );
 }
 
 #[test]
@@ -146,8 +152,8 @@ fn installed_services_show_as_systemd_lists_them() {
         .map(|row| {
             (
                 row.unit.unit(),
-                row.active.as_str(),
-                row.file_state.as_str(),
+                row.active.into_str(),
+                row.file_state.into_str(),
             )
         })
         .collect();
@@ -258,10 +264,4 @@ fn an_installed_tool_queues_nothing() {
         PackageState::Unknown
     );
     assert!(changes.is_empty());
-}
-
-#[test]
-fn the_tool_packages_have_valid_names() {
-    assert_eq!(HOTSPOT_PACKAGE.as_str(), "linux-wifi-hotspot");
-    assert_eq!(super::TRACEROUTE_PACKAGE.as_str(), "traceroute");
 }

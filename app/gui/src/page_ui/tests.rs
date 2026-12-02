@@ -1,5 +1,6 @@
 use std::collections::BTreeSet;
 
+use strum::VariantArray as _;
 use toolbox_gui_kit::tokens::Hue;
 
 use super::{GroupLook as _, PageLook as _, SEARCH_ICON};
@@ -7,14 +8,17 @@ use crate::page::PageId;
 
 #[test]
 fn pages_have_distinct_icons() {
-    let icons: BTreeSet<_> = PageId::ALL.iter().map(|page| page.icon().name()).collect();
+    let icons: BTreeSet<_> = PageId::VARIANTS
+        .iter()
+        .map(|page| page.icon().name())
+        .collect();
 
-    assert_eq!(icons.len(), PageId::ALL.len());
+    assert_eq!(icons.len(), PageId::VARIANTS.len());
 }
 
 #[test]
 fn the_search_entry_has_a_glyph_no_page_has() {
-    for page in PageId::ALL {
+    for &page in PageId::VARIANTS {
         assert_ne!(
             page.icon(),
             SEARCH_ICON,
@@ -25,7 +29,7 @@ fn the_search_entry_has_a_glyph_no_page_has() {
 
 #[test]
 fn only_about_takes_the_information_glyph() {
-    for page in PageId::ALL {
+    for &page in PageId::VARIANTS {
         if page != PageId::About {
             assert_ne!(
                 page.icon(),

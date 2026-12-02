@@ -4,8 +4,6 @@
 #[cfg(test)]
 mod tests;
 
-use std::io::Write as _;
-
 use toolbox_cli::Exit;
 use toolbox_cli::args::Confirm;
 use toolbox_cli::output::{INDENT, Paint, Row};
@@ -37,17 +35,17 @@ pub(super) fn planned_out(
                 None,
             );
 
-            write!(out, "{line}").ok();
+            write!(out, "{line}");
             return Some(Exit::NeedsYes);
         }
 
-        write!(out, "{}", events::planned(plan)).ok();
+        write!(out, "{}", events::planned(plan));
         if confirm.dry_run {
             return Some(Exit::Success);
         }
 
         if plan.steps().is_empty() {
-            write!(out, "{}", events::done(true)).ok();
+            write!(out, "{}", events::done(true));
             return Some(Exit::Success);
         }
 
@@ -55,21 +53,21 @@ pub(super) fn planned_out(
     }
 
     if plan.steps().is_empty() {
-        writeln!(out, "Nothing to do").ok();
+        writeln!(out, "Nothing to do");
         return Some(Exit::Success);
     }
 
-    write!(out, "{}", planned(paint, plan)).ok();
+    write!(out, "{}", planned(paint, plan));
     if confirm.dry_run {
         let hint = paint.hint("run it without --dry-run to carry it out");
-        writeln!(out, "\n{hint}").ok();
+        writeln!(out, "\n{hint}");
         return Some(Exit::Success);
     }
 
     if typing && !terminal {
         let error = paint.error("a step asks questions while it runs");
         let hint = paint.hint("run it in a terminal and answer them there");
-        writeln!(out, "\n{error}\n{hint}").ok();
+        writeln!(out, "\n{error}\n{hint}");
         return Some(Exit::NeedsYes);
     }
 

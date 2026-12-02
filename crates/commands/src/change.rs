@@ -4,7 +4,7 @@
 mod service;
 #[cfg(test)]
 mod tests;
-pub(crate) mod why;
+pub mod why;
 
 use toolbox_catalog::ToggleCatalog;
 use toolbox_cli::Exit;
@@ -22,7 +22,7 @@ pub use self::service::{UnitLookup, service, service_onto};
 
 /// What a read of pacman's databases that failed is called on the command
 /// line, with `not available:` in front as [`crate::out::unavailable`] adds it.
-pub(crate) const DATABASES_UNREAD: &str = "pacman's databases could not be read";
+pub const DATABASES_UNREAD: &str = "pacman's databases could not be read";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Refused {
@@ -125,7 +125,7 @@ pub fn toggle(
 /// # Errors
 ///
 /// [`Refused`] for an unknown id or a click the page would refuse.
-pub(crate) fn toggle_onto(
+pub fn toggle_onto(
     catalogs: &[&ToggleCatalog],
     id: &str,
     want: Toggle,
@@ -147,7 +147,7 @@ pub(crate) fn toggle_onto(
     toggles::toggle(catalog, id, want, snapshot, changes).map_err(toggle_refused)
 }
 
-pub(super) fn toggle_refused(refused: CoreRefused<toggles::Refusal>) -> Refused {
+pub fn toggle_refused(refused: CoreRefused<toggles::Refusal>) -> Refused {
     let name = refused.subject;
 
     match refused.refusal {
@@ -176,7 +176,7 @@ pub fn app(apps: &Apps, id: &str, want: Toggle, snapshot: &Snapshot) -> Result<P
 /// # Errors
 ///
 /// [`Refused::Unknown`] for an id the catalog lacks.
-pub(crate) fn app_onto(
+pub fn app_onto(
     apps: &Apps,
     id: &str,
     want: Toggle,
@@ -218,7 +218,7 @@ pub fn kernel(
 /// # Errors
 ///
 /// As [`kernel`].
-pub(crate) fn kernel_onto(
+pub fn kernel_onto(
     kernels: &[Kernel],
     name: &PackageName,
     change: KernelChange,
@@ -284,7 +284,7 @@ pub fn task(id: &str, upgrader: Upgrader) -> Result<(Plan, Option<String>), Refu
 /// # Errors
 ///
 /// [`Refused::Rule`] with the line `why` gives for what `edit` refused.
-pub(crate) fn page_edit<E, W>(
+pub fn page_edit<E, W>(
     changes: &mut ChangeSet,
     snapshot: &Snapshot,
     why: impl FnOnce(E) -> W,

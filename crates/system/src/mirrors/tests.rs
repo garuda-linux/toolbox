@@ -103,10 +103,13 @@ fn no_saved_file_is_unreadable() {
     let folder = tempfile::tempdir().unwrap();
     let program = stand_in(folder.path(), "exit 0");
 
-    assert!(matches!(
-        rank(&program).unwrap_err(),
-        RankProblem::Unreadable(_)
-    ));
+    let problem = rank(&program).unwrap_err();
+
+    assert!(matches!(problem, RankProblem::Unreadable(_)));
+    assert!(
+        std::error::Error::source(&problem).is_some(),
+        "the read error stays the source"
+    );
 }
 
 #[test]

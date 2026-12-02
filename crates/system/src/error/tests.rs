@@ -3,7 +3,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
-use super::{MissingFact, ProbeError, Stop, Subject, from_io};
+use super::{Failure, MissingFact, ProbeError, Stop, Subject, from_io};
 
 fn json() -> Arc<serde_json::Error> {
     Arc::new(serde_json::from_str::<u8>("x").unwrap_err())
@@ -12,9 +12,9 @@ fn json() -> Arc<serde_json::Error> {
 #[test]
 fn a_missing_fact_names_its_source() {
     assert_eq!(
-        ProbeError::Missing(MissingFact::UserId {
+        ProbeError::Failed(Failure::Missing(MissingFact::UserId {
             path: PathBuf::from("/proc/self/status"),
-        })
+        }))
         .reason(),
         Some("/proc/self/status names no user id".to_owned())
     );
@@ -22,19 +22,19 @@ fn a_missing_fact_names_its_source() {
 
 #[test]
 fn a_failure_reads_its_reason_behind_the_prefix() {
-    let timed_out = ProbeError::TimedOut {
+    let timed_out = ProbeError::Failed(Failure::TimedOut {
         command_line: "sleep 60".to_owned(),
         after: Duration::from_millis(500),
-    };
+    });
 
     assert_eq!(
         timed_out.to_string(),
         "probe failed: sleep 60: no answer within 0.5 s, stopped"
     );
     assert_eq!(
-        ProbeError::NotAFile {
+        ProbeError::Failed(Failure::NotAFile {
             path: PathBuf::from("/var/log/pacman.log")
-        }
+        })
         .reason()
         .as_deref(),
         Some("/var/log/pacman.log is no file")
@@ -48,10 +48,10 @@ fn a_failure_reads_its_reason_behind_the_prefix() {
 
 #[test]
 fn a_stop_names_why() {
-    let stopped = ProbeError::Stopped {
+    let stopped = ProbeError::Failed(Failure::Stopped {
         command_line: "lsblk".to_owned(),
         why: Stop::TooLarge,
-    };
+    });
 
     assert_eq!(
         stopped.reason().as_deref(),
@@ -61,29 +61,31 @@ fn a_stop_names_why() {
 
 #[test]
 fn a_wrapped_error_stays_the_source() {
-    let error = ProbeError::Json {
+    let error = ProbeError::Failed(Failure::Json {
         what: Subject::RouteList,
         error: json(),
-    };
+    });
 
     assert!(std::error::Error::source(&error).is_some());
-    assert!(std::error::Error::source(&ProbeError::Panicked).is_none());
+    assert!(std::error::Error::source(&ProbeError::Failed(Failure::Panicked)).is_none());
 }
 
 #[test]
 fn failures_are_equal_when_of_one_kind_and_text() {
-    let parse = |what: &str| ProbeError::Json {
-        what: Subject::Data(what.to_owned()),
-        error: json(),
+    let parse = |what: &str| {
+        ProbeError::Failed(Failure::Json {
+            what: Subject::Data(what.to_owned()),
+            error: json(),
+        })
     };
 
     assert_eq!(parse("ip"), parse("ip"));
     assert_ne!(parse("ip"), parse("health"));
     assert_ne!(
-        ProbeError::Io {
+        ProbeError::Failed(Failure::Io {
             what: Subject::Data("ip".to_owned()),
             error: Arc::new(io::Error::other(json().to_string())),
-        },
+        }),
         parse("ip"),
         "the same words of another kind"
     );

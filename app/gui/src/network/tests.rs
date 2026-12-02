@@ -9,7 +9,9 @@ use toolbox_core::features::network::{
 };
 use toolbox_https::RequestError;
 use toolbox_services::address::AddressSource;
-use toolbox_system::{Cards, Checked, NetworkActions, NetworkSource, ProbeError};
+use toolbox_system::{
+    Cards, Checked, ConnectivityCheck, NetworkActions, NetworkSource, ProbeError,
+};
 
 use super::{Address, Network, NetworkSetup, Read};
 use crate::testing::until;
@@ -72,7 +74,7 @@ impl AddressSource for Service {
 }
 
 impl NetworkActions for Actions {
-    fn connectivity(&self, _recheck: bool) -> Checked {
+    fn connectivity(&self, _check: ConnectivityCheck) -> Checked {
         Box::pin(async { Connectivity::Full })
     }
 

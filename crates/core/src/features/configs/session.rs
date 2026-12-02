@@ -54,6 +54,19 @@ pub struct Session {
 }
 
 impl Phase {
+    /// Whether the edit ended, well or not, so the page may close it.
+    pub const fn is_done(self) -> bool {
+        match self {
+            Self::Saved | Self::Unchanged | Self::Failed => true,
+            Self::Idle
+            | Self::Reading
+            | Self::Starting(_)
+            | Self::Running(_)
+            | Self::Comparing
+            | Self::Review => false,
+        }
+    }
+
     pub const fn code(self) -> &'static str {
         match self {
             Self::Idle => "idle",
@@ -332,7 +345,7 @@ impl Session {
     }
 
     pub fn dismiss(&mut self) {
-        if matches!(self.phase, Phase::Saved | Phase::Unchanged | Phase::Failed) {
+        if self.phase.is_done() {
             *self = Self::default();
         }
     }

@@ -41,6 +41,20 @@ fn an_interval_without_a_unit_or_under_a_second_is_refused() {
     }
 }
 
+/// A longer wait reads as a mistake, and a huge one would overflow the
+/// clock of the next look.
+#[test]
+fn an_interval_over_a_day_is_refused() {
+    let every = |text: &str| status(&["status", "--watch", "--interval", text]).interval;
+    assert_eq!(every("24h").duration(), Duration::from_hours(24));
+
+    for text in ["24h1s", "2d", "9999999999h"] {
+        let given = format!("--interval={text}");
+        let error = parse(&["status", "--watch", &given]).unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::ValueValidation, "{text}");
+    }
+}
+
 #[test]
 fn an_interval_needs_a_watch() {
     let error = parse(&["status", "--interval", "5m"]).unwrap_err();

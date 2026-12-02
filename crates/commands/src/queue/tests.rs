@@ -59,6 +59,10 @@ impl Store for Kept {
         self.edits.borrow_mut().push(edit.clone());
         Ok(())
     }
+
+    fn hold(&self) -> Result<(), Problem> {
+        Ok(())
+    }
 }
 
 fn packages(names: &[&str]) -> ChangeSet {

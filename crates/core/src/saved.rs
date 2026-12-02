@@ -7,6 +7,7 @@
 mod tests;
 
 use std::collections::HashMap;
+use std::io;
 use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
@@ -37,7 +38,7 @@ impl SavedChanges {
     /// before the shape, which another version may have changed.
     /// [`RestoreProblem::Unreadable`] for text that is no saved queue.
     pub fn parse(text: &str) -> Result<Self, RestoreProblem> {
-        let unreadable = |error: serde_json::Error| RestoreProblem::Unreadable(error.to_string());
+        let unreadable = |error: serde_json::Error| RestoreProblem::Unreadable(Arc::new(error));
         let Head { version } = serde_json::from_str(text).map_err(unreadable)?;
         if version != SAVED_VERSION {
             return Err(RestoreProblem::Version(version));
@@ -62,12 +63,16 @@ pub struct SavedChange {
 pub enum RestoreProblem {
     #[error("the saved changes have version {0}, this app reads version {SAVED_VERSION}")]
     Version(u32),
+    /// The text is no saved queue. Shared so the problem stays `Clone`.
     #[error("the saved changes cannot be read: {0}")]
-    Unreadable(String),
+    Unreadable(#[source] Arc<serde_json::Error>),
+    /// The file cannot be read. Shared so the problem stays `Clone`.
+    #[error("the saved changes cannot be read: {0}")]
+    NotRead(#[source] Arc<io::Error>),
     #[error("no domain `{0}` exists anymore")]
     UnknownDomain(String),
-    #[error("a saved `{domain}` change is invalid: {reason}")]
-    Invalid { domain: String, reason: String },
+    #[error("a saved `{domain}` change is invalid: the wish names another target than the item")]
+    WishMismatch { domain: String },
     /// The item or wish does not decode. Shared so the problem stays
     /// `Clone`.
     #[error("a saved `{domain}` change is invalid: {error}")]
@@ -121,7 +126,7 @@ impl Domains {
     ///
     /// When a registered domain has the same [`Domain::ID`] or
     /// [`Domain::STAGE`], or gives one of its [`Domain::CODES`].
-    pub fn with<D>(mut self) -> Result<Self, RegistryError>
+    pub(crate) fn with<D>(mut self) -> Result<Self, RegistryError>
     where
         D: Domain,
     {
@@ -205,13 +210,12 @@ where
         error: Arc::new(error),
     };
 
-    let item: D::Item = serde_json::from_value(saved.item.clone()).map_err(invalid)?;
-    let wish: D::Wish = serde_json::from_value(saved.wish.clone()).map_err(invalid)?;
+    let item = D::Item::deserialize(&saved.item).map_err(invalid)?;
+    let wish = D::Wish::deserialize(&saved.wish).map_err(invalid)?;
 
     if !D::fits(&item, &wish) {
-        return Err(RestoreProblem::Invalid {
+        return Err(RestoreProblem::WishMismatch {
             domain: saved.domain.clone(),
-            reason: "the wish names another target than the item".to_owned(),
         });
     }
 

@@ -163,9 +163,8 @@ pub fn group_choices(
 
 fn queued_new_groups(changes: &ChangeSet) -> Vec<GroupName> {
     changes
-        .queued::<NewGroups>()
-        .into_iter()
-        .map(|(group, _)| group)
+        .queued_iter::<NewGroups>()
+        .map(|(group, _)| group.clone())
         .collect()
 }
 

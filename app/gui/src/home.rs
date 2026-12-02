@@ -138,10 +138,10 @@ impl Home {
 
     /// Whether the last check found garuda-update's program, for a system
     /// whose installed packages are not known.
-    pub fn garuda_update(&self) -> bool {
+    pub fn garuda_update(&self) -> Program {
         self.programs
             .latest()
-            .is_some_and(|programs| programs.garuda_update)
+            .map_or(Program::Missing, |programs| programs.garuda_update)
     }
 
     /// The tools Maintenance opens, none before the first check.
@@ -206,7 +206,7 @@ impl Home {
 
         match command {
             HomeCommand::QueueUpgrade(on) => {
-                let program = Program::of_found(self.garuda_update());
+                let program = self.garuda_update();
                 queue(changes, |changes| {
                     queue_upgrade(Toggle::from_on(*on), changes, snapshot, program);
                 })

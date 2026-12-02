@@ -146,14 +146,12 @@ impl ToggleEntry {
 
 impl RawCheck {
     pub(super) fn validate(self) -> Result<Check, Problem> {
-        let name = Problem::BadName;
-
         Ok(match self {
-            Self::Package(value) => Check::Package(PackageName::new(value).map_err(name)?),
-            Self::Service(value) => Check::Service(UnitName::new(value).map_err(name)?),
-            Self::UserService(value) => Check::UserService(UnitName::new(value).map_err(name)?),
+            Self::Package(value) => Check::Package(PackageName::new(value)?),
+            Self::Service(value) => Check::Service(UnitName::new(value)?),
+            Self::UserService(value) => Check::UserService(UnitName::new(value)?),
             Self::Group(value) => {
-                let group = GroupName::new(value).map_err(name)?;
+                let group = GroupName::new(value)?;
 
                 if group.is_admin() {
                     return Err(Problem::AdminGroup(group.as_str().to_owned()));

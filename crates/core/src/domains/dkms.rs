@@ -6,6 +6,8 @@
 #[cfg(test)]
 mod tests;
 
+use std::borrow::Cow;
+
 use toolbox_plan::{DkmsBuild, RootAction};
 
 use super::each;
@@ -13,6 +15,8 @@ use crate::domain::{Domain, Queued, Stage, Staged, Summary};
 use crate::{Snapshot, SummaryCode};
 
 pub struct DkmsBuilds;
+
+impl crate::domain::Sealed for DkmsBuilds {}
 
 impl Domain for DkmsBuilds {
     type Item = DkmsBuild;
@@ -41,8 +45,8 @@ impl Domain for DkmsBuilds {
         })
     }
 
-    fn key(item: &DkmsBuild) -> String {
-        format!("{}/{} {}", item.module, item.version, item.kernel)
+    fn key(item: &DkmsBuild) -> Cow<'_, str> {
+        Cow::Owned(format!("{}/{} {}", item.module, item.version, item.kernel))
     }
 
     fn summary(item: &DkmsBuild, _wish: &Queued) -> Summary {

@@ -5,6 +5,8 @@
 #[cfg(test)]
 mod tests;
 
+use std::borrow::Cow;
+
 use toolbox_plan::{LocaleEntry, LocaleName, PlannedAction, RootAction, same_locale};
 pub use toolbox_state::locales::{CurrentSystemLocale, EnabledLocales};
 
@@ -18,6 +20,8 @@ pub struct Locales;
 /// enabled, and an apply may enable it first.
 pub struct SystemLocales;
 
+impl crate::domain::Sealed for Locales {}
+
 impl Domain for Locales {
     type Item = LocaleEntry;
     type State = EnabledLocales;
@@ -28,7 +32,7 @@ impl Domain for Locales {
     const CODES: &'static [SummaryCode] = &[SummaryCode::LocaleDisable, SummaryCode::LocaleEnable];
 
     fn is_satisfied(item: &LocaleEntry, wish: &Toggle, state: &EnabledLocales) -> bool {
-        state.0.contains(item) == wish.is_on()
+        super::toggled(item, *wish, state)
     }
 
     /// One `locale-gen` after all edits: it rebuilds every enabled locale
@@ -46,7 +50,9 @@ impl Domain for Locales {
             .collect()
     }
 
-    named_key!();
+    fn key(item: &Self::Item) -> Cow<'_, str> {
+        super::named_key(item)
+    }
 
     fn summary(item: &LocaleEntry, wish: &Toggle) -> Summary {
         Summary::toggle(
@@ -58,13 +64,15 @@ impl Domain for Locales {
     }
 }
 
+impl crate::domain::Sealed for SystemLocales {}
+
 impl Domain for SystemLocales {
     type Item = Single;
     type State = CurrentSystemLocale;
     type Wish = LocaleName;
 
     const ID: &'static str = "system-locale";
-    const STAGE: Stage = Stage::new(Stage::LOCALES.rank() + 10);
+    const STAGE: Stage = Stage::LOCALES.after(10);
     const CODES: &'static [SummaryCode] = &[SummaryCode::SystemLocale];
 
     fn is_satisfied(_item: &Single, wish: &LocaleName, state: &CurrentSystemLocale) -> bool {
@@ -82,7 +90,9 @@ impl Domain for SystemLocales {
         })
     }
 
-    single_key!();
+    fn key(_item: &Single) -> Cow<'_, str> {
+        super::single_key::<Self>()
+    }
 
     fn summary(_item: &Single, wish: &LocaleName) -> Summary {
         Summary::of(SummaryCode::SystemLocale, wish.to_string())

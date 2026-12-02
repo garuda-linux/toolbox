@@ -8,6 +8,7 @@
 //! still reads as off at the usual hour.
 
 use std::fmt;
+use std::str::FromStr;
 use std::time::Duration;
 
 use serde::{Deserialize, Deserializer, Serialize, Serializer, de};
@@ -27,6 +28,13 @@ pub enum RefreshInterval {
     /// Every this many minutes, from [`MIN_MINUTES`] to [`MAX_MINUTES`].
     Minutes(u16),
 }
+
+/// A text that is no [`RefreshInterval`], with the words of the file.
+#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
+#[error(
+    "\"{0}\" is no refresh interval: \"off\", or {MIN_MINUTES} to {MAX_MINUTES} minutes such as \"45m\" or \"3h\""
+)]
+pub struct InvalidRefreshInterval(String);
 
 /// The `[status]` section of the settings file.
 ///
@@ -90,11 +98,10 @@ impl Status {
         self.refresh = refresh;
     }
 
-    pub const fn turned(&self, on: bool) -> RefreshInterval {
-        if on {
-            RefreshInterval::Minutes(self.minutes())
-        } else {
-            RefreshInterval::Off
+    pub const fn turned(&self, toggle: Toggle) -> RefreshInterval {
+        match toggle {
+            Toggle::On => RefreshInterval::Minutes(self.minutes()),
+            Toggle::Off => RefreshInterval::Off,
         }
     }
 }
@@ -141,7 +148,7 @@ impl RefreshInterval {
         Self::Minutes(u16::try_from(held).unwrap_or(MAX_MINUTES))
     }
 
-    fn parse(text: &str) -> Option<Self> {
+    fn parsed(text: &str) -> Option<Self> {
         if text == "off" {
             return Some(Self::Off);
         }
@@ -156,6 +163,14 @@ impl RefreshInterval {
         (MIN_MINUTES..=MAX_MINUTES)
             .contains(&minutes)
             .then_some(Self::Minutes(minutes))
+    }
+}
+
+impl FromStr for RefreshInterval {
+    type Err = InvalidRefreshInterval;
+
+    fn from_str(text: &str) -> Result<Self, Self::Err> {
+        Self::parsed(text).ok_or_else(|| InvalidRefreshInterval(text.to_owned()))
     }
 }
 
@@ -185,12 +200,8 @@ impl<'de> Deserialize<'de> for RefreshInterval {
     where
         D: Deserializer<'de>,
     {
-        let text = String::deserialize(deserializer)?;
-        Self::parse(&text).ok_or_else(|| {
-            de::Error::custom(format!(
-                "\"{text}\" is no refresh interval: \"off\", or {MIN_MINUTES} to {MAX_MINUTES} \
-                 minutes such as \"45m\" or \"3h\""
-            ))
-        })
+        String::deserialize(deserializer)?
+            .parse()
+            .map_err(de::Error::custom)
     }
 }

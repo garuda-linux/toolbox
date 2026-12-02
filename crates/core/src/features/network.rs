@@ -19,7 +19,7 @@ pub use drivers::{
 };
 pub use status::{
     Connectivity, DefaultRoute, NetworkUnit, Radio, RadioAccess, RadioKind, RadioSummary,
-    RadioTarget, ServiceRow, flight_mode, plan_start, public_address, radio_summary,
+    RadioSwitch, RadioTarget, ServiceRow, flight_mode, plan_start, public_address, radio_summary,
     rfkill_arguments, service_rows,
 };
 pub use toolbox_state::network::hardware::{

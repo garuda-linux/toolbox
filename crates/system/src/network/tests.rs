@@ -12,8 +12,8 @@ use zbus::OwnedVariant;
 
 use super::network_manager::connectivity_from_value;
 use super::{NetworkPrograms, NetworkSource as _, SystemNetwork, parse_default_route};
-use crate::ProbeError;
 use crate::test_support::{fake_program, write};
+use crate::{Failure, ProbeError};
 
 /// The Lima VM with a `wg0` link added after its DHCP route.
 const ROUTES: &str = include_str!("fixtures/ip-route-default-two.json");
@@ -242,11 +242,11 @@ fn a_refusing_rfkill_reports_its_complaint() {
         },
     );
 
-    let Err(ProbeError::Command {
+    let Err(ProbeError::Failed(Failure::Command {
         command_line: _,
         status: _,
         stderr: reason,
-    }) = network.set_radio(RadioTarget::Wifi, true)
+    })) = network.set_radio(RadioTarget::Wifi, true)
     else {
         panic!("a refused switch counts as done");
     };

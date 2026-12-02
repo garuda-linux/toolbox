@@ -103,8 +103,8 @@ fn active_states_parse_from_systemd_strings() {
         assert_eq!(ActiveState::parse(text), state, "{text}");
     }
 
-    assert_eq!(ActiveState::Deactivating.as_str(), "deactivating");
-    assert_eq!(ActiveState::Other.as_str(), "other");
+    assert_eq!(ActiveState::Deactivating.into_str(), "deactivating");
+    assert_eq!(ActiveState::Other.into_str(), "other");
 }
 
 #[test]
@@ -124,16 +124,18 @@ fn file_states_fold_runtime_and_link_variants() {
         ("transient", FileState::Transient),
         ("bad", FileState::Bad),
         ("enabled-forever", FileState::Other),
+        ("unknown", FileState::Other),
     ];
 
     for (text, state) in states {
         assert_eq!(FileState::parse(text), state, "{text}");
     }
 
-    assert_eq!(FileState::Masked.as_str(), "masked");
-    assert_eq!(FileState::Unknown.as_str(), "unknown");
-    assert_eq!(FileState::Linked.as_str(), "linked");
-    assert_eq!(FileState::Transient.as_str(), "transient");
+    assert_eq!(FileState::Enabled.into_str(), "enabled");
+    assert_eq!(FileState::Masked.into_str(), "masked");
+    assert_eq!(FileState::Unknown.into_str(), "unknown");
+    assert_eq!(FileState::Linked.into_str(), "linked");
+    assert_eq!(FileState::Transient.into_str(), "transient");
 }
 
 #[test]

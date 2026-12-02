@@ -12,7 +12,7 @@ use toolbox_core::features::boot::view::{self, EntryRow, Page};
 use toolbox_gui_kit::UiExt as _;
 use toolbox_gui_kit::row_cache::{RowCache, Same};
 use toolbox_gui_kit::widgets::{Select, SpinTexts, Tone, card, spin_field};
-use toolbox_plan::{GrubKey, GrubTimeout};
+use toolbox_plan::{GrubKey, GrubTimeout, Toggle};
 use toolbox_services::boot_menu::Menu;
 use toolbox_system::MenuRead;
 use toolbox_system::pkexec::Refusal;
@@ -181,7 +181,13 @@ fn remember(ui: &mut Ui, context: &PageContext<'_>, page: &Page) {
         str::to_owned,
     );
 
-    send(context, Edit::Remember { on: !on, fallback });
+    send(
+        context,
+        Edit::Remember {
+            on: Toggle::from_on(!on),
+            fallback,
+        },
+    );
 }
 
 /// Seconds or a menu that waits for a key, the two ways GRUB reads its

@@ -73,8 +73,20 @@ pub struct Colours {
     pub light_scheme: Option<SchemeId>,
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(
+    Clone,
+    Copy,
+    Debug,
+    Default,
+    PartialEq,
+    Eq,
+    Serialize,
+    Deserialize,
+    strum::EnumString,
+    strum::IntoStaticStr,
+)]
 #[serde(rename_all = "lowercase")]
+#[strum(serialize_all = "lowercase", const_into_str)]
 pub enum LogLevel {
     Error,
     Warn,
@@ -242,13 +254,20 @@ fn read(path: &Path) -> Result<(Option<Settings>, Option<SettingsError>), Settin
     }
 }
 
-/// `None` when the text is no TOML table at all.
+/// `None` when the text is no TOML table at all, or the defaults do not
+/// serialise.
 ///
 /// Each field is tested alone, so serde's rules apply and a new field needs no line here.
 /// Fields absent from the serialised defaults, such as an unset `language`, are read from `text`.
 fn lossy(text: &str) -> Option<Settings> {
     let given: toml::Table = toml::from_str(text).ok()?;
-    let mut merged = toml::Value::try_from(Settings::default()).ok()?;
+    let mut merged = match toml::Value::try_from(Settings::default()) {
+        Ok(merged) => merged,
+        Err(error) => {
+            tracing::warn!("the default settings do not serialise: {error}");
+            return None;
+        }
+    };
 
     for (name, section) in &given {
         let Some(fields) = section.as_table() else {

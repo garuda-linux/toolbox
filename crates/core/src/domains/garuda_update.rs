@@ -3,6 +3,8 @@
 #[cfg(test)]
 mod tests;
 
+use std::borrow::Cow;
+
 use toolbox_plan::{GarudaUpdateFlag, RootAction};
 pub use toolbox_state::settings::GarudaUpdateConfig;
 
@@ -12,20 +14,22 @@ use crate::domain::{Domain, Stage, Staged, Summary, Toggle};
 
 pub struct GarudaUpdateFlags;
 
+impl crate::domain::Sealed for GarudaUpdateFlags {}
+
 impl Domain for GarudaUpdateFlags {
     type Item = GarudaUpdateFlag;
     type State = GarudaUpdateConfig;
     type Wish = Toggle;
 
     const ID: &'static str = "garuda-update-flags";
-    const STAGE: Stage = Stage::new(Stage::FILES.rank() + 1);
+    const STAGE: Stage = Stage::FILES.after(1);
     const CODES: &'static [SummaryCode] = &[
         SummaryCode::GarudaUpdateFlagOff,
         SummaryCode::GarudaUpdateFlagOn,
     ];
 
     fn is_satisfied(item: &GarudaUpdateFlag, wish: &Toggle, state: &GarudaUpdateConfig) -> bool {
-        state.0.contains(item) == wish.is_on()
+        super::toggled(item, *wish, state)
     }
 
     /// One edit per switch keeps each step's Console output readable.
@@ -38,8 +42,8 @@ impl Domain for GarudaUpdateFlags {
         })
     }
 
-    fn key(item: &GarudaUpdateFlag) -> String {
-        item.into_str().to_owned()
+    fn key(item: &GarudaUpdateFlag) -> Cow<'_, str> {
+        Cow::Borrowed(item.into_str())
     }
 
     fn summary(item: &GarudaUpdateFlag, wish: &Toggle) -> Summary {

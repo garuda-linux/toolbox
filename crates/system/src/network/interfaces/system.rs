@@ -1,12 +1,13 @@
 //! The reads on the system bus: `GetAll` of NetworkManager's objects and
 //! the `PropertiesChanged` signals below its root.
 
-use std::collections::HashMap;
-
+use futures_lite::StreamExt as _;
 use serde_json::Value;
 use toolbox_plan::UnitScope;
 use toolbox_state::network::InterfaceCard;
-use zbus::{Connection, MatchRule, MessageStream, OwnedVariant};
+use zbus::fdo::PropertiesProxy;
+use zbus::names::InterfaceName;
+use zbus::{Connection, MatchRule, MessageStream};
 
 use super::json::properties_json;
 use super::{DESTINATION, PropertyReads, ROOT_PATH, cards};
@@ -19,22 +20,17 @@ struct SystemProperties(pub Connection);
 
 impl PropertyReads for SystemProperties {
     async fn all(&self, path: &str, interface: &str) -> Result<Value, CallError> {
-        let reply = bounded(
-            CALL_TIMEOUT,
-            self.0.call_method(
-                Some(DESTINATION),
-                path,
-                Some(PROPERTIES),
-                "GetAll",
-                &interface,
-            ),
-        )
+        let properties = bounded(CALL_TIMEOUT, async {
+            PropertiesProxy::builder(&self.0)
+                .destination(DESTINATION)
+                .path(path)
+                .build()
+                .await?
+                .get_all(InterfaceName::try_from(interface)?)
+                .await
+                .map_err(zbus::Error::from)
+        })
         .await?;
-
-        let properties: HashMap<String, OwnedVariant> = reply
-            .body()
-            .deserialize()
-            .map_err(|error| classify(&error))?;
 
         Ok(properties_json(&properties))
     }
@@ -56,13 +52,37 @@ pub async fn system_cards() -> Result<Vec<InterfaceCard>, CallError> {
     read
 }
 
-/// The `PropertiesChanged` signals of NetworkManager and its objects,
-/// matched by the bus so other signals never wake the caller.
+/// Calls `on_change` for each `PropertiesChanged` signal of NetworkManager
+/// and its objects, until the bus ends the stream.
+///
+/// It follows on the system connection the units share. The end drops the
+/// connection, so the next follow connects again.
 ///
 /// # Errors
 ///
-/// The failure to add the match rule, classified.
-pub async fn property_changes(connection: &Connection) -> Result<MessageStream, CallError> {
+/// The failure to reach the bus or to add the match rule, classified.
+pub async fn follow_property_changes<F>(mut on_change: F) -> Result<(), CallError>
+where
+    F: FnMut() + Send,
+{
+    let followed = async {
+        let connection = shared(UnitScope::System).await?;
+        let mut signals = property_changes(&connection).await?;
+
+        while signals.next().await.is_some() {
+            on_change();
+        }
+
+        Ok(())
+    }
+    .await;
+
+    forget_shared(UnitScope::System);
+    followed
+}
+
+/// The signals, matched by the bus so other signals never wake the caller.
+async fn property_changes(connection: &Connection) -> Result<MessageStream, CallError> {
     let rule = MatchRule::builder()
         .msg_type(zbus::message::Type::Signal)
         .sender(DESTINATION)

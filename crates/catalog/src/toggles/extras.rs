@@ -46,7 +46,7 @@ pub fn also(raw: Option<Vec<RawAlso>>, check: &Check) -> Result<Also, Problem> {
     for extra in raw {
         match extra {
             RawAlso::Package(name) => {
-                let package = PackageName::new(name).map_err(Problem::BadName)?;
+                let package = PackageName::new(name)?;
 
                 if package == *main || also.packages.contains(&package) {
                     return Err(Problem::AlsoRepeats(package.to_string()));
@@ -69,7 +69,7 @@ pub(super) fn push_unit(
     name: String,
     twice: fn(String) -> Problem,
 ) -> Result<(), Problem> {
-    let unit = UnitName::new(name).map_err(Problem::BadName)?;
+    let unit = UnitName::new(name)?;
 
     if units.contains(&unit) {
         return Err(twice(unit.to_string()));

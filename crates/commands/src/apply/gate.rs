@@ -5,7 +5,9 @@
 #[cfg(test)]
 mod tests;
 
-use parking_lot::Mutex;
+use std::time::Duration;
+
+use parking_lot::{Condvar, Mutex};
 use toolbox_plan::protocol::Event;
 use toolbox_services::apply::Report;
 
@@ -14,7 +16,12 @@ use toolbox_services::apply::Report;
 const TAIL: usize = 256;
 
 #[derive(Debug, Default)]
-pub(super) struct Gate(Mutex<State>);
+pub(super) struct Gate {
+    state: Mutex<State>,
+    /// Wakes [`Gate::wait_open`] on every report, so a step that starts is
+    /// typed into at once.
+    changed: Condvar,
+}
 
 #[derive(Debug, Default)]
 struct State {
@@ -26,7 +33,7 @@ struct State {
 
 impl Gate {
     pub fn note(&self, report: &Report) {
-        let mut state = self.0.lock();
+        let mut state = self.state.lock();
 
         match report {
             Report::Step(Event::Started { step: _ }) => {
@@ -51,21 +58,33 @@ impl Gate {
             | Report::Busy { plan: _ }
             | Report::CancelWaits => {}
         }
+
+        drop(state);
+        self.changed.notify_all();
     }
 
     /// A step runs, so a typed line is meant for it.
     pub fn open(&self) -> bool {
-        self.0.lock().running
+        self.state.lock().running
+    }
+
+    /// Waits until a step runs or the plan is done, `at_most` long.
+    /// Whether a step runs then.
+    pub fn wait_open(&self, at_most: Duration) -> bool {
+        let mut state = self.state.lock();
+        self.changed
+            .wait_while_for(&mut state, |state| !state.running && !state.done, at_most);
+        state.running
     }
 
     /// The running step asks for a password, so the line goes without echo.
     pub fn secret(&self) -> bool {
-        let state = self.0.lock();
+        let state = self.state.lock();
         state.running && asks_secret(&state.tail)
     }
 
     pub fn done(&self) -> bool {
-        self.0.lock().done
+        self.state.lock().done
     }
 }
 

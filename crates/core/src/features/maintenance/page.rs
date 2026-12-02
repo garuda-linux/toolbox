@@ -6,10 +6,11 @@ mod tests;
 use std::collections::BTreeSet;
 use std::path::Path;
 
+use strum::VariantArray as _;
 use toolbox_plan::{PackageName, Plan, RemoteAction, RootAction, TargetList, Upgrader};
 
 use super::{
-    GARUDA_HEALTH_PACKAGE, GARUDA_UPDATE_PACKAGE, Operation, Operations, Task, Tool,
+    GARUDA_HEALTH_PACKAGE, GARUDA_UPDATE_PACKAGE, Operation, Operations, Program, Task, Tool,
     plan_aur_upgrade, plan_health_check, plan_health_fix, plan_now, plan_remote, upgrader_for,
 };
 use crate::domains::InstalledPackages;
@@ -237,27 +238,22 @@ impl PageTool {
 
 /// The keys of [`OPERATIONS`], which the command line takes.
 pub fn operation_keys() -> impl Iterator<Item = &'static str> {
-    OPERATIONS.into_iter().map(Operation::key)
+    OPERATIONS.into_iter().map(<&str>::from)
 }
 
 /// The upgrader the system has: garuda-update when installed. Without the
-/// installed packages, `program_found` says whether its program was there.
-pub fn upgrader(snapshot: &Snapshot, program_found: bool) -> Upgrader {
-    snapshot.part::<InstalledPackages>().map_or(
-        if program_found {
-            Upgrader::GarudaUpdate
-        } else {
-            Upgrader::Pacman
-        },
-        upgrader_for,
-    )
+/// installed packages, `program` says whether its program was there.
+pub fn upgrader(snapshot: &Snapshot, program: Program) -> Upgrader {
+    snapshot
+        .part::<InstalledPackages>()
+        .map_or_else(|| program.upgrader(), upgrader_for)
 }
 
 /// The operation the command line names `id`.
 pub fn task(id: &str, upgrader: Upgrader) -> Option<Task> {
     OPERATIONS
         .into_iter()
-        .find(|operation| operation.key() == id)
+        .find(|operation| operation.into_str() == id)
         .map(|operation| operation.task(upgrader))
 }
 
@@ -276,8 +272,7 @@ pub fn run_now_plan(id: &str, upgrader: Upgrader) -> Option<Plan> {
 
 pub fn operations(changes: &ChangeSet) -> Vec<OperationRow> {
     let queued: BTreeSet<Operation> = changes
-        .queued::<Operations>()
-        .iter()
+        .queued_iter::<Operations>()
         .map(|(operation, _)| *operation)
         .collect();
 
@@ -294,7 +289,7 @@ pub fn tools<F>(exists: F) -> Vec<ToolRow>
 where
     F: Fn(&Path) -> bool,
 {
-    Tool::ALL
+    Tool::VARIANTS
         .iter()
         .flat_map(|tool| {
             let row = ToolRow {
@@ -340,7 +335,7 @@ where
 pub fn asks_first(id: &str) -> bool {
     OPERATIONS
         .into_iter()
-        .find(|operation| operation.key() == id)
+        .find(|operation| operation.into_str() == id)
         .map(Operation::asks_first)
         .or_else(|| Repair::from_key(id).map(Repair::asks_first))
         .unwrap_or(false)

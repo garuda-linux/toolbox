@@ -1,14 +1,16 @@
 use std::collections::BTreeSet;
 
+use strum::VariantArray as _;
+
 use super::{Group, PageId};
 use crate::i18n;
 
 #[test]
 fn every_page_has_a_name_in_every_language() {
     for language in i18n::available() {
-        for page in PageId::ALL {
+        for &page in PageId::VARIANTS {
             assert_ne!(
-                i18n::text_in(language.clone(), page.text_id()),
+                i18n::text_in(&language, page.text_id()),
                 page.text_id(),
                 "{page:?} has no name in {language}"
             );
@@ -18,14 +20,14 @@ fn every_page_has_a_name_in_every_language() {
 
 #[test]
 fn pages_have_distinct_names() {
-    let names: BTreeSet<_> = PageId::ALL.iter().map(|page| page.text_id()).collect();
+    let names: BTreeSet<_> = PageId::VARIANTS.iter().map(|page| page.text_id()).collect();
 
-    assert_eq!(names.len(), PageId::ALL.len());
+    assert_eq!(names.len(), PageId::VARIANTS.len());
 }
 
 #[test]
 fn groups_keep_the_drawer_order() {
-    let groups: Vec<Group> = PageId::ALL.iter().map(|page| page.group()).collect();
+    let groups: Vec<Group> = PageId::VARIANTS.iter().map(|page| page.group()).collect();
     let mut sorted = groups.clone();
     sorted.sort();
 
@@ -50,7 +52,7 @@ fn a_page_is_found_by_the_word_other_starts_name_it_with() {
     assert_eq!(PageId::from_slug("boot-repair"), Some(PageId::BootRepair));
     assert_eq!(PageId::from_slug("review"), None);
 
-    for page in PageId::ALL {
+    for &page in PageId::VARIANTS {
         assert_eq!(PageId::from_slug(page.slug()), Some(page));
     }
 }
@@ -82,8 +84,13 @@ fn slugs_and_text_ids_stay_the_same() {
         "about",
     ];
 
-    let slugs: Vec<_> = PageId::ALL.into_iter().map(PageId::slug).collect();
-    let text_ids: Vec<_> = PageId::ALL.into_iter().map(PageId::text_id).collect();
+    let slugs: Vec<_> = PageId::VARIANTS.iter().copied().map(PageId::slug).collect();
+    let text_ids: Vec<_> = PageId::VARIANTS
+        .iter()
+        .copied()
+        .map(PageId::text_id)
+        .collect();
+
     let expected: Vec<_> = words.iter().map(|word| format!("page-{word}")).collect();
 
     assert_eq!(slugs, words);

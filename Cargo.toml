@@ -121,6 +121,7 @@ serde = { version = "1", features = ["derive"] }
 # `preserve_order`: a user's JSON file keeps its key order when written back.
 serde_json = { version = "1", features = ["preserve_order"] }
 signal-hook = { version = "0.4", default-features = false }
+strsim = "0.11"
 strum = { version = "0.28", default-features = false, features = ["derive"] }
 tempfile = "3"
 thiserror = "2"

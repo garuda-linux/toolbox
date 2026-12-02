@@ -45,7 +45,9 @@ pub struct Filter {
 }
 
 /// Which units the list shows, one choice at a time.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, strum::IntoStaticStr)]
+#[derive(
+    Clone, Copy, Debug, Default, PartialEq, Eq, Hash, strum::IntoStaticStr, strum::VariantArray,
+)]
 #[strum(serialize_all = "kebab-case")]
 pub enum Shown {
     /// Neither stopped nor failed. A unit changing state stays, it is
@@ -84,21 +86,11 @@ pub enum UnitWish {
 }
 
 impl Shown {
-    pub const EVERY: [Self; 7] = [
-        Self::Running,
-        Self::Enabled,
-        Self::Disabled,
-        Self::Masked,
-        Self::Dead,
-        Self::Failed,
-        Self::All,
-    ];
-
     /// Whether a unit in `active` whose unit file is in `file` is listed.
     /// The command line has only these two facts of a unit.
     pub const fn keeps(self, active: ActiveState, file: FileState) -> bool {
         match self {
-            Self::Running => !matches!(active, ActiveState::Inactive | ActiveState::Failed),
+            Self::Running => !active.is_stopped(),
             Self::Enabled => matches!(file, FileState::Enabled),
             Self::Disabled => matches!(file, FileState::Disabled),
             Self::Masked => matches!(file, FileState::Masked),
@@ -228,7 +220,7 @@ pub const fn does_nothing(operation: UnitOperation, active: ActiveState) -> bool
             active,
             ActiveState::Active | ActiveState::Reloading | ActiveState::Activating
         ),
-        UnitOperation::Stop => matches!(active, ActiveState::Inactive | ActiveState::Failed),
+        UnitOperation::Stop => active.is_stopped(),
         UnitOperation::Restart | UnitOperation::Reload => false,
     }
 }

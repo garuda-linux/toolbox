@@ -66,7 +66,9 @@ pub enum Radio {
     Flight,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, ValueEnum)]
+/// Its string is the word clap takes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, ValueEnum, strum::IntoStaticStr)]
+#[strum(serialize_all = "lowercase")]
 pub enum OnOff {
     On,
     Off,
@@ -75,6 +77,12 @@ pub enum OnOff {
 impl OnOff {
     pub const fn on(self) -> bool {
         matches!(self, Self::On)
+    }
+}
+
+impl From<bool> for OnOff {
+    fn from(on: bool) -> Self {
+        if on { Self::On } else { Self::Off }
     }
 }
 

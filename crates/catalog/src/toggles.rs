@@ -137,12 +137,6 @@ impl ToggleCatalog {
     /// [`CatalogError::Invalid`] for the first section or entry that breaks
     /// a rule.
     pub fn parse(text: &str, source_name: &str) -> Result<Self, CatalogError> {
-        let invalid = |id: String, problem| CatalogError::Invalid {
-            source_name: source_name.to_owned(),
-            id,
-            problem,
-        };
-
         let raw: RawCatalog<RawEntry> = source::parse(text, source_name)?;
         let mut seen = BTreeSet::new();
         let mut sections = Vec::with_capacity(raw.section.len());
@@ -151,7 +145,7 @@ impl ToggleCatalog {
             sections.push(
                 section
                     .validate(&mut seen)
-                    .map_err(|EntryProblem { id, problem }| invalid(id, problem))?,
+                    .map_err(|entry| entry.in_file(source_name))?,
             );
         }
 
@@ -160,7 +154,7 @@ impl ToggleCatalog {
         requires::check(&catalog)
             .and_then(|()| conflicts::check(&catalog))
             .and_then(|()| duplicates::check(&catalog))
-            .map_err(|EntryProblem { id, problem }| invalid(id, problem))?;
+            .map_err(|entry| entry.in_file(source_name))?;
 
         Ok(catalog)
     }

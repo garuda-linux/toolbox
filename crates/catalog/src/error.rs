@@ -1,6 +1,7 @@
-use std::fmt::{self, Display, Formatter};
 use std::io;
+use std::mem::discriminant;
 use std::path::PathBuf;
+use std::sync::Arc;
 
 use toolbox_plan::{
     InvalidConfigFilePath, InvalidConfigText, InvalidConfigWord, InvalidHomePath, InvalidName,
@@ -15,11 +16,12 @@ mod tests;
 /// Every variant names the file, so the log line points at what to fix.
 #[derive(Debug, thiserror::Error)]
 pub enum CatalogError {
+    /// Shared, so a [`FileProblem`] can keep it.
     #[error("{}: {error}", path.display())]
     Read {
         path: PathBuf,
         #[source]
-        error: io::Error,
+        error: Arc<io::Error>,
     },
     #[error("{source_name}: {error}")]
     Syntax {
@@ -71,12 +73,23 @@ pub struct LoadProblem {
 
 /// A file that failed to load. Its text is the [`CatalogError`] message,
 /// the parts are kept apart so the pages can word each one.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, thiserror::Error)]
 pub enum FileProblem {
-    /// `error` holds the system's words for why the file cannot be read.
-    Read { path: PathBuf, error: String },
-    /// `error` holds the parser's words for the damage.
-    Syntax { source_name: String, error: String },
+    #[error("{}: {error}", path.display())]
+    Read {
+        path: PathBuf,
+        /// The system's words for why the file cannot be read.
+        #[source]
+        error: Arc<io::Error>,
+    },
+    #[error("{source_name}: {error}")]
+    Syntax {
+        source_name: String,
+        /// The parser's words for the damage.
+        #[source]
+        error: toml::de::Error,
+    },
+    #[error("{source_name}: entry {id:?}: {problem}")]
     Invalid {
         source_name: String,
         id: String,
@@ -89,14 +102,14 @@ impl From<&CatalogError> for FileProblem {
         match error {
             CatalogError::Read { path, error: cause } => Self::Read {
                 path: path.clone(),
-                error: cause.to_string(),
+                error: Arc::clone(cause),
             },
             CatalogError::Syntax {
                 source_name,
                 error: cause,
             } => Self::Syntax {
                 source_name: source_name.clone(),
-                error: cause.to_string(),
+                error: cause.clone(),
             },
             CatalogError::Invalid {
                 source_name,
@@ -111,25 +124,15 @@ impl From<&CatalogError> for FileProblem {
     }
 }
 
-/// The words of the [`CatalogError`] it came from, for the command line and
-/// the log.
-impl Display for FileProblem {
-    fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
-        #[expect(
-            clippy::use_debug,
-            reason = "the id is quoted as in the text of CatalogError"
-        )]
-        match self {
-            Self::Read { path, error } => write!(f, "{}: {error}", path.display()),
-            Self::Syntax { source_name, error } => write!(f, "{source_name}: {error}"),
-            Self::Invalid {
-                source_name,
-                id,
-                problem,
-            } => write!(f, "{source_name}: entry {id:?}: {problem}"),
-        }
+/// An I/O error has no equality of its own, so two problems count as equal
+/// when they are of one kind and read the same.
+impl PartialEq for FileProblem {
+    fn eq(&self, other: &Self) -> bool {
+        discriminant(self) == discriminant(other) && self.to_string() == other.to_string()
     }
 }
+
+impl Eq for FileProblem {}
 
 impl From<&CatalogError> for LoadProblem {
     fn from(error: &CatalogError) -> Self {
@@ -171,6 +174,16 @@ impl EntryProblem {
             problem,
         }
     }
+
+    /// The [`CatalogError::Invalid`] of this entry in the catalog file
+    /// `source_name`.
+    pub fn in_file(self, source_name: &str) -> CatalogError {
+        CatalogError::Invalid {
+            source_name: source_name.to_owned(),
+            id: self.id,
+            problem: self.problem,
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
@@ -206,8 +219,8 @@ pub enum Problem {
     /// A section without entries would show an empty group.
     #[error("no entries")]
     NoEntries,
-    #[error("{0}")]
-    BadName(InvalidName),
+    #[error(transparent)]
+    BadName(#[from] InvalidName),
     #[error("the requires list is empty")]
     EmptyRequirement,
     #[error("requires {0:?}, which is no entry of this catalog")]
@@ -232,12 +245,12 @@ pub enum Problem {
     #[error("{0:?} contains \"..\"")]
     ParentComponent(String),
     /// A user config path is absolute, climbs out of the home or is empty.
-    #[error("{0}")]
-    BadHomePath(InvalidHomePath),
+    #[error(transparent)]
+    BadHomePath(#[from] InvalidHomePath),
     /// A root-owned config file is relative, climbs, or lies outside the
     /// folders the helper edits.
-    #[error("{0}")]
-    BadConfigPath(InvalidConfigFilePath),
+    #[error(transparent)]
+    BadConfigPath(#[from] InvalidConfigFilePath),
     /// A writable root-owned entry is not in `toolbox_plan`'s write table as the
     /// kind it is (file or folder), or a line of the table has no entry.
     #[error(
@@ -255,11 +268,11 @@ pub enum Problem {
     #[error("read_only needs a root-owned path")]
     ReadOnlyHome,
     /// An INI group, key or value or a JSON key breaks the rule of words.
-    #[error("{0}")]
-    BadConfigWord(InvalidConfigWord),
+    #[error(transparent)]
+    BadConfigWord(#[from] InvalidConfigWord),
     /// A `user-file` holds text the helper would refuse to write.
-    #[error("{0}")]
-    BadConfigText(InvalidConfigText),
+    #[error(transparent)]
+    BadConfigText(#[from] InvalidConfigText),
     /// A `user-file` without content would write an empty file.
     #[error("empty content")]
     EmptyContent,
@@ -313,8 +326,8 @@ pub enum Problem {
     /// characters, or is longer than 2048 bytes.
     #[error("the url {0:?} is no plain https link")]
     BadUrl(String),
-    #[error("{0}")]
-    BadColour(InvalidRgb),
+    #[error(transparent)]
+    BadColour(#[from] InvalidRgb),
     /// A terminal palette is all 16 colours or none.
     #[error("ansi has {0} colours, it needs 16")]
     AnsiCount(usize),

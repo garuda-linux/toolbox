@@ -4,6 +4,8 @@
 #[cfg(test)]
 mod tests;
 
+use std::borrow::Cow;
+
 use toolbox_plan::{
     CopyKind, MergeChoice, MergeCopy, MergeResolve, PlannedAction, Resolution, RootAction,
 };
@@ -14,13 +16,15 @@ use crate::domain::{Domain, Stage, Staged, Summary};
 
 pub struct ConfigMerges;
 
+impl crate::domain::Sealed for ConfigMerges {}
+
 impl Domain for ConfigMerges {
     type Item = MergeCopy;
     type State = MergeCopies;
     type Wish = MergeChoice;
 
     const ID: &'static str = "config-merges";
-    const STAGE: Stage = Stage::new(Stage::FILES.rank() + 3);
+    const STAGE: Stage = Stage::FILES.after(3);
     const CODES: &'static [SummaryCode] = &[
         SummaryCode::ConfigMergeDiscard,
         SummaryCode::ConfigMergeKeep,
@@ -62,7 +66,9 @@ impl Domain for ConfigMerges {
             .collect()
     }
 
-    named_key!();
+    fn key(item: &Self::Item) -> Cow<'_, str> {
+        super::named_key(item)
+    }
 
     fn summary(item: &MergeCopy, wish: &MergeChoice) -> Summary {
         let code = match wish.resolution {

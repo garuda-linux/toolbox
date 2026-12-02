@@ -19,16 +19,16 @@ use std::net::IpAddr;
 use std::path::PathBuf;
 
 pub use actions::{Cards, Checked, NetworkActions, SystemActions};
-pub use interfaces::{property_changes, system_cards};
+pub use interfaces::{follow_property_changes, system_cards};
 pub use modules::{ModuleSource, SystemModules};
-pub use online::connectivity;
+pub use online::{ConnectivityCheck, connectivity};
 use serde::Deserialize;
 use toolbox_state::network::{
-    DefaultRoute, Device, Radio, RadioAccess, RadioKind, RadioTarget, pci_devices,
+    DefaultRoute, Device, Radio, RadioAccess, RadioKind, RadioSwitch, RadioTarget, pci_devices,
     rfkill_arguments, usb_devices,
 };
 
-use crate::error::{ProbeError, Subject, from_io};
+use crate::error::{Failure, ProbeError, Subject, from_io};
 use crate::{command, files};
 
 const IP: &str = "/usr/bin/ip";
@@ -176,7 +176,13 @@ impl NetworkSource for SystemNetwork {
     }
 
     fn set_radio(&self, target: RadioTarget, blocked: bool) -> Result<(), ProbeError> {
-        command::output(&self.programs.rfkill, &rfkill_arguments(target, blocked)).map(drop)
+        let switch = if blocked {
+            RadioSwitch::Block
+        } else {
+            RadioSwitch::Unblock
+        };
+
+        command::output(&self.programs.rfkill, &rfkill_arguments(target, switch)).map(drop)
     }
 
     fn pci_devices(&self) -> Result<Vec<Device>, ProbeError> {
@@ -191,11 +197,12 @@ impl NetworkSource for SystemNetwork {
 
 /// The first route, as `ip route` prints the preferred one first.
 fn parse_default_route(json: &str) -> Result<DefaultRoute, ProbeError> {
-    let routes: Vec<Route> =
-        serde_json::from_str(json.trim()).map_err(|error| ProbeError::Json {
+    let routes: Vec<Route> = serde_json::from_str(json.trim()).map_err(|error| {
+        ProbeError::Failed(Failure::Json {
             what: Subject::RouteList,
             error: std::sync::Arc::new(error),
-        })?;
+        })
+    })?;
 
     Ok(routes
         .into_iter()

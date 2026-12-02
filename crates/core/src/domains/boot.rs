@@ -8,6 +8,8 @@ mod tests;
 mod kernel;
 mod loader;
 
+use std::borrow::Cow;
+
 use toolbox_plan::{
     DefaultEntry, GrubKey, GrubSetting, GrubSettings, PlannedAction, PlymouthTheme, RootAction,
 };
@@ -37,6 +39,8 @@ impl GrubDefaults {
 /// After [`GrubDefaults`], so a failed GRUB step leaves the slow rebuild
 /// of the initramfs undone.
 pub struct PlymouthThemes;
+
+impl crate::domain::Sealed for GrubDefaults {}
 
 impl Domain for GrubDefaults {
     type Item = GrubKey;
@@ -89,8 +93,8 @@ impl Domain for GrubDefaults {
         )
     }
 
-    fn key(item: &GrubKey) -> String {
-        item.into_str().to_owned()
+    fn key(item: &GrubKey) -> Cow<'_, str> {
+        Cow::Borrowed(item.into_str())
     }
 
     fn summary(_item: &GrubKey, wish: &GrubSetting) -> Summary {
@@ -145,13 +149,15 @@ impl Domain for GrubDefaults {
     }
 }
 
+impl crate::domain::Sealed for PlymouthThemes {}
+
 impl Domain for PlymouthThemes {
     type Item = Single;
     type State = PlymouthState;
     type Wish = PlymouthTheme;
 
     const ID: &'static str = "plymouth-theme";
-    const STAGE: Stage = Stage::new(Stage::BOOT.rank() + 10);
+    const STAGE: Stage = Stage::BOOT.after(10);
     const CODES: &'static [SummaryCode] = &[SummaryCode::PlymouthTheme];
 
     fn is_satisfied(_item: &Single, wish: &PlymouthTheme, state: &PlymouthState) -> bool {
@@ -166,7 +172,9 @@ impl Domain for PlymouthThemes {
         })
     }
 
-    single_key!();
+    fn key(_item: &Single) -> Cow<'_, str> {
+        super::single_key::<Self>()
+    }
 
     fn summary(_item: &Single, wish: &PlymouthTheme) -> Summary {
         Summary::of(SummaryCode::PlymouthTheme, wish.to_string())

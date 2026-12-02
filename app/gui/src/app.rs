@@ -57,7 +57,6 @@ use crate::network::Network;
 use crate::packages::Packages;
 use crate::page::PageId;
 use crate::page_service::Services;
-use crate::pages::home::HomeProblem;
 use crate::pages::{PageContext, Pages, Plans};
 use crate::pictures::FALLBACK_THEME;
 use crate::queue::Queue;
@@ -174,9 +173,7 @@ impl App {
         };
 
         let mut home = Home::new(readers, setup.power, waking::repaint(cc.egui_ctx.clone()));
-        home.set_problem(
-            (setup.queue_lost > 0).then_some(HomeProblem::QueueLost(setup.queue_lost)),
-        );
+        home.set_problem(setup.queue_problem);
         if let Some(configs) = &setup.configs {
             home.set_merge_reads(MergeReads::new(
                 configs.runtime.clone(),

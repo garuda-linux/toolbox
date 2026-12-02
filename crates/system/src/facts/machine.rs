@@ -6,10 +6,10 @@ use std::path::{Path, PathBuf};
 
 use jiff::Timestamp;
 
-use crate::error::{MissingFact, ProbeError, Subject, from_io};
+use crate::error::{Failure, ProbeError, Subject, from_io};
 use crate::files;
 use crate::host::boot_time;
-use crate::kernels::OS_RELEASE;
+use crate::kernels::running_release;
 
 /// pacman's default `CacheDir`. Another one in `pacman.conf` is rare
 /// enough that the row may miss it.
@@ -76,14 +76,7 @@ impl SystemMachine {
 
 impl MachineSource for SystemMachine {
     fn kernel(&self) -> Result<String, ProbeError> {
-        let release = files::read(&self.root.join(OS_RELEASE))?;
-        let release = release.trim();
-
-        if release.is_empty() {
-            return Err(ProbeError::Missing(MissingFact::KernelRelease));
-        }
-
-        Ok(release.to_owned())
+        running_release(&self.root).map(|release| release.as_str().to_owned())
     }
 
     fn booted(&self) -> Result<Timestamp, ProbeError> {
@@ -93,9 +86,11 @@ impl MachineSource for SystemMachine {
     }
 
     fn disk(&self) -> Result<DiskSpace, ProbeError> {
-        let stat = rustix::fs::statvfs(&self.root).map_err(|error| ProbeError::Syscall {
-            what: Subject::Data(self.root.display().to_string()),
-            error,
+        let stat = rustix::fs::statvfs(&self.root).map_err(|error| {
+            ProbeError::Failed(Failure::Syscall {
+                what: Subject::Data(self.root.display().to_string()),
+                error,
+            })
         })?;
 
         Ok(DiskSpace {

@@ -19,28 +19,28 @@ use toolbox_services::i18n::{Arg, FALLBACK, text_in, text_with_in};
 /// A switch the catalog lacks. The commands check the id first, so this
 /// stays a fallback.
 pub(super) fn switch_unknown() -> Cow<'static, str> {
-    text_in(FALLBACK, "cli-switch-unknown")
+    text_in(&FALLBACK, "cli-switch-unknown")
 }
 
 pub(super) fn switch_unmet() -> Cow<'static, str> {
-    text_in(FALLBACK, "cli-switch-unmet")
+    text_in(&FALLBACK, "cli-switch-unmet")
 }
 
 pub fn repair(refusal: RepairRefusal) -> Cow<'static, str> {
-    text_in(FALLBACK, repair_id(refusal))
+    text_in(&FALLBACK, repair_id(refusal))
 }
 
 pub fn account(refusal: AccountRefusal) -> Cow<'static, str> {
-    text_in(FALLBACK, account_id(refusal))
+    text_in(&FALLBACK, account_id(refusal))
 }
 
 pub fn no_admin_group() -> Cow<'static, str> {
-    text_in(FALLBACK, "cli-account-no-admin-group")
+    text_in(&FALLBACK, "cli-account-no-admin-group")
 }
 
 /// The second password question was closed, so there is nothing to compare.
 pub fn password_not_repeated() -> Cow<'static, str> {
-    text_in(FALLBACK, "cli-password-not-repeated")
+    text_in(&FALLBACK, "cli-password-not-repeated")
 }
 
 pub fn locale(refusal: LocaleRefusal) -> Cow<'static, str> {
@@ -51,7 +51,7 @@ pub fn locale(refusal: LocaleRefusal) -> Cow<'static, str> {
         LocaleRefusal::Package(_) => "cli-locale-package",
     };
 
-    text_in(FALLBACK, id)
+    text_in(&FALLBACK, id)
 }
 
 pub fn driver(refusal: DriverRefusal) -> Cow<'static, str> {
@@ -62,7 +62,7 @@ pub fn driver(refusal: DriverRefusal) -> Cow<'static, str> {
         DriverRefusal::Package(_) => "cli-driver-package",
     };
 
-    text_in(FALLBACK, id)
+    text_in(&FALLBACK, id)
 }
 
 pub fn driver_switch(refusal: SwitchRefusal) -> Cow<'static, str> {
@@ -73,7 +73,7 @@ pub fn driver_switch(refusal: SwitchRefusal) -> Cow<'static, str> {
         SwitchRefusal::NotLoaded => "cli-driver-not-loaded",
     };
 
-    text_in(FALLBACK, id)
+    text_in(&FALLBACK, id)
 }
 
 /// `value` is the value as the user gave it, which the page's text names.

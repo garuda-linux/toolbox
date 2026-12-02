@@ -1,3 +1,4 @@
+use std::borrow::Cow;
 use std::collections::BTreeSet;
 
 use toolbox_plan::{PlannedAction, RootAction};
@@ -15,13 +16,15 @@ use crate::{ChangeSet, Snapshot, SummaryCode};
 /// into the change set, the views and the planner without core changes.
 struct Keyring;
 
+impl crate::domain::Sealed for Keyring {}
+
 impl Domain for Keyring {
     type Item = String;
     type State = ();
     type Wish = String;
 
     const ID: &'static str = "keyring";
-    const STAGE: Stage = Stage::new(Stage::REPOSITORIES.rank() + 10);
+    const STAGE: Stage = Stage::REPOSITORIES.after(10);
     const CODES: &'static [SummaryCode] = &[SummaryCode::RefreshKeyring];
 
     fn is_satisfied(_item: &String, _wish: &String, (): &()) -> bool {
@@ -35,7 +38,9 @@ impl Domain for Keyring {
         )]
     }
 
-    named_key!();
+    fn key(item: &Self::Item) -> Cow<'_, str> {
+        crate::domains::named_key(item)
+    }
 
     fn summary(_item: &String, wish: &String) -> Summary {
         Summary::of(SummaryCode::RefreshKeyring, wish)
@@ -44,6 +49,8 @@ impl Domain for Keyring {
 
 /// Two domains at one stage: the id decides, whatever the queue order was.
 struct Mirrors;
+
+impl crate::domain::Sealed for Mirrors {}
 
 impl Domain for Mirrors {
     type Item = String;
@@ -71,7 +78,9 @@ impl Domain for Mirrors {
         ]
     }
 
-    named_key!();
+    fn key(item: &Self::Item) -> Cow<'_, str> {
+        crate::domains::named_key(item)
+    }
 
     fn summary(_item: &String, wish: &String) -> Summary {
         Summary::of(SummaryCode::RefreshKeyring, wish)

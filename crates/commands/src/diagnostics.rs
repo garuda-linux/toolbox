@@ -4,7 +4,6 @@
 #[cfg(test)]
 mod tests;
 
-use std::io::Write as _;
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, Sender, channel};
 
@@ -84,12 +83,12 @@ pub fn collect(
     };
 
     if page.state == State::Stopped {
-        write!(out, "the diagnostics collection stopped before it answered").ok();
+        write!(out, "the diagnostics collection stopped before it answered");
     }
 
-    write!(out, "{}", page.report).ok();
+    write!(out, "{}", page.report);
     if !page.report.ends_with('\n') {
-        writeln!(out).ok();
+        writeln!(out);
     }
 
     if exit != Exit::Success || !upload {
@@ -97,9 +96,9 @@ pub fn collect(
     }
 
     let paint = out.paint();
-    writeln!(out, "\n{}\n", paint.title("Upload", None)).ok();
+    writeln!(out, "\n{}\n", paint.title("Upload", None));
     let note = "The report goes to bin.garudalinux.org as an encrypted paste. Whoever has the link can read it.";
-    writeln!(out, "{}", paint.item(note)).ok();
+    writeln!(out, "{}", paint.item(note));
 
     let Some(shareable) = page.shareable.take() else {
         return Exit::Failure;
@@ -110,7 +109,7 @@ pub fn collect(
         shareable.total()
     );
 
-    writeln!(out, "{}", paint.item(&replaced)).ok();
+    writeln!(out, "{}", paint.item(&replaced));
     crate::apply::set_apart(prompt, yes, out);
 
     if let Some(refused) = consent(prompt, yes, None).exit() {
@@ -138,7 +137,7 @@ fn uploaded(page: &mut Page, notes: &Receiver<DiagnosticsNote>, out: &mut Out<'_
                 ("delete", paste.delete_link.as_str()),
             ];
 
-            write!(out, "\n{}", out.paint().facts("Uploaded", &facts)).ok();
+            write!(out, "\n{}", out.paint().facts("Uploaded", &facts));
             return Exit::Success;
         }
         Upload::Failed(problem) => problem,

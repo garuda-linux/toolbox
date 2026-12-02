@@ -71,7 +71,7 @@ fn installed_packs_are_on() {
         row("thunderbird-i18n-de", false),
     ];
 
-    let listing = pack_listing(&rows);
+    let listing = pack_listing(&rows.iter().collect::<Vec<_>>());
     let marks: Vec<Mark> = listing.rows.iter().map(|shown| shown.mark).collect();
 
     assert_eq!(marks, [Mark::On, Mark::Off]);

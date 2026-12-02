@@ -23,7 +23,7 @@ use toolbox_core::features::network::{
     Connectivity, DefaultRoute, Device, InterfaceCard, Radio, RadioAccess, RadioTarget,
 };
 use toolbox_services::address::AddressProblem;
-use toolbox_system::ProbeError;
+use toolbox_system::{ConnectivityCheck, ProbeError};
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub enum Read<T> {
@@ -160,7 +160,7 @@ impl Network {
     pub fn open(&mut self) {
         if !self.opened {
             self.opened = true;
-            self.read_all(true);
+            self.read_all(ConnectivityCheck::Again);
             if let Some(jobs) = &self.jobs {
                 jobs.watch_interfaces();
             }
@@ -170,14 +170,14 @@ impl Network {
     /// A refused switch is old news once the user reads the radios again.
     pub fn refresh(&mut self) {
         self.radio_failed = false;
-        self.read_all(true);
+        self.read_all(ConnectivityCheck::Again);
     }
 
     /// A plan may have changed drivers, services or packages. Read again,
     /// once the page was opened, without a fresh check.
     pub fn plan_finished(&mut self) {
         if self.opened {
-            self.read_all(false);
+            self.read_all(ConnectivityCheck::Last);
         }
     }
 
@@ -232,11 +232,11 @@ impl Network {
         }
     }
 
-    fn read_all(&mut self, recheck: bool) {
+    fn read_all(&mut self, check: ConnectivityCheck) {
         if let Some(jobs) = &self.jobs {
             self.status_reading = true;
             jobs.read_status();
-            jobs.check_connectivity(recheck);
+            jobs.check_connectivity(check);
             jobs.read_hardware();
             jobs.read_interfaces();
         }

@@ -5,7 +5,7 @@ use crate::domains::CurrentGrub;
 use crate::features::RefusalText as _;
 use crate::features::boot::view::Page;
 use crate::features::boot::{Flag, Refusal};
-use crate::{ChangeSet, Snapshot};
+use crate::{ChangeSet, Snapshot, Toggle};
 
 fn grub() -> Snapshot {
     let mut snapshot = Snapshot::default();
@@ -51,7 +51,7 @@ fn good_values_are_queued() {
     assert_eq!(edit(Edit::Timeout(10), &mut changes, &snapshot), Ok(()));
     assert_eq!(edit(add("loglevel=3"), &mut changes, &snapshot), Ok(()));
     assert_eq!(
-        edit(Edit::Flag(Flag::SysRq, true), &mut changes, &snapshot),
+        edit(Edit::Flag(Flag::SysRq, Toggle::On), &mut changes, &snapshot),
         Ok(())
     );
     assert!(!changes.is_empty());

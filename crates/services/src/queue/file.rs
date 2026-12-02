@@ -7,11 +7,14 @@ mod tests;
 
 use std::ffi::OsString;
 use std::io::ErrorKind;
+use std::os::unix::fs::OpenOptionsExt as _;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use crossbeam_channel::Receiver;
+use rustix::fs::{FlockOperation, flock};
+use rustix::io::Errno;
 use tokio::runtime::Handle;
 use tokio::sync::watch;
 use toolbox_config::write_private;
@@ -114,6 +117,10 @@ impl Writer {
         None
     }
 
+    pub(super) fn path(&self) -> &Path {
+        &self.path
+    }
+
     /// Writes `saved` on the calling thread, for the window's close: the
     /// task may not reach the last change before the runtime stops.
     pub(super) fn flush(&self, saved: &SavedChanges) -> Result<(), NotKept> {
@@ -174,7 +181,7 @@ pub fn read(path: &Path, snapshot: &Snapshot) -> (ChangeSet, Vec<RestoreProblem>
     let saved = match std::fs::read_to_string(path) {
         Ok(text) => SavedChanges::parse(&text),
         Err(error) if error.kind() == ErrorKind::NotFound => return (changes, Vec::new()),
-        Err(error) => Err(RestoreProblem::Unreadable(error.to_string())),
+        Err(error) => Err(RestoreProblem::NotRead(Arc::new(error))),
     };
 
     let problems = match (saved, domains::all()) {
@@ -225,6 +232,58 @@ pub fn keep_aside(path: &Path) -> std::io::Result<()> {
         Err(error) if error.kind() == ErrorKind::NotFound => Ok(()),
         moved => moved,
     }
+}
+
+/// The lock of the queue at `path`, held until the file is dropped. A
+/// command holds it from its read to its write, `queue apply` for the
+/// whole run. The lock file stays, as removing it would race.
+///
+/// # Errors
+///
+/// When the lock file cannot be opened or locked.
+pub fn lock(path: &Path) -> std::io::Result<std::fs::File> {
+    if let Some(folder) = path.parent() {
+        std::fs::create_dir_all(folder)?;
+    }
+
+    let file = std::fs::OpenOptions::new()
+        .create(true)
+        .truncate(false)
+        .write(true)
+        .mode(0o600)
+        .open(lock_name(path))?;
+
+    flock(&file, FlockOperation::LockExclusive)?;
+    Ok(file)
+}
+
+/// Whether a command holds the lock of the queue at `path` now, as
+/// `queue apply` does while it runs. The window then neither restores the
+/// queue nor applies one, so no change runs twice.
+pub fn applied_elsewhere(path: &Path) -> bool {
+    let file = match std::fs::File::open(lock_name(path)) {
+        Ok(file) => file,
+        Err(error) if error.kind() == ErrorKind::NotFound => return false,
+        Err(error) => {
+            tracing::warn!("cannot tell whether a command holds the queue: {error}");
+            return false;
+        }
+    };
+
+    match flock(&file, FlockOperation::NonBlockingLockShared) {
+        Ok(()) => false,
+        Err(error) if error == Errno::WOULDBLOCK => true,
+        Err(error) => {
+            tracing::warn!("cannot tell whether a command holds the queue: {error}");
+            false
+        }
+    }
+}
+
+fn lock_name(path: &Path) -> OsString {
+    let mut name = path.as_os_str().to_owned();
+    name.push(".lock");
+    name
 }
 
 fn write(path: PathBuf, saved: &SavedChanges, aside: &AtomicBool) -> Result<(), NotKept> {

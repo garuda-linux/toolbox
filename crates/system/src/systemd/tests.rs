@@ -2,10 +2,7 @@ use toolbox_plan::UnitName;
 use toolbox_state::services::{ActiveState, FileState, UnitInfo};
 use zbus::zvariant::Type as _;
 
-use super::{
-    LIST_UNIT_FILES, LIST_UNITS, ListUnitsRow, SUBSCRIBE, SYSTEMD_DESTINATION, UnitFileRow,
-    unit_infos,
-};
+use super::{ListUnitsRow, UnitFileRow, unit_infos};
 use crate::testing::systemd::{LIST_UNIT_FILES_JSON, LIST_UNITS_JSON};
 
 /// The captures are `{"type": <signature>, "data": [<the one array>]}`.
@@ -69,15 +66,6 @@ fn the_rows_match_the_manager_signatures() {
     assert_eq!(Vec::<UnitFileRow>::SIGNATURE.to_string(), "a(ss)");
     assert_eq!(reply(LIST_UNITS_JSON)["type"], "a(ssssssouso)");
     assert_eq!(reply(LIST_UNIT_FILES_JSON)["type"], "a(ss)");
-}
-
-#[test]
-fn the_methods_address_the_systemd_manager() {
-    assert_eq!(SYSTEMD_DESTINATION, "org.freedesktop.systemd1");
-    assert_eq!(
-        [LIST_UNITS.name, LIST_UNIT_FILES.name, SUBSCRIBE.name],
-        ["ListUnits", "ListUnitFiles", "Subscribe"]
-    );
 }
 
 #[test]

@@ -12,6 +12,7 @@ use egui::accesskit::Role;
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
 use parking_lot::Mutex;
+use strum::VariantArray as _;
 
 use super::GuidePage;
 use crate::command::{AppCommand, Command, UiCommand};
@@ -276,7 +277,7 @@ fn on_this_page_shows_beside_a_wide_reader_only() {
 fn every_app_page_has_its_topic_in_the_guide() {
     let guide = toolbox_guide::embedded();
 
-    for page in PageId::ALL {
+    for &page in PageId::VARIANTS {
         let (file, anchor) = page.guide_topic();
         let shown = guide
             .page(file)

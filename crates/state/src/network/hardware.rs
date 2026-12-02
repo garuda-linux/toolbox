@@ -2,6 +2,9 @@
 //! with the interface classes of `/sys/bus/usb/devices`. All of it is
 //! untrusted text: it is sorted into kinds here and kept as [`OutsideText`].
 
+#[cfg(test)]
+mod tests;
+
 use toolbox_text::{OutsideText, plain};
 
 const PCI_ETHERNET: &str = "0200";

@@ -120,7 +120,7 @@ fn dkms_modules_are_marked_by_their_build() {
         row("v4l2", "broken"),
     ];
 
-    let listing = module_listing(&rows);
+    let listing = module_listing(&rows.iter().collect::<Vec<_>>());
     let marks: Vec<Mark> = listing.rows.iter().map(|shown| shown.mark).collect();
 
     assert_eq!(marks, [Mark::On, Mark::On, Mark::Off, Mark::Problem]);
@@ -128,7 +128,7 @@ fn dkms_modules_are_marked_by_their_build() {
     assert_eq!(listing.summary.as_deref(), Some("4, 2 built, 1 broken"));
     assert_eq!(listing.hint.as_deref(), Some("garuda-toolbox dkms build"));
 
-    let built = module_listing(&rows[..2]);
+    let built = module_listing(&rows[..2].iter().collect::<Vec<_>>());
     assert_eq!(built.summary.as_deref(), Some("2, 2 built"));
     assert_eq!(built.hint, None);
 }

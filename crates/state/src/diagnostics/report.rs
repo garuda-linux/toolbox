@@ -131,7 +131,7 @@ pub fn full_report(parts: &[(Collector, Outcome)]) -> String {
     let mut report = String::new();
 
     for (collector, outcome) in parts {
-        let name = collector.as_str();
+        let name = collector.into_str();
         let mut body = match outcome {
             Outcome::Report(text) => text.clone(),
             Outcome::Unavailable => "Not available on this system.".to_owned(),

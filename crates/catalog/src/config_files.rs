@@ -19,7 +19,7 @@ use toolbox_plan::{
 };
 
 use crate::source::RawCatalog;
-use crate::{CatalogError, Problem, is_web_url, source};
+use crate::{CatalogError, EntryProblem, Problem, is_web_url, source};
 
 pub const CONFIG_FILES: &str = "config-files.toml";
 
@@ -92,11 +92,7 @@ impl ConfigFileCatalog {
         let mut sections = Vec::with_capacity(raw.section.len());
 
         for section in raw.section {
-            let invalid = |id: &str, problem| CatalogError::Invalid {
-                source_name: source_name.to_owned(),
-                id: id.to_owned(),
-                problem,
-            };
+            let invalid = |id: &str, problem| EntryProblem::new(id, problem).in_file(source_name);
 
             source::claim_section(
                 &section.id,
@@ -200,12 +196,8 @@ impl ConfigEntry {
         }
 
         let location = match raw.path.strip_prefix(HOME_PREFIX) {
-            Some(below_home) => HomePath::new(below_home)
-                .map(ConfigEntryLocation::Home)
-                .map_err(Problem::BadHomePath)?,
-            None => ConfigFilePath::new(raw.path)
-                .map(ConfigEntryLocation::Root)
-                .map_err(Problem::BadConfigPath)?,
+            Some(below_home) => ConfigEntryLocation::Home(HomePath::new(below_home)?),
+            None => ConfigEntryLocation::Root(ConfigFilePath::new(raw.path)?),
         };
 
         match &location {

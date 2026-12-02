@@ -13,7 +13,9 @@ use toolbox_core::domains::{CurrentGrub, InstalledPackages};
 use toolbox_core::features::boot::Flag;
 use toolbox_core::features::boot::edit::{Edit, EditProblem};
 use toolbox_core::{ChangeSet, Snapshot};
-use toolbox_plan::{GrubMenu, GrubPlatform, GrubState, InvalidName, NameKind, PackageName, Reason};
+use toolbox_plan::{
+    GrubMenu, GrubPlatform, GrubState, InvalidName, NameKind, PackageName, Reason, Toggle,
+};
 use toolbox_services::boot_menu::Menu;
 use toolbox_system::{Host, MenuRead};
 
@@ -188,7 +190,7 @@ fn a_known_flag_is_a_switch_of_its_own() {
         .click();
     harness.run();
 
-    assert_eq!(sent(&harness), [edit(Edit::Flag(Flag::Quiet, false))]);
+    assert_eq!(sent(&harness), [edit(Edit::Flag(Flag::Quiet, Toggle::Off))]);
 }
 
 #[test]

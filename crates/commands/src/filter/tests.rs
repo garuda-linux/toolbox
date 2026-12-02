@@ -1,5 +1,6 @@
 use toolbox_cli::args::{ReadList, Search, ServicesList, ToggleList};
 use toolbox_cli::output::{Mark, Row};
+use toolbox_core::features::services::{ActiveState, FileState};
 use toolbox_plan::{LocaleName, UnitName};
 
 use super::{Filter, Named, kept, narrow, print, services, summary, toggles};
@@ -41,7 +42,7 @@ fn ids(rows: &[&Fake]) -> Vec<&'static str> {
     rows.iter().map(|row| row.id).collect()
 }
 
-fn fake_listing(rows: &[Fake]) -> Listing<'_> {
+fn fake_listing<'a>(rows: &[&'a Fake]) -> Listing<'a> {
     Listing {
         title: "Fakes",
         summary: Some(format!(
@@ -102,8 +103,12 @@ fn the_summary_counts_the_whole_list_and_the_shown_rows() {
 
 #[test]
 fn a_narrowed_listing_keeps_the_whole_summary_and_the_shown_rows() {
-    let shown = [FAKES[2].clone()];
-    let listing = narrow(fake_listing(&FAKES), fake_listing(&shown), shown.len());
+    let shown = [&FAKES[2]];
+    let listing = narrow(
+        fake_listing(&FAKES.iter().collect::<Vec<_>>()),
+        fake_listing(&shown),
+        shown.len(),
+    );
 
     assert_eq!(listing.title, "Fakes");
     assert_eq!(listing.summary.as_deref(), Some("3, 2 on, 1 shown"));
@@ -155,10 +160,10 @@ fn text_says_how_many_are_shown() {
 fn service(name: &str, active: &'static str, file_state: &'static str) -> ServiceRow {
     ServiceRow {
         name: UnitName::new(name).unwrap(),
-        active,
+        active: ActiveState::parse(active),
         state: String::new(),
         at_boot: file_state == "enabled",
-        file_state,
+        file_state: FileState::parse(file_state),
         description: toolbox_text::plain(""),
     }
 }

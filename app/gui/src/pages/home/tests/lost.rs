@@ -39,3 +39,17 @@ fn a_whole_queue_says_nothing() {
             .is_none()
     );
 }
+
+#[test]
+fn a_queue_held_by_a_terminal_says_it_was_not_loaded() {
+    let harness = page(PageFixture {
+        problem: Some(HomeProblem::QueueHeld),
+        ..PageFixture::default()
+    });
+
+    assert!(
+        harness
+            .query_by_label_contains("queue apply runs in a terminal")
+            .is_some()
+    );
+}

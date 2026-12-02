@@ -1,4 +1,4 @@
-use toolbox_catalog::ToggleCatalog;
+use toolbox_catalog::{SchemeMode, ToggleCatalog};
 use toolbox_core::Snapshot;
 use toolbox_core::domains::{Accounts, AvailableShells, Group, User};
 use toolbox_core::features::locales::{SupportedLocales, parse_supported};
@@ -175,8 +175,8 @@ fn the_scheme_names_are_system_then_the_modes_schemes() {
     let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/catalog");
     let catalog = toolbox_catalog::ColourSchemeCatalog::load(&dir).unwrap();
 
-    let dark = super::scheme_names(&catalog, true);
-    let light = super::scheme_names(&catalog, false);
+    let dark = super::scheme_names(&catalog, SchemeMode::Dark);
+    let light = super::scheme_names(&catalog, SchemeMode::Light);
 
     assert_eq!(dark.first().map(String::as_str), Some("system"));
     assert!(dark.contains(&"nord".to_owned()));

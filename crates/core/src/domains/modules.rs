@@ -5,6 +5,8 @@
 #[cfg(test)]
 mod tests;
 
+use std::borrow::Cow;
+
 use toolbox_plan::{KernelModule, RootAction};
 pub use toolbox_state::parts::OwnBlacklist;
 
@@ -14,17 +16,19 @@ use crate::domain::{Domain, Stage, Staged, Summary, Toggle};
 
 pub struct ModuleBlacklist;
 
+impl crate::domain::Sealed for ModuleBlacklist {}
+
 impl Domain for ModuleBlacklist {
     type Item = KernelModule;
     type State = OwnBlacklist;
     type Wish = Toggle;
 
     const ID: &'static str = "module-blacklist";
-    const STAGE: Stage = Stage::new(Stage::FILES.rank() + 2);
+    const STAGE: Stage = Stage::FILES.after(2);
     const CODES: &'static [SummaryCode] = &[SummaryCode::DriverAllow, SummaryCode::DriverBlacklist];
 
     fn is_satisfied(item: &KernelModule, wish: &Toggle, state: &OwnBlacklist) -> bool {
-        state.0.contains(item) == wish.is_on()
+        super::toggled(item, *wish, state)
     }
 
     /// One edit per module keeps each step's Console output readable.
@@ -37,7 +41,9 @@ impl Domain for ModuleBlacklist {
         })
     }
 
-    named_key!();
+    fn key(item: &Self::Item) -> Cow<'_, str> {
+        super::named_key(item)
+    }
 
     fn summary(item: &KernelModule, wish: &Toggle) -> Summary {
         Summary::toggle(

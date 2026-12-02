@@ -15,7 +15,7 @@ use tokio::runtime::Handle;
 use toolbox_core::features::bootrepair::page::{Booted, Facts, Offer, Progress};
 use toolbox_core::features::bootrepair::{Refusal, RepairFacts};
 use toolbox_plan::Toggle;
-use toolbox_system::{ProbeError, RepairSource};
+use toolbox_system::{Failure, ProbeError, RepairSource};
 
 use crate::command::{AppCommand, BootRepairCommand};
 use crate::lane::Asked;
@@ -85,7 +85,7 @@ impl BootRepair {
                     lane.blocking(
                         "facts",
                         move || source.facts(),
-                        |answer| answer.unwrap_or(Err(ProbeError::Panicked)),
+                        |answer| answer.unwrap_or(Err(ProbeError::Failed(Failure::Panicked))),
                     );
                 },
             )),

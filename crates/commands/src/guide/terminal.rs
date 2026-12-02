@@ -5,6 +5,7 @@ use std::fmt::Write as _;
 
 use toolbox_cli::output::Paint;
 use toolbox_guide::{Block, Callout, CalloutKind, Link, List, Page, Span, Table};
+use unicode_width::UnicodeWidthStr as _;
 
 const CODE_INDENT: &str = "    ";
 const INDENT: &str = "  ";
@@ -71,7 +72,7 @@ fn items(out: &mut String, list: &List, paint: Paint, width: usize) {
         );
 
         let lead = format!("{INDENT}{marker} ");
-        let hang = " ".repeat(lead.chars().count());
+        let hang = " ".repeat(lead.width());
         let mut inner = String::new();
         blocks(
             &mut inner,
@@ -108,7 +109,7 @@ fn rows(out: &mut String, table: &Table, paint: Paint, width: usize) {
         .rows
         .iter()
         .chain(std::iter::once(&table.head))
-        .map(|row| cell(row, 0).chars().count())
+        .map(|row| cell(row, 0).width())
         .max()
         .unwrap_or(0)
         .min(FIRST_COLUMN);
@@ -124,7 +125,7 @@ fn rows(out: &mut String, table: &Table, paint: Paint, width: usize) {
         for at in 0..left.len().max(right.len()) {
             let one = left.get(at).map_or("", String::as_str);
             let two = right.get(at).map_or("", String::as_str);
-            let pad = first.saturating_sub(one.chars().count());
+            let pad = first.saturating_sub(one.width());
             let line = format!("{one}{}  {two}", " ".repeat(pad));
             let line = line.trim_end();
             let shown = if bold {
@@ -206,13 +207,13 @@ fn words(spans: &[Span]) -> String {
     text
 }
 
-/// `text` in lines of at most `width` characters, broken between words.
+/// `text` in lines of at most `width` columns, broken between words.
 /// A word longer than a line gets a line of its own.
 fn wrap(text: &str, width: usize) -> Vec<String> {
     let mut lines = Vec::new();
     let mut line = String::new();
     for word in text.split_whitespace() {
-        let wanted = line.chars().count() + 1 + word.chars().count();
+        let wanted = line.width() + 1 + word.width();
         if !line.is_empty() && wanted > width {
             lines.push(std::mem::take(&mut line));
         }

@@ -8,7 +8,10 @@ use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 use toolbox_plan::lines::entries;
-use toolbox_plan::{GroupName, HomeDirectory, PasswdEntry, ShellPath, UserName, passwd_entries};
+use toolbox_plan::{
+    GroupEntry, GroupName, HomeDirectory, PasswdEntry, ShellPath, UserName, group_entries,
+    passwd_entries,
+};
 use toolbox_state::accounts::{Accounts, Group, User};
 use toolbox_state::parts::{AvailableShells, CurrentShells};
 
@@ -89,7 +92,7 @@ impl AccountSource for EtcAccounts {
 /// The GUI tests feed it the captured text.
 pub fn accounts(passwd: &str, group: &str) -> Accounts {
     let mut users: Vec<User> = passwd_entries(passwd).filter_map(user).collect();
-    let mut groups: Vec<Group> = entries(group).filter_map(group_entry).collect();
+    let mut groups: Vec<Group> = group_entries(group).filter_map(listed_group).collect();
 
     users.sort_by(|left, right| left.name.cmp(&right.name));
     users.dedup_by(|later, first| later.name == first.name);
@@ -118,21 +121,14 @@ fn user(entry: PasswdEntry<'_>) -> Option<User> {
     })
 }
 
-/// `name:password:gid:member,member`.
-fn group_entry(entry: &str) -> Option<Group> {
-    let mut fields = entry.split(':');
-    let name: GroupName = names::one(fields.next()?)?;
-    let gid = fields.nth(1)?.trim().parse().ok()?;
-    let members = names::valid(
-        fields
-            .next()
-            .unwrap_or_default()
-            .split(',')
-            .map(str::trim)
-            .filter(|member| !member.is_empty()),
-    );
+fn listed_group(entry: GroupEntry<'_>) -> Option<Group> {
+    let name: GroupName = names::one(entry.name)?;
 
-    Some(Group { name, gid, members })
+    Some(Group {
+        name,
+        gid: entry.gid,
+        members: names::valid(entry.members()),
+    })
 }
 
 /// Field 7 of each `passwd` entry. Accounts without a shell (login uses

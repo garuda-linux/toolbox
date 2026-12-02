@@ -1,12 +1,14 @@
+use strum::VariantArray as _;
 use toolbox_plan::{Plan, RootAction, TargetList, UnitName, UnitOperation};
 pub use toolbox_state::network::{
-    Connectivity, DefaultRoute, Radio, RadioAccess, RadioKind, RadioSummary, RadioTarget,
-    public_address, rfkill_arguments,
+    Connectivity, DefaultRoute, Radio, RadioAccess, RadioKind, RadioSummary, RadioSwitch,
+    RadioTarget, public_address, rfkill_arguments,
 };
 use toolbox_state::services::{ActiveState, FileState, UnitInfo};
 
 /// The units of the services tab.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+/// In the order the tab lists them.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, strum::VariantArray)]
 pub enum NetworkUnit {
     NetworkManager,
     Connman,
@@ -17,14 +19,6 @@ pub enum NetworkUnit {
 }
 
 impl NetworkUnit {
-    /// In the order the tab lists them.
-    pub const ALL: [Self; 4] = [
-        Self::NetworkManager,
-        Self::Connman,
-        Self::Bluetooth,
-        Self::Geoclue,
-    ];
-
     /// The name systemd lists the unit under.
     pub const fn unit(self) -> &'static str {
         match self {
@@ -75,11 +69,12 @@ pub fn flight_mode(radios: &[Radio]) -> bool {
     shown.peek().is_some() && shown.all(|radio| radio.soft || radio.hard)
 }
 
-/// The installed ones of [`NetworkUnit::ALL`] as systemd lists them. A unit systemd does not list, or lists without a unit file, is
+/// The installed ones of [`NetworkUnit::VARIANTS`] as systemd lists them. A unit systemd does not list, or lists without a unit file, is
 /// not installed and left out.
 pub fn service_rows(units: &[UnitInfo]) -> Vec<ServiceRow> {
-    NetworkUnit::ALL
-        .into_iter()
+    NetworkUnit::VARIANTS
+        .iter()
+        .copied()
         .filter_map(|network| {
             let unit = units.iter().find(|unit| {
                 unit.name.as_str() == network.unit() && unit.file_state != FileState::Unknown

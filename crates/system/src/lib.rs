@@ -48,21 +48,18 @@ pub use accounts::{
     AccountSource, EtcAccounts, accounts as parse_accounts,
     available_shells as parse_available_shells, login_shells as parse_login_shells,
 };
-pub use app_icons::{AppIconSource, AppStreamIcons, file_path, file_url};
+pub use app_icons::{AppIconSource, AppStreamIcons, file_url};
 #[cfg(any(feature = "selftest", feature = "testing"))]
 pub use aur_route::SampleRoute;
-pub use aur_route::{RouteSource, SystemRoute, probe_route};
+pub use aur_route::{RouteSource, SystemRoute};
 pub use boot::{BootMenuSource, BootSource, MenuRead, SystemBoot, SystemBootMenu, grub_platform};
-pub use bus::{
-    CALL_TIMEOUT, CallError, INTERACTIVE_TIMEOUT, Method, call, call_with_timeout, classify,
-    connect, forget_shared, shared,
-};
+pub use bus::CallError;
 pub use config_files::{
     ConfigFileSource, DryRunEditor, EditFolder, Editing, HelperFetch, ReadProblem,
     SystemConfigFiles, SystemEditor,
 };
 pub use diagnostics::{DiagnosticSource, HelperReads, SystemDiagnostics};
-pub use error::{InvalidCause, InvalidValue, MissingFact, ProbeError, Stop, Subject};
+pub use error::{Failure, InvalidCause, InvalidValue, MissingFact, ProbeError, Stop, Subject};
 pub use facts::{
     DiskSpace, FactSources, Facts, MachineSource, PackageCount, SystemMachine, probe_facts,
 };
@@ -75,18 +72,15 @@ pub use locks::{HelperLocks, LockProblem, LockSource};
 pub use look_portal::{LookPortal, PortalSettings, SystemLookPortal};
 pub use merges::{MergePair, read_pair};
 pub use network::{
-    Cards, Checked, ModuleSource, NetworkActions, NetworkSource, SystemActions, SystemModules,
-    SystemNetwork, connectivity, property_changes, system_cards,
+    Cards, Checked, ConnectivityCheck, ModuleSource, NetworkActions, NetworkSource, SystemActions,
+    SystemModules, SystemNetwork, connectivity, follow_property_changes, system_cards,
 };
-pub use notify::{DesktopNotifier, NOTIFY, Notification, Notifier, NotifyBody, notify_body};
+pub use notify::{DesktopNotifier, Notification, Notifier};
 pub use packages::{
     Libalpm, OrphanSource, PackageIndexSource, PackageScan, PackageSource, SyncSource,
 };
-pub use power::{
-    INHIBIT, InhibitBody, REBOOT, RebootBody, Restart, ShutdownLock, SystemRestart, inhibit_body,
-    inhibit_shutdown, reboot_body,
-};
-pub use probe::{FailedProbes, Probe, ProbeIssue, Sources, failed_probes, probe_snapshot};
+pub use power::{Restart, ShutdownLock, SystemRestart, inhibit_shutdown};
+pub use probe::{FailedProbes, Probe, ProbeIssue, Sources, probe_snapshot};
 #[cfg(any(test, feature = "selftest"))]
 pub use repair::DryRunRepair;
 pub use repair::{RepairSource, SystemRepair};

@@ -1,6 +1,8 @@
 #[cfg(test)]
 mod tests;
 
+use std::borrow::Cow;
+
 use toolbox_plan::sdboot::{LoaderChange, LoaderKey, LoaderSetting, LoaderTimeout};
 use toolbox_plan::{PlannedAction, RootAction, Toggle};
 pub use toolbox_state::boot::CurrentLoader;
@@ -20,13 +22,15 @@ impl LoaderSettingsDomain {
     }
 }
 
+impl crate::domain::Sealed for LoaderSettingsDomain {}
+
 impl Domain for LoaderSettingsDomain {
     type Item = LoaderKey;
     type State = CurrentLoader;
     type Wish = LoaderSetting;
 
     const ID: &'static str = "loader-settings";
-    const STAGE: Stage = Stage::new(Stage::BOOT.rank() + 1);
+    const STAGE: Stage = Stage::BOOT.after(1);
     const CODES: &'static [SummaryCode] = &[
         SummaryCode::LoaderAutoEntriesOff,
         SummaryCode::LoaderAutoEntriesOn,
@@ -69,8 +73,8 @@ impl Domain for LoaderSettingsDomain {
         )
     }
 
-    fn key(item: &LoaderKey) -> String {
-        item.into_str().to_owned()
+    fn key(item: &LoaderKey) -> Cow<'_, str> {
+        Cow::Borrowed(item.into_str())
     }
 
     fn summary(_item: &LoaderKey, wish: &LoaderSetting) -> Summary {

@@ -1,3 +1,5 @@
+use std::borrow::Cow;
+
 use anstyle::{AnsiColor, Color};
 
 use super::DIM;
@@ -35,21 +37,16 @@ impl Mark {
 
 /// One line of a list: its state and its cells, the first one its name.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Row {
+pub struct Row<'a> {
     pub mark: Mark,
-    pub cells: Vec<String>,
+    pub cells: Vec<Cow<'a, str>>,
 }
 
-impl Row {
+impl<'a> Row<'a> {
     /// Cells hold text from outside too (a packager's description), so
     /// nothing in them may steer the terminal.
     pub fn new(mark: Mark, cells: Vec<String>) -> Self {
-        let cells = cells
-            .into_iter()
-            .map(|cell| toolbox_text::plain(&cell).into_string())
-            .collect();
-
-        Self { mark, cells }
+        Self::of(mark, cells.into_iter().map(Cow::Owned))
     }
 
     /// A row with no state of its own.
@@ -57,8 +54,24 @@ impl Row {
         Self::new(Mark::Blank, cells)
     }
 
-    /// A row of borrowed text, as most lists build them.
-    pub fn cells(mark: Mark, cells: &[&str]) -> Self {
-        Self::new(mark, cells.iter().map(|cell| (*cell).to_owned()).collect())
+    /// A row of borrowed text, as most lists build them. A cell stays
+    /// borrowed unless it holds a hidden character.
+    pub fn cells(mark: Mark, cells: &[&'a str]) -> Self {
+        Self::of(mark, cells.iter().copied().map(Cow::Borrowed))
+    }
+
+    fn of(mark: Mark, cells: impl Iterator<Item = Cow<'a, str>>) -> Self {
+        Self {
+            mark,
+            cells: cells.map(shown).collect(),
+        }
+    }
+}
+
+fn shown(cell: Cow<'_, str>) -> Cow<'_, str> {
+    if cell.chars().any(toolbox_text::is_hidden) {
+        Cow::Owned(toolbox_text::plain(&cell).into_string())
+    } else {
+        cell
     }
 }

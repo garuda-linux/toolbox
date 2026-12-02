@@ -12,7 +12,8 @@ use toolbox_core::features::network::{Connectivity, InterfaceCard, RadioTarget};
 use toolbox_https::{ClientError, RequestError};
 use toolbox_services::address::{AddressProblem, AddressSource, lookup_address};
 use toolbox_system::{
-    CallError, Cards, Checked, NetworkActions, NetworkSource, ProbeError, connectivity,
+    CallError, Cards, Checked, ConnectivityCheck, Failure, NetworkActions, NetworkSource,
+    ProbeError, connectivity,
 };
 
 use super::{Hardware, Read, StatusRead, live};
@@ -66,8 +67,8 @@ impl AddressSource for DryRunAddress {
 }
 
 impl NetworkActions for DryRunActions {
-    fn connectivity(&self, _recheck: bool) -> Checked {
-        Box::pin(connectivity(false))
+    fn connectivity(&self, _check: ConnectivityCheck) -> Checked {
+        Box::pin(connectivity(ConnectivityCheck::Last))
     }
 
     #[cfg(feature = "selftest")]
@@ -122,7 +123,13 @@ impl Jobs {
     pub(super) fn read_interfaces(&self) {
         let cards = self.setup.actions.interface_cards();
         self.lane.future("interfaces", cards, |joined| {
-            let read = joined.unwrap_or_else(|error| Err(CallError::Failed(error.to_string())));
+            let read = joined.unwrap_or_else(|error| {
+                Err(CallError::Failed {
+                    name: error.to_string(),
+                    description: None,
+                })
+            });
+
             Landed::Interfaces(cards_or_none(read))
         });
     }
@@ -185,14 +192,14 @@ impl Jobs {
         self.lane.blocking(
             "radio",
             move || actions.set_radio(target, blocked),
-            |result| Landed::Radio(result.unwrap_or(Err(ProbeError::Panicked))),
+            |result| Landed::Radio(result.unwrap_or(Err(ProbeError::Failed(Failure::Panicked)))),
         );
     }
 
     /// NetworkManager answers over D-Bus, so this waits on the runtime
     /// rather than a blocking thread.
-    pub(super) fn check_connectivity(&self, recheck: bool) {
-        let checked = self.setup.actions.connectivity(recheck);
+    pub(super) fn check_connectivity(&self, check: ConnectivityCheck) {
+        let checked = self.setup.actions.connectivity(check);
         self.lane.future("connectivity", checked, |result| {
             // A check that died did not check.
             Landed::Connectivity(result.unwrap_or(Connectivity::Unknown))

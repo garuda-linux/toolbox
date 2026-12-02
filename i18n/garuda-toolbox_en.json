@@ -4254,6 +4254,10 @@
     "changes-wait-running": {
       "string": "Apply waits until the changes being applied are done."
     },
+    "changes-wait-command": {
+      "string": "Apply waits until garuda-toolbox queue apply in the terminal is done.",
+      "developer_comment": "Why Apply did not start while garuda-toolbox queue apply runs in a terminal."
+    },
     "changes-build-reading": {
       "string": "Reading the build order",
       "developer_comment": "The lines under a queued AUR package. $bases are the packages paru builds,\n$count the repository packages it installs as dependencies."
@@ -6101,6 +6105,10 @@
     "home-busy": {
       "string": "Other changes are still being applied, so this did not start. Start it again once they are done.",
       "developer_comment": "A run from Home did not start, as other changes are being applied."
+    },
+    "home-queue-held": {
+      "string": "garuda-toolbox queue apply runs in a terminal, so the queued changes were not loaded and new ones are not saved. Open the Toolbox again once it is done.",
+      "developer_comment": "Over Home when garuda-toolbox queue apply ran in a terminal as the window opened."
     }
   },
   "kernels": {

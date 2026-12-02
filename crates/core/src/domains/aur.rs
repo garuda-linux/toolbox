@@ -4,6 +4,7 @@
 #[cfg(test)]
 mod tests;
 
+use std::borrow::Cow;
 use std::collections::BTreeSet;
 
 use serde::de::IgnoredAny;
@@ -43,6 +44,17 @@ pub struct BuildOrder {
     pub order: AurOrder,
     pub run: BuildRun,
     pub installed: BTreeSet<PackageName>,
+}
+
+impl AurWish {
+    /// Whether the build takes the split path: its own review and makepkg
+    /// instead of paru's install.
+    pub const fn is_split(&self) -> bool {
+        match self {
+            Self::Paru => false,
+            Self::Waiting | Self::Built(_) => true,
+        }
+    }
 }
 
 impl BuildOrder {
@@ -94,15 +106,15 @@ impl<'de> Deserialize<'de> for AurWish {
     }
 }
 
+impl crate::domain::Sealed for AurPackages {}
+
 impl Domain for AurPackages {
     type Item = PackageName;
     type Wish = AurWish;
     type State = InstalledPackages;
 
     const ID: &'static str = "aur-packages";
-    /// A build may need what the repository stage installs, and the DKMS
-    /// stage may build a module an AUR package ships.
-    const STAGE: Stage = Stage::new(300);
+    const STAGE: Stage = Stage::AUR_BUILDS;
     const CODES: &'static [SummaryCode] = &[SummaryCode::AurInstall];
 
     fn fits(item: &PackageName, wish: &AurWish) -> bool {
@@ -119,18 +131,15 @@ impl Domain for AurPackages {
     fn plan(changes: &[(&PackageName, &AurWish)]) -> Vec<Staged> {
         let names = changes
             .iter()
-            .filter(|(_, wish)| matches!(wish, AurWish::Paru))
+            .filter(|(_, wish)| !wish.is_split())
             .map(|(item, _)| (*item).clone())
             .collect();
 
-        let mut split = split(changes);
-        let mut planned = Vec::new();
+        let mut split = split(changes).into_iter().peekable();
 
         // Paru's install asks for the password through pkexec, so the review
         // of the split part must come before it.
-        if split.first().is_some_and(is_review) {
-            planned.push(split.remove(0));
-        }
+        let mut planned: Vec<Staged> = split.next_if(is_review).into_iter().collect();
 
         planned.extend(staged([batch(Self::STAGE, names, |packages| {
             PlannedAction::User(UserAction::InstallAur { packages })
@@ -139,7 +148,9 @@ impl Domain for AurPackages {
         planned
     }
 
-    named_key!();
+    fn key(item: &Self::Item) -> Cow<'_, str> {
+        super::named_key(item)
+    }
 
     fn summary(item: &PackageName, _wish: &AurWish) -> Summary {
         Summary::of(SummaryCode::AurInstall, item.as_str())
@@ -161,11 +172,15 @@ pub fn drop_build(changes: &mut ChangeSet, package: &PackageName) {
 /// The queued packages whose build order is not read yet. A plan holds
 /// back until they are read or taken out of the queue.
 pub fn waiting_orders(changes: &ChangeSet) -> Vec<PackageName> {
+    queued_builds(changes, |wish| matches!(wish, AurWish::Waiting))
+}
+
+/// The queued packages whose wish `keep` takes.
+pub fn queued_builds(changes: &ChangeSet, keep: impl Fn(&AurWish) -> bool) -> Vec<PackageName> {
     changes
-        .queued::<AurPackages>()
-        .into_iter()
-        .filter(|(_, wish)| matches!(wish, AurWish::Waiting))
-        .map(|(item, _)| item)
+        .queued_iter::<AurPackages>()
+        .filter(|(_, wish)| keep(wish))
+        .map(|(item, _)| item.clone())
         .collect()
 }
 

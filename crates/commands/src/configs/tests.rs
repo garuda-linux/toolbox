@@ -76,7 +76,7 @@ fn the_list_counts_the_files_that_need_root() {
         file("fish", false, false),
     ];
 
-    let listing = file_listing(&rows);
+    let listing = file_listing(&rows.iter().collect::<Vec<_>>());
 
     assert_eq!(
         listing.summary.as_deref(),

@@ -252,6 +252,10 @@ shows the steps that did not run as cancelled, ends with `Cancelled` and
 exit code 130. After `queue apply`, what did not run stays in the queue.
 Under `--json` the note is a `warning` line.
 
+While `queue apply` runs, a window that opens does not load the queue and
+saves no new changes, and its Apply waits until the run is done. Open the
+window again afterwards to see what is left in the queue.
+
 `queue apply` checks a queue that an earlier run left, as the pages do.
 For a queued lock, account removal or group change it reads the lock state
 of the accounts through the helper. For a queued AUR build it reads the

@@ -7,7 +7,7 @@ use toolbox_plan::PackageName;
 use toolbox_state::aur::order::{AurOrder, parse_order};
 
 use crate::AurOrderSource;
-use crate::error::{ProbeError, Subject};
+use crate::error::{Failure, ProbeError, Subject};
 
 /// Each package's answer: the stdout paru printed for it, or the reason
 /// it failed. Packages without an answer fail.
@@ -42,11 +42,13 @@ impl AurOrderSource for FakeAurOrders {
             .map(|(_, answer)| *answer);
 
         match answer {
-            Some(Ok(text)) => parse_order(text).map_err(|error| ProbeError::Invalid {
-                what: Subject::BuildOrder {
-                    package: package.to_string(),
-                },
-                error: error.into(),
+            Some(Ok(text)) => parse_order(text).map_err(|error| {
+                ProbeError::Failed(Failure::Invalid {
+                    what: Subject::BuildOrder {
+                        package: package.clone(),
+                    },
+                    error: error.into(),
+                })
             }),
             Some(Err(reason)) => Err(ProbeError::fake(reason)),
             None => Err(ProbeError::fake(format!("no answer for {package}"))),

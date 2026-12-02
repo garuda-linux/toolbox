@@ -1,5 +1,6 @@
 use std::sync::Arc;
 
+use toolbox_core::features::maintenance::Program;
 use toolbox_core::{ChangeSet, Snapshot};
 use toolbox_system::CallError;
 
@@ -103,7 +104,7 @@ fn the_clicks_that_need_app_are_left_to_it() {
 fn without_a_check_there_is_no_garuda_update_and_no_tool() {
     let home = Home::default();
 
-    assert!(!home.garuda_update());
+    assert_eq!(home.garuda_update(), Program::Missing);
     assert_eq!(home.tools(), []);
     assert_eq!(
         home.shown(&[PageId::Kernels], true).recent,

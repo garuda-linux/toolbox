@@ -1,5 +1,8 @@
 use toolbox_cli::output::{Mark, Row};
-use toolbox_plan::{HomeDirectory, LocaleName, PackageName, ShellPath, UnitName, UserName};
+use toolbox_core::features::services::{ActiveState, FileState};
+use toolbox_plan::{
+    HomeDirectory, LocaleName, PackageName, ShellPath, UnitName, UnitScope, UserName,
+};
 
 use super::super::{KernelRow, LocaleRow, ServiceRow, ToggleRow, UserRow};
 use super::{kernels, locales, services, toggles, users};
@@ -7,10 +10,14 @@ use super::{kernels, locales, services, toggles, users};
 fn service(name: &str, active: &'static str, at_boot: bool) -> ServiceRow {
     ServiceRow {
         name: UnitName::new(name).unwrap(),
-        active,
+        active: ActiveState::parse(active),
         state: "running".to_owned(),
         at_boot,
-        file_state: if at_boot { "enabled" } else { "disabled" },
+        file_state: if at_boot {
+            FileState::Enabled
+        } else {
+            FileState::Disabled
+        },
         description: toolbox_text::plain(""),
     }
 }
@@ -24,7 +31,7 @@ fn services_are_marked_by_their_state_and_counted() {
         service("d.service", "activating", false),
     ];
 
-    let listing = services(&rows, false);
+    let listing = services(&rows.iter().collect::<Vec<_>>(), UnitScope::System);
 
     assert_eq!(listing.title, "Services");
     assert_eq!(listing.head, [""; 0]);
@@ -47,7 +54,7 @@ fn services_are_marked_by_their_state_and_counted() {
 #[test]
 fn a_user_service_hint_keeps_user() {
     let rows = [service("a.service", "inactive", false)];
-    let listing = services(&rows, true);
+    let listing = services(&rows.iter().collect::<Vec<_>>(), UnitScope::User);
 
     assert_eq!(listing.summary.as_deref(), Some("1, 0 running"));
     assert_eq!(
@@ -75,7 +82,11 @@ fn toggles_are_marked_and_say_on_off_or_unknown() {
         toggle("c", "unknown"),
     ];
 
-    let listing = toggles(&rows, "Switches", "garuda-toolbox toggle on <id>");
+    let listing = toggles(
+        &rows.iter().collect::<Vec<_>>(),
+        "Switches",
+        "garuda-toolbox toggle on <id>",
+    );
 
     assert_eq!(listing.summary.as_deref(), Some("3, 1 on, 1 unknown"));
     assert_eq!(
@@ -111,7 +122,7 @@ fn kernels_say_which_runs_and_which_are_installed() {
         kernel("linux-zen", false, false),
     ];
 
-    let listing = kernels(&rows);
+    let listing = kernels(&rows.iter().collect::<Vec<_>>());
 
     assert_eq!(
         listing.summary.as_deref(),
@@ -133,7 +144,7 @@ fn the_default_kernel_has_a_column_of_its_own() {
     lts.default = true;
 
     let rows = [kernel("linux", true, true), lts];
-    let listing = kernels(&rows);
+    let listing = kernels(&rows.iter().collect::<Vec<_>>());
 
     assert_eq!(
         listing.rows.last(),
@@ -160,7 +171,7 @@ fn locales_mark_the_enabled_ones_and_name_the_system_one() {
         row("fr_FR.UTF-8", false, false),
     ];
 
-    let listing = locales(&rows);
+    let listing = locales(&rows.iter().collect::<Vec<_>>());
 
     assert_eq!(listing.summary.as_deref(), Some("3, 2 enabled"));
     assert_eq!(
@@ -183,7 +194,7 @@ fn hidden_accounts_are_counted_and_all_is_hinted() {
         shell: Ok(ShellPath::new("/bin/fish").unwrap()),
     };
 
-    let listing = users(std::slice::from_ref(&ada), 31);
+    let listing = users(&[&ada], 31);
 
     assert_eq!(listing.head, ["USER", "NAME", "SHELL"]);
     assert_eq!(
@@ -196,7 +207,7 @@ fn hidden_accounts_are_counted_and_all_is_hinted() {
     );
     assert!(listing.hint.unwrap().contains("--all"));
 
-    let every = users(std::slice::from_ref(&ada), 0);
+    let every = users(&[&ada], 0);
     assert_eq!(every.summary.as_deref(), Some("1"));
     assert!(every.hint.is_none());
 }

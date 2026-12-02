@@ -102,7 +102,7 @@ pub(super) fn signal_text(percent: u8) -> String {
         SignalQuality::Weak => "network-signal-weak",
     };
 
-    let word = text_in(FALLBACK, id).into_owned();
+    let word = text_in(&FALLBACK, id).into_owned();
 
     text_with_in(
         &FALLBACK,

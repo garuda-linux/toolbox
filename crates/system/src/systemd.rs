@@ -1,7 +1,8 @@
 //! The unit lists of systemd's manager (`org.freedesktop.systemd1`), for the
-//! Services page. The app makes the calls with async zbus and hands the
-//! rows to [`unit_infos`], so this crate stays free of a runtime.
+//! Services page: [`Systemd`] reads them over the bus a scope shares and
+//! `unit_infos` turns the rows into the page's units.
 
+mod lister;
 mod signals;
 #[cfg(test)]
 mod tests;
@@ -9,25 +10,15 @@ mod tests;
 use std::collections::BTreeMap;
 use std::collections::btree_map::Entry;
 
+pub use lister::{Systemd, UnitList, UnitLister, ping};
 pub use signals::{OnSignal, RELISTING, SystemUnitSignals, UnitSignals};
 use toolbox_plan::UnitName;
 use toolbox_state::services::{ActiveState, FileState, UnitInfo};
 use zbus::OwnedObjectPath;
 
-use crate::bus::Method;
-
-pub const SYSTEMD_DESTINATION: &str = "org.freedesktop.systemd1";
-pub const MANAGER_PATH: &str = "/org/freedesktop/systemd1";
-pub const MANAGER_INTERFACE: &str = "org.freedesktop.systemd1.Manager";
-
-/// Loaded units, answered as `a(ssssssouso)`.
-pub const LIST_UNITS: Method = manager("ListUnits");
-
-/// Every installed unit file with its state, answered as `a(ss)`.
-pub const LIST_UNIT_FILES: Method = manager("ListUnitFiles");
-
-/// The manager sends its signals only to subscribed clients.
-pub const SUBSCRIBE: Method = manager("Subscribe");
+const SYSTEMD_DESTINATION: &str = "org.freedesktop.systemd1";
+const MANAGER_PATH: &str = "/org/freedesktop/systemd1";
+const MANAGER_INTERFACE: &str = "org.freedesktop.systemd1.Manager";
 
 /// Services and sockets, the units a user starts and stops.
 const LISTED_TYPES: [&str; 2] = [".service", ".socket"];
@@ -43,7 +34,7 @@ const DEAD: &str = "dead";
 
 /// `(name, description, load_state, active_state, sub_state, following,
 /// unit_path, job_id, job_type, job_path)`.
-pub type ListUnitsRow = (
+pub(crate) type ListUnitsRow = (
     String,
     String,
     String,
@@ -57,11 +48,27 @@ pub type ListUnitsRow = (
 );
 
 /// `(path, state)`.
-pub type UnitFileRow = (String, String);
+pub(crate) type UnitFileRow = (String, String);
+
+#[zbus::proxy(
+    interface = "org.freedesktop.systemd1.Manager",
+    default_service = "org.freedesktop.systemd1",
+    default_path = "/org/freedesktop/systemd1"
+)]
+trait Manager {
+    /// Loaded units.
+    fn list_units(&self) -> zbus::Result<Vec<ListUnitsRow>>;
+
+    /// Every installed unit file with its state.
+    fn list_unit_files(&self) -> zbus::Result<Vec<UnitFileRow>>;
+
+    /// The manager sends its signals only to subscribed clients.
+    fn subscribe(&self) -> zbus::Result<()>;
+}
 
 /// The page's rows: services and sockets that can be acted on, loaded ones
 /// with their states, others from their files only. Sorted by name.
-pub fn unit_infos(units: Vec<ListUnitsRow>, files: Vec<UnitFileRow>) -> Vec<UnitInfo> {
+pub(crate) fn unit_infos(units: Vec<ListUnitsRow>, files: Vec<UnitFileRow>) -> Vec<UnitInfo> {
     let file_states = file_states(files);
     let mut infos: BTreeMap<UnitName, UnitInfo> = BTreeMap::new();
 
@@ -100,15 +107,6 @@ pub fn unit_infos(units: Vec<ListUnitsRow>, files: Vec<UnitFileRow>) -> Vec<Unit
     }
 
     infos.into_values().collect()
-}
-
-const fn manager(name: &'static str) -> Method {
-    Method {
-        destination: SYSTEMD_DESTINATION,
-        path: MANAGER_PATH,
-        interface: MANAGER_INTERFACE,
-        name,
-    }
 }
 
 /// File state by file name, from the path of highest precedence. Equal

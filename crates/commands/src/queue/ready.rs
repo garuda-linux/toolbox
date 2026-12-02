@@ -136,7 +136,7 @@ pub fn filled(
     route: Result<(), RouteProblem>,
     orders: &dyn AurOrderSource,
 ) -> Result<(), Refused> {
-    aur::filled(changes, system, orders, route, crate::root::run_counter())?;
+    aur::filled(changes, system, orders, route, aur_orders::run_counter())?;
 
     let left: Vec<PackageName> = waiting_orders(changes);
     if left.is_empty() {

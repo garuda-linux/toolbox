@@ -1,15 +1,16 @@
+use std::str::FromStr;
+
 use clap::{Args, Subcommand, ValueEnum};
 use toolbox_plan::PageName;
 use toolbox_state::diagnostics::Selection;
 
 use super::change::{EntryArgs, EntryShow, UnitArgs, UnitChange, UnitShow};
-use super::{Confirm, ReadList, name};
+use super::{Confirm, ReadList};
 
 #[derive(Debug, Args)]
 pub struct Diagnostics {
     /// The report: inxi, garuda-health, systemd-analyze, journalctl,
     /// pacman, dmesg, or all.
-    #[arg(value_parser = report)]
     pub report: Report,
 
     /// Upload the report as an encrypted paste and print its link.
@@ -203,7 +204,7 @@ pub enum AppsCommand {
 #[derive(Debug, Args)]
 pub struct AppsList {
     /// Only the apps of this category.
-    #[arg(long, value_name = "CATEGORY", value_parser = name)]
+    #[arg(long, value_name = "CATEGORY")]
     pub category: Option<PageName>,
 
     /// Only the installed apps.
@@ -224,8 +225,13 @@ pub struct Update {
     pub confirm: Confirm,
 }
 
-fn report(text: &str) -> Result<Report, String> {
-    Selection::from_id(text)
-        .map(Report)
-        .ok_or_else(|| format!("`{text}` is no report, see `garuda-toolbox diagnostics --help`"))
+/// A clap value parser, whose error clap prints as the usage error.
+impl FromStr for Report {
+    type Err = String;
+
+    fn from_str(text: &str) -> Result<Self, String> {
+        text.parse().map(Self).map_err(|_unknown| {
+            format!("`{text}` is no report, see `garuda-toolbox diagnostics --help`")
+        })
+    }
 }

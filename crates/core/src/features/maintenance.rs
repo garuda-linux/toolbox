@@ -5,6 +5,7 @@ pub mod ids;
 pub mod opening;
 pub mod page;
 
+use std::borrow::Cow;
 use std::sync::LazyLock;
 
 use serde::{Deserialize, Serialize};
@@ -31,27 +32,27 @@ pub static RATE_MIRRORS_PACKAGE: LazyLock<PackageName> =
 /// Cleaning up comes after every root stage that installs or removes
 /// packages, and before the user's session so it adds no second helper
 /// start.
-const CLEANUP: Stage = Stage::new(Stage::USER_SESSION.rank() - 50);
+const CLEANUP: Stage = Stage::USER_SESSION.before(50);
 
 /// What Home's clean-up row queues together: the orphans and the package
 /// cache.
 pub const CLEANUP_OPERATIONS: [Operation; 2] =
     [Operation::RemoveOrphans, Operation::CleanPackageCache];
 
-/// The variant order is the run order: keys and the lock first, so the upgrade can work, then cleaning up.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "kebab-case")]
-pub enum Operation {
-    RefreshKeyring,
-    RemoveDatabaseLock,
-    UpgradeSystem,
-    RemoveOrphans,
-    CleanPackageCache,
-}
-
 /// A second upgrade replaces the queued one, so the Review page lists one row and its key removes it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+///
+/// Its [`Operation`] is the task without its data. The variant order is
+/// the run order: keys and the lock first, so the upgrade can work, then
+/// cleaning up. An operation's string is its key in the queue and on the
+/// page.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, strum::EnumDiscriminants)]
 #[serde(tag = "kind", rename_all = "kebab-case")]
+#[strum_discriminants(
+    name(Operation),
+    derive(Hash, PartialOrd, Ord, Serialize, Deserialize, strum::IntoStaticStr),
+    serde(rename_all = "kebab-case"),
+    strum(serialize_all = "kebab-case", const_into_str)
+)]
 pub enum Task {
     RefreshKeyring,
     RemoveDatabaseLock,
@@ -62,9 +63,10 @@ pub enum Task {
 
 /// Whether garuda-update's program is there, for a snapshot that does not
 /// list the installed packages yet.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Program {
     Found,
+    #[default]
     Missing,
 }
 
@@ -87,16 +89,6 @@ impl Operation {
             Self::RefreshKeyring | Self::RemoveDatabaseLock | Self::UpgradeSystem => {
                 Stage::REPOSITORIES
             }
-        }
-    }
-
-    pub const fn key(self) -> &'static str {
-        match self {
-            Self::RefreshKeyring => "refresh-keyring",
-            Self::RemoveDatabaseLock => "remove-database-lock",
-            Self::UpgradeSystem => "upgrade-system",
-            Self::RemoveOrphans => "remove-orphans",
-            Self::CleanPackageCache => "clean-package-cache",
         }
     }
 
@@ -132,14 +124,8 @@ impl Operation {
 }
 
 impl Task {
-    pub const fn operation(self) -> Operation {
-        match self {
-            Self::RefreshKeyring => Operation::RefreshKeyring,
-            Self::RemoveDatabaseLock => Operation::RemoveDatabaseLock,
-            Self::UpgradeSystem { upgrader: _ } => Operation::UpgradeSystem,
-            Self::RemoveOrphans => Operation::RemoveOrphans,
-            Self::CleanPackageCache => Operation::CleanPackageCache,
-        }
+    pub fn operation(self) -> Operation {
+        self.into()
     }
 
     pub const fn action(self) -> RootAction {
@@ -154,17 +140,20 @@ impl Task {
 }
 
 impl Program {
-    pub const fn of_found(found: bool) -> Self {
-        if found { Self::Found } else { Self::Missing }
+    /// The upgrader the program leaves, for a snapshot without packages.
+    const fn upgrader(self) -> Upgrader {
+        match self {
+            Self::Found => Upgrader::GarudaUpdate,
+            Self::Missing => Upgrader::Pacman,
+        }
     }
 }
 
 impl RunNow {
     #[must_use = "a plan does nothing until it is run"]
     pub fn plan(self, snapshot: &Snapshot, program: Program) -> Plan {
-        let garuda_update = program == Program::Found;
         match self {
-            Self::UpgradeSystem => plan_now(upgrade(snapshot, garuda_update)),
+            Self::UpgradeSystem => plan_now(upgrade(snapshot, program)),
             Self::AurUpgrade => plan_aur_upgrade(),
             Self::HealthFix => plan_health_fix(),
             Self::HealthCheck => plan_health_check(),
@@ -188,6 +177,8 @@ impl Operations {
         changes.remove::<Self>(&operation);
     }
 }
+
+impl crate::domain::Sealed for Operations {}
 
 impl Domain for Operations {
     type Item = Operation;
@@ -228,8 +219,8 @@ impl Domain for Operations {
             .collect()
     }
 
-    fn key(item: &Operation) -> String {
-        item.key().to_owned()
+    fn key(item: &Operation) -> Cow<'_, str> {
+        Cow::Borrowed(item.into_str())
     }
 
     fn summary(item: &Operation, _wish: &Task) -> Summary {
@@ -238,7 +229,7 @@ impl Domain for Operations {
 }
 
 /// A graphical program the page starts detached, as the user.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, strum::IntoStaticStr)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, strum::IntoStaticStr, strum::VariantArray)]
 #[strum(serialize_all = "kebab-case")]
 pub enum Tool {
     ArchMirrors,
@@ -248,13 +239,6 @@ pub enum Tool {
 }
 
 impl Tool {
-    pub const ALL: [Self; 4] = [
-        Self::ArchMirrors,
-        Self::BtrfsAssistant,
-        Self::EditRepositories,
-        Self::MergePacdiff,
-    ];
-
     pub fn id(self) -> &'static str {
         self.into()
     }
@@ -338,31 +322,27 @@ pub fn plan_aur_upgrade() -> Plan {
 
 pub fn upgrade_queued(changes: &ChangeSet) -> bool {
     changes
-        .queued::<Operations>()
-        .iter()
+        .queued_iter::<Operations>()
         .any(|(operation, _)| *operation == Operation::UpgradeSystem)
 }
 
 pub fn cleanup_queued(changes: &ChangeSet) -> bool {
     changes
-        .queued::<Operations>()
-        .iter()
+        .queued_iter::<Operations>()
         .any(|(operation, _)| CLEANUP_OPERATIONS.contains(operation))
 }
 
 pub fn queue_upgrade(wish: Toggle, changes: &mut ChangeSet, snapshot: &Snapshot, program: Program) {
-    let garuda_update = program == Program::Found;
-    let on = wish.is_on();
-    if on {
-        Operations::want(changes, upgrade(snapshot, garuda_update), snapshot);
+    if wish.is_on() {
+        Operations::want(changes, upgrade(snapshot, program), snapshot);
     } else {
         changes.remove::<Operations>(&Operation::UpgradeSystem);
     }
 }
 
-fn upgrade(snapshot: &Snapshot, garuda_update: bool) -> Task {
+fn upgrade(snapshot: &Snapshot, program: Program) -> Task {
     Task::UpgradeSystem {
-        upgrader: upgrader(snapshot, garuda_update),
+        upgrader: upgrader(snapshot, program),
     }
 }
 

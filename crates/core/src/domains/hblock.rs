@@ -4,6 +4,7 @@
 #[cfg(test)]
 mod tests;
 
+use std::borrow::Cow;
 use std::sync::LazyLock;
 
 use toolbox_plan::{KnownPackage, PackageName, PlannedAction, RootAction};
@@ -23,13 +24,15 @@ static HBLOCK: LazyLock<PackageName> =
 /// package the same apply may remove.
 pub struct Hblock;
 
+impl crate::domain::Sealed for Hblock {}
+
 impl Domain for Hblock {
     type Item = Single;
     type State = HblockState;
     type Wish = Toggle;
 
     const ID: &'static str = "hblock";
-    const STAGE: Stage = Stage::new(Stage::SERVICES.rank() + 10);
+    const STAGE: Stage = Stage::SERVICES.after(10);
     const CODES: &'static [SummaryCode] = &[SummaryCode::HblockOff, SummaryCode::HblockOn];
 
     fn is_satisfied(_item: &Single, wish: &Toggle, state: &HblockState) -> bool {
@@ -59,7 +62,9 @@ impl Domain for Hblock {
             .collect()
     }
 
-    single_key!();
+    fn key(_item: &Single) -> Cow<'_, str> {
+        super::single_key::<Self>()
+    }
 
     fn summary(_item: &Single, wish: &Toggle) -> Summary {
         Summary::plain(if wish.is_on() {

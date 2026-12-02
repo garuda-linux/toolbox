@@ -3,32 +3,32 @@
 #[cfg(test)]
 mod tests;
 
-use std::io::Write as _;
-
 use tokio::runtime::Runtime;
 use toolbox_cli::Exit;
 use toolbox_cli::args::{ServicesList, UnitShow};
-use toolbox_cli::output::{Paint, json};
+use toolbox_cli::output::Paint;
 use toolbox_plan::UnitScope;
-use toolbox_services::units::{Systemd, UnitLister as _};
+use toolbox_system::systemd::{Systemd, UnitLister as _};
 
 use super::change::Refused;
 use super::lists::{self, ServiceRow, listing};
-use super::out::{Out, say_error, unavailable};
+use super::out::{Out, print_one, say_error, unavailable};
 use super::{filter, spinner};
 
 pub fn list(list: &ServicesList, runtime: &Runtime, out: &mut Out<'_>) -> Exit {
-    let Some(rows) = read(list.user, list.read.json, runtime, out) else {
+    let scope = UnitScope::from_user(list.user);
+    let Some(rows) = read(scope, list.read.json, runtime, out) else {
         return unavailable("the services could not be read", out);
     };
 
     filter::print(&list.read, &rows, &filter::services(list), out, |rows| {
-        listing::services(rows, list.user)
+        listing::services(rows, scope)
     })
 }
 
 pub fn show(show: &UnitShow, runtime: &Runtime, out: &mut Out<'_>) -> Exit {
-    let Some(rows) = read(show.user, show.read.json, runtime, out) else {
+    let scope = UnitScope::from_user(show.user);
+    let Some(rows) = read(scope, show.read.json, runtime, out) else {
         return unavailable("the services could not be read", out);
     };
 
@@ -41,18 +41,11 @@ pub fn show(show: &UnitShow, runtime: &Runtime, out: &mut Out<'_>) -> Exit {
         return refused.exit();
     };
 
-    let text = if show.read.json {
-        json(row)
-    } else {
-        text(out.paint(), row, show.user)
-    };
-
-    write!(out, "{text}").ok();
+    print_one(show.read, row, out, |paint, row| text(paint, row, scope));
     Exit::Success
 }
 
-fn read(user: bool, json: bool, runtime: &Runtime, out: &Out<'_>) -> Option<Vec<ServiceRow>> {
-    let scope = UnitScope::from_user(user);
+fn read(scope: UnitScope, json: bool, runtime: &Runtime, out: &Out<'_>) -> Option<Vec<ServiceRow>> {
     let listed = spinner::while_reading(json || out.quiet(), || {
         runtime.block_on(Systemd.list(scope))
     });
@@ -66,9 +59,12 @@ fn read(user: bool, json: bool, runtime: &Runtime, out: &Out<'_>) -> Option<Vec<
     }
 }
 
-fn text(paint: Paint, row: &ServiceRow, user: bool) -> String {
-    let state = format!("{} ({})", row.active, row.state);
-    let whose = if user { "yours" } else { "the system's" };
+fn text(paint: Paint, row: &ServiceRow, scope: UnitScope) -> String {
+    let state = format!("{} ({})", row.active.into_str(), row.state);
+    let whose = match scope {
+        UnitScope::User => "yours",
+        UnitScope::System => "the system's",
+    };
 
     paint.facts(
         row.name.as_str(),

@@ -1,5 +1,5 @@
 //! The unit lists of the Services and Network pages, from the
-//! [`UnitLister`] of `toolbox-services`.
+//! [`UnitLister`] of `toolbox-system`.
 //!
 //! Nothing is listed or watched before one of these pages opened. Then
 //! [`watch`] asks for a fresh list on every change of the unit set, so
@@ -19,8 +19,8 @@ use tokio::sync::watch as channel;
 use toolbox_core::features::services::UnitInfo;
 use toolbox_gui_kit::Loadable;
 use toolbox_plan::UnitScope;
-pub use toolbox_services::units::{Systemd, UnitList, UnitLister};
 use toolbox_system::CallError;
+pub use toolbox_system::systemd::{Systemd, UnitList, UnitLister};
 use tracing::Instrument as _;
 pub(crate) use watch::Backoff;
 
@@ -316,7 +316,12 @@ fn failure(scope: UnitScope, error: &CallError) -> UnitsFailure {
     match error {
         CallError::Unavailable => UnitsFailure::Unavailable,
         CallError::Denied => UnitsFailure::Denied,
-        CallError::Failed(_) | CallError::Bus { error: _ } => {
+        CallError::TimedOut { after: _ }
+        | CallError::Failed {
+            name: _,
+            description: _,
+        }
+        | CallError::Bus { error: _ } => {
             let reason = error.reason().unwrap_or_default();
             tracing::warn!("listing the {} units: {reason}", scope.into_str());
             UnitsFailure::Failed

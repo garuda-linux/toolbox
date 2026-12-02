@@ -18,8 +18,11 @@ mod units;
 mod user_configs;
 mod users;
 
+use std::borrow::Cow;
+use std::fmt::Display;
+
 pub use accounts::{AccountLockFlags, Accounts, CurrentUser, Group, User};
-pub use aur::{AurPackages, AurWish, BuildOrder, drop_build, waiting_orders};
+pub use aur::{AurPackages, AurWish, BuildOrder, drop_build, queued_builds, waiting_orders};
 pub use boot::{
     BootLoader, CurrentGrub, CurrentLoader, GrubDefaults, KernelCmdline, KernelKey, KernelSetting,
     LoaderSettingsDomain, PlymouthState, PlymouthThemes, SdBootKernel, SdBootKernelDomain,
@@ -36,12 +39,12 @@ pub use network::{CurrentDns, CurrentWifiBackend, Dns, WifiBackends};
 pub use packages::{InstalledPackages, Packages, SyncPackages};
 pub use shells::{AvailableShells, CurrentShells, LoginShells};
 use toolbox_plan::{PackageName, PlannedAction, RootAction, TargetList};
-use toolbox_state::Toggle;
+use toolbox_state::{SetPart, Toggle};
 pub use units::{EnabledUnits, EnabledUserUnits, SystemUnits, UserUnits};
 pub use user_configs::{UserConfigStates, UserConfigWish, UserConfigs};
 pub use users::{AccountLocks, FullNames, HomeFolders, NewGroups, RemovedGroups, RemovedUsers};
 
-use crate::domain::{Stage, Staged};
+use crate::domain::{Domain, Stage, Staged};
 
 #[cfg(test)]
 mod tests;
@@ -128,6 +131,51 @@ where
     };
 
     (items(on), items(off))
+}
+
+/// Whether `state` has `item` as `wish` asks, for a toggle domain whose
+/// state is the set of what is on.
+fn toggled<S>(item: &S::Of, wish: Toggle, state: &S) -> bool
+where
+    S: SetPart,
+{
+    state.set().contains(item) == wish.is_on()
+}
+
+/// The batches of a toggle domain: what goes off, then what comes on,
+/// each as one action at its own stage.
+fn on_off<T, Off, On>(
+    changes: &[(&T, &Toggle)],
+    (off_stage, off): (Stage, Off),
+    (on_stage, on): (Stage, On),
+) -> Vec<Staged>
+where
+    T: Clone + Ord,
+    Off: FnOnce(TargetList<T>) -> PlannedAction,
+    On: FnOnce(TargetList<T>) -> PlannedAction,
+{
+    let (switched_on, switched_off) = split(changes);
+
+    staged([
+        batch(off_stage, switched_off, off),
+        batch(on_stage, switched_on, on),
+    ])
+}
+
+/// The key of a domain whose items name themselves, such as packages.
+pub(crate) fn named_key<T>(item: &T) -> Cow<'static, str>
+where
+    T: Display,
+{
+    Cow::Owned(item.to_string())
+}
+
+/// The key of a domain with one item, its id.
+pub(crate) const fn single_key<D>() -> Cow<'static, str>
+where
+    D: Domain,
+{
+    Cow::Borrowed(D::ID)
 }
 
 /// The batches a toggle domain planned, in the order its `plan` lists

@@ -3,7 +3,7 @@ use std::path::Path;
 use toolbox_core::features::maintenance::Tool;
 use toolbox_core::features::maintenance::page::{PageTool, Repair};
 
-use super::Programs;
+use super::{Programs, Update};
 
 #[test]
 fn each_program_is_looked_up_at_its_own_path() {
@@ -21,7 +21,7 @@ fn maintenance_sees_its_tools_and_repairs() {
         path == Path::new("/usr/bin/garuda-update") || path == Path::new("/usr/bin/pace")
     });
 
-    assert!(found.garuda_update);
+    assert_eq!(found.garuda_update, Update::Found);
     let installed: Vec<PageTool> = found
         .tools
         .iter()

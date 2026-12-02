@@ -26,15 +26,16 @@ const STAND_IN_LINE: &str = "# Edited by the dry run of Garuda Toolbox\n";
 /// `<base>/garuda-toolbox/edit`, mode 0700.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct EditFolder {
-    dir: PathBuf,
+    /// `None` without a runtime folder and a home, where no copy is made.
+    dir: Option<PathBuf>,
 }
 
 impl EditFolder {
     /// Below `$XDG_RUNTIME_DIR`, which is the user's alone, kept in memory
     /// and emptied at logout. Without one, `edit` in the app's own cache
-    /// folder `app_cache` (`~/.cache/garuda-toolbox`).
+    /// folder `app_cache` (`~/.cache/garuda-toolbox`), and none without that.
     #[must_use = "the folder is only named, nothing is created"]
-    pub fn from_env<F>(lookup: F, app_cache: &Path) -> Self
+    pub fn from_env<F>(lookup: F, app_cache: Option<&Path>) -> Self
     where
         F: Fn(&str) -> Option<OsString>,
     {
@@ -43,7 +44,7 @@ impl EditFolder {
             .filter(|path| path.is_absolute() && path.is_dir())
             .map_or_else(
                 || Self {
-                    dir: app_cache.join(EDIT_NAME),
+                    dir: app_cache.map(|cache| cache.join(EDIT_NAME)),
                 },
                 |runtime| Self::new(&runtime),
             )
@@ -52,12 +53,21 @@ impl EditFolder {
     #[must_use = "the folder is only named, nothing is created"]
     pub fn new(base: &Path) -> Self {
         Self {
-            dir: base.join(EDIT_FOLDER),
+            dir: Some(base.join(EDIT_FOLDER)),
         }
     }
 
-    pub fn path(&self) -> &Path {
-        &self.dir
+    pub fn path(&self) -> Option<&Path> {
+        self.dir.as_deref()
+    }
+
+    fn dir(&self) -> io::Result<&Path> {
+        self.path().ok_or_else(|| {
+            io::Error::new(
+                io::ErrorKind::NotFound,
+                "no folder for the copy: neither XDG_RUNTIME_DIR nor a home is set",
+            )
+        })
     }
 
     /// Removes every copy. For the start of the app and of an edit: a
@@ -67,7 +77,11 @@ impl EditFolder {
     ///
     /// When a file cannot be removed. A missing folder is fine.
     pub fn clear(&self) -> io::Result<()> {
-        let entries = match fs::read_dir(&self.dir) {
+        let Some(dir) = self.path() else {
+            return Ok(());
+        };
+
+        let entries = match fs::read_dir(dir) {
             Ok(entries) => entries,
             Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(()),
             Err(error) => return Err(error),
@@ -85,23 +99,24 @@ impl EditFolder {
     ///
     /// # Errors
     ///
-    /// When the folder is a symlink or cannot be made private, the name is
-    /// no plain file name, or the write fails.
+    /// When there is no folder, the folder is a symlink or cannot be made
+    /// private, the name is no plain file name, or the write fails.
     pub fn create(&self, name: &str, text: &ConfigText) -> io::Result<EditCopy> {
+        let dir = self.dir()?;
+
         DirBuilder::new()
             .recursive(true)
             .mode(FOLDER_MODE)
-            .create(&self.dir)?;
+            .create(dir)?;
 
-        if fs::symlink_metadata(&self.dir)?.file_type().is_symlink() {
+        if fs::symlink_metadata(dir)?.file_type().is_symlink() {
             return Err(io::Error::other("the edit folder is a link"));
         }
 
-        fs::set_permissions(&self.dir, Permissions::from_mode(FOLDER_MODE))?;
+        fs::set_permissions(dir, Permissions::from_mode(FOLDER_MODE))?;
         self.clear()?;
 
-        let copy = self
-            .dir
+        let copy = dir
             .join(name)
             .to_str()
             .ok_or_else(|| io::Error::other("the edit folder is no text"))
@@ -159,7 +174,7 @@ impl EditFolder {
     }
 
     fn owned(&self, copy: &EditCopy) -> io::Result<()> {
-        if Path::new(copy.as_str()).parent() == Some(self.dir.as_path()) {
+        if Path::new(copy.as_str()).parent() == Some(self.dir()?) {
             Ok(())
         } else {
             Err(io::Error::other("the copy is not in the edit folder"))

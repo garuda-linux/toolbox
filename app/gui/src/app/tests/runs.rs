@@ -1,13 +1,15 @@
 use egui_kittest::Harness;
+use toolbox_core::ChangeSet;
 use toolbox_core::features::bootrepair::page::Progress;
 use toolbox_plan::{Plan, RootAction, UnitName, UnitScope};
 
 use super::send;
 use crate::app::{App, Setup};
 use crate::apply::{ApplyHandle, PlanId, Report};
-use crate::command::{AppCommand, ServiceCommand};
+use crate::command::{AppCommand, Command, ServiceCommand, UiCommand};
 use crate::page::PageId;
 use crate::page_service::Owner;
+use crate::queue::{Queue, Restored};
 use crate::waking::Wake;
 
 fn plan() -> Plan {
@@ -93,4 +95,52 @@ fn a_journal_while_a_plan_runs_is_the_services_pages_refusal() {
 
     send(&mut harness, AppCommand::DismissRefusal(PageId::Services));
     assert!(!harness.state().services.units.refused());
+}
+
+/// `queue apply` in a terminal holds the queue's lock for its run, so
+/// Apply refuses and says why instead of running the queue twice.
+#[test]
+fn apply_refuses_while_queue_apply_runs_in_a_terminal() {
+    let folder = tempfile::TempDir::new().unwrap();
+    let path = folder.path().join("changes.json");
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .build()
+        .unwrap();
+
+    let queue = Queue::with_file(
+        ChangeSet::default(),
+        path.clone(),
+        runtime.handle(),
+        Wake::none(),
+        Restored::Whole,
+    );
+
+    let mut harness = Harness::builder().build_eframe(move |cc| {
+        App::new(
+            cc,
+            Setup {
+                queue,
+                ..Setup::default()
+            },
+        )
+    });
+
+    harness.run();
+
+    let held = crate::queue::lock(&path).unwrap();
+    let ctx = harness.ctx.clone();
+    harness
+        .state_mut()
+        .run(&ctx, Command::Keyed(UiCommand::Apply));
+
+    assert_eq!(
+        harness.state().toasts.texts(),
+        ["Apply waits until garuda-toolbox queue apply in the terminal is done."]
+    );
+
+    drop(held);
+    harness
+        .state_mut()
+        .run(&ctx, Command::Keyed(UiCommand::Apply));
+    assert_eq!(harness.state().toasts.texts().len(), 1);
 }

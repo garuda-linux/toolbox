@@ -9,7 +9,9 @@ const GARUDA_MAINTENANCE: &str = "Announcements - Maintenance";
 
 const ARCH_MANUAL: &str = "manual intervention";
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(
+    Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, strum::VariantArray,
+)]
 #[serde(rename_all = "kebab-case")]
 pub enum Source {
     #[default]
@@ -18,8 +20,6 @@ pub enum Source {
 }
 
 impl Source {
-    pub const ALL: [Self; 2] = [Self::Garuda, Self::Arch];
-
     pub const fn feed(self) -> &'static str {
         match self {
             // The category's own feed. `/c/announcements.rss` redirects here.

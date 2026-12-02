@@ -9,6 +9,7 @@ mod tests;
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use toolbox_config::Paths;
 use toolbox_plan::UserName;
 use toolbox_state::diagnostics::Known;
 
@@ -74,9 +75,9 @@ pub fn known(roots: &KnownRoots, user: Option<&UserName>, home: Option<&Path>) -
 /// [`known`] below `roots` for the user the app runs as.
 pub fn of_process(roots: &KnownRoots) -> Known {
     let user = SystemHost::from_process().user().ok();
-    let home = std::env::var_os("HOME").map(PathBuf::from);
+    let paths = Paths::from_process();
 
-    known(roots, user.as_ref(), home.as_deref())
+    known(roots, user.as_ref(), paths.own_home())
 }
 
 fn first_line(path: &Path) -> Option<String> {

@@ -10,7 +10,7 @@ use std::path::Path;
 use serde::Deserialize;
 use toolbox_plan::{Rgb, SchemeId};
 
-use crate::{CatalogError, Problem, is_web_url, source};
+use crate::{CatalogError, EntryProblem, Problem, is_web_url, source};
 
 pub const COLOUR_SCHEMES: &str = "colour-schemes.toml";
 
@@ -131,11 +131,8 @@ impl ColourSchemeCatalog {
 
         for entry in raw.scheme {
             let id = entry.id.clone();
-            let scheme = checked(entry, &mut seen).map_err(|problem| CatalogError::Invalid {
-                source_name: source_name.to_owned(),
-                id,
-                problem,
-            })?;
+            let scheme = checked(entry, &mut seen)
+                .map_err(|problem| EntryProblem::new(id, problem).in_file(source_name))?;
 
             schemes.push(scheme);
         }
@@ -248,7 +245,7 @@ fn checked(entry: RawScheme, seen: &mut BTreeSet<String>) -> Result<ColourScheme
 }
 
 fn colour(text: &str) -> Result<Rgb, Problem> {
-    text.parse::<Rgb>().map_err(Problem::BadColour)
+    Ok(text.parse::<Rgb>()?)
 }
 
 fn ansi(texts: &[String]) -> Result<[Rgb; ANSI_COLOURS], Problem> {

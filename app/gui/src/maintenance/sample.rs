@@ -13,6 +13,6 @@ pub struct SampleMirrors;
 
 impl MirrorRanking for SampleMirrors {
     fn rank(&self, _cancel: &Arc<AtomicBool>) -> Result<Mirrorlist, RankProblem> {
-        Mirrorlist::new(SAMPLE_MIRRORS).map_err(|error| RankProblem::Invalid(error.to_string()))
+        Mirrorlist::new(SAMPLE_MIRRORS).map_err(RankProblem::Invalid)
     }
 }

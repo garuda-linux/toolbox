@@ -7,6 +7,8 @@
 #[cfg(test)]
 mod tests;
 
+use std::sync::Arc;
+
 use serde::Deserialize;
 use toolbox_plan::{DiskDevice, PartitionDevice, RepairRoot, VolumeDevice};
 use toolbox_text::{OutsideText, plain};
@@ -40,28 +42,49 @@ const ROOT_FILE_SYSTEMS: [&str; 7] = ["btrfs", "ext4", "ext3", "ext2", "xfs", "f
 /// not keep a disk from getting a boot loader.
 const SWAP_MARK: &str = "[SWAP]";
 
-#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
+/// Shared so the error stays `Clone`.
+#[derive(Clone, Debug, thiserror::Error)]
 #[error("lsblk printed no device list: {0}")]
-pub struct InvalidListing(String);
+pub struct InvalidListing(#[source] Arc<serde_json::Error>);
 
 impl InvalidListing {
     /// What the decoder said, a message of its own that the window words
     /// around.
-    pub fn words(&self) -> &str {
-        &self.0
+    pub fn words(&self) -> String {
+        self.0.to_string()
     }
 }
+
+/// A decoder error has no equality of its own, so two count as equal when
+/// they read the same.
+impl PartialEq for InvalidListing {
+    fn eq(&self, other: &Self) -> bool {
+        self.words() == other.words()
+    }
+}
+
+impl Eq for InvalidListing {}
 
 #[derive(Deserialize)]
 struct Listing {
     blockdevices: Vec<Node>,
 }
 
+/// The `TYPE` column, as far as the page tells kinds apart.
+#[derive(Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum NodeKind {
+    Disk,
+    Part,
+    #[serde(other)]
+    Other,
+}
+
 #[derive(Deserialize)]
 struct Node {
     path: Option<String>,
     #[serde(rename = "type")]
-    kind: Option<String>,
+    kind: Option<NodeKind>,
     #[serde(default, deserialize_with = "bytes")]
     size: Option<u64>,
     fstype: Option<String>,
@@ -112,7 +135,7 @@ struct Place<'disk> {
 /// [`InvalidListing`] when the text is no JSON device list.
 pub fn parse_lsblk(json: &str) -> Result<Inventory, InvalidListing> {
     let listing: Listing =
-        serde_json::from_str(json.trim()).map_err(|error| InvalidListing(error.to_string()))?;
+        serde_json::from_str(json.trim()).map_err(|error| InvalidListing(Arc::new(error)))?;
 
     let mut inventory = Inventory::default();
 
@@ -120,7 +143,7 @@ pub fn parse_lsblk(json: &str) -> Result<Inventory, InvalidListing> {
         let disk = node
             .path
             .as_deref()
-            .filter(|_path| node.kind.as_deref() == Some("disk"))
+            .filter(|_path| node.kind == Some(NodeKind::Disk))
             // A card reader without a card.
             .filter(|_path| node.size != Some(0))
             .and_then(|path| DiskDevice::new(path).ok());
@@ -154,7 +177,7 @@ pub fn parse_lsblk(json: &str) -> Result<Inventory, InvalidListing> {
 
 fn visit(node: &Node, place: &Place<'_>, inventory: &mut Inventory) {
     let path = node.path.as_deref().unwrap_or_default();
-    let partition = (node.kind.as_deref() == Some("part"))
+    let partition = (node.kind == Some(NodeKind::Part))
         .then(|| PartitionDevice::new(path).ok())
         .flatten();
 

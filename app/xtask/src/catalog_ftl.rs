@@ -10,7 +10,9 @@ use std::collections::HashMap;
 use std::fs;
 use std::path::Path;
 
-use toolbox_catalog::{ColourSchemeCatalog, ConfigFileCatalog, ToggleCatalog};
+use toolbox_catalog::{
+    ColourSchemeCatalog, ConfigEntry, ConfigFileCatalog, ToggleCatalog, ToggleEntry,
+};
 
 use crate::catalogs::{SOURCE_DIR, TOGGLE_FILES};
 use crate::translations::{plain_value, unmarked_values};
@@ -40,44 +42,61 @@ impl Message {
 /// Every text of `catalog` in file order. `code` is the catalog's file
 /// name without `.toml`, so ids stay unique across catalogs.
 pub fn messages(code: &str, catalog: &ToggleCatalog) -> Vec<Message> {
-    catalog
+    let sections = catalog
         .sections()
         .iter()
-        .flat_map(|section| {
-            let heading = Message::new(format!("catalog-{code}-{}", section.id()), section.title());
-            let entries = section.entries().iter().flat_map(|entry| {
-                let id = format!("catalog-{code}-{}", entry.id());
-                [
-                    Message::new(format!("{id}-description"), entry.description()),
-                    Message::new(id, entry.title()),
-                ]
-                .into_iter()
-                .rev()
-            });
+        .map(|section| (section.id(), section.title(), section.entries()));
 
-            std::iter::once(heading).chain(entries)
-        })
+    walk(code, sections, ToggleEntry::id, |id, entry| {
+        vec![
+            Message::new(format!("{id}-description"), entry.description()),
+            Message::new(id, entry.title()),
+        ]
+        .into_iter()
+        .rev()
         .collect()
+    })
 }
 
 /// Every text of the Config Files catalog in file order: section titles,
 /// entry names and their descriptions where they have one.
 pub fn config_messages(code: &str, catalog: &ConfigFileCatalog) -> Vec<Message> {
-    catalog
+    let sections = catalog
         .sections()
         .iter()
-        .flat_map(|section| {
-            let heading = Message::new(format!("catalog-{code}-{}", section.id()), section.title());
-            let entries = section.entries().iter().flat_map(|entry| {
-                let id = format!("catalog-{code}-{}", entry.id());
-                let description = entry
-                    .description()
-                    .map(|text| Message::new(format!("{id}-description"), text));
+        .map(|section| (section.id(), section.title(), section.entries()));
 
-                std::iter::once(Message::new(id, entry.name())).chain(description)
-            });
+    walk(code, sections, ConfigEntry::id, |id, entry| {
+        let description = entry
+            .description()
+            .map(|text| Message::new(format!("{id}-description"), text));
 
-            std::iter::once(heading).chain(entries)
+        std::iter::once(Message::new(id, entry.name()))
+            .chain(description)
+            .collect()
+    })
+}
+
+/// Each section's title, then the texts `entry` gives each entry under
+/// its id, in file order.
+fn walk<'catalog, E, I>(
+    code: &str,
+    sections: I,
+    id_of: impl Fn(&E) -> &str,
+    entry: impl Fn(String, &E) -> Vec<Message>,
+) -> Vec<Message>
+where
+    E: 'catalog,
+    I: Iterator<Item = (&'catalog str, &'catalog str, &'catalog [E])>,
+{
+    sections
+        .flat_map(|(section, title, entries)| {
+            let heading = Message::new(format!("catalog-{code}-{section}"), title);
+            let texts = entries
+                .iter()
+                .flat_map(|one| entry(format!("catalog-{code}-{}", id_of(one)), one));
+
+            std::iter::once(heading).chain(texts).collect::<Vec<_>>()
         })
         .collect()
 }

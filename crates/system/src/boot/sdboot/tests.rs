@@ -10,7 +10,7 @@ use toolbox_state::boot::BootLoader;
 use super::{default_through_helper, loader};
 use crate::test_support::{runnable_script, write};
 use crate::{
-    BootMenuSource as _, BootSource as _, HelperReads, MenuRead, ProbeError, SystemBoot,
+    BootMenuSource as _, BootSource as _, Failure, HelperReads, MenuRead, ProbeError, SystemBoot,
     SystemBootMenu,
 };
 
@@ -149,7 +149,7 @@ fn an_unreadable_install_conf_fails_the_loader_read() {
 
     assert!(matches!(
         loader(dir.path()),
-        Err(ProbeError::Io { what, error: _ }) if what.to_string().contains("install.conf")
+        Err(ProbeError::Failed(Failure::Io { what, error: _ })) if what.to_string().contains("install.conf")
     ));
 }
 

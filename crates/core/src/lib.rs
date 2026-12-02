@@ -5,9 +5,6 @@
 //! A new kind of change is a new [`Domain`] (see `domains/`). To survive a
 //! restart, it also needs its line in [`domains::all`].
 
-#[macro_use]
-mod macros;
-
 mod changes;
 pub mod domain;
 pub mod domains;

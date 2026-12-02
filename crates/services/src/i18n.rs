@@ -82,25 +82,23 @@ pub fn language_from_env(lookup: impl Fn(&str) -> Option<OsString>) -> LanguageI
 ///
 /// Pages ask for the same texts every frame, so each is looked up once
 /// per language and lent out from then on.
-pub fn text_in(language: LanguageIdentifier, id: &str) -> Cow<'static, str> {
+pub fn text_in(language: &LanguageIdentifier, id: &str) -> Cow<'static, str> {
     // Held for the lookup too: two threads that missed at once would each
     // leak a copy, and the later one would replace the text the first
     // already lent out.
     let mut cache = CACHE.lock();
-    let cached = cache
-        .get(&language)
-        .and_then(|texts| texts.get(id).copied());
+    let cached = cache.get(language).and_then(|texts| texts.get(id).copied());
 
     let found: &'static str = cached.unwrap_or_else(|| {
         // Kept for the whole run: the texts are a fixed set per language,
         // so this never grows past the files compiled in.
         let looked_up: &'static str = TEXTS
-            .try_lookup(&language, id)
+            .try_lookup(language, id)
             .unwrap_or_else(|| missing(id))
             .leak();
 
         cache
-            .entry(language)
+            .entry(language.clone())
             .or_default()
             .insert(id.to_owned(), looked_up);
         looked_up
@@ -112,12 +110,10 @@ pub fn text_in(language: LanguageIdentifier, id: &str) -> Cow<'static, str> {
 
 /// [`text_in`], or `fallback` for an id no file has. Catalog texts use it,
 /// since their English is in the catalog itself.
-pub fn text_or_in(language: &LanguageIdentifier, id: &str, fallback: &str) -> Cow<'static, str> {
-    Cow::Owned(
-        TEXTS
-            .try_lookup(language, id)
-            .unwrap_or_else(|| fallback.to_owned()),
-    )
+pub fn text_or_in(language: &LanguageIdentifier, id: &str, fallback: &str) -> String {
+    TEXTS
+        .try_lookup(language, id)
+        .unwrap_or_else(|| fallback.to_owned())
 }
 
 /// [`text_in`] with named arguments.
@@ -126,7 +122,7 @@ pub fn text_with_in(
     id: &str,
     args: &[(&'static str, Arg<'_>)],
 ) -> Cow<'static, str> {
-    let args: HashMap<Cow<'static, str>, FluentValue<'static>> = args
+    let args: HashMap<Cow<'static, str>, FluentValue<'_>> = args
         .iter()
         .map(|&(name, value)| (Cow::Borrowed(name), value.value()))
         .collect();
@@ -140,7 +136,7 @@ pub fn text_with_in(
 
 /// `number`, written with a point, with the decimal mark of `language`.
 pub fn decimal_in(language: &LanguageIdentifier, number: &str) -> String {
-    number.replace('.', &text_in(language.clone(), "number-decimal-mark"))
+    number.replace('.', &text_in(language, "number-decimal-mark"))
 }
 
 /// `bytes` as [`toolbox_text::size`] writes them, with the decimal mark

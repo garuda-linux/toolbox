@@ -16,9 +16,12 @@ pub use toolbox_state::aur::{AurIndex, AurPackage};
 use toolbox_state::aur::{AurRoute, RouteKind};
 use toolbox_text::OutsideText;
 
+use super::graph::dependency_name;
 use super::list::RowState;
-use super::queue::Refusal;
-use crate::domains::{AurPackages, AurWish, BuildOrder, InstalledPackages, Packages};
+use super::queue::{Refusal, part_for};
+use crate::domains::{
+    AurPackages, AurWish, BuildOrder, InstalledPackages, Packages, queued_builds,
+};
 use crate::features::search::ranked::Rank as SearchRank;
 use crate::features::search::{Needle, folded};
 use crate::features::{Refused, drop_refused};
@@ -124,7 +127,9 @@ impl AurCatalog {
                 let names: Vec<PackageName> = package
                     .conflicts
                     .iter()
-                    .filter_map(|conflict| PackageName::new(conflict_name(conflict.as_str())).ok())
+                    .filter_map(|conflict| {
+                        PackageName::new(dependency_name(conflict.as_str()).trim()).ok()
+                    })
                     .collect();
 
                 (!names.is_empty()).then(|| (package.name.clone(), names))
@@ -193,14 +198,6 @@ impl AurCatalog {
     }
 }
 
-/// The name a `conflicts` entry names, before any version constraint.
-fn conflict_name(text: &str) -> &str {
-    text.split(['<', '>', '='])
-        .next()
-        .unwrap_or_default()
-        .trim()
-}
-
 fn keywords(keywords: &[OutsideText]) -> String {
     keywords
         .iter()
@@ -253,9 +250,7 @@ pub fn toggle(
     snapshot: &Snapshot,
     changes: &mut ChangeSet,
 ) -> Result<(), Refused<Refusal, PackageName>> {
-    let installed = snapshot
-        .part::<InstalledPackages>()
-        .ok_or_else(|| Refusal::Unread.of(package))?
+    let installed = part_for::<InstalledPackages>(snapshot, package)?
         .0
         .contains(package);
 
@@ -309,13 +304,9 @@ fn build_wish(
         None => Err(Refusal::Unread.of(package)),
         Some(AurRoute::Refused { kind: _, detail: _ }) => Ok(AurWish::Paru),
         Some(AurRoute::Accepted) => {
-            let names = snapshot
-                .part::<AurNames>()
-                .ok_or_else(|| Refusal::Unread.of(package))?;
+            let names = part_for::<AurNames>(snapshot, package)?;
 
-            let installed = snapshot
-                .part::<InstalledPackages>()
-                .ok_or_else(|| Refusal::Unread.of(package))?;
+            let installed = part_for::<InstalledPackages>(snapshot, package)?;
 
             let conflict = names
                 .conflicts
@@ -351,12 +342,7 @@ pub fn give_order(
 /// The queued AUR builds that need a build order read before a plan: the
 /// waiting ones and the built ones, as an apply reads every order again.
 pub fn needing_orders(changes: &ChangeSet) -> Vec<PackageName> {
-    changes
-        .queued::<AurPackages>()
-        .into_iter()
-        .filter(|(_, wish)| !matches!(wish, AurWish::Paru))
-        .map(|(package, _)| package)
-        .collect()
+    queued_builds(changes, AurWish::is_split)
 }
 
 /// Holds a queued AUR build from the session bus or a saved file to what a
@@ -373,7 +359,7 @@ pub fn recheck(changes: &mut ChangeSet, snapshot: &Snapshot) -> Option<usize> {
             return Some("the AUR has no such package");
         }
 
-        let split = !matches!(wish, AurWish::Paru);
+        let split = wish.is_split();
         let conflicts = matches!(
             build_wish(item, snapshot),
             Err(refused) if refused.refusal == Refusal::Conflicts

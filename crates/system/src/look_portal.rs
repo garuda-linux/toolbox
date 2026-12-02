@@ -7,8 +7,7 @@ use std::sync::Arc;
 use ashpd::desktop::settings::{APPEARANCE_NAMESPACE, ColorScheme, Settings};
 use futures_lite::StreamExt as _;
 use futures_lite::future::Boxed;
-use tokio::sync::OnceCell;
-use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
+use tokio::sync::{OnceCell, watch};
 
 /// GNOME's interface settings, which the portal passes on where the desktop
 /// keeps them in gsettings.
@@ -31,10 +30,11 @@ pub trait LookPortal: Send + Sync {
     /// What the portal says now.
     fn read(&self) -> Boxed<PortalSettings>;
 
-    /// One item per change of an appearance or GNOME interface setting. It
-    /// is closed at once without a portal or when the portal refuses the
+    /// Marked changed on each change of an appearance or GNOME interface
+    /// setting, so changes the reader has not seen yet count once. It is
+    /// closed at once without a portal or when the portal refuses the
     /// subscription.
-    fn changes(&self) -> Boxed<UnboundedReceiver<()>>;
+    fn changes(&self) -> Boxed<watch::Receiver<()>>;
 }
 
 /// The session's portal, connected at the first use and kept for as long as
@@ -56,10 +56,10 @@ impl LookPortal for SystemLookPortal {
         Box::pin(async move { read_settings(Self::settings(&cell).await).await })
     }
 
-    fn changes(&self) -> Boxed<UnboundedReceiver<()>> {
+    fn changes(&self) -> Boxed<watch::Receiver<()>> {
         let cell = Arc::clone(&self.settings);
         Box::pin(async move {
-            let (sender, receiver) = unbounded_channel();
+            let (sender, receiver) = watch::channel(());
             let connected = Self::settings(&cell).await.is_some();
             if connected {
                 tokio::spawn(forward(cell, sender));
@@ -85,22 +85,23 @@ async fn read_settings(settings: Option<&Settings>) -> PortalSettings {
         return PortalSettings::default();
     };
 
-    let dark = match settings.color_scheme().await {
+    let (scheme, accent, animations) = tokio::join!(
+        settings.color_scheme(),
+        settings.accent_color(),
+        settings.read::<bool>(INTERFACE_NAMESPACE, ENABLE_ANIMATIONS),
+    );
+
+    let dark = match scheme {
         Ok(ColorScheme::PreferDark) => Some(true),
         Ok(ColorScheme::PreferLight) => Some(false),
         Ok(ColorScheme::NoPreference) | Err(_) => None,
     };
 
-    let accent = settings
-        .accent_color()
-        .await
+    let accent = accent
         .ok()
         .map(|color| (color.red(), color.green(), color.blue()));
 
-    let animations = settings
-        .read::<bool>(INTERFACE_NAMESPACE, ENABLE_ANIMATIONS)
-        .await
-        .ok();
+    let animations = animations.ok();
 
     PortalSettings {
         dark,
@@ -109,9 +110,9 @@ async fn read_settings(settings: Option<&Settings>) -> PortalSettings {
     }
 }
 
-/// Sends a unit for each change until the receiver is dropped or the portal
-/// ends its signals.
-async fn forward(cell: Arc<OnceCell<Option<Settings>>>, sender: UnboundedSender<()>) {
+/// Marks each change until the receiver is dropped or the portal ends its
+/// signals.
+async fn forward(cell: Arc<OnceCell<Option<Settings>>>, sender: watch::Sender<()>) {
     let Some(Some(settings)) = cell.get() else {
         return;
     };

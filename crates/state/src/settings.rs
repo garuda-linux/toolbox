@@ -24,3 +24,11 @@ impl crate::Part for CurrentWifiBackend {}
 impl crate::Part for GarudaUpdateConfig {}
 
 impl crate::Part for HblockState {}
+
+impl crate::SetPart for GarudaUpdateConfig {
+    type Of = GarudaUpdateFlag;
+
+    fn set(&self) -> &BTreeSet<GarudaUpdateFlag> {
+        &self.0
+    }
+}

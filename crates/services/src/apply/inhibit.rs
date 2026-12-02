@@ -36,7 +36,7 @@ impl Inhibitor {
             return Hold { _lock: None };
         };
 
-        let why = i18n::text_in(language, "changes-inhibit-why");
+        let why = i18n::text_in(&language, "changes-inhibit-why");
         match toolbox_system::inhibit_shutdown(&why).await {
             Ok(lock) => Hold { _lock: Some(lock) },
             Err(error) => {

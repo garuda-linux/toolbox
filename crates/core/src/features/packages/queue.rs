@@ -5,6 +5,7 @@
 mod tests;
 
 use toolbox_plan::{PackageName, Protection};
+use toolbox_state::Part;
 
 use super::protected;
 use super::protected::CascadeRefusal;
@@ -53,6 +54,20 @@ impl Refusal {
     pub fn of(self, package: &PackageName) -> Refused<Self, PackageName> {
         Refused::new(self, package.clone())
     }
+}
+
+/// The part `P` of `snapshot`, or [`Refusal::Unread`] of `package` while
+/// no probe delivered it.
+pub(super) fn part_for<'snapshot, P>(
+    snapshot: &'snapshot Snapshot,
+    package: &PackageName,
+) -> Result<&'snapshot P, Refused<Refusal, PackageName>>
+where
+    P: Part,
+{
+    snapshot
+        .part::<P>()
+        .ok_or_else(|| Refusal::Unread.of(package))
 }
 
 /// A dependency it would take along is what the text names.
@@ -165,15 +180,11 @@ pub fn toggle(
     snapshot: &Snapshot,
     changes: &mut ChangeSet,
 ) -> Result<(), Refused<Refusal, PackageName>> {
-    let installed = snapshot
-        .part::<InstalledPackages>()
-        .ok_or_else(|| Refusal::Unread.of(package))?;
+    let installed = part_for::<InstalledPackages>(snapshot, package)?;
 
     // Taking a removal back needs no repository, the package is there.
     if wish.is_on() && !installed.0.contains(package) {
-        let offered = snapshot
-            .part::<SyncPackages>()
-            .ok_or_else(|| Refusal::Unread.of(package))?;
+        let offered = part_for::<SyncPackages>(snapshot, package)?;
 
         if !offered.0.contains(package) {
             return Err(Refusal::NotOffered.of(package));

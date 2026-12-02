@@ -25,7 +25,7 @@ pub enum Edit {
     /// `fallback` is the entry that stays the default when remembering
     /// is switched off again.
     Remember {
-        on: bool,
+        on: Toggle,
         fallback: String,
     },
     Submenus(bool),
@@ -36,7 +36,7 @@ pub enum Edit {
         confirmed: bool,
     },
     RemoveParameter(String),
-    Flag(Flag, bool),
+    Flag(Flag, Toggle),
     /// A picture's full path, `""` for none.
     Background(String),
     /// A `theme.txt`'s full path, `""` for none.
@@ -44,12 +44,16 @@ pub enum Edit {
     PlymouthTheme(String),
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum EditProblem {
+    #[error("the change is refused: {}", <&str>::from(.0))]
     Refused(Refusal),
-    Invalid(InvalidName),
+    #[error(transparent)]
+    Invalid(#[from] InvalidName),
+    #[error("the number is out of range")]
     OutOfRange,
     /// One of `RISKY_PARAMETERS` that the user has not confirmed yet.
+    #[error("the parameter waits for a confirmation")]
     NeedsConfirm,
 }
 
@@ -113,12 +117,6 @@ impl EditProblem {
     }
 }
 
-impl From<InvalidName> for EditProblem {
-    fn from(error: InvalidName) -> Self {
-        Self::Invalid(error)
-    }
-}
-
 /// # Errors
 ///
 /// When the value breaks its rule, or the system or the queue refuses it.
@@ -133,12 +131,9 @@ pub fn edit(change: Edit, changes: &mut ChangeSet, snapshot: &Snapshot) -> Resul
             let timeout = GrubTimeout::new(seconds).map_err(|_out| EditProblem::OutOfRange)?;
             set(GrubSetting::Timeout(timeout), changes, snapshot)
         }
-        Edit::Remember { on, fallback } => set_remember(
-            Toggle::from_on(on),
-            MenuEntryId::new(fallback)?,
-            changes,
-            snapshot,
-        ),
+        Edit::Remember { on, fallback } => {
+            set_remember(on, MenuEntryId::new(fallback)?, changes, snapshot)
+        }
         Edit::Submenus(on) => set(GrubSetting::Submenus(on), changes, snapshot),
         Edit::OsProber(on) => set(GrubSetting::OsProber(on), changes, snapshot),
         Edit::AddParameter { text, confirmed } => {
@@ -151,7 +146,7 @@ pub fn edit(change: Edit, changes: &mut ChangeSet, snapshot: &Snapshot) -> Resul
             add_parameter(parameter, changes, snapshot)
         }
         Edit::RemoveParameter(text) => remove_parameter(&text, changes, snapshot),
-        Edit::Flag(flag, on) => set_flag(flag, Toggle::from_on(on), changes, snapshot),
+        Edit::Flag(flag, wish) => set_flag(flag, wish, changes, snapshot),
         Edit::Background(path) => {
             let picture = optional(path, GrubPicture::new)?;
             set(GrubSetting::Background(picture), changes, snapshot)

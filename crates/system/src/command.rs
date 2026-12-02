@@ -11,7 +11,7 @@ use std::time::{Duration, Instant};
 use toolbox_exec::{CaptureError, Environment, Policy, run_captured};
 use toolbox_pty::strip_ansi;
 
-use crate::error::{ProbeError, from_io};
+use crate::error::{Failure, ProbeError, from_io};
 
 /// How long a program may take. A hung `checkupdates` would otherwise
 /// hold its probe for the whole session.
@@ -41,11 +41,11 @@ impl Finished {
     pub fn failure(&self) -> ProbeError {
         let reason = strip_ansi(self.stderr.lines().next().unwrap_or_default().trim());
 
-        ProbeError::Command {
+        ProbeError::Failed(Failure::Command {
             command_line: self.command_line.clone(),
             status: self.status,
             stderr: reason,
-        }
+        })
     }
 }
 
@@ -89,18 +89,18 @@ fn run_within(program: &OsStr, args: &[&str], deadline: Duration) -> Result<Fini
     .map_err(|error| match error {
         CaptureError::Missing => ProbeError::Unavailable,
         CaptureError::Failed(error) => from_io(&command_line, error),
-        CaptureError::TimedOut => ProbeError::TimedOut {
+        CaptureError::TimedOut => ProbeError::Failed(Failure::TimedOut {
             command_line: command_line.clone(),
             after: deadline,
-        },
-        CaptureError::Cancelled => ProbeError::Stopped {
+        }),
+        CaptureError::Cancelled => ProbeError::Failed(Failure::Stopped {
             command_line: command_line.clone(),
             why: crate::Stop::Cancelled,
-        },
-        CaptureError::TooLarge => ProbeError::Stopped {
+        }),
+        CaptureError::TooLarge => ProbeError::Failed(Failure::Stopped {
             command_line: command_line.clone(),
             why: crate::Stop::TooLarge,
-        },
+        }),
     })?;
 
     tracing::debug!(

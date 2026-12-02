@@ -11,16 +11,25 @@ use std::time::Duration;
 
 use egui::Context;
 use toolbox_plan::{NameKind, Reason};
-use toolbox_system::{InvalidCause, MissingFact, ProbeError, Stop, Subject};
+use toolbox_system::{Failure, InvalidCause, MissingFact, ProbeError, Stop, Subject};
 use toolbox_text::OutsideText;
 
 use crate::i18n::{self, Arg};
 
 /// What a failed probe says, `None` when the source is not there.
 pub fn failure(ctx: &Context, error: &ProbeError) -> Option<String> {
-    let text = match error {
-        ProbeError::Unavailable => return None,
-        ProbeError::Command {
+    let ProbeError::Failed(failure) = error else {
+        return None;
+    };
+
+    // The parts are what the system printed. A Fluent argument is not
+    // cleaned, so the whole sentence is.
+    Some(OutsideText::keep_lines(&cause(ctx, failure)).into_string())
+}
+
+fn cause(ctx: &Context, failure: &Failure) -> String {
+    match failure {
+        Failure::Command {
             command_line,
             status,
             stderr,
@@ -36,11 +45,11 @@ pub fn failure(ctx: &Context, error: &ProbeError) -> Option<String> {
                 ],
             )
         }
-        ProbeError::TimedOut {
+        Failure::TimedOut {
             command_line,
             after,
         } => timed_out(ctx, command_line, *after),
-        ProbeError::Stopped { command_line, why } => {
+        Failure::Stopped { command_line, why } => {
             let id = match why {
                 Stop::Cancelled => "probe-cause-cancelled",
                 Stop::TooLarge => "probe-cause-too-large",
@@ -48,15 +57,15 @@ pub fn failure(ctx: &Context, error: &ProbeError) -> Option<String> {
 
             fill(ctx, id, &[("command", Arg::from(command_line))])
         }
-        ProbeError::Json { what, error: cause } => what_error(ctx, what, &cause.to_string()),
-        ProbeError::Invalid { what, error: value } => {
+        Failure::Json { what, error: cause } => what_error(ctx, what, &cause.to_string()),
+        Failure::Invalid { what, error: value } => {
             let cause = invalid(ctx, &value.cause());
             what_error(ctx, what, &cause)
         }
-        ProbeError::Alpm { what, error: cause } => what_error(ctx, what, &cause.to_string()),
-        ProbeError::Syscall { what, error: cause } => what_error(ctx, what, &cause.to_string()),
-        ProbeError::Io { what, error: cause } => what_error(ctx, what, &cause.to_string()),
-        ProbeError::NotUtf8 { what, raw } => {
+        Failure::Alpm { what, error: cause } => what_error(ctx, what, &cause.to_string()),
+        Failure::Syscall { what, error: cause } => what_error(ctx, what, &cause.to_string()),
+        Failure::Io { what, error: cause } => what_error(ctx, what, &cause.to_string()),
+        Failure::NotUtf8 { what, raw } => {
             let what = subject(ctx, what);
             let raw = raw.display().to_string();
             fill(
@@ -65,15 +74,11 @@ pub fn failure(ctx: &Context, error: &ProbeError) -> Option<String> {
                 &[("what", Arg::from(&what)), ("raw", Arg::from(&raw))],
             )
         }
-        ProbeError::Missing(fact) => missing(ctx, fact),
-        ProbeError::NotAFile { path } => path_words(ctx, "probe-cause-not-a-file", path),
-        ProbeError::NulInPath { path } => path_words(ctx, "probe-cause-nul-in-path", path),
-        ProbeError::Panicked => i18n::text(ctx, "probe-cause-panicked").into_owned(),
-    };
-
-    // The parts are what the system printed. A Fluent argument is not
-    // cleaned, so the whole sentence is.
-    Some(OutsideText::keep_lines(&text).into_string())
+        Failure::Missing(fact) => missing(ctx, fact),
+        Failure::NotAFile { path } => path_words(ctx, "probe-cause-not-a-file", path),
+        Failure::NulInPath { path } => path_words(ctx, "probe-cause-nul-in-path", path),
+        Failure::Panicked => i18n::text(ctx, "probe-cause-panicked").into_owned(),
+    }
 }
 
 fn fill(ctx: &Context, id: &str, args: &[(&'static str, Arg<'_>)]) -> String {
@@ -118,12 +123,12 @@ fn subject(ctx: &Context, what: &Subject) -> String {
         Subject::BuildOrder { package } => fill(
             ctx,
             "probe-subject-build-order",
-            &[("package", Arg::from(package))],
+            &[("package", Arg::from(package.as_str()))],
         ),
         Subject::SampleBuildOrder { package } => fill(
             ctx,
             "probe-subject-sample-build-order",
-            &[("package", Arg::from(package))],
+            &[("package", Arg::from(package.as_str()))],
         ),
     }
 }

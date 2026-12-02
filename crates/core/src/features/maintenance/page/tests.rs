@@ -8,7 +8,7 @@ use super::{
     repairs, rescue_install, run_now_plan, task, tools, upgrader,
 };
 use crate::domains::InstalledPackages;
-use crate::features::maintenance::{Operation, Operations, Tool};
+use crate::features::maintenance::{Operation, Operations, Program, Tool};
 use crate::test_support::package;
 use crate::{ChangeSet, Snapshot};
 
@@ -28,9 +28,18 @@ fn garuda_update_upgrades_when_it_is_installed() {
         "garuda-update",
     )])));
 
-    assert_eq!(upgrader(&snapshot, false), Upgrader::GarudaUpdate);
-    assert_eq!(upgrader(&Snapshot::default(), true), Upgrader::GarudaUpdate);
-    assert_eq!(upgrader(&Snapshot::default(), false), Upgrader::Pacman);
+    assert_eq!(
+        upgrader(&snapshot, Program::Missing),
+        Upgrader::GarudaUpdate
+    );
+    assert_eq!(
+        upgrader(&Snapshot::default(), Program::Found),
+        Upgrader::GarudaUpdate
+    );
+    assert_eq!(
+        upgrader(&Snapshot::default(), Program::Missing),
+        Upgrader::Pacman
+    );
 }
 
 #[test]
@@ -95,7 +104,7 @@ fn queued_operations_are_marked() {
 fn the_operations_come_in_the_order_of_the_page() {
     let listed: Vec<&str> = operations(&ChangeSet::default())
         .iter()
-        .map(|row| row.operation.key())
+        .map(|row| row.operation.into_str())
         .collect();
 
     assert_eq!(
@@ -269,7 +278,7 @@ fn repairs_that_reinstall_or_wipe_ask_first() {
 fn removing_orphans_and_cleaning_the_cache_ask_first() {
     assert!(asks_first("remove-orphans"));
     assert!(asks_first("clean-package-cache"));
-    assert!(!asks_first(Operation::UpgradeSystem.key()));
+    assert!(!asks_first(Operation::UpgradeSystem.into_str()));
     assert!(!asks_first("refresh-keyring"));
 }
 

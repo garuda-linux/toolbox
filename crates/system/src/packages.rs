@@ -26,7 +26,7 @@ use toolbox_state::packages::PackageGraph;
 use toolbox_state::parts::{InstalledPackages, SyncPackages};
 use toolbox_text::OutsideText;
 
-use crate::error::{ProbeError, Subject};
+use crate::error::{Failure, ProbeError, Subject};
 
 const SYSTEM_CONFIG: &str = "/etc/pacman.conf";
 
@@ -208,18 +208,20 @@ fn c_path(path: &Path) -> Result<Vec<u8>, ProbeError> {
     let bytes = path.as_os_str().as_bytes();
 
     if bytes.contains(&0_u8) {
-        return Err(ProbeError::NulInPath {
+        return Err(ProbeError::Failed(Failure::NulInPath {
             path: path.to_path_buf(),
-        });
+        }));
     }
 
     Ok(bytes.to_vec())
 }
 
 fn failed(what: Subject) -> impl Fn(alpm::Error) -> ProbeError {
-    move |error| ProbeError::Alpm {
-        what: what.clone(),
-        error,
+    move |error| {
+        ProbeError::Failed(Failure::Alpm {
+            what: what.clone(),
+            error,
+        })
     }
 }
 

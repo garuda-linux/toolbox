@@ -229,7 +229,7 @@ fn the_list_says_how_each_copy_stands() {
 fn a_copy_not_read_is_marked_unknown_and_a_read_one_is_blank() {
     let paths: Vec<PathBuf> = PACDIFF_O.lines().map(PathBuf::from).collect();
     let listed_rows = rows(&paths, &lima_reads);
-    let listed = super::listing(&listed_rows);
+    let listed = super::listing(&listed_rows.iter().collect::<Vec<_>>());
     let mark_of = |copy: &str| {
         listed
             .rows

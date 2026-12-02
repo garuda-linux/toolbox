@@ -140,7 +140,7 @@ fn an_empty_sub_state_says_nothing() {
 
 #[test]
 fn the_newer_active_states_have_codes_of_their_own() {
-    assert_eq!(ActiveState::parse("maintenance").as_str(), "maintenance");
-    assert_eq!(ActiveState::parse("refreshing").as_str(), "refreshing");
-    assert_eq!(ActiveState::parse("frobnicating").as_str(), "other");
+    assert_eq!(ActiveState::parse("maintenance").into_str(), "maintenance");
+    assert_eq!(ActiveState::parse("refreshing").into_str(), "refreshing");
+    assert_eq!(ActiveState::parse("frobnicating").into_str(), "other");
 }

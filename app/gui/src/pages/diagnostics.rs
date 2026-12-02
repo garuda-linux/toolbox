@@ -18,6 +18,7 @@ use toolbox_gui_kit::fonts::{BODY, Weight};
 use toolbox_gui_kit::widgets::{
     BodyShape, ButtonKind, Tone, banner, card, loading_label, pill_button, pill_width, rich,
 };
+use toolbox_plan::VariantArray as _;
 use toolbox_services::diagnostics::page::State;
 
 use super::header::title_header;
@@ -144,7 +145,7 @@ fn collecting_step(ctx: &egui::Context, collector: Collector, step: i32) -> Stri
         &[
             ("name", Arg::from(&part)),
             ("step", Arg::from(step)),
-            ("count", Arg::from(Collector::ALL.len())),
+            ("count", Arg::from(Collector::VARIANTS.len())),
         ],
     )
     .into_owned()

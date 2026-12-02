@@ -57,9 +57,7 @@ fn a_page_name_is_checked_before_anything_runs() {
 
     let error = parse(&["--page", "diagnostics", "--action", &"a".repeat(33)]).unwrap_err();
     assert!(
-        error
-            .to_string()
-            .contains("small letters and hyphens, at most 32"),
+        error.to_string().contains("longer than 32 bytes"),
         "{error}"
     );
 }

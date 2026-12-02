@@ -7,6 +7,7 @@ mod tests;
 use std::time::Instant;
 
 use jiff::Timestamp;
+use toolbox_plan::VariantArray as _;
 use toolbox_pty::strip_ansi;
 use toolbox_state::diagnostics::{Collector, Failure, Outcome, Redacted, Refusal, Selection};
 
@@ -176,7 +177,7 @@ impl Page {
 }
 
 fn step_of(collector: Collector) -> i32 {
-    Collector::ALL
+    Collector::VARIANTS
         .iter()
         .position(|one| *one == collector)
         .and_then(|index| i32::try_from(index).ok())

@@ -1,6 +1,8 @@
+use std::io;
 use std::path::PathBuf;
+use std::sync::Arc;
 
-use toolbox_catalog::{Check, FileProblem, Problem};
+use toolbox_catalog::{Check, FileProblem, Problem, ToggleCatalog};
 use toolbox_plan::{
     ConfigWord, GroupName, HomePath, InvalidConfigFilePath, InvalidConfigText, InvalidConfigWord,
     InvalidHomePath, InvalidName, InvalidPathShape, InvalidRgb, NameKind, PackageName, Reason,
@@ -155,16 +157,18 @@ fn samples() -> Vec<Problem> {
     all
 }
 
+/// The parser's problem with the catalog file `gaming.toml` holding `text`.
+fn broken(text: &str) -> FileProblem {
+    FileProblem::from(&ToggleCatalog::parse(text, "gaming.toml").unwrap_err())
+}
+
 fn files_of_every_kind() -> Vec<FileProblem> {
     vec![
         FileProblem::Read {
             path: PathBuf::from("/usr/share/garuda-toolbox/catalog/gaming.toml"),
-            error: "entity not found".to_owned(),
+            error: Arc::new(io::Error::from(io::ErrorKind::NotFound)),
         },
-        FileProblem::Syntax {
-            source_name: "gaming.toml".to_owned(),
-            error: "expected a value".to_owned(),
-        },
+        broken("= 3"),
         FileProblem::Invalid {
             source_name: "gaming.toml".to_owned(),
             id: "steam".to_owned(),
@@ -255,10 +259,8 @@ fn a_cycle_reads_back_to_its_first_entry() {
 #[test]
 fn hidden_characters_of_a_broken_file_stay_out_of_the_problem_text() {
     let ctx = egui::Context::default();
-    let failed = FileProblem::Syntax {
-        source_name: "gaming.toml".to_owned(),
-        error: "expected a value near \u{1b}[2J\u{202e}steam".to_owned(),
-    };
+    let failed = broken("steam\u{1b}[2J\u{202e} = ");
+    assert!(failed.to_string().contains('\u{1b}'), "{failed}");
 
     let shown = file(&ctx, &failed);
 

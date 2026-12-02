@@ -8,16 +8,10 @@ use std::collections::BTreeMap;
 use std::fmt::Debug;
 
 use tokio::runtime::Handle;
-use zbus::{Connection, Variant};
+use toolbox_plan::UnitScope;
+use zbus::Variant;
 
-use crate::bus::{CallError, Method, call, classify};
-
-pub const NOTIFY: Method = Method {
-    destination: "org.freedesktop.Notifications",
-    path: "/org/freedesktop/Notifications",
-    interface: "org.freedesktop.Notifications",
-    name: "Notify",
-};
+use crate::bus::{CALL_TIMEOUT, CallError, bounded, connect};
 
 const APP_NAME: &str = "Garuda Toolbox";
 const APP_ICON: &str = "garuda-toolbox";
@@ -27,7 +21,7 @@ const EXPIRE_DEFAULT: i32 = -1;
 
 /// `Notify(app_name, replaces_id, app_icon, summary, body, actions, hints,
 /// expire_timeout)`.
-pub type NotifyBody<'notification> = (
+type NotifyBody<'notification> = (
     &'static str,
     u32,
     &'static str,
@@ -45,15 +39,39 @@ pub struct Notification {
     pub body: String,
 }
 
-/// Shows notifications. Tests record them instead.
-pub trait Notifier: Debug + Send + Sync {
-    fn show(&self, notification: Notification);
-}
-
 /// Sends each notification to the session's daemon on `runtime`.
 #[derive(Debug)]
 pub struct DesktopNotifier {
     runtime: Handle,
+}
+
+#[zbus::proxy(
+    interface = "org.freedesktop.Notifications",
+    default_service = "org.freedesktop.Notifications",
+    default_path = "/org/freedesktop/Notifications"
+)]
+trait Notifications {
+    /// The daemon answers with the id of the new notification.
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "the D-Bus method takes eight arguments"
+    )]
+    fn notify(
+        &self,
+        app_name: &str,
+        replaces_id: u32,
+        app_icon: &str,
+        summary: &str,
+        body: &str,
+        actions: &[&str],
+        hints: &BTreeMap<&str, Variant<'_>>,
+        expire_timeout: i32,
+    ) -> zbus::Result<u32>;
+}
+
+/// Shows notifications. Tests record them instead.
+pub trait Notifier: Debug + Send + Sync {
+    fn show(&self, notification: Notification);
 }
 
 impl DesktopNotifier {
@@ -73,7 +91,7 @@ impl Notifier for DesktopNotifier {
     }
 }
 
-pub fn notify_body(notification: &Notification) -> NotifyBody<'_> {
+fn notify_body(notification: &Notification) -> NotifyBody<'_> {
     (
         APP_NAME,
         0_u32,
@@ -87,12 +105,17 @@ pub fn notify_body(notification: &Notification) -> NotifyBody<'_> {
 }
 
 async fn send(notification: &Notification) -> Result<(), CallError> {
-    let connection = Connection::session()
-        .await
-        .map_err(|error| classify(&error))?;
+    let connection = connect(UnitScope::User).await?;
+    let (app, replaces, icon, summary, body, actions, hints, timeout) = notify_body(notification);
 
-    // The daemon answers with the id of the new notification.
-    call::<_, u32>(&connection, &NOTIFY, &notify_body(notification))
-        .await
-        .map(drop)
+    bounded(CALL_TIMEOUT, async {
+        NotificationsProxy::new(&connection)
+            .await?
+            .notify(
+                app, replaces, icon, summary, body, &actions, &hints, timeout,
+            )
+            .await
+    })
+    .await
+    .map(drop)
 }

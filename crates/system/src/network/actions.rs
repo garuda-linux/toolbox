@@ -12,7 +12,7 @@ use std::sync::Arc;
 use toolbox_state::network::{Connectivity, InterfaceCard, RadioTarget};
 
 use super::interfaces::system_cards;
-use super::online::connectivity;
+use super::online::{ConnectivityCheck, connectivity};
 use crate::{CallError, NetworkSource, ProbeError};
 
 pub type Checked = Pin<Box<dyn Future<Output = Connectivity> + Send>>;
@@ -20,9 +20,8 @@ pub type Checked = Pin<Box<dyn Future<Output = Connectivity> + Send>>;
 pub type Cards = Pin<Box<dyn Future<Output = Result<Vec<InterfaceCard>, CallError>> + Send>>;
 
 pub trait NetworkActions: Send + Sync {
-    /// The way to the internet. `recheck` asks NetworkManager to fetch
-    /// its test page first.
-    fn connectivity(&self, recheck: bool) -> Checked;
+    /// The way to the internet, checked again or as last checked.
+    fn connectivity(&self, check: ConnectivityCheck) -> Checked;
 
     /// The interface cards, read from NetworkManager over D-Bus.
     fn interface_cards(&self) -> Cards;
@@ -44,8 +43,8 @@ impl SystemActions {
 }
 
 impl NetworkActions for SystemActions {
-    fn connectivity(&self, recheck: bool) -> Checked {
-        Box::pin(connectivity(recheck))
+    fn connectivity(&self, check: ConnectivityCheck) -> Checked {
+        Box::pin(connectivity(check))
     }
 
     fn interface_cards(&self) -> Cards {
