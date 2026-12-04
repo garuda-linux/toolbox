@@ -16,8 +16,8 @@ use tokio::sync::watch;
 use toolbox_gui_kit::desktop::FontSpec;
 use toolbox_gui_kit::desktop::family::Family;
 use toolbox_gui_kit::fonts::{CssWeight, FontFile};
-use toolbox_system::PortalSettings;
 use toolbox_system::testing::look_portal::FixedLook;
+use toolbox_system::{PortalSettings, Scheme};
 
 use super::{spawn, ui_faces};
 use crate::desktop::DesktopLook;
@@ -93,7 +93,7 @@ async fn the_look_follows_an_edited_kdeglobals() {
 async fn the_portal_preference_sets_the_theme_without_desktop_files() {
     let home = TempDir::new().unwrap();
     let portal = FixedLook(PortalSettings {
-        dark: Some(false),
+        scheme: Some(Scheme::Light),
         ..PortalSettings::default()
     });
 

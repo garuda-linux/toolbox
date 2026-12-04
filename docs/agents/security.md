@@ -35,7 +35,7 @@ The app refuses to start as root.
 - At a gate the helper sends `Event::Waiting { step }` and runs the step only
   after `Answer::Proceed { step }` with the same step id. While it waits it
   reads nothing else but `Cancel`, `Finish` (both end the run), `Resize`
-  (kept for the next program), and the input lines, which are dropped. A
+  (kept for the next program), and the input lines, which are wiped and dropped. A
   closed stdin, SIGTERM and SIGHUP also end the run. A `Proceed` for another
   step, or one that comes when no gate waits, is ignored with a warning, and
   the wait goes on. Nothing is kept for a later gate, so a `Proceed` cannot
@@ -434,8 +434,10 @@ Limits:
 
 - A symlinked `~/.cache` or `/home` is refused.
 - An account without an `/etc/passwd` entry (systemd-homed, LDAP) is
-  refused. The app then plans the old `paru --sudo pkexec` path for it, as
-  it does for every refused route (`AurRoute::Refused`).
+  refused, and so is a system account (uid below 1000), by the one rule of
+  `toolbox_plan::Caller::new` the helper uses too. The app then plans the
+  old `paru --sudo pkexec` path for it, as it does for every refused route
+  (`AurRoute::Refused`).
 - A copy has no size limit, as pacman's own cache has none.
 
 The refusals above are proven by `app/helper/tests/arch/aur_refusals.rs` (a

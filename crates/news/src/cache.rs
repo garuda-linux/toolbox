@@ -59,10 +59,15 @@ impl Cache {
         match self
             .transport
             .get(self.source.feed(), sent)
-            .map_err(NewsError::Request)?
-        {
+            .map_err(|error| NewsError::Request {
+                feed: self.source,
+                error,
+            })? {
             Answer::Fresh { body, validators } => {
-                let posts = parse(&body, self.source).map_err(NewsError::Feed)?;
+                let posts = parse(&body, self.source).map_err(|error| NewsError::Feed {
+                    feed: self.source,
+                    error,
+                })?;
 
                 Ok(Fetched::Fresh {
                     copy: News {
@@ -95,16 +100,13 @@ impl NewsSource for Cache {
                 stale: kept.stale,
                 ..kept.copy
             })
-            .map_err(NewsError::from)
-    }
-}
-
-impl From<CacheError<Self>> for NewsError {
-    fn from(failure: CacheError<Self>) -> Self {
-        match failure {
-            CacheError::Waiting { next } => Self::Waiting { next },
-            CacheError::Fetch(why) => why,
-            CacheError::Storage { path, error } => Self::Storage { path, error },
-        }
+            .map_err(|failure| match failure {
+                CacheError::Waiting { next } => NewsError::Waiting {
+                    feed: self.source,
+                    next,
+                },
+                CacheError::Fetch(why) => why,
+                CacheError::Storage { path, error } => NewsError::Storage { path, error },
+            })
     }
 }

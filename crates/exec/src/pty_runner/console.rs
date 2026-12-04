@@ -11,8 +11,9 @@ use std::{io, thread};
 
 use toolbox_plan::protocol::{Answer, Outcome};
 use toolbox_plan::{BuildRun, PackageName, StepId};
+use zeroize::{Zeroize as _, Zeroizing};
 
-use super::{POLL_INTERVAL, PtyRunner};
+use super::{Ending, POLL_INTERVAL, PtyRunner};
 use crate::apply::EventSink;
 use crate::aur::review::Console;
 use crate::capture::{CaptureError, Captured, Policy, capture};
@@ -100,12 +101,8 @@ impl Console for PtyRunner {
                     stop.store(true, Ordering::Relaxed);
                     self.cancel(None);
                 }
-                Some(
-                    Answer::Resize { size: _ }
-                    | Answer::Input { data: _ }
-                    | Answer::Proceed { step: _ },
-                )
-                | None => {}
+                Some(Answer::Input { mut data }) => data.zeroize(),
+                Some(Answer::Resize { size: _ } | Answer::Proceed { step: _ }) | None => {}
             }
         }
 
@@ -122,32 +119,37 @@ impl Console for PtyRunner {
 
     /// Input is read here, since no program runs to take it. The line ends at
     /// the first line break, so a yes must be `y` and Enter, nothing else.
-    fn line(&mut self) -> Option<String> {
-        let mut typed = String::new();
+    fn line(&mut self) -> Option<Zeroizing<String>> {
+        // Room for the longest char past the limit, so the buffer never grows
+        // and leaves no unwiped copy behind.
+        let mut typed = Zeroizing::new(String::with_capacity(LINE_LIMIT + 4));
 
         loop {
-            if self.cancelled || self.finishing {
+            if self.ending != Ending::Running {
                 return None;
             }
 
             match self.next_answer(POLL_INTERVAL) {
                 Some(Answer::Input { data }) => {
-                    typed.push_str(&data);
+                    let data = Zeroizing::new(data);
 
-                    if let Some(end) = typed.find(['\r', '\n']) {
-                        typed.truncate(end);
-                        return Some(typed);
-                    }
+                    for character in data.chars() {
+                        if matches!(character, '\r' | '\n') {
+                            return Some(typed);
+                        }
 
-                    if typed.len() > LINE_LIMIT {
-                        return Some(typed);
+                        typed.push(character);
+
+                        if typed.len() > LINE_LIMIT {
+                            return Some(typed);
+                        }
                     }
                 }
                 Some(Answer::Cancel) => {
                     self.cancel(None);
                     return None;
                 }
-                Some(Answer::Finish) => self.finishing = true,
+                Some(Answer::Finish) => self.finish(),
                 Some(Answer::Proceed { step: _ }) => {
                     tracing::warn!("ignoring a proceed that no gate waits for");
                 }

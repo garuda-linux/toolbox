@@ -1,10 +1,10 @@
 use egui::accesskit::Role;
 use egui_kittest::kittest::Queryable as _;
-use toolbox_core::Snapshot;
-use toolbox_core::domains::CurrentGrub;
 use toolbox_core::features::boot::edit::Edit;
 use toolbox_plan::{GrubMenu, GrubPlatform, GrubState};
 use toolbox_services::boot_menu::Menu;
+use toolbox_state::Snapshot;
+use toolbox_state::boot::CurrentGrub;
 use toolbox_system::MenuRead;
 
 use super::super::tests::{Shown, grub_system, menu, page};

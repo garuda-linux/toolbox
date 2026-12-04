@@ -171,7 +171,9 @@ fn installed_details(package: &Pkg) -> InstalledDetails {
     InstalledDetails {
         version: package.version().to_string(),
         reason: reason(package.reason()),
-        date: package.install_date(),
+        date: package
+            .install_date()
+            .and_then(|seconds| jiff::Timestamp::from_second(seconds).ok()),
         files: package
             .files()
             .files()

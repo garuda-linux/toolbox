@@ -5,11 +5,11 @@
 #[cfg(test)]
 mod tests;
 
-use toolbox_core::Snapshot;
-use toolbox_core::domains::InstalledPackages;
 use toolbox_core::features::packages::aur::upgrade::{AurUpgrade, Start, start};
 use toolbox_plan::PackageName;
 use toolbox_services::aur_orders::{RouteProblemError, read_every, run_counter};
+use toolbox_state::Snapshot;
+use toolbox_state::parts::InstalledPackages;
 use toolbox_system::{AurOrderSource, AurUpdateSource, Paru, RouteSource as _, SystemRoute};
 
 use crate::out::OutputSettings;

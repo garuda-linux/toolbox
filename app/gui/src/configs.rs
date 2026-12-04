@@ -15,9 +15,10 @@ use toolbox_catalog::{ConfigFileCatalog, LoadProblem};
 use toolbox_core::features::configs::session::{EditedFile, Phase, Session, Work};
 use toolbox_core::features::configs::viewing::Viewing;
 use toolbox_core::features::configs::{
-    ConfigKey, Listing, Refusal, Target, edit_plan, target as target_of, view_target, write_plan,
+    ConfigKey, Refusal, Target, edit_plan, target as target_of, view_target, write_plan,
 };
 use toolbox_plan::{Plan, WritableConfigPath};
+use toolbox_state::configs::Listing;
 
 pub use self::jobs::ConfigsSetup;
 use self::jobs::Jobs;

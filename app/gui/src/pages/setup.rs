@@ -7,6 +7,7 @@ mod stages;
 mod tests;
 
 use egui::{Key, Modifiers, Ui};
+use toolbox_core::features::PlanEnd;
 use toolbox_core::features::console::ending::Ending;
 use toolbox_gui_kit::icons;
 use toolbox_gui_kit::widgets::{empty_state, page_header};
@@ -15,7 +16,6 @@ use super::toggles::{Steps, TogglePage};
 use super::{PageContext, PageView, QueueShown};
 use crate::catalogs::CatalogId;
 use crate::i18n;
-use crate::page_service::PlanEnd;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
 pub enum Stage {

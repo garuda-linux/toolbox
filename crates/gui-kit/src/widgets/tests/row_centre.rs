@@ -2,7 +2,8 @@ use egui::{Label, Rect, Ui};
 use egui_kittest::kittest::Queryable as _;
 
 use super::super::{
-    ActionRow, ButtonKind, Wrap, card, card_row, pill_button, rich, split_row, switch, title_line,
+    ActionRow, ButtonKind, Place, Wrap, card, card_row, pill_button, rich, split_row, switch,
+    title_line,
 };
 use super::action_row_tile::{ink, row_content};
 use crate::fonts::{SMALL, Weight};
@@ -60,7 +61,7 @@ fn split(lines: u8, with_switch: bool) -> Placed {
     let mut harness = harness(800.0, 400.0).build_ui_state(
         move |ui, placed: &mut Placed| {
             card(ui, |ui| {
-                let drawn = card_row(ui, true, |ui| {
+                let drawn = card_row(ui, Place::First, |ui| {
                     let width = if with_switch { 60.0 } else { 0.0 };
                     split_row(
                         ui,
@@ -162,7 +163,7 @@ fn tall_actions() -> (Rect, Rect) {
     let mut harness = harness(800.0, 400.0).build_ui_state(
         |ui, (content, actions): &mut (Rect, Rect)| {
             card(ui, |ui| {
-                let drawn = card_row(ui, true, |ui| {
+                let drawn = card_row(ui, Place::First, |ui| {
                     ActionRow::new(icons::CHECKMARK, "Update the system").show(ui, |ui| {
                         *actions = ui
                             .vertical(|ui| {
@@ -243,7 +244,7 @@ fn body_row(lines: u8) -> (Rect, Rect) {
     let mut harness = harness(800.0, 400.0).build_ui_state(
         move |ui, (content, button): &mut (Rect, Rect)| {
             card(ui, |ui| {
-                let drawn = card_row(ui, true, |ui| {
+                let drawn = card_row(ui, Place::First, |ui| {
                     ActionRow::new(icons::CHECKMARK, TITLE).show_with_body(
                         ui,
                         |ui| {

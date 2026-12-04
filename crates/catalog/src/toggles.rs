@@ -56,7 +56,7 @@ pub struct ToggleEntry {
     description: String,
     check: Check,
     also: Also,
-    conflicts: Vec<String>,
+    conflicts: Vec<EntryId>,
     requires: Requires,
     restart: Vec<UnitName>,
     reload: Option<ConfigReload>,
@@ -181,8 +181,8 @@ impl ToggleCatalog {
         self.sections.iter().flat_map(ToggleSection::entries)
     }
 
-    pub fn entry(&self, id: &str) -> Option<&ToggleEntry> {
-        self.entries().find(|entry| entry.id.as_str() == id)
+    pub fn entry(&self, id: &EntryId) -> Option<&ToggleEntry> {
+        self.entries().find(|entry| &entry.id == id)
     }
 
     /// The user config edits of all entries, the files the probe reads.

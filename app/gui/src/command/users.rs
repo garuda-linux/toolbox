@@ -3,7 +3,7 @@
 use std::collections::BTreeSet;
 
 use toolbox_core::features::users::account::AccountEdit;
-use toolbox_plan::{GroupName, HomeFolder, NewUser, Password, UserName};
+use toolbox_plan::{GroupName, HomeFolder, NewUser, Password, Toggle, UserName};
 
 use super::{AppCommand, Command};
 
@@ -30,7 +30,7 @@ pub enum UsersCommand {
 pub enum UserEdit {
     SetLocked {
         user: UserName,
-        locked: bool,
+        lock: Toggle,
     },
     SetGroups {
         user: UserName,

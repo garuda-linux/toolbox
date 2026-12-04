@@ -3,7 +3,7 @@ use egui::{
     TextStyle, Ui, vec2,
 };
 
-use super::field::{FieldButton, Parts, field};
+use super::field::{End, FieldButton, Parts, field};
 use super::rich;
 use crate::fonts::{BODY, Weight};
 use crate::{icons, tokens};
@@ -101,7 +101,11 @@ fn search_in(
 
     let parts = Parts {
         glyph: Some(icons::SYSTEM_SEARCH),
-        button: (!text.is_empty()).then_some(clear),
+        end: if text.is_empty() {
+            End::None
+        } else {
+            End::Button(clear)
+        },
         ..Parts::default()
     };
 

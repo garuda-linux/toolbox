@@ -3,11 +3,12 @@
 
 use serde_json::json;
 use toolbox_plan::{HomeFolder, Toggle};
+use toolbox_state::accounts::{AccountLockFlags, Accounts, CurrentUser};
 
 use super::super::{Refusal, membership_allowed, recheck, recheck_locks, remove_user, set_locked};
 use super::admins::{with_admins, with_wheel};
 use super::{queued, snapshot};
-use crate::domains::{AccountLockFlags, AccountLocks, Accounts, CurrentUser, RemovedUsers};
+use crate::domains::{AccountLocks, RemovedUsers};
 use crate::test_support::{lock_flags, membership, restore_saved, user, user_name};
 use crate::{ChangeSet, Snapshot};
 

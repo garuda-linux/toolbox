@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 use std::fs;
 
-use toolbox_plan::{ConfigWord, HomePath, MAX_CONFIG_BYTES, UserConfigEdit};
+use toolbox_plan::{ConfigWord, HomePath, MAX_CONFIG_BYTES, Toggle, UserConfigEdit};
 use toolbox_state::parts::UserConfigStates;
 
 use super::{HomeConfigs, UserConfigSource as _};
@@ -47,7 +47,10 @@ fn reads_each_edit_and_leaves_out_what_cannot_be_read() {
 
     assert_eq!(
         states,
-        UserConfigStates(BTreeMap::from([(kwin(), true), (audio(), false)]))
+        UserConfigStates(BTreeMap::from([
+            (kwin(), Toggle::On),
+            (audio(), Toggle::Off)
+        ]))
     );
 }
 

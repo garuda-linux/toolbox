@@ -204,6 +204,9 @@
     "aur-route-no-account": {
       "string": "the account has no entry in /etc/passwd, as with systemd-homed or LDAP accounts"
     },
+    "aur-route-system-account": {
+      "string": "the account is a system account (user id below 1000), and the helper builds only for people"
+    },
     "aur-route-linked": {
       "string": "the home folder or ~/.cache is a link, or a folder the build needs is missing"
     },

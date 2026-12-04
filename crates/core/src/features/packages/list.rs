@@ -5,9 +5,10 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use toolbox_plan::{PackageName, Toggle};
 use toolbox_state::packages::{IndexEntry, LocalNode, PackageIndex};
+use toolbox_state::parts::InstalledPackages;
 
 use super::graph::{Graph, dependency_name};
-use crate::domains::{InstalledPackages, Packages};
+use crate::domains::Packages;
 use crate::features::search::ranked::Rank;
 use crate::features::search::{Needle, folded};
 use crate::{ChangeSet, Snapshot};

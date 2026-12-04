@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use toolbox_state::boot::{BootLoader, CurrentGrub, KernelCmdline, PlymouthState, VirtualMachine};
+use toolbox_state::boot::{BootLoader, CurrentGrub, KernelCmdline, Machine, PlymouthState};
 
 use super::super::FailedProbes;
 use super::fakes::{FakeBoot, FakePackages};
@@ -20,7 +20,7 @@ impl BootSource for UnreadableLoader {
         FakeBoot.plymouth()
     }
 
-    fn virtual_machine(&self) -> Result<VirtualMachine, ProbeError> {
+    fn virtual_machine(&self) -> Result<Machine, ProbeError> {
         FakeBoot.virtual_machine()
     }
 
@@ -40,7 +40,7 @@ fn the_boot_parts_are_in_the_snapshot() {
     assert_eq!(issues, []);
     assert_eq!(
         snapshot.part::<CurrentGrub>().map(|grub| grub.0.timeout),
-        Some(Some(7))
+        Some(toolbox_plan::GrubTimeout::new(7).ok())
     );
     assert_eq!(
         snapshot
@@ -48,10 +48,7 @@ fn the_boot_parts_are_in_the_snapshot() {
             .map(|plymouth| plymouth.themes.len()),
         Some(1)
     );
-    assert_eq!(
-        snapshot.part::<VirtualMachine>(),
-        Some(&VirtualMachine(false))
-    );
+    assert_eq!(snapshot.part::<Machine>(), Some(&Machine::Physical));
 }
 
 /// A page whose part is missing tells a failed read from a system that

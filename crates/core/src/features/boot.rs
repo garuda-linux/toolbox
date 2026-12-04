@@ -24,13 +24,11 @@ use toolbox_plan::{
     KernelParameter, KernelParameters, KnownPackage, MenuEntryId, PackageName, PlymouthTheme,
     Toggle,
 };
-pub use toolbox_state::boot::{VirtualMachine, booted_from_snapshot};
+use toolbox_state::boot::{CurrentGrub, Machine, PlymouthState};
+use toolbox_state::parts::InstalledPackages;
 use toolbox_text::OutsideText;
 
-use crate::domains::{
-    CurrentGrub, GrubDefaults, InstalledPackages, KernelSetting, Packages, PlymouthState,
-    PlymouthThemes, SdBootKernelDomain,
-};
+use crate::domains::{GrubDefaults, KernelSetting, Packages, PlymouthThemes, SdBootKernelDomain};
 use crate::{ChangeSet, Single, Snapshot};
 
 pub static PLYMOUTH_PACKAGE: LazyLock<PackageName> =
@@ -85,11 +83,11 @@ pub fn shown(snapshot: &Snapshot, changes: &ChangeSet) -> Option<Shown> {
     let state = grub(snapshot).ok()?;
     let mut shown = Shown {
         default: state.default.clone(),
-        remember: state.save_default || state.default == Ok(DefaultEntry::Saved),
-        timeout: state.timeout.map(GrubTimeout::nearest),
+        remember: state.save_default.is_on() || state.default == Ok(DefaultEntry::Saved),
+        timeout: state.timeout,
         parameters: state.kernel_parameters.clone().ok(),
-        submenus: state.submenus,
-        os_prober: state.os_prober,
+        submenus: state.submenus.is_on(),
+        os_prober: state.os_prober.is_on(),
         background: state.shown_background().cloned(),
         background_source: PictureSource::of(state.background_is_from_theme()),
         theme: state.theme.clone(),
@@ -100,9 +98,9 @@ pub fn shown(snapshot: &Snapshot, changes: &ChangeSet) -> Option<Shown> {
             GrubSetting::Default(entry) => shown.default = Ok(entry),
             GrubSetting::Timeout(timeout) => shown.timeout = Some(timeout),
             GrubSetting::KernelParameters(list) => shown.parameters = Some(list),
-            GrubSetting::Submenus(on) => shown.submenus = on,
-            GrubSetting::SaveDefault(on) => shown.remember = on,
-            GrubSetting::OsProber(on) => shown.os_prober = on,
+            GrubSetting::Submenus(on) => shown.submenus = on.is_on(),
+            GrubSetting::SaveDefault(on) => shown.remember = on.is_on(),
+            GrubSetting::OsProber(on) => shown.os_prober = on.is_on(),
             GrubSetting::Background(picture) => {
                 shown.background_source =
                     PictureSource::of(picture.is_none() && state.menu_picture.is_some());
@@ -152,7 +150,11 @@ pub(crate) fn set_remember(
         }
     };
 
-    set(GrubSetting::SaveDefault(on), changes, snapshot)?;
+    set(
+        GrubSetting::SaveDefault(Toggle::from_on(on)),
+        changes,
+        snapshot,
+    )?;
     set(GrubSetting::Default(default), changes, snapshot)
 }
 

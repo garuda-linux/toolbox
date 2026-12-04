@@ -3,6 +3,7 @@ use std::io::{Read as _, Write as _};
 use flate2::Compression;
 use flate2::read::GzDecoder;
 use flate2::write::GzEncoder;
+use jiff::Timestamp;
 use toolbox_text::OutsideText;
 
 use super::{AurPackage, DumpError, parse, parse_capped};
@@ -24,6 +25,10 @@ pub fn unpacked() -> String {
 
     GzDecoder::new(DUMP).read_to_string(&mut json).unwrap();
     json
+}
+
+fn at(seconds: i64) -> Timestamp {
+    Timestamp::from_second(seconds).unwrap()
 }
 
 fn package<'packages>(packages: &'packages [AurPackage], name: &str) -> &'packages AurPackage {
@@ -49,10 +54,10 @@ fn every_kept_field_is_read() {
         Some("https://github.com/0c-biggo/0c-ime")
     );
     assert_eq!(ime.votes, 0);
-    assert_eq!(ime.out_of_date, Some(1_794_068_437));
+    assert_eq!(ime.out_of_date, Some(at(1_794_068_437)));
     assert_eq!(ime.maintainer.as_deref(), Some("neo_chen"));
-    assert_eq!(ime.first_submitted, 1_792_590_299);
-    assert_eq!(ime.last_modified, 1_793_978_572);
+    assert_eq!(ime.first_submitted, Some(at(1_792_590_299)));
+    assert_eq!(ime.last_modified, Some(at(1_793_978_572)));
     assert_eq!(ime.depends.len(), 11);
     assert_eq!(ime.depends.first().map(OutsideText::as_str), Some("cairo"));
     assert_eq!(
@@ -104,6 +109,20 @@ fn nulls_and_missing_fields_read_as_empty() {
     assert_eq!(bare.out_of_date, None);
     assert!(bare.depends.is_empty() && bare.keywords.is_empty());
     assert!(bare.provides.is_empty() && bare.conflicts.is_empty());
+}
+
+#[test]
+fn a_missing_date_stays_unknown() {
+    // `0ad-boongui` edited: no first submission, a null last change.
+    let json = unpacked()
+        .replacen(r#""FirstSubmitted":1637214649,"#, "", 1)
+        .replacen(r#""LastModified":1778960271"#, r#""LastModified":null"#, 1);
+
+    let packages = parse(gzipped(&json).as_slice(), LIMIT).unwrap();
+    let bare = package(&packages, "0ad-boongui");
+
+    assert_eq!(bare.first_submitted, None);
+    assert_eq!(bare.last_modified, None);
 }
 
 #[test]

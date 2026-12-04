@@ -5,11 +5,10 @@ use std::process::ExitStatus;
 
 use tokio::process::Child;
 use tokio::task::JoinHandle;
-use toolbox_core::features::console::HelperFailure;
 use toolbox_system::pkexec::{self, Refusal};
 
 use super::super::handle::Reporter;
-use super::super::{Launcher, Problem, Report};
+use super::super::{HelperFault, Launcher, Problem, Report};
 use super::Heard;
 
 /// The launcher that may explain a refusal, and the words of its stderr.
@@ -28,7 +27,7 @@ pub(super) async fn finish(
     let status = match child.wait().await {
         Ok(status) => status,
         Err(error) => {
-            reporter.helper_failed(HelperFailure::Lost, error.to_string());
+            reporter.helper_failed(HelperFault::Lost(error.to_string()));
             return false;
         }
     };
@@ -38,7 +37,7 @@ pub(super) async fn finish(
     {
         if refusal == Refusal::Broken {
             let detail = pkexec::reason(&words).to_owned();
-            reporter.helper_failed(HelperFailure::Pkexec, detail);
+            reporter.helper_failed(HelperFault::Pkexec(detail));
             return false;
         }
 
@@ -54,7 +53,7 @@ pub(super) async fn finish(
 
     // Killed or crashed: without this the plan would fail without a word.
     if heard != Heard::Done {
-        reporter.helper_failed(HelperFailure::Ended, status.to_string());
+        reporter.helper_failed(HelperFault::Ended(status.to_string()));
         return false;
     }
 

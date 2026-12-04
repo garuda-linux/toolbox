@@ -22,10 +22,12 @@ use guards::{lockable, removable, removable_group, takes_last_admin};
 pub use recheck::recheck;
 pub(crate) use recheck::{recheck_groups, recheck_locks};
 use toolbox_plan::{FullName, GroupName, HomeFolder, ShellPath, Toggle, UserName};
+use toolbox_state::accounts::{Accounts, User};
+use toolbox_state::parts::AvailableShells;
 
 use crate::domains::{
-    AccountLocks, Accounts, AvailableShells, FullNames, Groups, HomeFolders, LoginShells,
-    Membership, NewGroups, RemovedGroups, RemovedUsers, User,
+    AccountLocks, FullNames, Groups, HomeFolders, LoginShells, Membership, NewGroups,
+    RemovedGroups, RemovedUsers,
 };
 use crate::{ChangeSet, Queued, Snapshot};
 

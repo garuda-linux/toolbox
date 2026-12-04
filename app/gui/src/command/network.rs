@@ -1,7 +1,8 @@
 //! A click on the Network page.
 
-use toolbox_core::features::network::{NetworkUnit, RadioTarget};
+use toolbox_core::features::network::NetworkUnit;
 use toolbox_plan::{HopLimit, HostName, KernelModule, PingCount, PingTimeout, Toggle};
+use toolbox_state::network::RadioTarget;
 
 use super::{AppCommand, Command};
 

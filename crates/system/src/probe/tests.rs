@@ -11,7 +11,7 @@ use fakes::{
     FakeHost, FakeKernels, FakeLocales, FakePackages, FakeSettings, FakeUnits, sources, units,
 };
 use toolbox_plan::{
-    ConfigWord, GroupName, HomeDirectory, HomePath, PackageName, ShellPath, UnitName,
+    ConfigWord, GroupName, HomeDirectory, HomePath, PackageName, ShellPath, Toggle, UnitName,
     UserConfigEdit, UserName, WifiBackend,
 };
 use toolbox_state::accounts::{Accounts, CurrentUser, Group, User};
@@ -287,7 +287,10 @@ fn settings_parts_are_filled_or_reported_one_by_one() {
         }]
     );
     assert_eq!(snapshot.part::<CurrentDns>(), None);
-    assert_eq!(snapshot.part::<HblockState>(), Some(&HblockState(true)));
+    assert_eq!(
+        snapshot.part::<HblockState>(),
+        Some(&HblockState(Toggle::On))
+    );
     assert_eq!(
         snapshot.part::<CurrentWifiBackend>(),
         Some(&CurrentWifiBackend(WifiBackend::Iwd))
@@ -321,7 +324,9 @@ fn the_config_edits_of_the_catalogs_are_probed() {
     assert_eq!(issues, Vec::new());
     assert_eq!(
         snapshot.part::<UserConfigStates>(),
-        Some(&UserConfigStates(core::iter::once((edit, true)).collect()))
+        Some(&UserConfigStates(
+            core::iter::once((edit, Toggle::On)).collect()
+        ))
     );
 }
 

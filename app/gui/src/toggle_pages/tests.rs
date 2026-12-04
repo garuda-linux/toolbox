@@ -1,7 +1,8 @@
-use toolbox_core::domains::CurrentDns;
+use toolbox_core::ChangeSet;
 use toolbox_core::features::toggles::{Refusal, Subject};
-use toolbox_core::{ChangeSet, Snapshot};
 use toolbox_plan::{DnsProvider, EntryId, ShellPath};
+use toolbox_state::Snapshot;
+use toolbox_state::settings::CurrentDns;
 
 use super::TogglePages;
 use crate::catalogs::CatalogId;
@@ -72,7 +73,7 @@ fn a_click_on_an_unloaded_catalog_is_taken_and_changes_nothing() {
     let handled = pages.handle(
         &AppCommand::ToggleEntry {
             catalog: CatalogId::Gaming,
-            entry: "steam".to_owned(),
+            entry: EntryId::new("steam").unwrap(),
             wish: toolbox_plan::Toggle::On,
         },
         &ChangeSet::default(),
@@ -91,7 +92,7 @@ fn a_refused_app_click_keeps_its_reason_until_dismissed() {
 
     let handled = pages.handle(
         &AppCommand::Discover(DiscoverCommand::Toggle {
-            app: "nope".to_owned(),
+            app: EntryId::new("nope").unwrap(),
             wish: toolbox_plan::Toggle::On,
         }),
         &ChangeSet::default(),

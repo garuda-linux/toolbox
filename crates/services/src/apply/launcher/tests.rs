@@ -7,6 +7,7 @@ use toolbox_system::pkexec::Refusal;
 use toolbox_system::{HelperFetch as _, HelperReads as _};
 
 use super::{HelperLauncher, Launcher as _, Way};
+use crate::catalogs::Build;
 use crate::i18n::FALLBACK;
 
 fn launcher(way: Way) -> HelperLauncher {
@@ -115,7 +116,13 @@ fn a_development_build_finds_pkexec_on_the_path() {
         |candidate: &std::path::Path| candidate == std::path::Path::new("/run/wrappers/bin/pkexec");
 
     assert_eq!(
-        super::root_tool("pkexec", "/usr/bin/pkexec", Some(&path), true, exists),
+        super::root_tool(
+            "pkexec",
+            "/usr/bin/pkexec",
+            Some(&path),
+            Build::Development,
+            exists
+        ),
         PathBuf::from("/run/wrappers/bin/pkexec")
     );
 }
@@ -126,7 +133,13 @@ fn a_release_build_never_searches_the_path_for_pkexec() {
     let exists = |_: &std::path::Path| true;
 
     assert_eq!(
-        super::root_tool("pkexec", "/usr/bin/pkexec", Some(&path), false, exists),
+        super::root_tool(
+            "pkexec",
+            "/usr/bin/pkexec",
+            Some(&path),
+            Build::Release,
+            exists
+        ),
         PathBuf::from("/usr/bin/pkexec")
     );
 }

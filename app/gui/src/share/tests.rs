@@ -4,8 +4,8 @@ use std::time::Instant;
 
 use egui::accesskit::Role;
 use egui_kittest::kittest::Queryable as _;
-use toolbox_core::features::diagnostics::{Known, redact};
 use toolbox_services::share::Upload;
+use toolbox_state::diagnostics::{Known, redact};
 
 use super::spawn;
 use super::view::{Question, ShareView, Subject, ask};

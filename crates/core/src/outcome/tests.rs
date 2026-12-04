@@ -1,8 +1,9 @@
 use std::collections::BTreeSet;
 
 use toolbox_plan::{StepId, Toggle};
+use toolbox_state::parts::InstalledPackages;
 
-use crate::domains::{InstalledPackages, Packages};
+use crate::domains::Packages;
 use crate::test_support::{failed_at, outcomes, package, stopped_at};
 use crate::{ChangeSet, Outcome, Snapshot, planned};
 

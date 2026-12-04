@@ -14,21 +14,15 @@ static PARAMETERS: LazyLock<[KernelParameter; 4]> = LazyLock::new(|| {
     })
 });
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, strum::IntoStaticStr, strum::VariantArray)]
-#[strum(serialize_all = "kebab-case")]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, strum::VariantArray)]
 pub enum Flag {
     Quiet,
     Splash,
     MitigationsOff,
-    #[strum(serialize = "sysrq")]
     SysRq,
 }
 
 impl Flag {
-    pub fn as_str(self) -> &'static str {
-        self.into()
-    }
-
     pub const fn parameter(self) -> &'static str {
         match self {
             Self::Quiet => "quiet",

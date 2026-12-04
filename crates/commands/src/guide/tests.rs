@@ -19,7 +19,7 @@ fn plain() -> Paint {
 fn page() -> String {
     let guide = Guide::new(SUMMARY, &[("kernels.md", KERNELS)]);
     let kernels = guide.page("kernels.md").expect("listed");
-    terminal::page(kernels, plain(), 40)
+    terminal::page(kernels, guide.part_of("kernels.md"), plain(), 40)
 }
 
 fn run(command: impl FnOnce(&mut Out<'_>) -> Exit) -> (Exit, String) {
@@ -131,7 +131,8 @@ fn wide_text_wraps_at_the_width_of_the_terminal() {
         )],
     );
 
-    let text = terminal::page(guide.page("kernels.md").expect("listed"), plain(), 30);
+    let kernels = guide.page("kernels.md").expect("listed");
+    let text = terminal::page(kernels, None, plain(), 30);
 
     assert!(text.lines().all(|line| line.width() <= 30), "{text}");
 }

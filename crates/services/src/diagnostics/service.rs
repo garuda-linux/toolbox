@@ -60,10 +60,18 @@ struct Run {
 struct Done {
     id: u64,
     selection: Selection,
-    /// `None` after a cancel.
-    outcome: Option<Outcome>,
-    shareable: Option<Redacted>,
-    stopped: bool,
+    ended: Ended,
+}
+
+enum Ended {
+    /// The collection panicked.
+    Stopped,
+    Cancelled,
+    Collected {
+        outcome: Outcome,
+        /// Only a report may leave the machine.
+        shareable: Option<Redacted>,
+    },
 }
 
 struct Service {
@@ -128,32 +136,30 @@ impl Service {
         self.run = Some(Run { id, cancel });
 
         let work = self.runtime.spawn_blocking(move || {
-            let outcome = run(selection, source.as_ref(), &flag, sink.as_ref());
-            let shareable = match &outcome {
-                Some(Outcome::Report(text)) => Some(redact(&strip_ansi(text), &source.known())),
-                Some(_) | None => None,
+            let Some(outcome) = run(selection, source.as_ref(), &flag, sink.as_ref()) else {
+                return Ended::Cancelled;
             };
 
-            (outcome, shareable)
+            let shareable = match &outcome {
+                Outcome::Report(text) => Some(redact(&strip_ansi(text), &source.known())),
+                Outcome::Unavailable | Outcome::Refused(_) | Outcome::Failed(_) => None,
+            };
+
+            Ended::Collected { outcome, shareable }
         });
 
         // A panic in the blocking work ends as a stopped collection.
         let results = self.results.clone();
 
         self.runtime.spawn(async move {
-            let (outcome, shareable, stopped) = match work.await {
-                Ok((outcome, shareable)) => (outcome, shareable, false),
-                Err(_) => (None, None, true),
-            };
+            let ended = work.await.unwrap_or(Ended::Stopped);
 
             // The service ends with the app. Nobody waits then.
             results
                 .send(Done {
                     id,
                     selection,
-                    outcome,
-                    shareable,
-                    stopped,
+                    ended,
                 })
                 .ok();
         });
@@ -175,22 +181,18 @@ impl Service {
 
         self.run = None;
 
-        if done.stopped {
-            self.sink.note(DiagnosticsNote::Stopped(done.selection));
-            return;
-        }
-
-        match done.outcome {
-            Some(outcome) => {
+        match done.ended {
+            Ended::Stopped => self.sink.note(DiagnosticsNote::Stopped(done.selection)),
+            Ended::Cancelled => self.sink.note(DiagnosticsNote::Cancelled),
+            Ended::Collected { outcome, shareable } => {
                 tracing::info!("diagnostics collected: {}", done.selection.as_str());
                 self.sink
                     .note(DiagnosticsNote::Finished(done.selection, outcome));
 
-                if let Some(shareable) = done.shareable {
+                if let Some(shareable) = shareable {
                     self.sink.note(DiagnosticsNote::Shareable(shareable));
                 }
             }
-            None => self.sink.note(DiagnosticsNote::Cancelled),
         }
     }
 }

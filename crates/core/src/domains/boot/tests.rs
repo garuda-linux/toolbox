@@ -40,8 +40,8 @@ fn a_wish_the_file_already_fulfils_drops_out() {
 
     GrubDefaults::want(&mut changes, timeout(5), &state);
     GrubDefaults::want(&mut changes, parameters("loglevel=3 quiet"), &state);
-    GrubDefaults::want(&mut changes, GrubSetting::Submenus(true), &state);
-    GrubDefaults::want(&mut changes, GrubSetting::OsProber(true), &state);
+    GrubDefaults::want(&mut changes, GrubSetting::Submenus(Toggle::On), &state);
+    GrubDefaults::want(&mut changes, GrubSetting::OsProber(Toggle::On), &state);
     GrubDefaults::want(
         &mut changes,
         GrubSetting::Theme(Some(
@@ -83,7 +83,7 @@ fn many_variables_are_one_edit_and_one_generation() {
         GrubSetting::Default(DefaultEntry::Saved),
         &state,
     );
-    GrubDefaults::want(&mut changes, GrubSetting::SaveDefault(true), &state);
+    GrubDefaults::want(&mut changes, GrubSetting::SaveDefault(Toggle::On), &state);
 
     assert_eq!(
         commands(&plan(&changes)),
@@ -134,8 +134,8 @@ fn the_review_page_gets_the_sentence_and_the_new_value() {
     let mut changes = ChangeSet::default();
 
     GrubDefaults::want(&mut changes, timeout(3), &state);
-    GrubDefaults::want(&mut changes, GrubSetting::OsProber(false), &state);
-    GrubDefaults::want(&mut changes, GrubSetting::Submenus(false), &state);
+    GrubDefaults::want(&mut changes, GrubSetting::OsProber(Toggle::Off), &state);
+    GrubDefaults::want(&mut changes, GrubSetting::Submenus(Toggle::Off), &state);
     changes.want::<PlymouthThemes>(Single, plymouth_theme("spinner"), &state);
 
     assert_eq!(
@@ -326,7 +326,7 @@ fn a_cleared_value_and_the_last_booted_entry_have_sentences_of_their_own() {
         Summary::plain(SummaryCode::GrubThemeNone)
     );
     assert_eq!(
-        summary(GrubSetting::SaveDefault(true)),
+        summary(GrubSetting::SaveDefault(Toggle::On)),
         Summary::plain(SummaryCode::GrubSaveDefaultOn)
     );
 }

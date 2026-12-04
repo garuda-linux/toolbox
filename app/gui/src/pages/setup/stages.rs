@@ -6,8 +6,8 @@ use toolbox_core::features::console::ending::Ending;
 use toolbox_core::features::toggles::summary::summary as queued;
 use toolbox_gui_kit::fonts::{SECTION, Weight};
 use toolbox_gui_kit::widgets::{
-    self as widgets, ActionRow, ButtonKind, Question, Tone, card, card_row, pill_button, rich,
-    status_tile, text_link,
+    self as widgets, ActionRow, ButtonKind, Place, Question, Tone, card, card_row, pill_button,
+    rich, status_tile, text_link,
 };
 use toolbox_gui_kit::{UiExt as _, icons};
 
@@ -46,7 +46,9 @@ impl Picks {
         let names = |entries: &[&ToggleEntry]| -> Vec<String> {
             entries
                 .iter()
-                .map(|entry| catalog_text(ctx, CatalogId::Setup, entry.id(), entry.title()))
+                .map(|entry| {
+                    catalog_text(ctx, CatalogId::Setup, entry.id().as_str(), entry.title())
+                })
                 .collect()
         };
 
@@ -82,7 +84,7 @@ impl Picks {
                 let count = listed.len();
                 let heading = i18n::text_with(&ctx, id, &[("count", Arg::from(count))]);
                 let listing = listed.join(", ");
-                card_row(ui, index == 0, |ui| {
+                card_row(ui, Place::at(index), |ui| {
                     ActionRow::new(icons::CHECKMARK, &heading)
                         .detail(&listing)
                         .show_without_actions(ui);
@@ -221,11 +223,11 @@ fn restart(ctx: &egui::Context, context: &PageContext<'_>, page: &mut SetupPage)
     let texts = Question::danger(&question, &close, &body, &cancel, &confirm);
 
     let asked = widgets::question(ctx, Id::unique("toolbox_gui::setup::restart"), texts);
-    if asked.confirmed {
+    if asked.is_confirmed() {
         context.commands.send(HomeCommand::Restart);
     }
 
-    if asked.done {
+    if asked.is_done() {
         page.asking_to_restart = false;
     }
 }

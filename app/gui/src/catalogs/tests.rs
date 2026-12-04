@@ -38,7 +38,7 @@ fn every_component_shows_a_glyph() {
     let bare: Vec<&str> = catalog
         .entries()
         .filter(|entry| entry.glyph().is_none())
-        .map(toolbox_catalog::ToggleEntry::id)
+        .map(|entry| entry.id().as_str())
         .collect();
 
     assert_eq!(bare, [""; 0], "components without a glyph");

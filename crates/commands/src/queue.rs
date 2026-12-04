@@ -21,10 +21,11 @@ use toolbox_cli::confirm::Asking;
 use toolbox_cli::output::json;
 use toolbox_config::Paths;
 use toolbox_core::features::Unchecked;
-use toolbox_core::{ChangeSet, Owners, SavedChanges, Snapshot, Summary, domains, plan};
+use toolbox_core::{ChangeSet, Owners, SavedChanges, Summary, domains, plan};
 use toolbox_plan::{PlannedAction, StepId};
 use toolbox_services::catalogs::Catalogs;
 use toolbox_services::queue::edit::QueueEdit;
+use toolbox_state::Snapshot;
 
 use self::said::{changes, done, say, waiting, words};
 use self::show::Unpicked;
@@ -63,9 +64,8 @@ pub fn command(command: QueueCommand, runtime: &Runtime, out: &mut Out<'_>) -> E
         return Failed::Homeless.say(out);
     };
 
-    let quiet = matches!(&command, QueueCommand::Show(read) if read.json);
     let catalogs = catalogs();
-    let mut system = spinner::while_reading(quiet || out.quiet(), || snapshot(&catalogs));
+    let mut system = spinner::while_reading(out.spin(), || snapshot(&catalogs));
     root::sudo_route(out.settings(), &mut system);
 
     let store = match store::open(runtime.handle(), path, out.settings()) {

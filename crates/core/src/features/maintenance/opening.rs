@@ -6,6 +6,7 @@ mod tests;
 
 use super::Tool;
 use super::page::RATE_MIRRORS_PROGRAM;
+use crate::features::PlanEnd;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Next {
@@ -52,9 +53,9 @@ impl Opening {
         }
     }
 
-    pub const fn finished(self, succeeded: bool) -> (Option<Next>, Self) {
+    pub const fn finished(self, end: PlanEnd) -> (Option<Next>, Self) {
         match self {
-            Self::Installing(next) if succeeded => (Some(next), Self::None),
+            Self::Installing(next) if matches!(end, PlanEnd::Succeeded) => (Some(next), Self::None),
             Self::Installing(_) => (None, Self::None),
             other @ (Self::None | Self::Sent(_)) => (None, other),
         }

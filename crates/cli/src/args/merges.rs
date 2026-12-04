@@ -55,3 +55,16 @@ pub struct KeepOrTake {
     #[arg(long)]
     pub take_new: bool,
 }
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Pick {
+    Current,
+    Copy,
+}
+
+impl KeepOrTake {
+    /// What the flags ask. The group lets clap take exactly one of them.
+    pub const fn pick(self) -> Pick {
+        if self.keep { Pick::Current } else { Pick::Copy }
+    }
+}

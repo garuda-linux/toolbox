@@ -15,6 +15,12 @@ use super::{Environment, LAST_OUTPUT};
 use crate::apply::EventSink;
 use crate::report::{ended, note};
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Cancel {
+    Absent,
+    Came,
+}
+
 pub(super) fn pty_command(
     program: &Path,
     command: &Command,
@@ -56,21 +62,16 @@ pub(super) fn report(result: io::Result<()>, what: &str) {
 
 /// A cancel read in the same pass as a clean exit came too late: the
 /// program finished its work, `pacman -S` may have committed.
-pub(super) fn after(
-    step: StepId,
-    exit: Exit,
-    cancelled: bool,
-    sink: &mut dyn EventSink,
-) -> Outcome {
-    match (exit, cancelled) {
-        (Exit::Code(0), true) => note(
+pub(super) fn after(step: StepId, exit: Exit, cancel: Cancel, sink: &mut dyn EventSink) -> Outcome {
+    match (exit, cancel) {
+        (Exit::Code(0), Cancel::Came) => note(
             step,
             sink,
             "the cancel came after the program had finished",
             Outcome::Succeeded,
         ),
-        (_, true) => Outcome::Cancelled,
-        (Exit::Code(0), false) => Outcome::Succeeded,
-        (exit, false) => ended(exit),
+        (_, Cancel::Came) => Outcome::Cancelled,
+        (Exit::Code(0), Cancel::Absent) => Outcome::Succeeded,
+        (exit, Cancel::Absent) => ended(exit),
     }
 }

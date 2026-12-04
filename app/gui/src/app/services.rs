@@ -6,8 +6,7 @@ mod orders;
 
 use std::sync::Arc;
 
-use toolbox_core::Snapshot;
-use toolbox_core::domains::{AccountLockFlags, BootLoader, CurrentLoader};
+use toolbox_core::features::PlanEnd;
 use toolbox_core::features::packages::aur::AurNames;
 use toolbox_gui_kit::toasts;
 use toolbox_plan::StepId;
@@ -16,13 +15,16 @@ use toolbox_services::boot_menu::Menu;
 #[cfg(feature = "testing")]
 use toolbox_services::locks::Locks;
 use toolbox_services::unprobed::{Needs, UnprobedReads, joined};
+use toolbox_state::Snapshot;
+use toolbox_state::accounts::AccountLockFlags;
+use toolbox_state::boot::{BootLoader, CurrentLoader};
 use toolbox_system::Notification;
 
 use super::App;
 use crate::apply::{ApplyCommand, Report};
 use crate::console::StepState;
 use crate::i18n;
-use crate::page_service::{PlanEnd, Services};
+use crate::page_service::Services;
 use crate::pages::LastPlan;
 use crate::shell::HoldReason;
 
@@ -311,7 +313,7 @@ impl UnprobedReads for PageReads<'_> {
         self.0.users.flags()
     }
 
-    fn aur_names(&self) -> Option<AurNames> {
+    fn aur_names(&self) -> Option<Arc<AurNames>> {
         self.0.packages.aur_names().cloned()
     }
 

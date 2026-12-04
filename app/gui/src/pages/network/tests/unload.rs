@@ -39,7 +39,7 @@ fn unloading_a_driver_asks_first_and_keeps_it_on_no() {
 
 #[test]
 fn without_network_manager_no_driver_is_loaded_or_unloaded() {
-    let mut drivers_only = toolbox_core::Snapshot::default();
+    let mut drivers_only = toolbox_state::Snapshot::default();
     drivers_only.insert(super::facts());
     let mut harness = crate::testing::PageFixture {
         snapshot: std::sync::Arc::new(drivers_only),

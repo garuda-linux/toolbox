@@ -37,7 +37,7 @@ pub struct Packs {
     pub missing: usize,
 }
 
-pub type Rows = RowCache<(PackOrder, Same<toolbox_core::Snapshot>, u64, Look), Packs>;
+pub type Rows = RowCache<(PackOrder, Same<toolbox_state::Snapshot>, u64, Look), Packs>;
 
 impl ListItem for PackItem {
     fn key(&self) -> &str {

@@ -5,7 +5,8 @@ use egui_kittest::kittest::Queryable as _;
 use super::super::super::PackagesPage;
 use super::super::super::tests::{catalog, gimp_details};
 use super::{change, gimp_with, showing};
-use crate::packages::{Details, Packages, Read};
+use crate::packages::{Details, Packages};
+use crate::read::Read;
 use crate::testing::PageState;
 
 fn with_history(days: &[u8]) -> Details {

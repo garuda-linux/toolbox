@@ -18,22 +18,14 @@ use core::net::IpAddr;
 
 use jobs::Jobs;
 pub use jobs::{DryRunActions, DryRunAddress, NetworkSetup};
-use toolbox_core::features::ReadState;
-use toolbox_core::features::network::{
-    Connectivity, DefaultRoute, Device, InterfaceCard, Radio, RadioAccess, RadioSwitch, RadioTarget,
-};
 use toolbox_services::address::AddressProblem;
-use toolbox_system::{ConnectivityCheck, ProbeError};
+use toolbox_state::network::hardware::Device;
+use toolbox_state::network::{
+    Connectivity, DefaultRoute, InterfaceCard, Radio, RadioAccess, RadioSwitch, RadioTarget,
+};
+use toolbox_system::ConnectivityCheck;
 
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub enum Read<T> {
-    #[default]
-    Loading,
-    /// The program or file it needs is not on this system.
-    Unavailable,
-    Failed,
-    Known(T),
-}
+use crate::read::Read;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct StatusRead {
@@ -54,15 +46,14 @@ pub enum Address {
     #[default]
     NotAsked,
     Loading,
+    /// Hidden while its lookup ran, so its answer is dropped when it
+    /// lands. The lane already drops the answers of older lookups.
+    Forgotten,
     Known(IpAddr),
     Failed,
 }
 
 #[derive(Debug, Default)]
-#[expect(
-    clippy::struct_excessive_bools,
-    reason = "each flag tracks its own read, switch or lookup"
-)]
 pub struct Network {
     opened: bool,
     status: Option<StatusRead>,
@@ -71,10 +62,6 @@ pub struct Network {
     /// `None` while loading and when NetworkManager does not run: no card.
     interfaces: Option<Vec<InterfaceCard>>,
     address: Address,
-    /// The newest lookup was forgotten while it ran, so its answer is
-    /// dropped when it lands. The lane already drops the answers of older
-    /// lookups, so one flag is enough.
-    forgotten: bool,
     /// The last radio switch failed. A later one that works or a Refresh
     /// clears it.
     radio_failed: bool,
@@ -86,36 +73,6 @@ pub struct Network {
 }
 
 pub type NetworkRefusal = crate::refused::Refused<toolbox_core::features::network::Refusal>;
-
-impl<T> Read<T> {
-    /// `result` as a read. A failure is logged here, the page only says
-    /// that it failed.
-    pub fn of(what: &str, result: Result<T, ProbeError>) -> Self {
-        match result {
-            Ok(value) => Self::Known(value),
-            Err(ProbeError::Unavailable) => Self::Unavailable,
-            Err(error) => {
-                tracing::warn!("{what}: {}", error.reason().unwrap_or_default());
-                Self::Failed
-            }
-        }
-    }
-
-    pub const fn known(&self) -> Option<&T> {
-        match self {
-            Self::Known(value) => Some(value),
-            Self::Loading | Self::Unavailable | Self::Failed => None,
-        }
-    }
-
-    /// How the guards that wait for this read see it.
-    pub const fn read_state(&self) -> ReadState {
-        match self {
-            Self::Failed => ReadState::Failed,
-            Self::Loading | Self::Unavailable | Self::Known(_) => ReadState::Waiting,
-        }
-    }
-}
 
 impl Network {
     pub fn new(setup: Option<NetworkSetup>, ctx: egui::Context) -> Self {
@@ -186,18 +143,17 @@ impl Network {
 
         if self.address != Address::Loading {
             self.address = Address::Loading;
-            self.forgotten = false;
             jobs.lookup_address();
         }
     }
 
     /// Forgets the address, so it shows only while the user wants it.
     pub fn forget_address(&mut self) {
-        if self.address == Address::Loading {
-            self.forgotten = true;
-        }
-
-        self.address = Address::NotAsked;
+        self.address = if self.address == Address::Loading {
+            Address::Forgotten
+        } else {
+            Address::NotAsked
+        };
     }
 
     fn read_all(&mut self, check: ConnectivityCheck) {

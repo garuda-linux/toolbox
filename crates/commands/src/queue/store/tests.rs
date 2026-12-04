@@ -1,12 +1,13 @@
 use std::path::PathBuf;
 
 use tempfile::TempDir;
+use toolbox_core::ChangeSet;
 use toolbox_core::domains::Packages;
 use toolbox_core::testing::Queue as _;
-use toolbox_core::{ChangeSet, Snapshot};
 use toolbox_plan::Toggle;
 use toolbox_services::queue::applied_elsewhere;
 use toolbox_services::queue::edit::QueueEdit;
+use toolbox_state::Snapshot;
 
 use super::{File, Store as _, StoreError};
 use crate::out::OutputSettings;

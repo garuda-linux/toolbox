@@ -6,6 +6,7 @@ use std::sync::Arc;
 
 use egui::{Color32, ImageSource};
 
+use super::theme::Ink;
 use super::{ALL, GO_HOME, Icon, ThemeIcons, colour};
 
 const TWO_COLOURS: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16">
@@ -191,7 +192,7 @@ fn a_glyph_theme_file_is_a_mask_that_keeps_only_shape_and_alpha() {
     let file = &theme.files[super::SECURITY_HIGH.theme_name()];
     let text = core::str::from_utf8(&file.svg).unwrap();
 
-    assert!(file.tinted);
+    assert_eq!(file.ink, Ink::Tint);
     let painted: Vec<String> = colours(text)
         .into_iter()
         .filter(|hex| hex != "abc")
@@ -213,7 +214,7 @@ fn a_colour_theme_file_keeps_its_text_parts_open_for_the_ink() {
     let file = &theme.files[colour::SYSTEM_SOFTWARE_INSTALL.theme_name()];
     let text = core::str::from_utf8(&file.svg).unwrap();
 
-    assert!(!file.tinted);
+    assert_eq!(file.ink, Ink::Text);
     assert!(text.contains("currentColor"), "{text}");
     assert!(
         text.contains(".ColorScheme-Text { color:#aaaaaa; }"),

@@ -8,9 +8,7 @@ use tokio::runtime::Handle;
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
 use toolbox_plan::VariantArray as _;
 use toolbox_privatebin::{RequestError, Transport};
-use toolbox_state::diagnostics::{
-    Collector, Known, Outcome, RedactedKind, Selection, UploadFailure,
-};
+use toolbox_state::diagnostics::{Collector, Known, Outcome, RedactedKind, Selection};
 use toolbox_system::DiagnosticSource;
 
 use super::{DiagnosticsHandle, DiagnosticsNote, DiagnosticsSink, Request, UploadProblem, serve};
@@ -362,10 +360,9 @@ async fn a_failed_upload_reports_the_reason() {
 
     assert_eq!(
         heard.recv().await,
-        Some(DiagnosticsNote::Uploaded(Err(UploadProblem {
-            kind: UploadFailure::Network,
-            detail: Some("io: no route to host".to_owned()),
-        })))
+        Some(DiagnosticsNote::Uploaded(Err(UploadProblem::Network(
+            "io: no route to host".to_owned()
+        ))))
     );
 }
 

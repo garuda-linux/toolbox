@@ -53,14 +53,14 @@ pub fn dialog(page: &mut PackagesPage, ctx: &Context, context: &PageContext<'_>)
         texts,
     );
 
-    if asked.confirmed {
+    if asked.is_confirmed() {
         context.commands.send(PackagesCommand::ToggleAur {
             package: package.clone(),
             wish: Toggle::On,
         });
     }
 
-    if asked.done {
+    if asked.is_done() {
         page.installing = None;
     }
 }

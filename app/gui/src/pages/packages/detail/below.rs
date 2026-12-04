@@ -6,7 +6,6 @@ use std::sync::Arc;
 
 use egui::accesskit::Role;
 use egui::{Label, RichText, ScrollArea, TextStyle, Ui, WidgetInfo};
-use toolbox_core::features::packages::PackageDetails;
 use toolbox_core::features::packages::detail::{HISTORY_SHOWN, file_list, matching_files, shown};
 use toolbox_core::features::packages::history::{HistoryAction, HistoryEntry};
 use toolbox_gui_kit::fonts::{BODY, Weight};
@@ -17,14 +16,16 @@ use toolbox_gui_kit::widgets::{
     padded_card, pill_button, property_list, push_height, rich, search_field,
 };
 use toolbox_gui_kit::{UiExt as _, toasts, tokens};
+use toolbox_state::packages::PackageDetails;
 use toolbox_text::OutsideText;
 
 use super::super::PackagesPage;
 use crate::command::AppCommand;
 use crate::i18n::Arg;
-use crate::packages::{Details, Read};
+use crate::packages::Details;
 use crate::pages::PageContext;
 use crate::pages::rows::Look;
+use crate::read::Read;
 use crate::{dates, i18n};
 
 /// The file box is at most this tall, so a package of thousands of files
@@ -185,7 +186,7 @@ pub fn history(
 
     let entries = match &details.history {
         Read::Known(entries) => entries,
-        Read::Loading => {
+        Read::NotAsked | Read::Loading => {
             loading_indicator(ui, &i18n::text(&ctx, "packages-details-loading"));
             return;
         }

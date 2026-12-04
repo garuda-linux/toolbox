@@ -1,12 +1,12 @@
 use toolbox_core::features::console::ending::Ending;
-use toolbox_core::features::console::{HelperFailure, REVIEW_HISTORY_LINES, StepKind};
+use toolbox_core::features::console::{REVIEW_HISTORY_LINES, StepKind};
 use toolbox_plan::StepId;
 use toolbox_plan::protocol::{Event, Failure, Mode, Outcome};
 use toolbox_system::pkexec::Refusal;
 use toolbox_terminal::TerminalSize;
 
-use super::{Console, Status, StepState};
-use crate::apply::{Listed, PlanId, Problem, Report};
+use super::{Console, ConsoleRefusal, Status, StepState};
+use crate::apply::{HelperFault, Listed, PlanId, Problem, Report};
 
 /// The plan the tests run, and one sent while it runs.
 const FIRST: PlanId = PlanId::new(1);
@@ -119,7 +119,7 @@ fn a_refused_second_plan_does_not_overwrite_the_running_one() {
     started(&mut console);
 
     console.take(Report::Busy { plan: SECOND });
-    assert!(console.refused());
+    assert_eq!(console.refusal(), Some(ConsoleRefusal::Busy));
     assert!(console.running());
     assert_eq!(console.status(), Status::Running);
 
@@ -159,7 +159,7 @@ fn the_refusal_notice_ends_with_the_running_plan() {
 
     console.take(finished(true));
 
-    assert!(!console.refused());
+    assert_eq!(console.refusal(), None);
     assert!(!console.running());
 }
 
@@ -184,10 +184,9 @@ fn problems_and_the_helpers_reason_are_kept_for_showing() {
 fn a_new_plan_clears_the_last_ones_problem_and_notices() {
     let mut console = Console::new();
     started(&mut console);
-    console.take(Report::Problem(Problem::HelperFailed {
-        kind: HelperFailure::Ended,
-        detail: String::new(),
-    }));
+    console.take(Report::Problem(Problem::HelperFailed(HelperFault::Ended(
+        String::new(),
+    ))));
     console.take(Report::CancelWaits);
     console.take(finished(false));
 

@@ -1,4 +1,4 @@
-use super::Caller;
+use super::{AccountId, Caller};
 use crate::ShadowLocks;
 use crate::account::tests::{PASSWD, SHADOW};
 
@@ -27,6 +27,16 @@ fn root_and_system_accounts_cannot_ask() {
     assert!(Caller::new(60001).is_some());
 }
 
+#[test]
+fn every_uid_but_root_and_nobody_is_an_account() {
+    assert_eq!(AccountId::new(0), None);
+    assert_eq!(AccountId::new(0xFFFE), None);
+
+    for uid in [1, 999, 1000, 60001, 0x8_0000] {
+        assert_eq!(AccountId::new(uid).map(AccountId::get), Some(uid));
+    }
+}
+
 /// `nopass` moved to 61000 and `guest` to 61001, past the range of people.
 /// The caller sees its own account and no other.
 #[test]
@@ -46,5 +56,5 @@ fn a_star_counts_as_locked() {
     let locks = ShadowLocks::from_shadow(SHADOW);
     let root = locks.locks.iter().find(|lock| lock.user.as_str() == "root");
 
-    assert_eq!(root.map(|lock| lock.locked), Some(true));
+    assert_eq!(root.map(|lock| lock.locked), Some(crate::Toggle::On));
 }

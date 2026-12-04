@@ -6,13 +6,14 @@ use toolbox_plan::{
 };
 use toolbox_state::aur::order::parse_order;
 use toolbox_state::aur::{AurRoute, RouteKind};
+use toolbox_state::parts::InstalledPackages;
 use toolbox_state::testing::aur::order::{
     CBONSAI_OUTDATED_MAKE_STDOUT, CBONSAI_OUTDATED_STDOUT, PIPES_SH_CURRENT_STDOUT,
 };
 
 use super::{Start, UpgradePath, plan_upgrade, start, upgrade_path};
 use crate::Snapshot;
-use crate::domains::{BuildOrder, InstalledPackages};
+use crate::domains::BuildOrder;
 use crate::test_support::{package, packages};
 
 fn run() -> BuildRun {

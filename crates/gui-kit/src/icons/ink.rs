@@ -2,9 +2,7 @@
 //! `currentColor` parts take the colour of the place the icon is drawn in,
 //! as KDE recolours them.
 
-use std::borrow::Cow;
-
-use egui::load::{Bytes, BytesPoll};
+use egui::load::BytesPoll;
 use egui::{Color32, Context, Image};
 
 use crate::palette::rgb_hex as hex;
@@ -12,21 +10,18 @@ use crate::palette::rgb_hex as hex;
 /// The class whose colour is the text ink.
 const TEXT_CLASS: &str = "ColorScheme-Text";
 
-/// A colour icon drawn with `ink` in its text parts. The URI carries the
-/// ink, so each colour gets its own texture. The file is rewritten only
+pub(super) fn has_text_parts(text: &str) -> bool {
+    text.contains("currentColor") || text.contains(TEXT_CLASS)
+}
+
+/// A colour icon with text parts drawn with `ink` in them. The URI carries
+/// the ink, so each colour gets its own texture. The file is rewritten only
 /// until egui holds the inked bytes, not in every frame.
-pub(super) fn inked_image(
-    ctx: &Context,
-    uri: impl Into<Cow<'static, str>>,
-    svg: impl Into<Bytes>,
-    ink: Color32,
-) -> Image<'static> {
-    let uri = uri.into();
-    let stem = uri.strip_suffix(".svg").unwrap_or(&uri);
+pub(super) fn inked_image(ctx: &Context, uri: &str, svg: &[u8], ink: Color32) -> Image<'static> {
+    let stem = uri.strip_suffix(".svg").unwrap_or(uri);
     let inked_uri = format!("{stem}-{}.svg", hex(ink).trim_start_matches('#'));
-    let held = ctx.try_load_bytes(&inked_uri);
     if matches!(
-        held,
+        ctx.try_load_bytes(&inked_uri),
         Ok(BytesPoll::Ready {
             size: _,
             bytes: _,
@@ -36,23 +31,15 @@ pub(super) fn inked_image(
         return Image::new(inked_uri);
     }
 
-    let svg = svg.into();
-    let rewritten = inked(&String::from_utf8_lossy(&svg), ink);
-    rewritten.map_or_else(
-        || Image::from_bytes(uri, svg),
-        |text| Image::from_bytes(inked_uri, text.into_bytes()),
-    )
+    let text = inked(&String::from_utf8_lossy(svg), ink);
+    Image::from_bytes(inked_uri, text.into_bytes())
 }
 
 /// The file's SVG with its text parts set to `ink`: the `ColorScheme-Text`
 /// rule's colour and each `currentColor` part without another class. A part
 /// of another class (a status icon's coloured body) keeps the colour that
-/// class sets. `None` when the file has no text part.
-pub(super) fn inked(text: &str, ink: Color32) -> Option<String> {
-    if !text.contains("currentColor") && !text.contains(TEXT_CLASS) {
-        return None;
-    }
-
+/// class sets.
+pub(super) fn inked(text: &str, ink: Color32) -> String {
     let ink_hex = hex(ink);
     let mut out = String::with_capacity(text.len());
     let mut last = 0;
@@ -82,7 +69,7 @@ pub(super) fn inked(text: &str, ink: Color32) -> Option<String> {
     }
 
     out.push_str(text.get(last..).unwrap_or_default());
-    Some(set_text_rule(out, &ink_hex))
+    set_text_rule(out, &ink_hex)
 }
 
 /// The first class the element names.

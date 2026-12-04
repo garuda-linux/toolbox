@@ -14,7 +14,6 @@ mod tests;
 use std::borrow::Cow;
 
 use egui::{Label, Ui};
-use toolbox_core::features::diagnostics::{Collector, Refusal, Selection};
 use toolbox_gui_kit::UiExt as _;
 use toolbox_gui_kit::fonts::{BODY, Weight};
 use toolbox_gui_kit::widgets::{
@@ -22,6 +21,7 @@ use toolbox_gui_kit::widgets::{
 };
 use toolbox_plan::VariantArray as _;
 use toolbox_services::diagnostics::page::{State, step_of};
+use toolbox_state::diagnostics::{Collector, Refusal, Selection};
 
 use super::header::title_header;
 use super::{PageContext, PageView};

@@ -10,11 +10,11 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 use tokio::runtime::Handle;
 use toolbox_cli::Exit;
 use toolbox_cli::confirm::{Asking, Prompt};
-use toolbox_core::features::diagnostics::{Outcome, Selection};
 use toolbox_privatebin::Transport;
 use toolbox_services::diagnostics::page::{Page, State};
 use toolbox_services::diagnostics::service::{self, DiagnosticsNote, DiagnosticsSink, Request};
 use toolbox_services::share::{Upload, UploadProblem};
+use toolbox_state::diagnostics::{Outcome, Selection};
 use toolbox_system::DiagnosticSource;
 
 use crate::out::Out;
@@ -138,7 +138,7 @@ fn uploaded(page: &mut Page, notes: &Receiver<DiagnosticsNote>, out: &mut Out<'_
         }
     }
 
-    let stopped = UploadProblem::stopped();
+    let stopped = UploadProblem::Stopped;
     let problem = match &page.share {
         Upload::Done(paste) => {
             let facts = [
@@ -154,7 +154,7 @@ fn uploaded(page: &mut Page, notes: &Receiver<DiagnosticsNote>, out: &mut Out<'_
         Upload::Idle | Upload::Running => &stopped,
     };
 
-    let what = format!("the upload failed ({})", problem.kind.as_str());
-    crate::out::failure(out, &what, problem.detail.as_deref().unwrap_or(""));
+    let what = format!("the upload failed ({})", problem.kind().as_str());
+    crate::out::failure(out, &what, problem.detail().unwrap_or(""));
     Exit::Failure
 }

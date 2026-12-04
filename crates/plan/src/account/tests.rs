@@ -20,7 +20,7 @@ fn edited() -> String {
 fn lock(user: &str, locked: bool) -> AccountLock {
     AccountLock {
         user: UserName::new(user).unwrap(),
-        locked,
+        locked: crate::Toggle::from_on(locked),
     }
 }
 
@@ -141,7 +141,7 @@ fn shadow_locks_follow_the_exclamation_mark_and_the_star() {
     let locks = ShadowLocks::from_shadow(SHADOW).locks;
     let unlocked: Vec<&str> = locks
         .iter()
-        .filter(|lock| !lock.locked)
+        .filter(|lock| !lock.locked.is_on())
         .map(|lock| lock.user.as_str())
         .collect();
 
@@ -190,4 +190,15 @@ fn a_full_name_parses_from_str_and_borrows_as_str() {
     assert_eq!(parsed.as_ref(), "Ada Lovelace");
     assert_eq!(parsed.to_string(), "Ada Lovelace");
     "a:b".parse::<FullName>().unwrap_err();
+}
+
+#[test]
+fn a_lock_keeps_its_boolean_bytes() {
+    let bytes = r#"{"locks":[{"user":"ada","locked":true},{"user":"bob","locked":false}]}"#;
+    let locks = ShadowLocks {
+        locks: vec![lock("ada", true), lock("bob", false)],
+    };
+
+    assert_eq!(serde_json::to_string(&locks).unwrap(), bytes);
+    assert_eq!(serde_json::from_str::<ShadowLocks>(bytes).unwrap(), locks);
 }

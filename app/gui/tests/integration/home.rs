@@ -7,7 +7,7 @@ use egui::accesskit::Role;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable as _;
 use tokio::runtime::Runtime;
-use toolbox_core::{ChangeSet, Snapshot};
+use toolbox_core::ChangeSet;
 use toolbox_gui::launch::ProgramStarter;
 use toolbox_gui::news::SampleNews;
 use toolbox_gui::power::Power;
@@ -16,8 +16,9 @@ use toolbox_gui::waking::Waking;
 use toolbox_gui::{App, Setup, reader, snapshot};
 use toolbox_news::{News, NewsError, NewsSource as _};
 use toolbox_plan::{PackageName, UserName};
-use toolbox_services::programs::Programs;
+use toolbox_services::programs::{Installed, Programs};
 use toolbox_services::queue::Queue;
+use toolbox_state::Snapshot;
 use toolbox_system::{
     CallError, DiskSpace, Facts, Host, PackageCount, PendingUpdate, ProbeError, Status,
 };
@@ -132,8 +133,8 @@ pub fn home_with_on(
         let read = move || Status::clone(&status);
         let read_facts = move || Facts::clone(&facts);
         let programs = || Programs {
-            installer: true,
-            chroot: true,
+            installer: Installed::Found,
+            chroot: Installed::Found,
             ..Programs::default()
         };
 

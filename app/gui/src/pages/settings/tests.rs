@@ -5,8 +5,9 @@ use egui::Key;
 use egui::accesskit::Role;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable as _;
-use toolbox_config::{LogLevel, RefreshInterval, Settings};
+use toolbox_config::{LogLevel, Minutes, RefreshInterval, Settings};
 use toolbox_gui_kit::fonts::{BODY, Weight};
+use toolbox_plan::Toggle;
 
 use super::SettingsPage;
 use crate::command::Command;
@@ -90,7 +91,7 @@ fn minutes_outside_the_limits_are_held_to_them_with_a_note() {
     assert_eq!(
         sent(&harness),
         [Command::from(SettingsCommand::Refresh(
-            RefreshInterval::Minutes(5)
+            RefreshInterval::Every(Minutes::new(5).unwrap())
         ))]
     );
     assert!(
@@ -153,7 +154,7 @@ fn start_at_login_switches_the_autostart() {
 
     assert_eq!(
         sent(&harness),
-        [Command::from(SettingsCommand::StartAtLogin(true))]
+        [Command::from(SettingsCommand::StartAtLogin(Toggle::On))]
     );
 }
 
@@ -293,14 +294,16 @@ fn a_click_on_a_switch_rows_words_flips_it() {
 
     assert_eq!(
         sent(&harness),
-        [Command::from(SettingsCommand::StartAtLogin(true))]
+        [Command::from(SettingsCommand::StartAtLogin(Toggle::On))]
     );
 }
 
 #[test]
 fn turned_on_again_the_checks_keep_their_last_minutes() {
     let mut settings = Settings::default();
-    settings.status.set(RefreshInterval::Minutes(30));
+    settings
+        .status
+        .set(RefreshInterval::Every(Minutes::new(30).unwrap()));
     settings.status.set(RefreshInterval::Off);
     let mut harness = page(settings);
 
@@ -319,7 +322,7 @@ fn turned_on_again_the_checks_keep_their_last_minutes() {
     assert_eq!(
         sent(&harness),
         [Command::from(SettingsCommand::Refresh(
-            RefreshInterval::Minutes(30)
+            RefreshInterval::Every(Minutes::new(30).unwrap())
         ))]
     );
 }
@@ -337,7 +340,10 @@ fn the_aur_switch_turns_the_aur_list_on() {
         .click();
     harness.run();
 
-    assert_eq!(sent(&harness), [Command::from(SettingsCommand::Aur(true))]);
+    assert_eq!(
+        sent(&harness),
+        [Command::from(SettingsCommand::Aur(Toggle::On))]
+    );
 }
 
 #[test]
@@ -347,7 +353,9 @@ fn the_longest_minutes_fit_their_field_in_english_and_german() {
         ("de-DE", "Prüfintervall in Minuten", "Min."),
     ] {
         let mut settings = Settings::default();
-        settings.status.refresh = RefreshInterval::Minutes(toolbox_config::MAX_MINUTES);
+        settings
+            .status
+            .set(RefreshInterval::Every(Minutes::nearest(i64::MAX)));
 
         let mut harness = page(settings);
         let language = language.parse().expect("a language tag");

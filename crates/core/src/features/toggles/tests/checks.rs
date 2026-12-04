@@ -1,11 +1,13 @@
 use std::collections::BTreeSet;
 
 use toolbox_catalog::ToggleCatalog;
-use toolbox_plan::{Toggle, UnitName};
+use toolbox_plan::{EntryId, Toggle, UnitName};
+use toolbox_state::accounts::{Accounts, CurrentUser};
+use toolbox_state::parts::EnabledUserUnits;
 
 use super::super::state;
 use super::toggle;
-use crate::domains::{Accounts, CurrentUser, EnabledUserUnits, Groups, Packages, UserUnits};
+use crate::domains::{Groups, Packages, UserUnits};
 use crate::test_support::{group, membership, package, unit, user, user_name};
 use crate::{ChangeSet, Snapshot};
 
@@ -67,7 +69,7 @@ fn a_user_service_queues_in_the_user_units() {
     assert_eq!(
         state(
             &catalog,
-            catalog.entry("timer-user").unwrap(),
+            catalog.entry(&EntryId::new("timer-user").unwrap()).unwrap(),
             &system,
             &changes
         )
@@ -89,7 +91,7 @@ fn an_enabled_user_service_shows_on() {
     assert_eq!(
         state(
             &catalog,
-            catalog.entry("timer-user").unwrap(),
+            catalog.entry(&EntryId::new("timer-user").unwrap()).unwrap(),
             &system,
             &ChangeSet::default()
         )
@@ -103,7 +105,9 @@ fn a_group_shows_its_membership() {
     let catalog = checks();
     let member = state(
         &catalog,
-        catalog.entry("primary-group").unwrap(),
+        catalog
+            .entry(&EntryId::new("primary-group").unwrap())
+            .unwrap(),
         &nina_primary(),
         &ChangeSet::default(),
     );
@@ -112,7 +116,9 @@ fn a_group_shows_its_membership() {
 
     let unknown = state(
         &catalog,
-        catalog.entry("primary-group").unwrap(),
+        catalog
+            .entry(&EntryId::new("primary-group").unwrap())
+            .unwrap(),
         &Snapshot::default(),
         &ChangeSet::default(),
     );

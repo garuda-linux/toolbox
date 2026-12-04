@@ -51,8 +51,8 @@ fn want(changes: &mut ChangeSet, edit: UserConfigEdit, toggle: Toggle, snapshot:
 fn snapshot() -> Snapshot {
     let mut snapshot = Snapshot::default();
     snapshot.insert(UserConfigStates(BTreeMap::from([
-        (audio(), false),
-        (discord(), true),
+        (audio(), Toggle::Off),
+        (discord(), Toggle::On),
     ])));
     snapshot
 }
@@ -208,8 +208,8 @@ fn a_failed_restart_keeps_the_edit_queued() {
     stopped_at(&mut changes, 2);
     let mut written = Snapshot::default();
     written.insert(UserConfigStates(BTreeMap::from([
-        (audio(), true),
-        (discord(), true),
+        (audio(), Toggle::On),
+        (discord(), Toggle::On),
     ])));
     changes.reconcile(&written);
 

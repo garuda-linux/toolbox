@@ -7,18 +7,21 @@ use egui::accesskit::Role;
 use egui_kittest::kittest::Queryable as _;
 use futures_lite::future::Boxed;
 use tokio::runtime::Runtime;
-use toolbox_core::domains::{CurrentWifiBackend, InstalledPackages};
-use toolbox_core::features::network::{
-    BlacklistEntry, Category, Connectivity, DefaultRoute, Device, ModuleFacts, NetworkModule,
-    Radio, RadioAccess, RadioKind, RadioSwitch, RadioTarget, pci_devices,
-};
-use toolbox_core::features::services::{ActiveState, FileState, UnitInfo};
-use toolbox_core::{ChangeSet, Snapshot};
+use toolbox_core::ChangeSet;
 use toolbox_gui::network::{DryRunAddress, NetworkSetup};
 use toolbox_gui::units::{self, UnitList, UnitLister};
 use toolbox_gui::{App, Setup, snapshot};
 use toolbox_plan::{KernelModule, UnitName, UnitScope};
 use toolbox_services::queue::Queue;
+use toolbox_state::Snapshot;
+use toolbox_state::network::drivers::{BlacklistEntry, Category, ModuleFacts, NetworkModule};
+use toolbox_state::network::hardware::{Device, pci_devices};
+use toolbox_state::network::{
+    Connectivity, DefaultRoute, Radio, RadioAccess, RadioKind, RadioSwitch, RadioTarget,
+};
+use toolbox_state::parts::InstalledPackages;
+use toolbox_state::services::{ActiveState, FileState, UnitInfo};
+use toolbox_state::settings::CurrentWifiBackend;
 use toolbox_system::{
     Cards, Checked, ConnectivityCheck, NetworkActions, NetworkSource, Probe, ProbeError, ProbeIssue,
 };

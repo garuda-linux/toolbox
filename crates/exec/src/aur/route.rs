@@ -10,7 +10,7 @@ use rustix::fs::Mode;
 use rustix::io::Errno;
 use toolbox_plan::lines::lossy;
 use toolbox_plan::procedure::PASSWD;
-use toolbox_plan::{AUR_BUILT, UserId, passwd_entries};
+use toolbox_plan::{AUR_BUILT, AccountId, Caller, passwd_entries};
 
 use super::StageError;
 use crate::secure::{self, DIR_FLAGS};
@@ -31,6 +31,8 @@ pub struct Route {
 pub enum RouteProblemError {
     #[error("user id {0} has no account in /etc/passwd")]
     NoAccount(u32),
+    #[error("user id {0} is a system account, and the helper builds only for people")]
+    SystemAccount(u32),
     #[error("/{PASSWD}: {0}")]
     Passwd(io::Error),
     /// The home is missing, a link or no folder.
@@ -53,6 +55,7 @@ impl From<RouteProblemError> for StageError {
     fn from(problem: RouteProblemError) -> Self {
         match problem {
             RouteProblemError::NoAccount(uid) => Self::NoAccount(uid),
+            RouteProblemError::SystemAccount(_) => Self::NoCaller,
             RouteProblemError::Foreign(name) => Self::Foreign(name),
             RouteProblemError::Shared(name) => Self::Shared(name),
             RouteProblemError::Passwd(error) => Self::At {
@@ -75,20 +78,27 @@ impl From<RouteProblemError> for StageError {
 /// # Errors
 ///
 /// [`RouteProblemError`] for the first setup the helper refuses on the way.
-pub fn route(root: &Path, uid: UserId) -> Result<Route, RouteProblemError> {
-    let home = home_entry(root, uid.get())?;
+pub fn route(root: &Path, uid: AccountId) -> Result<Route, RouteProblemError> {
+    let home = home_entry(root, uid)?;
 
-    walk(root, &home, &home, uid.get())
+    walk(root, &home, &home, uid)
 }
 
 /// A raw `uid`, as from getuid, as the route takes it.
 ///
 /// # Errors
 ///
-/// [`RouteProblemError::NoAccount`] for an id [`UserId`] refuses, which
-/// is no account the helper builds for.
-pub fn route_user_id(uid: u32) -> Result<UserId, RouteProblemError> {
-    UserId::new(uid).map_err(|_refused| RouteProblemError::NoAccount(uid))
+/// [`RouteProblemError::NoAccount`] for root and `nobody`, which are no
+/// account the helper builds for. [`RouteProblemError::SystemAccount`] for
+/// what [`Caller::new`] refuses besides, as the helper takes no such caller.
+pub fn route_user_id(uid: u32) -> Result<AccountId, RouteProblemError> {
+    if AccountId::new(uid).is_none() {
+        return Err(RouteProblemError::NoAccount(uid));
+    }
+
+    Caller::new(uid)
+        .map(Caller::account)
+        .ok_or(RouteProblemError::SystemAccount(uid))
 }
 
 /// The route of the user-side build, from the home folder it builds in.
@@ -96,7 +106,7 @@ pub fn route_user_id(uid: u32) -> Result<UserId, RouteProblemError> {
 /// # Errors
 ///
 /// As [`route`].
-pub(super) fn route_from_home(home: &Path, uid: u32) -> Result<Route, RouteProblemError> {
+pub(super) fn route_from_home(home: &Path, uid: AccountId) -> Result<Route, RouteProblemError> {
     walk(home, Path::new(""), home, uid)
 }
 
@@ -106,8 +116,8 @@ pub(super) fn route_from_home(home: &Path, uid: u32) -> Result<Route, RouteProbl
 /// # Errors
 ///
 /// As [`home_entry`].
-pub fn home_below(root: &Path, uid: UserId) -> Result<PathBuf, RouteProblemError> {
-    home_entry(root, uid.get()).map(|home| root.join(home))
+pub fn home_below(root: &Path, uid: AccountId) -> Result<PathBuf, RouteProblemError> {
+    home_entry(root, uid).map(|home| root.join(home))
 }
 
 /// The home `/etc/passwd` below `root` gives `uid`, relative to `root`.
@@ -116,13 +126,13 @@ pub fn home_below(root: &Path, uid: UserId) -> Result<PathBuf, RouteProblemError
 ///
 /// [`RouteProblemError::NoAccount`] when no entry has `uid`, or
 /// [`RouteProblemError::Passwd`] when the file cannot be read.
-pub(super) fn home_entry(root: &Path, uid: u32) -> Result<PathBuf, RouteProblemError> {
+pub(super) fn home_entry(root: &Path, uid: AccountId) -> Result<PathBuf, RouteProblemError> {
     let passwd = lossy(fs::read(root.join(PASSWD)).map_err(RouteProblemError::Passwd)?);
 
     passwd_entries(&passwd)
-        .find(|entry| entry.uid == uid)
+        .find(|entry| entry.uid == uid.get())
         .map(|entry| PathBuf::from(entry.home.trim_start_matches('/')))
-        .ok_or(RouteProblemError::NoAccount(uid))
+        .ok_or_else(|| RouteProblemError::NoAccount(uid.get()))
 }
 
 /// Opens `rel` below `root` without following a link, then each folder of
@@ -133,7 +143,7 @@ pub(super) fn walk(
     root: &Path,
     rel: &Path,
     shown: &Path,
-    uid: u32,
+    uid: AccountId,
 ) -> Result<Route, RouteProblemError> {
     let home = shown.display().to_string();
     let mut folder = secure::open_dir(root, rel).map_err(|error| RouteProblemError::Home {
@@ -175,7 +185,7 @@ pub(super) fn walk(
 
 pub(super) fn owned_and_closed(
     fd: &OwnedFd,
-    uid: u32,
+    uid: AccountId,
     what: &str,
 ) -> Result<(), RouteProblemError> {
     let stat = rustix::fs::fstat(fd).map_err(|error| RouteProblemError::Folder {
@@ -183,7 +193,7 @@ pub(super) fn owned_and_closed(
         error: error.into(),
     })?;
 
-    if stat.st_uid != uid {
+    if stat.st_uid != uid.get() {
         return Err(RouteProblemError::Foreign(what.to_owned()));
     }
 

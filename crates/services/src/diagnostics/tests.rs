@@ -2,7 +2,7 @@ use core::sync::atomic::AtomicBool;
 use std::sync::Arc;
 
 use tokio::runtime::Runtime;
-use toolbox_core::features::diagnostics::{Collector, Outcome, Selection};
+use toolbox_state::diagnostics::{Collector, Outcome, Selection};
 use toolbox_system::DiagnosticSource;
 
 use super::page::State;

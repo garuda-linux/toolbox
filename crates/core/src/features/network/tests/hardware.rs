@@ -1,9 +1,10 @@
 use std::fs;
 use std::path::Path;
 
+use toolbox_state::network::hardware::{
+    DeviceKind, UsbInterface, copy_text, pci_devices, usb_devices,
+};
 use toolbox_system::testing::network::BARE_METAL_SYS_BUS_USB_DEVICES;
-
-use crate::features::network::{DeviceKind, UsbInterface, copy_text, pci_devices, usb_devices};
 
 /// A bare-metal laptop: a Realtek Ethernet port and a `MediaTek` MT7922 Wi-Fi
 /// card, the MT7922's Bluetooth on USB as a Foxconn device.

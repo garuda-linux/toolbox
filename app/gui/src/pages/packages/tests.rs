@@ -14,21 +14,23 @@ use egui::Key;
 use egui::accesskit::Role;
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
-use toolbox_core::Snapshot;
-use toolbox_core::domains::{InstalledPackages, Packages as PackagesDomain, SyncPackages};
+use toolbox_core::domains::Packages as PackagesDomain;
 use toolbox_core::features::packages::list::{Catalog, Filter};
-use toolbox_core::features::packages::{
-    IndexEntry, InstallReason, Installed, InstalledDetails, LocalNode, Origin, PackageDetails,
-    PackageIndex,
-};
 use toolbox_core::testing::Queue as _;
 use toolbox_gui_kit::testing::{press_until, tab_into};
 use toolbox_plan::{PackageName, Toggle};
+use toolbox_state::Snapshot;
+use toolbox_state::packages::{
+    IndexEntry, InstallReason, Installed, InstalledDetails, LocalNode, Origin, PackageDetails,
+    PackageIndex,
+};
+use toolbox_state::parts::{InstalledPackages, SyncPackages};
 
 use super::{PackagesPage, row};
 use crate::command::{Command, PackagesCommand};
-use crate::packages::{Details, Packages, Read};
+use crate::packages::{Details, Packages};
 use crate::page_service::Services;
+use crate::read::Read;
 use crate::testing::{
     PageFixture, assert_header, assert_rows_hold_their_content, assert_text_beside_picture,
     body_font, failure_read_again_sends, measured, picture_beside, rect_of,
@@ -112,7 +114,7 @@ pub(super) fn gimp_details() -> Details {
             installed: Some(InstalledDetails {
                 version: "1.0-1".to_owned(),
                 reason: InstallReason::Explicit,
-                date: Some(1_700_000_000),
+                date: Some(jiff::Timestamp::constant(1_700_000_000, 0)),
                 files: vec![toolbox_text::plain("/usr/bin/gimp")],
             }),
         })),

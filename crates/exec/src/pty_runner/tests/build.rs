@@ -164,6 +164,5 @@ fn a_cancel_stops_the_running_makepkg() {
     canceller.join().unwrap();
 
     assert!(started.elapsed() < Duration::from_secs(20));
-    assert_ne!(outcome, Outcome::Succeeded);
-    assert!(runner.cancelled);
+    assert_eq!(outcome, Outcome::Cancelled);
 }

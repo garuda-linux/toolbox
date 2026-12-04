@@ -39,18 +39,25 @@ struct Row<'a> {
 
 pub struct SectionHeading<'a> {
     title: &'a str,
-    detail: &'a str,
+    detail: Option<&'a str>,
     trailing: Option<Control<'a>>,
 }
 
 impl<'a> SectionHeading<'a> {
     #[must_use = "a heading does nothing until shown"]
-    pub fn new(title: &'a str, detail: &'a str) -> Self {
+    pub const fn new(title: &'a str) -> Self {
         Self {
             title,
-            detail,
+            detail: None,
             trailing: None,
         }
+    }
+
+    /// A short text after the title, such as a count.
+    #[must_use = "a heading does nothing until shown"]
+    pub const fn detail(mut self, detail: &'a str) -> Self {
+        self.detail = Some(detail);
+        self
     }
 
     /// Controls `width` wide at the heading's right, such as a Refresh.
@@ -66,14 +73,8 @@ impl<'a> SectionHeading<'a> {
             // `FormHeader` is DemiBold. Bold stands in, as SemiBold draws in the regular face.
             let title = ui.label(rich(ui, self.title, Weight::Bold, BODY, tokens.text));
             mark_heading(ui, &title, self.title, 2);
-            if !self.detail.is_empty() {
-                ui.label(rich(
-                    ui,
-                    self.detail,
-                    Weight::Regular,
-                    SMALL,
-                    tokens.secondary,
-                ));
+            if let Some(detail) = self.detail {
+                ui.label(rich(ui, detail, Weight::Regular, SMALL, tokens.secondary));
             }
 
             if let Some((width, actions)) = self.trailing {
@@ -327,12 +328,12 @@ fn one_line_width(ui: &Ui, title: &str) -> f32 {
 }
 
 pub fn section_heading(ui: &mut Ui, title: &str, detail: &str) {
-    SectionHeading::new(title, detail).show(ui);
+    SectionHeading::new(title).detail(detail).show(ui);
 }
 
 /// The heading of a part inside a section, such as a package's
 /// dependencies, with a short `detail` such as their count.
-pub fn minor_heading(ui: &mut Ui, title: &str, detail: &str) {
+pub fn minor_heading(ui: &mut Ui, title: &str, detail: Option<&str>) {
     let tokens = tokens::current(ui.ctx());
     ui.scope(|ui| {
         // As tall as its text, so it starts on one line with text beside
@@ -341,7 +342,9 @@ pub fn minor_heading(ui: &mut Ui, title: &str, detail: &str) {
         ui.horizontal(|ui| {
             let shown = ui.label(rich(ui, title, Weight::SemiBold, BODY, tokens.text));
             mark_heading(ui, &shown, title, 3);
-            ui.label(rich(ui, detail, Weight::Regular, SMALL, tokens.secondary));
+            if let Some(detail) = detail {
+                ui.label(rich(ui, detail, Weight::Regular, SMALL, tokens.secondary));
+            }
         });
     });
 }
@@ -349,7 +352,7 @@ pub fn minor_heading(ui: &mut Ui, title: &str, detail: &str) {
 /// A section's heading with a sentence on what it holds right under it,
 /// then the room before the section's card.
 pub fn section_intro(ui: &mut Ui, title: &str, intro: &str) {
-    SectionHeading::new(title, "").show(ui);
+    SectionHeading::new(title).show(ui);
     let tokens = tokens::current(ui.ctx());
     ui.add(Label::new(rich(ui, intro, Weight::Regular, BODY, tokens.secondary)).wrap());
     ui.add_space(tokens.sizes.heading_gap);

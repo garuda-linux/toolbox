@@ -8,14 +8,6 @@ use std::sync::Arc;
 use egui_kittest::{Harness, HarnessBuilder};
 use futures_lite::future::Boxed;
 use toolbox_catalog::Check;
-use toolbox_core::Snapshot;
-use toolbox_core::domains::{
-    AvailableShells, CurrentDns, CurrentGrub, CurrentShells, CurrentSystemLocale, CurrentUser,
-    CurrentWifiBackend, EnabledLocales, EnabledUnits, EnabledUserUnits, GarudaUpdateConfig,
-    HblockState, InstalledPackages, OwnBlacklist, SyncPackages, UserConfigStates,
-};
-use toolbox_core::features::kernels::parse_status;
-use toolbox_core::features::locales::{SupportedLocales, parse_supported};
 use toolbox_gui::boot::BootSetup;
 use toolbox_gui::news::SampleNews;
 use toolbox_gui::units::{self, UnitList, UnitLister};
@@ -28,7 +20,18 @@ use toolbox_plan::{
 };
 use toolbox_services::catalogs::Catalogs;
 use toolbox_services::dkms::{Dkms, DkmsError};
-use toolbox_state::parts::{MaskedUnits, MaskedUserUnits};
+use toolbox_state::Snapshot;
+use toolbox_state::accounts::CurrentUser;
+use toolbox_state::boot::CurrentGrub;
+use toolbox_state::kernels::parse_status;
+use toolbox_state::locales::{
+    CurrentSystemLocale, EnabledLocales, SupportedLocales, parse_supported,
+};
+use toolbox_state::parts::{
+    AvailableShells, CurrentShells, EnabledUnits, EnabledUserUnits, InstalledPackages, MaskedUnits,
+    MaskedUserUnits, OwnBlacklist, SyncPackages, UserConfigStates,
+};
+use toolbox_state::settings::{CurrentDns, CurrentWifiBackend, GarudaUpdateConfig, HblockState};
 use toolbox_system::{
     BootMenuSource, CallError, Chosen, FileChooser, Host, LockError, LockSource, MenuRead,
     parse_accounts, parse_available_shells, parse_login_shells,
@@ -218,7 +221,10 @@ fn sample_system(
     snapshot.insert(MaskedUserUnits(BTreeSet::new()));
     snapshot.insert(OwnBlacklist(BTreeSet::new()));
     snapshot.insert(UserConfigStates(
-        edits.iter().map(|edit| (edit.clone(), false)).collect(),
+        edits
+            .iter()
+            .map(|edit| (edit.clone(), Toggle::Off))
+            .collect(),
     ));
     snapshot.insert(Host {
         user: host_user,
@@ -234,7 +240,7 @@ fn sample_system(
     snapshot.insert(CurrentGrub(GrubState::read(LIMA_DEFAULT_GRUB)));
     snapshot.insert(CurrentDns(DnsProvider::Default));
     snapshot.insert(CurrentWifiBackend(WifiBackend::WpaSupplicant));
-    snapshot.insert(HblockState(false));
+    snapshot.insert(HblockState(Toggle::Off));
     snapshot.insert(GarudaUpdateConfig(BTreeSet::from([
         GarudaUpdateFlag::UpdateAur,
     ])));

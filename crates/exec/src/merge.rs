@@ -198,19 +198,21 @@ fn resolve_pair(
     };
 
     if copied.fingerprint() != merge.choice().copy
-        || current.as_ref().map(ConfigText::fingerprint) != merge.choice().current
+        || current.as_ref().map(ConfigText::fingerprint) != merge.choice().resolution.current()
     {
         return Err(WriteError::Changed.into());
     }
 
-    let (wanted, mark) = match (&merge.choice().resolution, merge.choice().current) {
-        (Resolution::KeepCurrent, _) => {
+    let (wanted, mark) = match &merge.choice().resolution {
+        Resolution::KeepCurrent { current: _ } => {
             secure::remove_file(&dir, copy_name)?;
             return Ok(Resolved::Removed);
         }
-        (Resolution::Merged { text: _ }, None) => return Err(WriteError::Changed.into()),
-        (Resolution::TakeCopy, mark) => (&copied, mark),
-        (Resolution::Merged { text }, Some(mark)) => (text, Some(mark)),
+        Resolution::TakeCopy { current: mark } => (&copied, *mark),
+        Resolution::Merged {
+            text,
+            current: mark,
+        } => (text, Some(*mark)),
     };
 
     if let Some(command) = merge.syntax_check() {

@@ -22,7 +22,7 @@ pub use ftl::{plain_message, unmarked_values};
 use incoming::translation;
 use model::{Choice, Message, Value, messages};
 use serde_json::{Map, Value as Json};
-pub use task::{i18n_export, i18n_import};
+pub use task::{folders, i18n_export, i18n_import};
 
 /// A locale's Fluent files by name without `.ftl`.
 type Files = BTreeMap<String, String>;
@@ -47,8 +47,8 @@ fn read_files(dir: &Path) -> anyhow::Result<Files> {
     let mut files = Files::new();
     let entries = fs::read_dir(dir).with_context(|| dir.display().to_string())?;
 
-    for entry in entries.flatten() {
-        let path = entry.path();
+    for entry in entries {
+        let path = entry.with_context(|| dir.display().to_string())?.path();
         if path.extension().is_some_and(|ext| ext == "ftl")
             && let Some(stem) = path.file_stem().and_then(|stem| stem.to_str())
         {

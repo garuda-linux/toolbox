@@ -3,8 +3,8 @@ use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use parking_lot::Mutex;
-use toolbox_core::Snapshot;
-use toolbox_core::domains::InstalledPackages;
+use toolbox_state::Snapshot;
+use toolbox_state::parts::InstalledPackages;
 use toolbox_system::{Probe, ProbeError, ProbeIssue};
 
 use super::{FailedRead, Probed, SnapshotHandle, spawn, warn_on_change};

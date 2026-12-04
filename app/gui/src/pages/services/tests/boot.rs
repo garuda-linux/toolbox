@@ -1,6 +1,7 @@
 use egui::accesskit::Role;
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
-use toolbox_core::features::services::{FileState, Shown};
+use toolbox_core::features::services::Shown;
+use toolbox_state::services::FileState;
 
 use super::{ServicesPage, loaded, sshd, sshd_listed, unit};
 

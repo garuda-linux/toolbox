@@ -27,17 +27,17 @@ use std::sync::Arc;
 
 use eframe::CreationContext;
 use tokio::sync::watch;
-use toolbox_core::{ChangeView, Snapshot};
-use toolbox_gui_kit::desktop::FontSpec;
+use toolbox_core::ChangeView;
 use toolbox_gui_kit::icons::ThemeIcons;
 use toolbox_gui_kit::row_cache::RowCache;
 use toolbox_gui_kit::toasts::Toasts;
 use toolbox_gui_kit::{fonts, icons};
 use toolbox_plan::protocol::Mode;
+use toolbox_state::Snapshot;
 use toolbox_system::Notifier;
 
-use self::preferences::Preferences;
 pub use self::preferences::PreferencesSetup;
+use self::preferences::{Desktop, Preferences};
 pub use self::setup::{FIXED_VERSION, Setup};
 use crate::apply::ApplyHandle;
 use crate::artwork::Artwork;
@@ -47,7 +47,7 @@ use crate::catalogs::Catalogs;
 use crate::command::{CommandBus, CommandReceiver, CommandSender};
 use crate::configs::Configs;
 use crate::console::Console;
-use crate::desktop::DesktopLook;
+use crate::desktop::{DesktopLook, Fonts};
 use crate::diagnostics::Diagnostics;
 use crate::home::{Home, HomeReaders, MergeReads};
 use crate::instance::Arrivals;
@@ -78,9 +78,7 @@ pub struct App {
     /// written again.
     kept: Option<WindowState>,
     look: Option<watch::Receiver<DesktopLook>>,
-    /// The fonts in use, so a look that names the same ones does not
-    /// rebuild egui's font atlas. The last says whether the emoji font is in.
-    fonts: (Option<FontSpec>, Option<FontSpec>, bool),
+    fonts: Fonts,
     /// The icon theme's glyphs in use. Rasterizing them takes a while, and
     /// most look changes keep the theme.
     glyphs: Option<Arc<ThemeIcons>>,
@@ -161,7 +159,7 @@ impl App {
             state: restored(cc, setup.state, setup.open),
             kept: None,
             look: setup.look,
-            fonts: (None, None, false),
+            fonts: Fonts::default(),
             glyphs: None,
             menu_bar: crate::appmenu::Shown::start(setup.menu_bar, cc, &sender),
             sender,
@@ -220,7 +218,7 @@ impl App {
 
     fn take_look(&mut self, ctx: &egui::Context, desktop: &DesktopLook) {
         let look = &desktop.look;
-        self.prefs.desktop = (look.theme, look.reduced_motion);
+        self.prefs.desktop = Desktop::of(look);
         self.prefs.palettes = (look.dark, look.light);
         self.apply_palettes(ctx);
         self.apply_choices(ctx);
@@ -244,14 +242,13 @@ impl App {
             .artwork
             .use_theme(desktop.app_icons.as_ref(), theme);
 
-        let emoji = desktop.emoji_font.is_some();
-        let fonts = (look.font.clone(), look.fixed_font.clone(), emoji);
+        let fonts = Fonts::of(desktop);
         if fonts != self.fonts {
             ctx.set_fonts(crate::desktop::font_definitions(desktop));
             fonts::apply_sizes(
                 ctx,
-                fonts.0.as_ref().map(|font| font.points),
-                fonts.1.as_ref().map(|font| font.points),
+                fonts.ui.as_ref().map(|font| font.points),
+                fonts.fixed.as_ref().map(|font| font.points),
             );
             self.fonts = fonts;
         }

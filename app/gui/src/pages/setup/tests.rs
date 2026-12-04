@@ -8,6 +8,7 @@ use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
 use toolbox_core::ChangeSet;
 use toolbox_core::domains::Packages;
+use toolbox_core::features::PlanEnd;
 use toolbox_core::features::console::ending::Ending;
 use toolbox_core::testing::Queue as _;
 use toolbox_gui_kit::widgets::ButtonKind;
@@ -16,7 +17,6 @@ use toolbox_plan::{PackageName, Toggle};
 use super::{SetupPage, Stage};
 use crate::catalogs::Catalogs;
 use crate::command::{Command, HomeCommand, UiCommand};
-use crate::page_service::PlanEnd;
 use crate::pages::{LastPlan, Plans};
 use crate::testing::{PageFixture, PageState, button_kind};
 
@@ -71,7 +71,7 @@ fn strawberry() -> ChangeSet {
     changes.want::<Packages>(
         PackageName::new("strawberry").unwrap(),
         Toggle::On,
-        &toolbox_core::Snapshot::default(),
+        &toolbox_state::Snapshot::default(),
     );
     changes
 }

@@ -12,8 +12,9 @@ use toolbox_system::{PendingUpdate, ProbeError, Status};
 use super::super::tests::{catalog, fixture, listed, name};
 use super::super::{PackagesPage, Side};
 use crate::command::{Command, PackagesCommand, UiCommand};
-use crate::packages::{Packages, Read, SampleAur};
+use crate::packages::{Packages, SampleAur};
 use crate::page::PageId;
+use crate::read::Read;
 use crate::testing::PageFixture;
 
 fn aur() -> Arc<AurCatalog> {

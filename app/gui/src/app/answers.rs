@@ -1,12 +1,13 @@
 //! What App does for the page services, which know nothing of it.
 
+use toolbox_core::features::PlanEnd;
 use toolbox_core::features::boot::edit::Edit;
 use toolbox_gui_kit::toasts;
 
 use super::App;
 use crate::apply::PlanId;
 use crate::command::AppCommand;
-use crate::page_service::{Answer, Handled, Owner, PageService, PlanEnd};
+use crate::page_service::{Answer, Handled, Owner, PageService};
 use crate::{i18n, page_ui};
 
 impl App {

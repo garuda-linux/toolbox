@@ -8,7 +8,7 @@ use std::borrow::Cow;
 use std::sync::LazyLock;
 
 use toolbox_plan::{KnownPackage, PackageName, PlannedAction, RootAction, Toggle};
-pub use toolbox_state::settings::HblockState;
+use toolbox_state::settings::HblockState;
 
 use super::install;
 use crate::SummaryCode;
@@ -37,7 +37,7 @@ impl Domain for Hblock {
     const CODES: &'static [SummaryCode] = &[SummaryCode::HblockOff, SummaryCode::HblockOn];
 
     fn is_satisfied(_item: &Single, wish: &Toggle, state: &HblockState) -> bool {
-        state.0 == wish.is_on()
+        state.0 == *wish
     }
 
     /// `plan` cannot see the snapshot, so hblock is always installed before

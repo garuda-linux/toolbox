@@ -79,19 +79,20 @@ pub(crate) trait Transport: Send + Sync {
 pub enum NewsError {
     /// The download failed now. Returned only without a copy, with one the
     /// cache logs it as a warning and answers with the copy.
-    #[error("the forum's news could not be downloaded: {0}")]
-    Request(RequestError),
+    #[error("the news of {} could not be downloaded: {error}", feed.name())]
+    Request { feed: Source, error: RequestError },
     /// The download worked, but the feed that came is no valid feed. Like
     /// [`NewsError::Request`], returned only without a copy.
-    #[error("the forum's news is no valid feed: {0}")]
-    Feed(FeedError),
+    #[error("the news of {} is no valid feed: {error}", feed.name())]
+    Feed { feed: Source, error: FeedError },
     /// No feed is configured at all. With at least one feed, its own
     /// error is returned instead.
-    #[error("the forum's news could not be downloaded: no feed")]
+    #[error("the news could not be downloaded: no feed")]
     NoFeed,
     /// No copy yet, and the last attempt was too recent to try again.
-    #[error("the forum's news is not downloaded again before {}", toolbox_cache::moment(*next))]
+    #[error("the news of {} is not downloaded again before {}", feed.name(), toolbox_cache::moment(*next))]
     Waiting {
+        feed: Source,
         /// When the next attempt is allowed.
         next: Timestamp,
     },

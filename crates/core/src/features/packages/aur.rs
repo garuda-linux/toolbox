@@ -12,16 +12,14 @@ pub mod upgrade;
 use std::collections::{BTreeMap, BTreeSet};
 
 use toolbox_plan::{PackageName, Toggle};
-pub use toolbox_state::aur::{AurIndex, AurPackage};
-use toolbox_state::aur::{AurRoute, RouteKind};
+use toolbox_state::aur::{AurIndex, AurPackage, AurRoute, RouteKind};
+use toolbox_state::parts::InstalledPackages;
 use toolbox_text::OutsideText;
 
 use super::graph::dependency_name;
 use super::list::RowState;
 use super::queue::{Refusal, part_for};
-use crate::domains::{
-    AurPackages, AurWish, BuildOrder, InstalledPackages, Packages, queued_builds,
-};
+use crate::domains::{AurPackages, AurWish, BuildOrder, Packages, queued_builds};
 use crate::features::search::ranked::Rank as SearchRank;
 use crate::features::search::{Needle, folded};
 use crate::features::{Refused, drop_refused};
@@ -147,8 +145,7 @@ impl AurCatalog {
         }
     }
 
-    /// Seconds since the epoch when the copy was downloaded.
-    pub const fn downloaded(&self) -> i64 {
+    pub const fn downloaded(&self) -> jiff::Timestamp {
         self.index.downloaded
     }
 

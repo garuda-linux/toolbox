@@ -40,8 +40,8 @@ mod toggle;
 mod user_config;
 
 pub use account::{
-    AccountKind, AccountLock, Caller, FullName, GroupEntry, HomeChange, HomeDirectory, HomeFiles,
-    HomeFolder, InvalidFullNameError, InvalidHomeDirectoryError, InvalidNewUserError,
+    AccountId, AccountKind, AccountLock, Caller, FullName, GroupEntry, HomeChange, HomeDirectory,
+    HomeFiles, HomeFolder, InvalidFullNameError, InvalidHomeDirectoryError, InvalidNewUserError,
     InvalidUserIdError, LAST_USER_ID, NewHome, NewUser, NewUserParts, PEOPLE, PasswdEntry, SHADOW,
     ShadowLocks, UserId, group_entries, passwd_entries,
 };
@@ -90,7 +90,7 @@ pub use network::{
     InvalidMacAddressError, MODPROBE_BLACKLIST, MacAddress, PingCount, PingTimeout,
     blacklist_entry, blacklisted_modules, set_blacklisted,
 };
-pub use page_name::{InvalidPageNameError, MAX_PAGE_NAME_BYTES, PageName};
+pub use page_name::{ActionName, InvalidPageNameError, MAX_PAGE_NAME_BYTES, PageName};
 pub use plan::{Plan, PlannedAction, Segment, Step, StepId};
 pub use protected::{PROTECTED, Protection, protection};
 pub use repair::{

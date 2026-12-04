@@ -4,10 +4,10 @@ use std::sync::Arc;
 
 use toolbox_cli::Exit;
 use toolbox_cli::confirm::Prompt;
-use toolbox_core::features::diagnostics::{Collector, Outcome, Selection};
 use toolbox_services::diagnostics::DryRunTransport;
 use toolbox_services::diagnostics::page::Page;
 use toolbox_services::diagnostics::service::DiagnosticsNote;
+use toolbox_state::diagnostics::{Collector, Outcome, Selection};
 use toolbox_system::DiagnosticSource;
 
 use super::{Share, collect};

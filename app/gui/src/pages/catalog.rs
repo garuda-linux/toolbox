@@ -4,8 +4,8 @@
 use core::marker::PhantomData;
 
 use egui::Ui;
-use toolbox_core::Snapshot;
 use toolbox_gui_kit::row_cache::{RowCache, Same};
+use toolbox_state::Snapshot;
 
 use super::toggles::{LeadSections, TogglePage};
 use super::{PageContext, PageView};

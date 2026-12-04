@@ -7,15 +7,16 @@ mod tests;
 
 use toolbox_aur::AurSource;
 use toolbox_cli::args::{DkmsBuild, KernelArgs, ParamArgs};
-use toolbox_core::domains::BootLoader;
+use toolbox_core::ChangeSet;
 use toolbox_core::features::boot::edit::Edit;
 use toolbox_core::features::kernels::kernels_of;
 use toolbox_core::features::maintenance;
 use toolbox_core::features::maintenance::page::{task, upgrader};
-use toolbox_core::{ChangeSet, Snapshot};
 use toolbox_plan::{Toggle, UnitScope};
 use toolbox_services::catalogs::Catalogs;
 use toolbox_services::dkms::dkms_answer;
+use toolbox_state::Snapshot;
+use toolbox_state::boot::BootLoader;
 
 pub use self::reads::{LiveReads, SystemReads};
 use super::add::Queueable;

@@ -3,16 +3,19 @@ use core::time::Duration;
 use std::sync::Arc;
 
 use tokio::runtime::Runtime;
+use toolbox_core::ChangeSet;
+use toolbox_core::features::PlanEnd;
+use toolbox_core::features::bootrepair::Refusal;
 use toolbox_core::features::bootrepair::page::{Booted, Facts, Offer, Progress};
-use toolbox_core::features::bootrepair::{Refusal, RepairFacts};
-use toolbox_core::{ChangeSet, Snapshot};
 use toolbox_plan::Toggle;
+use toolbox_state::Snapshot;
+use toolbox_state::bootrepair::RepairFacts;
 use toolbox_system::{DryRunRepair, ProbeError, RepairSource};
 
 use super::{BootRepair, BootRepairSetup};
 use crate::command::{AppCommand, BootRepairCommand};
 use crate::page::PageId;
-use crate::page_service::{Answer, PageService as _, PlanEnd};
+use crate::page_service::{Answer, PageService as _};
 use crate::testing::until;
 
 #[derive(Default)]

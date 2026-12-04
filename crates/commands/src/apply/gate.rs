@@ -25,10 +25,18 @@ pub(super) struct Gate {
 
 #[derive(Debug, Default)]
 struct State {
-    running: bool,
-    done: bool,
+    phase: Phase,
     /// The output since the last line break.
     tail: String,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+enum Phase {
+    /// Between steps, or before the first.
+    #[default]
+    Waiting,
+    Running,
+    Done,
 }
 
 impl Gate {
@@ -37,21 +45,22 @@ impl Gate {
 
         match report {
             Report::Step(Event::Started { step: _ }) => {
-                state.running = true;
+                state.phase = Phase::Running;
                 state.tail.clear();
             }
             Report::Step(Event::Finished {
                 step: _,
                 outcome: _,
-            }) => state.running = false,
+            }) => {
+                if state.phase == Phase::Running {
+                    state.phase = Phase::Waiting;
+                }
+            }
             Report::Step(Event::Output { step: _, data }) => state.follow(data),
             Report::PlanFinished {
                 plan: _,
                 succeeded: _,
-            } => {
-                state.running = false;
-                state.done = true;
-            }
+            } => state.phase = Phase::Done,
             Report::PlanStarted { plan: _, steps: _ }
             | Report::Step(_)
             | Report::Problem(_)
@@ -65,7 +74,7 @@ impl Gate {
 
     /// A step runs, so a typed line is meant for it.
     pub fn open(&self) -> bool {
-        self.state.lock().running
+        self.state.lock().phase == Phase::Running
     }
 
     /// Waits until a step runs or the plan is done, `at_most` long.
@@ -73,18 +82,18 @@ impl Gate {
     pub fn wait_open(&self, at_most: Duration) -> bool {
         let mut state = self.state.lock();
         self.changed
-            .wait_while_for(&mut state, |state| !state.running && !state.done, at_most);
-        state.running
+            .wait_while_for(&mut state, |state| state.phase == Phase::Waiting, at_most);
+        state.phase == Phase::Running
     }
 
     /// The running step asks for a password, so the line goes without echo.
     pub fn secret(&self) -> bool {
         let state = self.state.lock();
-        state.running && asks_secret(&state.tail)
+        state.phase == Phase::Running && asks_secret(&state.tail)
     }
 
     pub fn done(&self) -> bool {
-        self.state.lock().done
+        self.state.lock().phase == Phase::Done
     }
 }
 

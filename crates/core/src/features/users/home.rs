@@ -4,10 +4,11 @@
 use toolbox_plan::{
     AccountKind, HomeChange, HomeDirectory, NewHome, NewUser, NewUserParts, UserId, UserName,
 };
+use toolbox_state::accounts::Accounts;
 
 use super::guards::{in_user_range, is_current};
 use super::{Refusal, accounts, editable};
-use crate::domains::{Accounts, HomeFolders};
+use crate::domains::HomeFolders;
 use crate::{ChangeSet, Snapshot};
 
 /// What the add-user dialog collected beside name, shell and groups.

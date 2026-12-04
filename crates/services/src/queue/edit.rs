@@ -12,9 +12,8 @@ use std::collections::{BTreeSet, HashSet};
 use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
-use toolbox_core::{
-    ChangeSet, Domains, RestoreError, SAVED_VERSION, SavedChange, SavedChanges, Snapshot,
-};
+use toolbox_core::{ChangeSet, Domains, RestoreError, SAVED_VERSION, SavedChange, SavedChanges};
+use toolbox_state::Snapshot;
 
 /// More than any page queues at once.
 pub const MAX_EDITS: usize = 512;

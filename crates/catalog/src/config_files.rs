@@ -162,8 +162,8 @@ impl ConfigFileCatalog {
             .collect()
     }
 
-    pub fn entry(&self, id: &str) -> Option<&ConfigEntry> {
-        self.entries().find(|entry| entry.id.as_str() == id)
+    pub fn entry(&self, id: &EntryId) -> Option<&ConfigEntry> {
+        self.entries().find(|entry| &entry.id == id)
     }
 
     fn entries(&self) -> impl Iterator<Item = &ConfigEntry> {
@@ -201,6 +201,11 @@ impl ConfigEntry {
         if raw.description.as_deref().is_some_and(source::is_blank) {
             return Err(RuleError::EmptyDescription);
         }
+
+        source::hides_nothing(&raw.name)?;
+        raw.description
+            .as_deref()
+            .map_or(Ok(()), source::hides_nothing)?;
 
         if let Some(url) = raw.url.as_ref().filter(|url| !is_web_url(url)) {
             return Err(RuleError::BadUrl(url.clone()));

@@ -22,10 +22,7 @@ impl App {
             MaintenanceCommand::Queue { operation, on } => self.queue_operation(operation, on),
             MaintenanceCommand::OpenTool(tool) => {
                 let tools = self.services.home.tools();
-                let plan =
-                    self.services
-                        .maintenance
-                        .open_tool(tool, tools, self.launcher.as_deref());
+                let plan = self.services.maintenance.open_tool(tool, tools);
 
                 if let Some(plan) = plan {
                     self.run_for_maintenance(plan);

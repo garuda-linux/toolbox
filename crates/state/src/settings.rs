@@ -1,6 +1,6 @@
 use std::collections::BTreeSet;
 
-use toolbox_plan::{DnsProvider, GarudaUpdateFlag, WifiBackend};
+use toolbox_plan::{DnsProvider, GarudaUpdateFlag, Toggle, WifiBackend};
 
 /// The provider the toolbox's NetworkManager drop-in names, the default
 /// without one.
@@ -11,8 +11,8 @@ pub struct CurrentDns(pub DnsProvider);
 pub struct CurrentWifiBackend(pub WifiBackend);
 
 /// Whether `/etc/hosts` blocks any domain, as hblock's header counts them.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct HblockState(pub bool);
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct HblockState(pub Toggle);
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct GarudaUpdateConfig(pub BTreeSet<GarudaUpdateFlag>);

@@ -4,12 +4,11 @@ use std::borrow::Cow;
 use std::collections::BTreeSet;
 
 use toolbox_plan::Toggle;
+use toolbox_state::parts::{EnabledUnits, EnabledUserUnits, InstalledPackages};
 
 use super::ChangeSet;
 use crate::domain::{Domain, Stage, Staged, Summary};
-use crate::domains::{
-    EnabledUnits, EnabledUserUnits, Groups, InstalledPackages, Packages, SystemUnits, UserUnits,
-};
+use crate::domains::{Groups, Packages, SystemUnits, UserUnits};
 use crate::test_support::{membership, nina_in, package, unit, views};
 use crate::{Snapshot, SummaryCode};
 

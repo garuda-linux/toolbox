@@ -71,7 +71,7 @@ pub use kernels::{Dkms, KernelSource, SystemKernels};
 pub use launch::{ProgramRunner, RunError, SystemRunner};
 pub use locales::{EtcLocales, LocaleSource};
 pub use locks::{HelperLocks, LockError, LockSource};
-pub use look_portal::{LookPortal, PortalSettings, SystemLookPortal};
+pub use look_portal::{LookPortal, PortalSettings, Scheme, SystemLookPortal};
 pub use merges::{MergePair, read_pair};
 pub use network::{
     Cards, Checked, ConnectivityCheck, ModuleSource, NetworkActions, NetworkSource, SystemActions,

@@ -108,7 +108,7 @@ fn the_helper_accepts_the_run_folder_it_gets() {
     reviewed_clone(&home, OCTOPI);
     prepare_now(&home).unwrap();
 
-    let uid = rustix::process::geteuid().as_raw();
+    let uid = toolbox_plan::AccountId::new(rustix::process::geteuid().as_raw()).unwrap();
     built_folder(root.path(), uid, Path::new("home/ada"), &run()).unwrap();
 }
 

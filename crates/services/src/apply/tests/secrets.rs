@@ -1,9 +1,8 @@
-use toolbox_core::features::console::HelperFailure;
 use toolbox_plan::protocol::Mode;
-use toolbox_plan::{Password, Plan, PlannedAction, RootAction, UserName};
+use toolbox_plan::{Password, Plan, PlannedAction, RootAction, StepId, UserName};
 
 use super::{FakeLauncher, recording_script, run};
-use crate::apply::{Problem, Report};
+use crate::apply::{HelperFault, Problem, Report};
 
 const SECRET: &str = "correct horse battery staple";
 
@@ -70,7 +69,7 @@ async fn a_password_step_without_a_password_never_starts_the_helper() {
     assert!(!record.exists());
     assert!(reports.iter().any(|report| matches!(
         report,
-        Report::Problem(Problem::HelperFailed { kind: HelperFailure::MissingSecret, detail })
-            if detail == "2"
+        Report::Problem(Problem::HelperFailed(HelperFault::MissingSecret(step)))
+            if *step == StepId::new(2)
     )));
 }

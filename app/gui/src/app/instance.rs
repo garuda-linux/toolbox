@@ -1,7 +1,8 @@
 use egui::{UserAttentionType, ViewportCommand};
 use toolbox_core::domains::AurPackages;
 use toolbox_gui_kit::toasts;
-use toolbox_instance::bus::queue::Question;
+use toolbox_instance::bus::queue::Answered;
+use toolbox_services::queue::Console;
 
 use super::App;
 use crate::command::{AppCommand, DiagnosticsCommand, UiCommand};
@@ -52,14 +53,17 @@ impl App {
 
         for ask in arrivals.questions() {
             let snapshot = self.current_snapshot();
-            let edit = matches!(ask.question, Question::Edit(_));
-            let answer = self
-                .queue
-                .answer(ask.question, self.console.running(), &snapshot);
+            let console = if self.console.running() {
+                Console::Applying
+            } else {
+                Console::Idle
+            };
+
+            let answer = self.queue.answer(ask.question, console, &snapshot);
 
             // Any process of the session can edit the queue, so a change
             // the user did not make here never lands unseen.
-            if edit && answer.is_ok() {
+            if answer == Ok(Answered::Edited) {
                 self.toasts.add(
                     toasts::Kind::Info,
                     i18n::text(ctx, "toast-queue-edited-outside"),

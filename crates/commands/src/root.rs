@@ -7,9 +7,9 @@ use std::sync::Arc;
 
 use tokio::process::Command;
 use toolbox_cli::confirm::Prompt as _;
-use toolbox_core::Snapshot;
 use toolbox_plan::protocol::Mode;
 use toolbox_services::apply::{HelperLauncher, Launcher};
+use toolbox_state::Snapshot;
 use toolbox_state::aur::{AurRoute, RouteKind};
 
 use super::out::{OutputSettings, warn};

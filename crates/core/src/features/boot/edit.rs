@@ -37,10 +37,10 @@ pub enum Edit {
     },
     RemoveParameter(String),
     Flag(Flag, Toggle),
-    /// A picture's full path, `""` for none.
-    Background(String),
-    /// A `theme.txt`'s full path, `""` for none.
-    Theme(String),
+    /// A picture's full path. `None` takes the picture away.
+    Background(Option<String>),
+    /// A `theme.txt`'s full path. `None` takes the theme away.
+    Theme(Option<String>),
     PlymouthTheme(String),
 }
 
@@ -65,15 +65,19 @@ impl Edit {
             Self::Default(text)
             | Self::AddParameter { text, confirmed: _ }
             | Self::RemoveParameter(text)
-            | Self::Background(text)
-            | Self::Theme(text)
+            | Self::Background(Some(text))
+            | Self::Theme(Some(text))
             | Self::PlymouthTheme(text)
             | Self::Remember {
                 on: _,
                 fallback: text,
             } => text.clone(),
             Self::Timeout(seconds) => seconds.to_string(),
-            Self::Submenus(_) | Self::OsProber(_) | Self::Flag(_, _) => String::new(),
+            Self::Submenus(_)
+            | Self::OsProber(_)
+            | Self::Flag(_, _)
+            | Self::Background(None)
+            | Self::Theme(None) => String::new(),
         }
     }
 }
@@ -138,8 +142,16 @@ pub fn edit(
         Edit::Remember { on, fallback } => {
             set_remember(on, MenuEntryId::new(fallback)?, changes, snapshot)
         }
-        Edit::Submenus(on) => set(GrubSetting::Submenus(on), changes, snapshot),
-        Edit::OsProber(on) => set(GrubSetting::OsProber(on), changes, snapshot),
+        Edit::Submenus(on) => set(
+            GrubSetting::Submenus(Toggle::from_on(on)),
+            changes,
+            snapshot,
+        ),
+        Edit::OsProber(on) => set(
+            GrubSetting::OsProber(Toggle::from_on(on)),
+            changes,
+            snapshot,
+        ),
         Edit::AddParameter { text, confirmed } => {
             let parameter = KernelParameter::new(text)?;
 
@@ -152,11 +164,11 @@ pub fn edit(
         Edit::RemoveParameter(text) => remove_parameter(&text, changes, snapshot),
         Edit::Flag(flag, wish) => set_flag(flag, wish, changes, snapshot),
         Edit::Background(path) => {
-            let picture = optional(path, GrubPicture::new)?;
+            let picture = path.map(GrubPicture::new).transpose()?;
             set(GrubSetting::Background(picture), changes, snapshot)
         }
         Edit::Theme(path) => set(
-            GrubSetting::Theme(optional(path, GrubThemeFile::new)?),
+            GrubSetting::Theme(path.map(GrubThemeFile::new).transpose()?),
             changes,
             snapshot,
         ),
@@ -166,18 +178,6 @@ pub fn edit(
     };
 
     queued.map_err(BootEditError::Refused)
-}
-
-/// `None` for an empty `path`, which takes the file away.
-fn optional<T>(
-    path: String,
-    parse: impl FnOnce(String) -> Result<T, InvalidNameError>,
-) -> Result<Option<T>, InvalidNameError> {
-    if path.is_empty() {
-        Ok(None)
-    } else {
-        parse(path).map(Some)
-    }
 }
 
 const fn rule(error: &InvalidNameError) -> ReasonCode {

@@ -25,19 +25,22 @@ fn the_shipped_gaming_catalog_has_its_seven_sections() {
     );
     assert_eq!(catalog.entries().count(), 155);
 
-    let gamemode = catalog.entry("gamemode").unwrap();
+    let gamemode = catalog.entry(&crate::id("gamemode")).unwrap();
 
     assert_eq!(
         gamemode.also(),
         [PackageName::new("lib32-gamemode").unwrap()]
     );
     assert_eq!(
-        catalog.entry("luxtorpeda-git").unwrap().check(),
+        catalog.entry(&crate::id("luxtorpeda-git")).unwrap().check(),
         &Check::Package(PackageName::new("luxtorpeda-git").unwrap())
     );
-    assert_eq!(catalog.entry("steam").unwrap().icon(), Some("steam.png"));
     assert_eq!(
-        catalog.entry("0ad").unwrap().url(),
+        catalog.entry(&crate::id("steam")).unwrap().icon(),
+        Some("steam.png")
+    );
+    assert_eq!(
+        catalog.entry(&crate::id("0ad")).unwrap().url(),
         Some("https://play0ad.com/")
     );
 

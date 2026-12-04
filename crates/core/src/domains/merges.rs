@@ -9,7 +9,7 @@ use std::borrow::Cow;
 use toolbox_plan::{
     CopyKind, MergeChoice, MergeCopy, MergeResolve, PlannedAction, Resolution, RootAction,
 };
-pub use toolbox_state::parts::MergeCopies;
+use toolbox_state::parts::MergeCopies;
 
 use crate::SummaryCode;
 use crate::domain::{Domain, Stage, Staged, Summary};
@@ -73,10 +73,15 @@ impl Domain for ConfigMerges {
 
     fn summary(item: &MergeCopy, wish: &MergeChoice) -> Summary {
         let code = match wish.resolution {
-            Resolution::KeepCurrent if item.kind() == CopyKind::New => SummaryCode::ConfigMergeKeep,
-            Resolution::KeepCurrent => SummaryCode::ConfigMergeDiscard,
-            Resolution::TakeCopy => SummaryCode::ConfigMergeTake,
-            Resolution::Merged { text: _ } => SummaryCode::ConfigMergeWrite,
+            Resolution::KeepCurrent { current: _ } if item.kind() == CopyKind::New => {
+                SummaryCode::ConfigMergeKeep
+            }
+            Resolution::KeepCurrent { current: _ } => SummaryCode::ConfigMergeDiscard,
+            Resolution::TakeCopy { current: _ } => SummaryCode::ConfigMergeTake,
+            Resolution::Merged {
+                text: _,
+                current: _,
+            } => SummaryCode::ConfigMergeWrite,
         };
 
         Summary::pair(code, item.as_str(), item.original().as_str())

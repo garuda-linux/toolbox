@@ -1,7 +1,7 @@
-use toolbox_core::features::services::{ActiveState, FileState};
 use toolbox_plan::{
     GroupName, HomeDirectory, LocaleName, PackageName, ShellPath, UnitName, UserName,
 };
+use toolbox_state::services::{ActiveState, FileState};
 
 use crate::lists::{GroupRow, KernelRow, LocaleRow, ServiceRow, UserRow};
 

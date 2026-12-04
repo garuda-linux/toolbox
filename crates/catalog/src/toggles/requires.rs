@@ -4,11 +4,12 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use serde::Deserialize;
+use toolbox_plan::EntryId;
 
 use super::{ToggleCatalog, ToggleEntry};
 use crate::{EntryProblem, RuleError};
 
-type Graph<'a> = BTreeMap<&'a str, &'a [String]>;
+type Graph<'a> = BTreeMap<&'a EntryId, &'a [EntryId]>;
 
 /// The entries an entry depends on. `{ all = [..] }` needs every one of
 /// them on, `{ any = [..] }` at least one, for example Docker or Podman.
@@ -18,12 +19,12 @@ pub enum Requires {
     #[default]
     #[serde(skip)]
     Nothing,
-    All(Vec<String>),
-    Any(Vec<String>),
+    All(Vec<EntryId>),
+    Any(Vec<EntryId>),
 }
 
 impl Requires {
-    pub fn ids(&self) -> &[String] {
+    pub fn ids(&self) -> &[EntryId] {
         match self {
             Self::Nothing => &[],
             Self::All(ids) | Self::Any(ids) => ids,
@@ -32,12 +33,12 @@ impl Requires {
 
     pub fn is_met<F>(&self, mut on: F) -> bool
     where
-        F: FnMut(&str) -> bool,
+        F: FnMut(&EntryId) -> bool,
     {
         match self {
             Self::Nothing => true,
-            Self::All(ids) => ids.iter().all(|id| on(id)),
-            Self::Any(ids) => ids.iter().any(|id| on(id)),
+            Self::All(ids) => ids.iter().all(&mut on),
+            Self::Any(ids) => ids.iter().any(on),
         }
     }
 }
@@ -51,7 +52,8 @@ pub fn check(catalog: &ToggleCatalog) -> Result<(), EntryProblem> {
         .collect();
 
     for entry in catalog.entries() {
-        check_targets(entry, &graph).map_err(|problem| EntryProblem::new(entry.id(), problem))?;
+        check_targets(entry, &graph)
+            .map_err(|problem| EntryProblem::new(entry.id().as_str(), problem))?;
     }
 
     let mut done = BTreeSet::new();
@@ -60,7 +62,10 @@ pub fn check(catalog: &ToggleCatalog) -> Result<(), EntryProblem> {
         let mut path = Vec::new();
 
         if let Some((start, cycle)) = find_cycle(entry.id(), &graph, &mut path, &mut done) {
-            return Err(EntryProblem::new(start, RuleError::RequirementCycle(cycle)));
+            return Err(EntryProblem::new(
+                start.as_str(),
+                RuleError::RequirementCycle(cycle),
+            ));
         }
     }
 
@@ -75,16 +80,16 @@ fn check_targets(entry: &ToggleEntry, graph: &Graph<'_>) -> Result<(), RuleError
     let mut seen = BTreeSet::new();
 
     for required in entry.requires().ids() {
-        if !seen.insert(required.as_str()) {
-            return Err(RuleError::RequirementRepeats(required.clone()));
+        if !seen.insert(required) {
+            return Err(RuleError::RequirementRepeats(required.to_string()));
         }
 
         if required == entry.id() {
             return Err(RuleError::RequiresItself);
         }
 
-        if !graph.contains_key(required.as_str()) {
-            return Err(RuleError::UnknownRequirement(required.clone()));
+        if !graph.contains_key(required) {
+            return Err(RuleError::UnknownRequirement(required.to_string()));
         }
     }
 
@@ -95,17 +100,17 @@ fn check_targets(entry: &ToggleEntry, graph: &Graph<'_>) -> Result<(), RuleError
 /// and the ids along it, starting there. `done` holds entries already
 /// proven cycle free, so shared requirements are walked once.
 fn find_cycle<'a>(
-    id: &'a str,
+    id: &'a EntryId,
     graph: &Graph<'a>,
-    path: &mut Vec<&'a str>,
-    done: &mut BTreeSet<&'a str>,
-) -> Option<(&'a str, Vec<String>)> {
+    path: &mut Vec<&'a EntryId>,
+    done: &mut BTreeSet<&'a EntryId>,
+) -> Option<(&'a EntryId, Vec<String>)> {
     if done.contains(id) {
         return None;
     }
 
     if let Some(start) = path.iter().position(|step| *step == id) {
-        let cycle = path.iter().skip(start).map(|step| (*step).to_owned());
+        let cycle = path.iter().skip(start).map(ToString::to_string);
 
         return Some((id, cycle.collect()));
     }

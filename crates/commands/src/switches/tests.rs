@@ -40,7 +40,10 @@ fn row(id: &str, state: Option<Toggle>) -> ToggleRow {
 fn a_switch_shows_its_page_its_state_and_what_it_brings() {
     let catalog = ToggleCatalog::parse(CATALOG, "components.toml").unwrap();
     let docker = row("docker", Some(Toggle::On));
-    let shown = shown(&docker, catalog.entry("docker").unwrap());
+    let shown = shown(
+        &docker,
+        catalog.entry(&EntryId::new("docker").unwrap()).unwrap(),
+    );
 
     assert_eq!(
         text(Paint::new(Style::Plain), &shown),
@@ -62,7 +65,10 @@ fn a_switch_that_brings_nothing_says_none() {
     let podman = row("podman", None);
     let text = text(
         Paint::new(Style::Plain),
-        &shown(&podman, catalog.entry("podman").unwrap()),
+        &shown(
+            &podman,
+            catalog.entry(&EntryId::new("podman").unwrap()).unwrap(),
+        ),
     );
 
     assert!(text.contains("brings       none\n"), "{text}");
@@ -73,7 +79,11 @@ fn a_switch_that_brings_nothing_says_none() {
 fn the_json_is_the_row_of_the_list_and_what_the_catalog_says() {
     let catalog = ToggleCatalog::parse(CATALOG, "components.toml").unwrap();
     let docker = row("docker", Some(Toggle::Off));
-    let shown = shown(&docker, catalog.entry("docker").unwrap());
+    let shown = shown(
+        &docker,
+        catalog.entry(&EntryId::new("docker").unwrap()).unwrap(),
+    );
+
     let value = serde_json::to_value(&shown).unwrap();
 
     assert_eq!(value["id"], "docker");

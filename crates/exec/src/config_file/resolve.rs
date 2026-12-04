@@ -28,17 +28,20 @@ pub(super) struct RealPath {
     pub linked: bool,
 }
 
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum UnresolvedError {
+    #[error("the path does not exist")]
     Missing,
     /// A symlink that leads nowhere the toolbox edits. `target` is where
     /// it leads as far as it could be followed, for showing only.
+    #[error("the symlink to {target} is refused: {}", <&str>::from(reason))]
     Refused {
         reason: FetchRefusal,
         target: OutsideText,
     },
     /// The system refused the look, for the app usually because a folder
     /// on the way is root's alone.
+    #[error(transparent)]
     Failed(io::Error),
 }
 

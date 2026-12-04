@@ -3,10 +3,10 @@ use std::sync::Arc;
 use egui::accesskit::Role;
 use egui_kittest::kittest::Queryable as _;
 use toolbox_core::ChangeSet;
-use toolbox_core::domains::{CmdlineSource, KernelCmdline};
 use toolbox_core::features::boot::set_loader;
 use toolbox_plan::LoaderDefault;
 use toolbox_plan::sdboot::LoaderSetting;
+use toolbox_state::boot::{CmdlineSource, KernelCmdline};
 
 use super::super::super::BootPage;
 use super::{KERNEL_CMDLINE, LOADER_CONF, Shown, image, image_menu};

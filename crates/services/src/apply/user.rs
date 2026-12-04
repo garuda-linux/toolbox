@@ -5,12 +5,11 @@
 use std::sync::{Arc, mpsc};
 
 use tokio::runtime::Handle;
-use toolbox_core::features::console::HelperFailure;
 use toolbox_exec::EventSink;
 use toolbox_plan::protocol::Event;
 use toolbox_plan::{Step, UserAction};
 
-use super::{Launcher, Reporter, Run};
+use super::{HelperFault, Launcher, Reporter, Run};
 
 struct ReportSink {
     reporter: Reporter,
@@ -51,7 +50,7 @@ pub async fn run(
         tokio::select! {
             result = &mut task => {
                 return result.unwrap_or_else(|error| {
-                    run.reporter.helper_failed(HelperFailure::UserSteps, error.to_string());
+                    run.reporter.helper_failed(HelperFault::UserSteps(error.to_string()));
                     false
                 });
             }

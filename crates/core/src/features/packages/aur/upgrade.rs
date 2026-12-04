@@ -11,10 +11,11 @@ use std::collections::BTreeSet;
 
 use toolbox_plan::{PackageName, PlannedAction, UserAction};
 use toolbox_state::aur::order::AurOrder;
+use toolbox_state::parts::InstalledPackages;
 
 use super::{build, takes_split_path};
 use crate::Snapshot;
-use crate::domains::{BuildOrder, InstalledPackages};
+use crate::domains::BuildOrder;
 
 /// The path an AUR upgrade takes.
 #[derive(Clone, Debug, PartialEq, Eq)]

@@ -14,12 +14,19 @@ pub enum BootLoader {
     Unknown,
 }
 
+/// Whether `/etc/default/grub` exists.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum GrubDefaults {
+    Present,
+    Missing,
+}
+
 impl BootLoader {
     /// `LoaderInfo` names the loader that started this boot, so it wins over
     /// files another loader left behind. GRUB sets no such variable.
     pub fn detect(
         loader_info: Option<&[u8]>,
-        grub_defaults: bool,
+        grub_defaults: GrubDefaults,
         install_conf: Option<&str>,
     ) -> Self {
         if loader_info
@@ -31,7 +38,7 @@ impl BootLoader {
 
         if install_conf.is_some_and(is_uki_layout) {
             Self::SystemdBoot
-        } else if grub_defaults {
+        } else if grub_defaults == GrubDefaults::Present {
             Self::Grub
         } else {
             Self::Unknown
@@ -96,17 +103,20 @@ pub struct PlymouthState {
     pub current: Option<PlymouthTheme>,
 }
 
-/// Whether the system runs in a virtual machine, where the boot splash
-/// works in a limited way.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct VirtualMachine(pub bool);
+/// What the system runs on. The boot splash works in a limited way in a
+/// virtual machine.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Machine {
+    Virtual,
+    Physical,
+}
 
 impl crate::Part for CurrentGrub {}
 impl crate::Part for CurrentLoader {}
 impl crate::Part for PlymouthState {}
 impl crate::Part for SdBootKernel {}
 impl crate::Part for BootLoader {}
-impl crate::Part for VirtualMachine {}
+impl crate::Part for Machine {}
 
 fn loader_name(variable: &[u8]) -> Option<String> {
     let units = variable

@@ -6,15 +6,20 @@
 #[cfg(test)]
 mod tests;
 
+use std::sync::Arc;
+
+use toolbox_core::ChangeSet;
+use toolbox_core::features::PlanEnd;
 use toolbox_core::features::packages::aur;
 use toolbox_core::features::packages::queue::toggle;
-use toolbox_core::{ChangeSet, Snapshot};
 use toolbox_services::aur_orders::Ask;
+use toolbox_state::Snapshot;
 
 use super::{Landed, Packages, PackagesRefusal, UpgradeRead};
 use crate::command::{AppCommand, PackagesCommand};
 use crate::page::PageId;
-use crate::page_service::{Answer, Handled, PageService, PlanEnd, answers, dismissed};
+use crate::page_service::{Answer, Handled, PageService, answers, dismissed};
+use crate::read::Read;
 use crate::refused::queue_or_keep;
 
 impl Packages {
@@ -47,13 +52,7 @@ impl PageService for Packages {
                     self.index = index;
                     self.reads.index = false;
                 }
-                Landed::Aur(aur, names) => {
-                    self.aur = aur;
-                    if names.is_some() {
-                        self.aur_names = names;
-                        aur_landed = true;
-                    }
-                }
+                Landed::Aur(aur, names) => aur_landed |= self.land_aur(aur, names),
                 Landed::Info(package, info) => {
                     self.reads.info = false;
                     self.change_shown(&package, |shown| shown.info = *info);
@@ -73,7 +72,7 @@ impl PageService for Packages {
     /// A plan may have installed or removed packages, but changed nothing
     /// of the AUR. Reads again once the page was opened.
     fn plan_finished(&mut self, _end: PlanEnd) -> Vec<AppCommand> {
-        if self.opened {
+        if !matches!(self.index, Read::NotAsked) {
             self.read_local();
         }
 
@@ -110,7 +109,7 @@ impl PageService for Packages {
                 Handled::taken()
             }
             PackagesCommand::ReadOrders => {
-                self.ask_orders(changes, snapshot, Ask::Every);
+                self.ask_orders(changes, Arc::new(snapshot.clone()), Ask::Every);
                 Handled::taken()
             }
             PackagesCommand::CancelApply => {

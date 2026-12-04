@@ -3,7 +3,7 @@ use std::io::Write;
 use std::sync::Arc;
 use std::time::Instant;
 
-use super::{CLEAR, Spinner, drawn, frame, wanted};
+use super::{CLEAR, Spin, Spinner, drawn, frame, wanted};
 
 #[derive(Clone, Default)]
 struct Shared(Arc<parking_lot::Mutex<Vec<u8>>>);
@@ -40,15 +40,15 @@ fn a_frame_redraws_its_line_from_the_start() {
 
 #[test]
 fn it_spins_only_on_a_terminal_and_never_for_json() {
-    assert!(wanted(true, false, false));
-    assert!(!wanted(false, false, false));
-    assert!(!wanted(true, false, true));
-    assert!(!wanted(false, false, true));
+    assert!(wanted(true, false, Spin::Shown));
+    assert!(!wanted(false, false, Spin::Shown));
+    assert!(!wanted(true, false, Spin::Hidden));
+    assert!(!wanted(false, false, Spin::Hidden));
 }
 
 #[test]
 fn a_dumb_terminal_gets_no_spinner() {
-    assert!(!wanted(true, true, false));
+    assert!(!wanted(true, true, Spin::Shown));
 }
 
 #[test]

@@ -10,7 +10,7 @@ use std::sync::LazyLock;
 use toolbox_plan::{
     DnsProvider, KnownPackage, PackageName, PlannedAction, RootAction, WifiBackend,
 };
-pub use toolbox_state::settings::{CurrentDns, CurrentWifiBackend};
+use toolbox_state::settings::{CurrentDns, CurrentWifiBackend};
 
 use super::{each, install};
 use crate::SummaryCode;

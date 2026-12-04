@@ -1,7 +1,7 @@
 use toolbox_cli::Exit;
 use toolbox_cli::args::{Confirm, LocaleArgs, PackArgs};
-use toolbox_core::Snapshot;
 use toolbox_plan::Toggle;
+use toolbox_state::Snapshot;
 
 use super::{pack, switch};
 

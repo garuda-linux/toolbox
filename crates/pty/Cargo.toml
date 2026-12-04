@@ -15,6 +15,7 @@ tracing.workspace = true
 libc.workspace = true
 thiserror.workspace = true
 rustix = { workspace = true, features = ["event", "fs", "process", "pty", "stdio", "termios"] }
+zeroize.workspace = true
 
 [dev-dependencies]
 libc.workspace = true

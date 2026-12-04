@@ -1,7 +1,9 @@
 use toolbox_cli::args::UnitChange;
-use toolbox_core::features::services::{self, ActiveState, UnitWish, does_nothing, plan_control};
-use toolbox_core::{ChangeSet, Snapshot};
+use toolbox_core::ChangeSet;
+use toolbox_core::features::services::{self, UnitWish, does_nothing, plan_control};
 use toolbox_plan::{Plan, Toggle, UnitName, UnitOperation, UnitScope};
+use toolbox_state::Snapshot;
+use toolbox_state::services::ActiveState;
 
 use super::{Refused, fresh};
 

@@ -4,7 +4,7 @@
 use egui::{Label, Sense, Ui, UiBuilder};
 use toolbox_gui_kit::fonts::{BODY, SMALL, Weight};
 use toolbox_gui_kit::widgets::{
-    Tone, Wrap, card_row, queued_tag, rich, split_row, status_dot, switch, title_line,
+    Place, Tone, Wrap, card_row, queued_tag, rich, split_row, status_dot, switch, title_line,
 };
 use toolbox_gui_kit::{UiExt as _, tokens};
 
@@ -29,13 +29,6 @@ pub struct Words<'a> {
     pub current: Option<&'a str>,
 }
 
-/// Where a row stands in its card. The first draws no line above it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Place {
-    First,
-    Rest,
-}
-
 /// The switch of a [`switch_row`]. A disabled one shows `on` and takes no
 /// click.
 #[derive(Clone, Copy, Debug)]
@@ -48,7 +41,6 @@ pub struct Switch {
 /// anywhere on the row flips it too, so its target is the whole row.
 pub fn switch_row(ui: &mut Ui, place: Place, words: &Words<'_>, state: Switch) -> bool {
     let Switch { on, enabled } = state;
-    let first = place == Place::First;
     let sense = if enabled && ui.is_enabled() {
         Sense::CLICK
     } else {
@@ -60,7 +52,7 @@ pub fn switch_row(ui: &mut Ui, place: Place, words: &Words<'_>, state: Switch) -
     ui.scope_builder(UiBuilder::new().sense(sense), |ui| {
         let row_clicked = ui.response().clicked();
         let mut flipped = false;
-        row(ui, first, words, SWITCH_ROOM, |ui| {
+        row(ui, place, words, SWITCH_ROOM, |ui| {
             flipped = ui
                 .enabled_ui(enabled, |ui| switch(ui, on, words.title).clicked())
                 .inner;
@@ -72,8 +64,14 @@ pub fn switch_row(ui: &mut Ui, place: Place, words: &Words<'_>, state: Switch) -
 
 /// One setting: its words at the left, `control`, `width` wide, at the
 /// right or below on a narrow window.
-pub fn row(ui: &mut Ui, first: bool, words: &Words<'_>, width: f32, control: impl FnOnce(&mut Ui)) {
-    stated_row(ui, (first, None), words, width, control);
+pub fn row(
+    ui: &mut Ui,
+    place: Place,
+    words: &Words<'_>,
+    width: f32,
+    control: impl FnOnce(&mut Ui),
+) {
+    stated_row(ui, (place, None), words, width, control);
 }
 
 /// The width of a wide control, such as a list of menu entries, in a row of
@@ -91,12 +89,12 @@ pub fn wide_control(ui: &Ui) -> f32 {
 /// the way the Services page shows a unit's.
 pub fn stated_row(
     ui: &mut Ui,
-    (first, state): (bool, Option<(&str, Tone)>),
+    (place, state): (Place, Option<(&str, Tone)>),
     words: &Words<'_>,
     width: f32,
     control: impl FnOnce(&mut Ui),
 ) {
-    card_row(ui, first, |ui| {
+    card_row(ui, place, |ui| {
         split_row(
             ui,
             width,

@@ -11,7 +11,6 @@ use std::sync::Arc;
 
 use egui::Ui;
 use row::Item;
-use toolbox_core::Snapshot;
 use toolbox_core::features::kernels::view::{self, BootMenus, Listing, Row};
 use toolbox_gui_kit::fonts::{SMALL, Weight};
 use toolbox_gui_kit::icons::{self, Icon};
@@ -23,6 +22,7 @@ use toolbox_gui_kit::widgets::{
 use toolbox_gui_kit::{UiExt as _, tokens};
 use toolbox_services::boot_menu::Menu;
 use toolbox_services::dkms::Dkms;
+use toolbox_state::Snapshot;
 
 use super::header::refresh_header_reading;
 use super::rows::{read_again_banner, refused_page_banner};

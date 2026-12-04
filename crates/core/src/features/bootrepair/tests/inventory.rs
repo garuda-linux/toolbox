@@ -1,8 +1,9 @@
+use toolbox_state::bootrepair::{Encryption, Inventory, parse_lsblk};
+
 use super::listings::{
     BARE_METAL, INSTALLED, LIVE, LVM_ON_LUKS, laptop_from_the_live_iso, lvm_with_only_swap,
 };
 use super::{locked, open};
-use crate::features::bootrepair::{Encryption, Inventory, parse_lsblk};
 
 fn systems(inventory: &Inventory) -> Vec<(&str, &str, Encryption, bool)> {
     inventory

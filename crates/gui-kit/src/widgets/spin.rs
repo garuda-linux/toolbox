@@ -12,7 +12,7 @@ use egui::{Id, Pos2, Rect, Response, Sense, Shape, Stroke, Ui, WidgetInfo, pos2,
 
 use super::field::{INSET, field_height, paint_field};
 use super::focus::focus_from_keyboard;
-use super::number::NumberField;
+use super::number::{NumberField, ordered};
 use crate::theme::FIELD_RADIUS;
 use crate::tokens::{self, mix};
 
@@ -54,6 +54,7 @@ pub fn spin_field(
     width: f32,
     texts: SpinTexts<'_>,
 ) -> bool {
+    let range = ordered(range);
     let before = *value;
     let (frame, _) = ui.allocate_exact_size(vec2(width, field_height(ui)), Sense::hover());
 

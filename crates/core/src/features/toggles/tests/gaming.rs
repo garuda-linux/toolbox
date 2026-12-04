@@ -1,8 +1,9 @@
 use toolbox_catalog::ToggleCatalog;
-use toolbox_plan::Toggle;
+use toolbox_plan::{EntryId, Toggle};
+use toolbox_state::parts::SyncPackages;
 
 use super::{snapshot, toggle};
-use crate::domains::{Packages, SyncPackages};
+use crate::domains::Packages;
 use crate::features::toggles::{is_offered, state};
 use crate::test_support::{package, packages};
 use crate::{ChangeSet, Snapshot};
@@ -43,7 +44,11 @@ fn offering(mut snapshot: Snapshot, offered: &[&str]) -> Snapshot {
 }
 
 fn offered(id: &str, snapshot: &Snapshot, changes: &ChangeSet) -> bool {
-    is_offered(catalog().entry(id).unwrap(), snapshot, changes)
+    is_offered(
+        catalog().entry(&EntryId::new(id).unwrap()).unwrap(),
+        snapshot,
+        changes,
+    )
 }
 
 #[test]
@@ -92,7 +97,7 @@ fn the_state_follows_the_main_package_and_a_second_click_takes_all_back() {
     let only_library = snapshot(&["lib32-gamemode"], &[], &[]);
     let mut changes = ChangeSet::default();
     let gamemode = catalog();
-    let entry = gamemode.entry("gamemode").unwrap();
+    let entry = gamemode.entry(&EntryId::new("gamemode").unwrap()).unwrap();
 
     assert_eq!(
         state(&gamemode, entry, &only_library, &changes).system,

@@ -11,7 +11,7 @@ use toolbox_plan::procedure::uki_rebuilds;
 use toolbox_plan::protocol::{ProgramAnswer, ReadKind};
 use toolbox_plan::sdboot::{KERNEL_CMDLINE, SdBootMenu, bootctl_default};
 use toolbox_plan::{GRUB_DEFAULTS, LoaderEntryId};
-use toolbox_state::boot::{BootLoader, CmdlineSource, KernelCmdline};
+use toolbox_state::boot::{BootLoader, CmdlineSource, GrubDefaults, KernelCmdline};
 
 use super::{MenuRead, SystemBootMenu};
 use crate::diagnostics::HelperReads;
@@ -116,10 +116,15 @@ pub(super) fn loader(root: &Path) -> Result<BootLoader, ProbeError> {
     };
 
     let install_conf = files::read_optional(&root.join(INSTALL_CONF))?;
+    let grub_defaults = if root.join(GRUB_DEFAULTS).exists() {
+        GrubDefaults::Present
+    } else {
+        GrubDefaults::Missing
+    };
 
     Ok(BootLoader::detect(
         info.as_deref(),
-        root.join(GRUB_DEFAULTS).exists(),
+        grub_defaults,
         install_conf.as_deref(),
     ))
 }

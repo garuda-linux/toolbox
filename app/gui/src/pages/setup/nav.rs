@@ -88,7 +88,11 @@ pub fn bar(
             let width = NARROW_CONTROL.min(ui.available_width());
             let right = ui.cursor().right();
             ui.add_space((right - (middle + width / 2.0)).max(0.0));
-            let names: Vec<&str> = stages.iter().map(|(_, name)| name.as_ref()).collect();
+            let names: Vec<_> = stages
+                .iter()
+                .map(|(_, name)| (name.as_ref(), None))
+                .collect();
+
             if let Some((stage, _)) = Select::new(&text("setup-go-to"), &names)
                 .selected(current)
                 .width(width)

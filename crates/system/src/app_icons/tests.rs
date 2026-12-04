@@ -163,6 +163,11 @@ fn a_file_url_turns_back_into_its_path() {
     let path = "/usr/share/a b/c#d%e.png";
 
     assert_eq!(file_path(&file_url(Path::new(path))).as_deref(), Some(path));
+    assert_eq!(file_url(Path::new("/tmp/é.png")), "file:///tmp/%C3%A9.png");
+    assert_eq!(
+        file_path("file:///tmp/%C3%A9.png").as_deref(),
+        Some("/tmp/é.png")
+    );
     assert_eq!(
         file_path("file:///tmp/plain.png").as_deref(),
         Some("/tmp/plain.png")

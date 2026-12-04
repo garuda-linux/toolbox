@@ -3,9 +3,10 @@
 
 use std::collections::BTreeSet;
 
+use toolbox_state::parts::{InstalledPackages, SyncPackages};
+
 use super::super::{LanguageName, LanguagePack, PackOrder, PackRow, language_packs, pack_pick};
 use super::entries;
-use crate::domains::{InstalledPackages, SyncPackages};
 use crate::test_support::packages;
 
 #[test]

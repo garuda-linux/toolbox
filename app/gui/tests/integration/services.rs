@@ -8,11 +8,11 @@ use egui_kittest::kittest::Queryable as _;
 use futures_lite::future::Boxed;
 use tokio::runtime::Runtime;
 use toolbox_core::ChangeSet;
-use toolbox_core::features::services::{ActiveState, FileState, UnitInfo};
 use toolbox_gui::units::{self, UnitList, UnitLister};
 use toolbox_gui::{App, Setup};
 use toolbox_plan::{UnitName, UnitScope};
 use toolbox_services::queue::Queue;
+use toolbox_state::services::{ActiveState, FileState, UnitInfo};
 use toolbox_system::CallError;
 
 use crate::common::{HEIGHT, no_note, queued_shown, type_into, window};

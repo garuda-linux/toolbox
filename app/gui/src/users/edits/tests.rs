@@ -1,8 +1,9 @@
+use toolbox_core::ChangeSet;
 use toolbox_core::features::users::Refusal;
 use toolbox_core::features::users::account::AccountEdit;
 use toolbox_core::features::users::run::{PageRun, RunKind};
-use toolbox_core::{ChangeSet, Snapshot};
 use toolbox_plan::{FullName, HomeFolder, UserName};
+use toolbox_state::Snapshot;
 
 use crate::command::{AppCommand, UserEdit, UsersCommand};
 use crate::page::PageId;

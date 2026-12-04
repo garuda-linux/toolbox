@@ -1,14 +1,19 @@
+use std::sync::Arc;
+
 use egui::{Color32, ImageSource};
 
-use super::super::colour;
-use super::super::ink::inked;
+use super::super::ink::{has_text_parts, inked};
+use super::super::theme::Ink;
+use super::super::{ThemeIcons, colour};
 use super::{TWO_COLOURS, colours, fresh, uri_of};
+
+const PLAIN: &str = r##"<svg><path fill="#27ae60" d="M0 0h1v1H0z"/></svg>"##;
 
 #[test]
 fn the_ink_takes_the_text_class_and_current_colour_and_keeps_other_classes() {
     let red = Color32::RED;
 
-    let inked = inked(TWO_COLOURS, red).unwrap();
+    let inked = inked(TWO_COLOURS, red);
 
     assert!(
         inked.contains(".ColorScheme-Text { color: #ff0000; }"),
@@ -20,17 +25,30 @@ fn the_ink_takes_the_text_class_and_current_colour_and_keeps_other_classes() {
 }
 
 #[test]
-fn a_file_with_no_text_part_is_not_rewritten() {
-    let plain = r##"<svg><path fill="#27ae60" d="M0 0h1v1H0z"/></svg>"##;
+fn a_file_with_no_text_part_has_none() {
+    assert!(!has_text_parts(PLAIN));
+    assert!(has_text_parts(TWO_COLOURS));
+}
 
-    assert_eq!(inked(plain, Color32::RED), None);
+#[test]
+fn a_colour_theme_file_without_a_text_part_keeps_its_colours() {
+    let mut theme = ThemeIcons::new("Tela-circle-dark");
+    theme.insert(colour::COMPUTER, Arc::from(PLAIN.as_bytes()));
+
+    assert_eq!(theme.files[colour::COMPUTER.theme_name()].ink, Ink::Fixed);
+}
+
+#[test]
+fn a_bundled_colour_icon_knows_once_whether_it_has_text_parts() {
+    assert!(colour::COMPUTER.has_text_parts());
+    assert!(!colour::SYSTEM_SOFTWARE_INSTALL.has_text_parts());
 }
 
 #[test]
 fn a_current_colour_part_of_another_class_keeps_that_class_colour() {
     let highlight = r#"<svg><style>.ColorScheme-Highlight { color:#5294e2; }</style><path class="ColorScheme-Highlight" style="fill:currentColor" d="M0 0h1v1H0z"/></svg>"#;
 
-    let inked = inked(highlight, Color32::RED).unwrap();
+    let inked = inked(highlight, Color32::RED);
 
     assert_eq!(colours(&inked), ["5294e2", "5294e2"], "{inked}");
 }
@@ -38,7 +56,7 @@ fn a_current_colour_part_of_another_class_keeps_that_class_colour() {
 #[test]
 fn a_status_part_takes_the_colour_its_class_sets_in_a_theme() {
     let status = r#"<svg><style>.ColorScheme-NeutralText { color: #f67400; }</style><path class="ColorScheme-NeutralText" fill="currentColor"/></svg>"#;
-    let inked = inked(status, Color32::RED).unwrap();
+    let inked = inked(status, Color32::RED);
 
     assert!(inked.contains(r##"fill="#f67400"/>"##), "{inked}");
 }

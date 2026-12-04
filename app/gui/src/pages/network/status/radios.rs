@@ -4,16 +4,15 @@
 use std::borrow::Cow;
 
 use egui::Ui;
-use toolbox_core::features::network::{
-    RadioAccess, RadioKind, RadioSummary, RadioTarget, flight_mode, radio_summary,
-};
+use toolbox_core::features::network::{flight_mode, radio_summary};
 use toolbox_gui_kit::UiExt as _;
-use toolbox_gui_kit::widgets::{Tone, banner, card};
+use toolbox_gui_kit::widgets::{Place, Tone, banner, card};
+use toolbox_state::network::{RadioAccess, RadioKind, RadioSummary, RadioTarget};
 
 use crate::command::NetworkCommand;
 use crate::i18n;
 use crate::network::Network;
-use crate::pages::setting_row::{Place, Switch, Words, row, switch_row};
+use crate::pages::setting_row::{Switch, Words, row, switch_row};
 use crate::pages::{PageContext, heading};
 
 /// The radios with a row of their own, in the card's order.
@@ -134,7 +133,7 @@ fn show_radio(
     };
 
     let Some(state) = radio.switch else {
-        row(ui, radio.place == Place::First, &words, 0.0, |_| {});
+        row(ui, radio.place, &words, 0.0, |_| {});
         return;
     };
 

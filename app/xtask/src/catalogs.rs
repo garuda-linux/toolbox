@@ -95,7 +95,7 @@ fn protected_also(catalog: &ToggleCatalog, dir: &Path, file: &str) -> Vec<Catalo
         .filter(|(_, also)| protection(also).is_some())
         .map(|(id, also)| CatalogError::Invalid {
             source_name: dir.join(file).display().to_string(),
-            id: id.to_owned(),
+            id: id.to_string(),
             problem: RuleError::ProtectedAlso(also.as_str().to_owned()),
         })
         .collect()
@@ -112,7 +112,7 @@ fn missing_icons(catalog: &ToggleCatalog, dir: &Path, file: &str) -> Vec<Catalog
         .filter(|(_, icon)| !folder.join(icon).is_file())
         .map(|(id, icon)| CatalogError::Invalid {
             source_name: dir.join(file).display().to_string(),
-            id: id.to_owned(),
+            id: id.to_string(),
             problem: RuleError::MissingIcon(icon.to_owned()),
         })
         .collect()
@@ -131,7 +131,7 @@ fn shared_ids(loaded: &[(&str, ToggleCatalog)], dir: &Path, files: &[&str]) -> V
         .filter(|(_, id)| !seen.insert(*id))
         .map(|(file, id)| CatalogError::Invalid {
             source_name: dir.join(file).display().to_string(),
-            id: id.to_owned(),
+            id: id.to_string(),
             problem: RuleError::DuplicateId,
         })
         .collect()

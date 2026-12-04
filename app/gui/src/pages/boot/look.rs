@@ -7,7 +7,8 @@ use toolbox_core::features::boot::edit::Edit;
 use toolbox_core::features::boot::view::{self, Page};
 use toolbox_core::features::boot::{Flag, plymouth_queued};
 use toolbox_gui_kit::widgets::{
-    ButtonKind, Select, Tone, banner, card, icon_button, icon_button_width, pill_button, pill_width,
+    ButtonKind, Place, Select, Tone, banner, card, icon_button, icon_button_width, pill_button,
+    pill_width,
 };
 use toolbox_gui_kit::{UiExt as _, icons};
 use toolbox_plan::GrubKey;
@@ -68,7 +69,7 @@ pub fn show(ui: &mut Ui, context: &PageContext<'_>, page: &Page) {
                 note: from_theme
                     .then(|| i18n::text(&ctx, "boot-background-from-theme").into_owned()),
             },
-            !splash,
+            if splash { Place::Rest } else { Place::First },
         );
 
         file(
@@ -80,7 +81,7 @@ pub fn show(ui: &mut Ui, context: &PageContext<'_>, page: &Page) {
                 queued: view::is_queued(context.changes, GrubKey::Theme),
                 note: None,
             },
-            false,
+            Place::Rest,
         );
     });
 }
@@ -132,9 +133,9 @@ fn plymouth(ui: &mut Ui, context: &PageContext<'_>) {
     };
 
     let width = wide_control(ui);
-    row(ui, true, &words, width, |ui| {
+    row(ui, Place::First, &words, width, |ui| {
         let themes = view::plymouth_themes(snapshot);
-        let names: Vec<&str> = themes.iter().map(String::as_str).collect();
+        let names: Vec<_> = themes.iter().map(|name| (name.as_str(), None)).collect();
         let shown = view::plymouth_shown(snapshot, changes).map(|theme| theme.as_str().to_owned());
         let current = themes
             .iter()
@@ -158,7 +159,7 @@ fn plymouth(ui: &mut Ui, context: &PageContext<'_>) {
     });
 }
 
-fn file(ui: &mut Ui, context: &PageContext<'_>, field: &FileField<'_>, first: bool) {
+fn file(ui: &mut Ui, context: &PageContext<'_>, field: &FileField<'_>, place: Place) {
     let ctx = ui.ctx().clone();
     let ids = file_ids(field.kind);
     let title = i18n::text(&ctx, ids.name);
@@ -185,7 +186,7 @@ fn file(ui: &mut Ui, context: &PageContext<'_>, field: &FileField<'_>, first: bo
     let choose = i18n::text(&ctx, "boot-file-choose");
     let gap = ui.spacing().item_spacing.x;
     let width = pill_width(ui, &choose) + gap + icon_button_width();
-    row(ui, first, &words, width, |ui| {
+    row(ui, place, &words, width, |ui| {
         let choose_name = i18n::text_with(
             &ctx,
             "boot-file-choose-name",
@@ -212,10 +213,9 @@ fn file(ui: &mut Ui, context: &PageContext<'_>, field: &FileField<'_>, first: bo
             .clicked();
 
         if cleared {
-            let none = String::new();
             let change = match field.kind {
-                FileKind::Background => Edit::Background(none),
-                FileKind::Theme => Edit::Theme(none),
+                FileKind::Background => Edit::Background(None),
+                FileKind::Theme => Edit::Theme(None),
             };
 
             send(context, change);

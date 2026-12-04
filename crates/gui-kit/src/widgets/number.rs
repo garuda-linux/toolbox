@@ -70,10 +70,10 @@ pub enum NumberCommit {
 impl<'a> NumberField<'a> {
     /// `name` is what screen readers call the field. It also tells the field
     /// apart from the others of its ui unless [`Self::id_salt`] does.
-    pub const fn new(name: &'a str, value: &'a mut u32, range: RangeInclusive<u32>) -> Self {
+    pub fn new(name: &'a str, value: &'a mut u32, range: RangeInclusive<u32>) -> Self {
         Self {
             value,
-            range,
+            range: ordered(range),
             width: None,
             look: Look::Plain,
             name,
@@ -241,6 +241,12 @@ fn step_key(ui: &Ui) -> Option<Step> {
             None
         }
     })
+}
+
+/// `range` with its ends in order, as `clamp` panics on a reversed one.
+pub(super) fn ordered(range: RangeInclusive<u32>) -> RangeInclusive<u32> {
+    let (start, end) = range.into_inner();
+    start.min(end)..=start.max(end)
 }
 
 /// One step from `from`, held to `range`.

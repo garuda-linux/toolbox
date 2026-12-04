@@ -7,8 +7,9 @@ use std::path::Path;
 
 use clap::Parser as _;
 use toolbox_cli::args::Cli;
-use toolbox_core::{ChangeSet, Snapshot};
+use toolbox_core::ChangeSet;
 use toolbox_services::catalogs::Catalogs;
+use toolbox_state::Snapshot;
 use toolbox_state::aur::{AurRoute, RouteKind};
 
 use super::Copy;

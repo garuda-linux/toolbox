@@ -8,7 +8,7 @@ mod tests;
 use std::borrow::Cow;
 
 use toolbox_plan::{KernelModule, RootAction, Toggle};
-pub use toolbox_state::parts::OwnBlacklist;
+use toolbox_state::parts::OwnBlacklist;
 
 use super::each;
 use crate::SummaryCode;

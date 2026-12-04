@@ -1,9 +1,11 @@
 use serde_json::json;
-use toolbox_core::domains::{AurPackages, AurWish, InstalledPackages, Packages, all};
+use toolbox_core::domains::{AurPackages, AurWish, Packages, all};
 use toolbox_core::testing::Queue as _;
-use toolbox_core::{ChangeSet, SAVED_VERSION, Snapshot};
+use toolbox_core::{ChangeSet, SAVED_VERSION};
 use toolbox_plan::{PackageName, Toggle};
+use toolbox_state::Snapshot;
 use toolbox_state::aur::order::parse_order;
+use toolbox_state::parts::InstalledPackages;
 use toolbox_state::testing::aur::order::OCTOPI_GIT_STDOUT;
 
 use super::{MAX_EDITS, QUEUE_EDIT_VERSION, QueueEdit, QueueEditError, Removal};

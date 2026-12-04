@@ -57,18 +57,20 @@ use packages::PackagesPage;
 use services::ServicesPage;
 use settings::SettingsPage;
 use setup::SetupPage;
+use toolbox_core::ChangeSet;
+use toolbox_core::features::PlanEnd;
 use toolbox_core::features::console::ending::Ending;
-use toolbox_core::{ChangeSet, Snapshot};
 use toolbox_gui_kit::UiExt as _;
 use toolbox_gui_kit::widgets::{BodyShape, Tone, banner};
 use toolbox_plan::UnitScope;
+use toolbox_state::Snapshot;
 use tweaks::TweaksPage;
 use users::UsersPage;
 
 use crate::catalogs::Catalogs;
 use crate::command::CommandSender;
 use crate::page::PageId;
-use crate::page_service::{PlanEnd, Provides, Services};
+use crate::page_service::{Provides, Services};
 use crate::settings::SettingsView;
 
 #[expect(
@@ -270,6 +272,6 @@ pub fn plan_running(ui: &mut Ui, context: &PageContext<'_>) {
 
 pub fn heading(ui: &mut Ui, id: &str) {
     let title = crate::i18n::text(ui.ctx(), id);
-    toolbox_gui_kit::widgets::SectionHeading::new(&title, "").show(ui);
+    toolbox_gui_kit::widgets::SectionHeading::new(&title).show(ui);
     ui.add_space(ui.tokens().sizes.heading_gap);
 }

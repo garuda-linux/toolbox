@@ -9,12 +9,12 @@ use std::collections::BTreeMap;
 use egui::{Label, Ui};
 use toolbox_core::features::packages::detail::{NAMES_SHOWN, by_kind, shown, target};
 use toolbox_core::features::packages::list::Catalog;
-use toolbox_core::features::packages::{OptionalDependency, PackageDetails};
 use toolbox_gui_kit::fonts::{BODY, Weight};
 use toolbox_gui_kit::row_cache::{RowCache, Same};
 use toolbox_gui_kit::widgets::{minor_heading, rich, text_button};
 use toolbox_gui_kit::{UiExt as _, tokens};
 use toolbox_plan::PackageName;
+use toolbox_state::packages::{OptionalDependency, PackageDetails};
 use toolbox_text::OutsideText;
 
 use super::super::{Unfolded, text_line};
@@ -240,7 +240,7 @@ fn show_all(ui: &mut Ui, (text_id, name_id): (&str, &str), count: usize, all: &m
 
 fn heading(ui: &mut Ui, id: &str, count: usize) {
     let title = i18n::text(ui.ctx(), id);
-    minor_heading(ui, &title, &count.to_string());
+    minor_heading(ui, &title, Some(&count.to_string()));
 }
 
 fn none(ui: &mut Ui) {

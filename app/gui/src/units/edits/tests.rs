@@ -1,5 +1,6 @@
-use toolbox_core::{ChangeSet, Snapshot};
+use toolbox_core::ChangeSet;
 use toolbox_plan::{UnitName, UnitOperation, UnitScope};
+use toolbox_state::Snapshot;
 
 use crate::command::{AppCommand, ServiceCommand};
 use crate::page_service::PageService as _;

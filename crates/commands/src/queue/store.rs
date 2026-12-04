@@ -11,14 +11,13 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use tokio::runtime::Handle;
-use toolbox_core::{
-    ChangeSet, RegistryError, RestoreError, SAVED_VERSION, SavedChanges, Snapshot, domains,
-};
+use toolbox_core::{ChangeSet, RegistryError, RestoreError, SAVED_VERSION, SavedChanges, domains};
 use toolbox_instance::bus::queue::{Refusal, Window};
 use toolbox_services::queue::edit::QueueEdit;
 use toolbox_services::queue::{
     Restored, aside_path, keep_aside, lock_path, lock_with_note, read, store,
 };
+use toolbox_state::Snapshot;
 
 use super::said::changes;
 use crate::out::{OutputSettings, warn};
@@ -29,6 +28,12 @@ use crate::out::{OutputSettings, warn};
 pub enum StoreError {
     #[error("the window refused with {}", <&'static str>::from(*.0))]
     Window(Refusal),
+    /// The window answered with a queue this build cannot read.
+    #[error("{0}")]
+    Answer(Arc<serde_json::Error>),
+    /// This build could not write its own edit for the window.
+    #[error("{0}")]
+    Edit(Arc<serde_json::Error>),
     /// `changes.json`, its lock or its backup, for `--verbose`.
     #[error("{}: {error}", path.display())]
     File {
@@ -44,11 +49,18 @@ impl PartialEq for StoreError {
     fn eq(&self, other: &Self) -> bool {
         match (self, other) {
             (Self::Window(one), Self::Window(two)) => one == two,
-            (Self::File { path: _, error: _ }, Self::File { path: _, error: _ }) => {
-                self.to_string() == other.to_string()
-            }
+            (Self::File { path: _, error: _ }, Self::File { path: _, error: _ })
+            | (Self::Answer(_), Self::Answer(_))
+            | (Self::Edit(_), Self::Edit(_)) => self.to_string() == other.to_string(),
             (Self::Domains(one), Self::Domains(two)) => one == two,
-            (Self::Window(_) | Self::File { path: _, error: _ } | Self::Domains(_), _) => false,
+            (
+                Self::Window(_)
+                | Self::Answer(_)
+                | Self::Edit(_)
+                | Self::File { path: _, error: _ }
+                | Self::Domains(_),
+                _,
+            ) => false,
         }
     }
 }
@@ -187,10 +199,8 @@ impl Store for InWindow {
             .block_on(self.window.changes())
             .map_err(StoreError::Window)?;
 
-        let saved: SavedChanges = serde_json::from_str(&text).map_err(|error| {
-            tracing::warn!("the window's queue came in an unknown shape: {error}");
-            StoreError::Window(Refusal::Invalid)
-        })?;
+        let saved: SavedChanges =
+            serde_json::from_str(&text).map_err(|error| StoreError::Answer(Arc::new(error)))?;
 
         if saved.version == SAVED_VERSION {
             Ok(saved)
@@ -200,10 +210,9 @@ impl Store for InWindow {
     }
 
     fn edit(&self, edit: &QueueEdit) -> Result<(), StoreError> {
-        let text = edit.to_text().map_err(|error| {
-            tracing::warn!("cannot write the edit for the window: {error}");
-            StoreError::Window(Refusal::Invalid)
-        })?;
+        let text = edit
+            .to_text()
+            .map_err(|error| StoreError::Edit(Arc::new(error)))?;
 
         self.runtime
             .block_on(self.window.edit(&text))

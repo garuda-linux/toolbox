@@ -12,7 +12,7 @@ use toolbox_plan::protocol::{
     Answer, Event, MAX_LINE_BYTES, Request, RequestError, decode, encode,
 };
 use toolbox_plan::{InvalidSecretLineError, MAX_PASSWORD_BYTES, parse_secret_line};
-use zeroize::Zeroize as _;
+use zeroize::{Zeroize as _, Zeroizing};
 
 /// Room for `secret <step> ` and the newline around a password.
 const SECRET_LINE_OVERHEAD: usize = 32;
@@ -24,7 +24,7 @@ const USAGE_EXIT: u8 = 2;
 pub const ANSWER_QUEUE: usize = 64;
 
 enum AnswerLine {
-    Line(String),
+    Line(Zeroizing<String>),
     Rejected(&'static str),
     End,
 }
@@ -114,27 +114,26 @@ where
     }
 }
 
-/// Discards bytes to the next newline or the end of input, overwriting
-/// the buffer, so an overlong line leaves nothing for the next read.
+/// Discards bytes to the next newline or the end of input, so an overlong
+/// line leaves nothing for the next read. Nothing is copied out of the
+/// reader, whose own buffer is wiped as it is consumed.
 fn drain_line<R>(input: &mut R)
 where
     R: BufRead,
 {
-    let mut discard = Vec::new();
-
     loop {
-        discard.clear();
+        let (used, done) = match input.fill_buf() {
+            Ok([]) | Err(_) => return,
+            Ok(buffer) => buffer
+                .iter()
+                .position(|&byte| byte == b'\n')
+                .map_or((buffer.len(), false), |end| (end.saturating_add(1), true)),
+        };
 
-        match input.read_until(b'\n', &mut discard) {
-            Ok(0) | Err(_) => break,
-            Ok(_) => {
-                let done = discard.ends_with(b"\n");
-                discard.zeroize();
+        input.consume(used);
 
-                if done {
-                    break;
-                }
-            }
+        if done {
+            return;
         }
     }
 }
@@ -211,7 +210,7 @@ where
     match String::from_utf8(line) {
         Ok(mut text) => {
             text.truncate(text.trim_end_matches(['\n', '\r']).len());
-            Ok(AnswerLine::Line(text))
+            Ok(AnswerLine::Line(Zeroizing::new(text)))
         }
         Err(error) => {
             error.into_bytes().zeroize();

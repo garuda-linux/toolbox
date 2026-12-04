@@ -13,12 +13,14 @@ use std::collections::BTreeSet;
 use std::sync::Arc;
 
 pub use reads::{Ask, OrderReads};
-use toolbox_core::domains::{BuildOrder, InstalledPackages, drop_build};
+use toolbox_core::ChangeSet;
+use toolbox_core::domains::{BuildOrder, drop_build};
 use toolbox_core::features::packages::aur::{give_order, needing_orders};
-use toolbox_core::{ChangeSet, Snapshot};
 pub use toolbox_exec::RouteProblemError;
 use toolbox_plan::{BuildRun, InvalidNameError, PackageName};
+use toolbox_state::Snapshot;
 use toolbox_state::aur::RouteKind;
+use toolbox_state::parts::InstalledPackages;
 use toolbox_system::{AurOrderSource, ProbeError};
 use toolbox_text::OutsideText;
 
@@ -226,6 +228,7 @@ fn order_of(
 pub const fn route_text_id(kind: RouteKind) -> &'static str {
     match kind {
         RouteKind::NoAccount => "aur-route-no-account",
+        RouteKind::SystemAccount => "aur-route-system-account",
         RouteKind::Linked => "aur-route-linked",
         RouteKind::Shared => "aur-route-shared",
         RouteKind::ThroughSudo => "aur-route-through-sudo",

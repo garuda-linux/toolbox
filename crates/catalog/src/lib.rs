@@ -35,3 +35,8 @@ pub const INSTALLED_DIR: &str = env!("GARUDA_TOOLBOX_INSTALLED_DIR");
 fn source_dir() -> std::path::PathBuf {
     std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/catalog")
 }
+
+#[cfg(test)]
+fn id(text: &str) -> toolbox_plan::EntryId {
+    toolbox_plan::EntryId::new(text).unwrap()
+}

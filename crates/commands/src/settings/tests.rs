@@ -292,3 +292,33 @@ fn each_setting_is_named_as_clap_takes_it() {
         assert_eq!(key.to_possible_value().unwrap().get_name(), key.into_str());
     }
 }
+
+/// TOML's error spans lines. Only its first line is the error, the rest
+/// would read as a hint, so its words go to `detail` for `-v`.
+#[test]
+fn a_file_it_cannot_understand_is_one_error_with_its_hint() {
+    use crate::out::Json;
+
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("settings.toml");
+    std::fs::write(&path, "[general\n").unwrap();
+
+    let mut stdout = Vec::new();
+    let settings = OutputSettings {
+        json: Json::Read,
+        ..OutputSettings::default()
+    };
+
+    let mut out = Out::new(&mut stdout, settings);
+    set_in_file(&path, SettingKey::Aur, "on", &schemes(), &mut out);
+    let kept = out.finish().kept;
+
+    let said = serde_json::to_value(&kept[0]).unwrap();
+    let message = said["message"].as_str().unwrap();
+    assert!(!message.contains('\n'), "{message:?}");
+    assert_eq!(
+        said["hint"],
+        "fix the file, or remove it to start from the defaults"
+    );
+    assert!(said["detail"].as_str().unwrap().contains('\n'), "{said}");
+}

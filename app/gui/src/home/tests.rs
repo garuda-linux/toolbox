@@ -1,7 +1,9 @@
 use std::sync::Arc;
 
+use toolbox_core::ChangeSet;
 use toolbox_core::features::maintenance::Program;
-use toolbox_core::{ChangeSet, Snapshot};
+use toolbox_plan::Toggle;
+use toolbox_state::Snapshot;
 use toolbox_system::CallError;
 
 use super::{Home, HomeReaders};
@@ -36,14 +38,14 @@ fn the_upgrade_is_queued_and_taken_back() {
 
     let queued = click(
         &mut home,
-        HomeCommand::QueueUpgrade(true),
+        HomeCommand::QueueUpgrade(Toggle::On),
         &ChangeSet::default(),
     );
 
     let changes = queued.queued().unwrap().clone();
     assert_eq!(changes.len(), 1);
 
-    let dropped = click(&mut home, HomeCommand::QueueUpgrade(false), &changes);
+    let dropped = click(&mut home, HomeCommand::QueueUpgrade(Toggle::Off), &changes);
 
     assert!(dropped.queued().is_some_and(ChangeSet::is_empty));
 }

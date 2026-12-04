@@ -14,10 +14,10 @@ use std::fmt;
 use std::sync::Arc;
 
 use tokio::runtime::Handle;
-use toolbox_core::domains::AccountLockFlags;
 use toolbox_core::features::users::run::{PageRun, RunKind};
 use toolbox_plan::{Toggle, UserName};
 use toolbox_services::locks::Locks;
+use toolbox_state::accounts::AccountLockFlags;
 use toolbox_system::pkexec::HelperError;
 use toolbox_system::{LockError, LockSource};
 
@@ -108,7 +108,7 @@ impl Users {
     }
 
     pub fn started(&mut self, kind: RunKind, user: UserName) {
-        self.run = PageRun::Sent(kind, user);
+        self.run = PageRun::sent(kind, user);
     }
 
     pub fn dismiss_run(&mut self) {

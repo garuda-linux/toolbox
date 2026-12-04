@@ -15,7 +15,7 @@ use toolbox_exec::EventSink;
 use toolbox_plan::protocol::{Answer, Event, Mode, Outcome, encode};
 use toolbox_plan::{Plan, Step, UserAction};
 
-use crate::apply::{ApplyCommand, Launcher, OutputGate, PlanId, Report, Reporter, serve};
+use crate::apply::{ApplyCommand, Launcher, PlanId, Report, Reporter, serve};
 
 /// One step of a fake helper's script, run by `sh`.
 pub enum Act {
@@ -128,12 +128,9 @@ pub async fn serve_when(
     when: impl Fn(&Report) -> bool,
     then: Vec<ApplyCommand>,
 ) -> Vec<Report> {
-    let (commands, command_queue) = unbounded_channel();
+    let (commands, mut command_queue) = unbounded_channel();
     let (reports, report_queue) = crate::waking::channel(crate::waking::Wake::none());
-    let reporter = Reporter {
-        reports,
-        gate: OutputGate::default(),
-    };
+    let reporter = Reporter::new(reports);
 
     commands
         .send(ApplyCommand::Run {
@@ -141,7 +138,9 @@ pub async fn serve_when(
             plan,
         })
         .unwrap();
-    let serving = tokio::spawn(serve(command_queue, Arc::new(launcher), reporter));
+    let serving = tokio::spawn(async move {
+        serve(&mut command_queue, Arc::new(launcher), reporter).await;
+    });
 
     let mut pending = Some((commands, then));
     let mut seen = Vec::new();

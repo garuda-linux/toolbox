@@ -7,7 +7,7 @@ use crate::{ChangeSet, Single, Snapshot, SummaryCode};
 
 fn snapshot(on: bool) -> Snapshot {
     let mut snapshot = Snapshot::default();
-    snapshot.insert(HblockState(on));
+    snapshot.insert(HblockState(Toggle::from_on(on)));
     snapshot
 }
 

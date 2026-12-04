@@ -3,10 +3,11 @@
 //! votes, and Install or Remove.
 
 use egui::{Context, Ui};
-use toolbox_core::features::packages::aur::{AurPackage, row_state};
+use toolbox_core::features::packages::aur::row_state;
 use toolbox_core::features::packages::list::{Catalog, RowState};
 use toolbox_gui_kit::widgets::{ListItem, Tone, status_dot, tag_on_row};
 use toolbox_plan::PackageName;
+use toolbox_state::aur::AurPackage;
 
 use super::super::row::{Act, PackageRow, undone};
 use super::super::{PackagesPage, remove};

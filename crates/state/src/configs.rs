@@ -1,7 +1,6 @@
 use std::collections::BTreeMap;
 
-pub use toolbox_plan::ConfigEntryLocation;
-use toolbox_plan::{ConfigFileName, ConfigFilePath, EntryId, FetchRefusal};
+use toolbox_plan::{ConfigEntryLocation, ConfigFileName, ConfigFilePath, EntryId, FetchRefusal};
 use toolbox_text::OutsideText;
 
 #[derive(Clone, Debug, PartialEq, Eq)]

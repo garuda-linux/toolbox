@@ -2,11 +2,12 @@
 //! module facts are part of the snapshot.
 
 use toolbox_plan::Toggle;
+use toolbox_state::network::drivers::ModuleFacts;
 
 use super::drivers::{BROADCOM_FILE, OWN_FILE, entry, facts, module};
 use crate::domains::ModuleBlacklist;
 use crate::features::network::{
-    DriverDetail, DriverRow, ModuleFacts, driver_rows, recheck_blacklist, set_blacklisted,
+    DriverDetail, DriverRow, driver_rows, recheck_blacklist, set_blacklisted,
 };
 use crate::{ChangeSet, Snapshot};
 

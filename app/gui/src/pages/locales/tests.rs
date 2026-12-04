@@ -8,12 +8,14 @@ use std::sync::Arc;
 use egui::accesskit::Role;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable as _;
-use toolbox_core::Snapshot;
-use toolbox_core::domains::{CurrentSystemLocale, EnabledLocales, InstalledPackages, SyncPackages};
-use toolbox_core::features::locales::{
-    LanguageName, LocaleNames, Refusal, SupportedLocales, parse_supported,
-};
+use toolbox_core::features::locales::Refusal;
 use toolbox_plan::{LocaleEntry, LocaleName, PackageName};
+use toolbox_state::Snapshot;
+use toolbox_state::locales::{
+    CurrentSystemLocale, EnabledLocales, LanguageName, LocaleNames, SupportedLocales,
+    parse_supported,
+};
+use toolbox_state::parts::{InstalledPackages, SyncPackages};
 
 use super::LocalesPage;
 use crate::command::{AppCommand, Command, LocaleCommand};

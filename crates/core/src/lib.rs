@@ -6,7 +6,7 @@
 //! restart, it also needs its line in [`domains::all`].
 
 mod changes;
-pub mod domain;
+mod domain;
 pub mod domains;
 pub mod features;
 mod outcome;
@@ -24,4 +24,4 @@ pub use outcome::{Outcome, Owners};
 pub use planner::{plan, planned};
 pub use saved::{Domains, RegistryError, RestoreError, SAVED_VERSION, SavedChange, SavedChanges};
 pub use summary_code::SummaryCode;
-pub use toolbox_state::Snapshot;
+use toolbox_state::Snapshot;

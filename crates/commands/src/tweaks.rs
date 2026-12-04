@@ -11,10 +11,11 @@ use tokio::runtime::Runtime;
 use toolbox_cli::Exit;
 use toolbox_cli::args::{ReadList, TweaksCommand};
 use toolbox_cli::output::{Mark, Row};
+use toolbox_core::ChangeSet;
 use toolbox_core::features::tweaks::view::{Choices, Flip, Pick};
 use toolbox_core::features::tweaks::{self, Tweak};
-use toolbox_core::{ChangeSet, Snapshot};
 use toolbox_plan::{GarudaUpdateFlag, Toggle, VariantArray as _};
+use toolbox_state::Snapshot;
 
 use crate::act::run;
 use crate::change::fresh;

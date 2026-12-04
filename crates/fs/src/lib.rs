@@ -18,7 +18,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 /// The permission bits [`Permissions`] names, so callers need no rustix.
 pub use rustix::fs::Mode;
-use rustix::fs::{AtFlags, OFlags};
+use rustix::fs::{AtFlags, FileType, Gid, OFlags, Uid};
 use rustix::io::Errno;
 
 const NEW_FILE_FLAGS: OFlags = OFlags::WRONLY
@@ -60,8 +60,8 @@ enum ModeRule {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Owner {
-    pub user: u32,
-    pub group: u32,
+    pub user: Uid,
+    pub group: Gid,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -219,7 +219,8 @@ fn permissions(dir: BorrowedFd<'_>, name: &str, how: &Replace<'_>) -> io::Result
         ModeRule::KeepOr(new) => new,
     };
 
-    match rustix::fs::statat(dir, name, AtFlags::empty()) {
+    match rustix::fs::statat(dir, name, AtFlags::SYMLINK_NOFOLLOW) {
+        Ok(stat) if FileType::from_raw_mode(stat.st_mode) == FileType::Symlink => Ok(new),
         Ok(stat) => Ok(Permissions::Exactly(
             Mode::from_raw_mode(stat.st_mode).intersection(KEPT_BITS),
         )),
@@ -236,7 +237,7 @@ fn fill(
 ) -> io::Result<()> {
     // Before the mode, since a new owner clears set-id bits.
     if let Some(owner) = owner {
-        std::os::unix::fs::fchown(&fd, Some(owner.user), Some(owner.group))?;
+        rustix::fs::fchown(&fd, Some(owner.user), Some(owner.group))?;
     }
 
     // The umask (pkexec keeps the caller's) narrowed the creation mode.

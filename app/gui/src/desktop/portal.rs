@@ -3,15 +3,16 @@
 
 use egui::Theme;
 use toolbox_gui_kit::desktop::look::Portal;
-use toolbox_system::PortalSettings;
+use toolbox_system::{PortalSettings, Scheme};
 
 /// A setting the portal lacks stays unset, and an accent outside the unit
 /// range counts as unset too.
 pub fn look(settings: PortalSettings) -> Portal {
     Portal {
-        theme: settings
-            .dark
-            .map(|dark| if dark { Theme::Dark } else { Theme::Light }),
+        theme: settings.scheme.map(|scheme| match scheme {
+            Scheme::Dark => Theme::Dark,
+            Scheme::Light => Theme::Light,
+        }),
         accent: settings
             .accent
             .and_then(|(red, green, blue)| Portal::accent_from_unit_rgb(red, green, blue)),

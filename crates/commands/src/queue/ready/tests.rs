@@ -1,18 +1,20 @@
 use core::cell::Cell;
 use std::collections::{BTreeMap, BTreeSet};
+use std::sync::Arc;
 
 use toolbox_cli::Exit;
-use toolbox_core::domains::{
-    AccountLockFlags, AccountLocks, Accounts, AurPackages, AurWish, CurrentLoader, CurrentUser,
-};
+use toolbox_core::domains::{AccountLocks, AurPackages, AurWish};
 use toolbox_core::features::boot::set_loader;
 use toolbox_core::features::packages::aur::{AurNames, needing_orders};
 use toolbox_core::features::{Guard, Refusal};
 use toolbox_core::testing::Queue as _;
-use toolbox_core::{ChangeSet, SavedChanges, Snapshot};
+use toolbox_core::{ChangeSet, SavedChanges};
 use toolbox_plan::sdboot::{LoaderSetting, LoaderSettings};
 use toolbox_plan::{PackageName, Toggle, UserName};
 use toolbox_services::unprobed::UnprobedReads;
+use toolbox_state::Snapshot;
+use toolbox_state::accounts::{AccountLockFlags, Accounts, CurrentUser};
+use toolbox_state::boot::CurrentLoader;
 use toolbox_state::testing::aur::order::OCTOPI_GIT_STDOUT;
 use toolbox_system::testing::aur_orders::FakeAurOrders;
 
@@ -23,7 +25,7 @@ use crate::out::{Json, Out, OutputSettings};
 #[derive(Default)]
 struct Reads {
     locks: Option<AccountLockFlags>,
-    names: Option<AurNames>,
+    names: Option<Arc<AurNames>>,
     loader: Option<CurrentLoader>,
     asked_locks: Cell<usize>,
     asked_names: Cell<usize>,
@@ -36,7 +38,7 @@ impl UnprobedReads for Reads {
         self.locks.clone()
     }
 
-    fn aur_names(&self) -> Option<AurNames> {
+    fn aur_names(&self) -> Option<Arc<AurNames>> {
         self.asked_names.set(self.asked_names.get() + 1);
         self.names.clone()
     }
@@ -114,10 +116,10 @@ fn a_restored_lock_without_the_flags_is_refused() {
 #[test]
 fn a_restored_build_reads_the_names_of_the_aur() {
     let reads = Reads {
-        names: Some(AurNames {
+        names: Some(Arc::new(AurNames {
             names: BTreeSet::new(),
             ..AurNames::default()
-        }),
+        })),
         ..Reads::default()
     };
 
@@ -244,10 +246,10 @@ fn a_refusal_under_json_is_one_error_line() {
 #[test]
 fn a_build_waiting_for_its_order_is_read_before_the_plan_and_refused_without_one() {
     let reads = Reads {
-        names: Some(AurNames {
+        names: Some(Arc::new(AurNames {
             names: BTreeSet::from([PackageName::new("yay-bin").unwrap()]),
             ..AurNames::default()
-        }),
+        })),
         ..Reads::default()
     };
 
@@ -269,10 +271,10 @@ fn a_build_waiting_for_its_order_is_read_before_the_plan_and_refused_without_one
 #[test]
 fn a_build_with_its_order_is_built_before_the_plan() {
     let reads = Reads {
-        names: Some(AurNames {
+        names: Some(Arc::new(AurNames {
             names: BTreeSet::from([PackageName::new("octopi-git").unwrap()]),
             ..AurNames::default()
-        }),
+        })),
         ..Reads::default()
     };
 

@@ -4,12 +4,13 @@ mod tests;
 
 use toolbox_plan::sdboot::SdBootMenu;
 use toolbox_plan::{DefaultEntry, DkmsBuild, GrubMenu, KernelRelease, PackageName, Toggle};
+use toolbox_state::boot::BootLoader;
 
 use super::{
     DkmsEntry, Kernel, KernelReleases, Listed, ModuleState, ModuleStatus, RunningKernel,
     build_release, builds_for, kernels_of, lacks_headers, modules, releases_of,
 };
-use crate::domains::{BootLoader, DkmsBuilds, Packages};
+use crate::domains::{DkmsBuilds, Packages};
 use crate::features::toggles::shown::Control;
 use crate::{ChangeSet, Snapshot, features};
 

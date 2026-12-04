@@ -9,8 +9,6 @@
 //! users) never may.
 
 #[cfg(test)]
-mod capped_tests;
-#[cfg(test)]
 mod tests;
 
 use core::time::Duration;

@@ -9,8 +9,8 @@ use std::sync::Arc;
 
 use parking_lot::Mutex;
 use tokio::runtime::Handle;
-use toolbox_core::Snapshot;
 use toolbox_gui_kit::Loadable;
+use toolbox_state::Snapshot;
 use toolbox_system::{Probe, ProbeError, ProbeIssue};
 
 use crate::reader::{self, ReadError, ReaderHandle};

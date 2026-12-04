@@ -94,11 +94,11 @@ pub fn show(ctx: &Context, commands: &CommandSender) {
     };
 
     let asked = question(ctx, pending_id().with("dialog"), texts);
-    if asked.confirmed {
+    if asked.is_confirmed() {
         commands.send(pending.command());
     }
 
-    if asked.done {
+    if asked.is_done() {
         ctx.data_mut(|data| data.remove::<Pending>(pending_id()));
     }
 }

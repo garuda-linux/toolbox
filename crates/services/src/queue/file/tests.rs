@@ -5,8 +5,9 @@ use parking_lot::Mutex;
 use tempfile::TempDir;
 use toolbox_core::domains::Packages;
 use toolbox_core::testing::Queue as _;
-use toolbox_core::{ChangeSet, RestoreError, SAVED_VERSION, Snapshot};
+use toolbox_core::{ChangeSet, RestoreError, SAVED_VERSION};
 use toolbox_plan::{PackageName, Toggle};
+use toolbox_state::Snapshot;
 
 use super::{Restored, applied_elsewhere, in_order, keep_aside, lock, lock_with_note, read};
 use crate::queue::Queue;

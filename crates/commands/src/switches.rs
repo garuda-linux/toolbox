@@ -46,7 +46,7 @@ pub fn show(show: &EntryShow, out: &mut Out<'_>) -> Exit {
     let found = rows.iter().find(|row| row.id == show.id).and_then(|row| {
         pages
             .iter()
-            .find_map(|(_, catalog)| catalog.entry(show.id.as_str()))
+            .find_map(|(_, catalog)| catalog.entry(&show.id))
             .map(|entry| shown(row, entry))
     });
 

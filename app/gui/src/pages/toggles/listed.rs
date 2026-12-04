@@ -14,6 +14,7 @@ use toolbox_gui_kit::fonts::{self, BODY, SMALL, Weight};
 use toolbox_gui_kit::icons::{self, Icon};
 use toolbox_gui_kit::tokens;
 use toolbox_gui_kit::widgets::{ListItem, Tone, highlighted};
+use toolbox_plan::EntryId;
 
 use super::{catalog_text, control, count_text, entry};
 use crate::catalogs::CatalogId;
@@ -55,7 +56,7 @@ pub(super) struct SectionRows {
 
 #[derive(Debug)]
 pub struct EntryRow {
-    pub id: String,
+    pub id: EntryId,
     pub title: String,
     /// What screen readers say for the row: the title and its note.
     pub name: String,
@@ -172,7 +173,7 @@ impl EntryRow {
     ) -> Self {
         let ctx = ui.ctx();
         let tokens = tokens::current(ctx);
-        let title = catalog_text(ctx, catalog, entry.entry.id(), entry.entry.title());
+        let title = catalog_text(ctx, catalog, entry.entry.id().as_str(), entry.entry.title());
         let ink = if entry.changeable() {
             tokens.text
         } else {
@@ -204,7 +205,7 @@ impl EntryRow {
 
         let url = entry.entry.url().map(str::to_owned);
         Self {
-            id: entry.entry.id().to_owned(),
+            id: entry.entry.id().clone(),
             name,
             title_job: Arc::new(title_job),
             description: Arc::new(description),
@@ -227,7 +228,7 @@ impl EntryRow {
 
 impl ListItem for EntryRow {
     fn key(&self) -> &str {
-        &self.id
+        self.id.as_str()
     }
 
     fn name(&self) -> &str {

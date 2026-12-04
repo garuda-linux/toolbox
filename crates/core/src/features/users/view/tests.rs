@@ -1,10 +1,11 @@
 use toolbox_plan::{FullName, ShellPath};
+use toolbox_state::accounts::Accounts;
+use toolbox_state::parts::AvailableShells;
 
 use super::{
     Shown, accounts_known, admin_group, choices, choices_holding, group_names, groups, shells,
     users,
 };
-use crate::domains::{Accounts, AvailableShells};
 use crate::features::users::listing::GroupOrder;
 use crate::features::users::{add_group, set_full_name, set_shell};
 use crate::test_support::{group, group_name, user, user_name};
@@ -162,6 +163,6 @@ fn the_lock_entry_takes_a_queued_wish_back_before_it_flips() {
         Some(LockAction::Lock)
     );
     assert_eq!(LockAction::of(None, None), None);
-    assert!(LockAction::UnqueueLock.locked());
-    assert!(!LockAction::Unlock.locked());
+    assert_eq!(LockAction::UnqueueLock.locked(), Toggle::On);
+    assert_eq!(LockAction::Unlock.locked(), Toggle::Off);
 }

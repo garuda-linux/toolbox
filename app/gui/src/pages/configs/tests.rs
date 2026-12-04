@@ -7,12 +7,13 @@ use egui::accesskit::Role;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable as _;
 use toolbox_catalog::ConfigFileCatalog;
+use toolbox_core::features::PlanEnd;
 use toolbox_core::features::configs::session::{Changes, Compared, EditedFile, Fetched, Session};
 use toolbox_core::features::configs::viewing::{Viewed, Viewing};
-use toolbox_core::features::configs::{Found, Link, Listing};
 use toolbox_plan::{
     ConfigFilePath, ConfigText, EditCopy, Editor, FetchRefusal, WritableConfigPath,
 };
+use toolbox_state::configs::{Found, Link, Listing};
 
 use super::ConfigsPage;
 use crate::command::{Command, ConfigsCommand};
@@ -129,7 +130,7 @@ pub fn reviewing_with(file: EditedFile, changes: Changes) -> Session {
         target: file,
     }));
     session.plan_started();
-    session.plan_finished(true);
+    session.plan_finished(PlanEnd::Succeeded);
     session.compared(Ok(Compared::Changed(changes)));
     session
 }

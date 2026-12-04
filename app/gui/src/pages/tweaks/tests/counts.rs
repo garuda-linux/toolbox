@@ -3,7 +3,7 @@
 
 use egui::accesskit::Role;
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
-use toolbox_core::Snapshot;
+use toolbox_state::Snapshot;
 
 use super::{Shown, TweaksPage, shipped};
 use crate::testing::PageFixture;

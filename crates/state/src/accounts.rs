@@ -3,13 +3,9 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use toolbox_plan::{GroupName, HomeDirectory, ShellPath, Toggle, UserName};
+use toolbox_plan::procedure::FIRST_USER_ID;
+use toolbox_plan::{GroupName, HomeDirectory, PEOPLE, ShellPath, Toggle, UserName};
 use toolbox_text::OutsideText;
-
-/// `UID_MIN` and `UID_MAX` of `/etc/login.defs`: the ids useradd gives to
-/// people. Below are system accounts, above `nobody` and container ranges.
-pub(crate) const FIRST_REGULAR_ID: u32 = 1000;
-pub(crate) const LAST_REGULAR_ID: u32 = 60_000;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct User {
@@ -40,8 +36,8 @@ impl User {
         toolbox_text::checked_text(&self.shell)
     }
 
-    pub const fn is_regular(&self) -> bool {
-        self.uid >= FIRST_REGULAR_ID && self.uid <= LAST_REGULAR_ID
+    pub fn is_regular(&self) -> bool {
+        PEOPLE.contains(&self.uid)
     }
 
     /// Every account with user id 0 is root, whatever it is called.
@@ -61,7 +57,7 @@ pub struct Group {
 
 impl Group {
     pub const fn is_system(&self) -> bool {
-        self.gid < FIRST_REGULAR_ID
+        self.gid < FIRST_USER_ID
     }
 }
 

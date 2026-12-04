@@ -7,7 +7,7 @@ mod tests;
 use std::borrow::Cow;
 
 use toolbox_plan::{PackageName, PlannedAction, RootAction, Toggle};
-pub use toolbox_state::parts::{InstalledPackages, SyncPackages};
+use toolbox_state::parts::InstalledPackages;
 
 use super::{on_off, toggled};
 use crate::SummaryCode;

@@ -5,7 +5,7 @@ mod tests;
 use egui::Ui;
 use toolbox_core::features::boot::{kernel_default, wanted_loader};
 use toolbox_gui_kit::UiExt as _;
-use toolbox_gui_kit::widgets::{Tone, card};
+use toolbox_gui_kit::widgets::{Place, Tone, card};
 use toolbox_plan::LoaderDefault;
 use toolbox_plan::sdboot::{LoaderSetting, MAX_ENTRIES, SdBootMenu};
 use toolbox_services::boot_menu::Menu;
@@ -128,5 +128,5 @@ fn fact(ui: &mut Ui, title: &str, description: &str) {
         current: None,
     };
 
-    row(ui, true, &words, 0.0, |_ui| {});
+    row(ui, Place::First, &words, 0.0, |_ui| {});
 }

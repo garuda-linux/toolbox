@@ -4,9 +4,10 @@ mod unread;
 use egui::accesskit::Role;
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
+use toolbox_core::features::bootrepair::Target;
 use toolbox_core::features::bootrepair::page::{Facts, Offer, Progress};
-use toolbox_core::features::bootrepair::{Firmware, RepairFacts, Target, Tool, parse_lsblk};
 use toolbox_plan::{PartitionDevice, Password, RepairRoot, RootLayout, VolumeDevice};
+use toolbox_state::bootrepair::{Firmware, RepairFacts, Tool, parse_lsblk};
 use toolbox_system::{DryRunRepair, RepairSource as _};
 
 use super::BootRepairPage;

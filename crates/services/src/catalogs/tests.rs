@@ -4,8 +4,9 @@ use std::path::{Path, PathBuf};
 use strum::VariantArray as _;
 use tempfile::TempDir;
 use toolbox_catalog::{COMPONENTS, LoadCode};
+use toolbox_plan::EntryId;
 
-use super::{AppCatalogs, CatalogId, Toggles, catalog_dir_in};
+use super::{AppCatalogs, Build, CatalogId, Toggles, catalog_dir_in};
 use crate::page::PageId;
 
 fn source_tree() -> PathBuf {
@@ -18,28 +19,28 @@ fn variable(key: &str) -> Option<OsString> {
 
 #[test]
 fn the_variable_names_the_folder() {
-    let dir = catalog_dir_in(variable, true);
+    let dir = catalog_dir_in(variable, Build::Development);
 
     assert_eq!(dir, PathBuf::from("/srv/catalog"));
 }
 
 #[test]
 fn a_development_build_reads_the_source_tree() {
-    let dir = catalog_dir_in(|_| None, true);
+    let dir = catalog_dir_in(|_| None, Build::Development);
 
     assert_eq!(dir, source_tree().canonicalize().unwrap());
 }
 
 #[test]
 fn a_release_ignores_the_variable() {
-    let dir = catalog_dir_in(variable, false);
+    let dir = catalog_dir_in(variable, Build::Release);
 
     assert_eq!(dir, PathBuf::from(toolbox_catalog::INSTALLED_DIR));
 }
 
 #[test]
 fn a_release_never_reads_the_source_tree() {
-    let dir = catalog_dir_in(|_| None, false);
+    let dir = catalog_dir_in(|_| None, Build::Release);
 
     assert_eq!(dir, PathBuf::from(toolbox_catalog::INSTALLED_DIR));
 }
@@ -49,7 +50,11 @@ fn the_components_catalog_loads() {
     let toggles = Toggles::load(&source_tree(), COMPONENTS);
 
     let catalog = toggles.catalog.unwrap();
-    assert!(catalog.entry("pipewire-support").is_some());
+    assert!(
+        catalog
+            .entry(&EntryId::new("pipewire-support").unwrap())
+            .is_some()
+    );
     assert_eq!(toggles.icon_dir, source_tree().join("icons/components"));
 }
 
@@ -86,7 +91,11 @@ fn the_set_hands_out_each_catalog_and_its_edits() {
         .as_ref()
         .unwrap();
 
-    assert!(components.entry("pipewire-support").is_some());
+    assert!(
+        components
+            .entry(&EntryId::new("pipewire-support").unwrap())
+            .is_some()
+    );
 
     // The System Tweaks catalog is the one that edits the user's config files.
     assert_ne!(catalogs.config_edits(), []);
@@ -96,7 +105,7 @@ fn the_set_hands_out_each_catalog_and_its_edits() {
             .catalog
             .as_ref()
             .unwrap()
-            .entry("profile-sync-daemon")
+            .entry(&EntryId::new("profile-sync-daemon").unwrap())
             .is_some()
     );
 }
@@ -107,7 +116,10 @@ fn the_gaming_catalog_loads_with_its_pictures() {
 
     let gaming = catalogs.get(CatalogId::Gaming);
     let catalog = gaming.catalog.as_ref().unwrap();
-    let itch = catalog.entry("itch-setup-bin").unwrap();
+    let itch = catalog
+        .entry(&EntryId::new("itch-setup-bin").unwrap())
+        .unwrap();
+
     assert!(gaming.icon_dir.join(itch.icon().unwrap()).is_file());
 }
 
@@ -116,7 +128,10 @@ fn an_entry_is_looked_up_by_its_picture_then_its_package() {
     let catalogs = super::Catalogs::load(&source_tree());
     let gaming = catalogs.get(CatalogId::Gaming).catalog.as_ref().unwrap();
 
-    let heroic = gaming.entry("heroic-games-launcher-bin").unwrap();
+    let heroic = gaming
+        .entry(&EntryId::new("heroic-games-launcher-bin").unwrap())
+        .unwrap();
+
     assert_eq!(
         super::icon_names(heroic),
         ["heroic-icon", "heroic-games-launcher-bin"]
@@ -139,7 +154,11 @@ fn the_app_categories_load_together() {
         apps.apps.all().next().unwrap().category.id().as_str(),
         "documents"
     );
-    assert!(apps.apps.all().any(|hit| hit.entry.id() == "firefox"));
+    assert!(
+        apps.apps
+            .all()
+            .any(|hit| hit.entry.id().as_str() == "firefox")
+    );
 }
 
 #[test]

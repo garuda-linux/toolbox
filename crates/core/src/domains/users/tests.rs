@@ -4,10 +4,12 @@ use toolbox_plan::procedure::Invocation;
 use toolbox_plan::{
     FullName, HomeChange, HomeDirectory, HomeFiles, HomeFolder, PlannedAction, ShellPath, Toggle,
 };
+use toolbox_state::accounts::Accounts;
+use toolbox_state::parts::CurrentShells;
 
 use super::{AccountLocks, FullNames, HomeFolders, NewGroups, RemovedGroups, RemovedUsers};
 use crate::domain::{Queued, Summary};
-use crate::domains::{Accounts, CurrentShells, Groups, LoginShells};
+use crate::domains::{Groups, LoginShells};
 use crate::test_support::{group, group_name, membership, restored, user, user_name, views};
 use crate::{ChangeSet, Snapshot, SummaryCode, plan};
 

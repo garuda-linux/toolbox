@@ -1,11 +1,9 @@
 #[cfg(test)]
 mod tests;
 
-use std::io::IsTerminal as _;
-
 use toolbox_cli::Exit;
 use toolbox_cli::args::{Completions, Help};
-use toolbox_cli::output::Style;
+use toolbox_cli::output::{Stream, Style};
 
 use super::out::{say_error, style_on};
 use crate::out::Out;
@@ -31,7 +29,7 @@ pub fn help(args: &Help, out: &mut Out<'_>) -> Exit {
         }
     };
 
-    let style = style_on(out.settings().color, std::io::stdout().is_terminal());
+    let style = style_on(out.settings().color, Stream::of(&std::io::stdout()));
     write!(out, "{}", long_help(&command, style));
     Exit::Success
 }

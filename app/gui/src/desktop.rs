@@ -10,6 +10,7 @@ mod portal;
 use std::sync::Arc;
 
 use egui::FontDefinitions;
+use toolbox_gui_kit::desktop::FontSpec;
 use toolbox_gui_kit::desktop::look::{Look, Sources};
 use toolbox_gui_kit::fonts::{self, FontFile, UiFaces};
 use toolbox_gui_kit::icons::ThemeIcons;
@@ -38,6 +39,36 @@ impl Default for DesktopLook {
             emoji_font: None,
             icons: None,
             app_icons: None,
+        }
+    }
+}
+
+/// The fonts a look puts in egui's atlas, so a look that names the same
+/// ones does not rebuild it.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Fonts {
+    pub ui: Option<FontSpec>,
+    pub fixed: Option<FontSpec>,
+    pub emoji: Emoji,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Emoji {
+    #[default]
+    Missing,
+    Found,
+}
+
+impl Fonts {
+    pub fn of(desktop: &DesktopLook) -> Self {
+        Self {
+            ui: desktop.look.font.clone(),
+            fixed: desktop.look.fixed_font.clone(),
+            emoji: if desktop.emoji_font.is_some() {
+                Emoji::Found
+            } else {
+                Emoji::Missing
+            },
         }
     }
 }

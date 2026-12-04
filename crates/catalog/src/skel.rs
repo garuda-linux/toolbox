@@ -79,6 +79,8 @@ impl SkelCatalog {
                 return Err(invalid(RuleError::EmptyName));
             }
 
+            source::hides_nothing(&entry.name).map_err(invalid)?;
+
             if entry.files.is_empty() {
                 return Err(invalid(RuleError::NoFiles));
             }
@@ -107,8 +109,8 @@ impl SkelCatalog {
         &self.entries
     }
 
-    pub fn entry(&self, id: &str) -> Option<&SkelEntry> {
-        self.entries.iter().find(|entry| entry.id.as_str() == id)
+    pub fn entry(&self, id: &EntryId) -> Option<&SkelEntry> {
+        self.entries.iter().find(|entry| &entry.id == id)
     }
 }
 

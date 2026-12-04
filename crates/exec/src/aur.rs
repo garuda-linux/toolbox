@@ -20,7 +20,9 @@ use rustix::fs::{AtFlags, FileType, FlockOperation, Mode, OFlags};
 use rustix::io::Errno;
 use toolbox_plan::procedure::{Command, Program};
 use toolbox_plan::protocol::Outcome;
-use toolbox_plan::{AUR_STORE, BuildRun, Caller, InstallReason, PackageName, TargetList};
+use toolbox_plan::{
+    AUR_STORE, AccountId, BuildRun, Caller, InstallReason, PackageName, TargetList,
+};
 
 use self::route::owned_and_closed;
 use crate::secure::{self, DIR_FLAGS, READ_FLAGS};
@@ -120,7 +122,7 @@ pub fn install(
     pacman: impl FnOnce(&Command) -> Outcome,
 ) -> Result<Outcome, StageError> {
     let caller = caller.ok_or(StageError::NoCaller)?;
-    let home = route::home_entry(root, caller.uid())?;
+    let home = route::home_entry(root, caller.account())?;
     let _held = hold_store(root)?;
     let copies = stage(root, caller, &home, built.run, built.packages).inspect_err(|_| {
         // A copy that failed halfway leaves a part of it.
@@ -176,7 +178,7 @@ pub fn stage(
     run: &BuildRun,
     packages: &TargetList<PackageName>,
 ) -> Result<Vec<PathBuf>, StageError> {
-    let uid = caller.uid();
+    let uid = caller.account();
     let built = built_folder(root, uid, home, run)?;
     let files = secure::regular_files(&built).map_err(StageError::at(run.as_str()))?;
 
@@ -299,7 +301,12 @@ fn remove_run_folder(store: &OwnedFd, name: &CStr) -> Result<(), StageError> {
     Ok(())
 }
 
-fn built_folder(root: &Path, uid: u32, home: &Path, run: &BuildRun) -> Result<OwnedFd, StageError> {
+fn built_folder(
+    root: &Path,
+    uid: AccountId,
+    home: &Path,
+    run: &BuildRun,
+) -> Result<OwnedFd, StageError> {
     let route = route::walk(root, home, home, uid)?;
     let mut folder = route.folder;
 
@@ -310,7 +317,7 @@ fn built_folder(root: &Path, uid: u32, home: &Path, run: &BuildRun) -> Result<Ow
     open_part(&folder, run.as_str(), uid)
 }
 
-fn open_part(folder: &OwnedFd, part: &str, uid: u32) -> Result<OwnedFd, StageError> {
+fn open_part(folder: &OwnedFd, part: &str, uid: AccountId) -> Result<OwnedFd, StageError> {
     let next =
         rustix::fs::openat(folder, part, DIR_FLAGS, Mode::empty()).map_err(StageError::at(part))?;
 
@@ -336,7 +343,7 @@ fn only_file<'files>(
 
 /// The package file `name`, opened once: the checks and the copy read the
 /// same file, whatever the name points at later.
-fn checked(built: &OwnedFd, name: &str, uid: u32) -> Result<OwnedFd, StageError> {
+fn checked(built: &OwnedFd, name: &str, uid: AccountId) -> Result<OwnedFd, StageError> {
     let source = rustix::fs::openat(built, name, PACKAGE_READ, Mode::empty())
         .map_err(StageError::at(name))?;
 

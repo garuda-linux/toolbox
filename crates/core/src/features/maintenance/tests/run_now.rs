@@ -1,8 +1,8 @@
 use std::collections::BTreeSet;
 
 use toolbox_plan::{Plan, RootAction, Toggle, Upgrader, UserAction};
+use toolbox_state::parts::InstalledPackages;
 
-use crate::domains::InstalledPackages;
 use crate::features::maintenance::{
     GARUDA_UPDATE_PACKAGE, Program, RunNow, queue_upgrade, upgrade_queued,
 };

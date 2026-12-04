@@ -88,7 +88,7 @@ pub fn text(checks: &[Check], paint: Paint) -> String {
 
 /// Gathers the facts, prints the checks and exits 9 when one needs a fix.
 pub fn run(read: Read, runtime: &Runtime, out: &mut Out<'_>) -> Exit {
-    let facts = spinner::while_reading(read.json || out.quiet(), || facts::gather(runtime));
+    let facts = spinner::while_reading(out.spin(), || facts::gather(runtime));
     let found = checks(&facts);
 
     print_one(read, &found, out, |paint, found| text(found, paint));

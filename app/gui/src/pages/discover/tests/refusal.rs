@@ -4,10 +4,11 @@ use std::sync::Arc;
 
 use egui::accesskit::Role;
 use egui_kittest::kittest::Queryable as _;
-use toolbox_core::domains::{InstalledPackages, SyncPackages};
-use toolbox_core::features::packages::{InstallReason, LocalNode, PackageGraph};
-use toolbox_core::{ChangeSet, Snapshot};
+use toolbox_core::ChangeSet;
 use toolbox_plan::Toggle;
+use toolbox_state::Snapshot;
+use toolbox_state::packages::{InstallReason, LocalNode, PackageGraph};
+use toolbox_state::parts::{InstalledPackages, SyncPackages};
 
 use super::searching_firefox;
 use crate::catalogs::Catalogs;
@@ -52,7 +53,7 @@ fn a_refused_switch_shows_why_until_dismissed() {
     let mut pages = TogglePages::new(Arc::new(catalogs()));
     let handled = pages.handle(
         &AppCommand::Discover(DiscoverCommand::Toggle {
-            app: "firefox".to_owned(),
+            app: toolbox_plan::EntryId::new("firefox").unwrap(),
             wish: Toggle::Off,
         }),
         &ChangeSet::default(),

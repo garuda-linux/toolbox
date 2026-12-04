@@ -3,7 +3,7 @@ use std::borrow::Cow;
 use egui::Context;
 use toolbox_core::features::RefusalText as _;
 use toolbox_core::features::users::input::InputProblem;
-use toolbox_core::features::users::run::{PageRun, RunKind};
+use toolbox_core::features::users::run::{PageRun, RunKind, RunPhase};
 use toolbox_plan::{InvalidFullNameError, InvalidPasswordError};
 use toolbox_services::locks::Locks;
 use toolbox_system::pkexec::Refusal;
@@ -66,23 +66,26 @@ pub const fn refused_lock_id(refusal: Refusal) -> &'static str {
 }
 
 pub fn run(ctx: &Context, run: &PageRun) -> Option<Cow<'static, str>> {
-    let id = match run {
-        PageRun::None => return None,
-        PageRun::Sent(kind, _) | PageRun::Running(kind, _) => match kind {
-            RunKind::Password => "users-run-password-running",
-            RunKind::NewAccount => "users-run-new-account-running",
-        },
-        PageRun::Done(kind, _) => match kind {
-            RunKind::Password => "users-run-password-done",
-            RunKind::NewAccount => "users-run-new-account-done",
-        },
-        PageRun::Failed(kind, _) => match kind {
-            RunKind::Password => "users-run-password-failed",
-            RunKind::NewAccount => "users-run-new-account-failed",
-        },
+    let PageRun::Run { kind, user, phase } = run else {
+        return None;
     };
 
-    Some(i18n::text_with(ctx, id, &[("user", Arg::from(run.user()))]))
+    let id = match (kind, phase) {
+        (RunKind::Password, RunPhase::Sent | RunPhase::Running) => "users-run-password-running",
+        (RunKind::NewAccount, RunPhase::Sent | RunPhase::Running) => {
+            "users-run-new-account-running"
+        }
+        (RunKind::Password, RunPhase::Done) => "users-run-password-done",
+        (RunKind::NewAccount, RunPhase::Done) => "users-run-new-account-done",
+        (RunKind::Password, RunPhase::Failed) => "users-run-password-failed",
+        (RunKind::NewAccount, RunPhase::Failed) => "users-run-new-account-failed",
+    };
+
+    Some(i18n::text_with(
+        ctx,
+        id,
+        &[("user", Arg::from(user.as_str()))],
+    ))
 }
 
 pub fn list(ctx: &Context, names: impl IntoIterator<Item = impl AsRef<str>>) -> String {

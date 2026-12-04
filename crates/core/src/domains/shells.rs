@@ -4,7 +4,7 @@ mod tests;
 use std::borrow::Cow;
 
 use toolbox_plan::{RootAction, ShellPath, UserName};
-pub use toolbox_state::parts::{AvailableShells, CurrentShells};
+use toolbox_state::parts::CurrentShells;
 
 use super::each;
 use crate::SummaryCode;

@@ -10,15 +10,15 @@ use tokio::io::{AsyncBufReadExt as _, AsyncWriteExt as _, BufReader, Lines};
 use tokio::net::UnixStream;
 use tokio::process::{Child, ChildStdout};
 use tokio::task::JoinHandle;
-use toolbox_core::features::console::HelperFailure;
 use toolbox_plan::protocol::{Answer, Event, Mode, Outcome, Request, decode, encode};
 use toolbox_plan::{RootAction, Step, StepId};
 use tracing::Span;
+use zeroize::Zeroize as _;
 
 use self::process::{forward_stderr, spawn};
 use self::verdict::{Complaints, finish};
 use super::handle::Reporter;
-use super::{ApplyCommand, Launcher, Report, Run};
+use super::{ApplyCommand, HelperFault, Launcher, Report, Run};
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 enum Heard {
@@ -58,8 +58,7 @@ impl Session {
         // Checked before the helper starts: it would wait for a line that
         // never comes.
         if let Some(step) = missing_secret(request) {
-            run.reporter
-                .helper_failed(HelperFailure::MissingSecret, step.to_string());
+            run.reporter.helper_failed(HelperFault::MissingSecret(step));
             return None;
         }
 
@@ -67,14 +66,13 @@ impl Session {
             Ok(started) => started,
             Err(error) => {
                 run.reporter
-                    .helper_failed(HelperFailure::Start, error.to_string());
+                    .helper_failed(HelperFault::Start(error.to_string()));
                 return None;
             }
         };
 
         let Some(stdout) = child.stdout.take() else {
-            run.reporter
-                .helper_failed(HelperFailure::NoPipes, String::new());
+            run.reporter.helper_failed(HelperFault::NoPipes);
             return None;
         };
 
@@ -210,8 +208,12 @@ impl Session {
                 }
 
                 // In parts: the helper refuses an input above its limit.
-                for answer in run.answer_for(command).into_iter().flat_map(Answer::parts) {
+                for mut answer in run.answer_for(command).into_iter().flat_map(Answer::parts) {
                     send(&mut self.stdin, &answer).await;
+
+                    if let Answer::Input { data } = &mut answer {
+                        data.zeroize();
+                    }
                 }
 
                 Turn::Answered
@@ -323,13 +325,14 @@ async fn send<T>(stdin: &mut UnixStream, message: &T)
 where
     T: serde::Serialize + Sync,
 {
-    let Ok(line) = encode(message).inspect_err(|error| {
+    let Ok(mut line) = encode(message).inspect_err(|error| {
         tracing::warn!("answer to the helper not sent: {error}");
     }) else {
         return;
     };
 
     write(stdin, line.as_bytes()).await;
+    line.zeroize();
 }
 
 async fn write(stdin: &mut UnixStream, bytes: &[u8]) {

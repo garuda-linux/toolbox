@@ -1,10 +1,10 @@
 use std::collections::BTreeMap;
 
 use toolbox_plan::Toggle;
+use toolbox_state::locales::{parse_identification, source_name};
 
 use super::super::{
     Filter, LanguageName, LanguagePack, LocaleNames, PackOrder, PackRow, pack_order,
-    parse_identification, source_name,
 };
 use super::{all, rows, snapshot};
 use crate::test_support::{locale, package};

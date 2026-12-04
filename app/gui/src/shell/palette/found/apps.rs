@@ -25,7 +25,7 @@ pub fn found(
     let ranked = offered.filter_map(|(_, hit)| {
         let rank = hit.rank(needle)?;
         let title = hit.entry.title();
-        let kept = package(hit.entry).map_or_else(|| hit.entry.id(), PackageName::as_str);
+        let kept = package(hit.entry).map_or_else(|| hit.entry.id().as_str(), PackageName::as_str);
 
         let row = Row {
             name: title.to_owned(),

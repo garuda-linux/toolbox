@@ -5,12 +5,12 @@ use std::collections::BTreeSet;
 use std::sync::{Arc, mpsc};
 
 use tokio::runtime::Runtime;
-use toolbox_core::Snapshot;
-use toolbox_core::domains::InstalledPackages;
 use toolbox_core::features::packages::aur::upgrade::{AurUpgrade, Start, start};
 use toolbox_plan::{PlannedAction, UserAction};
 use toolbox_services::testing::until;
+use toolbox_state::Snapshot;
 use toolbox_state::aur::AurRoute;
+use toolbox_state::parts::InstalledPackages;
 use toolbox_state::testing::aur::order::OCTOPI_GIT_STDOUT;
 use toolbox_system::testing::aur_orders::{FakeAurOrders, GatedAurOrders};
 

@@ -7,6 +7,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 use tokio::runtime::Runtime;
+use toolbox_core::features::PlanEnd;
 use toolbox_core::features::maintenance::Tool;
 use toolbox_core::features::maintenance::page::{LaunchCause, PageTool};
 use toolbox_plan::Mirrorlist;
@@ -16,7 +17,7 @@ use super::{
     MIRRORS, Recorder, all_installed, as_launcher, landed, maintenance, none_installed, settle,
 };
 use crate::maintenance::{Maintenance, MaintenanceProblem, MaintenanceSetup};
-use crate::page_service::{PageService as _, PlanEnd};
+use crate::page_service::PageService as _;
 
 /// Counts its rankings, each of which answers at once.
 #[derive(Debug, Default)]
@@ -34,14 +35,11 @@ fn a_tool_still_missing_after_its_install_says_so() {
     let runtime = Runtime::new().unwrap();
     let mut maintenance = maintenance(&runtime, Ok(MIRRORS), Path::new("/"), Path::new("/"));
     let launcher = Arc::new(Recorder::default());
-    maintenance.open_tool(
-        PageTool::Program(Tool::BtrfsAssistant),
-        &none_installed(),
-        Some(&*launcher),
-    );
+    maintenance.set_launcher(Some(as_launcher(&launcher)));
+    maintenance.open_tool(PageTool::Program(Tool::BtrfsAssistant), &none_installed());
 
     maintenance.plan_started();
-    maintenance.finish_plan(PlanEnd::Succeeded, |_| false, Some(as_launcher(&launcher)));
+    maintenance.finish_plan(PlanEnd::Succeeded, |_| false);
     landed(&mut maintenance);
 
     assert!(launcher.started.lock().is_empty());
@@ -59,10 +57,10 @@ fn a_tool_still_missing_after_its_install_says_so() {
 fn rate_mirrors_still_missing_after_its_install_says_so() {
     let runtime = Runtime::new().unwrap();
     let mut maintenance = maintenance(&runtime, Ok(MIRRORS), Path::new("/"), Path::new("/"));
-    maintenance.open_tool(PageTool::ChaoticMirrors, &none_installed(), None);
+    maintenance.open_tool(PageTool::ChaoticMirrors, &none_installed());
 
     maintenance.plan_started();
-    maintenance.finish_plan(PlanEnd::Succeeded, |_| false, None);
+    maintenance.finish_plan(PlanEnd::Succeeded, |_| false);
     landed(&mut maintenance);
 
     assert!(!maintenance.ranking());
@@ -90,8 +88,8 @@ fn a_second_ranking_waits_for_the_one_under_way() {
         egui::Context::default(),
     );
 
-    maintenance.open_tool(PageTool::ChaoticMirrors, &all_installed(), None);
-    maintenance.open_tool(PageTool::ChaoticMirrors, &all_installed(), None);
+    maintenance.open_tool(PageTool::ChaoticMirrors, &all_installed());
+    maintenance.open_tool(PageTool::ChaoticMirrors, &all_installed());
     assert!(settle(&mut maintenance).is_some());
     drop(maintenance);
 

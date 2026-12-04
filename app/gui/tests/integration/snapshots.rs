@@ -7,12 +7,14 @@ use egui::accesskit::Role;
 use egui::{Key, Modifiers, Theme};
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
 use egui_kittest::{Harness, SnapshotResults};
-use toolbox_core::domains::{Hblock, Packages, SyncPackages};
+use toolbox_core::domains::{Hblock, Packages};
 use toolbox_core::testing::Queue as _;
-use toolbox_core::{ChangeSet, Single, Snapshot};
+use toolbox_core::{ChangeSet, Single};
 use toolbox_gui::{App, Setup};
 use toolbox_plan::Toggle;
 use toolbox_services::queue::Queue;
+use toolbox_state::Snapshot;
+use toolbox_state::parts::SyncPackages;
 
 use crate::common::{HEIGHT, installing, launch_in, window};
 
@@ -333,9 +335,9 @@ fn frost_in_light() {
 /// `system` as a full read sees it. A part left out would show the
 /// could-not-be-read banner, which the pictures of a normal page should not.
 pub fn read_in_full(mut system: Snapshot) -> Snapshot {
-    use toolbox_core::domains::{
-        Accounts, CurrentUser, EnabledUnits, EnabledUserUnits, InstalledPackages, User,
-        UserConfigStates,
+    use toolbox_state::accounts::{Accounts, CurrentUser, User};
+    use toolbox_state::parts::{
+        EnabledUnits, EnabledUserUnits, InstalledPackages, UserConfigStates,
     };
 
     let tester: toolbox_plan::UserName = "tester".parse().unwrap();
@@ -359,7 +361,7 @@ pub fn read_in_full(mut system: Snapshot) -> Snapshot {
     system.insert(CurrentUser(tester));
     let edits = crate::discover::source_catalogs().config_edits();
     system.insert(UserConfigStates(
-        edits.into_iter().map(|edit| (edit, false)).collect(),
+        edits.into_iter().map(|edit| (edit, Toggle::Off)).collect(),
     ));
     system
 }

@@ -9,11 +9,12 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use toolbox_plan::Toggle;
 use toolbox_state::packages::{Origin, PackageGraph};
+use toolbox_state::parts::InstalledPackages;
 
 use super::{
     Kernel, KernelReleases, LinuxPackages, Listed, LocalPackage, Refusal, kernels, toggle,
 };
-use crate::domains::{InstalledPackages, Packages};
+use crate::domains::Packages;
 use crate::test_support::package;
 use crate::testing::features::kernels::{release, repo};
 use crate::{ChangeSet, Snapshot};

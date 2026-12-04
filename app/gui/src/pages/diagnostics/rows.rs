@@ -6,13 +6,13 @@
 //! they fold while one shows.
 
 use egui::Ui;
-use toolbox_core::features::diagnostics::{Collector, Selection};
 use toolbox_gui_kit::UiExt as _;
 use toolbox_gui_kit::icons::{self, Icon};
 use toolbox_gui_kit::widgets::{
-    ActionRow, ButtonKind, card, card_row, disclosure, pill_button, section_intro,
+    ActionRow, ButtonKind, Place, card, card_row, disclosure, pill_button, section_intro,
 };
 use toolbox_services::diagnostics::page::State;
+use toolbox_state::diagnostics::{Collector, Selection};
 
 use crate::command::DiagnosticsCommand;
 use crate::diagnostics::Diagnostics;
@@ -55,7 +55,7 @@ pub fn show(ui: &mut Ui, context: &PageContext<'_>, open: &mut bool) {
 
     card(ui, |ui| {
         for (index, choice) in CHOICES.iter().enumerate() {
-            card_row(ui, index == 0, |ui| row(ui, context, *choice));
+            card_row(ui, Place::at(index), |ui| row(ui, context, *choice));
         }
     });
 }

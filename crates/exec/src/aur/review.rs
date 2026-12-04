@@ -21,10 +21,11 @@ use rustix::fs::{AtFlags, FileType, Mode};
 use toolbox_plan::protocol::Outcome;
 use toolbox_plan::{AUR_CLONE, PackageName, StepId, TargetList};
 use toolbox_text::OutsideText;
+use zeroize::Zeroizing;
 
 use self::fetch::fetch;
 use self::git::{EMPTY_TREE, FETCHED, Git, GitError, REVIEWED};
-use super::route::{RouteProblemError, route_from_home};
+use super::route::{RouteProblemError, route_from_home, route_user_id};
 use crate::apply::EventSink;
 use crate::capture::{CaptureError, Captured, Policy};
 use crate::report::{failure, note, output};
@@ -56,7 +57,7 @@ pub trait Console {
 
     /// The first line typed, without its line break. `None` when the wait
     /// ends without one: a cancel, a finish, a closed channel or the stop flag.
-    fn line(&mut self) -> Option<String>;
+    fn line(&mut self) -> Option<Zeroizing<String>>;
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -124,7 +125,9 @@ pub fn run(
         );
     };
 
-    if let Err(error) = route_from_home(&home, rustix::process::geteuid().as_raw()) {
+    if let Err(error) = route_user_id(rustix::process::geteuid().as_raw())
+        .and_then(|uid| route_from_home(&home, uid))
+    {
         return failure(step, sink, error);
     }
 
@@ -149,7 +152,7 @@ pub fn run(
     console.drain();
     output(step, sink, &question(bases));
 
-    if !confirmed(console.line().as_deref()) {
+    if !confirmed(console.line().as_deref().map(String::as_str)) {
         output(
             step,
             sink,

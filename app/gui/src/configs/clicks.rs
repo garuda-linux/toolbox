@@ -6,15 +6,17 @@
 #[cfg(test)]
 mod tests;
 
+use toolbox_core::ChangeSet;
+use toolbox_core::features::PlanEnd;
 use toolbox_core::features::configs::session::Phase;
 use toolbox_core::features::configs::{ConfigKey, Refusal};
-use toolbox_core::{ChangeSet, Snapshot};
+use toolbox_state::Snapshot;
 
 use super::jobs::{Jobs, Landed};
 use super::{Act, Configs};
 use crate::command::{AppCommand, ConfigsCommand};
 use crate::page::PageId;
-use crate::page_service::{Answer, Handled, PageService, PlanEnd, answers, dismissed};
+use crate::page_service::{Answer, Handled, PageService, answers, dismissed};
 use crate::refused::Refused;
 
 impl PageService for Configs {
@@ -83,7 +85,7 @@ impl PageService for Configs {
             self.list();
         }
 
-        let work = self.session.plan_finished(end.succeeded());
+        let work = self.session.plan_finished(end);
         act_answers(work.and_then(|next| self.perform(next)))
     }
 

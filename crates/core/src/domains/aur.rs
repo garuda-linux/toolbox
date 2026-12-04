@@ -11,8 +11,9 @@ use serde::de::IgnoredAny;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use toolbox_plan::{BuildRun, PackageName, PlannedAction, UserAction};
 use toolbox_state::aur::order::AurOrder;
+use toolbox_state::parts::InstalledPackages;
 
-use super::{InstalledPackages, batch, staged};
+use super::{batch, staged};
 use crate::domain::{Domain, Stage, Staged, Summary};
 use crate::features::packages::aur::build;
 use crate::{ChangeSet, SummaryCode};

@@ -10,10 +10,10 @@ mod found;
 
 use egui::accesskit::Role;
 use egui::{Frame, Id, Label, Margin, ScrollArea, Sense, TextStyle, Ui};
-use toolbox_core::features::diagnostics::Redacted;
 use toolbox_gui_kit::UiExt as _;
 use toolbox_gui_kit::theme::{CONTROL_RADIUS, show_scroll_rows};
 use toolbox_gui_kit::widgets::{ButtonKind, SearchTexts, highlighted, pill_button, search_field};
+use toolbox_state::diagnostics::Redacted;
 
 use self::found::Found;
 use super::rows::{character_count, piece_text, row_top};

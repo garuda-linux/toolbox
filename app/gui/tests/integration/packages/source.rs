@@ -6,10 +6,10 @@ use std::fs;
 use std::path::Path;
 
 use tempfile::TempDir;
-use toolbox_core::features::packages::{
+use toolbox_plan::PackageName;
+use toolbox_state::packages::{
     IndexEntry, InstallReason, Installed, LocalNode, Origin, PackageDetails, PackageIndex,
 };
-use toolbox_plan::PackageName;
 use toolbox_system::{Libalpm, PackageIndexSource, ProbeError, RecentLogSource};
 
 const CAPTURED: &str = toolbox_system::testing::packages::ALPM_LOCAL;

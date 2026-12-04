@@ -44,7 +44,9 @@ fn status_icon(tone: Tone) -> Icon {
 #[test]
 fn a_section_heading_draws_no_icon() {
     let mut harness = harness(600.0, 200.0).build_ui(|ui| {
-        SectionHeading::new("Installed", "3 kernels").show(ui);
+        SectionHeading::new("Installed")
+            .detail("3 kernels")
+            .show(ui);
     });
 
     harness.run();

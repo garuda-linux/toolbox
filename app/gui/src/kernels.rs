@@ -4,18 +4,21 @@
 #[cfg(test)]
 mod tests;
 
+use toolbox_core::ChangeSet;
+use toolbox_core::features::PlanEnd;
 use toolbox_core::features::kernels::view::{BootMenus, Listing};
 use toolbox_core::features::kernels::{
-    self as core_kernels, DkmsEntry, install_missing_headers, set_builds, set_headers,
+    self as core_kernels, install_missing_headers, set_builds, set_headers,
 };
-use toolbox_core::{ChangeSet, Snapshot};
 use toolbox_gui_kit::Loadable;
 use toolbox_plan::{PackageName, Toggle};
 use toolbox_services::dkms::{Dkms, DkmsError};
+use toolbox_state::Snapshot;
+use toolbox_state::kernels::DkmsEntry;
 
 use crate::command::{AppCommand, KernelCommand, KernelEdit};
 use crate::page::PageId;
-use crate::page_service::{Handled, PageService, PlanEnd, dismissed};
+use crate::page_service::{Handled, PageService, dismissed};
 use crate::reader::{ReadError, ReaderHandle, Watched};
 use crate::refused::{Refused, queue, queue_or_keep};
 

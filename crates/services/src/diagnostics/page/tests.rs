@@ -1,5 +1,5 @@
 use toolbox_privatebin::Paste;
-use toolbox_state::diagnostics::{Collector, Failure, Outcome, Refusal, Selection, UploadFailure};
+use toolbox_state::diagnostics::{Collector, Failure, Outcome, Refusal, Selection};
 
 use super::super::service::DiagnosticsNote;
 use super::{Changed, Page, State, step_of};
@@ -12,10 +12,7 @@ fn finished(outcome: Outcome) -> DiagnosticsNote {
 }
 
 fn offline() -> UploadProblem {
-    UploadProblem {
-        kind: UploadFailure::Network,
-        detail: Some("no network".to_owned()),
-    }
+    UploadProblem::Network("no network".to_owned())
 }
 
 fn with_report() -> Page {

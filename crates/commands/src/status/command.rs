@@ -19,14 +19,14 @@ use super::watch::{Shape, Watch, watch};
 use super::{StatusView, brief, exit, text, view};
 use crate::interrupt::{self, Stopper};
 use crate::out::{Out, print_one};
-use crate::spinner;
+use crate::spinner::{self, Spin};
 
 pub fn status(args: StatusArgs, runtime: &Handle, out: &mut Out<'_>) -> Exit {
     if args.watch {
         return watched(args, runtime, out);
     }
 
-    let view = read(args.read.json || out.quiet());
+    let view = read(out.spin());
     let verbose = out.verbose();
     print_one(args.read, &view, out, |paint, view| {
         if args.brief {
@@ -51,22 +51,21 @@ fn watched(args: StatusArgs, runtime: &Handle, out: &mut Out<'_>) -> Exit {
         }
     };
 
-    let quiet = args.read.json || out.quiet();
+    let spin = out.spin();
     let mut stopper = Stopper::new(interrupt::listen(runtime));
     let interval = args.interval.duration();
 
     watch(
         Watch::new(shape),
-        || read(quiet),
+        || read(spin),
         || waited(&mut stopper, interval),
         || jiff::ZonedDateTime::now().strftime("%H:%M").to_string(),
         out,
     )
 }
 
-/// `quiet` leaves the spinner out.
-fn read(quiet: bool) -> StatusView {
-    let (found, facts, restart) = spinner::while_reading(quiet, || {
+fn read(spin: Spin) -> StatusView {
+    let (found, facts, restart) = spinner::while_reading(spin, || {
         let found = probe_status(&StatusSources::system());
         let facts = probe_facts(&FactSources::system());
         (found, facts, SystemHost::from_process().is_reboot_pending())

@@ -58,6 +58,9 @@ pub enum UploadError {
     /// The server said no, for example to a paste that is too large.
     #[error("the server refused the paste: {0}")]
     Refused(OutsideText),
+    /// A proxy in front of the server said no, with no words of its own.
+    #[error("the server refused the paste with status {0}")]
+    Status(u16),
     #[error("the server's answer is not understood")]
     BadAnswer,
 }
@@ -94,9 +97,7 @@ fn upload_with(
     let answer = transport
         .post(&format!("{SERVER}/"), &body)
         .map_err(|error| match error {
-            RequestError::Status(status) => {
-                UploadError::Refused(toolbox_text::plain(&format!("status {status}")))
-            }
+            RequestError::Status(status) => UploadError::Status(status),
             other @ (RequestError::NoAnswer(_)
             | RequestError::OtherHost(_)
             | RequestError::InvalidUrl(_)

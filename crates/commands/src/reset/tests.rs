@@ -144,3 +144,45 @@ fn settings_skel_lacks_or_no_entry_names_are_refused() {
     let hinted = chosen(&[EntryId::new("fsh").unwrap()], &catalog(), skel.path()).unwrap_err();
     assert!(hinted.message().contains("fish"), "{hinted:?}");
 }
+
+fn plan_line(skel: &TempDir) -> String {
+    format!(
+        "{{\"schema\":1,\"event\":\"plan\",\"steps\":[{{\"step\":1,\"command\":[\"copy {}/{FISH} to ~/{FISH}\"]}}]}}\n",
+        skel.path().display()
+    )
+}
+
+fn json(yes: bool, dry_run: bool) -> Confirm {
+    Confirm {
+        yes,
+        dry_run,
+        json: true,
+    }
+}
+
+#[test]
+fn a_reset_under_json_prints_its_plan_and_done() {
+    let (skel, home) = folders();
+
+    let (exit, out) = reset_out(json(true, false), "y", &skel, &home);
+
+    assert_eq!(exit, Exit::Success);
+    assert_eq!(
+        out,
+        format!(
+            "{}{{\"schema\":1,\"event\":\"done\",\"ok\":true}}\n",
+            plan_line(&skel)
+        )
+    );
+}
+
+#[test]
+fn a_dry_reset_under_json_prints_its_plan_alone() {
+    let (skel, home) = folders();
+
+    let (exit, out) = reset_out(json(false, true), "y", &skel, &home);
+
+    assert_eq!(exit, Exit::Success);
+    assert_eq!(out, plan_line(&skel));
+    assert_eq!(home_fish(&home), "mine\n");
+}

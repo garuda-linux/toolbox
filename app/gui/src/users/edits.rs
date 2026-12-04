@@ -5,19 +5,20 @@
 #[cfg(test)]
 mod tests;
 
+use toolbox_core::ChangeSet;
+use toolbox_core::features::PlanEnd;
 use toolbox_core::features::users::account::set_account;
 use toolbox_core::features::users::{
     self as core_users, add_group, keep_user, remove_group, remove_user, set_groups,
 };
-use toolbox_core::{ChangeSet, Snapshot};
-use toolbox_plan::Toggle;
 use toolbox_services::locks::Locks;
+use toolbox_state::Snapshot;
 
 use super::Users;
 use crate::command::{AppCommand, UserEdit, UsersCommand};
 use crate::lane::Asked;
 use crate::page::PageId;
-use crate::page_service::{Answer, Handled, PageService, PlanEnd, answers, dismissed};
+use crate::page_service::{Answer, Handled, PageService, answers, dismissed};
 use crate::refused::{queue, queue_or_refuse};
 
 impl PageService for Users {
@@ -94,7 +95,7 @@ impl PageService for Users {
 
     /// A plan ended: it may have locked an account or set a password.
     fn plan_finished(&mut self, end: PlanEnd) -> Vec<AppCommand> {
-        self.run = core::mem::take(&mut self.run).finished(end.succeeded());
+        self.run = core::mem::take(&mut self.run).finished(end);
         if self.locks != Locks::NotAsked {
             self.read();
         }
@@ -106,7 +107,7 @@ impl PageService for Users {
 impl Users {
     fn edit(&mut self, edit: &UserEdit, changes: &ChangeSet, snapshot: &Snapshot) -> Handled {
         let subject = match edit {
-            UserEdit::SetLocked { user, locked: _ }
+            UserEdit::SetLocked { user, lock: _ }
             | UserEdit::SetGroups { user, groups: _ }
             | UserEdit::Set { user, edit: _ }
             | UserEdit::Remove { user, home: _ } => user.to_string(),
@@ -115,8 +116,8 @@ impl Users {
 
         let locks = &self.locks;
         queue_or_refuse(&mut self.refusal, subject, changes, |queued| match edit {
-            UserEdit::SetLocked { user, locked } => {
-                let wish = Toggle::from_on(*locked);
+            UserEdit::SetLocked { user, lock } => {
+                let wish = *lock;
                 core_users::set_locked(user, wish, locks.of(user), queued, snapshot)
             }
             UserEdit::SetGroups { user, groups } => set_groups(user, groups, queued, snapshot),

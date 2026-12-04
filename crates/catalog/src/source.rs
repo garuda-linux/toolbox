@@ -89,6 +89,8 @@ pub fn claim_section(
         return Err(RuleError::EmptyTitle);
     }
 
+    hides_nothing(title)?;
+
     if is_blank(icon) {
         return Err(RuleError::EmptyIcon);
     }
@@ -102,4 +104,16 @@ pub fn claim_section(
 
 pub fn is_blank(text: &str) -> bool {
     text.trim().is_empty()
+}
+
+/// A text may run over lines, nothing else hidden passes.
+pub fn hides_nothing(text: &str) -> Result<(), RuleError> {
+    if text
+        .chars()
+        .any(|ch| ch != '\n' && toolbox_text::is_hidden(ch))
+    {
+        return Err(RuleError::HiddenCharacter(text.to_owned()));
+    }
+
+    Ok(())
 }

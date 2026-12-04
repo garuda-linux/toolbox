@@ -9,9 +9,10 @@ use std::sync::Arc;
 use tempfile::TempDir;
 use toolbox_exec::ConfigRead;
 use toolbox_plan::{
-    ConfigFileName, ConfigFilePath, ConfigText, Editor, EntryId, FetchRefusal, HomePath,
+    ConfigEntryLocation, ConfigFileName, ConfigFilePath, ConfigText, Editor, EntryId, FetchRefusal,
+    HomePath,
 };
-use toolbox_state::configs::{ConfigEntryLocation, ConfigEntrySpec, Found, Link};
+use toolbox_state::configs::{ConfigEntrySpec, Found, Link};
 
 use super::{ConfigFileSource as _, ConfigReadError, HelperFetch, SystemConfigFiles};
 use crate::pkexec::{HelperError, Refusal};

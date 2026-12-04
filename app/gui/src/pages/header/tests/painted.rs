@@ -10,8 +10,8 @@ use egui::accesskit::Role;
 use egui::{Rect, Shape, vec2};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
-use toolbox_core::Snapshot;
 use toolbox_gui_kit::widgets::{icon_button_padding, tab_pill_inset};
+use toolbox_state::Snapshot;
 
 use super::{GROUP_GAP, MEDIUM, SMALLEST, WIDE, same_row, services_header, sort_caption};
 use crate::pages::locales::LocalesPage;

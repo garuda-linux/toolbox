@@ -15,10 +15,10 @@ use toolbox_cli::Exit;
 use toolbox_cli::args::{OnOff, Read, SettingKey, SettingsCommand};
 use toolbox_cli::output::{Row, json};
 use toolbox_config::{
-    AUTOSTART_ENTRY, Autostart, Language, LanguageError, LogLevel, MAX_MINUTES, MIN_MINUTES, Paths,
-    RefreshInterval, SettingChange, Settings, SettingsError,
+    AUTOSTART_ENTRY, Autostart, Language, LanguageError, LogLevel, MAX_MINUTES, MIN_MINUTES,
+    Minutes, Paths, RefreshInterval, SettingChange, Settings, SettingsError,
 };
-use toolbox_plan::SchemeId;
+use toolbox_plan::{SchemeId, Toggle};
 use toolbox_services::catalogs::catalog_dir_from_env;
 
 use super::out::Listing;
@@ -110,14 +110,17 @@ fn set_in_file(
 
     match saved {
         Ok(()) => Exit::Success,
-        Err(error) => {
-            let hint = if matches!(error, SettingsError::Parse { path: _, error: _ }) {
-                "\nfix the file, or remove it to start from the defaults"
-            } else {
-                ""
-            };
+        Err(SettingsError::Parse { path: file, error }) => {
+            let text = format!(
+                "the settings were not saved: cannot understand {}\nfix the file, or remove it to start from the defaults",
+                file.display()
+            );
 
-            crate::say_error(out, &format!("the settings were not saved: {error}{hint}"));
+            crate::out::failure(out, &text, &error.to_string());
+            Exit::Failure
+        }
+        Err(error) => {
+            crate::say_error(out, &format!("the settings were not saved: {error}"));
             Exit::Failure
         }
     }
@@ -145,7 +148,12 @@ pub fn change(
     value: &str,
     schemes: &ColourSchemeCatalog,
 ) -> Result<SettingChange, SettingError> {
-    let switch = |word: &str| on_off(word).map_err(SettingError::from);
+    let switch = |word: &str| {
+        on_off(word)
+            .map(Toggle::from_on)
+            .map_err(SettingError::from)
+    };
+
     Ok(match key {
         SettingKey::Language if value == "system" => SettingChange::Language(None),
         SettingKey::Language => SettingChange::Language(Some(Language::new(value)?)),
@@ -155,7 +163,7 @@ pub fn change(
                 .parse()
                 .map_err(|_nan| SettingError::Minutes(value.to_owned()))?;
 
-            SettingChange::Refresh(RefreshInterval::clamped(minutes))
+            SettingChange::Refresh(RefreshInterval::Every(Minutes::nearest(minutes.into())))
         }
         SettingKey::UserServices => SettingChange::UserUnits(switch(value)?),
         SettingKey::CopyReports => SettingChange::CopyReports(switch(value)?),
@@ -181,9 +189,9 @@ pub fn value(settings: &Settings, key: SettingKey, autostart: bool) -> String {
             .as_ref()
             .map_or_else(|| "system".to_owned(), ToString::to_string),
         SettingKey::StartAtLogin => switch(autostart),
-        SettingKey::UpdateCheck => match settings.status.refresh {
+        SettingKey::UpdateCheck => match settings.status.refresh() {
             RefreshInterval::Off => "never".to_owned(),
-            RefreshInterval::Minutes(minutes) => minutes.to_string(),
+            RefreshInterval::Every(minutes) => minutes.to_string(),
         },
         SettingKey::UserServices => switch(settings.services.show_user_units),
         SettingKey::CopyReports => switch(settings.diagnostics.copy_to_clipboard),

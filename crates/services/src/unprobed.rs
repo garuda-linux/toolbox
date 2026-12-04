@@ -8,16 +8,22 @@
 #[cfg(test)]
 mod tests;
 
-use toolbox_core::domains::{AccountLockFlags, CurrentLoader, LoaderSettingsDomain};
+use std::sync::Arc;
+
+use toolbox_core::ChangeSet;
+use toolbox_core::domains::LoaderSettingsDomain;
 use toolbox_core::features::Guard;
 use toolbox_core::features::packages::aur::AurNames;
-use toolbox_core::{ChangeSet, Snapshot};
+use toolbox_state::Snapshot;
+use toolbox_state::accounts::AccountLockFlags;
+use toolbox_state::boot::CurrentLoader;
 
 /// Each read is `None` while its part is unknown.
 pub trait UnprobedReads {
     fn locks(&self) -> Option<AccountLockFlags>;
 
-    fn aur_names(&self) -> Option<AurNames>;
+    /// Shared, as the copy names about a hundred thousand packages.
+    fn aur_names(&self) -> Option<Arc<AurNames>>;
 
     fn loader(&self) -> Option<CurrentLoader>;
 }
@@ -76,7 +82,7 @@ pub fn joined(probed: &Snapshot, needs: Needs, reads: &dyn UnprobedReads) -> Opt
     }
 
     if let Some(names) = aur {
-        snapshot.insert(names);
+        snapshot.insert_shared(names);
     }
 
     if let Some(loader) = loader {

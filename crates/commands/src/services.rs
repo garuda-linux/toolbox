@@ -19,7 +19,7 @@ use super::{filter, spinner};
 
 pub fn list(list: &ServicesList, runtime: &Runtime, out: &mut Out<'_>) -> Exit {
     let scope = UnitScope::from_user(list.user);
-    let Some(rows) = read(scope, list.read.json, runtime, out) else {
+    let Some(rows) = read(scope, runtime, out) else {
         return unavailable("the services could not be read", out);
     };
 
@@ -30,7 +30,7 @@ pub fn list(list: &ServicesList, runtime: &Runtime, out: &mut Out<'_>) -> Exit {
 
 pub fn show(show: &UnitShow, runtime: &Runtime, out: &mut Out<'_>) -> Exit {
     let scope = UnitScope::from_user(show.user);
-    let Some(rows) = read(scope, show.read.json, runtime, out) else {
+    let Some(rows) = read(scope, runtime, out) else {
         return unavailable("the services could not be read", out);
     };
 
@@ -47,10 +47,8 @@ pub fn show(show: &UnitShow, runtime: &Runtime, out: &mut Out<'_>) -> Exit {
     Exit::Success
 }
 
-fn read(scope: UnitScope, json: bool, runtime: &Runtime, out: &Out<'_>) -> Option<Vec<ServiceRow>> {
-    let listed = spinner::while_reading(json || out.quiet(), || {
-        runtime.block_on(Systemd.list(scope))
-    });
+fn read(scope: UnitScope, runtime: &Runtime, out: &Out<'_>) -> Option<Vec<ServiceRow>> {
+    let listed = spinner::while_reading(out.spin(), || runtime.block_on(Systemd.list(scope)));
 
     match listed {
         Ok(units) => Some(lists::services(Arc::unwrap_or_clone(units))),

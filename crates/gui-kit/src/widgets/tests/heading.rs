@@ -15,7 +15,8 @@ const TABS: [&str; 4] = ["Status", "Hardware", "Drivers", "Tools"];
 fn trailing_actions_sit_at_the_heading_and_take_clicks() {
     let mut harness = harness(600.0, 200.0).build_ui_state(
         |ui, clicked: &mut bool| {
-            SectionHeading::new("Installed", "3 kernels")
+            SectionHeading::new("Installed")
+                .detail("3 kernels")
                 .trailing(80.0, |actions| {
                     if pill_button(actions, "Refresh", ButtonKind::Soft).clicked() {
                         *clicked = true;
@@ -203,7 +204,7 @@ fn a_narrow_header_keeps_the_refresh_after_the_tabs() {
 fn page_titles_and_section_titles_are_headings_for_screen_readers() {
     let mut harness = harness(700.0, 300.0).build_ui(|ui| {
         page_header(ui, "Network", "The connection.", 40.0, |_| {});
-        SectionHeading::new("Radios", "").show(ui);
+        SectionHeading::new("Radios").show(ui);
     });
 
     harness.run();

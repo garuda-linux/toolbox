@@ -2,22 +2,24 @@ mod interfaces;
 mod radios;
 
 use egui::{Label, Ui};
-use toolbox_core::features::network::{Connectivity, NetworkUnit, ServiceRow, service_rows};
-use toolbox_core::features::services::{ActiveState, FileState};
+use toolbox_core::features::network::{NetworkUnit, ServiceRow, service_rows};
 use toolbox_gui_kit::fonts::{BODY, SMALL, Weight};
 use toolbox_gui_kit::widgets::{
-    ButtonKind, SkeletonRows, Tone, banner, card, icon_button, icon_button_width, pill_button,
-    rich, skeleton_list, status_dot,
+    ButtonKind, Place, SkeletonRows, Tone, banner, card, icon_button, icon_button_width,
+    pill_button, rich, skeleton_list, status_dot,
 };
 use toolbox_gui_kit::{UiExt as _, icons};
 use toolbox_plan::UnitScope;
+use toolbox_state::network::Connectivity;
+use toolbox_state::services::{ActiveState, FileState};
 
 use crate::command::NetworkCommand;
 use crate::i18n;
-use crate::network::{Address, Network, Read};
+use crate::network::{Address, Network};
 use crate::pages::rows::more::{item, more};
 use crate::pages::setting_row::{Words, row, stated_row};
 use crate::pages::{PageContext, heading};
+use crate::read::Read;
 use crate::share::view::copy;
 use crate::units::Units;
 
@@ -52,8 +54,8 @@ const fn words(title: &str) -> Words<'_> {
     }
 }
 
-fn fact(ui: &mut Ui, first: bool, title: &str, value: Value<'_>) {
-    row(ui, first, &words(title), VALUE_WIDTH, |ui| {
+fn fact(ui: &mut Ui, place: Place, title: &str, value: Value<'_>) {
+    row(ui, place, &words(title), VALUE_WIDTH, |ui| {
         value_label(ui, value);
     });
 }
@@ -86,7 +88,7 @@ fn connection(ui: &mut Ui, context: &PageContext<'_>) {
 
     let route = network.status().map(|status| &status.route);
     let missing = match route {
-        None | Some(Read::Loading) => text("network-reading"),
+        None | Some(Read::NotAsked | Read::Loading) => text("network-reading"),
         Some(Read::Known(_)) => text("network-none"),
         Some(Read::Unavailable | Read::Failed) => text("network-not-known"),
     };
@@ -102,19 +104,19 @@ fn connection(ui: &mut Ui, context: &PageContext<'_>) {
         let state = text(internet);
         fact(
             ui,
-            true,
+            Place::First,
             &text("network-internet"),
             Value::State(&state, tone),
         );
         fact(
             ui,
-            false,
+            Place::Rest,
             &text("network-router"),
             shown_or(router.as_deref(), &missing),
         );
         fact(
             ui,
-            false,
+            Place::Rest,
             &text("network-interface"),
             shown_or(interface.as_deref(), &missing),
         );
@@ -147,38 +149,44 @@ fn address(ui: &mut Ui, context: &PageContext<'_>) {
 
     // Room for an IPv6 address and the two icons behind it.
     let trailing = 2.0 * (icon_button_width() + ui.spacing().item_spacing.x);
-    row(ui, false, &words(&title), VALUE_WIDTH + trailing, |ui| {
-        ui.horizontal(|ui| match address {
-            Address::Known(known) => {
-                let shown = known.to_string();
-                value_label(ui, Value::Text(&shown));
-                if icon_button(ui, icons::EDIT_COPY, &text("network-address-copy")).clicked() {
-                    copy(&ctx, context.commands, &shown, "network-copied");
-                }
-
-                more(ui, &title, |ui| {
-                    if item(ui, "network-address-hide", true) {
-                        context.commands.send(NetworkCommand::ForgetAddress);
+    row(
+        ui,
+        Place::Rest,
+        &words(&title),
+        VALUE_WIDTH + trailing,
+        |ui| {
+            ui.horizontal(|ui| match address {
+                Address::Known(known) => {
+                    let shown = known.to_string();
+                    value_label(ui, Value::Text(&shown));
+                    if icon_button(ui, icons::EDIT_COPY, &text("network-address-copy")).clicked() {
+                        copy(&ctx, context.commands, &shown, "network-copied");
                     }
-                });
-            }
-            Address::NotAsked | Address::Failed => {
-                let id = if *address == Address::Failed {
-                    value_label(ui, Value::Placeholder(&text("network-address-failed")));
-                    "network-address-again"
-                } else {
-                    "network-address-show"
-                };
 
-                if pill_button(ui, &text(id), ButtonKind::Soft).clicked() {
-                    context.commands.send(NetworkCommand::LookupAddress);
+                    more(ui, &title, |ui| {
+                        if item(ui, "network-address-hide", true) {
+                            context.commands.send(NetworkCommand::ForgetAddress);
+                        }
+                    });
                 }
-            }
-            Address::Loading => {
-                value_label(ui, Value::Placeholder(&text("network-address-asking")));
-            }
-        });
-    });
+                Address::NotAsked | Address::Forgotten | Address::Failed => {
+                    let id = if *address == Address::Failed {
+                        value_label(ui, Value::Placeholder(&text("network-address-failed")));
+                        "network-address-again"
+                    } else {
+                        "network-address-show"
+                    };
+
+                    if pill_button(ui, &text(id), ButtonKind::Soft).clicked() {
+                        context.commands.send(NetworkCommand::LookupAddress);
+                    }
+                }
+                Address::Loading => {
+                    value_label(ui, Value::Placeholder(&text("network-address-asking")));
+                }
+            });
+        },
+    );
 }
 
 fn services(ui: &mut Ui, context: &PageContext<'_>) {
@@ -210,7 +218,7 @@ fn services(ui: &mut Ui, context: &PageContext<'_>) {
 
     card(ui, |ui| {
         for (index, service) in service_rows(units).iter().enumerate() {
-            service_row(ui, context, index == 0, service);
+            service_row(ui, context, Place::at(index), service);
         }
     });
 }
@@ -225,7 +233,7 @@ const fn service_title_id(unit: NetworkUnit) -> &'static str {
     }
 }
 
-fn service_row(ui: &mut Ui, context: &PageContext<'_>, first: bool, service: &ServiceRow) {
+fn service_row(ui: &mut Ui, context: &PageContext<'_>, place: Place, service: &ServiceRow) {
     let ctx = ui.ctx().clone();
     let title = i18n::text(&ctx, service_title_id(service.unit));
 
@@ -236,7 +244,7 @@ fn service_row(ui: &mut Ui, context: &PageContext<'_>, first: bool, service: &Se
 
     stated_row(
         ui,
-        (first, Some((&state, tone))),
+        (place, Some((&state, tone))),
         &words(&title),
         START_WIDTH,
         |ui| {

@@ -8,10 +8,11 @@ use toolbox_plan::{BuildRun, Toggle};
 use toolbox_state::aur::order::{AurOrder, parse_order};
 use toolbox_state::aur::{AurIndex, AurRoute, RouteKind};
 use toolbox_state::packages::PackageGraph;
+use toolbox_state::parts::InstalledPackages;
 use toolbox_state::testing::aur::order::OCTOPI_GIT_STDOUT;
 
 use super::{AurCatalog, AurNames, give_order, needing_orders, route_refusal, row_state, toggle};
-use crate::domains::{AurPackages, AurWish, BuildOrder, InstalledPackages, Packages};
+use crate::domains::{AurPackages, AurWish, BuildOrder, Packages};
 use crate::features::packages::list::RowState;
 use crate::features::packages::queue::Refusal;
 use crate::features::search::ranked::Rank;
@@ -237,7 +238,7 @@ fn a_conflict_with_a_version_constraint_is_judged_by_the_name_only() {
     yay_bin.conflicts = vec![toolbox_text::plain("yay<2")];
     let copy = AurCatalog::new(AurIndex {
         packages: vec![yay_bin],
-        downloaded: 1_700_000_000,
+        downloaded: jiff::Timestamp::constant(1_700_000_000, 0),
         stale: false,
     })
     .names();

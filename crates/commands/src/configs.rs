@@ -6,6 +6,7 @@
 
 #[cfg(test)]
 mod tests;
+mod unread;
 
 use core::sync::atomic::AtomicBool;
 use std::borrow::Cow;
@@ -21,16 +22,18 @@ use toolbox_cli::output::Row;
 use toolbox_cli::suggest::did_you_mean;
 use toolbox_core::features::configs::session::EditedFile;
 use toolbox_core::features::configs::{
-    ConfigKey, Diff, Listing, RowKind, Target, choose_editor, rows, target, view_target, write_plan,
+    ConfigKey, Diff, Target, choose_editor, rows, target, view_target, write_plan,
 };
 use toolbox_plan::{ConfigText, EditCopy, Editor, WritableConfigPath};
 use toolbox_services::catalogs::catalog_dir_from_env;
 use toolbox_services::configs::specs;
-use toolbox_system::{ConfigFileSource, ConfigReadError, EditFolder, SystemConfigFiles};
+use toolbox_state::configs::Listing;
+use toolbox_system::{ConfigFileSource, EditFolder, SystemConfigFiles};
 use toolbox_text::OutsideText;
 
+pub use self::unread::{Unread, read_problem};
 use super::act::run;
-use super::out::{self, Listing as Shown};
+use super::out::Listing as Shown;
 use super::unavailable;
 use crate::out::Out;
 
@@ -89,15 +92,14 @@ pub fn files(catalog: &ConfigFileCatalog, listing: &Listing) -> Vec<FileRow> {
 
     rows(catalog, listing, &expanded, "")
         .into_iter()
-        .filter(|row| !row.path.is_empty() && row.kind != RowKind::Folder)
-        .filter_map(|row| {
-            Some(FileRow {
-                key: row.key?.to_string(),
-                path: row.path,
-                name: row.name,
-                admin: row.admin,
-                read_only: row.read_only,
-            })
+        .filter_map(toolbox_core::features::configs::Row::into_entry)
+        .filter(|entry| !entry.is_folder())
+        .map(|entry| FileRow {
+            key: entry.key.to_string(),
+            path: entry.path,
+            name: entry.name,
+            admin: entry.admin,
+            read_only: entry.read_only,
         })
         .collect()
 }
@@ -168,7 +170,7 @@ fn show(
             .home_file(&path)
             .ok_or_else(|| "there is no home folder".to_owned())
             .and_then(|file| std::fs::read_to_string(file).map_err(|error| error.to_string()))
-            .map_err(|problem| (format!("the file was not read: {problem}"), String::new())),
+            .map_err(|problem| Unread::new(format!("the file was not read: {problem}"), None)),
         None => return unknown(key, out),
     };
 
@@ -177,8 +179,8 @@ fn show(
             write!(out, "{}", OutsideText::keep_lines(&text));
             Exit::Success
         }
-        Err((what, raw)) => {
-            out::failure(out, &what, &raw);
+        Err(unread) => {
+            unread.say(out);
             Exit::Failure
         }
     }
@@ -220,8 +222,8 @@ fn edit(
 
     let (file, content) = match read_for_edit(found, source) {
         Ok(read) => read,
-        Err((what, raw)) => {
-            out::failure(out, &what, &raw);
+        Err(unread) => {
+            unread.say(out);
             return Exit::Refused;
         }
     };
@@ -257,7 +259,7 @@ fn edit(
 fn read_for_edit(
     found: Target,
     source: &dyn ConfigFileSource,
-) -> Result<(EditedFile, ConfigText), (String, String)> {
+) -> Result<(EditedFile, ConfigText), Unread> {
     match found {
         Target::Root(path) => {
             let read = source
@@ -265,20 +267,21 @@ fn read_for_edit(
                 .map_err(|problem| read_problem(&problem))?;
 
             let target = WritableConfigPath::try_from(read.path)
-                .map_err(|refused| (refused.to_string(), String::new()))?;
+                .map_err(|refused| Unread::new(refused.to_string(), None))?;
 
             Ok((EditedFile::Root(target), read.content))
         }
         Target::Home(path) => {
             let file = source
                 .home_file(&path)
-                .ok_or_else(|| ("there is no home folder".to_owned(), String::new()))?;
+                .ok_or_else(|| Unread::new("there is no home folder", None))?;
 
             let text = std::fs::read_to_string(file)
-                .map_err(|error| ("the file was not read".to_owned(), error.to_string()))?;
+                .map_err(|error| Unread::new("the file was not read", Some(error.to_string())))?;
 
-            let content = ConfigText::new(text)
-                .map_err(|error| ("the file is no usable text".to_owned(), error.to_string()))?;
+            let content = ConfigText::new(text).map_err(|error| {
+                Unread::new("the file is no usable text", Some(error.to_string()))
+            })?;
 
             Ok((EditedFile::Home(path), content))
         }
@@ -368,33 +371,13 @@ fn edit_in_place(editor: Editor, file: &Path, out: &mut Out<'_>) -> Exit {
 }
 
 fn unknown(key: &str, out: &mut Out<'_>) -> Exit {
-    crate::say_error(
-        out,
-        &format!("no config file is called `{key}`, see `configs list`"),
-    );
-
+    let mut text = format!("no config file is called `{key}`, see `configs list`");
     let known = super::names::config_keys();
     if let Some(hint) = did_you_mean(key, known.iter().map(String::as_str)) {
-        writeln!(out, "{}", out.paint().hint(&hint));
+        text.push('\n');
+        text.push_str(&hint);
     }
 
+    crate::say_error(out, &text);
     Exit::Unavailable
-}
-
-/// Why a root-owned file was not read, in the page's codes, and the
-/// program's own words for `--verbose`.
-pub fn read_problem(problem: &ConfigReadError) -> (String, String) {
-    let code = match problem {
-        ConfigReadError::Refused(reason) => reason.into_str(),
-        ConfigReadError::NotRun(refusal) => refusal.code(),
-        ConfigReadError::Cancelled => "cancelled",
-        ConfigReadError::Failed(error) => {
-            return ("the file was not read".to_owned(), error.to_string());
-        }
-        ConfigReadError::Unreadable(error) => {
-            return ("the file was not read".to_owned(), error.to_string());
-        }
-    };
-
-    (format!("the file was not read ({code})"), String::new())
 }

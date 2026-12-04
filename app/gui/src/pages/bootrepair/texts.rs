@@ -4,8 +4,8 @@ use std::borrow::Cow;
 
 use egui::Context;
 use toolbox_core::features::bootrepair::page::{Progress, TargetChoice};
-use toolbox_core::features::bootrepair::{Encryption, Firmware, System};
 use toolbox_plan::{Name, RootLayout};
+use toolbox_state::bootrepair::{Encryption, Firmware, System};
 
 use crate::i18n;
 

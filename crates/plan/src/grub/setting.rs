@@ -13,14 +13,13 @@ use toolbox_text::OutsideText;
 use super::defaults::{grub_value, set_grub_value, unset_grub_value};
 use super::parameters::KernelParameters;
 use super::timeout::GrubTimeout;
-use crate::{GrubPicture, GrubThemeFile, InvalidNameError, MenuEntryId};
+use crate::{GrubPicture, GrubThemeFile, InvalidNameError, MenuEntryId, Toggle};
 
 /// What `GRUB_DEFAULT` holds when GRUB boots the entry it booted last.
 const SAVED: &str = "saved";
 
 /// GRUB's own defaults for unset variables.
 const FIRST_ENTRY: &str = "0";
-const DEFAULT_TIMEOUT: i64 = 5;
 
 /// Every spelling `grub-mkconfig` takes as "no submenus".
 const SUBMENUS_OFF: [&str; 3] = ["y", "yes", "true"];
@@ -75,10 +74,10 @@ pub enum GrubSetting {
     Timeout(GrubTimeout),
     KernelParameters(KernelParameters),
     /// Off writes `GRUB_DISABLE_SUBMENU=y`: every entry in the top menu.
-    Submenus(bool),
-    SaveDefault(bool),
+    Submenus(#[serde(with = "crate::toggle::as_bool")] Toggle),
+    SaveDefault(#[serde(with = "crate::toggle::as_bool")] Toggle),
     /// On writes `GRUB_DISABLE_OS_PROBER=false`.
-    OsProber(bool),
+    OsProber(#[serde(with = "crate::toggle::as_bool")] Toggle),
     /// `None` comments the variable out.
     Background(Option<GrubPicture>),
     Theme(Option<GrubThemeFile>),
@@ -106,15 +105,16 @@ pub struct GrubState {
     /// `GRUB_DEFAULT`, `0` when the file sets none. Outside text when it is
     /// neither `saved` nor a menu entry name, such as a position.
     pub default: Result<DefaultEntry, OutsideText>,
+    /// As GRUB reads it, past 300 seconds cut to what the page offers.
     /// `None` for a value that is no number.
-    pub timeout: Option<i64>,
+    pub timeout: Option<GrubTimeout>,
     /// `GRUB_CMDLINE_LINUX_DEFAULT` as words. Outside text as written when
     /// one of them is no [`KernelParameter`] (quotes, a `$`), which the
     /// page then leaves alone.
     pub kernel_parameters: Result<KernelParameters, OutsideText>,
-    pub submenus: bool,
-    pub save_default: bool,
-    pub os_prober: bool,
+    pub submenus: Toggle,
+    pub save_default: Toggle,
+    pub os_prober: Toggle,
     /// `GRUB_BACKGROUND` as written, `None` for none.
     pub background: Option<Result<GrubPicture, OutsideText>>,
     /// `GRUB_MENU_PICTURE`, which garuda-boot-options writes. `None` when
@@ -182,9 +182,9 @@ impl GrubSetting {
             Self::Default(entry) => Some(entry.as_str().to_owned()),
             Self::Timeout(seconds) => Some(seconds.to_string()),
             Self::KernelParameters(parameters) => Some(parameters.to_string()),
-            Self::Submenus(shown) => Some(if *shown { "n" } else { "y" }.to_owned()),
-            Self::SaveDefault(on) => Some(flag(*on).to_owned()),
-            Self::OsProber(on) => Some(flag(!*on).to_owned()),
+            Self::Submenus(shown) => Some(if shown.is_on() { "n" } else { "y" }.to_owned()),
+            Self::SaveDefault(on) => Some(flag(on.is_on()).to_owned()),
+            Self::OsProber(on) => Some(flag(!on.is_on()).to_owned()),
             Self::Background(picture) => picture.as_ref().map(ToString::to_string),
             Self::Theme(theme) => theme.as_ref().map(ToString::to_string),
         }
@@ -204,7 +204,7 @@ impl GrubSetting {
     pub fn is_met_by(&self, state: &GrubState) -> bool {
         match self {
             Self::Default(entry) => state.default.as_ref() == Ok(entry),
-            Self::Timeout(timeout) => timeout.is_met_by(state.timeout),
+            Self::Timeout(timeout) => state.timeout == Some(*timeout),
             Self::KernelParameters(parameters) => {
                 state.kernel_parameters.as_ref() == Ok(parameters)
             }
@@ -294,13 +294,16 @@ impl GrubState {
                     .filter(|text| !text.is_empty())
                     .unwrap_or_else(|| FIRST_ENTRY.to_owned()),
             ),
-            timeout: value(GrubKey::Timeout)
-                .map_or(Some(DEFAULT_TIMEOUT), |text| text.trim().parse().ok()),
+            timeout: value(GrubKey::Timeout).map_or_else(
+                || Some(GrubTimeout::default()),
+                |text| text.trim().parse().ok().map(GrubTimeout::nearest),
+            ),
             kernel_parameters,
-            submenus: !value(GrubKey::Submenus)
-                .is_some_and(|text| SUBMENUS_OFF.contains(&text.as_str())),
-            save_default: value(GrubKey::SaveDefault).as_deref() == Some("true"),
-            os_prober: value(GrubKey::OsProber).as_deref() == Some("false"),
+            submenus: Toggle::from_on(
+                !value(GrubKey::Submenus).is_some_and(|text| SUBMENUS_OFF.contains(&text.as_str())),
+            ),
+            save_default: Toggle::from_on(value(GrubKey::SaveDefault).as_deref() == Some("true")),
+            os_prober: Toggle::from_on(value(GrubKey::OsProber).as_deref() == Some("false")),
             background: written(value(GrubKey::Background), GrubPicture::new),
             menu_picture: written(grub_value(config, MENU_PICTURE), GrubPicture::new),
             theme: written(value(GrubKey::Theme), GrubThemeFile::new),

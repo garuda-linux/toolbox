@@ -3,12 +3,13 @@ mod facts;
 use std::sync::Arc;
 
 use egui::Ui;
-use toolbox_core::features::packages::Origin;
-use toolbox_core::features::packages::aur::{AurCatalog, AurPackage};
+use toolbox_core::features::packages::aur::AurCatalog;
 use toolbox_core::features::packages::detail::target;
 use toolbox_core::features::packages::graph::dependency_name;
 use toolbox_core::features::packages::list::Catalog;
 use toolbox_plan::PackageName;
+use toolbox_state::aur::AurPackage;
+use toolbox_state::packages::Origin;
 
 use super::super::aur::row::AurRow;
 use super::super::{PackagesPage, Side};

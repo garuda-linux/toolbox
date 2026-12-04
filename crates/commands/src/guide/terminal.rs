@@ -14,10 +14,11 @@ const FIRST_COLUMN: usize = 32;
 /// The narrowest text gets, so a tiny width still shows words.
 const MIN_WIDTH: usize = 20;
 
-/// `page` as text at most `width` columns wide, code lines excepted.
-pub fn page(page: &Page, paint: Paint, width: usize) -> String {
+/// `page` as text at most `width` columns wide, code lines excepted. Its
+/// title names the `part` of the guide that holds it.
+pub fn page(page: &Page, part: Option<&str>, paint: Paint, width: usize) -> String {
     let mut out = String::new();
-    blocks(&mut out, &page.blocks, paint, width, page.part.as_deref());
+    blocks(&mut out, &page.blocks, paint, width, part);
     format!("{}\n", out.trim_end())
 }
 

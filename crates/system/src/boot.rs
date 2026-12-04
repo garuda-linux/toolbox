@@ -24,7 +24,7 @@ use toolbox_plan::sdboot::SdBootMenu;
 use toolbox_plan::{
     EFI_FIRMWARE, GRUB_CONFIG, GRUB_DEFAULTS, GrubMenu, GrubPlatform, GrubState, PlymouthTheme,
 };
-use toolbox_state::boot::{BootLoader, CurrentGrub, KernelCmdline, PlymouthState, VirtualMachine};
+use toolbox_state::boot::{BootLoader, CurrentGrub, KernelCmdline, Machine, PlymouthState};
 
 use crate::diagnostics::HelperReads;
 use crate::error::{ProbeError, SourceError, from_io};
@@ -59,7 +59,7 @@ pub trait BootSource: Send + Sync {
     /// # Errors
     ///
     /// [`ProbeError::Unavailable`] without `systemd-detect-virt`.
-    fn virtual_machine(&self) -> Result<VirtualMachine, ProbeError>;
+    fn virtual_machine(&self) -> Result<Machine, ProbeError>;
 
     /// # Errors
     ///
@@ -185,11 +185,15 @@ impl BootSource for SystemBoot {
 
     /// `--vm` leaves containers out: it exits with 0 and names the
     /// hypervisor only in a virtual machine.
-    fn virtual_machine(&self) -> Result<VirtualMachine, ProbeError> {
+    fn virtual_machine(&self) -> Result<Machine, ProbeError> {
         let finished = command::run(self.detect_virt.as_os_str(), &["--vm"])?;
         let named = !matches!(finished.stdout.trim(), "" | "none");
 
-        Ok(VirtualMachine(finished.status.success() && named))
+        Ok(if finished.status.success() && named {
+            Machine::Virtual
+        } else {
+            Machine::Physical
+        })
     }
 
     fn loader(&self) -> Result<BootLoader, ProbeError> {

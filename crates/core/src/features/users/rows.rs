@@ -1,12 +1,13 @@
 use std::collections::BTreeSet;
 
 use toolbox_plan::{FullName, GroupName, HomeChange, HomeFolder, ShellPath, Toggle, UserName};
+use toolbox_state::accounts::{Accounts, User};
 
 use super::editable;
 use super::guards::is_current;
 use crate::domains::{
-    AccountLocks, Accounts, FullNames, Groups, HomeFolders, LoginShells, Membership, NewGroups,
-    RemovedGroups, RemovedUsers, User,
+    AccountLocks, FullNames, Groups, HomeFolders, LoginShells, Membership, NewGroups,
+    RemovedGroups, RemovedUsers,
 };
 use crate::{ChangeSet, Snapshot};
 

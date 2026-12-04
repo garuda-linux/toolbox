@@ -5,11 +5,20 @@
 #[cfg(test)]
 mod tests;
 
-use core::fmt::Write as _;
 use core::ops::Bound;
+use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
+
+use percent_encoding::{AsciiSet, NON_ALPHANUMERIC, percent_decode_str, utf8_percent_encode};
+
+const ESCAPED: &AsciiSet = &NON_ALPHANUMERIC
+    .remove(b'/')
+    .remove(b'-')
+    .remove(b'_')
+    .remove(b'.')
+    .remove(b'~');
 
 /// Where the `AppStream` data puts its icons: the current location first,
 /// then the one of older releases.
@@ -94,18 +103,10 @@ impl AppIconSource for AppStreamIcons {
 /// `path` as a `file://` URL for the UI, with every byte outside the
 /// unreserved set and `/` percent-encoded.
 pub fn file_url(path: &Path) -> String {
-    let mut url = String::from("file://");
-
-    for byte in path.to_string_lossy().bytes() {
-        if byte.is_ascii_alphanumeric() || matches!(byte, b'/' | b'-' | b'_' | b'.' | b'~') {
-            url.push(char::from(byte));
-        } else {
-            // Writing to a String cannot fail.
-            write!(url, "%{byte:02X}").ok();
-        }
-    }
-
-    url
+    format!(
+        "file://{}",
+        utf8_percent_encode(&path.to_string_lossy(), ESCAPED)
+    )
 }
 
 /// The local path of a `file://` URL, as a file chooser hands it back.
@@ -117,19 +118,18 @@ pub fn file_path(url: &str) -> Option<String> {
         return None;
     }
 
-    let mut bytes = Vec::with_capacity(encoded.len());
-    let mut rest = encoded.bytes();
-    while let Some(byte) = rest.next() {
-        if byte == b'%' {
-            let high = char::from(rest.next()?).to_digit(16)?;
-            let low = char::from(rest.next()?).to_digit(16)?;
-            bytes.push(u8::try_from(high * 16 + low).ok()?);
-        } else {
-            bytes.push(byte);
-        }
-    }
+    // percent-encoding keeps a broken escape as it is.
+    let well_formed = encoded.split('%').skip(1).all(|after| {
+        after
+            .as_bytes()
+            .get(..2)
+            .is_some_and(|hex| hex.iter().all(u8::is_ascii_hexdigit))
+    });
 
-    String::from_utf8(bytes).ok()
+    well_formed
+        .then(|| percent_decode_str(encoded).decode_utf8().ok())
+        .flatten()
+        .map(Cow::into_owned)
 }
 
 fn subfolders(root: &Path) -> Vec<PathBuf> {

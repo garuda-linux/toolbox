@@ -3,6 +3,7 @@
 aur-old-path = Dieses Setup nutzt den alten paru-Weg: { $reason }
 
 aur-route-no-account = Das Konto hat keinen Eintrag in /etc/passwd, wie bei systemd-homed oder LDAP-Konten
+aur-route-system-account = Das Konto ist ein Systemkonto (Benutzerkennung unter 1000), und der Helfer baut nur für Personen
 aur-route-linked = Der Home-Ordner oder ~/.cache ist ein Link, oder ein Ordner, den der Bau braucht, fehlt
 aur-route-shared = Ein Ordner, den der Bau nutzt, kann von anderen Benutzern beschrieben werden
 aur-route-through-sudo = Die Kommandozeile fragt das Passwort über sudo ab, dabei ist nicht erkennbar, wer gefragt hat

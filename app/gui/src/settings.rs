@@ -20,7 +20,7 @@ use toolbox_catalog::SchemeMode;
 use toolbox_config::{Autostart, Language, LogLevel, RefreshInterval, SettingChange, Settings};
 use toolbox_gui_kit::palette::Palette;
 use toolbox_gui_kit::toasts::{self, raise};
-use toolbox_plan::SchemeId;
+use toolbox_plan::{SchemeId, Toggle};
 
 use crate::command::{AppCommand, Command};
 use crate::i18n;
@@ -50,12 +50,12 @@ pub enum SettingsCommand {
     /// The scheme of one mode, `None` takes the desktop's colours.
     Scheme(SchemeMode, Option<SchemeId>),
     Motion(MotionChoice),
-    StartAtLogin(bool),
+    StartAtLogin(Toggle),
     Refresh(RefreshInterval),
-    UserUnits(bool),
-    CopyReports(bool),
-    Aur(bool),
-    BlurDesktop(bool),
+    UserUnits(Toggle),
+    CopyReports(Toggle),
+    Aur(Toggle),
+    BlurDesktop(Toggle),
     LogLevel(LogLevel),
 }
 

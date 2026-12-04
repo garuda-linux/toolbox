@@ -1,10 +1,11 @@
 use std::collections::BTreeSet;
 
 use toolbox_plan::Toggle;
+use toolbox_state::parts::{EnabledUnits, EnabledUserUnits};
 
 use super::{MaskedUnits, MaskedUserUnits, SystemUnitMasks, UserUnitMasks};
 use crate::domain::{Domain as _, Summary};
-use crate::domains::{EnabledUnits, EnabledUserUnits, SystemUnits, UserUnits};
+use crate::domains::{SystemUnits, UserUnits};
 use crate::test_support::{restored, sided, unit};
 use crate::{ChangeSet, Snapshot, SummaryCode};
 

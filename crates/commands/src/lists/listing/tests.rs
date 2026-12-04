@@ -1,10 +1,10 @@
 use toolbox_catalog::SectionId;
 use toolbox_cli::output::{Mark, Row};
-use toolbox_core::features::services::{ActiveState, FileState};
 use toolbox_plan::{
     EntryId, HomeDirectory, LocaleName, PackageName, ShellPath, Toggle, UnitName, UnitScope,
     UserName,
 };
+use toolbox_state::services::{ActiveState, FileState};
 
 use super::super::{KernelRow, LocaleRow, ServiceRow, ToggleRow, UserRow};
 use super::{kernels, locales, services, toggles, users};

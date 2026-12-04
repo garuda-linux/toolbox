@@ -1,6 +1,7 @@
 use std::collections::BTreeSet;
 
-use super::Accounts;
+use toolbox_state::accounts::Accounts;
+
 use crate::test_support::{NOBODY_ID, group, group_name, user, user_name};
 
 fn accounts() -> Accounts {

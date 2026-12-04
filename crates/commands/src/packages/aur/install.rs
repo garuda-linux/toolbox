@@ -3,9 +3,10 @@
 //! takes paru's own way.
 
 use toolbox_aur::AurSource;
-use toolbox_core::{ChangeSet, Snapshot, plan};
+use toolbox_core::{ChangeSet, plan};
 use toolbox_plan::{PackageName, Plan};
 use toolbox_services::aur_orders::{NoOrder, RouteProblemError, read_into, run_counter};
+use toolbox_state::Snapshot;
 use toolbox_state::aur::{AurRoute, RouteKind};
 use toolbox_system::AurOrderSource;
 use toolbox_text::OutsideText;
@@ -103,6 +104,9 @@ pub fn old_path_note(route: &AurRoute) -> Option<String> {
 const fn route_reason(kind: RouteKind) -> &'static str {
     match kind {
         RouteKind::NoAccount => "the account has no entry in /etc/passwd",
+        RouteKind::SystemAccount => {
+            "the account is a system account, and the helper builds only for people"
+        }
         RouteKind::Linked => {
             "the home folder or ~/.cache is a link, or a folder the build needs is missing"
         }

@@ -56,9 +56,10 @@ fn steps(
     let ranked = if confirm.dry_run {
         Mirrorlist::new(SAMPLE_MIRRORS).map_err(|problem| problem.to_string())
     } else {
-        let quiet = confirm.json || out.quiet();
-        spinner::while_working(quiet, RANKING, || ranking.rank(&std::sync::Arc::default()))
-            .map_err(|problem| problem.to_string())
+        spinner::while_working(out.spin(), RANKING, || {
+            ranking.rank(&std::sync::Arc::default())
+        })
+        .map_err(|problem| problem.to_string())
     };
 
     match ranked {

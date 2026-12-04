@@ -15,8 +15,11 @@ fn choice(resolution: Resolution) -> MergeChoice {
     MergeChoice {
         resolution,
         copy: Fingerprint::of(b"new"),
-        current: Some(Fingerprint::of(b"old")),
     }
+}
+
+fn old() -> Fingerprint {
+    Fingerprint::of(b"old")
 }
 
 fn waiting(paths: &[&str]) -> Snapshot {
@@ -35,7 +38,9 @@ fn a_copy_that_is_gone_needs_nothing() {
 
     changes.want::<ConfigMerges>(
         copy("/etc/locale.gen.pacnew"),
-        choice(Resolution::KeepCurrent),
+        choice(Resolution::KeepCurrent {
+            current: Some(old()),
+        }),
         &state,
     );
 
@@ -49,7 +54,9 @@ fn an_older_save_is_never_queued_to_take_its_place() {
 
     changes.want::<ConfigMerges>(
         copy("/etc/locale.gen.pacsave.1"),
-        choice(Resolution::TakeCopy),
+        choice(Resolution::TakeCopy {
+            current: Some(old()),
+        }),
         &state,
     );
 
@@ -65,12 +72,15 @@ fn one_snapshot_goes_before_every_merge() {
         copy("/etc/pacman.conf.pacnew"),
         choice(Resolution::Merged {
             text: ConfigText::new("merged\n").unwrap(),
+            current: old(),
         }),
         &state,
     );
     changes.want::<ConfigMerges>(
         copy("/etc/locale.gen.pacsave"),
-        choice(Resolution::KeepCurrent),
+        choice(Resolution::KeepCurrent {
+            current: Some(old()),
+        }),
         &state,
     );
 
@@ -94,7 +104,9 @@ fn each_change_names_the_copy_and_its_file() {
 
     changes.want::<ConfigMerges>(
         copy("/etc/pacman.conf.pacnew"),
-        choice(Resolution::TakeCopy),
+        choice(Resolution::TakeCopy {
+            current: Some(old()),
+        }),
         &state,
     );
 
@@ -123,7 +135,12 @@ fn keeping_the_file_removes_a_saved_copy_as_a_discard() {
     ]
     .into_iter()
     .map(|path| {
-        let summary = ConfigMerges::summary(&copy(path), &choice(Resolution::KeepCurrent));
+        let summary = ConfigMerges::summary(
+            &copy(path),
+            &choice(Resolution::KeepCurrent {
+                current: Some(old()),
+            }),
+        );
 
         (path, summary.code)
     })

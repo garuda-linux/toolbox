@@ -51,14 +51,6 @@ impl GrubTimeout {
             Self::WaitForKey => None,
         }
     }
-
-    /// Whether the file's `GRUB_TIMEOUT` already has this.
-    pub fn is_met_by(self, file: Option<i64>) -> bool {
-        match self {
-            Self::Seconds(seconds) => file == Some(i64::from(seconds.get())),
-            Self::WaitForKey => file.is_some_and(i64::is_negative),
-        }
-    }
 }
 
 /// GRUB's own timeout when the file sets none.

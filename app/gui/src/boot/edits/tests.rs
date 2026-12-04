@@ -1,5 +1,6 @@
+use toolbox_core::ChangeSet;
 use toolbox_core::features::boot::edit::Edit;
-use toolbox_core::{ChangeSet, Snapshot};
+use toolbox_state::Snapshot;
 
 use crate::boot::Boot;
 use crate::command::AppCommand;

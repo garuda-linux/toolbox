@@ -13,6 +13,19 @@ use crate::tokens;
 pub(super) const HOVER_INSET: f32 = 4.0;
 pub(super) const DIVIDER: f32 = 1.0;
 
+/// Where a row stands in its card. The first draws no line above it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Place {
+    First,
+    Rest,
+}
+
+impl Place {
+    pub const fn at(index: usize) -> Self {
+        if index == 0 { Self::First } else { Self::Rest }
+    }
+}
+
 /// A card as Darkly draws its group box: the card fill, a 1 px outline and
 /// its soft shadow, with round corners.
 pub fn card<R>(ui: &mut Ui, body: impl FnOnce(&mut Ui) -> R) -> InnerResponse<R> {
@@ -72,8 +85,8 @@ pub fn light_rim(colour: Color32) -> Stroke {
     Stroke::new(1.0, colour)
 }
 
-pub fn card_row<R>(ui: &mut Ui, first: bool, body: impl FnOnce(&mut Ui) -> R) -> InnerResponse<R> {
-    divider(ui, first);
+pub fn card_row<R>(ui: &mut Ui, place: Place, body: impl FnOnce(&mut Ui) -> R) -> InnerResponse<R> {
+    divider(ui, place);
     let backdrop = ui.painter().add(Shape::Noop);
     let inner = ui.scope_builder(UiBuilder::new().sense(Sense::hover()), |ui| {
         let response = ui.response();
@@ -90,8 +103,8 @@ pub fn card_row<R>(ui: &mut Ui, first: bool, body: impl FnOnce(&mut Ui) -> R) ->
 /// The line above every row but a card's first, on a whole pixel so the
 /// fill below it can keep an exact gap. The line takes its own pixel, so
 /// the row below keeps its whole padding clear of it.
-pub(super) fn divider(ui: &mut Ui, first: bool) {
-    if first {
+pub(super) fn divider(ui: &mut Ui, place: Place) {
+    if place == Place::First {
         return;
     }
 

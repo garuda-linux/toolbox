@@ -15,7 +15,7 @@ pub mod texts;
 
 use egui::Ui;
 use strum::VariantArray as _;
-use toolbox_core::features::users::run::{PageRun, Retry, RetryStep};
+use toolbox_core::features::users::run::{PageRun, Retry, RetryStep, RunPhase};
 use toolbox_core::features::users::view::{self, Shown};
 use toolbox_gui_kit::widgets::{
     Tone, banner, card, empty_state_action, page_toolbar, skeleton_rows,
@@ -258,9 +258,16 @@ fn notes(ui: &mut Ui, context: &PageContext<'_>, tab: Tab) {
     let run = context.service::<Users>().run();
     if let Some(text) = texts::run(&ctx, run) {
         let tone = match run {
-            PageRun::Failed(..) => Tone::Error,
-            PageRun::Done(..) => Tone::Success,
-            PageRun::None | PageRun::Sent(..) | PageRun::Running(..) => Tone::Neutral,
+            PageRun::Run {
+                phase,
+                kind: _,
+                user: _,
+            } => match phase {
+                RunPhase::Failed => Tone::Error,
+                RunPhase::Done => Tone::Success,
+                RunPhase::Sent | RunPhase::Running => Tone::Neutral,
+            },
+            PageRun::None => Tone::Neutral,
         };
 
         let console = i18n::text(&ctx, "users-show-console");

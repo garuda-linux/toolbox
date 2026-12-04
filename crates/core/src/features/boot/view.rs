@@ -5,22 +5,39 @@ use serde::Serialize;
 use strum::VariantArray as _;
 use toolbox_plan::{
     DefaultEntry, GrubKey, GrubMenu, GrubPicture, GrubThemeFile, GrubTimeout, KernelParameters,
-    MenuEntry, PlymouthTheme,
+    LoaderEntryId, MenuEntry, MenuEntryId, PlymouthTheme,
 };
+use toolbox_state::boot::{CurrentGrub, PlymouthState, SdBootKernel};
 use toolbox_text::OutsideText;
 
-use super::{Flag, PictureSource, VirtualMachine, free_parameters, is_protected, shown};
-use crate::domains::{
-    CurrentGrub, GrubDefaults, PlymouthState, PlymouthThemes, SdBootKernel, SdBootKernelDomain,
-};
+use super::{Flag, Machine, PictureSource, free_parameters, is_protected, shown};
+use crate::domains::{GrubDefaults, PlymouthThemes, SdBootKernelDomain};
 use crate::{ChangeSet, Single, Snapshot};
 
 #[derive(Debug, PartialEq, Eq, Serialize)]
 pub struct EntryRow {
     #[serde(rename = "id")]
-    pub entry: String,
+    pub entry: BootEntryId,
     pub title: OutsideText,
-    pub parent: String,
+    pub parent: Option<OutsideText>,
+}
+
+/// What `boot set default` takes, as the boot loader names it. Plain text
+/// in JSON, as both kinds are.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[serde(untagged)]
+pub enum BootEntryId {
+    Grub(MenuEntryId),
+    SdBoot(LoaderEntryId),
+}
+
+impl BootEntryId {
+    pub fn as_str(&self) -> &str {
+        match self {
+            Self::Grub(id) => id.as_str(),
+            Self::SdBoot(id) => id.as_str(),
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -37,14 +54,32 @@ pub struct Probed {
     pub read: bool,
 }
 
-/// What the page shows of `/etc/default/grub` with the queue on top. Built
-/// once per frame, as `shown` clones the file's state.
+/// What the page shows of the kernel command line with the queue on top,
+/// plus the GRUB file's settings where GRUB boots. Built once per frame, as
+/// `shown` clones the file's state.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Page {
+    loader: Loader,
+    parameters_editable: bool,
+    parameter_items: Vec<String>,
+    flags: Vec<Flag>,
+    flags_queued: Vec<Flag>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum Loader {
+    Grub(GrubPart),
+    /// Only the kernel card reads the page: systemd-boot has its own menu
+    /// card.
+    SdBoot,
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 #[expect(
     clippy::struct_excessive_bools,
     reason = "each is its own switch or state of the GRUB file the page shows"
 )]
-pub struct Page {
+struct GrubPart {
     /// `None` without the file, where GRUB is not the boot loader.
     default: Option<Result<DefaultEntry, OutsideText>>,
     remember: bool,
@@ -52,14 +87,15 @@ pub struct Page {
     timeout: Option<GrubTimeout>,
     submenus: bool,
     os_prober: bool,
-    parameters_editable: bool,
-    parameter_items: Vec<String>,
-    flags: Vec<Flag>,
-    flags_queued: Vec<&'static str>,
     background: Option<Result<GrubPicture, OutsideText>>,
     background_from_theme: bool,
     theme: Option<Result<GrubThemeFile, OutsideText>>,
-    sdboot: bool,
+}
+
+impl Default for Loader {
+    fn default() -> Self {
+        Self::Grub(GrubPart::default())
+    }
 }
 
 impl Page {
@@ -83,22 +119,22 @@ impl Page {
 
         Self {
             flags_queued: differing(&flags, &current),
-            remember: queued.remember,
-            timeout: queued.timeout,
-            submenus: queued.submenus,
-            os_prober: queued.os_prober,
             parameters_editable: queued.parameters.is_some(),
             parameter_items: items(queued.parameters.as_ref()),
             flags,
-            background_from_theme: queued.background_source == PictureSource::Theme,
-            background: queued.background,
-            theme: queued.theme,
-            default: Some(queued.default),
-            sdboot: false,
+            loader: Loader::Grub(GrubPart {
+                remember: queued.remember,
+                timeout: queued.timeout,
+                submenus: queued.submenus,
+                os_prober: queued.os_prober,
+                background_from_theme: queued.background_source == PictureSource::Theme,
+                background: queued.background,
+                theme: queued.theme,
+                default: Some(queued.default),
+            }),
         }
     }
 
-    /// Only the kernel card reads it: systemd-boot has its own menu card.
     fn sdboot(kernel: &SdBootKernel, changes: &ChangeSet) -> Self {
         let current = kernel.cmdline.parameters.as_ref();
         let queued = SdBootKernelDomain::queued_parameters(changes);
@@ -106,39 +142,45 @@ impl Page {
         let flags = set_flags(list);
 
         Self {
+            loader: Loader::SdBoot,
             parameters_editable: list.is_some(),
             parameter_items: items(list),
             flags_queued: differing(&flags, &set_flags(current)),
             flags,
-            sdboot: true,
-            ..Self::default()
+        }
+    }
+
+    const fn grub(&self) -> Option<&GrubPart> {
+        match &self.loader {
+            Loader::Grub(grub) => Some(grub),
+            Loader::SdBoot => None,
         }
     }
 
     pub fn removable(&self, item: &str) -> bool {
-        !(self.sdboot && is_protected(item))
+        !(self.loader == Loader::SdBoot && is_protected(item))
     }
 
     pub fn flag(&self, flag: Flag) -> bool {
         self.flags.contains(&flag)
     }
 
-    pub const fn remember(&self) -> bool {
-        self.remember
+    pub fn remember(&self) -> bool {
+        self.grub().is_some_and(|grub| grub.remember)
     }
 
     /// Seconds clamped to what the timeout field offers. GRUB waits for a
     /// key on any negative number.
-    pub const fn timeout(&self) -> Option<GrubTimeout> {
-        self.timeout
+    pub fn timeout(&self) -> Option<GrubTimeout> {
+        self.grub()?.timeout
     }
 
-    pub const fn submenus(&self) -> bool {
-        self.submenus
+    pub fn submenus(&self) -> bool {
+        self.grub().is_some_and(|grub| grub.submenus)
     }
 
-    pub const fn os_prober(&self) -> bool {
-        self.os_prober
+    pub fn os_prober(&self) -> bool {
+        self.grub().is_some_and(|grub| grub.os_prober)
     }
 
     pub const fn parameters_editable(&self) -> bool {
@@ -149,24 +191,27 @@ impl Page {
         &self.parameter_items
     }
 
-    /// The ids of the switches whose queued command line differs from the
-    /// current one, so each switch can mark its own change.
-    pub fn flags_queued(&self) -> &[&'static str] {
+    /// The switches whose queued command line differs from the current
+    /// one, so each switch can mark its own change.
+    pub fn flags_queued(&self) -> &[Flag] {
         &self.flags_queued
     }
 
     /// The picture the page shows, `None` for none.
     pub fn background(&self) -> Option<&str> {
-        self.background.as_ref().map(toolbox_text::checked_text)
+        self.grub()?
+            .background
+            .as_ref()
+            .map(toolbox_text::checked_text)
     }
 
-    pub const fn background_from_theme(&self) -> bool {
-        self.background_from_theme
+    pub fn background_from_theme(&self) -> bool {
+        self.grub().is_some_and(|grub| grub.background_from_theme)
     }
 
     /// The theme the page shows, `None` for none.
     pub fn theme(&self) -> Option<&str> {
-        self.theme.as_ref().map(toolbox_text::checked_text)
+        self.grub()?.theme.as_ref().map(toolbox_text::checked_text)
     }
 
     /// The entry the menu's default select shows, `None` when GRUB boots
@@ -189,11 +234,15 @@ impl Page {
     }
 
     fn default_text(&self) -> Option<&str> {
-        self.default.as_ref().map(toolbox_text::checked_text)
+        self.grub()?
+            .default
+            .as_ref()
+            .map(toolbox_text::checked_text)
     }
 
-    const fn boots_last_entry(&self) -> bool {
-        matches!(self.default, Some(Ok(DefaultEntry::Saved)))
+    fn boots_last_entry(&self) -> bool {
+        self.grub()
+            .is_some_and(|grub| matches!(grub.default, Some(Ok(DefaultEntry::Saved))))
     }
 
     fn listed_entry<'menu>(&self, menu: Option<&'menu GrubMenu>) -> Option<&'menu MenuEntry> {
@@ -217,12 +266,11 @@ fn items(list: Option<&KernelParameters>) -> Vec<String> {
         .collect()
 }
 
-fn differing(flags: &[Flag], current: &[Flag]) -> Vec<&'static str> {
+fn differing(flags: &[Flag], current: &[Flag]) -> Vec<Flag> {
     Flag::VARIANTS
         .iter()
         .copied()
         .filter(|flag| flags.contains(flag) != current.contains(flag))
-        .map(Flag::as_str)
         .collect()
 }
 
@@ -240,8 +288,8 @@ pub fn state(snapshot: &Snapshot, probed: Probed) -> Readiness {
 
 pub fn virtual_machine(snapshot: &Snapshot) -> bool {
     snapshot
-        .part::<VirtualMachine>()
-        .is_some_and(|machine| machine.0)
+        .part::<Machine>()
+        .is_some_and(|machine| *machine == Machine::Virtual)
 }
 
 pub fn entries(menu: Option<&GrubMenu>) -> Vec<EntryRow> {
@@ -250,9 +298,9 @@ pub fn entries(menu: Option<&GrubMenu>) -> Vec<EntryRow> {
             .iter()
             .filter(|entry| !entry.submenu)
             .map(|entry| EntryRow {
-                entry: entry.id.as_str().to_owned(),
+                entry: BootEntryId::Grub(entry.id.clone()),
                 title: entry.title.clone(),
-                parent: entry.parent.as_deref().unwrap_or_default().to_owned(),
+                parent: entry.parent.clone(),
             })
             .collect()
     })

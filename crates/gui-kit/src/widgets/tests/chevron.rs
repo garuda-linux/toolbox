@@ -17,7 +17,9 @@ fn dropdown(less_motion: bool) -> Harness<'static> {
         .with_step_dt(FRAME)
         .with_max_steps(30)
         .build_ui(|ui| {
-            _ = Select::new("Sort by", &OPTIONS).selected(Some(0)).show(ui);
+            _ = Select::new("Sort by", &OPTIONS.map(|name| (name, None)))
+                .selected(Some(0))
+                .show(ui);
         });
 
     theme::set_reduced_motion(&harness.ctx, less_motion);

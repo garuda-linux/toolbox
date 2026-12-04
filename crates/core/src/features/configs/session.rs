@@ -14,6 +14,7 @@ pub use news::{Changes, Compared, Fetched, Problem, ProblemCode, Work};
 use toolbox_plan::{ConfigText, EditCopy, Editor};
 
 use super::Refusal;
+use crate::features::PlanEnd;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Phase {
@@ -224,17 +225,19 @@ impl Session {
         }
     }
 
-    pub fn plan_finished(&mut self, succeeded: bool) -> Option<Work> {
+    pub fn plan_finished(&mut self, end: PlanEnd) -> Option<Work> {
         match self.phase {
             Phase::Running(Stage::Editor { cancelled: true }) => self.end(),
             Phase::Running(Stage::Editor { cancelled: false }) => {
-                self.phase = Phase::Comparing(Compare::AfterEditor { failed: !succeeded });
+                self.phase = Phase::Comparing(Compare::AfterEditor {
+                    failed: end == PlanEnd::Failed,
+                });
                 self.copy
                     .clone()
                     .zip(self.original.clone())
                     .map(|(copy, original)| Work::Compare(copy, original))
             }
-            Phase::Running(Stage::Write) if succeeded => {
+            Phase::Running(Stage::Write) if end == PlanEnd::Succeeded => {
                 self.phase = Phase::Saved;
                 self.changes = None;
                 self.copy.take().map(Work::RemoveCopy)

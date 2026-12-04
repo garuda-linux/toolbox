@@ -10,7 +10,8 @@ use std::path::{Path, PathBuf};
 
 use crossbeam_channel::Receiver;
 use tokio::runtime::Handle;
-use toolbox_core::{ChangeSet, RestoreError, Snapshot};
+use toolbox_core::{ChangeSet, RestoreError};
+use toolbox_state::Snapshot;
 
 use super::file::{applied_elsewhere, read};
 use crate::waking::{self, Wake};

@@ -18,12 +18,17 @@ const ENABLE_ANIMATIONS: &str = "enable-animations";
 /// setting the portal lacks.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct PortalSettings {
-    /// `Some(true)` for a dark preference.
-    pub dark: Option<bool>,
+    pub scheme: Option<Scheme>,
     /// Red, green and blue from 0 to 1.
     pub accent: Option<(f64, f64, f64)>,
     /// GNOME's `enable-animations`.
     pub animations: Option<bool>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Scheme {
+    Dark,
+    Light,
 }
 
 pub trait LookPortal: Send + Sync {
@@ -91,9 +96,9 @@ async fn read_settings(settings: Option<&Settings>) -> PortalSettings {
         settings.read::<bool>(INTERFACE_NAMESPACE, ENABLE_ANIMATIONS),
     );
 
-    let dark = match scheme {
-        Ok(ColorScheme::PreferDark) => Some(true),
-        Ok(ColorScheme::PreferLight) => Some(false),
+    let scheme = match scheme {
+        Ok(ColorScheme::PreferDark) => Some(Scheme::Dark),
+        Ok(ColorScheme::PreferLight) => Some(Scheme::Light),
         Ok(ColorScheme::NoPreference) | Err(_) => None,
     };
 
@@ -104,7 +109,7 @@ async fn read_settings(settings: Option<&Settings>) -> PortalSettings {
     let animations = animations.ok();
 
     PortalSettings {
-        dark,
+        scheme,
         accent,
         animations,
     }

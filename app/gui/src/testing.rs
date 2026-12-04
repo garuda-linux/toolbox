@@ -24,7 +24,7 @@ pub use rows::{
     picture_beside, text_left,
 };
 use toolbox_config::Settings;
-use toolbox_core::{ChangeSet, Snapshot};
+use toolbox_core::ChangeSet;
 use toolbox_gui_kit::Loadable;
 use toolbox_gui_kit::widgets::{ButtonKind, PageParts, page_layout_shaped};
 use toolbox_news::{News, NewsError};
@@ -56,7 +56,7 @@ pub const COLLAPSED_SIDEBAR: f32 = toolbox_gui_kit::tokens::Sizes::DEFAULT.sideb
 )]
 #[derive(Debug)]
 pub struct PageFixture {
-    pub snapshot: Arc<Snapshot>,
+    pub snapshot: Arc<toolbox_state::Snapshot>,
     pub probed: bool,
     pub snapshot_reading: bool,
     pub changes: ChangeSet,
@@ -127,7 +127,7 @@ impl Default for PageFixture {
 }
 
 impl PageFixture {
-    pub fn with_snapshot(snapshot: Snapshot) -> Self {
+    pub fn with_snapshot(snapshot: toolbox_state::Snapshot) -> Self {
         Self {
             snapshot: Arc::new(snapshot),
             ..Self::default()

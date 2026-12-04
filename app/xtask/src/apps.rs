@@ -19,6 +19,8 @@ use anyhow::Context as _;
 pub use clean::{https_url, wiki_text};
 use toolbox_plan::{PackageName, protection};
 
+use crate::write_file;
+
 /// Where the catalogs go, relative to the repository root.
 pub const TARGET_DIR: &str = "data/catalog/apps";
 
@@ -162,7 +164,7 @@ impl Lists {
         for (category, apps) in &self.lists {
             let path = dir.join(category.file_name());
 
-            fs::write(&path, writer::render(*category, apps))
+            write_file(&path, writer::render(*category, apps))
                 .with_context(|| format!("cannot write {}", path.display()))?;
 
             // Writing to a String cannot fail.

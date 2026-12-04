@@ -8,12 +8,12 @@
 #[cfg(test)]
 mod tests;
 
-pub mod console;
+mod console;
 mod guide;
-pub mod links;
-pub mod markdown;
+mod links;
+mod markdown;
 mod search;
-pub mod summary;
+mod summary;
 
 mod built_in {
     include!(concat!(env!("OUT_DIR"), "/embedded.rs"));

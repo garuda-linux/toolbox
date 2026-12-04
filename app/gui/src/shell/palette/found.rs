@@ -11,10 +11,10 @@ use std::sync::Arc;
 
 use egui::Context;
 use fluent_templates::LanguageIdentifier;
-use toolbox_core::Snapshot;
 use toolbox_core::features::search::Needle;
 use toolbox_core::features::search::ranked::{Ranked, by_best};
 use toolbox_gui_kit::icons::Icon;
+use toolbox_state::Snapshot;
 
 use crate::command::Command;
 use crate::i18n;

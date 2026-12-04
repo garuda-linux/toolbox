@@ -8,6 +8,7 @@ use toolbox_plan::{ConfigFilePath, ConfigText, ConfigWrite, EditCopy, Editor, Wr
 use super::{
     Changes, Compared, EditWrite, EditedFile, Fetched, Phase, Problem, Session, Stage, Work,
 };
+use crate::features::PlanEnd;
 use crate::features::configs::Refusal;
 use crate::features::configs::session::ProblemCode::{Dismissed, NotText};
 
@@ -79,7 +80,7 @@ fn reviewing() -> Session {
     let mut session = editing();
 
     assert_eq!(
-        session.plan_finished(true),
+        session.plan_finished(PlanEnd::Succeeded),
         Some(Work::Compare(copy(), text(OLD)))
     );
     assert_eq!(session.compared(Ok(changed(OLD, NEW))), None);
@@ -129,7 +130,10 @@ fn an_edit_goes_from_reading_to_saved() {
     );
     assert_eq!(shown(&session).phase, "writing");
     assert_eq!(session.plan_started(), None);
-    assert_eq!(session.plan_finished(true), Some(Work::RemoveCopy(copy())));
+    assert_eq!(
+        session.plan_finished(PlanEnd::Succeeded),
+        Some(Work::RemoveCopy(copy()))
+    );
     assert_eq!(session.phase(), Phase::Saved);
     assert_eq!(session.changes(), None);
 
@@ -151,7 +155,7 @@ fn one_edit_at_a_time() {
 
     saved.apply();
     saved.plan_started();
-    saved.plan_finished(true);
+    saved.plan_finished(PlanEnd::Succeeded);
     saved.start(path()).unwrap();
     assert_eq!(shown(&saved).phase, "reading");
 }
@@ -173,7 +177,7 @@ fn a_failed_read_ends_the_edit_with_its_reason() {
 fn an_unchanged_copy_is_removed_and_said() {
     let mut session = editing();
 
-    session.plan_finished(true);
+    session.plan_finished(PlanEnd::Succeeded);
     assert_eq!(
         session.compared(Ok(Compared::Unchanged)),
         Some(Work::RemoveCopy(copy()))
@@ -185,7 +189,7 @@ fn an_unchanged_copy_is_removed_and_said() {
 fn an_editor_that_failed_without_a_change_is_a_failure() {
     let mut session = editing();
 
-    session.plan_finished(false);
+    session.plan_finished(PlanEnd::Failed);
     assert_eq!(
         session.compared(Ok(Compared::Unchanged)),
         Some(Work::RemoveCopy(copy()))
@@ -195,7 +199,7 @@ fn an_editor_that_failed_without_a_change_is_a_failure() {
 
     let mut saved_then_crashed = editing();
 
-    saved_then_crashed.plan_finished(false);
+    saved_then_crashed.plan_finished(PlanEnd::Failed);
     assert_eq!(saved_then_crashed.compared(Ok(changed(OLD, NEW))), None);
     assert_eq!(saved_then_crashed.phase(), Phase::Review);
 }
@@ -204,7 +208,7 @@ fn an_editor_that_failed_without_a_change_is_a_failure() {
 fn a_copy_that_is_no_text_ends_the_edit() {
     let mut session = editing();
 
-    session.plan_finished(true);
+    session.plan_finished(PlanEnd::Succeeded);
     assert_eq!(
         session.compared(Err(Problem::new(NotText, "the file is no text"))),
         Some(Work::RemoveCopy(copy()))
@@ -221,12 +225,20 @@ fn a_refused_plan_is_not_mistaken_for_a_finished_one() {
 
     session.apply().unwrap();
     assert_eq!(session.phase(), Phase::Starting(Stage::Write));
-    assert_eq!(session.plan_finished(true), None, "another plan ended");
+    assert_eq!(
+        session.plan_finished(PlanEnd::Succeeded),
+        None,
+        "another plan ended"
+    );
     assert_eq!(session.phase(), Phase::Starting(Stage::Write));
     assert_eq!(session.plan_refused(), None);
     assert_eq!(session.phase(), Phase::Review);
     assert_eq!(code(&session), "busy");
-    assert_eq!(session.plan_finished(true), None, "the other plan ended");
+    assert_eq!(
+        session.plan_finished(PlanEnd::Succeeded),
+        None,
+        "the other plan ended"
+    );
     assert_eq!(session.phase(), Phase::Review);
     assert!(session.changes().is_some());
 
@@ -245,7 +257,7 @@ fn a_failed_write_keeps_the_edit_for_another_try() {
 
     session.apply();
     session.plan_started();
-    assert_eq!(session.plan_finished(false), None);
+    assert_eq!(session.plan_finished(PlanEnd::Failed), None);
     assert_eq!(session.phase(), Phase::Review);
     assert_eq!(code(&session), "write-failed");
     assert_eq!(session.changes().unwrap().edited, text(NEW));
@@ -289,7 +301,7 @@ fn editing_the_reviewed_file_again_opens_the_same_copy() {
     assert_eq!(shown(&session).phase, "editing");
     session.plan_started();
     assert_eq!(
-        session.plan_finished(true),
+        session.plan_finished(PlanEnd::Succeeded),
         Some(Work::Compare(copy(), text(OLD)))
     );
 
@@ -318,7 +330,10 @@ fn giving_up_while_the_editor_runs_stops_it_then_removes_the_copy() {
         session.phase(),
         Phase::Running(Stage::Editor { cancelled: true })
     );
-    assert_eq!(session.plan_finished(false), Some(Work::RemoveCopy(copy())));
+    assert_eq!(
+        session.plan_finished(PlanEnd::Failed),
+        Some(Work::RemoveCopy(copy()))
+    );
     assert_eq!(session, Session::default());
 }
 
@@ -332,7 +347,10 @@ fn giving_up_before_the_editor_started_cancels_only_its_own_plan() {
     session.fetched(Ok(fetched()));
     assert_eq!(session.discard(), None);
     assert_eq!(session.plan_started(), Some(Work::Cancel));
-    assert_eq!(session.plan_finished(false), Some(Work::RemoveCopy(copy())));
+    assert_eq!(
+        session.plan_finished(PlanEnd::Failed),
+        Some(Work::RemoveCopy(copy()))
+    );
     assert_eq!(session, Session::default());
 
     let mut refused = Session::default();
@@ -357,7 +375,7 @@ fn nothing_is_discarded_while_a_write_runs_and_late_notes_do_nothing() {
 
     assert_eq!(idle.plan_started(), None);
     assert_eq!(idle.plan_refused(), None);
-    assert_eq!(idle.plan_finished(true), None);
+    assert_eq!(idle.plan_finished(PlanEnd::Succeeded), None);
     assert_eq!(idle.compared(Ok(Compared::Unchanged)), None);
     assert_eq!(idle.apply(), None);
     assert_eq!(idle.reread(), None);

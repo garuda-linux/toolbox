@@ -4,7 +4,7 @@ use jiff::{SignedDuration, Timestamp};
 use toolbox_cli::Exit;
 use toolbox_cli::output::{Paint, Style};
 use toolbox_plan::PackageName;
-use toolbox_services::home::Overview;
+use toolbox_services::home::{Overview, Reboot};
 use toolbox_system::{HealthIssue, HealthLevel, PendingUpdate, ProbeError, Status};
 
 use super::{Part, brief, exit, needs_attention, text, view};
@@ -275,15 +275,15 @@ fn the_window_and_the_command_line_agree_on_attention() {
     let mut never = calm(now);
     never.last_update = Ok(None);
 
-    for (found, restart) in [
-        (calm(now), false),
-        (calm(now), true),
-        (status(now), false),
-        (stale, false),
-        (never, false),
+    for (found, reboot) in [
+        (calm(now), Reboot::NotPending),
+        (calm(now), Reboot::Pending),
+        (status(now), Reboot::NotPending),
+        (stale, Reboot::NotPending),
+        (never, Reboot::NotPending),
     ] {
-        let home = Overview::of(&found, now).attention(restart);
-        let shown = view(&found, &Ok(restart), now);
+        let home = Overview::of(&found, now).attention(reboot);
+        let shown = view(&found, &Ok(reboot == Reboot::Pending), now);
 
         assert_eq!(needs_attention(&shown), home, "{}", brief(&shown));
     }

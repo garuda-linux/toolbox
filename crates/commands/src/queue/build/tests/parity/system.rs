@@ -3,23 +3,24 @@
 
 use std::collections::BTreeSet;
 
-use toolbox_core::Snapshot;
-use toolbox_core::domains::{
-    Accounts, AvailableShells, BootLoader, CurrentGrub, CurrentSystemLocale, CurrentUser,
-    EnabledLocales, Group, InstalledPackages, MergeCopies, PlymouthState, SdBootKernel,
-    SyncPackages, User,
-};
 use toolbox_plan::sdboot::{LoaderSettings, SdBootMenu};
 use toolbox_plan::{
     ConfigText, GroupName, GrubState, HomeDirectory, KernelRelease, LocaleEntry, MergeCopy,
     PackageName, PlymouthTheme, ShellPath, UnitName, UserName, system_lang,
 };
-use toolbox_state::boot::{CmdlineSource, KernelCmdline};
+use toolbox_state::Snapshot;
+use toolbox_state::accounts::{Accounts, CurrentUser, Group, User};
+use toolbox_state::boot::{
+    BootLoader, CmdlineSource, CurrentGrub, KernelCmdline, PlymouthState, SdBootKernel,
+};
 use toolbox_state::kernels::{
     KernelReleases, LinuxPackages, LocalPackage, RepoPackage, parse_status,
 };
-use toolbox_state::locales::{SupportedLocales, parse_supported};
+use toolbox_state::locales::{
+    CurrentSystemLocale, EnabledLocales, SupportedLocales, parse_supported,
+};
 use toolbox_state::network::drivers::{ModuleFacts, loaded_modules, network_modules};
+use toolbox_state::parts::{AvailableShells, InstalledPackages, MergeCopies, SyncPackages};
 use toolbox_state::services::{ActiveState, FileState, UnitInfo};
 use toolbox_system::{Host, MergePair};
 

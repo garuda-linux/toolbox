@@ -43,10 +43,17 @@ pub enum Refusal {
     Unsupported,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Answered {
+    /// The queue in its saved form, as JSON.
+    Changes(String),
+    Edited,
+}
+
 #[derive(Debug)]
 pub struct Ask {
     pub question: Question,
-    pub answer: oneshot::Sender<Result<String, Refusal>>,
+    pub answer: oneshot::Sender<Result<Answered, Refusal>>,
 }
 
 /// The app's side: takes a question on the bus's threads and answers it
@@ -74,7 +81,11 @@ pub struct Window {
 #[zbus::interface(name = "org.garudalinux.toolbox.Queue")]
 impl Queue {
     async fn changes(&self) -> zbus::fdo::Result<String> {
-        self.pass(Question::Changes).await
+        match self.pass(Question::Changes).await? {
+            Answered::Changes(text) if text.len() <= MAX_QUEUE_TEXT => Ok(text),
+            Answered::Changes(_too_long) => Err(failed(Refusal::TooLarge)),
+            Answered::Edited => Err(failed(Refusal::Invalid)),
+        }
     }
 
     /// Queues the edit in `change`, JSON the app checks before it touches
@@ -84,19 +95,20 @@ impl Queue {
             return Err(failed(Refusal::TooLarge));
         }
 
-        self.pass(Question::Edit(change)).await.map(drop)
+        match self.pass(Question::Edit(change)).await? {
+            Answered::Edited => Ok(()),
+            Answered::Changes(_) => Err(failed(Refusal::Invalid)),
+        }
     }
 }
 
 impl Queue {
-    async fn pass(&self, question: Question) -> zbus::fdo::Result<String> {
+    async fn pass(&self, question: Question) -> zbus::fdo::Result<Answered> {
         let (answer, answered) = oneshot::channel();
         self.desk.ask(Ask { question, answer });
 
         match tokio::time::timeout(self.limit, answered).await {
-            Ok(Ok(Ok(text))) if text.len() <= MAX_QUEUE_TEXT => Ok(text),
-            Ok(Ok(Ok(_too_long))) => Err(failed(Refusal::TooLarge)),
-            Ok(Ok(Err(refusal))) => Err(failed(refusal)),
+            Ok(Ok(reply)) => reply.map_err(failed),
             Ok(Err(_)) | Err(_) => Err(failed(Refusal::NoAnswer)),
         }
     }

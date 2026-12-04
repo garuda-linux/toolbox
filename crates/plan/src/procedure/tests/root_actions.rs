@@ -273,9 +273,10 @@ pub(super) fn every_root_action() -> Vec<RootAction> {
             merge: MergeResolve::new(
                 MergeCopy::new("/etc/pacman.conf.pacnew").unwrap(),
                 MergeChoice {
-                    resolution: Resolution::TakeCopy,
+                    resolution: Resolution::TakeCopy {
+                        current: Some(Fingerprint::of(b"old")),
+                    },
                     copy: Fingerprint::of(b"new"),
-                    current: Some(Fingerprint::of(b"old")),
                 },
             )
             .unwrap(),
@@ -288,7 +289,7 @@ pub(super) fn every_root_action() -> Vec<RootAction> {
             blacklisted: crate::Toggle::On,
         },
         RootAction::SetGrubSettings {
-            settings: GrubSettings::new(vec![GrubSetting::Submenus(true)]).unwrap(),
+            settings: GrubSettings::new(vec![GrubSetting::Submenus(crate::Toggle::On)]).unwrap(),
         },
         RootAction::SetLoaderSettings {
             settings: LoaderChange::new(vec![LoaderSetting::Timeout(Some(

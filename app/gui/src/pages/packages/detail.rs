@@ -15,7 +15,6 @@ use egui::{Align, Layout, Ui, vec2};
 pub use facts::FactRows;
 pub use relations::TargetRows;
 use title::{title_picture, title_picture_width};
-use toolbox_core::features::packages::PackageDetails;
 use toolbox_core::features::packages::list::Catalog;
 use toolbox_gui_kit::fonts::{SMALL, Weight};
 use toolbox_gui_kit::row_cache::Same;
@@ -25,15 +24,17 @@ use toolbox_gui_kit::widgets::{
 };
 use toolbox_gui_kit::{UiExt as _, icons, tokens};
 use toolbox_plan::PackageName;
+use toolbox_state::packages::PackageDetails;
 
 use super::row::{self, Act, PackageRow, Row};
 use super::{PackagesPage, Side};
 use crate::command::PackagesCommand;
 use crate::i18n;
 use crate::i18n::Arg;
-use crate::packages::{Details, Packages, Read};
+use crate::packages::{Details, Packages};
 use crate::pages::PageContext;
 use crate::pages::rows::Look;
+use crate::read::Read;
 
 /// The details' heading, with the back button when it leads somewhere.
 fn header_of<R>(
@@ -175,7 +176,7 @@ pub fn body(page: &mut PackagesPage, ui: &mut Ui, context: &PageContext<'_>) {
     };
 
     match &details.info {
-        Read::Loading => loading(ui),
+        Read::NotAsked | Read::Loading => loading(ui),
         Read::Unavailable | Read::Failed => {
             super::list::unreadable(ui, context, "packages-details-failed");
         }

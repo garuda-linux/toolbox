@@ -13,10 +13,10 @@ use toolbox_plan::{
     KnownPackage, PackageName, Plan, PlannedAction, RemoteAction, RootAction, Toggle, Upgrader,
     UserAction,
 };
+use toolbox_state::parts::InstalledPackages;
 
 use self::page::upgrader;
 use crate::domain::{Domain, Stage, Staged, Summary};
-use crate::domains::InstalledPackages;
 use crate::features::live::plan_chroot;
 use crate::{ChangeSet, Snapshot, SummaryCode};
 

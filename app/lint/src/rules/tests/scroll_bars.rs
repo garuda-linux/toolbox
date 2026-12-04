@@ -18,6 +18,21 @@ fn a_bare_show_of_a_scroll_area_is_reported() {
 }
 
 #[test]
+fn a_scroll_area_bound_to_a_local_and_shown_is_reported() {
+    let text = "fn f(ui: &mut Ui) {\nlet area = egui::ScrollArea::vertical().max_height(4.0);\narea.show(ui, |ui| {});\n}\n";
+
+    assert_eq!(count_at(RULE, PRODUCTION, text), 1);
+}
+
+#[test]
+fn a_local_of_the_same_name_in_another_function_passes() {
+    let text = "fn f() {\nlet area = ScrollArea::vertical();\n}\n\
+        fn g(ui: &mut Ui) {\nlet area = Frame::new();\narea.show(ui, |ui| {});\n}\n";
+
+    assert_eq!(count_at(RULE, PRODUCTION, text), 0);
+}
+
+#[test]
 fn the_helpers_pass() {
     for call in [
         "show_scroll(ui, ScrollArea::vertical(), |ui| {});",

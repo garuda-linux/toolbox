@@ -11,6 +11,7 @@ use std::sync::Arc;
 use std::sync::mpsc::{Receiver, RecvTimeoutError};
 
 use toolbox_plan::protocol::Answer;
+use zeroize::Zeroizing;
 
 use crate::Environment;
 use crate::aur::review::Console;
@@ -52,7 +53,7 @@ impl Console for Scripted {
         while self.answers.try_recv().is_ok() {}
     }
 
-    fn line(&mut self) -> Option<String> {
+    fn line(&mut self) -> Option<Zeroizing<String>> {
         let mut typed = String::new();
 
         loop {
@@ -66,7 +67,7 @@ impl Console for Scripted {
 
                     if let Some(end) = typed.find(['\r', '\n']) {
                         typed.truncate(end);
-                        return Some(typed);
+                        return Some(Zeroizing::new(typed));
                     }
                 }
                 Ok(Answer::Cancel | Answer::Finish) | Err(RecvTimeoutError::Disconnected) => {

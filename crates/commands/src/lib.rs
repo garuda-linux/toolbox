@@ -56,7 +56,6 @@ use toolbox_cli::args::{
     MaintenanceCommand, Read, ReadList, ServicesRead, ToggleCommand, Update,
 };
 use toolbox_cli::output::{ColorMode, Mark, Row, json};
-use toolbox_core::Snapshot;
 use toolbox_core::features::maintenance::RunNow;
 use toolbox_plan::protocol::Mode;
 use toolbox_plan::{Plan, PlannedAction, Toggle, VariantArray as _};
@@ -67,6 +66,7 @@ use toolbox_services::diagnostics::DryRunTransport;
 use toolbox_services::i18n;
 use toolbox_services::page::PageId;
 use toolbox_services::programs::Programs;
+use toolbox_state::Snapshot;
 use toolbox_system::{Sources, SystemDiagnostics, probe_snapshot};
 
 use self::change::KernelChange;
@@ -222,7 +222,7 @@ fn apps(list: &AppsList, out: &mut Out<'_>) -> Exit {
 }
 
 fn kernels(list: &KernelsList, out: &mut Out<'_>) -> Exit {
-    let (snapshot, menus) = spinner::while_reading(list.read.json || out.quiet(), || {
+    let (snapshot, menus) = spinner::while_reading(out.spin(), || {
         (system(), boot::default_menus(out.settings()))
     });
 
@@ -239,7 +239,7 @@ fn kernels(list: &KernelsList, out: &mut Out<'_>) -> Exit {
 }
 
 fn locales(list: &LocalesList, out: &mut Out<'_>) -> Exit {
-    let rows = spinner::while_reading(list.read.json || out.quiet(), || lists::locales(&system()));
+    let rows = spinner::while_reading(out.spin(), || lists::locales(&system()));
     filter::print(
         &list.read,
         &rows,

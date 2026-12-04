@@ -3,6 +3,7 @@ use toolbox_plan::ConfigWrite;
 use super::{
     EditWrite, Fetched, NEW, OLD, Session, Work, changed, fetched, path, shown, text, writable,
 };
+use crate::features::PlanEnd;
 
 /// The edit of a link is the edit of the file it leads to: what the read
 /// named is what the dialog shows, what is written and what is read again.
@@ -18,7 +19,7 @@ fn the_edit_of_a_link_goes_on_with_the_file_it_leads_to() {
         ..fetched()
     }));
     session.plan_started();
-    session.plan_finished(true);
+    session.plan_finished(PlanEnd::Succeeded);
     session.compared(Ok(changed(OLD, NEW)));
 
     let view = shown(&session);

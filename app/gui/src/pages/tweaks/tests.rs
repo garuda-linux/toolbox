@@ -5,9 +5,9 @@ use std::path::Path;
 
 use egui::accesskit::Role;
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
-use toolbox_core::Snapshot;
-use toolbox_core::domains::{CurrentDns, CurrentWifiBackend, HblockState};
-use toolbox_plan::{DnsProvider, ShellPath, WifiBackend};
+use toolbox_plan::{DnsProvider, ShellPath, Toggle, WifiBackend};
+use toolbox_state::Snapshot;
+use toolbox_state::settings::{CurrentDns, CurrentWifiBackend, HblockState};
 use toolbox_system::{FailedProbes, Probe};
 
 use super::TweaksPage;
@@ -25,7 +25,7 @@ fn shipped() -> PageFixture {
     let mut snapshot = Snapshot::default();
     snapshot.insert(CurrentDns(DnsProvider::Default));
     snapshot.insert(CurrentWifiBackend(WifiBackend::Iwd));
-    snapshot.insert(HblockState(false));
+    snapshot.insert(HblockState(Toggle::Off));
 
     PageFixture {
         catalogs: Catalogs::load(&dir),
@@ -89,8 +89,8 @@ fn while_a_plan_runs_the_dropdowns_wait_too() {
 fn with_shells(current: ShellPath, shells: Vec<ShellPath>) -> PageFixture {
     use std::collections::BTreeMap;
 
-    use toolbox_core::domains::{AvailableShells, CurrentShells};
     use toolbox_plan::UserName;
+    use toolbox_state::parts::{AvailableShells, CurrentShells};
 
     let user = UserName::new("tester").unwrap();
     let mut snapshot = Snapshot::default();

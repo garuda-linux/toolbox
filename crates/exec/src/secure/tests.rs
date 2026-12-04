@@ -323,8 +323,8 @@ fn a_failed_replace_leaves_no_temporary_file() {
 
     let attributes = Attributes {
         mode: Mode::RUSR | Mode::WUSR,
-        owner: rustix::process::geteuid().as_raw(),
-        group: rustix::process::getegid().as_raw(),
+        owner: rustix::process::geteuid(),
+        group: rustix::process::getegid(),
     };
 
     toolbox_fs::replace_at(&dir, "kept", b"new", &attributes.replace()).unwrap_err();

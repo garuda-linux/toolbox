@@ -8,16 +8,17 @@ use std::sync::Arc;
 
 use crossbeam_channel::Receiver;
 use tokio::runtime::Handle;
-use toolbox_core::features::network::{Connectivity, InterfaceCard, RadioSwitch, RadioTarget};
 use toolbox_https::{ClientError, RequestError};
 use toolbox_services::address::{AddressProblem, AddressSource, lookup_address};
+use toolbox_state::network::{Connectivity, InterfaceCard, RadioSwitch, RadioTarget};
 use toolbox_system::{
     CallError, Cards, Checked, ConnectivityCheck, NetworkActions, NetworkSource, ProbeError,
     SourceError, connectivity,
 };
 
-use super::{Hardware, Read, StatusRead, live};
+use super::{Hardware, StatusRead, live};
 use crate::lane::Lane;
+use crate::read::Read;
 use crate::waking::{self, Waking};
 
 /// An address no machine has (TEST-NET-3 of RFC 5737), so a self-test
@@ -159,7 +160,7 @@ impl Jobs {
                 Landed::Status(status.unwrap_or(StatusRead {
                     route: Read::Failed,
                     radios: Read::Failed,
-                    access: toolbox_core::features::network::RadioAccess::Missing,
+                    access: toolbox_state::network::RadioAccess::Missing,
                 }))
             },
         );

@@ -53,3 +53,19 @@ impl PageName {
         Ok(Self(value))
     }
 }
+
+/// The name of a page's action, such as `inxi`, under the rule of
+/// [`PageName`].
+#[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct ActionName(String);
+
+validated_string!(ActionName, InvalidPageNameError);
+
+impl ActionName {
+    /// # Errors
+    ///
+    /// [`InvalidPageNameError`] as [`PageName::new`] gives it.
+    pub fn new(value: impl Into<String>) -> Result<Self, InvalidPageNameError> {
+        PageName::new(value).map(|name| Self(name.0))
+    }
+}

@@ -6,10 +6,10 @@ use egui::accesskit::Role;
 use egui::{Rect, vec2};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
-use toolbox_core::features::services::{ActiveState, FileState, UnitInfo};
 use toolbox_gui_kit::testing::painted_text;
 use toolbox_gui_kit::widgets::{SEARCH_LEAST, tab_pill_inset, toolbar_end_inset};
 use toolbox_plan::{UnitName, UnitScope};
+use toolbox_state::services::{ActiveState, FileState, UnitInfo};
 
 use super::{
     Tabbed, TabbedIds, field_width, refresh_header_reading, search, tabbed_header_reading,

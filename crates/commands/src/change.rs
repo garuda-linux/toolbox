@@ -10,13 +10,13 @@ use toolbox_catalog::ToggleCatalog;
 use toolbox_cli::Exit;
 use toolbox_cli::confirm::{Interrupted, Signal};
 use toolbox_core::features::discover::Apps;
-use toolbox_core::features::kernels::{
-    self, Kernel, Listed, RunningKernel, lacks_headers, running,
-};
+use toolbox_core::features::kernels::{self, Kernel, Listed, lacks_headers, running};
 use toolbox_core::features::maintenance::page::{asks_first, run_now_plan};
 use toolbox_core::features::{Refused as CoreRefused, toggles};
-use toolbox_core::{ChangeSet, Snapshot, plan};
+use toolbox_core::{ChangeSet, plan};
 use toolbox_plan::{EntryId, PackageName, Plan, Toggle, Upgrader};
+use toolbox_state::Snapshot;
+use toolbox_state::kernels::RunningKernel;
 
 pub use self::service::{UnitLookup, service, service_onto};
 
@@ -132,19 +132,23 @@ pub fn toggle_onto(
     snapshot: &Snapshot,
     changes: &mut ChangeSet,
 ) -> Result<(), Refused> {
-    let (catalog, entry) = catalogs
-        .iter()
-        .find_map(|catalog| catalog.entry(id).map(|entry| (catalog, entry)))
+    let (catalog, entry) = EntryId::new(id)
+        .ok()
+        .and_then(|wanted| {
+            catalogs
+                .iter()
+                .find_map(|catalog| catalog.entry(&wanted).map(|entry| (catalog, entry)))
+        })
         .ok_or_else(|| {
             Refused::Unknown(format!("no switch is called `{id}`, see `toggle list`")).hinted(
                 id,
                 catalogs
                     .iter()
-                    .flat_map(|catalog| catalog.entries().map(toolbox_catalog::ToggleEntry::id)),
+                    .flat_map(|catalog| catalog.entries().map(|entry| entry.id().as_str())),
             )
         })?;
 
-    toggles::toggle(catalog, entry.entry_id(), want, snapshot, changes)
+    toggles::toggle(catalog, entry.id(), want, snapshot, changes)
         .map_err(|refused| toggle_refused(&refused))
 }
 
@@ -152,13 +156,13 @@ pub fn toggle_refused(refused: &CoreRefused<toggles::Refusal, toggles::Subject>)
     let name = refused.subject.as_str();
 
     match refused.refusal {
-        toggles::Refusal::Kernel(kept) => crate::packages::kept_package(name, kept.into(), ""),
+        toggles::Refusal::Kernel(kept) => crate::packages::kept_package(name, kept.into(), None),
         // Of a dependency the subject is that dependency, which stays.
         toggles::Refusal::Protected(why) | toggles::Refusal::TakesAlong(why) => {
             crate::packages::kept_package(
                 name,
                 toolbox_core::features::packages::queue::Refusal::Protected(why),
-                "",
+                None,
             )
         }
         toggles::Refusal::Unknown => Refused::page_rule(why::switch_unknown()),
@@ -186,7 +190,7 @@ pub fn app_onto(
 ) -> Result<(), Refused> {
     let unknown = || {
         Refused::Unknown(format!("the catalog has no app `{id}`, see `apps list`"))
-            .hinted(id, apps.all().map(|hit| hit.entry.id()))
+            .hinted(id, apps.all().map(|hit| hit.entry.id().as_str()))
     };
 
     let entry = EntryId::new(id).map_err(|_invalid| unknown())?;
@@ -252,7 +256,7 @@ pub fn kernel_onto(
             let wish = Toggle::from_on(change == KernelChange::Install);
             kernels::toggle(kernel, wish, listed, changes, snapshot).map_err(|refused| {
                 let along = refused.subject.as_str();
-                crate::packages::kept_package(name.as_str(), refused.refusal.into(), along)
+                crate::packages::kept_package(name.as_str(), refused.refusal.into(), Some(along))
             })?;
         }
         KernelChange::Headers if kernel.installed.is_none() => {

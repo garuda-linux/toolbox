@@ -47,7 +47,8 @@ pub(super) fn updates(
             |ui| {
                 ui.horizontal(|ui| {
                     if text_button(ui, &queue, &queue).clicked() {
-                        context.commands.send(HomeCommand::QueueUpgrade(!queued));
+                        let wish = toolbox_plan::Toggle::from_on(!queued);
+                        context.commands.send(HomeCommand::QueueUpgrade(wish));
                     }
 
                     show_packages(page, ui);

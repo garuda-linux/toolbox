@@ -2,9 +2,10 @@ use std::collections::BTreeSet;
 
 use toolbox_plan::{PackageName, Protection, Toggle};
 use toolbox_state::packages::{InstallReason, LocalNode, PackageGraph};
+use toolbox_state::parts::{InstalledPackages, SyncPackages};
 
 use super::{Refusal, toggle};
-use crate::domains::{InstalledPackages, Packages, SyncPackages};
+use crate::domains::Packages;
 use crate::features::RefusalText;
 use crate::{ChangeSet, Snapshot};
 

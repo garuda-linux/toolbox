@@ -10,13 +10,16 @@ use std::sync::Arc;
 
 use toolbox_aur::AurSource;
 use toolbox_cli::Exit;
-use toolbox_core::domains::{AccountLockFlags, CurrentLoader, waiting_orders};
+use toolbox_core::domains::waiting_orders;
 use toolbox_core::features::packages::aur::{AurCatalog, AurNames, needing_orders};
 use toolbox_core::features::{Guard, Refusal, Unchecked};
-use toolbox_core::{ChangeSet, SavedChanges, Snapshot};
+use toolbox_core::{ChangeSet, SavedChanges};
 use toolbox_plan::PackageName;
 use toolbox_services::aur_orders::{self, RouteProblemError};
 use toolbox_services::unprobed::{Needs, UnprobedReads, joined};
+use toolbox_state::Snapshot;
+use toolbox_state::accounts::AccountLockFlags;
+use toolbox_state::boot::CurrentLoader;
 use toolbox_system::{AurOrderSource, HelperLocks, LockSource as _};
 
 use super::said::say;
@@ -42,12 +45,12 @@ impl UnprobedReads for HelperReads<'_> {
             .map(AccountLockFlags)
     }
 
-    fn aur_names(&self) -> Option<AurNames> {
+    fn aur_names(&self) -> Option<Arc<AurNames>> {
         self.aur
             .index()
             .inspect_err(|error| tracing::warn!("{error}"))
             .ok()
-            .map(|index| AurCatalog::new(index).names())
+            .map(|index| Arc::new(AurCatalog::new(index).names()))
     }
 
     fn loader(&self) -> Option<CurrentLoader> {

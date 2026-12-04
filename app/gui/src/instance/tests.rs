@@ -1,6 +1,6 @@
-use toolbox_core::features::diagnostics::{Collector, Selection};
 use toolbox_instance::activation::{Activation, Token};
 use toolbox_instance::bus::Arrivals as _;
+use toolbox_state::diagnostics::{Collector, Selection};
 
 use super::{Arrival, Arrivals, Front, Opens};
 use crate::command::{self, AppCommand, Command};

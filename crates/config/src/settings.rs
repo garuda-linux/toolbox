@@ -88,6 +88,7 @@ pub struct Colours {
     Deserialize,
     strum::EnumString,
     strum::IntoStaticStr,
+    strum::VariantArray,
 )]
 #[serde(rename_all = "lowercase")]
 #[strum(serialize_all = "lowercase", const_into_str)]
@@ -199,19 +200,31 @@ pub struct Loaded {
     pub problem: Option<SettingsError>,
 }
 
+/// A file with single bad fields gives the valid fields with the first error beside them.
+enum Read {
+    Missing,
+    Whole(Settings),
+    Partial(Settings, SettingsError),
+}
+
 impl Settings {
     /// A missing file is the normal first start. A broken file gives the defaults and the reason.
     /// A file with single bad fields keeps its valid fields and reports the first bad one.
     pub fn load(path: &Path) -> Loaded {
         match read(path) {
-            Ok((settings, problem)) => {
-                if let Some(problem) = &problem {
-                    tracing::warn!("using partly default settings: {problem}");
-                }
-
+            Ok(Read::Missing) => Loaded {
+                settings: Self::default(),
+                problem: None,
+            },
+            Ok(Read::Whole(settings)) => Loaded {
+                settings,
+                problem: None,
+            },
+            Ok(Read::Partial(settings, problem)) => {
+                tracing::warn!("using partly default settings: {problem}");
                 Loaded {
-                    settings: settings.unwrap_or_default(),
-                    problem,
+                    settings,
+                    problem: Some(problem),
                 }
             }
             Err(problem) => {
@@ -249,8 +262,10 @@ impl Settings {
     /// it is.
     pub fn update(path: &Path, change: impl FnOnce(&mut Self)) -> Result<(), SettingsError> {
         let _locked = lock(path)?;
-        let (settings, _dropped_fields) = read(path)?;
-        let mut settings = settings.unwrap_or_default();
+        let mut settings = match read(path)? {
+            Read::Missing => Self::default(),
+            Read::Whole(settings) | Read::Partial(settings, _) => settings,
+        };
 
         change(&mut settings);
         settings.save(path)
@@ -286,12 +301,10 @@ fn lock(path: &Path) -> Result<File, SettingsError> {
     })
 }
 
-/// `Ok((None, None))` when the file does not exist. A file with single
-/// bad fields gives the valid fields with the first error beside them.
-fn read(path: &Path) -> Result<(Option<Settings>, Option<SettingsError>), SettingsError> {
+fn read(path: &Path) -> Result<Read, SettingsError> {
     let text = match std::fs::read_to_string(path) {
         Ok(text) => text,
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok((None, None)),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(Read::Missing),
         Err(error) => {
             return Err(SettingsError::Read {
                 path: path.to_owned(),
@@ -301,7 +314,7 @@ fn read(path: &Path) -> Result<(Option<Settings>, Option<SettingsError>), Settin
     };
 
     match toml::from_str::<Settings>(&text) {
-        Ok(settings) => Ok((Some(settings), None)),
+        Ok(settings) => Ok(Read::Whole(settings)),
         Err(error) => {
             let problem = SettingsError::Parse {
                 path: path.to_owned(),
@@ -309,7 +322,7 @@ fn read(path: &Path) -> Result<(Option<Settings>, Option<SettingsError>), Settin
             };
 
             match lossy(&text) {
-                Some(settings) => Ok((Some(settings), Some(problem))),
+                Some(settings) => Ok(Read::Partial(settings, problem)),
                 None => Err(problem),
             }
         }

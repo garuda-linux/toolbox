@@ -39,7 +39,7 @@ pub use confirm_of::{Confirm, Read};
 pub use group::{Defaulted, Group};
 pub use guide::{GuideCommand, GuideShow};
 pub use list::{KernelsList, LocalesList, ReadList, Search};
-pub use merges::{KeepOrTake, MergeResolveArgs, MergeShow, MergesCommand};
+pub use merges::{KeepOrTake, MergeResolveArgs, MergeShow, MergesCommand, Pick};
 pub use net::{
     BootRepairCommand, ConfigArgs, ConfigEdit, ConfigsCommand, DriversCommand, ModuleArgs,
     NetworkCommand, OnOff, PingArgs, Radio, RadioArgs, ReinstallArgs, RepairArgs, SetupApply,

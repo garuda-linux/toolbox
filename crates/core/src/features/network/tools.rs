@@ -6,8 +6,9 @@ use std::sync::LazyLock;
 use toolbox_plan::{
     HopLimit, HostName, KnownPackage, PackageName, PingCount, PingTimeout, Plan, Toggle, UserAction,
 };
+use toolbox_state::parts::InstalledPackages;
 
-use crate::domains::{InstalledPackages, Packages};
+use crate::domains::Packages;
 use crate::{ChangeSet, Snapshot};
 
 /// The hotspot tool the page offers.

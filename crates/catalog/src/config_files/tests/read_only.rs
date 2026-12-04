@@ -19,9 +19,14 @@ fn a_read_only_entry_outside_the_write_table_is_shown() {
     let catalog = ConfigFileCatalog::parse(&with_read_only("/etc/passwd", false), SOURCE).unwrap();
     let folder = ConfigFileCatalog::parse(&with_read_only("/etc/pam.d", true), SOURCE).unwrap();
 
-    assert!(catalog.entry("locked").unwrap().is_read_only());
-    assert!(folder.entry("locked").unwrap().is_read_only());
-    assert!(!catalog.entry("grub-default").unwrap().is_read_only());
+    assert!(catalog.entry(&crate::id("locked")).unwrap().is_read_only());
+    assert!(folder.entry(&crate::id("locked")).unwrap().is_read_only());
+    assert!(
+        !catalog
+            .entry(&crate::id("grub-default"))
+            .unwrap()
+            .is_read_only()
+    );
 }
 
 /// A line of the table would let the helper write what the page only

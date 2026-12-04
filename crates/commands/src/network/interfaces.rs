@@ -3,9 +3,9 @@
 
 use serde::Serialize;
 use toolbox_cli::output::Paint;
-use toolbox_core::features::network::{InterfaceCard, Link, Signal, SignalQuality};
 use toolbox_plan::MacAddress;
 use toolbox_services::i18n::{Arg, FALLBACK, text_in, text_with_in};
+use toolbox_state::network::{InterfaceCard, Link, Signal, SignalQuality};
 use toolbox_text::OutsideText;
 
 /// An interface card as the command shows it.

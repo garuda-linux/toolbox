@@ -107,11 +107,11 @@ fn ask_discard(ctx: &Context, context: &PageContext<'_>, path: &str) {
     let texts = Question::danger(&title, &close, &body, &cancel, &confirm);
 
     let asked = question(ctx, discard_question().dialog(), texts);
-    if asked.confirmed {
+    if asked.is_confirmed() {
         context.commands.send(ConfigsCommand::Discard);
     }
 
-    if asked.done {
+    if asked.is_done() {
         discard_question().release(ctx);
     }
 }

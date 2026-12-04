@@ -14,10 +14,11 @@ use std::io::{self, IsTerminal as _, Write};
 use serde::Serialize;
 use toolbox_cli::Exit;
 use toolbox_cli::args::Read;
-use toolbox_cli::output::{ColorEnv, ColorMode, Paint, Row, Style, json, style};
+use toolbox_cli::output::{ColorEnv, ColorMode, Hints, Paint, Row, Stream, Style, json, style};
 
 pub use self::text::{Said, error_object, failure_text, warning_object};
 use self::text::{Sink, failed_text, lost_sink, said_text, sink};
+use crate::spinner::Spin;
 
 pub struct Listing<'a> {
     pub title: &'a str,
@@ -96,8 +97,12 @@ impl<'w> Out<'w> {
         self.settings.verbose
     }
 
-    pub const fn quiet(&self) -> bool {
-        self.settings.quiet
+    pub const fn spin(&self) -> Spin {
+        if self.settings.quiet || !matches!(self.settings.json, Json::Off) {
+            Spin::Hidden
+        } else {
+            Spin::Shown
+        }
     }
 
     /// Colour as `--color` and the environment ask, never with `NO_COLOR`,
@@ -201,10 +206,15 @@ pub fn write_listing(listing: Listing<'_>, out: &mut Out<'_>) -> Exit {
 
 /// [`Out::paint`] for `settings`, for text made before a writer exists.
 pub fn paint(settings: OutputSettings) -> Paint {
-    let terminal = io::stdout().is_terminal();
-    Paint::new(style_on(settings.color, terminal))
+    let hints = if settings.quiet {
+        Hints::Hidden
+    } else {
+        Hints::Shown
+    };
+
+    Paint::new(style_on(settings.color, Stream::of(&io::stdout())))
         .width(columns(settings).map(NonZeroUsize::get))
-        .quiet(settings.quiet)
+        .hints(hints)
 }
 
 fn columns(settings: OutputSettings) -> Option<NonZeroUsize> {
@@ -217,8 +227,8 @@ fn columns(settings: OutputSettings) -> Option<NonZeroUsize> {
 }
 
 /// The look on a stream that may be standard output or standard error.
-pub fn style_on(color: ColorMode, terminal: bool) -> Style {
-    style(color, ColorEnv::read(|key| std::env::var_os(key)), terminal)
+pub fn style_on(color: ColorMode, stream: Stream) -> Style {
+    style(color, ColorEnv::read(|key| std::env::var_os(key)), stream)
 }
 
 fn env_columns() -> Option<NonZeroUsize> {
@@ -274,7 +284,7 @@ pub fn warn(settings: OutputSettings, text: &str) {
 /// Painted by whether standard error is a terminal, which standard output
 /// may not be.
 pub fn stderr_paint(color: ColorMode) -> Paint {
-    Paint::new(style_on(color, io::stderr().is_terminal()))
+    Paint::new(style_on(color, Stream::of(&io::stderr())))
 }
 
 /// `error: …` and its `hint: …` line, painted for standard error, as a

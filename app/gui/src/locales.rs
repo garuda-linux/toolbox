@@ -4,10 +4,11 @@
 #[cfg(test)]
 mod tests;
 
+use toolbox_core::ChangeSet;
 use toolbox_core::features::locales::view::{add_missing_packs, toggle_pack};
 use toolbox_core::features::locales::{self as core_locales, choose_system};
-use toolbox_core::{ChangeSet, Snapshot};
 use toolbox_services::queue::clicked::on_copy;
+use toolbox_state::Snapshot;
 
 use crate::command::{AppCommand, LocaleCommand};
 use crate::page::PageId;

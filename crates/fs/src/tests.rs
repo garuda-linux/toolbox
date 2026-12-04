@@ -3,7 +3,7 @@ use std::os::fd::OwnedFd;
 use std::os::unix::fs::{MetadataExt as _, PermissionsExt as _};
 use std::path::Path;
 
-use rustix::fs::{Mode, OFlags};
+use rustix::fs::{Gid, Mode, OFlags, Uid};
 
 use super::{
     Backup, Owner, Permissions, Replace, read_capped, read_capped_secret, replace, replace_at,
@@ -56,8 +56,8 @@ fn myself(dir: &Path) -> Owner {
     let meta = fs::metadata(dir).unwrap();
 
     Owner {
-        user: meta.uid(),
-        group: meta.gid(),
+        user: Uid::from_raw(meta.uid()),
+        group: Gid::from_raw(meta.gid()),
     }
 }
 
@@ -158,8 +158,8 @@ fn an_owner_and_mode_are_set_on_the_new_file() {
     let meta = fs::metadata(&target).unwrap();
 
     assert_eq!(mode(&target), 0o640);
-    assert_eq!(meta.uid(), owner.user);
-    assert_eq!(meta.gid(), owner.group);
+    assert_eq!(meta.uid(), owner.user.as_raw());
+    assert_eq!(meta.gid(), owner.group.as_raw());
 }
 
 #[test]
@@ -187,6 +187,23 @@ fn without_a_file_to_keep_the_given_mode_applies() {
     replace(&target, b"new", &how).unwrap().synced().unwrap();
 
     assert_eq!(mode(&target), 0o644);
+}
+
+#[test]
+fn a_symlink_lends_no_mode_to_keep() {
+    let root = tempfile::tempdir().unwrap();
+    let elsewhere = tempfile::tempdir().unwrap();
+    let linked = elsewhere.path().join("open");
+
+    fs::write(&linked, "old").unwrap();
+    fs::set_permissions(&linked, fs::Permissions::from_mode(0o666)).unwrap();
+    std::os::unix::fs::symlink(&linked, root.path().join("settings.toml")).unwrap();
+
+    let how = Replace::new(Permissions::Exactly(Mode::from_raw_mode(0o640))).keeping_mode();
+
+    replace_at(open(root.path()), "settings.toml", b"new", &how).unwrap();
+
+    assert_eq!(mode(&root.path().join("settings.toml")), 0o640);
 }
 
 #[test]

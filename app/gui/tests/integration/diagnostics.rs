@@ -8,10 +8,10 @@ use egui::accesskit::Role;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable as _;
 use tokio::runtime::Runtime;
-use toolbox_core::features::diagnostics::{Collector, Outcome};
 use toolbox_gui::testing::FixedClock;
 use toolbox_gui::{App, PreferencesSetup, Setup};
 use toolbox_services::diagnostics::{self, DryRunTransport};
+use toolbox_state::diagnostics::{Collector, Outcome};
 use toolbox_system::DiagnosticSource;
 
 use crate::common::{Fixture, TALL, window};

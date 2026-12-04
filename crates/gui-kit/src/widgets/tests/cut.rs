@@ -31,7 +31,7 @@ fn hover<State>(harness: &mut Harness<'_, State>, role: Role, label: &str) {
 
 fn select() -> Harness<'static> {
     let mut harness = harness(400.0, 300.0).build_ui(|ui| {
-        let options = [LONG];
+        let options = [(LONG, None)];
         _ = Select::new("Language", &options)
             .selected(Some(0))
             .width(140.0)
@@ -96,7 +96,7 @@ fn a_tile_shows_a_cut_line_whole_on_hover() {
 
 fn captioned() -> Harness<'static> {
     let mut harness = harness(400.0, 200.0).build_ui(|ui| {
-        let options = ["Name", "Problems first"];
+        let options = [("Name", None), ("Problems first", None)];
         ui.horizontal(|ui| {
             _ = Select::new("Sort units", &options)
                 .caption("Sort by")
@@ -124,7 +124,7 @@ fn a_captioned_select_measures_its_caption_too() {
     let widths = std::rc::Rc::new(core::cell::Cell::new((0.0_f32, 0.0_f32)));
     let seen = std::rc::Rc::clone(&widths);
     let mut harness = harness(400.0, 200.0).build_ui(move |ui| {
-        let options = ["Name"];
+        let options = [("Name", None)];
         let captioned = Select::new("Sort units", &options)
             .caption("Sort by")
             .width(160.0);
@@ -144,7 +144,7 @@ fn a_captioned_select_takes_no_more_than_its_full_width() {
     let widths = std::rc::Rc::new(core::cell::Cell::new((0.0_f32, 0.0_f32)));
     let seen = std::rc::Rc::clone(&widths);
     let mut harness = harness(400.0, 200.0).build_ui(move |ui| {
-        let options = ["Name"];
+        let options = [("Name", None)];
         let select = Select::new("Sort units", &options)
             .caption("Sort by")
             .width(160.0);
@@ -258,7 +258,7 @@ fn cut_labels_in_both_themes() {
 #[test]
 fn a_select_tells_its_choices_detail_to_screen_readers() {
     let mut harness = harness(400.0, 120.0).build_ui(|ui| {
-        _ = Select::new("Login shell", &["fish"])
+        _ = Select::new("Login shell", &[("fish", None)])
             .selected(Some(0))
             .detail(Some("/usr/bin/fish"))
             .show(ui);

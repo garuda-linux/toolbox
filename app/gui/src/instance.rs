@@ -9,9 +9,9 @@ mod tests;
 use std::sync::OnceLock;
 
 use crossbeam_channel::{Receiver, Sender};
-use toolbox_core::features::diagnostics::Selection;
 use toolbox_instance::activation::Activation;
 use toolbox_instance::bus::queue::Ask;
+use toolbox_state::diagnostics::Selection;
 
 pub use self::claim::{Single, claim};
 use crate::command::{AppCommand, CommandSender};
@@ -63,20 +63,23 @@ impl Arrival {
     /// `activation` with its page and action checked against this app.
     /// What it does not know is dropped, the window still comes up.
     pub fn of(activation: &Activation, front: Front) -> Self {
-        let page = activation
-            .page
-            .as_ref()
-            .and_then(|name| name.as_ref().parse::<PageId>().ok());
+        let Some(open) = &activation.open else {
+            return Self {
+                opens: Opens::Window,
+                front,
+            };
+        };
 
-        if activation.page.is_some() && page.is_none() {
+        let page = open.page.as_str().parse::<PageId>().ok();
+        if page.is_none() {
             tracing::warn!("another start asked for a page this app does not have");
         }
 
-        let collection = activation
+        let collection = open
             .action
             .as_ref()
             .filter(|_| page == Some(PageId::Diagnostics))
-            .and_then(|name| name.as_ref().parse::<Selection>().ok());
+            .and_then(|name| name.as_str().parse::<Selection>().ok());
 
         let opens = match (page, collection) {
             (_, Some(selection)) => Opens::Collect(selection),

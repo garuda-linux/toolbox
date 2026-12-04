@@ -3,10 +3,10 @@ use core::time::Duration;
 use std::time::Instant;
 
 use toolbox_cli::output::Style;
-use toolbox_core::features::console::{HelperFailure, StepKind};
+use toolbox_core::features::console::StepKind;
 use toolbox_plan::StepId;
 use toolbox_plan::protocol::{Event, Failure, Mode, Outcome};
-use toolbox_services::apply::{Listed, PlanId, Problem, Report};
+use toolbox_services::apply::{HelperFault, Listed, PlanId, Problem, Report};
 use toolbox_system::pkexec::Refusal;
 
 use super::{Clock, Show};
@@ -110,10 +110,9 @@ fn a_helper_that_cannot_start_is_an_error_under_the_running_section() {
         &[
             started(),
             Report::Step(Event::Started { step }),
-            Report::Problem(Problem::HelperFailed {
-                kind: HelperFailure::Start,
-                detail: "/usr/bin/systemctl: no such file".to_owned(),
-            }),
+            Report::Problem(Problem::HelperFailed(HelperFault::Start(
+                "/usr/bin/systemctl: no such file".to_owned(),
+            ))),
             plan_finished(false),
         ],
         false,

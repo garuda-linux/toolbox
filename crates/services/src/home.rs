@@ -6,7 +6,6 @@ pub mod stats;
 #[cfg(test)]
 mod tests;
 
-use std::borrow::Cow;
 use std::collections::BTreeSet;
 use std::path::PathBuf;
 
@@ -15,7 +14,7 @@ use toolbox_core::features::status::{
     STALE_AFTER_DAYS, cleanup_due, days_since, disk_low, is_stale,
 };
 use toolbox_plan::{PackageName, UnitName};
-use toolbox_system::{Facts, HealthLevel, PendingUpdate, ProbeError, Status};
+use toolbox_system::{Facts, HealthLevel, Host, PendingUpdate, ProbeError, Status};
 
 /// One of the status checks, for the words of its failure and of the all
 /// clear. The order is the order the all clear lists them in.
@@ -51,7 +50,7 @@ pub struct Overview<'status> {
     pub health_messages: Vec<&'status str>,
     /// What the facts read adds, quiet until it was read.
     pub machine: MachineChecks<'status>,
-    pub failed: Vec<(Check, Cow<'status, str>)>,
+    pub failed: Vec<(Check, String)>,
     /// The checks that gave an answer, in the order the all clear lists.
     pub ran: Vec<Check>,
 }
@@ -70,10 +69,34 @@ pub struct MachineChecks<'status> {
 
 #[derive(Debug, PartialEq, Eq)]
 pub struct Pending<'status> {
-    pub name: &'status str,
+    pub name: &'status PackageName,
     pub from: &'status str,
     pub to: &'status str,
-    pub aur: bool,
+    pub source: Source,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Source {
+    Repo,
+    Aur,
+}
+
+/// Whether a finished system update waits for a restart.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Reboot {
+    Pending,
+    NotPending,
+}
+
+impl Reboot {
+    /// An unread host waits for nothing.
+    pub fn of(host: Option<&Host>) -> Self {
+        if host.is_some_and(|host| host.reboot_pending) {
+            Self::Pending
+        } else {
+            Self::NotPending
+        }
+    }
 }
 
 /// One thing to act on, from [`Overview::rows`].
@@ -126,8 +149,8 @@ impl<'status> Overview<'status> {
         Self {
             updates: updates.len(),
             aur_updates: aur_updates.len(),
-            pending: listed(updates, false)
-                .chain(listed(aur_updates, true))
+            pending: listed(updates, Source::Repo)
+                .chain(listed(aur_updates, Source::Aur))
                 .collect(),
             merges: found(&status.merges),
             days: last.map(|last| days_since(last, now)),
@@ -211,7 +234,7 @@ impl<'status> Overview<'status> {
     }
 
     /// The rows of what needs action, in the order they show.
-    pub fn rows(&self, reboot_pending: bool) -> Vec<Row> {
+    pub fn rows(&self, reboot: Reboot) -> Vec<Row> {
         [
             (self.updates > 0).then_some(Row::Updates),
             (self.aur_updates > 0).then_some(Row::Aur),
@@ -221,7 +244,7 @@ impl<'status> Overview<'status> {
             (!self.machine.failed_units.is_empty()).then_some(Row::Services),
             self.machine.cleanup.then_some(Row::Cleanup),
             self.health.map(Row::Health),
-            reboot_pending.then_some(Row::Restart),
+            (reboot == Reboot::Pending).then_some(Row::Restart),
         ]
         .into_iter()
         .flatten()
@@ -229,8 +252,8 @@ impl<'status> Overview<'status> {
     }
 
     /// Whether Home has a row to show, so it can say that all is well.
-    pub fn attention(&self, reboot_pending: bool) -> bool {
-        !self.rows(reboot_pending).is_empty()
+    pub fn attention(&self, reboot: Reboot) -> bool {
+        !self.rows(reboot).is_empty()
     }
 }
 
@@ -282,19 +305,15 @@ fn found<T>(result: &Result<Vec<T>, ProbeError>) -> &[T] {
     result.as_deref().unwrap_or_default()
 }
 
-fn listed(updates: &[PendingUpdate], aur: bool) -> impl Iterator<Item = Pending<'_>> {
+fn listed(updates: &[PendingUpdate], source: Source) -> impl Iterator<Item = Pending<'_>> {
     updates.iter().map(move |update| Pending {
-        name: update.name.as_str(),
+        name: &update.name,
         from: &update.from,
         to: &update.to,
-        aur,
+        source,
     })
 }
 
-fn reason<T>(result: &Result<T, ProbeError>) -> Option<Cow<'_, str>> {
-    result
-        .as_ref()
-        .err()
-        .and_then(ProbeError::reason)
-        .map(Cow::Owned)
+fn reason<T>(result: &Result<T, ProbeError>) -> Option<String> {
+    result.as_ref().err().and_then(ProbeError::reason)
 }

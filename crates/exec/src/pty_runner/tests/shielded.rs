@@ -10,7 +10,7 @@ use toolbox_plan::procedure::{Command, Program};
 use toolbox_plan::protocol::{Answer, Event};
 use toolbox_pty::{PtyCommand, Session};
 
-use super::super::{Guard, PtyRunner};
+use super::super::{Ending, Guard, PtyRunner};
 use super::runner_with;
 use crate::apply::{EventSink, Runner as _};
 
@@ -45,6 +45,6 @@ fn a_panic_in_a_step_that_runs_always_leaves_the_runner_cancellable() {
         .pump(StepId::new(2), &mut session, &mut Vec::<Event>::new())
         .unwrap();
 
-    assert!(runner.cancelled);
+    assert_eq!(runner.ending, Ending::Cancelled);
     assert!(started.elapsed() < Duration::from_secs(20));
 }

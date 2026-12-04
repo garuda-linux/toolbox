@@ -4,9 +4,9 @@ use std::borrow::Cow;
 
 use serde::{Deserialize, Serialize};
 use toolbox_plan::{GroupName, RootAction, Toggle, UserName};
+use toolbox_state::accounts::Accounts;
 
-use super::accounts::{self, Accounts};
-use super::each;
+use super::{accounts, each};
 use crate::SummaryCode;
 use crate::domain::{Domain, Stage, Staged, Summary};
 

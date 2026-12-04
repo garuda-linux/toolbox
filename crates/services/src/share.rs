@@ -140,7 +140,7 @@ impl Sharer {
         self.runtime.spawn(async move {
             let result = work.await.unwrap_or_else(|error| {
                 tracing::error!("the upload stopped: {error}");
-                Err(UploadProblem::stopped())
+                Err(UploadProblem::Stopped)
             });
 
             // Never the link: its fragment is the key to the text.
@@ -148,8 +148,8 @@ impl Sharer {
                 Ok(_) => tracing::info!("the text was uploaded"),
                 Err(problem) => tracing::error!(
                     "the text was not uploaded ({}): {}",
-                    problem.kind.as_str(),
-                    problem.detail.as_deref().unwrap_or("")
+                    problem.kind().as_str(),
+                    problem.detail().unwrap_or("")
                 ),
             }
 

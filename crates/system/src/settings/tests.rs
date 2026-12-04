@@ -113,13 +113,13 @@ fn hblock_counts_as_on_while_it_blocks_domains() {
 fn hblock_reads_the_hosts_file() {
     let (root, settings) = system();
 
-    assert_eq!(settings.hblock(), Ok(HblockState(false)));
+    assert_eq!(settings.hblock(), Ok(HblockState(Toggle::Off)));
 
     write(root.path(), "etc/hosts", HOSTS);
-    assert_eq!(settings.hblock(), Ok(HblockState(false)));
+    assert_eq!(settings.hblock(), Ok(HblockState(Toggle::Off)));
 
     write(root.path(), "etc/hosts", HBLOCK_HOSTS);
-    assert_eq!(settings.hblock(), Ok(HblockState(true)));
+    assert_eq!(settings.hblock(), Ok(HblockState(Toggle::On)));
 }
 
 #[test]

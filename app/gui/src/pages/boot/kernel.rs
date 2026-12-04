@@ -1,15 +1,15 @@
 use egui::{Key, Label, TextEdit, Ui};
-use toolbox_core::domains::{CmdlineSource, SdBootKernel};
 use toolbox_core::features::boot::edit::Edit;
 use toolbox_core::features::boot::view::{self, Page};
 use toolbox_core::features::boot::{Flag, kernel};
 use toolbox_gui_kit::UiExt as _;
 use toolbox_gui_kit::fonts::{BODY, Weight};
 use toolbox_gui_kit::widgets::{
-    ButtonKind, card, card_row, locked_tag, pill_button, push_height, removable_tag, rich,
+    ButtonKind, Place, card, card_row, locked_tag, pill_button, push_height, removable_tag, rich,
     text_field,
 };
 use toolbox_plan::{Toggle, VariantArray as _};
+use toolbox_state::boot::{CmdlineSource, SdBootKernel};
 
 use super::menu::flipped;
 use super::{heading, queued, send};
@@ -39,7 +39,7 @@ pub fn show(
 
         let text = i18n::text_with(&ctx, id, &[("line", Arg::from(&line))]);
         card(ui, |ui| {
-            card_row(ui, true, |ui| {
+            card_row(ui, Place::First, |ui| {
                 let secondary = ui.tokens().secondary;
                 ui.add(Label::new(rich(ui, &text, Weight::Regular, BODY, secondary)).wrap());
             });
@@ -53,7 +53,7 @@ pub fn show(
         let queued_flags = page.flags_queued();
         for &flag in Flag::VARIANTS {
             let on = page.flag(flag);
-            let tag = queued(&ctx, queued_flags.contains(&flag.as_str()));
+            let tag = queued(&ctx, queued_flags.contains(&flag));
             let (id, detail) = flag_ids(flag);
             if flipped(ui, id, detail, tag.as_deref(), on) {
                 send(context, Edit::Flag(flag, Toggle::from_on(!on)));
@@ -97,10 +97,10 @@ fn parameters(
     };
 
     let mut added = None;
-    row(ui, true, &words, 0.0, |_| {});
+    row(ui, Place::First, &words, 0.0, |_| {});
 
     // The tags belong to the words above, so no line parts them.
-    card_row(ui, true, |ui| {
+    card_row(ui, Place::First, |ui| {
         ui.horizontal_wrapped(|ui| chips(ui, context, page));
         ui.add_space(ui.tokens().sizes.card_gap);
 

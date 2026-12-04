@@ -18,7 +18,7 @@ fn also_lists_packages_that_come_with_the_entry() {
     let catalog = ToggleCatalog::parse(&text, "test.toml").unwrap();
 
     assert_eq!(
-        catalog.entry("gamemode").unwrap().also(),
+        catalog.entry(&crate::id("gamemode")).unwrap().also(),
         [PackageName::new("lib32-gamemode").unwrap()]
     );
 }
@@ -26,7 +26,7 @@ fn also_lists_packages_that_come_with_the_entry() {
 #[test]
 fn without_also_nothing_comes_along() {
     let catalog = ToggleCatalog::parse(&gamemode(""), "test.toml").unwrap();
-    let entry = catalog.entry("gamemode").unwrap();
+    let entry = catalog.entry(&crate::id("gamemode")).unwrap();
 
     assert_eq!(entry.also(), []);
     assert_eq!(entry.icon(), None);
@@ -85,7 +85,7 @@ fn also_lists_units_of_the_system_and_of_the_user() {
     );
 
     let catalog = ToggleCatalog::parse(&text, "test.toml").unwrap();
-    let entry = catalog.entry("gamemode").unwrap();
+    let entry = catalog.entry(&crate::id("gamemode")).unwrap();
     let socket = UnitName::new("podman.socket").unwrap();
 
     assert_eq!(entry.also().len(), 1);
@@ -121,9 +121,15 @@ fn conflicts_names_the_entries_turned_off() {
     let text = office("conflicts = [\"still\"]\n", "");
     let catalog = ToggleCatalog::parse(&text, "test.toml").unwrap();
 
-    assert_eq!(catalog.entry("fresh").unwrap().conflicts(), ["still"]);
-    let none: [&str; 0] = [];
-    assert_eq!(catalog.entry("still").unwrap().conflicts(), none);
+    assert_eq!(
+        catalog.entry(&crate::id("fresh")).unwrap().conflicts(),
+        [crate::id("still")]
+    );
+    let none: [toolbox_plan::EntryId; 0] = [];
+    assert_eq!(
+        catalog.entry(&crate::id("still")).unwrap().conflicts(),
+        none
+    );
 }
 
 #[test]
@@ -156,7 +162,7 @@ fn an_icon_is_a_plain_file_name() {
         ToggleCatalog::parse(&gamemode("icon = \"Game_mode-2.png\"\n"), "test.toml").unwrap();
 
     assert_eq!(
-        catalog.entry("gamemode").unwrap().icon(),
+        catalog.entry(&crate::id("gamemode")).unwrap().icon(),
         Some("Game_mode-2.png")
     );
 
@@ -174,7 +180,7 @@ fn a_glyph_is_a_freedesktop_icon_name() {
         ToggleCatalog::parse(&gamemode("glyph = \"audio-volume-high\"\n"), "test.toml").unwrap();
 
     assert_eq!(
-        catalog.entry("gamemode").unwrap().glyph(),
+        catalog.entry(&crate::id("gamemode")).unwrap().glyph(),
         Some("audio-volume-high")
     );
 
@@ -205,13 +211,16 @@ fn a_url_is_a_plain_https_link() {
         let catalog =
             ToggleCatalog::parse(&gamemode(&format!("url = \"{url}\"\n")), "test.toml").unwrap();
 
-        assert_eq!(catalog.entry("gamemode").unwrap().url(), Some(url));
+        assert_eq!(
+            catalog.entry(&crate::id("gamemode")).unwrap().url(),
+            Some(url)
+        );
     }
 
     assert_eq!(
         ToggleCatalog::parse(&gamemode(""), "test.toml")
             .unwrap()
-            .entry("gamemode")
+            .entry(&crate::id("gamemode"))
             .unwrap()
             .url(),
         None

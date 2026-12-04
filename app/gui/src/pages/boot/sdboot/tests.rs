@@ -6,15 +6,15 @@ mod segments;
 
 use egui::accesskit::Role;
 use egui_kittest::kittest::Queryable as _;
-use toolbox_core::Snapshot;
-use toolbox_core::domains::{BootLoader, CmdlineSource, KernelCmdline, SdBootKernel};
 use toolbox_core::features::boot::Flag;
 use toolbox_core::features::boot::edit::Edit;
-use toolbox_core::features::kernels::KernelReleases;
 use toolbox_plan::sdboot::{LoaderSetting, LoaderSettings, LoaderTimeout, SdBootMenu};
 use toolbox_plan::testing::sdboot::uki;
 use toolbox_plan::{KernelRelease, LoaderDefault, PackageName, Toggle};
 use toolbox_services::boot_menu::Menu;
+use toolbox_state::Snapshot;
+use toolbox_state::boot::{BootLoader, CmdlineSource, KernelCmdline, SdBootKernel};
+use toolbox_state::kernels::KernelReleases;
 use toolbox_system::{Host, MenuRead};
 
 use super::super::tests::{Shown, page};

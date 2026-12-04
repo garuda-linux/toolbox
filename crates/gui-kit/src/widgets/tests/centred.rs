@@ -5,7 +5,7 @@ use egui_kittest::kittest::Queryable as _;
 
 use super::super::select::LIST_MAX_WIDTH;
 use super::super::{
-    ButtonKind, NumberField, Select, Tone, Wrap, banner, card, card_row, chips, highlighted,
+    ButtonKind, NumberField, Place, Select, Tone, Wrap, banner, card, card_row, chips, highlighted,
     menu_action, menu_button, menu_item, pill_button, segmented, split_row, status_dot, switch,
     tag, text_field, title_line, trailing,
 };
@@ -27,7 +27,7 @@ type Control = fn(&mut Ui);
 fn drawn(font: Option<&FontFile>, in_row: bool, control: Control) -> Harness<'static> {
     let mut harness = harness_with_font(800.0, 400.0, font.cloned()).build_ui(move |ui| {
         if in_row {
-            card(ui, |ui| card_row(ui, true, control));
+            card(ui, |ui| card_row(ui, Place::First, control));
         } else {
             control(ui);
         }
@@ -66,13 +66,13 @@ fn button(ui: &mut Ui) {
 }
 
 fn dropdown(ui: &mut Ui) {
-    Select::new("Language", &["English", "Deutsch"])
+    Select::new("Language", &[("English", None), ("Deutsch", None)])
         .selected(Some(0))
         .show(ui);
 }
 
 fn sort(ui: &mut Ui) {
-    Select::new("Sort", &["Name", "Size"])
+    Select::new("Sort", &[("Name", None), ("Size", None)])
         .selected(Some(0))
         .caption("Sort by")
         .show(ui);
@@ -154,7 +154,7 @@ fn a_chip_label_is_centred() {
 }
 
 fn long_list(ui: &mut Ui) {
-    Select::new("Login shell", &["Bash", SHELL])
+    Select::new("Login shell", &[("Bash", None), (SHELL, None)])
         .placeholder("Pick a shell")
         .width(160.0)
         .show(ui);

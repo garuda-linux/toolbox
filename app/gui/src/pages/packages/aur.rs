@@ -22,9 +22,10 @@ use self::row::AurRow;
 use super::{PackagesPage, Side};
 use crate::command::{PackagesCommand, UiCommand};
 use crate::i18n::Arg;
-use crate::packages::{Packages, Read};
+use crate::packages::Packages;
 use crate::page::PageId;
 use crate::pages::PageContext;
+use crate::read::Read;
 use crate::{dates, i18n};
 
 /// The places of the AUR rows under the search, once the copy is read.
@@ -93,7 +94,7 @@ pub fn body(
     let ctx = ui.ctx().clone();
     let catalog = match context.service::<Packages>().aur() {
         Read::Known(catalog) => Arc::clone(catalog),
-        Read::Loading => {
+        Read::NotAsked | Read::Loading => {
             ui.vertical_centered(|ui| {
                 loading_indicator(ui, &i18n::text(&ctx, "packages-aur-loading"));
             });

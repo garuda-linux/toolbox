@@ -7,18 +7,20 @@ mod tests;
 
 use std::sync::Arc;
 
-use toolbox_core::domains::BootLoader;
+use toolbox_core::ChangeSet;
+use toolbox_core::features::PlanEnd;
 use toolbox_core::features::boot::edit::{Edit, edit};
 use toolbox_core::features::boot::{grub, set_loader};
-use toolbox_core::{ChangeSet, Snapshot};
 use toolbox_services::boot_menu::Menu;
+use toolbox_state::Snapshot;
+use toolbox_state::boot::BootLoader;
 use toolbox_system::MenuRead;
 
 use super::jobs::Answer as Dialog;
 use super::{Boot, Chooser, FileKind};
 use crate::command::{AppCommand, BootCommand};
 use crate::page::PageId;
-use crate::page_service::{Answer, Handled, PageService, PlanEnd, answers, dismissed};
+use crate::page_service::{Answer, Handled, PageService, answers, dismissed};
 use crate::refused::{queue, queue_or_refuse};
 
 impl PageService for Boot {
@@ -58,8 +60,8 @@ impl PageService for Boot {
         let menu = (self.menu_identity() != before).then_some(Answer::Recombine);
         let edit = picked.map(|picked| {
             Answer::EditBoot(match picked.kind {
-                FileKind::Background => Edit::Background(picked.path),
-                FileKind::Theme => Edit::Theme(picked.path),
+                FileKind::Background => Edit::Background(Some(picked.path)),
+                FileKind::Theme => Edit::Theme(Some(picked.path)),
             })
         });
 

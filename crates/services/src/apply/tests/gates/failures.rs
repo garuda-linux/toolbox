@@ -4,9 +4,8 @@
 
 use core::time::Duration;
 
-use toolbox_core::features::console::HelperFailure;
 use toolbox_plan::protocol::{Answer, Event, Mode, Outcome};
-use toolbox_plan::{Plan, PlannedAction, RootAction, UserName};
+use toolbox_plan::{Plan, PlannedAction, RootAction, StepId, UserName};
 use toolbox_system::pkexec::Refusal;
 
 use super::super::{finished, run};
@@ -15,7 +14,7 @@ use super::{
     failed, finished_as, finished_ok, is_step, is_user_started, marked, refresh, scripted, started,
     three, to_the_gate, user, user_step, waiting,
 };
-use crate::apply::{ApplyCommand, Problem, Report};
+use crate::apply::{ApplyCommand, HelperFault, Problem, Report};
 
 #[tokio::test]
 async fn a_root_step_that_fails_before_the_gate_keeps_the_user_step_from_running() {
@@ -156,10 +155,9 @@ async fn a_missing_password_behind_a_gate_stops_before_the_helper_starts() {
 
     assert_eq!(starts(&starts_file), 0);
     assert!(!log.exists(), "the user step ran");
-    assert!(reports.contains(&Report::Problem(Problem::HelperFailed {
-        kind: HelperFailure::MissingSecret,
-        detail: "3".to_owned(),
-    })));
+    assert!(reports.contains(&Report::Problem(Problem::HelperFailed(
+        HelperFault::MissingSecret(StepId::new(3))
+    ))));
     assert_eq!(reports.last(), Some(&finished(false)));
 }
 
@@ -204,10 +202,7 @@ async fn a_helper_that_ends_at_its_gate_is_reported_as_ended() {
 
     assert!(reports.iter().any(|report| matches!(
         report,
-        Report::Problem(Problem::HelperFailed {
-            kind: HelperFailure::Ended,
-            detail: _,
-        })
+        Report::Problem(Problem::HelperFailed(HelperFault::Ended(_)))
     )));
     assert_eq!(reports.last(), Some(&finished(false)));
 }

@@ -8,8 +8,8 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use toolbox_plan::{LocaleEntry, LocaleName, PackageName, Toggle};
 use toolbox_state::locales::LanguageName;
+use toolbox_state::parts::{InstalledPackages, SyncPackages};
 
-use crate::domains::{InstalledPackages, SyncPackages};
 use crate::features::search::Needle;
 
 const INFIXES: [&str; 5] = ["-i18n", "-l10n", "-help", "-spell", "-lang"];

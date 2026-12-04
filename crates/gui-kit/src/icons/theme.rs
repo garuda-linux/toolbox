@@ -6,6 +6,7 @@ use std::sync::Arc;
 use egui::{Context, Id};
 
 use super::Icon;
+use super::ink::has_text_parts;
 use super::loader::THEME_URI;
 use super::mask::{mask, paints_in_colours};
 
@@ -20,9 +21,21 @@ pub struct ThemeIcons {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct ThemeFile {
     pub(super) svg: Arc<[u8]>,
-    pub(super) tinted: bool,
+    pub(super) ink: Ink,
     /// Made once here, so drawing the icon formats nothing.
     pub(super) uri: String,
+}
+
+/// How a file takes the colour of the place it is drawn in, decided once
+/// when it is read, so a frame scans no SVG.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Ink {
+    /// A glyph's mask, coloured by the tint.
+    Tint,
+    /// A colour icon with no text part.
+    Fixed,
+    /// A colour icon whose text parts take the ink.
+    Text,
 }
 
 impl ThemeIcons {
@@ -47,17 +60,19 @@ impl ThemeIcons {
             return;
         }
 
-        let svg = if icon.is_glyph() {
-            Arc::from(mask(&text).into_bytes())
+        let (svg, ink) = if icon.is_glyph() {
+            (Arc::from(mask(&text).into_bytes()), Ink::Tint)
+        } else if has_text_parts(&text) {
+            (file, Ink::Text)
         } else {
-            file
+            (file, Ink::Fixed)
         };
 
         self.files.insert(
             icon.theme,
             ThemeFile {
                 svg,
-                tinted: icon.is_glyph(),
+                ink,
                 uri: format!("{THEME_URI}{}/{}.svg", self.theme, icon.theme),
             },
         );

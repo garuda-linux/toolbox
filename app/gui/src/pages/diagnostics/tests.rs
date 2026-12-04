@@ -10,13 +10,11 @@ use egui::accesskit::Role;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable as _;
 use parking_lot::Mutex;
-use toolbox_core::features::diagnostics::{
-    Collector, Known, Refusal, Selection, UploadFailure, redact,
-};
 use toolbox_gui_kit::widgets::ButtonKind;
 use toolbox_privatebin::Paste;
 use toolbox_services::diagnostics::page::{Page, State};
 use toolbox_services::share::{Upload, UploadProblem};
+use toolbox_state::diagnostics::{Collector, Known, Refusal, Selection, redact};
 
 use super::DiagnosticsPage;
 use crate::command::{AppCommand, Command, DiagnosticsCommand};
@@ -234,10 +232,7 @@ fn an_upload_is_one_row_with_the_delete_link_in_its_menu() {
 #[test]
 fn a_failed_upload_names_the_cause_and_is_dismissed() {
     let mut harness = page(Page {
-        share: Upload::Failed(UploadProblem {
-            kind: UploadFailure::Network,
-            detail: Some("dns error".to_owned()),
-        }),
+        share: Upload::Failed(UploadProblem::Network("dns error".to_owned())),
         ..report()
     });
 

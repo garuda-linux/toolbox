@@ -5,14 +5,15 @@ use egui::{Key, Rect, pos2, vec2};
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable as _;
 use toolbox_core::features::packages::list::Catalog;
-use toolbox_core::features::packages::{IndexEntry, Origin, PackageIndex};
 use toolbox_gui_kit::testing::{lines_in, painted_text_within};
 use toolbox_gui_kit::tokens;
 use toolbox_plan::PackageName;
+use toolbox_state::packages::{IndexEntry, Origin, PackageIndex};
 
 use super::super::DiscoverPage;
 use super::{DESCRIPTION, focused_firefox, offered, searching_firefox};
-use crate::packages::{Packages, Read};
+use crate::packages::Packages;
+use crate::read::Read;
 use crate::testing::{PageState, assert_rows_hold_their_parts};
 
 const BACK: &str = "Back to App Catalog";

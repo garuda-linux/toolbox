@@ -4,8 +4,9 @@
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable as _;
 use tokio::runtime::Runtime;
-use toolbox_core::{ChangeSet, Snapshot};
+use toolbox_core::ChangeSet;
 use toolbox_services::testing::until;
+use toolbox_state::Snapshot;
 
 use super::orders::{app_with_queue, click_apply, gated, plan_sent, queued};
 use crate::app::{App, Setup};

@@ -13,12 +13,10 @@ use std::borrow::Cow;
 use toolbox_plan::{
     DefaultEntry, GrubKey, GrubSetting, GrubSettings, PlannedAction, PlymouthTheme, RootAction,
 };
-pub use toolbox_state::boot::{
-    BootLoader, CmdlineSource, CurrentGrub, KernelCmdline, PlymouthState,
-};
+use toolbox_state::boot::{CurrentGrub, PlymouthState};
 
-pub use self::kernel::{KernelKey, KernelSetting, SdBootKernel, SdBootKernelDomain};
-pub use self::loader::{CurrentLoader, LoaderSettingsDomain};
+pub use self::kernel::{KernelKey, KernelSetting, SdBootKernelDomain};
+pub use self::loader::LoaderSettingsDomain;
 use super::each;
 use crate::domain::{Domain, Single, Stage, Staged, Summary};
 use crate::{ChangeSet, Snapshot, SummaryCode};
@@ -125,17 +123,17 @@ impl Domain for GrubDefaults {
                 SummaryCode::GrubParametersNone,
             ),
             GrubSetting::Submenus(on) => switch(
-                *on,
+                on.is_on(),
                 SummaryCode::GrubSubmenusOn,
                 SummaryCode::GrubSubmenusOff,
             ),
             GrubSetting::SaveDefault(on) => switch(
-                *on,
+                on.is_on(),
                 SummaryCode::GrubSaveDefaultOn,
                 SummaryCode::GrubSaveDefaultOff,
             ),
             GrubSetting::OsProber(on) => switch(
-                *on,
+                on.is_on(),
                 SummaryCode::GrubOsProberOn,
                 SummaryCode::GrubOsProberOff,
             ),

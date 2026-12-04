@@ -16,9 +16,9 @@ use std::sync::Arc;
 use tokio::runtime::Handle;
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
 use tokio::sync::watch as channel;
-use toolbox_core::features::services::UnitInfo;
 use toolbox_gui_kit::Loadable;
 use toolbox_plan::UnitScope;
+use toolbox_state::services::UnitInfo;
 use toolbox_system::CallError;
 pub use toolbox_system::systemd::{Systemd, UnitList, UnitLister};
 use tracing::Instrument as _;
@@ -57,9 +57,15 @@ pub struct Units {
     lists: UnitLists,
     /// `None` in tests that need no lists: nothing is listed.
     handle: Option<UnitsHandle>,
-    /// A control or a journal did not start, as another plan runs. It
-    /// stays on the page until dismissed or the next one starts.
-    refused: bool,
+    /// Why a control or a journal did not start. It stays on the page
+    /// until dismissed or the next one starts.
+    problem: Option<UnitsProblem>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum UnitsProblem {
+    /// Another plan runs.
+    Busy,
 }
 
 /// Cloned into the watchers.
@@ -82,7 +88,13 @@ pub struct UnitsHandle {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct Request {
     scope: UnitScope,
-    settle: bool,
+    pace: Pace,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Pace {
+    Settle,
+    Now,
 }
 
 impl Units {
@@ -93,7 +105,7 @@ impl Units {
                 user: Loadable::NotLoaded,
             },
             handle,
-            refused: false,
+            problem: None,
         }
     }
 
@@ -103,16 +115,16 @@ impl Units {
         Self {
             lists,
             handle: None,
-            refused: false,
+            problem: None,
         }
     }
 
-    pub const fn refused(&self) -> bool {
-        self.refused
+    pub const fn problem(&self) -> Option<UnitsProblem> {
+        self.problem
     }
 
-    pub const fn set_refused(&mut self, refused: bool) {
-        self.refused = refused;
+    pub const fn set_problem(&mut self, problem: Option<UnitsProblem>) {
+        self.problem = problem;
     }
 
     pub const fn get(&self, scope: UnitScope) -> &UnitListing {
@@ -181,7 +193,7 @@ impl UnitRequests {
     pub fn refresh(&self, scope: UnitScope) {
         self.send(Request {
             scope,
-            settle: true,
+            pace: Pace::Settle,
         });
     }
 
@@ -198,7 +210,7 @@ impl UnitRequests {
     fn now(&self, scope: UnitScope) {
         self.send(Request {
             scope,
-            settle: false,
+            pace: Pace::Now,
         });
     }
 
@@ -277,7 +289,10 @@ async fn serve(
     let mut batch = Vec::new();
     while requests.recv_many(&mut batch, usize::MAX).await > 0 {
         // What came while the first request settled joins the same lists.
-        if batch.first().is_some_and(|first| first.settle) {
+        if batch
+            .first()
+            .is_some_and(|first| first.pace == Pace::Settle)
+        {
             tokio::time::sleep(settle).await;
             if !requests.is_empty() {
                 requests.recv_many(&mut batch, usize::MAX).await;
@@ -331,7 +346,8 @@ fn failure(scope: UnitScope, error: &CallError) -> UnitsFailure {
             name: _,
             description: _,
         }
-        | CallError::Bus { error: _ } => {
+        | CallError::Bus { error: _ }
+        | CallError::Unexpected { error: _ } => {
             let reason = error.reason().unwrap_or_default();
             tracing::warn!("listing the {} units: {reason}", scope.into_str());
             UnitsFailure::Failed

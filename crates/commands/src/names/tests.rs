@@ -1,14 +1,16 @@
 use toolbox_catalog::{SchemeMode, ToggleCatalog};
-use toolbox_core::Snapshot;
-use toolbox_core::domains::{Accounts, AvailableShells, Group, User};
-use toolbox_core::features::locales::{SupportedLocales, parse_supported};
+use toolbox_cli::complete::{Names, PackState};
 use toolbox_plan::{
     GroupName, GrubPlatform, HomeDirectory, LocaleName, PackageName, ShellPath, UserName,
 };
+use toolbox_state::Snapshot;
+use toolbox_state::accounts::{Accounts, Group, User};
+use toolbox_state::locales::{SupportedLocales, parse_supported};
+use toolbox_state::parts::AvailableShells;
 
 use super::{
     app_categories, entry_ids, group_names, guide_pages, locale_names, pack_names, package_names,
-    page_names, parameter_names, shell_names, switch_ids, task_ids, user_names,
+    page_names, parameter_names, read, shell_names, switch_ids, task_ids, user_names,
 };
 use crate::locales::PackRow;
 
@@ -153,8 +155,11 @@ fn packs_split_into_installed_and_not() {
         pack("thunderbird-i18n-de", true),
     ];
 
-    assert_eq!(pack_names(&rows, false), ["firefox-i18n-de"]);
-    assert_eq!(pack_names(&rows, true), ["thunderbird-i18n-de"]);
+    assert_eq!(pack_names(&rows, PackState::Missing), ["firefox-i18n-de"]);
+    assert_eq!(
+        pack_names(&rows, PackState::Installed),
+        ["thunderbird-i18n-de"]
+    );
 }
 
 #[test]
@@ -182,4 +187,12 @@ fn the_scheme_names_are_system_then_the_modes_schemes() {
     assert!(dark.contains(&"nord".to_owned()));
     assert!(!dark.contains(&"nord-light".to_owned()));
     assert_eq!(light.get(1).map(String::as_str), Some("catppuccin-latte"));
+}
+
+#[test]
+fn the_log_levels_are_the_words_the_setting_takes() {
+    assert_eq!(
+        read(Names::LogLevels),
+        ["error", "warn", "info", "debug", "trace"]
+    );
 }

@@ -1,6 +1,6 @@
 use egui::accesskit::Role;
 use egui_kittest::kittest::Queryable as _;
-use toolbox_core::features::network::InterfaceCard;
+use toolbox_state::network::InterfaceCard;
 
 use super::{Address, Shown, network_with, page_showing};
 use crate::network::samples;

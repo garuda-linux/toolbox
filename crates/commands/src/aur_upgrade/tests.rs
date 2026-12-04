@@ -1,11 +1,11 @@
 use std::collections::BTreeSet;
 
-use toolbox_core::Snapshot;
-use toolbox_core::domains::InstalledPackages;
 use toolbox_core::features::packages::aur::upgrade::{AurUpgrade, UpgradePath};
 use toolbox_plan::{InstallReason, PackageName, PlannedAction, RootAction, TargetList, UserAction};
 use toolbox_services::aur_orders::RouteProblemError;
+use toolbox_state::Snapshot;
 use toolbox_state::aur::{AurRoute, RouteKind};
+use toolbox_state::parts::InstalledPackages;
 use toolbox_state::testing::aur::order::{
     CBONSAI_OUTDATED_MAKE_STDOUT, CBONSAI_OUTDATED_STDOUT, PIPES_SH_CURRENT_STDOUT,
 };

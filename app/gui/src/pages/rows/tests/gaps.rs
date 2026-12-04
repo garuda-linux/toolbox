@@ -8,8 +8,8 @@ use toolbox_gui_kit::fonts::{BODY, SMALL, Weight};
 use toolbox_gui_kit::testing::{harness, painted_text};
 use toolbox_gui_kit::tokens;
 use toolbox_gui_kit::widgets::{
-    ButtonKind, Wrap, card, card_row, paint_letter_tile, pill_button, rich, split_row, switch,
-    title_line,
+    ButtonKind, Place, Wrap, card, card_row, paint_letter_tile, pill_button, rich, split_row,
+    switch, title_line,
 };
 
 use super::text_rect;
@@ -75,19 +75,19 @@ fn drawn() -> (Harness<'static, Rows>, Rows) {
     let mut harness = harness(800.0, 400.0).build_ui_state(
         |ui, rows: &mut Rows| {
             card(ui, |ui| {
-                rows.lines = card_row(ui, true, |ui| {
+                rows.lines = card_row(ui, Place::First, |ui| {
                     split_row(ui, 80.0, three_lines, button);
                 })
                 .response
                 .rect;
 
-                rows.alone = card_row(ui, false, |ui| {
+                rows.alone = card_row(ui, Place::Rest, |ui| {
                     split_row(ui, 80.0, |ui| title(ui, ALONE), button);
                 })
                 .response
                 .rect;
 
-                let drawn = card_row(ui, false, |ui| {
+                let drawn = card_row(ui, Place::Rest, |ui| {
                     split_row(ui, 40.0, pictured, |ui| switch(ui, true, PICTURED)).0
                 });
 

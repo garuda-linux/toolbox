@@ -151,7 +151,7 @@ pub fn matches(ctx: &egui::Context, id: CatalogId, entry: &Entry<'_>, query: &Ne
         return true;
     }
 
-    let title = catalog_text(ctx, id, entry.entry.id(), entry.entry.title());
+    let title = catalog_text(ctx, id, entry.entry.id().as_str(), entry.entry.title());
     query.is_in(&title) || query.is_in(&description(ctx, id, entry))
 }
 
@@ -190,7 +190,7 @@ pub fn note(
     let names = entry
         .requires
         .iter()
-        .map(|needed| catalog_text(ctx, id, needed.id(), needed.title()))
+        .map(|needed| catalog_text(ctx, id, needed.id().as_str(), needed.title()))
         .collect::<Vec<_>>()
         .join(", ");
 
@@ -223,7 +223,7 @@ pub(super) fn tile_package(entry: &ToggleEntry) -> &str {
     match entry.check() {
         Check::Package(package) => package.as_str(),
         Check::Service(_) | Check::UserService(_) | Check::Group(_) | Check::UserConfig(_) => {
-            entry.id()
+            entry.id().as_str()
         }
     }
 }

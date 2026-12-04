@@ -7,20 +7,22 @@ use std::sync::Arc;
 
 use tokio::runtime::Runtime;
 use toolbox_catalog::ConfigFileCatalog;
-use toolbox_core::Snapshot;
-use toolbox_core::features::configs::session::{Phase, ProblemCode};
-use toolbox_core::features::configs::{ConfigEntrySpec, Found, Listing, Refusal, viewing};
+use toolbox_core::features::PlanEnd;
+use toolbox_core::features::configs::session::Phase;
+use toolbox_core::features::configs::{Refusal, viewing};
 use toolbox_exec::ConfigRead;
 use toolbox_plan::protocol::Mode;
 use toolbox_plan::{
     ConfigFilePath, ConfigText, Editor, HomePath, PlannedAction, RootAction, UserAction,
 };
+use toolbox_state::Snapshot;
+use toolbox_state::configs::{ConfigEntrySpec, Found, Listing};
 use toolbox_system::{ConfigFileSource, ConfigReadError, DryRunEditor, EditFolder};
 
 use super::{Act, Configs, ConfigsSetup};
 use crate::command::AppCommand;
 use crate::page::PageId;
-use crate::page_service::{Answer, PageService as _, PlanEnd};
+use crate::page_service::{Answer, PageService as _};
 use crate::testing::until;
 
 const CATALOG: &str = r#"
@@ -348,26 +350,6 @@ fn a_read_behind_the_password_dialog_ends_when_the_window_closes() {
     until("the read never ended", || {
         machine.cancelled.load(Ordering::SeqCst)
     });
-}
-
-/// The page shows a problem's detail as the system's own words, so the
-/// app's own reasons are codes with a Fluent text instead.
-#[test]
-fn a_file_of_the_user_without_a_home_folder_fails_with_a_code_of_its_own() {
-    let (_runtime, _machine, _folder, mut configs) = configs();
-    configs.open();
-    settle(&mut configs, |configs, _| configs.listing().is_some());
-
-    assert_eq!(configs.edit(&"fish".parse().unwrap()), Ok(None));
-    settle(&mut configs, |configs, _| {
-        configs.session().phase() == Phase::Failed
-    });
-
-    let problem = configs.session().problem().unwrap();
-    assert_eq!(
-        (problem.code, problem.detail().as_ref()),
-        (ProblemCode::NoHome, "")
-    );
 }
 
 #[test]

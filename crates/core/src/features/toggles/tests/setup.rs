@@ -1,8 +1,9 @@
 use toolbox_catalog::ToggleCatalog;
-use toolbox_plan::Toggle;
+use toolbox_plan::{EntryId, Toggle};
+use toolbox_state::parts::EnabledUserUnits;
 
 use super::{snapshot, toggle};
-use crate::domains::{EnabledUserUnits, Packages, SystemUnits, UserUnits};
+use crate::domains::{Packages, SystemUnits, UserUnits};
 use crate::features::toggles::state;
 use crate::features::toggles::summary::summary;
 use crate::test_support::{package, unit};
@@ -90,7 +91,13 @@ fn unit_wish(name: &str, changes: &ChangeSet) -> Option<Toggle> {
 fn is_on(id: &str, system: &Snapshot, changes: &ChangeSet) -> bool {
     let catalog = catalog();
 
-    state(&catalog, catalog.entry(id).unwrap(), system, changes).shown_on()
+    state(
+        &catalog,
+        catalog.entry(&EntryId::new(id).unwrap()).unwrap(),
+        system,
+        changes,
+    )
+    .shown_on()
 }
 
 #[test]
@@ -233,7 +240,7 @@ fn the_summary_lists_what_the_catalog_queued() {
 
     let queued = summary(&catalog, &system, &changes);
     let ids = |entries: &[&toolbox_catalog::ToggleEntry]| -> Vec<String> {
-        entries.iter().map(|entry| entry.id().to_owned()).collect()
+        entries.iter().map(|entry| entry.id().to_string()).collect()
     };
 
     assert_eq!(ids(&queued.install), ["podman"]);

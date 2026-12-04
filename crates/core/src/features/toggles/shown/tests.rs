@@ -1,8 +1,9 @@
 use toolbox_catalog::{Check, ToggleCatalog};
 use toolbox_plan::{Toggle, UnitName};
+use toolbox_state::parts::{InstalledPackages, SyncPackages};
 
 use super::{Control, Entry, Tally, control, sections, unknown};
-use crate::domains::{InstalledPackages, Packages, SyncPackages};
+use crate::domains::Packages;
 use crate::features::toggles::EntryState;
 use crate::test_support::{package, packages};
 use crate::{ChangeSet, Snapshot};
@@ -59,7 +60,12 @@ fn entries_come_with_their_state_and_needs() {
 
     let audio = shown.first().unwrap();
     assert_eq!(audio.section.id().as_str(), "audio");
-    let ids: Vec<&str> = audio.entries.iter().map(|entry| entry.entry.id()).collect();
+    let ids: Vec<&str> = audio
+        .entries
+        .iter()
+        .map(|entry| entry.entry.id().as_str())
+        .collect();
+
     assert_eq!(ids, ["pipewire-support", "jack-support"]);
 
     let pipewire = audio.entries.first().unwrap();
@@ -145,7 +151,7 @@ fn a_queued_wish_counts_as_read() {
     let audio = shown.first().unwrap();
 
     assert!(!audio.entries.first().unwrap().unread());
-    assert!(audio.read(|entry| entry.entry.id() == "pipewire-support"));
+    assert!(audio.read(|entry| entry.entry.id().as_str() == "pipewire-support"));
 }
 
 #[test]
@@ -189,7 +195,7 @@ fn a_tally_counts_on_and_total_among_the_kept_entries() {
 
     assert_eq!(audio.tally(|_| true), Tally { on: 1, total: 2 });
     assert_eq!(
-        audio.tally(|entry| entry.entry.id() == "jack-support"),
+        audio.tally(|entry| entry.entry.id().as_str() == "jack-support"),
         Tally { on: 0, total: 1 }
     );
     assert_eq!(audio.tally(|_| false), Tally { on: 0, total: 0 });

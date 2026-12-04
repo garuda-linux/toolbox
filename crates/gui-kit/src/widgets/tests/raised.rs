@@ -3,7 +3,7 @@ use egui::{Id, Theme};
 use egui_kittest::kittest::Queryable as _;
 
 use super::super::list::ListItem;
-use super::super::{ButtonKind, Modal, RowHeights, RowList, card, card_row, pill_button};
+use super::super::{ButtonKind, Modal, Place, RowHeights, RowList, card, card_row, pill_button};
 use crate::testing::{fill_under, filled_rect, harness, rim_colours_around};
 use crate::tokens;
 
@@ -72,7 +72,7 @@ fn a_soft_button_on_a_hovered_card_row_takes_the_hover_fill_and_no_outline() {
     let mut harness = harness(800.0, 300.0).build_ui(|ui| {
         card(ui, |ui| {
             for (index, name) in ["ada", "grace"].into_iter().enumerate() {
-                card_row(ui, index == 0, |ui| {
+                card_row(ui, Place::at(index), |ui| {
                     _ = pill_button(ui, &format!("Edit {name}"), ButtonKind::Soft);
                 });
             }

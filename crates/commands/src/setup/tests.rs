@@ -1,7 +1,7 @@
 use toolbox_cli::Exit;
-use toolbox_core::Snapshot;
 use toolbox_plan::EntryId;
 use toolbox_services::catalogs::Catalogs;
+use toolbox_state::Snapshot;
 
 use super::apply;
 
@@ -30,7 +30,7 @@ fn several_choices_land_in_one_plan() {
         .iter()
         .flat_map(toolbox_catalog::ToggleSection::entries)
         .take(2)
-        .map(|entry| EntryId::new(entry.id()).unwrap())
+        .map(|entry| entry.id().clone())
         .collect();
 
     let one = apply(catalog, &ids[..1], &Snapshot::default()).unwrap();

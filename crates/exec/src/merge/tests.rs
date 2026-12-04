@@ -19,6 +19,14 @@ use crate::test_support::{BACKUPS, assert_failed, path, printed, text};
 const CURRENT: &str = "#Color\nParallelDownloads = 5\n";
 const NEW: &str = "Color\nParallelDownloads = 5\n";
 
+/// What the user picked, before it is tied to the file in use they saw.
+#[derive(Clone, Debug)]
+enum Picked {
+    Keep,
+    Take,
+    Merged(ConfigText),
+}
+
 /// A root with pacman's and sudo's `files` lists as the Lima VM has
 /// them, `/etc/pacman.conf` (mode 0640) and its `.pacnew`.
 fn system() -> TempDir {
@@ -45,29 +53,33 @@ fn system() -> TempDir {
     root
 }
 
-fn merge(copy: &str, resolution: Resolution, current: Option<&str>) -> MergeResolve {
+fn merge(copy: &str, resolution: Picked, current: Option<&str>) -> MergeResolve {
     merge_of(copy, NEW, resolution, current)
 }
 
 /// The resolve of `copy` as the user saw it holding `copied`.
-fn merge_of(
-    copy: &str,
-    copied: &str,
-    resolution: Resolution,
-    current: Option<&str>,
-) -> MergeResolve {
+fn merge_of(copy: &str, copied: &str, resolution: Picked, current: Option<&str>) -> MergeResolve {
+    let current = current.map(|content| Fingerprint::of(content.as_bytes()));
+    let resolution = match resolution {
+        Picked::Keep => Resolution::KeepCurrent { current },
+        Picked::Take => Resolution::TakeCopy { current },
+        Picked::Merged(text) => Resolution::Merged {
+            text,
+            current: current.unwrap(),
+        },
+    };
+
     MergeResolve::new(
         MergeCopy::new(copy).unwrap(),
         MergeChoice {
             resolution,
             copy: Fingerprint::of(copied.as_bytes()),
-            current: current.map(|content| Fingerprint::of(content.as_bytes())),
         },
     )
     .unwrap()
 }
 
-fn pacnew(resolution: Resolution) -> MergeResolve {
+fn pacnew(resolution: Picked) -> MergeResolve {
     merge("/etc/pacman.conf.pacnew", resolution, Some(CURRENT))
 }
 
@@ -110,7 +122,7 @@ fn keeping_the_current_file_removes_the_copy_only() {
     let root = system();
 
     assert_eq!(
-        unchecked(root.path(), &pacnew(Resolution::KeepCurrent)).unwrap(),
+        unchecked(root.path(), &pacnew(Picked::Keep)).unwrap(),
         Resolved::Removed
     );
     assert_eq!(read(&root, "etc/pacman.conf").as_deref(), Some(CURRENT));
@@ -129,7 +141,7 @@ fn taking_the_copy_keeps_the_mode_and_backs_the_old_file_up() {
     };
 
     assert_eq!(
-        unchecked(root.path(), &pacnew(Resolution::TakeCopy)).unwrap(),
+        unchecked(root.path(), &pacnew(Picked::Take)).unwrap(),
         Resolved::Written
     );
     assert_eq!(read(&root, "etc/pacman.conf").as_deref(), Some(NEW));
@@ -145,10 +157,7 @@ fn taking_the_copy_keeps_the_mode_and_backs_the_old_file_up() {
 fn a_merged_text_takes_the_files_place() {
     let root = system();
     let merged = "Color\nParallelDownloads = 10\n";
-    let resolved = unchecked(
-        root.path(),
-        &pacnew(Resolution::Merged { text: text(merged) }),
-    );
+    let resolved = unchecked(root.path(), &pacnew(Picked::Merged(text(merged))));
 
     assert_eq!(resolved.unwrap(), Resolved::Written);
     assert_eq!(read(&root, "etc/pacman.conf").as_deref(), Some(merged));
@@ -162,7 +171,7 @@ fn a_copy_without_its_file_moves_into_its_place() {
 
     let resolved = unchecked(
         root.path(),
-        &merge("/etc/pacman.conf.pacnew", Resolution::TakeCopy, None),
+        &merge("/etc/pacman.conf.pacnew", Picked::Take, None),
     );
 
     assert_eq!(resolved.unwrap(), Resolved::Moved);
@@ -174,7 +183,7 @@ fn a_file_that_changed_since_the_comparison_stays() {
     let root = system();
     fs::write(root.path().join("etc/pacman.conf"), "edited meanwhile\n").unwrap();
 
-    let resolved = unchecked(root.path(), &pacnew(Resolution::TakeCopy));
+    let resolved = unchecked(root.path(), &pacnew(Picked::Take));
 
     assert!(matches!(
         resolved,
@@ -191,11 +200,7 @@ fn a_copy_of_a_file_no_package_backs_up_is_refused() {
 
     let resolved = unchecked(
         root.path(),
-        &merge(
-            "/etc/pacman.d/mirrorlist.pacnew",
-            Resolution::KeepCurrent,
-            None,
-        ),
+        &merge("/etc/pacman.d/mirrorlist.pacnew", Picked::Keep, None),
     );
 
     assert!(matches!(resolved, Err(MergeError::NoBackup)));
@@ -209,7 +214,7 @@ fn a_copy_that_is_a_symlink_is_refused() {
     fs::write(root.path().join("etc/elsewhere"), NEW).unwrap();
     symlink("elsewhere", root.path().join("etc/pacman.conf.pacnew")).unwrap();
 
-    let resolved = unchecked(root.path(), &pacnew(Resolution::KeepCurrent));
+    let resolved = unchecked(root.path(), &pacnew(Picked::Keep));
 
     assert!(matches!(
         resolved,
@@ -223,7 +228,7 @@ fn the_step_fails_and_says_why_when_a_file_changed() {
     let root = system();
     fs::write(root.path().join("etc/pacman.conf.pacnew"), "other\n").unwrap();
 
-    let (outcome, printed) = executed(root.path(), &pacnew(Resolution::KeepCurrent));
+    let (outcome, printed) = executed(root.path(), &pacnew(Picked::Keep));
 
     assert_failed(outcome);
     assert!(
@@ -235,7 +240,7 @@ fn the_step_fails_and_says_why_when_a_file_changed() {
 #[test]
 fn the_step_names_the_backup_after_a_write() {
     let root = system();
-    let (outcome, printed) = executed(root.path(), &pacnew(Resolution::TakeCopy));
+    let (outcome, printed) = executed(root.path(), &pacnew(Picked::Take));
 
     assert_eq!(outcome, Outcome::Succeeded);
     assert!(

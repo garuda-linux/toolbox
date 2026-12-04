@@ -5,9 +5,9 @@ use std::sync::Arc;
 
 use egui::accesskit::Role;
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
-use toolbox_core::features::kernels::parse_status;
 use toolbox_gui_kit::testing::{fill_under, press_until, tab_into};
 use toolbox_services::dkms::Dkms;
+use toolbox_state::kernels::parse_status;
 
 use super::KernelsPage;
 use super::fixtures::{dkms, system};

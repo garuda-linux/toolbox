@@ -184,7 +184,10 @@ fn the_details_of_an_installed_package_come_from_the_local_database() {
         .collect();
 
     assert_eq!(installed.reason, InstallReason::Explicit);
-    assert_eq!(installed.date, Some(1_794_155_577));
+    assert_eq!(
+        installed.date.map(jiff::Timestamp::as_second),
+        Some(1_794_155_577)
+    );
     assert_eq!(files.len(), 6537);
     assert_eq!(
         &installed.files[..3],

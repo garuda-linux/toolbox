@@ -2,8 +2,8 @@
 
 use egui_kittest::Harness;
 use tokio::runtime::Runtime;
-use toolbox_core::Snapshot;
 use toolbox_services::testing::until;
+use toolbox_state::Snapshot;
 
 use super::orders::queued;
 use crate::app::{App, Setup};

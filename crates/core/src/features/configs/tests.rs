@@ -12,7 +12,8 @@ use toolbox_plan::{
 
 use super::session::EditWrite;
 use super::{
-    Action, ConfigKey, Found, Link, Listing, Row, choose_editor, edit_plan, rows, write_plan,
+    Action, ConfigKey, EntryKind, EntryRow, Found, Link, Listing, Row, choose_editor, edit_plan,
+    rows, write_plan,
 };
 use crate::test_support::{entry_id, file_names};
 
@@ -109,16 +110,51 @@ fn key(text: &str) -> ConfigKey {
 
 /// The key's text, or the section's id for a heading.
 fn key_of(row: &Row) -> String {
-    match (&row.key, &row.section) {
-        (Some(key), _) => key.to_string(),
-        (None, Some(section)) => section.to_string(),
-        (None, None) => String::new(),
+    match row {
+        Row::Section {
+            id,
+            title: _,
+            icon: _,
+        } => id.to_string(),
+        Row::Entry(entry) => entry.key.to_string(),
     }
+}
+
+fn entry<'rows>(rows: &'rows [Row], key: &str) -> &'rows EntryRow {
+    rows.iter()
+        .find_map(|row| match row {
+            Row::Entry(entry) if entry.key.to_string() == key => Some(entry),
+            Row::Entry(_)
+            | Row::Section {
+                id: _,
+                title: _,
+                icon: _,
+            } => None,
+        })
+        .unwrap()
 }
 
 fn keys(rows: &[Row]) -> Vec<String> {
     rows.iter()
-        .map(|row| format!("{} {}", <&str>::from(row.kind), key_of(row)))
+        .map(|row| {
+            let kind = match row {
+                Row::Section {
+                    id: _,
+                    title: _,
+                    icon: _,
+                } => "section",
+                Row::Entry(entry) => match entry.kind {
+                    EntryKind::File { action: _, link: _ } => "file",
+                    EntryKind::Folder {
+                        expanded: _,
+                        count: _,
+                    } => "folder",
+                    EntryKind::Child { action: _ } => "child",
+                },
+            };
+
+            format!("{kind} {}", key_of(row))
+        })
         .collect()
 }
 
@@ -194,16 +230,13 @@ fn an_expanded_folder_lists_its_files() {
         ]
     );
 
-    let child = rows
-        .iter()
-        .find(|row| key_of(row) == "modprobe/nvidia.conf")
-        .unwrap();
+    let child = entry(&rows, "modprobe/nvidia.conf");
 
     assert_eq!(
         (
             child.name.as_str(),
             child.path.as_str(),
-            child.action,
+            child.action(),
             child.admin
         ),
         (
@@ -222,13 +255,10 @@ fn an_expanded_folder_lists_its_files() {
         )
     );
 
-    let unit = rows
-        .iter()
-        .find(|row| key_of(row) == "units/sync.service")
-        .unwrap();
+    let unit = entry(&rows, "units/sync.service");
 
     assert_eq!(
-        (unit.path.as_str(), unit.action, unit.admin),
+        (unit.path.as_str(), unit.action(), unit.admin),
         (
             "~/.config/systemd/user/sync.service",
             Some(Action::Edit),

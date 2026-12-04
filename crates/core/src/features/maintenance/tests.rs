@@ -2,13 +2,13 @@ mod run_now;
 
 use strum::VariantArray as _;
 use toolbox_plan::{PlannedAction, RemoteAction, RootAction, TargetList, Upgrader, UserAction};
+use toolbox_state::parts::InstalledPackages;
 
 use super::{
     CLEANUP_OPERATIONS, Operation, Operations, Task, Tool, cleanup_queued, plan_aur_upgrade,
     plan_health_check, plan_health_fix, plan_now, plan_remote, upgrader_for,
 };
 use crate::domain::Summary;
-use crate::domains::InstalledPackages;
 use crate::test_support::{package, packages, restored};
 use crate::{ChangeSet, Snapshot, domains, plan};
 

@@ -12,11 +12,12 @@ use egui::accesskit::Role;
 use egui::{Key, Modifiers};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
-use toolbox_core::Snapshot;
-use toolbox_core::domains::{InstalledPackages, Packages, SyncPackages};
+use toolbox_core::domains::Packages;
 use toolbox_core::testing::Queue as _;
 use toolbox_gui_kit::toasts;
 use toolbox_plan::Toggle;
+use toolbox_state::Snapshot;
+use toolbox_state::parts::{InstalledPackages, SyncPackages};
 
 use super::DiscoverPage;
 use crate::catalogs::Catalogs;
@@ -104,7 +105,7 @@ fn an_app_installs_with_a_button_under_its_category_heading() {
     assert_eq!(
         harness.state().fixture.sent(),
         [Command::from(DiscoverCommand::Toggle {
-            app: "firefox".to_owned(),
+            app: toolbox_plan::EntryId::new("firefox").unwrap(),
             wish: Toggle::On,
         })]
     );
@@ -236,7 +237,7 @@ fn space_on_a_focused_app_asks_for_its_install() {
     assert_eq!(
         harness.state().fixture.sent(),
         [Command::from(DiscoverCommand::Toggle {
-            app: "firefox".to_owned(),
+            app: toolbox_plan::EntryId::new("firefox").unwrap(),
             wish: Toggle::On,
         })]
     );

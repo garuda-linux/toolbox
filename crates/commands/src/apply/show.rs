@@ -24,9 +24,20 @@ pub type Clock = Box<dyn Fn() -> Instant>;
 /// A failed step's program words: a hint how to see them, or with
 /// `--verbose` the words.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Words {
+pub enum Words {
     Hinted,
     Shown,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Printed {
+    Nothing,
+    /// Something is out, so the next section is set apart.
+    Lines,
+    /// The `Running` title is out and the last output ended its line.
+    Running,
+    /// A step's output ended mid-line.
+    MidLine,
 }
 
 pub struct Show {
@@ -40,12 +51,7 @@ pub struct Show {
     begun: HashMap<StepId, Instant>,
     started: Option<Instant>,
     clock: Clock,
-    /// Something of the run is out, so the next section is set apart.
-    printed: bool,
-    /// The `Running` title is out.
-    running: bool,
-    /// The last output ended its line, so the next one starts indented.
-    at_start: bool,
+    printed: Printed,
     /// The step that was cancelled, so a run that did not finish was
     /// stopped.
     cancelled: Option<StepId>,
@@ -67,16 +73,14 @@ impl Show {
             begun: HashMap::new(),
             started: None,
             clock,
-            printed: false,
-            running: false,
-            at_start: true,
+            printed: Printed::Nothing,
             cancelled: None,
         }
     }
 
-    #[must_use = "the verbose show is only of use once it reports"]
-    pub const fn verbose(mut self, verbose: bool) -> Self {
-        self.words = if verbose { Words::Shown } else { Words::Hinted };
+    #[must_use = "the show is only of use once it reports"]
+    pub const fn words(mut self, words: Words) -> Self {
+        self.words = words;
         self
     }
 
@@ -134,14 +138,18 @@ impl Show {
     fn output(&mut self, data: &str) -> String {
         let mut text = self.title_once();
         for piece in data.split_inclusive('\n') {
-            if self.at_start {
+            if self.printed != Printed::MidLine {
                 text.push_str(INDENT);
                 text.push_str(self.room);
                 text.push_str(INDENT);
             }
 
             text.push_str(piece);
-            self.at_start = piece.ends_with('\n');
+            self.printed = if piece.ends_with('\n') {
+                Printed::Running
+            } else {
+                Printed::MidLine
+            };
         }
 
         text
@@ -179,11 +187,11 @@ impl Show {
                 let error = self.paint.error(&format!("not carried out: {said}"));
                 format!("{error}\n{}", self.paint.hint(hint))
             }
-            Problem::HelperFailed { kind, detail } => {
+            Problem::HelperFailed(fault) => {
                 let text = failure_text(
                     self.paint,
-                    failed(*kind),
-                    detail,
+                    failed(fault.kind()),
+                    &fault.detail(),
                     self.words == Words::Shown,
                 );
 
@@ -208,7 +216,12 @@ impl Show {
             self.paint.error("the change did not finish")
         };
 
-        let apart = if self.printed { "\n" } else { "" };
+        let apart = if self.printed == Printed::Nothing {
+            ""
+        } else {
+            "\n"
+        };
+
         let text = format!("{apart}{text}");
         self.line(&text)
     }
@@ -220,12 +233,12 @@ impl Show {
 
     /// `Running`, the first time a step shows.
     fn title_once(&mut self) -> String {
-        if self.running {
+        if matches!(self.printed, Printed::Running | Printed::MidLine) {
             return String::new();
         }
 
-        self.running = true;
         let apart = self.apart();
+        self.printed = Printed::Running;
         format!("{apart}{}\n\n", self.paint.title("Running", None))
     }
 
@@ -243,18 +256,23 @@ impl Show {
     /// One blank line before the first thing the run prints, so it stands
     /// apart from the plan above it.
     const fn apart(&mut self) -> &'static str {
-        if self.printed {
+        if !matches!(self.printed, Printed::Nothing) {
             return "";
         }
 
-        self.printed = true;
+        self.printed = Printed::Lines;
         "\n"
     }
 
     /// `text` on a line of its own, after any output that ended mid-line.
     fn close(&mut self, text: &str) -> String {
-        let start = if self.at_start { "" } else { "\n" };
-        self.at_start = true;
+        let start = if self.printed == Printed::MidLine {
+            self.printed = Printed::Running;
+            "\n"
+        } else {
+            ""
+        };
+
         format!("{start}{text}\n")
     }
 }

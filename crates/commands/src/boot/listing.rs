@@ -3,8 +3,8 @@ use std::borrow::Cow;
 
 use toolbox_cli::output::{Mark, Row};
 use toolbox_core::features::boot::view::EntryRow;
-use toolbox_core::features::kernels::DkmsState;
 use toolbox_plan::KernelRelease;
+use toolbox_state::kernels::DkmsState;
 
 use super::ModuleRow;
 use crate::out::Listing;
@@ -60,7 +60,7 @@ pub fn entry_listing(rows: &[EntryRow]) -> Listing<'_> {
         head: &["ENTRY", "TITLE"],
         rows: rows
             .iter()
-            .map(|row| Row::new(Mark::Blank, [&row.entry, row.title.as_str()]))
+            .map(|row| Row::new(Mark::Blank, [row.entry.as_str(), row.title.as_str()]))
             .collect(),
         hint: (!rows.is_empty())
             .then_some(Cow::Borrowed("garuda-toolbox boot set default <entry>")),

@@ -18,14 +18,15 @@ mod user;
 use std::sync::Arc;
 
 use tokio::runtime::Handle;
+use tokio::sync::Mutex;
 use tokio::sync::mpsc::{UnboundedReceiver, unbounded_channel};
 use toolbox_core::features::console::{HelperFailure, StepKind};
 use toolbox_plan::protocol::{Answer, Event, TerminalSize};
 use toolbox_plan::{Plan, Segment, StepId};
 use toolbox_system::pkexec::Refusal;
 use tracing::Instrument as _;
+use zeroize::Zeroize as _;
 
-use self::gate::OutputGate;
 pub use self::handle::ApplyHandle;
 use self::handle::Reporter;
 pub use self::inhibit::Inhibitor;
@@ -87,10 +88,48 @@ pub enum Report {
 pub enum Problem {
     /// pkexec did not run the helper.
     Refused(Refusal),
-    /// The helper or the user steps failed outside a step. `detail` holds
-    /// the system's words, or the step number for
-    /// [`HelperFailure::MissingSecret`], which has none.
-    HelperFailed { kind: HelperFailure, detail: String },
+    HelperFailed(HelperFault),
+}
+
+/// Why the helper or the user steps failed outside a step, with the
+/// system's words where it has some.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum HelperFault {
+    MissingSecret(StepId),
+    Start(String),
+    Pkexec(String),
+    NoPipes,
+    Lost(String),
+    Ended(String),
+    UserSteps(String),
+}
+
+impl HelperFault {
+    pub const fn kind(&self) -> HelperFailure {
+        match self {
+            Self::MissingSecret(_) => HelperFailure::MissingSecret,
+            Self::Start(_) => HelperFailure::Start,
+            Self::Pkexec(_) => HelperFailure::Pkexec,
+            Self::NoPipes => HelperFailure::NoPipes,
+            Self::Lost(_) => HelperFailure::Lost,
+            Self::Ended(_) => HelperFailure::Ended,
+            Self::UserSteps(_) => HelperFailure::UserSteps,
+        }
+    }
+
+    /// The `$detail` of the texts: the step that needs a password, the
+    /// system's words, or nothing.
+    pub fn detail(&self) -> String {
+        match self {
+            Self::MissingSecret(step) => step.to_string(),
+            Self::Start(words)
+            | Self::Pkexec(words)
+            | Self::Lost(words)
+            | Self::Ended(words)
+            | Self::UserSteps(words) => words.clone(),
+            Self::NoPipes => String::new(),
+        }
+    }
 }
 
 /// Names a sent plan. Its sender counts them, so two plans sent within
@@ -127,9 +166,11 @@ impl Run<'_> {
     /// next segment.
     fn answer_for(&mut self, command: ApplyCommand) -> Option<Answer> {
         match command {
-            ApplyCommand::Input(bytes) => Some(Answer::Input {
-                data: String::from_utf8_lossy(&bytes).into_owned(),
-            }),
+            ApplyCommand::Input(mut bytes) => {
+                let data = String::from_utf8_lossy(&bytes).into_owned();
+                bytes.zeroize();
+                Some(Answer::Input { data })
+            }
             ApplyCommand::Resize(size) => {
                 *self.size = Some(size);
                 Some(Answer::Resize { size })
@@ -158,21 +199,34 @@ impl Run<'_> {
 pub fn spawn(runtime: &Handle, wake: Wake, launcher: Arc<dyn Launcher>) -> ApplyHandle {
     let (commands, command_queue) = unbounded_channel();
     let (reports, report_queue) = waking::channel(wake);
-    let gate = OutputGate::default();
-    let reporter = Reporter {
-        reports,
-        gate: gate.clone(),
-    };
+    let reporter = Reporter::new(reports);
+    let gate = reporter.gate.clone();
 
-    let serving = runtime.spawn(serve(command_queue, launcher, reporter.clone()));
+    // The service holds the lock for its whole life, so the watch takes
+    // the queue over only once a panic dropped it.
+    let command_queue = Arc::new(Mutex::new(command_queue));
+    let held = Arc::clone(&command_queue);
+    let serving_reporter = reporter.clone();
+    let serving = runtime.spawn(async move {
+        serve(&mut *held.lock().await, launcher, serving_reporter).await;
+    });
 
     // tokio keeps a task's panic in its handle. Without this watch the
-    // window would wait for the end of a plan that never comes.
+    // window would wait for the end of a plan that never comes, this one
+    // and every one sent later.
     drop(runtime.spawn(async move {
         if let Err(error) = serving.await
             && error.is_panic()
         {
-            reporter.helper_failed(HelperFailure::Lost, "the apply service panicked".to_owned());
+            reporter.helper_failed(HelperFault::Lost("the apply service panicked".to_owned()));
+            if let Some(plan) = reporter.take_running() {
+                reporter.report(Report::PlanFinished {
+                    plan,
+                    succeeded: false,
+                });
+            }
+
+            fail_every_run(&mut *command_queue.lock().await, &reporter).await;
         }
     }));
     ApplyHandle {
@@ -182,8 +236,25 @@ pub fn spawn(runtime: &Handle, wake: Wake, launcher: Arc<dyn Launcher>) -> Apply
     }
 }
 
+async fn fail_every_run(commands: &mut UnboundedReceiver<ApplyCommand>, reporter: &Reporter) {
+    while let Some(command) = commands.recv().await {
+        if let ApplyCommand::Run { id, plan: _ } = command {
+            // The pages that wait for a plan learn its end only after its start.
+            reporter.report(Report::PlanStarted {
+                plan: id,
+                steps: Vec::new(),
+            });
+            reporter.helper_failed(HelperFault::Lost("the apply service panicked".to_owned()));
+            reporter.report(Report::PlanFinished {
+                plan: id,
+                succeeded: false,
+            });
+        }
+    }
+}
+
 async fn serve(
-    mut commands: UnboundedReceiver<ApplyCommand>,
+    commands: &mut UnboundedReceiver<ApplyCommand>,
     launcher: Arc<dyn Launcher>,
     reporter: Reporter,
 ) {
@@ -193,7 +264,7 @@ async fn serve(
         match command {
             ApplyCommand::Run { id, plan } => {
                 let mut run = Run {
-                    commands: &mut commands,
+                    commands: &mut *commands,
                     reporter: &reporter,
                     size: &mut size,
                     stop_asked: false,
@@ -202,20 +273,19 @@ async fn serve(
                 // Only the number of steps: a plan may hold whole config
                 // files.
                 let span = tracing::info_span!("apply", steps = plan.steps().len());
-                let hold = launcher.inhibitor().hold(launcher.mode()).await;
                 let succeeded = run_plan(id, plan, &mut run, &launcher)
                     .instrument(span)
                     .await;
 
-                drop(hold);
                 reporter.report(Report::PlanFinished {
                     plan: id,
                     succeeded,
                 });
             }
             ApplyCommand::Resize(new) => size = Some(new),
-            ApplyCommand::Input(_) | ApplyCommand::Cancel | ApplyCommand::Finish => {
-                tracing::debug!("no plan runs, so input, cancel and finish do nothing");
+            ApplyCommand::Input(mut bytes) => bytes.zeroize(),
+            ApplyCommand::Cancel | ApplyCommand::Finish => {
+                tracing::debug!("no plan runs, so cancel and finish do nothing");
             }
         }
     }
@@ -237,6 +307,10 @@ async fn run_plan(id: PlanId, plan: Plan, run: &mut Run<'_>, launcher: &Arc<dyn 
         plan: id,
         steps: listed,
     });
+
+    // Taken after the start, so a page that waits on the plan is told its
+    // end even when the hold panics.
+    let _hold = launcher.inhibitor().hold(launcher.mode()).await;
 
     let segments = plan.into_segments();
     let request = root::request(&segments, launcher.mode());

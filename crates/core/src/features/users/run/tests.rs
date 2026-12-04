@@ -1,8 +1,21 @@
-use super::{PageRun, Retry, RetryStep, RunKind};
+use super::{PageRun, Retry, RetryStep, RunKind, RunPhase};
+use crate::features::PlanEnd;
 use crate::test_support::user_name;
 
-fn running(kind: RunKind, user: &str) -> PageRun {
-    PageRun::Running(kind, user_name(user))
+fn run(kind: RunKind, user: &str, phase: RunPhase) -> PageRun {
+    PageRun::Run {
+        kind,
+        user: user_name(user),
+        phase,
+    }
+}
+
+fn hopper(phase: RunPhase) -> PageRun {
+    run(RunKind::NewAccount, "hopper", phase)
+}
+
+fn grace(phase: RunPhase) -> PageRun {
+    run(RunKind::Password, "grace", phase)
 }
 
 fn retry() -> Retry<&'static str> {
@@ -21,36 +34,27 @@ fn step(retry: Retry<&'static str>, run: &PageRun) -> Retry<&'static str> {
 /// without its passwords, when the account could not be added.
 #[test]
 fn a_failed_run_gives_its_form_back() {
-    let sent = step(
-        retry(),
-        &PageRun::Sent(RunKind::NewAccount, user_name("hopper")),
-    );
+    let sent = step(retry(), &hopper(RunPhase::Sent));
 
-    let started = step(sent, &running(RunKind::NewAccount, "hopper"));
+    let started = step(sent, &hopper(RunPhase::Running));
 
     assert_eq!(
-        started.step(&PageRun::Failed(RunKind::NewAccount, user_name("hopper"))),
+        started.step(&hopper(RunPhase::Failed)),
         RetryStep::Reopen("form")
     );
 }
 
 #[test]
 fn a_done_run_drops_its_form() {
-    let started = step(retry(), &running(RunKind::NewAccount, "hopper"));
+    let started = step(retry(), &hopper(RunPhase::Running));
 
-    assert_eq!(
-        started.step(&PageRun::Done(RunKind::NewAccount, user_name("hopper"))),
-        RetryStep::Forget
-    );
+    assert_eq!(started.step(&hopper(RunPhase::Done)), RetryStep::Forget);
 }
 
 /// The helper refused the run because another plan ran: nothing was added.
 #[test]
 fn a_refused_run_gives_its_form_back() {
-    let sent = step(
-        retry(),
-        &PageRun::Sent(RunKind::NewAccount, user_name("hopper")),
-    );
+    let sent = step(retry(), &hopper(RunPhase::Sent));
 
     assert_eq!(sent.step(&PageRun::None), RetryStep::Reopen("form"));
 }
@@ -59,76 +63,60 @@ fn a_refused_run_gives_its_form_back() {
 /// run is not this form's.
 #[test]
 fn an_earlier_outcome_is_not_the_forms() {
-    let before = step(
-        retry(),
-        &PageRun::Failed(RunKind::NewAccount, user_name("hopper")),
-    );
+    let before = step(retry(), &hopper(RunPhase::Failed));
 
     let cleared = step(before, &PageRun::None);
 
-    let other = step(cleared, &running(RunKind::Password, "grace"));
+    let other = step(cleared, &grace(RunPhase::Running));
 
     assert_eq!(
-        other.step(&PageRun::Failed(RunKind::Password, user_name("grace"))),
+        other.step(&grace(RunPhase::Failed)),
         RetryStep::Wait(retry())
     );
 }
 
 #[test]
 fn a_run_ends_in_the_outcome_of_its_plan() {
-    let run = || running(RunKind::Password, "grace");
+    let running = || grace(RunPhase::Running);
 
-    assert_eq!(PageRun::default().state(), "");
-    assert_eq!(run().state(), "running");
-    assert_eq!(run().user(), "grace");
-    assert_eq!(run().kind(), "password");
-    assert_eq!(run().finished(true).state(), "done");
-    assert_eq!(run().finished(false).state(), "failed");
-    assert_eq!(run().finished(false).user(), "grace");
-    assert_eq!(run().finished(false).kind(), "password");
-}
-
-#[test]
-fn a_new_account_is_a_run_of_its_own_kind() {
-    let run = running(RunKind::NewAccount, "hopper");
-
-    assert_eq!(run.kind(), "new-account");
-    assert_eq!(run.finished(true).kind(), "new-account");
-    assert_eq!(PageRun::default().kind(), "");
+    assert_eq!(
+        running().finished(PlanEnd::Succeeded),
+        grace(RunPhase::Done)
+    );
+    assert_eq!(running().finished(PlanEnd::Failed), grace(RunPhase::Failed));
 }
 
 /// Plans run one after the other, so a sent run that another plan's end
 /// meets has not started and takes no outcome from it.
 #[test]
 fn a_sent_run_takes_no_outcome_before_it_started() {
-    let sent = || PageRun::Sent(RunKind::Password, user_name("grace"));
+    let sent = || PageRun::sent(RunKind::Password, user_name("grace"));
 
-    assert_eq!(sent().state(), "running");
-    assert_eq!(sent().finished(true).state(), "running");
-    assert_eq!(sent().started().finished(true).state(), "done");
+    assert_eq!(sent().finished(PlanEnd::Succeeded), grace(RunPhase::Sent));
+    assert_eq!(
+        sent().started().finished(PlanEnd::Succeeded),
+        grace(RunPhase::Done)
+    );
 }
 
 #[test]
 fn a_refused_run_shows_nothing() {
-    let sent = PageRun::Sent(RunKind::Password, user_name("grace"));
-
-    assert_eq!(sent.refused(), PageRun::None);
-    assert_eq!(
-        running(RunKind::Password, "grace").refused().state(),
-        "running"
-    );
+    assert_eq!(grace(RunPhase::Sent).refused(), PageRun::None);
+    assert_eq!(grace(RunPhase::Running).refused(), grace(RunPhase::Running));
 }
 
 /// Only the run the page started has an outcome to show. A later plan,
 /// such as an apply of the queue, leaves the shown outcome alone.
 #[test]
 fn only_a_running_run_takes_an_outcome() {
-    assert_eq!(PageRun::default().finished(true).state(), "");
     assert_eq!(
-        running(RunKind::Password, "grace")
-            .finished(true)
-            .finished(false)
-            .state(),
-        "done"
+        PageRun::default().finished(PlanEnd::Succeeded),
+        PageRun::None
+    );
+    assert_eq!(
+        grace(RunPhase::Running)
+            .finished(PlanEnd::Succeeded)
+            .finished(PlanEnd::Failed),
+        grace(RunPhase::Done)
     );
 }

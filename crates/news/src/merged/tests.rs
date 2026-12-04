@@ -61,11 +61,12 @@ fn feed(posts: Vec<Post>, downloaded: i64) -> Arc<dyn NewsSource> {
 }
 
 fn offline() -> Arc<dyn NewsSource> {
-    Arc::new(Fixed(Err(NewsError::Request(
-        crate::RequestError::NoAnswer(Arc::new(toolbox_https::ClientError::Io(
+    Arc::new(Fixed(Err(NewsError::Request {
+        feed: Source::Garuda,
+        error: crate::RequestError::NoAnswer(Arc::new(toolbox_https::ClientError::Io(
             std::io::Error::other("no network"),
         ))),
-    ))))
+    })))
 }
 
 #[test]
@@ -132,9 +133,12 @@ fn every_feed_offline_says_why() {
 
     assert_eq!(
         feeds.news(),
-        Err(NewsError::Request(crate::RequestError::NoAnswer(Arc::new(
-            toolbox_https::ClientError::Io(std::io::Error::other("no network"))
-        ))))
+        Err(NewsError::Request {
+            feed: Source::Garuda,
+            error: crate::RequestError::NoAnswer(Arc::new(toolbox_https::ClientError::Io(
+                std::io::Error::other("no network")
+            )))
+        })
     );
 }
 
@@ -171,10 +175,12 @@ fn the_feeds_download_at_the_same_time() {
 
 #[test]
 fn the_first_feed_in_order_names_the_failure() {
-    let first = Arc::new(Fixed(Err(NewsError::Waiting { next: at(7) })));
+    let waiting = NewsError::Waiting {
+        feed: Source::Arch,
+        next: at(7),
+    };
 
-    assert_eq!(
-        Feeds::new(vec![first, offline()]).news(),
-        Err(NewsError::Waiting { next: at(7) })
-    );
+    let first = Arc::new(Fixed(Err(waiting.clone())));
+
+    assert_eq!(Feeds::new(vec![first, offline()]).news(), Err(waiting));
 }

@@ -25,11 +25,11 @@ pub(super) fn ask_to_clear(
     let texts = Question::danger(&title, &close, &body, &cancel, &confirm);
 
     let asked = question(ctx, Id::unique("toolbox_gui::changes::clear"), texts);
-    if asked.confirmed {
+    if asked.is_confirmed() {
         commands.send(Command::Confirmed(UiCommand::ClearChanges));
     }
 
-    if asked.done {
+    if asked.is_done() {
         *confirming = None;
     }
 }

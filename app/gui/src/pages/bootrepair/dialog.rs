@@ -5,15 +5,14 @@ use std::fmt;
 
 use egui::{Context, Id, Label, TextBuffer, Ui};
 use toolbox_core::features::bootrepair::page::Offer;
-use toolbox_core::features::bootrepair::{
-    Encryption, RepairFacts, System, Target, page, rebuild_esp,
-};
+use toolbox_core::features::bootrepair::{Target, page, rebuild_esp};
 use toolbox_gui_kit::UiExt as _;
 use toolbox_gui_kit::widgets::{
     ButtonKind, Confirmation, DialogWidth, Modal, PropertyTexts, SecretText, SecretTexts, Tone,
     banner, forget_text, form_row, property_list, run_now_buttons, secret_field,
 };
 use toolbox_plan::{MAX_PASSWORD_BYTES, Password, RepairRoot, RootLayout};
+use toolbox_state::bootrepair::{Encryption, RepairFacts, System};
 
 use super::texts;
 use crate::bootrepair::BootRepair;

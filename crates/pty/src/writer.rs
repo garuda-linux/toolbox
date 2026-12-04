@@ -10,6 +10,7 @@ use std::sync::Arc;
 use std::sync::mpsc::{self, Receiver, SyncSender, TrySendError};
 
 use rustix::event::{PollFlags, Timespec};
+use zeroize::Zeroizing;
 
 use crate::reader;
 
@@ -25,11 +26,15 @@ const WRITE_WAIT: Timespec = Timespec {
     tv_nsec: 50_000_000,
 };
 
+/// Typed keys can be a password a program asks for, so no copy outlives its
+/// write.
+type Input = Zeroizing<Vec<u8>>;
+
 /// The caller's end of the writer thread. Dropping it abandons whatever
 /// input still waits.
 #[derive(Debug)]
 pub struct Writer {
-    queue: SyncSender<Vec<u8>>,
+    queue: SyncSender<Input>,
     abandoned: Arc<AtomicBool>,
 }
 
@@ -53,6 +58,8 @@ impl Writer {
     /// `WouldBlock` when [`INPUT_QUEUE`] inputs still wait, `BrokenPipe`
     /// once the writer gave up (abandoned or the terminal closed).
     pub fn send(&self, data: Vec<u8>) -> io::Result<()> {
+        let data = Zeroizing::new(data);
+
         if self.abandoned.load(Ordering::Relaxed) {
             return Err(io::Error::new(
                 io::ErrorKind::BrokenPipe,
@@ -86,7 +93,7 @@ impl Drop for Writer {
     }
 }
 
-fn pump(master: &File, inputs: &Receiver<Vec<u8>>, abandoned: &AtomicBool) {
+fn pump(master: &File, inputs: &Receiver<Input>, abandoned: &AtomicBool) {
     while let Ok(data) = inputs.recv() {
         if let Err(error) = write_all(master, &data, abandoned) {
             tracing::debug!("input to the terminal stopped: {error}");

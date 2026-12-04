@@ -9,23 +9,33 @@ mod tests;
 
 use toolbox_plan::UserName;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, strum::IntoStaticStr)]
-#[strum(serialize_all = "kebab-case")]
+use crate::features::PlanEnd;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RunKind {
     Password,
     NewAccount,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RunPhase {
+    /// Sent to the helper, which has not started it. Another plan may run
+    /// first and end before it.
+    Sent,
+    Running,
+    Done,
+    Failed,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub enum PageRun {
     #[default]
     None,
-    /// Sent to the helper, which has not started it. Another plan may run
-    /// first and end before it.
-    Sent(RunKind, UserName),
-    Running(RunKind, UserName),
-    Done(RunKind, UserName),
-    Failed(RunKind, UserName),
+    Run {
+        kind: RunKind,
+        user: UserName,
+        phase: RunPhase,
+    },
 }
 
 /// A form kept while the run it sent goes, so a failed run can give it
@@ -47,41 +57,12 @@ pub enum RetryStep<F> {
     Forget,
 }
 
-impl RunKind {
-    pub fn as_str(self) -> &'static str {
-        self.into()
-    }
-}
-
 impl PageRun {
-    /// `""`, `"running"`, `"done"` or `"failed"`, for the page's message.
-    pub const fn state(&self) -> &'static str {
-        match self {
-            Self::None => "",
-            Self::Sent(..) | Self::Running(..) => "running",
-            Self::Done(..) => "done",
-            Self::Failed(..) => "failed",
-        }
-    }
-
-    /// `""`, `"password"` or `"new-account"`.
-    pub fn kind(&self) -> &'static str {
-        match self {
-            Self::None => "",
-            Self::Sent(kind, _)
-            | Self::Running(kind, _)
-            | Self::Done(kind, _)
-            | Self::Failed(kind, _) => kind.as_str(),
-        }
-    }
-
-    pub fn user(&self) -> &str {
-        match self {
-            Self::None => "",
-            Self::Sent(_, user)
-            | Self::Running(_, user)
-            | Self::Done(_, user)
-            | Self::Failed(_, user) => user.as_str(),
+    pub const fn sent(kind: RunKind, user: UserName) -> Self {
+        Self::Run {
+            kind,
+            user,
+            phase: RunPhase::Sent,
         }
     }
 
@@ -89,29 +70,53 @@ impl PageRun {
     /// reported under this run's plan id, and plans run one after the
     /// other, so the first end after that start is the end of this run.
     #[must_use = "returns the new value, the old one stays as it was"]
-    pub fn finished(self, succeeded: bool) -> Self {
-        match self {
-            Self::Running(kind, user) if succeeded => Self::Done(kind, user),
-            Self::Running(kind, user) => Self::Failed(kind, user),
-            other @ (Self::None | Self::Sent(..) | Self::Done(..) | Self::Failed(..)) => other,
-        }
+    pub fn finished(self, end: PlanEnd) -> Self {
+        self.moved(
+            RunPhase::Running,
+            match end {
+                PlanEnd::Succeeded => RunPhase::Done,
+                PlanEnd::Failed => RunPhase::Failed,
+            },
+        )
     }
 
     /// The helper started the sent run.
     #[must_use = "returns the new value, the old one stays as it was"]
     pub fn started(self) -> Self {
-        match self {
-            Self::Sent(kind, user) => Self::Running(kind, user),
-            other @ (Self::None | Self::Running(..) | Self::Done(..) | Self::Failed(..)) => other,
-        }
+        self.moved(RunPhase::Sent, RunPhase::Running)
     }
 
     /// The helper refused the sent run, because another plan runs.
     #[must_use = "returns the new value, the old one stays as it was"]
     pub fn refused(self) -> Self {
         match self {
-            Self::Sent(..) => Self::None,
-            other @ (Self::None | Self::Running(..) | Self::Done(..) | Self::Failed(..)) => other,
+            Self::Run {
+                phase: RunPhase::Sent,
+                kind: _,
+                user: _,
+            } => Self::None,
+            other @ (Self::None
+            | Self::Run {
+                kind: _,
+                user: _,
+                phase: _,
+            }) => other,
+        }
+    }
+
+    fn moved(self, from: RunPhase, to: RunPhase) -> Self {
+        match self {
+            Self::Run { kind, user, phase } if phase == from => Self::Run {
+                kind,
+                user,
+                phase: to,
+            },
+            other @ (Self::None
+            | Self::Run {
+                kind: _,
+                user: _,
+                phase: _,
+            }) => other,
         }
     }
 }
@@ -130,23 +135,26 @@ impl<F> Retry<F> {
     /// failure or a refusal, gone after success.
     #[must_use = "the form is inside the step"]
     pub fn step(self, run: &PageRun) -> RetryStep<F> {
-        match run {
-            PageRun::Sent(kind, user) | PageRun::Running(kind, user) if self.is(*kind, user) => {
-                RetryStep::Wait(Self {
-                    started: true,
-                    ..self
-                })
-            }
-            PageRun::Failed(kind, user) if self.started && self.is(*kind, user) => {
+        let PageRun::Run { kind, user, phase } = run else {
+            return if self.started {
                 RetryStep::Reopen(self.form)
-            }
-            PageRun::None if self.started => RetryStep::Reopen(self.form),
-            PageRun::Done(kind, user) if self.started && self.is(*kind, user) => RetryStep::Forget,
-            PageRun::None
-            | PageRun::Sent(..)
-            | PageRun::Running(..)
-            | PageRun::Done(..)
-            | PageRun::Failed(..) => RetryStep::Wait(self),
+            } else {
+                RetryStep::Wait(self)
+            };
+        };
+
+        if !self.is(*kind, user) {
+            return RetryStep::Wait(self);
+        }
+
+        match phase {
+            RunPhase::Sent | RunPhase::Running => RetryStep::Wait(Self {
+                started: true,
+                ..self
+            }),
+            RunPhase::Failed if self.started => RetryStep::Reopen(self.form),
+            RunPhase::Done if self.started => RetryStep::Forget,
+            RunPhase::Done | RunPhase::Failed => RetryStep::Wait(self),
         }
     }
 

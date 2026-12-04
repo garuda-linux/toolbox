@@ -4,9 +4,10 @@ use toolbox_plan::{PackageName, Toggle};
 use toolbox_state::packages::{
     IndexEntry, InstallReason, Installed, LocalNode, Origin, PackageIndex,
 };
+use toolbox_state::parts::InstalledPackages;
 
 use super::{Catalog, Counts, Filter, RowState, row_state};
-use crate::domains::{InstalledPackages, Packages};
+use crate::domains::Packages;
 use crate::features::search::ranked::Rank;
 use crate::{ChangeSet, Snapshot};
 

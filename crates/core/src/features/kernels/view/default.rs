@@ -3,8 +3,9 @@ mod tests;
 
 use toolbox_plan::sdboot::SdBootMenu;
 use toolbox_plan::{GrubMenu, GrubState, PackageName};
+use toolbox_state::kernels::KernelReleases;
 
-use crate::features::kernels::{Kernel, KernelReleases};
+use crate::features::kernels::Kernel;
 
 /// The kernel of the entry `GRUB_DEFAULT` names, resolved as the Boot
 /// page resolves it.

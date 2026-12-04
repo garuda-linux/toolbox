@@ -7,6 +7,7 @@ use egui_kittest::kittest::{NodeT as _, Queryable as _};
 use toolbox_config::{Language, RefreshInterval, SettingChange, Settings};
 use toolbox_gui::settings::testing::KeptSettings;
 use toolbox_gui::{App, PreferencesSetup, Setup};
+use toolbox_plan::Toggle;
 
 use crate::common::{TALL, shared_runtime, window};
 use crate::look::look_for;
@@ -126,7 +127,7 @@ fn the_desktop_blur_is_opt_in_and_the_switch_moves_the_translucent_background() 
     harness.run();
     assert_eq!(
         store.saved().last(),
-        Some(&SettingChange::BlurDesktop(true))
+        Some(&SettingChange::BlurDesktop(Toggle::On))
     );
     assert_eq!(panel_alpha(&harness), 214);
 
@@ -134,7 +135,7 @@ fn the_desktop_blur_is_opt_in_and_the_switch_moves_the_translucent_background() 
     harness.run();
     assert_eq!(
         store.saved().last(),
-        Some(&SettingChange::BlurDesktop(false))
+        Some(&SettingChange::BlurDesktop(Toggle::Off))
     );
     assert_eq!(panel_alpha(&harness), 255);
 }

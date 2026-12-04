@@ -15,10 +15,7 @@ use toolbox_plan::{
     BootloaderId, DiskDevice, InstalledSystem, PartitionDevice, Password, Plan, RepairRoot,
     RepairWork, RootAction, RootLayout,
 };
-pub use toolbox_state::bootrepair::{
-    Disk, Encryption, Esp, Firmware, Inventory, LSBLK_ARGUMENTS, ListingError, RepairFacts, System,
-    Tool, parse_lsblk,
-};
+use toolbox_state::bootrepair::{Disk, Encryption, Esp, Firmware, RepairFacts, System};
 
 /// The boot entry name of Garuda's installer, so a reinstall replaces its
 /// entry instead of adding one.

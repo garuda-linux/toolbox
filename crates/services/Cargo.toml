@@ -36,6 +36,7 @@ strum.workspace = true
 thiserror.workspace = true
 tokio = { workspace = true, features = ["rt", "macros", "sync", "time", "process", "io-util", "net"] }
 tracing.workspace = true
+zeroize.workspace = true
 
 [dev-dependencies]
 toolbox-core = { workspace = true, features = ["testing"] }

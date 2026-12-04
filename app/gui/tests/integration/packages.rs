@@ -8,13 +8,14 @@ use egui_kittest::kittest::Queryable as _;
 use egui_kittest::{Harness, SnapshotResults};
 use tokio::runtime::Runtime;
 use toolbox_aur::AurSource;
-use toolbox_core::domains::{InstalledPackages, SyncPackages};
-use toolbox_core::features::packages::PackageGraph;
-use toolbox_core::{ChangeSet, Snapshot};
+use toolbox_core::ChangeSet;
 use toolbox_gui::packages::{PackagesSetup, SampleAur};
 use toolbox_gui::{App, PreferencesSetup, Setup, snapshot};
 use toolbox_services::queue::Queue;
+use toolbox_state::Snapshot;
 use toolbox_state::aur::{AurRoute, RouteKind};
+use toolbox_state::packages::PackageGraph;
+use toolbox_state::parts::{InstalledPackages, SyncPackages};
 
 use self::source::{Database, Log};
 use crate::common::{Fixture, SMALLEST, TALL, WIDTH, packages, queued_shown, type_into};

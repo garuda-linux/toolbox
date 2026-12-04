@@ -7,14 +7,16 @@ use egui::Theme;
 use egui::accesskit::Role;
 use egui_kittest::kittest::Queryable as _;
 use tokio::runtime::Runtime;
-use toolbox_core::domains::{CurrentSystemLocale, EnabledLocales, InstalledPackages, SyncPackages};
-use toolbox_core::features::locales::{
-    LanguageName, LocaleNames, SupportedLocales, parse_supported,
-};
-use toolbox_core::{ChangeSet, Snapshot};
+use toolbox_core::ChangeSet;
 use toolbox_gui::{App, Setup, snapshot};
 use toolbox_plan::{LocaleEntry, LocaleName};
 use toolbox_services::queue::Queue;
+use toolbox_state::Snapshot;
+use toolbox_state::locales::{
+    CurrentSystemLocale, EnabledLocales, LanguageName, LocaleNames, SupportedLocales,
+    parse_supported,
+};
+use toolbox_state::parts::{InstalledPackages, SyncPackages};
 
 use crate::common::{Fixture, TALL, packages, queued_shown, window};
 use crate::look::look_for;

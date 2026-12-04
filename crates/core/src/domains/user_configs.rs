@@ -13,7 +13,7 @@ use toolbox_plan::{
     ConfigReload, PlannedAction, TargetList, Toggle, UnitName, UnitOperation, UserAction,
     UserConfigEdit,
 };
-pub use toolbox_state::parts::UserConfigStates;
+use toolbox_state::parts::UserConfigStates;
 
 use crate::SummaryCode;
 use crate::domain::{Domain, Stage, Staged, Summary};
@@ -67,7 +67,7 @@ impl Domain for UserConfigs {
         wish: &UserConfigWish,
         state: &UserConfigStates,
     ) -> bool {
-        state.0.get(item) == Some(&wish.toggle.is_on())
+        state.0.get(item) == Some(&wish.toggle)
     }
 
     /// A restart in either direction: the program must read the file again

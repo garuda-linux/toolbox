@@ -138,7 +138,7 @@ pub fn locked(name: &str) -> Result<Option<bool>, Box<dyn Error>> {
         .locks
         .into_iter()
         .find(|lock| lock.user.as_str() == name)
-        .map(|lock| lock.locked))
+        .map(|lock| lock.locked.is_on()))
 }
 
 #[test]

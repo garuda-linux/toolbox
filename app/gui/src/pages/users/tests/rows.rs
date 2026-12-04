@@ -5,12 +5,13 @@ use egui::Key;
 use egui::accesskit::Role;
 use egui_kittest::kittest::Queryable as _;
 use toolbox_core::Queued;
-use toolbox_core::domains::{Accounts, NewGroups, RemovedUsers};
+use toolbox_core::domains::{NewGroups, RemovedUsers};
 use toolbox_core::features::users::listing::{GroupOrder, UserOrder};
 use toolbox_core::features::users::run::PageRun;
 use toolbox_core::testing::Queue as _;
 use toolbox_plan::HomeFolder;
 use toolbox_services::locks::Locks;
+use toolbox_state::accounts::Accounts;
 
 use super::{group_name, name, page, page_on, sent, system, unlocked, user};
 use crate::command::{Command, UsersCommand};

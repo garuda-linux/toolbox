@@ -8,14 +8,13 @@ mod setup;
 use std::collections::BTreeMap;
 
 use toolbox_catalog::{Check, ToggleCatalog};
-use toolbox_plan::Toggle;
+use toolbox_plan::{EntryId, Toggle};
+use toolbox_state::accounts::CurrentUser;
 use toolbox_state::packages::PackageGraph;
+use toolbox_state::parts::{EnabledUnits, InstalledPackages, UserConfigStates};
 
 use super::{EntryState, Refusal, Subject, state};
-use crate::domains::{
-    CurrentUser, EnabledUnits, Groups, InstalledPackages, Packages, SystemUnits, UserConfigStates,
-    UserConfigWish, UserConfigs,
-};
+use crate::domains::{Groups, Packages, SystemUnits, UserConfigWish, UserConfigs};
 use crate::features::Refused;
 use crate::test_support::{entry_id, membership, nina_in, package, packages, unit, user_name};
 use crate::{ChangeSet, Snapshot};
@@ -107,7 +106,12 @@ fn snapshot(installed: &[&str], enabled: &[&str], groups: &[&str]) -> Snapshot {
 fn shown(id: &str, snapshot: &Snapshot, changes: &ChangeSet) -> EntryState {
     let catalog = catalog();
 
-    state(&catalog, catalog.entry(id).unwrap(), snapshot, changes)
+    state(
+        &catalog,
+        catalog.entry(&EntryId::new(id).unwrap()).unwrap(),
+        snapshot,
+        changes,
+    )
 }
 
 #[test]
@@ -319,13 +323,16 @@ fn clicking_a_queued_entry_takes_the_change_back_even_without_a_probe() {
 #[test]
 fn a_user_config_entry_shows_its_probed_state_and_queues_with_its_restart() {
     let catalog = ToggleCatalog::parse(CONFIGS, "settings.toml").unwrap();
-    let entry = catalog.entry("discord").unwrap();
+    let entry = catalog.entry(&EntryId::new("discord").unwrap()).unwrap();
     let Check::UserConfig(edit) = entry.check() else {
         panic!("not a user config");
     };
 
     let mut system = Snapshot::default();
-    system.insert(UserConfigStates(BTreeMap::from([(edit.clone(), false)])));
+    system.insert(UserConfigStates(BTreeMap::from([(
+        edit.clone(),
+        Toggle::Off,
+    )])));
 
     let mut changes = ChangeSet::default();
 

@@ -14,7 +14,6 @@ pub use entry::paint_glyph;
 pub use lead::{LeadChip, LeadSections, NoLead};
 use listed::{Listed, SectionChip, SectionRows};
 use toolbox_catalog::{LoadCode, LoadProblem, SectionId};
-use toolbox_core::Snapshot;
 use toolbox_core::features::search::Needle;
 use toolbox_core::features::toggles::Refusal;
 use toolbox_core::features::toggles::shown::{self as view, Tally};
@@ -24,6 +23,7 @@ use toolbox_gui_kit::widgets::{
     Chip, Filter, RowHeights, RowList, Tone, banner, dimmed, filter_chips, page_header,
     section_heading,
 };
+use toolbox_state::Snapshot;
 
 use super::header::search;
 use super::rows::{Look, read_again_banner, refused_page_banner};

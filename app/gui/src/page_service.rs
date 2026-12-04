@@ -8,9 +8,11 @@
 mod diagnostics;
 mod waiting;
 
+use toolbox_core::ChangeSet;
+use toolbox_core::features::PlanEnd;
 use toolbox_core::features::boot::edit::Edit;
-use toolbox_core::{ChangeSet, Snapshot};
 use toolbox_plan::Plan;
+use toolbox_state::Snapshot;
 
 pub use self::waiting::{Owner, Waiting};
 use crate::artwork::Artwork;
@@ -57,13 +59,6 @@ pub enum Answer {
     ShowPage(PageId),
 }
 
-/// How the last plan ended.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum PlanEnd {
-    Succeeded,
-    Failed,
-}
-
 /// What a service made of a command.
 #[derive(Debug)]
 pub enum Handled {
@@ -76,20 +71,6 @@ pub enum Handled {
         edit: Option<ChangeSet>,
         answers: Vec<AppCommand>,
     },
-}
-
-impl PlanEnd {
-    pub const fn of(succeeded: bool) -> Self {
-        if succeeded {
-            Self::Succeeded
-        } else {
-            Self::Failed
-        }
-    }
-
-    pub const fn succeeded(self) -> bool {
-        matches!(self, Self::Succeeded)
-    }
 }
 
 impl Handled {

@@ -1,7 +1,7 @@
 //! The minutes field of the update checks.
 
 use egui::Ui;
-use toolbox_config::{MAX_MINUTES, MIN_MINUTES, RefreshInterval};
+use toolbox_config::{MAX_MINUTES, MIN_MINUTES, Minutes, RefreshInterval};
 use toolbox_gui_kit::widgets::{NumberCommit, NumberField};
 
 /// What the last commit was held to.
@@ -9,11 +9,11 @@ use toolbox_gui_kit::widgets::{NumberCommit, NumberField};
 pub(super) struct MinutesField {
     /// A typed value was refused and became this: a number outside the
     /// limits, or nothing at all.
-    held: Option<u16>,
+    held: Option<Minutes>,
 }
 
 impl MinutesField {
-    pub const fn held(&self) -> Option<u16> {
+    pub const fn held(&self) -> Option<Minutes> {
         self.held
     }
 
@@ -23,19 +23,15 @@ impl MinutesField {
     pub fn show(
         &mut self,
         ui: &mut Ui,
-        minutes: u16,
+        minutes: Minutes,
         (name, unit): (&str, &str),
         width: f32,
     ) -> Option<RefreshInterval> {
-        let mut value = u32::from(minutes);
-        let shown = NumberField::new(
-            name,
-            &mut value,
-            u32::from(MIN_MINUTES)..=u32::from(MAX_MINUTES),
-        )
-        .width(width)
-        .unit(unit)
-        .show(ui);
+        let mut value = minutes.get();
+        let shown = NumberField::new(name, &mut value, MIN_MINUTES..=MAX_MINUTES)
+            .width(width)
+            .unit(unit)
+            .show(ui);
 
         let (asked, kept) = match shown.commit? {
             NumberCommit::Set { asked, kept } => (asked, kept),
@@ -45,16 +41,12 @@ impl MinutesField {
             }
         };
 
-        let interval = RefreshInterval::clamped(kept);
-        let RefreshInterval::Minutes(saved) = interval else {
-            return None;
-        };
-
-        self.held = (u32::from(saved) != asked).then_some(saved);
+        let saved = Minutes::nearest(kept.into());
+        self.held = (saved.get() != asked).then_some(saved);
 
         // The note is drawn from `held` before the field, so the next frame
         // shows it.
         ui.ctx().request_repaint();
-        Some(interval)
+        Some(RefreshInterval::Every(saved))
     }
 }

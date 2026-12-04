@@ -3,6 +3,11 @@ mod packs;
 use std::collections::{BTreeMap, BTreeSet};
 
 use toolbox_plan::{LocaleName, Toggle};
+use toolbox_state::locales::{
+    CurrentSystemLocale, EnabledLocales, LanguageName, LocaleNames, SupportedLocales,
+    parse_supported,
+};
+use toolbox_state::parts::{InstalledPackages, SyncPackages};
 
 use super::{
     LanguagePackRow, LocaleRow, LocaleWords, add_missing_packs, drop_stranded_packs,
@@ -10,15 +15,9 @@ use super::{
     packs_missing as missing, system_choices, system_current, system_queued, system_shown,
     toggle_pack,
 };
-use crate::domains::{
-    CurrentSystemLocale, EnabledLocales, InstalledPackages, Locales, Packages, SyncPackages,
-    SystemLocales,
-};
+use crate::domains::{Locales, Packages, SystemLocales};
 use crate::features::locales::tests::supported;
-use crate::features::locales::{
-    Filter, LanguageName, LocaleNames, PackOrder, SupportedLocales, pack_order, parse_supported,
-    pick, toggle,
-};
+use crate::features::locales::{Filter, PackOrder, pack_order, pick, toggle};
 use crate::test_support::{locale, locale_entry, package, packages};
 use crate::{ChangeSet, Single, Snapshot};
 

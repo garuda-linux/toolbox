@@ -9,8 +9,9 @@ use toolbox_catalog::ToggleCatalog;
 use toolbox_cli::Exit;
 use toolbox_cli::args::{SetupCommand, ToggleList, TogglePage};
 use toolbox_core::features::toggles;
-use toolbox_core::{ChangeSet, Snapshot, plan};
+use toolbox_core::{ChangeSet, plan};
 use toolbox_plan::{EntryId, Plan, Toggle};
+use toolbox_state::Snapshot;
 
 use super::act::run;
 use super::change::{Refused, toggle_refused};
@@ -54,7 +55,7 @@ pub fn apply(
 ) -> Result<Plan, Refused> {
     let mut changes = ChangeSet::default();
     for id in ids {
-        if catalog.entry(id.as_str()).is_none() {
+        if catalog.entry(id).is_none() {
             return Err(Refused::Unknown(format!(
                 "the Setup Assistant offers no `{id}`, see `setup list`"
             )));

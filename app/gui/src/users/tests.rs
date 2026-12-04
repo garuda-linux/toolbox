@@ -4,17 +4,18 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use tokio::runtime::Runtime;
-use toolbox_core::Snapshot;
-use toolbox_core::features::users::run::{PageRun, RunKind};
+use toolbox_core::features::PlanEnd;
+use toolbox_core::features::users::run::{PageRun, RunKind, RunPhase};
 use toolbox_plan::{Toggle, UserName};
 use toolbox_services::locks::Locks;
+use toolbox_state::Snapshot;
 use toolbox_system::pkexec::Refusal;
 use toolbox_system::{LockError, LockSource};
 
 use super::{Users, UsersSetup};
 use crate::command::AppCommand;
 use crate::page::PageId;
-use crate::page_service::{Answer, PageService as _, PlanEnd};
+use crate::page_service::{Answer, PageService as _};
 use crate::testing::until;
 
 struct Helper {
@@ -113,7 +114,11 @@ fn a_run_takes_the_outcome_of_the_next_plan() {
 
     assert_eq!(
         *users.run(),
-        PageRun::Failed(RunKind::Password, name("ada"))
+        PageRun::Run {
+            kind: RunKind::Password,
+            user: name("ada"),
+            phase: RunPhase::Failed,
+        }
     );
 
     users.dismiss_run();

@@ -11,6 +11,7 @@ use std::sync::Arc;
 
 use serde::de::{DeserializeOwned, Error as _};
 use serde::{Deserialize, Deserializer, Serialize};
+use zeroize::Zeroize as _;
 
 pub use self::error::RequestError;
 pub use self::leftover::Leftover;
@@ -19,7 +20,7 @@ use crate::{Password, RootAction, Step, StepId};
 
 /// Bumped whenever a message changes shape. App and helper ship together,
 /// so a mismatch means a broken install or a stale helper.
-pub const PROTOCOL_VERSION: u32 = 28;
+pub const PROTOCOL_VERSION: u32 = 29;
 
 /// The most text one [`Answer::Input`] carries. The sender splits a longer paste.
 pub(crate) const MAX_INPUT_BYTES: usize = 64 << 10;
@@ -241,12 +242,12 @@ pub enum Answer {
 impl Answer {
     /// Splits an input longer than [`MAX_INPUT_BYTES`] into several parts, cut between characters, which the program reads as one stream.
     pub fn parts(self) -> Vec<Self> {
-        let Self::Input { data } = &self else {
+        let Self::Input { mut data } = self else {
             return vec![self];
         };
 
         if data.len() <= MAX_INPUT_BYTES {
-            return vec![self];
+            return vec![Self::Input { data }];
         }
 
         let mut parts = Vec::new();
@@ -261,6 +262,8 @@ impl Answer {
             });
             rest = tail;
         }
+
+        data.zeroize();
 
         parts
     }

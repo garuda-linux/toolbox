@@ -5,7 +5,7 @@ use std::path::Path;
 
 use tempfile::TempDir;
 use toolbox_plan::{DefaultEntry, MenuEntryId, PlymouthTheme};
-use toolbox_state::boot::{PlymouthState, VirtualMachine};
+use toolbox_state::boot::{Machine, PlymouthState};
 
 use super::{BootSource as _, SystemBoot};
 use crate::ProbeError;
@@ -72,7 +72,7 @@ fn the_grub_file_is_read_into_its_state() {
         state.default,
         Ok(DefaultEntry::Entry(MenuEntryId::new("0").unwrap()))
     );
-    assert_eq!(state.timeout, Some(5));
+    assert_eq!(state.timeout, toolbox_plan::GrubTimeout::new(5).ok());
     assert_eq!(
         state
             .kernel_parameters
@@ -181,15 +181,15 @@ fn a_virtual_machine_is_what_detect_virt_names_with_exit_zero() {
 
     assert_eq!(
         SystemBoot::new(root.path(), kvm).virtual_machine(),
-        Ok(VirtualMachine(true))
+        Ok(Machine::Virtual)
     );
     assert_eq!(
         SystemBoot::new(root.path(), none).virtual_machine(),
-        Ok(VirtualMachine(false))
+        Ok(Machine::Physical)
     );
     assert_eq!(
         SystemBoot::new(root.path(), odd).virtual_machine(),
-        Ok(VirtualMachine(false))
+        Ok(Machine::Physical)
     );
     assert_eq!(
         SystemBoot::new(root.path(), "/nonexistent/systemd-detect-virt").virtual_machine(),

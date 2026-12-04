@@ -150,7 +150,7 @@ impl Apps {
         let catalog = self
             .catalogs
             .iter()
-            .find(|catalog| catalog.entry(id.as_str()).is_some())
+            .find(|catalog| catalog.entry(id).is_some())
             .ok_or_else(|| toggles::Refusal::Unknown.of_entry(id))?;
 
         toggles::toggle(catalog, id, wish, snapshot, changes)

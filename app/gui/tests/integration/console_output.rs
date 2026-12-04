@@ -8,11 +8,11 @@ use egui::accesskit::Role;
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
 use tokio::runtime::Runtime;
-use toolbox_core::features::diagnostics::Known;
 use toolbox_gui::{App, PreferencesSetup, Setup, share};
 use toolbox_services::apply;
 use toolbox_services::diagnostics::DryRunTransport;
 use toolbox_services::queue::Queue;
+use toolbox_state::diagnostics::Known;
 
 use crate::common::{HEIGHT, installing, launch, window};
 use crate::console::{FakeLauncher, JAVA, silent_script, succeeding_script, wait_for};

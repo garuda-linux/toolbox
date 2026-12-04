@@ -4,6 +4,7 @@ mod tests;
 use toolbox_plan::{DiskDevice, RepairRoot, RootLayout, Toggle};
 
 use super::{Disk, Esp, Firmware, RepairFacts, System, Target};
+use crate::features::PlanEnd;
 
 /// What the app runs on: the live ISO, where Boot Repair belongs, or an
 /// installed system.
@@ -114,10 +115,10 @@ impl Progress {
 
     /// A plan ended. Only the one this page started has an outcome here.
     #[must_use = "returns the new value, the old one stays as it was"]
-    pub const fn finished(self, succeeded: bool) -> Self {
-        match (self, succeeded) {
-            (Self::Running, true) => Self::Succeeded,
-            (Self::Running, false) => Self::Failed,
+    pub const fn finished(self, end: PlanEnd) -> Self {
+        match (self, end) {
+            (Self::Running, PlanEnd::Succeeded) => Self::Succeeded,
+            (Self::Running, PlanEnd::Failed) => Self::Failed,
             (other, _) => other,
         }
     }

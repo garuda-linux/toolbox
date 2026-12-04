@@ -81,7 +81,7 @@ pub(super) fn show(
         if queued && let Ok(resolution) = resolution {
             context.commands.send(HomeCommand::Merge {
                 copy: pair.copy.clone(),
-                choice: Some(choice(resolution, current, copied.as_str())),
+                choice: Some(choice(resolution, copied.as_str())),
             });
             back = true;
         }

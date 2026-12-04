@@ -6,7 +6,7 @@ use egui::{Label, Rect, Ui};
 use toolbox_gui_kit::fonts::{BODY, SMALL, Weight};
 use toolbox_gui_kit::testing::{harness, lines_in, painted_text};
 use toolbox_gui_kit::tokens;
-use toolbox_gui_kit::widgets::{Wrap, card, card_row, rich, title_line};
+use toolbox_gui_kit::widgets::{Place, Wrap, card, card_row, rich, title_line};
 
 use crate::testing::letters_top;
 
@@ -37,8 +37,8 @@ fn a_row_below_a_divider_has_its_last_baselines_room_clear_above_its_capitals() 
     let mut harness = harness(800.0, 300.0).build_ui_state(
         |ui, below: &mut Rect| {
             card(ui, |ui| {
-                card_row(ui, true, |ui| row(ui, ("Zram", "The first row")));
-                *below = card_row(ui, false, |ui| row(ui, (BELOW, LAST_LINE)))
+                card_row(ui, Place::First, |ui| row(ui, ("Zram", "The first row")));
+                *below = card_row(ui, Place::Rest, |ui| row(ui, (BELOW, LAST_LINE)))
                     .response
                     .rect;
             });

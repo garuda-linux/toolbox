@@ -1,13 +1,15 @@
 //! The window's reads of build orders for the queue: one read off the frame,
 //! landed into the queue by App, and the Apply that waits for a fresh one.
 
+use std::collections::BTreeSet;
 use std::sync::Arc;
 
-use toolbox_core::domains::InstalledPackages;
+use toolbox_core::ChangeSet;
 use toolbox_core::features::packages::aur::{give_order, needing_orders};
-use toolbox_core::{ChangeSet, Snapshot};
 use toolbox_plan::PackageName;
 use toolbox_services::aur_orders::{Ask, NoOrder, Orders, read_orders, run_counter};
+use toolbox_state::Snapshot;
+use toolbox_state::parts::InstalledPackages;
 
 use super::{Kind, Landed, Packages};
 
@@ -26,7 +28,7 @@ impl Packages {
     /// queued build with [`Ask::Every`], as an apply asks. Returns whether
     /// one started. One read runs at a time, so a build queued meanwhile
     /// is named by the next ask, once this one landed.
-    pub fn ask_orders(&mut self, changes: &ChangeSet, snapshot: &Snapshot, ask: Ask) -> bool {
+    pub fn ask_orders(&mut self, changes: &ChangeSet, snapshot: Arc<Snapshot>, ask: Ask) -> bool {
         let Some(jobs) = &self.jobs else {
             return false;
         };
@@ -35,18 +37,18 @@ impl Packages {
             return false;
         };
 
-        let installed = snapshot
-            .part::<InstalledPackages>()
-            .map(|installed| installed.0.clone())
-            .unwrap_or_default();
-
         let source = Arc::clone(&jobs.setup.orders);
         let route = Arc::clone(&jobs.setup.route);
         jobs.lane.blocking(
             Kind::Orders,
             move || {
+                let none = BTreeSet::new();
+                let installed = snapshot
+                    .part::<InstalledPackages>()
+                    .map_or(&none, |installed| &installed.0);
+
                 let route = route.route();
-                read_orders(&packages, source.as_ref(), &installed, route, run_counter())
+                read_orders(&packages, source.as_ref(), installed, route, run_counter())
             },
             |read| {
                 let landing = match read {

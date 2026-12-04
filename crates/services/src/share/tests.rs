@@ -6,7 +6,6 @@ use std::time::Instant;
 use tokio::runtime::Handle;
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
 use toolbox_privatebin::{Paste, RequestError, Transport};
-use toolbox_state::diagnostics::UploadFailure;
 
 use super::{ShareNote, ShareSink, Sharer, Upload, UploadProblem};
 
@@ -93,10 +92,7 @@ fn an_upload_runs_then_keeps_its_links_or_its_reason() {
     assert_eq!(upload, Upload::Done(paste()));
     assert_eq!(upload.paste(), Some(&paste()));
 
-    let problem = UploadProblem {
-        kind: UploadFailure::Network,
-        detail: Some("no route to host".to_owned()),
-    };
+    let problem = UploadProblem::Network("no route to host".to_owned());
 
     upload.start();
     assert_eq!(upload.paste(), None);
@@ -110,7 +106,7 @@ fn an_upload_runs_then_keeps_its_links_or_its_reason() {
 
 #[test]
 fn only_a_done_upload_has_links_and_only_a_failed_one_a_reason() {
-    let problem = UploadProblem::stopped();
+    let problem = UploadProblem::Stopped;
 
     for upload in [Upload::Idle, Upload::Running] {
         assert_eq!((upload.paste(), upload.problem()), (None, None));

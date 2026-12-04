@@ -1,8 +1,8 @@
+use toolbox_state::kernels::{KernelReleases, LinuxPackages, RunningKernel};
+
 use super::{local, sample};
 use crate::Snapshot;
-use crate::features::kernels::{
-    KernelReleases, LinuxPackages, RunningKernel, kernels, kernels_of, running,
-};
+use crate::features::kernels::{kernels, kernels_of, running};
 use crate::test_support::package;
 
 #[test]

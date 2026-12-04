@@ -1,4 +1,6 @@
-use super::{ActionError, Activation, Call, InvalidTokenError, Token};
+use toolbox_plan::{ActionName, PageName};
+
+use super::{ActionError, Activation, Call, InvalidTokenError, Open, Token};
 
 fn env<'a>(pairs: &'a [(&'a str, &'a str)]) -> impl Fn(&str) -> Option<String> + 'a {
     move |key| {
@@ -35,7 +37,7 @@ fn a_start_takes_its_tokens_from_the_environment() {
         start.startup_id.as_ref().map(Token::as_str),
         Some("x11-id_TIME42")
     );
-    assert_eq!(start.page, None);
+    assert_eq!(start.open, None);
 
     let broken = Activation::from_env(env(&[("XDG_ACTIVATION_TOKEN", "a b")]));
     assert_eq!(broken.token, None);
@@ -70,11 +72,19 @@ fn platform_data_carries_the_tokens_and_ignores_the_rest() {
 #[test]
 fn open_page_takes_a_page_and_maybe_its_action() {
     let page = Activation::from_action("open-page", &["diagnostics"]).unwrap();
-    assert_eq!(page.page.as_ref().map(AsRef::as_ref), Some("diagnostics"));
-    assert_eq!(page.action, None);
+    assert_eq!(
+        page.open,
+        Some(Open {
+            page: PageName::new("diagnostics").unwrap(),
+            action: None,
+        })
+    );
 
     let action = Activation::from_action("open-page", &["diagnostics", "inxi"]).unwrap();
-    assert_eq!(action.action.as_ref().map(AsRef::as_ref), Some("inxi"));
+    assert_eq!(
+        action.open.and_then(|open| open.action),
+        Some(ActionName::new("inxi").unwrap())
+    );
 }
 
 #[test]

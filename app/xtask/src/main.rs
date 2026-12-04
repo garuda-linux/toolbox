@@ -177,6 +177,26 @@ pub(crate) fn read_optional(path: &Path) -> anyhow::Result<String> {
     }
 }
 
+/// Writes `bytes` to `path`, making its folder first. The bytes go to a
+/// file beside it that is then renamed over it, so a failed write never
+/// leaves a cut file for the next check to read.
+pub(crate) fn write_file(path: &Path, bytes: impl AsRef<[u8]>) -> io::Result<()> {
+    let folder = path.parent().unwrap_or_else(|| Path::new(""));
+    std::fs::create_dir_all(folder)?;
+
+    let name = path.file_name().unwrap_or_default().to_string_lossy();
+    let temporary = folder.join(format!(".{name}.{}.tmp", std::process::id()));
+    let written =
+        std::fs::write(&temporary, bytes).and_then(|()| std::fs::rename(&temporary, path));
+
+    if written.is_err() {
+        // The write's own error is the one to report.
+        std::fs::remove_file(&temporary).ok();
+    }
+
+    written
+}
+
 /// A pattern that fails to compile is a mistake in xtask. Skipping it would
 /// turn the check that uses it into a silent pass.
 #[expect(

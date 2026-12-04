@@ -4,7 +4,7 @@ use toolbox_plan::{
 };
 
 use super::{SECTION, problem_of};
-use crate::toggles::{Check, SETTINGS, ToggleCatalog, ToggleEntry};
+use crate::toggles::{Check, SETTINGS, ToggleCatalog};
 use crate::{CatalogError, RuleError};
 
 const INI: &str = "{ user-ini = { path = \".config/kwinrc\", group = \"Windows\", key = \"BorderlessMaximizedWindows\", on = \"true\", off = \"false\" } }";
@@ -40,9 +40,9 @@ fn parses_the_three_kinds_of_user_config() {
     );
 
     let catalog = ToggleCatalog::parse(&text, "test.toml").unwrap();
-    let file = catalog.entry("tweak").unwrap();
-    let kwin = catalog.entry("kwin").unwrap();
-    let discord = catalog.entry("discord").unwrap();
+    let file = catalog.entry(&crate::id("tweak")).unwrap();
+    let kwin = catalog.entry(&crate::id("kwin")).unwrap();
+    let discord = catalog.entry(&crate::id("discord")).unwrap();
 
     assert_eq!(
         file.check(),
@@ -86,7 +86,7 @@ fn a_desktop_list_limits_where_the_entry_shows() {
     let catalog =
         ToggleCatalog::parse(&with_check(INI, "desktop = [\"KDE\"]\n"), "test.toml").unwrap();
 
-    let entry = catalog.entry("tweak").unwrap();
+    let entry = catalog.entry(&crate::id("tweak")).unwrap();
 
     assert!(entry.is_for_desktop(&["kde".to_owned()]));
     assert!(entry.is_for_desktop(&["ubuntu".to_owned(), "KDE".to_owned()]));
@@ -95,7 +95,7 @@ fn a_desktop_list_limits_where_the_entry_shows() {
 
     let any = ToggleCatalog::parse(&with_check(INI, ""), "test.toml").unwrap();
 
-    assert!(any.entry("tweak").unwrap().is_for_desktop(&[]));
+    assert!(any.entry(&crate::id("tweak")).unwrap().is_for_desktop(&[]));
 }
 
 #[test]
@@ -175,7 +175,11 @@ fn the_shipped_settings_catalog_has_the_desktop_and_apps_section() {
         .find(|section| section.id().as_str() == "desktop-and-apps")
         .unwrap();
 
-    let ids: Vec<&str> = section.entries().iter().map(ToggleEntry::id).collect();
+    let ids: Vec<&str> = section
+        .entries()
+        .iter()
+        .map(|entry| entry.id().as_str())
+        .collect();
 
     assert_eq!(
         ids,
@@ -187,13 +191,13 @@ fn the_shipped_settings_catalog_has_the_desktop_and_apps_section() {
     );
     assert!(
         catalog
-            .entry("kde-borderless-maximize")
+            .entry(&crate::id("kde-borderless-maximize"))
             .unwrap()
             .is_for_desktop(&["KDE".to_owned()])
     );
     assert_eq!(
         catalog
-            .entry("audio-no-suspend")
+            .entry(&crate::id("audio-no-suspend"))
             .unwrap()
             .restart_user_units()
             .len(),
@@ -207,7 +211,7 @@ fn a_config_entry_may_name_a_program_to_reload() {
         ToggleCatalog::parse(&with_check(INI, "reload = \"kwin\"\n"), "test.toml").unwrap();
 
     assert_eq!(
-        catalog.entry("tweak").unwrap().reload(),
+        catalog.entry(&crate::id("tweak")).unwrap().reload(),
         Some(ConfigReload::Kwin)
     );
 }

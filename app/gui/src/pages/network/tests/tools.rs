@@ -1,12 +1,12 @@
 use egui::Key;
 use egui::accesskit::Role;
 use egui_kittest::kittest::Queryable as _;
+use toolbox_core::features::PlanEnd;
 use toolbox_core::features::console::ending::Ending;
 use toolbox_plan::{HostName, PingCount, PingTimeout};
 
 use super::{Shown, page, sent, tab};
 use crate::command::{Command, NetworkCommand, UiCommand};
-use crate::page_service::PlanEnd;
 use crate::pages::LastPlan;
 
 const FINISHED: &str = "Ping finished. Its output is in the Console.";

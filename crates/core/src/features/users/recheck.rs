@@ -2,13 +2,13 @@
 //! the system was known, so nothing checked it.
 
 use toolbox_plan::Toggle;
+use toolbox_state::accounts::{AccountLockFlags, CurrentUser};
 
 use super::guards::{is_current, lockable, removable, removable_group, takes_last_admin};
 use super::home::is_taken;
 use super::{Accounts, Refusal, accounts, editable, membership_allowed, shell_is_listed};
 use crate::domains::{
-    AccountLockFlags, AccountLocks, CurrentUser, FullNames, Groups, HomeFolders, LoginShells,
-    RemovedGroups, RemovedUsers,
+    AccountLocks, FullNames, Groups, HomeFolders, LoginShells, RemovedGroups, RemovedUsers,
 };
 use crate::features::{RefusalText as _, drop_refused};
 use crate::{ChangeSet, Queued, Snapshot};

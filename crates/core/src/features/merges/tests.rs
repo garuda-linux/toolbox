@@ -4,7 +4,7 @@ use proptest::prelude::*;
 use toolbox_plan::{ConfigText, MergeCopy, Resolution};
 
 use super::{
-    CachedComparison, Comparison, Part, Pick, Standing, edit_start, edited, settled, standing,
+    CachedComparison, Comparison, Part, Pick, Standing, edit_start, edited, mark, settled, standing,
 };
 
 /// Lines in the style of `/etc/pacman.conf`, and a copy that switches
@@ -69,7 +69,7 @@ fn a_change_without_a_pick_keeps_the_current_lines() {
     let comparison = compare(CURRENT, COPY);
 
     assert_eq!(comparison.merged(&[]), CURRENT);
-    assert_eq!(comparison.resolution(&[]).unwrap(), Resolution::KeepCurrent);
+    assert_eq!(comparison.resolution(&[]).unwrap(), keep(CURRENT));
 }
 
 #[test]
@@ -78,24 +78,24 @@ fn all_changes_taken_take_the_copy_and_mixed_picks_merge() {
 
     assert_eq!(
         comparison.resolution(&[Pick::Take, Pick::Take]).unwrap(),
-        Resolution::TakeCopy
+        take(CURRENT)
     );
     assert!(matches!(
         comparison.resolution(&[Pick::Keep, Pick::Take]).unwrap(),
-        Resolution::Merged { text } if text.as_str() == COPY.replace("Color\n", "#Color\n")
+        Resolution::Merged { text, current: _ } if text.as_str() == COPY.replace("Color\n", "#Color\n")
     ));
 }
 
 #[test]
 fn a_text_edited_by_hand_that_equals_a_side_is_that_side() {
-    assert_eq!(
-        edited(CURRENT, CURRENT, COPY).unwrap(),
-        Resolution::KeepCurrent
-    );
-    assert_eq!(edited(COPY, CURRENT, COPY).unwrap(), Resolution::TakeCopy);
+    assert_eq!(edited(CURRENT, CURRENT, COPY).unwrap(), keep(CURRENT));
+    assert_eq!(edited(COPY, CURRENT, COPY).unwrap(), take(CURRENT));
     assert!(matches!(
         edited("[options]\n", CURRENT, COPY).unwrap(),
-        Resolution::Merged { text: _ }
+        Resolution::Merged {
+            text: _,
+            current: _
+        }
     ));
 }
 
@@ -114,7 +114,10 @@ fn the_editor_starts_from_the_picks() {
 
 #[test]
 fn a_merge_that_is_no_config_text_starts_the_editor_from_the_current_file() {
-    let refused = ConfigText::new("a\0b").map(|text| Resolution::Merged { text });
+    let refused = ConfigText::new("a\0b").map(|text| Resolution::Merged {
+        text,
+        current: mark(CURRENT),
+    });
 
     assert!(refused.is_err());
     assert_eq!(edit_start(&refused, Some(CURRENT), COPY), CURRENT);
@@ -167,9 +170,22 @@ fn compared(current: &str, copy: &str) -> (Vec<(bool, String, String)>, usize, S
     )
 }
 
-fn merged(text: &str) -> Resolution {
+fn merged(text: &str, current: &str) -> Resolution {
     Resolution::Merged {
         text: ConfigText::new(text).unwrap(),
+        current: mark(current),
+    }
+}
+
+fn keep(current: &str) -> Resolution {
+    Resolution::KeepCurrent {
+        current: Some(mark(current)),
+    }
+}
+
+fn take(current: &str) -> Resolution {
+    Resolution::TakeCopy {
+        current: Some(mark(current)),
     }
 }
 
@@ -189,7 +205,7 @@ fn the_parts_of_the_pacman_lines_hold_whole_lines() {
             ],
             2,
             CURRENT.replace("#Color", "Color"),
-            merged(&CURRENT.replace("#Color", "Color")),
+            merged(&CURRENT.replace("#Color", "Color"), CURRENT),
         )
     );
 }
@@ -206,7 +222,7 @@ fn crlf_lines_keep_their_line_breaks() {
             ],
             2,
             "A\r\nb\r\nc\r\n".to_owned(),
-            merged("A\r\nb\r\nc\r\n"),
+            merged("A\r\nb\r\nc\r\n", "a\r\nb\r\nc\r\n"),
         )
     );
 }
@@ -219,7 +235,7 @@ fn a_missing_final_line_break_is_a_change_of_the_last_line() {
             vec![change("a\n", "x\n"), same("b\n"), change("c", "c\n")],
             2,
             "x\nb\nc".to_owned(),
-            merged("x\nb\nc"),
+            merged("x\nb\nc", "a\nb\nc"),
         )
     );
 }
@@ -228,21 +244,11 @@ fn a_missing_final_line_break_is_a_change_of_the_last_line() {
 fn an_empty_file_is_one_change_against_the_whole_copy() {
     assert_eq!(
         compared("", "a\nb\n"),
-        (
-            vec![change("", "a\nb\n")],
-            1,
-            "a\nb\n".to_owned(),
-            Resolution::TakeCopy,
-        )
+        (vec![change("", "a\nb\n")], 1, "a\nb\n".to_owned(), take(""),)
     );
     assert_eq!(
         compared("a\n", ""),
-        (
-            vec![change("a\n", "")],
-            1,
-            String::new(),
-            Resolution::TakeCopy,
-        )
+        (vec![change("a\n", "")], 1, String::new(), take("a\n"),)
     );
 }
 
@@ -259,7 +265,7 @@ fn multi_byte_lines_stay_whole() {
             ],
             2,
             "Grüße\nÖ\nmitte\n日本\n".to_owned(),
-            merged("Grüße\nÖ\nmitte\n日本\n"),
+            merged("Grüße\nÖ\nmitte\n日本\n", "Grüße\nÄ\nmitte\n日本\n"),
         )
     );
 }
@@ -284,7 +290,7 @@ fn a_comparison_holds_exactly_its_texts() {
 
 fn merged_text(resolution: &Result<Resolution, toolbox_plan::InvalidConfigTextError>) -> *const u8 {
     match resolution {
-        Ok(Resolution::Merged { text }) => text.as_str().as_ptr(),
+        Ok(Resolution::Merged { text, current: _ }) => text.as_str().as_ptr(),
         other => panic!("no merged text: {other:?}"),
     }
 }
@@ -294,7 +300,7 @@ fn merged_text(resolution: &Result<Resolution, toolbox_plan::InvalidConfigTextEr
 fn the_cached_resolution_follows_the_picks() {
     let mut cached = CachedComparison::new(CURRENT.to_owned(), COPY.to_owned());
 
-    assert_eq!(cached.resolution(&[]), &Ok(Resolution::KeepCurrent));
+    assert_eq!(cached.resolution(&[]), &Ok(keep(CURRENT)));
 
     let first = merged_text(cached.resolution(&[Pick::Take, Pick::Keep]));
     assert_eq!(
@@ -304,7 +310,7 @@ fn the_cached_resolution_follows_the_picks() {
 
     assert_eq!(
         cached.resolution(&[Pick::Take, Pick::Take]),
-        &Ok(Resolution::TakeCopy)
+        &Ok(take(CURRENT))
     );
     assert_eq!(
         cached.resolution(&[Pick::Take, Pick::Keep]),

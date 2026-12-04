@@ -11,7 +11,7 @@ use toolbox_core::features::boot::edit::Edit;
 use toolbox_core::features::boot::view::{self, EntryRow, Page};
 use toolbox_gui_kit::UiExt as _;
 use toolbox_gui_kit::row_cache::{RowCache, Same};
-use toolbox_gui_kit::widgets::{Select, SpinTexts, Tone, card, spin_field};
+use toolbox_gui_kit::widgets::{Place, Select, SpinTexts, Tone, card, spin_field};
 use toolbox_plan::{GrubKey, GrubTimeout, Toggle};
 use toolbox_services::boot_menu::Menu;
 use toolbox_system::MenuRead;
@@ -24,7 +24,7 @@ use crate::i18n;
 use crate::i18n::Arg;
 use crate::pages::PageContext;
 use crate::pages::rows::{Look, read_again_banner};
-use crate::pages::setting_row::{Place, Switch, Words, row, switch_row, wide_control};
+use crate::pages::setting_row::{Switch, Words, row, switch_row, wide_control};
 
 /// The timeout's limits, in seconds.
 pub(super) const TIMEOUT_MAX: u32 = 300;
@@ -99,7 +99,7 @@ fn default_entry(ui: &mut Ui, context: &PageContext<'_>, page: &Page, entries: &
     let rows: Arc<Vec<(String, String)>> = entries.get(&[value.unwrap_or_default()], rest, || {
         let mut rows: Vec<(String, String)> = view::entries(menu.known())
             .into_iter()
-            .map(|row| (row.entry.clone(), label(&ctx, &row)))
+            .map(|row| (row.entry.as_str().to_owned(), label(&ctx, &row)))
             .collect();
 
         if let Some(value) = value.filter(|_| !listed) {
@@ -131,23 +131,22 @@ fn default_entry(ui: &mut Ui, context: &PageContext<'_>, page: &Page, entries: &
     };
 
     let width = wide_control(ui);
-    row(ui, true, &words, width, |ui| {
-        let names: Vec<&str> = rows.iter().map(|(_, name)| name.as_str()).collect();
+    row(ui, Place::First, &words, width, |ui| {
+        let names: Vec<_> = rows.iter().map(|(_, name)| (name.as_str(), None)).collect();
         let current = rows
             .iter()
             .position(|(entry, _)| Some(entry.as_str()) == value);
 
         let last = i18n::text(&ctx, "boot-default-last");
         let enabled = !remembered && !rows.is_empty();
-        let picked = ui
-            .enabled_ui(enabled, |ui| {
-                Select::new(&title, &names)
-                    .selected(if remembered { None } else { current })
-                    .placeholder(if remembered { &last } else { "" })
-                    .width(width)
-                    .show(ui)
-            })
-            .inner;
+        let select = Select::new(&title, &names).width(width);
+        let select = if remembered {
+            select.placeholder(&last)
+        } else {
+            select.selected(current)
+        };
+
+        let picked = ui.enabled_ui(enabled, |ui| select.show(ui)).inner;
 
         if let Some((entry, _)) = picked.value.and_then(|index| rows.get(index)) {
             send(context, Edit::Default(entry.clone()));
@@ -174,9 +173,10 @@ fn remember(ui: &mut Ui, context: &PageContext<'_>, page: &Page) {
 
     let fallback = page.entry_value(menu).map_or_else(
         || {
-            view::entries(menu)
-                .first()
-                .map_or_else(|| FIRST_ENTRY.to_owned(), |row| row.entry.clone())
+            view::entries(menu).first().map_or_else(
+                || FIRST_ENTRY.to_owned(),
+                |row| row.entry.as_str().to_owned(),
+            )
         },
         str::to_owned,
     );
@@ -207,7 +207,7 @@ fn timeout(ui: &mut Ui, context: &PageContext<'_>, page: &Page) {
         i18n::text(&ctx, "boot-sdboot-timeout-menu-force"),
     ];
 
-    let names: Vec<&str> = modes.iter().map(|mode| &**mode).collect();
+    let names: Vec<_> = modes.iter().map(|mode| (&**mode, None)).collect();
     let title = i18n::text(&ctx, "boot-timeout");
     let tag = queued(&ctx, view::is_queued(changes, GrubKey::Timeout));
     let words = Words {
@@ -219,7 +219,7 @@ fn timeout(ui: &mut Ui, context: &PageContext<'_>, page: &Page) {
     };
 
     let (reserved, width) = timeout_widths(ui, seconds.is_some());
-    row(ui, false, &words, reserved, |ui| {
+    row(ui, Place::Rest, &words, reserved, |ui| {
         ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
             let picked = Select::new(&title, &names)
                 .selected(Some(usize::from(seconds.is_none())))
@@ -348,16 +348,16 @@ pub(super) fn flipped(ui: &mut Ui, id: &str, detail: &str, queued: Option<&str>,
 }
 
 fn label(ctx: &egui::Context, row: &EntryRow) -> String {
-    if row.parent.is_empty() {
+    let Some(parent) = &row.parent else {
         return row.title.as_str().to_owned();
-    }
+    };
 
     i18n::text_with(
         ctx,
         "boot-entry-in",
         &[
             ("title", Arg::from(row.title.as_str())),
-            ("parent", Arg::from(&row.parent)),
+            ("parent", Arg::from(parent.as_str())),
         ],
     )
     .into_owned()

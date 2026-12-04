@@ -56,8 +56,8 @@ fn parses_entries_with_paths_relative_to_skel() {
             PathBuf::from(".config/autostart/x.desktop")
         ]
     );
-    assert_eq!(catalog.entry("bash"), Some(entry));
-    assert_eq!(catalog.entry("fish"), None);
+    assert_eq!(catalog.entry(&crate::id("bash")), Some(entry));
+    assert_eq!(catalog.entry(&crate::id("fish")), None);
 }
 
 #[test]
@@ -207,7 +207,7 @@ fn the_shipped_catalog_has_its_nineteen_entries() {
 
     assert_eq!(ids, EXPECTED_IDS);
 
-    let kde = catalog.entry("kde").unwrap();
+    let kde = catalog.entry(&crate::id("kde")).unwrap();
 
     assert_eq!(kde.name(), "KDE settings");
     assert_eq!(kde.files().len(), 13);
@@ -215,6 +215,20 @@ fn the_shipped_catalog_has_its_nineteen_entries() {
         kde.files().last(),
         Some(&PathBuf::from(".local/share/kxmlgui5/dolphin/dolphinui.rc"))
     );
-    assert_eq!(catalog.entry("gtk").unwrap().name(), "GTK3/4");
-    assert_eq!(catalog.entry("psd").unwrap().name(), "Profile sync daemon");
+    assert_eq!(catalog.entry(&crate::id("gtk")).unwrap().name(), "GTK3/4");
+    assert_eq!(
+        catalog.entry(&crate::id("psd")).unwrap().name(),
+        "Profile sync daemon"
+    );
+}
+
+#[test]
+fn rejects_a_hidden_character_in_a_name() {
+    let name = "Ba\u{200b}sh";
+    let text = format!("[[config]]\nid = \"bash\"\nname = \"{name}\"\nfiles = [\"/etc/skel/x\"]\n");
+
+    assert_eq!(
+        problem_of(&text).2,
+        RuleError::HiddenCharacter(name.to_owned())
+    );
 }

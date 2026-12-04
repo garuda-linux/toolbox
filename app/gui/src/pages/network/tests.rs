@@ -16,20 +16,24 @@ use std::sync::Arc;
 use egui::accesskit::Role;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable as _;
-use toolbox_core::Snapshot;
-use toolbox_core::domains::{CurrentWifiBackend, InstalledPackages};
-use toolbox_core::features::network::{
-    BlacklistEntry, Category, Connectivity, DefaultRoute, ModuleFacts, NetworkModule, Radio,
-    RadioAccess, RadioKind, RadioTarget, Refusal, pci_devices,
-};
+use toolbox_core::features::network::Refusal;
 use toolbox_gui_kit::widgets::ButtonKind;
 use toolbox_plan::{HostName, KernelModule, PingCount, PingTimeout};
+use toolbox_state::Snapshot;
+use toolbox_state::network::drivers::{BlacklistEntry, Category, ModuleFacts, NetworkModule};
+use toolbox_state::network::hardware::pci_devices;
+use toolbox_state::network::{
+    Connectivity, DefaultRoute, Radio, RadioAccess, RadioKind, RadioTarget,
+};
+use toolbox_state::parts::InstalledPackages;
+use toolbox_state::settings::CurrentWifiBackend;
 
 use super::NetworkPage;
 use crate::command::{AppCommand, Command, NetworkCommand};
-use crate::network::{Address, Hardware, Network, Read, StatusRead};
+use crate::network::{Address, Hardware, Network, StatusRead};
 use crate::page::PageId;
 use crate::page_service::Services;
+use crate::read::Read;
 use crate::refused::Refused;
 use crate::testing::{PageFixture, PageState, assert_header, button_kind, rect_of};
 

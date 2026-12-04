@@ -12,7 +12,6 @@ use chips::Chips;
 use egui::{Key, Modifiers, Ui};
 use notices::notices;
 use toolbox_catalog::SectionId;
-use toolbox_core::Snapshot;
 use toolbox_core::features::discover::{AppOrder, view};
 use toolbox_gui_kit::row_cache::{RowCache, Same};
 use toolbox_gui_kit::widgets::columns::{self, Columns};
@@ -21,6 +20,8 @@ use toolbox_gui_kit::widgets::{
     filter_chips, page_toolbar, section_heading,
 };
 use toolbox_gui_kit::{UiExt as _, icons};
+use toolbox_plan::EntryId;
+use toolbox_state::Snapshot;
 
 use super::header::{search, title_header};
 use super::rows::{Look, sort_select};
@@ -46,7 +47,7 @@ pub struct DiscoverPage {
 
 #[derive(Clone, Debug)]
 struct Open {
-    id: String,
+    id: EntryId,
 }
 
 /// The row to focus once it shows. The palette knows only the title it
@@ -54,7 +55,7 @@ struct Open {
 #[derive(Clone, Debug)]
 enum Reveal {
     Titled(String),
-    App(String),
+    App(EntryId),
 }
 
 impl Reveal {
@@ -359,8 +360,9 @@ fn show_groups(
         ui.add_space(ui.tokens().sizes.heading_gap);
 
         let reveal = revealed
-            .as_deref()
-            .filter(|id| group.rows.iter().any(|row| row.id == *id));
+            .as_ref()
+            .filter(|id| group.rows.iter().any(|row| row.id == **id))
+            .map(EntryId::as_str);
 
         holds |= RowList::new(&group.id, &group.title, heights)
             .reveal(reveal)

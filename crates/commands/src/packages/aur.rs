@@ -11,14 +11,17 @@ mod tests;
 use std::borrow::Cow;
 use std::collections::BTreeSet;
 
+use jiff::Timestamp;
 use serde::Serialize;
 use toolbox_aur::{AurError, AurSource};
 use toolbox_cli::output::{Mark, Paint, Row};
-use toolbox_core::features::packages::aur::{AurCatalog, AurPackage, row_state, toggle};
+use toolbox_core::ChangeSet;
+use toolbox_core::features::packages::aur::{AurCatalog, row_state, toggle};
 use toolbox_core::features::packages::queue::Refusal;
-use toolbox_core::{ChangeSet, Snapshot};
 use toolbox_plan::{PackageName, Toggle};
 use toolbox_services::aur_page::package_page;
+use toolbox_state::Snapshot;
+use toolbox_state::aur::AurPackage;
 use toolbox_text::OutsideText;
 
 use super::super::change::Refused;
@@ -33,8 +36,8 @@ pub struct AurRow {
     pub version: OutsideText,
     pub votes: u32,
     pub popularity: f64,
-    /// Seconds since the epoch when it was flagged out of date.
-    pub out_of_date: Option<i64>,
+    #[serde(with = "jiff::fmt::serde::timestamp::second::optional")]
+    pub out_of_date: Option<Timestamp>,
     pub installed: bool,
 }
 
@@ -48,12 +51,13 @@ pub struct AurInfo {
     pub url: Option<OutsideText>,
     pub votes: u32,
     pub popularity: f64,
-    pub out_of_date: Option<i64>,
+    #[serde(with = "jiff::fmt::serde::timestamp::second::optional")]
+    pub out_of_date: Option<Timestamp>,
     pub maintainer: Option<OutsideText>,
-    /// Seconds since the epoch.
-    pub first_submitted: i64,
-    /// Seconds since the epoch.
-    pub last_modified: i64,
+    #[serde(with = "jiff::fmt::serde::timestamp::second::optional")]
+    pub first_submitted: Option<Timestamp>,
+    #[serde(with = "jiff::fmt::serde::timestamp::second::optional")]
+    pub last_modified: Option<Timestamp>,
     pub depends: Vec<OutsideText>,
     pub make_depends: Vec<OutsideText>,
     pub opt_depends: Vec<OutsideText>,
@@ -196,7 +200,7 @@ pub fn install_onto(
                 | Refusal::Protected(_)
                 | Refusal::TakesAlong(_)
                 | Refusal::Conflicts) => {
-                    super::kept_package(package.as_str(), kept, refused.subject.as_str())
+                    super::kept_package(package.as_str(), kept, Some(refused.subject.as_str()))
                 }
             }
         })?;
@@ -268,8 +272,11 @@ pub fn aur_info_text(paint: Paint, info: &AurInfo) -> String {
         ),
         ("votes", info.votes.to_string()),
         ("popularity", format!("{:.2}", info.popularity)),
-        ("first submitted", day(info.first_submitted)),
-        ("last updated", day(info.last_modified)),
+        (
+            "first submitted",
+            info.first_submitted.map_or_else(none, day),
+        ),
+        ("last updated", info.last_modified.map_or_else(none, day)),
         (
             "out of date",
             info.out_of_date.map_or_else(|| "no".to_owned(), day),
@@ -292,7 +299,7 @@ pub fn aur_info_text(paint: Paint, info: &AurInfo) -> String {
 }
 
 /// Why there is no copy yet, with the time of the next allowed download.
-pub(super) fn waiting_text(next: jiff::Timestamp) -> String {
+pub(super) fn waiting_text(next: Timestamp) -> String {
     format!(
         "the AUR's package list could not be downloaded, the next try is on {} (UTC)",
         next.strftime("%Y-%m-%d %H:%M")
@@ -300,9 +307,6 @@ pub(super) fn waiting_text(next: jiff::Timestamp) -> String {
 }
 
 /// `2025-01-10`, in UTC.
-fn day(seconds: i64) -> String {
-    jiff::Timestamp::from_second(seconds).map_or_else(
-        |_out_of_range| seconds.to_string(),
-        |time| time.strftime("%Y-%m-%d").to_string(),
-    )
+fn day(time: Timestamp) -> String {
+    time.strftime("%Y-%m-%d").to_string()
 }

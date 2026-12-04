@@ -5,17 +5,17 @@
 use egui::{Label, Ui};
 use toolbox_core::features::discover::package;
 use toolbox_core::features::discover::view::Shown;
-use toolbox_core::features::packages::Origin;
 use toolbox_core::features::packages::list::Catalog;
 use toolbox_core::features::toggles;
 use toolbox_gui_kit::fonts::{BODY, Weight};
 use toolbox_gui_kit::row_cache::Same;
 use toolbox_gui_kit::widgets::{
-    ButtonKind, Wrap, minor_heading, padded_card, pill_button_with_icon, rich, section_heading,
+    ButtonKind, SectionHeading, Wrap, minor_heading, padded_card, pill_button_with_icon, rich,
     status_dot, text_link,
 };
 use toolbox_gui_kit::{UiExt as _, icons, tokens};
-use toolbox_plan::PackageName;
+use toolbox_plan::{EntryId, PackageName};
+use toolbox_state::packages::Origin;
 
 use super::app_row::AppRow;
 use super::{DiscoverPage, row};
@@ -36,7 +36,7 @@ pub(super) struct Detail {
 }
 
 /// The details of the app `id`, built when the app or the queue changes.
-pub fn build(ui: &Ui, context: &PageContext<'_>, id: &str) -> Option<Detail> {
+pub fn build(ui: &Ui, context: &PageContext<'_>, id: &EntryId) -> Option<Detail> {
     let hit = context
         .catalogs
         .apps
@@ -74,7 +74,7 @@ pub fn body(page: &mut DiscoverPage, ui: &mut Ui, context: &PageContext<'_>) {
     let rest = (Same::of(context.snapshot), context.revision, Look::of(ui));
     let built = page
         .detail
-        .get(&[&open.id], rest, || build(ui, context, &open.id));
+        .get(&[open.id.as_str()], rest, || build(ui, context, &open.id));
 
     let Some(detail) = (*built).as_ref() else {
         page.open = None;
@@ -105,7 +105,7 @@ fn header(ui: &mut Ui, context: &PageContext<'_>, detail: &Detail) {
     ui.horizontal_top(|ui| {
         let at = picture_slot(ui, Wrap::OneLine);
         ui.vertical(|ui| {
-            section_heading(ui, &row.title, "");
+            SectionHeading::new(&row.title).show(ui);
             ui.add(Label::new(rich(
                 ui,
                 &detail.text,
@@ -138,7 +138,7 @@ fn sources(ui: &mut Ui, detail: &Detail, catalog: Option<&Catalog>) {
     let ctx = ui.ctx().clone();
     let ink = tokens::current(&ctx).text;
     if !detail.packages.is_empty() {
-        minor_heading(ui, &i18n::text(&ctx, "discover-details-packages"), "");
+        minor_heading(ui, &i18n::text(&ctx, "discover-details-packages"), None);
         for name in &detail.packages {
             let repository = catalog
                 .and_then(|catalog| catalog.entry(name))
@@ -167,7 +167,7 @@ fn sources(ui: &mut Ui, detail: &Detail, catalog: Option<&Catalog>) {
     }
 
     if let Some(url) = &detail.row.url {
-        minor_heading(ui, &i18n::text(&ctx, "discover-details-website"), "");
+        minor_heading(ui, &i18n::text(&ctx, "discover-details-website"), None);
         let text = i18n::text(&ctx, "row-open-website");
         if text_link(ui, &text, &text).clicked() {
             crate::links::open(&ctx, url);

@@ -31,7 +31,7 @@ fn the_open_page_is_a_selected_tab_not_a_pressed_button() {
 #[test]
 fn a_select_lists_its_options_as_options_with_the_chosen_one_selected() {
     let mut harness = harness(400.0, 300.0).build_ui(|ui| {
-        let options = ["Name", "Size"];
+        let options = [("Name", None), ("Size", None)];
         _ = Select::new("Sort by", &options).selected(Some(1)).show(ui);
     });
 
@@ -43,4 +43,16 @@ fn a_select_lists_its_options_as_options_with_the_chosen_one_selected() {
     assert_eq!(chosen.accesskit_node().role(), Role::ListBoxOption);
     assert_eq!(chosen.accesskit_node().is_selected(), Some(true));
     assert_eq!(chosen.accesskit_node().toggled(), None::<Toggled>);
+}
+
+#[test]
+fn a_select_with_no_choice_and_no_placeholder_has_no_value() {
+    let mut harness = harness(400.0, 300.0).build_ui(|ui| {
+        _ = Select::new("Sort by", &[("Name", None)]).show(ui);
+    });
+
+    harness.run();
+
+    let select = harness.get_by_role_and_label(Role::ComboBox, "Sort by");
+    assert_eq!(select.accesskit_node().value(), None);
 }

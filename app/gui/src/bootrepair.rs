@@ -12,16 +12,19 @@ use std::fmt;
 use std::sync::Arc;
 
 use tokio::runtime::Handle;
+use toolbox_core::ChangeSet;
+use toolbox_core::features::PlanEnd;
+use toolbox_core::features::bootrepair::Refusal;
 use toolbox_core::features::bootrepair::page::{Booted, Facts, Offer, Progress};
-use toolbox_core::features::bootrepair::{Refusal, RepairFacts};
-use toolbox_core::{ChangeSet, Snapshot};
 use toolbox_plan::Toggle;
+use toolbox_state::Snapshot;
+use toolbox_state::bootrepair::RepairFacts;
 use toolbox_system::{Host, ProbeError, RepairSource, SourceError};
 
 use crate::command::{AppCommand, BootRepairCommand};
 use crate::lane::Asked;
 use crate::page::PageId;
-use crate::page_service::{self, Handled, PageService, PlanEnd, answers, dismissed};
+use crate::page_service::{self, Handled, PageService, answers, dismissed};
 use crate::refused::Refused;
 
 type Answer = Result<RepairFacts, ProbeError>;
@@ -220,7 +223,7 @@ impl PageService for BootRepair {
     /// reads them again.
     fn plan_finished(&mut self, end: PlanEnd) -> Vec<AppCommand> {
         if self.progress == Progress::Running {
-            self.progress = self.progress.finished(end.succeeded());
+            self.progress = self.progress.finished(end);
             self.read();
         }
 

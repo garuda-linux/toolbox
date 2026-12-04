@@ -1,6 +1,6 @@
 use egui::accesskit::Role;
 use egui_kittest::kittest::Queryable as _;
-use toolbox_core::Snapshot;
+use toolbox_state::Snapshot;
 
 use super::super::{LocalesPage, Tab};
 use crate::command::{Command, LocaleCommand};

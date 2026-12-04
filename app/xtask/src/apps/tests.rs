@@ -3,7 +3,7 @@ mod protected;
 mod wiki;
 
 use toolbox_catalog::{Check, ToggleCatalog};
-use toolbox_plan::PackageName;
+use toolbox_plan::{EntryId, PackageName};
 
 use super::tasks::{WikiOptions, finish, package_diff, shipped_packages};
 use super::writer::{entry_id, quoted, render};
@@ -77,7 +77,7 @@ fn the_written_catalog_is_a_valid_toggle_catalog() {
     assert_eq!(section.title(), "Internet");
     assert_eq!(section.icon(), "applications-internet");
 
-    let firefox = catalog.entry("firefox").unwrap();
+    let firefox = catalog.entry(&EntryId::new("firefox").unwrap()).unwrap();
 
     assert_eq!(firefox.title(), "Fire\"fox\\");
     assert_eq!(firefox.description(), "Web \"browser\".");
@@ -90,7 +90,13 @@ fn the_written_catalog_is_a_valid_toggle_catalog() {
         firefox.also(),
         [PackageName::new("firefox-i18n-de").unwrap()]
     );
-    assert_eq!(catalog.entry("nicotine-plus").unwrap().url(), None);
+    assert_eq!(
+        catalog
+            .entry(&EntryId::new("nicotine-plus").unwrap())
+            .unwrap()
+            .url(),
+        None
+    );
     assert_eq!(
         render(category, &apps),
         text,

@@ -9,21 +9,24 @@ use std::sync::Arc;
 
 use tokio::runtime::Runtime;
 use toolbox_aur::{AurError, AurSource, DownloadError};
-use toolbox_core::Snapshot;
-use toolbox_core::features::packages::aur::AurIndex;
+use toolbox_core::features::PlanEnd;
+use toolbox_core::features::packages::aur::AurNames;
 use toolbox_core::features::packages::history::HistoryAction;
-use toolbox_core::features::packages::{
-    IndexEntry, InstallReason, Installed, Origin, PackageDetails, PackageIndex,
-};
 use toolbox_https::{ClientError, RequestError};
 use toolbox_plan::PackageName;
+use toolbox_state::Snapshot;
+use toolbox_state::aur::AurIndex;
+use toolbox_state::packages::{
+    IndexEntry, InstallReason, Installed, Origin, PackageDetails, PackageIndex,
+};
 use toolbox_system::testing::aur_orders::FakeAurOrders;
 use toolbox_system::{PackageIndexSource, ProbeError, RecentLogSource};
 
-use super::{Packages, PackagesSetup, Read};
+use super::{Packages, PackagesSetup};
 use crate::command::AppCommand;
 use crate::page::PageId;
-use crate::page_service::{Answer, PageService as _, PlanEnd};
+use crate::page_service::{Answer, PageService as _};
+use crate::read::Read;
 use crate::testing::until;
 
 const LIMA_LOG: &str = toolbox_state::testing::status::pacman_log::PACMAN_LOG;
@@ -50,7 +53,7 @@ impl AurSource for Aur {
             || {
                 Ok(AurIndex {
                     packages: Vec::new(),
-                    downloaded: 1_700_000_000,
+                    downloaded: jiff::Timestamp::constant(1_700_000_000, 0),
                     stale: false,
                 })
             },
@@ -161,7 +164,7 @@ fn nothing_is_read_before_the_page_opens() {
     take(&mut packages);
 
     assert_eq!(machine.index_reads.load(Ordering::SeqCst), 0);
-    assert!(matches!(packages.index(), Read::Loading));
+    assert!(matches!(packages.index(), Read::NotAsked));
 }
 
 #[test]
@@ -238,13 +241,16 @@ fn the_aur_is_read_only_once_its_chip_asks_and_then_once() {
     packages.plan_finished(PlanEnd::Succeeded);
     settle(&mut packages, |shown| shown.index().known().is_some());
     assert_eq!(aur.reads.load(Ordering::SeqCst), 0);
-    assert!(matches!(packages.aur(), Read::Loading));
+    assert!(matches!(packages.aur(), Read::NotAsked));
 
     packages.open_aur();
     packages.open_aur();
     settle(&mut packages, |shown| shown.aur().known().is_some());
     assert_eq!(
-        packages.aur().known().map(|catalog| catalog.downloaded()),
+        packages
+            .aur()
+            .known()
+            .map(|catalog| catalog.downloaded().as_second()),
         Some(1_700_000_000)
     );
 
@@ -302,4 +308,16 @@ fn the_aur_names_land_once_with_the_copy() {
     assert!(packages.aur_names().is_some());
     assert_eq!(recombined, 1);
     assert!(take(&mut packages).is_empty(), "the landing counts once");
+}
+
+#[test]
+fn a_failed_read_keeps_the_names_of_the_last_copy() {
+    let mut packages = Packages::default();
+    let names = Arc::new(AurNames::default());
+
+    assert!(packages.land_aur(Read::Loading, Some(Arc::clone(&names))));
+    assert!(!packages.land_aur(Read::Failed, None));
+
+    assert!(matches!(packages.aur(), Read::Failed));
+    assert!(Arc::ptr_eq(packages.aur_names().unwrap(), &names));
 }

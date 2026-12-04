@@ -8,7 +8,7 @@ mod tests;
 use std::borrow::Cow;
 
 use toolbox_plan::{LocaleEntry, LocaleName, PlannedAction, RootAction, Toggle, same_locale};
-pub use toolbox_state::locales::{CurrentSystemLocale, EnabledLocales};
+use toolbox_state::locales::{CurrentSystemLocale, EnabledLocales};
 
 use super::each;
 use crate::SummaryCode;

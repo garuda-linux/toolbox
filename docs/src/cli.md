@@ -349,7 +349,9 @@ or description holds the text. `--installed` lists the installed ones only,
 `--orphans` the dependencies nothing needs anymore and `--optional` the
 dependencies that installed packages only list as optional. `--json` prints
 an array, `packages show --json` one object, with sizes in bytes and the
-install date in seconds since 1970. `install` runs `pacman -S --needed`
+install date in seconds since 1970. With `--aur` the dates
+`first_submitted`, `last_modified` and `out_of_date` are seconds since
+1970 too, and `null` where the AUR names none. `install` runs `pacman -S --needed`
 for a package a repository offers. `remove` runs `pacman -Rns`, which
 takes the dependencies nothing else needs along. A package that is
 already installed, or not installed for `remove`, says `Nothing to do.`
@@ -487,6 +489,13 @@ are refused there, and the systemd-boot ones on GRUB. On systemd-boot,
 `/etc/kernel/cmdline`, `plymouth` sets the theme, and both build the kernel
 images again. `boot param remove` refuses `root=`, `rootflags=` and `rw`, and
 `boot show` also names the Plymouth theme.
+In `boot entries --json` each entry has `id`, `title` and `parent`, the
+title of the GRUB submenu it sits in. `parent` is `null` for an entry
+outside a submenu and on systemd-boot.
+
+On GRUB, `boot show` prints the timeout as the page offers it: a
+`GRUB_TIMEOUT` above 300 as `300`, and any negative one as `-1`. The text
+and `--json` both show that value, not the number in the file.
 `kernels default` makes an installed kernel's entry the default. On systemd-boot
 it takes the kernel's image, saved by its kind (`garuda-*-garuda.efi`), and
 refuses a kernel without an image.
@@ -850,6 +859,10 @@ words, as in the errors of a read.
 - A step that asks questions while it runs, such as paru's, prints an
   `error` line and ends with 4. Leave out `--json` and answer them in a
   terminal.
+- `maintenance reset` has one step per setting, with a `copy` line for
+  each file it replaces. It prints the `plan` and `done` lines without
+  `started` or `finished`. Settings it could not reset are named in an
+  `error` line before `done`.
 
 For example, a restart of `sshd.service`:
 

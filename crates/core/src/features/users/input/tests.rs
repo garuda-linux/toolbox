@@ -3,10 +3,11 @@ mod placement;
 use std::collections::BTreeSet;
 
 use toolbox_plan::{AccountKind, GroupName, ShellPath, UserName};
+use toolbox_state::accounts::Accounts;
+use toolbox_state::parts::AvailableShells;
 
 use super::{InputProblem, NewAccount, login_from_full_name, name, new_account};
 use crate::Snapshot;
-use crate::domains::{Accounts, AvailableShells};
 use crate::features::RefusalText;
 use crate::features::users::Refusal;
 use crate::test_support::{group, group_name, user};

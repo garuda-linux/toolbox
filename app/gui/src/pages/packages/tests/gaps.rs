@@ -14,7 +14,8 @@ use toolbox_gui_kit::tokens;
 
 use super::super::PackagesPage;
 use super::{catalog, fixture};
-use crate::packages::{Packages, Read, SampleAur};
+use crate::packages::{Packages, SampleAur};
+use crate::read::Read;
 
 /// Off by at most this, two gaps count as one.
 const SAME: f32 = 1.0;

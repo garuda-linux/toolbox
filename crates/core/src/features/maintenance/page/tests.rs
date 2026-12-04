@@ -2,12 +2,12 @@ use std::collections::BTreeSet;
 use std::path::Path;
 
 use toolbox_plan::{PackageName, PlannedAction, RemoteAction, RootAction, Upgrader};
+use toolbox_state::parts::InstalledPackages;
 
 use super::{
     OperationRow, PageTool, Repair, ToolRow, asks_first, install, installed, missing, operations,
     repairs, rescue_install, run_now_plan, task, tools, upgrader,
 };
-use crate::domains::InstalledPackages;
 use crate::features::maintenance::{Operation, Operations, Program, Tool};
 use crate::test_support::package;
 use crate::{ChangeSet, Snapshot};

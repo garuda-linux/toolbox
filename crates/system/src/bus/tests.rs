@@ -131,3 +131,25 @@ fn a_bus_error_equals_itself() {
     assert_eq!(error, error.clone());
     assert_ne!(error, CallError::Unavailable);
 }
+
+#[test]
+fn an_unexpected_answer_says_what_did_not_fit_and_equals_itself() {
+    let decoded = serde_json::from_str::<u32>("\"text\"").unwrap_err();
+    let words = decoded.to_string();
+    let error = CallError::Unexpected {
+        error: Arc::new(decoded),
+    };
+
+    assert_eq!(
+        error.to_string(),
+        format!("call failed: unexpected answer: {words}")
+    );
+    assert_eq!(error, error.clone());
+    assert_ne!(
+        error,
+        CallError::Failed {
+            name: "unexpected properties".to_owned(),
+            description: Some(words),
+        }
+    );
+}

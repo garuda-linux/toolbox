@@ -13,10 +13,10 @@ pub mod view;
 use std::sync::Arc;
 
 use crossbeam_channel::Receiver;
-use toolbox_core::features::diagnostics::Selection;
 use toolbox_https::Clock;
 use toolbox_privatebin::{RequestError, Transport};
 use toolbox_pty::{Run, styled_lines};
+use toolbox_state::diagnostics::Selection;
 use toolbox_system::DiagnosticSource;
 
 use self::page::{Changed, Page, State};

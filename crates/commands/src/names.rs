@@ -21,20 +21,22 @@ use toolbox_catalog::{
     ColourSchemeCatalog, ConfigFileCatalog, SKEL_ROOT, SchemeMode, ToggleCatalog,
 };
 use toolbox_cli::args::{BootKey, SettingKey};
-use toolbox_cli::complete::Names;
-use toolbox_core::domains::AvailableShells;
+use toolbox_cli::complete::{Names, PackState, Shade};
+use toolbox_config::LogLevel;
+use toolbox_core::ChangeSet;
 use toolbox_core::features::boot::shown;
 use toolbox_core::features::boot::view::entries;
 use toolbox_core::features::discover::Apps;
 use toolbox_core::features::kernels::view::BootMenus;
 use toolbox_core::features::maintenance::page::{AUR_UPGRADE, operation_keys, repairs};
-use toolbox_core::{ChangeSet, Snapshot};
 use toolbox_plan::{
     ConfigFilePath, GRUB_CONFIG, GrubMenu, GrubPlatform, PackageName, UnitScope, VariantArray as _,
 };
 use toolbox_services::catalogs::catalog_dir_from_env;
 use toolbox_services::configs::specs;
 use toolbox_services::page::PageId;
+use toolbox_state::Snapshot;
+use toolbox_state::parts::AvailableShells;
 use toolbox_system::systemd::{Systemd, UnitLister as _};
 use toolbox_system::{
     AccountSource as _, BootSource as _, ConfigFileSource as _, EtcAccounts, EtcLocales,
@@ -79,7 +81,7 @@ pub fn of(names: Names) -> Vec<String> {
 
 fn read(names: Names) -> Vec<String> {
     match names {
-        Names::Services { user } => services(UnitScope::from_user(user)),
+        Names::Services(scope) => services(scope),
         Names::Switches => switch_ids(&toggle_pages(&catalogs())),
         Names::Apps => app_ids(&catalogs().apps.apps),
         Names::Kernels => kernel_names(&with(Libalpm::system().linux_packages())),
@@ -99,16 +101,16 @@ fn read(names: Names) -> Vec<String> {
             .map(|shells| shell_names(&shells))
             .unwrap_or_default(),
         Names::OnOff => ["on", "off"].map(str::to_owned).to_vec(),
-        Names::LogLevels => ["error", "warn", "info", "debug", "trace"]
-            .map(str::to_owned)
-            .to_vec(),
+        Names::LogLevels => LogLevel::VARIANTS
+            .iter()
+            .map(|&level| <&str>::from(level).to_owned())
+            .collect(),
         Names::BootKeys => keys::<BootKey>(),
         Names::SettingKeys => keys::<SettingKey>(),
-        Names::ColourSchemes { dark } => {
-            let mode = if dark {
-                SchemeMode::Dark
-            } else {
-                SchemeMode::Light
+        Names::ColourSchemes(shade) => {
+            let mode = match shade {
+                Shade::Dark => SchemeMode::Dark,
+                Shade::Light => SchemeMode::Light,
             };
 
             scheme_names(&catalogs().colour_schemes, mode)
@@ -123,9 +125,7 @@ fn read(names: Names) -> Vec<String> {
             .map(|installed| package_names(&installed.0))
             .unwrap_or_default(),
         Names::AurPackages => aur::of(),
-        Names::LanguagePacks { installed } => {
-            pack_names(&pack_rows(&packs()).unwrap_or_default(), installed)
-        }
+        Names::LanguagePacks(state) => pack_names(&pack_rows(&packs()).unwrap_or_default(), state),
         Names::GuidePages => guide_pages(),
         Names::SetupChoices => catalogs()
             .setup
@@ -148,9 +148,9 @@ pub fn package_names(packages: &BTreeSet<PackageName>) -> Vec<String> {
         .collect()
 }
 
-pub fn pack_names(rows: &[PackRow], installed: bool) -> Vec<String> {
+pub fn pack_names(rows: &[PackRow], state: PackState) -> Vec<String> {
     rows.iter()
-        .filter(|row| row.installed == installed)
+        .filter(|row| row.installed == (state == PackState::Installed))
         .map(|row| row.package.as_str().to_owned())
         .collect()
 }
@@ -199,12 +199,12 @@ fn packs() -> Snapshot {
 pub fn switch_ids(catalogs: &[&ToggleCatalog]) -> Vec<String> {
     catalogs
         .iter()
-        .flat_map(|catalog| catalog.entries().map(|entry| entry.id().to_owned()))
+        .flat_map(|catalog| catalog.entries().map(|entry| entry.id().to_string()))
         .collect()
 }
 
 fn app_ids(apps: &Apps) -> Vec<String> {
-    apps.all().map(|hit| hit.entry.id().to_owned()).collect()
+    apps.all().map(|hit| hit.entry.id().to_string()).collect()
 }
 
 /// The App Catalog's categories, the file name of each catalog.
@@ -287,7 +287,7 @@ pub fn task_ids() -> Vec<String> {
 pub fn entry_ids(config: &str, platform: GrubPlatform) -> Vec<String> {
     entries(Some(&GrubMenu::for_platform(config, platform)))
         .into_iter()
-        .map(|row| row.entry)
+        .map(|row| row.entry.as_str().to_owned())
         .collect()
 }
 

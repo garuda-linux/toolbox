@@ -2,9 +2,9 @@
 //! list's button does.
 
 use toolbox_cli::args::{Confirm, ModuleArgs};
-use toolbox_core::Snapshot;
-use toolbox_core::features::network::{ModuleFacts, loaded_modules, network_modules};
 use toolbox_plan::{Toggle, WifiBackend};
+use toolbox_state::Snapshot;
+use toolbox_state::network::drivers::{ModuleFacts, loaded_modules, network_modules};
 use toolbox_state::settings::CurrentWifiBackend;
 
 use super::super::switch;

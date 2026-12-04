@@ -3,6 +3,7 @@
 aur-old-path = This setup uses the old paru path: { $reason }
 
 aur-route-no-account = the account has no entry in /etc/passwd, as with systemd-homed or LDAP accounts
+aur-route-system-account = the account is a system account (user id below 1000), and the helper builds only for people
 aur-route-linked = the home folder or ~/.cache is a link, or a folder the build needs is missing
 aur-route-shared = a folder the build uses can be written by other users
 aur-route-through-sudo = the command line asks for the password through sudo, which does not say who asked

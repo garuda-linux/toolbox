@@ -29,7 +29,6 @@ pub struct Page {
     /// The file under `docs/src`, which also names the page in links.
     pub file: String,
     pub title: String,
-    pub part: Option<String>,
     pub blocks: Vec<Block>,
     /// The headings below the page's title, for "On this page".
     pub outline: Vec<Outline>,
@@ -57,7 +56,7 @@ impl Guide {
                     continue;
                 };
 
-                pages.push(page(entry, part.title.clone(), source));
+                pages.push(page(entry, source));
             }
 
             parts.push(GuidePart {
@@ -80,6 +79,15 @@ impl Guide {
 
     pub fn pages(&self) -> &[Page] {
         &self.pages
+    }
+
+    pub fn part_of(&self, file: &str) -> Option<&str> {
+        let at = self.position(file)?;
+        self.parts
+            .iter()
+            .find(|part| part.pages.contains(&at))?
+            .title
+            .as_deref()
     }
 
     /// The files the summary names without a page in `sources`.
@@ -117,7 +125,7 @@ impl Guide {
     }
 }
 
-fn page(entry: summary::Entry, part: Option<String>, source: &str) -> Page {
+fn page(entry: summary::Entry, source: &str) -> Page {
     let blocks = markdown::parse(source);
     let outline = blocks
         .iter()
@@ -134,7 +142,6 @@ fn page(entry: summary::Entry, part: Option<String>, source: &str) -> Page {
     Page {
         file: entry.file,
         title: entry.title,
-        part,
         blocks,
         outline,
     }

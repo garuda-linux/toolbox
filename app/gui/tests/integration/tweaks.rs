@@ -8,13 +8,13 @@ use egui::{Key, Modifiers, Theme};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
 use tokio::runtime::Runtime;
-use toolbox_core::domains::{
-    AvailableShells, CurrentDns, CurrentShells, CurrentWifiBackend, GarudaUpdateConfig, HblockState,
-};
-use toolbox_core::{ChangeSet, Snapshot};
+use toolbox_core::ChangeSet;
 use toolbox_gui::{App, Setup, snapshot};
-use toolbox_plan::{DnsProvider, GarudaUpdateFlag, ShellPath, UserName, WifiBackend};
+use toolbox_plan::{DnsProvider, GarudaUpdateFlag, ShellPath, Toggle, UserName, WifiBackend};
 use toolbox_services::queue::Queue;
+use toolbox_state::Snapshot;
+use toolbox_state::parts::{AvailableShells, CurrentShells};
+use toolbox_state::settings::{CurrentDns, CurrentWifiBackend, GarudaUpdateConfig, HblockState};
 
 use crate::common::{TALL, queued_shown, type_into, window};
 use crate::discover::source_catalogs;
@@ -43,7 +43,7 @@ pub fn system() -> Snapshot {
     )])));
     snapshot.insert(CurrentDns(DnsProvider::Default));
     snapshot.insert(CurrentWifiBackend(WifiBackend::WpaSupplicant));
-    snapshot.insert(HblockState(false));
+    snapshot.insert(HblockState(Toggle::Off));
     snapshot.insert(GarudaUpdateConfig(BTreeSet::from([
         GarudaUpdateFlag::UpdateAur,
     ])));

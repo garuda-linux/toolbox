@@ -21,12 +21,13 @@ use super::row::{self, PackageRow, Row};
 use super::{PackagesPage, Side, aur, shows_aur};
 use crate::command::PackagesCommand;
 use crate::i18n;
-use crate::packages::{Packages, Read};
+use crate::packages::Packages;
 use crate::page::PageId;
 use crate::pages::PageContext;
 use crate::pages::header::{refresh_header_reading, search};
 use crate::pages::rows::refused_page_banner;
 use crate::pages::search_empty::search_empty_state;
+use crate::read::Read;
 
 /// The rows of `places` in `entries`, each built only when the list draws
 /// it: the AUR alone has about a hundred thousand.
@@ -102,7 +103,7 @@ pub fn top(page: &mut PackagesPage, ui: &mut Ui, context: &PageContext<'_>) {
             let catalog = Arc::clone(catalog);
             known_top(page, ui, context, &catalog, false);
         }
-        Read::Loading => {
+        Read::NotAsked | Read::Loading => {
             ui.enabled_ui(false, |ui| idle_filters(page, ui, aur_on));
         }
         Read::Unavailable | Read::Failed if !aur_on => idle_filters(page, ui, aur_on),
@@ -126,7 +127,7 @@ pub fn column(page: &mut PackagesPage, ui: &mut Ui, context: &PageContext<'_>) {
             let catalog = Arc::clone(catalog);
             known_column(page, ui, context, &catalog, aur_on);
         }
-        Read::Loading => placeholder(ui, "packages-loading", page.open.is_some()),
+        Read::NotAsked | Read::Loading => placeholder(ui, "packages-loading", page.open.is_some()),
         Read::Unavailable | Read::Failed if !aur_on => unreadable_page(ui, context),
         Read::Unavailable | Read::Failed => {
             let catalog = Arc::new(Catalog::default());

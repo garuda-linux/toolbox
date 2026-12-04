@@ -5,7 +5,7 @@ use std::borrow::Cow;
 
 use toolbox_plan::sdboot::{LoaderChange, LoaderKey, LoaderSetting, LoaderTimeout};
 use toolbox_plan::{PlannedAction, RootAction, Toggle};
-pub use toolbox_state::boot::CurrentLoader;
+use toolbox_state::boot::CurrentLoader;
 
 use crate::domain::{Domain, Stage, Staged, Summary};
 use crate::{ChangeSet, Snapshot, SummaryCode};

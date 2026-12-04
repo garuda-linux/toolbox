@@ -6,7 +6,9 @@ use crate::source::{Place, Source, spawned_literals};
 
 pub(super) const RULE: &str = "no-shell-command";
 
-const SHELLS: [&str; 2] = ["sh", "bash"];
+const SHELLS: [&str; 8] = [
+    "sh", "bash", "zsh", "dash", "fish", "ksh", "mksh", "busybox",
+];
 
 pub fn check(source: &Source<'_>, place: &Place<'_>, findings: &mut Vec<Finding>) {
     if place.is_test() {

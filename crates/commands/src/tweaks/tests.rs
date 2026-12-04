@@ -2,12 +2,11 @@ use std::collections::BTreeSet;
 
 use clap::Parser as _;
 use toolbox_cli::args::{Cli, Command, Group, TweaksCommand};
-use toolbox_core::domains::{
-    CurrentDns, CurrentWifiBackend, Dns, GarudaUpdateConfig, GarudaUpdateFlags, Hblock,
-    HblockState, WifiBackends,
-};
-use toolbox_core::{ChangeSet, Single, Snapshot};
+use toolbox_core::domains::{Dns, GarudaUpdateFlags, Hblock, WifiBackends};
+use toolbox_core::{ChangeSet, Single};
 use toolbox_plan::{DnsProvider, GarudaUpdateFlag, Toggle, WifiBackend};
+use toolbox_state::Snapshot;
+use toolbox_state::settings::{CurrentDns, CurrentWifiBackend, GarudaUpdateConfig, HblockState};
 
 use super::{onto, rows};
 
@@ -29,7 +28,7 @@ fn system() -> Snapshot {
 
     snapshot.insert(CurrentDns(DnsProvider::Google));
     snapshot.insert(CurrentWifiBackend(WifiBackend::WpaSupplicant));
-    snapshot.insert(HblockState(false));
+    snapshot.insert(HblockState(Toggle::Off));
     snapshot.insert(GarudaUpdateConfig(BTreeSet::from([
         GarudaUpdateFlag::UpdateAur,
     ])));

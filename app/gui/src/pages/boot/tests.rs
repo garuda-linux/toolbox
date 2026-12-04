@@ -9,14 +9,16 @@ use std::sync::Arc;
 use egui::accesskit::Role;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable as _;
-use toolbox_core::domains::{CurrentGrub, InstalledPackages};
+use toolbox_core::ChangeSet;
 use toolbox_core::features::boot::Flag;
 use toolbox_core::features::boot::edit::{BootEditError, Edit};
-use toolbox_core::{ChangeSet, Snapshot};
 use toolbox_plan::{
     GrubMenu, GrubPlatform, GrubState, InvalidNameError, NameKind, PackageName, Reason, Toggle,
 };
 use toolbox_services::boot_menu::Menu;
+use toolbox_state::Snapshot;
+use toolbox_state::boot::CurrentGrub;
+use toolbox_state::parts::InstalledPackages;
 use toolbox_system::{Host, MenuRead};
 
 use super::BootPage;
@@ -297,7 +299,7 @@ fn a_file_row_clears_its_file_with_an_inline_button() {
         .click();
     harness.run();
 
-    assert_eq!(sent(&harness), [edit(Edit::Theme(String::new()))]);
+    assert_eq!(sent(&harness), [edit(Edit::Theme(None))]);
 }
 
 #[test]

@@ -5,7 +5,7 @@ use egui::layers::ShapeIdx;
 use egui::style::ScrollAnimation;
 use egui::{Frame, Id, Margin, Rect, Response, Role, Shape, Ui, UiBuilder, WidgetInfo, vec2};
 
-use super::super::card::{divider, mark_raised, paint_hover, row_frame, shows_hover};
+use super::super::card::{self, divider, mark_raised, paint_hover, row_frame, shows_hover};
 use super::super::focus::item_focus_line;
 use super::super::layout::{SETTLED, moved, remeasured};
 use super::super::press::{Pointer, hover_amount};
@@ -48,7 +48,7 @@ where
     // The body takes the item, the screen reader's name is set after it.
     let name = item.name().to_owned();
     let start = ui.cursor().top();
-    divider(ui, place.index == 0);
+    divider(ui, card::Place::at(place.index));
     let backdrop = ui.painter().add(Shape::Noop);
     if place.toggle {
         motion::mark_keyboard(ui.ctx(), place.id);

@@ -20,17 +20,17 @@ pub(super) const SWATCH_GAP: f32 = 8.0;
 /// The rows of an open list. `reveal` scrolls the chosen one into view.
 pub(super) fn options_in(
     list: &mut Ui,
-    options: &[&str],
-    swatches: &[[Color32; 3]],
+    options: &[(&str, Option<[Color32; 3]>)],
     selected: Option<usize>,
     reveal: bool,
 ) -> Option<usize> {
     // A list highlight fills its whole cell, so rows touch.
     list.spacing_mut().item_spacing.y = 0.0;
+    let before = swatch_room(options);
     let mut picked = None;
-    for (index, option) in options.iter().enumerate() {
+    for (index, &(option, swatch)) in options.iter().enumerate() {
         let chosen = Some(index) == selected;
-        let row = option_row(list, option, chosen, swatches.get(index).copied());
+        let row = option_row(list, option, chosen, swatch, before);
         if chosen && reveal {
             row.scroll_to_me(Some(Align::Center));
         }
@@ -50,11 +50,11 @@ pub(super) fn options_in(
 }
 
 /// The room the colour strips take before each name, none without strips.
-pub(super) fn swatch_room(swatches: &[[Color32; 3]]) -> f32 {
-    if swatches.is_empty() {
-        0.0
-    } else {
+pub(super) fn swatch_room(options: &[(&str, Option<[Color32; 3]>)]) -> f32 {
+    if options.iter().any(|(_, swatch)| swatch.is_some()) {
         SWATCH_WIDTH + SWATCH_GAP
+    } else {
+        0.0
     }
 }
 
@@ -101,7 +101,15 @@ fn option_look(tokens: &tokens::Tokens, chosen: bool, pointer: Pointer) -> ItemL
 }
 
 /// Too wide text is cut, shown whole on hover and to screen readers.
-fn option_row(ui: &mut Ui, text: &str, chosen: bool, swatch: Option<[Color32; 3]>) -> Response {
+/// `before` is the list's [`swatch_room`], so names line up whether or
+/// not their own option has colours.
+fn option_row(
+    ui: &mut Ui,
+    text: &str,
+    chosen: bool,
+    swatch: Option<[Color32; 3]>,
+    before: f32,
+) -> Response {
     let tokens = tokens::current(ui.ctx());
     let width = ui.available_width();
     let (rect, response) = ui.allocate_exact_size(vec2(width, item_height(ui)), Sense::click());
@@ -111,10 +119,9 @@ fn option_row(ui: &mut Ui, text: &str, chosen: bool, swatch: Option<[Color32; 3]
     let pointer = Pointer::of_keyboard(ui, &response);
     paint_item(ui, rect, option_look(&tokens, chosen, pointer));
 
-    let before = swatch.map_or(0.0, |colours| {
+    if let Some(colours) = swatch {
         paint_swatch(ui, rect.left() + ITEM_INSET, rect.center().y, colours);
-        SWATCH_WIDTH + SWATCH_GAP
-    });
+    }
 
     let room = ITEM_INSET.mul_add(-2.0, rect.width() - before).max(0.0);
     let ink = if chosen || pointer == Pointer::Pressed {

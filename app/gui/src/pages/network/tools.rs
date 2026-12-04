@@ -4,14 +4,15 @@
 use std::borrow::Cow;
 
 use egui::{Key, Label, TextEdit, Ui};
+use toolbox_core::features::PlanEnd;
 use toolbox_core::features::network::{
     HOTSPOT_PACKAGE, PackageState, TRACEROUTE_PACKAGE, package_state,
 };
 use toolbox_gui_kit::UiExt as _;
 use toolbox_gui_kit::fonts::{SMALL, Weight};
 use toolbox_gui_kit::widgets::{
-    ButtonKind, NumberField, SectionHeading, Tone, banner, card, pill_button, rich, run_now_button,
-    text_field,
+    ButtonKind, NumberField, Place, SectionHeading, Tone, banner, card, pill_button, rich,
+    run_now_button, text_field,
 };
 use toolbox_plan::{
     DEFAULT_HOPS, DEFAULT_PING_TIMEOUT, DEFAULT_PINGS, DEFAULT_TEST_HOST, HopLimit, HostName,
@@ -20,7 +21,6 @@ use toolbox_plan::{
 
 use crate::command::{NetworkCommand, UiCommand};
 use crate::i18n;
-use crate::page_service::PlanEnd;
 use crate::pages::PageContext;
 use crate::pages::rows::read_again_banner;
 use crate::pages::setting_row::{Words, row};
@@ -155,7 +155,7 @@ impl Form {
                 queued: None,
             };
 
-            row(ui, true, &words, FIELD_WIDTH, |ui| {
+            row(ui, Place::First, &words, FIELD_WIDTH, |ui| {
                 let field = text_field(
                     ui,
                     TextEdit::singleline(&mut self.host)
@@ -252,7 +252,7 @@ fn number(ui: &mut Ui, title: &str, value: &mut u32, max: u32) {
         queued: None,
     };
 
-    row(ui, false, &words, NUMBER_WIDTH, |ui| {
+    row(ui, Place::Rest, &words, NUMBER_WIDTH, |ui| {
         // One width for every number, whatever its digits.
         NumberField::new(title, value, 1..=max)
             .width(NUMBER_FIELD_WIDTH)
@@ -271,7 +271,7 @@ fn seconds(ui: &mut Ui, [title, name, unit]: [&str; 3], value: &mut u32, max: u3
         queued: None,
     };
 
-    row(ui, false, &words, NUMBER_WIDTH, |ui| {
+    row(ui, Place::Rest, &words, NUMBER_WIDTH, |ui| {
         NumberField::new(name, value, 1..=max)
             .width(NUMBER_FIELD_WIDTH)
             .unit(unit)
@@ -327,7 +327,7 @@ fn hotspot(ui: &mut Ui, context: &PageContext<'_>) {
 
 /// A section heading with its detail wrapped below, as it can be long.
 fn heading(ui: &mut Ui, title: &str, detail: &str) {
-    SectionHeading::new(title, "").show(ui);
+    SectionHeading::new(title).show(ui);
     let secondary = ui.tokens().secondary;
     ui.add(Label::new(rich(ui, detail, Weight::Regular, SMALL, secondary)).wrap());
     ui.add_space(ui.tokens().sizes.heading_gap);

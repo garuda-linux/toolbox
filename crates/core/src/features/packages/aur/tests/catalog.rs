@@ -15,8 +15,8 @@ pub(super) fn aur(name: &str, description: &str, popularity: f64) -> AurPackage 
         popularity,
         out_of_date: None,
         maintainer: None,
-        first_submitted: 0,
-        last_modified: 0,
+        first_submitted: None,
+        last_modified: None,
         depends: Vec::new(),
         make_depends: Vec::new(),
         opt_depends: Vec::new(),
@@ -39,7 +39,7 @@ pub(super) fn catalog() -> AurCatalog {
             aur("aurutils", "Helper tools for paru users", 50.0),
             tagged,
         ],
-        downloaded: 1_700_000_000,
+        downloaded: jiff::Timestamp::constant(1_700_000_000, 0),
         stale: false,
     })
 }
@@ -91,5 +91,5 @@ fn a_package_is_found_by_name() {
         Some(20.0_f64)
     );
     assert_eq!(catalog.entry(&package("pacman")), None);
-    assert_eq!(catalog.downloaded(), 1_700_000_000);
+    assert_eq!(catalog.downloaded().as_second(), 1_700_000_000);
 }

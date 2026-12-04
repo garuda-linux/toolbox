@@ -1,7 +1,7 @@
 use jiff::{SignedDuration, Timestamp};
 use toolbox_cli::output::{Paint, Style};
 use toolbox_plan::{PackageName, UnitName};
-use toolbox_services::home::Overview;
+use toolbox_services::home::{Overview, Reboot};
 use toolbox_system::{DiskSpace, Facts, PackageCount, ProbeError, Status};
 
 use super::super::{brief, needs_attention, text, view};
@@ -80,7 +80,7 @@ fn the_window_and_the_command_line_agree_on_the_facts() {
         let status = quiet();
         let home = Overview::of(&status, now)
             .with_facts(&found)
-            .attention(false);
+            .attention(Reboot::NotPending);
 
         let shown = view(&status, &Ok(false), now).with_facts(&found, now);
 

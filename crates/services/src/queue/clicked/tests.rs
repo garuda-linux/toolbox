@@ -1,10 +1,12 @@
 use std::collections::BTreeSet;
 
-use toolbox_core::domains::{AurPackages, AurWish, BuildOrder, InstalledPackages, Packages};
+use toolbox_core::ChangeSet;
+use toolbox_core::domains::{AurPackages, AurWish, BuildOrder, Packages};
 use toolbox_core::testing::Queue as _;
-use toolbox_core::{ChangeSet, Snapshot};
 use toolbox_plan::{BuildRun, PackageName, Toggle};
+use toolbox_state::Snapshot;
 use toolbox_state::aur::order::parse_order;
+use toolbox_state::parts::InstalledPackages;
 use toolbox_state::testing::aur::order::OCTOPI_GIT_STDOUT;
 
 use super::super::Queue;

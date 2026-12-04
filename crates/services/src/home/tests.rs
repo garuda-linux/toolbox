@@ -7,7 +7,7 @@ use toolbox_system::{
     DiskSpace, Facts, HealthIssue, HealthLevel, PackageCount, PendingUpdate, ProbeError, Status,
 };
 
-use super::{Check, Overview, Pending, Row, StatusRead, Updates};
+use super::{Check, Overview, Pending, Reboot, Row, Source, StatusRead, Updates};
 
 pub(super) const DAY: SignedDuration = SignedDuration::from_hours(24);
 pub(super) const GB: u64 = 1_000_000_000;
@@ -49,8 +49,8 @@ fn a_quiet_system_needs_no_attention() {
 
     assert_eq!(overview.days, Some(2));
     assert!(!overview.stale);
-    assert!(!overview.attention(false));
-    assert!(overview.attention(true), "a pending restart");
+    assert!(!overview.attention(Reboot::NotPending));
+    assert!(overview.attention(Reboot::Pending), "a pending restart");
 }
 
 #[test]
@@ -65,17 +65,24 @@ fn updates_are_listed_per_source_repositories_first() {
     let overview = Overview::of(&status, now());
 
     assert_eq!((overview.updates, overview.aur_updates), (1, 2));
-    assert!(overview.attention(false));
+    assert!(overview.attention(Reboot::NotPending));
     assert_eq!(
         overview.pending.first(),
         Some(&Pending {
-            name: "linux",
+            name: &PackageName::new("linux").unwrap(),
             from: "6.1-1",
             to: "6.2-1",
-            aur: false,
+            source: Source::Repo,
         })
     );
-    assert_eq!(overview.pending.iter().filter(|row| row.aur).count(), 2);
+    assert_eq!(
+        overview
+            .pending
+            .iter()
+            .filter(|row| row.source == Source::Aur)
+            .count(),
+        2
+    );
 }
 
 #[test]
@@ -105,7 +112,7 @@ fn merges_are_listed_as_paths() {
     let overview = Overview::of(&status, now());
 
     assert_eq!(overview.merges, [PathBuf::from("/etc/pacman.conf.pacnew")]);
-    assert!(overview.attention(false));
+    assert!(overview.attention(Reboot::NotPending));
 }
 
 #[test]
@@ -116,7 +123,7 @@ fn the_system_is_stale_after_two_weeks() {
     let overview = Overview::of(&status, now());
 
     assert_eq!((overview.days, overview.stale), (Some(15), true));
-    assert!(overview.attention(false));
+    assert!(overview.attention(Reboot::NotPending));
 
     status.last_update = Ok(None);
     let never = Overview::of(&status, now());
@@ -130,7 +137,7 @@ fn health_names_its_worst_level_above_info() {
 
     let calm = Overview::of(&status, now());
     assert_eq!(calm.health, None);
-    assert!(!calm.attention(false));
+    assert!(!calm.attention(Reboot::NotPending));
 
     status.health = Ok(vec![
         issue(HealthLevel::Info, "fine", false),
@@ -171,7 +178,7 @@ fn quiet_facts_need_no_attention() {
     assert!(!overview.machine.disk_low);
     assert!(!overview.machine.cleanup);
     assert_eq!(overview.machine.failed_units.len(), 0, "no failed unit");
-    assert!(!overview.attention(false));
+    assert!(!overview.attention(Reboot::NotPending));
 }
 
 #[test]
@@ -190,7 +197,7 @@ fn a_low_disk_a_failed_unit_and_orphans_need_attention() {
     assert_eq!(overview.machine.failed_units.len(), 1);
     assert!(overview.machine.cleanup);
     assert_eq!(overview.machine.orphans, 1);
-    assert!(overview.attention(false));
+    assert!(overview.attention(Reboot::NotPending));
 }
 
 #[test]
@@ -249,7 +256,7 @@ fn the_rows_follow_the_order_of_the_status_page() {
     let overview = Overview::of(&status, now());
 
     assert_eq!(
-        overview.rows(true),
+        overview.rows(Reboot::Pending),
         [Row::Merges, Row::Health(HealthLevel::High), Row::Restart]
     );
 }

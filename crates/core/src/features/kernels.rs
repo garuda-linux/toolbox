@@ -14,9 +14,9 @@ pub mod view;
 use std::collections::{BTreeMap, HashMap};
 
 use toolbox_plan::{PackageName, Toggle};
-pub use toolbox_state::kernels::{
-    DkmsEntry, DkmsState, KernelReleases, LinuxPackages, LocalPackage, ModuleState, ModuleStatus,
-    RepoPackage, RunningKernel, builds, modules, parse_status,
+use toolbox_state::kernels::{
+    DkmsEntry, KernelReleases, LinuxPackages, LocalPackage, ModuleState, ModuleStatus, RepoPackage,
+    RunningKernel, builds, modules,
 };
 use toolbox_state::packages::Origin;
 use toolbox_text::OutsideText;

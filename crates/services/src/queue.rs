@@ -14,11 +14,11 @@ use std::path::PathBuf;
 
 use tokio::runtime::Handle;
 use toolbox_core::features::{Guard, Refusal, Unchecked, may_plan};
-use toolbox_core::{
-    ChangeSet, ChangeView, Domains, Owners, RestoreError, SavedChanges, Snapshot, domains,
-};
+use toolbox_core::{ChangeSet, ChangeView, Domains, Owners, RestoreError, SavedChanges, domains};
 use toolbox_plan::{Plan, PlannedAction, StepId};
+use toolbox_state::Snapshot;
 
+pub use self::answer::Console;
 use self::applying::Applying;
 use self::edit::QueueEdit;
 use self::file::Writer;
@@ -41,9 +41,7 @@ pub struct NotKeptError {
 #[derive(Debug)]
 pub struct Queue {
     changes: ChangeSet,
-    /// The task that writes the file. `None` keeps the queue in memory,
-    /// as tests do.
-    writer: Option<Writer>,
+    storage: Storage,
     /// The pages' guards the queue has not met yet. The queue restored
     /// from `changes.json` came before the first snapshot, so each guard
     /// runs once, with the first snapshot that holds what it checks.
@@ -52,9 +50,16 @@ pub struct Queue {
     /// the one their rows were built from without comparing it.
     revision: u64,
     applying: Applying,
+}
+
+#[derive(Debug)]
+enum Storage {
+    /// Never written, as tests do.
+    Memory,
+    File(Writer),
     /// The file `queue apply` in a terminal holds. The queue stays in
     /// memory until the run ends.
-    held: Option<Held>,
+    Held(Held),
 }
 
 impl Queue {
@@ -64,10 +69,9 @@ impl Queue {
         Self {
             unchecked: Unchecked::default(),
             changes,
-            writer: None,
+            storage: Storage::Memory,
             revision: 0,
             applying: Applying::None,
-            held: None,
         }
     }
 
@@ -95,10 +99,9 @@ impl Queue {
         Self {
             unchecked: unchecked(&changes),
             changes,
-            writer: Some(writer),
+            storage: Storage::File(writer),
             revision: 0,
             applying: Applying::None,
-            held: None,
         }
     }
 
@@ -107,7 +110,7 @@ impl Queue {
     /// back once the run ended.
     pub fn held(path: PathBuf, runtime: &Handle, wake: Wake) -> Self {
         Self {
-            held: Some(Held::watch(path, runtime, wake)),
+            storage: Storage::Held(Held::watch(path, runtime, wake)),
             ..Self::in_memory(ChangeSet::default())
         }
     }
@@ -118,8 +121,16 @@ impl Queue {
     /// changes that did not come back, empty when all did. `None` while
     /// the file is held or for a queue that never was.
     pub fn freed(&mut self) -> Option<Vec<RestoreError>> {
-        let (mut changes, mut problems) = self.held.as_ref()?.freed()?;
-        let (path, runtime, wake) = self.held.take()?.into_parts();
+        let Storage::Held(watch) = &self.storage else {
+            return None;
+        };
+
+        let (mut changes, mut problems) = watch.freed()?;
+        let Storage::Held(held) = core::mem::replace(&mut self.storage, Storage::Memory) else {
+            return None;
+        };
+
+        let (path, runtime, wake) = held.into_parts();
         let own = self.changes.to_saved();
 
         match domains::all() {
@@ -146,7 +157,10 @@ impl Queue {
     /// of a burst of failures once. A writer task that stopped is started
     /// once more first.
     pub fn not_kept(&mut self) -> Option<NotKeptError> {
-        self.writer.as_mut()?.failure()
+        match &mut self.storage {
+            Storage::File(writer) => writer.failure(),
+            Storage::Memory | Storage::Held(_) => None,
+        }
     }
 
     /// Writes the queue on the calling thread, for the window's close.
@@ -155,9 +169,10 @@ impl Queue {
     ///
     /// [`NotKeptError`] when the file cannot be written.
     pub fn flush(&self) -> Result<(), NotKeptError> {
-        self.writer
-            .as_ref()
-            .map_or(Ok(()), |writer| writer.flush(&self.changes.to_saved()))
+        match &self.storage {
+            Storage::File(writer) => writer.flush(&self.changes.to_saved()),
+            Storage::Memory | Storage::Held(_) => Ok(()),
+        }
     }
 
     /// Drops what `snapshot` shows the system already fulfils (an apply
@@ -191,11 +206,11 @@ impl Queue {
     /// until [`Queue::freed`] took the file back. A queue in memory has
     /// no file.
     pub fn applied_elsewhere(&self) -> bool {
-        self.held.is_some()
-            || self
-                .writer
-                .as_ref()
-                .is_some_and(|writer| applied_elsewhere(writer.path()))
+        match &self.storage {
+            Storage::Memory => false,
+            Storage::File(writer) => applied_elsewhere(writer.path()),
+            Storage::Held(_) => true,
+        }
     }
 
     pub const fn changes(&self) -> &ChangeSet {
@@ -313,7 +328,7 @@ impl Queue {
 
     fn save(&mut self) {
         self.revision = self.revision.wrapping_add(1);
-        if let Some(writer) = &self.writer {
+        if let Storage::File(writer) = &self.storage {
             writer.send(self.changes.to_saved());
         }
     }

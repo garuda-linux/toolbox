@@ -47,10 +47,7 @@ pub(super) enum Sink {
 
 /// `text` as an `error:` line, a second line of it as a `hint:` line.
 pub fn said_text(paint: Paint, text: &str) -> String {
-    match text.split_once('\n') {
-        Some((error, hint)) => format!("{}\n{}\n", paint.error(error), paint.hint(hint)),
-        None => format!("{}\n", paint.error(text)),
-    }
+    failure_text(paint, text, "", false)
 }
 
 /// Where an error goes.
@@ -126,20 +123,30 @@ pub(super) fn failed_text(
     failure_text(paint, what, raw, verbose)
 }
 
+/// `what` as an `error:` line, a second line of it as a `hint:` line, and
+/// the program's own words in `raw` with `--verbose`.
 pub fn failure_text(paint: Paint, what: &str, raw: &str, verbose: bool) -> String {
-    let mut text = format!("{}\n", paint.error(what));
-    if raw.trim().is_empty() {
-        return text;
-    }
+    let (error, hint) = what
+        .split_once('\n')
+        .map_or((what, None), |(error, hint)| (error, Some(hint)));
 
-    if verbose {
-        text.push_str(&paint.detail(&toolbox_text::OutsideText::keep_lines(raw)));
-    } else {
-        let hint = paint.hint("add --verbose to see the program's own words");
-        if !hint.is_empty() {
-            text.push_str(&hint);
+    let mut text = format!("{}\n", paint.error(error));
+    let shown = !raw.trim().is_empty();
+
+    let hints = [
+        hint,
+        (shown && !verbose).then_some("add --verbose to see the program's own words"),
+    ];
+
+    for line in hints.into_iter().flatten().map(|words| paint.hint(words)) {
+        if !line.is_empty() {
+            text.push_str(&line);
             text.push('\n');
         }
+    }
+
+    if shown && verbose {
+        text.push_str(&paint.detail(&toolbox_text::OutsideText::keep_lines(raw)));
     }
 
     text

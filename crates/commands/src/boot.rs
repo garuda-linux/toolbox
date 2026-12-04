@@ -17,18 +17,20 @@ use toolbox_cli::Exit;
 use toolbox_cli::args::{
     BootCommand, BootKey, BootSet, DkmsBuild, DkmsCommand, KernelArgs, ParamCommand,
 };
+use toolbox_core::ChangeSet;
 use toolbox_core::features::boot::edit::{BootEditError, Edit, edit};
 use toolbox_core::features::boot::{Flag, shown};
+use toolbox_core::features::kernels::set_builds;
 use toolbox_core::features::kernels::view::{BootMenus, Listing};
-use toolbox_core::features::kernels::{DkmsEntry, DkmsState, set_builds};
-use toolbox_core::{ChangeSet, Snapshot};
 use toolbox_plan::sdboot::SdBootMenu;
 use toolbox_plan::{
     DefaultEntry, DkmsBuild as Build, DkmsModuleName, DkmsVersion, GrubMenu, GrubPicture,
-    GrubThemeFile, KernelRelease, PackageName, Plan, Toggle,
+    GrubThemeFile, GrubTimeout, KernelRelease, PackageName, Plan, Toggle,
 };
 use toolbox_services::dkms::{DkmsError, dkms_answer};
+use toolbox_state::Snapshot;
 use toolbox_state::boot::BootLoader;
+use toolbox_state::kernels::{DkmsEntry, DkmsState};
 use toolbox_system::{BootMenuSource as _, Dkms, MenuRead, SystemBootMenu};
 use toolbox_text::OutsideText;
 
@@ -40,6 +42,7 @@ use super::names::kernel_names;
 use super::out::failure;
 use super::{system, unavailable};
 use crate::out::{Out, OutputSettings};
+use crate::spinner::Spin;
 
 /// The longest timeout in seconds the page takes, for GRUB and systemd-boot
 /// alike.
@@ -50,7 +53,7 @@ pub struct BootView {
     #[serde(serialize_with = "toolbox_text::serialize_text")]
     pub default: Result<DefaultEntry, OutsideText>,
     pub remember: bool,
-    pub timeout: Option<i64>,
+    pub timeout: Option<GrubTimeout>,
     pub parameters: Option<Vec<String>>,
     pub submenus: bool,
     pub os_prober: bool,
@@ -135,12 +138,17 @@ pub fn kernel_default(args: &KernelArgs, runtime: &Runtime, out: &mut Out<'_>) -
 }
 
 pub fn dkms(command: DkmsCommand, runtime: &Runtime, out: &mut Out<'_>) -> Exit {
-    let quiet = !matches!(&command, DkmsCommand::List(read) if !read.json);
-    let answer = super::spinner::while_reading(quiet || out.quiet(), || Dkms::system().status());
+    let spin = if matches!(&command, DkmsCommand::List(_)) {
+        out.spin()
+    } else {
+        Spin::Hidden
+    };
+
+    let answer = super::spinner::while_reading(spin, || Dkms::system().status());
     let entries = match dkms_answer(answer) {
         Ok(answer) => answer.entries().to_vec(),
         Err(DkmsError(reason)) => {
-            failure(out, "dkms could not list its modules", &reason);
+            failure(out, "dkms could not list its modules", &reason.to_string());
             return Exit::Unavailable;
         }
     };
@@ -330,12 +338,8 @@ fn toggle(value: &str) -> Result<Toggle, Refused> {
     on_off(value).map(Toggle::from_on)
 }
 
-fn path_or_none(value: &str) -> String {
-    if value == "none" {
-        String::new()
-    } else {
-        value.to_owned()
-    }
+fn path_or_none(value: &str) -> Option<String> {
+    (value != "none").then(|| value.to_owned())
 }
 
 pub fn default_menus(settings: OutputSettings) -> DefaultMenus {

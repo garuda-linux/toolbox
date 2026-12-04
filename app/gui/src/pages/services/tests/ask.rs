@@ -2,9 +2,9 @@
 
 use egui::accesskit::Role;
 use egui_kittest::kittest::Queryable as _;
-use toolbox_core::features::services::{ActiveState, FileState, UnitInfo};
 use toolbox_gui_kit::icons;
 use toolbox_plan::{UnitName, UnitOperation, UnitScope};
+use toolbox_state::services::{ActiveState, FileState, UnitInfo};
 
 use super::super::ask::Pending;
 use super::{ServicesPage, loaded, unit};

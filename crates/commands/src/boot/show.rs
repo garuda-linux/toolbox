@@ -3,8 +3,9 @@
 use toolbox_cli::Exit;
 use toolbox_cli::args::Read;
 use toolbox_cli::output::Paint;
-use toolbox_core::features::boot::{grub, shown};
-use toolbox_core::{ChangeSet, Snapshot};
+use toolbox_core::ChangeSet;
+use toolbox_core::features::boot::shown;
+use toolbox_state::Snapshot;
 
 use super::listing::entry_listing;
 use super::{BootView, read_menu};
@@ -20,8 +21,7 @@ pub(super) fn show(read: Read, snapshot: &Snapshot, out: &mut Out<'_>) -> Exit {
     let view = BootView {
         default: now.default,
         remember: now.remember,
-        // The file's own number, not the one the page cuts to its field.
-        timeout: grub(snapshot).ok().and_then(|state| state.timeout),
+        timeout: now.timeout,
         parameters: now
             .parameters
             .map(|parameters| parameters.iter().map(ToString::to_string).collect()),

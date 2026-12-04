@@ -10,12 +10,13 @@ use tokio::runtime::Runtime;
 use toolbox_cli::Exit;
 use toolbox_cli::args::{BootKey, BootSet, KernelArgs, Read};
 use toolbox_cli::output::Paint;
-use toolbox_core::domains::{CurrentLoader, SdBootKernel};
-use toolbox_core::features::boot::view::EntryRow;
+use toolbox_core::ChangeSet;
+use toolbox_core::features::boot::view::{BootEntryId, EntryRow};
 use toolbox_core::features::boot::{self as boot, kernel, set_loader};
-use toolbox_core::{ChangeSet, Snapshot};
 use toolbox_plan::sdboot::{LoaderSetting, LoaderTimeout, SdBootMenu};
 use toolbox_plan::{LoaderDefault, PackageName, Plan, Toggle};
+use toolbox_state::Snapshot;
+use toolbox_state::boot::{CurrentLoader, SdBootKernel};
 use toolbox_system::{BootMenuSource as _, MenuRead, SystemBootMenu};
 
 use super::{entry_listing, unknown_kernel};
@@ -87,9 +88,9 @@ pub fn view(menu: &SdBootMenu, kernel: Option<&SdBootKernel>) -> SdBootView {
 pub fn rows(menu: &SdBootMenu) -> Vec<EntryRow> {
     menu.choosable()
         .map(|entry| EntryRow {
-            entry: entry.id.as_str().to_owned(),
+            entry: BootEntryId::SdBoot(entry.id.clone()),
             title: entry.title.clone(),
-            parent: String::new(),
+            parent: None,
         })
         .collect()
 }

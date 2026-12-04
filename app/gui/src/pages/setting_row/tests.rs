@@ -1,6 +1,7 @@
 use egui::{Rect, Sense, vec2};
 use egui_kittest::kittest::Queryable as _;
 use toolbox_gui_kit::tokens;
+use toolbox_gui_kit::widgets::Place;
 
 use super::{Words, row};
 
@@ -19,7 +20,7 @@ fn the_control_of_a_long_setting_is_centred_on_the_whole_row() {
             };
 
             let top = ui.cursor().top();
-            row(ui, true, &words, 160.0, |ui| {
+            row(ui, Place::First, &words, 160.0, |ui| {
                 placed.1 = ui.allocate_exact_size(vec2(160.0, 34.0), Sense::click()).0;
             });
 

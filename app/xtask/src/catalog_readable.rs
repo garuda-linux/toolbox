@@ -6,13 +6,11 @@
 #[cfg(test)]
 mod tests;
 
-use std::fs;
-
 use toolbox_catalog::{ConfigFileCatalog, ConfigSection};
 use toolbox_plan::ConfigEntryLocation;
 
 use crate::catalogs::SOURCE_DIR;
-use crate::{Failure, Mode, read_optional, root};
+use crate::{Failure, Mode, read_optional, root, write_file};
 
 /// The generated file, relative to the repository root.
 pub const TARGET: &str = "crates/plan/src/config_file/readable.rs";
@@ -122,7 +120,7 @@ pub fn catalog_readable(mode: Mode) -> Result<String, Failure> {
                     "{TARGET} is out of date: run `cargo xtask catalog-readable`"
                 )]));
             }
-            Mode::Write => fs::write(&target, text).map_err(|error| {
+            Mode::Write => write_file(&target, text).map_err(|error| {
                 Failure::Problems(vec![format!("cannot write {TARGET}: {error}")])
             })?,
             Mode::DryRun => {}

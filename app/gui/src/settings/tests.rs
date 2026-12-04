@@ -2,14 +2,17 @@ use core::time::Duration;
 use std::path::Path;
 use std::time::Instant;
 
-use toolbox_config::{Autostart, RefreshInterval, SettingChange, Settings};
+use toolbox_config::{Autostart, Minutes, RefreshInterval, SettingChange, Settings};
 use toolbox_gui_kit::toasts::{self, Toasts};
+use toolbox_plan::Toggle;
 
 use super::{FileStore, SettingsStore as _};
 use crate::testing::PATIENCE;
 use crate::window_state::{self, WindowState};
 
-const FORTY_FIVE: SettingChange = SettingChange::Refresh(RefreshInterval::Minutes(45));
+fn forty_five() -> SettingChange {
+    SettingChange::Refresh(RefreshInterval::Every(Minutes::new(45).unwrap()))
+}
 
 fn eventually(done: impl Fn() -> bool) -> bool {
     let start = Instant::now();
@@ -47,11 +50,11 @@ fn a_change_reaches_the_file() {
     let dir = tempfile::tempdir().unwrap();
     let (store, _) = store(dir.path());
 
-    store.save(FORTY_FIVE);
+    store.save(forty_five());
 
     let path = dir.path().join("settings.toml");
     assert!(eventually(
-        || Settings::load(&path).settings == changed(&FORTY_FIVE)
+        || Settings::load(&path).settings == changed(&forty_five())
     ));
 }
 
@@ -72,13 +75,13 @@ fn a_change_is_written_before_the_store_is_gone() {
     let dir = tempfile::tempdir().unwrap();
     let (store, autostart) = store(dir.path());
 
-    store.save(FORTY_FIVE);
+    store.save(forty_five());
     store.set_autostart(true);
     drop(store);
 
     assert_eq!(
         Settings::load(&dir.path().join("settings.toml")).settings,
-        changed(&FORTY_FIVE)
+        changed(&forty_five())
     );
     assert!(autostart.is_enabled());
 }
@@ -88,13 +91,18 @@ fn a_change_keeps_a_key_the_command_line_wrote_meanwhile() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("settings.toml");
     let (store, _) = store(dir.path());
-    changed(&SettingChange::Aur(true)).save(&path).unwrap();
+    changed(&SettingChange::Aur(Toggle::On))
+        .save(&path)
+        .unwrap();
 
-    store.save(FORTY_FIVE);
+    store.save(forty_five());
     drop(store);
 
     let saved = Settings::load(&path).settings;
-    assert_eq!(saved.status.refresh, RefreshInterval::Minutes(45));
+    assert_eq!(
+        saved.status.refresh(),
+        RefreshInterval::Every(Minutes::new(45).unwrap())
+    );
     assert!(saved.packages.show_aur);
 }
 
@@ -103,7 +111,7 @@ fn the_note_of_an_unsaved_setting_names_the_cause() {
     let texts = notes_of(
         |blocker| (blocker.join("settings.toml"), None),
         |store| {
-            store.save(FORTY_FIVE);
+            store.save(forty_five());
         },
     );
 

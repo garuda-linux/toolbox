@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 
 use tempfile::TempDir;
 use toolbox_plan::testing::accounts::PASSWD;
-use toolbox_plan::{Caller, InstallReason, LAST_USER_ID, UserId};
+use toolbox_plan::{AccountId, Caller, InstallReason, LAST_USER_ID};
 
 use super::{HOME, octopi, passwd_with_caller, system, uid};
 use crate::aur::route::{RouteProblemError, route, route_user_id};
@@ -30,13 +30,14 @@ struct Case {
     setup: fn(&Path),
 }
 
-fn user_id(raw: u32) -> UserId {
-    UserId::new(raw).unwrap()
+fn user_id(raw: u32) -> AccountId {
+    AccountId::new(raw).unwrap()
 }
 
 fn kind(problem: &RouteProblemError) -> &'static str {
     match problem {
         RouteProblemError::NoAccount(_) => "NoAccount",
+        RouteProblemError::SystemAccount(_) => "SystemAccount",
         RouteProblemError::Passwd(_) => "Passwd",
         RouteProblemError::Home { home: _, error: _ } => "Home",
         RouteProblemError::Cache(_) => "Cache",
@@ -275,11 +276,11 @@ fn the_user_side_builds_in_the_home_passwd_names() {
     ));
 }
 
-/// Root and ids above the range of accounts get what an id without an
-/// entry gets, as before the route took a [`UserId`].
+/// Root and `nobody` get what an id without an entry gets. A uid past the
+/// range of people is an account, as it is for the helper.
 #[test]
-fn an_id_user_id_refuses_has_no_account_on_the_route() {
-    for raw in [0, LAST_USER_ID + 1, u32::MAX] {
+fn root_and_nobody_have_no_account_on_the_route() {
+    for raw in [0, 0xFFFE] {
         assert!(
             matches!(route_user_id(raw), Err(RouteProblemError::NoAccount(id)) if id == raw),
             "{raw}"
@@ -287,4 +288,19 @@ fn an_id_user_id_refuses_has_no_account_on_the_route() {
     }
 
     assert_eq!(route_user_id(1000).ok(), Some(user_id(1000)));
+    assert_eq!(
+        route_user_id(LAST_USER_ID + 1).ok(),
+        Some(user_id(LAST_USER_ID + 1))
+    );
+}
+
+/// The helper takes no system account as its caller, so the app refuses
+/// one too.
+#[test]
+fn a_system_account_is_refused_on_the_route() {
+    assert!(matches!(
+        route_user_id(999),
+        Err(RouteProblemError::SystemAccount(999))
+    ));
+    assert_eq!(Caller::new(999), None);
 }

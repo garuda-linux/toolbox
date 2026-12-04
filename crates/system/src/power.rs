@@ -5,10 +5,9 @@
 #[cfg(test)]
 mod tests;
 
-use toolbox_plan::UnitScope;
 use zbus::OwnedFd;
 
-use crate::bus::{CALL_TIMEOUT, CallError, INTERACTIVE_TIMEOUT, bounded, connect};
+use crate::bus::{Bus, CALL_TIMEOUT, CallError, INTERACTIVE_TIMEOUT, bounded, connect};
 
 /// Interactive, so polkit may show a password prompt when other users are
 /// logged in or the policy wants one.
@@ -49,7 +48,7 @@ trait Login {
 ///
 /// The failure to reach logind or its refusal.
 pub async fn inhibit_shutdown(why: &str) -> Result<ShutdownLock, CallError> {
-    let connection = connect(UnitScope::System).await?;
+    let connection = connect(Bus::System).await?;
     let Inhibit {
         what,
         who,
@@ -86,7 +85,7 @@ const fn inhibit(why: &str) -> Inhibit<'_> {
 ///
 /// The failure to reach logind or its refusal.
 pub async fn reboot() -> Result<(), CallError> {
-    let connection = connect(UnitScope::System).await?;
+    let connection = connect(Bus::System).await?;
 
     bounded(INTERACTIVE_TIMEOUT, async {
         LoginProxy::new(&connection)

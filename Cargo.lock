@@ -5655,6 +5655,7 @@ dependencies = [
  "toolbox-state",
  "toolbox-text",
  "tracing",
+ "zeroize",
 ]
 
 [[package]]
@@ -5885,6 +5886,7 @@ dependencies = [
  "tempfile",
  "thiserror 2.0.21",
  "tracing",
+ "zeroize",
 ]
 
 [[package]]
@@ -5915,12 +5917,14 @@ dependencies = [
  "toolbox-system",
  "toolbox-text",
  "tracing",
+ "zeroize",
 ]
 
 [[package]]
 name = "toolbox-state"
 version = "7.0.0"
 dependencies = [
+ "jiff",
  "regex",
  "serde",
  "serde_json",
@@ -5937,8 +5941,10 @@ dependencies = [
  "alpm",
  "ashpd",
  "futures-lite",
+ "futures-util",
  "jiff",
  "parking_lot",
+ "percent-encoding",
  "rustix 1.1.6",
  "serde",
  "serde_json",
@@ -5974,6 +5980,7 @@ version = "7.0.0"
 dependencies = [
  "serde",
  "serde_json",
+ "strum",
 ]
 
 [[package]]

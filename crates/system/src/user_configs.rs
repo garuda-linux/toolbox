@@ -11,7 +11,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 use toolbox_config::Paths;
-use toolbox_plan::{MAX_CONFIG_BYTES, UserConfigEdit};
+use toolbox_plan::{MAX_CONFIG_BYTES, Toggle, UserConfigEdit};
 use toolbox_state::parts::UserConfigStates;
 
 use crate::error::ProbeError;
@@ -65,13 +65,13 @@ impl UserConfigSource for HomeConfigs {
                 .and_then(|file| toolbox_fs::read_capped::<Vec<u8>>(file, MAX_CONFIG_BYTES))
             {
                 Ok(Some(bytes)) => {
-                    states.insert(edit.clone(), edit.is_on(Some(&bytes)));
+                    states.insert(edit.clone(), Toggle::from_on(edit.is_on(Some(&bytes))));
                 }
                 Ok(None) => {
                     tracing::debug!("{} is larger than {MAX_CONFIG_BYTES} bytes", path.display());
                 }
                 Err(error) if error.kind() == io::ErrorKind::NotFound => {
-                    states.insert(edit.clone(), edit.is_on(None));
+                    states.insert(edit.clone(), Toggle::from_on(edit.is_on(None)));
                 }
                 Err(error) => tracing::debug!("{} is not readable: {error}", path.display()),
             }

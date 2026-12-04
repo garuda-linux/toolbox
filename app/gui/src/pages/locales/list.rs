@@ -40,7 +40,7 @@ pub struct Line<'a> {
     pub queued: bool,
 }
 
-pub type Rows = RowCache<(bool, bool, Same<toolbox_core::Snapshot>, u64, Look), Vec<LocaleItem>>;
+pub type Rows = RowCache<(bool, bool, Same<toolbox_state::Snapshot>, u64, Look), Vec<LocaleItem>>;
 
 impl ListItem for LocaleItem {
     fn key(&self) -> &str {

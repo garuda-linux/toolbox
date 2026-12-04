@@ -5,7 +5,6 @@ use std::borrow::Cow;
 use egui::{Context, Sense, Ui, Vec2};
 pub use text::repository;
 use text::{optional_tag, origin_line, tags, text};
-use toolbox_core::features::packages::IndexEntry;
 use toolbox_core::features::packages::list::{self, Catalog, Filter, row_state};
 use toolbox_gui_kit::widgets::{
     ButtonKind, ListItem, RowState, Tone, Wrap, named_pill_button, pill_width, push_height,
@@ -13,6 +12,7 @@ use toolbox_gui_kit::widgets::{
 };
 use toolbox_gui_kit::{UiExt as _, icons, tokens};
 use toolbox_plan::{PackageName, Toggle};
+use toolbox_state::packages::IndexEntry;
 
 use super::{PackagesPage, remove};
 use crate::artwork::Artwork;

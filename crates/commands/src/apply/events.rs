@@ -115,8 +115,8 @@ impl Events {
                 let (said, hint) = refused(*refusal);
                 error_with(&format!("not carried out: {said}"), Some(hint), None)
             }
-            Report::Problem(Problem::HelperFailed { kind, detail }) => {
-                error(failed(*kind), Some(detail))
+            Report::Problem(Problem::HelperFailed(fault)) => {
+                error(failed(fault.kind()), Some(&fault.detail()))
             }
             Report::Busy { plan: _ } => error("another change is still running", None),
             Report::PlanFinished { plan: _, succeeded } => done(*succeeded),
@@ -197,6 +197,10 @@ pub fn planned(plan: &Plan) -> String {
         .map(|step| step.action.command_lines())
         .collect();
 
+    plan_line(&commands)
+}
+
+pub fn plan_line(commands: &[Vec<String>]) -> String {
     let steps = commands
         .iter()
         .enumerate()

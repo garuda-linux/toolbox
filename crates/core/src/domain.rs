@@ -18,9 +18,7 @@ use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use toolbox_plan::{PlannedAction, Toggle};
 
-/// The user's wish for something that can be on or off, shared with the
-/// probes that read the current state.
-pub(crate) use self::sealed::Sealed;
+pub use self::sealed::Sealed;
 use crate::Snapshot;
 use crate::outcome::Outcome;
 use crate::summary_code::SummaryCode;

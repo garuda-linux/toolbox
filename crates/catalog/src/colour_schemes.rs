@@ -181,6 +181,8 @@ fn checked(entry: RawScheme, seen: &mut BTreeSet<String>) -> Result<ColourScheme
         return Err(RuleError::EmptyName);
     }
 
+    source::hides_nothing(&entry.name)?;
+
     if !is_web_url(&entry.source) {
         return Err(RuleError::BadUrl(entry.source));
     }

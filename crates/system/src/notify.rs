@@ -8,10 +8,9 @@ use core::fmt::Debug;
 use std::collections::BTreeMap;
 
 use tokio::runtime::Handle;
-use toolbox_plan::UnitScope;
 use zbus::Variant;
 
-use crate::bus::{CALL_TIMEOUT, CallError, bounded, connect};
+use crate::bus::{Bus, CALL_TIMEOUT, CallError, bounded, connect};
 
 const APP_NAME: &str = "Garuda Toolbox";
 const APP_ICON: &str = "garuda-toolbox";
@@ -105,7 +104,7 @@ fn notify_body(notification: &Notification) -> NotifyBody<'_> {
 }
 
 async fn send(notification: &Notification) -> Result<(), CallError> {
-    let connection = connect(UnitScope::User).await?;
+    let connection = connect(Bus::Session).await?;
     let (app, replaces, icon, summary, body, actions, hints, timeout) = notify_body(notification);
 
     bounded(CALL_TIMEOUT, async {

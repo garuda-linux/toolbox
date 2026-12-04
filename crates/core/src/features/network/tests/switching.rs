@@ -1,10 +1,10 @@
 //! Loading and unloading at once, as the drivers list's button offers it.
 
 use toolbox_plan::Toggle;
+use toolbox_state::settings::CurrentWifiBackend;
 
 use super::drivers::{facts, module};
 use crate::Snapshot;
-use crate::domains::CurrentWifiBackend;
 use crate::features::network::{
     SwitchRefusal, plan_load, plan_switch, plan_unload, switches_drivers,
 };

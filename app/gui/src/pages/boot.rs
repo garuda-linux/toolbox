@@ -11,17 +11,17 @@ mod tests;
 use std::borrow::Cow;
 
 use egui::Ui;
-use toolbox_core::domains::BootLoader;
 use toolbox_core::features::boot::edit::Edit;
 use toolbox_core::features::boot::view::{self, Page, Probed, Readiness};
 use toolbox_core::features::boot::{Flag, kernel};
 use toolbox_gui_kit::widgets::{
-    Question, Tone, banner, card, empty_state, empty_state_action, question, row_height,
+    Asked, Question, Tone, banner, card, empty_state, empty_state_action, question, row_height,
     skeleton_rows, text_block_height,
 };
 use toolbox_gui_kit::{UiExt as _, icons};
 use toolbox_plan::PackageName;
 use toolbox_services::boot_menu::Menu;
+use toolbox_state::boot::BootLoader;
 use toolbox_system::{FailedProbes, Host, Probe};
 
 use super::header::refresh_header_reading;
@@ -243,21 +243,21 @@ fn risky(ctx: &egui::Context, context: &PageContext<'_>, value: &str) -> bool {
 
     let asked = question(ctx, egui::Id::unique("toolbox_gui::boot::risky"), texts);
 
-    match (asked.confirmed, asked.done) {
-        (true, _) => send(
+    match asked {
+        Asked::Confirmed => send(
             context,
             Edit::AddParameter {
                 text: value.to_owned(),
                 confirmed: true,
             },
         ),
-        (false, true) => context
+        Asked::Dismissed => context
             .commands
             .send(AppCommand::DismissRefusal(PageId::Boot)),
-        (false, false) => {}
+        Asked::Open => {}
     }
 
-    asked.confirmed
+    asked.is_confirmed()
 }
 
 /// A kernel the Kernels page proposed as the default, until answered.

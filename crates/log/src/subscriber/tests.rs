@@ -28,6 +28,7 @@ fn the_level_changes_while_running() {
 
     assert_eq!(*lines.lock(), ["shown"]);
     assert_eq!(reload.describe(), "log level debug");
+    assert_eq!(log::max_level(), log::LevelFilter::Debug);
 }
 
 #[test]

@@ -8,7 +8,7 @@ use egui_kittest::kittest::Queryable as _;
 use toolbox_gui_kit::fonts::{BODY, SMALL, Weight};
 use toolbox_gui_kit::testing::{capitals_top, harness, painted_text};
 use toolbox_gui_kit::tokens;
-use toolbox_gui_kit::widgets::{Tone, Wrap, card, card_row, rich, tag, title_line};
+use toolbox_gui_kit::widgets::{Place, Tone, Wrap, card, card_row, rich, tag, title_line};
 
 use super::text_rect;
 
@@ -46,10 +46,10 @@ fn drawn() -> (Harness<'static, Rows>, Rows) {
     let mut harness = harness(800.0, 300.0).build_ui_state(
         |ui, rows: &mut Rows| {
             card(ui, |ui| {
-                rows.tagged = card_row(ui, true, |ui| row(ui, (TAGGED, TAGGED_LINE, true)))
+                rows.tagged = card_row(ui, Place::First, |ui| row(ui, (TAGGED, TAGGED_LINE, true)))
                     .response
                     .rect;
-                rows.plain = card_row(ui, false, |ui| row(ui, (PLAIN, PLAIN_LINE, false)))
+                rows.plain = card_row(ui, Place::Rest, |ui| row(ui, (PLAIN, PLAIN_LINE, false)))
                     .response
                     .rect;
             });

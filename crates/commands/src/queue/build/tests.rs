@@ -6,16 +6,17 @@ use std::sync::Arc;
 
 use toolbox_aur::{Answer, AurError, AurSource, Cache, Transport};
 use toolbox_cli::args::{Confirm, PackageInstall};
-use toolbox_core::domains::{AurPackages, InstalledPackages};
+use toolbox_core::ChangeSet;
+use toolbox_core::domains::AurPackages;
 use toolbox_core::features::maintenance::Program;
-use toolbox_core::features::packages::aur::{AurIndex, AurPackage};
-use toolbox_core::{ChangeSet, Snapshot};
 use toolbox_https::{ClientError, Clock, RequestError, Validators};
 use toolbox_plan::sdboot::SdBootMenu;
 use toolbox_plan::{FetchRefusal, MergeCopy, PackageName, UnitScope};
 use toolbox_services::catalogs::Catalogs;
-use toolbox_state::aur::{AurRoute, RouteKind};
+use toolbox_state::Snapshot;
+use toolbox_state::aur::{AurIndex, AurPackage, AurRoute, RouteKind};
 use toolbox_state::kernels::DkmsEntry;
+use toolbox_state::parts::InstalledPackages;
 use toolbox_state::services::UnitInfo;
 use toolbox_system::systemd::UnitList;
 use toolbox_system::{ConfigReadError, MergePair, ProbeError};
@@ -34,7 +35,7 @@ impl AurSource for Copy {
         self.reads.fetch_add(1, Ordering::SeqCst);
         Ok(AurIndex {
             packages: ["paru-bin", "yay-bin"].map(package).to_vec(),
-            downloaded: 0,
+            downloaded: jiff::Timestamp::UNIX_EPOCH,
             stale: false,
         })
     }
@@ -118,8 +119,8 @@ fn package(text: &str) -> AurPackage {
         popularity: 0.0,
         out_of_date: None,
         maintainer: None,
-        first_submitted: 0,
-        last_modified: 0,
+        first_submitted: None,
+        last_modified: None,
         depends: Vec::new(),
         make_depends: Vec::new(),
         opt_depends: Vec::new(),

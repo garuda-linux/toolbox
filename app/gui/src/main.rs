@@ -16,7 +16,7 @@ use tokio::runtime::Handle;
 use toolbox_cli::args::Cli;
 use toolbox_commands::window::{Opening, opening};
 use toolbox_config::{Paths, Settings};
-use toolbox_core::{ChangeSet, RestoreError, Snapshot};
+use toolbox_core::{ChangeSet, RestoreError};
 use toolbox_gui::catalogs::{Catalogs, catalog_dir_from_env};
 use toolbox_gui::desktop::files::DesktopFiles;
 use toolbox_gui::desktop::follow::CatalogApps;
@@ -189,7 +189,7 @@ fn run(
         family: current_desktop.parse().unwrap_or_default(),
         saved: changes_file
             .as_deref()
-            .map(|file| queue::read(file, &Snapshot::default()))
+            .map(|file| queue::read(file, &toolbox_state::Snapshot::default()))
             .unwrap_or_default(),
         changes_file,
         catalogs: Catalogs::load(&catalog),
@@ -198,7 +198,7 @@ fn run(
         settings,
         paths: paths.clone(),
         boot_repair,
-        open: opening.page,
+        open: opening.open.map(|open| open.page),
         state: paths
             .window_state_file()
             .as_deref()
@@ -335,7 +335,7 @@ fn readers(handle: &Handle, ctx: &egui::Context, settings: &Settings) -> Readers
         probe_status(&ports::status_sources())
     });
 
-    status.every(settings.status.refresh.period());
+    status.every(settings.status.refresh().period());
 
     // One set of sources, so libalpm unpacks the sync databases once.
     let fact_sources = FactSources::system();

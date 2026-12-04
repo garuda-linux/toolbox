@@ -5,9 +5,9 @@ use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use egui::text::LayoutJob;
-use toolbox_core::features::services::ActiveState;
 use toolbox_gui_kit::widgets::Tone;
 use toolbox_plan::{UnitName, UnitScope};
+use toolbox_state::services::ActiveState;
 
 use super::super::unit_row::{UnitRow, UnitRows};
 use crate::pages::rows::actions::RowKind as _;

@@ -1,5 +1,5 @@
 use toolbox_cli::Exit;
-use toolbox_cli::output::{ColorMode, Paint, Style};
+use toolbox_cli::output::{ColorMode, Hints, Paint, Style};
 
 use super::{Json, OutputSettings, failure_text};
 
@@ -66,13 +66,17 @@ fn an_error_under_json_is_an_error_line() {
 
 #[test]
 fn quiet_leaves_the_hint_out() {
-    let quiet = PLAIN.quiet(true);
+    let quiet = PLAIN.hints(Hints::Hidden);
 
     assert_eq!(
         failure_text(quiet, "updates could not be read", "no fakeroot", false),
         "error: updates could not be read\n"
     );
     assert_eq!(quiet.hint("try again"), "");
+    assert_eq!(
+        super::said_text(quiet, "no unit sshd\ndid you mean `sshd.service`?"),
+        "error: no unit sshd\n"
+    );
 }
 
 #[test]

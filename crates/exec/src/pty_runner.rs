@@ -19,8 +19,9 @@ use toolbox_plan::procedure::{Builtin, Command, Program};
 use toolbox_plan::protocol::{Answer, Event, Outcome, TerminalSize as WireSize};
 use toolbox_plan::{Caller, ConfigText, SecretInput, StepId};
 use toolbox_pty::{Chunk, DEFAULT_SIZE, Exit, PtyCommand, Session, TerminalSize};
+use zeroize::Zeroize as _;
 
-use self::program::{after, forward_rest, pty_command, report};
+use self::program::{Cancel, after, forward_rest, pty_command, report};
 use self::shielded::Shielded;
 use crate::apply::{EventSink, Runner};
 use crate::builtin::{self, SYSTEM_ROOT};
@@ -40,14 +41,21 @@ enum Guard {
     Shielded,
 }
 
+/// A cancel outranks a finish, so neither undoes it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Ending {
+    Running,
+    /// [`Answer::Finish`] came: the running program ends on its own.
+    Finishing,
+    Cancelled,
+}
+
 #[derive(Debug)]
 pub struct PtyRunner {
     answers: Receiver<Answer>,
     environment: Environment,
     size: TerminalSize,
-    cancelled: bool,
-    /// [`Answer::Finish`] came: the running program ends on its own.
-    finishing: bool,
+    ending: Ending,
     guard: Guard,
     /// The user's home for edits of their config files, `None` in the helper.
     home: Option<PathBuf>,
@@ -65,8 +73,7 @@ impl PtyRunner {
             answers,
             environment,
             size: DEFAULT_SIZE,
-            cancelled: false,
-            finishing: false,
+            ending: Ending::Running,
             guard: Guard::Cancellable,
             home: None,
             caller: None,
@@ -106,13 +113,31 @@ impl PtyRunner {
 
     fn cancel(&mut self, session: Option<&mut Session>) {
         if let Some(running) = session
-            && !self.cancelled
-            && self.guard == Guard::Cancellable
+            && self.stoppable()
         {
             report(running.cancel(Instant::now()), "cancel");
         }
 
-        self.cancelled = true;
+        self.ending = Ending::Cancelled;
+    }
+
+    fn finish(&mut self) {
+        if self.ending == Ending::Running {
+            self.ending = Ending::Finishing;
+        }
+    }
+
+    /// A cancel would still stop the running program.
+    fn stoppable(&self) -> bool {
+        self.ending != Ending::Cancelled && self.guard == Guard::Cancellable
+    }
+
+    fn applied_cancel(&self) -> Cancel {
+        if self.ending == Ending::Cancelled && self.guard == Guard::Cancellable {
+            Cancel::Came
+        } else {
+            Cancel::Absent
+        }
     }
 
     /// The next answer within `timeout`, `None` when none came. A set stop
@@ -120,7 +145,7 @@ impl PtyRunner {
     /// same way: nothing should keep running as root without a UI. A resize
     /// is kept for the next program and handed on for the running one.
     fn next_answer(&mut self, timeout: Duration) -> Option<Answer> {
-        if !self.cancelled && self.stop_requested() {
+        if self.ending != Ending::Cancelled && self.stop_requested() {
             tracing::info!("asked to stop by a signal");
             return Some(Answer::Cancel);
         }
@@ -143,8 +168,7 @@ impl PtyRunner {
         while let Some(answer) = self.next_answer(Duration::ZERO) {
             match (answer, session.as_deref_mut()) {
                 (Answer::Cancel, running) => {
-                    let stops =
-                        running.is_some() && !self.cancelled && self.guard == Guard::Cancellable;
+                    let stops = running.is_some() && self.stoppable();
 
                     self.cancel(running);
 
@@ -160,11 +184,11 @@ impl PtyRunner {
                         report(running.resize(self.size), "resize");
                     }
                 }
-                (Answer::Finish, _) => self.finishing = true,
+                (Answer::Finish, _) => self.finish(),
                 (Answer::Proceed { step: _ }, _) => {
                     tracing::warn!("ignoring a proceed that no gate waits for");
                 }
-                (Answer::Input { data: _ }, None) => {}
+                (Answer::Input { mut data }, None) => data.zeroize(),
             }
         }
     }
@@ -205,7 +229,7 @@ impl PtyRunner {
 
     fn cancelled_before(&mut self) -> bool {
         self.take_answers(None);
-        self.cancelled
+        self.ending == Ending::Cancelled
     }
 
     fn execute(&mut self, step: StepId, command: &Command, sink: &mut dyn EventSink) -> Outcome {
@@ -229,10 +253,8 @@ impl PtyRunner {
             Err(error) => return failure(step, sink, format!("cannot start {what}: {error}")),
         };
 
-        let cancelled = self.cancelled && self.guard == Guard::Cancellable;
-
         match self.pump(step, &mut session, sink) {
-            Ok(exit) => after(step, exit, cancelled, sink),
+            Ok(exit) => after(step, exit, self.applied_cancel(), sink),
             Err(error) => failure(step, sink, format!("lost track of {what}: {error}")),
         }
     }
@@ -327,7 +349,7 @@ impl Runner for PtyRunner {
         sink.send(Event::Waiting { step });
 
         loop {
-            if self.cancelled || self.finishing {
+            if self.ending != Ending::Running {
                 return false;
             }
 
@@ -337,15 +359,16 @@ impl Runner for PtyRunner {
                     tracing::warn!("ignoring a proceed that does not match the gate");
                 }
                 Some(Answer::Cancel) => self.cancel(None),
-                Some(Answer::Finish) => self.finishing = true,
-                Some(Answer::Resize { size: _ } | Answer::Input { data: _ }) | None => {}
+                Some(Answer::Finish) => self.finish(),
+                Some(Answer::Input { mut data }) => data.zeroize(),
+                Some(Answer::Resize { size: _ }) | None => {}
             }
         }
     }
 
     fn finish_requested(&mut self) -> bool {
         self.take_answers(None);
-        self.finishing
+        self.ending != Ending::Running
     }
 }
 

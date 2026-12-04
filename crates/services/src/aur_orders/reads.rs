@@ -6,10 +6,11 @@ mod tests;
 
 use std::collections::BTreeSet;
 
+use toolbox_core::ChangeSet;
 use toolbox_core::domains::waiting_orders;
 use toolbox_core::features::packages::aur::needing_orders;
-use toolbox_core::{ChangeSet, Snapshot};
 use toolbox_plan::PackageName;
+use toolbox_state::Snapshot;
 
 use super::{NoOrder, Orders, fill_changes};
 

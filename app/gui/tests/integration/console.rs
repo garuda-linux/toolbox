@@ -14,8 +14,6 @@ use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable as _;
 use tokio::process::Command as Process;
 use tokio::runtime::{Handle, Runtime};
-use toolbox_core::Snapshot;
-use toolbox_core::domains::InstalledPackages;
 use toolbox_gui::snapshot::{self, SnapshotHandle};
 use toolbox_gui::testing::PATIENCE;
 use toolbox_gui::{App, Setup};
@@ -23,6 +21,8 @@ use toolbox_plan::StepId;
 use toolbox_plan::protocol::{Event, Mode, Outcome, encode};
 use toolbox_services::apply::{self, Launcher};
 use toolbox_services::queue::Queue;
+use toolbox_state::Snapshot;
+use toolbox_state::parts::InstalledPackages;
 use toolbox_system::Notifier;
 use toolbox_system::testing::notify::Recorder;
 

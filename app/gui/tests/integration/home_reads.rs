@@ -4,10 +4,11 @@
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable as _;
 use tokio::runtime::Runtime;
-use toolbox_core::{ChangeSet, Snapshot};
+use toolbox_core::ChangeSet;
 use toolbox_gui::{App, Setup, reader, snapshot};
 use toolbox_services::programs::Programs;
 use toolbox_services::queue::Queue;
+use toolbox_state::Snapshot;
 use toolbox_system::{ProbeError, Status};
 
 use crate::common::{TALL, no_note, window};

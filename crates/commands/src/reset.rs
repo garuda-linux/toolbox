@@ -14,7 +14,7 @@ use toolbox_catalog::{SKEL_ROOT, SkelCatalog, SkelEntry};
 use toolbox_cli::Exit;
 use toolbox_cli::args::{Confirm, ReadList, ResetArgs, ResetList};
 use toolbox_cli::confirm::Prompt;
-use toolbox_cli::output::{Mark, Row, json};
+use toolbox_cli::output::{Mark, Row};
 use toolbox_config::Paths;
 use toolbox_plan::EntryId;
 use toolbox_system::skel::shelf::{Outcome, SkelRow, offered, reset};
@@ -37,12 +37,6 @@ struct ResetRow {
     name: String,
     /// The files in the home folder a reset replaces.
     replaces: Vec<String>,
-}
-
-#[derive(Serialize)]
-struct Done<'a> {
-    copied: usize,
-    failed: &'a [String],
 }
 
 impl filter::Named for ResetRow {
@@ -140,7 +134,7 @@ fn chosen(
 
     for id in ids {
         let offered = rows.iter().any(|row| row.id == id.as_str());
-        let Some(entry) = catalog.entry(id.as_str()).filter(|_entry| offered) else {
+        let Some(entry) = catalog.entry(id).filter(|_entry| offered) else {
             let text = format!("no settings are called `{id}`, see `maintenance reset list`");
             return Err(
                 Refused::Unknown(text).hinted(id.as_str(), rows.iter().map(|row| row.id.as_str()))
@@ -177,7 +171,23 @@ fn carry_out(
         })
         .collect();
 
-    if !confirm.json {
+    if confirm.json {
+        let commands: Vec<Vec<String>> = entries
+            .iter()
+            .map(|entry| {
+                entry
+                    .files()
+                    .iter()
+                    .map(|file| {
+                        let file = file.display();
+                        format!("copy {}/{file} to ~/{file}", folders.skel_root.display())
+                    })
+                    .collect()
+            })
+            .collect();
+
+        write!(out, "{}", crate::apply::plan_line(&commands));
+    } else {
         let paint = out.paint();
         writeln!(out, "{}", paint.title("Reset settings", None));
         for file in &replaced {
@@ -214,13 +224,13 @@ fn report(outcome: &Outcome, as_json: bool, out: &mut Out<'_>) -> Exit {
         Exit::Failure
     };
 
+    let failed = format!("could not reset: {}", outcome.failed.join(", "));
     if as_json {
-        let done = Done {
-            copied: outcome.copied,
-            failed: &outcome.failed,
-        };
+        if exit != Exit::Success {
+            write!(out, "{}", crate::apply::error_line(&failed, None));
+        }
 
-        writeln!(out, "{}", json(&done));
+        write!(out, "{}", crate::apply::done_line(exit == Exit::Success));
         return exit;
     }
 
@@ -232,8 +242,7 @@ fn report(outcome: &Outcome, as_json: bool, out: &mut Out<'_>) -> Exit {
             paint.item(&format!("Reset {} files.", outcome.copied))
         );
     } else {
-        let names = outcome.failed.join(", ");
-        writeln!(out, "{}", paint.error(&format!("could not reset: {names}")));
+        writeln!(out, "{}", paint.error(&failed));
     }
 
     exit

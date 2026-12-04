@@ -5,7 +5,18 @@ const PRODUCTION: &str = "crates/exec/src/run.rs";
 
 #[test]
 fn shells_by_name_or_path_are_reported() {
-    for program in ["sh", "bash", "/bin/sh", "/usr/bin/bash"] {
+    for program in [
+        "sh",
+        "bash",
+        "/bin/sh",
+        "/usr/bin/bash",
+        "/bin/zsh",
+        "/usr/bin/dash",
+        "fish",
+        "ksh",
+        "/bin/mksh",
+        "/usr/bin/busybox",
+    ] {
         let text = format!("fn f() {{\nlet c = std::process::Command::new(\"{program}\");\n}}\n");
 
         assert_eq!(count_at(RULE, PRODUCTION, &text), 1, "{program}");

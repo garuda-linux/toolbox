@@ -1,8 +1,9 @@
 use toolbox_plan::{Toggle, UnitName, UnitScope};
+use toolbox_state::services::{ActiveState, FileState, UnitInfo};
 
 use super::rows;
 use crate::domains::{SystemUnitMasks, SystemUnits, UserUnits};
-use crate::features::services::{ActiveState, FileState, Filter, Shown, UnitInfo, UnitOrder};
+use crate::features::services::{Filter, Shown, UnitOrder};
 use crate::{ChangeSet, Snapshot};
 
 fn unit(name: &str, active: ActiveState, file_state: FileState) -> UnitInfo {

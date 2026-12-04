@@ -5,13 +5,14 @@ use toolbox_plan::{
     AccountKind, FullName, HomeChange, HomeDirectory, HomeFiles, HomeFolder, NewHome,
     PlannedAction, UserId,
 };
+use toolbox_state::accounts::Accounts;
 
 use super::super::home::{Placement, check_uid, place, set_home};
 use super::super::now::new_user;
 use super::super::rows::user_rows;
 use super::super::{Refusal, remove_user};
 use super::{queued, snapshot};
-use crate::domains::{Accounts, HomeFolders};
+use crate::domains::HomeFolders;
 use crate::test_support::user_name;
 use crate::{ChangeSet, Snapshot, plan};
 

@@ -18,6 +18,7 @@ toolbox-plan.workspace = true
 thiserror.workspace = true
 toolbox-pty.workspace = true
 toolbox-text.workspace = true
+zeroize.workspace = true
 
 [dev-dependencies]
 toolbox-fs = { workspace = true, features = ["testing"] }

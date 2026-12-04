@@ -54,7 +54,7 @@ fn settings() -> GrubSettings {
         GrubSetting::Default(DefaultEntry::Saved),
         GrubSetting::Timeout(GrubTimeout::new(10).unwrap()),
         GrubSetting::KernelParameters(KernelParameters::parse("quiet loglevel=3 splash").unwrap()),
-        GrubSetting::SaveDefault(true),
+        GrubSetting::SaveDefault(toolbox_plan::Toggle::On),
         GrubSetting::Background(Some(GrubPicture::new("/usr/share/my-wall.png").unwrap())),
     ])
     .unwrap()

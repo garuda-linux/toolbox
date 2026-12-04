@@ -6,25 +6,36 @@
 mod tests;
 
 use toolbox_cli::args::Window;
-use toolbox_instance::activation::Activation;
-use toolbox_plan::PageName;
+use toolbox_instance::activation::{Activation, Open};
+use toolbox_plan::{ActionName, PageName};
 use toolbox_services::instance::PageAction;
 use toolbox_services::page::PageId;
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct OpenPage {
+    pub page: PageId,
+    pub action: Option<PageAction>,
+}
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Opening {
-    pub page: Option<PageId>,
-    pub action: Option<PageAction>,
+    pub open: Option<OpenPage>,
 }
 
 impl Opening {
     /// The wish as a running window takes it over the session bus.
     pub fn activation(&self) -> Activation {
+        let open = self.open.and_then(|open| {
+            Some(Open {
+                page: PageName::new(open.page.slug()).ok()?,
+                action: open.action.and_then(|PageAction::Collect(selection)| {
+                    ActionName::new(selection.as_str()).ok()
+                }),
+            })
+        });
+
         Activation {
-            page: self.page.and_then(|page| PageName::new(page.slug()).ok()),
-            action: self
-                .action
-                .and_then(|PageAction::Collect(selection)| PageName::new(selection.as_str()).ok()),
+            open,
             ..Activation::default()
         }
     }
@@ -58,39 +69,45 @@ pub fn opening(window: &Window) -> Result<Opening, OpeningError> {
             .transpose()?
     };
 
+    let Some(page) = page else {
+        return window.action.as_ref().map_or_else(
+            || Ok(Opening::default()),
+            |id| Err(OpeningError::NoAction(id.clone())),
+        );
+    };
+
     let action = window
         .action
         .as_ref()
         .map(|id| match page {
-            Some(PageId::Diagnostics) => id
+            PageId::Diagnostics => id
                 .as_ref()
                 .parse()
                 .map(PageAction::Collect)
                 .map_err(|_unknown| OpeningError::NoAction(id.clone())),
-            Some(
-                PageId::Home
-                | PageId::Setup
-                | PageId::Components
-                | PageId::Gaming
-                | PageId::Discover
-                | PageId::Packages
-                | PageId::Services
-                | PageId::SystemSettings
-                | PageId::Kernels
-                | PageId::Locales
-                | PageId::Users
-                | PageId::Configs
-                | PageId::Network
-                | PageId::Boot
-                | PageId::Maintenance
-                | PageId::BootRepair
-                | PageId::Settings
-                | PageId::Guide
-                | PageId::About,
-            )
-            | None => Err(OpeningError::NoAction(id.clone())),
+            PageId::Home
+            | PageId::Setup
+            | PageId::Components
+            | PageId::Gaming
+            | PageId::Discover
+            | PageId::Packages
+            | PageId::Services
+            | PageId::SystemSettings
+            | PageId::Kernels
+            | PageId::Locales
+            | PageId::Users
+            | PageId::Configs
+            | PageId::Network
+            | PageId::Boot
+            | PageId::Maintenance
+            | PageId::BootRepair
+            | PageId::Settings
+            | PageId::Guide
+            | PageId::About => Err(OpeningError::NoAction(id.clone())),
         })
         .transpose()?;
 
-    Ok(Opening { page, action })
+    Ok(Opening {
+        open: Some(OpenPage { page, action }),
+    })
 }

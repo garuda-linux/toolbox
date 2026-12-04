@@ -10,9 +10,10 @@ mod tests;
 
 use core::future::Future;
 use core::net::IpAddr;
-use core::pin::Pin;
+use std::sync::Arc;
 
 use futures_lite::future::zip;
+use futures_util::future::{join_all, join4};
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
@@ -158,7 +159,7 @@ where
 
     let manager: Manager = typed(manager?)?;
     let dns = dns.map_or_else(Vec::new, |dns| dns.configuration);
-    let read = in_order(
+    let read = join_all(
         manager
             .devices
             .iter()
@@ -194,21 +195,30 @@ where
         return Ok(None);
     }
 
-    let active: Active = typed(reads.all(&device.active_connection, ACTIVE).await?)?;
-    let (mac, link) = if device.kind == WIFI {
-        wireless(reads, path).await
-    } else {
-        wired(reads, path).await
+    let hardware = async {
+        if device.kind == WIFI {
+            wireless(reads, path).await
+        } else {
+            wired(reads, path).await
+        }
     };
 
-    let mut ipv6 = addresses(reads, &device.ip6_config, IP6).await;
+    let (active, (mac, link), mut ipv6, ipv4) = join4(
+        reads.all(&device.active_connection, ACTIVE),
+        hardware,
+        addresses(reads, &device.ip6_config, IP6),
+        addresses(reads, &device.ip4_config, IP4),
+    )
+    .await;
+
+    let active: Active = typed(active?)?;
 
     ipv6.sort_by_key(|subnet| is_link_local(subnet.address));
 
     let card = InterfaceCard {
         connection: plain(&active.id),
         dns: servers(dns, &device.interface),
-        ipv4: addresses(reads, &device.ip4_config, IP4).await,
+        ipv4,
         ipv6,
         interface: plain(&device.interface),
         mac,
@@ -333,33 +343,7 @@ fn typed<T>(value: Value) -> Result<T, CallError>
 where
     T: DeserializeOwned,
 {
-    serde_json::from_value(value).map_err(|error| unexpected(&error))
-}
-
-fn unexpected(error: &serde_json::Error) -> CallError {
-    CallError::Failed {
-        name: "unexpected properties".to_owned(),
-        description: Some(error.to_string()),
-    }
-}
-
-/// Runs `futures` at once and answers their outputs in their order.
-async fn in_order<'a, T, F>(futures: impl IntoIterator<Item = F>) -> Vec<T>
-where
-    F: Future<Output = T> + Send + 'a,
-    T: Send + 'a,
-{
-    let mut joined: Pin<Box<dyn Future<Output = Vec<T>> + Send + 'a>> =
-        Box::pin(core::future::ready(Vec::new()));
-
-    for future in futures {
-        let earlier = joined;
-        joined = Box::pin(async move {
-            let (mut outputs, output) = zip(earlier, future).await;
-            outputs.push(output);
-            outputs
-        });
-    }
-
-    joined.await
+    serde_json::from_value(value).map_err(|error| CallError::Unexpected {
+        error: Arc::new(error),
+    })
 }

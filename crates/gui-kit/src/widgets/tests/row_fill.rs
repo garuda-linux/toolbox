@@ -5,7 +5,7 @@ use egui_kittest::kittest::Queryable as _;
 
 use super::super::card::{HOVER_INSET, fill_rect};
 use super::super::{
-    CheckRowTexts, ListItem, RowHeights, RowList, card, card_row, check_row_with_line,
+    CheckRowTexts, ListItem, Place, RowHeights, RowList, card, card_row, check_row_with_line,
 };
 use crate::testing::{filled_rect, filled_rects, harness, lines_in};
 use crate::tokens;
@@ -103,7 +103,7 @@ fn a_hovered_row_has_the_same_gap_to_the_divider_above_and_below() {
 fn a_check_row_on_a_card_row_shows_only_the_card_rows_fill() {
     let mut harness = harness(400.0, 200.0).build_ui(|ui| {
         card(ui, |ui| {
-            card_row(ui, true, |ui| {
+            card_row(ui, Place::First, |ui| {
                 let texts = CheckRowTexts {
                     label: "Kitty",
                     line: "Replaces ~/.config/kitty/kitty.conf",

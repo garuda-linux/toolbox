@@ -5,16 +5,16 @@ use std::collections::BTreeSet;
 
 use strum::IntoEnumIterator as _;
 use toolbox_plan::{GrubState, HomeFolder, Toggle};
+use toolbox_state::accounts::{AccountLockFlags, Accounts, CurrentUser};
+use toolbox_state::boot::{CurrentGrub, PlymouthState};
+use toolbox_state::kernels::LinuxPackages;
+use toolbox_state::locales::{CurrentSystemLocale, EnabledLocales};
+use toolbox_state::network::drivers::ModuleFacts;
 use toolbox_state::packages::PackageGraph;
+use toolbox_state::parts::{InstalledPackages, SyncPackages};
 use toolbox_state::probes::FailedProbes;
 
-use crate::domains::{
-    AccountLockFlags, AccountLocks, Accounts, AurPackages, AurWish, CurrentGrub,
-    CurrentSystemLocale, CurrentUser, EnabledLocales, InstalledPackages, Packages, PlymouthState,
-    RemovedUsers, SyncPackages,
-};
-use crate::features::kernels::LinuxPackages;
-use crate::features::network::ModuleFacts;
+use crate::domains::{AccountLocks, AurPackages, AurWish, Packages, RemovedUsers};
 use crate::features::packages::aur::AurNames;
 use crate::features::{Guard, Refusal, Unchecked};
 use crate::test_support::{package, user_name};

@@ -7,13 +7,14 @@ use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
 use tempfile::TempDir;
 use tokio::runtime::Runtime;
-use toolbox_core::domains::{InstalledPackages, SyncPackages};
-use toolbox_core::{ChangeSet, Snapshot};
+use toolbox_core::ChangeSet;
 use toolbox_gui::catalogs::Catalogs;
 use toolbox_gui::pictures::{PictureFinder, Pictures};
 use toolbox_gui::{App, Setup, snapshot};
 use toolbox_plan::PackageName;
 use toolbox_services::queue::Queue;
+use toolbox_state::Snapshot;
+use toolbox_state::parts::{InstalledPackages, SyncPackages};
 
 use crate::common::{HEIGHT, packages, palette, queued_shown, type_into, wheel, window};
 use crate::look::look_for;

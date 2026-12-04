@@ -4,8 +4,9 @@
 #[cfg(test)]
 mod tests;
 
-use toolbox_core::{ChangeSet, Snapshot};
+use toolbox_core::ChangeSet;
 use toolbox_services::diagnostics::page::Changed;
+use toolbox_state::Snapshot;
 
 use super::{Answer, Handled, PageService, answers};
 use crate::command::{AppCommand, DiagnosticsCommand};

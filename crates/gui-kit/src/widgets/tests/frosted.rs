@@ -54,7 +54,7 @@ fn an_open_menu_is_frosted_in_both_themes() {
 #[test]
 fn an_open_list_is_frosted() {
     let mut harness = harness(300.0, 240.0).build_ui(|ui| {
-        _ = Select::new("Sort by", &["Name", "Size"])
+        _ = Select::new("Sort by", &[("Name", None), ("Size", None)])
             .selected(Some(0))
             .show(ui);
     });

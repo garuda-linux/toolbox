@@ -5,7 +5,7 @@
 
 use core::net::{IpAddr, Ipv6Addr};
 
-use toolbox_core::features::network::{InterfaceCard, Link, Signal, Subnet};
+use toolbox_state::network::{InterfaceCard, Link, Signal, Subnet};
 use toolbox_text::plain;
 
 pub fn cards() -> Vec<InterfaceCard> {

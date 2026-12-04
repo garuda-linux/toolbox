@@ -1,5 +1,6 @@
+use toolbox_core::ChangeSet;
 use toolbox_core::features::configs::Refusal;
-use toolbox_core::{ChangeSet, Snapshot};
+use toolbox_state::Snapshot;
 
 use crate::command::{AppCommand, ConfigsCommand};
 use crate::configs::Configs;

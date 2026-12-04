@@ -19,7 +19,7 @@ fn painted(text: &str, draw: impl FnMut(&mut egui::Ui)) -> (Color32, tokens::Tok
 #[test]
 fn a_section_detail_is_secondary_text() {
     let (colour, tokens) = painted("2/8", |ui| {
-        SectionHeading::new("Audio", "2/8").show(ui);
+        SectionHeading::new("Audio").detail("2/8").show(ui);
     });
 
     assert_eq!(colour, tokens.secondary);

@@ -4,32 +4,41 @@
 #[cfg(test)]
 mod tests;
 
-use toolbox_core::{Snapshot, domains};
-use toolbox_instance::bus::queue::{Question, Refusal};
+use toolbox_core::domains;
+use toolbox_instance::bus::queue::{Answered, Question, Refusal};
+use toolbox_state::Snapshot;
 
 use super::Queue;
 use super::edit::QueueEdit;
 
+/// What the Console does while a command asks.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Console {
+    Idle,
+    /// A change queued now could be dropped as done once the plan
+    /// succeeds.
+    Applying,
+}
+
 impl Queue {
-    /// Answers `question`. `busy` while the Console runs a plan: a change
-    /// queued then could be dropped as done once the plan succeeds.
-    ///
     /// # Errors
     ///
-    /// [`Refusal::Busy`] for an edit while `busy`, [`Refusal::Invalid`]
-    /// for one that does not parse.
+    /// [`Refusal::Busy`] for an edit while the Console applies,
+    /// [`Refusal::Invalid`] for one that does not parse.
     pub fn answer(
         &mut self,
         question: Question,
-        busy: bool,
+        console: Console,
         snapshot: &Snapshot,
-    ) -> Result<String, Refusal> {
+    ) -> Result<Answered, Refusal> {
         match question {
-            Question::Changes => serde_json::to_string(&self.changes.to_saved()).map_err(|error| {
-                tracing::warn!("the queue could not be told: {error}");
-                Refusal::Invalid
-            }),
-            Question::Edit(_) if busy => Err(Refusal::Busy),
+            Question::Changes => serde_json::to_string(&self.changes.to_saved())
+                .map(Answered::Changes)
+                .map_err(|error| {
+                    tracing::warn!("the queue could not be told: {error}");
+                    Refusal::Invalid
+                }),
+            Question::Edit(_) if console == Console::Applying => Err(Refusal::Busy),
             Question::Edit(text) => {
                 let domains = domains::all().map_err(|error| {
                     tracing::error!("the change domains are broken: {error}");
@@ -47,7 +56,7 @@ impl Queue {
                     edit.add.len()
                 );
                 self.take(&edit, &domains, snapshot);
-                Ok(String::new())
+                Ok(Answered::Edited)
             }
         }
     }

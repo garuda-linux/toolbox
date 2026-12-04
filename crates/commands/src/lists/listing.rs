@@ -8,8 +8,8 @@ use core::fmt::Write as _;
 use std::borrow::Cow;
 
 use toolbox_cli::output::{Mark, Row};
-use toolbox_core::features::services::ActiveState;
 use toolbox_plan::{ShellPath, Toggle, UnitScope, UserName};
+use toolbox_state::services::ActiveState;
 
 use super::{GroupRow, KernelRow, LocaleRow, ServiceRow, ToggleRow, UserRow};
 use crate::out::Listing;

@@ -7,12 +7,13 @@ use std::sync::Arc;
 use egui::Ui;
 use egui::text::LayoutJob;
 use toolbox_core::features::services::view::Row;
-use toolbox_core::features::services::{ActiveState, asks_first, critical, does_nothing};
+use toolbox_core::features::services::{asks_first, critical, does_nothing};
 use toolbox_gui_kit::fonts::{self, BODY, SMALL, Weight};
 use toolbox_gui_kit::icons::{self, Icon};
 use toolbox_gui_kit::tokens;
 use toolbox_gui_kit::widgets::{ListItem, Tone, highlighted};
 use toolbox_plan::{UnitName, UnitOperation, UnitScope};
+use toolbox_state::services::ActiveState;
 
 use super::ask::Pending;
 use super::texts;

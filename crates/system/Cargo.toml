@@ -17,6 +17,8 @@ testing = ["toolbox-state/testing"]
 alpm.workspace = true
 ashpd.workspace = true
 futures-lite = { workspace = true, features = ["alloc"] }
+futures-util = { workspace = true, features = ["alloc"] }
+percent-encoding = { workspace = true, features = ["alloc"] }
 tracing.workspace = true
 parking_lot.workspace = true
 rustix = { workspace = true, features = ["fs", "process", "thread"] }

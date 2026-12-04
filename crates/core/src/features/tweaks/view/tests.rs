@@ -3,13 +3,12 @@ use std::collections::{BTreeMap, BTreeSet};
 use toolbox_plan::{
     DnsProvider, GarudaUpdateFlag, ShellPath, Toggle, UserName, VariantArray as _, WifiBackend,
 };
+use toolbox_state::parts::{AvailableShells, CurrentShells};
 use toolbox_state::probes::{FailedProbes, Probe};
+use toolbox_state::settings::{CurrentDns, CurrentWifiBackend, GarudaUpdateConfig, HblockState};
 
 use super::{Choices, Flip, Pick, Read, flag_id, garuda_update_tally};
-use crate::domains::{
-    AvailableShells, CurrentDns, CurrentShells, CurrentWifiBackend, Dns, GarudaUpdateConfig,
-    GarudaUpdateFlags, Hblock, HblockState, LoginShells,
-};
+use crate::domains::{Dns, GarudaUpdateFlags, Hblock, LoginShells};
 use crate::{ChangeSet, Single, Snapshot};
 
 fn chosen<T>(pick: &Pick<T>) -> Option<&T> {
@@ -98,7 +97,7 @@ fn dns_and_wifi_show_the_queued_wish_before_the_systems() {
 #[test]
 fn switches_show_the_queued_wish_before_the_systems_state() {
     let mut snapshot = Snapshot::default();
-    snapshot.insert(HblockState(false));
+    snapshot.insert(HblockState(Toggle::Off));
     snapshot.insert(GarudaUpdateConfig(BTreeSet::from([
         GarudaUpdateFlag::UpdateAur,
     ])));
@@ -156,7 +155,7 @@ fn a_part_that_was_read_is_known_whatever_failed_besides() {
 #[test]
 fn the_shell_and_network_tally_counts_ad_blocking_only() {
     let mut snapshot = Snapshot::default();
-    snapshot.insert(HblockState(true));
+    snapshot.insert(HblockState(Toggle::On));
     let choices = Choices::of(&snapshot, &ChangeSet::default(), None);
 
     let (tally, read) = choices.shell_network_tally(|id| id == "tweaks-hblock");

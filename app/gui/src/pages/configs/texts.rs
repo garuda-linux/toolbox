@@ -3,11 +3,12 @@ use std::borrow::Cow;
 use egui::Context;
 use toolbox_catalog::LoadProblem;
 use toolbox_core::features::RefusalText as _;
-use toolbox_core::features::configs::Row;
+use toolbox_core::features::configs::EntryRow;
 use toolbox_core::features::configs::session::{
     EditedFile, Phase, Problem, ProblemCode, Session, Stage,
 };
 use toolbox_plan::FetchRefusal;
+use toolbox_state::configs::Link;
 
 use crate::i18n::Arg;
 use crate::{catalog_texts, i18n};
@@ -177,8 +178,9 @@ pub fn status(ctx: &Context, session: &Session) -> Option<Cow<'static, str>> {
 
 /// The one status line of a row: why it is not edited, that it is only
 /// shown, that saving needs a password, or where its link leads.
-pub(super) fn row_status(ctx: &Context, row: &Row) -> Cow<'static, str> {
-    let id = match row.refusal {
+pub(super) fn row_status(ctx: &Context, row: &EntryRow) -> Cow<'static, str> {
+    let link = row.link();
+    let id = match link.and_then(|link| link.refusal) {
         None if row.read_only => "configs-read-only",
         None => "",
         Some(FetchRefusal::Dangling) => "configs-not-edited-dangling",
@@ -196,17 +198,19 @@ pub(super) fn row_status(ctx: &Context, row: &Row) -> Cow<'static, str> {
         return i18n::text(ctx, id);
     }
 
-    if row.target.is_some() {
-        return link(ctx, row);
+    if let Some(link) = link {
+        return self::link(ctx, link);
     }
 
     Cow::default()
 }
 
-pub fn link(ctx: &Context, row: &Row) -> Cow<'static, str> {
-    let target = row.target.as_ref().map_or("", |target| target.as_str());
-
-    i18n::text_with(ctx, "configs-link", &[("target", Arg::from(target))])
+pub fn link(ctx: &Context, link: &Link) -> Cow<'static, str> {
+    i18n::text_with(
+        ctx,
+        "configs-link",
+        &[("target", Arg::from(link.target.as_str()))],
+    )
 }
 
 pub fn unreadable(ctx: &Context, problem: &LoadProblem) -> (Cow<'static, str>, String) {

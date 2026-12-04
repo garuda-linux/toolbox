@@ -5,7 +5,7 @@ use std::borrow::Cow;
 
 use egui::Ui;
 use toolbox_gui_kit::icons;
-use toolbox_gui_kit::widgets::{ActionRow, card, card_row};
+use toolbox_gui_kit::widgets::{ActionRow, Place, card, card_row};
 use toolbox_services::home::{Check, Overview};
 
 use crate::i18n;
@@ -42,7 +42,7 @@ pub(super) fn all_clear(ui: &mut Ui, overview: &Overview<'_>) {
     let detail = names.join(" · ");
 
     card(ui, |ui| {
-        card_row(ui, true, |ui| {
+        card_row(ui, Place::First, |ui| {
             ActionRow::new(icons::colour::DIALOG_POSITIVE, &title)
                 .detail(&detail)
                 .show(ui, |_| {});

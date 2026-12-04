@@ -66,7 +66,7 @@ fn queued_changes_come_first_and_push_out_the_last_step() {
     changes.want::<Packages>(
         PackageName::new("strawberry").unwrap(),
         Toggle::On,
-        &toolbox_core::Snapshot::default(),
+        &toolbox_state::Snapshot::default(),
     );
     let harness = page(PageFixture {
         changes,
@@ -142,7 +142,7 @@ fn the_news_lists_the_newest_posts_with_their_day() {
     assert!(link(&harness, "Open Post 1"));
     assert!(link(&harness, "Open Post 4"));
     assert!(!link(&harness, "Open Post 5"), "four posts only");
-    let day = crate::dates::day(&harness.ctx, 1_792_327_265);
+    let day = crate::dates::day(&harness.ctx, Timestamp::constant(1_792_327_265, 0));
     assert!(harness.query_all_by_label(&day).next().is_some());
 }
 
@@ -327,7 +327,7 @@ fn three_steps_share_one_line() {
     changes.want::<Packages>(
         PackageName::new("strawberry").unwrap(),
         Toggle::On,
-        &toolbox_core::Snapshot::default(),
+        &toolbox_state::Snapshot::default(),
     );
     let harness = page(PageFixture {
         changes,

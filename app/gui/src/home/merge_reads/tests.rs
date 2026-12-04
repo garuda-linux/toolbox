@@ -4,9 +4,9 @@ use std::sync::Arc;
 
 use parking_lot::Mutex;
 use tokio::runtime::Runtime;
-use toolbox_core::features::configs::{ConfigEntrySpec, Listing};
 use toolbox_exec::ConfigRead;
 use toolbox_plan::{ConfigFilePath, Editor, HomePath, MergeCopy};
+use toolbox_state::configs::{ConfigEntrySpec, Listing};
 use toolbox_system::{ConfigFileSource, ConfigReadError};
 
 use super::{MergeReads, Merges};

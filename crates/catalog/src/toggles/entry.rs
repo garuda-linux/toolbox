@@ -57,12 +57,7 @@ impl RawEntry {
 
 impl ToggleEntry {
     /// The stable id, unique in its catalog file.
-    pub fn id(&self) -> &str {
-        self.id.as_str()
-    }
-
-    /// [`Self::id`] as the value object a command and a refusal carry.
-    pub const fn entry_id(&self) -> &EntryId {
+    pub const fn id(&self) -> &EntryId {
         &self.id
     }
 
@@ -101,7 +96,7 @@ impl ToggleEntry {
     /// Ids of the entries turned off when this one is turned on, for
     /// example the other `LibreOffice` branch. Each is another entry of the
     /// same file.
-    pub fn conflicts(&self) -> &[String] {
+    pub fn conflicts(&self) -> &[EntryId] {
         &self.conflicts
     }
 
@@ -181,15 +176,6 @@ fn texts(title: &str, description: &str) -> Result<(), RuleError> {
         return Err(RuleError::EmptyDescription);
     }
 
-    // A text may run over lines, nothing else hidden passes.
-    [title, description]
-        .into_iter()
-        .find(|shown| {
-            shown
-                .chars()
-                .any(|ch| ch != '\n' && toolbox_text::is_hidden(ch))
-        })
-        .map_or(Ok(()), |shown| {
-            Err(RuleError::HiddenCharacter(shown.to_owned()))
-        })
+    source::hides_nothing(title)?;
+    source::hides_nothing(description)
 }

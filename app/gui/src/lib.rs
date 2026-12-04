@@ -38,6 +38,7 @@ pub mod pictures;
 pub mod power;
 mod probe_texts;
 pub mod profiling;
+pub mod read;
 pub mod reader;
 mod refused;
 pub mod schemes;

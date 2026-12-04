@@ -36,7 +36,7 @@ pub fn claim(runtime: &Runtime, opening: Opening) -> Option<(Single, Option<Held
 
     // A page action of this start runs once the window shows, as a later
     // start's would.
-    if let Some(PageAction::Collect(selection)) = opening.action {
+    if let Some(PageAction::Collect(selection)) = opening.open.and_then(|open| open.action) {
         commands.sender.send(AppCommand::Activated(Arrival {
             opens: Opens::Collect(selection),
             front: Front::Raised,
@@ -44,10 +44,8 @@ pub fn claim(runtime: &Runtime, opening: Opening) -> Option<(Single, Option<Held
     }
 
     let arrivals = Arc::new(Arrivals::new(commands.sender.clone()));
-    let wanted = opening.activation();
     let wish = Activation {
-        page: wanted.page,
-        action: wanted.action,
+        open: opening.activation().open,
         ..Activation::from_env(|key| std::env::var(key).ok())
     };
 

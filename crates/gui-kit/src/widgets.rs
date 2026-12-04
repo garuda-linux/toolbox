@@ -67,7 +67,7 @@ pub use buttons::{
     pill_width, pill_width_with_icon, push_height, refresh_button_busy, right_buttons,
     run_now_button, sidebar_button,
 };
-pub use card::{card, card_row, light_rim, padded_card};
+pub use card::{Place, card, card_row, light_rim, padded_card};
 pub use check_row::{CHECK_ROW_HEIGHT, CheckRowTexts, check_row, check_row_with_line};
 pub use chip::{
     Chip, Tone, chip, chips, counted_chips, named_chips, queued_tag, status_dot, status_dot_then,

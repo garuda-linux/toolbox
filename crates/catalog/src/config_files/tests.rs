@@ -84,7 +84,7 @@ fn sections_and_entries_keep_their_order_and_fields() {
         ]
     );
 
-    let grub = catalog.entry("grub-default").unwrap();
+    let grub = catalog.entry(&crate::id("grub-default")).unwrap();
 
     assert_eq!(grub.name(), "GRUB default");
     assert_eq!(grub.description(), Some("GRUB configuration variables"));
@@ -94,14 +94,19 @@ fn sections_and_entries_keep_their_order_and_fields() {
         matches!(grub.location(), ConfigEntryLocation::Root(path) if path.as_str() == "/etc/default/grub")
     );
 
-    let bash = catalog.entry("bash").unwrap();
+    let bash = catalog.entry(&crate::id("bash")).unwrap();
 
     assert_eq!((bash.description(), bash.url()), (None, None));
     assert!(
         matches!(bash.location(), ConfigEntryLocation::Home(path) if path.as_str() == ".bashrc")
     );
-    assert!(catalog.entry("user-units").unwrap().is_directory());
-    assert_eq!(catalog.entry("nothing"), None);
+    assert!(
+        catalog
+            .entry(&crate::id("user-units"))
+            .unwrap()
+            .is_directory()
+    );
+    assert_eq!(catalog.entry(&crate::id("nothing")), None);
 }
 
 #[test]
@@ -176,6 +181,23 @@ fn texts_must_say_something() {
         problem("[[section]]\nid = \"empty\"\ntitle = \"Empty\"\nicon = \"folder\"\n"),
         ("empty".to_owned(), RuleError::NoEntries)
     );
+}
+
+#[test]
+fn texts_hide_nothing() {
+    for (from, to, shown) in [
+        ("name = \"Bash\"", "name = \"Ba\u{200d}sh\"", "Ba\u{200d}sh"),
+        (
+            "description = \"GRUB configuration variables\"",
+            "description = \"GRUB \u{202e}variables\"",
+            "GRUB \u{202e}variables",
+        ),
+    ] {
+        assert_eq!(
+            problem(&changed(from, to)).1,
+            RuleError::HiddenCharacter(shown.to_owned())
+        );
+    }
 }
 
 #[test]
@@ -336,6 +358,10 @@ fn the_catalog_of_the_self_test_loads_under_the_same_rules() {
         ("passwd", true),
         ("sudoers", true),
     ] {
-        assert_eq!(catalog.entry(id).unwrap().is_read_only(), read_only, "{id}");
+        assert_eq!(
+            catalog.entry(&crate::id(id)).unwrap().is_read_only(),
+            read_only,
+            "{id}"
+        );
     }
 }

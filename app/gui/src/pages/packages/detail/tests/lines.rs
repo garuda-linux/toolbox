@@ -8,7 +8,7 @@ use toolbox_gui_kit::tokens;
 use super::super::super::PackagesPage;
 use super::super::super::tests::gimp_details;
 use super::{change, showing};
-use crate::packages::Read;
+use crate::read::Read;
 use crate::testing::{PageState, rect_of};
 
 fn text_top<S>(harness: &Harness<'_, S>, text: &str) -> f32 {

@@ -83,7 +83,14 @@ impl PartialEq for RequestError {
             (Self::NoAnswer(_), Self::NoAnswer(_))
             | (Self::InvalidUrl(_), Self::InvalidUrl(_))
             | (Self::Unreadable(_), Self::Unreadable(_)) => true,
-            _ => false,
+            (
+                Self::NoAnswer(_)
+                | Self::InvalidUrl(_)
+                | Self::OtherHost(_)
+                | Self::Status(_)
+                | Self::Unreadable(_),
+                _,
+            ) => false,
         }
     }
 }

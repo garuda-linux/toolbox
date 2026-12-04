@@ -3,8 +3,8 @@
 #[cfg(test)]
 mod tests;
 
-use toolbox_core::features::kernels::DkmsEntry;
-use toolbox_system::ProbeError;
+use toolbox_state::kernels::DkmsEntry;
+use toolbox_system::{ProbeError, SourceError};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Dkms {
@@ -24,8 +24,8 @@ impl Dkms {
 /// dkms ran but gave no usable answer. The page shows the reason as dkms
 /// gave it, without the probe's own prefix.
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
-#[error("{0}")]
-pub struct DkmsError(pub String);
+#[error(transparent)]
+pub struct DkmsError(pub SourceError);
 
 /// # Errors
 ///
@@ -35,9 +35,8 @@ pub fn dkms_answer(answer: Result<Vec<DkmsEntry>, ProbeError>) -> Result<Dkms, D
         Ok(entries) => Ok(Dkms::Modules(entries)),
         Err(ProbeError::Unavailable) => Ok(Dkms::NotInstalled),
         Err(ProbeError::Failed(failure)) => {
-            let reason = failure.to_string();
-            tracing::warn!("dkms status: {reason}");
-            Err(DkmsError(reason))
+            tracing::warn!("dkms status: {failure}");
+            Err(DkmsError(failure))
         }
     }
 }

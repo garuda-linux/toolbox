@@ -2,9 +2,9 @@ use std::sync::Arc;
 
 use egui::accesskit::Role;
 use egui_kittest::kittest::Queryable as _;
-use toolbox_core::Snapshot;
-use toolbox_core::features::services::{ActiveState, FileState, UnitInfo};
 use toolbox_plan::UnitName;
+use toolbox_state::Snapshot;
+use toolbox_state::services::{ActiveState, FileState, UnitInfo};
 
 use super::{NetworkPage, facts, network};
 use crate::page_service::Services;

@@ -1,6 +1,7 @@
+use toolbox_core::ChangeSet;
 use toolbox_core::features::packages::queue::Refusal;
-use toolbox_core::{ChangeSet, Snapshot};
 use toolbox_plan::{PackageName, Toggle};
+use toolbox_state::Snapshot;
 
 use crate::command::{AppCommand, PackagesCommand};
 use crate::packages::Packages;

@@ -6,17 +6,18 @@ use egui::accesskit::Role;
 use egui::{Color32, Key};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
-use toolbox_core::features::packages::OptionalDependency;
 use toolbox_core::features::packages::history::{HistoryAction, HistoryEntry};
 use toolbox_gui_kit::fonts::{self, PAGE_TITLE, Weight};
 use toolbox_gui_kit::testing::filled_rects;
 use toolbox_gui_kit::tokens;
 use toolbox_gui_kit::widgets::{MIN_TEXT_WIDTH, hue_of, icon_button_width};
+use toolbox_state::packages::OptionalDependency;
 
 use super::super::tests::{fixture, gimp_details, listed, name};
 use super::super::{PackagesPage, Side};
 use crate::command::{Command, PackagesCommand};
-use crate::packages::{Details, Read};
+use crate::packages::Details;
+use crate::read::Read;
 use crate::testing::{PageState, rect_of};
 
 fn gimp_page() -> PackagesPage {
@@ -32,7 +33,7 @@ fn showing(details: Details) -> Harness<'static, PageState<PackagesPage>> {
     harness
 }
 
-fn gimp_with(edit: impl FnOnce(&mut toolbox_core::features::packages::PackageDetails)) -> Details {
+fn gimp_with(edit: impl FnOnce(&mut toolbox_state::packages::PackageDetails)) -> Details {
     let mut details = gimp_details();
     if let Read::Known(Some(info)) = &mut details.info {
         edit(info);

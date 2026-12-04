@@ -3,7 +3,7 @@
 
 use egui::accesskit::{Role, Toggled};
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
-use toolbox_core::features::merges::choice;
+use toolbox_core::features::merges::{choice, mark};
 use toolbox_plan::testing::grub::LIMA_DEFAULT_GRUB;
 use toolbox_plan::testing::locales::LOCALE_GEN;
 use toolbox_plan::{ConfigText, MergeCopy, Resolution};
@@ -66,10 +66,10 @@ fn three() -> Shown {
     harness
 }
 
-fn merge(copy: &str, resolution: Resolution, current: &str, copied: &str) -> Command {
+fn merge(copy: &str, resolution: Resolution, copied: &str) -> Command {
     Command::from(HomeCommand::Merge {
         copy: MergeCopy::new(copy).unwrap(),
-        choice: Some(choice(resolution, Some(current), copied)),
+        choice: Some(choice(resolution, copied)),
     })
 }
 
@@ -78,8 +78,8 @@ fn pacman_merge() -> Command {
         PACMAN,
         Resolution::Merged {
             text: ConfigText::new(pacman_merged()).unwrap(),
+            current: mark(&pacman_current()),
         },
-        &pacman_current(),
         PACMAN_CONF,
     )
 }
@@ -154,7 +154,13 @@ fn picks_stay_while_another_copy_is_shown() {
         harness.state().fixture.sent(),
         [
             pacman_merge(),
-            merge(LOCALE, Resolution::TakeCopy, LOCALE_GEN, &locale_saved()),
+            merge(
+                LOCALE,
+                Resolution::TakeCopy {
+                    current: Some(mark(LOCALE_GEN))
+                },
+                &locale_saved()
+            ),
         ]
     );
 }
@@ -177,8 +183,20 @@ fn each_copy_queues_its_own_choice() {
         harness.state().fixture.sent(),
         [
             pacman_merge(),
-            merge(LOCALE, Resolution::KeepCurrent, LOCALE_GEN, &saved),
-            merge(GRUB, Resolution::TakeCopy, &grub, LIMA_DEFAULT_GRUB),
+            merge(
+                LOCALE,
+                Resolution::KeepCurrent {
+                    current: Some(mark(LOCALE_GEN))
+                },
+                &saved
+            ),
+            merge(
+                GRUB,
+                Resolution::TakeCopy {
+                    current: Some(mark(&grub))
+                },
+                LIMA_DEFAULT_GRUB
+            ),
         ]
     );
 }

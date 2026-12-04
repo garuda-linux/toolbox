@@ -5,12 +5,13 @@ use core::net::IpAddr;
 
 use toolbox_cli::Exit;
 use toolbox_cli::args::{Confirm, ModuleArgs, Read};
-use toolbox_core::Snapshot;
-use toolbox_core::features::network::{
-    DefaultRoute, Device, InterfaceCard, Link, Radio, RadioAccess, RadioKind, RadioSwitch,
-    RadioTarget, Signal, Subnet,
-};
 use toolbox_plan::{HostName, KernelModule, Toggle};
+use toolbox_state::Snapshot;
+use toolbox_state::network::hardware::Device;
+use toolbox_state::network::{
+    DefaultRoute, InterfaceCard, Link, Radio, RadioAccess, RadioKind, RadioSwitch, RadioTarget,
+    Signal, Subnet,
+};
 use toolbox_system::{NetworkSource, ProbeError};
 
 use super::interfaces::{interface_views, signal_text};

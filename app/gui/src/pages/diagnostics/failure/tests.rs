@@ -1,4 +1,4 @@
-use toolbox_core::features::diagnostics::{AnswerFault, Failure, HelperFault, Refusal};
+use toolbox_state::diagnostics::{AnswerFault, Failure, HelperFault, Refusal};
 
 use super::text;
 use crate::i18n::set_language;

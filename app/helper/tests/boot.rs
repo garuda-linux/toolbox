@@ -26,7 +26,7 @@ fn boot_actions_are_accepted_in_a_dry_run() -> TestResult {
         GrubSetting::KernelParameters(
             KernelParameters::parse("quiet splash").ok_or("no parameters")?,
         ),
-        GrubSetting::SaveDefault(true),
+        GrubSetting::SaveDefault(toolbox_plan::Toggle::On),
     ])?;
 
     let actions = vec![

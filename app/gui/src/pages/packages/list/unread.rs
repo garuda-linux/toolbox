@@ -8,9 +8,10 @@ use toolbox_gui_kit::widgets::{SkeletonRows, Tone, card, empty_state_action, ske
 use super::super::row;
 use crate::command::PackagesCommand;
 use crate::i18n;
-use crate::packages::{Packages, Read};
+use crate::packages::Packages;
 use crate::pages::PageContext;
 use crate::pages::rows::read_again_banner;
+use crate::read::Read;
 
 /// Placeholder rows while the list comes, enough to fill a window.
 const SKELETON_ROWS: usize = 6;

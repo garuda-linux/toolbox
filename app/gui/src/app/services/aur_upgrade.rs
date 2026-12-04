@@ -1,9 +1,9 @@
 //! Home's AUR button: paru's upgrade runs at once, while the split path reads
 //! the build orders of the outdated packages off the frame first.
 
-use toolbox_core::domains::InstalledPackages;
 use toolbox_core::features::packages::aur::upgrade::{AurUpgrade, Start, start};
 use toolbox_plan::Plan;
+use toolbox_state::parts::InstalledPackages;
 
 use crate::app::App;
 use crate::pages::home::HomeProblem;

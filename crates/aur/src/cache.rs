@@ -68,7 +68,7 @@ impl Cache {
                 Ok(Fetched::Fresh {
                     copy: AurIndex {
                         packages,
-                        downloaded: now.as_second(),
+                        downloaded: now,
                         stale: false,
                     },
                     validators,

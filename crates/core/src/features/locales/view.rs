@@ -7,14 +7,16 @@ mod tests;
 use std::collections::BTreeSet;
 
 use toolbox_plan::{LocaleEntry, LocaleName, PackageName, Toggle};
-
-use crate::domains::{
-    CurrentSystemLocale, EnabledLocales, InstalledPackages, Packages, SyncPackages, SystemLocales,
+use toolbox_state::locales::{
+    CurrentSystemLocale, EnabledLocales, LanguageName, LocaleNames, SupportedLocales,
 };
+use toolbox_state::parts::{InstalledPackages, SyncPackages};
+
+use crate::domains::{Packages, SystemLocales};
 use crate::features::Refused;
 use crate::features::locales::{
-    LanguageName, LanguagePack, LocaleNames, LocaleRow, PackRow, Refusal, SupportedLocales,
-    all_rows, language_packs, system_choices as offered, wanted_enabled,
+    LanguagePack, LocaleRow, PackRow, Refusal, all_rows, language_packs, system_choices as offered,
+    wanted_enabled,
 };
 use crate::features::packages::queue;
 use crate::features::toggles::Subject;

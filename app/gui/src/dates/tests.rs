@@ -4,7 +4,7 @@ use super::{day, pacman_moment};
 use crate::i18n;
 
 /// 2026-11-14 12:00 UTC, the same day in every time zone from UTC-11 to UTC+11.
-const NOON: i64 = 1_794_657_600;
+const NOON: jiff::Timestamp = jiff::Timestamp::constant(1_794_657_600, 0);
 /// [`NOON`] as pacman logs it.
 const NOON_UTC: &str = "2026-11-14T12:00:00+0000";
 

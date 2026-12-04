@@ -49,6 +49,7 @@ toolbox-privatebin.workspace = true
 toolbox-pty.workspace = true
 toolbox-services.workspace = true
 toolbox-system.workspace = true
+toolbox-state.workspace = true
 toolbox-terminal.workspace = true
 toolbox-text.workspace = true
 crossbeam-channel.workspace = true

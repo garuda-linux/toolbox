@@ -26,14 +26,8 @@ struct Built<T> {
     formatter: T,
 }
 
-/// The day `seconds` after the epoch falls on, in the system's time zone,
-/// in the language's medium date format.
-pub fn day(ctx: &Context, seconds: i64) -> String {
-    let Some(local) = local(seconds) else {
-        return String::new();
-    };
-
-    let day = local.date();
+pub fn day(ctx: &Context, time: Timestamp) -> String {
+    let day = time.to_zoned_datetime(TimeZone::system()).date();
     let formatted = iso_date(day).and_then(|date| {
         let built = cached(ctx, |preferences| {
             DateTimeFormatter::try_new(preferences, YMD::medium()).ok()
@@ -118,14 +112,6 @@ where
 
     ctx.data_mut(|data| data.insert_temp(id, Arc::clone(&built)));
     Some(built)
-}
-
-fn local(seconds: i64) -> Option<jiff::ZonedDateTime> {
-    Some(
-        Timestamp::from_second(seconds)
-            .ok()?
-            .to_zoned_datetime(TimeZone::system()),
-    )
 }
 
 fn preferences(language: &LanguageIdentifier) -> DateTimeFormatterPreferences {

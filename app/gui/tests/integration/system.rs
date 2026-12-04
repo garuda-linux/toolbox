@@ -11,14 +11,14 @@ use egui::Theme;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable as _;
 use tokio::runtime::Runtime;
-use toolbox_core::Snapshot;
-use toolbox_core::domains::{InstalledPackages, SyncPackages};
-use toolbox_core::features::kernels::LinuxPackages;
 use toolbox_gui::testing::PATIENCE;
 use toolbox_gui::{App, Setup, snapshot};
 use toolbox_plan::protocol::Mode;
 use toolbox_services::apply;
 use toolbox_services::queue::Queue;
+use toolbox_state::Snapshot;
+use toolbox_state::kernels::LinuxPackages;
+use toolbox_state::parts::{InstalledPackages, SyncPackages};
 use toolbox_system::{Probe, ProbeError, ProbeIssue};
 
 use crate::common::{HEIGHT, installing, packages, window};

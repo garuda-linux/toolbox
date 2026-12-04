@@ -2,9 +2,9 @@ use std::collections::BTreeSet;
 
 use toolbox_catalog::ToggleCatalog;
 use toolbox_plan::{PackageName, Toggle};
+use toolbox_state::parts::{InstalledPackages, SyncPackages};
 
 use super::{Query, Shown, category, groups, rows};
-use crate::domains::{InstalledPackages, SyncPackages};
 use crate::features::discover::{AppOrder, Apps};
 use crate::features::toggles::is_offered;
 use crate::test_support::entry_id;
@@ -61,7 +61,10 @@ fn system(installed: &[&str], offered: &[&str]) -> Snapshot {
 }
 
 fn ids<'apps>(shown: &[Shown<'apps>]) -> Vec<&'apps str> {
-    shown.iter().map(|row| row.hit.entry.id()).collect()
+    shown
+        .iter()
+        .map(|row| row.hit.entry.id().as_str())
+        .collect()
 }
 
 #[test]

@@ -4,13 +4,13 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use toolbox_plan::{DkmsBuild, DkmsModuleName, DkmsVersion, KernelRelease, PackageName};
-
-use crate::Snapshot;
-use crate::domains::InstalledPackages;
-use crate::features::kernels::{
+use toolbox_state::kernels::{
     DkmsEntry, KernelReleases, LinuxPackages, LocalPackage, RepoPackage, RunningKernel,
     parse_status,
 };
+use toolbox_state::parts::InstalledPackages;
+
+use crate::Snapshot;
 
 pub fn package(name: &str) -> PackageName {
     PackageName::new(name).unwrap()

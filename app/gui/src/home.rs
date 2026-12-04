@@ -10,19 +10,20 @@ use core::time::Duration;
 use std::sync::Arc;
 
 use crossbeam_channel::Receiver;
+use toolbox_core::ChangeSet;
 use toolbox_core::features::maintenance::page::{RepairRow, ToolRow};
 use toolbox_core::features::maintenance::{Program, queue_upgrade};
-use toolbox_core::features::merges;
-use toolbox_core::{ChangeSet, Snapshot};
+use toolbox_core::features::{PlanEnd, merges};
 use toolbox_gui_kit::Loadable;
 use toolbox_news::{News, NewsError};
-use toolbox_plan::{MergeCopy, PackageName, Toggle};
+use toolbox_plan::{MergeCopy, PackageName};
+use toolbox_state::Snapshot;
 use toolbox_system::{CallError, Facts, Status};
 
 pub use self::merge_reads::{MergeReads, Merges};
 use crate::command::{AppCommand, HomeCommand};
 use crate::page::PageId;
-use crate::page_service::{Handled, PageService, PlanEnd};
+use crate::page_service::{Handled, PageService};
 use crate::pages::home::{HomeFacts, HomeProblem};
 use crate::power::Power;
 use crate::programs::Programs;
@@ -218,10 +219,10 @@ impl PageService for Home {
         };
 
         match command {
-            HomeCommand::QueueUpgrade(on) => {
+            HomeCommand::QueueUpgrade(wish) => {
                 let program = self.garuda_update();
                 queue(changes, |changes| {
-                    queue_upgrade(Toggle::from_on(*on), changes, snapshot, program);
+                    queue_upgrade(*wish, changes, snapshot, program);
                 })
             }
             HomeCommand::DismissProblem => {

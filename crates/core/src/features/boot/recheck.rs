@@ -2,9 +2,10 @@
 //! the system was known, so nothing checked it.
 
 use toolbox_plan::GrubKey;
+use toolbox_state::boot::PlymouthState;
 
 use super::{Refusal, grub, kernel, plymouth_has};
-use crate::domains::{GrubDefaults, KernelKey, PlymouthState, PlymouthThemes, SdBootKernelDomain};
+use crate::domains::{GrubDefaults, KernelKey, PlymouthThemes, SdBootKernelDomain};
 use crate::features::RefusalText as _;
 use crate::{ChangeSet, Single, Snapshot};
 

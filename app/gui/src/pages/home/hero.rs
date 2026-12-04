@@ -5,7 +5,7 @@ use egui::{Label, Ui, vec2};
 use toolbox_gui_kit::fonts::{BODY, SECTION, Weight};
 use toolbox_gui_kit::widgets::{Tone, rich, status_dot, status_dot_then};
 use toolbox_gui_kit::{Loadable, UiExt as _, tokens};
-use toolbox_services::home::Overview;
+use toolbox_services::home::{Overview, Reboot};
 use toolbox_system::Host;
 
 use super::logo;
@@ -75,7 +75,7 @@ fn summary(
         return;
     };
 
-    let reboot = host.is_some_and(|host| host.reboot_pending);
+    let reboot = Reboot::of(host);
     let count = attention_rows(overview, reboot);
     if count == 0 && !overview.failed.is_empty() {
         subtitle(ui, "home-subtitle");

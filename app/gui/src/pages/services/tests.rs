@@ -10,9 +10,10 @@ use std::sync::Arc;
 use egui::accesskit::Role;
 use egui::{Key, Modifiers};
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
-use toolbox_core::features::services::{ActiveState, FileState, Shown, UnitInfo};
+use toolbox_core::features::services::Shown;
 use toolbox_gui_kit::testing::{press_until, tab_into};
 use toolbox_plan::{UnitName, UnitScope};
+use toolbox_state::services::{ActiveState, FileState, UnitInfo};
 
 use super::{ServicesPage, row};
 use crate::command::{Command, ServiceCommand};

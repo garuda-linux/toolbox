@@ -5,8 +5,7 @@ use std::sync::Arc;
 
 use egui::{Align, Galley, Label, Layout, Ui, vec2};
 use toolbox_core::features::network::{
-    Category, DriverDetail, DriverFilter, DriverRow, DriverState, ModuleFacts, driver_rows,
-    switches_drivers, visible,
+    DriverDetail, DriverFilter, DriverRow, DriverState, driver_rows, switches_drivers, visible,
 };
 use toolbox_gui_kit::fonts::{BODY, SMALL, Weight};
 use toolbox_gui_kit::row_cache::{RowCache, Same};
@@ -17,6 +16,7 @@ use toolbox_gui_kit::widgets::{
 };
 use toolbox_gui_kit::{UiExt as _, icons, tokens};
 use toolbox_plan::Toggle;
+use toolbox_state::network::drivers::{Category, ModuleFacts};
 pub(super) use unload::forget;
 
 use crate::command::{DriverAction, NetworkCommand};
@@ -67,7 +67,7 @@ pub type Rows = RowCache<
     (
         Option<DriverState>,
         Option<Category>,
-        Same<toolbox_core::Snapshot>,
+        Same<toolbox_state::Snapshot>,
         u64,
     ),
     Option<Drivers>,

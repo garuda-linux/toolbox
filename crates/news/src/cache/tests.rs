@@ -158,12 +158,19 @@ fn offline_after_six_hours_the_copy_answers_as_stale() {
 fn offline_without_a_copy_says_why_then_waits() {
     let (_folder, clock, transport, cache) = setup(vec![offline()]);
 
-    assert_eq!(cache.news(), Err(NewsError::Request(no_network())));
+    assert_eq!(
+        cache.news(),
+        Err(NewsError::Request {
+            feed: Source::Garuda,
+            error: no_network()
+        })
+    );
 
     clock.0.fetch_add(hours(1), Ordering::SeqCst);
     assert_eq!(
         cache.news(),
         Err(NewsError::Waiting {
+            feed: Source::Garuda,
             next: Timestamp::from_second(START + hours(6)).unwrap()
         })
     );
@@ -211,4 +218,15 @@ fn a_storage_error_names_its_file() {
         cache.news(),
         Err(NewsError::Storage { path, error: _ }) if path == meta
     ));
+}
+
+#[test]
+fn a_failure_names_the_feed_it_came_from() {
+    let error = NewsError::Request {
+        feed: Source::Arch,
+        error: no_network(),
+    };
+
+    assert!(error.to_string().contains("Arch Linux"), "{error}");
+    assert!(!error.to_string().contains("forum"), "{error}");
 }

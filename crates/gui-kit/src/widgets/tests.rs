@@ -74,8 +74,8 @@ use egui_kittest::kittest::{NodeT as _, Queryable as _};
 use egui_kittest::{Harness, SnapshotResults};
 
 use super::{
-    ButtonKind, NavDensity, NavLook, NavWidth, SearchTexts, Select, Tone, card, card_row, chip,
-    group_label, link_tile, menu_button, menu_heading, menu_item, nav_row, page_header,
+    ButtonKind, NavDensity, NavLook, NavWidth, Place, SearchTexts, Select, Tone, card, card_row,
+    chip, group_label, link_tile, menu_button, menu_heading, menu_item, nav_row, page_header,
     pill_button, search_field, section_heading, segmented, switch, tag,
 };
 use crate::testing::harness;
@@ -132,7 +132,7 @@ fn page(ui: &mut Ui, state: &mut Gallery) {
     ui.add_space(12.0);
     section_heading(ui, "Audio", "2/8");
     card(ui, |ui| {
-        card_row(ui, true, |ui| {
+        card_row(ui, Place::First, |ui| {
             ui.horizontal(|ui| {
                 ui.label("PipeWire");
                 tag(ui, "Turns on with Apply", Tone::Accent);
@@ -141,7 +141,7 @@ fn page(ui: &mut Ui, state: &mut Gallery) {
                 }
             });
         });
-        card_row(ui, false, |ui| {
+        card_row(ui, Place::Rest, |ui| {
             ui.horizontal(|ui| {
                 ui.label("JamesDSP");
                 tag(ui, "Needs PipeWire", Tone::Neutral);
@@ -274,7 +274,7 @@ fn a_link_tile_is_a_named_link() {
 fn a_select_opens_its_options_and_reports_the_pick() {
     let mut harness = harness(400.0, 300.0).build_ui_state(
         |ui, picked: &mut Option<usize>| {
-            let options = ["Bash", "Zsh", "Fish"];
+            let options = [("Bash", None), ("Zsh", None), ("Fish", None)];
             if let Some(index) = Select::new("Login shell", &options)
                 .selected(Some(0))
                 .placeholder("None")
@@ -305,7 +305,7 @@ fn a_select_opens_its_options_and_reports_the_pick() {
 fn a_pick_without_the_pointer_closes_the_list_too() {
     let mut harness = harness(400.0, 300.0).build_ui_state(
         |ui, picked: &mut Option<usize>| {
-            let options = ["Bash", "Zsh", "Fish"];
+            let options = [("Bash", None), ("Zsh", None), ("Fish", None)];
             if let Some(index) = Select::new("Login shell", &options)
                 .selected(Some(0))
                 .show(ui)

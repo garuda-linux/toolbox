@@ -15,11 +15,14 @@ mod tests;
 
 use toolbox_catalog::{Check, ToggleCatalog, ToggleEntry};
 use toolbox_plan::{EntryId, GroupName, PackageName, Protection, Toggle};
+use toolbox_state::accounts::{Accounts, CurrentUser};
+use toolbox_state::parts::{
+    EnabledUnits, EnabledUserUnits, InstalledPackages, SyncPackages, UserConfigStates,
+};
 
 pub use self::subject::Subject;
 use crate::domains::{
-    Accounts, CurrentUser, EnabledUnits, EnabledUserUnits, Groups, InstalledPackages, Membership,
-    Packages, SyncPackages, SystemUnits, UserConfigStates, UserConfigWish, UserConfigs, UserUnits,
+    Groups, Membership, Packages, SystemUnits, UserConfigWish, UserConfigs, UserUnits,
 };
 use crate::features::{RefusalText as _, Refused, kernels, packages, users};
 use crate::{ChangeSet, Snapshot};
@@ -138,7 +141,7 @@ pub fn toggle(
     changes: &mut ChangeSet,
 ) -> Result<(), Refused<Refusal, Subject>> {
     let entry = catalog
-        .entry(id.as_str())
+        .entry(id)
         .ok_or_else(|| Refusal::Unknown.of_entry(id))?;
 
     if wish.is_on() && !is_met(catalog, entry, snapshot, changes) {
@@ -165,7 +168,7 @@ pub fn toggle(
     }
 
     if !wish.is_on() {
-        drop_dependents(catalog, id.as_str(), snapshot, changes);
+        drop_dependents(catalog, id, snapshot, changes);
     }
 
     Ok(())
@@ -185,7 +188,7 @@ fn turn_off_conflicts(
         .collect();
 
     for rival in rivals {
-        if let Err(refusal) = toggle(catalog, rival.entry_id(), Toggle::Off, snapshot, changes) {
+        if let Err(refusal) = toggle(catalog, rival.id(), Toggle::Off, snapshot, changes) {
             tracing::warn!("{} stays on: {}", rival.id(), refusal.refusal.code());
         }
     }
@@ -206,7 +209,7 @@ fn is_met(
 
 fn drop_dependents(
     catalog: &ToggleCatalog,
-    id: &str,
+    id: &EntryId,
     snapshot: &Snapshot,
     changes: &mut ChangeSet,
 ) {
@@ -250,7 +253,12 @@ fn system_on(check: &Check, snapshot: &Snapshot) -> Option<Toggle> {
                 .part::<Accounts>()
                 .map(|accounts| accounts.is_member(&user.0, group))
         }
-        Check::UserConfig(edit) => snapshot.part::<UserConfigStates>()?.0.get(edit).copied(),
+        Check::UserConfig(edit) => snapshot
+            .part::<UserConfigStates>()?
+            .0
+            .get(edit)
+            .copied()
+            .map(Toggle::is_on),
     };
 
     on.map(Toggle::from_on)

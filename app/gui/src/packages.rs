@@ -19,13 +19,13 @@ use std::sync::Arc;
 
 use tokio::runtime::Handle;
 use toolbox_aur::{AurError, AurSource};
-use toolbox_core::features::packages::PackageDetails;
 use toolbox_core::features::packages::aur::upgrade::AurUpgrade;
 use toolbox_core::features::packages::aur::{AurCatalog, AurNames};
 use toolbox_core::features::packages::history::{HistoryEntry, history};
 use toolbox_core::features::packages::list::Catalog;
 use toolbox_plan::PackageName;
 use toolbox_services::aur_orders::OrderReads;
+use toolbox_state::packages::PackageDetails;
 use toolbox_system::{AurOrderSource, PackageIndexSource, RecentLogSource, RouteSource};
 
 pub use self::orders::Landing;
@@ -33,7 +33,7 @@ pub use self::orders::Landing;
 pub use self::sample::SampleAur;
 use self::upgrade::UpgradeRead;
 use crate::lane::Lane;
-pub use crate::network::Read;
+use crate::read::Read;
 use crate::refused::Refused;
 
 pub struct PackagesSetup {
@@ -65,12 +65,10 @@ struct Reads {
 
 #[derive(Debug, Default)]
 pub struct Packages {
-    opened: bool,
     index: Read<Arc<Catalog>>,
-    aur_asked: bool,
     aur: Read<Arc<AurCatalog>>,
-    /// The copy's names for the queue's guard, once read.
-    aur_names: Option<AurNames>,
+    /// The names of the last copy read, for the queue's guard.
+    aur_names: Option<Arc<AurNames>>,
     /// A new allocation with every answer, so a page tells new details from
     /// the ones its rows were built from without comparing them.
     details: Option<Arc<Details>>,
@@ -94,7 +92,7 @@ pub type PackagesRefusal = Refused<toolbox_core::features::packages::queue::Refu
 
 enum Landed {
     Index(Read<Arc<Catalog>>),
-    Aur(Read<Arc<AurCatalog>>, Option<AurNames>),
+    Aur(Read<Arc<AurCatalog>>, Option<Arc<AurNames>>),
     Info(PackageName, Box<Read<Option<PackageDetails>>>),
     History(PackageName, Read<Vec<HistoryEntry>>),
     Orders(Landing),
@@ -143,15 +141,27 @@ impl Packages {
 
     /// The names of the copy, once read, for the snapshot the queue's
     /// guard checks against.
-    pub const fn aur_names(&self) -> Option<&AurNames> {
+    pub const fn aur_names(&self) -> Option<&Arc<AurNames>> {
         self.aur_names.as_ref()
+    }
+
+    /// The names stay those of the last copy read, as the guard may have
+    /// met a queued build against them.
+    fn land_aur(&mut self, aur: Read<Arc<AurCatalog>>, names: Option<Arc<AurNames>>) -> bool {
+        self.aur = aur;
+        let landed = names.is_some();
+        if landed {
+            self.aur_names = names;
+        }
+
+        landed
     }
 
     /// The AUR chip shows: its first look reads the copy, which downloads
     /// the dump when the last attempt is a day old.
     pub fn open_aur(&mut self) {
-        if !self.aur_asked {
-            self.aur_asked = true;
+        if matches!(self.aur, Read::NotAsked) {
+            self.aur = Read::Loading;
             self.read_aur();
         }
     }
@@ -162,8 +172,8 @@ impl Packages {
 
     /// The page shows: its first look reads the index.
     pub fn open(&mut self) {
-        if !self.opened {
-            self.opened = true;
+        if matches!(self.index, Read::NotAsked) {
+            self.index = Read::Loading;
             self.read_index();
         }
     }
@@ -172,7 +182,7 @@ impl Packages {
     /// again.
     pub fn refresh(&mut self) {
         self.read_local();
-        if self.aur_asked {
+        if !matches!(self.aur, Read::NotAsked) {
             self.read_aur();
         }
     }
@@ -238,7 +248,7 @@ impl Packages {
             move || match source.index() {
                 Ok(index) => {
                     let catalog = AurCatalog::new(index);
-                    let names = catalog.names();
+                    let names = Arc::new(catalog.names());
                     Landed::Aur(Read::Known(Arc::new(catalog)), Some(names))
                 }
                 Err(error) => {
@@ -287,24 +297,11 @@ impl Packages {
     }
 }
 
-impl<T> Read<T> {
-    pub fn map<U>(self, change: impl FnOnce(T) -> U) -> Read<U> {
-        match self {
-            Self::Known(value) => Read::Known(change(value)),
-            Self::Loading => Read::Loading,
-            Self::Unavailable => Read::Unavailable,
-            Self::Failed => Read::Failed,
-        }
-    }
-}
-
 #[cfg(any(test, feature = "testing"))]
 impl Packages {
     pub fn showing(index: Read<Arc<Catalog>>, details: Option<Details>) -> Self {
         Self {
-            opened: true,
             index,
-            aur_asked: true,
             aur: Read::Loading,
             aur_names: None,
             details: details.map(Arc::new),

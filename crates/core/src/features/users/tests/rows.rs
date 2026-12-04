@@ -1,12 +1,12 @@
 use std::collections::BTreeSet;
 
 use toolbox_plan::Toggle;
+use toolbox_state::accounts::Accounts;
 
 use super::super::rows::{group_choices, group_rows, user_rows};
 use super::super::{add_group, remove_group, set_groups, set_locked};
 use super::{groups, snapshot};
 use crate::ChangeSet;
-use crate::domains::Accounts;
 use crate::test_support::{group_name, lock_flags, user_name};
 
 #[test]

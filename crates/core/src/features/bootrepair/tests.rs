@@ -6,11 +6,9 @@ use toolbox_plan::{
     DiskDevice, PartitionDevice, Password, PlannedAction, RepairRoot, RepairWork, RootAction,
     RootLayout, Segment, VariantArray as _, VolumeDevice,
 };
+use toolbox_state::bootrepair::{Tool, parse_lsblk};
 
-use super::{
-    Firmware, Refusal, RepairFacts, Target, Tool, Wish, parse_lsblk, plan_regenerate,
-    plan_reinstall,
-};
+use super::{Firmware, Refusal, RepairFacts, Target, Wish, plan_regenerate, plan_reinstall};
 use crate::features::RefusalText as _;
 
 const PASSPHRASE: &str = "correct horse battery staple";

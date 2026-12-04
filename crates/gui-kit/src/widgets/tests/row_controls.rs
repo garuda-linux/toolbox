@@ -2,7 +2,7 @@ use egui::{Label, Rect, Ui};
 use egui_kittest::kittest::Queryable as _;
 
 use super::super::{
-    ButtonKind, ListItem, NumberField, RowHeights, RowList, Select, Wrap, card, card_row,
+    ButtonKind, ListItem, NumberField, Place, RowHeights, RowList, Select, Wrap, card, card_row,
     icon_button, pill_button, rich, row_height, segmented, split_row, switch, text_block_height,
     title_line,
 };
@@ -45,7 +45,7 @@ fn placed(in_row: bool, control: Control) -> Placed {
         move |ui, placed: &mut Placed| {
             if in_row {
                 card(ui, |ui| {
-                    let drawn = card_row(ui, true, control);
+                    let drawn = card_row(ui, Place::First, control);
                     placed.control = drawn.inner;
                     placed.row = drawn.response.rect;
                 });
@@ -69,7 +69,7 @@ fn button(ui: &mut Ui) -> Rect {
 
 fn dropdown(ui: &mut Ui) -> Rect {
     let before = ui.cursor().min;
-    Select::new("Language", &["English", "Deutsch"])
+    Select::new("Language", &[("English", None), ("Deutsch", None)])
         .selected(Some(0))
         .show(ui);
     Rect::from_min_max(before, ui.min_rect().max)
@@ -144,7 +144,7 @@ fn titled(control: Control) -> (Rect, Rect) {
     let mut harness = harness(800.0, 300.0).build_ui_state(
         move |ui, placed: &mut (Rect, Rect)| {
             card(ui, |ui| {
-                let drawn = card_row(ui, true, |ui| {
+                let drawn = card_row(ui, Place::First, |ui| {
                     split_row(
                         ui,
                         160.0,
@@ -273,7 +273,7 @@ fn a_one_line_row_with_a_control_stays_centred() {
     let mut harness = harness(800.0, 300.0).build_ui_state(
         |ui, placed: &mut (Rect, Rect, Rect)| {
             card(ui, |ui| {
-                let drawn = card_row(ui, true, |ui| {
+                let drawn = card_row(ui, Place::First, |ui| {
                     split_row(
                         ui,
                         160.0,
@@ -305,7 +305,7 @@ fn a_one_line_row_with_a_control_stays_centred() {
 fn a_segment_in_a_row_holds_its_whole_label_in_its_middle() {
     let mut harness = harness(800.0, 300.0).build_ui(|ui| {
         card(ui, |ui| {
-            card_row(ui, true, choice);
+            card_row(ui, Place::First, choice);
         });
     });
 

@@ -56,7 +56,32 @@ pub enum ColorMode {
 pub struct Paint {
     style: Style,
     width: Option<usize>,
-    quiet: bool,
+    hints: Hints,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Hints {
+    #[default]
+    Shown,
+    /// `--quiet`.
+    Hidden,
+}
+
+/// Where text goes, which decides whether `--color=auto` colours it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Stream {
+    Terminal,
+    Pipe,
+}
+
+impl Stream {
+    pub fn of(stream: &impl std::io::IsTerminal) -> Self {
+        if stream.is_terminal() {
+            Self::Terminal
+        } else {
+            Self::Pipe
+        }
+    }
 }
 
 impl Paint {
@@ -64,7 +89,7 @@ impl Paint {
         Self {
             style,
             width: None,
-            quiet: false,
+            hints: Hints::Shown,
         }
     }
 
@@ -75,10 +100,9 @@ impl Paint {
         Self { width, ..self }
     }
 
-    /// `--quiet`: the hints that say what to do next are left out.
     #[must_use = "returns the new value, the old one stays as it was"]
-    pub const fn quiet(self, quiet: bool) -> Self {
-        Self { quiet, ..self }
+    pub const fn hints(self, hints: Hints) -> Self {
+        Self { hints, ..self }
     }
 
     pub const fn style(self) -> Style {
@@ -86,7 +110,7 @@ impl Paint {
     }
 
     pub const fn is_quiet(self) -> bool {
-        self.quiet
+        matches!(self.hints, Hints::Hidden)
     }
 
     fn painted(self, look: anstyle::Style, text: &str) -> String {
@@ -118,7 +142,7 @@ impl Paint {
 
     /// What to do next, nothing with `--quiet`.
     pub fn hint(self, text: &str) -> String {
-        if self.quiet {
+        if self.is_quiet() {
             return String::new();
         }
 
@@ -253,11 +277,11 @@ impl ColorEnv {
 /// The look asked for. `--color` decides first: `always` colours even a
 /// pipe, `never` leaves even a terminal plain. `auto`, the default,
 /// colours a terminal unless `env` refuses, and a pipe when `env` forces.
-pub const fn style(mode: ColorMode, env: ColorEnv, terminal: bool) -> Style {
+pub const fn style(mode: ColorMode, env: ColorEnv, stream: Stream) -> Style {
     let coloured = match mode {
         ColorMode::Always => true,
         ColorMode::Never => false,
-        ColorMode::Auto => env.forced || (terminal && !env.refused),
+        ColorMode::Auto => env.forced || (matches!(stream, Stream::Terminal) && !env.refused),
     };
 
     if coloured { Style::Color } else { Style::Plain }

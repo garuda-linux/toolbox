@@ -16,7 +16,7 @@ use toolbox_plan::protocol::{Answer, Event, Outcome, TerminalSize};
 use toolbox_plan::{HomePath, Password, StepId, UserConfigEdit, UserName};
 use toolbox_pty::{DEFAULT_SIZE, Exit, PtyCommand, Session};
 
-use super::{Environment, Guard, PtyRunner, QueryKind, pty_command};
+use super::{Ending, Environment, Guard, PtyRunner, QueryKind, pty_command};
 use crate::apply::Runner as _;
 use crate::test_support::{answer_after, printed};
 
@@ -77,7 +77,7 @@ fn a_set_stop_flag_cancels_the_running_program_and_the_steps_after_it() {
 
     assert_ne!(exit, Exit::Code(0));
     assert!(started.elapsed() < Duration::from_secs(20));
-    assert!(runner.cancelled);
+    assert_eq!(runner.ending, Ending::Cancelled);
     assert_eq!(
         runner.run(
             StepId::new(2),
@@ -103,7 +103,7 @@ fn a_set_stop_flag_leaves_a_shielded_program_running_to_its_end() {
         .unwrap();
 
     assert_eq!(exit, Exit::Code(0_i32));
-    assert!(runner.cancelled);
+    assert_eq!(runner.ending, Ending::Cancelled);
 }
 
 fn runner_with(answers: Vec<Answer>) -> (PtyRunner, std::sync::mpsc::Sender<Answer>) {
@@ -130,7 +130,15 @@ fn an_early_cancel_skips_the_step() {
         ),
         Outcome::Cancelled
     );
-    assert!(runner.cancelled);
+    assert_eq!(runner.ending, Ending::Cancelled);
+}
+
+/// A builtin step checks no cancel itself, so the run must not start it.
+#[test]
+fn a_cancel_between_steps_starts_no_further_step() {
+    let (mut runner, _app) = runner_with(vec![Answer::Cancel]);
+
+    assert!(runner.finish_requested());
 }
 
 /// The first Ctrl+C on the command line: the program runs to its end and
@@ -146,7 +154,7 @@ fn a_finish_lets_the_running_program_end() {
         .unwrap();
 
     assert_eq!(exit, Exit::Code(0));
-    assert!(!runner.cancelled);
+    assert_ne!(runner.ending, Ending::Cancelled);
     assert!(runner.finish_requested());
 }
 
@@ -162,7 +170,7 @@ fn a_cancel_after_a_finish_stops_the_running_program() {
         .pump(StepId::new(1), &mut session, &mut Vec::<Event>::new())
         .unwrap();
 
-    assert!(runner.cancelled);
+    assert_eq!(runner.ending, Ending::Cancelled);
     assert!(started.elapsed() < Duration::from_secs(5));
 }
 
@@ -259,7 +267,7 @@ fn a_cancel_answer_stops_the_running_program() {
         .unwrap();
     canceller.join().unwrap();
 
-    assert!(runner.cancelled);
+    assert_eq!(runner.ending, Ending::Cancelled);
     assert!(started.elapsed() < Duration::from_secs(20));
 }
 
@@ -280,7 +288,7 @@ fn a_cancel_behind_a_paste_the_program_never_reads_still_stops_it() {
         .unwrap();
 
     assert_eq!(exit, Exit::Signal(2), "SIGINT ended it");
-    assert!(runner.cancelled);
+    assert_eq!(runner.ending, Ending::Cancelled);
     assert!(
         started.elapsed() < Duration::from_secs(10),
         "the paste held the cancel for {:?}",

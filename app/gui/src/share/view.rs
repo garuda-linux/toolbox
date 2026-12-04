@@ -4,7 +4,6 @@
 use std::borrow::Cow;
 
 use egui::{Align, Id, Label, Layout, Ui, vec2};
-use toolbox_core::features::diagnostics::{Redacted, UploadFailure};
 use toolbox_gui_kit::fonts::{BODY, Weight};
 use toolbox_gui_kit::widgets::{
     ButtonKind, Confirmation, DialogWidth, Modal, Tone, banner, confirm_buttons, icon_button_width,
@@ -13,6 +12,7 @@ use toolbox_gui_kit::widgets::{
 use toolbox_gui_kit::{UiExt as _, toasts};
 use toolbox_privatebin::{Paste, SERVER};
 use toolbox_services::share::{Upload, UploadProblem};
+use toolbox_state::diagnostics::{Redacted, UploadFailure};
 
 use super::preview;
 use crate::command::{AppCommand, Command, CommandSender};
@@ -156,8 +156,8 @@ fn failure(
     view: &ShareView<'_>,
     problem: &UploadProblem,
 ) -> Cow<'static, str> {
-    let words = view.text(ctx, failure_id(problem.kind));
-    let Some(detail) = problem.detail.as_deref() else {
+    let words = view.text(ctx, failure_id(problem.kind()));
+    let Some(detail) = problem.detail() else {
         return words;
     };
 

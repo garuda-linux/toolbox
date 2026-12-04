@@ -88,8 +88,8 @@ pub fn write_real(
 
     let root_owned = Attributes {
         mode: PRIVATE_MODE,
-        owner: rustix::process::geteuid().as_raw(),
-        group: rustix::process::getegid().as_raw(),
+        owner: rustix::process::geteuid(),
+        group: rustix::process::getegid(),
     };
 
     toolbox_fs::replace_at(

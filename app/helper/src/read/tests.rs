@@ -1,3 +1,4 @@
+mod capped;
 mod programs;
 mod sdboot;
 use std::fs;
@@ -46,7 +47,7 @@ fn shadow_locks_answers_names_and_flags_on_one_line() {
             .locks
             .iter()
             .find(|lock| lock.user == user)
-            .map(|lock| lock.locked)
+            .map(|lock| lock.locked.is_on())
     };
 
     assert_eq!(locks.locks.len(), 3, "the people only");

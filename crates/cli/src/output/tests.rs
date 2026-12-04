@@ -1,101 +1,12 @@
 mod facts;
+mod style;
 
 use std::borrow::Cow;
-use std::ffi::OsString;
 
-use super::{ColorEnv, ColorMode, Mark, Paint, Row, Style, style};
+use super::{Mark, Paint, Row, Style};
 
 const PLAIN: Paint = Paint::new(Style::Plain);
 const COLOR: Paint = Paint::new(Style::Color);
-
-fn env(set: &[(&str, &str)]) -> ColorEnv {
-    ColorEnv::read(|key| {
-        set.iter()
-            .find(|(name, _)| *name == key)
-            .map(|(_, value)| OsString::from(value))
-    })
-}
-
-#[test]
-fn colour_only_on_a_terminal_without_no_color() {
-    assert_eq!(style(ColorMode::Auto, env(&[]), true), Style::Color);
-    assert_eq!(style(ColorMode::Auto, env(&[]), false), Style::Plain);
-    assert_eq!(
-        style(ColorMode::Auto, env(&[("NO_COLOR", "1")]), true),
-        Style::Plain
-    );
-}
-
-#[test]
-fn an_empty_no_color_does_not_count() {
-    assert_eq!(
-        style(ColorMode::Auto, env(&[("NO_COLOR", "")]), true),
-        Style::Color
-    );
-}
-
-#[test]
-fn the_flag_wins_over_the_terminal_and_no_color() {
-    assert_eq!(
-        style(ColorMode::Always, env(&[("NO_COLOR", "1")]), false),
-        Style::Color
-    );
-    assert_eq!(style(ColorMode::Never, env(&[]), true), Style::Plain);
-}
-
-#[test]
-fn a_force_variable_colours_a_pipe() {
-    for force in ["CLICOLOR_FORCE", "FORCE_COLOR"] {
-        assert_eq!(
-            style(ColorMode::Auto, env(&[(force, "1")]), false),
-            Style::Color
-        );
-        assert_eq!(
-            style(
-                ColorMode::Auto,
-                env(&[(force, "1"), ("NO_COLOR", "1")]),
-                false
-            ),
-            Style::Color
-        );
-        assert_eq!(
-            style(ColorMode::Auto, env(&[(force, "0")]), false),
-            Style::Plain
-        );
-    }
-}
-
-#[test]
-fn a_dumb_terminal_and_clicolor_0_get_no_colour() {
-    assert_eq!(
-        style(ColorMode::Auto, env(&[("TERM", "dumb")]), true),
-        Style::Plain
-    );
-    assert_eq!(
-        style(ColorMode::Auto, env(&[("CLICOLOR", "0")]), true),
-        Style::Plain
-    );
-    assert_eq!(
-        style(ColorMode::Auto, env(&[("CLICOLOR", "1")]), true),
-        Style::Color
-    );
-    assert_eq!(
-        style(ColorMode::Always, env(&[("TERM", "dumb")]), true),
-        Style::Color
-    );
-}
-
-#[test]
-fn clicolor_force_wins_over_clicolor_0() {
-    assert_eq!(
-        style(
-            ColorMode::Auto,
-            env(&[("CLICOLOR", "0"), ("CLICOLOR_FORCE", "1")]),
-            true
-        ),
-        Style::Color
-    );
-}
 
 #[test]
 fn a_title_carries_its_summary_in_brackets() {

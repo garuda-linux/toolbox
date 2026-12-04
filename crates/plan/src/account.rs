@@ -12,9 +12,9 @@ pub use home::{
 };
 pub use passwd::{GroupEntry, PasswdEntry, group_entries, passwd_entries};
 use serde::{Deserialize, Serialize};
-pub use shadow::Caller;
+pub use shadow::{AccountId, Caller};
 
-use crate::{GroupName, ShellPath, UserName};
+use crate::{GroupName, ShellPath, Toggle, UserName};
 
 /// Far above any real name, far below what `/etc/passwd` lines may hold.
 const MAX_FULL_NAME_BYTES: usize = 128;
@@ -175,7 +175,8 @@ pub enum HomeFolder {
 #[serde(deny_unknown_fields)]
 pub struct AccountLock {
     pub user: UserName,
-    pub locked: bool,
+    #[serde(with = "crate::toggle::as_bool")]
+    pub locked: Toggle,
 }
 
 /// Names and flags only, never a hash.
@@ -196,7 +197,7 @@ impl ShadowLocks {
             .filter_map(|line| {
                 let mut fields = line.split(':');
                 let user = UserName::new(fields.next()?).ok()?;
-                let locked = fields.next()?.starts_with(['!', '*']);
+                let locked = Toggle::from_on(fields.next()?.starts_with(['!', '*']));
 
                 Some(AccountLock { user, locked })
             })

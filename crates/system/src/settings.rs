@@ -12,7 +12,7 @@ use std::path::{Path, PathBuf};
 
 use toolbox_plan::{
     DNS_CONFIG, DnsProvider, GARUDA_UPDATE_CONFIG, GarudaUpdateFlag, MODPROBE_BLACKLIST,
-    NETWORKMANAGER_CONF_D, blacklisted_modules,
+    NETWORKMANAGER_CONF_D, Toggle, blacklisted_modules,
 };
 use toolbox_state::parts::OwnBlacklist;
 use toolbox_state::settings::{CurrentDns, CurrentWifiBackend, GarudaUpdateConfig, HblockState};
@@ -97,7 +97,9 @@ impl SettingsSource for EtcSettings {
     fn hblock(&self) -> Result<HblockState, ProbeError> {
         let hosts = files::read_optional(&self.root.join(HOSTS))?;
 
-        Ok(HblockState(hosts.as_deref().is_some_and(blocks_domains)))
+        Ok(HblockState(Toggle::from_on(
+            hosts.as_deref().is_some_and(blocks_domains),
+        )))
     }
 
     fn wifi_backend(&self) -> Result<CurrentWifiBackend, ProbeError> {

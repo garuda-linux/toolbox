@@ -8,12 +8,12 @@ use std::path::Path;
 
 use strum::VariantArray as _;
 use toolbox_plan::{PackageName, Plan, RemoteAction, RootAction, TargetList, Upgrader};
+use toolbox_state::parts::InstalledPackages;
 
 use super::{
     GARUDA_HEALTH_PACKAGE, GARUDA_UPDATE_PACKAGE, Operation, Operations, Program, Task, Tool,
     plan_aur_upgrade, plan_health_check, plan_health_fix, plan_now, plan_remote, upgrader_for,
 };
-use crate::domains::InstalledPackages;
 use crate::features::live::plan_chroot;
 use crate::{ChangeSet, Snapshot};
 

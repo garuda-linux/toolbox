@@ -8,12 +8,11 @@ mod tests;
 use toolbox_plan::{
     DnsProvider, GarudaUpdateFlag, ShellPath, Toggle, UserName, VariantArray as _, WifiBackend,
 };
+use toolbox_state::parts::{AvailableShells, CurrentShells};
 use toolbox_state::probes::{FailedProbes, Probe};
+use toolbox_state::settings::{CurrentDns, CurrentWifiBackend, GarudaUpdateConfig, HblockState};
 
-use crate::domains::{
-    AvailableShells, CurrentDns, CurrentShells, CurrentWifiBackend, Dns, GarudaUpdateConfig,
-    GarudaUpdateFlags, Hblock, HblockState, LoginShells, WifiBackends,
-};
+use crate::domains::{Dns, GarudaUpdateFlags, Hblock, LoginShells, WifiBackends};
 use crate::features::toggles::shown::Tally;
 use crate::{ChangeSet, Single, Snapshot};
 
@@ -105,9 +104,7 @@ impl Choices {
                 )
             },
             hblock: Flip {
-                system: snapshot
-                    .part::<HblockState>()
-                    .map(|state| Toggle::from_on(state.0)),
+                system: snapshot.part::<HblockState>().map(|state| state.0),
                 wish: changes.wish::<Hblock>(&Single).copied(),
             },
             flags: config.map(|config| {

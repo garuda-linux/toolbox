@@ -3,16 +3,17 @@ use std::ffi::OsString;
 use std::panic;
 
 use clap_complete::engine::complete;
+use toolbox_plan::UnitScope;
 
-use super::{Names, PLACES, command, matching, registration, wanted};
+use super::{Names, PLACES, PackState, Shade, command, matching, registration, wanted};
 
 static HOOK_RUNS: AtomicUsize = AtomicUsize::new(0);
 
 fn fake(names: Names) -> Vec<String> {
     let found: &[&str] = match names {
         Names::Switches => &["pipewire-support", "bluetooth-support", "pipewire-support"],
-        Names::Services { user: false } => &["sshd.service", "bluetooth.service"],
-        Names::Services { user: true } => &["pipewire.service"],
+        Names::Services(UnitScope::System) => &["sshd.service", "bluetooth.service"],
+        Names::Services(UnitScope::User) => &["pipewire.service"],
         Names::Pages => &["maintenance", "kernels"],
         Names::Shells => &["/bin/sh", "/usr/bin/fish"],
         Names::AppCategories => &["internet", "games"],
@@ -24,8 +25,8 @@ fn fake(names: Names) -> Vec<String> {
         Names::OfferedPackages => &["gimp", "git", "firefox"],
         Names::InstalledPackages => &["git", "glibc"],
         Names::AurPackages => &["paru", "paru-bin"],
-        Names::LanguagePacks { installed: false } => &["firefox-i18n-de"],
-        Names::LanguagePacks { installed: true } => &["thunderbird-i18n-de"],
+        Names::LanguagePacks(PackState::Missing) => &["firefox-i18n-de"],
+        Names::LanguagePacks(PackState::Installed) => &["thunderbird-i18n-de"],
         Names::GuidePages => &["kernels", "packages"],
         Names::SetupChoices => &["firefox", "strawberry-player"],
         Names::KernelParameters => &["quiet", "nowatchdog"],
@@ -40,7 +41,7 @@ fn fake(names: Names) -> Vec<String> {
         | Names::Drivers
         | Names::BootValues
         | Names::SettingValues
-        | Names::ColourSchemes { dark: _ } => &[],
+        | Names::ColourSchemes(_) => &[],
     };
 
     found.iter().map(|name| (*name).to_owned()).collect()
@@ -115,12 +116,12 @@ fn user_services_come_with_user() {
     let words = ["services", "start", "--user", "pi"].map(String::from);
 
     assert_eq!(
-        wanted(Names::Services { user: false }, &words),
-        Some(Names::Services { user: true })
+        wanted(Names::Services(UnitScope::System), &words),
+        Some(Names::Services(UnitScope::User))
     );
     assert_eq!(
-        wanted(Names::Services { user: false }, &words[..2]),
-        Some(Names::Services { user: false })
+        wanted(Names::Services(UnitScope::System), &words[..2]),
+        Some(Names::Services(UnitScope::System))
     );
 }
 
@@ -177,11 +178,11 @@ fn a_setting_offers_its_own_values() {
     let light = ["settings", "set", "light-scheme", ""].map(String::from);
     assert_eq!(
         wanted(Names::SettingValues, &dark),
-        Some(Names::ColourSchemes { dark: true })
+        Some(Names::ColourSchemes(Shade::Dark))
     );
     assert_eq!(
         wanted(Names::SettingValues, &light),
-        Some(Names::ColourSchemes { dark: false })
+        Some(Names::ColourSchemes(Shade::Light))
     );
 }
 

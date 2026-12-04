@@ -16,7 +16,7 @@ struct Asking {
 fn asking() -> Harness<'static, Asking> {
     let state = Asking {
         open: true,
-        answer: Asked::default(),
+        answer: Asked::Open,
     };
 
     let mut harness = harness(800.0, 600.0).build_ui_state(
@@ -37,7 +37,7 @@ fn asking() -> Harness<'static, Asking> {
             };
 
             let answer = question(ui.ctx(), Id::unique("question"), texts);
-            if answer.done {
+            if answer.is_done() {
                 asking.answer = answer;
                 asking.open = false;
             }
@@ -73,13 +73,7 @@ fn confirm_confirms_and_ends_the_question() {
         .click();
     harness.run();
 
-    assert_eq!(
-        harness.state().answer,
-        Asked {
-            confirmed: true,
-            done: true
-        }
-    );
+    assert_eq!(harness.state().answer, Asked::Confirmed);
 }
 
 #[test]
@@ -88,13 +82,7 @@ fn cancel_ends_the_question_without_confirming() {
     harness.get_by_role_and_label(Role::Button, "Keep").click();
     harness.run();
 
-    assert_eq!(
-        harness.state().answer,
-        Asked {
-            confirmed: false,
-            done: true
-        }
-    );
+    assert_eq!(harness.state().answer, Asked::Dismissed);
 }
 
 #[test]
@@ -104,7 +92,7 @@ fn escape_ends_the_question_without_confirming() {
     harness.run();
 
     assert!(!harness.state().open);
-    assert!(!harness.state().answer.confirmed);
+    assert_eq!(harness.state().answer, Asked::Dismissed);
 }
 
 #[test]

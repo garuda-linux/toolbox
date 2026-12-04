@@ -62,15 +62,24 @@ pub fn edited(
     current: &str,
     copied: &str,
 ) -> Result<Resolution, InvalidConfigTextError> {
+    let seen = mark(current);
+
     if text == current {
-        return Ok(Resolution::KeepCurrent);
+        return Ok(Resolution::KeepCurrent {
+            current: Some(seen),
+        });
     }
 
     if text == copied {
-        return Ok(Resolution::TakeCopy);
+        return Ok(Resolution::TakeCopy {
+            current: Some(seen),
+        });
     }
 
-    ConfigText::new(text).map(|text| Resolution::Merged { text })
+    ConfigText::new(text).map(|text| Resolution::Merged {
+        text,
+        current: seen,
+    })
 }
 
 /// A merge that is no [`ConfigText`] starts the editor from the file in use.
@@ -80,18 +89,23 @@ pub fn edit_start(
     copied: &str,
 ) -> String {
     match merged {
-        Ok(Resolution::Merged { text }) => text.as_str().to_owned(),
-        Ok(Resolution::TakeCopy) => copied.to_owned(),
-        Ok(Resolution::KeepCurrent) | Err(_) => current.unwrap_or_default().to_owned(),
+        Ok(Resolution::Merged { text, current: _ }) => text.as_str().to_owned(),
+        Ok(Resolution::TakeCopy { current: _ }) => copied.to_owned(),
+        Ok(Resolution::KeepCurrent { current: _ }) | Err(_) => {
+            current.unwrap_or_default().to_owned()
+        }
     }
 }
 
-pub fn choice(resolution: Resolution, current: Option<&str>, copied: &str) -> MergeChoice {
+pub fn choice(resolution: Resolution, copied: &str) -> MergeChoice {
     MergeChoice {
         resolution,
-        copy: Fingerprint::of(copied.as_bytes()),
-        current: current.map(|current| Fingerprint::of(current.as_bytes())),
+        copy: mark(copied),
     }
+}
+
+pub fn mark(text: &str) -> Fingerprint {
+    Fingerprint::of(text.as_bytes())
 }
 
 /// The one way the window and the command line queue a merge.

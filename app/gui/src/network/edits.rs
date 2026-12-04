@@ -6,19 +6,22 @@
 #[cfg(test)]
 mod tests;
 
+use toolbox_core::ChangeSet;
+use toolbox_core::features::PlanEnd;
 use toolbox_core::features::network::{
-    HOTSPOT_PACKAGE, PCIUTILS_PACKAGE, RadioSwitch, Refusal, queue_blacklist, toggle_install,
+    HOTSPOT_PACKAGE, PCIUTILS_PACKAGE, Refusal, queue_blacklist, toggle_install,
 };
 use toolbox_core::features::packages::queue::toggle;
-use toolbox_core::{ChangeSet, Snapshot};
 use toolbox_plan::{KernelModule, Toggle, UnitScope};
+use toolbox_state::Snapshot;
+use toolbox_state::network::RadioSwitch;
 use toolbox_system::ConnectivityCheck;
 
 use super::jobs::{Jobs, Landed};
-use super::{Network, NetworkRefusal, settled};
+use super::{Address, Network, NetworkRefusal, settled};
 use crate::command::{AppCommand, NetworkCommand, ServiceCommand};
 use crate::page::PageId;
-use crate::page_service::{Handled, PageService, PlanEnd, dismissed};
+use crate::page_service::{Handled, PageService, dismissed};
 use crate::refused::{Refused, queue, queue_or_keep, queue_or_refuse};
 
 impl Network {
@@ -132,9 +135,16 @@ impl PageService for Network {
                 Landed::Connectivity(state) => self.connectivity = Some(state),
                 Landed::Hardware(lists) => self.hardware = Some(lists),
                 Landed::Interfaces(cards) => self.interfaces = cards,
-                Landed::Address(_) if self.forgotten => self.forgotten = false,
+                Landed::Address(_) if self.address == Address::Forgotten => {
+                    self.address = Address::NotAsked;
+                }
                 Landed::Address(answer) => self.address = settled(answer),
                 Landed::Radio(result) => {
+                    if let Err(error) = &result {
+                        let reason = error.reason().unwrap_or_else(|| "not available".to_owned());
+                        tracing::warn!("the radio switch failed: {reason}");
+                    }
+
                     self.radio_failed = result.is_err();
                     if let Some(jobs) = &self.jobs {
                         jobs.read_status();

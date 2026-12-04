@@ -13,21 +13,22 @@ use std::sync::Arc;
 use serde::Serialize;
 use tokio::runtime::Runtime;
 use toolbox_cli::Exit;
-use toolbox_cli::args::{MergeResolveArgs, MergesCommand, ReadList};
+use toolbox_cli::args::{MergeResolveArgs, MergesCommand, Pick, ReadList};
 use toolbox_cli::output::{Mark, Row};
-use toolbox_core::domains::MergeCopies;
+use toolbox_core::ChangeSet;
 use toolbox_core::features::configs::Diff;
-use toolbox_core::features::merges::{self, Standing, choice, standing};
-use toolbox_core::{ChangeSet, Snapshot};
+use toolbox_core::features::merges::{self, Standing, choice, mark, standing};
 use toolbox_plan::{ConfigText, MergeCopy, Resolution};
+use toolbox_state::Snapshot;
+use toolbox_state::parts::MergeCopies;
 use toolbox_system::{MergePair, MergeSource as _, Pacdiff, SystemConfigFiles, read_pair};
 use toolbox_text::OutsideText;
 
 use crate::act::run;
 use crate::change::{Refused, fresh};
-use crate::configs::read_problem;
+use crate::configs::{Unread, read_problem};
 use crate::names::NoHelper;
-use crate::out::{self, Listing, Out};
+use crate::out::{Listing, Out};
 use crate::{filter, system, unavailable};
 
 /// A copy the toolbox never opens is withheld as outside text. JSON gives
@@ -145,26 +146,21 @@ pub fn onto(
         )));
     }
 
-    let (copied, current) = texts(pair).map_err(|(what, raw)| {
-        Refused::Unavailable(if raw.is_empty() {
-            what
-        } else {
-            format!("{what}: {raw}")
+    let (copied, current) = texts(pair).map_err(|unread| {
+        Refused::Unavailable(match unread.detail {
+            Some(detail) => format!("{}: {detail}", unread.what),
+            None => unread.what,
         })
     })?;
 
-    let resolution = if args.how.keep {
-        Resolution::KeepCurrent
-    } else {
-        taken(copy, current, copied)?
+    let resolution = match args.how.pick() {
+        Pick::Current => Resolution::KeepCurrent {
+            current: current.map(mark),
+        },
+        Pick::Copy => taken(copy, current, copied)?,
     };
 
-    merges::queue(
-        changes,
-        copy.clone(),
-        choice(resolution, current, copied),
-        snapshot,
-    );
+    merges::queue(changes, copy.clone(), choice(resolution, copied), snapshot);
     Ok(())
 }
 
@@ -202,11 +198,13 @@ fn taken(copy: &MergeCopy, current: Option<&str>, copied: &str) -> Result<Resolu
             "{copy} is the same as {}\nuse --keep",
             copy.original()
         ))),
-        Standing::Differs { changes: _ } | Standing::CurrentGone => Ok(Resolution::TakeCopy),
+        Standing::Differs { changes: _ } | Standing::CurrentGone => Ok(Resolution::TakeCopy {
+            current: current.map(mark),
+        }),
     }
 }
 
-fn texts(pair: &MergePair) -> Result<(&str, Option<&str>), (String, String)> {
+fn texts(pair: &MergePair) -> Result<(&str, Option<&str>), Unread> {
     let copied = pair.copied.as_ref().map_err(read_problem)?;
     let current = pair.current.as_ref().map_err(read_problem)?;
 
@@ -269,8 +267,8 @@ fn listing<'a>(rows: &[&'a MergeRow]) -> Listing<'a> {
 fn show(pair: &MergePair, out: &mut Out<'_>) -> Exit {
     let (copied, current) = match texts(pair) {
         Ok(texts) => texts,
-        Err((what, raw)) => {
-            out::failure(out, &what, &raw);
+        Err(unread) => {
+            unread.say(out);
             return Exit::Failure;
         }
     };

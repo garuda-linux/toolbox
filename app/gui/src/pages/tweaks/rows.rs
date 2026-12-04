@@ -16,7 +16,7 @@ use toolbox_gui_kit::widgets::{
     section_heading, split_row, split_row_in, switch, text_block_height,
 };
 use toolbox_gui_kit::{UiExt as _, tokens};
-use toolbox_plan::{GarudaUpdateFlag, ShellPath};
+use toolbox_plan::{GarudaUpdateFlag, ShellPath, Toggle};
 
 use self::glyphs::flag_glyph;
 pub(super) use self::text::matches;
@@ -217,7 +217,9 @@ pub fn garuda_update(
         |ui, tweak, state| {
             let (flag, flip) = tweak.what;
             let row = (flag_glyph(flag), tweak.id.as_ref(), state, query);
-            flip_row(ui, context, row, flip, |on| TweakCommand::Flag(flag, on));
+            flip_row(ui, context, row, flip, |wish| {
+                TweakCommand::Flag(flag, wish)
+            });
         },
     );
     ui.add_space(ui.tokens().sizes.section_gap);
@@ -260,7 +262,11 @@ fn pick_row<T>(
 ) {
     let ctx = ui.ctx().clone();
     let title = i18n::text(&ctx, id);
-    let names: Vec<&str> = entries.iter().map(|entry| entry.name.as_str()).collect();
+    let names: Vec<_> = entries
+        .iter()
+        .map(|entry| (entry.name.as_str(), None))
+        .collect();
+
     let detail = pick
         .shown
         .and_then(|index| entries.get(index))
@@ -316,7 +322,7 @@ fn flip_row(
     context: &PageContext<'_>,
     (glyph, id, state, query): (Icon, &str, &RowState, &Needle),
     flip: Flip,
-    command: impl Fn(bool) -> TweakCommand,
+    command: impl Fn(Toggle) -> TweakCommand,
 ) {
     let title = i18n::text(ui.ctx(), id);
     let tag = flip.queued().then_some(if flip.on() {
@@ -338,7 +344,7 @@ fn flip_row(
                     .inner;
 
                 if flipped || (state.toggle && enabled) {
-                    context.commands.send(command(!flip.on()));
+                    context.commands.send(command(Toggle::from_on(!flip.on())));
                 }
             },
         );

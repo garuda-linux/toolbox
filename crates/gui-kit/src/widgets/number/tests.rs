@@ -320,3 +320,24 @@ fn a_step_is_a_commit_of_its_own() {
         (6, Some(NumberCommit::Set { asked: 6, kept: 6 }))
     );
 }
+
+#[test]
+#[expect(
+    clippy::reversed_empty_ranges,
+    reason = "the range a caller gets wrong"
+)]
+fn a_reversed_range_holds_the_number_between_its_ends() {
+    let mut harness = harness(300.0, 80.0).build_ui_state(
+        |ui, value: &mut u32| {
+            NumberField::new("Pings", value, 30..=1)
+                .width(WIDTH)
+                .show(ui);
+        },
+        5,
+    );
+
+    harness.run();
+    type_and_press(&mut harness, "99", Key::Enter);
+
+    assert_eq!(*harness.state(), 30);
+}

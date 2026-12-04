@@ -59,13 +59,14 @@ pub fn command(command: GuideCommand, out: &mut Out<'_>) -> Exit {
 }
 
 fn list(list: &ReadList, out: &mut Out<'_>) -> Exit {
-    let rows: Vec<GuideRow> = toolbox_guide::embedded()
+    let guide = toolbox_guide::embedded();
+    let rows: Vec<GuideRow> = guide
         .pages()
         .iter()
         .map(|page| GuideRow {
             page: name_of(page).to_owned(),
             title: page.title.clone(),
-            part: page.part.clone(),
+            part: guide.part_of(&page.file).map(str::to_owned),
         })
         .collect();
 
@@ -89,7 +90,8 @@ fn list(list: &ReadList, out: &mut Out<'_>) -> Exit {
 
 fn show(args: &GuideShow, out: &mut Out<'_>) -> Exit {
     let file = format!("{}.md", args.page.as_ref());
-    let Some(page) = toolbox_guide::embedded().page(&file) else {
+    let guide = toolbox_guide::embedded();
+    let Some(page) = guide.page(&file) else {
         let what = format!(
             "no page `{}` in the guide, see `guide list`",
             args.page.as_ref()
@@ -98,12 +100,13 @@ fn show(args: &GuideShow, out: &mut Out<'_>) -> Exit {
         return out::unavailable(&what, out);
     };
 
+    let part = guide.part_of(&page.file);
     let paint = out.paint();
     if args.read.json {
         let shown = Shown {
             page: name_of(page),
             title: &page.title,
-            part: page.part.as_deref(),
+            part,
             outline: page
                 .outline
                 .iter()
@@ -113,7 +116,7 @@ fn show(args: &GuideShow, out: &mut Out<'_>) -> Exit {
                     text: &heading.text,
                 })
                 .collect(),
-            text: terminal::page(page, Paint::new(Style::Plain), PIPE_WIDTH),
+            text: terminal::page(page, part, Paint::new(Style::Plain), PIPE_WIDTH),
         };
 
         write!(out, "{}", json(&shown));
@@ -121,7 +124,7 @@ fn show(args: &GuideShow, out: &mut Out<'_>) -> Exit {
     }
 
     let width = out.columns().map_or(PIPE_WIDTH, NonZeroUsize::get);
-    write!(out, "{}", terminal::page(page, paint, width));
+    write!(out, "{}", terminal::page(page, part, paint, width));
     Exit::Success
 }
 

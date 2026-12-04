@@ -1,7 +1,7 @@
 use toolbox_cli::args::Window;
-use toolbox_core::features::diagnostics::{Collector, Selection};
 use toolbox_services::instance::PageAction;
 use toolbox_services::page::PageId;
+use toolbox_state::diagnostics::{Collector, Selection};
 
 use super::{Opening, opening};
 
@@ -22,8 +22,11 @@ fn no_option_opens_home_as_always() {
 fn a_page_opens_by_its_id() {
     let opened = opening(&window(Some("maintenance"), None)).unwrap();
 
-    assert_eq!(opened.page, Some(PageId::Maintenance));
-    assert_eq!(opened.activation().page.unwrap().as_ref(), "maintenance");
+    assert_eq!(opened.open.map(|open| open.page), Some(PageId::Maintenance));
+    assert_eq!(
+        opened.activation().open.unwrap().page.as_str(),
+        "maintenance"
+    );
 }
 
 #[test]
@@ -34,7 +37,7 @@ fn the_setup_assistant_flag_is_the_setup_page() {
     })
     .unwrap();
 
-    assert_eq!(opened.page, Some(PageId::Setup));
+    assert_eq!(opened.open.map(|open| open.page), Some(PageId::Setup));
 }
 
 #[test]
@@ -42,10 +45,18 @@ fn a_report_runs_on_the_diagnostics_page() {
     let opened = opening(&window(Some("diagnostics"), Some("inxi"))).unwrap();
 
     assert_eq!(
-        opened.action,
+        opened.open.and_then(|open| open.action),
         Some(PageAction::Collect(Selection::One(Collector::Inxi)))
     );
-    assert_eq!(opened.activation().action.unwrap().as_ref(), "inxi");
+    assert_eq!(
+        opened
+            .activation()
+            .open
+            .and_then(|open| open.action)
+            .unwrap()
+            .as_str(),
+        "inxi"
+    );
 }
 
 #[test]

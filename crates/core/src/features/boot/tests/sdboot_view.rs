@@ -48,7 +48,7 @@ fn a_queued_change_shows_and_marks_its_switch() {
     let page = Page::read(&snapshot, &changes);
 
     assert!(!page.flag(Flag::Quiet));
-    assert_eq!(page.flags_queued(), ["quiet"]);
+    assert_eq!(page.flags_queued(), [Flag::Quiet]);
     assert!(
         !page
             .parameter_items()

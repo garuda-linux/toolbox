@@ -15,12 +15,16 @@ mod table;
 mod tests;
 mod theme;
 
+use std::collections::BTreeSet;
+use std::sync::{Arc, LazyLock};
+
 use egui::{Color32, Context, Image};
 
-use self::ink::inked_image;
+use self::ink::{has_text_parts, inked_image};
 pub use self::loader::{ThemeLoader, warm};
 pub use self::picture::picture_uri;
 pub use self::table::*;
+use self::theme::Ink;
 pub use self::theme::{ThemeIcons, theme_in_use, use_theme};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -92,23 +96,34 @@ impl Icon {
         tint: Color32,
     ) -> Image<'static> {
         if let Some(file) = theme.and_then(|theme| theme.files.get(self.theme)) {
-            return if file.tinted {
-                Image::from_bytes(file.uri.clone(), std::sync::Arc::clone(&file.svg)).tint(tint)
-            } else {
-                inked_image(
-                    ctx,
-                    file.uri.clone(),
-                    std::sync::Arc::clone(&file.svg),
-                    tint,
-                )
+            let plain = || Image::from_bytes(file.uri.clone(), Arc::clone(&file.svg));
+            return match file.ink {
+                Ink::Tint => plain().tint(tint),
+                Ink::Fixed => plain(),
+                Ink::Text => inked_image(ctx, &file.uri, &file.svg, tint),
             };
         }
 
         if self.is_glyph() {
             Image::from_bytes(self.uri, self.bundled).tint(tint)
-        } else {
+        } else if self.has_text_parts() {
             inked_image(ctx, self.uri, self.bundled, tint)
+        } else {
+            Image::from_bytes(self.uri, self.bundled)
         }
+    }
+
+    /// Whether the bundled file has parts the ink colours, scanned once
+    /// for every bundled file.
+    fn has_text_parts(self) -> bool {
+        static INKED: LazyLock<BTreeSet<&'static str>> = LazyLock::new(|| {
+            ALL.iter()
+                .filter(|icon| has_text_parts(&String::from_utf8_lossy(icon.bundled)))
+                .map(|icon| icon.uri)
+                .collect()
+        });
+
+        INKED.contains(self.uri)
     }
 }
 

@@ -1,7 +1,7 @@
 use toolbox_plan::{GrubState, GrubTimeout, InvalidNameError, NameKind, Reason, Toggle};
+use toolbox_state::boot::CurrentGrub;
 
 use super::{BootEditError, Edit, edit, rule};
-use crate::domains::CurrentGrub;
 use crate::features::RefusalText as _;
 use crate::features::boot::view::Page;
 use crate::features::boot::{Flag, Refusal};
@@ -33,10 +33,13 @@ fn broken_values_name_their_rule() {
     assert_eq!(code(Edit::Timeout(301)), "invalid");
     assert_eq!(code(add("a b")), "invalid-character");
     assert_eq!(
-        code(Edit::Background("/etc/passwd".to_owned())),
+        code(Edit::Background(Some("/etc/passwd".to_owned()))),
         "wrong-type"
     );
-    assert_eq!(code(Edit::Theme("/etc/passwd".to_owned())), "wrong-type");
+    assert_eq!(
+        code(Edit::Theme(Some("/etc/passwd".to_owned()))),
+        "wrong-type"
+    );
     assert_eq!(
         code(Edit::PlymouthTheme("no way".to_owned())),
         "invalid-character"
@@ -59,8 +62,8 @@ fn good_values_are_queued() {
 
 #[test]
 fn an_empty_path_takes_the_picture_away() {
-    assert_eq!(code(Edit::Background(String::new())), "");
-    assert_eq!(code(Edit::Theme(String::new())), "");
+    assert_eq!(code(Edit::Background(None)), "");
+    assert_eq!(code(Edit::Theme(None)), "");
 }
 
 #[test]

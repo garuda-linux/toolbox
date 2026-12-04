@@ -17,7 +17,7 @@ use toolbox_plan::{
     Plan, PlannedAction, RootAction, TargetList, Toggle, UnitName, UnitOperation, UnitScope,
     UserAction,
 };
-pub use toolbox_state::services::{ActiveState, FileState, UnitInfo};
+use toolbox_state::services::{ActiveState, FileState, UnitInfo};
 
 use super::search::{Needle, Searchable};
 use crate::domains::{SystemUnitMasks, SystemUnits, UserUnitMasks, UserUnits};

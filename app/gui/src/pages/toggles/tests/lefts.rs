@@ -83,7 +83,7 @@ fn a_queued_title_starts_where_its_description_does() {
     fixture.changes.want::<Packages>(
         PackageName::new("calf").expect("a package name"),
         Toggle::On,
-        &toolbox_core::Snapshot::default(),
+        &toolbox_state::Snapshot::default(),
     );
 
     let row = Row {

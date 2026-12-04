@@ -2,14 +2,16 @@ mod conflicts;
 
 use std::collections::BTreeSet;
 
-use toolbox_core::domains::{AurPackages, AurWish, BuildOrder, InstalledPackages};
+use toolbox_core::ChangeSet;
+use toolbox_core::domains::{AurPackages, AurWish, BuildOrder};
 use toolbox_core::features::packages::aur::{AurNames, needing_orders, toggle};
-use toolbox_core::{ChangeSet, Snapshot};
 use toolbox_exec::RouteProblemError;
 use toolbox_plan::{PackageName, Toggle};
+use toolbox_state::Snapshot;
 use toolbox_state::aur::order::parse_order;
 use toolbox_state::aur::{AurRoute, RouteKind};
 use toolbox_state::packages::PackageGraph;
+use toolbox_state::parts::InstalledPackages;
 use toolbox_state::testing::aur::order::{
     AUR_SYNC_VOTE_STDOUT, FIREFOX_STDOUT, MISSING_STDOUT, OCTOPI_GIT_STDOUT,
 };

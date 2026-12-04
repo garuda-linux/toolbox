@@ -3,10 +3,10 @@
 
 use std::collections::BTreeSet;
 
-use toolbox_catalog::ConfigFileCatalog;
+use toolbox_catalog::{ConfigFileCatalog, SectionId};
 
-use super::super::{Action, Found, Link, Listing, RowKind, rows, view_target};
-use super::{CATALOG, key_of, shown};
+use super::super::{Action, EntryKind, Found, Link, Listing, Row, rows, view_target};
+use super::{CATALOG, entry, key_of, shown};
 use crate::test_support::{entry_id, file_names};
 
 const READ_ONLY: &str = r#"
@@ -32,15 +32,15 @@ read_only = true
 #[test]
 fn rows_say_how_a_file_opens_and_who_owns_it() {
     let rows = shown("", &[]);
-    let row = |key: &str| rows.iter().find(|row| key_of(row) == key).unwrap();
+    let row = |key: &str| entry(&rows, key);
 
     let grub = row("grub");
 
     assert_eq!(
         (
-            grub.action,
+            grub.action(),
             grub.admin,
-            grub.target.is_some(),
+            grub.link().is_some(),
             grub.path.as_str()
         ),
         (Some(Action::Edit), true, false, "/etc/default/grub")
@@ -59,29 +59,37 @@ fn rows_say_how_a_file_opens_and_who_owns_it() {
     let bash = row("bash");
 
     assert_eq!(
-        (bash.action, bash.admin, bash.path.as_str()),
+        (bash.action(), bash.admin, bash.path.as_str()),
         (Some(Action::Edit), false, "~/.bashrc")
     );
 
     let linked = row("os-release");
 
     assert_eq!(
-        (linked.action, linked.admin, linked.target.is_some()),
+        (linked.action(), linked.admin, linked.link().is_some()),
         (None, true, true)
     );
 
-    let section = row("boot");
-
     assert_eq!(
-        (section.name.as_str(), section.icon.as_str()),
-        ("Bootloader", "system-reboot")
+        rows[0],
+        Row::Section {
+            id: SectionId::new("boot").unwrap(),
+            title: "Bootloader".to_owned(),
+            icon: "system-reboot".to_owned(),
+        }
     );
 
     let folder = row("modprobe");
 
     assert_eq!(
-        (folder.action, folder.count, folder.expanded),
-        (None, 2, false)
+        (folder.action(), &folder.kind),
+        (
+            None,
+            &EntryKind::Folder {
+                expanded: false,
+                count: 2
+            }
+        )
     );
 }
 
@@ -105,8 +113,14 @@ fn a_read_only_file_and_the_files_of_a_read_only_folder_are_viewed() {
     let rows = rows(&catalog, &listing, &BTreeSet::from([entry_id("pam")]), "");
     let shown: Vec<_> = rows
         .iter()
-        .filter(|row| row.kind != RowKind::Section)
-        .map(|row| (key_of(row), row.action, row.admin, row.read_only))
+        .filter_map(|row| match row {
+            Row::Entry(entry) => Some((key_of(row), entry.action(), entry.admin, entry.read_only)),
+            Row::Section {
+                id: _,
+                title: _,
+                icon: _,
+            } => None,
+        })
         .collect();
 
     assert_eq!(
@@ -160,11 +174,5 @@ fn only_a_read_only_file_the_page_shows_is_viewed() {
     let rows = rows(&catalog, &listing, &BTreeSet::new(), "passwd");
 
     assert_eq!(view(&listing, "passwd"), None);
-    assert_eq!(
-        rows.iter()
-            .find(|row| key_of(row) == "passwd")
-            .unwrap()
-            .action,
-        None
-    );
+    assert_eq!(entry(&rows, "passwd").action(), None);
 }

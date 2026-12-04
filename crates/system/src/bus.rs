@@ -10,8 +10,9 @@ mod tests;
 use core::mem::discriminant;
 use core::time::Duration;
 use std::io;
+use std::sync::Arc;
 
-pub use client::{CALL_TIMEOUT, INTERACTIVE_TIMEOUT, bounded, connect};
+pub use client::{Bus, CALL_TIMEOUT, INTERACTIVE_TIMEOUT, bounded, connect};
 pub use shared::{forget_shared, shared};
 use zbus::DBusError as _;
 
@@ -49,6 +50,9 @@ pub enum CallError {
     /// The bus's own error.
     #[error("call failed: {error}")]
     Bus { error: zbus::Error },
+    /// The answer came but does not have the shape asked for.
+    #[error("call failed: unexpected answer: {error}")]
+    Unexpected { error: Arc<serde_json::Error> },
 }
 
 impl CallError {
@@ -59,6 +63,7 @@ impl CallError {
             Self::TimedOut { after } => Some(timed_out(*after)),
             Self::Failed { name, description } => Some(failed(name, description.as_deref())),
             Self::Bus { error } => Some(error.to_string()),
+            Self::Unexpected { error } => Some(format!("unexpected answer: {error}")),
         }
     }
 }

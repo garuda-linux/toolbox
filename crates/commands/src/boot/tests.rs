@@ -1,12 +1,13 @@
 use toolbox_cli::Exit;
 use toolbox_cli::args::{BootKey, BootSet, Confirm, DkmsBuild};
-use toolbox_core::Snapshot;
-use toolbox_core::domains::{CurrentGrub, InstalledPackages};
-use toolbox_core::features::kernels::DkmsState;
 use toolbox_plan::{
-    DefaultEntry, DkmsModuleName, DkmsVersion, GrubMenu, GrubPlatform, GrubState, KernelRelease,
-    MenuEntryId,
+    DefaultEntry, DkmsModuleName, DkmsVersion, GrubMenu, GrubPlatform, GrubState, GrubTimeout,
+    KernelRelease, MenuEntryId,
 };
+use toolbox_state::Snapshot;
+use toolbox_state::boot::CurrentGrub;
+use toolbox_state::kernels::DkmsState;
+use toolbox_state::parts::InstalledPackages;
 use toolbox_system::Host;
 
 use super::{BootView, build, default_kernel, set};
@@ -190,17 +191,30 @@ fn a_dkms_row_as_json_names_its_state() {
 /// The value `boot set default` takes, named like every other list's id.
 #[test]
 fn a_boot_entry_as_json_has_its_id() {
-    use toolbox_core::features::boot::view::EntryRow;
+    use toolbox_core::features::boot::view::{BootEntryId, EntryRow};
+    use toolbox_plan::{LoaderEntryId, MenuEntryId};
 
-    let row = serde_json::to_value(EntryRow {
-        entry: "gnulinux-simple-1".to_owned(),
-        title: toolbox_text::plain("Garuda Linux"),
-        parent: String::new(),
-    })
-    .unwrap();
+    let row = |entry| {
+        serde_json::to_string(&EntryRow {
+            entry,
+            title: toolbox_text::plain("Garuda Linux"),
+            parent: None,
+        })
+        .unwrap()
+    };
 
-    assert_eq!(row["id"], "gnulinux-simple-1");
-    assert!(row.get("entry").is_none(), "{row}");
+    assert_eq!(
+        row(BootEntryId::Grub(
+            MenuEntryId::new("gnulinux-simple-1").unwrap()
+        )),
+        r#"{"id":"gnulinux-simple-1","title":"Garuda Linux","parent":null}"#
+    );
+    assert_eq!(
+        row(BootEntryId::SdBoot(
+            LoaderEntryId::new("garuda-linux-zen.conf").unwrap()
+        )),
+        r#"{"id":"garuda-linux-zen.conf","title":"Garuda Linux","parent":null}"#
+    );
 }
 
 /// A refused boot change under `--json` is one JSON Lines error on standard
@@ -240,7 +254,7 @@ fn a_boot_view_as_json_keeps_its_strings() {
     let view = BootView {
         default: Ok(DefaultEntry::Entry(MenuEntryId::new("0").unwrap())),
         remember: false,
-        timeout: Some(5),
+        timeout: GrubTimeout::new(5).ok(),
         parameters: None,
         submenus: true,
         os_prober: false,
@@ -252,4 +266,14 @@ fn a_boot_view_as_json_keeps_its_strings() {
         serde_json::to_string(&view).unwrap(),
         r#"{"default":"0","remember":false,"timeout":5,"parameters":null,"submenus":true,"os_prober":false,"background":null,"theme":"/usr/share/a b/theme.txt"}"#
     );
+}
+
+#[test]
+fn none_clears_the_picture_and_an_empty_path_is_refused() {
+    if let Err(refused) = set(&setting(BootKey::Background, "none"), &grub()) {
+        assert_eq!(refused.exit(), Exit::Success, "{refused:?}");
+    }
+
+    let empty = set(&setting(BootKey::Background, ""), &grub()).unwrap_err();
+    assert_eq!(empty.exit(), Exit::PageRule);
 }

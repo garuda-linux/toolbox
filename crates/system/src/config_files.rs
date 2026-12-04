@@ -18,8 +18,11 @@ pub use copies::{EditFolder, EditFolderError};
 pub use editing::{DryRunEditor, Editing, SystemEditor};
 use toolbox_exec::{ConfigRead, MAX_FOLDER_FILES, ReadError, inspect, read_config_file};
 use toolbox_plan::protocol::MAX_LINE_BYTES;
-use toolbox_plan::{ConfigFileName, ConfigFilePath, Editor, FetchAnswer, FetchRefusal, HomePath};
-use toolbox_state::configs::{ConfigEntryLocation, ConfigEntrySpec, Found, Link, Listing};
+use toolbox_plan::{
+    ConfigEntryLocation, ConfigFileName, ConfigFilePath, Editor, FetchAnswer, FetchRefusal,
+    HomePath,
+};
+use toolbox_state::configs::{ConfigEntrySpec, Found, Link, Listing};
 
 use crate::pkexec::{self, HelperError, HelperRun};
 use crate::user_configs::env_home;

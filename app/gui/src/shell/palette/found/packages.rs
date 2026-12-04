@@ -3,21 +3,21 @@
 use std::sync::Arc;
 
 use egui::Context;
-use toolbox_core::domains::InstalledPackages;
 use toolbox_core::features::packages::aur::AurCatalog;
 use toolbox_core::features::packages::list::Catalog;
 use toolbox_core::features::search::Needle;
 use toolbox_core::features::search::ranked::top;
 use toolbox_plan::PackageName;
+use toolbox_state::parts::InstalledPackages;
 
 use super::{CAP, Look, Part, Pick, Row, Section};
 use crate::command::Reveal;
 use crate::i18n;
-use crate::network::Read;
 use crate::packages::Packages;
 use crate::page::PageId;
 use crate::pages::PageContext;
 use crate::pages::packages::{Side, repository};
+use crate::read::Read;
 
 /// Kept so the palette finds its rows again once a read lands.
 pub(super) type Lists = (Option<Arc<Catalog>>, Option<Arc<AurCatalog>>);
@@ -28,7 +28,7 @@ fn current<'a>(context: &'a PageContext<'_>) -> Current<'a> {
     const fn known<T>(read: &Read<Arc<T>>) -> Option<&Arc<T>> {
         match read {
             Read::Known(list) => Some(list),
-            Read::Loading | Read::Unavailable | Read::Failed => None,
+            Read::NotAsked | Read::Loading | Read::Unavailable | Read::Failed => None,
         }
     }
 

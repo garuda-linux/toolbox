@@ -119,7 +119,10 @@ fn picture_and_text(
 pub fn picture(ui: &Ui, context: &PageContext<'_>, row: &AppRow, at: egui::Rect) {
     let initial = Initial {
         shown: &row.title,
-        package: row.package.as_ref().map_or(&row.id, PackageName::as_str),
+        package: row
+            .package
+            .as_ref()
+            .map_or(row.id.as_str(), PackageName::as_str),
     };
 
     package_picture(

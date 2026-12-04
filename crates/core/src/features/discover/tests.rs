@@ -5,9 +5,10 @@ use std::collections::BTreeSet;
 use toolbox_catalog::ToggleCatalog;
 use toolbox_plan::{Protection, Toggle};
 use toolbox_state::packages::{InstallReason, LocalNode, PackageGraph};
+use toolbox_state::parts::{InstalledPackages, SyncPackages};
 
 use super::{AppOrder, Apps, Hit, arrange, icon_name, toggles};
-use crate::domains::{InstalledPackages, Packages, SyncPackages};
+use crate::domains::Packages;
 use crate::features::search::Needle;
 use crate::features::search::ranked::Rank;
 use crate::test_support::{entry_id, package, packages};
@@ -61,7 +62,7 @@ pub(super) fn apps() -> Apps {
 }
 
 pub(super) fn ids(hits: &[Hit<'_>]) -> Vec<String> {
-    hits.iter().map(|hit| hit.entry.id().to_owned()).collect()
+    hits.iter().map(|hit| hit.entry.id().to_string()).collect()
 }
 
 pub(super) fn offering(list: &[&str]) -> Snapshot {
@@ -300,7 +301,7 @@ fn an_app_ranks_by_its_title_before_its_description_and_packages() {
     let ranked = |search: &str| -> Vec<(String, Rank)> {
         let needle = Needle::new(search);
         apps.all()
-            .filter_map(|hit| Some((hit.entry.id().to_owned(), hit.rank(&needle)?)))
+            .filter_map(|hit| Some((hit.entry.id().to_string(), hit.rank(&needle)?)))
             .collect()
     };
 

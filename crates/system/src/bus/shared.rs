@@ -78,7 +78,7 @@ impl<C: Clone> Default for Buses<C> {
 ///
 /// The failure to reach the bus, classified.
 pub async fn shared(scope: UnitScope) -> Result<Connection, CallError> {
-    SHARED.get(scope, || connect(scope)).await
+    SHARED.get(scope, || connect(scope.into())).await
 }
 
 /// After a failed call on the [`shared`] connection, so the next one

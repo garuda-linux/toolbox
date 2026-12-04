@@ -29,7 +29,7 @@ impl App {
         let forced = self.services.packages.apply_revision().is_some();
         let ask = if forced { Ask::Every } else { Ask::Waiting };
         let packages = &mut self.services.packages;
-        let started = packages.ask_orders(self.queue.changes(), &snapshot, ask);
+        let started = packages.ask_orders(self.queue.changes(), snapshot, ask);
 
         if forced && !started && !packages.reading_orders() {
             packages.end_apply();

@@ -4,7 +4,7 @@
 use egui::{Align2, Id, Response, TextEdit, Ui};
 
 use super::SecretText;
-use super::field::{FieldButton, Parts, field};
+use super::field::{End, FieldButton, Parts, field};
 use crate::icons;
 
 /// The words of a [`secret_field`]. `name` names the field for screen
@@ -41,7 +41,7 @@ pub fn secret_field(ui: &mut Ui, text: &mut SecretText, texts: SecretTexts<'_>) 
         .align(Align2::LEFT_CENTER);
 
     let parts = Parts {
-        button: Some(button),
+        end: End::Button(button),
         ..Parts::default()
     };
 

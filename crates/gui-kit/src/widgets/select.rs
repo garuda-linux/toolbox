@@ -27,9 +27,11 @@ const LIST_STROKE: f32 = 1.0;
 #[must_use = "a dropdown shows nothing until `show` is called"]
 pub struct Select<'a> {
     label: &'a str,
-    options: &'a [&'a str],
+    /// Each name with the colours shown before it, window, text and
+    /// accent in that order. The chosen one shows in the closed pill too.
+    options: &'a [(&'a str, Option<[Color32; 3]>)],
     selected: Option<usize>,
-    placeholder: &'a str,
+    placeholder: Option<&'a str>,
     /// Shown left of the pill, for a dropdown whose purpose the page
     /// does not say otherwise, such as a sort.
     caption: Option<&'a str>,
@@ -37,21 +39,18 @@ pub struct Select<'a> {
     /// shell's whole path, on hover and for screen readers.
     detail: Option<&'a str>,
     width: f32,
-    /// One colour strip per option, the same order, empty for none.
-    swatches: &'a [[Color32; 3]],
 }
 
 impl<'a> Select<'a> {
-    pub const fn new(label: &'a str, options: &'a [&'a str]) -> Self {
+    pub const fn new(label: &'a str, options: &'a [(&'a str, Option<[Color32; 3]>)]) -> Self {
         Self {
             label,
             options,
             selected: None,
-            placeholder: "",
+            placeholder: None,
             caption: None,
             detail: None,
             width: MENU_WIDTH,
-            swatches: &[],
         }
     }
 
@@ -61,14 +60,7 @@ impl<'a> Select<'a> {
     }
 
     pub const fn placeholder(mut self, placeholder: &'a str) -> Self {
-        self.placeholder = placeholder;
-        self
-    }
-
-    /// Colours to show before each option: window, text and accent, in
-    /// that order. The chosen one shows in the closed pill too.
-    pub const fn swatches(mut self, swatches: &'a [[Color32; 3]]) -> Self {
-        self.swatches = swatches;
+        self.placeholder = Some(placeholder);
         self
     }
 
@@ -146,19 +138,16 @@ impl<'a> Select<'a> {
             caption: _,
             detail,
             width,
-            swatches,
         } = self;
 
-        let shown = selected
-            .and_then(|index| options.get(index))
-            .copied()
-            .unwrap_or(placeholder);
+        let chosen = selected.and_then(|index| options.get(index)).copied();
+        let shown = chosen.map(|(name, _)| name).or(placeholder);
 
         let height = push_height(ui);
         let (rect, response) = ui.allocate_exact_size(vec2(width, height), Sense::click());
         response.widget_info(|| {
             let mut info = WidgetInfo::labeled(Role::ComboBox, ui.is_enabled(), label);
-            info.current_text_value = Some(shown.to_owned());
+            info.current_text_value = shown.map(str::to_owned);
             info
         });
 
@@ -169,16 +158,17 @@ impl<'a> Select<'a> {
 
         // The value is whole for screen readers already, a tooltip shows
         // it whole to the eye when the pill cut it, or its detail.
-        let swatch = selected.and_then(|index| swatches.get(index)).copied();
+        let swatch = chosen.and_then(|(_, swatch)| swatch);
         let sunken = Popup::is_id_open(ui.ctx(), Popup::default_response_id(&response));
-        let cut = paint_pill(ui, &response, rect, shown, (swatch, sunken));
+        let text = shown.unwrap_or_default();
+        let cut = paint_pill(ui, &response, rect, text, (swatch, sunken));
         let response = match (detail, cut) {
             (Some(detail), _) => response.on_hover_ui(|tip| _ = tip.label(detail)),
-            (None, true) => response.on_hover_ui(|tip| _ = tip.label(shown)),
+            (None, true) => response.on_hover_ui(|tip| _ = tip.label(text)),
             (None, false) => response,
         };
 
-        let picked = list(ui, &response, options, swatches, selected);
+        let picked = list(ui, &response, options, selected);
 
         // Read after the list ran, which opens or closes it this frame.
         let open = Popup::is_id_open(ui.ctx(), Popup::default_response_id(&response));
@@ -194,10 +184,10 @@ impl<'a> Select<'a> {
 
 /// How wide the open list is: as wide as its pill or its widest option,
 /// at most [`LIST_MAX_WIDTH`]. A wider option is cut.
-fn list_width(ui: &Ui, pill: f32, options: &[&str], swatch: f32) -> f32 {
+fn list_width(ui: &Ui, pill: f32, options: &[(&str, Option<[Color32; 3]>)]) -> f32 {
     let widest = options
         .iter()
-        .map(|option| {
+        .map(|(option, _)| {
             line(ui, option, Weight::SemiBold, BODY, Color32::PLACEHOLDER)
                 .size()
                 .x
@@ -205,7 +195,7 @@ fn list_width(ui: &Ui, pill: f32, options: &[&str], swatch: f32) -> f32 {
         .fold(0.0, f32::max);
 
     let padding = tokens::current(ui.ctx()).sizes.list_padding.sum().x;
-    let wanted = ITEM_INSET.mul_add(2.0, widest) + padding + swatch;
+    let wanted = ITEM_INSET.mul_add(2.0, widest) + padding + swatch_room(options);
     wanted.clamp(pill, LIST_MAX_WIDTH.max(pill))
 }
 
@@ -223,8 +213,7 @@ fn list_height(ui: &Ui, pill: Rect) -> f32 {
 fn list(
     ui: &Ui,
     pill: &Response,
-    options: &[&str],
-    swatches: &[[Color32; 3]],
+    options: &[(&str, Option<[Color32; 3]>)],
     selected: Option<usize>,
 ) -> Option<usize> {
     let glass = menu_glass(ui);
@@ -236,12 +225,7 @@ fn list(
         .kind(PopupKind::Menu)
         .close_behavior(PopupCloseBehavior::CloseOnClick)
         .gap(PILL_GAP)
-        .width(list_width(
-            ui,
-            pill.rect.width(),
-            options,
-            swatch_room(swatches),
-        ))
+        .width(list_width(ui, pill.rect.width(), options))
         .frame(glass.frame())
         .show(|popup| {
             // Once per opening, and not in the sizing pass, which lays the
@@ -259,7 +243,7 @@ fn list(
                     ScrollArea::vertical()
                         .max_height(height)
                         .auto_shrink([false, true]),
-                    |list| options_in(list, options, swatches, selected, reveal),
+                    |list| options_in(list, options, selected, reveal),
                 )
                 .inner
             })

@@ -8,13 +8,14 @@ use tokio::runtime::Runtime;
 use toolbox_cli::Exit;
 use toolbox_cli::args::{LocaleArgs, LocalesCommand, PackArgs, PacksCommand, ReadList};
 use toolbox_cli::output::{Mark, Row};
-use toolbox_core::domains::{InstalledPackages, SyncPackages};
+use toolbox_core::ChangeSet;
 use toolbox_core::features::locales::view::toggle_pack;
 use toolbox_core::features::locales::{
     Refusal as LocaleRefusal, all_rows, choose_system, language_packs, toggle, wanted_enabled,
 };
-use toolbox_core::{ChangeSet, Snapshot};
 use toolbox_plan::{LocaleName, PackageName, Plan, Toggle};
+use toolbox_state::Snapshot;
+use toolbox_state::parts::{InstalledPackages, SyncPackages};
 
 use super::act::run;
 use super::change::{DATABASES_UNREAD, Refused, fresh, page_edit, why};
@@ -169,9 +170,11 @@ pub fn pack(args: &PackArgs, want: Toggle, snapshot: &Snapshot) -> Result<Plan, 
     let mut changes = ChangeSet::default();
     toggle_pack(&package, want, &mut changes, snapshot).map_err(|refused| {
         match refused.refusal {
-            LocaleRefusal::Package(kept) => {
-                crate::packages::kept_package(package.as_str(), kept, refused.subject.as_str())
-            }
+            LocaleRefusal::Package(kept) => crate::packages::kept_package(
+                package.as_str(),
+                kept,
+                Some(refused.subject.as_str()),
+            ),
             LocaleRefusal::SystemLocale | LocaleRefusal::LastLocale | LocaleRefusal::NotEnabled => {
                 Refused::page_rule(why::locale(refused.refusal))
             }

@@ -19,7 +19,7 @@ use clap::CommandFactory as _;
 use clap_complete::Shell;
 use toolbox_cli::args::Cli;
 
-use crate::{Failure, Mode, root};
+use crate::{Failure, Mode, root, write_file};
 
 const DIR: &str = "data/cli";
 const BIN: &str = "garuda-toolbox";
@@ -88,7 +88,7 @@ fn write_or_check(dir: &Path, mode: Mode) -> Result<String, Failure> {
 
     fs::create_dir_all(dir).map_err(|error| Failure::Problems(vec![error.to_string()]))?;
     for (name, text) in &generated {
-        fs::write(dir.join(name), text).map_err(|error| {
+        write_file(&dir.join(name), text).map_err(|error| {
             Failure::Problems(vec![format!("{}/{name}: {error}", dir.display())])
         })?;
     }

@@ -4,9 +4,11 @@ use clap::Parser as _;
 use toolbox_cli::Exit;
 use toolbox_cli::args::{Cli, Command, Confirm, MergeResolveArgs, MergesCommand};
 use toolbox_cli::output::Mark;
-use toolbox_core::domains::{ConfigMerges, MergeCopies};
-use toolbox_core::{ChangeSet, Snapshot};
+use toolbox_core::ChangeSet;
+use toolbox_core::domains::ConfigMerges;
 use toolbox_plan::{ConfigText, FetchRefusal, MergeCopy, Resolution};
+use toolbox_state::Snapshot;
+use toolbox_state::parts::MergeCopies;
 use toolbox_system::{ConfigReadError, MergePair, pkexec};
 
 use super::{MergeRow, MergeState, onto, rows};
@@ -73,12 +75,10 @@ fn keep_and_take_new_queue_the_whole_file_with_both_marks() {
             .unwrap()
     };
 
-    assert_eq!(wish(&take).resolution, Resolution::TakeCopy);
-    assert_eq!(
-        wish(&take).current,
-        Some(toolbox_plan::Fingerprint::of(PACMAN_CONF.as_bytes()))
-    );
-    assert_eq!(wish(&keep).resolution, Resolution::KeepCurrent);
+    let current = Some(toolbox_plan::Fingerprint::of(PACMAN_CONF.as_bytes()));
+
+    assert_eq!(wish(&take).resolution, Resolution::TakeCopy { current });
+    assert_eq!(wish(&keep).resolution, Resolution::KeepCurrent { current });
 }
 
 #[test]
@@ -148,7 +148,7 @@ fn a_copy_without_its_file_takes_its_place() {
         .wish::<ConfigMerges>(&copy("/etc/pacman.conf.pacnew"))
         .unwrap();
 
-    assert_eq!(wish.current, None);
+    assert_eq!(wish.resolution, Resolution::TakeCopy { current: None });
 }
 
 /// The copy and its file are plain strings in JSON, `""` for no file.

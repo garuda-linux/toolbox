@@ -6,6 +6,7 @@ use toolbox_plan::Plan;
 
 use super::App;
 use crate::command::ServiceCommand;
+use crate::units::UnitsProblem;
 
 impl App {
     pub(super) fn run_service(&mut self, command: ServiceCommand) {
@@ -33,7 +34,11 @@ impl App {
 
     /// The page says when the Console refused the run.
     fn run_for_services(&mut self, plan: Plan) {
-        let sent = self.run_at_once(plan).is_some();
-        self.services.units.set_refused(!sent);
+        let problem = self
+            .run_at_once(plan)
+            .is_none()
+            .then_some(UnitsProblem::Busy);
+
+        self.services.units.set_problem(problem);
     }
 }

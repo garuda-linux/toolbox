@@ -1,6 +1,7 @@
 use toolbox_plan::{ConfigText, EditCopy, Editor, HomePath, HomeWrite};
 
 use super::changed;
+use crate::features::PlanEnd;
 use crate::features::configs::session::{EditWrite, EditedFile, Fetched, Session, Work};
 
 const OLD: &str = "set a 1\n";
@@ -24,7 +25,7 @@ fn reviewing() -> Session {
         target: home().into(),
     }));
     session.plan_started();
-    session.plan_finished(true);
+    session.plan_finished(PlanEnd::Succeeded);
     session.compared(Ok(changed(OLD, NEW)));
     session
 }

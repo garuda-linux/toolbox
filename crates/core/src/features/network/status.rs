@@ -1,9 +1,6 @@
 use strum::VariantArray as _;
 use toolbox_plan::{Plan, RootAction, TargetList, UnitName, UnitOperation};
-pub use toolbox_state::network::{
-    Connectivity, DefaultRoute, Radio, RadioAccess, RadioKind, RadioSummary, RadioSwitch,
-    RadioTarget, public_address, rfkill_arguments,
-};
+use toolbox_state::network::{Radio, RadioKind, RadioSummary};
 use toolbox_state::services::{ActiveState, FileState, UnitInfo};
 
 /// The units of the services tab.

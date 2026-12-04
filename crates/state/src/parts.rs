@@ -1,7 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use toolbox_plan::{
-    KernelModule, MergeCopy, PackageName, ShellPath, UnitName, UserConfigEdit, UserName,
+    KernelModule, MergeCopy, PackageName, ShellPath, Toggle, UnitName, UserConfigEdit, UserName,
 };
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -45,7 +45,7 @@ pub struct AvailableShells(pub Vec<ShellPath>);
 /// Whether each probed edit is on. An edit whose file could not be read
 /// is missing, so its change stays queued.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct UserConfigStates(pub BTreeMap<UserConfigEdit, bool>);
+pub struct UserConfigStates(pub BTreeMap<UserConfigEdit, Toggle>);
 
 impl crate::Part for CurrentShells {}
 

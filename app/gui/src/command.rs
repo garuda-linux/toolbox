@@ -26,8 +26,8 @@ use toolbox_core::features::maintenance::RunNow;
 use toolbox_gui_kit::toasts;
 use toolbox_plan::protocol::TerminalSize;
 use toolbox_plan::{
-    DnsProvider, GarudaUpdateFlag, LocaleEntry, LocaleName, MergeChoice, MergeCopy, PackageName,
-    ShellPath, Toggle, UnitName, UnitOperation, UnitScope, WifiBackend,
+    DnsProvider, EntryId, GarudaUpdateFlag, LocaleEntry, LocaleName, MergeChoice, MergeCopy,
+    PackageName, ShellPath, Toggle, UnitName, UnitOperation, UnitScope, WifiBackend,
 };
 
 pub use self::boot::BootCommand;
@@ -85,7 +85,7 @@ pub enum AppCommand {
     /// wish back.
     ToggleEntry {
         catalog: CatalogId,
-        entry: String,
+        entry: EntryId,
         wish: Toggle,
     },
     /// The page's refusal banner was closed.
@@ -149,13 +149,13 @@ pub enum TweakCommand {
     Shell(ShellPath),
     Dns(DnsProvider),
     Wifi(WifiBackend),
-    Hblock(bool),
-    Flag(GarudaUpdateFlag, bool),
+    Hblock(Toggle),
+    Flag(GarudaUpdateFlag, Toggle),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum DiscoverCommand {
-    Toggle { app: String, wish: Toggle },
+    Toggle { app: EntryId, wish: Toggle },
     Reveal(String),
 }
 
@@ -184,7 +184,7 @@ pub enum ConsoleCommand {
 pub enum HomeCommand {
     RunNow(RunNow),
     /// Queues the system update with the other changes, or takes it back.
-    QueueUpgrade(bool),
+    QueueUpgrade(Toggle),
     Restart,
     StartInstaller,
     Refresh,

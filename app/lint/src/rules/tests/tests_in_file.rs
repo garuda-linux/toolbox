@@ -9,6 +9,13 @@ fn an_inline_tests_module_in_src_is_reported() {
 }
 
 #[test]
+fn an_inline_test_module_of_any_name_is_reported() {
+    let named = "#[cfg(test)]\nmod checks {\n#[test]\nfn t() {}\n}\n";
+
+    assert_eq!(count_at(RULE, "crates/plan/src/name.rs", named), 1);
+}
+
+#[test]
 fn a_tests_file_and_other_modules_pass() {
     let declared = "#[cfg(test)]\nmod tests;\n";
     assert_eq!(count_at(RULE, "crates/plan/src/name.rs", declared), 0);

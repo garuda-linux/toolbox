@@ -7,12 +7,13 @@ use std::sync::{Arc, mpsc};
 
 use egui_kittest::Harness;
 use tokio::runtime::Runtime;
-use toolbox_core::domains::InstalledPackages;
+use toolbox_core::ChangeSet;
 use toolbox_core::features::maintenance::RunNow;
-use toolbox_core::{ChangeSet, Snapshot};
 use toolbox_plan::PackageName;
 use toolbox_services::testing::until;
+use toolbox_state::Snapshot;
 use toolbox_state::aur::{AurRoute, RouteKind};
+use toolbox_state::parts::InstalledPackages;
 use toolbox_state::testing::aur::order::OCTOPI_GIT_STDOUT;
 use toolbox_system::testing::aur_orders::{FakeAurOrders, GatedAurOrders};
 use toolbox_system::{AurOrderSource, PendingUpdate, Status};

@@ -9,12 +9,12 @@ use egui::{Context, Ui};
 use toolbox_catalog::SchemeMode;
 use toolbox_config::{Language, LogLevel, RefreshInterval};
 use toolbox_gui_kit::UiExt as _;
-use toolbox_gui_kit::widgets::{Select, card, section_intro, segmented, segmented_width};
+use toolbox_gui_kit::widgets::{Place, Select, card, section_intro, segmented, segmented_width};
 use toolbox_plan::Toggle;
 
 use self::minutes::MinutesField;
 use super::header::title_header;
-use super::setting_row::{Place, Switch, Words, row, switch_row};
+use super::setting_row::{Switch, Words, row, switch_row};
 use super::{PageContext, PageView};
 use crate::i18n;
 use crate::i18n::Arg;
@@ -93,7 +93,7 @@ impl SettingsPage {
             i18n::text_with(
                 &ctx,
                 "settings-refresh-clamped",
-                &[("minutes", Arg::from(kept))],
+                &[("minutes", Arg::from(kept.get()))],
             )
         });
 
@@ -109,7 +109,7 @@ impl SettingsPage {
         let unit = i18n::text(&ctx, "settings-refresh-unit");
         let minutes = view.settings.status.minutes();
         let field = &mut self.minutes;
-        row(ui, false, &words, MINUTES_WIDTH, |ui| {
+        row(ui, Place::Rest, &words, MINUTES_WIDTH, |ui| {
             let texts = (name.as_ref(), unit.as_ref());
             if let Some(interval) = field.show(ui, minutes, texts, MINUTES_WIDTH) {
                 send(SettingsCommand::Refresh(interval));
@@ -154,11 +154,11 @@ fn language(ui: &mut Ui, view: &SettingsView<'_>, send: Send<'_>) {
         .chain(offered.into_iter().map(|(code, _)| Some(code)))
         .collect();
 
-    let shown: Vec<&str> = names.iter().map(AsRef::as_ref).collect();
+    let shown: Vec<_> = names.iter().map(|name| (&**name, None)).collect();
     let current = codes.iter().position(|code| code.as_ref() == view.language);
 
     let words = texts(&ctx, "settings-language");
-    row(ui, true, &words.borrowed(), NARROW_CONTROL, |ui| {
+    row(ui, Place::First, &words.borrowed(), NARROW_CONTROL, |ui| {
         let picked = Select::new(&words.title, &shown)
             .selected(current)
             .width(NARROW_CONTROL)
@@ -246,7 +246,9 @@ fn autostart(ui: &mut Ui, view: &SettingsView<'_>, send: Send<'_>) {
             enabled: true,
         },
     ) {
-        send(SettingsCommand::StartAtLogin(!view.autostart));
+        send(SettingsCommand::StartAtLogin(Toggle::from_on(
+            !view.autostart,
+        )));
     }
 }
 
@@ -257,7 +259,7 @@ fn automatic(ui: &mut Ui, view: &SettingsView<'_>, send: Send<'_>) -> bool {
     let status = &view.settings.status;
     let words = texts(&ctx, "settings-refresh-auto");
 
-    let on = status.refresh != RefreshInterval::Off;
+    let on = status.refresh() != RefreshInterval::Off;
     if switch_row(
         ui,
         Place::Rest,
@@ -276,12 +278,12 @@ fn automatic(ui: &mut Ui, view: &SettingsView<'_>, send: Send<'_>) -> bool {
 fn user_units(ui: &mut Ui, view: &SettingsView<'_>, send: Send<'_>) {
     let ctx = ui.ctx().clone();
     let options = [
-        (false, i18n::text(&ctx, "settings-user-units-system")),
-        (true, i18n::text(&ctx, "settings-user-units-user")),
+        (Toggle::Off, i18n::text(&ctx, "settings-user-units-system")),
+        (Toggle::On, i18n::text(&ctx, "settings-user-units-user")),
     ];
 
     let words = texts(&ctx, "settings-user-units");
-    let current = view.settings.services.show_user_units;
+    let current = Toggle::from_on(view.settings.services.show_user_units);
     choice(ui, &words, &options, current, |user| {
         send(SettingsCommand::UserUnits(user));
     });
@@ -300,7 +302,7 @@ fn switch_setting(
     id: &str,
     on: bool,
     send: Send<'_>,
-    command: fn(bool) -> SettingsCommand,
+    command: fn(Toggle) -> SettingsCommand,
 ) {
     let ctx = ui.ctx().clone();
     let words = texts(&ctx, id);
@@ -310,7 +312,7 @@ fn switch_setting(
         &words.borrowed(),
         Switch { on, enabled: true },
     ) {
-        send(command(!on));
+        send(command(Toggle::from_on(!on)));
     }
 }
 
@@ -327,7 +329,7 @@ fn copy_reports(ui: &mut Ui, view: &SettingsView<'_>, send: Send<'_>) {
             enabled: true,
         },
     ) {
-        send(SettingsCommand::CopyReports(!copy));
+        send(SettingsCommand::CopyReports(Toggle::from_on(!copy)));
     }
 }
 
@@ -341,13 +343,13 @@ fn log_level(ui: &mut Ui, view: &SettingsView<'_>, send: Send<'_>) {
         (LogLevel::Trace, i18n::text(&ctx, "settings-log-trace")),
     ];
 
-    let names: Vec<&str> = levels.iter().map(|(_, name)| &**name).collect();
+    let names: Vec<_> = levels.iter().map(|(_, name)| (&**name, None)).collect();
     let current = levels
         .iter()
         .position(|(level, _)| *level == view.settings.general.log_level);
 
     let words = texts(&ctx, "settings-log-level");
-    row(ui, false, &words.borrowed(), NARROW_CONTROL, |ui| {
+    row(ui, Place::Rest, &words.borrowed(), NARROW_CONTROL, |ui| {
         let picked = Select::new(&words.title, &names)
             .selected(current)
             .width(NARROW_CONTROL)
@@ -382,7 +384,7 @@ fn choice<T>(
 
     let names: Vec<&str> = labels.iter().map(|(_, name)| *name).collect();
     let width = segmented_width(ui, &names);
-    row(ui, false, &words.borrowed(), width, |ui| {
+    row(ui, Place::Rest, &words.borrowed(), width, |ui| {
         let chosen = segmented(ui, &words.title, &words.title, &labels, current).value;
         if let Some(value) = chosen.filter(|value| *value != current) {
             picked(value);

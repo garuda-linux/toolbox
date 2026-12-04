@@ -4,8 +4,8 @@ use toolbox_core::features::maintenance::{Operation, Tool};
 use toolbox_gui_kit::UiExt as _;
 use toolbox_gui_kit::icons::{self, Icon};
 use toolbox_gui_kit::widgets::{
-    ActionRow, ButtonKind, Tone, card, card_row, loading_label, pill_button, pill_button_at_least,
-    pill_width, run_now_button,
+    ActionRow, ButtonKind, Place, Tone, card, card_row, loading_label, pill_button,
+    pill_button_at_least, pill_width, run_now_button,
 };
 use toolbox_plan::VariantArray as _;
 
@@ -28,7 +28,7 @@ pub fn show(
     let rows = operations(context.changes);
     card(ui, |ui| {
         for (index, operation) in rows.iter().enumerate() {
-            card_row(ui, index == 0, |ui| {
+            card_row(ui, Place::at(index), |ui| {
                 operation_row(ui, context, operation, asking);
             });
         }
@@ -48,7 +48,7 @@ pub fn show(
     let tool_width = tool_width(ui);
     card(ui, |ui| {
         for (index, tool) in programs.tools.iter().enumerate() {
-            card_row(ui, index == 0, |ui| {
+            card_row(ui, Place::at(index), |ui| {
                 if tool.tool == PageTool::Program(Tool::MergePacdiff) {
                     merge_row(ui, context, (tool, tool_width), merges);
                 } else {

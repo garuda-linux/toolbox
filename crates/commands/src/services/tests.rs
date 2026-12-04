@@ -1,6 +1,6 @@
 use toolbox_cli::output::{Paint, Style};
-use toolbox_core::features::services::{ActiveState, FileState};
 use toolbox_plan::{UnitName, UnitScope};
+use toolbox_state::services::{ActiveState, FileState};
 
 use super::text;
 use crate::lists::ServiceRow;

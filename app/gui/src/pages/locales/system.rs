@@ -2,12 +2,13 @@
 //! language and territory.
 
 use egui::Ui;
+use toolbox_core::ChangeSet;
 use toolbox_core::features::locales::view::{system_choices, system_queued, system_shown};
-use toolbox_core::{ChangeSet, Snapshot};
 use toolbox_gui_kit::UiExt as _;
 use toolbox_gui_kit::row_cache::{RowCache, Same};
-use toolbox_gui_kit::widgets::{Select, card};
+use toolbox_gui_kit::widgets::{Place, Select, card};
 use toolbox_plan::LocaleName;
+use toolbox_state::Snapshot;
 
 use crate::command::LocaleCommand;
 use crate::i18n;
@@ -92,8 +93,13 @@ pub fn show(ui: &mut Ui, context: &PageContext<'_>, cache: &mut Choices) {
     let shown = built.shown.as_ref();
 
     card(ui, |ui| {
-        row(ui, true, &words, width, |ui| {
-            let options: Vec<&str> = built.names.iter().map(String::as_str).collect();
+        row(ui, Place::First, &words, width, |ui| {
+            let options: Vec<_> = built
+                .names
+                .iter()
+                .map(|name| (name.as_str(), None))
+                .collect();
+
             let current = built.codes.iter().position(|code| Some(code) == shown);
 
             let placeholder = shown.map_or(&*unset, LocaleName::as_str);

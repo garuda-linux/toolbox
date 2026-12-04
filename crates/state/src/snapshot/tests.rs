@@ -49,3 +49,16 @@ fn a_copy_keeps_the_parts_and_takes_more_alone() {
     ));
     assert_eq!(probed.part::<Locales>(), None);
 }
+
+#[test]
+fn a_shared_part_is_the_one_its_owner_holds() {
+    let kernels = std::sync::Arc::new(Kernels(vec!["linux-zen".to_owned()]));
+    let mut snapshot = Snapshot::default();
+
+    snapshot.insert_shared(std::sync::Arc::clone(&kernels));
+
+    assert!(core::ptr::eq(
+        snapshot.part::<Kernels>().unwrap(),
+        std::sync::Arc::as_ptr(&kernels)
+    ));
+}

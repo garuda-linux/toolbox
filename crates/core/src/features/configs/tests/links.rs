@@ -5,18 +5,15 @@ use std::collections::BTreeSet;
 
 use toolbox_plan::{ConfigFilePath, FetchRefusal};
 
-use super::super::{Action, Found, Link, Listing, Row, Target, rows, target};
-use super::{catalog, key, key_of};
+use super::super::{Action, EntryRow, Found, Link, Listing, Target, rows, target};
+use super::{catalog, entry, key};
 use crate::test_support::entry_id;
 
-fn row(found: Found, id: &str) -> Row {
+fn row(found: Found, id: &str) -> EntryRow {
     let mut listing = Listing::default();
 
     listing.insert(entry_id(id), found);
-    rows(&catalog(), &listing, &BTreeSet::new(), "")
-        .into_iter()
-        .find(|row| key_of(row) == id)
-        .unwrap()
+    entry(&rows(&catalog(), &listing, &BTreeSet::new(), ""), id).clone()
 }
 
 #[test]
@@ -32,19 +29,16 @@ fn a_link_to_an_editable_file_is_edited_and_names_its_target() {
 
     assert_eq!(
         (
-            linked.action,
+            linked.action(),
             linked.admin,
-            linked.target.is_some(),
-            linked.refusal
+            linked.link().is_some(),
+            linked.link().and_then(|link| link.refusal)
         ),
         (Some(Action::Edit), true, true, None)
     );
     assert_eq!(linked.path, "/etc/default/grub");
     assert_eq!(
-        linked
-            .target
-            .as_ref()
-            .map(toolbox_text::OutsideText::as_str),
+        linked.link().map(|link| link.target.as_str()),
         Some("/etc/default/grub.real")
     );
 }
@@ -65,18 +59,15 @@ fn a_refused_link_offers_nothing_and_carries_the_reason() {
 
         assert_eq!(
             (
-                linked.action,
+                linked.action(),
                 linked.admin,
-                linked.target.is_some(),
-                linked.refusal
+                linked.link().is_some(),
+                linked.link().and_then(|link| link.refusal)
             ),
             (None, true, true, Some(reason))
         );
         assert_eq!(
-            linked
-                .target
-                .as_ref()
-                .map(toolbox_text::OutsideText::as_str),
+            linked.link().map(|link| link.target.as_str()),
             Some("/usr/lib/os-release")
         );
     }
@@ -86,10 +77,7 @@ fn a_refused_link_offers_nothing_and_carries_the_reason() {
 fn a_plain_file_has_no_target() {
     let plain = row(Found::File { link: None }, "grub");
 
-    assert_eq!(
-        (plain.action, plain.target, plain.refusal),
-        (Some(Action::Edit), None, None)
-    );
+    assert_eq!((plain.action(), plain.link()), (Some(Action::Edit), None));
 }
 
 /// The helper decides again when the edit starts, so the key of a link

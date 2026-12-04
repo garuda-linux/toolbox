@@ -2,8 +2,8 @@ use std::sync::Arc;
 
 use egui::accesskit::Role;
 use egui_kittest::kittest::Queryable as _;
-use toolbox_core::Snapshot;
 use toolbox_services::boot_menu::Menu;
+use toolbox_state::Snapshot;
 use toolbox_system::pkexec::Refusal;
 use toolbox_system::{FailedProbes, Host, MenuRead, Probe};
 

@@ -1,13 +1,13 @@
 use std::collections::BTreeSet;
 
 use toolbox_cli::args::{Confirm, PackageArgs, PackagesOnly, PackagesSearch, Read};
-use toolbox_core::Snapshot;
-use toolbox_core::domains::{InstalledPackages, SyncPackages};
-use toolbox_core::features::packages::{
-    IndexEntry, InstallReason, Installed, LocalNode, Origin, PackageDetails, PackageIndex,
-};
 use toolbox_plan::{PackageName, PlannedAction, RootAction, Toggle};
-use toolbox_state::packages::PackageGraph;
+use toolbox_state::Snapshot;
+use toolbox_state::packages::{
+    IndexEntry, InstallReason, Installed, LocalNode, Origin, PackageDetails, PackageGraph,
+    PackageIndex,
+};
+use toolbox_state::parts::{InstalledPackages, SyncPackages};
 use toolbox_system::{PackageIndexSource, ProbeError};
 
 use super::{PackageInfo, change, found, info_text, listing};

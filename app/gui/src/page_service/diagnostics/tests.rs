@@ -1,5 +1,6 @@
-use toolbox_core::features::diagnostics::Selection;
-use toolbox_core::{ChangeSet, Snapshot};
+use toolbox_core::ChangeSet;
+use toolbox_state::Snapshot;
+use toolbox_state::diagnostics::Selection;
 
 use crate::command::{AppCommand, DiagnosticsCommand};
 use crate::diagnostics::Diagnostics;

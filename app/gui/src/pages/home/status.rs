@@ -12,11 +12,11 @@ use toolbox_core::features::maintenance::RunNow;
 use toolbox_gui_kit::fonts::{SECTION, SMALL, Weight};
 use toolbox_gui_kit::icons::Icon;
 use toolbox_gui_kit::widgets::{
-    ActionRow, ButtonKind, Tone, banner, card, card_row, icon_button_width, loading_indicator,
-    refresh_button_busy, rich, run_now_button, split_row,
+    ActionRow, ButtonKind, Place, Tone, banner, card, card_row, icon_button_width,
+    loading_indicator, refresh_button_busy, rich, run_now_button, split_row,
 };
 use toolbox_gui_kit::{Loadable, UiExt as _, tokens};
-use toolbox_services::home::{Check, Overview, Row};
+use toolbox_services::home::{Check, Overview, Reboot, Row};
 use toolbox_system::{CallError, Host, Status};
 
 use super::{HomePage, HomeProblem};
@@ -58,7 +58,7 @@ pub fn show(
 
     failures(page, ui, context, overview);
 
-    let reboot = host.is_some_and(|host| host.reboot_pending);
+    let reboot = Reboot::of(host);
     if !overview.attention(reboot) {
         if overview.failed.is_empty() {
             checks::all_clear(ui, overview);
@@ -70,7 +70,7 @@ pub fn show(
     card(ui, |ui| {
         let _rows = tracing::trace_span!("rows").entered();
         for (index, row) in overview.rows(reboot).into_iter().enumerate() {
-            card_row(ui, index == 0, |ui| match row {
+            card_row(ui, Place::at(index), |ui| match row {
                 Row::Updates => rows::updates(page, ui, context, overview),
                 Row::Aur => rows::aur(page, ui, context, overview),
                 Row::Stale => rows::stale(ui, context),
@@ -99,7 +99,7 @@ pub(super) fn overview<'read>(
 }
 
 /// How many rows the status shows, for the greeting's summary.
-pub(super) fn attention_rows(overview: &Overview<'_>, reboot: bool) -> usize {
+pub(super) fn attention_rows(overview: &Overview<'_>, reboot: Reboot) -> usize {
     overview.rows(reboot).len()
 }
 
@@ -151,7 +151,8 @@ fn restart_problem(ui: &mut Ui, context: &PageContext<'_>) {
             name: _,
             description: _,
         }
-        | CallError::Bus { error: _ } => "home-restart-failed",
+        | CallError::Bus { error: _ }
+        | CallError::Unexpected { error: _ } => "home-restart-failed",
     };
 
     banner(ui, Tone::Error, &i18n::text(ui.ctx(), id), &[]);

@@ -11,6 +11,7 @@ use std::fmt;
 use std::io::{BufReader, Read};
 
 use flate2::read::MultiGzDecoder;
+use jiff::Timestamp;
 use serde::Deserialize;
 use serde::de::{Deserializer as _, Error as _, SeqAccess, Visitor};
 use toolbox_plan::PackageName;
@@ -156,10 +157,10 @@ fn cleaned(raw: Raw) -> Option<AurPackage> {
             .popularity
             .filter(|popularity| popularity.is_finite() && *popularity >= 0.0_f64)
             .unwrap_or_default(),
-        out_of_date: raw.out_of_date,
+        out_of_date: moment(raw.out_of_date),
         maintainer: optional(raw.maintainer.as_deref(), MAINTAINER_CHARS),
-        first_submitted: raw.first_submitted.unwrap_or_default(),
-        last_modified: raw.last_modified.unwrap_or_default(),
+        first_submitted: moment(raw.first_submitted),
+        last_modified: moment(raw.last_modified),
         depends: texts(raw.depends),
         make_depends: texts(raw.make_depends),
         opt_depends: texts(raw.opt_depends),
@@ -168,4 +169,9 @@ fn cleaned(raw: Raw) -> Option<AurPackage> {
         licenses: texts(raw.license),
         keywords: texts(raw.keywords),
     })
+}
+
+/// `None` for a date the AUR leaves out or one beyond the calendar.
+fn moment(seconds: Option<i64>) -> Option<Timestamp> {
+    Timestamp::from_second(seconds?).ok()
 }

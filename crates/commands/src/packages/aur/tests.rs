@@ -2,13 +2,13 @@ use std::collections::BTreeSet;
 
 use toolbox_aur::{AurError, AurSource, DownloadError};
 use toolbox_cli::Exit;
-use toolbox_core::domains::InstalledPackages;
-use toolbox_core::features::packages::aur::{AurIndex, AurPackage};
-use toolbox_core::{ChangeSet, Snapshot};
+use toolbox_core::ChangeSet;
 use toolbox_https::{ClientError, RequestError};
 use toolbox_plan::{PackageName, Plan, PlannedAction, UserAction};
 use toolbox_services::aur_orders::RouteProblemError;
-use toolbox_state::aur::{AurRoute, RouteKind};
+use toolbox_state::Snapshot;
+use toolbox_state::aur::{AurIndex, AurPackage, AurRoute, RouteKind};
+use toolbox_state::parts::InstalledPackages;
 use toolbox_state::testing::aur::order::OCTOPI_GIT_STDOUT;
 use toolbox_system::testing::aur_orders::FakeAurOrders;
 
@@ -32,7 +32,7 @@ impl AurSource for Aur {
                 package("paru", 1.0),
                 package("paru-bin", 9.0),
             ],
-            downloaded: 1_736_467_200,
+            downloaded: jiff::Timestamp::constant(1_736_467_200, 0),
             stale: false,
         })
     }
@@ -45,7 +45,7 @@ impl AurSource for Copy {
     fn index(&self) -> Result<AurIndex, AurError> {
         Ok(AurIndex {
             packages: self.0.clone(),
-            downloaded: 1_736_467_200,
+            downloaded: jiff::Timestamp::constant(1_736_467_200, 0),
             stale: false,
         })
     }
@@ -74,8 +74,8 @@ fn package(text: &str, popularity: f64) -> AurPackage {
         popularity,
         out_of_date: None,
         maintainer: Some(toolbox_text::plain("someone")),
-        first_submitted: 1_736_467_200,
-        last_modified: 1_736_467_200,
+        first_submitted: Some(jiff::Timestamp::constant(1_736_467_200, 0)),
+        last_modified: Some(jiff::Timestamp::constant(1_736_467_200, 0)),
         depends: vec![toolbox_text::plain("glibc")],
         make_depends: vec![toolbox_text::plain("cargo")],
         opt_depends: Vec::new(),

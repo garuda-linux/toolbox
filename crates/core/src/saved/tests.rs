@@ -5,9 +5,10 @@ use std::collections::BTreeSet;
 
 use serde_json::json;
 use toolbox_plan::Toggle;
+use toolbox_state::parts::InstalledPackages;
 
 use super::{Domains, RegistryError, RestoreError, SAVED_VERSION, SavedChange, SavedChanges};
-use crate::domains::{Groups, InstalledPackages, NewGroups, Packages};
+use crate::domains::{Groups, NewGroups, Packages};
 use crate::test_support::{membership, package};
 use crate::{ChangeSet, Outcome, Queued, Snapshot, planned};
 

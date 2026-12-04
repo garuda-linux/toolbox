@@ -4,7 +4,7 @@
 use egui::Shape;
 use egui_kittest::kittest::Queryable as _;
 
-use super::super::{ButtonKind, card, card_row, pill_button};
+use super::super::{ButtonKind, Place, card, card_row, pill_button};
 use crate::testing::harness;
 use crate::tokens;
 
@@ -12,7 +12,9 @@ use crate::tokens;
 fn a_focused_button_in_a_row_is_filled_after_a_key_and_draws_no_ring() {
     let mut harness = harness(400.0, 120.0).build_ui(|ui| {
         card(ui, |ui| {
-            card_row(ui, true, |ui| pill_button(ui, "Edit…", ButtonKind::Soft));
+            card_row(ui, Place::First, |ui| {
+                pill_button(ui, "Edit…", ButtonKind::Soft)
+            });
         });
     });
 

@@ -4,6 +4,7 @@ use egui::{Context, Theme};
 use fluent_templates::LanguageIdentifier;
 use toolbox_catalog::SchemeMode;
 use toolbox_config::{SettingChange, Settings};
+use toolbox_gui_kit::desktop::look::Look;
 use toolbox_gui_kit::{Palette, theme};
 use toolbox_plan::UnitScope;
 
@@ -32,11 +33,36 @@ impl PreferencesSetup {
     }
 }
 
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Desktop {
+    theme: Theme,
+    motion: Motion,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Motion {
+    Full,
+    Reduced,
+}
+
+impl Desktop {
+    pub(super) const fn of(look: &Look) -> Self {
+        Self {
+            theme: look.theme,
+            motion: if look.reduced_motion {
+                Motion::Reduced
+            } else {
+                Motion::Full
+            },
+        }
+    }
+}
+
 #[derive(Debug)]
 pub(super) struct Preferences {
     pub(super) setup: PreferencesSetup,
     pub(super) system_language: LanguageIdentifier,
-    pub(super) desktop: (Theme, bool),
+    pub(super) desktop: Desktop,
     /// The desktop's dark and light palettes, which a picked colour
     /// scheme stands in for and System brings back.
     pub(super) palettes: (Palette, Palette),
@@ -47,7 +73,10 @@ impl Preferences {
         Self {
             setup,
             system_language,
-            desktop: (Theme::Dark, false),
+            desktop: Desktop {
+                theme: Theme::Dark,
+                motion: Motion::Full,
+            },
             palettes: (
                 Palette::fallback(Theme::Dark),
                 Palette::fallback(Theme::Light),
@@ -80,9 +109,9 @@ impl App {
                 self.apply_choices(ctx);
             }
             SettingsCommand::StartAtLogin(on) => {
-                prefs.autostart = on;
+                prefs.autostart = on.is_on();
                 if let Some(store) = &prefs.store {
-                    store.set_autostart(on);
+                    store.set_autostart(on.is_on());
                 }
             }
             SettingsCommand::Refresh(interval) => {
@@ -91,13 +120,14 @@ impl App {
             }
             SettingsCommand::UserUnits(user) => {
                 prefs.change(SettingChange::UserUnits(user));
-                self.pages.open_services_on(UnitScope::from_user(user));
+                self.pages
+                    .open_services_on(UnitScope::from_user(user.is_on()));
             }
             SettingsCommand::CopyReports(on) => prefs.change(SettingChange::CopyReports(on)),
             SettingsCommand::Aur(on) => prefs.change(SettingChange::Aur(on)),
             SettingsCommand::BlurDesktop(on) => {
                 prefs.change(SettingChange::BlurDesktop(on));
-                theme::set_translucent(ctx, on && prefs.desktop_blur);
+                theme::set_translucent(ctx, on.is_on() && prefs.desktop_blur);
             }
             SettingsCommand::LogLevel(level) => {
                 prefs.change(SettingChange::LogLevel(level));
@@ -124,21 +154,21 @@ impl App {
     }
 
     pub(super) fn apply_choices(&self, ctx: &Context) {
-        let (desktop_theme, desktop_still) = self.prefs.desktop;
+        let desktop = self.prefs.desktop;
         let shown = match self.state.theme {
-            ThemeChoice::FollowDesktop => desktop_theme,
+            ThemeChoice::FollowDesktop => desktop.theme,
             ThemeChoice::Dark => Theme::Dark,
             ThemeChoice::Light => Theme::Light,
         };
 
-        let still = match self.state.motion {
-            MotionChoice::FollowSystem => desktop_still,
-            MotionChoice::Reduced => true,
-            MotionChoice::Full => false,
+        let motion = match self.state.motion {
+            MotionChoice::FollowSystem => desktop.motion,
+            MotionChoice::Reduced => Motion::Reduced,
+            MotionChoice::Full => Motion::Full,
         };
 
         ctx.set_theme(shown);
-        theme::set_reduced_motion(ctx, still);
+        theme::set_reduced_motion(ctx, motion == Motion::Reduced);
     }
 }
 

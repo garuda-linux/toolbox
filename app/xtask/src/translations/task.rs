@@ -1,5 +1,5 @@
-use std::fs;
 use std::path::{Path, PathBuf};
+use std::{fs, io};
 
 use serde_json::Value as Json;
 
@@ -7,7 +7,7 @@ use super::{
     Files, folder_for, import_locale, is_locale, locale_json, parse_english, pretty, read_files,
     source_json, tx_code,
 };
-use crate::{ENGLISH, Failure, LOCALES_DIR, Mode, root};
+use crate::{ENGLISH, Failure, LOCALES_DIR, Mode, root, write_file};
 const JSON_DIR: &str = "i18n";
 const JSON_PREFIX: &str = "garuda-toolbox_";
 pub(super) const SOURCE_CODE: &str = "en";
@@ -16,14 +16,21 @@ fn problem(line: String) -> Failure {
     Failure::Problems(vec![line])
 }
 
-fn folders() -> Result<Vec<String>, Failure> {
-    let mut found: Vec<String> = fs::read_dir(root().join(LOCALES_DIR))
-        .map_err(|error| problem(format!("{LOCALES_DIR}: {error}")))?
-        .flatten()
-        .filter(|entry| entry.path().is_dir())
-        .filter_map(|entry| entry.file_name().to_str().map(str::to_owned))
-        .filter(|name| is_locale(name))
-        .collect();
+/// The locale folders of the app, sorted. Other entries of the folder are
+/// skipped, one that cannot be read fails the task.
+pub fn folders() -> Result<Vec<String>, Failure> {
+    let unreadable = |error: io::Error| problem(format!("{LOCALES_DIR}: {error}"));
+    let mut found = Vec::new();
+
+    for entry in fs::read_dir(root().join(LOCALES_DIR)).map_err(unreadable)? {
+        let entry = entry.map_err(unreadable)?;
+        if let Some(name) = entry.file_name().to_str()
+            && is_locale(name)
+            && entry.path().is_dir()
+        {
+            found.push(name.to_owned());
+        }
+    }
 
     found.sort();
     Ok(found)
@@ -68,8 +75,7 @@ pub fn i18n_export(translations: bool, mode: Mode) -> Result<String, Failure> {
                 path.display()
             )),
             Mode::Write => {
-                fs::create_dir_all(root().join(JSON_DIR)).ok();
-                fs::write(path, text)
+                write_file(path, text)
                     .map_err(|error| problem(format!("{}: {error}", path.display())))?;
             }
             Mode::DryRun => {}
@@ -94,22 +100,22 @@ fn codes() -> Result<Vec<String>, Failure> {
 }
 
 pub(super) fn codes_in(dir: &Path) -> Result<Vec<String>, Failure> {
-    let entries =
-        fs::read_dir(dir).map_err(|error| problem(format!("{}: {error}", dir.display())))?;
+    let unreadable = |error: io::Error| problem(format!("{}: {error}", dir.display()));
+    let mut found = Vec::new();
 
-    let mut found: Vec<String> = entries
-        .flatten()
-        .filter_map(|entry| entry.file_name().to_str().map(str::to_owned))
-        .filter_map(|name| {
-            Some(
-                name.strip_prefix(JSON_PREFIX)?
-                    .strip_suffix(".json")?
-                    .to_owned(),
-            )
-        })
-        .filter(|code| code != SOURCE_CODE)
-        .filter(|code| is_locale(&code.replace('_', "-")))
-        .collect();
+    for entry in fs::read_dir(dir).map_err(unreadable)? {
+        let name = entry.map_err(unreadable)?.file_name();
+        let code = name
+            .to_str()
+            .and_then(|name| name.strip_prefix(JSON_PREFIX)?.strip_suffix(".json"));
+
+        if let Some(code) = code
+            && code != SOURCE_CODE
+            && is_locale(&code.replace('_', "-"))
+        {
+            found.push(code.to_owned());
+        }
+    }
 
     found.sort();
     Ok(found)
@@ -142,8 +148,7 @@ pub fn i18n_import(mode: Mode) -> Result<String, Failure> {
             let target = root().join(&shown);
 
             if mode == Mode::Write {
-                fs::create_dir_all(root().join(LOCALES_DIR).join(&folder)).ok();
-                fs::write(&target, new).map_err(|error| problem(format!("{shown}: {error}")))?;
+                write_file(&target, new).map_err(|error| problem(format!("{shown}: {error}")))?;
             }
 
             changed_paths.push(shown);

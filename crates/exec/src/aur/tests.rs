@@ -9,7 +9,7 @@ use std::sync::LazyLock;
 use tempfile::TempDir;
 use toolbox_plan::protocol::Outcome;
 use toolbox_plan::{
-    AUR_BUILT, AUR_STORE, BuildRun, Caller, InstallReason, PackageName, TargetList,
+    AUR_BUILT, AUR_STORE, AccountId, BuildRun, Caller, InstallReason, PackageName, TargetList,
 };
 
 use super::{Install, StageError, install, package_of, stage, unstage};
@@ -248,11 +248,11 @@ fn the_home_of_the_caller_comes_from_passwd() {
     .unwrap();
 
     assert_eq!(
-        home_entry(root.path(), 1000).unwrap(),
+        home_entry(root.path(), AccountId::new(1000).unwrap()).unwrap(),
         PathBuf::from("home/user.guest")
     );
     assert!(matches!(
-        home_entry(root.path(), 4242).map_err(StageError::from),
+        home_entry(root.path(), AccountId::new(4242).unwrap()).map_err(StageError::from),
         Err(StageError::NoAccount(4242))
     ));
 }

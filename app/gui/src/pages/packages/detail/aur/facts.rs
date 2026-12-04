@@ -4,10 +4,10 @@
 //! or `https` address.
 
 use egui::{Context, Ui};
-use toolbox_core::features::packages::aur::AurPackage;
-use toolbox_core::features::packages::{OptionalDependency, PackageDetails};
 use toolbox_plan::PackageName;
 use toolbox_services::aur_page::package_page;
+use toolbox_state::aur::AurPackage;
+use toolbox_state::packages::{OptionalDependency, PackageDetails};
 
 use super::super::super::Unfolded;
 use super::super::facts::{Fact, Value, grid, installed, joined, web};
@@ -42,12 +42,18 @@ fn facts(ctx: &Context, entry: &AurPackage, local: Option<&PackageDetails>) -> V
             "packages-aur-popularity",
             i18n::decimal(ctx, &format!("{:.2}", entry.popularity)),
         ),
-        plain("packages-aur-submitted", day(ctx, entry.first_submitted)),
-        plain("packages-aur-updated", day(ctx, entry.last_modified)),
     ];
 
-    if let Some(flagged) = entry.out_of_date {
-        facts.push(plain("packages-aur-out-of-date-since", day(ctx, flagged)));
+    let dates = [
+        ("packages-aur-submitted", entry.first_submitted),
+        ("packages-aur-updated", entry.last_modified),
+        ("packages-aur-out-of-date-since", entry.out_of_date),
+    ];
+
+    for (id, date) in dates {
+        if let Some(date) = date {
+            facts.push(plain(id, day(ctx, date)));
+        }
     }
 
     if let Some(licenses) = joined(&entry.licenses) {

@@ -20,12 +20,14 @@ pub use jobs::MaintenanceSetup;
 use mirrorlist::Install;
 pub use sample::SampleMirrors;
 use toolbox_catalog::SkelCatalog;
+use toolbox_core::ChangeSet;
+use toolbox_core::features::PlanEnd;
 use toolbox_core::features::maintenance::opening::{Next, Opening};
 use toolbox_core::features::maintenance::page::{self, LaunchCause, PageTool, ToolRow};
 use toolbox_core::features::maintenance::{RATE_MIRRORS_PACKAGE, Tool};
-use toolbox_core::{ChangeSet, Snapshot};
 use toolbox_plan::{EntryId, Plan, RootAction, Toggle};
 use toolbox_services::shelf::Shelf;
+use toolbox_state::Snapshot;
 use toolbox_system::mirrors::RankError;
 #[cfg(any(test, feature = "testing"))]
 use toolbox_system::skel::shelf;
@@ -34,7 +36,7 @@ use crate::catalogs::Catalogs;
 use crate::command::{AppCommand, MaintenanceCommand};
 use crate::launch::ProgramStarter;
 use crate::page::PageId;
-use crate::page_service::{Answer, Handled, PageService, PlanEnd, answers};
+use crate::page_service::{Answer, Handled, PageService, answers};
 
 /// Why the last tool did not start or the mirrors were not ranked.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -64,7 +66,7 @@ pub struct Maintenance {
     /// `None` in tests that need no jobs: nothing is ranked or reset.
     jobs: Option<Jobs>,
     /// The install that ended and waits for the disk check to land.
-    checking: Option<Checking>,
+    checking: Option<Next>,
     /// Starts the tool that waited for its install.
     launcher: Option<Arc<dyn ProgramStarter>>,
     /// Shared with App, which loads them once at the start. The reset
@@ -99,10 +101,6 @@ impl Maintenance {
         }
     }
 
-    pub fn launcher(&self) -> Option<Arc<dyn ProgramStarter>> {
-        self.launcher.clone()
-    }
-
     /// Offers what `/etc/skel` holds now of `catalog`.
     #[cfg(test)]
     pub fn stock(&mut self, catalog: Option<&SkelCatalog>) {
@@ -116,12 +114,7 @@ impl Maintenance {
 
     /// Opens `tool`, or returns the install of its package. `tools` is
     /// what the last check found.
-    pub fn open_tool(
-        &mut self,
-        tool: PageTool,
-        tools: &[ToolRow],
-        launcher: Option<&dyn ProgramStarter>,
-    ) -> Option<Plan> {
+    pub fn open_tool(&mut self, tool: PageTool, tools: &[ToolRow]) -> Option<Plan> {
         let installed = page::installed(tools, tool);
         let tool = match tool {
             PageTool::ChaoticMirrors if installed => {
@@ -136,7 +129,7 @@ impl Maintenance {
         };
 
         if installed {
-            self.launch(tool, launcher);
+            self.launch(tool);
             return None;
         }
 
@@ -229,8 +222,8 @@ impl Maintenance {
     }
 
     /// A start that fails is a toast from the launcher.
-    fn launch(&mut self, tool: Tool, launcher: Option<&dyn ProgramStarter>) {
-        let Some(launcher) = launcher else {
+    fn launch(&mut self, tool: Tool) {
+        let Some(launcher) = &self.launcher else {
             return;
         };
 
@@ -335,8 +328,7 @@ impl PageService for Maintenance {
     /// The last check of the programs may predate the end, so the disk is
     /// asked.
     fn plan_finished(&mut self, end: PlanEnd) -> Vec<AppCommand> {
-        let launcher = self.launcher();
-        self.finish_plan(end, Path::exists, launcher);
+        self.finish_plan(end, Path::exists);
         Vec::new()
     }
 }
@@ -370,11 +362,4 @@ impl Maintenance {
             ..Self::default()
         }
     }
-}
-
-/// A finished install whose program the disk check is still looking for.
-#[derive(Debug)]
-struct Checking {
-    next: Next,
-    launcher: Option<Arc<dyn ProgramStarter>>,
 }

@@ -4,11 +4,12 @@ use std::sync::Arc;
 use egui::accesskit::Role;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable as _;
-use toolbox_core::domains::{BootLoader, CmdlineSource, KernelCmdline, SdBootKernel};
+use toolbox_core::ChangeSet;
 use toolbox_core::features::boot::set_loader;
-use toolbox_core::{ChangeSet, Snapshot};
 use toolbox_gui::App;
 use toolbox_plan::sdboot::{LoaderEntry, LoaderSetting, LoaderSettings, SdBootMenu, sections};
+use toolbox_state::Snapshot;
+use toolbox_state::boot::{BootLoader, CmdlineSource, KernelCmdline, SdBootKernel};
 use toolbox_system::{BootMenuSource, Host, MenuRead};
 
 use crate::common::{Fixture, queued_shown};

@@ -2,11 +2,11 @@
 //! lines under it, and the tags that say what kind of package it is.
 
 use egui::{Context, Label, Ui};
-use toolbox_core::features::packages::{IndexEntry, InstallReason, Origin};
 use toolbox_gui_kit::fonts::{BODY, SMALL, Weight};
 use toolbox_gui_kit::tokens;
 use toolbox_gui_kit::widgets::{Tone, Wrap, rich, status_dot, tag_on_row, title_line};
 use toolbox_plan::PackageName;
+use toolbox_state::packages::{IndexEntry, InstallReason, Origin};
 
 use super::PackageRow;
 use crate::i18n;

@@ -3,11 +3,12 @@ use toolbox_cli::args::{
     AddUser, Confirm, EditUser, GroupArgs, PasswordSource, RemoveUser, UserArgs,
 };
 use toolbox_cli::confirm::{Interrupted, Prompt, Signal};
-use toolbox_core::Snapshot;
-use toolbox_core::domains::{Accounts, AvailableShells, CurrentUser, Group, User};
 use toolbox_plan::{
     GroupName, HomeDirectory, PlannedAction, RootAction, ShellPath, Toggle, UserName,
 };
+use toolbox_state::Snapshot;
+use toolbox_state::accounts::{Accounts, CurrentUser, Group, User};
+use toolbox_state::parts::AvailableShells;
 
 use super::{add, edit, group, lock, remove};
 use crate::change::Refused;

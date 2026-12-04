@@ -115,7 +115,7 @@ fn an_inline_button_fills_under_the_pointer_as_a_flat_button() {
 
 #[test]
 fn a_minor_heading_is_a_third_level_heading_with_its_count() {
-    let harness = harness(300.0, 120.0).build_ui(|ui| minor_heading(ui, "Depends on", "12"));
+    let harness = harness(300.0, 120.0).build_ui(|ui| minor_heading(ui, "Depends on", Some("12")));
 
     let heading = harness.get_by_role_and_label(Role::Heading, "Depends on");
     assert_eq!(heading.accesskit_node().data().level(), Some(3));

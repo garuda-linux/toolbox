@@ -4,7 +4,7 @@ use egui::Ui;
 use toolbox_core::domains::LoaderSettingsDomain;
 use toolbox_core::features::boot::wanted_loader;
 use toolbox_gui_kit::UiExt as _;
-use toolbox_gui_kit::widgets::{Select, segmented, segmented_width};
+use toolbox_gui_kit::widgets::{Place, Select, segmented, segmented_width};
 use toolbox_plan::sdboot::{LoaderKey, LoaderSetting, LoaderSettings, LoaderTimeout, SdBootMenu};
 use toolbox_plan::{LoaderDefault, Toggle};
 
@@ -13,7 +13,7 @@ use super::super::queued;
 use crate::command::BootCommand;
 use crate::i18n;
 use crate::pages::PageContext;
-use crate::pages::setting_row::{Place, Switch, Words, row, switch_row, wide_control};
+use crate::pages::setting_row::{Switch, Words, row, switch_row, wide_control};
 
 pub fn show(ui: &mut Ui, context: &PageContext<'_>, menu: &SdBootMenu) {
     let settings = wanted_loader(&menu.settings, context.changes);
@@ -66,7 +66,11 @@ fn default_entry(
 ) {
     let ctx = ui.ctx().clone();
     let entries: Vec<_> = menu.choosable().collect();
-    let names: Vec<&str> = entries.iter().map(|entry| entry.title.as_str()).collect();
+    let names: Vec<_> = entries
+        .iter()
+        .map(|entry| (entry.title.as_str(), None))
+        .collect();
+
     let remembered = settings.default.as_ref() == Some(&LoaderDefault::saved());
     let current = settings.default.as_ref().and_then(|default| {
         entries.iter().position(|entry| {
@@ -92,7 +96,7 @@ fn default_entry(
     };
 
     let width = wide_control(ui);
-    row(ui, true, &words, width, |ui| {
+    row(ui, Place::First, &words, width, |ui| {
         let picked = ui
             .enabled_ui(!remembered && !entries.is_empty(), |ui| {
                 Select::new(&title, &names)
@@ -145,7 +149,7 @@ fn timeout(ui: &mut Ui, context: &PageContext<'_>, settings: &LoaderSettings) {
         i18n::text(&ctx, "boot-sdboot-timeout-menu-hidden"),
     ];
 
-    let names: Vec<&str> = modes.iter().map(AsRef::as_ref).collect();
+    let names: Vec<_> = modes.iter().map(|name| (&**name, None)).collect();
     let mode = match settings.timeout {
         None => Some(0),
         Some(LoaderTimeout::Seconds(_)) => Some(1),
@@ -166,7 +170,7 @@ fn timeout(ui: &mut Ui, context: &PageContext<'_>, settings: &LoaderSettings) {
     };
 
     let (reserved, width) = timeout_widths(ui, mode == Some(1));
-    row(ui, false, &words, reserved, |ui| {
+    row(ui, Place::Rest, &words, reserved, |ui| {
         ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
             let picked = Select::new(&title, &names)
                 .selected(mode)
@@ -245,7 +249,7 @@ fn switch(ui: &mut Ui, context: &PageContext<'_>, key: LoaderKey, value: Option<
         current: None,
     };
 
-    row(ui, false, &words, width, |ui| {
+    row(ui, Place::Rest, &words, width, |ui| {
         let picked = segmented(ui, &title, &title, &options, value).value;
 
         if let Some(wanted) = picked.filter(|wanted| *wanted != value) {

@@ -4,17 +4,18 @@ use std::sync::Arc;
 
 use toolbox_cli::Exit;
 use toolbox_cli::output::Mark;
+use toolbox_core::features::configs::Target;
 use toolbox_core::features::configs::session::EditedFile;
-use toolbox_core::features::configs::{ConfigEntrySpec, Listing, Target};
 use toolbox_exec::ConfigRead;
 use toolbox_plan::{
     ConfigFilePath, ConfigText, Editor, HomePath, PlannedAction, RootAction, UserAction,
     WritableConfigPath,
 };
+use toolbox_state::configs::{ConfigEntrySpec, Listing};
 use toolbox_system::pkexec::HelperError;
 use toolbox_system::{ConfigFileSource, ConfigReadError};
 
-use super::{FileRow, file_listing, read_for_edit, read_problem, unknown, write_back};
+use super::{FileRow, Unread, file_listing, read_for_edit, read_problem, unknown, write_back};
 use crate::out::{Out, OutputSettings};
 
 /// Reads every file as the one its links lead to.
@@ -52,6 +53,7 @@ fn a_key_the_catalog_lacks_ends_as_not_available() {
         unknown("nope", &mut Out::new(&mut out, OutputSettings::default())),
         Exit::Unavailable
     );
+    assert_eq!(out, b"", "the error and its hint go to standard error");
 }
 
 fn text(content: &str) -> ConfigText {
@@ -140,17 +142,14 @@ fn a_failed_read_keeps_the_program_s_words_out_of_the_line() {
             code: Some(1_i32),
             words: "cat: Permission denied".to_owned(),
         })),
-        (
-            "the file was not read".to_owned(),
-            "the helper ended with exit code 1: cat: Permission denied".to_owned()
+        Unread::new(
+            "the file was not read",
+            Some("the helper ended with exit code 1: cat: Permission denied".to_owned())
         )
     );
     assert_eq!(
         read_problem(&ConfigReadError::Cancelled),
-        (
-            "the file was not read (cancelled)".to_owned(),
-            String::new()
-        )
+        Unread::new("the file was not read (cancelled)", None)
     );
 }
 
@@ -159,7 +158,7 @@ fn a_failed_read_keeps_the_program_s_words_out_of_the_line() {
 fn a_link_to_a_file_that_is_never_written_is_refused_before_the_edit() {
     let asked = Target::Root(ConfigFilePath::new("/etc/pacman.conf").unwrap());
 
-    let Err((what, _)) = read_for_edit(asked, &LeadsTo("/etc/sudoers")) else {
+    let Err(Unread { what, detail: _ }) = read_for_edit(asked, &LeadsTo("/etc/sudoers")) else {
         panic!("the edit started");
     };
 

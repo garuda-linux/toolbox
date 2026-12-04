@@ -18,6 +18,7 @@ use toolbox_system::pkexec::{self, Refusal};
 use toolbox_system::{HelperFetch, HelperReads};
 
 use super::Inhibitor;
+use crate::catalogs::Build;
 
 /// The installed helper. Off `PATH`, and the polkit actions pin it.
 const INSTALLED_HELPER: &str = "/usr/lib/garuda-toolbox/garuda-toolbox-helper";
@@ -145,7 +146,7 @@ impl HelperLauncher {
                 "pkexec",
                 PKEXEC,
                 path.as_deref(),
-                cfg!(debug_assertions),
+                Build::ROOT_TOOL_SOURCE,
                 is_setuid_root,
             );
 
@@ -163,7 +164,7 @@ impl HelperLauncher {
             SUDO_NAME,
             SUDO,
             path.as_deref(),
-            cfg!(debug_assertions),
+            Build::ROOT_TOOL_SOURCE,
             is_setuid_root,
         );
 
@@ -290,11 +291,11 @@ pub fn root_tool(
     name: &str,
     fixed: &str,
     path: Option<&std::ffi::OsStr>,
-    development: bool,
+    build: Build,
     setuid_root: impl Fn(&Path) -> bool,
 ) -> PathBuf {
     let on_path = path
-        .filter(|_| development)
+        .filter(|_| build == Build::Development)
         .into_iter()
         .flat_map(std::env::split_paths)
         .map(|dir| dir.join(name))

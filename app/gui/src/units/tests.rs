@@ -2,9 +2,9 @@ use core::time::Duration;
 use std::sync::Arc;
 
 use futures_lite::future::Boxed;
-use toolbox_core::Snapshot;
-use toolbox_core::features::services::{ActiveState, FileState, UnitInfo};
 use toolbox_plan::{UnitName, UnitScope};
+use toolbox_state::Snapshot;
+use toolbox_state::services::{ActiveState, FileState, UnitInfo};
 use toolbox_system::CallError;
 
 use super::{UnitList, UnitLister, UnitLists, UnitsFailure, UnitsHandle, spawn};

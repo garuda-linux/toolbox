@@ -8,13 +8,13 @@ use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable as _;
 use tokio::sync::oneshot;
 use toolbox_core::ChangeSet;
-use toolbox_core::features::diagnostics::{Collector, Selection};
 use toolbox_gui::command::{self, AppCommand, CommandBus, CommandSender};
 use toolbox_gui::instance::{Arrival, Arrivals, Front, Opens};
 use toolbox_gui::{App, Setup};
-use toolbox_instance::bus::queue::{Ask, Desk as _, Question, Refusal};
+use toolbox_instance::bus::queue::{Answered, Ask, Desk as _, Question, Refusal};
 use toolbox_services::page::PageId;
 use toolbox_services::queue::edit::QueueEdit;
+use toolbox_state::diagnostics::{Collector, Selection};
 
 use crate::common::{installing, launch};
 
@@ -76,7 +76,7 @@ fn with_desk() -> (Harness<'static, App>, Arc<Arrivals>) {
     (harness, arrivals)
 }
 
-fn ask(arrivals: &Arrivals, question: Question) -> oneshot::Receiver<Result<String, Refusal>> {
+fn ask(arrivals: &Arrivals, question: Question) -> oneshot::Receiver<Result<Answered, Refusal>> {
     let (answer, answered) = oneshot::channel();
     arrivals.ask(Ask { question, answer });
     answered
@@ -90,7 +90,7 @@ fn an_edit_from_a_command_shows_a_note() {
     let mut answered = ask(&arrivals, Question::Edit(edit.to_text().unwrap()));
     harness.run();
 
-    assert_eq!(answered.try_recv(), Ok(Ok(String::new())));
+    assert_eq!(answered.try_recv(), Ok(Ok(Answered::Edited)));
     assert!(harness.query_by_label(EDITED).is_some());
 }
 
@@ -101,7 +101,7 @@ fn a_command_that_only_reads_the_queue_shows_no_note() {
     let mut answered = ask(&arrivals, Question::Changes);
     harness.run();
 
-    assert!(matches!(answered.try_recv(), Ok(Ok(_))));
+    assert!(matches!(answered.try_recv(), Ok(Ok(Answered::Changes(_)))));
     assert!(harness.query_by_label(EDITED).is_none());
 }
 

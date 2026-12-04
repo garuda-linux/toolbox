@@ -8,12 +8,13 @@ use egui::{Event, Key, Modifiers, PointerButton, Pos2, Rect, Vec2};
 use egui_kittest::kittest::Queryable as _;
 use egui_kittest::{Harness, HarnessBuilder};
 use tokio::runtime::Runtime;
+use toolbox_core::ChangeSet;
 use toolbox_core::domains::Packages;
 use toolbox_core::testing::Queue as _;
-use toolbox_core::{ChangeSet, Snapshot};
 use toolbox_gui::{App, Setup, reader};
 use toolbox_plan::{PackageName, Toggle};
 use toolbox_services::programs::Programs;
+use toolbox_state::Snapshot;
 
 use crate::captured::sample_reader;
 pub const WIDTH: f32 = 1024.0;

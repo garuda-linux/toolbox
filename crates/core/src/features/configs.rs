@@ -18,11 +18,10 @@ pub use diff::{Change, Diff, Line};
 pub use key::{ConfigKey, ConfigKeyError};
 use toolbox_catalog::{ConfigEntry, ConfigFileCatalog, SectionId};
 use toolbox_plan::{
-    ConfigFileName, ConfigFilePath, EditCopy, Editor, EntryId, FetchRefusal, HomePath, Plan,
-    RootAction, UserAction,
+    ConfigEntryLocation, ConfigFileName, ConfigFilePath, EditCopy, Editor, EntryId, FetchRefusal,
+    HomePath, Plan, RootAction, UserAction,
 };
-pub use toolbox_state::configs::{ConfigEntryLocation, ConfigEntrySpec, Found, Link, Listing};
-use toolbox_text::OutsideText;
+use toolbox_state::configs::{Found, Link, Listing};
 
 use self::session::EditWrite;
 use super::search::{Needle, Searchable};
@@ -45,16 +44,6 @@ pub enum Target {
     Root(ConfigFilePath),
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, strum::IntoStaticStr)]
-#[strum(serialize_all = "kebab-case")]
-pub enum RowKind {
-    Section,
-    #[default]
-    File,
-    Folder,
-    Child,
-}
-
 /// What a row's button does. A row without one has no button.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Action {
@@ -64,32 +53,94 @@ pub enum Action {
     Edit,
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct Row {
-    pub kind: RowKind,
-    /// What the page's commands take. `None` for a section's heading.
-    pub key: Option<ConfigKey>,
-    /// The section a heading names. `None` for every other row.
-    pub section: Option<SectionId>,
-    /// English from the catalog, except for a `child`: its file name.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Row {
+    Section {
+        id: SectionId,
+        /// English from the catalog.
+        title: String,
+        icon: String,
+    },
+    Entry(EntryRow),
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct EntryRow {
+    /// What the page's commands take.
+    pub key: ConfigKey,
+    pub kind: EntryKind,
+    /// English from the catalog, except for a child: its file name.
     pub name: String,
     pub path: String,
     pub description: Option<String>,
     pub url: Option<String>,
-    pub icon: String,
-    pub action: Option<Action>,
     /// The file belongs to root: saving an edit needs an administrator.
     pub admin: bool,
     /// Shown but never edited here: the file hands out root or the
     /// accounts, so the helper does not write it.
     pub read_only: bool,
-    /// Where a link leads, as far as it could be followed. `None` without
-    /// a link.
-    pub target: Option<OutsideText>,
-    /// Why a link is not edited here, `None` for a file that is.
-    pub refusal: Option<FetchRefusal>,
-    pub expanded: bool,
-    pub count: usize,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum EntryKind {
+    File {
+        action: Option<Action>,
+        link: Option<Link>,
+    },
+    Folder {
+        expanded: bool,
+        count: usize,
+    },
+    /// A file of an opened folder.
+    Child {
+        action: Option<Action>,
+    },
+}
+
+impl Row {
+    pub fn into_entry(self) -> Option<EntryRow> {
+        match self {
+            Self::Entry(entry) => Some(entry),
+            Self::Section {
+                id: _,
+                title: _,
+                icon: _,
+            } => None,
+        }
+    }
+}
+
+impl EntryRow {
+    pub const fn is_folder(&self) -> bool {
+        matches!(
+            self.kind,
+            EntryKind::Folder {
+                expanded: _,
+                count: _,
+            }
+        )
+    }
+
+    pub const fn action(&self) -> Option<Action> {
+        match self.kind {
+            EntryKind::File { action, link: _ } | EntryKind::Child { action } => action,
+            EntryKind::Folder {
+                expanded: _,
+                count: _,
+            } => None,
+        }
+    }
+
+    pub const fn link(&self) -> Option<&Link> {
+        match &self.kind {
+            EntryKind::File { action: _, link } => link.as_ref(),
+            EntryKind::Folder {
+                expanded: _,
+                count: _,
+            }
+            | EntryKind::Child { action: _ } => None,
+        }
+    }
 }
 
 impl Target {
@@ -110,7 +161,7 @@ impl Target {
     }
 }
 
-impl Searchable for Row {
+impl Searchable for EntryRow {
     fn texts(&self) -> impl Iterator<Item = &str> {
         [self.name.as_str(), self.path.as_str()]
             .into_iter()
@@ -134,7 +185,7 @@ pub fn rows(
     let mut rows = Vec::new();
 
     for section in catalog.sections() {
-        let entries: Vec<Row> = section
+        let entries: Vec<EntryRow> = section
             .entries()
             .iter()
             .filter_map(|entry| Some((entry, listing.get(entry.id())?)))
@@ -145,14 +196,12 @@ pub fn rows(
             continue;
         }
 
-        rows.push(Row {
-            kind: RowKind::Section,
-            section: Some(section.id().clone()),
-            name: section.title().to_owned(),
+        rows.push(Row::Section {
+            id: section.id().clone(),
+            title: section.title().to_owned(),
             icon: section.icon().to_owned(),
-            ..Row::default()
         });
-        rows.extend(entries);
+        rows.extend(entries.into_iter().map(Row::Entry));
     }
 
     rows
@@ -162,7 +211,7 @@ pub fn rows(
 /// system has it. A file of a folder must be one the listing found, so a
 /// key can never name a file the page did not show.
 pub fn target(catalog: &ConfigFileCatalog, listing: &Listing, key: &ConfigKey) -> Option<Target> {
-    let entry = catalog.entry(key.entry.as_str())?;
+    let entry = catalog.entry(&key.entry)?;
 
     match (listing.get(&key.entry)?, &key.file) {
         (Found::File { link: _ }, None) => Some(location(entry)),
@@ -182,7 +231,7 @@ pub fn view_target(
     listing: &Listing,
     key: &ConfigKey,
 ) -> Option<ConfigFilePath> {
-    if !catalog.entry(key.entry.as_str())?.is_read_only() {
+    if !catalog.entry(&key.entry)?.is_read_only() {
         return None;
     }
 
@@ -241,24 +290,40 @@ fn entry_rows(
     found: &Found,
     expanded: &BTreeSet<EntryId>,
     needle: &Needle,
-) -> Vec<Row> {
+) -> Vec<EntryRow> {
     let target = location(entry);
-    let admin = matches!(target, Target::Root(_));
-    let base = Row {
-        key: Some(ConfigKey::entry(entry.id().clone())),
+    let read_only = entry.is_read_only();
+    let open = expanded.contains(entry.id()) || !needle.is_empty();
+    let kind = match found {
+        Found::File { link } => EntryKind::File {
+            action: action(
+                &target,
+                read_only,
+                link.as_ref().and_then(|link| link.refusal),
+            ),
+            link: link.clone(),
+        },
+        Found::Folder(files) => EntryKind::Folder {
+            expanded: open,
+            count: files.len(),
+        },
+    };
+
+    let row = EntryRow {
+        key: ConfigKey::entry(entry.id().clone()),
+        kind,
         name: entry.name().to_owned(),
         path: target.shown(),
         description: entry.description().map(str::to_owned),
         url: entry.url().map(str::to_owned),
-        admin,
-        read_only: entry.is_read_only(),
-        ..Row::default()
+        admin: matches!(target, Target::Root(_)),
+        read_only,
     };
 
-    let own_match = needle.finds(&base);
+    let own_match = needle.finds(&row);
 
     match found {
-        Found::File { link } if own_match => vec![file_row(base, &target, link.as_ref())],
+        Found::File { link: _ } if own_match => vec![row],
         Found::File { link: _ } => Vec::new(),
         Found::Folder(files) => {
             let shown: Vec<&ConfigFileName> = files
@@ -270,45 +335,25 @@ fn entry_rows(
                 return Vec::new();
             }
 
-            let open = expanded.contains(entry.id()) || !needle.is_empty();
-            let children: Vec<Row> = shown
+            let children: Vec<EntryRow> = shown
                 .into_iter()
                 .filter(|_| open)
-                .map(|file| Row {
-                    kind: RowKind::Child,
-                    key: Some(ConfigKey::file(entry.id().clone(), file.clone())),
+                .map(|file| EntryRow {
+                    key: ConfigKey::file(entry.id().clone(), file.clone()),
+                    kind: EntryKind::Child {
+                        action: action(&target, read_only, None),
+                    },
                     name: file.to_string(),
-                    path: format!("{}/{file}", target.shown()),
-                    description: base.description.clone(),
-                    url: base.url.clone(),
-                    action: action(&target, entry.is_read_only(), None),
-                    admin,
-                    read_only: entry.is_read_only(),
-                    ..Row::default()
+                    path: format!("{}/{file}", row.path),
+                    description: row.description.clone(),
+                    url: row.url.clone(),
+                    admin: row.admin,
+                    read_only,
                 })
                 .collect();
 
-            let folder = Row {
-                kind: RowKind::Folder,
-                expanded: open,
-                count: files.len(),
-                ..base
-            };
-
-            core::iter::once(folder).chain(children).collect()
+            core::iter::once(row).chain(children).collect()
         }
-    }
-}
-
-fn file_row(base: Row, target: &Target, link: Option<&Link>) -> Row {
-    let refusal = link.and_then(|link| link.refusal);
-
-    Row {
-        kind: RowKind::File,
-        action: action(target, base.read_only, refusal),
-        target: link.map(|link| link.target.clone()),
-        refusal,
-        ..base
     }
 }
 

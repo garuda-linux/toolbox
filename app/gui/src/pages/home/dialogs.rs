@@ -8,7 +8,7 @@ use toolbox_gui_kit::tokens;
 use toolbox_gui_kit::widgets::{
     ButtonKind, Confirmation, DialogWidth, Modal, Tone, confirm_buttons, rich, split_row, tag,
 };
-use toolbox_services::home::{Overview, Pending};
+use toolbox_services::home::{Overview, Pending, Source};
 
 use super::HomePage;
 use crate::command::HomeCommand;
@@ -77,8 +77,14 @@ fn row(ui: &mut Ui, update: &Pending<'_>) {
         VERSIONS_WIDTH,
         |ui| {
             ui.horizontal(|ui| {
-                ui.label(rich(ui, update.name, Weight::Medium, BODY, tokens.text));
-                if update.aur {
+                ui.label(rich(
+                    ui,
+                    update.name.as_str(),
+                    Weight::Medium,
+                    BODY,
+                    tokens.text,
+                ));
+                if update.source == Source::Aur {
                     tag(ui, &i18n::text(&ctx, "home-pending-aur"), Tone::Neutral);
                 }
             });

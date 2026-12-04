@@ -3,15 +3,16 @@
 //! write their events to.
 
 use core::time::Duration;
+use std::sync::Arc;
 
 use crossbeam_channel::{Receiver, RecvError, RecvTimeoutError};
+use parking_lot::Mutex;
 use tokio::runtime::Handle;
 use tokio::sync::mpsc::UnboundedSender;
-use toolbox_core::features::console::HelperFailure;
 use toolbox_plan::protocol::Event;
 
 use super::gate::OutputGate;
-use super::{ApplyCommand, Problem, Report};
+use super::{ApplyCommand, HelperFault, PlanId, Problem, Report};
 use crate::waking::Waking;
 
 /// The app's side of the service: commands in, reports out.
@@ -24,8 +25,11 @@ pub struct ApplyHandle {
 
 #[derive(Clone, Debug)]
 pub(super) struct Reporter {
-    pub(super) reports: Waking<Report>,
+    reports: Waking<Report>,
     pub(super) gate: OutputGate,
+    /// The plan between its start and its end, so the watch over a
+    /// panicked service can end it.
+    running: Arc<Mutex<Option<PlanId>>>,
 }
 
 impl Report {
@@ -123,8 +127,33 @@ impl ApplyHandle {
 }
 
 impl Reporter {
+    pub(super) fn new(reports: Waking<Report>) -> Self {
+        Self {
+            reports,
+            gate: OutputGate::default(),
+            running: Arc::default(),
+        }
+    }
+
     pub(super) fn report(&self, report: Report) {
+        match &report {
+            Report::PlanStarted { plan, steps: _ } => *self.running.lock() = Some(*plan),
+            Report::PlanFinished {
+                plan: _,
+                succeeded: _,
+            } => *self.running.lock() = None,
+            Report::Step(_)
+            | Report::Problem(_)
+            | Report::Busy { plan: _ }
+            | Report::CancelWaits => {}
+        }
+
         self.reports.send(report);
+    }
+
+    /// The running plan, taken so it is ended only once.
+    pub(super) fn take_running(&self) -> Option<PlanId> {
+        self.running.lock().take()
     }
 
     /// A step's event, which waits while too much output is unread.
@@ -139,9 +168,13 @@ impl Reporter {
         self.report(Report::Step(event));
     }
 
-    pub(super) fn helper_failed(&self, kind: HelperFailure, detail: String) {
-        tracing::error!("the plan stopped ({}): {detail}", kind.as_str());
-        self.report(Report::Problem(Problem::HelperFailed { kind, detail }));
+    pub(super) fn helper_failed(&self, fault: HelperFault) {
+        tracing::error!(
+            "the plan stopped ({}): {}",
+            fault.kind().as_str(),
+            fault.detail()
+        );
+        self.report(Report::Problem(Problem::HelperFailed(fault)));
     }
 }
 

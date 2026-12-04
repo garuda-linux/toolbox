@@ -161,7 +161,8 @@ paru-bin. Remove paru-bin first.` Remove the installed package, then install
 again.
 
 Some setups cannot use the build folder that the helper checks, such as a
-home folder that is a link or an account without an entry in `/etc/passwd`.
+home folder that is a link, an account without an entry in `/etc/passwd` or a
+system account (user id below 1000).
 Then the command says `this setup uses the old paru path:` and the reason.
 paru builds the package and asks for your password itself, as before, and the
 review above does not happen.

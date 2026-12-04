@@ -13,15 +13,16 @@ use toolbox_cli::args::{
     UserArgs, UsersCommand,
 };
 use toolbox_cli::confirm::Prompt;
+use toolbox_core::ChangeSet;
 use toolbox_core::features::users::account::{AccountEdit, set_account};
 use toolbox_core::features::users::now::{new_user, plan_add_user, plan_set_password};
 use toolbox_core::features::users::{
     Refusal, accounts, add_group, remove_group, remove_user, set_groups, set_locked, view,
 };
-use toolbox_core::{ChangeSet, Snapshot};
 use toolbox_plan::{
     FullName, GroupName, HomeChange, HomeFiles, HomeFolder, Password, Plan, Toggle, UserName,
 };
+use toolbox_state::Snapshot;
 
 use super::act::run;
 use super::change::{Refused, fresh, why};

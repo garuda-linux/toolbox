@@ -196,7 +196,7 @@ fn menu(ui: &mut Ui, context: &PageContext<'_>, row: &UserRow, dialog: &mut Opti
         if let (true, Some(action)) = (item.clicked(), action) {
             context.commands.send(UserEdit::SetLocked {
                 user: name.clone(),
-                locked: action.locked(),
+                lock: action.locked(),
             });
             ui.close();
         }

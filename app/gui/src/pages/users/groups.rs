@@ -1,7 +1,6 @@
 use std::borrow::Cow;
 
 use egui::{Label, Ui};
-use toolbox_core::Snapshot;
 use toolbox_core::features::users::listing::GroupOrder;
 use toolbox_core::features::users::rows::GroupRow;
 use toolbox_core::features::users::view::{self, Shown};
@@ -13,6 +12,7 @@ use toolbox_gui_kit::widgets::{
     push_height, rich, row_height, split_row, status_dot, text_block_height_with,
 };
 use toolbox_plan::Toggle;
+use toolbox_state::Snapshot;
 
 use super::dialogs::{AddGroup, Dialog, RemoveGroup};
 use super::{accounts_ready, texts};

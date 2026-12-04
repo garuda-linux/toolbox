@@ -1,12 +1,15 @@
 use std::collections::BTreeSet;
 
 use toolbox_plan::{KernelModule, PlannedAction, Toggle};
+use toolbox_state::network::drivers::{
+    BlacklistEntry, Category, ModuleFacts, loaded_modules, network_modules,
+};
+use toolbox_state::parts::OwnBlacklist;
 
-use crate::domains::{ModuleBlacklist, OwnBlacklist};
+use crate::domains::ModuleBlacklist;
 use crate::features::network::{
-    BlacklistEntry, Category, DriverFilter, DriverRow, DriverState, ModuleFacts, Refusal,
-    driver_rows, loaded_modules, network_modules, plan_load, plan_unload, queue_blacklist,
-    set_blacklisted, visible,
+    DriverFilter, DriverRow, DriverState, Refusal, driver_rows, plan_load, plan_unload,
+    queue_blacklist, set_blacklisted, visible,
 };
 use crate::test_support::commands;
 use crate::{ChangeSet, Snapshot};

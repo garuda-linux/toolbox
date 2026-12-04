@@ -13,12 +13,14 @@ use std::sync::Arc;
 
 use tokio::process::Command as Process;
 use tokio::sync::mpsc::unbounded_channel;
-use toolbox_core::features::console::{HelperFailure, StepKind};
+use toolbox_core::features::console::StepKind;
 use toolbox_plan::protocol::{Event, Failure, Mode, Outcome, encode};
 use toolbox_plan::{Plan, PlannedAction, RootAction, StepId, UserAction};
 use toolbox_system::pkexec::Refusal;
 
-use super::{ApplyCommand, Launcher, Listed, OutputGate, PlanId, Problem, Report, Reporter, serve};
+use super::{
+    ApplyCommand, HelperFault, Launcher, Listed, PlanId, Problem, Report, Reporter, serve,
+};
 
 const PLAN: PlanId = PlanId::new(1);
 
@@ -72,12 +74,9 @@ fn root_plan() -> Plan {
 }
 
 async fn serve_all(launcher: impl Launcher + 'static, commands: Vec<ApplyCommand>) -> Vec<Report> {
-    let (sender, receiver) = unbounded_channel();
+    let (sender, mut receiver) = unbounded_channel();
     let (reports, report_queue) = crate::waking::channel(crate::waking::Wake::none());
-    let reporter = Reporter {
-        reports,
-        gate: OutputGate::default(),
-    };
+    let reporter = Reporter::new(reports);
 
     for command in commands {
         sender.send(command).unwrap();
@@ -86,7 +85,7 @@ async fn serve_all(launcher: impl Launcher + 'static, commands: Vec<ApplyCommand
     drop(sender);
     tokio::time::timeout(
         Duration::from_secs(20),
-        serve(receiver, Arc::new(launcher), reporter),
+        serve(&mut receiver, Arc::new(launcher), reporter),
     )
     .await
     .unwrap();
@@ -195,7 +194,7 @@ async fn a_helper_that_dies_mid_plan_is_reported_with_its_end() {
     assert!(
         reports.iter().any(|report| matches!(
             report,
-            Report::Problem(Problem::HelperFailed { kind: HelperFailure::Ended, detail })
+            Report::Problem(Problem::HelperFailed(HelperFault::Ended(detail)))
                 if detail.contains("signal")
         )),
         "{reports:?}"
@@ -246,10 +245,9 @@ async fn a_pkexec_that_cannot_run_says_why_and_is_no_denial() {
         reports,
         [
             started(),
-            Report::Problem(Problem::HelperFailed {
-                kind: HelperFailure::Pkexec,
-                detail: "pkexec must be setuid root".to_owned(),
-            }),
+            Report::Problem(Problem::HelperFailed(HelperFault::Pkexec(
+                "pkexec must be setuid root".to_owned()
+            ))),
             finished(false),
         ]
     );
@@ -305,7 +303,7 @@ async fn a_helper_that_does_not_start_is_reported_with_the_systems_words() {
     assert!(
         reports.iter().any(|report| matches!(
             report,
-            Report::Problem(Problem::HelperFailed { kind: HelperFailure::Start, detail })
+            Report::Problem(Problem::HelperFailed(HelperFault::Start(detail)))
                 if !detail.is_empty()
         )),
         "{reports:?}"

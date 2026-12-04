@@ -5,19 +5,21 @@
 #[cfg(test)]
 mod tests;
 
+use toolbox_core::ChangeSet;
+use toolbox_core::features::PlanEnd;
 use toolbox_core::features::services::{self, UnitWish};
-use toolbox_core::{ChangeSet, Snapshot};
 use toolbox_plan::UnitScope;
+use toolbox_state::Snapshot;
 
 use super::{Units, UnitsHandle};
 use crate::command::{AppCommand, ServiceCommand};
 use crate::page::PageId;
-use crate::page_service::{Handled, PageService, PlanEnd, dismissed};
+use crate::page_service::{Handled, PageService, dismissed};
 use crate::refused::queue;
 
 impl PageService for Units {
     fn dismiss_refusal(&mut self, page: PageId) -> bool {
-        dismissed(page, PageId::Services, || self.set_refused(false))
+        dismissed(page, PageId::Services, || self.set_problem(None))
     }
 
     /// The lists that came in since the last frame. The Network page

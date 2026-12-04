@@ -83,17 +83,17 @@ fn parses_sections_entries_and_every_kind_of_check() {
         ]
     );
 
-    let enabled = catalog.entry("enabled-docker").unwrap();
+    let enabled = catalog.entry(&crate::id("enabled-docker")).unwrap();
 
-    assert_eq!(enabled.id(), "enabled-docker");
+    assert_eq!(enabled.id().as_str(), "enabled-docker");
     assert_eq!(enabled.title(), "T");
     assert_eq!(enabled.description(), "D");
     assert_eq!(
         enabled.requires(),
-        &Requires::All(vec!["docker".to_owned()])
+        &Requires::All(vec![crate::id("docker")])
     );
-    assert!(catalog.entry("containers").is_none());
-    assert!(catalog.entry("podman").is_none());
+    assert!(catalog.entry(&crate::id("containers")).is_none());
+    assert!(catalog.entry(&crate::id("podman")).is_none());
 }
 
 #[test]
@@ -104,7 +104,10 @@ fn requires_is_optional() {
 
     let catalog = ToggleCatalog::parse(&text, "test.toml").unwrap();
 
-    assert_eq!(catalog.entry("a").unwrap().requires(), &Requires::Nothing);
+    assert_eq!(
+        catalog.entry(&crate::id("a")).unwrap().requires(),
+        &Requires::Nothing
+    );
 }
 
 #[test]
@@ -354,13 +357,12 @@ fn requires_says_whether_all_or_any_entry_is_needed() {
     );
 
     let catalog = ToggleCatalog::parse(&text, "test.toml").unwrap();
-    let requires = catalog.entry("compose").unwrap().requires();
+    let requires = catalog.entry(&crate::id("compose")).unwrap().requires();
 
-    assert_eq!(requires.ids(), ["docker".to_owned(), "podman".to_owned()]);
-    assert!(requires.is_met(|id| id == "podman"));
-    assert!(
-        !Requires::All(vec!["docker".to_owned(), "podman".to_owned()]).is_met(|id| id == "podman")
-    );
+    assert_eq!(requires.ids(), [crate::id("docker"), crate::id("podman")]);
+    assert!(requires.is_met(|id| id.as_str() == "podman"));
+    let both = Requires::All(vec![crate::id("docker"), crate::id("podman")]);
+    assert!(!both.is_met(|id| id.as_str() == "podman"));
     assert!(Requires::Nothing.is_met(|_| false));
 }
 

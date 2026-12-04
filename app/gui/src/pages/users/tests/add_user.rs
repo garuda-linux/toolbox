@@ -1,10 +1,11 @@
 use egui::accesskit::Role;
 use egui_kittest::kittest::Queryable as _;
+use toolbox_core::features::PlanEnd;
 use toolbox_core::features::users::run::RunKind;
 
 use super::dialogs::type_into;
 use super::{name, page, unlocked};
-use crate::page_service::{PageService as _, PlanEnd};
+use crate::page_service::PageService as _;
 
 fn login(harness: &super::Shown) -> String {
     harness

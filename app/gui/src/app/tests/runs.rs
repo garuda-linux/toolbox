@@ -11,6 +11,7 @@ use crate::page::PageId;
 use crate::page_service::Owner;
 use crate::queue::{Queue, Restored};
 use crate::shell::HoldReason;
+use crate::units::UnitsProblem;
 use crate::waking::Wake;
 
 fn plan() -> Plan {
@@ -92,10 +93,13 @@ fn a_journal_while_a_plan_runs_is_the_services_pages_refusal() {
     };
 
     send(&mut harness, AppCommand::Service(logs));
-    assert!(harness.state().services.units.refused());
+    assert_eq!(
+        harness.state().services.units.problem(),
+        Some(UnitsProblem::Busy)
+    );
 
     send(&mut harness, AppCommand::DismissRefusal(PageId::Services));
-    assert!(!harness.state().services.units.refused());
+    assert_eq!(harness.state().services.units.problem(), None);
 }
 
 /// `queue apply` in a terminal holds the queue's lock for its run, so

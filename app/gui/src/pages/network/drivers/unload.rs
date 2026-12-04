@@ -50,14 +50,14 @@ pub fn question(ctx: &Context, context: &PageContext<'_>) {
     let texts = Question::danger(&title, &close, &body, &cancel, &confirm);
 
     let asked = widgets::question(ctx, asking().dialog(), texts);
-    if asked.confirmed {
+    if asked.is_confirmed() {
         context.commands.send(NetworkCommand::LoadDriver {
             module,
             action: DriverAction::Unload,
         });
     }
 
-    if asked.done {
+    if asked.is_done() {
         asking().release(ctx);
     }
 }

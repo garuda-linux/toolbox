@@ -5,10 +5,12 @@
 
 use std::collections::BTreeSet;
 
+use toolbox_plan::EntryId;
+
 use super::{ToggleCatalog, ToggleEntry};
 use crate::{EntryProblem, RuleError};
 
-pub fn list(raw: Option<Vec<String>>) -> Result<Vec<String>, RuleError> {
+pub fn list(raw: Option<Vec<String>>) -> Result<Vec<EntryId>, RuleError> {
     let Some(ids) = raw else {
         return Ok(Vec::new());
     };
@@ -23,27 +25,29 @@ pub fn list(raw: Option<Vec<String>>) -> Result<Vec<String>, RuleError> {
         return Err(RuleError::ConflictRepeats(twice.clone()));
     }
 
-    Ok(ids)
+    ids.into_iter()
+        .map(|id| EntryId::new(id.as_str()).map_err(|_invalid| RuleError::UnknownConflict(id)))
+        .collect()
 }
 
 /// The first entry, in file order, whose `conflicts` names itself, an id
 /// that is no entry of the file, or an id it also requires.
 pub fn check(catalog: &ToggleCatalog) -> Result<(), EntryProblem> {
-    let known: BTreeSet<&str> = catalog.entries().map(ToggleEntry::id).collect();
+    let known: BTreeSet<&EntryId> = catalog.entries().map(ToggleEntry::id).collect();
 
     for entry in catalog.entries() {
         for other in entry.conflicts() {
             let problem = if other == entry.id() {
                 RuleError::ConflictsItself
             } else if entry.requires().ids().contains(other) {
-                RuleError::ConflictsRequirement(other.clone())
-            } else if known.contains(other.as_str()) {
+                RuleError::ConflictsRequirement(other.to_string())
+            } else if known.contains(other) {
                 continue;
             } else {
-                RuleError::UnknownConflict(other.clone())
+                RuleError::UnknownConflict(other.to_string())
             };
 
-            return Err(EntryProblem::new(entry.id(), problem));
+            return Err(EntryProblem::new(entry.id().as_str(), problem));
         }
     }
 

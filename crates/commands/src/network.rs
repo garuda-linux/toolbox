@@ -16,14 +16,16 @@ use toolbox_cli::args::{
     Confirm, DriversCommand, ModuleArgs, NetworkCommand, OnOff, Radio, Read, ReadList,
 };
 use toolbox_cli::output::{Mark, Row};
+use toolbox_core::ChangeSet;
 use toolbox_core::features::network::{
-    ModuleFacts, RadioKind, RadioSwitch, RadioTarget, Refusal as DriverRefusal, SwitchRefusal,
-    driver_rows, flight_mode, plan_ping, plan_switch, plan_traceroute, radio_summary,
-    set_blacklisted, switches_drivers,
+    Refusal as DriverRefusal, SwitchRefusal, driver_rows, flight_mode, plan_ping, plan_switch,
+    plan_traceroute, radio_summary, set_blacklisted, switches_drivers,
 };
-use toolbox_core::{ChangeSet, Snapshot};
 use toolbox_plan::{Bounded, HostName, KernelModule, Plan, Toggle};
 use toolbox_services::address::{AddressProblem, KdeGeoIp, lookup_address};
+use toolbox_state::Snapshot;
+use toolbox_state::network::drivers::ModuleFacts;
+use toolbox_state::network::{RadioKind, RadioSwitch, RadioTarget};
 use toolbox_system::{
     NetworkActions as _, NetworkSource, SystemActions, SystemNetwork, system_cards,
 };

@@ -8,7 +8,8 @@ use egui_kittest::kittest::Queryable as _;
 use tokio::runtime::Runtime;
 use toolbox_gui::testing::PATIENCE;
 use toolbox_gui::{App, Setup, reader, snapshot};
-use toolbox_services::dkms::{Dkms, DkmsError};
+use toolbox_services::dkms::{Dkms, DkmsError, dkms_answer};
+use toolbox_system::ProbeError;
 
 use crate::common::{HEIGHT, no_note, window};
 use crate::system::step_until;
@@ -56,7 +57,7 @@ fn a_failed_read_shows_on_its_page_with_read_again_and_raises_no_note() {
     harness.get_by_role_and_label(Role::Tab, "Kernels").click();
 
     answer
-        .send(Err(DkmsError("dkms: not found".to_owned())))
+        .send(dkms_answer(Err(ProbeError::fake("dkms"))))
         .unwrap();
     step_until(&mut harness, "the dkms failure", |harness| {
         harness.query_by_label(FAILED).is_some()

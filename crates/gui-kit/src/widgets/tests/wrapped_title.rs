@@ -1,7 +1,9 @@
 use egui::{Label, Rect, Ui};
 
 use super::super::layout::title_line_height;
-use super::super::{ButtonKind, Wrap, card, card_row, pill_button, rich, split_row, title_line};
+use super::super::{
+    ButtonKind, Place, Wrap, card, card_row, pill_button, rich, split_row, title_line,
+};
 use crate::fonts::{BODY, SMALL, Weight};
 use crate::testing::harness;
 use crate::tokens;
@@ -33,7 +35,7 @@ fn row(width: f32) -> Placed {
     let mut harness = harness(width, 300.0).build_ui_state(
         |ui, placed: &mut Placed| {
             card(ui, |ui| {
-                card_row(ui, true, |ui| {
+                card_row(ui, Place::First, |ui| {
                     placed.line = title_line_height(ui);
                     let ((title, kind), ()) = split_row(ui, 150.0, words, |ui| {
                         pill_button(ui, "Copy this line", ButtonKind::Soft);

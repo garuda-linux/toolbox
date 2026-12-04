@@ -53,19 +53,26 @@ impl Drop for Spinner {
     }
 }
 
-/// `read` behind a spinner, gone before the result prints. `quiet`, as
-/// for JSON output, `--quiet`, standard error that is no terminal or a
-/// `TERM=dumb` one, which cannot clear a line, show none.
-pub fn while_reading<T>(quiet: bool, read: impl FnOnce() -> T) -> T {
-    while_working(quiet, READING, read)
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Spin {
+    Shown,
+    /// For JSON output and `--quiet`.
+    Hidden,
+}
+
+/// `read` behind a spinner, gone before the result prints. [`Spin::Hidden`],
+/// standard error that is no terminal or a `TERM=dumb` one, which cannot
+/// clear a line, show none.
+pub fn while_reading<T>(spin: Spin, read: impl FnOnce() -> T) -> T {
+    while_working(spin, READING, read)
 }
 
 /// [`while_reading`] with its own `text`.
-pub fn while_working<T>(quiet: bool, text: &'static str, work: impl FnOnce() -> T) -> T {
+pub fn while_working<T>(spin: Spin, text: &'static str, work: impl FnOnce() -> T) -> T {
     let spinner = wanted(
         std::io::stderr().is_terminal(),
         std::env::var_os("TERM").is_some_and(|term| term == "dumb"),
-        quiet,
+        spin,
     )
     .then(|| Spinner::on(std::io::stderr(), text, PACE));
 
@@ -74,8 +81,8 @@ pub fn while_working<T>(quiet: bool, text: &'static str, work: impl FnOnce() -> 
     found
 }
 
-const fn wanted(terminal: bool, dumb: bool, quiet: bool) -> bool {
-    terminal && !dumb && !quiet
+const fn wanted(terminal: bool, dumb: bool, spin: Spin) -> bool {
+    terminal && !dumb && matches!(spin, Spin::Shown)
 }
 
 fn frame(tick: usize) -> char {

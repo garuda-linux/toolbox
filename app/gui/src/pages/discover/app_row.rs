@@ -13,7 +13,7 @@ use toolbox_core::features::toggles::shown::{self as toggled, Control};
 use toolbox_gui_kit::fonts::{self, BODY, SMALL, Weight};
 use toolbox_gui_kit::tokens;
 use toolbox_gui_kit::widgets::{ListItem, Tone, highlighted};
-use toolbox_plan::PackageName;
+use toolbox_plan::{EntryId, PackageName};
 
 use super::category_title;
 use crate::i18n;
@@ -31,7 +31,7 @@ pub(super) struct AppGroup {
 
 #[derive(Debug)]
 pub(super) struct AppRow {
-    pub id: String,
+    pub id: EntryId,
     pub title: String,
     /// What screen readers say for the row: the title and what waits.
     pub name: String,
@@ -112,7 +112,7 @@ impl AppRow {
             .map_or_else(|| title.clone(), |note| format!("{title}, {note}"));
 
         Self {
-            id: entry.id().to_owned(),
+            id: entry.id().clone(),
             name,
             title_job: Arc::new(title_job),
             description: Arc::new(description),
@@ -146,7 +146,7 @@ impl AppRow {
 
 impl ListItem for AppRow {
     fn key(&self) -> &str {
-        &self.id
+        self.id.as_str()
     }
 
     fn name(&self) -> &str {

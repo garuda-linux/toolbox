@@ -2,18 +2,19 @@ use core::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::Arc;
 
 use tokio::runtime::Runtime;
-use toolbox_core::Snapshot;
-use toolbox_core::domains::CurrentGrub;
+use toolbox_core::features::PlanEnd;
 use toolbox_core::features::boot::edit::Edit;
 use toolbox_plan::{GrubMenu, GrubPlatform, GrubState};
 use toolbox_services::boot_menu::Menu;
+use toolbox_state::Snapshot;
+use toolbox_state::boot::CurrentGrub;
 use toolbox_system::testing::file_chooser::FixedChooser;
 use toolbox_system::{BootMenuSource, Chosen, FileChooser, MenuRead};
 
 use super::{Boot, BootSetup, FileKind};
 use crate::command::AppCommand;
 use crate::page::PageId;
-use crate::page_service::{Answer, PageService, PlanEnd};
+use crate::page_service::{Answer, PageService};
 use crate::testing::captures::GRUB_CFG;
 use crate::testing::until;
 
@@ -132,9 +133,9 @@ fn a_chosen_file_comes_back_with_its_kind() {
 
     assert_eq!(
         picked,
-        Some(Edit::Theme(
+        Some(Edit::Theme(Some(
             "/usr/share/grub/themes/garuda/theme.txt".to_owned()
-        ))
+        )))
     );
 }
 

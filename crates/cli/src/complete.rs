@@ -11,6 +11,7 @@ use clap::ValueEnum as _;
 use clap_complete::CompleteEnv;
 use clap_complete::engine::{ArgValueCompleter, CompletionCandidate};
 use clap_complete::env::Shells;
+use toolbox_plan::UnitScope;
 
 use crate::args::{BootKey, SettingKey};
 
@@ -26,7 +27,7 @@ if [ "$funcstack[1]" = "_garuda-toolbox" ]; then
 fi
 "#;
 
-const UNIT: Names = Names::Services { user: false };
+const UNIT: Names = Names::Services(UnitScope::System);
 
 const PLACES: &[Place] = &[
     (&[], "page", Names::Pages),
@@ -87,12 +88,12 @@ const PLACES: &[Place] = &[
     (
         &["locales", "packs", "install"],
         "package",
-        Names::LanguagePacks { installed: false },
+        Names::LanguagePacks(PackState::Missing),
     ),
     (
         &["locales", "packs", "remove"],
         "package",
-        Names::LanguagePacks { installed: true },
+        Names::LanguagePacks(PackState::Installed),
     ),
     (&["guide", "show"], "page", Names::GuidePages),
     (&["setup", "apply"], "ids", Names::SetupChoices),
@@ -105,10 +106,7 @@ const PLACES: &[Place] = &[
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Names {
-    /// Units, your own with `user`.
-    Services {
-        user: bool,
-    },
+    Services(UnitScope),
     Switches,
     Apps,
     Kernels,
@@ -132,19 +130,14 @@ pub enum Names {
     SettingKeys,
     SettingValues,
     /// `system` and the app's own colour schemes of dark or light mode.
-    ColourSchemes {
-        dark: bool,
-    },
+    ColourSchemes(Shade),
     /// The packages the sync databases offer, as last synced.
     OfferedPackages,
     InstalledPackages,
     /// The AUR's packages, from the local copy of its package list.
     AurPackages,
-    /// The language packs of the enabled locales, the installed ones with
-    /// `installed`.
-    LanguagePacks {
-        installed: bool,
-    },
+    /// The language packs of the enabled locales.
+    LanguagePacks(PackState),
     /// The guide built into the app, by file name without `.md`.
     GuidePages,
     SetupChoices,
@@ -152,6 +145,21 @@ pub enum Names {
     KernelParameters,
     /// The settings `maintenance reset` can put back.
     ResetEntries,
+}
+
+/// The mode of the desktop a colour scheme is for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Shade {
+    Dark,
+    Light,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PackState {
+    /// To install.
+    Missing,
+    /// To remove.
+    Installed,
 }
 
 /// The names of a kind, as the app finds them now.
@@ -249,9 +257,9 @@ fn typed() -> Vec<std::ffi::OsString> {
 
 fn wanted(names: Names, words: &[String]) -> Option<Names> {
     match names {
-        Names::Services { user: _ } => Some(Names::Services {
-            user: words.iter().any(|word| word == "--user"),
-        }),
+        Names::Services(_) => Some(Names::Services(UnitScope::from_user(
+            words.iter().any(|word| word == "--user"),
+        ))),
         Names::BootValues => boot_values(words),
         Names::SettingValues => setting_values(words),
         Names::BootEntries => (boot_key(words) == Some(BootKey::Default)).then_some(names),
@@ -279,8 +287,8 @@ fn wanted(names: Names, words: &[String]) -> Option<Names> {
         | Names::LogLevels
         | Names::BootKeys
         | Names::SettingKeys
-        | Names::LanguagePacks { installed: _ }
-        | Names::ColourSchemes { dark: _ }
+        | Names::LanguagePacks(_)
+        | Names::ColourSchemes(_)
         | Names::GuidePages
         | Names::SetupChoices
         | Names::KernelParameters
@@ -325,8 +333,8 @@ fn setting_values(words: &[String]) -> Option<Names> {
         | SettingKey::CopyReports
         | SettingKey::BlurDesktop => Some(Names::OnOff),
         SettingKey::LogLevel => Some(Names::LogLevels),
-        SettingKey::DarkScheme => Some(Names::ColourSchemes { dark: true }),
-        SettingKey::LightScheme => Some(Names::ColourSchemes { dark: false }),
+        SettingKey::DarkScheme => Some(Names::ColourSchemes(Shade::Dark)),
+        SettingKey::LightScheme => Some(Names::ColourSchemes(Shade::Light)),
         SettingKey::Language | SettingKey::UpdateCheck | SettingKey::Aur => None,
     }
 }

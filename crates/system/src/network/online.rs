@@ -3,7 +3,6 @@
 
 use core::time::Duration;
 
-use toolbox_plan::UnitScope;
 use toolbox_state::network::Connectivity;
 use zbus::fdo::PropertiesProxy;
 use zbus::names::InterfaceName;
@@ -12,7 +11,7 @@ use super::network_manager::{
     CONNECTIVITY_PROPERTY, NETWORK_MANAGER, NETWORK_MANAGER_PATH, NetworkManagerProxy,
     connectivity_from_value,
 };
-use crate::bus::{CALL_TIMEOUT, CallError, bounded, connect};
+use crate::bus::{Bus, CALL_TIMEOUT, CallError, bounded, connect};
 
 /// NetworkManager's own check waits for its test page. The page shows
 /// "unknown" rather than wait longer.
@@ -30,7 +29,7 @@ pub enum ConnectivityCheck {
 /// What NetworkManager says about the way to the internet, unknown
 /// without it.
 pub async fn connectivity(check: ConnectivityCheck) -> Connectivity {
-    let connection = match connect(UnitScope::System).await {
+    let connection = match connect(Bus::System).await {
         Ok(connection) => connection,
         Err(error) => {
             tracing::debug!("no connectivity state: {error}");

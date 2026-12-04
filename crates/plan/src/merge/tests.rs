@@ -10,17 +10,33 @@ fn copy(path: &str) -> MergeCopy {
     MergeCopy::new(path).unwrap()
 }
 
-fn choice(resolution: Resolution, current: bool) -> MergeChoice {
+fn choice(resolution: Resolution) -> MergeChoice {
     MergeChoice {
         resolution,
         copy: Fingerprint::of(b"new"),
-        current: current.then(|| Fingerprint::of(b"old")),
+    }
+}
+
+fn old(current: bool) -> Option<Fingerprint> {
+    current.then(|| Fingerprint::of(b"old"))
+}
+
+fn keep(current: bool) -> Resolution {
+    Resolution::KeepCurrent {
+        current: old(current),
+    }
+}
+
+fn take(current: bool) -> Resolution {
+    Resolution::TakeCopy {
+        current: old(current),
     }
 }
 
 fn merged() -> Resolution {
     Resolution::Merged {
         text: ConfigText::new("merged\n").unwrap(),
+        current: Fingerprint::of(b"old"),
     }
 }
 
@@ -84,25 +100,24 @@ fn a_copy_travels_as_its_path() {
 fn an_older_save_can_only_be_removed() {
     let older = copy("/etc/locale.gen.pacsave.1");
 
-    assert!(choice(Resolution::KeepCurrent, true).fits(&older));
-    assert!(!choice(Resolution::TakeCopy, true).fits(&older));
-    assert!(!choice(merged(), true).fits(&older));
+    assert!(choice(keep(true)).fits(&older));
+    assert!(!choice(take(true)).fits(&older));
+    assert!(!choice(merged()).fits(&older));
 }
 
 #[test]
 fn a_merge_needs_the_file_in_use() {
     let new = copy("/etc/locale.gen.pacnew");
 
-    assert!(choice(merged(), true).fits(&new));
-    assert!(!choice(merged(), false).fits(&new));
-    assert!(choice(Resolution::TakeCopy, false).fits(&new));
+    assert!(choice(merged()).fits(&new));
+    assert!(choice(take(false)).fits(&new));
 }
 
 #[test]
 fn decoding_refuses_a_choice_the_copy_does_not_allow() {
     let resolve = MergeResolve {
         copy: copy("/etc/locale.gen.pacsave.1"),
-        choice: choice(Resolution::TakeCopy, true),
+        choice: choice(take(true)),
     };
 
     let json = serde_json::to_string(&resolve).unwrap();
@@ -114,7 +129,7 @@ fn decoding_refuses_a_choice_the_copy_does_not_allow() {
 fn a_resolve_survives_the_wire() {
     let resolve = MergeResolve {
         copy: copy("/etc/pacman.conf.pacnew"),
-        choice: choice(merged(), true),
+        choice: choice(merged()),
     };
 
     let json = serde_json::to_string(&resolve).unwrap();
@@ -127,78 +142,55 @@ fn a_resolve_survives_the_wire() {
 
 #[test]
 fn the_console_says_what_happens_to_both_files() {
-    let shown = |resolution, current| {
+    let shown = |resolution| {
         MergeResolve {
             copy: copy("/etc/pacman.conf.pacnew"),
-            choice: choice(resolution, current),
+            choice: choice(resolution),
         }
         .command()
     };
 
+    assert_eq!(shown(keep(true)), "rm /etc/pacman.conf.pacnew");
     assert_eq!(
-        shown(Resolution::KeepCurrent, true),
-        "rm /etc/pacman.conf.pacnew"
-    );
-    assert_eq!(
-        shown(Resolution::TakeCopy, false),
+        shown(take(false)),
         "mv /etc/pacman.conf.pacnew /etc/pacman.conf"
     );
     assert_eq!(
-        shown(Resolution::TakeCopy, true),
+        shown(take(true)),
         "replace /etc/pacman.conf with /etc/pacman.conf.pacnew, the old one kept as /var/lib/garuda-toolbox/backups/etc/pacman.conf"
     );
     assert_eq!(
-        shown(merged(), true),
+        shown(merged()),
         "write /etc/pacman.conf (7 bytes, merged with /etc/pacman.conf.pacnew), the old one kept as /var/lib/garuda-toolbox/backups/etc/pacman.conf, then rm /etc/pacman.conf.pacnew"
     );
 }
 
-fn resolve(path: &str, resolution: Resolution, current: bool) -> MergeResolve {
+fn resolve(path: &str, resolution: Resolution) -> MergeResolve {
     MergeResolve {
         copy: copy(path),
-        choice: choice(resolution, current),
+        choice: choice(resolution),
     }
 }
 
 #[test]
 fn only_text_put_in_place_of_a_sudoers_file_is_checked() {
     let cases = [
-        ("/etc/sudoers.pacnew", Resolution::TakeCopy, true, true),
-        ("/etc/sudoers.pacnew", Resolution::TakeCopy, false, true),
-        ("/etc/sudoers.pacnew", merged(), true, true),
-        ("/etc/sudoers.pacsave", Resolution::TakeCopy, true, true),
-        (
-            "/etc/sudoers.d/10-x.pacnew",
-            Resolution::TakeCopy,
-            true,
-            true,
-        ),
-        ("/etc/sudoers.d/10-x.pacnew", merged(), true, true),
-        (
-            "/etc/sudoers.d/a/b.pacnew",
-            Resolution::TakeCopy,
-            true,
-            false,
-        ),
-        ("/etc/sudoers.pacnew", Resolution::KeepCurrent, true, false),
-        (
-            "/etc/sudoers.d/10-x.pacnew",
-            Resolution::KeepCurrent,
-            true,
-            false,
-        ),
-        ("/etc/pacman.conf.pacnew", Resolution::TakeCopy, true, false),
-        ("/etc/pacman.conf.pacnew", merged(), true, false),
-        (
-            "/etc/sudoers.conf.pacnew",
-            Resolution::TakeCopy,
-            true,
-            false,
-        ),
+        ("/etc/sudoers.pacnew", take(true), true),
+        ("/etc/sudoers.pacnew", take(false), true),
+        ("/etc/sudoers.pacnew", merged(), true),
+        ("/etc/sudoers.pacsave", take(true), true),
+        ("/etc/sudoers.d/10-x.pacnew", take(true), true),
+        ("/etc/sudoers.d/10-x.pacnew", merged(), true),
+        ("/etc/sudoers.d/a/b.pacnew", take(true), false),
+        ("/etc/sudoers.pacnew", keep(true), false),
+        ("/etc/sudoers.d/10-x.pacnew", keep(true), false),
+        ("/etc/pacman.conf.pacnew", take(true), false),
+        ("/etc/pacman.conf.pacnew", merged(), false),
+        ("/etc/sudoers.conf.pacnew", take(true), false),
     ];
 
-    for (path, resolution, current, checked) in cases {
-        let found = resolve(path, resolution.clone(), current).syntax_check();
+    for (path, resolution, checked) in cases {
+        let found = resolve(path, resolution.clone()).syntax_check();
 
         assert_eq!(found.is_some(), checked, "{path} {resolution:?}");
     }
@@ -206,7 +198,7 @@ fn only_text_put_in_place_of_a_sudoers_file_is_checked() {
 
 #[test]
 fn visudo_checks_the_text_on_its_standard_input() {
-    let check = resolve("/etc/sudoers.pacnew", Resolution::TakeCopy, true)
+    let check = resolve("/etc/sudoers.pacnew", take(true))
         .syntax_check()
         .unwrap();
 
@@ -217,22 +209,22 @@ fn visudo_checks_the_text_on_its_standard_input() {
 
 #[test]
 fn the_console_says_a_sudoers_file_is_checked_first() {
-    let shown = |path, resolution, current| resolve(path, resolution, current).command();
+    let shown = |path, resolution| resolve(path, resolution).command();
 
     assert_eq!(
-        shown("/etc/sudoers.pacnew", Resolution::TakeCopy, false),
+        shown("/etc/sudoers.pacnew", take(false)),
         "mv /etc/sudoers.pacnew /etc/sudoers, if visudo -c accepts the new text"
     );
     assert_eq!(
-        shown("/etc/sudoers.d/10-x.pacnew", Resolution::TakeCopy, true),
+        shown("/etc/sudoers.d/10-x.pacnew", take(true)),
         "replace /etc/sudoers.d/10-x with /etc/sudoers.d/10-x.pacnew, the old one kept as /var/lib/garuda-toolbox/backups/etc/sudoers.d/10-x, if visudo -c accepts the new text"
     );
     assert_eq!(
-        shown("/etc/sudoers.pacnew", merged(), true),
+        shown("/etc/sudoers.pacnew", merged()),
         "write /etc/sudoers (7 bytes, merged with /etc/sudoers.pacnew), the old one kept as /var/lib/garuda-toolbox/backups/etc/sudoers, then rm /etc/sudoers.pacnew, if visudo -c accepts the new text"
     );
     assert_eq!(
-        shown("/etc/sudoers.pacnew", Resolution::KeepCurrent, true),
+        shown("/etc/sudoers.pacnew", keep(true)),
         "rm /etc/sudoers.pacnew"
     );
 }

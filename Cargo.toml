@@ -107,6 +107,8 @@ tracy-client-sys = { version = "=0.28.0", default-features = false }
 # `plotters`: the report draws its plots without gnuplot.
 criterion = { version = "0.8", default-features = false, features = ["cargo_bench_support", "plotters"] }
 futures-lite = { version = "2", default-features = false }
+futures-util = { version = "0.3.34", default-features = false }
+percent-encoding = { version = "2.3.2", default-features = false }
 log = { version = "0.4", features = ["std"] }
 jiff = { version = "1.0", default-features = false, features = ["serde", "std", "tz-system", "tzdb-zoneinfo"] }
 # rustix has no stable signal disposition API.

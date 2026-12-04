@@ -8,7 +8,7 @@
 #[cfg(test)]
 mod tests;
 
-use toolbox_plan::PageName;
+use toolbox_plan::{ActionName, PageName};
 
 const OPEN_PAGE: &str = "open-page";
 
@@ -26,11 +26,17 @@ const TOKEN_MAX: usize = 1024;
 #[derive(Clone, PartialEq, Eq)]
 pub struct Token(String);
 
+/// A page to show, and maybe an action of it. An action alone would act on
+/// whatever page shows.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Open {
+    pub page: PageName,
+    pub action: Option<ActionName>,
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Activation {
-    pub page: Option<PageName>,
-    /// Only with a page: an action alone would act on whatever page shows.
-    pub action: Option<PageName>,
+    pub open: Option<Open>,
     /// `XDG_ACTIVATION_TOKEN`, for `xdg_activation_v1` on Wayland.
     pub token: Option<Token>,
     /// `DESKTOP_STARTUP_ID`, for the X11 startup notification.
@@ -114,18 +120,22 @@ impl Activation {
             return Err(ActionError::UnknownAction);
         }
 
-        let page_name =
-            |text: &str| PageName::new(text).map_err(|_invalid| ActionError::BadParameter);
-
         let (page, action) = match parameters {
-            [page] => (page_name(page)?, None),
-            [page, action] => (page_name(page)?, Some(page_name(action)?)),
+            [page] => (page, None),
+            [page, action] => (page, Some(action)),
             _ => return Err(ActionError::BadParameter),
         };
 
+        let open = Open {
+            page: PageName::new(*page).map_err(|_invalid| ActionError::BadParameter)?,
+            action: action
+                .map(|action| ActionName::new(*action))
+                .transpose()
+                .map_err(|_invalid| ActionError::BadParameter)?,
+        };
+
         Ok(Self {
-            page: Some(page),
-            action,
+            open: Some(open),
             ..Self::default()
         })
     }
@@ -158,12 +168,12 @@ impl Activation {
     }
 
     pub fn call(&self) -> Call<'_> {
-        let Some(page) = &self.page else {
+        let Some(open) = &self.open else {
             return Call::Activate;
         };
 
-        let mut parameters = vec![page.as_ref()];
-        parameters.extend(self.action.as_ref().map(AsRef::as_ref));
+        let mut parameters = vec![open.page.as_str()];
+        parameters.extend(open.action.as_ref().map(ActionName::as_str));
 
         Call::ActivateAction {
             name: OPEN_PAGE,

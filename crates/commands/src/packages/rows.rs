@@ -6,10 +6,10 @@ use std::borrow::Cow;
 
 use serde::Serialize;
 use toolbox_cli::output::{Mark, Paint, Row};
-use toolbox_core::features::packages::{
+use toolbox_plan::PackageName;
+use toolbox_state::packages::{
     IndexEntry, InstallReason, OptionalDependency, Origin, PackageDetails,
 };
-use toolbox_plan::PackageName;
 use toolbox_text::{OutsideText, size};
 
 use super::super::out::Listing;
@@ -66,8 +66,8 @@ pub struct OptionalRow {
 pub struct InstalledInfo {
     pub version: String,
     pub reason: InstallReason,
-    /// Seconds since the epoch.
-    pub date: Option<i64>,
+    #[serde(with = "jiff::fmt::serde::timestamp::second::optional")]
+    pub date: Option<jiff::Timestamp>,
     pub files: Vec<OutsideText>,
 }
 

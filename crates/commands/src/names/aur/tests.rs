@@ -3,9 +3,9 @@ use std::path::Path;
 use std::sync::Arc;
 
 use toolbox_aur::{Answer, Cache, Transport};
-use toolbox_core::features::packages::aur::{AurIndex, AurPackage};
 use toolbox_https::{ClientError, RequestError, SystemClock, Validators};
 use toolbox_plan::PackageName;
+use toolbox_state::aur::{AurIndex, AurPackage};
 
 use super::{names, of_copy, remembered};
 
@@ -31,8 +31,8 @@ fn package(name: &str) -> AurPackage {
         popularity: 0.0,
         out_of_date: None,
         maintainer: None,
-        first_submitted: 0,
-        last_modified: 0,
+        first_submitted: None,
+        last_modified: None,
         depends: Vec::new(),
         make_depends: Vec::new(),
         opt_depends: Vec::new(),
@@ -60,7 +60,7 @@ fn the_names_come_from_the_copy_on_disk() {
     let folder = tempfile::tempdir().unwrap();
     let index = AurIndex {
         packages: vec![package("paru"), package("yay-bin")],
-        downloaded: 1_736_467_200,
+        downloaded: jiff::Timestamp::constant(1_736_467_200, 0),
         stale: false,
     };
 

@@ -3,10 +3,11 @@ use std::path::Path;
 
 use tempfile::TempDir;
 use tokio::runtime::Runtime;
+use toolbox_core::ChangeSet;
 use toolbox_core::domains::Packages;
 use toolbox_core::testing::Queue as _;
-use toolbox_core::{ChangeSet, Snapshot};
 use toolbox_plan::{PackageName, Toggle};
+use toolbox_state::Snapshot;
 
 use crate::queue::{Queue, lock, read, store};
 use crate::testing::until;

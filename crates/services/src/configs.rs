@@ -1,5 +1,5 @@
 use toolbox_catalog::{ConfigFileCatalog, ConfigSection};
-use toolbox_core::features::configs::ConfigEntrySpec;
+use toolbox_state::configs::ConfigEntrySpec;
 
 pub fn specs(catalog: &ConfigFileCatalog) -> Vec<ConfigEntrySpec> {
     catalog

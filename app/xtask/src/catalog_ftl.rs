@@ -7,7 +7,6 @@
 mod tests;
 
 use std::collections::HashMap;
-use std::fs;
 use std::path::Path;
 
 use toolbox_catalog::{
@@ -15,8 +14,8 @@ use toolbox_catalog::{
 };
 
 use crate::catalogs::{SOURCE_DIR, TOGGLE_FILES};
-use crate::translations::{plain_message, unmarked_values};
-use crate::{ENGLISH, Failure, LOCALES_DIR, Mode, read_optional, root};
+use crate::translations::{folders, plain_message, unmarked_values};
+use crate::{ENGLISH, Failure, LOCALES_DIR, Mode, read_optional, root, write_file};
 
 const FILE: &str = "catalog.ftl";
 pub const UNTRANSLATED: &str = "# untranslated";
@@ -47,15 +46,20 @@ pub fn messages(code: &str, catalog: &ToggleCatalog) -> Vec<Message> {
         .iter()
         .map(|section| (section.id().as_str(), section.title(), section.entries()));
 
-    walk(code, sections, ToggleEntry::id, |id, entry| {
-        vec![
-            Message::new(format!("{id}-description"), entry.description()),
-            Message::new(id, entry.title()),
-        ]
-        .into_iter()
-        .rev()
-        .collect()
-    })
+    walk(
+        code,
+        sections,
+        |entry: &ToggleEntry| entry.id().as_str(),
+        |id, entry| {
+            vec![
+                Message::new(format!("{id}-description"), entry.description()),
+                Message::new(id, entry.title()),
+            ]
+            .into_iter()
+            .rev()
+            .collect()
+        },
+    )
 }
 
 /// Every text of the Config Files catalog in file order: section titles,
@@ -163,7 +167,7 @@ pub fn catalog_ftl(mode: Mode) -> Result<String, Failure> {
     let locales = root().join(LOCALES_DIR);
     let mut stale = Vec::new();
 
-    for locale in locale_names(&locales).map_err(|problem| Failure::Problems(vec![problem]))? {
+    for locale in folders()? {
         let target = locales.join(&locale).join(FILE);
         let current = read_optional(&target)?;
         let text = locale_file(&locale, &all, &current);
@@ -177,7 +181,7 @@ pub fn catalog_ftl(mode: Mode) -> Result<String, Failure> {
                 "{} is out of date: run `cargo xtask catalog-ftl`",
                 target.display()
             )),
-            Mode::Write => fs::write(&target, text).map_err(|error| {
+            Mode::Write => write_file(&target, text).map_err(|error| {
                 Failure::Problems(vec![format!("cannot write {}: {error}", target.display())])
             })?,
             Mode::DryRun => {}
@@ -210,16 +214,6 @@ fn all_messages(dir: &Path) -> Result<Vec<Message>, String> {
     all.extend(scheme_messages(SCHEMES_CODE, &schemes));
 
     Ok(all)
-}
-
-fn locale_names(dir: &Path) -> Result<Vec<String>, String> {
-    let mut names: Vec<String> = fs::read_dir(dir)
-        .map_err(|error| format!("cannot list {}: {error}", dir.display()))?
-        .filter_map(|entry| entry.ok()?.file_name().into_string().ok())
-        .collect();
-
-    names.sort();
-    Ok(names)
 }
 
 fn locale_file(locale: &str, all: &[Message], current: &str) -> String {

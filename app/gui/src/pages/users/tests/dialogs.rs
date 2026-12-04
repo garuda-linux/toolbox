@@ -2,9 +2,9 @@ use egui::accesskit::Role;
 use egui::text_edit::TextEditState;
 use egui::util::IdTypeMap;
 use egui_kittest::kittest::Queryable as _;
-use toolbox_core::domains::Accounts;
 use toolbox_core::features::users::input::{self, NewAccount};
 use toolbox_plan::{AccountKind, Password};
+use toolbox_state::accounts::Accounts;
 
 use super::{group, group_name, name, page, page_on, sent, system, unlocked};
 use crate::command::{Command, UsersCommand};

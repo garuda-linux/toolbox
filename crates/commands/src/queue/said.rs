@@ -40,6 +40,20 @@ impl Failed {
             ) => {
                 failure(out, "the queue could not be saved", &problem.to_string());
             }
+            Self::Store(problem @ StoreError::Answer(_)) => {
+                failure(
+                    out,
+                    "the window's queue could not be read",
+                    &problem.to_string(),
+                );
+            }
+            Self::Store(problem @ StoreError::Edit(_)) => {
+                failure(
+                    out,
+                    "the change could not be handed to the window",
+                    &problem.to_string(),
+                );
+            }
             Self::Homeless => say_error(
                 out,
                 "the queue has no folder: set HOME or XDG_STATE_HOME to an absolute folder",

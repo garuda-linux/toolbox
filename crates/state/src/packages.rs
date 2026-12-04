@@ -76,8 +76,7 @@ pub struct OptionalDependency {
 pub struct InstalledDetails {
     pub version: String,
     pub reason: InstallReason,
-    /// Seconds since the epoch.
-    pub date: Option<i64>,
+    pub date: Option<jiff::Timestamp>,
     /// Absolute paths, folders ending in `/`.
     pub files: Vec<OutsideText>,
 }

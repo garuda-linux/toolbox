@@ -212,8 +212,6 @@ impl DiagnosticSource for SystemDiagnostics {
     }
 }
 
-/// The helper's answer line: what the program printed, or that it is
-/// not installed.
 /// The report names why the helper did not start too, such as the
 /// system's own words for a missing file.
 impl From<&HelperError> for HelperFault {
@@ -238,6 +236,8 @@ impl From<&HelperError> for HelperFault {
     }
 }
 
+/// The helper's answer line: what the program printed, or that it is
+/// not installed.
 fn answered(answer: &str) -> Attempt {
     match ProgramAnswer::parse(answer.trim_end()) {
         Ok(ProgramAnswer::Ran {

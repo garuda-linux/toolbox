@@ -16,7 +16,7 @@ pub fn status(
     interfaces: impl FnOnce() -> Vec<InterfaceView>,
     out: &mut Out<'_>,
 ) -> Exit {
-    let view = crate::spinner::while_reading(read.json || out.quiet(), || {
+    let view = crate::spinner::while_reading(out.spin(), || {
         let mut view = view(source);
         view.interfaces = interfaces();
         view

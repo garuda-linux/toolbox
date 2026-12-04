@@ -159,33 +159,52 @@ pub fn probe_snapshot(sources: &Sources) -> (Snapshot, Vec<ProbeIssue>) {
 }
 
 fn probe_units(sources: &Sources, snapshot: &mut Snapshot, issues: &mut Vec<ProbeIssue>) {
-    let system = sources.units.system_unit_files();
-    insert(
+    insert_both(
         snapshot,
         issues,
-        Probe::Units,
-        system.clone().map(|files| files.enabled),
+        (Probe::Units, Probe::MaskedUnits),
+        sources
+            .units
+            .system_unit_files()
+            .map(|files| (files.enabled, files.masked)),
     );
-    insert(
+    insert_both(
         snapshot,
         issues,
-        Probe::MaskedUnits,
-        system.map(|files| files.masked),
+        (Probe::UserUnits, Probe::MaskedUserUnits),
+        sources
+            .units
+            .user_unit_files()
+            .map(|files| (files.enabled, files.masked)),
     );
+}
 
-    let user = sources.units.user_unit_files();
-    insert(
-        snapshot,
-        issues,
-        Probe::UserUnits,
-        user.clone().map(|files| files.enabled),
-    );
-    insert(
-        snapshot,
-        issues,
-        Probe::MaskedUserUnits,
-        user.map(|files| files.masked),
-    );
+/// Two parts from one read: a failed read fails both probes.
+fn insert_both<A, B>(
+    snapshot: &mut Snapshot,
+    issues: &mut Vec<ProbeIssue>,
+    (first, second): (Probe, Probe),
+    result: Result<(A, B), ProbeError>,
+) where
+    A: toolbox_state::Part,
+    B: toolbox_state::Part,
+{
+    match result {
+        Ok((one, other)) => {
+            snapshot.insert(one);
+            snapshot.insert(other);
+        }
+        Err(error) => {
+            issues.push(ProbeIssue {
+                probe: first,
+                error: error.clone(),
+            });
+            issues.push(ProbeIssue {
+                probe: second,
+                error,
+            });
+        }
+    }
 }
 
 fn probe_settings(sources: &Sources, snapshot: &mut Snapshot, issues: &mut Vec<ProbeIssue>) {

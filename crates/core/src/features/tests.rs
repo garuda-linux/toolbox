@@ -3,7 +3,7 @@
 
 mod recheck;
 
-use super::{boot, bootrepair, configs, discover, kernels, locales, network, services, users};
+use super::{boot, bootrepair, discover, kernels, locales, network, services, users};
 use crate::features::RefusalText as _;
 
 #[test]
@@ -142,36 +142,9 @@ fn the_codes_of_users_listing_group_order_stay() {
 }
 
 #[test]
-fn the_codes_of_boot_flag_stay() {
-    for (value, code) in [
-        (boot::Flag::Quiet, "quiet"),
-        (boot::Flag::Splash, "splash"),
-        (boot::Flag::MitigationsOff, "mitigations-off"),
-        (boot::Flag::SysRq, "sysrq"),
-    ] {
-        assert_eq!(value.as_str(), code);
-    }
-}
-
-#[test]
 fn a_missing_passphrase_has_the_code_of_an_empty_password() {
     assert_eq!(
         bootrepair::Refusal::NoPassphrase.code(),
         toolbox_plan::InvalidPasswordError::Empty.into_str()
-    );
-}
-
-#[test]
-fn the_kinds_of_config_rows_reach_the_ui_in_kebab_case() {
-    let kinds = [
-        configs::RowKind::Section,
-        configs::RowKind::File,
-        configs::RowKind::Folder,
-        configs::RowKind::Child,
-    ];
-
-    assert_eq!(
-        kinds.map(<&str>::from),
-        ["section", "file", "folder", "child"]
     );
 }

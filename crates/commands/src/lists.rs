@@ -10,20 +10,21 @@ pub mod listing;
 use serde::Serialize;
 use toolbox_catalog::{SectionId, ToggleCatalog};
 use toolbox_cli::args::TogglePage;
+use toolbox_core::ChangeSet;
 use toolbox_core::features::discover::Apps;
 use toolbox_core::features::kernels::kernels_of;
 use toolbox_core::features::kernels::view::{BootMenus, DefaultKernel, Listing};
 use toolbox_core::features::locales::all_rows;
-use toolbox_core::features::services::{ActiveState, FileState, UnitInfo};
 use toolbox_core::features::toggles::shown::sections;
 use toolbox_core::features::toggles::{is_offered, state};
 use toolbox_core::features::users::accounts;
-use toolbox_core::{ChangeSet, Snapshot};
 use toolbox_plan::{
     EntryId, GroupName, HomeDirectory, LocaleName, PEOPLE, PackageName, ShellPath, Toggle,
     UnitName, UserName,
 };
 use toolbox_services::page::PageId;
+use toolbox_state::Snapshot;
+use toolbox_state::services::{ActiveState, FileState, UnitInfo};
 use toolbox_text::OutsideText;
 
 #[derive(Clone, Debug, Serialize)]
@@ -156,7 +157,7 @@ pub fn toggles(
                     section.entries.into_iter().map(move |entry| ToggleRow {
                         page: page_id(*page),
                         section: section.section.id().clone(),
-                        id: entry.entry.entry_id().clone(),
+                        id: entry.entry.id().clone(),
                         name: entry.entry.title().to_owned(),
                         state: entry.state.system,
                         available: entry.state.available,
@@ -178,7 +179,7 @@ pub fn apps(apps: &Apps, category: Option<&str>, snapshot: &Snapshot) -> Vec<Tog
             ToggleRow {
                 page: "apps",
                 section: hit.category.id().clone(),
-                id: hit.entry.entry_id().clone(),
+                id: hit.entry.id().clone(),
                 name: hit.entry.title().to_owned(),
                 state: entry.system,
                 available: entry.available,

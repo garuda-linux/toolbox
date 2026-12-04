@@ -1,8 +1,8 @@
 use toolbox_cli::Exit;
 use toolbox_cli::args::UnitChange;
-use toolbox_core::Snapshot;
-use toolbox_core::features::services::ActiveState;
 use toolbox_plan::{PlannedAction, RootAction, UnitName, UnitOperation, UnitScope, Upgrader};
+use toolbox_state::Snapshot;
+use toolbox_state::services::ActiveState;
 
 use super::{Refused, UnitLookup, service, task};
 

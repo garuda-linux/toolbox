@@ -18,7 +18,8 @@ use rustix::io::Errno;
 use tokio::runtime::Handle;
 use tokio::sync::watch;
 use toolbox_config::write_private;
-use toolbox_core::{ChangeSet, RestoreError, SavedChanges, Snapshot, domains};
+use toolbox_core::{ChangeSet, RestoreError, SavedChanges, domains};
+use toolbox_state::Snapshot;
 
 use super::NotKeptError;
 use crate::waking::{self, Wake};
@@ -64,10 +65,16 @@ pub(super) struct Writer {
     newest: watch::Sender<Numbered>,
     failed: Receiver<NotKeptError>,
     shared: Arc<Shared>,
-    restarted: bool,
+    life: Life,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Life {
+    First,
+    Restarted,
     /// The second stop was told. A writer that keeps stopping is not
     /// started again, and the toast shows once.
-    gone: bool,
+    Gone,
 }
 
 impl Writer {
@@ -92,8 +99,7 @@ impl Writer {
             newest,
             failed,
             shared,
-            restarted: false,
-            gone: false,
+            life: Life::First,
         }
     }
 
@@ -102,17 +108,17 @@ impl Writer {
     /// is told, once.
     pub(super) fn failure(&mut self) -> Option<NotKeptError> {
         let failed = self.failed.try_iter().last();
-        if self.gone || !self.newest.is_closed() {
+        if self.life == Life::Gone || !self.newest.is_closed() {
             return failed;
         }
 
-        if self.restarted {
-            self.gone = true;
+        if self.life == Life::Restarted {
+            self.life = Life::Gone;
             return Some(failed.unwrap_or_else(|| stopped(&self.path)));
         }
 
         tracing::warn!("the queue writer stopped, starting it once more");
-        self.restarted = true;
+        self.life = Life::Restarted;
         let newest = self.newest.borrow().clone();
         let (newest, told) = start(
             newest,

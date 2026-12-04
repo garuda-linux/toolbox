@@ -54,11 +54,11 @@ where
     let ctx = ui.ctx().clone();
     let names: Vec<Cow<'static, str>> = orders.iter().map(|(_, id)| i18n::text(&ctx, id)).collect();
 
-    let shown: Vec<&str> = names.iter().map(AsRef::as_ref).collect();
+    let shown: Vec<_> = names.iter().map(|name| (&**name, None)).collect();
     let current = orders.iter().position(|(each, _)| each == order);
     let label = i18n::text(&ctx, label_id);
     let sort_by = i18n::text(&ctx, "common-sort-by");
-    let width = Select::fitting_width(ui, shown.iter().copied());
+    let width = Select::fitting_width(ui, shown.iter().map(|&(name, _)| name));
     let picked = Select::new(&label, &shown)
         .caption(&sort_by)
         .selected(current)

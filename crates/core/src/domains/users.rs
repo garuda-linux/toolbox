@@ -9,9 +9,9 @@ mod tests;
 use std::borrow::Cow;
 
 use toolbox_plan::{FullName, GroupName, HomeChange, HomeFolder, RootAction, Toggle, UserName};
+use toolbox_state::accounts::Accounts;
 
-use super::accounts::{self, Accounts};
-use super::each;
+use super::{accounts, each};
 use crate::domain::{Domain, Queued, Stage, Staged, Summary};
 use crate::{Snapshot, SummaryCode};
 

@@ -28,9 +28,9 @@ fn pages_follow_the_summary_and_know_their_part() {
         .collect();
 
     assert_eq!(files, ["introduction.md", "kernels.md", "network.md"]);
-    assert_eq!(guide.pages()[1].part.as_deref(), Some("System"));
+    assert_eq!(guide.part_of("kernels.md"), Some("System"));
 
-    assert_eq!(guide.pages()[0].part, None);
+    assert_eq!(guide.part_of("introduction.md"), None);
     assert_eq!(guide.parts()[1].title.as_deref(), Some("System"));
     assert_eq!(guide.parts()[1].pages, 1..3);
 }

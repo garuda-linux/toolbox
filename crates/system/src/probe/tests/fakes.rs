@@ -4,10 +4,11 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use toolbox_plan::{
-    DnsProvider, GrubState, KernelModule, PlymouthTheme, UserConfigEdit, UserName, WifiBackend,
+    DnsProvider, GrubState, KernelModule, PlymouthTheme, Toggle, UserConfigEdit, UserName,
+    WifiBackend,
 };
 use toolbox_state::accounts::Accounts;
-use toolbox_state::boot::{BootLoader, CurrentGrub, KernelCmdline, PlymouthState, VirtualMachine};
+use toolbox_state::boot::{BootLoader, CurrentGrub, KernelCmdline, Machine, PlymouthState};
 use toolbox_state::kernels::{KernelReleases, LinuxPackages, RunningKernel};
 use toolbox_state::locales::{CurrentSystemLocale, EnabledLocales, LocaleNames, SupportedLocales};
 use toolbox_state::network::ModuleFacts;
@@ -157,7 +158,7 @@ impl SettingsSource for FakeSettings {
     }
 
     fn hblock(&self) -> Result<HblockState, ProbeError> {
-        Ok(HblockState(true))
+        Ok(HblockState(Toggle::On))
     }
 
     fn wifi_backend(&self) -> Result<CurrentWifiBackend, ProbeError> {
@@ -176,7 +177,10 @@ impl SettingsSource for FakeSettings {
 impl UserConfigSource for FakeConfigs {
     fn states(&self, edits: &[UserConfigEdit]) -> Result<UserConfigStates, ProbeError> {
         Ok(UserConfigStates(
-            edits.iter().map(|edit| (edit.clone(), true)).collect(),
+            edits
+                .iter()
+                .map(|edit| (edit.clone(), Toggle::On))
+                .collect(),
         ))
     }
 }
@@ -218,8 +222,8 @@ impl BootSource for FakeBoot {
         })
     }
 
-    fn virtual_machine(&self) -> Result<VirtualMachine, ProbeError> {
-        Ok(VirtualMachine(false))
+    fn virtual_machine(&self) -> Result<Machine, ProbeError> {
+        Ok(Machine::Physical)
     }
 
     fn loader(&self) -> Result<BootLoader, ProbeError> {

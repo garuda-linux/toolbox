@@ -9,9 +9,9 @@ use egui::accesskit::Role;
 use egui_kittest::kittest::Queryable as _;
 use egui_kittest::{Harness, SnapshotResults};
 use toolbox_aur::{AurError, AurSource};
-use toolbox_core::features::packages::aur::AurIndex;
 use toolbox_gui::App;
 use toolbox_gui::packages::SampleAur;
+use toolbox_state::aur::AurIndex;
 
 use crate::common::{TALL, WIDTH, queued_shown};
 use crate::packages::{app_with, app_with_aur, listed, narrow, open_package};

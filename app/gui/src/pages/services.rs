@@ -12,7 +12,7 @@ mod unit_row;
 use std::sync::Arc;
 
 use egui::Ui;
-use toolbox_core::features::services::{Counts, Filter, Shown, UnitInfo, UnitOrder, counts, view};
+use toolbox_core::features::services::{Counts, Filter, Shown, UnitOrder, counts, view};
 use toolbox_gui_kit::row_cache::{RowCache, Same};
 use toolbox_gui_kit::widgets::{
     ButtonKind, Chip, RowHeights, RowList, Tone, after_skeleton, banner, card, counted_chips,
@@ -20,6 +20,7 @@ use toolbox_gui_kit::widgets::{
 };
 use toolbox_gui_kit::{UiExt as _, icons};
 use toolbox_plan::{UnitScope, VariantArray as _};
+use toolbox_state::services::UnitInfo;
 use unit_row::UnitRow;
 
 use super::header::{TabText, TabbedIds, search, tabbed_header_reading};
@@ -29,7 +30,7 @@ use crate::command::{AppCommand, ServiceCommand};
 use crate::i18n;
 use crate::i18n::Arg;
 use crate::page::PageId;
-use crate::units::{Units, UnitsFailure};
+use crate::units::{Units, UnitsFailure, UnitsProblem};
 
 /// Placeholder rows while the first list comes, enough to fill a window.
 const SKELETON_ROWS: usize = 6;
@@ -330,12 +331,18 @@ impl ServicesPage {
 /// A start, stop or journal that did not run, as another plan ran, until
 /// dismissed.
 fn refused(ui: &mut Ui, context: &PageContext<'_>) {
-    if !context.service::<Units>().refused() {
+    let Some(problem) = context.service::<Units>().problem() else {
         return;
-    }
+    };
 
     let ctx = ui.ctx().clone();
-    let busy = i18n::text(&ctx, "services-busy");
+    let busy = i18n::text(
+        &ctx,
+        match problem {
+            UnitsProblem::Busy => "services-busy",
+        },
+    );
+
     let dismiss = i18n::text(&ctx, "services-dismiss");
     if banner(ui, Tone::Warning, &busy, &[&dismiss]).value == Some(0) {
         context

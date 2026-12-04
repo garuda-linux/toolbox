@@ -12,7 +12,7 @@ use toolbox_plan::UnitScope;
 use toolbox_services::apply::launcher::{
     PKEXEC, SUDO, SUDO_NAME, helper_path, is_setuid_root, root_tool,
 };
-use toolbox_services::catalogs::{Catalogs, catalog_dir_from_env};
+use toolbox_services::catalogs::{Build, Catalogs, catalog_dir_from_env};
 use toolbox_services::log_folder::log_dir;
 use toolbox_system::CallError;
 use toolbox_system::systemd::ping;
@@ -130,8 +130,8 @@ pub(super) fn gather(runtime: &Runtime) -> Facts {
     Facts {
         development,
         dry_run: std::env::var_os("GARUDA_TOOLBOX_HELPER").is_some_and(|value| value == "dry-run"),
-        pkexec: tool("pkexec", PKEXEC, path.as_deref(), development),
-        sudo: tool(SUDO_NAME, SUDO, path.as_deref(), development),
+        pkexec: tool("pkexec", PKEXEC, path.as_deref()),
+        sudo: tool(SUDO_NAME, SUDO, path.as_deref()),
         agent: agent(&own_processes()),
         helper_present: executable(&helper),
         helper,
@@ -156,8 +156,8 @@ pub(super) fn gather(runtime: &Runtime) -> Facts {
     }
 }
 
-fn tool(name: &str, fixed: &str, path: Option<&OsStr>, development: bool) -> Tool {
-    let found = root_tool(name, fixed, path, development, is_setuid_root);
+fn tool(name: &str, fixed: &str, path: Option<&OsStr>) -> Tool {
+    let found = root_tool(name, fixed, path, Build::ROOT_TOOL_SOURCE, is_setuid_root);
     Tool {
         present: found.is_file(),
         setuid_root: is_setuid_root(&found),

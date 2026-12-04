@@ -53,13 +53,18 @@ pub enum InvalidMergeCopyError {
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "kebab-case", deny_unknown_fields)]
+/// `current` is the mark of the file in use as the user saw it, `None`
+/// when it was gone.
 pub enum Resolution {
     /// Removes the copy.
-    KeepCurrent,
+    KeepCurrent { current: Option<Fingerprint> },
     /// Puts the copy in the file's place.
-    TakeCopy,
+    TakeCopy { current: Option<Fingerprint> },
     /// Writes the text in the file's place and removes the copy.
-    Merged { text: ConfigText },
+    Merged {
+        text: ConfigText,
+        current: Fingerprint,
+    },
 }
 
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
@@ -70,14 +75,12 @@ pub struct MergeCopy {
     kind: CopyKind,
 }
 
-/// What to do with a copy, and the marks of both files as the user saw
-/// them. `current` is `None` when the file in use was gone.
+/// What to do with a copy, and the mark of the copy as the user saw it.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct MergeChoice {
     pub resolution: Resolution,
     pub copy: Fingerprint,
-    pub current: Option<Fingerprint>,
 }
 
 /// Decoding refuses a choice the copy does not allow, see
@@ -178,6 +181,17 @@ impl From<MergeCopy> for String {
     }
 }
 
+impl Resolution {
+    /// The mark the file in use must still have, `None` when it must still
+    /// be gone.
+    pub const fn current(&self) -> Option<Fingerprint> {
+        match self {
+            Self::KeepCurrent { current } | Self::TakeCopy { current } => *current,
+            Self::Merged { text: _, current } => Some(*current),
+        }
+    }
+}
+
 impl MergeChoice {
     /// An older save can only go, and a text can only be merged with a
     /// file that is there.
@@ -185,9 +199,12 @@ impl MergeChoice {
         let older = matches!(copy.kind, CopyKind::OlderSave);
 
         match &self.resolution {
-            Resolution::KeepCurrent => true,
-            Resolution::TakeCopy => !older,
-            Resolution::Merged { text: _ } => !older && self.current.is_some(),
+            Resolution::KeepCurrent { current: _ } => true,
+            Resolution::TakeCopy { current: _ }
+            | Resolution::Merged {
+                text: _,
+                current: _,
+            } => !older,
         }
     }
 }
@@ -227,13 +244,13 @@ impl MergeResolve {
         let original = &self.copy.original;
         let backup = original.backup();
 
-        let command = match (&self.choice.resolution, self.choice.current) {
-            (Resolution::KeepCurrent, _) => format!("rm {copy}"),
-            (Resolution::TakeCopy, None) => format!("mv {copy} {original}"),
-            (Resolution::TakeCopy, Some(_)) => {
+        let command = match &self.choice.resolution {
+            Resolution::KeepCurrent { current: _ } => format!("rm {copy}"),
+            Resolution::TakeCopy { current: None } => format!("mv {copy} {original}"),
+            Resolution::TakeCopy { current: Some(_) } => {
                 format!("replace {original} with {copy}, the old one kept as /{backup}")
             }
-            (Resolution::Merged { text }, _) => format!(
+            Resolution::Merged { text, current: _ } => format!(
                 "write {original} ({} bytes, merged with {copy}), the old one kept as /{backup}, then rm {copy}",
                 text.as_str().len()
             ),
@@ -251,7 +268,11 @@ impl MergeResolve {
     /// sudo refuses every rule while one sudoers file does not parse, so a
     /// broken one would lock out the repair.
     pub fn syntax_check(&self) -> Option<Command> {
-        let puts_text = !matches!(self.choice.resolution, Resolution::KeepCurrent);
+        let puts_text = !matches!(
+            self.choice.resolution,
+            Resolution::KeepCurrent { current: _ }
+        );
+
         let original = self.copy.original.as_str();
         let sudoers = original == SUDOERS
             || original

@@ -4,12 +4,13 @@ use std::collections::BTreeSet;
 
 use toolbox_catalog::ToggleCatalog;
 use toolbox_cli::args::TogglePage;
-use toolbox_core::Snapshot;
-use toolbox_core::domains::{Accounts, Group, InstalledPackages, User};
 use toolbox_core::features::kernels::view::BootMenus;
-use toolbox_core::features::locales::{SupportedLocales, parse_supported};
-use toolbox_core::features::services::{ActiveState, FileState, UnitInfo};
 use toolbox_plan::{GroupName, HomeDirectory, PackageName, ShellPath, Toggle, UnitName, UserName};
+use toolbox_state::Snapshot;
+use toolbox_state::accounts::{Accounts, Group, User};
+use toolbox_state::locales::{SupportedLocales, parse_supported};
+use toolbox_state::parts::InstalledPackages;
+use toolbox_state::services::{ActiveState, FileState, UnitInfo};
 
 use super::{Shown, UserRow, groups, kernels, locales, people, services, toggles, users};
 
@@ -321,7 +322,7 @@ fn kernels_mark_the_kernel_the_grub_menu_starts() {
         1,
     );
 
-    snapshot.insert(toolbox_core::domains::CurrentGrub(
+    snapshot.insert(toolbox_state::boot::CurrentGrub(
         toolbox_plan::GrubState::read(&text),
     ));
     let menu = toolbox_plan::GrubMenu::for_platform(

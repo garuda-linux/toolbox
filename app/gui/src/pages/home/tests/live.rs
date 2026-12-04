@@ -2,11 +2,11 @@
 
 use egui::accesskit::Role;
 use egui_kittest::kittest::Queryable as _;
-use toolbox_core::Snapshot;
+use toolbox_state::Snapshot;
 use toolbox_system::Host;
 
 use super::page;
-use crate::programs::Programs;
+use crate::programs::{Installed, Programs};
 use crate::testing::PageFixture;
 
 fn live(programs: Programs) -> PageFixture {
@@ -36,7 +36,7 @@ fn without_installer_and_repair_shell_there_is_no_live_heading() {
 #[test]
 fn the_installer_comes_under_the_live_heading() {
     let harness = page(live(Programs {
-        installer: true,
+        installer: Installed::Found,
         ..Programs::default()
     }));
 

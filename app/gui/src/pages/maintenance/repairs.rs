@@ -10,7 +10,8 @@ use toolbox_gui_kit::UiExt as _;
 use toolbox_gui_kit::fonts::{SMALL, Weight};
 use toolbox_gui_kit::icons::{self, Icon};
 use toolbox_gui_kit::widgets::{
-    ButtonKind, DialogWidth, Question, Tone, banner, card, card_row, question, rich, run_now_button,
+    ButtonKind, DialogWidth, Place, Question, Tone, banner, card, card_row, question, rich,
+    run_now_button,
 };
 use toolbox_plan::{PackageName, RemoteAction};
 
@@ -84,7 +85,7 @@ pub fn show(ui: &mut Ui, context: &PageContext<'_>, asking: &mut Option<Asked>) 
 
     card(ui, |ui| {
         for (index, repair) in programs.repairs.iter().enumerate() {
-            card_row(ui, index == 0, |ui| {
+            card_row(ui, Place::at(index), |ui| {
                 if repair_row(ui, context, repair) {
                     Asked::Repair(repair.repair).start(context, asking);
                 }
@@ -204,11 +205,11 @@ pub(super) fn ask(
     };
 
     let asked_now = question(ctx, Id::unique("toolbox_gui::maintenance::repair"), texts);
-    if asked_now.confirmed {
+    if asked_now.is_confirmed() {
         context.commands.send(asked.command());
     }
 
-    if asked_now.done {
+    if asked_now.is_done() {
         *asking = None;
     }
 }

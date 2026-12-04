@@ -12,21 +12,21 @@ use core::time::Duration;
 use std::fmt;
 
 use serde::{Deserialize, Deserializer, Serialize, Serializer, de};
-use toolbox_plan::Toggle;
+use toolbox_plan::{Bounded, Toggle};
 
 /// The shortest period, so a check never runs back to back.
-pub const MIN_MINUTES: u16 = 5;
-pub const MAX_MINUTES: u16 = 24 * PER_HOUR;
+pub const MIN_MINUTES: u32 = 5;
+pub const MAX_MINUTES: u32 = 24 * PER_HOUR;
 
-const PER_HOUR: u16 = 60;
-pub const DEFAULT_MINUTES: u16 = PER_HOUR;
+const PER_HOUR: u32 = 60;
+
+pub type Minutes = Bounded<MIN_MINUTES, MAX_MINUTES>;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RefreshInterval {
     /// Only when the user asks.
     Off,
-    /// Every this many minutes, from [`MIN_MINUTES`] to [`MAX_MINUTES`].
-    Minutes(u16),
+    Every(Minutes),
 }
 
 /// A text that is no [`RefreshInterval`], with the words of the file.
@@ -36,17 +36,13 @@ pub enum RefreshInterval {
 )]
 pub struct RefreshIntervalError(String);
 
-/// The `[status]` section of the settings file.
-///
-/// Change `refresh` through [`Status::set`], so the minutes survive while
+/// The `[status]` section of the settings file. The minutes stay while
 /// the checks are off.
-#[derive(Clone, Debug, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(from = "StatusFile", into = "StatusFile")]
 pub struct Status {
-    pub refresh: RefreshInterval,
-    /// The minutes of the last timed interval, read only while `refresh` is
-    /// off. [`Status::minutes`] is the value to show.
-    pub kept: u16,
+    on: Toggle,
+    minutes: Minutes,
 }
 
 /// The section as written: the flag first, then the minutes.
@@ -61,74 +57,67 @@ struct StatusFile {
 
 impl Default for RefreshInterval {
     fn default() -> Self {
-        Self::Minutes(DEFAULT_MINUTES)
+        Self::Every(default_minutes())
     }
 }
 
 impl Default for Status {
     fn default() -> Self {
         Self {
-            refresh: RefreshInterval::default(),
-            kept: DEFAULT_MINUTES,
+            on: Toggle::On,
+            minutes: default_minutes(),
         }
-    }
-}
-
-/// Two sections are equal when they write the same file, whatever an
-/// assignment to `refresh` left in the kept minutes.
-impl PartialEq for Status {
-    fn eq(&self, other: &Self) -> bool {
-        self.refresh == other.refresh && self.minutes() == other.minutes()
     }
 }
 
 impl Status {
-    pub const fn minutes(&self) -> u16 {
-        match self.refresh {
-            RefreshInterval::Minutes(minutes) => minutes,
-            RefreshInterval::Off => self.kept,
+    pub const fn refresh(self) -> RefreshInterval {
+        match self.on {
+            Toggle::On => RefreshInterval::Every(self.minutes),
+            Toggle::Off => RefreshInterval::Off,
         }
+    }
+
+    pub const fn minutes(self) -> Minutes {
+        self.minutes
     }
 
     pub const fn set(&mut self, refresh: RefreshInterval) {
-        if let RefreshInterval::Minutes(minutes) = refresh {
-            self.kept = minutes;
+        match refresh {
+            RefreshInterval::Off => self.on = Toggle::Off,
+            RefreshInterval::Every(minutes) => {
+                self.on = Toggle::On;
+                self.minutes = minutes;
+            }
         }
-
-        self.refresh = refresh;
     }
 
-    pub const fn turned(&self, toggle: Toggle) -> RefreshInterval {
-        match toggle {
-            Toggle::On => RefreshInterval::Minutes(self.minutes()),
-            Toggle::Off => RefreshInterval::Off,
-        }
+    pub const fn turned(self, on: Toggle) -> RefreshInterval {
+        Self { on, ..self }.refresh()
     }
 }
 
 impl From<StatusFile> for Status {
     fn from(file: StatusFile) -> Self {
-        let kept = match file.refresh {
-            RefreshInterval::Minutes(minutes) => minutes,
-            RefreshInterval::Off => DEFAULT_MINUTES,
+        let minutes = match file.refresh {
+            RefreshInterval::Every(minutes) => minutes,
+            RefreshInterval::Off => default_minutes(),
         };
 
         let on = file.automatic.is_none_or(Toggle::is_on) && file.refresh != RefreshInterval::Off;
-        let refresh = if on {
-            RefreshInterval::Minutes(kept)
-        } else {
-            RefreshInterval::Off
-        };
 
-        Self { refresh, kept }
+        Self {
+            on: Toggle::from_on(on),
+            minutes,
+        }
     }
 }
 
 impl From<Status> for StatusFile {
     fn from(status: Status) -> Self {
         Self {
-            automatic: Some(Toggle::from_on(status.refresh != RefreshInterval::Off)),
-            refresh: RefreshInterval::Minutes(status.minutes()),
+            automatic: Some(status.on),
+            refresh: RefreshInterval::Every(status.minutes),
         }
     }
 }
@@ -138,14 +127,8 @@ impl RefreshInterval {
     pub fn period(self) -> Option<Duration> {
         match self {
             Self::Off => None,
-            Self::Minutes(minutes) => Some(Duration::from_mins(u64::from(minutes))),
+            Self::Every(minutes) => Some(Duration::from_mins(minutes.get().into())),
         }
-    }
-
-    /// `minutes` held to [`MIN_MINUTES`] and [`MAX_MINUTES`].
-    pub fn clamped(minutes: u32) -> Self {
-        let held = minutes.clamp(u32::from(MIN_MINUTES), u32::from(MAX_MINUTES));
-        Self::Minutes(u16::try_from(held).unwrap_or(MAX_MINUTES))
     }
 
     fn parsed(text: &str) -> Option<Self> {
@@ -159,10 +142,8 @@ impl RefreshInterval {
             (text.strip_suffix('m')?, 1)
         };
 
-        let minutes = number.parse::<u16>().ok()?.checked_mul(factor)?;
-        (MIN_MINUTES..=MAX_MINUTES)
-            .contains(&minutes)
-            .then_some(Self::Minutes(minutes))
+        let minutes = number.parse::<u32>().ok()?.checked_mul(factor)?;
+        Minutes::new(minutes.into()).ok().map(Self::Every)
     }
 }
 
@@ -178,10 +159,10 @@ impl fmt::Display for RefreshInterval {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match *self {
             Self::Off => f.write_str("off"),
-            Self::Minutes(minutes) if minutes % PER_HOUR == 0 => {
-                write!(f, "{}h", minutes / PER_HOUR)
+            Self::Every(minutes) if minutes.get() % PER_HOUR == 0 => {
+                write!(f, "{}h", minutes.get() / PER_HOUR)
             }
-            Self::Minutes(minutes) => write!(f, "{minutes}m"),
+            Self::Every(minutes) => write!(f, "{minutes}m"),
         }
     }
 }
@@ -204,4 +185,8 @@ impl<'de> Deserialize<'de> for RefreshInterval {
             .parse()
             .map_err(de::Error::custom)
     }
+}
+
+fn default_minutes() -> Minutes {
+    Minutes::nearest(PER_HOUR.into())
 }

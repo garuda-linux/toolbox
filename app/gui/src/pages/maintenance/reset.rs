@@ -3,7 +3,7 @@
 use egui::{Align, Id, Label, Layout, ScrollArea, Ui};
 use toolbox_gui_kit::theme::show_scroll;
 use toolbox_gui_kit::widgets::{
-    ButtonKind, CheckRowTexts, Confirmation, Modal, Tone, banner, card, card_row,
+    ButtonKind, CheckRowTexts, Confirmation, Modal, Place, Tone, banner, card, card_row,
     check_row_with_line, confirm_buttons, empty_state, loading_label, pill_button, pill_width,
 };
 use toolbox_gui_kit::{UiExt as _, icons};
@@ -37,7 +37,7 @@ pub fn show(ui: &mut Ui, context: &PageContext<'_>, confirming: &mut bool) {
     let resetting = shelf.resetting();
     card(ui, |ui| {
         for (index, entry) in shelf.rows().iter().enumerate() {
-            card_row(ui, index == 0, |ui| {
+            card_row(ui, Place::at(index), |ui| {
                 entry_row(ui, context, entry, resetting);
             });
         }

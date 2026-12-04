@@ -38,7 +38,15 @@ impl Snapshot {
     where
         T: Part,
     {
-        self.parts.insert(TypeId::of::<T>(), Arc::new(part));
+        self.insert_shared(Arc::new(part));
+    }
+
+    /// For a large part its reader keeps too, which a copy would double.
+    pub fn insert_shared<T>(&mut self, part: Arc<T>)
+    where
+        T: Part,
+    {
+        self.parts.insert(TypeId::of::<T>(), part);
     }
 
     /// The part of type `T`, or `None` while no probe has delivered it.

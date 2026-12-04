@@ -220,6 +220,17 @@ fn each_entry_needs_an_id_a_name_a_source_and_a_licence() {
 }
 
 #[test]
+fn a_hidden_character_in_a_name_is_refused() {
+    let name = "Mo\u{202e}cha";
+    let hidden = mocha("").replace("name = \"Mocha\"", &format!("name = \"{name}\""));
+
+    assert_eq!(
+        problem_of(&hidden).1,
+        RuleError::HiddenCharacter(name.to_owned())
+    );
+}
+
+#[test]
 fn an_unknown_mode_or_field_is_a_syntax_error() {
     let dusk = mocha("").replace("mode = \"dark\"", "mode = \"dusk\"");
     let extra = mocha("shadow = \"#000000\"\n");

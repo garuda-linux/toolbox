@@ -34,16 +34,24 @@ pub(super) const INSET: f32 = 2.0;
 /// doubled as egui's blur reads it.
 const REST_BLUR: u8 = 5 * BLUR_PER_RADIUS;
 
-/// What a field holds around its text. A unit and a button never go
-/// together.
+/// What a field holds around its text.
 #[derive(Clone, Copy, Debug, Default)]
 pub(super) struct Parts<'a> {
     pub(super) glyph: Option<Icon>,
-    pub(super) unit: Option<&'a str>,
-    pub(super) button: Option<FieldButton<'a>>,
+    pub(super) end: End<'a>,
     /// No fill and no padding, for a control that paints the frame
     /// around the field and more.
     pub(super) inset: bool,
+}
+
+/// What follows a field's text.
+#[derive(Clone, Copy, Debug, Default)]
+pub(super) enum End<'a> {
+    #[default]
+    None,
+    /// Such as "s", in the secondary colour.
+    Unit(&'a str),
+    Button(FieldButton<'a>),
 }
 
 /// A small button at a field's end, such as Clear, named `name`.
@@ -71,7 +79,7 @@ pub fn text_field(ui: &mut Ui, edit: TextEdit<'_>) -> Response {
 /// unit is only painted, so the field's accessible name has to say it.
 pub(super) fn text_field_with_unit(ui: &mut Ui, edit: TextEdit<'_>, unit: &str) -> Response {
     let parts = Parts {
-        unit: Some(unit),
+        end: End::Unit(unit),
         ..Parts::default()
     };
 
@@ -82,7 +90,7 @@ pub(super) fn text_field_with_unit(ui: &mut Ui, edit: TextEdit<'_>, unit: &str) 
 /// control that paints the pill around it and more.
 pub(super) fn inset_field_with_unit(ui: &mut Ui, edit: TextEdit<'_>, unit: &str) -> Response {
     let parts = Parts {
-        unit: Some(unit),
+        end: End::Unit(unit),
         inset: true,
         ..Parts::default()
     };
@@ -115,7 +123,7 @@ pub(super) fn field(ui: &mut Ui, edit: TextEdit<'_>, parts: Parts<'_>) -> (Respo
     let padding = if parts.inset { 0 } else { FRAME_WIDTH };
 
     // A button keeps as much room to the end as to the top.
-    let end = if parts.button.is_some() {
+    let end = if matches!(parts.end, End::Button(_)) {
         whole_points((height - SMALL_BUTTON) / 2.0)
     } else {
         padding
@@ -135,7 +143,7 @@ pub(super) fn field(ui: &mut Ui, edit: TextEdit<'_>, parts: Parts<'_>) -> (Respo
         edit = edit.prefix((icon_image(ui, glyph, tokens.dim), space(gap)));
     }
 
-    if let Some(unit) = parts.unit {
+    if let End::Unit(unit) = parts.end {
         let ink = if ui.is_enabled() {
             tokens.secondary
         } else {
@@ -152,7 +160,7 @@ pub(super) fn field(ui: &mut Ui, edit: TextEdit<'_>, parts: Parts<'_>) -> (Respo
     }
 
     let button_salt = IdSalt::new("toolbox-field-button");
-    if parts.button.is_some() {
+    if matches!(parts.end, End::Button(_)) {
         let room = Atom::custom(button_salt, vec2(SMALL_BUTTON, SMALL_BUTTON));
         edit = edit.suffix((space(tokens.sizes.tight_gap), room));
     }
@@ -174,10 +182,10 @@ pub(super) fn field(ui: &mut Ui, edit: TextEdit<'_>, parts: Parts<'_>) -> (Respo
 
     let button_rect = output.response.rect(button_salt);
     let response = output.response.response;
-    let clicked = parts
-        .button
-        .zip(button_rect)
-        .is_some_and(|(button, rect)| field_button(ui, response.id, rect, button));
+    let clicked = match (parts.end, button_rect) {
+        (End::Button(button), Some(rect)) => field_button(ui, response.id, rect, button),
+        _ => false,
+    };
 
     if !parts.inset {
         paint_field(ui, slot, response.rect, FIELD_RADIUS, response.has_focus());

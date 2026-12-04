@@ -1,12 +1,13 @@
 //! The AUR of a self-test build's dry run: fixed packages, so the
 //! self-test never reaches the AUR. Release builds leave them out.
 
+use jiff::Timestamp;
 use toolbox_aur::{AurError, AurSource};
-use toolbox_core::features::packages::aur::{AurIndex, AurPackage};
 use toolbox_plan::PackageName;
+use toolbox_state::aur::{AurIndex, AurPackage};
 
 /// 2025-01-10, so dates on the page read the same on every run.
-const DAY: i64 = 1_736_467_200;
+const DAY: Timestamp = Timestamp::constant(1_736_467_200, 0);
 
 #[derive(Debug)]
 pub struct SampleAur;
@@ -45,8 +46,8 @@ impl AurSource for SampleAur {
                     popularity,
                     out_of_date,
                     maintainer: Some(toolbox_text::plain("sample")),
-                    first_submitted: DAY,
-                    last_modified: DAY,
+                    first_submitted: Some(DAY),
+                    last_modified: Some(DAY),
                     depends: vec![toolbox_text::plain("glibc")],
                     make_depends: vec![toolbox_text::plain("cargo")],
                     opt_depends: vec![toolbox_text::plain("git: for -git packages")],

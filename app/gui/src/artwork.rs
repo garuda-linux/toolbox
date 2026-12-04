@@ -4,11 +4,12 @@
 
 use std::sync::Arc;
 
+use toolbox_core::features::PlanEnd;
 use toolbox_gui_kit::row_cache::Same;
 
 use crate::command::AppCommand;
 use crate::desktop::icon_files::AppIcons;
-use crate::page_service::{PageService, PlanEnd};
+use crate::page_service::PageService;
 use crate::pictures::Pictures;
 
 #[derive(Debug, Default)]

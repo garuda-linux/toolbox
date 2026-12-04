@@ -8,7 +8,7 @@ mod tests;
 use std::path::Path;
 
 use toolbox_core::features::live::INSTALLER;
-use toolbox_core::features::maintenance::Program as Update;
+pub use toolbox_core::features::maintenance::Program as Installed;
 use toolbox_core::features::maintenance::page::{
     GARUDA_UPDATE_PROGRAM, RepairRow, ToolRow, repairs, tools,
 };
@@ -16,11 +16,11 @@ use toolbox_plan::procedure::Program;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Programs {
-    pub installer: bool,
+    pub installer: Installed,
     /// garuda-chroot, for a shell in the installed system.
-    pub chroot: bool,
+    pub chroot: Installed,
     /// garuda-update, which the Rescue repairs and the upgrade prefer.
-    pub garuda_update: Update,
+    pub garuda_update: Installed,
     /// The tools Maintenance opens, each with whether it is installed.
     pub tools: Vec<ToolRow>,
     /// The repairs of Maintenance's Rescue, each with whether it can run.
@@ -33,14 +33,18 @@ impl Programs {
     }
 
     pub fn found(exists: impl Fn(&Path) -> bool) -> Self {
-        Self {
-            installer: exists(Path::new(INSTALLER)),
-            chroot: exists(Path::new(Program::GarudaChroot.path())),
-            garuda_update: if exists(Path::new(GARUDA_UPDATE_PROGRAM)) {
-                Update::Found
+        let installed = |path: &str| {
+            if exists(Path::new(path)) {
+                Installed::Found
             } else {
-                Update::Missing
-            },
+                Installed::Missing
+            }
+        };
+
+        Self {
+            installer: installed(INSTALLER),
+            chroot: installed(Program::GarudaChroot.path()),
+            garuda_update: installed(GARUDA_UPDATE_PROGRAM),
             tools: tools(&exists),
             repairs: repairs(&exists),
         }

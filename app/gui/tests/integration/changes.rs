@@ -7,12 +7,13 @@ use egui::accesskit::Role;
 use egui::{Key, Modifiers, Rect};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
+use toolbox_core::ChangeSet;
 use toolbox_core::domains::Packages;
 use toolbox_core::testing::Queue as _;
-use toolbox_core::{ChangeSet, Snapshot};
 use toolbox_gui::{App, Setup};
 use toolbox_plan::Toggle;
 use toolbox_services::queue::Queue;
+use toolbox_state::Snapshot;
 
 use crate::common::{HEIGHT, installing, launch, launch_in, palette, pane, window};
 

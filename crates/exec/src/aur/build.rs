@@ -18,7 +18,7 @@ use toolbox_plan::{AUR_BUILT, AUR_CLONE, BuildRun, MAKEPKG_ARGS, PackageName};
 use toolbox_pty::PtyCommand;
 
 use super::review::{UnreviewedError, unchanged_since_review};
-use super::route::{RouteProblemError, route_from_home};
+use super::route::{RouteProblemError, route_from_home, route_user_id};
 use super::{entries, remove_run_folder};
 use crate::secure::{self, DIR_FLAGS};
 
@@ -96,7 +96,7 @@ pub fn prepare(
         }
     }
 
-    route_from_home(home, rustix::process::geteuid().as_raw())?;
+    route_from_home(home, route_user_id(rustix::process::geteuid().as_raw())?)?;
 
     unchanged_since_review(git, &home.join(&clone), cancel).map_err(|reason| {
         BuildError::Unreviewed {

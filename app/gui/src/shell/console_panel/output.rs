@@ -4,9 +4,9 @@
 use std::sync::Arc;
 
 use egui::{Id, Ui};
-use toolbox_core::features::diagnostics::Redacted;
 use toolbox_gui_kit::UiExt as _;
 use toolbox_gui_kit::widgets::{menu_button, menu_item};
+use toolbox_state::diagnostics::Redacted;
 
 use crate::command::{CommandSender, ConsoleCommand};
 use crate::console::{Console, Status};

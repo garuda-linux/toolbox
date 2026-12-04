@@ -7,7 +7,7 @@ mod tests;
 use std::borrow::Cow;
 
 use toolbox_plan::{PlannedAction, RootAction, Toggle, UnitName, UserAction};
-pub use toolbox_state::parts::{EnabledUnits, EnabledUserUnits};
+use toolbox_state::parts::{EnabledUnits, EnabledUserUnits};
 
 use super::{on_off, toggled};
 use crate::SummaryCode;

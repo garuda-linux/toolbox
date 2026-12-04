@@ -2,9 +2,10 @@ use std::collections::BTreeSet;
 
 use toolbox_plan::{PackageName, Toggle};
 use toolbox_state::packages::{InstallReason, LocalNode, PackageGraph};
+use toolbox_state::parts::InstalledPackages;
 
 use super::recheck;
-use crate::domains::{InstalledPackages, Packages};
+use crate::domains::Packages;
 use crate::test_support::package;
 use crate::{ChangeSet, Snapshot};
 

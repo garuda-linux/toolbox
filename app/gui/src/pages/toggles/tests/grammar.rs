@@ -61,7 +61,7 @@ fn a_click_on_install_queues_the_package() {
         harness.state().fixture.sent(),
         [Command::from(AppCommand::ToggleEntry {
             catalog: CatalogId::Components,
-            entry: "pipewire-support".to_owned(),
+            entry: toolbox_plan::EntryId::new("pipewire-support").unwrap(),
             wish: Toggle::On,
         })]
     );

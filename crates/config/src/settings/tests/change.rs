@@ -1,6 +1,7 @@
 use toolbox_plan::SchemeId;
 
 use super::super::{Language, LogLevel, SettingChange, Settings};
+use super::refresh::every;
 use crate::RefreshInterval;
 
 #[test]
@@ -33,9 +34,9 @@ fn each_scheme_change_reaches_its_own_mode() {
 fn turning_the_checks_off_keeps_their_minutes() {
     let mut settings = Settings::default();
 
-    SettingChange::Refresh(RefreshInterval::Minutes(45)).apply(&mut settings);
+    SettingChange::Refresh(every(45)).apply(&mut settings);
     SettingChange::Refresh(RefreshInterval::Off).apply(&mut settings);
 
-    assert_eq!(settings.status.refresh, RefreshInterval::Off);
-    assert_eq!(settings.status.kept, 45);
+    assert_eq!(settings.status.refresh(), RefreshInterval::Off);
+    assert_eq!(settings.status.minutes().get(), 45);
 }

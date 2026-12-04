@@ -1,6 +1,7 @@
 use toolbox_plan::{
     DefaultEntry, GrubKey, GrubMenu, GrubPlatform, GrubSetting, GrubTimeout, MenuEntryId, Toggle,
 };
+use toolbox_text::OutsideText;
 
 use super::{
     Page, Probed, Readiness, entries, is_queued, parameters_line, plymouth_current,
@@ -9,7 +10,7 @@ use super::{
 };
 use crate::features::boot::tests::{system, with_plymouth};
 use crate::features::boot::{
-    Flag, VirtualMachine, plymouth_queued, set, set_flag, set_plymouth_theme, set_remember,
+    Flag, Machine, plymouth_queued, set, set_flag, set_plymouth_theme, set_remember,
 };
 use crate::test_support::plymouth_theme;
 use crate::{ChangeSet, Snapshot};
@@ -93,7 +94,7 @@ fn a_grub_system_shows_its_file_and_menu() {
     assert_eq!(page.parameter_items(), ["loglevel=3"]);
     assert!(page.flag(Flag::Quiet));
     assert!(!page.flag(Flag::Splash));
-    assert_eq!(page.flags_queued(), Vec::<&str>::new());
+    assert_eq!(page.flags_queued(), Vec::<Flag>::new());
     assert!(!page.flag(Flag::MitigationsOff));
     assert!(!page.flag(Flag::SysRq));
     assert!(!is_queued(&changes, GrubKey::KernelParameters));
@@ -110,43 +111,53 @@ fn a_grub_system_shows_its_file_and_menu() {
 #[test]
 fn a_grub_menu_lists_every_entry_under_its_submenu() {
     let menu = menu();
-    let rows: Vec<(String, String, String)> = entries(Some(&menu))
+    let rows: Vec<(String, String, Option<String>)> = entries(Some(&menu))
         .into_iter()
-        .map(|row| (row.entry, row.title.into_string(), row.parent))
+        .map(|row| {
+            (
+                row.entry.as_str().to_owned(),
+                row.title.into_string(),
+                row.parent.map(OutsideText::into_string),
+            )
+        })
         .collect();
 
     let advanced = "Advanced options for Garuda Linux";
-    let row = |entry: &str, title: &str, parent: &str| {
-        (entry.to_owned(), title.to_owned(), parent.to_owned())
+    let row = |entry: &str, title: &str, parent: Option<&str>| {
+        (
+            entry.to_owned(),
+            title.to_owned(),
+            parent.map(str::to_owned),
+        )
     };
 
     assert_eq!(
         rows,
         [
-            row(&simple(), "Garuda Linux", ""),
+            row(&simple(), "Garuda Linux", None),
             row(
                 &format!("gnulinux-advanced-{MASKED}>gnulinux-linux-garuda-advanced-{MASKED}"),
                 "Garuda Linux, with Linux linux-garuda",
-                advanced
+                Some(advanced)
             ),
             row(
                 &fallback(),
                 "Garuda Linux, with Linux linux-garuda (fallback initramfs)",
-                advanced
+                Some(advanced)
             ),
             row(
                 &format!("gnulinux-advanced-{MASKED}>gnulinux-linux-garuda-recovery-{MASKED}"),
                 "Garuda Linux, with Linux linux-garuda (recovery mode)",
-                advanced
+                Some(advanced)
             ),
-            row("uefi-firmware", "UEFI Firmware Settings", ""),
+            row("uefi-firmware", "UEFI Firmware Settings", None),
             row(
                 "Memory Tester (memtest86+)",
                 "Memory Tester (memtest86+)",
-                ""
+                None
             ),
-            row("Shutdown", "Shutdown", ""),
-            row("Restart", "Restart", ""),
+            row("Shutdown", "Shutdown", None),
+            row("Restart", "Restart", None),
         ]
     );
 }
@@ -166,7 +177,7 @@ fn a_grub_system_without_plymouth_has_no_themes() {
 #[test]
 fn queued_changes_show_on_top() {
     let mut state = with_plymouth(system(DEFAULTS, &["plymouth"]));
-    state.insert(VirtualMachine(true));
+    state.insert(Machine::Virtual);
 
     let mut changes = ChangeSet::default();
 
@@ -205,7 +216,7 @@ fn queued_changes_show_on_top() {
     assert!(Page::read(&state, &changes).flag(Flag::MitigationsOff));
     assert_eq!(
         Page::read(&state, &changes).flags_queued(),
-        ["splash", "mitigations-off"]
+        [Flag::Splash, Flag::MitigationsOff]
     );
     assert!(plymouth_installed(&state));
     assert!(!plymouth_queued(&changes));

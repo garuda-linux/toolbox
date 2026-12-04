@@ -1,6 +1,6 @@
 use toolbox_system::ProbeError;
 
-use super::{Dkms, DkmsError, dkms_answer};
+use super::{Dkms, dkms_answer};
 
 #[test]
 fn a_dkms_answer_becomes_its_state() {
@@ -9,8 +9,8 @@ fn a_dkms_answer_becomes_its_state() {
         Ok(Dkms::NotInstalled)
     );
     assert_eq!(
-        dkms_answer(Err(ProbeError::fake("no output"))),
-        Err(DkmsError("no output: fake source".to_owned()))
+        dkms_answer(Err(ProbeError::fake("no output"))).map_err(|error| error.to_string()),
+        Err("no output: fake source".to_owned())
     );
     assert_eq!(dkms_answer(Ok(Vec::new())), Ok(Dkms::Modules(Vec::new())));
 }

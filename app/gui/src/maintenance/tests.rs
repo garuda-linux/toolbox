@@ -7,10 +7,12 @@ use std::sync::Arc;
 use parking_lot::Mutex;
 use tokio::runtime::Runtime;
 use toolbox_catalog::SkelCatalog;
+use toolbox_core::ChangeSet;
+use toolbox_core::features::PlanEnd;
 use toolbox_core::features::maintenance::Tool;
 use toolbox_core::features::maintenance::page::{PageTool, ToolRow, tools};
-use toolbox_core::{ChangeSet, Snapshot};
 use toolbox_plan::{EntryId, Mirrorlist, PackageName, Plan, PlannedAction, RootAction, Toggle};
+use toolbox_state::Snapshot;
 use toolbox_system::mirrors::{MirrorRanking, RankError};
 
 use super::{Maintenance, MaintenanceProblem, MaintenanceSetup};
@@ -18,7 +20,7 @@ use crate::catalogs::Catalogs;
 use crate::command::{AppCommand, MaintenanceCommand};
 use crate::launch::ProgramStarter;
 use crate::page::PageId;
-use crate::page_service::{Answer, Handled, PageService as _, PlanEnd};
+use crate::page_service::{Answer, Handled, PageService as _};
 use crate::testing::poll;
 
 const MIRRORS: &str = "Server = https://cdn-mirror.chaotic.cx/$repo/$arch\n";
@@ -134,20 +136,17 @@ fn a_missing_tool_is_installed_and_opens_once_the_install_ends_well() {
     let runtime = Runtime::new().unwrap();
     let mut maintenance = maintenance(&runtime, Ok(MIRRORS), Path::new("/"), Path::new("/"));
     let launcher = Arc::new(Recorder::default());
+    maintenance.set_launcher(Some(as_launcher(&launcher)));
 
     let plan = maintenance
-        .open_tool(
-            PageTool::Program(Tool::BtrfsAssistant),
-            &none_installed(),
-            Some(&*launcher),
-        )
+        .open_tool(PageTool::Program(Tool::BtrfsAssistant), &none_installed())
         .expect("a missing tool is installed first");
 
     assert_eq!(installs(&plan), ["btrfs-assistant"]);
     assert!(launcher.started.lock().is_empty());
 
     maintenance.plan_started();
-    maintenance.finish_plan(PlanEnd::Succeeded, |_| true, Some(as_launcher(&launcher)));
+    maintenance.finish_plan(PlanEnd::Succeeded, |_| true);
     landed(&mut maintenance);
 
     assert_eq!(
@@ -161,24 +160,17 @@ fn a_refused_or_failed_install_opens_nothing() {
     let runtime = Runtime::new().unwrap();
     let mut maintenance = maintenance(&runtime, Ok(MIRRORS), Path::new("/"), Path::new("/"));
     let launcher = Arc::new(Recorder::default());
+    maintenance.set_launcher(Some(as_launcher(&launcher)));
 
-    maintenance.open_tool(
-        PageTool::Program(Tool::BtrfsAssistant),
-        &none_installed(),
-        Some(&*launcher),
-    );
+    maintenance.open_tool(PageTool::Program(Tool::BtrfsAssistant), &none_installed());
     maintenance.plan_refused();
     maintenance.plan_started();
-    maintenance.finish_plan(PlanEnd::Succeeded, |_| true, Some(as_launcher(&launcher)));
+    maintenance.finish_plan(PlanEnd::Succeeded, |_| true);
     landed(&mut maintenance);
 
-    maintenance.open_tool(
-        PageTool::Program(Tool::BtrfsAssistant),
-        &none_installed(),
-        Some(&*launcher),
-    );
+    maintenance.open_tool(PageTool::Program(Tool::BtrfsAssistant), &none_installed());
     maintenance.plan_started();
-    maintenance.finish_plan(PlanEnd::Failed, |_| true, Some(as_launcher(&launcher)));
+    maintenance.finish_plan(PlanEnd::Failed, |_| true);
     landed(&mut maintenance);
 
     assert!(launcher.started.lock().is_empty());
@@ -191,12 +183,9 @@ fn a_tool_is_handed_to_the_launcher_and_keeps_no_problem() {
     let runtime = Runtime::new().unwrap();
     let mut maintenance = maintenance(&runtime, Ok(MIRRORS), Path::new("/"), Path::new("/"));
     let launcher = Arc::new(Recorder::default());
+    maintenance.set_launcher(Some(as_launcher(&launcher)));
 
-    let plan = maintenance.open_tool(
-        PageTool::Program(Tool::BtrfsAssistant),
-        &all_installed(),
-        Some(&*launcher),
-    );
+    let plan = maintenance.open_tool(PageTool::Program(Tool::BtrfsAssistant), &all_installed());
 
     assert!(plan.is_none());
     assert_eq!(launcher.started.lock().len(), 1);
@@ -208,7 +197,7 @@ fn ranked_mirrors_are_installed_by_a_root_step() {
     let runtime = Runtime::new().unwrap();
     let mut maintenance = maintenance(&runtime, Ok(MIRRORS), Path::new("/"), Path::new("/"));
 
-    let plan = maintenance.open_tool(PageTool::ChaoticMirrors, &all_installed(), None);
+    let plan = maintenance.open_tool(PageTool::ChaoticMirrors, &all_installed());
 
     assert!(plan.is_none());
     let ranked = settle(&mut maintenance).expect("the ranking ends in a plan");
@@ -228,17 +217,17 @@ fn ranked_mirrors_are_installed_by_a_root_step() {
 fn a_refused_ranked_list_goes_out_after_the_running_plan() {
     let runtime = Runtime::new().unwrap();
     let mut maintenance = maintenance(&runtime, Ok(MIRRORS), Path::new("/"), Path::new("/"));
-    maintenance.open_tool(PageTool::ChaoticMirrors, &all_installed(), None);
+    maintenance.open_tool(PageTool::ChaoticMirrors, &all_installed());
     let ranked = settle(&mut maintenance).expect("the ranking ends in a plan");
 
     maintenance.mirrorlist_refused();
     assert_eq!(take(&mut maintenance), None, "the update still runs");
 
-    maintenance.finish_plan(PlanEnd::Succeeded, |_| true, None);
+    maintenance.finish_plan(PlanEnd::Succeeded, |_| true);
     assert_eq!(landed(&mut maintenance), Some(ranked));
 
     maintenance.mirrorlist_started();
-    maintenance.finish_plan(PlanEnd::Succeeded, |_| true, None);
+    maintenance.finish_plan(PlanEnd::Succeeded, |_| true);
     assert_eq!(landed(&mut maintenance), None, "installed once");
 }
 
@@ -252,7 +241,7 @@ fn a_failed_ranking_is_the_page_problem() {
         Path::new("/"),
     );
 
-    maintenance.open_tool(PageTool::ChaoticMirrors, &all_installed(), None);
+    maintenance.open_tool(PageTool::ChaoticMirrors, &all_installed());
 
     assert_eq!(settle(&mut maintenance), None);
     assert_eq!(
@@ -267,14 +256,14 @@ fn a_missing_rate_mirrors_is_installed_and_then_ranks() {
     let mut maintenance = maintenance(&runtime, Ok(MIRRORS), Path::new("/"), Path::new("/"));
 
     let plan = maintenance
-        .open_tool(PageTool::ChaoticMirrors, &none_installed(), None)
+        .open_tool(PageTool::ChaoticMirrors, &none_installed())
         .expect("rate-mirrors is installed first");
 
     assert_eq!(installs(&plan), ["rate-mirrors"]);
     assert!(!maintenance.ranking());
 
     maintenance.plan_started();
-    maintenance.finish_plan(PlanEnd::Succeeded, |_| true, None);
+    maintenance.finish_plan(PlanEnd::Succeeded, |_| true);
 
     let ranked = landed(&mut maintenance).or_else(|| settle(&mut maintenance));
     assert!(ranked.is_some(), "the ranking ends in a plan");

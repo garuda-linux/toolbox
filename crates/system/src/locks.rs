@@ -79,13 +79,15 @@ impl LockSource for HelperLocks {
 /// The helper's one answer line as a map. Names are validated while
 /// decoding, so an answer with anything else is refused whole.
 fn parse(answer: &str) -> Option<BTreeMap<UserName, Toggle>> {
-    let locks: ShadowLocks = decode(answer.trim_end()).ok()?;
+    let locks: ShadowLocks = decode(answer.trim_end())
+        .inspect_err(|error| tracing::warn!("the account locks answer skipped: {error}"))
+        .ok()?;
 
     Some(
         locks
             .locks
             .into_iter()
-            .map(|lock| (lock.user, Toggle::from_on(lock.locked)))
+            .map(|lock| (lock.user, lock.locked))
             .collect(),
     )
 }

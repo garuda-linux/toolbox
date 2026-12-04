@@ -3,10 +3,11 @@
 
 use toolbox_plan::sdboot::{LoaderEntry, LoaderKey, LoaderSetting, LoaderSettings, SdBootMenu};
 use toolbox_plan::{KernelParameters, LoaderDefault, PackageName};
+use toolbox_state::boot::{BootLoader, SdBootKernel};
 use toolbox_state::kernels::KernelReleases;
 
 use super::Refusal;
-use crate::domains::{BootLoader, LoaderSettingsDomain, SdBootKernel, SdBootKernelDomain};
+use crate::domains::{LoaderSettingsDomain, SdBootKernelDomain};
 use crate::{ChangeSet, Snapshot};
 
 /// Without them the kernel finds no root file system to start.

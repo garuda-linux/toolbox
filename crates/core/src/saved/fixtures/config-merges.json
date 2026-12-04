@@ -1,20 +1,20 @@
 {
-  "version": 7,
+  "version": 8,
   "changes": [
     {
       "domain": "config-merges",
       "item": "/etc/pacman.conf.pacnew",
       "wish": {
         "resolution": {
-          "kind": "take-copy"
+          "kind": "take-copy",
+          "current": {
+            "bytes": 3047,
+            "hash": 705292179900126207
+          }
         },
         "copy": {
           "bytes": 3048,
           "hash": 6586497912638162069
-        },
-        "current": {
-          "bytes": 3047,
-          "hash": 705292179900126207
         }
       }
     }

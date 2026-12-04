@@ -134,7 +134,7 @@ fn an_error_status_is_a_refusal() {
 
     assert_eq!(
         upload_with(&rejecting, "report", &secrets()),
-        Err(UploadError::Refused(toolbox_text::plain("status 413")))
+        Err(UploadError::Status(413))
     );
 }
 

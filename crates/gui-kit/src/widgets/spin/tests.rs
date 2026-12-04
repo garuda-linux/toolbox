@@ -1,3 +1,5 @@
+use core::ops::RangeInclusive;
+
 use egui::accesskit::Role;
 use egui::epaint::ColorMode;
 use egui::{Color32, Key, Shape, TextStyle};
@@ -15,8 +17,12 @@ const LESS: &str = "One second less";
 const MORE: &str = "One second more";
 
 fn shown(value: u32) -> Harness<'static, u32> {
+    shown_in(value, 0..=10)
+}
+
+fn shown_in(value: u32, range: RangeInclusive<u32>) -> Harness<'static, u32> {
     let mut harness = harness(300.0, 80.0).build_ui_state(
-        |ui, value: &mut u32| {
+        move |ui, value: &mut u32| {
             let texts = SpinTexts {
                 salt: NAME,
                 name: NAME,
@@ -25,7 +31,7 @@ fn shown(value: u32) -> Harness<'static, u32> {
                 more: MORE,
             };
 
-            spin_field(ui, value, 0..=10, WIDTH, texts);
+            spin_field(ui, value, range.clone(), WIDTH, texts);
         },
         value,
     );
@@ -250,4 +256,15 @@ fn an_arrow_at_its_limit_is_spoken_disabled() {
     let less = harness.get_by_role_and_label(Role::Button, LESS);
     assert!(more.accesskit_node().is_disabled());
     assert!(!less.accesskit_node().is_disabled());
+}
+
+#[test]
+#[expect(
+    clippy::reversed_empty_ranges,
+    reason = "the range a caller gets wrong"
+)]
+fn a_reversed_range_holds_the_number_between_its_ends() {
+    let harness = shown_in(20, 10..=0);
+
+    assert_eq!(*harness.state(), 10);
 }

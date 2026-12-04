@@ -17,7 +17,7 @@ const LABEL: &str = "Sort by";
 
 fn closed(theme: Theme) -> Harness<'static> {
     harness(400.0, 120.0).with_theme(theme).build_ui(|ui| {
-        _ = Select::new(LABEL, &["Name", "Size"])
+        _ = Select::new(LABEL, &[("Name", None), ("Size", None)])
             .selected(Some(0))
             .width(160.0)
             .show(ui);

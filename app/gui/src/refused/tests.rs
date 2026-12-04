@@ -1,8 +1,9 @@
+use toolbox_core::ChangeSet;
 use toolbox_core::domains::Packages;
 use toolbox_core::features::kernels;
 use toolbox_core::testing::Queue as _;
-use toolbox_core::{ChangeSet, Snapshot};
 use toolbox_plan::{PackageName, Toggle};
+use toolbox_state::Snapshot;
 
 use super::{Refused, Shown as _, queue_or_refuse};
 

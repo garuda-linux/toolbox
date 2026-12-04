@@ -19,11 +19,12 @@ use toolbox_cli::args::{
 };
 use toolbox_cli::output::Paint;
 use toolbox_config::Paths;
-use toolbox_core::domains::{InstalledPackages, SyncPackages};
+use toolbox_core::ChangeSet;
 use toolbox_core::features::packages::list::{Catalog, Filter};
 use toolbox_core::features::packages::queue::{Refusal, toggle};
-use toolbox_core::{ChangeSet, Snapshot};
 use toolbox_plan::{PackageName, Plan, Protection, Toggle};
+use toolbox_state::Snapshot;
+use toolbox_state::parts::{InstalledPackages, SyncPackages};
 use toolbox_system::{
     Libalpm, PackageIndexSource, PackageSource as _, Paru, ProbeError, RouteSource as _,
     SystemRoute,
@@ -112,16 +113,14 @@ pub fn found(
 }
 
 fn search(args: &PackagesSearch, source: &dyn PackageIndexSource, out: &mut Out<'_>) -> Exit {
-    match spinner::while_reading(args.read.json || out.quiet(), || found(args, source)) {
+    match spinner::while_reading(out.spin(), || found(args, source)) {
         Ok(rows) => print(args.read, &rows, out, listing),
         Err(error) => unreadable(&error, out),
     }
 }
 
 fn show(args: &PackageShow, source: &dyn PackageIndexSource, out: &mut Out<'_>) -> Exit {
-    let read = spinner::while_reading(args.read.json || out.quiet(), || {
-        source.details(&args.package)
-    });
+    let read = spinner::while_reading(out.spin(), || source.details(&args.package));
 
     let details = match read {
         Ok(Some(details)) => details,
@@ -164,15 +163,12 @@ fn installed() -> Result<BTreeSet<PackageName>, ProbeError> {
 /// `read` with the installed packages, behind the spinner. `Err` is the
 /// exit after the installed packages could not be read.
 fn read_with_installed<T>(
-    json: bool,
     out: &mut Out<'_>,
     read: impl FnOnce(&BTreeSet<PackageName>) -> T,
 ) -> Result<T, Exit> {
     let installed = installed().map_err(|error| unreadable(&error, out))?;
 
-    Ok(spinner::while_reading(json || out.quiet(), || {
-        read(&installed)
-    }))
+    Ok(spinner::while_reading(out.spin(), || read(&installed)))
 }
 
 fn listed<T>(values: &[T]) -> String
@@ -200,7 +196,7 @@ fn facts_text(paint: Paint, title: &str, facts: &[(&str, String)]) -> String {
 }
 
 fn search_aur(args: &PackagesSearch, aur: &dyn AurSource, out: &mut Out<'_>) -> Exit {
-    let read = read_with_installed(args.read.json, out, |installed| {
+    let read = read_with_installed(out, |installed| {
         aur::found(args.text.as_deref(), aur, installed)
     });
 
@@ -212,7 +208,7 @@ fn search_aur(args: &PackagesSearch, aur: &dyn AurSource, out: &mut Out<'_>) -> 
 }
 
 fn show_aur(args: &PackageShow, aur: &dyn AurSource, out: &mut Out<'_>) -> Exit {
-    let read = match read_with_installed(args.read.json, out, |installed| {
+    let read = match read_with_installed(out, |installed| {
         aur::aur_info(&args.package, aur, installed)
     }) {
         Ok(read) => read,
@@ -357,14 +353,18 @@ fn wish_onto(
         | Refusal::LastKernel
         | Refusal::Protected(_)
         | Refusal::TakesAlong(_)
-        | Refusal::Conflicts) => kept_package(package.as_str(), kept, refused.subject.as_str()),
+        | Refusal::Conflicts) => {
+            kept_package(package.as_str(), kept, Some(refused.subject.as_str()))
+        }
     })
 }
 
 /// The protected list and the Kernels page's rules, for a removal asked
 /// on another page. `along` is the protected dependency a removal would
 /// take along.
-pub fn kept_package(package: &str, refusal: Refusal, along: &str) -> Refused {
+/// `along` is the other package of a conflict or a removal.
+pub fn kept_package(package: &str, refusal: Refusal, along: Option<&str>) -> Refused {
+    let along = along.unwrap_or("another package");
     Refused::Rule(match refusal {
         Refusal::Protected(why) => format!("{package} stays installed: {}", protection(why)),
         Refusal::Conflicts => {

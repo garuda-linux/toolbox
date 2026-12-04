@@ -5,9 +5,9 @@
 
 use egui::{Context, Ui};
 use toolbox_core::features::packages::detail::web_address;
-use toolbox_core::features::packages::{InstallReason, PackageDetails};
 use toolbox_gui_kit::row_cache::{RowCache, Same};
 use toolbox_gui_kit::widgets::{PropertyTexts, property_list, text_link};
+use toolbox_state::packages::{InstallReason, PackageDetails};
 
 use crate::i18n::Arg;
 use crate::packages::Details;

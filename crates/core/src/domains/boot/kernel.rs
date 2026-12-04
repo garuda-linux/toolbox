@@ -5,7 +5,7 @@ use std::borrow::Cow;
 
 use serde::{Deserialize, Serialize};
 use toolbox_plan::{Initramfs, KernelParameters, PlannedAction, PlymouthTheme, RootAction};
-pub use toolbox_state::boot::SdBootKernel;
+use toolbox_state::boot::SdBootKernel;
 
 use crate::domain::{Domain, Stage, Staged, Summary};
 use crate::{ChangeSet, Snapshot, SummaryCode};

@@ -21,12 +21,23 @@ pub struct Question<'a> {
 }
 
 /// What a [`question`] got this frame.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
-pub struct Asked {
-    pub confirmed: bool,
-    /// The question is over, by either answer, Close, Escape or a click
-    /// beside it, so the caller stops asking.
-    pub done: bool,
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Asked {
+    Open,
+    /// Over by Cancel, Close, Escape or a click beside it.
+    Dismissed,
+    Confirmed,
+}
+
+impl Asked {
+    /// The question is over by any answer, so the caller stops asking.
+    pub const fn is_done(self) -> bool {
+        !matches!(self, Self::Open)
+    }
+
+    pub const fn is_confirmed(self) -> bool {
+        matches!(self, Self::Confirmed)
+    }
 }
 
 impl<'a> Question<'a> {
@@ -67,8 +78,10 @@ pub fn question(ctx: &Context, id: Id, question: Question<'_>) -> Asked {
             )
         });
 
-    Asked {
-        confirmed: outcome.inner == Some(Confirmation::Confirmed),
-        done: outcome.closed || outcome.inner.is_some(),
+    match outcome.inner {
+        Some(Confirmation::Confirmed) => Asked::Confirmed,
+        Some(Confirmation::Cancelled) => Asked::Dismissed,
+        None if outcome.closed => Asked::Dismissed,
+        None => Asked::Open,
     }
 }

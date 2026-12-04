@@ -16,5 +16,5 @@ fn config_edits_lists_the_user_config_checks() {
     let catalog = ToggleCatalog::parse(&text, "test.toml").unwrap();
 
     assert_eq!(catalog.config_edits().count(), 1);
-    assert!(catalog.entry("docker").is_some());
+    assert!(catalog.entry(&crate::id("docker")).is_some());
 }

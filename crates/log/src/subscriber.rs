@@ -40,33 +40,46 @@ struct Stack {
 struct Reload {
     handle: reload::Handle<EnvFilter, Inner>,
     origin: Origin,
-    level: Mutex<LevelFilter>,
-    log_level: Mutex<log::LevelFilter>,
+    // One lock held across the reload and the `log` level, so two changes
+    // at once cannot leave the filter of one with the levels of the other.
+    levels: Mutex<Levels>,
+}
+
+struct Levels {
+    level: LevelFilter,
+    log_level: log::LevelFilter,
 }
 
 impl Reload {
     /// Our crates at `level` from now on. Does nothing while
     /// `GARUDA_TOOLBOX_LOG` decides.
     fn set(&self, level: LevelFilter) -> bool {
-        *self.level.lock() = level;
+        let mut levels = self.levels.lock();
+        levels.level = level;
 
         if matches!(self.origin, Origin::Override(_)) {
             return false;
         }
 
         let filter = settings_filter(level);
-        *self.log_level.lock() = log_level(&filter);
+        levels.log_level = log_level(&filter);
 
         // Fails only once the subscriber is gone, when nothing logs.
-        self.handle.reload(filter).is_ok()
+        let reloaded = self.handle.reload(filter).is_ok();
+        if reloaded {
+            log::set_max_level(levels.log_level);
+        }
+
+        drop(levels);
+        reloaded
     }
 
     fn describe(&self) -> String {
-        describe(*self.level.lock(), &self.origin)
+        describe(self.levels.lock().level, &self.origin)
     }
 
     fn log_level(&self) -> log::LevelFilter {
-        *self.log_level.lock()
+        self.levels.lock().log_level
     }
 }
 
@@ -100,12 +113,8 @@ pub fn init(level: LevelFilter, variable: Option<&OsStr>, profiler: Option<Profi
 /// Our crates at `level` while running, as the settings ask. With
 /// `GARUDA_TOOLBOX_LOG` set the variable keeps deciding.
 pub fn set_level(level: LevelFilter) {
-    let Some(reload) = ACTIVE.get() else {
-        return;
-    };
-
-    if reload.set(level) {
-        log::set_max_level(reload.log_level());
+    if let Some(reload) = ACTIVE.get() {
+        reload.set(level);
     }
 }
 
@@ -140,8 +149,7 @@ where
         reload: Reload {
             handle,
             origin,
-            level: Mutex::new(level),
-            log_level: Mutex::new(log_level),
+            levels: Mutex::new(Levels { level, log_level }),
         },
     }
 }

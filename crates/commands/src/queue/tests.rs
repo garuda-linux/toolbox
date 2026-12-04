@@ -1,12 +1,14 @@
 use core::cell::RefCell;
 
 use toolbox_cli::Exit;
-use toolbox_core::domains::{InstalledPackages, Packages, all};
+use toolbox_core::domains::{Packages, all};
 use toolbox_core::testing::Queue as _;
-use toolbox_core::{ChangeSet, SavedChanges, Snapshot, Summary, planned};
+use toolbox_core::{ChangeSet, SavedChanges, Summary, planned};
 use toolbox_instance::bus::queue::Refusal;
 use toolbox_plan::Toggle;
 use toolbox_services::queue::edit::QueueEdit;
+use toolbox_state::Snapshot;
+use toolbox_state::parts::InstalledPackages;
 
 use super::store::{Store, StoreError};
 use super::{Failed, add_change, clear_all, remove_change, restored, settle};
@@ -224,17 +226,19 @@ fn after_an_apply_a_met_loader_setting_leaves_the_queue() {
     struct Image;
 
     impl toolbox_services::unprobed::UnprobedReads for Image {
-        fn locks(&self) -> Option<toolbox_core::domains::AccountLockFlags> {
+        fn locks(&self) -> Option<toolbox_state::accounts::AccountLockFlags> {
             None
         }
 
-        fn aur_names(&self) -> Option<toolbox_core::features::packages::aur::AurNames> {
+        fn aur_names(
+            &self,
+        ) -> Option<std::sync::Arc<toolbox_core::features::packages::aur::AurNames>> {
             None
         }
 
-        fn loader(&self) -> Option<toolbox_core::domains::CurrentLoader> {
+        fn loader(&self) -> Option<toolbox_state::boot::CurrentLoader> {
             let text = toolbox_plan::testing::sdboot::LOADER_CONF;
-            Some(toolbox_core::domains::CurrentLoader(LoaderSettings::parse(
+            Some(toolbox_state::boot::CurrentLoader(LoaderSettings::parse(
                 text,
             )))
         }
@@ -320,5 +324,25 @@ fn a_queue_file_failure_says_the_queue_could_not_be_saved_and_why() {
             r#"{"schema":1,"event":"error","message":"the queue could not be saved","detail":"/state/changes.json: no space left"}"#,
             "\n"
         )
+    );
+}
+
+#[test]
+fn an_unreadable_answer_of_the_window_is_no_refused_change() {
+    let mut out = Vec::new();
+    let settings = OutputSettings {
+        json: Json::Lines,
+        ..OutputSettings::default()
+    };
+
+    let error = serde_json::from_str::<SavedChanges>("[").unwrap_err();
+
+    Failed::Store(StoreError::Answer(std::sync::Arc::new(error)))
+        .say(&mut Out::new(&mut out, settings));
+
+    let said = String::from_utf8(out).unwrap();
+    assert!(
+        said.contains(r#""message":"the window's queue could not be read""#),
+        "{said}"
     );
 }

@@ -1,6 +1,7 @@
+use toolbox_core::ChangeSet;
 use toolbox_core::features::network::Refusal;
-use toolbox_core::{ChangeSet, Snapshot};
 use toolbox_plan::{KernelModule, UnitScope};
+use toolbox_state::Snapshot;
 
 use crate::command::{AppCommand, DriverAction, NetworkCommand, ServiceCommand};
 use crate::network::{Address, Network};

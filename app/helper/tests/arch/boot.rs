@@ -73,9 +73,9 @@ fn settings() -> Result<GrubSettings, Box<dyn Error>> {
             KernelParameters::parse("loglevel=3 quiet splash mitigations=off")
                 .ok_or("no parameters")?,
         ),
-        GrubSetting::Submenus(false),
-        GrubSetting::SaveDefault(true),
-        GrubSetting::OsProber(true),
+        GrubSetting::Submenus(toolbox_plan::Toggle::Off),
+        GrubSetting::SaveDefault(toolbox_plan::Toggle::On),
+        GrubSetting::OsProber(toolbox_plan::Toggle::On),
         GrubSetting::Background(Some(GrubPicture::new(
             "/usr/share/toolbox-test/back-1+2.png",
         )?)),

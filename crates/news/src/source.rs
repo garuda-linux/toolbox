@@ -50,6 +50,14 @@ impl Source {
         }
     }
 
+    /// Whose news it is, for the log and the command line.
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Garuda => "Garuda's forum",
+            Self::Arch => "Arch Linux",
+        }
+    }
+
     /// Stable code, for file names and text ids.
     pub const fn key(self) -> &'static str {
         match self {

@@ -32,7 +32,7 @@ use toolbox_system::pkexec::Refusal;
 
 use crate::apply::Problem;
 use crate::command::{AppCommand, CommandSender, UiCommand};
-use crate::console::{Console, Status, StepRow, StepState};
+use crate::console::{Console, ConsoleRefusal, Status, StepRow, StepState};
 use crate::i18n;
 use crate::i18n::Arg;
 
@@ -230,8 +230,12 @@ fn notices(ui: &mut Ui, console: &Console, editing: bool) {
         notice(Tone::Neutral, &i18n::text(&ctx, "console-editing"));
     }
 
-    if console.refused() {
-        notice(Tone::Warning, &i18n::text(&ctx, "console-busy"));
+    if let Some(refusal) = console.refusal() {
+        let id = match refusal {
+            ConsoleRefusal::Busy => "console-busy",
+        };
+
+        notice(Tone::Warning, &i18n::text(&ctx, id));
     }
 
     if console.cancel_waits() {
@@ -255,10 +259,15 @@ fn notices(ui: &mut Ui, console: &Console, editing: bool) {
         Some(Problem::Refused(refusal)) => {
             notice(Tone::Error, &i18n::text(&ctx, refusal_id(*refusal)));
         }
-        Some(Problem::HelperFailed { kind, detail }) => {
+        Some(Problem::HelperFailed(fault)) => {
+            let detail = fault.detail();
             notice(
                 Tone::Error,
-                &i18n::text_with(&ctx, helper_id(*kind), &[("detail", Arg::from(detail))]),
+                &i18n::text_with(
+                    &ctx,
+                    helper_id(fault.kind()),
+                    &[("detail", Arg::from(&detail))],
+                ),
             );
         }
         None => {}

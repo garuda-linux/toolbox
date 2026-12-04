@@ -73,7 +73,7 @@ impl Shelf {
     pub fn begin_reset(&mut self, catalog: &SkelCatalog) -> Option<Vec<SkelEntry>> {
         let entries: Vec<_> = self
             .chosen_rows()
-            .filter_map(|row| catalog.entry(row.entry.as_str()))
+            .filter_map(|row| catalog.entry(&row.entry))
             .cloned()
             .collect();
 

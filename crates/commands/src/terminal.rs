@@ -16,7 +16,7 @@ use rustix::termios::{
 };
 use tokio::runtime::Handle;
 use toolbox_cli::confirm::{Interrupted, Prompt, Signal};
-use toolbox_cli::output::{ColorMode, Paint};
+use toolbox_cli::output::{ColorMode, Paint, Stream};
 use toolbox_plan::MAX_PASSWORD_BYTES;
 use zeroize::{Zeroize as _, Zeroizing};
 
@@ -55,7 +55,7 @@ impl Prompt for Terminal {
         let mut tty = tty()?;
 
         // The terminal is one by definition, the flags and NO_COLOR still count.
-        let paint = Paint::new(super::out::style_on(self.color, true));
+        let paint = Paint::new(super::out::style_on(self.color, Stream::Terminal));
         write!(tty, "{} ", paint.question(question.trim_end())).ok()?;
         tty.flush().ok()?;
 

@@ -7,10 +7,10 @@ mod tests;
 use std::collections::HashMap;
 use std::sync::Arc;
 
+use toolbox_core::ChangeSet;
 use toolbox_core::features::toggles::{self, Refusal, Subject};
 use toolbox_core::features::tweaks::{self, Tweak};
-use toolbox_core::{ChangeSet, Snapshot};
-use toolbox_plan::{EntryId, Toggle};
+use toolbox_state::Snapshot;
 use toolbox_system::Host;
 
 use crate::catalogs::{CatalogId, Catalogs};
@@ -63,13 +63,9 @@ impl TogglePages {
     ) -> Handled {
         match command {
             DiscoverCommand::Toggle { app, wish } => {
-                let Some(id) = catalog_entry(app) else {
-                    return Handled::taken();
-                };
-
                 let apps = &self.catalogs.apps.apps;
                 queue_or_keep(&mut self.apps, changes, |changes| {
-                    apps.toggle(&id, *wish, snapshot, changes)
+                    apps.toggle(app, *wish, snapshot, changes)
                 })
             }
             DiscoverCommand::Reveal(_) => Handled::Passed,
@@ -120,13 +116,9 @@ impl PageService for TogglePages {
             return Handled::taken();
         };
 
-        let Some(id) = catalog_entry(entry) else {
-            return Handled::taken();
-        };
-
         let mut refusal = self.refusals.remove(catalog);
         let handled = queue_or_keep(&mut refusal, changes, |changes| {
-            toggles::toggle(toggle_catalog, &id, *wish, snapshot, changes)
+            toggles::toggle(toggle_catalog, entry, *wish, snapshot, changes)
         });
 
         self.set_refusal(*catalog, refusal);
@@ -148,17 +140,9 @@ fn tweak(command: &TweakCommand, changes: &ChangeSet, snapshot: &Snapshot) -> Ha
         }
         TweakCommand::Dns(provider) => Tweak::Dns(*provider),
         TweakCommand::Wifi(backend) => Tweak::Wifi(*backend),
-        TweakCommand::Hblock(on) => Tweak::Hblock(Toggle::from_on(*on)),
-        TweakCommand::Flag(flag, on) => Tweak::Flag(*flag, Toggle::from_on(*on)),
+        TweakCommand::Hblock(wish) => Tweak::Hblock(*wish),
+        TweakCommand::Flag(flag, wish) => Tweak::Flag(*flag, *wish),
     };
 
     queue(changes, |changes| tweaks::queue(changes, tweak, snapshot))
-}
-
-/// The pages send the ids their catalog holds, so an id that is no entry
-/// id is a page's mistake. The click is dropped with a line in the log.
-fn catalog_entry(id: &str) -> Option<EntryId> {
-    EntryId::new(id)
-        .inspect_err(|error| tracing::warn!("a click named no catalog entry: {error}"))
-        .ok()
 }

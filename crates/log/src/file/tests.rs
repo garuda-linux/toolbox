@@ -8,15 +8,20 @@ impl FileLogger {
     }
 
     fn open_retrying(path: PathBuf, retry_after: Duration) -> Self {
-        let mut state = State::empty();
-
-        state.output.reopen(&path);
-        state.path = Some(path);
+        let mut output = Output::closed();
+        output.reopen(&path);
 
         Self {
             retry_after,
-            state: Mutex::new(state),
+            state: Mutex::new(Phase::File { path, output }),
             quiet: AtomicBool::new(false),
+        }
+    }
+
+    fn output<T>(&self, read: impl FnOnce(&Output) -> T) -> T {
+        match &*self.state.lock() {
+            Phase::File { path: _, output } => read(output),
+            Phase::Buffering(_) | Phase::StderrOnly => panic!("no file is open"),
         }
     }
 }
@@ -157,7 +162,7 @@ fn stderr_only_drops_the_buffer_and_keeps_nothing_after() {
     logger.stderr_only();
     logger.write_line("late\n");
 
-    assert_eq!(logger.state.lock().buffered, VecDeque::new());
+    assert!(matches!(*logger.state.lock(), Phase::StderrOnly));
 }
 
 #[test]
@@ -255,11 +260,11 @@ fn a_log_that_cannot_open_starts_a_streak_until_a_line_lands() {
 
     let logger = FileLogger::open_retrying(path, Duration::ZERO);
     logger.write_line("lost\n");
-    assert!(logger.state.lock().output.streak.failing);
+    assert!(logger.output(|output| output.streak.failing));
 
     fs::remove_file(&blocker).unwrap();
     logger.write_line("kept\n");
-    assert!(!logger.state.lock().output.streak.failing);
+    assert!(!logger.output(|output| output.streak.failing));
 }
 
 #[test]
@@ -267,12 +272,12 @@ fn a_line_that_cannot_be_written_starts_a_streak() {
     let logger = FileLogger::open(PathBuf::from("/dev/full"));
 
     assert!(
-        logger.state.lock().output.sink.is_some(),
+        logger.output(|output| output.sink.is_some()),
         "/dev/full did not open"
     );
     logger.write_line("lost\n");
 
-    assert!(logger.state.lock().output.streak.failing);
+    assert!(logger.output(|output| output.streak.failing));
 }
 
 #[test]

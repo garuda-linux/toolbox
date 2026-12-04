@@ -9,14 +9,14 @@ use toolbox_plan::{
     DefaultEntry, GrubKey, GrubPicture, GrubSetting, GrubState, GrubThemeFile, GrubTimeout,
     KernelParameter, MenuEntryId, Toggle,
 };
+use toolbox_state::boot::{CurrentGrub, PlymouthState};
+use toolbox_state::parts::InstalledPackages;
 
 use super::{
     Flag, Refusal, add_parameter, parameters, plymouth_queued, remove_parameter, set, set_flag,
     set_plymouth_theme, set_remember, shown,
 };
-use crate::domains::{
-    CurrentGrub, GrubDefaults, InstalledPackages, Packages, PlymouthState, PlymouthThemes,
-};
+use crate::domains::{GrubDefaults, Packages, PlymouthThemes};
 use crate::test_support::{package, packages, plymouth_theme};
 use crate::{ChangeSet, Single, Snapshot};
 
@@ -306,7 +306,7 @@ fn remembering_sets_both_variables_and_forgetting_names_an_entry_again() {
     );
     assert_eq!(
         GrubDefaults::queued(&changes, GrubKey::SaveDefault),
-        Some(GrubSetting::SaveDefault(true))
+        Some(GrubSetting::SaveDefault(Toggle::On))
     );
     assert!(shown(&state, &changes).unwrap().remember);
 
@@ -331,7 +331,7 @@ fn remembering_sets_both_variables_and_forgetting_names_an_entry_again() {
     );
     assert_eq!(
         GrubDefaults::queued(&changes, GrubKey::SaveDefault),
-        Some(GrubSetting::SaveDefault(false))
+        Some(GrubSetting::SaveDefault(Toggle::Off))
     );
 }
 

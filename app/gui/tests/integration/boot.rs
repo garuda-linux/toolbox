@@ -8,12 +8,13 @@ use egui::{Key, Modifiers, Theme};
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable as _;
 use tokio::runtime::Runtime;
-use toolbox_core::domains::CurrentGrub;
-use toolbox_core::{ChangeSet, Snapshot};
+use toolbox_core::ChangeSet;
 use toolbox_gui::boot::BootSetup;
 use toolbox_gui::{App, Setup, snapshot};
 use toolbox_plan::{GrubMenu, GrubPlatform, GrubState};
 use toolbox_services::queue::Queue;
+use toolbox_state::Snapshot;
+use toolbox_state::boot::CurrentGrub;
 use toolbox_system::{BootMenuSource, Chosen, FileChooser, Host, MenuRead};
 
 use crate::common::{Fixture, TALL, queued_shown, window};

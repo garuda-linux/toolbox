@@ -8,7 +8,7 @@ mod tests;
 use std::borrow::Cow;
 
 use egui::Context;
-use toolbox_core::features::diagnostics::{AnswerFault, Failure, HelperFault, Refusal};
+use toolbox_state::diagnostics::{AnswerFault, Failure, HelperFault, Refusal};
 use toolbox_text::OutsideText;
 
 use crate::i18n::{self, Arg};

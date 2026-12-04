@@ -1,9 +1,10 @@
 use egui::accesskit::Role;
 use egui_kittest::kittest::Queryable as _;
-use toolbox_core::features::network::Connectivity;
+use toolbox_state::network::Connectivity;
 
 use super::{network, page_showing};
-use crate::network::{Address, Network, Read};
+use crate::network::{Address, Network};
+use crate::read::Read;
 
 fn without_radios() -> Network {
     let mut status = network().status().cloned().unwrap();

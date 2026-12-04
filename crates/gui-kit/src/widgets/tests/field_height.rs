@@ -62,7 +62,7 @@ const KINDS: [(&str, Kind); 7] = [
         _ = spin_field(ui, &mut 5, 0..=10, 120.0, texts);
     }),
     ("dropdown", |ui| {
-        _ = Select::new(NAME, &["One", "Two"])
+        _ = Select::new(NAME, &[("One", None), ("Two", None)])
             .selected(Some(0))
             .show(ui);
     }),

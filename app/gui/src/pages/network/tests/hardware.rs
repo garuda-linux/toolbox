@@ -3,15 +3,16 @@ use std::sync::Arc;
 
 use egui::accesskit::Role;
 use egui_kittest::kittest::Queryable as _;
-use toolbox_core::Snapshot;
-use toolbox_core::domains::InstalledPackages;
-use toolbox_core::features::network::Connectivity;
 use toolbox_plan::Toggle;
+use toolbox_state::Snapshot;
+use toolbox_state::network::Connectivity;
+use toolbox_state::parts::InstalledPackages;
 
 use super::{NetworkPage, Shown, facts, network, page, sent, tab};
 use crate::command::{Command, NetworkCommand};
-use crate::network::{Address, Hardware, Network, Read};
+use crate::network::{Address, Hardware, Network};
 use crate::page_service::Services;
+use crate::read::Read;
 use crate::testing::{PageFixture, rect_of};
 
 fn without_tools() -> Shown {

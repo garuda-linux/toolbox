@@ -1,5 +1,4 @@
 use egui::Ui;
-use toolbox_core::Snapshot;
 use toolbox_core::features::users::listing::UserOrder;
 use toolbox_core::features::users::rows::UserRow;
 use toolbox_core::features::users::view::{self, Shown};
@@ -9,6 +8,7 @@ use toolbox_gui_kit::widgets::{
     ButtonKind, ListItem, RowHeights, RowList, chip, empty_state_with, pill_button, rich,
 };
 use toolbox_gui_kit::{UiExt as _, icons};
+use toolbox_state::Snapshot;
 
 use super::dialogs::Dialog;
 use super::{accounts_ready, row};

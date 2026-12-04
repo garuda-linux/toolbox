@@ -3,13 +3,13 @@
 
 use egui::accesskit::Role;
 use egui_kittest::kittest::Queryable as _;
-use toolbox_core::Snapshot;
-use toolbox_core::domains::CurrentGrub;
-use toolbox_core::features::kernels::RunningKernel;
 use toolbox_core::testing::features::kernels::release;
 use toolbox_plan::testing::grub::{LIMA_DEFAULT_GRUB, LIMA_GRUB_CFG};
 use toolbox_plan::{GrubMenu, GrubPlatform, GrubState};
 use toolbox_services::boot_menu::Menu;
+use toolbox_state::Snapshot;
+use toolbox_state::boot::CurrentGrub;
+use toolbox_state::kernels::RunningKernel;
 use toolbox_system::MenuRead;
 
 use crate::boot::Boot;

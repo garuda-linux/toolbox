@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use egui_kittest::kittest::Queryable as _;
 use toolbox_core::features::packages::list::{Catalog, Filter};
-use toolbox_core::features::packages::{InstallReason, LocalNode, Origin, PackageIndex};
+use toolbox_state::packages::{InstallReason, LocalNode, Origin, PackageIndex};
 
 use super::{entry, fixture_with, listed, node};
 use crate::pages::packages::PackagesPage;

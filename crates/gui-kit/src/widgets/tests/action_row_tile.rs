@@ -1,6 +1,6 @@
 use egui::Rect;
 
-use super::super::{ActionRow, ButtonKind, card, card_row, pill_button};
+use super::super::{ActionRow, ButtonKind, Place, card, card_row, pill_button};
 use crate::fonts::FontFile;
 use crate::testing::{harness_with_font, painted_text, test_fonts, textured_rects};
 use crate::{icons, tokens};
@@ -21,7 +21,7 @@ const TITLE: &str = "Lutris";
 pub(super) fn row_content(ui: &mut egui::Ui, detail: &str) -> Rect {
     let mut content = Rect::NOTHING;
     card(ui, |ui| {
-        let drawn = card_row(ui, true, |ui| {
+        let drawn = card_row(ui, Place::First, |ui| {
             ActionRow::new(icons::CHECKMARK, TITLE)
                 .detail(detail)
                 .show(ui, |ui| {

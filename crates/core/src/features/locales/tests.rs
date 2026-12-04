@@ -6,12 +6,13 @@ mod restored;
 use std::collections::BTreeSet;
 
 use toolbox_plan::{LocaleEntry, Toggle};
+use toolbox_state::locales::{CurrentSystemLocale, EnabledLocales, parse_supported};
 
 use super::{
-    Filter, LocaleRow, Refusal, SupportedLocales, all_rows, choose_system, parse_supported, pick,
-    system_choices, toggle, wanted_enabled, wanted_system,
+    Filter, LocaleRow, Refusal, SupportedLocales, all_rows, choose_system, pick, system_choices,
+    toggle, wanted_enabled, wanted_system,
 };
-use crate::domains::{CurrentSystemLocale, EnabledLocales, Locales, SystemLocales};
+use crate::domains::{Locales, SystemLocales};
 use crate::features::RefusalText as _;
 use crate::test_support::{locale, locale_entry};
 use crate::{ChangeSet, Single, Snapshot};

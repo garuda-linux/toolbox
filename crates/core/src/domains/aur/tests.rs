@@ -5,12 +5,12 @@ use toolbox_plan::{
     UserAction,
 };
 use toolbox_state::aur::order::{AurOrder, parse_order};
+use toolbox_state::parts::InstalledPackages;
 use toolbox_state::testing::aur::order::OCTOPI_GIT_STDOUT;
 use toolbox_text::plain;
 
 use super::{AurPackages, AurWish, BuildOrder, waiting_orders};
 use crate::domain::{Domain as _, Stage, Staged};
-use crate::domains::InstalledPackages;
 use crate::features::packages::aur::build;
 use crate::test_support::{package, packages};
 use crate::{ChangeSet, Snapshot};

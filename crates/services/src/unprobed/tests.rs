@@ -1,11 +1,14 @@
 use core::cell::Cell;
+use std::sync::Arc;
 
-use toolbox_core::domains::{AccountLockFlags, CurrentLoader};
+use toolbox_core::ChangeSet;
 use toolbox_core::features::Guard;
 use toolbox_core::features::boot::set_loader;
 use toolbox_core::features::packages::aur::AurNames;
-use toolbox_core::{ChangeSet, Snapshot};
 use toolbox_plan::sdboot::{LoaderSetting, LoaderSettings, LoaderTimeout};
+use toolbox_state::Snapshot;
+use toolbox_state::accounts::AccountLockFlags;
+use toolbox_state::boot::CurrentLoader;
 
 use super::{Needs, UnprobedReads, joined};
 
@@ -13,6 +16,7 @@ use super::{Needs, UnprobedReads, joined};
 #[derive(Default)]
 struct Known {
     reads: Cell<usize>,
+    names: Arc<AurNames>,
 }
 
 impl Known {
@@ -27,11 +31,8 @@ impl UnprobedReads for Known {
         Some(self.read(AccountLockFlags::default()))
     }
 
-    fn aur_names(&self) -> Option<AurNames> {
-        Some(self.read(AurNames {
-            names: ["paru".parse().unwrap()].into(),
-            ..AurNames::default()
-        }))
+    fn aur_names(&self) -> Option<Arc<AurNames>> {
+        Some(self.read(Arc::clone(&self.names)))
     }
 
     fn loader(&self) -> Option<CurrentLoader> {
@@ -47,7 +48,7 @@ impl UnprobedReads for Unknown {
         None
     }
 
-    fn aur_names(&self) -> Option<AurNames> {
+    fn aur_names(&self) -> Option<Arc<AurNames>> {
         None
     }
 
@@ -125,6 +126,18 @@ fn every_part_joins_when_all_are_needed() {
     assert!(snapshot.part::<CurrentLoader>().is_some());
     assert!(snapshot.part::<AccountLockFlags>().is_some());
     assert!(snapshot.part::<AurNames>().is_some());
+}
+
+#[test]
+fn the_aur_names_join_without_a_copy() {
+    let reads = Known::default();
+
+    let snapshot = joined(&Snapshot::default(), Needs::ALL, &reads).unwrap();
+
+    assert!(core::ptr::eq(
+        snapshot.part::<AurNames>().unwrap(),
+        Arc::as_ptr(&reads.names)
+    ));
 }
 
 /// The caller keeps the snapshot it has, so a page that compares by

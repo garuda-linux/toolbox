@@ -10,9 +10,9 @@ pub mod view;
 use std::sync::Arc;
 
 use crossbeam_channel::Receiver;
-use toolbox_core::features::diagnostics::Known;
 use toolbox_privatebin::Transport;
 use toolbox_services::share::{ShareNote, ShareSink, Sharer, Upload};
+use toolbox_state::diagnostics::Known;
 
 use crate::waking::{self, Wake, Waking};
 

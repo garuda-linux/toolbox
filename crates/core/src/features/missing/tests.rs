@@ -1,8 +1,10 @@
 use toolbox_plan::{Toggle, WifiBackend};
+use toolbox_state::accounts::Accounts;
 use toolbox_state::probes::{FailedProbes, Probe};
+use toolbox_state::settings::{CurrentWifiBackend, HblockState};
 
 use super::{recheck_hblock, recheck_new_groups, recheck_wifi_backend};
-use crate::domains::{Accounts, CurrentWifiBackend, Hblock, HblockState, NewGroups, WifiBackends};
+use crate::domains::{Hblock, NewGroups, WifiBackends};
 use crate::test_support::group_name;
 use crate::{ChangeSet, Queued, Single, Snapshot};
 
@@ -64,7 +66,7 @@ fn a_part_that_was_read_keeps_its_changes() {
     let mut snapshot = probed(&[]);
 
     snapshot.insert(Accounts::default());
-    snapshot.insert(HblockState(false));
+    snapshot.insert(HblockState(Toggle::Off));
     snapshot.insert(CurrentWifiBackend(WifiBackend::WpaSupplicant));
 
     assert_eq!(run_all(&mut changes, &snapshot), [Some(0); 3]);

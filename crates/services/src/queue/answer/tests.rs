@@ -1,12 +1,14 @@
-use toolbox_core::domains::{AurPackages, AurWish, InstalledPackages, Packages};
+use toolbox_core::domains::{AurPackages, AurWish, Packages};
 use toolbox_core::features::packages::aur::AurNames;
 use toolbox_core::testing::Queue as _;
-use toolbox_core::{ChangeSet, SavedChanges, Snapshot};
-use toolbox_instance::bus::queue::{Question, Refusal};
+use toolbox_core::{ChangeSet, SavedChanges};
+use toolbox_instance::bus::queue::{Answered, Question, Refusal};
 use toolbox_plan::Toggle;
+use toolbox_state::Snapshot;
+use toolbox_state::parts::InstalledPackages;
 
-use super::super::Queue;
 use super::super::edit::QueueEdit;
+use super::super::{Console, Queue};
 
 fn firefox() -> ChangeSet {
     let mut changes = ChangeSet::default();
@@ -18,9 +20,11 @@ fn firefox() -> ChangeSet {
 fn the_window_tells_its_queue_in_the_saved_form() {
     let mut queue = Queue::in_memory(firefox());
 
-    let text = queue
-        .answer(Question::Changes, false, &Snapshot::default())
-        .unwrap();
+    let Ok(Answered::Changes(text)) =
+        queue.answer(Question::Changes, Console::Idle, &Snapshot::default())
+    else {
+        panic!("the queue was not told");
+    };
 
     let saved: SavedChanges = serde_json::from_str(&text).unwrap();
     assert_eq!(saved, firefox().to_saved());
@@ -31,14 +35,13 @@ fn an_edit_from_a_command_is_queued() {
     let mut queue = Queue::in_memory(ChangeSet::default());
     let edit = QueueEdit::between(&ChangeSet::default(), &firefox());
 
-    queue
-        .answer(
-            Question::Edit(edit.to_text().unwrap()),
-            false,
-            &Snapshot::default(),
-        )
-        .unwrap();
+    let answer = queue.answer(
+        Question::Edit(edit.to_text().unwrap()),
+        Console::Idle,
+        &Snapshot::default(),
+    );
 
+    assert_eq!(answer, Ok(Answered::Edited));
     assert_eq!(queue.changes().len(), 1);
 }
 
@@ -49,7 +52,7 @@ fn no_edit_while_the_window_applies_its_queue() {
 
     let answer = queue.answer(
         Question::Edit(edit.to_text().unwrap()),
-        true,
+        Console::Applying,
         &Snapshot::default(),
     );
 
@@ -63,7 +66,7 @@ fn text_that_is_no_edit_leaves_the_queue_alone() {
 
     let answer = queue.answer(
         Question::Edit(r#"{"remove":"everything"}"#.to_owned()),
-        false,
+        Console::Idle,
         &Snapshot::default(),
     );
 
@@ -85,7 +88,11 @@ fn an_aur_build_the_copy_lacks_goes_once_the_copy_is_known() {
     system.insert(InstalledPackages::default());
     let edit = QueueEdit::between(&ChangeSet::default(), &wanted);
     queue
-        .answer(Question::Edit(edit.to_text().unwrap()), false, &system)
+        .answer(
+            Question::Edit(edit.to_text().unwrap()),
+            Console::Idle,
+            &system,
+        )
         .unwrap();
     assert_eq!(queue.changes().len(), 2, "the builds wait for the copy");
 

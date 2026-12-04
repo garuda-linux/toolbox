@@ -21,10 +21,35 @@ use crate::page::PageId;
 /// The variable that names the catalog folder, for tests and odd installs.
 const DIR_VARIABLE: &str = "GARUDA_TOOLBOX_CATALOG_DIR";
 
-/// Whether this build may take its catalog and files from the test
-/// variables or the source tree. A release reads only what it installed,
-/// so no variable of the caller swaps what the pages offer.
-pub const DEVELOPMENT: bool = cfg!(debug_assertions) || cfg!(feature = "selftest");
+/// [`Build::DATA_SOURCE`] as the window's self-test variables ask it.
+pub const DEVELOPMENT: bool = matches!(Build::DATA_SOURCE, Build::Development);
+
+/// A development build may look further than a release for its tools and
+/// data.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Build {
+    Release,
+    Development,
+}
+
+impl Build {
+    /// Where `pkexec` and `sudo` are taken from. A self-test release build
+    /// still hands root only to the copy at the Arch place.
+    pub const ROOT_TOOL_SOURCE: Self = if cfg!(debug_assertions) {
+        Self::Development
+    } else {
+        Self::Release
+    };
+
+    /// Where the catalog and its files are read from. A release reads only
+    /// what it installed, so no variable of the caller swaps what the
+    /// pages offer.
+    pub const DATA_SOURCE: Self = if cfg!(debug_assertions) || cfg!(feature = "selftest") {
+        Self::Development
+    } else {
+        Self::Release
+    };
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, strum::VariantArray, strum::IntoStaticStr)]
 #[strum(serialize_all = "lowercase", const_into_str)]
@@ -211,16 +236,13 @@ pub fn catalog_dir_from_env() -> PathBuf {
 /// The folder with the catalogs, as [`catalog_dir_in`] finds it for this
 /// build.
 pub(crate) fn catalog_dir(lookup: impl Fn(&str) -> Option<OsString>) -> PathBuf {
-    catalog_dir_in(lookup, DEVELOPMENT)
+    catalog_dir_in(lookup, Build::DATA_SOURCE)
 }
 
 /// The installed copy in a release. A development build takes the
 /// variable when set and the source tree otherwise.
-pub(crate) fn catalog_dir_in(
-    lookup: impl Fn(&str) -> Option<OsString>,
-    development: bool,
-) -> PathBuf {
-    if !development {
+pub(crate) fn catalog_dir_in(lookup: impl Fn(&str) -> Option<OsString>, build: Build) -> PathBuf {
+    if build == Build::Release {
         return PathBuf::from(toolbox_catalog::INSTALLED_DIR);
     }
 

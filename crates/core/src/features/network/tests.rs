@@ -6,14 +6,17 @@ mod switching;
 use core::net::IpAddr;
 
 use toolbox_plan::{HopLimit, HostName, PingCount, PingTimeout, PlannedAction, UnitName};
+use toolbox_state::network::{
+    Connectivity, Radio, RadioKind, RadioSummary, RadioSwitch, RadioTarget, public_address,
+    rfkill_arguments,
+};
+use toolbox_state::parts::InstalledPackages;
+use toolbox_state::services::{ActiveState, FileState, UnitInfo};
 
 use super::{
-    Connectivity, HOTSPOT_PACKAGE, NetworkUnit, PackageState, Radio, RadioKind, RadioSummary,
-    RadioSwitch, RadioTarget, flight_mode, package_state, plan_ping, plan_start, plan_traceroute,
-    public_address, radio_summary, rfkill_arguments, service_rows, toggle_install,
+    HOTSPOT_PACKAGE, NetworkUnit, PackageState, flight_mode, package_state, plan_ping, plan_start,
+    plan_traceroute, radio_summary, service_rows, toggle_install,
 };
-use crate::domains::InstalledPackages;
-use crate::features::services::{ActiveState, FileState, UnitInfo};
 use crate::test_support::{commands, packages};
 use crate::{ChangeSet, Snapshot};
 

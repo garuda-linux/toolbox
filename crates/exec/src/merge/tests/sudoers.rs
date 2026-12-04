@@ -3,9 +3,9 @@ use std::fs;
 use tempfile::TempDir;
 use toolbox_plan::procedure::Command;
 use toolbox_plan::protocol::{Failure, Outcome};
-use toolbox_plan::{ConfigText, MergeResolve, Resolution, StepId};
+use toolbox_plan::{ConfigText, MergeResolve, StepId};
 
-use super::{merge_of, pacnew, system};
+use super::{Picked, merge_of, pacnew, system};
 use crate::config_file::WriteError;
 use crate::merge::{MergeError, Resolved, execute, resolve};
 use crate::test_support::{BACKUPS, printed, text};
@@ -53,7 +53,7 @@ fn sudoers() -> TempDir {
     root
 }
 
-fn merge(resolution: Resolution, current: Option<&str>) -> MergeResolve {
+fn merge(resolution: Picked, current: Option<&str>) -> MergeResolve {
     merge_of("/etc/sudoers.pacnew", NEW, resolution, current)
 }
 
@@ -76,11 +76,7 @@ fn a_text_visudo_accepts_takes_the_files_place() {
     let root = sudoers();
     let mut checks = Checks::answering(Outcome::Succeeded);
 
-    let done = resolved(
-        &root,
-        &merge(Resolution::TakeCopy, Some(CURRENT)),
-        &mut checks,
-    );
+    let done = resolved(&root, &merge(Picked::Take, Some(CURRENT)), &mut checks);
 
     assert_eq!(done.unwrap(), Resolved::Written);
     assert!(checks.saw(NEW), "{:?}", checks.seen);
@@ -98,7 +94,7 @@ fn a_text_visudo_refuses_leaves_both_files_and_fails_the_step() {
     let outcome = execute(
         root.path(),
         StepId::new(1),
-        &merge(Resolution::Merged { text: text(merged) }, Some(CURRENT)),
+        &merge(Picked::Merged(text(merged)), Some(CURRENT)),
         &mut events,
         |command, text, _sink| checks.check(command, text),
     );
@@ -119,7 +115,7 @@ fn a_copy_that_moves_in_is_checked_with_its_own_text() {
     fs::remove_file(root.path().join("etc/sudoers")).unwrap();
     let mut checks = Checks::answering(Outcome::Succeeded);
 
-    let done = resolved(&root, &merge(Resolution::TakeCopy, None), &mut checks);
+    let done = resolved(&root, &merge(Picked::Take, None), &mut checks);
 
     assert_eq!(done.unwrap(), Resolved::Moved);
     assert!(checks.saw(NEW), "{:?}", checks.seen);
@@ -132,7 +128,7 @@ fn a_refused_copy_does_not_move_in() {
     fs::remove_file(root.path().join("etc/sudoers")).unwrap();
     let mut checks = Checks::answering(refused());
 
-    let done = resolved(&root, &merge(Resolution::TakeCopy, None), &mut checks);
+    let done = resolved(&root, &merge(Picked::Take, None), &mut checks);
 
     assert!(matches!(done, Err(MergeError::Refused(_))), "{done:?}");
     assert_eq!(bytes(&root, "etc/sudoers"), None);
@@ -144,11 +140,7 @@ fn keeping_the_current_sudoers_file_runs_no_check() {
     let root = sudoers();
     let mut checks = Checks::answering(refused());
 
-    let done = resolved(
-        &root,
-        &merge(Resolution::KeepCurrent, Some(CURRENT)),
-        &mut checks,
-    );
+    let done = resolved(&root, &merge(Picked::Keep, Some(CURRENT)), &mut checks);
 
     assert_eq!(done.unwrap(), Resolved::Removed);
     assert_eq!(checks.seen, []);
@@ -159,7 +151,7 @@ fn a_file_that_is_no_sudoers_file_runs_no_check() {
     let root = system();
     let mut checks = Checks::answering(refused());
 
-    let done = resolved(&root, &pacnew(Resolution::TakeCopy), &mut checks);
+    let done = resolved(&root, &pacnew(Picked::Take), &mut checks);
 
     assert_eq!(done.unwrap(), Resolved::Written);
     assert_eq!(checks.seen, []);
@@ -171,11 +163,7 @@ fn a_file_that_changed_fails_before_any_check() {
     fs::write(root.path().join("etc/sudoers"), "edited meanwhile\n").unwrap();
     let mut checks = Checks::answering(Outcome::Succeeded);
 
-    let done = resolved(
-        &root,
-        &merge(Resolution::TakeCopy, Some(CURRENT)),
-        &mut checks,
-    );
+    let done = resolved(&root, &merge(Picked::Take, Some(CURRENT)), &mut checks);
 
     assert!(matches!(done, Err(MergeError::Write(WriteError::Changed))));
     assert_eq!(checks.seen, []);

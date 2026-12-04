@@ -16,13 +16,14 @@ use toolbox_core::features::configs::session::{
     Compared, EditedFile, Fetched, Problem, ProblemCode,
 };
 use toolbox_core::features::configs::viewing::Viewed;
-use toolbox_core::features::configs::{Listing, Target, choose_editor};
+use toolbox_core::features::configs::{Target, choose_editor};
 use toolbox_plan::protocol::Mode;
 use toolbox_plan::{
     ConfigFilePath, ConfigText, EditCopy, Editor, FetchRefusal, InvalidConfigTextError,
     WritableConfigPath,
 };
 use toolbox_services::configs::specs;
+use toolbox_state::configs::Listing;
 use toolbox_system::{ConfigFileSource, EditFolder, Editing};
 use toolbox_text::OutsideText;
 

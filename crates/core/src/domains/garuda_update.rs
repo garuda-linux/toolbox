@@ -6,7 +6,7 @@ mod tests;
 use std::borrow::Cow;
 
 use toolbox_plan::{GarudaUpdateFlag, RootAction, Toggle};
-pub use toolbox_state::settings::GarudaUpdateConfig;
+use toolbox_state::settings::GarudaUpdateConfig;
 
 use super::each;
 use crate::SummaryCode;

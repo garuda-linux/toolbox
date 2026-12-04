@@ -9,15 +9,15 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use tempfile::TempDir;
-use toolbox_core::domains::{
-    AurPackages, AurWish, DkmsBuilds, InstalledPackages, Packages, SyncPackages,
-};
-use toolbox_core::features::kernels::LinuxPackages;
+use toolbox_core::domains::{AurPackages, AurWish, DkmsBuilds, Packages};
 use toolbox_core::features::packages::aur::AurNames;
 use toolbox_core::features::{Guard, Refusal};
 use toolbox_core::testing::Queue as _;
-use toolbox_core::{ChangeSet, Domain as _, Queued, RestoreError, Snapshot};
+use toolbox_core::{ChangeSet, Domain as _, Queued, RestoreError};
 use toolbox_plan::{DkmsBuild, DkmsModuleName, DkmsVersion, KernelRelease, PackageName, Toggle};
+use toolbox_state::Snapshot;
+use toolbox_state::kernels::LinuxPackages;
+use toolbox_state::parts::{InstalledPackages, SyncPackages};
 
 use super::{NotKeptError, Queue, Restored, read};
 use crate::testing::PATIENCE;

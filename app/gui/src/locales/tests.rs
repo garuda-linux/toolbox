@@ -1,9 +1,12 @@
 use std::collections::BTreeSet;
 
-use toolbox_core::domains::{CurrentSystemLocale, EnabledLocales};
-use toolbox_core::features::locales::{Refusal, SupportedLocales, parse_supported};
-use toolbox_core::{ChangeSet, Snapshot};
+use toolbox_core::ChangeSet;
+use toolbox_core::features::locales::Refusal;
 use toolbox_plan::{LocaleEntry, LocaleName};
+use toolbox_state::Snapshot;
+use toolbox_state::locales::{
+    CurrentSystemLocale, EnabledLocales, SupportedLocales, parse_supported,
+};
 
 use super::Locales;
 use crate::command::{AppCommand, LocaleCommand};

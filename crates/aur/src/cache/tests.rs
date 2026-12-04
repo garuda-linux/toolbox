@@ -145,12 +145,32 @@ fn the_first_call_downloads_the_dump_without_validators() {
     let index = cache(folder.path(), &transport, &clock).index().unwrap();
 
     assert_eq!(names(&index), ONE_NAMES);
-    assert_eq!(index.downloaded, START);
+    assert_eq!(index.downloaded.as_second(), START);
     assert!(!index.stale);
     assert_eq!(
         transport.sent(),
         [(DUMP_URL.to_owned(), Validators::default())]
     );
+}
+
+#[test]
+fn the_copy_on_disk_keeps_its_dates_as_seconds() {
+    let folder = tempfile::tempdir().unwrap();
+    let transport = Fake::new([Scripted::Fresh(one(), tagged("\"a\"", "Mon"))]);
+    let clock = FakeClock::at(START);
+
+    cache(folder.path(), &transport, &clock).index().unwrap();
+
+    let written = std::fs::read_to_string(folder.path().join("index.json")).unwrap();
+    assert!(
+        written.contains(&format!("\"downloaded\":{START}")),
+        "{written}"
+    );
+    assert!(
+        written.contains("\"first_submitted\":1792590299"),
+        "{written}"
+    );
+    assert!(written.contains("\"out_of_date\":null"), "{written}");
 }
 
 #[test]
@@ -199,7 +219,7 @@ fn after_a_day_the_request_carries_the_stored_validators() {
     let index = cache.index().unwrap();
 
     assert_eq!(names(&index), TWO_NAMES);
-    assert_eq!(index.downloaded, START + DAY);
+    assert_eq!(index.downloaded.as_second(), START + DAY);
     let sent = transport.sent();
     assert_eq!(
         sent.get(1),
@@ -228,7 +248,7 @@ fn not_modified_keeps_the_copy_and_counts_as_the_attempt() {
     cache.index().unwrap();
 
     assert_eq!(names(&index), ONE_NAMES);
-    assert_eq!(index.downloaded, START);
+    assert_eq!(index.downloaded.as_second(), START);
     assert_eq!(transport.sent().len(), 2);
 }
 

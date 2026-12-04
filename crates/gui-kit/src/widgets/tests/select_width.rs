@@ -17,7 +17,8 @@ fn shown(options: &'static [&'static str], chosen: usize) -> Harness<'static, f3
     let mut harness = harness(900.0, 120.0).build_ui_state(
         move |ui, width: &mut f32| {
             *width = Select::fitting_width(ui, options.iter().copied());
-            _ = Select::new("Language", options)
+            let named: Vec<_> = options.iter().map(|&name| (name, None)).collect();
+            _ = Select::new("Language", &named)
                 .selected(Some(chosen))
                 .width(*width)
                 .show(ui);
@@ -57,7 +58,7 @@ fn a_fitting_width_stops_at_the_widest_open_list() {
 /// A dropdown of more options than the window holds, `chosen` far down.
 fn long_list(chosen: usize) -> Harness<'static> {
     let mut harness = harness(400.0, 300.0).build_ui(move |ui| {
-        _ = Select::new("Locale", &LOCALES)
+        _ = Select::new("Locale", &LOCALES.map(|name| (name, None)))
             .selected(Some(chosen))
             .show(ui);
     });
@@ -155,4 +156,33 @@ fn a_fitting_width_adds_only_the_padding_and_chevron_to_the_widest_option() {
         (0.0..=40.0).contains(&padding),
         "{padding} px beyond the option"
     );
+}
+
+#[test]
+fn an_option_without_colours_lines_up_with_those_with_colours() {
+    let mut harness = harness(400.0, 300.0).build_ui(|ui| {
+        _ = Select::new(
+            "Theme",
+            &[
+                ("Breeze", Some([egui::Color32::BLACK; 3])),
+                ("System", None),
+            ],
+        )
+        .show(ui);
+    });
+
+    harness.run();
+    harness
+        .get_by_role_and_label(Role::ComboBox, "Theme")
+        .click();
+    harness.run();
+
+    let left = |name| {
+        painted_text(&harness, name)
+            .expect("the option is painted")
+            .pos
+            .x
+    };
+
+    assert!((left("Breeze") - left("System")).abs() < 0.5);
 }

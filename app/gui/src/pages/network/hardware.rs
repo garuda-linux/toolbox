@@ -4,22 +4,22 @@
 use std::borrow::Cow;
 
 use egui::{Frame, Label, Margin, Ui};
-use toolbox_core::features::network::{
-    Device, DeviceKind, PCIUTILS_PACKAGE, PackageState, copy_text, package_state,
-};
+use toolbox_core::features::network::{PCIUTILS_PACKAGE, PackageState, package_state};
 use toolbox_gui_kit::fonts::{SMALL, Weight};
 use toolbox_gui_kit::widgets::{
-    ButtonKind, Tone, banner, card, empty_state, empty_state_action, pill_button, pill_width, rich,
-    split_row,
+    ButtonKind, Place, Tone, banner, card, empty_state, empty_state_action, pill_button,
+    pill_width, rich, split_row,
 };
 use toolbox_gui_kit::{UiExt as _, icons};
 use toolbox_plan::Toggle;
+use toolbox_state::network::hardware::{Device, DeviceKind, copy_text};
 
 use crate::command::NetworkCommand;
 use crate::i18n;
-use crate::network::{Hardware, Network, Read};
+use crate::network::{Hardware, Network};
 use crate::pages::PageContext;
 use crate::pages::setting_row::{Words, row};
+use crate::read::Read;
 use crate::share::view::copy;
 
 const COPY_WIDTH: f32 = 150.0;
@@ -81,7 +81,7 @@ pub fn show(ui: &mut Ui, context: &PageContext<'_>) {
         intro(ui, context, &devices);
         ui.add_space(ui.tokens().sizes.tight_gap);
         for (index, device) in devices.iter().enumerate() {
-            line(ui, context, index == 0, device);
+            line(ui, context, Place::at(index), device);
         }
     });
 }
@@ -159,19 +159,19 @@ fn notes(hardware: &Hardware) -> Vec<&'static str> {
     let pci = match hardware.pci {
         Read::Unavailable => Some("network-hardware-pci-missing"),
         Read::Failed => Some("network-hardware-pci-failed"),
-        Read::Loading | Read::Known(_) => None,
+        Read::NotAsked | Read::Loading | Read::Known(_) => None,
     };
 
     let usb = match hardware.usb {
         Read::Unavailable => Some("network-hardware-usb-missing"),
         Read::Failed => Some("network-hardware-usb-failed"),
-        Read::Loading | Read::Known(_) => None,
+        Read::NotAsked | Read::Loading | Read::Known(_) => None,
     };
 
     pci.into_iter().chain(usb).collect()
 }
 
-fn line(ui: &mut Ui, context: &PageContext<'_>, first: bool, device: &Device) {
+fn line(ui: &mut Ui, context: &PageContext<'_>, place: Place, device: &Device) {
     let ctx = ui.ctx().clone();
     let kind = i18n::text(&ctx, kind_id(device.kind));
     let words = Words {
@@ -182,7 +182,7 @@ fn line(ui: &mut Ui, context: &PageContext<'_>, first: bool, device: &Device) {
         queued: None,
     };
 
-    row(ui, first, &words, COPY_WIDTH, |ui| {
+    row(ui, place, &words, COPY_WIDTH, |ui| {
         let name = i18n::text(&ctx, "network-hardware-copy-line");
         if pill_button(ui, &name, ButtonKind::Soft).clicked() {
             copy(&ctx, context.commands, &device.raw, "network-copied");

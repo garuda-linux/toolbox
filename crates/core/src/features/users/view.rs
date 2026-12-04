@@ -4,13 +4,14 @@
 mod tests;
 
 use toolbox_plan::{GroupName, ShellPath, Toggle, UserName};
+use toolbox_state::accounts::Accounts;
+use toolbox_state::parts::AvailableShells;
 
 use super::ADMIN_GROUPS;
 use super::listing::{GroupOrder, UserOrder, arrange_groups, arrange_users};
 use super::rows::{
     GroupChoice, GroupRow, QueuedForUser, UserRow, group_choices, group_rows, user_rows,
 };
-use crate::domains::{Accounts, AvailableShells};
 use crate::features::search::Needle;
 use crate::{ChangeSet, Snapshot};
 
@@ -57,8 +58,11 @@ impl LockAction {
 
     /// Whether the entry asks for a lock, the `wish` of [`super::set_locked`]:
     /// the same wish again takes a queued one back.
-    pub const fn locked(self) -> bool {
-        matches!(self, Self::Lock | Self::UnqueueLock)
+    pub const fn locked(self) -> Toggle {
+        match self {
+            Self::Lock | Self::UnqueueLock => Toggle::On,
+            Self::Unlock | Self::UnqueueUnlock => Toggle::Off,
+        }
     }
 }
 

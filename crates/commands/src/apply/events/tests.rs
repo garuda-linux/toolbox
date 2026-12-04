@@ -2,13 +2,13 @@ use core::cell::Cell;
 use core::time::Duration;
 use std::time::Instant;
 
-use toolbox_core::features::console::{HelperFailure, StepKind};
+use toolbox_core::features::console::StepKind;
 use toolbox_plan::protocol::{Event, Failure, Outcome};
 use toolbox_plan::{
     PackageName, Plan, PlannedAction, RootAction, ShellPath, StepId, TargetList, UserAction,
     UserName,
 };
-use toolbox_services::apply::{Listed, PlanId, Problem, Report};
+use toolbox_services::apply::{HelperFault, Listed, PlanId, Problem, Report};
 use toolbox_system::pkexec::Refusal;
 
 use super::{Clock, Events, error, needs_typing, planned};
@@ -182,10 +182,9 @@ fn a_step_that_never_started_took_no_time() {
 #[test]
 fn a_helper_failure_carries_the_program_text_without_verbose() {
     let text = lines(&[
-        Report::Problem(Problem::HelperFailed {
-            kind: HelperFailure::Start,
-            detail: "pkexec: not found\n".to_owned(),
-        }),
+        Report::Problem(Problem::HelperFailed(HelperFault::Start(
+            "pkexec: not found\n".to_owned(),
+        ))),
         finished(false),
     ]);
 

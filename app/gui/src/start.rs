@@ -6,10 +6,10 @@ use std::sync::Arc;
 
 use toolbox_cli::args::Window;
 use toolbox_config::{AUTOSTART_ENTRY, Autostart, Paths, Settings};
-use toolbox_core::features::boot::booted_from_snapshot;
 use toolbox_gui::PreferencesSetup;
 use toolbox_gui::settings::FileStore;
 use toolbox_log::subscriber;
+use toolbox_state::boot::booted_from_snapshot;
 use tracing::level_filters::LevelFilter;
 
 /// Transparent from the start, since the translucent background over a

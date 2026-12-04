@@ -5,9 +5,9 @@
 use std::borrow::Cow;
 
 use egui::Ui;
-use toolbox_core::features::network::{InterfaceCard, Link, Signal, SignalQuality};
 use toolbox_gui_kit::UiExt as _;
 use toolbox_gui_kit::widgets::{PropertyTexts, SectionHeading, card, property_list};
+use toolbox_state::network::{InterfaceCard, Link, Signal, SignalQuality};
 
 use crate::i18n;
 use crate::i18n::Arg;
@@ -38,7 +38,7 @@ fn interface_card(ui: &mut Ui, interface: &InterfaceCard) {
     let ctx = ui.ctx().clone();
     let text = |id: &str| i18n::text(&ctx, id);
 
-    SectionHeading::new(&interface.connection, "").show(ui);
+    SectionHeading::new(&interface.connection).show(ui);
     ui.add_space(ui.tokens().sizes.heading_gap);
 
     let copy = |label: &str| {

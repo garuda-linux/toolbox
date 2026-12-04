@@ -3,11 +3,11 @@
 
 use std::borrow::Cow;
 
-use egui::{Color32, Ui};
+use egui::Ui;
 use toolbox_catalog::{ColourSchemeCatalog, SchemeMode};
 use toolbox_config::Colours;
 use toolbox_gui_kit::palette::{Palette, colour};
-use toolbox_gui_kit::widgets::Select;
+use toolbox_gui_kit::widgets::{Place, Select};
 use toolbox_plan::SchemeId;
 
 use super::{NARROW_CONTROL, Send, texts};
@@ -39,30 +39,33 @@ pub(super) fn scheme(
         }))
         .collect();
 
-    let shown: Vec<&str> = names.iter().map(AsRef::as_ref).collect();
-
     // System keeps the desktop's colours, so its strip shows them.
     let own = match mode {
         SchemeMode::Dark => desktop.0,
         SchemeMode::Light => desktop.1,
     };
 
-    let swatches: Vec<[Color32; 3]> = core::iter::once([own.window, own.text, own.accent])
-        .chain(catalog.of(mode).map(|scheme| {
+    let swatches = core::iter::once([own.window, own.text, own.accent]).chain(
+        catalog.of(mode).map(|scheme| {
             let roles = scheme.colours();
             [roles.window, roles.text, roles.accent].map(|rgb| colour(rgb.bytes()))
-        }))
+        }),
+    );
+
+    let options: Vec<_> = names
+        .iter()
+        .map(|name| &**name)
+        .zip(swatches.map(Some))
         .collect();
 
     // A scheme the catalog lost shows as System, which the window draws.
     let selected = ids.iter().position(|listed| *listed == current).or(Some(0));
 
     let words = texts(&ctx, id);
-    row(ui, false, &words.borrowed(), NARROW_CONTROL, |ui| {
-        let picked = Select::new(&words.title, &shown)
+    row(ui, Place::Rest, &words.borrowed(), NARROW_CONTROL, |ui| {
+        let picked = Select::new(&words.title, &options)
             .selected(selected)
             .width(NARROW_CONTROL)
-            .swatches(&swatches)
             .show(ui);
 
         if let Some(&picked) = picked.value.and_then(|index| ids.get(index))

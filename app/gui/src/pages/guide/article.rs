@@ -97,7 +97,7 @@ fn top_line(ui: &mut Ui, page: &Page, context: &PageContext<'_>) {
     let tokens = ui.tokens();
     let ctx = ui.ctx().clone();
     ui.horizontal(|ui| {
-        let trail = page.part.as_ref().map_or_else(
+        let trail = toolbox_guide::embedded().part_of(&page.file).map_or_else(
             || page.title.clone(),
             |part| format!("{part} › {}", page.title),
         );

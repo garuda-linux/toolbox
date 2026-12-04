@@ -88,3 +88,36 @@ fn on_disk_answers_the_copy_and_never_downloads() {
     assert_eq!(names(&aur.on_disk().unwrap()), ONE_NAMES);
     assert_eq!(transport.sent().len(), 1);
 }
+
+/// The copy as an older version wrote it, 0 for each unknown date.
+#[test]
+fn a_zero_date_from_an_older_copy_reads_as_unknown() {
+    let folder = tempfile::tempdir().unwrap();
+    let transport = super::Fake::new([Scripted::Fresh(one(), Validators::default())]);
+    let clock = FakeClock::at(START);
+    let aur = cache(folder.path(), &transport, &clock);
+    aur.index().unwrap();
+
+    let path = folder.path().join("index.json");
+    let mut copy: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+
+    for package in copy["packages"].as_array_mut().unwrap() {
+        for date in ["out_of_date", "first_submitted", "last_modified"] {
+            package[date] = 0_i64.into();
+        }
+    }
+
+    std::fs::write(&path, copy.to_string()).unwrap();
+
+    let index = aur.on_disk().unwrap();
+
+    assert!(
+        index
+            .packages
+            .iter()
+            .all(|package| package.out_of_date.is_none()
+                && package.first_submitted.is_none()
+                && package.last_modified.is_none())
+    );
+}

@@ -35,7 +35,7 @@ fn found(guide: &Guide, page: &Page, link: &Link) -> bool {
 }
 
 /// Every block of `page`, its children included, in reading order.
-pub(crate) fn all_blocks(page: &Page) -> impl Iterator<Item = &Block> {
+pub fn all_blocks(page: &Page) -> impl Iterator<Item = &Block> {
     let mut waiting: Vec<&Block> = page.blocks.iter().rev().collect();
     core::iter::from_fn(move || {
         let block = waiting.pop()?;

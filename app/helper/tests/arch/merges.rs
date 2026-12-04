@@ -33,14 +33,17 @@ fn with_pacnew(test: impl FnOnce(&str, &str) -> TestResult) -> TestResult {
     result
 }
 
-fn resolve(resolution: Resolution, current: &str, new: &str) -> Result<RootAction, Box<dyn Error>> {
+fn resolve(
+    resolution: fn(Option<Fingerprint>) -> Resolution,
+    current: &str,
+    new: &str,
+) -> Result<RootAction, Box<dyn Error>> {
     Ok(RootAction::ResolveMerge {
         merge: MergeResolve::new(
             MergeCopy::new(COPY)?,
             MergeChoice {
-                resolution,
+                resolution: resolution(Some(Fingerprint::of(current.as_bytes()))),
                 copy: Fingerprint::of(new.as_bytes()),
-                current: Some(Fingerprint::of(current.as_bytes())),
             },
         )?,
     })
@@ -77,7 +80,7 @@ fn taking_the_pacnew_replaces_the_file_and_keeps_a_backup() -> TestResult {
         assert_eq!(
             apply(vec![
                 RootAction::SnapshotBeforeMerges,
-                resolve(Resolution::TakeCopy, current, new)?,
+                resolve(|current| Resolution::TakeCopy { current }, current, new)?,
             ])?,
             [Outcome::Skipped, Outcome::Succeeded]
         );
@@ -96,7 +99,11 @@ fn keeping_the_file_removes_only_the_pacnew() -> TestResult {
 
     with_pacnew(|current, new| {
         assert_eq!(
-            apply(vec![resolve(Resolution::KeepCurrent, current, new)?])?,
+            apply(vec![resolve(
+                |current| Resolution::KeepCurrent { current },
+                current,
+                new
+            )?])?,
             [Outcome::Succeeded]
         );
         assert_eq!(fs::read_to_string(CONFIG)?, current);
@@ -118,9 +125,8 @@ fn a_pacnew_of_a_file_no_package_backs_up_stays() -> TestResult {
         merge: MergeResolve::new(
             MergeCopy::new(copy)?,
             MergeChoice {
-                resolution: Resolution::KeepCurrent,
+                resolution: Resolution::KeepCurrent { current: None },
                 copy: Fingerprint::of(b"x\n"),
-                current: None,
             },
         )?,
     };

@@ -2,10 +2,10 @@ use serde_json::Value;
 use toolbox_cli::Exit;
 use toolbox_cli::args::{Confirm, RepairArgs};
 use toolbox_cli::confirm::Prompt;
-use toolbox_core::features::bootrepair::{Encryption, Firmware, RepairFacts, parse_lsblk};
 use toolbox_plan::{
     PartitionDevice, Plan, PlannedAction, RepairRoot, RootAction, RootLayout, VolumeDevice,
 };
+use toolbox_state::bootrepair::{Encryption, Firmware, RepairFacts, parse_lsblk};
 
 use super::{pick_target, repair};
 use crate::change::Refused;

@@ -15,16 +15,37 @@ pub const CALL_TIMEOUT: Duration = Duration::from_secs(10);
 /// still end.
 pub const INTERACTIVE_TIMEOUT: Duration = Duration::from_secs(300);
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Bus {
+    System,
+    Session,
+}
+
+/// The user's own service manager listens on the session bus.
+impl From<UnitScope> for Bus {
+    fn from(scope: UnitScope) -> Self {
+        match scope {
+            UnitScope::System => Self::System,
+            UnitScope::User => Self::Session,
+        }
+    }
+}
+
+/// zbus bounds neither its handshake nor its `Hello` call, so a bus that
+/// accepts and never answers would hold the caller forever.
+///
 /// # Errors
 ///
-/// The failure to reach the bus, classified.
-pub async fn connect(scope: UnitScope) -> Result<Connection, CallError> {
-    let connection = match scope {
-        UnitScope::System => Connection::system().await,
-        UnitScope::User => Connection::session().await,
-    };
-
-    connection.map_err(CallError::from)
+/// [`CallError::TimedOut`] after [`CALL_TIMEOUT`], the failure to reach
+/// the bus classified otherwise.
+pub async fn connect(bus: Bus) -> Result<Connection, CallError> {
+    bounded(CALL_TIMEOUT, async {
+        match bus {
+            Bus::System => Connection::system().await,
+            Bus::Session => Connection::session().await,
+        }
+    })
+    .await
 }
 
 /// A proxy call, cut off after `timeout`. [`CALL_TIMEOUT`] fits most

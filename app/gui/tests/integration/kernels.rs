@@ -6,11 +6,7 @@ use egui::{Key, Modifiers, Theme};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
 use tokio::runtime::Runtime;
-use toolbox_core::domains::InstalledPackages;
-use toolbox_core::features::kernels::{
-    KernelReleases, LinuxPackages, LocalPackage, RepoPackage, RunningKernel, parse_status,
-};
-use toolbox_core::{ChangeSet, Snapshot};
+use toolbox_core::ChangeSet;
 use toolbox_gui::command::{Command, KernelCommand, KernelEdit};
 use toolbox_gui::kernels::{DkmsReading, Kernels};
 use toolbox_gui::page_service::Services;
@@ -21,6 +17,11 @@ use toolbox_gui_kit::tokens;
 use toolbox_plan::{KernelRelease, PackageName};
 use toolbox_services::dkms::{Dkms, DkmsError};
 use toolbox_services::queue::Queue;
+use toolbox_state::Snapshot;
+use toolbox_state::kernels::{
+    KernelReleases, LinuxPackages, LocalPackage, RepoPackage, RunningKernel, parse_status,
+};
+use toolbox_state::parts::InstalledPackages;
 
 use crate::common::{TALL, button, packages, queued_shown, window};
 use crate::look::look_for;

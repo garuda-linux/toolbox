@@ -1,8 +1,8 @@
 use toolbox_plan::{KernelRelease, Toggle};
+use toolbox_state::kernels::{ModuleState, RunningKernel};
 
 use super::{BootMenus, DefaultKernel, Listing, Row};
 use crate::domains::{DkmsBuilds, Packages};
-use crate::features::kernels::{ModuleState, RunningKernel};
 use crate::features::toggles::shown::Control;
 use crate::testing::features::kernels::{dkms, package, system, vboxhost_build};
 use crate::{ChangeSet, Queued, Snapshot};

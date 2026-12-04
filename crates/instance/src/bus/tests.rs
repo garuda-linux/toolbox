@@ -2,6 +2,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use parking_lot::Mutex;
+use toolbox_plan::ActionName;
 use zbus::fdo::RequestNameReply;
 use zbus::{OwnedVariant, Variant};
 
@@ -132,7 +133,7 @@ fn activate_brings_the_tokens_and_no_page() {
 
     let arrived = kept.0.lock().clone();
     assert_eq!(arrived.len(), 1);
-    assert_eq!(arrived[0].page, None);
+    assert_eq!(arrived[0].open, None);
     assert_eq!(
         arrived[0].token.as_ref().map(Token::as_str),
         Some("wayland-token")
@@ -157,10 +158,17 @@ fn activate_action_opens_a_page_with_its_action() {
 
     let arrived = kept.0.lock().clone();
     assert_eq!(
-        arrived[0].page.as_ref().map(AsRef::as_ref),
+        arrived[0].open.as_ref().map(|open| open.page.as_str()),
         Some("diagnostics")
     );
-    assert_eq!(arrived[0].action.as_ref().map(AsRef::as_ref), Some("inxi"));
+    assert_eq!(
+        arrived[0]
+            .open
+            .as_ref()
+            .and_then(|open| open.action.as_ref())
+            .map(ActionName::as_str),
+        Some("inxi")
+    );
     assert!(arrived[0].token.is_some());
 }
 

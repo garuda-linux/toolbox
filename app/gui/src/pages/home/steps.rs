@@ -3,8 +3,11 @@
 use egui::Ui;
 use toolbox_core::features::maintenance::RunNow;
 use toolbox_gui_kit::fonts::{SECTION, Weight};
-use toolbox_gui_kit::widgets::{ActionRow, ButtonKind, Tone, card, card_row, pill_button, rich};
+use toolbox_gui_kit::widgets::{
+    ActionRow, ButtonKind, Place, Tone, card, card_row, pill_button, rich,
+};
 use toolbox_gui_kit::{UiExt as _, icons, tokens};
+use toolbox_services::programs::Installed;
 
 use super::status::run_row;
 use crate::command::HomeCommand;
@@ -17,7 +20,9 @@ pub fn live(ui: &mut Ui, context: &PageContext<'_>) {
     let ctx = ui.ctx().clone();
     let programs = context.home.programs.cloned().unwrap_or_default();
 
-    let tools = programs.installer || programs.chroot;
+    let installer = programs.installer == Installed::Found;
+    let chroot = programs.chroot == Installed::Found;
+    let tools = installer || chroot;
     if !tools && !context.home.programs_failed {
         return;
     }
@@ -39,8 +44,8 @@ pub fn live(ui: &mut Ui, context: &PageContext<'_>) {
     }
 
     card(ui, |ui| {
-        if programs.installer {
-            card_row(ui, true, |ui| {
+        if installer {
+            card_row(ui, Place::First, |ui| {
                 let title = i18n::text(&ctx, "home-install");
                 let detail = i18n::text(&ctx, "home-install-detail");
                 ActionRow::new(icons::RUN_INSTALL, &title)
@@ -54,8 +59,10 @@ pub fn live(ui: &mut Ui, context: &PageContext<'_>) {
             });
         }
 
-        if programs.chroot {
-            card_row(ui, !programs.installer, |ui| {
+        if chroot {
+            let place = if installer { Place::Rest } else { Place::First };
+
+            card_row(ui, place, |ui| {
                 run_row(
                     ui,
                     context,

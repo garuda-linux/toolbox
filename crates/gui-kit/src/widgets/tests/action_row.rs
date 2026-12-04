@@ -2,7 +2,7 @@ use egui::Rect;
 use egui::accesskit::Role;
 use egui_kittest::kittest::Queryable as _;
 
-use super::super::{ActionRow, ButtonKind, actions_stacked, card_row, pill_button};
+use super::super::{ActionRow, ButtonKind, Place, actions_stacked, card_row, pill_button};
 use crate::icons;
 use crate::testing::{baseline, capitals_top, harness};
 
@@ -246,7 +246,7 @@ fn a_queued_row_is_as_tall_as_one_at_rest() {
 fn a_tall_row_keeps_its_actions_on_the_title_line() {
     let mut results = egui_kittest::SnapshotResults::new();
     let mut harness = harness(700.0, 300.0).build_ui(|ui| {
-        card_row(ui, true, |ui| {
+        card_row(ui, Place::First, |ui| {
             ActionRow::new(icons::CHECKMARK, "linux")
                 .detail(
                     "This kernel runs right now, so it stays. Restart with another kernel to \
@@ -287,7 +287,7 @@ fn a_tall_row_keeps_its_actions_on_the_title_line() {
 fn a_stacked_row_starts_its_actions_at_the_words_left_edge() {
     let row = egui::Id::unique("a stacked row");
     let mut harness = harness(300.0, 200.0).build_ui(move |ui| {
-        card_row(ui, true, |ui| {
+        card_row(ui, Place::First, |ui| {
             ActionRow::new(icons::CHECKMARK, "linux")
                 .row(row)
                 .detail(
@@ -327,7 +327,7 @@ fn a_stacked_row_starts_its_actions_at_the_words_left_edge() {
 #[test]
 fn a_note_beside_an_action_is_centred_on_the_button() {
     let mut harness = harness(700.0, 120.0).build_ui(|ui| {
-        card_row(ui, false, |ui| {
+        card_row(ui, Place::Rest, |ui| {
             ActionRow::new(icons::SYSTEM_RUN, "Reset Snapper")
                 .detail("Delete every snapshot")
                 .show(ui, |ui| {

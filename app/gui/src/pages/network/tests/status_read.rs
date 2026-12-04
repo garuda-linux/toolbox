@@ -1,8 +1,9 @@
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
-use toolbox_core::features::network::{Connectivity, RadioAccess};
+use toolbox_state::network::{Connectivity, RadioAccess};
 
 use super::{network, page_showing};
-use crate::network::{Address, Network, Read, StatusRead};
+use crate::network::{Address, Network, StatusRead};
+use crate::read::Read;
 
 fn showing(change: impl FnOnce(&mut StatusRead)) -> Network {
     let mut status = network().status().cloned().unwrap();

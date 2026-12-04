@@ -2,8 +2,8 @@ use egui::{Label, Rect, Ui, vec2};
 
 use super::super::list::text_line_height;
 use super::super::{
-    ButtonKind, Wrap, card, card_row, pill_button, push_height, rich, split_row, text_block_height,
-    text_block_height_with, title_line,
+    ButtonKind, Place, Wrap, card, card_row, pill_button, push_height, rich, split_row,
+    text_block_height, text_block_height_with, title_line,
 };
 use crate::fonts::{BODY, SMALL, Weight};
 use crate::testing::harness;
@@ -43,7 +43,7 @@ fn row(with_button: bool) -> Placed {
     let mut harness = harness(800.0, 300.0).build_ui_state(
         move |ui, placed: &mut Placed| {
             card(ui, |ui| {
-                let drawn = card_row(ui, true, |ui| {
+                let drawn = card_row(ui, Place::First, |ui| {
                     placed.estimate = if with_button {
                         text_block_height_with(ui, 1, push_height(ui))
                     } else {

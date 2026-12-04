@@ -3,7 +3,7 @@
 
 use core::ops::Range;
 
-use toolbox_plan::{ConfigText, InvalidConfigTextError, Resolution};
+use toolbox_plan::{ConfigText, Fingerprint, InvalidConfigTextError, Resolution};
 
 use super::Pick;
 use crate::features::configs::{Change, Diff};
@@ -140,15 +140,21 @@ impl Comparison {
             (0..self.changes()).all(|index| picks.get(index).copied().unwrap_or_default() == wanted)
         };
 
+        let current = Fingerprint::of(self.current.as_bytes());
+
         if picked(Pick::Keep) {
-            return Ok(Resolution::KeepCurrent);
+            return Ok(Resolution::KeepCurrent {
+                current: Some(current),
+            });
         }
 
         if picked(Pick::Take) {
-            return Ok(Resolution::TakeCopy);
+            return Ok(Resolution::TakeCopy {
+                current: Some(current),
+            });
         }
 
-        ConfigText::new(self.merged(picks)).map(|text| Resolution::Merged { text })
+        ConfigText::new(self.merged(picks)).map(|text| Resolution::Merged { text, current })
     }
 }
 

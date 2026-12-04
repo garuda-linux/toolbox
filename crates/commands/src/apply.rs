@@ -21,20 +21,24 @@ use tokio::runtime::Handle;
 use toolbox_cli::Exit;
 use toolbox_cli::args::Confirm;
 use toolbox_cli::confirm::{Asking, Prompt, consent};
-use toolbox_core::features::console::HelperFailure;
-use toolbox_plan::protocol::{Event, Mode, Outcome};
+use toolbox_plan::protocol::{Event, Outcome};
 use toolbox_plan::{Plan, PlannedAction, RootAction, UserAction};
-use toolbox_services::apply::{self, ApplyCommand, ApplyHandle, Launcher, PlanId, Problem, Report};
+use toolbox_services::apply::{
+    self, ApplyCommand, ApplyHandle, HelperFault, Launcher, PlanId, Problem, Report,
+};
 use toolbox_services::waking::Wake;
 use toolbox_system::pkexec::Refusal;
 
 pub use self::ended::Ended;
 use self::events::Events;
-pub use self::events::{error as error_line, nothing as nothing_lines, warning as warning_line};
+pub use self::events::{
+    done as done_line, error as error_line, nothing as nothing_lines, plan_line,
+    warning as warning_line,
+};
 use self::gate::Gate;
 pub use self::planned::planned;
 use self::planned::planned_out;
-use self::show::Show;
+use self::show::{Show, Words};
 use super::interrupt::{self, Stopper};
 use crate::out::{Out, OutputSettings};
 
@@ -233,14 +237,14 @@ fn run_once(plan: Plan, attempt: Attempt<'_>, stopper: Stopper, out: &mut Out<'_
     let look = if json {
         Look::Json(Events::new(Box::new(Instant::now)))
     } else {
-        let dry_run = launcher.mode() == Mode::DryRun;
         Look::Text(
-            Show::new(
-                out.paint().style(),
-                Mode::of_dry_run(dry_run),
-                Box::new(Instant::now),
-            )
-            .verbose(out.verbose()),
+            Show::new(out.paint().style(), launcher.mode(), Box::new(Instant::now)).words(
+                if out.verbose() {
+                    Words::Shown
+                } else {
+                    Words::Hinted
+                },
+            ),
         )
     };
 
@@ -283,10 +287,7 @@ const fn could_not_ask(problem: &Problem) -> bool {
     matches!(
         problem,
         Problem::Refused(Refusal::NoAgent | Refusal::Broken)
-            | Problem::HelperFailed {
-                kind: HelperFailure::Pkexec | HelperFailure::Start,
-                detail: _,
-            }
+            | Problem::HelperFailed(HelperFault::Pkexec(_) | HelperFault::Start(_))
     )
 }
 

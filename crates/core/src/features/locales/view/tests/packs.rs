@@ -1,8 +1,8 @@
 use toolbox_plan::Toggle;
+use toolbox_state::parts::{InstalledPackages, SyncPackages};
 
 use super::super::{packs_known, toggle_pack};
 use super::snapshot;
-use crate::domains::{InstalledPackages, SyncPackages};
 use crate::test_support::{package, packages};
 use crate::{ChangeSet, Snapshot};
 

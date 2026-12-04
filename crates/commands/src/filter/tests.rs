@@ -3,8 +3,8 @@ use std::borrow::Cow;
 use toolbox_catalog::SectionId;
 use toolbox_cli::args::{ReadList, Search, ServicesList, ToggleList};
 use toolbox_cli::output::{Mark, Row};
-use toolbox_core::features::services::{ActiveState, FileState};
 use toolbox_plan::{EntryId, LocaleName, Toggle, UnitName};
+use toolbox_state::services::{ActiveState, FileState};
 
 use super::{Filter, Named, kept, narrow, print, services, summary, toggles};
 use crate::lists::{LocaleRow, ServiceRow, ToggleRow};

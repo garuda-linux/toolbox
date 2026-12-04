@@ -1,15 +1,13 @@
 use toolbox_plan::sdboot::{LoaderSetting, LoaderSettings, LoaderTimeout};
 use toolbox_plan::{KernelParameter, KernelParameters, Toggle};
-use toolbox_state::boot::{CmdlineSource, KernelCmdline};
+use toolbox_state::boot::{BootLoader, CmdlineSource, KernelCmdline, PlymouthState, SdBootKernel};
+use toolbox_state::parts::InstalledPackages;
 
 use super::super::{
     Flag, Refusal, add_parameter, is_protected, parameters, plymouth_queued, remove_parameter,
     set_flag, set_loader, set_plymouth_theme, wanted_loader,
 };
-use crate::domains::{
-    BootLoader, GrubDefaults, InstalledPackages, PlymouthState, PlymouthThemes, SdBootKernel,
-    SdBootKernelDomain,
-};
+use crate::domains::{GrubDefaults, PlymouthThemes, SdBootKernelDomain};
 use crate::test_support::{packages, plymouth_theme};
 use crate::{ChangeSet, Single, Snapshot};
 

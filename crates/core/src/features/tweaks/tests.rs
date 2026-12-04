@@ -1,12 +1,10 @@
 use std::collections::BTreeSet;
 
 use toolbox_plan::{DnsProvider, GarudaUpdateFlag, Toggle, WifiBackend};
+use toolbox_state::settings::{CurrentDns, CurrentWifiBackend, GarudaUpdateConfig, HblockState};
 
 use super::{Tweak, queue};
-use crate::domains::{
-    CurrentDns, CurrentWifiBackend, Dns, GarudaUpdateConfig, GarudaUpdateFlags, Hblock,
-    HblockState, WifiBackends,
-};
+use crate::domains::{Dns, GarudaUpdateFlags, Hblock, WifiBackends};
 use crate::{ChangeSet, Single, Snapshot};
 
 /// Google's servers, `wpa_supplicant`, hblock off and garuda-update's AUR
@@ -16,7 +14,7 @@ fn system() -> Snapshot {
 
     snapshot.insert(CurrentDns(DnsProvider::Google));
     snapshot.insert(CurrentWifiBackend(WifiBackend::WpaSupplicant));
-    snapshot.insert(HblockState(false));
+    snapshot.insert(HblockState(Toggle::Off));
     snapshot.insert(GarudaUpdateConfig(BTreeSet::from([
         GarudaUpdateFlag::UpdateAur,
     ])));

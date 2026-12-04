@@ -2,7 +2,7 @@
 //! stands.
 
 use egui::{Label, Ui};
-use toolbox_core::features::merges::{Standing, choice, queued, settled};
+use toolbox_core::features::merges::{Standing, choice, mark, queued, settled};
 use toolbox_gui_kit::UiExt as _;
 use toolbox_gui_kit::fonts::{BODY, SMALL, Weight};
 use toolbox_gui_kit::widgets::{ButtonKind, Tone, banner, pill_button, queued_tag, rich};
@@ -28,7 +28,7 @@ impl Files<'_> {
     pub fn queue(&self, resolution: Resolution) {
         self.context.commands.send(HomeCommand::Merge {
             copy: self.copy.clone(),
-            choice: Some(choice(resolution, self.current, self.copied)),
+            choice: Some(choice(resolution, self.copied)),
         });
     }
 }
@@ -136,7 +136,9 @@ fn standing_of(ui: &mut Ui, dialog: &mut MergeDialog, files: &Files<'_>) {
             ui.horizontal(|ui| {
                 let take = i18n::text(ui.ctx(), take_file_id(copy.kind()));
                 if pill_button(ui, &take, ButtonKind::Soft).clicked() {
-                    files.queue(Resolution::TakeCopy);
+                    files.queue(Resolution::TakeCopy {
+                        current: files.current.map(mark),
+                    });
                 }
 
                 remove_button(ui, files);
@@ -183,6 +185,8 @@ fn remove_button(ui: &mut Ui, files: &Files<'_>) {
     )
     .clicked()
     {
-        files.queue(Resolution::KeepCurrent);
+        files.queue(Resolution::KeepCurrent {
+            current: files.current.map(mark),
+        });
     }
 }

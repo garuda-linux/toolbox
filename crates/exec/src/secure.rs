@@ -11,7 +11,7 @@ use std::io;
 use std::os::fd::OwnedFd;
 use std::path::{Component, Path, PathBuf};
 
-use rustix::fs::{AtFlags, FileType, Mode, OFlags, ResolveFlags};
+use rustix::fs::{AtFlags, FileType, Gid, Mode, OFlags, ResolveFlags, Uid};
 use rustix::io::Errno;
 use toolbox_fs::{Backup, Owner, Permissions, Replace};
 use toolbox_plan::MAX_CONFIG_BYTES;
@@ -54,8 +54,8 @@ const ESP_FILE: Replace<'static> = Replace::new(Permissions::Umask(
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Attributes {
     pub mode: Mode,
-    pub owner: u32,
-    pub group: u32,
+    pub owner: Uid,
+    pub group: Gid,
 }
 
 #[derive(Debug)]
@@ -64,13 +64,17 @@ pub struct Regular {
     pub attributes: Attributes,
 }
 
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
 pub enum UnreadableError {
+    #[error("the file does not exist")]
     Missing,
-    /// A symlink, which is never followed.
+    #[error("the file is a symlink, which is never followed")]
     Link,
+    #[error("the file is no regular file")]
     NotRegular,
+    #[error("the file is too large")]
     TooLarge,
+    #[error(transparent)]
     Failed(io::Error),
 }
 
@@ -335,8 +339,8 @@ pub fn read_regular(dir: &OwnedFd, name: &str, limit: usize) -> Result<Regular, 
         content,
         attributes: Attributes {
             mode: Mode::from_raw_mode(stat.st_mode).intersection(toolbox_fs::KEPT_BITS),
-            owner: stat.st_uid,
-            group: stat.st_gid,
+            owner: Uid::from_raw(stat.st_uid),
+            group: Gid::from_raw(stat.st_gid),
         },
     })
 }

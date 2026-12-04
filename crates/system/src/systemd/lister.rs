@@ -42,7 +42,7 @@ impl UnitLister for Systemd {
 ///
 /// The failure to reach the bus or the manager, classified.
 pub async fn ping(scope: UnitScope) -> Result<(), CallError> {
-    let connection = connect(scope).await?;
+    let connection = connect(scope.into()).await?;
 
     bounded(CALL_TIMEOUT, async {
         PeerProxy::builder(&connection)

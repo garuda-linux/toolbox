@@ -13,9 +13,10 @@ use egui::accesskit::Role;
 use egui::{Key, Modifiers, Ui};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
-use toolbox_core::Snapshot;
-use toolbox_core::domains::{Accounts, CurrentUser, EnabledUnits, Group, InstalledPackages};
 use toolbox_plan::{GroupName, Toggle, UserName};
+use toolbox_state::Snapshot;
+use toolbox_state::accounts::{Accounts, CurrentUser, Group};
+use toolbox_state::parts::{EnabledUnits, InstalledPackages};
 
 use super::{NoLead, TogglePage};
 use crate::catalogs::{CatalogId, Catalogs};
@@ -112,7 +113,7 @@ fn space_on_a_focused_entry_asks_for_its_change() {
         harness.state().fixture.sent(),
         [Command::from(AppCommand::ToggleEntry {
             catalog: CatalogId::Components,
-            entry: "pipewire-support".to_owned(),
+            entry: toolbox_plan::EntryId::new("pipewire-support").unwrap(),
             wish: Toggle::On,
         })]
     );

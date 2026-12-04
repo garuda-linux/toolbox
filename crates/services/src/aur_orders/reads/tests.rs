@@ -1,11 +1,13 @@
 use std::collections::BTreeSet;
 
-use toolbox_core::domains::{AurPackages, AurWish, InstalledPackages};
+use toolbox_core::ChangeSet;
+use toolbox_core::domains::{AurPackages, AurWish};
 use toolbox_core::features::packages::aur::{AurNames, toggle};
-use toolbox_core::{ChangeSet, Snapshot};
 use toolbox_plan::{PackageName, Toggle};
+use toolbox_state::Snapshot;
 use toolbox_state::aur::AurRoute;
 use toolbox_state::packages::PackageGraph;
+use toolbox_state::parts::InstalledPackages;
 use toolbox_state::testing::aur::order::{AUR_SYNC_VOTE_STDOUT, MISSING_STDOUT, OCTOPI_GIT_STDOUT};
 use toolbox_system::testing::aur_orders::FakeAurOrders;
 

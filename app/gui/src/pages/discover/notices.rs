@@ -3,9 +3,9 @@
 
 use egui::Ui;
 use toolbox_catalog::LoadProblem;
-use toolbox_core::domains::InstalledPackages;
 use toolbox_gui_kit::UiExt as _;
 use toolbox_gui_kit::widgets::{Tone, banner};
+use toolbox_state::parts::InstalledPackages;
 
 use super::super::PageContext;
 use super::super::rows::{read_again_banner, refused_page_banner};

@@ -1,4 +1,4 @@
-use super::{BootLoader, CmdlineSource, KernelCmdline, booted_from_snapshot};
+use super::{BootLoader, CmdlineSource, GrubDefaults, KernelCmdline, booted_from_snapshot};
 
 /// Files of the Garuda Lima image: the raw EFI variable from efivarfs,
 /// `/etc/kernel/install.conf` and `/etc/kernel/cmdline`.
@@ -11,7 +11,7 @@ const LIVE_CMDLINE: &str = toolbox_plan::testing::host::LIVE_PROC_CMDLINE;
 #[test]
 fn the_image_is_found_by_its_loader_info() {
     assert_eq!(
-        BootLoader::detect(Some(LOADER_INFO), false, None),
+        BootLoader::detect(Some(LOADER_INFO), GrubDefaults::Missing, None),
         BootLoader::SystemdBoot
     );
 }
@@ -21,7 +21,7 @@ fn the_image_is_found_by_its_loader_info() {
 #[test]
 fn the_loader_that_booted_wins_over_files() {
     assert_eq!(
-        BootLoader::detect(Some(LOADER_INFO), true, None),
+        BootLoader::detect(Some(LOADER_INFO), GrubDefaults::Present, None),
         BootLoader::SystemdBoot
     );
 }
@@ -31,11 +31,17 @@ fn the_loader_that_booted_wins_over_files() {
 #[test]
 fn without_the_variable_the_files_decide() {
     assert_eq!(
-        BootLoader::detect(None, false, Some(INSTALL_CONF)),
+        BootLoader::detect(None, GrubDefaults::Missing, Some(INSTALL_CONF)),
         BootLoader::SystemdBoot
     );
-    assert_eq!(BootLoader::detect(None, true, None), BootLoader::Grub);
-    assert_eq!(BootLoader::detect(None, false, None), BootLoader::Unknown);
+    assert_eq!(
+        BootLoader::detect(None, GrubDefaults::Present, None),
+        BootLoader::Grub
+    );
+    assert_eq!(
+        BootLoader::detect(None, GrubDefaults::Missing, None),
+        BootLoader::Unknown
+    );
 }
 
 /// The image's `install.conf` with the layout systemd uses for Type 1
@@ -45,7 +51,7 @@ fn another_kernel_install_layout_is_no_systemd_boot_of_the_page() {
     let bls = INSTALL_CONF.replace("layout=uki", "layout=bls");
 
     assert_eq!(
-        BootLoader::detect(None, false, Some(&bls)),
+        BootLoader::detect(None, GrubDefaults::Missing, Some(&bls)),
         BootLoader::Unknown
     );
 }
@@ -54,11 +60,15 @@ fn another_kernel_install_layout_is_no_systemd_boot_of_the_page() {
 #[test]
 fn a_broken_variable_falls_back_to_the_files() {
     assert_eq!(
-        BootLoader::detect(LOADER_INFO.get(..3), true, None),
+        BootLoader::detect(LOADER_INFO.get(..3), GrubDefaults::Present, None),
         BootLoader::Grub
     );
     assert_eq!(
-        BootLoader::detect(LOADER_INFO.get(..9), false, Some(INSTALL_CONF)),
+        BootLoader::detect(
+            LOADER_INFO.get(..9),
+            GrubDefaults::Missing,
+            Some(INSTALL_CONF)
+        ),
         BootLoader::SystemdBoot
     );
 }

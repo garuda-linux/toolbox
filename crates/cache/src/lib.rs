@@ -100,8 +100,9 @@ enum Refreshed<T, E> {
     Failed(E),
 }
 
-#[derive(Debug)]
-struct Unstored {
+#[derive(Debug, thiserror::Error)]
+#[error("{}: {error}", path.display())]
+struct UnstoredError {
     path: PathBuf,
     error: io::Error,
 }
@@ -236,7 +237,7 @@ where
         now: Timestamp,
         with_copy: bool,
         fetch: F,
-    ) -> Result<(Refreshed<T, E>, Meta), Unstored>
+    ) -> Result<(Refreshed<T, E>, Meta), UnstoredError>
     where
         F: FnOnce(&Validators, Timestamp) -> Result<Fetched<T>, E>,
     {
@@ -298,11 +299,11 @@ where
 
     /// A copy this version cannot read, such as one an older version
     /// wrote, is removed with its attempt, so the next read downloads.
-    fn copy(&self, meta: &mut Meta) -> Result<Option<Kept<T>>, Unstored> {
+    fn copy(&self, meta: &mut Meta) -> Result<Option<Kept<T>>, UnstoredError> {
         let bytes = match std::fs::read(&self.copy) {
             Ok(bytes) => bytes,
             Err(error) if error.kind() == ErrorKind::NotFound => return Ok(None),
-            Err(error) => return Err(Unstored::at(&self.copy, error)),
+            Err(error) => return Err(UnstoredError::at(&self.copy, error)),
         };
 
         match serde_json::from_slice(&bytes) {
@@ -316,7 +317,7 @@ where
                     self.copy.display()
                 );
                 std::fs::remove_file(&self.copy)
-                    .map_err(|removing| Unstored::at(&self.copy, removing))?;
+                    .map_err(|removing| UnstoredError::at(&self.copy, removing))?;
                 *meta = Meta::default();
                 self.write(&self.meta, meta)?;
                 Ok(None)
@@ -324,13 +325,15 @@ where
         }
     }
 
-    fn write(&self, file: &Path, value: &impl Serialize) -> Result<(), Unstored> {
-        std::fs::create_dir_all(&self.folder).map_err(|error| Unstored::at(&self.folder, error))?;
-        let bytes = serde_json::to_vec(value).map_err(|error| Unstored::at(file, error.into()))?;
+    fn write(&self, file: &Path, value: &impl Serialize) -> Result<(), UnstoredError> {
+        std::fs::create_dir_all(&self.folder)
+            .map_err(|error| UnstoredError::at(&self.folder, error))?;
+        let bytes =
+            serde_json::to_vec(value).map_err(|error| UnstoredError::at(file, error.into()))?;
 
         toolbox_fs::replace(file, &bytes, &Replace::new(PRIVATE))
             .map(drop)
-            .map_err(|error| Unstored::at(file, error))
+            .map_err(|error| UnstoredError::at(file, error))
     }
 }
 
@@ -345,7 +348,7 @@ impl<T> fmt::Debug for Throttled<T> {
     }
 }
 
-impl Unstored {
+impl UnstoredError {
     fn at(path: &Path, error: io::Error) -> Self {
         Self {
             path: path.to_path_buf(),
@@ -354,14 +357,8 @@ impl Unstored {
     }
 }
 
-impl fmt::Display for Unstored {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{}: {}", self.path.display(), self.error)
-    }
-}
-
-impl<E> From<Unstored> for CacheError<E> {
-    fn from(unstored: Unstored) -> Self {
+impl<E> From<UnstoredError> for CacheError<E> {
+    fn from(unstored: UnstoredError) -> Self {
         Self::Storage {
             path: unstored.path,
             error: Arc::new(unstored.error),

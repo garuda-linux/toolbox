@@ -4,19 +4,22 @@ use core::time::Duration;
 use std::sync::Arc;
 
 use tokio::runtime::Runtime;
-use toolbox_core::Snapshot;
-use toolbox_core::features::network::{
-    Connectivity, DefaultRoute, Device, Radio, RadioAccess, RadioKind, RadioSwitch, RadioTarget,
-};
+use toolbox_core::features::PlanEnd;
 use toolbox_https::RequestError;
 use toolbox_services::address::AddressSource;
+use toolbox_state::Snapshot;
+use toolbox_state::network::hardware::Device;
+use toolbox_state::network::{
+    Connectivity, DefaultRoute, Radio, RadioAccess, RadioKind, RadioSwitch, RadioTarget,
+};
 use toolbox_system::{
     Cards, Checked, ConnectivityCheck, NetworkActions, NetworkSource, ProbeError,
 };
 
-use super::{Address, Network, NetworkSetup, Read};
+use super::{Address, Network, NetworkSetup};
 use crate::page::PageId;
-use crate::page_service::{PageService as _, PlanEnd};
+use crate::page_service::PageService as _;
+use crate::read::Read;
 use crate::testing::until;
 
 #[derive(Default)]
@@ -211,7 +214,7 @@ fn an_answer_that_lands_after_a_forget_is_dropped() {
 
     network.lookup_address();
     network.forget_address();
-    assert_eq!(*network.address(), Address::NotAsked);
+    assert_eq!(*network.address(), Address::Forgotten);
 
     // The answer gets the time to land before the look.
     std::thread::sleep(Duration::from_millis(50));

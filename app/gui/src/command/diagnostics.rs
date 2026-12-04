@@ -1,6 +1,6 @@
 //! A click on the Diagnostics page.
 
-use toolbox_core::features::diagnostics::Selection;
+use toolbox_state::diagnostics::Selection;
 
 use super::{AppCommand, Command};
 

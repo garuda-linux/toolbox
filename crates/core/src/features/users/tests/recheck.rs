@@ -2,12 +2,12 @@
 //! applies them once the system is known.
 
 use serde_json::json;
+use toolbox_state::accounts::CurrentUser;
 
 use super::super::{recheck, recheck_locks};
 use super::admins::with_admins;
 use super::{queued, snapshot};
 use crate::Snapshot;
-use crate::domains::CurrentUser;
 use crate::test_support::{lock_flags, restore_saved, user_name};
 
 /// `grace` runs the app, `ada` stays the only admin.
@@ -124,7 +124,7 @@ fn without_the_account_files_the_restored_queue_stays() {
 
 #[test]
 fn without_the_current_user_the_restored_queue_waits() {
-    use crate::domains::Accounts;
+    use toolbox_state::accounts::Accounts;
 
     let full = snapshot();
     let accounts = full.part::<Accounts>().unwrap().clone();

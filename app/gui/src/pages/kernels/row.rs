@@ -2,8 +2,7 @@ use std::borrow::Cow;
 
 use egui::{Context, Label, Response, Ui};
 use toolbox_core::features::kernels::view::{Module, Row};
-use toolbox_core::features::kernels::{ModuleState, Refusal, may_remove};
-use toolbox_core::features::packages::Origin;
+use toolbox_core::features::kernels::{Refusal, may_remove};
 use toolbox_core::features::toggles::shown::Control;
 use toolbox_gui_kit::fonts::{self, SMALL, Weight};
 use toolbox_gui_kit::icons::Icon;
@@ -14,6 +13,8 @@ use toolbox_gui_kit::widgets::{
 };
 use toolbox_gui_kit::{UiExt as _, tokens};
 use toolbox_plan::Toggle;
+use toolbox_state::kernels::ModuleState;
+use toolbox_state::packages::Origin;
 
 use crate::command::{BootCommand, KernelEdit};
 use crate::i18n;

@@ -8,8 +8,9 @@ use toolbox_plan::{
     ConfigFileName, EntryId, GroupName, HomeDirectory, LocaleEntry, LocaleName, PackageName, Plan,
     PlannedAction, PlymouthTheme, ShellPath, StepId, Toggle, UnitName, UserName,
 };
+use toolbox_state::accounts::{AccountLockFlags, Accounts, Group, User};
 
-use crate::domains::{AccountLockFlags, Accounts, Group, Membership, User};
+use crate::domains::Membership;
 use crate::{
     ChangeSet, Outcome, RestoreError, SAVED_VERSION, SavedChange, SavedChanges, Snapshot, Summary,
     domains, plan, planned,

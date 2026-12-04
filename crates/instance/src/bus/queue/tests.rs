@@ -3,18 +3,18 @@ use std::sync::Arc;
 
 use parking_lot::Mutex;
 
-use super::{ANSWER_LIMIT, Ask, Desk, MAX_QUEUE_TEXT, Question, Queue, Refusal, refusal};
+use super::{ANSWER_LIMIT, Answered, Ask, Desk, MAX_QUEUE_TEXT, Question, Queue, Refusal, refusal};
 
 /// Answers every question as told, keeps the questions, or keeps the
 /// answer channel and never answers.
 struct Clerk {
-    answer: Option<Result<String, Refusal>>,
+    answer: Option<Result<Answered, Refusal>>,
     asked: Mutex<Vec<Question>>,
     pending: Mutex<Vec<Ask>>,
 }
 
 impl Clerk {
-    fn answering(answer: Option<Result<String, Refusal>>) -> Arc<Self> {
+    fn answering(answer: Option<Result<Answered, Refusal>>) -> Arc<Self> {
         Arc::new(Self {
             answer,
             asked: Mutex::new(Vec::new()),
@@ -56,7 +56,7 @@ fn code(error: zbus::fdo::Error) -> String {
 
 #[tokio::test]
 async fn the_window_answers_with_its_queue() {
-    let clerk = Clerk::answering(Some(Ok("{\"version\":5}".to_owned())));
+    let clerk = Clerk::answering(Some(Ok(Answered::Changes("{\"version\":5}".to_owned()))));
 
     assert_eq!(queue(&clerk).changes().await.unwrap(), "{\"version\":5}");
     assert_eq!(*clerk.asked.lock(), [Question::Changes]);
@@ -64,7 +64,7 @@ async fn the_window_answers_with_its_queue() {
 
 #[tokio::test]
 async fn an_edit_reaches_the_window_as_sent() {
-    let clerk = Clerk::answering(Some(Ok(String::new())));
+    let clerk = Clerk::answering(Some(Ok(Answered::Edited)));
 
     queue(&clerk).edit("{\"add\":[]}".to_owned()).await.unwrap();
 
@@ -84,6 +84,27 @@ async fn the_window_s_refusal_crosses_as_its_code() {
 }
 
 #[tokio::test]
+async fn an_answer_to_another_question_is_invalid() {
+    let edited = Clerk::answering(Some(Ok(Answered::Edited)));
+    let told = Clerk::answering(Some(Ok(Answered::Changes("{}".to_owned()))));
+
+    let changes = queue(&edited).changes().await.unwrap_err();
+    let edit = queue(&told).edit("{}".to_owned()).await.unwrap_err();
+
+    assert_eq!(code(changes), "invalid");
+    assert_eq!(code(edit), "invalid");
+}
+
+#[tokio::test]
+async fn a_queue_too_large_for_the_bus_is_refused() {
+    let clerk = Clerk::answering(Some(Ok(Answered::Changes("x".repeat(MAX_QUEUE_TEXT + 1)))));
+
+    let error = queue(&clerk).changes().await.unwrap_err();
+
+    assert_eq!(code(error), "too-large");
+}
+
+#[tokio::test]
 async fn a_full_window_refuses_at_once_as_too_many() {
     let clerk = Clerk::answering(Some(Err(Refusal::TooMany)));
 
@@ -94,7 +115,7 @@ async fn a_full_window_refuses_at_once_as_too_many() {
 
 #[tokio::test]
 async fn a_text_too_large_never_reaches_the_window() {
-    let clerk = Clerk::answering(Some(Ok(String::new())));
+    let clerk = Clerk::answering(Some(Ok(Answered::Edited)));
 
     let error = queue(&clerk)
         .edit("x".repeat(MAX_QUEUE_TEXT + 1))

@@ -5,7 +5,7 @@ use egui::Theme;
 use egui::accesskit::Role;
 use egui_kittest::SnapshotResults;
 use egui_kittest::kittest::Queryable as _;
-use toolbox_core::features::merges::choice;
+use toolbox_core::features::merges::{choice, mark};
 use toolbox_gui_kit::Loadable;
 use toolbox_plan::{ConfigText, MergeCopy, Resolution};
 use toolbox_services::programs::Programs;
@@ -58,10 +58,10 @@ pub(super) fn opened(pairs: Vec<MergePair>) -> Shown {
     harness
 }
 
-fn merge(resolution: Resolution, current: Option<&str>) -> Command {
+fn merge(resolution: Resolution) -> Command {
     Command::from(HomeCommand::Merge {
         copy: MergeCopy::new(COPY).unwrap(),
-        choice: Some(choice(resolution, current, PACMAN_CONF)),
+        choice: Some(choice(resolution, PACMAN_CONF)),
     })
 }
 
@@ -101,7 +101,9 @@ fn the_whole_new_file_is_queued_with_the_marks_of_both() {
     let current = current();
     assert_eq!(
         harness.state().fixture.sent(),
-        [merge(Resolution::TakeCopy, Some(&current))]
+        [merge(Resolution::TakeCopy {
+            current: Some(mark(&current))
+        })]
     );
 }
 
@@ -117,7 +119,9 @@ fn taking_the_one_change_takes_the_whole_copy() {
     let current = current();
     assert_eq!(
         harness.state().fixture.sent(),
-        [merge(Resolution::TakeCopy, Some(&current))]
+        [merge(Resolution::TakeCopy {
+            current: Some(mark(&current))
+        })]
     );
 }
 
@@ -134,7 +138,9 @@ fn a_merge_without_a_pick_keeps_the_file_in_use() {
     let current = current();
     assert_eq!(
         harness.state().fixture.sent(),
-        [merge(Resolution::KeepCurrent, Some(&current))]
+        [merge(Resolution::KeepCurrent {
+            current: Some(mark(&current))
+        })]
     );
 }
 
@@ -171,7 +177,7 @@ fn a_copy_without_its_file_offers_to_take_its_place() {
 
     assert_eq!(
         harness.state().fixture.sent(),
-        [merge(Resolution::TakeCopy, None)]
+        [merge(Resolution::TakeCopy { current: None })]
     );
 }
 

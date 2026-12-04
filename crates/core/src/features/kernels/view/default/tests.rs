@@ -4,10 +4,11 @@ use toolbox_plan::testing::grub::{
 };
 use toolbox_plan::testing::sdboot::{BARE_METAL_BOOTCTL_LIST, IMAGE_BOOTCTL_LIST};
 use toolbox_plan::{GrubMenu, GrubPlatform, GrubState, PackageName};
+use toolbox_state::kernels::KernelReleases;
 use toolbox_state::packages::Origin;
 
 use super::{grub, sdboot};
-use crate::features::kernels::{Kernel, KernelReleases};
+use crate::features::kernels::Kernel;
 use crate::testing::features::kernels::{package, release};
 
 const LIMA_GARUDA: &str = "gnulinux-advanced-cd2fff21-4bb7-40f3-a158-406f545e11e6>gnulinux-linux-garuda-advanced-cd2fff21-4bb7-40f3-a158-406f545e11e6";

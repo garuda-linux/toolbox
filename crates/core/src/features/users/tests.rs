@@ -12,14 +12,14 @@ mod rows;
 use std::collections::BTreeSet;
 
 use toolbox_plan::{FullName, GroupName, HomeFolder, ShellPath, Toggle};
+use toolbox_state::accounts::{Accounts, CurrentUser};
+use toolbox_state::parts::AvailableShells;
 
 use super::rows::queued_memberships;
 use super::{
     Refusal, add_group, keep_user, remove_user, set_full_name, set_groups, set_locked, set_shell,
 };
-use crate::domains::{
-    Accounts, AvailableShells, CurrentUser, FullNames, LoginShells, RemovedUsers,
-};
+use crate::domains::{FullNames, LoginShells, RemovedUsers};
 use crate::test_support::{NOBODY_ID, group, group_name, membership, user, user_name};
 use crate::{ChangeSet, Snapshot};
 

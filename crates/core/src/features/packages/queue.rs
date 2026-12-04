@@ -6,10 +6,11 @@ mod tests;
 
 use toolbox_plan::{PackageName, Protection, Toggle};
 use toolbox_state::Part;
+use toolbox_state::parts::{InstalledPackages, SyncPackages};
 
 use super::protected;
 use super::protected::CascadeRefusal;
-use crate::domains::{InstalledPackages, Packages, SyncPackages};
+use crate::domains::Packages;
 use crate::features::{Refused, kernels};
 use crate::{ChangeSet, Snapshot};
 

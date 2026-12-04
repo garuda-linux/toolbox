@@ -4,7 +4,7 @@
 
 use egui::{Align, Label, Layout, Ui, vec2};
 use toolbox_gui_kit::fonts::{BODY, SECTION, SMALL, Weight};
-use toolbox_gui_kit::widgets::{Tone, card, card_row, rich, split_row, tag, text_link};
+use toolbox_gui_kit::widgets::{Place, Tone, card, card_row, rich, split_row, tag, text_link};
 use toolbox_gui_kit::{Loadable, UiExt as _, tokens};
 use toolbox_news::{News, Post, Source};
 use toolbox_plan::VariantArray as _;
@@ -84,7 +84,7 @@ const fn source_page_id(source: Source) -> &'static str {
 fn posts(ui: &mut Ui, news: &News) {
     card(ui, |ui| {
         for (index, post) in news.posts.iter().take(SHOWN).enumerate() {
-            card_row(ui, index == 0, |ui| row(ui, post));
+            card_row(ui, Place::at(index), |ui| row(ui, post));
         }
     });
 }
@@ -95,7 +95,7 @@ fn row(ui: &mut Ui, post: &Post) {
     ui.horizontal(|ui| {
         let date = post
             .published
-            .map(|time| dates::day(&ctx, time.as_second()))
+            .map(|time| dates::day(&ctx, time))
             .unwrap_or_default();
 
         let height = ui.spacing().interact_size.y;

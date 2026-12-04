@@ -2,7 +2,6 @@ pub mod boot;
 pub mod bootrepair;
 pub mod configs;
 pub mod console;
-pub mod diagnostics;
 pub mod discover;
 mod guard;
 pub mod kernels;
@@ -45,6 +44,22 @@ pub enum Refusal {
     GuardsWaiting { guard: Guard },
     /// A queued AUR build has no build order yet, so the plan cannot be made.
     OrderWaits { names: Vec<PackageName> },
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PlanEnd {
+    Succeeded,
+    Failed,
+}
+
+impl PlanEnd {
+    pub const fn of(succeeded: bool) -> Self {
+        if succeeded {
+            Self::Succeeded
+        } else {
+            Self::Failed
+        }
+    }
 }
 
 /// The rule a typed value breaks, without the parts no text shows.

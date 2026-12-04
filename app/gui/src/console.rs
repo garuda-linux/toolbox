@@ -5,10 +5,10 @@ mod tests;
 use mirror::MirrorWatch;
 use toolbox_core::features::console::ending::Ending;
 use toolbox_core::features::console::{REVIEW_HISTORY_LINES, StepKind};
-use toolbox_core::features::diagnostics::{Known, Redacted, redact};
 use toolbox_plan::protocol::{self, Failure, Mode};
 use toolbox_plan::{PackageName, Plan, StepId, TargetList};
 use toolbox_services::share::Upload;
+use toolbox_state::diagnostics::{Known, Redacted, redact};
 use toolbox_terminal::{Terminal, TerminalSize};
 
 use crate::apply::{PlanId, Problem, Report};
@@ -53,6 +53,13 @@ enum Review {
     Cut,
 }
 
+/// Why a plan was not run. The run's own failures are a [`Problem`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ConsoleRefusal {
+    /// Another plan runs.
+    Busy,
+}
+
 #[derive(Debug)]
 pub struct Console {
     terminal: Terminal,
@@ -60,8 +67,7 @@ pub struct Console {
     status: Status,
     problem: Option<Problem>,
     rejected: Option<String>,
-    /// A plan was refused because another one runs.
-    refused: bool,
+    refusal: Option<ConsoleRefusal>,
     cancel_waits: bool,
     review: Review,
     output: bool,
@@ -81,7 +87,7 @@ impl Console {
             status: Status::Idle,
             problem: None,
             rejected: None,
-            refused: false,
+            refusal: None,
             cancel_waits: false,
             review: Review::Whole,
             sent: PlanId::default(),
@@ -115,7 +121,7 @@ impl Console {
                 self.status = Status::Running;
                 self.problem = None;
                 self.rejected = None;
-                self.refused = false;
+                self.refusal = None;
                 self.cancel_waits = false;
                 self.mirror.started(plan);
             }
@@ -128,7 +134,7 @@ impl Console {
                 self.problem = Some(problem);
             }
             Report::PlanFinished { plan: _, succeeded } => {
-                self.refused = false;
+                self.refusal = None;
                 self.status = if succeeded {
                     Status::Succeeded
                 } else {
@@ -137,7 +143,7 @@ impl Console {
             }
             // A notice beside the run: the running plan keeps its status.
             Report::Busy { plan } => {
-                self.refused = true;
+                self.refusal = Some(ConsoleRefusal::Busy);
                 self.mirror.refused(plan);
             }
             Report::CancelWaits => self.cancel_waits = true,
@@ -207,10 +213,10 @@ impl Console {
         self.sent
     }
 
-    /// A plan of a page was not sent because another one runs. The
-    /// Console tells it as it tells the service's refusal.
-    pub const fn refuse(&mut self) {
-        self.refused = true;
+    /// A plan of a page that was not sent. The Console tells it as it
+    /// tells the service's refusal.
+    pub const fn set_refusal(&mut self, refusal: Option<ConsoleRefusal>) {
+        self.refusal = refusal;
     }
 
     /// The packages of a failed install whose mirror lacked a file, for
@@ -280,7 +286,7 @@ impl Console {
         self.status = Status::Idle;
         self.problem = None;
         self.rejected = None;
-        self.refused = false;
+        self.refusal = None;
         self.cancel_waits = false;
         self.mirror.clear();
         true
@@ -326,8 +332,8 @@ impl Console {
         self.status == Status::Running
     }
 
-    pub const fn refused(&self) -> bool {
-        self.refused
+    pub const fn refusal(&self) -> Option<ConsoleRefusal> {
+        self.refusal
     }
 
     pub const fn cancel_waits(&self) -> bool {

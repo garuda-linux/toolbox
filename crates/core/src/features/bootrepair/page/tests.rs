@@ -1,11 +1,13 @@
 use toolbox_plan::{DiskDevice, RootLayout, Toggle};
+use toolbox_state::bootrepair::{Firmware, RepairFacts, Tool};
 
 use super::{
     Booted, Facts, Offer, Progress, State, layout, state, system, target, targets, usual_target,
 };
+use crate::features::PlanEnd;
+use crate::features::bootrepair::Target;
 use crate::features::bootrepair::tests::listings::{BARE_METAL, laptop_from_the_live_iso};
 use crate::features::bootrepair::tests::{esp, facts, open};
-use crate::features::bootrepair::{Firmware, RepairFacts, Target, Tool};
 
 #[test]
 fn the_page_shows_on_the_live_iso_or_with_the_flag() {
@@ -38,9 +40,15 @@ fn the_state_follows_the_read_and_a_hidden_page_knows_nothing() {
 fn only_the_run_this_page_started_takes_an_outcome() {
     assert_eq!(Progress::Waiting.started(), Progress::Running);
     assert_eq!(Progress::Waiting.refused(), Progress::Busy);
-    assert_eq!(Progress::Running.finished(true), Progress::Succeeded);
-    assert_eq!(Progress::Running.finished(false), Progress::Failed);
-    assert_eq!(Progress::None.finished(true), Progress::None);
+    assert_eq!(
+        Progress::Running.finished(PlanEnd::Succeeded),
+        Progress::Succeeded
+    );
+    assert_eq!(
+        Progress::Running.finished(PlanEnd::Failed),
+        Progress::Failed
+    );
+    assert_eq!(Progress::None.finished(PlanEnd::Succeeded), Progress::None);
     assert_eq!(Progress::Succeeded.started(), Progress::Succeeded);
     assert_eq!(Progress::Failed.forgotten(), Progress::None);
     assert_eq!(Progress::Running.forgotten(), Progress::Running);

@@ -8,6 +8,7 @@ use toolbox_gui_kit::toasts;
 
 use super::App;
 use crate::command::ConsoleCommand;
+use crate::console::ConsoleRefusal;
 use crate::i18n;
 
 impl App {
@@ -38,7 +39,7 @@ impl App {
             .run_at_once(retry_after_upgrade(packages, upgrader))
             .is_none()
         {
-            self.console.refuse();
+            self.console.set_refusal(Some(ConsoleRefusal::Busy));
         }
     }
 

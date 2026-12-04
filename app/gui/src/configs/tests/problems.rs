@@ -5,7 +5,7 @@ use toolbox_plan::ConfigFilePath;
 use toolbox_system::ConfigReadError;
 use toolbox_system::pkexec::HelperError;
 
-use super::{Machine, configs_on, is_editor, settle};
+use super::{Machine, configs, configs_on, is_editor, settle};
 use crate::configs::jobs::{problem_of, stopped};
 
 /// The helper's sentence is a code the window words, and only the words the
@@ -67,5 +67,25 @@ fn a_link_to_a_file_that_is_never_written_fails_before_the_editor() {
     assert_eq!(
         configs.session().problem().map(|problem| problem.code),
         Some(ProblemCode::NotWritable)
+    );
+}
+
+/// The page shows a problem's detail as the system's own words, so the
+/// app's own reasons are codes with a Fluent text instead.
+#[test]
+fn a_file_of_the_user_without_a_home_folder_fails_with_a_code_of_its_own() {
+    let (_runtime, _machine, _folder, mut configs) = configs();
+    configs.open();
+    settle(&mut configs, |configs, _| configs.listing().is_some());
+
+    assert_eq!(configs.edit(&"fish".parse().unwrap()), Ok(None));
+    settle(&mut configs, |configs, _| {
+        configs.session().phase() == Phase::Failed
+    });
+
+    let problem = configs.session().problem().unwrap();
+    assert_eq!(
+        (problem.code, problem.detail().as_ref()),
+        (ProblemCode::NoHome, "")
     );
 }

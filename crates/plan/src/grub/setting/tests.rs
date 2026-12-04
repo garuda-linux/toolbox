@@ -1,10 +1,11 @@
 mod background;
+mod switches;
 
 use super::{
     DefaultEntry, GrubKey, GrubSetting, GrubSettings, GrubState, InvalidGrubSettingsError,
 };
 use crate::{
-    GrubPicture, GrubThemeFile, GrubTimeout, KernelParameter, KernelParameters, MenuEntryId,
+    GrubPicture, GrubThemeFile, GrubTimeout, KernelParameter, KernelParameters, MenuEntryId, Toggle,
 };
 
 /// `/etc/default/grub` of the Garuda Lima image, close to GRUB's stock file.
@@ -43,11 +44,11 @@ fn the_lima_file_reads_with_its_theme_and_os_prober() {
         GrubState::read(LIMA),
         GrubState {
             default: Ok(DefaultEntry::Entry(MenuEntryId::new("0").unwrap())),
-            timeout: Some(5),
+            timeout: GrubTimeout::new(5).ok(),
             kernel_parameters: Ok(parameters("loglevel=3 quiet")),
-            submenus: true,
-            save_default: false,
-            os_prober: true,
+            submenus: Toggle::On,
+            save_default: Toggle::Off,
+            os_prober: Toggle::On,
             background: None,
             menu_picture: None,
             theme: Some(Ok(GrubThemeFile::new(LIMA_THEME).unwrap())),
@@ -71,8 +72,8 @@ fn the_installed_file_reads_with_its_single_quoted_command_line() {
         state.kernel_parameters.as_ref().map(ToString::to_string),
         Ok("quiet loglevel=3".to_owned())
     );
-    assert!(state.os_prober);
-    assert!(state.submenus);
+    assert_eq!(state.os_prober, Toggle::On);
+    assert_eq!(state.submenus, Toggle::On);
     assert!(state.kernel_parameters.as_ref().unwrap().contains("quiet"));
     assert!(!state.kernel_parameters.as_ref().unwrap().contains("splash"));
 }
@@ -85,20 +86,9 @@ fn an_empty_file_reads_as_grubs_defaults() {
         state.default,
         Ok(DefaultEntry::Entry(MenuEntryId::new("0").unwrap()))
     );
-    assert_eq!(state.timeout, Some(5));
+    assert_eq!(state.timeout, GrubTimeout::new(5).ok());
     assert_eq!(state.kernel_parameters, Ok(KernelParameters::default()));
-    assert!(state.submenus && !state.save_default && !state.os_prober);
-}
-
-#[test]
-fn every_spelling_of_no_submenus_counts() {
-    for value in ["y", "yes", "true", "\"y\""] {
-        assert!(!GrubState::read(&format!("GRUB_DISABLE_SUBMENU={value}\n")).submenus);
-    }
-
-    for value in ["n", "false", "\"\""] {
-        assert!(GrubState::read(&format!("GRUB_DISABLE_SUBMENU={value}\n")).submenus);
-    }
+    assert!(state.submenus.is_on() && !state.save_default.is_on() && !state.os_prober.is_on());
 }
 
 /// The page leaves a command line alone that it could not write back
@@ -112,7 +102,14 @@ fn a_command_line_with_quotes_is_not_taken_apart() {
         Err(toolbox_text::plain("quiet acpi_osi=\"Windows 2015\""))
     );
     assert_eq!(GrubState::read("GRUB_TIMEOUT=soon\n").timeout, None);
-    assert_eq!(GrubState::read("GRUB_TIMEOUT=-1\n").timeout, Some(-1));
+    assert_eq!(
+        GrubState::read("GRUB_TIMEOUT=-5\n").timeout,
+        Some(GrubTimeout::WaitForKey)
+    );
+    assert_eq!(
+        GrubState::read("GRUB_TIMEOUT=500\n").timeout,
+        GrubTimeout::new(300).ok()
+    );
 }
 
 #[test]
@@ -131,32 +128,32 @@ fn settings_write_their_variables_and_values() {
             Some("quiet splash"),
         ),
         (
-            GrubSetting::Submenus(false),
+            GrubSetting::Submenus(Toggle::Off),
             "GRUB_DISABLE_SUBMENU",
             Some("y"),
         ),
         (
-            GrubSetting::Submenus(true),
+            GrubSetting::Submenus(Toggle::On),
             "GRUB_DISABLE_SUBMENU",
             Some("n"),
         ),
         (
-            GrubSetting::SaveDefault(true),
+            GrubSetting::SaveDefault(Toggle::On),
             "GRUB_SAVEDEFAULT",
             Some("true"),
         ),
         (
-            GrubSetting::SaveDefault(false),
+            GrubSetting::SaveDefault(Toggle::Off),
             "GRUB_SAVEDEFAULT",
             Some("false"),
         ),
         (
-            GrubSetting::OsProber(true),
+            GrubSetting::OsProber(Toggle::On),
             "GRUB_DISABLE_OS_PROBER",
             Some("false"),
         ),
         (
-            GrubSetting::OsProber(false),
+            GrubSetting::OsProber(Toggle::Off),
             "GRUB_DISABLE_OS_PROBER",
             Some("true"),
         ),
@@ -180,9 +177,9 @@ fn a_setting_changes_its_line_and_is_met_afterwards() {
         entry("gnulinux-advanced-1>gnulinux-linux-lts-1"),
         timeout(12),
         GrubSetting::KernelParameters(parameters("quiet splash mitigations=off")),
-        GrubSetting::Submenus(false),
-        GrubSetting::SaveDefault(true),
-        GrubSetting::OsProber(false),
+        GrubSetting::Submenus(Toggle::Off),
+        GrubSetting::SaveDefault(Toggle::On),
+        GrubSetting::OsProber(Toggle::Off),
         GrubSetting::Background(Some(GrubPicture::new("/usr/share/my-wall.png").unwrap())),
         GrubSetting::Theme(Some(
             GrubThemeFile::new("/usr/share/grub/themes/x/theme.txt").unwrap(),
@@ -208,9 +205,9 @@ fn what_the_file_or_grubs_default_already_says_is_met() {
         entry("0"),
         timeout(5),
         GrubSetting::KernelParameters(parameters("loglevel=3 quiet")),
-        GrubSetting::Submenus(true),
-        GrubSetting::SaveDefault(false),
-        GrubSetting::OsProber(true),
+        GrubSetting::Submenus(Toggle::On),
+        GrubSetting::SaveDefault(Toggle::Off),
+        GrubSetting::OsProber(Toggle::On),
         GrubSetting::Background(None),
         GrubSetting::Theme(Some(GrubThemeFile::new(LIMA_THEME).unwrap())),
     ] {
@@ -233,7 +230,7 @@ fn clearing_the_theme_comments_it_out() {
 fn several_settings_are_one_edit_with_the_rest_untouched() {
     let settings = GrubSettings::new(vec![
         GrubSetting::Default(DefaultEntry::Saved),
-        GrubSetting::SaveDefault(true),
+        GrubSetting::SaveDefault(Toggle::On),
         timeout(3),
     ])
     .unwrap();
