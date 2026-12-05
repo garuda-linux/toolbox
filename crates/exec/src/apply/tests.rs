@@ -33,6 +33,8 @@ struct FakeRunner {
     finish_after: Option<usize>,
     /// One answer per wait at a gate, then go on.
     proceeds: VecDeque<bool>,
+    /// What each `run` prints, in the chunks the terminal hands over.
+    printed: VecDeque<Vec<String>>,
 }
 
 impl Runner for FakeRunner {
@@ -47,8 +49,12 @@ impl Runner for FakeRunner {
         self.proceeds.pop_front().unwrap_or(true)
     }
 
-    fn run(&mut self, _step: StepId, command: &Command, _sink: &mut dyn EventSink) -> Outcome {
+    fn run(&mut self, step: StepId, command: &Command, sink: &mut dyn EventSink) -> Outcome {
         self.ran.push(command.to_string());
+
+        for data in self.printed.pop_front().unwrap_or_default() {
+            sink.send(Event::Output { step, data });
+        }
 
         assert!(
             !self

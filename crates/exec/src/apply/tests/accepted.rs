@@ -8,6 +8,10 @@ use toolbox_plan::{KernelModule, RootAction, StepId};
 
 use super::{FakeRunner, finished, request, run};
 
+/// Python 3.14 in a terminal, crashed with exit code 1, as `script`
+/// recorded it.
+const TRACEBACK: &str = include_str!("../fixtures/bare-metal/python-traceback");
+
 fn load(runner: &mut FakeRunner) -> (bool, Vec<Event>) {
     let mut events = Vec::new();
     let ok = run(
@@ -98,4 +102,46 @@ fn another_exit_code_of_the_same_part_still_fails_the_step() {
     assert!(!ok);
     assert_eq!(finished(&events), [(StepId::new(1), exited(3))]);
     assert_eq!(said(&events), "");
+}
+
+fn health(printed: Vec<String>) -> (bool, Vec<Event>) {
+    let mut runner = FakeRunner {
+        outcomes: VecDeque::from([exited(1)]),
+        printed: VecDeque::from([printed]),
+        ..FakeRunner::default()
+    };
+
+    let mut events = Vec::new();
+    let ok = run(
+        &request(Mode::Run, vec![RootAction::GarudaHealthFix]),
+        &mut runner,
+        &mut events,
+    );
+
+    (ok, events)
+}
+
+#[test]
+fn garuda_healths_findings_end_the_step_well() {
+    let (ok, events) = health(vec!["[ERROR] a finding\r\n".to_owned()]);
+
+    assert!(ok);
+    assert_eq!(finished(&events), [(StepId::new(1), Outcome::Succeeded)]);
+    assert!(said(&events).contains("found something"), "{events:?}");
+}
+
+/// The terminal hands the crash over in two chunks, cut inside the
+/// marker, and a report line comes first.
+#[test]
+fn a_python_crash_with_the_same_exit_code_still_fails_the_step() {
+    let (head, tail) = TRACEBACK.split_at(10);
+    let (ok, events) = health(vec![
+        "[ERROR] a finding\r\n".to_owned(),
+        head.to_owned(),
+        tail.to_owned(),
+    ]);
+
+    assert!(!ok);
+    assert_eq!(finished(&events), [(StepId::new(1), exited(1))]);
+    assert!(!said(&events).contains("found something"), "{events:?}");
 }

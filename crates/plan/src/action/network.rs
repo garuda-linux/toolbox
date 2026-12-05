@@ -32,6 +32,7 @@ pub(super) fn load_module(module: &KernelModule) -> Vec<Invocation> {
             accepted: Accepted {
                 code: PKILL_NO_MATCH,
                 means: "exit code 1: no wpa_supplicant ran, which is fine",
+                unless_printed: None,
             },
         },
         start_network_manager(),

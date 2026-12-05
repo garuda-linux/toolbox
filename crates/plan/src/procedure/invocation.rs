@@ -70,6 +70,9 @@ pub struct Accepted {
     /// Shown after `#` on the Review page and said in the step's output
     /// when the program ended with `code`.
     pub means: &'static str,
+    /// Text whose appearance in the output turns `code` back into a
+    /// failure: the program crashed with the code it also answers with.
+    pub unless_printed: Option<&'static str>,
 }
 
 impl fmt::Display for Invocation {

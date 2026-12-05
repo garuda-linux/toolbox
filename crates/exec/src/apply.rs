@@ -1,6 +1,7 @@
 //! How a single command runs is the [`Runner`]'s business, so this order of events is tested without root or real programs.
 //! The helper runs root steps with it, the app user steps.
 
+mod accepting;
 mod runner;
 mod targets;
 #[cfg(test)]
@@ -10,7 +11,7 @@ use core::panic::AssertUnwindSafe;
 use std::panic;
 use std::path::Path;
 
-use toolbox_plan::procedure::{Accepted, Builtin, Command, Invocation};
+use toolbox_plan::procedure::{Builtin, Command, Invocation};
 use toolbox_plan::protocol::{Event, Failure, Leftover, Mode, Outcome};
 use toolbox_plan::{Step, StepId};
 
@@ -255,7 +256,7 @@ fn run_once(
         } => runner.run_always(step, command, sink),
         Invocation::Run(command) => runner.run(step, command, sink),
         Invocation::RunAccepting { command, accepted } => {
-            accepting(step, runner.run(step, command, sink), *accepted, sink)
+            accepting::run(step, command, *accepted, runner, sink)
         }
         Invocation::RunWithTargetsFrom { query, run } => {
             targets::repeated(step, query, run, runner, sink)
@@ -349,27 +350,6 @@ fn builtin_step(
         runner.run(step, command, sink)
     })
     .unwrap_or_else(|error| failure(step, sink, error))
-}
-
-fn accepting(
-    step: StepId,
-    outcome: Outcome,
-    accepted: Accepted,
-    sink: &mut dyn EventSink,
-) -> Outcome {
-    match outcome {
-        Outcome::Failed {
-            cause: Failure::ExitCode { code },
-            cleanup_failed: _,
-        } if code == accepted.code => note(step, sink, accepted.means, Outcome::Succeeded),
-        Outcome::Succeeded
-        | Outcome::Skipped
-        | Outcome::Cancelled
-        | Outcome::Failed {
-            cause: _,
-            cleanup_failed: _,
-        } => outcome,
-    }
 }
 
 fn rebuilt(

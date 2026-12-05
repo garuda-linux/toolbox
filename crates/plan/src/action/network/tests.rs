@@ -43,7 +43,8 @@ fn a_load_accepts_only_that_no_wpa_supplicant_ran_and_network_manager_always_sta
             command: _,
             accepted: Accepted {
                 code: 1_i32,
-                means: _
+                means: _,
+                unless_printed: None,
             }
         }
     ));

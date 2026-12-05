@@ -19,7 +19,8 @@ fn garuda_health_checks_as_the_user() {
 }
 
 /// garuda-health exits 1 when it finds something. Its other codes, 2 for
-/// a usage error among them, still fail the step.
+/// a usage error among them, still fail the step, and so does exit 1 after
+/// a Python traceback.
 #[test]
 fn only_garuda_healths_findings_end_its_run_well() {
     for procedure in [
@@ -33,7 +34,8 @@ fn only_garuda_healths_findings_end_its_run_well() {
                     command: _,
                     accepted: Accepted {
                         code: 1_i32,
-                        means: _
+                        means: _,
+                        unless_printed: Some("Traceback (most recent call last):"),
                     }
                 }]
             ),

@@ -1,0 +1,5 @@
+Traceback (most recent call last):
+  File [35m"<string>"[0m, line [35m1[0m, in [35m<module>[0m
+    raise SystemExit([31m1[0m[1;31m/[0m[31m0[0m)
+                     [31m~[0m[1;31m^[0m[31m~[0m
+[1;35mZeroDivisionError[0m: [35mdivision by zero[0m

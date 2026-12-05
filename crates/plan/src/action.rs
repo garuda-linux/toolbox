@@ -320,13 +320,15 @@ const fn run(command: Command) -> Invocation {
 }
 
 /// garuda-health exits 1 when it finds an issue of low severity or above,
-/// with or without `--fix`. That is its answer, not a failure.
+/// with or without `--fix`. That is its answer, not a failure. Python
+/// exits 1 on an uncaught exception too, and then prints a traceback.
 fn garuda_health<const N: usize>(args: [&str; N]) -> Invocation {
     Invocation::RunAccepting {
         command: Command::new(Program::GarudaHealth).args(args),
         accepted: Accepted {
             code: 1,
             means: "exit code 1: garuda-health found something, see its report",
+            unless_printed: Some("Traceback (most recent call last):"),
         },
     }
 }

@@ -143,7 +143,8 @@ password.
 `garuda-health` ends with exit code 1 when it finds something. The
 **Console** then shows its report and the note `exit code 1: garuda-health
 found something, see its report`, and the step counts as done. Any other
-exit code fails the step.
+exit code fails the step. So does exit code 1 after a Python traceback,
+because then `garuda-health` crashed instead of finishing its check.
 
 > **Warning:** **Full reset** and **Reinstall packages** reinstall every
 > package. This takes a long time and downloads a large amount of data.
