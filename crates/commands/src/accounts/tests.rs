@@ -1,3 +1,5 @@
+mod locks;
+
 use toolbox_cli::Exit;
 use toolbox_cli::args::{
     AddUser, Confirm, EditUser, GroupArgs, PasswordSource, RemoveUser, UserArgs,

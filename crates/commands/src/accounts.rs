@@ -4,6 +4,7 @@
 #[cfg(test)]
 mod tests;
 
+use std::borrow::Cow;
 use std::collections::BTreeSet;
 
 use tokio::runtime::Runtime;
@@ -23,6 +24,7 @@ use toolbox_plan::{
     FullName, GroupName, HomeChange, HomeFiles, HomeFolder, Password, Plan, Toggle, UserName,
 };
 use toolbox_state::Snapshot;
+use toolbox_state::accounts::AccountLockFlags;
 
 use super::act::run;
 use super::change::{Refused, fresh, why};
@@ -53,13 +55,18 @@ pub fn users_command(command: UsersCommand, runtime: &Runtime, out: &mut Out<'_>
 
             run(planned, args.confirm, None, runtime, out)
         }
-        UsersCommand::Lock(args) => run(
-            lock(&args, Toggle::On, &snapshot),
-            args.confirm,
-            None,
-            runtime,
-            out,
-        ),
+        UsersCommand::Lock(args) => {
+            let read = || crate::root::locks(out.settings());
+            let snapshot = with_lock_flags(&snapshot, Toggle::On, read);
+
+            run(
+                lock(&args, Toggle::On, &snapshot),
+                args.confirm,
+                None,
+                runtime,
+                out,
+            )
+        }
         UsersCommand::Unlock(args) => run(
             lock(&args, Toggle::Off, &snapshot),
             args.confirm,
@@ -190,6 +197,26 @@ pub fn password(
 /// [`Refused`] for an unknown user or what the page refuses.
 pub fn lock(args: &UserArgs, locked: Toggle, snapshot: &Snapshot) -> Result<Plan, Refused> {
     fresh(|changes| lock_onto(args, locked, snapshot, changes))
+}
+
+/// `snapshot` with the lock flags of `read` for a lock, which waits for
+/// them when it locks an admin. `queue apply` reads them the same way.
+pub fn with_lock_flags(
+    snapshot: &Snapshot,
+    locked: Toggle,
+    read: impl FnOnce() -> Option<AccountLockFlags>,
+) -> Cow<'_, Snapshot> {
+    if !locked.is_on() || snapshot.part::<AccountLockFlags>().is_some() {
+        return Cow::Borrowed(snapshot);
+    }
+
+    let Some(flags) = read() else {
+        return Cow::Borrowed(snapshot);
+    };
+
+    let mut joined = snapshot.clone();
+    joined.insert(flags);
+    Cow::Owned(joined)
 }
 
 /// # Errors

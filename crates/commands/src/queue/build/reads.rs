@@ -9,6 +9,7 @@ use toolbox_core::features::maintenance::Program;
 use toolbox_plan::sdboot::SdBootMenu;
 use toolbox_plan::{MergeCopy, UnitScope};
 use toolbox_services::programs::Programs;
+use toolbox_state::accounts::AccountLockFlags;
 use toolbox_state::kernels::DkmsEntry;
 use toolbox_system::systemd::{Systemd, UnitList, UnitLister as _};
 use toolbox_system::{Dkms, MergePair, ProbeError, SystemConfigFiles, read_pair};
@@ -32,10 +33,13 @@ pub trait SystemReads {
 
     /// The systemd-boot menu, which a loader setting is checked against.
     fn boot_menu(&self) -> Option<SdBootMenu>;
+
+    /// The lock flags of the accounts, which a lock of an admin waits for.
+    fn locks(&self) -> Option<AccountLockFlags>;
 }
 
 /// The real system: systemd over D-Bus, `dkms status`, the programs on
-/// disk and the boot menu through the helper.
+/// disk, the boot menu and the lock flags through the helper.
 pub struct LiveReads<'a> {
     pub runtime: &'a Runtime,
     /// For the helper's password prompt.
@@ -63,5 +67,9 @@ impl SystemReads for LiveReads<'_> {
 
     fn boot_menu(&self) -> Option<SdBootMenu> {
         crate::boot::sdboot::read_menu(self.settings)
+    }
+
+    fn locks(&self) -> Option<AccountLockFlags> {
+        crate::root::locks(self.settings)
     }
 }

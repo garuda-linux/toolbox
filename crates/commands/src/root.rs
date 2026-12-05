@@ -10,7 +10,9 @@ use toolbox_cli::confirm::Prompt as _;
 use toolbox_plan::protocol::Mode;
 use toolbox_services::apply::{HelperLauncher, Launcher};
 use toolbox_state::Snapshot;
+use toolbox_state::accounts::AccountLockFlags;
 use toolbox_state::aur::{AurRoute, RouteKind};
+use toolbox_system::{HelperLocks, LockSource as _};
 
 use super::out::{OutputSettings, warn};
 use super::terminal::Terminal;
@@ -55,6 +57,17 @@ pub fn helper(settings: OutputSettings) -> HelperLauncher {
         warn(settings, SUDO_NOTE);
         sudo
     })
+}
+
+/// The lock flags as the helper names them, `None` while it does not answer.
+pub fn locks(settings: OutputSettings) -> Option<AccountLockFlags> {
+    HelperLocks(Arc::new(helper(settings)))
+        .locks()
+        .inspect_err(|problem| {
+            tracing::warn!("the lock state of accounts is unknown: {problem:?}");
+        })
+        .ok()
+        .map(AccountLockFlags)
 }
 
 /// How a change reaches the root helper: sudo after a run where pkexec could

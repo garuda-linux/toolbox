@@ -14,6 +14,7 @@ use toolbox_plan::sdboot::SdBootMenu;
 use toolbox_plan::{FetchRefusal, MergeCopy, PackageName, UnitScope};
 use toolbox_services::catalogs::Catalogs;
 use toolbox_state::Snapshot;
+use toolbox_state::accounts::AccountLockFlags;
 use toolbox_state::aur::{AurIndex, AurPackage, AurRoute, RouteKind};
 use toolbox_state::kernels::DkmsEntry;
 use toolbox_state::parts::InstalledPackages;
@@ -102,6 +103,10 @@ impl SystemReads for FakeSystem {
 
     fn boot_menu(&self) -> Option<SdBootMenu> {
         self.menu.clone()
+    }
+
+    fn locks(&self) -> Option<AccountLockFlags> {
+        None
     }
 }
 

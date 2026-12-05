@@ -20,7 +20,7 @@ use toolbox_services::unprobed::{Needs, UnprobedReads, joined};
 use toolbox_state::Snapshot;
 use toolbox_state::accounts::AccountLockFlags;
 use toolbox_state::boot::CurrentLoader;
-use toolbox_system::{AurOrderSource, HelperLocks, LockSource as _};
+use toolbox_system::AurOrderSource;
 
 use super::said::say;
 use crate::change::Refused;
@@ -36,13 +36,7 @@ pub(super) struct HelperReads<'a> {
 
 impl UnprobedReads for HelperReads<'_> {
     fn locks(&self) -> Option<AccountLockFlags> {
-        HelperLocks(Arc::new(crate::root::helper(self.settings)))
-            .locks()
-            .inspect_err(|problem| {
-                tracing::warn!("the lock state of accounts is unknown: {problem:?}");
-            })
-            .ok()
-            .map(AccountLockFlags)
+        crate::root::locks(self.settings)
     }
 
     fn aur_names(&self) -> Option<Arc<AurNames>> {

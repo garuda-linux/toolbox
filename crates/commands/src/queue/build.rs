@@ -78,7 +78,10 @@ pub fn build(
         Queueable::Locale(args, want) => locales::switch_onto(args, want, snapshot, changes),
         Queueable::SystemLocale(args) => locales::system_locale_onto(args, snapshot, changes),
         Queueable::EditUser(args) => accounts::edit_onto(args, snapshot, changes),
-        Queueable::Lock(args, locked) => accounts::lock_onto(args, locked, snapshot, changes),
+        Queueable::Lock(args, locked) => {
+            let joined = accounts::with_lock_flags(snapshot, locked, || system.locks());
+            accounts::lock_onto(args, locked, &joined, changes)
+        }
         Queueable::RemoveUser(args) => accounts::remove_onto(args, snapshot, changes),
         Queueable::Group(args, wanted) => accounts::group_onto(args, wanted, snapshot, changes),
         Queueable::BootSet(args)
