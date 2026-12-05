@@ -425,6 +425,11 @@ ask first. `maintenance run <id>` runs one now, as its **Run Now** button
 does. The repairs that reinstall packages or throw settings away (marked
 "asks first") want their id typed instead of `y`, or `--yes`.
 
+`maintenance run health-check` and `health-fix` end with exit code 0 when
+`garuda-health` finds something: its report lists the findings, followed by
+`exit code 1: garuda-health found something, see its report`. Any other
+exit code of `garuda-health` is a failure, exit code 1.
+
 `maintenance run rank-mirrors` is the page's **Refresh Chaotic-AUR
 mirrors**: `rate-mirrors` ranks the mirrors by speed, then the fastest are
 saved as root. If `rate-mirrors` is missing, its package is installed first.

@@ -4,7 +4,7 @@ use super::packages::{
     install, install_built, install_dependencies, mark_dependencies, refresh_keyring, remote,
     remove, remove_make_dependencies, remove_orphans, upgrade,
 };
-use super::{RootAction, accounts, boot, network, on_units, repair, run, settings};
+use super::{RootAction, accounts, boot, garuda_health, network, on_units, repair, run, settings};
 use crate::Mirrorlist;
 use crate::procedure::{Builtin, Command, Invocation, Program};
 
@@ -33,7 +33,7 @@ impl RootAction {
             Self::RefreshKeyring => vec![run(refresh_keyring())],
             Self::RemoveDatabaseLock => vec![Invocation::Builtin(Builtin::RemoveDatabaseLock)],
             Self::GarudaUpdateRemote { action } => vec![run(remote(*action))],
-            Self::GarudaHealthFix => vec![run(Command::new(Program::GarudaHealth).arg("--fix"))],
+            Self::GarudaHealthFix => vec![garuda_health(["--fix"])],
             Self::ChrootInstallation => vec![run(Command::new(Program::GarudaChroot).arg("-a"))],
             Self::InstallMirrorlist { mirrorlist } => install_mirrorlist(mirrorlist),
             Self::EnableUnits { units } => on_units(["enable", "--now"], units),

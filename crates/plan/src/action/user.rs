@@ -3,7 +3,7 @@ mod tests;
 
 use serde::{Deserialize, Serialize};
 
-use super::{TargetList, UnitOperation, UnitScope, network, on_units, run};
+use super::{TargetList, UnitOperation, UnitScope, garuda_health, network, on_units, run};
 use crate::procedure::{Builtin, Command, Invocation, Program};
 use crate::{
     BuildRun, ConfigReload, EditCopy, Editor, HomeWrite, HopLimit, HostName, PackageName,
@@ -123,7 +123,7 @@ impl UserAction {
             Self::UnitLogs { unit, scope } => vec![run(journal(*scope)
                 .args(["--no-pager", "-n", JOURNAL_LINES, "-u"])
                 .arg(unit.as_str()))],
-            Self::GarudaHealth => vec![run(Command::new(Program::GarudaHealth))],
+            Self::GarudaHealth => vec![garuda_health([])],
             Self::ReloadConfig { target } => vec![run(target.command())],
             Self::EditFile { editor, copy } => vec![run(editor.command(copy))],
             Self::WriteHomeFile { write } => vec![write.invocation()],

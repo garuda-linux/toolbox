@@ -25,7 +25,7 @@ pub use unit::{UnitOperation, UnitScope};
 pub use update::{RemoteAction, Upgrader};
 pub use user::UserAction;
 
-use crate::procedure::{Command, Invocation, Program};
+use crate::procedure::{Accepted, Command, Invocation, Program};
 use crate::sdboot::LoaderChange;
 use crate::{
     BuildRun, ConfigWrite, DkmsBuild, DnsProvider, FullName, GarudaUpdateFlag, GroupName,
@@ -316,6 +316,18 @@ where
 
 const fn run(command: Command) -> Invocation {
     Invocation::Run(command)
+}
+
+/// garuda-health exits 1 when it finds an issue of low severity or above,
+/// with or without `--fix`. That is its answer, not a failure.
+fn garuda_health<const N: usize>(args: [&str; N]) -> Invocation {
+    Invocation::RunAccepting {
+        command: Command::new(Program::GarudaHealth).args(args),
+        accepted: Accepted {
+            code: 1,
+            means: "exit code 1: garuda-health found something, see its report",
+        },
+    }
 }
 
 fn systemctl<const N: usize>(args: [&str; N]) -> Command {

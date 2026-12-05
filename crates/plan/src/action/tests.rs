@@ -1,4 +1,5 @@
 mod aur;
+mod health;
 mod make_dependencies;
 mod switches;
 
@@ -140,11 +141,6 @@ fn remote_actions_are_kebab_case_on_the_wire() {
 }
 
 #[test]
-fn garuda_health_fixes_as_root() {
-    assert_eq!(shown(&RootAction::GarudaHealthFix), ["garuda-health --fix"]);
-}
-
-#[test]
 fn the_chroot_enters_the_installed_system() {
     assert_eq!(shown(&RootAction::ChrootInstallation), ["garuda-chroot -a"]);
     assert_eq!(
@@ -260,11 +256,6 @@ fn user_units_go_through_the_user_manager() {
         shown_user(&action),
         ["systemctl --user enable --now -- psd.service"]
     );
-}
-
-#[test]
-fn garuda_health_checks_as_the_user() {
-    assert_eq!(shown_user(&UserAction::GarudaHealth), ["garuda-health"]);
 }
 
 #[test]
