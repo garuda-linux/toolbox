@@ -174,13 +174,16 @@ For example:
 
 ```console
 $ garuda-toolbox update
-$ garuda-toolbox update --aur --yes
+$ garuda-toolbox update --yes
 ```
 
 `update` updates the system now, through garuda-update where it is
 installed. `--aur` also updates the outdated AUR packages after it. Their
 build files are shown first, as for `install --aur`, and the review asks
-before the system update starts. The packages keep their install reason.
+before the system update starts. `--yes` does not skip the review, and
+`--json` refuses such a plan, so `update --aur` needs a terminal and cannot
+run in a script. `update --yes` without `--aur` can. The packages keep
+their install reason.
 When the helper cannot use the build folder, or paru gives no build order,
 paru updates them instead, running as you.
 

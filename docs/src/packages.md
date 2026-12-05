@@ -177,6 +177,9 @@ terminal where the password dialog of pkexec works for AUR packages.
 are outdated. Their build files are shown as in the install above, and the
 review asks once for all of them, before the system update starts. If you
 decline, nothing changes. An updated package keeps the install reason it has.
+`--yes` does not skip the review, and `--json` refuses such a plan, so the
+command needs a terminal. A script runs `garuda-toolbox update --yes`
+without `--aur`.
 
 On a setup that cannot use the build folder, paru updates the AUR packages
 the old way instead. One outdated package without a build order also makes
