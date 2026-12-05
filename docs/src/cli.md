@@ -626,7 +626,9 @@ question as every change, so it takes `--yes`, `--dry-run` and `--json`.
 do it now, until the next start, as the driver's **Load** and **Unload**
 buttons do. `public-address` asks geoip.kde.org,
 as the page's **Show Public Address** does, and nothing is kept. `ping` and
-`traceroute` run in the terminal and change nothing.
+`traceroute` run in the terminal and change nothing. They print the
+program's own text, so `--json` is refused as a wrong argument with exit
+code 2, as for `diagnostics`.
 
 ### System Tweaks
 

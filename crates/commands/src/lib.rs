@@ -120,7 +120,9 @@ pub fn main(command: Command, options: Options) -> Exit {
 }
 
 fn run(command: Command, runtime: &Runtime, no_pager: bool, mut settings: OutputSettings) -> Exit {
-    if let Some(refused) = diagnostics::json_refused(&command) {
+    if let Some(refused) =
+        diagnostics::json_refused(&command).or_else(|| network::json_refused(&command))
+    {
         write!(std::io::stderr(), "{refused}").ok();
         return Exit::Usage;
     }

@@ -3,6 +3,7 @@ mod radio;
 mod status;
 #[cfg(test)]
 mod tests;
+mod text_only;
 
 use core::net::IpAddr;
 use std::borrow::Cow;
@@ -12,6 +13,7 @@ use interfaces::{InterfaceView, interface_views};
 use radio::radio;
 use serde::Serialize;
 use status::status;
+pub use text_only::json_refused;
 use tokio::runtime::Runtime;
 use toolbox_cli::Exit;
 use toolbox_cli::args::{Confirm, DriversCommand, ModuleArgs, NetworkCommand, Read, ReadList};

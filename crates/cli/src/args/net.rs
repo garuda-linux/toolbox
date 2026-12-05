@@ -143,6 +143,10 @@ pub struct PingArgs {
         value_parser = clap::value_parser!(u32).range(1..=MAX_PING_TIMEOUT_SECONDS)
     )]
     pub timeout: u32,
+
+    /// Refused: ping prints its own text.
+    #[arg(long, hide = true)]
+    pub json: bool,
 }
 
 #[derive(Debug, Args)]
@@ -153,6 +157,10 @@ pub struct TraceArgs {
     /// The most hops.
     #[arg(long, default_value_t = DEFAULT_HOPS, value_parser = clap::value_parser!(u32).range(1..=MAX_HOPS))]
     pub max_hops: u32,
+
+    /// Refused: traceroute prints its own text.
+    #[arg(long, hide = true)]
+    pub json: bool,
 }
 
 #[derive(Debug, Subcommand)]
