@@ -123,7 +123,7 @@ impl fmt::Display for Reason {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
-#[error("invalid {kind} `{}`: {reason}", Shown::new(.value))]
+#[error("invalid {kind} `{}`: {}", Shown::new(.value), reason_text(*.kind, *.reason))]
 pub struct InvalidNameError {
     kind: NameKind,
     value: String,
@@ -312,5 +312,17 @@ where
     {
         let value = String::deserialize(deserializer)?;
         Self::new(value).map_err(serde::de::Error::custom)
+    }
+}
+
+/// `reason` in words for a value of `kind`. The start of an account name
+/// is a rule of what may come first, so naming the one character that came
+/// would leave the rule unsaid.
+fn reason_text(kind: NameKind, reason: Reason) -> String {
+    match (kind, reason) {
+        (NameKind::User | NameKind::Group, Reason::InvalidStart(_)) => {
+            "it must start with a lowercase letter or `_`".to_owned()
+        }
+        _ => reason.to_string(),
     }
 }

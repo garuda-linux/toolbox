@@ -381,3 +381,17 @@ fn names_read_as_their_text_and_parse_from_it() {
     assert_eq!(PackageName::from_str("linux-zen").unwrap(), name);
     assert_eq!(PackageName::try_from("linux-zen".to_owned()).unwrap(), name);
 }
+
+/// An account name breaks the start rule with any first character that is
+/// no lowercase letter or `_`, so the message names that rule.
+#[test]
+fn an_account_name_with_a_wrong_start_names_the_rule() {
+    assert_eq!(
+        UserName::new("Bad User").unwrap_err().to_string(),
+        "invalid user name `Bad User`: it must start with a lowercase letter or `_`"
+    );
+    assert_eq!(
+        GroupName::new("1st").unwrap_err().to_string(),
+        "invalid group name `1st`: it must start with a lowercase letter or `_`"
+    );
+}
