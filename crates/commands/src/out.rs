@@ -10,6 +10,7 @@ use core::num::NonZeroUsize;
 use std::borrow::Cow;
 use std::fmt;
 use std::io::{self, IsTerminal as _, Write};
+use std::time::Instant;
 
 use serde::Serialize;
 use toolbox_cli::Exit;
@@ -63,6 +64,8 @@ pub struct Out<'w> {
     /// The kind of the first write that failed. Later writes go on, so the
     /// command ends as it would and the run reports the loss once.
     failed: Option<io::ErrorKind>,
+    /// When the command started its work, for the closing time of a change.
+    begun: Instant,
 }
 
 /// What a run left once its output is flushed.
@@ -78,6 +81,7 @@ impl<'w> Out<'w> {
             settings,
             kept: Vec::new(),
             failed: None,
+            begun: Instant::now(),
         }
     }
 
@@ -91,6 +95,10 @@ impl<'w> Out<'w> {
 
     pub const fn settings(&self) -> OutputSettings {
         self.settings
+    }
+
+    pub const fn begun(&self) -> Instant {
+        self.begun
     }
 
     pub const fn verbose(&self) -> bool {

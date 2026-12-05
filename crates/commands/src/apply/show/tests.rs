@@ -289,3 +289,28 @@ const fn plan_finished(succeeded: bool) -> Report {
         succeeded,
     }
 }
+
+/// Work before the plan, such as ranking mirrors, counts in the closing
+/// time, not only the steps.
+#[test]
+fn the_closing_time_counts_the_work_before_the_plan() {
+    let step = StepId::new(0);
+    let mut show = Show::new(
+        Style::Plain,
+        Mode::of_dry_run(false),
+        ticking(Duration::from_millis(4_200)),
+    )
+    .prepared(Duration::from_secs(120));
+
+    let text: String = [
+        started(),
+        Report::Step(Event::Started { step }),
+        finished(Outcome::Succeeded),
+        plan_finished(true),
+    ]
+    .iter()
+    .map(|report| show.report(report))
+    .collect();
+
+    assert!(text.ends_with("\nDone  (2 min 13 s)\n"), "{text}");
+}

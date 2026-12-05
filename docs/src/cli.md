@@ -204,7 +204,9 @@ A failed step ends with `✗ … failed`, and the run ends with
 helps. Questions of the programs, such as paru's, are answered by typing.
 
 Each step starts with its place in the plan, such as `[2/5]`, and its
-last line says how long it took. `--dry-run` on any command that changes
+last line says how long it took. The closing line says how long the whole
+command worked, the work before the plan included, such as ranking the
+mirrors, but not the wait for your answer. `--dry-run` on any command that changes
 the system prints the plan and ends with 0, without asking or changing
 anything. It cannot go with `--yes`. `diagnostics --dry-run` collects the
 report but does not upload it.

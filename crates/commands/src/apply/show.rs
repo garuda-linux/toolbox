@@ -5,6 +5,7 @@
 #[cfg(test)]
 mod tests;
 
+use core::time::Duration;
 use std::collections::HashMap;
 use std::time::Instant;
 
@@ -50,6 +51,9 @@ pub struct Show {
     steps: Vec<(StepId, String)>,
     begun: HashMap<StepId, Instant>,
     started: Option<Instant>,
+    /// The command's work before the plan started, which the closing
+    /// time counts too.
+    prepared: Duration,
     clock: Clock,
     printed: Printed,
     /// A step was cancelled or a signal came, so a run that did not
@@ -75,6 +79,7 @@ impl Show {
             steps: Vec::new(),
             begun: HashMap::new(),
             started: None,
+            prepared: Duration::ZERO,
             clock,
             printed: Printed::Nothing,
             stopped: false,
@@ -85,6 +90,12 @@ impl Show {
     #[must_use = "the show is only of use once it reports"]
     pub const fn words(mut self, words: Words) -> Self {
         self.words = words;
+        self
+    }
+
+    #[must_use = "the show is only of use once it reports"]
+    pub const fn prepared(mut self, prepared: Duration) -> Self {
+        self.prepared = prepared;
         self
     }
 
@@ -210,7 +221,7 @@ impl Show {
         let total = self
             .started
             .take()
-            .map(|start| elapsed((self.clock)().saturating_duration_since(start)));
+            .map(|start| elapsed(self.prepared + (self.clock)().saturating_duration_since(start)));
 
         let (text, error) = if succeeded {
             (self.paint.title(self.closing, total.as_deref()), false)

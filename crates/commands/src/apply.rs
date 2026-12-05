@@ -13,6 +13,7 @@ mod planned;
 mod show;
 mod typing;
 
+use core::time::Duration;
 use std::io::Write as _;
 use std::sync::Arc;
 use std::time::Instant;
@@ -57,6 +58,8 @@ struct Attempt<'a> {
     /// another way.
     quiet: bool,
     json: bool,
+    /// The command's work before the question, for the closing time.
+    prepared: Duration,
 }
 
 enum Look {
@@ -138,6 +141,7 @@ pub fn carry_out_steps(
     }
 
     set_apart(prompt, confirm.asking(), out);
+    let prepared = out.begun().elapsed();
 
     // Made before the question, so a signal while it waits, or between
     // the answer and the run, stops the change instead of counting as stale.
@@ -159,19 +163,19 @@ pub fn carry_out_steps(
         .then(|| launcher.fallback())
         .flatten();
 
-    let json = confirm.json;
     let first = Attempt {
         runtime,
         launcher,
         quiet: fallback.is_some(),
-        json,
+        json: confirm.json,
+        prepared,
     };
 
     let first_run = run_once(plan.clone(), first, stopper, out);
 
     match fallback {
         Some(sudo) if first_run.pkexec_could_not_ask => {
-            if json {
+            if confirm.json {
                 write!(out, "{}", warning_line(super::root::SUDO_NOTE));
             } else {
                 writeln!(out, "\n{}", paint.warning(super::root::SUDO_NOTE));
@@ -181,7 +185,8 @@ pub fn carry_out_steps(
                 runtime,
                 launcher: sudo,
                 quiet: false,
-                json,
+                json: confirm.json,
+                prepared,
             };
 
             // Steps of the first try ran too, before pkexec could not ask.
@@ -236,19 +241,20 @@ fn run_once(plan: Plan, attempt: Attempt<'_>, stopper: Stopper, out: &mut Out<'_
         launcher,
         quiet,
         json,
+        prepared,
     } = attempt;
 
     let look = if json {
         Look::Json(Events::new(Box::new(Instant::now)))
     } else {
         Look::Text(
-            Show::new(out.paint().style(), launcher.mode(), Box::new(Instant::now)).words(
-                if out.verbose() {
+            Show::new(out.paint().style(), launcher.mode(), Box::new(Instant::now))
+                .words(if out.verbose() {
                     Words::Shown
                 } else {
                     Words::Hinted
-                },
-            ),
+                })
+                .prepared(prepared),
         )
     };
 
