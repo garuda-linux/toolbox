@@ -526,8 +526,8 @@ $ garuda-toolbox dkms build --kernel linux-lts
 `plymouth` (a theme).
 An id that `boot entries` does not list, such as `saved` or a position,
 is refused with exit code 5 and the closest id as a hint. Use
-`boot set remember on` to boot the last entry. A `background` file that
-does not exist is refused with exit code 5.
+`boot set remember on` to boot the last entry. A `background` or `theme`
+file that does not exist is refused with exit code 5.
 Each change writes `/etc/default/grub` and generates the boot menu again.
 On systemd-boot, `boot set` writes `loader.conf` instead and takes
 `default` (an id of `boot entries`, `saved` or `none`), `timeout` (seconds,

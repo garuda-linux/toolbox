@@ -72,3 +72,31 @@ fn a_background_that_does_not_exist_is_refused_as_unknown() {
     )
     .unwrap();
 }
+
+#[test]
+fn a_theme_that_does_not_exist_is_refused_as_unknown() {
+    let folder = tempfile::tempdir().unwrap();
+    let theme = folder.path().join("theme.txt");
+
+    let refused = set(
+        &setting(BootKey::Theme, theme.to_str().unwrap()),
+        &grub(),
+        read(),
+    )
+    .unwrap_err();
+
+    assert_eq!(refused.exit(), Exit::Unavailable);
+    assert!(
+        refused.message().contains("there is no file"),
+        "{refused:?}"
+    );
+
+    std::fs::write(&theme, b"").unwrap();
+    set(
+        &setting(BootKey::Theme, theme.to_str().unwrap()),
+        &grub(),
+        read(),
+    )
+    .unwrap();
+    set(&setting(BootKey::Theme, "none"), &grub(), read()).unwrap();
+}
