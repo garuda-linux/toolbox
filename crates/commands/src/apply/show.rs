@@ -10,13 +10,13 @@ use std::collections::HashMap;
 use std::time::Instant;
 
 use toolbox_cli::output::{INDENT, Mark, Paint, Row, Style};
-use toolbox_core::features::console::HelperFailure;
 use toolbox_plan::StepId;
 use toolbox_plan::protocol::{Event, Mode, Outcome};
 use toolbox_services::apply::{Problem, Report};
-use toolbox_system::pkexec::Refusal;
 
 use super::elapsed::elapsed;
+use super::lines::Lines;
+use super::said::{failed, refused};
 use crate::out::failure_text;
 
 /// Where the time of a step comes from, so the tests can set it.
@@ -62,6 +62,9 @@ pub struct Show {
     /// The `error:` lines since the last [`Show::take_errors`], for standard
     /// error.
     errors: String,
+    /// Output cut into the lines a terminal would leave, for a pipe, a file
+    /// or a run without colour. `None` passes it on as it comes.
+    lines: Option<Lines>,
 }
 
 impl Show {
@@ -84,12 +87,19 @@ impl Show {
             printed: Printed::Nothing,
             stopped: false,
             errors: String::new(),
+            lines: None,
         }
     }
 
     #[must_use = "the show is only of use once it reports"]
     pub const fn words(mut self, words: Words) -> Self {
         self.words = words;
+        self
+    }
+
+    #[must_use = "the show is only of use once it reports"]
+    pub fn plain(mut self, plain: bool) -> Self {
+        self.lines = plain.then(Lines::default);
         self
     }
 
@@ -152,25 +162,53 @@ impl Show {
 
     fn output(&mut self, data: &str) -> String {
         let mut text = self.title_once();
-        for piece in data.split_inclusive('\n') {
-            if self.printed != Printed::MidLine {
-                text.push_str(INDENT);
-                text.push_str(self.room);
-                text.push_str(INDENT);
-            }
+        let pieces: Vec<String> = self.lines.as_mut().map_or_else(
+            || data.split_inclusive('\n').map(str::to_owned).collect(),
+            |lines| {
+                lines
+                    .push(data)
+                    .into_iter()
+                    .map(|line| line + "\n")
+                    .collect()
+            },
+        );
 
-            text.push_str(piece);
-            self.printed = if piece.ends_with('\n') {
-                Printed::Running
-            } else {
-                Printed::MidLine
-            };
+        for piece in pieces {
+            text.push_str(&self.piece(&piece));
         }
 
         text
     }
 
+    /// The line a step's output waits to end, as it stands: a question
+    /// waits for an answer, and the next output goes on after it.
+    pub fn idle(&mut self) -> String {
+        let rest = self.lines.as_mut().and_then(Lines::rest);
+        rest.map(|rest| self.piece(&rest)).unwrap_or_default()
+    }
+
+    fn piece(&mut self, piece: &str) -> String {
+        let start = if self.printed == Printed::MidLine {
+            String::new()
+        } else {
+            format!("{INDENT}{}{INDENT}", self.room)
+        };
+
+        self.printed = if piece.ends_with('\n') {
+            Printed::Running
+        } else {
+            Printed::MidLine
+        };
+
+        format!("{start}{piece}")
+    }
+
     fn finished(&mut self, step: StepId, outcome: &Outcome) -> String {
+        let rest = self.idle();
+        format!("{rest}{}", self.ended(step, outcome))
+    }
+
+    fn ended(&mut self, step: StepId, outcome: &Outcome) -> String {
         let command = self.command(step).to_owned();
         let (mark, text) = match outcome {
             Outcome::Skipped => return String::new(),
@@ -327,39 +365,4 @@ fn marked(paint: Paint, mark: Mark, text: &str) -> String {
     // its colours here.
     let list = paint.list("", None, &[], &[Row::new(mark, [text])]);
     list.lines().last().unwrap_or_default().to_owned()
-}
-
-/// What a failed helper means. Its own words show only with `--verbose`.
-pub(super) const fn failed(kind: HelperFailure) -> &'static str {
-    match kind {
-        HelperFailure::MissingSecret => "a step needs a password that was not given",
-        HelperFailure::Start => "the helper did not start",
-        HelperFailure::Pkexec => "pkexec cannot run on this system",
-        HelperFailure::NoPipes => "the helper could not be talked to",
-        HelperFailure::Lost | HelperFailure::Ended => "the helper ended before the change was done",
-        HelperFailure::UserSteps => "the steps run as you stopped",
-    }
-}
-
-/// What pkexec's refusal means, and what helps.
-pub(super) const fn refused(refusal: Refusal) -> (&'static str, &'static str) {
-    match refusal {
-        Refusal::Dismissed => (
-            "the password dialog was closed",
-            "run it again and enter your password",
-        ),
-        Refusal::Denied => (
-            "the password dialog was closed, the password was wrong, or you are no administrator",
-            "an administrator is a member of the group wheel",
-        ),
-        Refusal::NoAgent => (
-            "no password dialog could appear",
-            "run it in a terminal, or in a desktop session with a polkit agent",
-        ),
-        Refusal::HelperMissing => ("the helper is not installed", "reinstall garuda-toolbox"),
-        Refusal::Broken => (
-            "pkexec cannot run on this system",
-            "check that pkexec is installed and setuid root",
-        ),
-    }
 }

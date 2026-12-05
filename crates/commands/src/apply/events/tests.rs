@@ -3,6 +3,7 @@ use core::time::Duration;
 use std::time::Instant;
 
 use toolbox_core::features::console::StepKind;
+use toolbox_core::testing::features::packages::mirror::PACMAN_404_STDOUT;
 use toolbox_plan::protocol::{Event, Failure, Outcome};
 use toolbox_plan::{
     PackageName, Plan, PlannedAction, RootAction, ShellPath, StepId, TargetList, UserAction,
@@ -286,5 +287,38 @@ fn a_run_that_did_not_finish_says_so_before_done() {
     assert_eq!(
         events.report(&finished(false)),
         "{\"schema\":1,\"event\":\"done\",\"ok\":false}\n"
+    );
+}
+
+#[test]
+fn an_output_line_holds_no_escape_and_no_redraw() {
+    let text = lines(&[
+        two_steps(),
+        step(1, |step| Event::Started { step }),
+        step(1, |step| Event::Output {
+            step,
+            data: PACMAN_404_STDOUT.to_owned(),
+        }),
+    ]);
+
+    let output: Vec<serde_json::Value> = text
+        .lines()
+        .skip(1)
+        .map(|line| serde_json::from_str(line).unwrap())
+        .collect();
+
+    let said: Vec<&str> = output
+        .iter()
+        .map(|line| line["line"].as_str().unwrap())
+        .collect();
+
+    for line in &said {
+        assert!(!line.contains(['\u{1b}', '\r']), "{line:?}");
+    }
+
+    assert_eq!(said.first(), Some(&"resolving dependencies..."));
+    assert!(
+        said.contains(&"error: failed to commit transaction (failed to retrieve some files)"),
+        "{said:#?}"
     );
 }

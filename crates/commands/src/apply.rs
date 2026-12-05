@@ -9,12 +9,15 @@ mod elapsed;
 mod ended;
 mod events;
 mod gate;
+mod lines;
+mod look;
 mod planned;
+mod said;
 mod show;
 mod typing;
 
 use core::time::Duration;
-use std::io::Write as _;
+use std::io::{IsTerminal as _, Write as _};
 use std::sync::Arc;
 use std::time::Instant;
 
@@ -22,6 +25,7 @@ use tokio::runtime::Handle;
 use toolbox_cli::Exit;
 use toolbox_cli::args::Confirm;
 use toolbox_cli::confirm::{Asking, Prompt, consent};
+use toolbox_cli::output::Style;
 use toolbox_plan::protocol::{Event, Outcome};
 use toolbox_plan::{Plan, PlannedAction, RootAction, UserAction};
 use toolbox_services::apply::{
@@ -38,6 +42,7 @@ pub use self::events::{
     warning as warning_line,
 };
 use self::gate::Gate;
+use self::look::Look;
 use self::planned::planned_out;
 pub use self::planned::{cannot_ask, planned};
 use self::show::{Show, Words};
@@ -45,6 +50,10 @@ use super::interrupt::{self, Stopper};
 use crate::out::Out;
 
 const PLAN: PlanId = PlanId::new(1);
+
+/// How long output may rest before a line without its break is shown, as
+/// a question waits so for its answer.
+const PAUSE: Duration = Duration::from_millis(300);
 
 struct Running {
     service: ApplyHandle,
@@ -60,43 +69,6 @@ struct Attempt<'a> {
     json: bool,
     /// The command's work before the question, for the closing time.
     prepared: Duration,
-}
-
-enum Look {
-    Text(Show),
-    Json(Events),
-}
-
-impl Look {
-    fn report(&mut self, report: &Report) -> String {
-        match self {
-            Self::Text(show) => show.report(report),
-            Self::Json(events) => events.report(report),
-        }
-    }
-
-    /// A note of the command line, a `warning` line under JSON Lines.
-    fn note(&mut self, text: &str) -> String {
-        match self {
-            Self::Text(show) => show.note(text),
-            Self::Json(_) => warning_line(text),
-        }
-    }
-
-    /// The `error:` lines of the last report, for standard error.
-    fn take_errors(&mut self) -> String {
-        match self {
-            Self::Text(show) => show.take_errors(),
-            Self::Json(_) => String::new(),
-        }
-    }
-
-    const fn stop(&mut self) {
-        match self {
-            Self::Text(show) => show.stop(),
-            Self::Json(events) => events.stop(),
-        }
-    }
 }
 
 #[expect(
@@ -254,7 +226,8 @@ fn run_once(plan: Plan, attempt: Attempt<'_>, stopper: Stopper, out: &mut Out<'_
                 } else {
                     Words::Hinted
                 })
-                .prepared(prepared),
+                .prepared(prepared)
+                .plain(plain_output(out)),
         )
     };
 
@@ -322,6 +295,10 @@ fn follow(
             recv(run.service.reports()) -> received => run.service.took(received),
             // The presses are counted, so the top of the loop takes them.
             recv(stopper.woken()) -> _woken => continue,
+            default(PAUSE) => {
+                put(out, &look.idle());
+                continue;
+            }
         };
 
         let Some(report) = received else { break };
@@ -345,8 +322,7 @@ fn follow(
             break;
         }
 
-        out.write_all(look.report(&report).as_bytes()).ok();
-        out.flush().ok();
+        put(out, &look.report(&report));
         write!(std::io::stderr(), "{}", look.take_errors()).ok();
 
         match report {
@@ -389,7 +365,17 @@ fn stop(run: &Running, press: u8, look: &mut Look, out: &mut Out<'_>) {
 
     look.stop();
     if let Some(note) = interrupt::note(press) {
-        out.write_all(look.note(note).as_bytes()).ok();
-        out.flush().ok();
+        put(out, &look.note(note));
     }
+}
+
+/// Whether a step's output is cut into the lines a terminal would leave:
+/// in a pipe, a file and without colour.
+fn plain_output(out: &Out<'_>) -> bool {
+    out.paint().style() != Style::Color || !std::io::stdout().is_terminal()
+}
+
+fn put(out: &mut Out<'_>, text: &str) {
+    out.write_all(text.as_bytes()).ok();
+    out.flush().ok();
 }

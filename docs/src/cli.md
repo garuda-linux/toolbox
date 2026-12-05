@@ -214,7 +214,10 @@ report but does not upload it.
 On a terminal, output is in colour and every row of a list starts with a
 mark: ● on or running, ○ off or stopped, ? not read, ✗ failed. In a pipe
 or file, and always with `NO_COLOR` set, the marks and colours are left
-out and the state stays as a word. Each list has a title with its count,
+out and the state stays as a word. The output of a step's program loses
+its colour and cursor codes there, without colour and under `--json`, and
+a progress bar keeps only the last state of each line. A question of the
+program without its line break shows once the program waits. Each list has a title with its count,
 and a `hint:` line names the command that acts on it. `--json` gives the
 same data for scripts.
 

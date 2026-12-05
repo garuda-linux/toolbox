@@ -16,7 +16,9 @@ use toolbox_plan::protocol::{Event, Outcome};
 use toolbox_plan::{Plan, PlannedAction, RemoteAction, RootAction, StepId, UserAction};
 use toolbox_services::apply::{Listed, Problem, Report};
 
-use super::show::{Clock, failed, refused};
+use super::lines::Lines;
+use super::said::{failed, refused};
+use super::show::Clock;
 
 #[derive(Serialize)]
 #[serde(tag = "event", rename_all = "kebab-case")]
@@ -75,8 +77,8 @@ pub(super) struct Events {
     steps: Vec<Listed>,
     begun: HashMap<StepId, Instant>,
     clock: Clock,
-    /// Output of the running step after its last line break.
-    pending: String,
+    /// Output of the running step, cut into lines without escapes.
+    lines: Lines,
     /// A step was cancelled or a signal stopped the run, which ends as
     /// cancelled, not as a change that did not finish.
     stopped: bool,
@@ -88,7 +90,7 @@ impl Events {
             steps: Vec::new(),
             begun: HashMap::new(),
             clock,
-            pending: String::new(),
+            lines: Lines::default(),
             stopped: false,
         }
     }
@@ -101,7 +103,7 @@ impl Events {
             }
             Report::Step(Event::Started { step }) => {
                 self.begun.insert(*step, (self.clock)());
-                self.pending.clear();
+                self.lines.clear();
                 json_line(&Line::Started {
                     step: self.number(*step),
                     of: self.steps.len(),
@@ -162,17 +164,11 @@ impl Events {
     /// One `output` line for each line `data` completes. The rest waits
     /// for its line break, or for the step's end.
     fn output(&mut self, step: StepId, data: &str) -> String {
-        self.pending.push_str(data);
-        let Some(end) = self.pending.rfind('\n') else {
-            return String::new();
-        };
-
-        let rest = self.pending.split_off(end + 1);
-        let whole = core::mem::replace(&mut self.pending, rest);
         let number = self.number(step);
 
-        whole
-            .lines()
+        self.lines
+            .push(data)
+            .iter()
             .map(|line| json_line(&Line::Output { step: number, line }))
             .collect()
     }
@@ -180,11 +176,10 @@ impl Events {
     fn finished(&mut self, step: StepId, outcome: &Outcome) -> String {
         let number = self.number(step);
         let mut text = String::new();
-        let rest = core::mem::take(&mut self.pending);
-        if !rest.is_empty() {
+        if let Some(line) = self.lines.rest() {
             text.push_str(&json_line(&Line::Output {
                 step: number,
-                line: rest.trim_end_matches('\r'),
+                line: &line,
             }));
         }
 

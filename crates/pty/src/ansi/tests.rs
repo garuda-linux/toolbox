@@ -1,9 +1,18 @@
-use super::{ESCAPE, strip_ansi};
+use super::{ESCAPE, final_line, strip_ansi};
 
 /// What `script(1)` caught of pacman asking about a conflict and about a
 /// provider, colours, cursor codes and carriage returns included.
 const CONFLICT: &str = include_str!("../../tests/fixtures/pacman-conflict.txt");
 const PROVIDER: &str = crate::testing::PACMAN_PROVIDER_TXT;
+
+/// What `script(1)` caught of this development host's pacman 7 (in a user
+/// namespace, `-Syw` of zstd into a scratch cache): progress bars that
+/// redraw with `\r` and move between two lines with `ESC [1F` and `ESC [1E`.
+const PACMAN_DOWNLOAD: &str = include_str!("fixtures/host/pacman-syw.pty");
+
+/// This development host's `systemctl list-units` on a terminal: underlined
+/// heads, a dimmed legend and CRLF line ends.
+const SYSTEMCTL_UNITS: &str = include_str!("fixtures/host/systemctl-list-units.pty");
 
 #[test]
 fn ansi_is_stripped() {
@@ -81,4 +90,56 @@ fn pacman_s_questions_read_as_plain_text() {
     );
     assert!(provider.contains("\r\nEnter a number (default=1): resolving dependencies..."));
     assert!(provider.ends_with("\r\n:: Proceed with installation? [Y/n] "));
+}
+
+fn final_lines(text: &str) -> Vec<String> {
+    text.split_inclusive('\n').map(final_line).collect()
+}
+
+#[test]
+fn a_redrawn_line_keeps_only_its_last_text() {
+    assert_eq!(
+        final_line(" core 0%\r core 50%\r core 100%\r\n"),
+        " core 100%"
+    );
+    assert_eq!(final_line("done\r\n"), "done");
+    assert_eq!(final_line("\u{1b}[1F a 0%\r\u{1b}[1E b\r"), " b");
+    assert_eq!(final_line("\u{1b}[?25l"), "");
+}
+
+#[test]
+fn pacman_s_progress_bars_leave_one_line_each() {
+    let lines = final_lines(PACMAN_DOWNLOAD);
+
+    for line in &lines {
+        assert!(!line.contains(['\r', ESCAPE]), "{line:?}");
+    }
+
+    assert_eq!(
+        lines.get(..2).unwrap(),
+        [":: Synchronising package databases...", " core"]
+    );
+    assert!(
+        lines.contains(&" bash-5.3.20-1-x86_64".to_owned()),
+        "{lines:#?}"
+    );
+    assert_eq!(
+        lines.iter().rfind(|line| !line.is_empty()).unwrap(),
+        "(14/14) checking package integrity                 [######################] 100%"
+    );
+    assert!(lines.len() < 60, "{}", lines.len());
+}
+
+#[test]
+fn systemctl_s_table_keeps_its_text() {
+    let lines = final_lines(SYSTEMCTL_UNITS);
+
+    assert_eq!(
+        lines.get(..3).unwrap(),
+        [
+            "  UNIT           LOAD   ACTIVE SUB    DESCRIPTION          ",
+            "  basic.target   loaded active active Basic System",
+            "  sysinit.target loaded active active System Initialization",
+        ]
+    );
 }

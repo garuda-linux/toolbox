@@ -314,3 +314,57 @@ fn the_closing_time_counts_the_work_before_the_plan() {
 
     assert!(text.ends_with("\nDone  (2 min 13 s)\n"), "{text}");
 }
+
+fn output(data: &str) -> Report {
+    Report::Step(Event::Output {
+        step: StepId::new(0),
+        data: data.to_owned(),
+    })
+}
+
+#[test]
+fn plain_output_keeps_the_last_redraw_of_each_line_without_escapes() {
+    let mut show = Show::new(
+        Style::Plain,
+        Mode::of_dry_run(false),
+        ticking(Duration::from_millis(4_200)),
+    )
+    .plain(true);
+
+    let text: String = [
+        started(),
+        Report::Step(Event::Started {
+            step: StepId::new(0),
+        }),
+        output("\u{1b}[?25l\u{1b}[1F core  0%\r core 5"),
+        output("0%\r core 100%\r\n\u{1b}[1;31merror: \u{1b}[0mno"),
+        finished(Outcome::Succeeded),
+    ]
+    .iter()
+    .map(|report| show.report(report))
+    .collect();
+
+    assert_eq!(
+        text,
+        "\nRunning\n\n  [1/1] systemctl restart -- sshd.service\n     core 100%\n    error: no\n  systemctl restart -- sshd.service done (4.2 s)\n"
+    );
+}
+
+#[test]
+fn a_question_without_its_line_break_shows_once_the_output_rests() {
+    let mut show = Show::new(
+        Style::Plain,
+        Mode::of_dry_run(false),
+        ticking(Duration::from_millis(4_200)),
+    )
+    .plain(true);
+
+    show.report(&started());
+    show.report(&Report::Step(Event::Started {
+        step: StepId::new(0),
+    }));
+
+    assert_eq!(show.report(&output(":: Proceed? [Y/n] ")), "");
+    assert_eq!(show.idle(), "    :: Proceed? [Y/n] ");
+    assert_eq!(show.report(&output("\r\n")), "\n");
+}
