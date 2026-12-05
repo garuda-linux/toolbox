@@ -217,6 +217,10 @@ fn always_command(invocation: &Invocation) -> Option<&Command> {
             command: _,
             accepted: _,
         }
+        | Invocation::RunUnlessPrinted {
+            command: _,
+            failure: _,
+        }
         | Invocation::RunWithTargetsFrom { query: _, run: _ }
         | Invocation::RunWithUnmetFrom { test: _, run: _ }
         | Invocation::RunWithOrphansFrom { query: _, run: _ }
@@ -292,6 +296,10 @@ fn only_the_listed_programs_run() {
                 | Invocation::RunAccepting {
                     command,
                     accepted: _,
+                }
+                | Invocation::RunUnlessPrinted {
+                    command,
+                    failure: _,
                 }
                 | Invocation::Always(command)
                 | Invocation::Cleanup {

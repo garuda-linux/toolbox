@@ -2,10 +2,13 @@
 //! The helper runs root steps with it, the app user steps.
 
 mod accepting;
+mod name;
+mod printed;
 mod runner;
 mod targets;
 #[cfg(test)]
 mod tests;
+mod watch;
 
 use core::panic::AssertUnwindSafe;
 use std::panic;
@@ -15,6 +18,7 @@ use toolbox_plan::procedure::{Builtin, Command, Invocation};
 use toolbox_plan::protocol::{Event, Failure, Leftover, Mode, Outcome};
 use toolbox_plan::{Step, StepId};
 
+use self::name::program_name;
 pub use self::runner::{EventSink, Procedure, Runner};
 use crate::builtin::SYSTEM_ROOT;
 use crate::report::{failure, note};
@@ -97,42 +101,6 @@ fn span<A>(step: &Step<A>, procedure: &[Invocation]) -> tracing::Span {
     tracing::debug_span!("step", index = %step.id, program = program_name(procedure))
 }
 
-fn program_name(procedure: &[Invocation]) -> &'static str {
-    procedure
-        .first()
-        .map_or("nothing", |invocation| match invocation {
-            Invocation::Always(command)
-            | Invocation::Cleanup {
-                command,
-                leftover: _,
-                undoes: _,
-            }
-            | Invocation::Run(command)
-            | Invocation::RunAccepting {
-                command,
-                accepted: _,
-            }
-            | Invocation::RunWithTargetsFrom {
-                query: _,
-                run: command,
-            }
-            | Invocation::RunWithOrphansFrom {
-                query: _,
-                run: command,
-            }
-            | Invocation::RunWithUnmetFrom {
-                test: _,
-                run: command,
-            }
-            | Invocation::RunUnlessItRemovesProtected {
-                preview: _,
-                run: command,
-            }
-            | Invocation::Feed { command, input: _ } => command.program().name(),
-            Invocation::Builtin(_) => "builtin",
-        })
-}
-
 /// After the first failure or cancel only [`Invocation::Always`] runs, and
 /// each [`Invocation::Cleanup`] whose set-up succeeded. The step reports
 /// that first failure, or the always part's own one.
@@ -148,30 +116,7 @@ fn run_procedure(
     let mut succeeded = Vec::with_capacity(procedure.len());
 
     for invocation in procedure {
-        let runs = match invocation {
-            Invocation::Always(_) => true,
-            Invocation::Cleanup {
-                command: _,
-                leftover: _,
-                undoes,
-            } => succeeded.get(*undoes).copied().unwrap_or(false),
-            Invocation::Run(_)
-            | Invocation::RunAccepting {
-                command: _,
-                accepted: _,
-            }
-            | Invocation::RunWithTargetsFrom { query: _, run: _ }
-            | Invocation::RunWithUnmetFrom { test: _, run: _ }
-            | Invocation::RunWithOrphansFrom { query: _, run: _ }
-            | Invocation::RunUnlessItRemovesProtected { preview: _, run: _ }
-            | Invocation::Builtin(_)
-            | Invocation::Feed {
-                command: _,
-                input: _,
-            } => failed.is_none(),
-        };
-
-        if !runs {
+        if !runs(invocation, &succeeded, failed.is_some()) {
             succeeded.push(false);
             continue;
         }
@@ -206,6 +151,36 @@ fn run_procedure(
     }
 
     with_leftovers(failed.unwrap_or(result), left)
+}
+
+/// `succeeded` holds one entry per invocation before this one.
+fn runs(invocation: &Invocation, succeeded: &[bool], failed: bool) -> bool {
+    match invocation {
+        Invocation::Always(_) => true,
+        Invocation::Cleanup {
+            command: _,
+            leftover: _,
+            undoes,
+        } => succeeded.get(*undoes).copied().unwrap_or(false),
+        Invocation::Run(_)
+        | Invocation::RunAccepting {
+            command: _,
+            accepted: _,
+        }
+        | Invocation::RunUnlessPrinted {
+            command: _,
+            failure: _,
+        }
+        | Invocation::RunWithTargetsFrom { query: _, run: _ }
+        | Invocation::RunWithUnmetFrom { test: _, run: _ }
+        | Invocation::RunWithOrphansFrom { query: _, run: _ }
+        | Invocation::RunUnlessItRemovesProtected { preview: _, run: _ }
+        | Invocation::Builtin(_)
+        | Invocation::Feed {
+            command: _,
+            input: _,
+        } => !failed,
+    }
 }
 
 /// A step whose cleanup failed reports it as failed with what was left,
@@ -278,6 +253,9 @@ fn run_once(
         Invocation::Run(command) => runner.run(step, command, sink),
         Invocation::RunAccepting { command, accepted } => {
             accepting::run(step, command, *accepted, runner, sink)
+        }
+        Invocation::RunUnlessPrinted { command, failure } => {
+            printed::run(step, command, *failure, runner, sink)
         }
         Invocation::RunWithTargetsFrom { query, run } => {
             targets::repeated(step, query, run, runner, sink)

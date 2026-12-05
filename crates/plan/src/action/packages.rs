@@ -1,5 +1,5 @@
 use super::{Questions, RemoteAction, TargetList, Upgrader, names};
-use crate::procedure::{Builtin, Command, Invocation, Program};
+use crate::procedure::{Builtin, Command, Invocation, PrintedFailure, Program};
 use crate::{BuildRun, InstallReason, PackageName};
 
 pub(super) fn install(packages: &TargetList<PackageName>) -> Command {
@@ -66,13 +66,30 @@ fn garuda_update() -> Command {
 /// `garuda-update remote` runs the script before it reads its options, so
 /// `--noconfirm` cannot reach the upgrade the script starts. That upgrade
 /// reads `PACMAN_NOCONFIRM` from the environment instead.
-pub(super) fn remote(action: RemoteAction, questions: Questions) -> Command {
+pub(super) fn remote(action: RemoteAction, questions: Questions) -> Invocation {
     let command = match questions {
         Questions::Asked => garuda_update(),
         Questions::Answered => garuda_update().env("PACMAN_NOCONFIRM", "1"),
     };
 
-    command.args(["remote", action.into_str()])
+    let command = command.args(["remote", action.into_str()]);
+    match action {
+        // The script resets the audio of the user that `SUDO_USER` or
+        // `PKEXEC_UID` names. When it finds none, it says so, skips the
+        // reset and still ends with 0.
+        RemoteAction::ResetAudio => Invocation::RunUnlessPrinted {
+            command: command.caller_uid_in("PKEXEC_UID"),
+            failure: PrintedFailure {
+                marker: "Could not detect sudo user.",
+                means: "fails when the script finds no user to reset the audio of",
+            },
+        },
+        RemoteAction::Fix
+        | RemoteAction::Keyring
+        | RemoteAction::FullFix
+        | RemoteAction::ResetSnapper
+        | RemoteAction::Reinstall => Invocation::Run(command),
+    }
 }
 
 pub(super) fn upgrade(upgrader: Upgrader) -> Command {

@@ -16,6 +16,12 @@ pub enum Invocation {
         command: Command,
         accepted: Accepted,
     },
+    /// [`Invocation::Run`] for a program that ends with 0 even when it did
+    /// not do its work. Its own words in the output fail the part.
+    RunUnlessPrinted {
+        command: Command,
+        failure: PrintedFailure,
+    },
     /// Runs `query`, then `run` with every line of the query's output as an
     /// extra argument, and again while the query names new targets.
     /// Skipped when the query prints nothing.
@@ -78,6 +84,16 @@ pub struct Accepted {
     pub unless_printed: Option<&'static str>,
 }
 
+/// How a program that ends with 0 says it did not do its work.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PrintedFailure {
+    /// Text whose appearance in the output fails the part.
+    pub marker: &'static str,
+    /// Shown after `#` on the Review page and said in the step's output
+    /// when the marker came.
+    pub means: &'static str,
+}
+
 impl fmt::Display for Invocation {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         self.write_command(f, Shown::WithNotes)?;
@@ -115,6 +131,10 @@ impl Invocation {
                 command: _,
                 accepted,
             } => Some(accepted.means),
+            Self::RunUnlessPrinted {
+                command: _,
+                failure,
+            } => Some(failure.means),
             Self::Run(_)
             | Self::RunUnlessItRemovesProtected { preview: _, run: _ }
             | Self::Builtin(_) => None,
@@ -129,6 +149,10 @@ impl Invocation {
             | Self::RunAccepting {
                 command,
                 accepted: _,
+            }
+            | Self::RunUnlessPrinted {
+                command,
+                failure: _,
             }
             | Self::RunUnlessItRemovesProtected {
                 preview: _,

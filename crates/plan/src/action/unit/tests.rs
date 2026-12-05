@@ -102,6 +102,10 @@ fn masking_a_user_unit_keeps_user_and_mask_apart() {
                     command: _,
                     accepted: _,
                 }
+                | Invocation::RunUnlessPrinted {
+                    command: _,
+                    failure: _,
+                }
                 | Invocation::RunWithTargetsFrom { query: _, run: _ }
                 | Invocation::RunWithOrphansFrom { query: _, run: _ }
                 | Invocation::RunWithUnmetFrom { test: _, run: _ }

@@ -234,7 +234,7 @@ impl PtyRunner {
 
     fn execute(&mut self, step: StepId, command: &Command, sink: &mut dyn EventSink) -> Outcome {
         let program = crate::located::program(command.program(), self.environment);
-        let pty = pty_command(&program, command, self.size, self.environment);
+        let pty = pty_command(&program, command, self.size, self.environment, self.caller);
 
         self.spawn_pty(step, command, &pty, sink)
     }

@@ -14,7 +14,7 @@ use core::fmt::{self, Write as _};
 
 pub use builtin::Builtin;
 pub use initramfs::{InitramfsRoot, initramfs_rebuilds};
-pub use invocation::{Accepted, Invocation};
+pub use invocation::{Accepted, Invocation, PrintedFailure};
 pub(crate) use notes::Shown;
 pub use program::Program;
 pub(crate) use uki::relaxed;
@@ -44,6 +44,7 @@ pub struct Command {
     program: Program,
     args: Vec<String>,
     env: Vec<(&'static str, &'static str)>,
+    caller: Option<&'static str>,
 }
 
 impl Command {
@@ -53,7 +54,17 @@ impl Command {
             program,
             args: Vec::new(),
             env: Vec::new(),
+            caller: None,
         }
+    }
+
+    /// The uid comes from the kernel's peer credentials of the helper's
+    /// stdin, never from the request. Without a caller the variable stays
+    /// unset.
+    #[must_use = "builder methods return the changed command"]
+    pub const fn caller_uid_in(mut self, key: &'static str) -> Self {
+        self.caller = Some(key);
+        self
     }
 
     #[must_use = "builder methods return the changed command"]
@@ -89,12 +100,20 @@ impl Command {
     pub fn variables(&self) -> &[(&'static str, &'static str)] {
         &self.env
     }
+
+    pub const fn caller_variable(&self) -> Option<&'static str> {
+        self.caller
+    }
 }
 
 impl fmt::Display for Command {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         for (key, value) in &self.env {
             write!(f, "{key}={value} ")?;
+        }
+
+        if let Some(key) = self.caller {
+            write!(f, "{key}=<caller> ")?;
         }
 
         f.write_str(self.program.name())?;

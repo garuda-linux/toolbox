@@ -202,8 +202,9 @@ pub enum Failure {
     Signal {
         signal: i32,
     },
-    /// No program ended: it did not start, a builtin failed or a check
-    /// refused. The step's output says why.
+    /// No exit code says why: the program did not start, a builtin failed,
+    /// a check refused, or the program said in its output that it did not
+    /// do its work. The step's output says why.
     Unknown,
 }
 

@@ -1,6 +1,7 @@
 mod aur;
 mod health;
 mod make_dependencies;
+mod remote;
 mod switches;
 
 use super::testing::{shown, shown_user, units};
@@ -109,7 +110,6 @@ fn garuda_update_remote_fixes_run_in_toolbox_mode() {
         (RemoteAction::Fix, "fix"),
         (RemoteAction::Keyring, "keyring"),
         (RemoteAction::FullFix, "fullfix"),
-        (RemoteAction::ResetAudio, "reset-audio"),
         (RemoteAction::ResetSnapper, "reset-snapper"),
         (RemoteAction::Reinstall, "reinstall"),
     ];

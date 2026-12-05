@@ -6,9 +6,9 @@ use std::path::Path;
 use std::sync::mpsc::RecvTimeoutError;
 use std::time::Instant;
 
-use toolbox_plan::StepId;
 use toolbox_plan::procedure::Command;
 use toolbox_plan::protocol::{Event, Outcome};
+use toolbox_plan::{Caller, StepId};
 use toolbox_pty::{Chunk, Exit, PtyCommand, Session, TerminalSize};
 
 use super::{Environment, LAST_OUTPUT};
@@ -21,17 +21,26 @@ pub(super) enum Cancel {
     Came,
 }
 
+/// `caller` fills the variable the command names for its uid, and stays
+/// out of every other command.
 pub(super) fn pty_command(
     program: &Path,
     command: &Command,
     size: TerminalSize,
     environment: Environment,
+    caller: Option<Caller>,
 ) -> PtyCommand {
     let base = PtyCommand::new(program)
         .args(command.arguments())
         .size(size);
 
-    environment.apply_to_pty(base, command.variables())
+    let uid = caller.map(|caller| caller.account().to_string());
+    let mut variables = command.variables().to_vec();
+    if let (Some(key), Some(uid)) = (command.caller_variable(), uid.as_deref()) {
+        variables.push((key, uid));
+    }
+
+    environment.apply_to_pty(base, &variables)
 }
 
 /// The last lines of a failing program say why. They are read until the

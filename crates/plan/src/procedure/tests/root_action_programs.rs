@@ -23,6 +23,10 @@ fn programs(invocation: &Invocation) -> Vec<Program> {
             command,
             accepted: _,
         }
+        | Invocation::RunUnlessPrinted {
+            command,
+            failure: _,
+        }
         | Invocation::Always(command)
         | Invocation::Cleanup {
             command,

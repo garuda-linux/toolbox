@@ -148,6 +148,13 @@ found something, see its report`, and the step counts as done. Any other
 exit code fails the step. So does exit code 1 after a Python traceback,
 because then `garuda-health` crashed instead of finishing its check.
 
+**Reset audio** resets the audio settings of the account you are logged in
+with. The app passes that account's user ID to the script as `PKEXEC_UID`.
+When the script still cannot tell whose audio to reset, it prints `Could
+not detect sudo user.` and ends without the reset. The step then fails
+with the note `fails when the script finds no user to reset the audio of`,
+even though the script ended with exit code 0.
+
 > **Warning:** **Full reset** and **Reinstall packages** reinstall every
 > package. This takes a long time and downloads a large amount of data.
 
