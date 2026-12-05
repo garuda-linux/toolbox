@@ -258,6 +258,8 @@ fn run_once(plan: Plan, attempt: Attempt<'_>, stopper: Stopper, out: &mut Out<'_
         )
     };
 
+    launcher.prepare();
+
     // The service only asks the context for a repaint, a context without
     // a window takes that and does nothing.
     let run = Arc::new(Running {

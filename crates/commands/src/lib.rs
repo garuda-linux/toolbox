@@ -4,6 +4,7 @@
 
 mod accounts;
 mod act;
+mod agent;
 mod apply;
 mod aur_upgrade;
 mod boot;
@@ -108,6 +109,7 @@ pub fn main(command: Command, options: Options) -> Exit {
         json: Json::Off,
     };
 
+    let _agent = agent::StopAtEnd;
     match Runtime::new() {
         Ok(runtime) => run(command, &runtime, options.no_pager, settings),
         Err(error) => {

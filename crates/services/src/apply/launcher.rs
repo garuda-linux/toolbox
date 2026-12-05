@@ -46,6 +46,11 @@ pub trait Launcher: Send + Sync {
     /// machine.
     fn mode(&self) -> Mode;
 
+    /// Runs on the caller's thread before a plan starts, never in the
+    /// runtime. The command line waits here until its text agent is
+    /// registered.
+    fn prepare(&self) {}
+
     /// The way to try once more when pkexec cannot ask at all. Only the
     /// command line has one, the window has no terminal for sudo.
     fn fallback(&self) -> Option<std::sync::Arc<dyn Launcher>> {

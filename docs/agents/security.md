@@ -5,11 +5,11 @@ apply everywhere.
 
 ## Who runs what
 
-| Runs as             | What                                                                                                                                                                                                                                                                                                                                                                               |
-| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| User                | the app, probes, user units and journals, user configuration files, `paru` (asks for root itself with `--sudo pkexec`), `paru -Po` and `makepkg` of an AUR build, `paru -G` and `git` of an AUR review (the review's `git` is hardened, see [The review](#the-review)), the editor, `rfkill`, `ping`, `traceroute`, `lsblk`, `bootctl list --json=short` where the ESP is readable |
-| Root, through D-Bus | login1 `Reboot`, systemd1. Both check polkit themselves                                                                                                                                                                                                                                                                                                                            |
-| Root, helper        | everything else, as typed `RootAction`s, one `pkexec` per apply, `pacman -U` of what the user built ([AUR installs](#aur-installs))                                                                                                                                                                                                                                                |
+| Runs as             | What                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| User                | the app, probes, user units and journals, user configuration files, `paru` (asks for root itself with `--sudo pkexec`), `paru -Po` and `makepkg` of an AUR build, `paru -G` and `git` of an AUR review (the review's `git` is hardened, see [The review](#the-review)), the editor, `rfkill`, `ping`, `traceroute`, `lsblk`, `bootctl list --json=short` where the ESP is readable, `pkttyagent` of the command line ([Polkit](#polkit)) |
+| Root, through D-Bus | login1 `Reboot`, systemd1. Both check polkit themselves                                                                                                                                                                                                                                                                                                                                                                                  |
+| Root, helper        | everything else, as typed `RootAction`s, one `pkexec` per apply, `pacman -U` of what the user built ([AUR installs](#aur-installs))                                                                                                                                                                                                                                                                                                      |
 
 The app refuses to start as root.
 
@@ -689,6 +689,16 @@ and cannot check it. What keeps the rest of the disk out:
 - A new root action never gets a password-less rule.
 - A development build runs the helper from `target/`, which no action
   names, so pkexec asks every time.
+- pkexec's own text prompt fails with the right password on polkit 127
+  and 128 (polkit-org/polkit#686). So the command line, when standard
+  input is a terminal, runs `/usr/bin/pkttyagent --process <own pid>
+--fallback --notify-fd 1` as the user before its first pkexec
+  (`crates/commands/src/agent.rs`, `toolbox_system::Pkttyagent`). It
+  waits until pkttyagent closes its standard output, which it does once
+  polkit registered it, at most 5 seconds. The agent gets SIGTERM when
+  the command ends and as its parent-death signal. Missing or refused, it
+  is logged at warn and pkexec asks alone. Never through sudo, in a dry
+  run or in the window.
 - pkexec is `/usr/bin/pkexec`. A development build also takes a root-owned
   setuid `pkexec` from `PATH`. `toolbox_system::pkexec` classifies every
   refusal.

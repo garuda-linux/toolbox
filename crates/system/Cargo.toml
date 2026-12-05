@@ -21,7 +21,7 @@ futures-util = { workspace = true, features = ["alloc"] }
 percent-encoding = { workspace = true, features = ["alloc"] }
 tracing.workspace = true
 parking_lot.workspace = true
-rustix = { workspace = true, features = ["fs", "process", "thread"] }
+rustix = { workspace = true, features = ["event", "fs", "process", "thread"] }
 jiff.workspace = true
 serde.workspace = true
 serde_json.workspace = true

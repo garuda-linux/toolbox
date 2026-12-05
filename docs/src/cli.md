@@ -223,8 +223,14 @@ When a program fails, one `error:` line says what could not be done. Add
 under it. The whole log goes to the log file only, so the terminal shows
 only the command's own output.
 
-When no password dialog can appear (no polkit agent, for example over SSH
-or on a plain console), the command says `warning: pkexec is not
+In a terminal without a desktop polkit agent, for example over SSH or on a
+plain console, the password is asked in the terminal: before the first
+password, the command starts polkit's text agent `pkttyagent` for itself
+and stops it when it ends. A desktop agent of the session still asks first.
+When pkttyagent is missing or does not start, pkexec asks on its own.
+
+When no password question can appear at all (pkexec is missing or cannot
+ask), the command says `warning: pkexec is not
 available, asking through sudo` and sudo asks for your password in the
 terminal instead. It never does that after you closed the dialog or typed
 a wrong password.

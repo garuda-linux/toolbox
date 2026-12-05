@@ -13,4 +13,5 @@ pub mod notify;
 pub mod packages;
 pub mod status;
 pub mod systemd;
+pub mod tty_agent;
 pub mod unit_signals;

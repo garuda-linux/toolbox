@@ -41,6 +41,7 @@ pub mod systemd;
 mod test_support;
 #[cfg(any(test, feature = "testing"))]
 pub mod testing;
+mod tty_agent;
 mod units;
 mod user_configs;
 
@@ -97,5 +98,6 @@ pub use status::{
     StatusSources, UpdateLogSource, UpdateSource, merge_copies, probe_status,
 };
 pub use toolbox_exec::locate_editor;
+pub use tty_agent::{AgentError, Pkttyagent, RunningAgent, TtyAgents};
 pub use units::{FailedUnitSource, Systemctl, UnitSource};
 pub use user_configs::{HomeConfigs, UserConfigSource};
