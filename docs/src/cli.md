@@ -637,7 +637,8 @@ $ garuda-toolbox bootrepair reinstall /dev/nvme0n1p2 --target /dev/nvme0n1p1
 ```
 
 On the live ISO, `show` lists the installed systems and boot targets
-found. `regenerate` generates a system's boot menu again, `reinstall`
+found. Its `LABEL` column, `name` in `--json`, is the filesystem label of a
+system, empty and `null` for a filesystem without one. `regenerate` generates a system's boot menu again, `reinstall`
 installs GRUB again onto the EFI system partition (or the disk on a BIOS
 machine). Without `--target` it takes the usual one. A locked system's
 passphrase is asked without echo, or read from standard input with

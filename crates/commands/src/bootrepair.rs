@@ -31,7 +31,7 @@ pub struct SystemRow {
     /// Outside text when no volume device fits the path, so the row stays.
     #[serde(rename = "id", serialize_with = "toolbox_text::serialize_text")]
     pub device: Result<VolumeDevice, toolbox_text::OutsideText>,
-    /// `None` for a system without a name.
+    /// The filesystem label, `None` for a filesystem without one.
     #[serde(rename = "name")]
     pub label: Option<toolbox_text::OutsideText>,
     pub encryption: &'static str,
@@ -271,7 +271,7 @@ pub fn system_listing(rows: &[SystemRow]) -> Listing<'_> {
     Listing {
         title: "Systems",
         summary: Some(format!("{}, {in_use} in use", rows.len())),
-        head: &["DEVICE", "SYSTEM", "STATE"],
+        head: &["DEVICE", "LABEL", "STATE"],
         rows: rows
             .iter()
             .map(|row| {

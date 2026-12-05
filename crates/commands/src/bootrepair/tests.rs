@@ -131,7 +131,7 @@ fn the_systems_list_counts_the_ones_in_use() {
     let rows = [row("/dev/sda2", true), row("/dev/sdb2", false)];
     let listing = system_listing(&rows);
     assert_eq!(listing.summary.as_deref(), Some("2, 1 in use"));
-    assert_eq!(listing.head, ["DEVICE", "SYSTEM", "STATE"]);
+    assert_eq!(listing.head, ["DEVICE", "LABEL", "STATE"]);
     assert_eq!(
         listing.hint.as_deref(),
         Some("garuda-toolbox bootrepair regenerate <device>")
