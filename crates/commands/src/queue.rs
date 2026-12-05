@@ -101,6 +101,7 @@ pub fn command(command: QueueCommand, runtime: &Runtime, out: &mut Out<'_>) -> E
                 Asking::of_yes(args.yes),
                 None,
                 runtime.handle(),
+                out,
             ) {
                 return exit;
             }
@@ -259,10 +260,15 @@ fn add(args: &QueueAdd, context: &Context<'_>, out: &mut Out<'_>) -> Exit {
         color: out.settings().color,
     };
 
-    if let Some(exit) = change
-        .typed()
-        .and_then(|name| asked(&mut terminal, Asking::Ask, Some(&name), runtime.handle()))
-    {
+    if let Some(exit) = change.typed().and_then(|name| {
+        asked(
+            &mut terminal,
+            Asking::Ask,
+            Some(&name),
+            runtime.handle(),
+            out,
+        )
+    }) {
         return exit;
     }
 

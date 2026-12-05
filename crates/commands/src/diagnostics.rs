@@ -121,7 +121,7 @@ pub fn collect(
     let asking = Asking::of_yes(share == Share::Confirmed);
     crate::apply::set_apart(prompt, asking, out);
 
-    if let Some(refused) = crate::interrupt::asked(prompt, asking, None, runtime) {
+    if let Some(refused) = crate::interrupt::asked(prompt, asking, None, runtime, out) {
         return refused;
     }
 

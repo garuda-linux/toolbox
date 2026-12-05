@@ -1,9 +1,12 @@
 use std::sync::Arc;
 
 use toolbox_cli::Exit;
+use toolbox_cli::confirm::Asking;
 use toolbox_services::apply::ApplyCommand;
 
-use super::{Presses, Signal, Stopper, command, note};
+use super::{Presses, Signal, Stopper, asked, command, note};
+use crate::out::{Json, Out, OutputSettings};
+use crate::terminal::NoTerminal;
 
 #[test]
 fn the_first_press_finishes_and_the_second_cancels() {
@@ -81,4 +84,29 @@ fn a_press_is_ctrl_c() {
     presses.press();
 
     assert_eq!(stopper.exit(), Exit::Interrupted);
+}
+
+#[test]
+fn a_question_without_a_terminal_says_why_it_ends_with_4() {
+    let runtime = tokio::runtime::Runtime::new().unwrap();
+    let settings = OutputSettings {
+        json: Json::Lines,
+        ..OutputSettings::default()
+    };
+
+    let mut said = Vec::new();
+    let exit = asked(
+        &mut NoTerminal,
+        Asking::Ask,
+        None,
+        runtime.handle(),
+        &mut Out::new(&mut said, settings),
+    );
+
+    assert_eq!(exit, Some(Exit::NeedsYes));
+    let said = String::from_utf8(said).unwrap();
+    assert!(
+        said.contains(r#""message":"no terminal to ask on""#),
+        "{said}"
+    );
 }

@@ -209,7 +209,7 @@ fn carry_out(
         crate::apply::set_apart(prompt, confirm.asking(), out);
     }
 
-    if let Some(refused) = crate::interrupt::asked(prompt, confirm.asking(), None, runtime) {
+    if let Some(refused) = crate::interrupt::asked(prompt, confirm.asking(), None, runtime, out) {
         return refused;
     }
 

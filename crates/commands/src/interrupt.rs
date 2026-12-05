@@ -21,6 +21,11 @@ pub use toolbox_cli::confirm::Signal;
 use toolbox_cli::confirm::{Asking, Prompt, consent};
 use toolbox_services::apply::ApplyCommand;
 
+use crate::out::{Out, say_error};
+
+/// The error of a question without a terminal, which `--yes` answers.
+pub const NO_TERMINAL: &str = "no terminal to ask on\npass --yes to carry it out";
+
 /// The presses of this process, once [`listen`] took the signals over.
 static PRESSES: OnceLock<Arc<Presses>> = OnceLock::new();
 
@@ -190,11 +195,24 @@ pub fn asked(
     asking: Asking,
     typed: Option<&str>,
     runtime: &Handle,
+    out: &mut Out<'_>,
 ) -> Option<Exit> {
     let stopper = Stopper::new(listen(runtime));
     let consent = consent(prompt, asking, typed);
-    stopper
+    let exit = stopper
         .signalled()
         .map(Signal::exit)
-        .or_else(|| consent.exit())
+        .or_else(|| consent.exit());
+
+    if exit == Some(Exit::NeedsYes) {
+        let text = if typed.is_some() {
+            "no terminal to ask on\ntype the name in a terminal"
+        } else {
+            NO_TERMINAL
+        };
+
+        say_error(out, text);
+    }
+
+    exit
 }
