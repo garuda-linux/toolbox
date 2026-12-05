@@ -45,7 +45,6 @@ impl NetworkSource for Switches {
     }
 }
 
-/// Answers every question with `answer`.
 pub(super) struct Answer(pub(super) &'static str);
 
 impl Prompt for Answer {

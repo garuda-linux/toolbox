@@ -18,7 +18,6 @@ fn unmount(target: &str, place: RepairMount, undoes: usize) -> Invocation {
     }
 }
 
-/// Mounts, runs the repair, unmounts.
 fn procedure() -> Vec<Invocation> {
     vec![
         Invocation::Run(Command::new(Program::Mount).args(["/dev/sdb2", "/mnt"])),

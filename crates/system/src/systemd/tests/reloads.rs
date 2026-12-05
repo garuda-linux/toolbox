@@ -26,7 +26,6 @@ fn only_running_listed_units_are_asked_whether_they_reload() {
     );
 }
 
-/// Each answer lands on its unit, the others stay unknown.
 #[test]
 fn the_reload_answers_land_on_their_units() {
     let mut infos = captured_infos();

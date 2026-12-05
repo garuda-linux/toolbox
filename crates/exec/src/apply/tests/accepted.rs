@@ -12,20 +12,20 @@ use super::{FakeRunner, finished, request, run};
 /// recorded it.
 const TRACEBACK: &str = include_str!("../fixtures/bare-metal/python-traceback");
 
-fn load(runner: &mut FakeRunner) -> (bool, Vec<Event>) {
+fn apply(action: RootAction, runner: &mut FakeRunner) -> (bool, Vec<Event>) {
     let mut events = Vec::new();
-    let ok = run(
-        &request(
-            Mode::Run,
-            vec![RootAction::LoadModule {
-                module: KernelModule::new("r8169").unwrap(),
-            }],
-        ),
-        runner,
-        &mut events,
-    );
+    let ok = run(&request(Mode::Run, vec![action]), runner, &mut events);
 
     (ok, events)
+}
+
+fn load(runner: &mut FakeRunner) -> (bool, Vec<Event>) {
+    apply(
+        RootAction::LoadModule {
+            module: KernelModule::new("r8169").unwrap(),
+        },
+        runner,
+    )
 }
 
 fn exited(code: i32) -> Outcome {
@@ -111,14 +111,7 @@ fn health(printed: Vec<String>) -> (bool, Vec<Event>) {
         ..FakeRunner::default()
     };
 
-    let mut events = Vec::new();
-    let ok = run(
-        &request(Mode::Run, vec![RootAction::GarudaHealthFix]),
-        &mut runner,
-        &mut events,
-    );
-
-    (ok, events)
+    apply(RootAction::GarudaHealthFix, &mut runner)
 }
 
 #[test]

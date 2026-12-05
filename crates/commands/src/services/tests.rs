@@ -38,7 +38,6 @@ fn a_user_service_says_it_is_yours() {
     assert!(text.contains("service of   yours\n"), "{text}");
 }
 
-/// A unit whose file names no description.
 #[test]
 fn a_service_without_a_description_leaves_the_line_out() {
     let mut row = bluetooth();
