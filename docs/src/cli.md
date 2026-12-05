@@ -518,7 +518,8 @@ editor ends, the changes are printed and saved once you agree: a file of the
 system through the password dialog, a file of your home folder with your own
 rights and its previous version kept in
 `~/.local/state/garuda-toolbox/backups`. A file that changed meanwhile is
-not overwritten. Files the page only shows are never edited.
+not overwritten. Files the page only shows are never edited. Without a
+terminal no editor starts and the exit code is 4.
 
 ### Configuration files to merge
 

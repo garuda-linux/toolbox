@@ -18,6 +18,7 @@ use tokio::runtime::Runtime;
 use toolbox_catalog::{ConfigFileCatalog, ConfigSection};
 use toolbox_cli::Exit;
 use toolbox_cli::args::{ConfigEdit, ConfigsCommand};
+use toolbox_cli::confirm::Prompt;
 use toolbox_cli::output::Row;
 use toolbox_cli::suggest::did_you_mean;
 use toolbox_core::features::configs::session::EditedFile;
@@ -34,6 +35,7 @@ use toolbox_text::OutsideText;
 pub use self::unread::{Unread, read_problem};
 use super::act::run;
 use super::out::Listing as Shown;
+use super::terminal::Terminal;
 use super::unavailable;
 use crate::out::Out;
 
@@ -78,7 +80,13 @@ pub fn command(command: ConfigsCommand, runtime: &Runtime, out: &mut Out<'_>) ->
             super::filter::print_all(&read, &files(&catalog, &listing), out, file_listing)
         }
         ConfigsCommand::Show(args) => show(&args.key, &catalog, &listing, &source, out),
-        ConfigsCommand::Edit(args) => edit(&args, &catalog, &listing, &source, runtime, out),
+        ConfigsCommand::Edit(args) => {
+            let terminal = Terminal {
+                color: out.settings().color,
+            };
+
+            edit(&args, &catalog, &listing, &source, &terminal, runtime, out)
+        }
     }
 }
 
@@ -192,12 +200,18 @@ fn edit(
     catalog: &ConfigFileCatalog,
     listing: &Listing,
     source: &dyn ConfigFileSource,
+    terminal: &dyn Prompt,
     runtime: &Runtime,
     out: &mut Out<'_>,
 ) -> Exit {
     if args.confirm.json {
         // The editor takes the terminal, which JSON Lines leave to nobody.
         crate::say_error(out, "the editor needs the terminal, leave out --json");
+        return Exit::NeedsYes;
+    }
+
+    if !terminal.is_terminal() {
+        crate::say_error(out, "the editor needs a terminal\nrun it in a terminal");
         return Exit::NeedsYes;
     }
 

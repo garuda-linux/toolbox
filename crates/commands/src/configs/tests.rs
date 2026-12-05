@@ -2,7 +2,9 @@ use core::sync::atomic::AtomicBool;
 use std::path::PathBuf;
 use std::sync::Arc;
 
+use toolbox_catalog::ConfigFileCatalog;
 use toolbox_cli::Exit;
+use toolbox_cli::args::{ConfigEdit, Confirm};
 use toolbox_cli::output::Mark;
 use toolbox_core::features::configs::Target;
 use toolbox_core::features::configs::session::EditedFile;
@@ -15,8 +17,11 @@ use toolbox_state::configs::{ConfigEntrySpec, Listing};
 use toolbox_system::pkexec::HelperError;
 use toolbox_system::{ConfigFileSource, ConfigReadError};
 
-use super::{FileRow, Unread, file_listing, read_for_edit, read_problem, unknown, write_back};
+use super::{
+    FileRow, Unread, edit, file_listing, read_for_edit, read_problem, unknown, write_back,
+};
 use crate::out::{Out, OutputSettings};
+use crate::terminal::NoTerminal;
 
 /// Reads every file as the one its links lead to.
 struct LeadsTo(&'static str);
@@ -172,4 +177,28 @@ fn a_link_to_a_writable_file_is_edited_there() {
     let (file, _) = read_for_edit(asked, &LeadsTo("/etc/hosts")).unwrap();
 
     assert_eq!(file.to_string(), "/etc/hosts");
+}
+
+/// An editor without a terminal fails or waits for keys nobody types.
+#[test]
+fn without_a_terminal_no_editor_starts() {
+    let runtime = tokio::runtime::Runtime::new().unwrap();
+    let args = ConfigEdit {
+        key: "hosts".to_owned(),
+        confirm: Confirm::default(),
+    };
+
+    let mut out = Vec::new();
+    let exit = edit(
+        &args,
+        &ConfigFileCatalog::default(),
+        &Listing::default(),
+        &LeadsTo("/etc/hosts"),
+        &NoTerminal,
+        &runtime,
+        &mut Out::new(&mut out, OutputSettings::default()),
+    );
+
+    assert_eq!(exit, Exit::NeedsYes);
+    assert_eq!(out, b"");
 }
