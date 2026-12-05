@@ -7,7 +7,7 @@ mod tests;
 
 use core::time::Duration;
 use std::fs::{File, OpenOptions};
-use std::io::{BufRead as _, BufReader, IsTerminal as _, Read, Write as _};
+use std::io::{BufRead as _, BufReader, IsTerminal as _, Read, Write};
 use std::os::fd::{AsFd as _, BorrowedFd};
 
 use rustix::event::{PollFd, PollFlags, Timespec, poll};
@@ -64,9 +64,7 @@ impl Prompt for Terminal {
             return None;
         }
 
-        let mut answer = String::new();
-        let read = BufReader::new(tty).read_line(&mut answer).ok()?;
-        (read > 0).then_some(answer)
+        read_answer(&tty, &mut &tty)
     }
 
     fn secret(&mut self, question: &str) -> Result<Option<String>, Interrupted> {
@@ -234,6 +232,19 @@ fn answered(input: BorrowedFd<'_>, heard: &dyn Fn() -> Option<Signal>) -> bool {
             return true;
         }
     }
+}
+
+/// The answer's line from `input`, `None` once the input is closed. The
+/// terminal echoes no line break for input that ends before Return, so
+/// `echo` gets it and the next output starts on a line of its own.
+fn read_answer(input: impl Read, echo: &mut impl Write) -> Option<String> {
+    let mut answer = String::new();
+    let read = BufReader::new(input).read_line(&mut answer).ok();
+    if !answer.ends_with('\n') {
+        writeln!(echo).ok();
+    }
+
+    read.filter(|&read| read > 0).map(|_| answer)
 }
 
 /// A signal stops the question even after a whole line was typed, as the

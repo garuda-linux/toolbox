@@ -7,8 +7,8 @@ use std::sync::mpsc;
 use toolbox_cli::confirm::{Interrupted, Signal};
 
 use super::{
-    Ahead, LINE_BYTES, Typed, Waiting, answered, read_line_from, read_secret, secret_answer,
-    typed_ahead,
+    Ahead, LINE_BYTES, Typed, Waiting, answered, read_answer, read_line_from, read_secret,
+    secret_answer, typed_ahead,
 };
 
 /// Interrupted once by a signal, then the line.
@@ -174,4 +174,19 @@ fn a_signal_at_the_secret_names_its_exit_and_drops_what_was_typed() {
     );
     assert_eq!(secret_answer(line(), None), Ok(Some("hunter2".to_owned())));
     assert_eq!(secret_answer(Typed::Closed, None), Ok(None));
+}
+
+/// Ctrl+D at `Continue? [y/N]` ends the input where the terminal echoes no
+/// line break, so the shell's prompt would follow on the question's line.
+#[test]
+fn an_answer_cut_off_by_the_end_of_input_ends_its_line() {
+    let echoed = |typed: &[u8]| {
+        let mut echo = Vec::new();
+        let answer = read_answer(typed, &mut echo);
+        (answer, echo)
+    };
+
+    assert_eq!(echoed(b""), (None, b"\n".to_vec()));
+    assert_eq!(echoed(b"n"), (Some("n".to_owned()), b"\n".to_vec()));
+    assert_eq!(echoed(b"n\n"), (Some("n\n".to_owned()), Vec::new()));
 }
