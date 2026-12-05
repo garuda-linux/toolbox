@@ -112,6 +112,25 @@ impl<'snapshot> Listing<'snapshot> {
             .collect()
     }
 
+    /// The builds of [`Self::all_builds`] dkms has nothing for, neither
+    /// built nor broken, which `dkms status` leaves out.
+    pub fn missing(&self, dkms: &[DkmsEntry]) -> Vec<DkmsBuild> {
+        self.kernels
+            .iter()
+            .filter_map(|kernel| build_release(kernel, self.releases))
+            .flat_map(|release| {
+                modules(release, dkms)
+                    .into_iter()
+                    .filter(|status| status.state == ModuleState::Missing)
+                    .map(|status| DkmsBuild {
+                        module: status.module,
+                        version: status.version,
+                        kernel: release.clone(),
+                    })
+            })
+            .collect()
+    }
+
     pub fn rows(&self, changes: &ChangeSet, dkms: &[DkmsEntry]) -> Vec<Row> {
         self.kernels
             .iter()

@@ -144,6 +144,28 @@ fn the_listing_finds_the_running_kernel_and_the_builds() {
     assert_eq!(listing.builds(lts, &dkms()), []);
 }
 
+/// `dkms remove -k` leaves a module that dkms lists for other kernels only.
+#[test]
+fn a_module_without_a_build_for_a_kernel_with_headers_is_missing() {
+    use toolbox_state::kernels::parse_status;
+
+    let snapshot = system();
+    let listing = Listing::of(&snapshot, BootMenus::default()).unwrap();
+    let removed = parse_status(
+        "nvidia/550.90.07, 6.13.0-arch1-1, x86_64: installed\n\
+         vboxhost/7.1.6_OSE, 6.14.0-arch3-1, x86_64: built\n",
+    );
+
+    let builds = listing.missing(&removed);
+    let missing: Vec<(&str, &str)> = builds
+        .iter()
+        .map(|build| (build.module.as_str(), build.kernel.as_str()))
+        .collect();
+
+    assert_eq!(missing, [("nvidia", "6.14.0-arch3-1")]);
+    assert_eq!(listing.missing(&dkms()), [vboxhost_build()]);
+}
+
 #[test]
 fn a_kernel_offers_install_remove_or_take_back() {
     let snapshot = system();

@@ -6,10 +6,10 @@ use toolbox_plan::{
 };
 use toolbox_state::Snapshot;
 use toolbox_state::boot::CurrentGrub;
-use toolbox_state::kernels::DkmsState;
 use toolbox_state::parts::InstalledPackages;
 use toolbox_system::Host;
 
+use super::modules::DkmsRowState;
 use super::{BootView, build, default_kernel, set};
 
 /// `/etc/default/grub` and `grub.cfg` of a Garuda Mokka install, UUIDs
@@ -109,7 +109,7 @@ fn a_module_row_as_json_keeps_its_module_as_a_string() {
         module: DkmsModuleName::new("nvidia").unwrap(),
         version: DkmsVersion::new("550.1").unwrap(),
         kernel: Some(KernelRelease::new("6.18.60-1-lts").unwrap()),
-        state: DkmsState::Installed,
+        state: DkmsRowState::Installed,
     };
 
     assert_eq!(
@@ -126,7 +126,7 @@ fn a_module_built_for_no_kernel_has_a_null_kernel_in_json() {
         module: DkmsModuleName::new("v4l2loopback").unwrap(),
         version: DkmsVersion::new("0.15.4").unwrap(),
         kernel: None,
-        state: DkmsState::Added,
+        state: DkmsRowState::Added,
     })
     .unwrap();
 
@@ -148,10 +148,10 @@ fn dkms_modules_are_marked_by_their_build() {
     };
 
     let rows = [
-        row("nvidia", DkmsState::Installed),
-        row("zfs", DkmsState::Built),
-        row("vbox", DkmsState::Added),
-        row("v4l2", DkmsState::Broken),
+        row("nvidia", DkmsRowState::Installed),
+        row("zfs", DkmsRowState::Built),
+        row("vbox", DkmsRowState::Added),
+        row("v4l2", DkmsRowState::Broken),
     ];
 
     let listing = module_listing(&rows.iter().collect::<Vec<_>>());
@@ -192,7 +192,7 @@ fn a_dkms_row_as_json_names_its_state() {
         module: DkmsModuleName::new("nvidia").unwrap(),
         version: DkmsVersion::new("1.0").unwrap(),
         kernel: Some(KernelRelease::new("6.1.0").unwrap()),
-        state: DkmsState::Installed,
+        state: DkmsRowState::Installed,
     })
     .unwrap();
 
@@ -289,4 +289,57 @@ fn none_clears_the_picture_and_an_empty_path_is_refused() {
 
     let empty = set(&setting(BootKey::Background, ""), &grub()).unwrap_err();
     assert_eq!(empty.exit(), Exit::PageRule);
+}
+
+/// After `dkms remove -k`, dkms no longer names the kernel. The list still
+/// shows the module for it, as the Kernels page does.
+#[test]
+fn a_module_missing_for_a_kernel_with_headers_is_listed() {
+    use toolbox_core::testing::features::kernels::system;
+    use toolbox_state::kernels::parse_status;
+
+    use super::{module_listing, modules};
+
+    let entries = parse_status(
+        "nvidia/550.90.07, 6.13.0-arch1-1, x86_64: installed\n\
+         vboxhost/7.1.6_OSE, 6.14.0-arch3-1, x86_64: installed\n",
+    );
+
+    let rows = modules(&entries, &system());
+
+    let shown: Vec<(&str, Option<&str>, DkmsRowState)> = rows
+        .iter()
+        .map(|row| {
+            let kernel = row.kernel.as_ref().map(KernelRelease::as_str);
+            (row.module.as_str(), kernel, row.state)
+        })
+        .collect();
+
+    assert_eq!(
+        shown,
+        [
+            ("nvidia", Some("6.13.0-arch1-1"), DkmsRowState::Installed),
+            ("nvidia", Some("6.14.0-arch3-1"), DkmsRowState::Missing),
+            ("vboxhost", Some("6.14.0-arch3-1"), DkmsRowState::Installed),
+        ]
+    );
+    assert_eq!(serde_json::to_value(&rows[1]).unwrap()["state"], "missing");
+
+    let listing = module_listing(&rows.iter().collect::<Vec<_>>());
+    assert_eq!(listing.summary.as_deref(), Some("3, 2 built, 1 missing"));
+    assert_eq!(listing.hint.as_deref(), Some("garuda-toolbox dkms build"));
+}
+
+/// Without pacman's databases no kernel is known, and the list is dkms's.
+#[test]
+fn without_kernels_the_list_is_what_dkms_said() {
+    use toolbox_state::kernels::parse_status;
+
+    use super::modules;
+
+    let entries = parse_status("vboxhost/7.1.6_OSE: added\n");
+    let rows = modules(&entries, &Snapshot::default());
+
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0].kernel, None);
 }

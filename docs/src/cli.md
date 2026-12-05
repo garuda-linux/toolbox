@@ -519,8 +519,10 @@ and `--json` both show that value, not the number in the file.
 `kernels default` makes an installed kernel's entry the default. On systemd-boot
 it takes the kernel's image, saved by its kind (`garuda-*-garuda.efi`), and
 refuses a kernel without an image.
-`dkms build` builds every module an installed kernel with headers lacks,
-or only those of `--kernel`.
+`dkms list` shows what `dkms status` says, and a `missing` row for each
+module dkms has no build of for an installed kernel with headers, as the
+Kernels page does. `dkms build` builds every module an installed kernel with
+headers lacks, or only those of `--kernel`.
 
 ### Config files
 
@@ -746,7 +748,8 @@ renames a field raises it. The field names follow one pattern:
   as a switch, a locale, a page, a configuration file, an account (its full
   name, `null` when it has none) or a check of `doctor`.
 - `state` names a row's current condition in one word, such as `installed` for a
-  DKMS module (dkms's own words). A fact of `status` has a `state` too, which
+  DKMS module (dkms's own words, or `missing` for a kernel dkms has no build
+  for). A fact of `status` has a `state` too, which
   tells whether it could be read: `ok` with its `value`, `unavailable` when this
   system does not have it, or `failed` with its `cause`, the words of what
   failed.

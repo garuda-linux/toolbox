@@ -3,6 +3,7 @@
 //! [`edit`], so a bad value names the rule the page names.
 
 mod listing;
+mod modules;
 pub mod sdboot;
 mod show;
 #[cfg(test)]
@@ -24,17 +25,18 @@ use toolbox_core::features::kernels::set_builds;
 use toolbox_core::features::kernels::view::{BootMenus, Listing};
 use toolbox_plan::sdboot::SdBootMenu;
 use toolbox_plan::{
-    DefaultEntry, DkmsBuild as Build, DkmsModuleName, DkmsVersion, GrubMenu, GrubPicture,
-    GrubThemeFile, GrubTimeout, KernelRelease, PackageName, Plan, Toggle,
+    DefaultEntry, DkmsBuild as Build, GrubMenu, GrubPicture, GrubThemeFile, GrubTimeout,
+    PackageName, Plan, Toggle,
 };
 use toolbox_services::dkms::{DkmsError, dkms_answer};
 use toolbox_state::Snapshot;
 use toolbox_state::boot::BootLoader;
-use toolbox_state::kernels::{DkmsEntry, DkmsState};
+use toolbox_state::kernels::DkmsEntry;
 use toolbox_system::{BootMenuSource as _, Dkms, MenuRead, SystemBootMenu};
 use toolbox_text::OutsideText;
 
-pub use self::listing::{entry_listing, module_listing};
+pub use self::listing::entry_listing;
+pub use self::modules::{ModuleRow, module_listing, modules};
 use super::act::run;
 use super::change::{Refused, fresh, page_edit, why};
 use super::filter::print_all;
@@ -61,16 +63,6 @@ pub struct BootView {
     pub background: Option<Result<GrubPicture, OutsideText>>,
     #[serde(serialize_with = "toolbox_text::serialize_optional_text")]
     pub theme: Option<Result<GrubThemeFile, OutsideText>>,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
-pub struct ModuleRow {
-    #[serde(rename = "id")]
-    pub module: DkmsModuleName,
-    pub version: DkmsVersion,
-    /// `null` in JSON for a module built for no kernel.
-    pub kernel: Option<KernelRelease>,
-    pub state: DkmsState,
 }
 
 /// The menu the default kernel comes from, as one read of the boot menu:
@@ -154,7 +146,10 @@ pub fn dkms(command: DkmsCommand, runtime: &Runtime, out: &mut Out<'_>) -> Exit 
     };
 
     match command {
-        DkmsCommand::List(list) => print_all(&list, &module_rows(&entries), out, module_listing),
+        DkmsCommand::List(list) => {
+            let rows = modules(&entries, &system());
+            print_all(&list, &rows, out, module_listing)
+        }
         DkmsCommand::Build(args) => {
             let snapshot = system();
             let planned = build(&args, &entries, &snapshot);
@@ -290,18 +285,6 @@ pub fn build_onto(
 
     set_builds(&missing, Toggle::On, changes, snapshot);
     Ok(())
-}
-
-fn module_rows(entries: &[DkmsEntry]) -> Vec<ModuleRow> {
-    entries
-        .iter()
-        .map(|entry| ModuleRow {
-            module: entry.module.clone(),
-            version: entry.version.clone(),
-            kernel: entry.kernel.clone(),
-            state: entry.state,
-        })
-        .collect()
 }
 
 fn boot_edit(change: Edit, snapshot: &Snapshot) -> Result<Plan, Refused> {
