@@ -52,9 +52,9 @@ pub struct Show {
     started: Option<Instant>,
     clock: Clock,
     printed: Printed,
-    /// The step that was cancelled, so a run that did not finish was
-    /// stopped.
-    cancelled: Option<StepId>,
+    /// A step was cancelled or a signal came, so a run that did not
+    /// finish was stopped.
+    stopped: bool,
 }
 
 impl Show {
@@ -74,7 +74,7 @@ impl Show {
             started: None,
             clock,
             printed: Printed::Nothing,
-            cancelled: None,
+            stopped: false,
         }
     }
 
@@ -165,7 +165,7 @@ impl Show {
                 cleanup_failed: _,
             } => (Mark::Problem, format!("{command} failed")),
             Outcome::Cancelled => {
-                self.cancelled = Some(step);
+                self.stopped = true;
                 (Mark::Off, format!("{command} was cancelled"))
             }
         };
@@ -210,7 +210,7 @@ impl Show {
 
         let text = if succeeded {
             self.paint.title(self.closing, total.as_deref())
-        } else if self.cancelled.is_some() {
+        } else if self.stopped {
             self.paint.title("Cancelled", total.as_deref())
         } else {
             self.paint.error("the change did not finish")
@@ -224,6 +224,11 @@ impl Show {
 
         let text = format!("{apart}{text}");
         self.line(&text)
+    }
+
+    /// A signal stops the run, also one whose last step still ends well.
+    pub const fn stop(&mut self) {
+        self.stopped = true;
     }
 
     pub fn note(&mut self, text: &str) -> String {

@@ -30,6 +30,7 @@ use toolbox_services::waking::Wake;
 use toolbox_system::pkexec::Refusal;
 
 pub use self::ended::Ended;
+use self::ended::{exit_of, stopped};
 use self::events::Events;
 pub use self::events::{
     done as done_line, error as error_line, nothing as nothing_lines, plan_line,
@@ -76,6 +77,12 @@ impl Look {
         match self {
             Self::Text(show) => show.note(text),
             Self::Json(_) => warning_line(text),
+        }
+    }
+
+    const fn stop(&mut self) {
+        if let Self::Text(show) = self {
+            show.stop();
         }
     }
 }
@@ -325,6 +332,8 @@ fn follow(
             }
         }
 
+        let report = stopped(report, stopper.signalled().is_some());
+
         let finished = events::finishes(&report);
 
         if quiet && ended.pkexec_could_not_ask && finished {
@@ -350,7 +359,8 @@ fn follow(
             }) => ended.skipped.push(step),
             Report::PlanFinished { plan: _, succeeded } => {
                 if ended.exit != Exit::Refused {
-                    ended.exit = exit_of(succeeded, cancelled.then(|| stopper.exit()));
+                    let signalled = cancelled || stopper.signalled().is_some();
+                    ended.exit = exit_of(succeeded, signalled.then(|| stopper.exit()));
                 }
 
                 break;
@@ -371,16 +381,9 @@ fn stop(run: &Running, press: u8, look: &mut Look, out: &mut Out<'_>) {
         run.service.send(command);
     }
 
+    look.stop();
     if let Some(note) = interrupt::note(press) {
         out.write_all(look.note(note).as_bytes()).ok();
         out.flush().ok();
-    }
-}
-
-const fn exit_of(succeeded: bool, stopped: Option<Exit>) -> Exit {
-    match (succeeded, stopped) {
-        (true, _) => Exit::Success,
-        (false, Some(signal)) => signal,
-        (false, None) => Exit::Failure,
     }
 }

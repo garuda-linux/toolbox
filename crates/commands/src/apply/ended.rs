@@ -2,6 +2,7 @@
 
 use toolbox_cli::Exit;
 use toolbox_plan::StepId;
+use toolbox_services::apply::Report;
 
 /// How a run ended, and the steps that succeeded on the way.
 pub struct Ended {
@@ -26,5 +27,35 @@ impl Ended {
 
     pub fn ended_well(&self, step: StepId) -> bool {
         self.succeeded.contains(&step) || self.skipped.contains(&step)
+    }
+}
+
+/// A signal in the last step skipped none, the run still stopped on it.
+pub(super) fn stopped(report: Report, signalled: bool) -> Report {
+    match report {
+        Report::PlanFinished {
+            plan,
+            succeeded: true,
+        } if signalled => Report::PlanFinished {
+            plan,
+            succeeded: false,
+        },
+        other @ (Report::PlanStarted { plan: _, steps: _ }
+        | Report::Step(_)
+        | Report::Problem(_)
+        | Report::PlanFinished {
+            plan: _,
+            succeeded: _,
+        }
+        | Report::Busy { plan: _ }
+        | Report::CancelWaits) => other,
+    }
+}
+
+pub(super) const fn exit_of(succeeded: bool, stopped: Option<Exit>) -> Exit {
+    match (succeeded, stopped) {
+        (true, _) => Exit::Success,
+        (false, Some(signal)) => signal,
+        (false, None) => Exit::Failure,
     }
 }

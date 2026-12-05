@@ -79,6 +79,46 @@ fn finishing_helper() -> Arc<Script> {
 /// and a press before the run started would be missed.
 #[test]
 fn the_first_ctrl_c_lets_the_step_end_and_skips_the_rest() {
+    let plan = Plan::new([
+        PlannedAction::Root(RootAction::RefreshKeyring),
+        PlannedAction::Root(RootAction::CleanPackageCache),
+    ]);
+
+    let (exit, out) = pressed_until_done(plan, finishing_helper());
+
+    assert_eq!(exit, Exit::Interrupted, "{out}");
+    assert!(
+        out.contains("warning: stopping after this step, press Ctrl+C again to stop it now"),
+        "{out}"
+    );
+    assert!(out.contains("paccache -ruk0 was cancelled"), "{out}");
+}
+
+#[test]
+fn ctrl_c_in_the_last_step_still_ends_as_cancelled() {
+    let step = StepId::new(1);
+    let start = lines(&[Event::Accepted, Event::Started { step }]);
+    let finished = lines(&[
+        Event::Finished {
+            step,
+            outcome: Outcome::Succeeded,
+        },
+        Event::Done,
+    ]);
+
+    let helper = Arc::new(Script(format!(
+        "read request; printf '%s' '{start}'; read answer; printf '%s' '{finished}'"
+    )));
+
+    let plan = Plan::new([PlannedAction::Root(RootAction::RefreshKeyring)]);
+    let (exit, out) = pressed_until_done(plan, helper);
+
+    assert_eq!(exit, Exit::Interrupted, "{out}");
+    let last = out.lines().last().unwrap_or_default();
+    assert!(last.starts_with("Cancelled"), "{out}");
+}
+
+fn pressed_until_done(plan: Plan, helper: Arc<Script>) -> (Exit, String) {
     let runtime = tokio::runtime::Runtime::new().unwrap();
     let presses = interrupt::listen(runtime.handle());
     let ended = Arc::new(AtomicBool::new(false));
@@ -96,11 +136,6 @@ fn the_first_ctrl_c_lets_the_step_end_and_skips_the_rest() {
             .unwrap()
     };
 
-    let plan = Plan::new([
-        PlannedAction::Root(RootAction::RefreshKeyring),
-        PlannedAction::Root(RootAction::CleanPackageCache),
-    ]);
-
     let mut out = Vec::new();
     let exit = carry_out(
         plan,
@@ -111,21 +146,14 @@ fn the_first_ctrl_c_lets_the_step_end_and_skips_the_rest() {
         },
         None,
         runtime.handle(),
-        finishing_helper(),
+        helper,
         &mut terminal(&[]),
         &mut Out::new(&mut out, OutputSettings::default()),
     );
 
     ended.store(true, Ordering::Relaxed);
     pressing.join().unwrap();
-    let out = String::from_utf8(out).unwrap();
-
-    assert_eq!(exit, Exit::Interrupted, "{out}");
-    assert!(
-        out.contains("warning: stopping after this step, press Ctrl+C again to stop it now"),
-        "{out}"
-    );
-    assert!(out.contains("paccache -ruk0 was cancelled"), "{out}");
+    (exit, String::from_utf8(out).unwrap())
 }
 
 #[test]
