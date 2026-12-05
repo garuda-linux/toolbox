@@ -20,7 +20,7 @@ fn service(name: &str, active: &'static str, at_boot: bool) -> ServiceRow {
         } else {
             FileState::Disabled
         },
-        description: toolbox_text::plain(""),
+        description: None,
     }
 }
 

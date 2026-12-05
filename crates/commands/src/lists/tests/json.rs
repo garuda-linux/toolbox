@@ -14,7 +14,7 @@ fn service_group_and_locale_rows_as_json_keep_their_ids_as_strings() {
         state: "running".to_owned(),
         at_boot: true,
         file_state: FileState::Enabled,
-        description: toolbox_text::plain("OpenSSH"),
+        description: Some(toolbox_text::plain("OpenSSH")),
     };
 
     let group = GroupRow {

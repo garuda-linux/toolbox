@@ -12,7 +12,7 @@ pub const LIST_UNITS_JSON: &str = include_str!("../systemd/fixtures/list-units.j
 pub const LIST_UNIT_FILES_JSON: &str = include_str!("../systemd/fixtures/list-unit-files.json");
 
 /// The Lima VM's units as the Services page lists them, through the
-/// adapter's own reading of the two replies.
+/// adapter's own reading of the two replies. Their files are not read.
 ///
 /// # Errors
 ///
@@ -21,6 +21,7 @@ pub fn captured_unit_infos() -> Result<Vec<UnitInfo>, serde_json::Error> {
     Ok(unit_infos(
         rows(LIST_UNITS_JSON)?,
         rows(LIST_UNIT_FILES_JSON)?,
+        |_path| None,
     ))
 }
 

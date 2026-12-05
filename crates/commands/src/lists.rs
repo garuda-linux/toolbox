@@ -41,7 +41,8 @@ pub struct ServiceRow {
     /// systemd's `UnitFileState`, written as `enabled`, `disabled` or `masked`.
     #[serde(serialize_with = "as_str")]
     pub file_state: FileState,
-    pub description: OutsideText,
+    /// `None` when neither systemd nor the unit file names one.
+    pub description: Option<OutsideText>,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -132,7 +133,7 @@ pub fn services(units: Vec<UnitInfo>) -> Vec<ServiceRow> {
             state: unit.sub_state,
             at_boot: matches!(unit.file_state, FileState::Enabled),
             file_state: unit.file_state,
-            description: unit.description,
+            description: Some(unit.description).filter(|text| !text.as_str().is_empty()),
         })
         .collect();
 

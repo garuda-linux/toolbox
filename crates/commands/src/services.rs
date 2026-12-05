@@ -66,13 +66,19 @@ fn text(paint: Paint, row: &ServiceRow, scope: UnitScope) -> String {
         UnitScope::System => "the system's",
     };
 
-    paint.facts(
-        row.name.as_str(),
-        &[
-            ("description", &row.description),
-            ("state", &state),
+    let described = row
+        .description
+        .as_ref()
+        .map(|description| ("description", description.as_str()));
+
+    let facts: Vec<(&str, &str)> = described
+        .into_iter()
+        .chain([
+            ("state", state.as_str()),
             ("at boot", if row.at_boot { "yes" } else { "no" }),
             ("service of", whose),
-        ],
-    )
+        ])
+        .collect();
+
+    paint.facts(row.name.as_str(), &facts)
 }

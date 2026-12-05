@@ -14,6 +14,7 @@ pub use lister::{Systemd, UnitList, UnitLister, ping};
 pub use signals::{OnSignal, RELISTING, SystemUnitSignals, UnitSignals};
 use toolbox_plan::UnitName;
 use toolbox_state::services::{ActiveState, FileState, UnitInfo};
+use toolbox_text::OutsideText;
 use zbus::OwnedObjectPath;
 
 const SYSTEMD_DESTINATION: &str = "org.freedesktop.systemd1";
@@ -50,6 +51,12 @@ pub(crate) type ListUnitsRow = (
 /// `(path, state)`.
 pub(crate) type UnitFileRow = (String, String);
 
+/// The unit file systemd reads for a name.
+struct UnitFile {
+    path: String,
+    state: String,
+}
+
 #[zbus::proxy(
     interface = "org.freedesktop.systemd1.Manager",
     default_service = "org.freedesktop.systemd1",
@@ -67,8 +74,13 @@ trait Manager {
 }
 
 /// The page's rows: services and sockets that can be acted on, loaded ones
-/// with their states, others from their files only. Sorted by name.
-pub(crate) fn unit_infos(units: Vec<ListUnitsRow>, files: Vec<UnitFileRow>) -> Vec<UnitInfo> {
+/// with their states, others from their files only, described by
+/// `describe` from the path of their file. Sorted by name.
+pub(crate) fn unit_infos(
+    units: Vec<ListUnitsRow>,
+    files: Vec<UnitFileRow>,
+    describe: impl Fn(&str) -> Option<OutsideText>,
+) -> Vec<UnitInfo> {
     let file_states = file_states(files);
     let mut infos: BTreeMap<UnitName, UnitInfo> = BTreeMap::new();
 
@@ -83,7 +95,7 @@ pub(crate) fn unit_infos(units: Vec<ListUnitsRow>, files: Vec<UnitFileRow>) -> V
             entry.insert(UnitInfo {
                 file_state: file_states
                     .get(name.as_str())
-                    .map_or(FileState::Unknown, |state| FileState::parse(state)),
+                    .map_or(FileState::Unknown, |file| FileState::parse(&file.state)),
                 name,
                 description: toolbox_text::plain(&description),
                 active: ActiveState::parse(&active),
@@ -92,39 +104,40 @@ pub(crate) fn unit_infos(units: Vec<ListUnitsRow>, files: Vec<UnitFileRow>) -> V
         }
     }
 
-    for (file, state) in &file_states {
-        let Some(name) = listed(file).filter(|_| state != ALIAS) else {
+    for (file_name, file) in &file_states {
+        let Some(name) = listed(file_name).filter(|_| file.state != ALIAS) else {
             continue;
         };
 
         infos.entry(name.clone()).or_insert_with(|| UnitInfo {
             name,
-            description: toolbox_text::plain(""),
+            description: describe(&file.path).unwrap_or_else(|| toolbox_text::plain("")),
             active: ActiveState::Inactive,
             sub_state: DEAD.to_owned(),
-            file_state: FileState::parse(state),
+            file_state: FileState::parse(&file.state),
         });
     }
 
     infos.into_values().collect()
 }
 
-/// File state by file name, from the path of highest precedence. Equal
-/// ranks keep the first answer.
-fn file_states(files: Vec<UnitFileRow>) -> BTreeMap<String, String> {
-    let mut states: BTreeMap<String, (u8, String)> = BTreeMap::new();
+/// File by file name, the path of highest precedence. Equal ranks keep
+/// the first answer.
+fn file_states(files: Vec<UnitFileRow>) -> BTreeMap<String, UnitFile> {
+    let mut states: BTreeMap<String, (u8, UnitFile)> = BTreeMap::new();
 
     for (path, state) in files {
         let name = path.rsplit('/').next().unwrap_or_default().to_owned();
         let rank = precedence(&path);
+        let file = UnitFile { path, state };
 
         match states.entry(name) {
             Entry::Vacant(entry) => {
-                entry.insert((rank, state));
+                entry.insert((rank, file));
             }
             Entry::Occupied(mut entry) => {
                 if rank < entry.get().0 {
-                    entry.insert((rank, state));
+                    entry.insert((rank, file));
                 }
             }
         }
@@ -132,7 +145,7 @@ fn file_states(files: Vec<UnitFileRow>) -> BTreeMap<String, String> {
 
     states
         .into_iter()
-        .map(|(name, (_, state))| (name, state))
+        .map(|(name, (_, file))| (name, file))
         .collect()
 }
 

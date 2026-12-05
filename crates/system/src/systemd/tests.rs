@@ -1,5 +1,7 @@
 use toolbox_plan::UnitName;
 use toolbox_state::services::{ActiveState, FileState, UnitInfo};
+use toolbox_state::testing::services::IMAGE_SSHD_SERVICE;
+use toolbox_text::OutsideText;
 use zbus::zvariant::Type as _;
 
 use super::{ListUnitsRow, UnitFileRow, unit_infos};
@@ -18,8 +20,13 @@ fn captured_files() -> Vec<UnitFileRow> {
     serde_json::from_value(reply(LIST_UNIT_FILES_JSON)["data"][0].take()).unwrap()
 }
 
+/// A unit file that cannot be read.
+fn undescribed(_path: &str) -> Option<OutsideText> {
+    None
+}
+
 fn captured_infos() -> Vec<UnitInfo> {
-    unit_infos(captured_units(), captured_files())
+    unit_infos(captured_units(), captured_files(), undescribed)
 }
 
 fn captured_unit(name: &str) -> ListUnitsRow {
@@ -163,7 +170,7 @@ fn units_that_were_not_found_or_have_odd_names_are_skipped() {
         "enabled".to_owned(),
     ));
 
-    let infos = unit_infos(units, files);
+    let infos = unit_infos(units, files, undescribed);
 
     assert!(found(&infos, "sshd-keygen.service").is_none());
     assert!(found(&infos, "rc-local.service").is_none());
@@ -249,7 +256,7 @@ fn duplicates_are_listed_once_with_the_first_answer() {
     ];
 
     assert_eq!(
-        unit_infos(units, files),
+        unit_infos(units, files, undescribed),
         [info(
             "sshd.service",
             "OpenSSH Daemon",
@@ -289,7 +296,8 @@ fn the_file_state_follows_the_systemd_precedence() {
                 (usr.clone(), enabled.clone()),
                 copy("/run/systemd/system/", "disabled"),
                 copy("/etc/systemd/system/", "masked"),
-            ]
+            ],
+            undescribed
         ),
         dead_sshd(FileState::Masked)
     );
@@ -299,10 +307,52 @@ fn the_file_state_follows_the_systemd_precedence() {
             vec![
                 (usr.clone(), enabled),
                 copy("/run/systemd/system/", "masked"),
-            ]
+            ],
+            undescribed
         ),
         dead_sshd(FileState::Masked)
     );
+}
+
+/// The Lima sshd file unloaded, its copy in `/etc` the one systemd reads.
+#[test]
+fn a_unit_that_never_loaded_takes_its_description_from_its_file() {
+    let (usr, enabled) = captured_file("sshd.service");
+    let etc = usr.replace("/usr/lib/systemd/system/", "/etc/systemd/system/");
+    let describe = |path: &str| {
+        (path == "/etc/systemd/system/sshd.service")
+            .then(|| toolbox_state::services::unit_file_description(IMAGE_SSHD_SERVICE))
+            .flatten()
+    };
+
+    assert_eq!(
+        unit_infos(
+            Vec::new(),
+            vec![(usr, enabled.clone()), (etc, enabled)],
+            describe
+        ),
+        [info(
+            "sshd.service",
+            "OpenSSH Daemon",
+            ActiveState::Inactive,
+            "dead",
+            FileState::Enabled
+        )]
+    );
+}
+
+/// A loaded unit keeps what systemd says, its file is not read.
+#[test]
+fn a_loaded_unit_keeps_the_description_of_systemd() {
+    let read = core::cell::RefCell::new(Vec::new());
+    unit_infos(captured_units(), captured_files(), |path: &str| {
+        read.borrow_mut().push(path.to_owned());
+        None
+    });
+    let read = read.into_inner();
+
+    assert!(read.contains(&"/usr/lib/systemd/system/iptables.service".to_owned()));
+    assert!(!read.iter().any(|path| path.ends_with("/sshd.service")));
 }
 
 #[test]
@@ -325,7 +375,7 @@ fn a_unit_description_loses_a_bidi_override_and_a_zero_width_joiner() {
     // Changed: the first service's description gains both characters.
     service.1 = format!("\u{202e}{description}\u{200d}");
 
-    let infos = unit_infos(units, captured_files());
+    let infos = unit_infos(units, captured_files(), undescribed);
 
     assert_eq!(
         found(&infos, &name).map(|info| info.description.as_str()),

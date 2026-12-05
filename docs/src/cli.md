@@ -327,6 +327,10 @@ $ garuda-toolbox services mask cups.service --user
 A unit without a type is a service, as for `systemctl`: `services start
 bluetooth` starts `bluetooth.service`.
 
+`services list` and `services show` take the description of a unit systemd
+has not loaded from its unit file. Under `--json` the `description` is
+`null` when neither names one.
+
 `--user` changes one of your own services instead of the system's. As on
 the Services page, starting a service that runs already or stopping one
 that is not running changes nothing: the command says `Nothing to do`

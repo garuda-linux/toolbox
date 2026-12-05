@@ -167,7 +167,7 @@ fn service(name: &str, active: &'static str, file_state: &'static str) -> Servic
         state: String::new(),
         at_boot: file_state == "enabled",
         file_state: FileState::parse(file_state),
-        description: toolbox_text::plain(""),
+        description: None,
     }
 }
 

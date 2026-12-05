@@ -6,4 +6,5 @@ pub mod bootrepair;
 pub mod features;
 pub mod kernels;
 pub mod network;
+pub mod services;
 pub mod status;

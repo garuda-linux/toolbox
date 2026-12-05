@@ -1,5 +1,8 @@
 //! The Services page's rows: systemd units with their states.
 
+#[cfg(test)]
+mod tests;
+
 use toolbox_plan::UnitName;
 use toolbox_text::OutsideText;
 
@@ -101,4 +104,28 @@ pub struct UnitInfo {
     /// The type specific state (`running`, `exited`, `listening`, …).
     pub sub_state: String,
     pub file_state: FileState,
+}
+
+/// `Description=` of a unit file's `[Unit]` section, for a unit systemd
+/// has not loaded. The last assignment counts, an empty one resets it.
+pub fn unit_file_description(text: &str) -> Option<OutsideText> {
+    let mut in_unit = false;
+    let mut description = None;
+
+    for line in text.lines().map(str::trim) {
+        if line.starts_with('[') {
+            in_unit = line == "[Unit]";
+            continue;
+        }
+
+        if in_unit
+            && !line.starts_with(['#', ';'])
+            && let Some((key, value)) = line.split_once('=')
+            && key.trim_end() == "Description"
+        {
+            description = Some(value.trim_start()).filter(|value| !value.is_empty());
+        }
+    }
+
+    description.map(toolbox_text::plain)
 }
