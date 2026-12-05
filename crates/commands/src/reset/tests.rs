@@ -186,3 +186,23 @@ fn a_dry_reset_under_json_prints_its_plan_alone() {
     assert_eq!(out, plan_line(&skel));
     assert_eq!(home_fish(&home), "mine\n");
 }
+
+/// The home's file is Garuda's default already, so nothing is planned and
+/// no backup lands beside it.
+#[test]
+fn a_file_equal_to_the_default_is_nothing_to_do() {
+    let (skel, home) = folders();
+    fs::write(home.path().join(FISH), "garuda\n").unwrap();
+
+    let (exit, out) = reset_out(Confirm::default(), "y", &skel, &home);
+    let (json_exit, json_out) = reset_out(json(true, false), "y", &skel, &home);
+
+    assert_eq!(exit, Exit::Success);
+    assert_eq!(
+        out,
+        "Nothing to do: the settings are the defaults already.\n"
+    );
+    assert_eq!(json_exit, Exit::Success);
+    assert_eq!(json_out, crate::apply::nothing_lines());
+    assert_eq!(files_beside(&home), 1, "no backup");
+}

@@ -1,23 +1,24 @@
 #[cfg(test)]
 mod tests;
 
-use jiff::Timestamp;
-use jiff::tz::TimeZone;
+use jiff::{Timestamp, ZonedDateTime};
 
-/// `now` in UTC as `YYYYMMDD-HHMMSS`. A time before 1970 counts as the
-/// epoch.
-pub(super) fn backup_stamp(now: Timestamp) -> String {
-    let utc = now
-        .max(Timestamp::UNIX_EPOCH)
-        .to_zoned_datetime(TimeZone::UTC);
+/// `now` on its own clock as `YYYYMMDD-HHMMSS`, so the name matches the
+/// time the user saw. A time before 1970 counts as the epoch.
+pub(super) fn backup_stamp(now: &ZonedDateTime) -> String {
+    let local = if now.timestamp() < Timestamp::UNIX_EPOCH {
+        Timestamp::UNIX_EPOCH.to_zoned_datetime(now.time_zone().clone())
+    } else {
+        now.clone()
+    };
 
     format!(
         "{:04}{:02}{:02}-{:02}{:02}{:02}",
-        utc.year(),
-        utc.month(),
-        utc.day(),
-        utc.hour(),
-        utc.minute(),
-        utc.second()
+        local.year(),
+        local.month(),
+        local.day(),
+        local.hour(),
+        local.minute(),
+        local.second()
     )
 }

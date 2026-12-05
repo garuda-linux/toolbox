@@ -116,9 +116,11 @@ system are listed.
 ![The question before a reset, with the file of the home that gets replaced](images/maintenance-reset.png)
 
 Your current files are not lost. Each one is renamed first, to the old name
-plus `.bak-` and the date and time, for example
+plus `.bak-` and the local date and time, for example
 `~/.config/fish/config.fish.bak-20261009-153012`. A note above the list
 says when the reset is done, or names the applications it could not reset.
+A file that equals Garuda's default already is left as it is, without a
+backup.
 
 When the system has no Garuda defaults, the tab shows **No default
 settings found**.

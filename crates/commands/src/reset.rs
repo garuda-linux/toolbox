@@ -6,7 +6,7 @@
 mod tests;
 
 use std::borrow::Cow;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use serde::Serialize;
 use tokio::runtime::{Handle, Runtime};
@@ -17,7 +17,7 @@ use toolbox_cli::confirm::Prompt;
 use toolbox_cli::output::{Mark, Row};
 use toolbox_config::Paths;
 use toolbox_plan::EntryId;
-use toolbox_system::skel::shelf::{Outcome, SkelRow, offered, reset};
+use toolbox_system::skel::shelf::{Outcome, SkelRow, differing, offered, reset};
 
 use crate::act::run;
 use crate::change::Refused;
@@ -161,22 +161,33 @@ fn carry_out(
     runtime: &Handle,
     out: &mut Out<'_>,
 ) -> Exit {
-    let replaced: Vec<String> = entries
+    let differing: Vec<Vec<PathBuf>> = entries
         .iter()
-        .flat_map(|entry| {
-            entry
-                .files()
-                .iter()
-                .map(|file| format!("~/{}", file.display()))
-        })
+        .map(|entry| differing(entry, folders.skel_root, folders.home))
+        .filter(|files| !files.is_empty())
+        .collect();
+
+    if differing.is_empty() {
+        if confirm.json {
+            write!(out, "{}", crate::apply::nothing_lines());
+        } else {
+            writeln!(out, "Nothing to do: the settings are the defaults already.");
+        }
+
+        return Exit::Success;
+    }
+
+    let replaced: Vec<String> = differing
+        .iter()
+        .flatten()
+        .map(|file| format!("~/{}", file.display()))
         .collect();
 
     if confirm.json {
-        let commands: Vec<Vec<String>> = entries
+        let commands: Vec<Vec<String>> = differing
             .iter()
-            .map(|entry| {
-                entry
-                    .files()
+            .map(|files| {
+                files
                     .iter()
                     .map(|file| {
                         let file = file.display();

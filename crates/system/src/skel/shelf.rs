@@ -1,9 +1,10 @@
 //! The rows the Maintenance page offers from `/etc/skel`, and the reset
 //! that copies them. `toolbox_services::shelf::Shelf` holds the choice.
 
-use std::path::Path;
+use std::fs;
+use std::path::{Path, PathBuf};
 
-use jiff::Timestamp;
+use jiff::ZonedDateTime;
 use toolbox_catalog::{SkelCatalog, SkelEntry};
 use toolbox_plan::EntryId;
 
@@ -49,8 +50,9 @@ pub fn reset(entries: &[SkelEntry], skel_root: &Path, home: &Path) -> Outcome {
         ..Outcome::default()
     };
 
+    let now = ZonedDateTime::now();
     for entry in entries {
-        match super::reset(entry, skel_root, home, Timestamp::now()) {
+        match super::reset(entry, skel_root, home, &now) {
             Ok(report) => {
                 outcome.copied = outcome.copied.saturating_add(report.copied.len());
             }
@@ -67,6 +69,20 @@ pub fn reset(entries: &[SkelEntry], skel_root: &Path, home: &Path) -> Outcome {
         skel_root.display()
     );
     outcome
+}
+
+/// The files of `entry` a reset would replace: those the skel folder has
+/// and the home holds otherwise, relative to both.
+pub fn differing(entry: &SkelEntry, skel_root: &Path, home: &Path) -> Vec<PathBuf> {
+    entry
+        .files()
+        .iter()
+        .filter(|file| {
+            let source = skel_root.join(file);
+            fs::symlink_metadata(&source).is_ok() && !super::same(&source, &home.join(file))
+        })
+        .cloned()
+        .collect()
 }
 
 pub fn offered(catalog: &SkelCatalog, skel_root: &Path) -> Vec<SkelRow> {

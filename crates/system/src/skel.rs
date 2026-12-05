@@ -1,6 +1,8 @@
 //! Resets application configs to Garuda's defaults by copying them from
-//! `/etc/skel` into the home, as listed in the skel catalog. What a reset
-//! overwrites is renamed to `<name>.bak-<YYYYMMDD-HHMMSS>` first.
+//! `/etc/skel` into the home, as listed in the skel catalog.
+//!
+//! What a reset overwrites is renamed to `<name>.bak-<YYYYMMDD-HHMMSS>`
+//! first, in local time. A file equal to its skel copy is left alone.
 //!
 //! Runs as the user and blocks. The app calls it inside `spawn_blocking`.
 //! Both roots are parameters, so tests use temporary folders.
@@ -15,7 +17,7 @@ use std::os::unix::fs::symlink;
 use std::path::{Path, PathBuf};
 use std::{fs, io};
 
-use jiff::Timestamp;
+use jiff::ZonedDateTime;
 use toolbox_catalog::SkelEntry;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -24,6 +26,8 @@ pub(crate) struct ResetReport {
     pub copied: Vec<PathBuf>,
     pub backups: Vec<Backup>,
     pub skipped: Vec<PathBuf>,
+    /// The targets equal to their skel copy, neither backed up nor copied.
+    pub unchanged: Vec<PathBuf>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -58,8 +62,8 @@ pub(crate) fn available<'specs>(
 }
 
 /// Creates missing folders. An existing target is renamed to
-/// `<target>.bak-<YYYYMMDD-HHMMSS>` (UTC of `now`) first. Skel files that do
-/// not exist are skipped.
+/// `<target>.bak-<YYYYMMDD-HHMMSS>` (`now` on its clock) first. Skel files
+/// that do not exist are skipped, targets equal to them are left alone.
 ///
 /// # Errors
 ///
@@ -70,7 +74,7 @@ pub(crate) fn reset(
     entry: &SkelEntry,
     skel_root: &Path,
     home: &Path,
-    now: Timestamp,
+    now: &ZonedDateTime,
 ) -> Result<ResetReport, SkelError> {
     let real_home = fs::canonicalize(home).map_err(|error| io_error(home, error))?;
     let mut report = ResetReport::default();
@@ -93,6 +97,11 @@ pub(crate) fn reset(
 
     for relative in present {
         let target = home.join(relative);
+
+        if same(&skel_root.join(relative), &target) {
+            report.unchanged.push(target);
+            continue;
+        }
 
         if let Some(backup) = back_up(&target, &stamp)? {
             report.backups.push(Backup {
@@ -202,6 +211,49 @@ fn copy(source: &Path, target: &Path) -> Result<(), SkelError> {
     }
 
     Ok(())
+}
+
+/// Whether `target` holds what `source` holds: the same bytes, the same
+/// link, or a folder with the same names that are the same each. A read
+/// that fails counts as different, so the reset goes on.
+fn same(source: &Path, target: &Path) -> bool {
+    let (Ok(from), Ok(to)) = (fs::symlink_metadata(source), fs::symlink_metadata(target)) else {
+        return false;
+    };
+
+    if from.is_symlink() && to.is_symlink() {
+        return fs::read_link(source)
+            .is_ok_and(|link| fs::read_link(target).is_ok_and(|other| other == link));
+    }
+
+    if from.is_file() && to.is_file() {
+        return fs::read(source)
+            .is_ok_and(|bytes| fs::read(target).is_ok_and(|other| other == bytes));
+    }
+
+    from.is_dir() && to.is_dir() && same_folders(source, target)
+}
+
+fn same_folders(source: &Path, target: &Path) -> bool {
+    let names = |folder: &Path| -> Option<Vec<OsString>> {
+        let mut names = fs::read_dir(folder)
+            .ok()?
+            .map(|item| item.map(|item| item.file_name()))
+            .collect::<io::Result<Vec<_>>>()
+            .ok()?;
+
+        names.sort();
+        Some(names)
+    };
+
+    let Some(from) = names(source) else {
+        return false;
+    };
+
+    names(target).is_some_and(|to| to == from)
+        && from
+            .iter()
+            .all(|name| same(&source.join(name), &target.join(name)))
 }
 
 fn io_error(path: &Path, error: io::Error) -> SkelError {

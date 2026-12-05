@@ -2,11 +2,12 @@ use std::fs;
 use std::os::unix::fs::symlink;
 use std::path::{Path, PathBuf};
 
-use jiff::Timestamp;
+use jiff::tz::TimeZone;
+use jiff::{Timestamp, ZonedDateTime};
 use tempfile::TempDir;
 use toolbox_catalog::{SkelCatalog, SkelEntry};
 
-use super::{Backup, SkelError, available, reset};
+use super::{Backup, SkelError, available, reset, shelf};
 
 /// Three entries in the shape of `skel.toml`, not the shipped list.
 const CATALOG: &str = r#"
@@ -49,8 +50,10 @@ impl Roots {
 }
 
 /// 2026-10-09 13:05:07 UTC.
-fn now() -> Timestamp {
-    Timestamp::from_second(1_791_551_107).unwrap()
+fn now() -> ZonedDateTime {
+    Timestamp::from_second(1_791_551_107)
+        .unwrap()
+        .to_zoned_datetime(TimeZone::UTC)
 }
 
 fn write(path: &Path, text: &str) {
@@ -103,7 +106,7 @@ fn reset_copies_files_into_new_folders() {
         "desktop",
     );
 
-    let report = reset(entry(&specs, "bash"), roots.skel(), roots.home(), now()).unwrap();
+    let report = reset(entry(&specs, "bash"), roots.skel(), roots.home(), &now()).unwrap();
 
     assert_eq!(read(&roots.home().join(".bashrc_garuda")), "garuda bash");
     assert_eq!(
@@ -131,7 +134,7 @@ fn reset_copies_folders_recursively_with_their_links() {
     write(&gtk.join("nested/deeper/a.css"), "css");
     symlink("settings.ini", gtk.join("link.ini")).unwrap();
 
-    let report = reset(entry(&specs, "gtk"), roots.skel(), roots.home(), now()).unwrap();
+    let report = reset(entry(&specs, "gtk"), roots.skel(), roots.home(), &now()).unwrap();
     let copied = roots.home().join(".config/gtk-3.0");
 
     assert_eq!(read(&copied.join("settings.ini")), "dark");
@@ -157,7 +160,7 @@ fn reset_backs_up_existing_files_and_folders() {
     write(&target.join("settings.ini"), "mine");
     write(&target.join("extra.css"), "extra");
 
-    let report = reset(entry(&specs, "gtk"), roots.skel(), roots.home(), now()).unwrap();
+    let report = reset(entry(&specs, "gtk"), roots.skel(), roots.home(), &now()).unwrap();
     let backup = roots.home().join(".config/gtk-3.0.bak-20261009-130507");
 
     assert_eq!(read(&target.join("settings.ini")), "default");
@@ -179,16 +182,17 @@ fn a_second_reset_in_the_same_second_keeps_the_first_backup() {
 
     write(&roots.skel().join(".zshrc"), "default");
     write(&target, "mine");
-    reset(zsh, roots.skel(), roots.home(), now()).unwrap();
+    reset(zsh, roots.skel(), roots.home(), &now()).unwrap();
+    write(&target, "mine again");
 
-    let report = reset(zsh, roots.skel(), roots.home(), now()).unwrap();
+    let report = reset(zsh, roots.skel(), roots.home(), &now()).unwrap();
     let second = roots.home().join(".zshrc.bak-20261009-130507-1");
 
     assert_eq!(
         read(&roots.home().join(".zshrc.bak-20261009-130507")),
         "mine"
     );
-    assert_eq!(read(&second), "default");
+    assert_eq!(read(&second), "mine again");
     assert_eq!(
         report.backups,
         [Backup {
@@ -209,7 +213,7 @@ fn a_symlink_target_is_backed_up_not_followed() {
     write(&roots.skel().join(".zshrc"), "default");
     symlink(&outside, roots.home().join(".zshrc")).unwrap();
 
-    let report = reset(entry(&specs, "zsh"), roots.skel(), roots.home(), now()).unwrap();
+    let report = reset(entry(&specs, "zsh"), roots.skel(), roots.home(), &now()).unwrap();
     let backup = roots.home().join(".zshrc.bak-20261009-130507");
 
     assert_eq!(read(&outside), "outside");
@@ -225,7 +229,7 @@ fn missing_skel_files_are_skipped() {
 
     write(&roots.skel().join(".bashrc_garuda"), "garuda bash");
 
-    let report = reset(entry(&specs, "bash"), roots.skel(), roots.home(), now()).unwrap();
+    let report = reset(entry(&specs, "bash"), roots.skel(), roots.home(), &now()).unwrap();
 
     assert_eq!(report.copied, [roots.home().join(".bashrc_garuda")]);
     assert_eq!(
@@ -249,7 +253,7 @@ fn a_folder_link_leaving_home_is_refused_before_anything_changes() {
     write(&roots.home().join(".bashrc_garuda"), "mine");
     symlink(elsewhere.path(), roots.home().join(".config")).unwrap();
 
-    let error = reset(entry(&specs, "bash"), roots.skel(), roots.home(), now()).unwrap_err();
+    let error = reset(entry(&specs, "bash"), roots.skel(), roots.home(), &now()).unwrap_err();
 
     assert!(
         matches!(&error, SkelError::LinkLeavesHome { path } if *path == roots.home().join(".config")),
@@ -270,7 +274,7 @@ fn a_dangling_folder_link_is_refused() {
     );
     symlink("/nonexistent/toolbox-test", roots.home().join(".config")).unwrap();
 
-    let error = reset(entry(&specs, "gtk"), roots.skel(), roots.home(), now()).unwrap_err();
+    let error = reset(entry(&specs, "gtk"), roots.skel(), roots.home(), &now()).unwrap_err();
 
     assert!(
         matches!(error, SkelError::LinkLeavesHome { path: _ }),
@@ -291,7 +295,7 @@ fn a_folder_link_inside_home_is_followed() {
         "default",
     );
 
-    reset(entry(&specs, "gtk"), roots.skel(), roots.home(), now()).unwrap();
+    reset(entry(&specs, "gtk"), roots.skel(), roots.home(), &now()).unwrap();
 
     assert_eq!(read(&dotfiles.join("gtk-4.0/settings.ini")), "default");
 }
@@ -306,7 +310,7 @@ fn a_home_reached_through_a_link_works() {
     symlink(roots.home(), &home).unwrap();
     write(&roots.skel().join(".zshrc"), "default");
 
-    let report = reset(entry(&specs, "zsh"), roots.skel(), &home, now()).unwrap();
+    let report = reset(entry(&specs, "zsh"), roots.skel(), &home, &now()).unwrap();
 
     assert_eq!(read(&roots.home().join(".zshrc")), "default");
     assert_eq!(report.copied, [home.join(".zshrc")]);
@@ -320,7 +324,47 @@ fn errors_name_the_path() {
 
     write(&roots.skel().join(".zshrc"), "default");
 
-    let error = reset(entry(&specs, "zsh"), roots.skel(), &home, now()).unwrap_err();
+    let error = reset(entry(&specs, "zsh"), roots.skel(), &home, &now()).unwrap_err();
 
     assert!(error.to_string().contains("missing"), "{error}");
+}
+
+/// The file is Garuda's default already: nothing to reset, no backup.
+#[test]
+fn a_file_equal_to_its_skel_copy_is_left_alone() {
+    let roots = Roots::new();
+    let specs = specs();
+    let target = roots.home().join(".zshrc");
+
+    write(&roots.skel().join(".zshrc"), "default");
+    write(&target, "default");
+
+    let report = reset(entry(&specs, "zsh"), roots.skel(), roots.home(), &now()).unwrap();
+
+    assert_eq!(report.copied, Vec::<PathBuf>::new());
+    assert_eq!(report.backups, []);
+    assert_eq!(report.unchanged, [target]);
+    assert_eq!(fs::read_dir(roots.home()).unwrap().count(), 1, "no backup");
+}
+
+/// One file of the folder differs, so the folder is reset whole.
+#[test]
+fn a_folder_counts_as_equal_only_with_every_file() {
+    let roots = Roots::new();
+    let specs = specs();
+
+    for root in [roots.skel(), roots.home()] {
+        write(&root.join(".config/gtk-3.0/settings.ini"), "[Settings]\n");
+        write(&root.join(".config/gtk-4.0/settings.ini"), "[Settings]\n");
+    }
+
+    write(&roots.home().join(".config/gtk-4.0/gtk.css"), "mine");
+
+    let gtk = entry(&specs, "gtk");
+    let differing = shelf::differing(gtk, roots.skel(), roots.home());
+    let report = reset(gtk, roots.skel(), roots.home(), &now()).unwrap();
+
+    assert_eq!(differing, [PathBuf::from(".config/gtk-4.0")]);
+    assert_eq!(report.unchanged, [roots.home().join(".config/gtk-3.0")]);
+    assert_eq!(report.copied, [roots.home().join(".config/gtk-4.0")]);
 }
