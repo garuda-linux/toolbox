@@ -147,7 +147,7 @@ fn file_listing<'a>(rows: &[&'a FileRow]) -> Shown<'a> {
     Shown {
         title: "Config files",
         summary: Some(summary.join(", ")),
-        head: &["FILE", "PATH", "NOTE"],
+        head: &["KEY", "PATH", "NOTE"],
         rows: rows
             .iter()
             .map(|row| Row::plain([row.key.as_str(), row.path.as_str(), note(row)]))

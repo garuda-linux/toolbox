@@ -128,7 +128,7 @@ fn the_list_counts_the_files_that_need_root() {
         listing.summary.as_deref(),
         Some("3, 1 needs root, 1 read only")
     );
-    assert_eq!(listing.head, ["FILE", "PATH", "NOTE"]);
+    assert_eq!(listing.head, ["KEY", "PATH", "NOTE"]);
     assert_eq!(listing.rows[0].mark, Mark::Blank);
     assert_eq!(
         listing.rows[1].cells,
