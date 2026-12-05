@@ -298,3 +298,31 @@ fn a_refused_merge_under_json_is_one_error_line() {
     );
     assert_eq!(text.lines().count(), 1, "{text}");
 }
+
+/// A copy that is not there is an unknown name, as an unknown user is.
+#[test]
+fn show_of_a_copy_that_does_not_exist_is_unavailable() {
+    let missing = MergePair {
+        copy: copy("/etc/nosuch.pacnew"),
+        copied: Err(ConfigReadError::Refused(FetchRefusal::Missing)),
+        current: Ok(None),
+    };
+
+    let settings = crate::out::OutputSettings {
+        json: crate::out::Json::Read,
+        ..crate::out::OutputSettings::default()
+    };
+
+    let mut written = Vec::new();
+    let mut out = crate::out::Out::new(&mut written, settings);
+    let exit = super::show(&missing, &mut out);
+
+    assert_eq!(exit, Exit::Unavailable);
+    assert_eq!(
+        out.finish().kept,
+        [crate::out::Said::new(
+            "/etc/nosuch.pacnew does not wait for a merge, see `merges list`",
+            None
+        )]
+    );
+}

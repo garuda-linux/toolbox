@@ -18,17 +18,19 @@ use toolbox_cli::output::{Mark, Row};
 use toolbox_core::ChangeSet;
 use toolbox_core::features::configs::Diff;
 use toolbox_core::features::merges::{self, Standing, choice, mark, standing};
-use toolbox_plan::{ConfigText, MergeCopy, Resolution};
+use toolbox_plan::{ConfigText, FetchRefusal, MergeCopy, Resolution};
 use toolbox_state::Snapshot;
 use toolbox_state::parts::MergeCopies;
-use toolbox_system::{MergePair, MergeSource as _, Pacdiff, SystemConfigFiles, read_pair};
+use toolbox_system::{
+    ConfigReadError, MergePair, MergeSource as _, Pacdiff, SystemConfigFiles, read_pair,
+};
 use toolbox_text::OutsideText;
 
 use crate::act::run;
 use crate::change::{Refused, fresh};
 use crate::configs::{Unread, read_problem};
 use crate::names::NoHelper;
-use crate::out::{Listing, Out};
+use crate::out::{Listing, Out, say_error};
 use crate::{filter, system, unavailable};
 
 /// A copy the toolbox never opens is withheld as outside text. JSON gives
@@ -265,6 +267,15 @@ fn listing<'a>(rows: &[&'a MergeRow]) -> Listing<'a> {
 }
 
 fn show(pair: &MergePair, out: &mut Out<'_>) -> Exit {
+    if matches!(
+        pair.copied,
+        Err(ConfigReadError::Refused(FetchRefusal::Missing))
+    ) {
+        let text = format!("{} does not wait for a merge, see `merges list`", pair.copy);
+        say_error(out, &text);
+        return Exit::Unavailable;
+    }
+
     let (copied, current) = match texts(pair) {
         Ok(texts) => texts,
         Err(unread) => {
