@@ -1,9 +1,12 @@
+use std::ffi::OsString;
+
+use toolbox_cli::Exit;
 use toolbox_cli::args::Window;
 use toolbox_services::instance::PageAction;
 use toolbox_services::page::PageId;
 use toolbox_state::diagnostics::{Collector, Selection};
 
-use super::{Opening, opening};
+use super::{NoDisplay, Opening, display, exit_of, opening};
 
 fn window(page: Option<&str>, action: Option<&str>) -> Window {
     Window {
@@ -98,5 +101,34 @@ fn an_unknown_page_hints_at_the_list_on_a_line_of_its_own() {
     assert_eq!(
         page,
         "`nowhere` is no page\n`garuda-toolbox pages` lists the page ids"
+    );
+}
+
+fn only(set: &'static [(&'static str, &'static str)]) -> impl Fn(&str) -> Option<OsString> {
+    move |key| {
+        set.iter()
+            .find(|(name, _)| *name == key)
+            .map(|(_, value)| OsString::from(value))
+    }
+}
+
+#[test]
+fn a_wayland_or_an_x11_display_opens_the_window() {
+    assert_eq!(display(only(&[("WAYLAND_DISPLAY", "wayland-0")])), Ok(()));
+    assert_eq!(display(only(&[("DISPLAY", ":0")])), Ok(()));
+}
+
+#[test]
+fn without_a_display_the_window_is_unavailable_with_one_plain_error() {
+    for lookup in [only(&[]), only(&[("WAYLAND_DISPLAY", ""), ("DISPLAY", "")])] {
+        assert_eq!(display(lookup), Err(NoDisplay));
+    }
+
+    assert_eq!(exit_of(&NoDisplay), Exit::Unavailable);
+    assert_eq!(exit_of(&std::io::Error::other("winit")), Exit::Failure);
+    assert_eq!(
+        NoDisplay.to_string(),
+        "no display to open the window on, WAYLAND_DISPLAY and DISPLAY are not set\n\
+         run it in a desktop session, or use a command such as `garuda-toolbox status`"
     );
 }

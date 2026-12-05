@@ -99,6 +99,10 @@ pub fn init(level: LevelFilter, variable: Option<&OsStr>, profiler: Option<Profi
     }
 
     let log_level = reload.log_level();
+    if matches!(reload.origin, Origin::Override(_)) {
+        logger.echo_all();
+    }
+
     if let Origin::Rejected { value, error } = &reload.origin {
         tracing::warn!("{ENV}={value} is no log filter ({error}), the settings' level is used");
     }

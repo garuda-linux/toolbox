@@ -40,6 +40,10 @@ pub struct FileLogger {
     state: Mutex<Phase>,
     /// A command line prints its own answer, its log stays in the file.
     quiet: AtomicBool,
+    /// `GARUDA_TOOLBOX_LOG` asks for the log, so the terminal gets all the
+    /// filter passes. Else only warnings and errors, the rest is noise
+    /// for whoever started the window.
+    all: AtomicBool,
 }
 
 enum Phase {
@@ -107,6 +111,7 @@ impl FileLogger {
             retry_after: RETRY_AFTER,
             state: Mutex::new(Phase::Buffering(VecDeque::new())),
             quiet: AtomicBool::new(false),
+            all: AtomicBool::new(false),
         }
     }
 
@@ -140,7 +145,7 @@ impl FileLogger {
         let time = Timestamp::now();
 
         self.write_line(&format_record(time, level, target, message, Style::Plain));
-        if self.echoes() {
+        if self.echoes(level) {
             echo(time, level, target, message);
         }
     }
@@ -149,8 +154,13 @@ impl FileLogger {
         self.quiet.store(true, Ordering::Relaxed);
     }
 
-    fn echoes(&self) -> bool {
+    pub fn echo_all(&self) {
+        self.all.store(true, Ordering::Relaxed);
+    }
+
+    fn echoes(&self, level: log::Level) -> bool {
         !self.quiet.load(Ordering::Relaxed)
+            && (level <= log::Level::Warn || self.all.load(Ordering::Relaxed))
     }
 
     fn write_line(&self, line: &str) {

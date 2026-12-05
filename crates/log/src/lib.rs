@@ -2,8 +2,8 @@
 //! `.1`…`.3`) in the folder the caller names.
 //!
 //! The app logs through tracing ([`subscriber`]). The level comes from
-//! `[general] log_level` and can change while running. Records are also
-//! echoed to stderr, so a program started in a terminal shows its log there.
+//! `[general] log_level` and can change while running. Warnings and errors
+//! are also echoed to stderr, all records with `GARUDA_TOOLBOX_LOG` set.
 
 mod file;
 mod format;

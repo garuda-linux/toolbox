@@ -5,6 +5,10 @@
 #[cfg(test)]
 mod tests;
 
+use std::ffi::OsString;
+use std::io::Write as _;
+
+use toolbox_cli::Exit;
 use toolbox_cli::args::Window;
 use toolbox_instance::activation::{Activation, Open};
 use toolbox_plan::{ActionName, PageName};
@@ -50,6 +54,15 @@ pub enum OpeningError {
     #[error("`{0}` is no action of that page")]
     NoAction(PageName),
 }
+
+/// The window needs Wayland or X11. winit's own error names neither
+/// plainly, and comes with a path of its build.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
+#[error(
+    "no display to open the window on, WAYLAND_DISPLAY and DISPLAY are not set\n\
+     run it in a desktop session, or use a command such as `garuda-toolbox status`"
+)]
+pub struct NoDisplay;
 
 /// # Errors
 ///
@@ -110,4 +123,34 @@ pub fn opening(window: &Window) -> Result<Opening, OpeningError> {
     Ok(Opening {
         open: Some(OpenPage { page, action }),
     })
+}
+
+/// # Errors
+///
+/// [`NoDisplay`] when neither variable names a display.
+pub fn display(lookup: impl Fn(&str) -> Option<OsString>) -> Result<(), NoDisplay> {
+    let set = |key| lookup(key).is_some_and(|value| !value.is_empty());
+
+    if set("WAYLAND_DISPLAY") || set("DISPLAY") {
+        Ok(())
+    } else {
+        Err(NoDisplay)
+    }
+}
+
+/// The exit code of a window that did not open.
+pub fn exit_of(error: &(dyn core::error::Error + 'static)) -> Exit {
+    if error.is::<NoDisplay>() {
+        Exit::Unavailable
+    } else {
+        Exit::Failure
+    }
+}
+
+/// `message` as the error line of a window that did not open, also in the
+/// log file.
+pub fn refuse(message: &str, exit: Exit) -> Exit {
+    tracing::error!("{message}");
+    write!(std::io::stderr(), "{}", crate::error_text(message)).ok();
+    exit
 }

@@ -15,6 +15,7 @@ impl FileLogger {
             retry_after,
             state: Mutex::new(Phase::File { path, output }),
             quiet: AtomicBool::new(false),
+            all: AtomicBool::new(false),
         }
     }
 
@@ -286,11 +287,11 @@ fn a_quiet_terminal_keeps_the_lines_in_the_file_only() {
     let path = dir.path().join("app.log");
     let logger = FileLogger::open(path.clone());
 
-    assert!(logger.echoes());
+    assert!(logger.echoes(log::Level::Error));
     logger.quiet_terminal();
     logger.emit(log::Level::Info, "cli", "answer printed");
 
-    assert!(!logger.echoes());
+    assert!(!logger.echoes(log::Level::Error));
     assert!(
         fs::read_to_string(&path)
             .unwrap()
@@ -320,4 +321,24 @@ fn a_log_problem_reads_as_a_warning_of_the_command_line() {
         warning_line("cannot write the log: disk full"),
         "warning: cannot write the log: disk full\n"
     );
+}
+
+#[test]
+fn the_terminal_gets_warnings_and_errors_only() {
+    let logger = FileLogger::buffered();
+
+    assert!(logger.echoes(log::Level::Error));
+    assert!(logger.echoes(log::Level::Warn));
+    assert!(!logger.echoes(log::Level::Info));
+}
+
+#[test]
+fn a_log_filter_from_the_environment_reaches_the_terminal_whole() {
+    let logger = FileLogger::buffered();
+    logger.echo_all();
+
+    assert!(logger.echoes(log::Level::Debug));
+
+    logger.quiet_terminal();
+    assert!(!logger.echoes(log::Level::Error));
 }

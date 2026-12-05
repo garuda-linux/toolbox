@@ -50,6 +50,11 @@ If the window is open already, the running window opens the page and asks to
 come to the front ([Introduction](introduction.md) says when it does). No
 second window opens.
 
+The window writes only warnings and errors of its log to standard error,
+the whole log goes to the log file. Without a display (neither
+`WAYLAND_DISPLAY` nor `DISPLAY` set, for example over SSH) it ends with
+`error: no display to open the window on` and exit code 5.
+
 The diagnostics page takes a report as its action:
 
 ```console
@@ -705,21 +710,21 @@ after another one is quick. The AUR's names stay there until its copy changes.
 
 The man page lists these too:
 
-| Variable                        | What it does                                                                                     |
-| ------------------------------- | ------------------------------------------------------------------------------------------------ |
-| `GARUDA_TOOLBOX_PAGER`          | The pager for lists and shows, ahead of `PAGER`. Empty or `cat` prints directly.                 |
-| `PAGER`                         | The pager when `GARUDA_TOOLBOX_PAGER` is unset. Without either, `less -FRX`.                     |
-| `LESS`, `LV`                    | Given to the pager as `FRX` and `-c` when unset, so the colours stay.                            |
-| `NO_COLOR`                      | Any value but an empty one leaves colour out.                                                    |
-| `CLICOLOR`                      | `0` leaves colour out.                                                                           |
-| `CLICOLOR_FORCE`, `FORCE_COLOR` | A value other than `0` colours a pipe too, and wins over `NO_COLOR`, `CLICOLOR` and `TERM`.      |
-| `TERM`                          | `dumb` leaves colour and the spinner out.                                                        |
-| `COLUMNS`                       | The terminal's width, which long cells are cut to. `--width` comes first.                        |
-| `VISUAL`, `EDITOR`              | The editor of `configs edit`, see [Config files](config-files.md).                               |
-| `XDG_CACHE_HOME`                | Where completion keeps the system's names, `~/.cache` without it.                                |
-| `XDG_STATE_HOME`, `HOME`        | The folder of the queue, `~/.local/state` without the first. Without both, `queue` fails.        |
-| `COMPLETE`                      | Set by the completion hooks: the program answers the completion request of that shell and exits. |
-| `GARUDA_TOOLBOX_LOG`            | Replaces the log level of the settings, in the filter syntax of tracing, such as `debug`.        |
+| Variable                        | What it does                                                                                                                                                                     |
+| ------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GARUDA_TOOLBOX_PAGER`          | The pager for lists and shows, ahead of `PAGER`. Empty or `cat` prints directly.                                                                                                 |
+| `PAGER`                         | The pager when `GARUDA_TOOLBOX_PAGER` is unset. Without either, `less -FRX`.                                                                                                     |
+| `LESS`, `LV`                    | Given to the pager as `FRX` and `-c` when unset, so the colours stay.                                                                                                            |
+| `NO_COLOR`                      | Any value but an empty one leaves colour out.                                                                                                                                    |
+| `CLICOLOR`                      | `0` leaves colour out.                                                                                                                                                           |
+| `CLICOLOR_FORCE`, `FORCE_COLOR` | A value other than `0` colours a pipe too, and wins over `NO_COLOR`, `CLICOLOR` and `TERM`.                                                                                      |
+| `TERM`                          | `dumb` leaves colour and the spinner out.                                                                                                                                        |
+| `COLUMNS`                       | The terminal's width, which long cells are cut to. `--width` comes first.                                                                                                        |
+| `VISUAL`, `EDITOR`              | The editor of `configs edit`, see [Config files](config-files.md).                                                                                                               |
+| `XDG_CACHE_HOME`                | Where completion keeps the system's names, `~/.cache` without it.                                                                                                                |
+| `XDG_STATE_HOME`, `HOME`        | The folder of the queue, `~/.local/state` without the first. Without both, `queue` fails.                                                                                        |
+| `COMPLETE`                      | Set by the completion hooks: the program answers the completion request of that shell and exits.                                                                                 |
+| `GARUDA_TOOLBOX_LOG`            | Replaces the log level of the settings, in the filter syntax of tracing, such as `debug`. The window then writes all of its log to standard error, not only warnings and errors. |
 
 `--color always` and `--color never` win over every colour variable.
 
@@ -935,7 +940,7 @@ reason is the `reason` of a read's JSON error.
 | 2    | `usage`       | The arguments were wrong, such as a name that is not well formed.                                                                                                                                                      |
 | 3    | `declined`    | You answered no.                                                                                                                                                                                                       |
 | 4    | `needs-yes`   | No terminal to ask on: pass `--yes`. Or a step asks while it runs and there is no terminal.                                                                                                                            |
-| 5    | `unavailable` | Not available on this system, such as a service, kernel or locale this system does not have.                                                                                                                           |
+| 5    | `unavailable` | Not available on this system, such as a service, kernel or locale this system does not have, or a display for the window.                                                                                              |
 | 6    | `denied`      | The password dialog or the helper turned it down.                                                                                                                                                                      |
 | 8    | `page-rule`   | Refused by the page's rules, such as removing root or a password that does not match. The page refuses the same click.                                                                                                 |
 | 9    | `attention`   | `status` found something that needs attention: updates, files to merge, a last update more than 14 days ago, health, a restart, low disk space, a failed service, a clean-up. `doctor` found a part missing or broken. |

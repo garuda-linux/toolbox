@@ -11,7 +11,8 @@
 - The full log always goes to the rotating file (`crates/services/src/log_folder.rs`) at the configured level.
 - A CLI command writes no log line to the terminal (`toolbox_log::quiet_terminal`) and states problems as its own
   `error:`
-  and `warning:` lines. Only the window also logs to the terminal.
+  and `warning:` lines. Only the window also logs to the terminal, its
+  warnings and errors, all of the filter with `GARUDA_TOOLBOX_LOG`.
 
 ## Levels
 

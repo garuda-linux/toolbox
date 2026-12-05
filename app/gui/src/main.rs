@@ -6,15 +6,15 @@ mod start;
 use core::convert::Infallible;
 use core::panic::AssertUnwindSafe;
 use core::time::Duration;
-use std::io::Write as _;
 use std::path::PathBuf;
 use std::process::ExitCode;
 use std::sync::Arc;
 
 use eframe::CreationContext;
 use tokio::runtime::Handle;
+use toolbox_cli::Exit;
 use toolbox_cli::args::Cli;
-use toolbox_commands::window::{Opening, opening};
+use toolbox_commands::window::{self, Opening, opening};
 use toolbox_config::{Paths, Settings};
 use toolbox_core::{ChangeSet, RestoreError};
 use toolbox_gui::catalogs::{Catalogs, catalog_dir_from_env};
@@ -103,6 +103,7 @@ fn main() -> ExitCode {
     if rustix::process::geteuid().is_root() {
         return refuse(
             "do not run it as root\nrun it as yourself, it asks for root rights when a change needs them",
+            Exit::Failure,
         );
     }
 
@@ -147,7 +148,7 @@ fn main() -> ExitCode {
 
     match run(&paths, opening, Toggle::from_on(cli.window.boot_repair)) {
         Ok(()) => ExitCode::SUCCESS,
-        Err(error) => refuse(&error.to_string()),
+        Err(error) => refuse(&error.to_string(), window::exit_of(&*error)),
     }
 }
 
@@ -164,6 +165,8 @@ fn run(
     let Some((instance, held)) = claim(&runtime, opening) else {
         return Ok(());
     };
+
+    window::display(|key| std::env::var_os(key))?;
 
     let catalog = catalog_dir_from_env();
 
@@ -359,17 +362,11 @@ fn readers(handle: &Handle, ctx: &egui::Context, settings: &Settings) -> Readers
     }
 }
 
-fn refuse(message: &str) -> ExitCode {
-    tracing::error!("{message}");
-
-    // The log may not exist yet, the terminal is the other place to look.
-    write!(
-        std::io::stderr(),
-        "{}",
-        toolbox_commands::error_text(message)
-    )
-    .ok();
-    ExitCode::FAILURE
+fn refuse(message: &str, exit: Exit) -> ExitCode {
+    // The log may not exist yet, so the error line is the place to look,
+    // and the log line would only say it twice there.
+    toolbox_log::quiet_terminal();
+    window::refuse(message, exit).into()
 }
 
 /// The look the desktop sets, and the app pictures' lookup, which the
