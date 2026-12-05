@@ -2,11 +2,11 @@
 .el .ds Aq '
 .TH garuda-toolbox-packages-remove 1  "garuda-toolbox 7.0.0" 
 .SH NAME
-garuda\-toolbox\-packages\-remove \- Remove an installed package with the dependencies nothing else needs
+garuda\-toolbox\-packages\-remove \- Remove installed packages with the dependencies nothing else needs
 .SH SYNOPSIS
-\fBgaruda\-toolbox packages remove\fR [\fB\-y\fR|\fB\-\-yes\fR] [\fB\-\-dry\-run\fR] [\fB\-\-json\fR] [\fB\-v\fR|\fB\-\-verbose\fR] [\fB\-\-no\-pager\fR] [\fB\-\-color\fR \fIWHEN\fR] [\fB\-\-width\fR \fICOLUMNS\fR] [\fB\-q\fR|\fB\-\-quiet\fR] [\fB\-h\fR|\fB\-\-help\fR] <\fIPACKAGE\fR> 
+\fBgaruda\-toolbox packages remove\fR [\fB\-y\fR|\fB\-\-yes\fR] [\fB\-\-dry\-run\fR] [\fB\-\-json\fR] [\fB\-v\fR|\fB\-\-verbose\fR] [\fB\-\-no\-pager\fR] [\fB\-\-color\fR \fIWHEN\fR] [\fB\-\-width\fR \fICOLUMNS\fR] [\fB\-q\fR|\fB\-\-quiet\fR] [\fB\-h\fR|\fB\-\-help\fR] <\fIPACKAGES\fR> 
 .SH DESCRIPTION
-Remove an installed package with the dependencies nothing else needs
+Remove installed packages with the dependencies nothing else needs
 .SH OPTIONS
 .TP
 \fB\-y\fR, \fB\-\-yes\fR
@@ -48,11 +48,12 @@ Leave out the spinner and the hints
 \fB\-h\fR, \fB\-\-help\fR
 Print help
 .TP
-<\fIPACKAGE\fR>
-The package\*(Aqs name, as `packages search` prints it
+<\fIPACKAGES\fR>
+The packages\*(Aq names, as `packages search` prints them
 .SH EXTRA
-Example:
+Examples:
   garuda\-toolbox packages remove gimp
+  garuda\-toolbox packages remove gimp inkscape
 .SH ALIASES
 \fBgaruda\-toolbox packages uninstall\fR
 .SH "SEE ALSO"

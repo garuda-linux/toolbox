@@ -30,10 +30,11 @@ pub enum PackagesCommand {
                       garuda-toolbox packages install --aur paru-bin")]
     Install(PackageInstall),
 
-    /// Remove an installed package with the dependencies nothing else needs.
+    /// Remove installed packages with the dependencies nothing else needs.
     #[command(
         visible_alias = "uninstall",
-        after_help = "Example:\n  garuda-toolbox packages remove gimp"
+        after_help = "Examples:\n  garuda-toolbox packages remove gimp\n  \
+                      garuda-toolbox packages remove gimp inkscape"
     )]
     Remove(PackageArgs),
 }
@@ -107,8 +108,9 @@ pub struct PackageInstall {
 
 #[derive(Debug, Args)]
 pub struct PackageArgs {
-    /// The package's name, as `packages search` prints it.
-    pub package: PackageName,
+    /// The packages' names, as `packages search` prints them.
+    #[arg(required = true)]
+    pub packages: Vec<PackageName>,
 
     #[command(flatten)]
     pub confirm: Confirm,

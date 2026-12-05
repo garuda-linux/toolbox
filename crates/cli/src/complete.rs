@@ -83,7 +83,11 @@ const PLACES: &[Place] = &[
     (&["network", "drivers", "load"], "module", Names::Drivers),
     (&["network", "drivers", "unload"], "module", Names::Drivers),
     (&["packages", "install"], "packages", Names::OfferedPackages),
-    (&["packages", "remove"], "package", Names::InstalledPackages),
+    (
+        &["packages", "remove"],
+        "packages",
+        Names::InstalledPackages,
+    ),
     (&["packages", "show"], "package", Names::InstalledPackages),
     (
         &["locales", "packs", "install"],

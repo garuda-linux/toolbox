@@ -93,17 +93,21 @@ fn names(rows: &[super::PackageRow]) -> Vec<&str> {
 
 fn args(text: &str) -> PackageArgs {
     PackageArgs {
-        package: name(text),
+        packages: text.split(' ').map(name).collect(),
         confirm: Confirm::default(),
     }
 }
 
 fn snapshot() -> Snapshot {
     let mut snapshot = Snapshot::default();
-    snapshot.insert(InstalledPackages(BTreeSet::from([name("gimp")])));
+    snapshot.insert(InstalledPackages(BTreeSet::from([
+        name("gimp"),
+        name("krita"),
+    ])));
     snapshot.insert(SyncPackages(BTreeSet::from([
         name("gimp"),
         name("inkscape"),
+        name("krita"),
     ])));
     snapshot.insert(PackageGraph::default());
     snapshot
@@ -157,6 +161,18 @@ fn install_and_remove_plan_pacman_as_the_page_queues_it() {
     assert!(matches!(
         &remove.steps()[0].action,
         PlannedAction::Root(RootAction::RemovePackages { packages: _ })
+    ));
+}
+
+#[test]
+fn several_packages_are_removed_in_one_step() {
+    let remove = change(&args("gimp krita"), Toggle::Off, &snapshot()).unwrap();
+
+    assert_eq!(remove.steps().len(), 1);
+    assert!(matches!(
+        &remove.steps()[0].action,
+        PlannedAction::Root(RootAction::RemovePackages { packages })
+            if packages.iter().map(PackageName::as_str).eq(["gimp", "krita"])
     ));
 }
 

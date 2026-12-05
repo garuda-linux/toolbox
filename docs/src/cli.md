@@ -369,7 +369,7 @@ For example:
 $ garuda-toolbox packages search editor --json
 $ garuda-toolbox packages show gimp
 $ garuda-toolbox packages install gimp
-$ garuda-toolbox packages remove gimp
+$ garuda-toolbox packages remove gimp inkscape
 ```
 
 `packages search` lists every repository and installed package whose name
@@ -381,7 +381,8 @@ install date in seconds since 1970. With `--aur` the dates
 `first_submitted`, `last_modified` and `out_of_date` are seconds since
 1970 too, and `null` where the AUR names none. `install` runs `pacman -S --needed`
 for a package a repository offers. `remove` runs `pacman -Rns`, which
-takes the dependencies nothing else needs along. A package that is
+takes the dependencies nothing else needs along. Both take several
+packages. A package that is
 already installed, or not installed for `remove`, says `Nothing to do.`
 
 `install --aur` builds AUR packages. Its plan starts with the build files of

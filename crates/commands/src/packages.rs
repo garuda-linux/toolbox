@@ -290,7 +290,7 @@ pub fn install_onto(
         .try_for_each(|package| wish_onto(package, Toggle::On, snapshot, changes))
 }
 
-/// An install or a removal of one package, as the page queues it.
+/// An install or a removal of packages, as the page queues them.
 ///
 /// # Errors
 ///
@@ -311,7 +311,9 @@ pub fn change_onto(
     snapshot: &Snapshot,
     changes: &mut ChangeSet,
 ) -> Result<(), Refused> {
-    wish_onto(&args.package, want, snapshot, changes)
+    args.packages
+        .iter()
+        .try_for_each(|package| wish_onto(package, want, snapshot, changes))
 }
 
 fn wish_onto(
