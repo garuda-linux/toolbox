@@ -15,7 +15,7 @@ use toolbox_state::network::{
 use toolbox_system::{NetworkSource, ProbeError};
 
 use super::interfaces::{interface_views, signal_text};
-use super::{Unread, address_shown, blacklist, ping, status, traceroute, view};
+use super::{Unread, address_shown, blacklist, ping, radio, status, traceroute, view};
 use crate::out::{Out, OutputSettings};
 
 struct Broken;
@@ -340,4 +340,19 @@ fn wifi_is_on_unless_every_wifi_radio_is_blocked() {
     ]);
 
     assert_eq!(view(&source).wifi, Some(Toggle::On));
+}
+
+/// The page greys the switches out without access, so rfkill never fails
+/// on it.
+#[test]
+fn a_radio_without_access_to_its_switch_is_refused_before_rfkill() {
+    let mut out = Vec::new();
+    let exit = radio(
+        toolbox_cli::args::Radio::Wifi,
+        toolbox_cli::args::OnOff::Off,
+        std::sync::Arc::new(Radios(Vec::new())),
+        &mut Out::new(&mut out, OutputSettings::default()),
+    );
+
+    assert_eq!(exit, Exit::Unavailable);
 }

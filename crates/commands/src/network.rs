@@ -1,4 +1,5 @@
 mod interfaces;
+mod radio;
 mod status;
 #[cfg(test)]
 mod tests;
@@ -8,13 +9,12 @@ use std::borrow::Cow;
 use std::sync::Arc;
 
 use interfaces::{InterfaceView, interface_views};
+use radio::radio;
 use serde::Serialize;
 use status::status;
 use tokio::runtime::Runtime;
 use toolbox_cli::Exit;
-use toolbox_cli::args::{
-    Confirm, DriversCommand, ModuleArgs, NetworkCommand, OnOff, Radio, Read, ReadList,
-};
+use toolbox_cli::args::{Confirm, DriversCommand, ModuleArgs, NetworkCommand, Read, ReadList};
 use toolbox_cli::output::{Mark, Row};
 use toolbox_core::ChangeSet;
 use toolbox_core::features::network::{
@@ -24,11 +24,9 @@ use toolbox_core::features::network::{
 use toolbox_plan::{Bounded, HostName, KernelModule, Plan, Toggle};
 use toolbox_services::address::{AddressProblem, KdeGeoIp, lookup_address};
 use toolbox_state::Snapshot;
+use toolbox_state::network::RadioKind;
 use toolbox_state::network::drivers::ModuleFacts;
-use toolbox_state::network::{RadioKind, RadioSwitch, RadioTarget};
-use toolbox_system::{
-    NetworkActions as _, NetworkSource, SystemActions, SystemNetwork, system_cards,
-};
+use toolbox_system::{NetworkSource, SystemNetwork, system_cards};
 use toolbox_text::OutsideText;
 
 use super::act::run;
@@ -93,7 +91,12 @@ pub fn command(command: NetworkCommand, runtime: &Runtime, out: &mut Out<'_>) ->
 
             status(read, &SystemNetwork::system(), interfaces, out)
         }
-        NetworkCommand::Radio(args) => radio(args.radio, args.state, out),
+        NetworkCommand::Radio(args) => radio(
+            args.radio,
+            args.state,
+            Arc::new(SystemNetwork::system()),
+            out,
+        ),
         NetworkCommand::Drivers(DriversCommand::List(read)) => drivers(&read, out),
         NetworkCommand::Drivers(DriversCommand::Blacklist(args)) => {
             let planned = blacklist(&args, Toggle::On, &system());
@@ -227,32 +230,6 @@ pub fn view(source: &dyn NetworkSource) -> StatusView {
         bluetooth: on(RadioKind::Bluetooth),
         flight_mode: flight_mode(&radios),
         unread,
-    }
-}
-
-/// The switch runs at once through rfkill or NetworkManager, as the page
-/// does, so it asks nothing.
-fn radio(radio: Radio, state: OnOff, out: &mut Out<'_>) -> Exit {
-    let on = state.on();
-    let (target, blocks) = match radio {
-        Radio::Wifi => (RadioTarget::Wifi, !on),
-        Radio::Bluetooth => (RadioTarget::Bluetooth, !on),
-        Radio::Flight => (RadioTarget::All, on),
-    };
-
-    let switch = if blocks {
-        RadioSwitch::Block
-    } else {
-        RadioSwitch::Unblock
-    };
-
-    let source: Arc<dyn NetworkSource> = Arc::new(SystemNetwork::system());
-    match SystemActions::new(source).set_radio(target, switch) {
-        Ok(()) => Exit::Success,
-        Err(error) => {
-            failure(out, "the radio was not switched", &error.to_string());
-            Exit::Failure
-        }
     }
 }
 
