@@ -242,7 +242,7 @@ fn report(outcome: &Outcome, as_json: bool, out: &mut Out<'_>) -> Exit {
             paint.item(&format!("Reset {} files.", outcome.copied))
         );
     } else {
-        writeln!(out, "{}", paint.error(&failed));
+        crate::out::say_error(out, &failed);
     }
 
     exit

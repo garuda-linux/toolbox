@@ -65,9 +65,10 @@ pub(super) fn planned_out(
     }
 
     if typing && !terminal {
-        let error = paint.error("a step asks questions while it runs");
-        let hint = paint.hint("run it in a terminal and answer them there");
-        writeln!(out, "\n{error}\n{hint}");
+        crate::out::say_error(
+            out,
+            "a step asks questions while it runs\nrun it in a terminal and answer them there",
+        );
         return Some(Exit::NeedsYes);
     }
 

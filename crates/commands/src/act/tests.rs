@@ -128,3 +128,23 @@ fn every_task_says_what_it_does_in_the_words_of_the_page() {
         "Delete a lock left behind by an interrupted update. Nothing happens while pacman runs."
     );
 }
+
+/// Standard output keeps the plan and the steps, the error goes to
+/// standard error as a read's does.
+#[test]
+fn a_refusal_in_text_leaves_standard_output_empty() {
+    let runtime = tokio::runtime::Runtime::new().unwrap();
+    let refused = Refused::Unknown("no app is called `nosuch`".to_owned());
+
+    let mut out = Vec::new();
+    let exit = super::run(
+        Err(refused),
+        Confirm::default(),
+        None,
+        &runtime,
+        &mut Out::new(&mut out, OutputSettings::default()),
+    );
+
+    assert_eq!(exit, Exit::Unavailable);
+    assert_eq!(String::from_utf8(out).unwrap(), "");
+}

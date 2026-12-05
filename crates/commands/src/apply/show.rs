@@ -55,6 +55,9 @@ pub struct Show {
     /// A step was cancelled or a signal came, so a run that did not
     /// finish was stopped.
     stopped: bool,
+    /// The `error:` lines since the last [`Show::take_errors`], for standard
+    /// error.
+    errors: String,
 }
 
 impl Show {
@@ -75,6 +78,7 @@ impl Show {
             clock,
             printed: Printed::Nothing,
             stopped: false,
+            errors: String::new(),
         }
     }
 
@@ -108,14 +112,14 @@ impl Show {
                     .paint
                     .error(&format!("the helper refused the change: {reason}"));
 
-                self.line(&text)
+                self.error(&text)
             }
             Report::Step(Event::Accepted | Event::Waiting { step: _ } | Event::Done)
             | Report::CancelWaits => String::new(),
             Report::Problem(problem) => self.problem(problem),
             Report::Busy { plan: _ } => {
                 let text = self.paint.error("another change is still running");
-                self.line(&text)
+                self.error(&text)
             }
             Report::PlanFinished { plan: _, succeeded } => self.result(*succeeded),
         }
@@ -199,7 +203,7 @@ impl Show {
             }
         };
 
-        self.line(&text)
+        self.error(&text)
     }
 
     fn result(&mut self, succeeded: bool) -> String {
@@ -208,12 +212,12 @@ impl Show {
             .take()
             .map(|start| elapsed((self.clock)().saturating_duration_since(start)));
 
-        let text = if succeeded {
-            self.paint.title(self.closing, total.as_deref())
+        let (text, error) = if succeeded {
+            (self.paint.title(self.closing, total.as_deref()), false)
         } else if self.stopped {
-            self.paint.title("Cancelled", total.as_deref())
+            (self.paint.title("Cancelled", total.as_deref()), false)
         } else {
-            self.paint.error("the change did not finish")
+            (self.paint.error("the change did not finish"), true)
         };
 
         let apart = if self.printed == Printed::Nothing {
@@ -223,7 +227,15 @@ impl Show {
         };
 
         let text = format!("{apart}{text}");
-        self.line(&text)
+        if error {
+            self.error(&text)
+        } else {
+            self.line(&text)
+        }
+    }
+
+    pub fn take_errors(&mut self) -> String {
+        core::mem::take(&mut self.errors)
     }
 
     /// A signal stops the run, also one whose last step still ends well.
@@ -250,6 +262,22 @@ impl Show {
     fn step(&mut self, text: &str) -> String {
         let title = self.title_once();
         format!("{title}{}", self.close(text))
+    }
+
+    /// `text` on a line of its own for standard error. Standard output gets
+    /// the end of a line its last output left open.
+    fn error(&mut self, text: &str) -> String {
+        let apart = self.apart();
+        self.errors.push_str(apart);
+        self.errors.push_str(text);
+        self.errors.push('\n');
+
+        if self.printed == Printed::MidLine {
+            self.printed = Printed::Running;
+            "\n".to_owned()
+        } else {
+            String::new()
+        }
     }
 
     /// `text` on a line of its own, set apart from what came before the run.

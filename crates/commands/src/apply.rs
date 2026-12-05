@@ -80,6 +80,14 @@ impl Look {
         }
     }
 
+    /// The `error:` lines of the last report, for standard error.
+    fn take_errors(&mut self) -> String {
+        match self {
+            Self::Text(show) => show.take_errors(),
+            Self::Json(_) => String::new(),
+        }
+    }
+
     const fn stop(&mut self) {
         if let Self::Text(show) = self {
             show.stop();
@@ -140,9 +148,7 @@ pub fn carry_out_steps(
 
     if let Some(exit) = consent.exit() {
         if exit == Exit::NeedsYes {
-            let error = paint.error("no terminal to ask on");
-            let hint = paint.hint("pass --yes to carry it out");
-            writeln!(out, "\n{error}\n{hint}");
+            super::out::say_error(out, interrupt::NO_TERMINAL);
         }
 
         return Ended::early(exit);
@@ -342,6 +348,7 @@ fn follow(
 
         out.write_all(look.report(&report).as_bytes()).ok();
         out.flush().ok();
+        write!(std::io::stderr(), "{}", look.take_errors()).ok();
 
         match report {
             Report::Problem(Problem::Refused(_)) => ended.exit = Exit::Refused,

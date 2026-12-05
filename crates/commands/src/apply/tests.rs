@@ -332,7 +332,10 @@ fn a_step_that_asks_is_refused_without_a_terminal() {
     let (exit, out) = run(aur(), true, &mut without_terminal(), Outcome::Succeeded);
 
     assert_eq!(exit, Exit::NeedsYes);
-    assert!(out.contains("a step asks questions while it runs"), "{out}");
+    assert!(
+        !out.contains("a step asks questions while it runs"),
+        "{out}"
+    );
     assert!(!out.contains("Done"), "{out}");
 
     let (answered, _) = run(aur(), true, &mut terminal(&[]), Outcome::Succeeded);

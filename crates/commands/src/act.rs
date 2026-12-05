@@ -266,8 +266,12 @@ pub fn run(
             write!(out, "{}", apply::error_line(refused.message(), None));
             refused.exit()
         }
+        Err(refused @ Refused::NothingToDo(_)) => {
+            writeln!(out, "{}", refused.message());
+            refused.exit()
+        }
         Err(refused) => {
-            writeln!(out, "{}", refused.line(out.paint()));
+            super::out::say_error(out, refused.message());
             refused.exit()
         }
     }

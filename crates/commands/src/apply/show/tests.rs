@@ -42,6 +42,23 @@ fn timed(reports: &[Report], dry_run: bool, style: Style, tick: Duration) -> Str
     reports.iter().map(|report| show.report(report)).collect()
 }
 
+/// What standard output and standard error get, in plain text.
+fn split(reports: &[Report]) -> (String, String) {
+    let mut show = Show::new(
+        Style::Plain,
+        Mode::of_dry_run(false),
+        ticking(Duration::from_millis(4_200)),
+    );
+
+    let (mut out, mut errors) = (String::new(), String::new());
+    for report in reports {
+        out.push_str(&show.report(report));
+        errors.push_str(&show.take_errors());
+    }
+
+    (out, errors)
+}
+
 fn started() -> Report {
     Report::PlanStarted {
         plan: PLAN,
@@ -83,45 +100,42 @@ fn a_run_is_a_section_with_its_steps_and_their_output() {
 #[test]
 fn a_failed_step_is_an_error_and_the_run_did_not_finish() {
     let step = StepId::new(0);
-    let text = shown(
-        &[
-            started(),
-            Report::Step(Event::Started { step }),
-            finished(Outcome::Failed {
-                cause: Failure::ExitCode { code: 1_i32 },
-                cleanup_failed: Vec::new(),
-            }),
-            plan_finished(false),
-        ],
-        false,
-        Style::Plain,
-    );
+    let (out, errors) = split(&[
+        started(),
+        Report::Step(Event::Started { step }),
+        finished(Outcome::Failed {
+            cause: Failure::ExitCode { code: 1_i32 },
+            cleanup_failed: Vec::new(),
+        }),
+        plan_finished(false),
+    ]);
 
     assert_eq!(
-        text,
-        "\nRunning\n\n  [1/1] systemctl restart -- sshd.service\n  systemctl restart -- sshd.service failed (4.2 s)\n\nerror: the change did not finish\n"
+        out,
+        "\nRunning\n\n  [1/1] systemctl restart -- sshd.service\n  systemctl restart -- sshd.service failed (4.2 s)\n"
     );
+    assert_eq!(errors, "\nerror: the change did not finish\n");
 }
 
 #[test]
 fn a_helper_that_cannot_start_is_an_error_under_the_running_section() {
     let step = StepId::new(0);
-    let text = shown(
-        &[
-            started(),
-            Report::Step(Event::Started { step }),
-            Report::Problem(Problem::HelperFailed(HelperFault::Start(
-                "/usr/bin/systemctl: no such file".to_owned(),
-            ))),
-            plan_finished(false),
-        ],
-        false,
-        Style::Plain,
-    );
+    let (out, errors) = split(&[
+        started(),
+        Report::Step(Event::Started { step }),
+        Report::Problem(Problem::HelperFailed(HelperFault::Start(
+            "/usr/bin/systemctl: no such file".to_owned(),
+        ))),
+        plan_finished(false),
+    ]);
 
     assert_eq!(
-        text,
-        "\nRunning\n\n  [1/1] systemctl restart -- sshd.service\nerror: the helper did not start\nhint: add --verbose to see the program's own words\n\nerror: the change did not finish\n"
+        out,
+        "\nRunning\n\n  [1/1] systemctl restart -- sshd.service\n"
+    );
+    assert_eq!(
+        errors,
+        "error: the helper did not start\nhint: add --verbose to see the program's own words\n\nerror: the change did not finish\n"
     );
 }
 
@@ -184,14 +198,11 @@ fn a_coloured_step_that_succeeds_is_marked_green() {
 
 #[test]
 fn a_refusal_says_what_helps_on_a_hint_line() {
-    let text = shown(
-        &[Report::Problem(Problem::Refused(Refusal::Dismissed))],
-        false,
-        Style::Plain,
-    );
+    let (out, errors) = split(&[Report::Problem(Problem::Refused(Refusal::Dismissed))]);
 
+    assert_eq!(out, "");
     assert_eq!(
-        text,
+        errors,
         "\nerror: not carried out: the password dialog was closed\nhint: run it again and enter your password\n"
     );
 }

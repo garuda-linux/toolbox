@@ -64,19 +64,6 @@ impl Refused {
         }
     }
 
-    pub fn line(&self, paint: toolbox_cli::output::Paint) -> String {
-        match self {
-            Self::Interrupted(_) => String::new(),
-            Self::NothingToDo(message) => message.clone(),
-            Self::Unknown(message) | Self::Rule(message) | Self::Unavailable(message) => {
-                match message.split_once('\n') {
-                    Some((error, hint)) => format!("{}\n{}", paint.error(error), paint.hint(hint)),
-                    None => paint.error(message),
-                }
-            }
-        }
-    }
-
     #[must_use = "returns the new value, the old one stays as it was"]
     pub(crate) fn hinted<'a>(self, wanted: &str, known: impl IntoIterator<Item = &'a str>) -> Self {
         let Some(hint) = toolbox_cli::suggest::did_you_mean(wanted, known) else {

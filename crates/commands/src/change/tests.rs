@@ -129,33 +129,17 @@ fn units_that_could_not_be_read_plan_nothing() {
 }
 
 #[test]
-fn nothing_to_do_is_a_plain_line_and_a_refusal_an_error() {
-    let paint = toolbox_cli::output::Paint::new(toolbox_cli::output::Style::Plain);
-
-    let nothing = Refused::NothingToDo("Nothing to do: sshd.service runs already.".to_owned());
-    assert_eq!(
-        nothing.line(paint),
-        "Nothing to do: sshd.service runs already."
-    );
-
-    let unknown = Refused::Unknown("no task is called `x`".to_owned());
-    assert_eq!(unknown.line(paint), "error: no task is called `x`");
-}
-
-#[test]
 fn an_unknown_name_hints_at_the_closest_known_one() {
-    let paint = toolbox_cli::output::Paint::new(toolbox_cli::output::Style::Plain);
-
     let refused = task("clean-package-cach", Upgrader::Pacman).unwrap_err();
     assert_eq!(
-        refused.line(paint),
-        "error: no task is called `clean-package-cach`, see `maintenance list`\n\
-         hint: did you mean `clean-package-cache`?"
+        refused.message(),
+        "no task is called `clean-package-cach`, see `maintenance list`\n\
+         did you mean `clean-package-cache`?"
     );
     assert_eq!(refused.exit(), Exit::Unavailable);
 
     let far = task("x", Upgrader::Pacman).unwrap_err();
-    assert!(!far.line(paint).contains("hint:"));
+    assert!(!far.message().contains('\n'));
 }
 
 #[test]
