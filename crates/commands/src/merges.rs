@@ -42,8 +42,8 @@ pub struct MergeRow {
 #[derive(Serialize)]
 struct MergeJson<'a> {
     copy: &'a str,
-    file: &'a str,
-    kind: &'static str,
+    file: Option<&'a str>,
+    kind: Option<&'static str>,
     #[serde(flatten)]
     state: MergeState,
 }
@@ -63,8 +63,8 @@ impl Serialize for MergeRow {
     {
         MergeJson {
             copy: toolbox_text::checked_text(&self.copy),
-            file: self.file(),
-            kind: self.copy.as_ref().map_or("", |copy| copy.kind().into_str()),
+            file: self.copy.as_ref().ok().map(|copy| copy.original().as_str()),
+            kind: self.copy.as_ref().ok().map(|copy| copy.kind().into_str()),
             state: self.state,
         }
         .serialize(serializer)

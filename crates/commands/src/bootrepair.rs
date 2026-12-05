@@ -31,8 +31,9 @@ pub struct SystemRow {
     /// Outside text when no volume device fits the path, so the row stays.
     #[serde(rename = "id", serialize_with = "toolbox_text::serialize_text")]
     pub device: Result<VolumeDevice, toolbox_text::OutsideText>,
+    /// `None` for a system without a name.
     #[serde(rename = "name")]
-    pub label: toolbox_text::OutsideText,
+    pub label: Option<toolbox_text::OutsideText>,
     pub encryption: &'static str,
     pub in_use: bool,
 }
@@ -215,7 +216,7 @@ fn status(read: Read, live: bool, facts: &RepairFacts, out: &mut Out<'_>) -> Exi
             .map(|system| SystemRow {
                 device: VolumeDevice::new(system.device())
                     .map_err(|_invalid| toolbox_text::plain(system.device())),
-                label: system.label.clone(),
+                label: Some(system.label.clone()).filter(|label| !label.as_str().is_empty()),
                 encryption: system.encryption.into_str(),
                 in_use: system.in_use,
             })
@@ -277,7 +278,9 @@ pub fn system_listing(rows: &[SystemRow]) -> Listing<'_> {
                 let state = if row.in_use { "in use" } else { row.encryption };
                 Row::plain([
                     toolbox_text::checked_text(&row.device),
-                    row.label.as_str(),
+                    row.label
+                        .as_ref()
+                        .map_or("", toolbox_text::OutsideText::as_str),
                     state,
                 ])
             })

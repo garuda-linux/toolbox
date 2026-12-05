@@ -171,7 +171,7 @@ fn a_merge_row_as_json_keeps_copy_and_file_as_strings_and_its_state_as_a_word() 
     );
     assert_eq!(
         serde_json::to_string(&terminal_only).unwrap(),
-        r#"{"copy":"/etc/shadow.pacnew","file":"","kind":"","state":"terminal-only"}"#
+        r#"{"copy":"/etc/shadow.pacnew","file":null,"kind":null,"state":"terminal-only"}"#
     );
 }
 

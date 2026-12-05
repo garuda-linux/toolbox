@@ -95,14 +95,14 @@ fn a_system_row_as_json_keeps_its_device_as_a_string() {
 
     let fits = SystemRow {
         device: Ok(VolumeDevice::new("/dev/sda2").unwrap()),
-        label: toolbox_text::plain("Garuda Linux"),
+        label: Some(toolbox_text::plain("Garuda Linux")),
         encryption: "none",
         in_use: true,
     };
 
     let outside = SystemRow {
         device: Err(toolbox_text::plain("/dev/a b")),
-        label: toolbox_text::plain(""),
+        label: None,
         encryption: "luks",
         in_use: false,
     };
@@ -113,7 +113,7 @@ fn a_system_row_as_json_keeps_its_device_as_a_string() {
     );
     assert_eq!(
         serde_json::to_string(&outside).unwrap(),
-        r#"{"id":"/dev/a b","name":"","encryption":"luks","in_use":false}"#
+        r#"{"id":"/dev/a b","name":null,"encryption":"luks","in_use":false}"#
     );
 }
 
@@ -123,7 +123,7 @@ fn the_systems_list_counts_the_ones_in_use() {
 
     let row = |device: &str, in_use| SystemRow {
         device: Ok(VolumeDevice::new(device).unwrap()),
-        label: toolbox_text::plain("Garuda Linux"),
+        label: Some(toolbox_text::plain("Garuda Linux")),
         encryption: "none",
         in_use,
     };
