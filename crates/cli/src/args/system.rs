@@ -103,6 +103,7 @@ pub struct BootSet {
 
     /// The new value: an entry id, seconds, on or off, a full path or
     /// `none`, or a Plymouth theme.
+    #[arg(allow_negative_numbers = true)]
     pub value: String,
 
     #[command(flatten)]

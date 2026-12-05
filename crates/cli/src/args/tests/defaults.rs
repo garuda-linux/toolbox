@@ -93,3 +93,14 @@ fn the_output_flags_still_go_anywhere_in_a_group() {
     ));
     assert_eq!(cli.width.map(NonZeroUsize::get), Some(50));
 }
+
+/// `-1` is GRUB's timeout that waits for a key, never an option.
+#[test]
+fn a_negative_timeout_is_a_value() {
+    let Command::Boot(Group(BootCommand::Set(set))) = command(&["boot", "set", "timeout", "-1"])
+    else {
+        panic!("not boot set");
+    };
+
+    assert_eq!(set.value, "-1");
+}
