@@ -55,14 +55,18 @@ pub fn apply(
 ) -> Result<Plan, Refused> {
     let mut changes = ChangeSet::default();
     for id in ids {
-        if catalog.entry(id).is_none() {
+        let Some(entry) = catalog.entry(id) else {
             return Err(Refused::Unknown(format!(
                 "the Setup Assistant offers no `{id}`, see `setup list`"
             )));
-        }
+        };
 
         toggles::toggle(catalog, id, Toggle::On, snapshot, &mut changes).map_err(|refusal| {
-            Refused::Rule(format!("`{id}`: {}", toggle_refused(&refusal).message()))
+            let refused = toggle_refused(&refusal, || {
+                toggles::unmet(catalog, entry, snapshot, &changes)
+            });
+
+            Refused::Rule(format!("`{id}`: {}", refused.message()))
         })?;
     }
 

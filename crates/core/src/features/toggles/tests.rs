@@ -4,6 +4,7 @@ mod gaming;
 mod git;
 mod kernels;
 mod setup;
+mod unmet;
 
 use std::collections::BTreeMap;
 

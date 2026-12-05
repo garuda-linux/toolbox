@@ -2,7 +2,7 @@
 ## texts say, in one lower-case line without a final full stop.
 
 cli-switch-unknown = der Katalog hat keinen solchen Schalter
-cli-switch-unmet = für diesen Schalter muss zuerst ein anderer eingeschaltet werden, der noch aus ist
+cli-switch-unmet = für diesen Schalter muss zuerst { $switches } eingeschaltet werden
 
 cli-repair-not-offered = die Startreparatur gibt es nur im Live-System
 cli-repair-unavailable = die Datenträger konnten nicht gelesen werden, darum lässt sich nichts reparieren

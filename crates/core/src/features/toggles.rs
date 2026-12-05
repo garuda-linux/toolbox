@@ -12,6 +12,7 @@ mod subject;
 pub mod summary;
 #[cfg(test)]
 mod tests;
+mod unmet;
 
 use toolbox_catalog::{Check, ToggleCatalog, ToggleEntry};
 use toolbox_plan::{EntryId, GroupName, PackageName, Protection, Toggle};
@@ -21,6 +22,7 @@ use toolbox_state::parts::{
 };
 
 pub use self::subject::Subject;
+pub use self::unmet::unmet;
 use crate::domains::{
     Groups, Membership, Packages, SystemUnits, UserConfigWish, UserConfigs, UserUnits,
 };

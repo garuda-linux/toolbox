@@ -2,7 +2,7 @@
 ## texts say, in one lower-case line without a final full stop.
 
 cli-switch-unknown = the catalog has no such switch
-cli-switch-unmet = this switch needs another one that is off, turn that on first
+cli-switch-unmet = this switch needs { $switches } turned on first
 
 cli-repair-not-offered = boot repair is only offered on the live system
 cli-repair-unavailable = the disks could not be read, so nothing can be repaired

@@ -4547,7 +4547,7 @@
       "string": "the catalog has no such switch"
     },
     "cli-switch-unmet": {
-      "string": "this switch needs another one that is off, turn that on first"
+      "string": "this switch needs {switches} turned on first"
     },
     "cli-repair-not-offered": {
       "string": "boot repair is only offered on the live system"

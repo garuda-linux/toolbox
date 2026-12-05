@@ -1,10 +1,71 @@
+use toolbox_catalog::ToggleCatalog;
 use toolbox_cli::Exit;
 use toolbox_cli::args::UnitChange;
-use toolbox_plan::{PlannedAction, RootAction, UnitName, UnitOperation, UnitScope, Upgrader};
+use toolbox_plan::{
+    PlannedAction, RootAction, Toggle, UnitName, UnitOperation, UnitScope, Upgrader,
+};
 use toolbox_state::Snapshot;
+use toolbox_state::parts::{EnabledUnits, InstalledPackages};
 use toolbox_state::services::ActiveState;
 
-use super::{Refused, UnitLookup, service, task};
+use super::{Refused, UnitLookup, service, task, toggle};
+
+const SWITCHES: &str = r#"
+[[section]]
+id = "performance"
+title = "Performance"
+icon = "x"
+
+[[section.entry]]
+id = "ananicy-cpp"
+title = "Ananicy Cpp"
+description = "A"
+check = { package = "ananicy-cpp" }
+
+[[section.entry]]
+id = "enable-ananicy-cpp"
+title = "Enable Ananicy Cpp"
+description = "E"
+check = { service = "ananicy-cpp.service" }
+requires = { all = ["ananicy-cpp"] }
+
+[[section.entry]]
+id = "irqbalance"
+title = "irqbalance"
+description = "I"
+check = { package = "irqbalance" }
+
+[[section.entry]]
+id = "either"
+title = "Either"
+description = "One of both."
+check = { package = "either" }
+requires = { any = ["ananicy-cpp", "irqbalance"] }
+"#;
+
+/// The page keeps such a switch at rest, so it is a page rule, and the
+/// message names what to turn on first.
+#[test]
+fn a_switch_whose_requirement_is_off_names_the_switch_it_needs() {
+    let catalog = ToggleCatalog::parse(SWITCHES, "settings.toml").unwrap();
+    let mut system = Snapshot::default();
+    system.insert(InstalledPackages::default());
+    system.insert(EnabledUnits::default());
+
+    let all = toggle(&[&catalog], "enable-ananicy-cpp", Toggle::On, &system).unwrap_err();
+    let any = toggle(&[&catalog], "either", Toggle::On, &system).unwrap_err();
+
+    assert_eq!(all.exit(), Exit::PageRule);
+    assert_eq!(
+        all.message(),
+        "this switch needs `ananicy-cpp` turned on first"
+    );
+    assert_eq!(any.exit(), Exit::PageRule);
+    assert_eq!(
+        any.message(),
+        "this switch needs `ananicy-cpp` or `irqbalance` turned on first"
+    );
+}
 
 fn unit() -> UnitName {
     UnitName::new("sshd.service").unwrap()

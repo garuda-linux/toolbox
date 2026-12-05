@@ -1,10 +1,11 @@
+use toolbox_catalog::Requires;
 use toolbox_core::features::boot::Refusal as BootRefusal;
 use toolbox_core::features::boot::edit::BootEditError;
 use toolbox_core::features::bootrepair::Refusal as RepairRefusal;
 use toolbox_core::features::locales::Refusal as LocaleRefusal;
 use toolbox_core::features::network::Refusal as DriverRefusal;
 use toolbox_core::features::users::Refusal as AccountRefusal;
-use toolbox_plan::GrubPicture;
+use toolbox_plan::{EntryId, GrubPicture};
 
 use super::{account, boot_edit, driver, locale, membership, repair, switch_unknown, switch_unmet};
 
@@ -73,7 +74,10 @@ fn every_refusal_has_its_own_english_line() {
         .chain(locales.map(|refusal| locale(refusal).into_owned()))
         .chain(drivers.map(|refusal| driver(refusal).into_owned()))
         .chain(boots.map(|refusal| boot_edit(BootEditError::Refused(refusal), "x")))
-        .chain([switch_unknown().into_owned(), switch_unmet().into_owned()])
+        .chain([
+            switch_unknown().into_owned(),
+            switch_unmet(&Requires::All(vec![EntryId::new("x").unwrap()])),
+        ])
         .collect();
 
     for line in &lines {

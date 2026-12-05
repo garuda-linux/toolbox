@@ -351,7 +351,8 @@ Components, System Tweaks, Gaming and the Setup Assistant. The id is the
 one `toggle list` prints. A switch brings what it needs and turns off what
 conflicts with it, as a click on the page does, and the page's rules
 apply. A switch that needs another one that is off is refused with exit
-code 1.
+code 8, and the message names the switch to turn on first, such as
+`ananicy-cpp` for `enable-ananicy-cpp`.
 `apps install <id>` and `apps remove <id>` do the same for the App
 Catalog, with the ids `apps list` prints. A switch that is already as
 asked plans no step, says `Nothing to do.` and ends with 0.

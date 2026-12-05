@@ -6,7 +6,7 @@ mod service;
 mod tests;
 pub mod why;
 
-use toolbox_catalog::ToggleCatalog;
+use toolbox_catalog::{Requires, ToggleCatalog};
 use toolbox_cli::Exit;
 use toolbox_cli::confirm::{Interrupted, Signal};
 use toolbox_core::features::discover::Apps;
@@ -135,11 +135,18 @@ pub fn toggle_onto(
             )
         })?;
 
-    toggles::toggle(catalog, entry.id(), want, snapshot, changes)
-        .map_err(|refused| toggle_refused(&refused))
+    toggles::toggle(catalog, entry.id(), want, snapshot, changes).map_err(|refused| {
+        toggle_refused(&refused, || {
+            toggles::unmet(catalog, entry, snapshot, changes)
+        })
+    })
 }
 
-pub fn toggle_refused(refused: &CoreRefused<toggles::Refusal, toggles::Subject>) -> Refused {
+/// `needs` names what an unmet switch waits for, asked only then.
+pub fn toggle_refused(
+    refused: &CoreRefused<toggles::Refusal, toggles::Subject>,
+    needs: impl FnOnce() -> Requires,
+) -> Refused {
     let name = refused.subject.as_str();
 
     match refused.refusal {
@@ -153,7 +160,7 @@ pub fn toggle_refused(refused: &CoreRefused<toggles::Refusal, toggles::Subject>)
             )
         }
         toggles::Refusal::Unknown => Refused::page_rule(why::switch_unknown()),
-        toggles::Refusal::Unmet => Refused::page_rule(why::switch_unmet()),
+        toggles::Refusal::Unmet => Refused::page_rule(why::switch_unmet(&needs())),
         toggles::Refusal::Account(refusal) => Refused::page_rule(why::membership(refusal, name)),
     }
 }
@@ -188,7 +195,13 @@ pub fn app_onto(
             | toggles::Refusal::Account(_)
             | toggles::Refusal::Kernel(_)
             | toggles::Refusal::Protected(_)
-            | toggles::Refusal::TakesAlong(_) => toggle_refused(&refused),
+            | toggles::Refusal::TakesAlong(_) => toggle_refused(&refused, || {
+                apps.all()
+                    .find(|hit| *hit.entry.id() == entry)
+                    .map_or(Requires::Nothing, |hit| {
+                        toggles::unmet(hit.catalog, hit.entry, snapshot, changes)
+                    })
+            }),
         })
 }
 

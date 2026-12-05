@@ -7,6 +7,7 @@ mod tests;
 
 use std::borrow::Cow;
 
+use toolbox_catalog::Requires;
 use toolbox_core::features::boot::Refusal as BootRefusal;
 use toolbox_core::features::boot::edit::BootEditError;
 use toolbox_core::features::bootrepair::Refusal as RepairRefusal;
@@ -22,8 +23,27 @@ pub(super) fn switch_unknown() -> Cow<'static, str> {
     text_in(&FALLBACK, "cli-switch-unknown")
 }
 
-pub(super) fn switch_unmet() -> Cow<'static, str> {
-    text_in(&FALLBACK, "cli-switch-unmet")
+/// `needs` names the switches that are off: each of an `all` requirement,
+/// one of an `any` one.
+pub(super) fn switch_unmet(needs: &Requires) -> String {
+    let joint = match needs {
+        Requires::Any(_) => " or ",
+        Requires::All(_) | Requires::Nothing => " and ",
+    };
+
+    let switches = needs
+        .ids()
+        .iter()
+        .map(|id| format!("`{id}`"))
+        .collect::<Vec<_>>()
+        .join(joint);
+
+    text_with_in(
+        &FALLBACK,
+        "cli-switch-unmet",
+        &[("switches", Arg::from(switches.as_str()))],
+    )
+    .into_owned()
 }
 
 pub fn repair(refusal: RepairRefusal) -> Cow<'static, str> {
