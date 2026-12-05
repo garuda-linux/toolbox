@@ -9,8 +9,9 @@ use toolbox_state::locales::{SupportedLocales, parse_supported};
 use toolbox_state::parts::AvailableShells;
 
 use super::{
-    app_categories, entry_ids, group_names, guide_pages, locale_names, pack_names, package_names,
-    page_names, parameter_names, read, shell_names, switch_ids, task_ids, user_names,
+    app_categories, app_category, entry_ids, group_names, guide_pages, locale_names, pack_names,
+    package_names, page_names, parameter_names, read, shell_names, switch_ids, task_ids,
+    user_names,
 };
 use crate::locales::PackRow;
 
@@ -111,6 +112,18 @@ fn categories_are_the_catalog_file_names() {
     assert_eq!(categories.len(), toolbox_catalog::APPS.len());
     assert!(categories.contains(&"internet".to_owned()));
     assert!(categories.contains(&"games".to_owned()));
+}
+
+#[test]
+fn an_unknown_category_is_unavailable_with_the_closest_one() {
+    app_category("internet").unwrap();
+
+    let refused = app_category("internt").unwrap_err();
+    assert_eq!(refused.exit(), toolbox_cli::Exit::Unavailable);
+    assert!(
+        refused.message().ends_with("did you mean `internet`?"),
+        "{refused:?}"
+    );
 }
 
 #[test]

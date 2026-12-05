@@ -209,6 +209,13 @@ fn dispatch(command: Command, runtime: &Runtime, out: &mut Out<'_>) -> Exit {
 }
 
 fn apps(list: &AppsList, out: &mut Out<'_>) -> Exit {
+    if let Some(category) = &list.category
+        && let Err(refused) = names::app_category(category.as_ref())
+    {
+        say_error(out, refused.message());
+        return refused.exit();
+    }
+
     let catalogs = catalogs();
     let rows = lists::apps(
         &catalogs.apps.apps,

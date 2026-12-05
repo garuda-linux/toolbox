@@ -47,6 +47,7 @@ use toolbox_system::{
 use super::act::toggle_pages;
 use super::locales::{PackRow, pack_rows};
 use super::{catalogs, guide, lists};
+use crate::change::Refused;
 
 /// A completion that waits longer than this for systemd gives no names.
 const SYSTEMD_WAIT: Duration = Duration::from_secs(2);
@@ -214,6 +215,23 @@ pub fn app_categories() -> Vec<String> {
         .filter_map(|path| path.rsplit('/').next()?.strip_suffix(".toml"))
         .map(str::to_owned)
         .collect()
+}
+
+/// `category` as one of [`app_categories`].
+///
+/// # Errors
+///
+/// [`Refused::Unknown`] with the closest category as a hint.
+pub fn app_category(category: &str) -> Result<(), Refused> {
+    let known = app_categories();
+    if known.iter().any(|name| name == category) {
+        return Ok(());
+    }
+
+    Err(
+        Refused::Unknown(format!("no app category is called `{category}`"))
+            .hinted(category, known.iter().map(String::as_str)),
+    )
 }
 
 /// The shells `/etc/shells` allows, as a full path.
