@@ -10,7 +10,9 @@ use toolbox_plan::{
 use toolbox_state::accounts::Accounts;
 use toolbox_state::boot::{BootLoader, CurrentGrub, KernelCmdline, Machine, PlymouthState};
 use toolbox_state::kernels::{KernelReleases, LinuxPackages, RunningKernel};
-use toolbox_state::locales::{CurrentSystemLocale, EnabledLocales, LocaleNames, SupportedLocales};
+use toolbox_state::locales::{
+    CategoryLocales, CurrentSystemLocale, EnabledLocales, LocaleNames, SupportedLocales,
+};
 use toolbox_state::network::ModuleFacts;
 use toolbox_state::packages::PackageGraph;
 use toolbox_state::parts::{
@@ -94,8 +96,8 @@ impl LocaleSource for FakeLocales {
         self.0.clone()
     }
 
-    fn system_locale(&self) -> Result<CurrentSystemLocale, ProbeError> {
-        Ok(CurrentSystemLocale::default())
+    fn system_locale(&self) -> Result<(CurrentSystemLocale, CategoryLocales), ProbeError> {
+        Ok(Default::default())
     }
 
     fn names(&self) -> LocaleNames {

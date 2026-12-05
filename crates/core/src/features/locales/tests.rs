@@ -1,3 +1,4 @@
+mod categories;
 mod charset;
 mod names;
 mod packs;

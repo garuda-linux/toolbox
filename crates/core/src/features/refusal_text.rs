@@ -92,6 +92,7 @@ impl RefusalText for super::locales::Refusal {
         match self {
             Self::Package(refusal) => refusal.text_id(),
             Self::SystemLocale => Some("locales-refused-system-locale"),
+            Self::Category(_) => Some("locales-refused-category"),
             Self::LastLocale => Some("locales-refused-last-locale"),
             Self::NotEnabled => Some("locales-refused-not-enabled"),
         }
@@ -100,7 +101,7 @@ impl RefusalText for super::locales::Refusal {
     fn protection(self) -> Option<Protection> {
         match self {
             Self::Package(refusal) => refusal.protection(),
-            Self::SystemLocale | Self::LastLocale | Self::NotEnabled => None,
+            Self::SystemLocale | Self::Category(_) | Self::LastLocale | Self::NotEnabled => None,
         }
     }
 }

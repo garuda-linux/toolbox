@@ -69,8 +69,8 @@ pub use grub::{
     MenuPosition,
 };
 pub use locale::{
-    LOCALE_CONF, LOCALE_GEN, LocaleEntry, is_builtin_locale, same_locale, set_system_lang,
-    system_lang,
+    LOCALE_CONF, LOCALE_GEN, LocaleCategories, LocaleCategory, LocaleEntry, category_locales,
+    is_builtin_locale, same_locale, set_system_lang, system_lang,
 };
 pub use merge::{
     CopyKind, InvalidMergeCopyError, MergeChoice, MergeCopy, MergeResolve, PACKAGE_FILES,

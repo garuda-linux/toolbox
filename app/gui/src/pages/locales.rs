@@ -7,10 +7,12 @@ mod system;
 #[cfg(test)]
 mod tests;
 
+use std::borrow::Cow;
+
 use egui::Ui;
 use strum::VariantArray as _;
 use toolbox_core::features::locales::view::{locales_known, packs_known};
-use toolbox_core::features::locales::{Filter, PackOrder};
+use toolbox_core::features::locales::{Filter, PackOrder, Refusal};
 use toolbox_gui_kit::icons::Icon;
 use toolbox_gui_kit::widgets::{
     Tone, banner, card, empty_state, empty_state_action, page_toolbar, row_height, skeleton_rows,
@@ -24,8 +26,9 @@ use super::{PageContext, PageView, plan_running};
 use crate::command::{AppCommand, LocaleCommand};
 use crate::i18n;
 use crate::i18n::Arg;
-use crate::locales::Locales;
+use crate::locales::{LocaleRefusal, Locales};
 use crate::page::PageId;
+use crate::refused::Shown;
 
 /// Placeholder rows while the system is read, about as many locales as
 /// fill a window.
@@ -270,6 +273,27 @@ impl LocalesPage {
     }
 }
 
+/// A refusal over regional formats also names their `LC_*` lines, as
+/// `$variables`.
+struct Worded<'refused>(&'refused LocaleRefusal);
+
+impl Shown for Worded<'_> {
+    fn text_with<'a>(
+        &'a self,
+        ctx: &egui::Context,
+        more: &[(&'static str, Arg<'a>)],
+    ) -> Cow<'static, str> {
+        let Refusal::Category(categories) = self.0.refusal else {
+            return self.0.text_with(ctx, more);
+        };
+
+        let variables = categories.to_string();
+        let mut args = more.to_vec();
+        args.push(("variables", Arg::from(variables.as_str())));
+        self.0.text_with(ctx, &args)
+    }
+}
+
 /// Placeholder rows of a tab's list, named by `id`.
 fn reading(ui: &mut Ui, id: &str) {
     let name = i18n::text(ui.ctx(), id);
@@ -306,11 +330,11 @@ fn nothing(ui: &mut Ui, (icon, id): (Icon, &str), search: &mut String) {
 }
 
 fn refusal(ui: &mut Ui, context: &PageContext<'_>) {
-    let refused = context.service::<Locales>().refusal();
+    let refused = context.service::<Locales>().refusal().map(Worded);
     refused_page_banner(
         ui,
         context,
-        refused,
+        refused.as_ref(),
         Tone::Error,
         (PageId::Locales, "locales-dismiss"),
     );

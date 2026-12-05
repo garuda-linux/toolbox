@@ -7,9 +7,10 @@ use core::iter;
 use std::collections::BTreeSet;
 
 pub use packs::{LanguagePack, PackOrder, PackRow, language_packs, pack_order, pack_pick};
-use toolbox_plan::{LocaleEntry, LocaleName, Toggle, is_builtin_locale};
+use toolbox_plan::{LocaleCategories, LocaleEntry, LocaleName, Toggle, is_builtin_locale};
 use toolbox_state::locales::{
-    CurrentSystemLocale, EnabledLocales, LanguageName, LocaleNames, SupportedLocales,
+    CategoryLocales, CurrentSystemLocale, EnabledLocales, LanguageName, LocaleNames,
+    SupportedLocales,
 };
 
 use crate::domains::{Locales, SystemLocales};
@@ -63,6 +64,9 @@ impl LocaleRow {
 pub enum Refusal {
     /// The locale of the system language stays enabled.
     SystemLocale,
+    /// The locale of a regional format stays enabled. These `LC_*` lines
+    /// of `locale.conf` use it.
+    Category(LocaleCategories),
     /// At least one locale stays enabled.
     LastLocale,
     /// Only an enabled locale can become the system language.
@@ -148,8 +152,8 @@ fn lets_through(row: &LocaleRow, filter: &Filter, needle: &Needle) -> bool {
 
 /// # Errors
 ///
-/// [`Refusal`] when switching it off would leave the system language
-/// without its locale, or no locale at all.
+/// [`Refusal`] when switching it off would leave the system language or a
+/// regional format without its locale, or no locale at all.
 pub fn toggle(
     entry: &LocaleEntry,
     wish: Toggle,
@@ -202,6 +206,18 @@ fn refuses_off(entry: &LocaleEntry, snapshot: &Snapshot, changes: &ChangeSet) ->
         .is_some_and(|lang| entry.provides(&lang) && !provided(&lang, &left))
     {
         return Some(Refusal::SystemLocale);
+    }
+
+    let categories: LocaleCategories = snapshot
+        .part::<CategoryLocales>()
+        .into_iter()
+        .flat_map(|used| &used.0)
+        .filter(|(_, locale)| entry.provides(locale) && !provided(locale, &left))
+        .map(|(category, _)| *category)
+        .collect();
+
+    if !categories.is_empty() {
+        return Some(Refusal::Category(categories));
     }
 
     (is_enabled(entry, snapshot) && left.is_empty()).then_some(Refusal::LastLocale)

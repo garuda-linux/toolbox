@@ -285,12 +285,11 @@ fn probe_kernels_and_locales(
     );
     insert(snapshot, issues, Probe::EnabledLocales, locales.enabled());
     snapshot.insert(locales.names());
-    insert(
-        snapshot,
-        issues,
-        Probe::SystemLocale,
-        locales.system_locale(),
-    );
+
+    if let Some((lang, categories)) = take(issues, Probe::SystemLocale, locales.system_locale()) {
+        snapshot.insert(lang);
+        snapshot.insert(categories);
+    }
 }
 
 fn probe_host(source: &dyn HostSource, issues: &mut Vec<ProbeIssue>) -> Host {

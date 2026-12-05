@@ -34,6 +34,8 @@ cli-account-home-taken = ein anderes Konto hat diesen Home-Ordner schon
 cli-membership = `{ $name }`: { $why }
 
 cli-locale-system-locale = das ist die Systemsprache, vor dem Abschalten muss eine andere Systemsprache gewählt werden
+# $variables lists the LC_* settings that use the locale, such as "LC_TIME, LC_PAPER".
+cli-locale-category = diese Locale wird von { $variables } in /etc/locale.conf genutzt, vor dem Abschalten müssen sie auf eine andere Locale gesetzt werden
 cli-locale-last-locale = mindestens eine Locale muss eingeschaltet bleiben
 cli-locale-not-enabled = diese Locale ist nicht eingeschaltet, sie muss zuerst eingeschaltet werden
 cli-locale-package = die Paketregeln verhindern, dass dieses Sprachpaket entfernt wird

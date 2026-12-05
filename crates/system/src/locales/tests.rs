@@ -5,8 +5,9 @@ use std::path::Path;
 use std::time::SystemTime;
 
 use tempfile::TempDir;
-use toolbox_plan::{LocaleEntry, LocaleName};
-use toolbox_state::locales::{CurrentSystemLocale, EnabledLocales};
+use toolbox_plan::testing::locales::INSTALLED_LOCALE_CONF;
+use toolbox_plan::{LocaleCategory, LocaleEntry, LocaleName};
+use toolbox_state::locales::{CategoryLocales, CurrentSystemLocale, EnabledLocales};
 
 use super::{EtcLocales, LocaleSource as _};
 use crate::ProbeError;
@@ -108,9 +109,26 @@ fn a_system_without_the_list_has_no_locales_page() {
     assert_eq!(locales.enabled(), Err(ProbeError::Unavailable));
     assert_eq!(
         locales.system_locale(),
-        Ok(CurrentSystemLocale(Some(
-            LocaleName::new("en_US.UTF-8").unwrap()
-        )))
+        Ok((
+            CurrentSystemLocale(Some(LocaleName::new("en_US.UTF-8").unwrap())),
+            CategoryLocales::default()
+        ))
+    );
+}
+
+#[test]
+fn the_regional_formats_are_read_with_the_system_language() {
+    let root = system(None, None, Some(INSTALLED_LOCALE_CONF));
+    let (lang, categories) = EtcLocales::new(root.path()).system_locale().unwrap();
+
+    assert_eq!(
+        lang,
+        CurrentSystemLocale(Some(LocaleName::new("en_GB.UTF-8").unwrap()))
+    );
+    assert_eq!(categories.0.len(), 9);
+    assert_eq!(
+        categories.0.get(&LocaleCategory::Time),
+        Some(&LocaleName::new("de_DE.UTF-8").unwrap())
     );
 }
 
@@ -140,7 +158,7 @@ fn a_missing_locale_gen_beside_the_list_enables_nothing() {
     let locales = EtcLocales::new(root.path());
 
     assert_eq!(locales.enabled(), Ok(EnabledLocales::default()));
-    assert_eq!(locales.system_locale(), Ok(CurrentSystemLocale(None)));
+    assert_eq!(locales.system_locale(), Ok(Default::default()));
 }
 
 fn shown(locales: &EtcLocales) -> Vec<(String, String, String)> {

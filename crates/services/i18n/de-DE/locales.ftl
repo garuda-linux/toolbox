@@ -31,6 +31,8 @@ locales-system-choice-territory = { $language } ({ $territory }), { $code }
 
 # Why a click was not queued.
 locales-refused-system-locale = { $name } ist die Systemsprache. Vor dem Deaktivieren muss eine andere Systemsprache gewählt werden.
+# $variables lists the LC_* settings that use the locale, such as "LC_TIME, LC_PAPER".
+locales-refused-category = { $name } wird von { $variables } in /etc/locale.conf genutzt. Vor dem Deaktivieren müssen sie auf eine andere Locale gesetzt werden.
 locales-refused-last-locale = Mindestens eine Locale muss aktiviert bleiben.
 locales-refused-not-enabled = { $name } ist nicht aktiviert. Die Locale muss zuerst aktiviert werden.
 locales-dismiss = Ausblenden

@@ -13,10 +13,10 @@ use std::path::{Path, PathBuf};
 
 use jiff::Timestamp;
 use parking_lot::Mutex;
-use toolbox_plan::{LOCALE_CONF, LOCALE_GEN, LocaleEntry, system_lang};
+use toolbox_plan::{LOCALE_CONF, LOCALE_GEN, LocaleEntry, category_locales, system_lang};
 use toolbox_state::locales::{
-    CurrentSystemLocale, EnabledLocales, LocaleNames, SupportedLocales, parse_identification,
-    parse_supported, source_name,
+    CategoryLocales, CurrentSystemLocale, EnabledLocales, LocaleNames, SupportedLocales,
+    parse_identification, parse_supported, source_name,
 };
 
 use crate::error::ProbeError;
@@ -48,10 +48,12 @@ pub trait LocaleSource: Send + Sync {
     /// list, a failed [`ProbeError`] when it cannot be read.
     fn enabled(&self) -> Result<EnabledLocales, ProbeError>;
 
+    /// `LANG` and the `LC_*` lines of `/etc/locale.conf`, from one read.
+    ///
     /// # Errors
     ///
     /// A failed [`ProbeError`] when the file cannot be read.
-    fn system_locale(&self) -> Result<CurrentSystemLocale, ProbeError>;
+    fn system_locale(&self) -> Result<(CurrentSystemLocale, CategoryLocales), ProbeError>;
 
     /// What the supported locales are called, from glibc's own sources.
     /// A locale whose source is missing or names no language is left out,
@@ -144,10 +146,13 @@ impl LocaleSource for EtcLocales {
         }
     }
 
-    fn system_locale(&self) -> Result<CurrentSystemLocale, ProbeError> {
-        let config = files::read_optional(&self.root.join(LOCALE_CONF))?;
+    fn system_locale(&self) -> Result<(CurrentSystemLocale, CategoryLocales), ProbeError> {
+        let config = files::read_optional(&self.root.join(LOCALE_CONF))?.unwrap_or_default();
 
-        Ok(CurrentSystemLocale(config.as_deref().and_then(system_lang)))
+        Ok((
+            CurrentSystemLocale(system_lang(&config)),
+            CategoryLocales(category_locales(&config)),
+        ))
     }
 
     fn names(&self) -> LocaleNames {

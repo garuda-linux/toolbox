@@ -4633,6 +4633,10 @@
     "cli-locale-system-locale": {
       "string": "this is the system language, choose another system language before you disable it"
     },
+    "cli-locale-category": {
+      "string": "this locale is used by {variables} in /etc/locale.conf, set them to another locale before you disable it",
+      "developer_comment": "$variables lists the LC_* settings that use the locale, such as \"LC_TIME, LC_PAPER\"."
+    },
     "cli-locale-last-locale": {
       "string": "at least one locale must stay enabled"
     },
@@ -6358,6 +6362,10 @@
     "locales-refused-system-locale": {
       "string": "{name} is the system language. Choose another system language before you disable it.",
       "developer_comment": "Why a click was not queued."
+    },
+    "locales-refused-category": {
+      "string": "{name} is used by {variables} in /etc/locale.conf. Set them to another locale before you disable it.",
+      "developer_comment": "$variables lists the LC_* settings that use the locale, such as \"LC_TIME, LC_PAPER\"."
     },
     "locales-refused-last-locale": {
       "string": "At least one locale must stay enabled."

@@ -65,6 +65,16 @@ pub fn password_not_repeated() -> Cow<'static, str> {
 
 pub fn locale(refusal: LocaleRefusal) -> Cow<'static, str> {
     let id = match refusal {
+        LocaleRefusal::Category(categories) => {
+            let variables = categories.to_string();
+            return text_with_in(
+                &FALLBACK,
+                "cli-locale-category",
+                &[("variables", Arg::from(variables.as_str()))],
+            )
+            .into_owned()
+            .into();
+        }
         LocaleRefusal::SystemLocale => "cli-locale-system-locale",
         LocaleRefusal::LastLocale => "cli-locale-last-locale",
         LocaleRefusal::NotEnabled => "cli-locale-not-enabled",

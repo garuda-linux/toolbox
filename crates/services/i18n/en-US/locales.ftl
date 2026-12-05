@@ -34,6 +34,8 @@ locales-system-choice-territory = { $language } ({ $territory }), { $code }
 
 # Why a click was not queued.
 locales-refused-system-locale = { $name } is the system language. Choose another system language before you disable it.
+# $variables lists the LC_* settings that use the locale, such as "LC_TIME, LC_PAPER".
+locales-refused-category = { $name } is used by { $variables } in /etc/locale.conf. Set them to another locale before you disable it.
 locales-refused-last-locale = At least one locale must stay enabled.
 locales-refused-not-enabled = { $name } is not enabled. Enable the locale first.
 locales-dismiss = Dismiss

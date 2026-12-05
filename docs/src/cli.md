@@ -500,7 +500,9 @@ $ garuda-toolbox locales packs install firefox-i18n-de
 ```
 
 `enable` and `disable` switch a locale in `/etc/locale.gen`. The system's
-own locale stays enabled. `system` makes a locale the system's language,
+own locale stays enabled, and so does a locale that an `LC_*` line of
+`/etc/locale.conf` uses: `disable` refuses it with exit code 8 and names the
+lines. `system` makes a locale the system's language,
 enabling it too. `packs` lists, installs and removes the translations of
 installed programs for the enabled locales.
 

@@ -110,3 +110,37 @@ fn a_refused_locale_change_under_json_is_one_error_line() {
     );
     assert_eq!(text.lines().count(), 1, "{text}");
 }
+
+/// The capture of an installed system: British English with German
+/// regional formats.
+#[test]
+fn a_locale_the_regional_formats_use_stays_and_the_rule_names_them() {
+    use toolbox_plan::testing::locales::{INSTALLED_LOCALE_CONF, SUPPORTED};
+    use toolbox_plan::{LocaleEntry, category_locales, system_lang};
+    use toolbox_state::locales::{
+        CategoryLocales, CurrentSystemLocale, EnabledLocales, SupportedLocales, parse_supported,
+    };
+
+    let mut snapshot = Snapshot::default();
+    snapshot.insert(SupportedLocales(parse_supported(SUPPORTED)));
+    snapshot.insert(EnabledLocales(
+        ["en_GB.UTF-8 UTF-8", "de_DE.UTF-8 UTF-8"]
+            .into_iter()
+            .filter_map(LocaleEntry::parse)
+            .collect(),
+    ));
+    snapshot.insert(CurrentSystemLocale(system_lang(INSTALLED_LOCALE_CONF)));
+    snapshot.insert(CategoryLocales(category_locales(INSTALLED_LOCALE_CONF)));
+
+    let refused = switch(&locale("de_DE.UTF-8"), Toggle::Off, &snapshot).unwrap_err();
+
+    assert_eq!(refused.exit(), Exit::PageRule);
+    assert!(
+        refused.message().contains("LC_NUMERIC, LC_TIME"),
+        "{refused:?}"
+    );
+    assert!(
+        refused.message().contains("/etc/locale.conf"),
+        "{refused:?}"
+    );
+}

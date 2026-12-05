@@ -45,9 +45,13 @@ The app switches exactly that line in `/etc/locale.gen` and then runs
 `locale-gen` once for all locale changes of the apply. Every other line of the
 file stays as it is. A locale missing from the file is added at its end.
 
-Two locales stay enabled, and the page says so above the list when you try:
+These locales stay enabled, and the page says so above the list when you try:
 
 - the locale of the system language (choose another system language first),
+- a locale that a regional format uses, such as `LC_TIME=de_DE.UTF-8` in
+  `/etc/locale.conf`, which the installer writes. The message names those
+  lines. Set them to another locale first, for example with
+  `localectl set-locale`,
 - the last enabled locale.
 
 Taking back a locale also takes back the queued installs of its language

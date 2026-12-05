@@ -1,9 +1,9 @@
 pub mod names;
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 pub use names::{LanguageName, LocaleNames, parse_identification, source_name};
-use toolbox_plan::{LocaleEntry, LocaleName};
+use toolbox_plan::{LocaleCategory, LocaleEntry, LocaleName};
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct SupportedLocales(pub Vec<LocaleEntry>);
@@ -15,7 +15,12 @@ pub struct EnabledLocales(pub BTreeSet<LocaleEntry>);
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct CurrentSystemLocale(pub Option<LocaleName>);
 
+/// The `LC_*` lines of `/etc/locale.conf`, read with `LANG`.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct CategoryLocales(pub BTreeMap<LocaleCategory, LocaleName>);
+
 impl crate::Part for CurrentSystemLocale {}
+impl crate::Part for CategoryLocales {}
 impl crate::Part for EnabledLocales {}
 impl crate::Part for SupportedLocales {}
 

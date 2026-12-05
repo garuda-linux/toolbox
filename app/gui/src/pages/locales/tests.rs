@@ -9,7 +9,7 @@ use egui::accesskit::Role;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable as _;
 use toolbox_core::features::locales::Refusal;
-use toolbox_plan::{LocaleEntry, LocaleName, PackageName};
+use toolbox_plan::{LocaleCategories, LocaleCategory, LocaleEntry, LocaleName, PackageName};
 use toolbox_state::Snapshot;
 use toolbox_state::locales::{
     CurrentSystemLocale, EnabledLocales, LanguageName, LocaleNames, SupportedLocales,
@@ -190,6 +190,28 @@ fn a_refused_click_names_the_locale_until_dismissed() {
     assert_eq!(
         sent(&harness),
         [Command::from(AppCommand::DismissRefusal(PageId::Locales))]
+    );
+}
+
+#[test]
+fn a_refusal_over_regional_formats_names_their_lines() {
+    let mut locales = Locales::default();
+    locales.set_refusal(Some(Refused {
+        refusal: Refusal::Category(LocaleCategories::from_iter([
+            LocaleCategory::Time,
+            LocaleCategory::Paper,
+        ])),
+        subject: "de_DE.UTF-8".to_owned(),
+    }));
+
+    let harness = page_with(system(), locales);
+
+    assert!(
+        harness
+            .query_by_label_contains(
+                "de_DE.UTF-8 is used by LC_TIME, LC_PAPER in /etc/locale.conf."
+            )
+            .is_some()
     );
 }
 

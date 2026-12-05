@@ -175,9 +175,10 @@ pub fn pack(args: &PackArgs, want: Toggle, snapshot: &Snapshot) -> Result<Plan, 
                 kept,
                 Some(refused.subject.as_str()),
             ),
-            LocaleRefusal::SystemLocale | LocaleRefusal::LastLocale | LocaleRefusal::NotEnabled => {
-                Refused::page_rule(why::locale(refused.refusal))
-            }
+            LocaleRefusal::SystemLocale
+            | LocaleRefusal::Category(_)
+            | LocaleRefusal::LastLocale
+            | LocaleRefusal::NotEnabled => Refused::page_rule(why::locale(refused.refusal)),
         }
     })?;
     Ok(toolbox_core::plan(&changes))

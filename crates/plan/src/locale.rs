@@ -1,6 +1,7 @@
 //! Pure text functions without I/O. Enabling or disabling one entry touches only its line,
 //! so comments and every other entry stay byte for byte.
 
+mod category;
 #[cfg(test)]
 mod tests;
 
@@ -9,6 +10,7 @@ use std::fmt;
 
 use serde::{Deserialize, Serialize};
 
+pub use self::category::{LocaleCategories, LocaleCategory, category_locales};
 use crate::lines::{push_line, replace_lines};
 use crate::{Charset, LocaleName, Toggle};
 

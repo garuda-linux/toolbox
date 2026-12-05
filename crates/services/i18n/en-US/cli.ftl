@@ -34,6 +34,8 @@ cli-account-home-taken = another account already has this home folder
 cli-membership = `{ $name }`: { $why }
 
 cli-locale-system-locale = this is the system language, choose another system language before you disable it
+# $variables lists the LC_* settings that use the locale, such as "LC_TIME, LC_PAPER".
+cli-locale-category = this locale is used by { $variables } in /etc/locale.conf, set them to another locale before you disable it
 cli-locale-last-locale = at least one locale must stay enabled
 cli-locale-not-enabled = this locale is not enabled, enable it first
 cli-locale-package = the package rules keep this language pack installed

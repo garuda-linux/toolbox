@@ -5,7 +5,7 @@ use toolbox_core::features::bootrepair::Refusal as RepairRefusal;
 use toolbox_core::features::locales::Refusal as LocaleRefusal;
 use toolbox_core::features::network::Refusal as DriverRefusal;
 use toolbox_core::features::users::Refusal as AccountRefusal;
-use toolbox_plan::{EntryId, GrubPicture};
+use toolbox_plan::{EntryId, GrubPicture, LocaleCategories, LocaleCategory};
 
 use super::{account, boot_edit, driver, locale, membership, repair, switch_unknown, switch_unmet};
 
@@ -55,6 +55,7 @@ fn every_refusal_has_its_own_english_line() {
 
     let locales = [
         LocaleRefusal::SystemLocale,
+        LocaleRefusal::Category(LocaleCategories::from_iter([LocaleCategory::Time])),
         LocaleRefusal::LastLocale,
         LocaleRefusal::NotEnabled,
     ];
