@@ -27,6 +27,7 @@ fn programs(invocation: &Invocation) -> Vec<Program> {
         | Invocation::Cleanup {
             command,
             leftover: _,
+            undoes: _,
         }
         | Invocation::Feed { command, input: _ } => vec![command.program()],
         Invocation::RunWithUnmetFrom {

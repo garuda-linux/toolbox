@@ -94,8 +94,8 @@ pub use page_name::{ActionName, InvalidPageNameError, MAX_PAGE_NAME_BYTES, PageN
 pub use plan::{Plan, PlannedAction, Segment, Step, StepId};
 pub use protected::{PROTECTED, Protection, protection};
 pub use repair::{
-    ESP_FOLDER, InstalledLoader, InstalledSystem, REPAIR_ROOT, RepairMount, RepairNeed, RepairRoot,
-    RepairWork, RootLayout,
+    ESP_FOLDER, InstalledLoader, InstalledSystem, REPAIR_ROOT, ROOT_SUBVOLUME, RepairMount,
+    RepairNeed, RepairRoot, RepairWork, RootLayout,
 };
 pub use scheme::{InvalidRgbError, InvalidSchemeIdError, MAX_SCHEME_ID_BYTES, Rgb, SchemeId};
 pub use secret::{

@@ -111,6 +111,7 @@ fn masking_a_user_unit_keeps_user_and_mask_apart() {
                 | Invocation::Cleanup {
                     command: _,
                     leftover: _,
+                    undoes: _,
                 }
                 | Invocation::Feed {
                     command: _,

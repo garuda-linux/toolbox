@@ -673,7 +673,9 @@ machine). Without `--target` it takes the usual one. A locked system's
 passphrase is asked without echo, or read from standard input with
 `--passphrase-stdin`. A system on btrfs or an encrypted partition is
 repaired in Garuda's `@` subvolume. Use `--layout plain` when it lies at
-the top of the partition instead. A disk the running system uses is never
+the top of the partition instead. A repair with `--layout plain` that finds
+the subvolume `@` at the top stops and names `--layout subvolume`. A failed
+repair unmounts and locks only what it mounted and unlocked. A disk the running system uses is never
 touched. `--boot-repair` lets it run on an installed system, for testing.
 
 ### Setup Assistant and settings

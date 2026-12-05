@@ -113,7 +113,10 @@ command. Nothing is added to the queue.
 4. The app checks which boot loader the system has: systemd-boot when its
    `/etc/kernel/install.conf` says `layout=uki`, GRUB otherwise. It checks
    that the system has that boot loader's programs, and for GRUB a kernel in
-   `/boot`. A data partition or a wrong layout stops here.
+   `/boot`. A data partition or a wrong layout stops here. When the
+   partition holds the subvolume `@` but **At the top of the partition** was
+   chosen, the Console names `--layout subvolume`, the option of the
+   command line that matches **In the subvolume @ (Garuda's layout)**.
 5. The EFI system partition is mounted for a GRUB reinstall on UEFI, at
    `/boot/efi`, and for every systemd-boot repair, where the system's own
    `/etc/fstab` mounts it.
@@ -128,7 +131,8 @@ command. Nothing is added to the queue.
      `SYSTEMD_RELAX_ESP_CHECKS=1`, since the live system cannot always tell
      them the type of the partition.
 7. Everything is unmounted again and the encrypted partition is locked, also
-   when a step failed or you cancelled.
+   when a step failed or you cancelled. Only what was mounted or unlocked is
+   undone.
 
 The passphrase goes to `cryptsetup` directly. It is not shown in the Console,
 not written to the log and not kept in any file.

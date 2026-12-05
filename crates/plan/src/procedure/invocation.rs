@@ -48,11 +48,14 @@ pub enum Invocation {
     /// temporary state, such as starting a service the step stopped. The
     /// step still reports the earlier failure.
     Always(Command),
-    /// [`Invocation::Always`] that undoes what a repair set up. When it
+    /// [`Invocation::Always`] that undoes what a repair set up. It runs
+    /// only when the invocation at `undoes` in the same procedure
+    /// succeeded, so nothing that was never set up is undone. When it
     /// fails, the step's outcome names the `leftover`.
     Cleanup {
         command: Command,
         leftover: Leftover,
+        undoes: usize,
     },
     /// Runs `command` without a terminal and writes `input` to its
     /// standard input: how a secret reaches a program. `None` while the
@@ -98,11 +101,12 @@ impl Invocation {
             Self::RunWithOrphansFrom { query: _, run: _ } => Some(
                 "only the names pacman -Qdtq lists, installed as dependencies and required by nothing, never with -s",
             ),
-            Self::Always(_)
-            | Self::Cleanup {
+            Self::Always(_) => Some("always, even after a failure"),
+            Self::Cleanup {
                 command: _,
                 leftover: _,
-            } => Some("always, even after a failure"),
+                undoes: _,
+            } => Some("once it was set up, even after a failure"),
             Self::Feed {
                 command: _,
                 input: _,
@@ -134,6 +138,7 @@ impl Invocation {
             | Self::Cleanup {
                 command,
                 leftover: _,
+                undoes: _,
             }
             | Self::Feed { command, input: _ } => fmt::Display::fmt(command, out),
             Self::RunWithTargetsFrom { query: test, run }

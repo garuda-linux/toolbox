@@ -156,3 +156,28 @@ fn a_system_without_a_boot_folder_has_no_kernel() {
         Some(Lacking::Kernel)
     );
 }
+
+/// The top of a btrfs mounted with `--layout plain` holds the subvolume
+/// `@` instead of the system, so the message names the option that fits.
+#[test]
+fn a_system_in_the_subvolume_names_its_layout() {
+    let machine = Machine::new();
+    let system = mounted(machine.root());
+
+    fs::create_dir_all(system.join("@/usr/bin")).unwrap();
+    fs::create_dir_all(system.join("@home")).unwrap();
+
+    let (outcome, text) = run(
+        machine.root(),
+        &Builtin::RequireInstalledSystem(RepairNeed::Menu),
+    );
+
+    assert_eq!(
+        outcome,
+        Outcome::Failed {
+            cause: Failure::Unknown,
+            cleanup_failed: Vec::new()
+        }
+    );
+    assert!(text.contains("--layout subvolume"), "{text}");
+}

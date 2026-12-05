@@ -2,9 +2,10 @@
 //! is mounted below the helper's own folder, its boot loader's programs run
 //! inside it through `chroot`, and every mount is undone again.
 //!
-//! The root, each bind and the unlock have an [`Invocation::Always`]
-//! counterpart at the end, in reverse order, so a failed or cancelled
-//! repair leaves nothing mounted and nothing unlocked. The only programs
+//! The root, each bind and the unlock have an [`Invocation::Cleanup`]
+//! counterpart at the end, in reverse order. Each runs once its part
+//! succeeded, so a failed or cancelled repair leaves nothing mounted and
+//! nothing unlocked, and undoes nothing it did not set up. The only programs
 //! that write to a disk are the installed system's own boot loader
 //! installer, initramfs builder and menu or image builder.
 //!
@@ -63,16 +64,18 @@ pub(super) fn repair_boot(
     passphrase: Option<&Password>,
 ) -> Vec<Invocation> {
     let mut steps = vec![Invocation::Builtin(Builtin::PrepareRepairMount)];
-    let mut mounted = vec![RepairMount::Root];
+    let mut unlocked = None;
 
     let device = match &system.root {
         RepairRoot::Open { device } => device.as_str(),
         RepairRoot::Locked { partition } => {
+            unlocked = Some(steps.len());
             steps.push(unlock(partition, passphrase));
             REPAIR_VOLUME
         }
     };
 
+    let mut mounted = vec![(RepairMount::Root, steps.len())];
     steps.push(mount_root(device, system.layout));
     steps.push(Invocation::Builtin(Builtin::RequireInstalledSystem(
         work.need(),
@@ -82,8 +85,8 @@ pub(super) fn repair_boot(
     for place in RepairMount::BINDS {
         let source = format!("/{}", place.inside());
 
+        mounted.push((place, steps.len()));
         steps.push(run(mount().args(["--bind", &source, &place.to_string()])));
-        mounted.push(place);
     }
 
     // The ESP and efivarfs it mounts lie below the root and `sys`, so the
@@ -92,12 +95,18 @@ pub(super) fn repair_boot(
         system: system.clone(),
         work: work.clone(),
     }));
-    steps.extend(mounted.into_iter().rev().map(unmount));
+    steps.extend(
+        mounted
+            .into_iter()
+            .rev()
+            .map(|(place, at)| unmount(place, at)),
+    );
 
-    if system.is_locked() {
+    if let Some(at) = unlocked {
         steps.push(Invocation::Cleanup {
             command: Command::new(Program::Cryptsetup).args(["close", REPAIR_MAPPER]),
             leftover: Leftover::Open,
+            undoes: at,
         });
     }
 
@@ -294,12 +303,12 @@ fn mount_root(device: &str, layout: RootLayout) -> Invocation {
     run(mount().args(["-o", &options, device, &RepairMount::Root.to_string()]))
 }
 
-/// Runs whatever happened before. Unmounting what was never mounted only
-/// prints that it is not mounted. `-R` because a program in the chroot
-/// (os-prober) may mount more below, which would keep the device busy.
+/// Runs whatever happened later, once the mount at `mounted` in the
+/// procedure succeeded. `-R` because a program in the chroot (os-prober)
+/// may mount more below, which would keep the device busy.
 /// `--no-canonicalize` because the disk's own `dev` may be a symlink to
 /// the live system's `/dev`, and its bind was then refused, not made.
-fn unmount(place: RepairMount) -> Invocation {
+fn unmount(place: RepairMount, mounted: usize) -> Invocation {
     Invocation::Cleanup {
         command: Command::new(Program::Umount).args([
             "-R".to_owned(),
@@ -307,6 +316,7 @@ fn unmount(place: RepairMount) -> Invocation {
             place.to_string(),
         ]),
         leftover: Leftover::Mounted { place },
+        undoes: mounted,
     }
 }
 

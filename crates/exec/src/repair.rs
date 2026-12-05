@@ -24,8 +24,8 @@ use toolbox_plan::procedure::Program;
 use toolbox_plan::protocol::Outcome;
 use toolbox_plan::sdboot::EspPlace;
 use toolbox_plan::{
-    ESP_FOLDER, InstalledLoader, InstalledSystem, REPAIR_ROOT, RepairMount, RepairNeed, RepairWork,
-    RootAction, StepId,
+    ESP_FOLDER, InstalledLoader, InstalledSystem, REPAIR_ROOT, ROOT_SUBVOLUME, RepairMount,
+    RepairNeed, RepairWork, RootAction, StepId,
 };
 
 use crate::apply::EventSink;
@@ -52,6 +52,9 @@ enum Lacking {
     /// No `/usr/bin` with the program: not an installed system with
     /// GRUB, or a btrfs whose system lies in another subvolume.
     Program(Program),
+    /// No `/usr/bin` with the program, but a folder `@` at the top: a
+    /// btrfs mounted with `--layout plain` whose system lies in `@`.
+    InSubvolume(Program),
     /// No kernel in `/boot`: the system keeps it on a partition of its
     /// own, which this repair does not mount.
     Kernel,
@@ -125,6 +128,12 @@ fn installed_system(root: &Path, need: RepairNeed) -> io::Result<Option<Lacking>
         InstalledLoader::Grub => grub_lacks(root, need)?,
         InstalledLoader::SystemdBoot { esp } => sdboot_lacks(root, need, esp)?,
     };
+
+    if let Some(Lacking::Program(program)) = lacking
+        && is_folder(root, &system.join(ROOT_SUBVOLUME))?
+    {
+        return Ok(Some(Lacking::InSubvolume(program)));
+    }
 
     if lacking.is_some() {
         return Ok(lacking);
@@ -235,6 +244,10 @@ pub fn execute_require(
         }
         Ok(Some(Lacking::Program(program))) => format!(
             "the partition has no {}: it is no installed system with this boot loader, or its system lies in another subvolume",
+            program.path()
+        ),
+        Ok(Some(Lacking::InSubvolume(program))) => format!(
+            "the partition has no {} at its top, but a subvolume {ROOT_SUBVOLUME}: its system lies there, repair it with --layout subvolume",
             program.path()
         ),
         Ok(Some(Lacking::Kernel)) => {

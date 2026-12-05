@@ -646,7 +646,9 @@ before the first step and again before `grub-install`. It refuses unless:
 
 The mount root is made without following a symlink. `grub-install` runs
 without `--force`. Unmounting and `cryptsetup close` are
-`Invocation::Always`.
+`Invocation::Cleanup`: each names the index of the mount or unlock it
+undoes and runs, even after a failure, only when that one succeeded. So
+a repair that stops early never reports a leftover it did not make.
 
 ### Boot repair runs the installed system's own programs as root
 

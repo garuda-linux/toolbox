@@ -14,7 +14,7 @@ use crate::{
 };
 
 const PASSPHRASE: &str = "correct horse: battery staple";
-const ALWAYS: &str = "  # always, even after a failure";
+const UNDONE: &str = "  # once it was set up, even after a failure";
 const FED: &str = "  # the secret arrives on its standard input";
 const ROOT: &str = "/run/garuda-toolbox/boot-repair/root";
 const RECHECK: &str = "check the devices of the repair again";
@@ -94,11 +94,11 @@ fn a_uefi_reinstall_on_btrfs_mounts_installs_and_unmounts_in_reverse() {
             ),
             REBUILD.to_owned(),
             format!("chroot {ROOT} /usr/bin/grub-mkconfig -o /boot/grub/grub.cfg"),
-            format!("umount -R --no-canonicalize {ROOT}/run{ALWAYS}"),
-            format!("umount -R --no-canonicalize {ROOT}/sys{ALWAYS}"),
-            format!("umount -R --no-canonicalize {ROOT}/proc{ALWAYS}"),
-            format!("umount -R --no-canonicalize {ROOT}/dev{ALWAYS}"),
-            format!("umount -R --no-canonicalize {ROOT}{ALWAYS}"),
+            format!("umount -R --no-canonicalize {ROOT}/run{UNDONE}"),
+            format!("umount -R --no-canonicalize {ROOT}/sys{UNDONE}"),
+            format!("umount -R --no-canonicalize {ROOT}/proc{UNDONE}"),
+            format!("umount -R --no-canonicalize {ROOT}/dev{UNDONE}"),
+            format!("umount -R --no-canonicalize {ROOT}{UNDONE}"),
         ]
     );
 }
@@ -123,11 +123,11 @@ fn a_bios_reinstall_writes_to_the_whole_disk_and_mounts_no_efi_parts() {
             format!("chroot {ROOT} /usr/bin/grub-install --target=i386-pc --recheck /dev/sda"),
             REBUILD.to_owned(),
             format!("chroot {ROOT} /usr/bin/grub-mkconfig -o /boot/grub/grub.cfg"),
-            format!("umount -R --no-canonicalize {ROOT}/run{ALWAYS}"),
-            format!("umount -R --no-canonicalize {ROOT}/sys{ALWAYS}"),
-            format!("umount -R --no-canonicalize {ROOT}/proc{ALWAYS}"),
-            format!("umount -R --no-canonicalize {ROOT}/dev{ALWAYS}"),
-            format!("umount -R --no-canonicalize {ROOT}{ALWAYS}"),
+            format!("umount -R --no-canonicalize {ROOT}/run{UNDONE}"),
+            format!("umount -R --no-canonicalize {ROOT}/sys{UNDONE}"),
+            format!("umount -R --no-canonicalize {ROOT}/proc{UNDONE}"),
+            format!("umount -R --no-canonicalize {ROOT}/dev{UNDONE}"),
+            format!("umount -R --no-canonicalize {ROOT}{UNDONE}"),
         ]
     );
 }
@@ -153,12 +153,12 @@ fn regenerating_the_menu_of_a_locked_system_unlocks_and_closes_it() {
             format!("mount --bind /run {ROOT}/run"),
             REBUILD.to_owned(),
             format!("chroot {ROOT} /usr/bin/grub-mkconfig -o /boot/grub/grub.cfg"),
-            format!("umount -R --no-canonicalize {ROOT}/run{ALWAYS}"),
-            format!("umount -R --no-canonicalize {ROOT}/sys{ALWAYS}"),
-            format!("umount -R --no-canonicalize {ROOT}/proc{ALWAYS}"),
-            format!("umount -R --no-canonicalize {ROOT}/dev{ALWAYS}"),
-            format!("umount -R --no-canonicalize {ROOT}{ALWAYS}"),
-            format!("cryptsetup close garuda-toolbox-repair{ALWAYS}"),
+            format!("umount -R --no-canonicalize {ROOT}/run{UNDONE}"),
+            format!("umount -R --no-canonicalize {ROOT}/sys{UNDONE}"),
+            format!("umount -R --no-canonicalize {ROOT}/proc{UNDONE}"),
+            format!("umount -R --no-canonicalize {ROOT}/dev{UNDONE}"),
+            format!("umount -R --no-canonicalize {ROOT}{UNDONE}"),
+            format!("cryptsetup close garuda-toolbox-repair{UNDONE}"),
         ]
     );
 }
@@ -210,6 +210,7 @@ fn always_command(invocation: &Invocation) -> Option<&Command> {
         | Invocation::Cleanup {
             command,
             leftover: _,
+            undoes: _,
         } => Some(command),
         Invocation::Run(_)
         | Invocation::RunAccepting {
@@ -296,6 +297,7 @@ fn only_the_listed_programs_run() {
                 | Invocation::Cleanup {
                     command,
                     leftover: _,
+                    undoes: _,
                 }
                 | Invocation::Feed { command, input: _ } => command,
                 Invocation::Builtin(_) => continue,

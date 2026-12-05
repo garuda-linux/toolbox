@@ -105,6 +105,7 @@ fn program_name(procedure: &[Invocation]) -> &'static str {
             | Invocation::Cleanup {
                 command,
                 leftover: _,
+                undoes: _,
             }
             | Invocation::Run(command)
             | Invocation::RunAccepting {
@@ -132,8 +133,9 @@ fn program_name(procedure: &[Invocation]) -> &'static str {
         })
 }
 
-/// After the first failure or cancel only [`Invocation::Always`] runs. The
-/// step reports that first failure, or the always part's own one.
+/// After the first failure or cancel only [`Invocation::Always`] runs, and
+/// each [`Invocation::Cleanup`] whose set-up succeeded. The step reports
+/// that first failure, or the always part's own one.
 fn run_procedure(
     step: StepId,
     procedure: &[Invocation],
@@ -143,22 +145,39 @@ fn run_procedure(
     let mut result = Outcome::Skipped;
     let mut failed = None;
     let mut left = Vec::new();
+    let mut succeeded = Vec::with_capacity(procedure.len());
 
     for invocation in procedure {
-        let cleanup = matches!(
-            invocation,
-            Invocation::Always(_)
-                | Invocation::Cleanup {
-                    command: _,
-                    leftover: _
-                }
-        );
+        let runs = match invocation {
+            Invocation::Always(_) => true,
+            Invocation::Cleanup {
+                command: _,
+                leftover: _,
+                undoes,
+            } => succeeded.get(*undoes).copied().unwrap_or(false),
+            Invocation::Run(_)
+            | Invocation::RunAccepting {
+                command: _,
+                accepted: _,
+            }
+            | Invocation::RunWithTargetsFrom { query: _, run: _ }
+            | Invocation::RunWithUnmetFrom { test: _, run: _ }
+            | Invocation::RunWithOrphansFrom { query: _, run: _ }
+            | Invocation::RunUnlessItRemovesProtected { preview: _, run: _ }
+            | Invocation::Builtin(_)
+            | Invocation::Feed {
+                command: _,
+                input: _,
+            } => failed.is_none(),
+        };
 
-        if failed.is_some() && !cleanup {
+        if !runs {
+            succeeded.push(false);
             continue;
         }
 
         let outcome = guarded(step, invocation, runner, sink);
+        succeeded.push(outcome == Outcome::Succeeded);
 
         match outcome {
             Outcome::Succeeded => result = Outcome::Succeeded,
@@ -171,6 +190,7 @@ fn run_procedure(
                 if let Invocation::Cleanup {
                     command: _,
                     leftover,
+                    undoes: _,
                 } = invocation
                 {
                     sink.send(Event::Output {
@@ -253,6 +273,7 @@ fn run_once(
         | Invocation::Cleanup {
             command,
             leftover: _,
+            undoes: _,
         } => runner.run_always(step, command, sink),
         Invocation::Run(command) => runner.run(step, command, sink),
         Invocation::RunAccepting { command, accepted } => {

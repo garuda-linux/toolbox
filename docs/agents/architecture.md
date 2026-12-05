@@ -487,7 +487,9 @@ mirrors) run at once or join the queue, never both.
   files.
 - `Invocation::Always` runs after an earlier failure or cancel of the same
   step and cannot be cancelled. It undoes a temporary state (starting
-  NetworkManager again, unmounting).
+  NetworkManager again). `Invocation::Cleanup` does the same for a part
+  set up earlier in the procedure (a mount, an unlock), and only once that
+  part succeeded.
 - User actions run as the user in the app. AUR packages build through
   `paru --sudo pkexec`.
 - The helper's read commands (`read`, `logs`, `fetch`) answer one JSON
