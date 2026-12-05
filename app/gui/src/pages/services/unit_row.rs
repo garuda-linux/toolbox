@@ -13,7 +13,7 @@ use toolbox_gui_kit::icons::{self, Icon};
 use toolbox_gui_kit::tokens;
 use toolbox_gui_kit::widgets::{ListItem, Tone, highlighted};
 use toolbox_plan::{UnitName, UnitOperation, UnitScope};
-use toolbox_state::services::ActiveState;
+use toolbox_state::services::{ActiveState, Reload};
 
 use super::ask::Pending;
 use super::texts;
@@ -38,6 +38,7 @@ pub(super) struct UnitRow {
     pub enabled: bool,
     pub masked: bool,
     pub active: ActiveState,
+    pub reload: Reload,
     /// A static or masked unit has no boot state to switch.
     pub switchable: bool,
     /// The name of the ⋯ button.
@@ -67,6 +68,7 @@ impl UnitRow {
             enabled: row.enabled,
             masked: row.masked,
             active: unit.active,
+            reload: unit.reload,
             switchable: row.switchable(),
             menu: i18n::text_with(
                 ctx,
@@ -121,9 +123,10 @@ impl RowAction<UnitRow> for Control {
     }
 
     fn possible(&self, item: &UnitRow) -> Result<(), &'static str> {
-        match control_refusal(self.0, item.active, item.masked) {
+        match control_refusal(self.0, item.active, item.masked, item.reload) {
             Some(ControlRefusal::Masked) => Err("services-why-masked"),
             Some(ControlRefusal::NotRunning) => Err("services-why-not-running"),
+            Some(ControlRefusal::CannotReload) => Err("services-why-no-reload"),
             Some(ControlRefusal::Running) => Err("services-why-running"),
             Some(ControlRefusal::Stopped) => Err("services-why-stopped"),
             None => Ok(()),

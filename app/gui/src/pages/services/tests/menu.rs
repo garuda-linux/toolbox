@@ -7,7 +7,7 @@ use std::sync::Arc;
 use egui::text::LayoutJob;
 use toolbox_gui_kit::widgets::Tone;
 use toolbox_plan::{UnitName, UnitScope};
-use toolbox_state::services::ActiveState;
+use toolbox_state::services::{ActiveState, Reload};
 
 use super::super::unit_row::{UnitRow, UnitRows};
 use crate::pages::rows::actions::RowKind as _;
@@ -25,6 +25,7 @@ fn row(masked: bool) -> UnitRow {
         enabled: true,
         masked,
         active: ActiveState::Active,
+        reload: Reload::Unknown,
         switchable: !masked,
         menu: "Actions".to_owned(),
     }
@@ -67,4 +68,31 @@ fn mask_icon(masked: bool) -> Option<&'static str> {
 fn mask_and_unmask_show_a_closed_and_an_open_lock() {
     assert_eq!(mask_icon(false), Some("object-locked"));
     assert_eq!(mask_icon(true), Some("object-unlocked"));
+}
+
+fn reload_possible(item: &UnitRow) -> Result<(), &'static str> {
+    UnitRows::SECTIONS
+        .iter()
+        .flat_map(|section| section.actions)
+        .find(|action| action.label(item) == "services-reload")
+        .expect("the menu offers a reload")
+        .possible(item)
+}
+
+/// systemd's `CanReload` is no, so a reload would fail after it started.
+#[test]
+fn a_unit_that_cannot_reload_greys_out_reload() {
+    let cannot = UnitRow {
+        reload: Reload::Unsupported,
+        ..row(false)
+    };
+
+    let can = UnitRow {
+        reload: Reload::Supported,
+        ..row(false)
+    };
+
+    assert_eq!(reload_possible(&cannot), Err("services-why-no-reload"));
+    assert_eq!(reload_possible(&can), Ok(()));
+    assert_eq!(reload_possible(&row(false)), Ok(()));
 }

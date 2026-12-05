@@ -17,7 +17,7 @@ use toolbox_plan::{
     Plan, PlannedAction, RootAction, TargetList, Toggle, UnitName, UnitOperation, UnitScope,
     UserAction,
 };
-use toolbox_state::services::{ActiveState, FileState, UnitInfo};
+use toolbox_state::services::{ActiveState, FileState, Reload, UnitInfo};
 
 use super::search::{Needle, Searchable};
 use crate::domains::{SystemUnitMasks, SystemUnits, UserUnitMasks, UserUnits};
@@ -85,6 +85,8 @@ pub enum ControlRefusal {
     Masked,
     /// Only a running unit reloads.
     NotRunning,
+    /// systemd says the unit has no reload.
+    CannotReload,
     Running,
     Stopped,
 }
@@ -241,11 +243,15 @@ pub const fn control_refusal(
     operation: UnitOperation,
     active: ActiveState,
     masked: bool,
+    reload: Reload,
 ) -> Option<ControlRefusal> {
     match operation {
         UnitOperation::Start | UnitOperation::Restart if masked => Some(ControlRefusal::Masked),
         UnitOperation::Reload if !matches!(active, ActiveState::Active) => {
             Some(ControlRefusal::NotRunning)
+        }
+        UnitOperation::Reload if matches!(reload, Reload::Unsupported) => {
+            Some(ControlRefusal::CannotReload)
         }
         UnitOperation::Start if does_nothing(operation, active) => Some(ControlRefusal::Running),
         UnitOperation::Stop if does_nothing(operation, active) => Some(ControlRefusal::Stopped),

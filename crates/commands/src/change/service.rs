@@ -5,13 +5,17 @@ use toolbox_core::features::services::{
 };
 use toolbox_plan::{Plan, Toggle, UnitName, UnitOperation, UnitScope};
 use toolbox_state::Snapshot;
-use toolbox_state::services::ActiveState;
+use toolbox_state::services::{ActiveState, Reload};
 
 use super::{Refused, fresh};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum UnitLookup {
-    Found { active: ActiveState, masked: bool },
+    Found {
+        active: ActiveState,
+        masked: bool,
+        reload: Reload,
+    },
     Missing,
     Unread,
 }
@@ -28,7 +32,7 @@ pub fn service(
     snapshot: &Snapshot,
 ) -> Result<Plan, Refused> {
     let name = unit.clone();
-    let (active, masked) = found(unit, lookup)?;
+    let (active, masked, reload) = found(unit, lookup)?;
 
     let operation = match change {
         UnitChange::Start => UnitOperation::Start,
@@ -43,7 +47,7 @@ pub fn service(
         }
     };
 
-    match control_refusal(operation, active, masked) {
+    match control_refusal(operation, active, masked, reload) {
         None => Ok(plan_control(operation, scope, name)),
         Some(ControlRefusal::Running) => Err(Refused::NothingToDo(format!(
             "Nothing to do: {unit} runs already."
@@ -56,6 +60,9 @@ pub fn service(
         ))),
         Some(ControlRefusal::NotRunning) => Err(Refused::Rule(format!(
             "{unit} is not running, start it instead of reloading it"
+        ))),
+        Some(ControlRefusal::CannotReload) => Err(Refused::Rule(format!(
+            "{unit} cannot reload its configuration, restart it instead"
         ))),
     }
 }
@@ -90,9 +97,13 @@ pub fn service_onto(
     }
 }
 
-fn found(unit: &UnitName, lookup: UnitLookup) -> Result<(ActiveState, bool), Refused> {
+fn found(unit: &UnitName, lookup: UnitLookup) -> Result<(ActiveState, bool, Reload), Refused> {
     match lookup {
-        UnitLookup::Found { active, masked } => Ok((active, masked)),
+        UnitLookup::Found {
+            active,
+            masked,
+            reload,
+        } => Ok((active, masked, reload)),
         UnitLookup::Missing => Err(Refused::Unknown(format!(
             "there is no unit {unit}, see `services list`"
         ))),

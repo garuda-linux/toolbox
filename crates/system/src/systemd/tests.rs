@@ -1,5 +1,7 @@
+mod reloads;
+
 use toolbox_plan::UnitName;
-use toolbox_state::services::{ActiveState, FileState, UnitInfo};
+use toolbox_state::services::{ActiveState, FileState, Reload, UnitInfo};
 use toolbox_state::testing::services::IMAGE_SSHD_SERVICE;
 use toolbox_text::OutsideText;
 use zbus::zvariant::Type as _;
@@ -56,6 +58,7 @@ fn info(
         active,
         sub_state: sub.to_owned(),
         file_state: file,
+        reload: Reload::Unknown,
     }
 }
 

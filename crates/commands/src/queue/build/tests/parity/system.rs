@@ -79,6 +79,7 @@ fn unit(name: &str) -> UnitInfo {
         active: ActiveState::Inactive,
         sub_state: "dead".to_owned(),
         file_state: FileState::Disabled,
+        reload: toolbox_state::services::Reload::Unknown,
     }
 }
 

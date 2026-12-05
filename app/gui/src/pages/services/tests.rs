@@ -53,6 +53,7 @@ fn unit(name: &str, description: &str, file_state: FileState) -> UnitInfo {
         active: ActiveState::Inactive,
         sub_state: "dead".to_owned(),
         file_state,
+        reload: toolbox_state::services::Reload::Unknown,
     }
 }
 

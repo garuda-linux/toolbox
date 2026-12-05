@@ -7766,6 +7766,9 @@
     "services-why-not-running": {
       "string": "Only a running unit can reload its configuration."
     },
+    "services-why-no-reload": {
+      "string": "This unit cannot reload its configuration. Restart it instead."
+    },
     "services-why-running": {
       "string": "The unit runs already."
     },

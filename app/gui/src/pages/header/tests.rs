@@ -192,6 +192,7 @@ fn services_listed() -> PageFixture {
         active: ActiveState::Active,
         sub_state: "running".to_owned(),
         file_state: FileState::Enabled,
+        reload: toolbox_state::services::Reload::Unknown,
     };
 
     PageFixture {

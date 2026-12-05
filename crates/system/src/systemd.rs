@@ -13,7 +13,7 @@ use std::collections::btree_map::Entry;
 pub use lister::{Systemd, UnitList, UnitLister, ping};
 pub use signals::{OnSignal, RELISTING, SystemUnitSignals, UnitSignals};
 use toolbox_plan::UnitName;
-use toolbox_state::services::{ActiveState, FileState, UnitInfo};
+use toolbox_state::services::{ActiveState, FileState, Reload, UnitInfo};
 use toolbox_text::OutsideText;
 use zbus::OwnedObjectPath;
 
@@ -32,6 +32,9 @@ const ALIAS: &str = "alias";
 
 /// The sub state systemd reports for a unit that is not loaded.
 const DEAD: &str = "dead";
+
+/// systemd's active state of a running unit.
+const ACTIVE: &str = "active";
 
 /// `(name, description, load_state, active_state, sub_state, following,
 /// unit_path, job_id, job_type, job_path)`.
@@ -100,6 +103,7 @@ pub(crate) fn unit_infos(
                 description: toolbox_text::plain(&description),
                 active: ActiveState::parse(&active),
                 sub_state: sub,
+                reload: Reload::Unknown,
             });
         }
     }
@@ -115,6 +119,7 @@ pub(crate) fn unit_infos(
             active: ActiveState::Inactive,
             sub_state: DEAD.to_owned(),
             file_state: FileState::parse(&file.state),
+            reload: Reload::Unknown,
         });
     }
 
@@ -177,4 +182,23 @@ fn listed(name: &str) -> Option<UnitName> {
     UnitName::new(name)
         .map_err(|error| tracing::debug!("skipped: {error}"))
         .ok()
+}
+
+/// The running units the page lists, with their object paths: only a
+/// running unit reloads, so only their `CanReload` matters.
+pub(crate) fn reload_asked(units: &[ListUnitsRow]) -> Vec<(UnitName, OwnedObjectPath)> {
+    units
+        .iter()
+        .filter(|row| row.2 != NOT_FOUND && row.3 == ACTIVE)
+        .filter_map(|row| Some((listed(&row.0)?, row.6.clone())))
+        .collect()
+}
+
+/// Each answer of `reloads` on its unit. The others stay unknown.
+pub(crate) fn with_reloads(infos: &mut [UnitInfo], reloads: &BTreeMap<UnitName, Reload>) {
+    for info in infos {
+        if let Some(reload) = reloads.get(&info.name) {
+            info.reload = *reload;
+        }
+    }
 }

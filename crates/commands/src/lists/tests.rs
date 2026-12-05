@@ -40,6 +40,7 @@ fn unit(name: &str, active: ActiveState, file: FileState) -> UnitInfo {
         active,
         sub_state: "running".to_owned(),
         file_state: file,
+        reload: toolbox_state::services::Reload::Unknown,
     }
 }
 

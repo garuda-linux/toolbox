@@ -68,6 +68,7 @@ fn an_empty_description_becomes_none() {
         active: ActiveState::Inactive,
         sub_state: "dead".to_owned(),
         file_state: FileState::Disabled,
+        reload: toolbox_state::services::Reload::Unknown,
     };
 
     assert_eq!(crate::lists::services(vec![unit])[0].description, None);

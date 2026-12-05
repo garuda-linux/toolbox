@@ -1,5 +1,6 @@
 use toolbox_plan::{PlannedAction, RootAction, TargetList, UnitOperation, UnitScope, UserAction};
 
+mod control;
 mod critical;
 mod queue;
 mod shown;
@@ -28,6 +29,7 @@ fn info(name: &str, description: &str, active: ActiveState, file_state: FileStat
         active,
         sub_state: "running".to_owned(),
         file_state,
+        reload: toolbox_state::services::Reload::Unknown,
     }
 }
 

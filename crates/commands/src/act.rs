@@ -124,6 +124,7 @@ pub fn unit_lookup(args: &UnitArgs, listed: &UnitList) -> (UnitLookup, Vec<Strin
                 |unit| UnitLookup::Found {
                     active: unit.active,
                     masked: unit.file_state == FileState::Masked,
+                    reload: unit.reload,
                 },
             ),
             Err(error) => {

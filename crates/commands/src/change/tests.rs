@@ -6,7 +6,7 @@ use toolbox_plan::{
 };
 use toolbox_state::Snapshot;
 use toolbox_state::parts::{EnabledUnits, InstalledPackages};
-use toolbox_state::services::ActiveState;
+use toolbox_state::services::{ActiveState, Reload};
 
 use super::{Refused, UnitLookup, service, task, toggle};
 
@@ -75,6 +75,7 @@ const fn found(active: ActiveState) -> UnitLookup {
     UnitLookup::Found {
         active,
         masked: false,
+        reload: Reload::Unknown,
     }
 }
 
@@ -84,6 +85,7 @@ fn a_masked_unit_does_not_start_and_a_stopped_one_does_not_reload() {
     let masked = UnitLookup::Found {
         active: ActiveState::Inactive,
         masked: true,
+        reload: Reload::Unknown,
     };
 
     let start = service(
@@ -108,6 +110,29 @@ fn a_masked_unit_does_not_start_and_a_stopped_one_does_not_reload() {
     .unwrap_err();
 
     assert_eq!(reload.exit(), Exit::PageRule);
+}
+
+/// systemd's `CanReload` is no: the page greys Reload out.
+#[test]
+fn a_unit_without_reload_support_does_not_reload() {
+    let refused = service(
+        UnitChange::Reload,
+        UnitScope::System,
+        &unit(),
+        UnitLookup::Found {
+            active: ActiveState::Active,
+            masked: false,
+            reload: Reload::Unsupported,
+        },
+        &Snapshot::default(),
+    )
+    .unwrap_err();
+
+    assert_eq!(refused.exit(), Exit::PageRule);
+    assert_eq!(
+        refused.message(),
+        "sshd.service cannot reload its configuration, restart it instead"
+    );
 }
 
 #[test]

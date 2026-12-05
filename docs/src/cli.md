@@ -336,6 +336,8 @@ has not loaded from its unit file. Under `--json` the `description` is
 the Services page, starting a service that runs already or stopping one
 that is not running changes nothing: the command says `Nothing to do`
 and ends with 0, as a switch already as asked does.
+`services reload` of a service that is not running, or that systemd says
+cannot reload, is refused with exit 8, as the page greys **Reload** out.
 Stopping, restarting or masking a service the session lives on (the login
 screen, NetworkManager, polkit, the system bus, systemd-logind) wants its
 name typed instead of `y`, or `--yes`, as the page asks first.

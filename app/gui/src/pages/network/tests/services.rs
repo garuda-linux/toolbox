@@ -18,6 +18,7 @@ fn network_manager() -> UnitInfo {
         active: ActiveState::Active,
         sub_state: "running".to_owned(),
         file_state: FileState::Enabled,
+        reload: toolbox_state::services::Reload::Unknown,
     }
 }
 

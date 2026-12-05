@@ -78,6 +78,7 @@ fn unit(name: &str, active: ActiveState, sub: &str, file_state: FileState) -> Un
         active,
         sub_state: sub.to_owned(),
         file_state,
+        reload: toolbox_state::services::Reload::Unknown,
     }
 }
 

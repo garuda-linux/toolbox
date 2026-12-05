@@ -41,6 +41,7 @@ services-dismiss = Dismiss
 services-why-busy = Waits until the changes being applied are done.
 services-why-masked = A masked unit cannot start. Unmask it first.
 services-why-not-running = Only a running unit can reload its configuration.
+services-why-no-reload = This unit cannot reload its configuration. Restart it instead.
 services-why-running = The unit runs already.
 services-why-stopped = The unit is not running.
 services-at-boot = At boot

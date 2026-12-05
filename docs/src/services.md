@@ -85,13 +85,13 @@ menu has two parts.
 Under **Now**, the actions run at once and show their output in the
 Console:
 
-| Action        | What it does                                       |
-| ------------- | -------------------------------------------------- |
-| **Start**     | Starts the service now. Greyed out while it runs   |
-| **Stop**      | Stops it now. Greyed out while it is stopped       |
-| **Restart**   | Stops and starts it                                |
-| **Reload**    | Asks a running service to reload its configuration |
-| **Show Logs** | The last 500 lines of its log                      |
+| Action        | What it does                                                                              |
+| ------------- | ----------------------------------------------------------------------------------------- |
+| **Start**     | Starts the service now. Greyed out while it runs                                          |
+| **Stop**      | Stops it now. Greyed out while it is stopped                                              |
+| **Restart**   | Stops and starts it                                                                       |
+| **Reload**    | Asks a running service to reload its configuration. Greyed out for one that cannot reload |
+| **Show Logs** | The last 500 lines of its log                                                             |
 
 Two changes go into the queue, as on Components. **Apply** makes them with
 one password for everything queued:

@@ -104,6 +104,27 @@ pub struct UnitInfo {
     /// The type specific state (`running`, `exited`, `listening`, …).
     pub sub_state: String,
     pub file_state: FileState,
+    pub reload: Reload,
+}
+
+/// systemd's `CanReload` of a unit. Only a running unit is asked.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Reload {
+    Supported,
+    Unsupported,
+    /// Not asked, or the answer did not come.
+    #[default]
+    Unknown,
+}
+
+impl From<bool> for Reload {
+    fn from(can_reload: bool) -> Self {
+        if can_reload {
+            Self::Supported
+        } else {
+            Self::Unsupported
+        }
+    }
 }
 
 /// `Description=` of a unit file's `[Unit]` section, for a unit systemd

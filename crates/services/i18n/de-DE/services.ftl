@@ -39,6 +39,7 @@ services-dismiss = Ausblenden
 services-why-busy = Erst möglich, wenn die laufenden Änderungen abgeschlossen sind.
 services-why-masked = Ein maskierter Dienst kann nicht starten. Demaskiere ihn zuerst.
 services-why-not-running = Nur ein laufender Dienst kann seine Konfiguration neu laden.
+services-why-no-reload = Dieser Dienst kann seine Konfiguration nicht neu laden. Starte ihn stattdessen neu.
 services-why-running = Der Dienst läuft bereits.
 services-why-stopped = Der Dienst läuft nicht.
 services-at-boot = Beim Systemstart

@@ -31,6 +31,7 @@ fn unit(name: &str, active: ActiveState, file_state: FileState) -> UnitInfo {
         active,
         sub_state: String::new(),
         file_state,
+        reload: toolbox_state::services::Reload::Unknown,
     }
 }
 
