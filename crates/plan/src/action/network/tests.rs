@@ -1,5 +1,5 @@
 use crate::action::testing::{shown, shown_user};
-use crate::procedure::{Builtin, Invocation};
+use crate::procedure::{Accepted, Builtin, Invocation};
 use crate::{HopLimit, HostName, KernelModule, PingCount, PingTimeout, RootAction, UserAction};
 
 fn module(name: &str) -> KernelModule {
@@ -18,24 +18,37 @@ fn loading_a_module_runs_fixed_commands_in_order() {
             "systemctl stop -- NetworkManager.service",
             "modprobe -- cfg80211",
             "modprobe -- iwlwifi",
-            "pkill -x -- wpa_supplicant",
+            "pkill -x -- wpa_supplicant  # exit code 1: no wpa_supplicant ran, which is fine",
             "systemctl start -- NetworkManager.service  # always, even after a failure",
         ]
     );
 }
 
+/// On an iwd system no `wpa_supplicant` runs, and pkill says so with
+/// exit code 1. Any other failure still fails the load.
 #[test]
-fn every_part_of_a_load_must_succeed_and_network_manager_always_starts_again() {
+fn a_load_accepts_only_that_no_wpa_supplicant_ran_and_network_manager_always_starts_again() {
     let procedure = RootAction::LoadModule {
         module: module("r8169"),
     }
     .procedure();
 
     let (last, before) = procedure.split_last().unwrap();
+    let (pkill, modprobes) = before.split_last().unwrap();
 
     assert!(matches!(last, Invocation::Always(_)));
+    assert!(matches!(
+        pkill,
+        Invocation::RunAccepting {
+            command: _,
+            accepted: Accepted {
+                code: 1_i32,
+                means: _
+            }
+        }
+    ));
     assert!(
-        before
+        modprobes
             .iter()
             .all(|invocation| matches!(invocation, Invocation::Run(_)))
     );

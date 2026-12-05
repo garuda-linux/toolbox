@@ -19,6 +19,10 @@ fn never_as_root(program: Program) -> bool {
 fn programs(invocation: &Invocation) -> Vec<Program> {
     match invocation {
         Invocation::Run(command)
+        | Invocation::RunAccepting {
+            command,
+            accepted: _,
+        }
         | Invocation::Always(command)
         | Invocation::Cleanup {
             command,

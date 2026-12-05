@@ -9,6 +9,13 @@ use crate::protocol::Leftover;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Invocation {
     Run(Command),
+    /// [`Invocation::Run`] for a program that also answers with an exit
+    /// code that is no failure. That code ends the part well and the step
+    /// says what it means.
+    RunAccepting {
+        command: Command,
+        accepted: Accepted,
+    },
     /// Runs `query`, then `run` with every line of the query's output as an
     /// extra argument, and again while the query names new targets.
     /// Skipped when the query prints nothing.
@@ -56,6 +63,15 @@ pub enum Invocation {
     },
 }
 
+/// An exit code other than 0 that ends a part well.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Accepted {
+    pub code: i32,
+    /// Shown after `#` on the Review page and said in the step's output
+    /// when the program ended with `code`.
+    pub means: &'static str,
+}
+
 impl fmt::Display for Invocation {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         self.write_command(f, Shown::WithNotes)?;
@@ -88,6 +104,10 @@ impl Invocation {
                 command: _,
                 input: _,
             } => Some("the secret arrives on its standard input"),
+            Self::RunAccepting {
+                command: _,
+                accepted,
+            } => Some(accepted.means),
             Self::Run(_)
             | Self::RunUnlessItRemovesProtected { preview: _, run: _ }
             | Self::Builtin(_) => None,
@@ -99,6 +119,10 @@ impl Invocation {
         match self {
             // The preview changes nothing, so the command shown is what runs.
             Self::Run(command)
+            | Self::RunAccepting {
+                command,
+                accepted: _,
+            }
             | Self::RunUnlessItRemovesProtected {
                 preview: _,
                 run: command,

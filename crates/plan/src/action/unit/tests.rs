@@ -98,7 +98,11 @@ fn masking_a_user_unit_keeps_user_and_mask_apart() {
             .iter()
             .map(|invocation| match invocation {
                 Invocation::Run(command) => command.arguments().to_vec(),
-                other @ (Invocation::RunWithTargetsFrom { query: _, run: _ }
+                other @ (Invocation::RunAccepting {
+                    command: _,
+                    accepted: _,
+                }
+                | Invocation::RunWithTargetsFrom { query: _, run: _ }
                 | Invocation::RunWithOrphansFrom { query: _, run: _ }
                 | Invocation::RunWithUnmetFrom { test: _, run: _ }
                 | Invocation::RunUnlessItRemovesProtected { preview: _, run: _ }

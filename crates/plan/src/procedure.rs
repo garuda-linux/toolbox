@@ -14,7 +14,7 @@ use core::fmt::{self, Write as _};
 
 pub use builtin::Builtin;
 pub use initramfs::{InitramfsRoot, initramfs_rebuilds};
-pub use invocation::Invocation;
+pub use invocation::{Accepted, Invocation};
 pub(crate) use notes::Shown;
 pub use program::Program;
 pub(crate) use uki::relaxed;

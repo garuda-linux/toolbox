@@ -212,6 +212,10 @@ fn always_command(invocation: &Invocation) -> Option<&Command> {
             leftover: _,
         } => Some(command),
         Invocation::Run(_)
+        | Invocation::RunAccepting {
+            command: _,
+            accepted: _,
+        }
         | Invocation::RunWithTargetsFrom { query: _, run: _ }
         | Invocation::RunWithUnmetFrom { test: _, run: _ }
         | Invocation::RunWithOrphansFrom { query: _, run: _ }
@@ -284,6 +288,10 @@ fn only_the_listed_programs_run() {
         for invocation in steps {
             let command = match &invocation {
                 Invocation::Run(command)
+                | Invocation::RunAccepting {
+                    command,
+                    accepted: _,
+                }
                 | Invocation::Always(command)
                 | Invocation::Cleanup {
                     command,

@@ -5,7 +5,7 @@
 mod tests;
 
 use super::{run, systemctl};
-use crate::procedure::{Builtin, Command, Invocation, Program};
+use crate::procedure::{Accepted, Builtin, Command, Invocation, Program};
 use crate::{HopLimit, HostName, KernelModule, PingCount, PingTimeout, Toggle};
 
 const NETWORK_MANAGER: &str = "NetworkManager.service";
@@ -15,15 +15,25 @@ const CFG80211: &str = "cfg80211";
 
 const WPA_SUPPLICANT_PROCESS: &str = "wpa_supplicant";
 
-/// `wpa_supplicant` ends so it starts again with the new device. Every
-/// part must succeed, so the step fails on a system without
-/// NetworkManager or without a running `wpa_supplicant`.
+/// pkill's exit code when no process matched.
+const PKILL_NO_MATCH: i32 = 1;
+
+/// `wpa_supplicant` ends so it starts again with the new device. On an
+/// iwd system none runs, and pkill says so with exit code 1, which ends
+/// that part well. Every other part must succeed, so the step fails on a
+/// system without NetworkManager.
 pub(super) fn load_module(module: &KernelModule) -> Vec<Invocation> {
     vec![
         stop_network_manager(),
         run(modprobe().args(["--", CFG80211])),
         run(modprobe().args(["--", module.as_str()])),
-        run(Command::new(Program::Pkill).args(["-x", "--", WPA_SUPPLICANT_PROCESS])),
+        Invocation::RunAccepting {
+            command: Command::new(Program::Pkill).args(["-x", "--", WPA_SUPPLICANT_PROCESS]),
+            accepted: Accepted {
+                code: PKILL_NO_MATCH,
+                means: "exit code 1: no wpa_supplicant ran, which is fine",
+            },
+        },
         start_network_manager(),
     ]
 }
