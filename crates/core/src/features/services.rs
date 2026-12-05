@@ -78,6 +78,17 @@ pub struct Counts {
     pub all: usize,
 }
 
+/// Why the page greys out `operation` on a unit in `active`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ControlRefusal {
+    /// A start or restart of a masked unit fails.
+    Masked,
+    /// Only a running unit reloads.
+    NotRunning,
+    Running,
+    Stopped,
+}
+
 /// What the Services page queues for a unit: whether it starts at boot,
 /// or whether it is masked.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -223,6 +234,25 @@ pub const fn does_nothing(operation: UnitOperation, active: ActiveState) -> bool
         ),
         UnitOperation::Stop => active.is_stopped(),
         UnitOperation::Restart | UnitOperation::Reload => false,
+    }
+}
+
+pub const fn control_refusal(
+    operation: UnitOperation,
+    active: ActiveState,
+    masked: bool,
+) -> Option<ControlRefusal> {
+    match operation {
+        UnitOperation::Start | UnitOperation::Restart if masked => Some(ControlRefusal::Masked),
+        UnitOperation::Reload if !matches!(active, ActiveState::Active) => {
+            Some(ControlRefusal::NotRunning)
+        }
+        UnitOperation::Start if does_nothing(operation, active) => Some(ControlRefusal::Running),
+        UnitOperation::Stop if does_nothing(operation, active) => Some(ControlRefusal::Stopped),
+        UnitOperation::Start
+        | UnitOperation::Stop
+        | UnitOperation::Restart
+        | UnitOperation::Reload => None,
     }
 }
 

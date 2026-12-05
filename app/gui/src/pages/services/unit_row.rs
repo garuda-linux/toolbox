@@ -7,7 +7,7 @@ use std::sync::Arc;
 use egui::Ui;
 use egui::text::LayoutJob;
 use toolbox_core::features::services::view::Row;
-use toolbox_core::features::services::{asks_first, critical, does_nothing};
+use toolbox_core::features::services::{ControlRefusal, asks_first, control_refusal, critical};
 use toolbox_gui_kit::fonts::{self, BODY, SMALL, Weight};
 use toolbox_gui_kit::icons::{self, Icon};
 use toolbox_gui_kit::tokens;
@@ -121,21 +121,12 @@ impl RowAction<UnitRow> for Control {
     }
 
     fn possible(&self, item: &UnitRow) -> Result<(), &'static str> {
-        match self.0 {
-            UnitOperation::Start | UnitOperation::Restart if item.masked => {
-                Err("services-why-masked")
-            }
-            UnitOperation::Reload if item.active != ActiveState::Active => {
-                Err("services-why-not-running")
-            }
-            UnitOperation::Start if does_nothing(self.0, item.active) => {
-                Err("services-why-running")
-            }
-            UnitOperation::Stop if does_nothing(self.0, item.active) => Err("services-why-stopped"),
-            UnitOperation::Start
-            | UnitOperation::Stop
-            | UnitOperation::Restart
-            | UnitOperation::Reload => Ok(()),
+        match control_refusal(self.0, item.active, item.masked) {
+            Some(ControlRefusal::Masked) => Err("services-why-masked"),
+            Some(ControlRefusal::NotRunning) => Err("services-why-not-running"),
+            Some(ControlRefusal::Running) => Err("services-why-running"),
+            Some(ControlRefusal::Stopped) => Err("services-why-stopped"),
+            None => Ok(()),
         }
     }
 

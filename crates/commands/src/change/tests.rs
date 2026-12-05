@@ -10,13 +10,52 @@ fn unit() -> UnitName {
     UnitName::new("sshd.service").unwrap()
 }
 
+const fn found(active: ActiveState) -> UnitLookup {
+    UnitLookup::Found {
+        active,
+        masked: false,
+    }
+}
+
+/// The page greys both out, so neither plans a step that fails.
+#[test]
+fn a_masked_unit_does_not_start_and_a_stopped_one_does_not_reload() {
+    let masked = UnitLookup::Found {
+        active: ActiveState::Inactive,
+        masked: true,
+    };
+
+    let start = service(
+        UnitChange::Start,
+        UnitScope::System,
+        &unit(),
+        masked,
+        &Snapshot::default(),
+    )
+    .unwrap_err();
+
+    assert_eq!(start.exit(), Exit::PageRule);
+    assert!(start.message().contains("masked"), "{start:?}");
+
+    let reload = service(
+        UnitChange::Reload,
+        UnitScope::System,
+        &unit(),
+        found(ActiveState::Inactive),
+        &Snapshot::default(),
+    )
+    .unwrap_err();
+
+    assert_eq!(reload.exit(), Exit::PageRule);
+}
+
 #[test]
 fn starting_a_running_service_is_nothing_to_do_and_ends_with_0() {
     let refused = service(
         UnitChange::Start,
         UnitScope::System,
         &unit(),
-        UnitLookup::Found(ActiveState::Active),
+        found(ActiveState::Active),
         &Snapshot::default(),
     )
     .unwrap_err();
@@ -31,7 +70,7 @@ fn stopping_a_stopped_service_is_nothing_to_do() {
         UnitChange::Stop,
         UnitScope::User,
         &unit(),
-        UnitLookup::Found(ActiveState::Inactive),
+        found(ActiveState::Inactive),
         &Snapshot::default(),
     )
     .unwrap_err();
@@ -45,7 +84,7 @@ fn a_restart_runs_one_control_step() {
         UnitChange::Restart,
         UnitScope::System,
         &unit(),
-        UnitLookup::Found(ActiveState::Active),
+        found(ActiveState::Active),
         &Snapshot::default(),
     )
     .unwrap();
@@ -67,7 +106,7 @@ fn enable_and_mask_plan_a_change() {
             change,
             UnitScope::System,
             &unit(),
-            UnitLookup::Found(ActiveState::Inactive),
+            found(ActiveState::Inactive),
             &Snapshot::default(),
         )
         .unwrap();

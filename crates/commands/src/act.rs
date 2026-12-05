@@ -20,6 +20,7 @@ use toolbox_core::features::services::{asks_first as asks_first_unit, critical};
 use toolbox_plan::{Plan, Toggle, UnitOperation, UnitScope};
 use toolbox_services::catalogs::Catalogs;
 use toolbox_services::programs::Programs;
+use toolbox_state::services::FileState;
 use toolbox_system::systemd::{Systemd, UnitList, UnitLister as _};
 
 use super::change::{self, KernelChange, Refused, UnitLookup};
@@ -116,16 +117,20 @@ pub fn unit_lookup(args: &UnitArgs, listed: &UnitList) -> (UnitLookup, Vec<Strin
         .map(|unit| unit.name.as_str().to_owned())
         .collect();
 
-    let lookup = match &listed {
-        Ok(units) => units
-            .iter()
-            .find(|unit| unit.name == args.unit)
-            .map_or(UnitLookup::Missing, |unit| UnitLookup::Found(unit.active)),
-        Err(error) => {
-            tracing::warn!("systemd's units could not be read: {error}");
-            UnitLookup::Unread
-        }
-    };
+    let lookup =
+        match &listed {
+            Ok(units) => units.iter().find(|unit| unit.name == args.unit).map_or(
+                UnitLookup::Missing,
+                |unit| UnitLookup::Found {
+                    active: unit.active,
+                    masked: unit.file_state == FileState::Masked,
+                },
+            ),
+            Err(error) => {
+                tracing::warn!("systemd's units could not be read: {error}");
+                UnitLookup::Unread
+            }
+        };
 
     (lookup, known)
 }

@@ -1,6 +1,8 @@
 use toolbox_cli::args::UnitChange;
 use toolbox_core::ChangeSet;
-use toolbox_core::features::services::{self, UnitWish, does_nothing, plan_control};
+use toolbox_core::features::services::{
+    self, ControlRefusal, UnitWish, control_refusal, plan_control,
+};
 use toolbox_plan::{Plan, Toggle, UnitName, UnitOperation, UnitScope};
 use toolbox_state::Snapshot;
 use toolbox_state::services::ActiveState;
@@ -9,7 +11,7 @@ use super::{Refused, fresh};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum UnitLookup {
-    Found(ActiveState),
+    Found { active: ActiveState, masked: bool },
     Missing,
     Unread,
 }
@@ -26,7 +28,7 @@ pub fn service(
     snapshot: &Snapshot,
 ) -> Result<Plan, Refused> {
     let name = unit.clone();
-    let active = found(unit, lookup)?;
+    let (active, masked) = found(unit, lookup)?;
 
     let operation = match change {
         UnitChange::Start => UnitOperation::Start,
@@ -41,19 +43,21 @@ pub fn service(
         }
     };
 
-    if does_nothing(operation, active) {
-        let why = if operation == UnitOperation::Start {
-            "runs already"
-        } else {
-            "is not running"
-        };
-
-        return Err(Refused::NothingToDo(format!(
-            "Nothing to do: {unit} {why}."
-        )));
+    match control_refusal(operation, active, masked) {
+        None => Ok(plan_control(operation, scope, name)),
+        Some(ControlRefusal::Running) => Err(Refused::NothingToDo(format!(
+            "Nothing to do: {unit} runs already."
+        ))),
+        Some(ControlRefusal::Stopped) => Err(Refused::NothingToDo(format!(
+            "Nothing to do: {unit} is not running."
+        ))),
+        Some(ControlRefusal::Masked) => Err(Refused::Rule(format!(
+            "{unit} is masked, unmask it first with `services unmask`"
+        ))),
+        Some(ControlRefusal::NotRunning) => Err(Refused::Rule(format!(
+            "{unit} is not running, start it instead of reloading it"
+        ))),
     }
-
-    Ok(plan_control(operation, scope, name))
 }
 
 /// The others run at once and never wait in the queue.
@@ -86,9 +90,9 @@ pub fn service_onto(
     }
 }
 
-fn found(unit: &UnitName, lookup: UnitLookup) -> Result<ActiveState, Refused> {
+fn found(unit: &UnitName, lookup: UnitLookup) -> Result<(ActiveState, bool), Refused> {
     match lookup {
-        UnitLookup::Found(active) => Ok(active),
+        UnitLookup::Found { active, masked } => Ok((active, masked)),
         UnitLookup::Missing => Err(Refused::Unknown(format!(
             "there is no unit {unit}, see `services list`"
         ))),
