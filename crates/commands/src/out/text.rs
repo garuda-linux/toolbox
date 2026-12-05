@@ -123,7 +123,7 @@ pub(super) fn failed_text(
     failure_text(paint, what, raw, verbose)
 }
 
-/// `what` as an `error:` line, a second line of it as a `hint:` line, and
+/// `what` as an `error:` line, each further line of it a `hint:` line, and
 /// the program's own words in `raw` with `--verbose`.
 pub fn failure_text(paint: Paint, what: &str, raw: &str, verbose: bool) -> String {
     let (error, hint) = what
@@ -133,12 +133,12 @@ pub fn failure_text(paint: Paint, what: &str, raw: &str, verbose: bool) -> Strin
     let mut text = format!("{}\n", paint.error(error));
     let shown = !raw.trim().is_empty();
 
-    let hints = [
-        hint,
-        (shown && !verbose).then_some("add --verbose to see the program's own words"),
-    ];
+    let hints = hint
+        .into_iter()
+        .flat_map(str::lines)
+        .chain((shown && !verbose).then_some("add --verbose to see the program's own words"));
 
-    for line in hints.into_iter().flatten().map(|words| paint.hint(words)) {
+    for line in hints.map(|words| paint.hint(words)) {
         if !line.is_empty() {
             text.push_str(&line);
             text.push('\n');

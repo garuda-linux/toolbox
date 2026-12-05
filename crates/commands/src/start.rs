@@ -99,7 +99,7 @@ fn clap_text(rendered: &str) -> String {
 
     let help = command.map(|command| format!("{command} --help"));
     match (hints.is_empty(), help) {
-        (false, _) => format!("{message}\n{}", hints.join(" ")),
+        (false, _) => format!("{message}\n{}", hints.join("\n")),
         (true, Some(help)) => format!("{message}\n{help}"),
         (true, None) => message,
     }

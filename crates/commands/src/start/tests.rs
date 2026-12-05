@@ -111,3 +111,15 @@ fn the_second_line_of_a_usage_is_no_listed_argument() {
 
     assert_eq!(text, "unrecognized subcommand 'x'\ngaruda-toolbox --help");
 }
+
+#[test]
+fn each_tip_of_clap_is_a_hint_line_of_its_own() {
+    assert_eq!(
+        text_of(&["tweaks", "wifi-backend", "wpa"]),
+        concat!(
+            "invalid value 'wpa' for '<BACKEND>'\n",
+            "possible values: iwd, wpa-supplicant\n",
+            "a similar value exists: 'wpa-supplicant'"
+        )
+    );
+}

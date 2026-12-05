@@ -146,3 +146,14 @@ fn lost_output_under_any_json_is_kept_for_its_object() {
     assert_eq!(lost_sink(Json::Read), Sink::Kept);
     assert_eq!(lost_sink(Json::Off), Sink::Text);
 }
+
+#[test]
+fn every_line_after_the_first_is_a_hint_line() {
+    assert_eq!(
+        super::said_text(
+            PLAIN,
+            "no unit\npossible values: a, b\na similar value exists: 'a'"
+        ),
+        "error: no unit\nhint: possible values: a, b\nhint: a similar value exists: 'a'\n"
+    );
+}
