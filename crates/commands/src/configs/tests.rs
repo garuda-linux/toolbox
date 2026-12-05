@@ -5,23 +5,37 @@ use std::sync::Arc;
 use toolbox_catalog::ConfigFileCatalog;
 use toolbox_cli::Exit;
 use toolbox_cli::args::{ConfigEdit, Confirm};
+use toolbox_cli::confirm::Prompt;
 use toolbox_cli::output::Mark;
 use toolbox_core::features::configs::Target;
 use toolbox_core::features::configs::session::EditedFile;
 use toolbox_exec::ConfigRead;
 use toolbox_plan::{
-    ConfigFilePath, ConfigText, Editor, FetchRefusal, HomePath, PlannedAction, RootAction,
+    ConfigFilePath, ConfigText, Editor, EntryId, FetchRefusal, HomePath, PlannedAction, RootAction,
     UserAction, WritableConfigPath,
 };
-use toolbox_state::configs::{ConfigEntrySpec, Listing};
+use toolbox_state::configs::{ConfigEntrySpec, Found, Listing};
 use toolbox_system::pkexec::{HelperError, Refusal};
 use toolbox_system::{ConfigFileSource, ConfigReadError};
 
+use super::unread::too_large;
 use super::{
-    FileRow, Unread, edit, file_listing, read_for_edit, read_problem, unknown, write_back,
+    FileRow, Unread, edit, file_listing, read_for_edit, read_problem, show, unknown, write_back,
 };
 use crate::out::{Out, OutputSettings};
 use crate::terminal::NoTerminal;
+
+const HOSTS: &str = r#"
+[[section]]
+id = "network"
+title = "Network"
+icon = "network-wired"
+
+[[section.entry]]
+id = "hosts"
+name = "Hosts"
+path = "/etc/hosts"
+"#;
 
 /// Reads every file as the one its links lead to.
 struct LeadsTo(&'static str);
@@ -40,6 +54,44 @@ impl ConfigFileSource for LeadsTo {
             path: ConfigFilePath::new(self.0).unwrap(),
             content: text("a\n"),
         })
+    }
+
+    fn installed(&self, _editor: Editor) -> bool {
+        true
+    }
+
+    fn home_file(&self, _path: &HomePath) -> Option<PathBuf> {
+        None
+    }
+}
+
+/// A terminal that answers nothing, so the edit stops at the read.
+struct Silent;
+
+impl Prompt for Silent {
+    fn is_terminal(&self) -> bool {
+        true
+    }
+
+    fn ask(&mut self, _question: &str) -> Option<String> {
+        None
+    }
+}
+
+/// Refuses every read of a root-owned file the same way.
+struct Refusing(fn() -> ConfigReadError);
+
+impl ConfigFileSource for Refusing {
+    fn listing(&self, _entries: &[ConfigEntrySpec]) -> Listing {
+        Listing::default()
+    }
+
+    fn read(
+        &self,
+        _path: &ConfigFilePath,
+        _cancel: &Arc<AtomicBool>,
+    ) -> Result<ConfigRead, ConfigReadError> {
+        Err((self.0)())
     }
 
     fn installed(&self, _editor: Editor) -> bool {
@@ -175,7 +227,12 @@ fn a_refused_read_says_why_in_words() {
 fn a_link_to_a_file_that_is_never_written_is_refused_before_the_edit() {
     let asked = Target::Root(ConfigFilePath::new("/etc/pacman.conf").unwrap());
 
-    let Err(Unread { what, detail: _ }) = read_for_edit(asked, &LeadsTo("/etc/sudoers")) else {
+    let Err(Unread {
+        what,
+        detail: _,
+        exit: _,
+    }) = read_for_edit(asked, &LeadsTo("/etc/sudoers"))
+    else {
         panic!("the edit started");
     };
 
@@ -213,4 +270,60 @@ fn without_a_terminal_no_editor_starts() {
 
     assert_eq!(exit, Exit::NeedsYes);
     assert_eq!(out, b"");
+}
+
+/// The exit codes of `configs show hosts` and `configs edit hosts`.
+fn show_and_edit(source: &Refusing) -> (Exit, Exit) {
+    let catalog = ConfigFileCatalog::parse(HOSTS, "test.toml").unwrap();
+    let mut listing = Listing::default();
+    listing.insert(EntryId::new("hosts").unwrap(), Found::File { link: None });
+    let runtime = tokio::runtime::Runtime::new().unwrap();
+    let mut out = Vec::new();
+    let mut out = Out::new(&mut out, OutputSettings::default());
+
+    let shown = show("hosts", &catalog, &listing, source, &mut out);
+    let args = ConfigEdit {
+        key: "hosts".to_owned(),
+        confirm: Confirm::default(),
+    };
+
+    let edited = edit(
+        &args, &catalog, &listing, source, &Silent, &runtime, &mut out,
+    );
+
+    (shown, edited)
+}
+
+#[test]
+fn show_and_edit_end_alike_for_each_refusal() {
+    let denied = Refusing(|| ConfigReadError::NotRun(Refusal::Denied));
+    let too_large = Refusing(|| ConfigReadError::Refused(FetchRefusal::TooLarge));
+    let missing = Refusing(|| ConfigReadError::Refused(FetchRefusal::Missing));
+
+    assert_eq!(show_and_edit(&denied), (Exit::Refused, Exit::Refused));
+    assert_eq!(show_and_edit(&too_large), (Exit::PageRule, Exit::PageRule));
+    assert_eq!(
+        show_and_edit(&missing),
+        (Exit::Unavailable, Exit::Unavailable)
+    );
+}
+
+#[test]
+fn a_too_large_file_names_its_size_the_limit_and_a_pager() {
+    let path = ConfigFilePath::new("/etc/hosts").unwrap();
+
+    assert_eq!(
+        too_large(&path, Some(14_000_000)),
+        Unread::new(
+            "the file was not read: it is 13.3 MiB, larger than the limit of 1.0 MiB\n\
+             view it with a pager, such as `less /etc/hosts`",
+            None
+        )
+        .exit(Exit::PageRule)
+    );
+    assert_eq!(
+        too_large(&path, None).what,
+        "the file was not read: it is larger than the limit of 1.0 MiB\n\
+         view it with a pager, such as `less /etc/hosts`"
+    );
 }

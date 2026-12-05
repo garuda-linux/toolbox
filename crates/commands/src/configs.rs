@@ -32,6 +32,7 @@ use toolbox_state::configs::Listing;
 use toolbox_system::{ConfigFileSource, EditFolder, SystemConfigFiles};
 use toolbox_text::OutsideText;
 
+use self::unread::root_problem;
 pub use self::unread::{Unread, read_problem};
 use super::act::run;
 use super::out::Listing as Shown;
@@ -173,7 +174,7 @@ fn show(
         Some(Target::Root(path)) => source
             .read(&path, &Arc::new(AtomicBool::new(false)))
             .map(|read| read.content.as_str().to_owned())
-            .map_err(|problem| read_problem(&problem)),
+            .map_err(|problem| root_problem(&problem, &path)),
         Some(Target::Home(path)) => source
             .home_file(&path)
             .ok_or_else(|| "there is no home folder".to_owned())
@@ -189,7 +190,7 @@ fn show(
         }
         Err(unread) => {
             unread.say(out);
-            Exit::Failure
+            unread.exit
         }
     }
 }
@@ -238,7 +239,7 @@ fn edit(
         Ok(read) => read,
         Err(unread) => {
             unread.say(out);
-            return Exit::Refused;
+            return unread.exit;
         }
     };
 
@@ -278,10 +279,10 @@ fn read_for_edit(
         Target::Root(path) => {
             let read = source
                 .read(&path, &Arc::new(AtomicBool::new(false)))
-                .map_err(|problem| read_problem(&problem))?;
+                .map_err(|problem| root_problem(&problem, &path))?;
 
             let target = WritableConfigPath::try_from(read.path)
-                .map_err(|refused| Unread::new(refused.to_string(), None))?;
+                .map_err(|refused| Unread::new(refused.to_string(), None).exit(Exit::PageRule))?;
 
             Ok((EditedFile::Root(target), read.content))
         }

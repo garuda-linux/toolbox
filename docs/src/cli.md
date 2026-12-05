@@ -530,6 +530,12 @@ rights and its previous version kept in
 not overwritten. Files the page only shows are never edited. Without a
 terminal no editor starts and the exit code is 4.
 
+`configs show` and `configs edit` end alike when the file cannot be read:
+exit code 6 after a refused password, 5 for a file that does not exist,
+and 8 for a file the page refuses as well. A file larger than 1 MiB, such
+as `/etc/hosts` with hblock on, is one of those: the message names its
+size, and a pager such as `less /etc/hosts` shows it.
+
 ### Configuration files to merge
 
 For example:
