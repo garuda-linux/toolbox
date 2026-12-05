@@ -201,7 +201,12 @@ fn hidden_accounts_are_counted_and_all_is_hinted() {
     assert_eq!(listing.head, ["USER", "NAME", "SHELL"]);
     assert_eq!(
         listing.summary.as_deref(),
-        Some("1 shown, 31 system accounts hidden")
+        Some("1, 31 system accounts hidden")
+    );
+    assert_eq!(
+        crate::filter::summary(listing.summary.clone(), 1),
+        "1, 31 system accounts hidden, 1 shown",
+        "a search counts what it shows once"
     );
     assert_eq!(
         listing.rows,

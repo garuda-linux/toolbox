@@ -149,7 +149,7 @@ pub fn users<'a>(rows: &[&'a UserRow], hidden: usize) -> Listing<'a> {
         (rows.len().to_string(), None)
     } else {
         (
-            format!("{} shown, {hidden} system accounts hidden", rows.len()),
+            format!("{}, {hidden} system accounts hidden", rows.len()),
             Some(Cow::Borrowed("add --all to see them")),
         )
     };
