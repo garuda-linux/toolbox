@@ -4709,6 +4709,9 @@
     "cli-boot-not-usable": {
       "string": "`{value}` cannot be used here"
     },
+    "cli-boot-timeout-out-of-range": {
+      "string": "`{value}` is no number of seconds, 0 to 300, or -1 to wait for a key"
+    },
     "cli-password-not-repeated": {
       "string": "the password was not repeated"
     }

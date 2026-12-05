@@ -64,4 +64,5 @@ cli-boot-invalid-character = `{ $value }` enthält ein Zeichen, das hier nicht e
 cli-boot-invalid-component = `{ $value }` ist kein vollständiger Pfad zu einer Datei
 cli-boot-wrong-file-type = `{ $value }` ist keine Datei der richtigen Art
 cli-boot-not-usable = `{ $value }` lässt sich hier nicht verwenden
+cli-boot-timeout-out-of-range = `{ $value }` ist keine Zahl von Sekunden von 0 bis 300 und nicht -1, das auf eine Taste wartet
 cli-password-not-repeated = das Passwort wurde nicht wiederholt

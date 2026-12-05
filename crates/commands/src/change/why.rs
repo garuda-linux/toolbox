@@ -153,6 +153,6 @@ fn boot_edit_id(problem: BootEditError) -> &'static str {
             Reason::WrongFileType => "cli-boot-wrong-file-type",
             Reason::UnknownUnitType | Reason::UnknownDevice => "cli-boot-not-usable",
         },
-        BootEditError::OutOfRange => "cli-boot-not-usable",
+        BootEditError::OutOfRange => "cli-boot-timeout-out-of-range",
     }
 }

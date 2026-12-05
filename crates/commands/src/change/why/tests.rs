@@ -115,7 +115,7 @@ fn a_bad_boot_value_names_the_value() {
 
     assert_eq!(
         boot_edit(BootEditError::OutOfRange, "9000"),
-        "`9000` cannot be used here"
+        "`9000` is no number of seconds, 0 to 300, or -1 to wait for a key"
     );
 }
 

@@ -182,11 +182,11 @@ pub fn setting(args: &BootSet) -> Result<Edit, Refused> {
     let value = args.value.as_str();
     let change = match args.key {
         BootKey::Default => Edit::Default(value.to_owned()),
-        BootKey::Timeout => Edit::Timeout(value.parse().map_err(|_nan| {
-            Refused::Rule(format!(
-                "`{value}` is no number of seconds, 0 to {MAX_TIMEOUT}, or -1 to wait for a key"
-            ))
-        })?),
+        BootKey::Timeout => Edit::Timeout(
+            value
+                .parse()
+                .map_err(|_nan| Refused::Rule(why::boot_edit(BootEditError::OutOfRange, value)))?,
+        ),
         BootKey::Remember => Edit::Remember {
             on: toggle(value)?,
             fallback: FIRST_ENTRY.to_owned(),
