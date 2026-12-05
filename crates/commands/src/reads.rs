@@ -56,9 +56,9 @@ pub const fn reads(command: &Command) -> Option<Reads> {
         | Command::Setup(SetupCommand::List(list))
         | Command::Tweaks(Group(TweaksCommand::List(list)))
         | Command::Settings(Group(SettingsCommand::List(list)))
-        | Command::Guide(Group(GuideCommand::List(list))) => list.json,
+        | Command::Guide(Group(GuideCommand::List(list)))
+        | Command::Pages(list) => list.json,
         Command::Doctor(read)
-        | Command::Pages(read)
         | Command::Boot(Group(BootCommand::Show(read) | BootCommand::Entries(read)))
         | Command::Network(Group(
             NetworkCommand::Show(read) | NetworkCommand::PublicAddress(read),

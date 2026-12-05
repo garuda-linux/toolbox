@@ -104,3 +104,13 @@ fn a_negative_timeout_is_a_value() {
 
     assert_eq!(set.value, "-1");
 }
+
+/// `pages` is a list, and every list takes `--search`.
+#[test]
+fn pages_take_a_search() {
+    let Command::Pages(list) = command(&["pages", "--search", "boot"]) else {
+        panic!("not pages");
+    };
+
+    assert!(list.search.is_some());
+}

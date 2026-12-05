@@ -161,7 +161,7 @@ pub enum Command {
 
     /// List the pages of the window, for `--page`.
     #[command(display_order = 2, after_help = "Example:\n  garuda-toolbox pages")]
-    Pages(Read),
+    Pages(ReadList),
 
     /// Collect a report for a forum post or a bug report.
     #[command(

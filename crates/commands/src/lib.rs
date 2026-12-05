@@ -53,7 +53,7 @@ use tokio::runtime::Runtime;
 use toolbox_cli::Exit;
 use toolbox_cli::args::{
     AppsCommand, AppsList, Command, Diagnostics, Group, KernelsCommand, KernelsList, LocalesList,
-    MaintenanceCommand, Read, ReadList, ServicesRead, ToggleCommand, Update,
+    MaintenanceCommand, ReadList, ServicesRead, ToggleCommand, Update,
 };
 use toolbox_cli::output::{ColorMode, Mark, Row, json};
 use toolbox_core::features::maintenance::RunNow;
@@ -82,6 +82,12 @@ use self::terminal::Terminal;
 struct PageRow {
     id: &'static str,
     name: String,
+}
+
+impl filter::Named for PageRow {
+    fn names(&self) -> impl Iterator<Item = &str> {
+        [self.id, self.name.as_str()].into_iter()
+    }
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -155,7 +161,7 @@ fn dispatch(command: Command, runtime: &Runtime, out: &mut Out<'_>) -> Exit {
     match command {
         Command::Status(args) => status::status(args, runtime.handle(), out),
         Command::Doctor(read) => doctor::run(read, runtime, out),
-        Command::Pages(read) => pages(read, out),
+        Command::Pages(list) => pages(&list, out),
         Command::Guide(Group(command)) => guide::command(command, out),
         Command::Diagnostics(args) => diagnose(&args, runtime, out),
         Command::Toggle(ToggleCommand::List(list)) => switches::list(&list, out),
@@ -281,7 +287,7 @@ fn groups(list: &ReadList, snapshot: &Snapshot, out: &mut Out<'_>) -> Exit {
     }
 }
 
-fn pages(read: Read, out: &mut Out<'_>) -> Exit {
+fn pages(list: &ReadList, out: &mut Out<'_>) -> Exit {
     let rows: Vec<PageRow> = PageId::VARIANTS
         .iter()
         .map(|page| PageRow {
@@ -291,7 +297,7 @@ fn pages(read: Read, out: &mut Out<'_>) -> Exit {
         })
         .collect();
 
-    print(read, &rows, out, |rows| Listing {
+    filter::print_all(list, &rows, out, |rows| Listing {
         title: "Pages",
         summary: Some(rows.len().to_string()),
         head: &["PAGE", "NAME"],
