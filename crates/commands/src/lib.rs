@@ -118,6 +118,11 @@ pub fn main(command: Command, options: Options) -> Exit {
 }
 
 fn run(command: Command, runtime: &Runtime, no_pager: bool, mut settings: OutputSettings) -> Exit {
+    if let Some(refused) = diagnostics::json_refused(&command) {
+        write!(std::io::stderr(), "{refused}").ok();
+        return Exit::Usage;
+    }
+
     if let Some(confirm) = command.confirm()
         && confirm.json
     {
@@ -310,14 +315,6 @@ fn pages(list: &ReadList, out: &mut Out<'_>) -> Exit {
 }
 
 fn diagnose(args: &Diagnostics, runtime: &Runtime, out: &mut Out<'_>) -> Exit {
-    if args.confirm.json {
-        say_error(
-            out,
-            "diagnostics prints its report as text, leave out --json",
-        );
-        return Exit::Usage;
-    }
-
     let launcher = Arc::new(root::helper(out.settings()));
     let transport: Arc<dyn Transport> = if launcher.mode() == Mode::DryRun {
         Arc::new(DryRunTransport)

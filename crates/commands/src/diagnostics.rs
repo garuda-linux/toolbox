@@ -9,6 +9,7 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 
 use tokio::runtime::Handle;
 use toolbox_cli::Exit;
+use toolbox_cli::args::Command;
 use toolbox_cli::confirm::{Asking, Prompt};
 use toolbox_privatebin::Transport;
 use toolbox_services::diagnostics::page::{Page, State};
@@ -17,7 +18,7 @@ use toolbox_services::share::{Upload, UploadProblem};
 use toolbox_state::diagnostics::{Outcome, Selection};
 use toolbox_system::DiagnosticSource;
 
-use crate::out::Out;
+use crate::out::{Out, Said, error_object};
 
 struct Notes(parking_lot::Mutex<Sender<DiagnosticsNote>>);
 
@@ -36,6 +37,24 @@ pub enum Share {
     Asking,
     /// `--yes` answered the question already.
     Confirmed,
+}
+
+/// The error object of `diagnostics --json`, a wrong argument, as the
+/// report is text only. Checked before `--json` without `--yes` is
+/// refused as a change that cannot ask, which it is not.
+pub fn json_refused(command: &Command) -> Option<String> {
+    let Command::Diagnostics(args) = command else {
+        return None;
+    };
+
+    args.confirm.json.then(|| {
+        let said = Said::new(
+            "diagnostics prints its report as text, leave out --json",
+            None,
+        );
+
+        error_object(&said, Exit::Usage)
+    })
 }
 
 /// Collects `selection`, prints it, and uploads it as `share` says.

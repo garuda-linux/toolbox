@@ -178,3 +178,34 @@ fn a_signal_at_the_upload_question_ends_with_its_code_and_uploads_nothing() {
     assert_eq!(exit, Exit::Terminated, "{out}");
     assert!(!out.contains("Uploaded"), "{out}");
 }
+
+fn parsed(args: &[&str]) -> toolbox_cli::args::Command {
+    <toolbox_cli::args::Cli as clap::Parser>::try_parse_from(
+        core::iter::once("garuda-toolbox").chain(args.iter().copied()),
+    )
+    .unwrap()
+    .command
+    .unwrap()
+}
+
+/// With or without `--upload` and `--yes`, `--json` is a wrong argument
+/// here, not a change that cannot ask.
+#[test]
+fn json_is_refused_as_usage_with_or_without_an_upload() {
+    for args in [
+        &["diagnostics", "inxi", "--json"][..],
+        &["diagnostics", "inxi", "--upload", "--yes", "--json"],
+    ] {
+        let shown = super::json_refused(&parsed(args)).unwrap();
+        let object: serde_json::Value = serde_json::from_str(&shown).unwrap();
+
+        assert_eq!(
+            object["error"]["message"], "diagnostics prints its report as text, leave out --json",
+            "{args:?}"
+        );
+        assert_eq!(object["error"]["code"], 2_u64, "{args:?}");
+    }
+
+    assert_eq!(super::json_refused(&parsed(&["diagnostics", "inxi"])), None);
+    assert_eq!(super::json_refused(&parsed(&["status", "--json"])), None);
+}

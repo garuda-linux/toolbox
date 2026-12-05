@@ -152,7 +152,8 @@ $ garuda-toolbox diagnostics all --upload
 
 The report is one of `inxi`, `garuda-health`, `systemd-analyze`,
 `journalctl`, `pacman`, `dmesg` or `all`, the same as on the
-[Diagnostics](diagnostics.md) page. It is printed in full.
+[Diagnostics](diagnostics.md) page. It is printed in full, as text only:
+`--json` is refused as a wrong argument with exit code 2.
 
 With `--upload` it goes to `bin.garudalinux.org` as an encrypted paste
 after a question, and the link and the delete link are printed. Whoever has
