@@ -77,6 +77,9 @@ pub(super) struct Events {
     clock: Clock,
     /// Output of the running step after its last line break.
     pending: String,
+    /// A step was cancelled or a signal stopped the run, which ends as
+    /// cancelled, not as a change that did not finish.
+    stopped: bool,
 }
 
 impl Events {
@@ -86,6 +89,7 @@ impl Events {
             begun: HashMap::new(),
             clock,
             pending: String::new(),
+            stopped: false,
         }
     }
 
@@ -119,8 +123,27 @@ impl Events {
                 error(failed(fault.kind()), Some(&fault.detail()))
             }
             Report::Busy { plan: _ } => error("another change is still running", None),
-            Report::PlanFinished { plan: _, succeeded } => done(*succeeded),
+            Report::PlanFinished { plan: _, succeeded } => self.done(*succeeded),
         }
+    }
+
+    /// A signal stops the run, also one whose last step still ends well.
+    pub const fn stop(&mut self) {
+        self.stopped = true;
+    }
+
+    /// `done`, after the `error` line text mode's `the change did not
+    /// finish` stands for.
+    fn done(&self, succeeded: bool) -> String {
+        if succeeded || self.stopped {
+            return done(succeeded);
+        }
+
+        format!(
+            "{}{}",
+            error("the change did not finish", None),
+            done(false)
+        )
     }
 
     /// Where `step` stands in the plan, from 1.
@@ -176,7 +199,10 @@ impl Events {
                 cause: _,
                 cleanup_failed: _,
             } => Ended::Failed,
-            Outcome::Cancelled => Ended::Cancelled,
+            Outcome::Cancelled => {
+                self.stopped = true;
+                Ended::Cancelled
+            }
             Outcome::Skipped => Ended::Skipped,
         };
 

@@ -193,6 +193,8 @@ fn a_helper_failure_carries_the_program_text_without_verbose() {
         concat!(
             r#"{"schema":1,"event":"error","message":"the helper did not start","detail":"pkexec: not found\n"}"#,
             "\n",
+            r#"{"schema":1,"event":"error","message":"the change did not finish"}"#,
+            "\n",
             r#"{"schema":1,"event":"done","ok":false}"#,
             "\n",
         )
@@ -263,4 +265,26 @@ const fn finished(succeeded: bool) -> Report {
         plan: PLAN,
         succeeded,
     }
+}
+
+/// Text mode ends a failed run with `error: the change did not finish`,
+/// a stopped one with `Cancelled` and no error.
+#[test]
+fn a_run_that_did_not_finish_says_so_before_done() {
+    assert_eq!(
+        lines(&[two_steps(), finished(false)]),
+        concat!(
+            r#"{"schema":1,"event":"error","message":"the change did not finish"}"#,
+            "\n",
+            r#"{"schema":1,"event":"done","ok":false}"#,
+            "\n",
+        )
+    );
+
+    let mut events = Events::new(ticking(Duration::ZERO));
+    events.stop();
+    assert_eq!(
+        events.report(&finished(false)),
+        "{\"schema\":1,\"event\":\"done\",\"ok\":false}\n"
+    );
 }

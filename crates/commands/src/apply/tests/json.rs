@@ -72,7 +72,7 @@ fn a_run_is_json_lines_and_nothing_else() {
 }
 
 #[test]
-fn a_failed_step_ends_with_done_not_ok() {
+fn a_failed_step_ends_with_an_error_and_done_not_ok() {
     let failed = Outcome::Failed {
         cause: toolbox_plan::protocol::Failure::ExitCode { code: 1_i32 },
         cleanup_failed: Vec::new(),
@@ -83,8 +83,11 @@ fn a_failed_step_ends_with_done_not_ok() {
     assert_eq!(exit, Exit::Failure, "{lines:?}");
     assert!(lines[3].contains(r#""outcome":"failed""#), "{lines:?}");
     assert_eq!(
-        lines.last().unwrap(),
-        r#"{"schema":1,"event":"done","ok":false}"#
+        lines[lines.len() - 2..],
+        [
+            r#"{"schema":1,"event":"error","message":"the change did not finish"}"#,
+            r#"{"schema":1,"event":"done","ok":false}"#
+        ]
     );
 }
 

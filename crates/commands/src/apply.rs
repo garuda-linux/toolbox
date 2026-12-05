@@ -89,8 +89,9 @@ impl Look {
     }
 
     const fn stop(&mut self) {
-        if let Self::Text(show) = self {
-            show.stop();
+        match self {
+            Self::Text(show) => show.stop(),
+            Self::Json(events) => events.stop(),
         }
     }
 }

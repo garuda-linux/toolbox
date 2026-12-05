@@ -857,6 +857,9 @@ words, as in the errors of a read.
 - `--dry-run` prints the `plan` line alone.
 - A change that would do nothing prints a `plan` without steps and
   `done` with `ok` `true`, and ends with 0.
+- A change that did not finish, such as one with a failed step, prints
+  an `error` line with `the change did not finish` before `done`. A
+  cancelled change prints none.
 - A change refused before its plan, such as an unknown name or a click
   the page refuses, prints one `error` line and no `done`.
 - A step that asks questions while it runs, such as paru's, prints an
