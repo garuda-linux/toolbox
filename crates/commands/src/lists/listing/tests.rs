@@ -7,7 +7,11 @@ use toolbox_plan::{
 use toolbox_state::services::{ActiveState, FileState};
 
 use super::super::{KernelRow, LocaleRow, ServiceRow, ToggleRow, UserRow};
-use super::{kernels, locales, services, toggles, users};
+use super::{kernels, locales, services, toggles, unescaped, users};
+
+/// The autostart unit of `services list --user` in the Garuda VM, as
+/// systemd names it.
+const ESCAPED: &str = r"app-garuda\x2dsystem\x2dmaintenance@autostart.service";
 
 fn service(name: &str, active: &'static str, at_boot: bool) -> ServiceRow {
     ServiceRow {
@@ -217,4 +221,31 @@ fn hidden_accounts_are_counted_and_all_is_hinted() {
     let every = users(&[&ada], 0);
     assert_eq!(every.summary.as_deref(), Some("1"));
     assert!(every.hint.is_none());
+}
+
+#[test]
+fn a_service_name_reads_unescaped_in_text() {
+    let rows = [service(ESCAPED, "inactive", false)];
+
+    let listing = services(&rows.iter().collect::<Vec<_>>(), UnitScope::User);
+
+    assert_eq!(
+        listing.rows[0].cells[0],
+        "app-garuda-system-maintenance@autostart.service"
+    );
+}
+
+#[test]
+fn only_a_whole_hex_escape_is_unescaped() {
+    assert_eq!(unescaped("plain.service"), "plain.service");
+    assert_eq!(unescaped(r"a\x20b\x2"), r"a b\x2");
+    assert_eq!(unescaped(r"a\xzz.service"), r"a\xzz.service");
+}
+
+/// Scripts pass the name back, so JSON keeps systemd's.
+#[test]
+fn json_keeps_the_escaped_name() {
+    let row = service(ESCAPED, "inactive", false);
+
+    assert_eq!(serde_json::to_value(&row).unwrap()["id"], ESCAPED);
 }

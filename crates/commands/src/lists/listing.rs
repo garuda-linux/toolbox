@@ -47,7 +47,10 @@ pub fn services<'a>(rows: &[&'a ServiceRow], scope: UnitScope) -> Listing<'a> {
                 };
 
                 let boot = if row.at_boot { "at boot" } else { "" };
-                Row::new(mark, [row.name.as_str(), state, boot])
+                Row::new(
+                    mark,
+                    [unescaped(row.name.as_str()), state.into(), boot.into()],
+                )
             })
             .collect(),
         hint: Some(Cow::Owned(format!(
@@ -198,4 +201,33 @@ pub fn groups<'a>(rows: &[&'a GroupRow]) -> Listing<'a> {
 
 fn count<T>(rows: &[T], wanted: impl Fn(&T) -> bool) -> usize {
     rows.iter().filter(|row| wanted(row)).count()
+}
+
+/// A unit name as people read it: systemd writes characters such as `-`
+/// in a name's parts as `\x2d`. Anything else stays as it is.
+pub fn unescaped(name: &str) -> Cow<'_, str> {
+    if !name.contains(r"\x") {
+        return Cow::Borrowed(name);
+    }
+
+    let bytes = name.as_bytes();
+    let mut plain = Vec::with_capacity(bytes.len());
+    let mut at = 0;
+    while let Some(&byte) = bytes.get(at) {
+        let escaped = bytes
+            .get(at..at + 4)
+            .and_then(|part| part.strip_prefix(br"\x"))
+            .and_then(|hex| core::str::from_utf8(hex).ok())
+            .and_then(|hex| u8::from_str_radix(hex, 16).ok());
+
+        if let Some(escaped) = escaped {
+            plain.push(escaped);
+            at += 4;
+        } else {
+            plain.push(byte);
+            at += 1;
+        }
+    }
+
+    Cow::Owned(String::from_utf8_lossy(&plain).into_owned())
 }

@@ -80,5 +80,5 @@ fn text(paint: Paint, row: &ServiceRow, scope: UnitScope) -> String {
         ])
         .collect();
 
-    paint.facts(row.name.as_str(), &facts)
+    paint.facts(&listing::unescaped(row.name.as_str()), &facts)
 }
