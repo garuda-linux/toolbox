@@ -10,11 +10,11 @@ use toolbox_core::features::configs::Target;
 use toolbox_core::features::configs::session::EditedFile;
 use toolbox_exec::ConfigRead;
 use toolbox_plan::{
-    ConfigFilePath, ConfigText, Editor, HomePath, PlannedAction, RootAction, UserAction,
-    WritableConfigPath,
+    ConfigFilePath, ConfigText, Editor, FetchRefusal, HomePath, PlannedAction, RootAction,
+    UserAction, WritableConfigPath,
 };
 use toolbox_state::configs::{ConfigEntrySpec, Listing};
-use toolbox_system::pkexec::HelperError;
+use toolbox_system::pkexec::{HelperError, Refusal};
 use toolbox_system::{ConfigFileSource, ConfigReadError};
 
 use super::{
@@ -154,7 +154,19 @@ fn a_failed_read_keeps_the_program_s_words_out_of_the_line() {
     );
     assert_eq!(
         read_problem(&ConfigReadError::Cancelled),
-        Unread::new("the file was not read (cancelled)", None)
+        Unread::new("the file was not read: the read was cancelled", None)
+    );
+}
+
+#[test]
+fn a_refused_read_says_why_in_words() {
+    assert_eq!(
+        read_problem(&ConfigReadError::Refused(FetchRefusal::TooLarge)).what,
+        "the file was not read: it is too large"
+    );
+    assert_eq!(
+        read_problem(&ConfigReadError::NotRun(Refusal::NoAgent)).what,
+        "the file was not read: no password dialog could appear"
     );
 }
 

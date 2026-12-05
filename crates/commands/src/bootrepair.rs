@@ -13,9 +13,8 @@ use toolbox_cli::Exit;
 use toolbox_cli::args::{BootRepairCommand, Read, RepairArgs};
 use toolbox_cli::confirm::Prompt;
 use toolbox_cli::output::{Mark, Paint, Row};
-use toolbox_core::features::RefusalText as _;
 use toolbox_core::features::bootrepair::page::{Booted, Offer, target as chosen_target, targets};
-use toolbox_core::features::bootrepair::{Refusal, Target, Wish, plan_regenerate, plan_reinstall};
+use toolbox_core::features::bootrepair::{Target, Wish, plan_regenerate, plan_reinstall};
 use toolbox_plan::{PartitionDevice, Password, Plan, RepairRoot, Toggle, VolumeDevice};
 use toolbox_state::bootrepair::{Encryption, Firmware, RepairFacts, System};
 use toolbox_system::{Host, RepairSource as _, SystemRepair};
@@ -172,10 +171,9 @@ fn offered(live: bool, args: &RepairArgs) -> Result<(), Refused> {
 
     match (offer, args.trust_disk) {
         (Offer::Live, _) | (Offer::Test, true) => Ok(()),
-        (Offer::Hidden, _) => Err(Refused::Rule(format!(
-            "Boot Repair runs on the live ISO, pass --boot-repair to test it ({})",
-            Refusal::NotOffered.code()
-        ))),
+        (Offer::Hidden, _) => Err(Refused::Rule(
+            "Boot Repair runs on the live ISO, pass --boot-repair to test it".to_owned(),
+        )),
         (Offer::Test, false) => Err(Refused::Rule(
             "outside the live ISO the chosen system's own programs run as root\n\
              pass --trust-disk if nobody else could write to that disk"

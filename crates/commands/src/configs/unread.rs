@@ -1,5 +1,6 @@
 //! Why a file was not read, with the program's own words apart.
 
+use toolbox_plan::FetchRefusal;
 use toolbox_system::ConfigReadError;
 
 use crate::out::{self, Out};
@@ -25,12 +26,12 @@ impl Unread {
     }
 }
 
-/// Why a root-owned file was not read, in the page's codes.
+/// Why a root-owned file was not read.
 pub fn read_problem(problem: &ConfigReadError) -> Unread {
-    let code = match problem {
-        ConfigReadError::Refused(reason) => reason.into_str(),
-        ConfigReadError::NotRun(refusal) => refusal.code(),
-        ConfigReadError::Cancelled => "cancelled",
+    let why = match problem {
+        ConfigReadError::Refused(reason) => refused(*reason).to_owned(),
+        ConfigReadError::NotRun(refusal) => refusal.to_string(),
+        ConfigReadError::Cancelled => "the read was cancelled".to_owned(),
         ConfigReadError::Failed(error) => {
             return Unread::new("the file was not read", Some(error.to_string()));
         }
@@ -39,5 +40,17 @@ pub fn read_problem(problem: &ConfigReadError) -> Unread {
         }
     };
 
-    Unread::new(format!("the file was not read ({code})"), None)
+    Unread::new(format!("the file was not read: {why}"), None)
+}
+
+const fn refused(reason: FetchRefusal) -> &'static str {
+    match reason {
+        FetchRefusal::Missing => "it does not exist",
+        FetchRefusal::Link => "a link took its place while it was read",
+        FetchRefusal::Dangling => "it is a link that leads to no file",
+        FetchRefusal::Outside => "it is a link to a file the toolbox does not edit",
+        FetchRefusal::NotRegular => "it is no regular file",
+        FetchRefusal::TooLarge => "it is too large",
+        FetchRefusal::NotText => "it is no text",
+    }
 }
