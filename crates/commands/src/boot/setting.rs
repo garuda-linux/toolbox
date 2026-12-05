@@ -1,11 +1,13 @@
 //! A `boot set` value as the page's [`Edit`], refused where the page would
 //! never offer it.
 
+use std::path::Path;
+
 use toolbox_cli::args::{BootKey, BootSet};
 use toolbox_core::features::boot::edit::{BootEditError, Edit};
 use toolbox_core::features::boot::view::entries;
 use toolbox_core::features::boot::{FIRST_ENTRY, Flag};
-use toolbox_plan::{GrubMenu, Toggle};
+use toolbox_plan::{GrubMenu, GrubPicture, Toggle};
 
 use crate::change::{Refused, why};
 
@@ -36,7 +38,7 @@ pub fn setting(args: &BootSet, menu: impl FnOnce() -> Option<GrubMenu>) -> Resul
         BootKey::Splash => Edit::Flag(Flag::Splash, toggle(value)?),
         BootKey::MitigationsOff => Edit::Flag(Flag::MitigationsOff, toggle(value)?),
         BootKey::Sysrq => Edit::Flag(Flag::SysRq, toggle(value)?),
-        BootKey::Background => Edit::Background(path_or_none(value)),
+        BootKey::Background => Edit::Background(existing_picture(value)?),
         BootKey::Theme => Edit::Theme(path_or_none(value)),
         BootKey::Plymouth => Edit::PlymouthTheme(value.to_owned()),
         BootKey::Editor | BootKey::AutoEntries | BootKey::AutoFirmware => {
@@ -68,6 +70,21 @@ fn listed_entry(value: &str, menu: impl FnOnce() -> Option<GrubMenu>) -> Result<
 
     let text = format!("the boot menu has no entry `{value}`, see `boot entries`");
     Err(Refused::Unknown(text).hinted(value, ids.iter().map(String::as_str)))
+}
+
+/// The page takes a picture from a file dialog, so it always exists. A path
+/// the picture's rule refuses is left to that rule, which names it.
+fn existing_picture(value: &str) -> Result<Option<String>, Refused> {
+    let picture = path_or_none(value);
+    let missing = picture.as_deref().is_some_and(|path| {
+        GrubPicture::new(path).is_ok() && matches!(Path::new(path).try_exists(), Ok(false))
+    });
+
+    if missing {
+        return Err(Refused::Unknown(format!("there is no file `{value}`")));
+    }
+
+    Ok(picture)
 }
 
 fn on_off(value: &str) -> Result<bool, Refused> {

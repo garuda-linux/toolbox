@@ -44,3 +44,31 @@ fn a_default_entry_without_a_menu_read_is_not_available() {
         "{refused:?}"
     );
 }
+
+#[test]
+fn a_background_that_does_not_exist_is_refused_as_unknown() {
+    let folder = tempfile::tempdir().unwrap();
+    let missing = folder.path().join("nonexistent.png");
+
+    let refused = set(
+        &setting(BootKey::Background, missing.to_str().unwrap()),
+        &grub(),
+        read(),
+    )
+    .unwrap_err();
+
+    assert_eq!(refused.exit(), Exit::Unavailable);
+    assert!(
+        refused.message().contains("there is no file"),
+        "{refused:?}"
+    );
+
+    let present = folder.path().join("garuda.png");
+    std::fs::write(&present, b"").unwrap();
+    set(
+        &setting(BootKey::Background, present.to_str().unwrap()),
+        &grub(),
+        read(),
+    )
+    .unwrap();
+}
