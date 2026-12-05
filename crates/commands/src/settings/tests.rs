@@ -285,6 +285,29 @@ fn set_refuses_a_wrong_value_before_it_touches_the_file() {
 }
 
 #[test]
+fn an_update_check_out_of_range_is_refused_with_its_range() {
+    for minutes in ["0", "4", "1441"] {
+        let (exit, saved, _) = set_in(None, SettingKey::UpdateCheck, minutes);
+
+        assert_eq!(exit, Exit::Usage, "{minutes}");
+        assert_eq!(saved, None, "{minutes}");
+        assert_eq!(
+            change(SettingKey::UpdateCheck, minutes, &schemes())
+                .unwrap_err()
+                .to_string(),
+            format!("`{minutes}` is no number of minutes, 5 to 1440, or never")
+        );
+    }
+
+    for minutes in ["5", "1440"] {
+        assert_eq!(
+            set_in(None, SettingKey::UpdateCheck, minutes).0,
+            Exit::Success
+        );
+    }
+}
+
+#[test]
 fn each_setting_is_named_as_clap_takes_it() {
     use clap::ValueEnum as _;
 

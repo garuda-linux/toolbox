@@ -159,11 +159,13 @@ pub fn change(
         SettingKey::Language => SettingChange::Language(Some(Language::new(value)?)),
         SettingKey::UpdateCheck if value == "never" => SettingChange::Refresh(RefreshInterval::Off),
         SettingKey::UpdateCheck => {
-            let minutes: u32 = value
+            let minutes = value
                 .parse()
-                .map_err(|_nan| SettingError::Minutes(value.to_owned()))?;
+                .ok()
+                .and_then(|minutes| Minutes::new(minutes).ok())
+                .ok_or_else(|| SettingError::Minutes(value.to_owned()))?;
 
-            SettingChange::Refresh(RefreshInterval::Every(Minutes::nearest(minutes.into())))
+            SettingChange::Refresh(RefreshInterval::Every(minutes))
         }
         SettingKey::UserServices => SettingChange::UserUnits(switch(value)?),
         SettingKey::CopyReports => SettingChange::CopyReports(switch(value)?),

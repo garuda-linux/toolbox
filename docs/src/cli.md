@@ -674,7 +674,7 @@ $ garuda-toolbox settings set dark-scheme nord
 
 `setup apply` turns several of the assistant's choices on in one plan, as its
 summary does. `settings` reads and writes the app's own settings: `language` (a
-code or `system`), `start-at-login`, `update-check` (minutes or `never`),
+code or `system`), `start-at-login`, `update-check` (5 to 1440 minutes or `never`),
 `user-services`, `copy-reports`, `blur-desktop`, `log-level`, `dark-scheme` and
 `light-scheme` (a colour scheme of that mode, such as `nord` or
 `catppuccin-latte`, or `system` for the desktop's colours).
