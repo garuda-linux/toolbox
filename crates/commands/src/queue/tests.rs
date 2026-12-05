@@ -21,6 +21,9 @@ struct Kept {
     window: bool,
     refusal: Option<Refusal>,
     edits: RefCell<Vec<QueueEdit>>,
+    /// A `queue apply` that held the queue took every change once the
+    /// lock is free.
+    applied_before_hold: bool,
 }
 
 impl Kept {
@@ -30,6 +33,7 @@ impl Kept {
             window: false,
             refusal: None,
             edits: RefCell::new(Vec::new()),
+            applied_before_hold: false,
         }
     }
 
@@ -64,6 +68,10 @@ impl Store for Kept {
     }
 
     fn hold(&self) -> Result<(), StoreError> {
+        if self.applied_before_hold {
+            *self.saved.borrow_mut() = ChangeSet::default().to_saved();
+        }
+
         Ok(())
     }
 }
@@ -107,6 +115,24 @@ fn an_added_change_joins_the_queue_beside_the_others() {
     assert_eq!(waiting, 2);
     assert_eq!(kept.keys(), ["firefox", "vlc"]);
     assert_eq!(kept.edits.borrow()[0].remove, []);
+}
+
+#[test]
+fn an_add_while_an_apply_runs_counts_the_queue_the_apply_left() {
+    let kept = Kept {
+        applied_before_hold: true,
+        ..Kept::new(&["firefox"])
+    };
+
+    let waiting = add_change(
+        &kept,
+        &Snapshot::default(),
+        want("vlc", Toggle::On, &Snapshot::default()),
+    )
+    .unwrap();
+
+    assert_eq!(waiting, 1);
+    assert_eq!(kept.keys(), ["vlc"]);
 }
 
 #[test]

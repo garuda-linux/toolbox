@@ -146,6 +146,7 @@ fn add_change(
     snapshot: &Snapshot,
     build: impl FnOnce(&mut ChangeSet) -> Result<(), Refused>,
 ) -> Result<usize, Failed> {
+    store.hold().map_err(Failed::Store)?;
     let saved = store.saved().map_err(Failed::Store)?;
     let before = restored(&saved, snapshot);
     let mut after = restored(&saved, snapshot);
@@ -164,6 +165,7 @@ fn remove_change(
     selector: &str,
     words: impl Fn(&Summary) -> String,
 ) -> Result<usize, Failed> {
+    store.hold().map_err(Failed::Store)?;
     let changes = restored(&store.saved().map_err(Failed::Store)?, snapshot);
     let rows = show::rows(&changes.views(), words);
     let picked = show::pick(&rows, selector).map_err(Failed::Unpicked)?;
@@ -179,6 +181,7 @@ fn remove_change(
 /// [`Failed::Nothing`] for an empty queue, or a queue that did not take
 /// it back.
 fn clear_all(store: &dyn Store) -> Result<usize, Failed> {
+    store.hold().map_err(Failed::Store)?;
     let changes = restored(&store.saved().map_err(Failed::Store)?, &Snapshot::default());
     let removals = changes
         .views()

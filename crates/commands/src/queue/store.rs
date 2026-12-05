@@ -89,9 +89,9 @@ pub(super) trait Store {
     /// [`StoreError`] when the queue did not take the edit.
     fn edit(&self, edit: &QueueEdit) -> Result<(), StoreError>;
 
-    /// Holds the queue for as long as the store lives, for `queue apply`:
-    /// no other command edits it and no window restores or applies it
-    /// meanwhile, so no change runs twice.
+    /// Holds the queue for as long as the store lives, from the read to the
+    /// write: no other command edits it and no window restores or applies
+    /// it meanwhile, so no change runs twice and no count is stale.
     ///
     /// # Errors
     ///
