@@ -147,7 +147,15 @@ pub fn kernel(
         return unavailable(change::DATABASES_UNREAD, out);
     };
 
-    let planned = change::kernel(&kernels, &args.kernel, change, &snapshot);
+    let settings = out.settings();
+    let (planned, warning) = change::kernel(&kernels, &args.kernel, change, &snapshot, || {
+        super::boot::read_menu(settings)
+    });
+
+    if let Some(text) = warning {
+        super::out::warn(settings, &text);
+    }
+
     run(planned, args.confirm, None, runtime, out)
 }
 

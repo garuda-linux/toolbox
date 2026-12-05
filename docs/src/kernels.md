@@ -68,6 +68,16 @@ removal back.
 > A kernel whose removal would also remove a package the system needs
 > stays as well, and a message above the list names that package.
 
+When `GRUB_DEFAULT` in `/etc/default/grub` names a boot menu entry of the
+kernel you remove, by its id or its title, a warning above the list says so.
+The removal stays queued and `GRUB_DEFAULT` stays as it is. Once the kernel
+is gone, GRUB starts the first entry of the boot menu. To start another
+kernel by default, see [Boot a kernel by default](#boot-a-kernel-by-default).
+A position such as `GRUB_DEFAULT=0` and the top-level entry get no
+warning, because they stay in the menu and then start another kernel.
+`GRUB_DEFAULT=saved` gets none either, because the saved entry lives in
+grubenv, which is not read.
+
 ## Boot a kernel by default
 
 1. Click **Set as Default…** on an installed kernel.

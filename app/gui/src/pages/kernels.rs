@@ -20,6 +20,7 @@ use toolbox_gui_kit::widgets::{
     hold_content, rich, section_heading, skeleton_rows,
 };
 use toolbox_gui_kit::{UiExt as _, tokens};
+use toolbox_plan::PackageName;
 use toolbox_services::boot_menu::Menu;
 use toolbox_services::dkms::Dkms;
 use toolbox_state::Snapshot;
@@ -52,6 +53,7 @@ struct Built {
     rows: Vec<Row>,
     headers_missing: usize,
     modules_missing: usize,
+    default_removed: Option<PackageName>,
 }
 
 impl PageView for KernelsPage {
@@ -109,6 +111,7 @@ impl KernelsPage {
                 rows: found.rows(context.changes, dkms),
                 headers_missing: found.headers_missing(context.changes),
                 modules_missing: found.modules_missing(context.changes, dkms),
+                default_removed: found.default_removed(context.changes).cloned(),
             })
         })
     }
@@ -226,6 +229,8 @@ fn notices(ui: &mut Ui, context: &PageContext<'_>, built: &Built) {
         ui.add_space(ui.tokens().sizes.card_gap);
     }
 
+    default_removed(ui, built);
+
     let offers = [
         (
             built.headers_missing,
@@ -254,6 +259,23 @@ fn notices(ui: &mut Ui, context: &PageContext<'_>, built: &Built) {
 
         ui.add_space(ui.tokens().sizes.card_gap);
     }
+}
+
+/// The removal stays queued, so the warning has no action.
+fn default_removed(ui: &mut Ui, built: &Built) {
+    let Some(name) = &built.default_removed else {
+        return;
+    };
+
+    let ctx = ui.ctx().clone();
+    let text = i18n::text_with(
+        &ctx,
+        "kernels-default-removed",
+        &[("name", Arg::from(name.as_str()))],
+    );
+
+    banner(ui, Tone::Warning, &text, &[]);
+    ui.add_space(ui.tokens().sizes.card_gap);
 }
 
 /// A section of kernels, its heading and its rows on the glyph of the

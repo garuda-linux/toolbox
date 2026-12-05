@@ -28,6 +28,9 @@ pub struct Listing<'snapshot> {
     running: Option<PackageName>,
     releases: &'snapshot KernelReleases,
     default: DefaultKernel,
+    /// The kernel whose removal takes the entry `GRUB_DEFAULT` names out
+    /// of the menu.
+    grub_default_goes_with: Option<PackageName>,
 }
 
 /// The kernel the boot loader starts first.
@@ -73,13 +76,24 @@ impl<'snapshot> Listing<'snapshot> {
         let releases = releases_of(snapshot);
 
         let default = default_kernel(snapshot, &kernels, releases, menus);
+        let grub_default_goes_with = grub_own_default(snapshot, menus);
 
         Some(Self {
             kernels,
             running,
             releases,
             default,
+            grub_default_goes_with,
         })
+    }
+
+    /// The kernel `changes` remove whose own entry `GRUB_DEFAULT` names.
+    /// The removal goes ahead and leaves `GRUB_DEFAULT` as it is, so GRUB
+    /// starts the first entry of the menu afterwards.
+    pub fn default_removed(&self, changes: &ChangeSet) -> Option<&PackageName> {
+        self.grub_default_goes_with
+            .as_ref()
+            .filter(|kernel| changes.wish::<Packages>(kernel) == Some(&Toggle::Off))
     }
 
     pub const fn default_kernel(&self) -> &DefaultKernel {
@@ -242,6 +256,16 @@ fn default_kernel(
     };
 
     named.map_or(DefaultKernel::NoKernel, DefaultKernel::Kernel)
+}
+
+/// `None` on systemd-boot, and until the boot settings and the GRUB menu
+/// are read.
+fn grub_own_default(snapshot: &Snapshot, menus: BootMenus<'_>) -> Option<PackageName> {
+    if snapshot.part::<BootLoader>() == Some(&BootLoader::SystemdBoot) {
+        return None;
+    }
+
+    default::grub_own_entry(features::boot::grub(snapshot).ok()?, menus.grub?)
 }
 
 /// What `uname -r` printed, `None` when unknown.

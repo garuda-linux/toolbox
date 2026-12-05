@@ -7,7 +7,7 @@ use toolbox_plan::{GrubMenu, GrubPlatform, GrubState, PackageName};
 use toolbox_state::kernels::KernelReleases;
 use toolbox_state::packages::Origin;
 
-use super::{grub, sdboot};
+use super::{grub, grub_own_entry, sdboot};
 use crate::features::kernels::Kernel;
 use crate::testing::features::kernels::{package, release};
 
@@ -246,4 +246,49 @@ fn without_bootctl_the_default_is_unknown() {
         ),
         None
     );
+}
+
+/// The ids, the id inside its submenu alone and the title name an entry
+/// that goes with its kernel. Fallback and recovery entries go too.
+#[test]
+fn an_entry_of_its_own_names_the_kernel_it_goes_with() {
+    let inner = LIMA_LTS.rsplit('>').next().unwrap();
+    let fallback = LIMA_LTS.replace("-lts-advanced-", "-lts-fallback-");
+
+    for named in [LIMA_LTS, inner, &fallback] {
+        assert_eq!(
+            grub_own_entry(&state(named), &lima_menu()),
+            Some(names("linux-lts")),
+            "{named}"
+        );
+    }
+
+    assert_eq!(
+        grub_own_entry(
+            &state("Garuda Linux, with Linux linux-garuda"),
+            &lima_menu()
+        ),
+        Some(names("linux-garuda"))
+    );
+}
+
+/// The top-level entry stays and starts the next kernel. A position stays
+/// too and names the entry that takes its place. The submenu, an entry the
+/// menu lacks and `saved` name no entry of a kernel.
+#[test]
+fn an_entry_that_stays_in_the_menu_names_no_kernel() {
+    for named in [
+        LIMA_SIMPLE,
+        "0",
+        "1>0",
+        "1>3",
+        "gnulinux-advanced-cd2fff21-4bb7-40f3-a158-406f545e11e6",
+        "no-such-entry",
+        "saved",
+    ] {
+        assert_eq!(grub_own_entry(&state(named), &lima_menu()), None, "{named}");
+    }
+
+    let shipped = GrubState::read(LIMA_DEFAULT_GRUB);
+    assert_eq!(grub_own_entry(&shipped, &lima_menu()), None);
 }

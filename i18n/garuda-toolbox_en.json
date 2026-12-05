@@ -6236,6 +6236,10 @@
     "kernels-builds-banner": {
       "string": "{count, plural, one {One DKMS module is not built. DKMS builds extra drivers, such as those of NVIDIA or VirtualBox, for each kernel.} other {{count} DKMS modules are not built. DKMS builds extra drivers, such as those of NVIDIA or VirtualBox, for each kernel.}}"
     },
+    "kernels-default-removed": {
+      "string": "GRUB_DEFAULT names the boot entry of {name}. Once {name} is removed, GRUB starts the first entry of the boot menu.",
+      "developer_comment": "$name is the kernel whose removal is queued. GRUB_DEFAULT is the setting in /etc/default/grub and stays as written."
+    },
     "kernels-queue-all-headers": {
       "string": "Queue All Headers"
     },

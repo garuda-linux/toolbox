@@ -281,3 +281,37 @@ fn a_saved_grub_default_is_unread() {
 
     assert_eq!(listing.default_kernel(), &DefaultKernel::Unread);
 }
+
+/// The queued removal of the kernel whose own entry `GRUB_DEFAULT` names
+/// leaves GRUB to start the first entry.
+#[test]
+fn removing_the_kernel_of_the_grub_default_entry_is_told() {
+    let mut snapshot = system();
+    snapshot.insert(grub_default_of(
+        "gnulinux-advanced-cd2fff21-4bb7-40f3-a158-406f545e11e6>gnulinux-linux-lts-advanced-cd2fff21-4bb7-40f3-a158-406f545e11e6",
+    ));
+
+    let menu = toolbox_plan::GrubMenu::for_platform(
+        toolbox_plan::testing::grub::LIMA_GRUB_CFG,
+        toolbox_plan::GrubPlatform::Efi,
+    );
+
+    let menus = BootMenus {
+        grub: Some(&menu),
+        sdboot: None,
+    };
+
+    let listing = Listing::of(&snapshot, menus).unwrap();
+    let mut changes = ChangeSet::default();
+    assert_eq!(listing.default_removed(&changes), None);
+
+    changes.want::<Packages>(package("linux-lts"), Toggle::Off, &snapshot);
+    assert_eq!(
+        listing.default_removed(&changes),
+        Some(&package("linux-lts"))
+    );
+
+    snapshot.insert(grub_default_of("0"));
+    let by_position = Listing::of(&snapshot, menus).unwrap();
+    assert_eq!(by_position.default_removed(&changes), None);
+}

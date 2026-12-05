@@ -10,12 +10,14 @@ use toolbox_catalog::{Requires, ToggleCatalog};
 use toolbox_cli::Exit;
 use toolbox_cli::confirm::{Interrupted, Signal};
 use toolbox_core::features::discover::Apps;
+use toolbox_core::features::kernels::view::{BootMenus, Listing};
 use toolbox_core::features::kernels::{self, Kernel, Listed, lacks_headers, running};
 use toolbox_core::features::maintenance::page::{asks_first, run_now_plan};
 use toolbox_core::features::{Refused as CoreRefused, toggles};
 use toolbox_core::{ChangeSet, plan};
-use toolbox_plan::{EntryId, PackageName, Plan, Toggle, Upgrader};
+use toolbox_plan::{EntryId, GrubMenu, PackageName, Plan, Toggle, Upgrader};
 use toolbox_state::Snapshot;
+use toolbox_state::boot::BootLoader;
 use toolbox_state::kernels::RunningKernel;
 
 pub use self::service::{UnitLookup, service, service_onto};
@@ -206,19 +208,44 @@ pub fn app_onto(
 }
 
 /// A kernel installed or removed, or its headers installed. The kernel
-/// that runs and the last one stay.
+/// that runs and the last one stay. A removal that takes the entry
+/// `GRUB_DEFAULT` names out of the boot menu comes with a warning, as on
+/// the Kernels page. `menu` is read for a planned removal on GRUB only.
 ///
-/// # Errors
-///
-/// [`Refused`] for a package that is no kernel, a removal the Kernels
-/// page refuses, or headers of a kernel that is not installed.
+/// The plan is [`Refused`] for a package that is no kernel, a removal the
+/// Kernels page refuses, or headers of a kernel that is not installed.
 pub fn kernel(
     kernels: &[Kernel],
     name: &PackageName,
     change: KernelChange,
     snapshot: &Snapshot,
-) -> Result<Plan, Refused> {
-    fresh(|changes| kernel_onto(kernels, name, change, snapshot, changes))
+    menu: impl FnOnce() -> Option<GrubMenu>,
+) -> (Result<Plan, Refused>, Option<String>) {
+    let mut changes = ChangeSet::default();
+    if let Err(refused) = kernel_onto(kernels, name, change, snapshot, &mut changes) {
+        return (Err(refused), None);
+    }
+
+    let on_grub = snapshot.part::<BootLoader>() != Some(&BootLoader::SystemdBoot);
+    let menu = (change == KernelChange::Remove && on_grub)
+        .then(menu)
+        .flatten();
+
+    let menus = BootMenus {
+        grub: menu.as_ref(),
+        sdboot: None,
+    };
+
+    let warning = Listing::of(snapshot, menus)
+        .and_then(|listing| listing.default_removed(&changes).map(default_removed));
+
+    (Ok(plan(&changes)), warning)
+}
+
+fn default_removed(kernel: &PackageName) -> String {
+    format!(
+        "GRUB_DEFAULT names the entry of {kernel}, GRUB will start the first entry after the removal"
+    )
 }
 
 /// [`kernel`] onto `changes`, where a queued install counts as installed.

@@ -53,6 +53,8 @@ kernels-builds-banner =
         [one] Ein DKMS-Modul wurde nicht gebaut. DKMS baut für jeden Kernel zusätzliche Treiber, etwa für NVIDIA oder VirtualBox.
        *[other] { $count } DKMS-Module wurden nicht gebaut. DKMS baut für jeden Kernel zusätzliche Treiber, etwa für NVIDIA oder VirtualBox.
     }
+# $name is the kernel whose removal is queued. GRUB_DEFAULT is the setting in /etc/default/grub and stays as written.
+kernels-default-removed = GRUB_DEFAULT nennt den Booteintrag von { $name }. Sobald { $name } entfernt ist, startet GRUB den ersten Eintrag des Bootmenüs.
 kernels-queue-all-headers = Alle Header vormerken
 kernels-queue-all-builds = Alle Modulbauten vormerken
 

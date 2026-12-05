@@ -1,14 +1,16 @@
 use toolbox_catalog::ToggleCatalog;
 use toolbox_cli::Exit;
 use toolbox_cli::args::UnitChange;
+use toolbox_core::features::kernels::kernels_of;
 use toolbox_plan::{
-    PlannedAction, RootAction, Toggle, UnitName, UnitOperation, UnitScope, Upgrader,
+    GrubMenu, GrubPlatform, PackageName, PlannedAction, RootAction, Toggle, UnitName,
+    UnitOperation, UnitScope, Upgrader,
 };
 use toolbox_state::Snapshot;
 use toolbox_state::parts::{EnabledUnits, InstalledPackages};
 use toolbox_state::services::{ActiveState, Reload};
 
-use super::{Refused, UnitLookup, service, task, toggle};
+use super::{KernelChange, Refused, UnitLookup, kernel, service, task, toggle};
 
 const SWITCHES: &str = r#"
 [[section]]
@@ -273,4 +275,71 @@ fn a_missing_service_suffix_is_hinted() {
         .hinted("sshd", ["bluetooth.service", "sshd.service"]);
 
     assert!(refused.message().ends_with("did you mean `sshd.service`?"));
+}
+
+fn kernel_system(default: &str) -> Snapshot {
+    let mut snapshot = toolbox_core::testing::features::kernels::system();
+    let text = toolbox_plan::testing::grub::LIMA_DEFAULT_GRUB.replacen(
+        "GRUB_DEFAULT=0",
+        &format!("GRUB_DEFAULT='{default}'"),
+        1,
+    );
+
+    snapshot.insert(toolbox_state::boot::CurrentGrub(
+        toolbox_plan::GrubState::read(&text),
+    ));
+    snapshot.insert(toolbox_state::packages::PackageGraph::default());
+    snapshot
+}
+
+fn lima_menu() -> GrubMenu {
+    GrubMenu::for_platform(
+        toolbox_plan::testing::grub::LIMA_GRUB_CFG,
+        GrubPlatform::Efi,
+    )
+}
+
+/// The removal goes ahead, `GRUB_DEFAULT` stays as it is and the plan
+/// comes with a warning.
+#[test]
+fn removing_the_kernel_grub_default_names_plans_with_a_warning() {
+    let snapshot = kernel_system(
+        "gnulinux-advanced-cd2fff21-4bb7-40f3-a158-406f545e11e6>gnulinux-linux-lts-advanced-cd2fff21-4bb7-40f3-a158-406f545e11e6",
+    );
+
+    let (kernels, _) = kernels_of(&snapshot).unwrap();
+    let lts = PackageName::new("linux-lts").unwrap();
+    let (planned, warned) = kernel(&kernels, &lts, KernelChange::Remove, &snapshot, || {
+        Some(lima_menu())
+    });
+
+    let steps = format!("{:?}", planned.unwrap().steps());
+    assert!(!steps.contains("SetGrubSettings"), "{steps}");
+    let text = warned.unwrap();
+    assert!(
+        text.contains("GRUB_DEFAULT names the entry of linux-lts"),
+        "{text}"
+    );
+    assert!(text.contains("first entry"), "{text}");
+
+    let shipped = kernel_system("0");
+    let (_, unwarned) = kernel(&kernels, &lts, KernelChange::Remove, &shipped, || {
+        Some(lima_menu())
+    });
+
+    assert_eq!(unwarned, None);
+}
+
+#[test]
+fn only_a_removal_reads_the_boot_menu() {
+    let snapshot = kernel_system("0");
+    let (kernels, _) = kernels_of(&snapshot).unwrap();
+    let zen = PackageName::new("linux-zen").unwrap();
+
+    let (planned, warning) = kernel(&kernels, &zen, KernelChange::Install, &snapshot, || {
+        panic!("an install reads no boot menu")
+    });
+
+    planned.unwrap();
+    assert_eq!(warning, None);
 }

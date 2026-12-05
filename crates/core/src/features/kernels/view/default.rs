@@ -2,10 +2,36 @@
 mod tests;
 
 use toolbox_plan::sdboot::SdBootMenu;
-use toolbox_plan::{GrubMenu, GrubState, PackageName};
+use toolbox_plan::{DefaultEntry, GrubMenu, GrubState, MenuPosition, PackageName};
 use toolbox_state::kernels::KernelReleases;
 
 use crate::features::kernels::Kernel;
+
+/// The kernel whose own entry `GRUB_DEFAULT` names by id or by title.
+/// That entry leaves the menu with the kernel, and GRUB then starts the
+/// first entry. The top-level entry stays and starts the next kernel, and
+/// a position names the entry that takes its place, so neither counts.
+/// `saved` keeps its entry in grubenv, which is not read.
+pub fn grub_own_entry(state: &GrubState, menu: &GrubMenu) -> Option<PackageName> {
+    if state.default == Ok(DefaultEntry::Saved) {
+        return None;
+    }
+
+    let named = toolbox_text::checked_text(&state.default);
+    if named.parse::<MenuPosition>().is_ok() {
+        return None;
+    }
+
+    let entry = menu.find(named).filter(|entry| !entry.submenu)?;
+    let kernel = entry.kernel.as_ref()?;
+    let own = entry.id.as_str().rsplit('>').next().unwrap_or_default();
+
+    // GRUB's `10_linux` names the entries of one kernel
+    // `gnulinux-<kernel>-<kind>-<device>`, the top-level one
+    // `gnulinux-simple-<device>`, and os-prober's start with `osprober-`.
+    own.starts_with(&format!("gnulinux-{kernel}-"))
+        .then(|| kernel.clone())
+}
 
 /// The kernel of the entry `GRUB_DEFAULT` names, resolved as the Boot
 /// page resolves it.

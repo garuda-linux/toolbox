@@ -417,6 +417,9 @@ $ garuda-toolbox kernels remove linux-zen
 `install` adds a kernel, which is used after the next restart. `remove` removes
 an installed one, but never the running kernel. `headers` installs the headers
 of an installed kernel, which DKMS needs to build modules for it.
+When `GRUB_DEFAULT` names a boot menu entry of the kernel that `remove`
+removes, a `warning:` line before the plan says that GRUB will start the
+first entry after the removal. The plan leaves `GRUB_DEFAULT` as it is.
 
 In `kernels list --json` the `default` of a row is `true` for the kernel the
 boot menu starts first and `false` for the others. It is `null` when the boot

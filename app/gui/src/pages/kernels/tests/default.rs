@@ -1,11 +1,15 @@
 //! The default kernel of the boot menu: its row says Default and offers no
 //! Set as default, the others keep the link.
 
+use std::sync::Arc;
+
 use egui::accesskit::Role;
 use egui_kittest::kittest::Queryable as _;
+use toolbox_core::domains::Packages;
+use toolbox_core::testing::Queue as _;
 use toolbox_core::testing::features::kernels::release;
 use toolbox_plan::testing::grub::{LIMA_DEFAULT_GRUB, LIMA_GRUB_CFG};
-use toolbox_plan::{GrubMenu, GrubPlatform, GrubState};
+use toolbox_plan::{GrubMenu, GrubPlatform, GrubState, Toggle};
 use toolbox_services::boot_menu::Menu;
 use toolbox_state::Snapshot;
 use toolbox_state::boot::CurrentGrub;
@@ -91,4 +95,25 @@ fn a_running_default_kernel_shows_running_and_default_side_by_side() {
         default.left(),
     );
     assert!((running.center().y - default.center().y).abs() < 2.0);
+}
+
+/// The removal stays queued, `GRUB_DEFAULT` stays as written and a
+/// warning says that GRUB then starts the first entry.
+#[test]
+fn removing_the_kernel_grub_default_names_shows_a_warning() {
+    let warning = "GRUB_DEFAULT names the boot entry of linux-lts. Once linux-lts is removed, GRUB starts the first entry of the boot menu.";
+
+    let mut untouched = with_grub_default_on(system(), LTS_ENTRY).harness(KernelsPage::default());
+    untouched.run();
+    assert!(untouched.query_by_label(warning).is_none());
+
+    let mut fixture = with_grub_default_on(system(), LTS_ENTRY);
+    let snapshot = Arc::clone(&fixture.snapshot);
+    fixture
+        .changes
+        .want::<Packages>(package("linux-lts"), Toggle::Off, &snapshot);
+
+    let mut removing = fixture.harness(KernelsPage::default());
+    removing.run();
+    assert!(removing.query_by_label(warning).is_some());
 }
