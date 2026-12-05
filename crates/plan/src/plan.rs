@@ -9,7 +9,7 @@ use std::fmt;
 use serde::{Deserialize, Serialize};
 
 use crate::procedure::Invocation;
-use crate::{RootAction, Upgrader, UserAction};
+use crate::{Questions, RootAction, Upgrader, UserAction};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(transparent)]
@@ -103,15 +103,23 @@ impl Plan {
         Self::new([PlannedAction::User(action)])
     }
 
-    /// The plan for a caller nobody answers: garuda-update gets its own
-    /// `--noconfirm`, as it asks before it installs.
+    /// The plan for a caller nobody answers: garuda-update answers pacman's
+    /// questions itself, as it asks before it installs, also inside a
+    /// repair script.
     #[must_use = "a plan does nothing until it is run"]
     pub fn unattended(mut self) -> Self {
         for step in &mut self.steps {
-            if let PlannedAction::Root(RootAction::UpgradeSystem { upgrader }) = &mut step.action
-                && *upgrader == Upgrader::GarudaUpdate
-            {
-                *upgrader = Upgrader::GarudaUpdateUnattended;
+            match &mut step.action {
+                PlannedAction::Root(RootAction::UpgradeSystem { upgrader })
+                    if *upgrader == Upgrader::GarudaUpdate =>
+                {
+                    *upgrader = Upgrader::GarudaUpdateUnattended;
+                }
+                PlannedAction::Root(RootAction::GarudaUpdateRemote {
+                    action: _,
+                    questions,
+                }) => *questions = Questions::Answered,
+                PlannedAction::Root(_) | PlannedAction::User(_) => {}
             }
         }
 

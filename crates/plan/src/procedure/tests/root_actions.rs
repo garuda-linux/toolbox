@@ -10,9 +10,9 @@ use crate::{
     GroupName, GrubSetting, GrubSettings, HomeChange, HomeDirectory, HomeFiles, HomeFolder,
     Initramfs, InstallReason, InstalledSystem, KernelModule, KernelParameters, KernelRelease,
     LocaleEntry, LocaleName, MergeChoice, MergeCopy, MergeResolve, Mirrorlist, NewHome, NewUser,
-    NewUserParts, PackageName, PartitionDevice, Password, PlymouthTheme, RemoteAction, RepairRoot,
-    RepairWork, Resolution, RootAction, RootLayout, ShellPath, TargetList, UnitName, UnitOperation,
-    Upgrader, UserName, VolumeDevice, WifiBackend, WritableConfigPath,
+    NewUserParts, PackageName, PartitionDevice, Password, PlymouthTheme, Questions, RemoteAction,
+    RepairRoot, RepairWork, Resolution, RootAction, RootLayout, ShellPath, TargetList, UnitName,
+    UnitOperation, Upgrader, UserName, VolumeDevice, WifiBackend, WritableConfigPath,
 };
 
 /// The wire `kind` of every variant. It has no wildcard arm, so a new
@@ -39,7 +39,10 @@ fn kind(action: &RootAction) -> &'static str {
         RootAction::RemoveMakeDependencies { packages: _ } => "remove-make-dependencies",
         RootAction::RefreshKeyring => "refresh-keyring",
         RootAction::RemoveDatabaseLock => "remove-database-lock",
-        RootAction::GarudaUpdateRemote { action: _ } => "garuda-update-remote",
+        RootAction::GarudaUpdateRemote {
+            action: _,
+            questions: _,
+        } => "garuda-update-remote",
         RootAction::GarudaHealthFix => "garuda-health-fix",
         RootAction::ChrootInstallation => "chroot-installation",
         RootAction::InstallMirrorlist { mirrorlist: _ } => "install-mirrorlist",
@@ -181,6 +184,7 @@ pub(super) fn every_root_action() -> Vec<RootAction> {
         RootAction::RemoveDatabaseLock,
         RootAction::GarudaUpdateRemote {
             action: RemoteAction::Fix,
+            questions: Questions::Asked,
         },
         RootAction::GarudaHealthFix,
         RootAction::ChrootInstallation,

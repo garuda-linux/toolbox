@@ -10,8 +10,8 @@ use std::sync::LazyLock;
 
 use serde::{Deserialize, Serialize};
 use toolbox_plan::{
-    KnownPackage, PackageName, Plan, PlannedAction, RemoteAction, RootAction, Toggle, Upgrader,
-    UserAction,
+    KnownPackage, PackageName, Plan, PlannedAction, Questions, RemoteAction, RootAction, Toggle,
+    Upgrader, UserAction,
 };
 use toolbox_state::parts::InstalledPackages;
 
@@ -300,7 +300,10 @@ pub fn plan_now(task: Task) -> Plan {
 
 #[must_use = "a plan does nothing until it is run"]
 pub(crate) fn plan_remote(action: RemoteAction) -> Plan {
-    Plan::root(RootAction::GarudaUpdateRemote { action })
+    Plan::root(RootAction::GarudaUpdateRemote {
+        action,
+        questions: Questions::Asked,
+    })
 }
 
 #[must_use = "a plan does nothing until it is run"]

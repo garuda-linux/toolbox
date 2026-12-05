@@ -16,6 +16,18 @@ pub enum Upgrader {
     Pacman,
 }
 
+/// Who answers pacman's questions when a repair script of `garuda-update
+/// remote` upgrades the system.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Questions {
+    /// The user, in the terminal the step runs in.
+    Asked,
+    /// garuda-update itself, as with its `--noconfirm`, for a caller
+    /// nobody answers. The script's own "Are you sure?" still asks.
+    Answered,
+}
+
 /// The repair scripts `garuda-update remote` fetches and runs. Its string
 /// is the argument garuda-update takes, also the stable id for the UI.
 #[derive(

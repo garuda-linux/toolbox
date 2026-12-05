@@ -1,7 +1,7 @@
 use std::collections::BTreeSet;
 use std::path::Path;
 
-use toolbox_plan::{PackageName, PlannedAction, RemoteAction, RootAction, Upgrader};
+use toolbox_plan::{PackageName, PlannedAction, Questions, RemoteAction, RootAction, Upgrader};
 use toolbox_state::parts::InstalledPackages;
 
 use super::{
@@ -51,7 +51,8 @@ fn run_now_buttons_map_to_one_step_plans() {
     assert_eq!(
         root_action("remote-full-fix"),
         Some(RootAction::GarudaUpdateRemote {
-            action: RemoteAction::FullFix
+            action: RemoteAction::FullFix,
+            questions: Questions::Asked,
         })
     );
     assert_eq!(root_action("health-fix"), Some(RootAction::GarudaHealthFix));
@@ -325,7 +326,8 @@ fn a_typed_repair_plans_its_one_step() {
     assert_eq!(
         action(Repair::Remote(RemoteAction::Keyring)),
         Some(RootAction::GarudaUpdateRemote {
-            action: RemoteAction::Keyring
+            action: RemoteAction::Keyring,
+            questions: Questions::Asked,
         })
     );
     assert_eq!(action(Repair::HealthFix), Some(RootAction::GarudaHealthFix));

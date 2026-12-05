@@ -46,8 +46,8 @@ pub use account::{
     ShadowLocks, UserId, group_entries, passwd_entries,
 };
 pub use action::{
-    EmptyTargetListError, Initramfs, LoaderRefusalError, RemoteAction, RootAction, TargetList,
-    UnitOperation, UnitScope, Upgrader, UserAction, boot_loader_steps,
+    EmptyTargetListError, Initramfs, LoaderRefusalError, Questions, RemoteAction, RootAction,
+    TargetList, UnitOperation, UnitScope, Upgrader, UserAction, boot_loader_steps,
 };
 pub use aur::{AUR_BUILT, AUR_CLONE, AUR_STORE, InstallReason, MAKEPKG_ARGS, REVIEW_TAIL};
 pub use bounded::{Bounded, OutOfRangeError};

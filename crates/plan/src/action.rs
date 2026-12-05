@@ -22,7 +22,7 @@ pub use repair::{LoaderRefusalError, boot_loader_steps, describe_loader, loader_
 use serde::{Deserialize, Serialize};
 pub use targets::{EmptyTargetListError, TargetList};
 pub use unit::{UnitOperation, UnitScope};
-pub use update::{RemoteAction, Upgrader};
+pub use update::{Questions, RemoteAction, Upgrader};
 pub use user::UserAction;
 
 use crate::procedure::{Accepted, Command, Invocation, Program};
@@ -72,6 +72,7 @@ pub enum RootAction {
     RemoveDatabaseLock,
     GarudaUpdateRemote {
         action: RemoteAction,
+        questions: Questions,
     },
     GarudaHealthFix,
     /// A root shell inside the installed system, from the live ISO. Runs

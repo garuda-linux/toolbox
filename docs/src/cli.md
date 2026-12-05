@@ -258,7 +258,10 @@ pipe.
 - A change that cannot be undone wants its name typed instead of `y`.
   `--yes` covers that too.
 - With `--yes`, `update` runs garuda-update with its `--noconfirm`, so a
-  script is not asked before the packages are installed.
+  script is not asked before the packages are installed. The repairs of
+  `maintenance run remote-*` get `PACMAN_NOCONFIRM=1` for the same reason,
+  as `remote-keyring` and others upgrade the system. Without `--yes`
+  pacman's question waits in the terminal.
 - A step that asks while it runs needs a terminal: the review of an AUR
   build, paru for `update --aur` when paru updates the AUR packages, and the
   repairs of garuda-update that ask "Are you sure?" themselves (all but

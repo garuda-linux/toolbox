@@ -32,7 +32,9 @@ impl RootAction {
             }
             Self::RefreshKeyring => vec![run(refresh_keyring())],
             Self::RemoveDatabaseLock => vec![Invocation::Builtin(Builtin::RemoveDatabaseLock)],
-            Self::GarudaUpdateRemote { action } => vec![run(remote(*action))],
+            Self::GarudaUpdateRemote { action, questions } => {
+                vec![run(remote(*action, *questions))]
+            }
             Self::GarudaHealthFix => vec![garuda_health(["--fix"])],
             Self::ChrootInstallation => vec![run(Command::new(Program::GarudaChroot).arg("-a"))],
             Self::InstallMirrorlist { mirrorlist } => install_mirrorlist(mirrorlist),

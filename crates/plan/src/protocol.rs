@@ -20,7 +20,7 @@ use crate::{Password, RootAction, Step, StepId};
 
 /// Bumped whenever a message changes shape. App and helper ship together,
 /// so a mismatch means a broken install or a stale helper.
-pub const PROTOCOL_VERSION: u32 = 29;
+pub const PROTOCOL_VERSION: u32 = 30;
 
 /// The most text one [`Answer::Input`] carries. The sender splits a longer paste.
 pub(crate) const MAX_INPUT_BYTES: usize = 64 << 10;

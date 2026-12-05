@@ -4,7 +4,7 @@ mod make_dependencies;
 mod switches;
 
 use super::testing::{shown, shown_user, units};
-use super::{RemoteAction, RootAction, TargetList, Upgrader, UserAction};
+use super::{Questions, RemoteAction, RootAction, TargetList, Upgrader, UserAction};
 use crate::procedure::{Builtin, Invocation};
 use crate::{GroupName, Mirrorlist, PackageName, UserName};
 
@@ -116,7 +116,10 @@ fn garuda_update_remote_fixes_run_in_toolbox_mode() {
 
     for (action, argument) in expected {
         assert_eq!(
-            shown(&RootAction::GarudaUpdateRemote { action }),
+            shown(&RootAction::GarudaUpdateRemote {
+                action,
+                questions: Questions::Asked,
+            }),
             [format!(
                 "GARUDA_UPDATE_TOOLBOX=1 garuda-update remote {argument}"
             )]
@@ -124,20 +127,37 @@ fn garuda_update_remote_fixes_run_in_toolbox_mode() {
     }
 }
 
+/// `garuda-update remote` runs the script before it reads its options, so
+/// `--noconfirm` never reaches it. The update the script starts reads
+/// `PACMAN_NOCONFIRM` from the environment.
+#[test]
+fn an_answered_remote_repair_lets_garuda_update_answer_pacman() {
+    assert_eq!(
+        shown(&RootAction::GarudaUpdateRemote {
+            action: RemoteAction::Keyring,
+            questions: Questions::Answered,
+        }),
+        ["GARUDA_UPDATE_TOOLBOX=1 PACMAN_NOCONFIRM=1 garuda-update remote keyring"]
+    );
+}
+
 #[test]
 fn remote_actions_are_kebab_case_on_the_wire() {
     let action = RootAction::GarudaUpdateRemote {
         action: RemoteAction::ResetAudio,
+        questions: Questions::Asked,
     };
 
     let json = serde_json::to_string(&action).unwrap();
     assert_eq!(
         json,
-        r#"{"kind":"garuda-update-remote","action":"reset-audio"}"#
+        r#"{"kind":"garuda-update-remote","action":"reset-audio","questions":"asked"}"#
     );
     assert_eq!(serde_json::from_str::<RootAction>(&json).unwrap(), action);
-    serde_json::from_str::<RootAction>(r#"{"kind":"garuda-update-remote","action":"--help"}"#)
-        .unwrap_err();
+    serde_json::from_str::<RootAction>(
+        r#"{"kind":"garuda-update-remote","action":"--help","questions":"asked"}"#,
+    )
+    .unwrap_err();
 }
 
 #[test]

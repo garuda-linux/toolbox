@@ -1,7 +1,9 @@
 mod run_now;
 
 use strum::VariantArray as _;
-use toolbox_plan::{PlannedAction, RemoteAction, RootAction, TargetList, Upgrader, UserAction};
+use toolbox_plan::{
+    PlannedAction, Questions, RemoteAction, RootAction, TargetList, Upgrader, UserAction,
+};
 use toolbox_state::parts::InstalledPackages;
 
 use super::{
@@ -353,7 +355,8 @@ fn repairs_and_health_checks_run_at_once() {
     assert_eq!(
         remote.steps()[0].action,
         PlannedAction::Root(RootAction::GarudaUpdateRemote {
-            action: RemoteAction::ResetSnapper
+            action: RemoteAction::ResetSnapper,
+            questions: Questions::Asked,
         })
     );
     assert_eq!(

@@ -10,7 +10,7 @@ use toolbox_cli::args::Confirm;
 use toolbox_cli::confirm::Prompt;
 use toolbox_plan::protocol::{Event, Failure, Mode, Outcome, encode};
 use toolbox_plan::{
-    Plan, RemoteAction, RootAction, StepId, Upgrader, UserAction, VariantArray as _,
+    Plan, Questions, RemoteAction, RootAction, StepId, Upgrader, UserAction, VariantArray as _,
 };
 use toolbox_services::apply::Launcher;
 
@@ -324,6 +324,27 @@ fn yes_plans_the_upgrade_without_garuda_updates_question() {
     assert!(!asked.contains("--noconfirm"), "{asked}");
 }
 
+/// The keyring repair runs a full upgrade through garuda-update, whose
+/// "Proceed with installation?" a script cannot answer.
+#[test]
+fn yes_lets_garuda_update_answer_inside_a_repair_and_a_terminal_still_asks() {
+    let keyring = || {
+        Plan::root(RootAction::GarudaUpdateRemote {
+            action: RemoteAction::Keyring,
+            questions: Questions::Asked,
+        })
+    };
+
+    let (_, unattended) = run(keyring(), true, &mut without_terminal(), Outcome::Succeeded);
+    let (_, asked) = run(keyring(), false, &mut terminal(&["y"]), Outcome::Succeeded);
+
+    assert!(
+        unattended.contains("PACMAN_NOCONFIRM=1 garuda-update remote keyring"),
+        "{unattended}"
+    );
+    assert!(!asked.contains("PACMAN_NOCONFIRM"), "{asked}");
+}
+
 /// paru's questions would wait for an answer that never comes.
 #[test]
 fn a_step_that_asks_is_refused_without_a_terminal() {
@@ -346,7 +367,12 @@ fn a_step_that_asks_is_refused_without_a_terminal() {
 /// all but the keyring one.
 #[test]
 fn a_remote_repair_that_asks_is_refused_without_a_terminal() {
-    let repair = |action| Plan::root(RootAction::GarudaUpdateRemote { action });
+    let repair = |action| {
+        Plan::root(RootAction::GarudaUpdateRemote {
+            action,
+            questions: Questions::Asked,
+        })
+    };
 
     for &action in RemoteAction::VARIANTS {
         let (exit, out) = run(

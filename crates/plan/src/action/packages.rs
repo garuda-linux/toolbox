@@ -1,4 +1,4 @@
-use super::{RemoteAction, TargetList, Upgrader, names};
+use super::{Questions, RemoteAction, TargetList, Upgrader, names};
 use crate::procedure::{Builtin, Command, Invocation, Program};
 use crate::{BuildRun, InstallReason, PackageName};
 
@@ -63,8 +63,16 @@ fn garuda_update() -> Command {
     Command::new(Program::GarudaUpdate).env("GARUDA_UPDATE_TOOLBOX", "1")
 }
 
-pub(super) fn remote(action: RemoteAction) -> Command {
-    garuda_update().args(["remote", action.into_str()])
+/// `garuda-update remote` runs the script before it reads its options, so
+/// `--noconfirm` cannot reach the upgrade the script starts. That upgrade
+/// reads `PACMAN_NOCONFIRM` from the environment instead.
+pub(super) fn remote(action: RemoteAction, questions: Questions) -> Command {
+    let command = match questions {
+        Questions::Asked => garuda_update(),
+        Questions::Answered => garuda_update().env("PACMAN_NOCONFIRM", "1"),
+    };
+
+    command.args(["remote", action.into_str()])
 }
 
 pub(super) fn upgrade(upgrader: Upgrader) -> Command {

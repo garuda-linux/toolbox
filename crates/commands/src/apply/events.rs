@@ -285,7 +285,8 @@ pub(super) const fn needs_typing(action: &PlannedAction) -> bool {
                 | RemoteAction::FullFix
                 | RemoteAction::ResetAudio
                 | RemoteAction::ResetSnapper
-                | RemoteAction::Reinstall
+                | RemoteAction::Reinstall,
+            questions: _,
         })
     )
 }

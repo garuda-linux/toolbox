@@ -1,5 +1,5 @@
 use super::{Plan, PlannedAction, Segment, StepId};
-use crate::{RootAction, Upgrader, UserAction};
+use crate::{Questions, RemoteAction, RootAction, Upgrader, UserAction};
 
 fn user_step() -> PlannedAction {
     PlannedAction::User(UserAction::UpgradeAur)
@@ -116,6 +116,10 @@ fn an_unattended_plan_upgrades_without_questions_and_keeps_the_rest() {
         PlannedAction::Root(RootAction::UpgradeSystem {
             upgrader: Upgrader::GarudaUpdate,
         }),
+        PlannedAction::Root(RootAction::GarudaUpdateRemote {
+            action: RemoteAction::Keyring,
+            questions: Questions::Asked,
+        }),
     ])
     .unattended();
 
@@ -130,6 +134,7 @@ fn an_unattended_plan_upgrades_without_questions_and_keeps_the_rest() {
         [
             "pacman-key --refresh-keys",
             "GARUDA_UPDATE_TOOLBOX=1 garuda-update --skip-mirrorlist --noconfirm",
+            "GARUDA_UPDATE_TOOLBOX=1 PACMAN_NOCONFIRM=1 garuda-update remote keyring",
         ]
     );
 }
