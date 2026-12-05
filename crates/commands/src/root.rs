@@ -89,8 +89,7 @@ pub fn helper(settings: OutputSettings) -> Root {
         };
     }
 
-    let sudo = pkexec.through_sudo();
-    sudo.map_or(
+    pkexec.through_sudo().map_or(
         Root {
             helper: pkexec,
             pkexec: true,

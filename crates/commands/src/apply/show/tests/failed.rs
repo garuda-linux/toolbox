@@ -1,24 +1,16 @@
-use core::time::Duration;
-
-use toolbox_cli::output::Style;
 use toolbox_plan::StepId;
-use toolbox_plan::protocol::{Event, Failure, Mode, Outcome};
+use toolbox_plan::protocol::{Event, Failure, Outcome};
 use toolbox_services::apply::Report;
 
-use super::super::{Show, Words};
-use super::{finished, output, plan_finished, started, ticking};
+use super::super::Words;
+use super::{finished, output, plain_run, plan_finished, started};
 
 /// This development host's pacman 7 (in a user namespace, with a scratch
 /// database) while its lock file exists, as `script(1)` caught it.
 const PACMAN_LOCKED: &str = include_str!("../fixtures/host/pacman-locked.pty");
 
 fn failed_run(words: Words, data: &str) -> String {
-    let mut show = Show::new(
-        Style::Plain,
-        Mode::of_dry_run(false),
-        ticking(Duration::from_millis(4_200)),
-    )
-    .words(words);
+    let mut show = plain_run().words(words);
 
     let mut errors = String::new();
     for report in [

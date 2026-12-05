@@ -129,8 +129,7 @@ impl Pkttyagent {
             }
         };
 
-        let registered = registered(&mut child, self.wait);
-        if let Err(error) = registered {
+        if let Err(error) = registered(&mut child, self.wait) {
             end(&mut child);
             told.send(Err(error)).ok();
             return;
@@ -212,7 +211,7 @@ fn registered(child: &mut Child, wait: Duration) -> Result<(), AgentError> {
         return Err(AgentError::NotStarted(io::Error::other("no pipes")));
     };
 
-    if !ready(&notify, Some(wait)) {
+    if !ready(&notify, wait) {
         return Err(AgentError::TimedOut(wait));
     }
 
@@ -220,7 +219,7 @@ fn registered(child: &mut Child, wait: Duration) -> Result<(), AgentError> {
     notify.read_to_end(&mut rest).ok();
 
     let exited = child.try_wait().ok().flatten().is_some();
-    if exited || ready(&stderr, Some(Duration::ZERO)) {
+    if exited || ready(&stderr, Duration::ZERO) {
         return Err(AgentError::NotRegistered {
             words: words(&mut stderr),
         });
@@ -232,9 +231,9 @@ fn registered(child: &mut Child, wait: Duration) -> Result<(), AgentError> {
     Ok(())
 }
 
-fn ready(fd: &impl AsFd, wait: Option<Duration>) -> bool {
+fn ready(fd: &impl AsFd, wait: Duration) -> bool {
     let mut fds = [PollFd::new(fd, PollFlags::IN)];
-    let timeout = wait.and_then(|wait| Timespec::try_from(wait).ok());
+    let timeout = Timespec::try_from(wait).ok();
 
     matches!(poll(&mut fds, timeout.as_ref()), Ok(ready) if ready > 0)
 }

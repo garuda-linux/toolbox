@@ -44,13 +44,17 @@ fn timed(reports: &[Report], dry_run: bool, style: Style, tick: Duration) -> Str
     reports.iter().map(|report| show.report(report)).collect()
 }
 
-/// What standard output and standard error get, in plain text.
-fn split(reports: &[Report]) -> (String, String) {
-    let mut show = Show::new(
+fn plain_run() -> Show {
+    Show::new(
         Style::Plain,
         Mode::of_dry_run(false),
         ticking(Duration::from_millis(4_200)),
-    );
+    )
+}
+
+/// What standard output and standard error get, in plain text.
+fn split(reports: &[Report]) -> (String, String) {
+    let mut show = plain_run();
 
     let (mut out, mut errors) = (String::new(), String::new());
     for report in reports {
@@ -297,12 +301,7 @@ const fn plan_finished(succeeded: bool) -> Report {
 #[test]
 fn the_closing_time_counts_the_work_before_the_plan() {
     let step = StepId::new(0);
-    let mut show = Show::new(
-        Style::Plain,
-        Mode::of_dry_run(false),
-        ticking(Duration::from_millis(4_200)),
-    )
-    .prepared(Duration::from_secs(120));
+    let mut show = plain_run().prepared(Duration::from_secs(120));
 
     let text: String = [
         started(),
@@ -326,12 +325,7 @@ fn output(data: &str) -> Report {
 
 #[test]
 fn plain_output_keeps_the_last_redraw_of_each_line_without_escapes() {
-    let mut show = Show::new(
-        Style::Plain,
-        Mode::of_dry_run(false),
-        ticking(Duration::from_millis(4_200)),
-    )
-    .plain(true);
+    let mut show = plain_run().plain(true);
 
     let text: String = [
         started(),
@@ -354,12 +348,7 @@ fn plain_output_keeps_the_last_redraw_of_each_line_without_escapes() {
 
 #[test]
 fn a_question_without_its_line_break_shows_once_the_output_rests() {
-    let mut show = Show::new(
-        Style::Plain,
-        Mode::of_dry_run(false),
-        ticking(Duration::from_millis(4_200)),
-    )
-    .plain(true);
+    let mut show = plain_run().plain(true);
 
     show.report(&started());
     show.report(&Report::Step(Event::Started {
