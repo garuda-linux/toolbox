@@ -166,10 +166,12 @@ fn a_change_the_system_has_already_is_nothing_to_do() {
         change(&args("gimp"), Toggle::On, &snapshot()),
         Err(Refused::NothingToDo(_))
     ));
-    assert!(matches!(
+    assert_eq!(
         change(&args("inkscape"), Toggle::Off, &snapshot()),
-        Err(Refused::NothingToDo(_))
-    ));
+        Err(Refused::NothingToDo(
+            "Nothing to do: `inkscape` is not installed.".to_owned()
+        ))
+    );
 }
 
 #[test]

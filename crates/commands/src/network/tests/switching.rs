@@ -48,6 +48,10 @@ fn a_driver_already_in_that_state_is_nothing_to_do() {
     let refused = switch(&module_args("r8169"), Toggle::On, &laptop()).unwrap_err();
 
     assert!(matches!(refused, Refused::NothingToDo(_)), "{refused:?}");
+    assert_eq!(
+        refused.message(),
+        "Nothing to do: this driver is loaded already."
+    );
 }
 
 #[test]

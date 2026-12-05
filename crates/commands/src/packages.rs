@@ -332,7 +332,7 @@ fn wish_onto(
         };
 
         return Err(Refused::NothingToDo(format!(
-            "`{package}` is {state} already"
+            "Nothing to do: `{package}` is {state}."
         )));
     }
 

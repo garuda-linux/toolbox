@@ -152,7 +152,9 @@ pub fn switch(args: &ModuleArgs, load: Toggle, snapshot: &Snapshot) -> Result<Pl
                     rows.iter().map(|row| row.name.as_str()),
                 )
             }
-            SwitchRefusal::AlreadyLoaded | SwitchRefusal::NotLoaded => Refused::NothingToDo(line),
+            SwitchRefusal::AlreadyLoaded | SwitchRefusal::NotLoaded => {
+                Refused::NothingToDo(format!("Nothing to do: {line}."))
+            }
             SwitchRefusal::NoNetworkManager => Refused::Unavailable(line),
         }
     })
