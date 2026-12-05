@@ -5,7 +5,7 @@
 #[cfg(test)]
 mod tests;
 
-use core::cell::OnceCell;
+use core::cell::{Cell, OnceCell};
 use std::io::{self, Write as _};
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -106,6 +106,9 @@ pub struct File {
     settings: OutputSettings,
     /// The lock [`Store::hold`] took. Edits run under it then.
     held: OnceCell<std::fs::File>,
+    /// The warning about a lost queue is out, so a read and the edit
+    /// after it do not both print it.
+    warned: Cell<bool>,
 }
 
 struct InWindow {
@@ -160,6 +163,7 @@ impl File {
             path,
             settings,
             held: OnceCell::new(),
+            warned: Cell::new(false),
         }
     }
 
@@ -180,11 +184,17 @@ impl File {
     /// `warning:` line, as the next write would lose it unseen.
     fn restored(&self) -> (ChangeSet, Restored) {
         let (changes, problems) = read(&self.path, &Snapshot::default());
-        if let Some(line) = lost(&problems) {
+        if let Some(line) = self.first_warning(&problems) {
             warn(self.settings, &line);
         }
 
         (changes, Restored::of(&problems))
+    }
+
+    /// The warning for `problems`, once per store.
+    fn first_warning(&self, problems: &[RestoreError]) -> Option<String> {
+        let line = lost(problems)?;
+        (!self.warned.replace(true)).then_some(line)
     }
 }
 

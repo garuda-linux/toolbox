@@ -1,9 +1,9 @@
 use std::path::PathBuf;
 
 use tempfile::TempDir;
-use toolbox_core::ChangeSet;
 use toolbox_core::domains::Packages;
 use toolbox_core::testing::Queue as _;
+use toolbox_core::{ChangeSet, RestoreError};
 use toolbox_plan::Toggle;
 use toolbox_services::queue::applied_elsewhere;
 use toolbox_services::queue::edit::QueueEdit;
@@ -141,4 +141,14 @@ fn a_hold_behind_another_lock_says_it_waits() {
 
     drop(held);
     waiting.join().unwrap().unwrap();
+}
+
+/// `queue add` reads the queue and then edits it, the warning comes once.
+#[test]
+fn a_queue_that_cannot_be_restored_is_warned_about_once() {
+    let file = file(PathBuf::from("/nonexistent/changes.json"));
+    let problems = [RestoreError::Version(6)];
+
+    assert!(file.first_warning(&problems).is_some());
+    assert_eq!(file.first_warning(&problems), None);
 }
