@@ -11,7 +11,7 @@ use toolbox_core::domains::AurPackages;
 use toolbox_core::features::maintenance::Program;
 use toolbox_https::{ClientError, Clock, RequestError, Validators};
 use toolbox_plan::sdboot::SdBootMenu;
-use toolbox_plan::{FetchRefusal, MergeCopy, PackageName, UnitScope};
+use toolbox_plan::{FetchRefusal, GrubMenu, MergeCopy, PackageName, UnitScope};
 use toolbox_services::catalogs::Catalogs;
 use toolbox_state::Snapshot;
 use toolbox_state::accounts::AccountLockFlags;
@@ -103,6 +103,10 @@ impl SystemReads for FakeSystem {
 
     fn boot_menu(&self) -> Option<SdBootMenu> {
         self.menu.clone()
+    }
+
+    fn grub_menu(&self) -> Option<GrubMenu> {
+        None
     }
 
     fn locks(&self) -> Option<AccountLockFlags> {

@@ -507,6 +507,9 @@ $ garuda-toolbox dkms build --kernel linux-lts
 `submenus`, `os-prober`, `quiet`, `splash`, `mitigations-off` and `sysrq`
 (`on` or `off`), `background` and `theme` (a full path or `none`) and
 `plymouth` (a theme).
+An id that `boot entries` does not list, such as `saved` or a position,
+is refused with exit code 5 and the closest id as a hint. Use
+`boot set remember on` to boot the last entry.
 Each change writes `/etc/default/grub` and generates the boot menu again.
 On systemd-boot, `boot set` writes `loader.conf` instead and takes
 `default` (an id of `boot entries`, `saved` or `none`), `timeout` (seconds,

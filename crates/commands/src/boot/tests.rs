@@ -1,3 +1,5 @@
+mod setting;
+
 use toolbox_cli::Exit;
 use toolbox_cli::args::{BootKey, BootSet, Confirm, DkmsBuild};
 use toolbox_plan::{
@@ -25,6 +27,11 @@ fn grub() -> Snapshot {
     snapshot
 }
 
+/// The menu as the helper reads it.
+fn read() -> impl FnOnce() -> Option<GrubMenu> {
+    || Some(GrubMenu::for_platform(GRUB_CFG, GrubPlatform::Efi))
+}
+
 fn setting(key: BootKey, value: &str) -> BootSet {
     BootSet {
         key,
@@ -35,28 +42,34 @@ fn setting(key: BootKey, value: &str) -> BootSet {
 
 #[test]
 fn a_new_timeout_is_one_grub_write() {
-    let plan = set(&setting(BootKey::Timeout, "3"), &grub()).unwrap();
+    let plan = set(&setting(BootKey::Timeout, "3"), &grub(), read()).unwrap();
     let text = format!("{:?}", plan.steps());
     assert!(text.contains("Timeout"), "{text}");
 }
 
 #[test]
 fn a_switch_takes_on_or_off_only() {
-    let refused = set(&setting(BootKey::Quiet, "maybe"), &grub()).unwrap_err();
+    let refused = set(&setting(BootKey::Quiet, "maybe"), &grub(), read()).unwrap_err();
     assert!(refused.message().contains("neither on nor off"));
 
-    set(&setting(BootKey::Quiet, "off"), &grub()).unwrap();
+    set(&setting(BootKey::Quiet, "off"), &grub(), read()).unwrap();
 }
 
 #[test]
 fn a_timeout_outside_the_page_s_range_is_refused_with_its_rule() {
-    let refused = set(&setting(BootKey::Timeout, "9000"), &grub()).unwrap_err();
+    let refused = set(&setting(BootKey::Timeout, "9000"), &grub(), read()).unwrap_err();
     assert_eq!(refused.exit(), Exit::PageRule);
 }
 
 #[test]
 fn without_grub_every_setting_is_refused() {
-    let refused = set(&setting(BootKey::Timeout, "3"), &Snapshot::default()).unwrap_err();
+    let refused = set(
+        &setting(BootKey::Timeout, "3"),
+        &Snapshot::default(),
+        read(),
+    )
+    .unwrap_err();
+
     assert_eq!(refused.exit(), Exit::PageRule);
 }
 
@@ -66,7 +79,7 @@ fn remember_off_after_saved_boots_the_first_entry() {
     let saved = DEFAULTS.replace("GRUB_DEFAULT=0", "GRUB_DEFAULT=saved");
     system.insert(CurrentGrub(GrubState::read(&saved)));
 
-    let plan = set(&setting(BootKey::Remember, "off"), &system).unwrap();
+    let plan = set(&setting(BootKey::Remember, "off"), &system, read()).unwrap();
     let text = format!("{:?}", plan.steps());
 
     assert!(!text.contains("\"saved\""), "{text}");
@@ -235,7 +248,12 @@ fn a_boot_entry_as_json_has_its_id() {
 #[test]
 fn a_refused_boot_change_under_json_is_one_error_line() {
     let runtime = tokio::runtime::Runtime::new().unwrap();
-    let planned = set(&setting(BootKey::Timeout, "3"), &Snapshot::default());
+    let planned = set(
+        &setting(BootKey::Timeout, "3"),
+        &Snapshot::default(),
+        read(),
+    );
+
     let confirm = Confirm {
         yes: true,
         json: true,
@@ -283,11 +301,11 @@ fn a_boot_view_as_json_keeps_its_strings() {
 
 #[test]
 fn none_clears_the_picture_and_an_empty_path_is_refused() {
-    if let Err(refused) = set(&setting(BootKey::Background, "none"), &grub()) {
+    if let Err(refused) = set(&setting(BootKey::Background, "none"), &grub(), read()) {
         assert_eq!(refused.exit(), Exit::Success, "{refused:?}");
     }
 
-    let empty = set(&setting(BootKey::Background, ""), &grub()).unwrap_err();
+    let empty = set(&setting(BootKey::Background, ""), &grub(), read()).unwrap_err();
     assert_eq!(empty.exit(), Exit::PageRule);
 }
 

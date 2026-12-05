@@ -161,7 +161,13 @@ pub fn read_menu(settings: OutputSettings) -> Option<SdBootMenu> {
 pub fn set(args: &BootSet, snapshot: &Snapshot, runtime: &Runtime, out: &mut Out<'_>) -> Exit {
     // The page's own edits know where systemd-boot keeps them.
     if is_kernel_key(args.key) {
-        return run(super::set(args, snapshot), args.confirm, None, runtime, out);
+        return run(
+            super::set(args, snapshot, || None),
+            args.confirm,
+            None,
+            runtime,
+            out,
+        );
     }
 
     let Some(menu) = read_menu(out.settings()) else {
@@ -220,7 +226,7 @@ pub fn set_onto(
     changes: &mut ChangeSet,
 ) -> Result<(), Refused> {
     if is_kernel_key(args.key) {
-        return super::edit_onto(super::setting(args)?, snapshot, changes);
+        return super::edit_onto(super::setting(args, || None)?, snapshot, changes);
     }
 
     let menu = menu().ok_or_else(|| {

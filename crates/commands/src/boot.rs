@@ -5,6 +5,7 @@
 mod listing;
 mod modules;
 pub mod sdboot;
+mod setting;
 mod show;
 #[cfg(test)]
 mod tests;
@@ -15,12 +16,9 @@ use std::sync::Arc;
 use serde::Serialize;
 use tokio::runtime::Runtime;
 use toolbox_cli::Exit;
-use toolbox_cli::args::{
-    BootCommand, BootKey, BootSet, DkmsBuild, DkmsCommand, KernelArgs, ParamCommand,
-};
+use toolbox_cli::args::{BootCommand, BootSet, DkmsBuild, DkmsCommand, KernelArgs, ParamCommand};
 use toolbox_core::ChangeSet;
 use toolbox_core::features::boot::edit::{BootEditError, Edit, edit};
-use toolbox_core::features::boot::{FIRST_ENTRY, Flag};
 use toolbox_core::features::kernels::set_builds;
 use toolbox_core::features::kernels::view::{BootMenus, Listing};
 use toolbox_plan::sdboot::SdBootMenu;
@@ -37,6 +35,7 @@ use toolbox_text::OutsideText;
 
 pub use self::listing::entry_listing;
 pub use self::modules::{ModuleRow, module_listing, modules};
+pub use self::setting::setting;
 use super::act::run;
 use super::change::{Refused, fresh, page_edit, why};
 use super::filter::print_all;
@@ -94,7 +93,7 @@ pub fn command(command: BootCommand, runtime: &Runtime, out: &mut Out<'_>) -> Ex
         BootCommand::Entries(read) => show::entries(read, out),
         BootCommand::Set(args) if sdboot => sdboot::set(&args, &snapshot, runtime, out),
         BootCommand::Set(args) => {
-            let planned = set(&args, &snapshot);
+            let planned = set(&args, &snapshot, || read_menu(out.settings()));
             run(planned, args.confirm, None, runtime, out)
         }
         BootCommand::Param(ParamCommand::Add(args)) => {
@@ -164,45 +163,26 @@ pub fn dkms(command: DkmsCommand, runtime: &Runtime, out: &mut Out<'_>) -> Exit 
 ///
 /// [`Refused`] for a value the setting does not take, or what the page
 /// refuses.
-pub fn set(args: &BootSet, snapshot: &Snapshot) -> Result<Plan, Refused> {
-    boot_edit(setting(args)?, snapshot)
+pub fn set(
+    args: &BootSet,
+    snapshot: &Snapshot,
+    menu: impl FnOnce() -> Option<GrubMenu>,
+) -> Result<Plan, Refused> {
+    boot_edit(setting(args, menu)?, snapshot)
 }
 
-/// The page's edit behind `args`.
+/// [`set`] onto `changes`, as `queue add` queues it.
 ///
 /// # Errors
 ///
-/// [`Refused::Rule`] for a value the setting does not take.
-pub fn setting(args: &BootSet) -> Result<Edit, Refused> {
-    let value = args.value.as_str();
-    let change = match args.key {
-        BootKey::Default => Edit::Default(value.to_owned()),
-        BootKey::Timeout => Edit::Timeout(
-            value
-                .parse()
-                .map_err(|_nan| Refused::Rule(why::boot_edit(BootEditError::OutOfRange, value)))?,
-        ),
-        BootKey::Remember => Edit::Remember {
-            on: toggle(value)?,
-            fallback: FIRST_ENTRY.to_owned(),
-        },
-        BootKey::Submenus => Edit::Submenus(on_off(value)?),
-        BootKey::OsProber => Edit::OsProber(on_off(value)?),
-        BootKey::Quiet => Edit::Flag(Flag::Quiet, toggle(value)?),
-        BootKey::Splash => Edit::Flag(Flag::Splash, toggle(value)?),
-        BootKey::MitigationsOff => Edit::Flag(Flag::MitigationsOff, toggle(value)?),
-        BootKey::Sysrq => Edit::Flag(Flag::SysRq, toggle(value)?),
-        BootKey::Background => Edit::Background(path_or_none(value)),
-        BootKey::Theme => Edit::Theme(path_or_none(value)),
-        BootKey::Plymouth => Edit::PlymouthTheme(value.to_owned()),
-        BootKey::Editor | BootKey::AutoEntries | BootKey::AutoFirmware => {
-            return Err(Refused::Rule(
-                "this is a systemd-boot setting, this system starts with GRUB".to_owned(),
-            ));
-        }
-    };
-
-    Ok(change)
+/// As [`set`] refuses.
+pub fn set_onto(
+    args: &BootSet,
+    menu: impl FnOnce() -> Option<GrubMenu>,
+    snapshot: &Snapshot,
+    changes: &mut ChangeSet,
+) -> Result<(), Refused> {
+    edit_onto(setting(args, menu)?, snapshot, changes)
 }
 
 /// The default entry set to `kernel`'s entry in `menu`.
@@ -309,18 +289,6 @@ pub fn edit_onto(
         |problem: BootEditError| why::boot_edit(problem, &value),
         |changes, snapshot| edit(change, changes, snapshot),
     )
-}
-
-fn on_off(value: &str) -> Result<bool, Refused> {
-    super::settings::on_off(value).map_err(|error| Refused::Rule(error.to_string()))
-}
-
-fn toggle(value: &str) -> Result<Toggle, Refused> {
-    on_off(value).map(Toggle::from_on)
-}
-
-fn path_or_none(value: &str) -> Option<String> {
-    (value != "none").then(|| value.to_owned())
 }
 
 pub fn default_menus(settings: OutputSettings) -> DefaultMenus {

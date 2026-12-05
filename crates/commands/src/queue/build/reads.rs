@@ -7,7 +7,7 @@ use std::sync::Arc;
 use tokio::runtime::Runtime;
 use toolbox_core::features::maintenance::Program;
 use toolbox_plan::sdboot::SdBootMenu;
-use toolbox_plan::{MergeCopy, UnitScope};
+use toolbox_plan::{GrubMenu, MergeCopy, UnitScope};
 use toolbox_services::programs::Programs;
 use toolbox_state::accounts::AccountLockFlags;
 use toolbox_state::kernels::DkmsEntry;
@@ -33,6 +33,9 @@ pub trait SystemReads {
 
     /// The systemd-boot menu, which a loader setting is checked against.
     fn boot_menu(&self) -> Option<SdBootMenu>;
+
+    /// The GRUB menu, whose entries a default entry is checked against.
+    fn grub_menu(&self) -> Option<GrubMenu>;
 
     /// The lock flags of the accounts, which a lock of an admin waits for.
     fn locks(&self) -> Option<AccountLockFlags>;
@@ -67,6 +70,10 @@ impl SystemReads for LiveReads<'_> {
 
     fn boot_menu(&self) -> Option<SdBootMenu> {
         crate::boot::sdboot::read_menu(self.settings)
+    }
+
+    fn grub_menu(&self) -> Option<GrubMenu> {
+        crate::boot::read_menu(self.settings)
     }
 
     fn locks(&self) -> Option<AccountLockFlags> {
