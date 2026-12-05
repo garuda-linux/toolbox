@@ -72,6 +72,9 @@ pub fn command(command: SettingsCommand, out: &mut Out<'_>) -> Exit {
             write!(out, "{text}");
             Exit::Success
         }
+        SettingsCommand::Set(args) if args.dry_run => {
+            planned(args.key, &args.value, &schemes(), out)
+        }
         SettingsCommand::Set(args) if args.key == SettingKey::StartAtLogin => {
             let switched = match on_off(&args.value) {
                 Ok(true) => autostart.enable(),
@@ -90,6 +93,26 @@ pub fn command(command: SettingsCommand, out: &mut Out<'_>) -> Exit {
         }
         SettingsCommand::Set(args) => set_in_file(&file, args.key, &args.value, &schemes(), out),
     }
+}
+
+/// What `set` would change, the value checked as `set` checks it.
+fn planned(key: SettingKey, value: &str, schemes: &ColourSchemeCatalog, out: &mut Out<'_>) -> Exit {
+    let checked = if key == SettingKey::StartAtLogin {
+        on_off(value).map(drop).map_err(SettingError::from)
+    } else {
+        change(key, value, schemes).map(drop)
+    };
+
+    if let Err(error) = checked {
+        return usage(&error.to_string(), out);
+    }
+
+    let paint = out.paint();
+    let step = format!("set {} to {value}", key.into_str());
+    let plan = paint.list("Planned", Some("1 step"), &[], &[Row::plain([step])]);
+    let hint = paint.hint("run it without --dry-run to carry it out");
+    writeln!(out, "{plan}\n{hint}");
+    Exit::Success
 }
 
 /// Changes `key` alone in the file at `path`, so what the window wrote

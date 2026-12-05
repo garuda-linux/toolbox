@@ -1,3 +1,5 @@
+mod dry_run;
+
 use toolbox_catalog::ColourSchemeCatalog;
 use toolbox_cli::Exit;
 use toolbox_cli::args::SettingKey;

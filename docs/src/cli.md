@@ -618,7 +618,8 @@ $ garuda-toolbox network ping garudalinux.org --count 4
 $ garuda-toolbox network traceroute garudalinux.org
 ```
 
-`radio` switches Wi-Fi, Bluetooth or flight mode at once.
+`radio` switches Wi-Fi, Bluetooth or flight mode at once, after the same
+question as every change, so it takes `--yes`, `--dry-run` and `--json`.
 `drivers blacklist` keeps a driver from loading at the next start.
 `drivers allow` lets it load again. `drivers load` and `drivers unload`
 do it now, until the next start, as the driver's **Load** and **Unload**
@@ -687,9 +688,10 @@ language the app has texts for, such as `de-DE`, or `system`),
 `settings get <setting>` prints one value, with `--json` as the object
 `settings list --json` holds for it, such as
 `{"schema": 1, "id": "language", "value": "system"}`. `settings set` changes its one
-setting and keeps the rest of the file. A value out of range or a language
-without texts is refused with exit code 2, and the message lists what the
-setting takes. It refuses a file it cannot
+setting and keeps the rest of the file, without a question. With
+`--dry-run` it checks the value and prints the change without writing it.
+A value out of range or a language without texts is refused with exit code
+2, and the message lists what the setting takes. It refuses a file it cannot
 understand, which stays as it is. The window and the command line share one settings file. A change in the
 window's Settings page writes its one setting too, so a change made here stays.
 A running window shows a change made here at its next start. Theme and motion are

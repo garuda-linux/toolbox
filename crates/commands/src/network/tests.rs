@@ -1,4 +1,5 @@
 mod json;
+mod radio_switch;
 mod switching;
 
 use core::net::IpAddr;
@@ -347,10 +348,18 @@ fn wifi_is_on_unless_every_wifi_radio_is_blocked() {
 #[test]
 fn a_radio_without_access_to_its_switch_is_refused_before_rfkill() {
     let mut out = Vec::new();
+    let runtime = tokio::runtime::Runtime::new().unwrap();
+    let args = toolbox_cli::args::RadioArgs {
+        radio: toolbox_cli::args::Radio::Wifi,
+        state: toolbox_cli::args::OnOff::Off,
+        confirm: Confirm::default(),
+    };
+
     let exit = radio(
-        toolbox_cli::args::Radio::Wifi,
-        toolbox_cli::args::OnOff::Off,
+        &args,
         std::sync::Arc::new(Radios(Vec::new())),
+        &mut radio_switch::Answer("y"),
+        runtime.handle(),
         &mut Out::new(&mut out, OutputSettings::default()),
     );
 

@@ -56,6 +56,9 @@ pub struct RadioArgs {
 
     #[arg(value_enum)]
     pub state: OnOff,
+
+    #[command(flatten)]
+    pub confirm: Confirm,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, ValueEnum)]

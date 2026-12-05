@@ -50,6 +50,7 @@ fn every_change_hands_out_its_question() {
         &["users", "remove", "ada", "--json", "--yes"],
         &["boot", "param", "add", "quiet", "--json", "--yes"],
         &["configs", "edit", "pacman-config", "--json", "--yes"],
+        &["network", "radio", "wifi", "off", "--json", "--yes"],
     ] {
         assert!(
             confirm(argv).is_some_and(|confirm| confirm.json),
@@ -59,6 +60,27 @@ fn every_change_hands_out_its_question() {
 
     assert!(confirm(&["status", "--json"]).is_none());
     assert!(confirm(&["kernels", "list", "--json"]).is_none());
+}
+
+#[test]
+fn a_radio_switch_takes_a_dry_run() {
+    assert!(
+        confirm(&["network", "radio", "flight", "on", "--dry-run"])
+            .is_some_and(|confirm| confirm.dry_run)
+    );
+    parse(&["network", "radio", "wifi", "on", "--dry-run", "--yes"]).unwrap_err();
+}
+
+#[test]
+fn settings_set_takes_a_dry_run() {
+    use crate::args::{Group, SettingsCommand};
+
+    let cli = parse(&["settings", "set", "aur", "on", "--dry-run"]).unwrap();
+    let Some(Command::Settings(Group(SettingsCommand::Set(set)))) = cli.command else {
+        panic!("not settings set");
+    };
+
+    assert!(set.dry_run);
 }
 
 #[test]

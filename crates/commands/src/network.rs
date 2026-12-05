@@ -32,6 +32,7 @@ use toolbox_text::OutsideText;
 use super::act::run;
 use super::change::{Refused, fresh, page_edit, why};
 use super::out::{Listing, failure};
+use super::terminal::Terminal;
 use super::{json, system, unavailable};
 use crate::out::Out;
 
@@ -91,12 +92,19 @@ pub fn command(command: NetworkCommand, runtime: &Runtime, out: &mut Out<'_>) ->
 
             status(read, &SystemNetwork::system(), interfaces, out)
         }
-        NetworkCommand::Radio(args) => radio(
-            args.radio,
-            args.state,
-            Arc::new(SystemNetwork::system()),
-            out,
-        ),
+        NetworkCommand::Radio(args) => {
+            let mut terminal = Terminal {
+                color: out.settings().color,
+            };
+
+            radio(
+                &args,
+                Arc::new(SystemNetwork::system()),
+                &mut terminal,
+                runtime.handle(),
+                out,
+            )
+        }
         NetworkCommand::Drivers(DriversCommand::List(read)) => drivers(&read, out),
         NetworkCommand::Drivers(DriversCommand::Blacklist(args)) => {
             let planned = blacklist(&args, Toggle::On, &system());

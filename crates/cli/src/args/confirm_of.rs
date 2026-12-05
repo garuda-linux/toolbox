@@ -74,12 +74,7 @@ impl Command {
             Self::Boot(Group(command)) => boot(command),
             Self::Configs(ConfigsCommand::Edit(args)) => Some(args.confirm),
             Self::Merges(MergesCommand::Resolve(args)) => Some(args.confirm),
-            Self::Network(Group(NetworkCommand::Drivers(
-                DriversCommand::Blacklist(args)
-                | DriversCommand::Allow(args)
-                | DriversCommand::Load(args)
-                | DriversCommand::Unload(args),
-            ))) => Some(args.confirm),
+            Self::Network(Group(command)) => network(command),
             Self::Tweaks(Group(command)) => tweaks(command),
             Self::BootRepair(BootRepairCommand::Regenerate(args)) => Some(args.confirm),
             Self::BootRepair(BootRepairCommand::Reinstall(args)) => Some(args.repair.confirm),
@@ -97,7 +92,6 @@ impl Command {
             | Self::Groups(GroupsCommand::List(_))
             | Self::Configs(ConfigsCommand::List(_) | ConfigsCommand::Show(_))
             | Self::Merges(MergesCommand::List(_) | MergesCommand::Show(_))
-            | Self::Network(_)
             | Self::BootRepair(BootRepairCommand::Show(_))
             | Self::Setup(SetupCommand::List(_))
             | Self::Settings(_)
@@ -124,6 +118,23 @@ const fn services(command: &ServicesCommand) -> Option<Confirm> {
         | ServicesCommand::Disable(args)
         | ServicesCommand::Mask(args)
         | ServicesCommand::Unmask(args) => Some(args.confirm),
+    }
+}
+
+const fn network(command: &NetworkCommand) -> Option<Confirm> {
+    match command {
+        NetworkCommand::Radio(args) => Some(args.confirm),
+        NetworkCommand::Drivers(
+            DriversCommand::Blacklist(args)
+            | DriversCommand::Allow(args)
+            | DriversCommand::Load(args)
+            | DriversCommand::Unload(args),
+        ) => Some(args.confirm),
+        NetworkCommand::Show(_)
+        | NetworkCommand::Drivers(DriversCommand::List(_))
+        | NetworkCommand::PublicAddress(_)
+        | NetworkCommand::Ping(_)
+        | NetworkCommand::Traceroute(_) => None,
     }
 }
 

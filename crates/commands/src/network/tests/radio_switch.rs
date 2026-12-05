@@ -1,0 +1,160 @@
+//! `network radio`: a change at once through rfkill, shown, asked and
+//! dry-run as every change is.
+
+use std::sync::Arc;
+
+use parking_lot::Mutex;
+use toolbox_cli::Exit;
+use toolbox_cli::args::{Confirm, OnOff, Radio, RadioArgs};
+use toolbox_cli::confirm::Prompt;
+use toolbox_state::network::hardware::Device;
+use toolbox_state::network::{DefaultRoute, RadioAccess, RadioSwitch, RadioTarget};
+use toolbox_system::{NetworkSource, ProbeError};
+
+use super::super::radio;
+use crate::out::{Json, Out, OutputSettings};
+
+/// Radios the session may switch, each switch remembered.
+#[derive(Default)]
+struct Switches(Mutex<Vec<(RadioTarget, RadioSwitch)>>);
+
+impl NetworkSource for Switches {
+    fn default_route(&self) -> Result<DefaultRoute, ProbeError> {
+        Err(ProbeError::Unavailable)
+    }
+
+    fn radios(&self) -> Result<Vec<toolbox_state::network::Radio>, ProbeError> {
+        Ok(Vec::new())
+    }
+
+    fn radio_access(&self) -> RadioAccess {
+        RadioAccess::Allowed
+    }
+
+    fn set_radio(&self, target: RadioTarget, switch: RadioSwitch) -> Result<(), ProbeError> {
+        self.0.lock().push((target, switch));
+        Ok(())
+    }
+
+    fn pci_devices(&self) -> Result<Vec<Device>, ProbeError> {
+        Err(ProbeError::Unavailable)
+    }
+
+    fn usb_devices(&self) -> Result<Vec<Device>, ProbeError> {
+        Err(ProbeError::Unavailable)
+    }
+}
+
+/// Answers every question with `answer`.
+pub(super) struct Answer(pub(super) &'static str);
+
+impl Prompt for Answer {
+    fn is_terminal(&self) -> bool {
+        true
+    }
+
+    fn ask(&mut self, _question: &str) -> Option<String> {
+        Some(self.0.to_owned())
+    }
+}
+
+fn switched(
+    radio_args: &RadioArgs,
+    answer: &'static str,
+    json: Json,
+) -> (Exit, String, Vec<(RadioTarget, RadioSwitch)>) {
+    let source = Arc::new(Switches::default());
+    let runtime = tokio::runtime::Runtime::new().unwrap();
+    let mut sink = Vec::new();
+    let settings = OutputSettings {
+        json,
+        ..OutputSettings::default()
+    };
+
+    let shared: Arc<dyn NetworkSource> = Arc::<Switches>::clone(&source);
+    let exit = radio(
+        radio_args,
+        shared,
+        &mut Answer(answer),
+        runtime.handle(),
+        &mut Out::new(&mut sink, settings),
+    );
+
+    let calls = source.0.lock().clone();
+    (exit, String::from_utf8(sink).unwrap(), calls)
+}
+
+fn wifi_off(confirm: Confirm) -> RadioArgs {
+    RadioArgs {
+        radio: Radio::Wifi,
+        state: OnOff::Off,
+        confirm,
+    }
+}
+
+#[test]
+fn a_dry_run_shows_the_switch_and_leaves_the_radio() {
+    let dry_run = Confirm {
+        dry_run: true,
+        ..Confirm::default()
+    };
+
+    let (exit, out, calls) = switched(&wifi_off(dry_run), "y", Json::Off);
+
+    assert_eq!(exit, Exit::Success);
+    assert!(out.contains("rfkill block wifi"), "{out}");
+    assert_eq!(calls, []);
+}
+
+#[test]
+fn a_dry_run_under_json_prints_the_plan_line_alone() {
+    let dry_run = Confirm {
+        dry_run: true,
+        json: true,
+        ..Confirm::default()
+    };
+
+    let (exit, out, calls) = switched(&wifi_off(dry_run), "y", Json::Lines);
+
+    assert_eq!(exit, Exit::Success);
+    assert_eq!(
+        out,
+        "{\"schema\":1,\"event\":\"plan\",\"steps\":[{\"step\":1,\"command\":[\"rfkill block wifi\"]}]}\n"
+    );
+    assert_eq!(calls, []);
+}
+
+#[test]
+fn the_switch_asks_first() {
+    let (declined, _, untouched) = switched(&wifi_off(Confirm::default()), "n", Json::Off);
+    let (agreed, _, calls) = switched(&wifi_off(Confirm::default()), "y", Json::Off);
+
+    assert_eq!(declined, Exit::Declined);
+    assert_eq!(untouched, []);
+    assert_eq!(agreed, Exit::Success);
+    assert_eq!(calls, [(RadioTarget::Wifi, RadioSwitch::Block)]);
+}
+
+#[test]
+fn yes_under_json_switches_and_ends_with_done() {
+    let yes = Confirm {
+        yes: true,
+        json: true,
+        ..Confirm::default()
+    };
+
+    let flight_on = RadioArgs {
+        radio: Radio::Flight,
+        state: OnOff::On,
+        confirm: yes,
+    };
+
+    let (exit, out, calls) = switched(&flight_on, "n", Json::Lines);
+
+    assert_eq!(exit, Exit::Success);
+    assert!(
+        out.ends_with("{\"schema\":1,\"event\":\"done\",\"ok\":true}\n"),
+        "{out}"
+    );
+    assert_eq!(calls, [(RadioTarget::All, RadioSwitch::Block)]);
+}

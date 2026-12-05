@@ -230,6 +230,10 @@ pub struct SettingSet {
 
     /// The new value, see `settings set --help`.
     pub value: String,
+
+    /// Print the change and stop, without changing anything.
+    #[arg(long)]
+    pub dry_run: bool,
 }
 
 /// Its string is the word clap takes.
