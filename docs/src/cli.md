@@ -200,7 +200,10 @@ Done
 ```
 
 A failed step ends with `✗ … failed`, and the run ends with
-`error: the change did not finish`. A refused password says why and what
+`error: the change did not finish`, with the last five lines of the failed
+step's output under it on standard error, so a reason such as pacman's
+`unable to lock database` shows also when the output goes to a file.
+With `-v` nothing is added under it. A refused password says why and what
 helps. Questions of the programs, such as paru's, are answered by typing.
 
 Each step starts with its place in the plan, such as `[2/5]`, and its

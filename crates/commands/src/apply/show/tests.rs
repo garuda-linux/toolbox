@@ -1,3 +1,5 @@
+mod failed;
+
 use core::cell::Cell;
 use core::time::Duration;
 use std::time::Instant;

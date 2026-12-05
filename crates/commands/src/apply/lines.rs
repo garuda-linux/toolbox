@@ -1,14 +1,21 @@
 //! A step's output cut into lines as a terminal leaves them, for a pipe, a
 //! file, a run without colour and JSON: no escape sequences, and of a
 //! progress bar's redraws only the last. `update > file` would otherwise
-//! keep every redraw of every bar.
+//! keep every redraw of every bar. The last lines say why a step failed.
+
+use std::collections::VecDeque;
 
 use toolbox_pty::final_line;
+
+/// What a failed step shows of its output without `--verbose`.
+const KEPT: usize = 5;
 
 #[derive(Debug, Default)]
 pub struct Lines {
     /// Output after the last line break, its earlier redraws dropped.
     pending: String,
+    /// The last lines with text.
+    last: VecDeque<String>,
 }
 
 impl Lines {
@@ -30,6 +37,10 @@ impl Lines {
             self.pending.drain(..=redraw);
         }
 
+        for line in &done {
+            self.keep(line);
+        }
+
         done
     }
 
@@ -37,10 +48,29 @@ impl Lines {
     /// when that is no text, such as a cursor shown again.
     pub fn rest(&mut self) -> Option<String> {
         let rest = core::mem::take(&mut self.pending);
-        Some(final_line(&rest)).filter(|line| !line.is_empty())
+        let line = Some(final_line(&rest)).filter(|line| !line.is_empty())?;
+        self.keep(&line);
+        Some(line)
+    }
+
+    pub fn last(&self) -> impl Iterator<Item = &str> {
+        self.last.iter().map(String::as_str)
     }
 
     pub fn clear(&mut self) {
         self.pending.clear();
+        self.last.clear();
+    }
+
+    fn keep(&mut self, line: &str) {
+        if line.trim().is_empty() {
+            return;
+        }
+
+        if self.last.len() == KEPT {
+            self.last.pop_front();
+        }
+
+        self.last.push_back(line.to_owned());
     }
 }

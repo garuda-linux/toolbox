@@ -63,8 +63,12 @@ pub struct Show {
     /// error.
     errors: String,
     /// Output cut into the lines a terminal would leave, for a pipe, a file
-    /// or a run without colour. `None` passes it on as it comes.
-    lines: Option<Lines>,
+    /// or a run without colour, and for the last lines of a failed step.
+    lines: Lines,
+    /// The output is shown as [`Lines`] cut it, not as it comes.
+    plain: bool,
+    /// The last lines of a failed step, for under the closing error.
+    failed_lines: Vec<String>,
 }
 
 impl Show {
@@ -87,7 +91,9 @@ impl Show {
             printed: Printed::Nothing,
             stopped: false,
             errors: String::new(),
-            lines: None,
+            lines: Lines::default(),
+            plain: false,
+            failed_lines: Vec::new(),
         }
     }
 
@@ -98,8 +104,8 @@ impl Show {
     }
 
     #[must_use = "the show is only of use once it reports"]
-    pub fn plain(mut self, plain: bool) -> Self {
-        self.lines = plain.then(Lines::default);
+    pub const fn plain(mut self, plain: bool) -> Self {
+        self.plain = plain;
         self
     }
 
@@ -122,6 +128,7 @@ impl Show {
             }
             Report::Step(Event::Started { step }) => {
                 self.begun.insert(*step, (self.clock)());
+                self.lines.clear();
                 let counter = self.paint.dim(&self.counter(*step));
                 let command = format!("{INDENT}{}{counter} {}", self.room, self.command(*step));
                 self.step(&command)
@@ -162,16 +169,12 @@ impl Show {
 
     fn output(&mut self, data: &str) -> String {
         let mut text = self.title_once();
-        let pieces: Vec<String> = self.lines.as_mut().map_or_else(
-            || data.split_inclusive('\n').map(str::to_owned).collect(),
-            |lines| {
-                lines
-                    .push(data)
-                    .into_iter()
-                    .map(|line| line + "\n")
-                    .collect()
-            },
-        );
+        let done = self.lines.push(data);
+        let pieces: Vec<String> = if self.plain {
+            done.into_iter().map(|line| line + "\n").collect()
+        } else {
+            data.split_inclusive('\n').map(str::to_owned).collect()
+        };
 
         for piece in pieces {
             text.push_str(&self.piece(&piece));
@@ -183,7 +186,11 @@ impl Show {
     /// The line a step's output waits to end, as it stands: a question
     /// waits for an answer, and the next output goes on after it.
     pub fn idle(&mut self) -> String {
-        let rest = self.lines.as_mut().and_then(Lines::rest);
+        if !self.plain {
+            return String::new();
+        }
+
+        let rest = self.lines.rest();
         rest.map(|rest| self.piece(&rest)).unwrap_or_default()
     }
 
@@ -204,7 +211,14 @@ impl Show {
     }
 
     fn finished(&mut self, step: StepId, outcome: &Outcome) -> String {
-        let rest = self.idle();
+        let rest = if self.plain {
+            self.idle()
+        } else {
+            // Already on the terminal, kept for the last lines only.
+            self.lines.rest();
+            String::new()
+        };
+
         format!("{rest}{}", self.ended(step, outcome))
     }
 
@@ -216,7 +230,13 @@ impl Show {
             Outcome::Failed {
                 cause: _,
                 cleanup_failed: _,
-            } => (Mark::Problem, format!("{command} failed")),
+            } => {
+                if self.words == Words::Hinted {
+                    self.failed_lines = self.lines.last().map(str::to_owned).collect();
+                }
+
+                (Mark::Problem, format!("{command} failed"))
+            }
             Outcome::Cancelled => {
                 self.stopped = true;
                 (Mark::Off, format!("{command} was cancelled"))
@@ -266,7 +286,13 @@ impl Show {
         } else if self.stopped {
             (self.paint.title("Cancelled", total.as_deref()), false)
         } else {
-            (self.paint.error("the change did not finish"), true)
+            let mut lines = vec![self.paint.error("the change did not finish")];
+            lines.extend(
+                self.failed_lines
+                    .drain(..)
+                    .map(|line| format!("{INDENT}{line}")),
+            );
+            (lines.join("\n"), true)
         };
 
         let apart = if self.printed == Printed::Nothing {

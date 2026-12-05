@@ -1,0 +1,5 @@
+[1;31merror: [0mfailed to init transaction (unable to lock database)
+[1;31merror: [0mcould not lock database: File exists
+  if you're sure a package manager is not already
+  running, you can remove /tmp/pcap/db/db.lck
+[?25l[?25h
