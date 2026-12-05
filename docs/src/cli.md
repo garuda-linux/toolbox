@@ -530,6 +530,17 @@ rights and its previous version kept in
 not overwritten. Files the page only shows are never edited. Without a
 terminal no editor starts and the exit code is 4.
 
+`$VISUAL` and `$EDITOR` only pick one of these editors by the name of the
+program: micro, nano, vim, nvim, vi, helix or hx, emacs, ne, joe and mcedit.
+Arguments and folders in the value are left out. A value that names
+another program, such as `kate` or `code --wait`, or an editor that is not
+installed, is passed over with a warning that names the editor used
+instead:
+
+```text
+warning: $EDITOR is `kate`, which configs edit does not start, using micro instead
+```
+
 `configs show` and `configs edit` end alike when the file cannot be read:
 exit code 6 after a refused password, 5 for a file that does not exist,
 and 8 for a file the page refuses as well. A file larger than 1 MiB, such

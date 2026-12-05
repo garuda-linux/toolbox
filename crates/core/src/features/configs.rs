@@ -6,6 +6,7 @@
 //! its text only.
 
 pub mod diff;
+mod editors;
 mod key;
 pub mod session;
 #[cfg(test)]
@@ -15,6 +16,7 @@ pub mod viewing;
 use std::collections::BTreeSet;
 
 pub use diff::{Change, Diff, Line};
+pub use editors::{PassedOver, choose_editor, passed_over};
 pub use key::{ConfigKey, ConfigKeyError};
 use toolbox_catalog::{ConfigEntry, ConfigFileCatalog, SectionId};
 use toolbox_plan::{
@@ -245,21 +247,6 @@ pub fn view_target(
         Target::Root(path) => Some(path),
         Target::Home(_) => None,
     }
-}
-
-/// The editor for the copy: what `$VISUAL` names, else what `$EDITOR`
-/// names, else the first fallback, each only when it is `installed`. The
-/// variables only pick from the closed list, their text is never run.
-pub fn choose_editor<F>(visual: Option<&str>, editor: Option<&str>, installed: F) -> Option<Editor>
-where
-    F: Fn(Editor) -> bool,
-{
-    [visual, editor]
-        .into_iter()
-        .flatten()
-        .filter_map(Editor::from_variable)
-        .chain(Editor::FALLBACKS)
-        .find(|candidate| installed(*candidate))
 }
 
 /// The editor on the copy, as one user step in the Console.

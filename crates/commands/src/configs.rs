@@ -4,6 +4,7 @@
 //! terminal. The changes are shown, and a yes writes them: a root-owned
 //! file through garuda-toolbox-helper, a file of the user as the user.
 
+mod editor;
 #[cfg(test)]
 mod tests;
 mod unread;
@@ -23,7 +24,7 @@ use toolbox_cli::output::Row;
 use toolbox_cli::suggest::did_you_mean;
 use toolbox_core::features::configs::session::EditedFile;
 use toolbox_core::features::configs::{
-    ConfigKey, Diff, Target, choose_editor, rows, target, view_target, write_plan,
+    ConfigKey, Diff, Target, rows, target, view_target, write_plan,
 };
 use toolbox_plan::{ConfigText, EditCopy, Editor, WritableConfigPath};
 use toolbox_services::catalogs::catalog_dir_from_env;
@@ -229,7 +230,7 @@ fn edit(
         return unknown(&args.key, out);
     };
 
-    let Some(editor) = editor(source) else {
+    let Some(editor) = editor::editor(source, out.settings()) else {
         let text = "no editor found: set EDITOR to micro, nano, vim or another known one";
         crate::say_error(out, text);
         return Exit::Unavailable;
@@ -301,17 +302,6 @@ fn read_for_edit(
             Ok((EditedFile::Home(path), content))
         }
     }
-}
-
-/// `VISUAL`, then `EDITOR`, then the first known editor installed.
-fn editor(source: &dyn ConfigFileSource) -> Option<Editor> {
-    let variable = |name: &str| std::env::var(name).ok().filter(|value| !value.is_empty());
-
-    choose_editor(
-        variable("VISUAL").as_deref(),
-        variable("EDITOR").as_deref(),
-        |editor| source.installed(editor),
-    )
 }
 
 #[expect(clippy::too_many_arguments, reason = "one edit's parts, used once")]

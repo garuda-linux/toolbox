@@ -7,8 +7,8 @@ use toolbox_cli::Exit;
 use toolbox_cli::args::{ConfigEdit, Confirm};
 use toolbox_cli::confirm::Prompt;
 use toolbox_cli::output::Mark;
-use toolbox_core::features::configs::Target;
 use toolbox_core::features::configs::session::EditedFile;
+use toolbox_core::features::configs::{PassedOver, Target};
 use toolbox_exec::ConfigRead;
 use toolbox_plan::{
     ConfigFilePath, ConfigText, Editor, EntryId, FetchRefusal, HomePath, PlannedAction, RootAction,
@@ -18,6 +18,7 @@ use toolbox_state::configs::{ConfigEntrySpec, Found, Listing};
 use toolbox_system::pkexec::{HelperError, Refusal};
 use toolbox_system::{ConfigFileSource, ConfigReadError};
 
+use super::editor::note;
 use super::unread::too_large;
 use super::{
     FileRow, Unread, edit, file_listing, read_for_edit, read_problem, show, unknown, write_back,
@@ -325,5 +326,29 @@ fn a_too_large_file_names_its_size_the_limit_and_a_pager() {
         too_large(&path, None).what,
         "the file was not read: it is larger than the limit of 1.0 MiB\n\
          view it with a pager, such as `less /etc/hosts`"
+    );
+}
+
+#[test]
+fn a_passed_over_editor_is_named_with_the_one_used_instead() {
+    let kate = PassedOver {
+        variable: "EDITOR",
+        value: "kate",
+        listed: false,
+    };
+
+    let vi = PassedOver {
+        variable: "VISUAL",
+        value: "vi",
+        listed: true,
+    };
+
+    assert_eq!(
+        note(&kate, Editor::Micro),
+        "$EDITOR is `kate`, which configs edit does not start, using micro instead"
+    );
+    assert_eq!(
+        note(&vi, Editor::Nano),
+        "$VISUAL is `vi`, which is not installed, using nano instead"
     );
 }
