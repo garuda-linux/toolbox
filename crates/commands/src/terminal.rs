@@ -97,6 +97,21 @@ impl Prompt for Terminal {
     }
 }
 
+/// A script's standard input: no question can be asked.
+#[cfg(test)]
+pub struct NoTerminal;
+
+#[cfg(test)]
+impl Prompt for NoTerminal {
+    fn is_terminal(&self) -> bool {
+        false
+    }
+
+    fn ask(&mut self, _question: &str) -> Option<String> {
+        None
+    }
+}
+
 /// The terminal without echo, line editing or Ctrl+C as a signal, until
 /// dropped. Ctrl+C reaches the reader as a byte instead, and every caller
 /// runs [`interrupt::listen`] first, which counts SIGTERM and SIGHUP, so no

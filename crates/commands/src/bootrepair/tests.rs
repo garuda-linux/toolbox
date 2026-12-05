@@ -1,7 +1,6 @@
 use serde_json::Value;
 use toolbox_cli::Exit;
 use toolbox_cli::args::{Confirm, RepairArgs};
-use toolbox_cli::confirm::Prompt;
 use toolbox_plan::{
     PartitionDevice, Plan, PlannedAction, RepairRoot, RootAction, RootLayout, VolumeDevice,
 };
@@ -9,22 +8,11 @@ use toolbox_state::bootrepair::{Encryption, Firmware, RepairFacts, parse_lsblk};
 
 use super::{pick_target, repair};
 use crate::change::Refused;
+use crate::terminal::NoTerminal;
 
 /// A bare-metal laptop: the running system on `nvme0n1` in LUKS, a free second
 /// Garuda on `nvme1n1p2`.
 const BARE_METAL: &str = toolbox_state::testing::features::bootrepair::BARE_METAL_JSON;
-
-struct NoTerminal;
-
-impl Prompt for NoTerminal {
-    fn is_terminal(&self) -> bool {
-        false
-    }
-
-    fn ask(&mut self, _question: &str) -> Option<String> {
-        None
-    }
-}
 
 fn facts_of(listing: &str) -> RepairFacts {
     RepairFacts {
