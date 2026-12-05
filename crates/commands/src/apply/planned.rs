@@ -4,13 +4,33 @@
 #[cfg(test)]
 mod tests;
 
+use std::io::Write as _;
+
 use toolbox_cli::Exit;
 use toolbox_cli::args::Confirm;
 use toolbox_cli::output::{INDENT, Paint, Row};
 use toolbox_plan::Plan;
 
 use super::events;
-use crate::out::Out;
+use crate::out::{Out, Said, error_object};
+
+/// `--json` without `--yes` or `--dry-run`: nothing on standard output, the
+/// reason on standard error.
+pub fn cannot_ask() -> Exit {
+    write!(std::io::stderr(), "{}", cannot_ask_object()).ok();
+    Exit::NeedsYes
+}
+
+/// The refusal of [`cannot_ask`] as the error object a usage error under
+/// `--json` is.
+pub(super) fn cannot_ask_object() -> String {
+    let said = Said::new(
+        "--json cannot ask before a change\npass --yes to carry it out, or --dry-run to see the plan",
+        None,
+    );
+
+    error_object(&said, Exit::NeedsYes)
+}
 
 /// Shows the plan. `Some` when the command ends here: a dry run, nothing
 /// to do, or a step that would ask with nobody to answer, under `--json`

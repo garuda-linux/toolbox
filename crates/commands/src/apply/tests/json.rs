@@ -172,3 +172,27 @@ fn a_review_is_refused_under_json_before_any_step_runs() {
         "{lines:?}"
     );
 }
+
+/// Standard output stays empty, so the refusal is the object a usage error
+/// under `--json` is, on standard error.
+#[test]
+fn json_without_yes_is_refused_with_an_error_object() {
+    let shown = crate::apply::planned::cannot_ask_object();
+    let parsed: serde_json::Value = serde_json::from_str(&shown).unwrap();
+
+    assert_eq!(parsed["schema"], 1_u64);
+    assert_eq!(
+        parsed["error"]["message"],
+        "--json cannot ask before a change"
+    );
+    assert_eq!(
+        parsed["error"]["hint"],
+        "pass --yes to carry it out, or --dry-run to see the plan"
+    );
+    assert_eq!(parsed["error"]["code"], 4_u64);
+    assert_eq!(parsed["error"]["reason"], "needs-yes");
+    assert!(
+        shown.ends_with("}\n") && shown.matches('\n').count() == 1,
+        "{shown}"
+    );
+}

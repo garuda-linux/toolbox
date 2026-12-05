@@ -123,7 +123,7 @@ fn run(command: Command, runtime: &Runtime, no_pager: bool, mut settings: Output
     {
         // Checked before anything asks, a password included.
         if confirm.cannot_ask() {
-            return apply::cannot_ask(settings);
+            return apply::cannot_ask();
         }
 
         settings.json = Json::Lines;

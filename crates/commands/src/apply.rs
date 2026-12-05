@@ -37,11 +37,11 @@ pub use self::events::{
     warning as warning_line,
 };
 use self::gate::Gate;
-pub use self::planned::planned;
 use self::planned::planned_out;
+pub use self::planned::{cannot_ask, planned};
 use self::show::{Show, Words};
 use super::interrupt::{self, Stopper};
-use crate::out::{Out, OutputSettings};
+use crate::out::Out;
 
 const PLAN: PlanId = PlanId::new(1);
 
@@ -127,7 +127,7 @@ pub fn carry_out_steps(
     out: &mut Out<'_>,
 ) -> Ended {
     if confirm.cannot_ask() {
-        return Ended::early(cannot_ask(out.settings()));
+        return Ended::early(cannot_ask());
     }
 
     let plan = if confirm.yes { plan.unattended() } else { plan };
@@ -201,16 +201,6 @@ pub fn carry_out_steps(
         }
         Some(_) | None => first_run,
     }
-}
-
-/// `--json` without `--yes` or `--dry-run`: nothing on standard output, the
-/// reason on standard error.
-pub fn cannot_ask(settings: OutputSettings) -> Exit {
-    let paint = super::out::stderr_paint(settings.color);
-    let error = paint.error("--json cannot ask before a change");
-    let hint = paint.hint("pass --yes to carry it out, or --dry-run to see the plan");
-    writeln!(std::io::stderr(), "{error}\n{hint}").ok();
-    Exit::NeedsYes
 }
 
 /// A blank line between printed text and the question after it. A
