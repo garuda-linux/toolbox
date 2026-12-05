@@ -371,15 +371,10 @@ fn a_dry_run_shows_the_plan_and_never_goes_with_yes() {
 }
 
 #[test]
-fn status_takes_brief_next_to_json() {
+fn status_takes_brief() {
     let brief = parse(&["status", "--brief"]).unwrap();
     assert!(
         matches!(brief.command, Some(Command::Status(status)) if status.brief && !status.read.json)
-    );
-
-    let both = parse(&["status", "--brief", "--json"]).unwrap();
-    assert!(
-        matches!(both.command, Some(Command::Status(status)) if status.brief && status.read.json)
     );
 }
 

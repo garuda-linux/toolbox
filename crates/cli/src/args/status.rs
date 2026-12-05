@@ -21,8 +21,9 @@ const LONGEST: Duration = Duration::from_hours(24);
 /// `status`: the facts, or one line for a login message.
 #[derive(Clone, Copy, Debug, Default, Args)]
 pub struct StatusArgs {
-    /// One line, such as "2 updates, restart needed" or "all good".
-    #[arg(long)]
+    /// One line, such as "2 updates, restart needed" or "all good". Not
+    /// with `--json`, whose object holds every fact.
+    #[arg(long, conflicts_with = "json")]
     pub brief: bool,
 
     /// Look again and again, and print the facts each time they changed,

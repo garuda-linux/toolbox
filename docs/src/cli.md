@@ -128,7 +128,8 @@ output holds the result alone.
 such as `2 updates, 1 warning, disk space low` or `all good`. Parts that
 could not be read are left out. A last update more than 14 days ago needs
 attention as on Home, and the line names it, such as `last update 16 days
-ago`. `status` ends with exit code 9 when something needs attention, else
+ago`. `--brief` does not go with `--json`, whose object holds every
+fact: the two together end with exit code 2. `status` ends with exit code 9 when something needs attention, else
 with 1 when a part could not be read (see [Exit codes](#exit-codes)).
 
 Besides the update check, `status` names the installed packages (with
@@ -142,7 +143,7 @@ In `--json` they are `packages`, `kernel`, `uptime_hours`, `disk`,
 when they changed, each time under the time they were read, such as
 `14:02`. `--interval` sets the wait, such as `30s`, `5m` or `1h30m`, at
 least one second. It goes with `--brief` (one line per change, behind the
-time) and `--json` (one JSON object per line and change, the shape
+time) or `--json` (one JSON object per line and change, the shape
 `status --json` has). `Ctrl+c`, `SIGTERM` and `SIGHUP` end it with exit
 code 0, the normal way to stop a watch.
 

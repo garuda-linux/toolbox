@@ -63,11 +63,27 @@ fn an_interval_needs_a_watch() {
 }
 
 #[test]
-fn a_watch_takes_brief_and_json() {
-    let both = status(&["status", "--watch", "--brief", "--json"]);
+fn a_watch_takes_brief_or_json() {
+    let brief = status(&["status", "--watch", "--brief"]);
+    let json = status(&["status", "--watch", "--json"]);
 
-    assert!(both.watch && both.brief && both.read.json);
+    assert!(brief.watch && brief.brief && !brief.read.json);
+    assert!(json.watch && json.read.json && !json.brief);
     assert_eq!(Interval::default().duration(), Duration::from_mins(1));
+}
+
+/// The JSON object holds every fact, a brief line would be lost in it.
+#[test]
+fn brief_and_json_are_refused_together() {
+    for argv in [
+        &["status", "--brief", "--json"][..],
+        &["status", "--watch", "--brief", "--json"],
+    ] {
+        let error = parse(argv).unwrap_err();
+
+        assert_eq!(error.kind(), ErrorKind::ArgumentConflict, "{argv:?}");
+        assert_eq!(error.exit_code(), 2_i32, "{argv:?}");
+    }
 }
 
 #[test]
