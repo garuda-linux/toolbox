@@ -89,9 +89,7 @@ pub fn build(
         {
             boot::sdboot::set_onto(args, || system.boot_menu(), snapshot, changes)
         }
-        Queueable::BootSet(args) => {
-            boot::edit_onto(boot::setting(args, snapshot)?, snapshot, changes)
-        }
+        Queueable::BootSet(args) => boot::edit_onto(boot::setting(args)?, snapshot, changes),
         Queueable::Parameter(args, wish) => parameter(args, wish, snapshot, changes),
         Queueable::Tweak(tweak) => {
             crate::tweaks::onto(tweak, snapshot, changes);

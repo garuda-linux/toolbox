@@ -7,6 +7,7 @@ mod tests;
 use std::sync::Arc;
 
 use egui::{Align, Layout, Ui};
+use toolbox_core::features::boot::FIRST_ENTRY;
 use toolbox_core::features::boot::edit::Edit;
 use toolbox_core::features::boot::view::{self, EntryRow, Page};
 use toolbox_gui_kit::UiExt as _;
@@ -30,8 +31,6 @@ use crate::pages::setting_row::{Switch, Words, row, switch_row, wide_control};
 pub(super) const TIMEOUT_MAX: u32 = 300;
 /// The seconds a timeout gets when it turns from a mode into seconds.
 pub(super) const FIRST_SECONDS: u32 = 5;
-/// The fallback of a remembered default: the first entry.
-const FIRST_ENTRY: &str = "0";
 /// Room for the timeout's spin field, steppers and unit included.
 pub(super) const TIMEOUT_WIDTH: f32 = 120.0;
 const TIMEOUT_CONTROL_WIDTH: f32 = 400.0;

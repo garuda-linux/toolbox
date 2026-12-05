@@ -61,6 +61,19 @@ fn without_grub_every_setting_is_refused() {
 }
 
 #[test]
+fn remember_off_after_saved_boots_the_first_entry() {
+    let mut system = grub();
+    let saved = DEFAULTS.replace("GRUB_DEFAULT=0", "GRUB_DEFAULT=saved");
+    system.insert(CurrentGrub(GrubState::read(&saved)));
+
+    let plan = set(&setting(BootKey::Remember, "off"), &system).unwrap();
+    let text = format!("{:?}", plan.steps());
+
+    assert!(!text.contains("\"saved\""), "{text}");
+    assert!(text.contains("Entry(\"0\")"), "{text}");
+}
+
+#[test]
 fn a_kernel_s_entry_becomes_the_default() {
     let menu = GrubMenu::for_platform(GRUB_CFG, GrubPlatform::Efi);
     let plan = default_kernel(&"linux-garuda".parse().unwrap(), &menu, &grub()).unwrap();

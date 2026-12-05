@@ -220,7 +220,7 @@ pub fn set_onto(
     changes: &mut ChangeSet,
 ) -> Result<(), Refused> {
     if is_kernel_key(args.key) {
-        return super::edit_onto(super::setting(args, snapshot)?, snapshot, changes);
+        return super::edit_onto(super::setting(args)?, snapshot, changes);
     }
 
     let menu = menu().ok_or_else(|| {

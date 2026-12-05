@@ -31,6 +31,9 @@ use toolbox_text::OutsideText;
 use crate::domains::{GrubDefaults, KernelSetting, Packages, PlymouthThemes, SdBootKernelDomain};
 use crate::{ChangeSet, Single, Snapshot};
 
+/// The fallback of a remembered default: GRUB's first entry.
+pub const FIRST_ENTRY: &str = "0";
+
 pub static PLYMOUTH_PACKAGE: LazyLock<PackageName> =
     LazyLock::new(|| const { KnownPackage::new("plymouth") }.name());
 

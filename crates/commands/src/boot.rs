@@ -19,7 +19,7 @@ use toolbox_cli::args::{
 };
 use toolbox_core::ChangeSet;
 use toolbox_core::features::boot::edit::{BootEditError, Edit, edit};
-use toolbox_core::features::boot::{Flag, shown};
+use toolbox_core::features::boot::{FIRST_ENTRY, Flag};
 use toolbox_core::features::kernels::set_builds;
 use toolbox_core::features::kernels::view::{BootMenus, Listing};
 use toolbox_plan::sdboot::SdBootMenu;
@@ -170,7 +170,7 @@ pub fn dkms(command: DkmsCommand, runtime: &Runtime, out: &mut Out<'_>) -> Exit 
 /// [`Refused`] for a value the setting does not take, or what the page
 /// refuses.
 pub fn set(args: &BootSet, snapshot: &Snapshot) -> Result<Plan, Refused> {
-    boot_edit(setting(args, snapshot)?, snapshot)
+    boot_edit(setting(args)?, snapshot)
 }
 
 /// The page's edit behind `args`.
@@ -178,7 +178,7 @@ pub fn set(args: &BootSet, snapshot: &Snapshot) -> Result<Plan, Refused> {
 /// # Errors
 ///
 /// [`Refused::Rule`] for a value the setting does not take.
-pub fn setting(args: &BootSet, snapshot: &Snapshot) -> Result<Edit, Refused> {
+pub fn setting(args: &BootSet) -> Result<Edit, Refused> {
     let value = args.value.as_str();
     let change = match args.key {
         BootKey::Default => Edit::Default(value.to_owned()),
@@ -189,9 +189,7 @@ pub fn setting(args: &BootSet, snapshot: &Snapshot) -> Result<Edit, Refused> {
         })?),
         BootKey::Remember => Edit::Remember {
             on: toggle(value)?,
-            fallback: shown(snapshot, &ChangeSet::default())
-                .map(|now| toolbox_text::checked_text(&now.default).to_owned())
-                .unwrap_or_default(),
+            fallback: FIRST_ENTRY.to_owned(),
         },
         BootKey::Submenus => Edit::Submenus(on_off(value)?),
         BootKey::OsProber => Edit::OsProber(on_off(value)?),
