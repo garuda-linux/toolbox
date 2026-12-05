@@ -11,8 +11,8 @@ use egui::{Context, Id};
 use fluent_templates::LanguageIdentifier;
 use toolbox_config::Language;
 pub use toolbox_services::i18n::{
-    Arg, FALLBACK, available, decimal_in, language_from_env, name_of, size_in, text_in, text_or_in,
-    text_with_in,
+    Arg, FALLBACK, available, decimal_in, language_from_env, name_of, offered, size_in, text_in,
+    text_or_in, text_with_in,
 };
 
 /// Makes `language` the one every following [`text`] call uses.
@@ -52,22 +52,6 @@ pub fn language(ctx: &Context) -> LanguageIdentifier {
 
 fn language_id() -> Id {
     Id::unique("toolbox_gui::i18n::language")
-}
-
-/// The languages there are texts for, each under the code the settings
-/// file keeps. A language without such a code cannot be chosen, so it is
-/// logged and left out.
-pub fn offered() -> Vec<(Language, LanguageIdentifier)> {
-    available()
-        .into_iter()
-        .filter_map(|language| match Language::new(language.to_string()) {
-            Ok(code) => Some((code, language)),
-            Err(error) => {
-                tracing::warn!("a language with texts cannot be chosen: {error}");
-                None
-            }
-        })
-        .collect()
 }
 
 /// The language the window shows: the one the settings choose when there

@@ -16,6 +16,7 @@ pub use arg::Arg;
 use fluent_templates::fluent_bundle::FluentValue;
 use fluent_templates::{LanguageIdentifier, Loader as _, langid};
 use parking_lot::Mutex;
+use toolbox_config::Language;
 use toolbox_text::{Unit, size_parts};
 
 /// The language every text exists in and the others fall back to.
@@ -45,6 +46,24 @@ pub fn available() -> Vec<LanguageIdentifier> {
     let mut languages: Vec<LanguageIdentifier> = TEXTS.locales().cloned().collect();
     languages.sort_by_key(ToString::to_string);
     languages
+}
+
+/// The languages the window offers and the command line takes.
+///
+/// Each has texts and comes under the code the settings file keeps. A
+/// language without such a code cannot be chosen, so it is logged and left
+/// out.
+pub fn offered() -> Vec<(Language, LanguageIdentifier)> {
+    available()
+        .into_iter()
+        .filter_map(|language| match Language::new(language.to_string()) {
+            Ok(code) => Some((code, language)),
+            Err(error) => {
+                tracing::warn!("a language with texts cannot be chosen: {error}");
+                None
+            }
+        })
+        .collect()
 }
 
 /// The language the system asks for, as gettext reads it, matched to the

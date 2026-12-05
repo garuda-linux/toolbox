@@ -15,11 +15,12 @@ use toolbox_cli::Exit;
 use toolbox_cli::args::{OnOff, Read, SettingKey, SettingsCommand};
 use toolbox_cli::output::{Row, json};
 use toolbox_config::{
-    AUTOSTART_ENTRY, Autostart, Language, LanguageError, LogLevel, MAX_MINUTES, MIN_MINUTES,
-    Minutes, Paths, RefreshInterval, SettingChange, Settings, SettingsError,
+    AUTOSTART_ENTRY, Autostart, Language, LogLevel, MAX_MINUTES, MIN_MINUTES, Minutes, Paths,
+    RefreshInterval, SettingChange, Settings, SettingsError,
 };
 use toolbox_plan::{SchemeId, Toggle};
 use toolbox_services::catalogs::catalog_dir_from_env;
+use toolbox_services::i18n::offered;
 
 use super::out::Listing;
 use crate::out::{Out, warn};
@@ -34,8 +35,8 @@ pub struct SettingRow {
 /// Why `set` refused a value.
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum SettingError {
-    #[error(transparent)]
-    Language(#[from] LanguageError),
+    #[error("`{value}` is none of {offered} or system")]
+    Language { value: String, offered: String },
     #[error("`{0}` is no number of minutes, {MIN_MINUTES} to {MAX_MINUTES}, or never")]
     Minutes(String),
     #[error(transparent)]
@@ -156,7 +157,7 @@ pub fn change(
 
     Ok(match key {
         SettingKey::Language if value == "system" => SettingChange::Language(None),
-        SettingKey::Language => SettingChange::Language(Some(Language::new(value)?)),
+        SettingKey::Language => SettingChange::Language(Some(language(value)?)),
         SettingKey::UpdateCheck if value == "never" => SettingChange::Refresh(RefreshInterval::Off),
         SettingKey::UpdateCheck => {
             let minutes = value
@@ -260,6 +261,21 @@ pub fn on_off(value: &str) -> Result<bool, OnOffError> {
 
 pub fn on_off_text(on: bool) -> &'static str {
     OnOff::from(on).into()
+}
+
+/// One of the languages the window offers. It shows the system's language
+/// for any other code, so such a code would change nothing.
+fn language(value: &str) -> Result<Language, SettingError> {
+    let offered = offered();
+    if let Some((code, _)) = offered.iter().find(|(code, _)| code.as_str() == value) {
+        return Ok(code.clone());
+    }
+
+    let codes: Vec<&str> = offered.iter().map(|(code, _)| code.as_str()).collect();
+    Err(SettingError::Language {
+        value: value.to_owned(),
+        offered: codes.join(", "),
+    })
 }
 
 fn log_level(value: &str) -> Result<LogLevel, LogLevelError> {

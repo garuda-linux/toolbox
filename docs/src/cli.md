@@ -674,14 +674,17 @@ $ garuda-toolbox settings set dark-scheme nord
 
 `setup apply` turns several of the assistant's choices on in one plan, as its
 summary does. `settings` reads and writes the app's own settings: `language` (a
-code or `system`), `start-at-login`, `update-check` (5 to 1440 minutes or `never`),
+language the app has texts for, such as `de-DE`, or `system`),
+`start-at-login`, `update-check` (5 to 1440 minutes or `never`),
 `user-services`, `copy-reports`, `blur-desktop`, `log-level`, `dark-scheme` and
 `light-scheme` (a colour scheme of that mode, such as `nord` or
 `catppuccin-latte`, or `system` for the desktop's colours).
 `settings get <setting>` prints one value, with `--json` as the object
 `settings list --json` holds for it, such as
 `{"schema": 1, "id": "language", "value": "system"}`. `settings set` changes its one
-setting and keeps the rest of the file. It refuses a file it cannot
+setting and keeps the rest of the file. A value out of range or a language
+without texts is refused with exit code 2, and the message lists what the
+setting takes. It refuses a file it cannot
 understand, which stays as it is. The window and the command line share one settings file. A change in the
 window's Settings page writes its one setting too, so a change made here stays.
 A running window shows a change made here at its next start. Theme and motion are

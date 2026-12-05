@@ -236,7 +236,7 @@ pub struct SettingSet {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, ValueEnum, strum::IntoStaticStr)]
 #[strum(serialize_all = "kebab-case", const_into_str)]
 pub enum SettingKey {
-    /// A language code such as `de`, or `system`.
+    /// A language the app has texts for, such as `de-DE`, or `system`.
     Language,
     /// Open the window at login: on or off.
     StartAtLogin,

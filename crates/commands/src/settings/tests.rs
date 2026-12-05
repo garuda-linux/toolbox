@@ -9,7 +9,7 @@ use crate::out::{Out, OutputSettings};
 #[test]
 fn every_setting_reads_back_what_it_was_set_to() {
     let cases = [
-        (SettingKey::Language, "de"),
+        (SettingKey::Language, "de-DE"),
         (SettingKey::UpdateCheck, "30"),
         (SettingKey::UserServices, "on"),
         (SettingKey::CopyReports, "on"),
@@ -59,7 +59,10 @@ fn bad_values_say_what_they_should_have_been() {
     ));
     assert!(matches!(
         refused(SettingKey::Language, "Deutsch!"),
-        SettingError::Language(_)
+        SettingError::Language {
+            value: _,
+            offered: _
+        }
     ));
     assert_eq!(
         refused(SettingKey::StartAtLogin, "on"),
@@ -282,6 +285,32 @@ fn set_refuses_a_wrong_value_before_it_touches_the_file() {
 
     assert_eq!(exit, Exit::Usage);
     assert_eq!(saved, None);
+}
+
+/// The window offers the languages it has texts for, and shows the
+/// system's language for any other code.
+#[test]
+fn a_language_without_texts_is_refused_with_the_known_ones() {
+    let known: Vec<String> = toolbox_services::i18n::offered()
+        .iter()
+        .map(|(code, _)| code.to_string())
+        .collect();
+
+    assert!(known.contains(&"de-DE".to_owned()), "{known:?}");
+    assert!(known.contains(&"en-US".to_owned()), "{known:?}");
+
+    for code in ["xx", "de"] {
+        let (exit, saved, _) = set_in(None, SettingKey::Language, code);
+
+        assert_eq!(exit, Exit::Usage, "{code}");
+        assert_eq!(saved, None, "{code}");
+        assert_eq!(
+            change(SettingKey::Language, code, &schemes())
+                .unwrap_err()
+                .to_string(),
+            format!("`{code}` is none of {} or system", known.join(", "))
+        );
+    }
 }
 
 #[test]
