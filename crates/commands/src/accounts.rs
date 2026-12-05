@@ -362,25 +362,24 @@ fn rule(refusal: Refusal) -> Refused {
     Refused::page_rule(why::account(refusal))
 }
 
+/// A name that is no account gets the closest known one as a hint.
 fn known_user(refusal: Refusal, user: &UserName, snapshot: &Snapshot) -> Refused {
-    let unknown = matches!(refusal, Refusal::UnknownUser);
-    let known = super::names::user_names(snapshot);
-
-    hinted_if(rule(refusal), unknown, user.as_str(), &known)
-}
-
-fn known_group(refusal: Refusal, group: &GroupName, snapshot: &Snapshot) -> Refused {
-    let unknown = matches!(refusal, Refusal::UnknownGroup);
-    let known = super::names::group_names(snapshot);
-
-    hinted_if(rule(refusal), unknown, group.as_str(), &known)
-}
-
-/// A name that is no account or group gets the closest known one as a hint.
-fn hinted_if(refused: Refused, unknown: bool, wanted: &str, known: &[String]) -> Refused {
-    if unknown {
-        refused.hinted(wanted, known.iter().map(String::as_str))
-    } else {
-        refused
+    if !matches!(refusal, Refusal::UnknownUser) {
+        return rule(refusal);
     }
+
+    let known = super::names::user_names(snapshot);
+    Refused::Unknown(format!("no user is called `{user}`, see `users list`"))
+        .hinted(user.as_str(), known.iter().map(String::as_str))
+}
+
+/// A name that is no group gets the closest known one as a hint.
+fn known_group(refusal: Refusal, group: &GroupName, snapshot: &Snapshot) -> Refused {
+    if !matches!(refusal, Refusal::UnknownGroup) {
+        return rule(refusal);
+    }
+
+    let known = super::names::group_names(snapshot);
+    Refused::Unknown(format!("no group is called `{group}`, see `groups list`"))
+        .hinted(group.as_str(), known.iter().map(String::as_str))
 }

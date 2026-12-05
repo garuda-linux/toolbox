@@ -1,6 +1,7 @@
 use std::collections::BTreeSet;
 
-use toolbox_cli::args::{Confirm, PackageArgs, PackagesOnly, PackagesSearch, Read};
+use toolbox_cli::Exit;
+use toolbox_cli::args::{Confirm, PackageArgs, PackageShow, PackagesOnly, PackagesSearch, Read};
 use toolbox_plan::{PackageName, PlannedAction, RootAction, Toggle};
 use toolbox_state::Snapshot;
 use toolbox_state::packages::{
@@ -12,6 +13,7 @@ use toolbox_system::{PackageIndexSource, ProbeError};
 
 use super::{PackageInfo, change, found, info_text, listing};
 use crate::change::Refused;
+use crate::out::{Out, OutputSettings};
 
 /// gimp installed with its leftover dependency, inkscape on offer.
 struct Index;
@@ -243,10 +245,7 @@ fn the_facts_name_every_field() {
         installed: None,
     };
 
-    let text = info_text(
-        crate::out::paint(crate::out::OutputSettings::default()),
-        &info,
-    );
+    let text = info_text(crate::out::paint(OutputSettings::default()), &info);
 
     for fact in ["extra", "2.0 KiB", "GPL-3.0-or-later", "depends on", "gegl"] {
         assert!(text.contains(fact), "{fact} in {text}");
@@ -271,10 +270,10 @@ fn a_refused_package_change_under_json_is_one_error_line() {
         confirm,
         None,
         &runtime,
-        &mut crate::out::Out::new(&mut out, crate::out::OutputSettings::default()),
+        &mut Out::new(&mut out, OutputSettings::default()),
     );
 
-    assert_eq!(exit, toolbox_cli::Exit::Unavailable);
+    assert_eq!(exit, Exit::Unavailable);
     assert_eq!(
         String::from_utf8(out).unwrap(),
         concat!(
@@ -282,4 +281,23 @@ fn a_refused_package_change_under_json_is_one_error_line() {
             "\n"
         )
     );
+}
+
+/// A name no database has is unknown on this system, as any other name is.
+#[test]
+fn a_package_no_database_has_is_shown_as_unavailable() {
+    let args = PackageShow {
+        package: name("nosuchpkg"),
+        aur: false,
+        read: Read::default(),
+    };
+
+    let mut out = Vec::new();
+    let exit = super::show(
+        &args,
+        &Index,
+        &mut Out::new(&mut out, OutputSettings::default()),
+    );
+
+    assert_eq!(exit, Exit::Unavailable);
 }

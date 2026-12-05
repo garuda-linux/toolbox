@@ -306,7 +306,11 @@ fn an_unknown_account_or_group_hints_at_the_closest_one() {
     };
 
     let refused = lock(&typo, Toggle::On, &snapshot()).unwrap_err();
-    assert!(refused.message().ends_with("did you mean `hopper`?"));
+    assert_eq!(refused.exit(), Exit::Unavailable);
+    assert_eq!(
+        refused.message(),
+        "no user is called `hoper`, see `users list`\ndid you mean `hopper`?"
+    );
 
     let group_typo = GroupArgs {
         group: "audoi".parse().unwrap(),
@@ -314,7 +318,11 @@ fn an_unknown_account_or_group_hints_at_the_closest_one() {
     };
 
     let group_refused = group(&group_typo, Toggle::Off, &snapshot()).unwrap_err();
-    assert!(group_refused.message().ends_with("did you mean `audio`?"));
+    assert_eq!(group_refused.exit(), Exit::Unavailable);
+    assert_eq!(
+        group_refused.message(),
+        "no group is called `audoi`, see `groups list`\ndid you mean `audio`?"
+    );
 }
 
 /// The add-user dialog offers no Administrator switch without `wheel`.

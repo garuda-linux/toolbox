@@ -133,7 +133,7 @@ fn show(args: &PackageShow, source: &dyn PackageIndexSource, out: &mut Out<'_>) 
                 ),
             );
 
-            return Exit::Usage;
+            return Exit::Unavailable;
         }
         Err(error) => return unreadable(&error, out),
     };
@@ -225,7 +225,7 @@ fn show_aur(args: &PackageShow, aur: &dyn AurSource, out: &mut Out<'_>) -> Exit 
                     args.package
                 ),
             );
-            return Exit::Usage;
+            return Exit::Unavailable;
         }
         Err(error) => return aur_unreadable(&error, out),
     };
