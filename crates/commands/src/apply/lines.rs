@@ -5,52 +5,40 @@
 
 use std::collections::VecDeque;
 
-use toolbox_pty::final_line;
+use toolbox_pty::Screen;
 
 /// What a failed step shows of its output without `--verbose`.
 const KEPT: usize = 5;
 
 #[derive(Debug, Default)]
 pub struct Lines {
-    /// Output after the last line break, its earlier redraws dropped.
-    pending: String,
+    screen: Screen,
     /// The last lines with text.
     last: VecDeque<String>,
 }
 
 impl Lines {
-    /// The lines `data` completes. The rest waits for its line break, the
-    /// step's end or a pause.
+    /// The lines `data` makes final. The rest waits for the cursor to
+    /// leave it, the step's end or a pause.
     pub fn push(&mut self, data: &str) -> Vec<String> {
-        self.pending.push_str(data);
-
-        let mut done = Vec::new();
-        if let Some(end) = self.pending.rfind('\n') {
-            let rest = self.pending.split_off(end + 1);
-            let whole = core::mem::replace(&mut self.pending, rest);
-            done.extend(whole.split_inclusive('\n').map(final_line));
-        }
-
-        // A bar that redraws for minutes stays one redraw long. A `\r` at
-        // the end may still be the start of a CRLF.
-        if let Some(redraw) = self.pending.trim_end_matches('\r').rfind('\r') {
-            self.pending.drain(..=redraw);
-        }
-
-        for line in &done {
-            self.keep(line);
-        }
-
+        let done = self.screen.feed(data);
+        self.keep_all(&done);
         done
     }
 
-    /// What waits for a line break, as the terminal shows it now. `None`
-    /// when that is no text, such as a cursor shown again.
-    pub fn rest(&mut self) -> Option<String> {
-        let rest = core::mem::take(&mut self.pending);
-        let line = Some(final_line(&rest)).filter(|line| !line.is_empty())?;
-        self.keep(&line);
-        Some(line)
+    /// What a pause shows, as [`Screen::pause`]: whole lines with their
+    /// line break, the line a question waits on without one.
+    pub fn pause(&mut self) -> Vec<String> {
+        let shown = self.screen.pause();
+        self.keep_all(&shown);
+        shown
+    }
+
+    /// Every line left at the step's end.
+    pub fn rest(&mut self) -> Vec<String> {
+        let rest = self.screen.end();
+        self.keep_all(&rest);
+        rest
     }
 
     pub fn last(&self) -> impl Iterator<Item = &str> {
@@ -58,8 +46,14 @@ impl Lines {
     }
 
     pub fn clear(&mut self) {
-        self.pending.clear();
+        self.screen = Screen::default();
         self.last.clear();
+    }
+
+    fn keep_all(&mut self, lines: &[String]) {
+        for line in lines {
+            self.keep(line);
+        }
     }
 
     fn keep(&mut self, line: &str) {
@@ -71,6 +65,6 @@ impl Lines {
             self.last.pop_front();
         }
 
-        self.last.push_back(line.to_owned());
+        self.last.push_back(line.trim_end_matches('\n').to_owned());
     }
 }

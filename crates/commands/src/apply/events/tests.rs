@@ -299,6 +299,10 @@ fn an_output_line_holds_no_escape_and_no_redraw() {
             step,
             data: PACMAN_404_STDOUT.to_owned(),
         }),
+        step(1, |step| Event::Finished {
+            step,
+            outcome: Outcome::Succeeded,
+        }),
     ]);
 
     let output: Vec<serde_json::Value> = text
@@ -309,7 +313,7 @@ fn an_output_line_holds_no_escape_and_no_redraw() {
 
     let said: Vec<&str> = output
         .iter()
-        .map(|line| line["line"].as_str().unwrap())
+        .filter_map(|line| line["line"].as_str())
         .collect();
 
     for line in &said {

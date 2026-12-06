@@ -1,10 +1,13 @@
 //! ANSI escape sequences in program output, removed for logs and plain
 //! reports.
 
+mod screen;
 #[cfg(test)]
 mod tests;
 
 use core::str::Chars;
+
+pub use screen::Screen;
 
 pub const ESCAPE: char = '\u{1b}';
 
@@ -88,14 +91,4 @@ fn skip_escape(chars: &mut Chars<'_>) {
         }
         _ => {}
     }
-}
-
-/// One line of a program's output as a terminal leaves it, without its
-/// line break: escape sequences and control characters gone, and of the
-/// redraws each `\r` starts only the last, as a progress bar ends.
-#[must_use = "the line is returned, the input is unchanged"]
-pub fn final_line(line: &str) -> String {
-    let stripped = strip_ansi(line);
-    let ended = stripped.trim_end_matches(['\r', '\n']);
-    ended.rsplit('\r').next().unwrap_or_default().to_owned()
 }

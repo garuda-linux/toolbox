@@ -183,15 +183,15 @@ impl Show {
         text
     }
 
-    /// The line a step's output waits to end, as it stands: a question
+    /// The lines a step's output waits to end, as they stand: a question
     /// waits for an answer, and the next output goes on after it.
     pub fn idle(&mut self) -> String {
         if !self.plain {
             return String::new();
         }
 
-        let rest = self.lines.rest();
-        rest.map(|rest| self.piece(&rest)).unwrap_or_default()
+        let shown = self.lines.pause();
+        shown.iter().map(|piece| self.piece(piece)).collect()
     }
 
     fn piece(&mut self, piece: &str) -> String {
@@ -211,11 +211,13 @@ impl Show {
     }
 
     fn finished(&mut self, step: StepId, outcome: &Outcome) -> String {
-        let rest = if self.plain {
-            self.idle()
+        let rest = self.lines.rest();
+        let rest: String = if self.plain {
+            rest.iter()
+                .map(|line| self.piece(&format!("{line}\n")))
+                .collect()
         } else {
             // Already on the terminal, kept for the last lines only.
-            self.lines.rest();
             String::new()
         };
 

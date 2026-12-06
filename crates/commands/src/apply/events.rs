@@ -176,7 +176,7 @@ impl Events {
     fn finished(&mut self, step: StepId, outcome: &Outcome) -> String {
         let number = self.number(step);
         let mut text = String::new();
-        if let Some(line) = self.lines.rest() {
+        for line in self.lines.rest() {
             text.push_str(&json_line(&Line::Output {
                 step: number,
                 line: &line,
