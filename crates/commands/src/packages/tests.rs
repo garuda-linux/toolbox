@@ -11,7 +11,7 @@ use toolbox_state::packages::{
 use toolbox_state::parts::{InstalledPackages, SyncPackages};
 use toolbox_system::{PackageIndexSource, ProbeError};
 
-use super::wish::left_out;
+use super::wish::{left_out, left_out_of};
 use super::{PackageInfo, change, found, info_text, listing};
 use crate::change::Refused;
 use crate::out::{Out, OutputSettings};
@@ -187,8 +187,22 @@ fn several_packages_are_removed_in_one_step() {
 fn a_package_that_is_as_asked_already_is_left_out_of_the_others() {
     assert_eq!(removed("inkscape gimp"), ["gimp"]);
     assert_eq!(
-        left_out(&args("inkscape gimp").packages, Toggle::Off, &snapshot()).collect::<Vec<_>>(),
+        left_out(&args("inkscape gimp").packages, Toggle::Off, &snapshot()),
         ["`inkscape` is not installed, it is left out"]
+    );
+}
+
+/// The refusal says what is wrong, so no package is named as left out
+/// of a change that does not run.
+#[test]
+fn a_refused_change_leaves_nothing_out() {
+    let typed = args("inkscape gimp nosuch");
+    let planned = change(&typed, Toggle::On, &snapshot());
+
+    assert!(planned.is_err(), "{planned:?}");
+    assert_eq!(
+        left_out_of(&planned, &typed.packages, Toggle::On, &snapshot()),
+        Vec::<String>::new()
     );
 }
 

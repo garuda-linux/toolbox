@@ -112,7 +112,7 @@ impl Queueable<'_> {
             | Self::Merge(_) => return Vec::new(),
         };
 
-        crate::packages::left_out(packages, want, system).collect()
+        crate::packages::left_out(packages, want, system)
     }
 }
 

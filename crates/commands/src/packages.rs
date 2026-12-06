@@ -43,7 +43,8 @@ pub fn command(command: PackagesCommand, runtime: &Runtime, out: &mut Out<'_>) -
         PackagesCommand::Remove(args) => {
             let system = system();
             let planned = change(&args, Toggle::Off, &system);
-            wish::warn_left_out(&args.packages, Toggle::Off, &system, out.settings());
+            let packages = &args.packages;
+            wish::warn_left_out(&planned, packages, Toggle::Off, &system, out.settings());
             run(planned, args.confirm, None, runtime, out)
         }
     }
@@ -69,7 +70,13 @@ fn install_command(args: &PackageInstall, runtime: &Runtime, out: &mut Out<'_>) 
         install(args, &aur, &system)
     };
 
-    wish::warn_left_out(&args.packages, Toggle::On, &system, out.settings());
+    wish::warn_left_out(
+        &planned,
+        &args.packages,
+        Toggle::On,
+        &system,
+        out.settings(),
+    );
 
     run(planned, args.confirm, None, runtime, out)
 }

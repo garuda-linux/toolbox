@@ -66,32 +66,49 @@ pub fn change_onto(
     wishes_onto(&args.packages, want, snapshot, changes)
 }
 
-/// A warning for each of `packages` that is as `want` asks already, while
-/// others still change.
+/// A warning for each of `packages` that [`left_out_of`] names.
 pub fn warn_left_out(
+    planned: &Result<Plan, Refused>,
     packages: &[PackageName],
     want: Toggle,
     snapshot: &Snapshot,
     settings: OutputSettings,
 ) {
-    for note in left_out(packages, want, snapshot) {
+    for note in left_out_of(planned, packages, want, snapshot) {
         warn(settings, &note);
     }
 }
 
-pub fn left_out<'a>(
-    packages: &'a [PackageName],
+/// [`left_out`] of a change that `planned`. A refusal says what is wrong,
+/// so it names none.
+pub fn left_out_of(
+    planned: &Result<Plan, Refused>,
+    packages: &[PackageName],
     want: Toggle,
-    snapshot: &'a Snapshot,
-) -> impl Iterator<Item = String> + 'a {
-    let changes = packages
-        .iter()
-        .any(|package| !settled(package, want, snapshot));
+    snapshot: &Snapshot,
+) -> Vec<String> {
+    if planned.is_err() {
+        return Vec::new();
+    }
 
-    packages
+    left_out(packages, want, snapshot)
+}
+
+/// A note for each of `packages` that is as `want` asks already, while
+/// others still change.
+pub fn left_out(packages: &[PackageName], want: Toggle, snapshot: &Snapshot) -> Vec<String> {
+    let (settled, open): (Vec<_>, Vec<_>) = packages
         .iter()
-        .filter(move |package| changes && settled(package, want, snapshot))
-        .map(move |package| format!("`{package}` is {}, it is left out", state(want)))
+        .partition(|package| settled(package, want, snapshot));
+
+    if open.is_empty() {
+        return Vec::new();
+    }
+
+    settled
+        .into_iter()
+        .map(|package| format!("`{package}` is {}, it is left out", state(want)))
+        .collect()
 }
 
 /// Nothing to do only when every package is as `want` asks already.
