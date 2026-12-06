@@ -9,6 +9,7 @@
 mod tests;
 
 mod aur;
+mod boot;
 mod cache;
 
 use core::time::Duration;
@@ -24,16 +25,12 @@ use toolbox_cli::args::{BootKey, SettingKey};
 use toolbox_cli::complete::{Names, PackState, Shade};
 use toolbox_config::LogLevel;
 use toolbox_core::ChangeSet;
-use toolbox_core::features::boot::shown;
-use toolbox_core::features::boot::view::entries;
 use toolbox_core::features::discover::Apps;
-use toolbox_core::features::kernels::view::BootMenus;
 use toolbox_core::features::maintenance::page::{AUR_UPGRADE, operation_keys, repairs};
-use toolbox_plan::{
-    ConfigFilePath, GRUB_CONFIG, GrubMenu, GrubPlatform, PackageName, UnitScope, VariantArray as _,
-};
+use toolbox_plan::{ConfigFilePath, PackageName, UnitScope, VariantArray as _};
 use toolbox_services::catalogs::catalog_dir_from_env;
 use toolbox_services::configs::specs;
+use toolbox_services::i18n::offered;
 use toolbox_services::page::PageId;
 use toolbox_state::Snapshot;
 use toolbox_state::parts::AvailableShells;
@@ -44,6 +41,8 @@ use toolbox_system::{
     SyncSource as _, SystemBoot, SystemConfigFiles, SystemModules,
 };
 
+use self::boot::{boot_entry_names, kernels};
+pub use self::boot::{installed_kernel_names, kernel_names, parameter_names};
 use super::act::toggle_pages;
 use super::locales::{PackRow, pack_rows};
 use super::{catalogs, guide, lists};
@@ -85,15 +84,14 @@ fn read(names: Names) -> Vec<String> {
         Names::Services(scope) => services(scope),
         Names::Switches => switch_ids(&toggle_pages(&catalogs())),
         Names::Apps => app_ids(&catalogs().apps.apps),
-        Names::Kernels => kernel_names(&with(Libalpm::system().linux_packages())),
+        Names::Kernels => kernel_names(&kernels()),
+        Names::InstalledKernels => installed_kernel_names(&kernels()),
         Names::Locales => locale_names(&with(EtcLocales::system().supported())),
         Names::Users => user_names(&with(EtcAccounts::system().accounts())),
         Names::Groups => group_names(&with(EtcAccounts::system().accounts())),
         Names::ConfigFiles => config_keys(),
         Names::Tasks => task_ids(),
-        Names::BootEntries => std::fs::read_to_string(Path::new("/").join(GRUB_CONFIG))
-            .map(|config| entry_ids(&config, toolbox_system::grub_platform(Path::new("/"))))
-            .unwrap_or_default(),
+        Names::BootEntries => boot_entry_names(),
         Names::Drivers => driver_names(&with(SystemModules::system().facts())),
         Names::Pages => page_names(),
         Names::AppCategories => app_categories(),
@@ -108,14 +106,13 @@ fn read(names: Names) -> Vec<String> {
             .collect(),
         Names::BootKeys => keys::<BootKey>(),
         Names::SettingKeys => keys::<SettingKey>(),
-        Names::ColourSchemes(shade) => {
-            let mode = match shade {
-                Shade::Dark => SchemeMode::Dark,
-                Shade::Light => SchemeMode::Light,
-            };
-
-            scheme_names(&catalogs().colour_schemes, mode)
+        Names::ColourSchemes(Shade::Dark) => {
+            scheme_names(&catalogs().colour_schemes, SchemeMode::Dark)
         }
+        Names::ColourSchemes(Shade::Light) => {
+            scheme_names(&catalogs().colour_schemes, SchemeMode::Light)
+        }
+        Names::Languages => language_names(),
         Names::BootValues | Names::SettingValues => Vec::new(),
         Names::OfferedPackages => Libalpm::system()
             .offered()
@@ -162,13 +159,6 @@ pub fn guide_pages() -> Vec<String> {
         .iter()
         .map(|page| guide::name_of(page).to_owned())
         .collect()
-}
-
-pub fn parameter_names(snapshot: &Snapshot) -> Vec<String> {
-    shown(snapshot, &ChangeSet::default())
-        .and_then(|now| now.parameters)
-        .map(|parameters| parameters.iter().map(ToString::to_string).collect())
-        .unwrap_or_default()
 }
 
 /// What the language packs are found from: the databases and the
@@ -254,14 +244,6 @@ where
         .collect()
 }
 
-pub fn kernel_names(snapshot: &Snapshot) -> Vec<String> {
-    lists::kernels(snapshot, BootMenus::default())
-        .unwrap_or_default()
-        .into_iter()
-        .map(|row| row.name.as_str().to_owned())
-        .collect()
-}
-
 /// The locales as the locales commands take them, `de_DE.UTF-8`.
 pub fn locale_names(snapshot: &Snapshot) -> Vec<String> {
     toolbox_core::features::locales::all_rows(snapshot, &ChangeSet::default())
@@ -299,13 +281,6 @@ pub fn task_ids() -> Vec<String> {
                 .into_iter()
                 .map(|row| row.repair.key().to_owned()),
         )
-        .collect()
-}
-
-pub fn entry_ids(config: &str, platform: GrubPlatform) -> Vec<String> {
-    entries(Some(&GrubMenu::for_platform(config, platform)))
-        .into_iter()
-        .map(|row| row.entry.as_str().to_owned())
         .collect()
 }
 
@@ -368,6 +343,13 @@ pub fn config_keys() -> Vec<String> {
     super::configs::files(&catalog, &listing)
         .into_iter()
         .map(|row| row.key)
+        .collect()
+}
+
+fn language_names() -> Vec<String> {
+    core::iter::once("system")
+        .chain(offered().iter().map(|(code, _)| code.as_str()))
+        .map(str::to_owned)
         .collect()
 }
 

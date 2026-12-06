@@ -8,10 +8,11 @@ use toolbox_state::accounts::{Accounts, Group, User};
 use toolbox_state::locales::{SupportedLocales, parse_supported};
 use toolbox_state::parts::AvailableShells;
 
+use super::boot::{boot_entries, entry_ids};
 use super::{
-    app_categories, app_category, entry_ids, group_names, guide_pages, locale_names, pack_names,
-    package_names, page_names, parameter_names, read, shell_names, switch_ids, task_ids,
-    user_names,
+    app_categories, app_category, group_names, guide_pages, installed_kernel_names, kernel_names,
+    locale_names, pack_names, package_names, page_names, parameter_names, read, shell_names,
+    switch_ids, task_ids, user_names,
 };
 use crate::locales::PackRow;
 
@@ -200,6 +201,53 @@ fn the_scheme_names_are_system_then_the_modes_schemes() {
     assert!(dark.contains(&"nord".to_owned()));
     assert!(!dark.contains(&"nord-light".to_owned()));
     assert_eq!(light.get(1).map(String::as_str), Some("catppuccin-latte"));
+}
+
+#[test]
+fn the_languages_are_system_then_those_the_setting_takes() {
+    let offered = toolbox_services::i18n::offered();
+    let codes = offered.iter().map(|(code, _)| code.as_str());
+    let languages = read(Names::Languages);
+
+    assert_eq!(
+        languages,
+        core::iter::once("system").chain(codes).collect::<Vec<_>>()
+    );
+    assert!(languages.contains(&"de-DE".to_owned()), "{languages:?}");
+}
+
+#[test]
+fn headers_take_only_installed_kernels() {
+    let snapshot = toolbox_core::testing::features::kernels::system();
+
+    assert_eq!(installed_kernel_names(&snapshot), ["linux", "linux-lts"]);
+    assert!(kernel_names(&snapshot).contains(&"linux-zen".to_owned()));
+}
+
+/// Only a `grub.cfg` the user may not read sends a Tab to the kept ids.
+#[test]
+fn boot_entries_come_from_the_kept_ids_where_grub_cfg_is_roots() {
+    use std::io::ErrorKind::{NotFound, PermissionDenied};
+
+    let file = tempfile::NamedTempFile::new().unwrap();
+    std::fs::write(file.path(), "gnulinux-simple-x\n").unwrap();
+    let kept = Some(file.path());
+
+    let from = |read: std::io::Result<String>, at| boot_entries(read, GrubPlatform::Efi, at);
+
+    assert_eq!(
+        from(Err(PermissionDenied.into()), kept),
+        ["gnulinux-simple-x"]
+    );
+    assert_eq!(from(Err(NotFound.into()), kept), Vec::<String>::new());
+    assert_eq!(
+        from(Err(PermissionDenied.into()), None),
+        Vec::<String>::new()
+    );
+    assert_eq!(
+        from(Ok(GRUB_CFG.to_owned()), kept),
+        entry_ids(GRUB_CFG, GrubPlatform::Efi)
+    );
 }
 
 #[test]

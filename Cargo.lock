@@ -5910,6 +5910,7 @@ dependencies = [
  "toolbox-config",
  "toolbox-core",
  "toolbox-exec",
+ "toolbox-fs",
  "toolbox-https",
  "toolbox-instance",
  "toolbox-plan",

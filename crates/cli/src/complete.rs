@@ -47,10 +47,10 @@ const PLACES: &[Place] = &[
     (&["apps", "install"], "id", Names::Apps),
     (&["apps", "remove"], "id", Names::Apps),
     (&["kernels", "install"], "kernel", Names::Kernels),
-    (&["kernels", "remove"], "kernel", Names::Kernels),
-    (&["kernels", "headers"], "kernel", Names::Kernels),
-    (&["kernels", "default"], "kernel", Names::Kernels),
-    (&["dkms", "build"], "kernel", Names::Kernels),
+    (&["kernels", "remove"], "kernel", Names::InstalledKernels),
+    (&["kernels", "headers"], "kernel", Names::InstalledKernels),
+    (&["kernels", "default"], "kernel", Names::InstalledKernels),
+    (&["dkms", "build"], "kernel", Names::InstalledKernels),
     (&["maintenance", "run"], "task", Names::Tasks),
     (&["maintenance", "reset"], "entries", Names::ResetEntries),
     (&["locales", "enable"], "locale", Names::Locales),
@@ -114,6 +114,8 @@ pub enum Names {
     Switches,
     Apps,
     Kernels,
+    /// The installed kernels, for the commands that refuse any other.
+    InstalledKernels,
     Locales,
     Users,
     Groups,
@@ -133,6 +135,8 @@ pub enum Names {
     BootValues,
     SettingKeys,
     SettingValues,
+    /// `system` and the languages the app has texts for.
+    Languages,
     /// `system` and the app's own colour schemes of dark or light mode.
     ColourSchemes(Shade),
     /// The packages the sync databases offer, as last synced.
@@ -278,6 +282,8 @@ fn wanted(names: Names, words: &[String]) -> Option<Names> {
         | Names::Switches
         | Names::Apps
         | Names::Kernels
+        | Names::InstalledKernels
+        | Names::Languages
         | Names::Locales
         | Names::Users
         | Names::Groups
@@ -339,7 +345,8 @@ fn setting_values(words: &[String]) -> Option<Names> {
         SettingKey::LogLevel => Some(Names::LogLevels),
         SettingKey::DarkScheme => Some(Names::ColourSchemes(Shade::Dark)),
         SettingKey::LightScheme => Some(Names::ColourSchemes(Shade::Light)),
-        SettingKey::Language | SettingKey::UpdateCheck | SettingKey::Aur => None,
+        SettingKey::Language => Some(Names::Languages),
+        SettingKey::UpdateCheck | SettingKey::Aur => None,
     }
 }
 

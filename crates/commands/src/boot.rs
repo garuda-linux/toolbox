@@ -26,6 +26,7 @@ use toolbox_plan::{
     DefaultEntry, DkmsBuild as Build, GrubMenu, GrubPicture, GrubThemeFile, GrubTimeout,
     PackageName, Plan, Toggle,
 };
+use toolbox_services::boot_menu::kept::Keeping;
 use toolbox_services::dkms::{DkmsError, dkms_answer};
 use toolbox_state::Snapshot;
 use toolbox_state::boot::BootLoader;
@@ -291,8 +292,14 @@ pub fn edit_onto(
     )
 }
 
+fn menu_source(settings: OutputSettings) -> Keeping<SystemBootMenu> {
+    Keeping::new(SystemBootMenu::system(Arc::new(super::root::helper(
+        settings,
+    ))))
+}
+
 pub fn default_menus(settings: OutputSettings) -> DefaultMenus {
-    let source = SystemBootMenu::system(Arc::new(super::root::helper(settings)));
+    let source = menu_source(settings);
     match source.menu(&Arc::new(AtomicBool::new(false))) {
         MenuRead::Known(grub) => DefaultMenus {
             grub: Some(grub),
@@ -314,7 +321,7 @@ pub fn default_menus(settings: OutputSettings) -> DefaultMenus {
 }
 
 pub fn read_menu(settings: OutputSettings) -> Option<GrubMenu> {
-    let source = SystemBootMenu::system(Arc::new(super::root::helper(settings)));
+    let source = menu_source(settings);
     match source.menu(&Arc::new(AtomicBool::new(false))) {
         MenuRead::Known(menu) => Some(menu),
         other @ (MenuRead::SdBoot(_)

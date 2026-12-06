@@ -1,6 +1,7 @@
 //! Where the Boot page's read of the boot menu stands. Page state, so it
 //! lives here and not in `toolbox-system`, which only reads the menu.
 
+pub mod kept;
 #[cfg(test)]
 mod tests;
 

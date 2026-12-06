@@ -31,8 +31,10 @@ fn fake(names: Names) -> Vec<String> {
         Names::SetupChoices => &["firefox", "strawberry-player"],
         Names::KernelParameters => &["quiet", "nowatchdog"],
         Names::ResetEntries => &["bash", "fish"],
-        Names::Kernels
-        | Names::Locales
+        Names::Kernels => &["linux", "linux-lts", "linux-zen"],
+        Names::InstalledKernels => &["linux", "linux-lts"],
+        Names::Languages => &["system", "de-DE", "en-US"],
+        Names::Locales
         | Names::Users
         | Names::Groups
         | Names::ConfigFiles
@@ -172,7 +174,10 @@ fn a_setting_offers_its_own_values() {
     let language = ["settings", "set", "language", ""].map(String::from);
 
     assert_eq!(wanted(Names::SettingValues, &log), Some(Names::LogLevels));
-    assert_eq!(wanted(Names::SettingValues, &language), None);
+    assert_eq!(
+        wanted(Names::SettingValues, &language),
+        Some(Names::Languages)
+    );
 
     let dark = ["settings", "set", "dark-scheme", ""].map(String::from);
     let light = ["settings", "set", "light-scheme", ""].map(String::from);
@@ -184,6 +189,23 @@ fn a_setting_offers_its_own_values() {
         wanted(Names::SettingValues, &light),
         Some(Names::ColourSchemes(Shade::Light))
     );
+}
+
+#[test]
+fn only_install_offers_kernels_that_are_not_installed() {
+    assert_eq!(
+        completed(&["garuda-toolbox", "kernels", "install", "linux-"]),
+        ["linux-lts", "linux-zen"]
+    );
+
+    for line in [
+        &["garuda-toolbox", "kernels", "headers", "linux-"][..],
+        &["garuda-toolbox", "kernels", "remove", "linux-"],
+        &["garuda-toolbox", "kernels", "default", "linux-"],
+        &["garuda-toolbox", "dkms", "build", "--kernel", "linux-"],
+    ] {
+        assert_eq!(completed(line), ["linux-lts"], "{line:?}");
+    }
 }
 
 #[test]

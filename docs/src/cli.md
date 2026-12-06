@@ -27,7 +27,14 @@ AUR's packages from the copy of its package list that `packages search
 one it offers no AUR names until `packages search --aur` or the window
 fetched it.
 Language packs, guide pages, the Setup Assistant's choices and the kernel
-parameters of `boot param remove` complete as well.
+parameters of `boot param remove` complete as well, and so do `system` and
+the app's languages for `settings set language`. `kernels remove`,
+`kernels headers`, `kernels default` and `dkms build --kernel` complete
+only the installed kernels. Only root may read `/boot/grub/grub.cfg` on
+Garuda, so `boot set default` completes the entries the last read of the
+boot menu kept: `boot entries`, `boot set default`, `kernels list` or the
+Boot page, run as you, keep them in
+`$XDG_CACHE_HOME/garuda-toolbox/boot-entries`.
 Completion never asks for a password and offers nothing for a part it
 cannot read. Without the package, load it by hand:
 `source <(COMPLETE=bash garuda-toolbox)` in bash,

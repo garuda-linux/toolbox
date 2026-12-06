@@ -38,6 +38,7 @@ use toolbox_plan::protocol::Mode;
 use toolbox_privatebin::{PrivateBinTransport, Transport};
 use toolbox_services::address::{AddressSource, KdeGeoIp};
 use toolbox_services::apply::{self, ApplyHandle, HelperLauncher, Launcher as _};
+use toolbox_services::boot_menu::kept::Keeping;
 use toolbox_services::diagnostics::{DiagnosticsLink, DryRunTransport};
 use toolbox_services::queue::{self, Queue, Restored};
 use toolbox_system::mirrors::{MirrorRanking, RateMirrors};
@@ -154,7 +155,7 @@ pub fn helper_services(
 
     let boot = BootSetup {
         runtime: handle.clone(),
-        menu: Arc::new(SystemBootMenu::system(launcher)),
+        menu: Arc::new(Keeping::new(SystemBootMenu::system(launcher))),
         chooser: Arc::new(PortalChooser::new(handle.clone())),
     };
 
