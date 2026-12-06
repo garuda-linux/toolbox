@@ -9,6 +9,12 @@
   the self-test, the helper integration tests and the PKGBUILD.
 - prek hooks (`nix/git-hooks.nix`) run clippy, cargo-shear, file sizes, `toolbox-lint`,
   treefmt, trufflehog and commitizen on every commit.
+- The `jscpd` hook (`scripts/jscpd.sh`) fails on exact clones that the
+  changed files add over HEAD. HEAD's clones live in the git-ignored
+  `.jscpd-baseline.json`. Without `jscpd` on PATH it skips, so CI does not
+  run it. `.jscpd.json` holds the scan settings for the hook, the MCP
+  server and the editor: Rust, shell, Nix and en-US Fluent, without tests,
+  fixtures and derive lists.
 - The `tests` check adds `cargo test --doc`, since nextest runs no doc
   tests. Advisories need the network, so the GitLab job `advisories` runs
   them on every default-branch and tag pipeline and a pipeline schedule.

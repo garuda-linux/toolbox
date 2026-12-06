@@ -1,0 +1,21 @@
+{
+  "format": ["rust", "bash", "nix", "ftl"],
+  "ignore": [
+    "reference/**",
+    "target/**",
+    "**/fixtures/**",
+    "**/tests/**",
+    "**/tests.rs",
+    "**/testing.rs",
+    "**/testing/**",
+    "crates/services/i18n/de-DE/**"
+  ],
+  "ignorePattern": [
+    "#\\[derive\\([^\\]]*\\)\\]",
+    "(\\|\\s*Self::\\w+(\\([^)]*\\))?\\s*){3,}"
+  ],
+  "gitignore": true,
+  "kind": ["exact", "similar"],
+  "maxGapLines": 3,
+  "similarity": 0.85
+}

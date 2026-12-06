@@ -43,5 +43,12 @@ gitHooksLib.${pkgs.stdenv.hostPlatform.system}.run {
       always_run = true;
       pass_filenames = false;
     };
+
+    jscpd = {
+      enable = true;
+      entry = "scripts/jscpd.sh";
+      files = "\\.(rs|sh|nix|ftl)$";
+      pass_filenames = false;
+    };
   };
 }

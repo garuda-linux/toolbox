@@ -21,3 +21,5 @@ docs/src/images/*.new.png
 /reference/
 
 **/tests/failures/
+
+/.jscpd-baseline.json
