@@ -23,6 +23,7 @@ use toolbox_system::skel::shelf::{
 
 use crate::act::run;
 use crate::change::Refused;
+use crate::interrupt::Ask;
 use crate::out::{Listing, Out, unavailable};
 use crate::terminal::Terminal;
 use crate::{catalogs, filter};
@@ -216,16 +217,8 @@ fn carry_out(
         }
     }
 
-    if confirm.dry_run {
-        return Exit::Success;
-    }
-
-    if !confirm.json {
-        crate::apply::set_apart(prompt, confirm.asking(), out);
-    }
-
-    if let Some(refused) = crate::interrupt::asked(prompt, confirm.asking(), None, runtime, out) {
-        return refused;
+    if let Some(ended) = crate::apply::confirmed(prompt, confirm, Ask::CONTINUE, runtime, out) {
+        return ended;
     }
 
     let outcome = reset(entries, folders.skel_root, folders.home);

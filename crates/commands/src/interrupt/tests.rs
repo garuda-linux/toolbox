@@ -4,7 +4,7 @@ use toolbox_cli::Exit;
 use toolbox_cli::confirm::Asking;
 use toolbox_services::apply::ApplyCommand;
 
-use super::{Presses, Signal, Stopper, asked, command, note};
+use super::{Ask, Presses, Signal, Stopper, asked, command, note};
 use crate::terminal::NoTerminal;
 use crate::testing::under_json;
 
@@ -90,8 +90,15 @@ fn a_press_is_ctrl_c() {
 fn a_question_without_a_terminal_says_why_it_ends_with_4() {
     let runtime = tokio::runtime::Runtime::new().unwrap();
 
-    let (exit, stdout, kept) =
-        under_json(|out| asked(&mut NoTerminal, Asking::Ask, None, runtime.handle(), out));
+    let (exit, stdout, kept) = under_json(|out| {
+        asked(
+            &mut NoTerminal,
+            Asking::Ask,
+            Ask::CONTINUE,
+            runtime.handle(),
+            out,
+        )
+    });
 
     assert_eq!((exit, stdout.as_str()), (Some(Exit::NeedsYes), ""));
     let said = serde_json::to_string(&kept).unwrap();

@@ -12,6 +12,7 @@ use toolbox_state::network::{DefaultRoute, RadioAccess, RadioSwitch, RadioTarget
 use toolbox_system::{NetworkSource, ProbeError};
 
 use super::super::radio;
+use super::super::radio::label;
 use crate::out::{Json, Out, OutputSettings};
 
 /// Radios the session may switch, each switch remembered.
@@ -45,7 +46,22 @@ impl NetworkSource for Switches {
     }
 }
 
+/// Remembers each question it was asked, and declines.
+#[derive(Default)]
+struct Heard(Vec<String>);
+
 pub(super) struct Answer(pub(super) &'static str);
+
+impl Prompt for Heard {
+    fn is_terminal(&self) -> bool {
+        true
+    }
+
+    fn ask(&mut self, question: &str) -> Option<String> {
+        self.0.push(question.to_owned());
+        Some("n".to_owned())
+    }
+}
 
 impl Prompt for Answer {
     fn is_terminal(&self) -> bool {
@@ -101,7 +117,10 @@ fn a_dry_run_shows_the_switch_and_leaves_the_radio() {
     let (exit, out, calls) = switched(&wifi_off(dry_run), "y", Json::Off);
 
     assert_eq!(exit, Exit::Success);
-    assert!(out.contains("rfkill block wifi"), "{out}");
+    assert_eq!(
+        out,
+        "◆ Plan · 1 step\n└─ Turn off Wi-Fi\n   rfkill block wifi\n\nhint: run it without --dry-run to carry it out\n"
+    );
     assert_eq!(calls, []);
 }
 
@@ -156,4 +175,41 @@ fn yes_under_json_switches_and_ends_with_done() {
         "{out}"
     );
     assert_eq!(calls, [(RadioTarget::All, RadioSwitch::Block)]);
+}
+
+#[test]
+fn each_switch_is_labelled_by_what_it_turns_on_or_off() {
+    assert_eq!(
+        label(RadioTarget::Wifi, RadioSwitch::Unblock),
+        "Turn on Wi-Fi"
+    );
+    assert_eq!(
+        label(RadioTarget::Bluetooth, RadioSwitch::Block),
+        "Turn off Bluetooth"
+    );
+    assert_eq!(
+        label(RadioTarget::All, RadioSwitch::Block),
+        "Turn on flight mode"
+    );
+    assert_eq!(
+        label(RadioTarget::All, RadioSwitch::Unblock),
+        "Turn off flight mode"
+    );
+}
+
+#[test]
+fn the_switch_asks_as_every_change_does() {
+    let runtime = tokio::runtime::Runtime::new().unwrap();
+    let mut heard = Heard::default();
+    let mut sink = Vec::new();
+
+    radio(
+        &wifi_off(Confirm::default()),
+        Arc::new(Switches::default()),
+        &mut heard,
+        runtime.handle(),
+        &mut Out::new(&mut sink, OutputSettings::default()),
+    );
+
+    assert_eq!(heard.0, ["◇ Run it? [y/N] "]);
 }

@@ -19,6 +19,8 @@ pub enum Program {
     Dkms,
     Dmesg,
     DracutRebuild,
+    /// Lists the installed fonts, so the command line knows its glyphs.
+    FcList,
     GarudaChroot,
     GarudaHealth,
     GarudaInxi,
@@ -92,6 +94,7 @@ impl Program {
             Self::Dkms => "/usr/bin/dkms",
             Self::Dmesg => "/usr/bin/dmesg",
             Self::DracutRebuild => "/usr/bin/dracut-rebuild",
+            Self::FcList => "/usr/bin/fc-list",
             Self::GarudaChroot => "/usr/bin/garuda-chroot",
             Self::GarudaHealth => "/usr/bin/garuda-health",
             Self::GarudaInxi => "/usr/bin/garuda-inxi",

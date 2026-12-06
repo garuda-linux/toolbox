@@ -18,11 +18,12 @@ use toolbox_config::{
     AUTOSTART_ENTRY, Autostart, Language, LogLevel, MAX_MINUTES, MIN_MINUTES, Minutes, Paths,
     RefreshInterval, SettingChange, Settings, SettingsError,
 };
-use toolbox_plan::{SchemeId, Toggle};
+use toolbox_plan::{Area, SchemeId, Toggle};
 use toolbox_services::catalogs::catalog_dir_from_env;
 use toolbox_services::i18n::offered;
 
 use super::out::Listing;
+use crate::apply::Branch;
 use crate::out::{Out, warn};
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -107,9 +108,14 @@ fn planned(key: SettingKey, value: &str, schemes: &ColourSchemeCatalog, out: &mu
         return usage(&error.to_string(), out);
     }
 
-    let paint = out.paint();
-    let step = format!("set {} to {value}", key.into_str());
-    let plan = paint.list("Planned", Some("1 step"), &[], &[Row::plain([step])]);
+    let paint = out.paint().glyphs(crate::apply::glyphs(true));
+    let step = Branch {
+        label: "Change a setting of the toolbox",
+        area: Area::ConfigFiles,
+        lines: vec![format!("set {} to {value}", key.into_str())],
+    };
+
+    let plan = crate::apply::tree_of(paint, &[step]);
     let hint = paint.hint("run it without --dry-run to carry it out");
     writeln!(out, "{plan}\n{hint}");
     Exit::Success

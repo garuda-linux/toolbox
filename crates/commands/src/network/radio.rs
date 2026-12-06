@@ -6,10 +6,13 @@ use tokio::runtime::Handle;
 use toolbox_cli::Exit;
 use toolbox_cli::args::{Confirm, Radio, RadioArgs};
 use toolbox_cli::confirm::Prompt;
-use toolbox_cli::output::Row;
+use toolbox_cli::output::Glyphs;
+use toolbox_plan::Area;
 use toolbox_state::network::{RadioAccess, RadioSwitch, RadioTarget, rfkill_arguments};
 use toolbox_system::{NetworkActions as _, NetworkSource, SystemActions};
 
+use crate::apply::Branch;
+use crate::interrupt::Ask;
 use crate::out::{Out, failure, say_error, unavailable};
 
 /// The switch runs at once through rfkill or NetworkManager, as the page
@@ -50,17 +53,13 @@ pub(super) fn radio(
 
     let confirm = args.confirm;
     let command = format!("rfkill {}", rfkill_arguments(target, switch).join(" "));
-    planned(command, confirm, out);
-    if confirm.dry_run {
-        return Exit::Success;
-    }
-
-    if !confirm.json {
-        crate::apply::set_apart(prompt, confirm.asking(), out);
-    }
-
-    if let Some(refused) = crate::interrupt::asked(prompt, confirm.asking(), None, runtime, out) {
-        return refused;
+    let glyphs = crate::apply::glyphs(!confirm.json);
+    planned(label(target, switch), command, glyphs, confirm, out);
+    let question = crate::apply::question(glyphs, 1);
+    if let Some(ended) =
+        crate::apply::confirmed(prompt, confirm, Ask::Question(&question), runtime, out)
+    {
+        return ended;
     }
 
     let switched = SystemActions::new(source).set_radio(target, switch);
@@ -80,17 +79,41 @@ pub(super) fn radio(
 }
 
 /// The one step as a plan is shown, with the hint of a dry run.
-fn planned(command: String, confirm: Confirm, out: &mut Out<'_>) {
+fn planned(
+    label: &'static str,
+    command: String,
+    glyphs: Glyphs,
+    confirm: Confirm,
+    out: &mut Out<'_>,
+) {
     if confirm.json {
         write!(out, "{}", crate::apply::plan_line(&[vec![command]]));
         return;
     }
 
-    let paint = out.paint();
-    let rows = [Row::plain([command])];
-    write!(out, "{}", paint.list("Planned", Some("1 step"), &[], &rows));
+    let paint = out.paint().glyphs(glyphs);
+    let step = Branch {
+        label,
+        area: Area::Network,
+        lines: vec![command],
+    };
+
+    write!(out, "{}", crate::apply::tree_of(paint, &[step]));
     if confirm.dry_run {
         let hint = paint.hint("run it without --dry-run to carry it out");
         writeln!(out, "\n{hint}");
+    }
+}
+
+/// What the switch turns on or off. Blocking every radio turns flight
+/// mode on.
+pub(super) const fn label(target: RadioTarget, switch: RadioSwitch) -> &'static str {
+    match (target, switch) {
+        (RadioTarget::Wifi, RadioSwitch::Unblock) => "Turn on Wi-Fi",
+        (RadioTarget::Wifi, RadioSwitch::Block) => "Turn off Wi-Fi",
+        (RadioTarget::Bluetooth, RadioSwitch::Unblock) => "Turn on Bluetooth",
+        (RadioTarget::Bluetooth, RadioSwitch::Block) => "Turn off Bluetooth",
+        (RadioTarget::All, RadioSwitch::Block) => "Turn on flight mode",
+        (RadioTarget::All, RadioSwitch::Unblock) => "Turn off flight mode",
     }
 }

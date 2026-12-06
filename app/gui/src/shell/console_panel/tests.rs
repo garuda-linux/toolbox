@@ -332,6 +332,8 @@ fn a_running_plan_shows_the_terminal_cursor() {
             id: StepId::new(1),
             commands: vec!["pacman -S firefox".to_owned()],
             kind: StepKind::Plain,
+            label: "Install packages",
+            area: toolbox_plan::Area::Packages,
         }],
     });
     harness.run();

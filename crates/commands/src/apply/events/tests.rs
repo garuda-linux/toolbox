@@ -6,7 +6,7 @@ use toolbox_core::features::console::StepKind;
 use toolbox_core::testing::features::packages::mirror::PACMAN_404_STDOUT;
 use toolbox_plan::protocol::{Event, Failure, Outcome};
 use toolbox_plan::{
-    PackageName, Plan, PlannedAction, RootAction, ShellPath, StepId, TargetList, UserAction,
+    Area, PackageName, Plan, PlannedAction, RootAction, ShellPath, StepId, TargetList, UserAction,
     UserName,
 };
 use toolbox_services::apply::{HelperFault, Listed, PlanId, Problem, Report};
@@ -21,6 +21,8 @@ fn listed(number: u32, command: &str) -> Listed {
         id: StepId::new(number),
         commands: vec![command.to_owned()],
         kind: StepKind::Plain,
+        label: "",
+        area: Area::Packages,
     }
 }
 

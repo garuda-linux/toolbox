@@ -15,7 +15,7 @@ use tokio::process::Command as Process;
 use tokio::sync::mpsc::unbounded_channel;
 use toolbox_core::features::console::StepKind;
 use toolbox_plan::protocol::{Event, Failure, Mode, Outcome, encode};
-use toolbox_plan::{Plan, PlannedAction, RootAction, StepId, UserAction};
+use toolbox_plan::{Area, Plan, PlannedAction, RootAction, StepId, UserAction};
 use toolbox_system::pkexec::Refusal;
 
 use super::{
@@ -113,6 +113,8 @@ fn started() -> Report {
             id: StepId::new(1),
             commands: vec!["pacman-key --refresh-keys".to_owned()],
             kind: StepKind::Plain,
+            label: "Refresh the keyring",
+            area: Area::UpdateRepair,
         }],
     }
 }

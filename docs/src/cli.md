@@ -188,36 +188,44 @@ their install reason.
 When the helper cannot use the build folder, or paru gives no build order,
 paru updates them instead, running as you.
 
-Before anything changes, the command lists the steps under **Planned** and
-asks `Continue? [y/N]`. Only `y` or `yes` goes on. Then the password dialog
-asks for your password, as in the window, and **Running** shows each step
-as it starts, its program's output indented under it, and how it ended. A
-closing line tells how it went:
+Before anything changes, the command shows the plan, each step with what
+it does and its commands dimmed under it, and asks `Run 3 steps? [y/N]`,
+or `Run it? [y/N]` for a single step. Only `y` or `yes` goes on. Then the
+password dialog asks for your password, as in the window, and each step
+shows as it starts, its program's output behind a line on the left, and
+how it ended with the time it took. A line of the program wider than the
+terminal ends in `…` instead of wrapping. A closing line tells how it went:
 
 ```text
-Planned  (1 step)
+◆ Plan · 2 steps
+├─ Refresh the keyring
+│  pacman-key --refresh-keys
+└─ Restart services
+   systemctl restart -- sshd.service
 
-  systemctl restart -- sshd.service
+◇ Run 2 steps? [y/N] y
 
-Continue? [y/N] y
+● Refresh the keyring  1/2
+│  ==> Updating trust database...
+✓ Refresh the keyring                                12.0s
+● Restart services  2/2
+✓ Restart services                                    0.3s
 
-Running
-
-  systemctl restart -- sshd.service
-  ● systemctl restart -- sshd.service done
-
-Done
+◆ Done · 2 steps in 12.6s
 ```
 
-A failed step ends with `✗ … failed`, and the run ends with
-`error: the change did not finish`, with the last five lines of the failed
-step's output under it on standard error, so a reason such as pacman's
-`unable to lock database` shows also when the output goes to a file.
-With `-v` nothing is added under it. A refused password says why and what
-helps. Questions of the programs, such as paru's, are answered by typing.
+A failed step ends with `✗ … failed`, its last lines stay above it, and
+the run ends with `◆ Not finished · 1 of 2 steps`. Standard error then
+names the step and its exit code on an `error:` line, with a `hint:` line
+under it. When standard output goes to a pipe or a file, the step's last
+lines follow the `error:` line in place of the hint, so the terminal still
+shows why. A refused password or a helper that stopped says why and what
+helps. Every `error:` and `hint:` line comes after the closing line.
+Questions of the
+programs, such as paru's, are answered by typing.
 
-Each step starts with its place in the plan, such as `[2/5]`, and its
-last line says how long it took. The closing line says how long the whole
+Each step of several starts with its place in the plan, such as `2/5`,
+and its last line says how long it took. The closing line says how long the whole
 command worked, the work before the plan included, such as ranking the
 mirrors, but not the wait for your answer. `--dry-run` on any command that changes
 the system prints the plan and ends with 0, without asking or changing
@@ -233,7 +241,14 @@ a progress bar keeps only the last state of each line, also of the bars
 pacman draws over several lines. Those lines come a few lines late, once
 the program cannot draw them again, or when it waits at a question. A
 question of the program without its line break shows once the program
-waits. Each list has a title with its count,
+waits. The plan and the run of a change keep their signs in a pipe or
+file, so a log shows how each step ended. A terminal with a Nerd Font,
+found through `fc-list` from fontconfig, gets the font's glyphs for them,
+unless the session is over SSH or on the Linux console. Each step then
+shows an icon for what it changes: packages, services, users, boot,
+network, configuration files, update and repair, or diagnostics. Without a UTF-8
+locale they are plain ASCII. `GARUDA_TOOLBOX_GLYPHS=nerd`, `unicode` or
+`ascii` picks the set. Each list has a title with its count,
 and a `hint:` line names the command that acts on it. `--json` gives the
 same data for scripts.
 
@@ -248,7 +263,8 @@ password, the command starts polkit's text agent `pkttyagent` for itself
 and stops it when it ends. It does so also when standard input comes from a
 file or `/dev/null`, as long as the command runs in the foreground of its
 terminal. A command in the background, such as one started with `&`, starts
-the agent only when its standard input is the terminal. A desktop agent of
+no agent: it runs on when no password is needed, and otherwise pkexec's
+own question waits until you bring the command back with `fg`. A desktop agent of
 the session still asks first.
 When pkttyagent is missing or does not start, pkexec asks on its own.
 
@@ -283,8 +299,9 @@ pipe.
 rest. Standard error says `warning: stopping after this step, press Ctrl+C
 again to stop it now`. A second `Ctrl+c` stops the running step at once.
 Its cleanup still runs, such as an unmount. Either way the command waits
-for the helper, shows the steps that did not run as cancelled, ends with
-`Cancelled` and exit code 130. After `queue apply`, what did not run stays
+for the helper, marks the running step `⊘ … cancelled` and the steps that
+did not run `○ … not run`, ends with
+`◆ Cancelled · 0 of 2 steps` and exit code 130. After `queue apply`, what did not run stays
 in the queue. Under `--json` the note is a `warning` line.
 
 While `queue apply` runs, a window that opens does not load the queue, and
@@ -310,7 +327,7 @@ a build needs the window or a polkit agent. Apply it there.
 `Ctrl+c`. The first lets the running step end, a second stops it. The
 command then ends with 143 for `SIGTERM` or 129 for `SIGHUP`, which is 128
 plus the number of the first signal that came, as a shell reports it.
-A signal at `Continue? [y/N]`, at a name to type, at a password or passphrase
+A signal at `Run it? [y/N]` or another question, at a name to type, at a password or passphrase
 question, or while the editor of `configs edit` is open ends the command with
 the same codes before anything changes. The terminal's echo comes back and the
 private copy of the edited file is removed.
@@ -725,7 +742,8 @@ language the app has texts for, such as `de-DE`, or `system`),
 `settings list --json` holds for it, such as
 `{"schema": 1, "id": "language", "value": "system"}`. `settings set` changes its one
 setting and keeps the rest of the file, without a question. With
-`--dry-run` it checks the value and prints the change without writing it.
+`--dry-run` it checks the value and prints the change as a plan without
+writing it.
 A value out of range or a language without texts is refused with exit code
 2, and the message lists what the setting takes. It refuses a file it cannot
 understand, which stays as it is. The window and the command line share one settings file. A change in the

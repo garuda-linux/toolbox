@@ -706,8 +706,7 @@ and cannot check it. What keeps the rest of the disk out:
 - pkexec's own text prompt fails with the right password on polkit 127
   and 128 (polkit-org/polkit#686). So the command line, when `/dev/tty`
   opens and its process group is the terminal's foreground group
-  (`tcgetpgrp` equals `getpgrp`, also with standard input from a file), or
-  else when standard input is a terminal, runs
+  (`tcgetpgrp` equals `getpgrp`, also with standard input from a file), runs
   `/usr/bin/pkttyagent --process <own pid> --fallback --notify-fd 1` as
   the user before its first pkexec
   (`crates/commands/src/agent.rs`, `toolbox_system::Pkttyagent`). It
@@ -715,7 +714,9 @@ and cannot check it. What keeps the rest of the disk out:
   polkit registered it, at most 5 seconds. The agent gets SIGTERM when
   the command ends and as its parent-death signal. Missing or refused, it
   is logged at warn and pkexec asks alone. Never through sudo, in a dry
-  run or in the window.
+  run or in the window. In the background the agent's read of the
+  terminal stops the whole process group with SIGTTIN, also when no
+  password is needed, so a background job starts none.
 - pkexec is `/usr/bin/pkexec`. A development build also takes a root-owned
   setuid `pkexec` from `PATH`. `toolbox_system::pkexec` classifies every
   refusal.

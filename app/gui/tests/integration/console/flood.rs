@@ -5,8 +5,8 @@ use egui_kittest::kittest::Queryable as _;
 use toolbox_core::features::console::StepKind;
 use toolbox_gui::waking::Wake;
 use toolbox_gui::{App, Setup};
-use toolbox_plan::StepId;
 use toolbox_plan::protocol::{Event, Outcome};
+use toolbox_plan::{Area, StepId};
 use toolbox_services::apply::{ApplyHandle, Listed, PlanId, Report};
 
 use crate::common::{HEIGHT, window};
@@ -29,6 +29,8 @@ fn flood() -> Vec<Report> {
                 id: step,
                 commands: vec!["pacman -S java-runtime".to_owned()],
                 kind: StepKind::Plain,
+                label: "Install packages",
+                area: Area::Packages,
             }],
         },
         Report::Step(Event::Started { step }),

@@ -1,10 +1,10 @@
 use toolbox_cli::args::Confirm;
-use toolbox_cli::output::{Paint, Style};
+use toolbox_cli::output::{Glyphs, Paint, Style};
 use toolbox_plan::{
     PackageName, Plan, PlannedAction, RootAction, ShellPath, TargetList, UserAction, UserName,
 };
 
-use super::{planned, planned_out};
+use super::{planned, planned_out, question, tree};
 use crate::out::{Out, OutputSettings};
 
 fn shell_change() -> Plan {
@@ -54,4 +54,63 @@ fn a_review_stays_in_the_printed_plan_under_yes() {
 
     assert_eq!(exit, None);
     assert!(String::from_utf8(out).unwrap().contains("octopi-git"));
+}
+
+fn three_steps() -> Plan {
+    Plan::new([
+        PlannedAction::Root(RootAction::RefreshKeyring),
+        shell_change().steps()[0].action.clone(),
+        PlannedAction::Root(RootAction::GenerateGrubConfig),
+    ])
+}
+
+#[test]
+fn a_change_shows_its_plan_as_a_tree_of_labelled_steps() {
+    assert_eq!(
+        tree(Paint::new(Style::Plain), &three_steps()),
+        "◆ Plan · 3 steps\n\
+         ├─ Refresh the keyring\n\
+         │  pacman-key --refresh-keys\n\
+         ├─ Change a login shell\n\
+         │  check that /usr/bin/fish is listed in /etc/shells\n\
+         │  chsh -s /usr/bin/fish -- ada\n\
+         └─ Generate the GRUB menu\n\
+         \x20  LANG=<locale.conf> grub-mkconfig -o /boot/grub/grub.cfg\n"
+    );
+}
+
+#[test]
+fn the_tree_dims_its_branches_and_commands_on_a_terminal() {
+    let plan = Plan::new([PlannedAction::Root(RootAction::RefreshKeyring)]);
+
+    assert_eq!(
+        tree(Paint::new(Style::Color).glyphs(Glyphs::Ascii), &plan),
+        "\u{1b}[1m#\u{1b}[0m \u{1b}[1mPlan\u{1b}[0m \u{1b}[2m-\u{1b}[0m \u{1b}[2m1 step\u{1b}[0m\n\
+         \u{1b}[2m`-\u{1b}[0m Refresh the keyring\n\
+         \x20  \u{1b}[2mpacman-key --refresh-keys\u{1b}[0m\n"
+    );
+}
+
+#[test]
+fn the_question_counts_the_steps() {
+    assert_eq!(
+        question(Glyphs::Unicode, three_steps().steps().len()),
+        "◇ Run 3 steps? [y/N] "
+    );
+    assert_eq!(
+        question(Glyphs::Ascii, shell_change().steps().len()),
+        "? Run it? [y/N] "
+    );
+}
+
+#[test]
+fn nerd_glyphs_show_each_step_s_area_icon_before_its_label() {
+    let plan = Plan::new([PlannedAction::Root(RootAction::RefreshKeyring)]);
+
+    assert_eq!(
+        tree(Paint::new(Style::Plain).glyphs(Glyphs::Nerd), &plan),
+        "◆ Plan · 1 step\n\
+         └─ \u{f0ad} Refresh the keyring\n\
+         \x20  pacman-key --refresh-keys\n"
+    );
 }

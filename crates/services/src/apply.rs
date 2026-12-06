@@ -22,7 +22,7 @@ use tokio::sync::Mutex;
 use tokio::sync::mpsc::{UnboundedReceiver, unbounded_channel};
 use toolbox_core::features::console::{HelperFailure, StepKind};
 use toolbox_plan::protocol::{Answer, Event, TerminalSize};
-use toolbox_plan::{Plan, Segment, StepId};
+use toolbox_plan::{Area, Plan, Segment, StepId};
 use toolbox_system::pkexec::Refusal;
 use tracing::Instrument as _;
 use zeroize::Zeroize as _;
@@ -56,6 +56,9 @@ pub struct Listed {
     pub id: StepId,
     pub commands: Vec<String>,
     pub kind: StepKind,
+    /// What the step does in a few words, for the command line.
+    pub label: &'static str,
+    pub area: Area,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -300,6 +303,8 @@ async fn run_plan(id: PlanId, plan: Plan, run: &mut Run<'_>, launcher: &Arc<dyn 
             id: step.id,
             commands: step.action.commands(),
             kind: StepKind::of(&step.action),
+            label: step.action.label(),
+            area: step.action.area(),
         })
         .collect();
 

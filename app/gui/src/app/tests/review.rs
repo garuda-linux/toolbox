@@ -3,7 +3,7 @@
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
 use toolbox_core::features::console::StepKind;
-use toolbox_plan::StepId;
+use toolbox_plan::{Area, StepId};
 
 use crate::app::{App, Setup};
 use crate::apply::{Listed, PlanId, Report};
@@ -34,6 +34,8 @@ fn running(steps: &[&str]) -> Harness<'static, App> {
                 id,
                 commands: vec![(*line).to_owned()],
                 kind,
+                label: "",
+                area: Area::Packages,
             }
         })
         .collect();

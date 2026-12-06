@@ -1,0 +1,13 @@
+gpg: /tmp/pcap3/gnupg/trustdb.gpg: trustdb created
+gpg: no ultimately trusted keys found
+gpg: starting migration from earlier GnuPG versions
+gpg: porting secret keys from '/tmp/pcap3/gnupg/secring.gpg' to gpg-agent
+gpg: migration succeeded
+[1m[32m==>(B[m[1m Generating pacman master key. This may take some time.(B[m
+gpg: Generating pacman keyring master key...
+gpg: directory '/tmp/pcap3/gnupg/openpgp-revocs.d' created
+gpg: revocation certificate stored as '/tmp/pcap3/gnupg/openpgp-revocs.d/A6B2D62A6563E387D7E4624770D6356101E461BE.rev'
+gpg: Done
+[1m[32m==>(B[m[1m Updating trust database...(B[m
+gpg: marginals needed: 3  completes needed: 1  trust model: pgp
+gpg: depth: 0  valid:   1  signed:   0  trust: 0-, 0q, 0n, 0m, 0f, 1u

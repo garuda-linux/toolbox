@@ -1,18 +1,26 @@
-//! The plan as the command line shows it before it runs: a list of steps,
+//! The plan as the command line shows it before it runs: a tree of steps,
 //! or JSON Lines under `--json`.
 
 #[cfg(test)]
 mod tests;
 
-use std::io::Write as _;
+use core::fmt::Write as _;
+use std::io::{IsTerminal as _, Write as _};
 
 use toolbox_cli::Exit;
 use toolbox_cli::args::Confirm;
-use toolbox_cli::output::{INDENT, Paint, Row};
-use toolbox_plan::Plan;
+use toolbox_cli::output::{Glyph, Glyphs, INDENT, Paint, Row};
+use toolbox_plan::{Area, Plan};
 
-use super::events;
+use super::{events, headline, steps};
 use crate::out::{Out, Said, error_object};
+
+/// A step as the plan's tree shows it.
+pub struct Branch {
+    pub label: &'static str,
+    pub area: Area,
+    pub lines: Vec<String>,
+}
 
 /// `--json` without `--yes` or `--dry-run`: nothing on standard output, the
 /// reason on standard error.
@@ -74,7 +82,7 @@ pub(super) fn planned_out(
         return Some(Exit::Success);
     }
 
-    write!(out, "{}", planned(paint, plan));
+    write!(out, "{}", tree(paint, plan));
     if confirm.dry_run {
         let hint = paint.hint("run it without --dry-run to carry it out");
         writeln!(out, "\n{hint}");
@@ -93,13 +101,6 @@ pub(super) fn planned_out(
 }
 
 pub fn planned(paint: Paint, plan: &Plan) -> String {
-    let count = plan.steps().len();
-    let summary = if count == 1 {
-        "1 step".to_owned()
-    } else {
-        format!("{count} steps")
-    };
-
     let rows: Vec<Row> = plan
         .steps()
         .iter()
@@ -110,5 +111,68 @@ pub fn planned(paint: Paint, plan: &Plan) -> String {
         })
         .collect();
 
+    let summary = steps(plan.steps().len());
     paint.list("Planned", Some(&summary), &[], &rows)
+}
+
+fn tree(paint: Paint, plan: &Plan) -> String {
+    let branches: Vec<Branch> = plan
+        .steps()
+        .iter()
+        .map(|step| Branch {
+            label: step.action.label(),
+            area: step.action.area(),
+            lines: step.action.command_lines(),
+        })
+        .collect();
+
+    tree_of(paint, &branches)
+}
+
+/// `◆ Plan · 3 steps`, then each step on a branch with its label, its
+/// command lines dimmed under it.
+pub fn tree_of(paint: Paint, branches: &[Branch]) -> String {
+    let mut text = headline(paint, "Plan", &steps(branches.len())) + "\n";
+
+    let last = branches.len().saturating_sub(1);
+    for (index, step) in branches.iter().enumerate() {
+        let (branch, under) = if index == last {
+            (Glyph::LastBranch, " ".to_owned())
+        } else {
+            (Glyph::Branch, paint.sign(Glyph::Gutter))
+        };
+
+        let icon = paint
+            .icon(step.area)
+            .map_or_else(String::new, |icon| format!("{icon} "));
+
+        writeln!(text, "{} {icon}{}", paint.sign(branch), step.label).ok();
+        for line in &step.lines {
+            writeln!(text, "{under}  {}", paint.dim(line)).ok();
+        }
+    }
+
+    text
+}
+
+/// The signs of a plan that is `shown` as text, and of its run. Only a
+/// plan shown on a terminal asks fontconfig for a Nerd Font, a pipe or a
+/// script never waits for it.
+pub fn glyphs(shown: bool) -> Glyphs {
+    let shown = shown && std::io::stdout().is_terminal();
+
+    Glyphs::choose(
+        |key| std::env::var_os(key),
+        || shown && toolbox_system::nerd_font_installed(),
+    )
+}
+
+/// `◇ Run 3 steps? [y/N]`, or `Run it?` for one step.
+pub fn question(glyphs: Glyphs, count: usize) -> String {
+    let what = match count {
+        1 => "it".to_owned(),
+        many => steps(many),
+    };
+
+    format!("{} Run {what}? [y/N] ", glyphs.sign(Glyph::Question))
 }

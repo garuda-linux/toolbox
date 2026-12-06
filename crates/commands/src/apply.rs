@@ -8,58 +8,58 @@ mod tests;
 mod elapsed;
 mod ended;
 mod events;
+mod follow;
 mod gate;
-mod lines;
+mod gutter;
 mod look;
 mod planned;
+mod resize;
 mod said;
 mod show;
 mod typing;
 
+use core::num::NonZeroUsize;
 use core::time::Duration;
-use std::io::{IsTerminal as _, Write as _};
+use std::io::IsTerminal as _;
 use std::sync::Arc;
 use std::time::Instant;
 
+use crossbeam_channel::Receiver;
 use tokio::runtime::Handle;
 use toolbox_cli::Exit;
 use toolbox_cli::args::Confirm;
 use toolbox_cli::confirm::{Asking, Prompt, consent};
-use toolbox_cli::output::Style;
-use toolbox_plan::protocol::{Event, Outcome};
+use toolbox_cli::output::{Glyph, Paint, Style};
 use toolbox_plan::{Plan, PlannedAction, RootAction, UserAction};
-use toolbox_services::apply::{
-    self, ApplyCommand, ApplyHandle, HelperFault, Launcher, PlanId, Problem, Report,
-};
+use toolbox_services::apply::{self, ApplyCommand, ApplyHandle, Launcher, PlanId, Report};
 use toolbox_services::waking::Wake;
-use toolbox_system::pkexec::Refusal;
 
 pub use self::ended::Ended;
-use self::ended::{exit_of, stopped};
 use self::events::Events;
 pub use self::events::{
     done as done_line, error as error_line, nothing as nothing_lines, plan_line,
     warning as warning_line,
 };
+use self::follow::follow;
 use self::gate::Gate;
 use self::look::Look;
 use self::planned::planned_out;
-pub use self::planned::{cannot_ask, planned};
+pub use self::planned::{Branch, cannot_ask, glyphs, planned, question, tree_of};
+use self::resize::program_size;
 use self::show::{Show, Words};
 use super::interrupt::{self, Stopper};
 use crate::out::Out;
 
 const PLAN: PlanId = PlanId::new(1);
 
-/// How long output may rest before a line without its break is shown, as
-/// a question waits so for its answer.
-const PAUSE: Duration = Duration::from_millis(300);
-
 struct Running {
     service: ApplyHandle,
     gate: Gate,
+    /// Ready when the terminal was resized, never off a terminal.
+    resized: Receiver<()>,
 }
 
+#[derive(Clone)]
 struct Attempt<'a> {
     runtime: &'a Handle,
     launcher: Arc<dyn Launcher>,
@@ -69,6 +69,7 @@ struct Attempt<'a> {
     json: bool,
     /// The command's work before the question, for the closing time.
     prepared: Duration,
+    paint: Paint,
 }
 
 #[expect(
@@ -107,7 +108,9 @@ pub fn carry_out_steps(
     }
 
     let plan = if confirm.yes { plan.unattended() } else { plan };
-    let paint = out.paint();
+    let count = plan.steps().len();
+    let glyphs = glyphs(!confirm.json && count > 0);
+    let paint = out.paint().glyphs(glyphs);
     if let Some(exit) = planned_out(paint, &plan, confirm, prompt.is_terminal(), out) {
         return Ended::early(exit);
     }
@@ -118,7 +121,7 @@ pub fn carry_out_steps(
     // Made before the question, so a signal while it waits, or between
     // the answer and the run, stops the change instead of counting as stale.
     let stopper = Stopper::new(interrupt::listen(runtime));
-    let consent = consent(prompt, confirm.asking(), typed);
+    let consent = consent(prompt, confirm.asking(), &question(glyphs, count), typed);
     if let Some(signal) = stopper.signalled() {
         return Ended::early(signal.exit());
     }
@@ -141,9 +144,10 @@ pub fn carry_out_steps(
         quiet: fallback.is_some(),
         json: confirm.json,
         prepared,
+        paint,
     };
 
-    let first_run = run_once(plan.clone(), first, stopper, out);
+    let first_run = run_once(plan.clone(), first.clone(), stopper, out);
 
     match fallback {
         Some(sudo) if first_run.pkexec_could_not_ask => {
@@ -154,22 +158,15 @@ pub fn carry_out_steps(
             }
 
             let sudo = Attempt {
-                runtime,
                 launcher: sudo,
                 quiet: false,
-                json: confirm.json,
-                prepared,
+                ..first
             };
 
             // Steps of the first try ran too, before pkexec could not ask.
             // They do not run again. A failed or cancelled one does, whole,
             // with its `Always` part.
-            let done: Vec<_> = first_run
-                .succeeded
-                .iter()
-                .chain(&first_run.skipped)
-                .copied()
-                .collect();
+            let done = first_run.ended_well_steps();
 
             let again = Stopper::new(interrupt::listen(runtime));
             let mut second_run = run_once(plan.without(&done), sudo, again, out);
@@ -187,6 +184,26 @@ pub fn set_apart(prompt: &dyn Prompt, asking: Asking, out: &mut Out<'_>) {
     if asking == Asking::Ask && prompt.is_terminal() {
         writeln!(out);
     }
+}
+
+/// The question of a change that runs without the apply service, after its
+/// plan is printed. `Some` ends the command: a dry run, a refusal or a signal.
+pub fn confirmed(
+    prompt: &mut dyn Prompt,
+    confirm: Confirm,
+    ask: interrupt::Ask<'_>,
+    runtime: &Handle,
+    out: &mut Out<'_>,
+) -> Option<Exit> {
+    if confirm.dry_run {
+        return Some(Exit::Success);
+    }
+
+    if !confirm.json {
+        set_apart(prompt, confirm.asking(), out);
+    }
+
+    interrupt::asked(prompt, confirm.asking(), ask, runtime, out)
 }
 
 /// Whether the plan has steps of the split AUR path. Those never fall back to
@@ -214,21 +231,25 @@ fn run_once(plan: Plan, attempt: Attempt<'_>, stopper: Stopper, out: &mut Out<'_
         quiet,
         json,
         prepared,
+        paint,
     } = attempt;
 
+    let terminal = if json { None } else { resize::terminal() };
     let look = if json {
-        Look::Json(Events::new(Box::new(Instant::now)))
+        Look::Json(Box::new(Events::new(Box::new(Instant::now))))
     } else {
-        Look::Text(
-            Show::new(out.paint().style(), launcher.mode(), Box::new(Instant::now))
+        Look::Text(Box::new(
+            Show::new(paint, launcher.mode(), Box::new(Instant::now))
                 .words(if out.verbose() {
                     Words::Shown
                 } else {
                     Words::Hinted
                 })
                 .prepared(prepared)
-                .plain(plain_output(out)),
-        )
+                .plain(plain_output(out))
+                .width(out.columns().map(NonZeroUsize::get))
+                .copied(!std::io::stdout().is_terminal()),
+        ))
     };
 
     launcher.prepare();
@@ -238,6 +259,11 @@ fn run_once(plan: Plan, attempt: Attempt<'_>, stopper: Stopper, out: &mut Out<'_
     let run = Arc::new(Running {
         service: apply::spawn(runtime, Wake::none(), launcher),
         gate: Gate::default(),
+        resized: if terminal.is_some() {
+            resize::listen(runtime)
+        } else {
+            crossbeam_channel::never()
+        },
     });
 
     // Under `--json` no step waits for typing, and standard input stays
@@ -247,6 +273,11 @@ fn run_once(plan: Plan, attempt: Attempt<'_>, stopper: Stopper, out: &mut Out<'_
     } else {
         typing::forward_input(&run)
     };
+
+    if let Some((columns, rows)) = terminal {
+        run.service
+            .send(ApplyCommand::Resize(program_size(columns, rows)));
+    }
 
     run.service.send(ApplyCommand::Run { id: PLAN, plan });
 
@@ -266,119 +297,28 @@ fn run_once(plan: Plan, attempt: Attempt<'_>, stopper: Stopper, out: &mut Out<'_
     ended
 }
 
-/// Whether pkexec could not even ask: no agent, a broken pkexec, or none
-/// at all. A closed dialog or a wrong password is an answer, not this.
-const fn could_not_ask(problem: &Problem) -> bool {
-    matches!(
-        problem,
-        Problem::Refused(Refusal::NoAgent | Refusal::Broken)
-            | Problem::HelperFailed(HelperFault::Pkexec(_) | HelperFault::Start(_))
-    )
-}
-
-fn follow(
-    run: &Running,
-    mut stopper: Stopper,
-    mut look: Look,
-    quiet: bool,
-    out: &mut Out<'_>,
-) -> Ended {
-    let mut ended = Ended::early(Exit::Failure);
-    let mut cancelled = false;
-
-    loop {
-        for press in stopper.take() {
-            stop(run, press, &mut look, out);
-        }
-
-        let received = crossbeam_channel::select! {
-            recv(run.service.reports()) -> received => run.service.took(received),
-            // The presses are counted, so the top of the loop takes them.
-            recv(stopper.woken()) -> _woken => continue,
-            default(PAUSE) => {
-                put(out, &mut look, Look::idle);
-                continue;
-            }
-        };
-
-        let Some(report) = received else { break };
-
-        run.gate.note(&report);
-
-        if let Report::Problem(problem) = &report
-            && could_not_ask(problem)
-        {
-            ended.pkexec_could_not_ask = true;
-            if quiet {
-                continue;
-            }
-        }
-
-        let report = stopped(report, stopper.signalled().is_some());
-
-        let finished = events::finishes(&report);
-
-        if quiet && ended.pkexec_could_not_ask && finished {
-            break;
-        }
-
-        put(out, &mut look, |look| look.report(&report));
-
-        match report {
-            Report::Problem(Problem::Refused(_)) => ended.exit = Exit::Refused,
-            Report::Step(Event::Finished {
-                step: _,
-                outcome: Outcome::Cancelled,
-            }) => cancelled = true,
-            Report::Step(Event::Finished {
-                step,
-                outcome: Outcome::Succeeded,
-            }) => ended.succeeded.push(step),
-            Report::Step(Event::Finished {
-                step,
-                outcome: Outcome::Skipped,
-            }) => ended.skipped.push(step),
-            Report::PlanFinished { plan: _, succeeded } => {
-                if ended.exit != Exit::Refused {
-                    let signalled = cancelled || stopper.signalled().is_some();
-                    ended.exit = exit_of(succeeded, signalled.then(|| stopper.exit()));
-                }
-
-                break;
-            }
-            Report::PlanStarted { plan: _, steps: _ }
-            | Report::Step(_)
-            | Report::Problem(_)
-            | Report::Busy { plan: _ }
-            | Report::CancelWaits => {}
-        }
-    }
-
-    ended
-}
-
-fn stop(run: &Running, press: u8, look: &mut Look, out: &mut Out<'_>) {
-    if let Some(command) = interrupt::command(press) {
-        run.service.send(command);
-    }
-
-    look.stop();
-    if let Some(note) = interrupt::note(press) {
-        put(out, look, |look| look.note(note));
-    }
-}
-
 /// Whether a step's output is cut into the lines a terminal would leave:
 /// in a pipe, a file and without colour.
 fn plain_output(out: &Out<'_>) -> bool {
     out.paint().style() != Style::Color || !std::io::stdout().is_terminal()
 }
 
-/// What `said` makes `look` show on standard output, then the `error:`
-/// lines it gathered on standard error.
-fn put(out: &mut Out<'_>, look: &mut Look, said: impl FnOnce(&mut Look) -> String) {
-    let text = said(look);
-    out.write_all(text.as_bytes()).ok();
-    out.flush().ok();
-    out.say_errors(&look.take_errors());
+/// `1 step`, `3 steps`.
+fn steps(count: usize) -> String {
+    if count == 1 {
+        "1 step".to_owned()
+    } else {
+        format!("{count} steps")
+    }
+}
+
+/// `◆ title · summary`, the head of a plan and the end of its run.
+fn headline(paint: Paint, title: &str, summary: &str) -> String {
+    format!(
+        "{} {} {} {}",
+        paint.sign(Glyph::Title),
+        paint.title(title, None),
+        paint.sign(Glyph::Separator),
+        paint.dim(summary)
+    )
 }

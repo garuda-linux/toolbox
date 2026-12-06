@@ -34,10 +34,7 @@ fn a_step_cancelled_with_no_key_pressed_ends_the_command_as_declined() {
 
     assert_eq!(exit, Exit::Declined);
     let last = out.lines().last().unwrap_or_default();
-    assert!(
-        last.starts_with("Cancelled  (") && last.ends_with(" s)"),
-        "{out}"
-    );
+    assert!(last == "◆ Cancelled · 0 of 1 step", "{out}");
 }
 
 fn lines(events: &[Event]) -> String {
@@ -89,7 +86,7 @@ fn the_first_ctrl_c_lets_the_step_end_and_skips_the_rest() {
     assert_eq!(exit, Exit::Interrupted, "{out}");
     assert!(!out.contains("stopping after this step"), "{out}");
     assert!(errors.contains("stopping after this step"), "{errors}");
-    assert!(out.contains("paccache -ruk0 was cancelled"), "{out}");
+    assert!(out.contains("⊘ Clean the package cache cancelled"), "{out}");
 }
 
 #[test]
@@ -113,7 +110,7 @@ fn ctrl_c_in_the_last_step_still_ends_as_cancelled() {
 
     assert_eq!(exit, Exit::Interrupted, "{out}");
     let last = out.lines().last().unwrap_or_default();
-    assert!(last.starts_with("Cancelled"), "{out}");
+    assert_eq!(last, "◆ Cancelled · 1 of 1 step", "{out}");
 }
 
 /// The exit, standard output and standard error of `plan` while Ctrl+c

@@ -70,6 +70,7 @@ optdepends=(
   'pciutils: names of PCI network devices'
   'usbutils: names of USB network devices'
   'traceroute: the route to a host on the Network page'
+  'fontconfig: Nerd Font glyphs in the plan and run of the command line'
   'linux-wifi-hotspot: Wi-Fi hotspot'
   'reflector-simple: Arch mirror list'
   'rate-mirrors: mirror ranking'

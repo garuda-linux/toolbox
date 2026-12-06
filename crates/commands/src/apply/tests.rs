@@ -72,7 +72,7 @@ impl Launcher for Refusing {
 }
 
 fn helper(outcome: Outcome) -> Arc<Script> {
-    let step = StepId::new(0);
+    let step = StepId::new(1);
     let events: String = [
         Event::Accepted,
         Event::Started { step },
@@ -143,10 +143,13 @@ fn the_plan_is_shown_then_carried_out_with_its_output() {
 
     assert_eq!(exit, Exit::Success);
     assert!(
-        out.starts_with("Planned  (1 step)\n\n  pacman-key"),
+        out.starts_with("◆ Plan · 1 step\n└─ Refresh the keyring\n   pacman-key"),
         "{out}"
     );
-    assert!(out.contains("\nRunning\n"), "{out}");
+    assert!(
+        out.contains("\n● Refresh the keyring\n│  keyring refreshed\n✓ Refresh"),
+        "{out}"
+    );
     assert!(out.contains("keyring refreshed"), "{out}");
 }
 
@@ -269,14 +272,14 @@ fn a_dry_run_prints_the_plan_and_never_asks_or_runs() {
 
     assert_eq!(exit, Exit::Success, "{out}");
     assert!(
-        out.starts_with("Planned  (1 step)\n\n  pacman-key"),
+        out.starts_with("◆ Plan · 1 step\n└─ Refresh the keyring\n   pacman-key"),
         "{out}"
     );
     assert!(
         out.ends_with("\nhint: run it without --dry-run to carry it out\n"),
         "{out}"
     );
-    assert!(!out.contains("Running"), "{out}");
+    assert!(!out.contains("●"), "{out}");
 }
 
 #[test]

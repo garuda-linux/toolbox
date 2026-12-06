@@ -9,7 +9,7 @@ use std::fmt;
 use serde::{Deserialize, Serialize};
 
 use crate::procedure::Invocation;
-use crate::{Questions, RootAction, Upgrader, UserAction};
+use crate::{Area, Questions, RootAction, Upgrader, UserAction};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(transparent)]
@@ -44,6 +44,22 @@ impl PlannedAction {
     /// Whether the helper runs the step, with root rights.
     pub const fn is_root(&self) -> bool {
         matches!(self, Self::Root(_))
+    }
+
+    /// Which part of the system the step changes.
+    pub const fn area(&self) -> Area {
+        match self {
+            Self::Root(action) => action.area(),
+            Self::User(action) => action.area(),
+        }
+    }
+
+    /// What the step does in a few words, for the command line.
+    pub const fn label(&self) -> &'static str {
+        match self {
+            Self::Root(action) => action.label(),
+            Self::User(action) => action.label(),
+        }
     }
 
     /// The step's command lines as the Review page shows them: the text of

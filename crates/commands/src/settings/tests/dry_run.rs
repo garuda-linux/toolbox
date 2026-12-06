@@ -22,8 +22,10 @@ fn a_dry_run_names_the_change_and_writes_nothing() {
     let (exit, out) = dry_run(SettingKey::Aur, "on");
 
     assert_eq!(exit, Exit::Success);
-    assert!(out.contains("set aur to on"), "{out}");
-    assert!(out.contains("without --dry-run"), "{out}");
+    assert_eq!(
+        out,
+        "◆ Plan · 1 step\n└─ Change a setting of the toolbox\n   set aur to on\n\nhint: run it without --dry-run to carry it out\n"
+    );
 }
 
 #[test]

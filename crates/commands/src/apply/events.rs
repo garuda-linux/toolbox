@@ -14,9 +14,9 @@ use serde::Serialize;
 use toolbox_cli::output::json_line;
 use toolbox_plan::protocol::{Event, Outcome};
 use toolbox_plan::{Plan, PlannedAction, RemoteAction, RootAction, StepId, UserAction};
+use toolbox_pty::Screen;
 use toolbox_services::apply::{Listed, Problem, Report};
 
-use super::lines::Lines;
 use super::said::{failed, refused};
 use super::show::Clock;
 
@@ -78,7 +78,7 @@ pub(super) struct Events {
     begun: HashMap<StepId, Instant>,
     clock: Clock,
     /// Output of the running step, cut into lines without escapes.
-    lines: Lines,
+    lines: Screen,
     running: Option<StepId>,
     /// A step was cancelled or a signal stopped the run, which ends as
     /// cancelled, not as a change that did not finish.
@@ -91,7 +91,7 @@ impl Events {
             steps: Vec::new(),
             begun: HashMap::new(),
             clock,
-            lines: Lines::default(),
+            lines: Screen::default(),
             running: None,
             stopped: false,
         }
@@ -105,7 +105,7 @@ impl Events {
             }
             Report::Step(Event::Started { step }) => {
                 self.begun.insert(*step, (self.clock)());
-                self.lines.clear();
+                self.lines = Screen::default();
                 self.running = Some(*step);
                 json_line(&Line::Started {
                     step: self.number(*step),
@@ -173,7 +173,7 @@ impl Events {
         let number = self.number(step);
 
         self.lines
-            .push(data)
+            .feed(data)
             .iter()
             .map(|line| json_line(&Line::Output { step: number, line }))
             .collect()
@@ -188,7 +188,7 @@ impl Events {
 
         let number = self.number(step);
         self.lines
-            .rest()
+            .end()
             .iter()
             .map(|line| json_line(&Line::Output { step: number, line }))
             .collect()

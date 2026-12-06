@@ -1,6 +1,7 @@
 //! Lines typed in the terminal go to the running step, so paru can ask its
 //! questions. Only from a terminal, and only while a step runs: pkexec asks
 //! for the password before any step, so nothing typed for it is read here.
+//! In the background nothing is read until the job is back in front.
 
 use core::time::Duration;
 use std::io::{BufRead as _, IsTerminal as _};
@@ -36,6 +37,13 @@ fn type_into(run: &Running) {
 
     while !gate.done() {
         if !gate.wait_open(LOOK_AGAIN) {
+            continue;
+        }
+
+        // Typing waits for `fg`, as a job that reads in the background
+        // stops with the helper and its step.
+        if !terminal::in_foreground(std::io::stdin().as_fd()) {
+            std::thread::sleep(LOOK_AGAIN);
             continue;
         }
 

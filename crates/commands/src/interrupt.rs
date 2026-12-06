@@ -18,7 +18,7 @@ use tokio::runtime::Handle;
 use tokio::signal::unix::{SignalKind, signal};
 use toolbox_cli::Exit;
 pub use toolbox_cli::confirm::Signal;
-use toolbox_cli::confirm::{Asking, Prompt, consent};
+use toolbox_cli::confirm::{Asking, CONTINUE, Prompt, consent};
 use toolbox_services::apply::ApplyCommand;
 
 use crate::out::{Out, say_error};
@@ -28,6 +28,20 @@ pub const NO_TERMINAL: &str = "no terminal to ask on\npass --yes to carry it out
 
 /// The presses of this process, once [`listen`] took the signals over.
 static PRESSES: OnceLock<Arc<Presses>> = OnceLock::new();
+
+/// What a question of [`asked`] waits for.
+#[derive(Clone, Copy, Debug)]
+pub enum Ask<'a> {
+    /// `y` or `yes` after this question.
+    Question(&'a str),
+    /// This name typed out, for a change that cannot be undone.
+    Typed(&'a str),
+}
+
+impl Ask<'static> {
+    /// `Continue? [y/N]`, for a question that shows no plan.
+    pub const CONTINUE: Self = Self::Question(CONTINUE);
+}
 
 #[derive(Debug)]
 pub struct Presses {
@@ -193,12 +207,17 @@ const fn signal_kind(signal: Signal) -> SignalKind {
 pub fn asked(
     prompt: &mut dyn Prompt,
     asking: Asking,
-    typed: Option<&str>,
+    ask: Ask<'_>,
     runtime: &Handle,
     out: &mut Out<'_>,
 ) -> Option<Exit> {
     let stopper = Stopper::new(listen(runtime));
-    let consent = consent(prompt, asking, typed);
+    let (question, typed) = match ask {
+        Ask::Question(question) => (question, None),
+        Ask::Typed(name) => ("", Some(name)),
+    };
+
+    let consent = consent(prompt, asking, question, typed);
     let exit = stopper
         .signalled()
         .map(Signal::exit)

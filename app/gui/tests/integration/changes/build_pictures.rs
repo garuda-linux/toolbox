@@ -13,8 +13,8 @@ use toolbox_core::features::console::StepKind;
 use toolbox_gui::desktop::DesktopLook;
 use toolbox_gui::waking::{Wake, Waking};
 use toolbox_gui::{App, Setup};
-use toolbox_plan::StepId;
 use toolbox_plan::protocol::Event;
+use toolbox_plan::{Area, StepId};
 use toolbox_services::apply::{ApplyHandle, Listed, PlanId, Report};
 use toolbox_services::queue::Queue;
 use toolbox_state::aur::{AurRoute, RouteKind};
@@ -94,6 +94,8 @@ pub fn console_review_on(
             id: StepId::new(1),
             commands: vec![REVIEW.to_owned()],
             kind: StepKind::Review,
+            label: "Review the AUR build files",
+            area: Area::Packages,
         }],
     });
     reports.send(Report::Step(Event::Started {

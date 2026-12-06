@@ -34,7 +34,7 @@ use super::change::Refused;
 use super::out::{warn, write_listing};
 use super::terminal::Terminal;
 use super::{apply, catalogs, packages, root, snapshot, spinner};
-use crate::interrupt::asked;
+use crate::interrupt::{Ask, asked};
 use crate::out::Out;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -99,7 +99,7 @@ pub fn command(command: QueueCommand, runtime: &Runtime, out: &mut Out<'_>) -> E
             if let Some(exit) = asked(
                 &mut terminal,
                 Asking::of_yes(args.yes),
-                None,
+                Ask::CONTINUE,
                 runtime.handle(),
                 out,
             ) {
@@ -256,19 +256,10 @@ fn add(args: &QueueAdd, context: &Context<'_>, out: &mut Out<'_>) -> Exit {
         }
     };
 
-    let mut terminal = Terminal {
-        color: out.settings().color,
-    };
-
-    if let Some(exit) = change.typed().and_then(|name| {
-        asked(
-            &mut terminal,
-            Asking::Ask,
-            Some(&name),
-            runtime.handle(),
-            out,
-        )
-    }) {
+    if let Some(exit) = change
+        .typed()
+        .and_then(|name| name_typed(&name, runtime, out))
+    {
         return exit;
     }
 
@@ -299,6 +290,21 @@ fn add(args: &QueueAdd, context: &Context<'_>, out: &mut Out<'_>) -> Exit {
         Ok(count) => done(&format!("Queued, {}", waiting(count)), store, out),
         Err(failed) => failed.say(out),
     }
+}
+
+/// A change that cannot be undone goes on once its name is typed.
+fn name_typed(name: &str, runtime: &Runtime, out: &mut Out<'_>) -> Option<Exit> {
+    let mut terminal = Terminal {
+        color: out.settings().color,
+    };
+
+    asked(
+        &mut terminal,
+        Asking::Ask,
+        Ask::Typed(name),
+        runtime.handle(),
+        out,
+    )
 }
 
 fn show(store: &dyn Store, system: &Snapshot, read: Read, out: &mut Out<'_>) -> Exit {

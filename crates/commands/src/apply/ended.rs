@@ -28,6 +28,15 @@ impl Ended {
     pub fn ended_well(&self, step: StepId) -> bool {
         self.succeeded.contains(&step) || self.skipped.contains(&step)
     }
+
+    /// The steps that ended well, in the order they ran.
+    pub(super) fn ended_well_steps(&self) -> Vec<StepId> {
+        self.succeeded
+            .iter()
+            .chain(&self.skipped)
+            .copied()
+            .collect()
+    }
 }
 
 /// A signal in the last step skipped none, the run still stopped on it.

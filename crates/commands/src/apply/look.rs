@@ -6,8 +6,8 @@ use super::events::{Events, warning};
 use super::show::Show;
 
 pub enum Look {
-    Text(Show),
-    Json(Events),
+    Text(Box<Show>),
+    Json(Box<Events>),
 }
 
 impl Look {
@@ -40,6 +40,21 @@ impl Look {
         match self {
             Self::Text(show) => show.take_errors(),
             Self::Json(_) => String::new(),
+        }
+    }
+
+    /// The stream ended. Text shows what it held back, JSON Lines said all.
+    pub fn end(&mut self) -> String {
+        match self {
+            Self::Text(show) => show.end(),
+            Self::Json(_) => String::new(),
+        }
+    }
+
+    /// The terminal is `columns` wide now.
+    pub const fn resize(&mut self, columns: usize) {
+        if let Self::Text(show) = self {
+            show.resize(columns);
         }
     }
 

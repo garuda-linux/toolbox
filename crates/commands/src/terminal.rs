@@ -283,6 +283,12 @@ pub fn tty() -> Option<File> {
         .ok()
 }
 
+/// Whether the command's process group owns its terminal. A read or a
+/// mode change from the background stops the whole group, the helper too.
+pub fn in_foreground(terminal: BorrowedFd<'_>) -> bool {
+    rustix::termios::tcgetpgrp(terminal).is_ok_and(|group| group == rustix::process::getpgrp())
+}
+
 /// Reads one secret line byte by byte from a terminal without line
 /// editing: Return or a line feed ends it, Backspace takes back the last
 /// character. A secret cut short is overwritten before it is dropped.

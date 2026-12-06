@@ -2,6 +2,7 @@
 //! their state, later columns dimmed, `hint:` lines. Colour and marks only
 //! on a terminal that did not ask for none, JSON for scripts.
 
+mod glyphs;
 mod json;
 mod row;
 #[cfg(test)]
@@ -12,9 +13,11 @@ use std::borrow::Cow;
 use std::ffi::OsString;
 
 use anstyle::{AnsiColor, Color};
+use toolbox_plan::Area;
 use toolbox_text::OutsideText;
 use unicode_width::{UnicodeWidthChar as _, UnicodeWidthStr as _};
 
+pub use self::glyphs::{Glyph, Glyphs};
 pub use self::json::{SCHEMA, json, json_line, with_schema};
 pub use self::row::{Mark, Row};
 
@@ -57,6 +60,7 @@ pub struct Paint {
     style: Style,
     width: Option<usize>,
     hints: Hints,
+    glyphs: Glyphs,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -90,6 +94,7 @@ impl Paint {
             style,
             width: None,
             hints: Hints::Shown,
+            glyphs: Glyphs::Unicode,
         }
     }
 
@@ -105,8 +110,39 @@ impl Paint {
         Self { hints, ..self }
     }
 
+    /// The signs of a change's plan and run.
+    #[must_use = "returns the new value, the old one stays as it was"]
+    pub const fn glyphs(self, glyphs: Glyphs) -> Self {
+        Self { glyphs, ..self }
+    }
+
     pub const fn style(self) -> Style {
         self.style
+    }
+
+    /// The sign a step of `area` starts with: its icon, else the dot.
+    pub fn running(self, area: Area) -> String {
+        let sign = self
+            .glyphs
+            .icon(area)
+            .unwrap_or_else(|| self.glyphs.sign(Glyph::Running));
+
+        self.painted(Glyph::Running.look(), sign)
+    }
+
+    /// The icon of `area`, only with Nerd Font glyphs.
+    pub const fn icon(self, area: Area) -> Option<&'static str> {
+        self.glyphs.icon(area)
+    }
+
+    /// `glyph` of the chosen set, in its colour on a terminal.
+    pub fn sign(self, glyph: Glyph) -> String {
+        self.painted(glyph.look(), self.glyphs.sign(glyph))
+    }
+
+    /// `glyph` of the chosen set without colour, for inside a program's output.
+    pub const fn glyph(self, glyph: Glyph) -> &'static str {
+        self.glyphs.sign(glyph)
     }
 
     pub const fn is_quiet(self) -> bool {

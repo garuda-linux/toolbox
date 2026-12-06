@@ -1,9 +1,9 @@
 //! pkexec's own text prompt cannot authenticate on polkit 127 and 128
 //! (polkit-org/polkit#686), so in the foreground of its terminal the
 //! command line runs `pkttyagent` for its own process before its first
-//! pkexec. A job in the background would fight the shell for the terminal,
-//! so there standard input must be the terminal, as for pkexec's own
-//! prompt. An
+//! pkexec. In the background the agent's first read of the terminal stops
+//! the whole process group with SIGTTIN, also when no password is needed,
+//! so a background job runs without it. An
 //! agent of a parent shell does not cover pkexec's caller. With
 //! `--fallback` a desktop agent of the session still asks first. The agent
 //! ends with the command.
@@ -11,7 +11,7 @@
 #[cfg(test)]
 mod tests;
 
-use std::io::IsTerminal as _;
+use std::os::fd::AsFd as _;
 
 use parking_lot::Mutex;
 use toolbox_system::{Pkttyagent, RunningAgent, TtyAgents};
@@ -73,12 +73,6 @@ impl Drop for StopAtEnd {
 /// controlling terminal standard input may be a file.
 pub fn ensure() {
     AGENT.ensure(&Pkttyagent::default(), || {
-        in_foreground() || std::io::stdin().is_terminal()
+        super::terminal::tty().is_some_and(|tty| super::terminal::in_foreground(tty.as_fd()))
     });
-}
-
-fn in_foreground() -> bool {
-    super::terminal::tty()
-        .and_then(|tty| rustix::termios::tcgetpgrp(&tty).ok())
-        .is_some_and(|group| group == rustix::process::getpgrp())
 }

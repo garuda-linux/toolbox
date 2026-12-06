@@ -1,7 +1,7 @@
 use toolbox_core::features::console::ending::Ending;
 use toolbox_core::features::console::{REVIEW_HISTORY_LINES, StepKind};
-use toolbox_plan::StepId;
 use toolbox_plan::protocol::{Event, Failure, Mode, Outcome};
+use toolbox_plan::{Area, StepId};
 use toolbox_system::pkexec::Refusal;
 use toolbox_terminal::TerminalSize;
 
@@ -24,6 +24,8 @@ fn listed(number: u32, command: &str, kind: StepKind) -> Listed {
         id: StepId::new(number),
         commands: vec![command.to_owned()],
         kind,
+        label: "",
+        area: Area::Packages,
     }
 }
 

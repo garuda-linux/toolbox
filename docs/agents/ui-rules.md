@@ -417,9 +417,56 @@ Rules for pages, gui-kit widgets and the command line's output.
 - Lists and `show` page through a pager on a terminal (`crates/commands/src/pager.rs`), never under `--json`, questions
   or
   running output.
-- A change prints the plan and asks `Continue? [y/N]`. No terminal and no
-  `--yes` refuses. `--dry-run` prints the plan and exits 0. Steps are
-  counted (`[2/5]`) and timed.
+- A change reads as a timeline: plan, question, run. Lists, `show` (also
+  `queue show`'s `Planned` list) and errors keep the look above.
+  - Plan: `◆ Plan · 3 steps`, then a tree (`├─`, `└─`) of steps, each
+    with its label and its command lines dimmed under it
+    (`apply/planned.rs`). A change outside the helper, such as
+    `network radio` or `settings set --dry-run`, builds its steps as
+    `apply::Branch` and prints them with `apply::tree_of`.
+  - Question: `◇ Run 3 steps? [y/N]`, `◇ Run it? [y/N]` for one step.
+    `interrupt::asked` takes its question, a change shown as a plan asks
+    `apply::question`. Other questions stay `Continue? [y/N]`
+    (`confirm::CONTINUE`). No terminal and no `--yes` refuses. `--dry-run` prints the plan and
+    exits 0.
+  - Run (`apply/show.rs`): `● <label>  1/3` starts a step, without the
+    counter for a single step. The program's output hangs off a dim
+    `│  ` gutter (`apply/gutter.rs`), written again after every `\r`,
+    `\n` and cursor move to column 1 (`CSI E`, `F`, `G`, `H`, `f`). A
+    move to a later column adds the gutter's width. On a terminal a
+    program's line wider than its pty ends in `…` (ASCII `...`) and the
+    rest up to the next line or move to column 1 is dropped, escape
+    sequences still pass. `✓ <label>` ends it with its time at the right edge. A failed
+    step is `✗ <label> failed`, a cancelled one `⊘ <label> cancelled`,
+    one that never ran `○ <label>  not run`, one the helper's test mode
+    skipped `○ <label>  skipped`.
+  - Closing: `◆ Done · 3 steps in 41.2s`, `◆ Test mode, nothing was
+changed · …` for a dry run, `◆ Not finished · 2 of 3 steps`,
+    `◆ Cancelled · 0 of 2 steps`.
+  - Every `error:` and `hint:` line of a run is held until after the
+    closing line, a refused password and a helper that stopped included.
+    A stream that ends without `PlanFinished` still prints them
+    (`apply/follow.rs`). Warnings go out at once.
+  - A failed step's error carries its last lines (`show/cut.rs`) only
+    when standard output is not a terminal, so they are on the terminal
+    once, in place of the hint that points above them.
+  - A step's label is `PlannedAction::label` in `toolbox-plan`, a short
+    English name that follows the operation or the switch ("Restart
+    services", "Turn on hblock"), never the command line with the
+    helper's placeholders. A const fn with one arm per variant, no `_`.
+  - A step's area is `PlannedAction::area` (`toolbox_plan::Area`). Nerd
+    glyphs show its icon (`Glyphs::icon`) in place of `●` and before the
+    label in the plan. Unicode and ASCII show none.
+  - Glyphs (`output::Glyphs`): Nerd Font glyphs when `fc-list : family`
+    names a `Nerd Font`, `SSH_CONNECTION` is unset and `TERM` is not
+    `linux`. Otherwise Unicode, ASCII without a UTF-8 locale.
+    `GARUDA_TOOLBOX_GLYPHS=nerd|unicode|ascii` overrides. fc-list runs
+    only for a plan shown on a terminal, never in a pipe, under `--json`
+    or for a list.
+  - The program's pty gets the terminal's size less the gutter, and
+    SIGWINCH sends the new size (`apply/resize.rs`). A pipe, a file and
+    a run without colour get the cut lines of `toolbox_pty::Screen` behind
+    the gutter.
 - Ctrl+C, SIGTERM and SIGHUP stop a change alike (130, 143, 129) and end
   `status --watch` with 0.
 - `status` and `doctor` exit 9 when something needs attention.

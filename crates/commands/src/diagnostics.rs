@@ -18,6 +18,7 @@ use toolbox_services::share::{Upload, UploadProblem};
 use toolbox_state::diagnostics::{Outcome, Selection};
 use toolbox_system::DiagnosticSource;
 
+use crate::interrupt::Ask;
 use crate::out::{Out, Said, error_object};
 
 struct Notes(parking_lot::Mutex<Sender<DiagnosticsNote>>);
@@ -140,7 +141,7 @@ pub fn collect(
     let asking = Asking::of_yes(share == Share::Confirmed);
     crate::apply::set_apart(prompt, asking, out);
 
-    if let Some(refused) = crate::interrupt::asked(prompt, asking, None, runtime, out) {
+    if let Some(refused) = crate::interrupt::asked(prompt, asking, Ask::CONTINUE, runtime, out) {
         return refused;
     }
 

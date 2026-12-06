@@ -1,28 +1,37 @@
-//! How a running change reads in the terminal: a `Running` section with
-//! each step, the program's output under it and a marked line for how the
-//! step ended, problems as `error:` lines, and one closing line.
+//! How a running change reads in the terminal: each step under a running
+//! sign, the program's output behind a gutter, a sign for how the step
+//! ended with its time, problems as `error:` lines, and one closing line.
 
 #[cfg(test)]
 mod tests;
+
+mod cut;
+mod end;
 
 use core::time::Duration;
 use std::collections::HashMap;
 use std::time::Instant;
 
-use toolbox_cli::output::{INDENT, Mark, Paint, Row, Style};
-use toolbox_plan::StepId;
-use toolbox_plan::protocol::{Event, Mode, Outcome};
+use toolbox_cli::output::{Glyph, Paint};
+use toolbox_plan::protocol::{Event, Failure, Mode, Outcome};
+use toolbox_plan::{Area, StepId};
 use toolbox_services::apply::{Problem, Report};
+use unicode_width::UnicodeWidthStr as _;
 
+use self::cut::Cut;
+use self::end::with_hint;
 use super::elapsed::elapsed;
-use super::lines::Lines;
+use super::gutter::Gutter;
 use super::said::{failed, refused};
 use crate::out::failure_text;
+
+/// The columns the gutter takes in front of a program's output.
+pub const GUTTER_WIDTH: u16 = 3;
 
 /// Where the time of a step comes from, so the tests can set it.
 pub type Clock = Box<dyn Fn() -> Instant>;
 
-/// A failed step's program words: a hint how to see them, or with
+/// A failed helper's own words: a hint how to see them, or with
 /// `--verbose` the words.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Words {
@@ -30,70 +39,72 @@ pub enum Words {
     Shown,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Printed {
-    Nothing,
-    /// Something is out, so the next section is set apart.
-    Lines,
-    /// The `Running` title is out and the last output ended its line.
-    Running,
-    /// A step's output ended mid-line.
-    MidLine,
+/// A step of the plan as the run shows it.
+struct Step {
+    id: StepId,
+    label: &'static str,
+    area: Area,
+    ended: bool,
 }
 
 pub struct Show {
     paint: Paint,
     words: Words,
-    /// Lines that wait for their mark start this far in, so their text
-    /// lines up with the marked ones.
-    room: &'static str,
-    closing: &'static str,
-    steps: Vec<(StepId, String)>,
+    /// The title of a run that finished.
+    done: &'static str,
+    steps: Vec<Step>,
     begun: HashMap<StepId, Instant>,
+    succeeded: usize,
+    /// The step that failed and why, for the error under the closing line.
+    failure: Option<(&'static str, Failure)>,
     started: Option<Instant>,
     /// The command's work before the plan started, which the closing
     /// time counts too.
     prepared: Duration,
     clock: Clock,
-    printed: Printed,
+    /// Something is out, so the run is set apart from the question.
+    printed: bool,
     /// A step was cancelled or a signal came, so a run that did not
     /// finish was stopped.
     stopped: bool,
-    /// The `error:` lines since the last [`Show::take_errors`], for standard
-    /// error.
+    /// An `error:` line was said, so the closing needs none of its own.
+    said_error: bool,
+    /// The lines since the last [`Show::take_errors`], for standard error.
     errors: String,
-    /// Output cut into the lines a terminal would leave, for a pipe, a file
-    /// or a run without colour, and for the last lines of a failed step.
-    lines: Lines,
-    /// The output is shown as [`Lines`] cut it, not as it comes.
-    plain: bool,
-    /// The last lines of a failed step, for under the closing error.
-    failed_lines: Vec<String>,
+    /// The `error:` and `hint:` lines, held for under the closing line.
+    held: String,
+    /// `None` shows the output as it comes.
+    cut: Option<Cut>,
+    gutter: Gutter,
+    /// The terminal's columns, where the times of the steps end.
+    width: Option<usize>,
 }
 
 impl Show {
-    pub fn new(style: Style, mode: Mode, clock: Clock) -> Self {
-        let dry_run = mode.is_dry_run();
+    pub fn new(paint: Paint, mode: Mode, clock: Clock) -> Self {
         Self {
-            paint: Paint::new(style),
+            paint,
             words: Words::Hinted,
-            room: if style == Style::Color { "  " } else { "" },
-            closing: if dry_run {
+            done: if mode.is_dry_run() {
                 "Test mode, nothing was changed"
             } else {
                 "Done"
             },
             steps: Vec::new(),
             begun: HashMap::new(),
+            succeeded: 0,
+            failure: None,
             started: None,
             prepared: Duration::ZERO,
             clock,
-            printed: Printed::Nothing,
+            printed: false,
             stopped: false,
+            said_error: false,
             errors: String::new(),
-            lines: Lines::default(),
-            plain: false,
-            failed_lines: Vec::new(),
+            held: String::new(),
+            cut: None,
+            gutter: gutter(paint),
+            width: None,
         }
     }
 
@@ -104,8 +115,16 @@ impl Show {
     }
 
     #[must_use = "the show is only of use once it reports"]
-    pub const fn plain(mut self, plain: bool) -> Self {
-        self.plain = plain;
+    pub fn plain(mut self, plain: bool) -> Self {
+        self.cut = plain.then(Cut::default);
+        self
+    }
+
+    /// Keeps the last lines of plain output for under a failed step's
+    /// error, when standard output is not the terminal.
+    #[must_use = "the show is only of use once it reports"]
+    pub fn copied(mut self, copied: bool) -> Self {
+        self.cut = self.cut.map(|cut| cut.keeping(copied));
         self
     }
 
@@ -115,26 +134,39 @@ impl Show {
         self
     }
 
+    /// The terminal's columns, `None` in a pipe.
+    #[must_use = "the show is only of use once it reports"]
+    pub const fn width(mut self, width: Option<usize>) -> Self {
+        self.width = width;
+        self
+    }
+
+    pub const fn resize(&mut self, columns: usize) {
+        self.width = Some(columns);
+    }
+
     /// The text `report` adds, maybe none.
     pub fn report(&mut self, report: &Report) -> String {
         match report {
             Report::PlanStarted { plan: _, steps } => {
                 self.steps = steps
                     .iter()
-                    .map(|listed| (listed.id, listed.commands.join(" ")))
+                    .map(|step| Step {
+                        id: step.id,
+                        label: step.label,
+                        area: step.area,
+                        ended: false,
+                    })
                     .collect();
                 self.started = Some((self.clock)());
                 String::new()
             }
-            Report::Step(Event::Started { step }) => {
-                self.begun.insert(*step, (self.clock)());
-                self.lines.clear();
-                let counter = self.paint.dim(&self.counter(*step));
-                let command = format!("{INDENT}{}{counter} {}", self.room, self.command(*step));
-                self.step(&command)
-            }
+            Report::Step(Event::Started { step }) => self.step_started(*step),
             Report::Step(Event::Output { step: _, data }) => self.output(data),
-            Report::Step(Event::Finished { step, outcome }) => self.finished(*step, outcome),
+            Report::Step(Event::Finished { step, outcome }) => {
+                let rest = self.rest();
+                rest + &self.ended(*step, outcome)
+            }
             Report::Step(Event::Rejected { reason }) => {
                 let text = self
                     .paint
@@ -153,109 +185,121 @@ impl Show {
         }
     }
 
-    fn command(&self, step: StepId) -> &str {
+    fn label(&self, step: StepId) -> &'static str {
         self.steps
             .iter()
-            .find(|(id, _)| *id == step)
-            .map_or("", |(_, command)| command.as_str())
+            .find(|planned| planned.id == step)
+            .map_or("", |planned| planned.label)
     }
 
-    /// `[2/5]`, where `step` stands in the plan.
-    fn counter(&self, step: StepId) -> String {
-        let number = self.steps.iter().position(|(id, _)| *id == step);
-        let number = number.map_or(0, |index| index + 1);
-        format!("[{number}/{}]", self.steps.len())
+    fn step_started(&mut self, step: StepId) -> String {
+        self.begun.insert(step, (self.clock)());
+        if let Some(cut) = &mut self.cut {
+            cut.forget();
+        }
+
+        let sign = match self.steps.iter().find(|planned| planned.id == step) {
+            Some(planned) => self.paint.running(planned.area),
+            None => self.paint.sign(Glyph::Running),
+        };
+
+        let mut line = format!("{sign} {}", self.label(step));
+        if self.steps.len() > 1 {
+            let place = self.steps.iter().position(|planned| planned.id == step);
+            let place = place.map_or(0, |index| index + 1);
+            line.push_str("  ");
+            line.push_str(&self.paint.dim(&format!("{place}/{}", self.steps.len())));
+        }
+
+        self.line(&line)
     }
 
     fn output(&mut self, data: &str) -> String {
-        let mut text = self.title_once();
-        let done = self.lines.push(data);
-        let pieces: Vec<String> = if self.plain {
-            done.into_iter().map(|line| line + "\n").collect()
-        } else {
-            data.split_inclusive('\n').map(str::to_owned).collect()
-        };
-
-        for piece in pieces {
-            text.push_str(&self.piece(&piece));
+        if let Some(cut) = &mut self.cut {
+            return fed_lines(&mut self.gutter, &cut.feed(data));
         }
 
-        text
+        self.gutter.fit(self.width);
+        self.gutter.feed(data)
     }
 
     /// The lines a step's output waits to end, as they stand: a question
     /// waits for an answer, and the next output goes on after it.
     pub fn idle(&mut self) -> String {
-        if !self.plain {
+        let Some(cut) = &mut self.cut else {
             return String::new();
-        }
-
-        let shown = self.lines.pause();
-        shown.iter().map(|piece| self.piece(piece)).collect()
-    }
-
-    fn piece(&mut self, piece: &str) -> String {
-        let start = if self.printed == Printed::MidLine {
-            String::new()
-        } else {
-            format!("{INDENT}{}{INDENT}", self.room)
         };
 
-        self.printed = if piece.ends_with('\n') {
-            Printed::Running
-        } else {
-            Printed::MidLine
-        };
-
-        format!("{start}{piece}")
-    }
-
-    fn finished(&mut self, step: StepId, outcome: &Outcome) -> String {
-        format!("{}{}", self.rest(), self.ended(step, outcome))
+        let shown = cut.pause();
+        shown.iter().map(|piece| self.gutter.feed(piece)).collect()
     }
 
     /// The lines the running step left, also after the helper ended.
     fn rest(&mut self) -> String {
-        let rest = self.lines.rest();
-        if !self.plain {
-            // Already on the terminal, kept for the last lines only.
-            return String::new();
+        match &mut self.cut {
+            Some(cut) => fed_lines(&mut self.gutter, &cut.end()),
+            None => String::new(),
         }
-
-        rest.iter()
-            .map(|line| self.piece(&format!("{line}\n")))
-            .collect()
     }
 
     fn ended(&mut self, step: StepId, outcome: &Outcome) -> String {
-        let command = self.command(step).to_owned();
-        let (mark, text) = match outcome {
-            Outcome::Skipped => return String::new(),
-            Outcome::Succeeded => (Mark::On, format!("{command} done")),
+        if let Some(planned) = self.steps.iter_mut().find(|planned| planned.id == step) {
+            planned.ended = true;
+        }
+
+        let label = self.label(step);
+        let (glyph, text) = match outcome {
+            Outcome::Skipped => {
+                let line = self.aside(label, "skipped");
+                return self.line(&line);
+            }
+            Outcome::Succeeded => {
+                self.succeeded += 1;
+                (Glyph::Done, label.to_owned())
+            }
             Outcome::Failed {
-                cause: _,
+                cause,
                 cleanup_failed: _,
             } => {
-                if self.words == Words::Hinted {
-                    self.failed_lines = self.lines.last().map(str::to_owned).collect();
-                }
-
-                (Mark::Problem, format!("{command} failed"))
+                self.failure = Some((label, *cause));
+                (Glyph::Failed, format!("{label} failed"))
             }
             Outcome::Cancelled => {
                 self.stopped = true;
-                (Mark::Off, format!("{command} was cancelled"))
+                (Glyph::Cancelled, format!("{label} cancelled"))
             }
         };
 
-        let mut line = marked(self.paint, mark, &text);
-        if let Some(begun) = self.begun.remove(&step) {
-            let took = (self.clock)().saturating_duration_since(begun);
-            line.push(' ');
-            line.push_str(&self.paint.dim(&format!("({})", elapsed(took))));
-        }
+        let Some(begun) = self.begun.remove(&step) else {
+            let line = if matches!(outcome, Outcome::Cancelled) {
+                self.aside(label, "not run")
+            } else {
+                format!("{} {text}", self.paint.sign(glyph))
+            };
 
-        self.step(&line)
+            return self.line(&line);
+        };
+
+        let took = elapsed((self.clock)().saturating_duration_since(begun));
+        let line = self.timed(glyph, &text, &took);
+        self.line(&line)
+    }
+
+    /// `glyph` and `text`, then `took` at the right edge of the terminal.
+    fn timed(&self, glyph: Glyph, text: &str, took: &str) -> String {
+        let used = "x ".width() + text.width() + took.width();
+        let room = self
+            .width
+            .map_or(2, |width| width.saturating_sub(used).max(2));
+
+        let sign = self.paint.sign(glyph);
+        format!("{sign} {text}{:room$}{}", "", self.paint.dim(took))
+    }
+
+    /// `○ label  word` for a step that changed nothing.
+    fn aside(&self, label: &str, word: &str) -> String {
+        let sign = self.paint.sign(Glyph::NotRun);
+        format!("{sign} {label}  {}", self.paint.dim(word))
     }
 
     fn problem(&mut self, problem: &Problem) -> String {
@@ -263,7 +307,7 @@ impl Show {
             Problem::Refused(refusal) => {
                 let (said, hint) = refused(*refusal);
                 let error = self.paint.error(&format!("not carried out: {said}"));
-                format!("{error}\n{}", self.paint.hint(hint))
+                with_hint(error, &self.paint.hint(hint))
             }
             Problem::HelperFailed(fault) => {
                 let text = failure_text(
@@ -277,41 +321,8 @@ impl Show {
             }
         };
 
-        format!("{}{}", self.rest(), self.error(&text))
-    }
-
-    fn result(&mut self, succeeded: bool) -> String {
-        let total = self
-            .started
-            .take()
-            .map(|start| elapsed(self.prepared + (self.clock)().saturating_duration_since(start)));
-
-        let (text, error) = if succeeded {
-            (self.paint.title(self.closing, total.as_deref()), false)
-        } else if self.stopped {
-            (self.paint.title("Cancelled", total.as_deref()), false)
-        } else {
-            let mut lines = vec![self.paint.error("the change did not finish")];
-            lines.extend(
-                self.failed_lines
-                    .drain(..)
-                    .map(|line| format!("{INDENT}{line}")),
-            );
-            (lines.join("\n"), true)
-        };
-
-        let apart = if self.printed == Printed::Nothing {
-            ""
-        } else {
-            "\n"
-        };
-
-        let text = format!("{apart}{text}");
-        if error {
-            self.error(&text)
-        } else {
-            self.line(&text)
-        }
+        let rest = self.rest();
+        rest + &self.error(&text)
     }
 
     pub fn take_errors(&mut self) -> String {
@@ -323,77 +334,64 @@ impl Show {
         self.stopped = true;
     }
 
+    /// A warning on standard error now. Standard output gets the end of a
+    /// line its last output left open.
     pub fn note(&mut self, text: &str) -> String {
-        let text = self.paint.warning(text);
-        self.error(&text)
-    }
-
-    /// `Running`, the first time a step shows.
-    fn title_once(&mut self) -> String {
-        if matches!(self.printed, Printed::Running | Printed::MidLine) {
-            return String::new();
-        }
-
-        let apart = self.apart();
-        self.printed = Printed::Running;
-        format!("{apart}{}\n\n", self.paint.title("Running", None))
-    }
-
-    fn step(&mut self, text: &str) -> String {
-        let title = self.title_once();
-        format!("{title}{}", self.close(text))
-    }
-
-    /// `text` on a line of its own for standard error. Standard output gets
-    /// the end of a line its last output left open.
-    fn error(&mut self, text: &str) -> String {
         let apart = self.apart();
         self.errors.push_str(apart);
-        self.errors.push_str(text);
+        self.errors.push_str(&self.paint.warning(text));
         self.errors.push('\n');
 
-        if self.printed == Printed::MidLine {
-            self.printed = Printed::Running;
-            "\n".to_owned()
-        } else {
-            String::new()
+        self.gutter.close()
+    }
+
+    /// Holds `text` for under the closing line.
+    fn error(&mut self, text: &str) -> String {
+        if !text.is_empty() {
+            self.said_error = true;
+            self.held.push_str(text);
+            self.held.push('\n');
         }
+
+        String::new()
+    }
+
+    /// The stream ended without the plan's end: the lines the step left and
+    /// the errors held so far, so none is lost.
+    pub fn end(&mut self) -> String {
+        let rest = self.rest();
+        let held = core::mem::take(&mut self.held);
+        self.errors.push_str(&held);
+        rest + &self.gutter.close()
     }
 
     /// `text` on a line of its own, set apart from what came before the run.
     fn line(&mut self, text: &str) -> String {
         let apart = self.apart();
-        format!("{apart}{}", self.close(text))
+        format!("{apart}{}{text}\n", self.gutter.close())
     }
 
     /// One blank line before the first thing the run prints, so it stands
-    /// apart from the plan above it.
+    /// apart from the question above it.
     const fn apart(&mut self) -> &'static str {
-        if !matches!(self.printed, Printed::Nothing) {
+        if self.printed {
             return "";
         }
 
-        self.printed = Printed::Lines;
+        self.printed = true;
         "\n"
-    }
-
-    /// `text` on a line of its own, after any output that ended mid-line.
-    fn close(&mut self, text: &str) -> String {
-        let start = if self.printed == Printed::MidLine {
-            self.printed = Printed::Running;
-            "\n"
-        } else {
-            ""
-        };
-
-        format!("{start}{text}\n")
     }
 }
 
-/// `text` behind `mark` as a list draws it, the mark only on a terminal.
-fn marked(paint: Paint, mark: Mark, text: &str) -> String {
-    // A list of one row keeps the look of every list, without a copy of
-    // its colours here.
-    let list = paint.list("", None, &[], &[Row::new(mark, [text])]);
-    list.lines().last().unwrap_or_default().to_owned()
+fn gutter(paint: Paint) -> Gutter {
+    let prefix = format!("{}  ", paint.sign(Glyph::Gutter));
+    Gutter::new(prefix, usize::from(GUTTER_WIDTH), paint.glyph(Glyph::Cut))
+}
+
+/// Whole `lines` behind the gutter.
+fn fed_lines(gutter: &mut Gutter, lines: &[String]) -> String {
+    lines
+        .iter()
+        .map(|line| gutter.feed(&format!("{line}\n")))
+        .collect()
 }

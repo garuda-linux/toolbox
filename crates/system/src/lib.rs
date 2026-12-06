@@ -17,6 +17,7 @@ mod error;
 mod facts;
 mod file_chooser;
 mod files;
+mod fonts;
 mod host;
 mod kernels;
 mod launch;
@@ -67,6 +68,7 @@ pub use facts::{
     DiskSpace, FactSources, Facts, MachineSource, PackageCount, SystemMachine, probe_facts,
 };
 pub use file_chooser::{Chosen, FileChooser, PortalChooser};
+pub use fonts::nerd_font_installed;
 pub use host::{Host, HostRoots, HostSource, ProcessEnv, SystemHost};
 pub use kernels::{Dkms, KernelSource, SystemKernels};
 pub use launch::{ProgramRunner, RunError, SystemRunner};

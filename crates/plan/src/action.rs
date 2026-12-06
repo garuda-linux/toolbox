@@ -2,7 +2,9 @@
 //! helper, user actions in the app. Each carries validated names only.
 
 mod accounts;
+mod area;
 mod boot;
+mod label;
 mod network;
 mod packages;
 mod procedure;
@@ -17,6 +19,7 @@ mod unit;
 mod update;
 mod user;
 
+pub use area::Area;
 pub use boot::Initramfs;
 pub use repair::{LoaderRefusalError, boot_loader_steps, describe_loader, loader_why};
 use serde::{Deserialize, Serialize};

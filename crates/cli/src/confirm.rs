@@ -7,6 +7,9 @@ mod tests;
 
 use crate::exit::Exit;
 
+/// The question a change asks when nothing else is said.
+pub const CONTINUE: &str = "Continue? [y/N] ";
+
 /// The signals that stop a command as Ctrl+C does.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, strum::VariantArray)]
 pub enum Signal {
@@ -87,8 +90,14 @@ impl Consent {
     }
 }
 
-/// `typed` names a destructive change, which wants that name as the answer.
-pub fn consent(prompt: &mut dyn Prompt, asking: Asking, typed: Option<&str>) -> Consent {
+/// `question` asks for `y`, unless `typed` names a destructive change,
+/// which wants that name as the answer.
+pub fn consent(
+    prompt: &mut dyn Prompt,
+    asking: Asking,
+    question: &str,
+    typed: Option<&str>,
+) -> Consent {
     if asking == Asking::Given {
         return Consent::Given;
     }
@@ -101,7 +110,7 @@ pub fn consent(prompt: &mut dyn Prompt, asking: Asking, typed: Option<&str>) -> 
         Some(name) => prompt
             .ask(&format!("This cannot be undone. Type {name} to go on: "))
             .is_some_and(|answer| answer.trim() == name),
-        None => prompt.ask("Continue? [y/N] ").is_some_and(|answer| {
+        None => prompt.ask(question).is_some_and(|answer| {
             let answer = answer.trim();
             answer.eq_ignore_ascii_case("y") || answer.eq_ignore_ascii_case("yes")
         }),
