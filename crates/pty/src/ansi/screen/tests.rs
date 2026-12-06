@@ -91,6 +91,22 @@ fn a_pause_shows_a_question_but_not_a_bar_the_cursor_went_back_over() {
     assert_eq!(screen.end(), [" Total 100%"]);
 }
 
+/// pacman draws its bars, leaves the cursor on the empty line below and
+/// waits for the network before it goes back up to redraw them. A pause
+/// there must not end the bars at 0%.
+#[test]
+fn a_pause_below_bars_drawn_for_the_first_time_shows_nothing() {
+    let (drawn, redrawn) = PACMAN_DOWNLOAD.split_at(PACMAN_DOWNLOAD.find("\u{1b}[2F").unwrap());
+    let mut screen = Screen::default();
+
+    let mut lines = screen.feed(drawn);
+    assert_eq!(screen.pause(), NOTHING);
+    lines.extend(screen.feed(redrawn));
+    lines.extend(screen.end());
+
+    assert_eq!(lines, lines_of(PACMAN_DOWNLOAD, usize::MAX));
+}
+
 #[test]
 fn text_a_pause_showed_and_the_program_then_redrew_starts_a_new_line() {
     let mut screen = Screen::default();

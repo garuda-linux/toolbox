@@ -62,15 +62,16 @@ impl Screen {
     }
 
     /// What a pause shows: when the cursor waits after the text of its
-    /// line, as at a question, or on an empty line, every line held so far
-    /// with its line break and the cursor's line as far as it goes. A line
-    /// the cursor went back to the start of may still be drawn again, so
-    /// then nothing shows.
+    /// line, as at a question, every line held so far with its line break
+    /// and the cursor's line as far as it goes. A line the cursor went back
+    /// to the start of may still be drawn again, and so may the lines above
+    /// an empty one, as pacman goes back up to its bars, so then nothing
+    /// shows.
     pub fn pause(&mut self) -> Vec<String> {
         let waits = self
             .rows
             .get(self.row)
-            .is_none_or(|row| self.column == row.text.len());
+            .is_some_and(|row| !row.text.is_empty() && self.column == row.text.len());
 
         if !waits || self.row + 1 < self.rows.len() {
             return Vec::new();
