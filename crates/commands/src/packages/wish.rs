@@ -79,7 +79,7 @@ pub fn warn_left_out(
     }
 }
 
-pub(super) fn left_out<'a>(
+pub fn left_out<'a>(
     packages: &'a [PackageName],
     want: Toggle,
     snapshot: &'a Snapshot,

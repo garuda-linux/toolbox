@@ -285,10 +285,14 @@ fn add(args: &QueueAdd, context: &Context<'_>, out: &mut Out<'_>) -> Exit {
         build::build(&change, &sources, system, changes)
     });
 
-    if added.is_ok()
-        && let Some(note) = aur_note(&change, system)
-    {
-        warn(out.settings(), &note);
+    if added.is_ok() {
+        for note in change
+            .left_out(system)
+            .into_iter()
+            .chain(aur_note(&change, system))
+        {
+            warn(out.settings(), &note);
+        }
     }
 
     match added {

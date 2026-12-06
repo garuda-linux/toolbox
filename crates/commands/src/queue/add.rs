@@ -17,6 +17,7 @@ use toolbox_cli::args::{
 use toolbox_core::features::maintenance::page::operation_keys;
 use toolbox_core::features::services::critical;
 use toolbox_plan::Toggle;
+use toolbox_state::Snapshot;
 
 use crate::change::KernelChange;
 
@@ -84,6 +85,22 @@ impl Queueable<'_> {
             | Self::Tweak(_)
             | Self::Merge(_) => None,
         }
+    }
+
+    /// The notes on the packages the change leaves out as they are as
+    /// asked already, as `packages install` and `packages remove` give.
+    pub fn left_out(&self, system: &Snapshot) -> Vec<String> {
+        if let Self::Package(args, want) = self {
+            return crate::packages::left_out(&args.packages, *want, system).collect();
+        }
+
+        if let Self::Install(args) = self
+            && !args.aur
+        {
+            return crate::packages::left_out(&args.packages, Toggle::On, system).collect();
+        }
+
+        Vec::new()
     }
 }
 

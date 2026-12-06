@@ -89,3 +89,25 @@ fn wiping_a_home_or_masking_what_the_session_needs_wants_the_name_typed() {
     assert_eq!(queueable(&keep).unwrap().typed(), None);
     assert!(matches!(queueable(&mask).unwrap(), Queueable::Unit(_, _)));
 }
+
+/// `queue add` leaves out a package that is as asked already, and says so
+/// as `packages install` and `packages remove` do.
+#[test]
+fn a_package_that_is_as_asked_already_is_named_as_left_out() {
+    let mut system = toolbox_state::Snapshot::default();
+    system.insert(toolbox_state::parts::InstalledPackages(
+        [toolbox_plan::PackageName::new("gimp").unwrap()].into(),
+    ));
+
+    let remove = command(&["packages", "remove", "inkscape", "gimp"]);
+    let install = command(&["packages", "install", "inkscape", "gimp"]);
+
+    assert_eq!(
+        queueable(&remove).unwrap().left_out(&system),
+        ["`inkscape` is not installed, it is left out"]
+    );
+    assert_eq!(
+        queueable(&install).unwrap().left_out(&system),
+        ["`gimp` is installed, it is left out"]
+    );
+}

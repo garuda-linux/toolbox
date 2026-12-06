@@ -397,8 +397,8 @@ install date in seconds since 1970. With `--aur` the dates
 for a package a repository offers. `remove` runs `pacman -Rns`, which
 takes the dependencies nothing else needs along. Both take several
 packages. A package that is already installed, or not installed for
-`remove`, is left out with a warning. When all are, the command says
-`Nothing to do.`
+`remove`, is left out with a warning, also by `queue add`. When all are,
+the command says `Nothing to do.`
 
 `install --aur` builds AUR packages. Its plan starts with the build files of
 each package, which the command shows and asks about: type `y` and press

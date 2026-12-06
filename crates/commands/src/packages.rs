@@ -25,7 +25,7 @@ use toolbox_system::{
     Libalpm, PackageIndexSource, PackageSource as _, Paru, ProbeError, RouteSource as _,
     SystemRoute,
 };
-pub use wish::{change, change_onto, install, install_onto};
+pub use wish::{change, change_onto, install, install_onto, left_out};
 
 use super::act::run;
 use super::change::{DATABASES_UNREAD, Refused};
