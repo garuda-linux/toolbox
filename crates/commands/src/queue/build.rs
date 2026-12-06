@@ -59,7 +59,7 @@ pub fn build(
         Queueable::Unit(unit_change, args) => {
             let scope = UnitScope::from_user(args.user);
             let listed = system.units(scope);
-            let (unit, lookup, known) = unit_lookup(args, &listed);
+            let (unit, lookup, known) = unit_lookup(args, &listed)?;
             change::service_onto(unit_change, scope, unit, lookup, snapshot, changes)
                 .map_err(|refused| refused.hinted(unit.as_str(), known.iter().map(String::as_str)))
         }

@@ -12,6 +12,7 @@ use toolbox_plan::{ShellPath, Toggle, UnitName, UnitScope, UserName};
 use toolbox_state::services::ActiveState;
 
 use super::{GroupRow, KernelRow, LocaleRow, ServiceRow, ToggleRow, UserRow};
+use crate::change::Refused;
 use crate::out::Listing;
 
 pub fn services<'a>(rows: &[&'a ServiceRow], scope: UnitScope) -> Listing<'a> {
@@ -205,20 +206,37 @@ fn count<T>(rows: &[T], wanted: impl Fn(&T) -> bool) -> usize {
 
 /// The unit of `known` that `typed` names: its own name, else the one the
 /// text shows [`unescaped`]. An unknown name stays as typed.
+///
+/// # Errors
+///
+/// [`Refused::Unknown`] when no unit has the name and several read as it
+/// once unescaped, naming them as systemd writes them.
 pub fn typed_unit<'a>(
     typed: &'a UnitName,
     known: impl IntoIterator<Item = &'a UnitName> + Clone,
-) -> &'a UnitName {
-    known
-        .clone()
+) -> Result<&'a UnitName, Refused> {
+    if let Some(exact) = known.clone().into_iter().find(|unit| *unit == typed) {
+        return Ok(exact);
+    }
+
+    let alike: Vec<&UnitName> = known
         .into_iter()
-        .find(|unit| *unit == typed)
-        .or_else(|| {
-            known
-                .into_iter()
-                .find(|unit| unescaped(unit.as_str()) == typed.as_str())
-        })
-        .unwrap_or(typed)
+        .filter(|unit| unescaped(unit.as_str()) == typed.as_str())
+        .collect();
+
+    match alike.as_slice() {
+        [] => Ok(typed),
+        [unit] => Ok(unit),
+        several => {
+            let named: Vec<String> = several.iter().map(|unit| format!("`{unit}`")).collect();
+
+            Err(Refused::Unknown(format!(
+                "`{typed}` names {} units: {}\ntype one of them as it is written here",
+                several.len(),
+                named.join(", ")
+            )))
+        }
+    }
 }
 
 /// A unit name as people read it: systemd writes characters such as `-`

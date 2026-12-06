@@ -251,11 +251,33 @@ fn the_name_the_text_shows_finds_its_unit() {
     let other = UnitName::new("app-garuda-system-maintenance@other.service").unwrap();
     let shown = UnitName::new("app-garuda-system-maintenance@autostart.service").unwrap();
 
-    assert_eq!(typed_unit(&shown, [&other, &escaped]), &escaped);
-    assert_eq!(typed_unit(&escaped, [&escaped]), &escaped);
+    assert_eq!(typed_unit(&shown, [&other, &escaped]), Ok(&escaped));
+    assert_eq!(typed_unit(&escaped, [&escaped]), Ok(&escaped));
     assert_eq!(
         typed_unit(&other, [&escaped]),
-        &other,
+        Ok(&other),
         "an unknown name stays"
+    );
+}
+
+/// Two units read the same once unescaped, so the name typed picks none
+/// and the refusal names both as systemd writes them.
+#[test]
+fn a_name_two_units_show_alike_is_refused_with_both() {
+    let escaped = UnitName::new(ESCAPED).unwrap();
+    let half = UnitName::new(r"app-garuda\x2dsystem-maintenance@autostart.service").unwrap();
+    let shown = UnitName::new("app-garuda-system-maintenance@autostart.service").unwrap();
+
+    let refused = typed_unit(&shown, [&escaped, &half]).unwrap_err();
+
+    assert_eq!(refused.exit(), toolbox_cli::Exit::Unavailable);
+    assert_eq!(
+        refused.message(),
+        concat!(
+            "`app-garuda-system-maintenance@autostart.service` names 2 units: ",
+            r"`app-garuda\x2dsystem\x2dmaintenance@autostart.service`, ",
+            r"`app-garuda\x2dsystem-maintenance@autostart.service`",
+            "\ntype one of them as it is written here"
+        )
     );
 }

@@ -85,7 +85,10 @@ pub fn app(args: &EntryArgs, want: Toggle, runtime: &Runtime, out: &mut Out<'_>)
 pub fn service(change: UnitChange, args: &UnitArgs, runtime: &Runtime, out: &mut Out<'_>) -> Exit {
     let scope = UnitScope::from_user(args.user);
     let listed = runtime.block_on(Systemd.list(scope));
-    let (unit, lookup, known) = unit_lookup(args, &listed);
+    let (unit, lookup, known) = match unit_lookup(args, &listed) {
+        Ok(found) => found,
+        Err(refused) => return run(Err(refused), args.confirm, None, runtime, out),
+    };
 
     // What the session lives on wants its name typed, as the window asks.
     let asks = match change {
@@ -113,16 +116,20 @@ pub fn service(change: UnitChange, args: &UnitArgs, runtime: &Runtime, out: &mut
 
 /// The unit the typed name stands for, as systemd names it, and the unit
 /// names for a hint at a typo.
+///
+/// # Errors
+///
+/// As [`typed_unit`], for a name several units read as.
 pub fn unit_lookup<'a>(
     args: &'a UnitArgs,
     listed: &'a UnitList,
-) -> (&'a UnitName, UnitLookup, Vec<String>) {
+) -> Result<(&'a UnitName, UnitLookup, Vec<String>), Refused> {
     let names = listed
         .iter()
         .flat_map(|units| units.iter())
         .map(|unit| &unit.name);
 
-    let wanted = typed_unit(&args.unit, names.clone());
+    let wanted = typed_unit(&args.unit, names.clone())?;
     let known = names.map(|name| name.as_str().to_owned()).collect();
 
     let lookup = match &listed {
@@ -142,7 +149,7 @@ pub fn unit_lookup<'a>(
         }
     };
 
-    (wanted, lookup, known)
+    Ok((wanted, lookup, known))
 }
 
 pub fn kernel(

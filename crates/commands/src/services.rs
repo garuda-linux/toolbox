@@ -34,13 +34,20 @@ pub fn show(show: &UnitShow, runtime: &Runtime, out: &mut Out<'_>) -> Exit {
         return unavailable("the services could not be read", out);
     };
 
-    let unit = listing::typed_unit(&show.unit, rows.iter().map(|row| &row.name));
-    let Some(row) = rows.iter().find(|row| row.name == *unit) else {
-        let refused = Refused::Unknown(format!("there is no unit {unit}, see `services list`"))
-            .hinted(unit.as_str(), rows.iter().map(|row| row.name.as_str()));
+    let found = listing::typed_unit(&show.unit, rows.iter().map(|row| &row.name));
+    let found = found.and_then(|unit| {
+        rows.iter().find(|row| row.name == *unit).ok_or_else(|| {
+            Refused::Unknown(format!("there is no unit {unit}, see `services list`"))
+                .hinted(unit.as_str(), rows.iter().map(|row| row.name.as_str()))
+        })
+    });
 
-        say_error(out, refused.message());
-        return refused.exit();
+    let row = match found {
+        Ok(row) => row,
+        Err(refused) => {
+            say_error(out, refused.message());
+            return refused.exit();
+        }
     };
 
     print_one(show.read, row, out, |paint, row| text(paint, row, scope));

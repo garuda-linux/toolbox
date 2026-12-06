@@ -343,6 +343,8 @@ has not loaded from its unit file. Under `--json` the `description` is
 such as `app-garuda-system-maintenance@autostart.service` for systemd's
 `app-garuda\x2dsystem\x2dmaintenance@autostart.service`. `--json` keeps
 systemd's name in `id`. The other `services` commands take either name.
+When two units read alike and neither is named as typed, the command
+lists systemd's names of both and ends with 5, so type one of those.
 
 `--user` changes one of your own services instead of the system's. As on
 the Services page, starting a service that runs already or stopping one
