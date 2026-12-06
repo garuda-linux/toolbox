@@ -2,33 +2,57 @@
 //! Progress bars redraw a line after `\r` or go back up to it with cursor
 //! codes, so a line is final only once the cursor is far enough below it.
 
+mod row;
 #[cfg(test)]
 mod tests;
 
-use core::mem;
+use core::{fmt, mem};
 use std::collections::VecDeque;
 
-use super::{ESCAPE, is_plain_text_char, read_escape};
+use vte::{Params, Parser, Perform};
+
+use self::row::Row;
+use crate::DEFAULT_SIZE;
 
 /// How far up a program may still move the cursor to redraw a line.
 /// pacman goes up one line per parallel download, 5 by default.
 const HELD: usize = 12;
 
-#[derive(Debug, Default)]
+/// Bytes of a string sequence (OSC, DCS, SOS, PM, APC) without its end,
+/// after which the output counts as text again. A program that never ends
+/// one would hide all it prints later.
+const STRING_CAP: usize = 4096;
+
+#[derive(Default)]
 pub struct Screen {
-    /// The lines the cursor may still go back to, the oldest first.
-    rows: VecDeque<Row>,
-    row: usize,
-    column: usize,
-    /// An escape sequence the last output cut off.
-    cut: String,
+    parser: Parser,
+    grid: Grid,
+    /// Bytes since the parser last acted on one.
+    silent: usize,
 }
 
 #[derive(Debug, Default)]
-struct Row {
-    text: Vec<char>,
-    /// What a pause showed of the row, without a line break after it.
-    shown: Option<String>,
+struct Grid {
+    /// The lines the cursor may still go back to, the oldest first.
+    rows: VecDeque<Row>,
+    row: usize,
+    /// How far the cursor is above `rows`, in lines already given out.
+    /// What it writes there is lost.
+    above: usize,
+    /// How many lines were given out, the most the cursor goes above.
+    given: usize,
+    column: usize,
+    /// The program moved the cursor up, so it may redraw the lines held.
+    redraws: bool,
+    /// The lines made final since the last feed.
+    done: Vec<String>,
+    acted: bool,
+}
+
+impl fmt::Debug for Screen {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.grid.fmt(f)
+    }
 }
 
 impl Screen {
@@ -36,58 +60,45 @@ impl Screen {
     /// pause showed in part comes as the rest of it, or as `""` to end it
     /// and then the whole line when the program drew it anew.
     pub fn feed(&mut self, data: &str) -> Vec<String> {
-        let text = mem::take(&mut self.cut) + data;
-        let mut chars = text.chars();
-        let mut done = Vec::new();
-
-        while let Some(character) = chars.next() {
-            match character {
-                ESCAPE => {
-                    let sequence = read_escape(&mut chars);
-                    if chars.as_str().is_empty() && !complete(sequence) {
-                        self.cut = format!("{ESCAPE}{sequence}");
-                    } else {
-                        self.escape(sequence, &mut done);
-                    }
-                }
-                '\r' => self.column = 0,
-                '\n' => self.down(1, &mut done),
-                '\u{8}' => self.column = self.column.saturating_sub(1),
-                other if is_plain_text_char(other) => self.write(other),
-                _ => {}
+        for byte in data.bytes() {
+            self.grid.acted = false;
+            self.parser.advance(&mut self.grid, &[byte]);
+            self.silent = if self.grid.acted { 0 } else { self.silent + 1 };
+            if self.silent > STRING_CAP {
+                self.parser = Parser::new();
+                self.silent = 0;
             }
         }
 
-        done
+        mem::take(&mut self.grid.done)
     }
 
-    /// What a pause shows: when the cursor waits after the text of its
-    /// line, as at a question, every line held so far with its line break
-    /// and the cursor's line as far as it goes. A line the cursor went back
-    /// to the start of may still be drawn again, and so may the lines above
-    /// an empty one, as pacman goes back up to its bars, so then nothing
-    /// shows.
+    /// What a pause shows. When the cursor waits after the text of its
+    /// line, as at a question: every line held so far with its line break
+    /// and the cursor's line as far as it goes. On an empty last line: the
+    /// lines above, unless the program went back up to lines before, as
+    /// pacman does to its bars. A line the cursor went back to the start
+    /// of may still be drawn again, so then nothing shows.
     pub fn pause(&mut self) -> Vec<String> {
-        let waits = self
-            .rows
-            .get(self.row)
-            .is_some_and(|row| !row.text.is_empty() && self.column == row.text.len());
+        let grid = &mut self.grid;
+        let Some(cursor) = grid.rows.get(grid.row) else {
+            return Vec::new();
+        };
 
-        if !waits || self.row + 1 < self.rows.len() {
+        let waits = !cursor.is_empty() && grid.column == cursor.width();
+        let below = cursor.is_empty() && !grid.redraws;
+        if grid.above > 0 || grid.row + 1 < grid.rows.len() || !(waits || below) {
             return Vec::new();
         }
 
-        let mut shown: Vec<String> = (0..self.row)
-            .filter_map(|_| self.pop())
-            .map(|line| line + "\n")
+        let mut shown: Vec<String> = (0..grid.row)
+            .filter_map(|_| grid.pop())
+            .map(|row| row.text() + "\n")
             .collect();
 
-        self.row = 0;
-
-        if let Some(row) = self.rows.front_mut().filter(|row| !row.text.is_empty()) {
-            let text: String = row.text.iter().collect();
-            let before = row.shown.replace(text.clone());
-            shown.extend(continued(before.as_deref(), text, "\n"));
+        grid.row = 0;
+        if let Some(waiting) = grid.rows.front_mut().filter(|waiting| !waiting.is_empty()) {
+            shown.extend(waiting.show());
         }
 
         shown.retain(|piece| !piece.is_empty());
@@ -97,98 +108,124 @@ impl Screen {
     /// Every line left once the program ended, the cursor's own when it
     /// holds text.
     pub fn end(&mut self) -> Vec<String> {
-        let last = self.rows.len().saturating_sub(1);
-        let mut done: Vec<String> = (0..last).flat_map(|_| self.pop_lines()).collect();
+        let grid = &mut self.grid;
+        let last = grid.rows.len().saturating_sub(1);
+        let mut done: Vec<String> = (0..last).flat_map(|_| grid.pop_lines()).collect();
 
-        let ended = self
+        let ended = grid
             .rows
             .front()
-            .is_some_and(|row| !row.text.is_empty() || row.shown.is_some());
+            .is_some_and(|row| !row.is_empty() || row.was_shown());
 
         if ended {
-            done.extend(self.pop_lines());
+            done.extend(grid.pop_lines());
         }
 
         *self = Self::default();
         done
     }
+}
 
-    fn write(&mut self, character: char) {
-        self.touch();
-        let column = self.column;
-        let Some(row) = self.rows.get_mut(self.row) else {
+impl Perform for Grid {
+    fn print(&mut self, character: char) {
+        self.acted = true;
+        if self.above > 0 {
             return;
-        };
-
-        if let Some(cell) = row.text.get_mut(column) {
-            *cell = character;
-        } else {
-            row.text.resize(column, ' ');
-            row.text.push(character);
         }
 
-        self.column += 1;
+        self.touch();
+        let column = self.column;
+        if let Some(row) = self.rows.get_mut(self.row) {
+            self.column += row.put(column, character);
+        }
     }
 
-    fn escape(&mut self, sequence: &str, done: &mut Vec<String>) {
-        let Some(csi) = sequence.strip_prefix('[') else {
-            return;
-        };
-
-        let Some(last) = csi.chars().last() else {
-            return;
-        };
-
-        let parameter = csi.get(..csi.len() - last.len_utf8()).unwrap_or_default();
-        let count = parameter.parse::<usize>().unwrap_or(1).max(1);
-
-        match last {
-            'A' => self.row = self.row.saturating_sub(count),
-            'F' => {
-                self.row = self.row.saturating_sub(count);
-                self.column = 0;
-            }
-            'B' | 'E' => {
-                let column = self.column;
-                self.down(count, done);
-                if last == 'B' {
-                    self.column = column;
-                }
-            }
-            'C' => self.column += count,
-            'D' => self.column = self.column.saturating_sub(count),
-            'G' => self.column = count - 1,
-            'K' => self.erase(parameter),
+    fn execute(&mut self, byte: u8) {
+        self.acted = true;
+        match byte {
+            b'\r' => self.column = 0,
+            b'\n' => self.down(1, false),
+            0x08 => self.column = self.column.saturating_sub(1),
+            b'\t' => self.right(8 - self.column % 8),
             _ => {}
         }
     }
 
-    fn erase(&mut self, parameter: &str) {
-        let column = self.column;
-        let Some(row) = self.rows.get_mut(self.row) else {
-            return;
-        };
-
-        match parameter {
-            "1" => row
-                .text
-                .iter_mut()
-                .take(column + 1)
-                .for_each(|cell| *cell = ' '),
-            "2" => row.text.clear(),
-            _ => row.text.truncate(column),
-        }
+    fn unhook(&mut self) {
+        self.acted = true;
     }
 
-    fn down(&mut self, count: usize, done: &mut Vec<String>) {
-        self.row += count;
+    fn osc_dispatch(&mut self, _params: &[&[u8]], _bell_terminated: bool) {
+        self.acted = true;
+    }
+
+    fn esc_dispatch(&mut self, _intermediates: &[u8], _ignore: bool, _byte: u8) {
+        self.acted = true;
+    }
+
+    fn csi_dispatch(&mut self, params: &Params, intermediates: &[u8], ignore: bool, action: char) {
+        self.acted = true;
+        if ignore || !intermediates.is_empty() {
+            return;
+        }
+
+        let first = params.iter().next().and_then(<[u16]>::first).copied();
+        let count = usize::from(first.unwrap_or(1).max(1));
+        match action {
+            'A' => self.up(count),
+            'F' => {
+                self.up(count);
+                self.column = 0;
+            }
+            'B' => {
+                let column = self.column;
+                self.down(count, true);
+                self.column = column;
+            }
+            'E' => self.down(count, true),
+            'C' => self.right(count),
+            'D' => self.column = self.column.saturating_sub(count),
+            'G' => self.column = (count - 1).min(last_column()),
+            'K' if self.above == 0 => {
+                let column = self.column;
+                if let Some(row) = self.rows.get_mut(self.row) {
+                    row.erase(column, first.unwrap_or(0));
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+impl Grid {
+    fn right(&mut self, count: usize) {
+        self.column = (self.column + count).min(last_column());
+    }
+
+    fn up(&mut self, count: usize) {
+        self.redraws = true;
+        let held = count.min(self.row);
+        self.row -= held;
+        self.above = self.above.saturating_add(count - held).min(self.given);
+    }
+
+    /// A line feed, or with `clamped` a move that stops at the last line
+    /// drawn.
+    fn down(&mut self, count: usize, clamped: bool) {
+        let back = count.min(self.above);
+        self.above -= back;
+        let target = self.row + count - back;
+        self.row = if clamped {
+            target.min(self.rows.len().saturating_sub(1)).max(self.row)
+        } else {
+            target
+        };
+
         self.column = 0;
         self.touch();
-
-        while self.row > HELD
-            || (self.row > 0 && self.rows.front().is_some_and(|row| row.shown.is_some()))
-        {
-            done.extend(self.pop_lines());
+        while self.row > HELD || (self.row > 0 && self.rows.front().is_some_and(Row::was_shown)) {
+            let lines = self.pop_lines();
+            self.done.extend(lines);
             self.row -= 1;
         }
     }
@@ -200,43 +237,19 @@ impl Screen {
         }
     }
 
-    fn pop(&mut self) -> Option<String> {
-        self.rows.pop_front().map(|row| row.text.iter().collect())
-    }
-
-    /// The oldest row as final lines: the rest after what a pause showed,
-    /// or an end to the shown part and the row as it was drawn last.
+    /// The oldest row as final lines.
     fn pop_lines(&mut self) -> Vec<String> {
-        let Some(row) = self.rows.pop_front() else {
-            return Vec::new();
-        };
+        self.pop().map(Row::lines).unwrap_or_default()
+    }
 
-        continued(row.shown.as_deref(), row.text.iter().collect(), "")
+    fn pop(&mut self) -> Option<Row> {
+        let row = self.rows.pop_front();
+        self.given += usize::from(row.is_some());
+        row
     }
 }
 
-/// `text` after what a pause showed of it: the rest, or `ending` to close
-/// the shown part and then the whole text the program drew anew.
-fn continued(shown: Option<&str>, text: String, ending: &str) -> Vec<String> {
-    match shown.map(|shown| text.strip_prefix(shown).map(str::to_owned)) {
-        None => vec![text],
-        Some(Some(rest)) => vec![rest],
-        Some(None) => vec![ending.to_owned(), text],
-    }
-}
-
-/// Whether an escape sequence after ESC ended, or the output cut it off.
-fn complete(sequence: &str) -> bool {
-    let Some(kind) = sequence.chars().next() else {
-        return false;
-    };
-
-    let last = sequence.chars().last().unwrap_or(kind);
-    match kind {
-        '[' => sequence.len() > 1 && ('@'..='~').contains(&last),
-        ']' => last == '\u{7}' || sequence.ends_with("\u{1b}\\"),
-        'P' | 'X' | '^' | '_' => sequence.ends_with("\u{1b}\\"),
-        ' '..='/' => !(' '..='/').contains(&last),
-        _ => true,
-    }
+/// The pty's last column. Steps get the default size from the helper.
+fn last_column() -> usize {
+    usize::from(DEFAULT_SIZE.columns) - 1
 }

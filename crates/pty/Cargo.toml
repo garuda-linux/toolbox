@@ -14,6 +14,8 @@ testing = []
 tracing.workspace = true
 libc.workspace = true
 thiserror.workspace = true
+unicode-width.workspace = true
+vte.workspace = true
 rustix = { workspace = true, features = ["event", "fs", "process", "pty", "stdio", "termios"] }
 zeroize.workspace = true
 

@@ -89,6 +89,8 @@ icu_provider = { version = "2.4", features = ["sync"] }
 fontdb = { version = "0.24", default-features = false, features = ["fontconfig", "fs", "memmap"] }
 notify = { version = "9.0", default-features = false }
 unicode-width = { version = "0.2", default-features = false }
+# The version alacritty_terminal links, so it is one copy.
+vte = { version = "0.15", default-features = false }
 zeroize = { version = "1.9", default-features = false, features = ["alloc"] }
 # Safe close-on-exec by number, which rustix only offers through `borrow_raw`.
 close_fds = "0.3"
