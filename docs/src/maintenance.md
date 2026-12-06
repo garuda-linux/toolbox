@@ -121,9 +121,9 @@ plus `.bak-` and the local date and time, for example
 `~/.config/fish/config.fish.bak-20261009-153012`. A note above the list
 counts the files when the reset is done, the new ones apart, as in
 **Reset 2 files (2 new).**, or names the applications it could not reset.
-A file that equals Garuda's default already is left as it is, without a
-backup. When every file equals its default, no question opens and the note
-says **Nothing to reset**.
+A file that equals Garuda's default already, permissions included, is left
+as it is, without a backup. When every file equals its default, no question
+opens and the note says **Nothing to reset**.
 
 When the system has no Garuda defaults, the tab shows **No default
 settings found**.

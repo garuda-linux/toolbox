@@ -65,3 +65,40 @@ fn a_file_the_home_lacks_is_new_and_counted_so() {
     );
     assert_eq!((outcome.copied, outcome.created), (2, 1));
 }
+
+fn chmod(path: &std::path::Path, mode: u32) {
+    use std::os::unix::fs::PermissionsExt as _;
+
+    std::fs::set_permissions(path, std::fs::Permissions::from_mode(mode)).unwrap();
+}
+
+/// A file or folder with the default's bytes but other permissions is not
+/// the default, so a reset puts the permissions back.
+#[test]
+fn equal_bytes_with_other_permissions_differ() {
+    let roots = Roots::new();
+    let specs = specs();
+
+    for root in [roots.skel(), roots.home()] {
+        write(&root.join(".zshrc"), "default");
+        write(&root.join(".config/gtk-3.0/settings.ini"), "[Settings]\n");
+    }
+
+    chmod(&roots.home().join(".zshrc"), 0o600);
+    chmod(&roots.home().join(".config/gtk-3.0"), 0o700);
+
+    assert_eq!(
+        pending(entry(&specs, "zsh"), roots.skel(), roots.home()),
+        [Pending {
+            file: PathBuf::from(".zshrc"),
+            new: false
+        }]
+    );
+    assert_eq!(
+        pending(entry(&specs, "gtk"), roots.skel(), roots.home()),
+        [Pending {
+            file: PathBuf::from(".config/gtk-3.0"),
+            new: false
+        }]
+    );
+}
