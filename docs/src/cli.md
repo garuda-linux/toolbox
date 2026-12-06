@@ -925,8 +925,9 @@ output is gone. `--help` and `--version` print as always.
 A change under `--json` wants `--yes` or `--dry-run`, since it cannot
 ask. Without either it prints nothing on standard output and the error
 object above on standard error, with `code` 4. Else it prints one JSON
-object per line on standard output and nothing else there. Its notes, such as the one after `Ctrl+c`, go to standard
-error. Each line has `"schema": 1` and an `event`:
+object per line on standard output and nothing else there. Its notes,
+such as the one after `Ctrl+c`, are `warning` lines of that output. Each
+line has `"schema": 1` and an `event`:
 
 | `event`    | Fields                                            | When                                                         |
 | ---------- | ------------------------------------------------- | ------------------------------------------------------------ |
