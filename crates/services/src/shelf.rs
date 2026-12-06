@@ -38,6 +38,10 @@ pub enum Question {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Look(u64);
 
+/// The look at the home ended without an answer.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct LookFailed;
+
 impl Shelf {
     /// Offers `rows` from now on. A chosen entry that is gone is forgotten.
     pub fn stock(&mut self, rows: Vec<SkelRow>) {
@@ -95,20 +99,29 @@ impl Shelf {
     }
 
     /// No file differs, so nothing is reset and nothing asked, as the
-    /// command line says. A stale `look` is dropped.
-    pub fn land_look(&mut self, look: Look, files: Vec<Pending>) {
+    /// command line says. A failed look names the chosen entries as not
+    /// reset. A stale `look` is dropped.
+    pub fn land_look(&mut self, look: Look, files: Result<Vec<Pending>, LookFailed>) {
         if look != self.look || self.question != Question::Looking {
             return;
         }
 
-        if files.is_empty() {
-            self.question = Question::Idle;
-            self.outcome = Outcome {
-                done: true,
-                ..Outcome::default()
-            };
-        } else {
-            self.question = Question::Found(files);
+        self.question = Question::Idle;
+        match files {
+            Ok(files) if files.is_empty() => {
+                self.outcome = Outcome {
+                    done: true,
+                    ..Outcome::default()
+                };
+            }
+            Ok(files) => self.question = Question::Found(files),
+            Err(LookFailed) => {
+                self.outcome = Outcome {
+                    done: true,
+                    failed: self.chosen_rows().map(|row| row.name.clone()).collect(),
+                    ..Outcome::default()
+                };
+            }
         }
     }
 
@@ -125,7 +138,7 @@ impl Shelf {
         self.outcome = Outcome::default();
         self.question = Question::Looking;
         if let Some(files) = files {
-            self.land_look(self.look, files);
+            self.land_look(self.look, Ok(files));
         }
     }
 
@@ -157,10 +170,14 @@ impl Shelf {
         self.chosen.clear();
     }
 
-    fn chosen_entries(&self, catalog: &SkelCatalog) -> Vec<SkelEntry> {
+    fn chosen_rows(&self) -> impl Iterator<Item = &SkelRow> {
         self.rows
             .iter()
             .filter(|row| self.chosen.contains(&row.entry))
+    }
+
+    fn chosen_entries(&self, catalog: &SkelCatalog) -> Vec<SkelEntry> {
+        self.chosen_rows()
             .filter_map(|row| catalog.entry(&row.entry))
             .cloned()
             .collect()

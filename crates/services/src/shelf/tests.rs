@@ -5,7 +5,7 @@ use toolbox_catalog::SkelCatalog;
 use toolbox_plan::{EntryId, Toggle};
 use toolbox_system::skel::shelf::{Outcome, Pending, SkelRow, offered, reset};
 
-use super::{Question, Shelf};
+use super::{LookFailed, Question, Shelf};
 
 const CATALOG: &str = r#"
 [[config]]
@@ -275,7 +275,7 @@ fn the_question_lists_the_files_the_look_found_until_the_next_choice() {
     assert_eq!(entries.len(), 1);
     assert_eq!(*shelf.question(), Question::Looking);
 
-    shelf.land_look(look, vec![fish_file(true)]);
+    shelf.land_look(look, Ok(vec![fish_file(true)]));
     assert_eq!(*shelf.question(), Question::Found(vec![fish_file(true)]));
 
     shelf.choose(&id("bash"), Toggle::On);
@@ -290,7 +290,7 @@ fn a_look_that_finds_only_defaults_ends_with_nothing_reset() {
     let (catalog, mut shelf) = fish_chosen(&skel);
     let (look, _) = shelf.look(&catalog).unwrap();
 
-    shelf.land_look(look, Vec::new());
+    shelf.land_look(look, Ok(Vec::new()));
 
     assert_eq!(*shelf.question(), Question::Idle);
     assert_eq!(
@@ -307,7 +307,7 @@ fn a_look_that_finds_only_defaults_ends_with_nothing_reset() {
     assert_eq!(*shelf.outcome(), Outcome::default());
     assert_eq!(*shelf.question(), Question::Looking);
 
-    shelf.land_look(again, vec![fish_file(false)]);
+    shelf.land_look(again, Ok(vec![fish_file(false)]));
 
     assert_eq!(*shelf.outcome(), Outcome::default());
 }
@@ -328,11 +328,33 @@ fn a_look_that_lands_after_the_choice_changed_is_dropped() {
         let (look, _) = shelf.look(&catalog).unwrap();
         change(&mut shelf);
 
-        shelf.land_look(look, Vec::new());
+        shelf.land_look(look, Ok(Vec::new()));
 
         assert_eq!(*shelf.question(), Question::Idle);
         assert_eq!(*shelf.outcome(), Outcome::default());
     }
+}
+
+/// A look that panicked names the chosen applications as not reset, not
+/// `Nothing to reset`.
+#[test]
+fn a_look_that_failed_names_the_chosen_entries() {
+    let skel = skel_folder();
+    let (catalog, mut shelf) = fish_chosen(&skel);
+    let (look, _) = shelf.look(&catalog).unwrap();
+
+    shelf.land_look(look, Err(LookFailed));
+
+    assert_eq!(*shelf.question(), Question::Idle);
+    assert_eq!(
+        *shelf.outcome(),
+        Outcome {
+            done: true,
+            copied: 0,
+            created: 0,
+            failed: vec!["Fish".to_owned()],
+        }
+    );
 }
 
 #[test]

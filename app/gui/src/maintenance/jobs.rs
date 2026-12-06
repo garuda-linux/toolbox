@@ -10,7 +10,7 @@ use std::sync::Arc;
 use tokio::runtime::Handle;
 use toolbox_catalog::SkelEntry;
 use toolbox_plan::Mirrorlist;
-use toolbox_services::shelf::Look;
+use toolbox_services::shelf::{Look, LookFailed};
 use toolbox_system::mirrors::{MirrorRanking, RankError, StartError};
 use toolbox_system::skel::shelf::{self, Outcome, Pending, SkelRow};
 
@@ -18,6 +18,7 @@ use crate::catalogs::Catalogs;
 use crate::lane::Lane;
 
 type Ranked = Result<Mirrorlist, RankError>;
+type Looked = Result<Vec<Pending>, LookFailed>;
 
 /// What the page's jobs need from outside.
 pub struct MaintenanceSetup {
@@ -36,7 +37,7 @@ pub struct Jobs {
     setup: MaintenanceSetup,
     ranked: Lane<Ranked>,
     reset: Lane<Outcome>,
-    looked: Lane<(Look, Vec<Pending>)>,
+    looked: Lane<(Look, Looked)>,
     offered: Lane<Vec<SkelRow>>,
     checked: Lane<bool>,
     /// Stops the ranking under way, which kills rate-mirrors.
@@ -101,7 +102,7 @@ impl Jobs {
     }
 
     /// Compares the files of `entries` in the home with `/etc/skel`, off
-    /// the frame. A look that panicked found nothing to copy.
+    /// the frame. A look that panicked is logged and fails.
     pub fn look(&self, look: Look, entries: Vec<SkelEntry>) {
         let (skel_root, home) = (self.setup.skel_root.clone(), self.setup.home.clone());
         self.looked.blocking(
@@ -112,7 +113,14 @@ impl Jobs {
                     .flat_map(|entry| shelf::pending(entry, &skel_root, &home))
                     .collect()
             },
-            move |files| (look, files.unwrap_or_default()),
+            move |files| {
+                let files = files.map_err(|error| {
+                    tracing::error!("comparing the settings with /etc/skel failed: {error}");
+                    LookFailed
+                });
+
+                (look, files)
+            },
         );
     }
 
@@ -153,7 +161,7 @@ impl Jobs {
         self.ranked.last_landed()
     }
 
-    pub(super) fn looked(&self) -> Option<(Look, Vec<Pending>)> {
+    pub(super) fn looked(&self) -> Option<(Look, Looked)> {
         self.looked.last_landed()
     }
 
