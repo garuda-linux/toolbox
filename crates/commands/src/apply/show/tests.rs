@@ -351,6 +351,31 @@ fn plain_output_keeps_the_last_redraw_of_each_line_without_escapes() {
     );
 }
 
+/// The helper died mid-step, so the step never finished. Its last line
+/// still shows, before the error.
+#[test]
+fn the_last_line_of_a_step_the_helper_left_shows_in_plain_output() {
+    let mut show = plain_run().plain(true);
+    let step = StepId::new(0);
+
+    let text: String = [
+        started(),
+        Report::Step(Event::Started { step }),
+        output("==> Building image"),
+        Report::Problem(Problem::HelperFailed(HelperFault::Ended(String::new()))),
+        plan_finished(false),
+    ]
+    .iter()
+    .map(|report| show.report(report))
+    .collect();
+
+    assert!(
+        text.ends_with("[1/1] systemctl restart -- sshd.service\n    ==> Building image\n"),
+        "{text}"
+    );
+    assert!(show.take_errors().contains("error: the helper"));
+}
+
 #[test]
 fn a_question_without_its_line_break_shows_once_the_output_rests() {
     let mut show = plain_run().plain(true);

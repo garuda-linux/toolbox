@@ -202,6 +202,31 @@ fn a_helper_failure_carries_the_program_text_without_verbose() {
     );
 }
 
+/// The helper died mid-step, so no `finished` line comes. The line the
+/// step printed last is still an `output` line.
+#[test]
+fn the_last_line_of_a_step_the_helper_left_shows() {
+    let text = lines(&[
+        two_steps(),
+        step(1, |step| Event::Started { step }),
+        step(1, |step| Event::Output {
+            step,
+            data: "==> Updating keys".to_owned(),
+        }),
+        Report::Problem(Problem::HelperFailed(HelperFault::Ended(String::new()))),
+        finished(false),
+    ]);
+
+    assert!(
+        text.contains(concat!(
+            r#"{"schema":1,"event":"output","step":1,"line":"==> Updating keys"}"#,
+            "\n",
+            r#"{"schema":1,"event":"error","message":"#,
+        )),
+        "{text}"
+    );
+}
+
 #[test]
 fn a_refusal_names_what_helps() {
     let text = lines(&[Report::Problem(Problem::Refused(Refusal::Dismissed))]);

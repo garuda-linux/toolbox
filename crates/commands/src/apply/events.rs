@@ -79,6 +79,7 @@ pub(super) struct Events {
     clock: Clock,
     /// Output of the running step, cut into lines without escapes.
     lines: Lines,
+    running: Option<StepId>,
     /// A step was cancelled or a signal stopped the run, which ends as
     /// cancelled, not as a change that did not finish.
     stopped: bool,
@@ -91,6 +92,7 @@ impl Events {
             begun: HashMap::new(),
             clock,
             lines: Lines::default(),
+            running: None,
             stopped: false,
         }
     }
@@ -104,6 +106,7 @@ impl Events {
             Report::Step(Event::Started { step }) => {
                 self.begun.insert(*step, (self.clock)());
                 self.lines.clear();
+                self.running = Some(*step);
                 json_line(&Line::Started {
                     step: self.number(*step),
                     of: self.steps.len(),
@@ -122,10 +125,13 @@ impl Events {
                 error_with(&format!("not carried out: {said}"), Some(hint), None)
             }
             Report::Problem(Problem::HelperFailed(fault)) => {
-                error(failed(fault.kind()), Some(&fault.detail()))
+                let said = error(failed(fault.kind()), Some(&fault.detail()));
+                format!("{}{said}", self.rest())
             }
             Report::Busy { plan: _ } => error("another change is still running", None),
-            Report::PlanFinished { plan: _, succeeded } => self.done(*succeeded),
+            Report::PlanFinished { plan: _, succeeded } => {
+                format!("{}{}", self.rest(), self.done(*succeeded))
+            }
         }
     }
 
@@ -173,15 +179,24 @@ impl Events {
             .collect()
     }
 
+    /// An `output` line for each line the running step left, also when
+    /// the helper ended before the step did.
+    fn rest(&mut self) -> String {
+        let Some(step) = self.running.take() else {
+            return String::new();
+        };
+
+        let number = self.number(step);
+        self.lines
+            .rest()
+            .iter()
+            .map(|line| json_line(&Line::Output { step: number, line }))
+            .collect()
+    }
+
     fn finished(&mut self, step: StepId, outcome: &Outcome) -> String {
         let number = self.number(step);
-        let mut text = String::new();
-        for line in self.lines.rest() {
-            text.push_str(&json_line(&Line::Output {
-                step: number,
-                line: &line,
-            }));
-        }
+        let mut text = self.rest();
 
         let seconds = self.begun.remove(&step).map_or(0.0_f64, |begun| {
             let took = (self.clock)().saturating_duration_since(begun);

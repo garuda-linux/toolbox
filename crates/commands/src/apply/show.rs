@@ -149,7 +149,7 @@ impl Show {
                 let text = self.paint.error("another change is still running");
                 self.error(&text)
             }
-            Report::PlanFinished { plan: _, succeeded } => self.result(*succeeded),
+            Report::PlanFinished { plan: _, succeeded } => self.rest() + &self.result(*succeeded),
         }
     }
 
@@ -211,17 +211,20 @@ impl Show {
     }
 
     fn finished(&mut self, step: StepId, outcome: &Outcome) -> String {
-        let rest = self.lines.rest();
-        let rest: String = if self.plain {
-            rest.iter()
-                .map(|line| self.piece(&format!("{line}\n")))
-                .collect()
-        } else {
-            // Already on the terminal, kept for the last lines only.
-            String::new()
-        };
+        format!("{}{}", self.rest(), self.ended(step, outcome))
+    }
 
-        format!("{rest}{}", self.ended(step, outcome))
+    /// The lines the running step left, also after the helper ended.
+    fn rest(&mut self) -> String {
+        let rest = self.lines.rest();
+        if !self.plain {
+            // Already on the terminal, kept for the last lines only.
+            return String::new();
+        }
+
+        rest.iter()
+            .map(|line| self.piece(&format!("{line}\n")))
+            .collect()
     }
 
     fn ended(&mut self, step: StepId, outcome: &Outcome) -> String {
@@ -274,7 +277,7 @@ impl Show {
             }
         };
 
-        self.error(&text)
+        format!("{}{}", self.rest(), self.error(&text))
     }
 
     fn result(&mut self, succeeded: bool) -> String {
