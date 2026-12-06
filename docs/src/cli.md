@@ -481,7 +481,8 @@ $ garuda-toolbox groups add media
 
 `users add` creates the account and sets its password at once. The password is
 never an argument: it is asked twice on the terminal without echo, or read from
-the first line of standard input with `--password-stdin`. `--admin` puts the
+the first line of standard input with `--password-stdin`. `--dry-run` asks for
+no password, as does `users password --dry-run`. `--admin` puts the
 account into `wheel`, and is refused on a system without that group, as the page
 offers no **Administrator** switch there. `--group` puts it into further groups.
 `users edit` changes the full name, the login shell (one of `/etc/shells`), the

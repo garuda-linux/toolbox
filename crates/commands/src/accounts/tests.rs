@@ -200,6 +200,16 @@ fn without_a_terminal_the_password_must_come_from_stdin() {
 }
 
 #[test]
+fn a_dry_run_asks_for_no_password() {
+    let mut args = add_args("grace");
+    args.confirm.dry_run = true;
+    let mut prompt = Stopped(Signal::Interrupt);
+
+    let plan = add(&args, &snapshot(), &mut prompt).unwrap();
+    assert_eq!(plan.steps().len(), 2);
+}
+
+#[test]
 fn a_taken_name_is_refused_before_any_password_is_asked() {
     let mut prompt = Answers {
         terminal: true,

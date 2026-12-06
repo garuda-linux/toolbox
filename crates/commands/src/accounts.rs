@@ -10,7 +10,7 @@ use std::collections::BTreeSet;
 use tokio::runtime::Runtime;
 use toolbox_cli::Exit;
 use toolbox_cli::args::{
-    AddUser, EditUser, GroupArgs, GroupsCommand, PasswordArgs, PasswordSource, RemoveUser,
+    AddUser, Confirm, EditUser, GroupArgs, GroupsCommand, PasswordArgs, PasswordSource, RemoveUser,
     UserArgs, UsersCommand,
 };
 use toolbox_cli::confirm::Prompt;
@@ -130,7 +130,7 @@ pub fn add(args: &AddUser, snapshot: &Snapshot, prompt: &mut dyn Prompt) -> Resu
     }
 
     let user = new_user(name, full_name, shell, groups, snapshot).map_err(rule)?;
-    let password = read_password(args.password, args.user.as_str(), prompt)?;
+    let password = read_password(args.password, args.confirm, args.user.as_str(), prompt)?;
 
     Ok(plan_add_user(user, password))
 }
@@ -186,7 +186,7 @@ pub fn password(
 ) -> Result<Plan, Refused> {
     // Checked before the question, so nobody types a password in vain.
     accounts(snapshot).map_err(rule)?;
-    let password = read_password(args.password, args.user.as_str(), prompt)?;
+    let password = read_password(args.password, args.confirm, args.user.as_str(), prompt)?;
 
     plan_set_password(&args.user, password, snapshot)
         .map_err(|refusal| known_user(refusal, &args.user, snapshot))
@@ -307,9 +307,11 @@ fn wanted_groups(
 }
 
 /// The password from standard input's first line, or asked twice on the
-/// terminal without echo.
+/// terminal without echo. A dry run asks nothing, its plan never shows
+/// the password.
 fn read_password(
     source: PasswordSource,
+    confirm: Confirm,
     user: &str,
     prompt: &mut dyn Prompt,
 ) -> Result<Password, Refused> {
@@ -317,6 +319,8 @@ fn read_password(
         prompt
             .line()
             .ok_or_else(|| Refused::Rule("no password was given".to_owned()))?
+    } else if confirm.dry_run {
+        "dry-run".to_owned()
     } else {
         let first = prompt
             .secret(&format!("New password for {user}: "))?
