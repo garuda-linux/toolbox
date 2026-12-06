@@ -109,7 +109,7 @@ pub fn carry_out_steps(
 
     let plan = if confirm.yes { plan.unattended() } else { plan };
     let count = plan.steps().len();
-    let glyphs = glyphs(!confirm.json && count > 0);
+    let glyphs = glyphs(out.settings().glyphs, !confirm.json && count > 0);
     let paint = out.paint().glyphs(glyphs);
     if let Some(exit) = planned_out(paint, &plan, confirm, prompt.is_terminal(), out) {
         return Ended::early(exit);

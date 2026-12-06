@@ -41,20 +41,25 @@ pub enum Glyph {
     Cut,
 }
 
-impl Glyphs {
-    /// The set for the environment `lookup` reads, usually through
-    /// `std::env::var_os`. `nerd_font` asks fontconfig, only where its
-    /// answer counts.
-    pub fn choose(
-        lookup: impl Fn(&str) -> Option<OsString>,
-        nerd_font: impl FnOnce() -> bool,
-    ) -> Self {
+/// What the environment says of the signs. Fontconfig is not part of it,
+/// so it is asked only where a plan is shown on a terminal.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum GlyphEnv {
+    Fixed(Glyphs),
+    /// A local terminal with a UTF-8 locale: Nerd Font glyphs if one is
+    /// installed, else Unicode.
+    NerdIfInstalled,
+}
+
+impl GlyphEnv {
+    /// The variables as `lookup` finds them, usually `std::env::var_os`.
+    pub fn read(lookup: impl Fn(&str) -> Option<OsString>) -> Self {
         let value = |key: &str| lookup(key).filter(|value| !value.is_empty());
 
         match value(VARIABLE).as_ref().and_then(|value| value.to_str()) {
-            Some("nerd") => return Self::Nerd,
-            Some("unicode") => return Self::Unicode,
-            Some("ascii") => return Self::Ascii,
+            Some("nerd") => return Self::Fixed(Glyphs::Nerd),
+            Some("unicode") => return Self::Fixed(Glyphs::Unicode),
+            Some("ascii") => return Self::Fixed(Glyphs::Ascii),
             Some(_) | None => {}
         }
 
@@ -65,19 +70,31 @@ impl Glyphs {
         });
 
         if !utf8 {
-            return Self::Ascii;
+            return Self::Fixed(Glyphs::Ascii);
         }
 
         let local =
             value("SSH_CONNECTION").is_none() && value("TERM").is_none_or(|term| term != "linux");
 
-        if local && nerd_font() {
-            Self::Nerd
+        if local {
+            Self::NerdIfInstalled
         } else {
-            Self::Unicode
+            Self::Fixed(Glyphs::Unicode)
         }
     }
 
+    /// The set, with `nerd_font` asking fontconfig only where its answer
+    /// counts.
+    pub fn glyphs(self, nerd_font: impl FnOnce() -> bool) -> Glyphs {
+        match self {
+            Self::Fixed(glyphs) => glyphs,
+            Self::NerdIfInstalled if nerd_font() => Glyphs::Nerd,
+            Self::NerdIfInstalled => Glyphs::Unicode,
+        }
+    }
+}
+
+impl Glyphs {
     pub const fn sign(self, glyph: Glyph) -> &'static str {
         match (self, glyph) {
             (Self::Nerd, Glyph::Done) => "\u{f00c}",

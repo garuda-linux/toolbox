@@ -58,7 +58,7 @@ use toolbox_cli::args::{
     AppsCommand, AppsList, Command, Diagnostics, Group, KernelsCommand, KernelsList, LocalesList,
     MaintenanceCommand, ReadList, ServicesRead, ToggleCommand, Update,
 };
-use toolbox_cli::output::{ColorMode, Mark, Row, json};
+use toolbox_cli::output::{ColorMode, GlyphEnv, Mark, Row, json};
 use toolbox_core::features::maintenance::RunNow;
 use toolbox_plan::protocol::Mode;
 use toolbox_plan::{Plan, PlannedAction, Toggle, VariantArray as _};
@@ -109,6 +109,7 @@ pub fn main(command: Command, options: Options) -> Exit {
         quiet: options.quiet,
         verbose: options.verbose,
         json: Json::Off,
+        glyphs: GlyphEnv::read(|key| std::env::var_os(key)),
     };
 
     let _agent = agent::StopAtEnd;

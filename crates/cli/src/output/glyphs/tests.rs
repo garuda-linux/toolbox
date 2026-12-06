@@ -2,7 +2,7 @@ use std::ffi::OsString;
 
 use toolbox_plan::Area;
 
-use super::{Glyph, Glyphs};
+use super::{Glyph, GlyphEnv, Glyphs};
 use crate::output::{Paint, Style};
 
 const UTF8: (&str, &str) = ("LANG", "de_DE.UTF-8");
@@ -15,7 +15,7 @@ fn chosen(variables: &[(&str, &str)], nerd_font: bool) -> Glyphs {
             .map(|(_, value)| OsString::from(value))
     };
 
-    Glyphs::choose(lookup, || nerd_font)
+    GlyphEnv::read(lookup).glyphs(|| nerd_font)
 }
 
 #[test]
@@ -49,7 +49,7 @@ fn the_font_is_not_asked_for_where_it_cannot_count() {
     };
 
     assert_eq!(
-        Glyphs::choose(utf8, || panic!("fc-list must not run")),
+        GlyphEnv::read(utf8).glyphs(|| panic!("fc-list must not run")),
         Glyphs::Unicode
     );
 }

@@ -9,7 +9,7 @@ use std::io::{IsTerminal as _, Write as _};
 
 use toolbox_cli::Exit;
 use toolbox_cli::args::Confirm;
-use toolbox_cli::output::{Glyph, Glyphs, INDENT, Paint, Row};
+use toolbox_cli::output::{Glyph, GlyphEnv, Glyphs, INDENT, Paint, Row};
 use toolbox_plan::{Area, Plan};
 
 use super::{events, headline, steps};
@@ -155,16 +155,11 @@ pub fn tree_of(paint: Paint, branches: &[Branch]) -> String {
     text
 }
 
-/// The signs of a plan that is `shown` as text, and of its run. Only a
-/// plan shown on a terminal asks fontconfig for a Nerd Font, a pipe or a
-/// script never waits for it.
-pub fn glyphs(shown: bool) -> Glyphs {
-    let shown = shown && std::io::stdout().is_terminal();
-
-    Glyphs::choose(
-        |key| std::env::var_os(key),
-        || shown && toolbox_system::nerd_font_installed(),
-    )
+/// The signs `env` asks for, of a plan that is `shown` as text and of its
+/// run. Only a plan shown on a terminal asks fontconfig for a Nerd Font, a
+/// pipe or a script never waits for it.
+pub fn glyphs(env: GlyphEnv, shown: bool) -> Glyphs {
+    env.glyphs(|| shown && std::io::stdout().is_terminal() && toolbox_system::nerd_font_installed())
 }
 
 /// `◇ Run 3 steps? [y/N]`, or `Run it?` for one step.

@@ -1,5 +1,5 @@
 use toolbox_cli::Exit;
-use toolbox_cli::output::{ColorMode, Hints, Paint, Style};
+use toolbox_cli::output::{ColorMode, GlyphEnv, Glyphs, Hints, Paint, Style};
 
 use super::{Json, OutputSettings, failure_text};
 
@@ -13,6 +13,7 @@ impl Default for OutputSettings {
             quiet: false,
             verbose: false,
             json: Json::Off,
+            glyphs: GlyphEnv::Fixed(Glyphs::Unicode),
         }
     }
 }

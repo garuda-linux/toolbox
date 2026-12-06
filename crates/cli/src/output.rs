@@ -17,7 +17,7 @@ use toolbox_plan::Area;
 use toolbox_text::OutsideText;
 use unicode_width::{UnicodeWidthChar as _, UnicodeWidthStr as _};
 
-pub use self::glyphs::{Glyph, Glyphs};
+pub use self::glyphs::{Glyph, GlyphEnv, Glyphs};
 pub use self::json::{SCHEMA, json, json_line, with_schema};
 pub use self::row::{Mark, Row};
 

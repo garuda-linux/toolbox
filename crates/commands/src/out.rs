@@ -15,7 +15,9 @@ use std::time::Instant;
 use serde::Serialize;
 use toolbox_cli::Exit;
 use toolbox_cli::args::Read;
-use toolbox_cli::output::{ColorEnv, ColorMode, Hints, Paint, Row, Stream, Style, json, style};
+use toolbox_cli::output::{
+    ColorEnv, ColorMode, GlyphEnv, Hints, Paint, Row, Stream, Style, json, style,
+};
 
 pub use self::text::{Said, error_object, failure_text, warning_object};
 use self::text::{Sink, said_text, sink};
@@ -45,7 +47,8 @@ pub enum Json {
     Read,
 }
 
-/// `--color`, `--width`, `--quiet`, `--verbose` and `--json`.
+/// `--color`, `--width`, `--quiet`, `--verbose`, `--json` and the signs
+/// the environment asks for.
 #[derive(Clone, Copy, Debug)]
 pub struct OutputSettings {
     pub color: ColorMode,
@@ -53,6 +56,7 @@ pub struct OutputSettings {
     pub quiet: bool,
     pub verbose: bool,
     pub json: Json,
+    pub glyphs: GlyphEnv,
 }
 
 /// Where a command writes, with the choices it writes under.

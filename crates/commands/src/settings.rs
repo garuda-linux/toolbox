@@ -108,7 +108,8 @@ fn planned(key: SettingKey, value: &str, schemes: &ColourSchemeCatalog, out: &mu
         return usage(&error.to_string(), out);
     }
 
-    let paint = out.paint().glyphs(crate::apply::glyphs(true));
+    let glyphs = crate::apply::glyphs(out.settings().glyphs, true);
+    let paint = out.paint().glyphs(glyphs);
     let step = Branch {
         label: "Change a setting of the toolbox",
         area: Area::ConfigFiles,

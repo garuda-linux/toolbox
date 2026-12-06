@@ -53,7 +53,7 @@ pub(super) fn radio(
 
     let confirm = args.confirm;
     let command = format!("rfkill {}", rfkill_arguments(target, switch).join(" "));
-    let glyphs = crate::apply::glyphs(!confirm.json);
+    let glyphs = crate::apply::glyphs(out.settings().glyphs, !confirm.json);
     planned(label(target, switch), command, glyphs, confirm, out);
     let question = crate::apply::question(glyphs, 1);
     if let Some(ended) =
