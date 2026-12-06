@@ -86,7 +86,9 @@ off first).
 
 Switch on **Remember the last entry** to make GRUB boot what you booted last.
 The app sets `GRUB_SAVEDEFAULT=true` and `GRUB_DEFAULT=saved`. **Default
-entry** then shows **The entry booted last** and cannot be changed.
+entry** then shows **The entry booted last** and cannot be changed. The
+switch is on only with `GRUB_SAVEDEFAULT=true`: `GRUB_DEFAULT=saved` alone
+boots the entry saved last but saves no new one.
 
 Switching it off sets `GRUB_SAVEDEFAULT=false` and names an entry again: the
 one the file named before, or the first one of the list.

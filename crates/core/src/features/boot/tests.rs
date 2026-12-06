@@ -335,6 +335,18 @@ fn remembering_sets_both_variables_and_forgetting_names_an_entry_again() {
     );
 }
 
+/// The capture with `GRUB_DEFAULT="saved"`: its `GRUB_SAVEDEFAULT` stays
+/// commented out, so GRUB remembers nothing.
+#[test]
+fn a_saved_default_without_savedefault_does_not_remember() {
+    let saved = system(
+        &LIMA.replace("GRUB_DEFAULT=0", "GRUB_DEFAULT=\"saved\""),
+        &[],
+    );
+
+    assert!(!shown(&saved, &ChangeSet::default()).unwrap().remember);
+}
+
 #[test]
 fn only_an_installed_plymouth_theme_can_be_chosen() {
     let without = system(LIMA, &[]);

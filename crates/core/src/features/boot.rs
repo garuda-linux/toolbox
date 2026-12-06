@@ -86,7 +86,7 @@ pub fn shown(snapshot: &Snapshot, changes: &ChangeSet) -> Option<Shown> {
     let state = grub(snapshot).ok()?;
     let mut shown = Shown {
         default: state.default.clone(),
-        remember: state.save_default.is_on() || state.default == Ok(DefaultEntry::Saved),
+        remember: state.save_default.is_on(),
         timeout: state.timeout,
         parameters: state.kernel_parameters.clone().ok(),
         submenus: state.submenus.is_on(),
