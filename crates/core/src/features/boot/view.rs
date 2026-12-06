@@ -219,7 +219,7 @@ impl Page {
     pub fn entry_value<'page>(&'page self, menu: Option<&'page GrubMenu>) -> Option<&'page str> {
         self.listed_entry(menu).map_or_else(
             || {
-                if self.boots_last_entry() {
+                if self.boots_saved_entry() {
                     None
                 } else {
                     self.default_text()
@@ -240,14 +240,16 @@ impl Page {
             .map(toolbox_text::checked_text)
     }
 
-    fn boots_last_entry(&self) -> bool {
+    /// `GRUB_DEFAULT=saved`: GRUB boots the entry `grub-set-default` or,
+    /// with [`Self::remember`], the last boot stored.
+    pub fn boots_saved_entry(&self) -> bool {
         self.grub()
             .is_some_and(|grub| matches!(grub.default, Some(Ok(DefaultEntry::Saved))))
     }
 
     fn listed_entry<'menu>(&self, menu: Option<&'menu GrubMenu>) -> Option<&'menu MenuEntry> {
         menu.and_then(|menu| menu.find(self.default_text().unwrap_or_default()))
-            .filter(|entry| !entry.submenu && !self.boots_last_entry())
+            .filter(|entry| !entry.submenu && !self.boots_saved_entry())
     }
 }
 

@@ -366,6 +366,12 @@
     "boot-default-last": {
       "string": "The entry booted last"
     },
+    "boot-default-saved": {
+      "string": "The saved entry"
+    },
+    "boot-default-saved-detail": {
+      "string": "GRUB boots the entry grub-set-default stored."
+    },
     "boot-entry-in": {
       "string": "{title} (in {parent})"
     },

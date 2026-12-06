@@ -2,6 +2,7 @@ mod chooser;
 mod parameter;
 mod proposal;
 mod risky;
+mod saved;
 mod unread;
 
 use std::sync::Arc;

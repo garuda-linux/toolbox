@@ -111,13 +111,16 @@ fn default_entry(ui: &mut Ui, context: &PageContext<'_>, page: &Page, entries: &
         rows
     });
 
-    let description = if remembered {
-        i18n::text(&ctx, "boot-default-remembered")
-    } else if unread(menu) {
-        i18n::text(&ctx, "boot-default-known")
-    } else {
-        i18n::text(&ctx, state_id(menu))
+    let saved = !remembered && page.boots_saved_entry();
+    let (description, placeholder) = match (remembered, saved) {
+        (true, _) => ("boot-default-remembered", Some("boot-default-last")),
+        (false, true) => ("boot-default-saved-detail", Some("boot-default-saved")),
+        (false, false) if unread(menu) => ("boot-default-known", None),
+        (false, false) => (state_id(menu), None),
     };
+
+    let description = i18n::text(&ctx, description);
+    let placeholder = placeholder.map(|id| i18n::text(&ctx, id));
 
     let title = i18n::text(&ctx, "boot-default");
     let tag = queued(&ctx, view::is_queued(changes, GrubKey::Default));
@@ -136,14 +139,12 @@ fn default_entry(ui: &mut Ui, context: &PageContext<'_>, page: &Page, entries: &
             .iter()
             .position(|(entry, _)| Some(entry.as_str()) == value);
 
-        let last = i18n::text(&ctx, "boot-default-last");
         let enabled = !remembered && !rows.is_empty();
         let select = Select::new(&title, &names).width(width);
-        let select = if remembered {
-            select.placeholder(&last)
-        } else {
-            select.selected(current)
-        };
+        let select = placeholder.as_deref().map_or_else(
+            || select.selected(current),
+            |placeholder| select.placeholder(placeholder),
+        );
 
         let picked = ui.enabled_ui(enabled, |ui| select.show(ui)).inner;
 
