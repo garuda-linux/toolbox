@@ -13,6 +13,7 @@ use toolbox_pty::{Chunk, Exit, PtyCommand, Session, TerminalSize};
 
 use super::{Environment, LAST_OUTPUT};
 use crate::apply::EventSink;
+use crate::builtin::SYSTEM_ROOT;
 use crate::report::{ended, note};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -67,8 +68,8 @@ pub(super) fn filled(
 
 /// The `LANG` of `/etc/locale.conf`, `None` when the file is unreadable or
 /// names no valid locale.
-pub(super) fn system_lang() -> Option<LocaleName> {
-    let path = Path::new("/").join(LOCALE_CONF);
+pub(super) fn read_system_lang() -> Option<LocaleName> {
+    let path = Path::new(SYSTEM_ROOT).join(LOCALE_CONF);
     match std::fs::read_to_string(&path) {
         Ok(config) => toolbox_plan::system_lang(&config),
         Err(error) => {
