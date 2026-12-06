@@ -33,6 +33,8 @@ pub enum MaintenanceCommand {
     /// Looks which files of the chosen settings differ in the home, for
     /// the question before a reset.
     Look,
+    /// Closes the question before a reset unanswered.
+    CloseQuestion,
     /// Copies the chosen settings from `/etc/skel`, once the user agreed.
     Reset,
     /// Opens the page on the tab, for an entry picked in the palette.

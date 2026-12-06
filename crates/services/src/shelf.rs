@@ -17,14 +17,31 @@ pub struct Shelf {
     chosen: BTreeSet<EntryId>,
     resetting: bool,
     outcome: Outcome,
-    /// The files a reset of the chosen entries copies, once a look at the
-    /// home found them.
-    looked: Option<Vec<Pending>>,
+    question: Question,
+    /// The newest look. Every change of the choice raises it, so a look
+    /// that lands later is dropped.
+    look: Look,
 }
+
+/// The question before a reset.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub enum Question {
+    #[default]
+    Idle,
+    /// The look at the home runs.
+    Looking,
+    /// The files a reset of the chosen entries copies.
+    Found(Vec<Pending>),
+}
+
+/// Which look at the home a result belongs to.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Look(u64);
 
 impl Shelf {
     /// Offers `rows` from now on. A chosen entry that is gone is forgotten.
     pub fn stock(&mut self, rows: Vec<SkelRow>) {
+        self.close_question();
         self.chosen
             .retain(|entry| rows.iter().any(|row| row.entry == *entry));
         self.rows = rows;
@@ -38,7 +55,7 @@ impl Shelf {
     /// an older choice.
     pub fn choose(&mut self, entry: &EntryId, wish: Toggle) {
         self.outcome = Outcome::default();
-        self.looked = None;
+        self.close_question();
         let on = wish.is_on();
         if !on {
             self.chosen.remove(entry);
@@ -58,29 +75,58 @@ impl Shelf {
         self.chosen.len()
     }
 
-    pub fn looked(&self) -> Option<&[Pending]> {
-        self.looked.as_deref()
+    pub const fn question(&self) -> &Question {
+        &self.question
     }
 
-    /// The chosen entries of `catalog`, for a look at which of their files
-    /// differ in the home. None while a reset runs or with nothing chosen.
-    pub fn look(&mut self, catalog: &SkelCatalog) -> Option<Vec<SkelEntry>> {
-        self.looked = None;
+    /// Asks before a reset: the chosen entries of `catalog`, for a look at
+    /// which of their files differ in the home. None while a reset runs or
+    /// with nothing chosen. Also clears the last reset's outcome.
+    pub fn look(&mut self, catalog: &SkelCatalog) -> Option<(Look, Vec<SkelEntry>)> {
+        self.outcome = Outcome::default();
+        self.close_question();
         let entries = self.chosen_entries(catalog);
+        if self.resetting || entries.is_empty() {
+            return None;
+        }
 
-        (!self.resetting && !entries.is_empty()).then_some(entries)
+        self.question = Question::Looking;
+        Some((self.look, entries))
     }
 
-    /// No file differs, so nothing is reset, as the command line says.
-    pub fn land_look(&mut self, files: Vec<Pending>) {
+    /// No file differs, so nothing is reset and nothing asked, as the
+    /// command line says. A stale `look` is dropped.
+    pub fn land_look(&mut self, look: Look, files: Vec<Pending>) {
+        if look != self.look || self.question != Question::Looking {
+            return;
+        }
+
         if files.is_empty() {
+            self.question = Question::Idle;
             self.outcome = Outcome {
                 done: true,
                 ..Outcome::default()
             };
+        } else {
+            self.question = Question::Found(files);
         }
+    }
 
-        self.looked = Some(files);
+    /// Drops the question and the look under way.
+    pub fn close_question(&mut self) {
+        self.question = Question::Idle;
+        self.look = Look(self.look.0.wrapping_add(1));
+    }
+
+    /// The question as a look leaves it, for a page test: still looking
+    /// without `files`.
+    #[cfg(any(test, feature = "testing"))]
+    pub fn asked(&mut self, files: Option<Vec<Pending>>) {
+        self.outcome = Outcome::default();
+        self.question = Question::Looking;
+        if let Some(files) = files {
+            self.land_look(self.look, files);
+        }
     }
 
     pub const fn outcome(&self) -> &Outcome {
@@ -100,6 +146,7 @@ impl Shelf {
             return None;
         }
 
+        self.close_question();
         self.resetting = true;
         Some(entries)
     }

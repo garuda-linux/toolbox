@@ -26,7 +26,7 @@ use toolbox_core::features::maintenance::opening::{Next, Opening};
 use toolbox_core::features::maintenance::page::{self, LaunchCause, PageTool, ToolRow};
 use toolbox_core::features::maintenance::{RATE_MIRRORS_PACKAGE, Tool};
 use toolbox_plan::{EntryId, Plan, RootAction, Toggle};
-use toolbox_services::shelf::Shelf;
+use toolbox_services::shelf::{Question, Shelf};
 use toolbox_state::Snapshot;
 use toolbox_system::mirrors::RankError;
 #[cfg(any(test, feature = "testing"))]
@@ -195,13 +195,13 @@ impl Maintenance {
             return;
         };
 
-        let catalogs = Arc::clone(&self.catalogs);
-        if let Some(entries) = catalogs
+        if let Some((look, entries)) = self
+            .catalogs
             .skel
             .as_ref()
             .and_then(|catalog| self.shelf.look(catalog))
         {
-            jobs.look(entries);
+            jobs.look(look, entries);
         }
     }
 
@@ -266,6 +266,7 @@ impl PageService for Maintenance {
             MaintenanceCommand::CancelRanking => self.cancel_ranking(),
             MaintenanceCommand::Choose { entry, on } => self.choose(entry, *on),
             MaintenanceCommand::Look => self.look(),
+            MaintenanceCommand::CloseQuestion => self.shelf.close_question(),
             MaintenanceCommand::Reset => {
                 let catalogs = Arc::clone(&self.catalogs);
                 self.reset(catalogs.skel.as_ref());
@@ -287,9 +288,14 @@ impl PageService for Maintenance {
 
     /// The results that came in since the last frame. A ranked list comes
     /// back as the plan that installs it, and so does one that waited for
-    /// the end of another plan.
-    fn take(&mut self, _page: PageId, _snapshot: &Snapshot) -> Vec<AppCommand> {
+    /// the end of another plan. The question before a reset closes
+    /// unanswered when the page is left.
+    fn take(&mut self, page: PageId, _snapshot: &Snapshot) -> Vec<AppCommand> {
         self.land_check();
+        if page != PageId::Maintenance && *self.shelf.question() != Question::Idle {
+            self.shelf.close_question();
+        }
+
         let Some(jobs) = self.jobs.as_ref() else {
             return Vec::new();
         };
@@ -298,8 +304,8 @@ impl PageService for Maintenance {
             self.shelf.stock(rows);
         }
 
-        if let Some(files) = jobs.looked() {
-            self.shelf.land_look(files);
+        if let Some((look, files)) = jobs.looked() {
+            self.shelf.land_look(look, files);
         }
 
         if let Some(outcome) = jobs.reset_outcome() {
@@ -362,9 +368,10 @@ impl Maintenance {
         self.checking.is_some()
     }
 
-    /// What a look at the home found, for a page test of the question.
-    pub fn land_look(&mut self, files: Vec<shelf::Pending>) {
-        self.shelf.land_look(files);
+    /// The question after a look at the home found `files`, or while it
+    /// runs, for a page test.
+    pub fn asked(&mut self, files: Option<Vec<shelf::Pending>>) {
+        self.shelf.asked(files);
     }
 
     /// What a page test shows: `problem`, a ranking under way or not, the

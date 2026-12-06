@@ -1,11 +1,18 @@
 use egui::accesskit::Role;
 use egui::vec2;
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
+use toolbox_core::ChangeSet;
+use toolbox_gui_kit::icons;
+use toolbox_gui_kit::widgets::ButtonKind;
 use toolbox_plan::{EntryId, Toggle};
+use toolbox_state::Snapshot;
 use toolbox_system::skel::shelf::{Outcome, Pending, SkelRow};
 
-use super::{Page, kitty, kitty_file, open_tab, page, programs, with};
+use super::{Page, disabled, kitty, kitty_file, open_tab, page, programs, sent, with};
+use crate::command::{AppCommand, Command, MaintenanceCommand};
 use crate::maintenance::Maintenance;
+use crate::page_service::{Handled, PageService as _};
+use crate::testing::{button_kind, paints_icon, rect_of};
 
 #[test]
 fn a_reset_row_names_the_files_it_replaces_in_sight() {
@@ -40,22 +47,18 @@ fn a_long_reset_list_scrolls_and_keeps_its_buttons_in_the_window() {
         maintenance.choose(&row.entry, Toggle::On);
     }
 
-    maintenance.land_look(
+    maintenance.asked(Some(
         (0_u32..40)
             .map(|index| Pending {
                 file: format!(".config/app{index}/app.conf").into(),
                 new: false,
             })
             .collect(),
-    );
+    ));
 
     let mut harness = page(with(programs(), maintenance));
     harness.set_size(vec2(1024.0, 600.0));
     open_tab(&mut harness, "Reset Settings");
-    harness.get_by_label("Reset Selected…").scroll_to_me();
-    harness.run();
-    harness.get_by_label("Reset Selected…").click();
-    harness.run();
 
     let window = harness.ctx.content_rect();
     for button in ["Cancel", "Reset"] {
@@ -72,14 +75,13 @@ fn a_long_reset_list_scrolls_and_keeps_its_buttons_in_the_window() {
 fn asked(files: Option<Vec<Pending>>) -> Page {
     let mut maintenance = Maintenance::showing(None, false, vec![kitty()], None);
     maintenance.choose(&EntryId::new("kitty").unwrap(), Toggle::On);
-    if let Some(files) = files {
-        maintenance.land_look(files);
-    }
-
     let mut harness = page(with(programs(), maintenance));
     open_tab(&mut harness, "Reset Settings");
     harness.get_by_label("Reset Selected…").click();
     harness.run();
+
+    assert_eq!(sent(&harness), [Command::from(MaintenanceCommand::Look)]);
+    answer(&mut harness, files);
     harness
 }
 
@@ -117,17 +119,23 @@ fn a_file_the_home_lacks_is_marked_new() {
     );
 }
 
-/// Every file equals its default, so no question opens.
+/// Every file equals its default, so no question opens. The next click
+/// asks again and its look clears the banner.
 #[test]
 fn a_look_that_finds_only_defaults_asks_nothing() {
-    let harness = asked(Some(Vec::new()));
+    let nothing = "Nothing to reset: the settings are Garuda's defaults already.";
+    let mut harness = asked(Some(Vec::new()));
 
     assert!(harness.query_by_role(Role::Dialog).is_none());
-    assert!(
-        harness
-            .query_by_label("Nothing to reset: the settings are Garuda's defaults already.")
-            .is_some()
-    );
+    assert!(harness.query_by_label(nothing).is_some());
+
+    harness.get_by_label("Reset Selected…").click();
+    harness.run();
+    assert_eq!(sent(&harness), [Command::from(MaintenanceCommand::Look)]);
+    answer(&mut harness, None);
+
+    assert!(harness.query_by_role(Role::Dialog).is_some());
+    assert!(harness.query_by_label(nothing).is_none());
 }
 
 fn after(copied: usize, created: usize) -> Page {
@@ -164,4 +172,133 @@ fn the_end_counts_the_files_and_the_new_ones() {
 
         assert!(harness.query_by_label(text).is_some(), "{text}");
     }
+}
+
+/// Hands `command` to the page's service, as App does.
+fn hand_over(harness: &mut Page, command: MaintenanceCommand) {
+    let command = AppCommand::Maintenance(command);
+    let maintenance = &mut harness.state_mut().fixture.services.maintenance;
+    let handled = maintenance.handle(&command, &ChangeSet::default(), &Snapshot::default());
+
+    assert!(
+        matches!(
+            handled,
+            Handled::Taken {
+                edit: _,
+                answers: _
+            }
+        ),
+        "{handled:?}"
+    );
+    harness.run();
+}
+
+/// The look the page asked for found `files`, or still runs without them.
+/// The fixture's service has no thread to look on.
+fn answer(harness: &mut Page, files: Option<Vec<Pending>>) {
+    harness
+        .state_mut()
+        .fixture
+        .services
+        .maintenance
+        .asked(files);
+    harness.run();
+}
+
+#[test]
+fn a_chosen_setting_is_reset_after_the_question_lists_its_files() {
+    let mut maintenance = Maintenance::showing(None, false, vec![kitty()], None);
+    let mut harness = page(with(
+        programs(),
+        Maintenance::showing(None, false, vec![kitty()], None),
+    ));
+
+    open_tab(&mut harness, "Reset Settings");
+
+    harness
+        .get_by_role_and_label(Role::CheckBox, "Kitty")
+        .click();
+    harness.run();
+    assert_eq!(
+        sent(&harness),
+        [Command::from(MaintenanceCommand::Choose {
+            entry: EntryId::new("kitty").unwrap(),
+            on: Toggle::On,
+        })]
+    );
+
+    maintenance.choose(&EntryId::new("kitty").unwrap(), Toggle::On);
+    harness.state_mut().fixture.services.maintenance = maintenance;
+    harness.run();
+    harness.get_by_label("Reset Selected…").click();
+    harness.run();
+
+    assert_eq!(sent(&harness), [Command::from(MaintenanceCommand::Look)]);
+    answer(&mut harness, Some(kitty_file(false)));
+    assert!(
+        harness
+            .query_by_role_and_label(Role::Dialog, "Reset 1 Setting?")
+            .is_some()
+    );
+    assert!(
+        harness
+            .query_by_label("~/.config/kitty/kitty.conf")
+            .is_some()
+    );
+
+    harness.get_by_label("Reset").click();
+    harness.run();
+
+    assert_eq!(
+        sent(&harness),
+        [
+            Command::from(MaintenanceCommand::Reset),
+            Command::from(MaintenanceCommand::CloseQuestion)
+        ]
+    );
+    hand_over(&mut harness, MaintenanceCommand::CloseQuestion);
+    assert!(harness.query_by_role(Role::Dialog).is_none());
+}
+
+#[test]
+fn nothing_chosen_leaves_the_reset_resting() {
+    let maintenance = Maintenance::showing(None, false, vec![kitty()], None);
+    let mut harness = page(with(programs(), maintenance));
+    open_tab(&mut harness, "Reset Settings");
+
+    assert_eq!(disabled(&harness, "Reset Selected…"), [true]);
+}
+
+#[test]
+fn a_reset_that_failed_names_the_applications() {
+    let outcome = Outcome {
+        done: true,
+        copied: 0,
+        created: 0,
+        failed: vec!["Kitty".to_owned()],
+    };
+
+    let maintenance = Maintenance::showing(None, false, vec![kitty()], Some(outcome));
+    let mut harness = page(with(programs(), maintenance));
+    open_tab(&mut harness, "Reset Settings");
+
+    assert!(
+        harness
+            .query_by_label_contains("Some settings could not be reset: Kitty")
+            .is_some()
+    );
+}
+
+#[test]
+fn the_reset_question_answers_without_a_red_fill() {
+    let mut maintenance = Maintenance::showing(None, false, vec![kitty()], None);
+    maintenance.choose(&EntryId::new("kitty").unwrap(), Toggle::On);
+    maintenance.asked(Some(kitty_file(false)));
+    let mut harness = page(with(programs(), maintenance));
+    open_tab(&mut harness, "Reset Settings");
+
+    // Danger draws as Soft (buttons.rs), so only its delete icon marks it.
+    assert_eq!(button_kind(&harness, "Reset"), ButtonKind::Soft);
+    let answer = rect_of(&harness, Role::Button, "Reset");
+    assert!(paints_icon(&harness, answer, icons::EDIT_DELETE));
 }

@@ -38,6 +38,7 @@ impl App {
             | MaintenanceCommand::CancelRanking
             | MaintenanceCommand::Choose { entry: _, on: _ }
             | MaintenanceCommand::Look
+            | MaintenanceCommand::CloseQuestion
             | MaintenanceCommand::Reset => {}
             MaintenanceCommand::Reveal(tab) => {
                 self.pages.show_maintenance_tab(tab);

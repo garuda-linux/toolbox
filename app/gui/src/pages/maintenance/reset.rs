@@ -7,6 +7,7 @@ use toolbox_gui_kit::widgets::{
     check_row_with_line, confirm_buttons, empty_state, loading_label, pill_button, pill_width,
 };
 use toolbox_gui_kit::{UiExt as _, icons};
+use toolbox_services::shelf::Question;
 use toolbox_system::skel::shelf::{Pending, SkelRow};
 
 use super::heading;
@@ -19,7 +20,7 @@ use crate::pages::PageContext;
 /// The room the footer's buttons take under the list, gaps included.
 const BUTTONS_HEIGHT: f32 = 80.0;
 
-pub fn show(ui: &mut Ui, context: &PageContext<'_>, confirming: &mut bool) {
+pub fn show(ui: &mut Ui, context: &PageContext<'_>) {
     let ctx = ui.ctx().clone();
     let shelf = context.service::<Maintenance>().shelf();
     heading(ui, "maintenance-reset");
@@ -59,16 +60,13 @@ pub fn show(ui: &mut Ui, context: &PageContext<'_>, confirming: &mut bool) {
                     ui.enabled_ui(chosen, |ui| pill_button(ui, &text, ButtonKind::Primary));
 
                 if button.inner.clicked() {
-                    *confirming = true;
                     context.commands.send(MaintenanceCommand::Look);
                 }
             },
         );
     }
 
-    if *confirming {
-        ask(&ctx, context, confirming);
-    }
+    ask(&ctx, context);
 }
 
 fn entry_row(ui: &mut Ui, context: &PageContext<'_>, entry: &SkelRow, resetting: bool) {
@@ -142,14 +140,14 @@ fn outcome(ui: &mut Ui, context: &PageContext<'_>) {
 }
 
 /// The question waits for the look at the home. When every file equals
-/// its default there is nothing to ask, and the banner says so.
-fn ask(ctx: &egui::Context, context: &PageContext<'_>, confirming: &mut bool) {
+/// its default the shelf asks nothing, and the banner says so.
+fn ask(ctx: &egui::Context, context: &PageContext<'_>) {
     let shelf = context.service::<Maintenance>().shelf();
-    let looked = shelf.looked();
-    if looked.is_some_and(<[Pending]>::is_empty) {
-        *confirming = false;
-        return;
-    }
+    let looked = match shelf.question() {
+        Question::Idle => return,
+        Question::Looking => None,
+        Question::Found(files) => Some(files.as_slice()),
+    };
 
     let count = shelf.chosen_count();
     let title = i18n::text_with(
@@ -200,7 +198,7 @@ fn ask(ctx: &egui::Context, context: &PageContext<'_>, confirming: &mut bool) {
     }
 
     if outcome.closed || outcome.inner.is_some() {
-        *confirming = false;
+        context.commands.send(MaintenanceCommand::CloseQuestion);
     }
 }
 

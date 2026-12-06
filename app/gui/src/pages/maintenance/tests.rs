@@ -10,17 +10,16 @@ use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
 use toolbox_core::features::maintenance::page::{PageTool, Repair};
 use toolbox_core::features::maintenance::{Operation, Tool};
-use toolbox_gui_kit::icons;
 use toolbox_gui_kit::widgets::ButtonKind;
 use toolbox_plan::{EntryId, Toggle};
-use toolbox_system::skel::shelf::{Outcome, Pending, SkelRow};
+use toolbox_system::skel::shelf::{Pending, SkelRow};
 
 use super::MaintenancePage;
 use crate::command::{Command, MaintenanceCommand};
 use crate::maintenance::Maintenance;
 use crate::page_service::Services;
 use crate::programs::Programs;
-use crate::testing::{PLAN_RUNNING, PageFixture, PageState, button_kind, paints_icon, rect_of};
+use crate::testing::{PLAN_RUNNING, PageFixture, PageState};
 
 type Page = Harness<'static, PageState<MaintenancePage>>;
 
@@ -247,83 +246,6 @@ fn a_system_without_defaults_says_so() {
     );
 }
 
-#[test]
-fn a_chosen_setting_is_reset_after_the_question_lists_its_files() {
-    let mut maintenance = Maintenance::showing(None, false, vec![kitty()], None);
-    let mut harness = page(with(
-        programs(),
-        Maintenance::showing(None, false, vec![kitty()], None),
-    ));
-
-    open_tab(&mut harness, "Reset Settings");
-
-    harness
-        .get_by_role_and_label(Role::CheckBox, "Kitty")
-        .click();
-    harness.run();
-    assert_eq!(
-        sent(&harness),
-        [Command::from(MaintenanceCommand::Choose {
-            entry: EntryId::new("kitty").unwrap(),
-            on: Toggle::On,
-        })]
-    );
-
-    maintenance.choose(&EntryId::new("kitty").unwrap(), Toggle::On);
-    maintenance.land_look(kitty_file(false));
-    harness.state_mut().fixture.services.maintenance = maintenance;
-    harness.run();
-    harness.get_by_label("Reset Selected…").click();
-    harness.run();
-
-    assert_eq!(sent(&harness), [Command::from(MaintenanceCommand::Look)]);
-    assert!(
-        harness
-            .query_by_role_and_label(Role::Dialog, "Reset 1 Setting?")
-            .is_some()
-    );
-    assert!(
-        harness
-            .query_by_label("~/.config/kitty/kitty.conf")
-            .is_some()
-    );
-
-    harness.get_by_label("Reset").click();
-    harness.run();
-
-    assert_eq!(sent(&harness), [Command::from(MaintenanceCommand::Reset)]);
-    assert!(harness.query_by_role(Role::Dialog).is_none());
-}
-
-#[test]
-fn nothing_chosen_leaves_the_reset_resting() {
-    let maintenance = Maintenance::showing(None, false, vec![kitty()], None);
-    let mut harness = page(with(programs(), maintenance));
-    open_tab(&mut harness, "Reset Settings");
-
-    assert_eq!(disabled(&harness, "Reset Selected…"), [true]);
-}
-
-#[test]
-fn a_reset_that_failed_names_the_applications() {
-    let outcome = Outcome {
-        done: true,
-        copied: 0,
-        created: 0,
-        failed: vec!["Kitty".to_owned()],
-    };
-
-    let maintenance = Maintenance::showing(None, false, vec![kitty()], Some(outcome));
-    let mut harness = page(with(programs(), maintenance));
-    open_tab(&mut harness, "Reset Settings");
-
-    assert!(
-        harness
-            .query_by_label_contains("Some settings could not be reset: Kitty")
-            .is_some()
-    );
-}
-
 fn kinds(harness: &Page, label: &str) -> Vec<ButtonKind> {
     harness
         .query_all_by_label(label)
@@ -341,22 +263,6 @@ fn only_the_system_update_leads_the_common_tab() {
         runs.iter().skip(1).all(|kind| *kind == ButtonKind::Soft),
         "{runs:?}"
     );
-}
-
-#[test]
-fn the_reset_question_answers_without_a_red_fill() {
-    let mut maintenance = Maintenance::showing(None, false, vec![kitty()], None);
-    maintenance.choose(&EntryId::new("kitty").unwrap(), Toggle::On);
-    maintenance.land_look(kitty_file(false));
-    let mut harness = page(with(programs(), maintenance));
-    open_tab(&mut harness, "Reset Settings");
-    harness.get_by_label("Reset Selected…").click();
-    harness.run();
-
-    // Danger draws as Soft (buttons.rs), so only its delete icon marks it.
-    assert_eq!(button_kind(&harness, "Reset"), ButtonKind::Soft);
-    let answer = rect_of(&harness, Role::Button, "Reset");
-    assert!(paints_icon(&harness, answer, icons::EDIT_DELETE));
 }
 
 #[test]

@@ -5,7 +5,7 @@ use toolbox_catalog::SkelCatalog;
 use toolbox_plan::{EntryId, Toggle};
 use toolbox_system::skel::shelf::{Outcome, Pending, SkelRow, offered, reset};
 
-use super::Shelf;
+use super::{Question, Shelf};
 
 const CATALOG: &str = r#"
 [[config]]
@@ -115,7 +115,7 @@ fn nothing_is_chosen_at_first() {
     let shelf = shelf();
 
     assert_eq!(shelf.chosen_count(), 0);
-    assert_eq!(shelf.looked(), None);
+    assert_eq!(*shelf.question(), Question::Idle);
     assert!(!shelf.is_chosen(&id("bash")));
     assert_eq!(*shelf.outcome(), Outcome::default());
 }
@@ -271,27 +271,28 @@ fn the_question_lists_the_files_the_look_found_until_the_next_choice() {
     let skel = skel_folder();
     let (catalog, mut shelf) = fish_chosen(&skel);
 
-    let entries = shelf.look(&catalog).unwrap();
+    let (look, entries) = shelf.look(&catalog).unwrap();
     assert_eq!(entries.len(), 1);
-    assert_eq!(shelf.looked(), None);
+    assert_eq!(*shelf.question(), Question::Looking);
 
-    shelf.land_look(vec![fish_file(true)]);
-    assert_eq!(shelf.looked(), Some([fish_file(true)].as_slice()));
+    shelf.land_look(look, vec![fish_file(true)]);
+    assert_eq!(*shelf.question(), Question::Found(vec![fish_file(true)]));
 
     shelf.choose(&id("bash"), Toggle::On);
-    assert_eq!(shelf.looked(), None);
+    assert_eq!(*shelf.question(), Question::Idle);
 }
 
-/// As the command line says `Nothing to do`, the page says so and keeps
-/// the choice.
+/// As the command line says `Nothing to do`, the page says so, asks
+/// nothing and keeps the choice. The next look clears the banner.
 #[test]
 fn a_look_that_finds_only_defaults_ends_with_nothing_reset() {
     let skel = skel_folder();
     let (catalog, mut shelf) = fish_chosen(&skel);
-    shelf.look(&catalog);
+    let (look, _) = shelf.look(&catalog).unwrap();
 
-    shelf.land_look(Vec::new());
+    shelf.land_look(look, Vec::new());
 
+    assert_eq!(*shelf.question(), Question::Idle);
     assert_eq!(
         *shelf.outcome(),
         Outcome {
@@ -300,6 +301,38 @@ fn a_look_that_finds_only_defaults_ends_with_nothing_reset() {
         }
     );
     assert_eq!(shelf.chosen_count(), 1);
+
+    let (again, _) = shelf.look(&catalog).unwrap();
+
+    assert_eq!(*shelf.outcome(), Outcome::default());
+    assert_eq!(*shelf.question(), Question::Looking);
+
+    shelf.land_look(again, vec![fish_file(false)]);
+
+    assert_eq!(*shelf.outcome(), Outcome::default());
+}
+
+/// A choice, new rows or a closed question make the look under way
+/// stale, so what it finds later is dropped.
+#[test]
+fn a_look_that_lands_after_the_choice_changed_is_dropped() {
+    let skel = skel_folder();
+    let (catalog, mut shelf) = fish_chosen(&skel);
+    let stale: [fn(&mut Shelf); 3] = [
+        |shelved| shelved.choose(&id("bash"), Toggle::On),
+        |shelved| shelved.stock(shelved.rows().to_vec()),
+        Shelf::close_question,
+    ];
+
+    for change in stale {
+        let (look, _) = shelf.look(&catalog).unwrap();
+        change(&mut shelf);
+
+        shelf.land_look(look, Vec::new());
+
+        assert_eq!(*shelf.question(), Question::Idle);
+        assert_eq!(*shelf.outcome(), Outcome::default());
+    }
 }
 
 #[test]

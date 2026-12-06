@@ -44,7 +44,6 @@ pub enum Tab {
 #[derive(Debug, Default)]
 pub struct MaintenancePage {
     tab: Tab,
-    confirming: bool,
     asking: Option<repairs::Asked>,
     merges: Option<MergeDialog>,
 }
@@ -74,7 +73,6 @@ impl MaintenancePage {
     }
 
     const fn close_questions(&mut self) {
-        self.confirming = false;
         self.asking = None;
     }
 }
@@ -118,7 +116,7 @@ impl PageView for MaintenancePage {
         problem(ui, context);
         match self.tab {
             Tab::Common => common::show(ui, context, (&mut self.asking, &mut self.merges)),
-            Tab::Reset => reset::show(ui, context, &mut self.confirming),
+            Tab::Reset => reset::show(ui, context),
             Tab::Repairs => repairs::show(ui, context, &mut self.asking),
         }
 
