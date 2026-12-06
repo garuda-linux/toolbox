@@ -14,7 +14,6 @@ use super::store::{Store, StoreError};
 use super::{Failed, add_change, clear_all, remove_change, restored, settle};
 use crate::act::tests::under_json;
 use crate::change::Refused;
-use crate::out::{Json, Out, OutputSettings};
 
 /// A queue kept in memory, in the window or not, that may refuse edits.
 struct Kept {
@@ -318,44 +317,33 @@ fn a_queue_without_a_home_is_one_error_naming_home() {
     assert!(!said.contains("--verbose"), "{said}");
 }
 
-/// The file and its own error show under `--verbose` and in JSON.
+/// The file and its own error show under `--verbose` and in JSON. No
+/// step ran, so it is the error object on standard error, not an `error`
+/// line of standard output.
 #[test]
 fn a_queue_file_failure_says_the_queue_could_not_be_saved_and_why() {
-    let mut out = Vec::new();
-    let settings = OutputSettings {
-        json: Json::Lines,
-        ..OutputSettings::default()
-    };
+    let ((), stdout, kept) = under_json(|out| {
+        Failed::Store(StoreError::File {
+            path: "/state/changes.json".into(),
+            error: std::sync::Arc::new(std::io::Error::other("no space left")),
+        })
+        .say(out);
+    });
 
-    Failed::Store(StoreError::File {
-        path: "/state/changes.json".into(),
-        error: std::sync::Arc::new(std::io::Error::other("no space left")),
-    })
-    .say(&mut Out::new(&mut out, settings));
-
+    assert_eq!(stdout, "");
     assert_eq!(
-        String::from_utf8(out).unwrap(),
-        concat!(
-            r#"{"schema":1,"event":"error","message":"the queue could not be saved","detail":"/state/changes.json: no space left"}"#,
-            "\n"
-        )
+        serde_json::to_string(&kept).unwrap(),
+        r#"[{"message":"the queue could not be saved","detail":"/state/changes.json: no space left"}]"#
     );
 }
 
 #[test]
 fn an_unreadable_answer_of_the_window_is_no_refused_change() {
-    let mut out = Vec::new();
-    let settings = OutputSettings {
-        json: Json::Lines,
-        ..OutputSettings::default()
-    };
-
     let error = serde_json::from_str::<SavedChanges>("[").unwrap_err();
+    let (_, _, kept) =
+        under_json(|out| Failed::Store(StoreError::Answer(std::sync::Arc::new(error))).say(out));
 
-    Failed::Store(StoreError::Answer(std::sync::Arc::new(error)))
-        .say(&mut Out::new(&mut out, settings));
-
-    let said = String::from_utf8(out).unwrap();
+    let said = serde_json::to_string(&kept).unwrap();
     assert!(
         said.contains(r#""message":"the window's queue could not be read""#),
         "{said}"

@@ -80,14 +80,6 @@ fn quiet_leaves_the_hint_out() {
 }
 
 #[test]
-fn a_failure_under_json_carries_the_program_text() {
-    assert_eq!(
-        super::failed_text(PLAIN, "dkms failed", "no kernel\n", false, true),
-        "{\"schema\":1,\"event\":\"error\",\"message\":\"dkms failed\",\"detail\":\"no kernel\\n\"}\n"
-    );
-}
-
-#[test]
 fn a_hint_of_an_error_gets_its_own_line() {
     assert_eq!(
         super::said_text(PLAIN, "no unit sshd\ndid you mean `sshd.service`?"),
@@ -125,26 +117,16 @@ fn a_read_failure_under_json_carries_the_program_text() {
     );
 }
 
-/// Under a read's `--json` standard error holds the JSON objects alone,
-/// so a script parses every line of it.
+/// Under any `--json` standard error holds the JSON objects alone, so a
+/// script parses every line of it. A change's `error` lines come from its
+/// run alone.
 #[test]
-fn a_read_under_json_keeps_its_error_for_the_object_alone() {
+fn an_error_under_any_json_is_kept_for_the_object_alone() {
     use super::{Json, Sink, sink};
 
     assert_eq!(sink(Json::Read), Sink::Kept);
+    assert_eq!(sink(Json::Lines), Sink::Kept);
     assert_eq!(sink(Json::Off), Sink::Text);
-    assert_eq!(sink(Json::Lines), Sink::Line);
-}
-
-/// Standard output is gone, so under any `--json` the object on standard
-/// error is all a script gets.
-#[test]
-fn lost_output_under_any_json_is_kept_for_its_object() {
-    use super::{Json, Sink, lost_sink};
-
-    assert_eq!(lost_sink(Json::Lines), Sink::Kept);
-    assert_eq!(lost_sink(Json::Read), Sink::Kept);
-    assert_eq!(lost_sink(Json::Off), Sink::Text);
 }
 
 #[test]

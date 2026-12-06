@@ -37,11 +37,9 @@ impl Said {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Sink {
-    /// A change's JSON Lines on standard output.
-    Line,
     /// `error:` and `hint:` lines on standard error.
     Text,
-    /// Kept for a read's JSON object on standard error.
+    /// Kept for the JSON object on standard error.
     Kept,
 }
 
@@ -50,16 +48,9 @@ pub fn said_text(paint: Paint, text: &str) -> String {
     failure_text(paint, text, "", false)
 }
 
-/// Where an error goes.
+/// Where an error of the command's own goes. A change's `error` lines
+/// come from its plan's run alone.
 pub const fn sink(json: Json) -> Sink {
-    match json {
-        Json::Lines => Sink::Line,
-        Json::Read => Sink::Kept,
-        Json::Off => Sink::Text,
-    }
-}
-
-pub(super) const fn lost_sink(json: Json) -> Sink {
     match json {
         Json::Lines | Json::Read => Sink::Kept,
         Json::Off => Sink::Text,
@@ -107,20 +98,6 @@ pub fn warning_object(message: &str) -> String {
     json_line(&Object {
         warning: Note { message },
     })
-}
-
-pub(super) fn failed_text(
-    paint: Paint,
-    what: &str,
-    raw: &str,
-    verbose: bool,
-    json: bool,
-) -> String {
-    if json {
-        return crate::apply::error_line(what, Some(raw));
-    }
-
-    failure_text(paint, what, raw, verbose)
 }
 
 /// `what` as an `error:` line, each further line of it a `hint:` line, and

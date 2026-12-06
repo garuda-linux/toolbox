@@ -18,7 +18,7 @@ use toolbox_cli::args::Read;
 use toolbox_cli::output::{ColorEnv, ColorMode, Hints, Paint, Row, Stream, Style, json, style};
 
 pub use self::text::{Said, error_object, failure_text, warning_object};
-use self::text::{Sink, failed_text, lost_sink, said_text, sink};
+use self::text::{Sink, said_text, sink};
 use crate::spinner::Spin;
 
 pub struct Listing<'a> {
@@ -263,7 +263,7 @@ pub fn say_error(out: &mut Out<'_>, text: &str) {
         Sink::Text => {
             write!(io::stderr(), "{}", said_text(out.paint(), text)).ok();
         }
-        Sink::Line | Sink::Kept => out.kept.push(Said::new(text, None)),
+        Sink::Kept => out.kept.push(Said::new(text, None)),
     }
 }
 
@@ -302,20 +302,9 @@ pub fn error_text(text: &str) -> String {
 /// with `--verbose`, else a hint says how to see them. As with
 /// [`say_error`], a read's `--json` keeps it for its object alone.
 pub fn failure(out: &mut Out<'_>, what: &str, raw: &str) {
-    let settings = out.settings;
-    let text = failed_text(
-        out.paint(),
-        what,
-        raw,
-        settings.verbose,
-        settings.json == Json::Lines,
-    );
-
-    match sink(settings.json) {
-        Sink::Line => {
-            write!(out, "{text}");
-        }
+    match sink(out.settings.json) {
         Sink::Text => {
+            let text = failure_text(out.paint(), what, raw, out.settings.verbose);
             write!(io::stderr(), "{text}").ok();
         }
         Sink::Kept => out.kept.push(Said::new(what, Some(raw))),
@@ -333,9 +322,9 @@ pub fn kept_errors(kept: &[Said], exit: Exit) -> String {
 pub fn lost(settings: OutputSettings, kind: io::ErrorKind) -> Option<Said> {
     let text = format!("the output was lost: {kind}");
 
-    match lost_sink(settings.json) {
+    match sink(settings.json) {
         Sink::Kept => Some(Said::new(&text, None)),
-        Sink::Line | Sink::Text => {
+        Sink::Text => {
             write!(io::stderr(), "{}", error_text(&text)).ok();
             None
         }

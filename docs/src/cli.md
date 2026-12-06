@@ -902,8 +902,10 @@ known:
 program's own words. The last two are left out when there are none.
 `code` is the exit code the command ends with and `reason` its name (see
 [Exit codes](#exit-codes)). A change under `--json` that is refused
-before anything runs gives the same object. Its errors while it runs are
-JSON Lines on standard output instead, as the next section describes.
+before anything runs gives the same object, and so does a failure outside
+its plan, such as a queue that could not be saved or a mirror ranking
+that failed. The errors of its plan's run are JSON Lines on standard
+output instead, as the next section describes.
 
 A note that does not stop a read, such as the sudo fallback of a root
 read, goes to standard error as one object per note. It is printed when
