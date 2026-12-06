@@ -6,6 +6,7 @@ pub mod aur;
 mod rows;
 #[cfg(test)]
 mod tests;
+mod wish;
 
 use std::collections::BTreeSet;
 
@@ -14,24 +15,20 @@ pub use rows::{PackageInfo, PackageRow, info_text, listing};
 use tokio::runtime::Runtime;
 use toolbox_aur::{AurError, AurSource, Cache};
 use toolbox_cli::Exit;
-use toolbox_cli::args::{
-    PackageArgs, PackageInstall, PackageShow, PackagesCommand, PackagesSearch,
-};
+use toolbox_cli::args::{PackageInstall, PackageShow, PackagesCommand, PackagesSearch};
 use toolbox_cli::output::Paint;
 use toolbox_config::Paths;
-use toolbox_core::ChangeSet;
 use toolbox_core::features::packages::list::{Catalog, Filter};
-use toolbox_core::features::packages::queue::{Refusal, toggle};
-use toolbox_plan::{PackageName, Plan, Protection, Toggle};
-use toolbox_state::Snapshot;
-use toolbox_state::parts::{InstalledPackages, SyncPackages};
+use toolbox_core::features::packages::queue::Refusal;
+use toolbox_plan::{PackageName, Protection, Toggle};
 use toolbox_system::{
     Libalpm, PackageIndexSource, PackageSource as _, Paru, ProbeError, RouteSource as _,
     SystemRoute,
 };
+pub use wish::{change, change_onto, install, install_onto};
 
 use super::act::run;
-use super::change::{DATABASES_UNREAD, Refused, fresh};
+use super::change::{DATABASES_UNREAD, Refused};
 use super::out::{failure, print, print_one};
 use super::{root, spinner, system, unavailable};
 use crate::out::Out;
@@ -43,13 +40,12 @@ pub fn command(command: PackagesCommand, runtime: &Runtime, out: &mut Out<'_>) -
         PackagesCommand::Show(args) if args.aur => show_aur(&args, &aur_copy(), out),
         PackagesCommand::Show(args) => show(&args, &Libalpm::system(), out),
         PackagesCommand::Install(args) => install_command(&args, runtime, out),
-        PackagesCommand::Remove(args) => run(
-            change(&args, Toggle::Off, &system()),
-            args.confirm,
-            None,
-            runtime,
-            out,
-        ),
+        PackagesCommand::Remove(args) => {
+            let system = system();
+            let planned = change(&args, Toggle::Off, &system);
+            wish::warn_left_out(&args.packages, Toggle::Off, &system, out.settings());
+            run(planned, args.confirm, None, runtime, out)
+        }
     }
 }
 
@@ -70,7 +66,9 @@ fn install_command(args: &PackageInstall, runtime: &Runtime, out: &mut Out<'_>) 
             SystemRoute::system().route(),
         )
     } else {
-        install(args, &aur, &system)
+        let planned = install(args, &aur, &system);
+        wish::warn_left_out(&args.packages, Toggle::On, &system, out.settings());
+        planned
     };
 
     run(planned, args.confirm, None, runtime, out)
@@ -254,111 +252,6 @@ fn unreadable(error: &ProbeError, out: &mut Out<'_>) -> Exit {
             Exit::Failure
         }
     }
-}
-
-/// An install of the repository packages, or the AUR builds with
-/// `--aur`, as the page queues them.
-///
-/// # Errors
-///
-/// As [`change_onto`] and [`aur::install_onto`].
-pub fn install(
-    args: &PackageInstall,
-    aur: &dyn AurSource,
-    snapshot: &Snapshot,
-) -> Result<Plan, Refused> {
-    fresh(|changes| install_onto(args, aur, snapshot, changes))
-}
-
-/// The wishes of [`install`] added to a queue, for `queue add`.
-///
-/// # Errors
-///
-/// As [`install`].
-pub fn install_onto(
-    args: &PackageInstall,
-    aur: &dyn AurSource,
-    snapshot: &Snapshot,
-    changes: &mut ChangeSet,
-) -> Result<(), Refused> {
-    if args.aur {
-        return aur::install_onto(&args.packages, aur, snapshot, changes);
-    }
-
-    args.packages
-        .iter()
-        .try_for_each(|package| wish_onto(package, Toggle::On, snapshot, changes))
-}
-
-/// An install or a removal of packages, as the page queues them.
-///
-/// # Errors
-///
-/// [`Refused`] for a package no repository offers, one installed or
-/// missing already, or a system whose packages could not be read.
-pub fn change(args: &PackageArgs, want: Toggle, snapshot: &Snapshot) -> Result<Plan, Refused> {
-    fresh(|changes| change_onto(args, want, snapshot, changes))
-}
-
-/// The wish of [`change`] added to a queue, for `queue add`.
-///
-/// # Errors
-///
-/// As [`change`].
-pub fn change_onto(
-    args: &PackageArgs,
-    want: Toggle,
-    snapshot: &Snapshot,
-    changes: &mut ChangeSet,
-) -> Result<(), Refused> {
-    args.packages
-        .iter()
-        .try_for_each(|package| wish_onto(package, want, snapshot, changes))
-}
-
-fn wish_onto(
-    package: &PackageName,
-    want: Toggle,
-    snapshot: &Snapshot,
-    changes: &mut ChangeSet,
-) -> Result<(), Refused> {
-    let installed = snapshot
-        .part::<InstalledPackages>()
-        .is_some_and(|installed| installed.0.contains(package));
-
-    if installed == want.is_on() {
-        let state = if installed {
-            "installed"
-        } else {
-            "not installed"
-        };
-
-        return Err(Refused::NothingToDo(format!(
-            "Nothing to do: `{package}` is {state}."
-        )));
-    }
-
-    toggle(package, want, snapshot, changes).map_err(|refused| match refused.refusal {
-        Refusal::Unread => Refused::databases_unread(),
-        Refusal::NotOffered => Refused::Unknown(format!(
-            "`{package}` is in no configured repository, see `packages search`"
-        ))
-        .hinted(
-            package.as_str(),
-            snapshot
-                .part::<SyncPackages>()
-                .iter()
-                .flat_map(|offered| offered.0.iter().map(PackageName::as_str)),
-        ),
-        kept @ (Refusal::RunningKernel
-        | Refusal::RunningUnknown
-        | Refusal::LastKernel
-        | Refusal::Protected(_)
-        | Refusal::TakesAlong(_)
-        | Refusal::Conflicts) => {
-            kept_package(package.as_str(), kept, Some(refused.subject.as_str()))
-        }
-    })
 }
 
 /// The protected list and the Kernels page's rules, for a removal asked

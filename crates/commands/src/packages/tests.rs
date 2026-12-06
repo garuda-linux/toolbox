@@ -11,6 +11,7 @@ use toolbox_state::packages::{
 use toolbox_state::parts::{InstalledPackages, SyncPackages};
 use toolbox_system::{PackageIndexSource, ProbeError};
 
+use super::wish::left_out;
 use super::{PackageInfo, change, found, info_text, listing};
 use crate::change::Refused;
 use crate::out::{Out, OutputSettings};
@@ -164,16 +165,31 @@ fn install_and_remove_plan_pacman_as_the_page_queues_it() {
     ));
 }
 
-#[test]
-fn several_packages_are_removed_in_one_step() {
-    let remove = change(&args("gimp krita"), Toggle::Off, &snapshot()).unwrap();
+/// The packages of the one removal step `asked` plans.
+fn removed(asked: &str) -> Vec<String> {
+    let remove = change(&args(asked), Toggle::Off, &snapshot()).unwrap();
 
     assert_eq!(remove.steps().len(), 1);
-    assert!(matches!(
-        &remove.steps()[0].action,
-        PlannedAction::Root(RootAction::RemovePackages { packages })
-            if packages.iter().map(PackageName::as_str).eq(["gimp", "krita"])
-    ));
+    let PlannedAction::Root(RootAction::RemovePackages { packages }) = &remove.steps()[0].action
+    else {
+        panic!("not a removal: {remove:?}");
+    };
+
+    packages.iter().map(ToString::to_string).collect()
+}
+
+#[test]
+fn several_packages_are_removed_in_one_step() {
+    assert_eq!(removed("gimp krita"), ["gimp", "krita"]);
+}
+
+#[test]
+fn a_package_that_is_as_asked_already_is_left_out_of_the_others() {
+    assert_eq!(removed("inkscape gimp"), ["gimp"]);
+    assert_eq!(
+        left_out(&args("inkscape gimp").packages, Toggle::Off, &snapshot()).collect::<Vec<_>>(),
+        ["`inkscape` is not installed, it is left out"]
+    );
 }
 
 #[test]

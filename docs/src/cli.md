@@ -392,8 +392,9 @@ install date in seconds since 1970. With `--aur` the dates
 1970 too, and `null` where the AUR names none. `install` runs `pacman -S --needed`
 for a package a repository offers. `remove` runs `pacman -Rns`, which
 takes the dependencies nothing else needs along. Both take several
-packages. A package that is
-already installed, or not installed for `remove`, says `Nothing to do.`
+packages. A package that is already installed, or not installed for
+`remove`, is left out with a warning. When all are, the command says
+`Nothing to do.`
 
 `install --aur` builds AUR packages. Its plan starts with the build files of
 each package, which the command shows and asks about: type `y` and press
