@@ -24,12 +24,13 @@ pub(super) fn set_grub_settings(settings: &GrubSettings) -> Vec<Invocation> {
     ))]
 }
 
-/// What Arch's `update-grub` runs. Its failure fails the step: the menu
-/// then still is the old one.
+/// What Arch's `update-grub` runs in a login shell, whose `LANG` makes
+/// grub-mkconfig write the menu's language. Its failure fails the step:
+/// the menu then still is the old one.
 pub(super) fn generate_grub_config() -> Vec<Invocation> {
-    vec![run(
-        Command::new(Program::GrubMkconfig).args(["-o".to_owned(), format!("/{GRUB_CONFIG}")])
-    )]
+    vec![run(Command::new(Program::GrubMkconfig)
+        .args(["-o".to_owned(), format!("/{GRUB_CONFIG}")])
+        .system_lang())]
 }
 
 /// The initramfs holds the theme, so it is built again. Not with `-R`,

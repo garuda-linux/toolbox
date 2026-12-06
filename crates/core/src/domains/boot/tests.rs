@@ -89,7 +89,7 @@ fn many_variables_are_one_edit_and_one_generation() {
         commands(&plan(&changes)),
         [
             "set GRUB_DEFAULT=\"saved\", GRUB_TIMEOUT=\"3\", GRUB_CMDLINE_LINUX_DEFAULT=\"quiet splash\", GRUB_SAVEDEFAULT=\"true\" in /etc/default/grub",
-            "grub-mkconfig -o /boot/grub/grub.cfg",
+            "LANG=<locale.conf> grub-mkconfig -o /boot/grub/grub.cfg",
         ]
     );
 }
@@ -108,7 +108,7 @@ fn packages_come_first_and_the_plymouth_theme_last() {
         [
             "pacman -S --needed --noconfirm -- plymouth",
             "set GRUB_TIMEOUT=\"3\" in /etc/default/grub",
-            "grub-mkconfig -o /boot/grub/grub.cfg",
+            "LANG=<locale.conf> grub-mkconfig -o /boot/grub/grub.cfg",
             "plymouth-set-default-theme spinner",
             REBUILD,
         ]

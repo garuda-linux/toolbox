@@ -49,12 +49,18 @@ The app refuses to start as root.
 - Programs run as argv at their fixed path (`Program::path`) with a clean
   environment: `PATH` is `/usr/local/sbin:/usr/local/bin:/usr/bin`
   (`SYSTEM_PATH`, `crates/exec/src/environment.rs`), the locale fixed.
-  The variables of a `Command` are constants. The one value from outside
+  The variables of a `Command` are constants. One value from outside
   is the caller's uid in the variable `Command::caller_uid_in` names, filled
   from the `SO_PEERCRED` caller below, never from the request, and unset
   without a caller (`pty_runner/program.rs`). Only
   `garuda-update remote reset-audio` takes it, as `PKEXEC_UID`, because its
-  script resets the audio of that user.
+  script resets the audio of that user. The other is `LANG` for a
+  `Command::system_lang` command, only grub-mkconfig of
+  `GenerateGrubConfig`: the helper reads the root-owned `/etc/locale.conf`
+  itself and passes its `LANG` only as a valid `LocaleName`, else the fixed
+  locale stays. grub-mkconfig writes it into `grub.cfg` as `set lang=`,
+  so the name's rule (letters, digits, `_.@-`) is what keeps it from
+  adding commands there.
 - `Runner::feed` is for secrets only ([Secrets](#secrets)).
   `Runner::check` pipes plain text to visudo and is used for nothing
   else (`crates/exec/src/check.rs`). Its output is not scrubbed. Its

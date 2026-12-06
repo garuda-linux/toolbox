@@ -21,7 +21,7 @@ use toolbox_plan::{Caller, ConfigText, SecretInput, StepId};
 use toolbox_pty::{Chunk, DEFAULT_SIZE, Exit, PtyCommand, Session, TerminalSize};
 use zeroize::Zeroize as _;
 
-use self::program::{Cancel, after, forward_rest, pty_command, report};
+use self::program::{Cancel, after, filled, forward_rest, pty_command, report, system_lang};
 use self::shielded::Shielded;
 use crate::apply::{EventSink, Runner};
 use crate::builtin::{self, SYSTEM_ROOT};
@@ -234,7 +234,8 @@ impl PtyRunner {
 
     fn execute(&mut self, step: StepId, command: &Command, sink: &mut dyn EventSink) -> Outcome {
         let program = crate::located::program(command.program(), self.environment);
-        let pty = pty_command(&program, command, self.size, self.environment, self.caller);
+        let filled = filled(command, self.caller, system_lang);
+        let pty = pty_command(&program, command, self.size, self.environment, &filled);
 
         self.spawn_pty(step, command, &pty, sink)
     }

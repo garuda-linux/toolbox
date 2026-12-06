@@ -369,7 +369,7 @@ fn inherited_steps_keep_the_users_environment() {
     let echo = Command::new(Program::Pacman).args(["-c", "echo \"home=$HOME.\""]);
     let (mut runner, _app) = runner_with(Vec::new());
     let mut home_in = |environment| {
-        let command = pty_command(Path::new("/bin/sh"), &echo, DEFAULT_SIZE, environment, None);
+        let command = pty_command(Path::new("/bin/sh"), &echo, DEFAULT_SIZE, environment, &[]);
         let mut session = Session::spawn(&command).unwrap();
         let mut events = Vec::new();
         runner

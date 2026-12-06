@@ -39,7 +39,7 @@ fn the_menu_is_generated_with_fixed_arguments() {
 
     assert_eq!(
         shown(&RootAction::GenerateGrubConfig),
-        ["grub-mkconfig -o /boot/grub/grub.cfg"]
+        ["LANG=<locale.conf> grub-mkconfig -o /boot/grub/grub.cfg"]
     );
     assert!(matches!(
         procedure.as_slice(),
@@ -47,6 +47,7 @@ fn the_menu_is_generated_with_fixed_arguments() {
             if command.program() == Program::GrubMkconfig
                 && command.program().path() == "/usr/bin/grub-mkconfig"
                 && command.variables().is_empty()
+                && command.takes_system_lang()
     ));
 }
 
@@ -129,7 +130,10 @@ fn a_path_sent_with_the_generate_action_is_ignored() {
     let action: RootAction =
         serde_json::from_str(r#"{"kind":"generate-grub-config","output":"/etc/passwd"}"#).unwrap();
 
-    assert_eq!(shown(&action), ["grub-mkconfig -o /boot/grub/grub.cfg"]);
+    assert_eq!(
+        shown(&action),
+        ["LANG=<locale.conf> grub-mkconfig -o /boot/grub/grub.cfg"]
+    );
 }
 
 /// The request names the settings only: the helper finds the ESP itself.

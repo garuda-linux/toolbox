@@ -31,7 +31,8 @@ nothing to change.
    switched on in its place. A missing one is added at the end.
 2. The file as it was before is kept as `/etc/default/grub.bak`.
 3. `grub-mkconfig -o /boot/grub/grub.cfg` runs once and builds the boot menu
-   from the file, however many settings you changed.
+   from the file, however many settings you changed. It runs with the
+   `LANG` of `/etc/locale.conf`, so the menu keeps the system language.
 4. A new boot splash theme is set last, because it builds the initramfs (the
    small start-up system the kernel loads first) again.
 

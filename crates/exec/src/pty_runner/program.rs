@@ -8,7 +8,7 @@ use std::time::Instant;
 
 use toolbox_plan::procedure::Command;
 use toolbox_plan::protocol::{Event, Outcome};
-use toolbox_plan::{Caller, StepId};
+use toolbox_plan::{Caller, LOCALE_CONF, LocaleName, StepId};
 use toolbox_pty::{Chunk, Exit, PtyCommand, Session, TerminalSize};
 
 use super::{Environment, LAST_OUTPUT};
@@ -21,26 +21,61 @@ pub(super) enum Cancel {
     Came,
 }
 
-/// `caller` fills the variable the command names for its uid, and stays
-/// out of every other command.
+/// `filled` joins the command's own variables, after the environment's.
 pub(super) fn pty_command(
     program: &Path,
     command: &Command,
     size: TerminalSize,
     environment: Environment,
-    caller: Option<Caller>,
+    filled: &[(&'static str, String)],
 ) -> PtyCommand {
     let base = PtyCommand::new(program)
         .args(command.arguments())
         .size(size);
 
-    let uid = caller.map(|caller| caller.account().to_string());
-    let mut variables = command.variables().to_vec();
-    if let (Some(key), Some(uid)) = (command.caller_variable(), uid.as_deref()) {
-        variables.push((key, uid));
-    }
+    let variables: Vec<(&str, &str)> = command
+        .variables()
+        .iter()
+        .copied()
+        .chain(filled.iter().map(|(key, value)| (*key, value.as_str())))
+        .collect();
 
     environment.apply_to_pty(base, &variables)
+}
+
+/// The variables of `command` that come from outside the request: the
+/// caller's uid in the one it names, and `LANG` from `system_lang` when
+/// it takes the system language. Every other command gets neither.
+pub(super) fn filled(
+    command: &Command,
+    caller: Option<Caller>,
+    system_lang: impl FnOnce() -> Option<LocaleName>,
+) -> Vec<(&'static str, String)> {
+    let uid = command
+        .caller_variable()
+        .zip(caller)
+        .map(|(key, caller)| (key, caller.account().to_string()));
+
+    let lang = command
+        .takes_system_lang()
+        .then(system_lang)
+        .flatten()
+        .map(|lang| ("LANG", lang.as_str().to_owned()));
+
+    uid.into_iter().chain(lang).collect()
+}
+
+/// The `LANG` of `/etc/locale.conf`, `None` when the file is unreadable or
+/// names no valid locale.
+pub(super) fn system_lang() -> Option<LocaleName> {
+    let path = Path::new("/").join(LOCALE_CONF);
+    match std::fs::read_to_string(&path) {
+        Ok(config) => toolbox_plan::system_lang(&config),
+        Err(error) => {
+            tracing::warn!("{} could not be read: {error}", path.display());
+            None
+        }
+    }
 }
 
 /// The last lines of a failing program say why. They are read until the

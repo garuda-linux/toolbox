@@ -45,6 +45,7 @@ pub struct Command {
     args: Vec<String>,
     env: Vec<(&'static str, &'static str)>,
     caller: Option<&'static str>,
+    system_lang: bool,
 }
 
 impl Command {
@@ -55,6 +56,7 @@ impl Command {
             args: Vec::new(),
             env: Vec::new(),
             caller: None,
+            system_lang: false,
         }
     }
 
@@ -64,6 +66,15 @@ impl Command {
     #[must_use = "builder methods return the changed command"]
     pub const fn caller_uid_in(mut self, key: &'static str) -> Self {
         self.caller = Some(key);
+        self
+    }
+
+    /// `LANG` is the system language of `/etc/locale.conf`, which the
+    /// helper reads itself, never the request. A file without a valid one
+    /// leaves the clean environment's.
+    #[must_use = "builder methods return the changed command"]
+    pub const fn system_lang(mut self) -> Self {
+        self.system_lang = true;
         self
     }
 
@@ -104,6 +115,10 @@ impl Command {
     pub const fn caller_variable(&self) -> Option<&'static str> {
         self.caller
     }
+
+    pub const fn takes_system_lang(&self) -> bool {
+        self.system_lang
+    }
 }
 
 impl fmt::Display for Command {
@@ -114,6 +129,10 @@ impl fmt::Display for Command {
 
         if let Some(key) = self.caller {
             write!(f, "{key}=<caller> ")?;
+        }
+
+        if self.system_lang {
+            f.write_str("LANG=<locale.conf> ")?;
         }
 
         f.write_str(self.program.name())?;
