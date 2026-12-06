@@ -705,7 +705,9 @@ and cannot check it. What keeps the rest of the disk out:
   names, so pkexec asks every time.
 - pkexec's own text prompt fails with the right password on polkit 127
   and 128 (polkit-org/polkit#686). So the command line, when `/dev/tty`
-  opens (also with standard input from a file), runs
+  opens and its process group is the terminal's foreground group
+  (`tcgetpgrp` equals `getpgrp`, also with standard input from a file), or
+  else when standard input is a terminal, runs
   `/usr/bin/pkttyagent --process <own pid> --fallback --notify-fd 1` as
   the user before its first pkexec
   (`crates/commands/src/agent.rs`, `toolbox_system::Pkttyagent`). It
