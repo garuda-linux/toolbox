@@ -107,9 +107,12 @@ fn files_beside(home: &TempDir) -> usize {
 fn a_reset_copies_garudas_settings_and_keeps_the_old_file() {
     let (skel, home) = folders();
 
-    assert_eq!(
-        reset_with(Confirm::default(), "y", &skel, &home),
-        Exit::Success
+    let (exit, out) = reset_out(Confirm::default(), "y", &skel, &home);
+
+    assert_eq!(exit, Exit::Success);
+    assert!(
+        out.ends_with("Reset 1 file.\n"),
+        "one file, singular: {out:?}"
     );
     assert_eq!(home_fish(&home), "garuda\n");
     assert_eq!(files_beside(&home), 2, "the backup beside it");

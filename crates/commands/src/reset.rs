@@ -247,10 +247,11 @@ fn report(outcome: &Outcome, as_json: bool, out: &mut Out<'_>) -> Exit {
 
     let paint = out.paint();
     if outcome.failed.is_empty() {
+        let files = if outcome.copied == 1 { "file" } else { "files" };
         writeln!(
             out,
             "{}",
-            paint.item(&format!("Reset {} files.", outcome.copied))
+            paint.item(&format!("Reset {} {files}.", outcome.copied))
         );
     } else {
         crate::out::say_error(out, &failed);
