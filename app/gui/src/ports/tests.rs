@@ -1,7 +1,7 @@
 use std::ffi::OsString;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
-use super::self_test_configs;
+use super::{reset_folders, self_test_configs};
 
 fn variable(key: &str) -> Option<OsString> {
     (key == "GARUDA_TOOLBOX_SELFTEST_CONFIGS").then(|| OsString::from("/srv/configs"))
@@ -18,6 +18,25 @@ fn a_development_build_takes_the_self_test_configs() {
 #[test]
 fn a_release_ignores_the_self_test_configs() {
     assert_eq!(self_test_configs(variable, false), None);
+}
+
+/// The self-test's reset reads and writes its own folders, never the
+/// user's home.
+#[test]
+fn the_self_test_resets_settings_in_its_own_folders() {
+    let home = Path::new("/home/user");
+
+    assert_eq!(
+        reset_folders(self_test_configs(variable, true), home),
+        (
+            PathBuf::from("/srv/configs/home"),
+            PathBuf::from("/srv/configs/root/etc/skel")
+        )
+    );
+    assert_eq!(
+        reset_folders(self_test_configs(variable, false), home),
+        (PathBuf::from("/home/user"), PathBuf::from("/etc/skel"))
+    );
 }
 
 /// The Home card listed the self-test's copies while the snapshot asked the

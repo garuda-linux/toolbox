@@ -24,7 +24,8 @@ without cargo.
 - The script gives the run its own environment:
   - `GARUDA_TOOLBOX_SELFTEST_CONFIGS` points Config Files at a copy of
     `tests/selftest/configs`, plus a link out of the config folders, a
-    non-text file and a `.bashrc`
+    non-text file and a `.bashrc`. The reset tab of Maintenance takes
+    its `root/etc/skel` and `home` from there too, never the user's home
   - its own `settings.toml` with `show_aur = true`, so `packages-aur`
     runs offline against `SampleAur`
   - `--boot-repair` for the `bootrepair` and `all` suites

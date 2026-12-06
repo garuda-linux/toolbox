@@ -1,11 +1,14 @@
 //! The Maintenance page: an operation queued and taken back, another applied
 //! through the dry-run helper, then the reset and Repairs tabs. A run starts
-//! no program and changes no file of the home. Earlier suites may leave
-//! changes queued, so the waits look at this page's own buttons.
+//! no program and changes no file of the home: the reset looks at the
+//! script's own folders. Earlier suites may leave changes queued, so the
+//! waits look at this page's own buttons.
 
 use egui::Key;
 
 use super::step::Step;
+
+const NOTHING: &str = "Nothing to reset: the settings are Garuda's defaults already.";
 
 #[must_use = "the steps do nothing until a suite runs them"]
 pub fn steps() -> Vec<Step> {
@@ -44,6 +47,21 @@ pub fn steps() -> Vec<Step> {
         Step::radio("Reset Settings"),
         Step::wait("Application Settings"),
         Step::Shot("maintenance-reset"),
+        // The script's own skel folder and home: Starship's settings equal
+        // their default, Micro's are new. Cancel leaves the home as it is.
+        Step::click_checkbox("Starship"),
+        Step::button("Reset Selected…"),
+        Step::wait(NOTHING),
+        Step::Shot("maintenance-reset-nothing"),
+        // The banner leaves and the rows move up before the next click.
+        Step::click_checkbox("Starship"),
+        Step::WaitGone(NOTHING),
+        Step::click_checkbox("Micro"),
+        Step::button("Reset Selected…"),
+        Step::wait("~/.config/micro/settings.json  (new)"),
+        Step::Shot("maintenance-reset-question"),
+        Step::button("Cancel"),
+        Step::WaitGone("~/.config/micro/settings.json  (new)"),
         // The palette opens the tab that holds a repair.
         Step::shortcut(Key::K),
         Step::Text("reset audio"),

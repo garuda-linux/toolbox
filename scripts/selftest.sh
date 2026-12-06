@@ -53,6 +53,13 @@ chmod -R u+w "$configs"
 mkdir -p "$configs/root/usr/lib" "$configs/home"
 printf '%s\n' '# ~/.bashrc' "alias ll='ls -l'" >"$configs/home/.bashrc"
 printf 'NAME="Garuda Linux"\n' >"$configs/root/usr/lib/os-release"
+# Defaults for the reset tab: Micro's settings are new to the home,
+# Starship's equal them already.
+skel="$configs/root/etc/skel/.config"
+mkdir -p "$skel/micro" "$configs/home/.config"
+printf '{}\n' >"$skel/micro/settings.json"
+printf 'add_newline = false\n' >"$skel/starship.toml"
+cp -p "$skel/starship.toml" "$configs/home/.config/starship.toml"
 ln -s ../usr/lib/os-release "$configs/root/etc/os-release"
 printf 'root ALL=(ALL:ALL) ALL\n\0' >"$configs/root/etc/sudoers"
 # Copies for Home's merge dialog: the Lima pacman.conf as its own .pacnew

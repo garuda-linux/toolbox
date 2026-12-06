@@ -6,7 +6,7 @@ mod samples;
 mod tests;
 
 use std::ffi::OsString;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use fluent_templates::LanguageIdentifier;
@@ -87,12 +87,24 @@ pub fn maintenance(handle: &Handle, mode: Mode) -> MaintenanceSetup {
         Arc::new(RateMirrors::system())
     };
 
+    let configs = self_test_configs(|key| std::env::var_os(key), DEVELOPMENT);
+    let (home, skel_root) = reset_folders(configs, Paths::from_process().home());
+
     MaintenanceSetup {
         runtime: handle.clone(),
         mirrors,
-        home: Paths::from_process().home().to_path_buf(),
-        skel_root: PathBuf::from(SKEL_ROOT),
+        home,
+        skel_root,
     }
+}
+
+/// The home and the skel folder of a settings reset, the self-test's own
+/// in its `configs`.
+fn reset_folders(configs: Option<PathBuf>, home: &Path) -> (PathBuf, PathBuf) {
+    configs.map_or_else(
+        || (home.to_path_buf(), PathBuf::from(SKEL_ROOT)),
+        |dir| (dir.join("home"), dir.join("root/etc/skel")),
+    )
 }
 
 /// `language` is the one the window shows, for the reason logind gives while a
