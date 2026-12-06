@@ -6,7 +6,7 @@
 mod tests;
 
 use std::borrow::Cow;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use serde::Serialize;
 use tokio::runtime::{Handle, Runtime};
@@ -17,7 +17,7 @@ use toolbox_cli::confirm::Prompt;
 use toolbox_cli::output::{Mark, Row};
 use toolbox_config::Paths;
 use toolbox_plan::EntryId;
-use toolbox_system::skel::shelf::{Outcome, SkelRow, differing, offered, reset};
+use toolbox_system::skel::shelf::{Outcome, Pending, SkelRow, offered, pending, reset};
 
 use crate::act::run;
 use crate::change::Refused;
@@ -161,13 +161,13 @@ fn carry_out(
     runtime: &Handle,
     out: &mut Out<'_>,
 ) -> Exit {
-    let differing: Vec<Vec<PathBuf>> = entries
+    let pending: Vec<Vec<Pending>> = entries
         .iter()
-        .map(|entry| differing(entry, folders.skel_root, folders.home))
+        .map(|entry| pending(entry, folders.skel_root, folders.home))
         .filter(|files| !files.is_empty())
         .collect();
 
-    if differing.is_empty() {
+    if pending.is_empty() {
         if confirm.json {
             write!(out, "{}", crate::apply::nothing_lines());
         } else {
@@ -177,20 +177,14 @@ fn carry_out(
         return Exit::Success;
     }
 
-    let replaced: Vec<String> = differing
-        .iter()
-        .flatten()
-        .map(|file| format!("~/{}", file.display()))
-        .collect();
-
     if confirm.json {
-        let commands: Vec<Vec<String>> = differing
+        let commands: Vec<Vec<String>> = pending
             .iter()
             .map(|files| {
                 files
                     .iter()
-                    .map(|file| {
-                        let file = file.display();
+                    .map(|copy| {
+                        let file = copy.file.display();
                         format!("copy {}/{file} to ~/{file}", folders.skel_root.display())
                     })
                     .collect()
@@ -201,15 +195,19 @@ fn carry_out(
     } else {
         let paint = out.paint();
         writeln!(out, "{}", paint.title("Reset settings", None));
-        for file in &replaced {
-            writeln!(out, "{}", paint.item(file));
+        for file in pending.iter().flatten() {
+            let new = if file.new { "  (new)" } else { "" };
+            writeln!(
+                out,
+                "{}",
+                paint.item(&format!("~/{}{new}", file.file.display()))
+            );
         }
 
-        writeln!(
-            out,
-            "{}",
-            paint.hint("Each replaced file is kept as a backup beside it.")
-        );
+        if pending.iter().flatten().any(|file| !file.new) {
+            let hint = paint.hint("Each replaced file is kept as a backup beside it.");
+            writeln!(out, "{hint}");
+        }
     }
 
     if confirm.dry_run {
@@ -247,15 +245,21 @@ fn report(outcome: &Outcome, as_json: bool, out: &mut Out<'_>) -> Exit {
 
     let paint = out.paint();
     if outcome.failed.is_empty() {
-        let files = if outcome.copied == 1 { "file" } else { "files" };
-        writeln!(
-            out,
-            "{}",
-            paint.item(&format!("Reset {} {files}.", outcome.copied))
-        );
+        writeln!(out, "{}", paint.item(&reset_count(outcome)));
     } else {
         crate::out::say_error(out, &failed);
     }
 
     exit
+}
+
+/// `Reset 2 files (1 new).`, the new part only when a file was new.
+fn reset_count(outcome: &Outcome) -> String {
+    let files = if outcome.copied == 1 { "file" } else { "files" };
+    let new = match outcome.created {
+        0 => String::new(),
+        created => format!(" ({created} new)"),
+    };
+
+    format!("Reset {} {files}{new}.", outcome.copied)
 }

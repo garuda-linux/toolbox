@@ -7,7 +7,7 @@ use jiff::{Timestamp, ZonedDateTime};
 use tempfile::TempDir;
 use toolbox_catalog::{SkelCatalog, SkelEntry};
 
-use super::{Backup, SkelError, available, reset, shelf};
+use super::{Backup, SkelError, available, reset};
 
 /// Three entries in the shape of `skel.toml`, not the shipped list.
 const CATALOG: &str = r#"
@@ -27,36 +27,36 @@ name = "ZSH"
 files = ["/etc/skel/.zshrc"]
 "#;
 
-struct Roots {
+pub struct Roots {
     skel: TempDir,
     home: TempDir,
 }
 
 impl Roots {
-    fn new() -> Self {
+    pub fn new() -> Self {
         Self {
             skel: tempfile::tempdir().unwrap(),
             home: tempfile::tempdir().unwrap(),
         }
     }
 
-    fn skel(&self) -> &Path {
+    pub fn skel(&self) -> &Path {
         self.skel.path()
     }
 
-    fn home(&self) -> &Path {
+    pub fn home(&self) -> &Path {
         self.home.path()
     }
 }
 
 /// 2026-10-09 13:05:07 UTC.
-fn now() -> ZonedDateTime {
+pub fn now() -> ZonedDateTime {
     Timestamp::from_second(1_791_551_107)
         .unwrap()
         .to_zoned_datetime(TimeZone::UTC)
 }
 
-fn write(path: &Path, text: &str) {
+pub fn write(path: &Path, text: &str) {
     fs::create_dir_all(path.parent().unwrap()).unwrap();
     fs::write(path, text).unwrap();
 }
@@ -65,14 +65,14 @@ fn read(path: &Path) -> String {
     fs::read_to_string(path).unwrap()
 }
 
-fn specs() -> Vec<SkelEntry> {
+pub fn specs() -> Vec<SkelEntry> {
     SkelCatalog::parse(CATALOG, "skel.toml")
         .unwrap()
         .entries()
         .to_vec()
 }
 
-fn entry<'specs>(specs: &'specs [SkelEntry], id: &str) -> &'specs SkelEntry {
+pub fn entry<'specs>(specs: &'specs [SkelEntry], id: &str) -> &'specs SkelEntry {
     specs.iter().find(|spec| spec.id().as_str() == id).unwrap()
 }
 
@@ -345,26 +345,4 @@ fn a_file_equal_to_its_skel_copy_is_left_alone() {
     assert_eq!(report.backups, []);
     assert_eq!(report.unchanged, [target]);
     assert_eq!(fs::read_dir(roots.home()).unwrap().count(), 1, "no backup");
-}
-
-/// One file of the folder differs, so the folder is reset whole.
-#[test]
-fn a_folder_counts_as_equal_only_with_every_file() {
-    let roots = Roots::new();
-    let specs = specs();
-
-    for root in [roots.skel(), roots.home()] {
-        write(&root.join(".config/gtk-3.0/settings.ini"), "[Settings]\n");
-        write(&root.join(".config/gtk-4.0/settings.ini"), "[Settings]\n");
-    }
-
-    write(&roots.home().join(".config/gtk-4.0/gtk.css"), "mine");
-
-    let gtk = entry(&specs, "gtk");
-    let differing = shelf::differing(gtk, roots.skel(), roots.home());
-    let report = reset(gtk, roots.skel(), roots.home(), &now()).unwrap();
-
-    assert_eq!(differing, [PathBuf::from(".config/gtk-4.0")]);
-    assert_eq!(report.unchanged, [roots.home().join(".config/gtk-3.0")]);
-    assert_eq!(report.copied, [roots.home().join(".config/gtk-4.0")]);
 }

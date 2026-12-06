@@ -1,8 +1,11 @@
 //! The rows the Maintenance page offers from `/etc/skel`, and the reset
 //! that copies them. `toolbox_services::shelf::Shelf` holds the choice.
 
-use std::fs;
+#[cfg(test)]
+mod tests;
+
 use std::path::{Path, PathBuf};
+use std::{fs, io};
 
 use jiff::ZonedDateTime;
 use toolbox_catalog::{SkelCatalog, SkelEntry};
@@ -25,7 +28,17 @@ pub struct SkelRow {
 pub struct Outcome {
     pub done: bool,
     pub copied: usize,
+    /// The copied files the home lacked, so no backup was made of them.
+    pub created: usize,
     pub failed: Vec<String>,
+}
+
+/// A file a reset copies, relative to the skel folder and the home. `new`
+/// when the home lacks it, else the home's own file is kept as a backup.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Pending {
+    pub file: PathBuf,
+    pub new: bool,
 }
 
 impl Outcome {
@@ -34,6 +47,7 @@ impl Outcome {
         Self {
             done: true,
             copied: 0,
+            created: 0,
             failed: entries
                 .iter()
                 .map(|entry| entry.name().to_owned())
@@ -54,7 +68,9 @@ pub fn reset(entries: &[SkelEntry], skel_root: &Path, home: &Path) -> Outcome {
     for entry in entries {
         match super::reset(entry, skel_root, home, &now) {
             Ok(report) => {
+                let created = report.copied.len().saturating_sub(report.backups.len());
                 outcome.copied = outcome.copied.saturating_add(report.copied.len());
+                outcome.created = outcome.created.saturating_add(created);
             }
             Err(error) => {
                 tracing::error!("cannot reset {}: {error}", entry.id());
@@ -71,9 +87,9 @@ pub fn reset(entries: &[SkelEntry], skel_root: &Path, home: &Path) -> Outcome {
     outcome
 }
 
-/// The files of `entry` a reset would replace: those the skel folder has
-/// and the home holds otherwise, relative to both.
-pub fn differing(entry: &SkelEntry, skel_root: &Path, home: &Path) -> Vec<PathBuf> {
+/// The files of `entry` a reset would copy: those the skel folder has and
+/// the home lacks or holds otherwise.
+pub fn pending(entry: &SkelEntry, skel_root: &Path, home: &Path) -> Vec<Pending> {
     entry
         .files()
         .iter()
@@ -81,7 +97,11 @@ pub fn differing(entry: &SkelEntry, skel_root: &Path, home: &Path) -> Vec<PathBu
             let source = skel_root.join(file);
             fs::symlink_metadata(&source).is_ok() && !super::same(&source, &home.join(file))
         })
-        .cloned()
+        .map(|file| Pending {
+            file: file.clone(),
+            new: fs::symlink_metadata(home.join(file))
+                .is_err_and(|error| error.kind() == io::ErrorKind::NotFound),
+        })
         .collect()
 }
 

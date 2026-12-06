@@ -85,6 +85,22 @@ fn a_blank_line_sets_the_question_apart_from_the_files() {
     assert!(out.ends_with("kept as a backup beside it.\n\n"), "{out:?}");
 }
 
+/// A file the home lacks is copied without a backup, so the list marks it
+/// new and leaves the backup hint out.
+#[test]
+fn a_file_the_home_lacks_is_marked_new_and_counted_so() {
+    let (skel, home) = folders();
+    fs::remove_file(home.path().join(FISH)).unwrap();
+
+    let (exit, out) = reset_out(Confirm::default(), "y", &skel, &home);
+
+    assert_eq!(exit, Exit::Success);
+    assert_eq!(
+        out,
+        format!("Reset settings\n  ~/{FISH}  (new)\n\n  Reset 1 file (1 new).\n")
+    );
+}
+
 /// Completion offers only what the skel folder has.
 #[test]
 fn the_ids_are_the_settings_skel_has() {

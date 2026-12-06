@@ -466,7 +466,9 @@ Ranking takes a few minutes.
 `/etc/skel` holds, each with the files in your home folder it replaces.
 `maintenance reset <id>...` lists those files, asks, and copies Garuda's
 defaults over them. Each replaced file is kept as a backup beside it, named
-with the local date and time. A file that equals its copy in `/etc/skel` is
+with the local date and time. A file your home folder lacks is marked
+`(new)` and needs no backup, and the last line counts the new files apart,
+as in `Reset 2 files (2 new).` A file that equals its copy in `/etc/skel` is
 left out, and when all are equal the command says `Nothing to do`.
 
 ### Users and groups

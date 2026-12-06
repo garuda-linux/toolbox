@@ -299,6 +299,7 @@ fn a_reset_that_failed_names_the_applications() {
     let outcome = Outcome {
         done: true,
         copied: 0,
+        created: 0,
         failed: vec!["Kitty".to_owned()],
     };
 

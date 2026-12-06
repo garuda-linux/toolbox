@@ -171,6 +171,7 @@ fn a_reset_copies_the_chosen_entries_and_forgets_the_choice() {
         Outcome {
             done: true,
             copied: 1,
+            created: 1,
             failed: Vec::new(),
         }
     );
@@ -202,6 +203,7 @@ fn a_reset_that_fails_names_the_entry() {
         Outcome {
             done: true,
             copied: 0,
+            created: 0,
             failed: vec!["Fish".to_owned()],
         }
     );
@@ -249,6 +251,7 @@ fn a_reset_is_busy_from_its_start_until_its_outcome_arrives() {
         Outcome {
             done: true,
             copied: 0,
+            created: 0,
             failed: vec!["Fish".to_owned()],
         }
     );
