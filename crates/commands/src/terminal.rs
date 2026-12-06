@@ -275,7 +275,7 @@ pub fn hidden_line(wanted: &dyn Fn() -> bool) -> Option<Typed> {
     Some(typed)
 }
 
-fn tty() -> Option<File> {
+pub fn tty() -> Option<File> {
     OpenOptions::new()
         .read(true)
         .write(true)

@@ -704,9 +704,10 @@ and cannot check it. What keeps the rest of the disk out:
 - A development build runs the helper from `target/`, which no action
   names, so pkexec asks every time.
 - pkexec's own text prompt fails with the right password on polkit 127
-  and 128 (polkit-org/polkit#686). So the command line, when standard
-  input is a terminal, runs `/usr/bin/pkttyagent --process <own pid>
---fallback --notify-fd 1` as the user before its first pkexec
+  and 128 (polkit-org/polkit#686). So the command line, when `/dev/tty`
+  opens (also with standard input from a file), runs
+  `/usr/bin/pkttyagent --process <own pid> --fallback --notify-fd 1` as
+  the user before its first pkexec
   (`crates/commands/src/agent.rs`, `toolbox_system::Pkttyagent`). It
   waits until pkttyagent closes its standard output, which it does once
   polkit registered it, at most 5 seconds. The agent gets SIGTERM when
