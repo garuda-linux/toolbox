@@ -32,7 +32,9 @@ pub fn did_you_mean<'a, I>(wanted: &str, candidates: I) -> Option<String>
 where
     I: IntoIterator<Item = &'a str>,
 {
-    suggest(wanted, candidates).map(|found| format!("did you mean `{found}`?"))
+    suggest(wanted, candidates)
+        .filter(|found| *found != wanted)
+        .map(|found| format!("did you mean `{found}`?"))
 }
 
 /// Optimal string alignment counts two swapped neighbours, the commonest

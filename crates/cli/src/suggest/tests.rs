@@ -54,3 +54,8 @@ fn two_swapped_letters_are_one_typo() {
     assert_eq!(suggest("audoi", ["audio", "video"]), Some("audio"));
     assert_eq!(suggest("sshd.serivce", UNITS), Some("sshd.service"));
 }
+
+#[test]
+fn the_name_itself_is_no_hint() {
+    assert_eq!(did_you_mean("sshd.service", UNITS), None);
+}
