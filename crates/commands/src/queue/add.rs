@@ -90,17 +90,29 @@ impl Queueable<'_> {
     /// The notes on the packages the change leaves out as they are as
     /// asked already, as `packages install` and `packages remove` give.
     pub fn left_out(&self, system: &Snapshot) -> Vec<String> {
-        if let Self::Package(args, want) = self {
-            return crate::packages::left_out(&args.packages, *want, system).collect();
-        }
+        let (packages, want) = match self {
+            Self::Package(args, want) => (&args.packages, *want),
+            Self::Install(args) => (&args.packages, Toggle::On),
+            Self::Toggle(..)
+            | Self::App(..)
+            | Self::Unit(..)
+            | Self::Kernel(..)
+            | Self::Task(_)
+            | Self::Dkms(_)
+            | Self::Locale(..)
+            | Self::SystemLocale(_)
+            | Self::EditUser(_)
+            | Self::Lock(..)
+            | Self::RemoveUser(_)
+            | Self::Group(..)
+            | Self::BootSet(_)
+            | Self::Parameter(..)
+            | Self::Driver(..)
+            | Self::Tweak(_)
+            | Self::Merge(_) => return Vec::new(),
+        };
 
-        if let Self::Install(args) = self
-            && !args.aur
-        {
-            return crate::packages::left_out(&args.packages, Toggle::On, system).collect();
-        }
-
-        Vec::new()
+        crate::packages::left_out(packages, want, system).collect()
     }
 }
 

@@ -166,9 +166,12 @@ fn an_aur_package_shows_its_facts_and_its_page() {
     );
 }
 
+/// The installed `paru-bin` is left out, as a repository install leaves
+/// an installed package out.
 #[test]
-fn an_aur_install_plans_one_paru_build_for_every_name() {
-    let plan = install(&[name("yay-bin"), name("paru")], &Aur(None), &snapshot()).unwrap();
+fn an_aur_install_plans_one_paru_build_for_every_name_not_installed() {
+    let asked = [name("yay-bin"), name("paru-bin"), name("paru")];
+    let plan = install(&asked, &Aur(None), &snapshot()).unwrap();
 
     assert!(matches!(
         &plan.steps()[0].action,

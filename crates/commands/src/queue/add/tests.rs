@@ -101,13 +101,17 @@ fn a_package_that_is_as_asked_already_is_named_as_left_out() {
 
     let remove = command(&["packages", "remove", "inkscape", "gimp"]);
     let install = command(&["packages", "install", "inkscape", "gimp"]);
+    let aur = command(&["packages", "install", "--aur", "inkscape", "gimp"]);
 
     assert_eq!(
         queueable(&remove).unwrap().left_out(&system),
         ["`inkscape` is not installed, it is left out"]
     );
-    assert_eq!(
-        queueable(&install).unwrap().left_out(&system),
-        ["`gimp` is installed, it is left out"]
-    );
+
+    for typed in [install, aur] {
+        assert_eq!(
+            queueable(&typed).unwrap().left_out(&system),
+            ["`gimp` is installed, it is left out"]
+        );
+    }
 }

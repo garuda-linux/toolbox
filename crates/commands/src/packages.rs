@@ -66,10 +66,10 @@ fn install_command(args: &PackageInstall, runtime: &Runtime, out: &mut Out<'_>) 
             SystemRoute::system().route(),
         )
     } else {
-        let planned = install(args, &aur, &system);
-        wish::warn_left_out(&args.packages, Toggle::On, &system, out.settings());
-        planned
+        install(args, &aur, &system)
     };
+
+    wish::warn_left_out(&args.packages, Toggle::On, &system, out.settings());
 
     run(planned, args.confirm, None, runtime, out)
 }

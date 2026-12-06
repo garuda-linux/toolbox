@@ -155,8 +155,9 @@ pub(super) fn aur_info(
 /// # Errors
 ///
 /// [`Refused`] without a copy of the AUR, for a name the AUR does not
-/// have, a package installed already, or a system whose packages could
-/// not be read.
+/// have, when every package is installed already, or a system whose
+/// packages could not be read. An installed package among others is left
+/// out.
 pub fn install_onto(
     packages: &[PackageName],
     aur: &dyn AurSource,
@@ -180,15 +181,21 @@ pub fn install_onto(
             ))
             .hinted(package.as_str(), known));
         }
-
-        if row_state(package, snapshot, changes).installed {
-            return Err(Refused::NothingToDo(format!(
-                "`{package}` is installed already"
-            )));
-        }
     }
 
-    for package in packages {
+    let (installed, open): (Vec<&PackageName>, Vec<&PackageName>) = packages
+        .iter()
+        .partition(|package| row_state(package, snapshot, changes).installed);
+
+    if let Some(first) = installed.first()
+        && open.is_empty()
+    {
+        return Err(Refused::NothingToDo(format!(
+            "Nothing to do: `{first}` is installed."
+        )));
+    }
+
+    for package in open {
         toggle(package, Toggle::On, snapshot, changes).map_err(|refused| {
             match refused.refusal {
                 Refusal::Unread | Refusal::NotOffered => {
