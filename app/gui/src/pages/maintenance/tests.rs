@@ -12,7 +12,7 @@ use toolbox_core::features::maintenance::page::{PageTool, Repair};
 use toolbox_core::features::maintenance::{Operation, Tool};
 use toolbox_gui_kit::widgets::ButtonKind;
 use toolbox_plan::{EntryId, Toggle};
-use toolbox_system::skel::shelf::{Pending, SkelRow};
+use toolbox_system::skel::shelf::{Copying, Pending, SkelRow};
 
 use super::MaintenancePage;
 use crate::command::{Command, MaintenanceCommand};
@@ -38,11 +38,11 @@ fn kitty() -> SkelRow {
     }
 }
 
-/// Kitty's file as a look at the home finds it, `new` when the home lacks it.
-fn kitty_file(new: bool) -> Vec<Pending> {
+/// Kitty's file as a look at the home finds it.
+fn kitty_file(copying: Copying) -> Vec<Pending> {
     vec![Pending {
         file: ".config/kitty/kitty.conf".into(),
-        new,
+        copying,
     }]
 }
 

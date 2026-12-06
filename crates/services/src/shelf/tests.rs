@@ -3,7 +3,7 @@ use std::path::Path;
 
 use toolbox_catalog::SkelCatalog;
 use toolbox_plan::{EntryId, Toggle};
-use toolbox_system::skel::shelf::{Outcome, Pending, SkelRow, offered, reset};
+use toolbox_system::skel::shelf::{Copying, Outcome, Pending, SkelRow, offered, reset};
 
 use super::{LookFailed, Question, Shelf};
 
@@ -257,10 +257,10 @@ fn a_reset_is_busy_from_its_start_until_its_outcome_arrives() {
     );
 }
 
-fn fish_file(new: bool) -> Pending {
+fn fish_file(copying: Copying) -> Pending {
     Pending {
         file: ".config/fish/config.fish".into(),
-        new,
+        copying,
     }
 }
 
@@ -275,8 +275,11 @@ fn the_question_lists_the_files_the_look_found_until_the_next_choice() {
     assert_eq!(entries.len(), 1);
     assert_eq!(*shelf.question(), Question::Looking);
 
-    shelf.land_look(look, Ok(vec![fish_file(true)]));
-    assert_eq!(*shelf.question(), Question::Found(vec![fish_file(true)]));
+    shelf.land_look(look, Ok(vec![fish_file(Copying::New)]));
+    assert_eq!(
+        *shelf.question(),
+        Question::Found(vec![fish_file(Copying::New)])
+    );
 
     shelf.choose(&id("bash"), Toggle::On);
     assert_eq!(*shelf.question(), Question::Idle);
@@ -307,7 +310,7 @@ fn a_look_that_finds_only_defaults_ends_with_nothing_reset() {
     assert_eq!(*shelf.outcome(), Outcome::default());
     assert_eq!(*shelf.question(), Question::Looking);
 
-    shelf.land_look(again, Ok(vec![fish_file(false)]));
+    shelf.land_look(again, Ok(vec![fish_file(Copying::Replacing)]));
 
     assert_eq!(*shelf.outcome(), Outcome::default());
 }

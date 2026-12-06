@@ -6,7 +6,7 @@ use toolbox_gui_kit::icons;
 use toolbox_gui_kit::widgets::ButtonKind;
 use toolbox_plan::{EntryId, Toggle};
 use toolbox_state::Snapshot;
-use toolbox_system::skel::shelf::{Outcome, Pending, SkelRow};
+use toolbox_system::skel::shelf::{Copying, Outcome, Pending, SkelRow};
 
 use super::{Page, disabled, kitty, kitty_file, open_tab, page, programs, sent, with};
 use crate::command::{AppCommand, Command, MaintenanceCommand};
@@ -51,7 +51,7 @@ fn a_long_reset_list_scrolls_and_keeps_its_buttons_in_the_window() {
         (0_u32..40)
             .map(|index| Pending {
                 file: format!(".config/app{index}/app.conf").into(),
-                new: false,
+                copying: Copying::Replacing,
             })
             .collect(),
     ));
@@ -105,7 +105,7 @@ fn the_question_waits_for_the_look_at_the_home() {
 /// question speaks of no backup.
 #[test]
 fn a_file_the_home_lacks_is_marked_new() {
-    let harness = asked(Some(kitty_file(true)));
+    let harness = asked(Some(kitty_file(Copying::New)));
 
     assert!(
         harness
@@ -114,7 +114,7 @@ fn a_file_the_home_lacks_is_marked_new() {
     );
     assert!(
         harness
-            .query_by_label("These files are copied from Garuda's defaults:")
+            .query_by_label("This file is copied from Garuda's defaults:")
             .is_some()
     );
 }
@@ -234,7 +234,7 @@ fn a_chosen_setting_is_reset_after_the_question_lists_its_files() {
     harness.run();
 
     assert_eq!(sent(&harness), [Command::from(MaintenanceCommand::Look)]);
-    answer(&mut harness, Some(kitty_file(false)));
+    answer(&mut harness, Some(kitty_file(Copying::Replacing)));
     assert!(
         harness
             .query_by_role_and_label(Role::Dialog, "Reset 1 Setting?")
@@ -293,7 +293,7 @@ fn a_reset_that_failed_names_the_applications() {
 fn the_reset_question_answers_without_a_red_fill() {
     let mut maintenance = Maintenance::showing(None, false, vec![kitty()], None);
     maintenance.choose(&EntryId::new("kitty").unwrap(), Toggle::On);
-    maintenance.asked(Some(kitty_file(false)));
+    maintenance.asked(Some(kitty_file(Copying::Replacing)));
     let mut harness = page(with(programs(), maintenance));
     open_tab(&mut harness, "Reset Settings");
 

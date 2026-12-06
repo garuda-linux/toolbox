@@ -33,12 +33,20 @@ pub struct Outcome {
     pub failed: Vec<String>,
 }
 
-/// A file a reset copies, relative to the skel folder and the home. `new`
-/// when the home lacks it, else the home's own file is kept as a backup.
+/// A file a reset copies, relative to the skel folder and the home.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Pending {
     pub file: PathBuf,
-    pub new: bool,
+    pub copying: Copying,
+}
+
+/// What a reset does to the home's copy of a file.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Copying {
+    /// The home lacks the file.
+    New,
+    /// The home's own file is kept as a backup first.
+    Replacing,
 }
 
 impl Outcome {
@@ -87,6 +95,14 @@ pub fn reset(entries: &[SkelEntry], skel_root: &Path, home: &Path) -> Outcome {
     outcome
 }
 
+/// Whether a reset of `files` replaces a file of the home, so it keeps a
+/// backup.
+pub fn replaces_any<'a>(files: impl IntoIterator<Item = &'a Pending>) -> bool {
+    files
+        .into_iter()
+        .any(|file| file.copying == Copying::Replacing)
+}
+
 /// The files of `entry` a reset would copy: those the skel folder has and
 /// the home lacks or holds otherwise.
 pub fn pending(entry: &SkelEntry, skel_root: &Path, home: &Path) -> Vec<Pending> {
@@ -97,10 +113,20 @@ pub fn pending(entry: &SkelEntry, skel_root: &Path, home: &Path) -> Vec<Pending>
             let source = skel_root.join(file);
             fs::symlink_metadata(&source).is_ok() && !super::same(&source, &home.join(file))
         })
-        .map(|file| Pending {
-            file: file.clone(),
-            new: fs::symlink_metadata(home.join(file))
-                .is_err_and(|error| error.kind() == io::ErrorKind::NotFound),
+        .map(|file| {
+            let lacking = fs::symlink_metadata(home.join(file))
+                .is_err_and(|error| error.kind() == io::ErrorKind::NotFound);
+
+            let copying = if lacking {
+                Copying::New
+            } else {
+                Copying::Replacing
+            };
+
+            Pending {
+                file: file.clone(),
+                copying,
+            }
         })
         .collect()
 }

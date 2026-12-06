@@ -99,8 +99,18 @@ maintenance-reset-question =
     }
 # $files is the comma list of the home files a reset replaces.
 maintenance-reset-replaces = Replaces { $files }
-maintenance-reset-files = These files are replaced by Garuda's defaults. The current ones are kept as backups:
-maintenance-reset-files-new = These files are copied from Garuda's defaults:
+# $count is the number of files listed.
+maintenance-reset-intro =
+    { $count ->
+        [one] This file is replaced by Garuda's default. The current one is kept as a backup:
+       *[other] These files are replaced by Garuda's defaults. The current ones are kept as backups:
+    }
+# $count is the number of files listed, all of them new to the home.
+maintenance-reset-intro-new =
+    { $count ->
+        [one] This file is copied from Garuda's defaults:
+       *[other] These files are copied from Garuda's defaults:
+    }
 maintenance-reset-looking = Comparing the files with Garuda's defaults…
 # $file is a file the home lacks.
 maintenance-reset-new = { $file }  (new)

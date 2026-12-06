@@ -17,7 +17,9 @@ use toolbox_cli::confirm::Prompt;
 use toolbox_cli::output::{Mark, Row};
 use toolbox_config::Paths;
 use toolbox_plan::EntryId;
-use toolbox_system::skel::shelf::{Outcome, Pending, SkelRow, offered, pending, reset};
+use toolbox_system::skel::shelf::{
+    Copying, Outcome, Pending, SkelRow, offered, pending, replaces_any, reset,
+};
 
 use crate::act::run;
 use crate::change::Refused;
@@ -196,7 +198,11 @@ fn carry_out(
         let paint = out.paint();
         writeln!(out, "{}", paint.title("Reset settings", None));
         for file in pending.iter().flatten() {
-            let new = if file.new { "  (new)" } else { "" };
+            let new = match file.copying {
+                Copying::New => "  (new)",
+                Copying::Replacing => "",
+            };
+
             writeln!(
                 out,
                 "{}",
@@ -204,7 +210,7 @@ fn carry_out(
             );
         }
 
-        if pending.iter().flatten().any(|file| !file.new) {
+        if replaces_any(pending.iter().flatten()) {
             let hint = paint.hint("Each replaced file is kept as a backup beside it.");
             writeln!(out, "{hint}");
         }

@@ -2,7 +2,7 @@ use std::path::PathBuf;
 
 use super::super::reset;
 use super::super::tests::{Roots, entry, now, specs, write};
-use super::{Pending, pending, reset as reset_all};
+use super::{Copying, Pending, pending, replaces_any, reset as reset_all};
 
 /// One file of the folder differs, so the folder is reset whole.
 #[test]
@@ -25,7 +25,7 @@ fn a_folder_counts_as_equal_only_with_every_file() {
         pending,
         [Pending {
             file: PathBuf::from(".config/gtk-4.0"),
-            new: false
+            copying: Copying::Replacing
         }]
     );
     assert_eq!(report.unchanged, [roots.home().join(".config/gtk-3.0")]);
@@ -55,15 +55,17 @@ fn a_file_the_home_lacks_is_new_and_counted_so() {
         [
             Pending {
                 file: PathBuf::from(".bashrc_garuda"),
-                new: false
+                copying: Copying::Replacing
             },
             Pending {
                 file: PathBuf::from(".config/autostart/bashrc-setup.desktop"),
-                new: true
+                copying: Copying::New
             },
         ]
     );
     assert_eq!((outcome.copied, outcome.created), (2, 1));
+    assert!(replaces_any(&pending));
+    assert!(!replaces_any(pending.get(1..).unwrap()));
 }
 
 fn chmod(path: &std::path::Path, mode: u32) {
@@ -91,14 +93,14 @@ fn equal_bytes_with_other_permissions_differ() {
         pending(entry(&specs, "zsh"), roots.skel(), roots.home()),
         [Pending {
             file: PathBuf::from(".zshrc"),
-            new: false
+            copying: Copying::Replacing
         }]
     );
     assert_eq!(
         pending(entry(&specs, "gtk"), roots.skel(), roots.home()),
         [Pending {
             file: PathBuf::from(".config/gtk-3.0"),
-            new: false
+            copying: Copying::Replacing
         }]
     );
 }

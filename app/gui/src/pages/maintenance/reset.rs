@@ -8,7 +8,7 @@ use toolbox_gui_kit::widgets::{
 };
 use toolbox_gui_kit::{UiExt as _, icons};
 use toolbox_services::shelf::Question;
-use toolbox_system::skel::shelf::{Pending, SkelRow};
+use toolbox_system::skel::shelf::{Copying, Pending, SkelRow, replaces_any};
 
 use super::heading;
 use crate::command::MaintenanceCommand;
@@ -166,13 +166,14 @@ fn ask(ctx: &egui::Context, context: &PageContext<'_>) {
                 return None;
             };
 
-            let intro = if files.iter().any(|file| !file.new) {
-                "maintenance-reset-files"
+            let intro = if replaces_any(files) {
+                "maintenance-reset-intro"
             } else {
-                "maintenance-reset-files-new"
+                "maintenance-reset-intro-new"
             };
 
-            ui.add(Label::new(i18n::text(ctx, intro)).wrap());
+            let listed = [("count", Arg::from(files.len()))];
+            ui.add(Label::new(i18n::text_with(ctx, intro, &listed)).wrap());
             ui.add_space(ui.tokens().sizes.card_gap);
 
             // The dialog is no taller than the window, so a long list
@@ -206,7 +207,7 @@ fn ask(ctx: &egui::Context, context: &PageContext<'_>) {
 fn file_lines(ui: &mut Ui, files: &[Pending]) {
     for file in files {
         let target = format!("~/{}", file.file.display());
-        let shown = if file.new {
+        let shown = if file.copying == Copying::New {
             i18n::text_with(
                 ui.ctx(),
                 "maintenance-reset-new",

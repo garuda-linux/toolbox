@@ -97,8 +97,18 @@ maintenance-reset-question =
     }
 # $files is the comma list of the home files a reset replaces.
 maintenance-reset-replaces = Ersetzt { $files }
-maintenance-reset-files = Diese Dateien werden durch Garudas Standardfassung ersetzt. Die aktuellen bleiben als Sicherung erhalten:
-maintenance-reset-files-new = Diese Dateien werden aus Garudas Standardfassung kopiert:
+# $count is the number of files listed.
+maintenance-reset-intro =
+    { $count ->
+        [one] Diese Datei wird durch Garudas Standardfassung ersetzt. Die aktuelle bleibt als Sicherung erhalten:
+       *[other] Diese Dateien werden durch Garudas Standardfassung ersetzt. Die aktuellen bleiben als Sicherung erhalten:
+    }
+# $count is the number of files listed, all of them new to the home.
+maintenance-reset-intro-new =
+    { $count ->
+        [one] Diese Datei wird aus Garudas Standardfassung kopiert:
+       *[other] Diese Dateien werden aus Garudas Standardfassung kopiert:
+    }
 maintenance-reset-looking = Die Dateien werden mit Garudas Standardfassung verglichen…
 # $file is a file the home lacks.
 maintenance-reset-new = { $file }  (neu)
