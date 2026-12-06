@@ -13,6 +13,7 @@ use toolbox_state::accounts::{Accounts, CurrentUser, Group, User};
 use toolbox_state::parts::AvailableShells;
 
 use super::{add, edit, group, lock, remove};
+use crate::act::tests::assert_refused_under_json;
 use crate::change::Refused;
 
 /// Answers with fixed lines: the secret questions get `secrets` in turn,
@@ -356,37 +357,14 @@ fn an_admin_without_a_wheel_group_is_refused() {
     assert!(matches!(refused, Refused::Rule(_)), "{refused:?}");
 }
 
-/// A refused change under `--json` is one JSON Lines error on standard
-/// output, and the exit code is the refusal's.
+/// A refused change under `--json` is one error object on standard error,
+/// and the exit code is the refusal's.
 #[test]
-fn a_refused_change_under_json_is_one_error_line() {
-    let runtime = tokio::runtime::Runtime::new().unwrap();
+fn a_refused_change_under_json_is_one_error_object() {
     let me = UserArgs {
         user: "ada".parse().unwrap(),
         confirm: Confirm::default(),
     };
 
-    let planned = lock(&me, Toggle::On, &snapshot());
-    let confirm = Confirm {
-        yes: true,
-        json: true,
-        ..Confirm::default()
-    };
-
-    let mut out = Vec::new();
-    let exit = crate::act::run(
-        planned,
-        confirm,
-        None,
-        &runtime,
-        &mut crate::out::Out::new(&mut out, crate::out::OutputSettings::default()),
-    );
-
-    let text = String::from_utf8(out).unwrap();
-    assert_eq!(exit, Exit::PageRule);
-    assert!(
-        text.starts_with(r#"{"schema":1,"event":"error","message":"#),
-        "{text}"
-    );
-    assert_eq!(text.lines().count(), 1, "{text}");
+    assert_refused_under_json(lock(&me, Toggle::On, &snapshot()), Exit::PageRule);
 }

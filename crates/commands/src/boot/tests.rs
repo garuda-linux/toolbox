@@ -246,36 +246,14 @@ fn a_boot_entry_as_json_has_its_id() {
 /// A refused boot change under `--json` is one JSON Lines error on standard
 /// output, and the exit code is the refusal's.
 #[test]
-fn a_refused_boot_change_under_json_is_one_error_line() {
-    let runtime = tokio::runtime::Runtime::new().unwrap();
+fn a_refused_boot_change_under_json_is_one_error_object() {
     let planned = set(
         &setting(BootKey::Timeout, "3"),
         &Snapshot::default(),
         read(),
     );
 
-    let confirm = Confirm {
-        yes: true,
-        json: true,
-        ..Confirm::default()
-    };
-
-    let mut out = Vec::new();
-    let exit = crate::act::run(
-        planned,
-        confirm,
-        None,
-        &runtime,
-        &mut crate::out::Out::new(&mut out, crate::out::OutputSettings::default()),
-    );
-
-    let text = String::from_utf8(out).unwrap();
-    assert_eq!(exit, Exit::PageRule);
-    assert!(
-        text.starts_with(r#"{"schema":1,"event":"error","message":"#),
-        "{text}"
-    );
-    assert_eq!(text.lines().count(), 1, "{text}");
+    crate::act::tests::assert_refused_under_json(planned, Exit::PageRule);
 }
 
 /// Default, background and theme are one string each, and an unset picture

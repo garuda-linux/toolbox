@@ -893,7 +893,8 @@ known:
 `message` says what went wrong, `hint` what helps and `detail` holds the
 program's own words. The last two are left out when there are none.
 `code` is the exit code the command ends with and `reason` its name (see
-[Exit codes](#exit-codes)). A change under `--json` prints its errors as
+[Exit codes](#exit-codes)). A change under `--json` that is refused
+before anything runs gives the same object. Its errors while it runs are
 JSON Lines on standard output instead, as the next section describes.
 
 A note that does not stop a read, such as the sudo fallback of a root
@@ -951,10 +952,11 @@ words, as in the errors of a read.
   an `error` line with `the change did not finish` before `done`. A
   cancelled change prints none.
 - A change refused before its plan, such as an unknown name or a click
-  the page refuses, prints one `error` line and no `done`.
-- A step that asks questions while it runs, such as paru's, prints an
-  `error` line and ends with 4. Leave out `--json` and answer them in a
-  terminal.
+  the page refuses, prints nothing on standard output and the error
+  object on standard error, with the refusal's exit code.
+- A change with a step that asks questions while it runs, such as
+  paru's, is refused before it runs: the error object on standard error,
+  and exit code 4. Leave out `--json` and answer them in a terminal.
 - `maintenance reset` has one step per setting, with a `copy` line for
   each file it replaces. It prints the `plan` and `done` lines without
   `started` or `finished`. Settings it could not reset are named in an

@@ -93,7 +93,7 @@ t_json_refused() {
   echo "$out"
   echo "exit: $code"
   [ "$code" = 4 ] || return 1
-  grep '"event":"error"' <<<"$out" | jq -e '.message | contains("asks questions")' >/dev/null
+  grep '"error":{' <<<"$out" | jq -e '.error.message | contains("asks questions")' >/dev/null
 }
 
 t_reinstall() {

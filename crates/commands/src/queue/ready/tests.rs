@@ -19,7 +19,8 @@ use toolbox_state::testing::aur::order::OCTOPI_GIT_STDOUT;
 use toolbox_system::testing::aur_orders::FakeAurOrders;
 
 use super::{after, checked, filled, refused, sudo_waits};
-use crate::out::{Json, Out, OutputSettings};
+use crate::act::tests::under_json;
+use crate::out::kept_errors;
 
 /// Answers what it was given and counts how often it was asked.
 #[derive(Default)]
@@ -164,22 +165,21 @@ fn after_a_run_without_a_loader_change_nothing_is_read() {
     assert_eq!(reads.asked_loader.get(), 0);
 }
 
+/// `refusal` as `queue apply --json` says it: the exit and the error
+/// objects on standard error, with nothing on standard output.
+fn refused_json(refusal: Refusal) -> (Exit, String) {
+    let (exit, stdout, kept) = under_json(|out| refused(refusal, out));
+
+    assert_eq!(stdout, "");
+    (exit, kept_errors(&kept, exit))
+}
+
 #[test]
 fn a_refusal_names_what_is_missing_and_exits_unavailable() {
-    let mut out = Vec::new();
-    let settings = OutputSettings {
-        json: Json::Lines,
-        ..OutputSettings::default()
-    };
+    let (exit, said) = refused_json(Refusal::GuardsWaiting {
+        guard: Guard::AurPackages,
+    });
 
-    let exit = refused(
-        Refusal::GuardsWaiting {
-            guard: Guard::AurPackages,
-        },
-        &mut Out::new(&mut out, settings),
-    );
-
-    let said = String::from_utf8(out).unwrap();
     assert_eq!(exit, Exit::Unavailable);
     assert!(said.contains("package list of the AUR"), "{said}");
     assert!(said.contains("queue remove"), "{said}");
@@ -197,47 +197,19 @@ fn waiting_build(names: &[&str]) -> SavedChanges {
 
 #[test]
 fn a_refusal_names_the_waiting_packages_and_exits_unavailable() {
-    let mut out = Vec::new();
-    let settings = OutputSettings {
-        json: Json::Lines,
-        ..OutputSettings::default()
-    };
-
     let names = vec![
         PackageName::new("yay-bin").unwrap(),
         PackageName::new("octopi-git").unwrap(),
     ];
 
-    let exit = refused(
-        Refusal::OrderWaits { names },
-        &mut Out::new(&mut out, settings),
-    );
+    let (exit, said) = refused_json(Refusal::OrderWaits { names });
 
-    let said = String::from_utf8(out).unwrap();
     assert_eq!(exit, Exit::Unavailable);
     assert!(said.contains("yay-bin, octopi-git"), "{said}");
     assert!(said.contains("build order"), "{said}");
     assert!(said.contains("queue remove"), "{said}");
-}
-
-#[test]
-fn a_refusal_under_json_is_one_error_line() {
-    let mut out = Vec::new();
-    let settings = OutputSettings {
-        json: Json::Lines,
-        ..OutputSettings::default()
-    };
-
-    let names = vec![PackageName::new("yay-bin").unwrap()];
-
-    refused(
-        Refusal::OrderWaits { names },
-        &mut Out::new(&mut out, settings),
-    );
-
-    let said = String::from_utf8(out).unwrap();
     assert!(
-        said.starts_with(r#"{"schema":1,"event":"error","message":"#),
+        said.starts_with(r#"{"schema":1,"error":{"message":"#),
         "{said}"
     );
     assert_eq!(said.lines().count(), 1, "{said}");

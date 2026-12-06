@@ -84,31 +84,10 @@ fn installed_packs_are_on() {
 /// A locale change refused under `--json` is one JSON Lines error on
 /// standard output, with the unavailable exit code.
 #[test]
-fn a_refused_locale_change_under_json_is_one_error_line() {
-    let runtime = tokio::runtime::Runtime::new().unwrap();
+fn a_refused_locale_change_under_json_is_one_error_object() {
     let planned = switch(&locale("xx_XX.UTF-8"), Toggle::On, &Snapshot::default());
-    let confirm = Confirm {
-        yes: true,
-        json: true,
-        ..Confirm::default()
-    };
 
-    let mut out = Vec::new();
-    let exit = crate::act::run(
-        planned,
-        confirm,
-        None,
-        &runtime,
-        &mut crate::out::Out::new(&mut out, crate::out::OutputSettings::default()),
-    );
-
-    let text = String::from_utf8(out).unwrap();
-    assert_eq!(exit, Exit::Unavailable);
-    assert!(
-        text.starts_with(r#"{"schema":1,"event":"error","message":"#),
-        "{text}"
-    );
-    assert_eq!(text.lines().count(), 1, "{text}");
+    crate::act::tests::assert_refused_under_json(planned, Exit::Unavailable);
 }
 
 /// The capture of an installed system: British English with German

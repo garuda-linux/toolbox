@@ -3,7 +3,7 @@
 //! [`super::apply`].
 
 #[cfg(test)]
-mod tests;
+pub mod tests;
 
 use std::borrow::Cow;
 use std::path::Path;
@@ -284,10 +284,6 @@ pub fn run(
         Err(Refused::NothingToDo(_)) if confirm.json => {
             write!(out, "{}", apply::nothing_lines());
             Exit::Success
-        }
-        Err(refused) if confirm.json => {
-            write!(out, "{}", apply::error_line(refused.message(), None));
-            refused.exit()
         }
         Err(refused @ Refused::NothingToDo(_)) => {
             writeln!(out, "{}", refused.message());

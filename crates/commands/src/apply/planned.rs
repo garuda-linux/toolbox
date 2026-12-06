@@ -49,13 +49,10 @@ pub(super) fn planned_out(
 
     if confirm.json {
         if typing && !confirm.dry_run {
-            let line = events::error_with(
-                "a step asks questions while it runs",
-                Some("leave out --json and answer them in a terminal"),
-                None,
+            crate::out::say_error(
+                out,
+                "a step asks questions while it runs\nleave out --json and answer them in a terminal",
             );
-
-            write!(out, "{line}");
             return Some(Exit::NeedsYes);
         }
 

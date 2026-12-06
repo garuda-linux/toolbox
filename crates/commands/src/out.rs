@@ -255,18 +255,15 @@ pub fn unavailable(what: &str, out: &mut Out<'_>) -> Exit {
 }
 
 /// An `error:` line of the command's own, a second line of `text` its
-/// hint. A read's `--json` keeps it for its object alone, so standard
-/// output holds the JSON and standard error nothing but objects.
+/// hint. Any `--json` keeps it for its object alone, so standard output
+/// holds the JSON and standard error nothing but objects. A change's
+/// refusal before it runs is such an object too, never an `error` event.
 pub fn say_error(out: &mut Out<'_>, text: &str) {
-    let settings = out.settings;
-    match sink(settings.json) {
-        Sink::Line => {
-            write!(out, "{}", crate::apply::error_line(text, None));
-        }
+    match sink(out.settings.json) {
         Sink::Text => {
             write!(io::stderr(), "{}", said_text(out.paint(), text)).ok();
         }
-        Sink::Kept => out.kept.push(Said::new(text, None)),
+        Sink::Line | Sink::Kept => out.kept.push(Said::new(text, None)),
     }
 }
 

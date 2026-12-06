@@ -8,8 +8,9 @@ use toolbox_plan::{Plan, UserAction};
 use toolbox_services::apply::Launcher;
 
 use super::{Answers, Refusing, helper, plan};
+use crate::act::tests::under_json;
 use crate::apply::carry_out;
-use crate::out::{Out, OutputSettings};
+use crate::out::kept_errors;
 
 fn json(yes: bool, dry_run: bool) -> Confirm {
     Confirm {
@@ -20,25 +21,36 @@ fn json(yes: bool, dry_run: bool) -> Confirm {
 }
 
 fn carried(plan: Plan, confirm: Confirm, launcher: Arc<dyn Launcher>) -> (Exit, Vec<String>) {
+    let (exit, lines, _) = carried_kept(plan, confirm, launcher);
+    (exit, lines)
+}
+
+/// [`carried`] with the errors kept for standard error.
+fn carried_kept(
+    plan: Plan,
+    confirm: Confirm,
+    launcher: Arc<dyn Launcher>,
+) -> (Exit, Vec<String>, String) {
     let runtime = tokio::runtime::Runtime::new().unwrap();
-    let mut out = Vec::new();
     let mut terminal = Answers {
         terminal: true,
         answers: VecDeque::new(),
     };
 
-    let exit = carry_out(
-        plan,
-        confirm,
-        None,
-        runtime.handle(),
-        launcher,
-        &mut terminal,
-        &mut Out::new(&mut out, OutputSettings::default()),
-    );
+    let (exit, text, kept) = under_json(|out| {
+        carry_out(
+            plan,
+            confirm,
+            None,
+            runtime.handle(),
+            launcher,
+            &mut terminal,
+            out,
+        )
+    });
 
-    let text = String::from_utf8(out).unwrap();
-    (exit, text.lines().map(str::to_owned).collect())
+    let lines = text.lines().map(str::to_owned).collect();
+    (exit, lines, kept_errors(&kept, exit))
 }
 
 /// Each line is one JSON object, and its `event` field.
@@ -124,10 +136,15 @@ fn an_empty_plan_is_planned_and_done() {
 #[test]
 fn a_step_that_asks_while_it_runs_is_refused() {
     let aur = Plan::user(UserAction::UpgradeAur);
-    let (exit, lines) = carried(aur.clone(), json(true, false), helper(Outcome::Succeeded));
+    let (exit, lines, errors) =
+        carried_kept(aur.clone(), json(true, false), helper(Outcome::Succeeded));
 
     assert_eq!(exit, Exit::NeedsYes);
-    assert_eq!(events(&lines), ["error"], "{lines:?}");
+    assert_eq!(lines, Vec::<String>::new(), "nothing ran, so no event");
+    assert!(
+        errors.contains(r#""message":"a step asks questions while it runs""#),
+        "{errors}"
+    );
 
     let (planned, plan_lines) = carried(aur, json(false, true), helper(Outcome::Succeeded));
     assert_eq!(planned, Exit::Success);
@@ -163,17 +180,12 @@ fn review_plan() -> Plan {
 
 #[test]
 fn a_review_is_refused_under_json_before_any_step_runs() {
-    let (exit, lines) = carried(review_plan(), json(true, false), helper(Outcome::Succeeded));
+    let (exit, lines, errors) =
+        carried_kept(review_plan(), json(true, false), helper(Outcome::Succeeded));
 
     assert_eq!(exit, Exit::NeedsYes, "{lines:?}");
-    assert!(
-        lines.iter().any(|line| line.contains("asks questions")),
-        "{lines:?}"
-    );
-    assert!(
-        !lines.iter().any(|line| line.contains("\"started\"")),
-        "{lines:?}"
-    );
+    assert!(errors.contains("asks questions"), "{errors}");
+    assert_eq!(lines, Vec::<String>::new());
 }
 
 /// Standard output stays empty, so the refusal is the object a usage error

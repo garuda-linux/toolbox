@@ -2,7 +2,7 @@ use std::path::PathBuf;
 
 use clap::Parser as _;
 use toolbox_cli::Exit;
-use toolbox_cli::args::{Cli, Command, Confirm, MergeResolveArgs, MergesCommand};
+use toolbox_cli::args::{Cli, Command, MergeResolveArgs, MergesCommand};
 use toolbox_cli::output::Mark;
 use toolbox_core::ChangeSet;
 use toolbox_core::domains::ConfigMerges;
@@ -268,35 +268,14 @@ fn lima_reads(found: &MergeCopy) -> MergePair {
     }
 }
 
-/// A merge the page refuses under `--json` is one JSON Lines error on
-/// standard output, with the page rule's exit code.
+/// A merge the page refuses under `--json` is one error object on
+/// standard error, with the page rule's exit code.
 #[test]
-fn a_refused_merge_under_json_is_one_error_line() {
-    let runtime = tokio::runtime::Runtime::new().unwrap();
+fn a_refused_merge_under_json_is_one_error_object() {
     let same = pair("/etc/pacman.conf.pacnew", PACMAN_CONF, Some(PACMAN_CONF));
     let refused = queued(&["/etc/pacman.conf.pacnew", "--take-new"], &same).unwrap_err();
-    let confirm = Confirm {
-        yes: true,
-        json: true,
-        ..Confirm::default()
-    };
 
-    let mut out = Vec::new();
-    let exit = crate::act::run(
-        Err(refused),
-        confirm,
-        None,
-        &runtime,
-        &mut crate::out::Out::new(&mut out, crate::out::OutputSettings::default()),
-    );
-
-    let text = String::from_utf8(out).unwrap();
-    assert_eq!(exit, Exit::PageRule);
-    assert!(
-        text.starts_with(r#"{"schema":1,"event":"error","message":"#),
-        "{text}"
-    );
-    assert_eq!(text.lines().count(), 1, "{text}");
+    crate::act::tests::assert_refused_under_json(Err(refused), Exit::PageRule);
 }
 
 /// A copy that is not there is an unknown name, as an unknown user is.

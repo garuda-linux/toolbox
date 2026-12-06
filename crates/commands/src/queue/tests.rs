@@ -12,6 +12,7 @@ use toolbox_state::parts::InstalledPackages;
 
 use super::store::{Store, StoreError};
 use super::{Failed, add_change, clear_all, remove_change, restored, settle};
+use crate::act::tests::under_json;
 use crate::change::Refused;
 use crate::out::{Json, Out, OutputSettings};
 
@@ -287,44 +288,32 @@ fn after_an_apply_a_met_loader_setting_leaves_the_queue() {
     assert_eq!(kept.keys(), Vec::<String>::new());
 }
 
-/// `queue apply --json` keeps its errors as JSON Lines on standard output.
+/// `queue apply --json` refuses with the error object on standard error.
 #[test]
-fn a_window_refusal_under_apply_json_is_one_error_line() {
-    let mut out = Vec::new();
-    let settings = OutputSettings {
-        json: Json::Lines,
-        ..OutputSettings::default()
-    };
+fn a_window_refusal_under_apply_json_is_one_error_object() {
+    let ((), stdout, kept) = under_json(|out| {
+        super::said::say(
+            out,
+            "the window holds the queue, so only the window applies it",
+            "apply it in the window, or close the window",
+        );
+    });
 
-    super::said::say(
-        &mut Out::new(&mut out, settings),
-        "the window holds the queue, so only the window applies it",
-        "apply it in the window, or close the window",
-    );
-
+    assert_eq!(stdout, "");
     assert_eq!(
-        String::from_utf8(out).unwrap(),
-        concat!(
-            r#"{"schema":1,"event":"error","message":"the window holds the queue, so only the window applies it","hint":"apply it in the window, or close the window"}"#,
-            "\n"
-        )
+        serde_json::to_string(&kept).unwrap(),
+        r#"[{"message":"the window holds the queue, so only the window applies it","hint":"apply it in the window, or close the window"}]"#
     );
 }
 
-/// Without a home the queue has no file. One line names the variables,
+/// Without a home the queue has no file. One error names the variables,
 /// with no hint to add `--verbose`, which would show nothing more.
 #[test]
-fn a_queue_without_a_home_is_one_error_line_naming_home() {
-    let mut out = Vec::new();
-    let settings = OutputSettings {
-        json: Json::Lines,
-        ..OutputSettings::default()
-    };
+fn a_queue_without_a_home_is_one_error_naming_home() {
+    let (_, stdout, kept) = under_json(|out| Failed::Homeless.say(out));
 
-    Failed::Homeless.say(&mut Out::new(&mut out, settings));
-
-    let said = String::from_utf8(out).unwrap();
-    assert_eq!(said.lines().count(), 1, "{said}");
+    let said = serde_json::to_string(&kept).unwrap();
+    assert_eq!((stdout.as_str(), kept.len()), ("", 1), "{said}");
     assert!(said.contains("set HOME or XDG_STATE_HOME"), "{said}");
     assert!(!said.contains("--verbose"), "{said}");
 }
