@@ -253,7 +253,7 @@ fn a_refused_boot_change_under_json_is_one_error_object() {
         read(),
     );
 
-    crate::act::tests::assert_refused_under_json(planned, Exit::PageRule);
+    crate::testing::assert_refused_under_json(planned, Exit::PageRule);
 }
 
 /// Default, background and theme are one string each, and an unset picture

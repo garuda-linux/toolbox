@@ -66,6 +66,8 @@ pub struct Out<'w> {
     failed: Option<io::ErrorKind>,
     /// When the command started its work, for the closing time of a change.
     begun: Instant,
+    /// Standard error, or what a test reads it from.
+    errors: Option<&'w mut dyn Write>,
 }
 
 /// What a run left once its output is flushed.
@@ -82,7 +84,28 @@ impl<'w> Out<'w> {
             kept: Vec::new(),
             failed: None,
             begun: Instant::now(),
+            errors: None,
         }
+    }
+
+    /// Writes [`Out::say_errors`] to `errors` instead of standard error.
+    #[cfg(test)]
+    #[must_use = "returns the new value, the old one stays as it was"]
+    pub fn with_errors(mut self, errors: &'w mut dyn Write) -> Self {
+        self.errors = Some(errors);
+        self
+    }
+
+    /// `text` on standard error as it is, `error:` lines a run gathered.
+    pub fn say_errors(&mut self, text: &str) {
+        let bytes = text.as_bytes();
+        self.errors
+            .as_deref_mut()
+            .map_or_else(
+                || io::stderr().write_all(bytes),
+                |errors| errors.write_all(bytes),
+            )
+            .ok();
     }
 
     /// Shadows [`Write::write_fmt`] so `write!(out, …)` needs no result

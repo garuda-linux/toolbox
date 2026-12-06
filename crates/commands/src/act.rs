@@ -3,7 +3,7 @@
 //! [`super::apply`].
 
 #[cfg(test)]
-pub mod tests;
+mod tests;
 
 use std::borrow::Cow;
 use std::path::Path;

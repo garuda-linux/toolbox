@@ -12,8 +12,8 @@ use toolbox_state::parts::InstalledPackages;
 
 use super::store::{Store, StoreError};
 use super::{Failed, add_change, clear_all, remove_change, restored, settle};
-use crate::act::tests::under_json;
 use crate::change::Refused;
+use crate::testing::under_json;
 
 /// A queue kept in memory, in the window or not, that may refuse edits.
 struct Kept {

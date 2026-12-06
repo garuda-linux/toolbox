@@ -40,6 +40,8 @@ mod start;
 mod status;
 mod switches;
 mod terminal;
+#[cfg(test)]
+mod testing;
 mod tweaks;
 pub mod window;
 mod written;

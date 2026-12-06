@@ -306,7 +306,7 @@ fn the_facts_name_every_field() {
 fn a_refused_package_change_under_json_is_one_error_object() {
     let planned = change(&args("gimp"), Toggle::On, &Snapshot::default());
 
-    crate::act::tests::assert_refused_under_json(planned, Exit::Unavailable);
+    crate::testing::assert_refused_under_json(planned, Exit::Unavailable);
 }
 
 /// A name no database has is unknown on this system, as any other name is.

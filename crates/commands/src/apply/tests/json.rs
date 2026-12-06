@@ -8,9 +8,9 @@ use toolbox_plan::{Plan, UserAction};
 use toolbox_services::apply::Launcher;
 
 use super::{Answers, Refusing, helper, plan};
-use crate::act::tests::under_json;
 use crate::apply::carry_out;
 use crate::out::kept_errors;
+use crate::testing::under_json;
 
 fn json(yes: bool, dry_run: bool) -> Confirm {
     Confirm {

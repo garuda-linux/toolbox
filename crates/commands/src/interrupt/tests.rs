@@ -5,8 +5,8 @@ use toolbox_cli::confirm::Asking;
 use toolbox_services::apply::ApplyCommand;
 
 use super::{Presses, Signal, Stopper, asked, command, note};
-use crate::act::tests::under_json;
 use crate::terminal::NoTerminal;
+use crate::testing::under_json;
 
 #[test]
 fn the_first_press_finishes_and_the_second_cancels() {

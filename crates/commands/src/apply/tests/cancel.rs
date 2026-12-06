@@ -84,13 +84,11 @@ fn the_first_ctrl_c_lets_the_step_end_and_skips_the_rest() {
         PlannedAction::Root(RootAction::CleanPackageCache),
     ]);
 
-    let (exit, out) = pressed_until_done(plan, finishing_helper());
+    let (exit, out, errors) = pressed_until_done(plan, finishing_helper());
 
     assert_eq!(exit, Exit::Interrupted, "{out}");
-    assert!(
-        !out.contains("stopping after this step"),
-        "the note goes to standard error: {out}"
-    );
+    assert!(!out.contains("stopping after this step"), "{out}");
+    assert!(errors.contains("stopping after this step"), "{errors}");
     assert!(out.contains("paccache -ruk0 was cancelled"), "{out}");
 }
 
@@ -111,14 +109,16 @@ fn ctrl_c_in_the_last_step_still_ends_as_cancelled() {
     )));
 
     let plan = Plan::new([PlannedAction::Root(RootAction::RefreshKeyring)]);
-    let (exit, out) = pressed_until_done(plan, helper);
+    let (exit, out, _) = pressed_until_done(plan, helper);
 
     assert_eq!(exit, Exit::Interrupted, "{out}");
     let last = out.lines().last().unwrap_or_default();
     assert!(last.starts_with("Cancelled"), "{out}");
 }
 
-fn pressed_until_done(plan: Plan, helper: Arc<Script>) -> (Exit, String) {
+/// The exit, standard output and standard error of `plan` while Ctrl+c
+/// is pressed again and again.
+fn pressed_until_done(plan: Plan, helper: Arc<Script>) -> (Exit, String, String) {
     let runtime = tokio::runtime::Runtime::new().unwrap();
     let presses = interrupt::listen(runtime.handle());
     let ended = Arc::new(AtomicBool::new(false));
@@ -136,7 +136,7 @@ fn pressed_until_done(plan: Plan, helper: Arc<Script>) -> (Exit, String) {
             .unwrap()
     };
 
-    let mut out = Vec::new();
+    let (mut out, mut errors) = (Vec::new(), Vec::new());
     let exit = carry_out(
         plan,
         Confirm {
@@ -148,12 +148,13 @@ fn pressed_until_done(plan: Plan, helper: Arc<Script>) -> (Exit, String) {
         runtime.handle(),
         helper,
         &mut terminal(&[]),
-        &mut Out::new(&mut out, OutputSettings::default()),
+        &mut Out::new(&mut out, OutputSettings::default()).with_errors(&mut errors),
     );
 
     ended.store(true, Ordering::Relaxed);
     pressing.join().unwrap();
-    (exit, String::from_utf8(out).unwrap())
+    let text = |bytes| String::from_utf8(bytes).unwrap();
+    (exit, text(out), text(errors))
 }
 
 #[test]

@@ -87,7 +87,7 @@ fn installed_packs_are_on() {
 fn a_refused_locale_change_under_json_is_one_error_object() {
     let planned = switch(&locale("xx_XX.UTF-8"), Toggle::On, &Snapshot::default());
 
-    crate::act::tests::assert_refused_under_json(planned, Exit::Unavailable);
+    crate::testing::assert_refused_under_json(planned, Exit::Unavailable);
 }
 
 /// The capture of an installed system: British English with German

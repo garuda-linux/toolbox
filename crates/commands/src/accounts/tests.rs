@@ -13,8 +13,8 @@ use toolbox_state::accounts::{Accounts, CurrentUser, Group, User};
 use toolbox_state::parts::AvailableShells;
 
 use super::{add, edit, group, lock, remove};
-use crate::act::tests::assert_refused_under_json;
 use crate::change::Refused;
+use crate::testing::assert_refused_under_json;
 
 /// Answers with fixed lines: the secret questions get `secrets` in turn,
 /// standard input gives `stdin`.

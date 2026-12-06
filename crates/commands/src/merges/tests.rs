@@ -275,7 +275,7 @@ fn a_refused_merge_under_json_is_one_error_object() {
     let same = pair("/etc/pacman.conf.pacnew", PACMAN_CONF, Some(PACMAN_CONF));
     let refused = queued(&["/etc/pacman.conf.pacnew", "--take-new"], &same).unwrap_err();
 
-    crate::act::tests::assert_refused_under_json(Err(refused), Exit::PageRule);
+    crate::testing::assert_refused_under_json(Err(refused), Exit::PageRule);
 }
 
 /// A copy that is not there is an unknown name, as an unknown user is.

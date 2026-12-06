@@ -19,8 +19,8 @@ use toolbox_state::testing::aur::order::OCTOPI_GIT_STDOUT;
 use toolbox_system::testing::aur_orders::FakeAurOrders;
 
 use super::{after, checked, filled, refused, sudo_waits};
-use crate::act::tests::under_json;
 use crate::out::kept_errors;
+use crate::testing::under_json;
 
 /// Answers what it was given and counts how often it was asked.
 #[derive(Default)]

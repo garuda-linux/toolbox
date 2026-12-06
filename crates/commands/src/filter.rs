@@ -133,20 +133,24 @@ pub fn print_whole<T>(
 where
     T: Serialize + Named,
 {
-    match kept(rows, list.search.as_ref(), &Filter::all()) {
-        Some(part) if !list.json => {
-            let all: Vec<&T> = rows.iter().collect();
-            let whole = show(&all).summary;
-            out::write_listing(
-                Listing {
-                    summary: whole,
-                    ..show(&part)
-                },
-                out,
-            )
-        }
-        _ => print_all(list, rows, out, show),
+    let Some(part) = kept(rows, list.search.as_ref(), &Filter::all()) else {
+        return print_all(list, rows, out, show);
+    };
+
+    if list.json {
+        write!(out, "{}", json(&part));
+        return Exit::Success;
     }
+
+    let all: Vec<&T> = rows.iter().collect();
+    let whole = show(&all).summary;
+    out::write_listing(
+        Listing {
+            summary: whole,
+            ..show(&part)
+        },
+        out,
+    )
 }
 
 /// Each flag keeps what the chip of its name on the Services page lists.

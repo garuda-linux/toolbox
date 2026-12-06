@@ -296,7 +296,7 @@ fn follow(
             // The presses are counted, so the top of the loop takes them.
             recv(stopper.woken()) -> _woken => continue,
             default(PAUSE) => {
-                put(out, &look.idle());
+                put(out, &mut look, Look::idle);
                 continue;
             }
         };
@@ -322,8 +322,7 @@ fn follow(
             break;
         }
 
-        put(out, &look.report(&report));
-        write!(std::io::stderr(), "{}", look.take_errors()).ok();
+        put(out, &mut look, |look| look.report(&report));
 
         match report {
             Report::Problem(Problem::Refused(_)) => ended.exit = Exit::Refused,
@@ -365,8 +364,7 @@ fn stop(run: &Running, press: u8, look: &mut Look, out: &mut Out<'_>) {
 
     look.stop();
     if let Some(note) = interrupt::note(press) {
-        put(out, &look.note(note));
-        write!(std::io::stderr(), "{}", look.take_errors()).ok();
+        put(out, look, |look| look.note(note));
     }
 }
 
@@ -376,7 +374,11 @@ fn plain_output(out: &Out<'_>) -> bool {
     out.paint().style() != Style::Color || !std::io::stdout().is_terminal()
 }
 
-fn put(out: &mut Out<'_>, text: &str) {
+/// What `said` makes `look` show on standard output, then the `error:`
+/// lines it gathered on standard error.
+fn put(out: &mut Out<'_>, look: &mut Look, said: impl FnOnce(&mut Look) -> String) {
+    let text = said(look);
     out.write_all(text.as_bytes()).ok();
     out.flush().ok();
+    out.say_errors(&look.take_errors());
 }
