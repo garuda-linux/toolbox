@@ -273,12 +273,12 @@ pipe.
   `keyring`). Without a terminal nothing changes and the exit code is 4.
 
 `Ctrl+c` while a change runs lets the running step end and skips the
-rest: `warning: stopping after this step, press Ctrl+C again to stop it
-now`. A second `Ctrl+c` stops the running step at once. Its cleanup still
-runs, such as an unmount. Either way the command waits for the helper,
-shows the steps that did not run as cancelled, ends with `Cancelled` and
-exit code 130. After `queue apply`, what did not run stays in the queue.
-Under `--json` the note is a `warning` line.
+rest. Standard error says `warning: stopping after this step, press Ctrl+C
+again to stop it now`. A second `Ctrl+c` stops the running step at once.
+Its cleanup still runs, such as an unmount. Either way the command waits
+for the helper, shows the steps that did not run as cancelled, ends with
+`Cancelled` and exit code 130. After `queue apply`, what did not run stays
+in the queue. Under `--json` the note is a `warning` line.
 
 While `queue apply` runs, a window that opens does not load the queue, and
 its Apply waits until the run is done. A command that edits the queue

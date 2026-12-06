@@ -280,12 +280,17 @@ fn a_cancelled_run_says_so_and_how_long_it_ran() {
         data: "half a line".to_owned(),
     })));
     text.push_str(&show.note("stopping now"));
+    let errors = show.take_errors();
     text.push_str(&show.report(&finished(Outcome::Cancelled)));
     text.push_str(&show.report(&plan_finished(false)));
 
     assert_eq!(
         text,
-        "\nRunning\n\n  [1/1] systemctl restart -- sshd.service\n    half a line\nwarning: stopping now\n  systemctl restart -- sshd.service was cancelled (4.2 s)\n\nCancelled  (12.6 s)\n"
+        "\nRunning\n\n  [1/1] systemctl restart -- sshd.service\n    half a line\n  systemctl restart -- sshd.service was cancelled (4.2 s)\n\nCancelled  (12.6 s)\n"
+    );
+    assert_eq!(
+        errors, "warning: stopping now\n",
+        "notes go to standard error"
     );
 }
 

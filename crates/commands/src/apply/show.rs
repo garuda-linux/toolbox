@@ -320,7 +320,7 @@ impl Show {
 
     pub fn note(&mut self, text: &str) -> String {
         let text = self.paint.warning(text);
-        self.line(&text)
+        self.error(&text)
     }
 
     /// `Running`, the first time a step shows.

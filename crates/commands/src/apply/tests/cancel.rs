@@ -88,8 +88,8 @@ fn the_first_ctrl_c_lets_the_step_end_and_skips_the_rest() {
 
     assert_eq!(exit, Exit::Interrupted, "{out}");
     assert!(
-        out.contains("warning: stopping after this step, press Ctrl+C again to stop it now"),
-        "{out}"
+        !out.contains("stopping after this step"),
+        "the note goes to standard error: {out}"
     );
     assert!(out.contains("paccache -ruk0 was cancelled"), "{out}");
 }

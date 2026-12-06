@@ -18,7 +18,8 @@ impl Look {
         }
     }
 
-    /// A note of the command line, a `warning` line under JSON Lines.
+    /// A note of the command line for standard error, a `warning` line under
+    /// JSON Lines.
     pub fn note(&mut self, text: &str) -> String {
         match self {
             Self::Text(show) => show.note(text),

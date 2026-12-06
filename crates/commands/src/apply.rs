@@ -366,6 +366,7 @@ fn stop(run: &Running, press: u8, look: &mut Look, out: &mut Out<'_>) {
     look.stop();
     if let Some(note) = interrupt::note(press) {
         put(out, &look.note(note));
+        write!(std::io::stderr(), "{}", look.take_errors()).ok();
     }
 }
 
