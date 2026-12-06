@@ -109,6 +109,7 @@ own: `services list --running`, `--failed`, `--enabled`, `--disabled`,
 `--masked` or `--dead`, `toggle list --on` or `--off`, `apps list --installed`,
 `kernels list --installed` and `locales list --enabled`. Filters apply to
 `--json` too. The title still counts the whole list and says how many are shown.
+`users list` without `--all` says how many system accounts are hidden instead.
 
 On a terminal, lists and `show` commands open in a pager:
 `$GARUDA_TOOLBOX_PAGER`, else `$PAGER`, else `less -FRX`, which quits at

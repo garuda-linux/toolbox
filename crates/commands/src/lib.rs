@@ -275,15 +275,13 @@ fn locales(list: &LocalesList, out: &mut Out<'_>) -> Exit {
 /// leaves out the same ones.
 fn users(list: &ReadList, all: bool, snapshot: &Snapshot, out: &mut Out<'_>) -> Exit {
     match lists::users(snapshot) {
+        Some(rows) if all => {
+            let (every, _) = lists::people(rows, lists::Shown::All);
+            filter::print_all(list, &every, out, |people| listing::users(people, 0))
+        }
         Some(rows) => {
-            let which = if all {
-                lists::Shown::All
-            } else {
-                lists::Shown::People
-            };
-
-            let (shown, hidden) = lists::people(rows, which);
-            filter::print_all(list, &shown, out, |people| listing::users(people, hidden))
+            let (shown, hidden) = lists::people(rows, lists::Shown::People);
+            filter::print_whole(list, &shown, out, |people| listing::users(people, hidden))
         }
         None => unavailable("the accounts could not be read", out),
     }

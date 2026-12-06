@@ -122,6 +122,33 @@ where
     print(list, rows, &Filter::all(), out, show)
 }
 
+/// [`print_all`] of a list whose summary already says what it leaves out,
+/// so a search adds no count of the shown rows.
+pub fn print_whole<T>(
+    list: &ReadList,
+    rows: &[T],
+    out: &mut Out<'_>,
+    show: impl for<'s> Fn(&'s [&'s T]) -> Listing<'s>,
+) -> Exit
+where
+    T: Serialize + Named,
+{
+    match kept(rows, list.search.as_ref(), &Filter::all()) {
+        Some(part) if !list.json => {
+            let all: Vec<&T> = rows.iter().collect();
+            let whole = show(&all).summary;
+            out::write_listing(
+                Listing {
+                    summary: whole,
+                    ..show(&part)
+                },
+                out,
+            )
+        }
+        _ => print_all(list, rows, out, show),
+    }
+}
+
 /// Each flag keeps what the chip of its name on the Services page lists.
 pub fn services(list: &ServicesList) -> Filter<'static, ServiceRow> {
     let keeps = |shown: Shown| move |row: &ServiceRow| shown.keeps(row.active, row.file_state);

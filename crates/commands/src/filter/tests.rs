@@ -6,7 +6,7 @@ use toolbox_cli::output::{Mark, Row};
 use toolbox_plan::{EntryId, LocaleName, Toggle, UnitName};
 use toolbox_state::services::{ActiveState, FileState};
 
-use super::{Filter, Named, kept, narrow, print, services, summary, toggles};
+use super::{Filter, Named, kept, narrow, print, print_whole, services, summary, toggles};
 use crate::lists::{LocaleRow, ServiceRow, ToggleRow};
 use crate::out::{Listing, Out, OutputSettings};
 
@@ -139,24 +139,34 @@ fn json_holds_only_the_kept_rows() {
     assert!(text.contains("steam") && !text.contains("docker"), "{text}");
 }
 
-#[test]
-fn text_says_how_many_are_shown() {
+fn searched_text(print: impl FnOnce(&ReadList, &mut Out<'_>)) -> String {
     let list = ReadList {
         json: false,
         search: Some(Search::new("o")),
     };
 
     let mut out = Vec::new();
-    print(
-        &list,
-        &FAKES,
-        &Filter::all(),
-        &mut Out::new(&mut out, OutputSettings::default()),
-        fake_listing,
-    );
+    print(&list, &mut Out::new(&mut out, OutputSettings::default()));
+    String::from_utf8(out).unwrap()
+}
 
-    let text = String::from_utf8(out).unwrap();
+#[test]
+fn text_says_how_many_are_shown() {
+    let text = searched_text(|list, out| {
+        print(list, &FAKES, &Filter::all(), out, fake_listing);
+    });
+
     assert!(text.contains("3, 2 on, 2 shown"), "{text}");
+    assert!(text.contains("podman") && !text.contains("steam"), "{text}");
+}
+
+#[test]
+fn a_summary_that_counts_what_it_leaves_out_gets_no_shown_count() {
+    let text = searched_text(|list, out| {
+        print_whole(list, &FAKES, out, fake_listing);
+    });
+
+    assert!(text.contains("(3, 2 on)"), "{text}");
     assert!(text.contains("podman") && !text.contains("steam"), "{text}");
 }
 

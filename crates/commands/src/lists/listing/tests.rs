@@ -208,11 +208,6 @@ fn hidden_accounts_are_counted_and_all_is_hinted() {
         Some("1, 31 system accounts hidden")
     );
     assert_eq!(
-        crate::filter::summary(listing.summary.clone(), 1),
-        "1, 31 system accounts hidden, 1 shown",
-        "a search counts what it shows once"
-    );
-    assert_eq!(
         listing.rows,
         [Row::new(Mark::Blank, ["ada", "Ada", "/bin/fish"])]
     );
