@@ -338,8 +338,14 @@ fn maintenance_common(theme: Theme) -> RgbaImage {
     page(fixture.harness())
 }
 
+/// The home has its own Fish settings and no Kitty settings, so the
+/// question shows a replaced file and a new one.
 fn maintenance_reset(theme: Theme) -> RgbaImage {
     let mut fixture = crate::maintenance::maintenance_on(theme);
+    let fish = fixture.home().join(".config/fish/config.fish");
+    std::fs::create_dir_all(fish.parent().unwrap()).unwrap();
+    std::fs::write(fish, "set fish_greeting Hello\n").unwrap();
+
     let harness = fixture.harness();
     open_tab(harness, "Reset Settings");
     harness
@@ -348,8 +354,7 @@ fn maintenance_reset(theme: Theme) -> RgbaImage {
     harness
         .get_by_role_and_label(Role::CheckBox, "Kitty")
         .click();
-    harness.get_by_label("Reset Selected…").click();
-    harness.run();
+    crate::maintenance::ask_reset(harness);
     dialog(harness, "Reset 2 Settings?")
 }
 

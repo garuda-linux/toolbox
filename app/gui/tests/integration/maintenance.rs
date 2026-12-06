@@ -112,6 +112,17 @@ pub fn maintenance_on(theme: Theme) -> Fixture {
     }
 }
 
+/// Opens the question and waits for the look at the home, which finds
+/// Kitty's file missing.
+pub fn ask_reset(harness: &mut Harness<'static, App>) {
+    harness.get_by_label("Reset Selected…").click();
+    step_until(
+        harness,
+        "the look at the home",
+        shows("~/.config/kitty/kitty.conf  (new)"),
+    );
+}
+
 #[test]
 fn a_reset_copies_the_chosen_settings_into_the_home() {
     // The fixture stays whole: its runtime runs the reset.
@@ -123,14 +134,9 @@ fn a_reset_copies_the_chosen_settings_into_the_home() {
         .get_by_role_and_label(Role::CheckBox, "Kitty")
         .click();
     harness.run();
-    harness.get_by_label("Reset Selected…").click();
-    harness.run();
+    ask_reset(harness);
     harness.get_by_label("Reset").click();
-    step_until(
-        harness,
-        "the reset's end",
-        shows("Settings reset. The old files end in .bak and the date."),
-    );
+    step_until(harness, "the reset's end", shows("Reset 1 file (1 new)."));
 
     let copied = std::fs::read_to_string(fixture.home().join(".config/kitty/kitty.conf"));
     assert_eq!(copied.unwrap(), "font_size 12\n");

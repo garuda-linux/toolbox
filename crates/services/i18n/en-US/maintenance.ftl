@@ -76,7 +76,20 @@ maintenance-reset-empty = No default settings found
 maintenance-reset-empty-detail = This system has no Garuda defaults in /etc/skel.
 maintenance-reset-button = Reset Selected…
 maintenance-reset-busy = Resetting the chosen settings…
-maintenance-reset-done = Settings reset. The old files end in .bak and the date.
+maintenance-reset-copied =
+    { $count ->
+        [one] Reset 1 file.
+       *[other] Reset { $count } files.
+    }
+# $new counts the files the home lacked, so no backup was made of them.
+maintenance-reset-copied-new =
+    { $count ->
+        [one] Reset 1 file ({ $new } new).
+       *[other] Reset { $count } files ({ $new } new).
+    }
+# Follows maintenance-reset-copied when a file was replaced.
+maintenance-reset-backups = The old files end in .bak and the date.
+maintenance-reset-nothing = Nothing to reset: the settings are Garuda's defaults already.
 # $names lists the applications, separated by commas.
 maintenance-reset-failed = Some settings could not be reset: { $names }
 maintenance-reset-question =
@@ -87,6 +100,10 @@ maintenance-reset-question =
 # $files is the comma list of the home files a reset replaces.
 maintenance-reset-replaces = Replaces { $files }
 maintenance-reset-files = These files are replaced by Garuda's defaults. The current ones are kept as backups:
+maintenance-reset-files-new = These files are copied from Garuda's defaults:
+maintenance-reset-looking = Comparing the files with Garuda's defaults…
+# $file is a file the home lacks.
+maintenance-reset-new = { $file }  (new)
 maintenance-reset-cancel = Cancel
 maintenance-reset-confirm = Reset
 

@@ -111,16 +111,19 @@ system are listed.
    ends in "…". Point at the row to read all of it.
 2. Click **Reset Selected…**.
 3. Read the list of files in **Reset 2 Settings?** (the number is how many
-   you ticked) and click **Reset**.
+   you ticked) and click **Reset**. The list holds only the files that
+   differ from Garuda's defaults. A file your home lacks is marked `(new)`.
 
 ![The question before a reset, with the file of the home that gets replaced](images/maintenance-reset.png)
 
 Your current files are not lost. Each one is renamed first, to the old name
 plus `.bak-` and the local date and time, for example
 `~/.config/fish/config.fish.bak-20261009-153012`. A note above the list
-says when the reset is done, or names the applications it could not reset.
+counts the files when the reset is done, the new ones apart, as in
+**Reset 2 files (2 new).**, or names the applications it could not reset.
 A file that equals Garuda's default already is left as it is, without a
-backup.
+backup. When every file equals its default, no question opens and the note
+says **Nothing to reset**.
 
 When the system has no Garuda defaults, the tab shows **No default
 settings found**.

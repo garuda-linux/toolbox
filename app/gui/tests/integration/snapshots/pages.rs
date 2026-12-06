@@ -23,8 +23,7 @@ fn maintenance_page() {
     harness.run();
     results.add(harness.try_snapshot("maintenance/reset_dark"));
 
-    harness.get_by_label("Reset Selected…").click();
-    harness.run();
+    crate::maintenance::ask_reset(harness);
     results.add(harness.try_snapshot("maintenance/question_dark"));
 
     harness.get_by_label("Cancel").click();

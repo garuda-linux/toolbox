@@ -74,7 +74,20 @@ maintenance-reset-empty = Keine Standardeinstellungen gefunden
 maintenance-reset-empty-detail = In /etc/skel liegen keine Standardeinstellungen von Garuda.
 maintenance-reset-button = Auswahl zurücksetzen…
 maintenance-reset-busy = Die gewählten Einstellungen werden zurückgesetzt…
-maintenance-reset-done = Einstellungen zurückgesetzt. Die alten Dateien tragen die Endung .bak mit Datum.
+maintenance-reset-copied =
+    { $count ->
+        [one] 1 Datei zurückgesetzt.
+       *[other] { $count } Dateien zurückgesetzt.
+    }
+# $new counts the files the home lacked, so no backup was made of them.
+maintenance-reset-copied-new =
+    { $count ->
+        [one] 1 Datei zurückgesetzt ({ $new } neu).
+       *[other] { $count } Dateien zurückgesetzt ({ $new } neu).
+    }
+# Follows maintenance-reset-copied when a file was replaced.
+maintenance-reset-backups = Die alten Dateien tragen die Endung .bak mit Datum.
+maintenance-reset-nothing = Nichts zurückzusetzen: Die Einstellungen entsprechen schon Garudas Standardfassung.
 # $names lists the applications, separated by commas.
 maintenance-reset-failed = Einige Einstellungen konnten nicht zurückgesetzt werden: { $names }
 maintenance-reset-question =
@@ -85,6 +98,10 @@ maintenance-reset-question =
 # $files is the comma list of the home files a reset replaces.
 maintenance-reset-replaces = Ersetzt { $files }
 maintenance-reset-files = Diese Dateien werden durch Garudas Standardfassung ersetzt. Die aktuellen bleiben als Sicherung erhalten:
+maintenance-reset-files-new = Diese Dateien werden aus Garudas Standardfassung kopiert:
+maintenance-reset-looking = Die Dateien werden mit Garudas Standardfassung verglichen…
+# $file is a file the home lacks.
+maintenance-reset-new = { $file }  (neu)
 maintenance-reset-cancel = Abbrechen
 maintenance-reset-confirm = Zurücksetzen
 

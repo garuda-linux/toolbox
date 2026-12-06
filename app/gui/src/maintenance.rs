@@ -189,6 +189,22 @@ impl Maintenance {
         }
     }
 
+    /// Looks on a blocking thread which chosen files differ in the home.
+    fn look(&mut self) {
+        let Some(jobs) = &self.jobs else {
+            return;
+        };
+
+        let catalogs = Arc::clone(&self.catalogs);
+        if let Some(entries) = catalogs
+            .skel
+            .as_ref()
+            .and_then(|catalog| self.shelf.look(catalog))
+        {
+            jobs.look(entries);
+        }
+    }
+
     /// The ranking stops at once. Its result, as a cancel, says nothing.
     fn cancel_ranking(&self) {
         if let Some(jobs) = &self.jobs {
@@ -249,6 +265,7 @@ impl PageService for Maintenance {
             MaintenanceCommand::DismissProblem => self.dismiss_problem(),
             MaintenanceCommand::CancelRanking => self.cancel_ranking(),
             MaintenanceCommand::Choose { entry, on } => self.choose(entry, *on),
+            MaintenanceCommand::Look => self.look(),
             MaintenanceCommand::Reset => {
                 let catalogs = Arc::clone(&self.catalogs);
                 self.reset(catalogs.skel.as_ref());
@@ -279,6 +296,10 @@ impl PageService for Maintenance {
 
         if let Some(rows) = jobs.offered() {
             self.shelf.stock(rows);
+        }
+
+        if let Some(files) = jobs.looked() {
+            self.shelf.land_look(files);
         }
 
         if let Some(outcome) = jobs.reset_outcome() {
@@ -339,6 +360,11 @@ impl Maintenance {
     #[cfg(test)]
     pub const fn checking(&self) -> bool {
         self.checking.is_some()
+    }
+
+    /// What a look at the home found, for a page test of the question.
+    pub fn land_look(&mut self, files: Vec<shelf::Pending>) {
+        self.shelf.land_look(files);
     }
 
     /// What a page test shows: `problem`, a ranking under way or not, the

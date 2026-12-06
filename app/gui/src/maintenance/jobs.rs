@@ -11,7 +11,7 @@ use tokio::runtime::Handle;
 use toolbox_catalog::SkelEntry;
 use toolbox_plan::Mirrorlist;
 use toolbox_system::mirrors::{MirrorRanking, RankError, StartError};
-use toolbox_system::skel::shelf::{self, Outcome, SkelRow};
+use toolbox_system::skel::shelf::{self, Outcome, Pending, SkelRow};
 
 use crate::catalogs::Catalogs;
 use crate::lane::Lane;
@@ -35,6 +35,7 @@ pub struct Jobs {
     setup: MaintenanceSetup,
     ranked: Lane<Ranked>,
     reset: Lane<Outcome>,
+    looked: Lane<Vec<Pending>>,
     offered: Lane<Vec<SkelRow>>,
     checked: Lane<bool>,
     /// Stops the ranking under way, which kills rate-mirrors.
@@ -55,6 +56,7 @@ impl Jobs {
         Self {
             ranked: Lane::new(setup.runtime.clone(), crate::waking::repaint(ctx.clone())),
             reset: Lane::new(setup.runtime.clone(), crate::waking::repaint(ctx.clone())),
+            looked: Lane::new(setup.runtime.clone(), crate::waking::repaint(ctx.clone())),
             cancel: Arc::default(),
             offered: Lane::new(setup.runtime.clone(), crate::waking::repaint(ctx.clone())),
             checked: Lane::new(setup.runtime.clone(), crate::waking::repaint(ctx)),
@@ -97,6 +99,22 @@ impl Jobs {
         );
     }
 
+    /// Compares the files of `entries` in the home with `/etc/skel`, off
+    /// the frame. A look that panicked found nothing to copy.
+    pub fn look(&self, entries: Vec<SkelEntry>) {
+        let (skel_root, home) = (self.setup.skel_root.clone(), self.setup.home.clone());
+        self.looked.blocking(
+            (),
+            move || {
+                entries
+                    .iter()
+                    .flat_map(|entry| shelf::pending(entry, &skel_root, &home))
+                    .collect()
+            },
+            Result::unwrap_or_default,
+        );
+    }
+
     /// Reads what `/etc/skel` offers for the skel catalog, off the frame.
     pub fn offer(&self, catalogs: Arc<Catalogs>) {
         let skel_root = self.setup.skel_root.clone();
@@ -132,6 +150,10 @@ impl Jobs {
 
     pub fn ranked(&self) -> Option<Ranked> {
         self.ranked.last_landed()
+    }
+
+    pub(super) fn looked(&self) -> Option<Vec<Pending>> {
+        self.looked.last_landed()
     }
 
     pub(super) fn reset_outcome(&self) -> Option<Outcome> {

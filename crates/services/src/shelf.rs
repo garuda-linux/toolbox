@@ -9,7 +9,7 @@ use std::collections::BTreeSet;
 
 use toolbox_catalog::{SkelCatalog, SkelEntry};
 use toolbox_plan::{EntryId, Toggle};
-use toolbox_system::skel::shelf::{Outcome, SkelRow};
+use toolbox_system::skel::shelf::{Outcome, Pending, SkelRow};
 
 #[derive(Debug, Default)]
 pub struct Shelf {
@@ -17,6 +17,9 @@ pub struct Shelf {
     chosen: BTreeSet<EntryId>,
     resetting: bool,
     outcome: Outcome,
+    /// The files a reset of the chosen entries copies, once a look at the
+    /// home found them.
+    looked: Option<Vec<Pending>>,
 }
 
 impl Shelf {
@@ -35,6 +38,7 @@ impl Shelf {
     /// an older choice.
     pub fn choose(&mut self, entry: &EntryId, wish: Toggle) {
         self.outcome = Outcome::default();
+        self.looked = None;
         let on = wish.is_on();
         if !on {
             self.chosen.remove(entry);
@@ -54,10 +58,29 @@ impl Shelf {
         self.chosen.len()
     }
 
-    pub fn chosen_targets(&self) -> Vec<String> {
-        self.chosen_rows()
-            .flat_map(|row| row.targets.iter().cloned())
-            .collect()
+    pub fn looked(&self) -> Option<&[Pending]> {
+        self.looked.as_deref()
+    }
+
+    /// The chosen entries of `catalog`, for a look at which of their files
+    /// differ in the home. None while a reset runs or with nothing chosen.
+    pub fn look(&mut self, catalog: &SkelCatalog) -> Option<Vec<SkelEntry>> {
+        self.looked = None;
+        let entries = self.chosen_entries(catalog);
+
+        (!self.resetting && !entries.is_empty()).then_some(entries)
+    }
+
+    /// No file differs, so nothing is reset, as the command line says.
+    pub fn land_look(&mut self, files: Vec<Pending>) {
+        if files.is_empty() {
+            self.outcome = Outcome {
+                done: true,
+                ..Outcome::default()
+            };
+        }
+
+        self.looked = Some(files);
     }
 
     pub const fn outcome(&self) -> &Outcome {
@@ -71,11 +94,7 @@ impl Shelf {
     /// The chosen entries of `catalog`, for the reset that starts with
     /// this call. None while one runs or with nothing chosen.
     pub fn begin_reset(&mut self, catalog: &SkelCatalog) -> Option<Vec<SkelEntry>> {
-        let entries: Vec<_> = self
-            .chosen_rows()
-            .filter_map(|row| catalog.entry(&row.entry))
-            .cloned()
-            .collect();
+        let entries = self.chosen_entries(catalog);
 
         if self.resetting || entries.is_empty() {
             return None;
@@ -91,9 +110,12 @@ impl Shelf {
         self.chosen.clear();
     }
 
-    fn chosen_rows(&self) -> impl Iterator<Item = &SkelRow> {
+    fn chosen_entries(&self, catalog: &SkelCatalog) -> Vec<SkelEntry> {
         self.rows
             .iter()
             .filter(|row| self.chosen.contains(&row.entry))
+            .filter_map(|row| catalog.entry(&row.entry))
+            .cloned()
+            .collect()
     }
 }

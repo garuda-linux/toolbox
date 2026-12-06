@@ -6639,8 +6639,19 @@
     "maintenance-reset-busy": {
       "string": "Resetting the chosen settings…"
     },
-    "maintenance-reset-done": {
-      "string": "Settings reset. The old files end in .bak and the date."
+    "maintenance-reset-copied": {
+      "string": "{count, plural, one {Reset 1 file.} other {Reset {count} files.}}"
+    },
+    "maintenance-reset-copied-new": {
+      "string": "{count, plural, one {Reset 1 file ({new} new).} other {Reset {count} files ({new} new).}}",
+      "developer_comment": "$new counts the files the home lacked, so no backup was made of them."
+    },
+    "maintenance-reset-backups": {
+      "string": "The old files end in .bak and the date.",
+      "developer_comment": "Follows maintenance-reset-copied when a file was replaced."
+    },
+    "maintenance-reset-nothing": {
+      "string": "Nothing to reset: the settings are Garuda's defaults already."
     },
     "maintenance-reset-failed": {
       "string": "Some settings could not be reset: {names}",
@@ -6655,6 +6666,16 @@
     },
     "maintenance-reset-files": {
       "string": "These files are replaced by Garuda's defaults. The current ones are kept as backups:"
+    },
+    "maintenance-reset-files-new": {
+      "string": "These files are copied from Garuda's defaults:"
+    },
+    "maintenance-reset-looking": {
+      "string": "Comparing the files with Garuda's defaults…"
+    },
+    "maintenance-reset-new": {
+      "string": "{file}  (new)",
+      "developer_comment": "$file is a file the home lacks."
     },
     "maintenance-reset-cancel": {
       "string": "Cancel"

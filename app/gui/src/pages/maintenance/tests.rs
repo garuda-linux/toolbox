@@ -13,7 +13,7 @@ use toolbox_core::features::maintenance::{Operation, Tool};
 use toolbox_gui_kit::icons;
 use toolbox_gui_kit::widgets::ButtonKind;
 use toolbox_plan::{EntryId, Toggle};
-use toolbox_system::skel::shelf::{Outcome, SkelRow};
+use toolbox_system::skel::shelf::{Outcome, Pending, SkelRow};
 
 use super::MaintenancePage;
 use crate::command::{Command, MaintenanceCommand};
@@ -37,6 +37,14 @@ fn kitty() -> SkelRow {
         files: vec!["/etc/skel/.config/kitty/kitty.conf".to_owned()],
         targets: vec!["~/.config/kitty/kitty.conf".to_owned()],
     }
+}
+
+/// Kitty's file as a look at the home finds it, `new` when the home lacks it.
+fn kitty_file(new: bool) -> Vec<Pending> {
+    vec![Pending {
+        file: ".config/kitty/kitty.conf".into(),
+        new,
+    }]
 }
 
 fn page(fixture: PageFixture) -> Page {
@@ -262,11 +270,13 @@ fn a_chosen_setting_is_reset_after_the_question_lists_its_files() {
     );
 
     maintenance.choose(&EntryId::new("kitty").unwrap(), Toggle::On);
+    maintenance.land_look(kitty_file(false));
     harness.state_mut().fixture.services.maintenance = maintenance;
     harness.run();
     harness.get_by_label("Reset Selected…").click();
     harness.run();
 
+    assert_eq!(sent(&harness), [Command::from(MaintenanceCommand::Look)]);
     assert!(
         harness
             .query_by_role_and_label(Role::Dialog, "Reset 1 Setting?")
@@ -337,6 +347,7 @@ fn only_the_system_update_leads_the_common_tab() {
 fn the_reset_question_answers_without_a_red_fill() {
     let mut maintenance = Maintenance::showing(None, false, vec![kitty()], None);
     maintenance.choose(&EntryId::new("kitty").unwrap(), Toggle::On);
+    maintenance.land_look(kitty_file(false));
     let mut harness = page(with(programs(), maintenance));
     open_tab(&mut harness, "Reset Settings");
     harness.get_by_label("Reset Selected…").click();

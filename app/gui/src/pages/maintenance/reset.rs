@@ -7,7 +7,7 @@ use toolbox_gui_kit::widgets::{
     check_row_with_line, confirm_buttons, empty_state, loading_label, pill_button, pill_width,
 };
 use toolbox_gui_kit::{UiExt as _, icons};
-use toolbox_system::skel::shelf::SkelRow;
+use toolbox_system::skel::shelf::{Pending, SkelRow};
 
 use super::heading;
 use crate::command::MaintenanceCommand;
@@ -60,6 +60,7 @@ pub fn show(ui: &mut Ui, context: &PageContext<'_>, confirming: &mut bool) {
 
                 if button.inner.clicked() {
                     *confirming = true;
+                    context.commands.send(MaintenanceCommand::Look);
                 }
             },
         );
@@ -106,8 +107,25 @@ fn outcome(ui: &mut Ui, context: &PageContext<'_>) {
     }
 
     let ctx = ui.ctx().clone();
-    if outcome.failed.is_empty() {
-        let text = i18n::text(&ctx, "maintenance-reset-done");
+    if outcome.failed.is_empty() && outcome.copied == 0 {
+        let text = i18n::text(&ctx, "maintenance-reset-nothing");
+        banner(ui, Tone::Neutral, &text, &[]);
+    } else if outcome.failed.is_empty() {
+        let done = match outcome.created {
+            0 => "maintenance-reset-copied",
+            _ => "maintenance-reset-copied-new",
+        };
+
+        let counts = [
+            ("count", Arg::from(outcome.copied)),
+            ("new", Arg::from(outcome.created)),
+        ];
+
+        let mut text = i18n::text_with(&ctx, done, &counts).into_owned();
+        if outcome.copied > outcome.created {
+            text = format!("{text} {}", i18n::text(&ctx, "maintenance-reset-backups"));
+        }
+
         banner(ui, Tone::Success, &text, &[]);
     } else {
         let names = outcome.failed.join(", ");
@@ -123,8 +141,16 @@ fn outcome(ui: &mut Ui, context: &PageContext<'_>) {
     ui.add_space(ui.tokens().sizes.card_gap);
 }
 
+/// The question waits for the look at the home. When every file equals
+/// its default there is nothing to ask, and the banner says so.
 fn ask(ctx: &egui::Context, context: &PageContext<'_>, confirming: &mut bool) {
     let shelf = context.service::<Maintenance>().shelf();
+    let looked = shelf.looked();
+    if looked.is_some_and(<[Pending]>::is_empty) {
+        *confirming = false;
+        return;
+    }
+
     let count = shelf.chosen_count();
     let title = i18n::text_with(
         ctx,
@@ -137,7 +163,18 @@ fn ask(ctx: &egui::Context, context: &PageContext<'_>, confirming: &mut bool) {
     let outcome = Modal::new(Id::unique("toolbox_gui::maintenance::reset"), &title)
         .title_bar(&close)
         .show(ctx, |ui| {
-            ui.add(Label::new(i18n::text(ctx, "maintenance-reset-files")).wrap());
+            let Some(files) = looked else {
+                loading_label(ui, &i18n::text(ctx, "maintenance-reset-looking"));
+                return None;
+            };
+
+            let intro = if files.iter().any(|file| !file.new) {
+                "maintenance-reset-files"
+            } else {
+                "maintenance-reset-files-new"
+            };
+
+            ui.add(Label::new(i18n::text(ctx, intro)).wrap());
             ui.add_space(ui.tokens().sizes.card_gap);
 
             // The dialog is no taller than the window, so a long list
@@ -147,11 +184,7 @@ fn ask(ctx: &egui::Context, context: &PageContext<'_>, confirming: &mut bool) {
                 ScrollArea::vertical()
                     .max_height((ui.available_height() - BUTTONS_HEIGHT).max(0.0))
                     .auto_shrink([false, true]),
-                |ui| {
-                    for target in shelf.chosen_targets() {
-                        ui.add(Label::new(egui::RichText::new(target).monospace()).wrap());
-                    }
-                },
+                |ui| file_lines(ui, files),
             );
 
             confirm_buttons(
@@ -168,5 +201,24 @@ fn ask(ctx: &egui::Context, context: &PageContext<'_>, confirming: &mut bool) {
 
     if outcome.closed || outcome.inner.is_some() {
         *confirming = false;
+    }
+}
+
+/// Each file a reset copies, those the home lacks marked new.
+fn file_lines(ui: &mut Ui, files: &[Pending]) {
+    for file in files {
+        let target = format!("~/{}", file.file.display());
+        let shown = if file.new {
+            i18n::text_with(
+                ui.ctx(),
+                "maintenance-reset-new",
+                &[("file", Arg::from(&target))],
+            )
+            .into_owned()
+        } else {
+            target
+        };
+
+        ui.add(Label::new(egui::RichText::new(shown).monospace()).wrap());
     }
 }

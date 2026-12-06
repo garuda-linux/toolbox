@@ -3,7 +3,7 @@ use std::path::Path;
 
 use toolbox_catalog::SkelCatalog;
 use toolbox_plan::{EntryId, Toggle};
-use toolbox_system::skel::shelf::{Outcome, SkelRow, offered, reset};
+use toolbox_system::skel::shelf::{Outcome, Pending, SkelRow, offered, reset};
 
 use super::Shelf;
 
@@ -115,7 +115,7 @@ fn nothing_is_chosen_at_first() {
     let shelf = shelf();
 
     assert_eq!(shelf.chosen_count(), 0);
-    assert_eq!(shelf.chosen_targets(), Vec::<String>::new());
+    assert_eq!(shelf.looked(), None);
     assert!(!shelf.is_chosen(&id("bash")));
     assert_eq!(*shelf.outcome(), Outcome::default());
 }
@@ -257,20 +257,49 @@ fn a_reset_is_busy_from_its_start_until_its_outcome_arrives() {
     );
 }
 
+fn fish_file(new: bool) -> Pending {
+    Pending {
+        file: ".config/fish/config.fish".into(),
+        new,
+    }
+}
+
+/// The question waits for the look at the home, which a new choice makes
+/// stale.
 #[test]
-fn the_question_names_the_home_files_a_reset_replaces() {
-    let mut shelf = shelf();
-    shelf.choose(&id("fish"), Toggle::On);
+fn the_question_lists_the_files_the_look_found_until_the_next_choice() {
+    let skel = skel_folder();
+    let (catalog, mut shelf) = fish_chosen(&skel);
+
+    let entries = shelf.look(&catalog).unwrap();
+    assert_eq!(entries.len(), 1);
+    assert_eq!(shelf.looked(), None);
+
+    shelf.land_look(vec![fish_file(true)]);
+    assert_eq!(shelf.looked(), Some([fish_file(true)].as_slice()));
+
     shelf.choose(&id("bash"), Toggle::On);
+    assert_eq!(shelf.looked(), None);
+}
+
+/// As the command line says `Nothing to do`, the page says so and keeps
+/// the choice.
+#[test]
+fn a_look_that_finds_only_defaults_ends_with_nothing_reset() {
+    let skel = skel_folder();
+    let (catalog, mut shelf) = fish_chosen(&skel);
+    shelf.look(&catalog);
+
+    shelf.land_look(Vec::new());
 
     assert_eq!(
-        shelf.chosen_targets(),
-        [
-            "~/.bashrc_garuda",
-            "~/.bash_profile",
-            "~/.config/fish/config.fish"
-        ]
+        *shelf.outcome(),
+        Outcome {
+            done: true,
+            ..Outcome::default()
+        }
     );
+    assert_eq!(shelf.chosen_count(), 1);
 }
 
 #[test]
