@@ -8,7 +8,7 @@ use core::fmt::Write as _;
 use std::borrow::Cow;
 
 use toolbox_cli::output::{Mark, Row};
-use toolbox_plan::{ShellPath, Toggle, UnitScope, UserName};
+use toolbox_plan::{ShellPath, Toggle, UnitName, UnitScope, UserName};
 use toolbox_state::services::ActiveState;
 
 use super::{GroupRow, KernelRow, LocaleRow, ServiceRow, ToggleRow, UserRow};
@@ -201,6 +201,24 @@ pub fn groups<'a>(rows: &[&'a GroupRow]) -> Listing<'a> {
 
 fn count<T>(rows: &[T], wanted: impl Fn(&T) -> bool) -> usize {
     rows.iter().filter(|row| wanted(row)).count()
+}
+
+/// The unit of `known` that `typed` names: its own name, else the one the
+/// text shows [`unescaped`]. An unknown name stays as typed.
+pub fn typed_unit<'a>(
+    typed: &'a UnitName,
+    known: impl IntoIterator<Item = &'a UnitName> + Clone,
+) -> &'a UnitName {
+    known
+        .clone()
+        .into_iter()
+        .find(|unit| *unit == typed)
+        .or_else(|| {
+            known
+                .into_iter()
+                .find(|unit| unescaped(unit.as_str()) == typed.as_str())
+        })
+        .unwrap_or(typed)
 }
 
 /// A unit name as people read it: systemd writes characters such as `-`

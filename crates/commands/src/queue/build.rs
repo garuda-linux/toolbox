@@ -58,10 +58,10 @@ pub fn build(
         }
         Queueable::Unit(unit_change, args) => {
             let scope = UnitScope::from_user(args.user);
-            let (lookup, known) = unit_lookup(args, &system.units(scope));
-            change::service_onto(unit_change, scope, &args.unit, lookup, snapshot, changes).map_err(
-                |refused| refused.hinted(args.unit.as_str(), known.iter().map(String::as_str)),
-            )
+            let listed = system.units(scope);
+            let (unit, lookup, known) = unit_lookup(args, &listed);
+            change::service_onto(unit_change, scope, unit, lookup, snapshot, changes)
+                .map_err(|refused| refused.hinted(unit.as_str(), known.iter().map(String::as_str)))
         }
         Queueable::Kernel(args, kernel_change) => kernel(args, kernel_change, snapshot, changes),
         Queueable::Package(args, want) => packages::change_onto(args, want, snapshot, changes),

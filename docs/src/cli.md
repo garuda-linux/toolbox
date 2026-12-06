@@ -337,7 +337,7 @@ has not loaded from its unit file. Under `--json` the `description` is
 `null` when neither names one. The text shows a name as people read it,
 such as `app-garuda-system-maintenance@autostart.service` for systemd's
 `app-garuda\x2dsystem\x2dmaintenance@autostart.service`. `--json` keeps
-systemd's name in `id`, the one the other commands take.
+systemd's name in `id`. The other `services` commands take either name.
 
 `--user` changes one of your own services instead of the system's. As on
 the Services page, starting a service that runs already or stopping one

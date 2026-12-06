@@ -7,7 +7,7 @@ use toolbox_plan::{
 use toolbox_state::services::{ActiveState, FileState};
 
 use super::super::{KernelRow, LocaleRow, ServiceRow, ToggleRow, UserRow};
-use super::{kernels, locales, services, toggles, unescaped, users};
+use super::{kernels, locales, services, toggles, typed_unit, unescaped, users};
 
 /// The autostart unit of `services list --user` in the Garuda VM, as
 /// systemd names it.
@@ -243,4 +243,19 @@ fn json_keeps_the_escaped_name() {
     let row = service(ESCAPED, "inactive", false);
 
     assert_eq!(serde_json::to_value(&row).unwrap()["id"], ESCAPED);
+}
+
+#[test]
+fn the_name_the_text_shows_finds_its_unit() {
+    let escaped = UnitName::new(ESCAPED).unwrap();
+    let other = UnitName::new("app-garuda-system-maintenance@other.service").unwrap();
+    let shown = UnitName::new("app-garuda-system-maintenance@autostart.service").unwrap();
+
+    assert_eq!(typed_unit(&shown, [&other, &escaped]), &escaped);
+    assert_eq!(typed_unit(&escaped, [&escaped]), &escaped);
+    assert_eq!(
+        typed_unit(&other, [&escaped]),
+        &other,
+        "an unknown name stays"
+    );
 }

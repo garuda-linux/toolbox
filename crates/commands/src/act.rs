@@ -17,13 +17,14 @@ use toolbox_cli::output::{Mark, Row};
 use toolbox_core::features::kernels::kernels_of;
 use toolbox_core::features::maintenance::page::{AUR_UPGRADE, operation_keys, repairs, upgrader};
 use toolbox_core::features::services::{asks_first as asks_first_unit, critical};
-use toolbox_plan::{Plan, Toggle, UnitOperation, UnitScope};
+use toolbox_plan::{Plan, Toggle, UnitName, UnitOperation, UnitScope};
 use toolbox_services::catalogs::Catalogs;
 use toolbox_services::programs::Programs;
 use toolbox_state::services::FileState;
 use toolbox_system::systemd::{Systemd, UnitList, UnitLister as _};
 
 use super::change::{self, KernelChange, Refused, UnitLookup};
+use super::lists::listing::typed_unit;
 use super::mirrors::RANK_MIRRORS;
 use super::out::Listing;
 use super::terminal::Terminal;
@@ -83,13 +84,14 @@ pub fn app(args: &EntryArgs, want: Toggle, runtime: &Runtime, out: &mut Out<'_>)
 /// is refused as the page does.
 pub fn service(change: UnitChange, args: &UnitArgs, runtime: &Runtime, out: &mut Out<'_>) -> Exit {
     let scope = UnitScope::from_user(args.user);
-    let (lookup, known) = unit_lookup(args, &runtime.block_on(Systemd.list(scope)));
+    let listed = runtime.block_on(Systemd.list(scope));
+    let (unit, lookup, known) = unit_lookup(args, &listed);
 
     // What the session lives on wants its name typed, as the window asks.
     let asks = match change {
-        UnitChange::Stop => asks_first_unit(UnitOperation::Stop, &args.unit),
-        UnitChange::Restart => asks_first_unit(UnitOperation::Restart, &args.unit),
-        UnitChange::Mask => critical(&args.unit),
+        UnitChange::Stop => asks_first_unit(UnitOperation::Stop, unit),
+        UnitChange::Restart => asks_first_unit(UnitOperation::Restart, unit),
+        UnitChange::Mask => critical(unit),
         UnitChange::Start
         | UnitChange::Reload
         | UnitChange::Enable
@@ -97,43 +99,50 @@ pub fn service(change: UnitChange, args: &UnitArgs, runtime: &Runtime, out: &mut
         | UnitChange::Unmask => false,
     };
 
-    let planned = change::service(change, scope, &args.unit, lookup, &system())
-        .map_err(|refused| refused.hinted(args.unit.as_str(), known.iter().map(String::as_str)));
+    let planned = change::service(change, scope, unit, lookup, &system())
+        .map_err(|refused| refused.hinted(unit.as_str(), known.iter().map(String::as_str)));
 
     run(
         planned,
         args.confirm,
-        asks.then_some(args.unit.as_str()),
+        asks.then_some(unit.as_str()),
         runtime,
         out,
     )
 }
 
-/// The unit names are for a hint at a typo.
-pub fn unit_lookup(args: &UnitArgs, listed: &UnitList) -> (UnitLookup, Vec<String>) {
-    let known = listed
+/// The unit the typed name stands for, as systemd names it, and the unit
+/// names for a hint at a typo.
+pub fn unit_lookup<'a>(
+    args: &'a UnitArgs,
+    listed: &'a UnitList,
+) -> (&'a UnitName, UnitLookup, Vec<String>) {
+    let names = listed
         .iter()
         .flat_map(|units| units.iter())
-        .map(|unit| unit.name.as_str().to_owned())
-        .collect();
+        .map(|unit| &unit.name);
 
-    let lookup =
-        match &listed {
-            Ok(units) => units.iter().find(|unit| unit.name == args.unit).map_or(
-                UnitLookup::Missing,
-                |unit| UnitLookup::Found {
+    let wanted = typed_unit(&args.unit, names.clone());
+    let known = names.map(|name| name.as_str().to_owned()).collect();
+
+    let lookup = match &listed {
+        Ok(units) => {
+            units
+                .iter()
+                .find(|unit| unit.name == *wanted)
+                .map_or(UnitLookup::Missing, |unit| UnitLookup::Found {
                     active: unit.active,
                     masked: unit.file_state == FileState::Masked,
                     reload: unit.reload,
-                },
-            ),
-            Err(error) => {
-                tracing::warn!("systemd's units could not be read: {error}");
-                UnitLookup::Unread
-            }
-        };
+                })
+        }
+        Err(error) => {
+            tracing::warn!("systemd's units could not be read: {error}");
+            UnitLookup::Unread
+        }
+    };
 
-    (lookup, known)
+    (wanted, lookup, known)
 }
 
 pub fn kernel(

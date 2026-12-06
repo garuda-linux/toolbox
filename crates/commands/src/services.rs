@@ -34,10 +34,10 @@ pub fn show(show: &UnitShow, runtime: &Runtime, out: &mut Out<'_>) -> Exit {
         return unavailable("the services could not be read", out);
     };
 
-    let unit = show.unit.as_str();
-    let Some(row) = rows.iter().find(|row| row.name.as_str() == unit) else {
+    let unit = listing::typed_unit(&show.unit, rows.iter().map(|row| &row.name));
+    let Some(row) = rows.iter().find(|row| row.name == *unit) else {
         let refused = Refused::Unknown(format!("there is no unit {unit}, see `services list`"))
-            .hinted(unit, rows.iter().map(|row| row.name.as_str()));
+            .hinted(unit.as_str(), rows.iter().map(|row| row.name.as_str()));
 
         say_error(out, refused.message());
         return refused.exit();
