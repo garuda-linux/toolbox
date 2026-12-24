@@ -1,5 +1,6 @@
 //! String literals, and the programs `Command::new` calls name with one. A
-//! program in a variable or a `Program` is out of reach of a syntax rule.
+//! program in a variable, a `const` of another file or a `Program` is out of
+//! reach of a syntax rule.
 
 use tree_sitter::{Node, Point};
 
@@ -9,6 +10,8 @@ const LITERALS: [&str; 2] = ["string_literal", "raw_string_literal"];
 
 /// `std::process::Command`, tokio's and `PtyCommand` all end in this.
 const SPAWN: &str = "Command::new";
+
+const PATH: &str = "Path::new";
 
 pub struct Literal<'t> {
     pub at: Point,
@@ -27,23 +30,55 @@ pub fn string_literals<'t>(source: &Source<'t>) -> Vec<Literal<'t>> {
     found
 }
 
-/// The first argument of every `Command::new` call that is a string literal.
+/// The first argument of every `Command::new` call that is a string literal,
+/// a `const` of this file that holds one, or either inside `Path::new`. The
+/// literal's place is the argument's.
 pub fn spawned_literals<'t>(source: &Source<'t>) -> Vec<Literal<'t>> {
     source
         .nodes_of_kind("call_expression")
         .into_iter()
         .filter_map(|call| {
-            let function = call.child_by_field_name("function")?;
-            if !source.node_text(function).ends_with(SPAWN) {
-                return None;
-            }
+            let first = first_argument(source, call, SPAWN)?;
+            let value = program(source, first)?;
 
-            let first = call.child_by_field_name("arguments")?.named_child(0)?;
-            LITERALS
-                .contains(&first.kind())
-                .then(|| literal(source, first))
+            Some(Literal {
+                at: first.start_position(),
+                value: literal(source, value).value,
+            })
         })
         .collect()
+}
+
+/// The first argument of `node` when it calls a function whose path ends in `function`.
+fn first_argument<'t>(source: &Source<'t>, node: Node<'t>, function: &str) -> Option<Node<'t>> {
+    let called = node.child_by_field_name("function")?;
+    if node.kind() != "call_expression" || !source.node_text(called).ends_with(function) {
+        return None;
+    }
+
+    node.child_by_field_name("arguments")?.named_child(0)
+}
+
+fn program<'t>(source: &Source<'t>, argument: Node<'t>) -> Option<Node<'t>> {
+    let argument = first_argument(source, argument, PATH).unwrap_or(argument);
+    if LITERALS.contains(&argument.kind()) {
+        return Some(argument);
+    }
+
+    if argument.kind() != "identifier" {
+        return None;
+    }
+
+    let name = source.node_text(argument);
+    source
+        .nodes_of_kind("const_item")
+        .into_iter()
+        .filter(|item| {
+            item.child_by_field_name("name")
+                .is_some_and(|ident| source.node_text(ident) == name)
+        })
+        .find_map(|item| item.child_by_field_name("value"))
+        .filter(|value| LITERALS.contains(&value.kind()))
 }
 
 /// The text between the quotes, past an `r` and its hashes.

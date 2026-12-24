@@ -4,14 +4,14 @@
 
 use super::{excerpt, flatten};
 use crate::finding::Finding;
-use crate::source::{Kind, Source, looks_like_code};
+use crate::source::{Source, looks_like_code};
 use crate::words::{WHY_WORDS, code_words, mostly_covered, prose_words};
 
 pub(super) const RULE: &str = "no-restating-comment";
 
 pub fn check(source: &Source<'_>, findings: &mut Vec<Finding>) {
     for unit in source.units() {
-        if !matches!(unit.kind(), Kind::Line | Kind::Block) {
+        if !unit.is_prose() {
             continue;
         }
 

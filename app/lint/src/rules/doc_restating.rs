@@ -12,7 +12,6 @@ pub(super) const RULE: &str = "no-restating-doc";
 const GENERIC: &[&str] = &[
     "method",
     "function",
-    "class",
     "service",
     "component",
     "helper",
@@ -94,7 +93,7 @@ fn description(unit: &Unit<'_, '_>) -> String {
 }
 
 fn only_known_words(text: &str, known: &HashSet<String>) -> bool {
-    if text.trim().is_empty() || WHY_WORDS.is_match(text) {
+    if WHY_WORDS.is_match(text) {
         return false;
     }
 

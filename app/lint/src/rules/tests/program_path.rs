@@ -10,6 +10,21 @@ fn a_bare_program_name_is_reported() {
 }
 
 #[test]
+fn a_bare_name_in_a_const_or_a_path_is_reported() {
+    let constant = "const SH: &str = \"sh\";\nfn f() {\nlet c = Command::new(SH);\n}\n";
+    assert_eq!(count_at(RULE, PRODUCTION, constant), 1);
+
+    let path = "fn f() {\nlet c = Command::new(Path::new(\"bash\"));\n}\n";
+    assert_eq!(count_at(RULE, PRODUCTION, path), 1);
+
+    let both = "const SH: &str = \"sh\";\nfn f() {\nlet c = Command::new(Path::new(SH));\n}\n";
+    assert_eq!(count_at(RULE, PRODUCTION, both), 1);
+
+    let fixed = "const SH: &str = \"/usr/bin/sh\";\nfn f() {\nlet c = Command::new(SH);\n}\n";
+    assert_eq!(count_at(RULE, PRODUCTION, fixed), 0);
+}
+
+#[test]
 fn fixed_paths_variables_and_programs_pass() {
     for call in [
         "Command::new(\"/usr/bin/pacman\")",
@@ -34,7 +49,7 @@ fn a_listed_exception_passes_for_its_program_alone() {
 }
 
 #[test]
-fn test_files_pass() {
+fn files_of_tests_pass() {
     let text = "fn f() {\nlet c = Command::new(\"getent\");\n}\n";
     assert_eq!(count_at(RULE, "app/helper/tests/arch/users.rs", text), 0);
 }

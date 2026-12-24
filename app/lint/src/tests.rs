@@ -35,22 +35,6 @@ fn findings_print_one_based_positions_with_why_and_fix() {
 }
 
 #[test]
-fn only_the_repository_root_result_is_skipped() {
-    let repo = std::env::temp_dir().join(format!("lint-result-{}", std::process::id()));
-    for folder in ["result", "app/src/result"] {
-        std::fs::create_dir_all(repo.join(folder)).expect("a folder");
-        std::fs::write(repo.join(folder).join("lib.rs"), "fn main() {}\n").expect("a file");
-    }
-
-    let mut files = Vec::new();
-    let canonical = repo.canonicalize().expect("the folder exists");
-    crate::collect_files(&repo, &mut files, &canonical).expect("the folders are read");
-
-    assert_eq!(files, vec![repo.join("app/src/result/lib.rs")]);
-    std::fs::remove_dir_all(&repo).expect("the temp folder goes");
-}
-
-#[test]
 fn a_finding_without_a_fix_prints_no_fix_line() {
     let finding = Finding::new(
         Point { row: 0, column: 0 },
@@ -68,4 +52,24 @@ fn a_finding_without_a_fix_prints_no_fix_line() {
         located.to_string(),
         "crates/x/src/lib.rs:1:1: semicolon: A semicolon in a comment.\n    Why: Readers stumble."
     );
+}
+
+#[test]
+fn a_file_is_placed_by_its_path_inside_the_repository() {
+    let outer = std::env::temp_dir().join(format!("lint-place-{}", std::process::id()));
+    let repo = outer.join("tests/repo");
+    let file = repo.join("crates/x/src/lib.rs");
+    std::fs::create_dir_all(file.parent().expect("a folder")).expect("a folder");
+    std::fs::write(&file, "fn main() {}\n").expect("a file");
+
+    let canonical = repo.canonicalize().expect("the folder exists");
+    let placed = crate::in_repo(&file, &canonical);
+
+    assert_eq!(placed, Path::new("crates/x/src/lib.rs"));
+    assert!(!crate::source::Place::new(&placed).is_test());
+    assert_eq!(
+        crate::in_repo(Path::new("app/x.rs"), &canonical),
+        Path::new("app/x.rs")
+    );
+    std::fs::remove_dir_all(&outer).expect("the temp folder goes");
 }

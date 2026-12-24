@@ -5,7 +5,7 @@
 use tree_sitter::Node;
 
 use crate::finding::Finding;
-use crate::source::{Place, Source};
+use crate::source::{Place, Source, ancestors};
 
 pub(super) const RULE: &str = "scroll-bars";
 
@@ -64,9 +64,7 @@ fn bound_to_scroll_area(source: &Source<'_>, bindings: &[Node<'_>], receiver: No
         return false;
     }
 
-    let Some(function) = core::iter::successors(receiver.parent(), Node::parent)
-        .find(|node| node.kind() == "function_item")
-    else {
+    let Some(function) = ancestors(receiver).find(|node| node.kind() == "function_item") else {
         return false;
     };
 

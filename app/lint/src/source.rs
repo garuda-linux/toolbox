@@ -3,15 +3,19 @@
 
 mod code;
 mod comment;
+mod imports;
 mod place;
+mod shipped;
 mod spawn;
 #[cfg(test)]
 mod tests;
 
+use std::collections::BTreeMap;
 use std::path::Path;
 
 pub use code::looks_like_code;
 pub use comment::{Comment, Kind, Unit};
+pub use imports::{Imports, last_segment};
 pub use place::Place;
 pub use spawn::{spawned_literals, string_literals};
 use tree_sitter::{Language, Node, Parser, Point, Tree};
@@ -31,6 +35,8 @@ pub struct Source<'t> {
     pub leaves: Vec<Leaf<'t>>,
     pub root: Node<'t>,
     pub lines: Vec<&'t str>,
+    /// The named nodes by kind, collected once since most rules ask for some.
+    pub nodes: BTreeMap<&'t str, Vec<Node<'t>>>,
 }
 
 impl<'t> Source<'t> {
@@ -41,6 +47,7 @@ impl<'t> Source<'t> {
             leaves: Vec::new(),
             root: tree.root_node(),
             lines: text.split('\n').collect(),
+            nodes: BTreeMap::new(),
         };
 
         source.collect(tree.root_node());
@@ -57,9 +64,10 @@ impl<'t> Source<'t> {
 
         for comment in self.comments.iter().filter(|comment| !comment.directive) {
             match units.last_mut() {
-                Some(unit) if unit.last().continues_with(comment) => unit.comments.push(comment),
+                Some(unit) if unit.last().continues_with(comment) => unit.rest.push(comment),
                 _ => units.push(Unit {
-                    comments: vec![comment],
+                    first: comment,
+                    rest: Vec::new(),
                 }),
             }
         }
@@ -83,7 +91,7 @@ impl<'t> Source<'t> {
         }
 
         let start = last.node.start_position();
-        if unit.comments.len() == 1 && start.row == last.end.row {
+        if unit.rest.is_empty() && start.row == last.end.row {
             return self.leaves_on_row(start.row, start.column);
         }
 
@@ -111,22 +119,9 @@ impl<'t> Source<'t> {
         None
     }
 
-    /// Every node of `kind`, in source order.
+    /// Every named node of `kind` outside comments, in source order.
     pub fn nodes_of_kind(&self, kind: &str) -> Vec<Node<'t>> {
-        let mut found = Vec::new();
-        let mut stack = vec![self.root];
-
-        while let Some(node) = stack.pop() {
-            if node.kind() == kind {
-                found.push(node);
-            }
-
-            let mut cursor = node.walk();
-            stack.extend(node.children(&mut cursor));
-        }
-
-        found.sort_by_key(Node::start_byte);
-        found
+        self.nodes.get(kind).cloned().unwrap_or_default()
     }
 
     fn leaves_on_row(&self, row: usize, before_column: usize) -> Vec<Leaf<'t>> {
@@ -145,6 +140,10 @@ impl<'t> Source<'t> {
         let mut stack = vec![root];
 
         while let Some(node) = stack.pop() {
+            if node.is_named() {
+                self.nodes.entry(node.kind()).or_default().push(node);
+            }
+
             if is_comment(node.kind()) {
                 let comment = Comment::new(self, node);
                 self.comments.push(comment);
@@ -159,6 +158,10 @@ impl<'t> Source<'t> {
                 let mut cursor = node.walk();
                 stack.extend(node.children(&mut cursor));
             }
+        }
+
+        for nodes in self.nodes.values_mut() {
+            nodes.sort_by_key(Node::start_byte);
         }
 
         self.comments
@@ -185,6 +188,6 @@ pub fn parse(text: &str) -> Option<Tree> {
     parser.parse(text, None)
 }
 
-fn ancestors(node: Node<'_>) -> impl Iterator<Item = Node<'_>> {
+pub fn ancestors(node: Node<'_>) -> impl Iterator<Item = Node<'_>> {
     core::iter::successors(node.parent(), Node::parent)
 }

@@ -22,8 +22,6 @@ const TRIVIAL: &[&str] = &[
     "char_literal",
     "integer_literal",
     "float_literal",
-    "true",
-    "false",
     "boolean_literal",
     "self",
     "empty_statement",

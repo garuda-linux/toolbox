@@ -38,16 +38,13 @@ pub fn check(source: &Source<'_>, place: &Place<'_>, findings: &mut Vec<Finding>
 
 /// Whether an attribute above `module` is `#[cfg(test)]`, alone or inside
 /// `all(..)` or `any(..)`.
-fn test_only(source: &Source<'_>, module: Node<'_>) -> bool {
-    core::iter::successors(module.prev_named_sibling(), Node::prev_named_sibling)
-        .take_while(|node| node.kind() == "attribute_item")
-        .any(|attribute| {
-            let words: Vec<&str> = source
-                .node_text(attribute)
-                .split(|letter: char| !(letter.is_alphanumeric() || letter == '_'))
-                .filter(|word| !word.is_empty())
-                .collect();
+fn test_only<'t>(source: &Source<'t>, module: Node<'t>) -> bool {
+    source.attributes(module).any(|attribute| {
+        let words: Vec<&str> = attribute
+            .split(|letter: char| !(letter.is_alphanumeric() || letter == '_'))
+            .filter(|word| !word.is_empty())
+            .collect();
 
-            words.first() == Some(&"cfg") && words.contains(&"test") && !words.contains(&"not")
-        })
+        words.first() == Some(&"cfg") && words.contains(&"test") && !words.contains(&"not")
+    })
 }

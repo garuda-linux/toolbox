@@ -28,3 +28,10 @@ fn a_tests_file_and_other_modules_pass() {
 fn files_outside_src_pass() {
     assert_eq!(count_at(RULE, "app/helper/tests/arch.rs", INLINE), 0);
 }
+
+#[test]
+fn a_comment_between_the_attribute_and_the_module_hides_nothing() {
+    let commented = "#[cfg(test)]\n// Helpers of the tests.\nmod helpers {\nfn h() {}\n}\n";
+
+    assert_eq!(count_at(RULE, "crates/plan/src/name.rs", commented), 1);
+}

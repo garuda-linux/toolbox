@@ -21,6 +21,13 @@ impl<'p> Place<'p> {
             || self.path.file_name() == Some(OsStr::new("tests.rs"))
     }
 
+    /// A `testing` or `test_support` module, which test builds alone compile.
+    pub fn is_test_support(&self) -> bool {
+        ["testing", "testing.rs", "test_support", "test_support.rs"]
+            .iter()
+            .any(|name| self.has_component(name))
+    }
+
     pub fn in_src(&self) -> bool {
         self.has_component("src")
     }

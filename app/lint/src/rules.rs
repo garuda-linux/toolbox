@@ -2,22 +2,30 @@
 
 mod artifacts;
 mod blank_before;
+mod blocking_in_async;
+mod bounds_on_type;
+mod catch_unwind;
 mod comment_lines;
 mod comment_style;
 mod commented_code;
+mod deref_inheritance;
 mod doc_restating;
 pub mod domain_registered;
 mod filler;
+mod getter_prefix;
+mod glob_reexport;
 mod no_shell_command;
 mod program_path;
 mod restating;
 mod scroll_bars;
 mod semicolon;
 mod separate;
+mod string_error;
 mod sudo_once;
 #[cfg(test)]
 mod tests;
 mod tests_in_file;
+mod unbounded_channel;
 mod unparsed;
 mod variant_label;
 
@@ -30,12 +38,21 @@ use crate::finding::{Finding, apply_allows};
 use crate::source::{Place, Source, parse};
 
 /// Every rule that checks a parsed file, under the name it reports.
-const RULES: [(&str, Check); 17] = [
+const RULES: [(&str, Check); 25] = [
     (artifacts::RULE, |input, found| {
         artifacts::check(input.source, found);
     }),
     (blank_before::RULE, |input, found| {
         blank_before::check(input.source, found);
+    }),
+    (blocking_in_async::RULE, |input, found| {
+        blocking_in_async::check(input.source, input.place, found);
+    }),
+    (bounds_on_type::RULE, |input, found| {
+        bounds_on_type::check(input.source, input.place, found);
+    }),
+    (catch_unwind::RULE, |input, found| {
+        catch_unwind::check(input.source, input.place, found);
     }),
     (comment_lines::RULE, |input, found| {
         comment_lines::check(input.source, found);
@@ -46,6 +63,9 @@ const RULES: [(&str, Check); 17] = [
     (commented_code::RULE, |input, found| {
         commented_code::check(input.source, found);
     }),
+    (deref_inheritance::RULE, |input, found| {
+        deref_inheritance::check(input.source, input.place, found);
+    }),
     (doc_restating::RULE, |input, found| {
         doc_restating::check(input.source, found);
     }),
@@ -54,6 +74,12 @@ const RULES: [(&str, Check); 17] = [
     }),
     (filler::RULE, |input, found| {
         filler::check(input.source, found);
+    }),
+    (getter_prefix::RULE, |input, found| {
+        getter_prefix::check(input.source, input.place, found);
+    }),
+    (glob_reexport::RULE, |input, found| {
+        glob_reexport::check(input.source, input.place, found);
     }),
     (no_shell_command::RULE, |input, found| {
         no_shell_command::check(input.source, input.place, found);
@@ -73,11 +99,17 @@ const RULES: [(&str, Check); 17] = [
     (separate::RULE, |input, found| {
         separate::check(input.source, found);
     }),
+    (string_error::RULE, |input, found| {
+        string_error::check(input.source, input.place, found);
+    }),
     (sudo_once::RULE, |input, found| {
         sudo_once::check(input.source, input.place, found);
     }),
     (tests_in_file::RULE, |input, found| {
         tests_in_file::check(input.source, input.place, found);
+    }),
+    (unbounded_channel::RULE, |input, found| {
+        unbounded_channel::check(input.source, input.place, found);
     }),
     (variant_label::RULE, |input, found| {
         variant_label::check(input.source, found);
@@ -140,8 +172,18 @@ fn lint_tree(
 
     let mut findings = Vec::new();
 
-    for (_, check) in RULES {
+    for (name, check) in RULES {
+        let before = findings.len();
         check(&input, &mut findings);
+
+        // An allow directive finds a rule by its table name alone.
+        debug_assert!(
+            findings
+                .iter()
+                .skip(before)
+                .all(|finding| finding.rule == name),
+            "{name} reports under another name"
+        );
     }
 
     apply_allows(&source, findings)

@@ -8,16 +8,16 @@ use regex::Regex;
 use super::{excerpt, flatten};
 use crate::finding::Finding;
 use crate::pattern::re;
-use crate::source::{Kind, Source, Unit};
+use crate::source::{Source, Unit};
 use crate::words::WHY_WORDS;
 
 pub(super) const RULE: &str = "no-variant-label";
 
-static VARIANT: LazyLock<Regex> = LazyLock::new(|| re("`[^`]*`"));
+static VARIANT: LazyLock<Regex> = LazyLock::new(|| re("`([^`]*)`"));
 
 pub fn check(source: &Source<'_>, findings: &mut Vec<Finding>) {
     for unit in source.units() {
-        if !matches!(unit.kind(), Kind::Line | Kind::Block) {
+        if !unit.is_prose() {
             continue;
         }
 
@@ -30,7 +30,7 @@ pub fn check(source: &Source<'_>, findings: &mut Vec<Finding>) {
             continue;
         }
 
-        if !above_match_arm(source, &unit) {
+        if !names_the_arm_below(source, &unit, &text) {
             continue;
         }
 
@@ -49,9 +49,26 @@ pub fn check(source: &Source<'_>, findings: &mut Vec<Finding>) {
     }
 }
 
-fn above_match_arm(source: &Source<'_>, unit: &Unit<'_, '_>) -> bool {
-    let row = unit.last().end.row + 1;
-    let line = source.lines.get(row).copied().unwrap_or_default();
-    let trimmed = line.trim_start();
-    trimmed.starts_with('\'') && trimmed.contains("=>")
+/// A backticked name that is a token of the next line's arm pattern, such as
+/// `K` above `'K' =>` or `Kind::Erase` above `Kind::Erase =>`.
+fn names_the_arm_below(source: &Source<'_>, unit: &Unit<'_, '_>, text: &str) -> bool {
+    let Some(pattern) = Source::documented_item(unit)
+        .filter(|node| node.kind() == "match_arm")
+        .filter(|node| node.start_position().row == unit.last().end.row + 1)
+        .and_then(|arm| arm.child_by_field_name("pattern"))
+    else {
+        return false;
+    };
+
+    let within = pattern.start_position()..pattern.end_position();
+    VARIANT.captures_iter(text).any(|names| {
+        names.get(1).is_some_and(|name| {
+            let last = name.as_str().rsplit("::").next().unwrap_or_default();
+            source
+                .leaves
+                .iter()
+                .filter(|leaf| within.contains(&leaf.at))
+                .any(|leaf| leaf.text.trim_matches(['\'', '"']) == last)
+        })
+    })
 }

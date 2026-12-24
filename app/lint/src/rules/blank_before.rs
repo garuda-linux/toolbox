@@ -7,14 +7,14 @@
 
 use crate::finding::Finding;
 use crate::rules::excerpt;
-use crate::source::{Kind, Source};
+use crate::source::Source;
 
 pub(super) const RULE: &str = "blank-before-comment";
 
 pub fn check(source: &Source<'_>, findings: &mut Vec<Finding>) {
     for unit in source.units() {
         let first = unit.first();
-        if !matches!(unit.kind(), Kind::Line | Kind::Block) || !first.alone {
+        if !unit.is_prose() || !first.alone {
             continue;
         }
 

@@ -1,5 +1,6 @@
 //! Comment text without markers, and runs of `//` lines read as one comment.
 
+use core::iter;
 use std::sync::LazyLock;
 
 use regex::Regex;
@@ -42,7 +43,8 @@ pub struct Comment<'t> {
 
 /// Comments read as one: consecutive `//` lines, or a single other comment.
 pub struct Unit<'a, 't> {
-    pub comments: Vec<&'a Comment<'t>>,
+    pub(super) first: &'a Comment<'t>,
+    pub(super) rest: Vec<&'a Comment<'t>>,
 }
 
 impl<'t> Comment<'t> {
@@ -108,22 +110,21 @@ impl<'t> Comment<'t> {
 }
 
 impl<'a, 't> Unit<'a, 't> {
-    pub fn first(&self) -> &'a Comment<'t> {
-        self.comments
-            .first()
-            .copied()
-            .unwrap_or_else(|| unreachable_unit())
+    pub const fn first(&self) -> &'a Comment<'t> {
+        self.first
     }
 
     pub fn last(&self) -> &'a Comment<'t> {
-        self.comments
-            .last()
-            .copied()
-            .unwrap_or_else(|| unreachable_unit())
+        self.rest.last().copied().unwrap_or(self.first)
     }
 
-    pub fn kind(&self) -> Kind {
+    pub const fn kind(&self) -> Kind {
         self.first().kind
+    }
+
+    /// No doc comment.
+    pub const fn is_prose(&self) -> bool {
+        matches!(self.kind(), Kind::Line | Kind::Block)
     }
 
     pub fn start(&self) -> Point {
@@ -131,8 +132,8 @@ impl<'a, 't> Unit<'a, 't> {
     }
 
     pub fn lines(&self) -> impl Iterator<Item = &'a TextLine> {
-        self.comments
-            .iter()
+        iter::once(self.first)
+            .chain(self.rest.iter().copied())
             .flat_map(|comment| comment.lines.iter())
     }
 
@@ -151,12 +152,6 @@ impl<'a, 't> Unit<'a, 't> {
     pub fn height(&self) -> usize {
         self.last().end.row - self.start().row + 1
     }
-}
-
-/// Units are built with at least one comment and only grow.
-#[expect(clippy::panic, reason = "a unit is never empty")]
-fn unreachable_unit() -> ! {
-    panic!("comment unit without comments")
 }
 
 fn line_comment(raw: &str, start: Point) -> (Kind, Vec<TextLine>) {

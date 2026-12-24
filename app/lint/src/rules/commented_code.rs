@@ -2,14 +2,13 @@
 //! lines is judged as one, so a commented-out block is one finding.
 
 use crate::finding::Finding;
-use crate::source::{Kind, Source, looks_like_code};
+use crate::source::{Source, looks_like_code};
 
 pub(super) const RULE: &str = "no-commented-out-code";
 
 pub fn check(source: &Source<'_>, findings: &mut Vec<Finding>) {
     for unit in source.units() {
-        let prose = matches!(unit.kind(), Kind::Line | Kind::Block);
-        if prose && looks_like_code(&unit.text()) {
+        if unit.is_prose() && looks_like_code(&unit.text()) {
             findings.push(
                 Finding::new(
                     unit.start(),

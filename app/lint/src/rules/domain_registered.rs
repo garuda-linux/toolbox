@@ -4,6 +4,8 @@
 
 use std::collections::BTreeSet;
 
+use anyhow::Context as _;
+
 use crate::finding::Finding;
 use crate::source::{Place, Source, parse};
 
@@ -14,8 +16,8 @@ pub const REGISTRY: &str = "crates/core/src/domains.rs";
 
 /// The type names `domains::all()` registers, from its file's text. Only the
 /// top-level `fn all` counts, so a comment or a test module does not.
-pub fn registered(text: &str) -> Result<BTreeSet<String>, String> {
-    let tree = parse(text).ok_or_else(|| format!("cannot parse {REGISTRY}"))?;
+pub fn registered(text: &str) -> anyhow::Result<BTreeSet<String>> {
+    let tree = parse(text).with_context(|| format!("cannot parse {REGISTRY}"))?;
     let source = Source::new(text, &tree);
 
     let mut cursor = source.root.walk();
@@ -29,7 +31,7 @@ pub fn registered(text: &str) -> Result<BTreeSet<String>, String> {
                     .is_some_and(|name| source.node_text(name) == "all")
         })
         .and_then(|item| item.child_by_field_name("body"))
-        .ok_or_else(|| format!("no top-level `fn all` in {REGISTRY}"))?;
+        .with_context(|| format!("no top-level `fn all` in {REGISTRY}"))?;
 
     Ok(source
         .nodes_of_kind("call_expression")

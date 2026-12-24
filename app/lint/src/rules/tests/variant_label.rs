@@ -21,3 +21,14 @@ fn reasons_and_outside_functions_pass() {
 
     assert_eq!(count(RULE, inside), 1);
 }
+
+#[test]
+fn backticked_variants_above_a_path_arm_are_reported() {
+    let text =
+        "fn f() {\nmatch k {\n// The `Kind::Erase` arm.\nKind::Erase => {},\n_ => {},\n}\n}\n";
+
+    assert_eq!(count(RULE, text), 1);
+
+    let other = "fn f() {\nmatch k {\n// `Pages` takes these, see `hand_over`.\nKind::Erase => {},\n_ => {},\n}\n}\n";
+    assert_eq!(count(RULE, other), 0);
+}

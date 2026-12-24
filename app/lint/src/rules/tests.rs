@@ -1,20 +1,28 @@
 mod artifacts;
 mod blank_before;
+mod blocking_in_async;
+mod bounds_on_type;
+mod catch_unwind;
 mod comment_lines;
 mod comment_style;
 mod commented_code;
+mod deref_inheritance;
 mod doc_restating;
 mod domain_registered;
 mod filler;
+mod getter_prefix;
+mod glob_reexport;
 mod no_shell_command;
 mod program_path;
 mod restating;
 mod scroll_bars;
 mod semicolon;
 mod separate;
+mod string_error;
 mod sudo_once;
 mod suppression;
 mod tests_in_file;
+mod unbounded_channel;
 mod variant_label;
 
 use std::collections::BTreeSet;
@@ -35,6 +43,15 @@ fn count(rule: &str, text: &str) -> usize {
         .into_iter()
         .filter(|found| *found == rule)
         .count()
+}
+
+/// The lines `rule` reports in `text` as if it were a shipped file.
+fn lines(rule: &str, text: &str) -> Vec<usize> {
+    lint_file(Path::new("crates/x/src/lib.rs"), text)
+        .into_iter()
+        .filter(|finding| finding.rule == rule)
+        .map(|finding| finding.at.row + 1)
+        .collect()
 }
 
 /// Findings of `rule` in `text` as if it were the file at `path`.

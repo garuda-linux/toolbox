@@ -127,7 +127,7 @@ const CONCEPTS: &[(&str, &[&str])] = &[
     (
         "loop",
         &[
-            "loop", "loops", "iterate", "iterates", "each", "every", "for", "foreach", "while",
+            "loop", "loops", "iterate", "iterates", "each", "every", "for", "while",
         ],
     ),
     (

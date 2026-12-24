@@ -30,7 +30,7 @@ static DIVIDER: LazyLock<Regex> =
     LazyLock::new(|| re(r"^[-=*#_~+.\s/]{3,}$|^[-=*#_~]{3,}.*[-=*#_~]{3,}$"));
 static LABEL: LazyLock<Regex> = LazyLock::new(|| {
     re(
-        r"(?i)^(imports?|exports?|constructor|getters?|setters?|(public |private |protected )?methods?|properties|fields|variables|constants|helpers?( functions)?|utils|utilities|inputs?|outputs?|state|types|interfaces|handlers|event handlers|dependencies|services|init|initiali[sz]ation|public api|public|private|tests?)\s*:?$",
+        r"(?i)^(imports?|exports?|constructor|getters?|setters?|(public |private )?methods?|properties|fields|variables|constants|helpers?( functions)?|utils|utilities|inputs?|outputs?|state|types|interfaces|handlers|event handlers|dependencies|services|init|initiali[sz]ation|public api|public|private|tests?)\s*:?$",
     )
 });
 static QUOTED: LazyLock<Regex> = LazyLock::new(|| re(r#""[^"]*"|`[^`]*`"#));
