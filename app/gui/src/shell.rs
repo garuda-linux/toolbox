@@ -1,24 +1,33 @@
 mod changes;
-
-pub use self::changes::{BuildNote, Hold, HoldReason};
 mod console_panel;
+mod escape;
+mod focus_back;
 mod palette;
 mod sidebar;
 mod status_bar;
 
-pub use changes::ChangesState;
-pub use console_panel::focus::on_open as focus_console_on_open;
+pub use changes::{
+    BuildNote, ChangesState, Clear, Hold, HoldReason, focus_apply_on_open as focus_changes_apply,
+    popover_shows as changes_shown,
+};
+pub use console_panel::end_words;
+pub use console_panel::focus::{
+    closed_by_key as console_closed_by_key, on_open as focus_console_on_open,
+    opened_by_key as console_opened_by_key,
+};
 #[cfg(any(test, feature = "testing"))]
 pub use console_panel::layer as console_layer;
-use egui::{CentralPanel, Frame, Panel, Rect, Ui};
+use egui::{CentralPanel, Color32, Context, Frame, Id, Panel, Rect, Ui, UiBuilder};
+pub use escape::take as take_escape;
 pub use palette::Palette;
 use toolbox_core::ChangeView;
+use toolbox_core::features::console::run::RunName;
 use toolbox_gui_kit::fonts::BODY;
 use toolbox_gui_kit::toasts::{self, Toasts};
 use toolbox_gui_kit::widgets::{
     PageParts, cover_page_bottom, page_layout_shaped, push_height, start_page_entry,
 };
-use toolbox_gui_kit::{UiExt as _, tokens};
+use toolbox_gui_kit::{Loadable, UiExt as _, frost, theme, tokens};
 use toolbox_plan::PackageName;
 use toolbox_plan::protocol::Mode;
 
@@ -93,6 +102,8 @@ pub fn show(ui: &mut Ui, view: View<'_>, commands: &CommandSender) {
         toasts,
     } = view;
 
+    escape::begin(ui.ctx());
+    console_panel::focus::note_opener(ui.ctx(), console_open);
     let status = status_bar::show(ui, reading, mode);
     let side_reading = status_bar::reads_apart(reading, mode);
     sidebar::show(
@@ -109,6 +120,7 @@ pub fn show(ui: &mut Ui, view: View<'_>, commands: &CommandSender) {
         held,
         notes: build_notes,
         running: console.running(),
+        applying: console.running() && *console.run_name() == RunName::Queue,
         console_open,
     };
 
@@ -127,25 +139,34 @@ pub fn show(ui: &mut Ui, view: View<'_>, commands: &CommandSender) {
             room: page_rect,
             out,
         },
-        editing: editing(context),
+        editing: crate::pages::editing(context),
+        locked: database_locked(context),
     };
 
-    let sheet_shown = console_panel::show(ui.ctx(), at, console, commands, |ui| {
-        changes::inline(ui, queued, changes_ui, commands);
-    });
+    let queue_least = changes::inline_least(ui, queued);
+    let draw_queue = |header: &mut Ui| changes::inline(header, queued, changes_ui, commands);
+    let queue = (queue_least, draw_queue);
+    let sheet_shown = console_panel::show(ui.ctx(), at, console, commands, queue);
 
     if sheet_shown.is_none() {
         let room = band.unwrap_or(page_rect);
         changes::footer(ui.ctx(), room, queued, changes_ui, commands);
     }
 
+    changes::give_back(ui.ctx(), page_rect, changes_ui);
+    console_panel::focus::give_back(ui.ctx(), page_rect, console_open);
+
     status.inspect(|rect| status_bar::fill(ui, *rect, reading, mode, commands));
     let ctx = ui.ctx().clone();
 
-    // Notes stand above the Console's sheet, not over its last line.
-    let notes_room = sheet_shown.map_or(page_rect, |shown| {
-        Rect::from_min_max(page_rect.min, egui::pos2(page_rect.right(), shown.top()))
-    });
+    // Notes stand above the Console's sheet and the list of queued changes,
+    // not over the last line of one or the buttons of the other.
+    let notes_room = [sheet_shown, changes::popover_rect(&ctx)]
+        .into_iter()
+        .flatten()
+        .fold(page_rect, |room, over| {
+            room.with_max_y(room.bottom().min(over.top()))
+        });
 
     notices(&ctx, notes_room, stopping, toasts);
     palette.show(&ctx, context, commands);
@@ -165,6 +186,19 @@ fn shown_changes<'list>(
     }
 }
 
+/// The fill of a bar over the page. Over the live blur it is the frost's
+/// tint. With the glass on it lays no tint over the translucent window.
+fn bar_fill(ctx: &Context) -> Color32 {
+    let tokens = tokens::current(ctx);
+    if theme::translucent(ctx) {
+        tokens.band
+    } else if frost::live(ctx) {
+        tokens.frost
+    } else {
+        tokens.pane
+    }
+}
+
 const fn console_sheet(open: bool, snap: Snap, mode: Mode) -> console_panel::Sheet {
     console_panel::Sheet {
         open,
@@ -173,12 +207,9 @@ const fn console_sheet(open: bool, snap: Snap, mode: Mode) -> console_panel::She
     }
 }
 
-fn editing(context: &PageContext<'_>) -> bool {
-    context
-        .service::<crate::configs::Configs>()
-        .session()
-        .phase()
-        .is_editing()
+fn database_locked(context: &PageContext<'_>) -> bool {
+    let facts = context.home.facts.and_then(Loadable::get);
+    facts.is_some_and(|facts| facts.database_locked == Ok(true))
 }
 
 fn changes_band(ui: &mut Ui) -> Rect {
@@ -203,31 +234,42 @@ fn page_area(
 ) -> Rect {
     open_page(ui.ctx(), page, jump);
     let band = tokens::current(ui.ctx()).band;
-    CentralPanel::default()
-        .frame(Frame::new().fill(band))
-        .show(ui, |ui| {
-            // The page paints on under the Console, so the sheet's frost
-            // shows it blurred. Its scroll area ends at the sheet's top.
-            if let Some(cover) = console_panel::cover(ui.ctx()) {
-                cover_page_bottom(ui.ctx(), ui.max_rect().bottom() - cover.top());
-            }
 
-            ui.name_pane(&i18n::text(ui.ctx(), "pane-page"));
-            let parts = PageParts {
-                header: |shown: &mut Pages, area: &mut Ui| shown.view(page).header(area, context),
-                body: |shown: &mut Pages, area: &mut Ui| shown.view(page).ui(area, context),
-                footer: |shown: &mut Pages, area: &mut Ui| shown.view(page).footer(area, context),
-            };
+    // Its own id, as the Changes band before it comes and goes with the
+    // queue and would shift every id on the page, and so drop its focus.
+    let scope = UiBuilder::new().scope_id(Id::unique("toolbox_gui::shell::page"));
+    ui.scope_builder(scope, |ui| {
+        CentralPanel::default()
+            .frame(Frame::new().fill(band))
+            .show(ui, |ui| {
+                // The page paints on under the Console, so the sheet's frost
+                // shows it blurred. Its scroll area ends at the sheet's top.
+                if let Some(cover) = console_panel::cover(ui.ctx()) {
+                    cover_page_bottom(ui.ctx(), ui.max_rect().bottom() - cover.top());
+                }
 
-            let place = pages.view(page).place();
-            let shape = pages.view(page).shape();
-            page_layout_shaped(ui, (page, place), pages, parts, shape);
-        })
-        .response
-        .rect
+                ui.name_pane(&i18n::text(ui.ctx(), "pane-page"));
+                let parts = PageParts {
+                    header: |shown: &mut Pages, area: &mut Ui| {
+                        shown.view(page).header(area, context)
+                    },
+                    body: |shown: &mut Pages, area: &mut Ui| shown.view(page).ui(area, context),
+                    footer: |shown: &mut Pages, area: &mut Ui| {
+                        shown.view(page).footer(area, context)
+                    },
+                };
+
+                let place = pages.view(page).place();
+                let shape = pages.view(page).shape();
+                page_layout_shaped(ui, (page, place), pages, parts, shape);
+            })
+            .response
+            .rect
+    })
+    .inner
 }
 
-fn notices(ctx: &egui::Context, page: Rect, stopping: bool, toasts: &mut Toasts) {
+fn notices(ctx: &Context, page: Rect, stopping: bool, toasts: &mut Toasts) {
     let texts = toasts::Texts {
         name: &i18n::text(ctx, "toast-name"),
     };
@@ -241,15 +283,15 @@ fn notices(ctx: &egui::Context, page: Rect, stopping: bool, toasts: &mut Toasts)
 
 /// Another page the pointer opened fades in. A shortcut's page and another
 /// tab of the same page show in place.
-fn open_page(ctx: &egui::Context, page: PageId, jump: bool) {
-    let shown = egui::Id::unique("toolbox_gui::shell::shown_page");
+fn open_page(ctx: &Context, page: PageId, jump: bool) {
+    let shown = Id::unique("toolbox_gui::shell::shown_page");
     let before = ctx.data_mut(|data| {
-        let before = data.get_temp::<&'static str>(shown);
-        data.insert_temp(shown, page.slug());
+        let before = data.get_temp::<PageId>(shown);
+        data.insert_temp(shown, page);
         before
     });
 
-    if before.is_some_and(|before| before != page.slug()) && !jump {
+    if before.is_some_and(|before| before != page) && !jump {
         start_page_entry(ctx);
     }
 }

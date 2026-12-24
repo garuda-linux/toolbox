@@ -7,7 +7,7 @@ use toolbox_state::Snapshot;
 use toolbox_state::parts::InstalledPackages;
 use toolbox_system::{Probe, ProbeError, ProbeIssue};
 
-use super::{FailedRead, Probed, SnapshotHandle, spawn, warn_on_change};
+use super::{Probed, SnapshotHandle, spawn, warn_on_change};
 use crate::testing::PATIENCE;
 
 fn installed(names: &[&str]) -> Snapshot {
@@ -78,7 +78,7 @@ async fn only_failed_probes_are_kept() {
 
     assert_eq!(
         first_read(handle).await.failed,
-        vec![FailedRead {
+        vec![ProbeIssue {
             probe: Probe::Units,
             error: ProbeError::fake("no bus"),
         }]
@@ -89,12 +89,12 @@ async fn only_failed_probes_are_kept() {
 #[test]
 fn a_failure_is_logged_once_until_it_changes() {
     let logged = Mutex::new(Vec::new());
-    let units = FailedRead {
+    let units = ProbeIssue {
         probe: Probe::Units,
         error: ProbeError::fake("no bus"),
     };
 
-    let grub = FailedRead {
+    let grub = ProbeIssue {
         probe: Probe::Grub,
         error: ProbeError::fake("/etc/default/grub"),
     };

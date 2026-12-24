@@ -1,11 +1,18 @@
 mod mirror;
+mod refusal;
+mod runs;
+mod size;
+mod stop;
 #[cfg(test)]
 mod tests;
 
 use mirror::MirrorWatch;
-use toolbox_core::features::console::ending::Ending;
+pub use refusal::ConsoleRefusal;
+use runs::Runs;
+use stop::Stop;
+use toolbox_core::features::console::run::RunName;
 use toolbox_core::features::console::{REVIEW_HISTORY_LINES, StepKind};
-use toolbox_plan::protocol::{self, Failure, Mode};
+use toolbox_plan::protocol::{self, Failure};
 use toolbox_plan::{PackageName, Plan, StepId, TargetList};
 use toolbox_services::share::Upload;
 use toolbox_state::diagnostics::{Known, Redacted, redact};
@@ -34,6 +41,8 @@ pub enum StepState {
     Succeeded,
     Skipped,
     Cancelled,
+    /// The run ended before the step started.
+    NotRun,
     Failed(Failure),
 }
 
@@ -53,13 +62,6 @@ enum Review {
     Cut,
 }
 
-/// Why a plan was not run. The run's own failures are a [`Problem`].
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum ConsoleRefusal {
-    /// Another plan runs.
-    Busy,
-}
-
 #[derive(Debug)]
 pub struct Console {
     terminal: Terminal,
@@ -68,15 +70,19 @@ pub struct Console {
     problem: Option<Problem>,
     rejected: Option<String>,
     refusal: Option<ConsoleRefusal>,
-    cancel_waits: bool,
+    stop: Stop,
+    /// The helper waits for another run, such as one whose window was killed.
+    others_run: bool,
     review: Review,
     output: bool,
     share: Upload,
     mirror: MirrorWatch,
-    /// The id of the last plan sent, so the next one gets a new one.
-    sent: PlanId,
+    runs: Runs,
     /// What a shared output must not name.
     known: Known,
+    /// The end of the plan, held until the read of the system after it
+    /// lands, so the run ends in the frame the queue learns what it did.
+    settling: Option<Report>,
 }
 
 impl Console {
@@ -88,13 +94,15 @@ impl Console {
             problem: None,
             rejected: None,
             refusal: None,
-            cancel_waits: false,
+            stop: Stop::No,
+            others_run: false,
             review: Review::Whole,
-            sent: PlanId::default(),
+            runs: Runs::default(),
             output: false,
             share: Upload::default(),
             mirror: MirrorWatch::default(),
             known: Known::default(),
+            settling: None,
         }
     }
 
@@ -112,29 +120,37 @@ impl Console {
                     .into_iter()
                     .map(|listed| StepRow {
                         id: listed.id,
-                        command: listed.commands.join(" "),
+                        command: listed.commands.join(" · "),
                         state: StepState::Waiting,
                         kind: listed.kind,
                     })
                     .collect();
-                self.wipe_output();
+                self.wipe();
                 self.status = Status::Running;
-                self.problem = None;
-                self.rejected = None;
-                self.refusal = None;
-                self.cancel_waits = false;
                 self.mirror.started(plan);
+                self.runs.started(plan);
             }
             Report::Step(event) => {
-                self.cancel_waits = false;
+                if self.stop == Stop::AfterDialog {
+                    self.stop = Stop::Asked;
+                }
+
+                self.others_run = matches!(event, protocol::Event::OthersRun);
                 self.take_event(event);
             }
             Report::Problem(problem) => {
-                self.cancel_waits = false;
-                self.problem = Some(problem);
+                let stopped = core::mem::replace(&mut self.stop, Stop::No) == Stop::AfterDialog;
+                self.take_problem(problem, stopped);
             }
-            Report::PlanFinished { plan: _, succeeded } => {
+            Report::PlanFinished { succeeded } => {
+                for row in &mut self.steps {
+                    if row.state == StepState::Waiting {
+                        row.state = StepState::NotRun;
+                    }
+                }
+
                 self.refusal = None;
+                self.stop = Stop::No;
                 self.status = if succeeded {
                     Status::Succeeded
                 } else {
@@ -145,22 +161,12 @@ impl Console {
             Report::Busy { plan } => {
                 self.refusal = Some(ConsoleRefusal::Busy);
                 self.mirror.refused(plan);
+                self.runs.refused(plan);
             }
-            Report::CancelWaits => self.cancel_waits = true,
+            Report::OthersEnded => self.refusal = None,
+            Report::CutOff => self.refusal = Some(ConsoleRefusal::CutOff),
+            Report::CancelWaits => self.stop = Stop::AfterDialog,
         }
-    }
-
-    /// Returns the size to tell the program when it changed, so the program and
-    /// the drawn grid always agree.
-    pub fn resize(&mut self, fitting: TerminalSize) -> Option<protocol::TerminalSize> {
-        let size = toolbox_pty::clamped(fitting);
-
-        if size == self.terminal.size() {
-            return None;
-        }
-
-        self.terminal.resize(size);
-        Some((size.columns, size.rows).into())
     }
 
     fn take_event(&mut self, event: protocol::Event) {
@@ -176,6 +182,7 @@ impl Console {
                 );
 
                 self.mirror.finished(step, !failed);
+                self.terminal.leave_alternate_screen();
                 (step, finished(&outcome))
             }
             protocol::Event::Output { step, data } => {
@@ -193,12 +200,18 @@ impl Console {
                 return;
             }
             protocol::Event::Accepted
+            | protocol::Event::OthersRun
             | protocol::Event::Waiting { step: _ }
             | protocol::Event::Done => return,
         };
 
         if let Some(row) = self.steps.iter_mut().find(|row| row.id == step) {
-            row.state = state;
+            row.state = if row.state == StepState::Waiting && state == StepState::Cancelled {
+                self.runs.stopped_early = true;
+                StepState::NotRun
+            } else {
+                state
+            };
             if state == StepState::Running && row.kind == StepKind::Review {
                 self.terminal.keep_history(REVIEW_HISTORY_LINES);
             }
@@ -207,10 +220,10 @@ impl Console {
 
     /// `plan` goes to the apply service under the returned id, so its
     /// install steps are known once it starts.
-    pub fn plan_sent(&mut self, plan: &Plan) -> PlanId {
-        self.sent = self.sent.next();
-        self.mirror.sent(self.sent, plan);
-        self.sent
+    pub fn plan_sent(&mut self, plan: &Plan, name: RunName) -> PlanId {
+        let id = self.runs.sent(name, plan);
+        self.mirror.sent(id, plan);
+        id
     }
 
     /// A plan of a page that was not sent. The Console tells it as it
@@ -246,11 +259,6 @@ impl Console {
         self.rejected.as_deref()
     }
 
-    pub fn ending(&self, mode: Mode) -> Ending {
-        let count = |wanted: StepState| self.steps.iter().filter(|row| row.state == wanted).count();
-        Ending::of(mode, count(StepState::Succeeded), count(StepState::Skipped))
-    }
-
     pub const fn has_output(&self) -> bool {
         self.output
     }
@@ -274,28 +282,29 @@ impl Console {
         redact(&self.output_text(), &self.known)
     }
 
-    /// Returns whether it did: not while a plan runs, whose programs still write to it.
-    /// The last upload's link stays until it is hidden.
-    pub fn clear_output(&mut self) -> bool {
+    /// Not while a plan runs, whose programs still write to it. The last
+    /// upload's link stays until it is hidden.
+    pub fn clear_output(&mut self) {
         if self.status == Status::Running {
-            return false;
+            return;
         }
 
-        self.wipe_output();
+        self.wipe();
         self.steps.clear();
         self.status = Status::Idle;
-        self.problem = None;
-        self.rejected = None;
-        self.refusal = None;
-        self.cancel_waits = false;
         self.mirror.clear();
-        true
     }
 
-    fn wipe_output(&mut self) {
+    /// Drops the output and the notices of the last run.
+    fn wipe(&mut self) {
         self.terminal = Terminal::new(self.terminal.size());
         self.output = false;
         self.review = Review::Whole;
+        self.problem = None;
+        self.rejected = None;
+        self.refusal = None;
+        self.stop = Stop::No;
+        self.others_run = false;
 
         // A running upload keeps its row, so its link still has a place
         // to arrive.
@@ -332,12 +341,27 @@ impl Console {
         self.status == Status::Running
     }
 
+    /// Holds `end`, the plan's finished report, until [`Console::settled`].
+    pub fn settle(&mut self, end: Report) {
+        self.settling = Some(end);
+    }
+
+    /// The plan ended and waits for the read after it, so it has nothing
+    /// left to stop.
+    pub const fn settling(&self) -> bool {
+        self.settling.is_some()
+    }
+
+    pub const fn settled(&mut self) -> Option<Report> {
+        self.settling.take()
+    }
+
     pub const fn refusal(&self) -> Option<ConsoleRefusal> {
         self.refusal
     }
 
-    pub const fn cancel_waits(&self) -> bool {
-        self.cancel_waits
+    pub const fn others_run(&self) -> bool {
+        self.others_run && matches!(self.status, Status::Running)
     }
 }
 

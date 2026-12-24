@@ -3,54 +3,64 @@
 //! Apply, and a popover above it that lists them, each with its own remove
 //! button, and removes all after a question.
 
+mod apply_focus;
+mod back;
 mod bar;
 mod build;
 mod buttons;
 mod clear;
 mod held;
 mod place;
+mod rows;
 
 use std::borrow::Cow;
 
 use egui::{
-    Context, CornerRadius, Frame, Id, Label, LayerId, Popup, PopupCloseBehavior, PopupKind, Rect,
+    Context, CornerRadius, Frame, Id, LayerId, Popup, PopupCloseBehavior, PopupKind, Rect,
     RectAlign, Stroke, Ui, vec2,
 };
-use toolbox_core::domains::AurPackages;
-use toolbox_core::{ChangeView, Domain as _};
-use toolbox_gui_kit::fonts::{BODY, SMALL, Weight};
+use toolbox_core::ChangeView;
+use toolbox_gui_kit::fonts::{SMALL, Weight};
 use toolbox_gui_kit::frost::{self, Glass};
 use toolbox_gui_kit::motion::{self, Timing};
 use toolbox_gui_kit::theme::{POPOVER_RADIUS, show_scroll};
-use toolbox_gui_kit::widgets::{ButtonKind, Tone, icon_button, pill_button, rich, split_row, tag};
-use toolbox_gui_kit::{UiExt as _, icons, tokens};
+use toolbox_gui_kit::widgets::{ButtonKind, pill_button, rich, scroll_by_page_keys};
+use toolbox_gui_kit::{UiExt as _, tokens};
 use toolbox_plan::PackageName;
 
-use self::bar::count_text;
+pub use self::apply_focus::focus_apply_on_open;
+pub use self::back::give_back;
 pub use self::bar::footer;
+use self::bar::{arrival, count_label, count_least};
 pub use self::build::BuildNote;
-use self::buttons::{apply_button, apply_pill, review_button};
+use self::buttons::{Look, Toggle, apply_button, apply_pill, review_button};
 use self::clear::ask_to_clear;
 pub use self::held::HoldReason;
 use self::held::unread;
 use self::place::{Fit, place};
 use super::PANE_TITLE;
-use crate::command::{AppCommand, CommandSender, PackagesCommand, UiCommand};
+use crate::command::{CommandSender, PackagesCommand, UiCommand};
 use crate::i18n;
 use crate::i18n::Arg;
-use crate::i18n::changes::sentence;
 
 #[derive(Debug, Default)]
 pub struct ChangesState {
     pub open: bool,
     /// A key opened the popover, so it shows at once rather than rising.
     pub keyed: bool,
-    /// A destructive command waiting for the user's yes, which the app
-    /// sets. Its question shows over the window.
-    pub confirming: Option<UiCommand>,
+    pub clear: Clear,
     /// The popover closed since the app last took this, by Review, Escape or
     /// a click beside it. A waiting Apply is dropped then.
     pub dismissed: bool,
+}
+
+/// Whether removing every change waits for the user's yes. The app sets it,
+/// and the question shows over the window.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Clear {
+    #[default]
+    Unasked,
+    Asking,
 }
 
 impl ChangesState {
@@ -60,9 +70,8 @@ impl ChangesState {
     }
 }
 
-/// Why Apply waits, and the sentence it shows. The
-/// sentence names the packages a build waits for, so it is built with its
-/// arguments.
+/// Why Apply waits, and the sentence it shows. The sentence names the
+/// packages a build waits for, so it is built with its arguments.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Hold {
     pub reason: HoldReason,
@@ -76,11 +85,13 @@ pub struct Queued<'view> {
     /// The notes of the queued AUR builds, by package name.
     pub notes: &'view [(PackageName, BuildNote)],
     pub running: bool,
+    /// The run is the queue's own, not one of a page beside it.
+    pub applying: bool,
     pub console_open: bool,
 }
 
-fn count_words(ctx: &Context, count: usize, running: bool) -> Cow<'static, str> {
-    let id = if running {
+fn count_words(ctx: &Context, count: usize, applying: bool) -> Cow<'static, str> {
+    let id = if applying {
         "changes-running"
     } else {
         "changes-pill"
@@ -89,9 +100,19 @@ fn count_words(ctx: &Context, count: usize, running: bool) -> Cow<'static, str> 
     i18n::text_with(ctx, id, &[("count", Arg::from(count))])
 }
 
+/// The least width [`inline`] takes: Review as its icon, and Apply. The
+/// count gives way.
+pub(super) fn inline_least(ui: &Ui, queued: Queued<'_>) -> f32 {
+    if queued.changes.is_empty() || queued.running {
+        0.0
+    } else {
+        Look::Icon.group_width(ui, Toggle::Review, true)
+    }
+}
+
 /// In the Console's header while it is open, so nothing floats over the
-/// rows above it: the count, Review and Apply. `ui` lays out right to
-/// left, beside the header's Close.
+/// rows above it: the count, Review and Apply. Review draws as its icon and
+/// the count goes where they would not fit, as in the footer.
 pub(super) fn inline(
     ui: &mut Ui,
     queued: Queued<'_>,
@@ -104,8 +125,17 @@ pub(super) fn inline(
     }
 
     let ctx = ui.ctx().clone();
-    let removes = queued.changes.iter().any(ChangeView::removes);
-    let count = ui.label(count_text(ui, queued));
+    let look = Look::fitting(ui, Toggle::Review, true);
+    let buttons = if queued.running {
+        0.0
+    } else {
+        ui.spacing().item_spacing.x + look.group_width(ui, Toggle::Review, true)
+    };
+
+    let room = ui.available_width() - buttons;
+    if room >= count_least(ui, queued) {
+        count_label(ui, queued, room);
+    }
 
     // A running plan cannot take another, and its header is full already.
     if queued.running {
@@ -113,13 +143,11 @@ pub(super) fn inline(
         return;
     }
 
-    let review = review_button(ui, state);
-    let (apply, show) = apply_button(ui, queued.held, commands, removes);
-    if show {
-        state.open = true;
-    }
+    let review = review_button(ui, state, look);
+    let apply = apply_button(ui, queued.held, commands);
 
-    let rect = apply.rect.union(review.rect).union(count.rect);
+    let rect = apply.rect.union(review.rect);
+    arrival::shield(ui, rect, "console");
     overlays(&ctx, (rect, ui.layer_id()), queued, state, commands);
 }
 
@@ -135,15 +163,16 @@ fn overlays(
         held,
         notes,
         running: _,
+        applying: _,
         console_open: _,
     } = queued;
 
-    // It rises from Review while egui fades it in. Closed, it
-    // goes at once, and the next opening starts low again. A key's opening
-    // does not rise.
+    // It rises from Review while egui fades it in. Closed, it goes at once,
+    // and the next opening starts low again. A key's opening does not rise.
     let id = popover_id();
     if state.open && core::mem::take(&mut state.keyed) {
         motion::settle(ctx, id.with("shown"), true);
+        apply_focus::focus_inside(ctx);
     }
 
     let timing = Timing::new(motion::POPOVER_ENTER, 0.0);
@@ -152,11 +181,11 @@ fn overlays(
     // egui puts every popup on the dialogs' layer, so over a dialog the
     // popover steps aside. It stays open and comes back after it.
     let dialog =
-        state.confirming.is_some() || ctx.memory(|memory| memory.top_modal_layer().is_some());
+        state.clear == Clear::Asking || ctx.memory(|memory| memory.top_modal_layer().is_some());
 
     if state.open && !dialog {
+        back::popover_shown(ctx);
         let rise = (1.0 - shown) * motion::POPOVER_RISE;
-        let was_open = state.open;
         popover_at(
             ctx,
             (anchor.0, anchor.1, rise),
@@ -166,17 +195,16 @@ fn overlays(
         );
 
         // egui closes it on a click beside it, which drops a waiting Apply.
-        state.dismissed |= was_open && !state.open;
+        state.dismissed |= !state.open;
     }
 
-    if state.confirming == Some(UiCommand::ClearChanges) {
-        ask_to_clear(ctx, list.len(), &mut state.confirming, commands);
+    if state.clear == Clear::Asking {
+        ask_to_clear(ctx, list.len(), &mut state.clear, commands);
     }
 }
 
 /// The popover above or below `review`, `rise` points from its resting
-/// place toward Review. egui closes it on a click beside it and on
-/// Escape.
+/// place toward Review. egui closes it on a click beside it and on Escape.
 fn popover_at(
     ctx: &Context,
     (review, parent, rise): (Rect, LayerId, f32),
@@ -272,15 +300,10 @@ fn popover(
     });
     ui.add_space(tokens.sizes.control_gap);
 
+    let view = Rect::from_min_size(ui.cursor().min, vec2(ui.available_width(), list));
     let scrolled = show_scroll(ui, egui::ScrollArea::vertical().max_height(list), |ui| {
-        for change in changes {
-            let note = notes
-                .iter()
-                .find(|(name, _)| name.as_str() == change.key && change.domain == AurPackages::ID)
-                .map(|(_, note)| note);
-
-            row(ui, change, note, commands);
-        }
+        rows::list(ui, changes, notes, commands);
+        scroll_by_page_keys(ui, view);
     });
 
     match held {
@@ -295,7 +318,10 @@ fn popover(
     ui.add_space(tokens.sizes.card_gap);
 
     list_footer(ui, changes.len(), held, commands);
-    (scrolled.inner_rect.height(), scrolled.content_size.y)
+
+    // egui reports `inner_rect` before it shrinks to a short list.
+    let whole = scrolled.content_size.y;
+    (scrolled.inner_rect.height().min(whole), whole)
 }
 
 /// Remove all at the left, Apply at the right. While the build orders of an
@@ -310,7 +336,10 @@ fn list_footer(ui: &mut Ui, count: usize, held: Option<&Hold>, commands: &Comman
 
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             let text = i18n::text_with(&ctx, "changes-apply-all", &[("count", Arg::from(count))]);
-            if apply_pill(ui, &text, held).clicked() {
+            let apply = apply_pill(ui, &text, held);
+            apply_focus::take(&ctx, &apply, held);
+
+            if apply.clicked() {
                 commands.send(UiCommand::Apply);
             }
 
@@ -324,50 +353,18 @@ fn list_footer(ui: &mut Ui, count: usize, held: Option<&Hold>, commands: &Comman
     });
 }
 
-fn row(ui: &mut Ui, change: &ChangeView, note: Option<&BuildNote>, commands: &CommandSender) {
-    let ctx = ui.ctx().clone();
-    let tokens = tokens::current(&ctx);
-    let words = sentence(&ctx, &change.summary);
-    let remove = i18n::text_with(&ctx, "changes-remove", &[("change", Arg::from(&words))]);
-
-    split_row(
-        ui,
-        tokens.sizes.remove_width,
-        |ui| {
-            ui.horizontal_top(|ui| {
-                let cell = tokens.sizes.dot_cell;
-                let (dot, _) = ui.allocate_exact_size(cell, egui::Sense::hover());
-                ui.painter()
-                    .circle_filled(dot.center(), cell.x / 2.0, tokens.accent);
-                ui.vertical(|ui| {
-                    ui.add(Label::new(rich(ui, &words, Weight::Regular, BODY, tokens.text)).wrap());
-                    if let Some(note) = note {
-                        build::lines(ui, &change.key, note);
-                    }
-
-                    if change.outcome.is_failed() {
-                        tag(ui, &i18n::text(&ctx, "change-unfinished"), Tone::Warning);
-                    }
-                });
-            });
-        },
-        |ui| {
-            if icon_button(ui, icons::WINDOW_CLOSE, &remove).clicked() {
-                commands.send(AppCommand::RemoveChange {
-                    domain: change.domain,
-                    key: change.key.clone(),
-                });
-            }
-        },
-    );
-    ui.add_space(tokens.sizes.tight_gap);
-}
-
 /// Whether the popover showed last frame, so a key handled before the
 /// footer draws can leave it to the popover.
-pub(super) fn popover_shows(ctx: &Context) -> bool {
+pub fn popover_shows(ctx: &Context) -> bool {
     let layer = LayerId::new(PopupKind::Popup.order(), popover_id());
     ctx.memory(|memory| memory.areas().is_visible(&layer))
+}
+
+/// Where the popover shows, if it does.
+pub fn popover_rect(ctx: &Context) -> Option<Rect> {
+    popover_shows(ctx)
+        .then(|| ctx.memory(|memory| memory.area_rect(popover_id())))
+        .flatten()
 }
 
 fn popover_id() -> Id {

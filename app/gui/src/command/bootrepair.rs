@@ -10,8 +10,8 @@ use super::{AppCommand, Command};
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum BootRepairCommand {
     Refresh,
-    /// Installs GRUB to `target` again (`Some`), or only writes the boot
-    /// menu again (`None`).
+    /// Installs the boot loader to `target` again, or only builds the boot
+    /// files again without one.
     Repair {
         system: RepairRoot,
         layout: Option<RootLayout>,

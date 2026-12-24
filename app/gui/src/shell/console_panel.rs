@@ -1,37 +1,37 @@
 mod controls;
 pub mod focus;
+mod header;
 mod idle;
 mod list;
+mod lock;
 mod mirror;
 mod output;
 mod rim;
 mod sheet;
+mod state;
 
 #[cfg(any(test, feature = "testing"))]
 pub use sheet::layer;
 pub use sheet::{Place, cover, out};
+pub use state::end_words;
 #[cfg(test)]
 mod tests;
 
-use std::borrow::Cow;
-
-use egui::{
-    Align, Context, CornerRadius, Frame, Id, Label, Layout, Rect, Response, Ui, UiBuilder, vec2,
-};
+use egui::{Align, Context, CornerRadius, Frame, Id, Rect, Response, Ui, vec2};
 use list::steps;
-use toolbox_core::features::console::ending::Ending;
 use toolbox_core::features::console::{HelperFailure, REVIEW_HISTORY_LINES};
-use toolbox_gui_kit::fonts::{SECTION, SMALL, Weight};
+use toolbox_core::features::services::daemon_reload;
+use toolbox_gui_kit::fonts::SMALL;
 use toolbox_gui_kit::terminal_view::TerminalView;
 use toolbox_gui_kit::theme::CARD_RADIUS;
-use toolbox_gui_kit::widgets::{Tone, banner, push_height, rich, status_word};
+use toolbox_gui_kit::widgets::{Tone, banner, selected_focus_line};
 use toolbox_gui_kit::{UiExt as _, tokens};
 use toolbox_plan::StepId;
 use toolbox_plan::protocol::Mode;
 use toolbox_system::pkexec::Refusal;
 
 use crate::apply::Problem;
-use crate::command::{AppCommand, CommandSender, UiCommand};
+use crate::command::{AppCommand, Command, CommandSender, UiCommand};
 use crate::console::{Console, ConsoleRefusal, Status, StepRow, StepState};
 use crate::i18n;
 use crate::i18n::Arg;
@@ -56,23 +56,26 @@ pub struct At {
     /// A config file's editor runs. The page that tells how to go on lies
     /// under the sheet.
     pub editing: bool,
+    /// Whether pacman's database is locked, as last read.
+    pub locked: bool,
 }
 
-/// Draws the sheet at its place over the page. `pill` draws the queued
-/// changes into the header, right to left beside Close. Returns the sheet's
+/// Draws the sheet at its place over the page. `queue` is the least width of
+/// the queued changes and what draws them into the header. Returns the sheet's
 /// rect while any of it shows, so the footer and the toasts keep clear.
 pub fn show(
     ctx: &Context,
     at: At,
     console: &mut Console,
     commands: &CommandSender,
-    pill: impl FnOnce(&mut Ui),
+    queue: (f32, impl FnOnce(&mut Ui)),
 ) -> Option<Rect> {
     let _ui = tracing::trace_span!("console ui").entered();
     let At {
         sheet,
         place,
         editing,
+        locked,
     } = at;
 
     let tokens = tokens::current(ctx);
@@ -87,28 +90,28 @@ pub fn show(
         .inner_margin(tokens.sizes.sheet_padding);
 
     if sheet.open && sheet::escape_closes(ctx) {
-        commands.send(UiCommand::ToggleConsole);
+        commands.send(Command::Keyed(UiCommand::ToggleConsole));
     }
 
     let grip = i18n::text(ctx, "console-resize");
     let shown = sheet::show(ctx, place, &grip, frame, |ui| {
         ui.name_pane(&i18n::text(ui.ctx(), "pane-console"));
-        header(ui, console, sheet.mode, commands, pill);
+        header::show(ui, console, sheet.mode, commands, queue);
         notices(ui, console, editing);
         output::share(ui, console, commands);
         steps(ui, console.steps(), sheet.mode);
         mirror::offer(ui, console, commands);
+        lock::hint(ui, console, locked, commands);
         terminal(ui, console, commands);
-    });
+    })?;
 
     if shown.dragged_shut {
         commands.send(UiCommand::ToggleConsole);
     }
 
-    shown.rect
+    Some(shown.rect)
 }
 
-/// The ids are literals, so grep and the catalog checks see each one.
 const fn refusal_id(refusal: Refusal) -> &'static str {
     match refusal {
         Refusal::Dismissed => "refusal-dismissed",
@@ -131,94 +134,6 @@ const fn helper_id(kind: HelperFailure) -> &'static str {
     }
 }
 
-fn ending_word(ctx: &Context, ending: Ending) -> (Cow<'static, str>, Tone) {
-    match ending {
-        Ending::Applied => (i18n::text(ctx, "console-status-succeeded"), Tone::Success),
-        Ending::Partly { skipped } => (
-            i18n::text_with(
-                ctx,
-                "console-status-partly",
-                &[("count", Arg::from(skipped))],
-            ),
-            Tone::Success,
-        ),
-        Ending::Nothing => (i18n::text(ctx, "console-status-nothing"), Tone::Success),
-        Ending::Tested => (i18n::text(ctx, "console-status-tested"), Tone::Neutral),
-    }
-}
-
-fn header(
-    ui: &mut Ui,
-    console: &Console,
-    mode: Mode,
-    commands: &CommandSender,
-    pill: impl FnOnce(&mut Ui),
-) {
-    let ctx = ui.ctx().clone();
-    let tokens = tokens::current(&ctx);
-
-    controls::review_hint(ui, console, commands);
-
-    // The row is as tall as the push buttons it holds, so the title, the
-    // status and the buttons share one middle.
-    let row = vec2(ui.available_width(), push_height(ui));
-    ui.allocate_ui_with_layout(row, Layout::left_to_right(Align::Center), |ui| {
-        ui.label(rich(
-            ui,
-            &i18n::text(&ctx, "console-title"),
-            Weight::Bold,
-            SECTION,
-            tokens.text,
-        ));
-        ui.add_space(tokens.sizes.caption_gap);
-        match console.status() {
-            Status::Idle => status_word(ui, &i18n::text(&ctx, "console-idle"), Tone::Neutral),
-            Status::Running => status_word(
-                ui,
-                &i18n::text(&ctx, "console-status-running"),
-                Tone::Accent,
-            ),
-            Status::Succeeded => {
-                let (text, tone) = ending_word(&ctx, console.ending(mode));
-                status_word(ui, &text, tone)
-            }
-            Status::Failed => {
-                status_word(ui, &i18n::text(&ctx, "console-status-failed"), Tone::Error)
-            }
-        };
-
-        // The hint takes the room between the state and the controls, cut
-        // there, so a long state or pill never pushes the controls out.
-        let state_end = ui.cursor().min.x + tokens.sizes.caption_gap;
-        let controls = controls::show(ui, console, commands, pill);
-        let room = Rect::from_x_y_ranges(
-            state_end..=(controls - tokens.sizes.caption_gap).max(state_end),
-            ui.min_rect().y_range(),
-        );
-
-        // Shown whole or not at all: a cut hint reads as a broken sentence.
-        let hint = i18n::text(&ctx, "console-leave-hint");
-        let words = rich(ui, &hint, Weight::Regular, SMALL, tokens.secondary);
-
-        let body = egui::TextStyle::Body;
-        let width = egui::WidgetText::from(words.clone()).into_galley(
-            ui,
-            Some(egui::TextWrapMode::Extend),
-            f32::INFINITY,
-            body,
-        );
-
-        if width.size().x <= room.width() {
-            let builder = UiBuilder::new()
-                .max_rect(room)
-                .layout(Layout::left_to_right(Align::Center));
-
-            ui.scope_builder(builder, |ui| ui.add(Label::new(words)));
-        }
-    });
-    ui.add_space(tokens.sizes.heading_gap);
-}
-
 fn notices(ui: &mut Ui, console: &Console, editing: bool) {
     let ctx = ui.ctx().clone();
     let mut notice = |tone: Tone, text: &str| {
@@ -233,9 +148,21 @@ fn notices(ui: &mut Ui, console: &Console, editing: bool) {
     if let Some(refusal) = console.refusal() {
         let id = match refusal {
             ConsoleRefusal::Busy => "console-busy",
+            ConsoleRefusal::CutOff => "console-cut-off",
         };
 
         notice(Tone::Warning, &i18n::text(&ctx, id));
+    }
+
+    if let Some((unit, scope)) = console.older_file() {
+        let unit = ("unit", Arg::from(unit.as_str()));
+        let command = ("command", Arg::from(daemon_reload(scope)));
+        let older = i18n::text_with(&ctx, "console-older-unit-file", &[unit, command]);
+        notice(Tone::Warning, &older);
+    }
+
+    if console.others_run() {
+        notice(Tone::Neutral, &i18n::text(&ctx, "console-others-run"));
     }
 
     if console.cancel_waits() {
@@ -274,6 +201,15 @@ fn notices(ui: &mut Ui, console: &Console, editing: bool) {
     }
 }
 
+/// A warning with one button, true once it is pressed.
+fn warning_with_answer(ui: &mut Ui, text_id: &'static str, answer_id: &'static str) -> bool {
+    let text = i18n::text(ui.ctx(), text_id);
+    let answer = i18n::text(ui.ctx(), answer_id);
+    let pressed = banner(ui, Tone::Warning, &text, &[&answer]).value.is_some();
+    ui.add_space(ui.tokens().sizes.control_gap);
+    pressed
+}
+
 fn terminal(ui: &mut Ui, console: &mut Console, commands: &CommandSender) {
     let tokens = tokens::current(ui.ctx());
     let label = i18n::text(ui.ctx(), "console-terminal");
@@ -294,12 +230,19 @@ fn terminal(ui: &mut Ui, console: &mut Console, commands: &CommandSender) {
                 .corner_radius(CornerRadius::same(CARD_RADIUS))
                 .inner_margin(tokens.sizes.terminal_padding)
                 .show(ui, |ui| {
-                    TerminalView::new(console.terminal_mut(), &label)
-                        .hint(&hint)
+                    let view = TerminalView::new(console.terminal_mut(), &label)
                         .ground(fill)
                         .running(running)
-                        .show(ui)
+                        .empty(idle);
+
+                    if running { view.hint(&hint) } else { view }.show(ui)
                 });
+
+            // Without the cursor of a run nothing else shows a key's focus.
+            if !running {
+                let (response, rect) = (&framed.inner.response, framed.response.rect);
+                selected_focus_line(ui, response, rect, CARD_RADIUS, tokens.accent_tint);
+            }
 
             framed.inner
         })
@@ -307,12 +250,13 @@ fn terminal(ui: &mut Ui, console: &mut Console, commands: &CommandSender) {
 
     // An empty terminal showed only its cursor, which says nothing about
     // what it is for.
-    if idle {
+    if idle && !running {
         let ran = console.status() != Status::Idle;
         idle::idle_hint(ui, output.response.rect, ran);
     }
 
-    let focused = output.response.has_focus();
+    focus::give_to_editor(ui.ctx(), console, &output.response);
+    let focused = running && output.response.has_focus();
     sheet::terminal_focused(ui.ctx(), focused);
 
     if !output.bytes.is_empty() {
@@ -324,16 +268,25 @@ fn terminal(ui: &mut Ui, console: &mut Console, commands: &CommandSender) {
     }
 }
 
-/// Brings the running step into view once as it starts, so a reader who
-/// scrolls away keeps the place until the next step runs.
-fn follow_running(ui: &Ui, step: &StepRow, row: &Response) {
-    if step.state != StepState::Running {
-        return;
-    }
+/// The step to have in view: the running one, and after the run the first
+/// that failed.
+fn followed(steps: &[StepRow]) -> Option<&StepRow> {
+    let first = |wanted: fn(StepState) -> bool| steps.iter().find(|step| wanted(step.state));
+    let going = first(|state| matches!(state, StepState::Running | StepState::Waiting));
+    let Some(step) = going else {
+        return first(|state| matches!(state, StepState::Failed(_)));
+    };
 
-    let shown = Id::unique("console-running-step");
-    if ui.data(|data| data.get_temp::<StepId>(shown)) != Some(step.id) {
+    (step.state == StepState::Running).then_some(step)
+}
+
+/// Brings the step into view once as it starts or fails the run, so a
+/// reader who scrolls away keeps the place until then.
+fn follow(ui: &Ui, step: &StepRow, row: &Response) {
+    let shown = Id::unique("console-followed-step");
+    let now = (step.id, step.state);
+    if ui.data(|data| data.get_temp::<(StepId, StepState)>(shown)) != Some(now) {
         row.scroll_to_me(Some(Align::Center));
-        ui.data_mut(|data| data.insert_temp(shown, step.id));
+        ui.data_mut(|data| data.insert_temp(shown, now));
     }
 }

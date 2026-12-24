@@ -6,6 +6,7 @@ use toolbox_appmenu::{Entry, Item, Menu, Modifier, Toggle};
 use super::{MenuBar, MenuState, Shown, menu};
 use crate::command::UiCommand;
 use crate::page::PageId;
+use crate::pages::QueueShown;
 use crate::zoom::Zoom;
 
 /// A desktop's menu bar that keeps every menu it was given.
@@ -41,6 +42,7 @@ fn state() -> MenuState {
         sidebar_expanded: true,
         console_open: false,
         queued: false,
+        queue_shown: QueueShown::Always,
         zoom: Zoom::default(),
     }
 }
@@ -144,6 +146,26 @@ fn nothing_applies_the_queue_and_review_waits_for_a_change() {
     let review = item(&queued, "appmenu-file", UiCommand::ReviewChanges);
     assert!(review.enabled);
     assert_eq!(review.label, "appmenu-review-and-apply");
+}
+
+/// The Setup Assistant's steps and Boot Repair show no queue, its Summary
+/// only the list.
+#[test]
+fn the_queue_entries_wait_on_a_page_that_hides_the_queue() {
+    let entries = |queue_shown| {
+        let menu = built(&MenuState {
+            queued: true,
+            queue_shown,
+            ..state()
+        });
+
+        [UiCommand::ReviewChanges, UiCommand::ClearChanges]
+            .map(|command| item(&menu, "appmenu-file", command).enabled)
+    };
+
+    assert_eq!(entries(QueueShown::Always), [true, true]);
+    assert_eq!(entries(QueueShown::Never), [false, false]);
+    assert_eq!(entries(QueueShown::WhileReviewing), [true, false]);
 }
 
 #[test]

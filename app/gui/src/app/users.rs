@@ -26,8 +26,7 @@ impl App {
                 self.services.users.set_refusal(refusal);
             }
             UsersCommand::SetPassword { user, password } => {
-                let snapshot = self.current_snapshot();
-                let result = plan_set_password(&user, password, &snapshot).and_then(|plan| {
+                let result = plan_set_password(&user, password, &self.seen).and_then(|plan| {
                     if !self.run_unseen(plan, Owner::Users) {
                         return Err(Refusal::Busy);
                     }

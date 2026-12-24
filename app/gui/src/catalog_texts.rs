@@ -10,10 +10,21 @@ mod nested;
 use std::borrow::Cow;
 
 use egui::Context;
-use toolbox_catalog::{CatalogError, RuleError};
+use toolbox_catalog::{CatalogError, LoadProblem, RuleError};
 use toolbox_text::OutsideText;
 
 use crate::i18n::{self, Arg};
+
+/// Every file of `problem` with its sentence, one on each line.
+pub fn files(ctx: &Context, problem: &LoadProblem) -> String {
+    let sentences: Vec<String> = problem
+        .problems
+        .iter()
+        .map(|failed| file(ctx, failed))
+        .collect();
+
+    sentences.join("\n")
+}
 
 /// The sentence of a file that failed to load, with its problem in it.
 pub fn file(ctx: &Context, failed: &CatalogError) -> String {
@@ -63,7 +74,7 @@ fn file_words(ctx: &Context, failed: &CatalogError) -> Cow<'static, str> {
 
 /// The sentence of a problem of the catalog, its values as arguments.
 pub fn problem_text(ctx: &Context, problem: &RuleError) -> Cow<'static, str> {
-    let plain = |id: &str| plain_text(ctx, id);
+    let plain = |id: &str| i18n::text(ctx, id);
     let escaped = |id: &str, value: &str| escaped_text(ctx, id, value);
     let counted = |id: &str, value: usize| counted_text(ctx, id, value);
 
@@ -127,10 +138,6 @@ fn cycle(ids: &[String]) -> String {
     let first = ids.first().map_or("", String::as_str);
 
     format!("{} -> {first}", ids.join(" -> "))
-}
-
-fn plain_text(ctx: &Context, id: &str) -> Cow<'static, str> {
-    i18n::text(ctx, id)
 }
 
 fn escaped_text(ctx: &Context, id: &str, value: &str) -> Cow<'static, str> {

@@ -33,10 +33,12 @@ pub fn steps() -> Vec<Step> {
 }
 
 /// The details of pacman itself on Arch, where its databases exist: one
-/// dependency followed, the way back and the optional-only dependencies.
+/// dependency followed, the way back and the optional-only dependencies. Then
+/// a package that conflicts with a queued one is refused.
 #[must_use = "the steps do nothing until a suite runs them"]
 pub fn arch_steps() -> Vec<Step> {
     let [field, name] = Step::type_into("Search packages", "pacman");
+    let [page_search, docker] = Step::type_into("Search this page", "docker");
 
     vec![
         Step::WaitGone("Reading the system…"),
@@ -44,10 +46,7 @@ pub fn arch_steps() -> Vec<Step> {
         Step::WaitGone("Reading the package lists…"),
         field,
         name,
-        Step::Click {
-            role: Some(Role::ListItem),
-            label: "pacman",
-        },
+        Step::row("pacman"),
         Step::Wait {
             role: Some(Role::Heading),
             label: "Depends on",
@@ -66,10 +65,36 @@ pub fn arch_steps() -> Vec<Step> {
             label: "pacman",
         },
         Step::Shot("packages-closed"),
+        // The click on the row took the focus from the search.
+        Step::field("Search packages"),
         Step::shortcut(Key::A),
         Step::press(Key::Backspace),
         Step::button("Optional"),
         Step::Shot("packages-optional"),
+        // Docker and the docker command of Podman install the same file.
+        Step::shortcut(Key::Num3),
+        page_search,
+        docker,
+        Step::button("Install Docker"),
+        Step::button("Install Podman"),
+        Step::button("Install Podman Docker"),
+        Step::WaitContaining("docker is queued for install and conflicts"),
+        Step::Shot("packages-conflict"),
+    ]
+}
+
+/// The Packages page with the AUR chip on and nothing searched for.
+fn aur_list() -> Vec<Step> {
+    vec![
+        Step::WaitGone("Reading the system…"),
+        Step::shortcut(Key::Num6),
+        Step::WaitContaining("The packages of the repositories"),
+        Step::WaitGone("Reading the package lists…"),
+        // In `all` the packages suite left a search in the field.
+        Step::field("Search packages"),
+        Step::shortcut(Key::A),
+        Step::press(Key::Backspace),
+        Step::button("AUR"),
     ]
 }
 
@@ -77,69 +102,38 @@ pub fn arch_steps() -> Vec<Step> {
 /// question, so nothing is queued.
 #[must_use = "the steps do nothing until a suite runs them"]
 pub fn aur_steps() -> Vec<Step> {
-    vec![
-        Step::WaitGone("Reading the system…"),
-        Step::shortcut(Key::Num6),
-        Step::WaitContaining("The packages of the repositories"),
-        Step::WaitGone("Reading the package lists…"),
-        // In `all` the packages suite left a search in the field.
-        Step::Click {
-            role: Some(Role::TextInput),
-            label: "Search packages",
-        },
-        Step::shortcut(Key::A),
-        Step::press(Key::Backspace),
-        Step::button("AUR"),
+    let mut steps = aur_list();
+    steps.extend([
         Step::Wait {
             role: Some(Role::ListItem),
             label: "paru-bin",
         },
         Step::Shot("packages-aur"),
-        Step::Click {
-            role: Some(Role::ListItem),
-            label: "paru-bin",
-        },
+        Step::row("paru-bin"),
         Step::wait("https://aur.archlinux.org/packages/paru-bin"),
         Step::Shot("packages-aur-detail"),
-        Step::Click {
-            role: Some(Role::ListItem),
-            label: "yay-bin",
-        },
+        Step::row("yay-bin"),
         Step::wait("Install yay-bin"),
         Step::click("Install yay-bin"),
         Step::wait("Build yay-bin from the AUR?"),
         Step::Shot("packages-aur-install"),
         Step::button("Cancel"),
         Step::WaitGone("Build yay-bin from the AUR?"),
-        Step::Click {
-            role: Some(Role::ListItem),
-            label: "yay-bin",
-        },
+        Step::row("yay-bin"),
         Step::wait("Install yay-bin"),
-    ]
+    ]);
+
+    steps
 }
 
 /// Queued AUR builds whose orders the sample source answers: octopi-git gets
 /// its order and shows what it builds, toolbox-sample-git has none and holds
 /// Apply with the reason. A dry run skips the user steps, so the review that
-/// waits for Continue is not reached here.
+/// waits for Build Package is not reached here.
 pub fn aur_orders_steps() -> Vec<Step> {
-    vec![
-        Step::WaitGone("Reading the system…"),
-        Step::shortcut(Key::Num6),
-        Step::WaitContaining("The packages of the repositories"),
-        Step::WaitGone("Reading the package lists…"),
-        Step::Click {
-            role: Some(Role::TextInput),
-            label: "Search packages",
-        },
-        Step::shortcut(Key::A),
-        Step::press(Key::Backspace),
-        Step::button("AUR"),
-        Step::Click {
-            role: Some(Role::ListItem),
-            label: "octopi-git",
-        },
+    let mut steps = aur_list();
+    steps.extend([
+        Step::row("octopi-git"),
         Step::wait("Install octopi-git"),
         Step::click("Install octopi-git"),
         Step::wait("Build octopi-git from the AUR?"),
@@ -148,10 +142,7 @@ pub fn aur_orders_steps() -> Vec<Step> {
         Step::click("Review"),
         Step::WaitContaining("Builds alpm_octopi_utils-git, octopi-git."),
         Step::Shot("packages-aur-orders-ready"),
-        Step::Click {
-            role: Some(Role::ListItem),
-            label: "toolbox-sample-git",
-        },
+        Step::row("toolbox-sample-git"),
         Step::wait("Install toolbox-sample-git"),
         Step::click("Install toolbox-sample-git"),
         Step::wait("Build toolbox-sample-git from the AUR?"),
@@ -159,5 +150,7 @@ pub fn aur_orders_steps() -> Vec<Step> {
         Step::WaitGone("Build toolbox-sample-git from the AUR?"),
         Step::WaitContaining("toolbox-sample-git was taken out of the queue"),
         Step::Shot("packages-aur-orders-missing"),
-    ]
+    ]);
+
+    steps
 }

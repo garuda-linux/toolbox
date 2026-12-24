@@ -3,7 +3,10 @@ use egui_kittest::kittest::Queryable as _;
 use toolbox_core::features::{GuardHold, ReadPart, ReadState};
 
 use super::unread;
-use crate::command::{Command, CommandReceiver, PackagesCommand, UsersCommand, channel};
+use crate::command::{
+    AppCommand, Command, CommandReceiver, PackagesCommand, UsersCommand, channel,
+};
+use crate::i18n;
 use crate::shell::{Hold, HoldReason};
 
 const UNREAD_LOCKS: HoldReason =
@@ -11,18 +14,17 @@ const UNREAD_LOCKS: HoldReason =
 const WAIT_LOCKS: HoldReason =
     HoldReason::Guard(GuardHold::Part(ReadPart::Locks, ReadState::Waiting));
 
-/// A hold whose sentence is not needed by the reasons that look it up.
-fn hold(reason: HoldReason) -> Hold {
+fn hold(ctx: &egui::Context, reason: HoldReason) -> Hold {
     Hold {
         reason,
-        text: String::new(),
+        text: i18n::text(ctx, reason.text_id()).into_owned(),
     }
 }
 
 fn shown(reason: HoldReason) -> egui_kittest::Harness<'static, CommandReceiver> {
     let (sender, receiver) = channel();
     let mut harness = toolbox_gui_kit::testing::harness(500.0, 200.0).build_ui_state(
-        move |ui, _: &mut CommandReceiver| unread(ui, &hold(reason), &sender),
+        move |ui, _: &mut CommandReceiver| unread(ui, &hold(ui.ctx(), reason), &sender),
         receiver,
     );
 
@@ -67,14 +69,12 @@ fn an_aur_list_that_could_not_be_read_is_read_again_on_the_button() {
     );
 }
 
-/// The banner of a build without its order names the package, and Read again
-/// reads the orders of the queue once more.
 #[test]
 fn a_build_without_its_order_names_it_and_read_again_reads_the_orders() {
     let (sender, receiver) = channel();
     let named = Hold {
         reason: HoldReason::Orders,
-        text: "Apply waits for a build order. no-such-package has no build order: the AUR does not have it.".to_owned(),
+        text: "Apply waits for a build order. no-such-package has no build order: it or a package it needs is not in the AUR.".to_owned(),
     };
 
     let mut harness = toolbox_gui_kit::testing::harness(500.0, 200.0).build_ui_state(
@@ -92,6 +92,16 @@ fn a_build_without_its_order_names_it_and_read_again_reads_the_orders() {
     assert_eq!(
         read_again(&mut harness),
         [Command::from(PackagesCommand::ReadOrders)]
+    );
+}
+
+#[test]
+fn a_failed_first_read_reads_the_system_again_on_the_button() {
+    let mut harness = shown(HoldReason::FirstReadFailed);
+
+    assert_eq!(
+        read_again(&mut harness),
+        [Command::from(AppCommand::ReadSystem)]
     );
 }
 
@@ -115,7 +125,7 @@ fn the_banner_stays_while_the_part_is_read_again() {
     let reason = std::rc::Rc::new(core::cell::Cell::new(UNREAD_LOCKS));
     let shown_reason = std::rc::Rc::clone(&reason);
     let mut harness = toolbox_gui_kit::testing::harness(500.0, 200.0).build_ui_state(
-        move |ui, _: &mut CommandReceiver| unread(ui, &hold(shown_reason.get()), &sender),
+        move |ui, _: &mut CommandReceiver| unread(ui, &hold(ui.ctx(), shown_reason.get()), &sender),
         receiver,
     );
 

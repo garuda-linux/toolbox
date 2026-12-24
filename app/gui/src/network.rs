@@ -26,6 +26,7 @@ use toolbox_state::network::{
 use toolbox_system::ConnectivityCheck;
 
 use crate::read::Read;
+use crate::refused::{Refused, Slot};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct StatusRead {
@@ -59,20 +60,19 @@ pub struct Network {
     status: Option<StatusRead>,
     connectivity: Option<Connectivity>,
     hardware: Option<Hardware>,
-    /// `None` while loading and when NetworkManager does not run: no card.
-    interfaces: Option<Vec<InterfaceCard>>,
+    interfaces: Read<Vec<InterfaceCard>>,
     address: Address,
-    /// The last radio switch failed. A later one that works or a Refresh
+    /// A radio switch failed. The next click on a switch or a Refresh
     /// clears it.
     radio_failed: bool,
     /// The radios and routes are read and their answer is not in yet.
     status_reading: bool,
-    refusal: Option<NetworkRefusal>,
-    /// `None` in tests that need no reads: nothing is read.
+    refusal: Slot<NetworkRefusal>,
+    /// `None` in tests that need no reads.
     jobs: Option<Jobs>,
 }
 
-pub type NetworkRefusal = crate::refused::Refused<toolbox_core::features::network::Refusal>;
+pub type NetworkRefusal = Refused<toolbox_core::features::network::Refusal>;
 
 impl Network {
     pub fn new(setup: Option<NetworkSetup>, ctx: egui::Context) -> Self {
@@ -86,8 +86,7 @@ impl Network {
         self.status.as_ref()
     }
 
-    /// Whether the radios and routes are read, for a Read again that spins
-    /// meanwhile.
+    /// Whether the radios and routes are read.
     pub const fn reading(&self) -> bool {
         self.status_reading
     }
@@ -100,8 +99,8 @@ impl Network {
         self.hardware.as_ref()
     }
 
-    pub fn interfaces(&self) -> Option<&[InterfaceCard]> {
-        self.interfaces.as_deref()
+    pub const fn interfaces(&self) -> &Read<Vec<InterfaceCard>> {
+        &self.interfaces
     }
 
     pub const fn address(&self) -> &Address {
@@ -130,7 +129,8 @@ impl Network {
         self.read_all(ConnectivityCheck::Again);
     }
 
-    pub fn set_radio(&self, target: RadioTarget, switch: RadioSwitch) {
+    pub fn set_radio(&mut self, target: RadioTarget, switch: RadioSwitch) {
+        self.radio_failed = false;
         if let Some(jobs) = &self.jobs {
             jobs.set_radio(target, switch);
         }
@@ -172,7 +172,21 @@ impl Network {
     /// The cards a page test shows, with the rest of the state.
     #[must_use = "the cards are kept in the state it returns"]
     pub fn with_interfaces(mut self, cards: Vec<InterfaceCard>) -> Self {
-        self.interfaces = Some(cards);
+        self.interfaces = Read::Known(cards);
+        self
+    }
+
+    /// The state after NetworkManager failed to name the interfaces.
+    #[must_use = "the failure is kept in the state it returns"]
+    pub fn with_failed_interfaces(mut self) -> Self {
+        self.interfaces = Read::Failed;
+        self
+    }
+
+    /// The state after a radio switch that failed.
+    #[must_use = "the failure is kept in the state it returns"]
+    pub const fn with_failed_switch(mut self) -> Self {
+        self.radio_failed = true;
         self
     }
 

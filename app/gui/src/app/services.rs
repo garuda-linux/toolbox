@@ -2,10 +2,12 @@
 //! service's reports, the snapshot and what the page services took in.
 
 mod aur_upgrade;
+mod finished;
 mod orders;
 
 use std::sync::Arc;
 
+use toolbox_core::StepEnd;
 use toolbox_core::features::PlanEnd;
 use toolbox_core::features::packages::aur::AurNames;
 use toolbox_gui_kit::toasts;
@@ -15,46 +17,25 @@ use toolbox_services::boot_menu::Menu;
 #[cfg(feature = "testing")]
 use toolbox_services::locks::Locks;
 use toolbox_services::unprobed::{Needs, UnprobedReads, joined};
-use toolbox_state::Snapshot;
 use toolbox_state::accounts::AccountLockFlags;
 use toolbox_state::boot::{BootLoader, CurrentLoader};
-use toolbox_system::Notification;
 
+pub(in crate::app) use self::orders::{HeldPlan, Holds, HoldsKey};
 use super::App;
 use crate::apply::{ApplyCommand, Report};
 use crate::console::StepState;
 use crate::i18n;
 use crate::page_service::Services;
-use crate::pages::LastPlan;
+use crate::pages::{LastPlan, Running};
+use crate::reader::fresh;
 use crate::shell::HoldReason;
+use crate::snapshot::SnapshotRead;
 
 /// The program output one frame feeds to the Console's terminal. A
 /// program that prints faster than that still leaves the window usable.
 const REPORT_BUDGET: usize = 128 * 1024;
 
 impl App {
-    /// A bubble only while the user looks elsewhere. The Console says the
-    /// same to a user who watches.
-    fn notify_finished(&self, ctx: &egui::Context, end: PlanEnd) {
-        let Some(notifier) = &self.notifier else {
-            return;
-        };
-
-        if ctx.input(looked_at) {
-            return;
-        }
-
-        let (summary, body) = match end {
-            PlanEnd::Succeeded => ("notify-applied", "notify-applied-body"),
-            PlanEnd::Failed => ("notify-failed", "notify-failed-body"),
-        };
-
-        notifier.show(Notification {
-            summary: i18n::text(ctx, summary).into_owned(),
-            body: i18n::text(ctx, body).into_owned(),
-        });
-    }
-
     pub(super) fn take_reports(&mut self, ctx: &egui::Context) {
         let (reports, more) = self
             .apply
@@ -67,36 +48,20 @@ impl App {
         }
 
         for report in reports {
-            let finished = match report {
-                Report::PlanStarted { plan, steps: _ } => {
-                    self.services_plan_started(ctx, plan);
-                    None
-                }
-                Report::Busy { plan } => {
-                    self.services_plan_refused(ctx, plan);
-                    None
-                }
-                Report::Step(_) | Report::Problem(_) | Report::CancelWaits => None,
-                Report::PlanFinished { plan: _, succeeded } => {
-                    let end = PlanEnd::of(succeeded);
-                    self.plan_finished(ctx, end);
-                    Some(end)
-                }
-            };
+            // The queue learns what the run did from the read after it, so
+            // the run shows as ended with that read.
+            let ended = matches!(report, Report::PlanFinished { succeeded: _ });
 
-            let cut = self.console.review_cut();
-            self.console.take(report);
-            if self.console.review_cut() && !cut {
-                self.send_apply(ApplyCommand::Cancel);
+            if ended && self.settles() {
+                self.console.settle(report);
+            } else {
+                self.take_report(ctx, report);
             }
 
-            // The ending reads the steps the finished report closed.
-            if let Some(end) = finished {
-                self.plans.finished += 1;
-                self.plans.last = Some(LastPlan {
-                    end,
-                    ending: self.console.ending(self.mode),
-                });
+            // Also after a write to a file of the user's own, which some
+            // probe may show.
+            if ended && !self.mode.is_dry_run() {
+                self.read_system();
             }
         }
 
@@ -107,44 +72,98 @@ impl App {
         }
     }
 
-    /// Every part learns that a plan ended, and the system is read again.
+    /// A dry run changes nothing to read, and without a reader no read comes.
+    const fn settles(&self) -> bool {
+        self.snapshot.is_some() && !self.mode.is_dry_run() && self.console.changes_system()
+    }
+
+    fn take_report(&mut self, ctx: &egui::Context, report: Report) {
+        let finished = match report {
+            Report::PlanStarted { plan, steps: _ } => {
+                self.services_plan_started(ctx, plan);
+                None
+            }
+            Report::Busy { plan } => {
+                self.services_plan_refused(ctx, plan);
+                None
+            }
+            // Nothing else on screen tells of it.
+            Report::CutOff => {
+                self.state.console_open = true;
+                None
+            }
+            Report::Step(_) | Report::Problem(_) | Report::OthersEnded | Report::CancelWaits => {
+                None
+            }
+            Report::PlanFinished { succeeded } => Some(succeeded),
+        };
+
+        let cut = self.console.review_cut();
+        self.console.take(report);
+        self.plans.running = Running::of(self.console.run_name());
+        if self.console.review_cut() && !cut {
+            self.send_apply(ApplyCommand::Cancel);
+        }
+
+        // Whether the run was stopped and its ending read the steps the
+        // finished report closed.
+        if let Some(succeeded) = finished {
+            let end = if self.console.stopped() {
+                PlanEnd::Stopped
+            } else {
+                PlanEnd::of(succeeded)
+            };
+
+            self.plan_finished(ctx, end);
+            self.plans.finished += 1;
+            self.plans.last = Some(LastPlan {
+                end,
+                ending: self.console.ending(self.mode),
+            });
+            self.tell_finished(ctx, end);
+        }
+    }
+
+    /// Every part learns that a plan ended.
     fn plan_finished(&mut self, ctx: &egui::Context, end: PlanEnd) {
         // A dry run skips every step, so nothing it planned counts as done
         // and no change learns that it failed.
         let steps = self.console.steps();
-        let ended = |id: StepId, well: fn(&StepState) -> bool| {
-            steps.iter().any(|step| step.id == id && well(&step.state))
+        let state = |id: StepId| {
+            let row = steps.iter().find(|step| step.id == id);
+            row.map(|step| step.state)
         };
 
-        let ended_well = |id: StepId| {
-            ended(id, |state| {
-                matches!(state, StepState::Succeeded | StepState::Skipped)
-            })
+        let step_end = |id: StepId| match state(id) {
+            Some(StepState::Succeeded | StepState::Skipped) => StepEnd::Well,
+            Some(StepState::Running | StepState::Cancelled | StepState::Failed(_)) => {
+                StepEnd::Badly
+            }
+            Some(StepState::Waiting | StepState::NotRun) | None => StepEnd::NeverRan,
         };
 
-        let well: &dyn Fn(StepId) -> bool = &ended_well;
+        let told: &dyn Fn(StepId) -> StepEnd = &step_end;
 
-        self.queue.plan_finished(
-            |id| ended(id, |state| *state == StepState::Succeeded),
-            (!self.mode.is_dry_run()).then_some(well),
-        );
+        self.queue
+            .plan_finished((!self.mode.is_dry_run()).then_some(told));
 
         self.services_plan_finished(ctx, end);
         self.close_after_run(ctx);
-
-        self.notify_finished(ctx, end);
-        self.toast_finished(ctx, end);
-
-        // A failed plan may have done part of its work too.
-        self.read_system();
     }
 
-    /// Reads the system again when the window comes back to the front, for
-    /// changes made outside the app meanwhile, and lets the queue meet each
-    /// new snapshot once.
+    /// Reads the system again when the window comes back to the front or
+    /// a watched file changed, for changes made outside the app meanwhile,
+    /// and lets the queue meet each new snapshot once.
     pub(super) fn take_reading(&mut self, ctx: &egui::Context) {
         let focused = ctx.input(looked_at);
-        if focused && !self.focused {
+        let files_changed = self
+            .system_files
+            .as_mut()
+            .is_some_and(|files| fresh(files).is_some());
+
+        // A run reads the system at its end, and one between its steps
+        // could settle it with a state that is not its last.
+        if (focused && !self.focused) || (files_changed && !self.console.running()) {
             self.read_system();
         }
 
@@ -158,7 +177,7 @@ impl App {
             return;
         };
 
-        let fresh = reading.latest().is_some_and(|probed| {
+        let is_new = reading.latest().is_some_and(|probed| {
             self.reading
                 .latest()
                 .is_none_or(|old| !Arc::ptr_eq(old, probed))
@@ -166,8 +185,18 @@ impl App {
 
         self.reading = reading;
         self.combine();
-        if fresh {
-            self.queue.meet(&self.seen);
+        if !self.reading.is_loading()
+            && let Some(end) = self.console.settled()
+        {
+            self.take_report(ctx, end);
+        }
+
+        if is_new {
+            if core::mem::take(&mut self.overtaken) {
+                self.read_system();
+            } else {
+                self.meet_queue(ctx);
+            }
 
             // An apply may have changed what /etc/skel holds.
             self.services.maintenance.restock();
@@ -176,6 +205,18 @@ impl App {
 
     pub(super) fn first_read(&self) -> bool {
         self.snapshot.is_some() && self.reading.get().is_none()
+    }
+
+    /// Apply's wait for the first read of the system, which after a failed
+    /// one says so, as no other read comes by itself.
+    pub(super) fn first_read_hold(&self) -> Option<HoldReason> {
+        self.first_read().then(|| {
+            if SnapshotRead::of(&self.reading) == SnapshotRead::FirstFailed {
+                HoldReason::FirstReadFailed
+            } else {
+                HoldReason::FirstRead
+            }
+        })
     }
 
     /// Whether the first read of the system has not ended yet.
@@ -197,17 +238,20 @@ impl App {
             || *services.users.locks() == Locks::Loading
     }
 
-    /// Why Apply waits. A guard that has not
-    /// checked a restored change fails closed. A read that failed says
-    /// so, as the Changes popover then offers to read it again. A queued
-    /// AUR build without its build order holds Apply until it is taken out.
+    /// Why Apply waits. A guard that has not checked a restored change
+    /// fails closed. A read that failed says so, as the Changes popover
+    /// then offers to read it again. A queued AUR build without its build
+    /// order holds Apply until it is taken out.
     pub(super) fn apply_held(&self) -> Option<HoldReason> {
         if self.console.running() {
-            return Some(HoldReason::Running);
+            return Some(match Running::of(self.console.run_name()) {
+                Running::Changes => HoldReason::Running,
+                Running::Test | Running::Log | Running::Editor => HoldReason::OtherRun,
+            });
         }
 
-        if self.first_read() {
-            return Some(HoldReason::FirstRead);
+        if let Some(first) = self.first_read_hold() {
+            return Some(first);
         }
 
         if self.services.packages.reading_orders() {
@@ -227,8 +271,9 @@ impl App {
     }
 
     /// No probe reads the lock flags, the AUR's names or the loader's
-    /// settings, so a restored change that waits for them would wait until
-    /// its page is opened.
+    /// settings, so a restored change or one from a command that waits for
+    /// them would wait until its page is opened. The AUR's names are read for
+    /// it even while the user keeps the AUR off.
     fn read_held_parts(&mut self) {
         let needs = Needs::of(self.queue.changes(), self.queue.holding());
         if needs.locks {
@@ -240,21 +285,20 @@ impl App {
         }
 
         if needs.loader {
-            let sdboot = self.seen.part::<BootLoader>() == Some(&BootLoader::SystemdBoot);
+            let sdboot = BootLoader::is_sdboot(&self.seen);
             self.services.boot.open(sdboot);
         }
     }
 
+    /// Home's facts are read along, as Maintenance rests a clean-up they
+    /// find nothing for.
     pub(super) fn read_system(&self) {
         if let Some(snapshot) = &self.snapshot {
             snapshot.refresh();
         }
-    }
 
-    /// The latest snapshot joined by [`Self::combine`], or an empty one
-    /// before the first read.
-    pub(super) fn current_snapshot(&self) -> Arc<Snapshot> {
-        Arc::clone(&self.seen)
+        self.queue.look();
+        self.services.home.refresh_facts();
     }
 
     /// Joins the probed snapshot, the lock flags, the AUR's names and the
@@ -272,11 +316,18 @@ impl App {
 
     pub(super) fn take_services(&mut self, ctx: &egui::Context) {
         self.take_page_services(ctx);
-        self.take_freed_queue();
+        if let Some(older) = self.services.units.older_file() {
+            self.console.set_older_file(older);
+        }
+
+        self.take_freed_queue(ctx);
+        self.take_outside_edits(ctx);
+        self.run_held_plan(ctx);
         self.take_orders(ctx);
         self.take_aur_upgrade();
         self.take_output_share(ctx);
         self.read_held_parts();
+        self.tell_gone_users(ctx);
         self.ask_orders(ctx);
 
         // The writer logged why, the toast says that a restart loses it.
@@ -286,21 +337,6 @@ impl App {
             let text = i18n::text_with(ctx, "toast-queue-not-saved", &cause);
             self.toasts.add(toasts::Kind::Error, text);
         }
-    }
-
-    /// A run ended while the Console was hidden, so nothing on screen says
-    /// how it went.
-    fn toast_finished(&mut self, ctx: &egui::Context, end: PlanEnd) {
-        if self.state.console_open {
-            return;
-        }
-
-        let (kind, id) = match end {
-            PlanEnd::Succeeded => (toasts::Kind::Info, "toast-plan-succeeded"),
-            PlanEnd::Failed => (toasts::Kind::Error, "toast-plan-failed"),
-        };
-
-        self.toasts.add(kind, i18n::text(ctx, id));
     }
 }
 
@@ -318,11 +354,7 @@ impl UnprobedReads for PageReads<'_> {
     }
 
     fn loader(&self) -> Option<CurrentLoader> {
-        self.0
-            .boot
-            .menu()
-            .sdboot()
-            .map(|menu| CurrentLoader(menu.settings.clone()))
+        self.0.boot.loader()
     }
 }
 

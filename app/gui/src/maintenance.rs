@@ -19,11 +19,10 @@ use jobs::Jobs;
 pub use jobs::MaintenanceSetup;
 use mirrorlist::Install;
 pub use sample::SampleMirrors;
-use toolbox_catalog::SkelCatalog;
 use toolbox_core::ChangeSet;
 use toolbox_core::features::PlanEnd;
 use toolbox_core::features::maintenance::opening::{Next, Opening};
-use toolbox_core::features::maintenance::page::{self, LaunchCause, PageTool, ToolRow};
+use toolbox_core::features::maintenance::page::{self, PageTool, ToolRow};
 use toolbox_core::features::maintenance::{RATE_MIRRORS_PACKAGE, Tool};
 use toolbox_plan::{EntryId, Plan, RootAction, Toggle};
 use toolbox_services::shelf::{Question, Shelf};
@@ -41,11 +40,10 @@ use crate::page_service::{Answer, Handled, PageService, answers};
 /// Why the last tool did not start or the mirrors were not ranked.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum MaintenanceProblem {
-    /// The tool `tool` could not start. `reason` is the system's own text.
-    Launch {
+    /// The install of `tool` ended well, yet its `program` is not there.
+    Absent {
         tool: PageTool,
-        cause: LaunchCause,
-        reason: String,
+        program: String,
     },
     Mirrors(RankError),
     /// A run of the page was not started, as another plan runs.
@@ -62,6 +60,8 @@ pub struct Maintenance {
     mirrorlist: Install,
     /// The settings reset: what is on offer, what is chosen, what happened.
     shelf: Shelf,
+    /// The last read of `/etc/skel` died, so what it offers is not known.
+    defaults_unread: bool,
     opening: Opening,
     /// `None` in tests that need no jobs: nothing is ranked or reset.
     jobs: Option<Jobs>,
@@ -99,17 +99,6 @@ impl Maintenance {
             Some(jobs) => jobs.offer(catalogs),
             None => self.shelf.stock(Vec::new()),
         }
-    }
-
-    /// Offers what `/etc/skel` holds now of `catalog`.
-    #[cfg(test)]
-    pub fn stock(&mut self, catalog: Option<&SkelCatalog>) {
-        let rows = catalog
-            .zip(self.jobs.as_ref())
-            .map(|(catalog, jobs)| shelf::offered(catalog, jobs.skel_root()))
-            .unwrap_or_default();
-
-        self.shelf.stock(rows);
     }
 
     /// Opens `tool`, or returns the install of its package. `tools` is
@@ -154,6 +143,10 @@ impl Maintenance {
         &self.shelf
     }
 
+    pub const fn defaults_unread(&self) -> bool {
+        self.defaults_unread
+    }
+
     /// Chooses the settings `entry` for the reset, or drops it.
     pub fn choose(&mut self, entry: &EntryId, wish: Toggle) {
         self.shelf.choose(entry, wish);
@@ -179,28 +172,23 @@ impl Maintenance {
     }
 
     /// Copies the chosen settings from `/etc/skel` on a blocking thread.
-    pub fn reset(&mut self, catalog: Option<&SkelCatalog>) {
-        let Some(jobs) = &self.jobs else {
+    fn reset(&mut self) {
+        let (Some(jobs), Ok(catalog)) = (&self.jobs, &self.catalogs.skel) else {
             return;
         };
 
-        if let Some(entries) = catalog.and_then(|catalog| self.shelf.begin_reset(catalog)) {
+        if let Some(entries) = self.shelf.begin_reset(catalog) {
             jobs.reset(entries);
         }
     }
 
     /// Looks on a blocking thread which chosen files differ in the home.
     fn look(&mut self) {
-        let Some(jobs) = &self.jobs else {
+        let (Some(jobs), Ok(catalog)) = (&self.jobs, &self.catalogs.skel) else {
             return;
         };
 
-        if let Some((look, entries)) = self
-            .catalogs
-            .skel
-            .as_ref()
-            .and_then(|catalog| self.shelf.look(catalog))
-        {
+        if let Some((look, entries)) = self.shelf.look(catalog) {
             jobs.look(look, entries);
         }
     }
@@ -230,14 +218,12 @@ impl Maintenance {
     /// Without this the "Install and open…" click would end in silence.
     fn absent(&mut self, tool: PageTool, program: &str) {
         tracing::error!("{program} is missing after its install ended well");
-        self.problem = Some(MaintenanceProblem::Launch {
+        self.problem = Some(MaintenanceProblem::Absent {
             tool,
-            cause: LaunchCause::AbsentAfterInstall,
-            reason: program.to_owned(),
+            program: program.to_owned(),
         });
     }
 
-    /// A start that fails is a toast from the launcher.
     fn launch(&mut self, tool: Tool) {
         let Some(launcher) = &self.launcher else {
             return;
@@ -267,10 +253,7 @@ impl PageService for Maintenance {
             MaintenanceCommand::Choose { entry, on } => self.choose(entry, *on),
             MaintenanceCommand::Look => self.look(),
             MaintenanceCommand::CloseQuestion => self.shelf.close_question(),
-            MaintenanceCommand::Reset => {
-                let catalogs = Arc::clone(&self.catalogs);
-                self.reset(catalogs.skel.as_ref());
-            }
+            MaintenanceCommand::Reset => self.reset(),
             MaintenanceCommand::RunOperation(_)
             | MaintenanceCommand::RunRepair(_)
             | MaintenanceCommand::Queue {
@@ -301,7 +284,8 @@ impl PageService for Maintenance {
         };
 
         if let Some(rows) = jobs.offered() {
-            self.shelf.stock(rows);
+            self.defaults_unread = rows.is_err();
+            self.shelf.stock(rows.unwrap_or_default());
         }
 
         if let Some((look, files)) = jobs.looked() {
@@ -372,6 +356,13 @@ impl Maintenance {
     /// runs, for a page test.
     pub fn asked(&mut self, files: Option<Vec<shelf::Pending>>) {
         self.shelf.asked(files);
+    }
+
+    /// The state after the read of `/etc/skel` died.
+    #[must_use = "the failure is kept in the state it returns"]
+    pub const fn with_defaults_unread(mut self) -> Self {
+        self.defaults_unread = true;
+        self
     }
 
     /// What a page test shows: `problem`, a ranking under way or not, the

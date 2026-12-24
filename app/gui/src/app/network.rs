@@ -4,9 +4,11 @@
 use std::path::Path;
 
 use toolbox_core::features::network::{
-    HOTSPOT_PROGRAM, Refusal, plan_load, plan_ping, plan_start, plan_traceroute, plan_unload,
+    HOTSPOT_PROGRAM, Refusal, driver_kind, plan_load, plan_ping, plan_start, plan_traceroute,
+    plan_unload,
 };
 use toolbox_plan::Plan;
+use toolbox_state::network::drivers::ModuleFacts;
 
 use super::App;
 use crate::command::{DriverAction, NetworkCommand};
@@ -22,7 +24,10 @@ impl App {
             }
             NetworkCommand::LoadDriver { module, action } => {
                 let plan = match action {
-                    DriverAction::Load => plan_load(&module),
+                    DriverAction::Load => plan_load(
+                        &module,
+                        driver_kind(&module, self.seen.part::<ModuleFacts>()),
+                    ),
                     DriverAction::Unload => plan_unload(&module),
                 };
 
@@ -43,7 +48,7 @@ impl App {
             NetworkCommand::OpenHotspot => self.open_hotspot(),
             // The service takes these, see `hand_to_services`.
             NetworkCommand::Blacklist { module: _, on: _ }
-            | NetworkCommand::ToggleHotspot
+            | NetworkCommand::ToggleHotspot { wish: _ }
             | NetworkCommand::TogglePciutils { wish: _ }
             | NetworkCommand::Refresh
             | NetworkCommand::SetRadio {
@@ -65,7 +70,6 @@ impl App {
     }
 
     /// The tool asks for root itself, as Maintenance's tools do.
-    /// A failed start is a toast from the launcher.
     fn open_hotspot(&self) {
         if let Some(launcher) = &self.launcher {
             launcher.start(Path::new(HOTSPOT_PROGRAM), &[]);

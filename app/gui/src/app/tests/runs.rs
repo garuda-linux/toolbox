@@ -1,9 +1,10 @@
 use egui_kittest::Harness;
+use egui_kittest::kittest::Queryable as _;
 use toolbox_core::ChangeSet;
 use toolbox_core::features::bootrepair::page::Progress;
 use toolbox_plan::{Plan, RootAction, UnitName, UnitScope};
 
-use super::send;
+use super::{finished, launch, send, started};
 use crate::app::{App, Setup};
 use crate::apply::{ApplyHandle, PlanId, Report};
 use crate::command::{AppCommand, Command, ServiceCommand, UiCommand};
@@ -46,15 +47,39 @@ fn a_refused_plan_never_takes_the_run_of_the_one_before() {
         steps: Vec::new(),
     });
     reports.send(Report::Busy { plan: second });
-    reports.send(Report::PlanFinished {
-        plan: first,
-        succeeded: true,
-    });
+    reports.send(finished(true));
     harness.run();
 
     assert_eq!(
         harness.state().services.boot_repair.progress(),
         Progress::Busy
+    );
+}
+
+#[test]
+fn a_run_that_was_cut_off_opens_the_console_and_is_told_there() {
+    let (reports, apply) = ApplyHandle::feeding(Wake::none());
+    let mut harness = launch(Setup {
+        apply: Some(apply),
+        ..Setup::default()
+    });
+
+    reports.send(Report::CutOff);
+    harness.run();
+
+    assert!(
+        harness
+            .query_by_label_contains("The last run was cut off")
+            .is_some()
+    );
+
+    reports.send(started());
+    harness.run();
+
+    assert!(
+        harness
+            .query_by_label_contains("The last run was cut off")
+            .is_none()
     );
 }
 
@@ -70,10 +95,7 @@ fn apply_waits_while_a_plan_runs() {
 
     assert_eq!(harness.state().apply_held(), Some(HoldReason::Running));
 
-    harness.state_mut().console.take(Report::PlanFinished {
-        plan: PlanId::new(1),
-        succeeded: true,
-    });
+    harness.state_mut().console.take(finished(true));
 
     assert_ne!(harness.state().apply_held(), Some(HoldReason::Running));
 }
@@ -95,7 +117,7 @@ fn a_journal_while_a_plan_runs_is_the_services_pages_refusal() {
     send(&mut harness, AppCommand::Service(logs));
     assert_eq!(
         harness.state().services.units.problem(),
-        Some(UnitsProblem::Busy)
+        Some(&UnitsProblem::Busy)
     );
 
     send(&mut harness, AppCommand::DismissRefusal(PageId::Services));

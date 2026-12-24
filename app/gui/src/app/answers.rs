@@ -1,13 +1,20 @@
 //! What App does for the page services, which know nothing of it.
 
-use toolbox_core::features::PlanEnd;
+use std::sync::Arc;
+
 use toolbox_core::features::boot::edit::Edit;
+use toolbox_core::features::{PlanEnd, together};
+use toolbox_core::{ChangeSet, ChangeView};
 use toolbox_gui_kit::toasts;
+use toolbox_state::Snapshot;
 
 use super::App;
 use crate::apply::PlanId;
+use crate::catalogs::Catalogs;
 use crate::command::AppCommand;
+use crate::i18n::Arg;
 use crate::page_service::{Answer, Handled, Owner, PageService};
+use crate::queue::Queue;
 use crate::{i18n, page_ui};
 
 impl App {
@@ -20,7 +27,7 @@ impl App {
             }
             Answer::Recombine => {
                 self.combine();
-                self.queue.meet(&self.seen);
+                self.meet_queue(ctx);
             }
             Answer::EditBoot(edit) => self.edit_boot(ctx, edit),
             Answer::Configs(act) => self.act_configs(ctx, act),
@@ -39,11 +46,10 @@ impl App {
     /// A file the Boot options page's chooser picked, which comes back as
     /// an answer of its service.
     fn edit_boot(&mut self, ctx: &egui::Context, change: Edit) {
-        let snapshot = self.current_snapshot();
         let handled = self
             .services
             .boot
-            .edit(change, self.queue.changes(), &snapshot);
+            .edit(change, self.queue.changes(), &self.seen);
 
         self.take_handled(ctx, handled);
     }
@@ -52,45 +58,81 @@ impl App {
     /// edit is taken at once, so the next command of this frame sees it.
     /// Returns whether a service took the command, so App leaves it, and
     /// what the services ask for next.
-    pub(super) fn hand_to_services(&mut self, command: &AppCommand) -> (bool, Vec<AppCommand>) {
-        let snapshot = self.current_snapshot();
+    pub(super) fn hand_to_services(
+        &mut self,
+        ctx: &egui::Context,
+        command: &AppCommand,
+    ) -> (bool, Vec<AppCommand>) {
+        let mut left = Vec::new();
         let mut taken = false;
         let mut asked = Vec::new();
         for service in self.services.all_mut() {
             let Handled::Taken { edit, answers } =
-                service.receive(command, self.queue.changes(), &snapshot)
+                service.receive(command, self.queue.changes(), &self.seen)
             else {
                 continue;
             };
 
             if let Some(edit) = edit {
-                self.queue.take_click(edit);
+                left.extend(settled(&mut self.queue, edit, &self.catalogs, &self.seen));
             }
 
             taken = true;
             asked.extend(answers);
         }
 
+        self.tell_taken_back(ctx, left);
         (taken, asked)
     }
 
     /// Takes what a service made of a click App ran for it.
-    pub(super) fn take_handled(&mut self, ctx: &egui::Context, handled: Handled) {
+    fn take_handled(&mut self, ctx: &egui::Context, handled: Handled) {
         let Handled::Taken { edit, answers } = handled else {
             return;
         };
 
         if let Some(edit) = edit {
-            self.queue.take_click(edit);
+            self.take_edit(ctx, edit);
         }
 
         self.run_asked(ctx, answers);
     }
 
+    /// Takes `edit`, a copy of the queue a click changed, without what came
+    /// along with a change the click took back.
+    pub(super) fn take_edit(&mut self, ctx: &egui::Context, edit: ChangeSet) {
+        let left = settled(&mut self.queue, edit, &self.catalogs, &self.seen);
+        self.tell_taken_back(ctx, left);
+    }
+
+    /// One change that leaves is what the user clicked. With more, the note
+    /// names what went with it.
+    fn tell_taken_back(&mut self, ctx: &egui::Context, left: Vec<ChangeView>) {
+        if left.len() < 2 {
+            return;
+        }
+
+        let left = self.services.boot.menu().name_defaults(left);
+        let changes = left
+            .iter()
+            .map(|view| i18n::changes::sentence(ctx, &view.summary))
+            .collect::<Vec<_>>()
+            .join(", ");
+
+        let text = i18n::text_with(
+            ctx,
+            "toast-taken-back",
+            &[("changes", Arg::from(changes.as_str()))],
+        );
+
+        self.toasts.add(toasts::Kind::Info, text);
+    }
+
     /// Every service's results since the last frame, and what it asks for.
     pub(super) fn take_page_services(&mut self, ctx: &egui::Context) {
         let page = self.state.page;
-        let snapshot = self.current_snapshot();
+        self.services.view(page);
+        let snapshot = Arc::clone(&self.seen);
         self.ask_services(ctx, |service| service.take(page, &snapshot));
     }
 
@@ -126,6 +168,9 @@ impl App {
 
     pub(super) fn services_plan_finished(&mut self, ctx: &egui::Context, end: PlanEnd) {
         self.ask_services(ctx, |service| service.plan_finished(end));
+
+        // The page in view reads again when it is fed the next time.
+        ctx.request_repaint();
     }
 
     fn ask_services(
@@ -153,4 +198,16 @@ impl App {
             self.run_app(ctx, command);
         }
     }
+}
+
+/// What left the queue with `edit`.
+fn settled(
+    queue: &mut Queue,
+    mut edit: ChangeSet,
+    catalogs: &Catalogs,
+    snapshot: &Snapshot,
+) -> Vec<ChangeView> {
+    let left = together::settle(queue.changes(), &mut edit, &catalogs.switches(), snapshot);
+    queue.take_click(edit);
+    left
 }

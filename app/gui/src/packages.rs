@@ -23,6 +23,7 @@ use toolbox_core::features::packages::aur::upgrade::AurUpgrade;
 use toolbox_core::features::packages::aur::{AurCatalog, AurNames};
 use toolbox_core::features::packages::history::{HistoryEntry, history};
 use toolbox_core::features::packages::list::Catalog;
+use toolbox_core::features::toggles::Subject;
 use toolbox_plan::PackageName;
 use toolbox_services::aur_orders::OrderReads;
 use toolbox_state::packages::PackageDetails;
@@ -34,7 +35,7 @@ pub use self::sample::SampleAur;
 use self::upgrade::UpgradeRead;
 use crate::lane::Lane;
 use crate::read::Read;
-use crate::refused::Refused;
+use crate::refused::{Refused, Slot};
 
 pub struct PackagesSetup {
     pub runtime: Handle,
@@ -72,7 +73,7 @@ pub struct Packages {
     /// A new allocation with every answer, so a page tells new details from
     /// the ones its rows were built from without comparing them.
     details: Option<Arc<Details>>,
-    refusal: Option<PackagesRefusal>,
+    refusal: Slot<PackagesRefusal>,
     /// `None` in tests that need no reads.
     jobs: Option<Jobs>,
     /// Which reads run. The old answers stay on screen meanwhile.
@@ -82,13 +83,13 @@ pub struct Packages {
     /// The read that landed, until App applies it to the queue.
     landing: Option<Landing>,
     /// The queue's revision when an Apply waits for a fresh read of the
-    /// orders, see [`Packages::start_apply`].
+    /// orders, see [`Packages::wait_apply`].
     apply: Option<u64>,
     /// Home's AUR upgrade, from the read of its build orders to its plan.
     upgrade: UpgradeRead,
 }
 
-pub type PackagesRefusal = Refused<toolbox_core::features::packages::queue::Refusal, PackageName>;
+pub type PackagesRefusal = Refused<toolbox_core::features::packages::queue::Refusal, Subject>;
 
 enum Landed {
     Index(Read<Arc<Catalog>>),
@@ -303,15 +304,8 @@ impl Packages {
         Self {
             index,
             aur: Read::Loading,
-            aur_names: None,
             details: details.map(Arc::new),
-            refusal: None,
-            jobs: None,
-            reads: Reads::default(),
-            orders: OrderReads::default(),
-            landing: None,
-            apply: None,
-            upgrade: UpgradeRead::Idle,
+            ..Self::default()
         }
     }
 

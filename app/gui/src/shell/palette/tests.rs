@@ -70,3 +70,19 @@ fn a_section_without_a_page_shows_five_rows_and_expands_in_place() {
             .all(|row| row.pick != Pick::Expand(Section::Maintenance))
     );
 }
+
+#[test]
+fn a_german_palette_names_the_keys_as_a_german_keyboard_does() {
+    let ctx = egui::Context::default();
+    crate::i18n::set_language(&ctx, &"de-DE".parse().expect("a language"));
+
+    let rows = cached(&mut None, &ctx, &PageFixture::default().context(), "", &[]);
+    let shortcuts: Vec<&str> = rows
+        .iter()
+        .filter_map(|row| row.shortcut.as_deref())
+        .collect();
+
+    assert!(shortcuts.contains(&"Strg+1"), "{shortcuts:?}");
+    assert!(shortcuts.contains(&"Strg+Eingabe"), "{shortcuts:?}");
+    assert!(shortcuts.contains(&"F1"), "{shortcuts:?}");
+}

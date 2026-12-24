@@ -1,23 +1,26 @@
 //! Closing the window while a plan runs would cancel it unseen, and
-//! closing it during a Config Files review would drop the edit, so the
-//! window asks first. The app shortcuts that could close it wait while a
-//! program in the Console owns the keys.
+//! closing it over a Config Files review or a merge text typed by hand
+//! would drop the edit, so the window asks first. The app shortcuts that
+//! could close it wait while a program in the Console owns the keys.
 
 use egui::{Context, Id, Label, ViewportCommand};
+use toolbox_core::features::configs::session::EditedFile;
+use toolbox_core::features::console::run::RunName;
 use toolbox_gui_kit::fonts::{BODY, Weight};
-use toolbox_gui_kit::widgets::{ButtonKind, Confirmation, Modal, confirm_buttons, rich};
-use toolbox_gui_kit::{terminal_view, tokens};
+use toolbox_gui_kit::widgets::{Confirmation, Modal, confirm_buttons_iconed, rich};
+use toolbox_gui_kit::{icons, terminal_view, tokens};
 
 use super::App;
 use crate::apply::ApplyCommand;
 use crate::command::UiCommand;
-use crate::i18n;
+use crate::command::shortcuts::Dialog;
+use crate::i18n::{self, Arg};
+use crate::shell::Palette;
 
 #[derive(Debug, Default)]
 pub(super) struct Closing {
-    asking: Option<Question>,
-    /// The window closes once the cancelled plan ended, and a note says so
-    /// until then.
+    asking: bool,
+    /// The window closes once the cancelled plan ended.
     after_run: bool,
     /// The next close asks no more.
     edit_dropped: bool,
@@ -35,10 +38,12 @@ impl Closing {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Question {
     Running,
+    /// Only the editor of a configuration file runs, which applies nothing.
+    Editor,
     Edit,
 }
 
-/// The text ids of a question: title, detail, keep, quit.
+/// The text ids of a question.
 struct Texts {
     question: &'static str,
     detail: &'static str,
@@ -55,7 +60,7 @@ impl Question {
                 keep: "close-running-keep",
                 quit: "close-running-quit",
             },
-            Self::Edit => Texts {
+            Self::Editor | Self::Edit => Texts {
                 question: "close-edit-question",
                 detail: "close-edit-detail",
                 keep: "close-edit-keep",
@@ -79,9 +84,9 @@ impl App {
             return;
         }
 
-        if let Some(question) = self.at_stake() {
+        if self.at_stake().is_some() {
             ctx.send_viewport_cmd(ViewportCommand::CancelClose);
-            self.closing.asking = Some(question);
+            self.closing.asking = true;
         }
     }
 
@@ -92,36 +97,35 @@ impl App {
     }
 
     pub(super) fn ask(&mut self, ctx: &Context) {
-        if self.closing.asking.is_none() {
+        if !self.closing.asking {
             return;
         }
 
         // The plan ended or the edit was applied while the question was
-        // open. A run that ended may leave an edit to ask about instead.
+        // open, so nobody has said quit yet. A run that ended may leave an
+        // edit to ask about instead.
         let Some(asking) = self.at_stake() else {
-            self.closing.asking = None;
-            ctx.send_viewport_cmd(ViewportCommand::Close);
+            self.closing.asking = false;
             return;
         };
 
-        self.closing.asking = Some(asking);
-
         let texts = asking.texts();
+        let files = self.edited_files();
         let tokens = tokens::current(ctx);
         let question = i18n::text(ctx, texts.question);
         let close = i18n::text(ctx, "dialog-close");
         let modal = Modal::new(Id::unique("toolbox_gui::app::closing"), &question)
             .title_bar(&close)
             .show(ctx, |ui| {
-                let detail = i18n::text(ctx, texts.detail);
+                let detail = i18n::text_with(ctx, texts.detail, &[("files", Arg::from(&files))]);
                 ui.add(
                     Label::new(rich(ui, &detail, Weight::Regular, BODY, tokens.secondary)).wrap(),
                 );
-                confirm_buttons(
+                confirm_buttons_iconed(
                     ui,
                     &i18n::text(ctx, texts.keep),
                     &i18n::text(ctx, texts.quit),
-                    ButtonKind::Danger,
+                    Some(icons::WINDOW_CLOSE),
                 )
             });
 
@@ -129,6 +133,11 @@ impl App {
             match asking {
                 Question::Running => {
                     self.closing.after_run = true;
+                    self.send_apply(ApplyCommand::Cancel);
+                }
+                Question::Editor => {
+                    self.closing.after_run = true;
+                    self.closing.edit_dropped = true;
                     self.send_apply(ApplyCommand::Cancel);
                 }
                 Question::Edit => {
@@ -139,32 +148,77 @@ impl App {
         }
 
         if modal.inner.is_some() || modal.closed {
-            self.closing.asking = None;
+            self.closing.asking = false;
         }
+    }
+
+    /// The files whose edits closing the window now would drop.
+    fn edited_files(&self) -> String {
+        let configs = &self.services.configs;
+        let config = if let RunName::Edit { file } = self.console.run_name()
+            && self.console.running()
+        {
+            Some(file.clone())
+        } else {
+            configs.unapplied().map(EditedFile::to_string)
+        };
+
+        let mut files: Vec<String> = config
+            .into_iter()
+            .chain(self.pages.typed_merges().map(str::to_owned))
+            .collect();
+
+        files.sort();
+        files.dedup();
+        files.join(", ")
     }
 
     /// What closing the window now would lose. A run comes first: its end
     /// may still write the edit.
     fn at_stake(&self) -> Option<Question> {
         if self.console.running() {
-            return Some(Question::Running);
+            match self.console.run_name() {
+                RunName::Edit { file: _ } => return Some(Question::Editor),
+                RunName::Queue
+                | RunName::Changes
+                | RunName::Unit {
+                    operation: _,
+                    unit: _,
+                } => return Some(Question::Running),
+                // A log that is only read and a test lose nothing.
+                RunName::Logs { unit: _ } | RunName::Test => {}
+            }
         }
 
-        (self.services.configs.unapplied() && !self.closing.edit_dropped).then_some(Question::Edit)
+        let edits = self.services.configs.unapplied().is_some()
+            || self.pages.typed_merges().next().is_some();
+
+        (edits && !self.closing.edit_dropped).then_some(Question::Edit)
     }
 }
 
 /// The shortcuts pressed this frame. A program in the Console gets every
-/// key, Ctrl+Tab leaves it.
-pub(super) fn pressed(ctx: &Context) -> Vec<UiCommand> {
+/// key but the pages' digits, Ctrl+Tab leaves it. An open dialog leaves
+/// only Quit and the zoom, and the palette its own shortcut too.
+pub(super) fn pressed(ctx: &Context, palette: &Palette) -> Vec<UiCommand> {
     let terminal_owns_keys = terminal_view::owns_keys(ctx);
     #[cfg(debug_assertions)]
     crate::debug_overlay::follow_f12(ctx, terminal_owns_keys);
 
     if terminal_owns_keys {
-        return Vec::new();
+        return ctx.input_mut(UiCommand::pressed_over_terminal);
     }
 
+    let dialog = if palette.holds_keyboard(ctx) {
+        Some(Dialog::Palette)
+    } else {
+        ctx.memory(egui::Memory::top_modal_layer)
+            .map(|_| Dialog::Other)
+    };
+
     let text_focused = ctx.text_edit_focused();
-    ctx.input_mut(|input| UiCommand::pressed(input, text_focused))
+    ctx.input_mut(|input| match dialog {
+        Some(dialog) => UiCommand::pressed_over_dialog(input, text_focused, dialog),
+        None => UiCommand::pressed(input, text_focused),
+    })
 }

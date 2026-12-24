@@ -2,7 +2,7 @@ use std::collections::BTreeSet;
 
 use toolbox_core::ChangeSet;
 use toolbox_core::features::locales::Refusal;
-use toolbox_plan::{LocaleEntry, LocaleName};
+use toolbox_plan::{LocaleEntry, LocaleName, Toggle};
 use toolbox_state::Snapshot;
 use toolbox_state::locales::{
     CurrentSystemLocale, EnabledLocales, SupportedLocales, parse_supported,
@@ -33,7 +33,7 @@ fn system() -> Snapshot {
 fn toggle(line: &str, on: bool) -> AppCommand {
     AppCommand::Locale(LocaleCommand::Toggle {
         entry: entry(line),
-        on: toolbox_plan::Toggle::from_on(on),
+        on: Toggle::from_on(on),
     })
 }
 
@@ -87,4 +87,21 @@ fn an_enabled_locale_is_an_edit_and_dismiss_clears_the_refusal() {
         &system(),
     );
     assert!(locales.refusal().is_none());
+}
+
+/// The locale of the pack went while its row was still in view.
+#[test]
+fn a_pack_that_is_not_listed_any_more_is_named_as_the_reason() {
+    let mut locales = Locales::default();
+    let command = AppCommand::Locale(LocaleCommand::TogglePack {
+        package: "firefox-i18n-de".parse().unwrap(),
+        on: Toggle::On,
+    });
+
+    let handled = locales.handle(&command, &ChangeSet::default(), &system());
+
+    assert!(handled.queued().is_none());
+    let refused = locales.refusal().unwrap();
+    assert_eq!(refused.refusal, Refusal::PackNotListed);
+    assert_eq!(refused.subject, "firefox-i18n-de");
 }

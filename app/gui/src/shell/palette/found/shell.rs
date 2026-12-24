@@ -1,13 +1,15 @@
 //! The palette's own rows: the pages, the shell's commands and the
 //! Maintenance page's operations, tools and repairs.
 
+use std::borrow::Cow;
+
 use egui::Context;
 use toolbox_core::features::search::Needle;
 use toolbox_core::features::search::ranked::top;
 use toolbox_gui_kit::icons;
 use toolbox_plan::VariantArray as _;
 
-use super::{Look, Part, Pick, Row, Section};
+use super::{Look, Part, Pick, Row, Section, queue_shown};
 use crate::command::{MaintenanceCommand, UiCommand};
 use crate::i18n;
 use crate::page::PageId;
@@ -39,6 +41,20 @@ fn command_look(command: UiCommand) -> (Section, Look) {
     (Section::Commands, Look::Glyph(glyph))
 }
 
+/// `shortcut` with the names the keys have on a keyboard of the language.
+fn key_names(ctx: &Context, shortcut: &str) -> String {
+    let named: Vec<Cow<'_, str>> = shortcut
+        .split('+')
+        .map(|key| match key {
+            "Ctrl" => i18n::text(ctx, "key-ctrl"),
+            "Enter" => i18n::text(ctx, "key-enter"),
+            other => Cow::Borrowed(other),
+        })
+        .collect();
+
+    named.join("+")
+}
+
 pub fn all(ctx: &Context, context: &PageContext<'_>) -> Vec<Row> {
     let pages = PageId::VARIANTS
         .iter()
@@ -48,11 +64,13 @@ pub fn all(ctx: &Context, context: &PageContext<'_>) -> Vec<Row> {
 
     // Reviewing has nothing to show while the queue is empty.
     let review = (!context.changes.is_empty()).then_some(UiCommand::ReviewChanges);
+    let queue = queue_shown(ctx);
 
     pages
         .chain(UiCommand::ACTIONS)
         .chain(review)
         .filter(|command| *command != UiCommand::OpenPalette)
+        .filter(|command| command.works_with(queue))
         .map(|command| {
             let (section, look) = command_look(command);
             Row {
@@ -60,7 +78,7 @@ pub fn all(ctx: &Context, context: &PageContext<'_>) -> Vec<Row> {
                 detail: String::new(),
                 shortcut: command
                     .shortcut()
-                    .map(|shortcut| ctx.format_shortcut(&shortcut)),
+                    .map(|shortcut| key_names(ctx, &ctx.format_shortcut(&shortcut))),
                 section,
                 look,
                 pick: Pick::Run(command.into()),
@@ -74,13 +92,7 @@ pub fn found(ctx: &Context, context: &PageContext<'_>, needle: &Needle) -> [Opti
         .into_iter()
         .partition(|row| row.section == Section::Pages);
 
-    <[Vec<Row>; 2]>::from((pages, commands)).map(|rows| {
-        let ranked = rows
-            .into_iter()
-            .filter_map(|row| needle.rank(&row.name, []).map(|rank| (rank, row)));
-
-        top(ranked, usize::MAX).map(Part::here)
-    })
+    <[Vec<Row>; 2]>::from((pages, commands)).map(|rows| ranked(rows, needle))
 }
 
 pub fn maintenance(ctx: &Context, needle: &Needle) -> Option<Part> {
@@ -95,6 +107,13 @@ pub fn maintenance(ctx: &Context, needle: &Needle) -> Option<Part> {
             pick: Pick::Run(MaintenanceCommand::Reveal(tab).into()),
         });
 
-    let ranked = rows.filter_map(|row| needle.rank(&row.name, []).map(|rank| (rank, row)));
+    ranked(rows, needle)
+}
+
+fn ranked(rows: impl IntoIterator<Item = Row>, needle: &Needle) -> Option<Part> {
+    let ranked = rows
+        .into_iter()
+        .filter_map(|row| needle.rank(&row.name).map(|rank| (rank, row)));
+
     top(ranked, usize::MAX).map(Part::here)
 }

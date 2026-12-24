@@ -16,12 +16,12 @@ use super::jobs::{Jobs, Landed};
 use super::{Act, Configs};
 use crate::command::{AppCommand, ConfigsCommand};
 use crate::page::PageId;
-use crate::page_service::{Answer, Handled, PageService, answers, dismissed};
-use crate::refused::Refused;
+use crate::page_service::{Answer, Handled, PageService, answers};
+use crate::refused::{AnySlot, Refused};
 
 impl PageService for Configs {
-    fn dismiss_refusal(&mut self, page: PageId) -> bool {
-        dismissed(page, PageId::Configs, || self.set_refusal(None))
+    fn refusal_slot(&mut self) -> Option<(PageId, &mut dyn AnySlot)> {
+        Some((PageId::Configs, &mut self.refusal))
     }
 
     /// The page looks for its files once it shows, and takes what its

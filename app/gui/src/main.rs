@@ -1,12 +1,13 @@
 //! `garuda-toolbox`: maintain and configure an Arch based system.
 
 mod ports;
+mod run_error;
 mod start;
 
 use core::convert::Infallible;
 use core::panic::AssertUnwindSafe;
 use core::time::Duration;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::sync::Arc;
 
@@ -14,6 +15,7 @@ use eframe::CreationContext;
 use tokio::runtime::Handle;
 use toolbox_cli::Exit;
 use toolbox_cli::args::Cli;
+use toolbox_commands::Early;
 use toolbox_commands::window::{self, Opening, opening};
 use toolbox_config::{Paths, Settings};
 use toolbox_core::{ChangeSet, RestoreError};
@@ -23,13 +25,15 @@ use toolbox_gui::desktop::follow::CatalogApps;
 use toolbox_gui::desktop::icon_files::{Indexed, SystemIcons, app_index};
 use toolbox_gui::desktop::{self, follow};
 use toolbox_gui::instance::{Single, claim};
+use toolbox_gui::pages::home::HomeProblem;
 use toolbox_gui::reader::ReaderHandle;
 use toolbox_gui::units::{self, Systemd, UnitsHandle};
 use toolbox_gui::window_state::{self, WindowState};
-use toolbox_gui::{App, Setup, i18n, panics, reader, snapshot};
+use toolbox_gui::{App, Setup, i18n, panics, reader, snapshot, system_files};
 use toolbox_gui_kit::desktop::family::Family;
 use toolbox_log::subscriber;
 use toolbox_plan::Toggle;
+use toolbox_plan::protocol::Mode;
 use toolbox_services::dkms::{Dkms as DkmsAnswer, DkmsError, dkms_answer};
 use toolbox_services::page::PageId;
 use toolbox_services::programs::Programs;
@@ -45,6 +49,7 @@ use self::ports::{
     helper_services, kept_queue, machine, maintenance, network, news_reader, packages, pictures,
     repair,
 };
+use self::run_error::RunError;
 use self::start::{load_settings, preferences, profiler, skips_autostart};
 
 /// The Wayland `app_id`, the desktop file's name and eframe's storage folder.
@@ -63,7 +68,7 @@ struct Start {
     changes_file: Option<PathBuf>,
     catalogs: Catalogs,
     desktops: Vec<String>,
-    settings: Settings,
+    settings: (Settings, Option<HomeProblem>),
     paths: Paths,
     /// `--boot-repair`: Boot Repair shows on an installed system too.
     boot_repair: Toggle,
@@ -87,9 +92,9 @@ struct Readers {
 type Created = Result<Box<dyn eframe::App>, Box<dyn core::error::Error + Send + Sync>>;
 
 fn main() -> ExitCode {
-    // A shell hook asking for completions gets them and nothing else: no
-    // log, no root check, no window.
-    toolbox_cli::complete::run(toolbox_commands::names_of);
+    if let Some(exit) = toolbox_commands::complete() {
+        return exit.into();
+    }
 
     let parsed = toolbox_cli::command()
         .try_get_matches()
@@ -97,14 +102,15 @@ fn main() -> ExitCode {
 
     let cli = match parsed {
         Ok(cli) => cli,
-        Err(error) => return toolbox_commands::parse_failed(&error).into(),
+        Err(error) => return toolbox_commands::parse_failed(error).into(),
     };
 
-    if rustix::process::geteuid().is_root() {
-        return refuse(
-            "do not run it as root\nrun it as yourself, it asks for root rights when a change needs them",
-            Exit::Failure,
-        );
+    let options = toolbox_commands::Options::from(&cli);
+    let early = Early::new(cli.command.as_ref(), options);
+
+    let root = rustix::process::geteuid().is_root();
+    if let Err(refusal) = window::who(root, |key| std::env::var_os(key)) {
+        return early.refuse(&refusal.to_string(), Exit::Failure).into();
     }
 
     // Before anything logs: the subscriber is also the `log` logger, which
@@ -117,6 +123,7 @@ fn main() -> ExitCode {
     );
     if cli.command.is_some() {
         toolbox_log::quiet_terminal();
+        toolbox_log::report_to(move |problem| early.log_problem(problem));
     }
 
     let paths = Paths::from_process();
@@ -126,53 +133,44 @@ fn main() -> ExitCode {
         load_settings(&paths);
     }
 
-    toolbox_log::open_file(log_folder::log_dir(&paths).as_deref(), PROGRAM);
+    if let Err(problem) = toolbox_log::open_file(log_folder::log_dir(&paths).as_deref(), PROGRAM) {
+        early.warn(&problem.to_string());
+    }
 
     if let Some(command) = cli.command {
-        let options = toolbox_commands::Options {
-            verbose: cli.verbose,
-            no_pager: cli.no_pager,
-            color: cli.color,
-            width: cli.width,
-            quiet: cli.quiet,
-        };
-
         return toolbox_commands::main(command, options).into();
     }
 
     let opening = match opening(&cli.window) {
         Ok(_) if skips_autostart(&cli.window) => return ExitCode::SUCCESS,
         Ok(opening) => opening,
-        Err(error) => return toolbox_commands::usage(&error.to_string()).into(),
+        Err(error) => return toolbox_commands::refused_start(&error).into(),
     };
 
     match run(&paths, opening, Toggle::from_on(cli.window.boot_repair)) {
         Ok(()) => ExitCode::SUCCESS,
-        Err(error) => refuse(&error.to_string(), window::exit_of(&*error)),
+        Err(error) => refuse(&error.to_string(), error.exit()),
     }
 }
 
-fn run(
-    paths: &Paths,
-    opening: Opening,
-    boot_repair: Toggle,
-) -> Result<(), Box<dyn core::error::Error>> {
+fn run(paths: &Paths, opening: Opening, boot_repair: Toggle) -> Result<(), RunError> {
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .thread_name("toolbox-worker")
         .enable_all()
-        .build()?;
+        .build()
+        .map_err(RunError::Runtime)?;
 
     let Some((instance, held)) = claim(&runtime, opening) else {
         return Ok(());
     };
 
-    window::display(|key| std::env::var_os(key))?;
+    window::display(|key| std::env::var_os(key)).map_err(RunError::NoDisplay)?;
 
     let catalog = catalog_dir_from_env();
 
     if !catalog.is_dir() {
         tracing::error!("the catalog folder {} is missing", catalog.display());
-        return Ok(toolbox_gui::missing::run(APP_ID, catalog)?);
+        return toolbox_gui::missing::run(APP_ID, catalog).map_err(RunError::Window);
     }
 
     let handle = runtime.handle().clone();
@@ -211,8 +209,7 @@ fn run(
 
     let options = start::native_options(APP_ID);
 
-    // A panic of the UI thread is caught only to bound the shutdown: a
-    // dropped runtime waits for its blocking tasks without a limit.
+    // toolbox-lint: allow(catch-unwind) It only bounds the shutdown, as a dropped runtime waits for its blocking tasks without a limit. The panic goes on below.
     let ran = std::panic::catch_unwind(AssertUnwindSafe(move || {
         eframe::run_native(
             "Garuda Toolbox",
@@ -225,8 +222,8 @@ fn run(
     // still gets its moment. The bus name goes first, while its runtime runs.
     drop(held);
     runtime.shutdown_timeout(SHUTDOWN_LIMIT);
-    ran.unwrap_or_else(|panic| std::panic::resume_unwind(panic))?;
-    Ok(())
+    ran.unwrap_or_else(|panic| std::panic::resume_unwind(panic))
+        .map_err(RunError::Window)
 }
 
 /// The snapshot's reader. Its sources include the files the catalogs edit.
@@ -234,8 +231,9 @@ fn system_snapshot(
     handle: &Handle,
     ctx: &egui::Context,
     catalogs: &Catalogs,
+    mode: Mode,
 ) -> snapshot::SnapshotHandle {
-    let sources = ports::snapshot_sources().with_config_edits(catalogs.config_edits());
+    let sources = ports::snapshot_sources(mode).with_config_edits(catalogs.config_edits());
 
     let wake = toolbox_gui::waking::repaint(ctx.clone());
     snapshot::spawn(handle, wake, move || probe_snapshot(&sources))
@@ -258,7 +256,7 @@ fn create(cc: &CreationContext<'_>, start: Start) -> Created {
         changes_file,
         catalogs,
         desktops,
-        settings,
+        settings: (settings, settings_problem),
         paths,
         boot_repair,
         open,
@@ -267,7 +265,7 @@ fn create(cc: &CreationContext<'_>, start: Start) -> Created {
     } = start;
 
     let mut preferences = preferences(&paths, settings, &cc.egui_ctx);
-    start::desktop_blur(cc, &mut preferences);
+    start::follow_window(cc, &mut preferences);
 
     let system_language = i18n::language_from_env(|key| std::env::var_os(key));
     let shown = i18n::shown(
@@ -291,11 +289,16 @@ fn create(cc: &CreationContext<'_>, start: Start) -> Created {
         look: Some(desktop_look),
         system_language,
         queue,
-        queue_problem,
+        queue_problem: queue_problem.or(settings_problem),
         homeless,
         apply: Some(helper.apply),
         notifier: Some(Arc::new(DesktopNotifier::new(handle.clone()))),
-        snapshot: Some(system_snapshot(&handle, &cc.egui_ctx, &catalogs)),
+        snapshot: Some(system_snapshot(&handle, &cc.egui_ctx, &catalogs, mode)),
+        system_files: Some(system_files::spawn(
+            &handle,
+            toolbox_gui::waking::repaint(cc.egui_ctx.clone()),
+            Path::new("/"),
+        )),
         dkms: Some(readers.dkms),
         status: Some(readers.status),
         facts: Some(readers.facts),

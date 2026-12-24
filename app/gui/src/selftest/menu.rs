@@ -1,7 +1,6 @@
 //! The global menu over the session bus, as Plasma clicks it. The app
 //! names its menu's bus address once it serves it.
 
-use std::sync::Arc;
 use std::thread;
 
 use crossbeam_channel::Receiver;
@@ -27,27 +26,23 @@ pub fn click(ctx: &Context, label: &'static str) -> Option<Result<Answer, Selfte
             let clicked = tokio::runtime::Builder::new_current_thread()
                 .enable_all()
                 .build()
-                .map_err(|error| SelftestError::MenuRuntime(Arc::new(error)))
+                .map_err(SelftestError::MenuRuntime)
                 .and_then(|runtime| runtime.block_on(clicked(&service, label)));
 
             drop(sender.send(clicked));
         });
 
-    Some(
-        spawned
-            .map(|_| answer)
-            .map_err(|error| SelftestError::MenuThread(Arc::new(error))),
-    )
+    Some(spawned.map(|_| answer).map_err(SelftestError::MenuThread))
 }
 
 async fn clicked(service: &str, label: &str) -> Result<bool, SelftestError> {
     let connection = zbus::Connection::session()
         .await
-        .map_err(|error| SelftestError::MenuBus(Arc::new(error)))?;
+        .map_err(SelftestError::MenuBus)?;
 
     toolbox_appmenu::client::click(&connection, service, label)
         .await
-        .map_err(|error| SelftestError::MenuClick(Arc::new(error)))
+        .map_err(SelftestError::MenuClick)
 }
 
 fn id() -> Id {

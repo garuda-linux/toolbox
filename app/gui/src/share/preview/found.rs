@@ -14,7 +14,7 @@ pub struct Found {
     /// new text of the same length.
     text: String,
     lines: Vec<Vec<Run>>,
-    columns: Option<usize>,
+    columns: usize,
     rows: Vec<Row>,
     query: String,
     /// Each match as its line and the character it starts at.
@@ -23,7 +23,7 @@ pub struct Found {
 
 impl Found {
     /// Finds again what `text`, `query` or `columns` changed.
-    pub fn update(&mut self, text: &str, query: &str, columns: Option<usize>) {
+    pub fn update(&mut self, text: &str, query: &str, columns: usize) {
         let new_text = self.text != text;
         if new_text {
             text.clone_into(&mut self.text);

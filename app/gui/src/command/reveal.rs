@@ -5,8 +5,18 @@ use crate::pages::packages::Side;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Reveal {
-    Package { name: PackageName, side: Side },
-    Packages { search: String, side: Side },
+    Package {
+        name: PackageName,
+        side: Side,
+    },
+    Packages {
+        search: String,
+        side: Side,
+    },
+    /// The switch on Settings that shows the packages of the AUR.
+    AurSetting,
+    /// The Failed chip over the system's services.
+    FailedServices,
 }
 
 impl From<Reveal> for Command {

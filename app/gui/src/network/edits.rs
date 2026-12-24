@@ -9,28 +9,28 @@ mod tests;
 use toolbox_core::ChangeSet;
 use toolbox_core::features::PlanEnd;
 use toolbox_core::features::network::{
-    HOTSPOT_PACKAGE, PCIUTILS_PACKAGE, Refusal, queue_blacklist, toggle_install,
+    HOTSPOT_PACKAGE, PCIUTILS_PACKAGE, Refusal, queue_blacklist,
 };
 use toolbox_core::features::packages::queue::toggle;
-use toolbox_plan::{KernelModule, Toggle, UnitScope};
+use toolbox_plan::{KernelModule, PackageName, Toggle, UnitScope};
 use toolbox_state::Snapshot;
 use toolbox_state::network::RadioSwitch;
 use toolbox_system::ConnectivityCheck;
 
 use super::jobs::{Jobs, Landed};
-use super::{Address, Network, NetworkRefusal, settled};
+use super::{Address, Network, NetworkRefusal};
 use crate::command::{AppCommand, NetworkCommand, ServiceCommand};
 use crate::page::PageId;
-use crate::page_service::{Handled, PageService, dismissed};
-use crate::refused::{Refused, queue, queue_or_keep, queue_or_refuse};
+use crate::page_service::{Handled, PageService};
+use crate::refused::{AnySlot, Refused, queue_or_keep, queue_or_refuse};
 
 impl Network {
     pub const fn refusal(&self) -> Option<&NetworkRefusal> {
-        self.refusal.as_ref()
+        self.refusal.get()
     }
 
     pub fn set_refusal(&mut self, refusal: Option<NetworkRefusal>) {
-        self.refusal = refusal;
+        self.refusal.set(refusal);
     }
 
     fn blacklist(
@@ -41,8 +41,32 @@ impl Network {
         snapshot: &Snapshot,
     ) -> Handled {
         let subject = module.as_str().to_owned();
-        queue_or_refuse(&mut self.refusal, subject, changes, |changes| {
+        let command = AppCommand::Network(NetworkCommand::Blacklist {
+            module: module.clone(),
+            on,
+        });
+
+        queue_or_refuse(&mut self.refusal, (command, subject), changes, |changes| {
             queue_blacklist(module, on, changes, snapshot)
+        })
+    }
+
+    /// A tool the page needs, under the package rules.
+    fn toggle_tool(
+        &mut self,
+        package: &PackageName,
+        (command, wish): (&NetworkCommand, Toggle),
+        changes: &ChangeSet,
+        snapshot: &Snapshot,
+    ) -> Handled {
+        let command = AppCommand::Network(command.clone());
+        queue_or_keep(&mut self.refusal, command, changes, |changes| {
+            toggle(package, wish, snapshot, changes).map_err(|refused| {
+                Refused::new(
+                    Refusal::Package(refused.refusal),
+                    refused.subject.as_str().to_owned(),
+                )
+            })
         })
     }
 }
@@ -62,18 +86,11 @@ impl PageService for Network {
             NetworkCommand::Blacklist { module, on } => {
                 self.blacklist(module, *on, changes, snapshot)
             }
-            NetworkCommand::ToggleHotspot => queue(changes, |changes| {
-                toggle_install(&HOTSPOT_PACKAGE, changes, snapshot);
-            }),
+            NetworkCommand::ToggleHotspot { wish } => {
+                self.toggle_tool(&HOTSPOT_PACKAGE, (command, *wish), changes, snapshot)
+            }
             NetworkCommand::TogglePciutils { wish } => {
-                queue_or_keep(&mut self.refusal, changes, |changes| {
-                    toggle(&PCIUTILS_PACKAGE, *wish, snapshot, changes).map_err(|refused| {
-                        Refused::new(
-                            Refusal::Package(refused.refusal),
-                            refused.subject.as_str().to_owned(),
-                        )
-                    })
-                })
+                self.toggle_tool(&PCIUTILS_PACKAGE, (command, *wish), changes, snapshot)
             }
             // The page also lists the system's units, which App reads in.
             NetworkCommand::Refresh => {
@@ -116,8 +133,8 @@ impl PageService for Network {
         }
     }
 
-    fn dismiss_refusal(&mut self, page: PageId) -> bool {
-        dismissed(page, PageId::Network, || self.set_refusal(None))
+    fn refusal_slot(&mut self) -> Option<(PageId, &mut dyn AnySlot)> {
+        Some((PageId::Network, &mut self.refusal))
     }
 
     fn take(&mut self, page: PageId, _snapshot: &Snapshot) -> Vec<AppCommand> {
@@ -135,17 +152,27 @@ impl PageService for Network {
                 Landed::Connectivity(state) => self.connectivity = Some(state),
                 Landed::Hardware(lists) => self.hardware = Some(lists),
                 Landed::Interfaces(cards) => self.interfaces = cards,
+                Landed::Changed(cards) => {
+                    self.interfaces = cards;
+                    if let Some(jobs) = &self.jobs {
+                        jobs.read_status();
+
+                        // NetworkManager checks by itself when a link
+                        // changes, and tells of the result as a change.
+                        jobs.check_connectivity(ConnectivityCheck::Last);
+                    }
+                }
                 Landed::Address(_) if self.address == Address::Forgotten => {
                     self.address = Address::NotAsked;
                 }
-                Landed::Address(answer) => self.address = settled(answer),
+                Landed::Address(address) => self.address = address,
                 Landed::Radio(result) => {
                     if let Err(error) = &result {
                         let reason = error.reason().unwrap_or_else(|| "not available".to_owned());
                         tracing::warn!("the radio switch failed: {reason}");
                     }
 
-                    self.radio_failed = result.is_err();
+                    self.radio_failed |= result.is_err();
                     if let Some(jobs) = &self.jobs {
                         jobs.read_status();
                     }

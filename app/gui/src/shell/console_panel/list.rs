@@ -10,7 +10,7 @@ use toolbox_gui_kit::tokens;
 use toolbox_gui_kit::widgets::{card, line, rich};
 use toolbox_plan::protocol::{Failure, Mode};
 
-use super::{STATE_SIZE, STEP_ROW_HEIGHT, STEPS_HEIGHT, follow_running};
+use super::{STATE_SIZE, STEP_ROW_HEIGHT, STEPS_HEIGHT, follow, followed};
 use crate::console::{StepRow, StepState};
 use crate::i18n;
 use crate::i18n::Arg;
@@ -40,6 +40,8 @@ pub(super) fn steps(ui: &mut Ui, steps: &[StepRow], mode: Mode) {
         })
         .fold(0.0, f32::max)
         + tokens.sizes.control_gap;
+
+    let followed = followed(steps).map(|step| step.id);
 
     card(ui, |ui| {
         Frame::new()
@@ -71,7 +73,9 @@ pub(super) fn steps(ui: &mut Ui, steps: &[StepRow], mode: Mode) {
                                     ui.add(Label::new(command).truncate());
                                 });
 
-                                follow_running(ui, step, &row.response);
+                                if followed == Some(step.id) {
+                                    follow(ui, step, &row.response);
+                                }
                             }
                         },
                     );
@@ -98,6 +102,7 @@ fn step_words(ctx: &Context, state: StepState, mode: Mode) -> (Cow<'static, str>
         StepState::Skipped if mode.is_dry_run() => (text("step-not-run"), tokens.secondary),
         StepState::Skipped => (text("step-nothing-to-do"), tokens.secondary),
         StepState::Cancelled => (text("step-cancelled"), tokens.warning),
+        StepState::NotRun => (text("step-never-ran"), tokens.secondary),
         StepState::Failed(Failure::ExitCode { code }) => (
             i18n::text_with(ctx, "step-failed-exit", &[("code", Arg::from(code))]),
             tokens.error,

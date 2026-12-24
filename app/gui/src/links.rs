@@ -94,6 +94,7 @@ fn logged_errors(url: &str, errors: &str) -> Option<String> {
     Some(errors.trim().replace(url, "<url>"))
 }
 
+#[cfg(any(test, feature = "testing"))]
 pub fn install(ctx: &Context, opener: Arc<dyn Opener>) {
     ctx.data_mut(|data| data.insert_temp(opener_id(), opener));
 }

@@ -88,7 +88,6 @@ async fn the_look_follows_an_edited_kdeglobals() {
     assert_eq!(second.look.dark.window, Color32::from_rgb(32, 35, 38));
 }
 
-/// Without a desktop file naming a theme, the portal's preference decides it.
 #[tokio::test(flavor = "multi_thread")]
 async fn the_portal_preference_sets_the_theme_without_desktop_files() {
     let home = TempDir::new().unwrap();

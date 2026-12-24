@@ -1,7 +1,7 @@
 use core::cmp::Reverse;
 use std::sync::LazyLock;
 
-use egui::{InputState, Key, KeyboardShortcut, Modifiers};
+use egui::{Event, InputState, Key, KeyboardShortcut, Modifiers};
 use toolbox_plan::VariantArray as _;
 
 use super::UiCommand;
@@ -44,6 +44,30 @@ static BOUND: LazyLock<Vec<(KeyboardShortcut, UiCommand)>> = LazyLock::new(|| {
     ranked(bound)
 });
 
+static PAGES: LazyLock<Vec<(KeyboardShortcut, UiCommand)>> = LazyLock::new(|| {
+    BOUND
+        .iter()
+        .filter(|(shortcut, _)| PAGE_KEYS.contains(&shortcut.logical_key))
+        .copied()
+        .collect()
+});
+
+/// Which dialog holds the keyboard.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Dialog {
+    /// The command palette, whose shortcut closes it.
+    Palette,
+    Other,
+}
+
+/// The presses of a shortcut in one frame, the strongest of them.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+enum Press {
+    /// Only repeats of a held key.
+    Repeat,
+    First,
+}
+
 impl UiCommand {
     pub fn shortcut(self) -> Option<KeyboardShortcut> {
         let key = match self {
@@ -71,7 +95,46 @@ impl UiCommand {
     /// widget sees it too. While a text field has the focus, the ones that
     /// edit text there leave it to the field.
     pub fn pressed(input: &mut InputState, text_focused: bool) -> Vec<Self> {
-        consume(input, text_focused, &BOUND)
+        consume(input, text_focused, &BOUND, Self::repeats)
+    }
+
+    /// The same for the pages' digits alone, while a program in the terminal
+    /// owns the other keys. A terminal would send Ctrl+4 as `^\`, which ends
+    /// the program with SIGQUIT.
+    pub fn pressed_over_terminal(input: &mut InputState) -> Vec<Self> {
+        consume(input, false, &PAGES, Self::repeats)
+    }
+
+    /// The same over an open dialog, where only Quit and the zoom work. The
+    /// other shortcuts are taken too and do nothing, else they would act on
+    /// what lies under the dialog, or Ctrl+Enter would press its button.
+    pub fn pressed_over_dialog(
+        input: &mut InputState,
+        text_focused: bool,
+        dialog: Dialog,
+    ) -> Vec<Self> {
+        let mut pressed = Self::pressed(input, text_focused);
+        pressed.retain(|command| match command {
+            Self::Quit | Self::ZoomIn | Self::ZoomOut | Self::ZoomReset => true,
+            Self::OpenPalette => dialog == Dialog::Palette,
+            Self::Navigate(_)
+            | Self::Apply
+            | Self::ToggleSidebar
+            | Self::ToggleConsole
+            | Self::ReviewChanges
+            | Self::ClearChanges
+            | Self::FocusSearch
+            | Self::Help
+            | Self::ReportBug => false,
+        });
+
+        pressed
+    }
+
+    /// Whether the command goes on while its keys stay down. Apply held
+    /// would confirm the list of removals it opened.
+    const fn repeats(self) -> bool {
+        matches!(self, Self::ZoomIn | Self::ZoomOut)
     }
 }
 
@@ -84,11 +147,13 @@ pub fn ranked<C>(mut bound: Vec<(KeyboardShortcut, C)>) -> Vec<(KeyboardShortcut
 }
 
 /// The commands of the shortcuts pressed, tried in the order of `bound`,
-/// which [`ranked`] makes.
+/// which [`ranked`] makes. The repeats of a held key are taken too, but
+/// only a command that `repeats` runs from them.
 pub fn consume<C>(
     input: &mut InputState,
     text_focused: bool,
     bound: &[(KeyboardShortcut, C)],
+    repeats: impl Fn(C) -> bool,
 ) -> Vec<C>
 where
     C: Copy,
@@ -96,9 +161,47 @@ where
     bound
         .iter()
         .filter(|(shortcut, _)| !(text_focused && edits_text(*shortcut)))
-        .filter(|(shortcut, _)| input.consume_shortcut(shortcut))
+        .filter(|(shortcut, command)| match take(input, *shortcut) {
+            Some(Press::First) => true,
+            Some(Press::Repeat) => repeats(*command),
+            None => false,
+        })
         .map(|(_, command)| *command)
         .collect()
+}
+
+/// Takes the presses of `shortcut`, matched as egui's `consume_shortcut`
+/// does, which tells no repeat from the first press.
+fn take(input: &mut InputState, shortcut: KeyboardShortcut) -> Option<Press> {
+    // With Shift egui reports the character the layout types for the comma's
+    // key, `;` on a German keyboard, and the physical key beside it.
+    let shifted_comma = shortcut.modifiers.shift && shortcut.logical_key == Key::Comma;
+    let mut taken = None;
+
+    input.events.retain(|event| {
+        let Event::Key {
+            key,
+            physical_key,
+            pressed: true,
+            repeat,
+            modifiers,
+        } = event
+        else {
+            return true;
+        };
+
+        let same_key = *key == shortcut.logical_key
+            || (shifted_comma && *physical_key == Some(shortcut.logical_key));
+
+        if !same_key || !modifiers.matches_logically(shortcut.modifiers) {
+            return true;
+        }
+
+        taken = taken.max(Some(if *repeat { Press::Repeat } else { Press::First }));
+        false
+    });
+
+    taken
 }
 
 /// egui's keys of a text field, and undo and redo, which a field has too.

@@ -1,4 +1,6 @@
+mod lock;
 mod notices;
+mod reading;
 mod scroll;
 
 use core::cell::Cell;
@@ -204,6 +206,7 @@ fn ringed(harness: &egui_kittest::Harness<'_, crate::console::Console>) -> bool 
 #[test]
 fn a_focused_terminal_never_rings_its_box() {
     let mut harness = terminal_box(false);
+    start(&mut harness);
     harness.get_by_role(egui::accesskit::Role::Terminal).focus();
     harness.run();
     harness.key_press(egui::Key::Tab);
@@ -323,9 +326,7 @@ fn an_idle_terminal_shows_no_cursor() {
     assert!(!has_block_cursor(&terminal_box(false)));
 }
 
-#[test]
-fn a_running_plan_shows_the_terminal_cursor() {
-    let mut harness = terminal_box(false);
+fn start(harness: &mut egui_kittest::Harness<'_, crate::console::Console>) {
     harness.state_mut().take(crate::apply::Report::PlanStarted {
         plan: crate::apply::PlanId::new(1),
         steps: vec![crate::apply::Listed {
@@ -337,12 +338,34 @@ fn a_running_plan_shows_the_terminal_cursor() {
         }],
     });
     harness.run();
+}
+
+#[test]
+fn a_running_plan_shows_the_terminal_cursor() {
+    let mut harness = terminal_box(false);
+    start(&mut harness);
 
     assert!(has_block_cursor(&harness));
 }
 
-/// Shrunk to its widest command, the list left its scroll bar in the
-/// middle of the card and the wheel dead over the rest of it.
+/// A step that has printed nothing yet may still do so.
+#[test]
+fn only_an_ended_run_is_said_to_have_printed_nothing() {
+    const HINT: &str = "Nothing was printed.";
+    let mut harness = terminal_box(false);
+    start(&mut harness);
+
+    assert!(harness.query_by_label(HINT).is_none());
+
+    harness
+        .state_mut()
+        .take(crate::apply::Report::PlanFinished { succeeded: true });
+    harness.run();
+
+    assert!(harness.query_by_label(HINT).is_some());
+}
+
+/// The list fills the card, so the wheel works all over it.
 #[test]
 fn the_step_list_scrolls_from_the_right_edge_of_its_card() {
     let rows: Vec<StepRow> = (1..=12_u32)

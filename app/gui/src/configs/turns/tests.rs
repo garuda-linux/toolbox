@@ -64,5 +64,19 @@ fn a_turn_that_ends_without_its_work_still_lets_the_next_one_go() {
 #[test]
 fn the_first_turn_waits_for_nothing() {
     let turns = Turns::default();
-    turns.take().wait();
+    let mut first = turns.take();
+
+    let (done, waited) = std::sync::mpsc::channel();
+    thread::Builder::new()
+        .name("turns-test".to_owned())
+        .spawn(move || {
+            first.wait();
+            let _sent = done.send(());
+        })
+        .unwrap();
+
+    assert!(
+        waited.recv_timeout(Duration::from_secs(5)).is_ok(),
+        "the first turn waits"
+    );
 }

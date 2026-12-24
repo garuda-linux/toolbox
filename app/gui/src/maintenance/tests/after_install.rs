@@ -9,7 +9,7 @@ use std::sync::Arc;
 use tokio::runtime::Runtime;
 use toolbox_core::features::PlanEnd;
 use toolbox_core::features::maintenance::Tool;
-use toolbox_core::features::maintenance::page::{LaunchCause, PageTool};
+use toolbox_core::features::maintenance::page::PageTool;
 use toolbox_plan::Mirrorlist;
 use toolbox_system::mirrors::{MirrorRanking, RankError};
 
@@ -45,10 +45,9 @@ fn a_tool_still_missing_after_its_install_says_so() {
     assert!(launcher.started.lock().is_empty());
     assert_eq!(
         maintenance.problem(),
-        Some(&MaintenanceProblem::Launch {
+        Some(&MaintenanceProblem::Absent {
             tool: PageTool::Program(Tool::BtrfsAssistant),
-            cause: LaunchCause::AbsentAfterInstall,
-            reason: "/usr/bin/btrfs-assistant".to_owned(),
+            program: "/usr/bin/btrfs-assistant".to_owned(),
         })
     );
 }
@@ -66,10 +65,9 @@ fn rate_mirrors_still_missing_after_its_install_says_so() {
     assert!(!maintenance.ranking());
     assert!(matches!(
         maintenance.problem(),
-        Some(MaintenanceProblem::Launch {
+        Some(MaintenanceProblem::Absent {
             tool: PageTool::ChaoticMirrors,
-            cause: LaunchCause::AbsentAfterInstall,
-            reason: _,
+            program: _,
         })
     ));
 }

@@ -4,7 +4,6 @@
 //! host leaves Run ping greyed.
 
 use egui::Key;
-use egui::accesskit::Role;
 
 use super::step::Step;
 
@@ -29,10 +28,7 @@ pub fn steps() -> Vec<Step> {
         Step::WaitGone("Reading the devices…"),
         Step::Shot("network-hardware"),
         Step::radio("Tools"),
-        Step::Click {
-            role: Some(Role::TextInput),
-            label: "Host",
-        },
+        Step::field("Host"),
         Step::shortcut(Key::A),
         Step::Text("not a host!"),
         Step::WaitContaining("Enter a host name"),

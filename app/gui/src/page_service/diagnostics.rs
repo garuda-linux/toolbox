@@ -27,9 +27,7 @@ impl PageService for Diagnostics {
         match command {
             DiagnosticsCommand::Collect(selection) => self.collect(*selection),
             DiagnosticsCommand::Cancel => self.cancel(),
-            DiagnosticsCommand::Upload => {
-                self.upload();
-            }
+            DiagnosticsCommand::Upload => self.upload(),
             DiagnosticsCommand::HideShare => self.clear_upload(),
         }
 

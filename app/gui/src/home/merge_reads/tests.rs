@@ -55,8 +55,7 @@ fn copies() -> Vec<MergeCopy> {
     vec![MergeCopy::new("/etc/pacman.conf.pacnew").unwrap()]
 }
 
-#[test]
-fn closing_the_dialog_cancels_the_read_and_a_new_read_starts_uncancelled() {
+fn prompting() -> (Merges, Arc<Prompting>, Runtime) {
     let runtime = Runtime::new().unwrap();
     let source = Arc::new(Prompting::default());
     let mut merges = Merges::default();
@@ -65,6 +64,13 @@ fn closing_the_dialog_cancels_the_read_and_a_new_read_starts_uncancelled() {
         Wake::none(),
         Arc::<Prompting>::clone(&source),
     ));
+
+    (merges, source, runtime)
+}
+
+#[test]
+fn closing_the_dialog_cancels_the_read_and_a_new_read_starts_uncancelled() {
+    let (mut merges, source, _runtime) = prompting();
 
     merges.read(copies());
     until("the first read never started", || source.flags().len() == 1);
@@ -87,4 +93,16 @@ fn closing_the_dialog_cancels_the_read_and_a_new_read_starts_uncancelled() {
 
     merges.stop();
     assert!(second.load(Ordering::SeqCst));
+}
+
+#[test]
+fn closing_the_window_cancels_the_read() {
+    let (mut merges, source, _runtime) = prompting();
+
+    merges.read(copies());
+    until("the read never started", || source.flags().len() == 1);
+    let cancel = source.flags().remove(0);
+    drop(merges);
+
+    assert!(cancel.load(Ordering::SeqCst));
 }

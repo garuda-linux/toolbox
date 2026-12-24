@@ -1,7 +1,11 @@
+use std::collections::BTreeSet;
+
 use toolbox_core::ChangeSet;
-use toolbox_core::features::network::Refusal;
+use toolbox_core::features::network::{HOTSPOT_PACKAGE, Refusal};
+use toolbox_core::features::packages::queue::Refusal as PackageRefusal;
 use toolbox_plan::{KernelModule, UnitScope};
 use toolbox_state::Snapshot;
+use toolbox_state::parts::{InstalledPackages, SyncPackages};
 
 use crate::command::{AppCommand, DriverAction, NetworkCommand, ServiceCommand};
 use crate::network::{Address, Network};
@@ -23,6 +27,29 @@ fn a_blacklist_click_before_the_drivers_are_read_is_refused() {
     let refused = network.refusal().unwrap();
     assert_eq!(refused.refusal, Refusal::Unavailable);
     assert_eq!(refused.subject, "r8169");
+}
+
+/// The hotspot tool meets the package rules, as pciutils does.
+#[test]
+fn a_hotspot_no_repository_offers_is_refused() {
+    let mut network = Network::default();
+    let mut snapshot = Snapshot::default();
+
+    snapshot.insert(InstalledPackages(BTreeSet::new()));
+    snapshot.insert(SyncPackages(BTreeSet::new()));
+    let command = AppCommand::Network(NetworkCommand::ToggleHotspot {
+        wish: toolbox_plan::Toggle::On,
+    });
+
+    let handled = network.handle(&command, &ChangeSet::default(), &snapshot);
+
+    assert!(handled.queued().is_none());
+    let refused = network.refusal().unwrap();
+    assert_eq!(
+        refused.refusal,
+        Refusal::Package(PackageRefusal::NotOffered)
+    );
+    assert_eq!(refused.subject, HOTSPOT_PACKAGE.as_str());
 }
 
 #[test]

@@ -12,6 +12,7 @@ use toolbox_gui_kit::widgets::edge_ring;
 use toolbox_gui_kit::{frost, motion, tokens};
 
 use super::Sheet;
+use crate::shell::bar_fill;
 
 const SHARE: f32 = 0.75;
 const KEY_STEP: f32 = 32.0;
@@ -25,10 +26,10 @@ pub struct Place {
     pub out: f32,
 }
 
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct Shown {
-    /// The part of the window the sheet covers, none once it is gone.
-    pub rect: Option<Rect>,
+    /// The part of the window the sheet covers.
+    pub rect: Rect,
     pub dragged_shut: bool,
 }
 
@@ -68,13 +69,14 @@ pub fn out(ctx: &Context, sheet: Sheet) -> f32 {
     motion::slide(ctx, slide, sheet.open, motion::SHEET)
 }
 
+/// `None` once the sheet is gone.
 pub fn show(
     ctx: &Context,
     place: Place,
     grip: &str,
     frame: Frame,
     contents: impl FnOnce(&mut Ui),
-) -> Shown {
+) -> Option<Shown> {
     let Place { room, out } = place;
 
     // The area shows every frame, so it never needs a sizing pass that
@@ -88,7 +90,7 @@ pub fn show(
     if out <= 0.0 {
         area.show(ctx, |_ui| {});
         ctx.data_mut(|data| data.remove::<Rect>(cover_id()));
-        return Shown::default();
+        return None;
     }
 
     let full = height(ctx, room);
@@ -104,7 +106,7 @@ pub fn show(
     let whole = Rect::from_min_size(rect.min, vec2(room.width(), full));
 
     ctx.data_mut(|data| data.insert_temp(cover_id(), rect));
-    let frame = frosted(ctx, frame);
+    let frame = frame.fill(bar_fill(ctx));
 
     // The page header lies in the same order of layers. A click on it
     // raises it, the sheet stays above it.
@@ -138,23 +140,7 @@ pub fn show(
         super::rim::top_edge(ui, rect, frame.corner_radius);
     });
 
-    Shown {
-        rect: Some(rect),
-        dragged_shut,
-    }
-}
-
-/// `frame` with the frost's tint for its fill while the blur lies under it.
-/// With the glass on, the sheet lays no tint over the translucent window.
-fn frosted(ctx: &Context, frame: Frame) -> Frame {
-    let tokens = tokens::current(ctx);
-    if toolbox_gui_kit::theme::translucent(ctx) {
-        frame.fill(tokens.band)
-    } else if frost::live(ctx) {
-        frame.fill(tokens.frost)
-    } else {
-        frame
-    }
+    Some(Shown { rect, dragged_shut })
 }
 
 /// What the terminal's box is filled with: glass over the live blur, so
@@ -357,16 +343,25 @@ fn cover_id() -> Id {
 /// dialog, an open list, the Changes popover) or to the program in the
 /// terminal.
 pub(super) fn escape_closes(ctx: &Context) -> bool {
-    let busy = ctx.memory(|memory| memory.top_modal_layer().is_some())
-        || egui::Popup::is_any_open(ctx)
-        || super::super::changes::popover_shows(ctx)
+    let busy = !super::super::escape::free(ctx)
         || ctx.data(|data| data.get_temp::<bool>(terminal_focus_id()).unwrap_or(false));
 
     !busy && ctx.input_mut(|input| input.consume_key(Modifiers::NONE, Key::Escape))
 }
 
+/// Notes the focus for the next pass, whose header, drawn before the
+/// terminal, shows how to leave it.
 pub(super) fn terminal_focused(ctx: &Context, focused: bool) {
-    ctx.data_mut(|data| data.insert_temp(terminal_focus_id(), focused));
+    let before = ctx.data_mut(|data| {
+        core::mem::replace(
+            data.get_temp_mut_or_default::<bool>(terminal_focus_id()),
+            focused,
+        )
+    });
+
+    if before != focused {
+        ctx.request_repaint();
+    }
 }
 
 fn terminal_focus_id() -> Id {

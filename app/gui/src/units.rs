@@ -2,10 +2,12 @@
 //! [`UnitLister`] of `toolbox-system`.
 //!
 //! Nothing is listed or watched before one of these pages opened. Then
-//! [`watch`] asks for a fresh list on every change of the unit set, so
-//! the page follows changes made anywhere, in this app or outside it.
+//! [`watch`] tells every change of the unit set, so the page follows
+//! changes made anywhere, in this app or outside it. While another page
+//! shows, a change waits, and the return lists what it touched.
 
 mod edits;
+pub mod older_file;
 #[cfg(test)]
 mod tests;
 pub mod watch;
@@ -16,15 +18,20 @@ use std::sync::Arc;
 use tokio::runtime::Handle;
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
 use tokio::sync::watch as channel;
+use toolbox_core::features::services::ControlRefusal;
 use toolbox_gui_kit::Loadable;
-use toolbox_plan::UnitScope;
+use toolbox_plan::{UnitName, UnitScope};
 use toolbox_state::services::UnitInfo;
 use toolbox_system::CallError;
 pub use toolbox_system::systemd::{Systemd, UnitList, UnitLister};
 use tracing::Instrument as _;
 pub(crate) use watch::watch_with;
 
+use self::older_file::{OlderFile, UnitFiles};
+use crate::apply::PlanId;
+use crate::packages::PackagesRefusal;
 use crate::reader::fresh;
+use crate::refused::Slot;
 use crate::spawn::spawn_logged;
 use crate::waking::Wake;
 
@@ -57,74 +64,84 @@ pub struct Units {
     lists: UnitLists,
     /// `None` in tests that need no lists: nothing is listed.
     handle: Option<UnitsHandle>,
-    /// Why a control or a journal did not start. It stays on the page
-    /// until dismissed or the next one starts.
-    problem: Option<UnitsProblem>,
+    /// Why a control or a journal did not start, or a wish was not
+    /// queued. It stays on the page until dismissed or the next one goes
+    /// through.
+    problem: Slot<UnitsProblem>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum UnitsProblem {
     /// Another plan runs.
     Busy,
+    /// The page's rule refuses a wish, judged as the unit is once the queue
+    /// is applied, or a control, judged as the unit is now.
+    Refused(ControlRefusal),
+    /// A queued change of a package stands against the wish.
+    Package(PackagesRefusal),
+    /// The last list lacks the unit, so nothing is known to judge a wish by.
+    NotListed(UnitName),
 }
 
 /// Cloned into the watchers.
 #[derive(Clone, Debug)]
 pub struct UnitRequests {
     sender: UnboundedSender<Request>,
-    /// Whether a page that reads units opened.
-    opened: channel::Receiver<bool>,
+    view: channel::Receiver<View>,
 }
 
 #[derive(Debug)]
 pub struct UnitsHandle {
     requests: UnitRequests,
     units: channel::Receiver<UnitLists>,
-    opened: channel::Sender<bool>,
+    view: channel::Sender<View>,
+    files: UnitFiles,
 }
 
-/// A list asked for. One for a signal waits out the burst for
-/// [`SETTLE`], the page's first look and Retry list at once.
+/// Whether a page that shows units is in view.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-struct Request {
-    scope: UnitScope,
-    pace: Pace,
+enum View {
+    /// None opened since the app started.
+    NotYet,
+    Shown,
+    Away,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Pace {
-    Settle,
-    Now,
+enum Request {
+    /// A signal of a change, which comes in a burst. The list waits it out
+    /// for [`SETTLE`].
+    Changed(UnitScope),
+    /// Read again and the end of a plan.
+    Now(UnitScope),
+    /// A page that shows units came into view, and lists what changed since
+    /// the last list.
+    Look,
 }
 
 impl Units {
-    pub const fn new(handle: Option<UnitsHandle>) -> Self {
+    pub fn new(handle: Option<UnitsHandle>) -> Self {
         Self {
-            lists: UnitLists {
-                system: Loadable::NotLoaded,
-                user: Loadable::NotLoaded,
-            },
             handle,
-            problem: None,
+            ..Self::default()
         }
     }
 
     /// The lists a test hands the page, without a task.
     #[cfg(any(test, feature = "testing"))]
-    pub const fn showing(lists: UnitLists) -> Self {
+    pub fn showing(lists: UnitLists) -> Self {
         Self {
             lists,
-            handle: None,
-            problem: None,
+            ..Self::default()
         }
     }
 
-    pub const fn problem(&self) -> Option<UnitsProblem> {
-        self.problem
+    pub const fn problem(&self) -> Option<&UnitsProblem> {
+        self.problem.get()
     }
 
-    pub const fn set_problem(&mut self, problem: Option<UnitsProblem>) {
-        self.problem = problem;
+    pub fn set_problem(&mut self, problem: Option<UnitsProblem>) {
+        self.problem.set(problem);
     }
 
     pub const fn get(&self, scope: UnitScope) -> &UnitListing {
@@ -137,21 +154,27 @@ impl Units {
         }
     }
 
-    /// A page that shows units opened. The first one lists both scopes
-    /// and starts the watchers.
-    pub fn open(&self) {
+    /// Asks whether systemd still uses an older file of `unit`, which the
+    /// plan `run` starts.
+    pub fn ask_file(&self, run: PlanId, scope: UnitScope, unit: UnitName) {
         if let Some(handle) = &self.handle {
-            handle.open();
+            handle.files.ask(run, scope, unit);
         }
     }
 
-    /// Whether a page opened and a list it asked for has not been taken.
+    /// What [`Self::ask_file`] found since the last call.
+    pub fn older_file(&self) -> Option<OlderFile> {
+        self.handle.as_ref()?.files.older()
+    }
+
+    /// Whether a page shows units and a list it asked for has not been
+    /// taken.
     #[cfg(any(test, feature = "testing"))]
     pub fn awaits(&self) -> bool {
-        let opened = self
+        let shown = self
             .handle
             .as_ref()
-            .is_some_and(|handle| *handle.opened.borrow());
+            .is_some_and(|handle| *handle.view.borrow() == View::Shown);
 
         let pending = |list: &UnitListing| {
             matches!(
@@ -160,7 +183,7 @@ impl Units {
             )
         };
 
-        opened && (pending(&self.lists.system) || pending(&self.lists.user))
+        shown && (pending(&self.lists.system) || pending(&self.lists.user))
     }
 }
 
@@ -179,10 +202,16 @@ impl UnitLists {
         }
     }
 
+    /// Takes the list in. The pages show no template, only its instances
+    /// start.
     pub fn finish(&mut self, scope: UnitScope, list: UnitList) {
         let units = self.get_mut(scope);
         match list {
-            Ok(list) => units.set_loaded(list),
+            Ok(list) => {
+                let mut shown = Arc::unwrap_or_clone(list);
+                shown.retain(|unit| !unit.name.is_template());
+                units.set_loaded(Arc::new(shown));
+            }
             Err(error) => units.fail(failure(scope, &error)),
         }
     }
@@ -191,27 +220,17 @@ impl UnitLists {
 impl UnitRequests {
     /// For a signal, which comes in a burst.
     pub fn refresh(&self, scope: UnitScope) {
-        self.send(Request {
-            scope,
-            pace: Pace::Settle,
-        });
+        self.send(Request::Changed(scope));
     }
 
     /// Returns once a page that reads units opened.
     pub async fn opened(&self) {
-        let mut opened = self.opened.clone();
-        let closed = opened.wait_for(|open| *open).await.is_err();
+        let mut view = self.view.clone();
+        let closed = view.wait_for(|view| *view != View::NotYet).await.is_err();
         if closed {
             // The app ends, and no page opens anymore.
             core::future::pending::<()>().await;
         }
-    }
-
-    fn now(&self, scope: UnitScope) {
-        self.send(Request {
-            scope,
-            pace: Pace::Now,
-        });
     }
 
     fn send(&self, request: Request) {
@@ -222,21 +241,26 @@ impl UnitRequests {
 }
 
 impl UnitsHandle {
-    /// Retry and the end of a plan. Before a page opened nothing shows
-    /// the lists, so nothing is read.
+    /// Read again and the end of a plan. Without a page that shows the
+    /// lists, the next one reads.
     pub fn refresh(&self, scope: UnitScope) {
-        if *self.opened.borrow() {
-            self.requests.now(scope);
-        }
+        self.requests.send(Request::Now(scope));
     }
 
-    pub fn open(&self) {
-        if self
-            .opened
-            .send_if_modified(|open| !core::mem::replace(open, true))
-        {
-            self.requests.now(UnitScope::System);
-            self.requests.now(UnitScope::User);
+    /// Told each frame whether the page in view shows units.
+    pub fn show(&self, shown: bool) {
+        let changed = self.view.send_if_modified(|view| {
+            let next = match (shown, *view) {
+                (true, _) => View::Shown,
+                (false, View::NotYet) => View::NotYet,
+                (false, View::Shown | View::Away) => View::Away,
+            };
+
+            core::mem::replace(view, next) != next
+        });
+
+        if changed && shown {
+            self.requests.send(Request::Look);
         }
     }
 
@@ -249,9 +273,9 @@ impl UnitsHandle {
     }
 }
 
-/// Starts the service, which lists once [`UnitsHandle::open`] was called.
-/// A signal's request waits `settle`, and the requests within it become
-/// one list per scope.
+/// Starts the service, which lists while [`UnitsHandle::show`] says that a
+/// page shows units. A signal's request waits `settle`, and the requests
+/// within it become one list per scope.
 #[must_use = "the handle is the only way to the service"]
 pub fn spawn(
     runtime: &Handle,
@@ -259,53 +283,59 @@ pub fn spawn(
     lister: Arc<dyn UnitLister>,
     settle: Duration,
 ) -> UnitsHandle {
+    // toolbox-lint: allow(unbounded-channel) The frame and the signal watchers send, and the service takes all that waits before each list.
     let (sender, receiver) = unbounded_channel();
     let (lists, units) = channel::channel(UnitLists::default());
-    let (opened, watched) = channel::channel(false);
+    let (view, watched) = channel::channel(View::NotYet);
     let handle = UnitsHandle {
         requests: UnitRequests {
             sender,
-            opened: watched,
+            view: watched.clone(),
         },
         units,
-        opened,
+        view,
+        files: UnitFiles::new(runtime.clone(), wake.clone(), Arc::clone(&lister)),
     };
 
     spawn_logged(
         runtime,
         "unit lists",
-        serve(receiver, lister, lists, wake, settle),
+        serve((receiver, watched), lister, lists, wake, settle),
     );
     handle
 }
 
 async fn serve(
-    mut requests: UnboundedReceiver<Request>,
+    (mut requests, view): (UnboundedReceiver<Request>, channel::Receiver<View>),
     lister: Arc<dyn UnitLister>,
     outlet: channel::Sender<UnitLists>,
     wake: Wake,
     settle: Duration,
 ) {
+    let mut stale = vec![UnitScope::System, UnitScope::User];
     let mut batch = Vec::new();
     while requests.recv_many(&mut batch, usize::MAX).await > 0 {
         // What came while the first request settled joins the same lists.
-        if batch
-            .first()
-            .is_some_and(|first| first.pace == Pace::Settle)
-        {
+        if matches!(batch.first(), Some(Request::Changed(_))) {
             tokio::time::sleep(settle).await;
             if !requests.is_empty() {
                 requests.recv_many(&mut batch, usize::MAX).await;
             }
         }
 
-        let mut scopes = Vec::new();
         for request in core::mem::take(&mut batch) {
-            if !scopes.contains(&request.scope) {
-                scopes.push(request.scope);
+            if let Request::Changed(scope) | Request::Now(scope) = request
+                && !stale.contains(&scope)
+            {
+                stale.push(scope);
             }
         }
 
+        if stale.is_empty() || *view.borrow() != View::Shown {
+            continue;
+        }
+
+        let scopes = core::mem::take(&mut stale);
         outlet.send_modify(|units| {
             for scope in &scopes {
                 units.get_mut(*scope).start_loading();

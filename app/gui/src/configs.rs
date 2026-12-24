@@ -12,16 +12,17 @@ mod tests;
 mod turns;
 
 use toolbox_catalog::{ConfigFileCatalog, LoadProblem};
-use toolbox_core::features::configs::session::{EditedFile, Phase, Session, Work};
+use toolbox_core::features::configs::session::{Edited, EditedFile, Phase, Session, Work};
 use toolbox_core::features::configs::viewing::Viewing;
 use toolbox_core::features::configs::{
-    ConfigKey, Refusal, Target, edit_plan, target as target_of, view_target, write_plan,
+    ConfigKey, Refusal, edit_plan, target as target_of, view_target, write_plan,
 };
-use toolbox_plan::{Plan, WritableConfigPath};
+use toolbox_plan::{ConfigEntryLocation, Plan, WritableConfigPath};
 use toolbox_state::configs::Listing;
 
 pub use self::jobs::ConfigsSetup;
 use self::jobs::Jobs;
+use crate::refused::{Refused, Slot};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Act {
@@ -47,12 +48,12 @@ pub struct Configs {
     /// The phase the last take saw, so every step that brings
     /// an edit to the user is told once, whatever made it.
     seen: Phase,
-    refusal: Option<ConfigsRefusal>,
-    /// `None` in tests that need no reads: nothing is read.
+    refusal: Slot<ConfigsRefusal>,
+    /// `None` in tests that need no reads.
     jobs: Option<Jobs>,
 }
 
-pub type ConfigsRefusal = crate::refused::Refused<Refusal>;
+pub type ConfigsRefusal = Refused<Refusal>;
 
 impl Default for Configs {
     fn default() -> Self {
@@ -65,7 +66,7 @@ impl Default for Configs {
             session: Session::default(),
             viewing: Viewing::default(),
             seen: Phase::Idle,
-            refusal: None,
+            refusal: Slot::default(),
             jobs: None,
         }
     }
@@ -73,13 +74,13 @@ impl Default for Configs {
 
 impl Configs {
     pub const fn refusal(&self) -> Option<&ConfigsRefusal> {
-        self.refusal.as_ref()
+        self.refusal.get()
     }
 
     /// A refused open, edit or view stays on the page until dismissed or
     /// the next one is taken.
     pub fn set_refusal(&mut self, refusal: Option<ConfigsRefusal>) {
-        self.refusal = refusal;
+        self.refusal.set(refusal);
     }
 
     pub fn new(setup: Option<ConfigsSetup>, ctx: egui::Context) -> Self {
@@ -124,10 +125,21 @@ impl Configs {
         &self.viewing
     }
 
-    /// The user edited a file and has not written it yet, so closing the
+    /// The file the user edited and has not written yet, so closing the
     /// window would drop the edit.
-    pub const fn unapplied(&self) -> bool {
-        matches!(self.session.phase(), Phase::Comparing(_) | Phase::Review)
+    pub const fn unapplied(&self) -> Option<&EditedFile> {
+        match &self.session {
+            Session::Comparing(edit, _)
+            | Session::Rereading(Edited { edit, changes: _ })
+            | Session::Review(Edited { edit, changes: _ }, _) => Some(&edit.path),
+            Session::Idle
+            | Session::Reading(_)
+            | Session::Editing(_, _)
+            | Session::Writing(_, _)
+            | Session::Saved { path: _, backup: _ }
+            | Session::Unchanged(_)
+            | Session::Failed(_, _) => None,
+        }
     }
 
     /// The window closes. The private copies go now, as one may hold the
@@ -150,7 +162,7 @@ impl Configs {
         self.list();
     }
 
-    /// Whether a listing is on its way, for a Read again that spins meanwhile.
+    /// Whether a listing is on its way.
     pub const fn reading(&self) -> bool {
         self.listing_asked
     }
@@ -173,16 +185,18 @@ impl Configs {
     /// One file is edited at a time. The file whose edit waits for review
     /// opens in the editor again.
     pub fn editable(&self, key: &ConfigKey) -> bool {
-        if self.session.phase() != Phase::Review {
-            return self.session.phase().is_free();
-        }
+        let Session::Review(edited, _) = &self.session else {
+            return self.session.is_free();
+        };
 
         let file: Option<EditedFile> = self.target(key).and_then(|target| match target {
-            Target::Root(path) => WritableConfigPath::try_from(path).ok().map(Into::into),
-            Target::Home(path) => Some(path.into()),
+            ConfigEntryLocation::Root(path) => {
+                WritableConfigPath::try_from(path).ok().map(Into::into)
+            }
+            ConfigEntryLocation::Home(path) => Some(path.into()),
         });
 
-        file.as_ref() == self.session.path()
+        file.as_ref() == Some(&edited.edit.path)
     }
 
     /// Starts the edit of the file behind the row `key`.
@@ -195,10 +209,10 @@ impl Configs {
         let file: EditedFile = match self.target(key).ok_or(Refusal::Unknown)? {
             // The row offers no edit. A caller that asks anyway learns why
             // before the user edits a copy the helper would never write.
-            Target::Root(path) => WritableConfigPath::try_from(path)
+            ConfigEntryLocation::Root(path) => WritableConfigPath::try_from(path)
                 .map_err(|_read_only| Refusal::ReadOnly)?
                 .into(),
-            Target::Home(path) => path.into(),
+            ConfigEntryLocation::Home(path) => path.into(),
         };
 
         let work = self.session.start(file)?;
@@ -250,7 +264,7 @@ impl Configs {
         self.session.dismiss();
     }
 
-    fn target(&self, key: &ConfigKey) -> Option<Target> {
+    fn target(&self, key: &ConfigKey) -> Option<ConfigEntryLocation> {
         let catalog = self.catalog.as_ref().ok()?;
         target_of(catalog, self.listing.as_ref()?, key)
     }

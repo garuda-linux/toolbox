@@ -20,9 +20,7 @@ impl App {
                 }
             }
             ConsoleCommand::HideShare => self.console.share_mut().clear(),
-            ConsoleCommand::ClearOutput => {
-                self.console.clear_output();
-            }
+            ConsoleCommand::ClearOutput => self.console.clear_output(),
             ConsoleCommand::UpdateAndRetry => self.update_and_retry(),
         }
     }
@@ -34,7 +32,7 @@ impl App {
             return;
         };
 
-        let upgrader = upgrader(&self.current_snapshot(), self.services.home.garuda_update());
+        let upgrader = upgrader(&self.seen, self.services.home.garuda_update());
         if self
             .run_at_once(retry_after_upgrade(packages, upgrader))
             .is_none()

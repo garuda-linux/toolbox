@@ -1,9 +1,13 @@
+mod selection;
+mod size;
+mod steps;
+
 use toolbox_core::features::console::ending::Ending;
+use toolbox_core::features::console::run::RunName;
 use toolbox_core::features::console::{REVIEW_HISTORY_LINES, StepKind};
 use toolbox_plan::protocol::{Event, Failure, Mode, Outcome};
 use toolbox_plan::{Area, StepId};
 use toolbox_system::pkexec::Refusal;
-use toolbox_terminal::TerminalSize;
 
 use super::{Console, ConsoleRefusal, Status, StepState};
 use crate::apply::{HelperFault, Listed, PlanId, Problem, Report};
@@ -13,10 +17,7 @@ const FIRST: PlanId = PlanId::new(1);
 const SECOND: PlanId = PlanId::new(2);
 
 const fn finished(succeeded: bool) -> Report {
-    Report::PlanFinished {
-        plan: FIRST,
-        succeeded,
-    }
+    Report::PlanFinished { succeeded }
 }
 
 fn listed(number: u32, command: &str, kind: StepKind) -> Listed {
@@ -49,6 +50,43 @@ fn a_new_console_is_idle_and_empty() {
 
     assert_eq!(console.status(), Status::Idle);
     assert_eq!(console.steps(), []);
+}
+
+#[test]
+fn a_step_the_run_never_came_to_is_told_as_not_run() {
+    let mut console = Console::new();
+    started(&mut console);
+    console.take(Report::Step(Event::Started {
+        step: StepId::new(1),
+    }));
+    let cause = Failure::ExitCode { code: 1_i32 };
+    console.take(Report::Step(Event::Finished {
+        step: StepId::new(1),
+        outcome: Outcome::Failed {
+            cause,
+            cleanup_failed: Vec::new(),
+        },
+    }));
+    console.take(finished(false));
+
+    assert_eq!(
+        states(&console),
+        [StepState::Failed(cause), StepState::NotRun]
+    );
+}
+
+#[test]
+fn a_step_cancelled_before_it_started_did_not_run() {
+    let mut console = Console::new();
+    started(&mut console);
+    for step in [1_u32, 2] {
+        console.take(Report::Step(Event::Finished {
+            step: StepId::new(step),
+            outcome: Outcome::Cancelled,
+        }));
+    }
+
+    assert_eq!(states(&console), [StepState::NotRun, StepState::NotRun]);
 }
 
 #[test]
@@ -134,9 +172,9 @@ fn each_sent_plan_gets_a_new_id() {
     let mut console = Console::new();
     let plan = toolbox_plan::Plan::root(toolbox_plan::RootAction::RefreshKeyring);
 
-    let first = console.plan_sent(&plan);
+    let first = console.plan_sent(&plan, RunName::Changes);
     console.clear_output();
-    let second = console.plan_sent(&plan);
+    let second = console.plan_sent(&plan, RunName::Changes);
 
     assert_ne!(first, second, "clearing keeps the count");
 }
@@ -154,7 +192,7 @@ fn a_plan_runs_from_its_start_to_its_end() {
 }
 
 #[test]
-fn the_refusal_notice_ends_with_the_running_plan() {
+fn the_refusal_notice_ends_with_the_run_it_waits_for() {
     let mut console = Console::new();
     started(&mut console);
     console.take(Report::Busy { plan: SECOND });
@@ -163,6 +201,10 @@ fn the_refusal_notice_ends_with_the_running_plan() {
 
     assert_eq!(console.refusal(), None);
     assert!(!console.running());
+
+    console.take(Report::Busy { plan: SECOND });
+    console.take(Report::OthersEnded);
+    assert_eq!(console.refusal(), None);
 }
 
 #[test]
@@ -200,23 +242,18 @@ fn a_new_plan_clears_the_last_ones_problem_and_notices() {
 }
 
 #[test]
-fn the_fitting_size_is_clamped_and_reported_once() {
+fn a_stop_shows_until_the_run_ends() {
     let mut console = Console::new();
+    console.ask_stop();
+    assert!(!console.stopping(), "nothing runs");
 
-    let first = console.resize(TerminalSize {
-        columns: 5,
-        rows: 2,
-    });
+    started(&mut console);
+    console.ask_stop();
+    assert!(console.stopping());
+    assert!(!console.cancel_waits());
 
-    let again = console.resize(TerminalSize {
-        columns: 5,
-        rows: 2,
-    });
-
-    let first = first.unwrap();
-    assert!(first.columns >= 40 && first.rows >= 10, "{first:?}");
-    assert_eq!(again, None);
-    assert_eq!(console.terminal_mut().size().columns, first.columns);
+    console.take(finished(false));
+    assert!(!console.stopping());
 }
 
 #[test]
@@ -297,12 +334,12 @@ fn the_output_counts_once_a_program_wrote_and_clears_only_after_the_plan() {
     output(&mut console, "resolving dependencies...\r\n");
     assert!(console.has_output());
     assert_eq!(console.output_text(), "resolving dependencies...");
-    assert!(!console.clear_output(), "the running plan's output went");
-    assert!(console.has_output());
+    console.clear_output();
+    assert!(console.has_output(), "the running plan's output went");
 
     console.take(finished(true));
 
-    assert!(console.clear_output());
+    console.clear_output();
     assert!(!console.has_output());
     assert_eq!(console.output_text(), "");
     assert_eq!(console.steps(), []);
@@ -320,7 +357,7 @@ fn clearing_the_output_hides_the_last_share_link_too() {
         delete_link: String::new(),
     });
 
-    assert!(console.clear_output());
+    console.clear_output();
 
     assert_eq!(console.share(), &toolbox_services::share::Upload::Idle);
 }

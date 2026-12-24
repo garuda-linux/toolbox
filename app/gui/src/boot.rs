@@ -3,7 +3,7 @@
 //! proposed as the default, and the file chooser's answer.
 //!
 //! The menu may need the root helper, so it is read on a blocking thread
-//! and only once the page was opened, never at start.
+//! and only while a page that shows it is open, never at start.
 
 mod edits;
 mod jobs;
@@ -17,18 +17,23 @@ pub use jobs::{BootSetup, Chosen, FileChooser, FileKind, Picked};
 use toolbox_gui_kit::row_cache::Same;
 use toolbox_plan::PackageName;
 use toolbox_services::boot_menu::Menu;
+use toolbox_state::boot::CurrentLoader;
+
+use crate::refused::{Refused, Slot};
 
 /// An edit the page did not queue, with the value as the user gave it.
-pub type BootRefusal = crate::refused::Refused<toolbox_core::features::boot::edit::EditCode>;
+pub type BootRefusal = Refused<toolbox_core::features::boot::edit::EditCode>;
 
 #[derive(Debug, Default)]
 pub struct Boot {
     /// Shared, so the page tells a new menu from the one its entry list
     /// was built from without comparing them.
     menu: Arc<Menu>,
+    /// A plan ran since the menu was read.
+    stale: bool,
     /// `None` in tests that need no jobs: nothing is read or chosen.
     jobs: Option<Jobs>,
-    refusal: Option<BootRefusal>,
+    refusal: Slot<BootRefusal>,
     proposal: Option<PackageName>,
     chooser: Chooser,
 }
@@ -61,9 +66,16 @@ impl Boot {
     }
 
     pub fn open(&mut self, readable: bool) {
-        if readable && *self.menu == Menu::NotAsked {
+        if readable && (*self.menu == Menu::NotAsked || (self.stale && !self.reading())) {
             self.read();
         }
+    }
+
+    /// The snapshot part a loader change compares with, `None` while
+    /// unknown.
+    pub fn loader(&self) -> Option<CurrentLoader> {
+        let menu = self.menu.sdboot().filter(|_| !self.stale)?;
+        Some(CurrentLoader(menu.settings.clone()))
     }
 
     /// Reads the menu again, if the page ever asked for it.
@@ -95,17 +107,17 @@ impl Boot {
         matches!(self.chooser, Chooser::Failed)
     }
 
-    /// Whether the menu is read, for a Read again that spins meanwhile.
+    /// Whether the menu is read.
     pub fn reading(&self) -> bool {
         self.jobs.as_ref().is_some_and(Jobs::reading)
     }
 
     pub const fn refusal(&self) -> Option<&BootRefusal> {
-        self.refusal.as_ref()
+        self.refusal.get()
     }
 
     pub fn set_refusal(&mut self, refusal: Option<BootRefusal>) {
-        self.refusal = refusal;
+        self.refusal.set(refusal);
     }
 
     pub const fn proposal(&self) -> Option<&PackageName> {
@@ -139,12 +151,14 @@ impl Boot {
         refusal: Option<BootRefusal>,
         proposal: Option<PackageName>,
     ) -> Self {
-        Self {
+        let mut boot = Self {
             menu: Arc::new(menu),
-            refusal,
             proposal,
             ..Self::default()
-        }
+        };
+
+        boot.set_refusal(refusal);
+        boot
     }
 
     #[cfg(test)]

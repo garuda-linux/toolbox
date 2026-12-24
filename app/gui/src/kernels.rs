@@ -10,26 +10,27 @@ use toolbox_core::features::kernels::view::{BootMenus, Listing};
 use toolbox_core::features::kernels::{
     self as core_kernels, install_missing_headers, set_builds, set_headers,
 };
+use toolbox_core::features::toggles::Subject;
 use toolbox_gui_kit::Loadable;
-use toolbox_plan::{PackageName, Toggle};
+use toolbox_plan::Toggle;
 use toolbox_services::dkms::{Dkms, DkmsError};
 use toolbox_state::Snapshot;
 use toolbox_state::kernels::DkmsEntry;
 
 use crate::command::{AppCommand, KernelCommand, KernelEdit};
 use crate::page::PageId;
-use crate::page_service::{Handled, PageService, dismissed};
+use crate::page_service::{Handled, PageService};
 use crate::reader::{ReadError, ReaderHandle, Watched};
-use crate::refused::{Refused, queue, queue_or_keep};
+use crate::refused::{AnySlot, Refused, Slot, queue, queue_or_keep};
 
-pub type KernelRefusal = Refused<core_kernels::Refusal, PackageName>;
+pub type KernelRefusal = Refused<core_kernels::Refusal, Subject>;
 
 /// What dkms said last. It is slow, so it is no part of the snapshot.
 pub type DkmsReading = Loadable<Dkms, ReadError<DkmsError>>;
 
 #[derive(Debug, Default)]
 pub struct Kernels {
-    refusal: Option<KernelRefusal>,
+    refusal: Slot<KernelRefusal>,
     /// `dkms status` runs on a blocking thread, at start and after plans.
     dkms: Watched<Dkms, DkmsError>,
 }
@@ -37,24 +38,24 @@ pub struct Kernels {
 impl Kernels {
     pub fn new(dkms: Option<ReaderHandle<Dkms, DkmsError>>) -> Self {
         Self {
-            refusal: None,
+            refusal: Slot::default(),
             dkms: Watched::new(dkms),
         }
     }
 
     pub const fn refusal(&self) -> Option<&KernelRefusal> {
-        self.refusal.as_ref()
+        self.refusal.get()
     }
 
     pub fn set_refusal(&mut self, refusal: Option<KernelRefusal>) {
-        self.refusal = refusal;
+        self.refusal.set(refusal);
     }
 
     pub const fn dkms(&self) -> &DkmsReading {
         self.dkms.reading()
     }
 
-    /// Whether dkms is asked, for a Read again that spins meanwhile.
+    /// Whether dkms is asked.
     pub const fn reading(&self) -> bool {
         self.dkms.reading().is_loading()
     }
@@ -88,8 +89,8 @@ impl Kernels {
 /// dkms only changes through the app's own plans, so it is not read again
 /// when the window comes back.
 impl PageService for Kernels {
-    fn dismiss_refusal(&mut self, page: PageId) -> bool {
-        dismissed(page, PageId::Kernels, || self.set_refusal(None))
+    fn refusal_slot(&mut self) -> Option<(PageId, &mut dyn AnySlot)> {
+        Some((PageId::Kernels, &mut self.refusal))
     }
 
     /// What `dkms status` printed since the last frame.
@@ -110,11 +111,11 @@ impl PageService for Kernels {
         changes: &ChangeSet,
         snapshot: &Snapshot,
     ) -> Handled {
-        let AppCommand::Kernel(command) = command else {
+        let AppCommand::Kernel(asked) = command else {
             return Handled::Passed;
         };
 
-        let edit = match command {
+        let edit = match asked {
             KernelCommand::Edit(edit) => edit,
             KernelCommand::Refresh => {
                 self.dkms.refresh();
@@ -132,7 +133,7 @@ impl PageService for Kernels {
                     return Handled::taken();
                 };
 
-                queue_or_keep(&mut self.refusal, changes, |changes| {
+                queue_or_keep(&mut self.refusal, command.clone(), changes, |changes| {
                     core_kernels::toggle(found, *on, listing.listed(), changes, snapshot)
                 })
             }

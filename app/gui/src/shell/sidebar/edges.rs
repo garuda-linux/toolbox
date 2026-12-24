@@ -15,16 +15,18 @@ use crate::page::{Group, PageId};
 /// faded one.
 const FADED_CONTRAST: f32 = 2.0;
 /// The contrast the cut starts from at its clear edge, before the entry's own
-/// drawn contrast caps it. From 4.5 the last entry above the cut still read
-/// too strong.
+/// drawn contrast caps it. Higher, the last entry above the cut reads too
+/// strong.
 const FADE_FROM: f32 = 3.5;
 /// The steps the cut's fill takes between its clear edge and its whole one.
 const COVER_STEPS: usize = 32;
 
-/// How far the list scrolls to show the open page's `entry`, `None` when
+/// The offset the list scrolls to for its `entry` in sight, `None` when
 /// it is in place. The list then starts at the first of its `stops` that
 /// still shows the entry whole. A stop is a group or an entry with the
-/// room the list has above it at rest, so no entry is cut at the top.
+/// room the list has above it at rest, so no entry is cut at the top. The
+/// offset counts from the list's top, so what egui scrolls itself in this
+/// frame does not add to it.
 pub(super) fn reveal(ui: &Ui, stops: &[f32], entry: Rect) -> Option<f32> {
     let view = ui.clip_rect();
     let lowest = entry.bottom() - view.height();
@@ -35,15 +37,17 @@ pub(super) fn reveal(ui: &Ui, stops: &[f32], entry: Rect) -> Option<f32> {
         .map_or_else(|| entry.top(), |stop| stop.min(entry.top()));
 
     let by = top - view.top();
-    (by.abs() > 0.5).then_some(by)
+    (by.abs() > 0.5).then_some(top - ui.max_rect().top())
 }
 
-/// The sidebar's list, at the offset [`scroll_by`] left for it. The
+/// The sidebar's list, at the offset [`scroll_to`] left for it. The
 /// collapsed rail shows no bar (see `show_scroll_hidden`), as its width is
 /// the icons' alone: the wheel and the keys scroll it, and the fade and
 /// hairline mark the cut.
 pub(super) fn list_area(ui: &Ui) -> ScrollArea {
-    let area = ScrollArea::vertical();
+    // egui keeps 64 points for a list whose room is less, which drew it over
+    // the entries at the foot.
+    let area = ScrollArea::vertical().min_scrolled_height(0.0);
 
     match ui.data_mut(|data| data.remove_temp::<f32>(offset_id(ui))) {
         Some(offset) => area.vertical_scroll_offset(offset),
@@ -51,11 +55,11 @@ pub(super) fn list_area(ui: &Ui) -> ScrollArea {
     }
 }
 
-/// Scrolls the `list` by `by` on the next frame, exactly. egui's scroll
+/// Scrolls the `list` to `offset` on the next frame, exactly. egui's scroll
 /// target would land off by the item spacing it keeps around the target.
-pub(super) fn scroll_by<R>(ui: &Ui, list: &ScrollAreaOutput<R>, by: f32) {
+pub(super) fn scroll_to<R>(ui: &Ui, list: &ScrollAreaOutput<R>, offset: f32) {
     let most = (list.content_size.y - list.inner_rect.height()).max(0.0);
-    let offset = (list.state.clamped_offset().y + by).clamp(0.0, most);
+    let offset = offset.clamp(0.0, most);
     ui.data_mut(|data| data.insert_temp(offset_id(ui), offset));
     ui.ctx().request_repaint();
 }
@@ -91,8 +95,7 @@ pub(super) fn section_hides(
 
 /// Whether an entry from `top` lies past the bottom edge, by its middle.
 /// Expanded the fade covers all but a sliver of it. The collapsed rail
-/// shows it cut and faded while at least half its icon shows, so its
-/// icons run on to the edge and show that more follows.
+/// draws it faded a little further, see `rail_strength`.
 fn past_the_end(ui: &Ui, top: f32, density: Density) -> bool {
     top + density.row / 2.0 >= ui.clip_rect().bottom() - 0.5
 }
@@ -208,6 +211,7 @@ pub(super) fn strength(
 pub(super) fn cut_edges(ui: &Ui, list: &ScrollAreaOutput<Listed>, reach: f32, gap: f32) {
     let Listed {
         scroll: _,
+        whole: strong,
         end,
         open,
         cut,
@@ -242,7 +246,8 @@ pub(super) fn cut_edges(ui: &Ui, list: &ScrollAreaOutput<Listed>, reach: f32, ga
         let whole = end.map_or(bottom, |end| end.clamp(rect.top(), bottom));
         let clear = open
             .filter(|open| open.bottom() <= bottom)
-            .map_or(whole - reach, |open| open.bottom().max(whole - reach));
+            .map_or(strong, |open| open.bottom().max(strong))
+            .max(whole - reach);
 
         let whole = whole.max(clear);
         if !cut {
@@ -257,31 +262,29 @@ pub(super) fn cut_edges(ui: &Ui, list: &ScrollAreaOutput<Listed>, reach: f32, ga
 /// bottom of `rect`. The open entry's edges are stops of their own, so the
 /// fill is clear over the open entry and it never fades.
 fn cover_mesh(ui: &Ui, rect: Rect, (clear, whole): (f32, f32), open: Option<Rect>) -> Mesh {
-    let mut ys: Vec<f32> = (0..=COVER_STEPS)
-        .map(|step| egui::lerp(clear..=whole, share_of(step)))
+    let mut levels: Vec<(f32, f32)> = (0..=COVER_STEPS)
+        .map(share_of)
+        .map(|share| (egui::lerp(clear..=whole, share), share))
         .collect();
 
     if let Some(open) = open {
-        ys.extend(
+        let width = (whole - clear).max(f32::EPSILON);
+        levels.extend(
             [open.top(), open.bottom()]
                 .into_iter()
-                .filter(|y| (clear..=whole).contains(y)),
+                .filter(|y| (clear..=whole).contains(y))
+                .map(|y| (y, (y - clear) / width)),
         );
     }
 
-    ys.sort_by(f32::total_cmp);
+    levels.sort_by(|one, other| one.0.total_cmp(&other.0));
 
-    let width = (whole - clear).max(f32::EPSILON);
-    let shares: Vec<f32> = ys
-        .iter()
-        .map(|&y| ((y - clear) / width).clamp(0.0, 1.0))
-        .collect();
-
+    let shares: Vec<f32> = levels.iter().map(|&(_, share)| share).collect();
     let covers = cover_steps(ui, ui.tokens().sidebar_fade, &shares);
-    let mut stops: Vec<(f32, Color32)> = ys
+    let mut stops: Vec<(f32, Color32)> = levels
         .iter()
         .zip(covers)
-        .map(|(&y, cover)| {
+        .map(|(&(y, _), cover)| {
             let under_open = open.is_some_and(|open| open.top() <= y && y <= open.bottom());
             (
                 y,
@@ -327,13 +330,11 @@ pub(super) fn side_edge(ui: &Ui) {
     ui.painter().vline(x, page.y_range(), hairline);
 }
 
-/// Whether `current` became the open page, or the reading note below the
-/// list came or went, since the sidebar last drew. Then the open entry
-/// scrolls into sight once and the user may scroll away. A read that ends
-/// after the reveal settled would leave the list scrolled for a shorter one.
-pub(super) fn reveal_due(ui: &Ui, current: PageId, reading: bool) -> bool {
+/// Whether `current` became the open page since the sidebar last drew. Then
+/// its entry scrolls into sight once and the user may scroll away.
+pub(super) fn reveal_due(ui: &Ui, current: PageId) -> bool {
     let id = ui.scope_id().with("current page");
-    let before = ui.data(|data| data.get_temp::<(PageId, bool)>(id));
-    ui.data_mut(|data| data.insert_temp(id, (current, reading)));
-    before != Some((current, reading))
+    let before = ui.data(|data| data.get_temp::<PageId>(id));
+    ui.data_mut(|data| data.insert_temp(id, current));
+    before != Some(current)
 }

@@ -8,8 +8,9 @@ use std::sync::Arc;
 use tokio::runtime::Runtime;
 use toolbox_catalog::ConfigFileCatalog;
 use toolbox_core::features::PlanEnd;
-use toolbox_core::features::configs::session::Phase;
-use toolbox_core::features::configs::{Refusal, viewing};
+use toolbox_core::features::configs::Refusal;
+use toolbox_core::features::configs::session::Session;
+use toolbox_core::features::configs::viewing::View;
 use toolbox_exec::ConfigRead;
 use toolbox_plan::protocol::Mode;
 use toolbox_plan::{
@@ -252,11 +253,10 @@ fn an_edit_runs_the_editor_and_writes_after_the_review() {
     assert_eq!(configs.plan_finished(PlanEnd::Succeeded), []);
 
     let reviewed = settle(&mut configs, |_, taken| taken.review);
-    assert_eq!(
-        configs.session().phase(),
-        Phase::Review,
+    assert!(
+        matches!(configs.session(), Session::Review(_, None)),
         "{:?}",
-        configs.session().problem()
+        configs.session()
     );
     assert_eq!(reviewed.acts, []);
 
@@ -278,12 +278,12 @@ fn a_reviewed_edit_is_unapplied_and_leaving_removes_its_copy() {
     settle(&mut configs, |configs, _| configs.listing().is_some());
     assert_eq!(configs.edit(&"grub".parse().unwrap()), Ok(None));
     settle(&mut configs, |_, taken| taken.acts.iter().any(is_editor));
-    assert!(!configs.unapplied(), "the editor did not run yet");
+    assert!(configs.unapplied().is_none(), "the editor did not run yet");
 
     assert_eq!(configs.plan_started(), []);
     assert_eq!(configs.plan_finished(PlanEnd::Succeeded), []);
     settle(&mut configs, |_, taken| taken.review);
-    assert!(configs.unapplied());
+    assert!(configs.unapplied().is_some());
     assert_eq!(count(), 1);
 
     configs.leave();
@@ -305,12 +305,12 @@ fn a_read_only_file_is_viewed_and_never_edited() {
     assert_eq!(configs.view(&"passwd".parse().unwrap()), Err(Refusal::Busy));
 
     settle(&mut configs, |configs, _| {
-        configs.viewing().phase() == viewing::Phase::Shown
+        matches!(configs.viewing().view(), View::Shown(_, _))
     });
 
     configs.close_view();
 
-    assert_eq!(configs.viewing().phase(), viewing::Phase::Idle);
+    assert_eq!(configs.viewing().view(), &View::Idle);
     assert_eq!(
         configs.edit(&"nothing".parse().unwrap()),
         Err(Refusal::Unknown)

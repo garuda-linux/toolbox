@@ -10,6 +10,8 @@ pub mod testing;
 #[cfg(test)]
 mod tests;
 
+use core::sync::atomic::{AtomicBool, Ordering};
+use std::borrow::Cow;
 use std::path::PathBuf;
 use std::sync::mpsc::{Sender, channel};
 use std::thread::JoinHandle;
@@ -18,7 +20,7 @@ use egui::Context;
 use serde::{Deserialize, Serialize};
 use toolbox_catalog::SchemeMode;
 use toolbox_config::{Autostart, Language, LogLevel, RefreshInterval, SettingChange, Settings};
-use toolbox_gui_kit::palette::Palette;
+use toolbox_gui_kit::palette::Palettes;
 use toolbox_gui_kit::toasts::{self, raise};
 use toolbox_plan::{SchemeId, Toggle};
 
@@ -80,6 +82,11 @@ pub struct FileStore {
     /// `None` only while the store is dropped.
     jobs: Option<Sender<Job>>,
     worker: Option<JoinHandle<()>>,
+    /// The window to tell of a failure.
+    ctx: Context,
+    /// The user knows that the thread is gone, as every later change
+    /// would raise the same note.
+    loss_told: AtomicBool,
 }
 
 #[derive(Debug)]
@@ -90,30 +97,12 @@ enum Job {
 }
 
 impl FileStore {
-    /// A store without a window to tell of a failure, only the log.
-    #[cfg(test)]
-    pub fn new(path: PathBuf, state: Option<PathBuf>, autostart: Autostart) -> Self {
-        Self::spawn(path, state, autostart, None)
-    }
-
     /// A failure to save raises a note in `ctx`'s window. Without a
     /// `state` file the window's state stays in memory.
-    pub fn with_window(
-        path: PathBuf,
-        state: Option<PathBuf>,
-        autostart: Autostart,
-        ctx: Context,
-    ) -> Self {
-        Self::spawn(path, state, autostart, Some(ctx))
-    }
-
-    fn spawn(
-        path: PathBuf,
-        state: Option<PathBuf>,
-        autostart: Autostart,
-        ctx: Option<Context>,
-    ) -> Self {
+    pub fn new(path: PathBuf, state: Option<PathBuf>, autostart: Autostart, ctx: Context) -> Self {
+        // toolbox-lint: allow(unbounded-channel) The frame sends one job for each change of the user and must not wait for the disk.
         let (jobs, queue) = channel::<Job>();
+        let window = ctx.clone();
         let worker = std::thread::Builder::new()
             .name("settings".to_owned())
             .spawn(move || {
@@ -135,7 +124,7 @@ impl FileStore {
 
                             (done.map_err(|error| error.to_string()).err(), true)
                         }
-                        // The state is kept on every page change, so an
+                        // The state is kept at every change of it, so an
                         // unwritable folder would raise a note each time.
                         Job::State(kept) => {
                             let failed = state.as_deref().and_then(|file| {
@@ -152,11 +141,10 @@ impl FileStore {
 
                     if let Some(error) = failed {
                         tracing::warn!("a setting was not saved: {error}");
-                        if tell && let Some(ctx) = &ctx {
+                        if tell {
                             let cause = [("cause", i18n::Arg::from(&error))];
-                            let text = i18n::text_with(ctx, "settings-not-saved", &cause);
-                            raise(ctx, toasts::Kind::Error, text);
-                            ctx.request_repaint();
+                            let text = i18n::text_with(&window, "settings-not-saved", &cause);
+                            tell_window(&window, text);
                         }
                     }
                 }
@@ -169,6 +157,8 @@ impl FileStore {
         Self {
             jobs: Some(jobs),
             worker,
+            ctx,
+            loss_told: AtomicBool::new(false),
         }
     }
 
@@ -180,6 +170,9 @@ impl FileStore {
 
         if !sent {
             tracing::warn!("a setting was not saved: the settings thread is gone");
+            if !self.loss_told.swap(true, Ordering::Relaxed) {
+                tell_window(&self.ctx, i18n::text(&self.ctx, "settings-thread-gone"));
+            }
         }
     }
 }
@@ -218,10 +211,13 @@ pub struct SettingsView<'a> {
     /// The compositor blurs behind the window. Without it the blur setting
     /// has no effect.
     pub desktop_blur: bool,
-    /// The chosen language's code, `None` while it follows the system.
-    pub language: Option<&'a Language>,
     pub theme: ThemeChoice,
     pub motion: MotionChoice,
-    /// The desktop's dark and light palettes, which System keeps.
-    pub desktop: (Palette, Palette),
+    /// The desktop's palettes, which System keeps.
+    pub desktop: Palettes,
+}
+
+fn tell_window(ctx: &Context, text: Cow<'static, str>) {
+    raise(ctx, toasts::Kind::Error, text);
+    ctx.request_repaint();
 }

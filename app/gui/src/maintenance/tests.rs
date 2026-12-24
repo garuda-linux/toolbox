@@ -1,6 +1,6 @@
 mod after_install;
 
-use core::sync::atomic::AtomicBool;
+use core::sync::atomic::{AtomicBool, Ordering};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -15,13 +15,14 @@ use toolbox_plan::{EntryId, Mirrorlist, PackageName, Plan, PlannedAction, RootAc
 use toolbox_state::Snapshot;
 use toolbox_system::mirrors::{MirrorRanking, RankError};
 
+use super::jobs::Jobs;
 use super::{Maintenance, MaintenanceProblem, MaintenanceSetup};
 use crate::catalogs::Catalogs;
 use crate::command::{AppCommand, MaintenanceCommand};
 use crate::launch::ProgramStarter;
 use crate::page::PageId;
 use crate::page_service::{Answer, Handled, PageService as _};
-use crate::testing::poll;
+use crate::testing::{poll, until};
 
 const MIRRORS: &str = "Server = https://cdn-mirror.chaotic.cx/$repo/$arch\n";
 
@@ -43,6 +44,20 @@ impl ProgramStarter for Recorder {
 impl MirrorRanking for Ranking {
     fn rank(&self, _cancel: &Arc<AtomicBool>) -> Result<Mirrorlist, RankError> {
         self.0.clone().map(|text| Mirrorlist::new(text).unwrap())
+    }
+}
+
+/// Ranks until it is cancelled, and keeps the flag it was given.
+#[derive(Default)]
+struct Endless(Mutex<Option<Arc<AtomicBool>>>);
+
+impl MirrorRanking for Endless {
+    fn rank(&self, cancel: &Arc<AtomicBool>) -> Result<Mirrorlist, RankError> {
+        *self.0.lock() = Some(Arc::clone(cancel));
+        until("the ranking was never cancelled", || {
+            cancel.load(Ordering::SeqCst)
+        });
+        Err(RankError::Cancelled)
     }
 }
 
@@ -270,34 +285,6 @@ fn a_missing_rate_mirrors_is_installed_and_then_ranks() {
 }
 
 #[test]
-fn a_reset_copies_the_chosen_settings_into_the_home() {
-    let runtime = Runtime::new().unwrap();
-    let skel = tempfile::tempdir().unwrap();
-    let home = tempfile::tempdir().unwrap();
-    std::fs::create_dir_all(skel.path().join(".config")).unwrap();
-    std::fs::write(skel.path().join(".config/kitty.conf"), "font_size 12\n").unwrap();
-
-    let catalog = SkelCatalog::parse(
-        "[[config]]\nid = \"kitty\"\nname = \"Kitty\"\nfiles = [\"/etc/skel/.config/kitty.conf\"]\n",
-        "skel.toml",
-    )
-    .unwrap();
-
-    let mut maintenance = maintenance(&runtime, Ok(MIRRORS), home.path(), skel.path());
-    maintenance.stock(Some(&catalog));
-    maintenance.choose(&EntryId::new("kitty").unwrap(), Toggle::On);
-    maintenance.reset(Some(&catalog));
-
-    assert!(maintenance.shelf().resetting());
-    assert_eq!(settle(&mut maintenance), None);
-    assert_eq!(maintenance.shelf().outcome().copied, 1);
-    assert_eq!(
-        std::fs::read_to_string(home.path().join(".config/kitty.conf")).unwrap(),
-        "font_size 12\n"
-    );
-}
-
-#[test]
 fn the_dry_run_ranks_a_fixed_list_at_once() {
     let mirrorlist = super::SampleMirrors.rank(&Arc::default()).unwrap();
 
@@ -341,7 +328,7 @@ fn a_reset_click_copies_what_the_shared_skel_catalog_names() {
 
     let mut maintenance = maintenance(&runtime, Ok(MIRRORS), home.path(), skel.path());
     maintenance.set_catalogs(Arc::new(Catalogs {
-        skel: Some(catalog),
+        skel: Ok(catalog),
         ..Catalogs::default()
     }));
     poll("the offer never landed", || {
@@ -353,6 +340,32 @@ fn a_reset_click_copies_what_the_shared_skel_catalog_names() {
     let handled = handle(&mut maintenance, MaintenanceCommand::Reset);
 
     assert!(handled.is_taken());
+    assert!(maintenance.shelf().resetting());
     assert_eq!(settle(&mut maintenance), None);
     assert_eq!(maintenance.shelf().outcome().copied, 1);
+    assert_eq!(
+        std::fs::read_to_string(home.path().join(".config/kitty.conf")).unwrap(),
+        "font_size 12\n"
+    );
+}
+
+#[test]
+fn closing_the_window_stops_the_ranking() {
+    let runtime = Runtime::new().unwrap();
+    let ranking = Arc::new(Endless::default());
+    let jobs = Jobs::new(
+        MaintenanceSetup {
+            runtime: runtime.handle().clone(),
+            mirrors: Arc::<Endless>::clone(&ranking),
+            home: PathBuf::from("/"),
+            skel_root: PathBuf::from("/"),
+        },
+        egui::Context::default(),
+    );
+
+    jobs.rank();
+    let cancel = poll("the ranking never started", || ranking.0.lock().clone());
+    drop(jobs);
+
+    assert!(cancel.load(Ordering::SeqCst));
 }

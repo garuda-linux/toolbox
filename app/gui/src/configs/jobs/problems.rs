@@ -34,7 +34,6 @@ fn helper_problem(error: &pkexec::HelperError) -> Problem {
             ProblemCode::HelperStart,
             Arc::<std::io::Error>::clone(start),
         ),
-        pkexec::HelperError::TimedOut => Problem::of(ProblemCode::HelperTimedOut),
         pkexec::HelperError::TooLong => Problem::of(ProblemCode::HelperTooLong),
         pkexec::HelperError::Pkexec { words } => Problem::new(ProblemCode::HelperPkexec, words),
         pkexec::HelperError::Ended { code: _, words } => {
@@ -69,8 +68,9 @@ pub(super) fn read_home(file: &std::path::Path) -> Result<ConfigText, Problem> {
     })
 }
 
-pub(super) fn refused(reason: FetchRefusal) -> Problem {
-    // The page's own sentence names every refusal, see `texts::restated`.
+fn refused(reason: FetchRefusal) -> Problem {
+    // The page's own sentence names every refusal, see
+    // `pages::configs::texts::restated`.
     Problem::of(reason.into())
 }
 

@@ -17,7 +17,7 @@ use toolbox_config::Paths;
 use toolbox_core::{ChangeSet, RestoreError};
 use toolbox_gui::boot::BootSetup;
 use toolbox_gui::bootrepair::BootRepairSetup;
-use toolbox_gui::catalogs::{DEVELOPMENT, catalog_dir_from_env};
+use toolbox_gui::catalogs::{Build, DATA_SOURCE, catalog_dir_from_env};
 use toolbox_gui::command::CommandSender;
 use toolbox_gui::configs::ConfigsSetup;
 use toolbox_gui::desktop::icon_files::{Indexed, SystemIcons};
@@ -88,7 +88,7 @@ pub fn maintenance(handle: &Handle, mode: Mode) -> MaintenanceSetup {
         Arc::new(RateMirrors::system())
     };
 
-    let configs = self_test_configs(|key| std::env::var_os(key), DEVELOPMENT);
+    let configs = self_test_configs(|key| std::env::var_os(key), DATA_SOURCE);
     let (home, skel_root) = reset_folders(configs, Paths::from_process().home());
 
     MaintenanceSetup {
@@ -115,7 +115,9 @@ pub fn helper_services(
     ctx: &egui::Context,
     language: LanguageIdentifier,
 ) -> HelperServices {
-    let launcher = Arc::new(HelperLauncher::from_process(language));
+    let run_lock = Paths::from_process().run_lock_file();
+    let launcher = HelperLauncher::from_process(language).with_run_lock(run_lock);
+    let launcher = Arc::new(launcher);
     let mode = launcher.mode();
     let apply_launcher: Arc<dyn apply::Launcher> = Arc::<HelperLauncher>::clone(&launcher);
     let wake = toolbox_gui::waking::repaint(ctx.clone());
@@ -202,13 +204,13 @@ pub fn pictures(ctx: &egui::Context, theme: Arc<Indexed<SystemIcons>>) -> Pictur
 
 /// The Config Files page reads the real system, or the self-test's own
 /// catalog and files when `GARUDA_TOOLBOX_SELFTEST_CONFIGS` names them.
-/// Its copies live in the user's runtime folder, and `$VISUAL` and
-/// `$EDITOR` only pick one of the editors the app knows. A dry run starts
-/// no editor and opens no app.
+/// Its copies live in the user's runtime or cache folder, and
+/// `$VISUAL` and `$EDITOR` only pick one of the editors the app knows. A
+/// dry run starts no editor and opens no app.
 fn configs(handle: &Handle, launcher: Arc<HelperLauncher>, mode: Mode) -> ConfigsSetup {
     let variable = |name: &str| std::env::var(name).ok().filter(|value| !value.is_empty());
     let (source, dir): (Arc<dyn ConfigFileSource>, PathBuf) =
-        match self_test_configs(|key| std::env::var_os(key), DEVELOPMENT) {
+        match self_test_configs(|key| std::env::var_os(key), DATA_SOURCE) {
             Some(dir) => {
                 tracing::info!("the config files of the self-test in {}", dir.display());
                 let files = SystemConfigFiles::new(dir.join("root"), dir.join("home"), launcher);
@@ -245,12 +247,9 @@ fn configs(handle: &Handle, launcher: Arc<HelperLauncher>, mode: Mode) -> Config
 
 /// The self-test's folder of config files. A release never reads it, so
 /// no variable points the page at other files than the system's.
-fn self_test_configs(
-    lookup: impl Fn(&str) -> Option<OsString>,
-    development: bool,
-) -> Option<PathBuf> {
+fn self_test_configs(lookup: impl Fn(&str) -> Option<OsString>, build: Build) -> Option<PathBuf> {
     lookup(SELF_TEST_CONFIGS)
-        .filter(|_| development)
+        .filter(|_| build == Build::Development)
         .map(PathBuf::from)
 }
 
@@ -258,15 +257,15 @@ fn self_test_configs(
 /// among them, as the Home dialog reads them there.
 fn self_test_merges(
     lookup: impl Fn(&str) -> Option<OsString>,
-    development: bool,
+    build: Build,
 ) -> Option<Arc<dyn MergeSource>> {
-    samples::merges(self_test_configs(lookup, development)?.join("root"))
+    samples::merges(self_test_configs(lookup, build)?.join("root"))
 }
 
 pub fn status_sources() -> StatusSources {
     let sources = StatusSources::system();
 
-    match self_test_merges(|key| std::env::var_os(key), DEVELOPMENT) {
+    match self_test_merges(|key| std::env::var_os(key), DATA_SOURCE) {
         Some(merges) => StatusSources { merges, ..sources },
         None => sources,
     }
@@ -274,20 +273,20 @@ pub fn status_sources() -> StatusSources {
 
 /// The snapshot must see the copies the Home card shows, or a queued merge
 /// of one counts as already done.
-pub fn snapshot_sources() -> Sources {
-    snapshot_sources_with(|key| std::env::var_os(key), DEVELOPMENT)
-}
-
-fn snapshot_sources_with(lookup: impl Fn(&str) -> Option<OsString>, development: bool) -> Sources {
-    let sources = Sources::system();
+pub fn snapshot_sources(mode: Mode) -> Sources {
+    let sources = snapshot_sources_with(|key| std::env::var_os(key), DATA_SOURCE);
 
     // The route the AUR orders are read with, so the snapshot and the reads agree.
-    let sources = match samples::route() {
+    match mode.is_dry_run().then(samples::route).flatten() {
         Some(route) => Sources { route, ..sources },
         None => sources,
-    };
+    }
+}
 
-    match self_test_merges(lookup, development) {
+fn snapshot_sources_with(lookup: impl Fn(&str) -> Option<OsString>, build: Build) -> Sources {
+    let sources = Sources::system();
+
+    match self_test_merges(lookup, build) {
         Some(merges) => Sources { merges, ..sources },
         None => sources,
     }
@@ -391,8 +390,7 @@ pub fn kept_queue(
         return (queue, Some(HomeProblem::QueueHeld));
     }
 
-    let lost = problems.len();
     let queue = Queue::with_file(changes, file, handle, wake, Restored::of(&problems));
 
-    (queue, (lost > 0).then_some(HomeProblem::QueueLost(lost)))
+    (queue, HomeProblem::of_queue(&problems))
 }

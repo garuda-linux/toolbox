@@ -15,12 +15,12 @@ impl App {
             return;
         }
 
-        let snapshot = self.current_snapshot();
         let outdated = self.services.home.outdated_aur();
-        match start(&snapshot, outdated.as_deref()) {
+        match start(&self.seen, outdated.as_deref()) {
             Start::Now(upgrade) => self.run_aur_upgrade(upgrade),
             Start::Read(waiting) => {
-                let installed = snapshot
+                let installed = self
+                    .seen
                     .part::<InstalledPackages>()
                     .map(|installed| installed.0.clone())
                     .unwrap_or_default();

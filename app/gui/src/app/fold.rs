@@ -39,4 +39,10 @@ impl Fold {
         self.narrow = narrow;
         fitted
     }
+
+    /// What the user chose, which the next start opens with, from whether
+    /// the sidebar is expanded now.
+    pub const fn chosen(&self, expanded: bool) -> bool {
+        expanded || self.folded
+    }
 }

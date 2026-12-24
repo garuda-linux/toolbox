@@ -1,14 +1,13 @@
 use egui::{UserAttentionType, ViewportCommand};
-use toolbox_core::domains::AurPackages;
 use toolbox_gui_kit::toasts;
 use toolbox_instance::bus::queue::Answered;
 use toolbox_services::queue::Console;
 
 use super::App;
 use crate::command::{AppCommand, DiagnosticsCommand, UiCommand};
-use crate::i18n;
 use crate::instance::{Arrival, Front, Opens};
 use crate::page::PageId;
+use crate::{i18n, page_ui};
 
 impl App {
     /// Shows the window, opens the page and starts its action. On Wayland
@@ -28,6 +27,12 @@ impl App {
 
         match arrival.opens {
             Opens::Window => {}
+            // The start that asked has ended, so only the window can say why
+            // nothing opens.
+            Opens::Page(page) if !page_ui::listed(ctx, page) => {
+                let text = i18n::text(ctx, "toast-boot-repair-hidden");
+                self.toasts.add(toasts::Kind::Error, text);
+            }
             Opens::Page(page) => self.run_ui(ctx, UiCommand::Navigate(page)),
             // Any process of the session can send an arrival, and a
             // collection may ask for a password, so a window that was not
@@ -52,37 +57,44 @@ impl App {
         };
 
         for ask in arrivals.questions() {
-            let snapshot = self.current_snapshot();
             let console = if self.console.running() {
                 Console::Applying
             } else {
                 Console::Idle
             };
 
-            let answer = self.queue.answer(ask.question, console, &snapshot);
+            let answer = self.queue.answer(ask.question, console);
 
             // Any process of the session can edit the queue, so a change
             // the user did not make here never lands unseen.
-            if answer == Ok(Answered::Edited) {
-                self.toasts.add(
-                    toasts::Kind::Info,
-                    i18n::text(ctx, "toast-queue-edited-outside"),
-                );
+            match &answer {
+                Ok(Answered::Edited) => self.edited_outside(ctx, "toast-queue-edited-outside"),
+                // The command settles the queue against a reading of its
+                // own, and the window must not go on listing what is done.
+                Ok(Answered::Changes(_)) if !self.queue.changes().is_empty() => self.read_system(),
+                Ok(Answered::Changes(_)) | Err(_) => {}
             }
 
             if ask.answer.send(answer).is_err() {
                 tracing::debug!("a command stopped waiting for the queue's answer");
             }
         }
+    }
 
-        // An AUR build from a command waits for the AUR's copy to meet
-        // the queue's guard. Reading it downloads at most once a day, and
-        // never while the user keeps the AUR off.
-        let aur_on = self.prefs.setup.settings.packages.show_aur;
-
-        if aur_on && !self.queue.changes().queued::<AurPackages>().is_empty() {
-            self.services.packages.open_aur();
+    /// Takes what another window, or a command that did not reach this one,
+    /// did to the queue's file. A run settles its own queue first.
+    pub(super) fn take_outside_edits(&mut self, ctx: &egui::Context) {
+        let edited = !self.console.running() && self.queue.take_outside();
+        if edited {
+            self.edited_outside(ctx, "toast-queue-edited-elsewhere");
         }
+    }
+
+    /// The last reading may be older than what the other writer acts on.
+    pub(super) fn edited_outside(&mut self, ctx: &egui::Context, note: &str) {
+        self.overtaken = self.reading.is_loading();
+        self.read_system();
+        self.toasts.add(toasts::Kind::Info, i18n::text(ctx, note));
     }
 
     /// The window closes. The queue is written and the copies of Config

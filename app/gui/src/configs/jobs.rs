@@ -8,27 +8,28 @@ mod tests;
 
 use core::sync::atomic::{AtomicBool, Ordering};
 use std::fmt;
+use std::io::ErrorKind;
 use std::sync::Arc;
 
 use tokio::runtime::Handle;
 use toolbox_catalog::{ConfigFileCatalog, LoadProblem};
+use toolbox_core::features::configs::choose_editor;
 use toolbox_core::features::configs::session::{
     Compared, EditedFile, Fetched, Problem, ProblemCode,
 };
 use toolbox_core::features::configs::viewing::Viewed;
-use toolbox_core::features::configs::{Target, choose_editor};
 use toolbox_plan::protocol::Mode;
 use toolbox_plan::{
-    ConfigFilePath, ConfigText, EditCopy, Editor, FetchRefusal, InvalidConfigTextError,
+    ConfigEntryLocation, ConfigFilePath, ConfigText, EditCopy, Editor, InvalidConfigTextError,
     WritableConfigPath,
 };
 use toolbox_services::configs::specs;
 use toolbox_state::configs::Listing;
-use toolbox_system::{ConfigFileSource, EditFolder, Editing};
+use toolbox_system::{ConfigFileSource, EditFolder, EditFolderError, Editing};
 use toolbox_text::OutsideText;
 
+use self::problems::read_home;
 pub(super) use self::problems::{problem_of, stopped};
-use self::problems::{read_home, refused};
 use super::turns::{Turn, Turns};
 use crate::lane::Lane;
 
@@ -132,8 +133,8 @@ impl Jobs {
         self.lane.landed()
     }
 
-    pub(super) fn open_home(&self, target: &Target) -> bool {
-        let Target::Home(path) = target else {
+    pub(super) fn open_home(&self, target: &ConfigEntryLocation) -> bool {
+        let ConfigEntryLocation::Home(path) = target else {
             return false;
         };
 
@@ -188,13 +189,21 @@ impl Jobs {
 
     pub fn compare(&self, copy: EditCopy, original: ConfigText) {
         let mut turn = self.folder.take();
+        let tools = self.tools.clone();
+        let runtime = self.runtime.clone();
+        let edit = copy.clone();
+
         self.blocking(
             Kind::Compared,
             move |tools| {
                 turn.wait();
                 Landed::Compared(tools.compare(&copy, original))
             },
-            || Landed::Compared(Err(stopped())),
+            move || {
+                let unread = Problem::new(ProblemCode::EditUnread, edit.as_str());
+                drop(runtime.spawn_blocking(move || tools.keep(&edit)));
+                Landed::Compared(Err(unread))
+            },
         );
     }
 
@@ -212,12 +221,14 @@ impl Jobs {
         );
     }
 
-    /// Empties the folder of copies on this thread, for the end of the
+    /// Removes the copies of this run on this thread, for the end of the
     /// app, when no blocking thread may get its turn anymore. A read still
     /// running is cancelled first, so it makes no copy after them.
     pub(super) fn clear_copies(&self) {
         self.tools.cancel.store(true, Ordering::Relaxed);
-        self.tools.clear();
+        if let Err(error) = self.tools.copies.clear_at_end() {
+            tracing::warn!("cannot remove the copies of this run: {error}");
+        }
     }
 
     pub fn remove(&self, copy: EditCopy) {
@@ -309,13 +320,30 @@ impl Tools {
         }
     }
 
+    /// Without the copy there is no edit to keep. Any other failure leaves
+    /// one behind that the user may not have saved elsewhere.
     fn compare(&self, copy: &EditCopy, original: ConfigText) -> Result<Compared, Problem> {
-        self.editing
+        let read = self
+            .editing
             .after_edit(&self.copies, copy)
-            .map_err(|error| Problem::caused_by(ProblemCode::CopyFailed, Arc::new(error)))?;
+            .and_then(|()| self.copies.read(copy));
 
-        self.edited(copy)
-            .map(|edited| Compared::between(original, edited))
+        match read {
+            Ok(Ok(edited)) => Ok(Compared::between(original, edited)),
+            Ok(Err(InvalidConfigTextError::NotText)) => {
+                Err(self.kept(ProblemCode::EditNotText, copy))
+            }
+            Ok(Err(InvalidConfigTextError::TooLarge { max: _ })) => {
+                Err(self.kept(ProblemCode::EditTooLarge, copy))
+            }
+            Err(EditFolderError::Io(error)) if error.kind() == ErrorKind::NotFound => {
+                Err(Problem::caused_by(ProblemCode::CopyFailed, error))
+            }
+            Err(error) => {
+                tracing::warn!("cannot read the edited copy {copy}: {error}");
+                Err(self.kept(ProblemCode::EditUnread, copy))
+            }
+        }
     }
 
     fn clear(&self) {
@@ -341,14 +369,14 @@ impl Tools {
             .map_err(problem_of)
     }
 
-    fn edited(&self, copy: &EditCopy) -> Result<ConfigText, Problem> {
-        match self.copies.read(copy) {
-            Ok(Ok(text)) => Ok(text),
-            Ok(Err(InvalidConfigTextError::NotText)) => Err(refused(FetchRefusal::NotText)),
-            Ok(Err(InvalidConfigTextError::TooLarge { max: _ })) => {
-                Err(refused(FetchRefusal::TooLarge))
-            }
-            Err(error) => Err(Problem::caused_by(ProblemCode::CopyFailed, Arc::new(error))),
+    fn kept(&self, code: ProblemCode, copy: &EditCopy) -> Problem {
+        self.keep(copy);
+        Problem::new(code, copy.as_str())
+    }
+
+    fn keep(&self, copy: &EditCopy) {
+        if let Err(error) = self.copies.keep(copy) {
+            tracing::warn!("the kept copy {copy} goes with the next start: {error}");
         }
     }
 }

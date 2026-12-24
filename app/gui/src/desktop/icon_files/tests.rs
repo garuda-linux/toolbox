@@ -4,7 +4,7 @@ use std::path::PathBuf;
 
 use egui::{Color32, ImageSource};
 use tempfile::TempDir;
-use toolbox_gui_kit::icons::{GLOBE, GO_HOME, PLUGINS};
+use toolbox_gui_kit::icons::{GLOBE, GO_HOME, PRINTER};
 
 use super::{IconLookup, theme_icons};
 
@@ -61,8 +61,8 @@ fn svg_files_of_the_theme_are_read_and_others_are_left_to_the_bundled_set() {
         "bytes://icons/bundled/globe-symbolic.svg"
     );
     assert_eq!(
-        drawn_uri(PLUGINS, &icons),
-        "bytes://icons/bundled/plugins-symbolic.svg"
+        drawn_uri(PRINTER, &icons),
+        "bytes://icons/bundled/printer-symbolic.svg"
     );
 }
 
@@ -135,8 +135,8 @@ fn app_pictures_are_found_by_name_in_the_theme() {
 fn an_action_icon_is_read_by_its_plain_name_and_a_glyph_by_its_symbolic_one() {
     let folder = TempDir::new().unwrap();
     let action = folder.path().join("go-home.svg");
-    let symbolic = folder.path().join("plugins-symbolic.svg");
-    let plain = folder.path().join("plugins.svg");
+    let symbolic = folder.path().join("printer-symbolic.svg");
+    let plain = folder.path().join("printer.svg");
     fs::write(&action, r#"<svg fill="currentColor"/>"#).unwrap();
     fs::write(&symbolic, r#"<svg fill="currentColor"/>"#).unwrap();
     fs::write(&plain, "<svg/>").unwrap();
@@ -147,10 +147,10 @@ fn an_action_icon_is_read_by_its_plain_name_and_a_glyph_by_its_symbolic_one() {
         .insert(("Papirus".into(), "go-home".into()), action);
     lookup
         .files
-        .insert(("Papirus".into(), "plugins-symbolic".into()), symbolic);
+        .insert(("Papirus".into(), "printer-symbolic".into()), symbolic);
     lookup
         .files
-        .insert(("Papirus".into(), "plugins".into()), plain);
+        .insert(("Papirus".into(), "printer".into()), plain);
 
     let icons = theme_icons("Papirus", &lookup);
 
@@ -167,8 +167,8 @@ fn an_action_icon_is_read_by_its_plain_name_and_a_glyph_by_its_symbolic_one() {
         "the action icon takes the tint, as Breeze draws it in the text colour"
     );
     assert_eq!(
-        drawn_uri(PLUGINS, &icons),
-        "bytes://icons/theme/Papirus/plugins-symbolic.svg",
+        drawn_uri(PRINTER, &icons),
+        "bytes://icons/theme/Papirus/printer-symbolic.svg",
         "a glyph is read by its symbolic name, not the plain file"
     );
 }

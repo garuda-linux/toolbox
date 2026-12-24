@@ -166,7 +166,6 @@ fn forget_is_the_services_and_a_refusal_goes_when_dismissed() {
     assert!(repair.refusal().is_none());
 }
 
-/// The Console is App's.
 #[test]
 fn show_console_is_left_to_app() {
     let mut repair = BootRepair::default();

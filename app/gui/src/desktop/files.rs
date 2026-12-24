@@ -5,8 +5,8 @@
 mod tests;
 
 use std::ffi::OsString;
-use std::fs;
 use std::path::{Path, PathBuf};
+use std::{fs, io};
 
 use toolbox_gui_kit::desktop::family::Family;
 use toolbox_gui_kit::desktop::gtk::settings::{self, Settings};
@@ -194,9 +194,26 @@ fn merged(first: Settings, second: Settings) -> Settings {
     }
 }
 
-/// No look file comes near the cap of a configuration file.
+/// No look file comes near the cap of a configuration file. Most look files
+/// do not exist, so only a file that is there and still unread is logged.
 fn read_text(path: &Path) -> Option<String> {
-    let file = fs::File::open(path).ok()?;
-    let bytes = toolbox_fs::read_capped::<Vec<u8>>(file, MAX_CONFIG_BYTES).ok()??;
-    String::from_utf8(bytes).ok()
+    let read = fs::File::open(path)
+        .and_then(|file| toolbox_fs::read_capped::<Vec<u8>>(file, MAX_CONFIG_BYTES));
+
+    let bytes = match read {
+        Ok(Some(bytes)) => bytes,
+        Ok(None) => {
+            tracing::warn!("{} is too large to read", path.display());
+            return None;
+        }
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return None,
+        Err(error) => {
+            tracing::warn!("{} was not read: {error}", path.display());
+            return None;
+        }
+    };
+
+    String::from_utf8(bytes)
+        .inspect_err(|_| tracing::warn!("{} is no UTF-8 text", path.display()))
+        .ok()
 }

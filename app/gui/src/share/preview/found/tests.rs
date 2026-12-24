@@ -6,10 +6,10 @@ const TEXT: &str = "abcdefghij\nxx foo\n";
 fn a_match_maps_to_the_row_its_line_wraps_into() {
     let mut found = Found::default();
 
-    found.update(TEXT, "foo", Some(4));
+    found.update(TEXT, "foo", 4);
     assert_eq!((found.count(), found.row_of(0)), (1, Some(3)));
 
-    found.update(TEXT, "IJ", Some(4));
+    found.update(TEXT, "IJ", 4);
     assert_eq!((found.count(), found.row_of(0)), (1, Some(2)));
     assert_eq!(found.row_of(1), None);
 }
@@ -17,15 +17,15 @@ fn a_match_maps_to_the_row_its_line_wraps_into() {
 #[test]
 fn the_same_inputs_find_nothing_again() {
     let mut found = Found::default();
-    found.update(TEXT, "x", Some(4));
+    found.update(TEXT, "x", 4);
     let rows = found.rows().as_ptr();
 
-    found.update(TEXT, "x", Some(4));
+    found.update(TEXT, "x", 4);
     assert_eq!(found.rows().as_ptr(), rows);
 
-    found.update(TEXT, "foo", Some(4));
+    found.update(TEXT, "foo", 4);
     assert_eq!((found.rows().as_ptr(), found.count()), (rows, 1));
 
-    found.update(TEXT, "foo", Some(8));
+    found.update(TEXT, "foo", 8);
     assert_eq!(found.rows().len(), 3);
 }

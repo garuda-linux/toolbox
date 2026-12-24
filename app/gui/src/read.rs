@@ -21,8 +21,8 @@ impl<T> Read<T> {
         match result {
             Ok(value) => Self::Known(value),
             Err(ProbeError::Unavailable) => Self::Unavailable,
-            Err(error) => {
-                tracing::warn!("{what}: {}", error.reason().unwrap_or_default());
+            Err(ProbeError::Failed(failure)) => {
+                tracing::warn!("{what}: {failure}");
                 Self::Failed
             }
         }

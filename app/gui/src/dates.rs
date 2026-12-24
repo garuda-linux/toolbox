@@ -17,6 +17,7 @@ use icu_datetime::{DateTimeFormatter, DateTimeFormatterPreferences};
 use icu_locale_core::Locale;
 use jiff::tz::TimeZone;
 use jiff::{Timestamp, civil};
+use toolbox_core::features::packages::history::LogTime;
 
 use crate::i18n;
 
@@ -39,23 +40,23 @@ pub fn day(ctx: &Context, time: Timestamp) -> String {
     formatted.unwrap_or_else(|| day.to_string())
 }
 
-/// A moment written as pacman's log writes it, such as
-/// `2026-10-09T14:03:11+0200` or `2024-01-02 10:11`, as the language's
-/// date and short time in the system's time zone. `None` for any other
-/// text.
-pub fn pacman_moment(ctx: &Context, text: &str) -> Option<String> {
-    let zoned = if text.contains('T') {
-        text.parse::<Timestamp>()
-            .ok()?
+/// A moment of pacman's log as the language's date and short time in the
+/// system's time zone. A stamp without a zone is read in that zone too.
+pub fn pacman_moment(ctx: &Context, when: LogTime) -> String {
+    let local = match when {
+        LogTime::Instant(time) => Some(time.to_zoned_datetime(TimeZone::system()).datetime()),
+        LogTime::Local(time) => time
             .to_zoned_datetime(TimeZone::system())
-    } else {
-        text.parse::<civil::DateTime>()
-            .ok()?
-            .to_zoned_datetime(TimeZone::system())
-            .ok()?
+            .ok()
+            .map(|zoned| zoned.datetime()),
     };
 
-    moment_of(ctx, &zoned.datetime())
+    local
+        .and_then(|time| moment_of(ctx, &time))
+        .unwrap_or_else(|| match when {
+            LogTime::Instant(time) => time.to_string(),
+            LogTime::Local(time) => time.to_string(),
+        })
 }
 
 fn iso_date(day: civil::Date) -> Option<Date<Iso>> {

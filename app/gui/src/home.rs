@@ -10,10 +10,10 @@ use core::time::Duration;
 use std::sync::Arc;
 
 use crossbeam_channel::Receiver;
-use toolbox_core::ChangeSet;
 use toolbox_core::features::maintenance::page::{RepairRow, ToolRow};
 use toolbox_core::features::maintenance::{Program, queue_upgrade};
 use toolbox_core::features::{PlanEnd, merges};
+use toolbox_core::{ChangeSet, RestoreError};
 use toolbox_gui_kit::Loadable;
 use toolbox_news::{News, NewsError};
 use toolbox_plan::{MergeCopy, PackageName};
@@ -125,13 +125,13 @@ impl Home {
         self.problem = problem;
     }
 
-    /// The queue `queue apply` held came back with `lost` changes
-    /// missing. A banner of another kind stays unless changes were lost.
-    pub fn queue_freed(&mut self, lost: usize) {
-        match lost {
-            0 if self.problem == Some(HomeProblem::QueueHeld) => self.problem = None,
-            0 => {}
-            count => self.problem = Some(HomeProblem::QueueLost(count)),
+    /// The queue `queue apply` held came back with `problems`. A banner of
+    /// another kind stays unless changes were lost.
+    pub fn queue_freed(&mut self, problems: &[RestoreError]) {
+        match HomeProblem::of_queue(problems) {
+            None if self.problem == Some(HomeProblem::QueueHeld) => self.problem = None,
+            None => {}
+            lost @ Some(_) => self.problem = lost,
         }
     }
 
@@ -191,6 +191,10 @@ impl Home {
     /// The counts Home shows change with the packages.
     pub fn refresh_packages(&self) {
         self.status.refresh();
+        self.facts.refresh();
+    }
+
+    pub fn refresh_facts(&self) {
         self.facts.refresh();
     }
 

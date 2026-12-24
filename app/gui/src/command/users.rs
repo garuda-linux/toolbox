@@ -13,10 +13,11 @@ pub enum UsersCommand {
     Edit(UserEdit),
     Keep(UserName),
     /// Creates the account and sets its password at once. The password
-    /// goes from here into the plan and nowhere else.
+    /// goes from here into the plan and nowhere else. A service account
+    /// has none.
     AddUser {
         user: Box<NewUser>,
-        password: Password,
+        password: Option<Password>,
     },
     SetPassword {
         user: UserName,

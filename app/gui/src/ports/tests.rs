@@ -1,7 +1,7 @@
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
-use super::{reset_folders, self_test_configs};
+use super::{Build, reset_folders, self_test_configs};
 
 fn variable(key: &str) -> Option<OsString> {
     (key == "GARUDA_TOOLBOX_SELFTEST_CONFIGS").then(|| OsString::from("/srv/configs"))
@@ -10,14 +10,14 @@ fn variable(key: &str) -> Option<OsString> {
 #[test]
 fn a_development_build_takes_the_self_test_configs() {
     assert_eq!(
-        self_test_configs(variable, true),
+        self_test_configs(variable, Build::Development),
         Some(PathBuf::from("/srv/configs"))
     );
 }
 
 #[test]
 fn a_release_ignores_the_self_test_configs() {
-    assert_eq!(self_test_configs(variable, false), None);
+    assert_eq!(self_test_configs(variable, Build::Release), None);
 }
 
 /// The self-test's reset reads and writes its own folders, never the
@@ -27,21 +27,20 @@ fn the_self_test_resets_settings_in_its_own_folders() {
     let home = Path::new("/home/user");
 
     assert_eq!(
-        reset_folders(self_test_configs(variable, true), home),
+        reset_folders(self_test_configs(variable, Build::Development), home),
         (
             PathBuf::from("/srv/configs/home"),
             PathBuf::from("/srv/configs/root/etc/skel")
         )
     );
     assert_eq!(
-        reset_folders(self_test_configs(variable, false), home),
+        reset_folders(self_test_configs(variable, Build::Release), home),
         (PathBuf::from("/home/user"), PathBuf::from("/etc/skel"))
     );
 }
 
-/// The Home card listed the self-test's copies while the snapshot asked the
-/// real `pacdiff`, which found none, so a queued merge counted as done and
-/// left the queue at once.
+/// If the snapshot asked the real `pacdiff`, a queued merge of a self-test
+/// copy would count as done and leave the queue.
 #[cfg(feature = "selftest")]
 #[test]
 fn the_snapshot_finds_the_copies_the_home_card_shows() -> std::io::Result<()> {
@@ -53,7 +52,7 @@ fn the_snapshot_finds_the_copies_the_home_card_shows() -> std::io::Result<()> {
     let lookup = |key: &str| (key == "GARUDA_TOOLBOX_SELFTEST_CONFIGS").then(|| folder.clone());
 
     assert_eq!(
-        super::snapshot_sources_with(lookup, true)
+        super::snapshot_sources_with(lookup, Build::Development)
             .merges
             .waiting()
             .ok(),

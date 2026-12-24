@@ -8,13 +8,17 @@ use toolbox_gui_kit::UiExt as _;
 use toolbox_gui_kit::widgets::{Tone, banner};
 
 use super::Hold;
-use crate::command::{Command, CommandSender, PackagesCommand, UsersCommand};
+use crate::command::{AppCommand, Command, CommandSender, PackagesCommand, UsersCommand};
 use crate::i18n;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum HoldReason {
     Running,
+    /// What runs applies nothing: a test, a log or an editor.
+    OtherRun,
     FirstRead,
+    /// The first read of the system failed, and no other comes by itself.
+    FirstReadFailed,
     /// The build orders of the queued AUR packages are being read.
     Reading,
     /// A queued AUR build has no build order.
@@ -27,7 +31,9 @@ impl HoldReason {
     pub const fn text_id(self) -> &'static str {
         match self {
             Self::Running => "changes-wait-running",
+            Self::OtherRun => "changes-wait-other-run",
             Self::FirstRead => "changes-wait-read",
+            Self::FirstReadFailed => "status-read-failed",
             Self::Reading => "changes-wait-reading",
             Self::Orders => "changes-wait-orders",
             Self::Guard(hold) => hold.text_id(),
@@ -52,8 +58,10 @@ fn read_again(reason: HoldReason) -> Option<Command> {
             Some(PackagesCommand::Refresh.into())
         }
         HoldReason::Orders => Some(PackagesCommand::ReadOrders.into()),
+        HoldReason::FirstReadFailed => Some(AppCommand::ReadSystem.into()),
         HoldReason::Guard(GuardHold::Part(_, ReadState::Waiting) | GuardHold::System)
         | HoldReason::Running
+        | HoldReason::OtherRun
         | HoldReason::FirstRead
         | HoldReason::Reading => None,
     }
@@ -64,45 +72,36 @@ const fn part(reason: HoldReason) -> Option<ReadPart> {
         HoldReason::Guard(GuardHold::Part(part, _)) => Some(part),
         HoldReason::Guard(GuardHold::System)
         | HoldReason::Running
+        | HoldReason::OtherRun
         | HoldReason::FirstRead
+        | HoldReason::FirstReadFailed
         | HoldReason::Reading
         | HoldReason::Orders => None,
     }
 }
 
 pub fn unread(ui: &mut Ui, hold: &Hold, commands: &CommandSender) {
-    let reason = hold.reason;
-    let Some(part) = part(reason) else {
-        if let Some(again) = read_again(reason) {
-            let button = i18n::text(ui.ctx(), "common-read-again");
-            ui.add_space(ui.tokens().sizes.control_gap);
-            if banner(ui, Tone::Warning, &hold.text, &[&*button])
-                .value
-                .is_some()
-            {
-                commands.send(again);
-            }
-        } else {
-            forget(ui.ctx());
-        }
-
-        return;
-    };
-
+    let part = part(hold.reason);
     let button = i18n::text(ui.ctx(), "common-read-again");
-    if let Some(again) = read_again(reason) {
-        let text = i18n::text(ui.ctx(), reason.text_id());
+    if let Some(again) = read_again(hold.reason) {
         ui.add_space(ui.tokens().sizes.control_gap);
-        if banner(ui, Tone::Warning, &text, &[&*button])
+        if banner(ui, Tone::Warning, &hold.text, &[&*button])
             .value
             .is_some()
         {
             commands.send(again);
-            ui.data_mut(|data| data.insert_temp(again_id(), part));
+            if let Some(part) = part {
+                ui.data_mut(|data| data.insert_temp(again_id(), part));
+            }
         }
 
         return;
     }
+
+    let Some(part) = part else {
+        forget(ui.ctx());
+        return;
+    };
 
     if ui.data(|data| data.get_temp::<ReadPart>(again_id())) != Some(part) {
         return;

@@ -1,14 +1,13 @@
 use core::time::Duration;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::time::Instant;
 
 use toolbox_plan::PackageName;
 use toolbox_system::AppIconSource;
 
 use super::{Layered, PictureFinder, Pictures};
 use crate::desktop::icon_files::IconLookup;
-use crate::testing::PATIENCE;
+use crate::testing::poll;
 
 /// Answers from a table and counts what it was asked.
 #[derive(Default)]
@@ -84,21 +83,13 @@ fn table(entries: &[(&str, &str, &str)]) -> Table {
 /// Asks until the answer is in, as frames would. A lookup that never
 /// answers fails the test rather than passing on its empty value.
 fn settle(pictures: &Pictures, name: &str) -> Option<PathBuf> {
-    let deadline = Instant::now() + PATIENCE;
     let package = package(name);
 
-    loop {
+    poll(&format!("{name}: no answer came"), || {
         pictures.file(&package);
-        if !pictures.waiting(&package) {
-            return pictures.file(&package).map(|file| file.to_path_buf());
-        }
-
-        assert!(
-            Instant::now() < deadline,
-            "{name}: no answer within {PATIENCE:?}"
-        );
-        std::thread::sleep(Duration::from_millis(5));
-    }
+        (!pictures.waiting(&package))
+            .then(|| pictures.file(&package).map(|file| file.to_path_buf()))
+    })
 }
 
 #[test]

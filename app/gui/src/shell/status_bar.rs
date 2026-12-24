@@ -1,23 +1,24 @@
-//! The bar at the bottom of the window: a dry run, the parts the last read
-//! of the system could not reach, and a read in progress.
+//! The bar at the bottom of the window: a dry run, a first read that
+//! failed, the parts the last read of the system could not reach, and a
+//! read in progress.
 //!
 //! The bar only comes for what holds a while (a dry run, failed parts), so
 //! the window's layout does not jump on every read. A read with nothing
-//! else to say shows in a small note over the page's corner instead.
+//! else to say shows in the sidebar instead.
 
 use std::borrow::Cow;
 
-use egui::{Align2, Area, Context, CornerRadius, Frame, Id, Order, Panel, Rect, Ui, pos2};
-use toolbox_gui_kit::frost::Glass;
+use egui::{Align2, Area, Context, CornerRadius, Frame, Id, Label, Order, Panel, Rect, Ui, pos2};
+use toolbox_gui_kit::frost::{self, Glass};
 use toolbox_gui_kit::theme::RADIUS;
-use toolbox_gui_kit::widgets::{Tone, icon_button, status_tile};
+use toolbox_gui_kit::widgets::{Tone, icon_button, icon_button_width, loading_label, status_tile};
 use toolbox_gui_kit::{UiExt as _, icons, tokens};
 use toolbox_plan::protocol::Mode;
-use toolbox_system::Probe;
+use toolbox_system::{Probe, ProbeIssue};
 
 use crate::command::{AppCommand, CommandSender};
 use crate::i18n::Arg;
-use crate::snapshot::{FailedRead, Reading};
+use crate::snapshot::{Reading, SnapshotRead};
 use crate::{i18n, probe_texts};
 
 /// Keeps the bar's room at the window's bottom while there is a dry run
@@ -31,34 +32,25 @@ pub fn show(ui: &mut Ui, reading: &Reading, mode: Mode) -> Option<Rect> {
     }
 
     let padding = ui.tokens().sizes.status_bar_padding;
-    let tokens = tokens::current(ui.ctx());
-
     let height = ui
         .data(|data| data.get_temp::<f32>(height_id()))
         .unwrap_or_else(|| ui.spacing().interact_size.y + padding.sum().y);
 
-    // Over the live blur the bar is frosted, as the Console sheet is, so the
-    // page under it blurs. The blur is painted before the panel's own fill.
-    let frosted = toolbox_gui_kit::frost::live(ui.ctx());
     let area = ui.available_rect_before_wrap();
     let strip = Rect::from_min_max(
         pos2(area.left(), area.bottom() - height),
         area.right_bottom(),
     );
 
-    let fill = if toolbox_gui_kit::theme::translucent(ui.ctx()) {
-        tokens.band
-    } else if frosted {
-        tokens.frost
-    } else {
-        tokens.pane
-    };
-
-    if frosted {
-        toolbox_gui_kit::frost::backdrop(ui.painter(), strip, CornerRadius::ZERO);
+    // Over the live blur the bar is frosted, as the Console sheet is, so the
+    // page under it blurs. The blur is painted before the panel's own fill.
+    if frost::live(ui.ctx()) {
+        frost::backdrop(ui.painter(), strip, CornerRadius::ZERO);
     }
 
-    let frame = Frame::new().fill(fill).inner_margin(padding);
+    let frame = Frame::new()
+        .fill(super::bar_fill(ui.ctx()))
+        .inner_margin(padding);
 
     let shown = Panel::bottom("status")
         .show_separator_line(false)
@@ -85,22 +77,25 @@ pub fn fill(ui: &mut Ui, rect: Rect, reading: &Reading, mode: Mode, commands: &C
             let ctx = row.ctx().clone();
             let mut said = dry_run;
             if dry_run {
-                message(row, &i18n::text(&ctx, "status-dry-run"));
+                message(row, &i18n::text(&ctx, "status-dry-run"), 0);
             }
 
             if reading.is_loading() {
                 part(row, &mut said);
-                row.loading(&i18n::text(&ctx, "status-reading"));
+                loading_label(row, &i18n::text(&ctx, "status-reading"));
+            }
+
+            if SnapshotRead::of(reading) == SnapshotRead::FirstFailed {
+                part(row, &mut said);
+                message(row, &i18n::text(&ctx, "status-read-failed"), 1);
+                read_again(row, commands);
             }
 
             if !failed.is_empty() {
                 part(row, &mut said);
-                message(row, &failed_text(&ctx, failed));
+                message(row, &failed_text(&ctx, failed), 2);
                 reasons_button(row, failed);
-                let again = i18n::text(&ctx, "common-read-again");
-                if icon_button(row, icons::VIEW_REFRESH, &again).clicked() {
-                    commands.send(AppCommand::ReadSystem);
-                }
+                read_again(row, commands);
             }
         })
         .response
@@ -115,12 +110,25 @@ pub fn fill(ui: &mut Ui, rect: Rect, reading: &Reading, mode: Mode, commands: &C
     }
 }
 
+fn read_again(ui: &mut Ui, commands: &CommandSender) {
+    let again = i18n::text(ui.ctx(), "common-read-again");
+    if icon_button(ui, icons::VIEW_REFRESH, &again).clicked() {
+        commands.send(AppCommand::ReadSystem);
+    }
+}
+
 /// A message the bar holds a while, led by its tile, so it reads as a
-/// state without its colour.
-fn message(ui: &mut Ui, text: &str) {
+/// state without its colour. A narrow window cuts it, so the `buttons` icon
+/// buttons after it stay inside.
+fn message(ui: &mut Ui, text: &str, buttons: u8) {
     status_tile(ui, Tone::Warning);
     let colour = ui.tokens().text;
-    ui.label(egui::RichText::new(text).color(colour));
+    let kept = f32::from(buttons) * (ui.spacing().item_spacing.x + icon_button_width());
+    let room = (ui.available_width() - kept).max(0.0);
+    ui.scope(|ui| {
+        ui.set_max_width(room);
+        ui.add(Label::new(egui::RichText::new(text).color(colour)).truncate());
+    });
 }
 
 fn height_id() -> Id {
@@ -144,9 +152,12 @@ fn part(ui: &mut Ui, said: &mut bool) {
     );
 }
 
-/// The bar shows for a dry run or a part that could not be read.
+/// The bar shows for a dry run, a first read that failed or a part that
+/// could not be read.
 fn bar_shows(reading: &Reading, mode: Mode) -> bool {
-    mode.is_dry_run() || !failed(reading).is_empty()
+    mode.is_dry_run()
+        || SnapshotRead::of(reading) == SnapshotRead::FirstFailed
+        || !failed(reading).is_empty()
 }
 
 /// A read in progress the bar does not show, as it is away. The sidebar
@@ -164,7 +175,7 @@ pub fn note(ctx: &Context, page: Rect, text: &str) {
         Frame::new()
             .corner_radius(RADIUS)
             .inner_margin(tokens.sizes.status_bar_padding),
-        toolbox_gui_kit::frost::raised(ctx),
+        frost::raised(ctx),
     );
 
     Area::new(Id::unique("toolbox_gui::status_bar::note"))
@@ -174,12 +185,12 @@ pub fn note(ctx: &Context, page: Rect, text: &str) {
         .interactable(false)
         .show(ctx, |ui| {
             glass.show(ui, |ui| {
-                ui.loading(text);
+                loading_label(ui, text);
             });
         });
 }
 
-fn failed(reading: &Reading) -> &[FailedRead] {
+fn failed(reading: &Reading) -> &[ProbeIssue] {
     reading
         .get()
         .map_or(&[][..], |probed| probed.failed.as_slice())
@@ -189,7 +200,6 @@ fn part_name(ctx: &Context, probe: Probe) -> Cow<'static, str> {
     i18n::text(ctx, probe_id(probe))
 }
 
-/// The ids are literals, so grep and the catalog checks see each one.
 const fn probe_id(probe: Probe) -> &'static str {
     match probe {
         Probe::Packages => "probe-packages",
@@ -228,7 +238,7 @@ const fn probe_id(probe: Probe) -> &'static str {
     }
 }
 
-fn failed_text(ctx: &Context, failed: &[FailedRead]) -> Cow<'static, str> {
+fn failed_text(ctx: &Context, failed: &[ProbeIssue]) -> Cow<'static, str> {
     let parts = failed
         .iter()
         .map(|read| part_name(ctx, read.probe))
@@ -241,7 +251,7 @@ fn failed_text(ctx: &Context, failed: &[FailedRead]) -> Cow<'static, str> {
 /// The reasons are system messages, too long for the bar. The button's
 /// name carries them, so a screen reader reads them on focus, and the
 /// tooltip shows them on hover and on keyboard focus.
-fn reasons_button(ui: &mut Ui, failed: &[FailedRead]) {
+fn reasons_button(ui: &mut Ui, failed: &[ProbeIssue]) {
     let ctx = ui.ctx().clone();
     let reasons = failed
         .iter()

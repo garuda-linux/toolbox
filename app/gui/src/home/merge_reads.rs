@@ -28,13 +28,20 @@ pub struct MergeReads {
 pub struct Merges {
     reads: Option<MergeReads>,
     pairs: Loadable<Vec<MergePair>, ReadError<Infallible>>,
-    /// The running read's, so a closed dialog leaves no password prompt.
+    /// The running read's, so a closed dialog or window leaves no password
+    /// prompt.
     cancel: Arc<AtomicBool>,
 }
 
 impl core::fmt::Debug for MergeReads {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         f.debug_struct("MergeReads").finish_non_exhaustive()
+    }
+}
+
+impl Drop for Merges {
+    fn drop(&mut self) {
+        self.stop();
     }
 }
 

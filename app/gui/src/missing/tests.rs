@@ -2,7 +2,7 @@ use egui::accesskit::Role;
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable as _;
 
-use super::{REINSTALL, WINDOW, show};
+use super::{REINSTALL, WINDOW, options, show};
 
 // Not `INSTALLED_DIR`, which a Nix build points into the store.
 const FOLDER: &str = "/usr/share/garuda-toolbox/catalog";
@@ -77,4 +77,15 @@ fn the_state_stands_in_the_middle_of_the_window() {
         below > 16.0 && above > below && above - below < 160.0,
         "the state runs from {above} to {below} above the bottom"
     );
+}
+
+/// The main window saves its size under the same app id. This window
+/// reads no saved state, so it opens at its own size.
+#[test]
+fn the_window_reads_no_saved_state_and_keeps_its_size_to_itself() {
+    let options = options("garuda-toolbox");
+
+    assert!(!options.persist_window);
+    let file = options.persistence_path.expect("a storage file of its own");
+    assert!(!file.exists(), "{}", file.display());
 }

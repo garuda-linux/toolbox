@@ -5,6 +5,7 @@ use super::step::Step;
 #[must_use = "the steps do nothing until a suite runs them"]
 pub fn steps() -> Vec<Step> {
     let [search_field, no_match] = Step::type_into("Search this page", "zz-nothing-matches");
+    let [docker_field, docker] = Step::type_into("Search this page", "docker");
 
     vec![
         Step::WaitGone("Reading the system…"),
@@ -29,5 +30,19 @@ pub fn steps() -> Vec<Step> {
         // The Console sheet covers the next suite's page.
         Step::click("Hide the Console"),
         Step::WaitGone("Test mode: nothing was changed"),
+        // Docker Compose needs Docker, so both leave with one click.
+        docker_field,
+        docker,
+        Step::button("Install Docker"),
+        Step::button("Install Docker Compose"),
+        Step::click("Review"),
+        Step::click("Remove “Install docker”"),
+        Step::wait("Taken back: Install docker, Install docker-compose"),
+        Step::Shot("components-taken-back"),
+        // The note waits for a focused window, which this one is not, and
+        // would cover the next suites' shots.
+        Step::click("Taken back: Install docker, Install docker-compose"),
+        Step::press(Key::Escape),
+        Step::click("Clear Search"),
     ]
 }

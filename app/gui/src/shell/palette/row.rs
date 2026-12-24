@@ -9,23 +9,33 @@ use egui::{
 use toolbox_gui_kit::fonts::{SMALL, Weight};
 use toolbox_gui_kit::theme::SMALL_TILE_RADIUS;
 use toolbox_gui_kit::tokens;
-use toolbox_gui_kit::widgets::{ICON_EDGE, line, paint_icon, paint_letter_tile};
+use toolbox_gui_kit::widgets::{ICON_EDGE, line, paint_icon, paint_letter_tile, paint_marked_icon};
 
 use super::found::{Look, Row};
+use crate::pages::rows::found_picture;
+use crate::pictures::Pictures;
 
 const CAP_PADDING: f32 = 5.0;
 const CAP_RADIUS: u8 = 4;
 
-pub fn show(ui: &mut Ui, row: &Row, marked: bool, width: f32) -> Response {
+pub fn show(
+    ui: &mut Ui,
+    pictures: Option<&Pictures>,
+    row: &Row,
+    marked: bool,
+    width: f32,
+) -> Response {
     // The marked row's detail and keys take the colour of selected text.
+    let selected = ui.visuals().selection.stroke.color;
     let colour = if marked {
-        ui.visuals().selection.stroke.color
+        selected
     } else {
         ui.visuals().weak_text_color()
     };
 
+    let picture = tile(row, marked.then_some(selected), pictures);
     let mut button =
-        Button::selectable(marked, (tile(row), row.name.as_str())).min_size(vec2(width, 0.0));
+        Button::selectable(marked, (picture, row.name.as_str())).min_size(vec2(width, 0.0));
 
     // egui joins the name and an empty detail with a space, which a
     // screen reader then reads out.
@@ -46,22 +56,30 @@ pub fn show(ui: &mut Ui, row: &Row, marked: bool, width: f32) -> Response {
     }
 }
 
-fn tile<'row>(row: &Row) -> Atom<'row> {
+/// `marked` is the text colour of the marked row.
+fn tile<'row>(
+    row: &'row Row,
+    marked: Option<Color32>,
+    pictures: Option<&'row Pictures>,
+) -> Atom<'row> {
     let edge = ICON_EDGE;
     let size = vec2(edge, edge);
     match &row.look {
-        Look::Glyph(icon) => {
-            let glyph = *icon;
+        Look::Glyph(glyph) => {
+            let icon = glyph.for_row();
             Atom::paint(size, move |painting, args| {
-                paint_icon(painting, args.rect.center(), glyph.for_row());
+                let centre = args.rect.center();
+                match marked {
+                    Some(ink) => paint_marked_icon(painting, centre, icon, ink),
+                    None => paint_icon(painting, centre, icon),
+                }
             })
         }
-        Look::Letter { package } => {
-            let (shown, kept) = (row.name.clone(), package.clone());
-            Atom::paint(size, move |painting, args| {
-                paint_letter_tile(painting, args.rect, SMALL_TILE_RADIUS, &shown, &kept);
-            })
-        }
+        Look::App { package, hue } => Atom::paint(size, move |painting, args| {
+            if !found_picture(painting, pictures, package.as_ref(), args.rect) {
+                paint_letter_tile(painting, args.rect, SMALL_TILE_RADIUS, &row.name, hue);
+            }
+        }),
     }
 }
 

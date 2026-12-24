@@ -11,14 +11,14 @@ use toolbox_plan::{
     InvalidHomePathError, InvalidNameError, InvalidPathShapeError,
 };
 
-use super::{counted_text, escaped_text, plain_text};
+use super::{counted_text, escaped_text};
 use crate::i18n::{self, Arg};
 use crate::probe_texts;
 
 /// A name the workspace's rules refuse, worded as the probe texts word one.
 pub(super) fn name(ctx: &Context, invalid: &InvalidNameError) -> Cow<'static, str> {
     let kind = i18n::text(ctx, probe_texts::kind_id(invalid.kind()));
-    let reason = probe_texts::reason_words(ctx, invalid.reason());
+    let reason = probe_texts::reason_words(ctx, invalid.kind(), invalid.reason());
     let value = invalid.shown_value();
     let args = [
         ("kind", Arg::from(&kind)),
@@ -51,7 +51,7 @@ pub(super) fn duplicate_check(ctx: &Context, check: &Check) -> Cow<'static, str>
 pub(super) fn home_path(ctx: &Context, error: &InvalidHomePathError) -> Cow<'static, str> {
     match error {
         InvalidHomePathError::Shape(InvalidPathShapeError::Empty) => {
-            plain_text(ctx, "catalog-problem-home-path-empty")
+            i18n::text(ctx, "catalog-problem-home-path-empty")
         }
         InvalidHomePathError::Shape(InvalidPathShapeError::TooLong { max }) => {
             counted_text(ctx, "catalog-problem-home-path-too-long", *max)
@@ -75,7 +75,7 @@ pub(super) fn home_path(ctx: &Context, error: &InvalidHomePathError) -> Cow<'sta
 /// A config word that breaks a rule of its type.
 pub(super) fn config_word(ctx: &Context, error: &InvalidConfigWordError) -> Cow<'static, str> {
     match error {
-        InvalidConfigWordError::Empty => plain_text(ctx, "catalog-problem-config-word-empty"),
+        InvalidConfigWordError::Empty => i18n::text(ctx, "catalog-problem-config-word-empty"),
         InvalidConfigWordError::TooLong { max } => {
             counted_text(ctx, "catalog-problem-config-word-too-long", *max)
         }
@@ -96,7 +96,7 @@ pub(super) fn config_text(ctx: &Context, error: &InvalidConfigTextError) -> Cow<
         InvalidConfigTextError::TooLarge { max } => {
             counted_text(ctx, "catalog-problem-config-text-too-large", *max)
         }
-        InvalidConfigTextError::NotText => plain_text(ctx, "catalog-problem-config-text-not-text"),
+        InvalidConfigTextError::NotText => i18n::text(ctx, "catalog-problem-config-text-not-text"),
     }
 }
 
@@ -104,7 +104,7 @@ pub(super) fn config_text(ctx: &Context, error: &InvalidConfigTextError) -> Cow<
 pub(super) fn config_path(ctx: &Context, error: &InvalidConfigFilePathError) -> Cow<'static, str> {
     match error {
         InvalidConfigFilePathError::Shape(InvalidPathShapeError::Empty) => {
-            plain_text(ctx, "catalog-problem-config-path-empty")
+            i18n::text(ctx, "catalog-problem-config-path-empty")
         }
         InvalidConfigFilePathError::Shape(InvalidPathShapeError::TooLong { max }) => {
             counted_text(ctx, "catalog-problem-config-path-too-long", *max)

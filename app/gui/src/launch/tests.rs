@@ -1,24 +1,15 @@
-use core::time::Duration;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::time::Instant;
 
 use toolbox_system::testing::launch::FixedRunner;
+use toolbox_system::{ProgramRunner, SystemRunner};
 
-use super::{ProgramStarter as _, SystemLauncher};
+use super::{ProgramStarter as _, Start, SystemLauncher};
 use crate::command::{AppCommand, Command, CommandBus};
-use crate::testing::{PATIENCE, until};
+use crate::testing::{poll, until};
 
 fn launcher(runtime: &tokio::runtime::Runtime, log_dir: &Path) -> (SystemLauncher, CommandBus) {
-    let bus = CommandBus::new();
-    let launcher = SystemLauncher::logging_to(
-        runtime.handle().clone(),
-        bus.sender.clone(),
-        egui::Context::default(),
-        Some(log_dir.to_owned()),
-    );
-
-    (launcher, bus)
+    launcher_with(runtime, Some(log_dir.to_owned()), Arc::new(SystemRunner))
 }
 
 /// A launcher whose programs are the fake's answers, so no program runs.
@@ -26,13 +17,21 @@ fn fake_launcher(
     runtime: &tokio::runtime::Runtime,
     answer: FixedRunner,
 ) -> (SystemLauncher, CommandBus) {
+    launcher_with(runtime, None, Arc::new(answer))
+}
+
+fn launcher_with(
+    runtime: &tokio::runtime::Runtime,
+    log_dir: Option<PathBuf>,
+    runner: Arc<dyn ProgramRunner>,
+) -> (SystemLauncher, CommandBus) {
     let bus = CommandBus::new();
     let launcher = SystemLauncher::with_runner(
         runtime.handle().clone(),
         bus.sender.clone(),
         egui::Context::default(),
-        None,
-        Arc::new(answer),
+        log_dir,
+        runner,
     );
 
     (launcher, bus)
@@ -110,30 +109,32 @@ fn a_tool_that_fails_raises_a_toast_with_its_name() {
 
 /// The text of the first toast the launcher sends.
 fn next_toast(bus: &CommandBus) -> String {
-    let until = Instant::now() + PATIENCE;
-    loop {
-        if let Some(sent) = bus.receiver.drain().next() {
-            let Command::App(AppCommand::Toast { text, kind: _ }) = sent.command else {
-                panic!("not a toast: {:?}", sent.command);
-            };
+    let sent = poll("no toast came", || bus.receiver.drain().next());
+    let Command::App(AppCommand::Toast { text, kind: _ }) = sent.command else {
+        panic!("not a toast: {:?}", sent.command);
+    };
 
-            return text;
-        }
-
-        assert!(Instant::now() < until, "no toast came");
-        std::thread::sleep(Duration::from_millis(20));
-    }
+    text
 }
 
 #[test]
 fn a_tool_that_ends_well_raises_nothing() {
     let runtime = tokio::runtime::Runtime::new().unwrap();
     let dir = tempfile::tempdir().unwrap();
-    let (launcher, bus) = launcher(&runtime, dir.path());
+    let ran = dir.path().join("ran");
+    let bus = CommandBus::new();
+    let start = Start {
+        program: "touch".into(),
+        args: vec![ran.display().to_string()],
+        log_dir: Some(dir.path().to_owned()),
+        commands: bus.sender.clone(),
+        ctx: egui::Context::default(),
+        runner: Arc::new(SystemRunner),
+    };
 
-    launcher.start(Path::new("true"), &[]);
-    std::thread::sleep(Duration::from_millis(300));
+    runtime.block_on(start.run());
 
+    assert!(ran.exists(), "the program did not run");
     assert!(bus.receiver.drain().next().is_none());
 }
 

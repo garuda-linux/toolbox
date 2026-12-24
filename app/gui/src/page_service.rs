@@ -1,16 +1,18 @@
 //! The services behind the pages, which App feeds each frame.
 //!
 //! App also tells them each end of a plan and does what they answer. A new
-//! service is a field here, its line in [`Services::all_mut`] and its
-//! [`Provides`] impl. Each service implements [`PageService`] in its own
-//! module.
+//! service is a field here and its lines in [`Services::all_mut`] and
+//! `provides!`. Each service implements [`PageService`] in its own module.
 
 mod diagnostics;
 mod waiting;
 
+use std::sync::Arc;
+
 use toolbox_core::ChangeSet;
 use toolbox_core::features::PlanEnd;
 use toolbox_core::features::boot::edit::Edit;
+use toolbox_gui_kit::row_cache::Same;
 use toolbox_plan::Plan;
 use toolbox_state::Snapshot;
 
@@ -28,9 +30,21 @@ use crate::maintenance::Maintenance;
 use crate::network::Network;
 use crate::packages::Packages;
 use crate::page::PageId;
+use crate::refused::AnySlot;
 use crate::toggle_pages::TogglePages;
 use crate::units::Units;
 use crate::users::Users;
+
+/// The [`Provides`] impl of each service, by its field in [`Services`].
+macro_rules! provides {
+    ($($service:ident: $field:ident),+ $(,)?) => {$(
+        impl Provides<$service> for Services {
+            fn provide(&self) -> &$service {
+                &self.$field
+            }
+        }
+    )+};
+}
 
 /// What a service asks of App once its work came in.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -137,10 +151,24 @@ pub trait PageService {
         Handled::Passed
     }
 
+    /// The page whose last refused click this service keeps, and the click.
+    fn refusal_slot(&mut self) -> Option<(PageId, &mut dyn AnySlot)> {
+        None
+    }
+
     /// Drops the last refused click of `page`. Returns whether this
     /// service keeps that page's refusals.
-    fn dismiss_refusal(&mut self, _page: PageId) -> bool {
-        false
+    fn dismiss_refusal(&mut self, page: PageId) -> bool {
+        let slot = self.refusal_slot().filter(|(own, _)| *own == page);
+        slot.map(|(_, slot)| slot.clear()).is_some()
+    }
+
+    /// Asks the refused click again, so its reason goes with its cause. The
+    /// click itself is over, so its edit is dropped.
+    fn recheck(&mut self, changes: &ChangeSet, snapshot: &Snapshot) {
+        if let Some(click) = self.refusal_slot().and_then(|(_, slot)| slot.click()) {
+            self.handle(&click, changes, snapshot);
+        }
     }
 
     /// What App hands every command to. Each page dismisses its refusal
@@ -204,9 +232,38 @@ pub struct Services {
     /// it of a plan's end.
     pub artwork: Artwork,
     pub waiting: Waiting,
+    /// The page last in view, see [`Services::view`].
+    pub page: Option<PageId>,
+    /// What the last [`Services::recheck`] saw.
+    pub rechecked: Option<(u64, Same<Snapshot>)>,
 }
 
 impl Services {
+    /// Notes the page in view. The refusals of the page it replaces go, as
+    /// what they told of may be long over when the user comes back.
+    pub fn view(&mut self, page: PageId) {
+        let Some(left) = self.page.replace(page).filter(|left| *left != page) else {
+            return;
+        };
+
+        for service in self.all_mut() {
+            service.dismiss_refusal(left);
+        }
+    }
+
+    /// Asks every refused click again after the queue or the system changed.
+    pub fn recheck(&mut self, (changes, revision): (&ChangeSet, u64), snapshot: &Arc<Snapshot>) {
+        let seen = Some((revision, Same::of(snapshot)));
+        if self.rechecked == seen {
+            return;
+        }
+
+        self.rechecked = seen;
+        for service in self.all_mut() {
+            service.recheck(changes, snapshot);
+        }
+    }
+
     /// Every service, in the order App feeds them.
     pub fn all_mut(&mut self) -> [&mut dyn PageService; 14] {
         [
@@ -255,101 +312,24 @@ pub trait Provides<T> {
     fn provide(&self) -> &T;
 }
 
-impl Provides<Maintenance> for Services {
-    fn provide(&self) -> &Maintenance {
-        &self.maintenance
-    }
-}
-
-impl Provides<Diagnostics> for Services {
-    fn provide(&self) -> &Diagnostics {
-        &self.diagnostics
-    }
-}
-
-impl Provides<Boot> for Services {
-    fn provide(&self) -> &Boot {
-        &self.boot
-    }
-}
-
-impl Provides<Network> for Services {
-    fn provide(&self) -> &Network {
-        &self.network
-    }
-}
-
-impl Provides<Packages> for Services {
-    fn provide(&self) -> &Packages {
-        &self.packages
-    }
-}
-
-impl Provides<Users> for Services {
-    fn provide(&self) -> &Users {
-        &self.users
-    }
-}
-
-impl Provides<Configs> for Services {
-    fn provide(&self) -> &Configs {
-        &self.configs
-    }
-}
-
-impl Provides<BootRepair> for Services {
-    fn provide(&self) -> &BootRepair {
-        &self.boot_repair
-    }
-}
-
-impl Provides<Kernels> for Services {
-    fn provide(&self) -> &Kernels {
-        &self.kernels
-    }
-}
-
-impl Provides<Locales> for Services {
-    fn provide(&self) -> &Locales {
-        &self.locales
-    }
-}
-
-impl Provides<TogglePages> for Services {
-    fn provide(&self) -> &TogglePages {
-        &self.toggle_pages
-    }
-}
-
-impl Provides<Units> for Services {
-    fn provide(&self) -> &Units {
-        &self.units
-    }
-}
-
-impl Provides<Artwork> for Services {
-    fn provide(&self) -> &Artwork {
-        &self.artwork
-    }
-}
-
-impl Provides<Home> for Services {
-    fn provide(&self) -> &Home {
-        &self.home
-    }
+provides! {
+    Maintenance: maintenance,
+    Diagnostics: diagnostics,
+    Boot: boot,
+    Network: network,
+    Packages: packages,
+    Users: users,
+    Configs: configs,
+    BootRepair: boot_repair,
+    Kernels: kernels,
+    Locales: locales,
+    TogglePages: toggle_pages,
+    Units: units,
+    Artwork: artwork,
+    Home: home,
 }
 
 /// The answers a hook gives App, as the commands App runs.
 pub fn answers(answers: impl IntoIterator<Item = Answer>) -> Vec<AppCommand> {
     answers.into_iter().map(AppCommand::Answer).collect()
-}
-
-/// Whether `page` is `own`, whose refusal `clear` drops then.
-pub fn dismissed(page: PageId, own: PageId, clear: impl FnOnce()) -> bool {
-    let own = page == own;
-    if own {
-        clear();
-    }
-
-    own
 }

@@ -49,12 +49,7 @@ pub fn lines(ui: &mut Ui, key: &str, note: &BuildNote) {
 /// every repository package it installs, none left out.
 fn ready(ui: &mut Ui, key: &str, outline: &Outline) {
     let ctx = ui.ctx().clone();
-    let bases = outline
-        .bases
-        .iter()
-        .map(toolbox_plan::PackageName::as_str)
-        .collect::<Vec<_>>()
-        .join(", ");
+    let bases = toolbox_text::joined(&outline.bases);
 
     let text = i18n::text_with(
         &ctx,

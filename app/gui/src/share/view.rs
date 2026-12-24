@@ -39,7 +39,7 @@ pub struct ShareView<'a> {
     pub upload: &'a Upload,
     pub subject: Subject,
     pub commands: &'a CommandSender,
-    /// Sent by Hide and by the failure's Dismiss.
+    /// Sent by Dismiss, under the link and under a failure.
     pub hide: Command,
 }
 
@@ -58,8 +58,8 @@ impl ShareView<'_> {
     }
 }
 
-/// The link in one row: Copy link, Hide, then the other link actions
-/// (open, the delete link) in a ⋯ menu at the end, as a row's menu is.
+/// The link in one row: Copy link, Dismiss, then the other link actions
+/// (open, the delete link) in a ⋮ menu at the end, as a row's menu is.
 ///
 /// Without a paste, the running upload or its failure is shown instead.
 pub fn row(ui: &mut Ui, view: &ShareView<'_>, asking: &mut Option<Question>) -> bool {
@@ -83,7 +83,7 @@ pub fn row(ui: &mut Ui, view: &ShareView<'_>, asking: &mut Option<Question>) -> 
 
         // The link takes the room the buttons leave and is cut there, so
         // it can be read and checked before it is copied.
-        let (copy_link, hide) = (text("share-copy-link"), text("share-hide"));
+        let (copy_link, hide) = (text("share-copy-link"), text("common-dismiss"));
         let gap = ui.spacing().item_spacing.x;
         let widths = pill_width(ui, &copy_link) + pill_width(ui, &hide) + icon_button_width();
         let buttons = gap.mul_add(3.0, widths);
@@ -140,7 +140,7 @@ fn running_or_failed(ui: &mut Ui, view: &ShareView<'_>) -> bool {
         }
         Upload::Failed(problem) => {
             let text = failure(&ctx, view, problem);
-            let dismiss = i18n::text(&ctx, "share-upload-dismiss");
+            let dismiss = i18n::text(&ctx, "common-dismiss");
             if banner(ui, Tone::Error, &text, &[&dismiss]).value == Some(0) {
                 view.commands.send(view.hide.clone());
             }
@@ -193,14 +193,14 @@ pub fn ask(
     let (title, cancel, confirm, kind, width) = match question {
         Question::Upload => (
             "share-upload-question",
-            "share-upload-cancel",
+            "common-cancel",
             "share-upload-confirm",
             ButtonKind::Primary,
             DialogWidth::Wide,
         ),
         Question::Delete => (
             "share-delete-question",
-            "share-delete-cancel",
+            "common-cancel",
             "share-delete-confirm",
             ButtonKind::Danger,
             DialogWidth::Medium,

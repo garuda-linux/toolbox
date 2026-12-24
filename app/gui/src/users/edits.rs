@@ -18,8 +18,8 @@ use super::Users;
 use crate::command::{AppCommand, UserEdit, UsersCommand};
 use crate::lane::Asked;
 use crate::page::PageId;
-use crate::page_service::{Answer, Handled, PageService, answers, dismissed};
-use crate::refused::{queue, queue_or_refuse};
+use crate::page_service::{Answer, Handled, PageService, answers};
+use crate::refused::{AnySlot, queue, queue_or_refuse};
 
 impl PageService for Users {
     fn handle(
@@ -34,7 +34,7 @@ impl PageService for Users {
 
         match command {
             UsersCommand::Keep(user) => {
-                self.refusal = None;
+                self.refusal.set(None);
                 queue(changes, |changes| keep_user(user, changes))
             }
             UsersCommand::Edit(edit) => self.edit(edit, changes, snapshot),
@@ -58,8 +58,8 @@ impl PageService for Users {
         }
     }
 
-    fn dismiss_refusal(&mut self, page: PageId) -> bool {
-        dismissed(page, PageId::Users, || self.set_refusal(None))
+    fn refusal_slot(&mut self) -> Option<(PageId, &mut dyn AnySlot)> {
+        Some((PageId::Users, &mut self.refusal))
     }
 
     /// The answers since the last frame. New lock flags join the snapshot
@@ -80,6 +80,9 @@ impl PageService for Users {
         let before = self.flags();
         self.locks = Locks::from(answer);
 
+        // A plan that ended during the read asked for one more.
+        self.stale = self.stale && self.reading();
+
         answers((before != self.flags()).then_some(Answer::Recombine))
     }
 
@@ -96,11 +99,13 @@ impl PageService for Users {
     /// A plan ended: it may have locked an account or set a password.
     fn plan_finished(&mut self, end: PlanEnd) -> Vec<AppCommand> {
         self.run = core::mem::take(&mut self.run).finished(end);
-        if self.locks != Locks::NotAsked {
+        let before = self.flags();
+        self.stale = self.locks != Locks::NotAsked;
+        if self.reading() {
             self.read();
         }
 
-        Vec::new()
+        answers(before.map(|_| Answer::Recombine))
     }
 }
 
@@ -114,20 +119,25 @@ impl Users {
             UserEdit::AddGroup(group) | UserEdit::RemoveGroup(group) => group.to_string(),
         };
 
+        let command = AppCommand::Users(UsersCommand::Edit(edit.clone()));
         let locks = &self.locks;
-        queue_or_refuse(&mut self.refusal, subject, changes, |queued| match edit {
-            UserEdit::SetLocked { user, lock } => {
-                let wish = *lock;
-                core_users::set_locked(user, wish, locks.of(user), queued, snapshot)
-            }
-            UserEdit::SetGroups { user, groups } => set_groups(user, groups, queued, snapshot),
-            UserEdit::Set {
-                user,
-                edit: account,
-            } => set_account(user, account.clone(), queued, snapshot),
-            UserEdit::Remove { user, home } => remove_user(user, *home, queued, snapshot),
-            UserEdit::AddGroup(group) => add_group(group, queued, snapshot),
-            UserEdit::RemoveGroup(group) => remove_group(group, queued, snapshot),
-        })
+        queue_or_refuse(
+            &mut self.refusal,
+            (command, subject),
+            changes,
+            |queued| match edit {
+                UserEdit::SetLocked { user, lock } => {
+                    core_users::set_locked(user, *lock, locks.of(user), queued, snapshot)
+                }
+                UserEdit::SetGroups { user, groups } => set_groups(user, groups, queued, snapshot),
+                UserEdit::Set {
+                    user,
+                    edit: account,
+                } => set_account(user, account.clone(), queued, snapshot),
+                UserEdit::Remove { user, home } => remove_user(user, *home, queued, snapshot),
+                UserEdit::AddGroup(group) => add_group(group, queued, snapshot),
+                UserEdit::RemoveGroup(group) => remove_group(group, queued, snapshot),
+            },
+        )
     }
 }

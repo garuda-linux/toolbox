@@ -205,6 +205,7 @@ where
     E: Error + Send + Sync + 'static,
     R: Fn() -> Result<T, E> + Send + Sync + 'static,
 {
+    // toolbox-lint: allow(unbounded-channel) The frame sends, and the reader takes all that waits at once after each read.
     let (requests, queue) = unbounded_channel();
     let (sender, reading) = watch::channel(Loadable::default());
     let handle = ReaderHandle { requests, reading };
@@ -242,15 +243,17 @@ async fn serve<T, E, R>(
                 }
 
                 let mut due = false;
-                for request in core::mem::take(&mut batch) {
+                for request in &batch {
                     match request {
                         Request::Read => due = true,
                         Request::Every(new_period) => {
-                            period = new_period;
+                            period = *new_period;
                             next = period.map(|every| Instant::now() + every);
                         }
                     }
                 }
+
+                batch.clear();
 
                 due
             },

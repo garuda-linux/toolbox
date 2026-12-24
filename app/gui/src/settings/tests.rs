@@ -1,7 +1,10 @@
+use core::sync::atomic::AtomicBool;
 use core::time::Duration;
 use std::path::Path;
+use std::sync::mpsc::channel;
 use std::time::Instant;
 
+use egui::Context;
 use toolbox_config::{Autostart, Minutes, RefreshInterval, SettingChange, Settings};
 use toolbox_gui_kit::toasts::{self, Toasts};
 use toolbox_plan::Toggle;
@@ -34,6 +37,7 @@ fn store(dir: &Path) -> (FileStore, Autostart) {
             dir.join("settings.toml"),
             Some(dir.join("state.json")),
             autostart.clone(),
+            Context::default(),
         ),
         autostart,
     )
@@ -91,9 +95,10 @@ fn a_change_keeps_a_key_the_command_line_wrote_meanwhile() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("settings.toml");
     let (store, _) = store(dir.path());
-    changed(&SettingChange::Aur(Toggle::On))
-        .save(&path)
-        .unwrap();
+    Settings::update(&path, |settings| {
+        SettingChange::Aur(Toggle::On).apply(settings);
+    })
+    .unwrap();
 
     store.save(forty_five());
     drop(store);
@@ -142,6 +147,27 @@ fn a_state_that_cannot_be_kept_is_told_once() {
     );
 }
 
+/// The thread never started or panicked, so nothing takes the changes.
+#[test]
+fn a_lost_settings_thread_is_told_once() {
+    let texts = notes_raised(|ctx| {
+        let store = FileStore {
+            jobs: Some(channel().0),
+            worker: None,
+            ctx,
+            loss_told: AtomicBool::default(),
+        };
+
+        store.save(forty_five());
+        store.set_autostart(true);
+    });
+
+    assert!(
+        texts.len() == 1 && texts[0].starts_with("Settings can no longer be saved"),
+        "{texts:?}"
+    );
+}
+
 /// The notes a store raises when its files sit below a plain file, which
 /// no folder can be made in.
 fn notes_of(
@@ -152,6 +178,16 @@ fn notes_of(
     let blocker = dir.path().join("file");
     std::fs::write(&blocker, "").unwrap();
 
+    let autostart = Autostart::new(dir.path().join("autostart"), dir.path().join("a.desktop"));
+    let (path, state) = paths(&blocker);
+
+    notes_raised(|ctx| {
+        let store = FileStore::new(path, state, autostart, ctx);
+        work(&store);
+    })
+}
+
+fn notes_raised(work: impl FnOnce(Context)) -> Vec<String> {
     let mut harness = toolbox_gui_kit::testing::harness(600.0, 300.0).build_ui_state(
         |ui, toasts: &mut Toasts| {
             toasts.show(ui.ctx(), ui.max_rect(), toasts::Texts { name: "Note" });
@@ -159,12 +195,7 @@ fn notes_of(
         Toasts::default(),
     );
 
-    let autostart = Autostart::new(dir.path().join("autostart"), dir.path().join("a.desktop"));
-    let (path, state) = paths(&blocker);
-    let store = FileStore::with_window(path, state, autostart, harness.ctx.clone());
-
-    work(&store);
-    drop(store);
+    work(harness.ctx.clone());
     harness.step();
 
     harness
@@ -182,7 +213,7 @@ fn the_state_is_written_whole_and_leaves_no_temporary_file() {
     let dir = tempfile::tempdir().unwrap();
     let (store, _) = store(dir.path());
     let state = WindowState {
-        console_open: true,
+        sidebar_expanded: false,
         ..WindowState::default()
     };
 

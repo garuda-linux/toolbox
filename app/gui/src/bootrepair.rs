@@ -24,8 +24,8 @@ use toolbox_system::{Host, ProbeError, RepairSource, SourceError};
 use crate::command::{AppCommand, BootRepairCommand};
 use crate::lane::Asked;
 use crate::page::PageId;
-use crate::page_service::{self, Handled, PageService, answers, dismissed};
-use crate::refused::Refused;
+use crate::page_service::{self, Handled, PageService, answers};
+use crate::refused::{AnySlot, Refused, Slot};
 
 type Answer = Result<RepairFacts, ProbeError>;
 
@@ -45,8 +45,8 @@ pub struct BootRepair {
     offer: Offer,
     facts: Facts,
     progress: Progress,
-    refusal: Option<RepairRefusal>,
-    /// `None` in tests that need no reads: nothing is read.
+    refusal: Slot<RepairRefusal>,
+    /// `None` in tests that need no reads.
     reads: Option<Asked<Answer>>,
 }
 
@@ -66,26 +66,27 @@ impl Default for BootRepair {
             offer: Offer::default(),
             facts: Facts::default(),
             progress: Progress::default(),
-            refusal: None,
+            refusal: Slot::default(),
             reads: None,
         }
     }
 }
 
 impl BootRepair {
-    /// Whether the disks are read, for a Read again that spins meanwhile.
+    /// Whether the disks are read.
     pub fn reading(&self) -> bool {
         self.reads.as_ref().is_some_and(Asked::running)
     }
 
     pub const fn refusal(&self) -> Option<&RepairRefusal> {
-        self.refusal.as_ref()
+        self.refusal.get()
     }
 
     /// A refused repair stays on the page until dismissed or the next
     /// one starts.
     pub fn set_refusal(&mut self, refusal: Option<Refusal>) {
-        self.refusal = refusal.map(|refusal| Refused::new(refusal, ()));
+        self.refusal
+            .set(refusal.map(|refusal| Refused::new(refusal, ())));
     }
 
     pub fn new(setup: Option<BootRepairSetup>, ctx: egui::Context) -> Self {
@@ -174,8 +175,8 @@ impl BootRepair {
 }
 
 impl PageService for BootRepair {
-    fn dismiss_refusal(&mut self, page: PageId) -> bool {
-        dismissed(page, PageId::BootRepair, || self.set_refusal(None))
+    fn refusal_slot(&mut self) -> Option<(PageId, &mut dyn AnySlot)> {
+        Some((PageId::BootRepair, &mut self.refusal))
     }
 
     /// The live ISO may show up after the start, so the offer is worked

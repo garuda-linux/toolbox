@@ -1,7 +1,6 @@
 //! Apply with queued AUR builds: a fresh read of their orders comes first,
 //! and the plan is sent in the pass that the read lands in.
 
-use std::collections::BTreeSet;
 use std::sync::{Arc, mpsc};
 
 use egui_kittest::Harness;
@@ -9,13 +8,11 @@ use egui_kittest::kittest::Queryable as _;
 use tokio::runtime::Runtime;
 use toolbox_core::ChangeSet;
 use toolbox_core::domains::{AurPackages, AurWish};
-use toolbox_core::features::packages::aur::{AurNames, toggle};
+use toolbox_core::features::packages::aur::toggle;
+use toolbox_core::testing::features::packages::with_paru;
 use toolbox_plan::{PackageName, Toggle};
 use toolbox_services::testing::until;
-use toolbox_state::Snapshot;
 use toolbox_state::aur::{AurRoute, RouteKind};
-use toolbox_state::packages::PackageGraph;
-use toolbox_state::parts::InstalledPackages;
 use toolbox_state::testing::aur::order::{MISSING_STDOUT, OCTOPI_GIT_STDOUT};
 use toolbox_system::testing::aur_orders::{FakeAurOrders, GatedAurOrders};
 use toolbox_system::{AurOrderSource, Libalpm, PacmanLog, SampleRoute};
@@ -30,15 +27,6 @@ fn name(text: &str) -> PackageName {
     PackageName::new(text).unwrap()
 }
 
-fn snapshot(route: AurRoute) -> Snapshot {
-    let mut snapshot = Snapshot::default();
-    snapshot.insert(InstalledPackages(BTreeSet::from([name("paru")])));
-    snapshot.insert(PackageGraph::default());
-    snapshot.insert(route);
-    snapshot.insert(AurNames::default());
-    snapshot
-}
-
 /// The queue with a split build of each of `names`.
 pub(super) fn queued(names: &[&str]) -> ChangeSet {
     let mut changes = ChangeSet::default();
@@ -46,7 +34,7 @@ pub(super) fn queued(names: &[&str]) -> ChangeSet {
         toggle(
             &name(text),
             Toggle::On,
-            &snapshot(AurRoute::Accepted),
+            &with_paru(AurRoute::Accepted),
             &mut changes,
         )
         .unwrap();
@@ -229,10 +217,12 @@ fn an_unread_order_holds_apply_and_sends_no_plan() {
     assert_eq!(harness.state().apply_held(), Some(HoldReason::Orders));
 
     let ctx = harness.ctx.clone();
-    let (hold, _notes) = harness.state().holds(&ctx);
+    let holds = harness.state_mut().holds(&ctx);
     assert_eq!(
-        hold.map(|hold| hold.text),
-        Some("Apply waits for a build order. no-such-package-toolbox has no build order yet: paru could not be asked.".to_owned())
+        holds.0.as_ref().map(|hold| hold.text.as_str()),
+        Some(
+            "Apply waits for a build order. no-such-package-toolbox has no build order yet: paru could not be asked."
+        )
     );
 }
 
@@ -257,7 +247,7 @@ fn a_build_the_aur_lacks_leaves_the_queue_with_a_message() {
     assert!(
         harness
             .query_all_by_label_contains(
-                "no-such-package-toolbox was taken out of the queue: the AUR does not have it."
+                "no-such-package-toolbox was taken out of the queue: it or a package it needs is not in the AUR."
             )
             .next()
             .is_some()
@@ -268,16 +258,13 @@ fn a_build_the_aur_lacks_leaves_the_queue_with_a_message() {
 fn a_queue_without_split_builds_is_sent_in_the_pass_of_the_click() {
     let runtime = Runtime::new().unwrap();
     let orders = Arc::new(FakeAurOrders::new(Vec::new()));
-    let route = AurRoute::Refused {
-        kind: RouteKind::Other,
-        detail: String::new(),
-    };
+    let route = AurRoute::Refused(RouteKind::Other);
 
     let mut changes = ChangeSet::default();
     toggle(
         &name("paru-bin"),
         Toggle::On,
-        &snapshot(route),
+        &with_paru(route),
         &mut changes,
     )
     .unwrap();

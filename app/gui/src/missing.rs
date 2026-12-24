@@ -59,6 +59,11 @@ impl eframe::App for MissingCatalog {
 
         self.toasts.show(&ctx, page, texts);
     }
+
+    /// The main window shares the app id and its saved memory.
+    fn persist_egui_memory(&self) -> bool {
+        false
+    }
 }
 
 /// # Errors
@@ -66,19 +71,26 @@ impl eframe::App for MissingCatalog {
 /// When the window cannot open.
 pub fn run(app_id: &str, dir: PathBuf) -> eframe::Result {
     let language = i18n::language_from_env(|key| std::env::var_os(key));
-    let options = eframe::NativeOptions {
+    eframe::run_native(
+        "Garuda Toolbox",
+        options(app_id),
+        Box::new(move |cc| Ok(Box::new(MissingCatalog::new(cc, &language, dir)))),
+    )
+}
+
+/// The main window saves its size under the same app id, and eframe puts
+/// the saved size over [`WINDOW`]. An empty storage path names no file, so
+/// nothing saved is read. The window saves nothing, so nothing is written.
+fn options(app_id: &str) -> eframe::NativeOptions {
+    eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_app_id(app_id)
             .with_inner_size(WINDOW),
         renderer: eframe::Renderer::Wgpu,
+        persist_window: false,
+        persistence_path: Some(PathBuf::new()),
         ..Default::default()
-    };
-
-    eframe::run_native(
-        "Garuda Toolbox",
-        options,
-        Box::new(move |cc| Ok(Box::new(MissingCatalog::new(cc, &language, dir)))),
-    )
+    }
 }
 
 /// The error state in the middle of the window, the missing folder and the
@@ -122,10 +134,10 @@ fn state(ui: &mut Ui, dir: &Path) {
 
     ui.add_space(gap);
     let copy = |label: &str| {
-        i18n::text_with(&ctx, "missing-catalog-copy", &[("label", Arg::from(label))]).into_owned()
+        i18n::text_with(&ctx, "common-copy-value", &[("label", Arg::from(label))]).into_owned()
     };
 
-    let copied = text("missing-catalog-copied");
+    let copied = text("common-copied");
     let texts = PropertyTexts {
         copy: &copy,
         copied: &copied,
@@ -137,7 +149,7 @@ fn state(ui: &mut Ui, dir: &Path) {
     );
 
     let shown = dir.display().to_string();
-    property_list(ui, texts, |list| {
+    property_list(ui, Some(texts), |list| {
         list.row_with(&folder, Some(shown.as_str()), |row| mono(row, &shown));
         list.row_with(&reinstall, Some(REINSTALL), |row| mono(row, REINSTALL));
     });

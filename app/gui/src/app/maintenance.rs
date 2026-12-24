@@ -11,8 +11,7 @@ impl App {
     pub(super) fn run_maintenance(&mut self, ctx: &egui::Context, command: &MaintenanceCommand) {
         match *command {
             MaintenanceCommand::RunOperation(operation) => {
-                let upgrader =
-                    upgrader(&self.current_snapshot(), self.services.home.garuda_update());
+                let upgrader = upgrader(&self.seen, self.services.home.garuda_update());
 
                 self.run_on_maintenance(maintenance::plan_now(operation.task(upgrader)));
             }
@@ -53,7 +52,7 @@ impl App {
     }
 
     /// A plan the page waits for: one the Console refused never started.
-    pub(super) fn run_for_maintenance(&mut self, plan: Plan) {
+    fn run_for_maintenance(&mut self, plan: Plan) {
         if !self.run_owned(plan, Owner::Maintenance) {
             self.services.maintenance.plan_refused();
             self.services.maintenance.refuse_busy();
@@ -69,10 +68,9 @@ impl App {
     }
 
     fn queue_operation(&mut self, operation: Operation, on: Toggle) {
-        let snapshot = self.current_snapshot();
-        let task = operation.task(upgrader(&snapshot, self.services.home.garuda_update()));
+        let task = operation.task(upgrader(&self.seen, self.services.home.garuda_update()));
 
-        self.queue.edit(&snapshot, |changes, snapshot| {
+        self.queue.edit(&self.seen, |changes, snapshot| {
             maintenance::queue(task, on, changes, snapshot);
         });
     }

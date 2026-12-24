@@ -6,8 +6,6 @@
 #[cfg(test)]
 mod tests;
 
-use std::sync::Arc;
-
 use toolbox_core::ChangeSet;
 use toolbox_core::features::PlanEnd;
 use toolbox_core::features::packages::aur;
@@ -18,23 +16,19 @@ use toolbox_state::Snapshot;
 use super::{Landed, Packages, PackagesRefusal, UpgradeRead};
 use crate::command::{AppCommand, PackagesCommand};
 use crate::page::PageId;
-use crate::page_service::{Answer, Handled, PageService, answers, dismissed};
+use crate::page_service::{Answer, Handled, PageService, answers};
 use crate::read::Read;
-use crate::refused::queue_or_keep;
+use crate::refused::{AnySlot, queue_or_keep};
 
 impl Packages {
     pub const fn refusal(&self) -> Option<&PackagesRefusal> {
-        self.refusal.as_ref()
-    }
-
-    pub fn set_refusal(&mut self, refusal: Option<PackagesRefusal>) {
-        self.refusal = refusal;
+        self.refusal.get()
     }
 }
 
 impl PageService for Packages {
-    fn dismiss_refusal(&mut self, page: PageId) -> bool {
-        dismissed(page, PageId::Packages, || self.set_refusal(None))
+    fn refusal_slot(&mut self) -> Option<(PageId, &mut dyn AnySlot)> {
+        Some((PageId::Packages, &mut self.refusal))
     }
 
     /// An answer for a package the view left is dropped. A new copy of
@@ -85,18 +79,18 @@ impl PageService for Packages {
         changes: &ChangeSet,
         snapshot: &Snapshot,
     ) -> Handled {
-        let AppCommand::Packages(command) = command else {
+        let AppCommand::Packages(packages) = command else {
             return Handled::Passed;
         };
 
-        match command {
+        match packages {
             PackagesCommand::Toggle { package, wish } => {
-                queue_or_keep(&mut self.refusal, changes, |changes| {
+                queue_or_keep(&mut self.refusal, command.clone(), changes, |changes| {
                     toggle(package, *wish, snapshot, changes)
                 })
             }
             PackagesCommand::ToggleAur { package, wish } => {
-                queue_or_keep(&mut self.refusal, changes, |changes| {
+                queue_or_keep(&mut self.refusal, command.clone(), changes, |changes| {
                     aur::toggle(package, *wish, snapshot, changes)
                 })
             }
@@ -109,7 +103,7 @@ impl PageService for Packages {
                 Handled::taken()
             }
             PackagesCommand::ReadOrders => {
-                self.ask_orders(changes, Arc::new(snapshot.clone()), Ask::Every);
+                self.ask_orders(changes, snapshot, Ask::Every);
                 Handled::taken()
             }
             PackagesCommand::CancelApply => {

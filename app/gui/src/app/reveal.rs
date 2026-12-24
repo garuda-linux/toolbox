@@ -10,8 +10,6 @@ impl App {
         if self.prefs.setup.settings.packages.show_aur {
             self.services.packages.open_aur();
         }
-
-        self.services.units.open();
     }
 
     pub(super) fn run_reveal(&mut self, ctx: &egui::Context, reveal: &Reveal) {
@@ -20,6 +18,14 @@ impl App {
         }
 
         self.pages.reveal(reveal);
-        self.navigate(ctx, PageId::Packages);
+        let page = match reveal {
+            Reveal::Package { name: _, side: _ } | Reveal::Packages { search: _, side: _ } => {
+                PageId::Packages
+            }
+            Reveal::AurSetting => PageId::Settings,
+            Reveal::FailedServices => PageId::Services,
+        };
+
+        self.navigate(ctx, page);
     }
 }

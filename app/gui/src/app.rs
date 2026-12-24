@@ -8,10 +8,12 @@ mod closing;
 mod commands;
 mod configs;
 mod console;
+mod dropped;
 mod fold;
 mod home;
 mod homeless;
 mod instance;
+mod kept;
 mod maintenance;
 mod network;
 mod preferences;
@@ -29,15 +31,17 @@ use eframe::CreationContext;
 use tokio::sync::watch;
 use toolbox_core::ChangeView;
 use toolbox_gui_kit::icons::ThemeIcons;
-use toolbox_gui_kit::row_cache::RowCache;
+use toolbox_gui_kit::row_cache::{RowCache, Same};
 use toolbox_gui_kit::toasts::Toasts;
-use toolbox_gui_kit::{fonts, icons};
+use toolbox_gui_kit::{Palettes, fonts, icons};
 use toolbox_plan::protocol::Mode;
+use toolbox_services::boot_menu::Menu;
 use toolbox_state::Snapshot;
 use toolbox_system::Notifier;
 
 pub use self::preferences::PreferencesSetup;
 use self::preferences::{Desktop, Preferences};
+use self::services::{HeldPlan, Holds, HoldsKey};
 pub use self::setup::{FIXED_VERSION, Setup};
 use crate::apply::ApplyHandle;
 use crate::artwork::Artwork;
@@ -56,7 +60,6 @@ use crate::launch::ProgramStarter;
 use crate::maintenance::Maintenance;
 use crate::network::Network;
 use crate::packages::Packages;
-use crate::page::PageId;
 use crate::page_service::Services;
 use crate::pages::{PageContext, Pages, Plans};
 use crate::pictures::FALLBACK_THEME;
@@ -64,7 +67,7 @@ use crate::queue::Queue;
 use crate::reader::fresh;
 use crate::share::ShareLink;
 use crate::shell::{ChangesState, Palette};
-use crate::snapshot::{Reading, SnapshotHandle};
+use crate::snapshot::{Reading, SnapshotHandle, SnapshotRead};
 use crate::toggle_pages::TogglePages;
 use crate::units::Units;
 use crate::users::Users;
@@ -87,16 +90,24 @@ pub struct App {
     palette: Palette,
     queue: Queue,
     /// The queue's rows for the shell, built once per queue revision.
-    views: RowCache<u64, Vec<ChangeView>>,
+    views: RowCache<(u64, Same<Menu>), Vec<ChangeView>>,
+    /// Why Apply waits and the build notes, built once per change of their inputs.
+    holds: RowCache<HoldsKey, Holds>,
     changes_ui: ChangesState,
     /// What a shortcut changed this frame, for the shell to jump to.
     snap: shell::Snap,
     fold: fold::Fold,
     console: Console,
     apply: Option<ApplyHandle>,
+    /// An Apply that waits a frame or two while the queue's file is written.
+    held_plan: Option<HeldPlan>,
     notifier: Option<Arc<dyn Notifier>>,
     snapshot: Option<SnapshotHandle>,
+    system_files: Option<watch::Receiver<()>>,
     reading: Reading,
+    /// A command changed the queue while a read ran, whose finding is older
+    /// than the change and must not settle it.
+    overtaken: bool,
     /// The window had the focus last frame, so regaining it reads the
     /// system again.
     focused: bool,
@@ -156,7 +167,7 @@ impl App {
         let app = Self {
             pages: preferences::pages_for(&prefs),
             prefs,
-            state: restored(cc, setup.state, setup.open),
+            state: kept::restored(cc, setup.state, setup.open),
             kept: None,
             look: setup.look,
             fonts: Fonts::default(),
@@ -167,17 +178,20 @@ impl App {
             palette: Palette::default(),
             queue: setup.queue,
             views: RowCache::new(),
+            holds: RowCache::new(),
             changes_ui: ChangesState::default(),
             snap: shell::Snap::default(),
             fold: fold::Fold::default(),
             console: Console::knowing(ShareLink::known_of(setup.output_share.as_ref())),
             apply: setup.apply,
+            held_plan: None,
             notifier: setup.notifier,
             reading: match setup.snapshot {
                 Some(_) => Reading::Loading { previous: None },
                 None => Reading::default(),
             },
             snapshot: setup.snapshot,
+            system_files: setup.system_files,
             focused: true,
             catalogs: Arc::clone(&catalogs),
             desktops: setup.desktops,
@@ -194,7 +208,7 @@ impl App {
                 users: Users::new(setup.users, cc.egui_ctx.clone()),
                 configs: Configs::new(setup.configs, cc.egui_ctx.clone()),
                 boot_repair: BootRepair::new(setup.boot_repair, cc.egui_ctx.clone()),
-                toggle_pages: TogglePages::new(catalogs),
+                toggle_pages: TogglePages::new(catalogs, cc.egui_ctx.clone()),
                 kernels: Kernels::new(setup.dkms),
                 units: Units::new(setup.units),
                 artwork: Artwork::new(setup.pictures),
@@ -205,6 +219,7 @@ impl App {
             plans: Plans::default(),
             closing: closing::Closing::default(),
             seen: Arc::default(),
+            overtaken: false,
             toasts: Toasts::default(),
         };
 
@@ -212,6 +227,11 @@ impl App {
         app.apply_palettes(&cc.egui_ctx);
         app.apply_choices(&cc.egui_ctx);
         zoom::install(&cc.egui_ctx, app.state.zoom);
+
+        // egui closes on Ctrl+Q of its own, past the Console's program and
+        // the question of `closing`. The app's Quit is bound to it already.
+        cc.egui_ctx
+            .options_mut(|options| options.quit_shortcuts.clear());
         crate::page_ui::offer_boot_repair(&cc.egui_ctx, app.services.boot_repair.offered());
         app
     }
@@ -219,7 +239,10 @@ impl App {
     fn take_look(&mut self, ctx: &egui::Context, desktop: &DesktopLook) {
         let look = &desktop.look;
         self.prefs.desktop = Desktop::of(look);
-        self.prefs.palettes = (look.dark, look.light);
+        self.prefs.palettes = Palettes {
+            dark: look.dark,
+            light: look.light,
+        };
         self.apply_palettes(ctx);
         self.apply_choices(ctx);
         let same_glyphs = match (&self.glyphs, &desktop.icons) {
@@ -272,23 +295,27 @@ impl eframe::App for App {
         self.guard_close(ctx);
         self.follow_menu_bar(ctx);
         zoom::keep_smallest_window(ctx);
-        self.run_all(ctx, closing::pressed(ctx));
+        self.run_all(ctx, closing::pressed(ctx, &self.palette));
     }
 
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let _ui = tracing::trace_span!("app ui").entered();
         self.remember_page();
         self.drop_dismissed_apply();
+        let queue = (self.queue.changes(), self.queue.revision());
+        self.services.recheck(queue, &self.seen);
+        let boot = &self.services.boot;
+        let key = (self.queue.revision(), boot.menu_identity());
         let changes = self
             .views
-            .get(&[], self.queue.revision(), || self.queue.views());
+            .get(&[], key, || boot.menu().name_defaults(self.queue.views()));
 
-        let (hold, build_notes) = self.holds(ui.ctx());
-        let snapshot = self.current_snapshot();
+        let holds = self.holds(ui.ctx());
+        let (hold, build_notes) = &*holds;
         let context = PageContext {
-            snapshot: &snapshot,
+            snapshot: &self.seen,
             probed: self.reading.get().is_some(),
-            snapshot_reading: self.reading.is_loading(),
+            snapshot_read: SnapshotRead::of(&self.reading),
             changes: self.queue.changes(),
             revision: self.queue.revision(),
             catalogs: &self.catalogs,
@@ -321,13 +348,19 @@ impl eframe::App for App {
             reading: &self.reading,
             stopping: self.closing.stopping(),
             held: hold.as_ref(),
-            build_notes: &build_notes,
+            build_notes,
             toasts: &mut self.toasts,
         };
 
         shell::show(ui, view, &self.sender);
         self.ask(ui.ctx());
         homeless::show(ui.ctx());
+
+        // Only a frame after input runs again by itself, and the commands
+        // sent in this one wait for the next `logic`.
+        if !self.receiver.is_empty() {
+            ui.ctx().request_repaint();
+        }
     }
 
     /// eframe's default is a translucent grey, which shows at the edges
@@ -347,35 +380,4 @@ impl eframe::App for App {
         self.keep_state();
         self.leave();
     }
-}
-
-impl App {
-    fn keep_state(&mut self) {
-        if self.kept.as_ref() == Some(&self.state) {
-            return;
-        }
-
-        if let Some(store) = &self.prefs.setup.store {
-            store.keep_state(self.state.clone());
-        }
-
-        self.kept = Some(self.state.clone());
-    }
-}
-
-/// The state of the last run, on the page a start option names. Without
-/// `state.json` it is the one eframe's `app.ron` kept before.
-fn restored(
-    cc: &CreationContext<'_>,
-    kept: Option<WindowState>,
-    open: Option<PageId>,
-) -> WindowState {
-    let old = || eframe::get_value(cc.storage?, eframe::APP_KEY);
-    let mut state = kept.or_else(old).unwrap_or_default();
-
-    if let Some(page) = open {
-        state.page = page;
-    }
-
-    state
 }

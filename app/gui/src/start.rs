@@ -7,6 +7,7 @@ use std::sync::Arc;
 use toolbox_cli::args::Window;
 use toolbox_config::{AUTOSTART_ENTRY, Autostart, Paths, Settings};
 use toolbox_gui::PreferencesSetup;
+use toolbox_gui::pages::home::HomeProblem;
 use toolbox_gui::settings::FileStore;
 use toolbox_log::subscriber;
 use toolbox_state::boot::booted_from_snapshot;
@@ -28,10 +29,16 @@ pub fn native_options(app_id: &str) -> eframe::NativeOptions {
     }
 }
 
+/// What the look of the app takes from the created window.
+pub fn follow_window(cc: &eframe::CreationContext<'_>, prefs: &mut PreferencesSetup) {
+    desktop_blur(cc, prefs);
+    follow_adapter(cc);
+}
+
 /// Asks the compositor for blur behind the window. The setting decides
 /// whether the background is translucent with it, so the setting can change
 /// later without asking again.
-pub fn desktop_blur(cc: &eframe::CreationContext<'_>, prefs: &mut PreferencesSetup) {
+fn desktop_blur(cc: &eframe::CreationContext<'_>, prefs: &mut PreferencesSetup) {
     let available = toolbox_appmenu::backdrop::install(cc).translucent();
     prefs.desktop_blur = available;
     toolbox_gui_kit::theme::set_translucent(
@@ -40,18 +47,30 @@ pub fn desktop_blur(cc: &eframe::CreationContext<'_>, prefs: &mut PreferencesSet
     );
 }
 
+/// Keeps spinners still where no graphics card draws the window, as in a
+/// virtual machine.
+fn follow_adapter(cc: &eframe::CreationContext<'_>) {
+    let by_cpu = cc
+        .wgpu_render_state
+        .as_ref()
+        .is_some_and(|state| state.adapter.get_info().device_type == eframe::wgpu::DeviceType::Cpu);
+
+    toolbox_gui_kit::motion::set_drawn_by_cpu(&cc.egui_ctx, by_cpu);
+}
+
 /// The settings, with the log detail they ask for. A broken file still gives
-/// the defaults, and the log says what was wrong.
-pub fn load_settings(paths: &Paths) -> Settings {
+/// the defaults, which Home names, and the log says what was wrong.
+pub fn load_settings(paths: &Paths) -> (Settings, Option<HomeProblem>) {
     let loaded = Settings::load(&paths.settings_file());
 
     subscriber::set_level(LevelFilter::from(loaded.settings.general.log_level));
 
-    if let Some(problem) = loaded.problem {
+    let problem = loaded.problem.map(|problem| {
         tracing::warn!("{problem}");
-    }
+        HomeProblem::SettingsBroken(paths.settings_file())
+    });
 
-    loaded.settings
+    (loaded.settings, problem)
 }
 
 /// The Settings page's start: the file's settings, the autostart link,
@@ -63,7 +82,7 @@ pub fn preferences(paths: &Paths, settings: Settings, ctx: &egui::Context) -> Pr
     }
 
     let enabled = autostart.is_enabled();
-    let store = FileStore::with_window(
+    let store = FileStore::new(
         paths.settings_file(),
         paths.window_state_file(),
         autostart,

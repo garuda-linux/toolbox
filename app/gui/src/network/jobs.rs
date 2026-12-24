@@ -2,21 +2,20 @@
 //! internet check, the device lists, the public address and the radio
 //! switches. Each runs on the runtime and wakes the frame with its result.
 
-use core::net::IpAddr;
 use std::fmt;
 use std::sync::Arc;
 
 use crossbeam_channel::Receiver;
 use tokio::runtime::Handle;
-use toolbox_https::{ClientError, RequestError};
-use toolbox_services::address::{AddressProblem, AddressSource, lookup_address};
+use toolbox_https::RequestError;
+use toolbox_services::address::{AddressSource, lookup_address};
 use toolbox_state::network::{Connectivity, InterfaceCard, RadioSwitch, RadioTarget};
 use toolbox_system::{
     CallError, Cards, Checked, ConnectivityCheck, NetworkActions, NetworkSource, ProbeError,
     SourceError, connectivity,
 };
 
-use super::{Hardware, StatusRead, live};
+use super::{Address, Hardware, StatusRead, live, settled};
 use crate::lane::Lane;
 use crate::read::Read;
 use crate::waking::{self, Waking};
@@ -46,13 +45,14 @@ pub enum Landed {
     Status(StatusRead),
     Connectivity(Connectivity),
     Hardware(Hardware),
-    /// `None` hides the cards, as NetworkManager does not run or failed.
-    Interfaces(Option<Vec<InterfaceCard>>),
-    Address(Result<IpAddr, AddressProblem>),
+    Interfaces(Read<Vec<InterfaceCard>>),
+    /// The cards after NetworkManager told of a change.
+    Changed(Read<Vec<InterfaceCard>>),
+    Address(Address),
     Radio(Result<(), ProbeError>),
 }
 
-/// Two reads of one kind: only the newer one lands.
+/// Two jobs of one kind: only the newer one lands.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 enum Kind {
     Status,
@@ -60,7 +60,7 @@ enum Kind {
     Hardware,
     Interfaces,
     Address,
-    Radio,
+    Radio(RadioTarget),
 }
 
 #[derive(Debug)]
@@ -68,7 +68,7 @@ pub struct Jobs {
     setup: NetworkSetup,
     lane: Lane<Landed, Kind>,
     /// The live watcher's answers, which wake the frame as the lane's do.
-    answers: Waking<Landed>,
+    pub(super) answers: Waking<Landed>,
     live: Receiver<Landed>,
 }
 
@@ -135,14 +135,13 @@ impl Jobs {
     pub(super) fn read_interfaces(&self) {
         let cards = self.setup.actions.interface_cards();
         self.lane.future(Kind::Interfaces, cards, |joined| {
-            let read = joined.unwrap_or_else(|error| {
-                Err(CallError::Failed {
-                    name: error.to_string(),
-                    description: None,
-                })
-            });
-
-            Landed::Interfaces(cards_or_none(read))
+            Landed::Interfaces(joined.map_or_else(
+                |stopped| {
+                    tracing::warn!("the interface cards: {stopped}");
+                    Read::Failed
+                },
+                cards_read,
+            ))
         });
     }
 
@@ -190,11 +189,13 @@ impl Jobs {
             Kind::Address,
             move || lookup_address(address.as_ref()),
             |answer| {
-                Landed::Address(answer.unwrap_or_else(|stopped| {
-                    Err(AddressProblem::NoAnswer(RequestError::NoAnswer(Arc::new(
-                        ClientError::Other(Box::new(stopped)),
-                    ))))
-                }))
+                Landed::Address(answer.map_or_else(
+                    |stopped| {
+                        tracing::warn!("asking for the public address: {stopped}");
+                        Address::Failed
+                    },
+                    settled,
+                ))
             },
         );
     }
@@ -202,7 +203,7 @@ impl Jobs {
     pub(super) fn set_radio(&self, target: RadioTarget, switch: RadioSwitch) {
         let actions = Arc::clone(&self.setup.actions);
         self.lane.blocking(
-            Kind::Radio,
+            Kind::Radio(target),
             move || actions.set_radio(target, switch),
             |result| {
                 Landed::Radio(result.unwrap_or(Err(ProbeError::Failed(SourceError::Panicked))))
@@ -221,20 +222,18 @@ impl Jobs {
     }
 }
 
-/// The cards of a read, or none when NetworkManager does not run: the page
-/// then hides the section. Other failures are logged.
-pub(super) fn cards_or_none(
-    read: Result<Vec<InterfaceCard>, CallError>,
-) -> Option<Vec<InterfaceCard>> {
+/// Unavailable when NetworkManager does not run: the page then hides the
+/// section.
+pub(super) fn cards_read(read: Result<Vec<InterfaceCard>, CallError>) -> Read<Vec<InterfaceCard>> {
     match read {
-        Ok(cards) => Some(cards),
+        Ok(cards) => Read::Known(cards),
         Err(error @ (CallError::Unavailable | CallError::Denied)) => {
             tracing::debug!("no interface cards: {error}");
-            None
+            Read::Unavailable
         }
         Err(error) => {
             tracing::warn!("the interface cards: {error}");
-            None
+            Read::Failed
         }
     }
 }

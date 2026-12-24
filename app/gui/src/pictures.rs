@@ -142,11 +142,13 @@ impl Pictures {
     /// Starts the background thread. It ends with the returned value, so
     /// it never holds up the shutdown of a runtime as a blocking task would.
     pub fn spawn(ctx: Context, mut finder: impl PictureFinder) -> Self {
+        // toolbox-lint: allow(unbounded-channel) The frame asks and must not wait. `known` lets it ask once for each package and round.
         let (asks, asked) = crossbeam_channel::unbounded::<Ask>();
+        // toolbox-lint: allow(unbounded-channel) At most one answer for each ask, taken when the next row draws.
         let (answer, answers) = crossbeam_channel::unbounded();
 
         // A thread that cannot start behaves like one that ended at once:
-        // every row keeps its glyph.
+        // every row keeps its letter tile.
         let started = std::thread::Builder::new()
             .name("pictures".to_owned())
             .spawn(move || {

@@ -249,7 +249,7 @@ fn an_unknown_requirement_reads_in_german() {
 
     assert_eq!(
         problem_text(&ctx, &problem),
-        "benötigt „cups“, das ist kein Eintrag dieses Katalogs"
+        "benötigt „cups“, aber diesen Eintrag gibt es im Katalog nicht"
     );
 }
 

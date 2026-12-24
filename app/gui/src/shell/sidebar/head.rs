@@ -78,12 +78,11 @@ pub(super) fn search(ui: &mut Ui, density: Density, expanded: bool, commands: &C
         .data(|data| data.get_temp::<String>(id))
         .unwrap_or_default();
 
-    let hint = i18n::text(ui.ctx(), "sidebar-search-hint");
     let clear = i18n::text(ui.ctx(), "search-clear");
     let collapse = i18n::text(ui.ctx(), "sidebar-collapse");
     let texts = SearchTexts {
         name: &name,
-        hint: &hint,
+        hint: &name,
         clear: &clear,
     };
 
@@ -108,7 +107,7 @@ pub(super) fn search(ui: &mut Ui, density: Density, expanded: bool, commands: &C
             let width = (end - buttons - ui.cursor().left()).max(0.0);
             let response = search_field_unrequested(ui, "sidebar", &mut query, texts, width);
             if response.changed() && !query.is_empty() {
-                crate::shell::palette::pass_query(ui.ctx(), core::mem::take(&mut query));
+                crate::shell::palette::pass_query(ui.ctx(), &core::mem::take(&mut query));
                 commands.send(UiCommand::OpenPalette);
             }
 

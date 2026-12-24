@@ -16,7 +16,7 @@ use crate::pages::rows::PICTURE_SIZE;
 ///
 /// When no row shows, or a row or a part of one differs from that.
 pub fn assert_rows_hold_their_content<S>(harness: &Harness<'_, S>, height: f32) {
-    assert_rows_hold(harness, Some(height));
+    assert_rows_hold(harness, Some(height), 0.0);
 }
 
 /// Every row on screen, each as tall as its own content, holds all of
@@ -26,10 +26,20 @@ pub fn assert_rows_hold_their_content<S>(harness: &Harness<'_, S>, height: f32) 
 ///
 /// When no row shows, or a part of one reaches past its row.
 pub fn assert_rows_hold_their_parts<S>(harness: &Harness<'_, S>) {
-    assert_rows_hold(harness, None);
+    assert_rows_hold(harness, None, 0.0);
 }
 
-fn assert_rows_hold<S>(harness: &Harness<'_, S>, height: Option<f32>) {
+/// Every row on screen keeps the space of its hover fill's edge between its
+/// parts and the lines above and below it.
+///
+/// # Panics
+///
+/// When no row shows, or a part of one comes closer.
+pub fn assert_rows_keep_clear_of_their_lines<S>(harness: &Harness<'_, S>) {
+    assert_rows_hold(harness, None, 4.0);
+}
+
+fn assert_rows_hold<S>(harness: &Harness<'_, S>, height: Option<f32>, clear: f64) {
     /// Rects land on fractions of a point.
     const SLACK: f64 = 0.5;
 
@@ -59,9 +69,9 @@ fn assert_rows_hold<S>(harness: &Harness<'_, S>, height: Option<f32>) {
 
         let room = egui::accesskit::Rect::new(
             rect.x0 - SLACK,
-            rect.y0 - SLACK,
+            rect.y0 + clear - SLACK,
             rect.x1 + SLACK,
-            rect.y1 + SLACK,
+            rect.y1 - clear + SLACK,
         );
 
         for (label, part) in &parts {

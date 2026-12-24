@@ -1,9 +1,8 @@
-use core::time::Duration;
 use std::sync::Arc;
-use std::time::Instant;
 
 use egui::accesskit::Role;
 use egui_kittest::kittest::Queryable as _;
+use toolbox_gui_kit::testing::sideways_handles;
 use toolbox_services::share::Upload;
 use toolbox_state::diagnostics::{Known, redact};
 
@@ -11,6 +10,7 @@ use super::spawn;
 use super::view::{Question, ShareView, Subject, ask};
 use crate::command::{AppCommand, Command};
 use crate::diagnostics::DryRunTransport;
+use crate::testing::until;
 
 #[test]
 fn a_share_runs_once_at_a_time_and_ends_with_the_link() {
@@ -32,11 +32,7 @@ fn a_share_runs_once_at_a_time_and_ends_with_the_link() {
     assert_eq!(upload, Upload::Running);
     assert!(!link.share(&mut upload, "again".to_owned()));
 
-    let start = Instant::now();
-    while !link.take(&mut upload) {
-        assert!(start.elapsed() < Duration::from_secs(10), "no link came");
-        std::thread::sleep(Duration::from_millis(5));
-    }
+    until("no link came", || link.take(&mut upload));
 
     let shared = upload.paste().map(|paste| paste.link.as_str());
     assert!(
@@ -95,7 +91,7 @@ fn the_next_question_starts_with_a_blank_search() {
 #[test]
 fn the_search_marks_and_counts_a_match_in_a_long_text() {
     let lines: Vec<String> = (0_u32..5000).map(|line| format!("line {line}\n")).collect();
-    let mut harness = question(&(lines.concat() + "the oops at the end\n"));
+    let mut harness = question(&format!("{}the oops at the end\n", lines.concat()));
 
     harness.get_by_label("Search the text").click();
     harness.run();
@@ -158,4 +154,17 @@ fn the_link_menu_comes_after_hide() {
         .rect();
 
     assert!(link.right() <= copy.left(), "{link:?} runs into {copy:?}");
+}
+
+#[test]
+fn a_long_text_leaves_its_scroll_bar_free_at_every_width() {
+    let line = format!("kernel: {}\n", "x".repeat(400));
+    let mut harness = question(&line.repeat(100));
+
+    for width in (600_u16..=660).step_by(3).map(f32::from) {
+        harness.set_size(egui::vec2(width, 700.0));
+        harness.run();
+
+        assert_eq!(sideways_handles(&harness), [], "{width} px");
+    }
 }

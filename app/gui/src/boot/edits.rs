@@ -20,12 +20,12 @@ use super::jobs::Answer as Dialog;
 use super::{Boot, Chooser, FileKind};
 use crate::command::{AppCommand, BootCommand};
 use crate::page::PageId;
-use crate::page_service::{Answer, Handled, PageService, answers, dismissed};
-use crate::refused::{queue, queue_or_refuse};
+use crate::page_service::{Answer, Handled, PageService, answers};
+use crate::refused::{AnySlot, queue, queue_or_refuse};
 
 impl PageService for Boot {
-    fn dismiss_refusal(&mut self, page: PageId) -> bool {
-        dismissed(page, PageId::Boot, || self.set_refusal(None))
+    fn refusal_slot(&mut self) -> Option<(PageId, &mut dyn AnySlot)> {
+        Some((PageId::Boot, &mut self.refusal))
     }
 
     /// The systemd-boot settings come with the menu, and a wish the file
@@ -34,8 +34,7 @@ impl PageService for Boot {
     fn take(&mut self, page: PageId, snapshot: &Snapshot) -> Vec<AppCommand> {
         // The Kernels page takes its default from the same menu read.
         if matches!(page, PageId::Boot | PageId::Kernels) {
-            let sdboot = snapshot.part::<BootLoader>() == Some(&BootLoader::SystemdBoot);
-            self.open(sdboot || grub(snapshot).is_ok());
+            self.open(BootLoader::is_sdboot(snapshot) || grub(snapshot).is_ok());
         }
 
         let before = self.menu_identity();
@@ -43,6 +42,9 @@ impl PageService for Boot {
         if let Some(jobs) = self.jobs.as_mut() {
             if let Some(read) = jobs.menu_read().filter(|read| *read != MenuRead::Cancelled) {
                 self.menu = Arc::new(Menu::Read(read));
+
+                // A plan that ended during the read asked for one more.
+                self.stale = self.stale && jobs.reading();
             }
 
             if let Some(answered) = jobs.picked() {
@@ -70,8 +72,13 @@ impl PageService for Boot {
 
     /// A plan may have generated the menu again.
     fn plan_finished(&mut self, _end: PlanEnd) -> Vec<AppCommand> {
-        self.refresh();
-        Vec::new()
+        let before = self.loader();
+        self.stale = *self.menu != Menu::NotAsked;
+        if self.reading() {
+            self.read();
+        }
+
+        answers(before.map(|_| Answer::Recombine))
     }
 
     fn handle(
@@ -118,7 +125,8 @@ impl Boot {
     /// own reads.
     pub fn edit(&mut self, change: Edit, changes: &ChangeSet, snapshot: &Snapshot) -> Handled {
         let value = change.value();
-        queue_or_refuse(&mut self.refusal, value, changes, |changes| {
+        let command = AppCommand::Boot(BootCommand::Edit(change.clone()));
+        queue_or_refuse(&mut self.refusal, (command, value), changes, |changes| {
             edit(change, changes, snapshot).map_err(|problem| problem.code())
         })
     }

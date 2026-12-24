@@ -58,8 +58,8 @@ pub fn steps() -> Vec<Step> {
 #[must_use = "the steps do nothing until a suite runs them"]
 pub fn held_steps() -> Vec<Step> {
     vec![
-        Step::WaitGone("Reading the system…"),
         Step::wait(HELD),
+        Step::WaitGone("Reading the system…"),
         Step::Shot("home-queue-held"),
         Step::shortcut(Key::Enter),
         Step::WaitContaining(

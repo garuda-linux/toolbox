@@ -19,6 +19,7 @@ use toolbox_state::aur::AurIndex;
 use toolbox_state::packages::{
     IndexEntry, InstallReason, Installed, Origin, PackageDetails, PackageIndex,
 };
+use toolbox_state::parts::UnreadRepositories;
 use toolbox_system::testing::aur_orders::FakeAurOrders;
 use toolbox_system::{PackageIndexSource, ProbeError, RecentLogSource};
 
@@ -66,6 +67,7 @@ impl PackageIndexSource for Machine {
     fn index(&self) -> Result<PackageIndex, ProbeError> {
         self.index_reads.fetch_add(1, Ordering::SeqCst);
         Ok(PackageIndex {
+            unread: UnreadRepositories::default(),
             entries: vec![IndexEntry {
                 name: name("gimp"),
                 description: toolbox_text::plain("GNU Image Manipulation Program"),

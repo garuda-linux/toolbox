@@ -46,8 +46,11 @@ pub enum NetworkCommand {
         host: HostName,
         hops: HopLimit,
     },
-    /// Queues the hotspot tool, or takes it back.
-    ToggleHotspot,
+    /// Queues the hotspot tool, or takes it back. A refusal stays on the
+    /// page.
+    ToggleHotspot {
+        wish: Toggle,
+    },
     OpenHotspot,
     /// Queues pciutils, the tool that lists the hardware, or takes it
     /// back. A refusal stays on the page.

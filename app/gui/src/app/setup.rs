@@ -60,6 +60,9 @@ pub struct Setup {
     pub notifier: Option<Arc<dyn Notifier>>,
     /// Reads the system. `None` leaves the queue unchecked.
     pub snapshot: Option<SnapshotHandle>,
+    /// Changes when another program changed the accounts or the boot
+    /// options, which reads the system again.
+    pub system_files: Option<watch::Receiver<()>>,
     /// Asks dkms for its modules. `None` leaves them unknown.
     pub dkms: Option<ReaderHandle<Dkms, DkmsError>>,
     /// Checks updates, files to merge, the last update and garuda-health
@@ -68,7 +71,7 @@ pub struct Setup {
     /// Reads the packages, the kernel, the disk and the checks besides the
     /// updates for Home. `None` leaves them unknown.
     pub facts: Option<ReaderHandle<Facts, Infallible>>,
-    /// Reads the forum's announcements for Home. `None` shows none.
+    /// Reads Garuda's and Arch's news for Home. `None` shows none.
     pub news: Option<ReaderHandle<News, NewsError>>,
     pub programs: Option<ReaderHandle<Programs, Infallible>>,
     /// `None` leaves Restart without effect.
@@ -125,6 +128,7 @@ impl Default for Setup {
             apply: None,
             notifier: None,
             snapshot: None,
+            system_files: None,
             dkms: None,
             status: None,
             facts: None,

@@ -1,8 +1,6 @@
 use core::sync::atomic::{AtomicUsize, Ordering};
-use core::time::Duration;
 use std::path::Path;
 use std::sync::Arc;
-use std::time::Instant;
 
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable as _;
@@ -10,7 +8,7 @@ use parking_lot::Mutex;
 use toolbox_gui_kit::toasts::{self, Toasts};
 
 use super::{Opener, install, logged_errors, open, open_file};
-use crate::testing::PATIENCE;
+use crate::testing::{poll, until};
 
 const FAILED: &str = "The link did not open.";
 
@@ -59,25 +57,18 @@ fn window(works: bool, url: &'static str) -> (Harness<'static, Toasts>, Arc<Atom
     (harness, opened)
 }
 
-fn wait_for_note(harness: &mut Harness<'static, Toasts>) -> bool {
-    let start = Instant::now();
-    while start.elapsed() < PATIENCE {
+fn wait_for_note(harness: &mut Harness<'static, Toasts>) {
+    until("no note was raised", || {
         harness.step();
-        if harness.query_by_label(FAILED).is_some() {
-            return true;
-        }
-
-        std::thread::sleep(Duration::from_millis(10));
-    }
-
-    false
+        harness.query_by_label(FAILED).is_some()
+    });
 }
 
 #[test]
 fn a_link_that_does_not_open_raises_a_note() {
     let (mut harness, opened) = window(false, "https://garudalinux.org");
 
-    assert!(wait_for_note(&mut harness));
+    wait_for_note(&mut harness);
     assert_eq!(opened.load(Ordering::SeqCst), 1);
 }
 
@@ -85,10 +76,9 @@ fn a_link_that_does_not_open_raises_a_note() {
 fn a_link_that_opens_raises_nothing() {
     let (mut harness, opened) = window(true, "https://garudalinux.org");
 
-    let start = Instant::now();
-    while opened.load(Ordering::SeqCst) == 0 && start.elapsed() < PATIENCE {
-        std::thread::sleep(Duration::from_millis(5));
-    }
+    until("the link did not open", || {
+        opened.load(Ordering::SeqCst) > 0
+    });
 
     assert_eq!(opened.load(Ordering::SeqCst), 1);
     harness.run_steps(5);
@@ -99,7 +89,7 @@ fn a_link_that_opens_raises_nothing() {
 fn only_web_links_reach_the_opener() {
     let (mut harness, opened) = window(true, "--help");
 
-    assert!(wait_for_note(&mut harness), "refused, and told so");
+    wait_for_note(&mut harness);
     assert_eq!(opened.load(Ordering::SeqCst), 0);
 }
 
@@ -111,18 +101,8 @@ fn a_file_opens_as_a_file_link() {
 
     open_file(&ctx, Path::new("/home/ada/my notes.txt"));
 
-    let start = Instant::now();
-    let opened = loop {
-        let opened = recording.0.lock().clone();
-
-        if opened.is_some() || start.elapsed() > PATIENCE {
-            break opened;
-        }
-
-        std::thread::sleep(Duration::from_millis(5));
-    };
-
-    assert_eq!(opened.as_deref(), Some("file:///home/ada/my%20notes.txt"));
+    let opened = poll("the file did not open", || recording.0.lock().clone());
+    assert_eq!(opened, "file:///home/ada/my%20notes.txt");
 }
 
 #[test]

@@ -8,7 +8,7 @@ use tokio::runtime::Handle;
 use tokio::sync::Notify;
 use toolbox_system::{NetworkActions, follow_property_changes};
 
-use super::jobs::{Landed, cards_or_none};
+use super::jobs::{Landed, cards_read};
 use crate::spawn::spawn_logged;
 use crate::units::watch_with;
 use crate::waking::Waking;
@@ -45,7 +45,7 @@ async fn reread(changed: Arc<Notify>, actions: Arc<dyn NetworkActions>, answers:
         changed.notified().await;
         tokio::time::sleep(SETTLE).await;
 
-        let cards = cards_or_none(actions.interface_cards().await);
-        answers.send(Landed::Interfaces(cards));
+        let cards = cards_read(actions.interface_cards().await);
+        answers.send(Landed::Changed(cards));
     }
 }

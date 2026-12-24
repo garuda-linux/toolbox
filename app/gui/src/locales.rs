@@ -12,29 +12,29 @@ use toolbox_state::Snapshot;
 
 use crate::command::{AppCommand, LocaleCommand};
 use crate::page::PageId;
-use crate::page_service::{Handled, PageService, dismissed};
-use crate::refused::{Refused, queue_or_keep, queue_or_refuse};
+use crate::page_service::{Handled, PageService};
+use crate::refused::{AnySlot, Refused, Slot, queue_or_keep, queue_or_refuse};
 
 pub type LocaleRefusal = Refused<core_locales::Refusal>;
 
 #[derive(Debug, Default)]
 pub struct Locales {
-    refusal: Option<LocaleRefusal>,
+    refusal: Slot<LocaleRefusal>,
 }
 
 impl Locales {
     pub const fn refusal(&self) -> Option<&LocaleRefusal> {
-        self.refusal.as_ref()
+        self.refusal.get()
     }
 
     pub fn set_refusal(&mut self, refusal: Option<LocaleRefusal>) {
-        self.refusal = refusal;
+        self.refusal.set(refusal);
     }
 }
 
 impl PageService for Locales {
-    fn dismiss_refusal(&mut self, page: PageId) -> bool {
-        dismissed(page, PageId::Locales, || self.set_refusal(None))
+    fn refusal_slot(&mut self) -> Option<(PageId, &mut dyn AnySlot)> {
+        Some((PageId::Locales, &mut self.refusal))
     }
 
     fn handle(
@@ -43,42 +43,40 @@ impl PageService for Locales {
         changes: &ChangeSet,
         snapshot: &Snapshot,
     ) -> Handled {
-        let AppCommand::Locale(command) = command else {
+        let AppCommand::Locale(locale) = command else {
             return Handled::Passed;
         };
 
-        match command {
+        match locale {
             LocaleCommand::Toggle { entry, on } => {
                 let subject = entry.locale.as_str().to_owned();
-                queue_or_refuse(&mut self.refusal, subject, changes, |changes| {
-                    core_locales::toggle(entry, *on, changes, snapshot)
-                })
+                queue_or_refuse(
+                    &mut self.refusal,
+                    (command.clone(), subject),
+                    changes,
+                    |changes| core_locales::toggle(entry, *on, changes, snapshot),
+                )
             }
             LocaleCommand::System(locale) => {
                 let subject = locale.as_str().to_owned();
-                queue_or_refuse(&mut self.refusal, subject, changes, |changes| {
-                    choose_system(locale.clone(), changes, snapshot)
-                })
+                queue_or_refuse(
+                    &mut self.refusal,
+                    (command.clone(), subject),
+                    changes,
+                    |changes| choose_system(locale.clone(), changes, snapshot),
+                )
             }
             LocaleCommand::TogglePack { package, on } => {
-                queue_or_keep(&mut self.refusal, changes, |changes| {
-                    let listed =
-                        toggle_pack(package, *on, changes, snapshot).map_err(|refused| {
-                            Refused::new(refused.refusal, refused.subject.as_str().to_owned())
-                        })?;
-
-                    if !listed {
-                        tracing::warn!(
-                            "{package} is no listed language pack, so it was not queued"
-                        );
-                    }
-
-                    Ok(())
+                queue_or_keep(&mut self.refusal, command.clone(), changes, |changes| {
+                    toggle_pack(package, *on, changes, snapshot).map_err(|refused| {
+                        Refused::new(refused.refusal, refused.subject.as_str().to_owned())
+                    })
                 })
             }
-            LocaleCommand::AddMissingPacks => {
-                let (edit, added) =
-                    on_copy(changes, |changes| add_missing_packs(changes, snapshot));
+            LocaleCommand::AddMissingPacks { search } => {
+                let (edit, added) = on_copy(changes, |changes| {
+                    add_missing_packs(search, changes, snapshot)
+                });
 
                 tracing::debug!("queued {added} missing language packs");
                 Handled::edit(edit)

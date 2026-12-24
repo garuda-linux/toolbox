@@ -48,7 +48,7 @@ impl Maintenance {
     }
 
     /// Starts what waited for the install, or says it is missing.
-    pub(super) fn decide(&mut self, next: Next, found: bool) {
+    fn decide(&mut self, next: Next, found: bool) {
         match next {
             Next::Tool(tool) if found => self.launch(tool),
             Next::Tool(tool) => self.absent(PageTool::Program(tool), tool.found_by()),

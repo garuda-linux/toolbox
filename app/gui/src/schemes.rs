@@ -6,9 +6,9 @@ mod tests;
 
 use toolbox_catalog::{ColourScheme, ColourSchemeCatalog, SchemeMode};
 use toolbox_config::Colours;
-use toolbox_gui_kit::Palette;
 use toolbox_gui_kit::palette::colour;
 use toolbox_gui_kit::terminal_colors::Ansi;
+use toolbox_gui_kit::{Palette, Palettes};
 use toolbox_plan::{Rgb, SchemeId};
 
 /// `scheme` as a palette, accent and terminal colours included, so
@@ -34,8 +34,6 @@ pub fn palette_of(scheme: &ColourScheme) -> Palette {
         complementary_text: None,
         decoration_hover: None,
         decoration_focus: None,
-        tooltip: None,
-        tooltip_text: None,
         contrast: None,
         ansi: scheme.ansi().map(|own| Ansi::new(own.map(of))),
     }
@@ -47,18 +45,18 @@ pub fn palette_of(scheme: &ColourScheme) -> Palette {
 /// mode. A pick the catalog does not hold for that mode keeps the
 /// desktop's, so a removed or mistyped scheme never leaves the window
 /// without colours.
-pub fn palettes(
-    (dark, light): (Palette, Palette),
-    catalog: &ColourSchemeCatalog,
-    colours: &Colours,
-) -> (Palette, Palette) {
-    let pick = |id: Option<&SchemeId>, mode, desktop| {
+pub fn palettes(desktop: Palettes, catalog: &ColourSchemeCatalog, colours: &Colours) -> Palettes {
+    let pick = |id: Option<&SchemeId>, mode, own| {
         id.and_then(|id| catalog.find(id, mode))
-            .map_or(desktop, palette_of)
+            .map_or(own, palette_of)
     };
 
-    (
-        pick(colours.dark_scheme.as_ref(), SchemeMode::Dark, dark),
-        pick(colours.light_scheme.as_ref(), SchemeMode::Light, light),
-    )
+    Palettes {
+        dark: pick(colours.dark_scheme.as_ref(), SchemeMode::Dark, desktop.dark),
+        light: pick(
+            colours.light_scheme.as_ref(),
+            SchemeMode::Light,
+            desktop.light,
+        ),
+    }
 }

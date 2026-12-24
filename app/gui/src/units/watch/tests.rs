@@ -57,8 +57,6 @@ fn only_the_first_failure_of_an_outage_is_reported() {
     assert!(backoff.after(Duration::ZERO).1);
 }
 
-/// The stream of the signals port ends with the result the port gives, and
-/// the watcher reads that result.
 #[tokio::test]
 async fn the_live_stream_ends_with_the_result_of_the_signals_port() {
     let handle = units::spawn(

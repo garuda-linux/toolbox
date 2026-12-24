@@ -25,15 +25,17 @@ pub fn found(
     let ranked = offered.filter_map(|(_, hit)| {
         let rank = hit.rank(needle)?;
         let title = hit.entry.title();
-        let kept = package(hit.entry).map_or_else(|| hit.entry.id().as_str(), PackageName::as_str);
+        let package = package(hit.entry);
+        let hue = package.map_or_else(|| hit.entry.id().as_str(), PackageName::as_str);
 
         let row = Row {
             name: title.to_owned(),
             detail: category_title(ctx, hit.category.id().as_str(), hit.category.title()),
             shortcut: None,
             section: Section::Apps,
-            look: Look::Letter {
-                package: kept.to_owned(),
+            look: Look::App {
+                package: package.cloned(),
+                hue: hue.to_owned(),
             },
             pick: Pick::Run(DiscoverCommand::Reveal(title.to_owned()).into()),
         };

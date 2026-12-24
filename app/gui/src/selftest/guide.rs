@@ -3,7 +3,6 @@
 //! link to the web is clicked, a run must not open the browser.
 
 use egui::Key;
-use egui::accesskit::Role;
 
 use super::step::Step;
 
@@ -19,10 +18,7 @@ pub fn steps() -> Vec<Step> {
         Step::press(Key::F1),
         Step::wait("Open Kernels"),
         Step::Shot("guide-f1"),
-        Step::Click {
-            role: Some(Role::TextInput),
-            label: "Search the guide",
-        },
+        Step::field("Search the guide"),
         Step::Text("qwertzuiop"),
         Step::WaitContaining("Nothing in the guide matches"),
         Step::Shot("guide-no-hits"),

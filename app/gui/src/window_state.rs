@@ -20,6 +20,9 @@ use crate::zoom::Zoom;
 pub struct WindowState {
     pub page: PageId,
     pub sidebar_expanded: bool,
+    /// Not kept: a finished run's Console says nothing at the next start,
+    /// and an empty one would cover the page. Its height is egui's memory.
+    #[serde(skip)]
     pub console_open: bool,
     pub theme: ThemeChoice,
     pub motion: MotionChoice,
@@ -48,8 +51,8 @@ impl Default for WindowState {
 /// The state in `path`, `None` without the file. A file that cannot be
 /// read gives the defaults, as an older state would surprise more.
 pub fn read(path: &Path) -> Option<WindowState> {
-    let bytes = match std::fs::read(path) {
-        Ok(bytes) => bytes,
+    let text = match toolbox_fs::read_regular(path) {
+        Ok(text) => text,
         Err(error) if error.kind() == ErrorKind::NotFound => return None,
         Err(error) => {
             tracing::warn!(
@@ -60,7 +63,7 @@ pub fn read(path: &Path) -> Option<WindowState> {
         }
     };
 
-    Some(serde_json::from_slice(&bytes).unwrap_or_else(|error| {
+    Some(serde_json::from_str(&text).unwrap_or_else(|error| {
         tracing::warn!(
             "{} is broken, the window starts afresh: {error}",
             path.display()

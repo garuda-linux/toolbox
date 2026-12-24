@@ -4,6 +4,7 @@ use std::sync::Arc;
 use tokio::runtime::Runtime;
 use toolbox_core::features::PlanEnd;
 use toolbox_core::features::boot::edit::Edit;
+use toolbox_plan::sdboot::SdBootMenu;
 use toolbox_plan::{GrubMenu, GrubPlatform, GrubState};
 use toolbox_services::boot_menu::Menu;
 use toolbox_state::Snapshot;
@@ -47,14 +48,34 @@ impl FileChooser for Held {
     }
 }
 
+/// Answers a systemd-boot menu.
+struct SdBoot;
+
+impl BootMenuSource for SdBoot {
+    fn menu(&self, _cancel: &Arc<AtomicBool>) -> MenuRead {
+        MenuRead::SdBoot(SdBootMenu::default())
+    }
+}
+
 fn boot(runtime: &Runtime, source: &Arc<Source>) -> Boot {
+    let theme = "/usr/share/grub/themes/garuda/theme.txt".to_owned();
+    boot_with(
+        runtime,
+        Arc::<Source>::clone(source),
+        Arc::new(FixedChooser(Chosen::File(theme))),
+    )
+}
+
+fn boot_with(
+    runtime: &Runtime,
+    menu: Arc<dyn BootMenuSource>,
+    chooser: Arc<dyn FileChooser>,
+) -> Boot {
     Boot::new(
         Some(BootSetup {
             runtime: runtime.handle().clone(),
-            menu: Arc::<Source>::clone(source),
-            chooser: Arc::new(FixedChooser(Chosen::File(
-                "/usr/share/grub/themes/garuda/theme.txt".to_owned(),
-            ))),
+            menu,
+            chooser,
         }),
         egui::Context::default(),
     )
@@ -98,7 +119,7 @@ fn the_menu_is_read_only_once_the_page_opens_on_a_grub_system() {
 }
 
 #[test]
-fn a_finished_plan_reads_an_asked_menu_again() {
+fn a_finished_plan_reads_an_asked_menu_again_once_its_page_is_open() {
     let runtime = Runtime::new().unwrap();
     let source = Arc::new(Source::default());
     let mut boot = boot(&runtime, &source);
@@ -109,17 +130,17 @@ fn a_finished_plan_reads_an_asked_menu_again() {
     boot.open(true);
     settle(&mut boot, |boot, _| boot.menu().known().is_some());
     boot.plan_finished(PlanEnd::Succeeded);
+    boot.take(PageId::Home, &Snapshot::default());
+    assert!(!boot.reading(), "a read may ask for a password");
+
+    boot.open(true);
+    assert!(boot.reading());
     assert!(
         boot.menu().known().is_some(),
         "the old menu shows while the menu is read again"
     );
 
     settle(&mut boot, |_, _| source.0.load(Ordering::SeqCst) == 2);
-    assert_eq!(
-        source.0.load(Ordering::SeqCst),
-        2,
-        "the menu was read again"
-    );
 }
 
 #[test]
@@ -145,13 +166,10 @@ fn a_second_choose_waits_until_the_open_dialog_is_answered() {
     let runtime = Runtime::new().unwrap();
     let chooser = Arc::new(Held::default());
     chooser.open.store(true, Ordering::SeqCst);
-    let mut boot = Boot::new(
-        Some(BootSetup {
-            runtime: runtime.handle().clone(),
-            menu: Arc::new(Source::default()),
-            chooser: Arc::<Held>::clone(&chooser),
-        }),
-        egui::Context::default(),
+    let mut boot = boot_with(
+        &runtime,
+        Arc::new(Source::default()),
+        Arc::<Held>::clone(&chooser),
     );
 
     boot.choose(FileKind::Theme, "Choose a GRUB Theme", "GRUB theme");
@@ -173,13 +191,10 @@ fn a_second_choose_waits_until_the_open_dialog_is_answered() {
 
 fn answered(chosen: Chosen) -> bool {
     let runtime = Runtime::new().unwrap();
-    let mut boot = Boot::new(
-        Some(BootSetup {
-            runtime: runtime.handle().clone(),
-            menu: Arc::new(Source::default()),
-            chooser: Arc::new(FixedChooser(chosen)),
-        }),
-        egui::Context::default(),
+    let mut boot = boot_with(
+        &runtime,
+        Arc::new(Source::default()),
+        Arc::new(FixedChooser(chosen)),
     );
 
     boot.choose(FileKind::Theme, "Choose a GRUB Theme", "GRUB theme");
@@ -208,4 +223,22 @@ fn opening_the_kernels_page_reads_the_menu_its_default_comes_from() {
     settle(&mut boot, |boot, _| boot.menu().known().is_some());
 
     assert_eq!(source.0.load(Ordering::SeqCst), 1);
+}
+
+/// The answer of a read from before the plan ended lands first.
+#[test]
+fn settings_read_before_the_plan_ended_stay_unknown_to_the_guards() {
+    let runtime = Runtime::new().unwrap();
+    let chooser = Arc::new(FixedChooser(Chosen::Cancelled));
+    let mut boot = boot_with(&runtime, Arc::new(SdBoot), chooser);
+    boot.open(true);
+    boot.plan_finished(PlanEnd::Succeeded);
+
+    settle(&mut boot, |boot, _| boot.menu().sdboot().is_some());
+
+    assert!(boot.reading(), "one more read runs");
+    assert_eq!(boot.loader(), None);
+
+    settle(&mut boot, |boot, _| !boot.reading());
+    assert!(boot.loader().is_some());
 }

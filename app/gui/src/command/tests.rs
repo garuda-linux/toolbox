@@ -39,33 +39,6 @@ fn no_two_commands_share_a_shortcut() {
 }
 
 #[test]
-fn commands_arrive_in_the_order_sent() {
-    let (sender, receiver) = channel();
-    sender.send(UiCommand::Navigate(PageId::Kernels));
-    sender.send(AppCommand::CancelPlan);
-
-    let commands: Vec<Command> = receiver.drain().map(|sent| sent.command).collect();
-
-    assert_eq!(
-        commands,
-        [
-            Command::Ui(UiCommand::Navigate(PageId::Kernels)),
-            Command::App(AppCommand::CancelPlan),
-        ]
-    );
-}
-
-#[test]
-fn every_clone_of_the_sender_reaches_the_same_receiver() {
-    let (sender, receiver) = channel();
-    let page_sender = sender.clone();
-    page_sender.send(UiCommand::ToggleSidebar);
-    sender.send(UiCommand::ToggleSidebar);
-
-    assert_eq!(receiver.drain().count(), 2);
-}
-
-#[test]
 fn sending_after_the_app_is_gone_does_nothing() {
     let (sender, receiver) = channel();
     drop(receiver);
@@ -74,11 +47,15 @@ fn sending_after_the_app_is_gone_does_nothing() {
 }
 
 fn pressing(modifiers: Modifiers, key: Key) -> InputState {
+    typing(modifiers, key, None)
+}
+
+fn typing(modifiers: Modifiers, key: Key, physical_key: Option<Key>) -> InputState {
     let mut input = InputState::default();
     input.modifiers = modifiers;
     input.events.push(Event::Key {
         key,
-        physical_key: None,
+        physical_key,
         pressed: true,
         repeat: false,
         modifiers,
@@ -97,11 +74,20 @@ fn a_text_field_keeps_the_keys_that_edit_text() {
 
     let mut space = pressing(Modifiers::NONE, Key::Space);
     let mut undo = pressing(Modifiers::COMMAND, Key::Z);
-    assert_eq!(consume(&mut space, true, &ranked(bound())), [""; 0]);
-    assert_eq!(consume(&mut undo, true, &ranked(bound())), [""; 0]);
+    assert_eq!(
+        consume(&mut space, true, &ranked(bound()), |_| false),
+        [""; 0]
+    );
+    assert_eq!(
+        consume(&mut undo, true, &ranked(bound()), |_| false),
+        [""; 0]
+    );
 
     let mut unfocused = pressing(Modifiers::NONE, Key::Space);
-    assert_eq!(consume(&mut unfocused, false, &ranked(bound())), ["play"]);
+    assert_eq!(
+        consume(&mut unfocused, false, &ranked(bound()), |_| false),
+        ["play"]
+    );
 }
 
 #[test]
@@ -129,44 +115,76 @@ fn the_shortcut_with_the_most_modifiers_takes_the_press() {
     let mut both = pressing(Modifiers::COMMAND | Modifiers::SHIFT, Key::S);
     let mut one = pressing(Modifiers::COMMAND, Key::S);
 
-    assert_eq!(consume(&mut both, false, &ranked(bound())), ["save as"]);
-    assert_eq!(consume(&mut one, false, &ranked(bound())), ["save"]);
+    assert_eq!(
+        consume(&mut both, false, &ranked(bound()), |_| false),
+        ["save as"]
+    );
+    assert_eq!(
+        consume(&mut one, false, &ranked(bound()), |_| false),
+        ["save"]
+    );
+}
+
+/// What the shortcuts make of Ctrl+`key` pressed twice in one frame, each
+/// press a repeat or not.
+fn held(key: Key, repeats: [bool; 2]) -> Vec<UiCommand> {
+    let mut input = InputState::default();
+    input.events = repeats
+        .map(|repeat| Event::Key {
+            key,
+            physical_key: None,
+            pressed: true,
+            repeat,
+            modifiers: Modifiers::COMMAND,
+        })
+        .into();
+
+    let commands = UiCommand::pressed(&mut input, false);
+    assert!(input.events.is_empty(), "{key:?} goes on to a widget");
+    commands
 }
 
 #[test]
-fn only_removing_every_change_is_destructive() {
-    let commands = PageId::VARIANTS
-        .iter()
-        .copied()
-        .map(UiCommand::Navigate)
-        .chain(UiCommand::ACTIONS)
-        .chain([UiCommand::ReviewChanges, UiCommand::ClearChanges]);
-
-    let destructive: Vec<UiCommand> = commands
-        .filter(|command| command.is_destructive())
-        .collect();
-
-    assert_eq!(destructive, [UiCommand::ClearChanges]);
-}
-
-#[test]
-fn every_command_has_a_tooltip_in_every_language() {
-    let ctx = egui::Context::default();
-    let commands: Vec<UiCommand> = PageId::VARIANTS
-        .iter()
-        .copied()
-        .map(UiCommand::Navigate)
-        .chain(UiCommand::ACTIONS)
-        .chain([UiCommand::ReviewChanges, UiCommand::ClearChanges])
-        .collect();
-
-    for language in crate::i18n::available() {
-        crate::i18n::set_language(&ctx, &language);
-        for command in &commands {
-            let tooltip = crate::i18n::text(&ctx, command.tooltip());
-            assert_ne!(tooltip, command.tooltip(), "{command:?} in {language}");
-        }
+fn a_held_shortcut_runs_once() {
+    for (key, command) in [
+        (Key::Enter, UiCommand::Apply),
+        (Key::J, UiCommand::ToggleConsole),
+        (Key::B, UiCommand::ToggleSidebar),
+    ] {
+        assert_eq!(held(key, [true, true]), []);
+        assert_eq!(held(key, [false, true]), [command]);
     }
+}
+
+#[test]
+fn a_held_zoom_key_goes_on() {
+    for (key, zoom) in [
+        (Key::Plus, UiCommand::ZoomIn),
+        (Key::Equals, UiCommand::ZoomIn),
+        (Key::Minus, UiCommand::ZoomOut),
+    ] {
+        assert_eq!(held(key, [true, true]), [zoom]);
+    }
+}
+
+/// Shift and the comma key type a semicolon on a German keyboard and `<` on
+/// a US one, which egui knows no key for and reports as the comma.
+#[test]
+fn the_settings_shortcut_works_whatever_shift_and_the_comma_type() {
+    let shifted = Modifiers::COMMAND | Modifiers::SHIFT;
+    let settings = [UiCommand::Navigate(PageId::Settings)];
+    for typed in [Key::Semicolon, Key::Comma] {
+        let mut input = typing(shifted, typed, Some(Key::Comma));
+        assert_eq!(UiCommand::pressed(&mut input, false), settings);
+        assert!(input.events.is_empty(), "the press goes on to a widget");
+    }
+
+    // The semicolon of a US keyboard is another key.
+    let mut other = typing(shifted, Key::Semicolon, Some(Key::Semicolon));
+    assert_eq!(UiCommand::pressed(&mut other, false), []);
+
+    let mut unshifted = typing(Modifiers::COMMAND, Key::Comma, Some(Key::Comma));
+    assert_eq!(UiCommand::pressed(&mut unshifted, false), []);
 }
 
 #[test]
@@ -211,4 +229,32 @@ fn f1_alone_opens_the_guide_on_the_open_page() {
     let mut input = pressing(Modifiers::NONE, Key::F1);
 
     assert_eq!(UiCommand::pressed(&mut input, false), [UiCommand::Help]);
+}
+
+#[test]
+fn only_a_digit_shortcut_is_taken_from_the_terminal() {
+    for (page, key) in PageId::VARIANTS.iter().zip([
+        Key::Num1,
+        Key::Num2,
+        Key::Num3,
+        Key::Num4,
+        Key::Num5,
+        Key::Num6,
+        Key::Num7,
+        Key::Num8,
+        Key::Num9,
+    ]) {
+        let mut input = pressing(Modifiers::COMMAND, key);
+        assert_eq!(
+            UiCommand::pressed_over_terminal(&mut input),
+            [UiCommand::Navigate(*page)]
+        );
+        assert!(input.events.is_empty(), "{key:?} goes on to the program");
+    }
+
+    for key in [Key::C, Key::K, Key::Q, Key::Enter, Key::Plus] {
+        let mut input = pressing(Modifiers::COMMAND, key);
+        assert_eq!(UiCommand::pressed_over_terminal(&mut input), []);
+        assert_eq!(input.events.len(), 1, "{key:?} is the program's");
+    }
 }

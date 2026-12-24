@@ -29,8 +29,9 @@ testing = ["dep:egui_kittest", "toolbox-gui-kit/testing", "toolbox-services/test
 
 [dependencies]
 toolbox-aur.workspace = true
-# Only for its Adwaita title bar on GNOME, which eframe does not pass through.
-winit-csd.workspace = true
+# For its Adwaita title bar on GNOME, which eframe does not pass through, and
+# to tell the failures of its event loop apart.
+winit.workspace = true
 toolbox-news.workspace = true
 toolbox-catalog.workspace = true
 toolbox-appmenu.workspace = true
@@ -67,12 +68,12 @@ jiff.workspace = true
 tracing.workspace = true
 notify.workspace = true
 parking_lot.workspace = true
-rustix = { workspace = true, features = ["fs", "process"] }
+rustix = { workspace = true, features = ["process"] }
 serde.workspace = true
 serde_json.workspace = true
 strum.workspace = true
 thiserror.workspace = true
-tokio = { workspace = true, features = ["rt-multi-thread", "macros", "sync", "time", "process", "io-util"] }
+tokio = { workspace = true, features = ["rt-multi-thread", "macros", "sync", "time", "process"] }
 zbus.workspace = true
 kittest = { workspace = true, optional = true }
 image = { workspace = true, optional = true }
@@ -83,6 +84,7 @@ tracy-client-sys = { workspace = true, optional = true }
 egui_kittest = { workspace = true, optional = true }
 
 [dev-dependencies]
+toolbox-fs = { workspace = true, features = ["testing"] }
 toolbox-gui-kit = { workspace = true, features = ["testing"] }
 toolbox-services = { workspace = true, features = ["testing"] }
 toolbox-system = { workspace = true, features = ["selftest", "testing"] }
@@ -91,6 +93,7 @@ toolbox-plan = { workspace = true, features = ["testing"] }
 toolbox-pty = { workspace = true, features = ["testing"] }
 toolbox-state = { workspace = true, features = ["testing"] }
 tempfile.workspace = true
+futures-lite = { workspace = true, features = ["alloc"] }
 toolbox-exec = { workspace = true, features = ["testing"] }
 egui_kittest.workspace = true
 image.workspace = true

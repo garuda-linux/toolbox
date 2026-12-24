@@ -94,27 +94,27 @@ const HELD_SUITES: [(&str, Suite); 1] = [("queue-held", home::held_steps)];
 
 type Suite = fn() -> Vec<Step>;
 
-#[derive(Clone, Debug, thiserror::Error)]
+#[derive(Debug, thiserror::Error)]
 pub enum SelftestError {
     #[error("there is no self-test suite {0}")]
     NoSuite(String),
     #[error("cannot hold the queue")]
-    Queue(#[source] Arc<std::io::Error>),
+    Queue(#[source] std::io::Error),
     #[error("cannot start the thread that clicks the menu")]
-    MenuThread(#[source] Arc<std::io::Error>),
+    MenuThread(#[source] std::io::Error),
     #[error("cannot start the runtime that clicks the menu")]
-    MenuRuntime(#[source] Arc<std::io::Error>),
+    MenuRuntime(#[source] std::io::Error),
     #[error("the menu cannot be clicked over the session bus")]
-    MenuBus(#[source] Arc<zbus::Error>),
+    MenuBus(#[source] zbus::Error),
     #[error("the menu did not take the click")]
-    MenuClick(#[source] Arc<toolbox_appmenu::Error>),
+    MenuClick(#[source] toolbox_appmenu::Error),
     #[error("the shot is too large to save")]
     ShotSize(#[source] core::num::TryFromIntError),
     #[error("cannot save {}", path.display())]
     Save {
         path: PathBuf,
         #[source]
-        source: Arc<image::ImageError>,
+        source: image::ImageError,
     },
 }
 
@@ -178,8 +178,7 @@ fn install(
 ) -> Result<(), SelftestError> {
     let steps = steps(suite).ok_or_else(|| SelftestError::NoSuite(suite.to_owned()))?;
     if let Some(file) = queue.filter(|_| HELD_SUITES.iter().any(|(name, _)| *name == suite)) {
-        let lock =
-            crate::queue::lock(file).map_err(|error| SelftestError::Queue(Arc::new(error)))?;
+        let lock = crate::queue::lock(file).map_err(SelftestError::Queue)?;
 
         ctx.data_mut(|data| data.insert_temp(queue_lock(), Arc::new(lock)));
     }
@@ -195,9 +194,9 @@ fn save(path: &Path, image: &egui::ColorImage) -> Result<(), SelftestError> {
     let height = u32::try_from(height).map_err(SelftestError::ShotSize)?;
 
     image::save_buffer(path, image.as_raw(), width, height, image::ColorType::Rgba8).map_err(
-        |error| SelftestError::Save {
+        |source| SelftestError::Save {
             path: path.to_owned(),
-            source: Arc::new(error),
+            source,
         },
     )
 }

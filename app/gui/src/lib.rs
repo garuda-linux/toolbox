@@ -14,6 +14,7 @@ mod dates;
 #[cfg(debug_assertions)]
 pub mod debug_overlay;
 pub mod desktop;
+mod file_watch;
 #[cfg(test)]
 mod folding;
 pub mod home;
@@ -49,6 +50,7 @@ pub mod share;
 mod shell;
 pub mod snapshot;
 mod spawn;
+pub mod system_files;
 #[cfg(any(test, feature = "testing"))]
 pub mod testing;
 mod toggle_pages;

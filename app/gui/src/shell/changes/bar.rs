@@ -1,13 +1,17 @@
 //! The footer under the page: the count, Review and Apply on a rule, as the
 //! footer of a KDE settings module.
 
-use egui::{Area, Context, CornerRadius, Id, Order, Pos2, Rect, Stroke, Ui, UiBuilder};
-use toolbox_core::ChangeView;
+pub(super) mod arrival;
+
+use egui::{
+    Area, Context, CornerRadius, Id, Label, Order, Pos2, Rect, RichText, Stroke, TextStyle,
+    TextWrapMode, Ui, UiBuilder, WidgetText,
+};
 use toolbox_gui_kit::fonts::{BODY, Weight};
-use toolbox_gui_kit::widgets::{icon_button, rich};
+use toolbox_gui_kit::widgets::{icon_button, icon_button_width, rich};
 use toolbox_gui_kit::{icons, tokens};
 
-use super::buttons::{apply_button, group_width, review_button, show_console_button};
+use super::buttons::{Look, Toggle, apply_button, review_button, show_console_button};
 use super::{ChangesState, Queued, count_words, overlays};
 use crate::command::{CommandSender, UiCommand};
 use crate::i18n;
@@ -16,6 +20,9 @@ use crate::i18n;
 /// covers the page. egui raises an area in the first frame it shows, which
 /// on the dialogs' layer put a returning footer over a dialog's buttons.
 const LAYER: Order = Order::Middle;
+
+/// The least of the count worth drawing, its number and a letter or two.
+const COUNT_LEAST: f32 = 32.0;
 
 /// `KCMUtils` footer margin on every side of the buttons.
 const MARGIN: f32 = 6.0;
@@ -67,45 +74,59 @@ fn bar(
     );
 
     let inner = row_rect(band, f32::from(tokens.sizes.page_padding.left));
-
-    let removes = queued.changes.iter().any(ChangeView::removes);
     let mut anchor = inner;
 
     // A child does not advance the footer's cursor, so the footer's area
     // keeps the band's size and no more.
     let mut row = ui.new_child(UiBuilder::new().max_rect(inner));
     row.horizontal_centered(|line| {
-        line.label(count_text(line, queued));
-        if !queued.console_open && !queued.running {
+        // Open, the list carries the one Apply.
+        let apply_shown = !state.open;
+        let gap = line.spacing().item_spacing.x;
+        let toggle = if queued.running && !queued.console_open {
+            Toggle::Show
+        } else {
+            Toggle::Review
+        };
+
+        let look = Look::fitting(line, toggle, apply_shown);
+        let group = look.group_width(line, toggle, apply_shown);
+        let beside = line.available_width() - group - gap;
+
+        // The Console opens from its shortcut and the menu too, so its icon
+        // is the first to leave where Apply would not fit.
+        let icon = icon_button_width() + gap;
+        let opens_console = !queued.console_open && !queued.running && icon <= beside;
+        let count_room = if opens_console { beside - icon } else { beside };
+        if count_room >= COUNT_LEAST {
+            count_label(line, queued, count_room);
+        }
+
+        if opens_console {
             let name = i18n::text(&ctx, "changes-open-console");
             if icon_button(line, icons::UTILITIES_TERMINAL, &name).clicked() {
                 commands.send(UiCommand::ToggleConsole);
             }
         }
 
-        // Open, the list carries the one Apply.
-        let apply_shown = !state.open;
-        let room = line.available_width() - group_width(line, apply_shown);
+        let room = line.available_width() - group;
         line.add_space(room.max(0.0));
 
         // Review comes before Apply, so the keyboard reaches them in the
         // order they show.
-        let toggle = if queued.running && !queued.console_open {
-            show_console_button(line, commands)
-        } else {
-            review_button(line, state)
+        let drawn = match toggle {
+            Toggle::Show => show_console_button(line, commands, look),
+            Toggle::Review => review_button(line, state, look),
         };
 
-        anchor = toggle.rect;
+        anchor = drawn.rect;
 
         if apply_shown {
-            let (_, show) = apply_button(line, queued.held, commands, removes);
-            if show {
-                state.open = true;
-            }
+            apply_button(line, queued.held, commands);
         }
     });
 
+    arrival::shield(ui, band, "footer");
     anchor
 }
 
@@ -121,10 +142,36 @@ fn row_rect(band: Rect, side: f32) -> Rect {
 #[cfg(test)]
 mod tests;
 
-/// "2 changes queued", as plain text, since a count is no state.
-pub(super) fn count_text(ui: &Ui, queued: Queued<'_>) -> egui::RichText {
+/// The least room the Console's header gives the count. While a run goes on
+/// the state beside it says nearly the same, so there the count is not worth
+/// cutting either of them.
+pub(super) fn count_least(ui: &Ui, queued: Queued<'_>) -> f32 {
+    if queued.running {
+        let words = WidgetText::from(count_text(ui, queued));
+        let whole = words.into_galley(
+            ui,
+            Some(TextWrapMode::Extend),
+            f32::INFINITY,
+            TextStyle::Body,
+        );
+
+        whole.size().x * 2.0
+    } else {
+        COUNT_LEAST
+    }
+}
+
+fn count_text(ui: &Ui, queued: Queued<'_>) -> RichText {
     let ctx = ui.ctx();
-    let count = queued.changes.len();
-    let text = format!("{count} {}", count_words(ctx, count, queued.running));
-    rich(ui, &text, Weight::Regular, BODY, tokens::current(ctx).text)
+    let words = count_words(ctx, queued.changes.len(), queued.applying);
+    rich(ui, &words, Weight::Regular, BODY, tokens::current(ctx).text)
+}
+
+/// "2 changes queued" cut to `room`, as plain text, since a count is no state.
+pub(super) fn count_label(ui: &mut Ui, queued: Queued<'_>, room: f32) {
+    ui.scope(|ui| {
+        ui.set_max_width(room);
+        let text = count_text(ui, queued);
+        ui.add(Label::new(text).truncate());
+    });
 }

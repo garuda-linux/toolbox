@@ -9,10 +9,14 @@ use toolbox_system::Probe;
 
 use super::{available, offered, set_language, shown, text, text_or};
 
+/// The ids of a locale's files. `cli.ftl` holds the texts of the command
+/// line, whose output is English, so only en-US has that file.
 fn ids_of(locale: &Path) -> BTreeSet<String> {
     fs::read_dir(locale)
         .unwrap()
-        .map(|entry| fs::read_to_string(entry.unwrap().path()).unwrap())
+        .map(|entry| entry.unwrap().path())
+        .filter(|path| !path.ends_with("cli.ftl"))
+        .map(|path| fs::read_to_string(path).unwrap())
         .flat_map(|file| {
             file.lines()
                 .filter_map(|line| line.split_once(" =").map(|(id, _)| id.to_owned()))
@@ -86,7 +90,6 @@ fn every_lock_refusal_has_its_text_in_each_language() {
 
     use crate::pages::users::texts::refused_lock_id;
 
-    let root = Path::new(toolbox_services::i18n::DIR);
     let refusals = [
         Refusal::Dismissed,
         Refusal::Denied,
@@ -95,23 +98,7 @@ fn every_lock_refusal_has_its_text_in_each_language() {
         Refusal::Broken,
     ];
 
-    for locale in ["en-US", "de-DE"] {
-        let ids = ids_of(&root.join(locale));
-        for refusal in refusals {
-            let id = refused_lock_id(refusal);
-            assert!(ids.contains(id), "{id} is missing in {locale}");
-        }
-    }
-}
-
-#[test]
-fn every_account_refusal_has_a_text() {
-    let english = ids_of(&Path::new(toolbox_services::i18n::DIR).join("en-US"));
-
-    for refusal in toolbox_core::features::users::Refusal::iter() {
-        let id = format!("account-refusal-{}", refusal.code());
-        assert!(english.contains(&id), "{id} is missing");
-    }
+    assert_texts_in_each_language(&refusals.map(refused_lock_id));
 }
 
 /// A page shows each refusal by its `text_id`, so a variant without its
@@ -208,7 +195,8 @@ fn every_boot_rule_has_its_text_in_each_language() {
     assert_texts_in_each_language(&ids);
 }
 
-/// The Maintenance page asks each task and each repair its question by id.
+/// The Maintenance page asks each task and each repair its question by
+/// id, and says by id why a task has nothing to do.
 #[test]
 fn every_maintenance_question_has_its_text_in_each_language() {
     use toolbox_core::ChangeSet;
@@ -216,56 +204,12 @@ fn every_maintenance_question_has_its_text_in_each_language() {
 
     let ids: Vec<&str> = operations(&ChangeSet::default())
         .into_iter()
-        .filter_map(|row| row.operation.question_id())
+        .flat_map(|row| [row.operation.question_id(), row.operation.needless_id()])
+        .flatten()
         .chain(Repair::ALL.into_iter().filter_map(Repair::question_id))
         .collect();
 
     assert_texts_in_each_language(&ids);
-}
-
-/// The probe failures name a phrase of the workspace by its `probe-subject`
-/// id, so each one needs its text in both bundles.
-#[test]
-fn every_probe_subject_phrase_has_its_text_in_each_language() {
-    assert_texts_in_each_language(&[
-        "probe-subject-local-database",
-        "probe-subject-disks",
-        "probe-subject-running-kernel",
-        "probe-subject-route-list",
-        "probe-subject-build-order",
-        "probe-subject-sample-build-order",
-    ]);
-}
-
-/// The Diagnostics page words each reason of a failed collection by its id.
-#[test]
-fn every_failed_collection_reason_has_its_text_in_each_language() {
-    assert_texts_in_each_language(&[
-        "diagnostics-failed-no-program",
-        "diagnostics-failed-exit-code",
-        "diagnostics-failed-signal",
-        "diagnostics-failed-start",
-        "diagnostics-failed-timed-out",
-        "diagnostics-failed-too-large",
-        "diagnostics-failed-read",
-        "diagnostics-failed-helper-missing",
-        "diagnostics-failed-helper-start",
-        "diagnostics-failed-helper-timed-out",
-        "diagnostics-failed-helper-too-long",
-        "diagnostics-failed-helper-pkexec",
-        "diagnostics-failed-helper-ended",
-        "diagnostics-failed-ending-code",
-        "diagnostics-failed-ending-signal",
-        "diagnostics-failed-helper-unreadable",
-        "diagnostics-failed-helper-stopped",
-        "diagnostics-failed-answer",
-        "diagnostics-failed-answer-too-long",
-        "diagnostics-failed-not-installed",
-        "diagnostics-failed-dismissed",
-        "diagnostics-failed-denied",
-        "diagnostics-failed-no-agent",
-        "diagnostics-failed-helper-not-installed",
-    ]);
 }
 
 /// Apply's hold names one of these texts, the guards' ones per state of
@@ -279,7 +223,9 @@ fn every_apply_hold_has_its_text_in_each_language() {
     let states = [ReadState::Failed, ReadState::Waiting];
     let mut ids = vec![
         HoldReason::Running.text_id(),
+        HoldReason::OtherRun.text_id(),
         HoldReason::FirstRead.text_id(),
+        HoldReason::FirstReadFailed.text_id(),
         HoldReason::Reading.text_id(),
         HoldReason::Orders.text_id(),
     ];

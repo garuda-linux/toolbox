@@ -1,44 +1,87 @@
-use egui::Ui;
+use egui::{Key, Response, Ui};
+use toolbox_gui_kit::icons::Icon;
 use toolbox_gui_kit::widgets::{
-    ButtonKind, pill_button_with_icon, pill_button_with_icon_at_least, pill_width_with_icon,
+    ButtonKind, icon_button, icon_button_width, pill_button_with_icon,
+    pill_button_with_icon_at_least, pill_width_with_icon,
 };
 use toolbox_gui_kit::{UiExt as _, icons};
 
-use super::{ChangesState, Hold};
+use super::{ChangesState, Hold, back, popover_shows};
 use crate::command::{CommandSender, UiCommand};
 use crate::i18n;
 
-// As wide as the longer of the two toggle texts, so the footer keeps its width.
-fn toggle_width(ui: &Ui) -> f32 {
-    ["changes-review", "changes-hide"]
-        .map(|id| pill_width_with_icon(ui, &i18n::text(ui.ctx(), id)))
-        .into_iter()
-        .fold(0.0, f32::max)
+/// The button before Apply. Show takes the place of Review while a plan
+/// runs with the Console closed.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Toggle {
+    Review,
+    Show,
 }
 
-/// The width of Review (or Show) and, with `apply`, of Apply and the gap
-/// between them, so the footer's group can sit at its right edge.
-pub(super) fn group_width(ui: &Ui, apply: bool) -> f32 {
-    let apply_width = if apply {
-        let text = i18n::text(ui.ctx(), "changes-apply");
-        ui.spacing().item_spacing.x + pill_width_with_icon(ui, &text)
-    } else {
-        0.0
-    };
-
-    toggle_width(ui) + apply_width
+/// How the [`Toggle`] draws: as its icon alone where its words would push
+/// Apply out of the footer.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Look {
+    Words,
+    Icon,
 }
 
-pub(super) fn show_console_button(ui: &mut Ui, commands: &CommandSender) -> egui::Response {
-    let width = toggle_width(ui);
-    let show = pill_button_with_icon_at_least(
-        ui,
-        &i18n::text(ui.ctx(), "changes-show-console"),
-        ButtonKind::Soft,
-        width,
-        icons::UTILITIES_TERMINAL,
-    );
+impl Toggle {
+    /// As wide as its longest text, so the footer keeps its width as Review
+    /// turns to Hide or to Show.
+    fn width(self, ui: &Ui) -> f32 {
+        let texts: &[&str] = match self {
+            Self::Review => &["changes-review", "changes-hide"],
+            Self::Show => &["changes-review", "changes-hide", "changes-show-console"],
+        };
 
+        texts
+            .iter()
+            .map(|id| pill_width_with_icon(ui, &i18n::text(ui.ctx(), id)))
+            .fold(0.0, f32::max)
+    }
+}
+
+impl Look {
+    pub(super) fn fitting(ui: &Ui, toggle: Toggle, apply: bool) -> Self {
+        if Self::Words.group_width(ui, toggle, apply) <= ui.available_width() {
+            Self::Words
+        } else {
+            Self::Icon
+        }
+    }
+
+    /// The width of `toggle` and, with `apply`, of Apply and the gap
+    /// between them, so the footer's group can sit at its right edge.
+    pub(super) fn group_width(self, ui: &Ui, toggle: Toggle, apply: bool) -> f32 {
+        let apply_width = if apply {
+            let text = i18n::text(ui.ctx(), "changes-apply");
+            ui.spacing().item_spacing.x + pill_width_with_icon(ui, &text)
+        } else {
+            0.0
+        };
+
+        apply_width
+            + match self {
+                Self::Words => toggle.width(ui),
+                Self::Icon => icon_button_width(),
+            }
+    }
+}
+
+fn toggle_button(ui: &mut Ui, toggle: Toggle, look: Look, text: &str, icon: Icon) -> Response {
+    match look {
+        Look::Words => {
+            let width = toggle.width(ui);
+            pill_button_with_icon_at_least(ui, text, ButtonKind::Soft, width, icon)
+        }
+        Look::Icon => icon_button(ui, icon, text),
+    }
+}
+
+pub(super) fn show_console_button(ui: &mut Ui, commands: &CommandSender, look: Look) -> Response {
+    let text = i18n::text(ui.ctx(), "changes-show-console");
+    let show = toggle_button(ui, Toggle::Show, look, &text, icons::UTILITIES_TERMINAL);
     if show.clicked() {
         commands.send(UiCommand::ToggleConsole);
     }
@@ -46,32 +89,32 @@ pub(super) fn show_console_button(ui: &mut Ui, commands: &CommandSender) -> egui
     show
 }
 
-pub(super) fn review_button(ui: &mut Ui, state: &mut ChangesState) -> egui::Response {
+pub(super) fn review_button(ui: &mut Ui, state: &mut ChangesState, look: Look) -> Response {
     let toggle = if state.open {
         "changes-hide"
     } else {
         "changes-review"
     };
 
-    let width = toggle_width(ui);
-    let review = pill_button_with_icon_at_least(
-        ui,
-        &i18n::text(ui.ctx(), toggle),
-        ButtonKind::Soft,
-        width,
-        icons::DOCUMENT_PREVIEW,
-    );
+    let text = i18n::text(ui.ctx(), toggle);
+    let review = toggle_button(ui, Toggle::Review, look, &text, icons::DOCUMENT_PREVIEW);
 
     if review.clicked() {
         state.open = !state.open;
         state.dismissed |= !state.open;
         state.keyed = !review.clicked_by(egui::PointerButton::Primary);
+
+        // The opener the popover gives the focus back to.
+        review.request_focus();
     }
 
-    if state.open && ui.input(|input| input.key_pressed(egui::Key::Escape)) {
+    // A dialog over the popover hides it and takes the Escape.
+    let escaped = popover_shows(ui.ctx()) && ui.input(|input| input.key_pressed(Key::Escape));
+
+    if state.open && escaped {
         state.open = false;
         state.dismissed = true;
-        review.request_focus();
+        back::left_by_keyboard(ui.ctx());
     }
 
     let open = state.open;
@@ -80,27 +123,19 @@ pub(super) fn review_button(ui: &mut Ui, state: &mut ChangesState) -> egui::Resp
     review
 }
 
-/// Applies the queue, or says to show it first when it `removes`
-/// something, so a removal queued days ago is never applied unseen.
-pub(super) fn apply_button(
-    ui: &mut Ui,
-    held: Option<&Hold>,
-    commands: &CommandSender,
-    removes: bool,
-) -> (egui::Response, bool) {
+pub(super) fn apply_button(ui: &mut Ui, held: Option<&Hold>, commands: &CommandSender) -> Response {
     let text = i18n::text(ui.ctx(), "changes-apply");
     let apply = apply_pill(ui, &text, held);
-    if apply.clicked() && !removes {
+    if apply.clicked() {
         commands.send(UiCommand::Apply);
     }
 
-    let show = apply.clicked() && removes;
-    (apply, show)
+    apply
 }
 
 /// A disabled button tells no screen reader why, so the reason goes into
 /// its description as well as its tooltip.
-pub(super) fn apply_pill(ui: &mut Ui, text: &str, held: Option<&Hold>) -> egui::Response {
+pub(super) fn apply_pill(ui: &mut Ui, text: &str, held: Option<&Hold>) -> Response {
     let apply = ui
         .enabled_ui(held.is_none(), |ui| {
             pill_button_with_icon(ui, text, ButtonKind::Primary, icons::DIALOG_OK_APPLY)

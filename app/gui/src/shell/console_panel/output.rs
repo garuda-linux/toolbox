@@ -24,15 +24,19 @@ fn asking_id() -> Id {
     Id::unique("toolbox_gui::console::share")
 }
 
-/// The ⋯ menu, once a plan ran or a program wrote something. Copy and
-/// Share need output, Clear also empties the steps of a plan that printed
-/// nothing, as a test run's.
+/// Whether [`menu`] shows: a plan ran or a program wrote something.
+pub(super) fn has_menu(console: &Console) -> bool {
+    console.has_output() || !console.steps().is_empty()
+}
+
+/// The ⋮ menu, while [`has_menu`]. Copy and Share need output, Clear also
+/// empties the steps of a plan that printed nothing, as a test run's.
 pub(super) fn menu(ui: &mut Ui, console: &Console, commands: &CommandSender) {
-    let output = console.has_output();
-    if !output && console.steps().is_empty() {
+    if !has_menu(console) {
         return;
     }
 
+    let output = console.has_output();
     let ctx = ui.ctx().clone();
     let text = |id: &str| i18n::text(&ctx, id);
     menu_button(ui, &text("console-output-menu"), |ui| {

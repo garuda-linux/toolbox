@@ -1,8 +1,7 @@
 use core::time::Duration;
-use std::time::Instant;
 
 use super::{Asked, Lane};
-use crate::testing::PATIENCE;
+use crate::testing::{poll, until};
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 enum Kind {
@@ -12,13 +11,12 @@ enum Kind {
 }
 
 fn collect(lane: &Lane<u32, Kind>, want: usize) -> Vec<u32> {
-    let started = Instant::now();
     let mut seen = Vec::new();
 
-    while seen.len() < want && started.elapsed() < PATIENCE {
+    until("the answers did not land", || {
         seen.extend(lane.landed());
-        std::thread::sleep(Duration::from_millis(5));
-    }
+        seen.len() >= want
+    });
 
     seen
 }
@@ -113,17 +111,8 @@ fn counting(runtime: &tokio::runtime::Runtime) -> (Asked<u32>, crossbeam_channel
     (asked, release)
 }
 
-fn taken(asked: &mut Asked<u32>) -> Option<u32> {
-    let started = Instant::now();
-    while started.elapsed() < PATIENCE {
-        if let Some(answer) = asked.take() {
-            return Some(answer);
-        }
-
-        std::thread::sleep(Duration::from_millis(5));
-    }
-
-    None
+fn taken(asked: &mut Asked<u32>) -> u32 {
+    poll("the read did not land", || asked.take())
 }
 
 #[test]
@@ -134,7 +123,7 @@ fn an_asked_read_lands_once() {
     assert!(asked.read(), "the first ask starts a read");
     release.send(()).unwrap();
 
-    assert_eq!(taken(&mut asked), Some(1));
+    assert_eq!(taken(&mut asked), 1);
     std::thread::sleep(Duration::from_millis(50));
     assert_eq!(asked.take(), None);
 }
@@ -148,10 +137,10 @@ fn asks_while_a_read_runs_become_one_more_read() {
     assert!(!asked.read(), "a second read started beside the first");
     assert!(!asked.read());
     release.send(()).unwrap();
-    assert_eq!(taken(&mut asked), Some(1));
+    assert_eq!(taken(&mut asked), 1);
 
     release.send(()).unwrap();
-    assert_eq!(taken(&mut asked), Some(2));
+    assert_eq!(taken(&mut asked), 2);
 
     release.send(()).unwrap();
     std::thread::sleep(Duration::from_millis(50));
@@ -159,10 +148,9 @@ fn asks_while_a_read_runs_become_one_more_read() {
 }
 
 fn arrived(lane: &Lane<u32, Kind>, count: usize) {
-    let started = Instant::now();
-    while lane.receiver.len() < count && started.elapsed() < PATIENCE {
-        std::thread::sleep(Duration::from_millis(5));
-    }
+    until("the answers did not arrive", || {
+        lane.receiver.len() >= count
+    });
 }
 
 #[test]

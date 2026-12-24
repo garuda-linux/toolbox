@@ -5,6 +5,7 @@ use egui::accesskit::Role;
 use egui::{Key, Modifiers};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[must_use = "a step does nothing until a suite runs it"]
 pub enum Step {
     Wait {
         role: Option<Role>,
@@ -40,17 +41,14 @@ pub enum Step {
 }
 
 impl Step {
-    #[must_use = "a step does nothing until a suite runs it"]
     pub const fn wait(label: &'static str) -> Self {
         Self::Wait { role: None, label }
     }
 
-    #[must_use = "a step does nothing until a suite runs it"]
     pub const fn click(label: &'static str) -> Self {
         Self::Click { role: None, label }
     }
 
-    #[must_use = "a step does nothing until a suite runs it"]
     pub const fn tab(label: &'static str) -> Self {
         Self::Click {
             role: Some(Role::Tab),
@@ -58,7 +56,6 @@ impl Step {
         }
     }
 
-    #[must_use = "a step does nothing until a suite runs it"]
     pub const fn press(key: Key) -> Self {
         Self::Key {
             modifiers: Modifiers::NONE,
@@ -66,7 +63,6 @@ impl Step {
         }
     }
 
-    #[must_use = "a step does nothing until a suite runs it"]
     pub const fn click_checkbox(label: &'static str) -> Self {
         Self::Click {
             role: Some(Role::CheckBox),
@@ -74,7 +70,6 @@ impl Step {
         }
     }
 
-    #[must_use = "a step does nothing until a suite runs it"]
     pub const fn button(label: &'static str) -> Self {
         Self::Click {
             role: Some(Role::Button),
@@ -82,7 +77,6 @@ impl Step {
         }
     }
 
-    #[must_use = "a step does nothing until a suite runs it"]
     pub const fn disabled_button(label: &'static str) -> Self {
         Self::Disabled {
             role: Some(Role::Button),
@@ -90,7 +84,6 @@ impl Step {
         }
     }
 
-    #[must_use = "a step does nothing until a suite runs it"]
     pub const fn radio(label: &'static str) -> Self {
         Self::Click {
             role: Some(Role::RadioButton),
@@ -98,7 +91,6 @@ impl Step {
         }
     }
 
-    #[must_use = "a step does nothing until a suite runs it"]
     pub const fn combo(label: &'static str) -> Self {
         Self::Click {
             role: Some(Role::ComboBox),
@@ -106,23 +98,28 @@ impl Step {
         }
     }
 
-    #[must_use = "the steps do nothing until a suite runs them"]
-    pub const fn type_into(field: &'static str, text: &'static str) -> [Self; 2] {
-        [
-            Self::Click {
-                role: Some(Role::TextInput),
-                label: field,
-            },
-            Self::Text(text),
-        ]
+    pub const fn row(label: &'static str) -> Self {
+        Self::Click {
+            role: Some(Role::ListItem),
+            label,
+        }
     }
 
-    #[must_use = "a step does nothing until a suite runs it"]
+    pub const fn field(label: &'static str) -> Self {
+        Self::Click {
+            role: Some(Role::TextInput),
+            label,
+        }
+    }
+
+    pub const fn type_into(field: &'static str, text: &'static str) -> [Self; 2] {
+        [Self::field(field), Self::Text(text)]
+    }
+
     pub const fn menu_click(label: &'static str) -> Self {
         Self::MenuClick { label, takes: true }
     }
 
-    #[must_use = "a step does nothing until a suite runs it"]
     pub const fn menu_refuses(label: &'static str) -> Self {
         Self::MenuClick {
             label,
@@ -130,7 +127,6 @@ impl Step {
         }
     }
 
-    #[must_use = "a step does nothing until a suite runs it"]
     pub const fn shortcut(key: Key) -> Self {
         Self::Key {
             modifiers: Modifiers::COMMAND,

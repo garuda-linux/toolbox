@@ -1,6 +1,6 @@
 //! What the window adds to a page: its icon and whether the sidebar lists
-//! it this frame. [`PageId`] itself stays free of egui, so the command
-//! line can name pages.
+//! it. [`PageId`] itself stays free of egui, so the command line can name
+//! pages.
 
 #[cfg(test)]
 mod tests;
@@ -45,8 +45,8 @@ impl PageLook for PageId {
 }
 
 /// Whether the sidebar, the palette and the shortcuts offer `page`. Boot
-/// Repair only shows where the app said so this frame: on the live ISO or
-/// with `--boot-repair`.
+/// Repair only shows where the app offered it: on the live ISO or with
+/// `--boot-repair`.
 pub fn listed(ctx: &egui::Context, page: PageId) -> bool {
     page != PageId::BootRepair
         || ctx
@@ -59,5 +59,5 @@ pub fn offer_boot_repair(ctx: &egui::Context, offered: bool) {
 }
 
 fn boot_repair_id() -> egui::Id {
-    egui::Id::unique("toolbox_services::page::boot_repair")
+    egui::Id::unique("toolbox_gui::page_ui::boot_repair")
 }

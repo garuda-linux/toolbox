@@ -1,22 +1,23 @@
-use core::sync::atomic::{AtomicUsize, Ordering};
+use core::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use core::time::Duration;
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
+use parking_lot::Mutex;
 use tokio::runtime::Runtime;
 use toolbox_core::features::PlanEnd;
 use toolbox_core::features::users::run::{PageRun, RunKind, RunPhase};
 use toolbox_plan::{Toggle, UserName};
 use toolbox_services::locks::Locks;
 use toolbox_state::Snapshot;
-use toolbox_system::pkexec::Refusal;
+use toolbox_system::pkexec::{HelperError, Refusal};
 use toolbox_system::{LockError, LockSource};
 
 use super::{Users, UsersSetup};
 use crate::command::AppCommand;
 use crate::page::PageId;
 use crate::page_service::{Answer, PageService as _};
-use crate::testing::until;
+use crate::testing::{poll, until};
 
 struct Helper {
     refuse: bool,
@@ -24,13 +25,28 @@ struct Helper {
 }
 
 impl LockSource for Helper {
-    fn locks(&self) -> Result<BTreeMap<UserName, Toggle>, LockError> {
+    fn locks(&self, _cancel: &Arc<AtomicBool>) -> Result<BTreeMap<UserName, Toggle>, LockError> {
         self.reads.fetch_add(1, Ordering::SeqCst);
         if self.refuse {
             return Err(LockError::Refused(Refusal::Dismissed));
         }
 
         Ok(BTreeMap::from([(name("ada"), Toggle::On)]))
+    }
+}
+
+/// Waits behind the password prompt until it is cancelled, and keeps the
+/// flag it was given.
+#[derive(Default)]
+struct Prompting(Mutex<Option<Arc<AtomicBool>>>);
+
+impl LockSource for Prompting {
+    fn locks(&self, cancel: &Arc<AtomicBool>) -> Result<BTreeMap<UserName, Toggle>, LockError> {
+        *self.0.lock() = Some(Arc::clone(cancel));
+        until("the read was never cancelled", || {
+            cancel.load(Ordering::SeqCst)
+        });
+        Err(LockError::Failed(HelperError::Stopped))
     }
 }
 
@@ -90,6 +106,33 @@ fn opening_asks_once_and_the_flags_reach_the_snapshot() {
     assert_eq!(helper.reads.load(Ordering::SeqCst), 1);
 }
 
+/// A read may ask for a password, which only the page in view explains.
+#[test]
+fn a_finished_plan_has_the_flags_read_again_once_the_page_opens() {
+    let (_runtime, helper, mut users) = users(false);
+    users.open();
+    settle(&mut users);
+
+    let asked = users.plan_finished(PlanEnd::Succeeded);
+    take(&mut users);
+
+    assert_eq!(asked, [AppCommand::Answer(Answer::Recombine)]);
+    assert!(!users.reading());
+    assert_eq!(users.flags(), None, "a plan may have changed them");
+    assert_eq!(
+        users.locks().of(&name("ada")),
+        Some(Toggle::On),
+        "the page keeps showing them"
+    );
+
+    until("the flags were never read again", || {
+        users.take(PageId::Users, &Snapshot::default());
+        users.flags().is_some()
+    });
+
+    assert_eq!(helper.reads.load(Ordering::SeqCst), 2);
+}
+
 #[test]
 fn a_refused_read_leaves_the_flags_unknown() {
     let (_runtime, _helper, mut users) = users(true);
@@ -135,4 +178,41 @@ fn a_refused_run_is_not_reported_as_done() {
     users.plan_finished(PlanEnd::Succeeded);
 
     assert_eq!(*users.run(), PageRun::None);
+}
+
+/// The answer of a read from before the plan ended lands first.
+#[test]
+fn flags_read_before_the_plan_ended_stay_unknown_to_the_guards() {
+    let (_runtime, _helper, mut users) = users(false);
+    users.open();
+    users.plan_finished(PlanEnd::Succeeded);
+
+    until("the first read never landed", || {
+        take(&mut users);
+        *users.locks() != Locks::Loading
+    });
+
+    assert!(users.reading(), "one more read runs");
+    assert_eq!(users.flags(), None);
+
+    settle(&mut users);
+    assert!(users.flags().is_some());
+}
+
+#[test]
+fn closing_the_window_cancels_the_read() {
+    let runtime = Runtime::new().unwrap();
+    let source = Arc::new(Prompting::default());
+    let setup = UsersSetup {
+        runtime: runtime.handle().clone(),
+        locks: Arc::<Prompting>::clone(&source),
+    };
+
+    let mut users = Users::new(Some(setup), egui::Context::default());
+
+    users.open();
+    let cancel = poll("the read never started", || source.0.lock().clone());
+    drop(users);
+
+    assert!(cancel.load(Ordering::SeqCst));
 }

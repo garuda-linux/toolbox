@@ -20,8 +20,8 @@ use egui_kittest::kittest::{NodeT as _, Queryable as _};
 pub use ink::{drawing_top, letters, letters_top};
 pub use painted_icons::paints_icon;
 pub use rows::{
-    assert_rows_hold_their_content, assert_rows_hold_their_parts, assert_text_beside_picture,
-    picture_beside, text_left,
+    assert_rows_hold_their_content, assert_rows_hold_their_parts,
+    assert_rows_keep_clear_of_their_lines, assert_text_beside_picture, picture_beside, text_left,
 };
 use toolbox_config::Settings;
 use toolbox_core::ChangeSet;
@@ -58,7 +58,7 @@ pub const COLLAPSED_SIDEBAR: f32 = toolbox_gui_kit::tokens::Sizes::DEFAULT.sideb
 pub struct PageFixture {
     pub snapshot: Arc<toolbox_state::Snapshot>,
     pub probed: bool,
-    pub snapshot_reading: bool,
+    pub snapshot_read: crate::snapshot::SnapshotRead,
     pub changes: ChangeSet,
     /// Raise it with every change to `changes` after the first frame, as
     /// the queue does.
@@ -77,6 +77,7 @@ pub struct PageFixture {
     pub recent: Vec<PageId>,
     pub setup_finished: bool,
     pub programs: Option<Programs>,
+    pub programs_failed: bool,
     pub problem: Option<HomeProblem>,
     pub services: Services,
     pub plans: Plans,
@@ -101,7 +102,7 @@ impl Default for PageFixture {
         Self {
             snapshot: Arc::default(),
             probed: true,
-            snapshot_reading: false,
+            snapshot_read: crate::snapshot::SnapshotRead::Idle,
             changes: ChangeSet::default(),
             revision: 0,
             catalogs: Catalogs::default(),
@@ -114,6 +115,7 @@ impl Default for PageFixture {
             recent: Vec::new(),
             setup_finished: false,
             programs: None,
+            programs_failed: false,
             problem: None,
             services: Services::default(),
             plans: Plans::default(),
@@ -138,7 +140,7 @@ impl PageFixture {
         PageContext {
             snapshot: &self.snapshot,
             probed: self.probed,
-            snapshot_reading: self.snapshot_reading,
+            snapshot_read: self.snapshot_read,
             changes: &self.changes,
             revision: self.revision,
             catalogs: &self.catalogs,
@@ -152,7 +154,7 @@ impl PageFixture {
                 recent: &self.recent,
                 setup_finished: self.setup_finished,
                 programs: self.programs.as_ref(),
-                programs_failed: false,
+                programs_failed: self.programs_failed,
                 problem: self.problem.as_ref(),
             },
             services: &self.services,
@@ -164,13 +166,9 @@ impl PageFixture {
                 settings: &self.settings,
                 autostart: false,
                 desktop_blur: self.desktop_blur,
-                language: None,
                 theme: ThemeChoice::default(),
                 motion: MotionChoice::default(),
-                desktop: (
-                    toolbox_gui_kit::palette::Palette::fallback(egui::Theme::Dark),
-                    toolbox_gui_kit::palette::Palette::fallback(egui::Theme::Light),
-                ),
+                desktop: toolbox_gui_kit::Palettes::fallback(),
             },
         }
     }
@@ -276,9 +274,9 @@ pub fn body_font(ctx: &egui::Context, size: f32) {
 }
 
 /// What `measure` gives in a frame of the fallback look with the body
-/// text `size` points, such as a page's row height.
+/// text `size` points in a wide window, such as a page's row height.
 pub fn measured(size: f32, measure: fn(&Ui) -> f32) -> f32 {
-    let mut harness = toolbox_gui_kit::testing::harness(400.0, 200.0)
+    let mut harness = toolbox_gui_kit::testing::harness(1000.0, 200.0)
         .build_ui_state(move |ui, height: &mut f32| *height = measure(ui), 0.0);
 
     body_font(&harness.ctx, size);

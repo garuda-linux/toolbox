@@ -5,7 +5,7 @@ use fluent_templates::LanguageIdentifier;
 use toolbox_catalog::SchemeMode;
 use toolbox_config::{SettingChange, Settings};
 use toolbox_gui_kit::desktop::look::Look;
-use toolbox_gui_kit::{Palette, theme};
+use toolbox_gui_kit::{Palettes, theme};
 use toolbox_plan::UnitScope;
 
 use super::App;
@@ -63,9 +63,9 @@ pub(super) struct Preferences {
     pub(super) setup: PreferencesSetup,
     pub(super) system_language: LanguageIdentifier,
     pub(super) desktop: Desktop,
-    /// The desktop's dark and light palettes, which a picked colour
-    /// scheme stands in for and System brings back.
-    pub(super) palettes: (Palette, Palette),
+    /// The desktop's palettes, which a picked colour scheme stands in for
+    /// and System brings back.
+    pub(super) palettes: Palettes,
 }
 
 impl Preferences {
@@ -77,10 +77,7 @@ impl Preferences {
                 theme: Theme::Dark,
                 motion: Motion::Full,
             },
-            palettes: (
-                Palette::fallback(Theme::Dark),
-                Palette::fallback(Theme::Light),
-            ),
+            palettes: Palettes::fallback(),
         }
     }
 }
@@ -95,6 +92,7 @@ impl App {
             }
             SettingsCommand::Theme(choice) => {
                 self.state.theme = choice;
+                self.keep_state();
                 self.apply_choices(ctx);
             }
             SettingsCommand::Scheme(mode, id) => {
@@ -106,6 +104,7 @@ impl App {
             }
             SettingsCommand::Motion(choice) => {
                 self.state.motion = choice;
+                self.keep_state();
                 self.apply_choices(ctx);
             }
             SettingsCommand::StartAtLogin(on) => {
@@ -147,10 +146,15 @@ impl App {
 
     pub(super) fn apply_palettes(&self, ctx: &Context) {
         let colours = &self.prefs.setup.settings.colours;
-        let (dark, light) =
-            schemes::palettes(self.prefs.palettes, &self.catalogs.colour_schemes, colours);
+        let palettes = self
+            .catalogs
+            .colour_schemes
+            .as_ref()
+            .map_or(self.prefs.palettes, |schemes| {
+                schemes::palettes(self.prefs.palettes, schemes, colours)
+            });
 
-        theme::apply(ctx, &dark, &light);
+        theme::apply(ctx, &palettes);
     }
 
     pub(super) fn apply_choices(&self, ctx: &Context) {
@@ -180,7 +184,6 @@ pub(super) const fn view(
         settings: &prefs.setup.settings,
         autostart: prefs.setup.autostart,
         desktop_blur: prefs.setup.desktop_blur,
-        language: prefs.setup.settings.general.language.as_ref(),
         theme,
         motion,
         desktop: prefs.palettes,

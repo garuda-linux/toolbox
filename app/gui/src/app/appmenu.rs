@@ -20,6 +20,7 @@ impl App {
             sidebar_expanded: self.state.sidebar_expanded,
             console_open: self.state.console_open,
             queued: !self.queue.changes().is_empty(),
+            queue_shown: self.pages.view(self.state.page).queue_shown(),
             zoom: self.state.zoom,
         };
 

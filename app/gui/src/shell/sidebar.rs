@@ -7,43 +7,80 @@ mod density;
 mod edges;
 mod head;
 mod reading;
+mod reveal;
 
 use egui::{Frame, Margin, Panel, Rect, Ui, UiBuilder, pos2};
 use toolbox_gui_kit::theme::{SIDEBAR_WIDTH, show_scroll, show_scroll_hidden};
 use toolbox_gui_kit::widgets::{
-    EdgeFade, HIGHLIGHT_TOP, NAV_ICON, NavDensity, group_label, group_label_height, nav_divider,
-    nav_divider_height, nav_row,
+    EdgeFade, HIGHLIGHT_TOP, NAV_ICON, NavDensity, NavGroup, group_label, group_label_height,
+    nav_divider, nav_divider_height,
 };
 use toolbox_gui_kit::{UiExt as _, motion};
 use toolbox_plan::VariantArray as _;
 
 use self::density::Density;
 use self::edges::{
-    cut_edges, entries_end, list_area, reveal, reveal_due, scroll_by, section_hides, side_edge,
-    strength,
+    cut_edges, entries_end, list_area, reveal_due, scroll_to, section_hides, side_edge, strength,
 };
 use self::head::{keep_entries_right, rail_toggle, search};
+use self::reveal::{scroll_to_stop, start_reveal};
 use crate::command::{CommandSender, UiCommand};
 use crate::i18n;
 use crate::page::{Group, PageId};
 use crate::page_ui::{self, PageLook as _};
 
 const EXPANDED_SALT: &str = "sidebar";
-/// How many frames the open page's entry may take to scroll into place.
-const REVEAL_FRAMES: u8 = 12;
 
 /// What [`pages`] drew that the list around it needs.
 struct Listed {
-    /// How far the list scrolls to show the open page.
+    /// The offset the list scrolls to for the entry in sight.
     scroll: Option<f32>,
+    /// Where the last entry in sight whole ends. No bottom fade covers it, as
+    /// a faded entry reads as one that cannot be opened. The rail names none,
+    /// as only the fade of its last icon shows that more follows.
+    whole: f32,
     /// Where the entries end above a bottom cut edge whose next heading,
-    /// divider or entry hides, so the fade starts there.
+    /// divider or entry hides, so the cover starts there.
     end: Option<f32>,
-    /// The open page's entry, which no fade covers.
+    /// The entry no fade covers: the one the keyboard is on, else the open
+    /// page's.
     open: Option<Rect>,
     /// The collapsed rail draws an entry cut by the bottom edge. No fade
     /// covers it there, its own keeps the cut icon in sight.
     cut: bool,
+}
+
+/// The pages in the order they show, the list's and then the foot's, as one
+/// stop for Tab.
+struct Entries {
+    pages: Vec<PageId>,
+    group: NavGroup,
+}
+
+impl Entries {
+    fn read(ui: &Ui, current: PageId) -> Self {
+        let mut pages: Vec<_> = PageId::VARIANTS
+            .iter()
+            .copied()
+            .filter(|page| page_ui::listed(ui.ctx(), *page))
+            .collect();
+
+        pages.sort_by_key(|page| page.group() == Group::App);
+        let id = egui::Id::unique("toolbox_gui::sidebar::entries");
+        let current = pages.iter().position(|page| *page == current);
+        let group = NavGroup::read(ui, id, pages.len(), current);
+        Self { pages, group }
+    }
+
+    /// The entries of the list or of the foot, each with its index.
+    fn of(&self, foot: bool) -> Vec<(usize, PageId)> {
+        self.pages
+            .iter()
+            .copied()
+            .enumerate()
+            .filter(|(_, page)| (page.group() == Group::App) == foot)
+            .collect()
+    }
 }
 
 /// `instant`: the shortcut changed `expanded`, so the sidebar jumps.
@@ -98,11 +135,7 @@ pub fn show(
                 rail_toggle(ui, commands);
             }
 
-            // The reading note is a row of its own below the list, so the
-            // list packs into what it leaves.
-            let reading_row = if reading { sizes.nav_row_height } else { 0.0 };
-            let available = ui.available_height() - reading_row;
-            let density = Density::fitting(ui, &sizes, show_labels, available);
+            let density = Density::fitting(ui, &sizes, show_labels, ui.available_height());
             search(ui, density, show_labels, commands);
             ui.add_space(density.top_gap);
 
@@ -130,27 +163,33 @@ fn pages_and_foot(
         .show(ui, |ui| ui.max_rect())
         .inner;
 
-    if reading {
-        reading::show(ui, density.row, density.expanded);
-    }
-
     // `cut_edges` lays the fade in the sidebar's own fill, egui's would come
     // on top.
     ui.spacing_mut().scroll.fade.strength = 0.0;
     let height = density.pages_height(ui.ctx(), label, false);
+    if reading {
+        reading::show(ui, density, foot, ui.available_height() - height);
+    }
+
+    let entries = Entries::read(ui, current);
 
     // Read every frame, also while an app page is open and no entry of the
     // list is, so a return to the same page reveals it again.
-    if reveal_due(ui, current, reading) {
-        ui.data_mut(|data| data.insert_temp(revealing_id(), REVEAL_FRAMES));
+    if reveal_due(ui, current) || entries.group.moved() {
+        start_reveal(ui);
     }
 
     let area = list_area(ui);
     let content = |inside: &mut Ui| {
         keep_entries_right(inside, inside.max_rect().right());
         let fade = EdgeFade::of(inside, height, density.row);
-        pages(inside, current, density, commands, Some(fade))
+        pages(inside, (&entries, current), density, commands, Some(fade))
     };
+
+    // In the shortest windows the foot takes all the room there is, and the
+    // list would show through its entries.
+    let clip = ui.clip_rect();
+    ui.set_clip_rect(clip.with_max_y(clip.bottom().min(foot.top())));
 
     let list = if density.expanded {
         show_scroll(ui, area, content)
@@ -158,17 +197,18 @@ fn pages_and_foot(
         show_scroll_hidden(ui, area, content)
     };
 
-    if let Some(by) = list.inner.scroll {
-        scroll_by(ui, &list, by);
+    if let Some(offset) = list.inner.scroll {
+        scroll_to(ui, &list, offset);
     }
 
     cut_edges(ui, &list, density.row, density.gap);
+    ui.set_clip_rect(clip);
 
     // The list keeps its scroll strip beside the entries when it is
     // expanded, so the foot ends where the list's entries end.
     let foot = Rect::from_min_max(foot.min, pos2(list.inner_rect.right(), foot.max.y));
     ui.scope_builder(UiBuilder::new().max_rect(foot), |ui| {
-        _ = pages(ui, current, density, commands, None);
+        _ = pages(ui, (&entries, current), density, commands, None);
     });
 }
 
@@ -176,7 +216,7 @@ fn pages_and_foot(
 /// the app's own pages at the foot without one.
 fn pages(
     ui: &mut Ui,
-    current: PageId,
+    (entries, current): (&Entries, PageId),
     density: Density,
     commands: &CommandSender,
     list: Option<EdgeFade>,
@@ -186,42 +226,34 @@ fn pages(
     let fade = list.unwrap_or_else(|| EdgeFade::of(ui, 0.0, density.row));
     ui.spacing_mut().item_spacing.y = density.gap;
     let start = ui.cursor().top();
-    let listed: Vec<PageId> = PageId::VARIANTS
-        .iter()
-        .copied()
-        .filter(|page| (page.group() == Group::App) == foot && page_ui::listed(ui.ctx(), *page))
-        .collect();
+    let listed = entries.of(foot);
+    let focused = entries.group.focused();
 
     // Where each heading or entry stands at the top, the room not yet known.
     let mut tops = Vec::new();
     let mut room = None;
     let mut open = None;
     let mut above = None;
+    let mut whole = f32::MIN;
     let mut end = None;
     let mut cut = false;
     let mut group = None;
 
-    for (index, page) in listed.iter().copied().enumerate() {
+    for (at, &(index, page)) in listed.iter().enumerate() {
         if group != Some(page.group()) {
             group = Some(page.group());
             let hidden = section_hides(ui, &fade, ui.cursor().top(), page.group(), density);
             let shown = section_start(ui, &fade, page.group(), density, hidden);
 
-            // A heading or divider at the top stands where an entry's
-            // middle would, so it keeps the room the entries keep. In a
-            // packed list that would cut the entry above, so it is no stop.
-            let floor = above
-                .zip(room)
-                .map_or(f32::MIN, |(bottom, gap)| bottom + gap - 1.5);
-
-            let top = shown.map(|middle| middle - density.row / 2.0);
-            tops.extend(top.filter(|top| *top >= floor));
+            tops.extend(shown.and_then(|middle| heading_stop(middle, above.zip(room), density)));
         }
 
         // The open page's entry keeps its strength, it names the page in
-        // sight.
-        let ends = (page != current)
-            .then(|| entries_end(ui, &fade, page, listed.get(index + 1).copied(), density))
+        // sight. So does the one the keyboard is on.
+        let in_sight = page == current || focused == Some(index);
+        let next = listed.get(at + 1).map(|&(_, next)| next);
+        let ends = (!in_sight)
+            .then(|| entries_end(ui, &fade, page, next, density))
             .flatten();
 
         end = end.or(ends);
@@ -229,9 +261,12 @@ fn pages(
         let rows = highlight_rows(ui.cursor().top(), density.row);
         let name = i18n::text(ui.ctx(), page.text_id());
 
-        let opacity = rail_strength(ui, &fade, rows, rail, (page == current, ends, &mut cut));
+        let opacity = rail_strength(ui, &fade, rows, rail, (in_sight, ends, &mut cut));
         let row = ui.faded(opacity, |ui| {
-            nav_row(ui, page.icon(), &name, page == current, density.look())
+            let shown = (index, page.icon(), &*name);
+            entries
+                .group
+                .row(ui, shown, page == current, density.look())
         });
 
         if row.clicked() {
@@ -241,7 +276,11 @@ fn pages(
         room.get_or_insert_with(|| row.rect.top() - start);
         tops.push(row.rect.top());
         above = Some(row.rect.bottom());
-        if page == current {
+        if !rail && row.rect.bottom() <= ui.clip_rect().bottom() + 0.5 {
+            whole = row.rect.bottom();
+        }
+
+        if focused == Some(index) || (page == current && open.is_none()) {
             open = Some(row.rect);
         }
     }
@@ -251,31 +290,20 @@ fn pages(
 
     Listed {
         scroll,
+        whole,
         end,
         open,
         cut,
     }
 }
 
-/// How far the list scrolls to show the `open` entry, once the stops are
-/// known. `tops` hold each stop from the list's top, `room` is the room
-/// above the first one at rest.
-fn scroll_to_stop(
-    ui: &mut Ui,
-    fade: &EdgeFade,
-    (tops, room): (Vec<f32>, Option<f32>),
-    open: Option<Rect>,
-) -> Option<f32> {
-    let stops: Vec<f32> = tops
-        .into_iter()
-        .map(|top| top - room.unwrap_or(0.0))
-        .collect();
-
-    if fade.is_cut() {
-        room_past_the_end(ui, &stops);
-    }
-
-    scroll_to_open(ui, &stops, open?)
+/// Where the list stops for a heading or divider with its middle at `middle`.
+/// It stands where an entry's middle would, so it keeps the room the entries
+/// keep. In a packed list that would cut the entry `above`, given as its
+/// bottom and that room, so it is no stop.
+fn heading_stop(middle: f32, above: Option<(f32, f32)>, density: Density) -> Option<f32> {
+    let floor = above.map_or(f32::MIN, |(bottom, gap)| bottom + gap - 1.5);
+    Some(middle - density.row / 2.0).filter(|top| *top >= floor)
 }
 
 /// The span of an entry's highlight in a row `top` down and `row` tall. The
@@ -303,38 +331,6 @@ fn rail_strength(
 
     *cut |= rail && rows.max > bottom + 0.5;
     strength(ui, fade, rows, (open, ends, rail))
-}
-
-/// A cut list scrolls on by up to one stop past its last entry, so the
-/// last entries too can show with a whole one at the top.
-fn room_past_the_end(ui: &mut Ui, stops: &[f32]) {
-    let step = stops
-        .iter()
-        .zip(stops.iter().skip(1))
-        .map(|(one, next)| next - one);
-
-    ui.allocate_space(egui::vec2(0.0, step.fold(0.0, f32::max)));
-}
-
-fn scroll_to_open(ui: &Ui, stops: &[f32], entry: Rect) -> Option<f32> {
-    let id = revealing_id();
-
-    // The sidebar's layout settles over the first frames, so the entry
-    // keeps scrolling into place until it holds. Then the user may scroll
-    // away.
-    let left = ui.data(|data| data.get_temp::<u8>(id)).unwrap_or(0);
-    let by = (left > 0).then(|| reveal(ui, stops, entry)).flatten();
-    ui.data_mut(|data| match by {
-        Some(_) => _ = data.insert_temp(id, left - 1),
-        None => _ = data.remove_temp::<u8>(id),
-    });
-    by
-}
-
-/// How many frames the open page's entry may still scroll into place, set
-/// in [`show`] once it became the open page.
-fn revealing_id() -> egui::Id {
-    egui::Id::unique("toolbox_gui::sidebar::revealing")
 }
 
 /// A heading above a named group, or a little room while collapsed, at

@@ -19,6 +19,8 @@ use crate::lane::Lane;
 
 type Ranked = Result<Mirrorlist, RankError>;
 type Looked = Result<Vec<Pending>, LookFailed>;
+/// `Err` when the read of `/etc/skel` panicked.
+type Offered = Result<Vec<SkelRow>, LookFailed>;
 
 /// What the page's jobs need from outside.
 pub struct MaintenanceSetup {
@@ -38,7 +40,7 @@ pub struct Jobs {
     ranked: Lane<Ranked>,
     reset: Lane<Outcome>,
     looked: Lane<(Look, Looked)>,
-    offered: Lane<Vec<SkelRow>>,
+    offered: Lane<Offered>,
     checked: Lane<bool>,
     /// Stops the ranking under way, which kills rate-mirrors.
     cancel: Arc<AtomicBool>,
@@ -53,6 +55,12 @@ impl fmt::Debug for MaintenanceSetup {
     }
 }
 
+impl Drop for Jobs {
+    fn drop(&mut self) {
+        self.cancel_rank();
+    }
+}
+
 impl Jobs {
     pub fn new(setup: MaintenanceSetup, ctx: egui::Context) -> Self {
         Self {
@@ -64,11 +72,6 @@ impl Jobs {
             checked: Lane::new(setup.runtime.clone(), crate::waking::repaint(ctx)),
             setup,
         }
-    }
-
-    #[cfg(test)]
-    pub fn skel_root(&self) -> &Path {
-        &self.setup.skel_root
     }
 
     /// A ranking that panicked counts as one that never started, so the
@@ -136,7 +139,12 @@ impl Jobs {
                     .map(|catalog| shelf::offered(catalog, &skel_root))
                     .unwrap_or_default()
             },
-            Result::unwrap_or_default,
+            |rows| {
+                rows.map_err(|error| {
+                    tracing::error!("reading the default settings failed: {error}");
+                    LookFailed
+                })
+            },
         );
     }
 
@@ -153,7 +161,7 @@ impl Jobs {
         self.checked.last_landed()
     }
 
-    pub fn offered(&self) -> Option<Vec<SkelRow>> {
+    pub fn offered(&self) -> Option<Offered> {
         self.offered.last_landed()
     }
 

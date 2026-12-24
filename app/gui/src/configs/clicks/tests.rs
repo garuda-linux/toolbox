@@ -57,7 +57,6 @@ fn an_open_and_a_view_of_an_unknown_row_are_refused_too() {
     );
 }
 
-/// Without an edit there is nothing to apply, so nothing runs.
 #[test]
 fn apply_without_an_edit_is_taken_and_runs_nothing() {
     let mut configs = Configs::default();
@@ -68,7 +67,6 @@ fn apply_without_an_edit_is_taken_and_runs_nothing() {
     assert_eq!(handled.asked(), []);
 }
 
-/// The Console is App's.
 #[test]
 fn show_console_is_left_to_app() {
     let mut configs = Configs::default();

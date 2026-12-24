@@ -5,5 +5,5 @@
 mod tests;
 
 pub use toolbox_services::catalogs::{
-    AppCatalogs, CatalogId, Catalogs, DEVELOPMENT, Toggles, catalog_dir_from_env, icon_names,
+    AppCatalogs, Build, CatalogId, Catalogs, DATA_SOURCE, Toggles, catalog_dir_from_env, icon_names,
 };

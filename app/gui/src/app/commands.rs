@@ -1,5 +1,9 @@
 //! What the app does with a command from the bus or a shortcut.
 
+use toolbox_core::ChangeView;
+use toolbox_core::features::console::run::RunName;
+use toolbox_core::features::together;
+use toolbox_gui_kit::{motion, toasts};
 use toolbox_plan::Plan;
 
 use super::App;
@@ -8,6 +12,8 @@ use crate::command::{AppCommand, Command, DiscoverCommand, PackagesCommand, Sent
 use crate::page::PageId;
 use crate::page_service::Owner;
 use crate::page_ui;
+use crate::refused::Shown as _;
+use crate::shell::Clear;
 use crate::zoom::Zoom;
 
 impl App {
@@ -37,25 +43,41 @@ impl App {
         }
     }
 
-    /// The one place a destructive command waits for the user's yes.
+    /// The one place removing every change waits for the user's yes.
     pub(super) fn run(&mut self, ctx: &egui::Context, command: Command) {
         match command {
-            Command::Ui(command) if command.is_destructive() => {
-                self.changes_ui.confirming = Some(command);
-            }
+            Command::Ui(UiCommand::ClearChanges) => self.changes_ui.clear = Clear::Asking,
             Command::Ui(command) | Command::Confirmed(command) => self.run_ui(ctx, command),
+            Command::Keyed(UiCommand::OpenPalette) if self.palette.holds_keyboard(ctx) => {
+                self.palette.close();
+            }
             Command::Keyed(command) => {
+                let shut = !self.changes_ui.open;
                 self.run(ctx, Command::Ui(command));
 
                 // What a key toggled jumps, what the pointer toggled slides.
                 self.snap.sidebar |= command == UiCommand::ToggleSidebar;
                 self.snap.console |= command == UiCommand::ToggleConsole;
+                if command == UiCommand::ToggleConsole && !self.state.console_open {
+                    crate::shell::console_closed_by_key(ctx);
+                }
+
+                if command == UiCommand::Apply {
+                    crate::shell::console_opened_by_key(ctx);
+                }
+
                 self.snap.page |= matches!(command, UiCommand::Navigate(_));
-                self.changes_ui.keyed |= command == UiCommand::ReviewChanges;
+                self.changes_ui.keyed |= shut && self.changes_ui.open;
             }
             Command::App(AppCommand::Setting(setting)) => self.run_setting(ctx, setting),
             Command::App(AppCommand::Activated(arrival)) => self.arrive(ctx, arrival),
-            Command::App(command) => self.run_app(ctx, command),
+            Command::App(command) => {
+                if command.reads_again() {
+                    motion::read_asked(ctx);
+                }
+
+                self.run_app(ctx, command);
+            }
         }
     }
 
@@ -67,11 +89,7 @@ impl App {
             UiCommand::OpenPalette => self.open_palette(),
             UiCommand::Quit => ctx.send_viewport_cmd(egui::ViewportCommand::Close),
             UiCommand::ClearChanges => self.queue.clear(),
-            UiCommand::Apply => {
-                if self.apply_queue(ctx) {
-                    crate::shell::focus_console_on_open(ctx);
-                }
-            }
+            UiCommand::Apply => self.apply(ctx),
             UiCommand::ReviewChanges => self.changes_ui.open = true,
             UiCommand::FocusSearch => toolbox_gui_kit::widgets::request_search_focus(ctx),
             UiCommand::ZoomIn => self.zoom(ctx, Zoom::larger(self.state.zoom)),
@@ -86,8 +104,31 @@ impl App {
         }
     }
 
+    /// A queue that removes something applies only from the open list, so
+    /// a removal queued days ago is never applied unseen. Apply from the
+    /// footer, a key or the palette opens the list first. A page that shows
+    /// no queue has its own way to apply.
+    fn apply(&mut self, ctx: &egui::Context) {
+        let shown = self.pages.view(self.state.page).queue_shown();
+        if !shown.shows(self.changes_ui.open) {
+            return;
+        }
+
+        let removes = self.queue.views().iter().any(ChangeView::removes);
+        if removes && !crate::shell::changes_shown(ctx) {
+            self.changes_ui.open = true;
+            crate::shell::focus_changes_apply(ctx);
+            return;
+        }
+
+        if self.apply_queue(ctx) {
+            crate::shell::focus_console_on_open(ctx);
+        }
+    }
+
     fn zoom(&mut self, ctx: &egui::Context, zoom: Zoom) {
         self.state.zoom = zoom;
+        self.keep_state();
         zoom.apply(ctx);
     }
 
@@ -117,7 +158,7 @@ impl App {
     }
 
     pub(super) fn run_app(&mut self, ctx: &egui::Context, command: AppCommand) {
-        let (taken, asked) = self.hand_to_services(&command);
+        let (taken, asked) = self.hand_to_services(ctx, &command);
         if !taken {
             self.run_own(ctx, command);
         }
@@ -127,13 +168,30 @@ impl App {
         }
     }
 
+    /// A removal that a queued package needs stays, and a note says why, as
+    /// the list of the changes has no place for a refusal.
+    fn take_back(&mut self, ctx: &egui::Context, domain: &str, key: &str) {
+        let mut edit = self.queue.changes().clone();
+        let catalogs = self.catalogs.switches();
+        match together::take_back(domain, key, &catalogs, &self.seen, &mut edit) {
+            Ok(_) => self.take_edit(ctx, edit),
+            Err(refused) => {
+                let why = refused.text_with(ctx, &[]);
+                self.toasts.add(toasts::Kind::Error, why);
+            }
+        }
+    }
+
     /// App's part of `command`, after the page services had theirs.
     fn run_own(&mut self, ctx: &egui::Context, command: AppCommand) {
         match command {
             AppCommand::RemoveChange { domain, key } => {
-                self.queue.remove(domain, &key);
+                self.take_back(ctx, domain, &key);
             }
-            AppCommand::CancelPlan => self.send_apply(ApplyCommand::Cancel),
+            AppCommand::CancelPlan => {
+                self.console.ask_stop();
+                self.send_apply(ApplyCommand::Cancel);
+            }
             AppCommand::ConsoleInput(bytes) => {
                 self.send_apply(ApplyCommand::Input(bytes));
             }
@@ -182,7 +240,8 @@ impl App {
     /// run. A plan that runs already keeps it, and the buttons wait for its
     /// end. Returns the id `plan` was sent under, `None` when it was not.
     pub(super) fn run_at_once(&mut self, plan: Plan) -> Option<PlanId> {
-        let id = self.send_plan(plan)?;
+        let name = RunName::of(&plan);
+        let id = self.send_plan(plan, name)?;
         self.show_run();
         Some(id)
     }
@@ -200,7 +259,16 @@ impl App {
     /// Runs `plan` past the queue with the Console closed, for a page that
     /// shows the outcome itself and waits for the start as `owner`.
     pub(super) fn run_unseen(&mut self, plan: Plan, owner: Owner) -> bool {
-        let Some(id) = self.send_plan(plan) else {
+        let name = match owner {
+            Owner::Queue => RunName::Queue,
+            Owner::Maintenance
+            | Owner::Mirrorlist
+            | Owner::Users
+            | Owner::Configs
+            | Owner::BootRepair => RunName::of(&plan),
+        };
+
+        let Some(id) = self.send_plan(plan, name) else {
             return false;
         };
 
@@ -209,12 +277,12 @@ impl App {
     }
 
     /// `None` while another plan runs, which keeps the Console.
-    fn send_plan(&mut self, plan: Plan) -> Option<PlanId> {
+    fn send_plan(&mut self, plan: Plan, name: RunName) -> Option<PlanId> {
         if self.console.running() {
             return None;
         }
 
-        let id = self.console.plan_sent(&plan);
+        let id = self.console.plan_sent(&plan, name);
         self.send_apply(ApplyCommand::Run { id, plan });
         Some(id)
     }
@@ -236,7 +304,7 @@ impl App {
 /// services: a reveal opens Discover, and Refresh on Packages also reads
 /// Home's status and facts.
 impl App {
-    pub(super) fn run_discover(&mut self, ctx: &egui::Context, command: DiscoverCommand) {
+    fn run_discover(&mut self, ctx: &egui::Context, command: DiscoverCommand) {
         match command {
             DiscoverCommand::Reveal(title) => {
                 self.pages.reveal_app(&title);
@@ -249,7 +317,7 @@ impl App {
         }
     }
 
-    pub(super) fn run_packages(&mut self, command: &PackagesCommand) {
+    fn run_packages(&mut self, command: &PackagesCommand) {
         match command {
             PackagesCommand::Refresh => {
                 self.services.packages.refresh();

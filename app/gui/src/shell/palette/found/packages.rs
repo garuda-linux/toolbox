@@ -25,16 +25,9 @@ pub(super) type Lists = (Option<Arc<Catalog>>, Option<Arc<AurCatalog>>);
 type Current<'a> = (Option<&'a Arc<Catalog>>, Option<&'a Arc<AurCatalog>>);
 
 fn current<'a>(context: &'a PageContext<'_>) -> Current<'a> {
-    const fn known<T>(read: &Read<Arc<T>>) -> Option<&Arc<T>> {
-        match read {
-            Read::Known(list) => Some(list),
-            Read::NotAsked | Read::Loading | Read::Unavailable | Read::Failed => None,
-        }
-    }
-
     let service = context.service::<Packages>();
-    let aur = shows_aur(context).then(|| known(service.aur())).flatten();
-    (known(service.index()), aur)
+    let aur = context.shows_aur().then(|| service.aur().known()).flatten();
+    (service.index().known(), aur)
 }
 
 pub fn lists(context: &PageContext<'_>) -> Lists {
@@ -57,8 +50,15 @@ pub fn unchanged(kept: &Lists, context: &PageContext<'_>) -> bool {
     same(kept.0.as_ref(), index) && same(kept.1.as_ref(), aur)
 }
 
-const fn shows_aur(context: &PageContext<'_>) -> bool {
-    context.preferences.settings.packages.show_aur
+/// Whether a list the palette looks in is still being read, so nothing
+/// found is no answer yet.
+pub fn reading(context: &PageContext<'_>) -> bool {
+    const fn waits<T>(read: &Read<T>) -> bool {
+        matches!(read, Read::NotAsked | Read::Loading)
+    }
+
+    let service = context.service::<Packages>();
+    waits(service.index()) || (context.shows_aur() && waits(service.aur()))
 }
 
 pub fn found(
@@ -122,8 +122,9 @@ fn row(name: &PackageName, detail: String, side: Side) -> Row {
             Side::Repositories => Section::Packages,
             Side::Aur => Section::Aur,
         },
-        look: Look::Letter {
-            package: name.as_str().to_owned(),
+        look: Look::App {
+            package: Some(name.clone()),
+            hue: name.as_str().to_owned(),
         },
         pick: Pick::Run(
             Reveal::Package {

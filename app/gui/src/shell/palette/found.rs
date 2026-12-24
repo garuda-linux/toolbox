@@ -14,14 +14,17 @@ use fluent_templates::LanguageIdentifier;
 use toolbox_core::features::search::Needle;
 use toolbox_core::features::search::ranked::{Ranked, by_best};
 use toolbox_gui_kit::icons::Icon;
+use toolbox_plan::PackageName;
 use toolbox_state::Snapshot;
 
+pub use self::packages::reading;
+use crate::appmenu::MenuState;
 use crate::command::Command;
 use crate::i18n;
 use crate::i18n::Arg;
 use crate::page::PageId;
 use crate::page_ui::listed;
-use crate::pages::PageContext;
+use crate::pages::{PageContext, QueueShown};
 
 const CAP: usize = 5;
 
@@ -39,9 +42,11 @@ pub enum Section {
 #[derive(Clone, Debug)]
 pub enum Look {
     Glyph(Icon),
-    /// The app's letter tile. `package` keeps its hue, as on Discover.
-    Letter {
-        package: String,
+    /// The picture of the app's package, or a letter tile whose colour
+    /// `hue` picks, as on Discover.
+    App {
+        package: Option<PackageName>,
+        hue: String,
     },
 }
 
@@ -84,6 +89,7 @@ pub struct Asked {
     /// Held, so a new snapshot is told from the last by identity.
     snapshot: Arc<Snapshot>,
     boot_repair: bool,
+    queue_shown: QueueShown,
     packages: packages::Lists,
     expanded: Vec<Section>,
 }
@@ -97,6 +103,7 @@ impl Asked {
             language: i18n::language(ctx),
             snapshot: Arc::clone(context.snapshot),
             boot_repair: listed(ctx, PageId::BootRepair),
+            queue_shown: queue_shown(ctx),
             packages: packages::lists(context),
         }
     }
@@ -115,6 +122,7 @@ impl Asked {
             && self.revision == context.revision
             && Arc::ptr_eq(&self.snapshot, context.snapshot)
             && self.boot_repair == listed(ctx, PageId::BootRepair)
+            && self.queue_shown == queue_shown(ctx)
             && packages::unchanged(&self.packages, context)
             && self.language == i18n::language(ctx)
     }
@@ -205,6 +213,11 @@ impl Part {
 
         ranked.hits.into_iter().take(cap).chain(last).collect()
     }
+}
+
+/// What the open page shows of the queue, as the menus read it.
+fn queue_shown(ctx: &Context) -> QueueShown {
+    MenuState::kept(ctx).map_or(QueueShown::Always, |state| state.queue_shown)
 }
 
 /// Kept in `found` while nothing the rows depend on differs.

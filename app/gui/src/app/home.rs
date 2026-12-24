@@ -13,6 +13,7 @@ use crate::command::HomeCommand;
 use crate::i18n;
 use crate::page::PageId;
 use crate::pages::home::HomeProblem;
+use crate::queue::Looked;
 
 impl App {
     pub(super) fn run_home(&mut self, command: &HomeCommand) {
@@ -36,7 +37,7 @@ impl App {
     }
 
     fn run_now(&mut self, run: RunNow) {
-        let plan = run.plan(&self.current_snapshot(), self.services.home.garuda_update());
+        let plan = run.plan(&self.seen, self.services.home.garuda_update());
 
         if self.run_at_once(plan).is_none() {
             self.services.home.set_problem(Some(HomeProblem::Busy));
@@ -50,7 +51,6 @@ impl App {
             return;
         };
 
-        // A start that fails is a toast from the launcher.
         launcher.start(Path::new(INSTALLER), &INSTALLER_ARGS);
         self.services.home.set_problem(None);
     }
@@ -69,27 +69,34 @@ impl App {
     /// Takes the queue back once the `queue apply` that held it at start
     /// ended. Read before the system was known, it meets the snapshot the
     /// window has as a restore at start meets the first one.
-    pub(super) fn take_freed_queue(&mut self) {
+    pub(super) fn take_freed_queue(&mut self, ctx: &egui::Context) {
         let Some(problems) = self.queue.freed() else {
             return;
         };
 
-        self.services.home.queue_freed(problems.len());
+        self.services.home.queue_freed(&problems);
         if self.reading.get().is_some() {
-            self.queue.meet(&self.seen);
+            self.meet_queue(ctx);
         }
     }
 
     /// Apply while `queue apply` runs in a terminal would run the queue a
-    /// second time, so it says why it waits. Checked by the click and by
-    /// the apply that waited for build orders.
-    pub(super) fn refuse_held(&mut self, ctx: &egui::Context) -> bool {
-        let held = self.queue.applied_elsewhere();
-        if held {
-            let refused = i18n::text(ctx, "changes-wait-command");
-            self.toasts.add(toasts::Kind::Error, refused);
+    /// second time, so it says why it waits. A queue another window or
+    /// command changed is shown first, never applied unseen. Checked by the
+    /// click and by the apply that waited for build orders.
+    pub(super) fn look_at_queue(&mut self, ctx: &egui::Context) -> Looked {
+        let looked = self.queue.look_now();
+        match looked {
+            Looked::Applied => {
+                let refused = i18n::text(ctx, "changes-wait-command");
+                self.toasts.add(toasts::Kind::Error, refused);
+            }
+            Looked::Changed => {
+                self.edited_outside(ctx, "toast-queue-edited-elsewhere");
+            }
+            Looked::Busy | Looked::Same => {}
         }
 
-        held
+        looked
     }
 }

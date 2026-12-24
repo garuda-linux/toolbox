@@ -1,15 +1,33 @@
 use core::time::Duration;
+use std::path::Path;
 use std::sync::{Arc, mpsc};
-use std::thread;
+use std::{fs, thread};
 
-use toolbox_core::features::configs::session::EditedFile;
-use toolbox_plan::HomePath;
-use toolbox_system::{DryRunEditor, EditFolder};
+use tokio::runtime::Runtime;
+use toolbox_catalog::ConfigFileCatalog;
+use toolbox_core::features::configs::session::{EditedFile, ProblemCode};
+use toolbox_plan::protocol::Mode;
+use toolbox_plan::{ConfigText, EditCopy, Editor, HomePath};
+use toolbox_system::{DryRunEditor, EditFolder, EditFolderError, Editing};
 
-use super::Tools;
+use super::{ConfigsSetup, Jobs, Landed, Tools};
 use crate::configs::tests::Machine;
 use crate::configs::turns::Turns;
-use crate::testing::PATIENCE;
+use crate::testing::{PATIENCE, until};
+
+/// Stands for a compare that panics on what the editor left.
+#[derive(Debug)]
+struct Panics;
+
+impl Editing for Panics {
+    fn editor(&self, chosen: Option<Editor>) -> Option<Editor> {
+        chosen
+    }
+
+    fn after_edit(&self, _copies: &EditFolder, _copy: &EditCopy) -> Result<(), EditFolderError> {
+        panic!("the compare stops here")
+    }
+}
 
 /// The next job's turn follows the end of the fetch's, so a fetch that
 /// ended early would let it run beside the job before.
@@ -45,4 +63,49 @@ fn a_failing_fetch_still_waits_for_the_turn_before_it() {
     );
     drop(earlier);
     assert_eq!(ended.recv_timeout(PATIENCE), Ok(true));
+}
+
+#[test]
+fn a_compare_that_panics_keeps_the_edit_and_names_it() {
+    let runtime = Runtime::new().unwrap();
+    let folder = tempfile::tempdir().unwrap();
+    let copies = EditFolder::new(folder.path());
+    let text = ConfigText::new("GRUB_TIMEOUT=5\n").unwrap();
+    let copy = copies.create("grub", &text).unwrap();
+
+    let setup = ConfigsSetup {
+        runtime: runtime.handle().clone(),
+        source: Arc::new(Machine::default()),
+        catalog: Ok(ConfigFileCatalog::default()),
+        copies: copies.clone(),
+        editing: Arc::new(Panics),
+        visual: None,
+        editor: None,
+        mode: Mode::DryRun,
+    };
+
+    let (jobs, _catalog) = Jobs::new(setup, egui::Context::default());
+    jobs.compare(copy.clone(), text);
+
+    let mut landed = Vec::new();
+    until("the compare never landed", || {
+        landed = jobs.landed();
+        !landed.is_empty()
+    });
+
+    let [Landed::Compared(Err(problem))] = landed.as_slice() else {
+        panic!("the compare did not fail");
+    };
+
+    assert_eq!(
+        (problem.code, problem.detail().as_ref()),
+        (ProblemCode::EditUnread, copy.as_str())
+    );
+
+    let copy = Path::new(copy.as_str());
+    until("the copy was never kept", || {
+        fs::read(copy.with_file_name(".kept")).is_ok_and(|mark| !mark.is_empty())
+    });
+    copies.clear_at_end().unwrap();
+    assert!(copy.exists());
 }

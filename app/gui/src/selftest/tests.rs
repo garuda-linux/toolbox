@@ -203,20 +203,6 @@ fn a_shot_waits_out_every_slide_and_fade() {
     }
 }
 
-/// The detail steps need pacman's databases, which only the Arch runner
-/// has: their suite runs alone and `all` leaves it out.
-#[test]
-fn the_arch_suite_runs_alone_and_all_leaves_it_out() {
-    let arch = steps("packages-arch").unwrap();
-
-    assert!(arch.contains(&Step::wait("Back to pacman")));
-    assert!(
-        !steps("all")
-            .unwrap()
-            .contains(&Step::wait("Back to pacman"))
-    );
-}
-
 /// Its Review and Apply… refuses only while nothing is queued, and later
 /// suites leave changes behind.
 #[test]
@@ -242,24 +228,23 @@ fn the_aur_suite_runs_in_all_and_queues_nothing() {
     );
 }
 
-/// The chips stay off until systemd answers, which the plain Arch runner
-/// has no bus for: their suite runs alone and `all` leaves it out.
 #[test]
-fn the_systemd_suite_runs_alone_and_all_leaves_it_out() {
-    let systemd = steps("services-systemd").unwrap();
+fn the_suites_that_run_alone_are_left_out_of_all() {
+    let all = steps("all").unwrap();
+    let alone = [
+        // Needs pacman's databases, which only the Arch runner has.
+        ("packages-arch", Step::wait("Back to pacman")),
+        // The chips stay off until systemd answers, which the plain Arch
+        // runner has no bus for.
+        ("services-systemd", Step::button("Masked")),
+        // The held queue refuses every Apply until the suite lets go.
+        ("queue-held", Step::ReleaseQueue),
+    ];
 
-    assert!(systemd.contains(&Step::button("Masked")));
-    assert!(!steps("all").unwrap().contains(&Step::button("Masked")));
-}
-
-/// The held queue refuses every Apply until the suite lets go, so its
-/// suite runs alone and `all` leaves it out.
-#[test]
-fn the_held_queue_suite_runs_alone_and_all_leaves_it_out() {
-    let held = steps("queue-held").unwrap();
-
-    assert!(held.contains(&Step::ReleaseQueue));
-    assert!(!steps("all").unwrap().contains(&Step::ReleaseQueue));
+    for (suite, step) in alone {
+        assert!(steps(suite).unwrap().contains(&step), "{suite}");
+        assert!(!all.contains(&step), "{suite}");
+    }
 }
 
 #[test]
@@ -284,7 +269,7 @@ fn a_spin_button_takes_the_focus_and_what_is_typed() {
 /// The verdict line names the cause, as a log of the run is all there is.
 #[test]
 fn an_error_of_the_self_test_names_its_cause_in_the_verdict() {
-    let held = SelftestError::Queue(std::sync::Arc::new(std::io::Error::other("locked")));
+    let held = SelftestError::Queue(std::io::Error::other("locked"));
 
     assert_eq!(held.verdict(), "cannot hold the queue: locked");
     assert_eq!(

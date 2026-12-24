@@ -17,7 +17,7 @@ fn the_end_reads_the_last_lines_and_removes_the_file() {
     assert!(!path.exists());
 }
 
-/// A non UTF-8 byte once ended the pipe's reader and the program with it.
+/// A program may print bytes that are not UTF-8.
 #[test]
 fn bytes_that_are_no_utf8_are_replaced() {
     let dir = tempfile::tempdir().unwrap();

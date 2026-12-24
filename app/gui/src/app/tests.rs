@@ -1,19 +1,41 @@
+mod accounts;
+mod apply_focus;
 mod aur_upgrade;
+mod closing;
+mod cut_off;
 mod dismiss;
+mod dropped;
 mod held;
+mod holds;
 mod homeless;
+mod left;
 mod looked_at;
 mod menu;
+mod named_default;
+mod named_runs;
 mod not_saved;
+mod older_file;
 mod orders;
 mod orders_failed;
+mod outdated;
+mod outside_edit;
 mod review;
 mod runs;
+mod settle;
+mod stopped;
+mod taken_back;
+mod tested_run;
+mod tests_only;
+mod typed_merge;
+mod wake;
 
 use egui_kittest::Harness;
+use toolbox_core::features::console::StepKind;
+use toolbox_plan::protocol::{Failure, Outcome};
+use toolbox_plan::{Area, StepId};
 
 use super::{App, Setup};
-use crate::apply::{PlanId, Report};
+use crate::apply::{Listed, PlanId, Report};
 use crate::command::{AppCommand, Command, DiscoverCommand, MaintenanceCommand};
 use crate::page::PageId;
 use crate::page_service::Answer;
@@ -42,15 +64,44 @@ fn after_a_run() -> Harness<'static, App> {
     let app = harness.state_mut();
     app.state.page = PageId::Home;
     app.state.console_open = true;
-    app.console.take(Report::PlanStarted {
+    app.console.take(started());
+    app.console.take(finished(true));
+    harness
+}
+
+/// A window wide enough for the Console's header.
+fn launch(setup: Setup) -> Harness<'static, App> {
+    Harness::builder()
+        .with_size(egui::vec2(1200.0, 800.0))
+        .build_eframe(move |cc| App::new(cc, setup))
+}
+
+fn started() -> Report {
+    Report::PlanStarted {
         plan: PlanId::new(1),
         steps: Vec::new(),
-    });
-    app.console.take(Report::PlanFinished {
-        plan: PlanId::new(1),
-        succeeded: true,
-    });
-    harness
+    }
+}
+
+fn finished(succeeded: bool) -> Report {
+    Report::PlanFinished { succeeded }
+}
+
+const fn package_step(id: StepId) -> Listed {
+    Listed {
+        id,
+        commands: Vec::new(),
+        kind: StepKind::Plain,
+        label: "",
+        area: Area::Packages,
+    }
+}
+
+const fn failed() -> Outcome {
+    Outcome::Failed {
+        cause: Failure::ExitCode { code: 1_i32 },
+        cleanup_failed: Vec::new(),
+    }
 }
 
 fn send(harness: &mut Harness<'static, App>, command: AppCommand) {

@@ -27,6 +27,18 @@ fn a_sidebar_the_user_folded_stays_folded_when_the_window_widens() {
     assert!(!fold.fit(WIDE, false));
 }
 
+/// Kept as folded, it would stay folded after a restart.
+#[test]
+fn a_sidebar_that_folded_itself_is_kept_as_expanded() {
+    let mut fold = Fold::default();
+    assert!(!fold.fit(SLIM, true));
+    assert!(fold.chosen(false));
+
+    let mut folded_by_hand = Fold::default();
+    assert!(!folded_by_hand.fit(SLIM, false));
+    assert!(!folded_by_hand.chosen(false));
+}
+
 #[test]
 fn the_user_may_unfold_it_in_a_narrow_window() {
     let mut fold = Fold::default();

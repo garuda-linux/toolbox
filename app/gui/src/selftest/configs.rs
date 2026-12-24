@@ -21,7 +21,7 @@ pub fn steps() -> Vec<Step> {
         Step::tab("Config Files"),
         Step::WaitContaining("GRUB default"),
         Step::Shot("configs"),
-        Step::button("Edit"),
+        Step::button("Edit, GRUB default"),
         Step::WaitContaining("Save the Changes to /etc/default/grub"),
         Step::WaitContaining("Edited by the dry run"),
         Step::Shot("configs-review"),
@@ -33,7 +33,7 @@ pub fn steps() -> Vec<Step> {
     steps.extend(search("Bash"));
     steps.extend([
         Step::wait("Bash"),
-        Step::button("Edit"),
+        Step::button("Edit, Bash"),
         Step::WaitContaining("Save the Changes to ~/.bashrc"),
         Step::WaitContaining("Edited by the dry run"),
         Step::Shot("configs-home-review"),
@@ -45,7 +45,7 @@ pub fn steps() -> Vec<Step> {
     steps.extend(search("sudoers"));
     steps.extend([
         Step::wait("Sudoers"),
-        Step::button("View"),
+        Step::button("View, Sudoers"),
         Step::WaitContaining("is not a text file"),
         Step::Shot("configs-view-refused"),
     ]);

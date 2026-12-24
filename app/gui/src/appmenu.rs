@@ -21,6 +21,7 @@ use toolbox_instance::bus::BUS_LIMIT;
 use crate::command::shortcuts::CONFIGURE;
 use crate::command::{CommandSender, UiCommand};
 use crate::page::PageId;
+use crate::pages::QueueShown;
 use crate::zoom::Zoom;
 
 /// What the menu shows. A frame sends a new menu only when this changed.
@@ -33,6 +34,8 @@ pub struct MenuState {
     pub sidebar_expanded: bool,
     pub console_open: bool,
     pub queued: bool,
+    /// What the open page shows of the queue.
+    pub queue_shown: QueueShown,
     pub zoom: Zoom,
 }
 
@@ -197,14 +200,16 @@ pub fn menu(state: &MenuState, lookup: impl Fn(&str) -> String) -> Menu<UiComman
 }
 
 fn file(state: &MenuState, text: Text<'_>) -> Vec<Entry<UiCommand>> {
+    let acts = |command: UiCommand| state.queued && command.works_with(state.queue_shown);
+
     vec![
         enabled(
             labelled(text, UiCommand::ReviewChanges, "appmenu-review-and-apply"),
-            state.queued,
+            acts(UiCommand::ReviewChanges),
         ),
         enabled(
             labelled(text, UiCommand::ClearChanges, "appmenu-clear-changes"),
-            state.queued,
+            acts(UiCommand::ClearChanges),
         ),
         Entry::Separator,
         plain(text, UiCommand::Quit),

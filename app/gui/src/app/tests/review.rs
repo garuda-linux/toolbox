@@ -1,4 +1,4 @@
-//! The Console's Continue and Cancel while a build waits for its review.
+//! The Console's Build Package and Stop while a build waits for its review.
 
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
@@ -55,10 +55,10 @@ fn running(steps: &[&str]) -> Harness<'static, App> {
 #[test]
 fn continue_shows_only_while_a_review_waits() {
     let harness = running(&[REVIEW]);
-    assert!(harness.query_by_label("Continue").is_some());
+    assert!(harness.query_by_label("Build Package").is_some());
 
     let other = running(&["pacman-key --refresh-keys"]);
-    assert!(other.query_by_label("Continue").is_none());
+    assert!(other.query_by_label("Build Package").is_none());
     assert!(other.query_by_label("Stop").is_some());
 }
 
@@ -74,7 +74,7 @@ fn a_review_longer_than_the_console_keeps_offers_no_continue_and_says_why() {
         }));
     harness.run();
 
-    assert!(harness.query_by_label("Continue").is_none());
+    assert!(harness.query_by_label("Build Package").is_none());
     assert!(
         harness
             .query_by_label_contains("lines the Console keeps")
@@ -86,8 +86,8 @@ fn a_review_longer_than_the_console_keeps_offers_no_continue_and_says_why() {
 fn continue_never_takes_the_focus_so_enter_cannot_approve_a_build() {
     let harness = running(&[REVIEW]);
 
-    let continue_button = harness.query_by_label("Continue").expect("Continue");
-    assert!(!continue_button.accesskit_node().is_focused());
+    let build = harness.get_by_label("Build Package");
+    assert!(!build.accesskit_node().is_focused());
 }
 
 #[test]
@@ -102,5 +102,5 @@ fn review_buttons_stay_while_the_review_is_the_running_step() {
         }));
     harness.run();
 
-    assert!(harness.query_by_label("Continue").is_none());
+    assert!(harness.query_by_label("Build Package").is_none());
 }

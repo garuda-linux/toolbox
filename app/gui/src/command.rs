@@ -13,6 +13,8 @@ pub mod diagnostics;
 pub mod maintenance;
 pub mod network;
 pub mod packages;
+mod queue;
+mod reads;
 pub mod reveal;
 pub mod shortcuts;
 #[cfg(test)]
@@ -90,8 +92,7 @@ pub enum AppCommand {
     },
     /// The page's refusal banner was closed.
     DismissRefusal(PageId),
-    /// A note about a background result nobody waited on, at the top
-    /// right of the page.
+    /// A note about a background result nobody waited on.
     Toast {
         kind: toasts::Kind,
         text: String,
@@ -164,7 +165,7 @@ pub enum LocaleCommand {
     Toggle { entry: LocaleEntry, on: Toggle },
     System(LocaleName),
     TogglePack { package: PackageName, on: Toggle },
-    AddMissingPacks,
+    AddMissingPacks { search: String },
     Refresh,
 }
 
@@ -261,7 +262,8 @@ pub struct CommandBus {
 }
 
 impl UiCommand {
-    /// The commands besides page navigation, in palette order.
+    /// The commands besides the pages and the queue's Review and Remove
+    /// All, in palette order.
     pub const ACTIONS: [Self; 11] = [
         Self::Apply,
         Self::ToggleSidebar,
@@ -293,33 +295,6 @@ impl UiCommand {
             Self::ZoomReset => "command-zoom-reset",
             Self::Quit => "command-quit",
         }
-    }
-
-    /// The Fluent id of a line on what the command does. A page's name
-    /// says that already.
-    pub const fn tooltip(self) -> &'static str {
-        match self {
-            Self::Navigate(page) => page.text_id(),
-            Self::Apply => "command-apply-tooltip",
-            Self::ToggleSidebar => "command-toggle-sidebar-tooltip",
-            Self::ToggleConsole => "command-toggle-console-tooltip",
-            Self::OpenPalette => "command-open-palette-tooltip",
-            Self::ReviewChanges => "command-review-changes-tooltip",
-            Self::ClearChanges => "command-clear-changes-tooltip",
-            Self::FocusSearch => "command-focus-search-tooltip",
-            Self::Help => "command-help-tooltip",
-            Self::ReportBug => "command-report-bug-tooltip",
-            Self::ZoomIn => "command-zoom-in-tooltip",
-            Self::ZoomOut => "command-zoom-out-tooltip",
-            Self::ZoomReset => "command-zoom-reset-tooltip",
-            Self::Quit => "command-quit-tooltip",
-        }
-    }
-
-    /// What the command does cannot be taken back, so the app runs it only
-    /// once the user confirmed it.
-    pub const fn is_destructive(self) -> bool {
-        matches!(self, Self::ClearChanges)
     }
 }
 
@@ -370,6 +345,10 @@ impl CommandReceiver {
     pub fn drain(&self) -> impl Iterator<Item = Sent> + '_ {
         self.0.try_iter()
     }
+
+    pub fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
 }
 
 impl CommandBus {
@@ -386,10 +365,9 @@ impl Default for CommandBus {
     }
 }
 
-/// Unbounded: the UI thread sends and receives itself, so a
-/// bounded channel could block the frame on its own queue.
 #[must_use = "both ends are needed"]
 pub fn channel() -> (CommandSender, CommandReceiver) {
+    // toolbox-lint: allow(unbounded-channel) The UI thread sends and receives, so a full channel would block it for good.
     let (sender, receiver) = crossbeam_channel::unbounded();
     (CommandSender(sender), CommandReceiver(receiver))
 }

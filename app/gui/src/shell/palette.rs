@@ -1,7 +1,6 @@
-//! The command palette (Ctrl+K): every page and command by name, filtered
-//! as the user types, then the Discover apps whose title holds the text,
-//! with the Maintenance page's operations, tools and repairs before them,
-//! each group under its label. The typing keeps the focus, Up and Down
+//! The command palette (Ctrl+K). Without text it lists every page and
+//! command, with text also Maintenance's tasks, apps and packages, the
+//! group with the best row first. The typing keeps the focus, Up and Down
 //! move the marked row, Enter takes it.
 
 mod found;
@@ -13,11 +12,14 @@ use std::rc::Rc;
 
 use egui::scroll_area::ScrollBarVisibility;
 use egui::{Context, Id, Key, Modifiers, ScrollArea};
-use toolbox_gui_kit::UiExt as _;
 use toolbox_gui_kit::theme::show_scroll;
-use toolbox_gui_kit::widgets::{DialogWidth, Modal, SearchTexts, menu_heading, search_field};
+use toolbox_gui_kit::widgets::{
+    DialogWidth, Modal, SearchTexts, empty_state, loading_label, menu_heading, search_field,
+};
+use toolbox_gui_kit::{UiExt as _, icons};
 
 use self::found::{Asked, Pick, Row, Section};
+use crate::artwork::Artwork;
 use crate::command::{Command, CommandSender};
 use crate::i18n;
 use crate::pages::PageContext;
@@ -33,14 +35,36 @@ pub struct Palette {
     found: Option<(Asked, Rc<[Row]>)>,
     /// The sections that show every row, until the text changes.
     expanded: Vec<Section>,
+    /// The list starts at its top again, on opening and on new text.
+    to_top: bool,
 }
 
 impl Palette {
+    /// An open palette keeps what is typed, as the sidebar's search asks
+    /// once more for a letter typed before the palette has the focus.
     pub fn open(&mut self) {
+        if self.open {
+            return;
+        }
+
         self.open = true;
         self.query.clear();
         self.marked = 0;
         self.expanded.clear();
+        self.to_top = true;
+    }
+
+    pub fn close(&mut self) {
+        self.open = false;
+
+        // A closed palette need not keep the snapshot its rows were found in.
+        self.found = None;
+    }
+
+    /// Whether the palette is open with no dialog over it.
+    pub fn holds_keyboard(&self, ctx: &Context) -> bool {
+        let top = ctx.memory(egui::Memory::top_modal_layer);
+        self.open && top.is_some_and(|layer| layer.id == palette_id())
     }
 
     /// A command chosen from the keyboard goes out as
@@ -50,19 +74,13 @@ impl Palette {
             return;
         }
 
-        // Text typed into the sidebar's search goes on as this palette's query.
-        if let Some(text) = ctx.data_mut(|data| data.remove_temp::<String>(seed_id())) {
-            self.query = text;
-        }
-
+        self.take_passed_query(ctx);
         let rows = found::cached(&mut self.found, ctx, context, &self.query, &self.expanded);
 
         let title = i18n::text(ctx, "command-open-palette");
-        let hint = i18n::text(ctx, "palette-search");
-        let clear = i18n::text(ctx, "search-clear");
 
         // From the top, so the field stays put as the list changes length.
-        let modal = Modal::new(Id::unique("toolbox_gui::palette"), &title)
+        let modal = Modal::new(palette_id(), &title)
             .instant()
             .top_anchored()
             .width(DialogWidth::Small)
@@ -70,8 +88,8 @@ impl Palette {
                 let width = ui.available_width();
                 let texts = SearchTexts {
                     name: &title,
-                    hint: &hint,
-                    clear: &clear,
+                    hint: &i18n::text(ctx, "palette-search"),
+                    clear: &i18n::text(ctx, "search-clear"),
                 };
 
                 // Taken before the field sees them, which would move its
@@ -81,14 +99,15 @@ impl Palette {
                 if search.changed() {
                     self.marked = 0;
                     self.expanded.clear();
+                    self.to_top = true;
                 }
 
                 ui.add_space(ui.tokens().sizes.control_gap);
 
                 search.request_focus();
 
-                let entered = ui.input(|input| input.key_pressed(Key::Enter));
-                let entered = entered
+                let entered = ui
+                    .input(|input| input.key_pressed(Key::Enter))
                     .then(|| rows.get(self.marked))
                     .flatten()
                     .map(|row| (row.pick.clone(), true));
@@ -96,12 +115,15 @@ impl Palette {
                 // The bar keeps its room beside the rows, shown or not, so the
                 // dialog is as wide with a short list as with a long one.
                 let rows_width = width - ui.spacing().scroll.allocated_width();
-                let area = ScrollArea::vertical()
-                    .scroll_bar_visibility(ScrollBarVisibility::AlwaysVisible)
-                    .max_height(ui.tokens().sizes.palette_list_height);
+                if rows.is_empty() {
+                    nothing_found(ui, found::reading(context));
+                    return entered;
+                }
 
+                let area = self.list_area(ui);
+                let list = (context, &*rows);
                 let (clicked, pointed) =
-                    show_scroll(ui, area, |ui| self.list(ui, &rows, moved, rows_width)).inner;
+                    show_scroll(ui, area, |ui| self.list(ui, list, moved, rows_width)).inner;
 
                 if let Some(index) = pointed {
                     self.marked = index;
@@ -111,21 +133,37 @@ impl Palette {
             });
 
         if modal.closed {
-            self.open = false;
+            self.close();
         }
 
         match modal.inner {
             Some((Pick::Run(command), by_key)) => {
                 send(commands, command, by_key);
-                self.open = false;
+                self.close();
             }
             Some((Pick::Expand(section), _)) => self.expanded.push(section),
             None => {}
         }
+    }
 
-        // A closed palette need not keep the snapshot its rows were found in.
-        if !self.open {
-            self.found = None;
+    /// Text typed into the sidebar's search goes on as this palette's query.
+    fn take_passed_query(&mut self, ctx: &Context) {
+        if let Some(text) = ctx.data_mut(|data| data.remove_temp::<String>(seed_id())) {
+            self.query.push_str(&text);
+            self.marked = 0;
+            self.expanded.clear();
+        }
+    }
+
+    fn list_area(&mut self, ui: &egui::Ui) -> ScrollArea {
+        let area = ScrollArea::vertical()
+            .scroll_bar_visibility(ScrollBarVisibility::AlwaysVisible)
+            .max_height(ui.tokens().sizes.palette_list_height);
+
+        if core::mem::take(&mut self.to_top) {
+            area.vertical_scroll_offset(0.0)
+        } else {
+            area
         }
     }
 
@@ -139,10 +177,11 @@ impl Palette {
     fn list(
         &self,
         ui: &mut egui::Ui,
-        rows: &[Row],
+        (context, rows): (&PageContext<'_>, &[Row]),
         moved: bool,
         width: f32,
     ) -> (Option<(Pick, bool)>, Option<usize>) {
+        let pictures = context.service::<Artwork>().pictures();
         let pointer_moved = ui.input(|input| {
             input
                 .events
@@ -160,7 +199,7 @@ impl Palette {
             }
 
             let marked = index == self.marked;
-            let response = row::show(ui, row, marked, width);
+            let response = row::show(ui, pictures, row, marked, width);
             if marked && moved {
                 response.scroll_to_me(None);
             }
@@ -199,6 +238,19 @@ impl Palette {
     }
 }
 
+/// Says that no entry fits, or that a list is still being read.
+fn nothing_found(ui: &mut egui::Ui, reading: bool) {
+    let ctx = ui.ctx().clone();
+    if reading {
+        loading_label(ui, &i18n::text(&ctx, "packages-loading"));
+        return;
+    }
+
+    let title = i18n::text(&ctx, "palette-no-match");
+    let detail = i18n::text(&ctx, "palette-no-match-detail");
+    _ = empty_state(ui, icons::SYSTEM_SEARCH, &title, &detail);
+}
+
 /// Sends what the palette chose. From the keyboard a page or shell
 /// command goes as [`Command::Keyed`], as its shortcut would.
 fn send(commands: &CommandSender, command: Command, by_key: bool) {
@@ -211,11 +263,19 @@ fn send(commands: &CommandSender, command: Command, by_key: bool) {
 }
 
 /// Passes `text` on as the query of the palette that opens next, so the
-/// sidebar's typing is not lost. It waits until the palette is open.
-pub(super) fn pass_query(ctx: &Context, text: String) {
-    ctx.data_mut(|data| data.insert_temp(seed_id(), text));
+/// sidebar's typing is not lost. It waits until the palette is open, after
+/// the text that waits already.
+pub(super) fn pass_query(ctx: &Context, text: &str) {
+    ctx.data_mut(|data| {
+        data.get_temp_mut_or_default::<String>(seed_id())
+            .push_str(text);
+    });
 }
 
 fn seed_id() -> Id {
     Id::unique("toolbox_gui::palette::query")
+}
+
+fn palette_id() -> Id {
+    Id::unique("toolbox_gui::palette")
 }

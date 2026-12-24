@@ -9,7 +9,6 @@ use core::time::Duration;
 use std::sync::Arc;
 
 use egui::Context;
-use notify::{RecommendedWatcher, RecursiveMode, Watcher as _};
 use tokio::runtime::Handle;
 use tokio::sync::{mpsc, watch};
 use toolbox_gui_kit::desktop::FontSpec;
@@ -23,6 +22,7 @@ use super::files::{DesktopFiles, Read, is_look_file};
 use super::font_files::FontFinder;
 use super::icon_files::{AppIcons, Indexed, SystemIcons, app_icons, theme_icons};
 use super::{DesktopLook, portal};
+use crate::file_watch;
 use crate::spawn::spawn_logged;
 
 /// A theme switch writes several files in a row. One read after they
@@ -88,8 +88,9 @@ async fn follow(
     let mut portal_changes = look_portal.changes().await;
     let (changed, mut file_changes) = mpsc::channel::<()>(1);
 
-    // Kept alive for as long as the task runs.
-    let _watcher = watch_files(&files, family, changed);
+    // Kept alive for as long as the task runs. Without one only the portal
+    // is followed.
+    let _watcher = file_watch::watch(files.watched_dirs(family), is_look_file, changed);
     let mut kept = Kept::default();
 
     loop {
@@ -147,8 +148,7 @@ async fn follow(
             else => return,
         }
 
-        tokio::time::sleep(SETTLE).await;
-        while file_changes.try_recv().is_ok() {}
+        file_watch::settle(&mut file_changes, SETTLE).await;
     }
 }
 
@@ -200,41 +200,6 @@ fn read_files(files: &DesktopFiles, family: Family, kept: Kept) -> FilesRead {
             apps,
         },
     }
-}
-
-/// Watches the look files' folders. `None` when the system has no file
-/// watching to offer, then only the portal is followed.
-fn watch_files(
-    files: &DesktopFiles,
-    family: Family,
-    changed: mpsc::Sender<()>,
-) -> Option<RecommendedWatcher> {
-    let handler = move |event: notify::Result<notify::Event>| {
-        // Reads are skipped, or the task's own read would start the next.
-        if let Ok(event) = event
-            && !event.kind.is_access()
-            && event.paths.iter().any(|path| is_look_file(path))
-        {
-            // A full channel means a read is due anyway.
-            changed.try_send(()).ok();
-        }
-    };
-
-    let mut watcher = match notify::recommended_watcher(handler) {
-        Ok(watcher) => watcher,
-        Err(error) => {
-            tracing::info!("cannot watch the desktop's look files: {error}");
-            return None;
-        }
-    };
-
-    for folder in files.watched_dirs(family) {
-        if let Err(error) = watcher.watch(&folder, RecursiveMode::NonRecursive) {
-            tracing::info!("not watching {}: {error}", folder.display());
-        }
-    }
-
-    Some(watcher)
 }
 
 /// The UI font at the two steps the app draws: the desktop's own weight for

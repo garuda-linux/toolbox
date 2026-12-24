@@ -23,16 +23,11 @@ fn subjects_of_every_kind() -> Vec<Subject> {
         Subject::BuildOrder {
             package: PackageName::new("paru").unwrap(),
         },
-        Subject::SampleBuildOrder {
-            package: PackageName::new("paru").unwrap(),
-        },
     ]
 }
 
-fn samples() -> Vec<ProbeError> {
-    let listing = parse_lsblk("not a listing").expect_err("a broken listing");
-    let order = parse_order("REPO").expect_err("a cut order line");
-
+/// The failures of a program the app ran.
+fn program_samples() -> Vec<ProbeError> {
     vec![
         ProbeError::Failed(SourceError::Command {
             command_line: "pacman -Q".to_owned(),
@@ -51,6 +46,18 @@ fn samples() -> Vec<ProbeError> {
             command_line: "pacman".to_owned(),
             why: Stop::TooLarge,
         }),
+        ProbeError::Failed(SourceError::UnreadableOutput {
+            command_line: "checkupdates --nocolor".to_owned(),
+            line: "==> ERROR: Cannot fetch updates".to_owned(),
+        }),
+    ]
+}
+
+fn samples() -> Vec<ProbeError> {
+    let listing = parse_lsblk("not a listing").expect_err("a broken listing");
+    let order = parse_order("REPO").expect_err("a cut order line");
+
+    vec![
         ProbeError::Failed(SourceError::Invalid {
             what: Subject::Data("/proc/mounts".to_owned()),
             error: ValueError::from(listing),
@@ -77,6 +84,12 @@ fn samples() -> Vec<ProbeError> {
         ProbeError::Failed(SourceError::Missing(MissingFactError::Root {
             path: PathBuf::from("/proc/mounts"),
         })),
+        ProbeError::Failed(SourceError::Missing(MissingFactError::Entries {
+            path: PathBuf::from("/etc/passwd"),
+        })),
+        ProbeError::Failed(SourceError::Missing(MissingFactError::UpdateAhead {
+            path: PathBuf::from("/var/log/pacman.log"),
+        })),
         ProbeError::Failed(SourceError::Missing(MissingFactError::BootTime)),
         ProbeError::Failed(SourceError::Missing(MissingFactError::KernelRelease)),
         ProbeError::Failed(SourceError::NotAFile {
@@ -84,6 +97,9 @@ fn samples() -> Vec<ProbeError> {
         }),
         ProbeError::Failed(SourceError::NulInPath {
             path: PathBuf::from("/data/x"),
+        }),
+        ProbeError::Failed(SourceError::UnreadRepositories {
+            names: "core, extra".to_owned(),
         }),
         ProbeError::Failed(SourceError::Panicked),
         ProbeError::fake("/etc/x"),
@@ -126,7 +142,7 @@ fn every_probe_failure_has_its_text_in_each_language() {
         let ctx = egui::Context::default();
         set_language(&ctx, &language.parse().unwrap());
 
-        for error in samples() {
+        for error in samples().into_iter().chain(program_samples()) {
             let text = failure(&ctx, &error).expect("a failure has a text");
             assert!(
                 !text.contains("probe-cause-") && !text.contains("name-"),
@@ -167,7 +183,7 @@ fn a_command_failure_reads_in_german() {
 
     assert_eq!(
         failure(&ctx, &error).as_deref(),
-        Some("pacman -Q endete mit Exitcode 1: error: nothing")
+        Some("pacman -Q wurde mit Exitcode 1 beendet: error: nothing")
     );
 }
 
@@ -213,7 +229,7 @@ fn a_subject_phrase_reads_in_german() {
 
     assert_eq!(
         failure(&ctx, &error).as_deref(),
-        Some("die Baureihenfolge von paru: kaputt")
+        Some("die Build-Reihenfolge von paru: kaputt")
     );
 }
 
@@ -247,4 +263,25 @@ fn hidden_characters_of_outside_text_stay_out_of_the_failure_text() {
     assert!(!shown.contains('\u{1b}'), "{shown:?}");
     assert!(!shown.contains('\u{202e}'), "{shown:?}");
     assert!(shown.contains("nothing"));
+}
+
+/// The character alone says no rule: "must not start with `1`" of a name
+/// that may not start with any digit.
+#[test]
+fn a_wrong_start_is_worded_as_the_command_line_words_it() {
+    let ctx = egui::Context::default();
+    set_language(&ctx, &"en-US".parse().unwrap());
+
+    for kind in names_of_every_kind() {
+        let invalid = InvalidNameError::new(kind, "%", Reason::InvalidStart('%'));
+        let said = invalid.to_string();
+        let (_, rule) = said.split_once("`%`: ").expect("the value, then the rule");
+        let error = ProbeError::Failed(SourceError::Invalid {
+            what: Subject::Data("a list".to_owned()),
+            error: ValueError::Name(invalid),
+        });
+
+        let text = failure(&ctx, &error).expect("a failure has a text");
+        assert!(text.contains(rule), "{kind:?}: {text}");
+    }
 }

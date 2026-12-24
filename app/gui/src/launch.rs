@@ -55,21 +55,11 @@ pub struct DryRunLauncher;
 impl SystemLauncher {
     pub fn new(runtime: Handle, commands: CommandSender, ctx: egui::Context) -> Self {
         let log_dir = log_folder::log_dir(&Paths::from_process());
-        Self::logging_to(runtime, commands, ctx, log_dir)
-    }
-
-    pub fn logging_to(
-        runtime: Handle,
-        commands: CommandSender,
-        ctx: egui::Context,
-        log_dir: Option<PathBuf>,
-    ) -> Self {
         Self::with_runner(runtime, commands, ctx, log_dir, Arc::new(SystemRunner))
     }
 
-    /// Starts the programs through `runner`, which the self-test and the
-    /// tests replace. Removes what programs of an earlier start left in
-    /// `log_dir`.
+    /// Starts the programs through `runner`, which the tests replace. Removes
+    /// what programs of an earlier start left in `log_dir`.
     pub fn with_runner(
         runtime: Handle,
         commands: CommandSender,
@@ -175,13 +165,12 @@ impl Start {
         };
 
         let name = short.to_owned();
-        let created = tokio::task::spawn_blocking(move || StderrFile::create(&dir, &name)).await;
+        let created = tokio::task::spawn_blocking(move || StderrFile::create(&dir, &name))
+            .await
+            .unwrap_or_else(|error| Err(std::io::Error::other(error)));
+
         match created {
-            Ok(Ok((file, handle))) => (Some(file), Some(handle)),
-            Ok(Err(error)) => {
-                tracing::warn!("{short} starts without a file for its stderr: {error}");
-                (None, None)
-            }
+            Ok((file, handle)) => (Some(file), Some(handle)),
             Err(error) => {
                 tracing::warn!("{short} starts without a file for its stderr: {error}");
                 (None, None)

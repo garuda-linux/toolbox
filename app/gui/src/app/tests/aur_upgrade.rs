@@ -16,6 +16,7 @@ use toolbox_state::aur::{AurRoute, RouteKind};
 use toolbox_state::parts::InstalledPackages;
 use toolbox_state::testing::aur::order::OCTOPI_GIT_STDOUT;
 use toolbox_system::testing::aur_orders::{FakeAurOrders, GatedAurOrders};
+use toolbox_system::testing::status::quiet;
 use toolbox_system::{AurOrderSource, PendingUpdate, Status};
 use toolbox_text::plain;
 
@@ -39,11 +40,8 @@ fn status(outdated: &[&str]) -> Status {
     let updates = outdated.iter().copied().map(update).collect();
 
     Status {
-        updates: Ok(Vec::new()),
         aur_updates: Ok(updates),
-        merges: Ok(Vec::new()),
-        last_update: Ok(None),
-        health: Ok(Vec::new()),
+        ..quiet()
     }
 }
 
@@ -138,10 +136,7 @@ fn a_refused_route_runs_paru_at_once_without_a_read() {
     let orders = fake(Vec::new());
     let mut harness = open(&runtime, &orders);
 
-    let refused = AurRoute::Refused {
-        kind: RouteKind::Other,
-        detail: String::new(),
-    };
+    let refused = AurRoute::Refused(RouteKind::Other);
 
     seeded(&mut harness, refused, &["octopi-git"]);
     click(&mut harness);

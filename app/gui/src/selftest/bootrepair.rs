@@ -20,7 +20,9 @@ pub fn steps() -> Vec<Step> {
         Step::button("Build the Boot Files Again…"),
         Step::WaitContaining("Nothing else on the disk"),
         Step::button("Build the Boot Files Again"),
-        Step::WaitContaining("The repair finished without an error"),
+        // The Console says it too, only the page can be dismissed.
+        Step::wait("Dismiss"),
+        Step::WaitContaining("Test mode: nothing was changed"),
         Step::Shot("bootrepair-done"),
         Step::combo("Root partition"),
         Step::click("/dev/nvme0n1p1 · 1000.0 GiB"),

@@ -56,6 +56,10 @@ pub(super) fn show(ui: &mut Ui, view: &ShareView<'_>, shareable: &Redacted) {
     };
 
     ui.add(Label::new(replaced).wrap());
+    if shareable.user_unread() {
+        ui.add(Label::new(i18n::text(&ctx, "share-upload-user-unread")).wrap());
+    }
+
     ui.add(Label::new(view.text(&ctx, "share-upload-check")).wrap());
     ui.add_space(ui.tokens().sizes.card_gap);
 
@@ -68,8 +72,11 @@ pub(super) fn show(ui: &mut Ui, view: &ShareView<'_>, shareable: &Redacted) {
 
     let font = TextStyle::Monospace.resolve(ui.style());
     let glyph = ui.fonts_mut(|fonts| fonts.glyph_width(&font, 'M'));
-    let room = 2.0_f32.mul_add(-f32::from(PADDING_X), ui.available_width());
-    let columns = Some(character_count(room / glyph.max(1.0)));
+
+    // The rows end before the scroll bar at their right.
+    let bar = ui.spacing().scroll.allocated_width();
+    let room = 2.0_f32.mul_add(-f32::from(PADDING_X), ui.available_width()) - bar;
+    let columns = character_count(room / glyph.max(1.0));
     let text = shareable.text();
     search.found.update(text, &search.query, columns);
 
@@ -154,7 +161,6 @@ fn text_rows(
 fn search_row(ui: &mut Ui, search: &mut Search) -> bool {
     let ctx = ui.ctx().clone();
     let name = i18n::text(&ctx, "share-upload-search");
-    let hint = i18n::text(&ctx, "share-upload-search-hint");
     let clear = i18n::text(&ctx, "share-upload-search-clear");
     let next = i18n::text(&ctx, "share-upload-search-next");
     let found = search.found.count();
@@ -162,7 +168,7 @@ fn search_row(ui: &mut Ui, search: &mut Search) -> bool {
     ui.horizontal(|ui| {
         let texts = SearchTexts {
             name: &name,
-            hint: &hint,
+            hint: &name,
             clear: &clear,
         };
 
