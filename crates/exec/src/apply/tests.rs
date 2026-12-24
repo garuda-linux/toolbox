@@ -4,13 +4,19 @@ mod secrets;
 mod accepted;
 mod cleanup;
 mod dependencies;
+mod download;
 mod extra;
 mod finish;
 mod gates;
+mod gone;
+mod home;
 mod make_dependencies;
 mod orphans;
 mod printed;
+mod rebuilt;
+mod regardless;
 mod span;
+mod started;
 mod wifi;
 
 use std::collections::VecDeque;
@@ -26,6 +32,8 @@ use crate::{QueryError, QueryKind};
 struct FakeRunner {
     ran: Vec<String>,
     outcomes: VecDeque<Outcome>,
+    /// One outcome per builtin, then success.
+    found: VecDeque<Outcome>,
     /// One answer per query, then none.
     queries: VecDeque<Vec<String>>,
     fed: Vec<Vec<u8>>,
@@ -34,6 +42,8 @@ struct FakeRunner {
     finish_after: Option<usize>,
     /// One answer per wait at a gate, then go on.
     proceeds: VecDeque<bool>,
+    /// What the first `run_always` does to the system.
+    during: Option<Box<dyn FnOnce()>>,
     /// What each `run` prints, in the chunks the terminal hands over.
     printed: VecDeque<Vec<String>>,
 }
@@ -75,6 +85,10 @@ impl Runner for FakeRunner {
     ) -> Outcome {
         self.ran.push(format!("always: {command}"));
 
+        if let Some(during) = self.during.take() {
+            during();
+        }
+
         assert!(
             !self
                 .panics_at
@@ -96,7 +110,7 @@ impl Runner for FakeRunner {
 
     fn builtin(&mut self, _step: StepId, builtin: &Builtin, _sink: &mut dyn EventSink) -> Outcome {
         self.ran.push(format!("builtin: {builtin:?}"));
-        Outcome::Succeeded
+        self.found.pop_front().unwrap_or(Outcome::Succeeded)
     }
 
     fn feed(
@@ -146,6 +160,7 @@ fn finished(events: &[Event]) -> Vec<(StepId, Outcome)> {
         .filter_map(|event| match event {
             Event::Finished { step, outcome } => Some((*step, outcome.clone())),
             Event::Accepted
+            | Event::OthersRun
             | Event::Rejected { reason: _ }
             | Event::Started { step: _ }
             | Event::Waiting { step: _ }
@@ -170,7 +185,15 @@ fn every_step_runs_in_order_and_reports() {
     );
 
     assert!(ok);
-    assert_eq!(runner.ran, ["pacman-key --refresh-keys", "paccache -ruk0"]);
+    assert_eq!(
+        runner.ran,
+        [
+            "pacman-key --refresh-keys",
+            "paccache -ruk0",
+            "paccache -rk1",
+            "builtin: RemovePartialDownloads"
+        ]
+    );
     assert_eq!(events.first(), Some(&Event::Accepted));
     assert_eq!(events.last(), Some(&Event::Done));
     assert_eq!(

@@ -7,18 +7,15 @@ use core::error::Error;
 use std::process::Command;
 
 use toolbox_plan::protocol::{Mode, Outcome};
-use toolbox_plan::{FullName, GroupName, RootAction, UserName};
+use toolbox_plan::{FullName, GroupMark, GroupName, RootAction, UserName};
 
 use super::common::{TestResult, helper, outcomes, request};
 use super::users::{forget, group, group_entry, new_user, passwd_entry, user};
-use super::{apply, in_test_image, printed};
+use super::{apply, printed};
 
 #[test]
+#[ignore = "needs the Arch container"]
 fn groups_are_added_joined_left_and_removed() -> TestResult {
-    if !in_test_image() {
-        return Ok(());
-    }
-
     let name = "toolbox-test-user-member";
     let makers = "toolbox-test-grp-makers";
     forget(&[name], &[makers]);
@@ -50,7 +47,8 @@ fn groups_are_added_joined_left_and_removed() -> TestResult {
                 group: group(makers)?
             },
             RootAction::DeleteGroup {
-                group: group(makers)?
+                group: group(makers)?,
+                mark: GroupMark { gid: Some(gid) },
             },
         ])?,
         [Outcome::Succeeded, Outcome::Succeeded]
@@ -62,11 +60,8 @@ fn groups_are_added_joined_left_and_removed() -> TestResult {
 }
 
 #[test]
+#[ignore = "needs the Arch container"]
 fn a_system_group_is_not_removed() -> TestResult {
-    if !in_test_image() {
-        return Ok(());
-    }
-
     let before = group_entry("wheel")?;
     let run = helper(
         &["apply"],
@@ -74,6 +69,7 @@ fn a_system_group_is_not_removed() -> TestResult {
             Mode::Run,
             vec![RootAction::DeleteGroup {
                 group: group("wheel")?,
+                mark: GroupMark::default(),
             }],
         )?,
     )?;
@@ -91,11 +87,8 @@ fn a_system_group_is_not_removed() -> TestResult {
 }
 
 #[test]
+#[ignore = "needs the Arch container"]
 fn the_full_name_changes_and_other_gecos_parts_stay() -> TestResult {
-    if !in_test_image() {
-        return Ok(());
-    }
-
     let name = "toolbox-test-user-name";
     forget(&[name], &[]);
     assert_eq!(apply(vec![new_user(name, &[])?])?, [Outcome::Succeeded]);
@@ -124,11 +117,8 @@ fn the_full_name_changes_and_other_gecos_parts_stay() -> TestResult {
 }
 
 #[test]
+#[ignore = "needs the Arch container"]
 fn group_membership_changes_both_ways() -> TestResult {
-    if !in_test_image() {
-        return Ok(());
-    }
-
     let user = UserName::new("tester")?;
     let group = GroupName::new("toolbox-test-group")?;
     let members = || -> Result<String, Box<dyn Error>> {

@@ -18,7 +18,7 @@ fn env_of<'command>(
 #[test]
 fn a_command_carries_program_and_arguments() {
     let command = PtyCommand::new("/usr/bin/pacman")
-        .arg("-S")
+        .args(["-S"])
         .args(["--needed", "vlc"]);
 
     let built = command.to_command();

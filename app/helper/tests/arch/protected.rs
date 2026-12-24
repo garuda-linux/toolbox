@@ -7,15 +7,12 @@ use std::process::Command;
 use toolbox_plan::RootAction;
 use toolbox_plan::protocol::Outcome;
 
-use super::{apply, apply_printed, in_test_image, installed, packages, reset};
+use super::{apply, apply_printed, installed, packages, reset};
 use crate::common::TestResult;
 
 #[test]
+#[ignore = "needs the Arch container"]
 fn a_removal_that_takes_a_protected_dependency_along_is_refused() -> TestResult {
-    if !in_test_image() {
-        return Ok(());
-    }
-
     reset()?;
     Command::new("pacman")
         .args(["-S", "--noconfirm", "toolbox-test-on-protected"])
@@ -46,11 +43,8 @@ fn a_removal_that_takes_a_protected_dependency_along_is_refused() -> TestResult 
 }
 
 #[test]
+#[ignore = "needs the Arch container"]
 fn an_orphan_removal_keeps_the_protected_dependency_it_frees() -> TestResult {
-    if !in_test_image() {
-        return Ok(());
-    }
-
     reset()?;
     Command::new("pacman")
         .args(["-S", "--asdeps", "--noconfirm", "toolbox-test-on-protected"])

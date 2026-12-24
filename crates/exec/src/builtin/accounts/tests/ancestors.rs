@@ -77,7 +77,6 @@ fn a_new_account_s_home_is_checked_up_to_the_nearest_folder_that_exists() {
     assert!(text.contains("writable for everyone"), "{text}");
 }
 
-/// A new account's home may exist already, useradd then only takes it.
 #[test]
 fn a_new_account_s_existing_home_is_no_reason_to_refuse() {
     let dir = tempfile::tempdir().unwrap();

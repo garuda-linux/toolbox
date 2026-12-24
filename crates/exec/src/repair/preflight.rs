@@ -11,19 +11,13 @@ use std::collections::BTreeSet;
 use std::path::Path;
 
 use toolbox_plan::{
-    EFI_FIRMWARE, InstalledSystem, PartitionDevice, RepairRoot, RepairWork, RootAction,
+    EFI_FIRMWARE, InstalledSystem, LUKS, PartitionDevice, RepairRoot, RepairWork, RootAction,
+    is_esp,
 };
 
 pub use self::error::PreflightError;
 use super::below_repair_root;
 use super::disks::{DeviceNumber, DiskError, Kind, Links, Nodes, disks, kind, mounts, property};
-
-/// The partition type of an EFI system partition on a GPT disk, and its
-/// counterpart in an MBR partition table.
-const ESP_TYPES: [&str; 2] = ["c12a7328-f81f-11d2-ba4b-00a0c93ec93b", "0xef"];
-
-const ESP_FILE_SYSTEM: &str = "vfat";
-const LUKS: &str = "crypto_LUKS";
 
 /// The udev properties of a file system's type and a partition's type.
 const FS_TYPE: &str = "ID_FS_TYPE";
@@ -105,7 +99,9 @@ fn esp_device(system: &System<'_>, esp: &PartitionDevice) -> Result<DeviceNumber
 
     let device = expect(system, esp.as_str(), Kind::Partition)?;
 
-    if is_esp(system.root, device) {
+    let udev = |name| property(system.root, device, name).unwrap_or_default();
+
+    if is_esp(&udev(PART_TYPE), &udev(FS_TYPE)) {
         Ok(device)
     } else {
         Err(PreflightError::NoEsp(esp.to_string()))
@@ -153,13 +149,6 @@ fn expect(system: &System<'_>, path: &str, wanted: Kind) -> Result<DeviceNumber,
             Kind::Partition | Kind::Stacked => PreflightError::NoPartition(path.to_owned()),
         })
     }
-}
-
-fn is_esp(root: &Path, device: DeviceNumber) -> bool {
-    let partition_type = property(root, device, PART_TYPE).unwrap_or_default();
-
-    ESP_TYPES.contains(&partition_type.to_lowercase().as_str())
-        && property(root, device, FS_TYPE).as_deref() == Some(ESP_FILE_SYSTEM)
 }
 
 /// Fails when a disk behind `targets` holds anything the running system

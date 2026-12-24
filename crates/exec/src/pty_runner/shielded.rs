@@ -16,6 +16,7 @@ impl<'runner> Shielded<'runner> {
     }
 }
 
+// toolbox-lint: allow(deref-inheritance) A guard is a pointer to the runner it shields.
 impl Deref for Shielded<'_> {
     type Target = PtyRunner;
 

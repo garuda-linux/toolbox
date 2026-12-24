@@ -3,9 +3,9 @@ use std::os::unix::fs::PermissionsExt as _;
 
 use toolbox_plan::protocol::Outcome;
 
+use super::apply;
 use super::common::TestResult;
 use super::configs::write;
-use super::{apply, in_test_image};
 
 const FILE: &str = "/etc/systemd/network/toolbox-test-set-id";
 const BACKUP: &str = "/var/lib/garuda-toolbox/backups/etc/systemd/network/toolbox-test-set-id";
@@ -15,11 +15,8 @@ const NEW: &str = "token = new\n";
 /// What is written back as root never makes a file set-id, even when it
 /// was before.
 #[test]
+#[ignore = "needs the Arch container"]
 fn an_edit_drops_the_set_id_bits() -> TestResult {
-    if !in_test_image() {
-        return Ok(());
-    }
-
     fs::create_dir_all("/etc/systemd/network")?;
     fs::write(FILE, OLD)?;
     fs::set_permissions(FILE, fs::Permissions::from_mode(0o6754))?;

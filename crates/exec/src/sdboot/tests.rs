@@ -128,6 +128,23 @@ fn a_uki_whose_header_cannot_be_read_keeps_its_name_as_title() {
     assert_eq!(cut.uname, None);
 }
 
+/// The image's mount table with one more disk before the ESP, mounted at a
+/// Latin-1 name.
+#[test]
+fn a_mount_point_that_is_no_text_does_not_hide_the_esp() {
+    let dir = tempfile::tempdir().unwrap();
+    image(dir.path());
+    let disk = b"90 40 8:17 / /mnt/B\xE4r rw - ext4 /dev/sdb1 rw\n";
+
+    write(
+        dir.path(),
+        "proc/self/mountinfo",
+        &[disk, MOUNTINFO].concat(),
+    );
+
+    assert_eq!(menu(dir.path()).unwrap().entries.len(), 2);
+}
+
 /// The image's mount table without its ESP line.
 #[test]
 fn without_a_mounted_esp_there_is_no_menu() {
@@ -170,7 +187,7 @@ fn an_esp_far_down_a_long_mount_table_is_found() {
     assert!(matches!(
         menu(dir.path()),
         Err(SdBootError::Io(error))
-            if error.raw_os_error() == Some(rustix::io::Errno::FBIG.raw_os_error())
+            if error.kind() == std::io::ErrorKind::FileTooLarge
     ));
 }
 

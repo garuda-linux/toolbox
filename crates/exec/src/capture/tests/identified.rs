@@ -1,6 +1,3 @@
-//! The helper tells who asks by the peer of its stdin, which only a
-//! socket has.
-
 use std::sync::Arc;
 
 use super::{LIMIT, shell};

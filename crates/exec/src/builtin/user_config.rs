@@ -7,11 +7,10 @@
 #[cfg(test)]
 mod tests;
 
-use std::fs::{self, File};
-use std::io;
 use std::path::{Path, PathBuf};
+use std::{fs, io};
 
-use toolbox_fs::{Mode, Permissions, Replace};
+use toolbox_fs::{Mode, Permissions, Replace, absent_as_none, read_whole};
 use toolbox_plan::{MAX_CONFIG_BYTES, Rewrite, Toggle, UserConfigEdit};
 
 use super::settings::FileChange;
@@ -37,7 +36,7 @@ pub fn edit_user_config(
     wish: Toggle,
 ) -> io::Result<FileChange> {
     let target = resolve(&home.join(edit.path().as_str()))?;
-    let current = read_optional(&target)?;
+    let current = absent_as_none(read_whole(&target, MAX_CONFIG_BYTES))?;
     let rewrite = edit
         .rewrite(current.as_deref(), wish)
         .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))?;
@@ -62,15 +61,6 @@ pub(super) fn resolve(path: &Path) -> io::Result<PathBuf> {
         Ok(metadata) if metadata.file_type().is_symlink() => fs::canonicalize(path),
         Ok(_) => Ok(path.to_path_buf()),
         Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(path.to_path_buf()),
-        Err(error) => Err(error),
-    }
-}
-
-fn read_optional(path: &Path) -> io::Result<Option<Vec<u8>>> {
-    match File::open(path).and_then(|file| toolbox_fs::read_capped(file, MAX_CONFIG_BYTES)) {
-        Ok(Some(bytes)) => Ok(Some(bytes)),
-        Ok(None) => Err(io::ErrorKind::FileTooLarge.into()),
-        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
         Err(error) => Err(error),
     }
 }

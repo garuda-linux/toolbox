@@ -8,7 +8,7 @@ use toolbox_plan::{ConfigText, MergeResolve, StepId};
 use super::{Picked, merge_of, pacnew, system};
 use crate::config_file::WriteError;
 use crate::merge::{MergeError, Resolved, execute, resolve};
-use crate::test_support::{BACKUPS, printed, text};
+use crate::test_support::{BACKUPS, assert_failed, printed, text};
 
 const CURRENT: &str = "root ALL=(ALL:ALL) ALL\n";
 const NEW: &str = "root ALL=(ALL:ALL) ALL\n@includedir /etc/sudoers.d\n";
@@ -107,6 +107,72 @@ fn a_text_visudo_refuses_leaves_both_files_and_fails_the_step() {
 
     let said = printed(&events);
     assert!(said.contains("visudo refused"), "{said}");
+}
+
+#[test]
+fn a_check_without_a_verdict_does_not_blame_the_text() {
+    let failed = |cause| Outcome::Failed {
+        cause,
+        cleanup_failed: Vec::new(),
+    };
+
+    for answer in [
+        Outcome::Cancelled,
+        failed(Failure::Unknown),
+        failed(Failure::Signal { signal: 9_i32 }),
+    ] {
+        let root = sudoers();
+        let mut events = Vec::new();
+
+        let outcome = execute(
+            root.path(),
+            StepId::new(1),
+            &merge(Picked::Take, Some(CURRENT)),
+            &mut events,
+            |_command, _text, _sink| answer.clone(),
+        );
+
+        assert_eq!(outcome, answer);
+        assert_eq!(
+            printed(&events),
+            "visudo did not check the new text of /etc/sudoers, so both files stay as they are\r\n"
+        );
+        assert_eq!(bytes(&root, "etc/sudoers"), Some(CURRENT.into()));
+        assert_eq!(bytes(&root, "etc/sudoers.pacnew"), Some(NEW.into()));
+    }
+}
+
+/// Edit: a folder takes the copy's name while visudo runs, so the copy
+/// cannot be removed after the write.
+#[test]
+fn a_copy_that_cannot_be_removed_does_not_hide_the_write() {
+    let root = sudoers();
+    let copy = root.path().join("etc/sudoers.pacnew");
+    let mut events = Vec::new();
+
+    let outcome = execute(
+        root.path(),
+        StepId::new(1),
+        &merge(Picked::Take, Some(CURRENT)),
+        &mut events,
+        |_command, _text, _sink| {
+            fs::remove_file(&copy).unwrap();
+            fs::create_dir_all(&copy).unwrap();
+            Outcome::Succeeded
+        },
+    );
+
+    assert_failed(outcome);
+    assert_eq!(bytes(&root, "etc/sudoers"), Some(NEW.into()));
+
+    let said = printed(&events);
+    assert!(
+        said.starts_with(&format!(
+            "wrote /etc/sudoers, the previous version is /{BACKUPS}/etc/sudoers, \
+             but removing /etc/sudoers.pacnew failed: "
+        )),
+        "{said}"
+    );
 }
 
 #[test]

@@ -2,32 +2,32 @@ mod console;
 mod program;
 mod query;
 mod shielded;
+mod spawn;
+mod stops;
 #[cfg(test)]
 mod tests;
 
-use core::fmt;
-use core::sync::atomic::{AtomicBool, Ordering};
 use core::time::Duration;
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
 use std::sync::mpsc::{Receiver, RecvTimeoutError};
 use std::time::Instant;
 use std::{io, thread};
 
 pub use query::{QueryError, QueryKind};
+pub use stops::Stops;
 use toolbox_plan::procedure::{Builtin, Command, Program};
 use toolbox_plan::protocol::{Answer, Event, Outcome, TerminalSize as WireSize};
 use toolbox_plan::{Caller, ConfigText, SecretInput, StepId};
-use toolbox_pty::{Chunk, DEFAULT_SIZE, Exit, PtyCommand, Session, TerminalSize};
+use toolbox_pty::{Chunk, DEFAULT_SIZE, Exit, Session, TerminalSize};
 use zeroize::Zeroize as _;
 
-use self::program::{Cancel, after, filled, forward_rest, pty_command, read_system_lang, report};
+use self::program::{Cancel, forward_rest, report};
 use self::shielded::Shielded;
 use crate::apply::{EventSink, Runner};
 use crate::builtin::{self, SYSTEM_ROOT};
 pub use crate::environment::Environment;
 use crate::feed::feed;
-use crate::report::failure;
+use crate::report::captured;
 use crate::{aur, check};
 
 const POLL_INTERVAL: Duration = Duration::from_millis(50);
@@ -57,27 +57,28 @@ pub struct PtyRunner {
     size: TerminalSize,
     ending: Ending,
     guard: Guard,
+    /// The cancel found the running program ended already.
+    late: bool,
     /// The user's home for edits of their config files, `None` in the helper.
     home: Option<PathBuf>,
     /// Who started the helper, as the kernel names the peer of its stdin.
     caller: Option<Caller>,
-    /// Set from outside to cancel like [`Answer::Cancel`]: the helper's
-    /// signal handlers, which can do no more than set a flag.
-    stop: Option<Arc<AtomicBool>>,
+    stops: Stops,
 }
 
 impl PtyRunner {
     #[must_use = "a runner does nothing until it runs steps"]
-    pub const fn new(answers: Receiver<Answer>, environment: Environment) -> Self {
+    pub fn new(answers: Receiver<Answer>, environment: Environment) -> Self {
         Self {
             answers,
             environment,
             size: DEFAULT_SIZE,
             ending: Ending::Running,
             guard: Guard::Cancellable,
+            late: false,
             home: None,
             caller: None,
-            stop: None,
+            stops: Stops::default(),
         }
     }
 
@@ -96,26 +97,41 @@ impl PtyRunner {
         self
     }
 
-    /// Cancels once `stop` is set, as [`Answer::Cancel`] does. Programs run
-    /// in a session of their own, so a signal for the helper never reaches
-    /// them and the cleanup of a step still runs.
+    /// Finishes and cancels as `stops` counts signals. Programs run in a
+    /// session of their own, so a signal for the helper never reaches them
+    /// and the cleanup of a step still runs.
     #[must_use = "builder methods return the changed runner"]
-    pub fn stop_on(mut self, stop: Arc<AtomicBool>) -> Self {
-        self.stop = Some(stop);
+    pub fn stop_on(mut self, stops: Stops) -> Self {
+        self.stops = stops;
         self
     }
 
-    fn stop_requested(&self) -> bool {
-        self.stop
-            .as_ref()
-            .is_some_and(|stop| stop.load(Ordering::Relaxed))
+    /// What `ready` gives, asked again and again before the first step.
+    /// `None` after a cancel or a finish, and then no step starts.
+    pub fn wait_for<T>(&mut self, mut ready: impl FnMut() -> Option<T>) -> Option<T> {
+        loop {
+            if self.finish_requested() {
+                return None;
+            }
+
+            let found = ready();
+            if found.is_some() {
+                return found;
+            }
+
+            thread::sleep(POLL_INTERVAL);
+        }
     }
 
     fn cancel(&mut self, session: Option<&mut Session>) {
         if let Some(running) = session
             && self.stoppable()
         {
-            report(running.cancel(Instant::now()), "cancel");
+            if matches!(running.try_wait(), Ok(Some(_))) {
+                self.late = true;
+            } else {
+                report(running.cancel(Instant::now()), "cancel");
+            }
         }
 
         self.ending = Ending::Cancelled;
@@ -133,27 +149,39 @@ impl PtyRunner {
     }
 
     fn applied_cancel(&self) -> Cancel {
-        if self.ending == Ending::Cancelled && self.guard == Guard::Cancellable {
-            Cancel::Came
-        } else {
+        if self.ending != Ending::Cancelled || self.guard != Guard::Cancellable {
             Cancel::Absent
+        } else if self.late {
+            Cancel::Late
+        } else {
+            Cancel::Came
         }
     }
 
-    /// The next answer within `timeout`, `None` when none came. A set stop
-    /// flag and a closed channel arrive as a cancel, so every wait ends the
-    /// same way: nothing should keep running as root without a UI. A resize
-    /// is kept for the next program and handed on for the running one.
+    /// The next answer within `timeout`, `None` when none came. A counted
+    /// signal arrives as a finish or a cancel. A closed channel, an app that
+    /// is gone, arrives as one finish: no further step starts as root
+    /// without a UI, and the running one is not cut off, since a pacman
+    /// commit stopped halfway leaves files without their hooks. A resize is
+    /// kept for the next program and handed on for the running one.
     fn next_answer(&mut self, timeout: Duration) -> Option<Answer> {
-        if self.ending != Ending::Cancelled && self.stop_requested() {
-            tracing::info!("asked to stop by a signal");
+        if self.ending != Ending::Cancelled && self.stops.cancelled() {
+            tracing::info!("asked to stop now by a second signal");
             return Some(Answer::Cancel);
+        }
+
+        if self.ending == Ending::Running && self.stops.finishing() {
+            tracing::info!("asked by a signal to stop after the running step");
+            return Some(Answer::Finish);
         }
 
         let answer = match self.answers.recv_timeout(timeout) {
             Ok(answer) => answer,
-            Err(RecvTimeoutError::Timeout) => return None,
-            Err(RecvTimeoutError::Disconnected) => Answer::Cancel,
+            Err(RecvTimeoutError::Disconnected) if self.ending == Ending::Running => {
+                tracing::warn!("the app is gone, stopping after the running step");
+                Answer::Finish
+            }
+            Err(RecvTimeoutError::Timeout | RecvTimeoutError::Disconnected) => return None,
         };
 
         if let Answer::Resize { size } = answer {
@@ -231,34 +259,6 @@ impl PtyRunner {
         self.take_answers(None);
         self.ending == Ending::Cancelled
     }
-
-    fn execute(&mut self, step: StepId, command: &Command, sink: &mut dyn EventSink) -> Outcome {
-        let program = crate::located::program(command.program(), self.environment);
-        let filled = filled(command, self.caller, read_system_lang);
-        let pty = pty_command(&program, command, self.size, self.environment, &filled);
-
-        self.spawn_pty(step, command, &pty, sink)
-    }
-
-    /// Runs `pty` in a terminal and reports how it ended. `what` names the
-    /// program in the errors.
-    fn spawn_pty(
-        &mut self,
-        step: StepId,
-        what: &dyn fmt::Display,
-        pty: &PtyCommand,
-        sink: &mut dyn EventSink,
-    ) -> Outcome {
-        let mut session = match Session::spawn(pty) {
-            Ok(session) => session,
-            Err(error) => return failure(step, sink, format!("cannot start {what}: {error}")),
-        };
-
-        match self.pump(step, &mut session, sink) {
-            Ok(exit) => after(step, exit, self.applied_cancel(), sink),
-            Err(error) => failure(step, sink, format!("lost track of {what}: {error}")),
-        }
-    }
 }
 
 impl Runner for PtyRunner {
@@ -278,7 +278,7 @@ impl Runner for PtyRunner {
     /// See [`query::run`]. The stop flag ends it, an [`Answer::Cancel`]
     /// is only read once it returned.
     fn query(&mut self, command: &Command, kind: QueryKind) -> Result<Vec<String>, QueryError> {
-        let cancel = self.stop.clone().unwrap_or_default();
+        let cancel = self.stops.cancel_flag();
 
         let program = crate::located::program(command.program(), self.environment);
         query::run(program, command, kind, self.environment, &cancel)
@@ -332,10 +332,16 @@ impl Runner for PtyRunner {
             return Outcome::Cancelled;
         }
 
-        let cancel = self.stop.clone().unwrap_or_default();
+        let cancel = self.stops.cancel_flag();
         let checked = check::check(command, self.environment, text, &cancel);
 
-        check::report(step, command, check::CHECK_DEADLINE, checked, sink)
+        captured(
+            step,
+            (command, check::CHECK_DEADLINE),
+            checked,
+            str::to_owned,
+            sink,
+        )
     }
 
     fn caller(&self) -> Option<Caller> {

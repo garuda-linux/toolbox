@@ -8,9 +8,9 @@ mod handmade;
 use common::{TestResult, events, helper, outcomes, request};
 use handmade::request_line;
 use toolbox_plan::protocol::{Event, Mode, Outcome};
+use toolbox_plan::testing::grub::adds;
 use toolbox_plan::{
-    DefaultEntry, GrubSetting, GrubSettings, GrubTimeout, KernelParameters, PlymouthTheme,
-    RootAction,
+    DefaultEntry, GrubSetting, GrubSettings, GrubTimeout, PlymouthTheme, RootAction,
 };
 
 const GRUB_DEFAULTS: &str = "/etc/default/grub";
@@ -23,9 +23,7 @@ fn boot_actions_are_accepted_in_a_dry_run() -> TestResult {
     let settings = GrubSettings::new(vec![
         GrubSetting::Default(DefaultEntry::Saved),
         GrubSetting::Timeout(GrubTimeout::new(3)?),
-        GrubSetting::KernelParameters(
-            KernelParameters::parse("quiet splash").ok_or("no parameters")?,
-        ),
+        GrubSetting::KernelParameters(adds("quiet splash")),
         GrubSetting::SaveDefault(toolbox_plan::Toggle::On),
     ])?;
 
@@ -49,9 +47,9 @@ fn boot_actions_are_accepted_in_a_dry_run() -> TestResult {
 #[test]
 fn a_value_that_could_break_out_rejects_the_whole_request() -> TestResult {
     for action in [
-        r#"{"kind":"set-grub-settings","settings":[{"key":"kernel-parameters","value":["quiet\"; touch /tmp/pwned; \""]}]}"#,
-        r#"{"kind":"set-grub-settings","settings":[{"key":"kernel-parameters","value":["x=$(id)"]}]}"#,
-        r#"{"kind":"set-grub-settings","settings":[{"key":"kernel-parameters","value":["a\nGRUB_DEFAULT=0"]}]}"#,
+        r#"{"kind":"set-grub-settings","settings":[{"key":"kernel-parameters","value":{"add":["quiet\"; touch /tmp/pwned; \""],"remove":[]}}]}"#,
+        r#"{"kind":"set-grub-settings","settings":[{"key":"kernel-parameters","value":{"add":["x=$(id)"],"remove":[]}}]}"#,
+        r#"{"kind":"set-grub-settings","settings":[{"key":"kernel-parameters","value":{"add":["a\nGRUB_DEFAULT=0"],"remove":[]}}]}"#,
         r#"{"kind":"set-grub-settings","settings":[{"key":"default","value":{"entry":"a`id`"}}]}"#,
         r#"{"kind":"set-grub-settings","settings":[{"key":"background","value":"/etc/../root/a.png"}]}"#,
         r#"{"kind":"set-grub-settings","settings":[{"key":"background","value":"/etc/shadow"}]}"#,

@@ -15,14 +15,15 @@ toolbox-exec.workspace = true
 toolbox-plan.workspace = true
 close_fds.workspace = true
 log.workspace = true
-rustix = { workspace = true, features = ["process", "fs", "net", "termios", "stdio", "thread"] }
+rustix = { workspace = true, features = ["event", "process", "fs", "net", "termios", "stdio"] }
 signal-hook.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
 zeroize.workspace = true
 
 [dev-dependencies]
-rustix = { workspace = true, features = ["pty"] }
+toolbox-core.workspace = true
+rustix = { workspace = true, features = ["pty", "thread"] }
 toolbox-fs = { workspace = true, features = ["testing"] }
 toolbox-plan = { workspace = true, features = ["testing"] }
 toolbox-state = { workspace = true, features = ["testing"] }

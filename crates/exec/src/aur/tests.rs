@@ -12,6 +12,7 @@ use toolbox_plan::{
     AUR_BUILT, AUR_STORE, AccountId, BuildRun, Caller, InstallReason, PackageName, TargetList,
 };
 
+use super::route::RouteProblemError;
 use super::{Install, StageError, install, package_of, stage, unstage};
 use crate::aur::route::home_entry;
 
@@ -176,7 +177,7 @@ fn a_folder_others_may_write_fails() {
 
     assert!(matches!(
         staged(root.path(), &["octopi-git"]),
-        Err(StageError::Shared(_))
+        Err(StageError::Route(RouteProblemError::Shared(_)))
     ));
 }
 
@@ -188,7 +189,7 @@ fn a_file_others_may_write_fails() {
 
     assert!(matches!(
         staged(root.path(), &["octopi-git"]),
-        Err(StageError::Shared(_))
+        Err(StageError::Route(RouteProblemError::Shared(_)))
     ));
 }
 
@@ -222,7 +223,7 @@ fn a_folder_of_another_user_fails() {
             &run(),
             &packages(&["octopi-git"])
         ),
-        Err(StageError::Foreign(_))
+        Err(StageError::Route(RouteProblemError::Foreign(_)))
     ));
 }
 
@@ -253,7 +254,7 @@ fn the_home_of_the_caller_comes_from_passwd() {
     );
     assert!(matches!(
         home_entry(root.path(), AccountId::new(4242).unwrap()).map_err(StageError::from),
-        Err(StageError::NoAccount(4242))
+        Err(StageError::Route(RouteProblemError::NoAccount(4242)))
     ));
 }
 

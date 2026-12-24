@@ -4,16 +4,11 @@ use std::path::Path;
 use toolbox_plan::REPAIR_ROOT;
 use toolbox_plan::procedure::InitramfsRoot;
 
-use super::rebuild;
-
-fn install(root: &Path, path: &str) {
-    let file = root.join(path);
-    fs::create_dir_all(file.parent().unwrap()).unwrap();
-    fs::write(file, "").unwrap();
-}
+use super::install;
+use crate::rebuild::ukis;
 
 fn picked(root: &Path) -> Option<String> {
-    rebuild(root, InitramfsRoot::System).map(|command| command.to_string())
+    ukis(root, InitramfsRoot::System).map(|command| command.to_string())
 }
 
 #[test]
@@ -57,7 +52,7 @@ fn a_repair_runs_the_installed_systems_script_through_chroot() {
     install(root.path(), "usr/bin/kernel-install");
 
     assert_eq!(
-        rebuild(root.path(), InitramfsRoot::Repair).map(|command| command.to_string()),
+        ukis(root.path(), InitramfsRoot::Repair).map(|command| command.to_string()),
         Some(format!(
             "SYSTEMD_RELAX_ESP_CHECKS=1 chroot /{REPAIR_ROOT} /usr/lib/garuda/kernel-install-uki add"
         ))

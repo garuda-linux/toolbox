@@ -1,6 +1,4 @@
-use core::sync::atomic::{AtomicBool, Ordering};
 use core::time::Duration;
-use std::sync::Arc;
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::thread::{self, JoinHandle};
 
@@ -8,6 +6,7 @@ use toolbox_plan::StepId;
 use toolbox_plan::protocol::{Answer, Event};
 use toolbox_pty::{PtyCommand, Session};
 
+use super::super::Stops;
 use super::{Environment, PtyRunner};
 use crate::apply::{EventSink, Runner as _};
 
@@ -81,53 +80,27 @@ fn a_proceed_for_another_step_does_not_pass_the_gate() {
     assert!(!handle.join().unwrap());
 }
 
-/// Queues `answers` before the wait, then closes the app, and waits at the
-/// gate of `step`. Returns whether the gate was passed and what was reported.
-fn queued_wait(answers: Vec<Answer>, step: u32) -> (bool, Vec<Event>) {
-    let (app, receiver) = channel();
-    for answer in answers {
-        app.send(answer).unwrap();
-    }
-
-    drop(app);
-
-    let mut runner = PtyRunner::new(receiver, Environment::Clean);
-    let mut events = Vec::new();
-    let passed = runner.wait_to_proceed(StepId::new(step), &mut events);
-
-    (passed, events)
-}
-
 /// A proceed for step 2 sent before its own gate is dropped with the other
 /// stale answers, so it does not pass the gate.
 #[test]
 fn a_proceed_sent_before_the_gate_does_not_pass_it() {
-    let (passed, events) = queued_wait(vec![proceed(2)], 2);
+    let (app, answers) = channel();
+    app.send(proceed(2)).unwrap();
+    drop(app);
+
+    let mut runner = PtyRunner::new(answers, Environment::Clean);
+    let mut events = Vec::new();
+    let passed = runner.wait_to_proceed(StepId::new(2), &mut events);
 
     assert!(!passed);
     assert_eq!(events, [waiting(2)]);
 }
 
-/// The proceed for step 2 was sent for an earlier gate. The gate of step 3
-/// must not take it.
-#[test]
-fn a_proceed_for_an_earlier_gate_does_not_pass_a_later_one() {
-    let (passed, events) = queued_wait(vec![proceed(2)], 3);
-
-    assert!(!passed);
-    assert_eq!(events, [waiting(3)]);
-}
-
 #[test]
 fn a_proceed_at_the_gate_passes_it() {
-    let (app, answers) = channel();
-    let (handle, events) = waiting_at_gate(answers);
+    let (app, handle) = parked_at_gate();
 
-    assert_eq!(events.recv_timeout(SOON), Ok(waiting(2)));
-    app.send(Answer::Proceed {
-        step: StepId::new(2),
-    })
-    .unwrap();
+    app.send(proceed(2)).unwrap();
 
     assert!(handle.join().unwrap());
 }
@@ -135,10 +108,8 @@ fn a_proceed_at_the_gate_passes_it() {
 #[test]
 fn a_cancel_or_a_finish_at_the_gate_ends_the_wait() {
     for answer in [Answer::Cancel, Answer::Finish] {
-        let (app, answers) = channel();
-        let (handle, events) = waiting_at_gate(answers);
+        let (app, handle) = parked_at_gate();
 
-        assert_eq!(events.recv_timeout(SOON), Ok(waiting(2)));
         app.send(answer).unwrap();
 
         assert!(!handle.join().unwrap());
@@ -147,53 +118,48 @@ fn a_cancel_or_a_finish_at_the_gate_ends_the_wait() {
 
 #[test]
 fn a_gone_app_ends_the_wait() {
-    let (app, answers) = channel();
-    let (handle, events) = waiting_at_gate(answers);
+    let (app, handle) = parked_at_gate();
 
-    assert_eq!(events.recv_timeout(SOON), Ok(waiting(2)));
     drop(app);
 
     assert!(!handle.join().unwrap());
 }
 
-/// What SIGTERM sets in the helper. The app is still there, so only the
-/// flag can end the wait.
+/// The helper's first SIGTERM. The app is still there, so only the signal
+/// can end the wait.
 #[test]
-fn the_stop_flag_ends_the_wait() {
+fn one_signal_ends_the_wait() {
     let (_app, answers) = channel();
-    let stop = Arc::new(AtomicBool::new(false));
+    let stops = Stops::default();
     let (heard, events) = channel();
-    let flag = Arc::clone(&stop);
+    let counted = stops.clone();
 
     let handle = spawn(move || {
-        let mut runner = PtyRunner::new(answers, Environment::Clean).stop_on(flag);
+        let mut runner = PtyRunner::new(answers, Environment::Clean).stop_on(counted);
         runner.wait_to_proceed(StepId::new(2), &mut Heard(heard))
     });
 
     assert_eq!(events.recv_timeout(SOON), Ok(waiting(2)));
-    stop.store(true, Ordering::Relaxed);
+    stops.signal();
 
     assert!(!handle.join().unwrap());
 }
 
-/// Keystrokes and secrets have no program to reach at a gate. They must
-/// neither end the wait nor wait for a later step.
+/// Keystrokes and secrets have no program to reach at a gate. The answer
+/// after them still decides, so they neither pass the gate nor end the wait.
 #[test]
 fn input_at_the_gate_neither_passes_nor_stops_it() {
-    let (app, answers) = channel();
-    let (handle, events) = waiting_at_gate(answers);
+    for (answer, passes) in [(proceed(2), true), (Answer::Cancel, false)] {
+        let (app, handle) = parked_at_gate();
 
-    assert_eq!(events.recv_timeout(SOON), Ok(waiting(2)));
-    app.send(Answer::Input {
-        data: "yes\n".to_owned(),
-    })
-    .unwrap();
-    app.send(Answer::Proceed {
-        step: StepId::new(2),
-    })
-    .unwrap();
+        app.send(Answer::Input {
+            data: "yes\n".to_owned(),
+        })
+        .unwrap();
+        app.send(answer).unwrap();
 
-    assert!(handle.join().unwrap());
+        assert_eq!(handle.join().unwrap(), passes);
+    }
 }
 
 /// A proceed that arrives while a program runs is no answer to a gate that
@@ -201,10 +167,7 @@ fn input_at_the_gate_neither_passes_nor_stops_it() {
 #[test]
 fn a_proceed_during_a_step_is_not_kept_for_a_later_gate() {
     let (app, answers) = channel();
-    app.send(Answer::Proceed {
-        step: StepId::new(2),
-    })
-    .unwrap();
+    app.send(proceed(2)).unwrap();
     let mut runner = PtyRunner::new(answers, Environment::Clean);
     let mut session =
         Session::spawn(&PtyCommand::new("/bin/sh").args(["-c", "sleep 0.3"])).unwrap();

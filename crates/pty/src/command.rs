@@ -41,15 +41,6 @@ impl PtyCommand {
     }
 
     #[must_use = "the builder returns the changed command"]
-    pub fn arg<A>(mut self, arg: A) -> Self
-    where
-        A: AsRef<OsStr>,
-    {
-        self.args.push(arg.as_ref().to_owned());
-        self
-    }
-
-    #[must_use = "the builder returns the changed command"]
     pub fn args<I, A>(mut self, args: I) -> Self
     where
         I: IntoIterator<Item = A>,

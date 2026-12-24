@@ -2,7 +2,8 @@ use std::fs;
 use std::os::unix::fs::symlink;
 use std::path::Path;
 
-use toolbox_plan::KernelParameters;
+use toolbox_plan::testing::grub::adds;
+use toolbox_plan::{KernelParameters, ParametersChange};
 
 use super::write_kernel_cmdline;
 use crate::builtin::FileChange;
@@ -15,8 +16,10 @@ fn image(root: &Path) {
     fs::write(root.join("etc/kernel/cmdline"), CMDLINE).unwrap();
 }
 
-fn without_quiet() -> KernelParameters {
-    KernelParameters::parse(CMDLINE).unwrap().without("quiet")
+fn without_quiet() -> ParametersChange {
+    let image = KernelParameters::parse(CMDLINE).unwrap();
+
+    ParametersChange::between(&image, &image.clone().without("quiet"))
 }
 
 fn read(root: &Path, name: &str) -> String {
@@ -38,17 +41,47 @@ fn the_images_file_gets_the_list_and_keeps_the_old_one_beside_it() {
     assert_eq!(read(dir.path(), "cmdline.bak"), CMDLINE);
 }
 
-/// kernel-install falls back to `/proc/cmdline` without the file, so the
-/// page's list starts from there and the first write makes the file.
+/// Someone else added a word after the change was queued.
 #[test]
-fn a_missing_file_is_created_without_a_backup() {
+fn a_change_of_one_word_keeps_the_words_of_others() {
     let dir = tempfile::tempdir().unwrap();
-    fs::create_dir_all(dir.path().join("etc/kernel")).unwrap();
+    image(dir.path());
+    let theirs = format!("{} gt4b=1\n", CMDLINE.trim_end());
+    fs::write(dir.path().join("etc/kernel/cmdline"), theirs).unwrap();
 
     write_kernel_cmdline(dir.path(), &without_quiet()).unwrap();
 
-    assert!(read(dir.path(), "cmdline").starts_with("root=UUID="));
+    assert_eq!(
+        read(dir.path(), "cmdline"),
+        "root=UUID=cd2fff21-4bb7-40f3-a158-406f545e11e6 rootflags=subvol=@ rw loglevel=3 console=tty0 console=ttyS0,115200 gt4b=1\n"
+    );
+}
+
+#[test]
+fn a_change_of_one_word_starts_from_the_running_line_without_the_file() {
+    let dir = tempfile::tempdir().unwrap();
+    fs::create_dir_all(dir.path().join("etc/kernel")).unwrap();
+    fs::create_dir_all(dir.path().join("proc")).unwrap();
+    fs::write(dir.path().join("proc/cmdline"), CMDLINE).unwrap();
+
+    write_kernel_cmdline(dir.path(), &without_quiet()).unwrap();
+
+    let written = read(dir.path(), "cmdline");
+    assert!(written.starts_with("root=UUID="), "{written}");
+    assert!(!written.contains("quiet"), "{written}");
     assert!(!dir.path().join("etc/kernel/cmdline.bak").exists());
+}
+
+#[test]
+fn a_change_of_one_word_leaves_a_quoted_line_alone() {
+    let dir = tempfile::tempdir().unwrap();
+    image(dir.path());
+    let quoted = format!("{} dyndbg=\"file a +p\"\n", CMDLINE.trim_end());
+    fs::write(dir.path().join("etc/kernel/cmdline"), &quoted).unwrap();
+
+    write_kernel_cmdline(dir.path(), &without_quiet()).unwrap_err();
+
+    assert_eq!(read(dir.path(), "cmdline"), quoted);
 }
 
 #[test]
@@ -57,7 +90,7 @@ fn the_same_list_writes_nothing() {
     image(dir.path());
 
     assert_eq!(
-        write_kernel_cmdline(dir.path(), &KernelParameters::parse(CMDLINE).unwrap()).unwrap(),
+        write_kernel_cmdline(dir.path(), &adds("quiet")).unwrap(),
         FileChange::Unchanged
     );
     assert!(!dir.path().join("etc/kernel/cmdline.bak").exists());

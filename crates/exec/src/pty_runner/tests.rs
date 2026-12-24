@@ -4,12 +4,10 @@ mod caller;
 mod gates;
 mod late;
 mod shielded;
+mod signals;
 
-use core::sync::atomic::{AtomicBool, Ordering};
 use core::time::Duration;
 use std::path::Path;
-use std::sync::Arc;
-use std::thread;
 use std::time::Instant;
 
 use toolbox_plan::procedure::{Builtin, Command, Program};
@@ -17,7 +15,8 @@ use toolbox_plan::protocol::{Answer, Event, Outcome, TerminalSize};
 use toolbox_plan::{HomePath, Password, StepId, UserConfigEdit, UserName};
 use toolbox_pty::{DEFAULT_SIZE, Exit, PtyCommand, Session};
 
-use super::{Ending, Environment, Guard, PtyRunner, QueryKind, pty_command};
+use super::program::pty_command;
+use super::{Ending, Environment, Guard, PtyRunner, QueryKind};
 use crate::apply::Runner as _;
 use crate::test_support::{answer_after, printed};
 
@@ -49,62 +48,6 @@ fn a_program_that_closed_its_output_is_waited_for_without_spinning() {
     let spent = Duration::from_nanos(cpu_time() - before);
 
     assert!(spent < Duration::from_millis(100), "{spent:?} on the CPU");
-}
-
-/// What SIGTERM sets in the helper. The app is still there, so no answer
-/// and no closed channel says to stop.
-#[test]
-fn a_set_stop_flag_cancels_the_running_program_and_the_steps_after_it() {
-    let (_app, answers) = std::sync::mpsc::channel();
-    let stop = Arc::new(AtomicBool::new(false));
-    let mut runner = PtyRunner::new(answers, Environment::Clean).stop_on(Arc::clone(&stop));
-    let mut session =
-        Session::spawn(&PtyCommand::new("/bin/sh").args(["-c", "read -r line"])).unwrap();
-
-    let started = Instant::now();
-    let signal = thread::Builder::new()
-        .name("test-cancel".to_owned())
-        .spawn(move || {
-            thread::sleep(Duration::from_millis(200));
-            stop.store(true, Ordering::Relaxed);
-        })
-        .unwrap();
-
-    let exit = runner
-        .pump(StepId::new(1), &mut session, &mut Vec::<Event>::new())
-        .unwrap();
-
-    signal.join().unwrap();
-
-    assert_ne!(exit, Exit::Code(0));
-    assert!(started.elapsed() < Duration::from_secs(20));
-    assert_eq!(runner.ending, Ending::Cancelled);
-    assert_eq!(
-        runner.run(
-            StepId::new(2),
-            &Command::new(Program::Pacman),
-            &mut Vec::<Event>::new()
-        ),
-        Outcome::Cancelled
-    );
-}
-
-#[test]
-fn a_set_stop_flag_leaves_a_shielded_program_running_to_its_end() {
-    let (_app, answers) = std::sync::mpsc::channel();
-    let stop = Arc::new(AtomicBool::new(true));
-    let mut runner = PtyRunner::new(answers, Environment::Clean).stop_on(stop);
-    let mut session =
-        Session::spawn(&PtyCommand::new("/bin/sh").args(["-c", "sleep 0.3; exit 0"])).unwrap();
-
-    runner.guard = Guard::Shielded;
-
-    let exit = runner
-        .pump(StepId::new(1), &mut session, &mut Vec::<Event>::new())
-        .unwrap();
-
-    assert_eq!(exit, Exit::Code(0_i32));
-    assert_eq!(runner.ending, Ending::Cancelled);
 }
 
 fn runner_with(answers: Vec<Answer>) -> (PtyRunner, std::sync::mpsc::Sender<Answer>) {
@@ -207,22 +150,24 @@ fn answers_without_a_program_fail_nothing() {
     assert_eq!(runner.size.rows, 30_u16);
 }
 
-/// A closed channel means the app is gone: the step stops like on a
-/// cancel, and nothing keeps running as root without a UI.
+/// A closed channel means the app is gone: as on the first Ctrl+C the
+/// running program ends on its own, so a pacman commit is not cut off,
+/// and no further step starts.
 #[test]
-fn a_gone_app_cancels_the_step() {
+fn a_gone_app_lets_the_running_program_end_and_starts_no_further_step() {
     let (app, replies) = std::sync::mpsc::channel::<Answer>();
     drop(app);
     let mut runner = PtyRunner::new(replies, Environment::Clean);
+    let mut session =
+        Session::spawn(&PtyCommand::new("/bin/sh").args(["-c", "sleep 0.3; exit 0"])).unwrap();
 
-    assert_eq!(
-        runner.run(
-            StepId::new(1),
-            &Command::new(Program::Pacman),
-            &mut Vec::<Event>::new()
-        ),
-        Outcome::Cancelled
-    );
+    let exit = runner
+        .pump(StepId::new(1), &mut session, &mut Vec::<Event>::new())
+        .unwrap();
+
+    assert_eq!(exit, Exit::Code(0));
+    assert_eq!(runner.ending, Ending::Finishing);
+    assert!(runner.finish_requested());
 }
 
 /// Typed input reaches the program in the terminal: the script echoes the
@@ -281,7 +226,7 @@ fn a_cancel_behind_a_paste_the_program_never_reads_still_stops_it() {
     };
 
     let (mut runner, _app) = runner_with(vec![paste.clone(), paste, Answer::Cancel]);
-    let mut session = Session::spawn(&PtyCommand::new("sleep").arg("20")).unwrap();
+    let mut session = Session::spawn(&PtyCommand::new("sleep").args(["20"])).unwrap();
     let started = Instant::now();
 
     let exit = runner
@@ -380,4 +325,21 @@ fn inherited_steps_keep_the_users_environment() {
 
     assert!(home_in(Environment::Inherited).contains(&format!("home={home}.")));
     assert!(home_in(Environment::Clean).contains("home=."));
+}
+
+#[test]
+fn sudo_in_a_user_step_asks_in_english() {
+    let echo = Command::new(Program::Pacman).args(["-c", "echo \"$SUDO_PROMPT\""]);
+    let (mut runner, _app) = runner_with(Vec::new());
+    let shell = Path::new("/bin/sh");
+    let command = pty_command(shell, &echo, DEFAULT_SIZE, Environment::Inherited, &[]);
+    let mut session = Session::spawn(&command).unwrap();
+    let mut events = Vec::new();
+
+    runner
+        .pump(StepId::new(1), &mut session, &mut events)
+        .unwrap();
+
+    let asked = printed(&events);
+    assert!(asked.contains("[sudo] password for %p:"), "{asked}");
 }

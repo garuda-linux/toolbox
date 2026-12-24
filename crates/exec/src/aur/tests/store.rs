@@ -8,6 +8,7 @@ use toolbox_plan::protocol::Outcome;
 use toolbox_plan::{AUR_STORE, Caller, InstallReason};
 
 use super::{OCTOPI, octopi, passwd_with_caller, staged, system, uid};
+use crate::aur::route::RouteProblemError;
 use crate::aur::{StageError, empty_store, install};
 
 /// A crash between the stage and the cleanup leaves a run folder behind.
@@ -150,8 +151,6 @@ fn the_store_is_held_while_pacman_runs_and_free_after() {
     try_lock(&store).unwrap();
 }
 
-/// Whoever can open the store can lock it, and a held lock keeps every
-/// install of every user out.
 #[test]
 fn the_store_is_closed_to_other_users() {
     let (root, folder) = system();
@@ -174,8 +173,6 @@ fn the_store_is_closed_to_other_users() {
     assert_eq!(mode & 0o777, 0o700);
 }
 
-/// Every file is checked before the first one is copied, so a refusal
-/// leaves nothing of root's behind.
 #[test]
 fn a_refused_second_file_leaves_no_copy_of_the_first() {
     let (root, folder) = system();
@@ -186,7 +183,7 @@ fn a_refused_second_file_leaves_no_copy_of_the_first() {
 
     assert!(matches!(
         staged(root.path(), &["octopi-git", "alpm_octopi_utils-git"]),
-        Err(StageError::Shared(_))
+        Err(StageError::Route(RouteProblemError::Shared(_)))
     ));
     assert!(!root.path().join(AUR_STORE).join("1a2b").exists());
 }

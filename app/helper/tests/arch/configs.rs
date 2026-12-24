@@ -11,7 +11,7 @@ use toolbox_plan::{
 };
 
 use super::common::{TestResult, helper, request};
-use super::{apply, in_test_image, printed};
+use super::{apply, printed};
 
 const FOLDER: &str = "/etc/systemd/network";
 const FILE: &str = "/etc/systemd/network/toolbox-test-secret";
@@ -93,11 +93,8 @@ fn text(path: &str, content: &str) -> Result<FetchAnswer, Box<dyn Error>> {
 }
 
 #[test]
+#[ignore = "needs the Arch container"]
 fn a_file_only_root_reads_is_handed_out_as_text() -> TestResult {
-    if !in_test_image() {
-        return Ok(());
-    }
-
     fresh()?;
 
     let unreadable = Command::new("su")
@@ -114,11 +111,8 @@ fn a_file_only_root_reads_is_handed_out_as_text() -> TestResult {
 }
 
 #[test]
+#[ignore = "needs the Arch container"]
 fn an_edit_is_written_back_with_owner_mode_and_a_backup() -> TestResult {
-    if !in_test_image() {
-        return Ok(());
-    }
-
     fresh()?;
 
     let before = fs::metadata(FILE)?;
@@ -139,11 +133,8 @@ fn an_edit_is_written_back_with_owner_mode_and_a_backup() -> TestResult {
 }
 
 #[test]
+#[ignore = "needs the Arch container"]
 fn a_path_outside_the_config_folders_is_refused() -> TestResult {
-    if !in_test_image() {
-        return Ok(());
-    }
-
     for path in [
         "/etc/shadow",
         "/root/.bashrc",
@@ -188,11 +179,8 @@ fn a_path_outside_the_config_folders_is_refused() -> TestResult {
 /// A link is edited as the file it leads to: the helper resolves it,
 /// writes the target in the target's own folder and leaves the link.
 #[test]
+#[ignore = "needs the Arch container"]
 fn a_link_is_edited_as_its_target_and_stays_a_link() -> TestResult {
-    if !in_test_image() {
-        return Ok(());
-    }
-
     fresh()?;
 
     let link = format!("{FOLDER}/toolbox-test-link");
@@ -258,11 +246,8 @@ fn refused_link(name: &str, target: &str, reason: FetchRefusal, words: &str) -> 
 }
 
 #[test]
+#[ignore = "needs the Arch container"]
 fn a_link_out_of_the_config_folders_is_neither_read_nor_written() -> TestResult {
-    if !in_test_image() {
-        return Ok(());
-    }
-
     fresh()?;
 
     let victim = "/root/toolbox-test-victim";
@@ -304,11 +289,8 @@ fn a_link_out_of_the_config_folders_is_neither_read_nor_written() -> TestResult 
 }
 
 #[test]
+#[ignore = "needs the Arch container"]
 fn a_file_that_changed_meanwhile_is_kept() -> TestResult {
-    if !in_test_image() {
-        return Ok(());
-    }
-
     fresh()?;
     fs::write(FILE, "token = from someone else\n")?;
 
@@ -333,11 +315,8 @@ fn a_file_that_changed_meanwhile_is_kept() -> TestResult {
 /// backup appears. The app cannot build such a write, so the test swaps
 /// the path in the sent JSON.
 #[test]
+#[ignore = "needs the Arch container"]
 fn a_read_only_file_is_never_written() -> TestResult {
-    if !in_test_image() {
-        return Ok(());
-    }
-
     for path in ["/etc/sudoers", "/etc/passwd", "/etc/group"] {
         let kept = fs::read_to_string(path)?;
         let sent = request(Mode::Run, vec![write("/etc/fstab", "x\n", &kept)?])?
@@ -366,11 +345,8 @@ fn a_read_only_file_is_never_written() -> TestResult {
 /// Decoding checks the asked path only, so a link from a writable folder
 /// to a file the page only shows must end at the real path's check.
 #[test]
+#[ignore = "needs the Arch container"]
 fn a_link_to_a_read_only_file_is_never_written() -> TestResult {
-    if !in_test_image() {
-        return Ok(());
-    }
-
     fresh()?;
 
     let link = format!("{FOLDER}/toolbox-test-sudoers");

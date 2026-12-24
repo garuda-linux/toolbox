@@ -3,14 +3,17 @@
 //! `--overwrite=*` would otherwise turn into an option.
 
 use std::collections::BTreeSet;
+use std::path::Path;
 
-use toolbox_plan::procedure::Command;
+use toolbox_plan::procedure::{Command, STAYING_PACKAGES};
 use toolbox_plan::protocol::Outcome;
 use toolbox_plan::{PackageName, StepId, protection};
+use toolbox_pty::Exit;
 
-use super::{EventSink, Runner};
-use crate::QueryKind;
-use crate::report::{failure, note};
+use super::{EventSink, Runner, download};
+use crate::builtin::SYSTEM_ROOT;
+use crate::report::{ended, failure, note};
+use crate::{QueryError, QueryKind};
 
 /// Rounds until the query names nothing new to remove. A protected
 /// name is kept and named once, as each round lists it again.
@@ -82,25 +85,54 @@ pub(super) fn unless_protected(
     runner: &mut dyn Runner,
     sink: &mut dyn EventSink,
 ) -> Outcome {
-    let targets = match targets(step, preview, QueryKind::Listing, runner, sink) {
-        Ok(targets) => targets,
+    match unprotected(step, preview, runner, sink) {
+        Ok(_) => runner.run(step, run, sink),
+        Err(failed) => failed,
+    }
+}
+
+/// Downloads as if what the removal takes were gone already.
+pub(super) fn before_removal(
+    step: StepId,
+    preview: &Command,
+    run: &Command,
+    runner: &mut dyn Runner,
+    sink: &mut dyn EventSink,
+) -> Outcome {
+    let leaving = match unprotected(step, preview, runner, sink) {
+        Ok(leaving) => leaving,
         Err(failed) => return failed,
     };
 
+    download::without(Path::new(SYSTEM_ROOT), &leaving, || {
+        runner.run(step, run, sink)
+    })
+    .unwrap_or_else(|error| failure(step, sink, format!("/{STAYING_PACKAGES}: {error}")))
+}
+
+/// Every package the removal `preview` lists takes away, none of them
+/// protected.
+fn unprotected(
+    step: StepId,
+    preview: &Command,
+    runner: &mut dyn Runner,
+    sink: &mut dyn EventSink,
+) -> Result<Vec<PackageName>, Outcome> {
+    let targets = targets(step, preview, QueryKind::Listing, runner, sink)?;
     let protected = protected_names(&targets);
 
     if protected.is_empty() {
-        return runner.run(step, run, sink);
+        return Ok(targets);
     }
 
-    failure(
+    Err(failure(
         step,
         sink,
         format!(
             "nothing was removed, as this would also remove the protected {}",
             protected.join(" ")
         ),
-    )
+    ))
 }
 
 fn protected_names(names: &[PackageName]) -> Vec<&str> {
@@ -217,7 +249,7 @@ fn targets(
 ) -> Result<Vec<PackageName>, Outcome> {
     let lines = runner
         .query(query, kind)
-        .map_err(|error| failure(step, sink, format!("{query} failed: {error}")))?;
+        .map_err(|error| unanswered(step, query, &error, sink))?;
 
     lines
         .into_iter()
@@ -230,4 +262,41 @@ fn targets(
                 format!("{query} printed something unexpected: {error}"),
             )
         })
+}
+
+pub(super) fn unanswered(
+    step: StepId,
+    query: &Command,
+    error: &QueryError,
+    sink: &mut dyn EventSink,
+) -> Outcome {
+    // The Console is a terminal: a bare line feed would not return the cursor.
+    let said = |text: String| text.replace('\n', "\r\n");
+
+    match error {
+        QueryError::Capture(_) => failure(step, sink, said(format!("{query} failed: {error}"))),
+        QueryError::Ended {
+            command: _,
+            code: Some(code),
+            said: _,
+        } => note(
+            step,
+            sink,
+            said(error.to_string()),
+            ended(Exit::Code(*code)),
+        ),
+        QueryError::Ended {
+            command: _,
+            code: None,
+            said: _,
+        }
+        | QueryError::TooLarge {
+            command: _,
+            limit: _,
+        }
+        | QueryError::TimedOut {
+            command: _,
+            deadline: _,
+        } => failure(step, sink, said(error.to_string())),
+    }
 }

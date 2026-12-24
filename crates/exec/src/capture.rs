@@ -41,6 +41,7 @@ pub struct Policy<'input> {
     limit: usize,
     error_limit: usize,
     cap_is_error: bool,
+    own_group: bool,
     stdin: Stdin<'input>,
 }
 
@@ -100,12 +101,6 @@ pub enum CaptureError {
     TooLarge,
 }
 
-#[derive(Debug, thiserror::Error)]
-enum InputError {
-    #[error("the input is longer than a pipe surely holds")]
-    TooLong,
-}
-
 struct Tail {
     limit: usize,
     bytes: VecDeque<u8>,
@@ -123,6 +118,7 @@ impl<'input> Policy<'input> {
             limit,
             error_limit: MAX_ERROR_BYTES,
             cap_is_error: false,
+            own_group: true,
             stdin: Stdin::Null,
         }
     }
@@ -178,6 +174,15 @@ impl<'input> Policy<'input> {
             bytes: input,
             writer: Writer::Apart,
         };
+        self
+    }
+
+    /// The program stays in this process's group, for one that asks on the
+    /// terminal: only the foreground group may turn the echo off. A stop
+    /// then reaches the program alone.
+    #[must_use = "a policy is only described, nothing runs"]
+    pub const fn in_foreground(mut self) -> Self {
+        self.own_group = false;
         self
     }
 
@@ -271,7 +276,8 @@ pub fn capture(
     run_captured(command, environment, variables, policy, cancel).map(Captured::from)
 }
 
-/// `cancel` stops the wait and kills the process group. `variables` join
+/// `cancel` stops the wait and kills the process group, or the program
+/// alone with [`Policy::in_foreground`]. `variables` join
 /// the environment, a clean one too: they are the caller's fixed choice.
 ///
 /// # Errors
@@ -296,7 +302,7 @@ pub fn run_captured(
     {
         return Err(CaptureError::Failed(io::Error::new(
             io::ErrorKind::InvalidInput,
-            InputError::TooLong,
+            "the input is longer than a pipe surely holds",
         )));
     }
 
@@ -319,9 +325,12 @@ pub fn run_captured(
     command
         .stdin(stdin)
         .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        // Its own group, so a stop also reaches what the program started.
-        .process_group(0);
+        .stderr(Stdio::piped());
+
+    if policy.own_group {
+        // So a stop also reaches what the program started.
+        command.process_group(0);
+    }
 
     environment.apply(command, variables);
 
@@ -350,4 +359,21 @@ pub fn command_for(
 
     process.args(command.arguments());
     process
+}
+
+/// [`run_captured`] for a planned `command`, `program` as in [`command_for`].
+pub fn run_planned(
+    program: impl AsRef<OsStr>,
+    command: &toolbox_plan::procedure::Command,
+    environment: Environment,
+    policy: &Policy<'_>,
+    cancel: &Arc<AtomicBool>,
+) -> Result<Exited, CaptureError> {
+    run_captured(
+        &mut command_for(program, command),
+        environment,
+        command.variables(),
+        policy,
+        cancel,
+    )
 }

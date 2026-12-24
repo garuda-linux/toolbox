@@ -3,8 +3,10 @@
 //! async runtime.
 //!
 //! A caller spawns a [`Session`], reads its [`Chunk`]s and types into it.
-//! Cancelling and waiting are polled, so the only threads are the output
-//! reader and the input writer.
+//! Cancelling and waiting are polled, so a session's only threads are the
+//! output reader and the input writer. A session dropped before its
+//! program ended, or one that failed to start, adds a `pty-reap` thread
+//! that waits for the killed program.
 
 mod ansi;
 mod cancel;
@@ -15,6 +17,7 @@ mod session;
 mod size;
 mod spawn;
 mod style;
+mod suspend;
 #[cfg(any(test, feature = "testing"))]
 pub mod testing;
 mod writer;
@@ -26,5 +29,6 @@ pub use reader::Chunk;
 pub use runs::styled_lines;
 pub use session::{Exit, Session, has_ended};
 pub use size::{DEFAULT_SIZE, TerminalSize, clamped};
-pub use spawn::StageError;
+pub use spawn::{StageError, block_ctrl_z, ignore_quit};
 pub use style::{Color, Run, Style};
+pub use suspend::{heed_interrupt, suspend};

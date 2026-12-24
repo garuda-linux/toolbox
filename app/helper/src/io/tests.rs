@@ -60,7 +60,7 @@ fn the_first_line_is_the_request() {
 fn an_empty_stdin_is_rejected() {
     let error = read_request(&mut Cursor::new("")).unwrap_err();
 
-    assert_eq!(error, RequestError::Empty);
+    assert!(matches!(error, RequestError::Empty), "{error}");
 }
 
 #[test]
@@ -90,7 +90,7 @@ fn answers_after_the_request_arrive_in_order_and_garbage_is_skipped() {
 
     read_request(&mut input).unwrap();
 
-    let answers = spawn_answer_reader(input);
+    let answers = spawn_answer_reader(input, |_| {});
 
     let timeout = Duration::from_secs(5);
     assert_eq!(
@@ -103,17 +103,51 @@ fn answers_after_the_request_arrive_in_order_and_garbage_is_skipped() {
     answers.recv_timeout(timeout).unwrap_err();
 }
 
+/// A cancel padded with spaces to a line of `length` bytes, its newline
+/// included.
+fn padded_cancel(length: usize) -> String {
+    let cancel = r#"{"type":"cancel"}"#;
+
+    format!("{cancel}{}\n", " ".repeat(length - cancel.len() - 1))
+}
+
+#[test]
+fn an_answer_line_of_the_longest_length_is_read() {
+    let input = Cursor::new(padded_cancel(Answer::MAX_LINE_BYTES));
+
+    let answers = spawn_answer_reader(input, |_| {});
+
+    assert_eq!(
+        answers.recv_timeout(Duration::from_secs(5)),
+        Ok(Answer::Cancel)
+    );
+}
+
+#[test]
+fn an_answer_line_one_byte_too_long_is_skipped() {
+    let input = format!(
+        "{}{}",
+        padded_cancel(Answer::MAX_LINE_BYTES + 1),
+        encode(&Answer::Finish).unwrap()
+    );
+
+    let answers = spawn_answer_reader(Cursor::new(input), |_| {});
+    let timeout = Duration::from_secs(5);
+    assert_eq!(answers.recv_timeout(timeout), Ok(Answer::Finish));
+    answers.recv_timeout(timeout).unwrap_err();
+}
+
 #[test]
 fn an_overlong_answer_is_skipped_and_its_tail_is_never_an_answer() {
     let overlong = format!(
         "{}{}",
-        "x".repeat(MAX_LINE_BYTES),
+        "x".repeat(Answer::MAX_LINE_BYTES),
         encode(&Answer::Cancel).unwrap()
     );
 
     let input = Cursor::new(format!("{overlong}{}", encode(&Answer::Finish).unwrap()));
 
-    let answers = spawn_answer_reader(input);
+    let answers = spawn_answer_reader(input, |_| {});
     let timeout = Duration::from_secs(5);
     assert_eq!(answers.recv_timeout(timeout), Ok(Answer::Finish));
     answers.recv_timeout(timeout).unwrap_err();
@@ -124,7 +158,7 @@ fn a_non_utf8_answer_is_skipped() {
     let mut bytes = b"\xff\xfe\n".to_vec();
     bytes.extend_from_slice(encode(&Answer::Finish).unwrap().as_bytes());
 
-    let answers = spawn_answer_reader(Cursor::new(bytes));
+    let answers = spawn_answer_reader(Cursor::new(bytes), |_| {});
 
     assert_eq!(
         answers.recv_timeout(Duration::from_secs(5)),
@@ -171,7 +205,7 @@ fn the_secret_line_after_the_request_fills_its_step() {
     );
 
     // The answers behind the secret are still there for the runner.
-    let answers = spawn_answer_reader(input);
+    let answers = spawn_answer_reader(input, |_| {});
 
     assert_eq!(
         answers.recv_timeout(Duration::from_secs(5)),
@@ -196,7 +230,10 @@ fn a_missing_wrong_or_misplaced_secret_line_rejects_without_quoting_it() {
         let mut request = password_request(Mode::Run);
         let error = super::read_secrets(&mut Cursor::new(lines), &mut request).unwrap_err();
 
-        assert_eq!(error, RequestError::MissingSecret(StepId::new(2)));
+        assert!(
+            matches!(error, RequestError::MissingSecret(step) if step == StepId::new(2)),
+            "{error}"
+        );
         assert_eq!(secret_of(&request), None);
     }
 }
@@ -221,12 +258,13 @@ fn a_secret_that_breaks_a_rule_is_rejected_with_the_rule_not_the_text() {
         let line = format!("secret 2 {secret}\n");
         let error = super::read_secrets(&mut Cursor::new(line), &mut request).unwrap_err();
 
-        assert_eq!(
-            error,
-            RequestError::InvalidSecret {
-                step: StepId::new(2),
-                why
-            }
+        assert!(
+            matches!(
+                &error,
+                RequestError::InvalidSecret { step, why: refused }
+                    if *step == StepId::new(2) && *refused == why
+            ),
+            "{error}"
         );
         assert!(!error.to_string().contains(SECRET));
     }
@@ -264,10 +302,13 @@ fn a_full_answer_queue_holds_the_reader_back_and_drops_nothing() {
     let total = u64::try_from(all.len()).unwrap();
     let consumed = Arc::new(AtomicU64::new(0));
 
-    let answers = spawn_answer_reader(Watched {
-        input: Cursor::new(all),
-        consumed: Arc::clone(&consumed),
-    });
+    let answers = spawn_answer_reader(
+        Watched {
+            input: Cursor::new(all),
+            consumed: Arc::clone(&consumed),
+        },
+        |_| {},
+    );
 
     std::thread::sleep(Duration::from_millis(300));
 

@@ -12,7 +12,6 @@ use toolbox_plan::{
 };
 
 use super::common::{TestResult, events, helper, request};
-use super::in_test_image;
 use crate::repair_names::{MAPPER, MOUNT_FOLDER, PASSPHRASE};
 
 /// Names of the right shape that no machine has.
@@ -20,10 +19,13 @@ const ABSENT_VOLUME: &str = "/dev/mapper/toolbox-test-absent";
 const ABSENT_PARTITION: &str = "/dev/vdzzz999";
 const ABSENT_DISK: &str = "/dev/vdzzz";
 
-fn absent() -> bool {
-    [ABSENT_VOLUME, ABSENT_PARTITION, ABSENT_DISK]
-        .iter()
-        .all(|path| !Path::new(path).exists())
+fn assert_absent() {
+    for path in [ABSENT_VOLUME, ABSENT_PARTITION, ABSENT_DISK] {
+        assert!(
+            !Path::new(path).exists(),
+            "this machine has {path}, the test needs a device that is not there"
+        );
+    }
 }
 
 fn refused(
@@ -56,10 +58,9 @@ fn refused(
 }
 
 #[test]
+#[ignore = "needs the Arch container"]
 fn a_repair_of_a_device_that_is_not_there_runs_nothing() -> TestResult {
-    if !in_test_image() || !absent() {
-        return Ok(());
-    }
+    assert_absent();
 
     let existed = Path::new(MOUNT_FOLDER).exists();
     let reason = refused(
@@ -85,10 +86,9 @@ fn a_repair_of_a_device_that_is_not_there_runs_nothing() -> TestResult {
 }
 
 #[test]
+#[ignore = "needs the Arch container"]
 fn a_locked_partition_that_is_not_there_is_refused_without_showing_the_passphrase() -> TestResult {
-    if !in_test_image() || !absent() {
-        return Ok(());
-    }
+    assert_absent();
 
     let reason = refused(
         RootAction::RepairBoot {

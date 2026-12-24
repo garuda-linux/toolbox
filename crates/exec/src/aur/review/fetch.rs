@@ -10,7 +10,7 @@ use toolbox_text::OutsideText;
 use super::{Console, FETCH_CAP, FETCH_DEADLINE};
 use crate::apply::EventSink;
 use crate::capture::{CaptureError, Policy};
-use crate::report::{failure, output};
+use crate::report::{ending, failure, output};
 
 /// `paru -G` of every base, captured. Its lines name AUR packages and
 /// versions, which is outside text, so they are cleaned before they show.
@@ -56,7 +56,7 @@ pub(super) fn fetch(
         return Err(failure(
             step,
             sink,
-            format!("paru exited with {:?}", fetched.code),
+            format!("paru ended with {}", ending(fetched.code)),
         ));
     }
 

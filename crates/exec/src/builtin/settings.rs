@@ -1,4 +1,4 @@
-//! The files behind the System Settings page: `/etc/shells` (read only),
+//! The files behind the System Tweaks page: `/etc/shells` (read only),
 //! NetworkManager's drop-ins and garuda-update's config. Every write goes
 //! through the `secure` module, so a symlink planted in one of these
 //! folders leads nowhere.

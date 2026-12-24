@@ -1,4 +1,4 @@
-//! The files behind the Locales page: `/etc/locale.gen` and
+//! The files behind the Languages page: `/etc/locale.gen` and
 //! `/etc/locale.conf`. The edits are computed in `toolbox-plan` and written
 //! through the `secure` module, so only the wanted line changes and a
 //! symlink planted in `/etc` leads nowhere.

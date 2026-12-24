@@ -75,6 +75,22 @@ fn the_commands_variables_reach_the_program() {
     assert_eq!(query(&command, &Arc::default()).unwrap(), ["hello C.UTF-8"]);
 }
 
+/// A user's `LC_ALL` or `LC_MESSAGES` would win over `LANG` and translate
+/// the lines that are parsed.
+#[test]
+fn an_inherited_locale_gives_way_to_english() {
+    let answer = run(
+        SHELL,
+        &script("echo \"$LC_ALL\""),
+        QueryKind::Listing,
+        Environment::Inherited,
+        &Arc::default(),
+    )
+    .unwrap();
+
+    assert_eq!(answer, ["C.UTF-8"]);
+}
+
 #[test]
 fn a_failure_keeps_the_programs_words() {
     let error = query(
@@ -85,6 +101,18 @@ fn a_failure_keeps_the_programs_words() {
 
     assert!(error.to_string().contains("database is locked"), "{error}");
     assert!(error.to_string().contains("exit code 2"), "{error}");
+}
+
+#[test]
+fn a_failure_keeps_what_the_program_printed_on_both_outputs() {
+    let error = query(
+        &script("echo 'the reason'; echo 'it failed' >&2; exit 1"),
+        &Arc::default(),
+    )
+    .unwrap_err()
+    .to_string();
+
+    assert!(error.contains("the reason\nit failed"), "{error}");
 }
 
 #[test]

@@ -3,6 +3,8 @@
 
 mod oneshot;
 
+use std::path::Path;
+
 use oneshot::output as helper;
 use toolbox_plan::{FetchAnswer, FetchRefusal};
 
@@ -59,6 +61,7 @@ fn fetch_takes_no_file_the_catalog_does_not_name() -> TestResult {
         "/etc/davfs2/secrets",
         "/etc/systemd/network/wg0.netdev",
         "/boot/grub/grubenv",
+        "/boot/grub/grub.cfg",
         "/etc/garuda-toolbox-test/no-such-file.conf",
     ] {
         let output = helper(&["fetch", path])?;
@@ -106,16 +109,20 @@ fn a_readable_file_is_answered_as_text() -> TestResult {
     Ok(())
 }
 
-/// `/etc/os-release` is a link to a package's file in `/usr/lib` on Arch
-/// and into `/nix/store` on `NixOS`: both are followed and neither is
-/// handed out.
+/// `NixOS` links its config files into `/nix/store`, and some systems
+/// link one into `/run`: such a link is followed and never handed out. A
+/// system whose files are all plain has nothing to check.
 #[test]
 fn a_link_to_a_package_file_is_refused_on_one_line() -> TestResult {
-    if !std::fs::symlink_metadata("/etc/os-release").is_ok_and(|file| file.is_symlink()) {
+    let files = ["/etc/hosts", "/etc/locale.conf", "/etc/resolv.conf"];
+    let Some(link) = files
+        .into_iter()
+        .find(|file| leads_outside(Path::new(file)))
+    else {
         return Ok(());
-    }
+    };
 
-    let output = helper(&["fetch", "/etc/os-release"])?;
+    let output = helper(&["fetch", link])?;
 
     assert_eq!(output.status.code(), Some(0_i32));
     assert_eq!(
@@ -123,4 +130,8 @@ fn a_link_to_a_package_file_is_refused_on_one_line() -> TestResult {
         "{\"result\":\"refused\",\"reason\":\"outside\"}\n"
     );
     Ok(())
+}
+
+fn leads_outside(file: &Path) -> bool {
+    std::fs::canonicalize(file).is_ok_and(|real| !real.starts_with("/etc"))
 }

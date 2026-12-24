@@ -7,10 +7,10 @@ use std::fs;
 use std::path::Path;
 
 use toolbox_plan::protocol::{Mode, Outcome};
-use toolbox_plan::{KernelModule, RootAction};
+use toolbox_plan::{DriverKind, KernelModule, RootAction};
 
 use super::common::{TestResult, helper, request};
-use super::{apply, in_test_image, printed};
+use super::{apply, failed, printed};
 
 const OWN_FILE: &str = "/etc/modprobe.d/garuda-toolbox-blacklist.conf";
 const OTHER_FILE: &str = "/etc/modprobe.d/toolbox-test-other.conf";
@@ -26,11 +26,8 @@ fn blacklist(module: &str, blacklisted: bool) -> Result<RootAction, Box<dyn core
 /// Only the app's own file changes, never a file of a package or of the
 /// administrator.
 #[test]
+#[ignore = "needs the Arch container"]
 fn blacklisting_writes_the_apps_own_file_and_no_other() -> TestResult {
-    if !in_test_image() {
-        return Ok(());
-    }
-
     fs::create_dir_all("/etc/modprobe.d")?;
     fs::create_dir_all("/usr/lib/modprobe.d")?;
     fs::write(OTHER_FILE, "blacklist toolbox_test_a\n")?;
@@ -83,10 +80,12 @@ fn blacklisting_writes_the_apps_own_file_and_no_other() -> TestResult {
 /// No NetworkManager in the image: the strict load fails at its first
 /// part and never reaches `modprobe`.
 #[test]
+#[ignore = "needs the Arch container"]
 fn loading_a_module_fails_without_network_manager() -> TestResult {
-    if !in_test_image() || !Path::new("/usr/bin/modprobe").exists() {
-        return Ok(());
-    }
+    assert!(
+        Path::new("/usr/bin/modprobe").exists(),
+        "the image has no modprobe now, this test needs it"
+    );
 
     let output = helper(
         &["apply"],
@@ -94,6 +93,7 @@ fn loading_a_module_fails_without_network_manager() -> TestResult {
             Mode::Run,
             vec![RootAction::LoadModule {
                 module: KernelModule::new("toolbox_test_no_such_module")?,
+                driver: DriverKind::Other,
             }],
         )?,
     )?;
@@ -109,24 +109,17 @@ fn loading_a_module_fails_without_network_manager() -> TestResult {
 }
 
 #[test]
+#[ignore = "needs the Arch container"]
 fn unloading_a_module_that_is_not_there_fails() -> TestResult {
-    if !in_test_image() || !Path::new("/usr/bin/modprobe").exists() {
-        return Ok(());
-    }
+    assert!(
+        Path::new("/usr/bin/modprobe").exists(),
+        "the image has no modprobe now, this test needs it"
+    );
 
     let outcomes = apply(vec![RootAction::UnloadModule {
         module: KernelModule::new("toolbox_test_no_such_module")?,
     }])?;
 
-    assert!(
-        matches!(
-            outcomes.as_slice(),
-            [Outcome::Failed {
-                cause: _,
-                cleanup_failed: _
-            }]
-        ),
-        "{outcomes:?}"
-    );
+    assert!(failed(&outcomes), "{outcomes:?}");
     Ok(())
 }

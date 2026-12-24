@@ -9,7 +9,7 @@ use std::process::Command;
 use toolbox_plan::RootAction;
 use toolbox_plan::protocol::{Event, Mode, Outcome};
 
-use super::{apply, in_test_image, installed, packages, reset};
+use super::{apply, installed, packages, reset};
 use crate::common::{TestResult, events, helper, request};
 
 fn removal(names: &[&str]) -> Result<RootAction, Box<dyn Error>> {
@@ -26,11 +26,8 @@ fn installing(args: &[&str]) -> TestResult {
 }
 
 #[test]
+#[ignore = "needs the Arch container"]
 fn a_dependency_nothing_needs_is_removed() -> TestResult {
-    if !in_test_image() {
-        return Ok(());
-    }
-
     installing(&["-S", "--asdeps", "--noconfirm", "toolbox-test-dep"])?;
     assert!(installed("toolbox-test-dep"));
 
@@ -42,11 +39,8 @@ fn a_dependency_nothing_needs_is_removed() -> TestResult {
 }
 
 #[test]
+#[ignore = "needs the Arch container"]
 fn a_dependency_something_requires_stays_and_the_step_succeeds() -> TestResult {
-    if !in_test_image() {
-        return Ok(());
-    }
-
     installing(&["-S", "--noconfirm", "toolbox-test-a"])?;
     assert!(installed("toolbox-test-dep"));
 
@@ -58,11 +52,8 @@ fn a_dependency_something_requires_stays_and_the_step_succeeds() -> TestResult {
 }
 
 #[test]
+#[ignore = "needs the Arch container"]
 fn an_explicitly_installed_package_is_never_removed() -> TestResult {
-    if !in_test_image() {
-        return Ok(());
-    }
-
     installing(&["-S", "--noconfirm", "toolbox-test-dep"])?;
     assert!(installed("toolbox-test-dep"));
 
@@ -74,11 +65,8 @@ fn an_explicitly_installed_package_is_never_removed() -> TestResult {
 }
 
 #[test]
+#[ignore = "needs the Arch container"]
 fn a_protected_make_dependency_is_refused_before_anything_runs() -> TestResult {
-    if !in_test_image() {
-        return Ok(());
-    }
-
     installing(&["-S", "--noconfirm", "toolbox-test-on-protected"])?;
     assert!(installed("chaotic-mirrorlist"));
 
@@ -100,11 +88,8 @@ fn a_protected_make_dependency_is_refused_before_anything_runs() -> TestResult {
 /// A build installs its new packages without a reason, so they are explicit
 /// until the dependencies among them are marked.
 #[test]
+#[ignore = "needs the Arch container"]
 fn an_explicit_package_is_marked_as_a_dependency() -> TestResult {
-    if !in_test_image() {
-        return Ok(());
-    }
-
     installing(&["-S", "--noconfirm", "toolbox-test-dep"])?;
     let explicit = Command::new("pacman")
         .args(["-Qeq", "toolbox-test-dep"])

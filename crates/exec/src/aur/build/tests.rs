@@ -7,7 +7,7 @@ use std::time::SystemTime;
 
 use toolbox_plan::{AUR_BUILT, AUR_CLONE, BuildRun, PackageName};
 
-use super::{BuildError, prepare};
+use super::{BuildError, prepare, remove_installed};
 use crate::aur::built_folder;
 use crate::aur::review::UnreviewedError;
 use crate::aur::route::RouteProblemError;
@@ -68,7 +68,7 @@ fn a_linked_clone_is_refused_and_not_followed() {
     refused_naming_the_clone(&home);
 }
 
-/// Only a link or a file is no folder. Root opens any folder.
+/// Root opens any folder, so run as root this checks nothing.
 #[test]
 fn a_clone_that_cannot_be_opened_is_named_with_why() {
     let (_root, home) = ada_home();
@@ -139,8 +139,31 @@ fn old_run_folders_go_and_fresh_ones_and_links_stay() {
     assert!(target.join("keep").exists());
 }
 
-/// The folder is made with its mode set after the create, so the umask of
-/// this process, which tests share, is left alone.
+#[test]
+fn an_installed_run_goes_and_the_others_stay() {
+    let (_root, home) = ada_home();
+    let built = home.join(AUR_BUILT);
+    fs::create_dir_all(built.join("1a2b")).unwrap();
+    fs::create_dir_all(built.join("fresh")).unwrap();
+    fs::File::create(built.join("1a2b/octopi-git-1-1-any.pkg.tar.zst")).unwrap();
+
+    remove_installed(&home, &run()).unwrap();
+
+    assert!(!built.join("1a2b").exists());
+    assert!(built.join("fresh").is_dir());
+}
+
+#[test]
+fn a_run_that_is_gone_already_is_no_error() {
+    let (_root, home) = ada_home();
+
+    remove_installed(&home, &run()).unwrap();
+
+    fs::create_dir_all(home.join(AUR_BUILT)).unwrap();
+    remove_installed(&home, &run()).unwrap();
+}
+
+/// No other umask is tried here, as every test of the process shares it.
 #[test]
 fn the_run_folder_is_0700() {
     let (_root, home) = ada_home();

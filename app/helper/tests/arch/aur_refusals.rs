@@ -14,7 +14,7 @@ use super::aur::{
     HOME, PACKAGE, UNKNOWN_UID, account, build, built_file, install, piped, run_folder,
     store_is_empty,
 };
-use super::{in_test_image, installed, packages, printed, reset};
+use super::{installed, packages, printed, reset};
 use crate::common::{TestResult, outcomes, request};
 
 const fn refused(results: &[Outcome]) -> bool {
@@ -44,11 +44,8 @@ fn fresh(run: &str) -> TestResult {
 }
 
 #[test]
+#[ignore = "needs the Arch container"]
 fn a_pipe_on_stdin_names_no_caller_and_installs_nothing() -> TestResult {
-    if !in_test_image() {
-        return Ok(());
-    }
-
     fresh("piped")?;
 
     let text = request(
@@ -70,11 +67,8 @@ fn a_pipe_on_stdin_names_no_caller_and_installs_nothing() -> TestResult {
 }
 
 #[test]
+#[ignore = "needs the Arch container"]
 fn a_run_folder_writable_by_its_group_is_refused() -> TestResult {
-    if !in_test_image() {
-        return Ok(());
-    }
-
     fresh("group")?;
     fs::set_permissions(run_folder("group"), fs::Permissions::from_mode(0o770))?;
 
@@ -85,11 +79,8 @@ fn a_run_folder_writable_by_its_group_is_refused() -> TestResult {
 }
 
 #[test]
+#[ignore = "needs the Arch container"]
 fn a_cache_that_is_a_link_is_refused_and_nothing_is_moved() -> TestResult {
-    if !in_test_image() {
-        return Ok(());
-    }
-
     fresh("link")?;
 
     let cache = Path::new(HOME).join(".cache");
@@ -105,11 +96,8 @@ fn a_cache_that_is_a_link_is_refused_and_nothing_is_moved() -> TestResult {
 }
 
 #[test]
+#[ignore = "needs the Arch container"]
 fn an_uid_without_a_passwd_entry_is_refused() -> TestResult {
-    if !in_test_image() {
-        return Ok(());
-    }
-
     fresh("nobody")?;
 
     let text = refused_for(UNKNOWN_UID, "nobody")?;
@@ -119,11 +107,8 @@ fn an_uid_without_a_passwd_entry_is_refused() -> TestResult {
 }
 
 #[test]
+#[ignore = "needs the Arch container"]
 fn a_cache_owned_by_another_uid_is_refused() -> TestResult {
-    if !in_test_image() {
-        return Ok(());
-    }
-
     fresh("owner")?;
     let (uid, gid) = account()?;
     let cache = Path::new(HOME).join(".cache");
@@ -142,11 +127,8 @@ fn a_cache_owned_by_another_uid_is_refused() -> TestResult {
 }
 
 #[test]
+#[ignore = "needs the Arch container"]
 fn a_package_file_that_is_a_link_is_refused() -> TestResult {
-    if !in_test_image() {
-        return Ok(());
-    }
-
     fresh("linked")?;
 
     let file = built_file("linked")?;
@@ -160,11 +142,8 @@ fn a_package_file_that_is_a_link_is_refused() -> TestResult {
 }
 
 #[test]
+#[ignore = "needs the Arch container"]
 fn a_package_file_owned_by_another_uid_is_refused() -> TestResult {
-    if !in_test_image() {
-        return Ok(());
-    }
-
     fresh("foreign")?;
     chown(built_file("foreign")?, Some(0), Some(0))?;
 
@@ -179,11 +158,8 @@ fn a_package_file_owned_by_another_uid_is_refused() -> TestResult {
 
 /// pacman refuses the copy, and the store is emptied all the same.
 #[test]
+#[ignore = "needs the Arch container"]
 fn a_corrupt_package_fails_pacman_and_leaves_the_store_empty() -> TestResult {
-    if !in_test_image() {
-        return Ok(());
-    }
-
     fresh("corrupt")?;
     fs::write(built_file("corrupt")?, b"not a package")?;
 
@@ -194,11 +170,8 @@ fn a_corrupt_package_fails_pacman_and_leaves_the_store_empty() -> TestResult {
 }
 
 #[test]
+#[ignore = "needs the Arch container"]
 fn a_held_store_lock_makes_the_install_busy_and_touches_nothing() -> TestResult {
-    if !in_test_image() {
-        return Ok(());
-    }
-
     fresh("busy")?;
 
     let store = Path::new("/").join(AUR_STORE);

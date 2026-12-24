@@ -5,9 +5,9 @@ use toolbox_plan::{
     ConfigFilePath, ConfigWrite, FetchRefusal, Fingerprint, StepId, WritableConfigPath,
 };
 
-use super::super::{ReadError, WriteError, execute, refusal_text};
+use super::super::{ReadError, WriteError, execute, refusal_text, report};
 use super::text;
-use crate::test_support::printed;
+use crate::test_support::{assert_failed, printed};
 
 fn write(root: &std::path::Path, name: &str) -> (Outcome, String) {
     let mut events = Vec::new();
@@ -62,6 +62,26 @@ fn a_changed_file_is_not_overwritten() {
         }
     );
     assert!(text.contains("changed since it was opened"), "{text}");
+}
+
+#[test]
+fn a_failed_sync_does_not_hide_the_write() {
+    let mut events = Vec::new();
+
+    let outcome = report(
+        StepId::new(1),
+        "/etc/fstab",
+        "var/backups/etc/fstab",
+        Err(WriteError::Unsynced(std::io::Error::other("I/O error"))),
+        &mut events,
+    );
+
+    assert_failed(outcome);
+    assert_eq!(
+        printed(&events),
+        "wrote /etc/fstab, the previous version is /var/backups/etc/fstab, \
+         but its folder could not be synced: I/O error\r\n"
+    );
 }
 
 #[test]

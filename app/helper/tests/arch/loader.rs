@@ -5,11 +5,10 @@
 use std::path::Path;
 
 use toolbox_plan::RootAction;
-use toolbox_plan::protocol::Outcome;
 use toolbox_plan::sdboot::{LoaderChange, LoaderSetting, LoaderTimeout};
 
 use super::common::TestResult;
-use super::{apply, in_test_image};
+use super::{apply, failed};
 
 const PLACES: [&str; 3] = [
     "/efi/loader/loader.conf",
@@ -18,10 +17,12 @@ const PLACES: [&str; 3] = [
 ];
 
 #[test]
+#[ignore = "needs the Arch container"]
 fn without_a_mounted_esp_loader_settings_fail_and_write_nothing() -> TestResult {
-    if !in_test_image() || PLACES.iter().any(|place| Path::new(place).exists()) {
-        return Ok(());
-    }
+    assert!(
+        PLACES.iter().all(|place| !Path::new(place).exists()),
+        "the image has systemd-boot settings now, this test needs one without"
+    );
 
     let settings = LoaderChange::new(vec![LoaderSetting::Timeout(Some(LoaderTimeout::Seconds(
         5,
@@ -29,16 +30,7 @@ fn without_a_mounted_esp_loader_settings_fail_and_write_nothing() -> TestResult 
 
     let outcomes = apply(vec![RootAction::SetLoaderSettings { settings }])?;
 
-    assert!(
-        matches!(
-            outcomes.as_slice(),
-            [Outcome::Failed {
-                cause: _,
-                cleanup_failed: _
-            }]
-        ),
-        "{outcomes:?}"
-    );
+    assert!(failed(&outcomes), "{outcomes:?}");
     assert!(PLACES.iter().all(|place| !Path::new(place).exists()));
     Ok(())
 }

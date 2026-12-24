@@ -151,3 +151,53 @@ fn default_signals() -> io::Result<()> {
 
     Ok(())
 }
+
+/// Ignores Ctrl+\ in a child of the terminal's foreground process group.
+///
+/// The default would end it with a core dump. Call it between fork and
+/// exec, an ignored signal stays ignored across exec.
+///
+/// # Errors
+///
+/// When the disposition cannot be set.
+#[expect(
+    unsafe_code,
+    reason = "signal dispositions have no safe wrapper in rustix"
+)]
+pub fn ignore_quit() -> io::Result<()> {
+    // SAFETY: `signal` is async-signal-safe and touches no memory.
+    let previous = unsafe { libc::signal(libc::SIGQUIT, libc::SIG_IGN) };
+    if previous == libc::SIG_ERR {
+        return Err(io::Error::last_os_error());
+    }
+
+    Ok(())
+}
+
+/// Keeps Ctrl+Z from a child of the terminal's foreground process group, also
+/// from one that watches it. Its parent stops it with `SIGSTOP`.
+///
+/// Call it between fork and exec, a blocked signal stays blocked across exec.
+///
+/// # Errors
+///
+/// When the mask cannot be set.
+#[expect(unsafe_code, reason = "signal masks have no safe wrapper in rustix")]
+pub fn block_ctrl_z() -> io::Result<()> {
+    // SAFETY: an all-zero `sigset_t` is a valid value to fill.
+    let mut stop = unsafe { core::mem::zeroed::<libc::sigset_t>() };
+
+    // SAFETY: `stop` lives on this frame for the call.
+    unsafe { libc::sigemptyset(&raw mut stop) };
+
+    // SAFETY: as above.
+    unsafe { libc::sigaddset(&raw mut stop, libc::SIGTSTP) };
+
+    // SAFETY: async-signal-safe, `stop` lives on this frame for the call.
+    let set = unsafe { libc::sigprocmask(libc::SIG_BLOCK, &raw const stop, ptr::null_mut()) };
+    if set != 0_i32 {
+        return Err(io::Error::last_os_error());
+    }
+
+    Ok(())
+}

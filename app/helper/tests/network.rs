@@ -7,7 +7,7 @@ mod handmade;
 use common::{TestResult, events, helper, outcomes, request};
 use handmade::request_line;
 use toolbox_plan::protocol::{Event, Mode, Outcome};
-use toolbox_plan::{KernelModule, RootAction};
+use toolbox_plan::{DriverKind, KernelModule, RootAction};
 
 const BLACKLIST: &str = "/etc/modprobe.d/garuda-toolbox-blacklist.conf";
 
@@ -20,6 +20,7 @@ fn module_actions_are_accepted_in_a_dry_run() -> TestResult {
     let actions = vec![
         RootAction::LoadModule {
             module: module.clone(),
+            driver: DriverKind::Wireless,
         },
         RootAction::UnloadModule {
             module: module.clone(),
@@ -42,11 +43,11 @@ fn module_actions_are_accepted_in_a_dry_run() -> TestResult {
 #[test]
 fn a_module_name_that_could_be_an_option_or_a_path_is_rejected() -> TestResult {
     for action in [
-        r#"{"kind":"load-module","module":"--remove"}"#,
+        r#"{"kind":"load-module","module":"--remove","driver":"other"}"#,
         r#"{"kind":"unload-module","module":"-a"}"#,
-        r#"{"kind":"load-module","module":"../../tmp/evil"}"#,
+        r#"{"kind":"load-module","module":"../../tmp/evil","driver":"other"}"#,
         r#"{"kind":"set-module-blacklisted","module":"wl\ninstall wl /bin/sh","blacklisted":true}"#,
-        r#"{"kind":"load-module","module":"wl nouveau"}"#,
+        r#"{"kind":"load-module","module":"wl nouveau","driver":"other"}"#,
     ] {
         let output = helper(&["apply"], &request_line("dry-run", action))?;
         let first = events(&output)?.into_iter().next();

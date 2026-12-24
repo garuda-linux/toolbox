@@ -45,7 +45,7 @@ impl PtyRunner {
             );
         };
 
-        let cancel = self.stop.clone().unwrap_or_default();
+        let cancel = self.stops.cancel_flag();
         match aur::build::prepare(
             home,
             (makepkg, git),
@@ -65,7 +65,7 @@ impl Console for PtyRunner {
     }
 
     fn stop(&self) -> Arc<AtomicBool> {
-        self.stop.clone().unwrap_or_default()
+        self.stops.cancel_flag()
     }
 
     /// The capture runs on a thread of its own, so the answers are read

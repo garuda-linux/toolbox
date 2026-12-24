@@ -18,9 +18,9 @@ use toolbox_plan::{
 
 use super::common::{TestResult, helper, outcomes, request};
 use super::users::{forget, new_user, passwd_entry, user};
-use super::{apply, in_test_image, printed};
+use super::{apply, printed};
 
-const HOMES: &str = "/srv/toolbox-test-homes";
+pub const HOMES: &str = "/srv/toolbox-test-homes";
 
 fn placed(
     name: &str,
@@ -45,7 +45,7 @@ fn at(folder: &str) -> Result<HomeDirectory, Box<dyn Error>> {
     Ok(HomeDirectory::new(format!("{HOMES}/{folder}"))?)
 }
 
-fn moved(name: &str, folder: &str, files: HomeFiles) -> Result<RootAction, Box<dyn Error>> {
+pub fn moved(name: &str, folder: &str, files: HomeFiles) -> Result<RootAction, Box<dyn Error>> {
     Ok(RootAction::SetHomeFolder {
         user: user(name)?,
         change: HomeChange {
@@ -53,6 +53,28 @@ fn moved(name: &str, folder: &str, files: HomeFiles) -> Result<RootAction, Box<d
             files,
         },
     })
+}
+
+/// Moves the home of `name` and returns what the failed step printed.
+pub fn refused(name: &str, folder: &str) -> Result<String, Box<dyn Error>> {
+    let run = helper(
+        &["apply"],
+        &request(Mode::Run, vec![moved(name, folder, HomeFiles::Move)?])?,
+    )?;
+
+    assert!(
+        matches!(
+            outcomes(&run)?.as_slice(),
+            [Outcome::Failed {
+                cause: _,
+                cleanup_failed: _
+            }]
+        ),
+        "{}",
+        run.stdout
+    );
+
+    printed(&run)
 }
 
 fn fields(name: &str) -> Result<Vec<String>, Box<dyn Error>> {
@@ -66,7 +88,7 @@ fn uid_of(name: &str) -> Result<u32, Box<dyn Error>> {
         .parse()?)
 }
 
-fn home_of(name: &str) -> Result<String, Box<dyn Error>> {
+pub fn home_of(name: &str) -> Result<String, Box<dyn Error>> {
     Ok(fields(name)?
         .get(5)
         .ok_or("no home folder in the entry")?
@@ -75,7 +97,7 @@ fn home_of(name: &str) -> Result<String, Box<dyn Error>> {
 
 /// An empty folder for the homes of one test, whatever an earlier run
 /// left behind.
-fn fresh_homes() -> TestResult {
+pub fn fresh_homes() -> TestResult {
     // A missing folder is the wanted state already.
     fs::remove_dir_all(HOMES).ok();
     fs::create_dir_all(HOMES)?;
@@ -83,11 +105,8 @@ fn fresh_homes() -> TestResult {
 }
 
 #[test]
+#[ignore = "needs the Arch container"]
 fn a_user_gets_the_asked_home_folder_and_user_id() -> TestResult {
-    if !in_test_image() {
-        return Ok(());
-    }
-
     let name = "toolbox-test-user-placed";
     forget(&[name], &[]);
     fresh_homes()?;
@@ -116,11 +135,8 @@ fn a_user_gets_the_asked_home_folder_and_user_id() -> TestResult {
 }
 
 #[test]
+#[ignore = "needs the Arch container"]
 fn a_user_without_a_home_folder_gets_none_and_a_system_account_a_system_id() -> TestResult {
-    if !in_test_image() {
-        return Ok(());
-    }
-
     let homeless = "toolbox-test-user-homeless";
     let service = "toolbox-test-user-service";
     forget(&[homeless, service], &[]);
@@ -143,11 +159,8 @@ fn a_user_without_a_home_folder_gets_none_and_a_system_account_a_system_id() -> 
 }
 
 #[test]
+#[ignore = "needs the Arch container"]
 fn useradd_refuses_a_user_id_that_is_taken() -> TestResult {
-    if !in_test_image() {
-        return Ok(());
-    }
-
     let first = "toolbox-test-user-first";
     let second = "toolbox-test-user-second";
     forget(&[first, second], &[]);
@@ -194,11 +207,8 @@ fn useradd_refuses_a_user_id_that_is_taken() -> TestResult {
 }
 
 #[test]
+#[ignore = "needs the Arch container"]
 fn a_home_folder_moves_with_its_files_or_only_in_the_entry() -> TestResult {
-    if !in_test_image() {
-        return Ok(());
-    }
-
     let name = "toolbox-test-user-mover";
     forget(&[name], &[]);
     fresh_homes()?;
@@ -235,11 +245,8 @@ fn a_home_folder_moves_with_its_files_or_only_in_the_entry() -> TestResult {
 }
 
 #[test]
+#[ignore = "needs the Arch container"]
 fn a_move_onto_an_existing_folder_fails_and_changes_nothing() -> TestResult {
-    if !in_test_image() {
-        return Ok(());
-    }
-
     let name = "toolbox-test-user-blocked";
     forget(&[name], &[]);
     fresh_homes()?;
@@ -247,22 +254,7 @@ fn a_move_onto_an_existing_folder_fails_and_changes_nothing() -> TestResult {
 
     assert_eq!(apply(vec![new_user(name, &[])?])?, [Outcome::Succeeded]);
 
-    let run = helper(
-        &["apply"],
-        &request(Mode::Run, vec![moved(name, "taken", HomeFiles::Move)?])?,
-    )?;
-
-    assert!(
-        matches!(
-            outcomes(&run)?.as_slice(),
-            [Outcome::Failed {
-                cause: _,
-                cleanup_failed: _
-            }]
-        ),
-        "{}",
-        run.stdout
-    );
+    refused(name, "taken")?;
     assert_eq!(home_of(name)?, format!("/home/{name}"));
     assert!(Path::new("/home").join(name).is_dir());
 
@@ -272,29 +264,15 @@ fn a_move_onto_an_existing_folder_fails_and_changes_nothing() -> TestResult {
 }
 
 #[test]
+#[ignore = "needs the Arch container"]
 fn the_home_folder_of_root_stays() -> TestResult {
-    if !in_test_image() {
-        return Ok(());
-    }
-
     let before = passwd_entry("root")?;
-    let run = helper(
-        &["apply"],
-        &request(Mode::Run, vec![moved("root", "root", HomeFiles::Move)?])?,
-    )?;
+    let said = refused("root", "root")?;
 
     assert!(
-        matches!(
-            outcomes(&run)?.as_slice(),
-            [Outcome::Failed {
-                cause: _,
-                cleanup_failed: _
-            }]
-        ),
-        "{}",
-        run.stdout
+        said.contains("the user id 0, outside 1000 to 60000"),
+        "{said}"
     );
-    assert!(printed(&run)?.contains("the user id 0, outside 1000 to 60000"));
     assert_eq!(passwd_entry("root")?, before);
     assert!(Path::new("/root").is_dir());
     Ok(())
@@ -305,11 +283,8 @@ fn the_home_folder_of_root_stays() -> TestResult {
 /// folder is fine. Only root can give a folder to another user, so this
 /// runs here and not in the unit tests.
 #[test]
+#[ignore = "needs the Arch container"]
 fn a_move_below_a_folder_of_another_user_fails_and_below_its_own_succeeds() -> TestResult {
-    if !in_test_image() {
-        return Ok(());
-    }
-
     let name = "toolbox-test-user-owner";
     forget(&[name], &[]);
     fresh_homes()?;
@@ -321,30 +296,9 @@ fn a_move_below_a_folder_of_another_user_fails_and_below_its_own_succeeds() -> T
     fs::create_dir_all(&foreign)?;
     std::os::unix::fs::chown(&foreign, Some(4713), None)?;
 
-    let run = helper(
-        &["apply"],
-        &request(
-            Mode::Run,
-            vec![moved(name, "foreign/moved", HomeFiles::Move)?],
-        )?,
-    )?;
+    let said = refused(name, "foreign/moved")?;
 
-    assert!(
-        matches!(
-            outcomes(&run)?.as_slice(),
-            [Outcome::Failed {
-                cause: _,
-                cleanup_failed: _
-            }]
-        ),
-        "{}",
-        run.stdout
-    );
-    assert!(
-        printed(&run)?.contains("belongs to user id 4713"),
-        "{}",
-        printed(&run)?
-    );
+    assert!(said.contains("belongs to user id 4713"), "{said}");
     assert_eq!(home_of(name)?, format!("/home/{name}"));
 
     std::os::unix::fs::chown(&foreign, Some(uid_of(name)?), None)?;
@@ -354,6 +308,39 @@ fn a_move_below_a_folder_of_another_user_fails_and_below_its_own_succeeds() -> T
         [Outcome::Succeeded]
     );
     assert_eq!(home_of(name)?, format!("{HOMES}/foreign/moved"));
+
+    forget(&[name], &[]);
+    fs::remove_dir_all(HOMES).ok();
+    Ok(())
+}
+
+/// usermod alone would name the new folder in `/etc/passwd` and then fail
+/// to move the old one into itself.
+#[test]
+#[ignore = "needs the Arch container"]
+fn a_move_into_the_own_home_folder_fails_and_changes_nothing() -> TestResult {
+    let name = "toolbox-test-user-inside";
+    forget(&[name], &[]);
+    fresh_homes()?;
+
+    assert_eq!(
+        apply(vec![placed(
+            name,
+            NewHome::At(at("own")?),
+            None,
+            AccountKind::Person
+        )?])?,
+        [Outcome::Succeeded]
+    );
+
+    let own = Path::new(HOMES).join("own");
+    fs::write(own.join("note.txt"), "kept\n")?;
+
+    let said = refused(name, "own/sub")?;
+
+    assert!(said.contains("inside the home folder of"), "{said}");
+    assert_eq!(home_of(name)?, format!("{HOMES}/own"));
+    assert_eq!(fs::read_to_string(own.join("note.txt"))?, "kept\n");
 
     forget(&[name], &[]);
     fs::remove_dir_all(HOMES).ok();

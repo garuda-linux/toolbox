@@ -2,11 +2,14 @@ use std::fs;
 use std::os::unix::fs::symlink;
 use std::path::{Path, PathBuf};
 
+use toolbox_plan::protocol::{Event, Outcome};
+use toolbox_plan::testing::grub::adds;
 use toolbox_plan::{
     DefaultEntry, GrubPicture, GrubSetting, GrubSettings, GrubTimeout, KernelParameters,
+    ParametersChange, ParametersChangeError, StepId,
 };
 
-use super::{GrubError, edit_grub_defaults};
+use super::{GrubError, edit_grub_defaults, execute};
 use crate::builtin::FileChange;
 use crate::test_support::mode;
 
@@ -53,11 +56,53 @@ fn settings() -> GrubSettings {
     GrubSettings::new(vec![
         GrubSetting::Default(DefaultEntry::Saved),
         GrubSetting::Timeout(GrubTimeout::new(10).unwrap()),
-        GrubSetting::KernelParameters(KernelParameters::parse("quiet loglevel=3 splash").unwrap()),
+        GrubSetting::KernelParameters(adds("quiet loglevel=3 splash")),
         GrubSetting::SaveDefault(toolbox_plan::Toggle::On),
         GrubSetting::Background(Some(GrubPicture::new("/usr/share/my-wall.png").unwrap())),
     ])
     .unwrap()
+}
+
+/// Adds `splash`, asked for while the line was the captured one.
+fn adds_splash() -> GrubSettings {
+    let captured = KernelParameters::parse("quiet loglevel=3").unwrap();
+    let wanted = KernelParameters::parse("quiet loglevel=3 splash").unwrap();
+    let change = ParametersChange::between(&captured, &wanted);
+
+    GrubSettings::new(vec![GrubSetting::KernelParameters(change)]).unwrap()
+}
+
+fn with_line(line: &str) -> String {
+    BEFORE.replacen("'quiet loglevel=3'", line, 1)
+}
+
+/// The change: someone else added `gt4b=1` to the captured line.
+#[test]
+fn a_parameter_someone_else_added_stays() {
+    let root = system(with_line("'quiet loglevel=3 gt4b=1'").as_bytes());
+
+    edit_grub_defaults(root.path(), &adds_splash()).unwrap();
+
+    assert_eq!(
+        fs::read_to_string(file(root.path())).unwrap(),
+        with_line("\"quiet loglevel=3 gt4b=1 splash\"")
+    );
+}
+
+/// The change: the captured line got a quoted value, then a `$` only a
+/// shell can work out.
+#[test]
+fn a_line_written_by_hand_is_not_changed_word_by_word() {
+    for custom in ["'quiet acpi_osi=\"Windows 2015\"'", "\"quiet $EXTRA\""] {
+        let before = with_line(custom);
+        let root = system(before.as_bytes());
+
+        assert!(matches!(
+            edit_grub_defaults(root.path(), &adds_splash()),
+            Err(GrubError::Parameters(ParametersChangeError::Custom))
+        ));
+        assert_eq!(fs::read_to_string(file(root.path())).unwrap(), before);
+    }
 }
 
 #[test]
@@ -65,11 +110,41 @@ fn several_settings_are_one_write_that_keeps_every_other_byte() {
     let root = system(BEFORE.as_bytes());
 
     assert_eq!(
-        edit_grub_defaults(root.path(), &settings()).unwrap(),
+        edit_grub_defaults(root.path(), &settings()).unwrap().change,
         FileChange::Written
     );
     assert_eq!(fs::read_to_string(file(root.path())).unwrap(), after());
     assert_eq!(mode(&file(root.path())), 0o644);
+}
+
+/// The timeout and another variable were set by hand after the change was
+/// queued: the queued value wins, the Console names what it replaced, and
+/// the variable nobody queued stays.
+#[test]
+fn an_edit_made_meanwhile_is_kept_or_named() {
+    let outside = BEFORE
+        .replacen("\nGRUB_TIMEOUT=5\n", "\nGRUB_TIMEOUT=9\n", 1)
+        .replacen("\nGRUB_DEFAULT=0\n", "\nGRUB_DEFAULT=2\n", 1);
+
+    let root = system(outside.as_bytes());
+    let queued = GrubSettings::new(vec![GrubSetting::Timeout(GrubTimeout::new(7).unwrap())]);
+    let mut events = Vec::new();
+
+    let outcome = execute(root.path(), StepId::new(1), &queued.unwrap(), &mut events);
+
+    assert_eq!(outcome, Outcome::Succeeded);
+    assert_eq!(
+        fs::read_to_string(file(root.path())).unwrap(),
+        outside.replacen("\nGRUB_TIMEOUT=9\n", "\nGRUB_TIMEOUT=7\n", 1)
+    );
+
+    let printed =
+        ["GRUB_TIMEOUT=7 replaces 9", "wrote /etc/default/grub"].map(|line| Event::Output {
+            step: StepId::new(1),
+            data: format!("{line}\r\n"),
+        });
+
+    assert_eq!(events, printed);
 }
 
 #[test]
@@ -96,7 +171,7 @@ fn a_file_that_already_says_it_is_not_written() {
     let root = system(after().as_bytes());
 
     assert_eq!(
-        edit_grub_defaults(root.path(), &settings()).unwrap(),
+        edit_grub_defaults(root.path(), &settings()).unwrap().change,
         FileChange::Unchanged
     );
     assert!(!root.path().join("etc/default/grub.bak").exists());
@@ -149,4 +224,23 @@ fn a_file_that_is_no_text_stays_untouched() {
         fs::read(file(root.path())).unwrap(),
         [b'G', 0xff, 0xfe, b'\n']
     );
+}
+
+/// The change: a comment line in Latin-1 at the end of the captured file.
+#[test]
+fn a_file_that_is_no_utf8_names_the_line_and_stays() {
+    let before = [BEFORE.as_bytes(), b"# men\xfc\n"].concat();
+    let root = system(&before);
+
+    let refused = edit_grub_defaults(root.path(), &settings()).unwrap_err();
+
+    assert_eq!(
+        refused.to_string(),
+        format!(
+            "line {} holds a character that is not saved as UTF-8, so the file stays as it is. \
+             Save it as UTF-8 in an editor and try again",
+            BEFORE.lines().count() + 1
+        )
+    );
+    assert_eq!(fs::read(file(root.path())).unwrap(), before);
 }

@@ -1,0 +1,14 @@
+Id=cups.socket
+ActiveState=inactive
+
+Id=NetworkManager.service
+ActiveState=active
+Type=dbus
+
+Id=qemu-guest-agent.service
+ActiveState=active
+Type=simple
+
+Id=systemd-tmpfiles-clean.service
+ActiveState=inactive
+Type=oneshot

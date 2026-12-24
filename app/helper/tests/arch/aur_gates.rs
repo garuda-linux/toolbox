@@ -8,7 +8,7 @@ use toolbox_plan::protocol::{Answer, Event, Outcome, PROTOCOL_VERSION, encode};
 use toolbox_plan::{RootAction, StepId};
 
 use super::aur::piped;
-use super::{in_test_image, installed, packages, reset};
+use super::{installed, packages, reset};
 use crate::common::{Run, TestResult, events, outcomes};
 
 /// The request of `actions` as steps `1..`, with a gate before each step
@@ -57,11 +57,8 @@ fn started(run: &Run, step: u32) -> Result<bool, Box<dyn Error>> {
 }
 
 #[test]
+#[ignore = "needs the Arch container"]
 fn a_step_behind_a_gate_runs_after_the_app_proceeds() -> TestResult {
-    if !in_test_image() {
-        return Ok(());
-    }
-
     reset()?;
     let text = gated(&install_then_gated_remove()?, &[2])?;
     let run = piped(&text, |step| Some(Answer::Proceed { step }))?;
@@ -90,11 +87,8 @@ fn a_step_behind_a_gate_runs_after_the_app_proceeds() -> TestResult {
 }
 
 #[test]
+#[ignore = "needs the Arch container"]
 fn a_cancel_at_a_gate_runs_nothing_after_it() -> TestResult {
-    if !in_test_image() {
-        return Ok(());
-    }
-
     reset()?;
     let text = gated(&install_then_gated_remove()?, &[2])?;
     let run = piped(&text, |_step| Some(Answer::Cancel))?;
@@ -108,16 +102,35 @@ fn a_cancel_at_a_gate_runs_nothing_after_it() -> TestResult {
 /// A closed stdin is what an app that went away leaves behind: the same
 /// nothing runs after the gate.
 #[test]
+#[ignore = "needs the Arch container"]
 fn a_closed_stdin_at_a_gate_runs_nothing_after_it() -> TestResult {
-    if !in_test_image() {
-        return Ok(());
-    }
-
     reset()?;
     let text = gated(&install_then_gated_remove()?, &[2])?;
     let run = piped(&text, |_step| None)?;
 
     assert!(!started(&run, 3)?, "{}", run.stdout);
     assert!(installed("toolbox-test-a"));
+    Ok(())
+}
+
+/// A stop sent while pkexec still asked lies in the socket before the helper
+/// starts. Many tries, as a reader that is late loses only some.
+#[test]
+#[ignore = "needs the Arch container"]
+fn a_finish_sent_with_the_request_starts_no_step() -> TestResult {
+    reset()?;
+    let actions = [RootAction::InstallPackages {
+        packages: packages(&["toolbox-test-a"])?,
+    }];
+
+    let text = format!("{}{}", gated(&actions, &[])?, encode(&Answer::Finish)?);
+    for _ in 0..30_u8 {
+        let run = piped(&text, |step| Some(Answer::Proceed { step }))?;
+
+        assert!(!started(&run, 1)?, "{}", run.stdout);
+        assert_eq!(outcomes(&run)?, [Outcome::Cancelled]);
+    }
+
+    assert!(!installed("toolbox-test-a"));
     Ok(())
 }

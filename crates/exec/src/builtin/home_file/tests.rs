@@ -2,6 +2,7 @@ use std::os::unix::fs::{PermissionsExt as _, symlink};
 use std::path::Path;
 use std::{fs, io};
 
+use toolbox_fs::testing::as_person;
 use toolbox_plan::{ConfigText, Fingerprint, HomePath, HomeWrite, MAX_CONFIG_BYTES};
 
 use super::{HomeFileError, write_home_file};
@@ -117,4 +118,23 @@ fn a_file_past_the_cap_is_left_alone() {
     );
     assert_eq!(read(home.path(), FILE), padded);
     assert!(!home.path().join(BACKUP).exists());
+}
+
+#[test]
+fn a_link_into_a_folder_the_user_cannot_write_keeps_no_backup() {
+    let home = tempfile::tempdir().unwrap();
+    let locked = home.path().join("locked");
+    fs::create_dir_all(&locked).unwrap();
+    fs::create_dir_all(home.path().join(".config")).unwrap();
+    fs::write(locked.join("kwinrc"), OLD).unwrap();
+    symlink(locked.join("kwinrc"), home.path().join(FILE)).unwrap();
+    fs::set_permissions(home.path(), fs::Permissions::from_mode(0o755)).unwrap();
+    fs::set_permissions(&locked, fs::Permissions::from_mode(0o555)).unwrap();
+
+    let written = as_person(|| write_home_file(home.path(), &write(&new(), OLD.as_bytes())));
+    fs::set_permissions(&locked, fs::Permissions::from_mode(0o755)).unwrap();
+
+    assert!(written.is_err());
+    assert!(!home.path().join(BACKUP).exists());
+    assert_eq!(read(&locked, "kwinrc"), OLD);
 }

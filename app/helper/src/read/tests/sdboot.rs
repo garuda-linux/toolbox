@@ -5,8 +5,6 @@ use toolbox_plan::protocol::{ProgramAnswer, ReadKind};
 
 use super::{program, ran};
 
-/// The one program a password-less read runs: bootctl, with its fixed
-/// argument and no input, in a clean environment.
 #[test]
 fn sdboot_default_runs_bootctl_list_as_its_only_program() {
     let dir = tempfile::tempdir().unwrap();

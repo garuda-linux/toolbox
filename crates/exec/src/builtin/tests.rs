@@ -1,4 +1,5 @@
 mod arms;
+mod downloads;
 
 use std::fs;
 use std::os::unix::fs::symlink;
@@ -66,6 +67,26 @@ fn a_process_that_has_the_lock_open_keeps_it() {
         LockRemoval::Held { pid: 777 }
     );
     assert!(lock.exists());
+}
+
+/// Only the path the lock has counts, not its name alone.
+#[test]
+fn a_lock_of_the_same_name_in_another_folder_is_no_hold() {
+    let dir = tempfile::tempdir().unwrap();
+    let proc_root = dir.path().join("proc");
+    let lock = dir.path().join("db.lck");
+    let elsewhere = dir.path().join("chroot");
+    let other = elsewhere.join("db.lck");
+
+    fs::write(&lock, "").unwrap();
+    fs::create_dir_all(&elsewhere).unwrap();
+    fs::write(&other, "").unwrap();
+    process(&proc_root, "777", &[&other]);
+
+    assert_eq!(
+        remove_database_lock(&proc_root, &lock).unwrap(),
+        LockRemoval::Removed
+    );
 }
 
 #[test]

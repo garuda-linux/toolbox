@@ -10,12 +10,13 @@ use std::process::Command;
 
 use toolbox_plan::protocol::{Mode, Outcome, decode};
 use toolbox_plan::{
-    AccountKind, FullName, GroupName, HomeFolder, NewHome, NewUser, NewUserParts, Password,
-    RootAction, ShadowLocks, ShellPath, StepId, UserName,
+    AccountKind, AccountMark, FullName, GroupName, HomeDirectory, HomeFolder, NewHome, NewUser,
+    NewUserParts, Password, RootAction, ShadowLocks, ShellPath, StepId, UserId, UserName,
+    UserRemoval,
 };
 
 use super::common::{Run, TestResult, helper, outcomes, request};
-use super::{apply, in_test_image, printed};
+use super::{apply, printed};
 
 pub const SECRET: &str = "Toolbox test: pass phrase 4711";
 pub const SECOND_SECRET: &str = "another-Secret:with:colons";
@@ -142,11 +143,8 @@ pub fn locked(name: &str) -> Result<Option<bool>, Box<dyn Error>> {
 }
 
 #[test]
+#[ignore = "needs the Arch container"]
 fn a_user_is_added_with_a_password_that_never_shows() -> TestResult {
-    if !in_test_image() {
-        return Ok(());
-    }
-
     let name = "toolbox-test-user-add";
     forget(&[name], &[]);
 
@@ -189,11 +187,8 @@ fn a_user_is_added_with_a_password_that_never_shows() -> TestResult {
 }
 
 #[test]
+#[ignore = "needs the Arch container"]
 fn the_root_account_is_neither_locked_nor_removed() -> TestResult {
-    if !in_test_image() {
-        return Ok(());
-    }
-
     let before = passwd_entry("root")?;
     let locked_before = locked("root")?;
 
@@ -204,7 +199,7 @@ fn the_root_account_is_neither_locked_nor_removed() -> TestResult {
         },
         RootAction::DeleteUser {
             user: user("root")?,
-            home: HomeFolder::Delete,
+            removal: HomeFolder::Delete.into(),
         },
     ] {
         let run = helper(&["apply"], &request(Mode::Run, vec![action])?)?;
@@ -230,11 +225,8 @@ fn the_root_account_is_neither_locked_nor_removed() -> TestResult {
 }
 
 #[test]
+#[ignore = "needs the Arch container"]
 fn a_user_is_removed_with_or_without_the_home() -> TestResult {
-    if !in_test_image() {
-        return Ok(());
-    }
-
     let kept = "toolbox-test-user-keep";
     let gone = "toolbox-test-user-gone";
     forget(&[kept, gone], &[]);
@@ -249,11 +241,11 @@ fn a_user_is_removed_with_or_without_the_home() -> TestResult {
         apply(vec![
             RootAction::DeleteUser {
                 user: user(kept)?,
-                home: HomeFolder::Keep
+                removal: HomeFolder::Keep.into()
             },
             RootAction::DeleteUser {
                 user: user(gone)?,
-                home: HomeFolder::Delete
+                removal: HomeFolder::Delete.into()
             },
         ])?,
         [Outcome::Succeeded, Outcome::Succeeded]
@@ -264,6 +256,60 @@ fn a_user_is_removed_with_or_without_the_home() -> TestResult {
     assert!(Path::new("/home").join(kept).is_dir());
     assert!(!Path::new("/home").join(gone).exists());
 
+    // A second removal finds nobody: it ends well, and the folder that is
+    // left is named and not touched.
+    let again = helper(
+        &["apply"],
+        &request(
+            Mode::Run,
+            vec![RootAction::DeleteUser {
+                user: user(kept)?,
+                removal: HomeFolder::Delete.into(),
+            }],
+        )?,
+    )?;
+
+    assert_eq!(outcomes(&again)?, [Outcome::Skipped]);
+    assert!(printed(&again)?.contains(&format!("/home/{kept} is still there and was not deleted")));
+    assert!(Path::new("/home").join(kept).is_dir());
+
     forget(&[kept, gone], &[]);
+    Ok(())
+}
+
+/// The account and its folder are made anew with another id, as after a
+/// removal that was queued for the first one.
+#[test]
+#[ignore = "needs the Arch container"]
+fn a_newer_account_of_the_name_is_not_removed() -> TestResult {
+    let name = "toolbox-test-user-anew";
+    forget(&[name], &[]);
+    assert_eq!(apply(vec![new_user(name, &[])?])?, [Outcome::Succeeded]);
+
+    let entry = passwd_entry(name)?;
+    let uid: u32 = entry.split(':').nth(2).ok_or("no user id")?.parse()?;
+
+    let removal = |then: u32| -> Result<Vec<RootAction>, Box<dyn Error>> {
+        Ok(vec![RootAction::DeleteUser {
+            user: user(name)?,
+            removal: UserRemoval {
+                home: HomeFolder::Delete,
+                account: Some(AccountMark {
+                    uid: UserId::new(then)?,
+                    home: Some(HomeDirectory::new(format!("/home/{name}"))?),
+                }),
+            },
+        }])
+    };
+
+    let refused = helper(&["apply"], &request(Mode::Run, removal(uid + 1)?)?)?;
+
+    assert!(printed(&refused)?.contains("This is another account, so it stays"));
+    assert_eq!(passwd_entry(name)?, entry);
+    assert!(Path::new("/home").join(name).is_dir());
+
+    assert_eq!(apply(removal(uid)?)?, [Outcome::Succeeded]);
+    assert_eq!(passwd_entry(name)?, "");
+    assert!(!Path::new("/home").join(name).exists());
     Ok(())
 }

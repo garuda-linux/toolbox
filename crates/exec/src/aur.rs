@@ -18,13 +18,14 @@ use std::path::{Path, PathBuf};
 
 use rustix::fs::{AtFlags, FileType, FlockOperation, Mode, OFlags};
 use rustix::io::Errno;
+use toolbox_fs::absent_as_none;
 use toolbox_plan::procedure::{Command, Program};
 use toolbox_plan::protocol::Outcome;
 use toolbox_plan::{
     AUR_STORE, AccountId, BuildRun, Caller, InstallReason, PackageName, TargetList,
 };
 
-use self::route::owned_and_closed;
+use self::route::{RouteProblemError, owned_and_closed};
 use crate::secure::{self, DIR_FLAGS, READ_FLAGS};
 
 /// Without `NONBLOCK` a fifo in the place of a package would hold the
@@ -59,10 +60,8 @@ pub struct Install<'step> {
 
 #[derive(Debug, thiserror::Error)]
 pub enum StageError {
-    #[error("{0} does not belong to the user who asked")]
-    Foreign(String),
-    #[error("{0} may be written by other users")]
-    Shared(String),
+    #[error(transparent)]
+    Route(#[from] RouteProblemError),
     #[error("{0} is no regular file")]
     NotRegular(String),
     #[error("another install of built packages is using /{AUR_STORE}")]
@@ -73,8 +72,6 @@ pub enum StageError {
     NotBuilt(PackageName),
     #[error("more than one package file was built for {0}")]
     Ambiguous(PackageName),
-    #[error("user id {0} has no account in /etc/passwd")]
-    NoAccount(u32),
     /// The helper learns the caller from its stdin socket. Started any other
     /// way it does not know whose home to read.
     #[error("the helper does not know who asked, so it reads no built package")]
@@ -95,8 +92,8 @@ impl StageError {
     }
 }
 
-/// The package a file of makepkg holds, from `<name>-<pkgver>-<pkgrel>-<arch>.pkg.tar`
-/// and one of [`COMPRESSIONS`].
+/// The package a file of makepkg holds, from
+/// `<name>-<pkgver>-<pkgrel>-<arch>.pkg.tar` and one of [`COMPRESSIONS`].
 /// pkgver, pkgrel and arch hold no `-`, so the name is all before them.
 fn package_of(file: &str) -> Option<&str> {
     let stem = COMPRESSIONS
@@ -124,26 +121,22 @@ pub fn install(
     let caller = caller.ok_or(StageError::NoCaller)?;
     let home = route::home_entry(root, caller.account())?;
     let _held = hold_store(root)?;
-    let copies = stage(root, caller, &home, built.run, built.packages).inspect_err(|_| {
-        // A copy that failed halfway leaves a part of it.
-        if let Err(error) = unstage(root, built.run) {
-            tracing::warn!("the copies of build run {} stay: {error}", built.run);
-        }
-    })?;
+    let outcome = stage(root, caller, &home, built.run, built.packages).map(|copies| {
+        pacman(
+            &Command::new(Program::Pacman)
+                .arg("-U")
+                .args(built.reason.pacman_flag())
+                .args(["--noconfirm", "--"])
+                .args(copies.iter().map(|copy| copy.display().to_string())),
+        )
+    });
 
-    let command = Command::new(Program::Pacman)
-        .arg("-U")
-        .args(built.reason.pacman_flag())
-        .args(["--noconfirm", "--"])
-        .args(copies.iter().map(|copy| copy.display().to_string()));
-
-    let outcome = pacman(&command);
-
+    // Also after a stage that failed halfway, which leaves a part of a copy.
     if let Err(error) = unstage(root, built.run) {
         tracing::warn!("the copies of build run {} stay: {error}", built.run);
     }
 
-    Ok(outcome)
+    outcome
 }
 
 /// The store, locked until the descriptor closes. Every stage empties the
@@ -217,11 +210,7 @@ fn unstage(root: &Path, run: &BuildRun) -> Result<(), StageError> {
         return Ok(());
     };
 
-    let name = CString::new(run.as_str())
-        .map_err(io::Error::other)
-        .map_err(StageError::at(run.as_str()))?;
-
-    remove_run_folder(&store, &name)
+    remove_run(&store, run)
 }
 
 /// Removes every run folder of the store, also those of other runs a crash
@@ -236,7 +225,7 @@ fn empty_store(root: &Path) -> Result<(), StageError> {
         return Ok(());
     };
 
-    for name in entries(&store).map_err(StageError::at(&format!("/{AUR_STORE}")))? {
+    for name in secure::entries(&store).map_err(StageError::at(&format!("/{AUR_STORE}")))? {
         remove_run_folder(&store, &name)?;
     }
 
@@ -244,27 +233,16 @@ fn empty_store(root: &Path) -> Result<(), StageError> {
 }
 
 fn open_store(root: &Path) -> Result<Option<OwnedFd>, StageError> {
-    match secure::open_dir(root, Path::new(AUR_STORE)) {
-        Ok(store) => Ok(Some(store)),
-        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
-        Err(error) => Err(StageError::at(&format!("/{AUR_STORE}"))(error)),
-    }
+    absent_as_none(secure::open_dir(root, Path::new(AUR_STORE)))
+        .map_err(StageError::at(&format!("/{AUR_STORE}")))
 }
 
-/// The names in `dir` but `.` and `..`, as bytes: a name that is no UTF-8
-/// is removed or refused too.
-pub fn entries(dir: &OwnedFd) -> io::Result<Vec<CString>> {
-    let mut names = Vec::new();
+fn remove_run(store: &OwnedFd, run: &BuildRun) -> Result<(), StageError> {
+    let name = CString::new(run.as_str())
+        .map_err(io::Error::other)
+        .map_err(StageError::at(run.as_str()))?;
 
-    for entry in rustix::fs::Dir::read_from(dir)? {
-        let name = entry?.file_name().to_owned();
-
-        if name.as_bytes() != b"." && name.as_bytes() != b".." {
-            names.push(name);
-        }
-    }
-
-    Ok(names)
+    remove_run_folder(store, &name)
 }
 
 fn remove_run_folder(store: &OwnedFd, name: &CStr) -> Result<(), StageError> {
@@ -280,7 +258,7 @@ fn remove_run_folder(store: &OwnedFd, name: &CStr) -> Result<(), StageError> {
     let folder = rustix::fs::openat(store, name, DIR_FLAGS, Mode::empty())
         .map_err(StageError::at(&shown))?;
 
-    let files = entries(&folder).map_err(StageError::at(&shown))?;
+    let files = secure::entries(&folder).map_err(StageError::at(&shown))?;
 
     for file in &files {
         let stat = rustix::fs::statat(&folder, file, AtFlags::SYMLINK_NOFOLLOW)

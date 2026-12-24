@@ -4,9 +4,10 @@
 use std::collections::VecDeque;
 
 use toolbox_plan::protocol::{Event, Failure, Mode, Outcome};
-use toolbox_plan::{KernelModule, RootAction, StepId};
+use toolbox_plan::{DriverKind, KernelModule, RootAction, StepId};
 
 use super::{FakeRunner, finished, request, run};
+use crate::test_support::printed;
 
 /// Python 3.14 in a terminal, crashed with exit code 1, as `script`
 /// recorded it.
@@ -23,34 +24,17 @@ fn load(runner: &mut FakeRunner) -> (bool, Vec<Event>) {
     apply(
         RootAction::LoadModule {
             module: KernelModule::new("r8169").unwrap(),
+            driver: DriverKind::Wireless,
         },
         runner,
     )
 }
 
-fn exited(code: i32) -> Outcome {
+pub(super) fn exited(code: i32) -> Outcome {
     Outcome::Failed {
         cause: Failure::ExitCode { code },
         cleanup_failed: Vec::new(),
     }
-}
-
-fn said(events: &[Event]) -> String {
-    events
-        .iter()
-        .filter_map(|event| match event {
-            Event::Output { step: _, data } => Some(data.as_str()),
-            Event::Accepted
-            | Event::Rejected { reason: _ }
-            | Event::Started { step: _ }
-            | Event::Waiting { step: _ }
-            | Event::Finished {
-                step: _,
-                outcome: _,
-            }
-            | Event::Done => None,
-        })
-        .collect()
 }
 
 #[test]
@@ -80,7 +64,7 @@ fn the_accepted_exit_code_ends_the_part_well_and_says_what_it_means() {
     );
     assert_eq!(finished(&events), [(StepId::new(1), Outcome::Succeeded)]);
     assert!(
-        said(&events).contains("no wpa_supplicant ran"),
+        printed(&events).contains("no wpa_supplicant ran"),
         "{events:?}"
     );
 }
@@ -101,7 +85,7 @@ fn another_exit_code_of_the_same_part_still_fails_the_step() {
 
     assert!(!ok);
     assert_eq!(finished(&events), [(StepId::new(1), exited(3))]);
-    assert_eq!(said(&events), "");
+    assert_eq!(printed(&events), "");
 }
 
 fn health(printed: Vec<String>) -> (bool, Vec<Event>) {
@@ -120,7 +104,7 @@ fn garuda_healths_findings_end_the_step_well() {
 
     assert!(ok);
     assert_eq!(finished(&events), [(StepId::new(1), Outcome::Succeeded)]);
-    assert!(said(&events).contains("found something"), "{events:?}");
+    assert!(printed(&events).contains("found something"), "{events:?}");
 }
 
 /// The terminal hands the crash over in two chunks, cut inside the
@@ -136,5 +120,5 @@ fn a_python_crash_with_the_same_exit_code_still_fails_the_step() {
 
     assert!(!ok);
     assert_eq!(finished(&events), [(StepId::new(1), exited(1))]);
-    assert!(!said(&events).contains("found something"), "{events:?}");
+    assert!(!printed(&events).contains("found something"), "{events:?}");
 }

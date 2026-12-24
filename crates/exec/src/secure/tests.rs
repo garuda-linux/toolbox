@@ -192,10 +192,25 @@ fn reading_refuses_what_is_no_file_of_a_configuration_s_size() {
     file("full", MAX_CONFIG_BYTES).unwrap();
     fs::create_dir_all(root.path().join("folder")).unwrap();
     let dir = open_dir(root.path(), Path::new("")).unwrap();
-    let refusal = |name| read_file(&dir, name).unwrap_err().raw_os_error();
+    let refusal = |name| {
+        let error = read_file(&dir, name).unwrap_err();
+        (error.kind(), error.to_string())
+    };
 
-    assert_eq!(refusal("huge"), Some(Errno::FBIG.raw_os_error()));
-    assert_eq!(refusal("folder"), Some(Errno::NXIO.raw_os_error()));
+    assert_eq!(
+        refusal("huge"),
+        (
+            io::ErrorKind::FileTooLarge,
+            UnreadableError::TooLarge.to_string()
+        )
+    );
+    assert_eq!(
+        refusal("folder"),
+        (
+            io::ErrorKind::InvalidInput,
+            UnreadableError::NotRegular.to_string()
+        )
+    );
     assert_eq!(
         read_file(&dir, "full")
             .unwrap()
@@ -211,7 +226,9 @@ fn reading_refuses_a_symlink() {
     std::os::unix::fs::symlink(root.path().join("secret"), root.path().join("link")).unwrap();
     let dir = open_dir(root.path(), Path::new("")).unwrap();
 
-    read_file(&dir, "link").unwrap_err();
+    let error = read_file(&dir, "link").unwrap_err();
+
+    assert_eq!(error.to_string(), UnreadableError::Link.to_string());
 }
 
 #[test]

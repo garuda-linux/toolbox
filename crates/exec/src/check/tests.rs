@@ -7,9 +7,10 @@ use toolbox_plan::procedure::{Command, Program};
 use toolbox_plan::protocol::{Event, Failure, Outcome};
 use toolbox_plan::{ConfigText, StepId};
 
-use super::{CHECK_DEADLINE, policy, report, run};
-use crate::capture::CaptureError;
+use super::{CHECK_DEADLINE, policy};
+use crate::capture::{CaptureError, run_planned};
 use crate::pty_runner::Environment;
+use crate::report::captured;
 use crate::test_support::printed;
 
 const SHELL: &str = "/bin/sh";
@@ -30,7 +31,7 @@ fn visudo(script: &str) -> Command {
 
 fn checked(script: &str, text: &ConfigText, deadline: Duration) -> (Outcome, String) {
     let command = visudo(script);
-    let result = run(
+    let result = run_planned(
         SHELL,
         &command,
         Environment::Clean,
@@ -39,7 +40,13 @@ fn checked(script: &str, text: &ConfigText, deadline: Duration) -> (Outcome, Str
     );
 
     let mut events: Vec<Event> = Vec::new();
-    let outcome = report(StepId::new(2), &command, deadline, result, &mut events);
+    let outcome = captured(
+        StepId::new(2),
+        (&command, deadline),
+        result,
+        str::to_owned,
+        &mut events,
+    );
 
     (outcome, printed(&events))
 }
@@ -80,7 +87,6 @@ fn a_text_the_program_accepts_passes() {
     assert_eq!(said, "parsed OK\r\n");
 }
 
-/// It ends before reading a byte, so the broken pipe adds nothing.
 #[test]
 fn a_program_that_reads_nothing_ends_the_check_with_its_answer() {
     let (outcome, said) = checked(
@@ -122,7 +128,7 @@ fn a_program_that_never_reads_is_stopped_at_the_deadline() {
 #[test]
 fn a_missing_checker_fails_the_step() {
     let command = visudo("");
-    let result = run(
+    let result = run_planned(
         "/nonexistent/visudo",
         &command,
         Environment::Clean,
@@ -133,11 +139,11 @@ fn a_missing_checker_fails_the_step() {
     assert!(matches!(result, Err(CaptureError::Missing)), "{result:?}");
 
     let mut events: Vec<Event> = Vec::new();
-    let outcome = report(
+    let outcome = captured(
         StepId::new(2),
-        &command,
-        CHECK_DEADLINE,
+        (&command, CHECK_DEADLINE),
         result,
+        str::to_owned,
         &mut events,
     );
 
@@ -154,7 +160,7 @@ fn a_missing_checker_fails_the_step() {
 #[test]
 fn a_stop_before_the_start_cancels_the_check() {
     let command = visudo("while :; do :; done");
-    let result = run(
+    let result = run_planned(
         SHELL,
         &command,
         Environment::Clean,
@@ -165,11 +171,11 @@ fn a_stop_before_the_start_cancels_the_check() {
     let mut events: Vec<Event> = Vec::new();
 
     assert_eq!(
-        report(
+        captured(
             StepId::new(2),
-            &command,
-            CHECK_DEADLINE,
+            (&command, CHECK_DEADLINE),
             result,
+            str::to_owned,
             &mut events
         ),
         Outcome::Cancelled

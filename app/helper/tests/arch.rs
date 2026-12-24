@@ -1,8 +1,9 @@
 //! The helper in run mode, as root, against pacman in the Arch test image
-//! (`ci/arch/Containerfile`). Every test changes the system, so they only
-//! run there: `TOOLBOX_IT_ARCH=1`, root and `/etc/arch-release`. Elsewhere
-//! they return at once. Run them one at a time (`scripts/arch-it.sh`).
+//! (`ci/arch/Containerfile`). Every test changes the system, so they are
+//! ignored elsewhere. Run them one at a time (`scripts/arch-it.sh`).
 
+#[path = "arch/alone.rs"]
+mod alone;
 #[path = "arch/aur.rs"]
 mod aur;
 #[path = "arch/aur_gates.rs"]
@@ -11,6 +12,8 @@ mod aur_gates;
 mod aur_refusals;
 #[path = "arch/boot.rs"]
 mod boot;
+#[path = "arch/cache.rs"]
+mod cache;
 #[path = "arch/cmdline.rs"]
 mod cmdline;
 mod common;
@@ -18,8 +21,12 @@ mod common;
 mod configs;
 #[path = "arch/diagnostics.rs"]
 mod diagnostics;
+#[path = "arch/downloads.rs"]
+mod downloads;
 #[path = "arch/groups.rs"]
 mod groups;
+#[path = "arch/home_moves.rs"]
+mod home_moves;
 #[path = "arch/homes.rs"]
 mod homes;
 #[path = "arch/loader.rs"]
@@ -41,6 +48,8 @@ mod protected;
 #[path = "arch/repair.rs"]
 mod repair;
 mod repair_names;
+#[path = "arch/rivals.rs"]
+mod rivals;
 #[path = "arch/sdboot.rs"]
 mod sdboot;
 #[path = "arch/set_id.rs"]
@@ -59,10 +68,14 @@ use common::{Reply, Run, TestResult, events, helper, helper_answering, outcomes,
 use toolbox_plan::protocol::{Event, Mode, Outcome};
 use toolbox_plan::{Mirrorlist, PackageName, RootAction, TargetList, Upgrader};
 
-const TEST_PACKAGES: [&str; 7] = [
+const TEST_PACKAGES: [&str; 11] = [
     "toolbox-test-a",
     "toolbox-test-dep",
     "toolbox-test-conflict",
+    "toolbox-test-swap",
+    "toolbox-test-bundle",
+    "toolbox-test-desk",
+    "toolbox-test-sound",
     "toolbox-test-up",
     "toolbox-test-on-protected",
     "chaotic-mirrorlist",
@@ -110,6 +123,16 @@ fn apply_answering(
     Ok(outcomes)
 }
 
+const fn failed(outcomes: &[Outcome]) -> bool {
+    matches!(
+        outcomes,
+        [Outcome::Failed {
+            cause: _,
+            cleanup_failed: _
+        }]
+    )
+}
+
 /// Everything the steps printed, as the Console shows it.
 fn printed(output: &Run) -> Result<String, Box<dyn Error>> {
     Ok(events(output)?
@@ -117,6 +140,7 @@ fn printed(output: &Run) -> Result<String, Box<dyn Error>> {
         .filter_map(|event| match event {
             Event::Output { step: _, data } => Some(data),
             Event::Accepted
+            | Event::OthersRun
             | Event::Rejected { reason: _ }
             | Event::Started { step: _ }
             | Event::Waiting { step: _ }
@@ -127,12 +151,6 @@ fn printed(output: &Run) -> Result<String, Box<dyn Error>> {
             | Event::Done => None,
         })
         .collect())
-}
-
-fn in_test_image() -> bool {
-    std::env::var("TOOLBOX_IT_ARCH").as_deref() == Ok("1")
-        && rustix::process::geteuid().is_root()
-        && Path::new("/etc/arch-release").exists()
 }
 
 /// A file's bytes, or `None` when it does not exist.
@@ -194,11 +212,8 @@ fn reset() -> TestResult {
 }
 
 #[test]
+#[ignore = "needs the Arch container"]
 fn installing_pulls_in_dependencies_and_removing_cleans_them_up() -> TestResult {
-    if !in_test_image() {
-        return Ok(());
-    }
-
     reset()?;
 
     let installed_now = apply(vec![RootAction::InstallPackages {
@@ -221,12 +236,28 @@ fn installing_pulls_in_dependencies_and_removing_cleans_them_up() -> TestResult 
     Ok(())
 }
 
+/// What replaces the package may need the same dependency.
 #[test]
-fn orphans_are_found_and_removed() -> TestResult {
-    if !in_test_image() {
-        return Ok(());
-    }
+#[ignore = "needs the Arch container"]
+fn making_room_for_a_build_keeps_the_dependencies() -> TestResult {
+    reset()?;
+    apply(vec![RootAction::InstallPackages {
+        packages: packages(&["toolbox-test-a"])?,
+    }])?;
 
+    let removed = apply(vec![RootAction::MakeRoom {
+        packages: packages(&["toolbox-test-a"])?,
+    }])?;
+
+    assert_eq!(removed, [Outcome::Succeeded]);
+    assert!(!installed("toolbox-test-a"));
+    assert!(installed("toolbox-test-dep"));
+    Ok(())
+}
+
+#[test]
+#[ignore = "needs the Arch container"]
+fn orphans_are_found_and_removed() -> TestResult {
     reset()?;
     Command::new("pacman")
         .args(["-S", "--asdeps", "--noconfirm", "toolbox-test-dep"])
@@ -254,11 +285,8 @@ fn orphans_are_found_and_removed() -> TestResult {
 }
 
 #[test]
+#[ignore = "needs the Arch container"]
 fn the_pacman_upgrade_takes_the_newer_version() -> TestResult {
-    if !in_test_image() {
-        return Ok(());
-    }
-
     Command::new("pacman")
         .args([
             "-U",
@@ -278,11 +306,8 @@ fn the_pacman_upgrade_takes_the_newer_version() -> TestResult {
 }
 
 #[test]
+#[ignore = "needs the Arch container"]
 fn a_conflict_answered_no_fails_the_step_and_stops_the_plan() -> TestResult {
-    if !in_test_image() {
-        return Ok(());
-    }
-
     reset()?;
     apply(vec![RootAction::InstallPackages {
         packages: packages(&["toolbox-test-a"])?,
@@ -313,11 +338,8 @@ fn a_conflict_answered_no_fails_the_step_and_stops_the_plan() -> TestResult {
 }
 
 #[test]
+#[ignore = "needs the Arch container"]
 fn the_database_lock_is_removed_when_pacman_does_not_run() -> TestResult {
-    if !in_test_image() {
-        return Ok(());
-    }
-
     std::fs::write("/var/lib/pacman/db.lck", "")?;
 
     assert_eq!(
@@ -334,24 +356,8 @@ fn the_database_lock_is_removed_when_pacman_does_not_run() -> TestResult {
 }
 
 #[test]
-fn the_package_cache_is_cleaned() -> TestResult {
-    if !in_test_image() {
-        return Ok(());
-    }
-
-    assert_eq!(
-        apply(vec![RootAction::CleanPackageCache])?,
-        [Outcome::Succeeded]
-    );
-    Ok(())
-}
-
-#[test]
+#[ignore = "needs the Arch container"]
 fn the_chaotic_mirrorlist_is_written_with_a_backup() -> TestResult {
-    if !in_test_image() {
-        return Ok(());
-    }
-
     let target = Path::new("/etc/pacman.d/chaotic-mirrorlist");
 
     std::fs::write(target, "Server = https://old.example.org/$repo/$arch\n")?;
@@ -374,22 +380,15 @@ fn the_chaotic_mirrorlist_is_written_with_a_backup() -> TestResult {
 /// garuda-chroot is Garuda's own tool and not in the Arch image: the step
 /// fails cleanly instead of hanging on a missing program.
 #[test]
+#[ignore = "needs the Arch container"]
 fn the_chroot_fails_cleanly_without_garuda_chroot() -> TestResult {
-    if !in_test_image() || Path::new("/usr/bin/garuda-chroot").exists() {
-        return Ok(());
-    }
+    assert!(
+        !Path::new("/usr/bin/garuda-chroot").exists(),
+        "the image has garuda-chroot now, this test needs one without"
+    );
 
     let outcomes = apply(vec![RootAction::ChrootInstallation])?;
 
-    assert!(
-        matches!(
-            outcomes.as_slice(),
-            [Outcome::Failed {
-                cause: _,
-                cleanup_failed: _
-            }]
-        ),
-        "the missing program must fail the step"
-    );
+    assert!(failed(&outcomes), "the missing program must fail the step");
     Ok(())
 }

@@ -74,8 +74,6 @@ fn a_file_is_on_disk_what_the_review_shows_whatever_its_attributes_say() {
     assert_eq!(String::from_utf8_lossy(&on_disk).trim(), held);
 }
 
-/// A link in the build files would be reviewed as a path and built as what
-/// it points at.
 #[test]
 fn a_link_among_the_build_files_is_refused() {
     let case = case(Fetch::Copy);

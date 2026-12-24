@@ -1,15 +1,13 @@
 mod locale;
 
-use std::fs;
-
+use toolbox_plan::procedure::AccountRemoval;
 use toolbox_plan::{
-    ConfigFilePath, ConfigText, ConfigWrite, DefaultEntry, Fingerprint, GroupName, GrubSetting,
-    GrubSettings, GrubTimeout, HomeDirectory, HomePath, KernelModule, UserConfigEdit, UserName,
-    WritableConfigPath,
+    ConfigFilePath, ConfigText, ConfigWrite, DefaultEntry, Fingerprint, GroupMark, GroupName,
+    GrubSetting, GrubSettings, GrubTimeout, HomeDirectory, HomePath, KernelModule, UserConfigEdit,
+    UserName, WritableConfigPath,
 };
 
 use super::*;
-use crate::test_support::assert_failed;
 
 #[test]
 fn installing_the_mirrorlist_is_one_step() {
@@ -59,10 +57,14 @@ fn accounts_and_homes_are_checked_as_steps() {
 
     assert_eq!(outcome_of(root.path(), &ordinary), Outcome::Succeeded);
 
-    let member = Builtin::RequireUserGroup(GroupName::new("guest").unwrap());
+    let member = Builtin::CheckRemoval(AccountRemoval::Group {
+        group: GroupName::new("guest").unwrap(),
+        mark: GroupMark::default(),
+    });
 
     assert_eq!(outcome_of(root.path(), &member), Outcome::Succeeded);
 
+    fs::create_dir_all(root.path().join("home/user.guest")).unwrap();
     let free = Builtin::RequireFreeHome(
         UserName::new("user").unwrap(),
         HomeDirectory::new("/home/fresh").unwrap(),
@@ -202,7 +204,7 @@ fn a_held_lock_fails_its_step_with_the_holder() {
     fs::write(&lock, "").unwrap();
     fs::write(root.join("proc/777/cmdline"), "pacman").unwrap();
 
-    let held = lock_holder(&root.join("proc"), &fs::metadata(&lock).unwrap()).unwrap();
+    let held = lock_holder(&root.join("proc"), &lock).unwrap();
 
     assert_eq!(held, None, "a cmdline is no open file");
 

@@ -93,7 +93,7 @@ impl Screen {
 
         let mut shown: Vec<String> = (0..grid.row)
             .filter_map(|_| grid.pop())
-            .map(|row| row.text() + "\n")
+            .map(|row| format!("{}\n", row.text()))
             .collect();
 
         grid.row = 0;

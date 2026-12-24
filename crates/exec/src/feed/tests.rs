@@ -5,8 +5,10 @@ use toolbox_plan::procedure::{Command, Program};
 use toolbox_plan::protocol::{Event, Failure, Outcome};
 use toolbox_plan::{Password, SecretInput, StepId, UserName};
 
-use super::{FEED_DEADLINE, FeedError, report, run};
+use super::{FEED_DEADLINE, report, run};
+use crate::capture::{CaptureError, Exited};
 use crate::pty_runner::Environment;
+use crate::test_support::printed;
 
 const SECRET: &str = "correct horse battery staple";
 const SHELL: &str = "/bin/sh";
@@ -21,7 +23,7 @@ fn chpasswd() -> Command {
     Command::new(Program::Chpasswd)
 }
 
-fn fed(script: &str, args: &[&str]) -> std::process::Output {
+fn fed(script: &str, args: &[&str]) -> Exited {
     let command = chpasswd().args(["-c", script]).args(args.iter().copied());
 
     run(SHELL, &command, Environment::Clean, &input(), FEED_DEADLINE).unwrap()
@@ -40,7 +42,7 @@ fn the_program_reads_the_secret_from_its_standard_input() {
 #[test]
 fn the_secret_is_in_no_argument_and_no_variable() {
     let output = fed("echo \"$@\"; set", &["sh", "seen"]);
-    let printed = String::from_utf8_lossy(&output.stdout);
+    let printed = String::from_utf8_lossy(&output.output);
 
     assert!(printed.contains("seen"));
     assert!(!printed.contains(SECRET), "{printed}");
@@ -57,9 +59,15 @@ fn a_program_that_echoes_its_input_is_scrubbed() {
         &[],
     );
 
-    assert!(String::from_utf8_lossy(&output.stdout).contains(SECRET));
+    assert!(String::from_utf8_lossy(&output.output).contains(SECRET));
 
-    let outcome = report(step, &chpasswd(), Ok(output), &input(), &mut events);
+    let outcome = report(
+        step,
+        (&chpasswd(), FEED_DEADLINE),
+        Ok(output),
+        &input(),
+        &mut events,
+    );
 
     assert_eq!(
         outcome,
@@ -85,7 +93,7 @@ fn a_quiet_success_reports_nothing() {
     assert_eq!(
         report(
             StepId::new(1),
-            &chpasswd(),
+            (&chpasswd(), FEED_DEADLINE),
             Ok(output),
             &input(),
             &mut events
@@ -108,17 +116,22 @@ fn a_missing_program_fails_the_step_without_the_secret() {
 
     assert!(result.is_err());
     assert!(matches!(
-        report(StepId::new(1), &chpasswd(), result, &input(), &mut events),
+        report(
+            StepId::new(1),
+            (&chpasswd(), FEED_DEADLINE),
+            result,
+            &input(),
+            &mut events
+        ),
         Outcome::Failed {
             cause: Failure::Unknown,
             cleanup_failed: _
         }
     ));
+    assert!(printed(&events).contains("/usr/bin/chpasswd is not installed"));
     assert!(!format!("{events:?}").contains(SECRET));
 }
 
-/// A second passphrase prompt or a device that never answers would
-/// otherwise hold the helper without an end.
 #[test]
 fn a_program_that_never_ends_is_killed_at_the_deadline() {
     let mut events: Vec<Event> = Vec::new();
@@ -138,9 +151,15 @@ fn a_program_that_never_ends_is_killed_at_the_deadline() {
     );
 
     assert!(started.elapsed() < Duration::from_secs(20));
-    assert!(matches!(result, Err(FeedError::Late(_))), "{result:?}");
+    assert!(matches!(result, Err(CaptureError::TimedOut)), "{result:?}");
     assert_eq!(
-        report(step, &chpasswd(), result, &input(), &mut events),
+        report(
+            step,
+            (&chpasswd(), Duration::from_secs(1)),
+            result,
+            &input(),
+            &mut events
+        ),
         Outcome::Failed {
             cause: Failure::Unknown,
             cleanup_failed: Vec::new()
@@ -168,5 +187,5 @@ fn a_program_whose_children_outlive_it_is_stopped_at_the_deadline() {
         Duration::from_millis(300),
     );
 
-    assert!(matches!(result, Err(FeedError::Late(_))), "{result:?}");
+    assert!(matches!(result, Err(CaptureError::TimedOut)), "{result:?}");
 }

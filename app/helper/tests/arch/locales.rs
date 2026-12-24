@@ -1,4 +1,4 @@
-//! The Locales page's root actions in the Arch test image: the typed edit
+//! The Languages page's root actions in the Arch test image: the typed edit
 //! of `/etc/locale.gen` with a real `locale-gen`, and the system language
 //! in `/etc/locale.conf`. DKMS is not in the image, its command is covered
 //! by the argv test.
@@ -16,7 +16,7 @@ use toolbox_plan::protocol::{Mode, Outcome};
 use toolbox_plan::{LocaleEntry, LocaleName, RootAction, Toggle};
 
 use super::common::{TestResult, helper, request};
-use super::{apply, in_test_image, printed, restore, saved};
+use super::{apply, printed, restore, saved};
 
 const LOCALE_GEN: &str = "/etc/locale.gen";
 const LOCALE_CONF: &str = "/etc/locale.conf";
@@ -60,11 +60,8 @@ fn switch(entry: &LocaleEntry, enabled: bool) -> RootAction {
 }
 
 #[test]
+#[ignore = "needs the Arch container"]
 fn an_enabled_locale_is_generated_and_a_disabled_one_is_gone() -> TestResult {
-    if !in_test_image() {
-        return Ok(());
-    }
-
     let file = saved(LOCALE_GEN)?;
     let before = String::from_utf8(file.clone().unwrap_or_default())?;
     let Some(entry) = spare_locale(&before) else {
@@ -116,11 +113,8 @@ fn an_enabled_locale_is_generated_and_a_disabled_one_is_gone() -> TestResult {
 }
 
 #[test]
+#[ignore = "needs the Arch container"]
 fn the_system_locale_is_written_only_for_an_enabled_locale() -> TestResult {
-    if !in_test_image() {
-        return Ok(());
-    }
-
     let saved_gen = saved(LOCALE_GEN)?;
     let saved_conf = saved(LOCALE_CONF)?;
     let system = |name: &str| -> Result<RootAction, Box<dyn Error>> {

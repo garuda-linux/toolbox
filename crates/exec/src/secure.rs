@@ -5,7 +5,9 @@
 
 #[cfg(test)]
 mod tests;
+mod text;
 
+use std::ffi::CString;
 use std::fs::File;
 use std::io;
 use std::os::fd::OwnedFd;
@@ -15,6 +17,8 @@ use rustix::fs::{AtFlags, FileType, Gid, Mode, OFlags, ResolveFlags, Uid};
 use rustix::io::Errno;
 use toolbox_fs::{Backup, Owner, Permissions, Replace};
 use toolbox_plan::MAX_CONFIG_BYTES;
+
+pub use self::text::read_text;
 
 pub const DIR_FLAGS: OFlags = OFlags::DIRECTORY
     .union(OFlags::RDONLY)
@@ -203,25 +207,14 @@ fn read_file(dir: &OwnedFd, name: &str) -> io::Result<Option<Vec<u8>>> {
     match read_regular(dir, name, MAX_CONFIG_BYTES) {
         Ok(file) => Ok(Some(file.content)),
         Err(UnreadableError::Missing) => Ok(None),
-        Err(UnreadableError::Link) => Err(Errno::LOOP.into()),
-        Err(UnreadableError::NotRegular) => Err(Errno::NXIO.into()),
-        Err(UnreadableError::TooLarge) => Err(Errno::FBIG.into()),
         Err(UnreadableError::Failed(error)) => Err(error),
+        Err(refused @ (UnreadableError::Link | UnreadableError::NotRegular)) => {
+            Err(io::Error::new(io::ErrorKind::InvalidInput, refused))
+        }
+        Err(refused @ UnreadableError::TooLarge) => {
+            Err(io::Error::new(io::ErrorKind::FileTooLarge, refused))
+        }
     }
-}
-
-/// [`read_file`] as UTF-8 text.
-///
-/// # Errors
-///
-/// As [`read_file`], and when the content is not UTF-8.
-pub fn read_text(dir: &OwnedFd, name: &str) -> io::Result<Option<String>> {
-    read_file(dir, name)?
-        .map(|bytes| {
-            String::from_utf8(bytes)
-                .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))
-        })
-        .transpose()
 }
 
 /// # Errors
@@ -255,16 +248,25 @@ pub fn open_parent(root: &Path, path: &'static str) -> io::Result<(OwnedFd, &'st
 ///
 /// When `name` exists but cannot be removed.
 pub fn remove_file(dir: &OwnedFd, name: &str) -> io::Result<bool> {
+    let removed = unlink(dir, name)?;
+
+    if removed {
+        rustix::fs::fsync(dir)?;
+    }
+
+    Ok(removed)
+}
+
+/// [`remove_file`] without the sync, for a caller that tells its failure
+/// apart.
+pub fn unlink(dir: &OwnedFd, name: &str) -> io::Result<bool> {
     plain_name(name)?;
 
     match rustix::fs::unlinkat(dir, name, AtFlags::empty()) {
-        Ok(()) => {}
-        Err(Errno::NOENT) => return Ok(false),
-        Err(error) => return Err(error.into()),
+        Ok(()) => Ok(true),
+        Err(Errno::NOENT) => Ok(false),
+        Err(error) => Err(error.into()),
     }
-
-    rustix::fs::fsync(dir)?;
-    Ok(true)
 }
 
 /// Replaces `name` in `dir` with `content` as a [`SYSTEM_FILE`], keeping the
@@ -359,20 +361,28 @@ pub fn is_regular(dir: &OwnedFd, name: &str) -> bool {
 ///
 /// When the folder cannot be listed.
 pub fn regular_files(dir: &OwnedFd) -> io::Result<Vec<String>> {
+    let mut names: Vec<String> = entries(dir)?
+        .into_iter()
+        .filter_map(|name| name.into_string().ok())
+        .filter(|name| is_regular(dir, name))
+        .collect();
+
+    names.sort();
+    Ok(names)
+}
+
+/// The names in `dir` but `.` and `..`, also those that are no UTF-8.
+pub fn entries(dir: &OwnedFd) -> io::Result<Vec<CString>> {
     let mut names = Vec::new();
 
     for entry in rustix::fs::Dir::read_from(dir)? {
-        let entry = entry?;
-        let Ok(name) = entry.file_name().to_str() else {
-            continue;
-        };
+        let name = entry?.file_name().to_owned();
 
-        if is_regular(dir, name) {
-            names.push(name.to_owned());
+        if name.as_bytes() != b"." && name.as_bytes() != b".." {
+            names.push(name);
         }
     }
 
-    names.sort();
     Ok(names)
 }
 

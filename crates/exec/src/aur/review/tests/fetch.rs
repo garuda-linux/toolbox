@@ -76,6 +76,9 @@ fn a_failed_fetch_fails_the_step_and_asks_nothing() {
         }
     ));
     assert!(!asked(&session));
+
+    let text = shown(&session);
+    assert!(text.contains("paru ended with exit code 1"), "{text}");
 }
 
 #[test]

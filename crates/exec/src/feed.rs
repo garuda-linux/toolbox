@@ -7,8 +7,7 @@
 mod tests;
 
 use core::time::Duration;
-use std::io;
-use std::process::Output;
+use std::ffi::OsStr;
 use std::sync::Arc;
 
 use toolbox_plan::procedure::Command;
@@ -16,23 +15,13 @@ use toolbox_plan::protocol::Outcome;
 use toolbox_plan::{SecretInput, StepId};
 
 use crate::apply::EventSink;
-use crate::capture::{self, CaptureError, Policy};
+use crate::capture::{self, CaptureError, Exited, Policy};
 use crate::pty_runner::Environment;
-use crate::report::{ended, failure};
 
 /// How long a fed program may take. chpasswd and `cryptsetup open` end
 /// within seconds. One that waits for a device or a second prompt would
 /// hold the helper, which no cancel reaches here.
 pub const FEED_DEADLINE: Duration = Duration::from_secs(120);
-
-#[derive(Debug, thiserror::Error)]
-enum FeedError {
-    #[error("{0}")]
-    Failed(io::Error),
-    /// It ran longer than this and was killed.
-    #[error("it did not end within {} seconds and was stopped", .0.as_secs())]
-    Late(Duration),
-}
 
 /// Runs `command`, writes `input` to it and closes the pipe. A cancel does
 /// not reach it: these programs finish in a moment, and a half-set
@@ -53,69 +42,39 @@ pub fn feed(
         FEED_DEADLINE,
     );
 
-    report(step, command, result, input, sink)
+    report(step, (command, FEED_DEADLINE), result, input, sink)
 }
 
 fn report(
     step: StepId,
-    command: &Command,
-    result: Result<Output, FeedError>,
+    (command, deadline): (&Command, Duration),
+    result: Result<Exited, CaptureError>,
     input: &SecretInput,
     sink: &mut dyn EventSink,
 ) -> Outcome {
-    let output = match result {
-        Ok(output) => output,
-        Err(FeedError::Failed(error)) => {
-            return failure(step, sink, format!("cannot run {command}: {error}"));
-        }
-        // Without what it printed: nothing scrubbed it.
-        Err(late @ FeedError::Late(_)) => {
-            return failure(step, sink, format!("{}: {late}", command.program().name()));
-        }
-    };
-
-    let printed = [output.stdout.as_slice(), output.stderr.as_slice()].concat();
-    let text = input.scrub(&String::from_utf8_lossy(&printed));
-
-    crate::report::output(step, sink, &text);
-
-    if output.status.success() {
-        Outcome::Succeeded
-    } else {
-        ended(output.status.into())
-    }
+    crate::report::captured(
+        step,
+        (command, deadline),
+        result,
+        |printed| input.scrub(printed),
+        sink,
+    )
 }
 
 /// `program` and `deadline` are parameters so tests can run a stand-in.
 /// The whole output is kept, since it is scrubbed before anyone sees it.
 fn run(
-    program: impl AsRef<std::ffi::OsStr>,
+    program: impl AsRef<OsStr>,
     command: &Command,
     environment: Environment,
     input: &SecretInput,
     deadline: Duration,
-) -> Result<Output, FeedError> {
-    let mut process = capture::command_for(program, command);
-    let policy = Policy::whole().within(deadline).fed(input.expose());
-
-    match capture::run_captured(
-        &mut process,
+) -> Result<Exited, CaptureError> {
+    capture::run_planned(
+        program,
+        command,
         environment,
-        command.variables(),
-        &policy,
+        &Policy::whole().within(deadline).fed(input.expose()),
         &Arc::default(),
-    ) {
-        Ok(exited) => Ok(Output {
-            status: exited.status,
-            stdout: exited.output,
-            stderr: exited.errors,
-        }),
-        Err(CaptureError::TimedOut) => Err(FeedError::Late(deadline)),
-        Err(
-            other @ (CaptureError::Failed(_)
-            | CaptureError::Missing
-            | CaptureError::Cancelled
-            | CaptureError::TooLarge),
-        ) => Err(FeedError::Failed(other.into())),
-    }
+    )
 }

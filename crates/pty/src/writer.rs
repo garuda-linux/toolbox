@@ -15,7 +15,7 @@ use zeroize::Zeroizing;
 use crate::reader;
 
 /// Inputs that may wait for the program. The app sends a paste in parts
-/// of at most 64 KiB, so this holds a few MiB. More waiting input means
+/// of at most 64 KiB, so this holds 2 MiB. More waiting input means
 /// the program does not read, and is refused instead of piling up.
 const INPUT_QUEUE: usize = 32;
 

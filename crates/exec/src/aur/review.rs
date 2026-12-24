@@ -12,12 +12,11 @@ mod tests;
 use core::sync::atomic::AtomicBool;
 use core::time::Duration;
 use std::io;
-use std::os::fd::OwnedFd;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::Arc;
 
-use rustix::fs::{AtFlags, FileType, Mode};
+use rustix::fs::Mode;
 use toolbox_plan::protocol::Outcome;
 use toolbox_plan::{AUR_CLONE, PackageName, StepId, TargetList};
 use toolbox_text::OutsideText;
@@ -25,7 +24,7 @@ use zeroize::Zeroizing;
 
 use self::fetch::fetch;
 use self::git::{EMPTY_TREE, FETCHED, Git, GitError, REVIEWED};
-use super::route::{RouteProblemError, route_from_home, route_user_id};
+use super::route::{route_from_home, route_user_id};
 use crate::apply::EventSink;
 use crate::capture::{CaptureError, Captured, Policy};
 use crate::report::{failure, note, output};
@@ -62,8 +61,6 @@ pub trait Console {
 
 #[derive(Debug, thiserror::Error)]
 enum ReviewError {
-    #[error(transparent)]
-    Route(#[from] RouteProblemError),
     #[error("{base}: paru left no folder in ~/{AUR_CLONE}, so there is nothing to review")]
     MissingFolder { base: PackageName },
     #[error(
@@ -224,13 +221,10 @@ fn show_all(
     bases: &TargetList<PackageName>,
     cancel: &Arc<AtomicBool>,
 ) -> Result<Vec<Part>, ReviewError> {
-    let mut parts = Vec::new();
-
-    for base in bases {
-        parts.push(part(git, home, base, cancel)?);
-    }
-
-    Ok(parts)
+    bases
+        .iter()
+        .map(|base| part(git, home, base, cancel))
+        .collect()
 }
 
 fn part(
@@ -309,7 +303,7 @@ fn base_folder(home: &Path, base: &PackageName) -> Result<PathBuf, ReviewError> 
         }
     };
 
-    if !is_regular_file(&folder, "PKGBUILD") {
+    if !secure::is_regular(&folder, "PKGBUILD") {
         return Err(ReviewError::MissingPkgbuild { base: base.clone() });
     }
 
@@ -318,11 +312,6 @@ fn base_folder(home: &Path, base: &PackageName) -> Result<PathBuf, ReviewError> 
     }
 
     Ok(home.join(relative))
-}
-
-fn is_regular_file(folder: &OwnedFd, name: &str) -> bool {
-    rustix::fs::statat(folder, name, AtFlags::SYMLINK_NOFOLLOW)
-        .is_ok_and(|stat| FileType::from_raw_mode(stat.st_mode) == FileType::RegularFile)
 }
 
 fn show(step: StepId, sink: &mut dyn EventSink, part: &Part) {

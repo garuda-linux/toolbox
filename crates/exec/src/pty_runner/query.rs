@@ -15,6 +15,7 @@ use toolbox_plan::procedure::Command;
 use super::Environment;
 use crate::capture::{CaptureError, Policy, capture, command_for};
 use crate::environment::LOCALE;
+use crate::report::ending;
 
 /// Package names, one per line. Far more than every package of a
 /// repository, far less than a root process should hold for nothing.
@@ -56,15 +57,14 @@ pub enum QueryError {
         command: Command,
         deadline: Duration,
     },
-    #[error(
-        "{command} ended with {}: {errors}",
-        .code.map_or_else(|| "a signal".to_owned(), |code| format!("exit code {code}"))
-    )]
+    #[error("{command} ended with {}:\n{said}", ending(*.code))]
     Ended {
         command: Command,
         /// `None` when a signal ended it.
         code: Option<i32>,
-        errors: String,
+        /// Its output lines, then its errors: pacman says on standard
+        /// output what a removal would break.
+        said: String,
     },
     #[error(transparent)]
     Capture(#[from] CaptureError),
@@ -111,7 +111,8 @@ pub fn run(
 
     // English output on both sides: the lines are parsed, not shown. The
     // command's own variables come after, so they win.
-    let variables: Vec<(&str, &str)> = core::iter::once(("LANG", LOCALE))
+    let variables: Vec<(&str, &str)> = [("LANG", LOCALE), ("LC_ALL", LOCALE)]
+        .into_iter()
         .chain(command.variables().iter().copied())
         .collect();
 
@@ -151,10 +152,16 @@ pub fn run(
         return Ok(lines);
     }
 
+    let said: Vec<&str> = lines
+        .iter()
+        .map(String::as_str)
+        .chain(Some(captured.errors.trim()).filter(|errors| !errors.is_empty()))
+        .collect();
+
     Err(QueryError::Ended {
         command: command.clone(),
         code: captured.code,
-        errors: captured.errors.trim().to_owned(),
+        said: said.join("\n"),
     })
 }
 

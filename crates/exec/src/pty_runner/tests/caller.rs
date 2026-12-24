@@ -8,7 +8,8 @@ use toolbox_plan::{Caller, LocaleName, StepId};
 use toolbox_pty::{DEFAULT_SIZE, Session};
 
 use super::runner_with;
-use crate::pty_runner::{Environment, filled, pty_command};
+use crate::pty_runner::Environment;
+use crate::pty_runner::program::{filled, pty_command};
 use crate::test_support::printed;
 
 /// What `/bin/sh` prints for `command`'s arguments, started as the runner

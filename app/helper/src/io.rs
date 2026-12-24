@@ -139,8 +139,12 @@ where
 }
 
 /// Reads on a thread until stdin closes. The closed channel tells the runner
-/// the app is gone.
-pub fn spawn_answer_reader<R>(mut input: R) -> Receiver<Answer>
+/// the app is gone. `before_read` sees the input before each line, when every
+/// answer before it is in the channel.
+pub fn spawn_answer_reader<R>(
+    mut input: R,
+    before_read: impl Fn(&R) + Send + 'static,
+) -> Receiver<Answer>
 where
     R: BufRead + Send + 'static,
 {
@@ -150,6 +154,7 @@ where
         .name("answers".to_owned())
         .spawn(move || {
             loop {
+                before_read(&input);
                 match read_answer_line(&mut input) {
                     Ok(AnswerLine::Line(line)) => match decode::<Answer>(&line) {
                         Ok(answer) => {
@@ -183,7 +188,7 @@ fn read_answer_line<R>(input: &mut R) -> io::Result<AnswerLine>
 where
     R: BufRead,
 {
-    let room = MAX_LINE_BYTES.saturating_add(1);
+    let room = Answer::MAX_LINE_BYTES.saturating_add(1);
 
     // Sized up front: growing would leave copies of typed keys in freed
     // memory.
@@ -198,7 +203,7 @@ where
         return Ok(AnswerLine::End);
     }
 
-    if line.len() > MAX_LINE_BYTES {
+    if line.len() > Answer::MAX_LINE_BYTES {
         if !line.ends_with(b"\n") {
             drain_line(input);
         }

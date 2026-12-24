@@ -18,7 +18,7 @@ use crate::Environment;
 use crate::apply::EventSink;
 use crate::aur::review::{Console, run};
 use crate::pty_runner::PtyRunner;
-use crate::test_support::{ada_home, printed};
+use crate::test_support::{ada_home, git_program, printed};
 
 pub const OCTOPI: &str = "octopi-git";
 pub const PKGBUILD: &str = "pkgname=octopi-git\npkgver=1\n";
@@ -133,16 +133,6 @@ pub fn enter_at(text: &'static str) -> (&'static str, Then) {
 
 pub fn yes_at(text: &'static str) -> (&'static str, Then) {
     (text, Then::Send(yes()))
-}
-
-pub fn git_program() -> PathBuf {
-    std::env::var_os("PATH")
-        .and_then(|path| {
-            std::env::split_paths(&path)
-                .map(|folder| folder.join("git"))
-                .find(|candidate| candidate.is_file())
-        })
-        .expect("git is on PATH")
 }
 
 /// Runs git in `folder` with a fixed identity, and returns its output.

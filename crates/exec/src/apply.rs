@@ -1,10 +1,16 @@
-//! How a single command runs is the [`Runner`]'s business, so this order of events is tested without root or real programs.
-//! The helper runs root steps with it, the app user steps.
+//! Runs the steps of a plan in order and reports each one. The helper runs
+//! root steps with it, the app user steps. How a single command runs is the
+//! [`Runner`]'s business, so the order of events is tested without root or
+//! real programs.
 
 mod accepting;
+mod download;
+mod home;
 mod name;
 mod printed;
 mod runner;
+mod started;
+mod swap;
 mod targets;
 #[cfg(test)]
 mod tests;
@@ -20,9 +26,10 @@ use toolbox_plan::{Step, StepId};
 
 use self::name::program_name;
 pub use self::runner::{EventSink, Procedure, Runner};
+use self::swap::{Part, Unstopped};
 use crate::builtin::SYSTEM_ROOT;
 use crate::report::{failure, note};
-use crate::{aur, initramfs, merge, repair, uki};
+use crate::{aur, merge, rebuild, repair};
 
 pub fn apply<A>(
     mode: Mode,
@@ -52,20 +59,25 @@ where
 
     let mut all_ok = true;
 
-    for step in steps {
+    for (at, step) in steps.iter().enumerate() {
         // Built once: a config file write carries its whole text.
         let procedure = step.action.procedure();
         let _step = span(step, &procedure).entered();
         let proceeds = !gates.contains(&step.id) || runner.wait_to_proceed(step.id, sink);
-        sink.send(Event::Started { step: step.id });
+        let part = Part::of(steps, at);
+        let runs = proceeds
+            && (mode == Mode::DryRun || part == Part::Install || !runner.finish_requested());
 
-        // Reported, not left out: a plan whose rest is missing would read
-        // as finished.
-        let outcome = if proceeds {
+        // Reported without a start, not left out: a plan whose rest is
+        // missing would read as finished.
+        let outcome = if runs {
+            sink.send(Event::Started { step: step.id });
             match mode {
                 Mode::DryRun => Outcome::Skipped,
-                Mode::Run if runner.finish_requested() => Outcome::Cancelled,
-                Mode::Run => run_procedure(step.id, &procedure, runner, sink),
+                Mode::Run if part == Part::Outside => {
+                    run_procedure(step.id, &procedure, runner, sink)
+                }
+                Mode::Run => run_procedure(step.id, &procedure, &mut Unstopped(runner), sink),
             }
         } else {
             Outcome::Cancelled
@@ -102,7 +114,8 @@ fn span<A>(step: &Step<A>, procedure: &[Invocation]) -> tracing::Span {
 }
 
 /// After the first failure or cancel only [`Invocation::Always`] runs, and
-/// each [`Invocation::Cleanup`] whose set-up succeeded. The step reports
+/// each [`Invocation::Cleanup`] whose set-up succeeded. A failure alone
+/// lets each [`Invocation::RunRegardless`] run too. The step reports
 /// that first failure, or the always part's own one.
 fn run_procedure(
     step: StepId,
@@ -114,9 +127,14 @@ fn run_procedure(
     let mut failed = None;
     let mut left = Vec::new();
     let mut succeeded = Vec::with_capacity(procedure.len());
+    let mut done = false;
+    let mut cancelled = false;
 
     for invocation in procedure {
-        if !runs(invocation, &succeeded, failed.is_some()) {
+        let failure_ends = !matches!(invocation, Invocation::RunRegardless(_));
+        let over = done || cancelled || (failure_ends && failed.is_some());
+
+        if !runs(invocation, &succeeded, over) {
             succeeded.push(false);
             continue;
         }
@@ -126,7 +144,9 @@ fn run_procedure(
 
         match outcome {
             Outcome::Succeeded => result = Outcome::Succeeded,
-            Outcome::Skipped => {}
+            Outcome::Skipped => {
+                done |= matches!(invocation, Invocation::Builtin(builtin) if builtin.ends_step_when_skipped());
+            }
             Outcome::Failed {
                 cause: _,
                 cleanup_failed: _,
@@ -145,6 +165,7 @@ fn run_procedure(
                     left.push(*leftover);
                 }
 
+                cancelled |= outcome == Outcome::Cancelled;
                 failed = failed.or(Some(outcome));
             }
         }
@@ -153,8 +174,9 @@ fn run_procedure(
     with_leftovers(failed.unwrap_or(result), left)
 }
 
-/// `succeeded` holds one entry per invocation before this one.
-fn runs(invocation: &Invocation, succeeded: &[bool], failed: bool) -> bool {
+/// `succeeded` holds one entry per invocation before this one. `over` is
+/// set by a failure, a cancel, or a check that found the work done.
+fn runs(invocation: &Invocation, succeeded: &[bool], over: bool) -> bool {
     match invocation {
         Invocation::Always(_) => true,
         Invocation::Cleanup {
@@ -163,6 +185,7 @@ fn runs(invocation: &Invocation, succeeded: &[bool], failed: bool) -> bool {
             undoes,
         } => succeeded.get(*undoes).copied().unwrap_or(false),
         Invocation::Run(_)
+        | Invocation::RunRegardless(_)
         | Invocation::RunAccepting {
             command: _,
             accepted: _,
@@ -175,11 +198,12 @@ fn runs(invocation: &Invocation, succeeded: &[bool], failed: bool) -> bool {
         | Invocation::RunWithUnmetFrom { test: _, run: _ }
         | Invocation::RunWithOrphansFrom { query: _, run: _ }
         | Invocation::RunUnlessItRemovesProtected { preview: _, run: _ }
+        | Invocation::DownloadBeforeRemoval { preview: _, run: _ }
         | Invocation::Builtin(_)
         | Invocation::Feed {
             command: _,
             input: _,
-        } => !failed,
+        } => !over,
     }
 }
 
@@ -220,6 +244,7 @@ fn guarded(
 ) -> Outcome {
     // What a panic left half done in the runner or the sink is not relied
     // on: after it only cleanup commands start, each from scratch.
+    // toolbox-lint: allow(catch-unwind) The cleanup steps after a bug must still run.
     let caught = panic::catch_unwind(AssertUnwindSafe(|| {
         run_once(step, invocation, &mut *runner, &mut *sink)
     }));
@@ -250,7 +275,9 @@ fn run_once(
             leftover: _,
             undoes: _,
         } => runner.run_always(step, command, sink),
-        Invocation::Run(command) => runner.run(step, command, sink),
+        Invocation::Run(command) | Invocation::RunRegardless(command) => {
+            runner.run(step, command, sink)
+        }
         Invocation::RunAccepting { command, accepted } => {
             accepting::run(step, command, *accepted, runner, sink)
         }
@@ -267,16 +294,19 @@ fn run_once(
         Invocation::RunUnlessItRemovesProtected { preview, run } => {
             targets::unless_protected(step, preview, run, runner, sink)
         }
+        Invocation::DownloadBeforeRemoval { preview, run } => {
+            targets::before_removal(step, preview, run, runner, sink)
+        }
         Invocation::Builtin(Builtin::RebuildInitramfs { root }) => rebuilt(
             step,
-            initramfs::rebuild(Path::new(SYSTEM_ROOT), *root),
+            rebuild::initramfs(Path::new(SYSTEM_ROOT), *root),
             "neither dracut-rebuild nor mkinitcpio is installed, so the initramfs was not built again",
             runner,
             sink,
         ),
         Invocation::Builtin(Builtin::RebuildUkis { root }) => rebuilt(
             step,
-            uki::rebuild(Path::new(SYSTEM_ROOT), *root),
+            rebuild::ukis(Path::new(SYSTEM_ROOT), *root),
             "neither kernel-install-uki nor kernel-install is installed, so the UKIs were not built again",
             runner,
             sink,
@@ -292,6 +322,10 @@ fn run_once(
                 ),
             }
         }
+        Invocation::Builtin(Builtin::MoveHome(user, folder)) => {
+            home::moved(Path::new(SYSTEM_ROOT), step, (user, folder), runner, sink)
+        }
+        Invocation::Builtin(Builtin::WatchStart(show)) => started::watch(step, show, runner, sink),
         Invocation::Builtin(Builtin::RepairBootLoader { system, work }) => {
             match repair::boot_loader_steps(Path::new(SYSTEM_ROOT), system, work) {
                 Ok(steps) => run_procedure(step, &steps, runner, sink),

@@ -1,5 +1,6 @@
 mod accounts;
 mod cmdline;
+mod downloads;
 mod grub;
 mod home_file;
 mod loader;
@@ -12,14 +13,12 @@ mod tests;
 mod user_config;
 
 use core::fmt::Display;
-use std::fs::Metadata;
 use std::io;
 use std::os::fd::OwnedFd;
-use std::os::unix::fs::MetadataExt as _;
 use std::path::Path;
 
+pub use accounts::{account, below};
 pub use cmdline::write_kernel_cmdline;
-pub use grub::edit_grub_defaults;
 pub use home_file::write_home_file;
 pub use locale::{SystemLocaleChange, edit_locale_gen, set_system_locale};
 use mirrorlist::mirrorlist_written;
@@ -27,12 +26,14 @@ pub use modules::edit_modprobe_blacklist;
 pub use settings::{
     FileChange, set_garuda_update_flag, shell_is_listed, write_dns_config, write_wifi_backend,
 };
+use toolbox_fs::absent_as_none;
 use toolbox_plan::procedure::{Builtin, DATABASE_LOCK, SHELLS};
 use toolbox_plan::protocol::Outcome;
+use toolbox_plan::sdboot::KERNEL_CMDLINE;
 use toolbox_plan::{
-    DNS_CONFIG, GARUDA_UPDATE_CONFIG, GRUB_DEFAULTS, HomeWrite, LOCALE_CONF, LOCALE_GEN,
-    LocaleName, MODPROBE_BLACKLIST, NETWORKMANAGER_CONF_D, ShellPath, StepId, Toggle,
-    UserConfigEdit, WIFI_BACKEND_CONFIG,
+    DNS_CONFIG, GARUDA_UPDATE_CONFIG, HomeWrite, LOCALE_CONF, LOCALE_GEN, LocaleName,
+    MODPROBE_BLACKLIST, NETWORKMANAGER_CONF_D, ShellPath, StepId, Toggle, UserConfigEdit,
+    WIFI_BACKEND_CONFIG,
 };
 pub use user_config::edit_user_config;
 
@@ -73,6 +74,7 @@ pub fn execute(
 ) -> Outcome {
     match builtin {
         Builtin::RemoveDatabaseLock => database_lock(root, step, sink),
+        Builtin::RemovePartialDownloads => downloads::removed(root, step, sink),
         Builtin::InstallMirrorlist(mirrorlist) => mirrorlist_written(root, step, mirrorlist, sink),
         Builtin::RequireListedShell(shell) => listed_shell(root, step, shell, sink),
         Builtin::WriteDnsConfig(provider) => changed(
@@ -102,7 +104,7 @@ pub fn execute(
         ),
         Builtin::SetSystemLocale(locale) => system_locale(root, step, locale, sink),
         Builtin::RequireOrdinaryUser(who) => accounts::require_ordinary_user(root, step, who, sink),
-        Builtin::RequireUserGroup(group) => accounts::require_user_group(root, step, group, sink),
+        Builtin::CheckRemoval(removal) => accounts::check_removal(root, step, removal, sink),
         Builtin::RequireFreeHome(who, folder) => require_free_home(root, step, who, folder, sink),
         Builtin::RequireSafeHome(folder) => accounts::require_safe_home(root, step, folder, sink),
         Builtin::WriteConfigFile(write) => config_file::execute(root, step, write, sink),
@@ -113,14 +115,19 @@ pub fn execute(
             &format!("/{MODPROBE_BLACKLIST}"),
             edit_modprobe_blacklist(root, module, *on),
         ),
-        Builtin::EditGrubDefaults(settings) => changed(
+        Builtin::EditGrubDefaults(settings) => grub::execute(root, step, settings, sink),
+        Builtin::EditLoaderConf(change) => changed(
             step,
             sink,
-            &format!("/{GRUB_DEFAULTS}"),
-            edit_grub_defaults(root, settings),
+            "loader.conf on the EFI system partition",
+            loader::edit_loader_conf(root, change),
         ),
-        Builtin::EditLoaderConf(change) => loader_conf(root, step, change, sink),
-        Builtin::WriteKernelCmdline(parameters) => kernel_cmdline(root, step, parameters, sink),
+        Builtin::WriteKernelCmdline(parameters) => changed(
+            step,
+            sink,
+            &format!("/{KERNEL_CMDLINE}"),
+            write_kernel_cmdline(root, parameters),
+        ),
         Builtin::PrepareRepairMount => repair::execute_prepare(root, step, sink),
         Builtin::RequireInstalledSystem(need) => repair::execute_require(root, step, *need, sink),
         Builtin::RecheckRepairDevices { system, work } => {
@@ -130,6 +137,8 @@ pub fn execute(
         Builtin::RebuildInitramfs { root: _ }
         | Builtin::RebuildUkis { root: _ }
         | Builtin::SnapshotBeforeMerges
+        | Builtin::MoveHome(_, _)
+        | Builtin::WatchStart(_)
         | Builtin::ResolveMerge(_)
         | Builtin::InstallBuilt {
             run: _,
@@ -142,42 +151,13 @@ pub fn execute(
     }
 }
 
-fn kernel_cmdline(
-    root: &Path,
-    step: StepId,
-    parameters: &toolbox_plan::KernelParameters,
-    sink: &mut dyn EventSink,
-) -> Outcome {
-    changed(
-        step,
-        sink,
-        &format!("/{}", toolbox_plan::sdboot::KERNEL_CMDLINE),
-        write_kernel_cmdline(root, parameters),
-    )
-}
-
-fn loader_conf(
-    root: &Path,
-    step: StepId,
-    change: &toolbox_plan::sdboot::LoaderChange,
-    sink: &mut dyn EventSink,
-) -> Outcome {
-    changed(
-        step,
-        sink,
-        "loader.conf on the EFI system partition",
-        loader::edit_loader_conf(root, change),
-    )
-}
-
 /// # Errors
 ///
 /// When `/proc` cannot be listed or the lock cannot be removed.
 fn remove_database_lock(proc_root: &Path, lock: &Path) -> io::Result<LockRemoval> {
-    let held = match std::fs::metadata(lock) {
-        Ok(held) => held,
-        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(LockRemoval::NoLock),
-        Err(error) => return Err(error),
+    // The path as a descriptor's link names it, with no link on the way.
+    let Some(held) = absent_as_none(std::fs::canonicalize(lock))? else {
+        return Ok(LockRemoval::NoLock);
     };
 
     if let Some(pid) = lock_holder(proc_root, &held)? {
@@ -220,7 +200,16 @@ fn rewritten_with(
 
 /// libalpm keeps the lock's descriptor until its transaction ends, so
 /// this finds pacman, pamac and `PackageKit` alike, whatever their name.
-fn lock_holder(proc_root: &Path, lock: &Metadata) -> io::Result<Option<u32>> {
+///
+/// A descriptor's link is read, never followed: following it would wait
+/// on whatever its file lives on, such as a dead network mount. The link
+/// of a deleted file ends in ` (deleted)`, which no lock that exists has.
+fn lock_holder(proc_root: &Path, lock: &Path) -> io::Result<Option<u32>> {
+    process_with(proc_root, |open| open == lock)
+}
+
+/// The process that has a file open whose path `wanted` accepts.
+fn process_with(proc_root: &Path, wanted: impl Fn(&Path) -> bool) -> io::Result<Option<u32>> {
     for entry in std::fs::read_dir(proc_root)? {
         let entry = entry?;
         let Some(pid) = entry
@@ -236,10 +225,9 @@ fn lock_holder(proc_root: &Path, lock: &Metadata) -> io::Result<Option<u32>> {
             continue;
         };
 
-        let holds = open.flatten().any(|file| {
-            std::fs::metadata(file.path())
-                .is_ok_and(|file| file.dev() == lock.dev() && file.ino() == lock.ino())
-        });
+        let holds = open
+            .flatten()
+            .any(|file| std::fs::read_link(file.path()).is_ok_and(|target| wanted(&target)));
 
         if holds {
             return Ok(Some(pid));

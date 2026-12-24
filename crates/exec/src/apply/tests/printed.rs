@@ -9,8 +9,8 @@ use toolbox_plan::{Questions, RemoteAction, RootAction, StepId};
 
 use super::{FakeRunner, finished, request, run};
 
-/// The script's line as the coordinator's VM run reported it. No capture of
-/// the whole output exists yet.
+/// The script's line as a run in a VM printed it. No capture of the whole
+/// output exists.
 const NO_USER: &str = "Could not detect sudo user.\r\n";
 
 fn reset_audio(printed: Vec<String>) -> (bool, Vec<Event>, FakeRunner) {

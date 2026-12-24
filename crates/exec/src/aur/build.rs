@@ -14,12 +14,13 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use rustix::fs::{AtFlags, FileType, Mode};
 use rustix::io::Errno;
+use toolbox_fs::absent_as_none;
 use toolbox_plan::{AUR_BUILT, AUR_CLONE, BuildRun, MAKEPKG_ARGS, PackageName};
 use toolbox_pty::PtyCommand;
 
 use super::review::{UnreviewedError, unchanged_since_review};
 use super::route::{RouteProblemError, route_from_home, route_user_id};
-use super::{entries, remove_run_folder};
+use super::{StageError, remove_run, remove_run_folder};
 use crate::secure::{self, DIR_FLAGS};
 
 /// Run folders older than this go when the next build starts.
@@ -116,10 +117,23 @@ pub fn prepare(
         .in_folder(home.join(clone)))
 }
 
+/// Removes the folder of `run` once its packages are installed. A folder
+/// that is not there is fine, and one that holds more than files stays.
+///
+/// # Errors
+///
+/// [`StageError`] when the folder cannot be opened or removed.
+pub fn remove_installed(home: &Path, run: &BuildRun) -> Result<(), StageError> {
+    let built = absent_as_none(secure::open_dir(home, Path::new(AUR_BUILT)))
+        .map_err(StageError::at(&format!("~/{AUR_BUILT}")))?;
+
+    built.map_or(Ok(()), |built| remove_run(&built, run))
+}
+
 /// Removes the run folders older than [`KEEP_FOR`]. Anything else in the
 /// folder stays, and a folder that holds more than files is kept too.
 fn remove_old_runs(built: &OwnedFd, now: SystemTime) -> io::Result<()> {
-    for name in entries(built)? {
+    for name in secure::entries(built)? {
         let stat = match rustix::fs::statat(built, name.as_c_str(), AtFlags::SYMLINK_NOFOLLOW) {
             Ok(stat) => stat,
             Err(Errno::NOENT) => continue,
@@ -153,8 +167,7 @@ fn is_older_than(mtime: i64, now: SystemTime) -> bool {
 }
 
 /// The run folder, made when it is missing. The mode is set after the
-/// create, as the umask would take bits away from 0700 only, never add
-/// any, but a mode that loses owner bits would stop makepkg.
+/// create, as a umask that takes owner bits away would stop makepkg.
 fn run_folder(built: &OwnedFd, run: &BuildRun) -> io::Result<()> {
     match rustix::fs::mkdirat(built, run.as_str(), Mode::RWXU) {
         Ok(()) | Err(Errno::EXIST) => {}

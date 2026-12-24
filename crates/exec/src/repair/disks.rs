@@ -11,6 +11,7 @@ use std::io;
 use std::os::unix::fs::{FileTypeExt as _, MetadataExt as _};
 use std::path::{Path, PathBuf};
 
+use toolbox_fs::absent_as_none;
 use toolbox_plan::lines::lossy;
 
 /// How deep device-mapper devices may be stacked before the look gives
@@ -30,7 +31,7 @@ pub enum DiskError {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub(super) struct DeviceNumber {
+pub struct DeviceNumber {
     pub major: u32,
     pub minor: u32,
 }
@@ -46,6 +47,12 @@ pub(super) enum Kind {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Mount {
+    pub id: u32,
+    /// The id of the mount it is mounted on.
+    pub parent: u32,
+    pub device: DeviceNumber,
+    /// The folder of the file system that shows at `point`.
+    pub inside: PathBuf,
     pub source: String,
     pub point: PathBuf,
 }
@@ -93,11 +100,11 @@ fn device_folder(root: &Path, device: DeviceNumber) -> io::Result<PathBuf> {
 }
 
 fn slaves(folder: &Path) -> io::Result<Vec<PathBuf>> {
-    match std::fs::read_dir(folder.join("slaves")) {
-        Ok(entries) => entries.map(|entry| entry?.path().canonicalize()).collect(),
-        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(Vec::new()),
-        Err(error) => Err(error),
-    }
+    absent_as_none(std::fs::read_dir(folder.join("slaves")))?
+        .into_iter()
+        .flatten()
+        .map(|entry| entry?.path().canonicalize())
+        .collect()
 }
 
 fn kind_of(folder: &Path) -> io::Result<Kind> {
@@ -113,7 +120,7 @@ fn kind_of(folder: &Path) -> io::Result<Kind> {
 /// # Errors
 ///
 /// When `/sys` below `root` does not know the device.
-pub fn kind(root: &Path, device: DeviceNumber) -> io::Result<Kind> {
+pub(super) fn kind(root: &Path, device: DeviceNumber) -> io::Result<Kind> {
     kind_of(&device_folder(root, device)?)
 }
 
@@ -194,14 +201,30 @@ pub fn mounts(root: &Path) -> io::Result<Vec<Mount>> {
     Ok(table.lines().filter_map(parse_mount).collect())
 }
 
-/// `36 35 98:0 / /mnt rw,noatime shared:1 - ext4 /dev/sda2 rw`: the mount
-/// point is the fifth field, the source the second one after the `-`.
+/// `36 35 98:0 / /mnt rw,noatime shared:1 - ext4 /dev/sda2 rw`: the ids of
+/// the mount and its parent, the device, the folder inside it, the mount
+/// point, and the source as the second field after the `-`.
 fn parse_mount(line: &str) -> Option<Mount> {
     let (before, after) = line.split_once(" - ")?;
-    let point = before.split(' ').nth(4)?;
+    let mut fields = before.split(' ');
+    let id = fields.next()?.parse().ok()?;
+    let parent = fields.next()?.parse().ok()?;
+    let (major, minor) = fields.next()?.split_once(':')?;
+
+    let device = DeviceNumber {
+        major: major.parse().ok()?,
+        minor: minor.parse().ok()?,
+    };
+
+    let inside = fields.next()?;
+    let point = fields.next()?;
     let source = after.split(' ').nth(1)?;
 
     Some(Mount {
+        id,
+        parent,
+        device,
+        inside: PathBuf::from(unescape(inside)),
         source: unescape(source),
         point: PathBuf::from(unescape(point)),
     })

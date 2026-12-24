@@ -197,9 +197,6 @@ fn a_link_out_of_the_config_folders_is_refused_with_its_target() {
     }
 }
 
-/// A link in a folder another user can write would let that user choose
-/// which file an administrator edits, so a chain that leaves the config
-/// folders ends there even when it comes back.
 #[test]
 fn a_chain_that_leaves_the_config_folders_is_refused_even_when_it_returns() {
     let root = system();

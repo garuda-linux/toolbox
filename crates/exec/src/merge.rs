@@ -5,25 +5,24 @@
 mod tests;
 
 use std::io;
+use std::os::fd::OwnedFd;
 use std::path::Path;
 
 use rustix::fs::RenameFlags;
 use toolbox_plan::procedure::{Command, Program};
-use toolbox_plan::protocol::Outcome;
+use toolbox_plan::protocol::{Failure, Outcome};
 use toolbox_plan::{
-    ConfigFilePath, ConfigText, FetchRefusal, MergeCopy, MergeResolve, PACKAGE_FILES, PACMAN_LOCAL,
-    Resolution, SNAPPER_ROOT_CONFIG, StepId, lists_backup,
+    COPY_SUFFIXES, ConfigFilePath, ConfigText, FetchRefusal, MergeCopy, MergeResolve,
+    PACKAGE_FILES, PACMAN_LOCAL, Resolution, SNAPPER_ROOT_CONFIG, StepId, lists_backup,
 };
 
 use crate::apply::EventSink;
-use crate::config_file::{ReadError, WriteError, open_folder, read_text, write_real};
+use crate::config_file::{ReadError, Replaced, WriteError, open_folder, read_text, write_real};
 use crate::report::{failure, note};
 use crate::secure;
 
 /// Far above the longest list a package has, `linux-firmware`'s.
 const MAX_FILES_LIST_BYTES: usize = 64 << 20;
-
-const COPY_SUFFIXES: [&str; 3] = [".pacnew", ".pacsave", ".pacorig"];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Resolved {
@@ -38,8 +37,12 @@ pub enum MergeError {
     NoBackup,
     #[error(transparent)]
     Write(#[from] WriteError),
-    #[error("the syntax check refused the new text")]
+    #[error("the syntax check did not accept the new text")]
     Refused(Outcome),
+    #[error("the file was written, but removing its copy failed: {0}")]
+    CopyStays(io::Error),
+    #[error("both files are settled, but their folder could not be synced: {cause}")]
+    Unsynced { done: Resolved, cause: io::Error },
 }
 
 impl From<io::Error> for MergeError {
@@ -63,15 +66,10 @@ impl From<ReadError> for MergeError {
 pub fn is_backup(root: &Path, original: &ConfigFilePath) -> io::Result<bool> {
     let local = secure::open_dir(root, Path::new(PACMAN_LOCAL))?;
 
-    for entry in rustix::fs::Dir::read_from(&local)? {
-        let entry = entry?;
-        let Ok(name) = entry.file_name().to_str() else {
+    for entry in secure::entries(&local)? {
+        let Ok(name) = entry.to_str() else {
             continue;
         };
-
-        if name == "." || name == ".." {
-            continue;
-        }
 
         let Ok(package) = secure::open_dir(root, &Path::new(PACMAN_LOCAL).join(name)) else {
             continue;
@@ -91,15 +89,19 @@ pub fn is_backup(root: &Path, original: &ConfigFilePath) -> io::Result<bool> {
 
 /// Whether `fetch` may hand out `path` although no catalog entry names
 /// it: a copy of a backup file, or a backup file with a copy beside it.
-pub fn is_fetchable(root: &Path, path: &ConfigFilePath) -> bool {
+///
+/// # Errors
+///
+/// Like [`is_backup`]. Nothing may be handed out then.
+pub fn is_fetchable(root: &Path, path: &ConfigFilePath) -> io::Result<bool> {
     let copy = MergeCopy::new(path.as_str());
     let original = match &copy {
         Ok(copy) => copy.original(),
         Err(_no_copy) if has_copy(root, path) => path,
-        Err(_no_copy) => return false,
+        Err(_no_copy) => return Ok(false),
     };
 
-    is_backup(root, original).unwrap_or(false)
+    is_backup(root, original)
 }
 
 /// Where snapper is installed and has a configuration of `/` below `root`.
@@ -113,6 +115,9 @@ pub fn snapshot(root: &Path) -> Option<Command> {
 /// # Errors
 ///
 /// [`MergeError`] when the resolve is refused, leaving both files untouched.
+/// [`WriteError::Unsynced`] and [`MergeError::CopyStays`] when the file was
+/// written and a later part failed. [`MergeError::Unsynced`] when all is
+/// done and only the last sync failed.
 pub fn resolve(
     root: &Path,
     merge: &MergeResolve,
@@ -132,54 +137,95 @@ pub fn execute(
     sink: &mut dyn EventSink,
     check: impl FnOnce(&Command, &ConfigText, &mut dyn EventSink) -> Outcome,
 ) -> Outcome {
-    let copy = merge.copy().path();
-    let original = merge.copy().original();
     let resolved = resolve(root, merge, |command, text| {
         check(command, text, &mut *sink)
     });
 
+    report(step, merge.copy(), resolved, sink)
+}
+
+fn report(
+    step: StepId,
+    merged: &MergeCopy,
+    resolved: Result<Resolved, MergeError>,
+    sink: &mut dyn EventSink,
+) -> Outcome {
     match resolved {
-        Ok(Resolved::Removed) => note(step, sink, format!("removed {copy}"), Outcome::Succeeded),
-        Ok(Resolved::Moved) => note(
-            step,
-            sink,
-            format!("moved {copy} to {original}"),
-            Outcome::Succeeded,
-        ),
-        Ok(Resolved::Written) => note(
-            step,
-            sink,
-            format!(
-                "wrote {original}, the previous version is /{}, and removed {copy}",
-                original.backup()
-            ),
-            Outcome::Succeeded,
-        ),
-        Err(MergeError::NoBackup) => failure(
-            step,
-            sink,
-            format!("pacman lists no backup file {original}, so {copy} stays"),
-        ),
-        Err(MergeError::Write(WriteError::Changed)) => failure(
-            step,
-            sink,
-            format!(
-                "{copy} or {original} changed since they were compared, so both stay as they are"
-            ),
-        ),
-        Err(MergeError::Refused(outcome)) => note(
-            step,
-            sink,
-            format!("visudo refused the new text of {original}, so both files stay as they are"),
-            outcome,
-        ),
-        Err(MergeError::Write(WriteError::Failed(error))) => {
-            failure(step, sink, format!("cannot resolve {copy}: {error}"))
+        Ok(done) => note(step, sink, done_text(merged, done), Outcome::Succeeded),
+        Err(error) => {
+            let said = error_text(merged, &error);
+
+            match error {
+                MergeError::Refused(outcome) => note(step, sink, said, outcome),
+                MergeError::NoBackup
+                | MergeError::Write(_)
+                | MergeError::CopyStays(_)
+                | MergeError::Unsynced { done: _, cause: _ } => failure(step, sink, said),
+            }
         }
-        Err(
-            error @ MergeError::Write(WriteError::Refused(_) | WriteError::NotWritable { real: _ }),
-        ) => failure(step, sink, format!("{copy} cannot be resolved: {error}")),
     }
+}
+
+fn done_text(merged: &MergeCopy, done: Resolved) -> String {
+    let copy = merged.path();
+    let original = merged.original();
+
+    match done {
+        Resolved::Removed => format!("removed {copy}"),
+        Resolved::Moved => format!("moved {copy} to {original}"),
+        Resolved::Written => format!("{}, and removed {copy}", wrote(original)),
+    }
+}
+
+fn error_text(merged: &MergeCopy, error: &MergeError) -> String {
+    let copy = merged.path();
+    let original = merged.original();
+
+    match error {
+        MergeError::NoBackup => {
+            format!("pacman lists no backup file {original}, so {copy} stays")
+        }
+        MergeError::Write(WriteError::Changed) => format!(
+            "{copy} or {original} changed since they were compared, so both stay as they are"
+        ),
+        MergeError::Refused(outcome) => {
+            let verdict = if matches!(
+                outcome,
+                Outcome::Failed {
+                    cause: Failure::ExitCode { code: _ },
+                    cleanup_failed: _
+                }
+            ) {
+                "refused"
+            } else {
+                "did not check"
+            };
+
+            format!("visudo {verdict} the new text of {original}, so both files stay as they are")
+        }
+        MergeError::Write(WriteError::Unsynced(error)) => format!(
+            "{}, but its folder could not be synced: {error}. {copy} stays",
+            wrote(original)
+        ),
+        MergeError::CopyStays(error) => {
+            format!("{}, but removing {copy} failed: {error}", wrote(original))
+        }
+        MergeError::Unsynced { done, cause } => format!(
+            "{}, but the folder could not be synced: {cause}",
+            done_text(merged, *done)
+        ),
+        MergeError::Write(WriteError::Failed(error)) => format!("cannot resolve {copy}: {error}"),
+        MergeError::Write(WriteError::Refused(_) | WriteError::NotWritable { real: _ }) => {
+            format!("{copy} cannot be resolved: {error}")
+        }
+    }
+}
+
+fn wrote(original: &ConfigFilePath) -> String {
+    format!(
+        "wrote {original}, the previous version is /{}",
+        original.backup()
+    )
 }
 
 fn resolve_pair(
@@ -205,8 +251,8 @@ fn resolve_pair(
 
     let (wanted, mark) = match &merge.choice().resolution {
         Resolution::KeepCurrent { current: _ } => {
-            secure::remove_file(&dir, copy_name)?;
-            return Ok(Resolved::Removed);
+            secure::unlink(&dir, copy_name)?;
+            return synced(&dir, Resolved::Removed);
         }
         Resolution::TakeCopy { current: mark } => (&copied, *mark),
         Resolution::Merged {
@@ -226,13 +272,28 @@ fn resolve_pair(
     let Some(mark) = mark else {
         rustix::fs::renameat_with(&dir, copy_name, &dir, name, RenameFlags::NOREPLACE)
             .map_err(io::Error::from)?;
-        rustix::fs::fsync(&dir).map_err(io::Error::from)?;
-        return Ok(Resolved::Moved);
+        return synced(&dir, Resolved::Moved);
     };
 
-    write_real(root, merge.copy().original(), wanted, mark)?;
-    secure::remove_file(&dir, copy_name)?;
-    Ok(Resolved::Written)
+    match write_real(root, merge.copy().original(), wanted, mark)? {
+        Replaced::Written => {
+            secure::unlink(&dir, copy_name).map_err(MergeError::CopyStays)?;
+            synced(&dir, Resolved::Written)
+        }
+        Replaced::Unchanged => {
+            secure::unlink(&dir, copy_name)?;
+            synced(&dir, Resolved::Removed)
+        }
+    }
+}
+
+fn synced(dir: &OwnedFd, done: Resolved) -> Result<Resolved, MergeError> {
+    rustix::fs::fsync(dir).map_err(|error| MergeError::Unsynced {
+        done,
+        cause: error.into(),
+    })?;
+
+    Ok(done)
 }
 
 fn has_copy(root: &Path, path: &ConfigFilePath) -> bool {
@@ -241,6 +302,6 @@ fn has_copy(root: &Path, path: &ConfigFilePath) -> bool {
     open_folder(root, folder).is_ok_and(|dir| {
         COPY_SUFFIXES
             .iter()
-            .any(|suffix| secure::is_regular(&dir, &format!("{name}{suffix}")))
+            .any(|(suffix, _)| secure::is_regular(&dir, &format!("{name}{suffix}")))
     })
 }

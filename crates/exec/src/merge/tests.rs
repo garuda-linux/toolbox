@@ -12,7 +12,7 @@ use toolbox_plan::{
     ConfigText, Fingerprint, MergeChoice, MergeCopy, MergeResolve, Resolution, StepId,
 };
 
-use super::{MergeError, Resolved, execute, is_backup, is_fetchable, resolve, snapshot};
+use super::{MergeError, Resolved, execute, is_backup, is_fetchable, report, resolve, snapshot};
 use crate::config_file::WriteError;
 use crate::test_support::{BACKUPS, assert_failed, path, printed, text};
 
@@ -165,6 +165,26 @@ fn a_merged_text_takes_the_files_place() {
 }
 
 #[test]
+fn a_copy_that_equals_its_file_is_only_removed() {
+    let root = system();
+    fs::write(root.path().join("etc/pacman.conf.pacnew"), CURRENT).unwrap();
+    let same = merge_of(
+        "/etc/pacman.conf.pacnew",
+        CURRENT,
+        Picked::Take,
+        Some(CURRENT),
+    );
+
+    let (outcome, printed) = executed(root.path(), &same);
+
+    assert_eq!(outcome, Outcome::Succeeded);
+    assert_eq!(printed, "removed /etc/pacman.conf.pacnew\r\n");
+    assert_eq!(read(&root, "etc/pacman.conf").as_deref(), Some(CURRENT));
+    assert_eq!(read(&root, "etc/pacman.conf.pacnew"), None);
+    assert_eq!(read(&root, &format!("{BACKUPS}/etc/pacman.conf")), None);
+}
+
+#[test]
 fn a_copy_without_its_file_moves_into_its_place() {
     let root = system();
     fs::remove_file(root.path().join("etc/pacman.conf")).unwrap();
@@ -250,13 +270,77 @@ fn the_step_names_the_backup_after_a_write() {
 }
 
 #[test]
+fn the_step_names_the_file_and_the_backup_when_only_the_sync_failed() {
+    let mut events = Vec::new();
+
+    let outcome = report(
+        StepId::new(1),
+        pacnew(Picked::Take).copy(),
+        Err(WriteError::Unsynced(std::io::Error::other("I/O error")).into()),
+        &mut events,
+    );
+
+    assert_failed(outcome);
+    assert_eq!(
+        printed(&events),
+        format!(
+            "wrote /etc/pacman.conf, the previous version is /{BACKUPS}/etc/pacman.conf, \
+             but its folder could not be synced: I/O error. /etc/pacman.conf.pacnew stays\r\n"
+        )
+    );
+}
+
+#[test]
+fn the_step_says_what_it_did_when_only_the_last_sync_failed() {
+    let wrote = format!(
+        "wrote /etc/pacman.conf, the previous version is /{BACKUPS}/etc/pacman.conf, \
+         and removed /etc/pacman.conf.pacnew"
+    );
+
+    for (done, did) in [
+        (Resolved::Removed, "removed /etc/pacman.conf.pacnew"),
+        (
+            Resolved::Moved,
+            "moved /etc/pacman.conf.pacnew to /etc/pacman.conf",
+        ),
+        (Resolved::Written, wrote.as_str()),
+    ] {
+        let mut events = Vec::new();
+
+        let outcome = report(
+            StepId::new(1),
+            pacnew(Picked::Take).copy(),
+            Err(MergeError::Unsynced {
+                done,
+                cause: std::io::Error::other("I/O error"),
+            }),
+            &mut events,
+        );
+
+        assert_failed(outcome);
+        assert_eq!(
+            printed(&events),
+            format!("{did}, but the folder could not be synced: I/O error\r\n")
+        );
+    }
+}
+
+#[test]
 fn fetch_may_hand_out_a_copy_and_the_file_beside_it() {
     let root = system();
+    let fetchable = |file| is_fetchable(root.path(), &path(file)).unwrap();
 
-    assert!(is_fetchable(root.path(), &path("/etc/pacman.conf.pacnew")));
-    assert!(is_fetchable(root.path(), &path("/etc/pacman.conf")));
-    assert!(!is_fetchable(root.path(), &path("/etc/sudoers")));
-    assert!(!is_fetchable(root.path(), &path("/etc/fstab.pacnew")));
+    assert!(fetchable("/etc/pacman.conf.pacnew"));
+    assert!(fetchable("/etc/pacman.conf"));
+    assert!(!fetchable("/etc/sudoers"));
+    assert!(!fetchable("/etc/fstab.pacnew"));
+}
+
+#[test]
+fn a_database_that_cannot_be_opened_is_no_refusal_of_the_file() {
+    let root = tempfile::tempdir().unwrap();
+
+    is_fetchable(root.path(), &path("/etc/pacman.conf.pacnew")).unwrap_err();
 }
 
 #[test]

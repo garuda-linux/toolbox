@@ -1,10 +1,9 @@
 //! Reading and replacing the config files the Config Files page edits.
 //! The helper does both as root, the app reads with the same code as the
-//! user, so both refuse the same files. Symlinks are followed once, to the
-//! real path, which must again be a file the toolbox edits (`resolve`).
-//! From there every folder is opened from the root without following a
-//! symlink, only regular text files of a sane size pass, and a file is
-//! replaced only while it still is the version the edit started from.
+//! user, so both refuse the same files. `resolve` follows symlinks once,
+//! to the real path. From there only regular text files of a sane size
+//! pass, and a file is replaced only while it still is the version the
+//! edit started from.
 
 mod resolve;
 #[cfg(test)]
@@ -22,7 +21,7 @@ use toolbox_plan::{
 };
 use toolbox_text::OutsideText;
 use write::refusal_text;
-pub use write::{WriteError, execute, write_real};
+pub use write::{Replaced, WriteError, execute, write_real};
 
 use crate::secure::{self, Attributes, UnreadableError};
 

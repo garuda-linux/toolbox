@@ -5,12 +5,12 @@ use std::io;
 use std::path::Path;
 use std::string::FromUtf8Error;
 
+use toolbox_fs::absent_as_none;
 use toolbox_plan::procedure::{Invocation, Program, uki_rebuilds};
 use toolbox_plan::{
     InstalledLoader, InstalledSystem, LoaderRefusalError, MAX_CONFIG_BYTES, REPAIR_ROOT, RepairWork,
 };
 
-use super::absent_as_none;
 use crate::secure::{self, UnreadableError};
 
 /// Why the steps of the boot loader cannot be made.

@@ -40,6 +40,9 @@ pub enum WriteError {
     Changed,
     #[error(transparent)]
     Failed(#[from] io::Error),
+    /// The new file is in place. A crash may still bring back the old one.
+    #[error("the file was written, but its folder could not be synced: {0}")]
+    Unsynced(io::Error),
 }
 
 impl From<ReadError> for WriteError {
@@ -64,6 +67,8 @@ impl From<ReadError> for WriteError {
 /// [`WriteError::Refused`] when it is no file the toolbox edits anymore,
 /// which a symlink put in the way since the path was resolved is too,
 /// [`WriteError::Failed`] when a write fails. The file is untouched then.
+/// [`WriteError::Unsynced`] when only the sync after the write fails. The
+/// file and its backup are written then.
 pub fn write_real(
     root: &Path,
     path: &ConfigFilePath,
@@ -105,7 +110,8 @@ pub fn write_real(
         content.as_str().as_bytes(),
         &attributes.replace(),
     )?
-    .synced()?;
+    .synced()
+    .map_err(WriteError::Unsynced)?;
     Ok(Replaced::Written)
 }
 
@@ -132,6 +138,16 @@ pub fn execute(
         ),
     };
 
+    report(step, &file, &backup, result, sink)
+}
+
+fn report(
+    step: StepId,
+    file: &str,
+    backup: &str,
+    result: Result<Replaced, WriteError>,
+    sink: &mut dyn EventSink,
+) -> Outcome {
     match result {
         Ok(Replaced::Written) => note(
             step,
@@ -152,13 +168,16 @@ pub fn execute(
                 "{file} changed since it was opened, so it stays as it is. The edited copy is kept."
             ),
         ),
-        Err(error @ WriteError::NotWritable { real: _ }) => {
+        Err(error @ (WriteError::NotWritable { real: _ } | WriteError::Refused(_))) => {
             failure(step, sink, format!("{file} cannot be replaced: {error}"))
         }
-        Err(WriteError::Refused(reason)) => failure(
+        Err(WriteError::Unsynced(error)) => failure(
             step,
             sink,
-            format!("{file} cannot be replaced: {}", refusal_text(reason)),
+            format!(
+                "wrote {file}, the previous version is /{backup}, \
+                 but its folder could not be synced: {error}"
+            ),
         ),
         Err(WriteError::Failed(error)) => {
             failure(step, sink, format!("cannot replace {file}: {error}"))

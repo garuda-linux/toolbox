@@ -304,3 +304,18 @@ fn a_system_account_is_refused_on_the_route() {
     ));
     assert_eq!(Caller::new(999), None);
 }
+
+/// The helper knows who asked, so the step names the account it refuses.
+#[test]
+fn a_system_account_is_named_in_the_step_message() {
+    let stage = StageError::from(route_user_id(999).unwrap_err());
+
+    assert!(matches!(
+        stage,
+        StageError::Route(RouteProblemError::SystemAccount(999))
+    ));
+    assert_eq!(
+        stage.to_string(),
+        "user id 999 is a system account, and the helper builds only for people"
+    );
+}

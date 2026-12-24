@@ -1,20 +1,29 @@
 mod ancestors;
+mod mounted;
+mod movable;
+mod removals;
 
 use std::fs;
 use std::os::unix::fs::PermissionsExt as _;
 use std::path::Path;
 
-use toolbox_plan::procedure::Builtin;
+use toolbox_plan::procedure::{AccountRemoval, Builtin};
 use toolbox_plan::protocol::Outcome;
-use toolbox_plan::{GroupName, HomeDirectory, UserName};
+use toolbox_plan::{
+    AccountMark, GroupMark, GroupName, HomeDirectory, HomeFolder, UserId, UserName, UserRemoval,
+};
 
-use super::{Listed, group_id, user_id};
+use super::account;
+use super::groups::group_id;
 use crate::test_support::{assert_failed, run_builtin as run};
 
 /// `/etc/passwd` and `/etc/group` of the Lima Garuda image, the user
 /// renamed to `user`.
 const PASSWD: &str = toolbox_plan::testing::accounts::PASSWD;
 const GROUP: &str = toolbox_plan::testing::accounts::GROUP;
+
+/// `/proc/self/mountinfo` of a Garuda install.
+const MOUNTINFO: &str = include_str!("../../repair/fixtures/installed/mountinfo");
 
 fn etc(root: &Path) {
     etc_with(root, PASSWD);
@@ -26,6 +35,11 @@ fn etc_with(root: &Path, passwd: &str) {
     fs::write(root.join("etc/group"), GROUP).unwrap();
 }
 
+fn mounted(root: &Path, table: &str) {
+    fs::create_dir_all(root.join("proc/self")).unwrap();
+    fs::write(root.join("proc/self/mountinfo"), table).unwrap();
+}
+
 fn user(name: &str) -> UserName {
     UserName::new(name).unwrap()
 }
@@ -34,28 +48,49 @@ fn group(name: &str) -> GroupName {
     GroupName::new(name).unwrap()
 }
 
+fn user_removal(name: &str, home: HomeFolder) -> Builtin {
+    removal_of(name, home.into())
+}
+
+fn removal_of(name: &str, removal: UserRemoval) -> Builtin {
+    Builtin::CheckRemoval(AccountRemoval::User {
+        user: user(name),
+        removal,
+    })
+}
+
+fn group_removal(name: &str) -> Builtin {
+    marked_group(name, None)
+}
+
+fn marked_group(name: &str, gid: Option<u32>) -> Builtin {
+    Builtin::CheckRemoval(AccountRemoval::Group {
+        group: group(name),
+        mark: GroupMark { gid },
+    })
+}
+
+fn membership(member: &str, name: &str) -> Builtin {
+    Builtin::CheckRemoval(AccountRemoval::Membership {
+        user: user(member),
+        group: group(name),
+    })
+}
+
+fn uid_of(root: &Path, user: &UserName) -> Option<u32> {
+    account(root, user).unwrap().map(|account| account.uid)
+}
+
 #[test]
 fn ids_come_from_the_third_field() {
     let dir = tempfile::tempdir().unwrap();
     etc(dir.path());
 
-    assert_eq!(
-        user_id(dir.path(), &user("user")).unwrap(),
-        Listed::Id(1000)
-    );
-    assert_eq!(user_id(dir.path(), &user("root")).unwrap(), Listed::Id(0));
-    assert_eq!(
-        user_id(dir.path(), &user("ghost")).unwrap(),
-        Listed::Missing
-    );
-    assert_eq!(
-        group_id(dir.path(), &group("wheel")).unwrap(),
-        Listed::Id(998)
-    );
-    assert_eq!(
-        group_id(dir.path(), &group("use")).unwrap(),
-        Listed::Missing
-    );
+    assert_eq!(uid_of(dir.path(), &user("user")), Some(1000));
+    assert_eq!(uid_of(dir.path(), &user("root")), Some(0));
+    assert_eq!(uid_of(dir.path(), &user("ghost")), None);
+    assert_eq!(group_id(dir.path(), &group("wheel")).unwrap(), Some(998));
+    assert_eq!(group_id(dir.path(), &group("use")).unwrap(), None);
 }
 
 /// Edit: the user id of `user` replaced by `abc`, as a hand-edited file
@@ -68,7 +103,7 @@ fn an_id_that_is_no_number_reads_as_missing() {
         &PASSWD.replace("user:x:1000:1000:", "user:x:abc:1000:"),
     );
 
-    assert_eq!(user_id(dir.path(), &user("user")).unwrap(), Listed::Missing);
+    assert_eq!(uid_of(dir.path(), &user("user")), None);
 }
 
 /// Edit: the empty full name of `user` replaced by `Ren\xE9`, the Latin-1
@@ -91,10 +126,7 @@ fn a_full_name_that_is_no_utf8_keeps_the_account() {
     )
     .unwrap();
 
-    assert_eq!(
-        user_id(dir.path(), &user("user")).unwrap(),
-        Listed::Id(1000)
-    );
+    assert_eq!(uid_of(dir.path(), &user("user")), Some(1000));
 
     let (outcome, _) = run(dir.path(), &Builtin::RequireOrdinaryUser(user("user")));
 
@@ -156,19 +188,17 @@ fn system_groups_stay_and_user_groups_pass() {
     etc(dir.path());
 
     for name in ["root", "bin", "wheel", "audio", "nobody"] {
-        let (outcome, text) = run(dir.path(), &Builtin::RequireUserGroup(group(name)));
+        let (outcome, text) = run(dir.path(), &group_removal(name));
 
         assert_failed(outcome);
         assert!(text.contains("1000 to 60000"), "{text}");
     }
 
     for name in ["user", "guest"] {
-        let (outcome, _) = run(dir.path(), &Builtin::RequireUserGroup(group(name)));
+        let (outcome, _) = run(dir.path(), &group_removal(name));
 
         assert_eq!(outcome, Outcome::Succeeded, "{name}");
     }
-
-    assert_failed(run(dir.path(), &Builtin::RequireUserGroup(group("ghost"))).0);
 }
 
 #[test]
@@ -176,11 +206,11 @@ fn missing_account_files_fail_the_guard() {
     let dir = tempfile::tempdir().unwrap();
 
     assert_failed(run(dir.path(), &Builtin::RequireOrdinaryUser(user("user"))).0);
-    assert_failed(run(dir.path(), &Builtin::RequireUserGroup(group("guest"))).0);
+    assert_failed(run(dir.path(), &group_removal("guest")).0);
+    assert_failed(run(dir.path(), &user_removal("user", HomeFolder::Keep)).0);
+    assert_failed(run(dir.path(), &membership("user", "wheel")).0);
 }
 
-/// `usermod -d <new> -m` writes the new home into `/etc/passwd` before it
-/// fails on a folder that exists, so the step checks first.
 #[test]
 fn a_home_move_needs_a_folder_that_does_not_exist_yet() {
     let dir = tempfile::tempdir().unwrap();
@@ -232,4 +262,54 @@ fn a_home_move_below_a_folder_everyone_may_write_is_refused() {
             None => assert_eq!(outcome, Outcome::Succeeded, "{mode:o}: {text}"),
         }
     }
+}
+
+/// Edit: the entry of `user` names `home` as its home.
+fn etc_with_home(root: &Path, home: &str) {
+    let passwd = PASSWD.replace(":/home/user.guest:", &format!(":{home}:"));
+    assert!(passwd.contains(&format!(":{home}:")));
+    etc_with(root, &passwd);
+}
+
+/// usermod names the folder in `/etc/passwd` and then cannot move the old
+/// one into itself.
+#[test]
+fn a_home_never_moves_into_itself() {
+    for (now, target, inside) in [
+        ("/home/user", "/home/user/sub", true),
+        ("/home/user", "/home/user/deep/sub", true),
+        ("/home/user/", "/home/user/sub", true),
+        ("/home/user", "/home/username", false),
+        ("/home/user", "/home/other/user", false),
+    ] {
+        let dir = tempfile::tempdir().unwrap();
+        etc_with_home(dir.path(), now);
+        fs::create_dir_all(dir.path().join("home/user")).unwrap();
+        fs::create_dir_all(dir.path().join("home/other")).unwrap();
+        let home = HomeDirectory::new(target).unwrap();
+
+        let (outcome, text) = run(dir.path(), &Builtin::RequireFreeHome(user("user"), home));
+
+        if inside {
+            assert_failed(outcome);
+            assert!(text.contains("inside the home folder of user"), "{text}");
+        } else {
+            assert_eq!(outcome, Outcome::Succeeded, "{now} {target}: {text}");
+        }
+    }
+}
+
+#[test]
+fn a_home_never_moves_into_itself_through_a_link() {
+    let dir = tempfile::tempdir().unwrap();
+    etc_with_home(dir.path(), "/home/user");
+    fs::create_dir_all(dir.path().join("home/user")).unwrap();
+    fs::create_dir_all(dir.path().join("srv")).unwrap();
+    std::os::unix::fs::symlink("../home/user", dir.path().join("srv/link")).unwrap();
+    let home = HomeDirectory::new("/srv/link/sub").unwrap();
+
+    let (outcome, text) = run(dir.path(), &Builtin::RequireFreeHome(user("user"), home));
+
+    assert_failed(outcome);
+    assert!(text.contains("inside the home folder of user"), "{text}");
 }

@@ -6,7 +6,7 @@ use std::path::Path;
 use std::sync::mpsc::RecvTimeoutError;
 use std::time::Instant;
 
-use toolbox_plan::procedure::Command;
+use toolbox_plan::procedure::{Command, Program};
 use toolbox_plan::protocol::{Event, Outcome};
 use toolbox_plan::{Caller, LOCALE_CONF, LocaleName, StepId};
 use toolbox_pty::{Chunk, Exit, PtyCommand, Session, TerminalSize};
@@ -19,7 +19,22 @@ use crate::report::{ended, note};
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Cancel {
     Absent,
+    /// Sent to the running program.
     Came,
+    /// Read after the program had ended.
+    Late,
+}
+
+impl Cancel {
+    /// The cancel as a step of `program` takes it. Closing an editor
+    /// commits nothing, and the app drops the copy of a cancelled edit, so
+    /// there a late cancel is as good as one in time.
+    pub(super) fn of(self, program: Program) -> Self {
+        match self {
+            Self::Late if program.is_editor() => Self::Came,
+            Self::Absent | Self::Came | Self::Late => self,
+        }
+    }
 }
 
 /// `filled` joins the command's own variables, after the environment's.
@@ -105,18 +120,39 @@ pub(super) fn report(result: io::Result<()>, what: &str) {
     }
 }
 
-/// A cancel read in the same pass as a clean exit came too late: the
-/// program finished its work, `pacman -S` may have committed.
+/// A program that got the cancel is cancelled whatever its exit code:
+/// pacman ends an interrupted transaction with 0. A cancel read after the
+/// program had ended came too late, `pacman -S` may have committed.
 pub(super) fn after(step: StepId, exit: Exit, cancel: Cancel, sink: &mut dyn EventSink) -> Outcome {
     match (exit, cancel) {
-        (Exit::Code(0), Cancel::Came) => note(
+        (Exit::Code(0), Cancel::Late) => note(
             step,
             sink,
             "the cancel came after the program had finished",
             Outcome::Succeeded,
         ),
-        (_, Cancel::Came) => Outcome::Cancelled,
+        (_, Cancel::Came | Cancel::Late) => Outcome::Cancelled,
         (Exit::Code(0), Cancel::Absent) => Outcome::Succeeded,
         (exit, Cancel::Absent) => ended(exit),
+    }
+}
+
+/// systemctl waits for the job it started, and a cancel ends only the
+/// wait: systemd carries on with the job, which no step here can stop.
+pub(super) fn left_running(
+    step: StepId,
+    program: Program,
+    outcome: Outcome,
+    sink: &mut dyn EventSink,
+) -> Outcome {
+    if outcome == Outcome::Cancelled && program == Program::Systemctl {
+        note(
+            step,
+            sink,
+            "systemctl stopped waiting, systemd may still carry out the job",
+            outcome,
+        )
+    } else {
+        outcome
     }
 }

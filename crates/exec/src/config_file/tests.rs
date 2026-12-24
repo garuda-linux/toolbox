@@ -203,7 +203,7 @@ fn inspect_tells_files_folders_links_and_the_rest_apart() {
     );
     assert_eq!(inspect(root.path(), &path("/etc/pipe")), Found::Other);
     assert_eq!(
-        inspect(root.path(), &path("/boot/grub/grub.cfg")),
+        inspect(root.path(), &path("/usr/share/grub/themes/none/theme.txt")),
         Found::Missing
     );
 }

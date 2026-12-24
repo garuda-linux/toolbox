@@ -3,15 +3,17 @@ use std::collections::VecDeque;
 use toolbox_plan::procedure::{Builtin, Command, Program};
 use toolbox_plan::protocol::{Failure, Outcome};
 use toolbox_plan::{ConfigText, EditCopy, Editor, SecretInput, StepId, UserAction};
+use toolbox_pty::Exit;
 
-use super::super::targets::repeated;
+use super::super::targets::{repeated, unless_protected};
 use super::super::{Procedure, run_once};
 use super::FakeRunner;
 use crate::apply::{EventSink, Runner};
 use crate::capture::CaptureError;
+use crate::report::ended;
 use crate::{QueryError, QueryKind};
 
-struct QueryFails;
+struct QueryFails(fn() -> QueryError);
 
 impl Runner for QueryFails {
     fn run(&mut self, _step: StepId, _command: &Command, _sink: &mut dyn EventSink) -> Outcome {
@@ -28,7 +30,7 @@ impl Runner for QueryFails {
     }
 
     fn query(&mut self, _command: &Command, _kind: QueryKind) -> Result<Vec<String>, QueryError> {
-        Err(CaptureError::Missing.into())
+        Err(self.0())
     }
 
     fn finish_requested(&mut self) -> bool {
@@ -68,7 +70,7 @@ impl Runner for QueryFails {
 fn user_actions_list_their_invocations() {
     let action = UserAction::EditFile {
         editor: Editor::Micro,
-        copy: EditCopy::new("/tmp/garuda-toolbox/edit/copy").unwrap(),
+        copy: EditCopy::new("/tmp/garuda-toolbox/edit/7-a/copy").unwrap(),
     };
 
     assert_eq!(action.procedure().len(), 1);
@@ -105,7 +107,7 @@ fn an_always_step_runs_through_run_always() {
 
 #[test]
 fn a_failing_query_fails_its_step() {
-    let mut runner = QueryFails;
+    let mut runner = QueryFails(|| CaptureError::Missing.into());
     let mut events = Vec::new();
     let query = Command::new(Program::Pacman);
     let run = Command::new(Program::Pacman);
@@ -126,10 +128,35 @@ fn a_signal_end_reports_its_number() {
     use toolbox_pty::Exit;
 
     assert_eq!(
-        super::super::super::report::ended(Exit::Signal(9_i32)),
+        ended(Exit::Signal(9_i32)),
         Outcome::Failed {
             cause: Failure::Signal { signal: 9_i32 },
             cleanup_failed: Vec::new()
         }
     );
+}
+
+/// What the preview printed says why it failed, under one naming of it.
+#[test]
+fn a_failed_preview_says_what_its_program_printed_and_names_it_once() {
+    let mut runner = QueryFails(|| QueryError::Ended {
+        command: Command::new(Program::Pacman).args(["-Rs", "--print", "--", "perl"]),
+        code: Some(1_i32),
+        said: "what it would break\nit failed".to_owned(),
+    });
+
+    let mut events = Vec::new();
+    let preview = Command::new(Program::Pacman).args(["-Rs", "--print", "--", "perl"]);
+    let run = Command::new(Program::Pacman);
+
+    let outcome = unless_protected(StepId::new(1), &preview, &run, &mut runner, &mut events);
+
+    assert_eq!(outcome, ended(Exit::Code(1)));
+
+    let printed = crate::test_support::printed(&events);
+    assert!(
+        printed.contains("what it would break\r\nit failed"),
+        "{printed}"
+    );
+    assert_eq!(printed.matches("--print").count(), 1, "{printed}");
 }

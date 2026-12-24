@@ -10,7 +10,7 @@ use crate::repair::disks::DiskError;
 pub enum PreflightError {
     /// A UEFI install without `/sys/firmware/efi`.
     #[error(
-        "the live system was not started through UEFI, so GRUB cannot be registered with the firmware"
+        "the live system was not started through UEFI, so the boot loader cannot be registered with the firmware"
     )]
     NotUefi,
     #[error("{0} is no block device")]

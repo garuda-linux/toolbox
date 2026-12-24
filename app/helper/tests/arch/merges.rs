@@ -12,7 +12,7 @@ use toolbox_plan::{
 };
 
 use super::common::{TestResult, helper, request};
-use super::{apply, in_test_image, printed, restore, saved};
+use super::{apply, printed, restore, saved};
 
 const CONFIG: &str = "/etc/pacman.conf";
 const COPY: &str = "/etc/pacman.conf.pacnew";
@@ -50,11 +50,8 @@ fn resolve(
 }
 
 #[test]
+#[ignore = "needs the Arch container"]
 fn a_pacnew_is_handed_out_by_fetch() -> TestResult {
-    if !in_test_image() {
-        return Ok(());
-    }
-
     with_pacnew(|_, new| {
         let output = crate::oneshot::output(&["fetch", COPY])?;
 
@@ -71,11 +68,8 @@ fn a_pacnew_is_handed_out_by_fetch() -> TestResult {
 }
 
 #[test]
+#[ignore = "needs the Arch container"]
 fn taking_the_pacnew_replaces_the_file_and_keeps_a_backup() -> TestResult {
-    if !in_test_image() {
-        return Ok(());
-    }
-
     with_pacnew(|current, new| {
         assert_eq!(
             apply(vec![
@@ -92,11 +86,8 @@ fn taking_the_pacnew_replaces_the_file_and_keeps_a_backup() -> TestResult {
 }
 
 #[test]
+#[ignore = "needs the Arch container"]
 fn keeping_the_file_removes_only_the_pacnew() -> TestResult {
-    if !in_test_image() {
-        return Ok(());
-    }
-
     with_pacnew(|current, new| {
         assert_eq!(
             apply(vec![resolve(
@@ -113,11 +104,8 @@ fn keeping_the_file_removes_only_the_pacnew() -> TestResult {
 }
 
 #[test]
+#[ignore = "needs the Arch container"]
 fn a_pacnew_of_a_file_no_package_backs_up_stays() -> TestResult {
-    if !in_test_image() {
-        return Ok(());
-    }
-
     let copy = "/etc/toolbox-test-unowned.pacnew";
     fs::write(copy, "x\n")?;
 

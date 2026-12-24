@@ -6,11 +6,20 @@ use crate::{QueryError, QueryKind};
 
 pub trait Procedure {
     fn procedure(&self) -> Vec<Invocation>;
+
+    /// See [`RootAction::refills`].
+    fn refills(&self, _removal: &Self) -> bool {
+        false
+    }
 }
 
 impl Procedure for RootAction {
     fn procedure(&self) -> Vec<Invocation> {
         Self::procedure(self)
+    }
+
+    fn refills(&self, removal: &Self) -> bool {
+        Self::refills(self, removal)
     }
 }
 

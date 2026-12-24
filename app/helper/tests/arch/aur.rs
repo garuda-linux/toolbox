@@ -16,7 +16,7 @@ use toolbox_plan::{
     passwd_entries,
 };
 
-use super::{apply, in_test_image, installed, packages, printed, reset};
+use super::{apply, installed, packages, printed, reset};
 use crate::common::{Run, TestResult, drive, outcomes, request, run_helper_at};
 use crate::person;
 
@@ -227,11 +227,8 @@ fn pacman_install(name: &str) -> TestResult {
 }
 
 #[test]
+#[ignore = "needs the Arch container"]
 fn install_dependencies_installs_the_unmet_names_and_keeps_an_explicit_one() -> TestResult {
-    if !in_test_image() {
-        return Ok(());
-    }
-
     reset()?;
     pacman_install("toolbox-test-dep")?;
     assert!(explicit("toolbox-test-dep"));
@@ -253,11 +250,8 @@ fn install_dependencies_installs_the_unmet_names_and_keeps_an_explicit_one() -> 
 }
 
 #[test]
+#[ignore = "needs the Arch container"]
 fn a_built_package_is_installed_as_explicit_and_the_store_is_left_empty() -> TestResult {
-    if !in_test_image() {
-        return Ok(());
-    }
-
     reset()?;
     build("explicit", "")?;
 
@@ -270,11 +264,8 @@ fn a_built_package_is_installed_as_explicit_and_the_store_is_left_empty() -> Tes
 }
 
 #[test]
+#[ignore = "needs the Arch container"]
 fn a_built_package_is_installed_as_dependency() -> TestResult {
-    if !in_test_image() {
-        return Ok(());
-    }
-
     reset()?;
     build("dependency", "")?;
 
@@ -288,11 +279,8 @@ fn a_built_package_is_installed_as_dependency() -> TestResult {
 /// An upgrade with `Keep` leaves the reason pacman has for the package. The
 /// reinstall of the same version stands in for an upgrade here.
 #[test]
+#[ignore = "needs the Arch container"]
 fn keep_keeps_the_reason_an_installed_package_has() -> TestResult {
-    if !in_test_image() {
-        return Ok(());
-    }
-
     reset()?;
     build("first", "")?;
     let (first, first_text) = install(account()?.0, "first", InstallReason::Dependency)?;
@@ -312,11 +300,8 @@ fn keep_keeps_the_reason_an_installed_package_has() -> TestResult {
 /// The removal after a build: a make dependency that `InstallDependencies`
 /// brought in, and that nothing needs, goes in the same session as the install.
 #[test]
+#[ignore = "needs the Arch container"]
 fn a_make_dependency_of_a_build_is_removed_after_it() -> TestResult {
-    if !in_test_image() {
-        return Ok(());
-    }
-
     reset()?;
     let (before, before_text) = as_ada(vec![RootAction::InstallDependencies {
         packages: packages(&["toolbox-test-dep"])?,

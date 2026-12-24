@@ -3,10 +3,11 @@ use std::fs;
 use std::process::Command;
 use std::sync::Arc;
 
-use super::support::{Fetch, OCTOPI, case, commit, git_program, marker_program};
+use super::support::{Fetch, OCTOPI, case, commit, marker_program};
 use crate::Environment;
-use crate::aur::review::git::{EMPTY_TREE, invocation};
+use crate::aur::review::git::{EMPTY_TREE, Git, GitError, invocation};
 use crate::capture::{Policy, capture};
+use crate::test_support::git_program;
 
 #[test]
 fn every_git_run_starts_with_the_hardening_flags() {
@@ -104,4 +105,17 @@ fn only_git_config_global_lets_a_user_diff_program_run() {
 
     run(&replaced);
     assert!(marker.exists(), "the user's config did not run");
+}
+
+#[test]
+fn a_failed_git_names_its_exit_code_in_plain_words() {
+    let case = case(Fetch::Copy);
+    let cancel = Arc::new(AtomicBool::new(false));
+
+    let error = Git::new(&git_program(), &case.sources.join(OCTOPI), &cancel)
+        .diff(EMPTY_TREE, "missing")
+        .unwrap_err();
+
+    assert_eq!(error.to_string(), "git ended with exit code 128");
+    assert_eq!(GitError::Exit(None).to_string(), "git ended with a signal");
 }

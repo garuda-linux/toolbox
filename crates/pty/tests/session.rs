@@ -27,7 +27,8 @@ fn read_until_closed(session: &Session, out: &mut String, deadline: Instant) -> 
     false
 }
 
-/// Without colour codes or carriage returns, and no trailing empty line for a waiting cursor.
+/// Without colour codes or carriage returns, and no trailing empty line for
+/// a waiting cursor.
 fn plain_lines(out: &str) -> Vec<String> {
     let mut lines: Vec<String> = out
         .split('\n')
@@ -72,7 +73,7 @@ fn finished(session: &mut Session) -> Option<Exit> {
 #[test]
 fn coloured_output_reads_as_plain_text() {
     let mut session =
-        Session::spawn(&PtyCommand::new("printf").arg("\\033[32mgreen\\033[0m and <plain>\\n"))
+        Session::spawn(&PtyCommand::new("printf").args(["\\033[32mgreen\\033[0m and <plain>\\n"]))
             .unwrap();
 
     let mut out = String::new();
@@ -130,7 +131,7 @@ fn typed_input_reaches_the_program() {
 
 #[test]
 fn a_cancelled_program_dies_by_its_signal() {
-    let mut session = Session::spawn(&PtyCommand::new("sleep").arg("30")).unwrap();
+    let mut session = Session::spawn(&PtyCommand::new("sleep").args(["30"])).unwrap();
     let started = Instant::now();
 
     session.cancel(started).unwrap();
@@ -209,7 +210,7 @@ fn is_alive(proc_entry: &Path) -> bool {
 
 #[test]
 fn a_dropped_session_s_program_is_killed_and_reaped() {
-    let session = Session::spawn(&PtyCommand::new("sleep").arg("30")).unwrap();
+    let session = Session::spawn(&PtyCommand::new("sleep").args(["30"])).unwrap();
     let entry = Path::new("/proc").join(session.id().to_string());
     let deadline = Instant::now() + PATIENCE;
 
@@ -256,7 +257,7 @@ fn a_resize_reaches_the_program() {
 /// the input is refused instead of waiting.
 #[test]
 fn input_to_a_program_that_never_reads_never_holds_the_caller() {
-    let mut session = Session::spawn(&PtyCommand::new("sleep").arg("30")).unwrap();
+    let mut session = Session::spawn(&PtyCommand::new("sleep").args(["30"])).unwrap();
     let line = "x\n".repeat(32 * 1024);
     let started = Instant::now();
 

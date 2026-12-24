@@ -8,14 +8,10 @@ use toolbox_plan::protocol::ProgramAnswer;
 use toolbox_plan::sdboot::bootctl_default;
 
 use crate::common::TestResult;
-use crate::in_test_image;
 
 #[test]
+#[ignore = "needs the Arch container"]
 fn the_sdboot_default_as_root_is_one_line_the_app_reads() -> TestResult {
-    if !in_test_image() {
-        return Ok(());
-    }
-
     let output = crate::oneshot::output(&["read", "sdboot-default"])?;
 
     assert!(output.status.success(), "{}", output.status);

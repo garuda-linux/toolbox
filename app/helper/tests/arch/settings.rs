@@ -1,4 +1,4 @@
-//! The System Settings page's root actions in the Arch test image. The
+//! The System Tweaks page's root actions in the Arch test image. The
 //! image has no systemd, NetworkManager or hblock, so only what works
 //! without them runs here: the login shell, the DNS drop-in and the
 //! garuda-update switches. hblock and the Wi-Fi backend need a booted
@@ -13,7 +13,7 @@ use toolbox_plan::protocol::{Mode, Outcome};
 use toolbox_plan::{DnsProvider, GarudaUpdateFlag, RootAction, ShellPath, UserName};
 
 use super::common::{TestResult, helper, request};
-use super::{apply, in_test_image, printed};
+use super::{apply, failed, printed};
 
 const DNS_FILE: &str = "/etc/NetworkManager/conf.d/10-garuda-assistant-dns.conf";
 const GARUDA_UPDATE_FOLDER: &str = "/etc/garuda/garuda-update";
@@ -44,22 +44,9 @@ fn listed(shell: &str) -> Result<bool, Box<dyn Error>> {
         .any(|line| line.trim() == shell))
 }
 
-const fn failed(outcomes: &[Outcome]) -> bool {
-    matches!(
-        outcomes,
-        [Outcome::Failed {
-            cause: _,
-            cleanup_failed: _
-        }]
-    )
-}
-
 #[test]
+#[ignore = "needs the Arch container"]
 fn a_listed_shell_becomes_the_login_shell() -> TestResult {
-    if !in_test_image() {
-        return Ok(());
-    }
-
     assert!(listed("/usr/bin/sh")? && listed("/usr/bin/bash")?);
 
     assert_eq!(
@@ -78,10 +65,12 @@ fn a_listed_shell_becomes_the_login_shell() -> TestResult {
 
 /// chsh as root would take `/usr/bin/false`. The helper must not.
 #[test]
+#[ignore = "needs the Arch container"]
 fn a_shell_missing_from_etc_shells_is_refused() -> TestResult {
-    if !in_test_image() || listed("/usr/bin/false")? {
-        return Ok(());
-    }
+    assert!(
+        !listed("/usr/bin/false")?,
+        "the image lists /usr/bin/false now, this test needs an unlisted shell"
+    );
 
     let before = login_shell("tester")?;
     let output = helper(
@@ -102,11 +91,8 @@ fn a_shell_missing_from_etc_shells_is_refused() -> TestResult {
 /// The image has no NetworkManager, so `nmcli general reload` fails: the
 /// file is written or removed, and the step reports the failed reload.
 #[test]
+#[ignore = "needs the Arch container"]
 fn the_dns_drop_in_is_written_and_removed() -> TestResult {
-    if !in_test_image() {
-        return Ok(());
-    }
-
     fs::create_dir_all("/etc/NetworkManager/conf.d")?;
     let reload_fails = !Path::new("/usr/bin/nmcli").exists();
 
@@ -130,11 +116,8 @@ fn the_dns_drop_in_is_written_and_removed() -> TestResult {
 }
 
 #[test]
+#[ignore = "needs the Arch container"]
 fn garuda_update_switches_create_and_edit_the_config() -> TestResult {
-    if !in_test_image() {
-        return Ok(());
-    }
-
     if Path::new(GARUDA_UPDATE_FOLDER).exists() {
         fs::remove_dir_all(GARUDA_UPDATE_FOLDER)?;
     }

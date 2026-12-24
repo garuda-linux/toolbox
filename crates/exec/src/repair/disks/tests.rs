@@ -117,6 +117,10 @@ fn a_captured_mount_table_gives_every_source_and_mount_point() {
     assert_eq!(
         table.first(),
         Some(&Mount {
+            id: 43,
+            parent: 1,
+            device: number(0, 34),
+            inside: PathBuf::from("/@"),
             source: "/dev/vda2".to_owned(),
             point: PathBuf::from("/"),
         })
@@ -124,6 +128,10 @@ fn a_captured_mount_table_gives_every_source_and_mount_point() {
     assert_eq!(
         table.last(),
         Some(&Mount {
+            id: 284,
+            parent: 43,
+            device: number(253, 1),
+            inside: PathBuf::from("/"),
             source: "/dev/mapper/vg0-root".to_owned(),
             point: PathBuf::from("/mnt/fixture"),
         })
@@ -146,6 +154,10 @@ fn an_escaped_mount_point_is_unescaped() {
     assert_eq!(
         mounts(machine.root()).unwrap().last(),
         Some(&Mount {
+            id: 284,
+            parent: 43,
+            device: number(253, 1),
+            inside: PathBuf::from("/"),
             source: "/dev/mapper/vg0-root".to_owned(),
             point: PathBuf::from("/run/media/garuda/My Disk"),
         })

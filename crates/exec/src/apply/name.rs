@@ -13,6 +13,7 @@ pub(super) fn program_name(procedure: &[Invocation]) -> &'static str {
                 undoes: _,
             }
             | Invocation::Run(command)
+            | Invocation::RunRegardless(command)
             | Invocation::RunAccepting {
                 command,
                 accepted: _,
@@ -34,6 +35,10 @@ pub(super) fn program_name(procedure: &[Invocation]) -> &'static str {
                 run: command,
             }
             | Invocation::RunUnlessItRemovesProtected {
+                preview: _,
+                run: command,
+            }
+            | Invocation::DownloadBeforeRemoval {
                 preview: _,
                 run: command,
             }

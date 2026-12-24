@@ -10,7 +10,8 @@ use std::sync::mpsc::{self, Receiver, RecvTimeoutError};
 use std::thread;
 use std::time::Instant;
 
-use rustix::process::Pid;
+use rustix::io::Errno;
+use rustix::process::{Pid, kill_process};
 use toolbox_pty::{Signal, has_ended, signal_group};
 
 use super::{CaptureError, Exited, Policy, Stdin, Tail, Writer};
@@ -31,7 +32,14 @@ struct Watch<'flags> {
     overflow: &'flags AtomicBool,
     end: Option<Instant>,
     grace: Option<Duration>,
-    group: Pid,
+    reach: Reach,
+}
+
+/// Whom a stop signals.
+#[derive(Clone, Copy)]
+enum Reach {
+    Group(Pid),
+    Program(Pid),
 }
 
 pub fn finish(
@@ -45,7 +53,8 @@ pub fn finish(
     let output = read_tail(child.stdout.take(), policy.limit, cancel, watched);
     let errors = read_tail(child.stderr.take(), policy.error_limit, cancel, None);
 
-    // Inline input fits a pipe, so this write cannot block on a program that prints first.
+    // Inline input fits a pipe, so this write cannot block on a program
+    // that prints first.
     let written = match (child.stdin.take(), policy.stdin) {
         (
             Some(stdin),
@@ -64,12 +73,17 @@ pub fn finish(
         _ => Written::Done(Ok(())),
     };
 
+    let pid = Pid::from_child(&child);
     let watch = Watch {
         cancel,
         overflow: &overflow,
         end: policy.end(started),
         grace: policy.term_grace,
-        group: Pid::from_child(&child),
+        reach: if policy.own_group {
+            Reach::Group(pid)
+        } else {
+            Reach::Program(pid)
+        },
     };
 
     if let Err(stopped) = wait(&child, &watch) {
@@ -77,7 +91,7 @@ pub fn finish(
             .grace
             .filter(|_| matches!(stopped, CaptureError::TimedOut));
 
-        stop(child, grace);
+        stop(child, watch.reach, grace);
         return Err(stopped);
     }
 
@@ -107,80 +121,81 @@ fn read_tail<R>(
 where
     R: Read + Send + 'static,
 {
-    let (sender, receiver) = mpsc::channel();
     let cancel = Arc::clone(cancel);
-    let spare = sender.clone();
 
-    let reader = thread::Builder::new()
-        .name("capture-pipe".to_owned())
-        .spawn(move || {
-            let mut tail = Tail::new(limit);
-            let mut buffer = vec![0; READ_BYTES];
-            let mut pipe = source;
+    let read = move || {
+        let mut tail = Tail::new(limit);
+        let mut buffer = vec![0; READ_BYTES];
+        let mut pipe = source;
 
-            while let Some(open) = pipe.as_mut() {
-                match open.read(&mut buffer) {
-                    Ok(0) => break,
-                    Ok(read) => tail.push(buffer.get(..read).unwrap_or_default()),
-                    Err(error) if error.kind() == io::ErrorKind::Interrupted => {}
-                    Err(error) => {
-                        tail.failed = Some(error);
-                        break;
-                    }
-                }
-
-                // Dropping the pipe ends a program that cannot be killed.
-                if cancel.load(Ordering::Relaxed) {
-                    return;
-                }
-
-                if let Some(flag) = overflow.as_ref().filter(|_| tail.truncated) {
-                    flag.store(true, Ordering::Relaxed);
+        while let Some(open) = pipe.as_mut() {
+            match open.read(&mut buffer) {
+                Ok(0) => break,
+                Ok(read) => tail.push(buffer.get(..read).unwrap_or_default()),
+                Err(error) if error.kind() == io::ErrorKind::Interrupted => {}
+                Err(error) => {
+                    tail.failed = Some(error);
                     break;
                 }
             }
 
-            // Nobody waits after a cancel.
-            sender.send(tail).ok();
-        });
+            // Dropping the pipe ends a program that cannot be killed.
+            if cancel.load(Ordering::Relaxed) {
+                return None;
+            }
+
+            if let Some(flag) = overflow.as_ref().filter(|_| tail.truncated) {
+                flag.store(true, Ordering::Relaxed);
+                break;
+            }
+        }
+
+        Some(tail)
+    };
+
+    on_thread("capture-pipe", read, |error| {
+        let mut tail = Tail::new(limit);
+        tail.failed = Some(error);
+        tail
+    })
+}
+
+/// Left behind like a reader: a stop kills the program, which breaks the
+/// write.
+fn write_apart(mut stdin: ChildStdin, input: &[u8]) -> Receiver<io::Result<()>> {
+    let input = input.to_vec();
+    let write = move || Some(stdin.write_all(&input));
+
+    on_thread("capture-stdin", write, Err)
+}
+
+/// What `work` returns on a thread of its own. `None` closes the channel,
+/// which reads as a cancel.
+fn on_thread<T>(
+    name: &str,
+    work: impl FnOnce() -> Option<T> + Send + 'static,
+    failed: impl FnOnce(io::Error) -> T,
+) -> Receiver<T>
+where
+    T: Send + 'static,
+{
+    // One send: by the thread, or by the spare when there is none.
+    let (sender, receiver) = mpsc::sync_channel(1);
+    let spare = sender.clone();
+
+    let thread = thread::Builder::new().name(name.to_owned()).spawn(move || {
+        if let Some(done) = work() {
+            // Nobody waits after a stop.
+            sender.send(done).ok();
+        }
+    });
 
     // Without a thread the sender is gone with the closure, and the closed
     // channel would read as a cancel. The spare sender reports the error.
-    match reader {
+    match thread {
         Ok(_) => drop(spare),
         Err(error) => {
-            let mut tail = Tail::new(limit);
-            tail.failed = Some(error);
-            spare.send(tail).ok();
-        }
-    }
-
-    receiver
-}
-
-/// Left behind like a reader: a stop kills the program, which breaks the write.
-fn write_apart(mut stdin: ChildStdin, input: &[u8]) -> Receiver<io::Result<()>> {
-    let (sender, receiver) = mpsc::channel();
-    let spare = sender.clone();
-    let input = input.to_vec();
-
-    let writer = thread::Builder::new()
-        .name("capture-stdin".to_owned())
-        .spawn(move || {
-            let written = stdin.write_all(&input);
-
-            drop(stdin);
-
-            // Nobody waits after a stop.
-            sender.send(written).ok();
-        });
-
-    // Without a thread the closed channel would read as a cancel. The spare
-    // sender reports the error instead.
-    match writer {
-        Ok(_) => drop(spare),
-        Err(error) => {
-            spare.send(Err(error)).ok();
+            spare.send(failed(error)).ok();
         }
     }
 
@@ -218,10 +233,10 @@ fn collect(
     policy: &Policy<'_>,
     watch: &Watch<'_>,
 ) -> Result<(Vec<u8>, Vec<u8>, bool), CaptureError> {
-    let (group, cancel, end) = (watch.group, watch.cancel, watch.end);
+    let (reach, cancel, end) = (watch.reach, watch.cancel, watch.end);
     let written = match written {
         Written::Done(written) => written,
-        Written::Apart(writer) => receive(&writer, group, cancel, end)?,
+        Written::Apart(writer) => receive(&writer, reach, cancel, end)?,
     };
 
     // A program that exits without reading closes the pipe. Its exit code
@@ -233,8 +248,8 @@ fn collect(
         Ok(()) | Err(_) => {}
     }
 
-    let output = whole(receive(output, group, cancel, end)?)?;
-    let errors = whole(receive(errors, group, cancel, end)?)?;
+    let output = whole(receive(output, reach, cancel, end)?)?;
+    let errors = whole(receive(errors, reach, cancel, end)?)?;
     let (output, truncated) = output.into_bytes();
     let (errors, _) = errors.into_bytes();
 
@@ -249,11 +264,9 @@ fn collect(
 /// left. The leader is still unreaped here, so its group id is reserved
 /// while the signals go out. The exit status is collected whenever the
 /// program ends, so no zombie stays behind and no caller waits for it.
-fn stop(mut child: Child, grace: Option<Duration>) {
-    let group = Pid::from_child(&child);
-
+fn stop(mut child: Child, reach: Reach, grace: Option<Duration>) {
     if let Some(grace) = grace {
-        signal(group, Signal::Terminate);
+        signal(reach, Signal::Terminate);
 
         let until = Instant::now().checked_add(grace);
 
@@ -263,7 +276,7 @@ fn stop(mut child: Child, grace: Option<Duration>) {
     }
 
     // Children that ignored the request may still run in the group.
-    signal(group, Signal::Kill);
+    signal(reach, Signal::Kill);
 
     // Without a thread the killed child stays a zombie until this
     // process ends, which is all that is lost.
@@ -279,7 +292,7 @@ fn stop(mut child: Child, grace: Option<Duration>) {
 /// that wait too, kill the group and leave the reader behind.
 fn receive<T>(
     tail: &Receiver<T>,
-    group: Pid,
+    reach: Reach,
     cancel: &AtomicBool,
     end: Option<Instant>,
 ) -> Result<T, CaptureError> {
@@ -296,14 +309,22 @@ fn receive<T>(
 
         // The leader is not reaped yet, so the group id is still reserved
         // and this reaches only the leftovers.
-        signal(group, Signal::Kill);
+        signal(reach, Signal::Kill);
         return Err(stopped);
     }
 }
 
-fn signal(group: Pid, signal: Signal) {
-    if let Err(error) = signal_group(group, signal) {
-        tracing::warn!("the program's group got no {signal:?}: {error}");
+fn signal(reach: Reach, signal: Signal) {
+    let sent = match reach {
+        Reach::Group(group) => signal_group(group, signal),
+        Reach::Program(pid) => match kill_process(pid, signal.into()) {
+            Ok(()) | Err(Errno::SRCH) => Ok(()),
+            Err(error) => Err(error.into()),
+        },
+    };
+
+    if let Err(error) = sent {
+        tracing::warn!("the program got no {signal:?}: {error}");
     }
 }
 

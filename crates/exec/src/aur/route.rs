@@ -12,7 +12,6 @@ use toolbox_plan::lines::lossy;
 use toolbox_plan::procedure::PASSWD;
 use toolbox_plan::{AUR_BUILT, AccountId, Caller, passwd_entries};
 
-use super::StageError;
 use crate::secure::{self, DIR_FLAGS};
 
 const GROUP_OR_OTHERS_WRITE: Mode = Mode::WGRP.union(Mode::WOTH);
@@ -49,27 +48,6 @@ pub enum RouteProblemError {
     Foreign(String),
     #[error("{0} may be written by other users")]
     Shared(String),
-}
-
-impl From<RouteProblemError> for StageError {
-    fn from(problem: RouteProblemError) -> Self {
-        match problem {
-            RouteProblemError::NoAccount(uid) => Self::NoAccount(uid),
-            RouteProblemError::SystemAccount(_) => Self::NoCaller,
-            RouteProblemError::Foreign(name) => Self::Foreign(name),
-            RouteProblemError::Shared(name) => Self::Shared(name),
-            RouteProblemError::Passwd(error) => Self::At {
-                name: format!("/{PASSWD}"),
-                error,
-            },
-            RouteProblemError::Home { home: name, error }
-            | RouteProblemError::Folder { name, error } => Self::At { name, error },
-            RouteProblemError::Cache(error) => Self::At {
-                name: ".cache".to_owned(),
-                error,
-            },
-        }
-    }
 }
 
 /// The route the helper takes for `uid`, with the home from `/etc/passwd`

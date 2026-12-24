@@ -6,7 +6,10 @@
 mod tests;
 
 use std::io::{self, BufRead, Read};
+use std::os::fd::AsFd;
 
+use rustix::event::{PollFd, PollFlags, Timespec, poll};
+use rustix::io::retry_on_intr;
 use zeroize::{Zeroize as _, Zeroizing};
 
 /// As large as `BufReader`'s.
@@ -33,6 +36,20 @@ impl<R> WipingReader<R> {
     #[cfg(test)]
     fn held(&self) -> &[u8] {
         &self.buffer
+    }
+}
+
+impl<R> WipingReader<R>
+where
+    R: AsFd,
+{
+    /// Whether everything that came so far is read, asked without a wait.
+    /// `false` once the input ended.
+    pub fn read_out(&self) -> bool {
+        let mut fds = [PollFd::new(&self.inner, PollFlags::IN)];
+
+        self.start >= self.end
+            && retry_on_intr(|| poll(&mut fds, Some(&Timespec::default()))) == Ok(0)
     }
 }
 

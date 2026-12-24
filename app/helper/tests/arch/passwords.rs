@@ -8,19 +8,16 @@ use core::error::Error;
 use toolbox_plan::RootAction;
 use toolbox_plan::protocol::{Event, Mode, Outcome};
 
+use super::apply;
 use super::common::{TestResult, events, helper, outcomes, request};
 use super::users::{
     SECOND_SECRET, SECRET, can_log_in, forget, locked, new_user, password_state, run_with_secrets,
     set_password, user,
 };
-use super::{apply, in_test_image};
 
 #[test]
+#[ignore = "needs the Arch container"]
 fn a_password_is_changed_and_a_missing_secret_changes_nothing() -> TestResult {
-    if !in_test_image() {
-        return Ok(());
-    }
-
     let name = "toolbox-test-user-pw";
     forget(&[name], &[]);
     assert_eq!(apply(vec![new_user(name, &[])?])?, [Outcome::Succeeded]);
@@ -54,11 +51,8 @@ fn a_password_is_changed_and_a_missing_secret_changes_nothing() -> TestResult {
 }
 
 #[test]
+#[ignore = "needs the Arch container"]
 fn an_account_is_locked_and_unlocked() -> TestResult {
-    if !in_test_image() {
-        return Ok(());
-    }
-
     let name = "toolbox-test-user-lock";
     forget(&[name], &[]);
 
@@ -92,11 +86,46 @@ fn an_account_is_locked_and_unlocked() -> TestResult {
 }
 
 #[test]
-fn shadow_locks_answers_flags_and_no_hash() -> TestResult {
-    if !in_test_image() {
-        return Ok(());
-    }
+#[ignore = "needs the Arch container"]
+fn a_system_account_is_not_unlocked() -> TestResult {
+    let before = password_state("nobody")?;
+    let unlock = RootAction::SetUserLocked {
+        user: user("nobody")?,
+        locked: toolbox_plan::Toggle::Off,
+    };
 
+    assert!(matches!(
+        apply(vec![unlock])?.as_slice(),
+        [Outcome::Failed {
+            cause: _,
+            cleanup_failed: _
+        }]
+    ));
+    assert_eq!(password_state("nobody")?, before);
+    Ok(())
+}
+
+#[test]
+#[ignore = "needs the Arch container"]
+fn a_system_account_gets_no_password() -> TestResult {
+    let before = password_state("nobody")?;
+    let run = run_with_secrets(vec![set_password("nobody")?], &[(1, SECRET)])?;
+
+    assert!(matches!(
+        outcomes(&run)?.as_slice(),
+        [Outcome::Failed {
+            cause: _,
+            cleanup_failed: _
+        }]
+    ));
+    assert_eq!(password_state("nobody")?, before);
+    assert!(!can_log_in("nobody", SECRET)?);
+    Ok(())
+}
+
+#[test]
+#[ignore = "needs the Arch container"]
+fn shadow_locks_answers_flags_and_no_hash() -> TestResult {
     let output = crate::person::output(&["read", "shadow-locks"], false)?;
 
     let answer = String::from_utf8(output.stdout)?;
@@ -119,11 +148,8 @@ fn shadow_locks_answers_flags_and_no_hash() -> TestResult {
 }
 
 #[test]
+#[ignore = "needs the Arch container"]
 fn a_misplaced_secret_line_rejects_the_whole_request() -> TestResult {
-    if !in_test_image() {
-        return Ok(());
-    }
-
     let input = format!(
         "{}not-a-secret-line\n",
         request(Mode::Run, vec![set_password("toolbox-test-user-add")?])?

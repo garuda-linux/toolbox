@@ -50,7 +50,13 @@ fn a_gated_step_runs_once_the_app_proceeds() {
     assert!(ok);
     assert_eq!(
         runner.ran,
-        ["pacman-key --refresh-keys", "wait", "paccache -ruk0"]
+        [
+            "pacman-key --refresh-keys",
+            "wait",
+            "paccache -ruk0",
+            "paccache -rk1",
+            "builtin: RemovePartialDownloads"
+        ]
     );
     assert!(events.contains(&Event::Waiting {
         step: StepId::new(2)
@@ -143,6 +149,14 @@ fn a_request_without_gates_never_waits() {
 
     let (_ok, events) = gated_run(&refresh_then_clean(Mode::Run, &[]), &mut runner);
 
-    assert_eq!(runner.ran, ["pacman-key --refresh-keys", "paccache -ruk0"]);
+    assert_eq!(
+        runner.ran,
+        [
+            "pacman-key --refresh-keys",
+            "paccache -ruk0",
+            "paccache -rk1",
+            "builtin: RemovePartialDownloads"
+        ]
+    );
     assert!(!waited(&events), "{events:?}");
 }

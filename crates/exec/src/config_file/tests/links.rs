@@ -338,8 +338,9 @@ fn the_step_names_the_file_that_was_written() {
          previous version is /var/lib/garuda-toolbox/backups/etc/modprobe.d/real.conf\r\n"
     );
 
-    symlink("/usr/lib/os-release", root.path().join("etc/os-release")).unwrap();
-    fs::write(root.path().join("usr/lib/os-release"), OLD).unwrap();
+    symlink("/run/resolv.conf", root.path().join("etc/resolv.conf")).unwrap();
+    fs::create_dir_all(root.path().join("run")).unwrap();
+    fs::write(root.path().join("run/resolv.conf"), OLD).unwrap();
 
     let mut outside = Vec::new();
 
@@ -347,7 +348,7 @@ fn the_step_names_the_file_that_was_written() {
         execute(
             root.path(),
             StepId::new(2),
-            &write("/etc/os-release"),
+            &write("/etc/resolv.conf"),
             &mut outside
         ),
         Outcome::Failed {
@@ -359,7 +360,7 @@ fn the_step_names_the_file_that_was_written() {
 
     assert!(
         text.contains(
-            "/etc/os-release cannot be replaced: it is a link to a file outside the folders"
+            "/etc/resolv.conf cannot be replaced: it is a link to a file outside the folders"
         ),
         "{text}"
     );

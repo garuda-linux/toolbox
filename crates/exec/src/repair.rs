@@ -3,7 +3,7 @@
 //! checks that the mounted system can be repaired. Mounting and the boot
 //! loader's programs are commands of the procedure in `toolbox-plan`.
 
-mod disks;
+pub mod disks;
 mod loader;
 mod preflight;
 #[cfg(test)]
@@ -20,6 +20,7 @@ use preflight::Moment;
 pub use preflight::PreflightError;
 use rustix::fs::Mode;
 use rustix::io::Errno;
+use toolbox_fs::absent_as_none;
 use toolbox_plan::procedure::Program;
 use toolbox_plan::protocol::Outcome;
 use toolbox_plan::sdboot::EspPlace;
@@ -49,8 +50,8 @@ enum MountError {
 /// What the mounted file system lacks to be repaired.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Lacking {
-    /// No `/usr/bin` with the program: not an installed system with
-    /// GRUB, or a btrfs whose system lies in another subvolume.
+    /// No `/usr/bin` with the program: a system without its boot loader's
+    /// programs, or a btrfs whose system lies in another subvolume.
     Program(Program),
     /// No `/usr/bin` with the program, but a folder `@` at the top: a
     /// btrfs mounted with `--layout plain` whose system lies in `@`.
@@ -300,14 +301,6 @@ fn below_repair_root(point: &Path) -> bool {
     point
         .strip_prefix("/")
         .is_ok_and(|rest| rest.starts_with(REPAIR_ROOT))
-}
-
-fn absent_as_none<T>(result: io::Result<T>) -> io::Result<Option<T>> {
-    match result {
-        Ok(value) => Ok(Some(value)),
-        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
-        Err(error) => Err(error),
-    }
 }
 
 /// Whether `folder` below `root` is a real folder. An open that follows

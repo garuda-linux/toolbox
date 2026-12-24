@@ -1,14 +1,12 @@
 //! The one read of the answers that every wait of the runner shares.
 
-use core::sync::atomic::AtomicBool;
 use core::time::Duration;
-use std::sync::Arc;
 use std::sync::mpsc::channel;
 
 use toolbox_plan::protocol::{Answer, TerminalSize};
 use toolbox_pty::DEFAULT_SIZE;
 
-use super::super::{Environment, PtyRunner};
+use super::super::{Environment, PtyRunner, Stops};
 
 const NO_WAIT: Duration = Duration::ZERO;
 
@@ -25,20 +23,42 @@ fn an_answer_is_handed_on_and_none_without_one() {
 }
 
 #[test]
-fn a_closed_channel_reads_as_a_cancel() {
+fn a_closed_channel_reads_as_one_finish() {
     let (app, answers) = channel::<Answer>();
     let mut runner = PtyRunner::new(answers, Environment::Clean);
 
     drop(app);
 
-    assert_eq!(runner.next_answer(NO_WAIT), Some(Answer::Cancel));
+    assert_eq!(runner.next_answer(NO_WAIT), Some(Answer::Finish));
+
+    runner.finish();
+
+    assert_eq!(runner.next_answer(NO_WAIT), None);
 }
 
 #[test]
-fn the_stop_flag_reads_as_one_cancel() {
+fn the_first_signal_reads_as_one_finish() {
     let (_app, answers) = channel();
-    let stop = Arc::new(AtomicBool::new(true));
-    let mut runner = PtyRunner::new(answers, Environment::Clean).stop_on(stop);
+    let stops = Stops::default();
+    let mut runner = PtyRunner::new(answers, Environment::Clean).stop_on(stops.clone());
+
+    stops.signal();
+
+    assert_eq!(runner.next_answer(NO_WAIT), Some(Answer::Finish));
+
+    runner.finish();
+
+    assert_eq!(runner.next_answer(NO_WAIT), None);
+}
+
+#[test]
+fn the_second_signal_reads_as_one_cancel() {
+    let (_app, answers) = channel();
+    let stops = Stops::default();
+    let mut runner = PtyRunner::new(answers, Environment::Clean).stop_on(stops.clone());
+
+    stops.signal();
+    stops.signal();
 
     assert_eq!(runner.next_answer(NO_WAIT), Some(Answer::Cancel));
 

@@ -29,6 +29,7 @@ pub fn printed(events: &[Event]) -> String {
         .filter_map(|event| match event {
             Event::Output { step: _, data } => Some(data.as_str()),
             Event::Accepted
+            | Event::OthersRun
             | Event::Rejected { reason: _ }
             | Event::Started { step: _ }
             | Event::Waiting { step: _ }

@@ -13,6 +13,7 @@
 //! with a clean environment, so nothing the caller sends becomes a shell
 //! command or an option.
 
+mod alone;
 mod fds;
 mod fetch;
 mod io;
@@ -23,20 +24,32 @@ mod tests;
 mod wiping;
 
 use core::sync::atomic::AtomicBool;
+use core::time::Duration;
 use std::ffi::OsString;
+use std::io::Read;
+use std::os::fd::AsFd;
+use std::os::unix::net::UnixStream;
+use std::path::Path;
 use std::process::ExitCode;
 use std::sync::Arc;
+use std::sync::mpsc::{self, Receiver, RecvTimeoutError};
+use std::thread;
 
 use rustix::process::{DumpableBehavior, Resource, Rlimit};
-use signal_hook::consts::{SIGHUP, SIGINT, SIGTERM};
-use toolbox_exec::{Environment, EventSink as _, PtyRunner, apply_gated, preflight};
-use toolbox_plan::protocol::{Event, Mode};
+use signal_hook::consts::{SIGHUP, SIGINT, SIGQUIT, SIGTERM};
+use toolbox_exec::{
+    Environment, EventSink as _, PtyRunner, Runner as _, Stops, apply_gated, preflight,
+};
+use toolbox_plan::protocol::{Answer, Event, Mode};
 
 use crate::io::{StdoutSink, note, read_request, read_secrets, refuse, spawn_answer_reader};
 use crate::wiping::WipingReader;
 
 const GROUP_OR_OTHERS_WRITE: rustix::fs::Mode =
     rustix::fs::Mode::WGRP.union(rustix::fs::Mode::WOTH);
+
+/// How long one look for the early answers waits.
+const LOOK_AGAIN: Duration = Duration::from_millis(10);
 
 const USAGE: &str = "usage: garuda-toolbox-helper apply | read <kind> | logs <kind> | fetch <path> (the app starts it, not a person)";
 
@@ -94,8 +107,24 @@ fn keep_memory_private() {
     }
 }
 
+/// The answers of the app, and a word once those that came before the helper
+/// read them are all in.
+fn answers<R>(input: WipingReader<R>) -> (Receiver<Answer>, Receiver<()>)
+where
+    R: Read + AsFd + Send + 'static,
+{
+    let (told, early) = mpsc::sync_channel(1);
+    let answers = spawn_answer_reader(input, move |input| {
+        if input.read_out() {
+            told.try_send(()).ok();
+        }
+    });
+
+    (answers, early)
+}
+
 fn run() -> ExitCode {
-    // A pipe names no peer: such a run installs no AUR package it did not build.
+    // A pipe names no peer. Without a caller `InstallBuilt` is refused.
     let caller = read::caller_of(std::io::stdin()).ok();
     let mut sink = StdoutSink;
     let mut input = match fds::stdin_copy() {
@@ -121,18 +150,31 @@ fn run() -> ExitCode {
         return reject(&mut sink, error.to_string());
     }
 
+    let (answers, early) = answers(input);
+    let mut runner = PtyRunner::new(answers, Environment::Clean)
+        .stop_on(stop_on_signals())
+        .for_caller(caller);
+
+    // A stop sent while the password was asked must come before any step.
+    runner.wait_for(|| match early.recv_timeout(LOOK_AGAIN) {
+        Ok(()) | Err(RecvTimeoutError::Disconnected) => Some(()),
+        Err(RecvTimeoutError::Timeout) => None,
+    });
+
+    // Before the preflight, which looks at devices another run may hold. A
+    // dry run changes nothing, so it runs beside anything.
+    let _alone = (request.mode == Mode::Run)
+        .then(|| alone::hold(Path::new(alone::LOCK), &mut runner, &mut sink));
+
     // The names in a boot repair are checked against the real devices
     // before the first step, so a request for a wrong or used disk runs
     // nothing at all. A dry run has no devices to look at.
     if request.mode == Mode::Run
+        && !runner.finish_requested()
         && let Err(reason) = preflight(request.steps.iter().map(|step| &step.action))
     {
         return reject(&mut sink, reason.to_string());
     }
-
-    let mut runner = PtyRunner::new(spawn_answer_reader(input), Environment::Clean)
-        .stop_on(stop_on_signals())
-        .for_caller(caller);
 
     if apply_gated(
         request.mode,
@@ -147,24 +189,46 @@ fn run() -> ExitCode {
     }
 }
 
-/// SIGTERM and SIGHUP cancel instead of ending the helper, since their default ends it between a mount and its unmount or with a LUKS container open.
-/// SIGINT ends nothing, see `docs/agents/security.md`.
-fn stop_on_signals() -> Arc<AtomicBool> {
-    // SIGINT is a terminal's Ctrl+C. The command line gets it too and
-    // answers with a finish or a cancel, so its flag is never read.
-    let stop = Arc::new(AtomicBool::new(false));
+/// SIGTERM, SIGHUP and SIGQUIT are counted as the command line counts Ctrl+C
+/// instead of ending the helper, since their default ends it between a
+/// mount and its unmount or with a LUKS container open. A closed terminal
+/// sends SIGHUP to the helper directly. SIGINT ends nothing, see
+/// `docs/agents/security.md`.
+fn stop_on_signals() -> Stops {
+    let stops = Stops::default();
 
-    for signal in [SIGTERM, SIGHUP] {
-        if let Err(error) = signal_hook::flag::register(signal, Arc::clone(&stop)) {
-            log::warn!("signal {signal} will end the helper at once: {error}");
-        }
+    if let Err(error) = count_signals(&stops) {
+        log::warn!("a signal will end the helper at once: {error}");
     }
 
+    // SIGINT is a terminal's Ctrl+C. The command line gets it too and
+    // answers with a finish or a cancel, so its flag is never read.
     if let Err(error) = signal_hook::flag::register(SIGINT, Arc::new(AtomicBool::new(false))) {
         log::warn!("Ctrl+C in a terminal will end the helper at once: {error}");
     }
 
-    stop
+    stops
+}
+
+/// A handler can do no more than write a byte, so a thread counts them.
+fn count_signals(stops: &Stops) -> std::io::Result<()> {
+    let (mut heard, said) = UnixStream::pair()?;
+    let counted = stops.clone();
+
+    thread::Builder::new()
+        .name("signals".to_owned())
+        .spawn(move || {
+            let mut byte = [0_u8];
+            while heard.read_exact(&mut byte).is_ok() {
+                counted.signal();
+            }
+        })?;
+
+    for signal in [SIGTERM, SIGHUP, SIGQUIT] {
+        signal_hook::low_level::pipe::register(signal, said.try_clone()?)?;
+    }
+
+    Ok(())
 }
 
 fn reject(sink: &mut StdoutSink, reason: impl Into<String>) -> ExitCode {

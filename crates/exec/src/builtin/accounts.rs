@@ -2,27 +2,42 @@
 //! removes or locks an account. The app guards the same things, but a
 //! request on the wire is all the helper can trust.
 
+mod groups;
+mod marked;
+mod mounted;
+mod movable;
 #[cfg(test)]
 mod tests;
 
 use std::os::unix::fs::{MetadataExt as _, PermissionsExt as _};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::{fs, io};
 
 use rustix::fs::Mode;
 use toolbox_plan::lines::lossy;
-use toolbox_plan::procedure::{FIRST_USER_ID, GROUP, PASSWD};
+use toolbox_plan::procedure::{AccountRemoval, FIRST_USER_ID, PASSWD};
 use toolbox_plan::protocol::Outcome;
 use toolbox_plan::{
-    GroupName, HomeDirectory, LAST_USER_ID, PEOPLE, StepId, UserName, group_entries, passwd_entries,
+    HomeDirectory, HomeFolder, LAST_USER_ID, PEOPLE, StepId, UserName, passwd_entries,
 };
 
+use self::groups::{require_member, require_user_group};
+use self::marked::{Found, KeptAccountError, find};
 use crate::apply::EventSink;
 use crate::report::{failure, note};
+
+/// Where useradd makes homes, relative to the root.
+const HOMES: &str = "home";
 
 const WORLD_WRITABLE: Mode = Mode::WOTH;
 const GROUP_WRITABLE: Mode = Mode::WGRP;
 const ROOT_UID: u32 = 0;
+
+/// What `/etc/passwd` says of an account.
+pub struct Account {
+    pub uid: u32,
+    pub home: String,
+}
 
 /// Why a folder above a home is not used. The sentence follows "a folder
 /// above <home>".
@@ -38,29 +53,25 @@ enum HomeRefusalError {
     Unreadable(io::Error),
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Listed {
-    Id(u32),
-    /// No entry, or one whose ids are no numbers.
-    Missing,
+/// The home folder `/etc/passwd` names as `home`, as seen from `root`.
+pub fn below(root: &Path, home: &str) -> PathBuf {
+    root.join(home.trim_start_matches('/'))
 }
 
+/// `None` without an entry, or for one whose ids are no numbers.
+///
 /// # Errors
 ///
 /// When the file cannot be read.
-fn user_id(root: &Path, user: &UserName) -> io::Result<Listed> {
+pub fn account(root: &Path, user: &UserName) -> io::Result<Option<Account>> {
     let passwd = lossy(fs::read(root.join(PASSWD))?);
 
     Ok(passwd_entries(&passwd)
         .find(|entry| entry.name == user.as_str())
-        .map_or(Listed::Missing, |entry| Listed::Id(entry.uid)))
-}
-
-/// # Errors
-///
-/// When the file cannot be read.
-fn group_id(root: &Path, group: &GroupName) -> io::Result<Listed> {
-    Ok(gid_of(&lossy(fs::read(root.join(GROUP))?), group.as_str()))
+        .map(|entry| Account {
+            uid: entry.uid,
+            home: entry.home.to_owned(),
+        }))
 }
 
 pub(super) fn require_ordinary_user(
@@ -69,28 +80,29 @@ pub(super) fn require_ordinary_user(
     user: &UserName,
     sink: &mut dyn EventSink,
 ) -> Outcome {
-    match user_id(root, user) {
-        Ok(Listed::Id(id)) if !PEOPLE.contains(&id) => failure(
+    match account(root, user) {
+        Ok(Some(Account { uid: id, home: _ })) if !PEOPLE.contains(&id) => failure(
             step,
             sink,
             format!(
                 "{user} has the user id {id}, outside {FIRST_USER_ID} to {LAST_USER_ID}, so it stays as it is"
             ),
         ),
-        Ok(Listed::Id(id)) => note(
+        Ok(Some(Account { uid: id, home: _ })) => note(
             step,
             sink,
             format!("{user} has the user id {id}"),
             Outcome::Succeeded,
         ),
-        Ok(Listed::Missing) => failure(step, sink, format!("{user} is not listed in /{PASSWD}")),
+        Ok(None) => failure(step, sink, format!("{user} is not listed in /{PASSWD}")),
         Err(error) => failure(step, sink, format!("cannot read /{PASSWD}: {error}")),
     }
 }
 
-/// Fails when `home` exists, also as a dangling link: `usermod -d <home>
-/// -m` would write it into `/etc/passwd` and then refuse to move. Fails
-/// too below a folder everyone may write.
+/// Fails when `home` exists, also as a dangling link, or lies in the home
+/// the account has now: `usermod -d <home> -m` would write it into
+/// `/etc/passwd` and then refuse to move. Fails too below a folder
+/// everyone may write.
 pub(super) fn require_free_home(
     root: &Path,
     step: StepId,
@@ -98,16 +110,25 @@ pub(super) fn require_free_home(
     home: &HomeDirectory,
     sink: &mut dyn EventSink,
 ) -> Outcome {
-    let path = root.join(home.as_str().trim_start_matches('/'));
+    let path = below(root, home.as_str());
 
     // A user that is not listed (or cannot be read) leaves only root's
     // folders on the way.
-    let account = match user_id(root, user) {
-        Ok(Listed::Id(id)) => Some(id),
-        Ok(Listed::Missing) | Err(_) => None,
-    };
+    let account = account(root, user).unwrap_or_default();
+    let home_now = account.as_ref().map(|account| account.home.as_str());
 
-    if let Err(refusal) = shared_ancestor(root, &path, account) {
+    if home_now.is_some_and(|now| lies_in_home(root, &path, now)) {
+        return failure(
+            step,
+            sink,
+            format!(
+                "{home} lies inside the home folder of {user}, so the files are not moved into it"
+            ),
+        );
+    }
+
+    if let Err(refusal) = shared_ancestor(root, &path, account.as_ref().map(|account| account.uid))
+    {
         return failure(step, sink, format!("a folder above {home} {refusal}"));
     }
 
@@ -118,10 +139,37 @@ pub(super) fn require_free_home(
             format!("{home} exists already, so the files are not moved onto it"),
         ),
         Err(error) if error.kind() == io::ErrorKind::NotFound => {
-            note(step, sink, format!("{home} is free"), Outcome::Succeeded)
+            match movable::check(root, &path, home_now) {
+                Ok(()) => note(step, sink, format!("{home} is free"), Outcome::Succeeded),
+                Err(unmovable) => failure(step, sink, unmovable),
+            }
         }
         Err(error) => failure(step, sink, format!("cannot check {home}: {error}")),
     }
+}
+
+/// Whether `path` lies below `home`, a field of `/etc/passwd`, by its name
+/// or through a link on the way.
+fn lies_in_home(root: &Path, path: &Path, home: &str) -> bool {
+    if home.is_empty() {
+        return false;
+    }
+
+    let home = below(root, home);
+    let above = || path.ancestors().skip(1);
+
+    if above().any(|folder| folder == home) {
+        return true;
+    }
+
+    // A home that is not there has no links to follow.
+    let Ok(real_home) = fs::canonicalize(home) else {
+        return false;
+    };
+
+    above()
+        .find_map(|folder| fs::canonicalize(folder).ok())
+        .is_some_and(|folder| folder.starts_with(real_home))
 }
 
 /// Fails below a folder everyone may write, where `useradd -m` would make
@@ -132,7 +180,7 @@ pub(super) fn require_safe_home(
     home: &HomeDirectory,
     sink: &mut dyn EventSink,
 ) -> Outcome {
-    let path = root.join(home.as_str().trim_start_matches('/'));
+    let path = below(root, home.as_str());
 
     shared_ancestor(root, &path, None).map_or_else(
         |refusal| failure(step, sink, format!("a folder above {home} {refusal}")),
@@ -203,34 +251,76 @@ fn shared_ancestor(root: &Path, path: &Path, account: Option<u32>) -> Result<(),
     Ok(())
 }
 
-pub(super) fn require_user_group(
+/// Skips when the account, group or membership is gone already. What the
+/// user queued is met then, and nobody is left to take away.
+pub(super) fn check_removal(
     root: &Path,
     step: StepId,
-    group: &GroupName,
+    removal: &AccountRemoval,
     sink: &mut dyn EventSink,
 ) -> Outcome {
-    match group_id(root, group) {
-        Ok(Listed::Id(id)) if !PEOPLE.contains(&id) => failure(
+    match removal {
+        AccountRemoval::User {
+            user,
+            removal: asked,
+        } => check_user(
+            root,
             step,
+            (user, asked.home),
+            find(root, user, asked),
             sink,
-            format!(
-                "{group} has the group id {id}, outside {FIRST_USER_ID} to {LAST_USER_ID}, so it stays"
-            ),
         ),
-        Ok(Listed::Id(id)) => note(
-            step,
-            sink,
-            format!("{group} has the group id {id}"),
-            Outcome::Succeeded,
-        ),
-        Ok(Listed::Missing) => failure(step, sink, format!("{group} is not listed in /{GROUP}")),
-        Err(error) => failure(step, sink, format!("cannot read /{GROUP}: {error}")),
+        AccountRemoval::Group { group, mark } => {
+            require_user_group(root, step, (group, *mark), sink)
+        }
+        AccountRemoval::Membership { user, group } => require_member(root, step, user, group, sink),
     }
 }
 
-/// The group id of the first entry named `name`.
-fn gid_of(file: &str, name: &str) -> Listed {
-    group_entries(file)
-        .find(|entry| entry.name == name)
-        .map_or(Listed::Missing, |entry| Listed::Id(entry.gid))
+fn check_user(
+    root: &Path,
+    step: StepId,
+    (user, home): (&UserName, HomeFolder),
+    found: io::Result<Found>,
+    sink: &mut dyn EventSink,
+) -> Outcome {
+    match found {
+        Ok(Found::Gone) => {
+            let mut said = format!("{user} was removed already");
+
+            if home == HomeFolder::Delete {
+                said.push_str(&home_left(root, user));
+            }
+
+            note(step, sink, said, Outcome::Skipped)
+        }
+        // An account that never goes is told so, not to keep its folder.
+        Ok(Found::Kept(why @ KeptAccountError::NotDeletable { user: _, now: _ })) => {
+            let ordinary = require_ordinary_user(root, step, user, sink);
+            if ordinary == Outcome::Succeeded {
+                failure(step, sink, why.to_string())
+            } else {
+                ordinary
+            }
+        }
+        Ok(Found::Kept(why)) => failure(step, sink, why.to_string()),
+        Ok(Found::Removable) => require_ordinary_user(root, step, user, sink),
+        Err(error) => failure(step, sink, format!("cannot read /{PASSWD}: {error}")),
+    }
+}
+
+/// With the account went the entry that names its home, so only the
+/// folder useradd would have made can be looked for.
+fn home_left(root: &Path, user: &UserName) -> String {
+    let folder = format!("{HOMES}/{user}");
+
+    match fs::symlink_metadata(root.join(&folder)) {
+        Ok(_) => format!(". Its home folder /{folder} is still there and was not deleted"),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => format!(
+            ". There is no /{folder} to delete, a home folder elsewhere would still be there"
+        ),
+        Err(error) => {
+            format!(". Whether its home folder /{folder} is still there is unknown: {error}")
+        }
+    }
 }

@@ -20,7 +20,6 @@ rustix = { workspace = true, features = ["event", "fs", "process", "pty", "stdio
 zeroize.workspace = true
 
 [dev-dependencies]
-libc.workspace = true
 tempfile.workspace = true
 
 [lints]

@@ -22,7 +22,7 @@ pub struct Reply<'a> {
 
 /// Sends `stdin` and keeps the pipe open until the helper says `done`, as
 /// the app does: a closed stdin means the app is gone, and the helper then
-/// cancels the running program on purpose.
+/// starts no further step.
 pub fn helper(args: &[&str], stdin: &str) -> Result<Run, Box<dyn Error>> {
     helper_answering(args, stdin, None)
 }
@@ -167,6 +167,7 @@ pub fn outcomes(run: &Run) -> Result<Vec<Outcome>, Box<dyn Error>> {
         .filter_map(|event| match event {
             Event::Finished { step: _, outcome } => Some(outcome),
             Event::Accepted
+            | Event::OthersRun
             | Event::Rejected { reason: _ }
             | Event::Started { step: _ }
             | Event::Waiting { step: _ }

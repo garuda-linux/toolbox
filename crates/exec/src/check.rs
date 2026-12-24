@@ -8,18 +8,14 @@ mod tests;
 
 use core::sync::atomic::AtomicBool;
 use core::time::Duration;
-use std::ffi::OsStr;
 use std::sync::Arc;
 
+use toolbox_plan::ConfigText;
 use toolbox_plan::procedure::Command;
-use toolbox_plan::protocol::Outcome;
-use toolbox_plan::{ConfigText, StepId};
 
-use crate::apply::EventSink;
 use crate::capture::{self, CaptureError, Exited, MAX_ERROR_BYTES, Policy};
 use crate::feed::FEED_DEADLINE;
 use crate::pty_runner::Environment;
-use crate::report::{ended, failure, output};
 
 /// A hung check would hold the helper, so it gets a feed's deadline.
 pub const CHECK_DEADLINE: Duration = FEED_DEADLINE;
@@ -28,14 +24,14 @@ pub const CHECK_DEADLINE: Duration = FEED_DEADLINE;
 ///
 /// # Errors
 ///
-/// As [`capture::run_captured`].
+/// As [`capture::run_planned`].
 pub fn check(
     command: &Command,
     environment: Environment,
     text: &ConfigText,
     cancel: &Arc<AtomicBool>,
 ) -> Result<Exited, CaptureError> {
-    run(
+    capture::run_planned(
         crate::located::program(command.program(), environment),
         command,
         environment,
@@ -44,70 +40,9 @@ pub fn check(
     )
 }
 
-pub fn report(
-    step: StepId,
-    command: &Command,
-    deadline: Duration,
-    result: Result<Exited, CaptureError>,
-    sink: &mut dyn EventSink,
-) -> Outcome {
-    let program = command.program();
-    let exited = match result {
-        Ok(exited) => exited,
-        Err(CaptureError::Cancelled) => return Outcome::Cancelled,
-        Err(CaptureError::TimedOut) => {
-            return failure(
-                step,
-                sink,
-                format!(
-                    "{}: it did not end within {} seconds and was stopped",
-                    program.name(),
-                    deadline.as_secs()
-                ),
-            );
-        }
-        Err(CaptureError::Missing) => {
-            return failure(
-                step,
-                sink,
-                format!("cannot run {command}: {} is not installed", program.path()),
-            );
-        }
-        Err(error @ (CaptureError::Failed(_) | CaptureError::TooLarge)) => {
-            return failure(step, sink, format!("cannot run {command}: {error}"));
-        }
-    };
-
-    let printed = [exited.output.as_slice(), exited.errors.as_slice()].concat();
-    output(step, sink, &String::from_utf8_lossy(&printed));
-
-    if exited.status.success() {
-        Outcome::Succeeded
-    } else {
-        ended(exited.status.into())
-    }
-}
-
 /// The checker's words are short, a flood of them is cut.
 fn policy(text: &ConfigText, deadline: Duration) -> Policy<'_> {
     Policy::tail(MAX_ERROR_BYTES)
         .within(deadline)
         .written_apart(text.as_str().as_bytes())
-}
-
-/// `program` is a parameter so tests can run a stand-in.
-fn run(
-    program: impl AsRef<OsStr>,
-    command: &Command,
-    environment: Environment,
-    policy: &Policy<'_>,
-    cancel: &Arc<AtomicBool>,
-) -> Result<Exited, CaptureError> {
-    capture::run_captured(
-        &mut capture::command_for(program, command),
-        environment,
-        command.variables(),
-        policy,
-        cancel,
-    )
 }

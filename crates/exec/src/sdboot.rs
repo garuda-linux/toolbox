@@ -5,8 +5,9 @@ use std::fs::{self, File};
 use std::io::{self, Read as _, Seek as _, SeekFrom};
 use std::path::{Path, PathBuf};
 
-use rustix::io::Errno;
+use toolbox_fs::{absent_as_none, read_whole};
 use toolbox_plan::VariantArray as _;
+use toolbox_plan::lines::lossy;
 use toolbox_plan::sdboot::{
     ENTRIES_FOLDER, EspPlace, HEADER_BYTES, LOADER_CONF, LoaderEntry, LoaderSettings, MAX_ENTRIES,
     SdBootMenu, UKI_FOLDER, esp_place, sections,
@@ -96,8 +97,8 @@ pub fn sdboot_menu(root: &Path) -> Result<SdBootMenu, SdBootError> {
 
 pub fn esp(root: &Path) -> Result<EspPlace, SdBootError> {
     let place = || {
-        text_up_to(&root.join(MOUNTINFO), MAX_MOUNTINFO_BYTES)
-            .map(|mountinfo| esp_place(&mountinfo))
+        read_whole(&root.join(MOUNTINFO), MAX_MOUNTINFO_BYTES)
+            .map(|mountinfo| esp_place(&lossy(mountinfo)))
     };
 
     if let Some(place) = place()? {
@@ -121,10 +122,8 @@ fn files(folder: &Path, suffix: &str) -> io::Result<Listing> {
         cut: 0,
     };
 
-    let entries = match fs::read_dir(folder) {
-        Ok(entries) => entries,
-        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(listing),
-        Err(error) => return Err(error),
+    let Some(entries) = absent_as_none(fs::read_dir(folder))? else {
+        return Ok(listing);
     };
 
     for entry in entries {
@@ -192,12 +191,5 @@ fn uki(name: &str, path: &Path) -> Option<LoaderEntry> {
 }
 
 fn text(path: &Path) -> Result<String, SdBootError> {
-    text_up_to(path, MAX_TEXT_BYTES)
-}
-
-fn text_up_to(path: &Path, max: usize) -> Result<String, SdBootError> {
-    let content = toolbox_fs::read_capped(File::open(path)?, max)?
-        .ok_or_else(|| io::Error::from(Errno::FBIG))?;
-
-    String::from_utf8(content).map_err(|_not_text| SdBootError::NotText)
+    String::from_utf8(read_whole(path, MAX_TEXT_BYTES)?).map_err(|_not_text| SdBootError::NotText)
 }

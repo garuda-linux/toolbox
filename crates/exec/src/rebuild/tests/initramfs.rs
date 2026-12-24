@@ -4,23 +4,18 @@ use std::path::Path;
 use toolbox_plan::REPAIR_ROOT;
 use toolbox_plan::procedure::InitramfsRoot;
 
-use super::rebuild;
-
-fn install(root: &Path, program: &str) {
-    let bin = root.join("usr/bin");
-    fs::create_dir_all(&bin).unwrap();
-    fs::write(bin.join(program), "").unwrap();
-}
+use super::install;
+use crate::rebuild::initramfs;
 
 fn picked(root: &Path) -> Option<String> {
-    rebuild(root, InitramfsRoot::System).map(|command| command.to_string())
+    initramfs(root, InitramfsRoot::System).map(|command| command.to_string())
 }
 
 #[test]
 fn dracut_rebuild_comes_first_where_both_are_installed() {
     let root = tempfile::tempdir().unwrap();
-    install(root.path(), "mkinitcpio");
-    install(root.path(), "dracut-rebuild");
+    install(root.path(), "usr/bin/mkinitcpio");
+    install(root.path(), "usr/bin/dracut-rebuild");
 
     assert_eq!(picked(root.path()).as_deref(), Some("dracut-rebuild"));
 }
@@ -28,7 +23,7 @@ fn dracut_rebuild_comes_first_where_both_are_installed() {
 #[test]
 fn mkinitcpio_builds_them_where_dracut_rebuild_is_missing() {
     let root = tempfile::tempdir().unwrap();
-    install(root.path(), "mkinitcpio");
+    install(root.path(), "usr/bin/mkinitcpio");
 
     assert_eq!(picked(root.path()).as_deref(), Some("mkinitcpio -P"));
 }
@@ -46,10 +41,10 @@ fn nothing_is_picked_without_either() {
 #[test]
 fn a_repair_picks_the_installed_systems_program_and_runs_it_there() {
     let root = tempfile::tempdir().unwrap();
-    install(root.path(), "dracut-rebuild");
-    install(&root.path().join(REPAIR_ROOT), "mkinitcpio");
+    install(root.path(), "usr/bin/dracut-rebuild");
+    install(&root.path().join(REPAIR_ROOT), "usr/bin/mkinitcpio");
 
-    let command = rebuild(root.path(), InitramfsRoot::Repair).map(|command| command.to_string());
+    let command = initramfs(root.path(), InitramfsRoot::Repair).map(|command| command.to_string());
 
     assert_eq!(
         command.as_deref(),

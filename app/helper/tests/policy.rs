@@ -34,7 +34,7 @@ fn annotation(key: &str, value: &str) -> String {
 
 /// A kept answer would let a later start of the helper change the system
 /// with no password, inside the minutes polkit keeps it. A plan is one
-/// helper start, so one password per Apply is all a kept answer saved.
+/// helper start, so an Apply asks once either way.
 #[test]
 fn apply_asks_for_an_admin_every_time() -> TestResult {
     let apply = action(&policy()?, "org.garudalinux.toolbox.apply")?;

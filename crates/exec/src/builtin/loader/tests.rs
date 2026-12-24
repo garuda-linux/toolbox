@@ -43,8 +43,6 @@ fn the_images_file_gets_the_setting_and_keeps_the_old_one_beside_it() {
     );
 }
 
-/// systemd-boot runs on its defaults without the file, so the first
-/// setting makes one.
 #[test]
 fn an_esp_without_loader_conf_gets_one() {
     let dir = tempfile::tempdir().unwrap();

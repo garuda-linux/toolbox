@@ -6,11 +6,12 @@
 #[cfg(test)]
 mod tests;
 
-use std::fs::{DirBuilder, File};
+use std::fs::DirBuilder;
 use std::io;
 use std::os::unix::fs::DirBuilderExt as _;
 use std::path::Path;
 
+use rustix::fs::{Access, AtFlags, CWD, accessat};
 use toolbox_fs::{Mode, Permissions, Replace};
 use toolbox_plan::{Fingerprint, HomeWrite, MAX_CONFIG_BYTES};
 
@@ -19,8 +20,6 @@ use super::user_config::{NEW_FILE, resolve};
 /// Backups stay readable by the user alone: config files may hold keys.
 const BACKUP: Replace<'static> = Replace::new(Permissions::Exactly(Mode::RUSR.union(Mode::WUSR)));
 const BACKUP_FOLDER_MODE: u32 = 0o700;
-/// Below the home, as `$XDG_STATE_HOME` has it by default.
-const STATE: &str = ".local/state";
 
 #[derive(Debug, thiserror::Error)]
 pub enum HomeFileError {
@@ -39,13 +38,19 @@ pub enum HomeFileError {
 /// read or written.
 pub fn write_home_file(home: &Path, write: &HomeWrite) -> Result<(), HomeFileError> {
     let target = resolve(&home.join(write.path.as_str()))?;
-    let current = read(&target)?;
+    let current = toolbox_fs::read_whole(&target, MAX_CONFIG_BYTES)?;
 
     if Fingerprint::of(&current) != write.original {
         return Err(HomeFileError::Changed);
     }
 
-    let backup = home.join(STATE).join(write.backup());
+    // The new text goes to a file beside the target first, so a folder the
+    // user cannot write, such as `/etc` behind a link, fails before the
+    // old text is kept as a backup.
+    let beside = target.parent().unwrap_or(home);
+    accessat(CWD, beside, Access::WRITE_OK, AtFlags::EACCESS).map_err(io::Error::from)?;
+
+    let backup = home.join(write.backup());
     if let Some(folder) = backup.parent() {
         DirBuilder::new()
             .recursive(true)
@@ -62,9 +67,4 @@ pub fn write_home_file(home: &Path, write: &HomeWrite) -> Result<(), HomeFileErr
     )?
     .synced()?;
     Ok(())
-}
-
-fn read(path: &Path) -> io::Result<Vec<u8>> {
-    toolbox_fs::read_capped(File::open(path)?, MAX_CONFIG_BYTES)?
-        .ok_or_else(|| io::ErrorKind::FileTooLarge.into())
 }

@@ -11,6 +11,11 @@ const SYSTEM_PATH: &str = "/usr/local/sbin:/usr/local/bin:/usr/bin";
 /// Programs print in English so their output stays parseable.
 pub const LOCALE: &str = "C.UTF-8";
 
+/// sudo asks in English whatever the language of the user: the command line
+/// hides what is typed only for a question it knows, and a PKGBUILD may call
+/// sudo itself.
+const SUDO_PROMPT: (&str, &str) = ("SUDO_PROMPT", "[sudo] password for %p: ");
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Environment {
     /// Root steps: a fixed `PATH` and locale, nothing the caller could set.
@@ -25,7 +30,7 @@ impl Environment {
     pub const fn variables(self) -> &'static [(&'static str, &'static str)] {
         match self {
             Self::Clean => &[("PATH", SYSTEM_PATH), ("LANG", LOCALE)],
-            Self::Inherited => &[],
+            Self::Inherited => &[SUDO_PROMPT],
         }
     }
 

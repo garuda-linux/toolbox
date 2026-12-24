@@ -6,7 +6,6 @@
 use toolbox_plan::protocol::{MAX_READ_OUTPUT_BYTES, ProgramAnswer};
 
 use crate::common::TestResult;
-use crate::in_test_image;
 
 fn read(kind: &str) -> Result<ProgramAnswer, Box<dyn core::error::Error>> {
     let output = crate::oneshot::output(&["logs", kind])?;
@@ -19,11 +18,8 @@ fn read(kind: &str) -> Result<ProgramAnswer, Box<dyn core::error::Error>> {
 }
 
 #[test]
+#[ignore = "needs the Arch container"]
 fn dmesg_as_root_gives_the_kernel_log_or_says_why_not() -> TestResult {
-    if !in_test_image() {
-        return Ok(());
-    }
-
     match read("dmesg")? {
         ProgramAnswer::Missing => panic!("util-linux is part of the image"),
         ProgramAnswer::Ran {
@@ -51,11 +47,8 @@ fn dmesg_as_root_gives_the_kernel_log_or_says_why_not() -> TestResult {
 }
 
 #[test]
+#[ignore = "needs the Arch container"]
 fn the_journal_as_root_answers_without_a_running_systemd() -> TestResult {
-    if !in_test_image() {
-        return Ok(());
-    }
-
     match read("journal")? {
         ProgramAnswer::Missing => panic!("systemd is part of the image"),
         ProgramAnswer::Ran {

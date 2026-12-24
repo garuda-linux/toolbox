@@ -18,7 +18,8 @@ use crate::Environment;
 
 const NIXOS: [&str; 2] = ["/run/current-system/sw/bin", "/run/wrappers/bin"];
 
-/// Which build runs: only a development one looks past the fixed path.
+/// A development build may look further than a release for its tools and
+/// data.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Build {
     Release,
@@ -26,7 +27,9 @@ pub enum Build {
 }
 
 impl Build {
-    const RUNNING: Self = if cfg!(debug_assertions) {
+    /// A self-test release build is still a release here, so it hands root
+    /// only to the program at the Arch place.
+    pub const RUNNING: Self = if cfg!(debug_assertions) {
         Self::Development
     } else {
         Self::Release

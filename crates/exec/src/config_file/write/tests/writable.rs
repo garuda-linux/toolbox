@@ -1,8 +1,3 @@
-//! The asked path passed the write table when the request was decoded,
-//! but a write goes where its links lead. That real path must pass the
-//! table too, or a link in a writable folder reaches any file the toolbox
-//! only shows.
-
 use std::fs;
 use std::os::unix::fs::symlink;
 

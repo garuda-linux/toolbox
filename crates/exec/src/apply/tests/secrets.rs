@@ -53,7 +53,14 @@ fn a_new_user_is_created_and_then_given_the_password_on_stdin() {
         &mut runner,
         &mut events
     ));
-    assert_eq!(runner.ran, ["useradd -m -- ada", "feed: chpasswd"]);
+    assert_eq!(
+        runner.ran,
+        [
+            "useradd -m -- ada",
+            "builtin: RequireOrdinaryUser(\"ada\")",
+            "feed: chpasswd"
+        ]
+    );
     assert_eq!(runner.fed, [format!("ada:{SECRET}\n").into_bytes()]);
     assert!(!format!("{events:?}").contains(SECRET));
     assert!(!runner.ran.join("\n").contains(SECRET));
@@ -78,7 +85,7 @@ fn a_failed_useradd_keeps_the_password_from_being_set() {
 }
 
 #[test]
-fn a_password_step_without_its_secret_fails_and_runs_nothing() {
+fn a_password_step_without_its_secret_fails_and_starts_no_program() {
     let mut runner = FakeRunner::default();
     let mut events = Vec::new();
     let actions = vec![RootAction::SetPassword {
@@ -87,7 +94,8 @@ fn a_password_step_without_its_secret_fails_and_runs_nothing() {
     }];
 
     assert!(!run(&request(Mode::Run, actions), &mut runner, &mut events));
-    assert!(runner.ran.is_empty() && runner.fed.is_empty());
+    assert_eq!(runner.ran, ["builtin: RequireOrdinaryUser(\"ada\")"]);
+    assert_eq!(runner.fed, Vec::<Vec<u8>>::new());
     assert!(events.contains(&Event::Output {
         step: StepId::new(1),
         data: "the secret for chpasswd did not arrive\r\n".to_owned()

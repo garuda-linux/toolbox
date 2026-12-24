@@ -84,8 +84,6 @@ fn an_invalid_package_name_is_rejected() -> TestResult {
     Ok(())
 }
 
-/// The first refused name is quoted with at most 64 characters, and its
-/// control characters are spelled out.
 #[test]
 fn a_refused_name_is_cut_to_64_characters_with_its_controls_spelled_out() -> TestResult {
     let long = request_line(
@@ -118,8 +116,7 @@ fn a_refused_name_is_cut_to_64_characters_with_its_controls_spelled_out() -> Tes
     Ok(())
 }
 
-/// The helper reads a request from the app only. A terminal on stdin is
-/// refused before any request is read.
+/// The helper reads a request from the app only.
 #[test]
 fn a_terminal_on_stdin_is_refused_before_a_request_is_read() -> TestResult {
     let master = openpt(OpenptFlags::RDWR | OpenptFlags::NOCTTY)?;

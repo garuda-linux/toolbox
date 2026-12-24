@@ -25,7 +25,7 @@ use toolbox_exec::{ConfigRead, ReadError, is_fetchable, read_config_file, read_r
 use toolbox_plan::protocol::encode;
 use toolbox_plan::{ConfigFilePath, FetchAnswer, FetchRefusal};
 
-use crate::io::{print_answer, refuse};
+use crate::io::{note, print_answer, refuse};
 
 pub fn run(path: &str) -> ExitCode {
     let root = Path::new("/");
@@ -34,15 +34,18 @@ pub fn run(path: &str) -> ExitCode {
     };
 
     let what = format!("cannot read {path}");
-    let answered = if path.is_readable() {
-        answer(root, &path)
-    } else if is_fetchable(root, &path) {
-        merge_answer(root, path)
-    } else {
-        return refuse("it does not hand out this file");
-    };
+    if path.is_readable() {
+        return print_answer(answer(root, &path), &what);
+    }
 
-    print_answer(answered, &what)
+    match is_fetchable(root, &path) {
+        Ok(true) => print_answer(merge_answer(root, path), &what),
+        Ok(false) => refuse("it does not hand out this file"),
+        Err(error) => {
+            note(&format!("cannot read pacman's database: {error}"));
+            ExitCode::FAILURE
+        }
+    }
 }
 
 /// # Errors
