@@ -1,22 +1,11 @@
-use std::ffi::OsString;
 use std::sync::{Arc, Barrier};
 use std::thread;
 
-use super::{FALLBACK, available, decimal_in, language_from_env, size_in, text_in};
+use toolbox_plan::testing::env;
 
-fn env(pairs: &[(&str, &str)]) -> impl Fn(&str) -> Option<OsString> {
-    let pairs: Vec<(String, String)> = pairs
-        .iter()
-        .map(|(key, value)| ((*key).to_owned(), (*value).to_owned()))
-        .collect();
-
-    move |key| {
-        pairs
-            .iter()
-            .find(|(name, _)| name == key)
-            .map(|(_, value)| OsString::from(value))
-    }
-}
+use super::{
+    Arg, FALLBACK, available, decimal_in, language_from_env, size_in, text_in, text_with_in,
+};
 
 #[test]
 fn each_language_writes_decimals_and_sizes_its_own_way() {
@@ -112,4 +101,70 @@ fn threads_that_ask_for_a_new_text_at_once_get_one_copy() {
             "round {round}"
         );
     }
+}
+
+#[test]
+fn the_german_question_and_its_button_say_the_same_word() {
+    let german = "de-DE".parse().unwrap();
+    let many = [("count", Arg::from(3_usize))];
+    let title = text_with_in(&german, "changes-remove-all-title", &many);
+    let button = text_with_in(&german, "changes-remove-all", &many);
+
+    let verb = |text: &str| text.split(' ').next_back().map(str::to_owned);
+    assert_eq!(verb(&title), verb(&button), "{title}, {button}");
+}
+
+/// In the C locale gettext reads neither `LANGUAGE` nor a variable of less
+/// weight.
+#[test]
+fn the_c_locale_wins_over_every_other_variable() {
+    for variables in [
+        &[("LC_ALL", "C"), ("LANGUAGE", "de")][..],
+        &[("LC_ALL", "C"), ("LANG", "de_DE.UTF-8")],
+        &[("LC_MESSAGES", "POSIX"), ("LANG", "de_DE.UTF-8")],
+        &[("LANG", "C"), ("LANGUAGE", "de")],
+        &[("LANGUAGE", "de")],
+    ] {
+        assert_eq!(
+            language_from_env(env(variables)).to_string(),
+            "en-US",
+            "{variables:?}"
+        );
+    }
+
+    let german = env(&[("LC_ALL", ""), ("LANG", "C.UTF-8"), ("LANGUAGE", "de")]);
+    assert_eq!(language_from_env(german).to_string(), "de-DE");
+}
+
+/// "in App-Katalog" lacks the article a German page name takes, and which
+/// one depends on the page.
+#[test]
+fn the_german_row_that_shows_all_names_the_page_without_an_article() {
+    let german = "de-DE".parse().unwrap();
+    let args = [
+        ("count", Arg::from(14_usize)),
+        ("page", Arg::from("App-Katalog")),
+    ];
+
+    assert_eq!(
+        text_with_in(&german, "palette-show-all", &args),
+        "Alle 14 auf der Seite „App-Katalog“ zeigen"
+    );
+}
+
+/// `dcigettext.c` ends its search at such an entry.
+#[test]
+fn a_c_entry_ends_the_list_of_languages() {
+    for languages in ["C:de", "POSIX:de", "C.UTF-8:de", "fr:C:de"] {
+        let variables = [("LANG", "de_DE.UTF-8"), ("LANGUAGE", languages)];
+
+        assert_eq!(
+            language_from_env(env(&variables)).to_string(),
+            "en-US",
+            "{languages}"
+        );
+    }
+
+    let german = env(&[("LANG", "en_US.UTF-8"), ("LANGUAGE", "de:C")]);
+    assert_eq!(language_from_env(german).to_string(), "de-DE");
 }

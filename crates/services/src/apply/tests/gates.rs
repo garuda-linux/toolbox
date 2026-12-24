@@ -70,6 +70,15 @@ pub(super) fn proceed(number: u32) -> String {
 /// The helper of [`three`] when both root steps succeed: it reads the
 /// request, waits at the gate and reads the answer that passes it.
 pub(super) fn to_the_gate(record: &Path) -> Vec<Act> {
+    at_the_gate(record, finished_ok(3))
+}
+
+/// The same helper when the answer at the gate is a stop.
+pub(super) fn cancelled_at_the_gate(record: &Path) -> Vec<Act> {
+    at_the_gate(record, finished_as(3, Outcome::Cancelled))
+}
+
+fn at_the_gate(record: &Path, end: Event) -> Vec<Act> {
     vec![
         Act::Hear(record.to_path_buf()),
         Act::Say(vec![
@@ -79,7 +88,7 @@ pub(super) fn to_the_gate(record: &Path) -> Vec<Act> {
             waiting(3),
         ]),
         Act::Hear(record.to_path_buf()),
-        Act::Say(vec![started(3), finished_ok(3), Event::Done]),
+        Act::Say(vec![started(3), end, Event::Done]),
     ]
 }
 

@@ -97,13 +97,6 @@ impl Upload {
             Self::Idle | Self::Running | Self::Failed(_) => None,
         }
     }
-
-    pub const fn problem(&self) -> Option<&UploadProblem> {
-        match self {
-            Self::Failed(problem) => Some(problem),
-            Self::Idle | Self::Running | Self::Done(_) => None,
-        }
-    }
 }
 
 impl Sharer {
@@ -117,11 +110,15 @@ impl Sharer {
         }
     }
 
+    pub fn running(&self) -> bool {
+        self.uploading.load(Ordering::Acquire)
+    }
+
     /// Uploads `text` on a blocking thread. Returns whether it started:
     /// not while an upload of this sharer runs.
+    #[must_use = "a refused text is not uploaded"]
     pub fn share(&self, text: String) -> bool {
         if self.uploading.swap(true, Ordering::AcqRel) {
-            tracing::debug!("an upload runs already, so the next one is refused");
             return false;
         }
 

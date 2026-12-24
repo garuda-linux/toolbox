@@ -49,8 +49,8 @@ fn a_quiet_system_needs_no_attention() {
 
     assert_eq!(overview.days, Some(2));
     assert!(!overview.stale);
-    assert!(!overview.attention(Reboot::NotPending));
-    assert!(overview.attention(Reboot::Pending), "a pending restart");
+    assert_eq!(overview.rows(Reboot::NotPending), Vec::new());
+    assert_eq!(overview.rows(Reboot::Pending), [Row::Restart]);
 }
 
 #[test]
@@ -65,7 +65,7 @@ fn updates_are_listed_per_source_repositories_first() {
     let overview = Overview::of(&status, now());
 
     assert_eq!((overview.updates, overview.aur_updates), (1, 2));
-    assert!(overview.attention(Reboot::NotPending));
+    assert_eq!(overview.rows(Reboot::NotPending), [Row::Updates, Row::Aur]);
     assert_eq!(
         overview.pending.first(),
         Some(&Pending {
@@ -112,7 +112,7 @@ fn merges_are_listed_as_paths() {
     let overview = Overview::of(&status, now());
 
     assert_eq!(overview.merges, [PathBuf::from("/etc/pacman.conf.pacnew")]);
-    assert!(overview.attention(Reboot::NotPending));
+    assert_eq!(overview.rows(Reboot::NotPending), [Row::Merges]);
 }
 
 #[test]
@@ -123,7 +123,7 @@ fn the_system_is_stale_after_two_weeks() {
     let overview = Overview::of(&status, now());
 
     assert_eq!((overview.days, overview.stale), (Some(15), true));
-    assert!(overview.attention(Reboot::NotPending));
+    assert_eq!(overview.rows(Reboot::NotPending), [Row::Stale]);
 
     status.last_update = Ok(None);
     let never = Overview::of(&status, now());
@@ -137,7 +137,7 @@ fn health_names_its_worst_level_above_info() {
 
     let calm = Overview::of(&status, now());
     assert_eq!(calm.health, None);
-    assert!(!calm.attention(Reboot::NotPending));
+    assert_eq!(calm.rows(Reboot::NotPending), Vec::new());
 
     status.health = Ok(vec![
         issue(HealthLevel::Info, "fine", false),
@@ -165,6 +165,7 @@ fn facts() -> Facts {
         }),
         package_cache: Ok(GB),
         orphans: Ok(Vec::new()),
+        database_locked: Ok(false),
         failed_units: Ok(Vec::new()),
     }
 }
@@ -178,7 +179,7 @@ fn quiet_facts_need_no_attention() {
     assert!(!overview.machine.disk_low);
     assert!(!overview.machine.cleanup);
     assert_eq!(overview.machine.failed_units.len(), 0, "no failed unit");
-    assert!(!overview.attention(Reboot::NotPending));
+    assert_eq!(overview.rows(Reboot::NotPending), Vec::new());
 }
 
 #[test]
@@ -197,7 +198,10 @@ fn a_low_disk_a_failed_unit_and_orphans_need_attention() {
     assert_eq!(overview.machine.failed_units.len(), 1);
     assert!(overview.machine.cleanup);
     assert_eq!(overview.machine.orphans, 1);
-    assert!(overview.attention(Reboot::NotPending));
+    assert_eq!(
+        overview.rows(Reboot::NotPending),
+        [Row::Disk, Row::Services, Row::Cleanup]
+    );
 }
 
 #[test]
@@ -280,19 +284,13 @@ fn a_failed_status_read_fails_the_updates_whatever_it_kept() {
 }
 
 #[test]
-fn an_updates_check_without_a_reason_fails_the_updates() {
-    let mut status = quiet();
-    status.updates = Err(ProbeError::Unavailable);
+fn an_updates_check_that_failed_fails_the_updates_with_or_without_a_reason() {
+    for error in [ProbeError::Unavailable, ProbeError::fake("no database")] {
+        let mut status = quiet();
+        status.updates = Err(error);
 
-    assert_eq!(Updates::of(StatusRead::Read(&status)), Updates::Failed);
-}
-
-#[test]
-fn an_updates_check_with_a_reason_fails_the_updates() {
-    let mut status = quiet();
-    status.updates = Err(ProbeError::fake("no database"));
-
-    assert_eq!(Updates::of(StatusRead::Read(&status)), Updates::Failed);
+        assert_eq!(Updates::of(StatusRead::Read(&status)), Updates::Failed);
+    }
 }
 
 #[test]

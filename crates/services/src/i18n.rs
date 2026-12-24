@@ -22,9 +22,10 @@ use toolbox_text::{Unit, size_parts};
 /// The language every text exists in and the others fall back to.
 pub const FALLBACK: LanguageIdentifier = langid!("en-US");
 /// The Fluent files' folder, for the tests that read them as files.
+#[cfg(any(test, feature = "testing"))]
 pub const DIR: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/i18n");
-/// The environment variables gettext reads, in its order.
-const LOCALE_VARIABLES: [&str; 4] = ["LANGUAGE", "LC_ALL", "LC_MESSAGES", "LANG"];
+/// The environment variables that name the locale, the weightiest first.
+const LOCALE_VARIABLES: [&str; 3] = ["LC_ALL", "LC_MESSAGES", "LANG"];
 
 /// The texts [`text_in`] looked up, by language and id.
 static CACHE: LazyLock<Mutex<Texts>> = LazyLock::new(Mutex::default);
@@ -66,21 +67,40 @@ pub fn offered() -> Vec<(Language, LanguageIdentifier)> {
         .collect()
 }
 
+fn is_c_entry(entry: &str) -> bool {
+    matches!(entry, "C" | "POSIX") || entry.starts_with("C.")
+}
+
 /// The language the system asks for, as gettext reads it, matched to the
 /// ones on offer: the exact one, else another region of the same
 /// language, else English.
+///
+/// The first of the locale's variables that is set names the locale, and in
+/// the C locale `LANGUAGE` counts for nothing. A `C` inside `LANGUAGE` asks
+/// for the untranslated texts, so what follows it counts for nothing.
 pub fn language_from_env(lookup: impl Fn(&str) -> Option<OsString>) -> LanguageIdentifier {
-    let offered = available();
-    let wanted = LOCALE_VARIABLES
+    let read = |variable: &str| {
+        lookup(variable)
+            .map(|value| value.to_string_lossy().into_owned())
+            .filter(|value| !value.is_empty())
+    };
+
+    let locale = LOCALE_VARIABLES
         .iter()
-        .filter_map(|variable| lookup(variable))
-        .flat_map(|value| {
-            value
-                .to_string_lossy()
-                .split(':')
-                .filter_map(posix_language)
-                .collect::<Vec<_>>()
-        });
+        .find_map(|variable| read(variable))
+        .filter(|locale| !["C", "POSIX"].contains(&locale.as_str()));
+
+    let Some(locale) = locale else {
+        return FALLBACK;
+    };
+
+    let offered = available();
+    let languages = read("LANGUAGE").unwrap_or_default();
+    let wanted = languages
+        .split(':')
+        .chain([locale.as_str()])
+        .take_while(|entry| !is_c_entry(entry))
+        .filter_map(posix_language);
 
     for language in wanted {
         let exact = offered.iter().find(|offer| **offer == language);
@@ -180,13 +200,9 @@ fn missing(id: &str) -> String {
     id.to_owned()
 }
 
-/// `de_DE.UTF-8@euro` as `de-DE`. `None` for the C locale.
+/// `de_DE.UTF-8@euro` as `de-DE`.
 fn posix_language(locale: &str) -> Option<LanguageIdentifier> {
     let name = locale.split(['.', '@']).next()?;
-    if name.is_empty() || name == "C" || name == "POSIX" {
-        return None;
-    }
-
     name.replace('_', "-").parse().ok()
 }
 

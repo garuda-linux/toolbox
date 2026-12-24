@@ -2,27 +2,35 @@
 //! every change. A restore that lost changes keeps the old file aside
 //! before the first write replaces it.
 
+mod disk;
 #[cfg(test)]
 mod tests;
 
-use core::sync::atomic::{AtomicBool, Ordering};
+use core::time::Duration;
+use std::fs::TryLockError;
 use std::io::ErrorKind;
-use std::os::unix::fs::OpenOptionsExt as _;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use crossbeam_channel::Receiver;
 use parking_lot::Mutex;
-use rustix::fs::{FlockOperation, flock};
-use rustix::io::Errno;
 use tokio::runtime::Handle;
 use tokio::sync::watch;
 use toolbox_config::write_private;
 use toolbox_core::{ChangeSet, RestoreError, SavedChanges, domains};
+use toolbox_fs::absent_as_none;
 use toolbox_state::Snapshot;
 
-use super::NotKeptError;
+use self::disk::Disk;
+#[cfg(any(test, feature = "testing"))]
+pub use self::disk::Writing;
+use super::edit::QueueEdit;
+use super::{Looked, NotKeptError};
 use crate::waking::{self, Wake};
+
+/// How long the task waits before it tries a write again that a command
+/// held up.
+const TRY_EVERY: Duration = Duration::from_secs(1);
 
 /// How the file came back at start.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -44,16 +52,23 @@ impl Restored {
 }
 
 /// A snapshot of the queue and its place in the order of snapshots.
-type Numbered = (u64, SavedChanges);
+type Numbered = (u64, ChangeSet);
 
-/// What the task and the window's close share.
-#[derive(Debug)]
-struct Shared {
-    /// The window's last write on close keeps the old file aside only
-    /// when the task has not done so.
-    aside: AtomicBool,
-    /// The number of the last snapshot written.
-    written: Mutex<u64>,
+/// Whether a write waits for the lock another writer holds.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Locked {
+    /// The task leaves the file alone and tries again later.
+    Yield,
+    /// The window closes and cannot wait for a run of minutes. That run
+    /// reads the file again before it writes, so it finds the change.
+    Pass,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Kept {
+    Done,
+    /// Another writer holds the lock.
+    Waits,
 }
 
 /// The task that writes the file, and what it needs to start once more.
@@ -64,7 +79,8 @@ pub(super) struct Writer {
     wake: Wake,
     newest: watch::Sender<Numbered>,
     failed: Receiver<NotKeptError>,
-    shared: Arc<Shared>,
+    /// What the task, the window and its close share.
+    disk: Arc<Mutex<Disk>>,
     life: Life,
 }
 
@@ -79,18 +95,14 @@ enum Life {
 
 impl Writer {
     pub(super) fn spawn(
-        saved: SavedChanges,
+        changes: ChangeSet,
         path: PathBuf,
         runtime: &Handle,
         wake: Wake,
         restored: Restored,
     ) -> Self {
-        let shared = Arc::new(Shared {
-            aside: AtomicBool::new(restored == Restored::Lossy),
-            written: Mutex::new(0),
-        });
-
-        let (newest, failed) = start((0, saved), &path, runtime, wake.clone(), &shared);
+        let disk = Arc::new(Mutex::new(Disk::new(&path, changes.clone(), restored)));
+        let (newest, failed) = start((0, changes), &path, runtime, wake.clone(), &disk);
 
         Self {
             path,
@@ -98,7 +110,7 @@ impl Writer {
             wake,
             newest,
             failed,
-            shared,
+            disk,
             life: Life::First,
         }
     }
@@ -125,7 +137,7 @@ impl Writer {
             &self.path,
             &self.runtime,
             self.wake.clone(),
-            &self.shared,
+            &self.disk,
         );
 
         newest.send_modify(|_| {});
@@ -134,28 +146,63 @@ impl Writer {
         None
     }
 
-    pub(super) fn path(&self) -> &Path {
-        &self.path
-    }
-
-    /// Writes `saved` on the calling thread, for the window's close: the
+    /// Writes `changes` on the calling thread, for the window's close: the
     /// task may not reach the last change before the runtime stops.
-    pub(super) fn flush(&self, saved: &SavedChanges) -> Result<(), NotKeptError> {
-        let number = self.send(saved.clone());
-        in_order(&self.shared.written, number, || {
-            write(self.path.clone(), saved, &self.shared.aside)
-        })
+    pub(super) fn flush(&self, changes: &ChangeSet) -> Result<(), NotKeptError> {
+        let number = self.send(changes.clone());
+        self.disk
+            .lock()
+            .keep(&self.path, number, changes, Locked::Pass)
+            .map(|_| ())
     }
 
-    /// Hands `saved` to the task under the next number, and returns it.
-    pub(super) fn send(&self, saved: SavedChanges) -> u64 {
+    /// Hands `changes` to the task under the next number, and returns it.
+    pub(super) fn send(&self, changes: ChangeSet) -> u64 {
         let mut number = 0;
         self.newest.send_modify(|(newest, kept)| {
             *newest += 1;
             number = *newest;
-            *kept = saved;
+            *kept = changes;
         });
         number
+    }
+
+    /// Lets the task see whether another writer changed the file.
+    pub(super) fn look(&self) {
+        self.newest.send_modify(|_| {});
+    }
+
+    /// [`Self::look`] on the calling thread, before a plan is made of the
+    /// queue, with what other writers did since the last call. The task
+    /// holds the queue's lock too while it writes, which is no run.
+    pub(super) fn look_now(&self) -> (Looked, Vec<QueueEdit>) {
+        let Some(mut disk) = self.disk.try_lock() else {
+            return (Looked::Busy, Vec::new());
+        };
+
+        if applied_elsewhere(&self.path) {
+            return (Looked::Applied, Vec::new());
+        }
+
+        disk.look(&self.path);
+        let found = disk.take_found();
+        if found.is_empty() {
+            (Looked::Same, found)
+        } else {
+            (Looked::Changed, found)
+        }
+    }
+
+    /// What other writers did to the file since the last call.
+    pub(super) fn found(&self) -> Vec<QueueEdit> {
+        self.disk
+            .try_lock()
+            .map_or_else(Vec::new, |mut disk| disk.take_found())
+    }
+
+    #[cfg(any(test, feature = "testing"))]
+    pub(super) fn writing(&self) -> Writing {
+        Writing::of(&self.disk)
     }
 }
 
@@ -164,30 +211,51 @@ fn start(
     path: &Path,
     runtime: &Handle,
     wake: Wake,
-    shared: &Arc<Shared>,
+    disk: &Arc<Mutex<Disk>>,
 ) -> (watch::Sender<Numbered>, Receiver<NotKeptError>) {
     let (newest, mut latest) = watch::channel(numbered);
     latest.mark_unchanged();
-    let (failed, told) = waking::channel(wake);
+    let (failed, told) = waking::channel(wake.clone());
     let path = path.to_path_buf();
-    let shared = Arc::clone(shared);
+    let disk = Arc::clone(disk);
 
     drop(runtime.spawn(async move {
-        while latest.changed().await.is_ok() {
+        let mut waits = false;
+
+        loop {
+            let changed = latest.changed();
+            let open = if waits {
+                tokio::time::timeout(TRY_EVERY, changed)
+                    .await
+                    .map_or(true, |changed| changed.is_ok())
+            } else {
+                changed.await.is_ok()
+            };
+
+            if !open {
+                return;
+            }
+
             let (number, queued) = latest.borrow_and_update().clone();
             let target = path.clone();
-            let shared = Arc::clone(&shared);
+            let disk = Arc::clone(&disk);
             let writing = move || {
-                in_order(&shared.written, number, || {
-                    write(target, &queued, &shared.aside)
-                })
+                let mut disk = disk.lock();
+                let kept = disk.keep(&target, number, &queued, Locked::Yield);
+                (kept, disk.has_found())
             };
 
             match tokio::task::spawn_blocking(writing).await {
-                Ok(Ok(())) => {}
-                Ok(Err(failure)) => {
-                    tracing::warn!("{failure}");
-                    failed.send(failure);
+                Ok((kept, found)) => {
+                    waits = matches!(kept, Ok(Kept::Waits));
+                    if let Err(failure) = kept {
+                        tracing::warn!("{failure}");
+                        failed.send(failure);
+                    }
+
+                    if found {
+                        wake.wake();
+                    }
                 }
                 Err(_stopped) => {
                     tracing::warn!("the queue writer stopped");
@@ -199,26 +267,6 @@ fn start(
     }));
 
     (newest, told)
-}
-
-/// Runs `write` for the snapshot numbered `number` unless one as new was
-/// written already. The lock is held through the write, so the task and
-/// the window's close never write at once and an older snapshot never
-/// lands after a newer one.
-fn in_order<E>(
-    written: &Mutex<u64>,
-    number: u64,
-    write: impl FnOnce() -> Result<(), E>,
-) -> Result<(), E> {
-    let mut last = written.lock();
-    if number <= *last {
-        return Ok(());
-    }
-
-    write()?;
-    *last = number;
-    drop(last);
-    Ok(())
 }
 
 fn stopped(path: &Path) -> NotKeptError {
@@ -234,13 +282,24 @@ fn stopped(path: &Path) -> NotKeptError {
 /// Each problem gets a line in the log. A missing file is an empty queue
 /// without a problem. A broken one is an empty queue too.
 pub fn read(path: &Path, snapshot: &Snapshot) -> (ChangeSet, Vec<RestoreError>) {
-    let mut changes = ChangeSet::default();
-    let saved = match std::fs::read_to_string(path) {
-        Ok(text) => SavedChanges::parse(&text),
-        Err(error) if error.kind() == ErrorKind::NotFound => return (changes, Vec::new()),
-        Err(error) => Err(RestoreError::NotRead(Arc::new(error))),
-    };
+    match text(path) {
+        Ok(None) => (ChangeSet::default(), Vec::new()),
+        Ok(Some(text)) => restore(path, SavedChanges::parse(&text), snapshot),
+        Err(error) => restore(path, Err(RestoreError::NotRead(Arc::new(error))), snapshot),
+    }
+}
 
+/// `None` for a missing file.
+fn text(path: &Path) -> std::io::Result<Option<String>> {
+    absent_as_none(toolbox_fs::read_regular(path))
+}
+
+fn restore(
+    path: &Path,
+    saved: Result<SavedChanges, RestoreError>,
+    snapshot: &Snapshot,
+) -> (ChangeSet, Vec<RestoreError>) {
+    let mut changes = ChangeSet::default();
     let problems = match (saved, domains::all()) {
         (Ok(saved), Ok(domains)) => domains.restore(&mut changes, &saved, snapshot),
         (Err(problem), _) => vec![problem],
@@ -265,10 +324,7 @@ pub fn read(path: &Path, snapshot: &Snapshot) -> (ChangeSet, Vec<RestoreError>) 
 /// When the file cannot be written or removed.
 pub fn store(path: &Path, saved: &SavedChanges) -> std::io::Result<()> {
     if saved.changes.is_empty() {
-        match std::fs::remove_file(path) {
-            Err(error) if error.kind() != ErrorKind::NotFound => Err(error),
-            Ok(()) | Err(_) => Ok(()),
-        }
+        absent_as_none(std::fs::remove_file(path)).map(drop)
     } else {
         let bytes = serde_json::to_vec_pretty(saved).map_err(std::io::Error::other)?;
         write_private(path, &bytes)
@@ -282,10 +338,7 @@ pub fn store(path: &Path, saved: &SavedChanges) -> std::io::Result<()> {
 ///
 /// When the file is there but cannot be moved.
 pub fn keep_aside(path: &Path) -> std::io::Result<()> {
-    match std::fs::rename(path, aside_path(path)) {
-        Err(error) if error.kind() == ErrorKind::NotFound => Ok(()),
-        moved => moved,
-    }
+    absent_as_none(std::fs::rename(path, aside_path(path))).map(drop)
 }
 
 /// The lock of the queue at `path`, held until the file is dropped. A
@@ -295,36 +348,9 @@ pub fn keep_aside(path: &Path) -> std::io::Result<()> {
 /// # Errors
 ///
 /// When the lock file cannot be opened or locked.
+#[cfg(any(test, feature = "testing", feature = "selftest"))]
 pub fn lock(path: &Path) -> std::io::Result<std::fs::File> {
-    lock_with_note(path, || {})
-}
-
-/// [`lock`], calling `waits` first when another command holds it.
-///
-/// # Errors
-///
-/// When the lock file cannot be opened or locked.
-pub fn lock_with_note(path: &Path, waits: impl FnOnce()) -> std::io::Result<std::fs::File> {
-    if let Some(folder) = path.parent() {
-        std::fs::create_dir_all(folder)?;
-    }
-
-    let file = std::fs::OpenOptions::new()
-        .create(true)
-        .truncate(false)
-        .write(true)
-        .mode(0o600)
-        .open(lock_path(path))?;
-
-    match flock(&file, FlockOperation::NonBlockingLockExclusive) {
-        Err(error) if error == Errno::WOULDBLOCK => {
-            waits();
-            flock(&file, FlockOperation::LockExclusive)?;
-        }
-        taken => taken?,
-    }
-
-    Ok(file)
+    toolbox_fs::locked(&lock_path(path))
 }
 
 /// Whether a command holds the lock of the queue at `path` now, as
@@ -340,10 +366,10 @@ pub fn applied_elsewhere(path: &Path) -> bool {
         }
     };
 
-    match flock(&file, FlockOperation::NonBlockingLockShared) {
+    match file.try_lock_shared() {
         Ok(()) => false,
-        Err(error) if error == Errno::WOULDBLOCK => true,
-        Err(error) => {
+        Err(TryLockError::WouldBlock) => true,
+        Err(TryLockError::Error(error)) => {
             tracing::warn!("cannot tell whether a command holds the queue: {error}");
             false
         }
@@ -360,16 +386,4 @@ pub fn aside_path(path: &Path) -> PathBuf {
     let mut name = path.as_os_str().to_owned();
     name.push(".bak");
     name.into()
-}
-
-fn write(path: PathBuf, saved: &SavedChanges, aside: &AtomicBool) -> Result<(), NotKeptError> {
-    // Taken at once, so a second writer never moves the new file aside.
-    if aside.swap(false, Ordering::SeqCst)
-        && let Err(error) = keep_aside(&path)
-    {
-        aside.store(true, Ordering::SeqCst);
-        return Err(NotKeptError { path, error });
-    }
-
-    store(&path, saved).map_err(|error| NotKeptError { path, error })
 }

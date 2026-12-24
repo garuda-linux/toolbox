@@ -3,7 +3,7 @@ use toolbox_state::diagnostics::{Collector, Failure, Outcome, Refusal, Selection
 
 use super::super::service::DiagnosticsNote;
 use super::{Changed, Page, State, step_of};
-use crate::share::{Upload, UploadProblem};
+use crate::share::{ShareNote, Upload, UploadProblem};
 
 const DMESG: Selection = Selection::One(Collector::Dmesg);
 
@@ -27,7 +27,7 @@ fn with_report() -> Page {
 fn a_fresh_page_is_idle_without_text_or_upload() {
     let page = Page::default();
 
-    assert_eq!(page.state.as_str(), "idle");
+    assert_eq!(page.state, State::Idle);
     assert_eq!(page.share, Upload::Idle);
     assert_eq!((page.selection, page.report.as_str()), (None, ""));
 }
@@ -51,7 +51,7 @@ fn a_start_shows_the_run_and_takes_the_old_report_away() {
         page.apply(DiagnosticsNote::Started(Selection::All)),
         Changed::Report { ready: false }
     );
-    assert_eq!(page.state.as_str(), "running");
+    assert_eq!(page.state, State::Running);
     assert_eq!(page.selection, Some(Selection::All));
     assert_eq!(page.report, "");
 }
@@ -66,7 +66,7 @@ fn a_report_is_ready_for_the_clipboard() {
         page.apply(finished(Outcome::Report("kernel log\n".to_owned()))),
         Changed::Report { ready: true }
     );
-    assert_eq!(page.state.as_str(), "report");
+    assert_eq!(page.state, State::Report);
     assert_eq!(page.selection, Some(DMESG));
     assert_eq!(page.report, "kernel log\n");
 }
@@ -124,7 +124,7 @@ fn a_stopped_collection_is_a_state_without_text() {
         page.apply(DiagnosticsNote::Stopped(Selection::All)),
         Changed::Report { ready: false }
     );
-    assert_eq!(page.state.as_str(), "stopped");
+    assert_eq!(page.state, State::Stopped);
     assert_eq!(page.report, "");
 }
 
@@ -143,7 +143,7 @@ fn a_full_report_counts_its_collectors_from_one() {
 
     page.apply(DiagnosticsNote::Collecting(Collector::Health));
     assert_eq!(page.part, Some(Collector::Health));
-    assert_eq!(step_of(Collector::Health), 6_i32);
+    assert_eq!(step_of(Collector::Health), 2_i32);
 
     page.apply(DiagnosticsNote::Finished(
         Selection::All,
@@ -169,7 +169,7 @@ fn an_upload_keeps_the_report_and_ends_with_a_link_or_a_reason() {
     let mut page = with_report();
 
     assert_eq!(
-        page.apply(DiagnosticsNote::UploadStarted),
+        page.apply(DiagnosticsNote::Upload(ShareNote::Started)),
         Changed::Upload { done: false }
     );
     assert_eq!(page.share, Upload::Running);
@@ -180,23 +180,25 @@ fn an_upload_keeps_the_report_and_ends_with_a_link_or_a_reason() {
     };
 
     assert_eq!(
-        page.apply(DiagnosticsNote::Uploaded(Ok(paste.clone()))),
+        page.apply(DiagnosticsNote::Upload(ShareNote::Uploaded(Ok(
+            paste.clone()
+        )))),
         Changed::Upload { done: true }
     );
     assert_eq!(page.share, Upload::Done(paste.clone()));
     assert_eq!(page.share.paste(), Some(&paste));
     assert_eq!(page.report, "kernel log\n");
 
-    page.apply(DiagnosticsNote::UploadStarted);
+    page.apply(DiagnosticsNote::Upload(ShareNote::Started));
     assert_eq!(page.share.paste(), None, "a new upload kept the old link");
 
     assert_eq!(
-        page.apply(DiagnosticsNote::Uploaded(Err(offline()))),
+        page.apply(DiagnosticsNote::Upload(ShareNote::Uploaded(Err(offline())))),
         Changed::Upload { done: false }
     );
     assert_eq!(page.share, Upload::Failed(offline()));
 
-    page.clear_upload();
+    page.share.clear();
     assert_eq!(page.share, Upload::Idle);
 }
 
@@ -209,7 +211,7 @@ fn a_new_collection_takes_the_last_upload_away() {
         delete_link: String::new(),
     };
 
-    page.apply(DiagnosticsNote::Uploaded(Ok(paste)));
+    page.apply(DiagnosticsNote::Upload(ShareNote::Uploaded(Ok(paste))));
     page.apply(DiagnosticsNote::Started(Selection::All));
 
     assert_eq!(

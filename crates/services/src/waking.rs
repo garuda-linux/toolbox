@@ -66,10 +66,9 @@ impl<T> Waking<T> {
     }
 }
 
-/// Unbounded: the values are small, and a sender must not stall on a
-/// reader that is late.
 #[must_use = "both ends are needed"]
 pub fn channel<T>(wake: Wake) -> (Waking<T>, Receiver<T>) {
+    // toolbox-lint: allow(unbounded-channel) A service must not stall or lose an event when the window draws late.
     let (sender, receiver) = crossbeam_channel::unbounded();
     (Waking { sender, wake }, receiver)
 }

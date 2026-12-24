@@ -27,16 +27,13 @@ fn a_step_span_lasts_from_start_to_finish() {
         outcome: Outcome::Succeeded,
     };
 
-    let open = step_span(None, Some(&started), &steps);
+    let open = step_span(None, &started, &steps);
     assert!(open.is_some());
 
-    let open = step_span(open, Some(&output), &steps);
+    let open = step_span(open, &output, &steps);
     assert!(open.is_some());
 
-    let open = step_span(open, None, &steps);
-    assert!(open.is_some());
-
-    assert!(step_span(open, Some(&finished), &steps).is_none());
+    assert!(step_span(open, &finished, &steps).is_none());
 }
 
 #[test]
@@ -45,7 +42,7 @@ fn a_step_the_request_does_not_have_opens_no_span() {
         step: StepId::new(9),
     };
 
-    assert!(step_span(None, Some(&started), &steps()).is_none());
+    assert!(step_span(None, &started, &steps()).is_none());
 }
 
 #[test]
@@ -54,7 +51,7 @@ fn the_end_of_the_plan_closes_the_span() {
         step: StepId::new(1),
     };
 
-    let open = step_span(None, Some(&started), &steps());
+    let open = step_span(None, &started, &steps());
 
-    assert!(step_span(open, Some(&Event::Done), &steps()).is_none());
+    assert!(step_span(open, &Event::Done, &steps()).is_none());
 }

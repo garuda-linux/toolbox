@@ -97,7 +97,6 @@ fn an_upload_runs_then_keeps_its_links_or_its_reason() {
     upload.start();
     assert_eq!(upload.paste(), None);
     assert!(!upload.apply(ShareNote::Uploaded(Err(problem.clone()))));
-    assert_eq!(upload.problem(), Some(&problem));
     assert_eq!(upload, Upload::Failed(problem));
 
     upload.clear();
@@ -105,15 +104,14 @@ fn an_upload_runs_then_keeps_its_links_or_its_reason() {
 }
 
 #[test]
-fn only_a_done_upload_has_links_and_only_a_failed_one_a_reason() {
-    let problem = UploadProblem::Stopped;
-
-    for upload in [Upload::Idle, Upload::Running] {
-        assert_eq!((upload.paste(), upload.problem()), (None, None));
+fn only_a_done_upload_has_links() {
+    for upload in [
+        Upload::Idle,
+        Upload::Running,
+        Upload::Failed(UploadProblem::Stopped),
+    ] {
+        assert_eq!(upload.paste(), None);
     }
-
-    assert_eq!(Upload::Done(paste()).problem(), None);
-    assert_eq!(Upload::Failed(problem).paste(), None);
 }
 
 #[test]

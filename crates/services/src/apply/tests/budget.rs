@@ -1,16 +1,23 @@
+use core::time::Duration;
+
+use tokio::sync::mpsc::unbounded_channel;
 use toolbox_plan::StepId;
 use toolbox_plan::protocol::Event;
 
-use crate::apply::{ApplyHandle, PlanId, Report};
+use crate::apply::{ApplyHandle, Report, Reporter};
 use crate::waking::Wake;
 
 const KIB: usize = 1024;
 
-fn output(bytes: usize) -> Report {
-    Report::Step(Event::Output {
+fn printed(bytes: usize) -> Event {
+    Event::Output {
         step: StepId::new(1),
         data: "x".repeat(bytes),
-    })
+    }
+}
+
+fn output(bytes: usize) -> Report {
+    Report::Step(printed(bytes))
 }
 
 #[test]
@@ -43,10 +50,7 @@ fn reports_without_output_cost_nothing() {
 fn one_report_larger_than_the_budget_still_goes() {
     let (reports, handle) = ApplyHandle::feeding(Wake::none());
     reports.send(output(512 * KIB));
-    let finished = Report::PlanFinished {
-        plan: PlanId::new(1),
-        succeeded: true,
-    };
+    let finished = Report::PlanFinished { succeeded: true };
 
     reports.send(finished.clone());
 
@@ -57,4 +61,26 @@ fn one_report_larger_than_the_budget_still_goes() {
     let (rest, after) = handle.reports_within(128 * KIB);
     assert_eq!(rest, [finished]);
     assert!(!after, "nothing waits after the last report");
+}
+
+/// A window that keeps up empties the queue at every look.
+#[tokio::test]
+async fn output_taken_with_the_last_report_counts_as_read() {
+    let (sender, reports) = crate::waking::channel(Wake::none());
+    let reporter = Reporter::new(sender);
+    let (commands, _) = unbounded_channel();
+    let handle = ApplyHandle {
+        commands,
+        reports,
+        gate: reporter.gate.clone(),
+    };
+
+    for _ in 0..32_u32 {
+        tokio::time::timeout(Duration::from_secs(5), reporter.step(printed(64 * KIB)))
+            .await
+            .expect("the gate waits for output the window has read");
+
+        let (_, more) = handle.reports_within(128 * KIB);
+        assert!(!more);
+    }
 }

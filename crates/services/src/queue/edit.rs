@@ -16,7 +16,7 @@ use toolbox_core::{ChangeSet, Domains, RestoreError, SAVED_VERSION, SavedChange,
 use toolbox_state::Snapshot;
 
 /// More than any page queues at once.
-pub const MAX_EDITS: usize = 512;
+pub(crate) const MAX_EDITS: usize = 512;
 
 /// Bumped when the edit's own shape changes. The changes it carries are
 /// saved changes, which [`SAVED_VERSION`] counts.
@@ -35,7 +35,7 @@ pub struct QueueEdit {
     pub add: Vec<SavedChange>,
 }
 
-/// A queued change to take back, as the Review page names it.
+/// A queued change to take back, as the list of changes names it.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Removal {
@@ -71,7 +71,6 @@ impl PartialEq for QueueEditError {
 impl Eq for QueueEditError {}
 
 impl QueueEdit {
-    /// What turns `before` into `after`.
     pub fn between(before: &ChangeSet, after: &ChangeSet) -> Self {
         let kept: BTreeSet<Removal> = after.views().into_iter().map(Removal::from).collect();
         let old: HashSet<SavedChange> = before.to_saved().changes.into_iter().collect();
@@ -111,7 +110,7 @@ impl QueueEdit {
     ///
     /// [`QueueEditError`] for text from another process that is no edit of a
     /// queue `domains` restores.
-    pub fn parse(text: &str, domains: &Domains) -> Result<Self, QueueEditError> {
+    pub(crate) fn parse(text: &str, domains: &Domains) -> Result<Self, QueueEditError> {
         let edit: Self =
             serde_json::from_str(text).map_err(|error| QueueEditError::Shape(Arc::new(error)))?;
 

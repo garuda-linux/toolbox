@@ -22,6 +22,7 @@ fn facts(free: u64) -> Facts {
         }),
         package_cache: Ok(GB),
         orphans: Ok(Vec::new()),
+        database_locked: Ok(false),
         failed_units: Ok(Vec::new()),
     }
 }
@@ -52,6 +53,17 @@ fn a_quiet_system_shows_four_fine_tiles_in_order() {
             Figure::Days(2),
         ]
     );
+}
+
+#[test]
+fn a_system_without_garuda_health_says_so() {
+    let mut status = quiet();
+    status.health = Err(ProbeError::Unavailable);
+    let overview = Overview::of(&status, now());
+    let shown = tiles(Some(&overview), None);
+
+    assert_eq!(shown[2].figure, Figure::NotInstalled);
+    assert_eq!(shown[2].standing, Standing::Unknown);
 }
 
 #[test]

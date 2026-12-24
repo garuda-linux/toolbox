@@ -45,6 +45,9 @@ pub struct Diagnostics {
     page: Page,
     /// The report's lines with their colours, parsed once per report.
     lines: Vec<Vec<Run>>,
+    /// Goes up with every new `lines`, which may land where the last ones
+    /// were with as many lines.
+    revision: u64,
     /// `None` in tests that need no service: nothing is collected.
     link: Option<DiagnosticsLink>,
 }
@@ -92,7 +95,12 @@ impl Diagnostics {
         &self.lines
     }
 
-    /// Starts `selection`, which cancels a collection that runs.
+    pub const fn revision(&self) -> u64 {
+        self.revision
+    }
+
+    /// Starts `selection`, which cancels a collection that runs. Refused
+    /// while an upload runs: its link belongs to the report shown.
     pub fn collect(&self, selection: Selection) {
         self.send(Request::Collect(selection));
     }
@@ -101,30 +109,28 @@ impl Diagnostics {
         self.send(Request::Cancel);
     }
 
-    /// Uploads the redacted report the question showed. Returns whether it
-    /// started: not before it is ready, without a service or while an
-    /// upload runs.
-    pub fn upload(&mut self) -> bool {
+    /// Uploads the redacted report the question showed, not before it is
+    /// ready, without a service or while an upload runs.
+    pub fn upload(&mut self) {
         let Some(text) = self
             .page
             .shareable
             .as_ref()
             .map(|ready| ready.text().to_owned())
         else {
-            return false;
+            return;
         };
 
         if self.link.is_none() || text.is_empty() || self.page.share.running() {
-            return false;
+            return;
         }
 
-        self.page.start_upload();
+        self.page.share.start();
         self.send(Request::Upload(text));
-        true
     }
 
     pub fn clear_upload(&mut self) {
-        self.page.clear_upload();
+        self.page.share.clear();
     }
 
     /// Takes the notes that came since the last frame. Returns what they
@@ -148,6 +154,7 @@ impl Diagnostics {
                     } else {
                         Vec::new()
                     };
+                    self.revision = self.revision.wrapping_add(1);
                 }
 
                 changed
@@ -168,6 +175,7 @@ impl Diagnostics {
     pub fn showing(page: Page) -> Self {
         Self {
             lines: styled_lines(&page.raw),
+            revision: 0,
             page,
             link: None,
         }

@@ -15,6 +15,7 @@ use toolbox_exec::EventSink;
 use toolbox_plan::protocol::{Answer, Event, Mode, Outcome, encode};
 use toolbox_plan::{Plan, Step, UserAction};
 
+use super::super::shell;
 use crate::apply::{ApplyCommand, Launcher, PlanId, Report, Reporter, serve};
 
 /// One step of a fake helper's script, run by `sh`.
@@ -82,9 +83,7 @@ pub struct Scripted {
 
 impl Launcher for Scripted {
     fn command(&self) -> Process {
-        let mut command = Process::new("sh");
-        command.arg("-c").arg(&self.script);
-        command
+        shell(&self.script)
     }
 
     fn mode(&self) -> Mode {

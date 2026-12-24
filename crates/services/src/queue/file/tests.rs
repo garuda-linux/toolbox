@@ -1,7 +1,6 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use parking_lot::Mutex;
 use tempfile::TempDir;
 use toolbox_core::domains::Packages;
 use toolbox_core::testing::Queue as _;
@@ -9,8 +8,9 @@ use toolbox_core::{ChangeSet, RestoreError, SAVED_VERSION};
 use toolbox_plan::{PackageName, Toggle};
 use toolbox_state::Snapshot;
 
-use super::{Restored, applied_elsewhere, in_order, keep_aside, lock, lock_with_note, read};
-use crate::queue::Queue;
+use super::disk::Disk;
+use super::{Locked, Restored, applied_elsewhere, keep_aside, lock, read, store};
+use crate::queue::{Looked, Queue};
 use crate::testing::until;
 use crate::waking::Wake;
 
@@ -36,7 +36,10 @@ fn a_file_of_another_version_is_dropped_for_its_version() {
     let (changes, problems) = read(&path, &Snapshot::default());
 
     assert!(changes.is_empty());
-    assert_eq!(problems, [RestoreError::Version(SAVED_VERSION + 1)]);
+    assert!(
+        matches!(problems[..], [RestoreError::Version(version)] if version == SAVED_VERSION + 1),
+        "{problems:?}"
+    );
 }
 
 #[test]
@@ -93,8 +96,6 @@ async fn a_lossy_restore_keeps_the_old_file_before_the_first_write() {
     assert_eq!(fs::read_to_string(backup(&path)).unwrap(), "not json");
 }
 
-/// The window's close writes the queue itself, as the runtime may stop
-/// before its task does.
 #[test]
 fn a_flush_writes_the_queue_at_once() {
     let folder = TempDir::new().unwrap();
@@ -144,8 +145,6 @@ fn a_writer_that_stops_twice_is_told_once() {
     assert!(queue.not_kept().is_none(), "told once");
 }
 
-/// `queue apply` holds the lock for its whole run. The window must not
-/// restore or apply the queue meanwhile.
 #[test]
 fn a_held_lock_means_the_queue_is_applied_elsewhere() {
     let folder = TempDir::new().unwrap();
@@ -154,7 +153,7 @@ fn a_held_lock_means_the_queue_is_applied_elsewhere() {
         .build()
         .unwrap();
 
-    let queue = Queue::with_file(
+    let mut queue = Queue::with_file(
         firefox(),
         path.clone(),
         runtime.handle(),
@@ -166,69 +165,79 @@ fn a_held_lock_means_the_queue_is_applied_elsewhere() {
 
     let held = lock(&path).unwrap();
     assert!(applied_elsewhere(&path));
-    assert!(queue.applied_elsewhere());
+    assert_eq!(queue.look_now(), Looked::Applied);
 
     drop(held);
     assert!(!applied_elsewhere(&path));
-    assert!(!queue.applied_elsewhere());
-    assert!(!Queue::in_memory(firefox()).applied_elsewhere());
+    assert_ne!(queue.look_now(), Looked::Applied);
+    let mut unwritten = Queue::in_memory(firefox());
+    assert_eq!(unwritten.look_now(), Looked::Same);
 }
 
 #[test]
 fn an_older_snapshot_never_lands_after_a_newer_one() {
-    let written = Mutex::new(0);
-    let mut landed: Vec<u64> = Vec::new();
+    let folder = TempDir::new().unwrap();
+    let path = folder.path().join("changes.json");
+    let mut disk = Disk::new(&path, ChangeSet::default(), Restored::Whole);
 
-    in_order(&written, 2, || -> Result<(), ()> {
-        landed.push(2);
-        Ok(())
-    })
-    .unwrap();
-    in_order(&written, 1, || -> Result<(), ()> {
-        landed.push(1);
-        Ok(())
-    })
-    .unwrap();
+    disk.keep(&path, 2, &firefox(), Locked::Yield).unwrap();
+    disk.keep(&path, 1, &ChangeSet::default(), Locked::Yield)
+        .unwrap();
 
-    assert_eq!(landed, [2]);
+    assert_eq!(read(&path, &Snapshot::default()).0.len(), 1);
 }
 
 #[test]
 fn a_snapshot_that_failed_to_land_is_written_again() {
-    let written = Mutex::new(0);
-    let mut landed: Vec<u64> = Vec::new();
+    let folder = TempDir::new().unwrap();
+    let blocker = folder.path().join("state");
+    let path = blocker.join("changes.json");
+    fs::write(&blocker, "").unwrap();
+    let mut disk = Disk::new(&path, ChangeSet::default(), Restored::Whole);
 
-    in_order(&written, 1, || Err(())).unwrap_err();
-    in_order(&written, 1, || -> Result<(), ()> {
-        landed.push(1);
-        Ok(())
-    })
-    .unwrap();
+    disk.keep(&path, 1, &firefox(), Locked::Yield).unwrap_err();
+    fs::remove_file(&blocker).unwrap();
+    disk.keep(&path, 1, &firefox(), Locked::Yield).unwrap();
 
-    assert_eq!(landed, [1]);
+    assert_eq!(read(&path, &Snapshot::default()).0.len(), 1);
 }
 
-/// `queue add` while `queue apply` holds the queue says why it waits,
-/// once, and a free queue is taken without a word.
+/// The moved file is no queue another writer cleared.
 #[test]
-fn a_held_lock_is_told_before_the_wait() {
+fn a_file_kept_aside_takes_nothing_back() {
     let folder = TempDir::new().unwrap();
     let path = folder.path().join("changes.json");
-    let free = lock_with_note(&path, || panic!("the queue was free")).unwrap();
-    drop(free);
+    store(&path, &firefox().to_saved()).unwrap();
+    let mut disk = Disk::new(&path, firefox(), Restored::Lossy);
 
-    let held = lock(&path).unwrap();
-    let (told, heard) = crossbeam_channel::bounded(1);
-    let waiting = std::thread::Builder::new()
-        .name("second command".to_owned())
-        .spawn(move || lock_with_note(&path, || told.send(()).unwrap()).map(drop))
-        .unwrap();
+    // The old file cannot take the place of a folder.
+    fs::create_dir_all(backup(&path)).unwrap();
+    disk.keep(&path, 1, &firefox(), Locked::Yield).unwrap_err();
+    fs::remove_dir(backup(&path)).unwrap();
 
-    heard
-        .recv_timeout(core::time::Duration::from_secs(5))
-        .unwrap();
-    assert!(!waiting.is_finished(), "the lock was taken while held");
+    disk.keep(&path, 1, &firefox(), Locked::Yield).unwrap();
+    disk.look(&path);
 
-    drop(held);
-    waiting.join().unwrap().unwrap();
+    assert!(!disk.has_found());
+    assert!(backup(&path).exists());
+}
+
+/// The old file moved, and the disk was full for the new one. No file
+/// permission allows the one and refuses the other, so the test stops
+/// where the failed write does.
+#[test]
+fn a_write_that_fails_after_the_move_takes_nothing_back() {
+    let folder = TempDir::new().unwrap();
+    let path = folder.path().join("changes.json");
+    store(&path, &firefox().to_saved()).unwrap();
+    let mut disk = Disk::new(&path, firefox(), Restored::Lossy);
+
+    disk.move_aside(&path).unwrap();
+    disk.look(&path);
+    assert!(!disk.has_found());
+
+    disk.keep(&path, 1, &firefox(), Locked::Yield).unwrap();
+    assert!(!disk.has_found());
+    assert_eq!(read(&path, &Snapshot::default()).0.len(), 1);
+    assert_eq!(read(&backup(&path), &Snapshot::default()).0.len(), 1);
 }

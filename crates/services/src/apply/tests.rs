@@ -1,6 +1,9 @@
+mod beside;
 mod budget;
+mod built;
 mod finish;
 mod gates;
+mod hold;
 mod panic;
 mod secrets;
 mod session;
@@ -31,9 +34,7 @@ struct FakeLauncher {
 
 impl Launcher for FakeLauncher {
     fn command(&self) -> Process {
-        let mut command = Process::new("sh");
-        command.arg("-c").arg(&self.script);
-        command
+        shell(&self.script)
     }
 
     fn mode(&self) -> Mode {
@@ -51,6 +52,12 @@ impl Launcher for MissingHelper {
     fn mode(&self) -> Mode {
         Mode::Run
     }
+}
+
+fn shell(script: &str) -> Process {
+    let mut command = Process::new("sh");
+    command.arg("-c").arg(script);
+    command
 }
 
 fn events_script(events: &[Event]) -> String {
@@ -120,36 +127,7 @@ fn started() -> Report {
 }
 
 const fn finished(succeeded: bool) -> Report {
-    Report::PlanFinished {
-        plan: PLAN,
-        succeeded,
-    }
-}
-
-#[tokio::test]
-async fn a_root_segment_reports_the_helpers_events() {
-    let step = StepId::new(1);
-    let events = [
-        Event::Accepted,
-        Event::Started { step },
-        Event::Finished {
-            step,
-            outcome: Outcome::Succeeded,
-        },
-        Event::Done,
-    ];
-
-    let launcher = FakeLauncher {
-        script: events_script(&events),
-        mode: Mode::Run,
-    };
-
-    let reports = run(root_plan(), launcher).await;
-
-    let mut expected = vec![started()];
-    expected.extend(events.into_iter().map(Report::Step));
-    expected.push(finished(true));
-    assert_eq!(reports, expected);
+    Report::PlanFinished { succeeded }
 }
 
 #[tokio::test]
@@ -203,35 +181,25 @@ async fn a_helper_that_dies_mid_plan_is_reported_with_its_end() {
     );
 }
 
+/// 127 without words is a denial, so this answer needs both the code and
+/// the words.
 #[tokio::test]
-async fn pkexec_refusals_are_told_apart_by_exit_code_and_words() {
-    for (script, refusal) in [
-        ("exit 126", Refusal::Dismissed),
-        (
-            "echo 'Error executing command as another user: Not authorized' >&2; exit 127",
-            Refusal::Denied,
-        ),
-        (
-            "echo 'Error executing command as another user: No authentication agent found.' >&2; exit 127",
-            Refusal::NoAgent,
-        ),
-    ] {
-        let launcher = FakeLauncher {
-            script: script.to_owned(),
-            mode: Mode::Run,
-        };
+async fn a_pkexec_refusal_is_told_by_its_exit_code_and_words() {
+    let launcher = FakeLauncher {
+        script: "echo 'Error executing command as another user: No authentication agent found.' >&2; exit 127".to_owned(),
+        mode: Mode::Run,
+    };
 
-        let reports = run(root_plan(), launcher).await;
+    let reports = run(root_plan(), launcher).await;
 
-        assert_eq!(
-            reports,
-            [
-                started(),
-                Report::Problem(Problem::Refused(refusal)),
-                finished(false),
-            ]
-        );
-    }
+    assert_eq!(
+        reports,
+        [
+            started(),
+            Report::Problem(Problem::Refused(Refusal::NoAgent)),
+            finished(false),
+        ]
+    );
 }
 
 #[tokio::test]

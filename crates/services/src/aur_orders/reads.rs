@@ -32,6 +32,9 @@ pub struct OrderReads {
     /// waiting and is not asked again until an apply or Read again asks.
     named: BTreeSet<PackageName>,
     missing: Vec<(PackageName, NoOrder)>,
+    /// Counts the changes to `missing`, so the window tells a new list
+    /// from the one its texts were built from without comparing it.
+    revision: u64,
     /// The builds the last read took out of the queue, until they are told.
     dropped: Vec<PackageName>,
 }
@@ -43,7 +46,11 @@ impl OrderReads {
         let waiting = waiting_orders(changes);
 
         self.named.retain(|name| queued.contains(name));
+        let known = self.missing.len();
         self.missing.retain(|(name, _)| waiting.contains(name));
+        if self.missing.len() != known {
+            self.revision = self.revision.wrapping_add(1);
+        }
 
         if self.read.is_some() {
             return None;
@@ -64,15 +71,24 @@ impl OrderReads {
     }
 
     /// The read of the last [`Self::ask`] came back with `orders`. A build
-    /// that left the queue meanwhile is not put back. Returns what that read
-    /// was asked for.
+    /// that left the queue meanwhile is not put back. A build that has an
+    /// order keeps it when paru could not be asked, except for an apply,
+    /// which runs no order of an earlier read. Returns what that read was
+    /// asked for.
     pub fn landed(
         &mut self,
         changes: &mut ChangeSet,
         snapshot: &Snapshot,
-        orders: Orders,
+        mut orders: Orders,
     ) -> Option<Ask> {
         let ask = self.read.take();
+        if ask == Some(Ask::Waiting) {
+            let waiting = waiting_orders(changes);
+            orders.retain(|(name, outcome)| {
+                !matches!(outcome, Err(NoOrder::Unread(_))) || waiting.contains(name)
+            });
+        }
+
         let missing = fill_changes(changes, snapshot, orders);
 
         let waiting = waiting_orders(changes);
@@ -86,6 +102,7 @@ impl OrderReads {
             .into_iter()
             .filter(|(name, _)| waiting.contains(name))
             .collect();
+        self.revision = self.revision.wrapping_add(1);
         ask
     }
 
@@ -107,5 +124,9 @@ impl OrderReads {
     /// Why each waiting build has no order, from the last read.
     pub fn missing(&self) -> &[(PackageName, NoOrder)] {
         &self.missing
+    }
+
+    pub const fn revision(&self) -> u64 {
+        self.revision
     }
 }

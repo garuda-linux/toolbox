@@ -12,7 +12,7 @@ use toolbox_pty::strip_ansi;
 use toolbox_state::diagnostics::{Collector, Failure, Outcome, Redacted, Refusal, Selection};
 
 use super::service::DiagnosticsNote;
-use crate::share::{ShareNote, Upload};
+use crate::share::Upload;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub enum State {
@@ -54,20 +54,6 @@ pub struct Page {
     pub collected: Option<Timestamp>,
 }
 
-impl State {
-    pub const fn as_str(&self) -> &'static str {
-        match self {
-            Self::Idle => "idle",
-            Self::Running => "running",
-            Self::Report => "report",
-            Self::Unavailable => "unavailable",
-            Self::Refused(refusal) => refusal.code(),
-            Self::Failed(_) => "failed",
-            Self::Stopped => "stopped",
-        }
-    }
-}
-
 impl Page {
     pub fn apply(&mut self, note: DiagnosticsNote) -> Changed {
         match note {
@@ -104,21 +90,10 @@ impl Page {
                 self.clear_result();
                 Changed::Status
             }
-            DiagnosticsNote::UploadStarted => Changed::Upload {
-                done: self.share.apply(ShareNote::Started),
-            },
-            DiagnosticsNote::Uploaded(result) => Changed::Upload {
-                done: self.share.apply(ShareNote::Uploaded(result)),
+            DiagnosticsNote::Upload(note) => Changed::Upload {
+                done: self.share.apply(note),
             },
         }
-    }
-
-    pub fn clear_upload(&mut self) {
-        self.share.clear();
-    }
-
-    pub(crate) fn start_upload(&mut self) {
-        self.share.start();
     }
 
     fn show(&mut self, raw: String) {

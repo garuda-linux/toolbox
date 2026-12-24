@@ -30,7 +30,6 @@ pub enum Standing {
     Unknown,
 }
 
-/// The value a tile shows.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Figure {
     Unknown,
@@ -41,6 +40,8 @@ pub enum Figure {
     /// The worst level garuda-health found, `None` for nothing above a
     /// note.
     Health(Option<HealthLevel>),
+    /// The program behind the check is missing.
+    NotInstalled,
     /// Days since the last update.
     Days(u64),
 }
@@ -119,6 +120,10 @@ fn disk(facts: Option<&Facts>) -> (Figure, Standing) {
 }
 
 fn health(overview: Option<&Overview<'_>>) -> (Figure, Standing) {
+    if overview.is_some_and(|overview| overview.health_missing) {
+        return (Figure::NotInstalled, Standing::Unknown);
+    }
+
     let Some(overview) = overview.filter(|overview| overview.ran.contains(&Check::Health)) else {
         return UNKNOWN;
     };

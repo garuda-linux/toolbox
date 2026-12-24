@@ -1,8 +1,7 @@
 //! The build orders of queued AUR packages, read for one run of builds and
 //! filled into the queue.
 //!
-//! `source` runs paru, so a caller runs this inside `spawn_blocking`. The
-//! command line calls it before every plan, the window before every Apply.
+//! `source` runs paru, so a caller runs this inside `spawn_blocking`.
 
 mod reads;
 #[cfg(test)]
@@ -15,7 +14,7 @@ use std::sync::Arc;
 pub use reads::{Ask, OrderReads};
 use toolbox_core::ChangeSet;
 use toolbox_core::domains::{BuildOrder, drop_build};
-use toolbox_core::features::packages::aur::{give_order, needing_orders};
+use toolbox_core::features::packages::aur::{give_order, make_room, needing_orders};
 pub use toolbox_exec::RouteProblemError;
 use toolbox_plan::{BuildRun, InvalidNameError, PackageName};
 use toolbox_state::Snapshot;
@@ -23,8 +22,6 @@ use toolbox_state::aur::RouteKind;
 use toolbox_state::parts::InstalledPackages;
 use toolbox_system::{AurOrderSource, ProbeError};
 use toolbox_text::OutsideText;
-
-use crate::queue::Queue;
 
 /// Why a package has no build order.
 #[derive(Debug)]
@@ -128,13 +125,6 @@ pub fn read_every(
 ///
 /// A build the AUR lacks leaves the queue, as no later read would give it
 /// an order.
-pub fn fill(queue: &mut Queue, snapshot: &Snapshot, orders: Orders) -> Vec<(PackageName, NoOrder)> {
-    queue.edit(snapshot, |changes, snapshot| {
-        fill_changes(changes, snapshot, orders)
-    })
-}
-
-/// [`fill`] on a change set, for the command line's plan.
 pub(crate) fn fill_changes(
     changes: &mut ChangeSet,
     snapshot: &Snapshot,
@@ -156,6 +146,8 @@ pub(crate) fn fill_changes(
             }
         }
     }
+
+    make_room(changes, snapshot);
 
     missing
 }
@@ -220,6 +212,7 @@ fn order_of(
         order,
         run: run.clone(),
         installed,
+        room: Vec::new(),
     })
 }
 

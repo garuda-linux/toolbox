@@ -20,9 +20,7 @@ fn firefox() -> ChangeSet {
 fn the_window_tells_its_queue_in_the_saved_form() {
     let mut queue = Queue::in_memory(firefox());
 
-    let Ok(Answered::Changes(text)) =
-        queue.answer(Question::Changes, Console::Idle, &Snapshot::default())
-    else {
+    let Ok(Answered::Changes(text)) = queue.answer(Question::Changes, Console::Idle) else {
         panic!("the queue was not told");
     };
 
@@ -35,11 +33,7 @@ fn an_edit_from_a_command_is_queued() {
     let mut queue = Queue::in_memory(ChangeSet::default());
     let edit = QueueEdit::between(&ChangeSet::default(), &firefox());
 
-    let answer = queue.answer(
-        Question::Edit(edit.to_text().unwrap()),
-        Console::Idle,
-        &Snapshot::default(),
-    );
+    let answer = queue.answer(Question::Edit(edit.to_text().unwrap()), Console::Idle);
 
     assert_eq!(answer, Ok(Answered::Edited));
     assert_eq!(queue.changes().len(), 1);
@@ -50,11 +44,7 @@ fn no_edit_while_the_window_applies_its_queue() {
     let mut queue = Queue::in_memory(ChangeSet::default());
     let edit = QueueEdit::between(&ChangeSet::default(), &firefox());
 
-    let answer = queue.answer(
-        Question::Edit(edit.to_text().unwrap()),
-        Console::Applying,
-        &Snapshot::default(),
-    );
+    let answer = queue.answer(Question::Edit(edit.to_text().unwrap()), Console::Applying);
 
     assert_eq!(answer, Err(Refusal::Busy));
     assert!(queue.changes().is_empty());
@@ -67,7 +57,6 @@ fn text_that_is_no_edit_leaves_the_queue_alone() {
     let answer = queue.answer(
         Question::Edit(r#"{"remove":"everything"}"#.to_owned()),
         Console::Idle,
-        &Snapshot::default(),
     );
 
     assert_eq!(answer, Err(Refusal::Invalid));
@@ -88,11 +77,7 @@ fn an_aur_build_the_copy_lacks_goes_once_the_copy_is_known() {
     system.insert(InstalledPackages::default());
     let edit = QueueEdit::between(&ChangeSet::default(), &wanted);
     queue
-        .answer(
-            Question::Edit(edit.to_text().unwrap()),
-            Console::Idle,
-            &system,
-        )
+        .answer(Question::Edit(edit.to_text().unwrap()), Console::Idle)
         .unwrap();
     assert_eq!(queue.changes().len(), 2, "the builds wait for the copy");
 

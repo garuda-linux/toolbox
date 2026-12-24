@@ -1,13 +1,11 @@
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
-use strum::VariantArray as _;
 use tempfile::TempDir;
-use toolbox_catalog::{COMPONENTS, LoadCode};
+use toolbox_catalog::{COMPONENTS, CatalogError};
 use toolbox_plan::EntryId;
 
 use super::{AppCatalogs, Build, CatalogId, Toggles, catalog_dir_in};
-use crate::page::PageId;
 
 fn source_tree() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/catalog")
@@ -64,7 +62,10 @@ fn a_missing_catalog_is_a_problem_not_a_stop() {
 
     let problem = Toggles::load(empty.path(), COMPONENTS).catalog.unwrap_err();
 
-    assert_eq!(problem.code, LoadCode::Unreadable);
+    assert!(matches!(
+        problem.problems.as_slice(),
+        [CatalogError::Read { path: _, error: _ }]
+    ));
 }
 
 #[test]
@@ -174,7 +175,7 @@ fn a_broken_category_leaves_the_others() {
 
     let loaded = AppCatalogs::load(dir.path());
 
-    assert_eq!(loaded.problem.unwrap().code, LoadCode::Unreadable);
+    assert_eq!(loaded.problem.unwrap().problems.len(), 7);
     assert!(
         loaded
             .apps
@@ -185,25 +186,27 @@ fn a_broken_category_leaves_the_others() {
 }
 
 #[test]
-fn the_colour_schemes_load_and_a_missing_file_leaves_only_the_desktops() {
+fn the_colour_schemes_and_the_reset_load_or_keep_why_they_did_not() {
     let shipped = super::Catalogs::load(&source_tree());
-    assert_ne!(shipped.colour_schemes.schemes(), []);
+    assert_ne!(shipped.colour_schemes.unwrap().schemes(), []);
+    assert_ne!(shipped.skel.unwrap().entries(), []);
 
     let empty = TempDir::new().unwrap();
     let none = super::Catalogs::load(empty.path());
-    assert_eq!(none.colour_schemes.schemes(), []);
+    let schemes = none.colour_schemes.unwrap_err().detail();
+    assert!(schemes.contains("colour-schemes.toml"), "{schemes}");
+    let reset = none.skel.unwrap_err().detail();
+    assert!(reset.contains("skel.toml"), "{reset}");
 }
 
-/// A dismissed refusal names its page, so each catalog needs a page of its own.
+/// Both meta packages pull in a sound server that conflicts with the
+/// other's, so pacman cannot install one beside the other.
 #[test]
-fn each_catalog_has_its_own_page_and_comes_back_from_it() {
-    for &catalog in CatalogId::VARIANTS {
-        assert_eq!(CatalogId::of_page(catalog.page()), Some(catalog));
-    }
+fn pulseaudio_and_pipewire_turn_each_other_off() {
+    let catalog = Toggles::load(&source_tree(), COMPONENTS).catalog.unwrap();
+    let id = |text| EntryId::new(text).unwrap();
+    let conflicts = |text| catalog.entry(&id(text)).unwrap().conflicts().to_vec();
 
-    assert_eq!(
-        CatalogId::of_page(PageId::SystemSettings),
-        Some(CatalogId::Settings)
-    );
-    assert_eq!(CatalogId::of_page(PageId::Discover), None);
+    assert_eq!(conflicts("pulseaudio-support"), [id("pipewire-support")]);
+    assert_eq!(conflicts("pipewire-support"), [id("pulseaudio-support")]);
 }

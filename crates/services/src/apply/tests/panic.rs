@@ -25,9 +25,12 @@ impl Launcher for Broken {
 
 /// The reports of one failed plan: its start, the lost helper, its end.
 fn failed_plan(handle: &ApplyHandle) -> Vec<Report> {
-    core::iter::repeat_with(|| handle.wait_for(Duration::from_secs(10)).unwrap())
-        .take(3)
-        .collect()
+    core::iter::repeat_with(|| {
+        let report = handle.reports().recv_timeout(Duration::from_secs(10));
+        report.unwrap()
+    })
+    .take(3)
+    .collect()
 }
 
 fn fails(reports: &[Report], id: PlanId) -> bool {
@@ -36,11 +39,8 @@ fn fails(reports: &[Report], id: PlanId) -> bool {
         [
             Report::PlanStarted { plan, steps: _ },
             Report::Problem(Problem::HelperFailed(HelperFault::Lost(_))),
-            Report::PlanFinished {
-                plan: finished,
-                succeeded: false,
-            },
-        ] if *plan == id && *finished == id
+            Report::PlanFinished { succeeded: false },
+        ] if *plan == id
     )
 }
 

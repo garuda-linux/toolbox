@@ -6,18 +6,18 @@ mod tests;
 
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::sync::mpsc::Receiver;
 
 use fluent_templates::LanguageIdentifier;
 use tokio::process::Command;
-use toolbox_config::Paths;
-use toolbox_exec::{Environment, EventSink, PtyRunner, apply, home_below, route_user_id};
+use toolbox_exec::{Environment, EventSink, PtyRunner, apply};
 use toolbox_plan::protocol::{Answer, Mode, ReadKind};
-use toolbox_plan::{ConfigFilePath, Step, UserAction};
+use toolbox_plan::{BuildRun, ConfigFilePath, Step, UserAction};
 use toolbox_system::pkexec::{self, Refusal};
-use toolbox_system::{HelperFetch, HelperReads};
+use toolbox_system::{AgentError, HelperFetch, HelperReads};
 
-use super::Inhibitor;
+use super::{Inhibitor, built};
 use crate::catalogs::Build;
 
 /// The installed helper. Off `PATH`, and the polkit actions pin it.
@@ -33,7 +33,10 @@ pub const SUDO_NAME: &str = "sudo";
 const SUDO_DENIED_MARKS: [&str; 2] = ["incorrect password attempt", "is not in the sudoers file"];
 
 /// No terminal to ask on.
-const SUDO_NO_TERMINAL_MARKS: [&str; 2] = ["a terminal is required", "a password is required"];
+const SUDO_NO_TERMINAL_MARK: &str = "a terminal is required";
+
+/// Ctrl+D at the question. The words also follow [`SUDO_NO_TERMINAL_MARK`].
+const SUDO_CLOSED_MARK: &str = "a password is required";
 
 /// The helper's first argument, which the apply polkit action is bound to.
 const APPLY: &str = "apply";
@@ -49,11 +52,17 @@ pub trait Launcher: Send + Sync {
     /// Runs on the caller's thread before a plan starts, never in the
     /// runtime. The command line waits here until its text agent is
     /// registered.
-    fn prepare(&self) {}
+    ///
+    /// # Errors
+    ///
+    /// Why the text agent does not run. A desktop agent may still ask.
+    fn prepare(&self) -> Result<(), Arc<AgentError>> {
+        Ok(())
+    }
 
     /// The way to try once more when pkexec cannot ask at all. Only the
     /// command line has one, the window has no terminal for sudo.
-    fn fallback(&self) -> Option<std::sync::Arc<dyn Launcher>> {
+    fn fallback(&self) -> Option<Arc<dyn Launcher>> {
         None
     }
 
@@ -61,6 +70,12 @@ pub trait Launcher: Send + Sync {
     /// back. Fakes in tests leave logind alone.
     fn inhibitor(&self) -> Inhibitor {
         Inhibitor::Off
+    }
+
+    /// The lock a plan holds while it runs. `None` for the command line,
+    /// which waits for the lock before it asks.
+    fn run_lock(&self) -> Option<PathBuf> {
+        None
     }
 
     /// Whether `code` may be a refusal, before its words are read.
@@ -84,50 +99,38 @@ pub trait Launcher: Send + Sync {
     ) -> bool {
         let runner = PtyRunner::new(answers, Environment::Inherited);
 
-        // The helper takes the home from `/etc/passwd`, so a build in another
-        // `HOME` would never be found by it.
-        let uid = rustix::process::getuid().as_raw();
-        let home = route_user_id(uid)
-            .and_then(|uid| home_below(Path::new("/"), uid))
-            .inspect_err(|error| {
-                tracing::warn!("no home in /etc/passwd for the build, using HOME: {error}");
-            })
-            .ok()
-            .or_else(|| Paths::from_process().own_home().map(Path::to_path_buf));
-
-        let mut runner = match home {
+        let mut runner = match built::home() {
             Some(home) => runner.with_home(home),
             None => runner,
         };
 
         apply(self.mode(), steps, &mut runner, sink)
     }
+
+    /// The packages of `runs` are installed, so their folders in the user's
+    /// cache may go. A launcher that builds nothing keeps this empty.
+    fn remove_built(&self, _runs: &[BuildRun]) {}
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct HelperLauncher {
-    way: Way,
+    helper: PathBuf,
+    raise: Raise,
     /// The one the app or the command line shows, for the words logind
     /// shows while a plan runs.
     language: LanguageIdentifier,
+    run_lock: Option<PathBuf>,
 }
 
+/// How the helper gets root, through the program each names.
 #[derive(Clone, Debug, PartialEq, Eq)]
-enum Way {
-    Pkexec {
-        helper: PathBuf,
-        pkexec: PathBuf,
-    },
+enum Raise {
+    Pkexec(PathBuf),
     /// The command line's way when pkexec cannot ask: sudo asks in the
     /// terminal. The helper still checks every plan it gets.
-    Sudo {
-        helper: PathBuf,
-        sudo: PathBuf,
-    },
+    Sudo(PathBuf),
     /// Without root, for the self-test.
-    DryRun {
-        helper: PathBuf,
-    },
+    DryRun,
 }
 
 impl HelperLauncher {
@@ -143,22 +146,36 @@ impl HelperLauncher {
     ) -> Self {
         let helper = helper_path();
 
-        let way = if lookup("GARUDA_TOOLBOX_HELPER").is_some_and(|value| value == "dry-run") {
-            Way::DryRun { helper }
+        let raise = if lookup("GARUDA_TOOLBOX_HELPER").is_some_and(|value| value == "dry-run") {
+            Raise::DryRun
         } else {
             let path = lookup("PATH");
             let pkexec = root_tool(
                 "pkexec",
                 PKEXEC,
                 path.as_deref(),
-                Build::ROOT_TOOL_SOURCE,
+                Build::RUNNING,
                 is_setuid_root,
             );
 
-            Way::Pkexec { helper, pkexec }
+            Raise::Pkexec(pkexec)
         };
 
-        Self { way, language }
+        Self {
+            helper,
+            raise,
+            language,
+            run_lock: None,
+        }
+    }
+
+    /// Refuses a plan while another run holds the lock at `path`.
+    #[must_use = "returns the launcher with the lock"]
+    pub fn with_run_lock(self, path: Option<PathBuf>) -> Self {
+        Self {
+            run_lock: path,
+            ..self
+        }
     }
 
     /// The same helper through sudo, for the command line on a terminal.
@@ -169,7 +186,7 @@ impl HelperLauncher {
             SUDO_NAME,
             SUDO,
             path.as_deref(),
-            Build::ROOT_TOOL_SOURCE,
+            Build::RUNNING,
             is_setuid_root,
         );
 
@@ -178,48 +195,56 @@ impl HelperLauncher {
             .flatten()
     }
 
-    fn with_sudo(&self, sudo: PathBuf) -> Option<Self> {
-        match &self.way {
-            Way::Pkexec { helper, pkexec: _ } | Way::Sudo { helper, sudo: _ } => Some(Self {
-                way: Way::Sudo {
-                    helper: helper.clone(),
-                    sudo,
-                },
+    /// The same helper through the `sudo` at that path, `None` in a dry run.
+    pub fn with_sudo(&self, sudo: PathBuf) -> Option<Self> {
+        match &self.raise {
+            Raise::Pkexec(_) | Raise::Sudo(_) => Some(Self {
+                helper: self.helper.clone(),
+                raise: Raise::Sudo(sudo),
                 language: self.language.clone(),
+                run_lock: self.run_lock.clone(),
             }),
-            Way::DryRun { helper: _ } => None,
+            Raise::DryRun => None,
         }
     }
 
     /// Whether pkexec can raise at all: setuid root. Checked before a run,
     /// so a broken one is never tried first.
     pub fn pkexec_usable(&self) -> bool {
-        match &self.way {
-            Way::Pkexec { helper: _, pkexec } => is_setuid_root(pkexec),
-            Way::Sudo { helper: _, sudo: _ } | Way::DryRun { helper: _ } => true,
+        match &self.raise {
+            Raise::Pkexec(pkexec) => is_setuid_root(pkexec),
+            Raise::Sudo(_) | Raise::DryRun => true,
         }
     }
 
     /// The helper with `arguments`, through pkexec or sudo unless in a dry
     /// run.
     fn helper(&self, arguments: &[&str]) -> std::process::Command {
-        let mut command = match &self.way {
-            Way::Pkexec { helper, pkexec } => {
+        let helper = &self.helper;
+        let mut command = match &self.raise {
+            Raise::Pkexec(pkexec) => {
                 let mut command = std::process::Command::new(pkexec);
 
                 // `pkexec::refusal` tells refusals apart by pkexec's English
                 // words. The helper sets its programs' locale itself.
-                command.env("LC_ALL", "C").arg(helper);
+                command.env("LC_ALL", "C");
+
+                // Its own text prompt refuses the right password on polkit
+                // 127 and 128 and leaves a failed unit each time.
+                command.arg("--disable-internal-agent").arg(helper);
+
+                // pkexec refuses to run while `/etc/shells` lacks its value.
+                command.env_remove("SHELL");
                 command
             }
-            Way::Sudo { helper, sudo } => {
+            Raise::Sudo(sudo) => {
                 let mut command = std::process::Command::new(sudo);
 
                 // `sudo_refusal` reads sudo's English words.
                 command.env("LC_ALL", "C").arg("--").arg(helper);
                 command
             }
-            Way::DryRun { helper } => std::process::Command::new(helper),
+            Raise::DryRun => std::process::Command::new(helper),
         };
 
         command.args(arguments);
@@ -233,13 +258,9 @@ impl Launcher for HelperLauncher {
     }
 
     fn mode(&self) -> Mode {
-        match &self.way {
-            Way::Pkexec {
-                helper: _,
-                pkexec: _,
-            }
-            | Way::Sudo { helper: _, sudo: _ } => Mode::Run,
-            Way::DryRun { helper: _ } => Mode::DryRun,
+        match &self.raise {
+            Raise::Pkexec(_) | Raise::Sudo(_) => Mode::Run,
+            Raise::DryRun => Mode::DryRun,
         }
     }
 
@@ -249,25 +270,31 @@ impl Launcher for HelperLauncher {
         }
     }
 
+    fn remove_built(&self, runs: &[BuildRun]) {
+        if !self.mode().is_dry_run() {
+            built::remove_below_home(runs);
+        }
+    }
+
+    /// A dry run changes nothing, so it runs beside anything.
+    fn run_lock(&self) -> Option<PathBuf> {
+        let lock = self.run_lock.clone();
+        lock.filter(|_| !self.mode().is_dry_run())
+    }
+
     fn may_refuse(&self, code: Option<i32>) -> bool {
-        match &self.way {
-            Way::Pkexec {
-                helper: _,
-                pkexec: _,
-            } => pkexec::refusal(code, "").is_some(),
-            Way::Sudo { helper: _, sudo: _ } => code == Some(1_i32),
-            Way::DryRun { helper: _ } => false,
+        match &self.raise {
+            Raise::Pkexec(_) => pkexec::refusal(code, "").is_some(),
+            Raise::Sudo(_) => code == Some(1_i32),
+            Raise::DryRun => false,
         }
     }
 
     fn refusal(&self, code: Option<i32>, stderr: &str) -> Option<Refusal> {
-        match &self.way {
-            Way::Pkexec {
-                helper: _,
-                pkexec: _,
-            } => pkexec::refusal(code, stderr),
-            Way::Sudo { helper: _, sudo: _ } => sudo_refusal(code, stderr),
-            Way::DryRun { helper: _ } => None,
+        match &self.raise {
+            Raise::Pkexec(_) => pkexec::refusal(code, stderr),
+            Raise::Sudo(_) => sudo_refusal(code, stderr),
+            Raise::DryRun => None,
         }
     }
 }
@@ -343,11 +370,10 @@ fn sudo_refusal(code: Option<i32>, stderr: &str) -> Option<Refusal> {
     let words = stderr.to_lowercase();
     if SUDO_DENIED_MARKS.iter().any(|mark| words.contains(mark)) {
         Some(Refusal::Denied)
-    } else if SUDO_NO_TERMINAL_MARKS
-        .iter()
-        .any(|mark| words.contains(mark))
-    {
+    } else if words.contains(SUDO_NO_TERMINAL_MARK) {
         Some(Refusal::NoAgent)
+    } else if words.contains(SUDO_CLOSED_MARK) {
+        Some(Refusal::Dismissed)
     } else {
         None
     }

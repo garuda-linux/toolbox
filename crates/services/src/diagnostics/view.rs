@@ -18,10 +18,9 @@ pub struct Row {
 }
 
 /// The rows of `lines` that hold `query` (any case, all of them while it
-/// is blank), cut every `columns` characters when that is `Some`.
-pub fn rows(lines: &[Vec<Run>], query: &str, columns: Option<usize>) -> Vec<Row> {
+/// is blank), cut every `columns` characters. Zero cuts nothing.
+pub fn rows(lines: &[Vec<Run>], query: &str, columns: usize) -> Vec<Row> {
     let needle = query.trim().to_lowercase();
-    let width = columns.filter(|columns| *columns > 0);
     let mut rows = Vec::new();
 
     for (line, runs) in lines.iter().enumerate() {
@@ -31,18 +30,18 @@ pub fn rows(lines: &[Vec<Run>], query: &str, columns: Option<usize>) -> Vec<Row>
         }
 
         let length = text.chars().count();
-        let Some(cut) = width.filter(|width| length > *width) else {
+        if columns == 0 || length <= columns {
             rows.push(Row {
                 line,
                 start: 0,
                 end: length,
             });
             continue;
-        };
+        }
 
         let mut start = 0;
         while start < length {
-            let end = start.saturating_add(cut).min(length);
+            let end = start.saturating_add(columns).min(length);
             rows.push(Row { line, start, end });
             start = end;
         }

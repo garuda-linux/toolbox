@@ -64,6 +64,25 @@ fn a_collected_report_is_plain_text_and_coloured_lines() {
 }
 
 #[test]
+fn every_report_moves_the_revision_even_with_lines_of_the_same_length() {
+    let runtime = Runtime::new().unwrap();
+    let mut diagnostics = diagnostics(&runtime);
+
+    diagnostics.collect(Selection::One(Collector::Dmesg));
+    settle(&mut diagnostics, |shown| {
+        shown.page().state == State::Report
+    });
+    let first = diagnostics.revision();
+    let length = diagnostics.lines().len();
+
+    diagnostics.collect(Selection::One(Collector::Dmesg));
+    settle(&mut diagnostics, |shown| {
+        shown.page().state == State::Report && shown.revision() != first
+    });
+    assert_eq!(diagnostics.lines().len(), length);
+}
+
+#[test]
 fn a_collected_report_is_stamped_with_the_clock_and_a_missing_one_is_not() {
     let runtime = Runtime::new().unwrap();
     let mut diagnostics = diagnostics(&runtime);
@@ -89,14 +108,19 @@ fn the_dry_run_uploads_nowhere_and_still_gives_a_link() {
     let runtime = Runtime::new().unwrap();
     let mut diagnostics = diagnostics(&runtime);
 
-    assert!(!diagnostics.upload(), "an empty report is no upload");
+    diagnostics.upload();
+    assert_eq!(
+        diagnostics.page().share,
+        Upload::Idle,
+        "an empty report is no upload"
+    );
 
     diagnostics.collect(Selection::One(Collector::Dmesg));
     settle(&mut diagnostics, |shown| {
         shown.page().state == State::Report
     });
 
-    assert!(diagnostics.upload());
+    diagnostics.upload();
     assert_eq!(diagnostics.page().share, Upload::Running);
     settle(&mut diagnostics, |shown| {
         shown.page().share.paste().is_some()

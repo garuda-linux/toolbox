@@ -6,8 +6,9 @@ use std::sync::{Arc, mpsc};
 
 use tokio::runtime::Handle;
 use toolbox_exec::EventSink;
-use toolbox_plan::protocol::Event;
+use toolbox_plan::protocol::{Answer, Event};
 use toolbox_plan::{Step, UserAction};
+use zeroize::Zeroize as _;
 
 use super::{HelperFault, Launcher, Reporter, Run};
 
@@ -27,6 +28,7 @@ pub async fn run(
     run: &mut Run<'_>,
     launcher: &Arc<dyn Launcher>,
 ) -> bool {
+    // toolbox-lint: allow(unbounded-channel) The sender is an async task, which a full channel of std would block. It only forwards what the user types.
     let (answers, received) = mpsc::channel();
     if let Some(size) = run.starting_size() {
         // The receiver is alive until the runner ends, below.
@@ -55,10 +57,12 @@ pub async fn run(
                 });
             }
             Some(command) = run.commands.recv() => {
-                if let Some(answer) = run.answer_for(command) {
-                    // The runner is gone only once the task ended, which the
-                    // other branch reports.
-                    answers.send(answer).ok();
+                // The runner is gone only once the task ended, which the
+                // other branch reports. An input it never took is wiped here.
+                if let Some(answer) = run.answer_for(command)
+                    && let Err(mpsc::SendError(Answer::Input { mut data })) = answers.send(answer)
+                {
+                    data.zeroize();
                 }
             }
         }

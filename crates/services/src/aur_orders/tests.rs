@@ -4,20 +4,19 @@ use std::collections::BTreeSet;
 
 use toolbox_core::ChangeSet;
 use toolbox_core::domains::{AurPackages, AurWish, BuildOrder};
-use toolbox_core::features::packages::aur::{AurNames, needing_orders, toggle};
+use toolbox_core::features::packages::aur::{needing_orders, toggle};
+use toolbox_core::testing::features::packages::with_paru;
 use toolbox_exec::RouteProblemError;
 use toolbox_plan::{PackageName, Toggle};
 use toolbox_state::Snapshot;
 use toolbox_state::aur::order::parse_order;
 use toolbox_state::aur::{AurRoute, RouteKind};
-use toolbox_state::packages::PackageGraph;
-use toolbox_state::parts::InstalledPackages;
 use toolbox_state::testing::aur::order::{
     AUR_SYNC_VOTE_STDOUT, FIREFOX_STDOUT, MISSING_STDOUT, OCTOPI_GIT_STDOUT,
 };
 use toolbox_system::testing::aur_orders::FakeAurOrders;
 
-use super::{NoOrder, Orders, fill, read_orders, route_text_id};
+use super::{NoOrder, Orders, fill_changes, read_orders, route_text_id};
 use crate::queue::Queue;
 
 fn package(name: &str) -> PackageName {
@@ -175,14 +174,7 @@ fn the_minted_run_is_valid_for_the_extreme_counters() {
 /// A queue of `names` as the split path queues them, the route accepted
 /// and the AUR's copy read.
 fn queued(names: &[&str]) -> Queue {
-    let installed = BTreeSet::from([package("paru")]);
-
-    let mut snapshot = Snapshot::default();
-    snapshot.insert(InstalledPackages(installed));
-    snapshot.insert(PackageGraph::default());
-    snapshot.insert(AurRoute::Accepted);
-    snapshot.insert(AurNames::default());
-
+    let snapshot = snapshot();
     let mut changes = ChangeSet::default();
     for name in names {
         toggle(&package(name), Toggle::On, &snapshot, &mut changes).unwrap();
@@ -191,17 +183,18 @@ fn queued(names: &[&str]) -> Queue {
     Queue::in_memory(changes)
 }
 
-fn snapshot() -> Snapshot {
-    let mut snapshot = Snapshot::default();
-    snapshot.insert(InstalledPackages(BTreeSet::from([package("paru")])));
-    snapshot.insert(PackageGraph::default());
-    snapshot.insert(AurRoute::Accepted);
-    snapshot.insert(AurNames::default());
-    snapshot
+pub(super) fn snapshot() -> Snapshot {
+    with_paru(AurRoute::Accepted)
 }
 
 fn wish(queue: &Queue, name: &str) -> Option<AurWish> {
     queue.changes().wish::<AurPackages>(&package(name)).cloned()
+}
+
+fn fill(queue: &mut Queue, snapshot: &Snapshot, orders: Orders) -> Vec<(PackageName, NoOrder)> {
+    queue.edit(snapshot, |changes, snapshot| {
+        fill_changes(changes, snapshot, orders)
+    })
 }
 
 #[test]
@@ -317,13 +310,11 @@ fn an_order_alone_changes_nothing_on_disk() {
 
     assert_eq!(queue.revision(), revision);
 }
+
 #[test]
 fn a_fill_never_touches_a_paru_build() {
     let mut snapshot = snapshot();
-    snapshot.insert(AurRoute::Refused {
-        kind: RouteKind::Linked,
-        detail: String::new(),
-    });
+    snapshot.insert(AurRoute::Refused(RouteKind::Linked));
     let mut changes = ChangeSet::default();
     toggle(&package("octopi-git"), Toggle::On, &snapshot, &mut changes).unwrap();
     let mut queue = Queue::in_memory(changes);
@@ -376,8 +367,6 @@ fn every_reason_and_route_text_is_in_both_languages() {
     }
 }
 
-/// Two reads at one instant, as a clock set back can give, still get
-/// runs of their own.
 #[test]
 fn two_runs_at_one_instant_differ() {
     assert_ne!(super::run_at(1_700_000_000), super::run_at(1_700_000_000));

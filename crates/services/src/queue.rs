@@ -4,9 +4,11 @@
 mod answer;
 mod applying;
 pub mod clicked;
+mod dropped;
 pub mod edit;
 mod file;
 mod held;
+mod outside;
 #[cfg(test)]
 mod tests;
 
@@ -14,19 +16,22 @@ use std::path::PathBuf;
 
 use tokio::runtime::Handle;
 use toolbox_core::features::{Guard, Refusal, Unchecked, may_plan};
-use toolbox_core::{ChangeSet, ChangeView, Domains, Owners, RestoreError, SavedChanges, domains};
+use toolbox_core::{
+    ChangeSet, ChangeView, Domains, Owners, RestoreError, SavedChanges, StepEnd, domains,
+};
 use toolbox_plan::{Plan, PlannedAction, StepId};
 use toolbox_state::Snapshot;
 
 pub use self::answer::Console;
 use self::applying::Applying;
+pub use self::dropped::{Dropped, gone_users, home_stays};
 use self::edit::QueueEdit;
 use self::file::Writer;
-pub use self::file::{
-    Restored, applied_elsewhere, aside_path, keep_aside, lock, lock_path, lock_with_note, read,
-    store,
-};
+#[cfg(any(test, feature = "testing", feature = "selftest"))]
+pub use self::file::lock;
+pub use self::file::{Restored, applied_elsewhere, aside_path, keep_aside, lock_path, read, store};
 use self::held::Held;
+pub use self::outside::Looked;
 use crate::waking::Wake;
 
 /// The queue file was not written. The queue stays in memory, so only a
@@ -46,15 +51,16 @@ pub struct Queue {
     /// from `changes.json` came before the first snapshot, so each guard
     /// runs once, with the first snapshot that holds what it checks.
     unchecked: Unchecked,
-    /// Counts the changes to the queue, so pages tell a new queue from
-    /// the one their rows were built from without comparing it.
+    /// Counts the changes to the queue and to its waiting guards, so pages
+    /// tell a new queue from the one their rows were built from without
+    /// comparing it.
     revision: u64,
     applying: Applying,
 }
 
 #[derive(Debug)]
 enum Storage {
-    /// Never written, as tests do.
+    /// Never written, for tests and a window without a state folder.
     Memory,
     File(Writer),
     /// The file `queue apply` in a terminal holds. The queue stays in
@@ -94,7 +100,7 @@ impl Queue {
         wake: Wake,
         restored: Restored,
     ) -> Self {
-        let writer = Writer::spawn(changes.to_saved(), path, runtime, wake, restored);
+        let writer = Writer::spawn(changes.clone(), path, runtime, wake, restored);
 
         Self {
             unchecked: unchecked(&changes),
@@ -125,22 +131,24 @@ impl Queue {
             return None;
         };
 
-        let (mut changes, mut problems) = watch.freed()?;
+        let (changes, mut problems) = watch.freed()?;
         let Storage::Held(held) = core::mem::replace(&mut self.storage, Storage::Memory) else {
             return None;
         };
 
         let (path, runtime, wake) = held.into_parts();
         let own = self.changes.to_saved();
+        let mut kept = Self::with_file(changes, path, &runtime, wake, Restored::of(&problems));
 
         match domains::all() {
             Ok(domains) => {
-                problems.extend(domains.restore(&mut changes, &own, &Snapshot::default()));
+                let lost = domains.restore(&mut kept.changes, &own, &Snapshot::default());
+                problems.extend(lost);
             }
             Err(error) => tracing::error!("the change domains are broken: {error}"),
         }
 
-        let mut kept = Self::with_file(changes, path, &runtime, wake, Restored::of(&problems));
+        kept.unchecked = unchecked(&kept.changes);
         kept.revision = self.revision;
         let had_own = !own.changes.is_empty();
         *self = kept;
@@ -170,20 +178,44 @@ impl Queue {
     /// [`NotKeptError`] when the file cannot be written.
     pub fn flush(&self) -> Result<(), NotKeptError> {
         match &self.storage {
-            Storage::File(writer) => writer.flush(&self.changes.to_saved()),
+            Storage::File(writer) => writer.flush(&self.changes),
             Storage::Memory | Storage::Held(_) => Ok(()),
         }
     }
 
     /// Drops what `snapshot` shows the system already fulfils (an apply
     /// that worked, or a change made outside the app), and what a page's
-    /// guard refuses once the snapshot holds what it checks.
-    pub fn meet(&mut self, snapshot: &Snapshot) {
+    /// guard refuses once the snapshot holds what it checks. Returns what
+    /// the user would not know of otherwise.
+    pub fn meet(&mut self, snapshot: &Snapshot) -> Vec<Dropped> {
         let before = self.changes.to_saved();
-        self.changes.reconcile(snapshot);
-        self.unchecked.recheck(&mut self.changes, snapshot);
+        let waited = self.unchecked.clone();
 
-        self.save_if_changed(&before);
+        // The queue's own run removes its users too, and the helper names
+        // the home folder that stays. A change may also show as done
+        // between two of its steps, and the second may still fail.
+        let gone = if self.applying == Applying::None {
+            let gone = gone_users(&self.changes, snapshot);
+            self.changes.reconcile(snapshot);
+            gone
+        } else {
+            Vec::new()
+        };
+
+        let mut rejected = self.unchecked.recheck(&mut self.changes, snapshot);
+
+        // A read during the run may show an account half done, or a unit
+        // that a package is about to bring.
+        if self.applying == Applying::None {
+            rejected.extend(Unchecked::deletable().recheck(&mut self.changes, snapshot));
+        }
+
+        self.settle(&before, &waited);
+
+        gone.into_iter()
+            .map(Dropped::Home)
+            .chain(rejected.into_iter().map(Dropped::Rejected))
+            .collect()
     }
 
     /// Lets feature logic change several wishes against `snapshot` at
@@ -201,18 +233,6 @@ impl Queue {
         result
     }
 
-    /// Whether `queue apply` runs in a terminal now. Its run settles the
-    /// file, so Apply waits until it ends. A held queue counts as held
-    /// until [`Queue::freed`] took the file back. A queue in memory has
-    /// no file.
-    pub fn applied_elsewhere(&self) -> bool {
-        match &self.storage {
-            Storage::Memory => false,
-            Storage::File(writer) => applied_elsewhere(writer.path()),
-            Storage::Held(_) => true,
-        }
-    }
-
     pub const fn changes(&self) -> &ChangeSet {
         &self.changes
     }
@@ -221,24 +241,18 @@ impl Queue {
         self.changes.views()
     }
 
-    /// Takes an edit from a command as the pages' clicks: each wish
-    /// against `snapshot`, then every page's guard once more.
-    pub fn take(&mut self, edit: &QueueEdit, domains: &Domains, snapshot: &Snapshot) {
+    /// Takes an edit from a command or another window. The next
+    /// [`Queue::meet`] settles it and runs every page's guard once more, so
+    /// it needs a snapshot read after this.
+    fn take(&mut self, edit: &QueueEdit, domains: &Domains) {
         let before = self.changes.to_saved();
-        for problem in edit.apply(&mut self.changes, domains, snapshot) {
-            tracing::warn!("dropped a change from the command line: {problem}");
+        let waited = self.unchecked.clone();
+        for problem in edit.apply(&mut self.changes, domains, &Snapshot::default()) {
+            tracing::warn!("dropped a change from outside: {problem}");
         }
 
         self.unchecked = Unchecked::all();
-        self.unchecked.recheck(&mut self.changes, snapshot);
-
-        self.save_if_changed(&before);
-    }
-
-    pub fn remove(&mut self, domain: &str, key: &str) {
-        if self.changes.remove_key(domain, key) {
-            self.save();
-        }
+        self.settle(&before, &waited);
     }
 
     pub fn clear(&mut self) {
@@ -293,32 +307,28 @@ impl Queue {
         self.applying = core::mem::take(&mut self.applying).refused();
     }
 
-    /// After the queue's plan: each change learns from `ended_well` (`None`
+    /// After the queue's plan: each change learns from `end` (`None`
     /// in a dry run) how its steps went. One-off changes (DKMS builds,
-    /// accounts, maintenance) whose steps `succeeded` names leave the queue.
+    /// accounts, maintenance) whose steps ended well leave the queue.
     /// The end of another plan changes nothing. Desired state stays until a
     /// snapshot shows the system fulfils it and its plan finished.
-    pub fn plan_finished(
-        &mut self,
-        succeeded: impl Fn(StepId) -> bool,
-        ended_well: Option<&dyn Fn(StepId) -> bool>,
-    ) {
+    pub fn plan_finished(&mut self, end: Option<&dyn Fn(StepId) -> StepEnd>) {
         let Some((plan, owners)) = self.applying.finished() else {
             return;
         };
 
-        if let Some(ended_well) = ended_well {
-            self.changes.finished(&owners, ended_well);
+        if let Some(end) = end {
+            let done: Vec<PlannedAction> = plan
+                .steps()
+                .iter()
+                .filter(|step| end(step.id) == StepEnd::Well)
+                .map(|step| step.action.clone())
+                .collect();
+
+            self.changes.finished(&owners, end);
+            self.changes.drop_done_one_offs(&done);
         }
 
-        let done: Vec<PlannedAction> = plan
-            .steps()
-            .iter()
-            .filter(|step| succeeded(step.id))
-            .map(|step| step.action.clone())
-            .collect();
-
-        self.changes.drop_done_one_offs(&done);
         self.save();
     }
 
@@ -329,13 +339,27 @@ impl Queue {
     fn save(&mut self) {
         self.revision = self.revision.wrapping_add(1);
         if let Storage::File(writer) = &self.storage {
-            writer.send(self.changes.to_saved());
+            writer.send(self.changes.clone());
         }
     }
 
     fn save_if_changed(&mut self, before: &SavedChanges) {
         if self.changes.to_saved() != *before {
             self.save();
+        }
+    }
+
+    /// [`Queue::save_if_changed`], and a new revision when only the
+    /// waiting guards changed, as [`Queue::ready`] and [`Queue::holding`]
+    /// read them.
+    fn settle(&mut self, before: &SavedChanges, waited: &Unchecked) {
+        if self.changes.to_saved() != *before {
+            self.save();
+            return;
+        }
+
+        if self.unchecked != *waited {
+            self.revision = self.revision.wrapping_add(1);
         }
     }
 }

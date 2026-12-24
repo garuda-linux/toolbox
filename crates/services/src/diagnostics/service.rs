@@ -11,14 +11,14 @@ use core::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
 use tokio::runtime::Handle;
-use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
+use tokio::sync::mpsc::{Sender, UnboundedReceiver, UnboundedSender, channel, unbounded_channel};
 use toolbox_plan::VariantArray as _;
-use toolbox_privatebin::{Paste, Transport};
+use toolbox_privatebin::Transport;
 use toolbox_pty::strip_ansi;
 use toolbox_state::diagnostics::{Collector, Outcome, Redacted, Selection, full_report, redact};
 use toolbox_system::DiagnosticSource;
 
-use crate::share::{ShareNote, ShareSink, Sharer, UploadProblem};
+use crate::share::{ShareNote, ShareSink, Sharer};
 
 #[derive(Debug)]
 pub enum Request {
@@ -39,8 +39,7 @@ pub enum DiagnosticsNote {
     /// after its `Finished`.
     Shareable(Redacted),
     Cancelled,
-    UploadStarted,
-    Uploaded(Result<Paste, UploadProblem>),
+    Upload(ShareNote),
 }
 
 pub trait DiagnosticsSink: Send + Sync {
@@ -78,7 +77,7 @@ struct Service {
     source: Arc<dyn DiagnosticSource>,
     sink: Arc<dyn DiagnosticsSink>,
     runtime: Handle,
-    results: UnboundedSender<Done>,
+    results: Sender<Done>,
     run: Option<Run>,
     last_id: u64,
     /// Refuses a second upload while one runs.
@@ -89,10 +88,7 @@ struct Relay(Arc<dyn DiagnosticsSink>);
 
 impl ShareSink for Relay {
     fn note(&self, note: ShareNote) {
-        self.0.note(match note {
-            ShareNote::Started => DiagnosticsNote::UploadStarted,
-            ShareNote::Uploaded(result) => DiagnosticsNote::Uploaded(result),
-        });
+        self.0.note(DiagnosticsNote::Upload(note));
     }
 }
 
@@ -108,7 +104,13 @@ impl DiagnosticsHandle {
 impl Service {
     fn handle(&mut self, command: Request) {
         match command {
-            Request::Collect(selection) => self.collect(selection),
+            Request::Collect(selection) => {
+                if self.sharer.running() {
+                    tracing::info!("no new report while the last one is uploaded");
+                } else {
+                    self.collect(selection);
+                }
+            }
             Request::Cancel => {
                 if self.stop() {
                     tracing::info!("the diagnostics collection was cancelled");
@@ -116,7 +118,9 @@ impl Service {
                 }
             }
             Request::Upload(text) => {
-                self.sharer.share(text);
+                if !self.sharer.share(text) {
+                    tracing::warn!("a report was not uploaded, another upload runs");
+                }
             }
         }
     }
@@ -161,6 +165,7 @@ impl Service {
                     selection,
                     ended,
                 })
+                .await
                 .ok();
         });
     }
@@ -205,6 +210,7 @@ pub fn spawn(
     transport: Arc<dyn Transport>,
     sink: Arc<dyn DiagnosticsSink>,
 ) -> DiagnosticsHandle {
+    // toolbox-lint: allow(unbounded-channel) The frame sends one request for each click, and the service answers each at once.
     let (commands, receiver) = unbounded_channel();
     let task = runtime.spawn(serve(receiver, source, transport, sink, runtime.clone()));
 
@@ -226,7 +232,7 @@ async fn serve(
     sink: Arc<dyn DiagnosticsSink>,
     runtime: Handle,
 ) {
-    let (results, mut finished) = unbounded_channel();
+    let (results, mut finished) = channel(1);
     let sharer = Sharer::new(
         runtime.clone(),
         transport,

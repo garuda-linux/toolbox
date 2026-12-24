@@ -6,14 +6,16 @@ use toolbox_plan::protocol::{Mode, ReadKind};
 use toolbox_system::pkexec::Refusal;
 use toolbox_system::{HelperFetch as _, HelperReads as _};
 
-use super::{HelperLauncher, Launcher as _, Way};
+use super::{HelperLauncher, Launcher as _, Raise};
 use crate::catalogs::Build;
 use crate::i18n::FALLBACK;
 
-fn launcher(way: Way) -> HelperLauncher {
+fn launcher(helper: &str, raise: Raise) -> HelperLauncher {
     HelperLauncher {
-        way,
+        helper: PathBuf::from(helper),
+        raise,
         language: FALLBACK,
+        run_lock: None,
     }
 }
 
@@ -37,26 +39,28 @@ fn argv(launcher: &HelperLauncher) -> (String, Vec<String>) {
 
 #[test]
 fn a_real_run_goes_through_pkexec_with_the_helper_path_and_apply() {
-    let launcher = launcher(Way::Pkexec {
-        helper: PathBuf::from("/usr/lib/garuda-toolbox/garuda-toolbox-helper"),
-        pkexec: PathBuf::from("/usr/bin/pkexec"),
-    });
+    let launcher = launcher(
+        "/usr/lib/garuda-toolbox/garuda-toolbox-helper",
+        Raise::Pkexec(PathBuf::from("/usr/bin/pkexec")),
+    );
 
     let (program, arguments) = argv(&launcher);
 
     assert_eq!(program, "/usr/bin/pkexec");
     assert_eq!(
         arguments,
-        ["/usr/lib/garuda-toolbox/garuda-toolbox-helper", "apply"]
+        [
+            "--disable-internal-agent",
+            "/usr/lib/garuda-toolbox/garuda-toolbox-helper",
+            "apply"
+        ]
     );
     assert_eq!(launcher.mode(), Mode::Run);
 }
 
 #[test]
 fn a_dry_run_starts_the_helper_itself() {
-    let launcher = launcher(Way::DryRun {
-        helper: PathBuf::from("/tmp/garuda-toolbox-helper"),
-    });
+    let launcher = launcher("/tmp/garuda-toolbox-helper", Raise::DryRun);
 
     let (program, arguments) = argv(&launcher);
 
@@ -80,10 +84,10 @@ fn the_environment_variable_picks_the_dry_run() {
 
 #[test]
 fn a_log_read_asks_pkexec_for_the_helper_and_its_logs_action() {
-    let pkexec = launcher(Way::Pkexec {
-        helper: PathBuf::from("/usr/lib/garuda-toolbox/garuda-toolbox-helper"),
-        pkexec: PathBuf::from("/usr/bin/pkexec"),
-    });
+    let pkexec = launcher(
+        "/usr/lib/garuda-toolbox/garuda-toolbox-helper",
+        Raise::Pkexec(PathBuf::from("/usr/bin/pkexec")),
+    );
 
     let command = pkexec.read_command(ReadKind::Journal);
     let arguments: Vec<&OsStr> = command.get_args().collect();
@@ -92,15 +96,14 @@ fn a_log_read_asks_pkexec_for_the_helper_and_its_logs_action() {
     assert_eq!(
         arguments,
         [
+            "--disable-internal-agent",
             "/usr/lib/garuda-toolbox/garuda-toolbox-helper",
             "logs",
             "journal"
         ]
     );
 
-    let dry = launcher(Way::DryRun {
-        helper: PathBuf::from("/tmp/garuda-toolbox-helper"),
-    });
+    let dry = launcher("/tmp/garuda-toolbox-helper", Raise::DryRun);
 
     let dry_command = dry.read_command(ReadKind::Dmesg);
     let dry_arguments: Vec<&OsStr> = dry_command.get_args().collect();
@@ -146,10 +149,10 @@ fn a_release_build_never_searches_the_path_for_pkexec() {
 
 #[test]
 fn a_launcher_runs_the_pkexec_it_was_given() {
-    let launcher = launcher(Way::Pkexec {
-        helper: PathBuf::from("/usr/lib/garuda-toolbox/garuda-toolbox-helper"),
-        pkexec: PathBuf::from("/run/wrappers/bin/pkexec"),
-    });
+    let launcher = launcher(
+        "/usr/lib/garuda-toolbox/garuda-toolbox-helper",
+        Raise::Pkexec(PathBuf::from("/run/wrappers/bin/pkexec")),
+    );
 
     let (program, _) = argv(&launcher);
 
@@ -186,19 +189,17 @@ fn sudo_runs_the_same_helper_after_its_option_end() {
 
 #[test]
 fn a_dry_run_has_no_sudo_way() {
-    let dry = launcher(Way::DryRun {
-        helper: PathBuf::from("/tmp/garuda-toolbox-helper"),
-    });
+    let dry = launcher("/tmp/garuda-toolbox-helper", Raise::DryRun);
 
     assert_eq!(dry.with_sudo(PathBuf::from("/usr/bin/sudo")), None);
 }
 
 #[test]
 fn every_pkexec_command_asks_for_untranslated_words() {
-    let launcher = launcher(Way::Pkexec {
-        helper: PathBuf::from("/usr/lib/garuda-toolbox/garuda-toolbox-helper"),
-        pkexec: PathBuf::from("/usr/bin/pkexec"),
-    });
+    let launcher = launcher(
+        "/usr/lib/garuda-toolbox/garuda-toolbox-helper",
+        Raise::Pkexec(PathBuf::from("/usr/bin/pkexec")),
+    );
 
     let path = ConfigFilePath::new("/etc/pacman.conf").unwrap();
     let apply = launcher.command();
@@ -215,11 +216,27 @@ fn every_pkexec_command_asks_for_untranslated_words() {
     }
 }
 
+#[test]
+fn pkexec_gets_no_shell_of_the_user() {
+    let launcher = launcher(
+        "/usr/lib/garuda-toolbox/garuda-toolbox-helper",
+        Raise::Pkexec(PathBuf::from("/usr/bin/pkexec")),
+    );
+
+    let command = launcher.command();
+    let shell = command
+        .as_std()
+        .get_envs()
+        .find(|(key, _)| *key == OsStr::new("SHELL"));
+
+    assert_eq!(shell, Some((OsStr::new("SHELL"), None)), "removed");
+}
+
 fn through_sudo() -> HelperLauncher {
-    launcher(Way::Sudo {
-        helper: PathBuf::from("/usr/lib/garuda-toolbox/garuda-toolbox-helper"),
-        sudo: PathBuf::from("/usr/bin/sudo"),
-    })
+    launcher(
+        "/usr/lib/garuda-toolbox/garuda-toolbox-helper",
+        Raise::Sudo(PathBuf::from("/usr/bin/sudo")),
+    )
 }
 
 /// pkexec's 126 and 127 mean nothing to sudo, whose refusals end with 1.
@@ -272,9 +289,10 @@ fn real_sudo_refusals_are_told_apart() {
 
 #[test]
 fn a_dry_run_is_never_refused() {
-    let dry = launcher(Way::DryRun {
-        helper: PathBuf::from("/usr/lib/garuda-toolbox/garuda-toolbox-helper"),
-    });
+    let dry = launcher(
+        "/usr/lib/garuda-toolbox/garuda-toolbox-helper",
+        Raise::DryRun,
+    );
 
     assert!(!dry.may_refuse(Some(127_i32)));
     assert_eq!(dry.refusal(Some(127_i32), ""), None);
@@ -305,5 +323,20 @@ fn the_inhibitor_speaks_the_language_it_was_given() {
     assert_eq!(
         built.inhibitor(),
         super::Inhibitor::Logind { language: german }
+    );
+}
+
+/// The capture without its line on the missing terminal, as sudo ends after
+/// Ctrl+D at its question.
+#[test]
+fn a_sudo_question_left_without_an_answer_was_closed() {
+    let words: String = include_str!("fixtures/no-terminal.stderr")
+        .lines()
+        .filter(|line| !line.contains("a terminal is required"))
+        .collect();
+
+    assert_eq!(
+        through_sudo().refusal(Some(1_i32), &words),
+        Some(Refusal::Dismissed)
     );
 }

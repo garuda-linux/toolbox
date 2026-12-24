@@ -1,11 +1,11 @@
 use std::ffi::OsString;
 use std::fs;
 use std::os::unix::fs::PermissionsExt as _;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use toolbox_config::Paths;
 
-use super::{log_dir, private_folder, temporary};
+use super::{fallback, log_dir, private_folder, temporary};
 
 #[test]
 fn the_state_folder_keeps_the_log_when_there_is_a_home() {
@@ -14,6 +14,14 @@ fn the_state_folder_keeps_the_log_when_there_is_a_home() {
     assert_eq!(
         log_dir(&paths),
         Some(PathBuf::from("/home/ada/.local/state/garuda-toolbox"))
+    );
+}
+
+#[test]
+fn each_user_has_a_temporary_folder_of_their_own() {
+    assert_eq!(
+        fallback(Path::new("/tmp"), 1000),
+        PathBuf::from("/tmp/garuda-toolbox-1000")
     );
 }
 
@@ -54,8 +62,13 @@ fn an_existing_private_folder_is_kept() {
     let dir = temp.path().join("garuda-toolbox");
     fs::create_dir_all(&dir).unwrap();
     fs::set_permissions(&dir, fs::Permissions::from_mode(0o755)).unwrap();
+    fs::write(dir.join("kept.log"), "").unwrap();
 
     private_folder(&dir).unwrap();
+
+    assert!(dir.join("kept.log").exists());
+    let mode = fs::symlink_metadata(&dir).unwrap().permissions().mode();
+    assert_eq!(mode & 0o777, 0o755);
 }
 
 #[test]

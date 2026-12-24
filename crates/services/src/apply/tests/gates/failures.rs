@@ -11,8 +11,8 @@ use toolbox_system::pkexec::Refusal;
 use super::super::{finished, run};
 use super::fakes::{Act, lines, reaped, serve_when, starts, wire};
 use super::{
-    failed, finished_as, finished_ok, is_step, is_user_started, marked, refresh, scripted, started,
-    three, to_the_gate, user, user_step, waiting,
+    cancelled_at_the_gate, failed, finished_as, finished_ok, is_step, is_user_started, marked,
+    refresh, scripted, started, three, to_the_gate, user, user_step, waiting,
 };
 use crate::apply::{ApplyCommand, HelperFault, Problem, Report};
 
@@ -45,24 +45,7 @@ async fn a_root_step_that_fails_before_the_gate_keeps_the_user_step_from_running
 async fn a_failed_user_step_ends_the_helper_at_its_gate() {
     let dir = tempfile::tempdir().unwrap();
     let (record, starts_file) = (dir.path().join("stdin"), dir.path().join("starts"));
-    let acts = marked(
-        &starts_file,
-        vec![
-            Act::Hear(record.clone()),
-            Act::Say(vec![
-                Event::Accepted,
-                started(1),
-                finished_ok(1),
-                waiting(3),
-            ]),
-            Act::Hear(record.clone()),
-            Act::Say(vec![
-                started(3),
-                finished_as(3, Outcome::Cancelled),
-                Event::Done,
-            ]),
-        ],
-    );
+    let acts = marked(&starts_file, cancelled_at_the_gate(&record));
 
     let launcher = scripted(
         &acts,
@@ -87,24 +70,7 @@ async fn a_cancel_during_a_user_step_cancels_it_and_ends_the_helper() {
         dir.path().join("log"),
     );
 
-    let acts = marked(
-        &starts_file,
-        vec![
-            Act::Hear(record.clone()),
-            Act::Say(vec![
-                Event::Accepted,
-                started(1),
-                finished_ok(1),
-                waiting(3),
-            ]),
-            Act::Hear(record.clone()),
-            Act::Say(vec![
-                started(3),
-                finished_as(3, Outcome::Cancelled),
-                Event::Done,
-            ]),
-        ],
-    );
+    let acts = marked(&starts_file, cancelled_at_the_gate(&record));
 
     let launcher = scripted(
         &acts,

@@ -27,6 +27,15 @@ fn keys(queue: &Queue) -> Vec<String> {
     queue.views().into_iter().map(|view| view.key).collect()
 }
 
+fn built_octopi() -> AurWish {
+    AurWish::Built(BuildOrder {
+        order: parse_order(OCTOPI_GIT_STDOUT).unwrap(),
+        run: BuildRun::new("1a2b").unwrap(),
+        installed: BTreeSet::new(),
+        room: Vec::new(),
+    })
+}
+
 #[test]
 fn a_click_queues_and_takes_back_as_it_did_on_the_copy() {
     let mut queue = Queue::in_memory(ChangeSet::default());
@@ -44,8 +53,6 @@ fn a_click_queues_and_takes_back_as_it_did_on_the_copy() {
     assert_eq!(keys(&queue), Vec::<String>::new());
 }
 
-/// The bus path runs every guard again, which would hold Apply until
-/// each part is read once more. A click met its page's rules already.
 #[test]
 fn a_click_keeps_the_met_guards() {
     let mut queue = Queue::in_memory(ChangeSet::default());
@@ -92,13 +99,7 @@ fn a_click_the_system_meets_queues_nothing() {
 
 #[test]
 fn a_click_on_another_row_keeps_a_built_aur_wish_as_it_was() {
-    let order = parse_order(OCTOPI_GIT_STDOUT).unwrap();
-    let built = AurWish::Built(BuildOrder {
-        order,
-        run: BuildRun::new("1a2b").unwrap(),
-        installed: BTreeSet::new(),
-    });
-
+    let built = built_octopi();
     let none = Snapshot::default();
     let mut queue = Queue::in_memory(ChangeSet::default());
     let mut changes = ChangeSet::default();
@@ -116,13 +117,7 @@ fn a_click_on_another_row_keeps_a_built_aur_wish_as_it_was() {
 
 #[test]
 fn a_built_aur_wish_saves_as_waiting_so_a_click_on_its_copy_saves_nothing() {
-    let order = parse_order(OCTOPI_GIT_STDOUT).unwrap();
-    let built = AurWish::Built(BuildOrder {
-        order,
-        run: BuildRun::new("1a2b").unwrap(),
-        installed: BTreeSet::new(),
-    });
-
+    let built = built_octopi();
     let none = Snapshot::default();
     let mut changes = ChangeSet::default();
     changes.want::<AurPackages>(package("octopi-git"), built, &none);

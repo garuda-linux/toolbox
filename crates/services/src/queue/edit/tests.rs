@@ -57,7 +57,7 @@ fn an_edit_carried_out_on_another_queue_keeps_its_own_changes() {
 
     let problems = edit.apply(&mut window, &all().unwrap(), &Snapshot::default());
 
-    assert_eq!(problems, []);
+    assert!(problems.is_empty(), "{problems:?}");
     assert_eq!(keys(&window), ["gimp", "steam"]);
 }
 
@@ -168,7 +168,7 @@ fn a_built_aur_wish_in_an_edit_comes_back_waiting_and_plans_no_root_step() {
         .unwrap()
         .apply(&mut window, &all().unwrap(), &Snapshot::default());
 
-    assert_eq!(problems, []);
+    assert!(problems.is_empty(), "{problems:?}");
     assert_eq!(
         window.wish::<AurPackages>(&package("octopi-git")),
         Some(&AurWish::Waiting)

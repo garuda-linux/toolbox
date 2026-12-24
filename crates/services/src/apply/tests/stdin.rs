@@ -2,7 +2,6 @@ use toolbox_plan::protocol::{Event, Mode, encode};
 
 use super::{FakeLauncher, finished, root_plan, run};
 
-/// A pipe names no caller, so the helper's stdin must be a socket.
 #[tokio::test]
 async fn the_helper_gets_a_socket_on_stdin() {
     let done = encode(&Event::Done).unwrap();

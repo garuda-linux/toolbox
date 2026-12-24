@@ -31,7 +31,7 @@ fn an_answer_names_each_accounts_flag() {
 #[test]
 fn a_refused_or_unknown_read_is_a_failed_guard_read() {
     let refused = Locks::from(Err(LockError::Refused(Refusal::Denied)));
-    let unknown = Locks::from(Err(LockError::Failed(HelperError::TimedOut)));
+    let unknown = Locks::from(Err(LockError::Failed(HelperError::Unreadable)));
 
     assert_eq!(refused.read_state(), ReadState::Failed);
     assert_eq!(unknown.read_state(), ReadState::Failed);
@@ -44,7 +44,7 @@ fn a_refused_or_unknown_read_is_a_failed_guard_read() {
 #[test]
 fn a_refused_or_failed_read_leaves_the_flags_unknown() {
     let refused = Locks::from(Err(LockError::Refused(Refusal::Denied)));
-    let failed = Locks::from(Err(LockError::Failed(HelperError::TimedOut)));
+    let failed = Locks::from(Err(LockError::Failed(HelperError::Unreadable)));
 
     for locks in [&refused, &failed, &Locks::NotAsked, &Locks::Loading] {
         assert_eq!(locks.of(&user("ada")), None, "{locks:?}");

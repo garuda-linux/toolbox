@@ -1,5 +1,5 @@
 //! Where the log file goes: the state folder, or without a home a private
-//! folder below the system temporary folder.
+//! folder of the user below the system temporary folder.
 
 #[cfg(test)]
 mod tests;
@@ -24,9 +24,17 @@ enum NotPrivateError {
 /// The folder for the log file. `None` when the temporary fallback is not
 /// safe to use, the log then goes to stderr alone.
 pub fn log_dir(paths: &Paths) -> Option<PathBuf> {
-    paths
-        .own_state_dir()
-        .or_else(|| temporary(&std::env::temp_dir().join("garuda-toolbox")))
+    paths.own_state_dir().or_else(|| {
+        temporary(&fallback(
+            &std::env::temp_dir(),
+            rustix::process::getuid().as_raw(),
+        ))
+    })
+}
+
+/// One folder per user, as the first to make a shared name would own it.
+fn fallback(temp: &Path, uid: u32) -> PathBuf {
+    temp.join(format!("garuda-toolbox-{uid}"))
 }
 
 fn temporary(dir: &Path) -> Option<PathBuf> {

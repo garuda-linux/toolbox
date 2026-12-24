@@ -199,9 +199,12 @@ impl Session {
                 self.heed(&line, run.reporter).await
             }
             Some(command) = run.commands.recv() => {
-                if matches!(command, ApplyCommand::Cancel) && waits_for_dialog(self.heard, launcher) {
+                let asking = waits_for_dialog(self.heard, launcher);
+                if asking && matches!(command, ApplyCommand::Cancel) {
                     run.reporter.report(Report::CancelWaits);
                 }
+
+                let dismiss = asking && matches!(command, ApplyCommand::Finish);
 
                 if matches!(command, ApplyCommand::Cancel | ApplyCommand::Finish) {
                     self.stopping = true;
@@ -214,6 +217,12 @@ impl Session {
                     if let Answer::Input { data } = &mut answer {
                         data.zeroize();
                     }
+                }
+
+                // pkexec runs as the user until the password is right. After
+                // that the helper finds the finish, so it starts no step.
+                if dismiss && let Err(error) = self.child.start_kill() {
+                    tracing::debug!("the password question stays: {error}");
                 }
 
                 Turn::Answered
@@ -236,7 +245,7 @@ impl Session {
             reporter.step(event.clone()).await;
         }
 
-        self.span = step_span(self.span.take(), Some(&event), &self.steps);
+        self.span = step_span(self.span.take(), &event, &self.steps);
         self.steps_ok &= !step_failed(&event);
         if matches!(event, Event::Done) {
             self.heard = Heard::Done;
@@ -252,30 +261,22 @@ impl Session {
 /// The span of the step the helper runs now. Its steps run in another
 /// process, so the span opens and closes on its events, which times each
 /// step in the app's log.
-fn step_span(
-    open: Option<Span>,
-    event: Option<&Event>,
-    steps: &[Step<RootAction>],
-) -> Option<Span> {
+fn step_span(open: Option<Span>, event: &Event, steps: &[Step<RootAction>]) -> Option<Span> {
     match event {
-        Some(Event::Started { step }) => steps
+        Event::Started { step } => steps
             .iter()
             .find(|candidate| candidate.id == *step)
             .map(toolbox_exec::step_span),
-        Some(
-            Event::Finished {
-                step: _,
-                outcome: _,
-            }
-            | Event::Done,
-        ) => None,
-        Some(
-            Event::Accepted
-            | Event::Rejected { reason: _ }
-            | Event::Output { step: _, data: _ }
-            | Event::Waiting { step: _ },
-        )
-        | None => open,
+        Event::Finished {
+            step: _,
+            outcome: _,
+        }
+        | Event::Done => None,
+        Event::Accepted
+        | Event::OthersRun
+        | Event::Rejected { reason: _ }
+        | Event::Output { step: _, data: _ }
+        | Event::Waiting { step: _ } => open,
     }
 }
 
@@ -288,6 +289,7 @@ const fn step_failed(event: &Event) -> bool {
         }
         Event::Rejected { reason: _ } => true,
         Event::Accepted
+        | Event::OthersRun
         | Event::Waiting { step: _ }
         | Event::Started { step: _ }
         | Event::Output { step: _, data: _ }

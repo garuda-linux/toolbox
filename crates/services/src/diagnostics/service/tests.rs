@@ -1,3 +1,5 @@
+mod while_uploading;
+
 use core::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use core::time::Duration;
 use std::sync::Arc;
@@ -8,11 +10,12 @@ use tokio::runtime::Handle;
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
 use toolbox_plan::VariantArray as _;
 use toolbox_privatebin::{RequestError, Transport};
-use toolbox_state::diagnostics::{Collector, Known, Outcome, RedactedKind, Selection};
+use toolbox_state::diagnostics::{Collector, Known, Outcome, Selection};
 use toolbox_system::DiagnosticSource;
 
-use super::{DiagnosticsHandle, DiagnosticsNote, DiagnosticsSink, Request, UploadProblem, serve};
+use super::{DiagnosticsHandle, DiagnosticsNote, DiagnosticsSink, Request, serve};
 use crate::diagnostics::DryRunTransport;
+use crate::share::{ShareNote, UploadProblem};
 
 /// Answers every collector with its own name. Inxi blocks until it is
 /// cancelled, like a program that hangs.
@@ -163,7 +166,7 @@ async fn a_collector_reports_its_start_and_its_outcome() {
     };
 
     assert_eq!(shareable.text(), "<host>\n");
-    assert_eq!(shareable.count(RedactedKind::Host), 1);
+    assert_eq!(shareable.total(), 1);
 
     handle.send(one(Collector::Health));
     heard.recv().await;
@@ -205,7 +208,7 @@ async fn the_full_report_names_each_collector_as_it_runs() {
         report.starts_with("### inxi ###\nNot available on this system.\n### END inxi ###\n\n")
     );
     assert!(report.contains("### dmesg ###\ndmesg\n### END dmesg ###\n"));
-    assert!(report.ends_with("### END garuda-health ###\n\n"));
+    assert!(report.ends_with("### END dmesg ###\n\n"));
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -294,9 +297,12 @@ async fn an_upload_sends_the_text_encrypted_and_reports_the_link() {
 
     handle.send(Request::Upload("the secret report".to_owned()));
 
-    assert_eq!(heard.recv().await, Some(DiagnosticsNote::UploadStarted));
+    assert_eq!(
+        heard.recv().await,
+        Some(DiagnosticsNote::Upload(ShareNote::Started))
+    );
 
-    let Some(DiagnosticsNote::Uploaded(Ok(paste))) = heard.recv().await else {
+    let Some(DiagnosticsNote::Upload(ShareNote::Uploaded(Ok(paste)))) = heard.recv().await else {
         panic!("no paste");
     };
 
@@ -324,22 +330,28 @@ async fn a_second_upload_while_one_runs_is_refused() {
     handle.send(Request::Upload("first".to_owned()));
     handle.send(Request::Upload("second".to_owned()));
 
-    assert_eq!(heard.recv().await, Some(DiagnosticsNote::UploadStarted));
+    assert_eq!(
+        heard.recv().await,
+        Some(DiagnosticsNote::Upload(ShareNote::Started))
+    );
 
     gate.open.store(true, Ordering::SeqCst);
 
     assert!(matches!(
         heard.recv().await,
-        Some(DiagnosticsNote::Uploaded(Ok(_)))
+        Some(DiagnosticsNote::Upload(ShareNote::Uploaded(Ok(_))))
     ));
     assert_eq!(gate.posts.load(Ordering::SeqCst), 1);
 
     handle.send(Request::Upload("third".to_owned()));
 
-    assert_eq!(heard.recv().await, Some(DiagnosticsNote::UploadStarted));
+    assert_eq!(
+        heard.recv().await,
+        Some(DiagnosticsNote::Upload(ShareNote::Started))
+    );
     assert!(matches!(
         heard.recv().await,
-        Some(DiagnosticsNote::Uploaded(Ok(_)))
+        Some(DiagnosticsNote::Upload(ShareNote::Uploaded(Ok(_))))
     ));
     assert_eq!(gate.posts.load(Ordering::SeqCst), 2);
 }
@@ -360,8 +372,8 @@ async fn a_failed_upload_reports_the_reason() {
 
     assert_eq!(
         heard.recv().await,
-        Some(DiagnosticsNote::Uploaded(Err(UploadProblem::Network(
-            "io: no route to host".to_owned()
+        Some(DiagnosticsNote::Upload(ShareNote::Uploaded(Err(
+            UploadProblem::Network("io: no route to host".to_owned())
         ))))
     );
 }

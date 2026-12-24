@@ -8,7 +8,8 @@ use toolbox_plan::protocol::{Answer, Event, Mode, Outcome};
 use super::super::finished;
 use super::fakes::{Act, lines, serve_when, wire};
 use super::{
-    finished_as, finished_ok, is_user_started, marked, scripted, started, three, user, waiting,
+    cancelled_at_the_gate, finished_as, finished_ok, is_user_started, marked, scripted, started,
+    three, user,
 };
 use crate::apply::{ApplyCommand, Report};
 
@@ -24,24 +25,7 @@ async fn a_finish_during_a_user_step_keeps_the_gated_root_step_from_running() {
         dir.path().join("log"),
     );
 
-    let acts = marked(
-        &starts_file,
-        vec![
-            Act::Hear(record.clone()),
-            Act::Say(vec![
-                Event::Accepted,
-                started(1),
-                finished_ok(1),
-                waiting(3),
-            ]),
-            Act::Hear(record.clone()),
-            Act::Say(vec![
-                started(3),
-                finished_as(3, Outcome::Cancelled),
-                Event::Done,
-            ]),
-        ],
-    );
+    let acts = marked(&starts_file, cancelled_at_the_gate(&record));
 
     let launcher = scripted(
         &acts,

@@ -15,12 +15,12 @@ pub mod diagnostics;
 pub mod dkms;
 pub mod home;
 pub mod i18n;
-pub mod instance;
 pub mod locks;
 pub mod log_folder;
 pub mod page;
 pub mod programs;
 pub mod queue;
+pub mod run_lock;
 pub mod share;
 pub mod shelf;
 #[cfg(any(test, feature = "testing"))]

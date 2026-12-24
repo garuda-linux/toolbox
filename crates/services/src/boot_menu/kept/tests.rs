@@ -13,7 +13,6 @@ use super::{Keeping, MAX_BYTES, file_of, ids, keep, read};
 
 /// A used Garuda Mokka install, every UUID masked.
 const GRUB_CFG: &str = toolbox_plan::testing::grub::INSTALLED_GRUB_CFG;
-const NONE: Vec<String> = Vec::new();
 
 struct Answers(MenuRead);
 
@@ -40,47 +39,53 @@ fn edited(file: &std::path::Path, text: &str) {
 }
 
 #[test]
-fn kept_ids_come_back_from_a_file_only_the_user_reads() {
+fn a_kept_menu_comes_back_from_a_file_only_the_user_reads() {
     let (_dir, file) = kept_file();
-    let ids = ids(&menu());
-    assert!(ids.contains(&"uefi-firmware".to_owned()), "{ids:?}");
+    let menu = menu();
+    let ids = ids(&menu);
+    assert!(
+        ids.iter().any(|id| id.as_str() == "uefi-firmware"),
+        "{ids:?}"
+    );
 
-    keep(&file, &ids);
+    keep(&file, &menu);
 
-    assert_eq!(read(&file), ids);
+    assert_eq!(read(&file), Some(menu));
     let mode = std::fs::metadata(&file).unwrap().permissions().mode();
     assert_eq!(mode & 0o777, 0o600);
 }
 
 #[test]
-fn no_file_gives_no_ids() {
+fn no_file_gives_no_menu() {
     let (_dir, file) = kept_file();
 
-    assert_eq!(read(&file), NONE);
+    assert_eq!(read(&file), None);
 }
 
-/// The file is the user's to edit, so a line `entry_ids` could not have
-/// made is dropped.
+/// The file is the user's to edit, so an id the menu could not have is
+/// never offered.
 #[test]
-fn an_edited_file_gives_only_ids_of_the_menus_shape() {
+fn an_edited_file_with_an_id_no_menu_has_gives_no_menu() {
     let (_dir, file) = kept_file();
-    let overlong = "a".repeat(5000);
-    edited(
-        &file,
-        &format!(
-            "gnulinux-simple-x\n\u{1b}[31mred\n{overlong}\n-dash-first\nhidden\u{200b}id\n\nuefi-firmware\n"
-        ),
-    );
+    let kept = serde_json::to_string(&menu()).unwrap();
 
-    assert_eq!(read(&file), ["gnulinux-simple-x", "uefi-firmware"]);
+    for broken in ["\\u001b[31mred", "hidden\\u200bid"] {
+        edited(&file, &kept.replacen("uefi-firmware", broken, 1));
+        assert_eq!(read(&file), None, "{broken}");
+    }
+
+    edited(&file, "gnulinux-simple-x\nuefi-firmware\n");
+    assert_eq!(read(&file), None);
 }
 
 #[test]
-fn a_file_past_the_cap_gives_no_ids() {
+fn a_file_past_the_cap_gives_no_menu() {
     let (_dir, file) = kept_file();
-    edited(&file, &"id\n".repeat(MAX_BYTES));
+    let mut kept = serde_json::to_string(&menu()).unwrap();
+    kept.push_str(&" ".repeat(MAX_BYTES));
+    edited(&file, &kept);
 
-    assert_eq!(read(&file), NONE);
+    assert_eq!(read(&file), None);
 }
 
 #[test]
@@ -113,5 +118,5 @@ fn a_known_menu_is_kept_and_anything_else_leaves_the_file() {
 
     let known = Keeping::at(Answers(MenuRead::Known(menu())), Some(file.clone()));
     assert_eq!(known.menu(&Arc::default()), MenuRead::Known(menu()));
-    assert_eq!(read(&file), ids(&menu()));
+    assert_eq!(read(&file), Some(menu()));
 }

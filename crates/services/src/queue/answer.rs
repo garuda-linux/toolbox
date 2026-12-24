@@ -6,7 +6,6 @@ mod tests;
 
 use toolbox_core::domains;
 use toolbox_instance::bus::queue::{Answered, Question, Refusal};
-use toolbox_state::Snapshot;
 
 use super::Queue;
 use super::edit::QueueEdit;
@@ -25,12 +24,7 @@ impl Queue {
     ///
     /// [`Refusal::Busy`] for an edit while the Console applies,
     /// [`Refusal::Invalid`] for one that does not parse.
-    pub fn answer(
-        &mut self,
-        question: Question,
-        console: Console,
-        snapshot: &Snapshot,
-    ) -> Result<Answered, Refusal> {
+    pub fn answer(&mut self, question: Question, console: Console) -> Result<Answered, Refusal> {
         match question {
             Question::Changes => serde_json::to_string(&self.changes.to_saved())
                 .map(Answered::Changes)
@@ -55,7 +49,7 @@ impl Queue {
                     edit.remove.len(),
                     edit.add.len()
                 );
-                self.take(&edit, &domains, snapshot);
+                self.take(&edit, &domains);
                 Ok(Answered::Edited)
             }
         }

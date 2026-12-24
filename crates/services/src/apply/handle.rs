@@ -2,17 +2,16 @@
 //! window and the command line feed, and the reporter the plan's steps
 //! write their events to.
 
-use core::time::Duration;
+use core::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
-use crossbeam_channel::{Receiver, RecvError, RecvTimeoutError};
-use parking_lot::Mutex;
+use crossbeam_channel::{Receiver, RecvError};
 use tokio::runtime::Handle;
 use tokio::sync::mpsc::UnboundedSender;
 use toolbox_plan::protocol::Event;
 
 use super::gate::OutputGate;
-use super::{ApplyCommand, HelperFault, PlanId, Problem, Report};
+use super::{ApplyCommand, HelperFault, Problem, Report};
 use crate::waking::Waking;
 
 /// The app's side of the service: commands in, reports out.
@@ -27,22 +26,21 @@ pub struct ApplyHandle {
 pub(super) struct Reporter {
     reports: Waking<Report>,
     pub(super) gate: OutputGate,
-    /// The plan between its start and its end, so the watch over a
-    /// panicked service can end it.
-    running: Arc<Mutex<Option<PlanId>>>,
+    /// Whether a plan is between its start and its end, so the watch over
+    /// a panicked service can end it.
+    running: Arc<AtomicBool>,
 }
 
 impl Report {
-    pub(crate) const fn output_len(&self) -> usize {
+    const fn output_len(&self) -> usize {
         match self {
             Self::Step(event) => output_len(event),
             Self::PlanStarted { plan: _, steps: _ }
             | Self::Problem(_)
-            | Self::PlanFinished {
-                plan: _,
-                succeeded: _,
-            }
+            | Self::PlanFinished { succeeded: _ }
             | Self::Busy { plan: _ }
+            | Self::OthersEnded
+            | Self::CutOff
             | Self::CancelWaits => 0,
         }
     }
@@ -82,7 +80,7 @@ impl ApplyHandle {
         let mut spent = 0;
         while spent < budget {
             let Ok(report) = self.reports.try_recv() else {
-                return (taken, false);
+                break;
             };
 
             spent += report.output_len();
@@ -91,12 +89,6 @@ impl ApplyHandle {
 
         self.gate.leave(spent);
         (taken, !self.reports.is_empty())
-    }
-
-    /// The next report, `None` once the service is gone. For the command
-    /// line, which has no frame to wait for.
-    pub fn wait(&self) -> Option<Report> {
-        self.took(self.reports.recv())
     }
 
     /// The reports, for a command line that waits on them and on a signal
@@ -112,18 +104,6 @@ impl ApplyHandle {
         self.gate.leave(report.output_len());
         Some(report)
     }
-
-    /// The next report within `wait`, for a command line that also looks
-    /// for Ctrl+C in between.
-    ///
-    /// # Errors
-    ///
-    /// When `wait` passed without one, or the service is gone.
-    pub fn wait_for(&self, wait: Duration) -> Result<Report, RecvTimeoutError> {
-        let report = self.reports.recv_timeout(wait)?;
-        self.gate.leave(report.output_len());
-        Ok(report)
-    }
 }
 
 impl Reporter {
@@ -137,23 +117,24 @@ impl Reporter {
 
     pub(super) fn report(&self, report: Report) {
         match &report {
-            Report::PlanStarted { plan, steps: _ } => *self.running.lock() = Some(*plan),
-            Report::PlanFinished {
-                plan: _,
-                succeeded: _,
-            } => *self.running.lock() = None,
+            Report::PlanStarted { plan: _, steps: _ } => {
+                self.running.store(true, Ordering::Relaxed);
+            }
+            Report::PlanFinished { succeeded: _ } => self.running.store(false, Ordering::Relaxed),
             Report::Step(_)
             | Report::Problem(_)
             | Report::Busy { plan: _ }
+            | Report::OthersEnded
+            | Report::CutOff
             | Report::CancelWaits => {}
         }
 
         self.reports.send(report);
     }
 
-    /// The running plan, taken so it is ended only once.
-    pub(super) fn take_running(&self) -> Option<PlanId> {
-        self.running.lock().take()
+    /// Whether a plan ran, asked so that it is ended only once.
+    pub(super) fn end_running(&self) -> bool {
+        self.running.swap(false, Ordering::Relaxed)
     }
 
     /// A step's event, which waits while too much output is unread.
@@ -182,6 +163,7 @@ const fn output_len(event: &Event) -> usize {
     match event {
         Event::Output { step: _, data } => data.len(),
         Event::Accepted
+        | Event::OthersRun
         | Event::Rejected { reason: _ }
         | Event::Waiting { step: _ }
         | Event::Started { step: _ }

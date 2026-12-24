@@ -9,7 +9,7 @@ use toolbox_core::testing::Queue as _;
 use toolbox_plan::{PackageName, Toggle};
 use toolbox_state::Snapshot;
 
-use crate::queue::{Queue, lock, read, store};
+use crate::queue::{Looked, Queue, lock, read, store};
 use crate::testing::until;
 use crate::waking::Wake;
 
@@ -35,8 +35,6 @@ fn queued(path: &Path) -> Vec<String> {
         .collect()
 }
 
-/// `queue apply` ended: the window takes the file back, keeps what it
-/// queued meanwhile and writes the queue from then on.
 #[test]
 fn a_held_queue_comes_back_once_the_lock_is_free() {
     let folder = TempDir::new().unwrap();
@@ -50,7 +48,7 @@ fn a_held_queue_comes_back_once_the_lock_is_free() {
         changes.want::<Packages>(package("vim"), Toggle::On, snapshot);
     });
 
-    assert!(queue.applied_elsewhere());
+    assert_eq!(queue.look_now(), Looked::Applied);
     assert!(queue.freed().is_none());
     assert_eq!(queued(&path), ["firefox"], "the held file is the run's");
 
@@ -61,8 +59,8 @@ fn a_held_queue_comes_back_once_the_lock_is_free() {
         problems.is_some()
     });
 
-    assert_eq!(problems, Some(Vec::new()));
-    assert!(!queue.applied_elsewhere());
+    assert!(problems.is_some_and(|problems| problems.is_empty()));
+    assert_ne!(queue.look_now(), Looked::Applied);
     assert_eq!(queue.changes().len(), 2);
     until("the queue was never written", || {
         queued(&path) == ["firefox", "vim"]

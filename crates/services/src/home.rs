@@ -10,6 +10,7 @@ use std::collections::BTreeSet;
 use std::path::PathBuf;
 
 use jiff::Timestamp;
+use toolbox_core::features::maintenance::Leftovers;
 use toolbox_core::features::status::{
     STALE_AFTER_DAYS, cleanup_due, days_since, disk_low, is_stale,
 };
@@ -18,8 +19,7 @@ use toolbox_system::{Facts, HealthLevel, Host, PendingUpdate, ProbeError, Status
 
 /// One of the status checks, for the words of its failure and of the all
 /// clear. The order is the order the all clear lists them in.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, strum::IntoStaticStr)]
-#[strum(serialize_all = "kebab-case", const_into_str)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Check {
     Updates,
     Aur,
@@ -45,6 +45,8 @@ pub struct Overview<'status> {
     pub stale: bool,
     /// The worst level garuda-health found, `None` below a warning.
     pub health: Option<HealthLevel>,
+    /// Without garuda-health the figure is not known for good, as on plain Arch.
+    pub health_missing: bool,
     pub health_fixable: bool,
     /// garuda-health's messages above the level of a note.
     pub health_messages: Vec<&'status str>,
@@ -160,6 +162,7 @@ impl<'status> Overview<'status> {
                 .map(|issue| issue.level)
                 .max()
                 .filter(|level| *level > HealthLevel::Info),
+            health_missing: matches!(status.health, Err(ProbeError::Unavailable)),
             health_fixable: issues.iter().any(|issue| issue.fix_available),
             health_messages: issues
                 .iter()
@@ -250,11 +253,6 @@ impl<'status> Overview<'status> {
         .flatten()
         .collect()
     }
-
-    /// Whether Home has a row to show, so it can say that all is well.
-    pub fn attention(&self, reboot: Reboot) -> bool {
-        !self.rows(reboot).is_empty()
-    }
 }
 
 impl Updates {
@@ -294,13 +292,6 @@ impl Updates {
     }
 }
 
-impl Check {
-    /// Stable code, part of the text ids.
-    pub const fn as_str(self) -> &'static str {
-        self.into_str()
-    }
-}
-
 fn found<T>(result: &Result<Vec<T>, ProbeError>) -> &[T] {
     result.as_deref().unwrap_or_default()
 }
@@ -312,6 +303,14 @@ fn listed(updates: &[PendingUpdate], source: Source) -> impl Iterator<Item = Pen
         to: &update.to,
         source,
     })
+}
+
+/// What the clean-ups of the Maintenance page find to do.
+pub fn leftovers(facts: &Facts) -> Leftovers {
+    Leftovers {
+        orphans: facts.orphans.as_ref().ok().map(Vec::len),
+        database_lock: facts.database_locked.as_ref().ok().copied(),
+    }
 }
 
 fn reason<T>(result: &Result<T, ProbeError>) -> Option<String> {

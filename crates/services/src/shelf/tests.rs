@@ -47,7 +47,6 @@ fn row(entry: &str, name: &str, files: &[&str]) -> SkelRow {
     SkelRow {
         entry: EntryId::new(entry).unwrap(),
         name: name.to_owned(),
-        files: files.iter().map(|&file| file.to_owned()).collect(),
         targets: files
             .iter()
             .map(|file| file.replacen("/etc/skel/", "~/", 1))
@@ -89,7 +88,6 @@ fn shelf() -> Shelf {
 fn only_entries_with_a_file_in_skel_are_offered() {
     let skel = skel_folder();
     let rows = offered(&catalog(), skel.path());
-    let path = |file: &str| skel.path().join(file).display().to_string();
 
     assert_eq!(
         rows,
@@ -97,13 +95,11 @@ fn only_entries_with_a_file_in_skel_are_offered() {
             SkelRow {
                 entry: id("bash"),
                 name: "Bash".to_owned(),
-                files: vec![path(".bashrc_garuda"), path(".bash_profile")],
                 targets: vec!["~/.bashrc_garuda".to_owned(), "~/.bash_profile".to_owned()],
             },
             SkelRow {
                 entry: id("fish"),
                 name: "Fish".to_owned(),
-                files: vec![path(".config/fish/config.fish")],
                 targets: vec!["~/.config/fish/config.fish".to_owned()],
             },
         ]

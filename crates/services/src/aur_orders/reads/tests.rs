@@ -2,29 +2,17 @@ use std::collections::BTreeSet;
 
 use toolbox_core::ChangeSet;
 use toolbox_core::domains::{AurPackages, AurWish};
-use toolbox_core::features::packages::aur::{AurNames, toggle};
+use toolbox_core::features::packages::aur::toggle;
 use toolbox_plan::{PackageName, Toggle};
-use toolbox_state::Snapshot;
-use toolbox_state::aur::AurRoute;
-use toolbox_state::packages::PackageGraph;
-use toolbox_state::parts::InstalledPackages;
 use toolbox_state::testing::aur::order::{AUR_SYNC_VOTE_STDOUT, MISSING_STDOUT, OCTOPI_GIT_STDOUT};
 use toolbox_system::testing::aur_orders::FakeAurOrders;
 
 use super::{Ask, OrderReads};
+use crate::aur_orders::tests::snapshot;
 use crate::aur_orders::{NoOrder, Orders, read_orders};
 
 fn package(name: &str) -> PackageName {
     PackageName::new(name).unwrap()
-}
-
-fn snapshot() -> Snapshot {
-    let mut snapshot = Snapshot::default();
-    snapshot.insert(InstalledPackages(BTreeSet::from([package("paru")])));
-    snapshot.insert(PackageGraph::default());
-    snapshot.insert(AurRoute::Accepted);
-    snapshot.insert(AurNames::default());
-    snapshot
 }
 
 fn queue(changes: &mut ChangeSet, name: &str) {
@@ -269,4 +257,81 @@ fn a_landed_read_says_whether_it_was_asked_for_every_build() {
     reads.ask(&changes, Ask::Every);
     assert_eq!(reads.failed(), Some(Ask::Every));
     assert_eq!(reads.failed(), None, "no read runs");
+}
+
+#[test]
+fn the_revision_moves_when_the_reasons_a_build_waits_change_and_only_then() {
+    let source = FakeAurOrders::new(vec![("octopi-git", Err("paru did not run"))]);
+    let mut changes = ChangeSet::default();
+    queue(&mut changes, "octopi-git");
+    let snapshot = snapshot();
+    let mut reads = OrderReads::default();
+    let start = reads.revision();
+    reads.ask(&changes, Ask::Waiting);
+
+    reads.landed(
+        &mut changes,
+        &snapshot,
+        orders_of(&["octopi-git"], &source, 1),
+    );
+    let landed = reads.revision();
+    reads.ask(&changes, Ask::Waiting);
+    let asked = reads.revision();
+    toggle(&package("octopi-git"), Toggle::Off, &snapshot, &mut changes).unwrap();
+    reads.ask(&changes, Ask::Waiting);
+
+    assert_ne!(landed, start);
+    assert_eq!(asked, landed);
+    assert!(reads.missing().is_empty());
+    assert_ne!(reads.revision(), asked);
+}
+
+/// Lands a read of `ask` that could not ask paru, after one that could.
+fn wish_after_a_failed_second_read(ask: Ask) -> Option<AurWish> {
+    let mut changes = ChangeSet::default();
+    queue(&mut changes, "octopi-git");
+    let snapshot = snapshot();
+    let mut reads = OrderReads::default();
+    reads.ask(&changes, Ask::Waiting);
+    reads.landed(
+        &mut changes,
+        &snapshot,
+        orders_of(&["octopi-git"], &octopi(), 1),
+    );
+
+    queue(&mut changes, "aur-sync-vote");
+    reads.ask(&changes, ask);
+    let source = FakeAurOrders::new(vec![
+        ("octopi-git", Err("paru did not run")),
+        ("aur-sync-vote", Err("paru did not run")),
+    ]);
+
+    reads.landed(
+        &mut changes,
+        &snapshot,
+        orders_of(&["octopi-git", "aur-sync-vote"], &source, 2),
+    );
+
+    assert!(matches!(
+        wish(&changes, "aur-sync-vote"),
+        Some(AurWish::Waiting)
+    ));
+    wish(&changes, "octopi-git")
+}
+
+/// The next apply reads it again anyway.
+#[test]
+fn a_build_keeps_its_order_when_the_read_for_another_one_fails() {
+    assert!(matches!(
+        wish_after_a_failed_second_read(Ask::Waiting),
+        Some(AurWish::Built(_))
+    ));
+}
+
+#[test]
+fn an_apply_takes_no_order_of_an_earlier_read() {
+    assert!(matches!(
+        wish_after_a_failed_second_read(Ask::Every),
+        Some(AurWish::Waiting)
+    ));
 }

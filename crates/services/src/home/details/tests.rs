@@ -27,6 +27,7 @@ fn facts() -> Facts {
         }),
         package_cache: Ok(0),
         orphans: Ok(Vec::new()),
+        database_locked: Ok(false),
         failed_units: Ok(Vec::new()),
     }
 }

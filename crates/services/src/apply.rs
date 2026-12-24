@@ -5,6 +5,8 @@
 //! whichever segment runs. Reports go to the app over a channel that
 //! wakes the frame.
 
+mod alone;
+mod built;
 mod gate;
 mod handle;
 mod inhibit;
@@ -27,6 +29,7 @@ use toolbox_system::pkexec::Refusal;
 use tracing::Instrument as _;
 use zeroize::Zeroize as _;
 
+use self::alone::{alone, next, was_cut};
 pub use self::handle::ApplyHandle;
 use self::handle::Reporter;
 pub use self::inhibit::Inhibitor;
@@ -74,14 +77,18 @@ pub enum Report {
     /// A problem outside any step: pkexec refused, the helper died, …
     Problem(Problem),
     PlanFinished {
-        plan: PlanId,
         succeeded: bool,
     },
-    /// Another plan runs already. The new one, `plan`, is refused, never
-    /// queued.
+    /// Another plan or a command of the command line runs already. The new
+    /// one, `plan`, is refused, never queued.
     Busy {
         plan: PlanId,
     },
+    /// The command that made [`Self::Busy`] refuse a plan ended.
+    OthersEnded,
+    /// The program that ran the last plan ended before the plan did. Comes
+    /// at most once, before any other report.
+    CutOff,
     /// Cancel came while pkexec still asks for the password. pkexec is
     /// left alone, so the cancel takes effect once the dialog is answered.
     CancelWaits,
@@ -200,6 +207,7 @@ impl Run<'_> {
 
 #[must_use = "the handle is the only way to the service"]
 pub fn spawn(runtime: &Handle, wake: Wake, launcher: Arc<dyn Launcher>) -> ApplyHandle {
+    // toolbox-lint: allow(unbounded-channel) The frame sends keys, sizes and the terminal's replies, none of which may be lost.
     let (commands, command_queue) = unbounded_channel();
     let (reports, report_queue) = waking::channel(wake);
     let reporter = Reporter::new(reports);
@@ -222,11 +230,8 @@ pub fn spawn(runtime: &Handle, wake: Wake, launcher: Arc<dyn Launcher>) -> Apply
             && error.is_panic()
         {
             reporter.helper_failed(HelperFault::Lost("the apply service panicked".to_owned()));
-            if let Some(plan) = reporter.take_running() {
-                reporter.report(Report::PlanFinished {
-                    plan,
-                    succeeded: false,
-                });
+            if reporter.end_running() {
+                reporter.report(Report::PlanFinished { succeeded: false });
             }
 
             fail_every_run(&mut *command_queue.lock().await, &reporter).await;
@@ -248,10 +253,7 @@ async fn fail_every_run(commands: &mut UnboundedReceiver<ApplyCommand>, reporter
                 steps: Vec::new(),
             });
             reporter.helper_failed(HelperFault::Lost("the apply service panicked".to_owned()));
-            reporter.report(Report::PlanFinished {
-                plan: id,
-                succeeded: false,
-            });
+            reporter.report(Report::PlanFinished { succeeded: false });
         }
     }
 }
@@ -262,10 +264,24 @@ async fn serve(
     reporter: Reporter,
 ) {
     let mut size = None;
+    let mut refused = None;
 
-    while let Some(command) = commands.recv().await {
+    if was_cut(launcher.run_lock()).await {
+        reporter.report(Report::CutOff);
+    }
+
+    while let Some(command) = next(commands, &mut refused, &reporter).await {
         match command {
             ApplyCommand::Run { id, plan } => {
+                let alone = match alone(&plan, launcher.as_ref()).await {
+                    Ok(alone) => alone,
+                    Err(runs) => {
+                        refused = Some(runs);
+                        reporter.report(Report::Busy { plan: id });
+                        continue;
+                    }
+                };
+
                 let mut run = Run {
                     commands: &mut *commands,
                     reporter: &reporter,
@@ -280,10 +296,9 @@ async fn serve(
                     .instrument(span)
                     .await;
 
-                reporter.report(Report::PlanFinished {
-                    plan: id,
-                    succeeded,
-                });
+                // The window may end with this report.
+                alone.end().await;
+                reporter.report(Report::PlanFinished { succeeded });
             }
             ApplyCommand::Resize(new) => size = Some(new),
             ApplyCommand::Input(mut bytes) => bytes.zeroize(),
@@ -294,10 +309,9 @@ async fn serve(
     }
 }
 
-async fn run_plan(id: PlanId, plan: Plan, run: &mut Run<'_>, launcher: &Arc<dyn Launcher>) -> bool {
-    tracing::info!("the plan started");
-    let listed = plan
-        .steps()
+/// The steps of `plan` as its watchers list them.
+pub fn listed(plan: &Plan) -> Vec<Listed> {
+    plan.steps()
         .iter()
         .map(|step| Listed {
             id: step.id,
@@ -306,17 +320,25 @@ async fn run_plan(id: PlanId, plan: Plan, run: &mut Run<'_>, launcher: &Arc<dyn 
             label: step.action.label(),
             area: step.action.area(),
         })
-        .collect();
+        .collect()
+}
 
+async fn run_plan(id: PlanId, plan: Plan, run: &mut Run<'_>, launcher: &Arc<dyn Launcher>) -> bool {
+    tracing::info!("the plan started");
     run.reporter.report(Report::PlanStarted {
         plan: id,
-        steps: listed,
+        steps: listed(&plan),
     });
 
     // Taken after the start, so a page that waits on the plan is told its
     // end even when the hold panics.
-    let _hold = launcher.inhibitor().hold(launcher.mode()).await;
+    let _hold = if plan.changes_system() {
+        Some(launcher.inhibitor().hold(launcher.mode()).await)
+    } else {
+        None
+    };
 
+    let installed = built::runs(&plan);
     let segments = plan.into_segments();
     let request = root::request(&segments, launcher.mode());
     let mut session = None;
@@ -348,6 +370,7 @@ async fn run_plan(id: PlanId, plan: Plan, run: &mut Run<'_>, launcher: &Arc<dyn 
     }
 
     if succeeded {
+        built::remove(installed, launcher).await;
         tracing::info!("the plan finished");
     }
 
