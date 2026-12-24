@@ -10,12 +10,13 @@ use toolbox_core::features::packages::detail::{HISTORY_SHOWN, file_list, matchin
 use toolbox_core::features::packages::history::{HistoryAction, HistoryEntry};
 use toolbox_gui_kit::fonts::{BODY, Weight};
 use toolbox_gui_kit::row_cache::{RowCache, Same};
-use toolbox_gui_kit::theme::show_scroll_rows;
+use toolbox_gui_kit::theme::{show_scroll_rows, shows_new_subject};
 use toolbox_gui_kit::widgets::{
-    ButtonKind, PropertyTexts, SearchTexts, counted_disclosure, disclosure, loading_indicator,
-    padded_card, pill_button, property_list, push_height, rich, search_field,
+    ButtonKind, SearchTexts, counted_disclosure, disclosure, loading_indicator, padded_card,
+    pill_button, property_list, push_height, rich, search_field,
 };
 use toolbox_gui_kit::{UiExt as _, toasts, tokens};
+use toolbox_plan::PackageName;
 use toolbox_state::packages::PackageDetails;
 use toolbox_text::OutsideText;
 
@@ -25,6 +26,7 @@ use crate::i18n::Arg;
 use crate::packages::Details;
 use crate::pages::PageContext;
 use crate::pages::rows::Look;
+use crate::pages::search_empty::echoed;
 use crate::read::Read;
 use crate::{dates, i18n};
 
@@ -36,7 +38,7 @@ const FILTER_WIDTH: f32 = 240.0;
 
 /// The history's lines as the page shows them, and how many Show all
 /// adds.
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub struct History {
     lines: Vec<(String, String)>,
     hidden: usize,
@@ -117,7 +119,7 @@ pub fn files(
         let none = i18n::text_with(
             &ctx,
             "packages-files-none",
-            &[("filter", Arg::from(filter.trim()))],
+            &[("filter", Arg::from(&echoed(filter.trim())))],
         );
 
         ui.add(Label::new(rich(ui, &none, Weight::Regular, BODY, tokens.secondary)).wrap());
@@ -125,43 +127,42 @@ pub fn files(
         return;
     }
 
-    file_lines(ui, &installed.files, &places);
+    file_lines(ui, &info.name, &installed.files, &places);
 }
 
-/// The lines of `places` in `files`, in a box that scrolls on its own.
-fn file_lines(ui: &mut Ui, files: &[OutsideText], places: &[usize]) {
+/// The lines of `places` in `files` of `package`, in a box that scrolls
+/// on its own.
+fn file_lines(ui: &mut Ui, package: &PackageName, files: &[OutsideText], places: &[usize]) {
     let tokens = tokens::current(ui.ctx());
     let font = TextStyle::Monospace.resolve(ui.style());
     let height = ui.fonts_mut(|fonts| fonts.row_height(&font));
     let label = i18n::text(ui.ctx(), "packages-files-list");
+    let mut area = ScrollArea::vertical()
+        .id_salt("packages-files")
+        .auto_shrink([false, true])
+        .max_height(FILES_HEIGHT);
+
+    if shows_new_subject(ui, "packages-files", package.as_str()) {
+        area = area.vertical_scroll_offset(0.0);
+    }
 
     padded_card(ui, |ui| {
-        // show_rows counts the spacing of this ui between rows.
         ui.spacing_mut().item_spacing.y = 0.0;
-        show_scroll_rows(
-            ui,
-            ScrollArea::vertical()
-                .id_salt("packages-files")
-                .auto_shrink([false, true])
-                .max_height(FILES_HEIGHT),
-            height,
-            places.len(),
-            |ui, shown| {
-                let lines = places
-                    .get(shown)
-                    .unwrap_or_default()
-                    .iter()
-                    .filter_map(|&place| files.get(place));
+        show_scroll_rows(ui, area, height, places.len(), |ui, shown| {
+            let lines = places
+                .get(shown)
+                .unwrap_or_default()
+                .iter()
+                .filter_map(|&place| files.get(place));
 
-                for file in lines {
-                    let text = RichText::new(file.as_str())
-                        .font(font.clone())
-                        .color(tokens.text);
+            for file in lines {
+                let text = RichText::new(file.as_str())
+                    .font(font.clone())
+                    .color(tokens.text);
 
-                    ui.add(Label::new(text).truncate());
-                }
-            },
-        );
+                ui.add(Label::new(text).truncate());
+            }
+        });
     })
     .response
     .widget_info(|| WidgetInfo::labeled(Role::Document, true, &*label));
@@ -214,15 +215,9 @@ pub fn history(
         }
     });
 
-    let copy = |label: &str| label.to_owned();
-    let texts = PropertyTexts {
-        copy: &copy,
-        copied: "",
-    };
-
     ui.add_space(ui.tokens().sizes.tight_gap);
     padded_card(ui, |ui| {
-        property_list(ui, texts, |list| {
+        property_list(ui, None, |list| {
             for (when, what) in &built.lines {
                 list.row(when, what);
             }
@@ -240,11 +235,9 @@ pub fn history(
 
 /// The moment of a change in the locale's format, and the change.
 fn line(ctx: &egui::Context, entry: &HistoryEntry) -> (String, String) {
-    let when = dates::pacman_moment(ctx, &entry.when).unwrap_or_else(|| entry.when.clone());
-    (when, change(ctx, entry))
+    (dates::pacman_moment(ctx, entry.when), change(ctx, entry))
 }
 
-/// The ids are literals, so grep and the catalog checks see each one.
 const fn action_id(action: HistoryAction) -> &'static str {
     match action {
         HistoryAction::Installed => "packages-history-installed",

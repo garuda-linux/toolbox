@@ -2,6 +2,8 @@
 //! description, its state with the button that installs or removes it, the
 //! packages it installs with their repositories and its website.
 
+use core::mem;
+
 use egui::{Label, Ui};
 use toolbox_core::features::discover::package;
 use toolbox_core::features::discover::view::Shown;
@@ -10,8 +12,8 @@ use toolbox_core::features::toggles;
 use toolbox_gui_kit::fonts::{BODY, Weight};
 use toolbox_gui_kit::row_cache::Same;
 use toolbox_gui_kit::widgets::{
-    ButtonKind, SectionHeading, Wrap, minor_heading, padded_card, pill_button_with_icon, rich,
-    status_dot, text_link,
+    ButtonKind, SectionHeading, Wrap, minor_heading, padded_card, pass_focus,
+    pill_button_with_icon, rich, status_dot, text_link,
 };
 use toolbox_gui_kit::{UiExt as _, icons, tokens};
 use toolbox_plan::{EntryId, PackageName};
@@ -66,7 +68,8 @@ pub fn body(page: &mut DiscoverPage, ui: &mut Ui, context: &PageContext<'_>) {
 
     // Only a narrow page replaces the list with the details, so only there
     // does a Back have to take the reader out of them.
-    if page.narrow && back(ui) {
+    let focused = mem::take(&mut page.focus_back);
+    if page.narrow && back(ui, focused) {
         page.close();
         return;
     }
@@ -74,7 +77,7 @@ pub fn body(page: &mut DiscoverPage, ui: &mut Ui, context: &PageContext<'_>) {
     let rest = (Same::of(context.snapshot), context.revision, Look::of(ui));
     let built = page
         .detail
-        .get(&[open.id.as_str()], rest, || build(ui, context, &open.id));
+        .get(&[open.as_str()], rest, || build(ui, context, open));
 
     let Some(detail) = (*built).as_ref() else {
         page.open = None;
@@ -90,13 +93,19 @@ pub fn body(page: &mut DiscoverPage, ui: &mut Ui, context: &PageContext<'_>) {
 }
 
 /// The back button, as Kirigami's: a flat button that names the list.
-fn back(ui: &mut Ui) -> bool {
+/// `focused` gives it the focus.
+fn back(ui: &mut Ui, focused: bool) -> bool {
     let ctx = ui.ctx().clone();
     let text = i18n::text(&ctx, "discover-back");
     let name = i18n::text(&ctx, "discover-back-name");
-    pill_button_with_icon(ui, &text, ButtonKind::Ghost, icons::GO_PREVIOUS)
-        .accessible_name(name)
-        .clicked()
+    let button = pill_button_with_icon(ui, &text, ButtonKind::Ghost, icons::GO_PREVIOUS)
+        .accessible_name(name);
+
+    if focused {
+        pass_focus(&ctx, button.id);
+    }
+
+    button.clicked()
 }
 
 fn header(ui: &mut Ui, context: &PageContext<'_>, detail: &Detail) {
@@ -126,8 +135,8 @@ fn button(ui: &mut Ui, context: &PageContext<'_>, row: &AppRow) {
             row::send_toggle(context, row);
         }
 
-        if let Some((note, tone)) = row.note() {
-            status_dot(ui, note, tone);
+        if let Some((note, tone)) = &row.note {
+            status_dot(ui, note, *tone);
         }
     });
 }
@@ -144,7 +153,7 @@ fn sources(ui: &mut Ui, detail: &Detail, catalog: Option<&Catalog>) {
                 .and_then(|catalog| catalog.entry(name))
                 .and_then(|entry| match &entry.origin {
                     Origin::Repository(repository) => Some(repository.as_str()),
-                    Origin::Foreign => None,
+                    Origin::Foreign | Origin::Unread => None,
                 });
 
             let line = repository.map_or_else(

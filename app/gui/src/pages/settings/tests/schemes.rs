@@ -4,7 +4,7 @@ use egui::Key;
 use egui::accesskit::Role;
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
-use toolbox_catalog::{ColourSchemeCatalog, SchemeMode};
+use toolbox_catalog::{ColourSchemeCatalog, LoadProblem, SchemeMode};
 use toolbox_config::Settings;
 use toolbox_plan::SchemeId;
 
@@ -19,10 +19,16 @@ const LIGHT: &str = "Light color scheme";
 
 fn page(settings: Settings) -> Harness<'static, PageState<SettingsPage>> {
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/catalog");
+    page_of(settings, &dir)
+}
+
+/// The page with the schemes of the catalog folder `dir`.
+fn page_of(settings: Settings, dir: &Path) -> Harness<'static, PageState<SettingsPage>> {
     let mut harness = PageFixture {
         settings,
         catalogs: Catalogs {
-            colour_schemes: ColourSchemeCatalog::load(&dir).unwrap(),
+            colour_schemes: ColourSchemeCatalog::load(dir)
+                .map_err(|error| LoadProblem::from(&error)),
             ..Catalogs::default()
         },
         ..PageFixture::default()
@@ -145,6 +151,24 @@ fn a_scheme_the_catalog_lost_shows_as_system() {
     settings.colours.light_scheme = Some(SchemeId::new("removed-scheme").unwrap());
 
     assert_eq!(shown(&page(settings), LIGHT), "System");
+}
+
+#[test]
+fn schemes_that_could_not_be_read_say_why_under_the_pickers() {
+    let mut harness = page_of(Settings::default(), Path::new("/no-catalogs"));
+
+    let light = harness.get_by_role_and_label(Role::ComboBox, LIGHT).rect();
+    let said = harness
+        .get_by_label("The color schemes could not be read")
+        .rect();
+
+    assert!(light.bottom() <= said.top(), "{light:?} then {said:?}");
+    assert!(
+        harness
+            .query_by_label_contains("/no-catalogs/colour-schemes.toml")
+            .is_some()
+    );
+    harness.snapshot("settings/schemes_unread_dark");
 }
 
 #[test]

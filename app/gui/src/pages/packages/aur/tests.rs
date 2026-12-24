@@ -3,17 +3,17 @@ use std::sync::Arc;
 use egui::accesskit::Role;
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
 use toolbox_aur::AurSource as _;
-use toolbox_core::features::packages::aur::AurCatalog;
+use toolbox_core::features::packages::aur::{AurCatalog, AurNames};
 use toolbox_core::features::packages::list::Filter;
 use toolbox_gui_kit::Loadable;
 use toolbox_plan::{PackageName, Toggle};
+use toolbox_state::aur::{AurRoute, RouteKind};
 use toolbox_system::{PendingUpdate, ProbeError, Status};
 
 use super::super::tests::{catalog, fixture, listed, name};
 use super::super::{PackagesPage, Side};
-use crate::command::{Command, PackagesCommand, UiCommand};
+use crate::command::{Command, PackagesCommand, Reveal};
 use crate::packages::{Packages, SampleAur};
-use crate::page::PageId;
 use crate::read::Read;
 use crate::testing::PageFixture;
 
@@ -24,7 +24,21 @@ fn aur() -> Arc<AurCatalog> {
 fn on(
     page: PackagesPage,
 ) -> egui_kittest::Harness<'static, crate::testing::PageState<PackagesPage>> {
+    on_route(page, AurRoute::Refused(RouteKind::Linked))
+}
+
+fn on_route(
+    page: PackagesPage,
+    route: AurRoute,
+) -> egui_kittest::Harness<'static, crate::testing::PageState<PackagesPage>> {
     let mut fixture = fixture(None);
+    let snapshot = Arc::make_mut(&mut fixture.snapshot);
+    snapshot.insert(route);
+    snapshot.insert(AurNames {
+        names: [name("yay-bin")].into(),
+        conflicts: [(name("yay-bin"), vec![name("gimp")])].into(),
+    });
+
     fixture.settings.packages.show_aur = true;
     fixture.services.packages =
         Packages::showing(Read::Known(catalog()), None).with_aur(Read::Known(aur()));
@@ -55,7 +69,7 @@ fn while_the_aur_is_off_its_chip_hides_and_a_hint_leads_to_settings() {
 
     assert_eq!(
         harness.state().fixture.sent(),
-        [Command::from(UiCommand::Navigate(PageId::Settings))]
+        [Command::from(Reveal::AurSetting)]
     );
 }
 
@@ -138,6 +152,56 @@ fn install_asks_about_the_build_script_before_it_queues() {
             package: name("yay-bin"),
             wish: Toggle::On,
         })]
+    );
+}
+
+/// A question whose answer changes nothing is not asked. gimp stands in
+/// for the installed package the build conflicts with.
+#[test]
+fn a_build_that_conflicts_is_refused_without_the_question() {
+    let mut harness = on_route(aur_page(), AurRoute::Accepted);
+
+    super::super::tests::open_row(&mut harness, "yay-bin");
+    harness.get_by_label("Install yay-bin").click();
+    harness.run();
+
+    assert!(
+        harness
+            .query_by_role_and_label(Role::Button, "Build and Install")
+            .is_none()
+    );
+    assert!(
+        harness
+            .state()
+            .fixture
+            .sent()
+            .contains(&Command::from(PackagesCommand::ToggleAur {
+                package: name("yay-bin"),
+                wish: Toggle::On,
+            }))
+    );
+}
+
+/// The read may land while the question is open.
+#[test]
+fn a_build_is_asked_about_while_the_packages_are_unread() {
+    let mut fixture = fixture(None);
+    fixture.settings.packages.show_aur = true;
+    fixture.snapshot = Arc::default();
+    fixture.services.packages =
+        Packages::showing(Read::Known(catalog()), None).with_aur(Read::Known(aur()));
+
+    let mut harness = fixture.harness(aur_page());
+    harness.run();
+
+    super::super::tests::open_row(&mut harness, "yay-bin");
+    harness.get_by_label("Install yay-bin").click();
+    harness.run();
+
+    assert!(
+        harness
+            .query_by_role_and_label(Role::Button, "Build and Install")
+            .is_some()
     );
 }
 

@@ -5,8 +5,8 @@ use toolbox_core::features::boot::{Flag, kernel};
 use toolbox_gui_kit::UiExt as _;
 use toolbox_gui_kit::fonts::{BODY, Weight};
 use toolbox_gui_kit::widgets::{
-    ButtonKind, Place, card, card_row, locked_tag, pill_button, push_height, removable_tag, rich,
-    text_field,
+    ButtonKind, Place, card, card_row, field_note, locked_tag, pill_button, pill_width,
+    push_height, removable_tag, rich, text_field,
 };
 use toolbox_plan::{Toggle, VariantArray as _};
 use toolbox_state::boot::{CmdlineSource, SdBootKernel};
@@ -24,7 +24,7 @@ pub fn show(
     ui: &mut Ui,
     context: &PageContext<'_>,
     page: &Page,
-    typed: &mut String,
+    (typed, problem): (&mut String, Option<&str>),
 ) -> Option<String> {
     let ctx = ui.ctx().clone();
     let sdboot = kernel(context.snapshot);
@@ -49,7 +49,7 @@ pub fn show(
     }
 
     card(ui, |ui| {
-        let added = parameters(ui, context, page, sdboot, typed);
+        let added = parameters(ui, context, page, sdboot, (typed, problem));
         let queued_flags = page.flags_queued();
         for &flag in Flag::VARIANTS {
             let on = page.flag(flag);
@@ -70,7 +70,7 @@ fn parameters(
     context: &PageContext<'_>,
     page: &Page,
     sdboot: Option<&SdBootKernel>,
-    typed: &mut String,
+    (typed, problem): (&mut String, Option<&str>),
 ) -> Option<String> {
     let ctx = ui.ctx().clone();
     let title = i18n::text(&ctx, "boot-parameters");
@@ -88,13 +88,10 @@ fn parameters(
         .map(|_| i18n::text(&ctx, "boot-sdboot-cmdline-running"));
 
     let tag_text = queued(&ctx, view::parameters_queued(context.changes));
-    let words = Words {
-        current: None,
-        title: &title,
-        description: &description,
-        note: note.as_deref(),
-        queued: tag_text.as_deref(),
-    };
+    let words = Words::new(&title)
+        .description(&description)
+        .note(note.as_deref())
+        .queued(tag_text.as_deref());
 
     let mut added = None;
     row(ui, Place::First, &words, 0.0, |_| {});
@@ -108,13 +105,18 @@ fn parameters(
         // middle. Its height is read when the line starts, so it is set first.
         let interact = ui.spacing().interact_size.y;
         ui.spacing_mut().interact_size.y = push_height(ui);
-        ui.horizontal(|ui| {
+        let line = ui.horizontal(|ui| {
             let name = i18n::text(&ctx, "boot-parameter-new");
+            let add = i18n::text(&ctx, "boot-parameter-add");
+            let room = ui.available_width() - pill_width(ui, &add) - ui.spacing().item_spacing.x;
             let field = text_field(
                 ui,
+                // A banner above must not move the id that holds
+                // the focus Enter gave back.
                 TextEdit::singleline(typed)
+                    .id_salt("boot-parameter-new")
                     .hint_text(i18n::text(&ctx, "boot-parameter-hint"))
-                    .desired_width(FIELD_WIDTH)
+                    .desired_width(FIELD_WIDTH.min(room))
                     .align(egui::Align2::LEFT_CENTER),
             )
             .accessible_name(name);
@@ -126,13 +128,16 @@ fn parameters(
                 field.request_focus();
             }
 
-            let add = i18n::text(&ctx, "boot-parameter-add");
             let clicked = pill_button(ui, &add, ButtonKind::Soft).clicked();
             if (entered || clicked) && !typed.trim().is_empty() {
                 added = Some(typed.trim().to_owned());
             }
+
+            field
         });
+
         ui.spacing_mut().interact_size.y = interact;
+        field_note(ui, &line.inner, "", problem);
     });
 
     added
@@ -170,8 +175,7 @@ fn chips(ui: &mut Ui, context: &PageContext<'_>, page: &Page) {
     }
 }
 
-/// The title and the description of a kernel flag. The ids are literals, so
-/// grep and the catalog checks see each one.
+/// The title and the description of a kernel flag.
 const fn flag_ids(flag: Flag) -> (&'static str, &'static str) {
     match flag {
         Flag::Quiet => ("boot-flag-quiet", "boot-flag-quiet-detail"),

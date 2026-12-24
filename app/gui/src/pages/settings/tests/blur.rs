@@ -8,13 +8,19 @@ use crate::testing::{PageFixture, PageState};
 
 const BLUR: &str = "Blur the desktop behind the window";
 
-fn page(blur_desktop: bool, desktop_blur: bool) -> Harness<'static, PageState<SettingsPage>> {
+#[derive(Clone, Copy)]
+enum Desktop {
+    Blurs,
+    Plain,
+}
+
+fn page(blur_desktop: bool, desktop: Desktop) -> Harness<'static, PageState<SettingsPage>> {
     let mut settings = Settings::default();
     settings.window.blur_desktop = blur_desktop;
 
     let mut harness = PageFixture {
         settings,
-        desktop_blur,
+        desktop_blur: matches!(desktop, Desktop::Blurs),
         ..PageFixture::default()
     }
     .harness(SettingsPage::default());
@@ -32,7 +38,7 @@ fn switch(harness: &Harness<'static, PageState<SettingsPage>>) -> (Option<Toggle
 
 #[test]
 fn without_blur_on_the_desktop_the_switch_is_off_and_disabled_with_the_reason() {
-    let harness = page(true, false);
+    let harness = page(true, Desktop::Plain);
 
     assert_eq!(switch(&harness), (Some(Toggled::False), true));
     assert!(
@@ -45,7 +51,7 @@ fn without_blur_on_the_desktop_the_switch_is_off_and_disabled_with_the_reason() 
 #[test]
 fn with_blur_on_the_desktop_the_switch_follows_the_setting() {
     for on in [true, false] {
-        let harness = page(on, true);
+        let harness = page(on, Desktop::Blurs);
         let toggled = if on { Toggled::True } else { Toggled::False };
 
         assert_eq!(switch(&harness), (Some(toggled), false), "setting {on}");

@@ -1,7 +1,8 @@
 use egui::accesskit::Role;
 use egui_kittest::kittest::Queryable as _;
 
-use super::{Shown, page, system};
+use super::{Shown, page, sent, system};
+use crate::command::{Command, LocaleCommand};
 
 fn packs_tab() -> Shown {
     let mut harness = page(system());
@@ -31,6 +32,25 @@ fn the_packs_search_finds_a_pack_by_its_program() {
             .query_by_role_and_label(Role::Button, "Install firefox-i18n-en-us")
             .is_some()
     );
+}
+
+#[test]
+fn the_banner_counts_and_queues_only_what_the_search_lists() {
+    let mut harness = packs_tab();
+    search(&mut harness, "firefox");
+    harness.get_by_label("Queue All Missing").click();
+    harness.run();
+
+    assert_eq!(
+        sent(&harness),
+        [Command::from(LocaleCommand::AddMissingPacks {
+            search: "firefox".to_owned()
+        })]
+    );
+
+    let mut other = packs_tab();
+    search(&mut other, "klingon");
+    assert!(other.query_by_label("Queue All Missing").is_none());
 }
 
 #[test]

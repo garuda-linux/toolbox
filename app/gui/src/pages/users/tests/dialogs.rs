@@ -96,6 +96,32 @@ fn a_taken_name_is_refused_while_it_is_typed() {
     );
 }
 
+/// The account was removed by another program while the dialog is open.
+#[test]
+fn a_name_that_became_free_is_taken_at_the_next_read() {
+    let mut harness = page(unlocked());
+
+    harness.get_by_label("Add User…").click();
+    harness.run();
+    type_into(&mut harness, Role::TextInput, "User name", "ada");
+
+    let mut snapshot = system();
+    let mut accounts = snapshot.part::<Accounts>().unwrap().clone();
+    accounts.users.retain(|user| user.name != name("ada"));
+    accounts
+        .groups
+        .retain(|group| group.name != group_name("ada"));
+    snapshot.insert(accounts);
+    harness.state_mut().fixture.snapshot = std::sync::Arc::new(snapshot);
+    harness.run();
+
+    assert!(
+        harness
+            .query_by_label("A user named ada exists already.")
+            .is_none()
+    );
+}
+
 #[test]
 fn a_new_user_is_added_with_the_groups_ticked() {
     let mut harness = page(unlocked());
@@ -130,7 +156,7 @@ fn a_new_user_is_added_with_the_groups_ticked() {
         name: "alan",
         full_name: "",
         shell: "",
-        groups: Some([group_name("video")].into()),
+        groups: [group_name("video")].into(),
         home: "",
         no_home: false,
         uid: "",
@@ -143,7 +169,7 @@ fn a_new_user_is_added_with_the_groups_ticked() {
         sent(&harness),
         [Command::from(UsersCommand::AddUser {
             user: Box::new(user),
-            password: Password::new("s3cret".to_owned()).unwrap(),
+            password: Some(Password::new("s3cret".to_owned()).unwrap()),
         })]
     );
 }

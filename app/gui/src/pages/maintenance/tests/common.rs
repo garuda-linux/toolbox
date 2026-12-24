@@ -1,10 +1,14 @@
+use std::sync::Arc;
+
 use egui::accesskit::Role;
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
-use toolbox_core::features::maintenance::page::{LaunchCause, PageTool};
+use toolbox_core::features::maintenance::page::PageTool;
 use toolbox_core::features::maintenance::{self, Operation, Task, Tool};
-use toolbox_plan::Toggle;
+use toolbox_gui_kit::Loadable;
+use toolbox_plan::{PackageName, Toggle};
+use toolbox_system::{Facts, ProbeError};
 
-use super::{Path, Programs, open_tab, page, pending, programs, sent, with};
+use super::{Path, Programs, disabled, open_tab, page, pending, programs, sent, with};
 use crate::command::{Command, HomeCommand, MaintenanceCommand};
 use crate::maintenance::{Maintenance, MaintenanceProblem};
 use crate::pages::PageView as _;
@@ -15,12 +19,7 @@ use crate::testing::PageFixture;
 fn removing_orphans_asks_first_and_runs_on_its_danger_button() {
     let mut harness = page(with(programs(), Maintenance::default()));
 
-    let orphans = harness
-        .query_all_by_label("Run Now")
-        .nth(1)
-        .expect("Remove orphans has a Run now button");
-
-    orphans.click();
+    harness.get_by_label("Run Now, Remove orphans").click();
     harness.run();
 
     assert_eq!(sent(&harness), [], "nothing runs before the answer");
@@ -43,10 +42,74 @@ fn removing_orphans_asks_first_and_runs_on_its_danger_button() {
     );
 }
 
+/// Queueing stays possible, as a removal queued beside it can leave
+/// orphans behind.
 #[test]
-fn a_queued_operation_marks_its_row() {
+fn a_clean_up_with_nothing_to_do_rests_and_says_why() {
+    let mut harness = page(PageFixture {
+        facts: Some(Loadable::Loaded(Arc::new(found(0, false)))),
+        ..with(programs(), Maintenance::default())
+    });
+
+    assert_eq!(
+        disabled(&harness, "Run Now"),
+        [false, true, false, false, true]
+    );
+    assert!(
+        harness
+            .query_by_label_contains("No package is an orphan.")
+            .is_some()
+    );
+    assert!(
+        harness
+            .query_by_label_contains("pacman's database is not locked.")
+            .is_some()
+    );
+
+    harness
+        .get_by_label("More actions for Remove orphans")
+        .click();
+    harness.run();
+    harness.get_by_label("Queue Removal").click();
+    harness.run();
+
+    assert_eq!(sent(&harness).len(), 1);
+}
+
+#[test]
+fn a_clean_up_with_something_to_do_runs() {
+    let harness = page(PageFixture {
+        facts: Some(Loadable::Loaded(Arc::new(found(2, true)))),
+        ..with(programs(), Maintenance::default())
+    });
+
+    assert_eq!(disabled(&harness, "Run Now"), [false; 5]);
+    assert!(
+        harness
+            .query_by_label_contains("No package is an orphan.")
+            .is_none()
+    );
+}
+
+/// Facts of which only the clean-ups' were read.
+fn found(orphans: usize, database_locked: bool) -> Facts {
+    let orphan = PackageName::new("gegl").unwrap();
+
+    Facts {
+        packages: Err(ProbeError::Unavailable),
+        kernel: Err(ProbeError::Unavailable),
+        booted: Err(ProbeError::Unavailable),
+        disk: Err(ProbeError::Unavailable),
+        package_cache: Err(ProbeError::Unavailable),
+        orphans: Ok(vec![orphan; orphans]),
+        database_locked: Ok(database_locked),
+        failed_units: Err(ProbeError::Unavailable),
+    }
+}
+
+fn with_queued_cleanup() -> PageFixture {
     let mut fixture = with(programs(), Maintenance::default());
-    let snapshot = std::sync::Arc::clone(&fixture.snapshot);
+    let snapshot = Arc::clone(&fixture.snapshot);
     maintenance::queue(
         Task::CleanPackageCache,
         Toggle::On,
@@ -54,7 +117,12 @@ fn a_queued_operation_marks_its_row() {
         &snapshot,
     );
 
-    let harness = page(fixture);
+    fixture
+}
+
+#[test]
+fn a_queued_operation_marks_its_row() {
+    let harness = page(with_queued_cleanup());
 
     assert_eq!(
         harness.query_all_by_label("Runs with Apply").count(),
@@ -86,7 +154,7 @@ fn queue_sits_in_the_rows_menu_and_rests_while_a_plan_runs() {
 fn merging_opens_the_apps_own_dialog_and_keeps_meld_in_the_menu() {
     let mut harness = page(with(programs(), Maintenance::default()));
     harness
-        .get_by_role_and_label(Role::Button, "Open Merge configuration updates")
+        .get_by_role_and_label(Role::Button, "Open, Merge configuration updates")
         .click();
     harness.run();
 
@@ -123,7 +191,7 @@ fn the_merge_row_offers_no_meld_while_meld_is_missing() {
 
     assert!(
         harness
-            .query_by_role_and_label(Role::Button, "Open Merge configuration updates")
+            .query_by_role_and_label(Role::Button, "Open, Merge configuration updates")
             .is_some()
     );
     assert!(
@@ -135,16 +203,7 @@ fn the_merge_row_offers_no_meld_while_meld_is_missing() {
 
 #[test]
 fn a_queued_operation_offers_to_take_it_back() {
-    let mut fixture = with(programs(), Maintenance::default());
-    let snapshot = std::sync::Arc::clone(&fixture.snapshot);
-    maintenance::queue(
-        Task::CleanPackageCache,
-        Toggle::On,
-        &mut fixture.changes,
-        &snapshot,
-    );
-
-    let mut harness = page(fixture);
+    let mut harness = page(with_queued_cleanup());
     harness
         .get_by_label("More actions for Clean package cache")
         .click();
@@ -172,8 +231,6 @@ fn before_the_programs_are_found_placeholder_rows_wait() {
     }
 }
 
-/// A question belongs to its tab, and to the page: another tab or page
-/// closes it unanswered.
 #[test]
 fn a_question_closes_when_its_tab_or_page_is_left() {
     let leaves: [fn(&mut MaintenancePage, &egui::Context); 2] = [
@@ -183,11 +240,7 @@ fn a_question_closes_when_its_tab_or_page_is_left() {
 
     for leave in leaves {
         let mut harness = page(with(programs(), Maintenance::default()));
-        harness
-            .query_all_by_label("Run Now")
-            .nth(1)
-            .unwrap()
-            .click();
+        harness.get_by_label("Run Now, Remove orphans").click();
         harness.run();
         assert!(harness.query_by_role(Role::Dialog).is_some());
 
@@ -202,10 +255,9 @@ fn a_question_closes_when_its_tab_or_page_is_left() {
 
 #[test]
 fn a_tool_missing_after_its_install_names_the_program() {
-    let problem = MaintenanceProblem::Launch {
+    let problem = MaintenanceProblem::Absent {
         tool: PageTool::Program(Tool::BtrfsAssistant),
-        cause: LaunchCause::AbsentAfterInstall,
-        reason: "/usr/bin/btrfs-assistant".to_owned(),
+        program: "/usr/bin/btrfs-assistant".to_owned(),
     };
 
     let maintenance = Maintenance::showing(Some(problem), false, Vec::new(), None);

@@ -10,31 +10,33 @@ use std::borrow::Cow;
 use std::sync::Arc;
 
 use egui::Ui;
-pub use entry::paint_glyph;
+pub use entry::{estimate, paint_glyph};
+use lead::Pick;
 pub use lead::{LeadChip, LeadSections, NoLead};
-use listed::{Listed, SectionChip, SectionRows};
-use toolbox_catalog::{LoadCode, LoadProblem, SectionId};
+pub use listed::{Listed, Steps};
+use listed::{SectionChip, SectionRows};
+use toolbox_catalog::{LoadProblem, SectionId};
 use toolbox_core::features::search::Needle;
 use toolbox_core::features::toggles::Refusal;
 use toolbox_core::features::toggles::shown::{self as view, Tally};
 use toolbox_gui_kit::UiExt as _;
 use toolbox_gui_kit::row_cache::{RowCache, Same};
 use toolbox_gui_kit::widgets::{
-    Chip, Filter, RowHeights, RowList, Tone, banner, dimmed, filter_chips, page_header,
+    Chip, Filter, RowHeights, RowList, Tone, banner, dimmed, filter_chips, no_banner, page_header,
     section_heading,
 };
 use toolbox_state::Snapshot;
 
 use super::header::search;
-use super::rows::{Look, read_again_banner, refused_page_banner};
+use super::rows::{Look, first_read_failed_banner, read_again_banner};
 use super::{PageContext, plan_running};
 use crate::artwork::Artwork;
 use crate::catalogs::CatalogId;
 use crate::command::AppCommand;
 use crate::desktop::icon_files::AppIcons;
-use crate::i18n;
 use crate::i18n::Arg;
-use crate::toggle_pages::{TogglePages, ToggleRefusal};
+use crate::toggle_pages::ToggleRefusal;
+use crate::{catalog_texts, i18n};
 
 #[derive(Debug)]
 pub struct TogglePage {
@@ -42,7 +44,7 @@ pub struct TogglePage {
     title: &'static str,
     subtitle: &'static str,
     search: String,
-    section: Option<SectionId>,
+    section: Option<Pick<SectionId>>,
     /// Its rows rest while a plan runs, see [`TogglePage::waiting_for_plans`].
     waits: bool,
     listed: RowCache<ListedKey, Listed>,
@@ -92,7 +94,7 @@ impl TogglePage {
             width,
             |ui| {
                 ui.enabled_ui(listed, |ui| {
-                    _ = search(ui, text, "toggles-search", "toggles-search-hint");
+                    _ = search(ui, text, "toggles-search", "toggles-search");
                 });
             },
         );
@@ -108,6 +110,7 @@ impl TogglePage {
             plan_running(ui, context);
         }
 
+        first_read_failed_banner(ui, context);
         let query = Needle::new(&self.search);
         let listed = self.listed(ui, context, &query);
         let rest = (Same::of(context.snapshot), context.revision, Look::of(ui));
@@ -115,7 +118,7 @@ impl TogglePage {
             .leads
             .get(&[query.as_str()], rest, || lead.chips(&ctx, data, &query));
 
-        self.notices(ui, context, listed.unknown + lead.unread(data));
+        notices(ui, context, listed.unknown + lead.unread(data));
         let ready = context.catalogs.get(self.catalog).catalog.is_ok();
         ui.enabled_ui(ready, |ui| self.chips(ui, &leads, &listed.chips));
         ui.add_space(ui.tokens().sizes.filters_gap);
@@ -125,7 +128,7 @@ impl TogglePage {
             if self
                 .section
                 .as_ref()
-                .is_none_or(|picked| picked.as_str() == chip.id)
+                .is_none_or(|picked| *picked == Pick::Lead(chip.id))
             {
                 any |= lead.show(ui, (context, data), chip.id, &query);
             }
@@ -136,7 +139,7 @@ impl TogglePage {
         }
 
         if !any {
-            let picked = self.section.as_ref().map(SectionId::as_str);
+            let picked = self.section.as_ref().map(Pick::borrowed);
             let hidden = empty::elsewhere(picked, &leads, &listed.chips);
             let search = self.search.trim().to_owned();
             match empty::show(ui, &search, hidden.as_ref()) {
@@ -155,14 +158,12 @@ impl TogglePage {
 
     /// The notices and the rows of the section `id` alone, without its
     /// heading, which the wizard's step title replaces.
-    pub fn show_section(&mut self, ui: &mut Ui, context: &PageContext<'_>, id: &str) -> bool {
+    pub fn show_section(&mut self, ui: &mut Ui, context: &PageContext<'_>, id: &SectionId) {
         let listed = self.listed(ui, context, &Needle::default());
-        self.notices(ui, context, listed.unknown);
-        listed
-            .sections
-            .iter()
-            .find(|section| section.id == id)
-            .is_some_and(|section| self.section(ui, context, section, false))
+        notices(ui, context, listed.unknown);
+        if let Some(section) = listed.sections.iter().find(|section| section.id == *id) {
+            self.section(ui, context, section, false);
+        }
     }
 
     /// The catalog's sections that `query` matches, from the cache while
@@ -197,31 +198,6 @@ impl TogglePage {
         })
     }
 
-    fn notices(&self, ui: &mut Ui, context: &PageContext<'_>, unknown: usize) {
-        let refused = context
-            .service::<TogglePages>()
-            .refusal(self.catalog)
-            .filter(|refused| has_banner(refused));
-
-        refused_page_banner(
-            ui,
-            context,
-            refused,
-            Tone::Warning,
-            (self.catalog.page(), "toggles-dismiss"),
-        );
-
-        if context.probed && unknown > 0 {
-            let count = [("count", Arg::from(unknown))];
-            let text = i18n::text_with(ui.ctx(), "toggles-unknown", &count);
-            if read_again_banner(ui, Tone::Warning, &text, true) {
-                context.commands.send(AppCommand::ReadSystem);
-            }
-
-            ui.add_space(ui.tokens().sizes.card_gap);
-        }
-    }
-
     fn chips(&mut self, ui: &mut Ui, leads: &[LeadChip], sections: &[SectionChip]) {
         let ctx = ui.ctx().clone();
         let all = i18n::text(&ctx, "toggles-all");
@@ -240,13 +216,13 @@ impl TogglePage {
         };
 
         let leads = leads.iter().map(|lead| Chip {
-            id: Filter::Only(lead.id),
+            id: Filter::Only(Pick::Lead(lead.id)),
             title: &lead.title,
             count: lead.count.as_deref(),
         });
 
         let sections = sections.iter().map(|chip| Chip {
-            id: Filter::Only(chip.id.as_str()),
+            id: Filter::Only(Pick::Section(&chip.id)),
             title: chip.title.as_str(),
             count: Some(chip.count.as_str()),
         });
@@ -256,11 +232,9 @@ impl TogglePage {
             .chain(sections)
             .collect();
 
-        let current = Filter::from(self.section.as_ref().map(SectionId::as_str));
+        let current = Filter::from(self.section.as_ref().map(Pick::borrowed));
         if let Some(picked) = filter_chips(ui, "toggles-sections", &options, current) {
-            // The catalog checked its ids as it loaded, the leads are the page's.
-            let picked: Option<&str> = picked.into();
-            self.section = picked.and_then(|id| SectionId::new(id).ok());
+            self.section = Option::from(picked).map(Pick::owned);
         }
     }
 
@@ -274,7 +248,7 @@ impl TogglePage {
         if self
             .section
             .as_ref()
-            .is_some_and(|picked| picked.as_str() != section.id)
+            .is_some_and(|picked| picked.borrowed() != Pick::Section(&section.id))
         {
             return false;
         }
@@ -290,7 +264,7 @@ impl TogglePage {
         };
 
         let heights = RowHeights::Measured {
-            estimate: entry::estimate(ui),
+            estimate: estimate(ui),
         };
 
         let _rows = tracing::trace_span!("rows").entered();
@@ -309,42 +283,13 @@ impl TogglePage {
     }
 }
 
-#[derive(Clone, Debug, Default)]
-pub struct Steps(Arc<Listed>);
-
-impl Steps {
-    pub fn is_empty(&self) -> bool {
-        self.0.chips.is_empty()
-    }
-
-    pub fn pairs(&self) -> impl Iterator<Item = (&str, &str)> {
-        self.0
-            .chips
-            .iter()
-            .map(|chip| (chip.id.as_str(), chip.title.as_str()))
-    }
-
-    pub fn len(&self) -> usize {
-        self.0.chips.len()
-    }
-}
-
 /// A catalog text in the user's language, else the catalog's English.
 pub fn catalog_text(ctx: &egui::Context, catalog: CatalogId, id: &str, english: &str) -> String {
     i18n::text_or(ctx, &format!("catalog-{}-{id}", catalog.as_str()), english).into_owned()
 }
 
-/// The ids are literals, so grep and the catalog checks see each one.
-pub(super) const fn problem_id(code: LoadCode) -> &'static str {
-    match code {
-        LoadCode::Unreadable => "toggles-problem-unreadable",
-        LoadCode::Syntax => "toggles-problem-syntax",
-        LoadCode::Invalid => "toggles-problem-invalid",
-    }
-}
-
 fn problem_text(ctx: &egui::Context, problem: &LoadProblem) -> Cow<'static, str> {
-    let reason = i18n::text(ctx, problem_id(problem.code));
+    let reason = catalog_texts::files(ctx, problem);
     i18n::text_with(
         ctx,
         "toggles-problem-reason",
@@ -386,13 +331,29 @@ pub fn shown_count(ctx: &egui::Context, tally: Tally, read: bool) -> Option<Stri
     (tally.total > 0).then(|| count_text(ctx, tally, read))
 }
 
-/// False for a stale id or an unmet entry, whose switch already rests.
+fn notices(ui: &mut Ui, context: &PageContext<'_>, unknown: usize) {
+    if context.probed && unknown > 0 {
+        let count = [("count", Arg::from(unknown))];
+        let text = i18n::text_with(ui.ctx(), "toggles-unknown", &count);
+        if read_again_banner(ui, Tone::Warning, &text, true) {
+            context.commands.send(AppCommand::ReadSystem);
+        }
+
+        ui.add_space(ui.tokens().sizes.card_gap);
+    } else {
+        no_banner(ui);
+    }
+}
+
+/// Whether the page says why. Not for a stale id or an unmet entry, whose
+/// switch already rests.
 pub const fn has_banner(refused: &ToggleRefusal) -> bool {
     match refused.refusal {
         Refusal::Account(_)
         | Refusal::Kernel(_)
         | Refusal::Protected(_)
-        | Refusal::TakesAlong(_) => true,
+        | Refusal::TakesAlong(_)
+        | Refusal::Package(_) => true,
         Refusal::Unknown | Refusal::Unmet => false,
     }
 }

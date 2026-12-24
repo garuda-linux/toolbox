@@ -1,6 +1,7 @@
-//! Creates a user and sets its password at once. Each field says what is
-//! wrong with it while it is typed. Core builds the account from the
-//! fields, so the dialog and the queue apply the same rules.
+//! Creates a user and sets its password at once, a service account without
+//! one. Each field says what is wrong with it while it is typed. Core
+//! builds the account from the fields, so the dialog and the queue apply
+//! the same rules.
 //!
 //! The full name comes first and proposes the login until that is typed
 //! by hand. A failed run opens the dialog again as it was sent, without
@@ -26,7 +27,7 @@ use toolbox_plan::{AccountKind, FullName, GroupName, NewUser, UserName};
 
 use super::password::PasswordPair;
 use super::shell::{ShellDefault, shell_choice};
-use super::{Next, check_with_note, dialog_why, field, note};
+use super::{DialogKind, Next, check_with_note, dialog, field, note};
 use crate::command::UsersCommand;
 use crate::i18n;
 use crate::i18n::Arg;
@@ -84,12 +85,13 @@ impl AddUser {
         let title = i18n::text(ctx, "users-add-title");
         let confirm = i18n::text(ctx, "users-add-confirm");
         let (account, problems) = self.check(ctx, context);
+        let person = self.kind() == AccountKind::Person;
         let agreed = self.password.agreed();
-        let ready = account.is_ok() && agreed && !context.busy;
+        let ready = account.is_ok() && (agreed || !person) && !context.busy;
         let why = self.why(ctx, context, &problems, agreed);
-        let (next, confirmed) = dialog_why(
+        let (next, confirmed) = dialog(
             ctx,
-            "add-user",
+            DialogKind::AddUser,
             (&title, &confirm, ButtonKind::Primary),
             (why.as_deref(), ready),
             |ui| {
@@ -117,11 +119,11 @@ impl AddUser {
             },
         );
 
-        if confirmed && let (Ok(user), Some(password)) = (account, self.password.password()) {
+        if confirmed && let Ok(user) = account {
             self.sent = Some(user.parts().name.clone());
             context.commands.send(UsersCommand::AddUser {
                 user: Box::new(user),
-                password,
+                password: self.password.password().filter(|_| person),
             });
         }
 
@@ -195,7 +197,7 @@ impl AddUser {
             name: &self.name,
             full_name: &self.full_name,
             shell: &self.shell,
-            groups: Some(groups),
+            groups,
             home: &self.home,
             no_home: self.no_home,
             uid: &self.uid,
@@ -223,6 +225,7 @@ impl AddUser {
             rest_ok: problems.full_name.is_none()
                 && problems.home.is_none()
                 && problems.uid.is_none(),
+            kind: self.kind(),
         };
 
         let id = match add_blocker(&form) {
@@ -275,7 +278,9 @@ impl AddUser {
             };
         }
 
-        self.password.show(ui, ctx);
+        if self.kind() == AccountKind::Person {
+            self.password.show(ui, ctx);
+        }
 
         if let Some(group) = view::admin_group(context.snapshot, context.changes) {
             let label = text("users-admin");
@@ -294,7 +299,6 @@ impl AddUser {
     }
 }
 
-/// The ids are literals, so grep and the catalog checks see each one.
 const fn blocker_id(blocker: AddBlocker) -> &'static str {
     match blocker {
         AddBlocker::NoName => "users-add-why-no-name",

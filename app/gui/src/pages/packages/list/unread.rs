@@ -3,14 +3,15 @@
 
 use egui::Ui;
 use toolbox_gui_kit::icons;
-use toolbox_gui_kit::widgets::{SkeletonRows, Tone, card, empty_state_action, skeleton_list};
+use toolbox_gui_kit::widgets::{SkeletonRows, Tone, card, skeleton_list};
 
 use super::super::row;
 use crate::command::PackagesCommand;
 use crate::i18n;
+use crate::i18n::Arg;
 use crate::packages::Packages;
 use crate::pages::PageContext;
-use crate::pages::rows::read_again_banner;
+use crate::pages::rows::{read_again_banner, read_again_state};
 use crate::read::Read;
 
 /// Placeholder rows while the list comes, enough to fill a window.
@@ -37,10 +38,8 @@ fn index_text(context: &PageContext<'_>) -> &'static str {
 
 /// Nothing else shows without the index, so its failure fills the page.
 pub(super) fn unreadable_page(ui: &mut Ui, context: &PageContext<'_>) {
-    let ctx = ui.ctx().clone();
-    let said = i18n::text(&ctx, index_text(context));
-    let again = i18n::text(&ctx, "common-read-again");
-    if empty_state_action(ui, icons::ERROR, &said, "", &again).clicked() {
+    let said = i18n::text(ui.ctx(), index_text(context));
+    if read_again_state(ui, icons::ERROR, &said, "") {
         context.commands.send(PackagesCommand::Refresh);
     }
 }
@@ -49,9 +48,24 @@ pub(super) fn unreadable_index(ui: &mut Ui, context: &PageContext<'_>) {
     unreadable(ui, context, index_text(context));
 }
 
+/// The list lacks the packages of the repositories `names` lists.
+pub(super) fn unread_repositories(ui: &mut Ui, context: &PageContext<'_>, names: &str) {
+    let text = i18n::text_with(
+        ui.ctx(),
+        "packages-repositories-unread",
+        &[("names", Arg::from(names))],
+    );
+
+    warned(ui, context, &text);
+}
+
 pub fn unreadable(ui: &mut Ui, context: &PageContext<'_>, id: &str) {
     let text = i18n::text(ui.ctx(), id);
-    if read_again_banner(ui, Tone::Warning, &text, true) {
+    warned(ui, context, &text);
+}
+
+fn warned(ui: &mut Ui, context: &PageContext<'_>, text: &str) {
+    if read_again_banner(ui, Tone::Warning, text, true) {
         context.commands.send(PackagesCommand::Refresh);
     }
 }

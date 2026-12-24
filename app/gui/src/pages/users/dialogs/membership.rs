@@ -6,12 +6,12 @@ use std::collections::BTreeSet;
 
 use egui::{Context, Ui};
 use toolbox_core::features::users::rows::GroupChoice;
-use toolbox_core::features::users::view;
+use toolbox_core::features::users::{set_groups, view};
 use toolbox_gui_kit::UiExt as _;
 use toolbox_gui_kit::widgets::{ButtonKind, check_row};
 use toolbox_plan::{GroupName, UserName};
 
-use super::{Next, dialog, group_search, note};
+use super::{DialogKind, Next, click_refused, dialog, group_search, note};
 use crate::command::UserEdit;
 use crate::i18n;
 use crate::i18n::Arg;
@@ -59,12 +59,21 @@ impl Membership {
         });
 
         let search = &mut self.search;
-        let ready = picks.chosen != picks.start;
+        let changed = picks.chosen != picks.start;
+        let why = changed
+            .then(|| {
+                click_refused(ctx, context, user, |queued| {
+                    set_groups(&self.user, &picks.chosen, queued, context.snapshot)
+                })
+            })
+            .flatten();
+
+        let ready = changed && why.is_none();
         let (next, confirmed) = dialog(
             ctx,
-            "membership",
+            DialogKind::Membership,
             (&title, &confirm, ButtonKind::Primary),
-            ready,
+            (why.as_deref(), ready),
             |ui| {
                 note(ui, &i18n::text(ctx, "users-groups-note"));
                 ui.add_space(ui.spacing().item_spacing.y);
@@ -110,7 +119,7 @@ fn tick(ui: &mut Ui, choice: &GroupChoice, chosen: &mut BTreeSet<GroupName>) {
     );
 
     let on = choice.primary || chosen.contains(&choice.group);
-    let row = ui.enabled_ui(!choice.primary, |ui| check_row(ui, on, &label, ""));
+    let row = ui.enabled_ui(!choice.primary, |ui| check_row(ui, on, &label));
     if row.inner.clicked() {
         if on {
             chosen.remove(&choice.group);

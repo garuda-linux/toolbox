@@ -11,7 +11,7 @@ use toolbox_core::features::packages::detail::{NAMES_SHOWN, by_kind, shown, targ
 use toolbox_core::features::packages::list::Catalog;
 use toolbox_gui_kit::fonts::{BODY, Weight};
 use toolbox_gui_kit::row_cache::{RowCache, Same};
-use toolbox_gui_kit::widgets::{minor_heading, rich, text_button};
+use toolbox_gui_kit::widgets::{TextRow, TextRows, minor_heading, rich, text_button};
 use toolbox_gui_kit::{UiExt as _, tokens};
 use toolbox_plan::PackageName;
 use toolbox_state::packages::{OptionalDependency, PackageDetails};
@@ -21,6 +21,9 @@ use super::super::{Unfolded, text_line};
 use crate::i18n;
 use crate::i18n::Arg;
 use crate::packages::Details;
+
+/// A box of names is at most this tall, so the parts under it stay in reach.
+const NAMES_HEIGHT: f32 = 240.0;
 
 /// The package each name in the details leads to, as the catalog answers.
 type Targets = BTreeMap<String, PackageName>;
@@ -61,7 +64,7 @@ pub fn show(
 
     let required = names(
         ui,
-        "packages-required-by",
+        ("packages-required-by", &info.name),
         &info.required_by,
         &lookup,
         &mut unfolded.required_by,
@@ -89,9 +92,7 @@ pub fn dependencies<T>(
 where
     T: AsRef<str>,
 {
-    heading(ui, "packages-depends", values.len());
-    if values.is_empty() {
-        none(ui);
+    if !headed(ui, "packages-depends", values.len()) {
         return None;
     }
 
@@ -100,12 +101,7 @@ where
     let mut opened = None;
     text_line(ui, |ui| {
         ui.spacing_mut().item_spacing.x = ui.tokens().sizes.card_gap;
-        for value in part.items {
-            let clicked = name(ui, value, lookup);
-            if opened.is_none() {
-                opened = clicked;
-            }
-        }
+        opened = linked(ui, part.items, lookup);
 
         more(ui, part.hidden, &mut unfolded.depends);
         if kinds.libraries.is_empty() {
@@ -117,21 +113,19 @@ where
             return;
         }
 
-        for value in &kinds.libraries {
-            let clicked = name(ui, value, lookup);
-            if opened.is_none() {
-                opened = clicked;
-            }
-        }
+        let library = linked(ui, &kinds.libraries, lookup);
+        opened = opened.take().or(library);
     });
 
     opened
 }
 
-/// A name that `lookup` answers is a link to that package.
+/// The names of the part `id` of the details of `package`. One that `lookup`
+/// answers is a link to its package. A long list that shows `all` stands in a
+/// box that scrolls on its own.
 pub fn names<T>(
     ui: &mut Ui,
-    id: &str,
+    (id, package): (&str, &PackageName),
     values: &[T],
     lookup: &dyn Fn(&str) -> Option<PackageName>,
     all: &mut bool,
@@ -139,27 +133,54 @@ pub fn names<T>(
 where
     T: AsRef<str>,
 {
-    heading(ui, id, values.len());
-    if values.is_empty() {
-        none(ui);
+    if !headed(ui, id, values.len()) {
         return None;
+    }
+
+    if *all && values.len() > NAMES_SHOWN {
+        return name_rows(ui, (id, package), values, lookup);
     }
 
     let part = shown(values, NAMES_SHOWN, *all);
     let mut opened = None;
     text_line(ui, |ui| {
         ui.spacing_mut().item_spacing.x = ui.tokens().sizes.card_gap;
-        for value in part.items {
-            let clicked = name(ui, value.as_ref(), lookup);
-            if opened.is_none() {
-                opened = clicked;
-            }
-        }
-
+        opened = linked(ui, part.items, lookup);
         more(ui, part.hidden, all);
     });
 
     opened
+}
+
+/// One name per line, only those in sight laid out.
+fn name_rows<T>(
+    ui: &mut Ui,
+    (id, package): (&str, &PackageName),
+    values: &[T],
+    lookup: &dyn Fn(&str) -> Option<PackageName>,
+) -> Option<PackageName>
+where
+    T: AsRef<str>,
+{
+    let title = i18n::text(ui.ctx(), id);
+    let rows = TextRows {
+        salt: id,
+        subject: package.as_str(),
+        name: &title,
+        max_height: NAMES_HEIGHT,
+    };
+
+    let value = |index: usize| values.get(index).map_or("", AsRef::as_ref);
+    let pressed = rows.show(ui, values.len(), |index| {
+        let name = value(index);
+        if lookup(name).is_some() {
+            TextRow::Button(name)
+        } else {
+            TextRow::Plain(name)
+        }
+    })?;
+
+    lookup(value(pressed))
 }
 
 pub fn optional(
@@ -168,9 +189,7 @@ pub fn optional(
     lookup: &dyn Fn(&str) -> Option<PackageName>,
     all: &mut bool,
 ) -> Option<PackageName> {
-    heading(ui, "packages-optional", values.len());
-    if values.is_empty() {
-        none(ui);
+    if !headed(ui, "packages-optional", values.len()) {
         return None;
     }
 
@@ -181,9 +200,7 @@ pub fn optional(
         text_line(ui, |ui| {
             ui.spacing_mut().item_spacing.x = 0.0;
             let clicked = name(ui, value.name.as_str(), lookup);
-            if opened.is_none() {
-                opened = clicked;
-            }
+            opened = opened.take().or(clicked);
 
             if !value.reason.is_empty() {
                 let reason = format!(": {}", value.reason);
@@ -195,6 +212,24 @@ pub fn optional(
     }
 
     more(ui, part.hidden, all);
+    opened
+}
+
+/// The names of a line. Returns the package whose name was clicked.
+fn linked<T>(
+    ui: &mut Ui,
+    values: &[T],
+    lookup: &dyn Fn(&str) -> Option<PackageName>,
+) -> Option<PackageName>
+where
+    T: AsRef<str>,
+{
+    let mut opened = None;
+    for value in values {
+        let clicked = name(ui, value.as_ref(), lookup);
+        opened = opened.or(clicked);
+    }
+
     opened
 }
 
@@ -238,13 +273,17 @@ fn show_all(ui: &mut Ui, (text_id, name_id): (&str, &str), count: usize, all: &m
     }
 }
 
-fn heading(ui: &mut Ui, id: &str, count: usize) {
+/// The heading `id`, with "None" under it for a `count` of zero. Returns
+/// whether there are values to draw.
+fn headed(ui: &mut Ui, id: &str, count: usize) -> bool {
     let title = i18n::text(ui.ctx(), id);
     minor_heading(ui, &title, Some(&count.to_string()));
-}
+    if count > 0 {
+        return true;
+    }
 
-fn none(ui: &mut Ui) {
     let tokens = tokens::current(ui.ctx());
     let text = i18n::text(ui.ctx(), "packages-value-none");
     ui.label(rich(ui, &text, Weight::Regular, BODY, tokens.secondary));
+    false
 }

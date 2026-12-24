@@ -75,3 +75,27 @@ fn a_long_outline_entry_wraps_to_two_lines() {
         "{long:?} is one line, as {short:?}"
     );
 }
+
+/// The open page's fill hides the Highlight line, so the keys' focus on it
+/// shows as a line in its text colour.
+#[test]
+fn the_focused_open_page_shows_a_line_in_its_text_colour() {
+    let mut harness = toolbox_gui_kit::testing::harness(300.0, 100.0).build_ui(|ui| {
+        _ = super::super::contents::entry(ui, "Kernels", true);
+    });
+
+    harness.run();
+    harness.key_press(egui::Key::Tab);
+    harness.run();
+
+    let entry = harness.get_by_role_and_label(Role::Link, "Kernels").rect();
+    let ink = toolbox_gui_kit::tokens::current(&harness.ctx).on_tint;
+    let inset = f32::from(toolbox_gui_kit::theme::RADIUS);
+    let lines = toolbox_gui_kit::testing::lines_in(&harness, ink);
+    let [[start, end]] = lines[..] else {
+        panic!("one line: {lines:?}");
+    };
+
+    assert!((start.y - (entry.bottom() - 0.5)).abs() < 0.01);
+    assert!((start.x.min(end.x) - (entry.left() + inset)).abs() < 0.01);
+}

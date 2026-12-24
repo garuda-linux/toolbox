@@ -2,7 +2,7 @@
 //! Closing the dialog drops the text.
 
 use egui::{Context, Id, Label, TextEdit, Ui};
-use toolbox_core::features::configs::viewing::{Phase, Viewing};
+use toolbox_core::features::configs::viewing::{View, Viewed};
 use toolbox_gui_kit::UiExt as _;
 use toolbox_gui_kit::widgets::{
     ButtonKind, DialogWidth, Modal, Tone, banner, loading_label, pill_button, pill_width,
@@ -18,17 +18,19 @@ use crate::pages::PageContext;
 /// The frame `text_box` draws above and below its scrolled room.
 const BOX_PADDING: f32 = 20.0;
 
-pub fn show(ctx: &Context, context: &PageContext<'_>, viewing: &Viewing) {
-    let path = viewing.path().map(ToString::to_string).unwrap_or_default();
-    let title = i18n::text_with(ctx, "configs-view-title", &[("path", Arg::from(&path))]);
-    let close = i18n::text(ctx, "dialog-close");
-
+/// Nothing without a file to show.
+pub fn show(ctx: &Context, context: &PageContext<'_>, view: &View) {
     // Only a read text needs the width, a line saying it is read or why
     // it was not fits a small dialog.
-    let width = match viewing.phase() {
-        Phase::Shown => DialogWidth::Wide,
-        Phase::Idle | Phase::Reading | Phase::Failed => DialogWidth::Small,
+    let (path, read, width) = match view {
+        View::Idle => return,
+        View::Shown(path, read) => (path, Some(read), DialogWidth::Wide),
+        View::Reading(path) | View::Failed(path, _) => (path, None, DialogWidth::Small),
     };
+
+    let path = path.to_string();
+    let title = i18n::text_with(ctx, "configs-view-title", &[("path", Arg::from(&path))]);
+    let close = i18n::text(ctx, "dialog-close");
 
     let outcome = Modal::new(Id::unique("toolbox_gui::configs::view"), &title)
         .title_bar(&close)
@@ -36,8 +38,8 @@ pub fn show(ctx: &Context, context: &PageContext<'_>, viewing: &Viewing) {
         .show(ctx, |ui| {
             super::stacked(
                 ui,
-                |ui| body(ui, viewing, &path),
-                |ui| buttons(ui, context, viewing),
+                |ui| body(ui, view, &path),
+                |ui| buttons(ui, context, read),
             )
         });
 
@@ -46,32 +48,26 @@ pub fn show(ctx: &Context, context: &PageContext<'_>, viewing: &Viewing) {
     }
 }
 
-fn body(ui: &mut Ui, viewing: &Viewing, path: &str) {
+fn body(ui: &mut Ui, view: &View, path: &str) {
     let ctx = ui.ctx().clone();
-    match viewing.phase() {
-        Phase::Idle => {}
-        Phase::Reading => {
+    match view {
+        View::Idle => {}
+        View::Reading(_) => {
             let text =
                 i18n::text_with(&ctx, "configs-status-reading", &[("path", Arg::from(path))]);
 
             loading_label(ui, &text);
         }
-        Phase::Failed => {
-            if let Some(problem) = viewing.problem() {
-                let text = texts::view_problem(&ctx, problem.code, path);
-                banner(ui, Tone::Error, &text, &[]);
-            }
+        View::Failed(_, problem) => {
+            let text = texts::view_problem(&ctx, problem.code, path);
+            banner(ui, Tone::Error, &text, &[]);
         }
-        Phase::Shown => shown(ui, viewing, path),
+        View::Shown(_, read) => shown(ui, read, path),
     }
 }
 
-fn shown(ui: &mut Ui, viewing: &Viewing, path: &str) {
+fn shown(ui: &mut Ui, read: &Viewed, path: &str) {
     let ctx = ui.ctx().clone();
-    let Some(read) = viewing.viewed() else {
-        return;
-    };
-
     let target = read.path.to_string();
     if target != path {
         let text = i18n::text_with(
@@ -107,10 +103,9 @@ fn shown(ui: &mut Ui, viewing: &Viewing, path: &str) {
 }
 
 /// Copy all, once a text was read, and Close.
-fn buttons(ui: &mut Ui, context: &PageContext<'_>, viewing: &Viewing) -> bool {
+fn buttons(ui: &mut Ui, context: &PageContext<'_>, read: Option<&Viewed>) -> bool {
     let ctx = ui.ctx().clone();
     let text = |id: &str| i18n::text(&ctx, id);
-    let read = viewing.viewed();
     let copy_all = read.map(|_| text("configs-copy-all"));
     let close = text("configs-close");
     let widths: Vec<f32> = copy_all
@@ -127,7 +122,7 @@ fn buttons(ui: &mut Ui, context: &PageContext<'_>, viewing: &Viewing) -> bool {
                 &ctx,
                 context.commands,
                 read.content.as_str(),
-                "configs-copied",
+                "common-copied",
             );
         }
 

@@ -24,7 +24,7 @@ fn current() -> String {
     PACMAN_CONF.replacen("\nColor\n", "\n#Color\n", 1)
 }
 
-fn pair(current: Option<String>) -> MergePair {
+pub(super) fn pair(current: Option<String>) -> MergePair {
     MergePair {
         copy: MergeCopy::new(COPY).unwrap(),
         copied: Ok(ConfigText::new(PACMAN_CONF).unwrap()),

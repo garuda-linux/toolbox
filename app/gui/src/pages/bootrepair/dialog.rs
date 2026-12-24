@@ -8,8 +8,8 @@ use toolbox_core::features::bootrepair::page::Offer;
 use toolbox_core::features::bootrepair::{Target, page, rebuild_esp};
 use toolbox_gui_kit::UiExt as _;
 use toolbox_gui_kit::widgets::{
-    ButtonKind, Confirmation, DialogWidth, Modal, PropertyTexts, SecretText, SecretTexts, Tone,
-    banner, forget_text, form_row, property_list, run_now_buttons, secret_field,
+    ButtonKind, Confirmation, DialogWidth, Modal, SecretText, SecretTexts, Tone, banner,
+    forget_text, form_row, property_list, run_now_buttons, secret_field,
 };
 use toolbox_plan::{MAX_PASSWORD_BYTES, Password, RepairRoot, RootLayout};
 use toolbox_state::bootrepair::{Encryption, RepairFacts, System};
@@ -85,7 +85,7 @@ impl Dialog {
 
         let title = i18n::text(ctx, title);
         let confirm = i18n::text(ctx, confirm);
-        let cancel = i18n::text(ctx, "repair-cancel");
+        let cancel = i18n::text(ctx, "common-cancel");
         let close = i18n::text(ctx, "dialog-close");
         let locked = system.encryption == Encryption::Locked;
         let ready = !context.busy && (!locked || self.passphrase_ok);
@@ -140,17 +140,10 @@ impl Dialog {
             text("repair-fact-layout"),
         );
 
-        // No value of the list is copied, so its copy words never show.
-        let no_copy = |_: &str| String::new();
-        let words = PropertyTexts {
-            copy: &no_copy,
-            copied: "",
-        };
-
         // The list sets its own row gap, which must not reach the
         // sentences below.
         ui.scope(|ui| {
-            property_list(ui, words, |list| {
+            property_list(ui, None, |list| {
                 list.row(&writes, &said.writes);
                 list.row(&disk, &said.disk);
                 list.row(&name, system.device());

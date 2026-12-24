@@ -7,7 +7,7 @@ use egui::{Context, Id, TextBuffer, Ui};
 use toolbox_gui_kit::widgets::{ButtonKind, SecretText, forget_text};
 use toolbox_plan::{InvalidPasswordError, MAX_PASSWORD_BYTES, Password, UserName};
 
-use super::{Next, busy_why, dialog_why, note, password_field};
+use super::{DialogKind, Next, busy_why, dialog, note, password_field};
 use crate::command::UsersCommand;
 use crate::i18n;
 use crate::i18n::Arg;
@@ -46,9 +46,9 @@ impl PasswordForm {
         let ready = self.pair.agreed() && !context.busy;
         let why = busy_why(ctx, context);
         let pair = &mut self.pair;
-        let (next, confirmed) = dialog_why(
+        let (next, confirmed) = dialog(
             ctx,
-            "password",
+            DialogKind::Password,
             (&title, &confirm, ButtonKind::Primary),
             (why.as_deref(), ready),
             |ui| {
@@ -126,9 +126,9 @@ impl PasswordPair {
     }
 
     pub fn password(&self) -> Option<Password> {
-        check(self.first.as_str(), self.second.as_str())
+        self.check
             .agreed
-            .then(|| Password::new(self.first.as_str().to_owned()).ok())
+            .then(|| Password::for_account(self.first.as_str().to_owned()).ok())
             .flatten()
     }
 
@@ -156,7 +156,7 @@ impl Default for PasswordPair {
 }
 
 fn check(first: &str, second: &str) -> Check {
-    let valid = Password::new(first.to_owned());
+    let valid = Password::for_account(first.to_owned());
     let differ = first != second;
     Check {
         agreed: valid.is_ok() && !differ,

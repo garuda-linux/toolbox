@@ -9,24 +9,23 @@ use egui::Ui;
 use toolbox_core::features::packages::list::{Catalog, Filter, View};
 use toolbox_gui_kit::row_cache::Same;
 use toolbox_gui_kit::widgets::{
-    ListItem, RowHeights, RowList, Rows, Tone, dimmed, empty_state, page_toolbar,
+    ListItem, RowHeights, RowList, Rows, dimmed, empty_state, no_banner, page_toolbar,
 };
 use toolbox_gui_kit::{UiExt as _, icons};
 use toolbox_plan::PackageName;
 use toolbox_services::home::Updates;
 pub use unread::unreadable;
-use unread::{placeholder, unreadable_index, unreadable_page};
+use unread::{placeholder, unread_repositories, unreadable_index, unreadable_page};
 
 use super::row::{self, PackageRow, Row};
-use super::{PackagesPage, Side, aur, shows_aur};
+use super::{PackagesPage, Side, aur};
 use crate::command::PackagesCommand;
 use crate::i18n;
+use crate::i18n::Arg;
 use crate::packages::Packages;
-use crate::page::PageId;
 use crate::pages::PageContext;
 use crate::pages::header::{refresh_header_reading, search};
-use crate::pages::rows::refused_page_banner;
-use crate::pages::search_empty::search_empty_state;
+use crate::pages::search_empty::{echoed, hidden_matches_state, search_empty_state};
 use crate::read::Read;
 
 /// The rows of `places` in `entries`, each built only when the list draws
@@ -61,39 +60,34 @@ pub fn header(page: &mut PackagesPage, ui: &mut Ui, context: &PageContext<'_>) {
     let packages = context.service::<Packages>();
     let reading = packages.reading();
     let listed = matches!(packages.index(), Read::Known(_))
-        || (shows_aur(context) && matches!(packages.aur(), Read::Known(_)));
+        || (context.shows_aur() && matches!(packages.aur(), Read::Known(_)));
 
     if refresh_header_reading(
         ui,
         ("page-packages", "page-packages-subtitle"),
-        "packages-refresh",
         reading,
+        |ui| {
+            // The search narrows a list, so it waits for one.
+            page_toolbar(
+                ui,
+                page,
+                |page, ui| {
+                    ui.enabled_ui(listed, |ui| {
+                        _ = search(ui, &mut page.search, "packages-search", "packages-search");
+                    });
+                },
+                |_, _| {},
+            );
+        },
     ) {
         context.commands.send(PackagesCommand::Refresh);
     }
-
-    // The search narrows a list, so it waits for one.
-    page_toolbar(
-        ui,
-        page,
-        |page, ui| {
-            ui.enabled_ui(listed, |ui| {
-                _ = search(
-                    ui,
-                    &mut page.search,
-                    "packages-search",
-                    "packages-search-hint",
-                );
-            });
-        },
-        |_, _| {},
-    );
 }
 
 /// The list's top, which spans the page above both columns: the chips, the
 /// AUR's lines and the notice of a repository index that cannot be read.
 pub fn top(page: &mut PackagesPage, ui: &mut Ui, context: &PageContext<'_>) {
-    let aur_on = shows_aur(context);
+    let aur_on = context.shows_aur();
     if !aur_on && page.filter == Filter::Aur {
         page.filter = Filter::Installed;
     }
@@ -101,6 +95,13 @@ pub fn top(page: &mut PackagesPage, ui: &mut Ui, context: &PageContext<'_>) {
     match context.service::<Packages>().index() {
         Read::Known(catalog) => {
             let catalog = Arc::clone(catalog);
+            if let Some(names) = catalog.unread().named() {
+                unread_repositories(ui, context, &names);
+                ui.add_space(ui.tokens().sizes.header_gap);
+            } else {
+                no_banner(ui);
+            }
+
             known_top(page, ui, context, &catalog, false);
         }
         Read::NotAsked | Read::Loading => {
@@ -112,7 +113,7 @@ pub fn top(page: &mut PackagesPage, ui: &mut Ui, context: &PageContext<'_>) {
             page.filter = Filter::Aur;
             unreadable_index(ui, context);
             ui.add_space(ui.tokens().sizes.header_gap);
-            let catalog = Arc::new(Catalog::default());
+            let catalog = Arc::clone(&page.unread_index);
             known_top(page, ui, context, &catalog, true);
         }
     }
@@ -121,7 +122,7 @@ pub fn top(page: &mut PackagesPage, ui: &mut Ui, context: &PageContext<'_>) {
 /// The list's column under the top: the rows, or the state that stands in
 /// for them while the index is read or cannot be.
 pub fn column(page: &mut PackagesPage, ui: &mut Ui, context: &PageContext<'_>) {
-    let aur_on = shows_aur(context);
+    let aur_on = context.shows_aur();
     match context.service::<Packages>().index() {
         Read::Known(catalog) => {
             let catalog = Arc::clone(catalog);
@@ -130,7 +131,7 @@ pub fn column(page: &mut PackagesPage, ui: &mut Ui, context: &PageContext<'_>) {
         Read::NotAsked | Read::Loading => placeholder(ui, "packages-loading", page.open.is_some()),
         Read::Unavailable | Read::Failed if !aur_on => unreadable_page(ui, context),
         Read::Unavailable | Read::Failed => {
-            let catalog = Arc::new(Catalog::default());
+            let catalog = Arc::clone(&page.unread_index);
             known_column(page, ui, context, &catalog, aur_on);
         }
     }
@@ -145,16 +146,18 @@ fn known_top(
     catalog: &Arc<Catalog>,
     unread: bool,
 ) {
-    let aur_on = shows_aur(context);
+    let aur_on = context.shows_aur();
     let updates = Updates::of(context.home.status_read());
     let view = view_of(page, catalog, &updates, context);
     let aur_rows = aur_on.then(|| aur::rows_of(page, context)).flatten();
     let counts = ChipCounts {
         repository: (!unread).then_some(view.counts),
         updates_known: updates.is_known(),
-        aur: aur_on.then(|| AurChip {
-            count: aur_rows.as_ref().map(|rows| rows.len()),
-        }),
+        aur: match &aur_rows {
+            Some(rows) => AurChip::Counted(rows.len()),
+            None if aur_on => AurChip::Reading,
+            None => AurChip::Off,
+        },
     };
 
     filters(page, ui, counts);
@@ -188,7 +191,12 @@ fn known_column(
 
     let view = view_of(page, catalog, &updates, context);
     if view.rows.is_empty() {
-        nothing(page, ui);
+        if view.counts.all > 0 && !page.search.trim().is_empty() {
+            hidden_matches(page, ui, view.counts.all);
+        } else {
+            nothing(page, ui);
+        }
+
         return;
     }
 
@@ -301,6 +309,23 @@ fn updates_read(ui: &mut Ui, context: &PageContext<'_>, updates: &Updates, compa
     }
 }
 
+/// The empty state of a search whose `matches` the picked chip all hides.
+fn hidden_matches(page: &mut PackagesPage, ui: &mut Ui, matches: usize) {
+    let ctx = ui.ctx().clone();
+    let chip = i18n::text(&ctx, chips::title_id(page.filter));
+    let echo = echoed(page.search.trim());
+    let title = i18n::text_with(
+        &ctx,
+        "packages-nothing-in-filter",
+        &[("filter", Arg::from(&*chip)), ("search", Arg::from(&echo))],
+    );
+
+    let detail = i18n::text(&ctx, "packages-nothing-in-filter-detail");
+    if hidden_matches_state(ui, (&title, &detail), matches) {
+        page.filter = Filter::All;
+    }
+}
+
 pub fn nothing(page: &mut PackagesPage, ui: &mut Ui) {
     let ctx = ui.ctx().clone();
     let search = page.search.trim().to_owned();
@@ -327,15 +352,4 @@ pub fn nothing(page: &mut PackagesPage, ui: &mut Ui) {
     if search_empty_state(ui, &search, &detail) {
         page.search.clear();
     }
-}
-
-pub fn refusal(ui: &mut Ui, context: &PageContext<'_>) {
-    let refused = context.service::<Packages>().refusal();
-    refused_page_banner(
-        ui,
-        context,
-        refused,
-        Tone::Error,
-        (PageId::Packages, "packages-dismiss"),
-    );
 }

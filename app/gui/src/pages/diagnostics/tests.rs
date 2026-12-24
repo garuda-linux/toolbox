@@ -8,7 +8,7 @@ use std::sync::Arc;
 
 use egui::accesskit::Role;
 use egui_kittest::Harness;
-use egui_kittest::kittest::Queryable as _;
+use egui_kittest::kittest::{NodeT as _, Queryable as _};
 use parking_lot::Mutex;
 use toolbox_gui_kit::widgets::ButtonKind;
 use toolbox_privatebin::Paste;
@@ -116,7 +116,7 @@ fn a_running_full_report_names_its_part_and_its_row_cancels_it() {
 
     assert!(
         harness
-            .query_by_label_contains("Collecting Journal (3 of 6)")
+            .query_by_label_contains("Collecting Journal (4 of 6)")
             .is_some()
     );
     assert!(harness.query_by_label("Collect Full report").is_none());
@@ -185,6 +185,28 @@ fn a_refused_collection_says_why() {
 }
 
 #[test]
+fn a_missing_log_is_told_from_a_missing_program() {
+    for (collector, why) in [
+        (
+            Collector::PacmanLog,
+            "pacman log is not available on this system. /var/log/pacman.log is missing.",
+        ),
+        (
+            Collector::Inxi,
+            "System information is not available on this system. The program it needs is not installed.",
+        ),
+    ] {
+        let harness = page(Page {
+            state: State::Unavailable,
+            selection: Some(Selection::One(collector)),
+            ..Page::default()
+        });
+
+        assert!(harness.query_by_label(why).is_some(), "{why}");
+    }
+}
+
+#[test]
 fn an_upload_is_one_row_with_the_delete_link_in_its_menu() {
     let mut harness = page(uploaded());
 
@@ -227,6 +249,32 @@ fn an_upload_is_one_row_with_the_delete_link_in_its_menu() {
         sent(&harness),
         [Command::from(DiagnosticsCommand::HideShare)]
     );
+}
+
+#[test]
+fn collecting_waits_for_a_running_upload_and_says_so_on_hover() {
+    let mut harness = page(Page {
+        share: Upload::Running,
+        ..report()
+    });
+
+    harness.get_by_label("Collect Another Report").click();
+    harness.run_steps(5);
+
+    let collect = harness.get_by_label("Collect Kernel log");
+    assert!(collect.accesskit_node().is_disabled());
+
+    collect.hover();
+    harness.run_steps(60);
+    assert!(
+        harness
+            .query_by_label("Waits until the upload is done.")
+            .is_some()
+    );
+
+    harness.get_by_label("Collect Kernel log").click();
+    harness.run_steps(5);
+    assert_eq!(sent(&harness), []);
 }
 
 #[test]

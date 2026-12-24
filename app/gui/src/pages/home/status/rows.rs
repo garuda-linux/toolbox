@@ -1,18 +1,18 @@
 use egui::Ui;
 use toolbox_core::features::maintenance::page::{PageTool, installed};
 use toolbox_core::features::maintenance::{
-    CLEANUP_OPERATIONS, RunNow, Tool, cleanup_queued, upgrade_queued,
+    CLEANUP_OPERATIONS, Operation, RunNow, Tool, cleanup_queued, upgrade_queued,
 };
 use toolbox_core::features::status::cleanup_detail_id;
 use toolbox_gui_kit::widgets::{ActionRow, ButtonKind, pill_button, run_now_button, text_button};
-use toolbox_gui_kit::{UiExt as _, icons};
+use toolbox_gui_kit::{Loadable, UiExt as _, icons};
 use toolbox_plan::UnitName;
-use toolbox_services::home::Overview;
+use toolbox_services::home::{Overview, leftovers};
 use toolbox_system::HealthLevel;
 
 use super::super::HomePage;
 use super::{run_button, run_row};
-use crate::command::{HomeCommand, MaintenanceCommand, UiCommand};
+use crate::command::{HomeCommand, MaintenanceCommand, Reveal, UiCommand};
 use crate::home::Home;
 use crate::i18n;
 use crate::i18n::Arg;
@@ -45,7 +45,7 @@ pub(super) fn updates(
         .show_with_body(
             ui,
             |ui| {
-                ui.horizontal(|ui| {
+                ui.horizontal_wrapped(|ui| {
                     if text_button(ui, &queue, &queue).clicked() {
                         let wish = toolbox_plan::Toggle::from_on(!queued);
                         context.commands.send(HomeCommand::QueueUpgrade(wish));
@@ -152,7 +152,6 @@ pub(super) fn merges(
         .detail(&files.join("\n"))
         .show(ui, |ui| {
             ui.horizontal(|ui| {
-                // Menu before button, as on every page.
                 if meld {
                     more(ui, &title, |ui| {
                         if item(ui, "home-merges-meld", !context.busy) {
@@ -255,13 +254,14 @@ pub(super) fn services(ui: &mut Ui, context: &PageContext<'_>, overview: &Overvi
         .show(ui, |ui| {
             let open = i18n::text(&ctx, "home-services-button");
             if pill_button(ui, &open, ButtonKind::Soft).clicked() {
-                context.commands.send(UiCommand::Navigate(PageId::Services));
+                context.commands.send(Reveal::FailedServices);
             }
         });
 }
 
 /// Queues removing the orphans and cleaning the cache together, or takes
-/// both back, so they wait for the review like on Maintenance.
+/// both back, so they wait for the review like on Maintenance. Without an
+/// orphan only the cache is queued.
 pub(super) fn cleanup(ui: &mut Ui, context: &PageContext<'_>, overview: &Overview<'_>) {
     let ctx = ui.ctx().clone();
     let title = i18n::text(&ctx, "home-cleanup");
@@ -288,7 +288,15 @@ pub(super) fn cleanup(ui: &mut Ui, context: &PageContext<'_>, overview: &Overvie
             };
 
             if pill_button(ui, &i18n::text(&ctx, id), ButtonKind::Soft).clicked() {
-                for operation in CLEANUP_OPERATIONS {
+                let facts = context.home.facts.and_then(Loadable::get);
+                let needless = |operation: Operation| {
+                    facts.is_some_and(|facts| operation.needless(leftovers(facts)))
+                };
+
+                for operation in CLEANUP_OPERATIONS
+                    .into_iter()
+                    .filter(|operation| queued || !needless(*operation))
+                {
                     context.commands.send(MaintenanceCommand::Queue {
                         operation,
                         on: toolbox_plan::Toggle::from_on(!queued),

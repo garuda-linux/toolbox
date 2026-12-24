@@ -1,4 +1,3 @@
-use egui::accesskit::Role;
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
 use toolbox_core::features::configs::viewing::Viewing;
 
@@ -11,7 +10,7 @@ fn only_the_file_under_review_can_be_edited_again() {
     harness.run();
 
     let offered: Vec<bool> = harness
-        .query_all_by_role_and_label(Role::Button, "Edit")
+        .query_all_by_label_contains("Edit, ")
         .map(|button| !button.accesskit_node().is_disabled())
         .collect();
 
@@ -28,7 +27,7 @@ fn a_frame_with_the_same_inputs_builds_no_config_rows() {
     harness.step();
     assert_eq!(harness.state().page.rows.builds(), built);
 
-    harness.get_by_label("Show the Files").click();
+    harness.get_by_label_contains("Show the Files, ").click();
     harness.run();
     assert_eq!(harness.state().page.rows.builds(), built + 1);
     assert!(super::shows(&harness, "audio.conf"));
@@ -41,7 +40,7 @@ fn a_frame_with_the_same_inputs_builds_no_config_rows() {
 #[test]
 fn the_files_of_an_opened_folder_are_indented_under_it() {
     let mut harness = page(listed());
-    harness.get_by_label("Show the Files").click();
+    harness.get_by_label_contains("Show the Files, ").click();
     harness.run();
 
     // The row's own node starts at the card's edge, its title further in.
@@ -57,4 +56,15 @@ fn the_files_of_an_opened_folder_are_indented_under_it() {
         file > folder + 8.0,
         "audio.conf at {file}, its folder at {folder}"
     );
+}
+
+#[test]
+fn a_frame_with_the_same_comparison_measures_no_review_rows() {
+    let mut harness = page(listed().with(reviewing(), Viewing::default()));
+    let measured = harness.state().page.measured.builds();
+    assert_eq!(measured, 1);
+
+    harness.step();
+    harness.step();
+    assert_eq!(harness.state().page.measured.builds(), measured);
 }

@@ -15,18 +15,16 @@ use std::borrow::Cow;
 
 use egui::Ui;
 use strum::VariantArray as _;
-use toolbox_core::features::maintenance::page::LaunchCause;
-use toolbox_gui_kit::UiExt as _;
 use toolbox_gui_kit::icons::Icon;
 use toolbox_gui_kit::widgets::{
-    ActionRow, ButtonKind, SkeletonRows, Tone, card, pill_button_at_least, push_height, row_height,
-    section_intro, skeleton_list, text_block_height_with,
+    ActionRow, SkeletonRows, Tone, card, no_banner, push_height, row_height, skeleton_list,
+    text_block_height_with,
 };
 use toolbox_system::mirrors::{RankError, StartError};
 
 use super::header::{TabText, TabbedIds, tabbed_header_reading};
 use super::merges::{self, MergeDialog};
-use super::rows::refusal_banner;
+use super::rows::{read_again_banner, refusal_banner};
 use super::{PageContext, PageView, plan_running};
 use crate::command::{HomeCommand, MaintenanceCommand};
 use crate::i18n;
@@ -72,6 +70,10 @@ impl MaintenancePage {
         self.tab = tab;
     }
 
+    pub(super) fn typed_merges(&self) -> impl Iterator<Item = &str> {
+        self.merges.iter().flat_map(MergeDialog::typed)
+    }
+
     const fn close_questions(&mut self) {
         self.asking = None;
     }
@@ -91,11 +93,10 @@ impl PageView for MaintenancePage {
             title: "page-maintenance",
             subtitle: "page-maintenance-subtitle",
             tabs: "maintenance-tabs",
-            refresh: "maintenance-refresh",
         };
 
         let reading = context.home.programs.is_none() && !context.home.programs_failed;
-        let done = tabbed_header_reading(ui, ids, Tab::VARIANTS, self.tab, reading);
+        let done = tabbed_header_reading(ui, ids, Tab::VARIANTS, (self.tab, reading), |_| {});
         if let Some(picked) = done.picked.filter(|picked| *picked != self.tab) {
             self.show_tab(picked);
         }
@@ -133,25 +134,18 @@ impl PageView for MaintenancePage {
 /// dismissed.
 fn problem(ui: &mut Ui, context: &PageContext<'_>) {
     let Some(problem) = context.service::<Maintenance>().problem() else {
+        no_banner(ui);
         return;
     };
 
     let ctx = ui.ctx().clone();
     let text = match problem {
-        MaintenanceProblem::Launch {
-            tool,
-            cause,
-            reason,
-        } => {
-            let id = match cause {
-                LaunchCause::AbsentAfterInstall => "maintenance-problem-launch-absent",
-            };
-
+        MaintenanceProblem::Absent { tool, program } => {
             let name = i18n::text(&ctx, tool.text_id());
             i18n::text_with(
                 &ctx,
-                id,
-                &[("tool", Arg::from(&name)), ("reason", Arg::from(reason))],
+                "maintenance-problem-launch-absent",
+                &[("tool", Arg::from(&name)), ("program", Arg::from(program))],
             )
         }
         MaintenanceProblem::Mirrors(problem) => {
@@ -179,10 +173,10 @@ fn problem(ui: &mut Ui, context: &PageContext<'_>) {
 
             i18n::text_with(&ctx, id, &[("reason", Arg::from(&reason))])
         }
-        MaintenanceProblem::Busy => i18n::text(&ctx, "maintenance-problem-busy"),
+        MaintenanceProblem::Busy => i18n::text(&ctx, "common-busy-not-started"),
     };
 
-    if refusal_banner(ui, Tone::Error, &text, "maintenance-problem-dismiss") {
+    if refusal_banner(ui, Tone::Error, &text) {
         context.commands.send(MaintenanceCommand::DismissProblem);
     }
 }
@@ -197,13 +191,6 @@ fn start_words(ctx: &egui::Context, start: &StartError) -> Cow<'static, str> {
     }
 }
 
-fn heading(ui: &mut Ui, id: &str) {
-    let ctx = ui.ctx().clone();
-    let title = i18n::text(&ctx, id);
-    let detail = i18n::text(&ctx, &format!("{id}-detail"));
-    section_intro(ui, &title, &detail);
-}
-
 fn row(ui: &mut Ui, icon: Icon, id: &str, detail: &str, actions: impl FnOnce(&mut Ui)) {
     let title = i18n::text(ui.ctx(), id);
     ActionRow::new(icon, &title)
@@ -211,9 +198,19 @@ fn row(ui: &mut Ui, icon: Icon, id: &str, detail: &str, actions: impl FnOnce(&mu
         .show(ui, actions);
 }
 
-/// `count` placeholder rows of a card whose programs are still looked
-/// for, named by the section's title `id`.
-fn waiting(ui: &mut Ui, id: &str, count: usize) {
+/// What stands in for a card whose programs are not known: `count`
+/// placeholder rows named by the section's title `id`, or the notice that
+/// the look for them failed.
+fn waiting(ui: &mut Ui, context: &PageContext<'_>, id: &str, count: usize) {
+    if context.home.programs_failed {
+        let text = i18n::text(ui.ctx(), "maintenance-programs-failed");
+        if read_again_banner(ui, Tone::Warning, &text, true) {
+            context.commands.send(MaintenanceCommand::Refresh);
+        }
+
+        return;
+    }
+
     let name = i18n::text(ui.ctx(), id);
     let rows = SkeletonRows {
         count,
@@ -222,20 +219,4 @@ fn waiting(ui: &mut Ui, id: &str, count: usize) {
     };
 
     card(ui, |ui| skeleton_list(ui, rows, &name));
-}
-
-/// A plan button at least `width` wide, for a column of buttons that share one width.
-fn plan_button_at_least(
-    ui: &mut Ui,
-    context: &PageContext<'_>,
-    id: &str,
-    kind: ButtonKind,
-    width: f32,
-) -> bool {
-    let text = i18n::text(ui.ctx(), id);
-    ui.enabled_ui(!context.busy, |ui| {
-        pill_button_at_least(ui, &text, kind, width)
-    })
-    .inner
-    .clicked()
 }

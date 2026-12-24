@@ -1,7 +1,7 @@
 //! The fields behind More options: home folder, user id, the kind of
 //! account and the other groups.
 
-use egui::{Context, Ui};
+use egui::{Context, Id, Ui, UiBuilder};
 use toolbox_core::features::users::view;
 use toolbox_gui_kit::UiExt as _;
 use toolbox_gui_kit::widgets::check_row;
@@ -31,15 +31,22 @@ impl AddUser {
             &mut self.uid,
             problems.uid.as_deref(),
         );
-        for (on, id) in [
-            (&mut self.no_home, "users-no-home"),
-            (&mut self.system, "users-system"),
-        ] {
-            let detail = text(&format!("{id}-detail"));
-            if check_with_note(ui, *on, &text(id), &detail) {
-                *on = !*on;
+
+        // Each box shows or hides fields above, which would renumber both and
+        // drop the focus of the one just pressed. egui mixes the number into a
+        // pushed id too.
+        let boxes = UiBuilder::new().scope_id(Id::unique("toolbox_gui::users::add_kind"));
+        ui.scope_builder(boxes, |ui| {
+            for (on, id) in [
+                (&mut self.no_home, "users-no-home"),
+                (&mut self.system, "users-system"),
+            ] {
+                let detail = text(&format!("{id}-detail"));
+                if check_with_note(ui, *on, &text(id), &detail) {
+                    *on = !*on;
+                }
             }
-        }
+        });
 
         ui.add_space(ui.tokens().sizes.card_gap);
     }
@@ -55,7 +62,7 @@ impl AddUser {
         // inside it: the search above narrows a system's dozens of groups.
         for group in names.iter().filter(|group| Some(*group) != admin) {
             let on = self.groups.contains(group);
-            let box_row = check_row(ui, on, group.as_str(), "");
+            let box_row = check_row(ui, on, group.as_str());
             if box_row.gained_focus() {
                 box_row.scroll_to_me(None);
             }

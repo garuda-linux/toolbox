@@ -2,11 +2,10 @@
 
 use egui::Ui;
 use toolbox_core::features::maintenance::RunNow;
-use toolbox_gui_kit::fonts::{SECTION, Weight};
 use toolbox_gui_kit::widgets::{
-    ActionRow, ButtonKind, Place, Tone, card, card_row, pill_button, rich,
+    ActionRow, ButtonKind, Place, Tone, card, card_row, large_heading, no_banner, pill_button,
 };
-use toolbox_gui_kit::{UiExt as _, icons, tokens};
+use toolbox_gui_kit::{UiExt as _, icons};
 use toolbox_services::programs::Installed;
 
 use super::status::run_row;
@@ -18,10 +17,9 @@ use crate::pages::rows::read_again_banner;
 /// The installer and the repair shell, each where its program exists.
 pub fn live(ui: &mut Ui, context: &PageContext<'_>) {
     let ctx = ui.ctx().clone();
-    let programs = context.home.programs.cloned().unwrap_or_default();
-
-    let installer = programs.installer == Installed::Found;
-    let chroot = programs.chroot == Installed::Found;
+    let programs = context.home.programs;
+    let installer = programs.is_some_and(|programs| programs.installer == Installed::Found);
+    let chroot = programs.is_some_and(|programs| programs.chroot == Installed::Found);
     let tools = installer || chroot;
     if !tools && !context.home.programs_failed {
         return;
@@ -37,6 +35,8 @@ pub fn live(ui: &mut Ui, context: &PageContext<'_>) {
         }
 
         ui.add_space(ui.tokens().sizes.card_gap);
+    } else {
+        no_banner(ui);
     }
 
     if !tools {
@@ -76,7 +76,6 @@ pub fn live(ui: &mut Ui, context: &PageContext<'_>) {
 }
 
 pub(super) fn heading(ui: &mut Ui, id: &str) {
-    let tokens = tokens::current(ui.ctx());
     let text = i18n::text(ui.ctx(), id);
-    ui.label(rich(ui, &text, Weight::Bold, SECTION, tokens.text));
+    large_heading(ui, &text, 2);
 }

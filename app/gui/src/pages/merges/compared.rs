@@ -85,7 +85,11 @@ fn every_change(
         }
 
         if pill_button(ui, &label("home-merges-edit"), ButtonKind::Ghost).clicked() {
-            asked = Some(Asked::Edit(edit_start(merged, files.current, files.copied)));
+            asked = Some(Asked::Edit(edit_start(
+                merged.as_ref().ok(),
+                files.current,
+                files.copied,
+            )));
         }
     });
 
@@ -204,7 +208,7 @@ fn answers(ui: &mut Ui, files: &Files<'_>, merged: &Merged) {
 
     let answer = confirm_buttons_why(
         ui,
-        &i18n::text(&ctx, "home-cancel"),
+        &i18n::text(&ctx, "common-cancel"),
         &i18n::text(&ctx, "home-merges-queue-picks"),
         ButtonKind::Primary,
         invalid.as_deref(),

@@ -3,6 +3,7 @@ use std::sync::Arc;
 use egui_kittest::kittest::Queryable as _;
 use toolbox_core::features::packages::list::{Catalog, Filter};
 use toolbox_state::packages::{InstallReason, LocalNode, Origin, PackageIndex};
+use toolbox_state::parts::UnreadRepositories;
 
 use super::{entry, fixture_with, listed, node};
 use crate::pages::packages::PackagesPage;
@@ -10,6 +11,7 @@ use crate::pages::packages::PackagesPage;
 fn catalog() -> Arc<Catalog> {
     let extra = || Origin::Repository("extra".to_owned());
     Arc::new(Catalog::new(PackageIndex {
+        unread: UnreadRepositories::default(),
         entries: vec![
             entry("gimp", Some(InstallReason::Explicit), extra()),
             entry("leftover", Some(InstallReason::Dependency), extra()),

@@ -4,7 +4,7 @@
 use std::borrow::Cow;
 
 use egui::Context;
-use toolbox_core::features::services::{Shown, SubCode, sub_code};
+use toolbox_core::features::services::{ControlRefusal, Shown, SubCode, sub_code};
 use toolbox_gui_kit::widgets::Tone;
 use toolbox_plan::{Toggle, UnitOperation};
 use toolbox_state::services::{ActiveState, FileState, UnitInfo};
@@ -49,8 +49,7 @@ pub fn state(ctx: &Context, unit: &UnitInfo) -> (Cow<'static, str>, Tone) {
     (text, tone)
 }
 
-/// The ids are literals, so grep and the catalog checks see each one. A
-/// sub state newer than the app has no words of its own.
+/// A sub state newer than the app has no words of its own.
 const fn sub_detail_id(sub: SubCode) -> Option<&'static str> {
     match sub {
         SubCode::Running => Some("services-sub-running"),
@@ -80,6 +79,10 @@ pub fn file(ctx: &Context, file: FileState) -> Option<(Cow<'static, str>, Cow<'s
         FileState::Enabled | FileState::Disabled => return None,
         FileState::Static => ("services-file-static", "services-file-static-hint"),
         FileState::Masked => ("services-file-masked", "services-file-masked-hint"),
+        FileState::MaskedRuntime => (
+            "services-file-masked-runtime",
+            "services-file-masked-runtime-hint",
+        ),
         FileState::Indirect => ("services-file-indirect", "services-file-indirect-hint"),
         FileState::Generated => ("services-file-generated", "services-file-generated-hint"),
         FileState::Linked => ("services-file-linked", "services-file-linked-hint"),
@@ -93,7 +96,6 @@ pub fn file(ctx: &Context, file: FileState) -> Option<(Cow<'static, str>, Cow<'s
     Some((i18n::text(ctx, name), i18n::text(ctx, hint)))
 }
 
-/// The ids are literals, so grep and the catalog checks see each one.
 pub const fn show_id(shown: Shown) -> &'static str {
     match shown {
         Shown::Running => "services-show-running",
@@ -154,5 +156,20 @@ pub const fn operation(operation: UnitOperation) -> &'static str {
         UnitOperation::Stop => "services-stop",
         UnitOperation::Restart => "services-restart",
         UnitOperation::Reload => "services-reload",
+    }
+}
+
+/// Why a unit's action is greyed out, or why its click was refused.
+pub const fn refusal(refusal: ControlRefusal) -> &'static str {
+    match refusal {
+        ControlRefusal::Masked => "services-why-masked",
+        ControlRefusal::MaskedAtBoot => "services-why-masked-at-boot",
+        ControlRefusal::MaskedAtRuntime => "services-why-masked-at-runtime",
+        ControlRefusal::NotRunning => "services-why-not-running",
+        ControlRefusal::CannotReload => "services-why-no-reload",
+        ControlRefusal::Running => "services-why-running",
+        ControlRefusal::Stopped => "services-why-stopped",
+        ControlRefusal::OwnFile => "services-why-own-file",
+        ControlRefusal::StartsWithApply => "services-why-starts-with-apply",
     }
 }

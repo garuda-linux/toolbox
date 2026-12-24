@@ -1,8 +1,8 @@
 //! The control at the right of a catalog row.
 //!
 //! A page that mixes settings and packages shows a button on every row:
-//! Enable or Disable for a setting or a service, Install, Remove or Take
-//! back for a package. System Tweaks holds settings alone and keeps its
+//! Enable or Disable for a setting or a service, Install, Remove or
+//! Unqueue for a package. System Tweaks holds settings alone and keeps its
 //! switches. Discover's and Kernels' rows use it too.
 
 use egui::Ui;
@@ -10,7 +10,7 @@ use egui::text::{LayoutJob, TextWrapping};
 use toolbox_core::features::toggles::shown::{Control, Entry};
 use toolbox_gui_kit::UiExt as _;
 use toolbox_gui_kit::widgets::{
-    ButtonKind, RowState, icon_button_width, pill_button_at_least, pill_width, switch,
+    RowState, icon_button_width, pill_button_at_least, pill_width, switch,
 };
 use toolbox_plan::Toggle;
 
@@ -63,8 +63,12 @@ pub const fn queued_text(wish: Toggle, control: Control) -> &'static str {
     match (control, wish) {
         (Control::Switch, Toggle::On) => "toggles-turns-on",
         (Control::Switch, Toggle::Off) => "toggles-turns-off",
-        (Control::Install | Control::Remove | Control::TakeBack, Toggle::On) => "packages-installs",
-        (Control::Install | Control::Remove | Control::TakeBack, Toggle::Off) => "packages-removes",
+        (Control::Install | Control::Remove | Control::TakeBack, Toggle::On) => {
+            "common-installs-with-apply"
+        }
+        (Control::Install | Control::Remove | Control::TakeBack, Toggle::Off) => {
+            "common-removes-with-apply"
+        }
     }
 }
 
@@ -133,9 +137,7 @@ pub fn show(ui: &mut Ui, shown: Shown<'_>, state: &RowState) -> bool {
 
     let asked = match shown.control {
         Control::Switch if shown.setting == Setting::Switch => state.toggle,
-        Control::Switch | Control::Install | Control::Remove | Control::TakeBack => {
-            state.toggle && !state.response.clicked()
-        }
+        Control::Switch | Control::Install | Control::Remove | Control::TakeBack => state.pressed(),
     };
 
     response.clicked() || (asked && shown.enabled && !shown.unknown)
@@ -162,11 +164,9 @@ fn button(ui: &mut Ui, shown: Shown<'_>) -> egui::Response {
     );
 
     let width = button_width(ui);
-    ui.enabled_ui(shown.enabled, |ui| {
-        pill_button_at_least(ui, &text, ButtonKind::Soft, width)
-    })
-    .inner
-    .accessible_name(name)
+    ui.enabled_ui(shown.enabled, |ui| pill_button_at_least(ui, &text, width))
+        .inner
+        .accessible_name(name)
 }
 
 /// The width of the widest button text, which every row button takes.

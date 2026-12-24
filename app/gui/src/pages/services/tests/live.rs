@@ -1,9 +1,11 @@
 use egui::accesskit::{Live, Role};
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
 use toolbox_core::features::services::Shown;
+use toolbox_gui_kit::icons::colour;
 use toolbox_state::services::{ActiveState, FileState, UnitInfo};
 
 use super::{SSHD, ServicesPage, loaded, sshd, unit};
+use crate::testing::paints_icon;
 
 fn spoken_live(harness: &egui_kittest::Harness<'static, super::PageState>) -> Live {
     harness.get_by_label("Running").accesskit_node().live()
@@ -39,4 +41,17 @@ fn only_the_focused_unit_tells_its_state_changes() {
     harness.run();
 
     assert_eq!(spoken_live(&harness), Live::Polite);
+}
+
+/// The focus says where the keyboard is, not how the unit is doing.
+#[test]
+fn the_focus_leaves_the_state_of_a_row_as_it_looks() {
+    let mut harness = loaded(vec![sshd()]).harness(ServicesPage::default());
+    harness.run();
+    let row = harness.get_by_role_and_label(Role::ListItem, SSHD);
+    let at = row.rect();
+    row.focus();
+    harness.run();
+
+    assert!(!paints_icon(&harness, at, colour::DIALOG_POSITIVE));
 }

@@ -17,7 +17,7 @@ use egui::{Label, Ui};
 use toolbox_gui_kit::UiExt as _;
 use toolbox_gui_kit::fonts::{BODY, Weight};
 use toolbox_gui_kit::widgets::{
-    BodyShape, ButtonKind, Tone, banner, card, loading_label, pill_button, pill_width, rich,
+    BodyShape, ButtonKind, Tone, banner, break_before_pill, card, loading_label, pill_button, rich,
 };
 use toolbox_plan::VariantArray as _;
 use toolbox_services::diagnostics::page::{State, step_of};
@@ -108,12 +108,7 @@ impl DiagnosticsPage {
         // The redacted report follows the report in a moment.
         let ready = page.shareable.is_some() && !page.share.running();
 
-        // The scope that disables the button never wraps in the line it
-        // sits in, so a button that would run past the card wraps first.
-        if ui.available_size_before_wrap().x < pill_width(ui, &share) {
-            ui.end_row();
-        }
-
+        break_before_pill(ui, &share);
         let shared = ui
             .enabled_ui(ready, |ui| pill_button(ui, &share, ButtonKind::Soft))
             .inner
@@ -140,7 +135,7 @@ fn running(ui: &mut Ui, text: &str, detail: &str) {
 }
 
 fn collecting_step(ctx: &egui::Context, collector: Collector) -> Cow<'static, str> {
-    let part = collector_name(ctx, collector);
+    let part = i18n::text(ctx, collector_id(collector));
     i18n::text_with(
         ctx,
         "diagnostics-collecting-step",
@@ -180,10 +175,16 @@ fn status(ui: &mut Ui, context: &PageContext<'_>) {
             banner(ui, Tone::Neutral, &named("diagnostics-empty"), &[]);
         }
         State::Unavailable => {
+            let detail = if page.selection == Some(Selection::One(Collector::PacmanLog)) {
+                "diagnostics-unavailable-log"
+            } else {
+                "diagnostics-unavailable-detail"
+            };
+
             let text = format!(
                 "{} {}",
                 named("diagnostics-unavailable"),
-                i18n::text(&ctx, "diagnostics-unavailable-detail")
+                i18n::text(&ctx, detail)
             );
 
             banner(ui, Tone::Warning, &text, &[]);
@@ -216,11 +217,6 @@ pub(super) fn selection_name(ctx: &egui::Context, selection: Selection) -> Cow<'
     i18n::text(ctx, selection_id(selection))
 }
 
-fn collector_name(ctx: &egui::Context, collector: Collector) -> Cow<'static, str> {
-    i18n::text(ctx, collector_id(collector))
-}
-
-// The ids are literals, so grep and the catalog checks see every one.
 const fn selection_id(selection: Selection) -> &'static str {
     match selection {
         Selection::All => "diagnostics-all",

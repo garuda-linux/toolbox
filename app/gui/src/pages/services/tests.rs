@@ -4,6 +4,7 @@ mod failure;
 mod filters;
 mod live;
 mod menu;
+mod narrow;
 
 use std::sync::Arc;
 
@@ -54,6 +55,7 @@ fn unit(name: &str, description: &str, file_state: FileState) -> UnitInfo {
         sub_state: "dead".to_owned(),
         file_state,
         reload: toolbox_state::services::Reload::Unknown,
+        file: None,
     }
 }
 
@@ -375,4 +377,24 @@ fn the_german_list_keeps_the_english_width() {
         (german - english).abs() < 0.5,
         "the German switch ends at {german}, the English at {english}"
     );
+}
+
+#[test]
+fn a_unit_with_its_own_file_in_etc_is_not_masked() {
+    let own = UnitInfo {
+        file: Some("/etc/systemd/system/local-backup.service".into()),
+        ..unit("local-backup.service", "Backup", FileState::Static)
+    };
+
+    let mut harness = loaded(vec![own]).harness(ServicesPage::default());
+    harness.state_mut().page.filter.shown = Shown::All;
+    harness.run();
+
+    harness
+        .get_by_label("Actions for local-backup.service")
+        .click();
+    harness.run();
+    let mask = harness.get_by_role_and_label(Role::MenuItem, "Mask");
+
+    assert!(mask.accesskit_node().is_disabled());
 }

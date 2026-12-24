@@ -2,15 +2,14 @@ use egui::Ui;
 use toolbox_gui_kit::UiExt as _;
 use toolbox_gui_kit::fonts::{SMALL, Weight};
 use toolbox_gui_kit::widgets::rich;
-use toolbox_guide::Page;
+use toolbox_guide::{Link, Page};
 
-use super::Jump;
 use super::contents::entry;
 use crate::i18n;
 
 const SUB_INDENT: f32 = 14.0;
 
-pub(super) fn show(ui: &mut Ui, page: &Page, current: Option<&str>) -> Option<Jump> {
+pub(super) fn show(ui: &mut Ui, page: &Page, current: Option<&str>) -> Option<Link> {
     if page.outline.is_empty() {
         return None;
     }
@@ -27,7 +26,7 @@ pub(super) fn show(ui: &mut Ui, page: &Page, current: Option<&str>) -> Option<Ju
             ui.add_space(indent);
             let here = current == Some(heading.anchor.as_str());
             if entry(ui, &heading.text, here).clicked() {
-                jump = Some(Jump::Anchor(heading.anchor.clone()));
+                jump = Some(Link::Anchor(heading.anchor.clone()));
             }
         });
     }

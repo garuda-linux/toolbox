@@ -1,11 +1,17 @@
 mod aur_row;
+mod cleanup;
 mod disk_meter;
 mod live;
 mod lost;
 mod merges;
+mod merges_edit;
 mod merges_many;
+mod merges_narrow;
+mod narrow;
+mod news_links;
 mod status_read;
 mod steps;
+mod tile_focus;
 
 use std::sync::Arc;
 
@@ -20,6 +26,7 @@ use toolbox_gui_kit::Loadable;
 use toolbox_gui_kit::fonts::{self, SMALL, Weight};
 use toolbox_news::{News, NewsError, Post, Source};
 use toolbox_plan::{PackageName, Toggle};
+use toolbox_system::testing::status::quiet;
 use toolbox_system::{DiskSpace, Facts, PackageCount, Status};
 
 use super::HomePage;
@@ -191,6 +198,28 @@ fn an_arch_post_names_its_source_and_its_manual_step() {
 }
 
 #[test]
+fn a_long_title_wraps_and_leaves_its_row_the_room_of_the_manual_step() {
+    let title = "A title that goes on ".repeat(12);
+    let long = Post {
+        manual: true,
+        ..post(title.trim(), Some("https://forum.garudalinux.org/t/1"))
+    };
+
+    let harness = page(PageFixture {
+        news: Some(news(vec![long])),
+        ..PageFixture::default()
+    });
+
+    let step = harness.get_by_label("Manual step").rect();
+    let edge = harness
+        .get_by_role_and_label(Role::Link, "Arch news")
+        .rect()
+        .right();
+
+    assert!(step.right() < edge, "{step:?} runs past {edge}");
+}
+
+#[test]
 fn an_arch_post_cannot_link_to_the_forum() {
     let wrong = Post {
         title: toolbox_text::plain("Odd"),
@@ -223,6 +252,7 @@ fn facts() -> Facts {
         }),
         package_cache: Ok(0),
         orphans: Ok(Vec::new()),
+        database_locked: Ok(false),
         failed_units: Ok(Vec::new()),
     }
 }
@@ -230,13 +260,10 @@ fn facts() -> Facts {
 /// Updated 16 days ago, so the summary has a second part.
 fn status() -> Status {
     Status {
-        updates: Ok(Vec::new()),
-        aur_updates: Ok(Vec::new()),
-        merges: Ok(Vec::new()),
         last_update: Ok(Some(
             Timestamp::now() - SignedDuration::from_hours(16 * 24 + 1),
         )),
-        health: Ok(Vec::new()),
+        ..quiet()
     }
 }
 

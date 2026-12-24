@@ -9,15 +9,13 @@ use super::{Words, row};
 fn the_control_of_a_long_setting_is_centred_on_the_whole_row() {
     let mut harness = toolbox_gui_kit::testing::harness(700.0, 300.0).build_ui_state(
         |ui, placed: &mut (Rect, Rect)| {
-            let words = Words {
-                current: None,
-                title: "Swap file",
-                description: "Moves rarely used memory to the disk, so a full memory slows \
+            let words = Words::new("Swap file")
+                .description(
+                    "Moves rarely used memory to the disk, so a full memory slows \
                               the system down rather than closing apps. It takes room on \
                               the disk as large as the memory it can hold.",
-                note: Some("Takes effect after a restart."),
-                queued: None,
-            };
+                )
+                .note(Some("Takes effect after a restart."));
 
             let top = ui.cursor().top();
             row(ui, Place::First, &words, 160.0, |ui| {

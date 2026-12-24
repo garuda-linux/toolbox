@@ -15,15 +15,16 @@ use egui::{Color32, Label, Sense, Ui, WidgetInfo, vec2};
 use toolbox_core::features::packages::list::{Catalog, Filter};
 use toolbox_gui_kit::fonts::{BODY, SMALL, Weight};
 use toolbox_gui_kit::row_cache::Same;
-use toolbox_gui_kit::widgets::{Tone, banner, line, loading_indicator, rich, text_button};
+use toolbox_gui_kit::widgets::{
+    Tone, banner, line, loading_indicator, no_banner, rich, text_button,
+};
 use toolbox_gui_kit::{UiExt as _, tokens};
 
 use self::row::AurRow;
 use super::{PackagesPage, Side};
-use crate::command::{PackagesCommand, UiCommand};
+use crate::command::{PackagesCommand, Reveal};
 use crate::i18n::Arg;
 use crate::packages::Packages;
-use crate::page::PageId;
 use crate::pages::PageContext;
 use crate::read::Read;
 use crate::{dates, i18n};
@@ -57,7 +58,7 @@ pub(super) fn off_hint(ui: &mut Ui, context: &PageContext<'_>) {
         on_link_baseline(ui, &hint, tokens.secondary);
         let link = i18n::text(&ctx, "packages-aur-off-settings");
         if text_button(ui, &link, &link).clicked() {
-            context.commands.send(UiCommand::Navigate(PageId::Settings));
+            context.commands.send(Reveal::AurSetting);
         }
     });
 }
@@ -165,7 +166,7 @@ pub fn note(ui: &mut Ui, context: &PageContext<'_>) {
     // Cut to one line, so the list below keeps its place.
     under_chips(ui, |ui| {
         let note = rich(ui, &text, Weight::Regular, SMALL, tokens.secondary);
-        _ = ui.add(Label::new(note).truncate()).on_hover_text(&*text);
+        ui.add(Label::new(note).truncate());
     });
 
     // Its own row, so the banner is not squeezed beside the date.
@@ -174,5 +175,7 @@ pub fn note(ui: &mut Ui, context: &PageContext<'_>) {
         if banner(ui, Tone::Warning, &stale, &[again.as_ref()]).value == Some(0) {
             context.commands.send(PackagesCommand::Refresh);
         }
+    } else {
+        no_banner(ui);
     }
 }

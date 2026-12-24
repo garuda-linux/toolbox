@@ -17,14 +17,14 @@ use egui_kittest::kittest::{NodeT as _, Queryable as _};
 use toolbox_core::domains::Packages as PackagesDomain;
 use toolbox_core::features::packages::list::{Catalog, Filter};
 use toolbox_core::testing::Queue as _;
+use toolbox_core::testing::features::packages::node;
 use toolbox_gui_kit::testing::{press_until, tab_into};
 use toolbox_plan::{PackageName, Toggle};
 use toolbox_state::Snapshot;
 use toolbox_state::packages::{
-    IndexEntry, InstallReason, Installed, InstalledDetails, LocalNode, Origin, PackageDetails,
-    PackageIndex,
+    IndexEntry, InstallReason, Installed, InstalledDetails, Origin, PackageDetails, PackageIndex,
 };
-use toolbox_state::parts::{InstalledPackages, SyncPackages};
+use toolbox_state::parts::{InstalledPackages, SyncPackages, UnreadRepositories};
 
 use super::{PackagesPage, row};
 use crate::command::{Command, PackagesCommand};
@@ -62,21 +62,12 @@ pub(super) fn entry(text: &str, installed: Option<InstallReason>, origin: Origin
     }
 }
 
-pub(super) fn node(text: &str, reason: InstallReason, depends: &[&str]) -> LocalNode {
-    LocalNode {
-        name: name(text),
-        depends: depends.iter().map(|&dep| dep.to_owned()).collect(),
-        provides: Vec::new(),
-        optional: Vec::new(),
-        reason,
-    }
-}
-
 /// gimp with its dependency gegl, a leftover dependency, paru from
 /// outside the repositories and inkscape on offer.
 pub(super) fn catalog() -> Arc<Catalog> {
     let extra = || Origin::Repository("extra".to_owned());
     Arc::new(Catalog::new(PackageIndex {
+        unread: UnreadRepositories::default(),
         entries: vec![
             entry("gegl", Some(InstallReason::Dependency), extra()),
             entry("gimp", Some(InstallReason::Explicit), extra()),

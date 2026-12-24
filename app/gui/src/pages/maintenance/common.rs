@@ -1,16 +1,19 @@
+use core::time::Duration;
+use std::borrow::Cow;
+
 use egui::Ui;
 use toolbox_core::features::maintenance::page::{OperationRow, PageTool, ToolRow, operations};
 use toolbox_core::features::maintenance::{Operation, Tool};
-use toolbox_gui_kit::UiExt as _;
 use toolbox_gui_kit::icons::{self, Icon};
 use toolbox_gui_kit::widgets::{
     ActionRow, ButtonKind, Place, Tone, card, card_row, loading_label, pill_button,
     pill_button_at_least, pill_width, run_now_button,
 };
+use toolbox_gui_kit::{Loadable, UiExt as _};
 use toolbox_plan::VariantArray as _;
+use toolbox_services::home::leftovers;
 
 use super::repairs::Asked;
-use super::{heading, plan_button_at_least};
 use crate::command::MaintenanceCommand;
 use crate::i18n;
 use crate::i18n::Arg;
@@ -18,13 +21,18 @@ use crate::maintenance::Maintenance;
 use crate::pages::PageContext;
 use crate::pages::merges::{self, MergeDialog};
 use crate::pages::rows::more::{item, more};
+use crate::pages::rows::{action_name, intro};
 
 pub fn show(
     ui: &mut Ui,
     context: &PageContext<'_>,
     (asking, merges): (&mut Option<Asked>, &mut Option<MergeDialog>),
 ) {
-    heading(ui, "maintenance-operations");
+    intro(
+        ui,
+        "maintenance-operations",
+        "maintenance-operations-detail",
+    );
     let rows = operations(context.changes);
     card(ui, |ui| {
         for (index, operation) in rows.iter().enumerate() {
@@ -39,9 +47,9 @@ pub fn show(
     }
 
     ui.add_space(ui.tokens().sizes.section_gap);
-    heading(ui, "maintenance-tools");
+    intro(ui, "maintenance-tools", "maintenance-tools-detail");
     let Some(programs) = context.home.programs else {
-        super::waiting(ui, "maintenance-tools", Tool::VARIANTS.len() + 1);
+        super::waiting(ui, context, "maintenance-tools", Tool::VARIANTS.len() + 1);
         return;
     };
 
@@ -66,7 +74,13 @@ fn operation_row(
     asking: &mut Option<Asked>,
 ) {
     let ctx = ui.ctx().clone();
-    let detail = i18n::text(&ctx, operation.operation.detail_id());
+    let mut detail = i18n::text(&ctx, operation.operation.detail_id());
+    let needless = needless(&ctx, context, operation.operation);
+    if let Some(why) = &needless {
+        detail.to_mut().push('\n');
+        detail.to_mut().push_str(why);
+    }
+
     let title = i18n::text(&ctx, operation.operation.text_id());
     let queued = if operation.queued {
         i18n::text(&ctx, "maintenance-queued")
@@ -99,12 +113,33 @@ fn operation_row(
                 ButtonKind::Soft
             };
 
-            let run = i18n::text(&ctx, "maintenance-run-now");
-            let run = ui.enabled_ui(!context.busy, |ui| run_now_button(ui, &run, kind));
-            if run.inner.clicked() {
+            let text = i18n::text(&ctx, "maintenance-run-now");
+            let ready = !context.busy && needless.is_none();
+            let run = ui.enabled_ui(ready, |ui| run_now_button(ui, &text, kind));
+            let button = run.inner.accessible_name(action_name(&ctx, &text, &title));
+            if let Some(why) = &needless {
+                ctx.accesskit_node_builder(button.id, |node| node.set_description(&**why));
+            }
+
+            if button.clicked() {
                 Asked::Operation(operation.operation).start(context, asking);
             }
         });
+}
+
+/// Why the system gives `operation` nothing to do, as far as it was read.
+fn needless(
+    ctx: &egui::Context,
+    context: &PageContext<'_>,
+    operation: Operation,
+) -> Option<Cow<'static, str>> {
+    let facts = context.home.facts.and_then(Loadable::get)?;
+
+    operation
+        .needless(leftovers(facts))
+        .then(|| operation.needless_id())
+        .flatten()
+        .map(|id| i18n::text(ctx, id))
 }
 
 /// Open shows the app's own merge dialog, which needs no other program.
@@ -134,13 +169,9 @@ fn merge_row(
             }
 
             let open = i18n::text(&ctx, "maintenance-open");
-            let name = i18n::text_with(
-                &ctx,
-                "maintenance-open-named",
-                &[("name", Arg::from(&title))],
-            );
+            let name = action_name(&ctx, &open, &title);
 
-            let button = pill_button_at_least(ui, &open, ButtonKind::Soft, button_width);
+            let button = pill_button_at_least(ui, &open, button_width);
             if button.accessible_name(name).clicked() {
                 merges::open(merges, context);
             }
@@ -190,13 +221,7 @@ fn tool_row(ui: &mut Ui, context: &PageContext<'_>, (tool, button_width): (&Tool
         // button was.
         if ranking {
             ui.horizontal(|ui| {
-                let elapsed = context
-                    .service::<Maintenance>()
-                    .ranking_elapsed()
-                    .unwrap_or_default()
-                    .as_secs();
-
-                let time = format!("{}:{:02}", elapsed / 60, elapsed % 60);
+                let time = ranking_clock(ui, context);
                 let time = [("time", Arg::from(&time))];
 
                 loading_label(
@@ -211,12 +236,42 @@ fn tool_row(ui: &mut Ui, context: &PageContext<'_>, (tool, button_width): (&Tool
             return;
         }
 
-        if plan_button_at_least(ui, context, button, ButtonKind::Soft, button_width) {
+        if tool_button(ui, context, (button, &title), button_width) {
             context
                 .commands
                 .send(MaintenanceCommand::OpenTool(tool.tool));
         }
     });
+}
+
+fn tool_button(
+    ui: &mut Ui,
+    context: &PageContext<'_>,
+    (id, row): (&str, &str),
+    width: f32,
+) -> bool {
+    let text = i18n::text(ui.ctx(), id);
+    let name = action_name(ui.ctx(), &text, row);
+    ui.enabled_ui(!context.busy, |ui| pill_button_at_least(ui, &text, width))
+        .inner
+        .accessible_name(name)
+        .clicked()
+}
+
+/// How long the ranking has run, as "m:ss". The clock asks for the frame
+/// of its next second, as less motion stills the dots beside it.
+fn ranking_clock(ui: &Ui, context: &PageContext<'_>) -> String {
+    let elapsed = context
+        .service::<Maintenance>()
+        .ranking_elapsed()
+        .unwrap_or_default();
+
+    let into_second = Duration::from_nanos(elapsed.subsec_nanos().into());
+    ui.ctx()
+        .request_repaint_after(Duration::from_secs(1).saturating_sub(into_second));
+
+    let seconds = elapsed.as_secs();
+    format!("{}:{:02}", seconds / 60, seconds % 60)
 }
 
 const fn operation_icon(operation: Operation) -> Icon {

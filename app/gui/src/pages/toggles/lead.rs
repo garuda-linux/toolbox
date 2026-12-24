@@ -4,10 +4,37 @@
 use std::borrow::Cow;
 
 use egui::{Context, Ui};
+use toolbox_catalog::SectionId;
 use toolbox_core::features::search::Needle;
 use toolbox_core::features::toggles::shown::Tally;
 
 use crate::pages::PageContext;
+
+/// The chip picked, a lead section's or a catalog section's. The page
+/// keeps the catalog's id owned, the chips borrow it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Pick<S> {
+    Lead(&'static str),
+    Section(S),
+}
+
+impl Pick<SectionId> {
+    pub const fn borrowed(&self) -> Pick<&SectionId> {
+        match self {
+            Self::Lead(id) => Pick::Lead(id),
+            Self::Section(id) => Pick::Section(id),
+        }
+    }
+}
+
+impl Pick<&SectionId> {
+    pub fn owned(self) -> Pick<SectionId> {
+        match self {
+            Self::Lead(id) => Pick::Lead(id),
+            Self::Section(id) => Pick::Section(id.clone()),
+        }
+    }
+}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LeadChip {

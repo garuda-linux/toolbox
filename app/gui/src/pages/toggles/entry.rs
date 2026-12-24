@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use egui::{Label, Rect, Ui};
+use egui::{Label, Rect, Response, Ui};
 use toolbox_catalog::{Check, ToggleEntry};
 use toolbox_core::features::protection_text_id;
 use toolbox_core::features::search::Needle;
@@ -9,14 +9,14 @@ use toolbox_core::features::toggles::shown::{Control, Entry};
 use toolbox_gui_kit::UiExt as _;
 use toolbox_gui_kit::icons::Icon;
 use toolbox_gui_kit::widgets::{
-    RowState, Tone, Wrap, dim_picture, paint_icon, paint_letter_tile, queued_tag, row_height,
-    row_menu, split_row_in, status_dot, text_block_height,
+    RowState, Tone, Wrap, dim_picture, field_note, paint_icon, queued_tag, row_height, row_menu,
+    split_row_in, status_dot, text_block_height,
 };
-use toolbox_plan::Toggle;
+use toolbox_plan::{PackageName, Toggle};
 
-use super::catalog_text;
 use super::control::{self, Setting};
 use super::listed::{EntryRow, EntryRows};
+use super::{catalog_text, has_banner};
 use crate::artwork::Artwork;
 use crate::catalogs::{self, CatalogId};
 use crate::command::AppCommand;
@@ -24,8 +24,10 @@ use crate::i18n;
 use crate::i18n::Arg;
 use crate::pages::PageContext;
 use crate::pages::rows::{
-    Initial, PICTURE_RADIUS, actions, picture_height, picture_or_initial, picture_slot,
+    Initial, actions, package_picture, picture_height, picture_or_initial, picture_slot,
 };
+use crate::refused::Shown as _;
+use crate::toggle_pages::{TogglePages, ToggleRefusal};
 
 #[derive(Clone, Copy, Debug)]
 pub struct Place {
@@ -58,6 +60,12 @@ pub fn show(
 
     let width = control::width(ui, row.control, setting);
 
+    let refused = context
+        .service::<TogglePages>()
+        .refusal(place.catalog, &row.id)
+        .filter(|refused| has_banner(refused))
+        .map(|refused| (&state.response, refused));
+
     split_row_in(
         ui,
         state.row,
@@ -65,20 +73,21 @@ pub fn show(
         |ui| {
             ui.horizontal_top(|ui| {
                 let at = picture_slot(ui, Wrap::Wrapped);
-                ui.vertical(|ui| text(ui, row, setting));
+                ui.vertical(|ui| text(ui, row, setting, refused));
 
                 dim_picture(ui, at, !row.changeable, |ui| {
+                    let initial = Initial {
+                        shown: &row.title,
+                        package: &row.tile_package,
+                    };
+
                     if let Some(glyph) = row.glyph {
                         paint_glyph(ui, at, glyph);
                     } else if let Some(picture) = &row.picture {
-                        let initial = Initial {
-                            shown: &row.title,
-                            package: &row.tile_package,
-                        };
-
-                        _ = picture_or_initial(ui, picture, at, initial);
+                        picture_or_initial(ui, picture, at, initial);
                     } else {
-                        paint_letter_tile(ui, at, PICTURE_RADIUS, &row.title, &row.tile_package);
+                        let pictures = context.service::<Artwork>().pictures();
+                        package_picture(ui, pictures, row.package.as_ref(), initial, at);
                     }
                 });
             });
@@ -109,7 +118,7 @@ pub fn show(
                 context.commands.send(AppCommand::ToggleEntry {
                     catalog: place.catalog,
                     entry: row.id.clone(),
-                    wish: if row.on { Toggle::Off } else { Toggle::On },
+                    wish: Toggle::from_on(!row.on),
                 });
             }
         },
@@ -122,7 +131,12 @@ pub fn paint_glyph(ui: &Ui, at: Rect, glyph: Icon) {
     paint_icon(ui, at.center(), glyph.for_row());
 }
 
-fn text(ui: &mut Ui, row: &EntryRow, setting: Setting) {
+fn text(
+    ui: &mut Ui,
+    row: &EntryRow,
+    setting: Setting,
+    refused: Option<(&Response, &ToggleRefusal)>,
+) {
     toolbox_gui_kit::widgets::title_line(ui, Wrap::Wrapped, |ui| {
         ui.label(Arc::clone(&row.title_job));
         if let Some((note, tone)) = &row.note {
@@ -141,7 +155,13 @@ fn text(ui: &mut Ui, row: &EntryRow, setting: Setting) {
         }
     });
 
-    ui.add(Label::new(Arc::clone(&row.description)));
+    // The reason takes the description's place, so the control stays under
+    // the pointer.
+    if let Some((response, refused)) = refused {
+        field_note(ui, response, "", Some(&refused.text(ui.ctx())));
+    } else {
+        ui.add(Label::new(Arc::clone(&row.description)));
+    }
 }
 
 /// Whether `query` is in the entry's title or description, as the user
@@ -220,11 +240,15 @@ pub fn status(catalog: CatalogId, entry: &Entry<'_>, kind: Control) -> Option<&'
 /// What picks the hue of the entry's letter tile: the package it checks,
 /// so it matches the package's tile on other pages, else its catalog id.
 pub(super) fn tile_package(entry: &ToggleEntry) -> &str {
+    checked_package(entry).map_or_else(|| entry.id().as_str(), PackageName::as_str)
+}
+
+/// The package whose picture the entry shows when the icon theme and the
+/// catalog have none.
+pub(super) const fn checked_package(entry: &ToggleEntry) -> Option<&PackageName> {
     match entry.check() {
-        Check::Package(package) => package.as_str(),
-        Check::Service(_) | Check::UserService(_) | Check::Group(_) | Check::UserConfig(_) => {
-            entry.id().as_str()
-        }
+        Check::Package(package) => Some(package),
+        Check::Service(_) | Check::UserService(_) | Check::Group(_) | Check::UserConfig(_) => None,
     }
 }
 

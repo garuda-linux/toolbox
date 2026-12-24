@@ -36,7 +36,7 @@ fn a_package_without_a_finder_shows_the_initial_of_its_shown_name() {
 fn a_picture_that_cannot_be_read_shows_the_initial() {
     let mut harness = harness(100.0, 60.0).build_ui(|ui| {
         let tile = initial("Missing", "missing");
-        _ = picture_or_initial(ui, "file:///nowhere/missing.png", slot(), tile);
+        picture_or_initial(ui, "file:///nowhere/missing.png", slot(), tile);
     });
 
     harness.run();
@@ -51,7 +51,7 @@ fn a_loaded_picture_replaces_the_initial() {
 
     let uri = format!("file://{}", file.display());
     let mut harness = harness(100.0, 60.0).build_ui(move |ui| {
-        _ = picture_or_initial(ui, &uri, slot(), initial("Steam", "steam"));
+        picture_or_initial(ui, &uri, slot(), initial("Steam", "steam"));
     });
 
     // The file is read and decoded on threads of egui's loaders.

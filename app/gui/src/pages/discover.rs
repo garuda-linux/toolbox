@@ -9,15 +9,15 @@ mod tests;
 
 use app_row::{AppGroup, AppRow};
 use chips::Chips;
-use egui::{Key, Modifiers, Ui};
+use egui::Ui;
 use notices::notices;
 use toolbox_catalog::SectionId;
 use toolbox_core::features::discover::{AppOrder, view};
 use toolbox_gui_kit::row_cache::{RowCache, Same};
 use toolbox_gui_kit::widgets::columns::{self, Columns};
 use toolbox_gui_kit::widgets::{
-    BodyShape, Chip, Filter, RowHeights, RowList, dimmed, empty_state, empty_state_action,
-    filter_chips, page_toolbar, section_heading,
+    BodyShape, Chip, Filter, RowHeights, RowList, dimmed, empty_state, filter_chips, page_toolbar,
+    section_heading,
 };
 use toolbox_gui_kit::{UiExt as _, icons};
 use toolbox_plan::EntryId;
@@ -25,7 +25,7 @@ use toolbox_state::Snapshot;
 
 use super::header::{search, title_header};
 use super::rows::{Look, sort_select};
-use super::search_empty::search_empty_state;
+use super::search_empty::{echoed, hidden_matches_state, search_empty_state};
 use super::{PageContext, PageView, plan_running};
 use crate::i18n;
 use crate::i18n::Arg;
@@ -38,16 +38,13 @@ pub struct DiscoverPage {
     rows: RowCache<RowsKey, Vec<AppGroup>>,
     chips: RowCache<ChipsKey, Chips>,
     detail: RowCache<DetailKey, Option<details::Detail>>,
-    open: Option<Open>,
+    open: Option<EntryId>,
     /// Whether the page is too narrow for the list and the details side by
     /// side, the details then replace the list.
     narrow: bool,
+    /// Back takes the focus once it shows, as the row that had it is gone.
+    focus_back: bool,
     revealing: Option<Reveal>,
-}
-
-#[derive(Clone, Debug)]
-struct Open {
-    id: EntryId,
 }
 
 /// The row to focus once it shows. The palette knows only the title it
@@ -91,14 +88,8 @@ impl PageView for DiscoverPage {
     }
 
     fn ui(&mut self, ui: &mut Ui, context: &PageContext<'_>) {
-        // Escape closes the details like Back does. A dialog over the page,
-        // such as the command palette, is drawn after it and answers Escape
-        // itself.
-        let dialog = ui.memory(|memory| memory.top_modal_layer().is_some());
-        if self.open.is_some()
-            && !dialog
-            && ui.input_mut(|input| input.consume_key(Modifiers::NONE, Key::Escape))
-        {
+        // Escape closes the details like Back does.
+        if self.open.is_some() && crate::shell::take_escape(ui) {
             self.close();
         }
 
@@ -114,18 +105,10 @@ impl DiscoverPage {
         self.revealing = Some(Reveal::Titled(title.to_owned()));
     }
 
-    fn open(&mut self, opened: Open) {
-        if self.open.as_ref().is_some_and(|open| open.id == opened.id) {
-            return;
-        }
-
-        self.open = Some(opened);
-    }
-
     /// Closes the details. The list then shows the app's row focused again.
     fn close(&mut self) {
         if let Some(open) = self.open.take() {
-            self.revealing = Some(Reveal::App(open.id));
+            self.revealing = Some(Reveal::App(open));
         }
     }
 
@@ -138,7 +121,7 @@ impl DiscoverPage {
             |page, ui| {
                 ui.enabled_ui(listed, |ui| {
                     let field = &mut page.search;
-                    _ = search(ui, field, "discover-search", "discover-search-hint");
+                    _ = search(ui, field, "discover-search", "discover-search");
                 });
             },
             |page, ui| {
@@ -179,13 +162,15 @@ impl DiscoverPage {
         ui.enabled_ui(listed(context), |ui| self.filters(ui, &chips, picked));
         ui.add_space(ui.tokens().sizes.header_gap);
 
-        let beside = self.open.is_some();
-        Columns::new("discover-columns").open(beside).show(
-            ui,
-            self,
-            |ui, page| page.list(ui, context, &chips, category),
-            |ui, page| details::body(page, ui, context),
-        );
+        Columns::new("discover-columns")
+            .open(self.open.is_some())
+            .subjects((category, self.search.trim()), &self.open)
+            .show(
+                ui,
+                self,
+                |ui, page| page.list(ui, context, &chips, category),
+                |ui, page| details::body(page, ui, context),
+            );
     }
 
     /// The apps under the chips and the search, each category under its
@@ -233,7 +218,7 @@ impl DiscoverPage {
             return;
         }
 
-        let selected = self.open.as_ref().map(|open| open.id.as_str());
+        let selected = self.open.as_ref().map(EntryId::as_str);
         let (holds, opened) = show_groups(ui, context, &groups, self.revealing.as_ref(), selected);
 
         if holds {
@@ -241,7 +226,8 @@ impl DiscoverPage {
         }
 
         if let Some(opened) = opened {
-            self.open(opened);
+            self.open = Some(opened);
+            self.focus_back = self.narrow;
         }
     }
 
@@ -273,21 +259,16 @@ impl DiscoverPage {
         let ctx = ui.ctx().clone();
         let search = self.search.trim().to_owned();
         if let Some((category, matches)) = elsewhere.filter(|_| !search.is_empty()) {
+            let echo = echoed(&search);
             let named = [
                 ("category", Arg::from(category.as_str())),
-                ("search", Arg::from(search.as_str())),
+                ("search", Arg::from(&echo)),
             ];
 
             let title = i18n::text_with(&ctx, "discover-nothing-in-category", &named);
 
             let detail = i18n::text(&ctx, "discover-nothing-in-category-detail");
-            let all = i18n::text_with(
-                &ctx,
-                "discover-show-all-matches",
-                &[("count", Arg::from(matches))],
-            );
-
-            if empty_state_action(ui, icons::SYSTEM_SEARCH, &title, &detail, &all).clicked() {
+            if hidden_matches_state(ui, (&title, &detail), matches) {
                 self.category = None;
             }
 
@@ -327,7 +308,7 @@ fn show_groups(
     groups: &[AppGroup],
     revealing: Option<&Reveal>,
     selected: Option<&str>,
-) -> (bool, Option<Open>) {
+) -> (bool, Option<EntryId>) {
     let beside = selected.is_some();
 
     // A description of one line makes a shorter row than one of two, so
@@ -367,11 +348,12 @@ fn show_groups(
         holds |= RowList::new(&group.id, &group.title, heights)
             .reveal(reveal)
             .selected(selected)
+            .covered_top(heading_bottom - top)
             .show(ui, group.rows.as_slice(), |ui, app, state| {
                 dimmed(ui, context.busy, |ui| {
                     let asked = row::show(ui, context, app, state, beside);
                     if asked && opened.is_none() {
-                        opened = Some(Open { id: app.id.clone() });
+                        opened = Some(app.id.clone());
                     }
                 });
             });

@@ -1,11 +1,11 @@
 //! The question before an AUR build: the package is built from a
 //! community script on this computer, and the Console shows that script
-//! before it builds, paru's on the old path and the app's review otherwise.
+//! before it builds, in paru's own review or the app's.
 
 use egui::{Context, Id};
 use toolbox_core::features::packages::aur::takes_split_path;
 use toolbox_gui_kit::icons;
-use toolbox_gui_kit::widgets::{ButtonKind, DialogWidth, Question, question};
+use toolbox_gui_kit::widgets::{Question, question};
 use toolbox_plan::Toggle;
 
 use super::super::PackagesPage;
@@ -34,17 +34,11 @@ pub fn dialog(page: &mut PackagesPage, ctx: &Context, context: &PageContext<'_>)
         i18n::text(ctx, "packages-aur-install-body")
     };
 
-    let cancel = i18n::text(ctx, "packages-cancel");
+    let cancel = i18n::text(ctx, "common-cancel");
     let confirm = i18n::text(ctx, "packages-aur-install-confirm");
     let texts = Question {
-        title: &title,
-        close: &close,
-        body: &body,
-        cancel: &cancel,
-        confirm: &confirm,
-        kind: ButtonKind::Danger,
         icon: Some(icons::RUN_BUILD),
-        width: DialogWidth::Small,
+        ..Question::danger(&title, &close, &body, &cancel, &confirm)
     };
 
     let asked = question(

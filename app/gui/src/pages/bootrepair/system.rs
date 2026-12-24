@@ -4,7 +4,7 @@ use egui::Ui;
 use toolbox_core::features::bootrepair::page::{self, TargetChoice};
 use toolbox_gui_kit::UiExt as _;
 use toolbox_gui_kit::widgets::{
-    ButtonKind, Place, Select, Tone, banner, card, pill_button, section_intro,
+    ButtonKind, Place, Select, Tone, banner, break_before_pill, card, pill_button, section_intro,
 };
 use toolbox_plan::RootLayout;
 use toolbox_state::bootrepair::{Encryption, Firmware, RepairFacts, System};
@@ -29,16 +29,6 @@ pub fn show(
     repair(ui, context, (facts, system), page)
 }
 
-const fn words<'a>(title: &'a str, description: &'a str) -> Words<'a> {
-    Words {
-        current: None,
-        title,
-        description,
-        note: None,
-        queued: None,
-    }
-}
-
 fn select_row(
     ui: &mut Ui,
     place: Place,
@@ -48,7 +38,8 @@ fn select_row(
 ) -> Option<usize> {
     let width = wide_control(ui);
     let mut picked = None;
-    row(ui, place, &words(title, detail), width, |ui| {
+    let words = Words::new(title).description(detail);
+    row(ui, place, &words, width, |ui| {
         let options: Vec<_> = names.iter().map(|&name| (name, None)).collect();
         picked = Select::new(title, &options)
             .selected(selected)
@@ -67,20 +58,21 @@ fn installed(ui: &mut Ui, (facts, system): (&RepairFacts, &System), page: &mut B
     card(ui, |ui| {
         root(ui, (facts, system), page);
         let (firmware, firmware_detail) = texts::firmware(&ctx, facts.firmware);
-        fact(ui, (&text("repair-firmware"), &firmware_detail), &firmware);
+        fact(
+            ui,
+            (&text("repair-firmware"), Some(&firmware_detail)),
+            &firmware,
+        );
         let locked =
             (system.encryption == Encryption::Locked).then(|| text("repair-locked-detail"));
 
         fact(
             ui,
-            (
-                &text("repair-encryption"),
-                locked.as_deref().unwrap_or_default(),
-            ),
+            (&text("repair-encryption"), locked.as_deref()),
             &texts::encryption(&ctx, system.encryption),
         );
 
-        fact(ui, (&text("repair-disk"), ""), &texts::disks(system));
+        fact(ui, (&text("repair-disk"), None), &texts::disks(system));
         if let Some(chosen) = page::layout(system, page.layout) {
             layout(ui, chosen, page);
         }
@@ -92,9 +84,14 @@ fn installed(ui: &mut Ui, (facts, system): (&RepairFacts, &System), page: &mut B
     }
 }
 
-fn fact(ui: &mut Ui, (title, detail): (&str, &str), value: &str) {
+fn fact(ui: &mut Ui, (title, detail): (&str, Option<&str>), value: &str) {
     let width = wide_control(ui);
-    row(ui, Place::Rest, &words(title, detail), width, |ui| {
+    let mut words = Words::new(title);
+    if let Some(detail) = detail {
+        words = words.description(detail);
+    }
+
+    row(ui, Place::Rest, &words, width, |ui| {
         ui.label(value);
     });
 }
@@ -147,7 +144,7 @@ fn repair(
 
     let free = !system.in_use && !context.busy;
     let mut dialog = None;
-    ui.horizontal(|ui| {
+    ui.horizontal_wrapped(|ui| {
         let reinstall = ui
             .enabled_ui(free && target.is_some(), |ui| {
                 pill_button(ui, &text("repair-reinstall"), ButtonKind::Primary)
@@ -162,10 +159,10 @@ fn repair(
             ));
         }
 
+        let build = text("repair-regenerate");
+        break_before_pill(ui, &build);
         let regenerate = ui
-            .enabled_ui(free, |ui| {
-                pill_button(ui, &text("repair-regenerate"), ButtonKind::Soft)
-            })
+            .enabled_ui(free, |ui| pill_button(ui, &build, ButtonKind::Soft))
             .inner;
 
         if regenerate.clicked() {

@@ -7,7 +7,9 @@ use egui::accesskit::Role;
 use egui::{Align, CursorIcon, Frame, Layout, Response, Sense, Ui, UiBuilder, WidgetInfo};
 use toolbox_gui_kit::fonts::{SECTION, SMALL, Weight};
 use toolbox_gui_kit::theme::CARD_RADIUS;
-use toolbox_gui_kit::widgets::{Tone, focus_from_keyboard, light_rim, meter, rich, status_tile};
+use toolbox_gui_kit::widgets::{
+    Tone, focus_from_keyboard, light_rim, meter, rich, status_tile, tile_line,
+};
 use toolbox_gui_kit::{Loadable, UiExt as _, tokens};
 use toolbox_services::home::Overview;
 use toolbox_services::home::stats::{Figure, Standing, Stat, Tile, tiles};
@@ -18,6 +20,7 @@ use crate::i18n;
 use crate::i18n::Arg;
 use crate::pages::PageContext;
 use crate::pages::maintenance::Tab;
+use crate::pages::tiles::tile_width;
 
 /// Below this a tile cuts its figure, so the four take two lines.
 const MIN_TILE_WIDTH: f32 = 180.0;
@@ -35,9 +38,7 @@ pub fn show(ui: &mut Ui, context: &PageContext<'_>, overview: Option<&Overview<'
         2
     };
 
-    let count = f32::from(columns);
-    let pixels = ui.ctx().pixels_per_point();
-    let width = (gap.mul_add(1.0 - count, room) / count * pixels).floor() / pixels;
+    let width = tile_width(ui, f32::from(columns));
 
     // One row per line of tiles, each row top aligned, so a tile never
     // sits lower than its neighbour.
@@ -59,7 +60,6 @@ pub fn show(ui: &mut Ui, context: &PageContext<'_>, overview: Option<&Overview<'
     }
 }
 
-/// The ids are literals, so grep and the catalog checks see each one.
 const fn stat_id(stat: Stat) -> &'static str {
     match stat {
         Stat::Updates => "home-stat-updates",
@@ -108,7 +108,8 @@ fn stat_tile(ui: &mut Ui, tile: &Tile, width: f32) -> Response {
                         ui.spacing_mut().item_spacing.y = tokens.sizes.tight_gap;
                         ui.horizontal(|ui| {
                             status_tile(ui, tone);
-                            ui.label(rich(ui, &name, Weight::Medium, SMALL, tokens.secondary));
+                            let name = rich(ui, &name, Weight::Medium, SMALL, tokens.secondary);
+                            ui.add(egui::Label::new(name).truncate());
                         });
 
                         ui.add(
@@ -128,6 +129,7 @@ fn stat_tile(ui: &mut Ui, tile: &Tile, width: f32) -> Response {
         )
         .response;
 
+    tile_line(ui, &response, response.rect);
     response.widget_info(|| WidgetInfo::labeled(Role::Link, true, format!("{name}: {value}")));
     if response.hovered() {
         ctx.set_cursor_icon(CursorIcon::PointingHand);
@@ -139,6 +141,7 @@ fn stat_tile(ui: &mut Ui, tile: &Tile, width: f32) -> Response {
 fn figure(ctx: &egui::Context, tile: &Tile) -> Cow<'static, str> {
     match tile.figure {
         Figure::Unknown => i18n::text(ctx, "home-stat-unknown"),
+        Figure::NotInstalled => i18n::text(ctx, "home-stat-not-installed"),
         Figure::Updates(0) => i18n::text(ctx, "home-stat-updates-none"),
         Figure::Updates(count) => i18n::text_with(
             ctx,

@@ -6,6 +6,7 @@
 //! they fold while one shows.
 
 use egui::Ui;
+use strum::VariantArray as _;
 use toolbox_gui_kit::UiExt as _;
 use toolbox_gui_kit::icons::{self, Icon};
 use toolbox_gui_kit::widgets::{
@@ -19,17 +20,6 @@ use crate::diagnostics::Diagnostics;
 use crate::i18n;
 use crate::i18n::Arg;
 use crate::pages::PageContext;
-
-/// In the order the card lists them, the full report last.
-const CHOICES: [Selection; 7] = [
-    Selection::One(Collector::Inxi),
-    Selection::One(Collector::Health),
-    Selection::One(Collector::SystemdAnalyze),
-    Selection::One(Collector::Journal),
-    Selection::One(Collector::PacmanLog),
-    Selection::One(Collector::Dmesg),
-    Selection::All,
-];
 
 /// While a report shows, the rows fold behind `open`, so the report keeps
 /// the room of the window.
@@ -54,8 +44,14 @@ pub fn show(ui: &mut Ui, context: &PageContext<'_>, open: &mut bool) {
     }
 
     card(ui, |ui| {
-        for (index, choice) in CHOICES.iter().enumerate() {
-            card_row(ui, Place::at(index), |ui| row(ui, context, *choice));
+        let choices = Collector::VARIANTS
+            .iter()
+            .copied()
+            .map(Selection::One)
+            .chain([Selection::All]);
+
+        for (index, choice) in choices.enumerate() {
+            card_row(ui, Place::at(index), |ui| row(ui, context, choice));
         }
     });
 }
@@ -89,7 +85,14 @@ fn row(ui: &mut Ui, context: &PageContext<'_>, choice: Selection) {
                 &[("name", Arg::from(&name))],
             );
 
-            let pressed = pill_button(ui, &collect, ButtonKind::Soft).accessible_name(spoken);
+            // The link of an upload belongs to the report shown.
+            let pressed = ui
+                .enabled_ui(!page.share.running(), |ui| {
+                    pill_button(ui, &collect, ButtonKind::Soft)
+                })
+                .inner
+                .accessible_name(spoken)
+                .on_disabled_hover_text(i18n::text(&ctx, "diagnostics-collect-waits"));
 
             if pressed.clicked() {
                 context.commands.send(DiagnosticsCommand::Collect(choice));

@@ -4,16 +4,17 @@ use toolbox_gui_kit::fonts::{self, BODY, SMALL, Weight};
 use toolbox_gui_kit::theme::CARD_RADIUS;
 use toolbox_gui_kit::widgets::{empty_state, focus_from_keyboard, highlighted, rich};
 use toolbox_gui_kit::{UiExt as _, icons};
-use toolbox_guide::Hit;
+use toolbox_guide::{Hit, Link};
 
-use super::Jump;
 use crate::i18n;
 use crate::i18n::Arg;
+use crate::pages::search_empty::echoed;
 
-pub(super) fn show(ui: &mut Ui, hits: &[Hit<'_>], query: &str) -> Option<Jump> {
+pub(super) fn show(ui: &mut Ui, hits: &[Hit<'_>], query: &str) -> Option<Link> {
     let ctx = ui.ctx().clone();
     if hits.is_empty() {
-        let title = i18n::text_with(&ctx, "guide-no-hits", &[("search", Arg::from(query))]);
+        let echo = echoed(query);
+        let title = i18n::text_with(&ctx, "guide-no-hits", &[("search", Arg::from(&echo))]);
         let body = i18n::text(&ctx, "guide-no-hits-body");
         _ = empty_state(ui, icons::SYSTEM_SEARCH, &title, &body);
         return None;
@@ -29,9 +30,9 @@ pub(super) fn show(ui: &mut Ui, hits: &[Hit<'_>], query: &str) -> Option<Jump> {
     for (at, hit) in hits.iter().enumerate() {
         ui.push_id(at, |ui| {
             if place(ui, hit, query) {
-                jump = Some(Jump::Page {
+                jump = Some(Link::Page {
                     file: hit.page.file.clone(),
-                    anchor: hit.anchor.map(str::to_owned),
+                    anchor: hit.section.map(|section| section.anchor.to_owned()),
                 });
             }
         });
@@ -43,9 +44,9 @@ pub(super) fn show(ui: &mut Ui, hits: &[Hit<'_>], query: &str) -> Option<Jump> {
 
 fn place(ui: &mut Ui, hit: &Hit<'_>, query: &str) -> bool {
     let tokens = ui.tokens();
-    let title = hit.heading.map_or_else(
+    let title = hit.section.map_or_else(
         || hit.page.title.clone(),
-        |heading| format!("{} › {heading}", hit.page.title),
+        |section| format!("{} › {}", hit.page.title, section.text),
     );
 
     let shown = Frame::new()

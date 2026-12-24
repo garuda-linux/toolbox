@@ -14,17 +14,24 @@ pub use row::repository;
 #[cfg(test)]
 mod tests;
 
-use egui::{Key, Modifiers, Ui};
+use std::sync::Arc;
+
+use egui::Ui;
 use toolbox_core::features::packages::aur::AurCatalog;
-use toolbox_core::features::packages::list::{Filter, View};
+use toolbox_core::features::packages::graph::Removal;
+use toolbox_core::features::packages::list::{Catalog, Filter, View};
 use toolbox_gui_kit::UiExt as _;
 use toolbox_gui_kit::fonts::{BODY, Weight, font};
 use toolbox_gui_kit::row_cache::{RowCache, Same};
+use toolbox_gui_kit::widgets::Tone;
 use toolbox_gui_kit::widgets::columns::{self, Columns};
 use toolbox_plan::PackageName;
 
+use super::rows::refused_page_banner;
 use super::{PageContext, PageView, place_of, plan_running};
 use crate::command::PackagesCommand;
+use crate::packages::Packages;
+use crate::page::PageId;
 
 #[derive(Debug, Default)]
 pub struct PackagesPage {
@@ -39,6 +46,8 @@ pub struct PackagesPage {
     /// Whether the page is too narrow for the list and the details side by
     /// side, the details then replace the list.
     narrow: bool,
+    /// The details just replaced the row or link that had the focus.
+    focus_back: bool,
     unfolded: Unfolded,
     view: RowCache<ViewKey, View>,
     aur_view: RowCache<Same<AurCatalog>, Vec<usize>>,
@@ -48,9 +57,12 @@ pub struct PackagesPage {
     file_filter: String,
     files: detail::FileRows,
     aur_asked: bool,
-    removing: Option<remove::Removal>,
+    removing: Option<Removal>,
     installing: Option<PackageName>,
     back_to: Option<PackageName>,
+    /// What the AUR lists against while pacman's index cannot be read. One
+    /// for the page, so the cached view knows it in the next frame.
+    unread_index: Arc<Catalog>,
 }
 
 /// What the reader opened on the detail page. Every package starts with
@@ -73,11 +85,7 @@ pub struct Unfolded {
 
 /// What a view comes from besides the search: the filter, the index and
 /// the status reading that holds the pending updates.
-type ViewKey = (
-    Filter,
-    Same<toolbox_core::features::packages::list::Catalog>,
-    u64,
-);
+type ViewKey = (Filter, Same<Catalog>, u64);
 
 impl PageView for PackagesPage {
     /// The list and the details each scroll on their own, so the page
@@ -95,7 +103,8 @@ impl PageView for PackagesPage {
 
     fn ui(&mut self, ui: &mut Ui, context: &PageContext<'_>) {
         plan_running(ui, context);
-        list::refusal(ui, context);
+        let refused = context.service::<Packages>().refusal();
+        refused_page_banner(ui, context, refused, Tone::Error, PageId::Packages);
         list::top(self, ui, context);
         ui.add_space(ui.tokens().sizes.header_gap);
 
@@ -104,13 +113,15 @@ impl PageView for PackagesPage {
         }
 
         self.narrow = columns::is_narrow(ui.available_width());
-        let open = self.open.is_some();
-        Columns::new("packages-columns").open(open).show(
-            ui,
-            self,
-            |ui, page| list::column(page, ui, context),
-            |ui, page| detail::body(page, ui, context),
-        );
+        Columns::new("packages-columns")
+            .open(self.open.is_some())
+            .subjects((self.filter, self.search.trim()), &self.open)
+            .show(
+                ui,
+                self,
+                |ui, page| list::column(page, ui, context),
+                |ui, page| detail::body(page, ui, context),
+            );
 
         remove::dialog(self, ui.ctx(), context);
         aur::install::dialog(self, ui.ctx(), context);
@@ -186,14 +197,12 @@ impl PackagesPage {
     }
 
     /// Escape returns from the details like Back does, unless a question
-    /// of the page or a dialog over it, such as the command palette, is
-    /// open. Each answers Escape itself.
+    /// of the page is open, which answers Escape itself.
     fn escape_back(&self, ui: &Ui) -> bool {
         self.open.is_some()
             && self.removing.is_none()
             && self.installing.is_none()
-            && ui.memory(|memory| memory.top_modal_layer().is_none())
-            && ui.input_mut(|input| input.consume_key(Modifiers::NONE, Key::Escape))
+            && crate::shell::take_escape(ui)
     }
 
     /// Back to the package the detail page came from, else to the list
@@ -207,14 +216,11 @@ impl PackagesPage {
 
     fn show(&mut self, package: &PackageName, side: Side, context: &PageContext<'_>) {
         self.opens(package, side);
+        self.focus_back = self.narrow;
         context
             .commands
             .send(PackagesCommand::Show(package.clone()));
     }
-}
-
-const fn shows_aur(context: &PageContext<'_>) -> bool {
-    context.preferences.settings.packages.show_aur
 }
 
 /// A wrapped line of text and links as tall as a link's line, so the

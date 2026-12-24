@@ -2,11 +2,11 @@ mod interfaces;
 mod radios;
 
 use egui::{Label, Ui};
-use toolbox_core::features::network::{NetworkUnit, ServiceRow, service_rows};
+use toolbox_core::features::network::{NetworkUnit, ServiceRow, ServiceState, service_rows};
 use toolbox_gui_kit::fonts::{BODY, SMALL, Weight};
 use toolbox_gui_kit::widgets::{
     ButtonKind, Place, SkeletonRows, Tone, banner, card, icon_button, icon_button_width,
-    pill_button, rich, skeleton_list, status_dot,
+    named_pill_button, pill_button, rich, skeleton_list, status_dot,
 };
 use toolbox_gui_kit::{UiExt as _, icons};
 use toolbox_plan::UnitScope;
@@ -16,6 +16,7 @@ use toolbox_state::services::{ActiveState, FileState};
 use crate::command::NetworkCommand;
 use crate::i18n;
 use crate::network::{Address, Network};
+use crate::pages::rows::action_name;
 use crate::pages::rows::more::{item, more};
 use crate::pages::setting_row::{Words, row, stated_row};
 use crate::pages::{PageContext, heading};
@@ -44,18 +45,8 @@ pub fn show(ui: &mut Ui, context: &PageContext<'_>) {
     services(ui, context);
 }
 
-const fn words(title: &str) -> Words<'_> {
-    Words {
-        current: None,
-        title,
-        description: "",
-        note: None,
-        queued: None,
-    }
-}
-
 fn fact(ui: &mut Ui, place: Place, title: &str, value: Value<'_>) {
-    row(ui, place, &words(title), VALUE_WIDTH, |ui| {
+    row(ui, place, &Words::new(title), VALUE_WIDTH, |ui| {
         value_label(ui, value);
     });
 }
@@ -152,7 +143,7 @@ fn address(ui: &mut Ui, context: &PageContext<'_>) {
     row(
         ui,
         Place::Rest,
-        &words(&title),
+        &Words::new(&title),
         VALUE_WIDTH + trailing,
         |ui| {
             ui.horizontal(|ui| match address {
@@ -160,7 +151,7 @@ fn address(ui: &mut Ui, context: &PageContext<'_>) {
                     let shown = known.to_string();
                     value_label(ui, Value::Text(&shown));
                     if icon_button(ui, icons::EDIT_COPY, &text("network-address-copy")).clicked() {
-                        copy(&ctx, context.commands, &shown, "network-copied");
+                        copy(&ctx, context.commands, &shown, "common-copied");
                     }
 
                     more(ui, &title, |ui| {
@@ -169,15 +160,16 @@ fn address(ui: &mut Ui, context: &PageContext<'_>) {
                         }
                     });
                 }
-                Address::NotAsked | Address::Forgotten | Address::Failed => {
-                    let id = if *address == Address::Failed {
-                        value_label(ui, Value::Placeholder(&text("network-address-failed")));
-                        "network-address-again"
-                    } else {
-                        "network-address-show"
-                    };
-
-                    if pill_button(ui, &text(id), ButtonKind::Soft).clicked() {
+                Address::Failed => {
+                    value_label(ui, Value::Placeholder(&text("network-address-failed")));
+                    let again = text("network-address-again");
+                    if pill_button(ui, &again, ButtonKind::Soft).clicked() {
+                        context.commands.send(NetworkCommand::LookupAddress);
+                    }
+                }
+                Address::NotAsked | Address::Forgotten => {
+                    let show = text("network-address-show");
+                    if pill_button(ui, &show, ButtonKind::Soft).clicked() {
                         context.commands.send(NetworkCommand::LookupAddress);
                     }
                 }
@@ -223,7 +215,6 @@ fn services(ui: &mut Ui, context: &PageContext<'_>) {
     });
 }
 
-/// The ids are literals, so grep and the catalog checks see each one.
 const fn service_title_id(unit: NetworkUnit) -> &'static str {
     match unit {
         NetworkUnit::NetworkManager => "network-service-NetworkManager-service",
@@ -245,14 +236,15 @@ fn service_row(ui: &mut Ui, context: &PageContext<'_>, place: Place, service: &S
     stated_row(
         ui,
         (place, Some((&state, tone))),
-        &words(&title),
+        &Words::new(&title),
         START_WIDTH,
         |ui| {
             if startable {
                 let start = i18n::text(&ctx, "network-service-start");
+                let name = action_name(&ctx, &start, &title);
                 let clicked = ui
                     .enabled_ui(!context.busy, |ui| {
-                        pill_button(ui, &start, ButtonKind::Soft)
+                        named_pill_button(ui, &start, ButtonKind::Soft, &name)
                     })
                     .inner
                     .clicked();
@@ -270,20 +262,15 @@ fn service_row(ui: &mut Ui, context: &PageContext<'_>, place: Place, service: &S
 /// The service's state as a text id and the tone of its dot, the tones
 /// of the Services page.
 const fn state(service: &ServiceRow) -> (&'static str, Tone) {
-    match service.active {
-        ActiveState::Active => ("network-service-running", Tone::Success),
-        ActiveState::Failed => ("network-service-failed", Tone::Error),
-        ActiveState::Activating => ("network-service-starting", Tone::Warning),
-        ActiveState::Deactivating => ("network-service-stopping", Tone::Warning),
-        ActiveState::Reloading => ("network-service-reloading", Tone::Warning),
-        ActiveState::Maintenance => ("network-service-cleaning", Tone::Warning),
-        ActiveState::Refreshing => ("network-service-refreshing", Tone::Warning),
-        ActiveState::Inactive | ActiveState::Other => {
-            if matches!(service.file_state, FileState::Static) {
-                ("network-service-on-demand", Tone::Neutral)
-            } else {
-                ("network-service-stopped", Tone::Neutral)
-            }
-        }
+    match service.state() {
+        ServiceState::Running => ("network-service-running", Tone::Success),
+        ServiceState::Failed => ("network-service-failed", Tone::Error),
+        ServiceState::Starting => ("network-service-starting", Tone::Warning),
+        ServiceState::Stopping => ("network-service-stopping", Tone::Warning),
+        ServiceState::Reloading => ("network-service-reloading", Tone::Warning),
+        ServiceState::CleaningUp => ("network-service-cleaning", Tone::Warning),
+        ServiceState::Refreshing => ("network-service-refreshing", Tone::Warning),
+        ServiceState::OnDemand => ("network-service-on-demand", Tone::Neutral),
+        ServiceState::Stopped => ("network-service-stopped", Tone::Neutral),
     }
 }

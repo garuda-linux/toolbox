@@ -4,6 +4,7 @@
 #[cfg(test)]
 mod tests;
 
+use std::borrow::Cow;
 use std::sync::Arc;
 
 use egui::{Align, Layout, Ui};
@@ -12,7 +13,7 @@ use toolbox_core::features::boot::edit::Edit;
 use toolbox_core::features::boot::view::{self, EntryRow, Page};
 use toolbox_gui_kit::UiExt as _;
 use toolbox_gui_kit::row_cache::{RowCache, Same};
-use toolbox_gui_kit::widgets::{Place, Select, SpinTexts, Tone, card, spin_field};
+use toolbox_gui_kit::widgets::{Place, Select, SpinTexts, Tone, card, no_banner, spin_field};
 use toolbox_plan::{GrubKey, GrubTimeout, Toggle};
 use toolbox_services::boot_menu::Menu;
 use toolbox_system::MenuRead;
@@ -32,7 +33,7 @@ pub(super) const TIMEOUT_MAX: u32 = 300;
 /// The seconds a timeout gets when it turns from a mode into seconds.
 pub(super) const FIRST_SECONDS: u32 = 5;
 /// Room for the timeout's spin field, steppers and unit included.
-pub(super) const TIMEOUT_WIDTH: f32 = 120.0;
+const TIMEOUT_WIDTH: f32 = 120.0;
 const TIMEOUT_CONTROL_WIDTH: f32 = 400.0;
 const TIMEOUT_SELECT_WIDTH: f32 = 160.0;
 
@@ -47,6 +48,8 @@ pub fn show(ui: &mut Ui, context: &PageContext<'_>, page: &Page, entries: &mut E
     if unread(menu) {
         unread_banner(ui, context, menu);
         ui.add_space(ui.tokens().sizes.card_gap);
+    } else {
+        no_banner(ui);
     }
 
     card(ui, |ui| {
@@ -64,7 +67,7 @@ pub fn show(ui: &mut Ui, context: &PageContext<'_>, page: &Page, entries: &mut E
             queued_submenus.as_deref(),
             submenus,
         ) {
-            send(context, Edit::Submenus(!submenus));
+            send(context, Edit::Submenus(Toggle::from_on(!submenus)));
         }
 
         let prober = page.os_prober();
@@ -76,7 +79,7 @@ pub fn show(ui: &mut Ui, context: &PageContext<'_>, page: &Page, entries: &mut E
             queued_prober.as_deref(),
             prober,
         ) {
-            send(context, Edit::OsProber(!prober));
+            send(context, Edit::OsProber(Toggle::from_on(!prober)));
         }
     });
 }
@@ -102,10 +105,13 @@ fn default_entry(ui: &mut Ui, context: &PageContext<'_>, page: &Page, entries: &
             .collect();
 
         if let Some(value) = value.filter(|_| !listed) {
-            let unlisted =
-                i18n::text_with(&ctx, "boot-entry-unlisted", &[("entry", Arg::from(value))]);
+            let shown = if menu.known().is_some() {
+                i18n::text_with(&ctx, "boot-entry-unlisted", &[("entry", Arg::from(value))])
+            } else {
+                Cow::Borrowed(value)
+            };
 
-            rows.insert(0, (value.to_owned(), unlisted.into_owned()));
+            rows.insert(0, (value.to_owned(), shown.into_owned()));
         }
 
         rows
@@ -124,13 +130,9 @@ fn default_entry(ui: &mut Ui, context: &PageContext<'_>, page: &Page, entries: &
 
     let title = i18n::text(&ctx, "boot-default");
     let tag = queued(&ctx, view::is_queued(changes, GrubKey::Default));
-    let words = Words {
-        current: None,
-        title: &title,
-        description: &description,
-        note: None,
-        queued: tag.as_deref(),
-    };
+    let words = Words::new(&title)
+        .description(&description)
+        .queued(tag.as_deref());
 
     let width = wide_control(ui);
     row(ui, Place::First, &words, width, |ui| {
@@ -203,38 +205,45 @@ fn timeout(ui: &mut Ui, context: &PageContext<'_>, page: &Page) {
     };
 
     let modes = [
-        i18n::text(&ctx, "boot-sdboot-timeout-seconds"),
-        i18n::text(&ctx, "boot-sdboot-timeout-menu-force"),
+        (
+            GrubTimeout::nearest(i64::from(FIRST_SECONDS)),
+            i18n::text(&ctx, "boot-sdboot-timeout-seconds"),
+        ),
+        (
+            GrubTimeout::WaitForKey,
+            i18n::text(&ctx, "boot-sdboot-timeout-menu-force"),
+        ),
     ];
 
-    let names: Vec<_> = modes.iter().map(|mode| (&**mode, None)).collect();
+    let names: Vec<_> = modes.iter().map(|(_, name)| (&**name, None)).collect();
+    let is_current = |timeout: &GrubTimeout| timeout.seconds().is_some() == seconds.is_some();
     let title = i18n::text(&ctx, "boot-timeout");
     let tag = queued(&ctx, view::is_queued(changes, GrubKey::Timeout));
-    let words = Words {
-        current: None,
-        title: &title,
-        description: &description,
-        note: None,
-        queued: tag.as_deref(),
-    };
+    let words = Words::new(&title)
+        .description(&description)
+        .queued(tag.as_deref());
 
     let (reserved, width) = timeout_widths(ui, seconds.is_some());
     row(ui, Place::Rest, &words, reserved, |ui| {
         ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
             let picked = Select::new(&title, &names)
-                .selected(Some(usize::from(seconds.is_none())))
+                .selected(modes.iter().position(|(timeout, _)| is_current(timeout)))
                 .width(width)
                 .show(ui)
                 .value;
 
-            let wanted = match (picked, seconds) {
-                (Some(0), None) => Some(i64::from(FIRST_SECONDS)),
-                (Some(1), Some(_)) => Some(i64::from(GrubTimeout::WaitForKey)),
-                (_, Some(now)) => {
+            let other = picked
+                .and_then(|index| modes.get(index))
+                .map(|(timeout, _)| *timeout)
+                .filter(|timeout| !is_current(timeout));
+
+            let wanted = match (other, seconds) {
+                (Some(timeout), _) => Some(i64::from(timeout)),
+                (None, Some(now)) => {
                     let mut value = now.min(TIMEOUT_MAX);
                     seconds_field(ui, &ctx, &mut value).then_some(i64::from(value))
                 }
-                (_, None) => None,
+                (None, None) => None,
             };
 
             if let Some(wanted) = wanted {
@@ -269,8 +278,7 @@ pub(super) fn unread_banner(ui: &mut Ui, context: &PageContext<'_>, menu: &Menu)
     }
 }
 
-/// The text of a menu's state. The ids are literals, so grep and the
-/// catalog checks see each one.
+/// The text of a menu's state.
 pub(super) const fn state_id(menu: &Menu) -> &'static str {
     match menu {
         Menu::NotAsked => "boot-default-not-asked",
@@ -336,13 +344,7 @@ pub(super) fn flipped(ui: &mut Ui, id: &str, detail: &str, queued: Option<&str>,
     let ctx = ui.ctx().clone();
     let title = i18n::text(&ctx, id);
     let description = i18n::text(&ctx, detail);
-    let words = Words {
-        current: None,
-        title: &title,
-        description: &description,
-        note: None,
-        queued,
-    };
+    let words = Words::new(&title).description(&description).queued(queued);
 
     switch_row(ui, Place::Rest, &words, Switch { on, enabled: true })
 }

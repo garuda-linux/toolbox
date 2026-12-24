@@ -1,22 +1,23 @@
 use std::borrow::Cow;
 
-use egui::{Id, Label, Ui};
+use egui::{Label, Ui};
 use toolbox_catalog::ToggleEntry;
 use toolbox_core::features::console::ending::Ending;
 use toolbox_core::features::toggles::summary::summary as queued;
-use toolbox_gui_kit::fonts::{SECTION, Weight};
 use toolbox_gui_kit::widgets::{
-    self as widgets, ActionRow, ButtonKind, Place, Question, Tone, card, card_row, pill_button,
-    rich, status_tile, text_link,
+    ActionRow, ButtonKind, Place, Tone, card, card_row, large_heading, pill_button, status_tile,
+    text_link,
 };
 use toolbox_gui_kit::{UiExt as _, icons};
 
 use super::{SetupPage, Stage};
+use crate::boot::Boot;
 use crate::catalogs::CatalogId;
 use crate::command::{HomeCommand, UiCommand};
 use crate::i18n;
 use crate::i18n::Arg;
 use crate::page::PageId;
+use crate::pages::home::restart;
 use crate::pages::toggles::catalog_text;
 use crate::pages::{PageContext, about};
 
@@ -28,7 +29,7 @@ const LINKS: [(&str, &str); 3] = [
 
 /// The names of what the assistant's picks queue, as the summary and the
 /// success page list them.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Picks {
     install: Vec<String>,
     remove: Vec<String>,
@@ -64,7 +65,7 @@ impl Picks {
         })
     }
 
-    const fn is_empty(&self) -> bool {
+    pub(super) const fn is_empty(&self) -> bool {
         self.install.is_empty() && self.remove.is_empty() && self.units.is_empty()
     }
 
@@ -95,13 +96,8 @@ impl Picks {
 }
 
 fn title(ui: &mut Ui, text: &str) {
-    label(ui, text);
+    large_heading(ui, text, 2);
     ui.add_space(ui.tokens().sizes.heading_gap);
-}
-
-fn label(ui: &mut Ui, text: &str) {
-    let color = ui.tokens().text;
-    ui.label(rich(ui, text, Weight::Bold, SECTION, color));
 }
 
 fn paragraph(ui: &mut Ui, text: &str) {
@@ -124,10 +120,10 @@ pub(super) fn step_heading(ui: &mut Ui, (number, count): (usize, usize), name: &
     title(ui, &i18n::text_with(&ctx, "setup-step", &words));
 }
 
-pub fn summary(ui: &mut Ui, context: &PageContext<'_>) {
+pub fn summary(ui: &mut Ui, picks: Option<&Picks>) {
     let ctx = ui.ctx().clone();
     title(ui, &i18n::text(&ctx, "setup-summary"));
-    let Some(picks) = Picks::of(&ctx, context) else {
+    let Some(picks) = picks else {
         return;
     };
 
@@ -146,7 +142,7 @@ pub fn success(ui: &mut Ui, context: &PageContext<'_>, page: &mut SetupPage) {
     let text = |id: &str| i18n::text(&ctx, id);
     ui.horizontal(|ui| {
         _ = status_tile(ui, Tone::Success);
-        label(ui, &text("setup-success"));
+        large_heading(ui, &text("setup-success"), 2);
     });
     ui.add_space(ui.tokens().sizes.heading_gap);
 
@@ -160,10 +156,15 @@ pub fn success(ui: &mut Ui, context: &PageContext<'_>, page: &mut SetupPage) {
         Some(Ending::Tested) => ("setup-ready-tested", false),
         Some(Ending::Nothing) => ("setup-ready-nothing", false),
         Some(Ending::Applied | Ending::Partly { skipped: _ }) => ("setup-ready", true),
+        None if !context.changes.is_empty() => ("setup-ready-unpicked", false),
         None => ("setup-ready", false),
     };
 
     paragraph(ui, &text(ready));
+    if !context.changes.is_empty() && !context.busy {
+        waiting(ui, context);
+    }
+
     if changed
         && let Some((_, picks)) = &page.applied
         && !picks.is_empty()
@@ -183,8 +184,16 @@ pub fn success(ui: &mut Ui, context: &PageContext<'_>, page: &mut SetupPage) {
     };
 
     ui.horizontal(|ui| {
-        if changed && pill_button(ui, &text("setup-restart"), ButtonKind::Primary).clicked() {
-            page.asking_to_restart = true;
+        if changed {
+            let pressed = ui
+                .enabled_ui(!context.busy, |ui| {
+                    pill_button(ui, &text("setup-restart"), ButtonKind::Primary)
+                })
+                .inner;
+
+            if pressed.clicked() {
+                page.asking_to_restart = true;
+            }
         }
 
         if pill_button(ui, &text("setup-finish-setup"), finish).clicked() {
@@ -196,9 +205,32 @@ pub fn success(ui: &mut Ui, context: &PageContext<'_>, page: &mut SetupPage) {
     ui.add_space(ui.tokens().sizes.block_gap);
     links(ui, &text);
 
-    if page.asking_to_restart {
-        restart(&ctx, context, page);
-    }
+    restart::ask(&ctx, context, &mut page.asking_to_restart);
+}
+
+/// The queue's own bar is hidden here, so the page names what still waits.
+fn waiting(ui: &mut Ui, context: &PageContext<'_>) {
+    let ctx = ui.ctx().clone();
+    let menu = context.service::<Boot>().menu();
+    let changes: Vec<String> = menu
+        .name_defaults(context.changes.views())
+        .iter()
+        .map(|view| i18n::changes::sentence(&ctx, &view.summary))
+        .collect();
+
+    let count = [("count", Arg::from(changes.len()))];
+    let heading = i18n::text_with(&ctx, "setup-waiting", &count);
+    let listing = changes.join(", ");
+    card(ui, |ui| {
+        card_row(ui, Place::at(0), |ui| {
+            ActionRow::new(icons::DOCUMENT_PREVIEW, &heading)
+                .detail(&listing)
+                .show_without_actions(ui);
+        });
+    });
+
+    ui.add_space(ui.tokens().sizes.card_gap);
+    paragraph(ui, &i18n::text(&ctx, "setup-waiting-note"));
 }
 
 fn links(ui: &mut Ui, text: &impl Fn(&str) -> Cow<'static, str>) {
@@ -212,22 +244,4 @@ fn links(ui: &mut Ui, text: &impl Fn(&str) -> Cow<'static, str>) {
             }
         }
     });
-}
-
-fn restart(ctx: &egui::Context, context: &PageContext<'_>, page: &mut SetupPage) {
-    let question = i18n::text(ctx, "home-restart-question");
-    let close = i18n::text(ctx, "dialog-close");
-    let body = i18n::text(ctx, "home-restart-question-detail");
-    let cancel = i18n::text(ctx, "setup-cancel");
-    let confirm = i18n::text(ctx, "home-restart-confirm");
-    let texts = Question::danger(&question, &close, &body, &cancel, &confirm);
-
-    let asked = widgets::question(ctx, Id::unique("toolbox_gui::setup::restart"), texts);
-    if asked.is_confirmed() {
-        context.commands.send(HomeCommand::Restart);
-    }
-
-    if asked.is_done() {
-        page.asking_to_restart = false;
-    }
 }

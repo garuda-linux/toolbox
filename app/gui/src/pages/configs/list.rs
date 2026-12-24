@@ -1,12 +1,13 @@
+use std::borrow::Cow;
 use std::collections::BTreeSet;
 
-use egui::{Key, Label, Ui};
+use egui::{Key, Label, Response, Ui};
 use toolbox_core::features::configs::{Action, ConfigKey, EntryKind, EntryRow, Row, rows};
 use toolbox_gui_kit::fonts::{BODY, SMALL, Weight};
 use toolbox_gui_kit::row_cache::RowCache;
 use toolbox_gui_kit::widgets::{
     ButtonKind, ListItem, RowHeights, RowList, RowState, SectionHeading, Wrap, card, empty_state,
-    lock_mark, pill_button, push_height, rich, row_height, skeleton_rows, split_row_in,
+    lock_mark, named_pill_button, push_height, rich, row_height, skeleton_rows, split_row_in,
     text_block_height_with,
 };
 use toolbox_gui_kit::{UiExt as _, icons};
@@ -18,8 +19,8 @@ use crate::configs::Configs;
 use crate::i18n;
 use crate::i18n::Arg;
 use crate::pages::PageContext;
-use crate::pages::rows::Look;
 use crate::pages::rows::more::{item, more};
+use crate::pages::rows::{Look, action_name};
 use crate::pages::search_empty::search_empty_state;
 
 const CONTROLS_WIDTH: f32 = toolbox_gui_kit::tokens::Sizes::DEFAULT.row_actions_narrow;
@@ -33,6 +34,10 @@ pub struct Item {
     /// every frame.
     key_text: String,
     name: String,
+    /// The line under the path and the tooltip, made with the rows for the
+    /// same reason.
+    status: Cow<'static, str>,
+    hint: String,
 }
 
 #[derive(Debug)]
@@ -155,10 +160,13 @@ fn sections(ctx: &egui::Context, rows: Vec<Row>) -> Vec<Section> {
         };
 
         if let Some(section) = sections.last_mut() {
+            let status = texts::row_status(ctx, &row);
             section.items.push(Item {
                 key_text: row.key.to_string(),
+                hint: hover(ctx, &row, &status),
                 row,
                 name,
+                status,
             });
         }
     }
@@ -176,9 +184,8 @@ fn row(
     let activated = state.toggle
         || (state.response.has_focus() && ui.input(|input| input.key_pressed(Key::Enter)));
 
-    let hint = hover(ui.ctx(), row);
-    if !hint.is_empty() {
-        state.response.clone().on_hover_text(hint);
+    if !item.hint.is_empty() {
+        state.response.clone().on_hover_text(&item.hint);
     }
 
     split_row_in(
@@ -206,6 +213,18 @@ fn words(ui: &mut Ui, item: &Item) {
     });
 }
 
+/// Whether an edit from `row` ends in a password dialog. A file that is
+/// only shown and a refused link save nothing.
+fn asks_for_password(row: &EntryRow) -> bool {
+    let edited = if row.is_folder() {
+        !row.read_only
+    } else {
+        row.action() == Some(Action::Edit)
+    };
+
+    row.admin && edited
+}
+
 fn lines(ui: &mut Ui, item: &Item) {
     let ctx = ui.ctx().clone();
     let tokens = ui.tokens();
@@ -213,7 +232,7 @@ fn lines(ui: &mut Ui, item: &Item) {
     toolbox_gui_kit::widgets::title_line(ui, Wrap::OneLine, |ui| {
         let title = rich(ui, &item.name, Weight::SemiBold, BODY, tokens.text);
         ui.add(Label::new(title).truncate());
-        if row.admin {
+        if asks_for_password(row) {
             lock_mark(ui, &i18n::text(&ctx, "configs-admin"));
         }
 
@@ -239,13 +258,13 @@ fn lines(ui: &mut Ui, item: &Item) {
 
     // The reason a file is not edited is the one line worth reading in
     // full, so it wraps where the path is cut.
-    let status = texts::row_status(&ctx, row);
-    if !status.is_empty() {
-        ui.add(Label::new(rich(ui, &status, Weight::Regular, SMALL, tokens.secondary)).wrap());
+    if !item.status.is_empty() {
+        let status = rich(ui, &item.status, Weight::Regular, SMALL, tokens.secondary);
+        ui.add(Label::new(status).wrap());
     }
 }
 
-/// Return or Space on the focused row.
+/// `activated` is Return or Space on the focused row.
 fn controls(
     ui: &mut Ui,
     context: &PageContext<'_>,
@@ -254,7 +273,6 @@ fn controls(
     expanded: &mut BTreeSet<EntryId>,
 ) {
     let ctx = ui.ctx().clone();
-    let text = |id: &str| i18n::text(&ctx, id);
     let key = &row.key;
     let folder = match row.kind {
         EntryKind::Folder {
@@ -288,9 +306,9 @@ fn controls(
             "configs-show-files"
         };
 
-        pill_button(ui, &text(id), ButtonKind::Soft).clicked()
+        row_button(ui, id, name).clicked()
     } else {
-        action(ui, context, row)
+        action(ui, context, (row, name))
     };
 
     if !(clicked || activated) {
@@ -319,17 +337,22 @@ fn controls(
     context.commands.send(command);
 }
 
-fn action(ui: &mut Ui, context: &PageContext<'_>, row: &EntryRow) -> bool {
+fn action(ui: &mut Ui, context: &PageContext<'_>, (row, name): (&EntryRow, &str)) -> bool {
     let (id, enabled) = match row.action() {
         Some(Action::Edit) => ("configs-edit", editable(context, &row.key)),
         Some(Action::View) => ("configs-view", true),
         None => return false,
     };
 
-    let label = i18n::text(ui.ctx(), id);
-    ui.enabled_ui(enabled, |ui| pill_button(ui, &label, ButtonKind::Soft))
+    ui.enabled_ui(enabled, |ui| row_button(ui, id, name))
         .inner
         .clicked()
+}
+
+fn row_button(ui: &mut Ui, id: &str, name: &str) -> Response {
+    let label = i18n::text(ui.ctx(), id);
+    let spoken = action_name(ui.ctx(), &label, name);
+    named_pill_button(ui, &label, ButtonKind::Soft, &spoken)
 }
 
 /// Not while another plan runs.
@@ -341,7 +364,9 @@ const fn is_child(row: &EntryRow) -> bool {
     matches!(row.kind, EntryKind::Child { action: _ })
 }
 
-fn hover(ctx: &egui::Context, row: &EntryRow) -> String {
+/// The link's target unless `status` names it already, then the
+/// description.
+fn hover(ctx: &egui::Context, row: &EntryRow, status: &str) -> String {
     let id = &row.key.entry;
     let description = row.description.as_deref().map(|description| {
         i18n::text_or(
@@ -354,7 +379,7 @@ fn hover(ctx: &egui::Context, row: &EntryRow) -> String {
     let link = row
         .link()
         .map(|link| texts::link(ctx, link))
-        .filter(|link| *link != texts::row_status(ctx, row));
+        .filter(|link| *link != status);
 
     link.into_iter()
         .chain(description)

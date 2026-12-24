@@ -2,14 +2,15 @@
 //! date mark and its state, one line of its description, its version and
 //! votes, and Install or Remove.
 
-use egui::{Context, Ui};
-use toolbox_core::features::packages::aur::row_state;
+use egui::Context;
+use toolbox_core::features::packages::aur::{may_build, row_state};
 use toolbox_core::features::packages::list::{Catalog, RowState};
-use toolbox_gui_kit::widgets::{ListItem, Tone, status_dot, tag_on_row};
-use toolbox_plan::PackageName;
+use toolbox_core::features::packages::queue::Refusal;
+use toolbox_gui_kit::widgets::{ListItem, Tone};
+use toolbox_plan::{PackageName, Toggle};
 use toolbox_state::aur::AurPackage;
 
-use super::super::row::{Act, PackageRow, undone};
+use super::super::row::{Act, Mark, PackageRow};
 use super::super::{PackagesPage, remove};
 use crate::command::PackagesCommand;
 use crate::i18n;
@@ -45,30 +46,42 @@ impl PackageRow for AurRow<'_> {
         row_state(&self.entry.name, context.snapshot, context.changes)
     }
 
-    /// Install asks first, as a build runs a script from the AUR. Remove
-    /// asks as for any installed package.
+    /// Install asks first, as a build runs a script from the AUR. One that
+    /// is refused is sent at once, which tells why. What is unread can be
+    /// read by the answer. Remove asks as for any installed package.
     fn act(&self, page: &mut PackagesPage, context: &PageContext<'_>, act: Act) {
         let package = self.entry.name.clone();
         match act {
-            Act::Install => page.installing = Some(package),
-            Act::Remove => page.removing = Some(remove::Removal::of(package, self.repo)),
+            Act::Install => {
+                let refused = may_build(&package, context.snapshot, context.changes)
+                    .is_err_and(|refused| refused.refusal != Refusal::Unread);
+
+                if refused {
+                    context.commands.send(PackagesCommand::ToggleAur {
+                        package,
+                        wish: Toggle::On,
+                    });
+                } else {
+                    page.installing = Some(package);
+                }
+            }
+            Act::Remove => remove::ask(page, package, self.repo, context.changes),
             Act::TakeBack(wish) => context.commands.send(PackagesCommand::ToggleAur {
                 package,
-                wish: undone(wish),
+                wish: wish.flipped(),
             }),
         }
     }
 
-    fn marks(&self, ui: &mut Ui, selected: bool) {
-        let ctx = ui.ctx().clone();
-        tag_on_row(ui, &i18n::text(&ctx, "packages-tag-aur"), selected);
-        if self.entry.out_of_date.is_some() {
-            status_dot(
-                ui,
-                &i18n::text(&ctx, "packages-aur-out-of-date"),
-                Tone::Warning,
-            );
-        }
+    fn marks(&self, ctx: &Context) -> Vec<Mark> {
+        let aur = Mark::tag(i18n::text(ctx, "packages-tag-aur"));
+        let old = self
+            .entry
+            .out_of_date
+            .is_some()
+            .then(|| Mark::dot(i18n::text(ctx, "packages-aur-out-of-date"), Tone::Warning));
+
+        core::iter::once(aur).chain(old).collect()
     }
 
     fn description(&self) -> &str {

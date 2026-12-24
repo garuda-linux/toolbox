@@ -1,7 +1,8 @@
 use egui_kittest::kittest::Queryable as _;
+use toolbox_gui_kit::testing::wheel_at;
 use toolbox_services::diagnostics::page::Page;
 
-use super::{page, plain_report};
+use super::{Shown, page, plain_report};
 
 /// The folded rows' line above the report.
 const COLLECT: &str = "Collect Another Report";
@@ -16,18 +17,6 @@ fn long_report() -> Page {
     plain_report(text)
 }
 
-fn wheel_at(harness: &mut super::Shown, at: egui::Pos2) {
-    harness.event(egui::Event::PointerMoved(at));
-    harness.event(egui::Event::MouseWheel {
-        unit: egui::MouseWheelUnit::Point,
-        delta: egui::vec2(0.0, -300.0),
-        modifiers: egui::Modifiers::NONE,
-        phase: egui::TouchPhase::Move,
-        source: egui::MouseWheelSource::Unknown,
-    });
-    harness.run_steps(10);
-}
-
 #[test]
 fn only_the_report_scrolls_and_the_page_stays() {
     let mut harness = page(long_report());
@@ -37,6 +26,7 @@ fn only_the_report_scrolls_and_the_page_stays() {
     wheel_at(
         &mut harness,
         egui::pos2(collect.right() + 200.0, collect.center().y),
+        -300.0,
     );
     assert!(
         (harness.get_by_label(COLLECT).rect().top() - collect.top()).abs() < 0.5,
@@ -44,7 +34,7 @@ fn only_the_report_scrolls_and_the_page_stays() {
     );
 
     let first = harness.get_by_label("kernel: line 0").rect();
-    wheel_at(&mut harness, first.center());
+    wheel_at(&mut harness, first.center(), -300.0);
     assert!(
         harness
             .query_by_label("kernel: line 0")
@@ -78,4 +68,48 @@ fn a_long_report_runs_down_to_a_card_gap_above_the_bottom() {
         "the report's card ends {} above the bottom",
         bottom - card.bottom()
     );
+}
+
+fn starts_at_its_top(harness: &Shown) -> bool {
+    harness.query_by_label("kernel: line 0").is_some()
+}
+
+fn scroll_down(harness: &mut Shown) {
+    let first = harness.get_by_label("kernel: line 0").rect();
+    wheel_at(harness, first.center(), -1200.0);
+}
+
+fn scrolled() -> Shown {
+    let mut harness = page(long_report());
+    scroll_down(&mut harness);
+    assert!(!starts_at_its_top(&harness), "the report did not scroll");
+    harness
+}
+
+#[test]
+fn a_new_search_opens_at_its_first_hit_and_the_whole_report_at_its_top() {
+    let mut harness = scrolled();
+
+    "line".clone_into(&mut harness.state_mut().page.query);
+    harness.run();
+    assert!(starts_at_its_top(&harness), "the hits");
+
+    scroll_down(&mut harness);
+    assert!(!starts_at_its_top(&harness), "the hits did not scroll");
+    harness.state_mut().page.query.clear();
+    harness.run();
+    assert!(starts_at_its_top(&harness), "the whole report");
+}
+
+/// A space at the end of a search finds the same lines.
+#[test]
+fn the_same_report_and_search_keep_their_place() {
+    let mut harness = scrolled();
+    harness.set_size(egui::vec2(900.0, 700.0));
+    harness.run();
+    assert!(!starts_at_its_top(&harness), "another width");
+
+    " ".clone_into(&mut harness.state_mut().page.query);
+    harness.run();
+    assert!(!starts_at_its_top(&harness), "a space alone");
 }

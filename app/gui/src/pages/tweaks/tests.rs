@@ -1,10 +1,13 @@
 mod counts;
 mod tiles;
+mod tooltip;
 
+use core::net::IpAddr;
 use std::path::Path;
 
 use egui::accesskit::Role;
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
+use strum::VariantArray as _;
 use toolbox_plan::{DnsProvider, ShellPath, Toggle, WifiBackend};
 use toolbox_state::Snapshot;
 use toolbox_state::settings::{CurrentDns, CurrentWifiBackend, HblockState};
@@ -12,6 +15,7 @@ use toolbox_system::{FailedProbes, Probe};
 
 use super::TweaksPage;
 use crate::catalogs::Catalogs;
+use crate::command::{AppCommand, Command, TweakCommand};
 use crate::testing::{PageFixture, assert_rows_wait_while_busy};
 
 const STORE_FISH: &str = "/nix/store/rdxc7wg0r196bf6cicanfgcdkqhq9m9l-fish-4.9/bin/fish";
@@ -23,7 +27,7 @@ type Shown = egui_kittest::Harness<'static, crate::testing::PageState<TweaksPage
 fn shipped() -> PageFixture {
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/catalog");
     let mut snapshot = Snapshot::default();
-    snapshot.insert(CurrentDns(DnsProvider::Default));
+    snapshot.insert(CurrentDns::Provider(DnsProvider::Default));
     snapshot.insert(CurrentWifiBackend(WifiBackend::Iwd));
     snapshot.insert(HblockState(Toggle::Off));
 
@@ -139,7 +143,6 @@ fn every_section_counts_what_is_on() {
         .any(|count| (count.rect().center().y - heading.center().y).abs() < heading.height());
 
     assert!(beside, "Shell and network does not count its one switch");
-    assert!(harness.query_by_label("4 settings").is_none());
 }
 
 /// A NixOS user's shells: each program twice, once in the store and
@@ -309,4 +312,46 @@ fn before_the_first_probe_no_picker_is_called_unavailable() {
 
     harness.run();
     assert_ne!(dns_value(&harness), "Not available on this system");
+}
+
+/// A custom server is the state shown, never an option, and a provider
+/// is picked from it as from any other.
+#[test]
+fn a_custom_dns_server_shows_with_its_address_and_is_no_option() {
+    let mut snapshot = Snapshot::default();
+    snapshot.insert(CurrentDns::Custom(IpAddr::from([192, 168, 5, 2])));
+    snapshot.insert(CurrentWifiBackend(WifiBackend::Iwd));
+    snapshot.insert(HblockState(Toggle::Off));
+    let mut harness = PageFixture {
+        snapshot: snapshot.into(),
+        ..shipped()
+    }
+    .harness(TweaksPage::default());
+
+    harness.run();
+
+    assert_eq!(dns_value(&harness), "Custom (192.168.5.2)");
+
+    harness
+        .get_by_role_and_label(Role::ComboBox, "DNS server")
+        .click();
+    harness.run();
+    let options: Vec<String> = harness
+        .query_all_by_role(Role::ListBoxOption)
+        .map(|option| option.accesskit_node().label().unwrap_or_default())
+        .collect();
+
+    assert_eq!(options.len(), DnsProvider::VARIANTS.len(), "{options:?}");
+    assert!(!options.iter().any(|option| option.starts_with("Custom")));
+
+    harness
+        .get_by_role_and_label(Role::ListBoxOption, "Google (8.8.8.8)")
+        .click();
+    harness.run();
+    assert_eq!(
+        harness.state().fixture.sent(),
+        [Command::App(AppCommand::Tweak(TweakCommand::Dns(
+            DnsProvider::Google
+        )))]
+    );
 }

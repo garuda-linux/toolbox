@@ -10,14 +10,14 @@ mod tests;
 use std::sync::Arc;
 
 use egui::Ui;
-use row::Item;
-use toolbox_core::features::kernels::view::{self, BootMenus, Listing, Row};
+use row::{Item, Listed};
+use toolbox_core::features::kernels::view::{self, BootMenus, Listing};
 use toolbox_gui_kit::fonts::{SMALL, Weight};
 use toolbox_gui_kit::icons::{self, Icon};
 use toolbox_gui_kit::row_cache::{RowCache, Same};
 use toolbox_gui_kit::widgets::{
-    RowHeights, RowList, Tone, after_skeleton, banner, card, dimmed, empty_state_action,
-    hold_content, rich, section_heading, skeleton_rows,
+    RowHeights, RowList, Tone, after_skeleton, banner, card, dimmed, hold_content, loading_label,
+    no_banner, rich, section_heading, skeleton_rows,
 };
 use toolbox_gui_kit::{UiExt as _, tokens};
 use toolbox_plan::PackageName;
@@ -26,7 +26,9 @@ use toolbox_services::dkms::Dkms;
 use toolbox_state::Snapshot;
 
 use super::header::refresh_header_reading;
-use super::rows::{read_again_banner, refused_page_banner};
+use super::rows::{
+    Look, first_read_failed, read_again_banner, read_again_state, refused_page_banner,
+};
 use super::{PageContext, PageView, plan_running};
 use crate::boot::Boot;
 use crate::command::{KernelCommand, KernelEdit};
@@ -44,13 +46,13 @@ pub struct KernelsPage {
     shown: Shown,
 }
 
-/// The rows and counts of one system, queue and dkms answer. `None`
+/// The rows and counts of one system, queue, dkms answer and look. `None`
 /// without the package databases.
-type Shown = RowCache<(Same<Snapshot>, u64, u64, Same<Menu>), Option<Built>>;
+type Shown = RowCache<(Same<Snapshot>, u64, u64, Same<Menu>, Look), Option<Built>>;
 
 #[derive(Debug)]
 struct Built {
-    rows: Vec<Row>,
+    rows: Vec<Listed>,
     headers_missing: usize,
     modules_missing: usize,
     default_removed: Option<PackageName>,
@@ -67,19 +69,23 @@ impl PageView for KernelsPage {
         plan_running(ui, context);
 
         let ctx = ui.ctx().clone();
-        refusal(ui, context);
+        let refused = context.service::<Kernels>().refusal();
+        refused_page_banner(ui, context, refused, Tone::Error, PageId::Kernels);
         release_line(ui, context);
 
         let first_load = ui.make_persistent_id("kernels-content");
         if !context.probed {
-            let height = row::estimate(ui);
-            let name = i18n::text(&ctx, "kernels-reading");
-            hold_content(&ctx, first_load);
-            card(ui, |ui| skeleton_rows(ui, SKELETON_ROWS, height, &name));
+            if !first_read_failed(ui, context) {
+                let height = row::estimate(ui);
+                let name = i18n::text(&ctx, "kernels-reading");
+                hold_content(&ctx, first_load);
+                card(ui, |ui| skeleton_rows(ui, SKELETON_ROWS, height, &name));
+            }
+
             return;
         }
 
-        let built = self.built(context);
+        let built = self.built(ui, context);
         after_skeleton(ui, first_load, |ui| {
             listing(ui, context, (*built).as_ref());
         });
@@ -87,7 +93,7 @@ impl PageView for KernelsPage {
 }
 
 impl KernelsPage {
-    fn built(&mut self, context: &PageContext<'_>) -> Arc<Option<Built>> {
+    fn built(&mut self, ui: &Ui, context: &PageContext<'_>) -> Arc<Option<Built>> {
         let kernels = context.service::<Kernels>();
         let boot = context.service::<Boot>();
         let rest = (
@@ -95,6 +101,7 @@ impl KernelsPage {
             context.revision,
             kernels.dkms_revision(),
             boot.menu_identity(),
+            Look::of(ui),
         );
 
         self.shown.get(&[], rest, || {
@@ -108,7 +115,11 @@ impl KernelsPage {
             let dkms = kernels.dkms_entries();
 
             Some(Built {
-                rows: found.rows(context.changes, dkms),
+                rows: found
+                    .rows(context.changes, dkms)
+                    .into_iter()
+                    .map(|row| Listed::of(ui, row, context.changes, context.snapshot))
+                    .collect(),
                 headers_missing: found.headers_missing(context.changes),
                 modules_missing: found.modules_missing(context.changes, dkms),
                 default_removed: found.default_removed(context.changes).cloned(),
@@ -122,8 +133,7 @@ fn listing(ui: &mut Ui, context: &PageContext<'_>, built: Option<&Built>) {
     let ctx = ui.ctx().clone();
     let Some(built) = built else {
         let said = i18n::text(&ctx, "kernels-unavailable");
-        let again = i18n::text(&ctx, "common-read-again");
-        if empty_state_action(ui, icons::ERROR, &said, "", &again).clicked() {
+        if read_again_state(ui, icons::ERROR, &said, "") {
             context.commands.send(KernelCommand::Refresh);
         }
 
@@ -141,14 +151,9 @@ fn listing(ui: &mut Ui, context: &PageContext<'_>, built: Option<&Built>) {
         .rows
         .iter()
         .map(Item)
-        .partition(|item| item.0.kernel.is_installed());
+        .partition(|item| item.0.row.kernel.is_installed());
 
-    section(
-        ui,
-        context,
-        ("kernels-installed", icons::CHECKBOX),
-        &installed,
-    );
+    section(ui, context, ("kernels-installed", icons::CPU), &installed);
     section(
         ui,
         context,
@@ -160,7 +165,7 @@ fn listing(ui: &mut Ui, context: &PageContext<'_>, built: Option<&Built>) {
 fn header(ui: &mut Ui, context: &PageContext<'_>) {
     let reading = context.service::<Kernels>().reading();
     let titles = ("page-kernels", "kernels-subtitle");
-    if refresh_header_reading(ui, titles, "kernels-refresh", reading) {
+    if refresh_header_reading(ui, titles, reading, |_| {}) {
         context.commands.send(KernelCommand::Refresh);
     }
 }
@@ -183,22 +188,9 @@ fn release_line(ui: &mut Ui, context: &PageContext<'_>) {
     ui.add_space(ui.tokens().sizes.caption_gap);
 }
 
-fn refusal(ui: &mut Ui, context: &PageContext<'_>) {
-    let refused = context.service::<Kernels>().refusal();
-    refused_page_banner(
-        ui,
-        context,
-        refused,
-        Tone::Error,
-        (PageId::Kernels, "kernels-dismiss"),
-    );
-}
-
-/// What dkms said, and the banners that queue what is missing.
-fn notices(ui: &mut Ui, context: &PageContext<'_>, built: &Built) {
+fn dkms_said(ui: &mut Ui, context: &PageContext<'_>, missing_builds: usize) {
     let ctx = ui.ctx().clone();
     let tokens = tokens::current(&ctx);
-    let missing_builds = built.modules_missing;
     let dkms = context.service::<Kernels>().dkms();
 
     let dkms = match (dkms.error(), dkms.get()) {
@@ -208,14 +200,20 @@ fn notices(ui: &mut Ui, context: &PageContext<'_>, built: &Built) {
                 context.commands.send(KernelCommand::Refresh);
             }
 
+            ui.add_space(tokens.sizes.card_gap);
             None
         }
         (None, None) => {
-            ui.loading(&i18n::text(&ctx, "kernels-dkms-loading"));
+            loading_label(ui, &i18n::text(&ctx, "kernels-dkms-loading"));
+            ui.add_space(tokens.sizes.card_gap);
             None
         }
         (None, Some(Dkms::NotInstalled)) => Some("kernels-dkms-unavailable"),
-        (None, Some(Dkms::Modules(_))) => (missing_builds == 0).then_some("kernels-dkms-ok"),
+        (None, Some(Dkms::Modules(_))) if missing_builds > 0 => {
+            no_banner(ui);
+            None
+        }
+        (None, Some(Dkms::Modules(_))) => Some("kernels-dkms-ok"),
     };
 
     if let Some(id) = dkms {
@@ -228,7 +226,14 @@ fn notices(ui: &mut Ui, context: &PageContext<'_>, built: &Built) {
         ));
         ui.add_space(ui.tokens().sizes.card_gap);
     }
+}
 
+/// What dkms said, and the banners that queue what is missing.
+fn notices(ui: &mut Ui, context: &PageContext<'_>, built: &Built) {
+    let ctx = ui.ctx().clone();
+    let missing_builds = built.modules_missing;
+
+    dkms_said(ui, context, missing_builds);
     default_removed(ui, built);
 
     let offers = [
@@ -248,6 +253,7 @@ fn notices(ui: &mut Ui, context: &PageContext<'_>, built: &Built) {
 
     for (count, text, action, command) in offers {
         if count == 0 {
+            no_banner(ui);
             continue;
         }
 
@@ -264,6 +270,7 @@ fn notices(ui: &mut Ui, context: &PageContext<'_>, built: &Built) {
 /// The removal stays queued, so the warning has no action.
 fn default_removed(ui: &mut Ui, built: &Built) {
     let Some(name) = &built.default_removed else {
+        no_banner(ui);
         return;
     };
 

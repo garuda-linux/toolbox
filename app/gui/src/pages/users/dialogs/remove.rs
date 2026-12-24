@@ -1,10 +1,11 @@
 //! Asks before a user or a group is queued to go, and says what goes.
 
 use egui::{Context, Label, Ui};
+use toolbox_core::features::users::{remove_group, remove_user};
 use toolbox_gui_kit::widgets::{ButtonKind, check_row};
 use toolbox_plan::{GroupName, HomeFolder, UserName};
 
-use super::{Next, dialog, note};
+use super::{DialogKind, Next, click_refused, dialog, note};
 use crate::command::UserEdit;
 use crate::i18n;
 use crate::i18n::Arg;
@@ -29,23 +30,27 @@ impl RemoveUser {
         let user = self.user.as_str();
         let title = i18n::text_with(ctx, "users-remove-title", &[("user", Arg::from(user))]);
         let confirm = i18n::text(ctx, "users-remove-confirm");
+        let home = if self.delete_home {
+            HomeFolder::Delete
+        } else {
+            HomeFolder::Keep
+        };
+
+        let why = click_refused(ctx, context, user, |queued| {
+            remove_user(&self.user, home, queued, context.snapshot)
+        });
+
         let (next, confirmed) = dialog(
             ctx,
-            "remove-user",
+            DialogKind::RemoveUser,
             (&title, &confirm, ButtonKind::Danger),
-            true,
+            (why.as_deref(), why.is_none()),
             |ui| {
                 self.body(ui, ctx);
             },
         );
 
         if confirmed {
-            let home = if self.delete_home {
-                HomeFolder::Delete
-            } else {
-                HomeFolder::Keep
-            };
-
             context.commands.send(UserEdit::Remove {
                 user: self.user.clone(),
                 home,
@@ -76,7 +81,7 @@ impl RemoveUser {
 
         ui.add_space(ui.spacing().item_spacing.y);
         let label = i18n::text(ctx, "users-remove-delete-home");
-        if check_row(ui, self.delete_home, &label, "").clicked() {
+        if check_row(ui, self.delete_home, &label).clicked() {
             self.delete_home = !self.delete_home;
         }
 
@@ -94,11 +99,15 @@ impl RemoveGroup {
         let group = self.0.as_str();
         let title = i18n::text_with(ctx, "groups-remove-title", &[("group", Arg::from(group))]);
         let confirm = i18n::text(ctx, "groups-remove-confirm");
+        let why = click_refused(ctx, context, group, |queued| {
+            remove_group(&self.0, queued, context.snapshot)
+        });
+
         let (next, confirmed) = dialog(
             ctx,
-            "remove-group",
+            DialogKind::RemoveGroup,
             (&title, &confirm, ButtonKind::Danger),
-            true,
+            (why.as_deref(), why.is_none()),
             |ui| {
                 ui.add(Label::new(i18n::text(ctx, "groups-remove-detail")).wrap());
             },

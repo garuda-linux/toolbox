@@ -18,9 +18,9 @@ use toolbox_core::features::network::DriverFilter;
 use toolbox_gui_kit::widgets::{Tone, page_toolbar};
 
 use super::header::{TabText, TabbedIds, search, tabbed_header_reading};
-use super::rows::refused_page_banner;
+use super::rows::{drop_refusal, refused_page_banner};
 use super::{PageContext, PageView, plan_running};
-use crate::command::{AppCommand, NetworkCommand};
+use crate::command::NetworkCommand;
 use crate::network::Network;
 use crate::page::PageId;
 
@@ -62,38 +62,31 @@ impl PageView for NetworkPage {
             title: "page-network",
             subtitle: "page-network-subtitle",
             tabs: "network-tabs",
-            refresh: "network-refresh",
         };
 
         let reading = context.service::<Network>().reading();
-        let done = tabbed_header_reading(ui, ids, Tab::VARIANTS, self.tab, reading);
+        let now = (self.tab, reading);
+        let done = tabbed_header_reading(ui, ids, Tab::VARIANTS, now, |ui| {
+            if self.tab == Tab::Drivers {
+                page_toolbar(
+                    ui,
+                    &mut self.drivers.search,
+                    |text, ui| {
+                        _ = search(ui, text, "network-drivers-search", "network-drivers-search");
+                    },
+                    |_, _| {},
+                );
+            }
+        });
+
         if let Some(picked) = done.picked {
             self.tab = picked;
-            if context.service::<Network>().refusal().is_some() {
-                context
-                    .commands
-                    .send(AppCommand::DismissRefusal(PageId::Network));
-            }
+            let refused = context.service::<Network>().refusal();
+            drop_refusal(context, refused, PageId::Network);
         }
 
         if done.refresh {
             context.commands.send(NetworkCommand::Refresh);
-        }
-
-        if self.tab == Tab::Drivers {
-            page_toolbar(
-                ui,
-                &mut self.drivers.search,
-                |text, ui| {
-                    _ = search(
-                        ui,
-                        text,
-                        "network-drivers-search",
-                        "network-drivers-search-hint",
-                    );
-                },
-                |_, _| {},
-            );
         }
 
         true
@@ -101,7 +94,8 @@ impl PageView for NetworkPage {
 
     fn ui(&mut self, ui: &mut Ui, context: &PageContext<'_>) {
         let _ui = tracing::trace_span!("network ui").entered();
-        refusal(ui, context);
+        let refused = context.service::<Network>().refusal();
+        refused_page_banner(ui, context, refused, Tone::Error, PageId::Network);
         plan_running(ui, context);
         match self.tab {
             Tab::Status => status::show(ui, context),
@@ -114,15 +108,4 @@ impl PageView for NetworkPage {
     fn place(&self) -> u64 {
         super::place_of(&self.tab)
     }
-}
-
-fn refusal(ui: &mut Ui, context: &PageContext<'_>) {
-    let refused = context.service::<Network>().refusal();
-    refused_page_banner(
-        ui,
-        context,
-        refused,
-        Tone::Error,
-        (PageId::Network, "network-dismiss"),
-    );
 }

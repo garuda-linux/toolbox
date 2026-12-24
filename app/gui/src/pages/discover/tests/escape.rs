@@ -3,6 +3,7 @@ use egui::accesskit::Role;
 use egui_kittest::kittest::Queryable as _;
 use toolbox_catalog::ToggleCatalog;
 use toolbox_core::features::discover::Apps;
+use toolbox_plan::EntryId;
 
 use super::super::DiscoverPage;
 use super::details::{Harnessed, open_id};
@@ -92,5 +93,5 @@ fn escape_closes_the_palette_over_the_details_and_the_details_stay() {
 
     escape_under_palette(&mut harness);
     let open = harness.state().page.page.open.as_ref();
-    assert_eq!(open.map(|open| open.id.as_str()), Some("firefox"));
+    assert_eq!(open.map(EntryId::as_str), Some("firefox"));
 }

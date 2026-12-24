@@ -1,3 +1,4 @@
+mod filter;
 mod look;
 mod packs;
 mod unread;
@@ -240,7 +241,9 @@ fn the_packs_tab_counts_and_queues_the_missing_packs() {
     assert_eq!(
         sent(&harness),
         [
-            Command::from(LocaleCommand::AddMissingPacks),
+            Command::from(LocaleCommand::AddMissingPacks {
+                search: String::new()
+            }),
             Command::from(LocaleCommand::TogglePack {
                 package: PackageName::new("firefox-i18n-en-us").unwrap(),
                 on: toolbox_plan::Toggle::On,
@@ -283,16 +286,4 @@ fn the_header_stays_put_and_the_toolbar_holds_search_or_sort() {
         (sort.center().y - refresh.center().y).abs() < 0.5,
         "the sort is not on the title row"
     );
-}
-
-#[test]
-fn a_code_that_names_its_charset_does_not_repeat_it() {
-    let harness = page(system());
-
-    assert!(
-        harness
-            .query_by_label_contains("en_US.UTF-8, system language")
-            .is_some()
-    );
-    assert!(harness.query_by_label_contains("UTF-8, UTF-8").is_none());
 }

@@ -5,10 +5,10 @@
 use egui::Ui;
 use toolbox_core::features::boot::edit::Edit;
 use toolbox_core::features::boot::view::{self, Page};
-use toolbox_core::features::boot::{Flag, plymouth_queued};
+use toolbox_core::features::boot::{Flag, PictureSource, plymouth_queued};
 use toolbox_gui_kit::widgets::{
-    ButtonKind, Place, Select, Tone, banner, card, icon_button, icon_button_width, pill_button,
-    pill_width,
+    ButtonKind, Place, Select, Tone, banner, card, icon_button, icon_button_width, no_banner,
+    pill_button, pill_width,
 };
 use toolbox_gui_kit::{UiExt as _, icons};
 use toolbox_plan::GrubKey;
@@ -29,8 +29,7 @@ struct FileField<'a> {
     note: Option<String>,
 }
 
-/// The texts of a file row. The ids are literals, so grep and the catalog
-/// checks see each one.
+/// The texts of a file row.
 struct FileIds {
     name: &'static str,
     detail: &'static str,
@@ -44,7 +43,7 @@ pub fn show(ui: &mut Ui, context: &PageContext<'_>, page: &Page) {
     let splash = page.flag(Flag::Splash);
     let background = page.background().unwrap_or_default();
     let theme = page.theme().unwrap_or_default();
-    let from_theme = page.background_from_theme();
+    let from_theme = page.background_source() == PictureSource::Theme;
 
     // Beside the rows whose Choose did nothing, since a cancelled dialog
     // and one that never opened look the same otherwise.
@@ -52,6 +51,8 @@ pub fn show(ui: &mut Ui, context: &PageContext<'_>, page: &Page) {
         let text = i18n::text(&ctx, "boot-file-chooser-failed");
         banner(ui, Tone::Warning, &text, &[]);
         ui.add_space(ui.tokens().sizes.card_gap);
+    } else {
+        no_banner(ui);
     }
 
     card(ui, |ui| {
@@ -124,19 +125,15 @@ fn plymouth(ui: &mut Ui, context: &PageContext<'_>) {
     let title = i18n::text(&ctx, "boot-plymouth");
     let description = i18n::text(&ctx, description);
     let tag = queued(&ctx, view::plymouth_theme_queued(changes).is_some());
-    let words = Words {
-        current: None,
-        title: &title,
-        description: &description,
-        note: None,
-        queued: tag.as_deref(),
-    };
+    let words = Words::new(&title)
+        .description(&description)
+        .queued(tag.as_deref());
 
     let width = wide_control(ui);
     row(ui, Place::First, &words, width, |ui| {
         let themes = view::plymouth_themes(snapshot);
         let names: Vec<_> = themes.iter().map(|name| (name.as_str(), None)).collect();
-        let shown = view::plymouth_shown(snapshot, changes).map(|theme| theme.as_str().to_owned());
+        let shown = view::plymouth_shown(snapshot, changes);
         let current = themes
             .iter()
             .position(|theme| Some(theme) == shown.as_ref());
@@ -175,13 +172,11 @@ fn file(ui: &mut Ui, context: &PageContext<'_>, field: &FileField<'_>, place: Pl
         field.path
     };
 
-    let words = Words {
-        current: Some(current),
-        title: &title,
-        description: &description,
-        note: field.note.as_deref(),
-        queued: tag.as_deref(),
-    };
+    let words = Words::new(&title)
+        .description(&description)
+        .note(field.note.as_deref())
+        .queued(tag.as_deref())
+        .current(current);
 
     let choose = i18n::text(&ctx, "boot-file-choose");
     let gap = ui.spacing().item_spacing.x;

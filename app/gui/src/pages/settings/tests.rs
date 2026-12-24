@@ -4,7 +4,7 @@ mod schemes;
 use egui::Key;
 use egui::accesskit::Role;
 use egui_kittest::Harness;
-use egui_kittest::kittest::Queryable as _;
+use egui_kittest::kittest::{NodeT as _, Queryable as _};
 use toolbox_config::{LogLevel, Minutes, RefreshInterval, Settings};
 use toolbox_gui_kit::fonts::{BODY, Weight};
 use toolbox_plan::Toggle;
@@ -193,7 +193,12 @@ fn each_section_says_what_it_holds_under_its_heading_without_a_help_button() {
         help.top() >= heading.bottom(),
         "the help sits under its heading"
     );
-    assert!(harness.query_by_label("Help for Appearance").is_none());
+    assert!(
+        harness
+            .query_all_by_role(Role::Button)
+            .filter_map(|button| button.accesskit_node().label())
+            .all(|label| !label.starts_with("Help"))
+    );
 
     let intro = toolbox_gui_kit::testing::painted_text(
         &harness,

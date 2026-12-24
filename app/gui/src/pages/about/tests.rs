@@ -8,7 +8,7 @@ use parking_lot::Mutex;
 use super::AboutPage;
 use crate::command::{AppCommand, Command};
 use crate::links::{Opener, install};
-use crate::testing::{PageFixture, PageState};
+use crate::testing::{PageFixture, PageState, poll};
 
 #[derive(Debug, Default)]
 struct Opened(Mutex<Vec<String>>);
@@ -30,16 +30,10 @@ fn page() -> (Harness<'static, PageState<AboutPage>>, Arc<Opened>) {
 }
 
 fn wait_for_open(opened: &Opened) -> Vec<String> {
-    for _ in 0..200_u16 {
+    poll("no page was opened", || {
         let seen = opened.0.lock().clone();
-        if !seen.is_empty() {
-            return seen;
-        }
-
-        std::thread::sleep(core::time::Duration::from_millis(5));
-    }
-
-    Vec::new()
+        (!seen.is_empty()).then_some(seen)
+    })
 }
 
 #[test]
@@ -263,7 +257,7 @@ fn tiles_fill_every_column_of_a_line_at_any_width() {
     for width in 880_u16..=920 {
         let mut harness =
             toolbox_gui_kit::testing::harness(f32::from(width), 300.0).build_ui(|ui| {
-                super::tiles(ui, None, |ui, tile| {
+                super::tiles_at_least(ui, None, super::TILE_WIDTH, |ui, tile| {
                     for title in ["One", "Two", "Three"] {
                         toolbox_gui_kit::widgets::link_tile(
                             ui,

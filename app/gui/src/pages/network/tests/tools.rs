@@ -1,9 +1,14 @@
+use std::collections::BTreeSet;
+
 use egui::Key;
 use egui::accesskit::Role;
 use egui_kittest::kittest::Queryable as _;
 use toolbox_core::features::PlanEnd;
 use toolbox_core::features::console::ending::Ending;
+use toolbox_core::features::network::TRACEROUTE_PACKAGE;
+use toolbox_gui_kit::testing::focused;
 use toolbox_plan::{HostName, PingCount, PingTimeout};
+use toolbox_state::parts::InstalledPackages;
 
 use super::{Shown, page, sent, tab};
 use crate::command::{Command, NetworkCommand, UiCommand};
@@ -54,6 +59,22 @@ fn an_ended_ping_says_so_and_offers_the_console() {
     assert_eq!(
         sent(&harness),
         [Command::from(ping), Command::from(UiCommand::ToggleConsole)]
+    );
+}
+
+#[test]
+fn a_stopped_ping_is_no_error() {
+    let harness = pinged(PlanEnd::Stopped, true);
+
+    assert!(
+        harness
+            .query_by_label_contains("Ping was stopped. Its output so far is in the Console.")
+            .is_some()
+    );
+    assert!(
+        harness
+            .query_by_label_contains("ended with an error")
+            .is_none()
     );
 }
 
@@ -176,5 +197,34 @@ fn the_host_sits_in_the_middle_of_its_field() {
         (field.center().y - middle).abs() < 1.5,
         "the host's middle is at {middle}, its field's at {}",
         field.center().y
+    );
+}
+
+#[test]
+fn the_hotspot_button_keeps_the_focus_as_the_notes_above_it_come_and_go() {
+    const HOTSPOT: &str = "Queue Hotspot Tool";
+
+    let mut harness = pinged(PlanEnd::Succeeded, false);
+    harness.get_by_role_and_label(Role::Button, HOTSPOT).focus();
+    harness.run();
+
+    // The next test starts, so the note about the last one goes.
+    harness.state_mut().fixture.plans.finished = 0;
+    harness.run();
+    assert_eq!(
+        focused(&harness).as_deref(),
+        Some(HOTSPOT),
+        "the outcome went"
+    );
+
+    let snapshot = &mut harness.state_mut().fixture.snapshot;
+    std::sync::Arc::make_mut(snapshot).insert(InstalledPackages(BTreeSet::from([
+        TRACEROUTE_PACKAGE.clone(),
+    ])));
+    harness.run();
+    assert_eq!(
+        focused(&harness).as_deref(),
+        Some(HOTSPOT),
+        "the note about traceroute went"
     );
 }

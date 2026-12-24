@@ -1,5 +1,5 @@
-//! The Boot Repair page: installs GRUB for an installed system again or
-//! writes its boot menu again, from the live system.
+//! The Boot Repair page: installs the boot loader of an installed system
+//! again or builds its boot files again, from the live system.
 //!
 //! The page only shows on the live ISO, or with `--boot-repair`. Each
 //! repair asks first, naming the partition and the disk it writes, and
@@ -14,15 +14,14 @@ mod texts;
 use egui::Ui;
 use toolbox_core::features::bootrepair::Target;
 use toolbox_core::features::bootrepair::page::{self, Offer, Progress, State};
-use toolbox_gui_kit::widgets::{
-    Tone, banner, card, empty_state, empty_state_action, row_height, skeleton_rows,
-    text_block_height,
-};
+use toolbox_core::features::console::ending::Ending;
+use toolbox_gui_kit::widgets::{Tone, banner, empty_state, no_banner};
 use toolbox_gui_kit::{UiExt as _, icons};
 use toolbox_plan::{RepairRoot, RootLayout};
 
 use self::dialog::Dialog;
 use super::header::refresh_header_reading;
+use super::rows::{read_again_state, reading_lines};
 use super::{PageContext, PageView, QueueShown};
 use crate::bootrepair::BootRepair;
 use crate::command::{AppCommand, BootRepairCommand};
@@ -54,7 +53,7 @@ impl PageView for BootRepairPage {
     fn header(&mut self, ui: &mut Ui, context: &PageContext<'_>) -> bool {
         let (title, subtitle) = ("page-boot-repair", "page-boot-repair-subtitle");
         let reading = context.service::<BootRepair>().reading();
-        if refresh_header_reading(ui, (title, subtitle), "repair-refresh", reading) {
+        if refresh_header_reading(ui, (title, subtitle), reading, |_| {}) {
             context.commands.send(BootRepairCommand::Refresh);
         }
 
@@ -74,16 +73,10 @@ impl PageView for BootRepairPage {
         let Some(facts) = facts.filter(|_| state == State::Ready) else {
             match state {
                 State::Hidden => empty_state(ui, icon, &text("repair-hidden"), ""),
-                State::Loading => {
-                    let height = row_height(ui, text_block_height(ui, 1));
-                    let name = text("repair-reading");
-                    card(ui, |ui| skeleton_rows(ui, SKELETON_ROWS, height, &name)).inner
-                }
+                State::Loading => reading_lines(ui, SKELETON_ROWS, "repair-reading"),
                 State::Failed => {
                     let (title, detail) = (text("repair-failed"), text("repair-failed-detail"));
-                    let again = text("common-read-again");
-                    let error = icons::ERROR;
-                    if empty_state_action(ui, error, &title, &detail, &again).clicked() {
+                    if read_again_state(ui, icons::ERROR, &title, &detail) {
                         context.commands.send(BootRepairCommand::Refresh);
                     }
 
@@ -151,9 +144,11 @@ fn notes(ui: &mut Ui, context: &PageContext<'_>) {
             &i18n::text(&ctx, "repair-test-mode"),
             &[],
         );
+    } else {
+        no_banner(ui);
     }
 
-    let dismiss = i18n::text(&ctx, "repair-dismiss");
+    let dismiss = i18n::text(&ctx, "common-dismiss");
     if let Some(refusal) = repair.refusal() {
         let refused = refusal.text(&ctx);
         if shown {
@@ -167,6 +162,8 @@ fn notes(ui: &mut Ui, context: &PageContext<'_>) {
         }
 
         shown = true;
+    } else {
+        no_banner(ui);
     }
 
     if progress(ui, context, &dismiss, shown) || shown {
@@ -179,7 +176,9 @@ fn notes(ui: &mut Ui, context: &PageContext<'_>) {
 fn progress(ui: &mut Ui, context: &PageContext<'_>, dismiss: &str, below: bool) -> bool {
     let ctx = ui.ctx().clone();
     let progress = context.service::<BootRepair>().progress();
-    let Some(said) = texts::progress(&ctx, progress) else {
+    let tested = context.plans.last.map(|last| last.ending) == Some(Ending::Tested);
+    let Some(said) = texts::progress(&ctx, progress, tested) else {
+        no_banner(ui);
         return false;
     };
 
@@ -188,32 +187,27 @@ fn progress(ui: &mut Ui, context: &PageContext<'_>, dismiss: &str, below: bool) 
     }
 
     let (tone, dismissable) = match progress {
+        Progress::Succeeded if tested => (Tone::Neutral, true),
         Progress::Succeeded => (Tone::Success, true),
         Progress::Failed => (Tone::Error, true),
         Progress::Busy => (Tone::Warning, true),
         Progress::None | Progress::Waiting | Progress::Running => (Tone::Neutral, false),
     };
 
-    let console = i18n::text(&ctx, "repair-show-console");
-    let mut actions = Vec::new();
+    let console = i18n::text(&ctx, "common-show-console");
+    let mut offered = Vec::new();
     if !context.console_open {
-        actions.push(&*console);
+        offered.push((&*console, BootRepairCommand::ShowConsole));
     }
 
     if dismissable {
-        actions.push(dismiss);
+        offered.push((dismiss, BootRepairCommand::Forget));
     }
 
-    let picked = banner(ui, tone, &said, &actions)
-        .value
-        .and_then(|index| actions.get(index).copied());
-
-    match picked {
-        Some(picked) if picked == &*console => {
-            context.commands.send(BootRepairCommand::ShowConsole);
-        }
-        Some(_) => context.commands.send(BootRepairCommand::Forget),
-        None => {}
+    let actions: Vec<&str> = offered.iter().map(|(label, _)| *label).collect();
+    let picked = banner(ui, tone, &said, &actions).value;
+    if let Some((_, command)) = picked.and_then(|index| offered.into_iter().nth(index)) {
+        context.commands.send(command);
     }
 
     true

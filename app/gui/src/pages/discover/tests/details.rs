@@ -1,14 +1,16 @@
 use std::sync::Arc;
 
 use egui::accesskit::Role;
-use egui::{Key, Rect, pos2, vec2};
+use egui::{Color32, Key, Rect, pos2, vec2};
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable as _;
 use toolbox_core::features::packages::list::Catalog;
-use toolbox_gui_kit::testing::{lines_in, painted_text_within};
-use toolbox_gui_kit::tokens;
-use toolbox_plan::PackageName;
+use toolbox_gui_kit::testing::{lines_in, painted_text_within, tab_into};
+use toolbox_gui_kit::widgets::keyboard_focus;
+use toolbox_gui_kit::{theme, tokens};
+use toolbox_plan::{EntryId, PackageName};
 use toolbox_state::packages::{IndexEntry, Origin, PackageIndex};
+use toolbox_state::parts::UnreadRepositories;
 
 use super::super::DiscoverPage;
 use super::{DESCRIPTION, focused_firefox, offered, searching_firefox};
@@ -35,12 +37,7 @@ pub(super) fn open_firefox() -> Harnessed {
 }
 
 pub(super) fn open_id(harness: &Harnessed) -> Option<&str> {
-    harness
-        .state()
-        .page
-        .open
-        .as_ref()
-        .map(|open| open.id.as_str())
+    harness.state().page.open.as_ref().map(EntryId::as_str)
 }
 
 fn lists_floorp(harness: &Harnessed) -> bool {
@@ -150,8 +147,6 @@ fn the_arrow_keys_move_the_focus_and_the_details_follow_it() {
     assert_eq!(open_id(&harness), Some("floorp"));
 }
 
-/// The details name each package with its repository when the package
-/// index knows it.
 #[test]
 fn the_details_name_each_package_with_its_repository() {
     let mut fixture = offered();
@@ -168,6 +163,7 @@ fn the_details_name_each_package_with_its_repository() {
 
 fn firefox_in_extra() -> Arc<Catalog> {
     Arc::new(Catalog::new(PackageIndex {
+        unread: UnreadRepositories::default(),
         entries: vec![IndexEntry {
             name: PackageName::new("firefox").unwrap(),
             description: toolbox_text::plain("Browser"),
@@ -253,7 +249,7 @@ fn the_list_and_the_details_hold_their_text_at_the_narrowest_two_column_width() 
                 "Installieren",
                 "Pakete",
                 "firefox",
-                "Webseite",
+                "Website",
                 "Website öffnen",
             ],
         ),
@@ -276,4 +272,71 @@ fn the_list_and_the_details_hold_their_text_at_the_narrowest_two_column_width() 
             assert_whole(&harness, text, details, language);
         }
     }
+}
+
+/// The open app's row is filled with the selection colour.
+#[test]
+fn the_open_row_shows_its_words_in_the_selection_text() {
+    let mut harness = open_firefox();
+    let row = harness
+        .get_by_role_and_label(Role::ListItem, "Firefox")
+        .rect();
+
+    for glass in [false, true] {
+        theme::set_translucent(&harness.ctx, glass);
+        harness.run();
+
+        let tokens = tokens::current(&harness.ctx);
+        let wanted = tokens.selection_text;
+        let ratio = tokens::contrast(wanted, tokens.selection);
+        assert!(ratio >= 4.5, "glass {glass}: {ratio:.2}:1");
+
+        let title = painted_text_within(&harness, "Firefox", row).expect("painted");
+        let sections = &title.galley.job.sections;
+        for section in sections {
+            assert_eq!(section.format.color, wanted, "glass {glass}");
+            assert_eq!(section.format.background, Color32::TRANSPARENT);
+        }
+
+        // The name is all the search found, and is still marked as that.
+        assert!(
+            sections
+                .iter()
+                .any(|section| section.format.underline.color == wanted),
+            "glass {glass}"
+        );
+    }
+}
+
+/// The details replace the row that had the focus, so the keyboard goes on
+/// from the way back to it.
+#[test]
+fn enter_in_a_narrow_page_moves_the_focus_to_back_once() {
+    let mut harness = offered().harness(searching_firefox());
+    harness.set_size(vec2(480.0, 480.0));
+    harness.run();
+
+    // The page itself gave the row its first focus, which shows no mark.
+    harness.key_press(Key::Tab);
+    harness.run();
+    assert!(tab_into(&mut harness, Role::ListItem));
+    harness.key_press(Key::Enter);
+    harness.run();
+    assert!(
+        harness
+            .get_by_role_and_label(Role::Button, BACK)
+            .is_focused()
+    );
+    assert!(
+        keyboard_focus(&harness.ctx).is_some(),
+        "nothing marks the focus"
+    );
+
+    harness.key_press(Key::Tab);
+    harness.run();
+    assert!(
+        !harness
+            .get_by_role_and_label(Role::Button, BACK)
+            .is_focused()
+    );
 }

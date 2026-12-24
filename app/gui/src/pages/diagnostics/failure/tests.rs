@@ -28,7 +28,6 @@ fn failures_of_every_kind() -> Vec<Failure> {
         Failure::Helper(HelperFault::Start {
             error: "denied".to_owned(),
         }),
-        Failure::Helper(HelperFault::TimedOut),
         Failure::Helper(HelperFault::TooLong),
         Failure::Helper(HelperFault::Pkexec {
             words: "setuid".to_owned(),
@@ -83,7 +82,7 @@ fn a_helper_failure_reads_in_german() {
 
     assert_eq!(
         text(&ctx, &failure),
-        "das Hilfsprogramm endete mit Exitcode 1: boom"
+        "das Hilfsprogramm wurde mit Exitcode 1 beendet: boom"
     );
 }
 

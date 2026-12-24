@@ -55,7 +55,7 @@ fn pair(copy: &str, copied: &str, current: &str) -> MergePair {
     }
 }
 
-fn three() -> Shown {
+pub(super) fn three() -> Shown {
     let harness = opened(vec![
         pair(PACMAN, PACMAN_CONF, &pacman_current()),
         pair(LOCALE, &locale_saved(), LOCALE_GEN),
@@ -84,7 +84,7 @@ fn pacman_merge() -> Command {
     )
 }
 
-fn show(harness: &mut Shown, file: &str) {
+pub(super) fn show(harness: &mut Shown, file: &str) {
     harness.get_by_role_and_label(Role::Tab, file).click();
     harness.run();
 }
@@ -239,4 +239,29 @@ fn several_changes_side_by_side() {
     take_color(&mut harness);
 
     harness.snapshot("home/merges_many_dark");
+}
+
+pub(super) fn edit_result(harness: &mut Shown) {
+    click(harness, Role::Button, "Edit Result…");
+}
+
+fn text_top(harness: &Shown) -> f32 {
+    harness.get_by_label("Merged text").rect().top()
+}
+
+#[test]
+fn the_edited_text_of_another_copy_starts_at_its_top() {
+    let mut harness = three();
+    edit_result(&mut harness);
+    let top = text_top(&harness);
+
+    let inside = harness.get_by_label("Merged text").rect().left_top() + egui::vec2(40.0, 20.0);
+    toolbox_gui_kit::testing::wheel_at(&mut harness, inside, -2000.0);
+    assert!(text_top(&harness) < top, "scrolled down");
+
+    click(&mut harness, Role::Button, "Back");
+    show(&mut harness, "/etc/default/grub");
+    edit_result(&mut harness);
+
+    assert!((text_top(&harness) - top).abs() < f32::EPSILON);
 }

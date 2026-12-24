@@ -12,10 +12,8 @@ use egui::{
 use toolbox_gui_kit::UiExt as _;
 use toolbox_gui_kit::fonts::{BODY, SMALL, Weight};
 use toolbox_gui_kit::theme::RADIUS;
-use toolbox_gui_kit::widgets::{focus_from_keyboard, rich};
-use toolbox_guide::Guide;
-
-use super::Jump;
+use toolbox_gui_kit::widgets::{focus_from_keyboard, rich, selected_focus_line};
+use toolbox_guide::{Guide, Link};
 
 const ENTRY_HEIGHT: f32 = 30.0;
 const INSET: f32 = 10.0;
@@ -23,7 +21,7 @@ const MAX_LINES: usize = 2;
 
 /// `reveal` scrolls the open page's entry into view, as it does when the
 /// page changed.
-pub(super) fn show(ui: &mut Ui, guide: &Guide, open: &str, reveal: bool) -> Option<Jump> {
+pub(super) fn show(ui: &mut Ui, guide: &Guide, open: &str, reveal: bool) -> Option<Link> {
     let tokens = ui.tokens();
     let mut jump = None;
     let mut tops = Vec::new();
@@ -45,7 +43,7 @@ pub(super) fn show(ui: &mut Ui, guide: &Guide, open: &str, reveal: bool) -> Opti
             }
 
             if shown.clicked() {
-                jump = Some(Jump::Page {
+                jump = Some(Link::Page {
                     file: page.file.clone(),
                     anchor: None,
                 });
@@ -123,6 +121,10 @@ pub(super) fn entry(ui: &mut Ui, title: &str, selected: bool) -> Response {
         if let Some(fill) = fill {
             ui.painter()
                 .rect_filled(rect, CornerRadius::same(RADIUS), fill);
+        }
+
+        if selected {
+            selected_focus_line(ui, &response, rect, RADIUS, colour);
         }
 
         let room = rect.shrink2(vec2(INSET, 0.0));

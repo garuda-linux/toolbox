@@ -1,7 +1,10 @@
 mod add_user;
 mod dialogs;
 mod edit;
+mod filter;
 mod groups;
+mod header;
+mod keys;
 mod membership;
 mod password;
 mod rows;
@@ -143,7 +146,11 @@ fn people_show_and_the_service_waits_behind_the_filter() {
         .click();
     harness.run();
 
-    assert!(harness.query_by_label("http").is_some());
+    assert!(
+        harness
+            .query_by_role_and_label(Role::ListItem, "http")
+            .is_some()
+    );
 }
 
 #[test]
@@ -215,7 +222,7 @@ fn a_refused_click_names_the_account_until_dismissed() {
 
     assert!(
         harness
-            .query_by_label_contains("grace is the last member of the groups wheel and sudo")
+            .query_by_label_contains("grace is the last administrator")
             .is_some()
     );
 
@@ -226,6 +233,31 @@ fn a_refused_click_names_the_account_until_dismissed() {
         sent(&harness),
         [Command::from(AppCommand::DismissRefusal(PageId::Users))]
     );
+}
+
+#[test]
+fn a_refusal_leaves_the_focus_on_the_button_that_was_pressed() {
+    let mut harness = page(unlocked());
+    let focused = toolbox_gui_kit::testing::focused;
+    for control in ["Add User…", "Regular Users Only"] {
+        harness.state_mut().fixture.services.users = unlocked();
+        harness.get_by_role_and_label(Role::Button, control).focus();
+        harness.run();
+        assert_eq!(focused(&harness).as_deref(), Some(control));
+
+        harness
+            .state_mut()
+            .fixture
+            .services
+            .users
+            .set_refusal(Some(Refused {
+                refusal: Refusal::LastAdmin,
+                subject: "grace".to_owned(),
+            }));
+
+        harness.run();
+        assert_eq!(focused(&harness).as_deref(), Some(control));
+    }
 }
 
 #[test]

@@ -5,15 +5,15 @@ mod tests;
 
 use std::borrow::Cow;
 
-use egui::{Context, Ui};
-use toolbox_catalog::SchemeMode;
+use egui::{Align, Context, Ui};
 use toolbox_config::{Language, LogLevel, RefreshInterval};
 use toolbox_gui_kit::UiExt as _;
-use toolbox_gui_kit::widgets::{Place, Select, card, section_intro, segmented, segmented_width};
+use toolbox_gui_kit::widgets::{Place, Select, card, segmented, segmented_width};
 use toolbox_plan::Toggle;
 
 use self::minutes::MinutesField;
 use super::header::title_header;
+use super::rows::intro;
 use super::setting_row::{Switch, Words, row, switch_row};
 use super::{PageContext, PageView};
 use crate::i18n;
@@ -27,6 +27,8 @@ const MINUTES_WIDTH: f32 = 96.0;
 #[derive(Debug, Default)]
 pub struct SettingsPage {
     minutes: MinutesField,
+    /// The next frame scrolls to the switch of the AUR packages.
+    to_aur: bool,
 }
 
 struct Texts {
@@ -34,7 +36,7 @@ struct Texts {
     description: Cow<'static, str>,
 }
 
-type Send<'a> = &'a dyn Fn(SettingsCommand);
+type Sink<'a> = &'a dyn Fn(SettingsCommand);
 
 impl PageView for SettingsPage {
     fn header(&mut self, ui: &mut Ui, _context: &PageContext<'_>) -> bool {
@@ -47,24 +49,17 @@ impl PageView for SettingsPage {
         let view = context.preferences;
         let send = |command: SettingsCommand| context.commands.send(command);
 
-        section(ui, "settings-appearance");
+        intro(ui, "settings-appearance", "settings-appearance-help");
         card(ui, |ui| {
             language(ui, &view, &send);
             theme(ui, &view, &send);
-            let schemes = (
-                &context.catalogs.colour_schemes,
-                &view.settings.colours,
-                view.desktop,
-            );
-
-            schemes::scheme(ui, SchemeMode::Dark, schemes, &send);
-            schemes::scheme(ui, SchemeMode::Light, schemes, &send);
+            schemes::rows(ui, &context.catalogs.colour_schemes, &view, &send);
             motion(ui, &view, &send);
             blur_desktop(ui, &view, &send);
         });
         ui.add_space(ui.tokens().sizes.section_gap);
 
-        section(ui, "settings-behaviour");
+        intro(ui, "settings-behaviour", "settings-behaviour-help");
         card(ui, |ui| {
             autostart(ui, &view, &send);
             if automatic(ui, &view, &send) {
@@ -73,11 +68,14 @@ impl PageView for SettingsPage {
 
             user_units(ui, &view, &send);
 
-            aur(ui, &view, &send);
+            let row = ui.scope(|ui| aur(ui, &view, &send)).response.rect;
+            if core::mem::take(&mut self.to_aur) {
+                ui.scroll_to_rect(row, Some(Align::Center));
+            }
         });
         ui.add_space(ui.tokens().sizes.section_gap);
 
-        section(ui, "settings-diagnostics");
+        intro(ui, "settings-diagnostics", "settings-diagnostics-help");
         card(ui, |ui| {
             copy_reports(ui, &view, &send);
             log_level(ui, &view, &send);
@@ -86,8 +84,13 @@ impl PageView for SettingsPage {
 }
 
 impl SettingsPage {
+    /// Shows the switch of the AUR packages, for a link that names it.
+    pub const fn reveal_aur(&mut self) {
+        self.to_aur = true;
+    }
+
     /// Drawn only while the checks are on, so no row waits greyed out.
-    fn interval(&mut self, ui: &mut Ui, view: &SettingsView<'_>, send: Send<'_>) {
+    fn interval(&mut self, ui: &mut Ui, view: &SettingsView<'_>, send: Sink<'_>) {
         let ctx = ui.ctx().clone();
         let held = self.minutes.held().map(|kept| {
             i18n::text_with(
@@ -97,13 +100,11 @@ impl SettingsPage {
             )
         });
 
-        let words = Words {
-            current: None,
-            title: &i18n::text(&ctx, "settings-refresh-interval"),
-            description: &i18n::text(&ctx, "settings-refresh-interval-description"),
-            note: held.as_deref(),
-            queued: None,
-        };
+        let title = i18n::text(&ctx, "settings-refresh-interval");
+        let description = i18n::text(&ctx, "settings-refresh-interval-description");
+        let words = Words::new(&title)
+            .description(&description)
+            .note(held.as_deref());
 
         let name = i18n::text(&ctx, "settings-refresh-minutes");
         let unit = i18n::text(&ctx, "settings-refresh-unit");
@@ -120,25 +121,11 @@ impl SettingsPage {
 
 impl Texts {
     fn borrowed(&self) -> Words<'_> {
-        Words {
-            current: None,
-            title: &self.title,
-            description: &self.description,
-            note: None,
-            queued: None,
-        }
+        Words::new(&self.title).description(&self.description)
     }
 }
 
-/// A section's heading with what the section holds under it, in sight
-/// rather than behind a button.
-fn section(ui: &mut Ui, id: &str) {
-    let ctx = ui.ctx().clone();
-    let help = i18n::text(&ctx, &format!("{id}-help"));
-    section_intro(ui, &i18n::text(&ctx, id), &help);
-}
-
-fn language(ui: &mut Ui, view: &SettingsView<'_>, send: Send<'_>) {
+fn language(ui: &mut Ui, view: &SettingsView<'_>, send: Sink<'_>) {
     let ctx = ui.ctx().clone();
     let offered = i18n::offered();
     let system = i18n::text(&ctx, "settings-language-system");
@@ -155,7 +142,9 @@ fn language(ui: &mut Ui, view: &SettingsView<'_>, send: Send<'_>) {
         .collect();
 
     let shown: Vec<_> = names.iter().map(|name| (&**name, None)).collect();
-    let current = codes.iter().position(|code| code.as_ref() == view.language);
+    let current = codes
+        .iter()
+        .position(|code| code.as_ref() == view.settings.general.language.as_ref());
 
     let words = texts(&ctx, "settings-language");
     row(ui, Place::First, &words.borrowed(), NARROW_CONTROL, |ui| {
@@ -170,7 +159,7 @@ fn language(ui: &mut Ui, view: &SettingsView<'_>, send: Send<'_>) {
     });
 }
 
-fn theme(ui: &mut Ui, view: &SettingsView<'_>, send: Send<'_>) {
+fn theme(ui: &mut Ui, view: &SettingsView<'_>, send: Sink<'_>) {
     let ctx = ui.ctx().clone();
     let options = [
         (
@@ -187,7 +176,7 @@ fn theme(ui: &mut Ui, view: &SettingsView<'_>, send: Send<'_>) {
     });
 }
 
-fn motion(ui: &mut Ui, view: &SettingsView<'_>, send: Send<'_>) {
+fn motion(ui: &mut Ui, view: &SettingsView<'_>, send: Sink<'_>) {
     let ctx = ui.ctx().clone();
     let options = [
         (
@@ -209,11 +198,13 @@ fn motion(ui: &mut Ui, view: &SettingsView<'_>, send: Send<'_>) {
 
 /// Without the compositor's blur the setting changes nothing, so its switch
 /// shows off and says why instead of a state that has no effect.
-fn blur_desktop(ui: &mut Ui, view: &SettingsView<'_>, send: Send<'_>) {
+fn blur_desktop(ui: &mut Ui, view: &SettingsView<'_>, send: Sink<'_>) {
     let id = "settings-blur-desktop";
     let shown = view.settings.window.blur_desktop;
     if view.desktop_blur {
-        switch_setting(ui, id, shown, send, SettingsCommand::BlurDesktop);
+        switch_setting(ui, Place::Rest, id, shown, |wish| {
+            send(SettingsCommand::BlurDesktop(wish));
+        });
         return;
     }
 
@@ -234,27 +225,16 @@ fn blur_desktop(ui: &mut Ui, view: &SettingsView<'_>, send: Send<'_>) {
     );
 }
 
-fn autostart(ui: &mut Ui, view: &SettingsView<'_>, send: Send<'_>) {
-    let ctx = ui.ctx().clone();
-    let words = texts(&ctx, "settings-autostart");
-    if switch_row(
-        ui,
-        Place::First,
-        &words.borrowed(),
-        Switch {
-            on: view.autostart,
-            enabled: true,
-        },
-    ) {
-        send(SettingsCommand::StartAtLogin(Toggle::from_on(
-            !view.autostart,
-        )));
-    }
+fn autostart(ui: &mut Ui, view: &SettingsView<'_>, send: Sink<'_>) {
+    let id = "settings-autostart";
+    switch_setting(ui, Place::First, id, view.autostart, |wish| {
+        send(SettingsCommand::StartAtLogin(wish));
+    });
 }
 
 /// Whether the checks are on after this frame's click, so the interval row
 /// follows the switch at once. Turned back on, the kept minutes return.
-fn automatic(ui: &mut Ui, view: &SettingsView<'_>, send: Send<'_>) -> bool {
+fn automatic(ui: &mut Ui, view: &SettingsView<'_>, send: Sink<'_>) -> bool {
     let ctx = ui.ctx().clone();
     let status = &view.settings.status;
     let words = texts(&ctx, "settings-refresh-auto");
@@ -275,7 +255,7 @@ fn automatic(ui: &mut Ui, view: &SettingsView<'_>, send: Send<'_>) -> bool {
     on
 }
 
-fn user_units(ui: &mut Ui, view: &SettingsView<'_>, send: Send<'_>) {
+fn user_units(ui: &mut Ui, view: &SettingsView<'_>, send: Sink<'_>) {
     let ctx = ui.ctx().clone();
     let options = [
         (Toggle::Off, i18n::text(&ctx, "settings-user-units-system")),
@@ -291,49 +271,31 @@ fn user_units(ui: &mut Ui, view: &SettingsView<'_>, send: Send<'_>) {
 
 /// Off by default: the list is a download from the AUR, and its
 /// packages are community scripts.
-fn aur(ui: &mut Ui, view: &SettingsView<'_>, send: Send<'_>) {
+fn aur(ui: &mut Ui, view: &SettingsView<'_>, send: Sink<'_>) {
     let shown = view.settings.packages.show_aur;
-    switch_setting(ui, "settings-aur", shown, send, SettingsCommand::Aur);
+    switch_setting(ui, Place::Rest, "settings-aur", shown, |wish| {
+        send(SettingsCommand::Aur(wish));
+    });
 }
 
-/// A switch whose row is named by `id`, sending `command` with the flipped value.
-fn switch_setting(
-    ui: &mut Ui,
-    id: &str,
-    on: bool,
-    send: Send<'_>,
-    command: fn(Toggle) -> SettingsCommand,
-) {
+/// A switch whose row is named by `id`, which hands `flipped` the flipped
+/// value.
+fn switch_setting(ui: &mut Ui, place: Place, id: &str, on: bool, flipped: impl FnOnce(Toggle)) {
     let ctx = ui.ctx().clone();
     let words = texts(&ctx, id);
-    if switch_row(
-        ui,
-        Place::Rest,
-        &words.borrowed(),
-        Switch { on, enabled: true },
-    ) {
-        send(command(Toggle::from_on(!on)));
+    if switch_row(ui, place, &words.borrowed(), Switch { on, enabled: true }) {
+        flipped(Toggle::from_on(!on));
     }
 }
 
-fn copy_reports(ui: &mut Ui, view: &SettingsView<'_>, send: Send<'_>) {
-    let ctx = ui.ctx().clone();
-    let words = texts(&ctx, "settings-copy-reports");
+fn copy_reports(ui: &mut Ui, view: &SettingsView<'_>, send: Sink<'_>) {
     let copy = view.settings.diagnostics.copy_to_clipboard;
-    if switch_row(
-        ui,
-        Place::First,
-        &words.borrowed(),
-        Switch {
-            on: copy,
-            enabled: true,
-        },
-    ) {
-        send(SettingsCommand::CopyReports(Toggle::from_on(!copy)));
-    }
+    switch_setting(ui, Place::First, "settings-copy-reports", copy, |wish| {
+        send(SettingsCommand::CopyReports(wish));
+    });
 }
 
-fn log_level(ui: &mut Ui, view: &SettingsView<'_>, send: Send<'_>) {
+fn log_level(ui: &mut Ui, view: &SettingsView<'_>, send: Sink<'_>) {
     let ctx = ui.ctx().clone();
     let levels = [
         (LogLevel::Error, i18n::text(&ctx, "settings-log-error")),
@@ -382,8 +344,7 @@ fn choice<T>(
         .map(|(value, name)| (*value, &**name))
         .collect();
 
-    let names: Vec<&str> = labels.iter().map(|(_, name)| *name).collect();
-    let width = segmented_width(ui, &names);
+    let width = segmented_width(ui, &labels);
     row(ui, Place::Rest, &words.borrowed(), width, |ui| {
         let chosen = segmented(ui, &words.title, &words.title, &labels, current).value;
         if let Some(value) = chosen.filter(|value| *value != current) {

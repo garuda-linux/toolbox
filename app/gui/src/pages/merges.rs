@@ -1,4 +1,5 @@
-//! Home's dialog of pacman's copies. Every choice joins the queue.
+//! The dialog of pacman's copies, which Home and Maintenance open. Every
+//! choice joins the queue.
 
 mod compared;
 mod detail;
@@ -6,12 +7,13 @@ mod edit;
 
 use std::collections::BTreeMap;
 
+use edit::Edit;
 use egui::{Context, Id, Label, Layout, ScrollArea, Ui, vec2};
-use toolbox_core::features::merges::{CachedComparison, Pick};
+use toolbox_core::features::merges::{CachedComparison, Pick, queued};
 use toolbox_gui_kit::fonts::{BODY, Weight};
 use toolbox_gui_kit::theme::show_scroll;
 use toolbox_gui_kit::widgets::{
-    DialogWidth, Modal, NavLook, NavWidth, Pending, Tone, nav_row, rich,
+    DialogWidth, Modal, NavLook, NavWidth, Pending, Select, Tone, loading_label, nav_row, rich,
 };
 use toolbox_gui_kit::{UiExt as _, icons};
 use toolbox_plan::{CopyKind, MergeCopy};
@@ -19,12 +21,17 @@ use toolbox_system::MergePair;
 
 use crate::command::HomeCommand;
 use crate::home::Home;
-use crate::i18n;
+use crate::i18n::{self, Arg};
 use crate::pages::PageContext;
+use crate::pages::configs::review::discard_edits;
 use crate::pages::rows::read_again_banner;
 
 /// Wide enough for `/etc/mkinitcpio.conf`, a longer path is cut.
 const LIST_WIDTH: f32 = 240.0;
+
+/// In a narrower window the list would leave each of the two columns less
+/// than 200 points, so it becomes a dropdown above them.
+const LEAST_LIST_WINDOW: f32 = 720.0;
 
 /// The list and a copy's few lines and answers in a medium dialog. A
 /// longer list scrolls.
@@ -34,7 +41,9 @@ const SHORT_HEIGHT: f32 = 220.0;
 pub(super) struct MergeDialog {
     shown: usize,
     picks: BTreeMap<MergeCopy, Vec<Pick>>,
-    editing: Option<(MergeCopy, String)>,
+    edits: BTreeMap<MergeCopy, Edit>,
+    /// The user closed the dialog while it holds a text typed by hand.
+    asks_to_discard: bool,
     /// Built again only when a text changed, never once per frame.
     compared: BTreeMap<MergeCopy, CachedComparison>,
 }
@@ -69,14 +78,61 @@ impl MergeDialog {
         self.picks.insert(copy.clone(), vec![pick; changes]);
     }
 
-    fn edits(&self, copy: &MergeCopy) -> bool {
-        self.editing
-            .as_ref()
-            .is_some_and(|(edited, _)| edited == copy)
+    /// Opens the editor on the text typed before, or else on `start`.
+    fn edit(&mut self, copy: &MergeCopy, start: String) {
+        self.edits
+            .entry(copy.clone())
+            .or_insert_with(|| Edit::new(start))
+            .reopen();
+    }
+
+    fn edits(&self, pair: &MergePair) -> bool {
+        pair.copied.is_ok()
+            && pair.current.is_ok()
+            && self.edits.get(&pair.copy).is_some_and(Edit::is_open)
     }
 
     fn fills_window(&self, pair: &MergePair) -> bool {
-        self.edits(&pair.copy) || detail::compares(pair)
+        self.edits(pair) || detail::compares(pair)
+    }
+
+    /// The files whose text the user typed and did not queue.
+    pub(super) fn typed(&self) -> impl Iterator<Item = &str> {
+        self.edits
+            .iter()
+            .filter(|(_, edit)| edit.is_changed())
+            .map(|(copy, _)| copy.original().as_str())
+    }
+
+    /// Whether the dialog goes, where `closed` says that the user closed it
+    /// in this frame. A text typed by hand goes only once the user agreed.
+    fn leaves(&mut self, ctx: &Context, closed: bool) -> bool {
+        self.asks_to_discard |= closed;
+        if !self.asks_to_discard {
+            return false;
+        }
+
+        let files: Vec<&str> = self.typed().collect();
+
+        if files.is_empty() {
+            return true;
+        }
+
+        let body = i18n::text_with(
+            ctx,
+            "home-merges-discard-question",
+            &[("files", Arg::from(&files.join(", ")))],
+        );
+
+        let asked = discard_edits(ctx, Id::unique("toolbox_gui::home::merges::discard"), &body);
+        self.asks_to_discard = !asked.is_done();
+        if asked.is_done() && !asked.is_confirmed() {
+            for edit in self.edits.values_mut().filter(|edit| edit.is_open()) {
+                edit.reopen();
+            }
+        }
+
+        asked.is_confirmed()
     }
 }
 
@@ -91,7 +147,10 @@ pub fn show(dialog: &mut MergeDialog, ctx: &Context, context: &PageContext<'_>) 
     let close = i18n::text(ctx, "dialog-close");
     let pairs = context.service::<Home>().merges().pairs();
 
-    let modal = Modal::new(Id::unique("toolbox_gui::home::merges"), &title).title_bar(&close);
+    let mut modal = Modal::new(Id::unique("toolbox_gui::home::merges"), &title).title_bar(&close);
+    if !dialog.edits.is_empty() {
+        modal = modal.form();
+    }
 
     // Two files side by side or the editor need the window. A copy that only
     // has a line and an answer fits beside the list in a medium dialog, a
@@ -136,7 +195,7 @@ pub fn show(dialog: &mut MergeDialog, ctx: &Context, context: &PageContext<'_>) 
                 }
             }
             None => {
-                ui.loading(&i18n::text(ctx, "home-merges-reading"));
+                loading_label(ui, &i18n::text(ctx, "home-merges-reading"));
             }
         })
         .closed;
@@ -146,7 +205,7 @@ pub fn show(dialog: &mut MergeDialog, ctx: &Context, context: &PageContext<'_>) 
         cancel().release(ctx);
     }
 
-    closed || cancelled
+    dialog.leaves(ctx, closed || cancelled)
 }
 
 fn body(
@@ -156,6 +215,13 @@ fn body(
     pairs: &[MergePair],
     fills: bool,
 ) {
+    if ui.ctx().content_rect().width() < LEAST_LIST_WINDOW {
+        dropdown(ui, dialog, context, pairs);
+        ui.add_space(ui.tokens().sizes.card_gap);
+        chosen(ui, dialog, context, pairs);
+        return;
+    }
+
     let height = if fills {
         ui.available_height()
     } else {
@@ -171,16 +237,40 @@ fn body(
             |ui| list(ui, dialog, context, pairs),
         );
         ui.separator();
-        ui.vertical(|ui| {
-            if let Some(pair) = pairs.get(dialog.shown) {
-                if dialog.edits(&pair.copy) {
-                    edit::show(ui, dialog, context, pair);
-                } else {
-                    detail::show(ui, dialog, context, pair);
-                }
-            }
-        });
+        ui.vertical(|ui| chosen(ui, dialog, context, pairs));
     });
+}
+
+fn chosen(ui: &mut Ui, dialog: &mut MergeDialog, context: &PageContext<'_>, pairs: &[MergePair]) {
+    let Some(pair) = pairs.get(dialog.shown) else {
+        return;
+    };
+
+    if dialog.edits(pair) {
+        edit::show(ui, dialog, context, pair);
+    } else {
+        detail::show(ui, dialog, context, pair);
+    }
+}
+
+fn dropdown(ui: &mut Ui, dialog: &mut MergeDialog, context: &PageContext<'_>, pairs: &[MergePair]) {
+    let ctx = ui.ctx().clone();
+    let name = i18n::text(&ctx, "home-merges-files");
+    let labels: Vec<String> = pairs
+        .iter()
+        .map(|pair| entry_label(&ctx, context, &pair.copy))
+        .collect();
+
+    let options: Vec<_> = labels.iter().map(|label| (label.as_str(), None)).collect();
+    let picked = Select::new(&name, &options)
+        .selected(Some(dialog.shown))
+        .width(ui.available_width())
+        .show(ui)
+        .value;
+
+    if let Some(index) = picked {
+        dialog.shown = index;
+    }
 }
 
 fn list(ui: &mut Ui, dialog: &mut MergeDialog, context: &PageContext<'_>, pairs: &[MergePair]) {
@@ -205,21 +295,19 @@ fn list(ui: &mut Ui, dialog: &mut MergeDialog, context: &PageContext<'_>, pairs:
         ScrollArea::vertical().id_salt("toolbox_gui::home::merges::list"),
         |ui| {
             for (index, pair) in pairs.iter().enumerate() {
-                let queued = toolbox_core::features::merges::queued(context.changes, &pair.copy);
-                let label = entry_label(&ctx, &pair.copy, queued.is_some());
+                let label = entry_label(&ctx, context, &pair.copy);
                 if nav_row(ui, icons::VCS_DIFF, &label, index == dialog.shown, look).clicked() {
                     dialog.shown = index;
-                    dialog.editing = None;
                 }
             }
         },
     );
 }
 
-fn entry_label(ctx: &Context, copy: &MergeCopy, queued: bool) -> String {
+fn entry_label(ctx: &Context, context: &PageContext<'_>, copy: &MergeCopy) -> String {
     let name = copy.original().as_str();
 
-    if queued {
+    if queued(context.changes, copy).is_some() {
         let word = i18n::text(ctx, "home-merges-queued");
         format!("{name}, {word}")
     } else {

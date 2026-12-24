@@ -20,7 +20,7 @@ use toolbox_gui_kit::fonts::{SMALL, Weight};
 use toolbox_gui_kit::row_cache::Same;
 use toolbox_gui_kit::widgets::{
     ButtonKind, PageHeader, empty_state, icon_button_width, loading_indicator, padded_card,
-    pill_width, refresh_button_busy, rich, status_dot,
+    pill_width, rich, status_dot,
 };
 use toolbox_gui_kit::{UiExt as _, icons, tokens};
 use toolbox_plan::PackageName;
@@ -32,8 +32,8 @@ use crate::command::PackagesCommand;
 use crate::i18n;
 use crate::i18n::Arg;
 use crate::packages::{Details, Packages};
-use crate::pages::PageContext;
 use crate::pages::rows::Look;
+use crate::pages::{PageContext, header};
 use crate::read::Read;
 
 /// The details' heading, with the back button when it leads somewhere.
@@ -46,7 +46,6 @@ fn header_of<R>(
 ) where
     R: PackageRow,
 {
-    let description = shown.as_ref().map_or("", PackageRow::description);
     let button = shown.map(|shown| row::button_text(ui, context, &shown));
 
     // The row's item spacing follows the button before the card gap does.
@@ -58,6 +57,7 @@ fn header_of<R>(
     let back = Back::new(page, ui, trailing);
     let back_shown = page.narrow || !page.trail.is_empty();
 
+    let focus_back = core::mem::take(&mut page.focus_back);
     let mut refresh = false;
     let mut pressed = false;
     ui.horizontal_top(|line| {
@@ -65,14 +65,14 @@ fn header_of<R>(
             let gap = column.tokens().sizes.text_to_control;
             let before = if back_shown { back.width + gap } else { 0.0 };
             let lead = before + title_picture_width(column);
-            PageHeader::new(package.as_str(), description)
+            PageHeader::new(package.as_str(), "")
                 .leading(lead, |leading| {
                     if back_shown {
                         let row = leading.tokens().sizes.toolbar_height;
                         leading.allocate_ui_with_layout(
                             vec2(back.width, row),
                             Layout::left_to_right(Align::Center),
-                            |back_ui| pressed = back.show(back_ui),
+                            |back_ui| pressed = back.show(back_ui, focus_back),
                         );
 
                         leading.add_space(gap);
@@ -90,15 +90,8 @@ fn header_of<R>(
                         actions.add_space(actions.tokens().sizes.card_gap);
                     }
 
-                    let name = i18n::text(actions.ctx(), "packages-refresh");
-                    let busy = context
-                        .service::<Packages>()
-                        .reading()
-                        .then(|| i18n::text(actions.ctx(), "common-reading"));
-
-                    refresh = refresh_button_busy(actions, &name, busy.as_deref())
-                        .value
-                        .is_some();
+                    let reading = context.service::<Packages>().reading();
+                    refresh = header::read_again(actions, reading);
                 })
                 .show(column);
 
@@ -213,9 +206,12 @@ fn columns(
         });
 
     let unfolded = &mut page.unfolded;
-    let opened = split(
+    let opened = stacked_cards(
         ui,
-        |ui| facts::grid(ui, &facts),
+        |ui| {
+            facts::description(ui, &info.description);
+            facts::grid(ui, &facts);
+        },
         |ui| relations::show(ui, unfolded, &targets, info),
     );
 
@@ -226,14 +222,14 @@ fn columns(
 
 /// The facts and the relations, each in its own card, one under the other.
 /// Returns the package whose name was clicked.
-fn split(
+fn stacked_cards(
     ui: &mut Ui,
-    left: impl FnOnce(&mut Ui),
-    right: impl FnOnce(&mut Ui) -> Option<PackageName>,
+    top: impl FnOnce(&mut Ui),
+    bottom: impl FnOnce(&mut Ui) -> Option<PackageName>,
 ) -> Option<PackageName> {
-    padded_card(ui, left);
+    padded_card(ui, top);
     ui.add_space(ui.tokens().sizes.card_gap);
-    padded_card(ui, right).inner
+    padded_card(ui, bottom).inner
 }
 
 fn group_gap(ui: &mut Ui) {

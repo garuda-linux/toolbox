@@ -1,9 +1,13 @@
 //! Where the guide's links and its scroll lead: the end of a page marks
 //! its last heading, a missing page or heading leaves no trace behind.
 
+use egui::Key;
 use egui::accesskit::Role;
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
+use toolbox_gui_kit::testing::{click_at, focused, harness, painted_text};
+use toolbox_guide::{Guide, Link};
 
+use super::super::markdown::{self, Reader};
 use super::{Page, page_on, sent};
 use crate::command::{AppCommand, Command};
 
@@ -87,4 +91,54 @@ fn a_missing_heading_is_forgotten_after_one_frame() {
     harness.run();
 
     assert_eq!(harness.state().page.target, None);
+}
+
+/// egui makes each line of a wrapped link a widget of its own.
+#[test]
+fn a_link_on_two_lines_is_one_named_tab_stop() {
+    let text = "See [the palette and all of its shortcuts](a.md) or [Kernels](b.md).";
+    let guide = Guide::new("- [A](a.md)", &[("a.md", text)]);
+    let blocks = guide.pages()[0].blocks.clone();
+    let mut harness = harness(160.0, 200.0).build_ui_state(
+        move |ui, jump: &mut Option<Link>| {
+            let mut reader = Reader::new(None);
+            markdown::blocks(ui, &blocks, &mut reader);
+            if reader.jump.is_some() {
+                *jump = reader.jump;
+            }
+        },
+        None,
+    );
+
+    harness.run();
+
+    let mut stops = Vec::new();
+    for _ in 0_u8..2 {
+        harness.key_press(Key::Tab);
+        harness.run();
+        stops.push(focused(&harness));
+    }
+
+    assert_eq!(
+        stops,
+        [
+            Some("the palette and all of its shortcuts".to_owned()),
+            Some("Kernels".to_owned())
+        ]
+    );
+
+    let painted = painted_text(&harness, "the palette and all of its shortcuts")
+        .expect("the link is painted");
+
+    let second = painted.galley.rows[1]
+        .rect()
+        .translate(painted.pos.to_vec2());
+
+    click_at(&mut harness, second.center());
+
+    assert!(
+        matches!(harness.state(), Some(Link::Page { file, anchor: None }) if file == "a.md"),
+        "a click on the second line opens {:?}",
+        harness.state()
+    );
 }

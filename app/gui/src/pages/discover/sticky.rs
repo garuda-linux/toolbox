@@ -1,7 +1,7 @@
 //! The heading of the Discover group under the top edge of the list. It
 //! stays there while the group scrolls and gives way to the next heading.
 
-use egui::{CornerRadius, Rect, Ui, UiBuilder, pos2, vec2};
+use egui::{CornerRadius, Rect, Sense, Ui, UiBuilder, pos2, vec2};
 use toolbox_gui_kit::widgets::section_heading;
 use toolbox_gui_kit::{frost, theme, tokens};
 
@@ -44,10 +44,12 @@ pub fn paint(ui: &mut Ui, groups: &[AppGroup], marks: &[Mark], start: f32) {
         .get(index + 1)
         .map_or(f32::INFINITY, |next| next.top - seen - height);
 
-    // The body's own left padding, so the heading lines up with the rows.
-    let padding = f32::from(tokens::current(ui.ctx()).sizes.page_padding.left);
     let at = pos2(clip.left(), top + next.min(0.0));
     let band = Rect::from_min_size(at, vec2(clip.width(), height));
+
+    // A painted band stops no click on the row under it. `Sense::click`
+    // would make the heading a Tab stop.
+    ui.interact(band, ui.scope_id().with("sticky heading"), Sense::CLICK);
 
     // The rows under the heading blur through the header's scrim, as the
     // page header does. Without the blur the band stays solid, so no row
@@ -68,8 +70,7 @@ pub fn paint(ui: &mut Ui, groups: &[AppGroup], marks: &[Mark], start: f32) {
         return;
     };
 
-    let rect = band.shrink2(vec2(padding, 0.0));
-    ui.scope_builder(UiBuilder::new().max_rect(rect), |ui| {
+    ui.scope_builder(UiBuilder::new().max_rect(band), |ui| {
         section_heading(ui, &group.title, &group.count);
     });
 }

@@ -88,3 +88,12 @@ fn the_aur_off_hint_and_its_link_share_a_baseline() {
         "the hint's baseline is at {hint}, the link's at {link}"
     );
 }
+
+#[test]
+fn rows_that_stack_keep_clear_of_the_lines_between_them() {
+    let mut harness = fixture(None).harness(PackagesPage::default());
+    harness.set_size(egui::vec2(400.0, 900.0));
+    harness.run();
+
+    crate::testing::assert_rows_keep_clear_of_their_lines(&harness);
+}

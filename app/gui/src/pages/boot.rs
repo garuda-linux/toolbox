@@ -1,5 +1,5 @@
-//! Each is a card of setting rows. Every change waits in the queue, and
-//! Apply writes `/etc/default/grub` and builds the menu again.
+//! Each part of the page is a card of setting rows. Every change waits in
+//! the queue.
 
 mod kernel;
 mod look;
@@ -14,25 +14,23 @@ use egui::Ui;
 use toolbox_core::features::boot::edit::Edit;
 use toolbox_core::features::boot::view::{self, Page, Probed, Readiness};
 use toolbox_core::features::boot::{Flag, kernel};
-use toolbox_gui_kit::widgets::{
-    Asked, Question, Tone, banner, card, empty_state, empty_state_action, question, row_height,
-    skeleton_rows, text_block_height,
-};
+use toolbox_gui_kit::widgets::{Asked, Question, Tone, banner, empty_state, no_banner, question};
 use toolbox_gui_kit::{UiExt as _, icons};
-use toolbox_plan::PackageName;
+use toolbox_plan::{KernelParameter, PackageName, Reason};
 use toolbox_services::boot_menu::Menu;
 use toolbox_state::boot::BootLoader;
 use toolbox_system::{FailedProbes, Host, Probe};
 
 use super::header::refresh_header_reading;
-use super::rows::refused_page_banner;
+use super::rows::{read_again_state, reading_lines, refused_page_banner};
 use super::{PageContext, PageView, plan_running};
-use crate::boot::Boot;
+use crate::boot::{Boot, BootRefusal};
 use crate::command::{AppCommand, BootCommand};
 use crate::i18n;
 use crate::i18n::Arg;
 use crate::page::PageId;
 use crate::pages::heading;
+use crate::refused::Shown as _;
 
 /// Placeholder rows while the system is read, as many as the menu card has.
 const SKELETON_ROWS: usize = 3;
@@ -52,13 +50,14 @@ pub(super) enum Proposal {
 pub struct BootPage {
     entries: menu::EntryRows,
     parameter: String,
-    /// The typed parameter was sent last frame. It stays in the field when
-    /// it was refused, so it can be corrected.
-    sent: Option<String>,
+    /// The parameter last sent from the field, whose refusal shows under it.
+    tried: Option<String>,
+    /// `tried` was sent last frame. It stays in the field when it was
+    /// refused, so it can be corrected.
+    unanswered: bool,
 }
 
 impl Proposal {
-    /// The ids are literals, so grep and the catalog checks see each one.
     const fn text_id(self) -> &'static str {
         match self {
             Self::Loading => "boot-proposal-loading",
@@ -81,7 +80,7 @@ impl PageView for BootPage {
 
         let reading = context.service::<Boot>().reading();
         let titles = ("page-boot", subtitle);
-        if refresh_header_reading(ui, titles, "boot-refresh", reading) {
+        if refresh_header_reading(ui, titles, reading, |_| {}) {
             context.commands.send(BootCommand::Refresh);
         }
 
@@ -104,8 +103,7 @@ impl PageView for BootPage {
             Readiness::Ready => self.ready(ui, context),
             Readiness::Failed => {
                 let (title, detail) = (text("boot-failed"), text("boot-failed-detail"));
-                let again = text("common-read-again");
-                if empty_state_action(ui, icons::ERROR, &title, &detail, &again).clicked() {
+                if read_again_state(ui, icons::ERROR, &title, &detail) {
                     context.commands.send(BootCommand::Refresh);
                 }
             }
@@ -114,9 +112,7 @@ impl PageView for BootPage {
                 _ = empty_state(ui, icons::HELP_ABOUT, &title, &detail);
             }
             Readiness::Loading => {
-                let height = row_height(ui, text_block_height(ui, 1));
-                let name = text("boot-loading");
-                card(ui, |ui| skeleton_rows(ui, SKELETON_ROWS, height, &name));
+                reading_lines(ui, SKELETON_ROWS, "boot-loading");
             }
         }
     }
@@ -169,19 +165,28 @@ impl BootPage {
 
     /// The kernel card, which clears a typed parameter once it was taken.
     fn kernel(&mut self, ui: &mut Ui, context: &PageContext<'_>, page: &Page) {
-        if let Some(sent) = self.sent.take() {
+        if core::mem::take(&mut self.unanswered)
+            && let Some(tried) = &self.tried
+        {
             let refused = context
                 .service::<Boot>()
                 .refusal()
-                .is_some_and(|refusal| refusal.subject == sent);
+                .is_some_and(|refusal| refusal.subject == *tried);
 
-            if !refused && self.parameter == sent {
+            if !refused && self.parameter.trim() == tried {
                 self.parameter.clear();
             }
         }
 
-        if let Some(added) = kernel::show(ui, context, page, &mut self.parameter) {
-            self.sent = Some(added.clone());
+        let problem = self
+            .refused_parameter(context)
+            .filter(|refused| refused.subject == self.parameter.trim())
+            .map(|refused| parameter_problem(ui.ctx(), refused));
+
+        let typed = (&mut self.parameter, problem.as_deref());
+        if let Some(added) = kernel::show(ui, context, page, typed) {
+            self.tried = Some(added.clone());
+            self.unanswered = true;
             send(
                 context,
                 Edit::AddParameter {
@@ -192,10 +197,19 @@ impl BootPage {
         }
     }
 
-    /// The refusal frame used up `sent` already, so a confirmed risky
+    /// The refusal of the parameter sent from the field, except the one that
+    /// asks, which its question shows.
+    fn refused_parameter<'a>(&self, context: &'a PageContext<'_>) -> Option<&'a BootRefusal> {
+        let refused = context.service::<Boot>().refusal()?;
+        (Some(&refused.subject) == self.tried.as_ref() && !refused.refusal.needs_confirm())
+            .then_some(refused)
+    }
+
+    /// The refusal frame took `unanswered` already, so a confirmed risky
     /// parameter clears the field here.
     fn refusal(&mut self, ui: &mut Ui, context: &PageContext<'_>) {
-        if refusal(ui, context) {
+        let under_field = self.refused_parameter(context).is_some();
+        if refusal(ui, context, under_field) {
             self.parameter.clear();
         }
     }
@@ -206,29 +220,33 @@ fn vm_banner(ui: &mut Ui, context: &PageContext<'_>, splash: bool) {
     if view::virtual_machine(context.snapshot) && splash {
         banner(ui, Tone::Neutral, &i18n::text(ui.ctx(), "boot-vm"), &[]);
         ui.add_space(ui.tokens().sizes.card_gap);
+    } else {
+        no_banner(ui);
     }
 }
 
-/// Why the last edit was not queued, until dismissed. Returns whether a
-/// risky parameter was confirmed and sent again.
-fn refusal(ui: &mut Ui, context: &PageContext<'_>) -> bool {
-    let Some(refusal) = context.service::<Boot>().refusal() else {
-        return false;
-    };
+/// Why the last edit was not queued, until dismissed. One shown
+/// `under_field` stands there alone. Returns whether a risky parameter was
+/// confirmed and sent again.
+fn refusal(ui: &mut Ui, context: &PageContext<'_>, under_field: bool) -> bool {
+    let refused = context.service::<Boot>().refusal();
+    let asked = refused.filter(|refused| refused.refusal.needs_confirm());
+    let shown = refused.filter(|_| asked.is_none() && !under_field);
+    refused_page_banner(ui, context, shown, Tone::Error, PageId::Boot);
 
-    if refusal.refusal.needs_confirm() {
-        return risky(ui.ctx(), context, &refusal.subject);
+    asked.is_some_and(|parameter| risky(ui.ctx(), context, &parameter.subject))
+}
+
+/// Why the parameter in the field was refused. A long one is not repeated,
+/// the note names what fits instead.
+fn parameter_problem(ctx: &egui::Context, refused: &BootRefusal) -> Cow<'static, str> {
+    let broken = KernelParameter::new(refused.subject.as_str()).map_err(|error| error.reason());
+    match broken {
+        Err(Reason::TooLong { max }) => {
+            i18n::text_with(ctx, "boot-parameter-too-long", &[("max", Arg::from(max))])
+        }
+        Ok(_) | Err(_) => refused.text(ctx),
     }
-
-    refused_page_banner(
-        ui,
-        context,
-        Some(refusal),
-        Tone::Error,
-        (PageId::Boot, "boot-dismiss"),
-    );
-
-    false
 }
 
 /// The question before a parameter that opens a root shell at boot or
@@ -237,9 +255,12 @@ fn risky(ctx: &egui::Context, context: &PageContext<'_>, value: &str) -> bool {
     let title = i18n::text_with(ctx, "boot-risky-title", &[("value", Arg::from(value))]);
     let body = i18n::text(ctx, "boot-risky-body");
     let close = i18n::text(ctx, "dialog-close");
-    let cancel = i18n::text(ctx, "boot-risky-cancel");
+    let cancel = i18n::text(ctx, "common-cancel");
     let confirm = i18n::text(ctx, "boot-risky-confirm");
-    let texts = Question::danger(&title, &close, &body, &cancel, &confirm);
+    let texts = Question {
+        icon: Some(icons::DIALOG_OK),
+        ..Question::danger(&title, &close, &body, &cancel, &confirm)
+    };
 
     let asked = question(ctx, egui::Id::unique("toolbox_gui::boot::risky"), texts);
 
@@ -263,6 +284,7 @@ fn risky(ctx: &egui::Context, context: &PageContext<'_>, value: &str) -> bool {
 /// A kernel the Kernels page proposed as the default, until answered.
 fn proposal(ui: &mut Ui, context: &PageContext<'_>, page: &Page) {
     let Some(kernel) = context.service::<Boot>().proposal() else {
+        no_banner(ui);
         return;
     };
 
@@ -346,9 +368,9 @@ fn send(context: &PageContext<'_>, change: Edit) {
 }
 
 fn queued(ctx: &egui::Context, queued: bool) -> Option<Cow<'static, str>> {
-    queued.then(|| i18n::text(ctx, "boot-queued"))
+    queued.then(|| i18n::text(ctx, "common-changes-with-apply"))
 }
 
 fn sdboot(context: &PageContext<'_>) -> bool {
-    context.snapshot.part::<BootLoader>() == Some(&BootLoader::SystemdBoot)
+    BootLoader::is_sdboot(context.snapshot)
 }

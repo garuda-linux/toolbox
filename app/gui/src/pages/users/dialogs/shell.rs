@@ -19,7 +19,7 @@ pub(super) enum ShellDefault {
 }
 
 /// The shells `/etc/shells` lists, after the default when it is offered.
-/// Empty `chosen` is the default.
+/// Empty `chosen` is the default, and one the list lacks shows by its path.
 pub(super) fn shell_choice(
     ui: &mut Ui,
     context: &PageContext<'_>,
@@ -49,6 +49,7 @@ pub(super) fn shell_choice(
     let picked_now = form_row(ui, &label, |ui| {
         Select::new(&label, &names)
             .selected(current)
+            .placeholder(chosen)
             .detail(
                 picked
                     .and_then(|index| shells.get(index))

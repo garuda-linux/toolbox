@@ -13,19 +13,21 @@ mod row;
 mod tests;
 pub mod texts;
 
-use egui::Ui;
+use egui::{Label, Ui};
 use strum::VariantArray as _;
 use toolbox_core::features::users::run::{PageRun, Retry, RetryStep, RunPhase};
 use toolbox_core::features::users::view::{self, Shown};
+use toolbox_gui_kit::fonts::{self, SMALL, Weight};
 use toolbox_gui_kit::widgets::{
-    Tone, banner, card, empty_state_action, page_toolbar, skeleton_rows,
+    Tone, banner, card, highlighted, no_banner, page_toolbar, skeleton_rows,
 };
 use toolbox_gui_kit::{UiExt as _, icons};
 use toolbox_services::locks::Locks;
 
 use self::dialogs::{AddUser, Dialog, Next};
 use super::header::{TabText, TabbedIds, search, tabbed_header_reading};
-use super::rows::refused_page_banner;
+use super::rows::{drop_refusal, first_read_failed, read_again_state, refused_page_banner};
+use super::toggles::control::cut;
 use super::{PageContext, PageView, plan_running};
 use crate::command::UsersCommand;
 use crate::i18n;
@@ -96,23 +98,26 @@ impl PageView for UsersPage {
             title: "page-users",
             subtitle: "page-users-subtitle",
             tabs: "users-tabs",
-            refresh: "users-refresh",
         };
 
         let reading = context.service::<Users>().reading();
-        let done = tabbed_header_reading(ui, ids, Tab::VARIANTS, self.tab, reading);
+        let now = (self.tab, reading);
+        let done = tabbed_header_reading(ui, ids, Tab::VARIANTS, now, |ui| {
+            page_toolbar(ui, self, Self::search, |page, ui| match page.tab {
+                Tab::Users => list::sort(ui, &mut page.shown),
+                Tab::Groups => groups::sort(ui, &mut page.shown),
+            });
+        });
+
         if let Some(picked) = done.picked {
             self.tab = picked;
+            let refused = context.service::<Users>().refusal();
+            drop_refusal(context, refused, PageId::Users);
         }
 
         if done.refresh {
             context.commands.send(UsersCommand::Refresh);
         }
-
-        page_toolbar(ui, self, Self::search, |page, ui| match page.tab {
-            Tab::Users => list::sort(ui, &mut page.shown),
-            Tab::Groups => groups::sort(ui, &mut page.shown),
-        });
 
         true
     }
@@ -193,17 +198,10 @@ impl UsersPage {
 /// A detail line of a row: two lines of it, cut as a catalog row cuts its
 /// description, with the whole text in the tooltip.
 pub fn detail_line(ui: &mut Ui, text: &str) {
-    let font = toolbox_gui_kit::fonts::font(
-        ui.style(),
-        toolbox_gui_kit::fonts::Weight::Regular,
-        toolbox_gui_kit::fonts::SMALL,
-    );
-
-    let secondary = toolbox_gui_kit::tokens::current(ui.ctx()).secondary;
-    let job = toolbox_gui_kit::widgets::highlighted(ui, text, "", font, secondary);
-
-    ui.add(egui::Label::new(crate::pages::toggles::control::cut(job)).wrap())
-        .on_hover_text(text);
+    let font = fonts::font(ui.style(), Weight::Regular, SMALL);
+    let secondary = ui.tokens().secondary;
+    let job = highlighted(ui, text, "", font, secondary);
+    ui.add(Label::new(cut(job)).wrap());
 }
 
 /// Whether the accounts were read, else placeholder rows of `row_height`
@@ -217,23 +215,17 @@ pub fn accounts_ready(
     let ctx = ui.ctx().clone();
     let text = |id: &str| i18n::text(&ctx, id);
     if !context.probed {
-        let name = text(reading_id);
-        card(ui, |ui| skeleton_rows(ui, SKELETON_ROWS, row_height, &name));
+        if !first_read_failed(ui, context) {
+            let name = text(reading_id);
+            card(ui, |ui| skeleton_rows(ui, SKELETON_ROWS, row_height, &name));
+        }
+
         return false;
     }
 
     if !view::accounts_known(context.snapshot) {
         let detail = text("users-unavailable-detail");
-        let again = text("common-read-again");
-        if empty_state_action(
-            ui,
-            icons::HELP_ABOUT,
-            &text(unavailable_id),
-            &detail,
-            &again,
-        )
-        .clicked()
-        {
+        if read_again_state(ui, icons::HELP_ABOUT, &text(unavailable_id), &detail) {
             context.commands.send(UsersCommand::Refresh);
         }
 
@@ -245,15 +237,9 @@ pub fn accounts_ready(
 
 fn notes(ui: &mut Ui, context: &PageContext<'_>, tab: Tab) {
     let ctx = ui.ctx().clone();
-    let dismiss = i18n::text(&ctx, "users-dismiss");
+    let dismiss = i18n::text(&ctx, "common-dismiss");
     let refused = context.service::<Users>().refusal();
-    refused_page_banner(
-        ui,
-        context,
-        refused,
-        Tone::Error,
-        (PageId::Users, "users-dismiss"),
-    );
+    refused_page_banner(ui, context, refused, Tone::Error, PageId::Users);
 
     let run = context.service::<Users>().run();
     if let Some(text) = texts::run(&ctx, run) {
@@ -270,7 +256,7 @@ fn notes(ui: &mut Ui, context: &PageContext<'_>, tab: Tab) {
             PageRun::None => Tone::Neutral,
         };
 
-        let console = i18n::text(&ctx, "users-show-console");
+        let console = i18n::text(&ctx, "common-show-console");
         match banner(ui, tone, &text, &[&dismiss, &console]).value {
             Some(0) => context.commands.send(UsersCommand::DismissRun),
             Some(_) => context.commands.send(UsersCommand::ShowConsole),
@@ -278,6 +264,8 @@ fn notes(ui: &mut Ui, context: &PageContext<'_>, tab: Tab) {
         }
 
         ui.add_space(ui.tokens().sizes.card_gap);
+    } else {
+        no_banner(ui);
     }
 
     // Locks belong to accounts, so the Groups tab does not repeat it.
@@ -285,7 +273,7 @@ fn notes(ui: &mut Ui, context: &PageContext<'_>, tab: Tab) {
     if tab == Tab::Users
         && let Some(text) = texts::locks(&ctx, locks)
     {
-        let again = i18n::text(&ctx, "users-refresh");
+        let again = i18n::text(&ctx, "common-read-again");
         let actions: &[&str] = if matches!(locks, Locks::Loading) {
             &[]
         } else {
@@ -297,5 +285,7 @@ fn notes(ui: &mut Ui, context: &PageContext<'_>, tab: Tab) {
         }
 
         ui.add_space(ui.tokens().sizes.card_gap);
+    } else {
+        no_banner(ui);
     }
 }

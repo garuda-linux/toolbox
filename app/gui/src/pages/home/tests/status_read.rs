@@ -4,19 +4,10 @@ use std::sync::Arc;
 use toolbox_gui_kit::Loadable;
 use toolbox_services::home::StatusRead;
 use toolbox_system::Status;
+use toolbox_system::testing::status::quiet;
 
 use crate::pages::home::HomeFacts;
 use crate::reader::ReadError;
-
-fn quiet_status() -> Status {
-    Status {
-        updates: Ok(Vec::new()),
-        aur_updates: Ok(Vec::new()),
-        merges: Ok(Vec::new()),
-        last_update: Ok(None),
-        health: Ok(Vec::new()),
-    }
-}
 
 fn facts(status: Option<&Loadable<Status, ReadError<Infallible>>>) -> HomeFacts<'_> {
     HomeFacts {
@@ -36,11 +27,11 @@ fn facts(status: Option<&Loadable<Status, ReadError<Infallible>>>) -> HomeFacts<
 fn a_failed_status_read_stays_failed_beside_an_older_status() {
     let failed = Loadable::Failed {
         error: ReadError::Stopped,
-        previous: Some(Arc::new(quiet_status())),
+        previous: Some(Arc::new(quiet())),
     };
 
     let loading = Loadable::Loading {
-        previous: Some(Arc::new(quiet_status())),
+        previous: Some(Arc::new(quiet())),
     };
 
     assert!(matches!(facts(None).status_read(), StatusRead::Unread));

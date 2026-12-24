@@ -1,6 +1,7 @@
 //! Every click waits in the queue. Apply edits `locale.gen`, runs
 //! `locale-gen` once and sets the system language last.
 
+mod empty;
 mod list;
 mod packs;
 mod system;
@@ -11,24 +12,24 @@ use std::borrow::Cow;
 
 use egui::Ui;
 use strum::VariantArray as _;
-use toolbox_core::features::locales::view::{locales_known, packs_known};
+use toolbox_core::features::locales::view::{list_unread, locales_known, packs_known};
 use toolbox_core::features::locales::{Filter, PackOrder, Refusal};
-use toolbox_gui_kit::icons::Icon;
-use toolbox_gui_kit::widgets::{
-    Tone, banner, card, empty_state, empty_state_action, page_toolbar, row_height, skeleton_rows,
-    text_block_height, toggle_chips,
-};
+use toolbox_gui_kit::widgets::{Tone, banner, empty_state, page_toolbar, toggle_chips};
 use toolbox_gui_kit::{UiExt as _, icons};
 
 use super::header::{TabText, TabbedIds, search, tabbed_header_reading};
-use super::rows::{refused_page_banner, sort_select};
+use super::rows::{
+    drop_refusal, first_read_failed, read_again_state, reading_lines, refused_page_banner,
+    sort_select,
+};
 use super::{PageContext, PageView, plan_running};
-use crate::command::{AppCommand, LocaleCommand};
+use crate::command::LocaleCommand;
 use crate::i18n;
 use crate::i18n::Arg;
 use crate::locales::{LocaleRefusal, Locales};
 use crate::page::PageId;
 use crate::refused::Shown;
+use crate::snapshot::SnapshotRead;
 
 /// Placeholder rows while the system is read, about as many locales as
 /// fill a window.
@@ -76,61 +77,72 @@ impl PageView for LocalesPage {
             title: "page-locales",
             subtitle: "page-locales-subtitle",
             tabs: "locales-tabs",
-            refresh: "locales-refresh",
         };
 
         // The system's state is read again through the app, so Read again
         // spins on every refresh and before the first reading.
-        let reading = !context.probed || context.snapshot_reading;
-        let done = tabbed_header_reading(ui, ids, Tab::VARIANTS, self.tab, reading);
+        let reading = match context.snapshot_read {
+            SnapshotRead::Running => true,
+            SnapshotRead::Idle => !context.probed,
+            SnapshotRead::FirstFailed => false,
+        };
+
+        let now = (self.tab, reading);
+        let done = tabbed_header_reading(ui, ids, Tab::VARIANTS, now, |ui| {
+            // One search for both tabs, so the toolbar keeps its shape.
+            // The toolbar waits for a list to search and sort, as the chips do.
+            let listed = context.probed
+                && list_unread(context.snapshot).is_none()
+                && match self.tab {
+                    Tab::Locales => locales_known(context.snapshot),
+                    Tab::Packs => packs_known(context.snapshot),
+                };
+
+            page_toolbar(
+                ui,
+                self,
+                |page, ui| {
+                    ui.enabled_ui(listed, |ui| {
+                        _ = search(
+                            ui,
+                            &mut page.filter.search,
+                            "locales-search",
+                            "locales-search-hint",
+                        );
+                    });
+                },
+                |page, ui| {
+                    if page.tab == Tab::Packs {
+                        ui.enabled_ui(listed, |ui| page.sort(ui));
+                    }
+                },
+            );
+        });
+
         if let Some(picked) = done.picked {
             self.tab = picked;
-            if context.service::<Locales>().refusal().is_some() {
-                context
-                    .commands
-                    .send(AppCommand::DismissRefusal(PageId::Locales));
-            }
+            let refused = context.service::<Locales>().refusal();
+            drop_refusal(context, refused, PageId::Locales);
         }
 
         if done.refresh {
             context.commands.send(LocaleCommand::Refresh);
         }
 
-        // One search for both tabs, so the toolbar keeps its shape.
-        // The toolbar waits for a list to search and sort, as the chips do.
-        let listed = context.probed
-            && match self.tab {
-                Tab::Locales => locales_known(context.snapshot),
-                Tab::Packs => packs_known(context.snapshot),
-            };
-
-        page_toolbar(
-            ui,
-            self,
-            |page, ui| {
-                ui.enabled_ui(listed, |ui| {
-                    _ = search(
-                        ui,
-                        &mut page.filter.search,
-                        "locales-search",
-                        "locales-search-hint",
-                    );
-                });
-            },
-            |page, ui| {
-                if page.tab == Tab::Packs {
-                    ui.enabled_ui(listed, |ui| page.sort(ui));
-                }
-            },
-        );
-
         true
     }
 
     fn ui(&mut self, ui: &mut Ui, context: &PageContext<'_>) {
         let _ui = tracing::trace_span!("locales ui").entered();
-        refusal(ui, context);
+        let refused = context.service::<Locales>().refusal().map(Worded);
+        refused_page_banner(ui, context, refused.as_ref(), Tone::Error, PageId::Locales);
         plan_running(ui, context);
+
+        // Which language packs there are goes by the enabled locales.
+        if context.probed && list_failed(ui, context) {
+            return;
+        }
+
         match self.tab {
             Tab::Locales => self.locales(ui, context),
             Tab::Packs => self.packs(ui, context),
@@ -142,10 +154,13 @@ impl LocalesPage {
     fn locales(&mut self, ui: &mut Ui, context: &PageContext<'_>) {
         let ctx = ui.ctx().clone();
         if !context.probed {
-            // The chips wait with the list, off and counting nothing.
-            ui.enabled_ui(false, |ui| self.chips(ui));
-            ui.add_space(ui.tokens().sizes.card_gap);
-            reading(ui, "locales-reading");
+            if !first_read_failed(ui, context) {
+                // The chips wait with the list, off and counting nothing.
+                ui.enabled_ui(false, |ui| self.chips(ui));
+                ui.add_space(ui.tokens().sizes.card_gap);
+                reading_lines(ui, SKELETON_ROWS, "locales-reading");
+            }
+
             return;
         }
 
@@ -165,14 +180,13 @@ impl LocalesPage {
         self.chips(ui);
         ui.add_space(ui.tokens().sizes.card_gap);
 
-        let items = list::rows(ui, context, &self.filter, &mut self.locales);
-        if items.is_empty() {
-            let shown = (icons::SYSTEM_SEARCH, "locales-none");
-            nothing(ui, shown, &mut self.filter.search);
+        let listed = list::rows(ui, context, &self.filter, &mut self.locales);
+        if listed.items.is_empty() {
+            empty::locales(ui, &mut self.filter, listed.found);
             return;
         }
 
-        ui.enabled_ui(!context.busy, |ui| list::show(ui, context, &items));
+        ui.enabled_ui(!context.busy, |ui| list::show(ui, context, &listed.items));
     }
 
     fn chips(&mut self, ui: &mut Ui) {
@@ -200,12 +214,16 @@ impl LocalesPage {
     fn packs(&mut self, ui: &mut Ui, context: &PageContext<'_>) {
         let ctx = ui.ctx().clone();
         if !context.probed {
-            reading(ui, "locales-packs-reading");
+            if !first_read_failed(ui, context) {
+                reading_lines(ui, SKELETON_ROWS, "locales-packs-reading");
+            }
+
             return;
         }
 
         if !packs_known(context.snapshot) {
-            unread(ui, context, "locales-packs-unavailable");
+            let detail = i18n::text(&ctx, "locales-packs-unavailable-detail");
+            unread(ui, context, "locales-packs-unavailable", &detail);
             return;
         }
 
@@ -237,7 +255,9 @@ impl LocalesPage {
         let add = i18n::text(&ctx, "locales-packs-add-missing");
         let action = (missing > 0 && !context.busy).then_some(&*add);
         if banner(ui, tone, &intro, action.as_slice()).value == Some(0) {
-            context.commands.send(LocaleCommand::AddMissingPacks);
+            context.commands.send(LocaleCommand::AddMissingPacks {
+                search: self.filter.search.clone(),
+            });
         }
 
         ui.add_space(ui.tokens().sizes.card_gap);
@@ -253,8 +273,8 @@ impl LocalesPage {
         }
 
         if listed.items.is_empty() {
-            let shown = (icons::SYSTEM_SEARCH, "locales-packs-no-match");
-            nothing(ui, shown, &mut self.filter.search);
+            let texts = ("locales-packs-no-match", "locales-packs-no-match-detail");
+            empty::nothing(ui, texts, &mut self.filter);
             return;
         }
 
@@ -294,48 +314,27 @@ impl Shown for Worded<'_> {
     }
 }
 
-/// Placeholder rows of a tab's list, named by `id`.
-fn reading(ui: &mut Ui, id: &str) {
-    let name = i18n::text(ui.ctx(), id);
-    let height = row_height(ui, text_block_height(ui, 1));
-    card(ui, |ui| skeleton_rows(ui, SKELETON_ROWS, height, &name));
+/// The notice in place of either tab while a file of the locale list
+/// could not be read. Returns whether it shows.
+fn list_failed(ui: &mut Ui, context: &PageContext<'_>) -> bool {
+    let Some(path) = list_unread(context.snapshot) else {
+        return false;
+    };
+
+    let detail = i18n::text_with(
+        ui.ctx(),
+        "locales-unread-detail",
+        &[("path", Arg::from(path))],
+    );
+
+    unread(ui, context, "locales-unread", &detail);
+    true
 }
 
-/// A tab whose list could not be read: `id` above its `-detail`.
-fn unread(ui: &mut Ui, context: &PageContext<'_>, id: &str) {
-    let ctx = ui.ctx().clone();
-    let title = i18n::text(&ctx, id);
-    let detail = i18n::text(&ctx, &format!("{id}-detail"));
-    let again = i18n::text(&ctx, "common-read-again");
-    if empty_state_action(ui, icons::HELP_ABOUT, &title, &detail, &again).clicked() {
+/// A tab whose list could not be read: `id` above `detail`.
+fn unread(ui: &mut Ui, context: &PageContext<'_>, id: &str, detail: &str) {
+    let title = i18n::text(ui.ctx(), id);
+    if read_again_state(ui, icons::HELP_ABOUT, &title, detail) {
         context.commands.send(LocaleCommand::Refresh);
     }
-}
-
-/// A list the search or the chips leave empty: `id` above its `-detail`,
-/// with Clear search under it while there is a search to clear.
-fn nothing(ui: &mut Ui, (icon, id): (Icon, &str), search: &mut String) {
-    let ctx = ui.ctx().clone();
-    let title = i18n::text(&ctx, id);
-    let detail = i18n::text(&ctx, &format!("{id}-detail"));
-    if search.is_empty() {
-        _ = empty_state(ui, icon, &title, &detail);
-        return;
-    }
-
-    let clear = i18n::text(&ctx, "search-clear");
-    if empty_state_action(ui, icon, &title, &detail, &clear).clicked() {
-        search.clear();
-    }
-}
-
-fn refusal(ui: &mut Ui, context: &PageContext<'_>) {
-    let refused = context.service::<Locales>().refusal().map(Worded);
-    refused_page_banner(
-        ui,
-        context,
-        refused.as_ref(),
-        Tone::Error,
-        (PageId::Locales, "locales-dismiss"),
-    );
 }

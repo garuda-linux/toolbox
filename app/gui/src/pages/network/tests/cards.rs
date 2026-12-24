@@ -3,6 +3,7 @@ use egui_kittest::kittest::Queryable as _;
 use toolbox_state::network::InterfaceCard;
 
 use super::{Address, Shown, network_with, page_showing};
+use crate::command::{Command, NetworkCommand};
 use crate::network::samples;
 
 fn with_cards(cards: Vec<InterfaceCard>) -> Shown {
@@ -85,6 +86,29 @@ fn without_networkmanager_no_card_shows() {
     // Only the Connection card's interface row names wlan0.
     assert_eq!(harness.query_all_by_label_contains("wlan0").count(), 1);
     assert!(harness.query_by_label("MAC").is_none());
+}
+
+#[test]
+fn a_networkmanager_that_failed_is_told_with_read_again() {
+    let mut harness = page_showing(network_with(Address::NotAsked).with_failed_interfaces());
+
+    harness.snapshot("network/interfaces_unread_dark");
+
+    let said = harness
+        .get_by_label("The network interfaces of this system could not be read.")
+        .rect();
+
+    harness
+        .query_all_by_role_and_label(Role::Button, "Read Again")
+        .find(|button| button.rect().y_range().contains(said.center().y))
+        .expect("Read Again beside the banner's text")
+        .click();
+    harness.run();
+
+    assert_eq!(
+        harness.state().fixture.sent(),
+        [Command::from(NetworkCommand::Refresh)]
+    );
 }
 
 #[test]

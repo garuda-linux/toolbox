@@ -39,11 +39,11 @@ pub(super) struct AppRow {
     pub description: Arc<LayoutJob>,
     /// The description on one line, for a row beside the details.
     pub summary: Arc<LayoutJob>,
-    pub queued: Option<Cow<'static, str>>,
-    /// Why the protected catalog keeps the installed app.
-    pub kept: Option<Cow<'static, str>>,
-    /// "Installed" for an installed app without a queued change.
-    pub installed: Option<Cow<'static, str>>,
+    /// What waits for the app or keeps it, beside its name. A queued change
+    /// comes first, then a kept app, then an installed one.
+    pub note: Option<(Cow<'static, str>, Tone)>,
+    /// The protected catalog keeps the installed app.
+    pub kept: bool,
     pub control: Control,
     pub on: bool,
     pub url: Option<String>,
@@ -93,23 +93,18 @@ impl AppRow {
         let summary = row_control::cut_to(words.clone(), 1);
         let description = row_control::cut(words);
         let control = toggled::control(entry.check(), shown.state);
-        let queued = shown
-            .state
-            .queued
-            .map(|wish| i18n::text(ctx, row_control::queued_text(wish, control)));
+        let note = match (shown.state.queued, shown.state.kept) {
+            (Some(wish), _) => Some((row_control::queued_text(wish, control), Tone::Accent)),
+            (None, Some(why)) => Some((protection_text_id(why), Tone::Neutral)),
+            (None, None) => {
+                (control == Control::Remove).then_some(("packages-installed", Tone::Success))
+            }
+        };
 
-        let kept = shown
-            .state
-            .kept
-            .map(|why| i18n::text(ctx, protection_text_id(why)));
-
-        let installed = (control == Control::Remove).then(|| i18n::text(ctx, "packages-installed"));
-
-        let name = queued
+        let note = note.map(|(id, tone)| (i18n::text(ctx, id), tone));
+        let name = note
             .as_ref()
-            .or(kept.as_ref())
-            .or(installed.as_ref())
-            .map_or_else(|| title.clone(), |note| format!("{title}, {note}"));
+            .map_or_else(|| title.clone(), |(note, _)| format!("{title}, {note}"));
 
         Self {
             id: entry.id().clone(),
@@ -117,9 +112,8 @@ impl AppRow {
             title_job: Arc::new(title_job),
             description: Arc::new(description),
             summary: Arc::new(summary),
-            queued,
-            kept,
-            installed,
+            note,
+            kept: shown.state.kept.is_some(),
             control,
             on: shown.state.shown_on(),
             url: entry.url().map(str::to_owned),
@@ -127,19 +121,6 @@ impl AppRow {
             menu: i18n::text_with(ctx, "discover-actions", &[("name", Arg::from(&title))])
                 .into_owned(),
             title,
-        }
-    }
-}
-
-impl AppRow {
-    /// What waits for the app or keeps it, beside its name. A queued change
-    /// comes first, then a kept app, then an installed one.
-    pub fn note(&self) -> Option<(&str, Tone)> {
-        match (&self.queued, &self.kept, &self.installed) {
-            (Some(queued), _, _) => Some((queued, Tone::Accent)),
-            (None, Some(kept), _) => Some((kept, Tone::Neutral)),
-            (None, None, Some(installed)) => Some((installed, Tone::Success)),
-            (None, None, None) => None,
         }
     }
 }

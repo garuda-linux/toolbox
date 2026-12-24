@@ -41,25 +41,44 @@ pub fn package_picture(
     initial: Initial<'_>,
     at: Rect,
 ) {
-    let found = pictures
-        .zip(package)
-        .and_then(|(finder, name)| finder.file(name).map(|file| (finder, file)));
-
-    let Some((finder, file)) = found else {
+    if !found_picture(ui, pictures, package, at) {
         paint_letter_tile(ui, at, PICTURE_RADIUS, initial.shown, initial.package);
-        return;
-    };
-
-    let uri = picture_uri(&file);
-    if picture_or_initial(ui, &uri, at, initial) {
-        finder.drawn(ui.ctx(), &uri);
     }
 }
 
+/// [`package_picture`] without the letter tile. Returns whether there was a
+/// picture to paint.
+pub fn found_picture(
+    ui: &Ui,
+    pictures: Option<&Pictures>,
+    package: Option<&PackageName>,
+    at: Rect,
+) -> bool {
+    let Some((finder, file)) = pictures
+        .zip(package)
+        .and_then(|(finder, name)| finder.file(name).map(|file| (finder, file)))
+    else {
+        return false;
+    };
+
+    let uri = picture_uri(&file);
+    let painted = loaded_picture(ui, &uri, at);
+    if painted {
+        finder.drawn(ui.ctx(), &uri);
+    }
+
+    painted
+}
+
 /// Paints the picture at `uri` into `at` once it is loaded, the letter
-/// tile while it loads or when it cannot be read. Returns whether the
-/// picture was painted.
-pub fn picture_or_initial(ui: &Ui, uri: &str, at: Rect, initial: Initial<'_>) -> bool {
+/// tile while it loads or when it cannot be read.
+pub fn picture_or_initial(ui: &Ui, uri: &str, at: Rect, initial: Initial<'_>) {
+    if !loaded_picture(ui, uri, at) {
+        paint_letter_tile(ui, at, PICTURE_RADIUS, initial.shown, initial.package);
+    }
+}
+
+fn loaded_picture(ui: &Ui, uri: &str, at: Rect) -> bool {
     // Trace: the frame that first draws a picture asks the worker for it.
     let _picture = tracing::trace_span!("row picture").entered();
 
@@ -70,13 +89,12 @@ pub fn picture_or_initial(ui: &Ui, uri: &str, at: Rect, initial: Initial<'_>) ->
         .corner_radius(PICTURE_RADIUS)
         .show_loading_spinner(false);
 
-    if loaded(ui, &image, at) {
+    let ready = loaded(ui, &image, at);
+    if ready {
         image.paint_at(ui, at);
-        return true;
     }
 
-    paint_letter_tile(ui, at, PICTURE_RADIUS, initial.shown, initial.package);
-    false
+    ready
 }
 
 /// Whether `image` is ready at the size [`Image::paint_at`] asks the

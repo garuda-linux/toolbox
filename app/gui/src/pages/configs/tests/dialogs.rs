@@ -2,9 +2,9 @@ use core::fmt::Write as _;
 
 use egui::accesskit::Role;
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
-use toolbox_core::features::configs::Refusal;
 use toolbox_core::features::configs::session::{Changes, Problem, ProblemCode, Session};
 use toolbox_core::features::configs::viewing::Viewing;
+use toolbox_core::features::configs::{Diff, Refusal};
 use toolbox_gui_kit::testing::{fill_under, painted_text_within};
 
 use super::{listed, page, reviewing, reviewing_of, sent, shows, viewing};
@@ -52,6 +52,21 @@ fn a_closed_review_keeps_the_changes_for_later() {
     harness.run();
 
     assert!(shows(&harness, "Save the Changes to /etc/default/grub?"));
+    assert_eq!(sent(&harness), []);
+}
+
+#[test]
+fn cancel_closes_the_review_as_its_close_does() {
+    let configs = listed().with(reviewing(), Viewing::default());
+    let mut harness = page(configs);
+
+    harness.get_by_label("Cancel").click();
+    harness.run();
+
+    assert!(shows(
+        &harness,
+        "Your changes to /etc/default/grub wait for your review."
+    ));
     assert_eq!(sent(&harness), []);
 }
 
@@ -196,18 +211,13 @@ fn numbered(mark: &str, count: u32) -> String {
 
 fn long_review() -> Session {
     let (original, edited) = (numbered("", 300), numbered("new ", 300));
-    let plain = format!(
-        "@@ -1,300 +1,300 @@\n{}{}",
-        numbered("-", 300),
-        numbered("+new ", 300)
-    );
 
     super::reviewing_with(
         super::edited("/etc/default/grub"),
         Changes {
+            rows: Diff::new(&original, &edited).rows(),
             original: super::text(&original),
             edited: super::text(&edited),
-            plain: toolbox_text::OutsideText::keep_lines(&plain),
             added: 300,
             removed: 300,
         },
@@ -353,7 +363,6 @@ fn the_review_answers_are_save_discard_and_cancel_from_the_left() {
 
     assert!(left("Save") < left("Discard…"));
     assert!(left("Discard…") < left("Cancel"));
-    assert!(harness.query_by_label("Edit Again").is_none());
 }
 
 #[test]

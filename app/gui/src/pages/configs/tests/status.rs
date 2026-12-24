@@ -1,7 +1,13 @@
 use egui_kittest::kittest::Queryable as _;
+use toolbox_core::features::configs::session::{Fetched, Session};
+use toolbox_core::features::configs::viewing::Viewing;
 use toolbox_gui_kit::testing::painted_text;
+use toolbox_plan::{EditCopy, Editor};
 
-use super::{listed, page};
+use super::{edited, listed, page, text};
+use crate::page_service::Services;
+use crate::pages::kernels::KernelsPage;
+use crate::testing::{PLAN_RUNNING, PageFixture};
 
 const OUTSIDE: &str = "Not edited here: the link leads out of the system's config folders, to a file of a package or a generated one";
 
@@ -43,4 +49,42 @@ fn a_folder_counts_its_files_as_plain_text_without_a_state_dot() {
     });
 
     assert!(!dotted, "the count at {count:?} has a state dot");
+}
+
+/// Nothing is applied while a file is only open in the editor, so the other
+/// pages name that as what they wait for.
+#[test]
+fn a_page_that_waits_for_the_editor_says_so() {
+    let mut session = Session::default();
+    session.start(edited("/etc/default/grub")).unwrap();
+    session
+        .fetched(Ok(Fetched {
+            editor: Editor::Micro,
+            copy: EditCopy::new("/run/user/1000/garuda-toolbox/edit/7-a/grub").unwrap(),
+            original: text("GRUB_TIMEOUT=5\n"),
+            target: edited("/etc/default/grub"),
+        }))
+        .unwrap();
+    session.plan_started();
+
+    let fixture = PageFixture {
+        busy: true,
+        services: Services {
+            configs: listed().with(session, Viewing::default()),
+            ..Services::default()
+        },
+        ..PageFixture::default()
+    };
+
+    let mut harness = fixture.harness(KernelsPage::default());
+    harness.run();
+
+    assert!(harness.query_by_label(PLAN_RUNNING).is_none());
+    assert!(
+        harness
+            .query_by_label(
+                "A configuration file is open in the editor. This waits until you close the editor."
+            )
+            .is_some()
+    );
 }

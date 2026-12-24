@@ -1,16 +1,14 @@
-use egui::{Align, Layout, Rect, ScrollArea, Ui, UiBuilder};
-use toolbox_gui_kit::fonts::{SMALL, Weight};
+use egui::{Rect, ScrollArea, Ui, UiBuilder};
 use toolbox_gui_kit::theme::show_scroll;
-use toolbox_gui_kit::widgets::{ButtonKind, named_pill_button, rich, text_link};
+use toolbox_gui_kit::widgets::scroll_by_page_keys;
 use toolbox_gui_kit::{UiExt as _, toasts};
-use toolbox_guide::{Guide, Page};
+use toolbox_guide::{Guide, Link};
 
 use super::markdown::{self, Reader};
-use super::{GuidePage, Jump};
-use crate::command::{AppCommand, UiCommand};
+use super::picture::Enlarged;
+use super::{GuidePage, ends};
+use crate::command::AppCommand;
 use crate::i18n;
-use crate::i18n::Arg;
-use crate::page::PageId;
 use crate::pages::PageContext;
 
 /// The widest the text of a page runs, so lines stay readable.
@@ -18,10 +16,9 @@ const TEXT_WIDTH: f32 = 760.0;
 
 #[derive(Debug, Default)]
 pub(super) struct Shown {
-    pub jump: Option<Jump>,
+    pub jump: Option<Link>,
     pub current: Option<String>,
-    /// The picture to show large: its source and description.
-    pub enlarged: Option<(String, String)>,
+    pub enlarged: Option<Enlarged>,
 }
 
 pub(super) fn show(
@@ -49,15 +46,23 @@ pub(super) fn show(
     }
 
     let mut reader = Reader::new(state.target.as_deref());
-    let mut inner = ui.new_child(UiBuilder::new().max_rect(rect));
+    let mut inner = ui.new_child(
+        // Blocks are named by their place alone, and egui keeps a sideways
+        // scroll place per name.
+        UiBuilder::new()
+            .id_salt(("guide-page", &state.file))
+            .max_rect(rect),
+    );
+
     let view_top = rect.top();
     let scrolled = show_scroll(&mut inner, area, |column| {
         column.set_width(column.available_width());
         column.set_max_width(TEXT_WIDTH.min(column.available_width()));
-        top_line(column, page, context);
+        ends::top_line(column, page, context);
         markdown::blocks(column, &page.blocks, &mut reader);
-        neighbours(column, guide, page, &mut reader);
+        ends::neighbours(column, guide, page, &mut reader.jump);
         column.add_space(column.tokens().sizes.section_gap);
+        scroll_by_page_keys(column, rect);
     });
 
     if reader.copied {
@@ -91,64 +96,4 @@ pub(super) fn show(
         current,
         enlarged: reader.enlarged,
     }
-}
-
-fn top_line(ui: &mut Ui, page: &Page, context: &PageContext<'_>) {
-    let tokens = ui.tokens();
-    let ctx = ui.ctx().clone();
-    ui.horizontal(|ui| {
-        let trail = toolbox_guide::embedded().part_of(&page.file).map_or_else(
-            || page.title.clone(),
-            |part| format!("{part} › {}", page.title),
-        );
-
-        ui.label(rich(ui, &trail, Weight::Regular, SMALL, tokens.secondary));
-
-        if let Some(target) = PageId::of_guide_file(&page.file) {
-            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                let name = i18n::text(&ctx, target.text_id());
-                let label = i18n::text_with(&ctx, "guide-open-page", &[("page", Arg::from(&name))]);
-                if named_pill_button(ui, &label, ButtonKind::Soft, &label).clicked() {
-                    context.commands.send(UiCommand::Navigate(target));
-                }
-            });
-        }
-    });
-    ui.add_space(tokens.sizes.card_gap);
-}
-
-fn neighbours(ui: &mut Ui, guide: &Guide, page: &Page, reader: &mut Reader<'_>) {
-    let ctx = ui.ctx().clone();
-    ui.add_space(ui.tokens().sizes.section_gap);
-    ui.separator();
-    ui.horizontal(|ui| {
-        if let Some(before) = guide.previous(&page.file) {
-            let text = i18n::text_with(
-                &ctx,
-                "guide-previous",
-                &[("page", Arg::from(&before.title))],
-            );
-
-            if text_link(ui, &text, &text).clicked() {
-                reader.jump = Some(Jump::Page {
-                    file: before.file.clone(),
-                    anchor: None,
-                });
-            }
-        }
-
-        if let Some(after) = guide.next(&page.file) {
-            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                let text =
-                    i18n::text_with(&ctx, "guide-next", &[("page", Arg::from(&after.title))]);
-
-                if text_link(ui, &text, &text).clicked() {
-                    reader.jump = Some(Jump::Page {
-                        file: after.file.clone(),
-                        anchor: None,
-                    });
-                }
-            });
-        }
-    });
 }

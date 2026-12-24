@@ -1,20 +1,24 @@
 mod dialog;
+mod focus;
 mod unread;
 
 use egui::accesskit::Role;
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
+use toolbox_core::features::PlanEnd;
 use toolbox_core::features::bootrepair::Target;
 use toolbox_core::features::bootrepair::page::{Facts, Offer, Progress};
+use toolbox_core::features::console::ending::Ending;
+use toolbox_plan::procedure::Program;
 use toolbox_plan::{PartitionDevice, Password, RepairRoot, RootLayout, VolumeDevice};
-use toolbox_state::bootrepair::{Firmware, RepairFacts, Tool, parse_lsblk};
+use toolbox_state::bootrepair::{Firmware, RepairFacts, parse_lsblk};
 use toolbox_system::{DryRunRepair, RepairSource as _};
 
 use super::BootRepairPage;
 use crate::bootrepair::BootRepair;
 use crate::command::{BootRepairCommand, Command};
 use crate::page_service::Services;
-use crate::pages::PageView as _;
+use crate::pages::{LastPlan, PageView as _, Plans};
 use crate::testing::{PageFixture, PageState};
 
 /// A bare-metal laptop: the running system on `nvme0n1` in LUKS, a free btrfs
@@ -222,11 +226,38 @@ fn the_test_mode_says_so_and_a_finished_repair_can_be_dismissed() {
     assert_eq!(sent(&harness), [Command::from(BootRepairCommand::Forget)]);
 }
 
+/// A dry run ran no command, so a restart would try nothing new.
+#[test]
+fn a_tested_repair_says_nothing_was_changed_and_asks_for_no_restart() {
+    let mut harness = PageFixture {
+        services: Services {
+            boot_repair: BootRepair::showing(Offer::Live, sample(), Progress::Succeeded),
+            ..Services::default()
+        },
+        plans: Plans {
+            finished: 1,
+            last: Some(LastPlan {
+                end: PlanEnd::Succeeded,
+                ending: Ending::Tested,
+            }),
+            ..Plans::default()
+        },
+        ..PageFixture::default()
+    }
+    .harness(BootRepairPage::default());
+
+    harness.run();
+
+    assert!(shows(&harness, "Test mode: nothing was changed"));
+    assert!(!shows(&harness, "Restart the computer"));
+    assert!(shows(&harness, "Dismiss"));
+}
+
 #[test]
 fn missing_programs_are_named_and_nothing_is_offered() {
     let facts = Facts::Known(RepairFacts {
         firmware: Firmware::Bios,
-        missing: vec![Tool::GrubInstall, Tool::Cryptsetup],
+        missing: vec![Program::GrubInstall, Program::Cryptsetup],
         inventory: parse_lsblk(r#"{"blockdevices":[]}"#).unwrap(),
     });
 
@@ -324,7 +355,11 @@ fn no_intro_repeats_the_header() {
     ] {
         let harness = page(repair, BootRepairPage::default());
 
-        assert!(!shows(&harness, "Use this page when"));
+        let said = harness
+            .query_all_by_label_contains("does not start again")
+            .count();
+
+        assert_eq!(said, 1);
     }
 }
 

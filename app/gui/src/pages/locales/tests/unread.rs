@@ -1,9 +1,13 @@
 use egui::accesskit::Role;
 use egui_kittest::kittest::Queryable as _;
 use toolbox_state::Snapshot;
+use toolbox_state::locales::{EnabledLocales, SupportedLocales};
+use toolbox_state::parts::{InstalledPackages, SyncPackages};
+use toolbox_state::probes::{FailedProbes, Probe};
 
 use super::super::{LocalesPage, Tab};
 use crate::command::{Command, LocaleCommand};
+use crate::snapshot::SnapshotRead;
 use crate::testing::{PageFixture, failure_read_again_sends};
 
 fn on(tab: Tab) -> LocalesPage {
@@ -43,7 +47,7 @@ fn before_the_first_read_placeholder_rows_wait_on_both_tabs() {
 #[test]
 fn read_again_spins_while_the_system_is_read_again() {
     let reading = PageFixture {
-        snapshot_reading: true,
+        snapshot_read: SnapshotRead::Running,
         ..PageFixture::with_snapshot(Snapshot::default())
     };
 
@@ -96,4 +100,50 @@ fn a_system_without_locale_gen_says_so_without_read_again() {
         1,
         "only the header's"
     );
+}
+
+/// Unlike a system without the file, reading again may help.
+#[test]
+fn an_unread_locale_gen_is_named_and_offers_to_read_again() {
+    let mut snapshot = Snapshot::default();
+    snapshot.insert(SyncPackages::default());
+    snapshot.insert(InstalledPackages::default());
+    snapshot.insert(FailedProbes::new([Probe::EnabledLocales]));
+    let fixture = || PageFixture::with_snapshot(snapshot.clone());
+
+    for tab in [Tab::Locales, Tab::Packs] {
+        let mut harness = fixture().harness(on(tab));
+        harness.run();
+
+        assert!(
+            harness
+                .query_by_label("The locales could not be read")
+                .is_some(),
+            "{tab:?}"
+        );
+        assert!(
+            harness
+                .query_by_label_contains("/etc/locale.gen could not be read")
+                .is_some(),
+            "{tab:?}"
+        );
+        assert_eq!(
+            failure_read_again_sends(fixture(), on(tab)),
+            [Command::from(LocaleCommand::Refresh)],
+            "{tab:?}"
+        );
+    }
+}
+
+#[test]
+fn an_unread_locale_conf_is_not_an_unset_language() {
+    let mut snapshot = Snapshot::default();
+    snapshot.insert(SupportedLocales::default());
+    snapshot.insert(EnabledLocales::default());
+    snapshot.insert(FailedProbes::new([Probe::SystemLocale]));
+    let mut harness = PageFixture::with_snapshot(snapshot).harness(on(Tab::Locales));
+    harness.run();
+
+    assert!(harness.query_by_label("Not set").is_none());
+    assert!(harness.query_by_value("Could not be read").is_some());
 }

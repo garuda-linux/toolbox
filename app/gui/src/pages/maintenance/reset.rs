@@ -1,21 +1,24 @@
 //! Overwritten files are kept as backups beside the originals.
 
+use std::borrow::Cow;
+
 use egui::{Align, Id, Label, Layout, ScrollArea, Ui};
 use toolbox_gui_kit::theme::show_scroll;
 use toolbox_gui_kit::widgets::{
     ButtonKind, CheckRowTexts, Confirmation, Modal, Place, Tone, banner, card, card_row,
-    check_row_with_line, confirm_buttons, empty_state, loading_label, pill_button, pill_width,
+    check_row_with_line, confirm_buttons, empty_state, loading_label, no_banner, pill_button,
+    pill_width,
 };
 use toolbox_gui_kit::{UiExt as _, icons};
 use toolbox_services::shelf::Question;
 use toolbox_system::skel::shelf::{Copying, Pending, SkelRow, replaces_any};
 
-use super::heading;
 use crate::command::MaintenanceCommand;
-use crate::i18n;
 use crate::i18n::Arg;
 use crate::maintenance::Maintenance;
 use crate::pages::PageContext;
+use crate::pages::rows::intro;
+use crate::{catalog_texts, i18n};
 
 /// The room the footer's buttons take under the list, gaps included.
 const BUTTONS_HEIGHT: f32 = 80.0;
@@ -23,7 +26,13 @@ const BUTTONS_HEIGHT: f32 = 80.0;
 pub fn show(ui: &mut Ui, context: &PageContext<'_>) {
     let ctx = ui.ctx().clone();
     let shelf = context.service::<Maintenance>().shelf();
-    heading(ui, "maintenance-reset");
+    intro(ui, "maintenance-reset", "maintenance-reset-detail");
+    if let Some(cause) = unread(&ctx, context) {
+        let title = i18n::text(&ctx, "maintenance-reset-unread");
+        empty_state(ui, icons::HELP_ABOUT, &title, &cause);
+        return;
+    }
+
     if shelf.rows().is_empty() {
         empty_state(
             ui,
@@ -69,6 +78,16 @@ pub fn show(ui: &mut Ui, context: &PageContext<'_>) {
     ask(&ctx, context);
 }
 
+/// Why it is not known which settings can be reset.
+fn unread(ctx: &egui::Context, context: &PageContext<'_>) -> Option<String> {
+    if let Err(problem) = &context.catalogs.skel {
+        return Some(catalog_texts::files(ctx, problem));
+    }
+
+    let died = context.service::<Maintenance>().defaults_unread();
+    died.then(|| i18n::text(ctx, "maintenance-reset-unread-detail").into_owned())
+}
+
 fn entry_row(ui: &mut Ui, context: &PageContext<'_>, entry: &SkelRow, resetting: bool) {
     let on = context
         .service::<Maintenance>()
@@ -82,8 +101,9 @@ fn entry_row(ui: &mut Ui, context: &PageContext<'_>, entry: &SkelRow, resetting:
         &[("files", Arg::from(&entry.targets.join(", ")))],
     );
 
+    let name = shown_name(ui.ctx(), entry);
     let texts = CheckRowTexts {
-        label: &entry.name,
+        label: &name,
         line: &line,
         full: &files,
     };
@@ -97,10 +117,15 @@ fn entry_row(ui: &mut Ui, context: &PageContext<'_>, entry: &SkelRow, resetting:
     }
 }
 
+fn shown_name(ctx: &egui::Context, row: &SkelRow) -> Cow<'static, str> {
+    i18n::text_or(ctx, &format!("catalog-skel-{}", row.entry), &row.name)
+}
+
 fn outcome(ui: &mut Ui, context: &PageContext<'_>) {
     let shelf = context.service::<Maintenance>().shelf();
     let outcome = shelf.outcome();
     if !outcome.done || shelf.resetting() {
+        no_banner(ui);
         return;
     }
 
@@ -126,7 +151,16 @@ fn outcome(ui: &mut Ui, context: &PageContext<'_>) {
 
         banner(ui, Tone::Success, &text, &[]);
     } else {
-        let names = outcome.failed.join(", ");
+        let names: Vec<_> = outcome
+            .failed
+            .iter()
+            .map(|name| {
+                let row = shelf.rows().iter().find(|row| row.name == *name);
+                row.map_or(Cow::Borrowed(name.as_str()), |row| shown_name(&ctx, row))
+            })
+            .collect();
+
+        let names = names.join(", ");
         let text = i18n::text_with(
             &ctx,
             "maintenance-reset-failed",
@@ -188,7 +222,7 @@ fn ask(ctx: &egui::Context, context: &PageContext<'_>) {
 
             confirm_buttons(
                 ui,
-                &i18n::text(ctx, "maintenance-reset-cancel"),
+                &i18n::text(ctx, "common-cancel"),
                 &i18n::text(ctx, "maintenance-reset-confirm"),
                 ButtonKind::Danger,
             )

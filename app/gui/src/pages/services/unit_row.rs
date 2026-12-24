@@ -7,15 +7,18 @@ use std::sync::Arc;
 use egui::Ui;
 use egui::text::LayoutJob;
 use toolbox_core::features::services::view::Row;
-use toolbox_core::features::services::{ControlRefusal, asks_first, control_refusal, critical};
+use toolbox_core::features::services::{
+    ControlRefusal, UnitWish, asks_first, control_refusal, file_blocks_mask, wish_asks_first,
+    wish_refusal,
+};
 use toolbox_gui_kit::fonts::{self, BODY, SMALL, Weight};
 use toolbox_gui_kit::icons::{self, Icon};
 use toolbox_gui_kit::tokens;
 use toolbox_gui_kit::widgets::{ListItem, Tone, highlighted};
-use toolbox_plan::{UnitName, UnitOperation, UnitScope};
-use toolbox_state::services::{ActiveState, Reload};
+use toolbox_plan::{Toggle, UnitName, UnitOperation, UnitScope};
+use toolbox_state::services::{ActiveState, FileState, Reload};
 
-use super::ask::Pending;
+use super::ask::Asked;
 use super::texts;
 use crate::command::ServiceCommand;
 use crate::i18n;
@@ -34,14 +37,24 @@ pub(super) struct UnitRow {
     /// The file state worth a tag, and what it means.
     pub file: Option<(Cow<'static, str>, Cow<'static, str>)>,
     pub queued: Vec<Cow<'static, str>>,
-    /// Whether it starts at boot once the queue is applied.
+    /// Whether it starts at boot, or at login, once the queue is applied.
     pub enabled: bool,
+    /// The question before its boot state is switched off. Taking a queued
+    /// enable back stops nothing.
+    pub before_disable: Option<Asked>,
+    /// Whether it is masked once the queue is applied, which judges its
+    /// boot and mask wishes.
     pub masked: bool,
+    /// As systemd has it now. Its mask judges a control, since a control
+    /// runs past the queue.
+    pub file_state: FileState,
+    /// Why the mask entry is greyed out.
+    pub mask_refusal: Option<ControlRefusal>,
     pub active: ActiveState,
     pub reload: Reload,
     /// A static or masked unit has no boot state to switch.
     pub switchable: bool,
-    /// The name of the ⋯ button.
+    /// The name of the ⋮ button.
     pub menu: String,
 }
 
@@ -66,7 +79,18 @@ impl UnitRow {
             file: texts::file(ctx, unit.file_state),
             queued: texts::queued(ctx, row.enable, row.mask),
             enabled: row.enabled,
+            before_disable: (row.enabled
+                && row.enable.is_none()
+                && wish_asks_first(UnitWish::AtBoot(Toggle::Off), &unit.name))
+            .then(|| Asked::Disable(scope, unit.name.clone())),
             masked: row.masked,
+            file_state: unit.file_state,
+            mask_refusal: wish_refusal(
+                UnitWish::Masked(Toggle::from_on(!row.masked)),
+                unit.file_state.mask().after(row.mask),
+                row.enable,
+                file_blocks_mask(unit, scope),
+            ),
             active: unit.active,
             reload: unit.reload,
             switchable: row.switchable(),
@@ -123,20 +147,14 @@ impl RowAction<UnitRow> for Control {
     }
 
     fn possible(&self, item: &UnitRow) -> Result<(), &'static str> {
-        match control_refusal(self.0, item.active, item.masked, item.reload) {
-            Some(ControlRefusal::Masked) => Err("services-why-masked"),
-            Some(ControlRefusal::NotRunning) => Err("services-why-not-running"),
-            Some(ControlRefusal::CannotReload) => Err("services-why-no-reload"),
-            Some(ControlRefusal::Running) => Err("services-why-running"),
-            Some(ControlRefusal::Stopped) => Err("services-why-stopped"),
-            None => Ok(()),
-        }
+        control_refusal(self.0, item.active, item.file_state.mask(), item.reload)
+            .map_or(Ok(()), why)
     }
 
     fn run(&self, item: &UnitRow, run: Run<'_>) {
         if asks_first(self.0, &item.unit) {
-            let pending = Pending::Control(item.scope, item.unit.clone(), self.0);
-            super::ask::hold(run.ctx, pending);
+            let asked = Asked::Control(item.scope, item.unit.clone(), self.0);
+            super::ask::hold(run.ctx, asked);
             return;
         }
 
@@ -165,16 +183,20 @@ impl RowAction<UnitRow> for Mask {
         })
     }
 
+    fn possible(&self, item: &UnitRow) -> Result<(), &'static str> {
+        item.mask_refusal.map_or(Ok(()), why)
+    }
+
     fn run(&self, item: &UnitRow, run: Run<'_>) {
-        if !item.masked && critical(&item.unit) {
-            super::ask::hold(run.ctx, Pending::Mask(item.scope, item.unit.clone()));
+        if !item.masked && wish_asks_first(UnitWish::Masked(Toggle::On), &item.unit) {
+            super::ask::hold(run.ctx, Asked::Mask(item.scope, item.unit.clone()));
             return;
         }
 
         run.commands.send(ServiceCommand::Mask {
             scope: item.scope,
             unit: item.unit.clone(),
-            on: toolbox_plan::Toggle::from_on(!item.masked),
+            on: Toggle::from_on(!item.masked),
         });
     }
 }
@@ -222,4 +244,8 @@ pub(super) const fn operation_icon(operation: UnitOperation) -> Icon {
         // Read again.
         UnitOperation::Reload => icons::VIEW_REFRESH,
     }
+}
+
+const fn why(refusal: ControlRefusal) -> Result<(), &'static str> {
+    Err(texts::refusal(refusal))
 }

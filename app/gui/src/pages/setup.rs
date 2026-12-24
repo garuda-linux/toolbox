@@ -6,22 +6,35 @@ mod stages;
 #[cfg(test)]
 mod tests;
 
+use std::borrow::Cow;
+use std::sync::Arc;
+
 use egui::{Key, Modifiers, Ui};
+use toolbox_catalog::SectionId;
 use toolbox_core::features::PlanEnd;
 use toolbox_core::features::console::ending::Ending;
 use toolbox_gui_kit::icons;
-use toolbox_gui_kit::widgets::{empty_state, page_header};
+use toolbox_gui_kit::row_cache::{RowCache, Same};
+use toolbox_gui_kit::widgets::empty_state;
+use toolbox_state::Snapshot;
 
-use super::toggles::{Steps, TogglePage};
+use super::header::title_header;
+use super::rows::{Look, first_read_failed_banner};
+use super::toggles::{Listed, Steps, TogglePage};
 use super::{PageContext, PageView, QueueShown};
 use crate::catalogs::CatalogId;
-use crate::i18n;
+use crate::{catalog_texts, i18n};
+
+/// What the Summary's picks come from: the system, the queue and the look.
+type PicksKey = (Same<Snapshot>, u64, Look);
+
+type Stages = Vec<(Stage, Cow<'static, str>)>;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
 pub enum Stage {
     #[default]
     Welcome,
-    Step(String),
+    Step(SectionId),
     Summary,
     Success,
 }
@@ -41,6 +54,10 @@ pub struct SetupPage {
     applied: Option<(u64, stages::Picks)>,
     asking_to_restart: bool,
     told_home: bool,
+    picks: RowCache<PicksKey, Option<stages::Picks>>,
+    /// Every stage with its name, built again when the steps or the look
+    /// change.
+    stages: RowCache<(Same<Listed>, Look), Stages>,
 }
 
 impl Default for SetupPage {
@@ -53,6 +70,8 @@ impl Default for SetupPage {
             applied: None,
             asking_to_restart: false,
             told_home: false,
+            picks: RowCache::new(),
+            stages: RowCache::new(),
         }
     }
 }
@@ -63,15 +82,7 @@ impl PageView for SetupPage {
     }
 
     fn header(&mut self, ui: &mut Ui, _context: &PageContext<'_>) -> bool {
-        let ctx = ui.ctx().clone();
-        page_header(
-            ui,
-            &i18n::text(&ctx, "page-setup"),
-            &i18n::text(&ctx, "page-setup-subtitle"),
-            0.0,
-            |_ui| {},
-        );
-
+        title_header(ui, "page-setup", "page-setup-subtitle");
         true
     }
 
@@ -79,8 +90,9 @@ impl PageView for SetupPage {
         let _ui = tracing::trace_span!("setup ui").entered();
         let ctx = ui.ctx().clone();
         let text = |id: &str| i18n::text(&ctx, id);
-        if context.catalogs.setup.catalog.is_err() {
-            empty_state(ui, icons::HELP_ABOUT, &text("setup-unavailable"), "");
+        if let Err(problem) = &context.catalogs.setup.catalog {
+            let reason = catalog_texts::files(&ctx, problem);
+            empty_state(ui, icons::HELP_ABOUT, &text("setup-unavailable"), &reason);
             return;
         }
 
@@ -93,21 +105,22 @@ impl PageView for SetupPage {
         self.forget_gone_step(&steps);
         self.remember_picks(&ctx, context);
         self.finish_when_applied(context);
-        match self.stage.clone() {
+        first_read_failed_banner(ui, context);
+        match &self.stage {
             Stage::Welcome => stages::welcome(ui),
             Stage::Step(id) => {
-                let step = steps
-                    .pairs()
-                    .enumerate()
-                    .find(|(_, (each, _))| *each == id.as_str());
+                let step = steps.pairs().enumerate().find(|(_, (each, _))| *each == id);
 
                 if let Some((index, (_, title))) = step {
                     stages::step_heading(ui, (index + 1, steps.len()), title);
                 }
 
-                self.toggles.show_section(ui, context, &id);
+                self.toggles.show_section(ui, context, id);
             }
-            Stage::Summary => stages::summary(ui, context),
+            Stage::Summary => {
+                let picks = self.picks(ui, context);
+                stages::summary(ui, picks.as_ref().as_ref());
+            }
             Stage::Success => stages::success(ui, context, self),
         }
     }
@@ -132,7 +145,8 @@ impl PageView for SetupPage {
             return false;
         }
 
-        let stages = nav::stages(ui.ctx(), &steps);
+        let rest = (steps.identity(), Look::of(ui));
+        let stages = self.stages.get(&[], rest, || nav::stages(ui.ctx(), &steps));
         let moved = nav::bar(ui, context, self, &stages);
         let keys = ui.input_mut(|input| {
             (
@@ -142,7 +156,7 @@ impl PageView for SetupPage {
         });
 
         if !moved {
-            nav::keys(context, self, &stages, keys);
+            nav::keys(ui, context, self, &stages, keys);
         }
 
         true
@@ -150,13 +164,29 @@ impl PageView for SetupPage {
 }
 
 impl SetupPage {
+    /// The Summary's picks, kept until the system, the queue or the look
+    /// is another.
+    fn picks(&mut self, ui: &Ui, context: &PageContext<'_>) -> Arc<Option<stages::Picks>> {
+        let rest = (Same::of(context.snapshot), context.revision, Look::of(ui));
+        self.picks
+            .get(&[], rest, || stages::Picks::of(ui.ctx(), context))
+    }
+
+    /// Whether the Summary has picks to review and apply.
+    fn picked(&mut self, ui: &Ui, context: &PageContext<'_>) -> bool {
+        self.picks(ui, context)
+            .as_ref()
+            .as_ref()
+            .is_some_and(|picks| !picks.is_empty())
+    }
+
     /// A step whose section no longer lists, as a new reading of the
     /// system hid all its entries, has no place in the list, so the
     /// assistant starts over where the list does.
     fn forget_gone_step(&mut self, steps: &Steps) {
         if let Stage::Step(id) = &self.stage
             && !steps.is_empty()
-            && !steps.pairs().any(|(each, _)| each == id.as_str())
+            && !steps.pairs().any(|(each, _)| each == id)
         {
             self.stage = Stage::Welcome;
         }

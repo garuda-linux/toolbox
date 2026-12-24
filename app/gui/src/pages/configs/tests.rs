@@ -1,4 +1,6 @@
 mod dialogs;
+mod focus;
+mod review_place;
 mod rows;
 mod status;
 mod wiki;
@@ -8,6 +10,7 @@ use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable as _;
 use toolbox_catalog::ConfigFileCatalog;
 use toolbox_core::features::PlanEnd;
+use toolbox_core::features::configs::Diff;
 use toolbox_core::features::configs::session::{Changes, Compared, EditedFile, Fetched, Session};
 use toolbox_core::features::configs::viewing::{Viewed, Viewing};
 use toolbox_plan::{
@@ -35,9 +38,9 @@ description = "GRUB configuration variables"
 url = "https://wiki.archlinux.org/title/GRUB"
 
 [[section.entry]]
-id = "os-release"
-name = "OS release"
-path = "/etc/os-release"
+id = "resolv-config"
+name = "resolv config"
+path = "/etc/resolv.conf"
 
 [[section]]
 id = "system"
@@ -84,9 +87,12 @@ fn listing() -> Listing {
     let mut listing = Listing::default();
     listing.insert("grub".parse().unwrap(), Found::File { link: None });
     listing.insert(
-        "os-release".parse().unwrap(),
+        "resolv-config".parse().unwrap(),
         Found::File {
-            link: Some(Link::refused("/usr/lib/os-release", FetchRefusal::Outside)),
+            link: Some(Link::refused(
+                "/run/systemd/resolve/stub-resolv.conf",
+                FetchRefusal::Outside,
+            )),
         },
     );
     listing.insert(
@@ -111,9 +117,7 @@ pub fn reviewing_of(file: EditedFile) -> Session {
         Changes {
             original: text("GRUB_TIMEOUT=5\n"),
             edited: text("GRUB_TIMEOUT=2\n"),
-            plain: toolbox_text::OutsideText::keep_lines(
-                "@@ -1,1 +1,1 @@\n-GRUB_TIMEOUT=5\n+GRUB_TIMEOUT=2\n",
-            ),
+            rows: Diff::new("GRUB_TIMEOUT=5\n", "GRUB_TIMEOUT=2\n").rows(),
             added: 1,
             removed: 1,
         },
@@ -125,7 +129,7 @@ pub fn reviewing_with(file: EditedFile, changes: Changes) -> Session {
     session.start(file.clone()).unwrap();
     session.fetched(Ok(Fetched {
         editor: Editor::Micro,
-        copy: EditCopy::new("/run/user/1000/garuda-toolbox/edit/grub").unwrap(),
+        copy: EditCopy::new("/run/user/1000/garuda-toolbox/edit/7-a/grub").unwrap(),
         original: changes.original.clone(),
         target: file,
     }));
@@ -188,17 +192,17 @@ fn the_files_show_by_section_with_their_status() {
         assert!(shows(&harness, label), "{label}");
     }
 
-    let line = |text| shows(&harness, text);
-    assert!(
-        harness
-            .get_all_by_label("Saving asks for an administrator password")
-            .next()
-            .is_some()
-    );
-    assert!(line(
+    let locks = harness
+        .get_all_by_label("Saving asks for an administrator password")
+        .count();
+
+    assert_eq!(locks, 2, "the grub file and the modprobe.d folder");
+    assert!(shows(
+        &harness,
         "Only shown here: it decides who may administer the system or what runs as root"
     ));
-    assert!(line(
+    assert!(shows(
+        &harness,
         "Not edited here: the link leads out of the system's config folders, to a file of a package or a generated one"
     ));
 }
@@ -207,12 +211,12 @@ fn the_files_show_by_section_with_their_status() {
 fn system_and_home_files_are_edited_a_guarded_one_viewed_and_a_home_one_opened_in_its_app() {
     let mut harness = page(listed());
 
-    for edit in harness.get_all_by_label("Edit") {
+    for edit in harness.get_all_by_label_contains("Edit, ") {
         edit.click();
     }
 
     harness.run();
-    harness.get_by_label("View").click();
+    harness.get_by_label_contains("View, ").click();
     harness.run();
     harness
         .get_by_role_and_label(Role::Button, "More actions for Bash")
@@ -240,24 +244,42 @@ fn a_folder_shows_its_files_once_opened() {
 
     assert!(!shows(&harness, "audio.conf"));
 
-    harness.get_by_label("Show the Files").click();
+    harness.get_by_label_contains("Show the Files, ").click();
     harness.run();
 
     assert!(shows(&harness, "audio.conf"));
 
-    assert_eq!(harness.query_all_by_label("Edit").count(), 4);
+    assert_eq!(harness.query_all_by_label_contains("Edit, ").count(), 4);
+}
+
+fn searching(text: &str) -> Shown {
+    let mut harness = page(listed());
+    harness.get_by_label("Search config files").click();
+    harness.run();
+    harness.get_by_label("Search config files").type_text(text);
+    harness.run();
+    harness
+}
+
+#[test]
+fn a_long_search_without_a_match_keeps_clear_search_in_sight() {
+    let harness = searching(&"a".repeat(20_000));
+
+    let title = format!("Nothing matches “{}…”", "a".repeat(40));
+    assert!(shows(&harness, &title));
+    let button = harness
+        .query_all_by_role_and_label(Role::Button, "Clear Search")
+        .last()
+        .expect("the empty state's button")
+        .rect();
+
+    let window = harness.ctx.content_rect();
+    assert!(window.contains_rect(button), "{button:?} in {window:?}");
 }
 
 #[test]
 fn a_search_without_a_match_says_so() {
-    let mut harness = page(listed());
-
-    harness.get_by_label("Search config files").click();
-    harness.run();
-    harness
-        .get_by_label("Search config files")
-        .type_text("klingon");
-    harness.run();
+    let harness = searching("klingon");
 
     assert!(shows(&harness, "Nothing matches “klingon”"));
 

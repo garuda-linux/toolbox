@@ -1,4 +1,5 @@
 mod finish;
+mod first_read;
 
 use std::path::Path;
 
@@ -20,11 +21,23 @@ use crate::command::{Command, HomeCommand, UiCommand};
 use crate::pages::{LastPlan, Plans};
 use crate::testing::{PageFixture, PageState, button_kind};
 
-const WELCOME_NOTE: &str = "Nothing is installed until you apply your choices at the end. Apps that are already installed show as on, and turning one off removes it.";
+const WELCOME_NOTE: &str = "Nothing is installed until you apply your choices at the end. Apps that are on the system already say Installed, and Remove on their row takes them away.";
 
 type Shown = Harness<'static, PageState<SetupPage>>;
 
 fn page(changes: ChangeSet, plans: Plans, stage: Stage) -> Shown {
+    let fixture = PageFixture {
+        changes,
+        plans,
+        ..PageFixture::default()
+    };
+
+    page_on(fixture, stage)
+}
+
+/// The assistant at `stage` with the shipped catalogs on what `fixture`
+/// holds besides.
+fn page_on(fixture: PageFixture, stage: Stage) -> Shown {
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/catalog");
     let start = SetupPage {
         stage,
@@ -34,9 +47,7 @@ fn page(changes: ChangeSet, plans: Plans, stage: Stage) -> Shown {
 
     let mut harness = PageFixture {
         catalogs: Catalogs::load(&dir),
-        changes,
-        plans,
-        ..PageFixture::default()
+        ..fixture
     }
     .harness(start);
 
@@ -63,6 +74,7 @@ fn succeeded() -> Plans {
             end: PlanEnd::Succeeded,
             ending: Ending::Applied,
         }),
+        ..Plans::default()
     }
 }
 
@@ -159,6 +171,18 @@ fn the_summary_names_the_picks_and_opens_the_review() {
 }
 
 #[test]
+fn a_summary_frame_with_the_same_inputs_builds_no_picks_and_no_stages() {
+    let mut harness = page(strawberry(), Plans::default(), Stage::Summary);
+    let picks = harness.state().page.picks.builds();
+    let stages = harness.state().page.stages.builds();
+
+    harness.step();
+    harness.step();
+    assert_eq!(harness.state().page.picks.builds(), picks);
+    assert_eq!(harness.state().page.stages.builds(), stages);
+}
+
+#[test]
 fn an_apply_that_worked_shows_the_success_page() {
     let harness = page(ChangeSet::default(), succeeded(), Stage::Summary);
 
@@ -182,6 +206,7 @@ fn a_test_run_does_not_call_the_system_ready() {
             end: PlanEnd::Succeeded,
             ending: Ending::Tested,
         }),
+        ..Plans::default()
     };
 
     let harness = page(ChangeSet::default(), plans, Stage::Summary);
@@ -203,6 +228,7 @@ fn a_run_with_nothing_to_do_does_not_call_the_system_ready() {
             end: PlanEnd::Succeeded,
             ending: Ending::Nothing,
         }),
+        ..Plans::default()
     };
 
     let harness = page(ChangeSet::default(), plans, Stage::Summary);
@@ -278,6 +304,45 @@ fn a_step_names_its_category_once() {
 }
 
 #[test]
+fn tab_takes_back_the_step_list_and_next_from_left_to_right() {
+    let mut harness = first();
+    harness.get_by_label("Next").click();
+    harness.run();
+
+    harness.get_by_label("Back").focus();
+    harness.run();
+    let mut order = Vec::new();
+    for _ in 0_u8..2 {
+        harness.key_press(Key::Tab);
+        harness.run();
+        order.extend(toolbox_gui_kit::testing::focused(&harness));
+    }
+
+    assert_eq!(order, ["Go to step", "Next"]);
+}
+
+#[test]
+fn shift_tab_from_the_footer_scrolls_the_last_control_of_the_step_into_view() {
+    let mut harness = first();
+    harness.get_by_label("Next").click();
+    harness.run();
+
+    let back = harness.get_by_label("Back");
+    let footer = back.rect().top();
+    back.focus();
+    harness.run();
+    harness.key_press_modifiers(Modifiers::SHIFT, Key::Tab);
+    harness.run();
+
+    let id = harness.ctx.memory(egui::Memory::focused).expect("a focus");
+    let reached = harness.ctx.read_response(id).expect("a control").rect;
+    assert!(
+        reached.top() > 0.0 && reached.bottom() < footer,
+        "{reached:?} over {footer}"
+    );
+}
+
+#[test]
 fn the_step_list_is_centred_under_the_page_whatever_next_says() {
     let harness = page(strawberry(), Plans::default(), Stage::Summary);
     let list = harness
@@ -304,4 +369,17 @@ fn reopening_the_review_after_the_apply_still_leads_to_success() {
     harness.run();
 
     assert!(shows(&harness, "Done"));
+}
+
+#[test]
+fn every_title_of_a_stage_is_a_heading_for_screen_readers() {
+    let mut harness = first();
+    harness.get_by_label("Next").click();
+    harness.run();
+    let _step = harness.get_by_role_and_label(Role::Heading, "Step 1 of 16: Audio");
+
+    for (stage, title) in [(Stage::Summary, "Summary"), (Stage::Success, "Done")] {
+        let shown = page(ChangeSet::default(), Plans::default(), stage);
+        let _title = shown.get_by_role_and_label(Role::Heading, title);
+    }
 }

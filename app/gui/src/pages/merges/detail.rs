@@ -2,7 +2,7 @@
 //! stands.
 
 use egui::{Label, Ui};
-use toolbox_core::features::merges::{Standing, choice, mark, queued, settled};
+use toolbox_core::features::merges::{Settled, choice, mark, queued, settled};
 use toolbox_gui_kit::UiExt as _;
 use toolbox_gui_kit::fonts::{BODY, SMALL, Weight};
 use toolbox_gui_kit::widgets::{ButtonKind, Tone, banner, pill_button, queued_tag, rich};
@@ -76,7 +76,10 @@ pub(super) fn show(
 pub(super) fn compares(pair: &MergePair) -> bool {
     match (&pair.copied, &pair.current) {
         (Ok(copied), Ok(Some(current))) => {
-            settled(&pair.copy, Some(current.as_str()), copied.as_str()).is_none()
+            matches!(
+                settled(&pair.copy, Some(current.as_str()), copied.as_str()),
+                Settled::Differs { current: _ }
+            )
         }
         (Ok(_), Ok(None)) | (Err(_), _) | (_, Err(_)) => false,
     }
@@ -114,8 +117,8 @@ fn heading(ui: &mut Ui, context: &PageContext<'_>, copy: &MergeCopy) {
 fn standing_of(ui: &mut Ui, dialog: &mut MergeDialog, files: &Files<'_>) {
     let copy = files.copy;
 
-    match (settled(copy, files.current, files.copied), files.current) {
-        (None, Some(current)) => {
+    match settled(copy, files.current, files.copied) {
+        Settled::Differs { current } => {
             dialog.compare(copy, current, files.copied);
 
             let picks = dialog.picks.get(copy).map_or(&[][..], Vec::as_slice);
@@ -127,11 +130,11 @@ fn standing_of(ui: &mut Ui, dialog: &mut MergeDialog, files: &Files<'_>) {
             match compared::show(ui, files, picks, cached) {
                 Some(Asked::Pick(change, pick)) => dialog.pick(copy, change, pick),
                 Some(Asked::All(pick)) => dialog.pick_all(copy, changes, pick),
-                Some(Asked::Edit(start)) => dialog.editing = Some((copy.clone(), start)),
+                Some(Asked::Edit(start)) => dialog.edit(copy, start),
                 None => {}
             }
         }
-        (Some(Standing::CurrentGone), _) | (None, None) => {
+        Settled::CurrentGone => {
             note(ui, "home-merges-gone");
             ui.horizontal(|ui| {
                 let take = i18n::text(ui.ctx(), take_file_id(copy.kind()));
@@ -144,20 +147,12 @@ fn standing_of(ui: &mut Ui, dialog: &mut MergeDialog, files: &Files<'_>) {
                 remove_button(ui, files);
             });
         }
-        (
-            Some(
-                standing
-                @ (Standing::Same | Standing::OlderSave | Standing::Differs { changes: _ }),
-            ),
-            _,
-        ) => {
-            let id = if standing == Standing::Same {
-                "home-merges-same"
-            } else {
-                "home-merges-older"
-            };
-
-            note(ui, id);
+        Settled::Same => {
+            note(ui, "home-merges-same");
+            remove_button(ui, files);
+        }
+        Settled::OlderSave => {
+            note(ui, "home-merges-older");
             remove_button(ui, files);
         }
     }

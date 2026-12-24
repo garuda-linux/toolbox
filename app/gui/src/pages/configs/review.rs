@@ -1,20 +1,21 @@
-//! Closing it keeps the changes, and the page offers it again.
+//! Closing the review keeps the changes, and the page offers it again.
 
 mod lines;
 
 use egui::accesskit::Role;
 use egui::{
     Align2, Context, FontId, Id, Label, Painter, Rect, ScrollArea, Sense, Stroke, TextStyle, Ui,
-    WidgetInfo, pos2, vec2,
+    Vec2, WidgetInfo, pos2, vec2,
 };
+pub use lines::Measured;
 use toolbox_core::features::configs::diff::{Covered, Kind, Row};
-use toolbox_core::features::configs::session::{Changes, EditedFile, Session};
+use toolbox_core::features::configs::session::{Changes, Edited, EditedFile, Problem};
 use toolbox_gui_kit::fonts::{self, SMALL, Weight};
-use toolbox_gui_kit::theme::show_scroll_rows;
+use toolbox_gui_kit::theme::{show_scroll_rows, shows_new_subject};
 use toolbox_gui_kit::tokens::Tokens;
 use toolbox_gui_kit::widgets::{
-    ButtonKind, DialogWidth, Modal, Pending, Question, Tone, banner, mono_small, pill_button,
-    pill_button_with_icon, pill_width, pill_width_with_icon, question, right_buttons,
+    Asked, ButtonKind, DialogWidth, Modal, Pending, Question, Tone, banner, mono_small,
+    pill_button, pill_button_with_icon, pill_width, pill_width_with_icon, question, right_buttons,
 };
 use toolbox_gui_kit::{UiExt as _, icons};
 
@@ -42,14 +43,22 @@ struct Look {
     extent: f32,
 }
 
+/// A button of the review. Cancel closes the review and keeps the
+/// changes, as the title's close does.
+enum Choice {
+    Command(ConfigsCommand),
+    Cancel,
+}
+
 /// Whether the user closed the review without an answer, which keeps
 /// the changes.
-pub fn show(ctx: &Context, context: &PageContext<'_>, session: &Session) -> bool {
-    let Some(changes) = session.changes() else {
-        return false;
-    };
-
-    let path = texts::path(session.path());
+pub fn show(
+    ctx: &Context,
+    context: &PageContext<'_>,
+    (edited, problem): (&Edited, Option<&Problem>),
+    measured: &mut Measured,
+) -> bool {
+    let path = edited.edit.path.to_string();
     let title = i18n::text_with(ctx, "configs-review-title", &[("path", Arg::from(&path))]);
     let close = i18n::text(ctx, "configs-review-close");
     let outcome = Modal::new(Id::unique("toolbox_gui::configs::review"), &title)
@@ -59,24 +68,25 @@ pub fn show(ctx: &Context, context: &PageContext<'_>, session: &Session) -> bool
             super::stacked(
                 ui,
                 |ui| {
-                    words(ui, session, changes, &path);
-                    diff(ui, changes, context.service::<Configs>().compared());
+                    words(ui, edited, problem, &path);
+                    let comparison = context.service::<Configs>().compared();
+                    diff(ui, &edited.changes, &path, comparison, measured);
                 },
-                |ui| buttons(ui, context, session),
+                |ui| buttons(ui, context, problem),
             )
         });
 
-    if let Some(command) = outcome.inner {
-        context.commands.send(command);
-    }
+    let cancelled = match outcome.inner {
+        Some(Choice::Command(command)) => {
+            context.commands.send(command);
+            false
+        }
+        Some(Choice::Cancel) => true,
+        None => false,
+    };
 
     if discard_question().get(ctx).is_some() {
         ask_discard(ctx, context, &path);
-    }
-
-    let cancelled = cancel_review().get(ctx).is_some();
-    if cancelled {
-        cancel_review().release(ctx);
     }
 
     outcome.closed || cancelled
@@ -91,22 +101,28 @@ pub fn forget(ctx: &Context) {
     discard_question().release(ctx);
 }
 
-/// Discarding throws the user's edits away, so it asks first.
-fn ask_discard(ctx: &Context, context: &PageContext<'_>, path: &str) {
+/// Asks whether the user's edits go, where `body` says which.
+pub(in crate::pages) fn discard_edits(ctx: &Context, id: Id, body: &str) -> Asked {
     let title = i18n::text(ctx, "configs-discard-title");
     let close = i18n::text(ctx, "dialog-close");
+    let cancel = i18n::text(ctx, "configs-discard-keep");
+    let confirm = i18n::text(ctx, "configs-discard");
+
+    question(
+        ctx,
+        id,
+        Question::danger(&title, &close, body, &cancel, &confirm),
+    )
+}
+
+fn ask_discard(ctx: &Context, context: &PageContext<'_>, path: &str) {
     let body = i18n::text_with(
         ctx,
         "configs-discard-question",
         &[("path", Arg::from(path))],
     );
 
-    let cancel = i18n::text(ctx, "configs-discard-keep");
-
-    let confirm = i18n::text(ctx, "configs-discard");
-    let texts = Question::danger(&title, &close, &body, &cancel, &confirm);
-
-    let asked = question(ctx, discard_question().dialog(), texts);
+    let asked = discard_edits(ctx, discard_question().dialog(), &body);
     if asked.is_confirmed() {
         context.commands.send(ConfigsCommand::Discard);
     }
@@ -116,9 +132,10 @@ fn ask_discard(ctx: &Context, context: &PageContext<'_>, path: &str) {
     }
 }
 
-fn words(ui: &mut Ui, session: &Session, changes: &Changes, path: &str) {
+fn words(ui: &mut Ui, edited: &Edited, problem: Option<&Problem>, path: &str) {
     let ctx = ui.ctx().clone();
-    let target = texts::path(session.target());
+    let Edited { edit, changes } = edited;
+    let target = edit.target.to_string();
     if target != path {
         let text = i18n::text_with(
             &ctx,
@@ -130,7 +147,7 @@ fn words(ui: &mut Ui, session: &Session, changes: &Changes, path: &str) {
         ui.add_space(ui.tokens().sizes.card_gap);
     }
 
-    let backup = session.backup().unwrap_or_default();
+    let backup = edit.target.backup();
     let (added, removed) = (changes.added, changes.removed);
     let words = [
         ("added", Arg::from(added)),
@@ -139,16 +156,16 @@ fn words(ui: &mut Ui, session: &Session, changes: &Changes, path: &str) {
     ];
 
     // A file of the user is written as the user, without a password.
-    let id = match session.target() {
-        Some(EditedFile::Home(_)) => "configs-review-summary-home",
-        Some(EditedFile::Root(_)) | None => "configs-review-summary",
+    let id = match edit.target {
+        EditedFile::Home(_) => "configs-review-summary-home",
+        EditedFile::Root(_) => "configs-review-summary",
     };
 
     let summary = i18n::text_with(&ctx, id, &words);
     ui.add(Label::new(summary).wrap());
     ui.add_space(ui.tokens().sizes.card_gap);
 
-    let Some(problem) = session.problem() else {
+    let Some(problem) = problem else {
         return;
     };
 
@@ -165,9 +182,9 @@ fn words(ui: &mut Ui, session: &Session, changes: &Changes, path: &str) {
 /// A unified diff with both files' line numbers in a gutter and tinted
 /// added and removed rows. A rewrite near the size cap has tens of
 /// thousands of lines, so only the rows in sight are painted.
-fn diff(ui: &mut Ui, changes: &Changes, comparison: u64) {
+fn diff(ui: &mut Ui, changes: &Changes, path: &str, comparison: u64, measured: &mut Measured) {
     let ctx = ui.ctx().clone();
-    let rows = lines::cached(&ctx, comparison, &changes.plain);
+    let rows = measured.get(&[], comparison, || lines::Rows::of(&changes.rows));
     let font = TextStyle::Monospace.resolve(ui.style());
     let (line_height, column) =
         ctx.fonts_mut(|atlas| (atlas.row_height(&font), atlas.glyph_width(&font, ' ')));
@@ -186,25 +203,24 @@ fn diff(ui: &mut Ui, changes: &Changes, comparison: u64) {
 
     let name = i18n::text(&ctx, "configs-review-diff");
     let height = super::text_room(ui);
+    let mut area = ScrollArea::both()
+        .max_height(height)
+        .auto_shrink([false, true]);
+
+    if shows_new_subject(ui, "configs-review-diff", path) {
+        area = area.scroll_offset(Vec2::ZERO);
+    }
+
     let area = ui
         .scope(|ui| {
-            // show_rows counts the spacing of this ui between rows.
             ui.spacing_mut().item_spacing.y = 0.0;
-            show_scroll_rows(
-                ui,
-                ScrollArea::both()
-                    .max_height(height)
-                    .auto_shrink([false, true]),
-                look.height,
-                rows.lines.len(),
-                |ui, range| {
-                    ui.set_min_width(look.extent);
-                    let width = look.extent.max(ui.available_width());
-                    for row in rows.lines.get(range).unwrap_or_default() {
-                        paint_row(ui, row, &look, width);
-                    }
-                },
-            )
+            show_scroll_rows(ui, area, look.height, rows.lines.len(), |ui, range| {
+                ui.set_min_width(look.extent);
+                let width = look.extent.max(ui.available_width());
+                for row in rows.lines.get(range).unwrap_or_default() {
+                    paint_row(ui, row, &look, width);
+                }
+            })
         })
         .inner;
 
@@ -308,19 +324,18 @@ fn lines_in_words(ctx: &Context, covered: Covered) -> String {
     .into_owned()
 }
 
-fn buttons(ui: &mut Ui, context: &PageContext<'_>, session: &Session) -> Option<ConfigsCommand> {
+fn buttons(ui: &mut Ui, context: &PageContext<'_>, problem: Option<&Problem>) -> Option<Choice> {
     let ctx = ui.ctx().clone();
     let text = |id: &str| i18n::text(&ctx, id);
-    let failed = session.problem().is_some();
     let (save, compare_again, discard, cancel) = (
         text("configs-save"),
         text("configs-compare-again"),
         text("configs-discard-ask"),
-        text("configs-review-cancel"),
+        text("common-cancel"),
     );
 
     let widths: Vec<f32> = core::iter::once(pill_width_with_icon(ui, &save))
-        .chain(failed.then(|| pill_width(ui, &compare_again)))
+        .chain(problem.map(|_| pill_width(ui, &compare_again)))
         .chain([
             pill_width_with_icon(ui, &discard),
             pill_width_with_icon(ui, &cancel),
@@ -336,11 +351,11 @@ fn buttons(ui: &mut Ui, context: &PageContext<'_>, session: &Session) -> Option<
             .inner;
 
         if saved.clicked() {
-            chosen = Some(ConfigsCommand::Apply);
+            chosen = Some(Choice::Command(ConfigsCommand::Apply));
         }
 
-        if failed && pill_button(ui, &compare_again, ButtonKind::Soft).clicked() {
-            chosen = Some(ConfigsCommand::Reread);
+        if problem.is_some() && pill_button(ui, &compare_again, ButtonKind::Soft).clicked() {
+            chosen = Some(Choice::Command(ConfigsCommand::Reread));
         }
 
         if pill_button_with_icon(ui, &discard, ButtonKind::Soft, icons::EDIT_DELETE).clicked() {
@@ -348,14 +363,9 @@ fn buttons(ui: &mut Ui, context: &PageContext<'_>, session: &Session) -> Option<
         }
 
         if pill_button_with_icon(ui, &cancel, ButtonKind::Soft, icons::DIALOG_CANCEL).clicked() {
-            cancel_review().hold(ui.ctx(), ());
+            chosen = Some(Choice::Cancel);
         }
 
         chosen
     })
-}
-
-/// Cancel closes the review and keeps the changes, as the title's close does.
-fn cancel_review() -> Pending<()> {
-    Pending::new(Id::unique("toolbox_gui::configs::review::cancel"))
 }

@@ -5,7 +5,7 @@ mod tests;
 use egui::Ui;
 use toolbox_core::features::boot::{kernel_default, wanted_loader};
 use toolbox_gui_kit::UiExt as _;
-use toolbox_gui_kit::widgets::{Place, Tone, card};
+use toolbox_gui_kit::widgets::{Place, Tone, card, no_banner};
 use toolbox_plan::LoaderDefault;
 use toolbox_plan::sdboot::{LoaderSetting, MAX_ENTRIES, SdBootMenu};
 use toolbox_services::boot_menu::Menu;
@@ -43,6 +43,7 @@ pub(super) fn menu_card(ui: &mut Ui, context: &PageContext<'_>) {
 
 fn counts(ui: &mut Ui, context: &PageContext<'_>, menu: &SdBootMenu) {
     if menu.skipped == 0 && menu.cut == 0 {
+        no_banner(ui);
         return;
     }
 
@@ -78,6 +79,7 @@ fn counts(ui: &mut Ui, context: &PageContext<'_>, menu: &SdBootMenu) {
 /// The kernel's image is saved by its flavour, as the menu card saves it.
 pub fn proposal(ui: &mut Ui, context: &PageContext<'_>) {
     let Some(kernel) = context.service::<Boot>().proposal() else {
+        no_banner(ui);
         return;
     };
 
@@ -97,7 +99,7 @@ pub fn proposal(ui: &mut Ui, context: &PageContext<'_>) {
     let default = kernel_default(sdboot, kernel, context.snapshot);
     let state = match &default {
         None => Proposal::SdBootEmpty,
-        Some(_) if wanted.as_ref() == Some(&LoaderDefault::saved()) => Proposal::Remember,
+        Some(_) if wanted.as_ref().is_some_and(LoaderDefault::is_saved) => Proposal::Remember,
         Some(pattern) if wanted.as_ref() == Some(pattern) => Proposal::Same,
         Some(_) => Proposal::Offer,
     };
@@ -120,13 +122,7 @@ fn fact(ui: &mut Ui, title: &str, description: &str) {
     let ctx = ui.ctx().clone();
     let title = i18n::text(&ctx, title);
     let description = i18n::text(&ctx, description);
-    let words = Words {
-        title: &title,
-        description: &description,
-        note: None,
-        queued: None,
-        current: None,
-    };
+    let words = Words::new(&title).description(&description);
 
     row(ui, Place::First, &words, 0.0, |_ui| {});
 }

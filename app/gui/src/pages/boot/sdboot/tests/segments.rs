@@ -1,13 +1,13 @@
 use egui::accesskit::{Role, Toggled};
 use egui::vec2;
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
+use toolbox_gui_kit::testing::sideways_handles;
 use toolbox_plan::Toggle;
 use toolbox_plan::sdboot::LoaderSetting;
 
 use super::{LOADER_CONF, Shown, image_menu, loader, sent, shown};
 
-/// A narrow window beside the open sidebar, where a 340 point control took
-/// more than half of its row.
+/// A narrow window beside the open sidebar.
 const NARROW: f32 = 640.0;
 
 fn segment(harness: &mut Shown, group: &str, option: &str) {
@@ -69,4 +69,14 @@ fn a_wide_control_takes_at_most_two_fifths_of_a_narrow_row() {
 
         assert!(width <= NARROW * 0.4, "{select} is {width} wide");
     }
+}
+
+#[test]
+fn the_locked_parameters_wrap_inside_their_card() {
+    let mut harness = shown(image_menu(LOADER_CONF));
+    harness.set_size(vec2(NARROW, 900.0));
+    harness.run();
+
+    let handles = sideways_handles(&harness);
+    assert!(handles.is_empty(), "the page scrolls sideways: {handles:?}");
 }

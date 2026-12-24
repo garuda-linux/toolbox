@@ -16,6 +16,7 @@ use toolbox_gui_kit::widgets::{
 };
 
 use super::header::title_header;
+use super::tiles::tiles_at_least;
 use super::{PageContext, PageView};
 use crate::i18n::Arg;
 use crate::pages::heading;
@@ -38,53 +39,73 @@ const HELP: [(&str, Icon, &str); 3] = [
     ),
 ];
 
-/// Garuda Linux on the web: text id (its description is `<id>-description`),
-/// icon and address.
-const WEB: [(&str, Icon, &str); 6] = [
+/// Garuda Linux on the web: text id, the id of its description, icon and
+/// address.
+const WEB: [(&str, &str, Icon, &str); 6] = [
     (
         "about-web-start",
+        "about-web-start-description",
         icons::INTERNET_WEB_BROWSER,
         "https://start.garudalinux.org",
     ),
     (
         "about-web-gitlab",
+        "about-web-gitlab-description",
         icons::VCS_DIFF,
         "https://gitlab.com/garuda-linux",
     ),
     (
         "about-web-chaotic",
+        "about-web-chaotic-description",
         icons::PACKAGE,
         "https://aur.chaotic.cx",
     ),
     (
         "about-web-searx",
+        "about-web-searx-description",
         icons::GLOBE,
         "https://searx.garudalinux.org",
     ),
     (
         "about-web-vaultwarden",
+        "about-web-vaultwarden-description",
         icons::SECURITY_HIGH,
         "https://bitwarden.garudalinux.org",
     ),
     (
         "about-web-donate",
+        "about-web-donate-description",
         icons::GAMES_HIGHSCORES,
         "https://garudalinux.org/donate",
     ),
 ];
 
-/// The community's places: text id (its description is
-/// `<id>-description`) and address.
-const COMMUNITY: [(&str, &str); 5] = [
-    ("about-community-forum", FORUM),
+/// The community's places: text id, the id of its description and
+/// address.
+const COMMUNITY: [(&str, &str, &str); 5] = [
+    (
+        "about-community-forum",
+        "about-community-forum-description",
+        FORUM,
+    ),
     (
         "about-community-telegram",
+        "about-community-telegram-description",
         "https://garudalinux.org/telegram",
     ),
-    ("about-community-discord", "https://garudalinux.org/discord"),
-    ("about-community-mastodon", "https://social.garudalinux.org"),
+    (
+        "about-community-discord",
+        "about-community-discord-description",
+        "https://garudalinux.org/discord",
+    ),
+    (
+        "about-community-mastodon",
+        "about-community-mastodon-description",
+        "https://social.garudalinux.org",
+    ),
     (
         "about-community-bluesky",
+        "about-community-bluesky-description",
         "https://bsky.app/profile/garudalinux.org",
     ),
 ];
@@ -154,9 +175,12 @@ impl PageView for AboutPage {
         }
 
         ui.add_space(ui.tokens().sizes.section_gap);
-        web(ui);
+        link_tiles(ui, "about-web", WEB);
         ui.add_space(ui.tokens().sizes.section_gap);
-        community(ui);
+        let community =
+            COMMUNITY.map(|(id, description, url)| (id, description, icons::DIALOG_MESSAGES, url));
+
+        link_tiles(ui, "about-community", community);
 
         if self.exorcist {
             self.exorcist = exorcist::show(ui.ctx());
@@ -169,10 +193,10 @@ fn facts(ui: &mut Ui) {
     let ctx = ui.ctx().clone();
     let text = |id: &str| i18n::text(&ctx, id);
     let copy = |label: &str| {
-        i18n::text_with(&ctx, "about-copy", &[("label", Arg::from(label))]).into_owned()
+        i18n::text_with(&ctx, "common-copy-value", &[("label", Arg::from(label))]).into_owned()
     };
 
-    let copied = text("about-copied");
+    let copied = text("common-copied");
 
     let texts = PropertyTexts {
         copy: &copy,
@@ -190,7 +214,7 @@ fn facts(ui: &mut Ui) {
     let tracker = text("about-bugs-link");
     let padding = ui.tokens().sizes.card_padding;
     egui::Frame::new().inner_margin(padding).show(ui, |ui| {
-        property_list(ui, texts, |list| {
+        property_list(ui, Some(texts), |list| {
             list.row(&licence, &licence_value);
             list.row(&made_by, &made_by_value);
             list.row_with(&bugs, Some(BUGS), |row| address(row, &tracker, BUGS));
@@ -242,54 +266,20 @@ fn help(ui: &mut Ui, called: &mut bool, tallest: f32) {
     });
 }
 
-fn web(ui: &mut Ui) {
-    link_tiles(ui, "about-web", WEB);
-}
-
-fn community(ui: &mut Ui) {
-    link_tiles(
-        ui,
-        "about-community",
-        COMMUNITY.map(|(id, url)| (id, icons::DIALOG_MESSAGES, url)),
-    );
-}
-
 fn link_tiles(
     ui: &mut Ui,
     heading_id: &str,
-    entries: impl IntoIterator<Item = (&'static str, Icon, &'static str)>,
+    entries: impl IntoIterator<Item = (&'static str, &'static str, Icon, &'static str)>,
 ) {
     let ctx = ui.ctx().clone();
     heading(ui, heading_id);
-    tiles(ui, None, |ui, width| {
-        for (id, icon, url) in entries {
+    tiles_at_least(ui, None, TILE_WIDTH, |ui, width| {
+        for (id, description, icon, url) in entries {
             let title = i18n::text(&ctx, id);
-            let description = i18n::text(&ctx, &format!("{id}-description"));
+            let description = i18n::text(&ctx, description);
             if link_tile(ui, icon, &title, &description, width).clicked() {
                 links::open(&ctx, url);
             }
         }
-    });
-}
-
-/// `body` gets the width of one tile.
-pub fn tiles(ui: &mut Ui, most: Option<u8>, body: impl FnOnce(&mut Ui, f32)) {
-    tiles_at_least(ui, most, TILE_WIDTH, body);
-}
-
-/// [`tiles`] with tiles no narrower than `least`.
-pub fn tiles_at_least(ui: &mut Ui, most: Option<u8>, least: f32, body: impl FnOnce(&mut Ui, f32)) {
-    let gap = ui.tokens().sizes.card_gap;
-    let room = ui.available_width();
-    let fit = ((room + gap) / (least + gap)).floor();
-    let columns = fit.clamp(1.0, most.map_or(f32::INFINITY, f32::from));
-
-    // Down to whole pixels: a hair over the room makes the wrapping line
-    // push the last tile of each line onto its own.
-    let pixels = ui.ctx().pixels_per_point();
-    let width = (gap.mul_add(1.0 - columns, room) / columns * pixels).floor() / pixels;
-    ui.horizontal_wrapped(|ui| {
-        ui.spacing_mut().item_spacing = egui::vec2(gap, gap);
-        body(ui, width);
     });
 }

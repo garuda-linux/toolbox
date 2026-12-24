@@ -28,7 +28,7 @@ pub(super) fn target_line(ctx: &Context, choice: &TargetChoice) -> String {
 
     line([
         Some(device.to_owned()),
-        Some(choice.label.clone()),
+        Some(choice.label.to_string()),
         choice
             .size
             .filter(|&size| size > 0)
@@ -83,10 +83,11 @@ pub fn layout(ctx: &Context, layout: RootLayout) -> Cow<'static, str> {
 }
 
 /// How the repair this page started went, `None` without one.
-pub fn progress(ctx: &Context, progress: Progress) -> Option<Cow<'static, str>> {
+pub fn progress(ctx: &Context, progress: Progress, tested: bool) -> Option<Cow<'static, str>> {
     let id = match progress {
         Progress::None => return None,
         Progress::Waiting | Progress::Running => "repair-running",
+        Progress::Succeeded if tested => "console-status-tested",
         Progress::Succeeded => "repair-succeeded",
         Progress::Failed => "repair-failed-run",
         Progress::Busy => "repair-busy",

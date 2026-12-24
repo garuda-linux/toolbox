@@ -1,31 +1,28 @@
+mod row;
 mod unload;
 
 use std::borrow::Cow;
 use std::sync::Arc;
 
-use egui::{Align, Galley, Label, Layout, Ui, vec2};
-use toolbox_core::features::network::{
-    DriverDetail, DriverFilter, DriverRow, DriverState, driver_rows, switches_drivers, visible,
-};
-use toolbox_gui_kit::fonts::{BODY, SMALL, Weight};
+use egui::{Align, Galley, Layout, Ui, vec2};
+use toolbox_core::features::network::{DriverFilter, DriverRow, DriverState, driver_rows, visible};
+use toolbox_gui_kit::fonts::{SMALL, Weight};
 use toolbox_gui_kit::row_cache::{RowCache, Same};
 use toolbox_gui_kit::widgets::{
-    ButtonKind, ListItem, RowHeights, RowList, Tone, Wrap, empty_state, empty_state_action, line,
-    named_chips, pill_button, push_height, rich, row_height, split_row, status_dot,
-    text_block_height_with,
+    ListItem, RowHeights, RowList, card, empty_state, empty_state_action, line, named_chips,
+    push_height, rich, skeleton_rows, split_row_height, text_block_height_with,
 };
 use toolbox_gui_kit::{UiExt as _, icons, tokens};
-use toolbox_plan::Toggle;
 use toolbox_state::network::drivers::{Category, ModuleFacts};
 pub(super) use unload::forget;
 
-use crate::command::{DriverAction, NetworkCommand};
 use crate::i18n;
 use crate::i18n::Arg;
 use crate::pages::PageContext;
-use crate::pages::rows::more::{item, more};
+use crate::pages::rows::first_read_failed;
 
 const CONTROLS_WIDTH: f32 = tokens::Sizes::DEFAULT.row_actions_narrow;
+const SKELETON_ROWS: usize = 6;
 
 const STATES: [Option<DriverState>; 4] = [
     None,
@@ -120,12 +117,16 @@ pub fn show(ui: &mut Ui, context: &PageContext<'_>, filter: &mut DriverFilter, r
     }
 
     let name = text("network-drivers-list");
-    let height = row_height(ui, text_block_height_with(ui, 1, push_height(ui)));
-    RowList::new("network-drivers", &name, RowHeights::Fixed(height)).show(
-        ui,
-        shown.as_slice(),
-        |ui, item, _state| row(ui, context, &item.0),
-    );
+    let height = RowHeights::Fixed(height(ui));
+    RowList::new("network-drivers", &name, height).show(ui, shown.as_slice(), |ui, item, state| {
+        row::show(ui, context, (&item.0, state));
+    });
+}
+
+fn height(ui: &Ui) -> f32 {
+    let button = push_height(ui);
+    let words = text_block_height_with(ui, 1, button);
+    split_row_height(ui, words, vec2(CONTROLS_WIDTH, button))
 }
 
 /// The drivers `filter` lets through, from the cache while nothing they
@@ -159,24 +160,32 @@ fn drivers(
     })
 }
 
-/// Whether there are drivers, else the empty state that says why not.
+/// Whether there are drivers, else the rows to come or the empty state that
+/// says why not.
 fn listed(ui: &mut Ui, context: &PageContext<'_>, drivers: Option<&Drivers>) -> bool {
     let ctx = ui.ctx().clone();
     let text = |id: &str| i18n::text(&ctx, id);
-    let (icon, title, detail) = match drivers {
-        _ if !context.probed => (icons::NETWORK_WIRED, "network-drivers-reading", None),
-        None => (icons::HELP_ABOUT, "network-drivers-unreadable", None),
-        Some(found) if found.total == 0 => (
-            icons::HELP_ABOUT,
-            "network-drivers-none",
-            Some("network-drivers-none-detail"),
-        ),
+    if !context.probed {
+        if !first_read_failed(ui, context) {
+            let name = text("network-drivers-reading");
+            let height = height(ui);
+            card(ui, |ui| skeleton_rows(ui, SKELETON_ROWS, height, &name));
+        }
+
+        return false;
+    }
+
+    let (title, detail) = match drivers {
+        None => ("network-drivers-unreadable", None),
+        Some(found) if found.total == 0 => {
+            ("network-drivers-none", Some("network-drivers-none-detail"))
+        }
         Some(_) => return true,
     };
 
     empty_state(
         ui,
-        icon,
+        icons::HELP_ABOUT,
         &text(title),
         &detail.map(text).unwrap_or_default(),
     );
@@ -247,128 +256,6 @@ fn pick<T>(
             *current = picked;
         }
     });
-}
-
-fn row(ui: &mut Ui, context: &PageContext<'_>, driver: &DriverRow) {
-    let ctx = ui.ctx().clone();
-    let tokens = tokens::current(&ctx);
-    split_row(
-        ui,
-        CONTROLS_WIDTH,
-        |ui| {
-            toolbox_gui_kit::widgets::title_line(ui, Wrap::OneLine, |ui| {
-                let name = rich(
-                    ui,
-                    driver.name.as_str(),
-                    Weight::SemiBold,
-                    BODY,
-                    tokens.text,
-                );
-
-                ui.add(Label::new(name).truncate());
-
-                let blacklisted = driver.own || !driver.other_files.is_empty();
-                let state = if driver.loaded && blacklisted {
-                    "network-driver-loaded-blacklisted"
-                } else {
-                    state_id(driver.state)
-                };
-
-                let tone = if driver.loaded {
-                    Tone::Success
-                } else {
-                    Tone::Neutral
-                };
-
-                status_dot(ui, &i18n::text(&ctx, state), tone);
-
-                // A kind is no state, so it gets no dot.
-                let kind = i18n::text(&ctx, kind_id(driver.category));
-                ui.label(rich(ui, &kind, Weight::Regular, SMALL, tokens.secondary));
-            });
-
-            // An empty line would hold the name above its button.
-            let detail = detail(&ctx, driver);
-            if !detail.is_empty() {
-                ui.add(
-                    Label::new(rich(ui, &detail, Weight::Regular, SMALL, tokens.secondary))
-                        .truncate(),
-                );
-            }
-        },
-        |ui| buttons(ui, context, driver),
-    );
-}
-
-/// The queued change, else the other files that blacklist the driver.
-fn detail(ctx: &egui::Context, driver: &DriverRow) -> Cow<'static, str> {
-    match driver.detail() {
-        Some(DriverDetail::Queued(Toggle::On)) => i18n::text(ctx, "network-driver-queued-on"),
-        Some(DriverDetail::Queued(Toggle::Off)) => i18n::text(ctx, "network-driver-queued-off"),
-        Some(DriverDetail::OtherFiles(files)) => i18n::text_with(
-            ctx,
-            "network-driver-other-files",
-            &[(
-                "files",
-                Arg::from(
-                    &files
-                        .iter()
-                        .map(toolbox_text::OutsideText::as_str)
-                        .collect::<Vec<_>>()
-                        .join(", "),
-                ),
-            )],
-        ),
-        None => Cow::default(),
-    }
-}
-
-/// Load or Unload, which run at once, and the blacklist, which queues, in
-/// the ⋯ menu.
-fn buttons(ui: &mut Ui, context: &PageContext<'_>, driver: &DriverRow) {
-    // Menu before button, as on every page.
-    if let Some(action) = driver.blacklist_action() {
-        more(ui, driver.name.as_str(), |ui| {
-            if item(ui, action.text_id, true) {
-                context.commands.send(NetworkCommand::Blacklist {
-                    module: driver.name.clone(),
-                    on: action.wish,
-                });
-            }
-        });
-    }
-
-    if switches_drivers(context.snapshot) {
-        load_button(ui, context, driver);
-    }
-}
-
-fn load_button(ui: &mut Ui, context: &PageContext<'_>, driver: &DriverRow) {
-    let ctx = ui.ctx().clone();
-    let load = if driver.loaded {
-        "network-driver-unload-ask"
-    } else {
-        "network-driver-load"
-    };
-
-    let loaded = ui
-        .enabled_ui(!context.busy, |ui| {
-            pill_button(ui, &i18n::text(&ctx, load), ButtonKind::Soft)
-        })
-        .inner;
-
-    if !loaded.clicked() {
-        return;
-    }
-
-    if driver.loaded {
-        unload::ask(&ctx, &driver.name);
-    } else {
-        context.commands.send(NetworkCommand::LoadDriver {
-            module: driver.name.clone(),
-            action: DriverAction::Load,
-        });
-    }
 }
 
 const fn state_id(state: DriverState) -> &'static str {

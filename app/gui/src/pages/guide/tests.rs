@@ -3,6 +3,7 @@ mod code;
 mod code_block;
 mod contents;
 mod links;
+mod narrow;
 mod picture;
 mod table;
 

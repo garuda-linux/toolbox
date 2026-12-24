@@ -4,7 +4,7 @@ use toolbox_core::features::users::{Refusal, group_refusal};
 use toolbox_gui_kit::widgets::ButtonKind;
 use toolbox_plan::GroupName;
 
-use super::{Next, dialog, field, note};
+use super::{DialogKind, Next, dialog, field, note};
 use crate::command::UserEdit;
 use crate::i18n;
 use crate::pages::PageContext;
@@ -30,9 +30,9 @@ impl AddGroup {
         let name = &mut self.name;
         let (next, confirmed) = dialog(
             ctx,
-            "add-group",
+            DialogKind::AddGroup,
             (&title, &confirm, ButtonKind::Primary),
-            checked.is_ok(),
+            (None, checked.is_ok()),
             |ui| {
                 let label = i18n::text(ctx, "groups-field-name");
                 let hint = i18n::text(ctx, "users-field-name-hint");

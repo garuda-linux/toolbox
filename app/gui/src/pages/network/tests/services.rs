@@ -6,7 +6,7 @@ use toolbox_plan::UnitName;
 use toolbox_state::Snapshot;
 use toolbox_state::services::{ActiveState, FileState, UnitInfo};
 
-use super::{NetworkPage, facts, network};
+use super::{NetworkPage, Shown, facts, network};
 use crate::page_service::Services;
 use crate::testing::PageFixture;
 use crate::units::{UnitListing, UnitLists, Units};
@@ -19,21 +19,18 @@ fn network_manager() -> UnitInfo {
         sub_state: "running".to_owned(),
         file_state: FileState::Enabled,
         reload: toolbox_state::services::Reload::Unknown,
+        file: None,
     }
 }
 
-#[test]
-fn a_service_state_is_a_dot_beside_the_name_as_on_services() {
-    let manager = network_manager();
-
-    let mut snapshot = Snapshot::default();
-    snapshot.insert(facts());
+/// The Status tab on a system whose only unit is `unit`.
+fn listing(unit: UnitInfo, snapshot: Snapshot) -> Shown {
     let mut harness = PageFixture {
         snapshot: Arc::new(snapshot),
         services: Services {
             network: network(),
             units: Units::showing(UnitLists {
-                system: UnitListing::Loaded(Arc::new(vec![manager])),
+                system: UnitListing::Loaded(Arc::new(vec![unit])),
                 ..UnitLists::default()
             }),
             ..Services::default()
@@ -43,6 +40,14 @@ fn a_service_state_is_a_dot_beside_the_name_as_on_services() {
     .harness(NetworkPage::default());
 
     harness.run();
+    harness
+}
+
+#[test]
+fn a_service_state_is_a_dot_beside_the_name_as_on_services() {
+    let mut snapshot = Snapshot::default();
+    snapshot.insert(facts());
+    let harness = listing(network_manager(), snapshot);
     let name = harness
         .get_by_role_and_label(Role::Label, "NetworkManager")
         .rect();
@@ -63,22 +68,7 @@ fn a_service_state_is_a_dot_beside_the_name_as_on_services() {
 
 #[test]
 fn a_service_that_is_not_installed_is_not_listed() {
-    let manager = network_manager();
-
-    let mut harness = PageFixture {
-        services: Services {
-            network: network(),
-            units: Units::showing(UnitLists {
-                system: UnitListing::Loaded(Arc::new(vec![manager])),
-                ..UnitLists::default()
-            }),
-            ..Services::default()
-        },
-        ..PageFixture::default()
-    }
-    .harness(NetworkPage::default());
-
-    harness.run();
+    let harness = listing(network_manager(), Snapshot::default());
 
     assert!(
         harness.query_by_label("NetworkManager").is_some(),
@@ -86,4 +76,21 @@ fn a_service_that_is_not_installed_is_not_listed() {
     );
     assert!(harness.query_by_label("ConnMan").is_none());
     assert!(harness.query_by_label("Not installed").is_none());
+}
+
+#[test]
+fn the_start_button_names_its_service() {
+    let stopped = UnitInfo {
+        name: UnitName::new("bluetooth.service").unwrap(),
+        active: ActiveState::Inactive,
+        ..network_manager()
+    };
+
+    let harness = listing(stopped, Snapshot::default());
+
+    assert!(
+        harness
+            .query_by_role_and_label(Role::Button, "Start, Bluetooth")
+            .is_some()
+    );
 }

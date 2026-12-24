@@ -6,6 +6,7 @@ use toolbox_services::boot_menu::Menu;
 use toolbox_state::Snapshot;
 use toolbox_state::boot::CurrentGrub;
 use toolbox_system::MenuRead;
+use toolbox_system::pkexec::Refusal;
 
 use super::super::tests::{Shown, grub_system, menu, page};
 use crate::boot::Boot;
@@ -55,6 +56,24 @@ fn the_entry_list_is_built_once_until_the_menu_changes() {
     harness.state_mut().fixture.services.boot = Boot::showing(other, None, None);
     harness.run_steps(3);
     assert_eq!(harness.state().page.entries.builds(), 2);
+}
+
+/// Without the menu nobody knows whether it lists the entry.
+#[test]
+fn a_default_entry_is_called_unlisted_only_by_a_menu_that_was_read() {
+    let file = toolbox_plan::testing::grub::INSTALLED_DEFAULT_GRUB;
+    let named = file.replace("GRUB_DEFAULT=0", "GRUB_DEFAULT=7");
+    assert_ne!(file, named);
+
+    let unread = Menu::Read(MenuRead::Refused(Refusal::NoAgent));
+    for (menu, shown) in [(menu(), "7 (not in the boot menu)"), (unread, "7")] {
+        let mut snapshot = grub_system();
+        snapshot.insert(CurrentGrub(GrubState::read(&named)));
+
+        let harness = page(snapshot, Boot::showing(menu, None, None));
+        let entry = harness.get_by_role_and_label(Role::ComboBox, "Default entry");
+        assert_eq!(entry.value().as_deref(), Some(shown));
+    }
 }
 
 /// The install's file with its timeout changed to GRUB's -1.

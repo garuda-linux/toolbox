@@ -30,6 +30,7 @@ pub mod services;
 pub mod setting_row;
 pub mod settings;
 pub mod setup;
+mod tiles;
 pub mod toggles;
 pub mod tweaks;
 #[cfg(test)]
@@ -59,9 +60,11 @@ use settings::SettingsPage;
 use setup::SetupPage;
 use toolbox_core::ChangeSet;
 use toolbox_core::features::PlanEnd;
+use toolbox_core::features::configs::session::Session;
 use toolbox_core::features::console::ending::Ending;
+use toolbox_core::features::console::run::RunName;
 use toolbox_gui_kit::UiExt as _;
-use toolbox_gui_kit::widgets::{BodyShape, Tone, banner};
+use toolbox_gui_kit::widgets::{BodyShape, Tone, banner, no_banner};
 use toolbox_plan::UnitScope;
 use toolbox_state::Snapshot;
 use tweaks::TweaksPage;
@@ -72,19 +75,15 @@ use crate::command::CommandSender;
 use crate::page::PageId;
 use crate::page_service::{Provides, Services};
 use crate::settings::SettingsView;
+use crate::snapshot::SnapshotRead;
 
-#[expect(
-    clippy::struct_excessive_bools,
-    reason = "independent facts each page reads, not states of one thing"
-)]
 #[derive(Debug)]
 pub struct PageContext<'app> {
     /// Shared, so a page tells a new snapshot from the last by identity.
     pub snapshot: &'app Arc<Snapshot>,
     /// A snapshot came in. Before that nothing is read, which is no failure.
     pub probed: bool,
-    /// The system's state is read now, for a Read again that spins meanwhile.
-    pub snapshot_reading: bool,
+    pub snapshot_read: SnapshotRead,
     pub changes: &'app ChangeSet,
     pub revision: u64,
     pub catalogs: &'app Catalogs,
@@ -113,6 +112,11 @@ impl PageContext<'_> {
     {
         self.services.service()
     }
+
+    /// The AUR is on, so its packages show beside the repositories'.
+    pub const fn shows_aur(&self) -> bool {
+        self.preferences.settings.packages.show_aur
+    }
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -120,6 +124,44 @@ pub struct Plans {
     pub finished: u64,
     /// `None` until the first plan ends.
     pub last: Option<LastPlan>,
+    /// What runs while [`PageContext::busy`] holds.
+    pub running: Running,
+}
+
+/// What a run does to the system, for the controls that wait for its end.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Running {
+    #[default]
+    Changes,
+    /// The editor of a configuration file, on a copy.
+    Editor,
+    Log,
+    Test,
+}
+
+impl Running {
+    pub const fn of(name: &RunName) -> Self {
+        match name {
+            RunName::Queue
+            | RunName::Changes
+            | RunName::Unit {
+                operation: _,
+                unit: _,
+            } => Self::Changes,
+            RunName::Edit { file: _ } => Self::Editor,
+            RunName::Logs { unit: _ } => Self::Log,
+            RunName::Test => Self::Test,
+        }
+    }
+
+    const fn text_id(self) -> &'static str {
+        match self {
+            Self::Changes => "common-plan-running",
+            Self::Editor => "common-editor-open",
+            Self::Log => "common-log-running",
+            Self::Test => "common-test-running",
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -245,6 +287,13 @@ impl Pages {
         self.guide.show(file, anchor);
     }
 
+    /// The files whose merged text the user typed and did not queue.
+    pub fn typed_merges(&self) -> impl Iterator<Item = &str> {
+        self.home
+            .typed_merges()
+            .chain(self.maintenance.typed_merges())
+    }
+
     /// Opens Maintenance on `tab`, for an entry picked in the palette.
     pub const fn show_maintenance_tab(&mut self, tab: maintenance::Tab) {
         self.maintenance.show_tab(tab);
@@ -258,14 +307,27 @@ pub fn place_of(view: &impl core::hash::Hash) -> u64 {
     BuildHasherDefault::<DefaultHasher>::default().hash_one(view)
 }
 
+/// Whether the editor of a configuration file runs, which applies nothing.
+pub fn editing(context: &PageContext<'_>) -> bool {
+    let configs = context.service::<crate::configs::Configs>();
+    matches!(configs.session(), Session::Editing(_, _))
+}
+
 /// The one banner of a page whose rows wait while a plan runs, so the
 /// faded rows and their resting switches have a reason on screen.
 pub fn plan_running(ui: &mut Ui, context: &PageContext<'_>) {
     if !context.busy {
+        no_banner(ui);
         return;
     }
 
-    let text = crate::i18n::text(ui.ctx(), "common-plan-running");
+    let running = if editing(context) {
+        Running::Editor
+    } else {
+        context.plans.running
+    };
+
+    let text = crate::i18n::text(ui.ctx(), running.text_id());
     banner(ui, Tone::Neutral, &text, &[]);
     ui.add_space(ui.tokens().sizes.card_gap);
 }

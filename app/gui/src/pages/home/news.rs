@@ -3,9 +3,12 @@
 //! link leads into its source's site.
 
 use egui::{Align, Label, Layout, Ui, vec2};
-use toolbox_gui_kit::fonts::{BODY, SECTION, SMALL, Weight};
-use toolbox_gui_kit::widgets::{Place, Tone, card, card_row, rich, split_row, tag, text_link};
-use toolbox_gui_kit::{Loadable, UiExt as _, tokens};
+use toolbox_gui_kit::fonts::{BODY, SMALL, Weight};
+use toolbox_gui_kit::widgets::{
+    MIN_TEXT_WIDTH, Place, Tone, card, card_row, large_heading, rich, split_row, tag, tag_width,
+    text_link, wrapped_text_link,
+};
+use toolbox_gui_kit::{Loadable, UiExt as _};
 use toolbox_news::{News, Post, Source};
 use toolbox_plan::VariantArray as _;
 
@@ -44,29 +47,24 @@ pub fn show(ui: &mut Ui, context: &PageContext<'_>) {
 
 fn heading(ui: &mut Ui) {
     let ctx = ui.ctx().clone();
-    let tokens = tokens::current(&ctx);
     split_row(
         ui,
         LINKS_WIDTH,
         |ui| {
             let title = i18n::text(&ctx, "home-news");
-            ui.label(rich(ui, &title, Weight::Bold, SECTION, tokens.text));
+            large_heading(ui, &title, 2);
         },
         |ui| {
-            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                // Right to left, so Garuda's link stands first when read.
-                for &source in Source::VARIANTS.iter().rev() {
-                    let text = i18n::text(&ctx, source_page_id(source));
-                    if text_link(ui, &text, &text).clicked() {
-                        links::open(&ctx, source.page());
-                    }
+            for &source in Source::VARIANTS {
+                let text = i18n::text(&ctx, source_page_id(source));
+                if text_link(ui, &text, &text).clicked() {
+                    links::open(&ctx, source.page());
                 }
-            });
+            }
         },
     );
 }
 
-/// The ids are literals, so grep and the catalog checks see each one.
 const fn source_id(source: Source) -> &'static str {
     match source {
         Source::Garuda => "home-news-garuda",
@@ -89,51 +87,88 @@ fn posts(ui: &mut Ui, news: &News) {
     });
 }
 
+/// The title stands beside the date and the source, or below them where
+/// they would leave it no room for its words.
 fn row(ui: &mut Ui, post: &Post) {
-    let ctx = ui.ctx().clone();
-    let tokens = tokens::current(&ctx);
-    ui.horizontal(|ui| {
-        let date = post
-            .published
-            .map(|time| dates::day(&ctx, time))
-            .unwrap_or_default();
+    let manual = post
+        .manual
+        .then(|| i18n::text(ui.ctx(), "home-news-manual"));
 
-        let height = ui.spacing().interact_size.y;
-        let layout = Layout::left_to_right(Align::Center);
-        ui.allocate_ui_with_layout(vec2(DATE_WIDTH, height), layout, |ui| {
-            ui.set_min_width(DATE_WIDTH);
-            ui.label(rich(ui, &date, Weight::Regular, SMALL, tokens.secondary));
+    let gap = ui.spacing().item_spacing.x;
+    let after = manual
+        .as_ref()
+        .map_or(0.0, |manual| tag_width(ui, manual) + gap);
+
+    let before = 2.0_f32.mul_add(gap, DATE_WIDTH + SOURCE_WIDTH);
+    let room = ui.available_width() - before - after;
+    if room >= MIN_TEXT_WIDTH {
+        ui.horizontal(|ui| {
+            day_and_source(ui, post);
+            title(ui, post, room);
+            manual_tag(ui, manual.as_deref());
         });
+        return;
+    }
 
-        // A cell of its own, so the titles line up whatever the source.
-        let source = i18n::text(&ctx, source_id(post.source));
-        ui.allocate_ui_with_layout(vec2(SOURCE_WIDTH, height), layout, |ui| {
-            ui.set_min_width(SOURCE_WIDTH);
-            tag(ui, &source, Tone::Neutral);
-        });
-
-        let link = post
-            .link
-            .as_deref()
-            .filter(|link| link.starts_with(post.source.post_prefix()));
-
-        if let Some(link) = link {
-            let name = i18n::text_with(
-                &ctx,
-                "home-news-open",
-                &[("title", Arg::from(post.title.as_str()))],
-            );
-
-            if text_link(ui, post.title.as_str(), &name).clicked() {
-                links::open(&ctx, link);
-            }
-        } else {
-            let title = rich(ui, post.title.as_str(), Weight::Medium, BODY, tokens.text);
-            ui.add(Label::new(title).wrap());
-        }
-
-        if post.manual {
-            tag(ui, &i18n::text(&ctx, "home-news-manual"), Tone::Warning);
-        }
+    ui.horizontal_wrapped(|ui| {
+        day_and_source(ui, post);
+        manual_tag(ui, manual.as_deref());
     });
+    title(ui, post, ui.available_width());
+}
+
+fn manual_tag(ui: &mut Ui, text: Option<&str>) {
+    if let Some(text) = text {
+        tag(ui, text, Tone::Warning);
+    }
+}
+
+/// Cells of their own, so the titles line up whatever the source.
+fn day_and_source(ui: &mut Ui, post: &Post) {
+    let ctx = ui.ctx().clone();
+    let day = post
+        .published
+        .map(|time| dates::day(&ctx, time))
+        .unwrap_or_default();
+
+    let height = ui.spacing().interact_size.y;
+    let layout = Layout::left_to_right(Align::Center);
+    let secondary = ui.tokens().secondary;
+    ui.allocate_ui_with_layout(vec2(DATE_WIDTH, height), layout, |ui| {
+        ui.set_min_width(DATE_WIDTH);
+        ui.label(rich(ui, &day, Weight::Regular, SMALL, secondary));
+    });
+
+    let source = i18n::text(&ctx, source_id(post.source));
+    ui.allocate_ui_with_layout(vec2(SOURCE_WIDTH, height), layout, |ui| {
+        ui.set_min_width(SOURCE_WIDTH);
+        tag(ui, &source, Tone::Neutral);
+    });
+}
+
+fn title(ui: &mut Ui, post: &Post, room: f32) {
+    let ctx = ui.ctx().clone();
+    let link = post
+        .link
+        .as_deref()
+        .filter(|link| link.starts_with(post.source.post_prefix()));
+
+    if let Some(link) = link {
+        let name = i18n::text_with(
+            &ctx,
+            "home-news-open",
+            &[("title", Arg::from(post.title.as_str()))],
+        );
+
+        if wrapped_text_link(ui, post.title.as_str(), &name, room).clicked() {
+            links::open(&ctx, link);
+        }
+    } else {
+        let text = ui.tokens().text;
+        let words = rich(ui, post.title.as_str(), Weight::Medium, BODY, text);
+        let size = vec2(room, ui.spacing().interact_size.y);
+        ui.allocate_ui_with_layout(size, Layout::left_to_right(Align::Center), |ui| {
+            ui.add(Label::new(words).wrap());
+        });
+    }
 }

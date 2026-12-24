@@ -2,9 +2,10 @@ use std::collections::BTreeSet;
 
 use egui::accesskit::Role;
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
+use toolbox_state::accounts::CurrentUser;
 
 use super::dialogs::type_into;
-use super::{from_menu, group_name, name, sent};
+use super::{from_menu, group_name, name, page_on, sent, system, unlocked};
 use crate::command::{Command, UserEdit};
 
 const WHEEL: &str = "wheel (group ID 998, members: 1)";
@@ -58,4 +59,41 @@ fn the_group_search_narrows_the_boxes_and_keeps_the_ticks() {
             groups: BTreeSet::from(groups),
         })]
     );
+}
+
+#[test]
+fn the_dialog_says_why_the_last_administrator_cannot_leave_wheel() {
+    let mut harness = from_menu("grace", "Groups…");
+    let refused = "grace is the last administrator";
+    assert!(harness.query_by_label_contains(refused).is_none());
+
+    harness.get_by_role_and_label(Role::CheckBox, WHEEL).click();
+    harness.run();
+
+    assert!(harness.query_by_label_contains(refused).is_some());
+    assert!(disabled(&harness, "Queue Changes"));
+
+    harness.get_by_role_and_label(Role::CheckBox, WHEEL).click();
+    harness.run();
+
+    assert!(harness.query_by_label_contains(refused).is_none());
+}
+
+#[test]
+fn the_dialog_says_why_the_last_administrator_cannot_be_removed() {
+    let mut snapshot = system();
+    snapshot.insert(CurrentUser(name("ada")));
+
+    let mut harness = page_on(snapshot, unlocked());
+    harness.get_by_label("More actions for grace").click();
+    harness.run();
+    harness.get_by_label("Remove…").click();
+    harness.run();
+
+    assert!(
+        harness
+            .query_by_label_contains("grace is the last administrator")
+            .is_some()
+    );
+    assert!(disabled(&harness, "Queue Removal"));
 }

@@ -73,3 +73,20 @@ fn the_header_controls_stay_inside_the_card_at_any_width() {
         }
     }
 }
+
+#[test]
+fn a_search_without_a_hit_says_so_and_clears_from_there() {
+    let mut harness = page(report());
+    "qwertz".clone_into(&mut harness.state_mut().page.query);
+    harness.run();
+
+    assert!(harness.query_by_label("Nothing matches “qwertz”").is_some());
+
+    harness
+        .get_by_role_and_label(Role::Button, "Clear Search")
+        .click();
+    harness.run();
+
+    assert_eq!(harness.state().page.query, "");
+    assert!(harness.query_by_label("kernel: hello").is_some());
+}

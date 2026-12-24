@@ -7,13 +7,14 @@ use std::sync::Arc;
 use egui::text::LayoutJob;
 use toolbox_gui_kit::widgets::Tone;
 use toolbox_plan::{UnitName, UnitScope};
-use toolbox_state::services::{ActiveState, Reload};
+use toolbox_state::services::{ActiveState, FileState, Reload};
 
 use super::super::unit_row::{UnitRow, UnitRows};
 use crate::pages::rows::actions::RowKind as _;
 
 fn row(masked: bool) -> UnitRow {
     UnitRow {
+        before_disable: None,
         unit: UnitName::new("bluetooth.service").expect("a valid unit name"),
         scope: UnitScope::System,
         name: "bluetooth.service".to_owned(),
@@ -24,6 +25,12 @@ fn row(masked: bool) -> UnitRow {
         queued: Vec::new(),
         enabled: true,
         masked,
+        file_state: if masked {
+            FileState::Masked
+        } else {
+            FileState::Enabled
+        },
+        mask_refusal: None,
         active: ActiveState::Active,
         reload: Reload::Unknown,
         switchable: !masked,

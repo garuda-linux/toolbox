@@ -18,7 +18,7 @@ use toolbox_gui_kit::widgets::{ButtonKind, check_row};
 use toolbox_plan::{HomeFiles, UserName};
 
 use super::shell::{ShellDefault, shell_choice};
-use super::{Next, dialog_why, field, note, title};
+use super::{DialogKind, Next, dialog, field, note, title};
 use crate::command::UserEdit;
 use crate::i18n;
 use crate::i18n::Arg;
@@ -61,15 +61,15 @@ impl Edit {
         let confirm = i18n::text(ctx, "users-queue-changes");
         let changes = Changes::between(&self.start, &self.fields, &self.current_home);
         let edit = changes.edit();
-        let refusal = edit
-            .as_ref()
-            .and_then(|typed| check_account(&self.user, typed, context.snapshot).err());
+        let refusal = edit.as_ref().and_then(|typed| {
+            check_account(&self.user, typed, context.changes, context.snapshot).err()
+        });
 
         let why = refusal.map(|code| refused(ctx, code, user));
         let ready = matches!((&edit, refusal), (Some(_), None)) && changes.any();
-        let (next, confirmed) = dialog_why(
+        let (next, confirmed) = dialog(
             ctx,
-            "edit",
+            DialogKind::Edit,
             (&title, &confirm, ButtonKind::Primary),
             (why.as_deref(), ready),
             |ui| {
@@ -137,7 +137,7 @@ impl Edit {
 
         let move_label = i18n::text(ctx, "users-move-files");
         let moving = self.fields.move_files;
-        if check_row(ui, moving, &move_label, "").clicked() {
+        if check_row(ui, moving, &move_label).clicked() {
             self.fields.move_files = !moving;
         }
 
@@ -163,7 +163,7 @@ fn refused(ctx: &Context, refusal: Refusal, user: &str) -> Cow<'static, str> {
 
 /// Why the home folder stays, said where its field would be.
 fn home_refused(ctx: &Context, refusal: Refusal, user: &str) -> Cow<'static, str> {
-    if refusal == Refusal::CurrentUser {
+    if refusal == Refusal::CurrentUserHome {
         i18n::text(ctx, "users-home-current-user")
     } else {
         refused(ctx, refusal, user)

@@ -5,10 +5,10 @@
 use std::sync::Arc;
 
 use egui::text::LayoutJob;
-use egui::{Key, Label, Modifiers, Ui};
+use egui::{Color32, Key, Label, Modifiers, Stroke, Ui};
 use toolbox_gui_kit::UiExt as _;
 use toolbox_gui_kit::widgets::{
-    RowState, Wrap, row_height, row_menu, split_row_in, status_dot, text_block_height,
+    RowState, Wrap, row_height, row_menu, split_row_in, status_dot_on_row, text_block_height,
 };
 use toolbox_plan::{PackageName, Toggle};
 
@@ -53,7 +53,7 @@ pub fn show(
         && ui.input_mut(|input| input.consume_key(Modifiers::NONE, Key::Enter));
 
     if beside {
-        picture_and_text(ui, context, row, &row.summary);
+        picture_and_text(ui, context, row, &row.summary, state.selected);
         return state.toggle || state.keyed || enter;
     }
 
@@ -61,7 +61,7 @@ pub fn show(
         ui,
         state.row,
         control::width(ui, row.control, Setting::Button),
-        |ui| picture_and_text(ui, context, row, &row.description),
+        |ui| picture_and_text(ui, context, row, &row.description, false),
         |ui| {
             // `control::width` reserves exactly menu, gap and control, so no
             // item spacing on top, or the row overflows its slot.
@@ -88,7 +88,7 @@ pub fn button<'row>(context: &PageContext<'_>, row: &'row AppRow) -> control::Sh
         control: row.control,
         on: row.on,
         title: &row.title,
-        enabled: !context.busy && row.kept.is_none(),
+        enabled: !context.busy && !row.kept,
         unknown: false,
         setting: Setting::Button,
     }
@@ -106,10 +106,11 @@ fn picture_and_text(
     context: &PageContext<'_>,
     row: &AppRow,
     description: &Arc<LayoutJob>,
+    selected: bool,
 ) {
     ui.horizontal_top(|ui| {
         let at = picture_slot(ui, Wrap::OneLine);
-        ui.vertical(|ui| text(ui, row, description));
+        ui.vertical(|ui| text(ui, row, description, selected));
         picture(ui, context, row, at);
     });
 }
@@ -134,14 +135,33 @@ pub fn picture(ui: &Ui, context: &PageContext<'_>, row: &AppRow, at: egui::Rect)
     );
 }
 
-fn text(ui: &mut Ui, row: &AppRow, description: &Arc<LayoutJob>) {
+fn text(ui: &mut Ui, row: &AppRow, description: &Arc<LayoutJob>, selected: bool) {
+    let ink = selected.then(|| ui.tokens().selection_text);
     toolbox_gui_kit::widgets::title_line(ui, Wrap::OneLine, |ui| {
-        ui.add(Label::new(Arc::clone(&row.title_job)).truncate());
+        ui.add(Label::new(in_ink(&row.title_job, ink)).truncate());
 
-        if let Some((note, tone)) = row.note() {
-            status_dot(ui, note, tone);
+        if let Some((note, tone)) = &row.note {
+            status_dot_on_row(ui, note, *tone, selected);
         }
     });
 
-    ui.add(Label::new(Arc::clone(description)));
+    ui.add(Label::new(in_ink(description, ink)));
+}
+
+/// `job` in `ink` alone, as a selected row's texts all take the colour that
+/// reads on the selection fill. The mark of a search match has a fill for
+/// other text, so a line under the match stands for it.
+fn in_ink(job: &Arc<LayoutJob>, ink: Option<Color32>) -> Arc<LayoutJob> {
+    let mut job = Arc::clone(job);
+    if let Some(ink) = ink {
+        for section in &mut Arc::make_mut(&mut job).sections {
+            section.format.color = ink;
+            if section.format.background != Color32::TRANSPARENT {
+                section.format.background = Color32::TRANSPARENT;
+                section.format.underline = Stroke::new(1.0, ink);
+            }
+        }
+    }
+
+    job
 }

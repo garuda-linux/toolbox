@@ -7,7 +7,7 @@ use egui::{Rect, vec2};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
 use toolbox_gui_kit::testing::painted_text;
-use toolbox_gui_kit::widgets::{SEARCH_LEAST, tab_pill_inset, toolbar_end_inset};
+use toolbox_gui_kit::widgets::{PILL_INSET, SEARCH_LEAST, toolbar_end_inset};
 use toolbox_plan::{UnitName, UnitScope};
 use toolbox_state::services::{ActiveState, FileState, UnitInfo};
 
@@ -23,7 +23,6 @@ const IDS: TabbedIds<'static> = TabbedIds {
     title: "page-services",
     subtitle: "page-services-subtitle",
     tabs: "services-scope",
-    refresh: "services-refresh",
 };
 
 /// Breeze joins two tabs, the one running a pixel under the next
@@ -46,8 +45,8 @@ fn tabbed() -> Harness<'static, Option<Tabbed<UnitScope>>> {
                 ui,
                 IDS,
                 &scopes,
-                UnitScope::System,
-                false,
+                (UnitScope::System, false),
+                |_| {},
             ));
         },
         None,
@@ -85,12 +84,8 @@ fn a_click_on_another_tab_is_handed_back() {
 fn f5_reads_again() {
     let mut harness = toolbox_gui_kit::testing::harness(900.0, 200.0).build_ui_state(
         |ui, pressed: &mut bool| {
-            *pressed |= refresh_header_reading(
-                ui,
-                ("page-kernels", "kernels-subtitle"),
-                "kernels-refresh",
-                false,
-            );
+            *pressed |=
+                refresh_header_reading(ui, ("page-kernels", "kernels-subtitle"), false, |_| {});
         },
         false,
     );
@@ -106,7 +101,7 @@ fn f5_reads_again() {
 #[test]
 fn the_search_is_named_and_clears_with_the_shared_button() {
     let mut harness = toolbox_gui_kit::testing::harness(900.0, 200.0).build_ui_state(
-        |ui, text: &mut String| _ = search(ui, text, "services-search", "services-search-hint"),
+        |ui, text: &mut String| _ = search(ui, text, "services-search", "services-search"),
         "ssh".to_owned(),
     );
 
@@ -125,12 +120,8 @@ fn the_search_is_named_and_clears_with_the_shared_button() {
 fn read_again_waits_while_a_read_runs() {
     let mut harness = toolbox_gui_kit::testing::harness(900.0, 200.0).build_ui_state(
         |ui, pressed: &mut bool| {
-            *pressed |= refresh_header_reading(
-                ui,
-                ("page-kernels", "kernels-subtitle"),
-                "kernels-refresh",
-                true,
-            );
+            *pressed |=
+                refresh_header_reading(ui, ("page-kernels", "kernels-subtitle"), true, |_| {});
         },
         false,
     );
@@ -164,8 +155,8 @@ fn a_tabbed_read_again_waits_while_a_read_runs() {
                 ui,
                 IDS,
                 &scopes,
-                UnitScope::System,
-                true,
+                (UnitScope::System, true),
+                |_| {},
             ));
         },
         None,
@@ -193,6 +184,7 @@ fn services_listed() -> PageFixture {
         sub_state: "running".to_owned(),
         file_state: FileState::Enabled,
         reload: toolbox_state::services::Reload::Unknown,
+        file: None,
     };
 
     PageFixture {
@@ -271,7 +263,7 @@ fn the_sort_rect_stands_the_painted_insets_short_of_the_tabs() {
                 width,
                 "sort to the tabs",
                 system.left() - sort.right(),
-                GROUP_GAP - toolbar_end_inset() - tab_pill_inset(),
+                GROUP_GAP - toolbar_end_inset() - PILL_INSET,
             );
         }
 
@@ -315,4 +307,30 @@ fn the_sort_shares_the_tabs_row_on_the_wide_window() {
         same_row(sort, system),
         "sort {sort:?} is not beside the tabs {system:?}"
     );
+}
+
+/// Less room than the tabs take cuts their names, so Read again stays
+/// inside. Screen readers still read them whole.
+#[test]
+fn tabs_wider_than_the_page_keep_read_again_inside() {
+    for width in [150.0, 100.0] {
+        let mut harness = toolbox_gui_kit::testing::harness(width, 200.0).build_ui(|ui| {
+            let scopes = [UnitScope::System, UnitScope::User];
+            tabbed_header_reading(ui, IDS, &scopes, (UnitScope::System, false), |_| {});
+        });
+
+        harness.run();
+        let refresh = rect_of(&harness, Role::Button, "Read Again");
+        let user = rect_of(&harness, Role::RadioButton, "User");
+        assert!(
+            refresh.right() <= width,
+            "Read again at {refresh} leaves a page {width} wide"
+        );
+        assert_gap(
+            width,
+            "User to Read again",
+            refresh.left() - user.right(),
+            0.0,
+        );
+    }
 }

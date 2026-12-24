@@ -13,14 +13,18 @@ mod shell;
 use std::borrow::Cow;
 
 use egui::{Context, Id, Label, Response, TextEdit, Ui};
+use toolbox_core::ChangeSet;
+use toolbox_core::features::users::Refusal;
+use toolbox_core::features::users::input::InputProblem;
 use toolbox_gui_kit::UiExt as _;
 use toolbox_gui_kit::fonts::{BODY, SMALL, Weight};
 use toolbox_gui_kit::theme::show_scroll;
 use toolbox_gui_kit::widgets::{
     ButtonKind, Confirmation, DialogWidth, Modal, SecretText, SecretTexts, check_row,
-    confirm_buttons_when, confirm_buttons_why, form_row, rich, run_now_buttons, secret_field,
-    text_field, under_form_control,
+    confirm_buttons_when, confirm_buttons_why, form_note, form_row, rich, run_now_buttons,
+    secret_field, text_field, value_field,
 };
+use toolbox_services::queue::clicked::on_copy;
 
 pub use self::add_group::AddGroup;
 pub use self::add_user::AddUser;
@@ -30,13 +34,9 @@ pub use self::password::PasswordForm;
 pub use self::remove::{RemoveGroup, RemoveUser};
 use crate::i18n;
 use crate::pages::PageContext;
+use crate::pages::users::texts;
 
 const BUTTONS_HEIGHT: f32 = 80.0;
-/// The dialogs a click beside leaves open: Add user and Edit.
-const FORMS: [&str; 2] = ["add-user", "edit"];
-
-/// The dialogs whose answer runs at once instead of queueing a change.
-const RUN_NOW: [&str; 2] = ["add-user", "password"];
 
 #[derive(Debug)]
 pub enum Dialog {
@@ -47,6 +47,30 @@ pub enum Dialog {
     Remove(RemoveUser),
     AddGroup(AddGroup),
     RemoveGroup(RemoveGroup),
+}
+
+/// Which dialog shows, which also salts its egui id.
+#[derive(Clone, Copy, Debug, Hash)]
+pub enum DialogKind {
+    AddUser,
+    Edit,
+    Password,
+    Membership,
+    RemoveUser,
+    AddGroup,
+    RemoveGroup,
+}
+
+impl DialogKind {
+    /// A click beside leaves a form open.
+    const fn is_form(self) -> bool {
+        matches!(self, Self::AddUser | Self::Edit)
+    }
+
+    /// Its answer runs at once instead of queueing a change.
+    const fn runs_now(self) -> bool {
+        matches!(self, Self::AddUser | Self::Password)
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -83,31 +107,34 @@ impl Dialog {
     }
 }
 
-pub fn dialog(
+/// Why the page would refuse the click that `confirm` sends, so the dialog
+/// says it before it closes.
+fn click_refused(
     ctx: &Context,
-    salt: &str,
-    question: (&str, &str, ButtonKind),
-    ready: bool,
-    body: impl FnOnce(&mut Ui),
-) -> (Next, bool) {
-    dialog_why(ctx, salt, question, (None, ready), body)
+    context: &PageContext<'_>,
+    subject: &str,
+    click: impl FnOnce(&mut ChangeSet) -> Result<(), Refusal>,
+) -> Option<Cow<'static, str>> {
+    let (_, answer) = on_copy(context.changes, click);
+    let refusal = answer.err()?;
+    Some(texts::problem(ctx, InputProblem::Refused(refusal), subject))
 }
 
-fn dialog_why(
+fn dialog(
     ctx: &Context,
-    salt: &str,
+    dialog: DialogKind,
     (title, confirm, kind): (&str, &str, ButtonKind),
     (why, ready): (Option<&str>, bool),
     body: impl FnOnce(&mut Ui),
 ) -> (Next, bool) {
     let close = i18n::text(ctx, "dialog-close");
-    let cancel = i18n::text(ctx, "users-cancel");
-    let plain = Modal::new(Id::unique(("toolbox_gui::users", salt)), title)
+    let cancel = i18n::text(ctx, "common-cancel");
+    let plain = Modal::new(Id::unique(("toolbox_gui::users", dialog)), title)
         .title_bar(&close)
         .width(DialogWidth::Medium);
 
     // A stray click beside would drop all that was typed.
-    let modal = if FORMS.contains(&salt) {
+    let modal = if dialog.is_form() {
         plain.form()
     } else {
         plain
@@ -124,7 +151,7 @@ fn dialog_why(
             body,
         );
 
-        if RUN_NOW.contains(&salt) {
+        if dialog.runs_now() {
             return run_now_buttons(ui, &cancel, confirm, kind, (why, ready));
         }
 
@@ -146,12 +173,8 @@ pub fn field(
     problem: Option<&str>,
 ) -> Response {
     field_with(ui, (label, hint), problem, |ui| {
-        text_field(
-            ui,
-            TextEdit::singleline(text)
-                .desired_width(f32::INFINITY)
-                .align(egui::Align2::LEFT_CENTER),
-        )
+        let edit = TextEdit::singleline(text).desired_width(f32::INFINITY);
+        value_field(ui, edit, label)
     })
 }
 
@@ -178,29 +201,16 @@ fn field_with(
     problem: Option<&str>,
     edit: impl FnOnce(&mut Ui) -> Response,
 ) -> Response {
-    let tokens = ui.tokens();
     let response = form_row(ui, label, edit).accessible_name(label);
-
-    // A problem looks as the note of a setting row does (`setting_row`).
-    let (note, weight, color) = problem
-        .map_or((hint, Weight::Regular, tokens.secondary), |problem| {
-            (problem, Weight::Medium, tokens.warning)
-        });
-
-    if !note.is_empty() {
-        under_form_control(ui, |ui| {
-            ui.add(Label::new(rich(ui, note, weight, SMALL, color)).wrap());
-        });
-    }
-
-    ui.add_space(tokens.sizes.card_gap);
+    form_note(ui, &response, hint, problem);
+    ui.add_space(ui.tokens().sizes.card_gap);
     response
 }
 
 /// A check box with its note shown under it, which a tooltip would only
 /// repeat. Screen readers hear the note as the box's description.
 fn check_with_note(ui: &mut Ui, on: bool, label: &str, detail: &str) -> bool {
-    let response = check_row(ui, on, label, "");
+    let response = check_row(ui, on, label);
     let description = detail.to_owned();
     ui.ctx().accesskit_node_builder(response.id, |node| {
         node.set_description(description);
@@ -212,12 +222,11 @@ fn check_with_note(ui: &mut Ui, on: bool, label: &str, detail: &str) -> bool {
 
 /// The search over the groups of a dialog, named for screen readers.
 pub(super) fn group_search(ui: &mut Ui, search: &mut String) {
-    let hint = i18n::text(ui.ctx(), "users-groups-search-hint");
     let name = i18n::text(ui.ctx(), "users-groups-search");
     text_field(
         ui,
         TextEdit::singleline(search)
-            .hint_text(hint)
+            .hint_text(name.as_ref())
             .desired_width(f32::INFINITY)
             .align(egui::Align2::LEFT_CENTER),
     )

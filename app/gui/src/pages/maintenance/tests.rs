@@ -2,12 +2,14 @@ mod common;
 mod mirrors;
 mod repairs;
 mod reset;
+mod unread;
 
+use core::time::Duration;
 use std::path::Path;
 
 use egui::accesskit::Role;
-use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
+use egui_kittest::{Harness, Node};
 use toolbox_core::features::maintenance::page::{PageTool, Repair};
 use toolbox_core::features::maintenance::{Operation, Tool};
 use toolbox_gui_kit::widgets::ButtonKind;
@@ -33,7 +35,6 @@ fn kitty() -> SkelRow {
     SkelRow {
         entry: EntryId::new("kitty").unwrap(),
         name: "Kitty".to_owned(),
-        files: vec!["/etc/skel/.config/kitty/kitty.conf".to_owned()],
         targets: vec!["~/.config/kitty/kitty.conf".to_owned()],
     }
 }
@@ -84,9 +85,21 @@ fn open_tab(harness: &mut Page, tab: &str) {
     harness.run_steps(3);
 }
 
-fn disabled(harness: &Page, label: &str) -> Vec<bool> {
+/// The nodes called `text`, alone or before the name of their row.
+fn called<'tree>(harness: &'tree Page, text: &'tree str) -> impl Iterator<Item = Node<'tree>> {
     harness
-        .query_all_by_label(label)
+        .query_all_by_label_contains(text)
+        .filter(move |node| {
+            let node = node.accesskit_node();
+            node.label().or_else(|| node.value()).is_some_and(|name| {
+                name.strip_prefix(text)
+                    .is_some_and(|row| row.is_empty() || row.starts_with(", "))
+            })
+        })
+}
+
+fn disabled(harness: &Page, label: &str) -> Vec<bool> {
+    called(harness, label)
         .map(|node| node.accesskit_node().is_disabled())
         .collect()
 }
@@ -101,7 +114,7 @@ fn an_operation_runs_now_or_waits_in_the_queue() {
     harness.run();
     harness.get_by_label("Queue Removal").click();
     harness.run();
-    harness.get_all_by_label("Run Now").next().unwrap().click();
+    harness.get_by_label("Run Now, Update system").click();
     harness.run();
 
     assert_eq!(
@@ -136,9 +149,11 @@ fn a_missing_tool_offers_its_install_and_the_ranking_says_it_runs() {
             .any(|label| label.starts_with("Ranking mirrors, 0:"))
     );
 
-    harness.get_by_label("Install and Open…").scroll_to_me();
+    harness
+        .get_by_label_contains("Install and Open…, ")
+        .scroll_to_me();
     harness.run();
-    harness.get_by_label("Install and Open…").click();
+    harness.get_by_label_contains("Install and Open…, ").click();
     harness.run();
 
     assert_eq!(
@@ -164,7 +179,11 @@ fn a_running_plan_rests_every_button_that_starts_one() {
         "no buttons to check"
     );
     assert!(run_now.iter().all(|rests| *rests));
-    assert!(open.iter().all(|rests| *rests));
+
+    // Merging opens the app's own dialog, which starts no program.
+    let merge = disabled(&harness, "Open, Merge configuration updates");
+    assert_eq!(merge, [false]);
+    assert_eq!(open.iter().filter(|rests| !**rests).count(), merge.len());
 }
 
 #[test]
@@ -175,7 +194,7 @@ fn repairs_lists_the_repairs_it_can_run() {
     assert!(harness.query_by_label("Reset audio").is_some());
     assert!(harness.query_by_label("Install garuda-update").is_none());
 
-    harness.get_all_by_label("Run").next().unwrap().click();
+    harness.get_by_label("Run, System health check").click();
     harness.run();
 
     assert_eq!(
@@ -247,8 +266,7 @@ fn a_system_without_defaults_says_so() {
 }
 
 fn kinds(harness: &Page, label: &str) -> Vec<ButtonKind> {
-    harness
-        .query_all_by_label(label)
+    called(harness, label)
         .map(|node| crate::testing::kind_at(harness, node.rect().center()))
         .collect()
 }
@@ -272,7 +290,7 @@ fn the_tool_buttons_share_one_width_and_left_edge() {
 
     let buttons: Vec<egui::Rect> = ["Install and Open…", "Open"]
         .into_iter()
-        .flat_map(|label| harness.query_all_by_label(label).map(|node| node.rect()))
+        .flat_map(|label| called(&harness, label).map(|node| node.rect()))
         .collect();
 
     let first = buttons.first().expect("a tool button").width();
@@ -291,4 +309,21 @@ fn the_tool_buttons_share_one_width_and_left_edge() {
         left.iter().all(|edge| (edge - left[0]).abs() < 0.5),
         "left edges {left:?}"
     );
+}
+
+/// The dots stand still with less motion, the ranking's clock goes on.
+#[test]
+fn the_ranking_clock_asks_for_its_next_second_with_less_motion() {
+    let ranking = Maintenance::showing(None, true, Vec::new(), None);
+    let mut harness = with(programs(), ranking).harness(MaintenancePage::default());
+    toolbox_gui_kit::theme::set_reduced_motion(&harness.ctx, true);
+    harness.run_steps(2);
+
+    let delay = harness
+        .output()
+        .viewport_output
+        .get(&egui::ViewportId::ROOT)
+        .map_or(Duration::MAX, |viewport| viewport.repaint_delay);
+
+    assert!(delay <= Duration::from_secs(1), "{delay:?}");
 }

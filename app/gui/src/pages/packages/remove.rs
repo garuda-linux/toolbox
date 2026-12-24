@@ -4,10 +4,11 @@
 //! Console.
 
 use egui::{Context, Id, Label, ScrollArea, Ui};
-use toolbox_core::features::packages::graph::Graph;
+use toolbox_core::ChangeSet;
+use toolbox_core::features::packages::graph::{Graph, Removal};
 use toolbox_core::features::packages::list::Catalog;
-use toolbox_gui_kit::fonts::{BODY, Weight};
-use toolbox_gui_kit::theme::show_scroll;
+use toolbox_gui_kit::fonts::{BODY, Weight, font};
+use toolbox_gui_kit::theme::show_scroll_rows;
 use toolbox_gui_kit::widgets::{
     ButtonKind, Confirmation, DialogWidth, Modal, confirm_buttons, rich,
 };
@@ -22,26 +23,10 @@ use crate::pages::PageContext;
 
 const LIST_HEIGHT: f32 = 240.0;
 
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Removal {
-    pub package: PackageName,
-    pub required: Vec<PackageName>,
-    pub along: Vec<PackageName>,
-}
-
-impl Removal {
-    /// Works out who needs it and what goes along once, when the question
-    /// opens.
-    pub fn of(package: PackageName, catalog: &Catalog) -> Self {
-        let graph = Graph::new(catalog.local());
-        let required = graph.required_by(&package);
-        let along = graph.takes_along(core::slice::from_ref(&package));
-        Self {
-            package,
-            required,
-            along,
-        }
-    }
+/// Works out who needs `package` and what goes along once, when the
+/// question opens.
+pub fn ask(page: &mut PackagesPage, package: PackageName, catalog: &Catalog, changes: &ChangeSet) {
+    page.removing = Some(Removal::of(package, &Graph::new(catalog.local()), changes));
 }
 
 pub fn dialog(page: &mut PackagesPage, ctx: &Context, context: &PageContext<'_>) {
@@ -88,7 +73,7 @@ pub fn dialog(page: &mut PackagesPage, ctx: &Context, context: &PageContext<'_>)
 
             confirm_buttons(
                 ui,
-                &i18n::text(ctx, "packages-cancel"),
+                &i18n::text(ctx, "common-cancel"),
                 &i18n::text(ctx, "packages-remove"),
                 ButtonKind::Danger,
             )
@@ -108,24 +93,23 @@ pub fn dialog(page: &mut PackagesPage, ctx: &Context, context: &PageContext<'_>)
     }
 }
 
-/// `intro`, then `packages` in a box that scrolls once they are many.
+/// `intro`, then `packages` in a box that scrolls once they are many and
+/// lays out only those in sight.
 fn names(ui: &mut Ui, intro: &str, packages: &[PackageName], salt: &str) {
     let tokens = tokens::current(ui.ctx());
     ui.add(Label::new(rich(ui, intro, Weight::Regular, BODY, tokens.text)).wrap());
     ui.add_space(ui.tokens().sizes.control_gap);
-    show_scroll(
-        ui,
-        ScrollArea::vertical().id_salt(salt).max_height(LIST_HEIGHT),
-        |ui| {
-            for package in packages {
-                ui.label(rich(
-                    ui,
-                    package.as_str(),
-                    Weight::Medium,
-                    BODY,
-                    tokens.text,
-                ));
-            }
-        },
-    );
+    let font = font(ui.style(), Weight::Medium, BODY);
+    let height = ui.fonts_mut(|fonts| fonts.row_height(&font));
+    let area = ScrollArea::vertical()
+        .id_salt(salt)
+        .auto_shrink([false, true])
+        .max_height(LIST_HEIGHT);
+
+    show_scroll_rows(ui, area, height, packages.len(), |ui, shown| {
+        for package in packages.get(shown).unwrap_or_default() {
+            let name = rich(ui, package.as_str(), Weight::Medium, BODY, tokens.text);
+            ui.add(Label::new(name).truncate());
+        }
+    });
 }

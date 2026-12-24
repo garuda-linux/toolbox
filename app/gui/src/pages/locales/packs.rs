@@ -1,16 +1,15 @@
 use std::sync::Arc;
 
 use egui::Ui;
-use toolbox_core::features::locales::view::{pack_rows, packs, packs_missing};
+use egui::text::LayoutJob;
+use toolbox_core::features::locales::view::pack_rows;
 use toolbox_core::features::locales::{PackOrder, pack_pick};
 use toolbox_core::features::toggles::shown::Control;
 use toolbox_gui_kit::row_cache::{RowCache, Same};
-use toolbox_gui_kit::widgets::{
-    ListItem, RowHeights, RowList, RowState, Tone, row_height, text_block_height,
-};
+use toolbox_gui_kit::widgets::{ListItem, RowList, RowState, Tone};
 use toolbox_plan::PackageName;
 
-use super::list::{Line, control_row};
+use super::list::{Line, control_row, cut_detail, heights};
 use crate::command::LocaleCommand;
 use crate::i18n;
 use crate::i18n::Arg;
@@ -21,14 +20,14 @@ use crate::pages::rows::Look;
 #[derive(Debug)]
 pub struct PackItem {
     title: String,
-    detail: String,
+    detail: Arc<LayoutJob>,
     installed: bool,
     on: bool,
     queued: bool,
     package: PackageName,
 }
 
-/// The packs the search finds, and how many of all packs are missing.
+/// The packs the search finds, and how many of them are missing.
 #[derive(Debug)]
 pub struct Packs {
     pub items: Vec<PackItem>,
@@ -65,33 +64,33 @@ pub fn rows(
 
     cache.get(&[search], rest, || {
         let rows = pack_rows(context.snapshot, context.changes);
-        let shown = packs(&rows);
-        let items = pack_pick(&rows, order, search)
-            .into_iter()
-            .filter_map(|at| rows.get(at).zip(shown.get(at)))
-            .map(|(row, shown)| {
+        let found = pack_pick(&rows, order, search);
+
+        let items = found
+            .iter()
+            .map(|row| {
                 let locale = super::system::choice(
                     ctx,
-                    shown.locale_code.as_str(),
-                    shown.language.as_deref(),
-                    shown.territory.as_deref(),
+                    row.pack.locale.as_str(),
+                    row.language(),
+                    row.territory(),
                 );
 
                 let detail = i18n::text_with(
                     ctx,
                     "locales-pack-detail",
                     &[
-                        ("base", Arg::from(shown.base.as_str())),
+                        ("base", Arg::from(row.pack.base.as_str())),
                         ("locale", Arg::from(&locale)),
                     ],
                 );
 
                 PackItem {
-                    title: shown.pack.as_str().to_owned(),
-                    detail: detail.into_owned(),
-                    installed: shown.installed,
-                    on: shown.on,
-                    queued: shown.queued.is_some(),
+                    title: row.pack.package.as_str().to_owned(),
+                    detail: cut_detail(ui, &detail),
+                    installed: row.installed,
+                    on: row.is_on(),
+                    queued: row.queued.is_some(),
                     package: row.pack.package.clone(),
                 }
             })
@@ -100,19 +99,15 @@ pub fn rows(
         Packs {
             items,
             all: rows.len(),
-            missing: packs_missing(&rows),
+            missing: found.iter().filter(|row| row.is_missing()).count(),
         }
     })
 }
 
 pub fn show(ui: &mut Ui, context: &PageContext<'_>, items: &[PackItem]) {
     let name = i18n::text(ui.ctx(), "locales-packs-list");
-    let height = row_height(ui, text_block_height(ui, 1));
-    RowList::new("language-packs", &name, RowHeights::Fixed(height)).show(
-        ui,
-        items,
-        |ui, item, state| row(ui, context, item, state),
-    );
+    RowList::new("language-packs", &name, heights(ui))
+        .show(ui, items, |ui, item, state| row(ui, context, item, state));
 }
 
 fn row(ui: &mut Ui, context: &PageContext<'_>, item: &PackItem, state: &RowState) {

@@ -1,12 +1,13 @@
-//! The left column of the detail page: the facts of the package. Its
-//! description is the subtitle under the name. Every value is the
-//! database's own text, shown plain. Only a web address opens, and only an
-//! `http` or `https` one.
+//! The left column of the detail page: the description and the facts of the
+//! package. Every value is the database's own text, shown plain. Only a web
+//! address opens, and only an `http` or `https` one.
 
-use egui::{Context, Ui};
+use egui::{Context, Label, Ui};
 use toolbox_core::features::packages::detail::web_address;
+use toolbox_gui_kit::UiExt as _;
+use toolbox_gui_kit::fonts::{BODY, Weight};
 use toolbox_gui_kit::row_cache::{RowCache, Same};
-use toolbox_gui_kit::widgets::{PropertyTexts, property_list, text_link};
+use toolbox_gui_kit::widgets::{PropertyTexts, property_list, rich, wrapped_text_link};
 use toolbox_state::packages::{InstallReason, PackageDetails};
 
 use crate::i18n::Arg;
@@ -24,6 +25,15 @@ pub struct Fact {
     pub value: Value,
 }
 
+impl Fact {
+    pub fn new(ctx: &Context, id: &str, value: Value) -> Self {
+        Self {
+            label: i18n::text(ctx, id).into_owned(),
+            value,
+        }
+    }
+}
+
 #[derive(Debug)]
 pub enum Value {
     Plain(String),
@@ -33,26 +43,37 @@ pub enum Value {
     Web(String, String),
 }
 
+/// The description in full above the facts, as the list cuts it.
+pub(super) fn description(ui: &mut Ui, text: &str) {
+    if text.is_empty() {
+        return;
+    }
+
+    ui.add(Label::new(rich(ui, text, Weight::Regular, BODY, ui.tokens().text)).wrap());
+    ui.add_space(ui.tokens().sizes.card_gap);
+}
+
 pub(super) fn grid(ui: &mut Ui, facts: &[Fact]) {
     let ctx = ui.ctx().clone();
     let copy = |label: &str| {
-        i18n::text_with(&ctx, "packages-copy", &[("label", Arg::from(label))]).into_owned()
+        i18n::text_with(&ctx, "common-copy-value", &[("label", Arg::from(label))]).into_owned()
     };
 
-    let copied = i18n::text(&ctx, "packages-copied");
+    let copied = i18n::text(&ctx, "common-copied");
 
     let texts = PropertyTexts {
         copy: &copy,
         copied: &copied,
     };
 
-    property_list(ui, texts, |list| {
+    property_list(ui, Some(texts), |list| {
         for fact in facts {
             match &fact.value {
                 Value::Plain(value) => list.row(&fact.label, value),
                 Value::Copied(value) => list.row_copied(&fact.label, value),
                 Value::Web(url, shown) => list.row_with(&fact.label, Some(url), move |cell| {
-                    if text_link(cell, shown, url).on_hover_text(url).clicked() {
+                    let link = wrapped_text_link(cell, shown, url, cell.available_width());
+                    if link.on_hover_text(url).clicked() {
                         crate::links::open(cell.ctx(), url);
                     }
                 }),
@@ -64,11 +85,7 @@ pub(super) fn grid(ui: &mut Ui, facts: &[Fact]) {
 /// The rows of the grid. Lists that are empty and the installed rows of a
 /// package that is not installed are left out.
 pub fn facts(ctx: &Context, info: &PackageDetails) -> Vec<Fact> {
-    let fact = |id: &str, value: Value| Fact {
-        label: i18n::text(ctx, id).into_owned(),
-        value,
-    };
-
+    let fact = |id: &str, value: Value| Fact::new(ctx, id, value);
     let mut facts = vec![fact(
         "packages-info-repository",
         Value::Plain(repository(ctx, &info.origin)),
@@ -112,13 +129,7 @@ pub fn joined<T>(values: &[T]) -> Option<String>
 where
     T: AsRef<str>,
 {
-    (!values.is_empty()).then(|| {
-        values
-            .iter()
-            .map(AsRef::as_ref)
-            .collect::<Vec<&str>>()
-            .join(", ")
-    })
+    (!values.is_empty()).then(|| toolbox_text::joined(values))
 }
 
 /// A web address the database names opens only when it is an `http` or
@@ -135,11 +146,7 @@ pub fn installed(ctx: &Context, info: &PackageDetails) -> Vec<Fact> {
         return Vec::new();
     };
 
-    let fact = |id: &str, value: String| Fact {
-        label: i18n::text(ctx, id).into_owned(),
-        value: Value::Plain(value),
-    };
-
+    let fact = |id: &str, value: String| Fact::new(ctx, id, Value::Plain(value));
     let reason = match own.reason {
         InstallReason::Explicit => "packages-reason-explicit",
         InstallReason::Dependency => "packages-reason-dependency",

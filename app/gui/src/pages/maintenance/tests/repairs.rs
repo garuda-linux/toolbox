@@ -6,6 +6,7 @@ use std::path::Path;
 use egui::accesskit::Role;
 use egui_kittest::kittest::Queryable as _;
 use toolbox_core::features::maintenance::page::Repair;
+use toolbox_gui_kit::testing::focused;
 use toolbox_plan::RemoteAction;
 
 use super::{disabled, open_tab, page, programs, sent, with};
@@ -18,12 +19,7 @@ fn a_repair_that_wipes_asks_first_and_runs_on_its_danger_button() {
     let mut harness = page(with(programs(), Maintenance::default()));
     open_tab(&mut harness, "Repairs");
 
-    let full_reset = harness
-        .query_all_by_label("Run")
-        .nth(4)
-        .expect("Full reset has a Run button");
-
-    full_reset.click();
+    harness.get_by_label("Run, Full reset").click();
     harness.run();
 
     assert_eq!(sent(&harness), [], "nothing runs before the answer");
@@ -54,13 +50,9 @@ fn cancel_leaves_a_wiping_repair_unrun() {
     let mut harness = page(with(programs(), Maintenance::default()));
     open_tab(&mut harness, "Repairs");
 
-    harness
-        .query_all_by_label("Run")
-        .nth(6)
-        .unwrap()
-        .scroll_to_me();
+    harness.get_by_label("Run, Reset Snapper").scroll_to_me();
     harness.run();
-    harness.query_all_by_label("Run").nth(6).unwrap().click();
+    harness.get_by_label("Run, Reset Snapper").click();
     harness.run();
     assert!(
         harness
@@ -111,4 +103,23 @@ fn a_greyed_repair_greys_its_whole_row() {
             .iter()
             .all(|rests| *rests)
     );
+}
+
+#[test]
+fn the_banner_that_goes_with_the_install_leaves_the_focus_on_the_repair() {
+    const RUN: &str = "Run, System health check";
+    let missing = Programs::found(|path| path == Path::new("/usr/bin/garuda-health"));
+    let mut harness = page(with(missing, Maintenance::default()));
+    open_tab(&mut harness, "Repairs");
+    assert!(harness.query_by_label("Install garuda-update").is_some());
+
+    harness.get_by_label(RUN).focus();
+    harness.run();
+    assert_eq!(focused(&harness).as_deref(), Some(RUN));
+
+    harness.state_mut().fixture.programs = Some(programs());
+    harness.run();
+
+    assert!(harness.query_by_label("Install garuda-update").is_none());
+    assert_eq!(focused(&harness).as_deref(), Some(RUN));
 }

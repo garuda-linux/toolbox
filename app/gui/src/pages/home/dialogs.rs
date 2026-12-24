@@ -5,12 +5,10 @@ use egui::{Context, Id, Label, ScrollArea, Ui};
 use toolbox_gui_kit::fonts::{BODY, SMALL, Weight};
 use toolbox_gui_kit::theme::show_scroll;
 use toolbox_gui_kit::tokens;
-use toolbox_gui_kit::widgets::{
-    ButtonKind, Confirmation, DialogWidth, Modal, Tone, confirm_buttons, rich, split_row, tag,
-};
+use toolbox_gui_kit::widgets::{DialogWidth, Modal, Tone, rich, split_row, tag};
 use toolbox_services::home::{Overview, Pending, Source};
 
-use super::HomePage;
+use super::{HomePage, restart};
 use crate::command::HomeCommand;
 use crate::i18n;
 use crate::i18n::Arg;
@@ -29,9 +27,7 @@ pub fn show(
         updates(page, ctx, overview);
     }
 
-    if page.asking_to_restart {
-        restart(page, ctx, context);
-    }
+    restart::ask(ctx, context, &mut page.asking_to_restart);
 
     if let Some(dialog) = page.merges.as_mut()
         && crate::pages::merges::show(dialog, ctx, context)
@@ -105,36 +101,4 @@ fn row(ui: &mut Ui, update: &Pending<'_>) {
             ui.add(Label::new(versions).truncate());
         },
     );
-}
-
-fn restart(page: &mut HomePage, ctx: &Context, context: &PageContext<'_>) {
-    // A plan started while the question was open: the restart waits.
-    if context.busy {
-        page.asking_to_restart = false;
-        return;
-    }
-
-    let tokens = tokens::current(ctx);
-    let question = i18n::text(ctx, "home-restart-question");
-    let close = i18n::text(ctx, "dialog-close");
-    let modal = Modal::new(Id::unique("toolbox_gui::home::restart"), &question)
-        .title_bar(&close)
-        .show(ctx, |ui| {
-            let detail = i18n::text(ctx, "home-restart-question-detail");
-            ui.add(Label::new(rich(ui, &detail, Weight::Regular, BODY, tokens.secondary)).wrap());
-            confirm_buttons(
-                ui,
-                &i18n::text(ctx, "home-cancel"),
-                &i18n::text(ctx, "home-restart-confirm"),
-                ButtonKind::Danger,
-            )
-        });
-
-    if modal.inner == Some(Confirmation::Confirmed) {
-        context.commands.send(HomeCommand::Restart);
-    }
-
-    if modal.inner.is_some() || modal.closed {
-        page.asking_to_restart = false;
-    }
 }

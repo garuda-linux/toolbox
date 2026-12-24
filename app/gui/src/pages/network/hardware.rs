@@ -1,14 +1,12 @@
 //! The Hardware tab: the network devices as lspci and lsusb list them,
 //! each line to copy for a forum post.
 
-use std::borrow::Cow;
-
 use egui::{Frame, Label, Margin, Ui};
 use toolbox_core::features::network::{PCIUTILS_PACKAGE, PackageState, package_state};
 use toolbox_gui_kit::fonts::{SMALL, Weight};
 use toolbox_gui_kit::widgets::{
-    ButtonKind, Place, Tone, banner, card, empty_state, empty_state_action, pill_button,
-    pill_width, rich, split_row,
+    ButtonKind, Place, Tone, banner, card, empty_state, empty_state_action, named_pill_button,
+    no_banner, pill_button, pill_width, rich, split_row,
 };
 use toolbox_gui_kit::{UiExt as _, icons};
 use toolbox_plan::Toggle;
@@ -18,34 +16,33 @@ use crate::command::NetworkCommand;
 use crate::i18n;
 use crate::network::{Hardware, Network};
 use crate::pages::PageContext;
+use crate::pages::rows::{action_name, reading_lines};
 use crate::pages::setting_row::{Words, row};
 use crate::read::Read;
 use crate::share::view::copy;
 
 const COPY_WIDTH: f32 = 150.0;
+const SKELETON_ROWS: usize = 4;
 
 pub fn show(ui: &mut Ui, context: &PageContext<'_>) {
     let ctx = ui.ctx().clone();
     let text = |id: &str| i18n::text(&ctx, id);
-    let hardware = context.service::<Network>().hardware();
-    let devices = hardware.map(devices).unwrap_or_default();
-    let reasons: Vec<Cow<'static, str>> = hardware
-        .map(notes)
-        .unwrap_or_default()
-        .into_iter()
-        .map(text)
-        .collect();
+    let Some(hardware) = context.service::<Network>().hardware() else {
+        reading_lines(ui, SKELETON_ROWS, "network-hardware-reading");
+        return;
+    };
+
+    let devices = devices(hardware);
+    let reasons = notes(hardware).map(|note| note.map(text));
 
     if devices.is_empty() {
-        let title = match hardware {
-            None => "network-hardware-reading",
-            Some(lists) if lists.pci.known().is_none() && lists.usb.known().is_none() => {
-                "network-hardware-unreadable"
-            }
-            Some(_) => "network-hardware-none",
+        let title = if hardware.pci.known().is_none() && hardware.usb.known().is_none() {
+            "network-hardware-unreadable"
+        } else {
+            "network-hardware-none"
         };
 
-        let body = reasons.join("\n");
+        let body = reasons.into_iter().flatten().collect::<Vec<_>>().join("\n");
         match pciutils_action(hardware, context) {
             Some((action, wish)) => {
                 if empty_state_action(ui, icons::NETWORK_WIRED, &text(title), &body, &text(action))
@@ -64,11 +61,16 @@ pub fn show(ui: &mut Ui, context: &PageContext<'_>) {
 
     let action = pciutils_action(hardware, context);
     for (index, note) in reasons.iter().enumerate() {
+        let Some(note) = note else {
+            no_banner(ui);
+            continue;
+        };
+
         // The PCI note comes first, the only one a package helps.
         let offered = action.filter(|_| index == 0);
-        let words: Vec<Cow<'static, str>> = offered.iter().map(|(id, _)| text(id)).collect();
-        let actions: Vec<&str> = words.iter().map(AsRef::as_ref).collect();
-        if banner(ui, Tone::Warning, note, &actions).value == Some(0)
+        let word = offered.map(|(id, _)| text(id));
+        let offer = word.as_deref();
+        if banner(ui, Tone::Warning, note, offer.as_slice()).value == Some(0)
             && let Some((_, wish)) = offered
         {
             queue_pciutils(context, wish);
@@ -113,24 +115,20 @@ fn intro(ui: &mut Ui, context: &PageContext<'_>, devices: &[&Device]) {
             |ui| {
                 if pill_button(ui, &all, ButtonKind::Soft).clicked() {
                     let lines = copy_text(devices.iter().copied());
-                    copy(&ctx, context.commands, &lines, "network-copied");
+                    copy(&ctx, context.commands, &lines, "common-copied");
                 }
             },
         );
     });
 }
 
-fn pci_missing(hardware: Option<&Hardware>) -> bool {
-    hardware.is_some_and(|lists| lists.pci == Read::Unavailable)
-}
-
 /// The button that queues pciutils, or takes it back, while lspci is
 /// missing. `None` once it is installed or nothing is known.
 fn pciutils_action(
-    hardware: Option<&Hardware>,
+    hardware: &Hardware,
     context: &PageContext<'_>,
 ) -> Option<(&'static str, Toggle)> {
-    if !pci_missing(hardware) {
+    if hardware.pci != Read::Unavailable {
         return None;
     }
 
@@ -146,6 +144,7 @@ fn queue_pciutils(context: &PageContext<'_>, wish: Toggle) {
         .commands
         .send(NetworkCommand::TogglePciutils { wish });
 }
+
 fn devices(hardware: &Hardware) -> Vec<&Device> {
     [&hardware.pci, &hardware.usb]
         .into_iter()
@@ -154,8 +153,9 @@ fn devices(hardware: &Hardware) -> Vec<&Device> {
         .collect()
 }
 
-/// Why a list is missing. A list still being read says nothing.
-fn notes(hardware: &Hardware) -> Vec<&'static str> {
+/// Why the PCI and the USB list are missing. A list still being read says
+/// nothing.
+const fn notes(hardware: &Hardware) -> [Option<&'static str>; 2] {
     let pci = match hardware.pci {
         Read::Unavailable => Some("network-hardware-pci-missing"),
         Read::Failed => Some("network-hardware-pci-failed"),
@@ -168,24 +168,19 @@ fn notes(hardware: &Hardware) -> Vec<&'static str> {
         Read::NotAsked | Read::Loading | Read::Known(_) => None,
     };
 
-    pci.into_iter().chain(usb).collect()
+    [pci, usb]
 }
 
 fn line(ui: &mut Ui, context: &PageContext<'_>, place: Place, device: &Device) {
     let ctx = ui.ctx().clone();
     let kind = i18n::text(&ctx, kind_id(device.kind));
-    let words = Words {
-        current: None,
-        title: &device.description,
-        description: &kind,
-        note: None,
-        queued: None,
-    };
+    let words = Words::new(&device.description).description(&kind);
 
     row(ui, place, &words, COPY_WIDTH, |ui| {
-        let name = i18n::text(&ctx, "network-hardware-copy-line");
-        if pill_button(ui, &name, ButtonKind::Soft).clicked() {
-            copy(&ctx, context.commands, &device.raw, "network-copied");
+        let text = i18n::text(&ctx, "network-hardware-copy-line");
+        let name = action_name(&ctx, &text, &device.description);
+        if named_pill_button(ui, &text, ButtonKind::Soft, &name).clicked() {
+            copy(&ctx, context.commands, &device.raw, "common-copied");
         }
     });
 }

@@ -1,13 +1,13 @@
 use egui::accesskit::Role;
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
 use toolbox_services::diagnostics::page::Page;
-use toolbox_state::diagnostics::{Known, redact};
+use toolbox_state::diagnostics::{Known, KnownUser, redact};
 
 use super::{page, report};
 
 fn naming(user: &str, plain: &str) -> Page {
     let known = Known {
-        user: Some(user.to_owned()),
+        user: KnownUser::Named(user.to_owned()),
         ..Known::default()
     };
 
@@ -36,6 +36,34 @@ fn the_question_shows_the_redacted_text_and_how_much_was_replaced() {
             .query_by_label_contains("2 values that name you or this computer were replaced")
             .is_some()
     );
+}
+
+#[test]
+fn the_question_says_when_the_user_name_was_not_replaced() {
+    const UNREAD: &str = "Your user name could not be looked up, so it was not replaced.";
+    let known = Known {
+        user: KnownUser::Unread,
+        ..Known::default()
+    };
+
+    let plain = "login of ada from 8.8.4.4\n";
+    let mut harness = page(Page {
+        report: plain.to_owned(),
+        shareable: Some(redact(plain, &known)),
+        ..report()
+    });
+
+    harness.get_by_label("Share Report…").click();
+    harness.run();
+
+    assert!(harness.query_by_label_contains(UNREAD).is_some());
+    harness.snapshot("diagnostics/upload_user_unread_dark");
+
+    let mut named = page(naming("ada", plain));
+    named.get_by_label("Share Report…").click();
+    named.run();
+
+    assert!(named.query_by_label_contains(UNREAD).is_none());
 }
 
 #[test]

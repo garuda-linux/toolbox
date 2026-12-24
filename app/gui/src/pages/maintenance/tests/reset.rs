@@ -3,6 +3,7 @@ use egui::vec2;
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
 use toolbox_core::ChangeSet;
 use toolbox_gui_kit::icons;
+use toolbox_gui_kit::testing::focused;
 use toolbox_gui_kit::widgets::ButtonKind;
 use toolbox_plan::{EntryId, Toggle};
 use toolbox_state::Snapshot;
@@ -37,7 +38,6 @@ fn a_long_reset_list_scrolls_and_keeps_its_buttons_in_the_window() {
         .map(|index| SkelRow {
             entry: EntryId::new(format!("app{index}")).unwrap(),
             name: format!("App {index}"),
-            files: vec![format!("/etc/skel/.config/app{index}/app.conf")],
             targets: vec![format!("~/.config/app{index}/app.conf")],
         })
         .collect();
@@ -297,8 +297,68 @@ fn the_reset_question_answers_without_a_red_fill() {
     let mut harness = page(with(programs(), maintenance));
     open_tab(&mut harness, "Reset Settings");
 
-    // Danger draws as Soft (buttons.rs), so only its delete icon marks it.
     assert_eq!(button_kind(&harness, "Reset"), ButtonKind::Soft);
     let answer = rect_of(&harness, Role::Button, "Reset");
     assert!(paints_icon(&harness, answer, icons::EDIT_DELETE));
+}
+
+#[test]
+fn the_settings_to_reset_have_their_names_in_the_language_of_the_window() {
+    let row = SkelRow {
+        entry: EntryId::new("kde").unwrap(),
+        name: "KDE settings".to_owned(),
+        ..kitty()
+    };
+
+    let failed = Outcome {
+        done: true,
+        failed: vec!["KDE settings".to_owned()],
+        ..Outcome::default()
+    };
+
+    let mut harness = page(with(
+        programs(),
+        Maintenance::showing(None, false, vec![row], Some(failed)),
+    ));
+
+    crate::i18n::set_language(&harness.ctx, &"de-DE".parse().unwrap());
+    harness.run();
+    open_tab(&mut harness, "Einstellungen zurücksetzen");
+
+    harness.get_by_role_and_label(Role::CheckBox, "KDE-Einstellungen");
+    harness.get_by_label_contains("zurückgesetzt werden: KDE-Einstellungen");
+}
+
+#[test]
+fn the_note_of_a_reset_leaves_the_focus_on_the_row() {
+    let mut harness = page(with(
+        programs(),
+        Maintenance::showing(None, false, vec![kitty()], None),
+    ));
+
+    open_tab(&mut harness, "Reset Settings");
+    harness
+        .get_by_role_and_label(Role::CheckBox, "Kitty")
+        .focus();
+    harness.run();
+    assert_eq!(focused(&harness).as_deref(), Some("Kitty"));
+
+    let outcome = Outcome {
+        done: true,
+        copied: 1,
+        created: 0,
+        failed: Vec::new(),
+    };
+
+    for (shown, notes) in [(Some(outcome), 1), (None, 0)] {
+        harness.state_mut().fixture.services.maintenance =
+            Maintenance::showing(None, false, vec![kitty()], shown);
+        harness.run();
+
+        assert_eq!(
+            harness.query_all_by_label_contains("Reset 1 file").count(),
+            notes
+        );
+        assert_eq!(focused(&harness).as_deref(), Some("Kitty"));
+    }
 }

@@ -13,7 +13,7 @@ use toolbox_state::packages::Origin;
 
 use super::super::aur::row::AurRow;
 use super::super::{PackagesPage, Side};
-use super::{below, catalog, gone, group_gap, header_of, loading, split};
+use super::{below, catalog, gone, group_gap, header_of, loading, stacked_cards};
 use crate::packages::Packages;
 use crate::pages::PageContext;
 
@@ -59,7 +59,7 @@ pub fn body(
 
     let lookup = |value: &str| lead(repo.as_deref(), &aur, value);
     let unfolded = &mut page.unfolded;
-    let opened = split(
+    let opened = stacked_cards(
         ui,
         |ui| facts::show(ui, entry, local),
         |ui| facts::relations(ui, unfolded, entry, &lookup),

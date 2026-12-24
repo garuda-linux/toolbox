@@ -6,8 +6,7 @@ mod spans;
 mod table;
 
 use egui::{
-    Align, Color32, CornerRadius, Frame, Label, Layout, Margin, ScrollArea, Sense, TextStyle, Ui,
-    vec2,
+    Align, CornerRadius, Frame, Label, Layout, Margin, ScrollArea, Sense, TextStyle, Ui, vec2,
 };
 use toolbox_gui_kit::code::{CodeJob, Ink};
 use toolbox_gui_kit::fonts::{self, BODY, SECTION, Weight};
@@ -15,11 +14,11 @@ use toolbox_gui_kit::theme::{CARD_RADIUS, RADIUS, show_scroll};
 use toolbox_gui_kit::widgets::{ICON_EDGE, Tone, corner_button, paint_status_tile, rich};
 use toolbox_gui_kit::{UiExt as _, icons};
 use toolbox_guide::{
-    Block, Callout, CalloutKind, Code, ConsoleLine, Heading, List, Word, command_words,
+    Block, Callout, CalloutKind, Code, ConsoleLine, Heading, Link, List, Word, command_words,
     console_lines,
 };
 
-use super::Jump;
+use super::picture::Enlarged;
 use crate::i18n;
 
 /// The room for a list item's bullet or number.
@@ -31,12 +30,12 @@ const CODE_PADDING: i8 = 12;
 #[derive(Debug)]
 pub(super) struct Reader<'target> {
     pub target: Option<&'target str>,
-    pub jump: Option<Jump>,
+    pub jump: Option<Link>,
     pub headings: Vec<(String, f32)>,
     /// A code block went to the clipboard, which the page tells the user.
     pub copied: bool,
-    /// The source and description of the picture clicked to see it large.
-    pub enlarged: Option<(String, String)>,
+    /// The picture clicked to see it large.
+    pub enlarged: Option<Enlarged>,
     /// The spans drawn now sit in a table cell.
     pub in_table: bool,
 }
@@ -230,11 +229,7 @@ fn note(ui: &mut Ui, callout: &Callout, reader: &mut Reader<'_>) {
 /// label's capitals, not at the line box above them.
 fn mark_tile(ui: &mut Ui, tone: Tone) {
     let edge = ICON_EDGE;
-    let capital = ui.painter().layout_no_wrap(
-        "H".to_owned(),
-        fonts::font(ui.style(), Weight::SemiBold, BODY),
-        Color32::PLACEHOLDER,
-    );
+    let capital = fonts::capital(ui, fonts::font(ui.style(), Weight::SemiBold, BODY));
 
     let top = capital.mesh_bounds.top().max(0.0);
     let (room, _) = ui.allocate_exact_size(vec2(edge, top + edge), Sense::hover());

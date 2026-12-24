@@ -1,12 +1,13 @@
 mod below;
 mod libraries;
 mod lines;
+mod names;
 
 use egui::accesskit::Role;
 use egui::{Color32, Key};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
-use toolbox_core::features::packages::history::{HistoryAction, HistoryEntry};
+use toolbox_core::features::packages::history::{HistoryAction, HistoryEntry, LogTime};
 use toolbox_gui_kit::fonts::{self, PAGE_TITLE, Weight};
 use toolbox_gui_kit::testing::filled_rects;
 use toolbox_gui_kit::tokens;
@@ -50,9 +51,14 @@ fn expanded<S>(harness: &Harness<'_, S>, label: &str) -> Option<bool> {
         .is_expanded()
 }
 
+/// When the change of `day` happened, as pacman logs it.
+fn changed_at(day: u8) -> LogTime {
+    LogTime::Instant(format!("2025-06-{day:02}T08:15:00+0200").parse().unwrap())
+}
+
 fn change(day: u8) -> HistoryEntry {
     HistoryEntry {
-        when: format!("2025-06-{day:02}T08:15:00+0200"),
+        when: changed_at(day),
         action: HistoryAction::Upgraded,
         versions: format!("1.{day}-1 -> 1.{}-1", day + 1),
     }
@@ -250,18 +256,19 @@ fn a_short_history_has_no_show_all() {
     assert!(harness.query_by_label("Show All").is_none());
 }
 
-/// pacman has one description: it is the subtitle under the name, so the
-/// left column starts with the facts.
+/// The row in the list cuts its description, so the details show it whole,
+/// above the facts.
 #[test]
-fn the_description_shows_once_under_the_name() {
+fn the_facts_start_with_the_description() {
     let harness = showing(gimp_details());
+    let first_fact = harness.get_by_label("Repository").rect();
+    let shown = harness
+        .query_all_by_label("About gimp")
+        .filter(|text| (text.rect().left() - first_fact.left()).abs() < 0.5)
+        .collect::<Vec<_>>();
 
-    assert_eq!(harness.query_all_by_label("About gimp").count(), 1);
-    assert!(
-        harness
-            .query_by_role_and_label(Role::Heading, "Description")
-            .is_none()
-    );
+    assert_eq!(shown.len(), 1);
+    assert!(shown[0].rect().bottom() <= first_fact.top());
 }
 
 #[test]

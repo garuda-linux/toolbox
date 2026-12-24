@@ -6,7 +6,7 @@ use super::Rows;
 const GRUB: &str = toolbox_plan::testing::grub::LIMA_DEFAULT_GRUB;
 
 fn rows(edited: &str) -> Rows {
-    Rows::parse(&Diff::new(GRUB, edited).plain())
+    Rows::of(&Diff::new(GRUB, edited).rows())
 }
 
 /// The capture with its timeout of 5 seconds set to 2.
@@ -45,18 +45,4 @@ fn the_gutter_is_as_wide_as_the_highest_number() {
     let edited = GRUB.replace(last, &format!("{last} "));
 
     assert_eq!(rows(&edited).digits, 2);
-}
-
-#[test]
-fn rows_are_split_once_per_comparison() {
-    let ctx = egui::Context::default();
-    let plain = Diff::new(GRUB, &shorter_timeout()).plain();
-
-    let first = super::cached(&ctx, 1, &plain);
-    let again = super::cached(&ctx, 1, &plain);
-    assert!(std::sync::Arc::ptr_eq(&first, &again));
-
-    let other = Diff::new(GRUB, GRUB.strip_suffix('\n').unwrap()).plain();
-    let changed = super::cached(&ctx, 2, &other);
-    assert!(!std::sync::Arc::ptr_eq(&first, &changed));
 }

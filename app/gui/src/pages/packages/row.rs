@@ -2,17 +2,19 @@ mod text;
 
 use std::borrow::Cow;
 
-use egui::{Context, Sense, Ui, Vec2};
+use egui::{Context, Key, Modifiers, Sense, Ui, Vec2, vec2};
+pub(super) use text::Mark;
 pub use text::repository;
-use text::{optional_tag, origin_line, tags, text};
+use text::{Width, optional_tag, origin_line, tags, text};
 use toolbox_core::features::packages::list::{self, Catalog, Filter, row_state};
 use toolbox_gui_kit::widgets::{
     ButtonKind, ListItem, RowState, Tone, Wrap, named_pill_button, pill_width, push_height,
-    row_height, split_row_in, tag_on_row, text_block_height, text_block_height_with,
+    row_height, split_row_height, split_row_in, text_block_height, text_block_height_with,
 };
 use toolbox_gui_kit::{UiExt as _, icons, tokens};
 use toolbox_plan::{PackageName, Toggle};
 use toolbox_state::packages::IndexEntry;
+use toolbox_state::parts::InstalledPackages;
 
 use super::{PackagesPage, remove};
 use crate::artwork::Artwork;
@@ -22,10 +24,10 @@ use crate::i18n::Arg;
 use crate::pages::PageContext;
 use crate::pages::rows::{Initial, package_picture, picture_height, picture_slot};
 
-/// The title and the two small lines of a full-width row: the description
+/// The two small lines under the title of a full-width row: the description
 /// and the origin line.
 const LINES: u8 = 2;
-/// The title and the description of a row beside the details.
+/// The description under the title of a row beside the details.
 const COMPACT_LINES: u8 = 1;
 const INSTALLED: &str = "packages-installed";
 /// As large as a link row's chevron.
@@ -50,7 +52,8 @@ pub(super) trait PackageRow: ListItem + Copy {
 
     fn act(&self, page: &mut PackagesPage, context: &PageContext<'_>, act: Act);
 
-    fn marks(&self, ui: &mut Ui, selected: bool);
+    /// What stands between the name and the state word.
+    fn marks(&self, ctx: &Context) -> Vec<Mark>;
 
     fn description(&self) -> &str;
 
@@ -76,14 +79,25 @@ impl ListItem for Row<'_> {
 }
 
 impl PackageRow for Row<'_> {
-    const INSTALLS: &'static str = "packages-installs";
+    const INSTALLS: &'static str = "common-installs-with-apply";
 
     fn package(&self) -> &PackageName {
         &self.entry.name
     }
 
     fn state(&self, context: &PageContext<'_>) -> list::RowState {
-        row_state(&self.entry.name, context.snapshot, context.changes)
+        let state = row_state(&self.entry.name, context.snapshot, context.changes);
+
+        // The index is read on its own, often before the snapshot, and
+        // names what is installed too.
+        if context.snapshot.part::<InstalledPackages>().is_some() {
+            state
+        } else {
+            list::RowState {
+                installed: self.entry.installed.is_some(),
+                ..state
+            }
+        }
     }
 
     fn act(&self, page: &mut PackagesPage, context: &PageContext<'_>, act: Act) {
@@ -93,20 +107,22 @@ impl PackageRow for Row<'_> {
                 package,
                 wish: Toggle::On,
             }),
-            Act::Remove => page.removing = Some(remove::Removal::of(package, self.catalog)),
+            Act::Remove => remove::ask(page, package, self.catalog, context.changes),
             Act::TakeBack(wish) => context.commands.send(PackagesCommand::Toggle {
                 package,
-                wish: undone(wish),
+                wish: wish.flipped(),
             }),
         }
     }
 
-    fn marks(&self, ui: &mut Ui, selected: bool) {
-        for id in tags(self.entry) {
-            tag_on_row(ui, &i18n::text(ui.ctx(), id), selected);
-        }
-
-        optional_tag(ui, self.catalog.optional_for(&self.entry.name), selected);
+    fn marks(&self, ctx: &Context) -> Vec<Mark> {
+        tags(self.entry)
+            .map(|id| Mark::tag(i18n::text(ctx, id)))
+            .chain(optional_tag(
+                ctx,
+                self.catalog.optional_for(&self.entry.name),
+            ))
+            .collect()
     }
 
     fn description(&self) -> &str {
@@ -126,13 +142,27 @@ impl PackageRow for Row<'_> {
 /// A full-width row keeps its height with its controls, and the row beside
 /// the details has one line less, as its controls are in the details.
 pub fn height(ui: &Ui, compact: bool) -> f32 {
-    let content = if compact {
-        text_block_height(ui, COMPACT_LINES)
-    } else {
-        text_block_height_with(ui, LINES, push_height(ui))
-    };
+    let picture = picture_height(ui, Wrap::OneLine);
+    if compact {
+        return row_height(ui, text_block_height(ui, COMPACT_LINES).max(picture));
+    }
 
-    row_height(ui, content.max(picture_height(ui, Wrap::OneLine)))
+    let button = push_height(ui);
+    let widest = ["packages-take-back", "packages-remove", "packages-install"]
+        .map(|id| pill_width(ui, &i18n::text(ui.ctx(), id)))
+        .into_iter()
+        .fold(0.0, f32::max);
+
+    split_row_height(
+        ui,
+        text_block_height_with(ui, LINES, button).max(picture),
+        vec2(controls_width(ui, widest), button),
+    )
+}
+
+/// The button of a full-width row, `button` wide, and the chevron after it.
+fn controls_width(ui: &Ui, button: f32) -> f32 {
+    button + ui.spacing().item_spacing.x + CHEVRON
 }
 
 /// Whether the picked chip lists installed packages only, so their state
@@ -180,23 +210,29 @@ where
     R: PackageRow,
 {
     let standing = row.state(context);
+    let enter = state.response.has_focus()
+        && ui.input_mut(|input| input.consume_key(Modifiers::NONE, Key::Enter));
 
     // The installed chips say it of every row already.
     let word =
         word_of::<R>(standing).filter(|(id, _)| !(*id == INSTALLED && says_installed(page.filter)));
 
     if page.open.is_some() {
-        text_and_picture(ui, context, row, word, (state.selected, false));
-        return state.toggle || state.keyed;
+        let beside = Width::Beside {
+            selected: state.selected,
+        };
+
+        text_and_picture(ui, context, row, word, beside);
+        return state.toggle || state.keyed || enter;
     }
 
     let button = button_of(ui.ctx(), standing);
-    let width = pill_width(ui, &button.0) + ui.spacing().item_spacing.x + CHEVRON;
+    let width = controls_width(ui, pill_width(ui, &button.0));
     split_row_in(
         ui,
         state.row,
         width,
-        |ui| text_and_picture(ui, context, row, word, (false, true)),
+        |ui| text_and_picture(ui, context, row, word, Width::Full),
         |ui| {
             if action(ui, context, row, &button.0, ButtonKind::Soft) {
                 row.act(page, context, button.1);
@@ -206,7 +242,7 @@ where
         },
     );
 
-    state.toggle
+    state.toggle || enter
 }
 
 fn text_and_picture<R>(
@@ -214,13 +250,13 @@ fn text_and_picture<R>(
     context: &PageContext<'_>,
     row: &R,
     word: Option<(&'static str, Tone)>,
-    (selected, origin): (bool, bool),
+    width: Width,
 ) where
     R: PackageRow,
 {
     ui.horizontal_top(|ui| {
         let at = picture_slot(ui, Wrap::OneLine);
-        ui.vertical(|ui| text(ui, row, word, selected, origin));
+        ui.vertical(|ui| text(ui, row, word, width));
         picture(ui, context, row, at);
     });
 }
@@ -251,7 +287,8 @@ fn chevron(ui: &mut Ui) {
 }
 
 /// The row's and the detail header's button. Its name carries the
-/// package, as several rows show the same button text.
+/// package, as several rows show the same button text. It rests until the
+/// system is read, as no wish can be judged before.
 #[must_use = "the caller holds the page, so it acts on the press"]
 pub fn action<R>(
     ui: &mut Ui,
@@ -272,9 +309,11 @@ where
         ],
     );
 
-    ui.enabled_ui(!context.busy, |ui| named_pill_button(ui, text, kind, &name))
-        .inner
-        .clicked()
+    ui.enabled_ui(context.probed && !context.busy, |ui| {
+        named_pill_button(ui, text, kind, &name)
+    })
+    .inner
+    .clicked()
 }
 
 /// What waits for Apply, else whether it is installed.
@@ -291,16 +330,8 @@ where
 {
     match state.queued {
         Some(Toggle::On) => Some((R::INSTALLS, Tone::Accent)),
-        Some(Toggle::Off) => Some(("packages-removes", Tone::Accent)),
+        Some(Toggle::Off) => Some(("common-removes-with-apply", Tone::Accent)),
         None if state.installed => Some((INSTALLED, Tone::Success)),
         None => None,
-    }
-}
-
-pub(super) const fn undone(wish: Toggle) -> Toggle {
-    if wish.is_on() {
-        Toggle::Off
-    } else {
-        Toggle::On
     }
 }

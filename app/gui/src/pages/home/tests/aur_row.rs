@@ -5,6 +5,7 @@ use std::sync::Arc;
 use egui_kittest::kittest::Queryable as _;
 use toolbox_gui_kit::Loadable;
 use toolbox_plan::PackageName;
+use toolbox_system::testing::status::quiet;
 use toolbox_system::{PendingUpdate, Status};
 use toolbox_text::plain;
 
@@ -14,15 +15,12 @@ use crate::testing::PageFixture;
 
 fn outdated() -> Status {
     Status {
-        updates: Ok(Vec::new()),
         aur_updates: Ok(vec![PendingUpdate {
             name: PackageName::new("octopi-git").unwrap(),
             from: plain("1.0"),
             to: plain("1.1"),
         }]),
-        merges: Ok(Vec::new()),
-        last_update: Ok(None),
-        health: Ok(Vec::new()),
+        ..quiet()
     }
 }
 

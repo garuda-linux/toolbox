@@ -1,16 +1,23 @@
 use std::sync::Arc;
 
+use egui::Key;
 use egui::accesskit::Role;
-use egui_kittest::kittest::Queryable as _;
-use toolbox_core::features::packages::list::Filter;
+use egui_kittest::kittest::{NodeT as _, Queryable as _};
+use toolbox_core::features::packages::list::{Catalog, Filter};
 use toolbox_gui_kit::Loadable;
+use toolbox_gui_kit::testing::focused;
 use toolbox_plan::PackageName;
+use toolbox_state::packages::{InstallReason, Origin, PackageIndex};
+use toolbox_state::parts::UnreadRepositories;
 use toolbox_system::{PendingUpdate, ProbeError, Status};
 
 use super::super::PackagesPage;
-use super::{fixture, listed};
+use super::{entry, fixture, fixture_with, listed, node};
 use crate::command::{Command, PackagesCommand};
+use crate::packages::Packages;
+use crate::read::Read;
 use crate::reader::ReadError;
+use crate::testing::PageFixture;
 
 fn updates_page() -> PackagesPage {
     PackagesPage {
@@ -127,4 +134,111 @@ fn a_read_status_counts_its_updates_on_the_chip() {
             .query_by_label_contains("Updates could not be checked")
             .is_none()
     );
+}
+
+#[test]
+fn the_chips_take_one_tab_stop_and_home_and_end_reach_their_ends() {
+    let mut harness = fixture(None).harness(updates_page());
+    harness.run();
+    let mut stops = Vec::new();
+    for _ in 0_u8..12 {
+        harness.key_press(Key::Tab);
+        harness.run();
+        stops.extend(focused(&harness));
+    }
+
+    let chips = ["Installed", "Updates", "Orphans", "Optional", "All"];
+    let on_chips = |stop: &String| chips.iter().any(|chip| stop.starts_with(chip));
+    let first = stops.iter().position(on_chips).expect("a chip takes Tab");
+    let next = stops.get(first + 1);
+    assert!(next.is_none_or(|stop| !on_chips(stop)), "{stops:?}");
+
+    harness
+        .get_by_role_and_label(Role::Button, "Updates")
+        .focus();
+    harness.run();
+    for (key, chip) in [(Key::End, "All"), (Key::Home, "Installed")] {
+        harness.key_press(key);
+        harness.run();
+        let now = focused(&harness).unwrap_or_default();
+        assert!(now.starts_with(chip), "{key:?} went to {now}");
+    }
+}
+
+/// A repository whose database is missing or broken leaves the rows of the
+/// others, under a warning that names it.
+#[test]
+fn an_unread_repository_is_named_above_the_list() {
+    let index = PackageIndex {
+        entries: vec![entry("gimp", Some(InstallReason::Explicit), Origin::Unread)],
+        local: vec![node("gimp", InstallReason::Explicit, &[])],
+        unread: UnreadRepositories(vec!["core".to_owned(), "extra".to_owned()]),
+    };
+
+    let fixture = fixture_with(Arc::new(Catalog::new(index)), None);
+    let mut harness = fixture.harness(PackagesPage::default());
+    harness.run();
+
+    assert!(
+        harness
+            .query_by_label_contains("broken for: core, extra.")
+            .is_some()
+    );
+    assert!(listed(&harness, "gimp"));
+    assert!(
+        harness.query_by_label("Not from a repository").is_none(),
+        "one of the unread ones may offer it"
+    );
+}
+
+/// The index often comes in before the system's snapshot.
+#[test]
+fn before_the_system_is_read_an_installed_package_rests_on_remove() {
+    let fixture = PageFixture {
+        probed: false,
+        snapshot: Arc::default(),
+        ..fixture(None)
+    };
+
+    let mut harness = fixture.harness(PackagesPage::default());
+    harness.run();
+
+    assert!(harness.query_by_label("Install gimp").is_none());
+    let remove = harness.get_by_label("Remove gimp");
+    assert!(remove.accesskit_node().is_disabled());
+}
+
+#[test]
+fn the_banner_of_an_unread_repository_leaves_the_focus_on_the_chip() {
+    let index = |unread: &[&str]| {
+        let index = PackageIndex {
+            entries: vec![entry("gimp", Some(InstallReason::Explicit), Origin::Unread)],
+            local: vec![node("gimp", InstallReason::Explicit, &[])],
+            unread: UnreadRepositories(unread.iter().map(|&name| name.to_owned()).collect()),
+        };
+
+        Packages::showing(Read::Known(Arc::new(Catalog::new(index))), None)
+    };
+
+    let mut fixture = fixture(None);
+    fixture.services.packages = index(&["core"]);
+    let mut harness = fixture.harness(PackagesPage::default());
+    harness.run();
+    assert!(
+        harness
+            .query_by_label_contains("broken for: core")
+            .is_some()
+    );
+
+    harness
+        .get_by_role_and_label(Role::Button, "Installed 1")
+        .focus();
+    harness.run();
+    assert_eq!(focused(&harness).as_deref(), Some("Installed 1"));
+
+    harness.state_mut().fixture.services.packages = index(&[]);
+    harness.run();
+
+    assert!(harness.query_by_label_contains("broken for").is_none());
+    assert_eq!(focused(&harness).as_deref(), Some("Installed 1"));
 }

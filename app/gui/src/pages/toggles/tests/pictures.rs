@@ -1,12 +1,27 @@
+use std::path::{Path, PathBuf};
+
 use toolbox_catalog::ToggleCatalog;
 use toolbox_gui_kit::testing::{filled_rect, filled_rects, painted_text, textured_rects};
 use toolbox_gui_kit::tokens::{self, LETTER_HUES};
 use toolbox_gui_kit::widgets::hue_of;
+use toolbox_plan::PackageName;
 
+use super::super::TogglePage;
 use super::super::entry::tile_package;
-use super::page;
+use super::{Plain, page, shipped};
+use crate::artwork::Artwork;
 use crate::catalogs::CatalogId;
 use crate::pages::rows::PICTURE_SIZE;
+use crate::pictures::{PictureFinder, Pictures};
+use crate::testing::until;
+
+struct Everything(PathBuf);
+
+impl PictureFinder for Everything {
+    fn find(&mut self, _theme: &str, _package: &PackageName) -> Option<PathBuf> {
+        Some(self.0.clone())
+    }
+}
 
 #[test]
 fn the_tile_hue_follows_the_package_an_entry_checks_else_its_id() {
@@ -67,5 +82,35 @@ fn rows_with_and_without_a_picture_start_their_picture_at_one_edge() {
         "pictures start at {} and {}",
         first.left(),
         last.left()
+    );
+}
+
+/// The catalog ships no picture of the assistant's apps, so theirs come
+/// from where App Catalog takes them.
+#[test]
+fn an_entry_without_a_picture_of_its_own_shows_its_packages() {
+    let file =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/catalog/icons/gaming/steam.png");
+
+    let pictures = Pictures::spawn(egui::Context::default(), Everything(file));
+    pictures.set_theme("test");
+
+    let mut fixture = shipped();
+    fixture.services.artwork = Artwork::new(Some(pictures));
+
+    let mut page = TogglePage::new(CatalogId::Setup, "page-setup", "page-setup-subtitle");
+    "strawberry".clone_into(&mut page.search);
+    let mut harness = fixture.harness(Plain(page));
+
+    // The lookup and the decoding run on threads of their own.
+    until("the letter tile stays", || {
+        harness.step();
+        painted_text(&harness, "S").is_none()
+    });
+
+    assert!(
+        textured_rects(&harness)
+            .iter()
+            .any(|rect| (rect.width() - PICTURE_SIZE).abs() < 0.5)
     );
 }

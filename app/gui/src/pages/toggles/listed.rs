@@ -8,13 +8,15 @@ use std::sync::Arc;
 
 use egui::Ui;
 use egui::text::LayoutJob;
+use toolbox_catalog::SectionId;
 use toolbox_core::features::search::Needle;
 use toolbox_core::features::toggles::shown::{self, Control, Entry, Section, Tally};
 use toolbox_gui_kit::fonts::{self, BODY, SMALL, Weight};
 use toolbox_gui_kit::icons::{self, Icon};
+use toolbox_gui_kit::row_cache::Same;
 use toolbox_gui_kit::tokens;
 use toolbox_gui_kit::widgets::{ListItem, Tone, highlighted};
-use toolbox_plan::EntryId;
+use toolbox_plan::{EntryId, PackageName};
 
 use super::{catalog_text, control, count_text, entry};
 use crate::catalogs::CatalogId;
@@ -27,16 +29,16 @@ use crate::pages::rows::actions::{
 
 #[derive(Debug, Default)]
 pub struct Listed {
-    pub chips: Vec<SectionChip>,
-    pub unknown: usize,
+    pub(super) chips: Vec<SectionChip>,
+    pub(super) unknown: usize,
     /// The sections with an entry the search matched.
-    pub sections: Vec<SectionRows>,
+    pub(super) sections: Vec<SectionRows>,
 }
 
 /// A catalog section's chip, as [`super::LeadChip`] is a lead section's.
 #[derive(Debug)]
 pub(super) struct SectionChip {
-    pub id: String,
+    pub id: SectionId,
     pub title: String,
     pub tally: Tally,
     /// Every entry it counts shows a state.
@@ -47,7 +49,7 @@ pub(super) struct SectionChip {
 
 #[derive(Debug)]
 pub(super) struct SectionRows {
-    pub id: String,
+    pub id: SectionId,
     pub title: String,
     /// Such as "2/8".
     pub count: String,
@@ -76,12 +78,17 @@ pub struct EntryRow {
     pub glyph: Option<Icon>,
     /// The picture's address for egui's loaders.
     pub picture: Option<String>,
+    /// The package an entry without a picture of its own looks one up for.
+    pub package: Option<PackageName>,
     /// What picks the hue of the letter tile shown without a picture.
     pub tile_package: String,
     pub menu: String,
 }
 
 pub struct EntryRows;
+
+#[derive(Clone, Debug, Default)]
+pub struct Steps(pub(super) Arc<Listed>);
 
 impl RowKind for EntryRows {
     type Item = EntryRow;
@@ -110,7 +117,7 @@ impl Listed {
                 let tally = section.tally(matched);
                 let read = section.read(matched);
                 SectionChip {
-                    id: section.section.id().to_string(),
+                    id: section.section.id().clone(),
                     title: section_title(ctx, catalog, section),
                     tally,
                     read,
@@ -155,7 +162,7 @@ impl SectionRows {
 
         let matched = |entry: &Entry<'_>| entry::matches(ctx, catalog, entry, query);
         Some(Self {
-            id: section.section.id().to_string(),
+            id: section.section.id().clone(),
             title: section_title(ctx, catalog, section),
             count: count_text(ctx, section.tally(matched), section.read(matched)),
             entries,
@@ -218,6 +225,7 @@ impl EntryRow {
             glyph: entry.entry.glyph().and_then(icons::named),
             picture: entry::picture_file(context, catalog, entry)
                 .map(|file| icons::picture_uri(&file)),
+            package: entry::checked_package(entry.entry).cloned(),
             tile_package: entry::tile_package(entry.entry).to_owned(),
             menu: i18n::text_with(ctx, "row-menu", &[("name", Arg::from(&title))]).into_owned(),
             url,
@@ -245,6 +253,27 @@ impl Named for EntryRow {
 impl Website for EntryRow {
     fn website(&self) -> Option<&str> {
         self.url.as_deref()
+    }
+}
+
+impl Steps {
+    pub fn identity(&self) -> Same<Listed> {
+        Same::of(&self.0)
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.0.chips.is_empty()
+    }
+
+    pub fn pairs(&self) -> impl Iterator<Item = (&SectionId, &str)> {
+        self.0
+            .chips
+            .iter()
+            .map(|chip| (&chip.id, chip.title.as_str()))
+    }
+
+    pub fn len(&self) -> usize {
+        self.0.chips.len()
     }
 }
 

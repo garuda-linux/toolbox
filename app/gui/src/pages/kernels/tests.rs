@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use egui::accesskit::Role;
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
-use toolbox_gui_kit::testing::{fill_under, press_until, tab_into};
+use toolbox_gui_kit::testing::{fill_under, press_until, rims_in, tab_into};
 use toolbox_services::dkms::Dkms;
 use toolbox_state::kernels::parse_status;
 
@@ -14,6 +14,7 @@ use super::fixtures::{dkms, system};
 use crate::command::{Command, KernelCommand, KernelEdit};
 use crate::kernels::{DkmsReading, Kernels};
 use crate::page_service::Services;
+use crate::reader::ReadError;
 use crate::testing::{PLAN_RUNNING, PageFixture, failure_read_again_sends};
 
 fn with_dkms(reading: DkmsReading) -> PageFixture {
@@ -68,16 +69,22 @@ fn without_dkms_the_page_says_there_is_nothing_to_build() {
 }
 
 #[test]
-fn while_dkms_is_asked_an_indicator_says_so() {
+fn while_dkms_is_asked_an_indicator_says_so_above_the_banners() {
     let mut harness = PageFixture::with_snapshot(system()).harness(KernelsPage::default());
 
     harness.run();
 
-    assert!(
-        harness
-            .query_by_role_and_label(Role::ProgressIndicator, "Asking dkms for its modules…")
-            .is_some()
-    );
+    let asking = harness
+        .get_by_role_and_label(Role::ProgressIndicator, "Asking dkms for its modules…")
+        .rect();
+
+    let tokens = toolbox_gui_kit::tokens::current(&harness.ctx);
+    let below = rims_in(&harness, tokens.warning)
+        .into_iter()
+        .map(|(banner, _)| banner.top() - asking.bottom())
+        .fold(f32::INFINITY, f32::min);
+
+    assert!((tokens.sizes.card_gap..100.0).contains(&below), "{below}");
 }
 
 #[test]
@@ -244,8 +251,13 @@ fn installed_headers_take_no_line_and_missing_ones_do() {
     let mut harness = PageFixture::with_snapshot(system()).harness(KernelsPage::default());
     harness.run();
 
-    assert!(harness.query_by_label("Headers installed").is_none());
-    assert!(harness.query_by_label("Headers missing").is_some());
+    let lines: Vec<String> = harness
+        .query_all_by_role(Role::Label)
+        .filter_map(|node| node.accesskit_node().value())
+        .filter(|text| text.starts_with("Headers"))
+        .collect();
+
+    assert_eq!(lines, ["Headers missing"]);
 }
 
 #[test]
@@ -265,7 +277,7 @@ fn built_modules_fold_away_and_a_click_opens_them() {
     );
 
     harness
-        .get_by_role_and_label(Role::Button, "DKMS Modules 1")
+        .get_by_role_and_label(Role::Button, "DKMS Modules 1, linux")
         .click();
     harness.run();
 
@@ -298,7 +310,7 @@ fn the_headers_tag_and_its_button_share_one_centre_line() {
 
     let tag = harness.get_by_label("Headers missing").rect();
     let button = harness
-        .get_by_role_and_label(Role::Button, "Queue Headers")
+        .get_by_role_and_label(Role::Button, "Queue Headers, linux-lts")
         .rect();
 
     assert!(
@@ -356,4 +368,28 @@ fn a_click_on_the_middle_of_a_tall_kernel_row_asks_for_nothing() {
     harness.run();
 
     assert_eq!(harness.state().fixture.sent(), []);
+}
+
+#[test]
+fn the_banner_of_a_failed_dkms_read_keeps_a_gap_below_it() {
+    let failed = DkmsReading::Failed {
+        error: ReadError::Stopped,
+        previous: None,
+    };
+
+    let mut harness = with_dkms(failed).harness(KernelsPage::default());
+    harness.run();
+
+    let tokens = toolbox_gui_kit::tokens::current(&harness.ctx);
+    let mut banners = rims_in(&harness, tokens.warning);
+    banners.retain(|(banner, _)| banner.width() > 300.0);
+    banners.sort_by(|(one, _), (other, _)| one.top().total_cmp(&other.top()));
+    let [(first, _), (second, _), ..] = banners.as_slice() else {
+        panic!("the failed read and the missing headers have a banner each: {banners:?}");
+    };
+
+    assert!(
+        second.top() - first.bottom() >= tokens.sizes.card_gap,
+        "{first:?} and {second:?}"
+    );
 }

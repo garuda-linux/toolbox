@@ -10,16 +10,17 @@ use toolbox_gui_kit::UiExt as _;
 use toolbox_gui_kit::fonts::{SMALL, Weight};
 use toolbox_gui_kit::icons::{self, Icon};
 use toolbox_gui_kit::widgets::{
-    ButtonKind, DialogWidth, Place, Question, Tone, banner, card, card_row, question, rich,
+    ButtonKind, Place, Question, Tone, banner, card, card_row, no_banner, question, rich,
     run_now_button,
 };
 use toolbox_plan::{PackageName, RemoteAction};
 
-use super::{heading, row};
+use super::row;
 use crate::command::MaintenanceCommand;
 use crate::i18n;
 use crate::i18n::Arg;
 use crate::pages::PageContext;
+use crate::pages::rows::{action_name, intro};
 
 /// The task whose question is open. Common tasks and repairs share the
 /// dialog.
@@ -75,9 +76,9 @@ impl Asked {
 }
 
 pub fn show(ui: &mut Ui, context: &PageContext<'_>, asking: &mut Option<Asked>) {
-    heading(ui, "maintenance-repairs");
+    intro(ui, "maintenance-repairs", "maintenance-repairs-detail");
     let Some(programs) = context.home.programs else {
-        super::waiting(ui, "maintenance-repairs", Repair::ALL.len());
+        super::waiting(ui, context, "maintenance-repairs", Repair::ALL.len());
         return;
     };
 
@@ -103,6 +104,7 @@ pub fn show(ui: &mut Ui, context: &PageContext<'_>, asking: &mut Option<Asked>) 
 fn missing_banner(ui: &mut Ui, context: &PageContext<'_>, rows: &[RepairRow]) {
     let wanted = missing(rows);
     if wanted.is_empty() {
+        no_banner(ui);
         return;
     }
 
@@ -152,15 +154,19 @@ fn repair_row(ui: &mut Ui, context: &PageContext<'_>, repair: &RepairRow) -> boo
                 }
 
                 let text = i18n::text(ui.ctx(), "maintenance-run");
+                let title = i18n::text(ui.ctx(), repair.repair.text_id());
 
                 // Inside the greyed row a second disable would fade it twice.
-                clicked = if repair.available && context.busy {
+                let button = if repair.available && context.busy {
                     ui.enabled_ui(false, |ui| run_now_button(ui, &text, ButtonKind::Soft))
                         .inner
-                        .clicked()
                 } else {
-                    run_now_button(ui, &text, ButtonKind::Soft).clicked()
+                    run_now_button(ui, &text, ButtonKind::Soft)
                 };
+
+                clicked = button
+                    .accessible_name(action_name(ui.ctx(), &text, &title))
+                    .clicked();
             },
         );
     });
@@ -192,16 +198,10 @@ pub(super) fn ask(
         .map(|question| i18n::text(ctx, question))
         .unwrap_or_default();
 
-    let cancel = i18n::text(ctx, "maintenance-repair-cancel");
+    let cancel = i18n::text(ctx, "common-cancel");
     let texts = Question {
-        title: &title,
-        close: &close,
-        body: &body,
-        cancel: &cancel,
-        confirm: &name,
-        kind: ButtonKind::Danger,
         icon: Some(icons::SYSTEM_RUN),
-        width: DialogWidth::Small,
+        ..Question::danger(&title, &close, &body, &cancel, &name)
     };
 
     let asked_now = question(ctx, Id::unique("toolbox_gui::maintenance::repair"), texts);

@@ -1,6 +1,6 @@
 use egui::Ui;
 use toolbox_gui_kit::widgets::{
-    ButtonKind, MIN_TEXT_WIDTH, icon_button, icon_button_width, pill_button_with_icon,
+    ButtonKind, MIN_TEXT_WIDTH, icon_button, icon_button_width, pass_focus, pill_button_with_icon,
     pill_width_with_icon,
 };
 use toolbox_gui_kit::{UiExt as _, icons};
@@ -59,15 +59,20 @@ impl Back {
         }
     }
 
-    /// Whether it was pressed.
-    pub(super) fn show(&self, ui: &mut Ui) -> bool {
+    /// Whether it was pressed. `focused` gives it the focus.
+    pub(super) fn show(&self, ui: &mut Ui, focused: bool) -> bool {
         let icon = icons::GO_PREVIOUS;
-        if self.as_text {
+        let button = if self.as_text {
             pill_button_with_icon(ui, &self.text, ButtonKind::Ghost, icon)
                 .accessible_name(&self.name)
-                .clicked()
         } else {
-            icon_button(ui, icon, &self.name).clicked()
+            icon_button(ui, icon, &self.name)
+        };
+
+        if focused {
+            pass_focus(ui.ctx(), button.id);
         }
+
+        button.clicked()
     }
 }

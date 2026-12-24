@@ -3,11 +3,14 @@ use egui_kittest::kittest::{NodeT as _, Queryable as _};
 
 use super::page;
 use crate::catalogs::CatalogId;
+use crate::pages::toggles::Pick;
 
 #[test]
 fn a_picked_section_without_a_match_offers_all_matches() {
     let mut harness = page(CatalogId::Components, "pipewire");
-    harness.state_mut().page.0.section = Some(toolbox_catalog::SectionId::new("printing").unwrap());
+    harness.state_mut().page.0.section = Some(Pick::Section(
+        toolbox_catalog::SectionId::new("printing").unwrap(),
+    ));
     harness.run();
 
     assert!(

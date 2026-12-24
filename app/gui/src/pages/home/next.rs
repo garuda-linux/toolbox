@@ -2,11 +2,10 @@
 //! so the steps are the few that fit the system's state.
 
 use egui::Ui;
-use toolbox_core::features::status::{NextStep, next_steps};
+use toolbox_core::features::status::{NextStep, System, next_steps};
 use toolbox_gui_kit::fonts::{SMALL, Weight};
 use toolbox_gui_kit::widgets::{chip, link_tile, rich};
 use toolbox_gui_kit::{UiExt as _, icons, tokens};
-use toolbox_system::Host;
 
 use super::steps::heading;
 use crate::command::UiCommand;
@@ -15,7 +14,7 @@ use crate::i18n::Arg;
 use crate::page::PageId;
 use crate::page_ui::{self, PageLook as _};
 use crate::pages::PageContext;
-use crate::pages::about::tiles_at_least;
+use crate::pages::tiles::tiles_at_least;
 
 /// How many steps fit one row.
 const STEPS: u8 = 3;
@@ -24,11 +23,16 @@ const STEPS: u8 = 3;
 /// default window.
 const STEP_WIDTH: f32 = 220.0;
 
-/// Review while changes wait, the Setup Assistant until it ran once on
-/// an installed system, then Maintenance and Diagnostics.
-pub fn show(ui: &mut Ui, context: &PageContext<'_>, host: Option<&Host>) {
+pub fn show(ui: &mut Ui, context: &PageContext<'_>, live: bool) {
     let ctx = ui.ctx().clone();
-    let live = host.is_some_and(|host| host.live_iso);
+    let system = if live {
+        System::Live
+    } else {
+        System::Installed {
+            setup_finished: context.home.setup_finished,
+        }
+    };
+
     let page = |page: PageId, subtitle: &str| {
         (
             page.icon(),
@@ -38,7 +42,7 @@ pub fn show(ui: &mut Ui, context: &PageContext<'_>, host: Option<&Host>) {
         )
     };
 
-    let steps = next_steps(context.changes.len(), live, context.home.setup_finished);
+    let steps = next_steps(context.changes.len(), system);
 
     heading(ui, "home-next");
     ui.add_space(ui.tokens().sizes.card_gap);

@@ -1,26 +1,29 @@
-//! The question before stopping, restarting or masking a unit the session
-//! lives on: the display manager, the network, polkit, D-Bus or logind.
+//! The question before stopping, restarting, disabling or masking a unit
+//! the session lives on: the display manager, the network, polkit, D-Bus
+//! or logind.
 
 use egui::{Context, Id};
 use toolbox_gui_kit::icons::{self, Icon};
-use toolbox_gui_kit::widgets::{Question, question};
-use toolbox_plan::{UnitName, UnitOperation, UnitScope};
+use toolbox_gui_kit::widgets::{Pending, Question, question};
+use toolbox_plan::{Toggle, UnitName, UnitOperation, UnitScope};
 
 use crate::command::{CommandSender, ServiceCommand};
 use crate::i18n;
 use crate::i18n::Arg;
 
 /// What waits for the answer.
-#[derive(Clone)]
-pub enum Pending {
+#[derive(Clone, Debug)]
+pub enum Asked {
     Control(UnitScope, UnitName, UnitOperation),
     Mask(UnitScope, UnitName),
+    /// Switching its start at boot off, which stops it too.
+    Disable(UnitScope, UnitName),
 }
 
-impl Pending {
+impl Asked {
     const fn unit(&self) -> &UnitName {
         match self {
-            Self::Control(_, unit, _) | Self::Mask(_, unit) => unit,
+            Self::Control(_, unit, _) | Self::Mask(_, unit) | Self::Disable(_, unit) => unit,
         }
     }
 
@@ -28,6 +31,7 @@ impl Pending {
         match self {
             Self::Control(_, _, operation) => super::texts::operation(*operation),
             Self::Mask(..) => "services-mask",
+            Self::Disable(..) => "services-disable",
         }
     }
 
@@ -37,6 +41,7 @@ impl Pending {
         match self {
             Self::Control(_, _, operation) => super::unit_row::operation_icon(*operation),
             Self::Mask(..) => icons::OBJECT_LOCKED,
+            Self::Disable(..) => super::unit_row::operation_icon(UnitOperation::Stop),
         }
     }
 
@@ -50,34 +55,39 @@ impl Pending {
             Self::Mask(scope, unit) => ServiceCommand::Mask {
                 scope,
                 unit,
-                on: toolbox_plan::Toggle::On,
+                on: Toggle::On,
+            },
+            Self::Disable(scope, unit) => ServiceCommand::Enable {
+                scope,
+                unit,
+                on: Toggle::Off,
             },
         }
     }
 }
 
-fn pending_id() -> Id {
-    Id::unique("toolbox_gui::services::ask")
+fn asking() -> Pending<Asked> {
+    Pending::new(Id::unique("toolbox_gui::services::ask"))
 }
 
 /// Drops an open question, as when the page is left.
 pub fn forget(ctx: &Context) {
-    ctx.data_mut(|data| data.remove::<Pending>(pending_id()));
+    asking().release(ctx);
 }
 
-/// Holds `pending` until the page asks about it.
-pub fn hold(ctx: &Context, pending: Pending) {
-    ctx.data_mut(|data| data.insert_temp(pending_id(), pending));
+/// Holds `asked` until the page asks about it.
+pub fn hold(ctx: &Context, asked: Asked) {
+    asking().hold(ctx, asked);
 }
 
 /// The open question, if any. The answer sends the change or drops it.
 pub fn show(ctx: &Context, commands: &CommandSender) {
-    let Some(pending) = ctx.data(|data| data.get_temp::<Pending>(pending_id())) else {
+    let Some(asked) = asking().get(ctx) else {
         return;
     };
 
-    let unit = pending.unit().as_str().to_owned();
-    let verb = i18n::text(ctx, pending.verb());
+    let unit = asked.unit().as_str().to_owned();
+    let verb = i18n::text(ctx, asked.verb());
     let title = i18n::text_with(
         ctx,
         "services-ask-title",
@@ -87,18 +97,18 @@ pub fn show(ctx: &Context, commands: &CommandSender) {
     let close = i18n::text(ctx, "dialog-close");
 
     let why = i18n::text_with(ctx, "services-ask-why", &[("unit", Arg::from(&unit))]);
-    let cancel = i18n::text(ctx, "services-ask-cancel");
+    let cancel = i18n::text(ctx, "common-cancel");
     let texts = Question {
-        icon: Some(pending.icon()),
+        icon: Some(asked.icon()),
         ..Question::danger(&title, &close, &why, &cancel, &verb)
     };
 
-    let asked = question(ctx, pending_id().with("dialog"), texts);
-    if asked.is_confirmed() {
-        commands.send(pending.command());
+    let answer = question(ctx, asking().dialog(), texts);
+    if answer.is_confirmed() {
+        commands.send(asked.command());
     }
 
-    if asked.is_done() {
-        ctx.data_mut(|data| data.remove::<Pending>(pending_id()));
+    if answer.is_done() {
+        asking().release(ctx);
     }
 }

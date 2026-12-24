@@ -11,10 +11,9 @@ use toolbox_services::home::{Check, Overview};
 use crate::i18n;
 use crate::i18n::Arg;
 
-/// The ids are literals, so grep and the catalog checks see each one.
 /// `None` for a check that never passes alone, as the last update's
 /// reading only ever fails.
-pub(super) const fn check_id(check: Check) -> Option<&'static str> {
+const fn check_id(check: Check) -> Option<&'static str> {
     match check {
         Check::Updates => Some("home-check-updates"),
         Check::Aur => Some("home-check-aur"),

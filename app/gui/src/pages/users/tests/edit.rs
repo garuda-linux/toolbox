@@ -1,10 +1,11 @@
 use egui::accesskit::Role;
-use egui_kittest::kittest::Queryable as _;
+use egui_kittest::kittest::{NodeT as _, Queryable as _};
 use toolbox_core::features::users::account::AccountEdit;
-use toolbox_plan::{FullName, HomeChange, HomeDirectory, HomeFiles};
+use toolbox_plan::{FullName, HomeChange, HomeDirectory, HomeFiles, ShellPath};
+use toolbox_state::accounts::Accounts;
 
 use super::dialogs::type_into;
-use super::{name, page, sent, unlocked};
+use super::{name, page, page_on, sent, system, unlocked};
 use crate::command::{Command, UserEdit};
 
 fn edit_dialog(row: &str, user: &str) -> super::Shown {
@@ -14,6 +15,25 @@ fn edit_dialog(row: &str, user: &str) -> super::Shown {
     harness.get_by_label(&format!("Edit {user}…")).click();
     harness.run();
     harness
+}
+
+/// `/etc/shells` does not list `nologin`, which an account may still have.
+#[test]
+fn a_shell_the_list_lacks_shows_by_its_path() {
+    let mut snapshot = system();
+    let mut accounts = snapshot.part::<Accounts>().unwrap().clone();
+    accounts.users[0].shell = Ok(ShellPath::new("/usr/bin/nologin").unwrap());
+    snapshot.insert(accounts);
+
+    let mut harness = page_on(snapshot, unlocked());
+    harness.get_by_label("Edit ada…").click();
+    harness.run();
+
+    let shell = harness.get_by_role_and_label(Role::ComboBox, "Login shell");
+    assert_eq!(
+        shell.accesskit_node().value().as_deref(),
+        Some("/usr/bin/nologin")
+    );
 }
 
 #[test]
@@ -118,4 +138,24 @@ fn the_move_choice_shows_once_the_home_folder_changed() {
             },
         })]
     );
+}
+
+/// usermod would write the path and then fail to move the files.
+#[test]
+fn files_moved_into_the_home_folder_they_lie_in_say_why_they_stay() {
+    let refusal = "The files cannot move to a folder inside or around the current home folder.";
+    let mut harness = edit_dialog("ada, Ada Lovelace", "ada");
+
+    type_into(&mut harness, Role::TextInput, "Home folder", "/sub");
+    assert!(harness.query_by_label(refusal).is_none());
+
+    harness
+        .get_by_role_and_label(Role::CheckBox, "Move the files to the new folder")
+        .click();
+    harness.run();
+    assert!(harness.query_by_label(refusal).is_some());
+
+    harness.get_by_label("Queue Changes").click();
+    harness.run();
+    assert_eq!(sent(&harness), []);
 }

@@ -5,9 +5,10 @@ use std::sync::Arc;
 use egui::accesskit::Role;
 use egui_kittest::kittest::Queryable as _;
 use toolbox_core::ChangeSet;
+use toolbox_core::testing::features::packages::node;
 use toolbox_plan::Toggle;
 use toolbox_state::Snapshot;
-use toolbox_state::packages::{InstallReason, LocalNode, PackageGraph};
+use toolbox_state::packages::{InstallReason, PackageGraph};
 use toolbox_state::parts::{InstalledPackages, SyncPackages};
 
 use super::searching_firefox;
@@ -22,16 +23,6 @@ fn catalogs() -> Catalogs {
     Catalogs::load(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/catalog"))
 }
 
-fn node(name: &str, depends: &[&str], reason: InstallReason) -> LocalNode {
-    LocalNode {
-        name: name.parse().unwrap(),
-        depends: depends.iter().map(|&dep| dep.to_owned()).collect(),
-        provides: Vec::new(),
-        optional: Vec::new(),
-        reason,
-    }
-}
-
 /// Firefox alone pulled in `efibootmgr`, so the removal is refused.
 fn firefox_takes_efibootmgr() -> Snapshot {
     let mut snapshot = Snapshot::default();
@@ -41,8 +32,8 @@ fn firefox_takes_efibootmgr() -> Snapshot {
     ])));
     snapshot.insert(SyncPackages(BTreeSet::from(["firefox".parse().unwrap()])));
     snapshot.insert(PackageGraph(vec![
-        node("firefox", &["efibootmgr"], InstallReason::Explicit),
-        node("efibootmgr", &[], InstallReason::Dependency),
+        node("firefox", InstallReason::Explicit, &["efibootmgr"]),
+        node("efibootmgr", InstallReason::Dependency, &[]),
     ]));
     snapshot
 }
@@ -50,7 +41,7 @@ fn firefox_takes_efibootmgr() -> Snapshot {
 #[test]
 fn a_refused_switch_shows_why_until_dismissed() {
     let snapshot = firefox_takes_efibootmgr();
-    let mut pages = TogglePages::new(Arc::new(catalogs()));
+    let mut pages = TogglePages::new(Arc::new(catalogs()), egui::Context::default());
     let handled = pages.handle(
         &AppCommand::Discover(DiscoverCommand::Toggle {
             app: toolbox_plan::EntryId::new("firefox").unwrap(),

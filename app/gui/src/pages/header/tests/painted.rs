@@ -10,7 +10,7 @@ use egui::accesskit::Role;
 use egui::{Rect, Shape, vec2};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
-use toolbox_gui_kit::widgets::{icon_button_padding, tab_pill_inset};
+use toolbox_gui_kit::widgets::{ICON_PADDING, PILL_INSET};
 use toolbox_state::Snapshot;
 
 use super::{GROUP_GAP, MEDIUM, SMALLEST, WIDE, same_row, services_header, sort_caption};
@@ -100,7 +100,7 @@ fn tabs<S>(harness: &Harness<'_, S>, labels: [&str; 2]) -> Rect {
         .iter()
         .map(|label| rect_of(harness, Role::RadioButton, label))
         .fold(Rect::NOTHING, Rect::union)
-        .shrink2(vec2(tab_pill_inset(), 0.0))
+        .shrink2(vec2(PILL_INSET, 0.0))
 }
 
 /// The sort group runs from its caption to the end of its dropdown.
@@ -146,7 +146,7 @@ fn misses(page: &str, width: f32, mut groups: Vec<Group>) -> Vec<String> {
 fn wanted(left: &str, right: &str) -> f32 {
     match (left, right) {
         // 8 px painted would overlap the rects, so they touch instead.
-        ("tabs", "refresh") => tab_pill_inset() + icon_button_padding(),
+        ("tabs", "refresh") => PILL_INSET + ICON_PADDING,
         _ => GROUP_GAP,
     }
 }
@@ -246,17 +246,25 @@ fn the_locales_toolbar_paints_its_groups_eight_px_apart_on_either_tab() {
         for packs in [false, true] {
             let harness = locales(width, packs);
             let search = painted_node(&harness, Role::TextInput, "Search locales and packs");
-            let mut groups = vec![
-                ("search", search),
+            let mut own = vec![("search", search)];
+            if packs {
+                own.push(("sort", sort(&harness, "Sort language packs")));
+            }
+
+            let mut beside = vec![
                 ("tabs", tabs(&harness, ["Locales", "Language Packs"])),
                 ("refresh", read_again(&harness)),
             ];
 
-            if packs {
-                groups.push(("sort", sort(&harness, "Sort language packs")));
+            // Beside the sort the search would be too narrow there, so both
+            // go under the title.
+            if packs && width == SMALLEST {
+                missed.extend(misses("Locales", width, own));
+            } else {
+                beside.extend(own);
             }
 
-            missed.extend(misses("Locales", width, groups));
+            missed.extend(misses("Locales", width, beside));
         }
     }
 

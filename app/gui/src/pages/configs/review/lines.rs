@@ -1,16 +1,13 @@
-//! The review's diff split into rows once per comparison: what each line
-//! is, its numbers in the file as it is and as edited, and how wide the
-//! widest line is. The view then lays out only the rows in sight, and its
-//! sideways extent is known before a long line scrolls into view.
+//! The review's diff rows, measured once per comparison: how wide the
+//! widest line is and how many digits the numbers take. The view then
+//! lays out only the rows in sight, and its sideways extent is known
+//! before a long line scrolls into view.
 
 #[cfg(test)]
 mod tests;
 
-use std::sync::Arc;
-
-use egui::{Context, Id};
-use toolbox_core::features::configs::diff::{Kind, Row, parse_rows};
-use toolbox_text::OutsideText;
+use toolbox_core::features::configs::diff::{Kind, Row};
+use toolbox_gui_kit::row_cache::RowCache;
 
 /// egui lays a tab out as this many spaces.
 const TAB_COLUMNS: usize = 4;
@@ -24,8 +21,8 @@ pub struct Rows {
 }
 
 impl Rows {
-    pub fn parse(plain: &OutsideText) -> Self {
-        let lines = parse_rows(plain);
+    pub fn of(lines: &[Row]) -> Self {
+        let lines = lines.to_vec();
 
         let widest = lines
             .iter()
@@ -49,20 +46,9 @@ impl Rows {
     }
 }
 
-/// The rows of `plain`, split again only for a new `comparison`, so a
-/// frame compares a number and not the whole diff.
-pub fn cached(ctx: &Context, comparison: u64, plain: &OutsideText) -> Arc<Rows> {
-    let id = Id::unique("toolbox_gui::configs::review::rows");
-    let kept = ctx.data(|data| data.get_temp::<(u64, Arc<Rows>)>(id));
-
-    if let Some((_, rows)) = kept.filter(|(split, _)| *split == comparison) {
-        return rows;
-    }
-
-    let rows = Arc::new(Rows::parse(plain));
-    ctx.data_mut(|data| data.insert_temp(id, (comparison, Arc::clone(&rows))));
-    rows
-}
+/// The rows, measured again only for a new comparison, so a frame
+/// compares a number and not the whole diff.
+pub type Measured = RowCache<u64, Rows>;
 
 fn columns(text: &str) -> usize {
     text.chars()

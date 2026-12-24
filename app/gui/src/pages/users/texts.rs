@@ -34,10 +34,10 @@ pub(super) fn mismatch(ctx: &Context) -> Cow<'static, str> {
     i18n::text(ctx, "users-password-mismatch")
 }
 
-/// The ids are literals, so grep and the catalog checks see each one.
 const fn password_id(problem: InvalidPasswordError) -> &'static str {
     match problem {
         InvalidPasswordError::Empty => "users-password-empty",
+        InvalidPasswordError::Blank => "users-password-blank",
         InvalidPasswordError::TooLong { max: _ } => "users-password-too-long",
         InvalidPasswordError::ControlCharacter => "users-password-control-character",
     }
@@ -54,7 +54,6 @@ pub fn locks(ctx: &Context, locks: &Locks) -> Option<Cow<'static, str>> {
     }
 }
 
-/// The ids are literals, so grep and the catalog checks see each one.
 pub const fn refused_lock_id(refusal: Refusal) -> &'static str {
     match refusal {
         Refusal::Dismissed => "users-locks-dismissed",

@@ -1,18 +1,22 @@
 use std::borrow::Cow;
+use std::sync::Arc;
 
+use egui::text::LayoutJob;
 use egui::{Context, Label, Response, Ui};
+use toolbox_core::ChangeSet;
 use toolbox_core::features::kernels::view::{Module, Row};
 use toolbox_core::features::kernels::{Refusal, may_remove};
 use toolbox_core::features::toggles::shown::Control;
 use toolbox_gui_kit::fonts::{self, SMALL, Weight};
 use toolbox_gui_kit::icons::Icon;
 use toolbox_gui_kit::widgets::{
-    ActionRow, ButtonKind, ListItem, RowState, Tone, actions_stacked, counted_disclosure,
-    highlighted, named_pill_button, pill_button, pill_width, push_height, queued_tag, rich,
+    ActionRow, ButtonKind, ListItem, RowState, Tone, actions_stacked, break_before_pill,
+    counted_disclosure, highlighted, named_pill_button, pill_width, push_height, queued_tag, rich,
     row_height, text_block_height_with,
 };
 use toolbox_gui_kit::{UiExt as _, tokens};
 use toolbox_plan::Toggle;
+use toolbox_state::Snapshot;
 use toolbox_state::kernels::ModuleState;
 use toolbox_state::packages::Origin;
 
@@ -20,21 +24,63 @@ use crate::command::{BootCommand, KernelEdit};
 use crate::i18n;
 use crate::i18n::Arg;
 use crate::pages::PageContext;
+use crate::pages::rows::action_name;
 use crate::pages::toggles::control::{self, Setting};
 
 const LINES: u8 = 2;
 
+/// A row and whether its change button may be pressed. Core refuses the
+/// running kernel and the last one left, so their Remove rests instead of
+/// refusing on click.
+#[derive(Debug)]
+pub struct Listed {
+    pub row: Row,
+    pub removable: bool,
+    /// The description cut as the catalog rows cut theirs. The tooltip
+    /// keeps the whole.
+    pub cut: Option<Arc<LayoutJob>>,
+}
+
+impl Listed {
+    pub fn of(ui: &Ui, row: Row, changes: &ChangeSet, snapshot: &Snapshot) -> Self {
+        let removable = row.control() != Control::Remove
+            || !matches!(
+                may_remove(&row.kernel.name, changes, snapshot),
+                Err(Refusal::Running | Refusal::LastKernel)
+            );
+
+        let description = &row.kernel.description;
+        let cut = (!description.is_empty()).then(|| {
+            let font = fonts::font(ui.style(), Weight::Regular, SMALL);
+            let secondary = tokens::current(ui.ctx()).secondary;
+            Arc::new(control::cut(highlighted(
+                ui,
+                description,
+                "",
+                font,
+                secondary,
+            )))
+        });
+
+        Self {
+            row,
+            removable,
+            cut,
+        }
+    }
+}
+
 /// A row of the list. `Row` and [`ListItem`] both come from other crates,
 /// so the trait goes on this wrapper.
-pub struct Item<'rows>(pub &'rows Row);
+pub struct Item<'rows>(pub &'rows Listed);
 
 impl ListItem for Item<'_> {
     fn key(&self) -> &str {
-        self.0.kernel.name.as_str()
+        self.0.row.kernel.name.as_str()
     }
 
     fn name(&self) -> &str {
-        self.0.kernel.name.as_str()
+        self.0.row.kernel.name.as_str()
     }
 }
 
@@ -47,7 +93,14 @@ pub fn estimate(ui: &Ui) -> f32 {
 /// One kernel as an action row on its section's tile. Its words hold the
 /// description, the versions and what is missing, its buttons the default
 /// and the change.
-pub fn show(ui: &mut Ui, context: &PageContext<'_>, row: &Row, glyph: Icon, state: &RowState) {
+pub fn show(
+    ui: &mut Ui,
+    context: &PageContext<'_>,
+    listed: &Listed,
+    glyph: Icon,
+    state: &RowState,
+) {
+    let row = &listed.row;
     let name = row.kernel.name.as_str();
     let details = row.kernel.is_installed() && row.queued != Some(Toggle::Off);
     let status = status(ui.ctx(), row);
@@ -66,7 +119,7 @@ pub fn show(ui: &mut Ui, context: &PageContext<'_>, row: &Row, glyph: Icon, stat
     words.show_with_body(
         ui,
         |ui| {
-            text(ui, row);
+            text(ui, listed);
             if details {
                 headers(ui, context, row);
                 modules(ui, context, row);
@@ -79,20 +132,11 @@ pub fn show(ui: &mut Ui, context: &PageContext<'_>, row: &Row, glyph: Icon, stat
                 default_slot(ui, state.row);
             }
 
-            // Core refuses the running kernel and the last one left, so
-            // their Remove rests instead of refusing on click.
-            let offered = row.control();
-            let removable = offered != Control::Remove
-                || !matches!(
-                    may_remove(&row.kernel.name, context.changes, context.snapshot),
-                    Err(Refusal::Running | Refusal::LastKernel)
-                );
-
             let shown = control::Shown {
-                control: offered,
-                on: row.wanted,
+                control: row.control(),
+                on: row.wanted(),
                 title: name,
-                enabled: removable && !context.busy,
+                enabled: listed.removable && !context.busy,
                 unknown: false,
                 setting: Setting::Button,
             };
@@ -100,7 +144,7 @@ pub fn show(ui: &mut Ui, context: &PageContext<'_>, row: &Row, glyph: Icon, stat
             if control::show(ui, shown, state) {
                 context.commands.send(KernelEdit::Toggle {
                     kernel: row.kernel.name.clone(),
-                    on: Toggle::from_on(!row.wanted),
+                    on: Toggle::from_on(!row.wanted()),
                 });
             }
         },
@@ -120,36 +164,26 @@ fn default_slot(ui: &mut Ui, row: egui::Id) {
 /// A default kernel's own status comes beside it.
 fn status(ctx: &Context, row: &Row) -> Option<(Cow<'static, str>, Tone)> {
     match row.queued {
-        Some(Toggle::On) => Some((i18n::text(ctx, "kernels-installs"), Tone::Accent)),
-        Some(Toggle::Off) => Some((i18n::text(ctx, "kernels-removes"), Tone::Accent)),
+        Some(Toggle::On) => Some((i18n::text(ctx, "common-installs-with-apply"), Tone::Accent)),
+        Some(Toggle::Off) => Some((i18n::text(ctx, "common-removes-with-apply"), Tone::Accent)),
         None => row
             .running
             .then(|| (i18n::text(ctx, "kernels-running"), Tone::Success)),
     }
 }
 
-fn text(ui: &mut Ui, row: &Row) {
+fn text(ui: &mut Ui, listed: &Listed) {
     let ctx = ui.ctx().clone();
     let tokens = tokens::current(&ctx);
+    let row = &listed.row;
     let kernel = &row.kernel;
 
-    if !kernel.description.is_empty() {
-        // The cut is the catalog rows' own, and the tooltip keeps the whole.
-        let font = fonts::font(ui.style(), Weight::Regular, SMALL);
-        let cut = control::cut(highlighted(
-            ui,
-            &kernel.description,
-            "",
-            font,
-            tokens.secondary,
-        ));
-
-        ui.add(Label::new(cut).wrap())
-            .on_hover_text(kernel.description.as_str());
+    if let Some(cut) = &listed.cut {
+        ui.add(Label::new(Arc::clone(cut)).wrap());
     }
 
     let mut version = match &kernel.origin {
-        Origin::Foreign => i18n::text_with(
+        Origin::Foreign | Origin::Unread => i18n::text_with(
             &ctx,
             "kernels-version-local",
             &[("version", Arg::from(&kernel.version))],
@@ -218,7 +252,7 @@ fn headers(ui: &mut Ui, context: &PageContext<'_>, row: &Row) {
     ui.add_space(ui.tokens().sizes.tight_gap);
     tags_line(ui, true, |ui| {
         queued_tag(ui, &i18n::text(&ctx, state), tone);
-        if waiting_button(ui, context, &i18n::text(&ctx, action)).clicked() {
+        if waiting_button(ui, context, action, row).clicked() {
             context.commands.send(KernelEdit::Headers {
                 kernel: row.kernel.name.clone(),
                 on: Toggle::from_on(!queued),
@@ -245,7 +279,10 @@ fn modules(ui: &mut Ui, context: &PageContext<'_>, row: &Row) {
     tags_line(ui, unbuilt, |ui| {
         let title = i18n::text(&ctx, "kernels-modules");
         let count = row.modules.len().to_string();
-        if counted_disclosure(ui, &title, &count, open).clicked() {
+        let fold = counted_disclosure(ui, &title, &count, open);
+        let spoken = format!("{title} {count}");
+        let name = action_name(&ctx, &spoken, row.kernel.name.as_str());
+        if fold.accessible_name(name).clicked() {
             ctx.data_mut(|data| data.insert_temp(id, !open));
         }
 
@@ -277,7 +314,6 @@ fn modules(ui: &mut Ui, context: &PageContext<'_>, row: &Row) {
 }
 
 fn builds_button(ui: &mut Ui, context: &PageContext<'_>, row: &Row) {
-    let ctx = ui.ctx().clone();
     let queued = row.builds_queued();
     let action = if queued {
         "kernels-unqueue-builds"
@@ -285,7 +321,7 @@ fn builds_button(ui: &mut Ui, context: &PageContext<'_>, row: &Row) {
         "kernels-queue-builds"
     };
 
-    if waiting_button(ui, context, &i18n::text(&ctx, action)).clicked() {
+    if waiting_button(ui, context, action, row).clicked() {
         context.commands.send(KernelEdit::Builds {
             kernel: row.kernel.name.clone(),
             on: Toggle::from_on(!queued),
@@ -317,15 +353,15 @@ fn tags_line(ui: &mut Ui, with_button: bool, add: impl FnOnce(&mut Ui)) {
     });
 }
 
-fn waiting_button(ui: &mut Ui, context: &PageContext<'_>, text: &str) -> Response {
-    // The enabled scope below is a child that never wraps, so the line
-    // breaks here when the pill would not fit.
-    if ui.available_size_before_wrap().x < pill_width(ui, text) {
-        ui.end_row();
-    }
+fn waiting_button(ui: &mut Ui, context: &PageContext<'_>, id: &str, row: &Row) -> Response {
+    let text = i18n::text(ui.ctx(), id);
+    let name = action_name(ui.ctx(), &text, row.kernel.name.as_str());
 
-    ui.enabled_ui(!context.busy, |ui| pill_button(ui, text, ButtonKind::Soft))
-        .inner
+    break_before_pill(ui, &text);
+    ui.enabled_ui(!context.busy, |ui| {
+        named_pill_button(ui, &text, ButtonKind::Soft, &name)
+    })
+    .inner
 }
 
 /// Opens Boot options with this kernel's menu entry offered as the

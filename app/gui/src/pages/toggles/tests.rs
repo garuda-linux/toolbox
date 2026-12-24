@@ -1,9 +1,12 @@
 mod artwork;
 mod elsewhere;
+mod first_read;
 mod grammar;
 mod leads;
 mod lefts;
+mod narrow;
 mod pictures;
+mod refused;
 mod tops;
 
 use std::collections::BTreeSet;
@@ -246,8 +249,16 @@ fn the_all_chip_counts_every_section_and_follows_the_search() {
 #[test]
 fn a_section_heading_counts_as_its_chip_does() {
     let harness = page(CatalogId::Components, "");
+    let chips = chip_counts(&harness);
+    let (_, on, total) = chips
+        .iter()
+        .find(|chip| chip.0 == "Audio")
+        .expect("the Audio chip");
 
-    assert_eq!(heading_count(&harness, "Audio").as_deref(), Some("0/8"));
+    assert_eq!(
+        heading_count(&harness, "Audio"),
+        Some(format!("{on}/{total}"))
+    );
 }
 
 #[test]

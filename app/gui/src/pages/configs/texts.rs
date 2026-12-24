@@ -4,9 +4,7 @@ use egui::Context;
 use toolbox_catalog::LoadProblem;
 use toolbox_core::features::RefusalText as _;
 use toolbox_core::features::configs::EntryRow;
-use toolbox_core::features::configs::session::{
-    EditedFile, Phase, Problem, ProblemCode, Session, Stage,
-};
+use toolbox_core::features::configs::session::{Edited, Editing, Problem, ProblemCode, Session};
 use toolbox_plan::FetchRefusal;
 use toolbox_state::configs::Link;
 
@@ -41,11 +39,13 @@ pub(super) fn view_problem(ctx: &Context, code: ProblemCode, path: &str) -> Cow<
         | ProblemCode::EditorFailed
         | ProblemCode::WriteFailed
         | ProblemCode::CopyFailed
+        | ProblemCode::EditNotText
+        | ProblemCode::EditTooLarge
+        | ProblemCode::EditUnread
         | ProblemCode::ReadFailed
         | ProblemCode::NoHome
         | ProblemCode::Cancelled
         | ProblemCode::HelperStart
-        | ProblemCode::HelperTimedOut
         | ProblemCode::HelperTooLong
         | ProblemCode::HelperPkexec
         | ProblemCode::HelperEnded
@@ -82,11 +82,13 @@ pub(super) fn review_problem(ctx: &Context, code: ProblemCode, path: &str) -> Co
         | ProblemCode::Busy
         | ProblemCode::EditorFailed
         | ProblemCode::CopyFailed
+        | ProblemCode::EditNotText
+        | ProblemCode::EditTooLarge
+        | ProblemCode::EditUnread
         | ProblemCode::ReadFailed
         | ProblemCode::NoHome
         | ProblemCode::Cancelled
         | ProblemCode::HelperStart
-        | ProblemCode::HelperTimedOut
         | ProblemCode::HelperTooLong
         | ProblemCode::HelperPkexec
         | ProblemCode::HelperEnded
@@ -126,11 +128,13 @@ const fn restated(code: ProblemCode) -> bool {
         | ProblemCode::EditorFailed
         | ProblemCode::WriteFailed
         | ProblemCode::CopyFailed
+        | ProblemCode::EditNotText
+        | ProblemCode::EditTooLarge
+        | ProblemCode::EditUnread
         | ProblemCode::ReadFailed
         | ProblemCode::NoHome
         | ProblemCode::Cancelled
         | ProblemCode::HelperStart
-        | ProblemCode::HelperTimedOut
         | ProblemCode::HelperTooLong
         | ProblemCode::HelperPkexec
         | ProblemCode::HelperEnded
@@ -143,58 +147,67 @@ const fn restated(code: ProblemCode) -> bool {
 /// What the page says while an edit runs or after it ended. `None`
 /// without an edit, or while it waits in the review dialog.
 pub fn status(ctx: &Context, session: &Session) -> Option<Cow<'static, str>> {
-    let path = path(session.path());
-    let id = match session.phase() {
-        Phase::Idle => return None,
-        Phase::Failed => {
-            return session
-                .problem()
-                .map(|failed| problem(ctx, failed.code, &path));
+    let (id, path, word) = match session {
+        Session::Idle => return None,
+        Session::Failed(path, failed) => {
+            return Some(problem(ctx, failed.code, &path.to_string()));
         }
-        Phase::Reading => "configs-status-reading",
-        Phase::Starting(Stage::Editor { cancelled: _ })
-        | Phase::Running(Stage::Editor { cancelled: _ }) => "configs-status-editing",
-        Phase::Starting(Stage::Write) | Phase::Running(Stage::Write) => "configs-status-writing",
-        Phase::Comparing(_) => "configs-status-comparing",
-        Phase::Review => "configs-status-review",
-        Phase::Saved => "configs-status-saved",
-        Phase::Unchanged => "configs-status-unchanged",
+        Session::Reading(path) => ("configs-status-reading", path, None),
+        Session::Editing(
+            Editing {
+                edit,
+                before: _,
+                cancelled: _,
+            },
+            _,
+        ) => {
+            let editor = Arg::from(edit.editor.program().name());
+            (
+                "configs-status-editing",
+                &edit.path,
+                Some(("editor", editor)),
+            )
+        }
+        Session::Comparing(edit, _) | Session::Rereading(Edited { edit, changes: _ }) => {
+            ("configs-status-comparing", &edit.path, None)
+        }
+        Session::Review(edited, _) => ("configs-status-review", &edited.edit.path, None),
+        Session::Writing(edited, _) => ("configs-status-writing", &edited.edit.path, None),
+        Session::Saved { path, backup } => {
+            let backup = Arg::from(backup.as_str());
+            ("configs-status-saved", path, Some(("backup", backup)))
+        }
+        Session::Unchanged(path) => ("configs-status-unchanged", path, None),
     };
 
-    let editor = session
-        .editor()
-        .map(|editor| editor.program().name())
-        .unwrap_or_default();
-
-    let backup = session.backup().unwrap_or_default();
-    let words = [
-        ("path", Arg::from(path.as_str())),
-        ("editor", Arg::from(editor)),
-        ("backup", Arg::from(backup.as_str())),
-    ];
+    let path = path.to_string();
+    let words: Vec<_> = word
+        .into_iter()
+        .chain([("path", Arg::from(path.as_str()))])
+        .collect();
 
     Some(i18n::text_with(ctx, id, &words))
 }
 
 /// The one status line of a row: why it is not edited, that it is only
-/// shown, that saving needs a password, or where its link leads.
+/// shown, or where its link leads.
 pub(super) fn row_status(ctx: &Context, row: &EntryRow) -> Cow<'static, str> {
     let link = row.link();
     let id = match link.and_then(|link| link.refusal) {
-        None if row.read_only => "configs-read-only",
-        None => "",
-        Some(FetchRefusal::Dangling) => "configs-not-edited-dangling",
-        Some(FetchRefusal::NotRegular) => "configs-not-edited-not-regular",
+        None if row.read_only => Some("configs-read-only"),
+        None => None,
+        Some(FetchRefusal::Dangling) => Some("configs-not-edited-dangling"),
+        Some(FetchRefusal::NotRegular) => Some("configs-not-edited-not-regular"),
         Some(
             FetchRefusal::Outside
             | FetchRefusal::Missing
             | FetchRefusal::Link
             | FetchRefusal::TooLarge
             | FetchRefusal::NotText,
-        ) => "configs-not-edited-outside",
+        ) => Some("configs-not-edited-outside"),
     };
 
-    if !id.is_empty() {
+    if let Some(id) = id {
         return i18n::text(ctx, id);
     }
 
@@ -214,16 +227,8 @@ pub fn link(ctx: &Context, link: &Link) -> Cow<'static, str> {
 }
 
 pub fn unreadable(ctx: &Context, problem: &LoadProblem) -> (Cow<'static, str>, String) {
-    let detail = problem
-        .problems
-        .iter()
-        .map(|failed| catalog_texts::file(ctx, failed))
-        .collect::<Vec<_>>()
-        .join("\n");
-
-    (i18n::text(ctx, "configs-unreadable"), detail)
-}
-
-pub fn path(path: Option<&EditedFile>) -> String {
-    path.map(EditedFile::to_string).unwrap_or_default()
+    (
+        i18n::text(ctx, "configs-unreadable"),
+        catalog_texts::files(ctx, problem),
+    )
 }

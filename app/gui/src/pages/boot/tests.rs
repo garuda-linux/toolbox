@@ -129,7 +129,7 @@ fn the_timeout_steps_by_a_second_and_switches_flip() {
 
     assert_eq!(
         sent(&harness),
-        [edit(Edit::Timeout(6)), edit(Edit::Submenus(false))]
+        [edit(Edit::Timeout(6)), edit(Edit::Submenus(Toggle::Off))]
     );
 }
 

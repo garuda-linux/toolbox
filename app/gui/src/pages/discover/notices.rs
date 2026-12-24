@@ -4,22 +4,22 @@
 use egui::Ui;
 use toolbox_catalog::LoadProblem;
 use toolbox_gui_kit::UiExt as _;
-use toolbox_gui_kit::widgets::{Tone, banner};
+use toolbox_gui_kit::widgets::{Tone, banner, no_banner};
 use toolbox_state::parts::InstalledPackages;
 
 use super::super::PageContext;
 use super::super::rows::{read_again_banner, refused_page_banner};
-use super::super::toggles::{self, has_banner};
+use super::super::toggles::has_banner;
 use crate::command::AppCommand;
-use crate::i18n;
 use crate::i18n::Arg;
 use crate::page::PageId;
 use crate::toggle_pages::TogglePages;
+use crate::{catalog_texts, i18n};
 
 pub fn notices(ui: &mut Ui, context: &PageContext<'_>, problem: Option<&LoadProblem>) {
     let ctx = ui.ctx().clone();
     if let Some(problem) = problem {
-        let reason = i18n::text(&ctx, toggles::problem_id(problem.code));
+        let reason = catalog_texts::files(&ctx, problem);
         let text = i18n::text_with(
             &ctx,
             "discover-problem-reason",
@@ -29,6 +29,8 @@ pub fn notices(ui: &mut Ui, context: &PageContext<'_>, problem: Option<&LoadProb
         banner(ui, Tone::Warning, &text, &[]);
 
         ui.add_space(ui.tokens().sizes.card_gap);
+    } else {
+        no_banner(ui);
     }
 
     let refused = context
@@ -36,13 +38,7 @@ pub fn notices(ui: &mut Ui, context: &PageContext<'_>, problem: Option<&LoadProb
         .app_refusal()
         .filter(|refused| has_banner(refused));
 
-    refused_page_banner(
-        ui,
-        context,
-        refused,
-        Tone::Warning,
-        (PageId::Discover, "toggles-dismiss"),
-    );
+    refused_page_banner(ui, context, refused, Tone::Warning, PageId::Discover);
 
     // Without the installed packages every switch shows off, and switching
     // an installed app on would queue nothing.
@@ -53,5 +49,7 @@ pub fn notices(ui: &mut Ui, context: &PageContext<'_>, problem: Option<&LoadProb
         }
 
         ui.add_space(ui.tokens().sizes.card_gap);
+    } else {
+        no_banner(ui);
     }
 }

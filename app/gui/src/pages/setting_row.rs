@@ -14,19 +14,53 @@ const SWITCH_ROOM: f32 = super::rows::SWITCH_WIDTH + tokens::Sizes::DEFAULT.card
 /// rest instead of wrapping beside empty room.
 const WIDE_SHARE: f32 = 0.4;
 
-/// The words of one row: its title, what it does, and a note below when
-/// one is due. `queued` is the tag beside the title of a row whose change
-/// waits for Apply.
-#[derive(Debug)]
+/// The words of one row: its title and the lines it has besides.
+#[derive(Clone, Copy, Debug)]
+#[must_use = "the words show nothing until a row draws them"]
 pub struct Words<'a> {
-    pub title: &'a str,
-    pub description: &'a str,
-    pub note: Option<&'a str>,
-    pub queued: Option<&'a str>,
+    title: &'a str,
+    description: Option<&'a str>,
+    note: Option<&'a str>,
+    queued: Option<&'a str>,
+    current: Option<&'a str>,
+}
+
+impl<'a> Words<'a> {
+    pub const fn new(title: &'a str) -> Self {
+        Self {
+            title,
+            description: None,
+            note: None,
+            queued: None,
+            current: None,
+        }
+    }
+
+    /// What the setting does, under the title.
+    pub const fn description(mut self, description: &'a str) -> Self {
+        self.description = Some(description);
+        self
+    }
+
+    /// A warning below the other lines, when one is due.
+    pub const fn note(mut self, note: Option<&'a str>) -> Self {
+        self.note = note;
+        self
+    }
+
+    /// The tag beside the title of a row whose change waits for Apply.
+    pub const fn queued(mut self, queued: Option<&'a str>) -> Self {
+        self.queued = queued;
+        self
+    }
+
     /// What the setting holds now, such as a chosen file, as a line under
     /// the description. A long one is cut with "…" and shows whole in a
     /// tooltip.
-    pub current: Option<&'a str>,
+    pub const fn current(mut self, current: &'a str) -> Self {
+        self.current = Some(current);
+        self
+    }
 }
 
 /// The switch of a [`switch_row`]. A disabled one shows `on` and takes no
@@ -112,14 +146,9 @@ pub fn stated_row(
                     }
                 });
 
-                if !words.description.is_empty() {
-                    let description = rich(
-                        ui,
-                        words.description,
-                        Weight::Regular,
-                        SMALL,
-                        tokens.secondary,
-                    );
+                if let Some(description) = words.description {
+                    let description =
+                        rich(ui, description, Weight::Regular, SMALL, tokens.secondary);
 
                     ui.add(Label::new(description).wrap());
                 }

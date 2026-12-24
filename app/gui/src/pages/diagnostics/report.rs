@@ -7,11 +7,11 @@ use std::borrow::Cow;
 use egui::{Label, ScrollArea, TextStyle, Theme, Ui};
 use jiff::tz::TimeZone;
 use toolbox_gui_kit::fonts::{BODY, SMALL, Weight};
+use toolbox_gui_kit::row_cache::RowCache;
 use toolbox_gui_kit::terminal_colors::Ansi;
-use toolbox_gui_kit::theme::show_scroll_rows;
+use toolbox_gui_kit::theme::{show_scroll_rows, shows_new_subject};
 use toolbox_gui_kit::widgets::{SearchTexts, padded_card, pill_width, rich, search_field};
 use toolbox_gui_kit::{UiExt as _, palette};
-use toolbox_pty::Run;
 use toolbox_services::diagnostics::view::{self, Row};
 
 use super::DiagnosticsPage;
@@ -19,6 +19,7 @@ use crate::diagnostics::Diagnostics;
 use crate::i18n;
 use crate::i18n::Arg;
 use crate::pages::PageContext;
+use crate::pages::search_empty::search_empty_state;
 use crate::share::rows::{character_count, layout};
 
 /// The view never shrinks below this, in points, even at the bottom of a
@@ -27,17 +28,14 @@ const MIN_HEIGHT: f32 = 240.0;
 
 const SEARCH_WIDTH: f32 = 200.0;
 
-/// The rows of the last frame, kept while the report, the search and the
-/// width do not change: finding them reads every line.
-#[derive(Debug, Default)]
-pub struct Shown {
-    key: (usize, usize, String, Option<usize>),
-    rows: Vec<Row>,
-}
+/// The rows of the last frame, kept while the report's revision, the search
+/// and the width do not change: finding them reads every line.
+pub type Shown = RowCache<(u64, usize), Vec<Row>>;
 
 impl DiagnosticsPage {
     pub(super) fn report(&mut self, ui: &mut Ui, context: &PageContext<'_>) {
-        let lines = context.service::<Diagnostics>().lines();
+        let diagnostics = context.service::<Diagnostics>();
+        let lines = diagnostics.lines();
         let palette = palette::current(ui.ctx());
         let ansi = Ansi::of(&palette, Theme::from_dark_mode(ui.visuals().dark_mode));
         let font = TextStyle::Monospace.resolve(ui.style());
@@ -65,27 +63,39 @@ impl DiagnosticsPage {
             // Lines always wrap, as in the upload preview, so the report
             // never scrolls sideways.
             let glyph = ui.fonts_mut(|fonts| fonts.glyph_width(&font, 'M'));
-            let columns = character_count(ui.available_width() / glyph.max(1.0));
-            let rows = self.rows(lines, Some(columns));
+            let beside_bar = ui.available_width() - ui.spacing().scroll.allocated_width();
+            let columns = character_count(beside_bar / glyph.max(1.0));
+            let rest = (diagnostics.revision(), columns);
+            let rows = self.shown.get(&[&self.query], rest, || {
+                view::rows(lines, &self.query, columns)
+            });
 
-            // show_rows counts the spacing of this ui between rows.
+            if rows.is_empty() && !self.query.trim().is_empty() {
+                if search_empty_state(ui, &self.query, "") {
+                    self.query.clear();
+                }
+
+                return;
+            }
+
+            let mut area = ScrollArea::vertical()
+                .id_salt("diagnostics-report")
+                .auto_shrink([false, true])
+                .max_height(height);
+
+            let subject = (diagnostics.revision(), self.query.trim());
+            if shows_new_subject(ui, "diagnostics-report", subject) {
+                area = area.vertical_scroll_offset(0.0);
+            }
+
             ui.spacing_mut().item_spacing.y = 0.0;
-            show_scroll_rows(
-                ui,
-                ScrollArea::vertical()
-                    .id_salt("diagnostics-report")
-                    .auto_shrink([false, true])
-                    .max_height(height),
-                row_height,
-                rows.len(),
-                |ui, shown| {
-                    for row in rows.get(shown).unwrap_or_default() {
-                        let runs = lines.get(row.line).map_or(&[][..], Vec::as_slice);
-                        let job = layout(runs, *row, &font, (&ansi, &palette));
-                        ui.add(Label::new(job).extend());
-                    }
-                },
-            );
+            show_scroll_rows(ui, area, row_height, rows.len(), |ui, shown| {
+                for row in rows.get(shown).unwrap_or_default() {
+                    let runs = lines.get(row.line).map_or(&[][..], Vec::as_slice);
+                    let job = layout(runs, *row, &font, (&ansi, &palette));
+                    ui.add(Label::new(job).extend());
+                }
+            });
         })
         .response
         .widget_info(|| egui::WidgetInfo::labeled(egui::accesskit::Role::Document, true, &*label));
@@ -126,28 +136,6 @@ impl DiagnosticsPage {
             search_field(ui, texts.name, &mut self.query, texts, SEARCH_WIDTH);
             self.report_buttons(ui, context);
         });
-    }
-
-    /// The rows of `lines` for the search and `columns`, found again only
-    /// when one of them changed.
-    fn rows(&mut self, lines: &[Vec<Run>], columns: Option<usize>) -> &[Row] {
-        let (address, length, query, shown_columns) = &self.shown.key;
-        let same = *address == lines.as_ptr().addr()
-            && *length == lines.len()
-            && *query == self.query
-            && *shown_columns == columns;
-
-        if !same {
-            self.shown.rows = view::rows(lines, &self.query, columns);
-            self.shown.key = (
-                lines.as_ptr().addr(),
-                lines.len(),
-                self.query.clone(),
-                columns,
-            );
-        }
-
-        &self.shown.rows
     }
 }
 

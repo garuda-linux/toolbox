@@ -2,7 +2,9 @@ mod chips;
 mod details;
 mod escape;
 mod gaps;
+mod place;
 mod refusal;
+mod sticky;
 mod toolbar;
 
 use std::collections::BTreeSet;

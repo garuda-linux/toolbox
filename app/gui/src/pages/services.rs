@@ -16,7 +16,7 @@ use toolbox_core::features::services::{Counts, Filter, Shown, UnitOrder, counts,
 use toolbox_gui_kit::row_cache::{RowCache, Same};
 use toolbox_gui_kit::widgets::{
     ButtonKind, Chip, RowHeights, RowList, Tone, after_skeleton, banner, card, counted_chips,
-    empty_state, empty_state_action, hold_content, page_toolbar, pill_button, skeleton_rows,
+    empty_state, hold_content, no_banner, page_toolbar, pill_button, skeleton_rows,
 };
 use toolbox_gui_kit::{UiExt as _, icons};
 use toolbox_plan::{UnitScope, VariantArray as _};
@@ -24,12 +24,13 @@ use toolbox_state::services::UnitInfo;
 use unit_row::UnitRow;
 
 use super::header::{TabText, TabbedIds, search, tabbed_header_reading};
-use super::rows::{Look, sort_select};
+use super::rows::{Look, read_again_state, sort_select};
 use super::{PageContext, PageView, plan_running};
 use crate::command::{AppCommand, ServiceCommand};
 use crate::i18n;
 use crate::i18n::Arg;
 use crate::page::PageId;
+use crate::refused::Shown as _;
 use crate::units::{Units, UnitsFailure, UnitsProblem};
 
 /// Placeholder rows while the first list comes, enough to fill a window.
@@ -75,11 +76,6 @@ impl Default for ServicesPage {
 }
 
 impl PageView for ServicesPage {
-    /// A list: the rows take the window's width, as Kirigami's list pages do.
-    fn shape(&self) -> toolbox_gui_kit::widgets::BodyShape {
-        toolbox_gui_kit::widgets::BodyShape::Wide
-    }
-
     fn left(&mut self, ctx: &egui::Context) {
         ask::forget(ctx);
     }
@@ -105,12 +101,11 @@ impl PageView for ServicesPage {
         let listed = context.service::<Units>().get(self.scope);
         let first_load = ui.make_persistent_id(("services-content", self.scope));
         let Some(units) = listed.latest() else {
-            self.idle_filters(ui);
+            self.filters(ui, None);
             ui.add_space(ui.tokens().sizes.header_gap);
             if let Some(failure) = listed.error() {
                 let said = i18n::text(&ctx, failure_text(*failure, self.scope));
-                let again = i18n::text(&ctx, "common-read-again");
-                if empty_state_action(ui, icons::ERROR, &said, "", &again).clicked() {
+                if read_again_state(ui, icons::ERROR, &said, "") {
                     context.commands.send(ServiceCommand::Refresh(self.scope));
                 }
             } else {
@@ -123,16 +118,18 @@ impl PageView for ServicesPage {
         };
 
         let built = self.built(ui, context, units);
-        self.filters(ui, built.counts);
+        self.filters(ui, Some(built.counts));
         ui.add_space(ui.tokens().sizes.header_gap);
         if let Some(failure) = listed.error() {
-            let again = i18n::text(&ctx, "services-refresh");
+            let again = i18n::text(&ctx, "common-read-again");
             let said = i18n::text(&ctx, failure_text(*failure, self.scope));
             if banner(ui, Tone::Error, &said, &[&again]).value == Some(0) {
                 context.commands.send(ServiceCommand::Refresh(self.scope));
             }
 
             ui.add_space(ui.tokens().sizes.header_gap);
+        } else {
+            no_banner(ui);
         }
 
         after_skeleton(ui, first_load, |ui| self.list(ui, context, &built, height));
@@ -140,9 +137,17 @@ impl PageView for ServicesPage {
 }
 
 impl ServicesPage {
-    /// Lists the units of `scope`.
     pub const fn show_scope(&mut self, scope: UnitScope) {
         self.scope = scope;
+    }
+
+    /// Lists every failed unit of the system, whatever was searched before.
+    pub fn show_failed(&mut self) {
+        self.scope = UnitScope::System;
+        self.filter = Filter {
+            search: String::new(),
+            shown: Shown::Failed,
+        };
     }
 
     /// The rows the filter lets through and the chips' counts, from the
@@ -186,7 +191,7 @@ impl ServicesPage {
 
         let list = i18n::text(&ctx, "page-services");
         let _rows = tracing::trace_span!("rows").entered();
-        row::column_caption(ui);
+        row::column_caption(ui, self.scope);
         ui.add_space(ui.tokens().sizes.tight_gap);
         ui.enabled_ui(!context.busy, |ui| {
             RowList::new(("units", self.scope), &list, RowHeights::Fixed(height)).show(
@@ -214,7 +219,7 @@ impl ServicesPage {
 
         let every = i18n::text_with(
             &ctx,
-            "services-show-every",
+            "search-show-all-matches",
             &[("count", Arg::from(counts.all))],
         );
 
@@ -233,12 +238,34 @@ impl ServicesPage {
             title: "page-services",
             subtitle: "page-services-subtitle",
             tabs: "services-scope",
-            refresh: "services-refresh",
         };
 
         let scopes = [UnitScope::System, UnitScope::User];
         let reading = context.service::<Units>().get(self.scope).is_loading();
-        let done = tabbed_header_reading(ui, ids, &scopes, self.scope, reading);
+        let now = (self.scope, reading);
+        let done = tabbed_header_reading(ui, ids, &scopes, now, |ui| {
+            // Search and sort narrow a list, so they show off until one exists.
+            let listed = context
+                .service::<Units>()
+                .get(self.scope)
+                .latest()
+                .is_some();
+
+            page_toolbar(
+                ui,
+                self,
+                |page, ui| {
+                    ui.enabled_ui(listed, |ui| {
+                        let field = &mut page.filter.search;
+                        _ = search(ui, field, "services-search", "services-search");
+                    });
+                },
+                |page, ui| {
+                    ui.enabled_ui(listed, |ui| page.sort(ui));
+                },
+            );
+        });
+
         if let Some(picked) = done.picked {
             self.scope = picked;
         }
@@ -246,50 +273,6 @@ impl ServicesPage {
         if done.refresh {
             context.commands.send(ServiceCommand::Refresh(self.scope));
         }
-
-        // Search and sort narrow a list, so they show off until one exists.
-        let listed = context
-            .service::<Units>()
-            .get(self.scope)
-            .latest()
-            .is_some();
-
-        page_toolbar(
-            ui,
-            self,
-            |page, ui| {
-                ui.enabled_ui(listed, |ui| {
-                    let field = &mut page.filter.search;
-                    _ = search(ui, field, "services-search", "services-search-hint");
-                });
-            },
-            |page, ui| {
-                ui.enabled_ui(listed, |ui| page.sort(ui));
-            },
-        );
-    }
-
-    /// The chips before the first list, all off and counting nothing.
-    fn idle_filters(&self, ui: &mut Ui) {
-        let ctx = ui.ctx().clone();
-        let labels: Vec<_> = Shown::VARIANTS
-            .iter()
-            .map(|&shown| (shown, i18n::text(&ctx, texts::show_id(shown))))
-            .collect();
-
-        let options: Vec<Chip<'_, Shown>> = labels
-            .iter()
-            .map(|(shown, label)| Chip {
-                id: *shown,
-                title: label,
-                count: None,
-            })
-            .collect();
-
-        let current = self.filter.shown;
-        _ = ui.enabled_ui(false, |ui| {
-            counted_chips(ui, "services-shown", &options, current)
-        });
     }
 
     fn sort(&mut self, ui: &mut Ui) {
@@ -301,13 +284,14 @@ impl ServicesPage {
         sort_select(ui, "services-sort", &orders, &mut self.order);
     }
 
-    fn filters(&mut self, ui: &mut Ui, counts: Counts) {
+    /// The chips, off and counting nothing before the first list.
+    fn filters(&mut self, ui: &mut Ui, counts: Option<Counts>) {
         let ctx = ui.ctx().clone();
         let labels: Vec<_> = Shown::VARIANTS
             .iter()
             .map(|&shown| {
                 let label = i18n::text(&ctx, texts::show_id(shown));
-                let count = Some(counts.of(shown).to_string());
+                let count = counts.map(|counts| counts.of(shown).to_string());
                 (shown, label, count)
             })
             .collect();
@@ -321,30 +305,41 @@ impl ServicesPage {
             })
             .collect();
 
-        if let Some(picked) = counted_chips(ui, "services-shown", &options, self.filter.shown).value
-        {
+        let current = self.filter.shown;
+        let picked = ui
+            .enabled_ui(counts.is_some(), |ui| {
+                counted_chips(ui, "services-shown", &options, current).value
+            })
+            .inner;
+
+        if let Some(picked) = picked {
             self.filter.shown = picked;
         }
     }
 }
 
-/// A start, stop or journal that did not run, as another plan ran, until
-/// dismissed.
+/// A start, stop or journal that did not run, as another plan ran, or a
+/// wish the page's rule refused, until dismissed.
 fn refused(ui: &mut Ui, context: &PageContext<'_>) {
     let Some(problem) = context.service::<Units>().problem() else {
+        no_banner(ui);
         return;
     };
 
     let ctx = ui.ctx().clone();
-    let busy = i18n::text(
-        &ctx,
-        match problem {
-            UnitsProblem::Busy => "services-busy",
-        },
-    );
+    let text = match problem {
+        UnitsProblem::Busy => i18n::text(&ctx, "common-busy-not-run"),
+        UnitsProblem::Refused(refusal) => i18n::text(&ctx, texts::refusal(*refusal)),
+        UnitsProblem::Package(refused) => refused.text(&ctx),
+        UnitsProblem::NotListed(unit) => i18n::text_with(
+            &ctx,
+            "services-not-listed",
+            &[("name", Arg::from(unit.as_str()))],
+        ),
+    };
 
-    let dismiss = i18n::text(&ctx, "services-dismiss");
-    if banner(ui, Tone::Warning, &busy, &[&dismiss]).value == Some(0) {
+    let dismiss = i18n::text(&ctx, "common-dismiss");
+    if banner(ui, Tone::Warning, &text, &[&dismiss]).value == Some(0) {
         context
             .commands
             .send(AppCommand::DismissRefusal(PageId::Services));

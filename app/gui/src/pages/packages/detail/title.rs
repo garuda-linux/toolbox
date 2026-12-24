@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use egui::{Color32, Galley, Rect, Sense, Ui, Vec2, pos2, vec2};
+use egui::{Galley, Rect, Sense, Ui, Vec2, pos2, vec2};
 use toolbox_gui_kit::UiExt as _;
 use toolbox_gui_kit::fonts::{self, PAGE_TITLE, Weight};
 use toolbox_plan::PackageName;
@@ -16,9 +16,7 @@ pub(super) fn title_picture_width(ui: &Ui) -> f32 {
 
 /// The capital `H` in the page title's font, which sizes the picture.
 fn capital_letter(ui: &Ui) -> Arc<Galley> {
-    let font = fonts::font(ui.style(), Weight::Regular, PAGE_TITLE);
-    ui.painter()
-        .layout_no_wrap("H".to_owned(), font, Color32::PLACEHOLDER)
+    fonts::capital(ui, fonts::font(ui.style(), Weight::Regular, PAGE_TITLE))
 }
 
 /// As tall as the capitals and starting on their top, so it stands level with

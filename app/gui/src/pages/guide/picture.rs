@@ -24,6 +24,13 @@ const SHADOW: Shadow = Shadow {
     color: egui::Color32::TRANSPARENT,
 };
 
+/// The picture to show large.
+#[derive(Debug)]
+pub(super) struct Enlarged {
+    source: String,
+    description: String,
+}
+
 /// A picture of the guide with its description under it, or a placeholder
 /// when the guide lacks the picture.
 pub(super) fn show(ui: &mut Ui, image: &Image, reader: &mut Reader<'_>) {
@@ -42,7 +49,10 @@ pub(super) fn show(ui: &mut Ui, image: &Image, reader: &mut Reader<'_>) {
         }
 
         if response.clicked() {
-            reader.enlarged = Some((image.src.clone(), image.alt.clone()));
+            reader.enlarged = Some(Enlarged {
+                source: image.src.clone(),
+                description: image.alt.clone(),
+            });
         }
     } else {
         placeholder(ui);
@@ -84,16 +94,21 @@ fn placeholder(ui: &mut Ui) {
     ui.put(rect, egui::Label::new(words));
 }
 
-/// The picture `src` over the page, until it is closed. Returns whether it
+/// `picture` over the page, until it is closed. Returns whether it
 /// is still open.
-pub(super) fn lightbox(ctx: &egui::Context, src: &str, alt: &str) -> bool {
+pub(super) fn lightbox(ctx: &egui::Context, picture: &Enlarged) -> bool {
+    let Enlarged {
+        source,
+        description,
+    } = picture;
+
     let dark = ctx.theme() == egui::Theme::Dark;
-    let Some(bytes) = toolbox_guide::image_for(src, theme(dark)) else {
+    let Some(bytes) = toolbox_guide::image_for(source, theme(dark)) else {
         return false;
     };
 
     let close = i18n::text(ctx, "dialog-close");
-    let outcome = Modal::new(Id::unique("toolbox_gui::guide::lightbox"), alt)
+    let outcome = Modal::new(Id::unique("toolbox_gui::guide::lightbox"), description)
         .title_bar(&close)
         .width(DialogWidth::Window)
         .full_height()
@@ -101,7 +116,7 @@ pub(super) fn lightbox(ctx: &egui::Context, src: &str, alt: &str) -> bool {
             let room = ui.available_size();
             let size = shown_size(bytes, room);
             ui.vertical_centered(|ui| {
-                framed(ui, picture_key(src, dark), bytes, size, alt).clicked()
+                framed(ui, picture_key(source, dark), bytes, size, description).clicked()
             })
             .inner
         });

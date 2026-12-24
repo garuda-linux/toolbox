@@ -10,7 +10,7 @@ use toolbox_state::aur::AurPackage;
 use toolbox_state::packages::{OptionalDependency, PackageDetails};
 
 use super::super::super::Unfolded;
-use super::super::facts::{Fact, Value, grid, installed, joined, web};
+use super::super::facts::{Fact, Value, description, grid, installed, joined, web};
 use super::super::relations::{dependencies, gap, names, optional};
 use crate::dates::day;
 use crate::i18n;
@@ -18,16 +18,13 @@ use crate::i18n;
 const AUR_HOST: &str = "aur.archlinux.org";
 
 pub fn show(ui: &mut Ui, entry: &AurPackage, local: Option<&PackageDetails>) {
+    description(ui, &entry.description);
     let facts = facts(ui.ctx(), entry, local);
     grid(ui, &facts);
 }
 
 fn facts(ctx: &Context, entry: &AurPackage, local: Option<&PackageDetails>) -> Vec<Fact> {
-    let fact = |id: &str, value: Value| Fact {
-        label: i18n::text(ctx, id).into_owned(),
-        value,
-    };
-
+    let fact = |id: &str, value: Value| Fact::new(ctx, id, value);
     let plain = |id: &str, value: String| fact(id, Value::Plain(value));
 
     let maintainer = entry.maintainer.as_ref().map_or_else(
@@ -104,19 +101,14 @@ pub fn relations(
     ui.add_space(space);
     let make = names(
         ui,
-        "packages-aur-make-depends",
+        ("packages-aur-make-depends", &entry.name),
         &entry.make_depends,
         lookup,
         &mut unfolded.make_depends,
     );
 
     ui.add_space(space);
-    let wanted: Vec<OptionalDependency> = entry
-        .opt_depends
-        .iter()
-        .filter_map(|line| split(line))
-        .collect();
-
+    let wanted: Vec<OptionalDependency> = entry.optional().collect();
     let optional = optional(ui, &wanted, lookup, &mut unfolded.optional);
 
     // Provides and conflicts name what the package stands for, never a
@@ -126,7 +118,7 @@ pub fn relations(
     let mut provides_all = true;
     _ = names(
         ui,
-        "packages-info-provides",
+        ("packages-info-provides", &entry.name),
         &entry.provides,
         &nothing,
         &mut provides_all,
@@ -136,21 +128,11 @@ pub fn relations(
     let mut conflicts_all = true;
     _ = names(
         ui,
-        "packages-info-conflicts",
+        ("packages-info-conflicts", &entry.name),
         &entry.conflicts,
         &nothing,
         &mut conflicts_all,
     );
 
     depends.or(make).or(optional)
-}
-
-/// `name: what it adds`, as makepkg writes an optional dependency. A name
-/// no package can have is left out.
-fn split(line: &str) -> Option<OptionalDependency> {
-    let (name, reason) = line.split_once(':').unwrap_or((line, ""));
-    Some(OptionalDependency {
-        name: PackageName::new(name.trim()).ok()?,
-        reason: toolbox_text::plain(reason.trim()),
-    })
 }

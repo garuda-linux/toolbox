@@ -9,10 +9,9 @@ use std::borrow::Cow;
 
 use egui::accesskit::Role;
 use egui::{Align, CornerRadius, Layout, Rect, Sense, Ui, WidgetInfo, vec2};
-use toolbox_core::features::toggles::summary::summary;
 use toolbox_gui_kit::UiExt as _;
 use toolbox_gui_kit::fonts::{SMALL, Weight};
-use toolbox_gui_kit::widgets::{ButtonKind, Select, pill_button, rich};
+use toolbox_gui_kit::widgets::{ButtonKind, Select, pill_button, pill_width, rich};
 
 use super::{SetupPage, Stage};
 use crate::command::UiCommand;
@@ -37,7 +36,7 @@ pub(super) fn stages(ctx: &egui::Context, steps: &Steps) -> Vec<(Stage, Cow<'sta
             &[("number", Arg::from(number)), ("title", Arg::from(title))],
         );
 
-        (Stage::Step(id.to_owned()), name)
+        (Stage::Step(id.clone()), name)
     });
 
     core::iter::once((Stage::Welcome, i18n::text(ctx, "setup-welcome")))
@@ -74,34 +73,38 @@ pub fn bar(
             moved |= go(page, stages, current, false);
         }
 
-        // Next at the right edge, the list centred under the page, so it
-        // stays put while Next changes its words.
+        // The list centred under the page and Next at the right edge, so the
+        // list stays put while Next changes its words. They are drawn in
+        // this order for Tab.
+        let next = text(next_label(ui, context, page));
+        let gap = ui.spacing().item_spacing.x;
+        let end = ui.max_rect().right() - pill_width(ui, &next) - gap;
+        let start = ui.cursor().left();
+        let width = NARROW_CONTROL.min((end - start).max(0.0));
+        let left = (middle - width / 2.0).min(end - width).max(start);
+        ui.add_space(left - start);
+        let names: Vec<_> = stages
+            .iter()
+            .map(|(_, name)| (name.as_ref(), None))
+            .collect();
+
+        if let Some((stage, _)) = Select::new(&text("setup-go-to"), &names)
+            .selected(current)
+            .width(width)
+            .show(ui)
+            .value
+            .and_then(|index| stages.get(index))
+        {
+            page.stage = stage.clone();
+            moved = true;
+        }
+
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-            let next = next_label(context, page);
-            let pressed = pill_button(ui, &text(next), ButtonKind::Primary)
-                .on_hover_text(text("setup-next-key"));
+            let pressed =
+                pill_button(ui, &next, ButtonKind::Primary).on_hover_text(text("setup-next-key"));
 
             if pressed.clicked() {
-                moved |= forward(context, page, stages, current);
-            }
-
-            let width = NARROW_CONTROL.min(ui.available_width());
-            let right = ui.cursor().right();
-            ui.add_space((right - (middle + width / 2.0)).max(0.0));
-            let names: Vec<_> = stages
-                .iter()
-                .map(|(_, name)| (name.as_ref(), None))
-                .collect();
-
-            if let Some((stage, _)) = Select::new(&text("setup-go-to"), &names)
-                .selected(current)
-                .width(width)
-                .show(ui)
-                .value
-                .and_then(|index| stages.get(index))
-            {
-                page.stage = stage.clone();
-                moved = true;
+                moved |= forward(ui, context, page, stages, current);
             }
         });
     });
@@ -193,6 +196,7 @@ const fn share_of(share: f64) -> f32 {
 
 /// Alt+Right and Alt+Left, which the page took from the input.
 pub fn keys(
+    ui: &Ui,
     context: &PageContext<'_>,
     page: &mut SetupPage,
     stages: &[(Stage, Cow<'static, str>)],
@@ -201,7 +205,7 @@ pub fn keys(
     let current = stages.iter().position(|(stage, _)| *stage == page.stage);
     match (next, back) {
         (true, _) => {
-            forward(context, page, stages, current);
+            forward(ui, context, page, stages, current);
         }
         (false, true) => {
             go(page, stages, current, false);
@@ -210,15 +214,21 @@ pub fn keys(
     }
 }
 
-fn next_label(context: &PageContext<'_>, page: &SetupPage) -> &'static str {
+fn next_label(ui: &Ui, context: &PageContext<'_>, page: &mut SetupPage) -> &'static str {
     match page.stage {
-        Stage::Summary if picked(context) => "setup-review",
-        Stage::Summary => "setup-finish",
+        Stage::Summary => {
+            if page.picked(ui, context) {
+                "setup-review"
+            } else {
+                "setup-finish"
+            }
+        }
         Stage::Welcome | Stage::Step(_) | Stage::Success => "setup-next",
     }
 }
 
 fn forward(
+    ui: &Ui,
     context: &PageContext<'_>,
     page: &mut SetupPage,
     stages: &[(Stage, Cow<'static, str>)],
@@ -228,7 +238,7 @@ fn forward(
         return go(page, stages, current, true);
     }
 
-    if picked(context) {
+    if page.picked(ui, context) {
         // A second review after the apply keeps the first mark, or the
         // apply that already ran would never count.
         page.review_at.get_or_insert(context.plans.finished);
@@ -262,13 +272,4 @@ fn go(
 
     page.stage = stage.clone();
     true
-}
-
-fn picked(context: &PageContext<'_>) -> bool {
-    context
-        .catalogs
-        .setup
-        .catalog
-        .as_ref()
-        .is_ok_and(|catalog| !summary(catalog, context.snapshot, context.changes).is_empty())
 }

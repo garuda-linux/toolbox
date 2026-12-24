@@ -2,7 +2,7 @@ use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use egui::accesskit::Role;
-use egui_kittest::kittest::Queryable as _;
+use egui_kittest::kittest::{NodeT as _, Queryable as _};
 use toolbox_plan::Toggle;
 use toolbox_state::Snapshot;
 use toolbox_state::network::Connectivity;
@@ -82,7 +82,7 @@ fn copy_all_ends_at_the_right_edge_as_the_line_buttons_do() {
 
     let all = rect_of(&harness, Role::Button, "Copy All");
     let line = harness
-        .query_all_by_label("Copy This Line")
+        .query_all_by_label_contains("Copy This Line, ")
         .next()
         .expect("a device row")
         .rect();
@@ -113,5 +113,51 @@ fn the_intro_is_inset_from_the_card_edge_as_the_lines_are() {
         "the intro starts at {} and the line at {}",
         intro.left(),
         line.left()
+    );
+}
+
+#[test]
+fn copy_all_keeps_the_focus_as_a_note_above_it_goes() {
+    let mut harness = page();
+    tab(&mut harness, "Hardware");
+    harness
+        .get_by_role_and_label(Role::Button, "Copy All")
+        .focus();
+    harness.run();
+
+    let fixed = network();
+    let mut hardware = fixed.hardware().cloned().unwrap();
+    hardware.usb = Read::Known(Vec::new());
+    harness.state_mut().fixture.services.network = Network::showing(
+        fixed.status().cloned(),
+        Some(Connectivity::Full),
+        Some(hardware),
+        Address::NotAsked,
+    );
+    harness.run();
+
+    assert!(
+        harness
+            .query_by_label_contains("lsusb is not installed")
+            .is_none()
+    );
+    assert!(
+        harness
+            .get_by_role_and_label(Role::Button, "Copy All")
+            .accesskit_node()
+            .is_focused()
+    );
+}
+
+#[test]
+fn devices_still_being_read_show_placeholder_rows() {
+    let mut harness = PageFixture::default().harness(NetworkPage::default());
+    harness.run();
+    tab(&mut harness, "Hardware");
+
+    assert!(
+        harness
+            .query_by_role_and_label(Role::ProgressIndicator, "Reading the devices…")
+            .is_some()
     );
 }

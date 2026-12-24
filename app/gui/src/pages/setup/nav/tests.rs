@@ -1,8 +1,10 @@
+use toolbox_catalog::SectionId;
+
 use super::filled;
 use crate::pages::setup::Stage;
 
 fn step() -> Stage {
-    Stage::Step("audio".to_owned())
+    Stage::Step(SectionId::new("audio").unwrap())
 }
 
 #[test]

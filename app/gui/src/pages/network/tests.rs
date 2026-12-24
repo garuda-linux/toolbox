@@ -385,7 +385,7 @@ fn a_device_copy_button_looks_like_a_button() {
     tab(&mut harness, "Hardware");
 
     let copy = harness
-        .query_all_by_label("Copy This Line")
+        .query_all_by_label_contains("Copy This Line, ")
         .next()
         .expect("a device row")
         .rect()

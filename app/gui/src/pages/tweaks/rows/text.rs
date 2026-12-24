@@ -14,7 +14,6 @@ use crate::i18n;
 use crate::pages::rows::picture_slot;
 use crate::pages::toggles::{control, paint_glyph};
 
-/// The ids are literals, so grep and the catalog checks see each one.
 pub(super) const fn dns_id(dns: DnsProvider) -> &'static str {
     match dns {
         DnsProvider::Default => "tweaks-dns-default",
@@ -57,7 +56,7 @@ fn text(ui: &mut Ui, (id, query): (&str, &Needle), queued: Option<&str>) {
         }
     });
 
-    // The cut is the catalog rows' own, and the tooltip keeps the whole.
+    // The cut is the catalog rows' own.
     let whole = i18n::text(&ctx, &format!("{id}-description"));
     let small = fonts::font(ui.style(), Weight::Regular, SMALL);
     let cut = control::cut(highlighted(
@@ -68,7 +67,7 @@ fn text(ui: &mut Ui, (id, query): (&str, &Needle), queued: Option<&str>) {
         tokens.secondary,
     ));
 
-    ui.add(Label::new(cut).wrap()).on_hover_text(whole);
+    ui.add(Label::new(cut).wrap());
 }
 
 /// Whether `query` is in the title or description of `id`, as the user

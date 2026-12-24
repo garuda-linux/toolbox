@@ -3,9 +3,11 @@ use egui::{CentralPanel, Event, Frame, Theme};
 use egui_kittest::kittest::Queryable as _;
 use egui_kittest::{Harness, SnapshotResults};
 use toolbox_gui_kit::testing::{filled_rects, painted_text};
-use toolbox_guide::{Block, Code};
+use toolbox_guide::{Block, Code, Guide};
 
 use super::super::markdown::{Reader, blocks};
+use super::super::{GuidePage, article};
+use crate::testing::PageFixture;
 
 /// The command `boot-options.md` shows, and a line it could print.
 const CONSOLE: &str = "$ garuda-toolbox boot param add systemd.unit=rescue.target --force\nAdded systemd.unit=rescue.target.";
@@ -138,4 +140,54 @@ fn a_hovered_block_copies_its_text_and_says_so() {
 
     assert!(copied, "the block's text is on the clipboard");
     assert!(*harness.state(), "the page hears of the copy");
+}
+
+/// Blocks are numbered per page, so two pages both have a block 1.
+#[test]
+fn a_block_scrolled_sideways_leaves_the_same_block_of_another_page_at_its_start() {
+    let line = |letter: &str| letter.repeat(200);
+    let source = |letter: &str| format!("# Title\n\n```text\n{}\n```\n", line(letter));
+    let guide = Guide::new(
+        "- [A](a.md)\n- [B](b.md)",
+        &[("a.md", &source("a")), ("b.md", &source("b"))],
+    );
+
+    let fixture = PageFixture::default();
+    let mut harness = toolbox_gui_kit::testing::harness(640.0, 400.0).build_ui_state(
+        move |ui, page: &mut GuidePage| {
+            let rect = ui.max_rect();
+            article::show(ui, rect, &guide, page, &fixture.context());
+        },
+        GuidePage {
+            file: "a.md".to_owned(),
+            ..GuidePage::default()
+        },
+    );
+
+    harness.run();
+
+    let start = |shown: &Harness<'_, GuidePage>, letter: &str| {
+        painted_text(shown, &line(letter))
+            .expect("the block is painted")
+            .pos
+    };
+
+    let first = start(&harness, "a");
+    harness.event(Event::PointerMoved(first + egui::vec2(20.0, 5.0)));
+    harness.event(Event::MouseWheel {
+        unit: egui::MouseWheelUnit::Point,
+        delta: egui::vec2(-150.0, 0.0),
+        modifiers: egui::Modifiers::NONE,
+        phase: egui::TouchPhase::Move,
+        source: egui::MouseWheelSource::Unknown,
+    });
+    harness.run();
+    assert!(
+        start(&harness, "a").x < first.x - 100.0,
+        "the block did not scroll"
+    );
+
+    "b.md".clone_into(&mut harness.state_mut().file);
+    harness.run();
+    assert!((start(&harness, "b").x - first.x).abs() < 0.5);
 }

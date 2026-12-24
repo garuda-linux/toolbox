@@ -1,25 +1,50 @@
 //! The colour scheme pickers beside Theme: one for dark, one for light,
-//! each with System first, which keeps the desktop's colours.
+//! each with System first, which keeps the desktop's colours. A row under
+//! them says why the app's own schemes are missing.
 
 use std::borrow::Cow;
 
 use egui::Ui;
-use toolbox_catalog::{ColourSchemeCatalog, SchemeMode};
+use toolbox_catalog::{ColourSchemeCatalog, LoadProblem, SchemeMode};
 use toolbox_config::Colours;
-use toolbox_gui_kit::palette::{Palette, colour};
+use toolbox_gui_kit::palette::{Palettes, colour};
 use toolbox_gui_kit::widgets::{Place, Select};
 use toolbox_plan::SchemeId;
 
-use super::{NARROW_CONTROL, Send, texts};
-use crate::i18n;
-use crate::pages::setting_row::row;
-use crate::settings::SettingsCommand;
+use super::{NARROW_CONTROL, Sink, texts};
+use crate::pages::setting_row::{Words, row};
+use crate::settings::{SettingsCommand, SettingsView};
+use crate::{catalog_texts, i18n};
 
-pub(super) fn scheme(
+pub(super) fn rows(
+    ui: &mut Ui,
+    schemes: &Result<ColourSchemeCatalog, LoadProblem>,
+    view: &SettingsView<'_>,
+    send: Sink<'_>,
+) {
+    let none = ColourSchemeCatalog::default();
+    let shown = (
+        schemes.as_ref().unwrap_or(&none),
+        &view.settings.colours,
+        view.desktop,
+    );
+
+    scheme(ui, SchemeMode::Dark, shown, send);
+    scheme(ui, SchemeMode::Light, shown, send);
+
+    if let Err(problem) = schemes {
+        let title = i18n::text(ui.ctx(), "settings-schemes-unread");
+        let cause = catalog_texts::files(ui.ctx(), problem);
+        let words = Words::new(&title).description(&cause);
+        row(ui, Place::Rest, &words, 0.0, |_| {});
+    }
+}
+
+fn scheme(
     ui: &mut Ui,
     mode: SchemeMode,
-    (catalog, colours, desktop): (&ColourSchemeCatalog, &Colours, (Palette, Palette)),
-    send: Send<'_>,
+    (catalog, colours, desktop): (&ColourSchemeCatalog, &Colours, Palettes),
+    send: Sink<'_>,
 ) {
     let ctx = ui.ctx().clone();
     let (id, current) = match mode {
@@ -41,8 +66,8 @@ pub(super) fn scheme(
 
     // System keeps the desktop's colours, so its strip shows them.
     let own = match mode {
-        SchemeMode::Dark => desktop.0,
-        SchemeMode::Light => desktop.1,
+        SchemeMode::Dark => desktop.dark,
+        SchemeMode::Light => desktop.light,
     };
 
     let swatches = core::iter::once([own.window, own.text, own.accent]).chain(

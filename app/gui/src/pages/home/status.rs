@@ -9,21 +9,22 @@ use core::convert::Infallible;
 use egui::{Label, Ui};
 use jiff::Timestamp;
 use toolbox_core::features::maintenance::RunNow;
-use toolbox_gui_kit::fonts::{SECTION, SMALL, Weight};
+use toolbox_gui_kit::fonts::{SMALL, Weight};
 use toolbox_gui_kit::icons::Icon;
 use toolbox_gui_kit::widgets::{
-    ActionRow, ButtonKind, Place, Tone, banner, card, card_row, icon_button_width,
-    loading_indicator, refresh_button_busy, rich, run_now_button, split_row,
+    ActionRow, ButtonKind, Place, Tone, banner, card, card_row, icon_button_width, large_heading,
+    loading_indicator, loading_label, no_banner, rich, run_now_button, split_row,
 };
 use toolbox_gui_kit::{Loadable, UiExt as _, tokens};
-use toolbox_services::home::{Check, Overview, Reboot, Row};
-use toolbox_system::{CallError, Host, Status};
+use toolbox_services::home::{Check, Overview, Row};
+use toolbox_system::{CallError, Status};
 
 use super::{HomePage, HomeProblem};
 use crate::command::HomeCommand;
 use crate::i18n;
 use crate::i18n::Arg;
 use crate::pages::PageContext;
+use crate::pages::header::read_again;
 use crate::pages::rows::read_again_banner;
 use crate::reader::ReadError;
 
@@ -31,8 +32,8 @@ pub fn show(
     page: &mut HomePage,
     ui: &mut Ui,
     context: &PageContext<'_>,
-    host: Option<&Host>,
     overview: Option<&Overview<'_>>,
+    shown: &[Row],
 ) {
     let Some(reading) = context.home.status else {
         return;
@@ -50,7 +51,8 @@ pub fn show(
                 context.commands.send(HomeCommand::Refresh);
             }
         } else {
-            ui.loading(&i18n::text(ui.ctx(), "home-checking"));
+            let text = i18n::text(ui.ctx(), "home-checking");
+            loading_label(ui, &text);
         }
 
         return;
@@ -58,8 +60,7 @@ pub fn show(
 
     failures(page, ui, context, overview);
 
-    let reboot = Reboot::of(host);
-    if !overview.attention(reboot) {
+    if shown.is_empty() {
         if overview.failed.is_empty() {
             checks::all_clear(ui, overview);
         }
@@ -69,7 +70,7 @@ pub fn show(
 
     card(ui, |ui| {
         let _rows = tracing::trace_span!("rows").entered();
-        for (index, row) in overview.rows(reboot).into_iter().enumerate() {
+        for (index, row) in shown.iter().copied().enumerate() {
             card_row(ui, Place::at(index), |ui| match row {
                 Row::Updates => rows::updates(page, ui, context, overview),
                 Row::Aur => rows::aur(page, ui, context, overview),
@@ -98,40 +99,26 @@ pub(super) fn overview<'read>(
     }
 }
 
-/// How many rows the status shows, for the greeting's summary.
-pub(super) fn attention_rows(overview: &Overview<'_>, reboot: Reboot) -> usize {
-    overview.rows(reboot).len()
-}
-
 fn heading(
     ui: &mut Ui,
     context: &PageContext<'_>,
     reading: &Loadable<Status, ReadError<Infallible>>,
 ) {
     let ctx = ui.ctx().clone();
-    let tokens = tokens::current(&ctx);
     split_row(
         ui,
         icon_button_width(),
         |ui| {
             ui.horizontal(|ui| {
                 let title = i18n::text(&ctx, "home-status");
-                ui.label(rich(ui, &title, Weight::Bold, SECTION, tokens.text));
+                large_heading(ui, &title, 2);
                 if reading.is_loading() && reading.get().is_some() {
                     loading_indicator(ui, &i18n::text(&ctx, "home-checking"));
                 }
             });
         },
         |ui| {
-            let name = i18n::text(&ctx, "home-refresh");
-            let busy = reading
-                .is_loading()
-                .then(|| i18n::text(&ctx, "common-reading"));
-
-            if refresh_button_busy(ui, &name, busy.as_deref())
-                .value
-                .is_some()
-            {
+            if read_again(ui, reading.is_loading()) {
                 context.commands.send(HomeCommand::Refresh);
             }
         },
@@ -140,6 +127,7 @@ fn heading(
 
 fn restart_problem(ui: &mut Ui, context: &PageContext<'_>) {
     let Some(HomeProblem::Restart(error)) = context.home.problem else {
+        no_banner(ui);
         return;
     };
 
@@ -159,8 +147,6 @@ fn restart_problem(ui: &mut Ui, context: &PageContext<'_>) {
     ui.add_space(ui.tokens().sizes.card_gap);
 }
 
-/// The reasons are a program's words, so they wait behind a button.
-/// The ids are literals, so grep and the catalog checks see each one.
 const fn failed_id(check: Check) -> &'static str {
     match check {
         Check::Updates => "home-failed-updates",
@@ -174,8 +160,10 @@ const fn failed_id(check: Check) -> &'static str {
     }
 }
 
+/// The reasons are a program's words, so they wait behind a button.
 fn failures(page: &mut HomePage, ui: &mut Ui, context: &PageContext<'_>, overview: &Overview<'_>) {
     if overview.failed.is_empty() {
+        no_banner(ui);
         return;
     }
 

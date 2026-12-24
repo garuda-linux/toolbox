@@ -3,7 +3,9 @@
 
 use egui::Ui;
 use toolbox_core::ChangeSet;
-use toolbox_core::features::locales::view::{system_choices, system_queued, system_shown};
+use toolbox_core::features::locales::view::{
+    system_choices, system_queued, system_shown, system_unread,
+};
 use toolbox_gui_kit::UiExt as _;
 use toolbox_gui_kit::row_cache::{RowCache, Same};
 use toolbox_gui_kit::widgets::{Place, Select, card};
@@ -25,7 +27,7 @@ pub struct Choice {
     codes: Vec<LocaleName>,
     names: Vec<String>,
     shown: Option<LocaleName>,
-    /// The widest name, "Not set" and the shown code.
+    /// The widest name, the words for no language and the shown code.
     fitting: f32,
 }
 
@@ -70,7 +72,12 @@ fn build(
 pub fn show(ui: &mut Ui, context: &PageContext<'_>, cache: &mut Choices) {
     let ctx = ui.ctx().clone();
     let (snapshot, changes) = (context.snapshot, context.changes);
-    let unset = i18n::text(&ctx, "locales-system-unset");
+    let unset = if system_unread(snapshot) {
+        i18n::text(&ctx, "locales-system-unread")
+    } else {
+        i18n::text(&ctx, "locales-system-unset")
+    };
+
     let rest = (Same::of(snapshot), context.revision, Look::of(ui));
     let built = cache.get(&[], rest, || build(ui, snapshot, changes, &ctx, &unset));
 
@@ -78,15 +85,11 @@ pub fn show(ui: &mut Ui, context: &PageContext<'_>, cache: &mut Choices) {
     let description = i18n::text(&ctx, "locales-system-detail");
     let queued = system_queued(changes)
         .is_some()
-        .then(|| i18n::text(&ctx, "locales-queued"));
+        .then(|| i18n::text(&ctx, "common-changes-with-apply"));
 
-    let words = Words {
-        current: None,
-        title: &title,
-        description: &description,
-        note: None,
-        queued: queued.as_deref(),
-    };
+    let words = Words::new(&title)
+        .description(&description)
+        .queued(queued.as_deref());
 
     // The whole locale code at a name's end outweighs the 40 % cap.
     let width = built.fitting.max(wide_control(ui));

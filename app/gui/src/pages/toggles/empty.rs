@@ -3,14 +3,15 @@
 //! section and offers to show every match.
 
 use egui::Ui;
+use toolbox_catalog::SectionId;
 use toolbox_gui_kit::widgets::{ButtonKind, empty_state, pill_button};
 use toolbox_gui_kit::{UiExt as _, icons};
 
-use super::LeadChip;
 use super::listed::SectionChip;
+use super::{LeadChip, Pick};
 use crate::i18n;
 use crate::i18n::Arg;
-use crate::pages::search_empty::search_empty_state;
+use crate::pages::search_empty::{echoed, search_empty_state};
 
 /// The section a chip picked, while it hides `matches` entries of other
 /// sections that match the search.
@@ -29,22 +30,20 @@ pub enum Clear {
 /// The picked section and how many entries of the whole page match the
 /// search, when the pick hides all of them. The chips count the matches.
 pub fn elsewhere(
-    picked: Option<&str>,
+    picked: Option<Pick<&SectionId>>,
     leads: &[LeadChip],
     sections: &[SectionChip],
 ) -> Option<Picked> {
-    let picked = picked?;
-    let lead_title = leads
-        .iter()
-        .find(|lead| lead.id == picked)
-        .map(|lead| lead.title.clone().into_owned());
-
-    let title = lead_title.or_else(|| {
-        sections
+    let title = match picked? {
+        Pick::Lead(picked) => leads
             .iter()
-            .find(|chip| chip.id == picked)
-            .map(|chip| chip.title.clone())
-    })?;
+            .find(|lead| lead.id == picked)
+            .map(|lead| lead.title.clone().into_owned()),
+        Pick::Section(picked) => sections
+            .iter()
+            .find(|chip| chip.id == *picked)
+            .map(|chip| chip.title.clone()),
+    }?;
 
     let matches: usize = leads
         .iter()
@@ -63,11 +62,12 @@ pub fn show(ui: &mut Ui, search: &str, hidden: Option<&Picked>) -> Option<Clear>
     }
 
     let ctx = ui.ctx().clone();
+    let echo = echoed(search);
     let Some(picked) = hidden else {
         let detail = i18n::text_with(
             &ctx,
             "toggles-nothing-matches-detail",
-            &[("search", Arg::from(search))],
+            &[("search", Arg::from(&echo))],
         );
 
         return search_empty_state(ui, search, &detail).then_some(Clear::Search);
@@ -76,7 +76,7 @@ pub fn show(ui: &mut Ui, search: &str, hidden: Option<&Picked>) -> Option<Clear>
     let count = picked.matches;
     let named = [
         ("section", Arg::from(picked.title.as_str())),
-        ("search", Arg::from(search)),
+        ("search", Arg::from(&echo)),
     ];
 
     let title = i18n::text_with(&ctx, "toggles-nothing-in-section", &named);
@@ -84,7 +84,7 @@ pub fn show(ui: &mut Ui, search: &str, hidden: Option<&Picked>) -> Option<Clear>
     let detail = i18n::text_with(&ctx, "toggles-nothing-in-section-detail", &named);
     let button = i18n::text_with(
         &ctx,
-        "toggles-show-all-matches",
+        "search-show-all-matches",
         &[("count", Arg::from(count))],
     );
 

@@ -1,15 +1,16 @@
 use std::sync::Arc;
 
-use egui::{Id, Label, Ui};
+use egui::text::LayoutJob;
+use egui::{Context, Id, Label, Ui, vec2};
 use toolbox_core::features::locales::view::locales;
-use toolbox_core::features::locales::{Filter, pick};
+use toolbox_core::features::locales::{Filter, LocaleRow, found, pick};
 use toolbox_core::features::toggles::shown::Control;
 use toolbox_gui_kit::fonts::{self, BODY, SMALL, Weight};
 use toolbox_gui_kit::row_cache::{RowCache, Same};
 use toolbox_gui_kit::tokens;
 use toolbox_gui_kit::widgets::{
-    ListItem, RowHeights, RowList, RowState, Tone, Wrap, highlighted, rich, row_height,
-    split_row_in, status_dot, text_block_height,
+    ListItem, RowHeights, RowList, RowState, Tone, Wrap, highlighted, push_height, rich,
+    split_row_height, split_row_in, status_dot, text_block_height,
 };
 use toolbox_plan::LocaleEntry;
 
@@ -26,7 +27,7 @@ pub struct LocaleItem {
     /// The `locale.gen` line, unique in the list.
     key: String,
     title: String,
-    detail: String,
+    detail: Arc<LayoutJob>,
     enabled: bool,
     on: bool,
     queued: bool,
@@ -35,12 +36,21 @@ pub struct LocaleItem {
 
 pub struct Line<'a> {
     pub title: &'a str,
-    pub detail: &'a str,
+    /// Cut to the rows' height, made with the rows.
+    pub detail: &'a Arc<LayoutJob>,
     pub status: (&'static str, Tone),
     pub queued: bool,
 }
 
-pub type Rows = RowCache<(bool, bool, Same<toolbox_state::Snapshot>, u64, Look), Vec<LocaleItem>>;
+/// What the search and the chips keep of the locales.
+#[derive(Debug)]
+pub struct Listed {
+    pub items: Vec<LocaleItem>,
+    /// How many locales the search finds with both chips off.
+    pub found: usize,
+}
+
+pub type Rows = RowCache<(bool, bool, Same<toolbox_state::Snapshot>, u64, Look), Listed>;
 
 impl ListItem for LocaleItem {
     fn key(&self) -> &str {
@@ -52,13 +62,7 @@ impl ListItem for LocaleItem {
     }
 }
 
-pub fn rows(
-    ui: &Ui,
-    context: &PageContext<'_>,
-    filter: &Filter,
-    cache: &mut Rows,
-) -> Arc<Vec<LocaleItem>> {
-    let ctx = ui.ctx();
+pub fn rows(ui: &Ui, context: &PageContext<'_>, filter: &Filter, cache: &mut Rows) -> Arc<Listed> {
     let rest = (
         filter.utf8_only,
         filter.enabled_only,
@@ -69,65 +73,91 @@ pub fn rows(
 
     cache.get(&[&filter.search], rest, || {
         let rows = locales(context.snapshot, context.changes);
-        pick(&rows, filter)
+        let items = pick(&rows, filter)
             .into_iter()
-            .filter_map(|at| rows.get(at))
-            .map(|row| {
-                let code = row.entry.locale.as_str();
-                let language = row.name.as_ref().map_or("", |name| name.language.as_str());
-                let territory = row.name.as_ref().map_or("", |name| name.territory.as_str());
-                let title = if language.is_empty() {
-                    code.to_owned()
-                } else if territory.is_empty() {
-                    language.to_owned()
-                } else {
-                    let names = [
-                        ("language", Arg::from(language)),
-                        ("territory", Arg::from(territory)),
-                    ];
+            .map(|row| item(ui, row))
+            .collect();
 
-                    i18n::text_with(ctx, "locales-title-territory", &names).into_owned()
-                };
-
-                // A code such as en_US.UTF-8 already names its charset.
-                let charset = row
-                    .unnamed_charset()
-                    .filter(|charset| !code.contains(charset));
-
-                let detail_id = match (charset.is_some(), row.system) {
-                    (true, true) => "locales-detail-system",
-                    (true, false) => "locales-detail",
-                    (false, true) => "locales-detail-code-system",
-                    (false, false) => "locales-detail-code",
-                };
-
-                let detail = i18n::text_with(
-                    ctx,
-                    detail_id,
-                    &[
-                        ("code", Arg::from(code)),
-                        ("charset", Arg::from(charset.unwrap_or_default())),
-                    ],
-                );
-
-                LocaleItem {
-                    key: row.text.clone(),
-                    title,
-                    detail: detail.into_owned(),
-                    enabled: row.enabled,
-                    on: row.is_on(),
-                    queued: row.queued.is_some(),
-                    entry: row.entry.clone(),
-                }
-            })
-            .collect()
+        Listed {
+            items,
+            found: found(&rows, filter),
+        }
     })
+}
+
+/// The language with its territory, or the code of a locale without a name.
+fn title(ctx: &Context, row: &LocaleRow) -> String {
+    let language = row.name.as_ref().map_or("", |name| name.language.as_str());
+    let territory = row.name.as_ref().map_or("", |name| name.territory.as_str());
+    if language.is_empty() {
+        row.entry.locale.as_str().to_owned()
+    } else if territory.is_empty() {
+        language.to_owned()
+    } else {
+        let names = [
+            ("language", Arg::from(language)),
+            ("territory", Arg::from(territory)),
+        ];
+
+        i18n::text_with(ctx, "locales-title-territory", &names).into_owned()
+    }
+}
+
+fn item(ui: &Ui, row: &LocaleRow) -> LocaleItem {
+    let ctx = ui.ctx();
+    let code = row.entry.locale.as_str();
+
+    // A code such as en_US.UTF-8 already names its charset.
+    let charset = row
+        .unnamed_charset()
+        .filter(|charset| !code.contains(charset));
+
+    let detail_id = match (charset.is_some(), row.system) {
+        (true, true) => "locales-detail-system",
+        (true, false) => "locales-detail",
+        (false, true) => "locales-detail-code-system",
+        (false, false) => "locales-detail-code",
+    };
+
+    let detail = i18n::text_with(
+        ctx,
+        detail_id,
+        &[
+            ("code", Arg::from(code)),
+            ("charset", Arg::from(charset.unwrap_or_default())),
+        ],
+    );
+
+    LocaleItem {
+        key: row.text.clone(),
+        title: title(ctx, row),
+        detail: cut_detail(ui, &detail),
+        enabled: row.enabled,
+        on: row.is_on(),
+        queued: row.queued.is_some(),
+        entry: row.entry.clone(),
+    }
+}
+
+/// Cut to the one line the rows have room for. The tooltip keeps the whole.
+pub(super) fn cut_detail(ui: &Ui, detail: &str) -> Arc<LayoutJob> {
+    let font = fonts::font(ui.style(), Weight::Regular, SMALL);
+    let secondary = tokens::current(ui.ctx()).secondary;
+    Arc::new(control::cut_to(
+        highlighted(ui, detail, "", font, secondary),
+        1,
+    ))
+}
+
+/// The rows of either list: a title, one line of detail and a button.
+pub(super) fn heights(ui: &Ui) -> RowHeights {
+    let button = vec2(control::button_width(ui), push_height(ui));
+    RowHeights::Fixed(split_row_height(ui, text_block_height(ui, 1), button))
 }
 
 pub fn show(ui: &mut Ui, context: &PageContext<'_>, items: &[LocaleItem]) {
     let name = i18n::text(ui.ctx(), "locales-list");
-    let height = row_height(ui, text_block_height(ui, 1));
-    RowList::new("locales", &name, RowHeights::Fixed(height))
+    RowList::new("locales", &name, heights(ui))
         .show(ui, items, |ui, item, state| row(ui, context, item, state));
 }
 
@@ -159,8 +189,8 @@ fn row(ui: &mut Ui, context: &PageContext<'_>, item: &LocaleItem, state: &RowSta
     );
 }
 
-/// A row of either list with `control` at its end, showing `on`. A click
-/// sends what `flip` makes.
+/// A row of either list with `control` at its end, showing `on`, or the
+/// button that takes a queued change back. A click sends what `flip` makes.
 pub(super) fn control_row(
     ui: &mut Ui,
     context: &PageContext<'_>,
@@ -168,6 +198,12 @@ pub(super) fn control_row(
     (control, on): (Control, bool),
     flip: impl FnOnce() -> LocaleCommand,
 ) {
+    let control = if line.queued {
+        Control::TakeBack
+    } else {
+        control
+    };
+
     let shown = control::Shown {
         control,
         on,
@@ -209,19 +245,17 @@ fn line_row(
                 let (word, tone) = line.status;
                 status_dot(ui, &i18n::text(&ctx, word), tone);
                 if line.queued {
-                    status_dot(ui, &i18n::text(&ctx, "locales-queued"), Tone::Accent);
+                    status_dot(
+                        ui,
+                        &i18n::text(&ctx, "common-changes-with-apply"),
+                        Tone::Accent,
+                    );
                 }
             });
 
-            // The cut is the catalog rows' own, and the tooltip keeps the whole.
-            let font = fonts::font(ui.style(), Weight::Regular, SMALL);
-            let cut = control::cut(highlighted(ui, line.detail, "", font, tokens.secondary));
-            ui.add(Label::new(cut).wrap()).on_hover_text(line.detail);
+            ui.add(Label::new(Arc::clone(line.detail)).wrap());
         },
-        |ui| {
-            // The list waits in a disabled Ui while a plan runs.
-            picked = right(ui);
-        },
+        |ui| picked = right(ui),
     );
 
     picked

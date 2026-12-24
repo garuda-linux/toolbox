@@ -1,14 +1,19 @@
 use egui_kittest::kittest::Queryable as _;
 
-use super::page_on;
+use super::{Page, page_on};
 
 const FIRST_CONSOLE: &str = "$ garuda-toolbox\n$ garuda-toolbox --page maintenance\n$ garuda-toolbox status\n$ garuda-toolbox update --yes";
 
-#[test]
-fn every_copy_button_sits_at_the_right_edge() {
-    let mut harness = page_on("cli.md");
+fn tall_page_on(file: &str) -> Page {
+    let mut harness = page_on(file);
     harness.set_size(egui::vec2(1024.0, 4000.0));
     harness.run();
+    harness
+}
+
+#[test]
+fn every_copy_button_sits_at_the_right_edge() {
+    let harness = tall_page_on("cli.md");
 
     let rights: Vec<f32> = harness
         .query_all_by_label("Copy Code")
@@ -25,7 +30,7 @@ fn every_copy_button_sits_at_the_right_edge() {
     }
 }
 
-fn inks(harness: &super::Page, text: &str) -> Vec<(String, egui::Color32)> {
+fn inks(harness: &Page, text: &str) -> Vec<(String, egui::Color32)> {
     let painted = toolbox_gui_kit::testing::painted_text(harness, text)
         .unwrap_or_else(|| panic!("{text:?} is not painted"));
 
@@ -44,9 +49,7 @@ fn inks(harness: &super::Page, text: &str) -> Vec<(String, egui::Color32)> {
 
 #[test]
 fn a_console_block_dims_its_prompts_and_keeps_its_text() {
-    let mut harness = page_on("cli.md");
-    harness.set_size(egui::vec2(1024.0, 4000.0));
-    harness.run();
+    let harness = tall_page_on("cli.md");
 
     let code = toolbox_gui_kit::tokens::current(&harness.ctx).code;
     let inks = inks(&harness, FIRST_CONSOLE);
@@ -67,9 +70,7 @@ fn a_console_block_dims_its_prompts_and_keeps_its_text() {
 
 #[test]
 fn a_command_colours_its_program_flags_and_values() {
-    let mut harness = page_on("boot-options.md");
-    harness.set_size(egui::vec2(1024.0, 4000.0));
-    harness.run();
+    let harness = tall_page_on("boot-options.md");
 
     let code = toolbox_gui_kit::tokens::current(&harness.ctx).code;
     let inks = inks(
@@ -89,4 +90,17 @@ fn a_command_colours_its_program_flags_and_values() {
     assert_eq!(ink_of("systemd.unit="), Some(code.plain), "{inks:?}");
     assert_eq!(ink_of("rescue.target"), Some(code.string), "{inks:?}");
     assert_eq!(ink_of("--force"), Some(code.keyword), "{inks:?}");
+}
+
+#[test]
+fn the_sign_of_the_menu_button_is_drawn_from_a_font_that_has_it() {
+    let harness = tall_page_on("maintenance.md");
+    let sign = toolbox_gui_kit::testing::painted_text(&harness, "⋮").expect("the menu's sign");
+
+    let font = &sign.galley.job.sections[0].format.font_id;
+    let drawn = harness
+        .ctx
+        .fonts_mut(|fonts| fonts.has_glyph(font, '\u{22ee}'));
+
+    assert!(drawn, "{font:?}");
 }
