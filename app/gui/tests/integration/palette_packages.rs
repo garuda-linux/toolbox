@@ -87,3 +87,16 @@ fn more_than_five_packages_end_with_a_row_that_lists_them_all() {
             .is_some()
     });
 }
+
+#[test]
+fn a_text_nothing_fits_says_so_once_every_list_was_read() {
+    let (mut harness, _runtime) = launch(Theme::Dark, None, false, Arc::new(SampleAur));
+    palette(&mut harness, "qqqq");
+    step_until(&mut harness, "the empty palette", |harness| {
+        harness.query_by_label("Nothing found").is_some()
+    });
+
+    harness.key_press(Key::Escape);
+    harness.run();
+    assert!(harness.query_by_label("Nothing found").is_none());
+}

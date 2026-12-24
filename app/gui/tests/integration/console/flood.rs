@@ -42,10 +42,7 @@ fn flood() -> Vec<Report> {
             step,
             outcome: Outcome::Succeeded,
         }),
-        Report::PlanFinished {
-            plan: PlanId::new(1),
-            succeeded: true,
-        },
+        Report::PlanFinished { succeeded: true },
     ])
     .collect()
 }

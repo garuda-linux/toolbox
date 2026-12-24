@@ -65,6 +65,26 @@ fn an_arrival_opens_its_page_and_asks_for_the_front() {
     );
 }
 
+/// The page is hidden on an installed system, and the start that asked for
+/// it has ended.
+#[test]
+fn an_arrival_for_a_hidden_page_says_why_it_does_not_open() {
+    let (mut harness, commands) = app();
+
+    commands.send(AppCommand::Activated(Arrival {
+        opens: Opens::Page(PageId::BootRepair),
+        front: Front::Behind,
+    }));
+    harness.run_steps(3);
+
+    assert_ne!(
+        harness
+            .query_all_by_label_contains("Boot Repair is only offered on the live system.")
+            .count(),
+        0
+    );
+}
+
 /// The app with a desk for queue commands, as the bus has.
 fn with_desk() -> (Harness<'static, App>, Arc<Arrivals>) {
     let arrivals = Arc::new(Arrivals::new(command::channel().0));

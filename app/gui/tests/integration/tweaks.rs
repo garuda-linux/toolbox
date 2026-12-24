@@ -32,7 +32,7 @@ fn shell(path: &str) -> ShellPath {
 /// bash is the login shell, DNS from the network, `wpa_supplicant`, no
 /// hblock, garuda-update with the AUR option on.
 pub fn system() -> Snapshot {
-    let mut snapshot = crate::home::host(false, false);
+    let mut snapshot = crate::home::host();
     snapshot.insert(AvailableShells(vec![
         shell("/usr/bin/bash"),
         shell("/usr/bin/zsh"),
@@ -41,7 +41,7 @@ pub fn system() -> Snapshot {
         user(),
         shell("/usr/bin/bash"),
     )])));
-    snapshot.insert(CurrentDns(DnsProvider::Default));
+    snapshot.insert(CurrentDns::Provider(DnsProvider::Default));
     snapshot.insert(CurrentWifiBackend(WifiBackend::WpaSupplicant));
     snapshot.insert(HblockState(Toggle::Off));
     snapshot.insert(GarudaUpdateConfig(BTreeSet::from([

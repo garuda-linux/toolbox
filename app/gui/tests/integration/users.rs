@@ -2,7 +2,7 @@
 //! lock flags once the page opens, a queued lock and a queued group, and
 //! the snapshots.
 
-use core::sync::atomic::{AtomicUsize, Ordering};
+use core::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
@@ -46,7 +46,7 @@ impl Fixture {
 }
 
 impl LockSource for Helper {
-    fn locks(&self) -> Result<BTreeMap<UserName, Toggle>, LockError> {
+    fn locks(&self, _cancel: &Arc<AtomicBool>) -> Result<BTreeMap<UserName, Toggle>, LockError> {
         self.0.fetch_add(1, Ordering::SeqCst);
         Ok(BTreeMap::from([
             (name("ada"), Toggle::On),
@@ -320,4 +320,25 @@ fn the_search_hint_fits_the_header_field_in_english_and_german() {
             field.width()
         );
     }
+}
+
+/// The longest reason a home folder stays, below its field.
+#[test]
+fn a_move_into_the_own_home_folder_is_refused_in_english_and_german() {
+    let mut fixture = users();
+    let harness = fixture.harness();
+    harness.get_by_label("ada, Ada Lovelace").click();
+    harness.run();
+    harness.get_by_label("Edit ada…").click();
+    harness.run();
+    type_into(harness, "Home folder", "/sub");
+    harness
+        .get_by_role_and_label(Role::CheckBox, "Move the files to the new folder")
+        .click();
+    settle(harness);
+    harness.snapshot("users/home_refused_dark");
+
+    toolbox_gui::i18n::set_language(&harness.ctx, &"de-DE".parse().unwrap());
+    settle(harness);
+    harness.snapshot("users/home_refused_german");
 }

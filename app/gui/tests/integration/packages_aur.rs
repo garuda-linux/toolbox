@@ -37,13 +37,13 @@ fn aur_list(harness: &mut Harness<'static, App>) {
     settle(harness);
 }
 
-/// `install` is the button's word in the language shown.
+/// `install` is what stands before the package in the button's name.
 fn ask_install(harness: &mut Harness<'static, App>, install: &str) {
     harness
         .get_by_role_and_label(Role::ListItem, "yay-bin")
         .click();
     settle(harness);
-    harness.get_by_label(&format!("{install} yay-bin")).click();
+    harness.get_by_label(&format!("{install}yay-bin")).click();
     settle(harness);
 }
 
@@ -53,7 +53,7 @@ fn an_aur_build_asks_first_and_waits_in_the_queue() {
     let harness = fixture.harness();
     aur_list(harness);
 
-    ask_install(harness, "Install");
+    ask_install(harness, "Install ");
     assert!(
         harness
             .query_by_label("Built from a community script on your computer. paru shows the build script in the Console before it builds.")
@@ -92,9 +92,9 @@ fn snapshots() {
     results.add(hidden.try_snapshot("packages/aur_off_narrow"));
 
     for (theme, language, name, install) in [
-        (Theme::Dark, None, "dark", "Install"),
-        (Theme::Light, None, "light", "Install"),
-        (Theme::Dark, Some("de-DE"), "german", "Installieren"),
+        (Theme::Dark, None, "dark", "Install "),
+        (Theme::Light, None, "light", "Install "),
+        (Theme::Dark, Some("de-DE"), "german", "Installieren, "),
     ] {
         let mut fixture = app_with(theme, language, true);
         let harness = fixture.harness();
@@ -135,7 +135,7 @@ fn snapshots() {
     narrow(harness);
     aur_list(harness);
     results.add(harness.try_snapshot("packages/aur_list_narrow"));
-    ask_install(harness, "Install");
+    ask_install(harness, "Install ");
     results.add(harness.try_snapshot("packages/aur_install_narrow"));
 
     // On this narrow page yay-bin's details still replace the list, so a

@@ -12,7 +12,7 @@ use toolbox_state::Snapshot;
 use toolbox_system::{ProbeError, Status};
 
 use crate::common::{TALL, no_note, window};
-use crate::home::{home, host, quiet};
+use crate::home::{home, host, host_with, quiet};
 use crate::system::step_until;
 
 /// Home with a status and a programs reader that always stop. Neither
@@ -58,7 +58,7 @@ fn failing(system: Snapshot) -> (Harness<'static, App>, Runtime) {
 
 #[test]
 fn a_failed_status_read_says_so_with_read_again() {
-    let (mut harness, _runtime) = failing(host(false, false));
+    let (mut harness, _runtime) = failing(host());
 
     step_until(&mut harness, "the failed check", |harness| {
         harness.query_by_label("The update check failed.").is_some()
@@ -73,7 +73,7 @@ fn a_failed_status_read_says_so_with_read_again() {
 fn failed_checks_offer_their_details_and_to_read_again() {
     let mut status = quiet();
     status.health = Err(ProbeError::fake("no garuda-health"));
-    let (harness, _runtime, _power) = home(host(false, false), status);
+    let (harness, _runtime, _power) = home(host(), status);
 
     let details = harness.get_by_label("Show Details").rect();
     let again = harness
@@ -87,7 +87,7 @@ fn failed_checks_offer_their_details_and_to_read_again() {
 
 #[test]
 fn the_live_iso_tells_that_its_tools_could_not_be_looked_for() {
-    let (mut harness, _runtime) = failing(host(true, false));
+    let (mut harness, _runtime) = failing(host_with(|host| host.live_iso = true));
 
     step_until(&mut harness, "the programs failure", |harness| {
         harness
@@ -100,7 +100,7 @@ fn the_live_iso_tells_that_its_tools_could_not_be_looked_for() {
 
 #[test]
 fn an_installed_system_keeps_quiet_about_the_live_tools() {
-    let (mut harness, _runtime) = failing(host(false, false));
+    let (mut harness, _runtime) = failing(host());
 
     step_until(&mut harness, "the failed check", |harness| {
         harness.query_by_label("The update check failed.").is_some()

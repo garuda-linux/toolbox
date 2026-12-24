@@ -11,6 +11,7 @@ use toolbox_aur::AurSource;
 use toolbox_core::ChangeSet;
 use toolbox_gui::packages::{PackagesSetup, SampleAur};
 use toolbox_gui::{App, PreferencesSetup, Setup, snapshot};
+use toolbox_gui_kit::testing::sideways_handles;
 use toolbox_services::queue::Queue;
 use toolbox_state::Snapshot;
 use toolbox_state::aur::{AurRoute, RouteKind};
@@ -31,10 +32,7 @@ fn system() -> Snapshot {
     snapshot.insert(PackageGraph::default());
 
     // The helper refuses this build folder, so an AUR build takes paru's own path.
-    snapshot.insert(AurRoute::Refused {
-        kind: RouteKind::Linked,
-        detail: "the home folder is a link".to_owned(),
-    });
+    snapshot.insert(AurRoute::Refused(RouteKind::Linked));
     snapshot
 }
 
@@ -296,6 +294,39 @@ fn snapshots() {
 }
 
 #[test]
+fn the_link_of_the_hidden_aur_brings_its_switch_into_view() {
+    let mut fixture = app(Theme::Dark, None);
+    let harness = fixture.harness();
+    harness.set_size(egui::vec2(SMALLEST.0, SMALLEST.1));
+    settle(harness);
+
+    harness
+        .get_by_role_and_label(Role::Button, "Turn them on in Settings")
+        .click();
+    settle(harness);
+
+    let switch = harness
+        .get_by_role_and_label(Role::CheckBox, "Show AUR packages")
+        .rect();
+
+    let page = egui::Rect::from_min_max(egui::pos2(0.0, 60.0), egui::pos2(SMALLEST.0, SMALLEST.1));
+    assert!(page.contains_rect(switch), "{switch:?}");
+}
+
+/// The longest texts at the smallest window.
+#[test]
+fn matches_the_chip_hides_are_offered_in_german() {
+    let mut fixture = app(Theme::Dark, Some("de-DE"));
+    let harness = fixture.harness();
+
+    type_into(harness, "Pakete suchen", "vector");
+    harness.set_size(egui::vec2(SMALLEST.0, SMALLEST.1));
+    settle(harness);
+
+    harness.snapshot("packages/hidden_matches_german");
+}
+
+#[test]
 fn at_the_narrowest_two_columns_the_list_and_details_do_not_overlap() {
     for language in [None, Some("de-DE")] {
         let mut fixture = app(Theme::Dark, language);
@@ -303,6 +334,12 @@ fn at_the_narrowest_two_columns_the_list_and_details_do_not_overlap() {
         open_package(harness, "gimp", "https://www.gimp.org/");
 
         let width = narrowest_two_columns(harness);
+        let handles = sideways_handles(harness);
+        assert!(
+            handles.is_empty(),
+            "{language:?}: at {width} the details scroll sideways: {handles:?}"
+        );
+
         let line = column_line(harness);
         let rows: Vec<_> = harness
             .query_all_by_role(Role::ListItem)

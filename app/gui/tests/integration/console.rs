@@ -1,8 +1,12 @@
 mod flood;
 mod focus;
 mod header;
+mod hidden_queue;
 mod mirror;
+mod narrow;
+mod others;
 mod quit;
+mod removal;
 mod settle;
 
 use core::sync::atomic::{AtomicUsize, Ordering};
@@ -14,6 +18,7 @@ use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable as _;
 use tokio::process::Command as Process;
 use tokio::runtime::{Handle, Runtime};
+use toolbox_core::ChangeSet;
 use toolbox_gui::snapshot::{self, SnapshotHandle};
 use toolbox_gui::testing::PATIENCE;
 use toolbox_gui::{App, Setup};
@@ -139,15 +144,32 @@ fn app_with(
     notifier: Option<Arc<dyn Notifier>>,
     reads: bool,
 ) -> (Harness<'static, App>, Runtime) {
+    launch_queued(
+        script,
+        installing(queued),
+        notifier,
+        reads.then_some(queued),
+    )
+}
+
+/// As [`app`], with `changes` waiting for Apply.
+pub fn queued_app(script: String, changes: ChangeSet) -> (Harness<'static, App>, Runtime) {
+    launch_queued(script, changes, None, None)
+}
+
+fn launch_queued(
+    script: String,
+    changes: ChangeSet,
+    notifier: Option<Arc<dyn Notifier>>,
+    installed: Option<&'static [&'static str]>,
+) -> (Harness<'static, App>, Runtime) {
     let runtime = Runtime::new().unwrap();
     let handle = runtime.handle().clone();
-
-    let changes = installing(queued);
 
     let mut harness = window(HEIGHT).build_eframe(move |cc| {
         let launcher = Arc::new(FakeLauncher(script));
         let setup = Setup {
-            snapshot: reads.then(|| installed_after_the_run(&handle, &cc.egui_ctx, queued)),
+            snapshot: installed.map(|names| installed_after_the_run(&handle, &cc.egui_ctx, names)),
             queue: Queue::in_memory(changes),
             apply: Some(apply::spawn(
                 &handle,
@@ -201,7 +223,7 @@ fn a_dismissed_password_dialog_is_told_in_words() {
     );
     assert!(
         harness
-            .query_by_label("Stopped before all changes were applied")
+            .query_by_label("Not all changes were applied")
             .is_some()
     );
 }

@@ -8,11 +8,12 @@ use tokio::runtime::Runtime;
 use toolbox_core::ChangeSet;
 use toolbox_gui::bootrepair::BootRepairSetup;
 use toolbox_gui::{App, Setup};
+use toolbox_gui_kit::testing::sideways_handles;
 use toolbox_plan::Toggle;
 use toolbox_services::queue::Queue;
 use toolbox_system::DryRunRepair;
 
-use crate::common::{Fixture, TALL, window};
+use crate::common::{Fixture, TALL, beside_reopened_sidebar, window};
 use crate::look::look_for;
 use crate::system::{settle, step_until};
 
@@ -130,4 +131,34 @@ fn the_progress_banner_shows_while_the_repair_runs() {
     });
     settle(harness);
     harness.snapshot("bootrepair/running_dark");
+}
+
+/// A narrow window folds the sidebar, and Ctrl+B opens it again.
+#[test]
+fn both_repair_buttons_stay_inside_the_page_beside_the_reopened_sidebar() {
+    for (language, buttons) in [
+        (
+            "en-US",
+            ["Reinstall the Boot Loader…", "Build the Boot Files Again…"],
+        ),
+        (
+            "de-DE",
+            ["Bootloader neu installieren…", "Bootdateien neu erstellen…"],
+        ),
+    ] {
+        let mut fixture = app(Toggle::On);
+        let harness = fixture.harness();
+        open(harness);
+        beside_reopened_sidebar(harness, language);
+        harness.get_by_label(buttons[1]).scroll_to_me();
+        harness.run();
+
+        let window = harness.ctx.content_rect();
+        for name in buttons {
+            let button = harness.get_by_role_and_label(Role::Button, name).rect();
+            assert!(button.right() <= window.right(), "{name}: {button:?}");
+        }
+
+        assert_eq!(sideways_handles(harness), [], "{language}");
+    }
 }

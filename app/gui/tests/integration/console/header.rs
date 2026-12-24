@@ -1,7 +1,12 @@
+use egui::{Key, Modifiers};
+use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable as _;
+use toolbox_gui::App;
+use toolbox_plan::protocol::Outcome;
 
 use super::settle::{SETTLE, wait_for};
-use super::{JAVA, app, succeeding_script};
+use super::{FIREFOX, JAVA, app, finished_script, succeeding_script, unfocus};
+use crate::common::{SMALLEST, pane};
 
 #[test]
 fn the_queued_count_is_centred_on_review_and_apply() {
@@ -66,4 +71,92 @@ fn the_status_word_is_centred_on_review_and_apply() {
         status.center().y,
         review.center().y
     );
+}
+
+#[test]
+fn a_long_ending_leaves_the_sheet_its_width() {
+    let (mut harness, _runtime) = app("exit 126".to_owned(), FIREFOX);
+    harness.set_size(egui::vec2(820.0, 720.0));
+    harness.run_steps(SETTLE);
+    harness.get_by_label("Apply").click();
+    harness.step();
+    wait_for(&mut harness, "Not all changes were applied");
+    harness.run_steps(SETTLE);
+
+    assert_close_in_sheet(&harness, ("Console", "Hide the Console"), "after a failure");
+
+    let status = harness.get_by_label("Not all changes were applied").rect();
+    let count = harness.get_by_label("1 change queued").rect();
+    assert!(status.right() < count.left(), "{status:?} {count:?}");
+}
+
+#[test]
+fn the_smallest_window_holds_the_header_in_german() {
+    let (mut harness, _runtime) = app("sleep 2; exit 126".to_owned(), JAVA);
+    let german = ("Konsole", "Konsole ausblenden");
+    toolbox_gui::i18n::set_language(&harness.ctx, &"de-DE".parse().unwrap());
+    harness.set_size(SMALLEST.into());
+    harness.run_steps(SETTLE);
+    harness.get_by_label("Übernehmen").click();
+    harness.run_steps(SETTLE);
+    assert_close_in_sheet(&harness, german, "while it runs");
+
+    wait_for(&mut harness, "Nicht alle Änderungen wurden übernommen");
+    harness.run_steps(SETTLE);
+    assert_close_in_sheet(&harness, german, "after a failure");
+}
+
+fn assert_close_in_sheet(
+    harness: &Harness<'static, App>,
+    (console, hide): (&str, &str),
+    when: &str,
+) {
+    let close = harness.get_by_label(hide).rect();
+    let sheet = pane(harness, console).expect("open");
+    let edge = harness.ctx.content_rect().right();
+    let padding = toolbox_gui_kit::tokens::current(&harness.ctx)
+        .sizes
+        .sheet_padding;
+
+    assert!(
+        close.right() <= edge - f32::from(padding.right) + 0.5,
+        "{when}: {close:?} leaves {sheet:?}"
+    );
+}
+
+/// The queue's buttons go under the state before they cut it to a few
+/// letters.
+#[test]
+fn the_smallest_window_keeps_the_state_of_a_stopped_run_readable() {
+    let (mut harness, _runtime) = app(finished_script(Outcome::Cancelled), JAVA);
+    harness.set_size(SMALLEST.into());
+    harness.key_press_modifiers(Modifiers::COMMAND, Key::B);
+    harness.run_steps(SETTLE);
+    harness.get_by_label("Apply").click();
+    harness.step();
+    let stopped = "Stopped, not all changes were applied";
+    wait_for(&mut harness, stopped);
+    unfocus(&mut harness);
+    harness.run_steps(SETTLE);
+    harness.snapshot("console/stopped_smallest");
+
+    let state = harness.get_by_label(stopped).rect();
+    let apply = harness.get_by_label("Apply").rect();
+    assert!(state.width() >= 90.0, "the state is cut to {state:?}");
+    assert!(apply.top() > state.bottom(), "{apply:?} beside {state:?}");
+}
+
+/// A stop is the user's own, so nothing shows it as an error.
+#[test]
+fn a_stopped_run_is_told_without_an_error() {
+    let (mut harness, _runtime) = app(finished_script(Outcome::Cancelled), JAVA);
+    harness.get_by_label("Apply").click();
+    harness.step();
+    wait_for(&mut harness, "Stopped, not all changes were applied");
+    unfocus(&mut harness);
+    harness.snapshot("console/stopped_dark");
+
+    toolbox_gui::i18n::set_language(&harness.ctx, &"de-DE".parse().unwrap());
+    harness.run();
+    harness.snapshot("console/stopped_german");
 }

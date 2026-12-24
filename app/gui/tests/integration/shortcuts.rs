@@ -1,10 +1,13 @@
+mod dialog;
+mod terminal;
+
 use egui::Key;
 use egui::accesskit::{Role, Toggled};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
 use toolbox_gui::{App, Setup};
 
-use crate::common::{focus_terminal, launch, launch_in, palette, press_ctrl as press};
+use crate::common::{launch, launch_in, palette, press_ctrl as press};
 use crate::shell::SETUP;
 
 const PALETTE: &str = "Command Palette";
@@ -131,6 +134,66 @@ fn arrow_keys_move_the_palette_row_that_enter_takes() {
     assert_eq!(harness.query_all_by_label("Users and Groups").count(), 2);
 }
 
+#[test]
+fn clearing_the_palette_search_marks_the_first_row_again() {
+    let mut harness = launch(Setup::default());
+    press(&mut harness, Key::K);
+    harness.run();
+    let first = marked_rows(&harness);
+
+    harness
+        .get_by_role_and_label(Role::TextInput, PALETTE)
+        .type_text("ser");
+    harness.run();
+    harness.key_press(Key::ArrowDown);
+    harness.run();
+    harness
+        .get_by_role_and_label(Role::Button, "Clear Search")
+        .click();
+    harness.run();
+
+    assert_eq!(marked_rows(&harness), first);
+}
+
+fn row_top(harness: &Harness<'_, App>, name: &str) -> f32 {
+    harness
+        .get_by_role_and_label(Role::Button, name)
+        .rect()
+        .top()
+}
+
+#[test]
+fn the_palette_list_starts_at_the_top_when_it_opens_again() {
+    let mut harness = launch(Setup::default());
+    press(&mut harness, Key::K);
+    let first = marked_rows(&harness).concat();
+    let top = row_top(&harness, &first);
+
+    harness.key_press(Key::ArrowUp);
+    harness.run();
+    assert!(row_top(&harness, &first) < top, "the last row scrolled in");
+    harness.key_press(Key::Escape);
+    harness.run();
+    press(&mut harness, Key::K);
+
+    assert_eq!(row_top(&harness, &first), top);
+}
+
+#[test]
+fn the_palette_list_starts_at_the_top_when_the_text_changes() {
+    let mut harness = launch(Setup::default());
+    press(&mut harness, Key::K);
+    harness.key_press(Key::ArrowUp);
+    harness.run();
+    harness
+        .get_by_role_and_label(Role::TextInput, PALETTE)
+        .type_text("e");
+    harness.run();
+
+    let first = marked_rows(&harness).concat();
+    assert!(row_top(&harness, &first) > palette_field(&harness).bottom());
+}
+
 fn marked_rows(harness: &Harness<'_, App>) -> Vec<String> {
     harness
         .get_by_role_and_label(Role::Dialog, PALETTE)
@@ -216,42 +279,6 @@ fn a_hovered_palette_row_is_the_one_marked_until_a_key_moves_the_mark() {
 }
 
 #[test]
-fn the_console_header_names_how_to_leave_its_terminal() {
-    let hint = "Ctrl+Tab leaves the terminal.";
-    let mut harness = launch(Setup::default());
-    press(&mut harness, Key::J);
-    assert!(toolbox_gui_kit::testing::painted_text(&harness, hint).is_some());
-
-    harness
-        .get_by_role_and_label(Role::Terminal, "Console output")
-        .click();
-    harness.run();
-
-    assert!(toolbox_gui_kit::testing::painted_text(&harness, hint).is_some());
-    assert_eq!(
-        harness
-            .get_by_role_and_label(Role::Terminal, "Console output")
-            .accesskit_node()
-            .description()
-            .as_deref(),
-        Some(hint)
-    );
-}
-
-/// nano in the Console cuts a line with Ctrl+K and vim pages with Ctrl+B.
-#[test]
-fn app_shortcuts_leave_the_keys_to_the_focused_terminal() {
-    let mut harness = launch(Setup::default());
-    focus_terminal(&mut harness);
-
-    press(&mut harness, Key::K);
-    press(&mut harness, Key::B);
-
-    assert!(harness.query_by_label(PALETTE).is_none());
-    assert!(harness.query_by_label("Collapse sidebar").is_some());
-}
-
-#[test]
 fn a_narrow_window_starts_with_the_sidebar_folded_and_ctrl_b_unfolds_it() {
     let mut harness = launch_in(
         toolbox_gui_kit::testing::harness(600.0, 600.0),
@@ -298,16 +325,4 @@ fn f12_flips_the_debug_overlay_also_over_a_dialog() {
     harness.key_press(Key::F12);
     harness.run();
     assert!(!showing(&harness.ctx), "the palette is open");
-}
-
-#[cfg(debug_assertions)]
-#[test]
-fn a_focused_terminal_keeps_f12() {
-    let mut harness = launch(Setup::default());
-    focus_terminal(&mut harness);
-
-    harness.key_press(Key::F12);
-    harness.run();
-
-    assert!(!toolbox_gui::debug_overlay::showing(&harness.ctx));
 }

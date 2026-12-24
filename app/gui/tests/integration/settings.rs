@@ -6,6 +6,7 @@ use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
 use toolbox_config::{Language, RefreshInterval, SettingChange, Settings};
 use toolbox_gui::settings::testing::KeptSettings;
+use toolbox_gui::settings::{MotionChoice, ThemeChoice};
 use toolbox_gui::{App, PreferencesSetup, Setup};
 use toolbox_plan::Toggle;
 
@@ -214,4 +215,16 @@ fn the_lower_cards_are_pictured() {
         .scroll_to_me();
     harness.run();
     harness.snapshot("settings/lower_dark");
+}
+
+/// eframe saves every 30 seconds and on a clean exit only.
+#[test]
+fn a_picked_theme_and_motion_are_kept_before_the_window_ends() {
+    let (mut harness, store) = settings();
+
+    segment(&mut harness, "Theme", "Light");
+    assert_eq!(store.states().pop().unwrap().theme, ThemeChoice::Light);
+
+    segment(&mut harness, "Reduced motion", "On");
+    assert_eq!(store.states().pop().unwrap().motion, MotionChoice::Reduced);
 }

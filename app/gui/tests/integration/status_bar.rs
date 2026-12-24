@@ -1,3 +1,4 @@
+use egui::accesskit::Role;
 use egui_kittest::kittest::Queryable as _;
 use toolbox_gui::testing::paints_icon;
 use toolbox_gui_kit::icons::colour;
@@ -74,6 +75,29 @@ fn a_bar_message_leads_with_its_tile_in_plain_text() {
         paints_icon(&harness, mark, colour::DIALOG_WARNING),
         "{mark:?} is not the warning icon"
     );
+}
+
+/// A tiling desktop may make the window narrower than it asks for.
+#[test]
+fn a_narrow_window_keeps_the_bar_s_buttons_inside() {
+    let (mut harness, _runtime, _answer, _reads) = failed_units_bar();
+    harness.set_size(egui::vec2(480.0, 480.0));
+    harness.run();
+
+    let window = harness.ctx.content_rect();
+    let text = harness.get_by_label(FAILED).rect();
+    let reasons = harness.get_by_label_contains("no bus").rect();
+    let again = harness
+        .get_all_by_role_and_label(Role::Button, "Read Again")
+        .map(|button| button.rect())
+        .max_by(|one, other| one.bottom().total_cmp(&other.bottom()))
+        .unwrap();
+
+    for part in [text, reasons, again] {
+        assert!(window.contains_rect(part), "{part:?} is not in {window:?}");
+    }
+
+    harness.snapshot("status/failed_narrow_dark");
 }
 
 #[test]

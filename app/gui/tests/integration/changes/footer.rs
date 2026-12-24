@@ -3,11 +3,15 @@
 //! right and the padding of `KCMUtils` footer.
 
 use egui::accesskit::Role;
+use egui::{Key, Modifiers, vec2};
 use egui_kittest::kittest::Queryable as _;
+use toolbox_gui::Setup;
 use toolbox_gui_kit::tokens;
+use toolbox_services::apply::{ApplyHandle, PlanId, Report};
+use toolbox_services::waking::Wake;
 
-use super::{app_with, bar_rect, footer_id};
-use crate::common::pane;
+use super::{app_with, bar_rect, footer_id, queued};
+use crate::common::{installing, launch, pane, press_where_it_lies};
 
 /// Darkly's push button at the test font, its text plus 18 px.
 const PUSH_HEIGHT: f32 = 34.0;
@@ -116,4 +120,81 @@ fn an_empty_queue_has_no_footer_area() {
             .memory(|memory| memory.area_rect(footer_id()))
             .is_none()
     );
+}
+
+/// A switch at the page's bottom queues a change, and the footer comes in
+/// over it. A second click there must not press what came in.
+#[test]
+fn a_footer_that_comes_in_under_the_pointer_takes_no_click_until_it_moves() {
+    let mut harness = app_with(&["firefox"]);
+    let at = harness.get_by_label("Review").rect().center();
+
+    harness.key_press_modifiers(Modifiers::COMMAND, Key::J);
+    harness.run();
+    assert!(harness.query_by_label("Hide the Console").is_some());
+    harness.hover_at(at);
+    harness.run();
+    harness.key_press_modifiers(Modifiers::COMMAND, Key::J);
+    harness.run();
+    assert!(harness.query_by_label("Hide the Console").is_none());
+
+    press_where_it_lies(&mut harness, at);
+    assert!(
+        harness.query_by_label("Queued Changes").is_none(),
+        "the click pressed Review"
+    );
+
+    harness.hover_at(at + vec2(20.0, 0.0));
+    harness.run();
+    press_where_it_lies(&mut harness, at + vec2(20.0, 0.0));
+    assert!(harness.query_by_label("Queued Changes").is_some());
+}
+
+/// The sidebar opened again in a narrow window leaves the footer less than
+/// its count and its buttons take together, also while a plan runs and Show
+/// stands before Apply.
+#[test]
+fn the_count_gives_way_to_apply_in_a_narrow_window() {
+    for (language, runs) in [
+        ("en-US", false),
+        ("en-US", true),
+        ("de-DE", false),
+        ("de-DE", true),
+    ] {
+        for width in (480_u16..=700).step_by(20).map(f32::from) {
+            let (reports, handle) = ApplyHandle::feeding(Wake::none());
+            let mut harness = launch(Setup {
+                apply: Some(handle),
+                ..queued(installing(&["firefox", "vlc"]))
+            });
+
+            harness.set_size(vec2(width, 700.0));
+            harness.run();
+            if let Some(rail) = harness.query_by_label("Expand sidebar") {
+                rail.click();
+            }
+
+            if runs {
+                reports.send(Report::PlanStarted {
+                    plan: PlanId::new(1),
+                    steps: Vec::new(),
+                });
+            }
+
+            toolbox_gui::i18n::set_language(&harness.ctx, &language.parse().unwrap());
+            harness.run_steps(40);
+
+            let text = |id| toolbox_gui::i18n::text(&harness.ctx, id);
+            let show = text("changes-show-console");
+            let show = harness.query_by_role_and_label(Role::Button, &show);
+            assert!(show.is_some() || !runs, "the plan has begun");
+
+            let apply = text("changes-apply");
+            let apply = harness.get_by_role_and_label(Role::Button, &apply).rect();
+            assert!(
+                apply.right() <= width,
+                "{language}, {width} px, runs {runs}: Apply ends at {apply:?}"
+            );
+        }
+    }
 }

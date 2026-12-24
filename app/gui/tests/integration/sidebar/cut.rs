@@ -2,7 +2,9 @@
 //! sidebar, and no group heading cut in half.
 
 use egui::Rect;
+use egui::accesskit::Role;
 use egui_kittest::Harness;
+use egui_kittest::kittest::Queryable as _;
 use toolbox_gui::{App, Setup};
 use toolbox_gui_kit::testing::{lines_in, painted_text};
 use toolbox_gui_kit::theme::SIDEBAR_WIDTH;
@@ -177,55 +179,68 @@ pub(super) fn cover_at(harness: &Harness<'_, App>, y: f32) -> f32 {
         .fold(0.0, f32::max)
 }
 
-/// The contrast the last frame left between the sidebar and the name of
-/// its last entry above the bottom cut edge, faded and covered as drawn.
-fn last_entry_contrast(harness: &Harness<'_, App>) -> f32 {
+/// The contrasts the last frame left between the sidebar and the names of
+/// its entries but the open one, covered as drawn: those `whole` above
+/// `edge`, or those it cuts.
+fn contrasts(harness: &Harness<'_, App>, edge: f32, whole: bool) -> Vec<(PageId, f32)> {
     let tokens = tokens::current(&harness.ctx);
-    let edge = cut_edges(harness).into_iter().fold(f32::MIN, f32::max);
-
-    let name = harness
-        .output()
-        .shapes
-        .iter()
-        .filter_map(|clipped| {
-            let egui::Shape::Text(text) = &clipped.shape else {
-                return None;
+    super::sidebar_pages()
+        .filter(|page| page.group() != Group::App && *page != PageId::Home)
+        .filter_map(|page| {
+            let name = super::entry_name(harness, page);
+            let row = harness.get_by_role_and_label(Role::Tab, &name).rect();
+            let shown = if whole {
+                row.bottom() <= edge + 0.5
+            } else {
+                row.top() < edge - 0.5 && row.bottom() > edge + 0.5
             };
 
-            (text.pos.x < SIDEBAR_WIDTH).then_some(text)
-        })
-        .map(|text| (text.visual_bounding_rect().center().y, text.fallback_color))
-        .filter(|(middle, _)| *middle < edge)
-        .max_by(|one, other| one.0.total_cmp(&other.0))
-        .expect("an entry above the cut edge");
+            let text = painted_text(harness, &name).filter(|_| shown)?;
+            let middle = text.visual_bounding_rect().center().y;
+            if middle >= edge {
+                return None;
+            }
 
-    let (middle, ink) = name;
-    let shown = tokens.sidebar.blend(ink);
-    let cover = tokens.sidebar.gamma_multiply(cover_at(harness, middle));
-    tokens::contrast(shown.blend(cover), tokens.sidebar)
+            let ink = tokens.sidebar.blend(text.fallback_color);
+            let cover = tokens.sidebar.gamma_multiply(cover_at(harness, middle));
+            Some((page, tokens::contrast(ink.blend(cover), tokens.sidebar)))
+        })
+        .collect()
 }
 
-/// The entry above a heading hidden at the bottom edge fades to about
-/// 2:1 against the sidebar, in dark as in light.
+/// A faded entry reads as one that cannot be opened, so only the one the
+/// edge cuts fades, in dark as in light.
 #[test]
-fn the_last_entry_above_a_bottom_cut_fades_alike_in_both_themes() {
-    let contrast = |theme| {
-        let harness = launch_in(window(HEIGHT).with_theme(theme), Setup::default());
-        last_entry_contrast(&harness)
-    };
+fn only_an_entry_the_bottom_edge_cuts_fades() {
+    for theme in [egui::Theme::Dark, egui::Theme::Light] {
+        let mut cut = 0_u32;
+        for height in (600_u16..960).step_by(12) {
+            let builder = window(f32::from(height)).with_theme(theme);
+            let harness = launch_in(builder, Setup::default());
+            let edge = super::foot_top(&harness);
+            let edge = cut_edges(&harness)
+                .into_iter()
+                .filter(|line| *line < edge)
+                .fold(f32::MIN, f32::max);
 
-    let (dark, light) = (contrast(egui::Theme::Dark), contrast(egui::Theme::Light));
-    for (theme, shown) in [("dark", dark), ("light", light)] {
-        assert!(
-            shown <= 2.2,
-            "{theme}: the last entry still shows at {shown}:1"
-        );
+            for (page, contrast) in contrasts(&harness, edge, true) {
+                assert!(
+                    contrast >= 4.5,
+                    "{theme:?} at {height}: {page:?} above the cut at {edge} shows at {contrast}:1"
+                );
+            }
+
+            for (page, contrast) in contrasts(&harness, edge, false) {
+                cut += 1;
+                assert!(
+                    contrast < 4.5,
+                    "{theme:?} at {height}: {page:?} cut at {edge} shows at {contrast}:1"
+                );
+            }
+        }
+
+        assert!(cut > 0, "{theme:?}: no height cuts an entry");
     }
-
-    assert!(
-        (dark - light).abs() <= 0.05,
-        "dark {dark}:1 against light {light}:1"
-    );
 }
 
 /// The lines across the collapsed rail, faded or not, so a divider drawn
@@ -251,9 +266,6 @@ fn rail_lines(harness: &Harness<'_, App>) -> Vec<[egui::Pos2; 2]> {
 }
 
 pub(super) fn collapsed_rail(height: f32) -> Rail {
-    use egui::accesskit::Role;
-    use egui_kittest::kittest::Queryable as _;
-
     let mut harness = app_on(height, PageId::Home);
     harness.get_by_label("Collapse sidebar").click();
     harness.run();

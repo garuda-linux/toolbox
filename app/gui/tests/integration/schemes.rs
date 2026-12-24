@@ -12,10 +12,10 @@ use toolbox_config::{SettingChange, Settings};
 use toolbox_gui::settings::SettingsStore;
 use toolbox_gui::settings::testing::KeptSettings;
 use toolbox_gui::{App, PreferencesSetup, Setup};
-use toolbox_gui_kit::Palette;
 use toolbox_gui_kit::palette::colour;
 use toolbox_gui_kit::tokens::{self, LETTER_HUES, Tokens};
 use toolbox_gui_kit::widgets::{hue_of, paint_letter_tile};
+use toolbox_gui_kit::{Palette, Palettes};
 use toolbox_plan::SchemeId;
 use toolbox_services::page::PageId;
 
@@ -225,7 +225,7 @@ fn letter_tiles_take_each_scheme_s_softness() {
     const TILE: f32 = 40.0;
     const GAP: f32 = 8.0;
 
-    let catalog = crate::discover::source_catalogs().colour_schemes;
+    let catalog = crate::discover::source_catalogs().colour_schemes.unwrap();
     let scheme = |id: &str| {
         let id = SchemeId::new(id).unwrap();
         toolbox_gui::schemes::palette_of(catalog.find(&id, SchemeMode::Dark).unwrap())
@@ -258,9 +258,13 @@ fn letter_tiles_take_each_scheme_s_softness() {
     let mut harness = toolbox_gui_kit::testing::harness(width, step.mul_add(3.0, GAP))
         .with_theme(Theme::Dark)
         .build_ui(move |ui| {
-            let light = Palette::fallback(Theme::Light);
-            for (row, palette) in (0_u8..).zip(&rows) {
-                toolbox_gui_kit::theme::apply(ui.ctx(), palette, &light);
+            for (row, &dark) in (0_u8..).zip(&rows) {
+                let palettes = Palettes {
+                    dark,
+                    ..Palettes::fallback()
+                };
+
+                toolbox_gui_kit::theme::apply(ui.ctx(), &palettes);
                 let top = step * f32::from(row);
                 let band = Rect::from_min_size(pos2(0.0, top), vec2(width, step + GAP));
                 ui.painter()

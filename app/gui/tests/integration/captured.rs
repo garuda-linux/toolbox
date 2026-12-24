@@ -71,7 +71,7 @@ impl UnitLister for CapturedUnits {
 struct NoLocks;
 
 impl LockSource for NoLocks {
-    fn locks(&self) -> Result<BTreeMap<UserName, Toggle>, LockError> {
+    fn locks(&self, _cancel: &Arc<AtomicBool>) -> Result<BTreeMap<UserName, Toggle>, LockError> {
         Ok(BTreeMap::new())
     }
 }
@@ -238,7 +238,7 @@ fn sample_system(
     snapshot.insert(EnabledLocales(LocaleEntry::enabled_in(LOCALE_GEN)));
     snapshot.insert(CurrentSystemLocale(system_locale(LOCALE_CONF)));
     snapshot.insert(CurrentGrub(GrubState::read(LIMA_DEFAULT_GRUB)));
-    snapshot.insert(CurrentDns(DnsProvider::Default));
+    snapshot.insert(CurrentDns::Provider(DnsProvider::Default));
     snapshot.insert(CurrentWifiBackend(WifiBackend::WpaSupplicant));
     snapshot.insert(HblockState(Toggle::Off));
     snapshot.insert(GarudaUpdateConfig(BTreeSet::from([

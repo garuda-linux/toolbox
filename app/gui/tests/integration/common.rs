@@ -8,15 +8,15 @@ use egui::{Event, Key, Modifiers, PointerButton, Pos2, Rect, Vec2};
 use egui_kittest::kittest::Queryable as _;
 use egui_kittest::{Harness, HarnessBuilder};
 use tokio::runtime::Runtime;
-use toolbox_core::ChangeSet;
-use toolbox_core::domains::Packages;
-use toolbox_core::testing::Queue as _;
+pub use toolbox_core::testing::features::packages::installing;
 use toolbox_gui::{App, Setup, reader};
-use toolbox_plan::{PackageName, Toggle};
+use toolbox_plan::PackageName;
+use toolbox_services::apply::{ApplyHandle, PlanId, Report};
 use toolbox_services::programs::Programs;
-use toolbox_state::Snapshot;
+use toolbox_services::waking::{Wake, Waking};
 
 use crate::captured::sample_reader;
+
 pub const WIDTH: f32 = 1024.0;
 pub const HEIGHT: f32 = 720.0;
 pub const TALL: f32 = 900.0;
@@ -55,6 +55,7 @@ pub fn launch(setup: Setup) -> Harness<'static, App> {
 pub fn launch_in(builder: HarnessBuilder<App>, setup: Setup) -> Harness<'static, App> {
     launch_with(builder, setup, |setup, _| setup)
 }
+
 pub fn launch_with(
     builder: HarnessBuilder<App>,
     setup: Setup,
@@ -120,15 +121,6 @@ pub fn packages(names: &[&str]) -> BTreeSet<PackageName> {
         .collect()
 }
 
-pub fn installing(names: &[&str]) -> ChangeSet {
-    let mut changes = ChangeSet::default();
-    for name in names {
-        changes.want::<Packages>(name.parse().unwrap(), Toggle::On, &Snapshot::default());
-    }
-
-    changes
-}
-
 pub fn pane(harness: &Harness<'static, App>, name: &str) -> Option<Rect> {
     harness
         .query_by_role_and_label(Role::Pane, name)
@@ -136,14 +128,12 @@ pub fn pane(harness: &Harness<'static, App>, name: &str) -> Option<Rect> {
 }
 
 pub fn open_console(harness: &mut Harness<'static, App>) -> Rect {
-    harness.key_press_modifiers(Modifiers::COMMAND, Key::J);
-    harness.run();
+    press_ctrl(harness, Key::J);
     pane(harness, "Console").expect("open")
 }
 
 pub fn palette(harness: &mut Harness<'static, App>, text: &str) {
-    harness.key_press_modifiers(Modifiers::COMMAND, Key::K);
-    harness.run();
+    press_ctrl(harness, Key::K);
     harness
         .get_by_role_and_label(Role::TextInput, "Command Palette")
         .type_text(text);
@@ -232,10 +222,45 @@ pub fn press_ctrl(harness: &mut Harness<'_, App>, key: Key) {
     harness.run();
 }
 
+/// The app while a program runs in the Console, which ends no plan while
+/// the sender lives.
+pub fn launch_running() -> (Harness<'static, App>, Waking<Report>) {
+    let (reports, apply) = ApplyHandle::feeding(Wake::none());
+    let mut harness = launch(Setup {
+        apply: Some(apply),
+        ..Setup::default()
+    });
+
+    reports.send(Report::PlanStarted {
+        plan: PlanId::new(1),
+        steps: Vec::new(),
+    });
+    harness.run_steps(2);
+    (harness, reports)
+}
+
 pub fn focus_terminal(harness: &mut Harness<'_, App>) {
     press_ctrl(harness, Key::J);
     harness
         .get_by_role_and_label(Role::Terminal, "Console output")
         .click();
     harness.run();
+}
+
+/// A click that does not move the pointer to `at` first, as a second click
+/// on one spot.
+pub fn press_where_it_lies(harness: &mut Harness<'static, App>, at: Pos2) {
+    for pressed in [true, false] {
+        harness.event(pointer_button(at, pressed));
+        harness.run();
+    }
+}
+
+/// The smallest window in `language`, which folds the sidebar, with the
+/// sidebar opened again: the least room a page gets.
+pub fn beside_reopened_sidebar(harness: &mut Harness<'static, App>, language: &str) {
+    toolbox_gui::i18n::set_language(&harness.ctx, &language.parse().unwrap());
+    harness.set_size(SMALLEST.into());
+    harness.run();
+    press_ctrl(harness, Key::B);
 }

@@ -112,22 +112,21 @@ fn a_finished_plan_reads_the_system_and_empties_the_queue() {
 
     harness.get_by_label("Apply").click();
     harness.step();
-    step_until(&mut harness, "the plan's end", shows("All changes applied"));
     step_until(&mut harness, "a second read", |_| {
         reads.load(Ordering::SeqCst) == 2
     });
+    assert!(harness.query_by_label("All changes applied").is_none());
     answer
         .send((installed(&["firefox", "vlc"]), Vec::new()))
         .unwrap();
 
-    step_until(&mut harness, "the queue emptying", |harness| {
-        harness.query_by_label_contains("queued").is_none()
-    });
+    step_until(&mut harness, "the plan's end", shows("All changes applied"));
+    assert!(harness.query_by_label_contains("queued").is_none());
 }
 
 #[test]
 fn apply_waits_for_the_first_read() {
-    let (mut harness, _runtime, answer, _reads) = app();
+    let (mut harness, _runtime, answer, reads) = app();
     until_reading_notice(&mut harness);
 
     assert!(harness.get_by_label("Apply").accesskit_node().is_disabled());
@@ -141,6 +140,12 @@ fn apply_waits_for_the_first_read() {
     });
 
     harness.key_press_modifiers(Modifiers::COMMAND, Key::Enter);
+    step_until(&mut harness, "the read after the plan", |_| {
+        reads.load(Ordering::SeqCst) == 2
+    });
+    answer
+        .send((installed(&["firefox", "vlc"]), Vec::new()))
+        .unwrap();
     step_until(&mut harness, "the plan's end", shows("All changes applied"));
 }
 

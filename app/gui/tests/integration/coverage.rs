@@ -2,6 +2,8 @@
 
 mod german;
 mod idle;
+mod names;
+mod width;
 
 use egui::{Key, Theme};
 use egui_kittest::kittest::Queryable as _;

@@ -18,7 +18,7 @@ fn shown_for(level: HealthLevel) -> (bool, bool) {
         message: toolbox_text::plain("Important garuda linux packages are missing"),
         fix_available: true,
     }]);
-    let (harness, _runtime, _power) = home(host(false, false), status);
+    let (harness, _runtime, _power) = home(host(), status);
 
     (
         harness.query_by_label(PROBLEMS).is_some(),

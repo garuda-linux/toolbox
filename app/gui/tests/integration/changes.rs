@@ -2,6 +2,7 @@ mod build_order;
 pub mod build_pictures;
 mod footer;
 mod popover;
+mod removal;
 
 use egui::accesskit::Role;
 use egui::{Key, Modifiers, Rect};
@@ -49,13 +50,6 @@ fn bar_rect(harness: &Harness<'static, App>) -> Rect {
         .ctx
         .memory(|memory| memory.area_rect(footer_id()))
         .expect("the footer")
-}
-
-#[test]
-fn an_empty_queue_shows_no_footer() {
-    let harness = app_with(&[]);
-
-    assert!(harness.query_by_label_contains("queued").is_none());
 }
 
 #[test]
@@ -366,13 +360,26 @@ fn with_the_list_open_one_apply_button_is_left() {
 fn a_change_whose_last_apply_failed_is_tagged_in_the_popover() {
     let mut changes = installing(&["firefox", "vlc"]);
     let (_, owners) = toolbox_core::planned(&changes);
-    changes.finished(&owners, |_| false);
+    changes.finished(&owners, |_| toolbox_core::StepEnd::Badly);
     let mut harness = launch(queued(changes));
 
     review(&mut harness);
 
     assert!(harness.query_by_label("Install firefox").is_some());
     assert_eq!(harness.query_all_by_label("Did not finish").count(), 2);
+}
+
+#[test]
+fn a_change_the_last_apply_never_started_is_tagged_so() {
+    let mut changes = installing(&["firefox"]);
+    let (_, owners) = toolbox_core::planned(&changes);
+    changes.finished(&owners, |_| toolbox_core::StepEnd::NeverRan);
+    let mut harness = launch(queued(changes));
+
+    review(&mut harness);
+
+    assert_eq!(harness.query_all_by_label("Not run").count(), 1);
+    assert!(harness.query_by_label("Did not finish").is_none());
 }
 
 #[test]

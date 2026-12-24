@@ -139,20 +139,11 @@ fn configs_page() {
     let harness = fixture.harness();
     results.add(harness.try_snapshot("configs/list_dark"));
 
-    harness.get_by_label("Show the Files").click();
+    harness.get_by_label_contains("Show the Files, ").click();
     harness.run();
     results.add(harness.try_snapshot("configs/folder_dark"));
 
-    harness
-        .query_all_by_label("View")
-        .next()
-        .unwrap()
-        .scroll_to_me();
-    harness.run();
-    harness.query_all_by_label("View").next().unwrap().click();
-    crate::system::step_until(harness, "the text", |harness| {
-        harness.query_all_by_label("Copy All").next().is_some()
-    });
+    crate::configs::view_first_file(harness);
     results.add(harness.try_snapshot("configs/view_dark"));
 }
 

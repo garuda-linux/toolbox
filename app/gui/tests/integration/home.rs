@@ -19,6 +19,7 @@ use toolbox_plan::{PackageName, UserName};
 use toolbox_services::programs::{Installed, Programs};
 use toolbox_services::queue::Queue;
 use toolbox_state::Snapshot;
+pub use toolbox_system::testing::status::quiet;
 use toolbox_system::{
     CallError, DiskSpace, Facts, Host, PackageCount, PendingUpdate, ProbeError, Status,
 };
@@ -59,16 +60,6 @@ pub fn update(name: &str) -> PendingUpdate {
     }
 }
 
-pub fn quiet() -> Status {
-    Status {
-        updates: Ok(Vec::new()),
-        aur_updates: Ok(Vec::new()),
-        merges: Ok(Vec::new()),
-        last_update: Ok(None),
-        health: Ok(Vec::new()),
-    }
-}
-
 pub fn quiet_facts() -> Facts {
     Facts {
         packages: Ok(PackageCount {
@@ -83,19 +74,24 @@ pub fn quiet_facts() -> Facts {
         }),
         package_cache: Ok(GB),
         orphans: Ok(Vec::new()),
+        database_locked: Ok(false),
         failed_units: Ok(Vec::new()),
     }
 }
 
-pub fn host(live_iso: bool, reboot_pending: bool) -> Snapshot {
-    let mut snapshot = Snapshot::default();
-    snapshot.insert(Host {
+pub fn host() -> Snapshot {
+    host_with(|_| {})
+}
+
+pub fn host_with(change: impl FnOnce(&mut Host)) -> Snapshot {
+    let mut host = Host {
         user: Some(UserName::new("tester").unwrap()),
-        live_iso,
-        desktops: Vec::new(),
-        edition: None,
-        reboot_pending,
-    });
+        ..Host::default()
+    };
+
+    change(&mut host);
+    let mut snapshot = Snapshot::default();
+    snapshot.insert(host);
     snapshot
 }
 
@@ -187,7 +183,7 @@ pub fn home_with_on(
 
 #[test]
 fn a_quiet_system_greets_and_says_all_is_well() {
-    let (harness, _runtime, _power) = home(host(false, false), quiet());
+    let (harness, _runtime, _power) = home(host(), quiet());
 
     assert!(harness.query_by_label("Hello, tester").is_some());
     assert!(harness.query_by_label("All 7 checks passed").is_some());
@@ -203,7 +199,7 @@ fn updates_queue_and_list_their_packages() {
     let mut status = quiet();
     status.updates = Ok(vec![update("linux"), update("mesa")]);
     status.aur_updates = Ok(vec![update("paru-bin")]);
-    let (mut harness, _runtime, _power) = home(host(false, false), status);
+    let (mut harness, _runtime, _power) = home(host(), status);
 
     assert!(harness.query_by_label("2 updates available").is_some());
 
@@ -236,7 +232,8 @@ fn updates_queue_and_list_their_packages() {
 
 #[test]
 fn a_refused_restart_says_so() {
-    let (mut harness, _runtime, power) = home(host(false, true), quiet());
+    let (mut harness, _runtime, power) =
+        home(host_with(|host| host.reboot_pending = true), quiet());
 
     harness.get_by_label("Restart…").click();
     harness.run();
@@ -260,7 +257,7 @@ fn a_refused_restart_says_so() {
 fn a_check_that_failed_shows_its_reason_on_request() {
     let mut status = quiet();
     status.health = Err(ProbeError::fake("no garuda-health"));
-    let (mut harness, _runtime, _power) = home(host(false, false), status);
+    let (mut harness, _runtime, _power) = home(host(), status);
 
     assert!(
         harness
@@ -279,7 +276,7 @@ fn a_check_that_failed_shows_its_reason_on_request() {
 
 #[test]
 fn the_live_iso_offers_its_tools_and_leaves_a_failed_start_to_the_launcher() {
-    let (mut harness, _runtime, _power) = home(host(true, false), quiet());
+    let (mut harness, _runtime, _power) = home(host_with(|host| host.live_iso = true), quiet());
 
     assert!(harness.query_by_label("System Status").is_none());
     assert!(
@@ -305,7 +302,7 @@ fn the_live_iso_offers_its_tools_and_leaves_a_failed_start_to_the_launcher() {
 
 #[test]
 fn a_next_step_opens_its_page() {
-    let (mut harness, _runtime, _power) = home(host(false, false), quiet());
+    let (mut harness, _runtime, _power) = home(host(), quiet());
 
     harness
         .get_by_role_and_label(Role::Link, "Maintenance")
@@ -322,7 +319,7 @@ fn the_greeting_counts_what_needs_attention() {
         ..quiet()
     };
 
-    let (harness, _runtime, _power) = home(host(false, false), status);
+    let (harness, _runtime, _power) = home(host(), status);
 
     assert!(
         harness
@@ -334,7 +331,7 @@ fn the_greeting_counts_what_needs_attention() {
 
 #[test]
 fn a_quiet_greeting_says_all_is_fine() {
-    let (harness, _runtime, _power) = home(host(false, false), quiet());
+    let (harness, _runtime, _power) = home(host(), quiet());
 
     assert!(harness.query_by_label("Everything is fine").is_some());
 }
@@ -346,7 +343,7 @@ fn a_failed_updates_check_says_so_not_none() {
         ..quiet()
     };
 
-    let (harness, _runtime, _power) = home(host(false, false), status);
+    let (harness, _runtime, _power) = home(host(), status);
 
     assert!(
         harness
@@ -370,7 +367,7 @@ fn when_every_check_failed_one_banner_says_it_and_no_all_clear() {
         ..quiet()
     };
 
-    let (harness, _runtime, _power) = home(host(false, false), status);
+    let (harness, _runtime, _power) = home(host(), status);
 
     assert!(harness.query_by_label_contains("checks passed").is_none());
     assert!(harness.query_all_by_label("Read Again").next().is_some());

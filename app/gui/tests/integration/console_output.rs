@@ -154,6 +154,7 @@ fn snapshots_of_the_menu_the_question_and_the_link_row() {
     harness.get_by_label("Upload").click();
     harness.step();
     wait_for(&mut harness, "Copy Link");
+    crate::console::unfocus(&mut harness);
 
     // The row shows the link, whose key is random: its letters differ
     // between runs, and nothing else may.
@@ -282,11 +283,7 @@ fn a_run_that_printed_nothing_says_so_in_the_terminal() {
     let (harness, _runtime) = applied_with(silent_script(), false, Theme::Dark);
 
     assert!(harness.query_by_label(IDLE_HINT).is_none());
-    assert!(
-        harness
-            .query_by_label("The changes printed nothing.")
-            .is_some()
-    );
+    assert!(harness.query_by_label("Nothing was printed.").is_some());
 }
 
 #[test]

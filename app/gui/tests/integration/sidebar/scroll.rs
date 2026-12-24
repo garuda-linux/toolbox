@@ -83,6 +83,39 @@ fn a_list_scrolled_to_a_group_keeps_its_room_above_the_heading() {
     );
 }
 
+/// Every entry the arrows reach shows whole between the list's cut edge and
+/// the foot, at full strength.
+#[test]
+fn an_arrow_scrolls_the_entry_it_reaches_into_sight() {
+    let mut harness = app_on(HEIGHT, PageId::Home);
+    let home = entry_name(&harness, PageId::Home);
+    while !harness.get_by_role_and_label(Role::Tab, &home).is_focused() {
+        harness.key_press(Key::Tab);
+        harness.run();
+    }
+
+    for page in scrolled_pages().skip(1) {
+        harness.key_press(Key::ArrowDown);
+        harness.run();
+        let name = entry_name(&harness, page);
+        let entry = harness.get_by_role_and_label(Role::Tab, &name);
+        assert!(entry.is_focused(), "{name}");
+
+        let rect = entry.rect();
+        let top = list_top(&harness).unwrap_or(0.0);
+        assert!(
+            rect.top() >= top - 0.5 && rect.bottom() <= foot_top(&harness) + 0.5,
+            "{name} at {rect:?} below {top}"
+        );
+        assert!(
+            text_on(&harness, rect)
+                .iter()
+                .all(|text| text.fallback_color.a() > 250),
+            "{name} is faded"
+        );
+    }
+}
+
 #[test]
 fn the_item_at_a_scrolled_lists_top_edge_is_faded() {
     let scrolled = app_on(HEIGHT, PageId::Maintenance);
@@ -233,47 +266,65 @@ fn a_return_from_an_app_page_scrolls_the_open_page_back_into_the_sidebar() {
     );
 }
 
-/// At the smallest window Packages fits the list unscrolled, but not above
-/// the reading note. The read lands only after the reveal settled with it.
+/// The smallest window starts with the rail, 768 points leave the reading
+/// note no room of its own, and 1100 leave it a whole row.
 #[test]
-fn a_read_that_ends_late_scrolls_the_list_back_to_rest() {
+fn a_read_moves_no_entry() {
+    for size in [SMALLEST, (1024.0, 768.0), (1024.0, 940.0), (1024.0, 1100.0)] {
+        for toggled in [false, true] {
+            assert_a_read_moves_no_entry(size, toggled);
+        }
+    }
+}
+
+fn assert_a_read_moves_no_entry((width, height): (f32, f32), toggled: bool) {
     let (answer, answers) = crossbeam_channel::unbounded::<Answer>();
-    let mut harness =
-        toolbox_gui_kit::testing::harness(SMALLEST.0, SMALLEST.1).build_eframe(move |cc| {
-            let probe = move || answers.recv_timeout(PATIENCE).unwrap();
-            let setup = Setup {
-                open: Some(PageId::Packages),
-                snapshot: Some(snapshot::spawn(
-                    shared_runtime().handle(),
-                    toolbox_gui::waking::repaint(cc.egui_ctx.clone()),
-                    probe,
-                )),
-                ..Setup::default()
-            };
+    let mut harness = toolbox_gui_kit::testing::harness(width, height).build_eframe(move |cc| {
+        let probe = move || answers.recv_timeout(PATIENCE).unwrap();
+        let setup = Setup {
+            open: Some(PageId::Boot),
+            snapshot: Some(snapshot::spawn(
+                shared_runtime().handle(),
+                toolbox_gui::waking::repaint(cc.egui_ctx.clone()),
+                probe,
+            )),
+            ..Setup::default()
+        };
 
-            App::new(cc, setup)
-        });
-
-    step_until(&mut harness, "the reading note", |harness| {
-        harness.query_by_label("Reading the system…").is_some()
+        App::new(cc, setup)
     });
-    harness.run_steps(30);
-    answer.send((Snapshot::default(), Vec::new())).unwrap();
-    step_until(&mut harness, "the first read", |harness| {
-        !harness.state().awaits_first_read()
-    });
-    harness.run();
 
-    let at_rest = launch_in(
-        toolbox_gui_kit::testing::harness(SMALLEST.0, SMALLEST.1),
-        Setup::default(),
-    );
+    let reading = |shown: &Harness<'_, App>| shown.query_by_label("Reading the system…").is_some();
 
-    let home = |shown: &Harness<'_, App>| {
-        shown
-            .get_by_role_and_label(Role::Tab, &entry_name(shown, PageId::Home))
-            .rect()
+    step_until(&mut harness, "the reading note", reading);
+    if toggled {
+        let toggle = if harness.query_by_label("Collapse sidebar").is_some() {
+            "Collapse sidebar"
+        } else {
+            "Expand sidebar"
+        };
+
+        harness.get_by_label(toggle).click();
+    }
+
+    let entries = |shown: &Harness<'_, App>| -> Vec<(PageId, Rect)> {
+        super::sidebar_pages()
+            .map(|page| {
+                let name = entry_name(shown, page);
+                (page, shown.get_by_role_and_label(Role::Tab, &name).rect())
+            })
+            .collect()
     };
 
-    assert_eq!(home(&harness), home(&at_rest));
+    harness.run_steps(30);
+    let while_reading = entries(&harness);
+    answer.send((Snapshot::default(), Vec::new())).unwrap();
+    step_until(&mut harness, "the end of the read", |shown| !reading(shown));
+    harness.run_steps(30);
+
+    assert_eq!(
+        while_reading,
+        entries(&harness),
+        "{width} by {height}, toggled: {toggled}"
+    );
 }

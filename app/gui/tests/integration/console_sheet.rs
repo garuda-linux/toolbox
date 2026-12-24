@@ -8,8 +8,11 @@ use egui::{Key, Pos2};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
 use toolbox_gui::{App, Setup};
+use toolbox_gui_kit::testing::painted_text_within;
+use toolbox_gui_kit::widgets::HIGHLIGHT_TOP;
+use toolbox_services::queue::Queue;
 
-use crate::common::{drag, launch_in, open_console, pane, window};
+use crate::common::{drag, installing, launch_in, launch_running, open_console, pane, window};
 
 const HEIGHT: f32 = 1200.0;
 
@@ -39,6 +42,24 @@ fn the_console_opens_over_three_quarters_of_the_page() {
 
     // The pane ends with the terminal, above the sheet's bottom padding.
     assert!((sheet.bottom() - page.bottom()).abs() < 32.0, "{sheet:?}");
+}
+
+/// The state's words give way first, as its mark tells the state too.
+#[test]
+fn the_header_of_a_narrow_console_shows_the_whole_count_of_queued_changes() {
+    let mut harness = app_with(Setup {
+        queue: Queue::in_memory(installing(&["firefox", "vlc"])),
+        ..Setup::default()
+    });
+
+    harness.set_size(egui::vec2(640.0, 480.0));
+    harness.run();
+    let sheet = open_console(&mut harness);
+    let count = painted_text_within(&harness, "2 changes queued", sheet).expect("the count");
+    assert!(!count.galley.elided, "the count is cut");
+
+    let close = harness.get_by_label("Hide the Console").rect();
+    assert!(sheet.contains_rect(close), "{close:?} in {sheet:?}");
 }
 
 #[test]
@@ -191,6 +212,22 @@ fn escape_closes_the_console() {
     assert!(pane(&harness, "Console").is_none());
 }
 
+/// Nothing ran, so the empty output has nothing to select and no key to
+/// take.
+#[test]
+fn escape_closes_the_console_after_a_drag_in_its_empty_output() {
+    let mut harness = app();
+    let sheet = open_console(&mut harness);
+    let from = sheet.center();
+    drag(&mut harness, from, from + egui::vec2(80.0, 60.0));
+    harness.run();
+
+    harness.key_press(Key::Escape);
+    harness.run();
+
+    assert!(pane(&harness, "Console").is_none());
+}
+
 #[test]
 fn escape_with_the_changes_open_closes_them_and_keeps_the_console() {
     let mut harness = crate::changes::app_with(&["firefox"]);
@@ -223,7 +260,7 @@ fn the_sheet_blurs_the_page_under_it() {
 #[test]
 fn the_terminal_reaches_the_sheets_padding_and_its_hint_sits_in_the_header() {
     let hint = "Ctrl+Tab leaves the terminal.";
-    let mut harness = app();
+    let (mut harness, _reports) = launch_running();
     open_console(&mut harness);
     harness
         .get_by_role_and_label(Role::Terminal, "Console output")
@@ -273,10 +310,13 @@ fn the_reading_note_sits_in_the_sidebar_above_settings() {
         sidebar.contains_rect(note),
         "the note at {note:?} is off the sidebar at {sidebar:?}"
     );
-    assert!(note.bottom() <= settings.top(), "the note covers Settings");
+
+    // The dots are a third of their node's height.
+    let highlight = settings.top() + HIGHLIGHT_TOP;
+    let middle = note.center().y;
     assert!(
-        settings.top() - note.bottom() < 20.0,
-        "the note is far from Settings"
+        (highlight - 8.0..highlight - 2.5).contains(&middle),
+        "the dots at {middle} are not in the gap above Settings at {highlight}"
     );
     assert!(note.right() < console.left(), "the Console covers the note");
     harness.snapshot("shell/sidebar_reading");

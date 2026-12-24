@@ -1,8 +1,11 @@
 //! What slides and what jumps: the pointer's changes move, a shortcut's
 //! land at once.
 
+use core::sync::atomic::{AtomicU64, Ordering};
+use std::sync::Arc;
+
 use egui::accesskit::Role;
-use egui::{Key, Modifiers, Pos2};
+use egui::{Key, Modifiers, Pos2, Tooltip};
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable as _;
 use toolbox_gui::{App, Setup};
@@ -36,10 +39,66 @@ fn a_moment(harness: &mut Harness<'static, App>) {
     }
 }
 
+/// Frames as eframe draws them. Both passes of a frame have one time, and
+/// another frame comes only for a request of the last pass, not for one from
+/// a pass that was thrown away.
+fn frames_asked_for(harness: &mut Harness<'static, App>) {
+    let passes = Arc::new(AtomicU64::new(0));
+    let asked = Arc::clone(&passes);
+    harness.ctx.set_request_repaint_callback(move |info| {
+        if info.delay.is_zero() {
+            asked.store(info.current_cumulative_pass_nr + 1, Ordering::Relaxed);
+        }
+    });
+
+    loop {
+        let before = harness.ctx.input(|input| input.time);
+        harness.input_mut().time = Some(before + 1.0_f64 / 60.0_f64);
+        harness.step();
+
+        if passes.load(Ordering::Relaxed) < harness.ctx.cumulative_pass_nr() {
+            break;
+        }
+    }
+
+    harness.input_mut().time = None;
+}
+
 fn assert_open_in_place(harness: &Harness<'static, App>) {
     let open = pane(harness, "Console").expect("open");
     assert!(open.height() >= SHEET, "{open:?}");
     assert!(open.bottom() <= HEIGHT + 0.5, "in place: {open:?}");
+}
+
+#[test]
+fn home_shows_after_a_click_with_the_pointer_still() {
+    let mut harness = app();
+    harness
+        .get_by_role_and_label(Role::Tab, "Maintenance")
+        .click();
+    harness.run();
+
+    // The pointer rests on the entry first, or its hover fades ask for the
+    // frames the page needs.
+    harness.get_by_role_and_label(Role::Tab, "Home").hover();
+    harness.run_steps(60);
+
+    harness.get_by_role_and_label(Role::Tab, "Home").click();
+    frames_asked_for(&mut harness);
+    let shown = first_link(&harness);
+
+    harness.run_steps(60);
+    let rest = first_link(&harness);
+    assert!((shown - rest).abs() < 0.5, "stopped at {shown}, not {rest}");
+}
+
+/// The top of Home's highest link, which rises with the page.
+fn first_link(harness: &Harness<'static, App>) -> f32 {
+    harness
+        .query_all_by_role(Role::Link)
+        .map(|link| link.rect().top())
+        .reduce(f32::min)
+        .expect("a link on Home")
 }
 
 #[test]
@@ -251,4 +310,24 @@ fn the_console_opens_again_at_the_height_it_was_dragged_to() {
     assert!(last > 0.95, "{shares:?}");
     let again = pane(&harness, "Console").expect("open").top();
     assert!((again - taller).abs() < 1.0, "{again} {taller}");
+}
+
+#[test]
+fn a_tooltip_leaves_as_ctrl_j_opens_the_console_over_its_row() {
+    let mut fixture = crate::configs::configs();
+    let harness = fixture.harness();
+    let tooltip_shows = |ctx: &egui::Context| Tooltip::seconds_since_last_tooltip(ctx) <= 0.0;
+
+    let row = harness.query_all_by_label("Hostname").last();
+    row.expect("a row").hover();
+    harness.run_steps(8);
+    assert!(tooltip_shows(&harness.ctx), "no tooltip to begin with");
+
+    harness.key_press_modifiers(Modifiers::COMMAND, Key::J);
+    frames_asked_for(harness);
+    assert!(pane(harness, "Console").is_some());
+    assert!(
+        !tooltip_shows(&harness.ctx),
+        "the tooltip stays on the Console"
+    );
 }

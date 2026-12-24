@@ -1,3 +1,6 @@
+mod escape;
+mod palette_picture;
+
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -276,7 +279,7 @@ fn a_broken_category_leaves_the_others_with_a_notice() {
 
     assert!(
         harness
-            .query_by_label("Some categories could not be loaded. The others are shown. A catalog file could not be read.")
+            .query_by_label_contains("games.toml: No such file")
             .is_some()
     );
     assert!(row_shown(&harness, "Stellarium"));

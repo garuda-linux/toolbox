@@ -314,7 +314,7 @@ fn guide(theme: Theme) -> RgbaImage {
 
 fn home(theme: Theme) -> RgbaImage {
     let (mut harness, _runtime, _power) = crate::home::home_with_on(
-        crate::home::host(false, true),
+        crate::home::host_with(|host| host.reboot_pending = true),
         crate::snapshots::behind_home(),
         crate::home::quiet_facts(),
         theme,

@@ -1,21 +1,25 @@
+use core::sync::atomic::{AtomicBool, Ordering};
 use core::time::Duration;
 use std::sync::Arc;
 
 use egui::accesskit::Role;
-use egui::{Key, Modifiers, Theme};
+use egui::{Key, Modifiers, Theme, ViewportId};
 use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable as _;
 use futures_lite::future::Boxed;
 use tokio::runtime::Runtime;
 use toolbox_core::ChangeSet;
+use toolbox_gui::command::{CommandBus, ServiceCommand};
 use toolbox_gui::units::{self, UnitList, UnitLister};
 use toolbox_gui::{App, Setup};
 use toolbox_plan::{UnitName, UnitScope};
+use toolbox_services::apply;
 use toolbox_services::queue::Queue;
 use toolbox_state::services::{ActiveState, FileState, UnitInfo};
 use toolbox_system::CallError;
 
 use crate::common::{HEIGHT, no_note, queued_shown, type_into, window};
+use crate::console::{FakeLauncher, silent_script, unfocus, wait_for};
 use crate::look::look_for;
 use crate::system::step_until;
 
@@ -24,6 +28,13 @@ struct Fake;
 
 /// The display manager, the one unit a restart asks about first.
 struct Display;
+
+/// sshd, whose unit file changed since systemd read it.
+struct Edited;
+
+/// Lists the system's units once, and never answers again.
+#[derive(Default)]
+struct Once(AtomicBool);
 
 impl UnitLister for Fake {
     fn list(&self, scope: UnitScope) -> Boxed<UnitList> {
@@ -55,6 +66,16 @@ impl UnitLister for Fake {
     }
 }
 
+impl UnitLister for Edited {
+    fn list(&self, scope: UnitScope) -> Boxed<UnitList> {
+        Fake.list(scope)
+    }
+
+    fn changed_on_disk(&self, _scope: UnitScope, _unit: UnitName) -> Boxed<bool> {
+        Box::pin(core::future::ready(true))
+    }
+}
+
 impl UnitLister for Display {
     fn list(&self, scope: UnitScope) -> Boxed<UnitList> {
         Box::pin(async move {
@@ -71,6 +92,16 @@ impl UnitLister for Display {
     }
 }
 
+impl UnitLister for Once {
+    fn list(&self, scope: UnitScope) -> Boxed<UnitList> {
+        if scope == UnitScope::System && self.0.swap(true, Ordering::Relaxed) {
+            Box::pin(core::future::pending())
+        } else {
+            Fake.list(scope)
+        }
+    }
+}
+
 fn unit(name: &str, active: ActiveState, sub: &str, file_state: FileState) -> UnitInfo {
     UnitInfo {
         name: UnitName::new(name).unwrap(),
@@ -79,6 +110,7 @@ fn unit(name: &str, active: ActiveState, sub: &str, file_state: FileState) -> Un
         sub_state: sub.to_owned(),
         file_state,
         reload: toolbox_state::services::Reload::Unknown,
+        file: None,
     }
 }
 
@@ -87,7 +119,7 @@ pub fn services() -> (Harness<'static, App>, Runtime) {
 }
 
 pub fn services_on(theme: Theme) -> (Harness<'static, App>, Runtime) {
-    services_with_on(Arc::new(Fake), "sshd.service", theme)
+    services_running(Arc::new(Fake), "sshd.service", theme, None)
 }
 
 /// The Services page listing the units of `lister`.
@@ -95,25 +127,33 @@ pub fn services_with(
     lister: Arc<dyn UnitLister>,
     unit: &'static str,
 ) -> (Harness<'static, App>, Runtime) {
-    services_with_on(lister, unit, Theme::Dark)
+    services_running(lister, unit, Theme::Dark, None)
 }
 
-pub fn services_with_on(
+fn services_running(
     lister: Arc<dyn UnitLister>,
     unit: &'static str,
     theme: Theme,
+    script: Option<String>,
+) -> (Harness<'static, App>, Runtime) {
+    services_from(Setup::default(), (lister, unit), theme, script)
+}
+
+fn services_from(
+    setup: Setup,
+    (lister, unit): (Arc<dyn UnitLister>, &'static str),
+    theme: Theme,
+    script: Option<String>,
 ) -> (Harness<'static, App>, Runtime) {
     let runtime = Runtime::new().unwrap();
     let handle = runtime.handle().clone();
     let look = look_for(&runtime, theme);
 
     let mut harness = window(HEIGHT).with_theme(theme).build_eframe(move |cc| {
-        let units = units::spawn(
-            &handle,
-            toolbox_gui::waking::repaint(cc.egui_ctx.clone()),
-            lister,
-            Duration::ZERO,
-        );
+        let wake = toolbox_gui::waking::repaint(cc.egui_ctx.clone());
+        let units = units::spawn(&handle, wake.clone(), lister, Duration::ZERO);
+        let apply =
+            script.map(|script| apply::spawn(&handle, wake, Arc::new(FakeLauncher(script))));
 
         App::new(
             cc,
@@ -121,7 +161,8 @@ pub fn services_with_on(
                 look,
                 queue: Queue::in_memory(ChangeSet::default()),
                 units: Some(units),
-                ..Setup::default()
+                apply,
+                ..setup
             },
         )
     });
@@ -228,7 +269,7 @@ fn the_search_keeps_matching_units() {
 
     // The Running chip stays picked, the failed match waits behind it.
     assert!(!listed(&harness, "bluetooth.service"));
-    harness.get_by_label("Show the One Match").click();
+    harness.get_by_label("Show the Match").click();
     harness.run();
 
     assert!(listed(&harness, "bluetooth.service"));
@@ -245,4 +286,61 @@ fn a_restart_of_the_display_manager_asks_first() {
         .click();
     harness.run();
     harness.snapshot("services/restart_question_dark");
+}
+
+#[test]
+fn a_restart_with_a_changed_unit_file_says_so_in_the_console() {
+    let script = Some(silent_script());
+    let (mut harness, _runtime) =
+        services_running(Arc::new(Edited), "sshd.service", Theme::Dark, script);
+
+    open_menu(&mut harness, "sshd.service");
+    harness
+        .get_by_role_and_label(Role::MenuItem, "Restart")
+        .click();
+    harness.step();
+    wait_for(&mut harness, "Restarted sshd.service");
+    step_until(&mut harness, "the note", |harness| {
+        harness
+            .query_by_label_contains("Run sudo systemctl daemon-reload in a terminal")
+            .is_some()
+    });
+    unfocus(&mut harness);
+    harness.snapshot("services/older_file_dark");
+
+    toolbox_gui::i18n::set_language(&harness.ctx, &"de-DE".parse().unwrap());
+    harness.run();
+    harness.snapshot("services/older_file_german");
+}
+
+/// The refresh button asks for a frame each 33 ms while it turns.
+#[test]
+fn a_read_asked_for_beside_the_refresh_button_turns_it_at_once() {
+    let bus = CommandBus::new();
+    let sender = bus.sender.clone();
+    let setup = Setup {
+        commands: Some(bus),
+        ..Setup::default()
+    };
+
+    let (mut harness, _runtime) = services_from(
+        setup,
+        (Arc::new(Once::default()), "sshd.service"),
+        Theme::Dark,
+        None,
+    );
+
+    sender.send(ServiceCommand::Refresh(UnitScope::System));
+    step_until(&mut harness, "the read", |harness| {
+        harness
+            .query_by_role_and_label(Role::Button, "Reading")
+            .is_some()
+    });
+
+    let root = &harness.output().viewport_output[&ViewportId::ROOT];
+    assert!(
+        root.repaint_delay <= Duration::from_millis(33),
+        "{:?}",
+        root.repaint_delay
+    );
 }

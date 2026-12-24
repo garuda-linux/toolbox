@@ -13,10 +13,10 @@ use toolbox_catalog::ColourSchemeCatalog;
 use toolbox_config::Colours;
 use toolbox_gui::desktop::DesktopLook;
 use toolbox_gui::schemes;
-use toolbox_gui_kit::Palette;
 use toolbox_gui_kit::desktop::kde;
 use toolbox_gui_kit::desktop::look::{Look, Sources};
 use toolbox_gui_kit::testing::desktop::kde::INSTALLED_KDEGLOBALS;
+use toolbox_gui_kit::{Palette, Palettes};
 use toolbox_plan::SchemeId;
 
 thread_local! {
@@ -78,9 +78,14 @@ fn pictured_look(theme: Theme) -> DesktopLook {
         light_scheme: Some(SchemeId::new("catppuccin-latte").expect("a valid scheme id")),
     };
 
-    let (dark, light) = schemes::palettes((look.dark, look.light), &catalog, &latte);
-    look.dark = dark;
-    look.light = light;
+    let own = Palettes {
+        dark: look.dark,
+        light: look.light,
+    };
+
+    let shown = schemes::palettes(own, &catalog, &latte);
+    look.dark = shown.dark;
+    look.light = shown.light;
 
     DesktopLook {
         look,

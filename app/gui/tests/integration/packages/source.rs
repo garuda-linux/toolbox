@@ -6,10 +6,12 @@ use std::fs;
 use std::path::Path;
 
 use tempfile::TempDir;
+use toolbox_core::testing::features::packages::node;
 use toolbox_plan::PackageName;
 use toolbox_state::packages::{
     IndexEntry, InstallReason, Installed, LocalNode, Origin, PackageDetails, PackageIndex,
 };
+use toolbox_state::parts::UnreadRepositories;
 use toolbox_system::{Libalpm, PackageIndexSource, ProbeError, RecentLogSource};
 
 const CAPTURED: &str = toolbox_system::testing::packages::ALPM_LOCAL;
@@ -77,6 +79,7 @@ impl PackageIndexSource for Database {
         let explicit = Some(InstallReason::Explicit);
 
         Ok(PackageIndex {
+            unread: UnreadRepositories::default(),
             entries: vec![
                 entry(
                     "babl",
@@ -91,11 +94,11 @@ impl PackageIndexSource for Database {
                 entry("paru", "Feature packed AUR helper", explicit),
             ],
             local: vec![
-                node("babl", InstallReason::Dependency),
+                node("babl", InstallReason::Dependency, &[]),
                 local(&gegl),
                 local(&gimp),
-                node("leftover", InstallReason::Dependency),
-                node("paru", InstallReason::Explicit),
+                node("leftover", InstallReason::Dependency, &[]),
+                node("paru", InstallReason::Explicit, &[]),
             ],
         })
     }
@@ -176,15 +179,5 @@ fn entry(text: &str, description: &str, installed: Option<InstallReason>) -> Ind
             version: "3.0.4-1".to_owned(),
             reason,
         }),
-    }
-}
-
-fn node(text: &str, reason: InstallReason) -> LocalNode {
-    LocalNode {
-        name: name(text),
-        depends: Vec::new(),
-        provides: Vec::new(),
-        optional: Vec::new(),
-        reason,
     }
 }

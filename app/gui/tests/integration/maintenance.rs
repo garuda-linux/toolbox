@@ -29,7 +29,7 @@ name = "Fish"
 files = ["/etc/skel/.config/fish/config.fish"]
 "#;
 
-/// runtime runs the app's jobs, so it lives as long as the harness.
+/// The runtime runs the app's jobs, so it lives as long as the harness.
 pub struct Fixture {
     harness: Harness<'static, App>,
     home: TempDir,
@@ -89,7 +89,7 @@ pub fn maintenance_on(theme: Theme) -> Fixture {
                     programs,
                 )),
                 catalogs: Catalogs {
-                    skel: Some(SkelCatalog::parse(CATALOG, "skel.toml").unwrap()),
+                    skel: Ok(SkelCatalog::parse(CATALOG, "skel.toml").unwrap()),
                     ..Catalogs::default()
                 },
                 maintenance: Some(setup),

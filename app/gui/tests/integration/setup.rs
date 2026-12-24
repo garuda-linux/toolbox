@@ -5,7 +5,7 @@
 use egui::Theme;
 use egui::accesskit::Role;
 use egui_kittest::Harness;
-use egui_kittest::kittest::Queryable as _;
+use egui_kittest::kittest::{NodeT as _, Queryable as _};
 use tokio::runtime::Runtime;
 use toolbox_core::ChangeSet;
 use toolbox_gui::{App, Setup, snapshot};
@@ -84,10 +84,12 @@ fn the_start_option_opens_the_welcome_without_repeating_the_page_title() {
             .next()
             .is_some()
     );
-    assert!(
+    assert_eq!(
         harness
-            .query_by_label("Welcome to the Setup Assistant")
-            .is_none()
+            .query_all_by_label_contains("Setup Assistant")
+            .filter(|node| node.accesskit_node().role() == Role::Heading)
+            .count(),
+        1
     );
 }
 

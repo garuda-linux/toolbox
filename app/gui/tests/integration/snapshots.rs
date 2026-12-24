@@ -234,8 +234,10 @@ pub fn behind_home() -> toolbox_system::Status {
 
 #[test]
 fn home_page() {
-    let (mut harness, _runtime, _power) =
-        crate::home::home(crate::home::host(false, true), behind_home());
+    let (mut harness, _runtime, _power) = crate::home::home(
+        crate::home::host_with(|host| host.reboot_pending = true),
+        behind_home(),
+    );
 
     harness.snapshot("home/page_dark");
 }

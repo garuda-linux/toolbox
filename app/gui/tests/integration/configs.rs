@@ -135,6 +135,24 @@ pub fn configs_on(theme: Theme) -> Fixture {
     }
 }
 
+/// Opens the first file that is only shown, scrolled into view first.
+pub fn view_first_file(harness: &mut Harness<'static, App>) {
+    harness
+        .query_all_by_label_contains("View, ")
+        .next()
+        .unwrap()
+        .scroll_to_me();
+    harness.run();
+    harness
+        .query_all_by_label_contains("View, ")
+        .next()
+        .unwrap()
+        .click();
+    step_until(harness, "the text", |harness| {
+        harness.query_all_by_label("Copy All").next().is_some()
+    });
+}
+
 #[test]
 fn the_files_that_exist_show_by_section() {
     let mut fixture = configs();
@@ -161,16 +179,7 @@ fn a_guarded_file_is_shown_read_only() {
     let mut fixture = configs();
     let harness = fixture.harness();
 
-    harness
-        .query_all_by_label("View")
-        .next()
-        .unwrap()
-        .scroll_to_me();
-    harness.run();
-    harness.query_all_by_label("View").next().unwrap().click();
-    step_until(harness, "the text", |harness| {
-        harness.query_all_by_label("Copy All").next().is_some()
-    });
+    view_first_file(harness);
 
     assert!(
         harness

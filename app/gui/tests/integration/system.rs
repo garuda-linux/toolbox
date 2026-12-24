@@ -1,5 +1,7 @@
-//! Reading the system: the status bar while a read runs and after one
-//! failed, and the queue meeting each new snapshot.
+//! Reading the system: the note while a read runs, the status bar
+//! after one failed, and the queue meeting each new snapshot.
+
+mod failed_first;
 
 use core::sync::atomic::{AtomicUsize, Ordering};
 use core::time::Duration;

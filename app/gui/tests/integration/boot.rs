@@ -11,13 +11,14 @@ use tokio::runtime::Runtime;
 use toolbox_core::ChangeSet;
 use toolbox_gui::boot::BootSetup;
 use toolbox_gui::{App, Setup, snapshot};
+use toolbox_gui_kit::testing::sideways_handles;
 use toolbox_plan::{GrubMenu, GrubPlatform, GrubState};
 use toolbox_services::queue::Queue;
 use toolbox_state::Snapshot;
 use toolbox_state::boot::CurrentGrub;
 use toolbox_system::{BootMenuSource, Chosen, FileChooser, Host, MenuRead};
 
-use crate::common::{Fixture, TALL, queued_shown, window};
+use crate::common::{Fixture, TALL, beside_reopened_sidebar, queued_shown, window};
 use crate::look::look_for;
 use crate::system::{first_read, settle, shows, step_until};
 
@@ -177,4 +178,18 @@ fn a_chosen_theme_is_queued() {
     harness.run();
     harness.get_by_label("Choose GRUB theme").click();
     step_until(harness, "the queued theme", queued_shown);
+}
+
+#[test]
+fn the_new_parameter_line_stays_inside_its_card_beside_the_reopened_sidebar() {
+    for (language, add) in [("en-US", "Add"), ("de-DE", "Hinzufügen")] {
+        let mut fixture = app();
+        let harness = fixture.harness();
+        open_boot(harness);
+        beside_reopened_sidebar(harness, language);
+        harness.get_by_label(add).scroll_to_me();
+        harness.run();
+
+        assert_eq!(sideways_handles(harness), [], "{language}");
+    }
 }

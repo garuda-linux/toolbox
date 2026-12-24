@@ -7,6 +7,8 @@ use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT as _, Queryable as _};
 use tokio::runtime::Runtime;
 use toolbox_core::ChangeSet;
+pub use toolbox_core::testing::features::kernels::package;
+use toolbox_core::testing::features::kernels::{local, repo};
 use toolbox_gui::command::{Command, KernelCommand, KernelEdit};
 use toolbox_gui::kernels::{DkmsReading, Kernels};
 use toolbox_gui::page_service::Services;
@@ -14,13 +16,11 @@ use toolbox_gui::pages::kernels::KernelsPage;
 use toolbox_gui::testing::{PageFixture, PageState};
 use toolbox_gui::{App, Setup, reader, snapshot};
 use toolbox_gui_kit::tokens;
-use toolbox_plan::{KernelRelease, PackageName};
+use toolbox_plan::KernelRelease;
 use toolbox_services::dkms::{Dkms, DkmsError};
 use toolbox_services::queue::Queue;
 use toolbox_state::Snapshot;
-use toolbox_state::kernels::{
-    KernelReleases, LinuxPackages, LocalPackage, RepoPackage, RunningKernel, parse_status,
-};
+use toolbox_state::kernels::{KernelReleases, LinuxPackages, RunningKernel, parse_status};
 use toolbox_state::parts::InstalledPackages;
 
 use crate::common::{TALL, button, packages, queued_shown, window};
@@ -28,29 +28,8 @@ use crate::look::look_for;
 use crate::system::{first_read, shows, step_until};
 
 /// What dkms lists for [`system`]: `nvidia` built for `linux`.
-pub const DKMS_STATUS: &str =
+const DKMS_STATUS: &str =
     "nvidia/550.90.07, 6.14.0-arch1-1, x86_64: installed\nvboxhost/7.1.6_OSE: added\n";
-
-pub fn package(name: &str) -> PackageName {
-    name.parse().unwrap()
-}
-
-fn repo(repo: &str, name: &str, version: &str) -> RepoPackage {
-    RepoPackage {
-        repo: repo.to_owned(),
-        name: package(name),
-        version: version.to_owned(),
-        description: toolbox_text::plain(&format!("About {name}")),
-    }
-}
-
-fn local(name: &str, version: &str) -> LocalPackage {
-    LocalPackage {
-        name: package(name),
-        version: version.to_owned(),
-        description: toolbox_text::plain(""),
-    }
-}
 
 /// `linux` runs with its headers, `linux-lts` lacks them, `linux-zen` is
 /// offered. `running` says which kernel booted, if anyone knows.
@@ -103,8 +82,23 @@ pub fn kernels(system: Snapshot) -> (Harness<'static, App>, Runtime) {
 
 pub fn kernels_on(system: Snapshot, theme: Theme) -> (Harness<'static, App>, Runtime) {
     let runtime = Runtime::new().unwrap();
+    let built = "nvidia 550.90.07: installed";
+    let mut harness = kernels_with(system, &runtime, theme, Setup::default(), built);
+    harness.run();
+    (harness, runtime)
+}
+
+/// The Kernels page of the app with `setup`, once dkms answered with the
+/// mark `built`.
+pub fn kernels_with(
+    system: Snapshot,
+    runtime: &Runtime,
+    theme: Theme,
+    setup: Setup,
+    built: &'static str,
+) -> Harness<'static, App> {
     let handle = runtime.handle().clone();
-    let look = look_for(&runtime, theme);
+    let look = look_for(runtime, theme);
 
     let mut harness = window(TALL).with_theme(theme).build_eframe(move |cc| {
         let probe = move || (system.clone(), Vec::new());
@@ -126,20 +120,15 @@ pub fn kernels_on(system: Snapshot, theme: Theme) -> (Harness<'static, App>, Run
                     "dkms",
                     dkms,
                 )),
-                ..Setup::default()
+                ..setup
             },
         )
     });
 
     harness.key_press_modifiers(Modifiers::COMMAND, Key::Num9);
     first_read(&mut harness);
-    step_until(
-        &mut harness,
-        "the dkms answer",
-        shows("nvidia 550.90.07: installed"),
-    );
-    harness.run();
-    (harness, runtime)
+    step_until(&mut harness, "the dkms answer", shows(built));
+    harness
 }
 
 fn page(system: Snapshot) -> Harness<'static, PageState<KernelsPage>> {
@@ -247,7 +236,9 @@ fn missing_headers_are_offered_and_queue() {
     );
     assert!(harness.query_by_label("Queue All Headers").is_none());
 
-    harness.get_by_label("Don't Install Headers").click();
+    harness
+        .get_by_label_contains("Don't Install Headers, ")
+        .click();
     harness.run();
     assert!(harness.query_by_label("Headers missing").is_some());
 }
@@ -261,7 +252,9 @@ fn a_missing_module_build_queues_from_its_kernel() {
             .is_some()
     );
 
-    harness.get_by_label("Queue Module Builds").click();
+    harness
+        .get_by_label_contains("Queue Module Builds, ")
+        .click();
     harness.run();
 
     assert!(
@@ -320,7 +313,10 @@ fn the_version_and_the_running_note_are_secondary_text() {
 #[test]
 fn a_long_module_line_wraps_and_keeps_the_buttons_in_the_card() {
     let (harness, _runtime) = kernels(system(true));
-    let builds = harness.get_by_label("Queue Module Builds").rect();
+    let builds = harness
+        .get_by_label_contains("Queue Module Builds, ")
+        .rect();
+
     let lts = harness
         .get_by_role_and_label(Role::Button, "Remove linux-lts")
         .rect();

@@ -17,6 +17,7 @@ use toolbox_plan::protocol::Mode;
 use toolbox_services::queue::Queue;
 use toolbox_state::Snapshot;
 use toolbox_state::accounts::{Accounts, CurrentUser, Group, User};
+use toolbox_state::packages::PackageGraph;
 use toolbox_state::parts::InstalledPackages;
 
 use crate::common::{HEIGHT, button, packages, queued_shown, type_into, wheel, window};
@@ -94,6 +95,7 @@ pub fn components_on(system: Snapshot, theme: Theme) -> (Harness<'static, App>, 
 pub fn with_pipewire() -> Snapshot {
     let mut snapshot = Snapshot::default();
     snapshot.insert(installed(&["pipewire-support"]));
+    snapshot.insert(PackageGraph::default());
     crate::snapshots::read_in_full(snapshot)
 }
 
@@ -172,15 +174,27 @@ fn the_search_keeps_matching_entries_and_says_when_none_match() {
     );
 }
 
+/// The Setup Assistant reads a catalog of its own.
+#[test]
+fn a_catalog_that_cannot_be_read_is_named() {
+    let empty = TempDir::new().unwrap();
+    let catalogs = Catalogs::load(empty.path());
+    let (mut harness, _runtime) = app(catalogs, with_pipewire(), Mode::Run);
+
+    harness.get_by_label_contains("components.toml: No such file");
+
+    harness.key_press_modifiers(Modifiers::COMMAND, Key::Num2);
+    harness.run();
+    harness.get_by_label_contains("setup.toml: No such file");
+}
+
 #[test]
 fn entries_without_a_read_state_are_told_once() {
     let (harness, _runtime) = components(Snapshot::default());
 
     assert!(
         harness
-            .query_by_label_contains(
-                "could not be read, so their switches may show the wrong state"
-            )
+            .query_by_label_contains("could not be read, so their rows may show the wrong state")
             .is_some()
     );
     assert!(
@@ -202,7 +216,7 @@ fn entries_without_a_read_state_are_told_once() {
 }
 
 #[test]
-fn a_refused_click_says_why_until_dismissed() {
+fn a_refused_click_says_why_in_its_row() {
     let folder = TempDir::new().unwrap();
     fs::write(folder.path().join("components.toml"), OWN_GROUP).unwrap();
     let user = "nico".parse().unwrap();
@@ -233,13 +247,7 @@ fn a_refused_click_says_why_until_dismissed() {
             .is_some()
     );
 
-    harness.get_by_label("Dismiss").click();
-    harness.run();
-    assert!(
-        harness
-            .query_by_label("nico is the primary group of a user, so it stays.")
-            .is_none()
-    );
+    assert!(harness.query_by_label("Dismiss").is_none());
 }
 
 #[test]

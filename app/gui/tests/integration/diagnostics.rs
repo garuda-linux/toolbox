@@ -10,6 +10,7 @@ use egui_kittest::kittest::Queryable as _;
 use tokio::runtime::Runtime;
 use toolbox_gui::testing::FixedClock;
 use toolbox_gui::{App, PreferencesSetup, Setup};
+use toolbox_gui_kit::testing::wheel_at;
 use toolbox_services::diagnostics::{self, DryRunTransport};
 use toolbox_state::diagnostics::{Collector, Outcome};
 use toolbox_system::DiagnosticSource;
@@ -21,15 +22,24 @@ use crate::system::{shows, step_until};
 /// 12:41 UTC, so the report shot keeps its header.
 const COLLECTED: i64 = 1_792_327_265_i64;
 
-/// Every collector answers a short coloured report of its own name.
+/// Every collector answers a short coloured report of its own name, the two
+/// logs a long one.
 struct Fake;
 
 impl DiagnosticSource for Fake {
     fn collect(&self, collector: Collector, _cancel: &Arc<AtomicBool>) -> Option<Outcome> {
-        Some(Outcome::Report(format!(
-            "{} says hello\n\u{1b}[33mwarning: something\u{1b}[0m\nlast line\n",
-            collector.into_str()
-        )))
+        let name = collector.into_str();
+        Some(Outcome::Report(match collector {
+            Collector::Dmesg | Collector::Journal => (0_u16..400)
+                .flat_map(|line| [format!("{name} line {line}"), "\n".to_owned()])
+                .collect(),
+            Collector::Inxi
+            | Collector::Health
+            | Collector::SystemdAnalyze
+            | Collector::PacmanLog => {
+                format!("{name} says hello\n\u{1b}[33mwarning: something\u{1b}[0m\nlast line\n")
+            }
+        }))
     }
 }
 
@@ -131,4 +141,34 @@ fn the_report_header_stays_inside_its_card_beside_the_sidebar() {
             "{name} at {control:?} leaves the card {card:?}"
         );
     }
+}
+
+#[test]
+fn another_report_opens_at_its_top() {
+    let mut fixture = diagnostics_page(false);
+    let harness = fixture.harness();
+
+    harness.get_by_label("Collect Kernel log").click();
+    step_until(harness, "the kernel log", shows("dmesg line 0"));
+    harness.run();
+
+    let first = harness.get_by_label("dmesg line 0").rect().center();
+    wheel_at(harness, first, -2000.0);
+    assert!(
+        harness.query_by_label("dmesg line 0").is_none(),
+        "the report did not scroll"
+    );
+
+    harness.get_by_label("Collect Another Report").click();
+    harness.run();
+    harness.get_by_label("Collect Journal").click();
+    step_until(harness, "the journal", |harness| {
+        harness
+            .query_all_by_label_contains("journalctl line ")
+            .next()
+            .is_some()
+    });
+    harness.run();
+
+    assert!(harness.query_by_label("journalctl line 0").is_some());
 }

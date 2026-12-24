@@ -127,6 +127,26 @@ fn a_new_locale_brings_its_language_packs() {
     );
 }
 
+/// As on every other page, what waits for Apply is taken back.
+#[test]
+fn a_queued_locale_and_a_queued_pack_are_unqueued() {
+    let mut fixture = languages();
+    let harness = fixture.harness();
+    for (role, name) in [
+        (Role::Button, "Enable German (Germany)"),
+        (Role::RadioButton, "Language Packs"),
+        (Role::Button, "Install firefox-i18n-de"),
+        (Role::Button, "Unqueue firefox-i18n-de"),
+        (Role::RadioButton, "Locales"),
+        (Role::Button, "Unqueue German (Germany)"),
+    ] {
+        harness.get_by_role_and_label(role, name).click();
+        harness.run();
+    }
+
+    assert!(!queued_shown(harness));
+}
+
 #[test]
 fn the_locale_of_the_system_language_stays_on() {
     let mut fixture = languages();

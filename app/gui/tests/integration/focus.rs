@@ -41,6 +41,18 @@ fn stops(harness: &mut Harness<'static, App>) -> Vec<String> {
     seen
 }
 
+fn press(harness: &mut Harness<'static, App>, key: Key) {
+    harness.key_press(key);
+    harness.run();
+}
+
+fn entry<'tree>(
+    harness: &'tree Harness<'static, App>,
+    name: &'static str,
+) -> egui_kittest::Node<'tree> {
+    harness.get_by_role_and_label(egui::accesskit::Role::Tab, name)
+}
+
 fn position(stops: &[String], name: &str) -> usize {
     stops
         .iter()
@@ -53,13 +65,6 @@ fn the_header_comes_before_the_body_and_the_status_bar_last() {
     // The search shows once a list exists, so the units are read first.
     let (mut harness, _runtime) = crate::services::services();
     let stops = stops(&mut harness);
-
-    let home = position(&stops, "Home");
-    let settings = position(&stops, "Settings");
-    assert!(
-        home < settings,
-        "the sidebar's foot before its list: {stops:?}"
-    );
 
     let sidebar = position(&stops, "Services");
     let search = position(&stops, "Search services");
@@ -76,6 +81,70 @@ fn the_header_comes_before_the_body_and_the_status_bar_last() {
     let tabs = position(&stops, "System");
     let refresh = position(&stops, "Read Again");
     assert!(tabs < refresh, "refresh before the tabs: {stops:?}");
+}
+
+/// The entries are one stop, on the open page, and the arrows go through the
+/// list and the foot under it.
+#[test]
+fn the_sidebar_takes_one_tab_stop_on_the_open_page() {
+    let (mut harness, _runtime) = crate::services::services();
+    let stops = stops(&mut harness);
+    let entries = ["Home", "Kernels", "Settings", "About"];
+    assert!(
+        !stops.iter().any(|stop| entries.contains(&stop.as_str())),
+        "more than the open page's entry is a stop: {stops:?}"
+    );
+
+    while !entry(&harness, "Services").is_focused() {
+        press(&mut harness, Key::Tab);
+    }
+
+    for (key, reached) in [
+        (Key::ArrowDown, "System Tweaks"),
+        (Key::End, "About"),
+        (Key::ArrowUp, "User Guide"),
+        (Key::Home, "Home"),
+    ] {
+        press(&mut harness, key);
+        assert!(entry(&harness, reached).is_focused(), "after {key:?}");
+    }
+
+    let view = harness.ctx.content_rect();
+    assert!(view.contains_rect(entry(&harness, "Home").rect()));
+
+    press(&mut harness, Key::Enter);
+    assert_eq!(
+        entry(&harness, "Home").accesskit_node().is_selected(),
+        Some(true),
+        "Enter opens the page"
+    );
+
+    // The search above is one press back, not one per entry.
+    harness.key_press_modifiers(egui::Modifiers::SHIFT, Key::Tab);
+    harness.run();
+    assert!(!entry(&harness, "Home").is_focused());
+}
+
+/// Search, sort, tabs and Read Again stand in this order from left to right.
+#[test]
+fn a_page_headers_controls_take_tab_from_left_to_right() {
+    let (mut harness, _runtime) = crate::services::services();
+    let stops = stops(&mut harness);
+
+    let names = ["Search services", "Sort services", "System", "Read Again"];
+    let at = names.map(|name| position(&stops, name));
+    assert!(at.is_sorted(), "{names:?} at {at:?}: {stops:?}");
+
+    let left_edges = names.map(|name| {
+        harness
+            .query_all_by_label(name)
+            .map(|node| node.rect())
+            .find(|rect| rect.top() < 60.0)
+            .unwrap_or_else(|| panic!("{name} is not in the header"))
+            .left()
+    });
+
+    assert!(left_edges.is_sorted(), "{names:?} at {left_edges:?}");
 }
 
 #[test]

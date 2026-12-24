@@ -360,8 +360,8 @@ fn a_window_of_902_shows_every_entry_packed_without_scrolling() {
     assert_unscrolled_and_uncut(&harness);
 }
 
-/// The reading note takes a row of the sidebar, so the list packs to make
-/// room for it. Every entry still shows without a scroll.
+/// 964 points hold every entry at its normal spacing and leave less than a
+/// row for the reading note.
 #[test]
 fn a_window_of_964_shows_every_entry_while_reading() {
     let (mut harness, _runtime, _answer, _reads) = crate::system::app_at(964.0);

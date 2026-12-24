@@ -11,7 +11,7 @@ use toolbox_core::ChangeSet;
 use toolbox_gui::network::{DryRunAddress, NetworkSetup};
 use toolbox_gui::units::{self, UnitList, UnitLister};
 use toolbox_gui::{App, Setup, snapshot};
-use toolbox_plan::{KernelModule, UnitName, UnitScope};
+use toolbox_plan::{KernelModule, UnitScope};
 use toolbox_services::queue::Queue;
 use toolbox_state::Snapshot;
 use toolbox_state::network::drivers::{BlacklistEntry, Category, ModuleFacts, NetworkModule};
@@ -20,8 +20,9 @@ use toolbox_state::network::{
     Connectivity, DefaultRoute, Radio, RadioAccess, RadioKind, RadioSwitch, RadioTarget,
 };
 use toolbox_state::parts::InstalledPackages;
-use toolbox_state::services::{ActiveState, FileState, UnitInfo};
+use toolbox_state::services::{ActiveState, FileState};
 use toolbox_state::settings::CurrentWifiBackend;
+use toolbox_state::testing::services::unit;
 use toolbox_system::{
     Cards, Checked, ConnectivityCheck, NetworkActions, NetworkSource, Probe, ProbeError, ProbeIssue,
 };
@@ -111,17 +112,6 @@ impl NetworkActions for Actions {
 
     fn set_radio(&self, _target: RadioTarget, _switch: RadioSwitch) -> Result<(), ProbeError> {
         Ok(())
-    }
-}
-
-fn unit(name: &str, active: ActiveState, file_state: FileState) -> UnitInfo {
-    UnitInfo {
-        name: UnitName::new(name).unwrap(),
-        description: toolbox_text::plain(""),
-        active,
-        sub_state: String::new(),
-        file_state,
-        reload: toolbox_state::services::Reload::Unknown,
     }
 }
 
@@ -259,7 +249,7 @@ fn a_driver_without_a_note_sits_level_with_its_button() {
         .min_by(|left, right| left.width().total_cmp(&right.width()))
         .unwrap();
 
-    let button = harness.get_by_label("Load").rect();
+    let button = harness.get_by_label("Load, r8169").rect();
 
     assert!(
         (name.center().y - button.center().y).abs() < 1.5,

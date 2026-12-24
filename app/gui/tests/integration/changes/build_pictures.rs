@@ -21,7 +21,7 @@ use toolbox_state::aur::{AurRoute, RouteKind};
 use toolbox_state::testing::aur::order::OCTOPI_GIT_STDOUT;
 use toolbox_system::testing::aur_orders::FakeAurOrders;
 
-use super::build_order::{queued_build, with_orders_in};
+use super::build_order::{held_build_in, no_order, queued_build, with_orders_in};
 use super::{queued, review};
 use crate::common::{HEIGHT, installing, launch_in, window};
 use crate::system::step_until;
@@ -66,7 +66,8 @@ pub fn built_popover_on(
 }
 
 /// The Console while the review of a build waits, with its hint and
-/// Continue. The feed comes back too, so it lives as long as the harness.
+/// Build Package. The feed comes back too, so it lives as long as the
+/// harness.
 pub fn console_review_on(
     theme: Theme,
     look: Option<watch::Receiver<DesktopLook>>,
@@ -123,28 +124,8 @@ fn the_hold_names_the_build_and_offers_read_again() {
     let mut results = SnapshotResults::new();
 
     for (theme, suffix) in THEMES {
-        let orders = Arc::new(FakeAurOrders::new(vec![(
-            "no-such-package-toolbox",
-            Err("paru did not run"),
-        )]));
-
-        let mut harness = with_orders_in(
-            window(HEIGHT).with_theme(theme),
-            &runtime,
-            queued_build("no-such-package-toolbox", AurRoute::Accepted),
-            orders,
-            None,
-        );
-
-        harness.run();
-        review(&mut harness);
-        step_until(&mut harness, "the reason", |harness| {
-            harness
-                .query_all_by_label_contains("has no build order yet: paru could not be asked.")
-                .next()
-                .is_some()
-        });
-
+        let builder = window(HEIGHT).with_theme(theme);
+        let mut harness = held_build_in(builder, &runtime, Arc::new(no_order()));
         results.add(harness.try_snapshot(format!("changes/build_hold_{suffix}")));
     }
 }
@@ -154,16 +135,9 @@ fn the_old_path_row_says_why_paru_asks_again() {
     let mut results = SnapshotResults::new();
 
     for (theme, suffix) in THEMES {
-        let changes = queued_build(
-            "yay-bin",
-            AurRoute::Refused {
-                kind: RouteKind::Shared,
-                detail: String::new(),
-            },
-        );
+        let changes = queued_build("yay-bin", AurRoute::Refused(RouteKind::Shared));
 
-        let mut harness: Harness<'static, App> =
-            launch_in(window(HEIGHT).with_theme(theme), queued(changes));
+        let mut harness = launch_in(window(HEIGHT).with_theme(theme), queued(changes));
 
         harness.run();
         review(&mut harness);
@@ -172,15 +146,14 @@ fn the_old_path_row_says_why_paru_asks_again() {
     }
 }
 
-/// The review of a build waits in the Console, with the hint and Continue.
 #[test]
-fn the_console_review_offers_continue_beside_its_hint() {
+fn the_console_review_offers_build_package_beside_its_hint() {
     let mut results = SnapshotResults::new();
 
     for (theme, suffix) in THEMES {
         let (mut harness, _reports) = console_review_on(theme, None);
 
-        assert!(harness.query_by_label("Continue").is_some());
+        assert!(harness.query_by_label("Build Package").is_some());
         results.add(harness.try_snapshot(format!("changes/console_review_{suffix}")));
     }
 }

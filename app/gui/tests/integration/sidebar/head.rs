@@ -125,3 +125,26 @@ fn the_search_hint_shows_whole_in_english_and_german() {
         assert!(!shape.galley.elided, "{language}: the hint is cut short");
     }
 }
+
+/// Each letter comes in a frame of its own, before the palette has the
+/// focus.
+#[test]
+fn quick_typing_in_the_search_reaches_the_palette_whole() {
+    let mut harness = app(HEIGHT, Mode::Run);
+    harness
+        .get_by_role_and_label(Role::TextInput, "Search")
+        .click();
+    harness.run();
+
+    for letter in ["k", "e", "r", "n"] {
+        harness.event(egui::Event::Text(letter.to_owned()));
+    }
+
+    // One frame for each letter.
+    harness.step();
+    harness.run();
+
+    let palette = harness.get_by_role_and_label(Role::TextInput, "Command Palette");
+    assert_eq!(palette.accesskit_node().value(), Some("kern".to_owned()));
+    assert!(palette.is_focused());
+}
