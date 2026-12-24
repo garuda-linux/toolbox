@@ -1,26 +1,29 @@
 //! The plans behind the changing commands: the same queue domains, page
 //! rules and planner the window uses, without the window. No I/O.
 
+mod kernel;
+mod rivals;
 mod service;
 #[cfg(test)]
 mod tests;
 pub mod why;
 
-use toolbox_catalog::{Requires, ToggleCatalog};
+use toolbox_catalog::{Check, Requires, ToggleCatalog, ToggleEntry};
 use toolbox_cli::Exit;
-use toolbox_cli::confirm::{Interrupted, Signal};
+use toolbox_cli::confirm::{Interrupted, Signal, Typed};
 use toolbox_core::features::discover::Apps;
-use toolbox_core::features::kernels::view::{BootMenus, Listing};
-use toolbox_core::features::kernels::{self, Kernel, Listed, lacks_headers, running};
-use toolbox_core::features::maintenance::page::{asks_first, run_now_plan};
+use toolbox_core::features::maintenance::{Leftovers, Operation, RunTask};
 use toolbox_core::features::{Refused as CoreRefused, toggles};
 use toolbox_core::{ChangeSet, plan};
-use toolbox_plan::{EntryId, GrubMenu, PackageName, Plan, Toggle, Upgrader};
+use toolbox_plan::{EntryId, Plan, Toggle};
+use toolbox_services::i18n::{FALLBACK, text_in};
 use toolbox_state::Snapshot;
-use toolbox_state::boot::BootLoader;
-use toolbox_state::kernels::RunningKernel;
 
-pub use self::service::{UnitLookup, service, service_onto};
+pub use self::kernel::{kernel, kernel_onto, not_installed};
+pub use self::rivals::staying;
+pub use self::service::{
+    FoundUnit, UnitLookup, left_links, service, service_onto, session_unit, started,
+};
 
 /// What a read of pacman's databases that failed is called on the command
 /// line, with `not available:` in front as [`crate::out::unavailable`] adds it.
@@ -29,10 +32,18 @@ pub const DATABASES_UNREAD: &str = "pacman's databases could not be read";
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Refused {
     Unknown(String),
+    /// A value that cannot be parsed or is out of its range.
+    Usage(String),
     /// The page would refuse the same click.
     Rule(String),
     NothingToDo(String),
     Unavailable(String),
+    /// A file the change needs was not read. The exit is the one its
+    /// `show` ends with.
+    Unread(String, Exit),
+    /// A question with no terminal to ask it on, as a change without
+    /// `--yes` there.
+    NoTerminal(String),
     /// Ctrl+C or another signal at a question. The terminal already
     /// showed it, so nothing is printed.
     Interrupted(Signal),
@@ -41,6 +52,23 @@ pub enum Refused {
 impl From<Interrupted> for Refused {
     fn from(Interrupted(signal): Interrupted) -> Self {
         Self::Interrupted(signal)
+    }
+}
+
+/// The switches of the pages in a session of `desktops`.
+#[derive(Clone, Copy, Debug)]
+pub struct Switches<'a> {
+    pub catalogs: &'a [&'a ToggleCatalog],
+    pub desktops: &'a [String],
+}
+
+impl<'a> Switches<'a> {
+    /// Without the entries that belong on another desktop.
+    fn entries(self) -> impl Iterator<Item = (&'a ToggleCatalog, &'a ToggleEntry)> {
+        self.catalogs
+            .iter()
+            .flat_map(|catalog| catalog.entries().map(move |entry| (*catalog, entry)))
+            .filter(move |(_, entry)| entry.is_for_desktop(self.desktops))
     }
 }
 
@@ -60,7 +88,10 @@ impl Refused {
     pub const fn exit(&self) -> Exit {
         match self {
             Self::Unknown(_) | Self::Unavailable(_) => Exit::Unavailable,
+            Self::Unread(_, exit) => *exit,
             Self::Rule(_) => Exit::PageRule,
+            Self::NoTerminal(_) => Exit::NeedsYes,
+            Self::Usage(_) => Exit::Usage,
             Self::NothingToDo(_) => Exit::Success,
             Self::Interrupted(signal) => signal.exit(),
         }
@@ -75,8 +106,18 @@ impl Refused {
         match self {
             Self::Unknown(message) => Self::Unknown(format!("{message}\n{hint}")),
             Self::Rule(message) => Self::Rule(format!("{message}\n{hint}")),
-            other @ (Self::NothingToDo(_) | Self::Unavailable(_) | Self::Interrupted(_)) => other,
+            other @ (Self::NothingToDo(_)
+            | Self::Unavailable(_)
+            | Self::Unread(_, _)
+            | Self::NoTerminal(_)
+            | Self::Usage(_)
+            | Self::Interrupted(_)) => other,
         }
+    }
+
+    /// `Nothing to do: <reason>.`, as every command says it.
+    pub fn nothing(reason: impl core::fmt::Display) -> Self {
+        Self::NothingToDo(format!("Nothing to do: {reason}."))
     }
 
     pub(super) fn page_rule(why: impl Into<String>) -> Self {
@@ -88,25 +129,32 @@ impl Refused {
             Self::Unknown(message)
             | Self::Rule(message)
             | Self::NothingToDo(message)
-            | Self::Unavailable(message) => message,
+            | Self::Unavailable(message)
+            | Self::Unread(message, _)
+            | Self::NoTerminal(message)
+            | Self::Usage(message) => message,
             Self::Interrupted(_) => "",
         }
     }
 }
 
-/// A switch of one of `catalogs` on or off, with what it needs and what
+/// A switch of `switches` on or off, with what it needs and what
 /// conflicts with it, as a click on the page would queue it.
 ///
 /// # Errors
 ///
 /// [`Refused`] for an unknown id or a click the page would refuse.
 pub fn toggle(
-    catalogs: &[&ToggleCatalog],
+    switches: Switches<'_>,
     id: &str,
     want: Toggle,
     snapshot: &Snapshot,
 ) -> Result<Plan, Refused> {
-    fresh(|changes| toggle_onto(catalogs, id, want, snapshot, changes))
+    let state: &str = want.into();
+    fresh(
+        || format!("`{id}` is {state} already"),
+        |changes| toggle_onto(switches, id, want, snapshot, changes),
+    )
 }
 
 /// [`toggle`] onto `changes`, as the page queues it onto its queue.
@@ -115,33 +163,50 @@ pub fn toggle(
 ///
 /// [`Refused`] for an unknown id or a click the page would refuse.
 pub fn toggle_onto(
-    catalogs: &[&ToggleCatalog],
+    switches: Switches<'_>,
     id: &str,
     want: Toggle,
     snapshot: &Snapshot,
     changes: &mut ChangeSet,
 ) -> Result<(), Refused> {
-    let (catalog, entry) = EntryId::new(id)
-        .ok()
-        .and_then(|wanted| {
-            catalogs
-                .iter()
-                .find_map(|catalog| catalog.entry(&wanted).map(|entry| (catalog, entry)))
-        })
+    let (catalog, entry) = switches
+        .entries()
+        .find(|(_, entry)| entry.id().as_str() == id)
         .ok_or_else(|| {
-            Refused::Unknown(format!("no switch is called `{id}`, see `toggle list`")).hinted(
-                id,
-                catalogs
-                    .iter()
-                    .flat_map(|catalog| catalog.entries().map(|entry| entry.id().as_str())),
-            )
+            Refused::Unknown(format!("no switch is called `{id}`, see `toggle list`"))
+                .hinted(id, switches.entries().map(|(_, entry)| entry.id().as_str()))
         })?;
+
+    if want.is_on() {
+        offered(entry, snapshot, changes)?;
+    }
 
     toggles::toggle(catalog, entry.id(), want, snapshot, changes).map_err(|refused| {
         toggle_refused(&refused, || {
             toggles::unmet(catalog, entry, snapshot, changes)
         })
-    })
+    })?;
+
+    Ok(())
+}
+
+/// The pages show no switch for an entry the system does not offer.
+///
+/// # Errors
+///
+/// The refusal of `packages install` for the entry's package.
+pub fn offered(
+    entry: &ToggleEntry,
+    snapshot: &Snapshot,
+    changes: &ChangeSet,
+) -> Result<(), Refused> {
+    if let Check::Package(package) = entry.check()
+        && !toggles::is_offered(entry, snapshot, changes)
+    {
+        return Err(crate::packages::not_offered(package, snapshot));
+    }
+
+    Ok(())
 }
 
 /// `needs` names what an unmet switch waits for, asked only then.
@@ -161,6 +226,9 @@ pub fn toggle_refused(
                 None,
             )
         }
+        toggles::Refusal::Package(rule) => {
+            crate::packages::kept_package("the package", rule, Some(name))
+        }
         toggles::Refusal::Unknown => Refused::page_rule(why::switch_unknown()),
         toggles::Refusal::Unmet => Refused::page_rule(why::switch_unmet(&needs())),
         toggles::Refusal::Account(refusal) => Refused::page_rule(why::membership(refusal, name)),
@@ -169,14 +237,21 @@ pub fn toggle_refused(
 
 /// # Errors
 ///
-/// [`Refused::Unknown`] for an id the catalog lacks.
+/// As [`app_onto`].
 pub fn app(apps: &Apps, id: &str, want: Toggle, snapshot: &Snapshot) -> Result<Plan, Refused> {
-    fresh(|changes| app_onto(apps, id, want, snapshot, changes))
+    fresh(
+        || match want {
+            Toggle::On => format!("`{id}` is installed already"),
+            Toggle::Off => format!("`{id}` is not installed"),
+        },
+        |changes| app_onto(apps, id, want, snapshot, changes),
+    )
 }
 
 /// # Errors
 ///
-/// [`Refused::Unknown`] for an id the catalog lacks.
+/// [`Refused::Unknown`] for an id the catalog lacks or an install of an
+/// app no repository offers.
 pub fn app_onto(
     apps: &Apps,
     id: &str,
@@ -190,6 +265,11 @@ pub fn app_onto(
     };
 
     let entry = EntryId::new(id).map_err(|_invalid| unknown())?;
+    let found = apps.all().find(|hit| *hit.entry.id() == entry);
+    if let Some(hit) = found.filter(|_| want.is_on()) {
+        offered(hit.entry, snapshot, changes)?;
+    }
+
     apps.toggle(&entry, want, snapshot, changes)
         .map_err(|refused| match refused.refusal {
             toggles::Refusal::Unknown => unknown(),
@@ -197,123 +277,46 @@ pub fn app_onto(
             | toggles::Refusal::Account(_)
             | toggles::Refusal::Kernel(_)
             | toggles::Refusal::Protected(_)
-            | toggles::Refusal::TakesAlong(_) => toggle_refused(&refused, || {
-                apps.all()
-                    .find(|hit| *hit.entry.id() == entry)
-                    .map_or(Requires::Nothing, |hit| {
-                        toggles::unmet(hit.catalog, hit.entry, snapshot, changes)
-                    })
+            | toggles::Refusal::TakesAlong(_)
+            | toggles::Refusal::Package(_) => toggle_refused(&refused, || {
+                found.map_or(Requires::Nothing, |hit| {
+                    toggles::unmet(hit.catalog, hit.entry, snapshot, changes)
+                })
             }),
         })
 }
 
-/// A kernel installed or removed, or its headers installed. The kernel
-/// that runs and the last one stay. A removal that takes the entry
-/// `GRUB_DEFAULT` names out of the boot menu comes with a warning, as on
-/// the Kernels page. `menu` is read for a planned removal on GRUB only.
-///
-/// The plan is [`Refused`] for a package that is no kernel, a removal the
-/// Kernels page refuses, or headers of a kernel that is not installed.
-pub fn kernel(
-    kernels: &[Kernel],
-    name: &PackageName,
-    change: KernelChange,
-    snapshot: &Snapshot,
-    menu: impl FnOnce() -> Option<GrubMenu>,
-) -> (Result<Plan, Refused>, Option<String>) {
-    let mut changes = ChangeSet::default();
-    if let Err(refused) = kernel_onto(kernels, name, change, snapshot, &mut changes) {
-        return (Err(refused), None);
-    }
-
-    let on_grub = snapshot.part::<BootLoader>() != Some(&BootLoader::SystemdBoot);
-    let menu = (change == KernelChange::Remove && on_grub)
-        .then(menu)
-        .flatten();
-
-    let menus = BootMenus {
-        grub: menu.as_ref(),
-        sdboot: None,
-    };
-
-    let warning = Listing::of(snapshot, menus)
-        .and_then(|listing| listing.default_removed(&changes).map(default_removed));
-
-    (Ok(plan(&changes)), warning)
-}
-
-fn default_removed(kernel: &PackageName) -> String {
-    format!(
-        "GRUB_DEFAULT names the entry of {kernel}, GRUB will start the first entry after the removal"
-    )
-}
-
-/// [`kernel`] onto `changes`, where a queued install counts as installed.
-///
 /// # Errors
 ///
-/// As [`kernel`].
-pub fn kernel_onto(
-    kernels: &[Kernel],
-    name: &PackageName,
-    change: KernelChange,
-    snapshot: &Snapshot,
-    changes: &mut ChangeSet,
-) -> Result<(), Refused> {
-    let kernel = kernels
-        .iter()
-        .find(|kernel| kernel.name == *name)
-        .ok_or_else(|| {
-            Refused::Unknown(format!("`{name}` is no kernel, see `kernels list`")).hinted(
-                name.as_str(),
-                kernels.iter().map(|kernel| kernel.name.as_str()),
-            )
-        })?;
-
-    let listed = Listed {
-        kernels,
-        running: snapshot
-            .part::<RunningKernel>()
-            .and_then(|booted| running(booted, kernels)),
-    };
-
-    match change {
-        // The page's own click: the kernel with its headers.
-        KernelChange::Install | KernelChange::Remove => {
-            let wish = Toggle::from_on(change == KernelChange::Install);
-            kernels::toggle(kernel, wish, listed, changes, snapshot).map_err(|refused| {
-                let along = refused.subject.as_str();
-                crate::packages::kept_package(name.as_str(), refused.refusal.into(), Some(along))
-            })?;
-        }
-        KernelChange::Headers if kernel.installed.is_none() => {
-            return Err(Refused::Rule(format!("{name} is not installed")));
-        }
-        KernelChange::Headers if !lacks_headers(kernel, changes) => {
-            return Err(Refused::NothingToDo(format!(
-                "Nothing to do: the headers of {name} are installed."
-            )));
-        }
-        KernelChange::Headers => {
-            kernels::set_headers(kernel, Toggle::On, changes, snapshot);
-        }
-    }
-
-    Ok(())
-}
-
-/// The name to type for a task that reinstalls or wipes.
-///
-/// # Errors
-///
-/// [`Refused::Unknown`] for an id the page has no Run button for.
-pub fn task(id: &str, upgrader: Upgrader) -> Result<(Plan, Option<String>), Refused> {
-    let plan = run_now_plan(id, upgrader).ok_or_else(|| {
+/// [`Refused::Unknown`] for an id `maintenance list` does not print.
+pub fn task(id: &str) -> Result<RunTask, Refused> {
+    RunTask::from_key(id).ok_or_else(|| {
         Refused::Unknown(format!("no task is called `{id}`, see `maintenance list`"))
-            .hinted(id, super::names::task_ids().iter().map(String::as_str))
-    })?;
+            .hinted(id, RunTask::all().map(RunTask::key))
+    })
+}
 
-    Ok((plan, asks_first(id).then(|| id.to_owned())))
+/// The name to type for a task that reinstalls or wipes, after the risk
+/// the page's question names.
+pub fn typed_task(task: RunTask) -> Option<Typed> {
+    task.question_id().map(|question| Typed {
+        name: task.key().to_owned(),
+        risk: text_in(&FALLBACK, question),
+    })
+}
+
+/// [`Refused::NothingToDo`] for `operation` on a system whose
+/// leftovers `read` gives is known to give it nothing to do.
+pub fn needless(operation: Operation, read: impl FnOnce() -> Leftovers) -> Option<Refused> {
+    let reason = match operation {
+        Operation::RemoveOrphans => "no package is an orphan",
+        Operation::RemoveDatabaseLock => "pacman's database is not locked",
+        Operation::RefreshKeyring | Operation::UpgradeSystem | Operation::CleanPackageCache => {
+            return None;
+        }
+    };
+
+    operation.needless(read()).then(|| Refused::nothing(reason))
 }
 
 /// # Errors
@@ -336,10 +339,19 @@ where
 ///
 /// # Errors
 ///
-/// What `build` refused.
-pub fn fresh(build: impl FnOnce(&mut ChangeSet) -> Result<(), Refused>) -> Result<Plan, Refused> {
+/// What `build` refused, or [`Refused::NothingToDo`] with the reason
+/// `nothing` gives when the system is as asked already.
+pub fn fresh(
+    nothing: impl FnOnce() -> String,
+    build: impl FnOnce(&mut ChangeSet) -> Result<(), Refused>,
+) -> Result<Plan, Refused> {
     let mut changes = ChangeSet::default();
     build(&mut changes)?;
 
-    Ok(plan(&changes))
+    let plan = plan(&changes);
+    if plan.is_empty() {
+        return Err(Refused::nothing(nothing()));
+    }
+
+    Ok(plan)
 }

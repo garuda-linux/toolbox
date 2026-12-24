@@ -3,7 +3,7 @@ mod style;
 
 use std::borrow::Cow;
 
-use super::{Mark, Paint, Row, Style};
+use super::{Glyphs, Mark, Paint, Row, Style};
 
 const PLAIN: Paint = Paint::new(Style::Plain);
 const COLOR: Paint = Paint::new(Style::Color);
@@ -135,6 +135,32 @@ fn every_mark_has_its_own_sign() {
 }
 
 #[test]
+fn ascii_glyphs_mark_rows_and_cut_cells_in_ascii() {
+    let marks = [Mark::On, Mark::Off, Mark::Unknown, Mark::Problem];
+    let rows = marks.map(|mark| Row::new(mark, ["a"]));
+    let coloured = Paint::new(Style::Color)
+        .glyphs(Glyphs::Ascii)
+        .list("M", None, &[], &rows);
+
+    let cut = PLAIN.glyphs(Glyphs::Ascii).width(Some(26)).list(
+        "S",
+        None,
+        &[],
+        &[plain(&["sshd", "the OpenSSH server daemon"])],
+    );
+
+    assert!(coloured.is_ascii(), "{coloured}");
+    for sign in ["*", "o", "?", "x"] {
+        assert!(
+            coloured.contains(&format!("{sign}\u{1b}[0m a")),
+            "{coloured}"
+        );
+    }
+
+    assert_eq!(cut, "S\n\n  sshd  the OpenSSH ser...\n");
+}
+
+#[test]
 fn an_empty_list_says_so_under_its_title() {
     assert_eq!(
         PLAIN.list("Services", Some("0"), &[], &[]),
@@ -223,7 +249,7 @@ fn the_name_is_never_cut() {
 }
 
 #[test]
-fn a_column_too_narrow_to_read_is_left_whole() {
+fn a_narrow_width_cuts_a_column_down_to_its_floor() {
     let text = PLAIN.width(Some(30)).list(
         "S",
         None,
@@ -231,7 +257,20 @@ fn a_column_too_narrow_to_read_is_left_whole() {
         &[plain(&["a-long-service-name", "the description of it"])],
     );
 
-    assert!(text.contains("the description of it"), "{text}");
+    assert_eq!(text, "S\n\n  a-long-service-name  the descr…\n");
+}
+
+#[test]
+fn a_narrow_width_cuts_the_next_column_once_the_widest_is_at_its_floor() {
+    let description = "Fast, Private & Safe Web Browser with a long description";
+    let text = PLAIN.width(Some(30)).list(
+        "Packages",
+        None,
+        &[],
+        &[plain(&["firefox", "146.0.1-1 extra/testing", description])],
+    );
+
+    assert_eq!(text, "Packages\n\n  firefox  146.0.1-1…  Fast, Pri…\n");
 }
 
 #[test]
@@ -284,8 +323,6 @@ fn a_row_takes_its_cells_as_borrowed_text() {
     );
 }
 
-/// A package description comes from its packager: an escape sequence in
-/// it must not reach the terminal.
 #[test]
 fn text_from_outside_loses_its_escapes() {
     let rows = [Row::new(

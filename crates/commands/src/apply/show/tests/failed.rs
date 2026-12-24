@@ -6,6 +6,9 @@ use super::{
 /// database) while its lock file exists, as `script(1)` caught it.
 const PACMAN_LOCKED: &str = include_str!("../fixtures/host/pacman-locked.pty");
 
+const LOCK_HINT: &str = "hint: if no package manager runs, \
+    `garuda-toolbox maintenance run remove-database-lock` removes the lock";
+
 #[test]
 fn a_failed_step_keeps_its_last_lines_in_the_gutter() {
     let (out, errors) = split(
@@ -56,7 +59,47 @@ fn a_failed_step_copies_its_last_lines_under_the_error_when_output_is_piped() {
         "{errors}"
     );
     assert!(
-        errors.ends_with("running, you can remove /tmp/pcap/db/db.lck\n"),
+        errors.contains("running, you can remove /tmp/pcap/db/db.lck\n"),
         "{errors}"
     );
+}
+
+/// pacman's own advice is to delete the lock by hand, which breaks the
+/// database when a package manager still runs. The hint names the task
+/// that removes the lock only when no program holds it.
+#[test]
+fn a_locked_database_points_at_the_task_that_removes_the_lock() {
+    for (plain, copied) in [(false, false), (true, false), (true, true)] {
+        let (_, errors) = split(
+            &mut plain_run().plain(plain).copied(copied),
+            &[
+                started(),
+                begun(FIRST),
+                output(PACMAN_LOCKED),
+                finished(exit_code_one()),
+                plan_finished(false),
+            ],
+        );
+
+        assert!(
+            errors.ends_with(&format!("\n{LOCK_HINT}\n")),
+            "plain {plain}, copied {copied}: {errors}"
+        );
+    }
+}
+
+#[test]
+fn a_step_that_failed_for_another_reason_gets_no_lock_hint() {
+    let (_, errors) = split(
+        &mut plain_run().plain(true),
+        &[
+            started(),
+            begun(FIRST),
+            output("error: target not found: nosuchpackage\r\n"),
+            finished(exit_code_one()),
+            plan_finished(false),
+        ],
+    );
+
+    assert!(!errors.contains("remove-database-lock"), "{errors}");
 }

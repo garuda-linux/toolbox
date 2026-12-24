@@ -4,7 +4,7 @@ use super::super::{
     AppsCommand, Cli, Command, DriversCommand, Group, KernelsCommand, LocalesCommand,
     NetworkCommand, PackagesCommand,
 };
-use super::command;
+use super::{command, parse};
 
 #[test]
 fn packages_list_is_packages_search() {
@@ -14,7 +14,19 @@ fn packages_list_is_packages_search() {
         panic!("packages list is no search");
     };
 
-    assert_eq!(search.text.as_deref(), Some("editor"));
+    assert_eq!(search.text(), Some("editor"));
+}
+
+#[test]
+fn packages_list_takes_search_as_every_list_does() {
+    let Command::Packages(PackagesCommand::Search(search)) =
+        command(&["packages", "list", "--search", "nano"])
+    else {
+        panic!("packages list is no search");
+    };
+
+    assert_eq!(search.text(), Some("nano"));
+    parse(&["packages", "list", "nano", "--search", "vim"]).unwrap_err();
 }
 
 #[test]

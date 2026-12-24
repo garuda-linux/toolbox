@@ -52,12 +52,12 @@ fn text() -> Shape {
 fn the_facts_show_under_the_time_and_again_only_once_they_changed() {
     let mut watching = Watch::new(text());
 
-    let first = watching.next(view(0), "14:02").unwrap();
+    let first = watching.next(&view(0), "14:02").unwrap();
     assert!(first.starts_with("14:02\nStatus\n"), "{first}");
 
-    assert_eq!(watching.next(view(0), "14:03"), None);
+    assert_eq!(watching.next(&view(0), "14:03"), None);
 
-    let changed = watching.next(view(2), "14:04").unwrap();
+    let changed = watching.next(&view(2), "14:04").unwrap();
     assert!(changed.starts_with("\n14:04\nStatus\n"), "{changed}");
     assert!(changed.contains("2 packages"), "{changed}");
 }
@@ -67,13 +67,29 @@ fn brief_is_one_line_behind_the_time() {
     let mut watching = Watch::new(Shape::Brief);
 
     assert_eq!(
-        watching.next(view(0), "14:02").as_deref(),
+        watching.next(&view(0), "14:02").as_deref(),
         Some("14:02  all good\n")
     );
     assert_eq!(
-        watching.next(view(1), "14:03").as_deref(),
+        watching.next(&view(1), "14:03").as_deref(),
         Some("14:03  1 update\n")
     );
+}
+
+/// A change the line does not show, such as another package to update,
+/// prints nothing.
+#[test]
+fn brief_prints_again_only_once_its_line_changed() {
+    let mut watching = Watch::new(Shape::Brief);
+    let mut other = view(1);
+    if let Part::Ok { value } = &mut other.updates
+        && let Some(package) = value.first_mut()
+    {
+        package.name = toolbox_plan::PackageName::new("other").unwrap();
+    }
+
+    assert!(watching.next(&view(1), "14:02").is_some());
+    assert_eq!(watching.next(&other, "14:03"), None);
 }
 
 /// JSON Lines: one object per change, the shape `status --json` has.
@@ -81,14 +97,14 @@ fn brief_is_one_line_behind_the_time() {
 fn json_is_one_line_per_change() {
     let mut watching = Watch::new(Shape::Json);
 
-    let line = watching.next(view(0), "14:02").unwrap();
+    let line = watching.next(&view(0), "14:02").unwrap();
 
     assert!(line.starts_with("{\"schema\":1,\"updates\":"), "{line}");
     assert!(
         line.ends_with("}\n") && line.matches('\n').count() == 1,
         "{line}"
     );
-    assert_eq!(watching.next(view(0), "14:03"), None);
+    assert_eq!(watching.next(&view(0), "14:03"), None);
 }
 
 /// Ctrl+C is the way to end a watch, so it ends with 0, as SIGTERM and

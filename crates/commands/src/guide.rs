@@ -12,8 +12,9 @@ use toolbox_cli::args::{GuideCommand, GuideShow, ReadList};
 use toolbox_cli::output::{Paint, Row, Style, json};
 use toolbox_guide::Page;
 
+use crate::change::Refused;
 use crate::filter::{self, Named};
-use crate::out::{self, Listing, Out};
+use crate::out::{Listing, Out};
 
 /// The width text wraps at when the output is no terminal.
 const PIPE_WIDTH: usize = 80;
@@ -92,12 +93,14 @@ fn show(args: &GuideShow, out: &mut Out<'_>) -> Exit {
     let file = format!("{}.md", args.page.as_ref());
     let guide = toolbox_guide::embedded();
     let Some(page) = guide.page(&file) else {
-        let what = format!(
+        let text = format!(
             "no page `{}` in the guide, see `guide list`",
             args.page.as_ref()
         );
 
-        return out::unavailable(&what, out);
+        let names = guide.pages().iter().map(name_of);
+        let refused = Refused::Unknown(text).hinted(args.page.as_ref(), names);
+        return refused.say(out);
     };
 
     let part = guide.part_of(&page.file);

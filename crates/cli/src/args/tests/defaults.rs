@@ -81,6 +81,13 @@ fn a_flag_of_the_default_never_goes_with_another_subcommand() {
 
     assert_eq!(error.kind(), ErrorKind::ArgumentConflict);
     assert!(error.to_string().contains("--json"), "{error}");
+    assert!(
+        error
+            .render()
+            .to_string()
+            .contains("Usage: garuda-toolbox tweaks"),
+        "{error}"
+    );
 }
 
 #[test]
@@ -105,7 +112,6 @@ fn a_negative_timeout_is_a_value() {
     assert_eq!(set.value, "-1");
 }
 
-/// `pages` is a list, and every list takes `--search`.
 #[test]
 fn pages_take_a_search() {
     let Command::Pages(list) = command(&["pages", "--search", "boot"]) else {

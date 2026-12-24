@@ -2,12 +2,13 @@
 //! one port so the parity test can answer from memory.
 
 use core::sync::atomic::AtomicBool;
+use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use tokio::runtime::Runtime;
 use toolbox_core::features::maintenance::Program;
 use toolbox_plan::sdboot::SdBootMenu;
-use toolbox_plan::{GrubMenu, MergeCopy, UnitScope};
+use toolbox_plan::{GrubMenu, MergeCopy, PackageName, UnitScope};
 use toolbox_services::programs::Programs;
 use toolbox_state::accounts::AccountLockFlags;
 use toolbox_state::kernels::DkmsEntry;
@@ -17,6 +18,9 @@ use toolbox_system::{Dkms, MergePair, ProbeError, SystemConfigFiles, read_pair};
 use crate::out::OutputSettings;
 
 pub trait SystemReads {
+    /// The desktops of the session, which some switches belong on.
+    fn desktops(&self) -> Vec<String>;
+
     /// The units of `scope`, for the lookup a service change starts from.
     fn units(&self, scope: UnitScope) -> UnitList;
 
@@ -39,6 +43,10 @@ pub trait SystemReads {
 
     /// The lock flags of the accounts, which a lock of an admin waits for.
     fn locks(&self) -> Option<AccountLockFlags>;
+
+    /// The packages of the repository group `name`, none when it is no
+    /// group.
+    fn group_packages(&self, name: &PackageName) -> BTreeSet<PackageName>;
 }
 
 /// The real system: systemd over D-Bus, `dkms status`, the programs on
@@ -50,6 +58,10 @@ pub struct LiveReads<'a> {
 }
 
 impl SystemReads for LiveReads<'_> {
+    fn desktops(&self) -> Vec<String> {
+        crate::switches::session_desktops()
+    }
+
     fn units(&self, scope: UnitScope) -> UnitList {
         self.runtime.block_on(Systemd.list(scope))
     }
@@ -78,5 +90,9 @@ impl SystemReads for LiveReads<'_> {
 
     fn locks(&self) -> Option<AccountLockFlags> {
         crate::root::locks(self.settings)
+    }
+
+    fn group_packages(&self, name: &PackageName) -> BTreeSet<PackageName> {
+        crate::packages::group_packages(name)
     }
 }

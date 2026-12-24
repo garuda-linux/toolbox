@@ -11,11 +11,14 @@ use serde::Serialize;
 use tokio::runtime::Runtime;
 use toolbox_cli::Exit;
 use toolbox_cli::args::{BootRepairCommand, Read, RepairArgs};
-use toolbox_cli::confirm::Prompt;
+use toolbox_cli::confirm::{NoLine, Prompt};
 use toolbox_cli::output::{Mark, Paint, Row};
 use toolbox_core::features::bootrepair::page::{Booted, Offer, target as chosen_target, targets};
 use toolbox_core::features::bootrepair::{Target, Wish, plan_regenerate, plan_reinstall};
-use toolbox_plan::{PartitionDevice, Password, Plan, RepairRoot, Toggle, VolumeDevice};
+use toolbox_plan::{
+    InvalidPasswordError, MAX_PASSWORD_BYTES, PartitionDevice, Password, Plan, RepairRoot, Toggle,
+    VolumeDevice,
+};
 use toolbox_state::bootrepair::{Encryption, Firmware, RepairFacts, System};
 use toolbox_system::{Host, RepairSource as _, SystemRepair};
 
@@ -51,7 +54,7 @@ pub fn command(command: BootRepairCommand, runtime: &Runtime, out: &mut Out<'_>)
     let facts = match SystemRepair::system().facts() {
         Ok(facts) => facts,
         Err(error) => {
-            failure(out, "the disks were not read", &error.to_string());
+            failure(out, "the disks were not read", Some(&error.to_string()));
             return Exit::Unavailable;
         }
     };
@@ -172,9 +175,12 @@ fn offered(live: bool, args: &RepairArgs) -> Result<(), Refused> {
 
     match (offer, args.trust_disk) {
         (Offer::Live, _) | (Offer::Test, true) => Ok(()),
-        (Offer::Hidden, _) => Err(Refused::Rule(
-            "Boot Repair runs on the live ISO, pass --boot-repair to test it".to_owned(),
-        )),
+        (Offer::Hidden, _) => Err(Refused::Rule(format!(
+            "Boot Repair runs on the live ISO\n\
+             to test it here, put --boot-repair after the command, as in \
+             `garuda-toolbox bootrepair regenerate {} --boot-repair --trust-disk`",
+            args.system
+        ))),
         (Offer::Test, false) => Err(Refused::Rule(
             "outside the live ISO the chosen system's own programs run as root\n\
              pass --trust-disk if nobody else could write to that disk"
@@ -185,7 +191,15 @@ fn offered(live: bool, args: &RepairArgs) -> Result<(), Refused> {
 
 fn passphrase(args: &RepairArgs, prompt: &mut dyn Prompt) -> Result<Password, Refused> {
     let text = if args.passphrase_stdin {
-        prompt.line()
+        match prompt.line() {
+            Ok(line) => Some(line),
+            Err(NoLine::Missing) => None,
+            Err(NoLine::TooLong) => {
+                return Err(unusable(InvalidPasswordError::TooLong {
+                    max: MAX_PASSWORD_BYTES,
+                }));
+            }
+        }
     } else {
         prompt.secret(&format!("Passphrase of {}: ", args.system))?
     };
@@ -198,8 +212,11 @@ fn passphrase(args: &RepairArgs, prompt: &mut dyn Prompt) -> Result<Password, Re
         )
     })?;
 
-    Password::new(without_line_end(text))
-        .map_err(|invalid| Refused::Rule(format!("the passphrase is not usable: {invalid}")))
+    Password::new(without_line_end(text)).map_err(unusable)
+}
+
+fn unusable(invalid: InvalidPasswordError) -> Refused {
+    Refused::Rule(format!("the passphrase is not usable: {invalid}"))
 }
 
 fn status(read: Read, live: bool, facts: &RepairFacts, out: &mut Out<'_>) -> Exit {
@@ -285,7 +302,7 @@ pub fn system_listing(rows: &[SystemRow]) -> Listing<'_> {
                 ])
             })
             .collect(),
-        hint: (in_use < rows.len()).then_some(Cow::Borrowed(
+        hint: Some(Cow::Borrowed(
             "garuda-toolbox bootrepair regenerate <device>",
         )),
     }

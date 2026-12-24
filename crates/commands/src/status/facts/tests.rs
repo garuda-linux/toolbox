@@ -2,22 +2,13 @@ use jiff::{SignedDuration, Timestamp};
 use toolbox_cli::output::{Paint, Style};
 use toolbox_plan::{PackageName, UnitName};
 use toolbox_services::home::{Overview, Reboot};
-use toolbox_system::{DiskSpace, Facts, PackageCount, ProbeError, Status};
+use toolbox_system::testing::status::quiet;
+use toolbox_system::{DiskSpace, Facts, PackageCount, ProbeError};
 
 use super::super::{brief, needs_attention, text, view};
 
 const DAY: SignedDuration = SignedDuration::from_hours(24);
 const GB: u64 = 1_000_000_000;
-
-fn quiet() -> Status {
-    Status {
-        updates: Ok(Vec::new()),
-        aur_updates: Ok(Vec::new()),
-        merges: Ok(Vec::new()),
-        last_update: Ok(None),
-        health: Ok(Vec::new()),
-    }
-}
 
 fn facts(now: Timestamp) -> Facts {
     Facts {
@@ -33,6 +24,7 @@ fn facts(now: Timestamp) -> Facts {
         }),
         package_cache: Ok(GB),
         orphans: Ok(Vec::new()),
+        database_locked: Ok(false),
         failed_units: Ok(Vec::new()),
     }
 }
@@ -78,13 +70,14 @@ fn the_window_and_the_command_line_agree_on_the_facts() {
 
     for found in [facts(now), low, cache] {
         let status = quiet();
-        let home = Overview::of(&status, now)
+        let calm = Overview::of(&status, now)
             .with_facts(&found)
-            .attention(Reboot::NotPending);
+            .rows(Reboot::NotPending)
+            .is_empty();
 
         let shown = view(&status, &Ok(false), now).with_facts(&found, now);
 
-        assert_eq!(needs_attention(&shown), home, "{}", brief(&shown));
+        assert_eq!(needs_attention(&shown), !calm, "{}", brief(&shown));
     }
 }
 
@@ -98,7 +91,7 @@ fn the_text_lists_the_facts_after_the_update_check() {
     assert!(printed.contains("6.17.7-zen1-1-zen"), "{printed}");
     assert!(printed.contains("4 days"), "{printed}");
     assert!(printed.contains("186.3 GiB free of 465.7 GiB"), "{printed}");
-    assert!(printed.contains("953.7 MiB"), "{printed}");
+    assert!(printed.contains("953.7 MiB can be freed"), "{printed}");
 }
 
 #[test]
@@ -113,6 +106,20 @@ fn the_json_names_each_fact_with_its_state() {
     assert!(json.contains("\"uptime_hours\""), "{json}");
     assert!(json.contains("\"failed_services\""), "{json}");
     assert!(json.contains("\"state\": \"failed\""), "{json}");
+}
+
+#[test]
+fn an_uptime_of_a_clock_behind_the_boot_is_unknown() {
+    let now = Timestamp::UNIX_EPOCH + DAY * 100_i32;
+    let mut found = facts(now);
+    found.booted = Ok(now + DAY);
+    let shown = view(&quiet(), &Ok(false), now).with_facts(&found, now);
+    let json = serde_json::to_string(&shown).unwrap();
+    let printed = text(&shown, Paint::new(Style::Plain), false);
+
+    let unknown = r#""uptime_hours":{"state":"ok","value":null}"#;
+    assert!(json.contains(unknown), "{json}");
+    assert!(printed.contains("unknown"), "{printed}");
 }
 
 #[test]

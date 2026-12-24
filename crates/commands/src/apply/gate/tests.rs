@@ -58,10 +58,7 @@ fn typed_lines_reach_a_running_step_only() {
 fn the_end_of_the_plan_closes_the_gate_for_good() {
     let gate = Gate::default();
     gate.note(&Report::Step(Event::Started { step: step() }));
-    gate.note(&Report::PlanFinished {
-        plan: PlanId::new(1),
-        succeeded: true,
-    });
+    gate.note(&Report::PlanFinished { succeeded: true });
 
     assert!(!gate.open());
     assert!(gate.done());
@@ -135,12 +132,24 @@ fn a_step_that_starts_wakes_the_wait_at_once() {
 #[test]
 fn a_finished_plan_ends_the_wait_with_the_gate_shut() {
     let gate = Gate::default();
-    gate.note(&Report::PlanFinished {
-        plan: PlanId::new(1),
-        succeeded: true,
-    });
+    gate.note(&Report::PlanFinished { succeeded: true });
 
     let started = Instant::now();
     assert!(!gate.wait_open(Duration::from_secs(60)));
     assert!(started.elapsed() < Duration::from_secs(30));
+}
+
+#[test]
+fn the_gate_knows_the_running_step_until_it_ends() {
+    let gate = Gate::default();
+    assert_eq!(gate.running(), None);
+
+    gate.note(&Report::Step(Event::Started { step: step() }));
+    assert_eq!(gate.running(), Some(step()));
+
+    gate.note(&Report::Step(Event::Finished {
+        step: step(),
+        outcome: Outcome::Succeeded,
+    }));
+    assert_eq!(gate.running(), None);
 }

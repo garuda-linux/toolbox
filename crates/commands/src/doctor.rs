@@ -114,10 +114,7 @@ fn summary(checks: &[Check]) -> String {
 
     [
         Some(format!("{} ok", count(State::Ok))),
-        (problems > 0).then(|| match problems {
-            1 => "1 problem".to_owned(),
-            many => format!("{many} problems"),
-        }),
+        (problems > 0).then(|| toolbox_text::counted(problems, "problem", "problems")),
         Some(count(State::Optional))
             .filter(|optional| *optional > 0)
             .map(|optional| format!("{optional} not installed")),

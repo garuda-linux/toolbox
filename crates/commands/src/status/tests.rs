@@ -282,10 +282,10 @@ fn the_window_and_the_command_line_agree_on_attention() {
         (stale, Reboot::NotPending),
         (never, Reboot::NotPending),
     ] {
-        let home = Overview::of(&found, now).attention(reboot);
+        let calm = Overview::of(&found, now).rows(reboot).is_empty();
         let shown = view(&found, &Ok(reboot == Reboot::Pending), now);
 
-        assert_eq!(needs_attention(&shown), home, "{}", brief(&shown));
+        assert_eq!(needs_attention(&shown), !calm, "{}", brief(&shown));
     }
 }
 

@@ -15,7 +15,7 @@ pub struct ReadList {
     #[arg(long)]
     pub json: bool,
 
-    /// Only the rows whose name contains this text, in any case.
+    /// Only the rows whose name or shown name contains this text, in any case.
     #[arg(long, value_name = "TEXT")]
     pub search: Option<Search>,
 }

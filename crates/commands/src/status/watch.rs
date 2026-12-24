@@ -20,7 +20,8 @@ pub(super) enum Shape {
 
 pub(super) struct Watch {
     shape: Shape,
-    last: Option<StatusView>,
+    /// What was printed last, without its time.
+    last: Option<String>,
 }
 
 impl Watch {
@@ -28,25 +29,28 @@ impl Watch {
         Self { shape, last: None }
     }
 
-    /// What `view`, read at `time`, adds: `None` when it is what was
-    /// printed last.
-    pub fn next(&mut self, view: StatusView, time: &str) -> Option<String> {
-        if self.last.as_ref() == Some(&view) {
+    /// What `view`, read at `time`, adds: `None` when it shows what was
+    /// printed last, though a fact it leaves out changed.
+    pub fn next(&mut self, view: &StatusView, time: &str) -> Option<String> {
+        let shown = match &self.shape {
+            Shape::Text { paint, verbose } => text(view, *paint, *verbose),
+            Shape::Brief => brief(view),
+            Shape::Json => json_line(view),
+        };
+
+        if self.last.as_ref() == Some(&shown) {
             return None;
         }
 
         let apart = if self.last.is_some() { "\n" } else { "" };
-        let shown = match &self.shape {
-            Shape::Text { paint, verbose } => {
-                let block = text(&view, *paint, *verbose);
-                format!("{apart}{}\n{block}", paint.dim(time))
-            }
-            Shape::Brief => format!("{time}  {}\n", brief(&view)),
-            Shape::Json => json_line(&view),
+        let line = match &self.shape {
+            Shape::Text { paint, verbose: _ } => format!("{apart}{}\n{shown}", paint.dim(time)),
+            Shape::Brief => format!("{time}  {shown}\n"),
+            Shape::Json => shown.clone(),
         };
 
-        self.last = Some(view);
-        Some(shown)
+        self.last = Some(shown);
+        Some(line)
     }
 }
 
@@ -62,7 +66,7 @@ pub fn watch(
 ) -> Exit {
     loop {
         let view = read();
-        if let Some(shown) = watching.next(view, &clock()) {
+        if let Some(shown) = watching.next(&view, &clock()) {
             // The failure stays in `out`, whose end tells a reader that
             // left from a lost write.
             if out

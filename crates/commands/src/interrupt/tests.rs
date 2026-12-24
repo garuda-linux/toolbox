@@ -4,7 +4,7 @@ use toolbox_cli::Exit;
 use toolbox_cli::confirm::Asking;
 use toolbox_services::apply::ApplyCommand;
 
-use super::{Ask, Presses, Signal, Stopper, asked, command, note};
+use super::{Ask, Ending, Presses, Signal, Stopper, asked, command, note};
 use crate::terminal::NoTerminal;
 use crate::testing::under_json;
 
@@ -18,11 +18,24 @@ fn the_first_press_finishes_and_the_second_cancels() {
 #[test]
 fn each_of_the_two_presses_says_what_happens_next() {
     assert_eq!(
-        note(1),
+        note(1, Ending::AfterTheStep),
         Some("stopping after this step, press Ctrl+C again to stop it now")
     );
-    assert_eq!(note(2), Some("stopping now, the step's cleanup still runs"));
-    assert_eq!(note(3), None);
+    assert_eq!(
+        note(2, Ending::AfterTheStep),
+        Some("stopping now, the step's cleanup still runs")
+    );
+    assert_eq!(note(3, Ending::AfterTheStep), None);
+}
+
+/// A step that cannot wait for its end, such as the review of an AUR
+/// build, stops at the first press.
+#[test]
+fn the_first_press_at_a_step_that_ends_at_once_says_so() {
+    assert_eq!(
+        note(1, Ending::AtOnce),
+        Some("stopping now, this step cannot finish first")
+    );
 }
 
 /// A Ctrl+C of an earlier run, such as pkexec's before the sudo route,
@@ -74,6 +87,7 @@ fn each_signal_has_its_shell_code() {
     assert_eq!(Signal::Interrupt.exit(), Exit::Interrupted);
     assert_eq!(Signal::Terminate.exit(), Exit::Terminated);
     assert_eq!(Signal::HangUp.exit(), Exit::HungUp);
+    assert_eq!(Signal::Quit.exit(), Exit::Quit);
 }
 
 #[test]

@@ -41,6 +41,7 @@ fn unit(name: &str, active: ActiveState, file: FileState) -> UnitInfo {
         sub_state: "running".to_owned(),
         file_state: file,
         reload: toolbox_state::services::Reload::Unknown,
+        file: None,
     }
 }
 
@@ -359,4 +360,15 @@ fn kernels_mark_no_default_without_a_read_menu() {
     let rows = kernels(&snapshot, BootMenus::default()).unwrap();
 
     assert!(rows.iter().all(|row| row.default.is_none()));
+}
+
+#[test]
+fn a_template_is_no_row() {
+    let units = ["getty@.service", "getty@tty1.service"]
+        .map(|name| unit(name, ActiveState::Inactive, FileState::Disabled));
+
+    let rows = services(units.to_vec());
+
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0].name.as_str(), "getty@tty1.service");
 }

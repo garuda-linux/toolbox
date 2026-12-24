@@ -31,7 +31,7 @@ impl Cli {
     /// As [`Cli::try_from_words`].
     pub fn try_from_matches(matches: &ArgMatches) -> Result<Self, clap::Error> {
         if let Some(conflict) = group_flag_with_a_command(matches) {
-            return Err(crate::command().error(ErrorKind::ArgumentConflict, conflict));
+            return Err(conflict);
         }
 
         let cli = Self::from_arg_matches(matches)?;
@@ -63,14 +63,14 @@ impl Window {
 }
 
 /// `tweaks --json dns`: a flag of the group's default command before
-/// another of its commands.
-fn group_flag_with_a_command(matches: &ArgMatches) -> Option<String> {
+/// another of its commands, as an error whose usage is the group's.
+fn group_flag_with_a_command(matches: &ArgMatches) -> Option<clap::Error> {
     let (group, inner) = matches.subcommand()?;
     let (named, _) = inner.subcommand()?;
 
     let mut command = crate::command();
     command.build();
-    let group_command = command.find_subcommand(group)?;
+    let group_command = command.find_subcommand_mut(group)?;
 
     let flag = group_command.get_arguments().find(|arg| {
         !arg.is_global_set()
@@ -81,7 +81,7 @@ fn group_flag_with_a_command(matches: &ArgMatches) -> Option<String> {
         .get_long()
         .map_or_else(|| flag.get_id().to_string(), |long| format!("--{long}"));
 
-    Some(format!(
-        "{shown} goes with `{group}` alone, not before `{named}`"
-    ))
+    let message = format!("{shown} goes with `{group}` alone, not before `{named}`");
+
+    Some(group_command.error(ErrorKind::ArgumentConflict, message))
 }

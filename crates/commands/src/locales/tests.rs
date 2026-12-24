@@ -1,9 +1,14 @@
 use toolbox_cli::Exit;
-use toolbox_cli::args::{Confirm, LocaleArgs, PackArgs};
-use toolbox_plan::Toggle;
+use toolbox_cli::args::{Confirm, LocaleArgs, LocalesList, PackArgs, ReadList};
+use toolbox_plan::testing::locales::SUPPORTED;
+use toolbox_plan::{LocaleEntry, Toggle};
 use toolbox_state::Snapshot;
+use toolbox_state::locales::{EnabledLocales, SupportedLocales, parse_supported};
+use toolbox_state::probes::{FailedProbes, Probe};
 
-use super::{pack, switch};
+use super::{pack, print, switch, system_locale};
+use crate::change::Refused;
+use crate::out::{Out, OutputSettings};
 
 fn locale(name: &str) -> LocaleArgs {
     LocaleArgs {
@@ -12,10 +17,41 @@ fn locale(name: &str) -> LocaleArgs {
     }
 }
 
+/// The capture of an installed system, where only British English and
+/// German are enabled.
+fn installed() -> Snapshot {
+    let mut snapshot = Snapshot::default();
+    snapshot.insert(SupportedLocales(parse_supported(SUPPORTED)));
+    snapshot.insert(EnabledLocales(
+        ["en_GB.UTF-8 UTF-8", "de_DE.UTF-8 UTF-8"]
+            .into_iter()
+            .filter_map(LocaleEntry::parse)
+            .collect(),
+    ));
+    snapshot
+}
+
 #[test]
 fn a_locale_this_system_does_not_offer_is_not_available() {
     let refused = switch(&locale("xx_XX.UTF-8"), Toggle::On, &Snapshot::default()).unwrap_err();
     assert_eq!(refused.exit(), Exit::Unavailable);
+}
+
+#[test]
+fn a_system_language_this_system_does_not_offer_is_not_available() {
+    let refused = system_locale(&locale("xx_XX.UTF-8"), &Snapshot::default()).unwrap_err();
+
+    assert_eq!(refused.exit(), Exit::Unavailable);
+    assert!(refused.message().contains("locales list"), "{refused:?}");
+}
+
+#[test]
+fn a_system_language_that_is_not_enabled_asks_to_enable_it_first() {
+    let snapshot = installed();
+    let refused = system_locale(&locale("fr_FR.UTF-8"), &snapshot).unwrap_err();
+
+    assert_eq!(refused.exit(), Exit::PageRule);
+    assert!(refused.message().contains("enable it first"), "{refused:?}");
 }
 
 #[test]
@@ -81,33 +117,14 @@ fn installed_packs_are_on() {
     assert!(listing.hint.unwrap().contains("locales packs install"));
 }
 
-/// A locale change refused under `--json` is one JSON Lines error on
-/// standard output, with the unavailable exit code.
-#[test]
-fn a_refused_locale_change_under_json_is_one_error_object() {
-    let planned = switch(&locale("xx_XX.UTF-8"), Toggle::On, &Snapshot::default());
-
-    crate::testing::assert_refused_under_json(planned, Exit::Unavailable);
-}
-
-/// The capture of an installed system: British English with German
-/// regional formats.
+/// The installed system has British English with German regional formats.
 #[test]
 fn a_locale_the_regional_formats_use_stays_and_the_rule_names_them() {
-    use toolbox_plan::testing::locales::{INSTALLED_LOCALE_CONF, SUPPORTED};
-    use toolbox_plan::{LocaleEntry, category_locales, system_lang};
-    use toolbox_state::locales::{
-        CategoryLocales, CurrentSystemLocale, EnabledLocales, SupportedLocales, parse_supported,
-    };
+    use toolbox_plan::testing::locales::INSTALLED_LOCALE_CONF;
+    use toolbox_plan::{category_locales, system_lang};
+    use toolbox_state::locales::{CategoryLocales, CurrentSystemLocale};
 
-    let mut snapshot = Snapshot::default();
-    snapshot.insert(SupportedLocales(parse_supported(SUPPORTED)));
-    snapshot.insert(EnabledLocales(
-        ["en_GB.UTF-8 UTF-8", "de_DE.UTF-8 UTF-8"]
-            .into_iter()
-            .filter_map(LocaleEntry::parse)
-            .collect(),
-    ));
+    let mut snapshot = installed();
     snapshot.insert(CurrentSystemLocale(system_lang(INSTALLED_LOCALE_CONF)));
     snapshot.insert(CategoryLocales(category_locales(INSTALLED_LOCALE_CONF)));
 
@@ -122,4 +139,81 @@ fn a_locale_the_regional_formats_use_stays_and_the_rule_names_them() {
         refused.message().contains("/etc/locale.conf"),
         "{refused:?}"
     );
+}
+
+#[test]
+fn enabling_an_enabled_locale_says_why_there_is_nothing_to_do() {
+    let snapshot = installed();
+    let refused = switch(&locale("de_DE.UTF-8"), Toggle::On, &snapshot).unwrap_err();
+
+    assert_eq!(refused.exit(), Exit::Success);
+    assert_eq!(
+        refused.message(),
+        "Nothing to do: de_DE.UTF-8 is enabled already."
+    );
+}
+
+fn unread(probe: Probe) -> Snapshot {
+    let mut snapshot = Snapshot::default();
+    snapshot.insert(SupportedLocales(parse_supported(SUPPORTED)));
+    snapshot.insert(FailedProbes::new([probe]));
+    snapshot
+}
+
+#[test]
+fn no_locale_changes_while_the_enabled_ones_could_not_be_read() {
+    let snapshot = unread(Probe::EnabledLocales);
+    let french = locale("fr_FR.UTF-8");
+    let firefox = PackArgs {
+        package: "firefox-i18n-de".parse().unwrap(),
+        confirm: Confirm::default(),
+    };
+
+    for refused in [
+        switch(&french, Toggle::On, &snapshot),
+        switch(&french, Toggle::Off, &snapshot),
+        system_locale(&french, &snapshot),
+        pack(&firefox, Toggle::On, &snapshot),
+    ] {
+        assert_eq!(
+            refused.unwrap_err(),
+            Refused::Unavailable("not available: /etc/locale.gen could not be read".to_owned())
+        );
+    }
+}
+
+/// Only what the system uses is not known then, which no new locale needs.
+#[test]
+fn an_unread_locale_conf_keeps_a_locale_from_going() {
+    let snapshot = unread(Probe::SystemLocale);
+    let french = locale("fr_FR.UTF-8");
+
+    switch(&french, Toggle::On, &snapshot).unwrap();
+
+    for refused in [
+        switch(&french, Toggle::Off, &snapshot),
+        system_locale(&french, &snapshot),
+    ] {
+        assert_eq!(
+            refused.unwrap_err(),
+            Refused::Unavailable("not available: /etc/locale.conf could not be read".to_owned())
+        );
+    }
+}
+
+#[test]
+fn the_list_is_not_shown_while_a_file_of_it_could_not_be_read() {
+    let list = LocalesList {
+        enabled: false,
+        read: ReadList::default(),
+    };
+
+    for probe in [Probe::SupportedLocales, Probe::EnabledLocales] {
+        let mut stdout = Vec::new();
+        let mut out = Out::new(&mut stdout, OutputSettings::default());
+
+        assert_eq!(print(&list, &unread(probe), &mut out), Exit::Unavailable);
+        drop(out);
+        assert_eq!(stdout, b"");
+    }
 }

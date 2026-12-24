@@ -19,6 +19,7 @@ mod help;
 mod interrupt;
 mod lists;
 mod locales;
+mod log_notes;
 mod merges;
 mod mirrors;
 mod names;
@@ -28,20 +29,24 @@ mod packages;
 mod pager;
 #[cfg(test)]
 mod parity;
+mod probed;
 mod queue;
 mod reads;
 mod reset;
 mod root;
+mod runtime;
 mod services;
 mod settings;
 mod setup;
 mod spinner;
 mod start;
 mod status;
+mod suspend;
 mod switches;
 mod terminal;
 #[cfg(test)]
 mod testing;
+mod text_only;
 mod tweaks;
 pub mod window;
 mod written;
@@ -55,8 +60,8 @@ use serde::Serialize;
 use tokio::runtime::Runtime;
 use toolbox_cli::Exit;
 use toolbox_cli::args::{
-    AppsCommand, AppsList, Command, Diagnostics, Group, KernelsCommand, KernelsList, LocalesList,
-    MaintenanceCommand, ReadList, ServicesRead, ToggleCommand, Update,
+    AppsCommand, AppsList, Command, Diagnostics, Group, KernelsCommand, KernelsList,
+    MaintenanceCommand, ReadList, ServicesAction, ServicesRead, ToggleCommand, Update,
 };
 use toolbox_cli::output::{ColorMode, GlyphEnv, Mark, Row, json};
 use toolbox_core::features::maintenance::RunNow;
@@ -70,15 +75,15 @@ use toolbox_services::i18n;
 use toolbox_services::page::PageId;
 use toolbox_services::programs::Programs;
 use toolbox_state::Snapshot;
-use toolbox_system::{Sources, SystemDiagnostics, probe_snapshot};
+use toolbox_system::SystemDiagnostics;
 
 use self::change::KernelChange;
 use self::lists::listing;
-pub use self::names::of as names_of;
-pub use self::out::error_text;
-use self::out::{Json, Listing, Out, OutputSettings, print, say_error, unavailable};
+use self::names::of as names_of;
+use self::out::{Json, Listing, Out, OutputSettings, error_text, print, say_error, unavailable};
 use self::pager::Paged;
-pub use self::start::{parse_failed, usage};
+use self::probed::{snapshot, system};
+pub use self::start::{Early, complete, parse_failed, refused_start};
 use self::terminal::Terminal;
 
 #[derive(Serialize)]
@@ -103,59 +108,65 @@ pub struct Options {
 }
 
 pub fn main(command: Command, options: Options) -> Exit {
-    let settings = OutputSettings {
+    let settings = output_settings(options, Json::Off);
+
+    let Some(runtime) = runtime::one_worker() else {
+        return Exit::Failure;
+    };
+
+    agent::ended_after(runtime.handle(), || {
+        run(command, &runtime, options.no_pager, settings)
+    })
+}
+
+fn output_settings(options: Options, json: Json) -> OutputSettings {
+    OutputSettings {
         color: options.color,
         width: options.width,
         quiet: options.quiet,
         verbose: options.verbose,
-        json: Json::Off,
+        json,
         glyphs: GlyphEnv::read(|key| std::env::var_os(key)),
-    };
-
-    let _agent = agent::StopAtEnd;
-    match Runtime::new() {
-        Ok(runtime) => run(command, &runtime, options.no_pager, settings),
-        Err(error) => {
-            tracing::error!("no runtime for the command: {error}");
-            Exit::Failure
-        }
     }
 }
 
 fn run(command: Command, runtime: &Runtime, no_pager: bool, mut settings: OutputSettings) -> Exit {
     if let Some(refused) =
-        diagnostics::json_refused(&command).or_else(|| network::json_refused(&command))
+        diagnostics::json_refused(&command).or_else(|| text_only::json_refused(&command))
     {
         write!(std::io::stderr(), "{refused}").ok();
         return Exit::Usage;
     }
 
-    if let Some(confirm) = command.confirm()
-        && confirm.json
-    {
-        // Checked before anything asks, a password included.
-        if confirm.cannot_ask() {
-            return apply::cannot_ask();
-        }
+    settings.json = match start::json(&command) {
+        Ok(json) => json,
+        Err(exit) => return exit,
+    };
 
-        settings.json = Json::Lines;
-    } else if reads::json_read(&command) {
-        settings.json = Json::Read;
-    } else {
-        settings.json = Json::Off;
+    if let Some(unknown) = GlyphEnv::unknown(|key| std::env::var_os(key)) {
+        out::warn(settings, &unknown);
+    }
+
+    // Diagnostics change nothing, so only a change gets the hint that it
+    // ended well although its output was lost.
+    let change = command.confirm().is_some_and(|confirm| !confirm.dry_run)
+        && !matches!(command, Command::Diagnostics(_));
+
+    if start::stdout_closed() {
+        return written::ended_closed(settings);
     }
 
     if let Some(argv) = pager::wanted(&command, no_pager) {
         let mut paged = Paged::new(argv, runtime);
         let (exit, ended) = written_out(command, runtime, &mut paged, settings);
 
-        let exit = written::ended(exit, ended, settings);
+        let exit = written::ended(exit, ended, settings, change);
         paged.wait();
         return exit;
     }
 
     let (exit, ended) = written_out(command, runtime, &mut std::io::stdout().lock(), settings);
-    written::ended(exit, ended, settings)
+    written::ended(exit, ended, settings, change)
 }
 
 fn written_out(
@@ -166,6 +177,7 @@ fn written_out(
 ) -> (Exit, out::Ended) {
     let mut out = Out::new(writer, settings);
     let exit = dispatch(command, runtime, &mut out);
+    log_notes::say(&mut out);
     (exit, out.finish())
 }
 
@@ -180,10 +192,10 @@ fn dispatch(command: Command, runtime: &Runtime, out: &mut Out<'_>) -> Exit {
         Command::Toggle(ToggleCommand::Show(show)) => switches::show(&show, out),
         Command::Apps(AppsCommand::List(list)) => apps(&list, out),
         Command::Update(args) => update(&args, runtime, out),
-        Command::Services(command) => match command.change() {
-            Ok((change, unit)) => act::service(change, unit, runtime, out),
-            Err(ServicesRead::List(list)) => services::list(list, runtime, out),
-            Err(ServicesRead::Show(show)) => services::show(show, runtime, out),
+        Command::Services(command) => match command.action() {
+            ServicesAction::Change(change, unit) => act::service(change, unit, runtime, out),
+            ServicesAction::Read(ServicesRead::List(list)) => services::list(list, runtime, out),
+            ServicesAction::Read(ServicesRead::Show(show)) => services::show(show, runtime, out),
         },
         Command::Toggle(ToggleCommand::On(args)) => act::toggle(&args, Toggle::On, runtime, out),
         Command::Toggle(ToggleCommand::Off(args)) => act::toggle(&args, Toggle::Off, runtime, out),
@@ -230,19 +242,21 @@ fn apps(list: &AppsList, out: &mut Out<'_>) -> Exit {
     if let Some(category) = &list.category
         && let Err(refused) = names::app_category(category.as_ref())
     {
-        say_error(out, refused.message());
-        return refused.exit();
+        return refused.say(out);
     }
 
     let catalogs = catalogs();
+    switches::warn_unread(out.settings(), &catalogs.apps.problem);
+    let snapshot = snapshot(&catalogs);
+    packages::warn_unread_of(out.settings(), &snapshot);
     let rows = lists::apps(
         &catalogs.apps.apps,
         list.category.as_ref().map(AsRef::as_ref),
-        &snapshot(&catalogs),
+        &snapshot,
     );
 
     filter::print(&list.read, &rows, &filter::apps(list), out, |rows| {
-        listing::toggles(rows, "Apps", "garuda-toolbox apps install <id>")
+        listing::toggles(rows, &listing::APPS)
     })
 }
 
@@ -261,17 +275,6 @@ fn kernels(list: &KernelsList, out: &mut Out<'_>) -> Exit {
         ),
         None => unavailable(change::DATABASES_UNREAD, out),
     }
-}
-
-fn locales(list: &LocalesList, out: &mut Out<'_>) -> Exit {
-    let rows = spinner::while_reading(out.spin(), || lists::locales(&system()));
-    filter::print(
-        &list.read,
-        &rows,
-        &filter::locales(list),
-        out,
-        listing::locales,
-    )
 }
 
 /// The people's accounts and root, every account with `all`. `--json`
@@ -381,15 +384,4 @@ fn update(args: &Update, runtime: &Runtime, out: &mut Out<'_>) -> Exit {
 
 fn catalogs() -> Catalogs {
     Catalogs::from_env()
-}
-
-fn snapshot(catalogs: &Catalogs) -> Snapshot {
-    let sources = Sources::system().with_config_edits(catalogs.config_edits());
-
-    probe_snapshot(&sources).0
-}
-
-/// The system without the toggle catalogs.
-fn system() -> Snapshot {
-    probe_snapshot(&Sources::system()).0
 }

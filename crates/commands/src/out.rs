@@ -7,6 +7,7 @@ mod tests;
 mod text;
 
 use core::num::NonZeroUsize;
+use core::time::Duration;
 use std::borrow::Cow;
 use std::fmt;
 use std::io::{self, IsTerminal as _, Write};
@@ -19,8 +20,11 @@ use toolbox_cli::output::{
     ColorEnv, ColorMode, GlyphEnv, Hints, Paint, Row, Stream, Style, json, style,
 };
 
-pub use self::text::{Said, error_object, failure_text, warning_object};
-use self::text::{Sink, said_text, sink};
+pub use self::text::{
+    Said, error_object, facts_text, failure_text, joined_or_none, lost, lost_text, quoted,
+    warning_object, warning_text,
+};
+use self::text::{Sink, said_text, shown, sink};
 use crate::spinner::Spin;
 
 pub struct Listing<'a> {
@@ -100,7 +104,8 @@ impl<'w> Out<'w> {
         self
     }
 
-    /// `text` on standard error as it is, `error:` lines a run gathered.
+    /// `text` on standard error as it is: the `error:` lines a run
+    /// gathered, of [`say_error`] and of [`failure`].
     pub fn say_errors(&mut self, text: &str) {
         let bytes = text.as_bytes();
         self.errors
@@ -128,15 +133,23 @@ impl<'w> Out<'w> {
         self.begun
     }
 
+    /// Leaves `waited` out of the closing time of a change: a wait for the
+    /// user, such as an editor, is no part of its work.
+    pub fn left_out(&mut self, waited: Duration) {
+        if let Some(later) = self.begun.checked_add(waited) {
+            self.begun = later;
+        }
+    }
+
     pub const fn verbose(&self) -> bool {
         self.settings.verbose
     }
 
-    pub const fn spin(&self) -> Spin {
+    pub fn spin(&self) -> Spin {
         if self.settings.quiet || !matches!(self.settings.json, Json::Off) {
             Spin::Hidden
         } else {
-            Spin::Shown
+            Spin::Shown(self.settings.glyphs.glyphs(|| false))
         }
     }
 
@@ -250,6 +263,7 @@ pub fn paint(settings: OutputSettings) -> Paint {
     Paint::new(style_on(settings.color, Stream::of(&io::stdout())))
         .width(columns(settings).map(NonZeroUsize::get))
         .hints(hints)
+        .glyphs(settings.glyphs.glyphs(|| false))
 }
 
 fn columns(settings: OutputSettings) -> Option<NonZeroUsize> {
@@ -287,9 +301,7 @@ pub fn unavailable(what: &str, out: &mut Out<'_>) -> Exit {
 /// refusal before it runs is such an object too, never an `error` event.
 pub fn say_error(out: &mut Out<'_>, text: &str) {
     match sink(out.settings.json) {
-        Sink::Text => {
-            write!(io::stderr(), "{}", said_text(out.paint(), text)).ok();
-        }
+        Sink::Text => out.say_errors(&said_text(out.paint(), text)),
         Sink::Kept => out.kept.push(Said::new(text, None)),
     }
 }
@@ -299,6 +311,7 @@ pub fn say_error(out: &mut Out<'_>, text: &str) {
 /// read's `--json` an object on standard error, else a `warning:` line on
 /// standard error.
 pub fn warn(settings: OutputSettings, text: &str) {
+    let text = &shown(text);
     match settings.json {
         Json::Lines => {
             write!(io::stdout(), "{}", crate::apply::warning_line(text)).ok();
@@ -310,6 +323,28 @@ pub fn warn(settings: OutputSettings, text: &str) {
             let paint = stderr_paint(settings.color);
             writeln!(io::stderr(), "{}", paint.warning(text)).ok();
         }
+    }
+}
+
+/// [`warn`] with the words of a program in `raw`, which a terminal shows
+/// with `--verbose` alone and the JSON note keeps whole.
+pub fn warn_failure(settings: OutputSettings, what: &str, raw: &str) {
+    if settings.json == Json::Off {
+        let paint = stderr_paint(settings.color);
+        write!(
+            io::stderr(),
+            "{}",
+            warning_text(paint, what, raw, settings.verbose)
+        )
+        .ok();
+    } else {
+        let note = if raw.trim().is_empty() {
+            what.to_owned()
+        } else {
+            format!("{what}: {raw}")
+        };
+
+        warn(settings, &note);
     }
 }
 
@@ -328,13 +363,13 @@ pub fn error_text(text: &str) -> String {
 /// `what` went wrong, as one line. A program's own words in `raw` follow
 /// with `--verbose`, else a hint says how to see them. As with
 /// [`say_error`], a read's `--json` keeps it for its object alone.
-pub fn failure(out: &mut Out<'_>, what: &str, raw: &str) {
+pub fn failure(out: &mut Out<'_>, what: &str, raw: Option<&str>) {
     match sink(out.settings.json) {
         Sink::Text => {
             let text = failure_text(out.paint(), what, raw, out.settings.verbose);
-            write!(io::stderr(), "{text}").ok();
+            out.say_errors(&text);
         }
-        Sink::Kept => out.kept.push(Said::new(what, Some(raw))),
+        Sink::Kept => out.kept.push(Said::new(what, raw)),
     }
 }
 
@@ -342,18 +377,4 @@ pub fn failure(out: &mut Out<'_>, what: &str, raw: &str) {
 /// standard error. `exit` is the code the command ends with.
 pub fn kept_errors(kept: &[Said], exit: Exit) -> String {
     kept.iter().map(|said| error_object(said, exit)).collect()
-}
-
-/// Output that never reached its reader, as one `error:` line on standard
-/// error, or under any `--json` as an object for the end.
-pub fn lost(settings: OutputSettings, kind: io::ErrorKind) -> Option<Said> {
-    let text = format!("the output was lost: {kind}");
-
-    match sink(settings.json) {
-        Sink::Kept => Some(Said::new(&text, None)),
-        Sink::Text => {
-            write!(io::stderr(), "{}", error_text(&text)).ok();
-            None
-        }
-    }
 }

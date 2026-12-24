@@ -1,9 +1,6 @@
 #[cfg(test)]
 mod tests;
 
-use core::sync::atomic::AtomicBool;
-use std::sync::Arc;
-
 use clap::ValueEnum as _;
 use serde::Serialize;
 use tokio::runtime::Runtime;
@@ -17,8 +14,8 @@ use toolbox_plan::sdboot::{LoaderSetting, LoaderTimeout, SdBootMenu};
 use toolbox_plan::{LoaderDefault, PackageName, Plan, Toggle};
 use toolbox_state::Snapshot;
 use toolbox_state::boot::{CurrentLoader, SdBootKernel};
-use toolbox_system::{BootMenuSource as _, MenuRead, SystemBootMenu};
 
+use super::setting::toggle;
 use super::{entry_listing, unknown_kernel};
 use crate::act::run;
 use crate::boot::MAX_TIMEOUT;
@@ -142,20 +139,7 @@ pub fn entries(read: Read, out: &mut Out<'_>) -> Exit {
 }
 
 pub fn read_menu(settings: OutputSettings) -> Option<SdBootMenu> {
-    let source = SystemBootMenu::system(Arc::new(crate::root::helper(settings)));
-
-    match source.menu(&Arc::new(AtomicBool::new(false))) {
-        MenuRead::SdBoot(menu) => Some(menu),
-        other @ (MenuRead::Known(_)
-        | MenuRead::Missing
-        | MenuRead::Refused(_)
-        | MenuRead::Unknown(_)
-        | MenuRead::Unreadable(_)
-        | MenuRead::Cancelled) => {
-            tracing::warn!("the systemd-boot menu was not read: {other:?}");
-            None
-        }
-    }
+    super::default_menus(settings).sdboot
 }
 
 pub fn set(args: &BootSet, snapshot: &Snapshot, runtime: &Runtime, out: &mut Out<'_>) -> Exit {
@@ -243,10 +227,13 @@ pub fn set_onto(
 }
 
 fn queue(setting: LoaderSetting, menu: &SdBootMenu, snapshot: &Snapshot) -> Result<Plan, Refused> {
-    fresh(|changes| {
-        want_onto(setting, menu, snapshot, changes);
-        Ok(())
-    })
+    fresh(
+        || "loader.conf has this setting already".to_owned(),
+        |changes| {
+            want_onto(setting, menu, snapshot, changes);
+            Ok(())
+        },
+    )
 }
 
 fn want_onto(
@@ -263,8 +250,9 @@ fn want_onto(
 
 /// # Errors
 ///
-/// [`Refused::Rule`] for a value the setting does not take, an entry the
-/// menu lacks, or a setting systemd-boot does not have.
+/// [`Refused::Usage`] for a value the setting does not take,
+/// [`Refused::Unknown`] for an entry the menu lacks and [`Refused::Rule`]
+/// for a setting systemd-boot does not have.
 pub fn loader_setting(
     key: BootKey,
     value: &str,
@@ -272,17 +260,15 @@ pub fn loader_setting(
 ) -> Result<LoaderSetting, Refused> {
     let switch = |word: &str| match word {
         "none" => Ok(None),
-        other => crate::settings::on_off(other)
-            .map(|on| Some(Toggle::from_on(on)))
-            .map_err(|error| Refused::Rule(error.to_string())),
+        other => toggle(other).map(Some),
     };
 
     match key {
         BootKey::Default => default(value, menu).map(LoaderSetting::Default),
         BootKey::Timeout => timeout(value).map(LoaderSetting::Timeout),
-        BootKey::Remember => crate::settings::on_off(value)
-            .map_err(|error| Refused::Rule(error.to_string()))
-            .map(|on| LoaderSetting::Default(on.then(LoaderDefault::saved))),
+        BootKey::Remember => {
+            toggle(value).map(|on| LoaderSetting::Default(on.is_on().then(LoaderDefault::saved)))
+        }
         BootKey::Editor => switch(value).map(LoaderSetting::Editor),
         BootKey::AutoEntries => switch(value).map(LoaderSetting::AutoEntries),
         BootKey::AutoFirmware => switch(value).map(LoaderSetting::AutoFirmware),
@@ -324,26 +310,27 @@ fn default(value: &str, menu: &SdBootMenu) -> Result<Option<LoaderDefault>, Refu
             .find(|entry| entry.id.as_str() == id)
             .map(|entry| Some(entry.default_pattern()))
             .ok_or_else(|| {
-                Refused::Rule(format!("the menu has no entry `{id}`, see `boot entries`"))
+                Refused::Unknown(format!("the menu has no entry `{id}`, see `boot entries`"))
             }),
     }
 }
 
 fn timeout(value: &str) -> Result<Option<LoaderTimeout>, Refused> {
-    match value {
-        "none" => Ok(None),
-        "menu-force" => Ok(Some(LoaderTimeout::MenuForce)),
-        "menu-hidden" => Ok(Some(LoaderTimeout::MenuHidden)),
-        seconds => seconds
-            .parse()
-            .ok()
-            .filter(|seconds| *seconds <= MAX_TIMEOUT)
-            .map(|seconds| Some(LoaderTimeout::Seconds(seconds)))
-            .ok_or_else(|| {
-                Refused::Rule(format!(
-                    "`{value}` is no number of seconds 0 to {MAX_TIMEOUT}, menu-force, menu-hidden or none"
-                ))
-            }),
+    if value == "none" {
+        return Ok(None);
+    }
+
+    match value.parse() {
+        Ok(
+            timeout @ (LoaderTimeout::Seconds(..=MAX_TIMEOUT)
+            | LoaderTimeout::MenuForce
+            | LoaderTimeout::MenuHidden),
+        ) => Ok(Some(timeout)),
+        Ok(LoaderTimeout::Seconds(_) | LoaderTimeout::MenuDisabled) | Err(_) => {
+            Err(Refused::Usage(format!(
+                "`{value}` is no number of seconds 0 to {MAX_TIMEOUT}, menu-force, menu-hidden or none"
+            )))
+        }
     }
 }
 

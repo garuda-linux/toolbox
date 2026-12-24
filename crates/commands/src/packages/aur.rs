@@ -9,24 +9,25 @@ pub use install::{filled, old_path_note, plan_install, warn_old_path};
 mod tests;
 
 use std::borrow::Cow;
-use std::collections::BTreeSet;
+use std::collections::BTreeMap;
 
 use jiff::Timestamp;
 use serde::Serialize;
-use toolbox_aur::{AurError, AurSource};
+use toolbox_aur::{AurError, AurSource, moment};
 use toolbox_cli::output::{Mark, Paint, Row};
 use toolbox_core::ChangeSet;
 use toolbox_core::features::packages::aur::{AurCatalog, row_state, toggle};
-use toolbox_core::features::packages::queue::Refusal;
 use toolbox_plan::{PackageName, Toggle};
 use toolbox_services::aur_page::package_page;
 use toolbox_state::Snapshot;
 use toolbox_state::aur::AurPackage;
+use toolbox_state::packages::Installed;
 use toolbox_text::OutsideText;
 
 use super::super::change::Refused;
-use super::super::out::Listing;
-use super::{facts_text, listed};
+use super::super::out::{Listing, facts_text, joined_or_none};
+use super::rows::{InstalledRow, OptionalRow, optional_text};
+use super::wish::package_refused;
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct AurRow {
@@ -38,7 +39,7 @@ pub struct AurRow {
     pub popularity: f64,
     #[serde(with = "jiff::fmt::serde::timestamp::second::optional")]
     pub out_of_date: Option<Timestamp>,
-    pub installed: bool,
+    pub installed: Option<InstalledRow>,
 }
 
 /// One AUR package as `packages show --aur` prints it.
@@ -60,17 +61,17 @@ pub struct AurInfo {
     pub last_modified: Option<Timestamp>,
     pub depends: Vec<OutsideText>,
     pub make_depends: Vec<OutsideText>,
-    pub opt_depends: Vec<OutsideText>,
+    pub optional: Vec<OptionalRow>,
     pub provides: Vec<OutsideText>,
     pub conflicts: Vec<OutsideText>,
     pub licenses: Vec<OutsideText>,
     pub keywords: Vec<OutsideText>,
     pub aur_page: String,
-    pub installed: bool,
+    pub installed: Option<InstalledRow>,
 }
 
 impl AurRow {
-    fn of(package: &AurPackage, installed: &BTreeSet<PackageName>) -> Self {
+    fn of(package: &AurPackage, installed: &BTreeMap<PackageName, Installed>) -> Self {
         Self {
             name: package.name.clone(),
             description: package.description.clone(),
@@ -78,16 +79,17 @@ impl AurRow {
             votes: package.votes,
             popularity: package.popularity,
             out_of_date: package.out_of_date,
-            installed: installed.contains(&package.name),
+            installed: installed_row(&package.name, installed),
         }
     }
 }
 
 impl AurInfo {
-    fn of(package: AurPackage, installed: &BTreeSet<PackageName>) -> Self {
+    fn of(package: AurPackage, installed: &BTreeMap<PackageName, Installed>) -> Self {
         Self {
             aur_page: package_page(&package.name),
-            installed: installed.contains(&package.name),
+            installed: installed_row(&package.name, installed),
+            optional: package.optional().map(OptionalRow::from).collect(),
             name: package.name.clone(),
             version: package.version,
             description: package.description,
@@ -100,13 +102,19 @@ impl AurInfo {
             last_modified: package.last_modified,
             depends: package.depends,
             make_depends: package.make_depends,
-            opt_depends: package.opt_depends,
             provides: package.provides,
             conflicts: package.conflicts,
             licenses: package.licenses,
             keywords: package.keywords,
         }
     }
+}
+
+fn installed_row(
+    package: &PackageName,
+    installed: &BTreeMap<PackageName, Installed>,
+) -> Option<InstalledRow> {
+    installed.get(package).cloned().map(InstalledRow::from)
 }
 
 /// The AUR packages `text` matches, the exact name first, then names that
@@ -118,7 +126,7 @@ impl AurInfo {
 pub fn found(
     text: Option<&str>,
     aur: &dyn AurSource,
-    installed: &BTreeSet<PackageName>,
+    installed: &BTreeMap<PackageName, Installed>,
 ) -> Result<Vec<AurRow>, AurError> {
     let catalog = AurCatalog::new(aur.index()?);
     let entries = catalog.entries();
@@ -139,7 +147,7 @@ pub fn found(
 pub(super) fn aur_info(
     package: &PackageName,
     aur: &dyn AurSource,
-    installed: &BTreeSet<PackageName>,
+    installed: &BTreeMap<PackageName, Installed>,
 ) -> Result<Option<AurInfo>, AurError> {
     let index = aur.index()?;
 
@@ -155,7 +163,7 @@ pub(super) fn aur_info(
 /// # Errors
 ///
 /// [`Refused`] without a copy of the AUR, for a name the AUR does not
-/// have, when every package is installed already, or a system whose
+/// have, when every package is installed already and stays, or a system whose
 /// packages could not be read. An installed package among others is left
 /// out.
 pub fn install_onto(
@@ -183,34 +191,21 @@ pub fn install_onto(
         }
     }
 
-    let (installed, open): (Vec<&PackageName>, Vec<&PackageName>) = packages
-        .iter()
-        .partition(|package| row_state(package, snapshot, changes).installed);
+    let (installed, open): (Vec<&PackageName>, Vec<&PackageName>) =
+        packages.iter().partition(|package| {
+            let row = row_state(package, snapshot, changes);
+            row.installed && row.queued != Some(Toggle::Off)
+        });
 
     if let Some(first) = installed.first()
         && open.is_empty()
     {
-        return Err(Refused::NothingToDo(format!(
-            "Nothing to do: `{first}` is installed."
-        )));
+        return Err(Refused::nothing(format_args!("`{first}` is installed")));
     }
 
     for package in open {
-        toggle(package, Toggle::On, snapshot, changes).map_err(|refused| {
-            match refused.refusal {
-                Refusal::Unread | Refusal::NotOffered => {
-                    Refused::Unavailable("pacman's local database could not be read".to_owned())
-                }
-                kept @ (Refusal::RunningKernel
-                | Refusal::RunningUnknown
-                | Refusal::LastKernel
-                | Refusal::Protected(_)
-                | Refusal::TakesAlong(_)
-                | Refusal::Conflicts) => {
-                    super::kept_package(package.as_str(), kept, Some(refused.subject.as_str()))
-                }
-            }
-        })?;
+        toggle(package, Toggle::On, snapshot, changes)
+            .map_err(|refused| package_refused(package, &refused, snapshot))?;
     }
 
     Ok(())
@@ -227,7 +222,7 @@ fn with_names(snapshot: &Snapshot, catalog: &AurCatalog) -> Snapshot {
 
 /// The AUR packages, on when installed, with the command that shows one.
 pub fn aur_listing(rows: &[AurRow]) -> Listing<'_> {
-    let installed = rows.iter().filter(|row| row.installed).count();
+    let installed = rows.iter().filter(|row| row.installed.is_some()).count();
 
     Listing {
         title: "AUR packages",
@@ -236,7 +231,12 @@ pub fn aur_listing(rows: &[AurRow]) -> Listing<'_> {
         rows: rows
             .iter()
             .map(|row| {
-                let mark = if row.installed { Mark::On } else { Mark::Off };
+                let mark = if row.installed.is_some() {
+                    Mark::On
+                } else {
+                    Mark::Off
+                };
+
                 let votes = format!("{} votes", row.votes);
                 let flagged = if row.out_of_date.is_some() {
                     "out of date"
@@ -269,7 +269,10 @@ pub fn aur_info_text(paint: Paint, info: &AurInfo) -> String {
         ("version", info.version.to_string()),
         (
             "installed",
-            if info.installed { "yes" } else { "no" }.to_owned(),
+            info.installed.as_ref().map_or_else(
+                || "no".to_owned(),
+                |installed| format!("{} ({})", installed.version, <&str>::from(installed.reason)),
+            ),
         ),
         (
             "maintainer",
@@ -288,18 +291,18 @@ pub fn aur_info_text(paint: Paint, info: &AurInfo) -> String {
             "out of date",
             info.out_of_date.map_or_else(|| "no".to_owned(), day),
         ),
-        ("licenses", listed(&info.licenses)),
+        ("licenses", joined_or_none(&info.licenses)),
         (
             "website",
             info.url.as_ref().map_or_else(none, ToString::to_string),
         ),
         ("aur page", info.aur_page.clone()),
-        ("depends on", listed(&info.depends)),
-        ("make dependencies", listed(&info.make_depends)),
-        ("optional", listed(&info.opt_depends)),
-        ("provides", listed(&info.provides)),
-        ("conflicts with", listed(&info.conflicts)),
-        ("keywords", listed(&info.keywords)),
+        ("depends on", joined_or_none(&info.depends)),
+        ("make dependencies", joined_or_none(&info.make_depends)),
+        ("optional", optional_text(&info.optional)),
+        ("provides", joined_or_none(&info.provides)),
+        ("conflicts with", joined_or_none(&info.conflicts)),
+        ("keywords", joined_or_none(&info.keywords)),
     ];
 
     facts_text(paint, info.name.as_str(), &facts)
@@ -309,7 +312,7 @@ pub fn aur_info_text(paint: Paint, info: &AurInfo) -> String {
 pub(super) fn waiting_text(next: Timestamp) -> String {
     format!(
         "the AUR's package list could not be downloaded, the next try is on {} (UTC)",
-        next.strftime("%Y-%m-%d %H:%M")
+        moment(next)
     )
 }
 

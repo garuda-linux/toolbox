@@ -137,20 +137,11 @@ where
         return print_all(list, rows, out, show);
     };
 
-    if list.json {
-        write!(out, "{}", json(&part));
-        return Exit::Success;
-    }
-
     let all: Vec<&T> = rows.iter().collect();
-    let whole = show(&all).summary;
-    out::write_listing(
-        Listing {
-            summary: whole,
-            ..show(&part)
-        },
-        out,
-    )
+    out::print(list.read(), &part, out, |part| Listing {
+        summary: show(&all).summary,
+        ..show(part)
+    })
 }
 
 /// Each flag keeps what the chip of its name on the Services page lists.

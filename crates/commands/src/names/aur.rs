@@ -5,7 +5,6 @@ use std::path::Path;
 
 use toolbox_aur::Cache;
 use toolbox_cli::complete::Names;
-use toolbox_config::Paths;
 
 use super::cache;
 
@@ -13,7 +12,7 @@ use super::cache;
 /// changes. Reading the copy takes most of a second. Without a copy there
 /// are none, as a shell waits on a Tab and a download takes minutes.
 pub fn of() -> Vec<String> {
-    of_copy(&copy())
+    of_copy(&crate::packages::aur_copy())
 }
 
 fn of_copy(aur: &Cache) -> Vec<String> {
@@ -23,11 +22,6 @@ fn of_copy(aur: &Cache) -> Vec<String> {
 
     let stamp = || u64::try_from(aur.modified()?.as_second()).ok();
     remembered(cache::dir().as_deref(), stamp, || names(aur))
-}
-
-/// The copy in the cache folder.
-pub fn copy() -> Cache {
-    Cache::system(Paths::from_process().aur_dir())
 }
 
 /// The list `dir` keeps for the copy's `stamp`, else `read`'s names. They

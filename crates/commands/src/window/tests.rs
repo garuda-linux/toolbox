@@ -2,11 +2,10 @@ use std::ffi::OsString;
 
 use toolbox_cli::Exit;
 use toolbox_cli::args::Window;
-use toolbox_services::instance::PageAction;
 use toolbox_services::page::PageId;
 use toolbox_state::diagnostics::{Collector, Selection};
 
-use super::{NoDisplay, Opening, display, exit_of, opening};
+use super::{NoDisplay, Opening, OpeningError, WrongUser, display, opening, opening_on, who};
 
 fn window(page: Option<&str>, action: Option<&str>) -> Window {
     Window {
@@ -32,6 +31,46 @@ fn a_page_opens_by_its_id() {
     );
 }
 
+/// The window of an installed system hides the page, so the start that
+/// asked for it says so instead of ending as if it had opened.
+#[test]
+fn boot_repair_opens_on_the_live_system_or_when_asked_for_a_test() {
+    let asked = window(Some("boot-repair"), None);
+    let refused = opening_on(&asked, || false).unwrap_err();
+
+    assert_eq!(refused, OpeningError::NoLiveSystem);
+    assert_eq!(refused.exit(), Exit::Unavailable);
+
+    let test = Window {
+        boot_repair: true,
+        ..window(Some("boot-repair"), None)
+    };
+
+    for opened in [opening_on(&asked, || true), opening_on(&test, || false)] {
+        assert_eq!(
+            opened.unwrap().open.map(|open| open.page),
+            Some(PageId::BootRepair)
+        );
+    }
+}
+
+/// Alone it opens no page in a window of its own, but a running window shows
+/// Boot Repair, or says why it cannot.
+#[test]
+fn the_boot_repair_flag_asks_a_running_window_for_the_page() {
+    let opened = opening(&Window {
+        boot_repair: true,
+        ..Window::default()
+    })
+    .unwrap();
+
+    assert_eq!(opened.open, None);
+    assert_eq!(
+        opened.activation().open.unwrap().page.as_str(),
+        "boot-repair"
+    );
+}
+
 #[test]
 fn the_setup_assistant_flag_is_the_setup_page() {
     let opened = opening(&Window {
@@ -48,8 +87,8 @@ fn a_report_runs_on_the_diagnostics_page() {
     let opened = opening(&window(Some("diagnostics"), Some("inxi"))).unwrap();
 
     assert_eq!(
-        opened.open.and_then(|open| open.action),
-        Some(PageAction::Collect(Selection::One(Collector::Inxi)))
+        opened.open.and_then(|open| open.collect),
+        Some(Selection::One(Collector::Inxi))
     );
     assert_eq!(
         opened
@@ -91,7 +130,6 @@ fn an_action_needs_a_page_and_a_selection_of_diagnostics() {
     assert!(unknown.contains("nothing-here"), "{unknown}");
 }
 
-/// The second line is the hint, as `error_text` prints it.
 #[test]
 fn an_unknown_page_hints_at_the_list_on_a_line_of_its_own() {
     let page = opening(&window(Some("nowhere"), None))
@@ -124,11 +162,67 @@ fn without_a_display_the_window_is_unavailable_with_one_plain_error() {
         assert_eq!(display(lookup), Err(NoDisplay));
     }
 
-    assert_eq!(exit_of(&NoDisplay), Exit::Unavailable);
-    assert_eq!(exit_of(&std::io::Error::other("winit")), Exit::Failure);
     assert_eq!(
         NoDisplay.to_string(),
         "no display to open the window on, WAYLAND_DISPLAY and DISPLAY are not set\n\
          run it in a desktop session, or use a command such as `garuda-toolbox status`"
     );
+}
+
+#[test]
+fn a_typo_of_a_page_hints_at_the_close_id() {
+    let page = opening(&window(Some("maintenace"), None))
+        .unwrap_err()
+        .to_string();
+
+    assert_eq!(page, "`maintenace` is no page\ndid you mean `maintenance`?");
+}
+
+#[test]
+fn a_wrong_action_names_the_ones_there_are() {
+    let diagnostics = opening(&window(Some("diagnostics"), Some("nosuch")))
+        .unwrap_err()
+        .to_string();
+
+    let home = opening(&window(Some("home"), Some("inxi")))
+        .unwrap_err()
+        .to_string();
+
+    assert!(
+        diagnostics
+            .starts_with("`nosuch` is no action of that page\nthe diagnostics page takes inxi"),
+        "{diagnostics}"
+    );
+    assert!(diagnostics.ends_with(", all"), "{diagnostics}");
+    assert!(
+        home.ends_with("\nonly `--page diagnostics` takes an action"),
+        "{home}"
+    );
+}
+
+#[test]
+fn an_unset_or_relative_home_is_refused() {
+    const HOME: &[(&str, &str)] = &[("HOME", "/home/user")];
+
+    assert_eq!(who(false, only(HOME)), Ok(()));
+    assert_eq!(who(true, only(HOME)), Err(WrongUser::Root));
+    assert_eq!(who(false, only(&[])), Err(WrongUser::NoHome));
+    assert_eq!(
+        who(false, only(&[("HOME", "home/user")])),
+        Err(WrongUser::NoHome)
+    );
+}
+
+#[test]
+fn the_guide_quotes_the_no_display_error_in_full() {
+    let guide = std::fs::read_to_string(
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/src/cli.md"),
+    )
+    .unwrap();
+
+    let guide = guide.split_whitespace().collect::<Vec<_>>().join(" ");
+    let error = NoDisplay.to_string();
+    let first = error.lines().next().unwrap();
+
+    assert!(guide.contains(&format!("`error: {first}`")), "{first}");
 }

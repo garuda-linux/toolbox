@@ -182,6 +182,10 @@ pub enum ConfigsCommand {
 pub struct ConfigArgs {
     /// The file's key, as `configs list` prints it.
     pub key: String,
+
+    /// Refused: it prints the file itself.
+    #[arg(long, hide = true)]
+    pub json: bool,
 }
 
 #[derive(Debug, Args)]

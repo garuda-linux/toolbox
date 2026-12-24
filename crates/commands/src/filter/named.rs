@@ -50,7 +50,7 @@ impl Named for ModuleRow {
 
 impl Named for FileRow {
     fn names(&self) -> impl Iterator<Item = &str> {
-        [self.key.as_str(), self.name.as_str()].into_iter()
+        [self.key.as_str(), self.name.as_str(), self.path.as_str()].into_iter()
     }
 }
 

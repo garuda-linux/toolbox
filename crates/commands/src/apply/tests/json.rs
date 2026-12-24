@@ -7,18 +7,10 @@ use toolbox_plan::protocol::Outcome;
 use toolbox_plan::{Plan, UserAction};
 use toolbox_services::apply::Launcher;
 
-use super::{Answers, Refusing, helper, plan};
+use super::{Answers, NO_AGENT, Refusing, helper, plan};
 use crate::apply::carry_out;
 use crate::out::kept_errors;
-use crate::testing::under_json;
-
-fn json(yes: bool, dry_run: bool) -> Confirm {
-    Confirm {
-        yes,
-        dry_run,
-        json: true,
-    }
-}
+use crate::testing::{JSON, JSON_DRY, JSON_YES, under_json};
 
 fn carried(plan: Plan, confirm: Confirm, launcher: Arc<dyn Launcher>) -> (Exit, Vec<String>) {
     let (exit, lines, _) = carried_kept(plan, confirm, launcher);
@@ -66,7 +58,7 @@ fn events(lines: &[String]) -> Vec<String> {
 
 #[test]
 fn a_run_is_json_lines_and_nothing_else() {
-    let (exit, lines) = carried(plan(), json(true, false), helper(Outcome::Succeeded));
+    let (exit, lines) = carried(plan(), JSON_YES, helper(Outcome::Succeeded));
 
     assert_eq!(exit, Exit::Success, "{lines:?}");
     assert_eq!(
@@ -90,7 +82,7 @@ fn a_failed_step_ends_with_an_error_and_done_not_ok() {
         cleanup_failed: Vec::new(),
     };
 
-    let (exit, lines) = carried(plan(), json(true, false), helper(failed));
+    let (exit, lines) = carried(plan(), JSON_YES, helper(failed));
 
     assert_eq!(exit, Exit::Failure, "{lines:?}");
     assert!(lines[3].contains(r#""outcome":"failed""#), "{lines:?}");
@@ -105,7 +97,7 @@ fn a_failed_step_ends_with_an_error_and_done_not_ok() {
 
 #[test]
 fn json_without_yes_or_dry_run_prints_nothing_and_wants_yes() {
-    let (exit, lines) = carried(plan(), json(false, false), helper(Outcome::Succeeded));
+    let (exit, lines) = carried(plan(), JSON, helper(Outcome::Succeeded));
 
     assert_eq!(exit, Exit::NeedsYes);
     assert!(lines.is_empty(), "{lines:?}");
@@ -113,7 +105,7 @@ fn json_without_yes_or_dry_run_prints_nothing_and_wants_yes() {
 
 #[test]
 fn a_dry_run_is_the_plan_line_alone() {
-    let (exit, lines) = carried(plan(), json(false, true), helper(Outcome::Succeeded));
+    let (exit, lines) = carried(plan(), JSON_DRY, helper(Outcome::Succeeded));
 
     assert_eq!(exit, Exit::Success);
     assert_eq!(events(&lines), ["plan"], "{lines:?}");
@@ -121,7 +113,7 @@ fn a_dry_run_is_the_plan_line_alone() {
 
 #[test]
 fn an_empty_plan_is_planned_and_done() {
-    let (exit, lines) = carried(Plan::new([]), json(true, false), helper(Outcome::Succeeded));
+    let (exit, lines) = carried(Plan::new([]), JSON_YES, helper(Outcome::Succeeded));
 
     assert_eq!(exit, Exit::Success);
     assert_eq!(
@@ -136,8 +128,7 @@ fn an_empty_plan_is_planned_and_done() {
 #[test]
 fn a_step_that_asks_while_it_runs_is_refused() {
     let aur = Plan::user(UserAction::UpgradeAur);
-    let (exit, lines, errors) =
-        carried_kept(aur.clone(), json(true, false), helper(Outcome::Succeeded));
+    let (exit, lines, errors) = carried_kept(aur.clone(), JSON_YES, helper(Outcome::Succeeded));
 
     assert_eq!(exit, Exit::NeedsYes);
     assert_eq!(lines, Vec::<String>::new(), "nothing ran, so no event");
@@ -146,7 +137,7 @@ fn a_step_that_asks_while_it_runs_is_refused() {
         "{errors}"
     );
 
-    let (planned, plan_lines) = carried(aur, json(false, true), helper(Outcome::Succeeded));
+    let (planned, plan_lines) = carried(aur, JSON_DRY, helper(Outcome::Succeeded));
     assert_eq!(planned, Exit::Success);
     assert_eq!(events(&plan_lines), ["plan"], "{plan_lines:?}");
 }
@@ -154,11 +145,11 @@ fn a_step_that_asks_while_it_runs_is_refused() {
 #[test]
 fn the_sudo_note_is_a_warning_line_of_the_stream() {
     let launcher = Arc::new(Refusing {
-        words: "Error executing command as another user: No authentication agent found.",
+        words: NO_AGENT,
         then: helper(Outcome::Succeeded),
     });
 
-    let (exit, lines) = carried(plan(), json(true, false), launcher);
+    let (exit, lines) = carried(plan(), JSON_YES, launcher);
 
     assert_eq!(exit, Exit::Success, "{lines:?}");
     assert_eq!(
@@ -180,8 +171,7 @@ fn review_plan() -> Plan {
 
 #[test]
 fn a_review_is_refused_under_json_before_any_step_runs() {
-    let (exit, lines, errors) =
-        carried_kept(review_plan(), json(true, false), helper(Outcome::Succeeded));
+    let (exit, lines, errors) = carried_kept(review_plan(), JSON_YES, helper(Outcome::Succeeded));
 
     assert_eq!(exit, Exit::NeedsYes, "{lines:?}");
     assert!(errors.contains("asks questions"), "{errors}");

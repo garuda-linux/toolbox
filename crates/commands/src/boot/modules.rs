@@ -121,6 +121,6 @@ pub fn module_listing<'a>(rows: &[&'a ModuleRow]) -> Listing<'a> {
                 Row::new(mark(row.state), cells)
             })
             .collect(),
-        hint: (built < rows.len()).then_some(Cow::Borrowed("garuda-toolbox dkms build")),
+        hint: Some(Cow::Borrowed("garuda-toolbox dkms build")),
     }
 }

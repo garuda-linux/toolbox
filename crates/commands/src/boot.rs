@@ -16,8 +16,11 @@ use std::sync::Arc;
 use serde::Serialize;
 use tokio::runtime::Runtime;
 use toolbox_cli::Exit;
-use toolbox_cli::args::{BootCommand, BootSet, DkmsBuild, DkmsCommand, KernelArgs, ParamCommand};
+use toolbox_cli::args::{
+    BootCommand, BootSet, DkmsBuild, DkmsCommand, KernelArgs, ParamAdd, ParamArgs, ParamCommand,
+};
 use toolbox_core::ChangeSet;
+use toolbox_core::features::boot::Refusal as BootRefusal;
 use toolbox_core::features::boot::edit::{BootEditError, Edit, edit};
 use toolbox_core::features::kernels::set_builds;
 use toolbox_core::features::kernels::view::{BootMenus, Listing};
@@ -38,13 +41,15 @@ pub use self::listing::entry_listing;
 pub use self::modules::{ModuleRow, module_listing, modules};
 pub use self::setting::setting;
 use super::act::run;
-use super::change::{Refused, fresh, page_edit, why};
+use super::change::{Refused, fresh, not_installed, why};
 use super::filter::print_all;
 use super::names::kernel_names;
 use super::out::failure;
 use super::{system, unavailable};
 use crate::out::{Out, OutputSettings};
 use crate::spinner::Spin;
+
+const BUILT: &str = "every module is built for its kernels";
 
 /// The longest timeout in seconds the page takes, for GRUB and systemd-boot
 /// alike.
@@ -63,6 +68,8 @@ pub struct BootView {
     pub background: Option<Result<GrubPicture, OutsideText>>,
     #[serde(serialize_with = "toolbox_text::serialize_optional_text")]
     pub theme: Option<Result<GrubThemeFile, OutsideText>>,
+    /// The theme Plymouth uses, `None` without Plymouth or a theme named.
+    pub plymouth: Option<String>,
 }
 
 /// The menu the default kernel comes from, as one read of the boot menu:
@@ -85,7 +92,7 @@ impl DefaultMenus {
 
 pub fn command(command: BootCommand, runtime: &Runtime, out: &mut Out<'_>) -> Exit {
     let snapshot = system();
-    let sdboot = snapshot.part::<BootLoader>() == Some(&BootLoader::SystemdBoot);
+    let sdboot = BootLoader::is_sdboot(&snapshot);
 
     match command {
         BootCommand::Show(read) if sdboot => sdboot::show(read, &snapshot, out),
@@ -98,18 +105,11 @@ pub fn command(command: BootCommand, runtime: &Runtime, out: &mut Out<'_>) -> Ex
             run(planned, args.confirm, None, runtime, out)
         }
         BootCommand::Param(ParamCommand::Add(args)) => {
-            let planned = boot_edit(
-                Edit::AddParameter {
-                    text: args.parameter.to_string(),
-                    confirmed: args.force,
-                },
-                &snapshot,
-            );
-
-            run(planned, args.confirm, None, runtime, out)
+            let planned = boot_edit(added(&args), &snapshot);
+            run(planned, args.param.confirm, None, runtime, out)
         }
         BootCommand::Param(ParamCommand::Remove(args)) => {
-            let planned = boot_edit(Edit::RemoveParameter(args.parameter.to_string()), &snapshot);
+            let planned = boot_edit(removed(&args), &snapshot);
             run(planned, args.confirm, None, runtime, out)
         }
     }
@@ -117,7 +117,7 @@ pub fn command(command: BootCommand, runtime: &Runtime, out: &mut Out<'_>) -> Ex
 
 pub fn kernel_default(args: &KernelArgs, runtime: &Runtime, out: &mut Out<'_>) -> Exit {
     let snapshot = system();
-    if snapshot.part::<BootLoader>() == Some(&BootLoader::SystemdBoot) {
+    if BootLoader::is_sdboot(&snapshot) {
         return sdboot::kernel_default(args, &snapshot, runtime, out);
     }
 
@@ -140,7 +140,11 @@ pub fn dkms(command: DkmsCommand, runtime: &Runtime, out: &mut Out<'_>) -> Exit 
     let entries = match dkms_answer(answer) {
         Ok(answer) => answer.entries().to_vec(),
         Err(DkmsError(reason)) => {
-            failure(out, "dkms could not list its modules", &reason.to_string());
+            failure(
+                out,
+                "dkms could not list its modules",
+                Some(&reason.to_string()),
+            );
             return Exit::Unavailable;
         }
     };
@@ -201,7 +205,17 @@ pub fn default_kernel(
         return Err(unknown_kernel(text, kernel, snapshot));
     };
 
-    boot_edit(Edit::Default(entry.id.as_str().to_owned()), snapshot)
+    // The id holds the disk's UUID. The menu shows the entry's title.
+    boot_edit(Edit::Default(entry.id.as_str().to_owned()), snapshot).map_err(|refused| {
+        if matches!(refused, Refused::NothingToDo(_)) {
+            Refused::nothing(format_args!(
+                "`{}` is the default entry already",
+                entry.title.as_str()
+            ))
+        } else {
+            refused
+        }
+    })
 }
 
 pub fn unknown_kernel(text: String, kernel: &PackageName, snapshot: &Snapshot) -> Refused {
@@ -221,7 +235,10 @@ pub fn build(
     entries: &[DkmsEntry],
     snapshot: &Snapshot,
 ) -> Result<Plan, Refused> {
-    fresh(|changes| build_onto(args, entries, snapshot, changes))
+    fresh(
+        || BUILT.to_owned(),
+        |changes| build_onto(args, entries, snapshot, changes),
+    )
 }
 
 /// [`build`] onto `changes`.
@@ -240,12 +257,16 @@ pub fn build_onto(
 
     let kernels = listing.kernels();
 
-    if let Some(wanted) = &args.kernel
-        && !kernels.iter().any(|kernel| kernel.name == *wanted)
-    {
-        let known = kernels.iter().map(|kernel| kernel.name.as_str());
-        let text = format!("`{wanted}` is no kernel, see `kernels list`");
-        return Err(Refused::Unknown(text).hinted(wanted.as_str(), known));
+    if let Some(wanted) = &args.kernel {
+        match kernels.iter().find(|kernel| kernel.name == *wanted) {
+            None => {
+                let known = kernels.iter().map(|kernel| kernel.name.as_str());
+                let text = format!("`{wanted}` is no kernel, see `kernels list`");
+                return Err(Refused::Unknown(text).hinted(wanted.as_str(), known));
+            }
+            Some(kernel) if !kernel.is_installed() => return Err(not_installed(wanted)),
+            Some(_) => {}
+        }
     }
 
     let missing: Vec<Build> = kernels
@@ -259,24 +280,41 @@ pub fn build_onto(
         .collect();
 
     if missing.is_empty() {
-        return Err(Refused::NothingToDo(
-            "Nothing to do: every module is built for its kernels.".to_owned(),
-        ));
+        return Err(Refused::nothing(BUILT));
     }
 
     set_builds(&missing, Toggle::On, changes, snapshot);
     Ok(())
 }
 
+/// The edit of `boot param add`.
+pub fn added(args: &ParamAdd) -> Edit {
+    Edit::AddParameter {
+        text: args.param.parameter.to_string(),
+        confirmed: args.force,
+    }
+}
+
+/// The edit of `boot param remove`.
+pub fn removed(args: &ParamArgs) -> Edit {
+    Edit::RemoveParameter(args.parameter.to_string())
+}
+
 fn boot_edit(change: Edit, snapshot: &Snapshot) -> Result<Plan, Refused> {
-    fresh(|changes| edit_onto(change, snapshot, changes))
+    let unchanged = setting::unchanged(&change);
+    fresh(
+        move || unchanged,
+        |changes| edit_onto(change, snapshot, changes),
+    )
 }
 
 /// One edit of the page onto `changes`.
 ///
 /// # Errors
 ///
-/// [`Refused::Rule`] with the English line of the page's refusal.
+/// [`Refused::Rule`] with the English line of the page's refusal,
+/// [`Refused::Usage`] for a malformed value and [`Refused::Unknown`] for a
+/// Plymouth theme that is not installed.
 pub fn edit_onto(
     change: Edit,
     snapshot: &Snapshot,
@@ -284,22 +322,24 @@ pub fn edit_onto(
 ) -> Result<(), Refused> {
     let value = change.value();
 
-    page_edit(
-        changes,
-        snapshot,
-        |problem: BootEditError| why::boot_edit(problem, &value),
-        |changes, snapshot| edit(change, changes, snapshot),
-    )
-}
+    edit(change, changes, snapshot).map_err(|problem| {
+        let text = why::boot_edit(&problem, &value);
 
-fn menu_source(settings: OutputSettings) -> Keeping<SystemBootMenu> {
-    Keeping::new(SystemBootMenu::system(Arc::new(super::root::helper(
-        settings,
-    ))))
+        match problem {
+            BootEditError::Refused(BootRefusal::UnknownTheme) => Refused::Unknown(text),
+            BootEditError::Invalid(_) => Refused::Usage(text),
+            BootEditError::Refused(_) | BootEditError::OutOfRange | BootEditError::NeedsConfirm => {
+                Refused::Rule(text)
+            }
+        }
+    })
 }
 
 pub fn default_menus(settings: OutputSettings) -> DefaultMenus {
-    let source = menu_source(settings);
+    let source = Keeping::new(SystemBootMenu::system(Arc::new(super::root::helper(
+        settings,
+    ))));
+
     match source.menu(&Arc::new(AtomicBool::new(false))) {
         MenuRead::Known(grub) => DefaultMenus {
             grub: Some(grub),
@@ -321,17 +361,5 @@ pub fn default_menus(settings: OutputSettings) -> DefaultMenus {
 }
 
 pub fn read_menu(settings: OutputSettings) -> Option<GrubMenu> {
-    let source = menu_source(settings);
-    match source.menu(&Arc::new(AtomicBool::new(false))) {
-        MenuRead::Known(menu) => Some(menu),
-        other @ (MenuRead::SdBoot(_)
-        | MenuRead::Missing
-        | MenuRead::Refused(_)
-        | MenuRead::Unknown(_)
-        | MenuRead::Unreadable(_)
-        | MenuRead::Cancelled) => {
-            tracing::warn!("the boot menu was not read: {other:?}");
-            None
-        }
-    }
+    default_menus(settings).grub
 }

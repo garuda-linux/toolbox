@@ -8,7 +8,7 @@ use serde::Serialize;
 use serde_json::{Map, Value};
 
 /// The version of the field names `--json` prints.
-pub const SCHEMA: u64 = 1;
+const SCHEMA: u64 = 1;
 
 /// Pretty JSON with a final newline. A value of the app always serialises.
 pub fn json<T>(value: &T) -> String

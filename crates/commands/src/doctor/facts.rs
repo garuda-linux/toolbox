@@ -6,16 +6,20 @@ use std::os::unix::fs::{MetadataExt as _, PermissionsExt as _};
 use std::path::{Path, PathBuf};
 
 use tokio::runtime::Runtime;
+use toolbox_catalog::{
+    APPS, COLOUR_SCHEMES, CONFIG_FILES, CatalogError, ColourSchemeCatalog, ConfigFileCatalog, SKEL,
+    SkelCatalog, ToggleCatalog,
+};
 use toolbox_config::Paths;
 use toolbox_core::features::maintenance::page::GARUDA_UPDATE_PROGRAM;
-use toolbox_plan::UnitScope;
+use toolbox_plan::{UnitScope, VariantArray as _};
 use toolbox_services::apply::launcher::{
     PKEXEC, SUDO, SUDO_NAME, helper_path, is_setuid_root, root_tool,
 };
-use toolbox_services::catalogs::{Build, Catalogs, catalog_dir_from_env};
+use toolbox_services::catalogs::{Build, CatalogId, catalog_dir_from_env};
 use toolbox_services::log_folder::log_dir;
-use toolbox_system::CallError;
 use toolbox_system::systemd::ping;
+use toolbox_system::{CallError, Libalpm};
 
 /// The policy's file name, as `scripts/install.sh` installs it.
 const POLICY: &str = "org.garudalinux.toolbox.policy";
@@ -27,7 +31,6 @@ const POLICY_DIRS: [&str; 3] = [
     "/run/current-system/sw/share/polkit-1/actions",
 ];
 
-const PACMAN_LOCAL: &str = "/var/lib/pacman/local";
 const PACMAN_SYNC: &str = "/var/lib/pacman/sync";
 
 /// The log file's name, as `main.rs` opens it.
@@ -58,8 +61,14 @@ pub struct Tool {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Pacman {
+    /// How many repositories `pacman.conf` names, `None` when it cannot be
+    /// read.
+    pub configured: Option<usize>,
     pub local: bool,
-    pub repositories: usize,
+    /// How many repositories have a database file.
+    pub synced: usize,
+    /// The configured ones whose database is missing or broken.
+    pub unread: Vec<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -78,15 +87,32 @@ pub struct CatalogFacts {
     pub dir: PathBuf,
     /// A release refuses to open its window without the folder.
     pub present: bool,
+    /// How many of the files are fine.
     pub loaded: usize,
-    pub problems: Vec<String>,
+    pub broken: Vec<BrokenCatalog>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct BrokenCatalog {
+    /// Below the catalog folder.
+    pub file: &'static str,
+    /// Names the whole path.
+    pub reason: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LogFacts {
     /// `None` when no safe folder was found.
     pub file: Option<PathBuf>,
-    pub writable: bool,
+    pub state: LogState,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LogState {
+    Writable,
+    /// A pipe, a link or a folder, which the log leaves alone.
+    NoRegularFile,
+    Unwritable,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -124,6 +150,7 @@ pub(super) fn gather(runtime: &Runtime) -> Facts {
     let development = cfg!(debug_assertions);
     let path = std::env::var_os("PATH");
     let helper = helper_path();
+    let alpm = Libalpm::system();
     let (system_bus, user_bus) =
         runtime.block_on(async { tokio::join!(ping(UnitScope::System), ping(UnitScope::User)) });
 
@@ -140,8 +167,10 @@ pub(super) fn gather(runtime: &Runtime) -> Facts {
             .map(|dir| Path::new(dir).join(POLICY))
             .find(|file| file.is_file()),
         pacman: Pacman {
-            local: std::fs::read_dir(PACMAN_LOCAL).is_ok(),
-            repositories: repositories(Path::new(PACMAN_SYNC)),
+            configured: alpm.repositories().ok().map(|repos| repos.len()),
+            local: alpm.local_reads(),
+            synced: synced(Path::new(PACMAN_SYNC)),
+            unread: alpm.unread_repositories(),
         },
         programs: ProgramFacts {
             installed: PROGRAMS
@@ -151,13 +180,13 @@ pub(super) fn gather(runtime: &Runtime) -> Facts {
         },
         system_bus,
         user_bus,
-        catalogs: catalogs(),
+        catalogs: catalogs(catalog_dir_from_env()),
         log: log(),
     }
 }
 
 fn tool(name: &str, fixed: &str, path: Option<&OsStr>) -> Tool {
-    let found = root_tool(name, fixed, path, Build::ROOT_TOOL_SOURCE, is_setuid_root);
+    let found = root_tool(name, fixed, path, Build::RUNNING, is_setuid_root);
     Tool {
         present: found.is_file(),
         setuid_root: is_setuid_root(&found),
@@ -206,7 +235,7 @@ fn on_path(name: &str, path: Option<&OsStr>) -> bool {
         .any(|dir| executable(&dir.join(name)))
 }
 
-fn repositories(sync: &Path) -> usize {
+fn synced(sync: &Path) -> usize {
     std::fs::read_dir(sync).map_or(0, |entries| {
         entries
             .filter_map(Result::ok)
@@ -220,40 +249,52 @@ fn repositories(sync: &Path) -> usize {
     })
 }
 
-fn catalogs() -> CatalogFacts {
-    let dir = catalog_dir_from_env();
-    let loaded = Catalogs::load(&dir);
-    let toggles = [
-        &loaded.components,
-        &loaded.gaming,
-        &loaded.settings,
-        &loaded.setup,
-    ];
+/// Every catalog file of `dir`, each read as its page reads it.
+pub(super) fn catalogs(dir: PathBuf) -> CatalogFacts {
+    let toggles = CatalogId::VARIANTS.iter().map(|id| id.file()).chain(APPS);
 
-    let mut problems: Vec<String> = toggles
-        .iter()
-        .filter_map(|toggles| toggles.catalog.as_ref().err())
-        .map(toolbox_catalog::LoadProblem::detail)
+    let loads: Vec<(&'static str, Result<(), CatalogError>)> = toggles
+        .map(|file| (file, ToggleCatalog::load(&dir, file).map(drop)))
+        .chain([
+            (CONFIG_FILES, ConfigFileCatalog::load(&dir).map(drop)),
+            (SKEL, SkelCatalog::load(&dir).map(drop)),
+            (COLOUR_SCHEMES, ColourSchemeCatalog::load(&dir).map(drop)),
+        ])
         .collect();
 
-    let good = toggles.len() - problems.len() + usize::from(loaded.apps.problem.is_none());
-    problems.extend(loaded.apps.problem.map(|problem| problem.detail()));
+    let total = loads.len();
+    let broken: Vec<BrokenCatalog> = loads
+        .into_iter()
+        .filter_map(|(file, load)| {
+            let reason = load.err()?.to_string();
+            Some(BrokenCatalog { file, reason })
+        })
+        .collect();
 
     CatalogFacts {
         present: dir.is_dir(),
         dir,
-        loaded: good,
-        problems,
+        loaded: total - broken.len(),
+        broken,
     }
 }
 
-/// The log file `main.rs` opened before the command ran. Opening it to
-/// append, without creating it, writes nothing.
+/// The log file `main.rs` opened before the command ran.
 fn log() -> LogFacts {
     let file = log_dir(&Paths::from_process()).map(|dir| dir.join(LOG_FILE));
-    let writable = file
-        .as_deref()
-        .is_some_and(|file| std::fs::OpenOptions::new().append(true).open(file).is_ok());
+    let state = file.as_deref().map_or(LogState::Unwritable, log_state);
 
-    LogFacts { file, writable }
+    LogFacts { file, state }
+}
+
+/// Opening the log to append, without creating it, writes nothing. A pipe
+/// would wait for a reader.
+pub(super) fn log_state(file: &Path) -> LogState {
+    if std::fs::symlink_metadata(file).is_ok_and(|meta| !meta.is_file()) {
+        LogState::NoRegularFile
+    } else if std::fs::OpenOptions::new().append(true).open(file).is_ok() {
+        LogState::Writable
+    } else {
+        LogState::Unwritable
+    }
 }

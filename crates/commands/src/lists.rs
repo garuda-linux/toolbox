@@ -109,7 +109,6 @@ pub struct GroupRow {
     pub system: bool,
 }
 
-/// Which accounts a list shows.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Shown {
     /// The people's accounts and root.
@@ -124,9 +123,11 @@ impl ToggleRow {
     }
 }
 
+/// The units as the page lists them, without the templates.
 pub fn services(units: Vec<UnitInfo>) -> Vec<ServiceRow> {
     let mut rows: Vec<ServiceRow> = units
         .into_iter()
+        .filter(|unit| !unit.name.is_template())
         .map(|unit| ServiceRow {
             name: unit.name,
             active: unit.active,

@@ -1,14 +1,15 @@
 use std::collections::BTreeSet;
 
-use toolbox_core::features::packages::aur::upgrade::{AurUpgrade, UpgradePath};
+use toolbox_core::features::packages::aur::upgrade::AurUpgrade;
 use toolbox_plan::{InstallReason, PackageName, PlannedAction, RootAction, TargetList, UserAction};
 use toolbox_services::aur_orders::RouteProblemError;
 use toolbox_state::Snapshot;
-use toolbox_state::aur::{AurRoute, RouteKind};
+use toolbox_state::aur::AurRoute;
 use toolbox_state::parts::InstalledPackages;
 use toolbox_state::testing::aur::order::{
     CBONSAI_OUTDATED_MAKE_STDOUT, CBONSAI_OUTDATED_STDOUT, PIPES_SH_CURRENT_STDOUT,
 };
+use toolbox_state::testing::aur::refused_route;
 use toolbox_system::PendingUpdate;
 use toolbox_system::testing::aur_orders::FakeAurOrders;
 use toolbox_system::testing::aur_updates::FakeAurUpdates;
@@ -45,18 +46,6 @@ fn system_with(route: AurRoute) -> Snapshot {
     snapshot
 }
 
-fn accepted() -> AurRoute {
-    AurRoute::Accepted
-}
-
-/// The helper refuses this user's build folder.
-fn refused() -> AurRoute {
-    AurRoute::Refused {
-        kind: RouteKind::Linked,
-        detail: "a folder on the way is missing".to_owned(),
-    }
-}
-
 /// The steps of `route` with `outdated` pending and paru answering `orders`.
 fn steps(route: AurRoute, outdated: &FakeAurUpdates, orders: &FakeAurOrders) -> AurUpgrade {
     aur_steps(&system_with(route), outdated, orders, Ok(()), 1)
@@ -70,9 +59,8 @@ fn paru_upgrade() -> Vec<PlannedAction> {
 fn an_outdated_package_is_upgraded_through_the_split_path_with_its_review_first() {
     let orders = cbonsai_orders(CBONSAI_OUTDATED_STDOUT);
 
-    let upgrade = steps(accepted(), &outdated(&["cbonsai"]), &orders);
+    let upgrade = steps(AurRoute::Accepted, &outdated(&["cbonsai"]), &orders);
 
-    assert_eq!(upgrade.path, UpgradePath::Split(vec![name("cbonsai")]));
     assert!(
         matches!(
             upgrade.actions.first(),
@@ -97,7 +85,7 @@ fn an_outdated_package_is_upgraded_through_the_split_path_with_its_review_first(
 fn a_missing_make_dependency_is_installed_before_and_removed_after_the_build() {
     let orders = cbonsai_orders(CBONSAI_OUTDATED_MAKE_STDOUT);
 
-    let upgrade = steps(accepted(), &outdated(&["cbonsai"]), &orders);
+    let upgrade = steps(AurRoute::Accepted, &outdated(&["cbonsai"]), &orders);
 
     assert!(upgrade.actions.iter().any(|action| matches!(
         action,
@@ -115,9 +103,8 @@ fn a_missing_make_dependency_is_installed_before_and_removed_after_the_build() {
 #[test]
 fn a_current_package_is_neither_asked_for_nor_rebuilt() {
     let nothing = cbonsai_orders(CBONSAI_OUTDATED_STDOUT);
-    let current = steps(accepted(), &outdated(&[]), &nothing);
+    let current = steps(AurRoute::Accepted, &outdated(&[]), &nothing);
 
-    assert_eq!(current.path, UpgradePath::UpToDate);
     assert_eq!(current.actions, Vec::new());
     assert_eq!(nothing.asked(), 0);
 
@@ -126,7 +113,7 @@ fn a_current_package_is_neither_asked_for_nor_rebuilt() {
         ("pipes.sh", Ok(PIPES_SH_CURRENT_STDOUT)),
     ]);
 
-    let upgrade = steps(accepted(), &outdated(&["cbonsai"]), &orders);
+    let upgrade = steps(AurRoute::Accepted, &outdated(&["cbonsai"]), &orders);
 
     assert_eq!(orders.asked(), 1);
     assert!(upgrade.actions.iter().all(|action| !matches!(
@@ -139,7 +126,7 @@ fn a_current_package_is_neither_asked_for_nor_rebuilt() {
 fn a_refused_route_takes_paru_and_reads_no_order() {
     let orders = cbonsai_orders(CBONSAI_OUTDATED_STDOUT);
 
-    let upgrade = steps(refused(), &outdated(&["cbonsai"]), &orders);
+    let upgrade = steps(refused_route(), &outdated(&["cbonsai"]), &orders);
 
     assert_eq!(upgrade.actions, paru_upgrade());
     assert_eq!(orders.asked(), 0);
@@ -150,7 +137,7 @@ fn a_route_the_helper_refuses_on_this_call_takes_paru() {
     let orders = cbonsai_orders(CBONSAI_OUTDATED_STDOUT);
 
     let upgrade = aur_steps(
-        &system_with(accepted()),
+        &system_with(AurRoute::Accepted),
         &outdated(&["cbonsai"]),
         &orders,
         Err(RouteProblemError::NoAccount(1000)),
@@ -165,7 +152,7 @@ fn an_outdated_list_that_is_not_read_takes_paru() {
     let orders = cbonsai_orders(CBONSAI_OUTDATED_STDOUT);
     let unread = FakeAurUpdates::new(Err("paru could not be asked"));
 
-    let upgrade = steps(accepted(), &unread, &orders);
+    let upgrade = steps(AurRoute::Accepted, &unread, &orders);
 
     assert_eq!(upgrade.actions, paru_upgrade());
     assert_eq!(orders.asked(), 0);

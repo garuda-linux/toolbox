@@ -4,6 +4,7 @@
 //! terminal. The changes are shown, and a yes writes them: a root-owned
 //! file through garuda-toolbox-helper, a file of the user as the user.
 
+mod copy;
 mod editor;
 #[cfg(test)]
 mod tests;
@@ -13,6 +14,7 @@ use core::sync::atomic::AtomicBool;
 use std::borrow::Cow;
 use std::path::Path;
 use std::sync::Arc;
+use std::time::Instant;
 
 use serde::Serialize;
 use tokio::runtime::Runtime;
@@ -21,21 +23,20 @@ use toolbox_cli::Exit;
 use toolbox_cli::args::{ConfigEdit, ConfigsCommand};
 use toolbox_cli::confirm::Prompt;
 use toolbox_cli::output::Row;
-use toolbox_cli::suggest::did_you_mean;
 use toolbox_core::features::configs::session::EditedFile;
-use toolbox_core::features::configs::{
-    ConfigKey, Diff, Target, rows, target, view_target, write_plan,
-};
-use toolbox_plan::{ConfigText, EditCopy, Editor, WritableConfigPath};
+use toolbox_core::features::configs::{ConfigKey, Diff, rows, target, view_target, write_plan};
+use toolbox_plan::{ConfigEntryLocation, ConfigText, Editor, WritableConfigPath};
 use toolbox_services::catalogs::catalog_dir_from_env;
 use toolbox_services::configs::specs;
 use toolbox_state::configs::Listing;
 use toolbox_system::{ConfigFileSource, EditFolder, SystemConfigFiles};
 use toolbox_text::OutsideText;
 
-use self::unread::root_problem;
+use self::copy::Removed;
 pub use self::unread::{Unread, read_problem};
+use self::unread::{read_home, root_problem, writable_home};
 use super::act::run;
+use super::change::Refused;
 use super::out::Listing as Shown;
 use super::terminal::Terminal;
 use super::unavailable;
@@ -51,27 +52,13 @@ pub struct FileRow {
     pub read_only: bool,
 }
 
-/// The private copy of a root-owned file, removed however the edit ends,
-/// a panic included, and a signal at the editor, as `review` counts it.
-struct Removed<'edit> {
-    copies: &'edit EditFolder,
-    copy: EditCopy,
-}
-
-impl Drop for Removed<'_> {
-    fn drop(&mut self) {
-        if let Err(error) = self.copies.remove(&self.copy) {
-            tracing::warn!(
-                "the private copy {} could not be removed: {error}",
-                self.copy.as_str()
-            );
-        }
-    }
-}
-
 pub fn command(command: ConfigsCommand, runtime: &Runtime, out: &mut Out<'_>) -> Exit {
-    let Ok(catalog) = ConfigFileCatalog::load(&catalog_dir_from_env()) else {
-        return unavailable("the config files catalog could not be read", out);
+    let catalog = match ConfigFileCatalog::load(&catalog_dir_from_env()) {
+        Ok(catalog) => catalog,
+        Err(error) => {
+            let what = format!("the config files catalog could not be read: {error}");
+            return unavailable(&what, out);
+        }
     };
 
     let source = SystemConfigFiles::system(Arc::new(super::root::helper(out.settings())));
@@ -167,20 +154,19 @@ fn show(
 ) -> Exit {
     let found = key.parse::<ConfigKey>().ok().and_then(|key| {
         view_target(catalog, listing, &key)
-            .map(Target::Root)
+            .map(ConfigEntryLocation::Root)
             .or_else(|| target(catalog, listing, &key))
     });
 
     let text = match found {
-        Some(Target::Root(path)) => source
+        Some(ConfigEntryLocation::Root(path)) => source
             .read(&path, &Arc::new(AtomicBool::new(false)))
             .map(|read| read.content.as_str().to_owned())
             .map_err(|problem| root_problem(&problem, &path)),
-        Some(Target::Home(path)) => source
+        Some(ConfigEntryLocation::Home(path)) => source
             .home_file(&path)
-            .ok_or_else(|| "there is no home folder".to_owned())
-            .and_then(|file| std::fs::read_to_string(file).map_err(|error| error.to_string()))
-            .map_err(|problem| Unread::new(format!("the file was not read: {problem}"), None)),
+            .ok_or_else(|| Unread::new("the file was not read: there is no home folder", None))
+            .and_then(|file| read_home(&file)),
         None => return unknown(key, out),
     };
 
@@ -206,6 +192,19 @@ fn edit(
     runtime: &Runtime,
     out: &mut Out<'_>,
 ) -> Exit {
+    let Ok(key) = args.key.parse::<ConfigKey>() else {
+        return unknown(&args.key, out);
+    };
+
+    if view_target(catalog, listing, &key).is_some() {
+        crate::say_error(out, "this file is shown, never edited here");
+        return Exit::PageRule;
+    }
+
+    let Some(found) = target(catalog, listing, &key) else {
+        return unknown(&args.key, out);
+    };
+
     if args.confirm.json {
         // The editor takes the terminal, which JSON Lines leave to nobody.
         crate::say_error(out, "the editor needs the terminal, leave out --json");
@@ -216,19 +215,6 @@ fn edit(
         crate::say_error(out, "the editor needs a terminal\nrun it in a terminal");
         return Exit::NeedsYes;
     }
-
-    let Ok(key) = args.key.parse::<ConfigKey>() else {
-        return unknown(&args.key, out);
-    };
-
-    if view_target(catalog, listing, &key).is_some() {
-        crate::say_error(out, "this file is shown, never edited here");
-        return Exit::Failure;
-    }
-
-    let Some(found) = target(catalog, listing, &key) else {
-        return unknown(&args.key, out);
-    };
 
     let Some(editor) = editor::editor(source, out.settings()) else {
         let text = "no editor found: set EDITOR to micro, nano, vim or another known one";
@@ -249,35 +235,25 @@ fn edit(
         toolbox_config::Paths::from_process().cache_dir().as_deref(),
     );
 
-    let name = match &file {
-        EditedFile::Root(path) => Target::Root(path.path().clone()),
-        EditedFile::Home(path) => Target::Home(path.clone()),
-    };
-
-    let copy = match copies.create(name.file_name(), &content) {
-        Ok(copy) => Removed {
-            copies: &copies,
-            copy,
-        },
+    let mut copy = match copies.create(file.file_name(), &content) {
+        Ok(copy) => Removed::new(&copies, copy),
         Err(error) => {
             crate::say_error(out, &format!("no private copy could be made: {error}"));
             return Exit::Failure;
         }
     };
 
-    review(
-        editor, &copy.copy, &copies, &file, &content, args, runtime, out,
-    )
+    review(editor, &mut copy, &file, &content, args, runtime, out)
 }
 
 /// The text of `found` and the file the write goes to: for a root-owned
 /// file the real path its links lead to.
 fn read_for_edit(
-    found: Target,
+    found: ConfigEntryLocation,
     source: &dyn ConfigFileSource,
 ) -> Result<(EditedFile, ConfigText), Unread> {
     match found {
-        Target::Root(path) => {
+        ConfigEntryLocation::Root(path) => {
             let read = source
                 .read(&path, &Arc::new(AtomicBool::new(false)))
                 .map_err(|problem| root_problem(&problem, &path))?;
@@ -287,13 +263,13 @@ fn read_for_edit(
 
             Ok((EditedFile::Root(target), read.content))
         }
-        Target::Home(path) => {
+        ConfigEntryLocation::Home(path) => {
             let file = source
                 .home_file(&path)
                 .ok_or_else(|| Unread::new("there is no home folder", None))?;
 
-            let text = std::fs::read_to_string(file)
-                .map_err(|error| Unread::new("the file was not read", Some(error.to_string())))?;
+            let text = read_home(&file)?;
+            writable_home(&file)?;
 
             let content = ConfigText::new(text).map_err(|error| {
                 Unread::new("the file is no usable text", Some(error.to_string()))
@@ -307,8 +283,7 @@ fn read_for_edit(
 #[expect(clippy::too_many_arguments, reason = "one edit's parts, used once")]
 fn review(
     editor: Editor,
-    copy: &EditCopy,
-    copies: &EditFolder,
+    copy: &mut Removed<'_>,
     file: &EditedFile,
     original: &ConfigText,
     args: &ConfigEdit,
@@ -316,13 +291,15 @@ fn review(
     out: &mut Out<'_>,
 ) -> Exit {
     crate::interrupt::listen(runtime.handle());
-    let ended = edit_in_place(editor, Path::new(copy.as_str()), out);
+    let opened = Instant::now();
+    let ended = edit_in_place(editor, Path::new(copy.copy().as_str()), out);
+    out.left_out(opened.elapsed());
     let ended = crate::interrupt::heard().map_or(ended, crate::interrupt::Signal::exit);
     if ended != Exit::Success {
         return ended;
     }
 
-    let edited = match copies.read(copy) {
+    let edited = match copy.copies().read(copy.copy()) {
         Ok(Ok(text)) => text,
         Ok(Err(invalid)) => {
             crate::say_error(
@@ -330,22 +307,46 @@ fn review(
                 &format!("the edited copy is no usable text: {invalid}"),
             );
 
+            say_kept(copy, out);
             return Exit::Failure;
         }
         Err(error) => {
             crate::say_error(out, &format!("the edited copy was not read: {error}"));
+            if copy.may_exist() {
+                say_kept(copy, out);
+            }
+
             return Exit::Failure;
         }
     };
 
     let shown = Diff::new(original.as_str(), edited.as_str()).plain();
     let Some(plan) = write_back(file, original, edited) else {
-        writeln!(out, "Nothing to do, the file is unchanged");
+        writeln!(out, "Nothing to do: the file is unchanged.");
         return Exit::Success;
     };
 
     write!(out, "{shown}");
-    run(Ok(plan), args.confirm, None, runtime, out)
+    let exit = run(Ok(plan), args.confirm, None, runtime, out);
+
+    keep_unsaved(exit, copy, out);
+    exit
+}
+
+/// A file that changed on disk meanwhile, or any other failed write, must
+/// not lose the edit, nor must a refused password. A no or a stop gave it up.
+fn keep_unsaved(exit: Exit, copy: &mut Removed<'_>, out: &mut Out<'_>) {
+    if matches!(exit, Exit::Failure | Exit::Refused) {
+        say_kept(copy, out);
+    }
+}
+
+fn say_kept(copy: &mut Removed<'_>, out: &mut Out<'_>) {
+    let stays = copy.keep();
+    let kept = format!("the edit is kept in {} {stays}", copy.copy().as_str());
+
+    let hint = out.paint().hint(&kept);
+    out.say_errors(&format!("{hint}\n"));
 }
 
 /// The editor on `file`, in this terminal, as the user. The path is
@@ -376,13 +377,11 @@ fn edit_in_place(editor: Editor, file: &Path, out: &mut Out<'_>) -> Exit {
 }
 
 fn unknown(key: &str, out: &mut Out<'_>) -> Exit {
-    let mut text = format!("no config file is called `{key}`, see `configs list`");
     let known = super::names::config_keys();
-    if let Some(hint) = did_you_mean(key, known.iter().map(String::as_str)) {
-        text.push('\n');
-        text.push_str(&hint);
-    }
 
-    crate::say_error(out, &text);
-    Exit::Unavailable
+    Refused::Unknown(format!(
+        "no config file is called `{key}`, see `configs list`"
+    ))
+    .hinted(key, known.iter().map(String::as_str))
+    .say(out)
 }

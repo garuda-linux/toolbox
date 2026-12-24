@@ -1,7 +1,9 @@
+mod accounts;
 mod aliases;
 mod confirm;
 mod defaults;
 mod global;
+mod help;
 mod queue;
 mod show;
 mod units;
@@ -10,7 +12,7 @@ use toolbox_plan::PageName;
 use toolbox_state::diagnostics::{Collector, Selection};
 
 use super::pages::Report;
-use super::{Cli, Command, Group, ServicesCommand, ToggleCommand, TogglePage};
+use super::{Cli, Command, Group, ServicesAction, ServicesCommand, ToggleCommand, TogglePage};
 
 pub(super) fn parse(args: &[&str]) -> Result<Cli, clap::Error> {
     Cli::try_from_words(core::iter::once("garuda-toolbox").chain(args.iter().copied()))
@@ -200,7 +202,10 @@ fn every_service_change_names_its_unit() {
             panic!("{word} is no services command");
         };
 
-        let (found, unit) = services.change().unwrap();
+        let ServicesAction::Change(found, unit) = services.action() else {
+            panic!("{word} changes nothing");
+        };
+
         assert_eq!(found, change);
         assert_eq!(unit.unit.as_str(), "sshd.service");
         assert!(unit.user && unit.confirm.yes);

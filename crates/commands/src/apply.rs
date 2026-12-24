@@ -5,71 +5,61 @@
 #[cfg(test)]
 mod tests;
 
+mod alone;
+mod attempt;
 mod elapsed;
 mod ended;
 mod events;
 mod follow;
 mod gate;
 mod gutter;
+mod locked;
 mod look;
 mod planned;
 mod resize;
 mod said;
 mod show;
 mod typing;
+mod unfinished;
 
-use core::num::NonZeroUsize;
-use core::time::Duration;
-use std::io::IsTerminal as _;
+use core::sync::atomic::AtomicBool;
 use std::sync::Arc;
-use std::time::Instant;
 
 use crossbeam_channel::Receiver;
 use tokio::runtime::Handle;
 use toolbox_cli::Exit;
 use toolbox_cli::args::Confirm;
-use toolbox_cli::confirm::{Asking, Prompt, consent};
-use toolbox_cli::output::{Glyph, Paint, Style};
-use toolbox_plan::{Plan, PlannedAction, RootAction, UserAction};
-use toolbox_services::apply::{self, ApplyCommand, ApplyHandle, Launcher, PlanId, Report};
-use toolbox_services::waking::Wake;
+use toolbox_cli::confirm::{Asking, Prompt, Typed, consent};
+use toolbox_cli::output::{Glyph, Paint};
+use toolbox_plan::{Plan, PlannedAction, RootAction, StepId, UserAction};
+use toolbox_services::apply::{ApplyHandle, Launcher};
 
+pub use self::alone::{hold_run, lock_or_stop, say_waiting};
+use self::attempt::Attempt;
 pub use self::ended::Ended;
-use self::events::Events;
 pub use self::events::{
-    done as done_line, error as error_line, nothing as nothing_lines, plan_line,
-    warning as warning_line,
+    done as done_line, error as error_line, plan_line, warning as warning_line,
 };
-use self::follow::follow;
 use self::gate::Gate;
-use self::look::Look;
-use self::planned::planned_out;
-pub use self::planned::{Branch, cannot_ask, glyphs, planned, question, tree_of};
-use self::resize::program_size;
-use self::show::{Show, Words};
+pub use self::planned::{
+    Branch, DRY_RUN_HINT, cannot_ask, glyphs, planned, question, say_nothing, tree_of,
+};
+use self::planned::{planned_out, unasked_risk};
+use self::unfinished::{cut_off, unfinished};
 use super::interrupt::{self, Stopper};
 use crate::out::Out;
-
-const PLAN: PlanId = PlanId::new(1);
+use crate::terminal::{AsBefore, foreground_tty};
 
 struct Running {
     service: ApplyHandle,
     gate: Gate,
+    /// Ctrl+C at a step's password question stopped the run. The question
+    /// reads the key itself, so no signal comes.
+    stopped: AtomicBool,
+    /// The steps a first Ctrl+C stops at once.
+    at_once: Vec<StepId>,
     /// Ready when the terminal was resized, never off a terminal.
     resized: Receiver<()>,
-}
-
-#[derive(Clone)]
-struct Attempt<'a> {
-    runtime: &'a Handle,
-    launcher: Arc<dyn Launcher>,
-    /// A pkexec that could not ask stays unprinted, as the caller tries
-    /// another way.
-    quiet: bool,
-    json: bool,
-    /// The command's work before the question, for the closing time.
-    prepared: Duration,
-    paint: Paint,
 }
 
 #[expect(
@@ -79,13 +69,33 @@ struct Attempt<'a> {
 pub fn carry_out(
     plan: Plan,
     confirm: Confirm,
-    typed: Option<&str>,
+    typed: Option<&Typed>,
     runtime: &Handle,
     launcher: Arc<dyn Launcher>,
     prompt: &mut dyn Prompt,
     out: &mut Out<'_>,
 ) -> Exit {
-    carry_out_steps(plan, confirm, typed, runtime, launcher, prompt, out).exit
+    let alone = !confirm.dry_run && plan.changes_system();
+    let _lock = match alone.then(|| hold_run(runtime, out.settings())).transpose() {
+        Ok(lock) => lock,
+        Err(exit) => return exit,
+    };
+
+    if let Some(risk) = unasked_risk(confirm, typed, plan.steps().len()) {
+        super::out::warn(out.settings(), risk);
+    }
+
+    let planned = plan.clone();
+    let ended = carry_out_steps(plan, confirm, typed, runtime, launcher, prompt, out);
+
+    // Under `--json` the events name each step that did not end well.
+    if !confirm.json
+        && let Some(left) = unfinished(&planned, &ended)
+    {
+        super::out::warn(out.settings(), &left);
+    }
+
+    ended.exit
 }
 
 /// [`carry_out`], also naming the steps that succeeded, so the queue
@@ -97,7 +107,7 @@ pub fn carry_out(
 pub fn carry_out_steps(
     plan: Plan,
     confirm: Confirm,
-    typed: Option<&str>,
+    typed: Option<&Typed>,
     runtime: &Handle,
     launcher: Arc<dyn Launcher>,
     prompt: &mut dyn Prompt,
@@ -134,48 +144,34 @@ pub fn carry_out_steps(
         return Ended::early(exit);
     }
 
-    let fallback = (prompt.is_terminal() && !split_build(&plan))
+    // A stop kills sudo at its question, which leaves the terminal raw.
+    let terminal = foreground_tty().and_then(AsBefore::of);
+
+    let agentless = launcher.prepare().err();
+    if let Some(terminal) = &terminal {
+        terminal.drop_typed_ahead();
+    }
+
+    let fallback = (prompt.is_terminal() && agentless.is_none() && !split_build(&plan))
         .then(|| launcher.fallback())
         .flatten();
 
     let first = Attempt {
         runtime,
         launcher,
-        quiet: fallback.is_some(),
+        quiet: fallback.is_some() || agentless.is_some(),
         json: confirm.json,
         prepared,
         paint,
     };
 
-    let first_run = run_once(plan.clone(), first.clone(), stopper, out);
+    let ended = attempt::run(&plan, &first, (fallback, agentless), stopper, out);
 
-    match fallback {
-        Some(sudo) if first_run.pkexec_could_not_ask => {
-            if confirm.json {
-                write!(out, "{}", warning_line(super::root::SUDO_NOTE));
-            } else {
-                writeln!(out, "\n{}", paint.warning(super::root::SUDO_NOTE));
-            }
-
-            let sudo = Attempt {
-                launcher: sudo,
-                quiet: false,
-                ..first
-            };
-
-            // Steps of the first try ran too, before pkexec could not ask.
-            // They do not run again. A failed or cancelled one does, whole,
-            // with its `Always` part.
-            let done = first_run.ended_well_steps();
-
-            let again = Stopper::new(interrupt::listen(runtime));
-            let mut second_run = run_once(plan.without(&done), sudo, again, out);
-            second_run.succeeded.extend(first_run.succeeded);
-            second_run.skipped.extend(first_run.skipped);
-            second_run
-        }
-        Some(_) | None => first_run,
+    if let Some(left) = cut_off(&plan, &ended) {
+        super::out::warn(out.settings(), &left);
     }
+
+    ended
 }
 
 /// A blank line between printed text and the question after it. A
@@ -206,9 +202,8 @@ pub fn confirmed(
     interrupt::asked(prompt, confirm.asking(), ask, runtime, out)
 }
 
-/// Whether the plan has steps of the split AUR path. Those never fall back to
-/// sudo: the helper finds the build folder through the caller of its stdin,
-/// which sudo has not been shown to keep.
+/// Whether the plan has steps of the split AUR path, which never fall back
+/// to sudo.
 fn split_build(plan: &Plan) -> bool {
     plan.steps().iter().any(|step| {
         matches!(
@@ -224,92 +219,8 @@ fn split_build(plan: &Plan) -> bool {
     })
 }
 
-fn run_once(plan: Plan, attempt: Attempt<'_>, stopper: Stopper, out: &mut Out<'_>) -> Ended {
-    let Attempt {
-        runtime,
-        launcher,
-        quiet,
-        json,
-        prepared,
-        paint,
-    } = attempt;
-
-    let terminal = if json { None } else { resize::terminal() };
-    let look = if json {
-        Look::Json(Box::new(Events::new(Box::new(Instant::now))))
-    } else {
-        Look::Text(Box::new(
-            Show::new(paint, launcher.mode(), Box::new(Instant::now))
-                .words(if out.verbose() {
-                    Words::Shown
-                } else {
-                    Words::Hinted
-                })
-                .prepared(prepared)
-                .plain(plain_output(out))
-                .width(out.columns().map(NonZeroUsize::get))
-                .copied(!std::io::stdout().is_terminal()),
-        ))
-    };
-
-    launcher.prepare();
-
-    // The service only asks the context for a repaint, a context without
-    // a window takes that and does nothing.
-    let run = Arc::new(Running {
-        service: apply::spawn(runtime, Wake::none(), launcher),
-        gate: Gate::default(),
-        resized: if terminal.is_some() {
-            resize::listen(runtime)
-        } else {
-            crossbeam_channel::never()
-        },
-    });
-
-    // Under `--json` no step waits for typing, and standard input stays
-    // the script's.
-    let typing = if json {
-        None
-    } else {
-        typing::forward_input(&run)
-    };
-
-    if let Some((columns, rows)) = terminal {
-        run.service
-            .send(ApplyCommand::Resize(program_size(columns, rows)));
-    }
-
-    run.service.send(ApplyCommand::Run { id: PLAN, plan });
-
-    let ended = follow(&run, stopper, look, quiet, out);
-
-    // The reader puts the terminal's echo back before the command ends.
-    run.gate.note(&Report::PlanFinished {
-        plan: PLAN,
-        succeeded: false,
-    });
-    if let Some(typing) = typing
-        && typing.join().is_err()
-    {
-        tracing::warn!("the reader of typed answers stopped unexpectedly");
-    }
-
-    ended
-}
-
-/// Whether a step's output is cut into the lines a terminal would leave:
-/// in a pipe, a file and without colour.
-fn plain_output(out: &Out<'_>) -> bool {
-    out.paint().style() != Style::Color || !std::io::stdout().is_terminal()
-}
-
-/// `1 step`, `3 steps`.
 fn steps(count: usize) -> String {
-    if count == 1 {
-        "1 step".to_owned()
-    } else {
-        format!("{count} steps")
-    }
+    toolbox_text::counted(count, "step", "steps")
 }
 
 /// `◆ title · summary`, the head of a plan and the end of its run.

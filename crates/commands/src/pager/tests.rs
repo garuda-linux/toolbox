@@ -1,16 +1,9 @@
 use std::io::Write as _;
 
-use clap::Parser as _;
-use toolbox_cli::args::Cli;
+use toolbox_plan::Toggle;
 
 use super::{Paged, argv, chosen, defaults, pages, text};
-
-fn command(args: &[&str]) -> toolbox_cli::args::Command {
-    Cli::try_parse_from(core::iter::once("garuda-toolbox").chain(args.iter().copied()))
-        .unwrap()
-        .command
-        .unwrap()
-}
+use crate::testing::command;
 
 fn words(words: &[&str]) -> Vec<String> {
     words.iter().map(|word| (*word).to_owned()).collect()
@@ -90,12 +83,15 @@ fn no_terminal_or_no_pager_prints_directly() {
     let list = command(&["services", "list"]);
 
     assert_eq!(
-        chosen(&list, false, true, None, None),
+        chosen(&list, Toggle::On, true, None, None),
         Some(words(&["/usr/bin/less", "-FRX"]))
     );
-    assert_eq!(chosen(&list, true, true, None, None), None);
-    assert_eq!(chosen(&list, false, false, None, None), None);
-    assert_eq!(chosen(&command(&["update"]), false, true, None, None), None);
+    assert_eq!(chosen(&list, Toggle::Off, true, None, None), None);
+    assert_eq!(chosen(&list, Toggle::On, false, None, None), None);
+    assert_eq!(
+        chosen(&command(&["update"]), Toggle::On, true, None, None),
+        None
+    );
 }
 
 #[test]
@@ -127,8 +123,6 @@ fn a_set_less_or_lv_stays_as_it_is() {
     assert_eq!(defaults(Some(std::ffi::OsStr::new("")), Some(own)), []);
 }
 
-/// A slow read before the first line keeps the default Ctrl+C, which the
-/// pager takes over once it runs.
 #[test]
 fn the_pager_starts_at_the_first_write_not_before() {
     let runtime = tokio::runtime::Runtime::new().unwrap();
@@ -139,4 +133,17 @@ fn the_pager_starts_at_the_first_write_not_before() {
     assert!(paged.started.is_some());
 
     paged.wait();
+}
+
+#[test]
+fn the_text_of_a_failed_pager_is_handed_back() {
+    let runtime = tokio::runtime::Runtime::new().unwrap();
+    let run = |pager: &str| {
+        let mut paged = Paged::new(words(&[pager]), &runtime);
+        paged.write_all(b"one line\n").ok();
+        paged.unshown()
+    };
+
+    assert_eq!(run("false"), Some(b"one line\n".to_vec()));
+    assert_eq!(run("true"), None);
 }

@@ -91,6 +91,22 @@ fn the_variable_overrides_the_guess() {
 }
 
 #[test]
+fn an_unknown_value_is_named_with_the_three_sets() {
+    let lookup = |value: &'static str| {
+        move |key: &str| (key == "GARUDA_TOOLBOX_GLYPHS").then(|| OsString::from(value))
+    };
+
+    assert_eq!(
+        GlyphEnv::unknown(lookup("bogus")).as_deref(),
+        Some(
+            "GARUDA_TOOLBOX_GLYPHS=bogus names no glyph set, it takes one of nerd, unicode, ascii"
+        )
+    );
+    assert_eq!(GlyphEnv::unknown(lookup("ascii")), None);
+    assert_eq!(GlyphEnv::unknown(lookup("")), None);
+}
+
+#[test]
 fn each_set_has_its_signs() {
     let signs = |glyphs: Glyphs| {
         [

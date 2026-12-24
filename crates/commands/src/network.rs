@@ -1,9 +1,9 @@
 mod interfaces;
 mod radio;
+mod services;
 mod status;
 #[cfg(test)]
 mod tests;
-mod text_only;
 
 use core::net::IpAddr;
 use std::borrow::Cow;
@@ -12,8 +12,10 @@ use std::sync::Arc;
 use interfaces::{InterfaceView, interface_views};
 use radio::radio;
 use serde::Serialize;
+use services::ServiceView;
+#[cfg(test)]
+use status::radio_listing;
 use status::status;
-pub use text_only::json_refused;
 use tokio::runtime::Runtime;
 use toolbox_cli::Exit;
 use toolbox_cli::args::{Confirm, DriversCommand, ModuleArgs, NetworkCommand, Read, ReadList};
@@ -21,18 +23,19 @@ use toolbox_cli::output::{Mark, Row};
 use toolbox_core::ChangeSet;
 use toolbox_core::features::network::{
     Refusal as DriverRefusal, SwitchRefusal, driver_rows, flight_mode, plan_ping, plan_switch,
-    plan_traceroute, radio_summary, set_blacklisted, switches_drivers,
+    plan_traceroute, radio_summary, set_blacklisted,
 };
-use toolbox_plan::{Bounded, HostName, KernelModule, Plan, Toggle};
+use toolbox_plan::{Bounded, HostName, KernelModule, Plan, Toggle, UnitScope};
 use toolbox_services::address::{AddressProblem, KdeGeoIp, lookup_address};
 use toolbox_state::Snapshot;
 use toolbox_state::network::RadioKind;
 use toolbox_state::network::drivers::ModuleFacts;
+use toolbox_system::systemd::{Systemd, UnitLister as _};
 use toolbox_system::{NetworkSource, SystemNetwork, system_cards};
 use toolbox_text::OutsideText;
 
 use super::act::run;
-use super::change::{Refused, fresh, page_edit, why};
+use super::change::{Refused, fresh, why};
 use super::out::{Listing, failure};
 use super::terminal::Terminal;
 use super::{json, system, unavailable};
@@ -49,7 +52,9 @@ pub struct StatusView {
     pub wifi: Option<Toggle>,
     #[serde(with = "toolbox_plan::option_as_bool")]
     pub bluetooth: Option<Toggle>,
-    pub flight_mode: bool,
+    #[serde(with = "toolbox_plan::option_as_bool")]
+    pub flight_mode: Option<Toggle>,
+    pub services: Vec<ServiceView>,
     /// The reads that failed with their reasons, so a script tells "no
     /// router" from a broken read. JSON has only the reads.
     #[serde(serialize_with = "serialize_unread")]
@@ -60,14 +65,18 @@ pub struct StatusView {
 #[serde(rename_all = "kebab-case")]
 pub enum Unread {
     Router,
+    Interfaces,
     Radios,
+    Services,
 }
 
 impl Unread {
     const fn failure(self) -> &'static str {
         match self {
             Self::Router => "the router could not be read",
+            Self::Interfaces => "the network interfaces could not be read",
             Self::Radios => "the radios could not be read",
+            Self::Services => "the network services could not be read",
         }
     }
 }
@@ -89,10 +98,19 @@ struct PublicAddress {
 pub fn command(command: NetworkCommand, runtime: &Runtime, out: &mut Out<'_>) -> Exit {
     match command {
         NetworkCommand::Show(read) => {
-            let interfaces =
-                || interface_views(&runtime.block_on(system_cards()).unwrap_or_default());
+            let interfaces = || {
+                runtime
+                    .block_on(system_cards())
+                    .map(|cards| interface_views(&cards))
+            };
 
-            status(read, &SystemNetwork::system(), interfaces, out)
+            let services = || {
+                runtime
+                    .block_on(Systemd.list(UnitScope::System))
+                    .map(Arc::unwrap_or_clone)
+            };
+
+            status(read, &SystemNetwork::system(), interfaces, services, out)
         }
         NetworkCommand::Radio(args) => {
             let mut terminal = Terminal {
@@ -137,8 +155,14 @@ pub fn command(command: NetworkCommand, runtime: &Runtime, out: &mut Out<'_>) ->
 }
 
 /// The drivers could not be read, so no driver change can be planned.
-fn drivers_unread() -> Refused {
-    Refused::Unavailable(why::driver(DriverRefusal::Unavailable).into_owned())
+fn drivers_unread(module: &KernelModule) -> Refused {
+    Refused::Unavailable(why::driver(DriverRefusal::Unavailable, module))
+}
+
+/// `line` says that the list lacks `module`, with the nearest listed name.
+fn not_listed(line: String, module: &KernelModule, facts: &ModuleFacts) -> Refused {
+    let rows = driver_rows(facts, &ChangeSet::default());
+    Refused::Unknown(line).hinted(module.as_str(), rows.iter().map(|row| row.name.as_str()))
 }
 
 /// The driver loaded or unloaded at once, as the drivers list's button
@@ -149,25 +173,16 @@ fn drivers_unread() -> Refused {
 /// [`Refused`] without the drivers' read, for a module the list lacks,
 /// or one already in that state.
 pub fn switch(args: &ModuleArgs, load: Toggle, snapshot: &Snapshot) -> Result<Plan, Refused> {
-    let facts = snapshot.part::<ModuleFacts>().ok_or_else(drivers_unread)?;
-    if !switches_drivers(snapshot) {
-        let line = why::driver_switch(SwitchRefusal::NoNetworkManager);
-        return Err(Refused::Unavailable(line.into_owned()));
-    }
+    let module = &args.module;
+    let facts = snapshot
+        .part::<ModuleFacts>()
+        .ok_or_else(|| drivers_unread(module))?;
 
-    plan_switch(&args.module, load, facts).map_err(|refusal| {
-        let line = why::driver_switch(refusal).into_owned();
+    plan_switch(module, load, facts, snapshot).map_err(|refusal| {
+        let line = why::driver_switch(refusal, module);
         match refusal {
-            SwitchRefusal::NotListed => {
-                let rows = driver_rows(facts, &ChangeSet::default());
-                Refused::Unknown(line).hinted(
-                    args.module.as_str(),
-                    rows.iter().map(|row| row.name.as_str()),
-                )
-            }
-            SwitchRefusal::AlreadyLoaded | SwitchRefusal::NotLoaded => {
-                Refused::NothingToDo(format!("Nothing to do: {line}."))
-            }
+            SwitchRefusal::NotListed => not_listed(line, module, facts),
+            SwitchRefusal::AlreadyLoaded | SwitchRefusal::NotLoaded => Refused::nothing(line),
             SwitchRefusal::NoNetworkManager => Refused::Unavailable(line),
         }
     })
@@ -178,7 +193,13 @@ pub fn switch(args: &ModuleArgs, load: Toggle, snapshot: &Snapshot) -> Result<Pl
 /// [`Refused`] for a module that is no network driver here, or what the
 /// page refuses.
 pub fn blacklist(args: &ModuleArgs, wish: Toggle, snapshot: &Snapshot) -> Result<Plan, Refused> {
-    fresh(|changes| blacklist_onto(args, wish, snapshot, changes))
+    fresh(
+        || match wish {
+            Toggle::On => format!("{} is blacklisted already", args.module),
+            Toggle::Off => format!("{} is not blacklisted", args.module),
+        },
+        |changes| blacklist_onto(args, wish, snapshot, changes),
+    )
 }
 
 /// # Errors
@@ -190,11 +211,20 @@ pub fn blacklist_onto(
     snapshot: &Snapshot,
     changes: &mut ChangeSet,
 ) -> Result<(), Refused> {
-    let on = wish.is_on();
-    let facts = snapshot.part::<ModuleFacts>().ok_or_else(drivers_unread)?;
+    let module = &args.module;
+    let facts = snapshot
+        .part::<ModuleFacts>()
+        .ok_or_else(|| drivers_unread(module))?;
 
-    page_edit(changes, snapshot, why::driver, |changes, snapshot| {
-        set_blacklisted(&args.module, Toggle::from_on(on), facts, changes, snapshot)
+    set_blacklisted(module, wish, facts, changes, snapshot).map_err(|refusal| {
+        let line = why::driver(refusal, module);
+        match refusal {
+            DriverRefusal::NotListed => not_listed(line, module, facts),
+            DriverRefusal::OtherFile
+            | DriverRefusal::Unavailable
+            | DriverRefusal::Busy
+            | DriverRefusal::Package(_) => Refused::page_rule(line),
+        }
     })
 }
 
@@ -226,10 +256,10 @@ pub fn view(source: &dyn NetworkSource) -> StatusView {
     let radios = source
         .radios()
         .map_err(|error| unread.push((Unread::Radios, error.to_string())))
-        .unwrap_or_default();
+        .ok();
 
     let on = |kind: RadioKind| {
-        radio_summary(&radios, kind).map(|summary| Toggle::from_on(!summary.blocked))
+        radio_summary(radios.as_deref()?, kind).map(|summary| Toggle::from_on(!summary.blocked))
     };
 
     StatusView {
@@ -238,7 +268,10 @@ pub fn view(source: &dyn NetworkSource) -> StatusView {
         interface: route.and_then(|route| route.interface),
         wifi: on(RadioKind::Wifi),
         bluetooth: on(RadioKind::Bluetooth),
-        flight_mode: flight_mode(&radios),
+        flight_mode: radios
+            .as_deref()
+            .map(|radios| Toggle::from_on(flight_mode(radios))),
+        services: Vec::new(),
         unread,
     }
 }
@@ -254,7 +287,7 @@ fn drivers(read: &ReadList, out: &mut Out<'_>) -> Exit {
         .map(|row| DriverLine {
             module: row.name.clone(),
             category: row.category.into_str(),
-            loaded: row.loaded,
+            loaded: row.loaded(),
             blacklisted: row.own || !row.other_files.is_empty(),
         })
         .collect();
@@ -292,36 +325,6 @@ pub fn driver_listing<'a>(rows: &[&'a DriverLine]) -> Listing<'a> {
     }
 }
 
-pub fn radio_listing(view: &StatusView) -> Listing<'static> {
-    let read = !view.unread.iter().any(|(what, _)| *what == Unread::Radios);
-    let row = |name: &'static str, on: Option<Toggle>| {
-        let (mark, state) = match (read, on) {
-            (false, _) => (Mark::Unknown, "unknown"),
-            (true, Some(Toggle::On)) => (Mark::On, "on"),
-            (true, Some(Toggle::Off)) => (Mark::Off, "off"),
-            (true, None) => (Mark::Blank, "none"),
-        };
-
-        Row::new(mark, [name, state])
-    };
-
-    let rows = vec![
-        row("wifi", view.wifi),
-        row("bluetooth", view.bluetooth),
-        row("flight", Some(Toggle::from_on(view.flight_mode))),
-    ];
-
-    let on = rows.iter().filter(|radio| radio.mark == Mark::On).count();
-
-    Listing {
-        title: "Radios",
-        summary: Some(format!("{on} on")),
-        head: &[],
-        rows,
-        hint: read.then_some(Cow::Borrowed("garuda-toolbox network radio <radio> on|off")),
-    }
-}
-
 fn public_address(read: Read, out: &mut Out<'_>) -> Exit {
     match lookup_address(&KdeGeoIp::new()) {
         Ok(address) => {
@@ -331,7 +334,11 @@ fn public_address(read: Read, out: &mut Out<'_>) -> Exit {
         Err(problem) => {
             match problem {
                 AddressProblem::NoAnswer(error) => {
-                    failure(out, "the public address is not known", &error.to_string());
+                    failure(
+                        out,
+                        "the public address is not known",
+                        Some(&error.to_string()),
+                    );
                 }
                 AddressProblem::NotUnderstood => crate::say_error(
                     out,

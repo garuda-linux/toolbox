@@ -1,11 +1,17 @@
 mod dry_run;
+mod schemes;
+mod unchanged;
+mod unusable;
 
-use toolbox_catalog::ColourSchemeCatalog;
+use std::path::{Path, PathBuf};
+
+use toolbox_catalog::{CatalogError, ColourSchemeCatalog};
 use toolbox_cli::Exit;
-use toolbox_cli::args::SettingKey;
-use toolbox_config::{LogLevel, RefreshInterval, SettingChange, Settings};
+use toolbox_cli::args::{SettingKey, SettingSet};
+use toolbox_config::{Autostart, LogLevel, RefreshInterval, SettingChange, Settings};
 
-use super::{SettingError, change, rows, set_in_file, value};
+use super::set::set;
+use super::{SettingError, Wanted, change, rows, value};
 use crate::out::{Out, OutputSettings};
 
 #[test]
@@ -31,19 +37,21 @@ fn every_setting_reads_back_what_it_was_set_to() {
 #[test]
 fn the_system_language_and_no_update_check_have_words() {
     assert_eq!(
-        change(SettingKey::Language, "system", &schemes()),
-        Ok(SettingChange::Language(None))
+        change(SettingKey::Language, "system", &schemes()).unwrap(),
+        Wanted::File(SettingChange::Language(None))
     );
     assert_eq!(
-        change(SettingKey::UpdateCheck, "never", &schemes()),
-        Ok(SettingChange::Refresh(RefreshInterval::Off))
+        change(SettingKey::UpdateCheck, "never", &schemes()).unwrap(),
+        Wanted::File(SettingChange::Refresh(RefreshInterval::Off))
     );
 }
 
 fn applied(mut settings: Settings, key: SettingKey, wanted: &str) -> Settings {
-    change(key, wanted, &schemes())
-        .unwrap()
-        .apply(&mut settings);
+    let Wanted::File(change) = change(key, wanted, &schemes()).unwrap() else {
+        panic!("{key:?} is no setting of the file");
+    };
+
+    change.apply(&mut settings);
     settings
 }
 
@@ -66,10 +74,6 @@ fn bad_values_say_what_they_should_have_been() {
             offered: _
         }
     ));
-    assert_eq!(
-        refused(SettingKey::StartAtLogin, "on"),
-        SettingError::NotInFile
-    );
 }
 
 #[test]
@@ -108,8 +112,14 @@ fn one_setting_reads_as_json_like_a_row_of_the_list() {
     let shown = value(&Settings::default(), SettingKey::Language, false);
     assert_eq!(
         parsed,
-        serde_json::json!({ "schema": 1_u64, "id": "language", "value": shown })
+        serde_json::json!({
+            "schema": 1_u64,
+            "id": "language",
+            "value": shown,
+            "description": super::about(SettingKey::Language),
+        })
     );
+    assert_ne!(parsed["description"], "");
 
     let plain = setting_text(
         Read { json: false },
@@ -169,9 +179,9 @@ fn every_log_level_reads_as_the_word_that_sets_it() {
     assert_eq!(<&str>::from(LogLevel::Warn), "warn");
 }
 
-fn schemes() -> ColourSchemeCatalog {
-    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/catalog");
-    ColourSchemeCatalog::load(&dir).unwrap()
+fn schemes() -> Result<ColourSchemeCatalog, CatalogError> {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/catalog");
+    ColourSchemeCatalog::load(&dir)
 }
 
 #[test]
@@ -199,7 +209,7 @@ fn a_scheme_must_be_one_of_the_catalog_for_its_mode() {
 }
 
 #[test]
-fn a_refused_value_reads_as_before_the_error_type() {
+fn a_refused_value_says_what_the_setting_takes() {
     let refused = |key, value| change(key, value, &schemes()).unwrap_err().to_string();
 
     assert_eq!(
@@ -210,32 +220,21 @@ fn a_refused_value_reads_as_before_the_error_type() {
         refused(SettingKey::Aur, "maybe"),
         "`maybe` is neither on nor off"
     );
-    assert_eq!(
-        refused(SettingKey::StartAtLogin, "on"),
-        "start at login is no setting of the file"
-    );
 }
 
-/// A broken file under `--json` leaves standard output to the JSON of the
-/// command, its note goes to standard error as an object.
-#[test]
-fn an_unusable_file_under_json_does_not_write_to_standard_output() {
-    use crate::out::{Json, Out, OutputSettings};
+fn set_at(path: &Path, key: SettingKey, value: &str, dry_run: bool, out: &mut Out<'_>) -> Exit {
+    let autostart = Autostart::new(
+        path.with_file_name("autostart"),
+        PathBuf::from("app.desktop"),
+    );
 
-    let dir = tempfile::tempdir().unwrap();
-    let file = dir.path().join("settings.toml");
-    std::fs::write(&file, "this is = not [toml").unwrap();
-    let problem = Settings::load(&file).problem.unwrap();
-
-    let mut stdout = Vec::new();
-    let settings = OutputSettings {
-        json: Json::Read,
-        ..OutputSettings::default()
+    let args = SettingSet {
+        key,
+        value: value.to_owned(),
+        dry_run,
     };
 
-    super::unusable(&problem, &Out::new(&mut stdout, settings));
-
-    assert_eq!(stdout, Vec::<u8>::new());
+    set(&args, path, &autostart, &schemes(), out)
 }
 
 fn set_in(text: Option<&str>, key: SettingKey, value: &str) -> (Exit, Option<String>, Settings) {
@@ -246,13 +245,8 @@ fn set_in(text: Option<&str>, key: SettingKey, value: &str) -> (Exit, Option<Str
     }
 
     let mut written = Vec::new();
-    let exit = set_in_file(
-        &path,
-        key,
-        value,
-        &schemes(),
-        &mut Out::new(&mut written, OutputSettings::default()),
-    );
+    let out = &mut Out::new(&mut written, OutputSettings::default());
+    let exit = set_at(&path, key, value, false, out);
 
     let saved = std::fs::read_to_string(&path).ok();
     (exit, saved, Settings::load(&path).settings)
@@ -289,8 +283,6 @@ fn set_refuses_a_wrong_value_before_it_touches_the_file() {
     assert_eq!(saved, None);
 }
 
-/// The window offers the languages it has texts for, and shows the
-/// system's language for any other code.
 #[test]
 fn a_language_without_texts_is_refused_with_the_known_ones() {
     let known: Vec<String> = toolbox_services::i18n::offered()
@@ -364,7 +356,7 @@ fn a_file_it_cannot_understand_is_one_error_with_its_hint() {
     };
 
     let mut out = Out::new(&mut stdout, settings);
-    set_in_file(&path, SettingKey::Aur, "on", &schemes(), &mut out);
+    set_at(&path, SettingKey::Aur, "on", false, &mut out);
     let kept = out.finish().kept;
 
     let said = serde_json::to_value(&kept[0]).unwrap();

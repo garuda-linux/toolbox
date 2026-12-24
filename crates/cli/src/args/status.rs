@@ -8,6 +8,7 @@ use core::time::Duration;
 
 use clap::Args;
 use jiff::SignedDuration;
+use toolbox_plan::Shown;
 
 use super::Read;
 
@@ -19,7 +20,7 @@ const SHORTEST: Duration = Duration::from_secs(1);
 const LONGEST: Duration = Duration::from_hours(24);
 
 /// `status`: the facts, or one line for a login message.
-#[derive(Clone, Copy, Debug, Default, Args)]
+#[derive(Clone, Copy, Debug, Args)]
 pub struct StatusArgs {
     /// One line, such as "2 updates, restart needed" or "all good". Not
     /// with `--json`, whose object holds every fact.
@@ -31,7 +32,8 @@ pub struct StatusArgs {
     #[arg(long)]
     pub watch: bool,
 
-    /// How long to wait between two looks, such as 30s, 5m or 1h30m.
+    /// How long to wait between two looks, from 1s to 24h, such as 30s, 5m
+    /// or 1h30m.
     #[arg(
         long,
         value_name = "DURATION",
@@ -54,12 +56,6 @@ impl Interval {
     }
 }
 
-impl Default for Interval {
-    fn default() -> Self {
-        Self(Duration::from_mins(1))
-    }
-}
-
 /// A clap value parser, whose error clap prints as the usage error.
 impl FromStr for Interval {
     type Err = IntervalError;
@@ -79,7 +75,7 @@ impl FromStr for Interval {
 
 #[derive(Debug, PartialEq, Eq, thiserror::Error)]
 pub enum IntervalError {
-    #[error("{0:?} is no duration, write it as 30s, 5m or 1h30m")]
+    #[error("`{}` is no duration, write it as 30s, 5m or 1h30m", Shown::new(.0))]
     NoDuration(String),
     #[error("wait at most 24h between two looks")]
     TooLong,

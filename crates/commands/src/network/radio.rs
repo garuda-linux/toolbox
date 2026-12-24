@@ -15,8 +15,8 @@ use crate::apply::Branch;
 use crate::interrupt::Ask;
 use crate::out::{Out, failure, say_error, unavailable};
 
-/// The switch runs at once through rfkill or NetworkManager, as the page
-/// does. It is shown and asked first like every change.
+/// The switch runs at once, as on the page. It is shown and asked first
+/// like every change.
 pub(super) fn radio(
     args: &RadioArgs,
     source: Arc<dyn NetworkSource>,
@@ -64,7 +64,7 @@ pub(super) fn radio(
 
     let switched = SystemActions::new(source).set_radio(target, switch);
     if let Err(error) = &switched {
-        failure(out, "the radio was not switched", &error.to_string());
+        failure(out, "the radio was not switched", Some(&error.to_string()));
     }
 
     if confirm.json {
@@ -100,8 +100,7 @@ fn planned(
 
     write!(out, "{}", crate::apply::tree_of(paint, &[step]));
     if confirm.dry_run {
-        let hint = paint.hint("run it without --dry-run to carry it out");
-        writeln!(out, "\n{hint}");
+        writeln!(out, "\n{}", paint.hint(crate::apply::DRY_RUN_HINT));
     }
 }
 

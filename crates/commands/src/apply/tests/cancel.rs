@@ -10,7 +10,7 @@ use toolbox_plan::protocol::{Event, Outcome, encode};
 use toolbox_plan::{Plan, PlannedAction, RootAction, StepId};
 
 use super::{Script, helper, plan, run, terminal};
-use crate::apply::carry_out;
+use crate::apply::{carry_out, carry_out_steps};
 use crate::interrupt;
 use crate::out::{Out, OutputSettings};
 
@@ -28,11 +28,12 @@ impl Prompt for TerminatedAtTheQuestion {
     }
 }
 
+/// Nobody here stopped it: the helper was stopped from elsewhere.
 #[test]
-fn a_step_cancelled_with_no_key_pressed_ends_the_command_as_declined() {
+fn a_step_cancelled_with_no_key_pressed_ends_the_command_as_a_failure() {
     let (exit, out) = run(plan(), true, &mut terminal(&[]), Outcome::Cancelled);
 
-    assert_eq!(exit, Exit::Declined);
+    assert_eq!(exit, Exit::Failure);
     let last = out.lines().last().unwrap_or_default();
     assert!(last == "◆ Cancelled · 0 of 1 step", "{out}");
 }
@@ -42,7 +43,8 @@ fn lines(events: &[Event]) -> String {
 }
 
 /// A helper stand-in that waits for the first answer and acts as the real
-/// one: a finish lets the first step end and cancels the second unrun.
+/// one: a finish lets the first step end and reports the second cancelled
+/// without a start.
 fn finishing_helper() -> Arc<Script> {
     let (first, second) = (StepId::new(1), StepId::new(2));
     let start = lines(&[Event::Accepted, Event::Started { step: first }]);
@@ -51,7 +53,6 @@ fn finishing_helper() -> Arc<Script> {
             step: first,
             outcome: Outcome::Succeeded,
         },
-        Event::Started { step: second },
         Event::Finished {
             step: second,
             outcome: Outcome::Cancelled,
@@ -86,11 +87,31 @@ fn the_first_ctrl_c_lets_the_step_end_and_skips_the_rest() {
     assert_eq!(exit, Exit::Interrupted, "{out}");
     assert!(!out.contains("stopping after this step"), "{out}");
     assert!(errors.contains("stopping after this step"), "{errors}");
-    assert!(out.contains("⊘ Clean the package cache cancelled"), "{out}");
+    assert!(out.contains("○ Clean the package cache  not run"), "{out}");
 }
 
+/// `kill -HUP` while the terminal is still there: the note is the one
+/// SIGTERM and Ctrl+c give.
 #[test]
-fn ctrl_c_in_the_last_step_still_ends_as_cancelled() {
+fn a_hangup_says_what_happens_next_as_ctrl_c_does() {
+    let plan = Plan::new([
+        PlannedAction::Root(RootAction::RefreshKeyring),
+        PlannedAction::Root(RootAction::CleanPackageCache),
+    ]);
+
+    let (exit, out, errors) =
+        signalled_until_done(interrupt::Signal::HangUp, plan, finishing_helper());
+
+    assert_eq!(exit, Exit::HungUp, "{out}");
+    assert!(
+        errors.contains("warning: stopping after this step"),
+        "{errors}"
+    );
+}
+
+/// Nothing was left to stop.
+#[test]
+fn ctrl_c_in_a_last_step_that_ends_well_changes_nothing() {
     let step = StepId::new(1);
     let start = lines(&[Event::Accepted, Event::Started { step }]);
     let finished = lines(&[
@@ -108,14 +129,26 @@ fn ctrl_c_in_the_last_step_still_ends_as_cancelled() {
     let plan = Plan::new([PlannedAction::Root(RootAction::RefreshKeyring)]);
     let (exit, out, _) = pressed_until_done(plan, helper);
 
-    assert_eq!(exit, Exit::Interrupted, "{out}");
+    assert_eq!(exit, Exit::Success, "{out}");
     let last = out.lines().last().unwrap_or_default();
-    assert_eq!(last, "◆ Cancelled · 1 of 1 step", "{out}");
+    assert!(
+        last.starts_with("◆ Test mode, nothing was changed · 1 step"),
+        "{out}"
+    );
 }
 
 /// The exit, standard output and standard error of `plan` while Ctrl+c
 /// is pressed again and again.
 fn pressed_until_done(plan: Plan, helper: Arc<Script>) -> (Exit, String, String) {
+    signalled_until_done(interrupt::Signal::Interrupt, plan, helper)
+}
+
+/// [`pressed_until_done`] with `signal` in place of Ctrl+c.
+fn signalled_until_done(
+    signal: interrupt::Signal,
+    plan: Plan,
+    helper: Arc<Script>,
+) -> (Exit, String, String) {
     let runtime = tokio::runtime::Runtime::new().unwrap();
     let presses = interrupt::listen(runtime.handle());
     let ended = Arc::new(AtomicBool::new(false));
@@ -127,14 +160,17 @@ fn pressed_until_done(plan: Plan, helper: Arc<Script>) -> (Exit, String, String)
             .spawn(move || {
                 while !ended.load(Ordering::Relaxed) {
                     thread::sleep(Duration::from_millis(150));
-                    presses.press();
+                    presses.signal(signal);
                 }
             })
             .unwrap()
     };
 
     let (mut out, mut errors) = (Vec::new(), Vec::new());
-    let exit = carry_out(
+
+    // Without the lock of `carry_out`: beside another test it would be waited
+    // for, and a press at that wait ends the command.
+    let ended_with = carry_out_steps(
         plan,
         Confirm {
             yes: true,
@@ -151,7 +187,7 @@ fn pressed_until_done(plan: Plan, helper: Arc<Script>) -> (Exit, String, String)
     ended.store(true, Ordering::Relaxed);
     pressing.join().unwrap();
     let text = |bytes| String::from_utf8(bytes).unwrap();
-    (exit, text(out), text(errors))
+    (ended_with.exit, text(out), text(errors))
 }
 
 #[test]

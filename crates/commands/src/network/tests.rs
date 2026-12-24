@@ -1,5 +1,6 @@
 mod json;
 mod radio_switch;
+mod services;
 mod switching;
 
 use core::net::IpAddr;
@@ -153,7 +154,8 @@ fn a_failed_read_is_no_missing_router_and_ends_as_a_failure() {
     let exit = status(
         Read { json: false },
         &Broken,
-        Vec::new,
+        || Ok(Vec::new()),
+        || Ok(Vec::new()),
         &mut Out::new(&mut out, OutputSettings::default()),
     );
 
@@ -198,6 +200,7 @@ fn the_radios_are_a_marked_list() {
     let view = StatusView {
         wifi: Some(Toggle::On),
         bluetooth: Some(Toggle::Off),
+        flight_mode: Some(Toggle::Off),
         ..StatusView::default()
     };
 
@@ -214,7 +217,8 @@ fn a_failed_read_keeps_the_program_s_words_out_of_the_output() {
     status(
         Read { json: false },
         &Broken,
-        Vec::new,
+        || Ok(Vec::new()),
+        || Ok(Vec::new()),
         &mut Out::new(&mut out, OutputSettings::default()),
     );
     let text = String::from_utf8(out).unwrap();
@@ -229,7 +233,8 @@ fn an_unread_router_is_not_none_and_leaves_no_gap_for_its_error() {
     status(
         Read { json: false },
         &NoRoute,
-        Vec::new,
+        || Ok(Vec::new()),
+        || Ok(Vec::new()),
         &mut Out::new(&mut out, OutputSettings::default()),
     );
     let text = String::from_utf8(out).unwrap();
@@ -245,7 +250,8 @@ fn json_stays_json_when_a_read_fails() {
     status(
         Read { json: true },
         &Broken,
-        Vec::new,
+        || Ok(Vec::new()),
+        || Ok(Vec::new()),
         &mut Out::new(&mut out, OutputSettings::default()),
     );
 
@@ -322,7 +328,7 @@ fn flight_mode_ignores_a_radio_of_no_shown_kind() {
         },
     ]);
 
-    assert!(view(&source).flight_mode);
+    assert_eq!(view(&source).flight_mode, Some(Toggle::On));
 }
 
 #[test]
@@ -364,4 +370,30 @@ fn a_radio_without_access_to_its_switch_is_refused_before_rfkill() {
     );
 
     assert_eq!(exit, Exit::Unavailable);
+}
+
+#[test]
+fn one_empty_line_stands_before_each_connection() {
+    let card = InterfaceCard {
+        connection: toolbox_text::plain("Wired connection 1"),
+        interface: toolbox_text::plain("enp1s0"),
+        mac: None,
+        ipv4: Vec::new(),
+        ipv6: Vec::new(),
+        dns: Vec::new(),
+        link: Link::Wired { speed: Some(1000) },
+    };
+
+    let mut out = Vec::new();
+    status(
+        Read { json: false },
+        &NoRoute,
+        || Ok(interface_views(&[card])),
+        || Ok(Vec::new()),
+        &mut Out::new(&mut out, OutputSettings::default()),
+    );
+    let text = String::from_utf8(out).unwrap();
+
+    assert!(text.contains("enp1s0"), "{text}");
+    assert!(!text.contains("\n\n\n"), "{text}");
 }

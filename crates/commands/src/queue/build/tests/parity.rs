@@ -1,6 +1,7 @@
 //! Every domain's command, typed after `queue add`, lands a change in
 //! that domain, so the command line keeps up with the window.
 
+mod opposites;
 mod system;
 
 use std::path::Path;
@@ -28,10 +29,7 @@ fn system_for(domain: &str) -> Snapshot {
         "system-locale" => system::german_enabled(),
         "aur-packages" => {
             let mut snapshot = system::grub_install();
-            snapshot.insert(AurRoute::Refused {
-                kind: RouteKind::Linked,
-                detail: "a folder on the way is missing".to_owned(),
-            });
+            snapshot.insert(AurRoute::Refused(RouteKind::Linked));
             snapshot
         }
         _ => system::grub_install(),

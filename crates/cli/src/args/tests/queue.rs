@@ -1,4 +1,4 @@
-use super::super::{Command, Group, QueueCommand, ToggleCommand};
+use super::super::{Command, Group, QueueCommand, ServicesAction, ToggleCommand};
 use super::parse;
 
 fn queue(argv: &[&str]) -> QueueCommand {
@@ -34,7 +34,7 @@ fn queue_add_hands_the_change_s_own_flags_over() {
         panic!("not services");
     };
 
-    assert!(services.change().is_ok_and(|(_change, unit)| unit.user));
+    assert!(matches!(services.action(), ServicesAction::Change(_, unit) if unit.user));
 }
 
 #[test]

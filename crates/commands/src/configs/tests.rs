@@ -1,5 +1,8 @@
+mod copy;
+mod home;
+
 use core::sync::atomic::AtomicBool;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use toolbox_catalog::ConfigFileCatalog;
@@ -7,19 +10,19 @@ use toolbox_cli::Exit;
 use toolbox_cli::args::{ConfigEdit, Confirm};
 use toolbox_cli::confirm::Prompt;
 use toolbox_cli::output::Mark;
+use toolbox_core::features::configs::PassedOver;
 use toolbox_core::features::configs::session::EditedFile;
-use toolbox_core::features::configs::{PassedOver, Target};
 use toolbox_exec::ConfigRead;
 use toolbox_plan::{
-    ConfigFilePath, ConfigText, Editor, EntryId, FetchRefusal, HomePath, PlannedAction, RootAction,
-    UserAction, WritableConfigPath,
+    ConfigEntryLocation, ConfigFilePath, ConfigText, Editor, EntryId, FetchRefusal, HomePath,
+    PlannedAction, RootAction, UserAction, WritableConfigPath,
 };
 use toolbox_state::configs::{ConfigEntrySpec, Found, Listing};
 use toolbox_system::pkexec::{HelperError, Refusal};
 use toolbox_system::{ConfigFileSource, ConfigReadError};
 
 use super::editor::note;
-use super::unread::too_large;
+use super::unread::{read_home, too_large};
 use super::{
     FileRow, Unread, edit, file_listing, read_for_edit, read_problem, show, unknown, write_back,
 };
@@ -157,22 +160,29 @@ fn a_changed_copy_is_written_against_the_original_s_fingerprint() {
     assert_eq!(write.content().as_str(), "b\n");
 }
 
-fn file(key: &str, admin: bool, read_only: bool) -> FileRow {
+fn file(key: &str) -> FileRow {
     FileRow {
         key: key.to_owned(),
         path: format!("/etc/{key}"),
         name: key.to_owned(),
-        admin,
-        read_only,
+        admin: false,
+        read_only: false,
     }
 }
 
 #[test]
 fn the_list_counts_the_files_that_need_root() {
     let rows = [
-        file("pacman.conf", true, false),
-        file("os-release", true, true),
-        file("fish", false, false),
+        FileRow {
+            admin: true,
+            ..file("pacman.conf")
+        },
+        FileRow {
+            admin: true,
+            read_only: true,
+            ..file("os-release")
+        },
+        file("fish"),
     ];
 
     let listing = file_listing(&rows.iter().collect::<Vec<_>>());
@@ -226,7 +236,7 @@ fn a_refused_read_says_why_in_words() {
 /// The helper would refuse the write, so the edit never starts.
 #[test]
 fn a_link_to_a_file_that_is_never_written_is_refused_before_the_edit() {
-    let asked = Target::Root(ConfigFilePath::new("/etc/pacman.conf").unwrap());
+    let asked = ConfigEntryLocation::Root(ConfigFilePath::new("/etc/pacman.conf").unwrap());
 
     let Err(Unread {
         what,
@@ -242,35 +252,59 @@ fn a_link_to_a_file_that_is_never_written_is_refused_before_the_edit() {
 
 #[test]
 fn a_link_to_a_writable_file_is_edited_there() {
-    let asked = Target::Root(ConfigFilePath::new("/etc/pacman.conf").unwrap());
+    let asked = ConfigEntryLocation::Root(ConfigFilePath::new("/etc/pacman.conf").unwrap());
 
     let (file, _) = read_for_edit(asked, &LeadsTo("/etc/hosts")).unwrap();
 
     assert_eq!(file.to_string(), "/etc/hosts");
 }
 
-/// An editor without a terminal fails or waits for keys nobody types.
-#[test]
-fn without_a_terminal_no_editor_starts() {
+/// `configs edit <key>` without a terminal, of a catalog with the file
+/// `hosts`.
+fn edit_without_terminal(catalog: &str, key: &str) -> (Exit, Vec<u8>) {
+    let catalog = ConfigFileCatalog::parse(catalog, "test.toml").unwrap();
+    let mut listing = Listing::default();
+    listing.insert(EntryId::new("hosts").unwrap(), Found::File { link: None });
     let runtime = tokio::runtime::Runtime::new().unwrap();
     let args = ConfigEdit {
-        key: "hosts".to_owned(),
+        key: key.to_owned(),
         confirm: Confirm::default(),
     };
 
     let mut out = Vec::new();
     let exit = edit(
         &args,
-        &ConfigFileCatalog::default(),
-        &Listing::default(),
+        &catalog,
+        &listing,
         &LeadsTo("/etc/hosts"),
         &NoTerminal,
         &runtime,
         &mut Out::new(&mut out, OutputSettings::default()),
     );
 
-    assert_eq!(exit, Exit::NeedsYes);
-    assert_eq!(out, b"");
+    (exit, out)
+}
+
+/// An editor without a terminal fails or waits for keys nobody types.
+#[test]
+fn without_a_terminal_no_editor_starts() {
+    assert_eq!(
+        edit_without_terminal(HOSTS, "hosts"),
+        (Exit::NeedsYes, Vec::new())
+    );
+}
+
+/// A wrong name or a file the page never edits is said before the
+/// terminal is asked for, as a terminal would not change the answer.
+#[test]
+fn the_name_and_the_read_only_rule_come_before_the_terminal() {
+    let read_only = format!(
+        "{}read_only = true\n",
+        HOSTS.replace("/etc/hosts", "/etc/sudoers")
+    );
+
+    assert_eq!(edit_without_terminal(HOSTS, "nope").0, Exit::Unavailable);
+    assert_eq!(edit_without_terminal(&read_only, "hosts").0, Exit::PageRule);
 }
 
 /// The exit codes of `configs show hosts` and `configs edit hosts`.
@@ -311,19 +345,19 @@ fn show_and_edit_end_alike_for_each_refusal() {
 
 #[test]
 fn a_too_large_file_names_its_size_the_limit_and_a_pager() {
-    let path = ConfigFilePath::new("/etc/hosts").unwrap();
+    let path = Path::new("/etc/hosts");
 
     assert_eq!(
-        too_large(&path, Some(14_000_000)),
+        too_large(path, Some(14_000_000)),
         Unread::new(
-            "the file was not read: it is 13.3 MiB, larger than the limit of 1.0 MiB\n\
+            "the file was not read: it is 13.4 MiB, larger than the limit of 1.0 MiB\n\
              view it with a pager, such as `less /etc/hosts`",
             None
         )
         .exit(Exit::PageRule)
     );
     assert_eq!(
-        too_large(&path, None).what,
+        too_large(path, None).what,
         "the file was not read: it is larger than the limit of 1.0 MiB\n\
          view it with a pager, such as `less /etc/hosts`"
     );
@@ -351,4 +385,16 @@ fn a_passed_over_editor_is_named_with_the_one_used_instead() {
         note(&vi, Editor::Nano),
         "$VISUAL is `vi`, which is not installed, using nano instead"
     );
+}
+
+#[test]
+fn a_home_file_over_the_limit_is_refused_with_its_size() {
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("big.conf");
+    std::fs::write(&file, "a".repeat(3 << 20)).unwrap();
+
+    let refused = read_home(&file).unwrap_err();
+
+    assert_eq!(refused.exit, Exit::PageRule);
+    assert!(refused.what.contains("it is 3.0 MiB"), "{}", refused.what);
 }

@@ -156,16 +156,21 @@ fn the_words_of_the_menu_settings_are_taken() {
 fn an_entry_the_menu_lacks_and_grubs_own_settings_are_refused() {
     let menu = image_menu(LOADER_CONF);
 
-    for (key, value) in [
-        (BootKey::Default, "garuda-6.1.0-1-lts.efi"),
-        (BootKey::Submenus, "on"),
-        (BootKey::Timeout, "301"),
-    ] {
-        assert!(
-            matches!(loader_setting(key, value, &menu), Err(Refused::Rule(_))),
-            "{key:?} {value}"
-        );
+    let refused = |key, value| loader_setting(key, value, &menu).unwrap_err();
+
+    assert!(matches!(
+        refused(BootKey::Default, "garuda-6.1.0-1-lts.efi"),
+        Refused::Unknown(_)
+    ));
+    assert!(matches!(refused(BootKey::Submenus, "on"), Refused::Rule(_)));
+    for value in ["301", "menu-disabled"] {
+        assert!(matches!(
+            refused(BootKey::Timeout, value),
+            Refused::Usage(_)
+        ));
     }
+
+    assert!(matches!(refused(BootKey::Editor, "yes"), Refused::Usage(_)));
 }
 
 /// The releases of the Lima image's kernels, from `pacman -Qo` of their

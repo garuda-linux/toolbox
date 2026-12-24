@@ -1,20 +1,24 @@
 use toolbox_catalog::{SchemeMode, ToggleCatalog};
-use toolbox_cli::complete::{Names, PackState};
-use toolbox_plan::{
-    GroupName, GrubPlatform, HomeDirectory, LocaleName, PackageName, ShellPath, UserName,
-};
+use toolbox_cli::complete::{Masking, Names, PackState};
+use toolbox_core::features::discover::Apps;
+use toolbox_plan::{GrubMenu, GrubPlatform, LocaleName, PackageName, ShellPath, UnitName};
+use toolbox_services::boot_menu::kept;
 use toolbox_state::Snapshot;
-use toolbox_state::accounts::{Accounts, Group, User};
+use toolbox_state::accounts::Accounts;
 use toolbox_state::locales::{SupportedLocales, parse_supported};
-use toolbox_state::parts::AvailableShells;
+use toolbox_state::parts::{AvailableShells, InstalledPackages, SyncPackages};
+use toolbox_state::services::{ActiveState, FileState};
 
 use super::boot::{boot_entries, entry_ids};
+use super::offered::app_ids;
 use super::{
-    app_categories, app_category, group_names, guide_pages, installed_kernel_names, kernel_names,
-    locale_names, pack_names, package_names, page_names, parameter_names, read, shell_names,
-    switch_ids, task_ids, user_names,
+    app_categories, app_category, enabled_locale_names, group_names, guide_pages,
+    installed_app_ids, installed_kernel_names, kernel_names, locale_names, pack_names,
+    package_names, page_names, parameter_names, read, shell_names, unit_names, user_names,
 };
+use crate::lists::ServiceRow;
 use crate::locales::PackRow;
+use crate::testing::{group_of, user};
 
 const CATALOG: &str = r#"
 [[section]]
@@ -34,23 +38,9 @@ const GRUB_CFG: &str = toolbox_plan::testing::grub::INSTALLED_GRUB_CFG;
 /// `/usr/share/i18n/SUPPORTED` of the Lima VM.
 const SUPPORTED: &str = toolbox_plan::testing::locales::SUPPORTED;
 
-fn user(name: &str, uid: u32) -> User {
-    User {
-        name: UserName::new(name).unwrap(),
-        uid,
-        gid: uid,
-        gecos: toolbox_text::plain(""),
-        home: Ok(HomeDirectory::new(format!("/home/{name}")).unwrap()),
-        shell: Ok(ShellPath::new("/usr/bin/fish").unwrap()),
-    }
-}
-
 #[test]
-fn switches_and_tasks_come_by_their_ids() {
-    let catalog = ToggleCatalog::parse(CATALOG, "test.toml").unwrap();
-
-    assert_eq!(switch_ids(&[&catalog]), ["docker"]);
-    assert!(task_ids().contains(&"clean-package-cache".to_owned()));
+fn tasks_and_pages_come_by_their_ids() {
+    assert!(read(Names::Tasks).contains(&"chroot".to_owned()));
     assert!(page_names().contains(&"maintenance".to_owned()));
 }
 
@@ -77,11 +67,7 @@ fn accounts_name_the_people_and_every_group() {
     let mut snapshot = Snapshot::default();
     snapshot.insert(Accounts {
         users: vec![user("ada", 1001), user("daemon", 2)],
-        groups: vec![Group {
-            name: GroupName::new("wheel").unwrap(),
-            gid: 998,
-            members: [UserName::new("ada").unwrap()].into(),
-        }],
+        groups: vec![group_of("wheel", 998, &["ada"])],
     });
 
     assert_eq!(user_names(&snapshot), ["ada"]);
@@ -115,12 +101,13 @@ fn categories_are_the_catalog_file_names() {
     assert!(categories.contains(&"games".to_owned()));
 }
 
+/// The categories are a fixed set, as the values of `toggle list --page` are.
 #[test]
-fn an_unknown_category_is_unavailable_with_the_closest_one() {
+fn an_unknown_category_is_a_usage_error_with_the_closest_one() {
     app_category("internet").unwrap();
 
     let refused = app_category("internt").unwrap_err();
-    assert_eq!(refused.exit(), toolbox_cli::Exit::Unavailable);
+    assert_eq!(refused.exit(), toolbox_cli::Exit::Usage);
     assert!(
         refused.message().ends_with("did you mean `internet`?"),
         "{refused:?}"
@@ -224,13 +211,17 @@ fn headers_take_only_installed_kernels() {
     assert!(kernel_names(&snapshot).contains(&"linux-zen".to_owned()));
 }
 
-/// Only a `grub.cfg` the user may not read sends a Tab to the kept ids.
+/// Only a `grub.cfg` the user may not read sends a Tab to the kept menu.
 #[test]
-fn boot_entries_come_from_the_kept_ids_where_grub_cfg_is_roots() {
+fn boot_entries_come_from_the_kept_menu_where_grub_cfg_is_roots() {
     use std::io::ErrorKind::{NotFound, PermissionDenied};
 
     let file = tempfile::NamedTempFile::new().unwrap();
-    std::fs::write(file.path(), "gnulinux-simple-x\n").unwrap();
+    let menu = "menuentry 'Garuda Linux' --id gnulinux-simple-x {\n}\n";
+    kept::keep(
+        file.path(),
+        &GrubMenu::for_platform(menu, GrubPlatform::Efi),
+    );
     let kept = Some(file.path());
 
     let from = |read: std::io::Result<String>, at| boot_entries(read, GrubPlatform::Efi, at);
@@ -256,4 +247,82 @@ fn the_log_levels_are_the_words_the_setting_takes() {
         read(Names::LogLevels),
         ["error", "warn", "info", "debug", "trace"]
     );
+}
+
+#[test]
+fn a_far_category_lists_the_categories() {
+    let refused = app_category("nosuch").unwrap_err();
+    let listed = format!("\nthe categories are {}", app_categories().join(", "));
+
+    assert!(refused.message().ends_with(&listed), "{refused:?}");
+}
+
+#[test]
+fn disable_offers_the_enabled_locales_only() {
+    let supported = parse_supported(SUPPORTED);
+    let enabled = supported
+        .iter()
+        .filter(|entry| entry.to_string() == "de_DE.UTF-8 UTF-8")
+        .cloned()
+        .collect();
+
+    let mut snapshot = Snapshot::default();
+    snapshot.insert(SupportedLocales(supported));
+    snapshot.insert(toolbox_state::locales::EnabledLocales(enabled));
+
+    assert_eq!(enabled_locale_names(&snapshot), ["de_DE.UTF-8"]);
+}
+
+#[test]
+fn install_offers_only_the_apps_a_repository_has() {
+    let catalog = ToggleCatalog::parse(CATALOG, "containers.toml").unwrap();
+    let apps = Apps::new(vec![catalog]);
+    let mut snapshot = Snapshot::default();
+    snapshot.insert(SyncPackages::default());
+
+    assert_eq!(app_ids(&apps, &snapshot), Vec::<String>::new());
+
+    snapshot.insert(SyncPackages([PackageName::new("docker").unwrap()].into()));
+    assert_eq!(app_ids(&apps, &snapshot), ["docker"]);
+}
+
+#[test]
+fn remove_offers_the_installed_apps_only() {
+    let catalog = ToggleCatalog::parse(CATALOG, "containers.toml").unwrap();
+    let apps = Apps::new(vec![catalog]);
+    let mut snapshot = Snapshot::default();
+
+    assert_eq!(installed_app_ids(&apps, &snapshot), Vec::<String>::new());
+
+    snapshot.insert(InstalledPackages(
+        [PackageName::new("docker").unwrap()].into(),
+    ));
+    assert_eq!(installed_app_ids(&apps, &snapshot), ["docker"]);
+}
+
+#[test]
+fn update_check_offers_never() {
+    assert_eq!(read(Names::UpdateCheckWords), ["never"]);
+}
+
+#[test]
+fn unit_commands_offer_the_units_they_can_act_on() {
+    let row = |name: &str, file_state: &str| ServiceRow {
+        name: UnitName::new(name).unwrap(),
+        active: ActiveState::parse("inactive"),
+        state: String::new(),
+        at_boot: false,
+        file_state: FileState::parse(file_state),
+        description: None,
+    };
+
+    let rows = [
+        row("sshd.service", "disabled"),
+        row("cups.service", "masked"),
+        row("NetworkManager-initrd.service", "masked-runtime"),
+    ];
+
+    assert_eq!(unit_names(&rows, Masking::Unmasked), ["sshd.service"]);
+    assert_eq!(unit_names(&rows, Masking::Masked), ["cups.service"]);
+    assert_eq!(unit_names(&rows, Masking::Any).len(), 3);
 }

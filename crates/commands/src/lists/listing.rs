@@ -8,12 +8,39 @@ use core::fmt::Write as _;
 use std::borrow::Cow;
 
 use toolbox_cli::output::{Mark, Row};
-use toolbox_plan::{ShellPath, Toggle, UnitName, UnitScope, UserName};
-use toolbox_state::services::ActiveState;
+use toolbox_plan::{Toggle, UnitName, UnitScope, UserName};
+use toolbox_state::services::{ActiveState, UnitMask};
+use toolbox_text::checked_text;
 
 use super::{GroupRow, KernelRow, LocaleRow, ServiceRow, ToggleRow, UserRow};
-use crate::change::Refused;
-use crate::out::Listing;
+use crate::change::{Refused, started};
+use crate::out::{Listing, quoted};
+
+pub const SWITCHES: ToggleKind = ToggleKind {
+    title: "Switches",
+    on: "on",
+    hint: "garuda-toolbox toggle on <id>",
+};
+
+pub const SETUP: ToggleKind = ToggleKind {
+    title: "Setup Assistant",
+    on: "on",
+    hint: "garuda-toolbox setup apply <id>...",
+};
+
+pub const APPS: ToggleKind = ToggleKind {
+    title: "Apps",
+    on: "installed",
+    hint: "garuda-toolbox apps install <id>",
+};
+
+/// How a list of switches or apps names itself, what it counts as on and
+/// the command it hints at.
+pub struct ToggleKind {
+    pub title: &'static str,
+    pub on: &'static str,
+    pub hint: &'static str,
+}
 
 pub fn services<'a>(rows: &[&'a ServiceRow], scope: UnitScope) -> Listing<'a> {
     let running = count(rows, |row| row.active == ActiveState::Active);
@@ -26,6 +53,16 @@ pub fn services<'a>(rows: &[&'a ServiceRow], scope: UnitScope) -> Listing<'a> {
     let user = match scope {
         UnitScope::User => " --user",
         UnitScope::System => "",
+    };
+
+    let all_masked = !rows.is_empty() && rows.iter().all(|row| row.file_state.mask().is_on());
+    let unmasks = |row: &&ServiceRow| row.file_state.mask() == UnitMask::Lasting;
+    let verb = if !all_masked {
+        "start"
+    } else if rows.iter().any(unmasks) {
+        "unmask"
+    } else {
+        "show"
     };
 
     Listing {
@@ -47,7 +84,12 @@ pub fn services<'a>(rows: &[&'a ServiceRow], scope: UnitScope) -> Listing<'a> {
                     | ActiveState::Other) => (Mark::Blank, other.into_str()),
                 };
 
-                let boot = if row.at_boot { "at boot" } else { "" };
+                let boot = match row.file_state.mask() {
+                    UnitMask::Runtime => "masked at runtime",
+                    UnitMask::Off | UnitMask::Lasting if row.at_boot => started(scope),
+                    UnitMask::Off | UnitMask::Lasting => "",
+                };
+
                 Row::new(
                     mark,
                     [unescaped(row.name.as_str()), state.into(), boot.into()],
@@ -55,22 +97,22 @@ pub fn services<'a>(rows: &[&'a ServiceRow], scope: UnitScope) -> Listing<'a> {
             })
             .collect(),
         hint: Some(Cow::Owned(format!(
-            "garuda-toolbox services start{user} <name>"
+            "garuda-toolbox services {verb}{user} <name>"
         ))),
     }
 }
 
 /// Switches and apps alike: the id to type first, then the title.
-pub fn toggles<'a>(rows: &[&'a ToggleRow], title: &'a str, hint: &'static str) -> Listing<'a> {
+pub fn toggles<'a>(rows: &[&'a ToggleRow], kind: &ToggleKind) -> Listing<'a> {
     let on = count(rows, |row| row.state == Some(Toggle::On));
     let unknown = count(rows, |row| row.state.is_none());
-    let mut summary = format!("{}, {on} on", rows.len());
+    let mut summary = format!("{}, {on} {}", rows.len(), kind.on);
     if unknown > 0 {
         write!(summary, ", {unknown} unknown").ok();
     }
 
     Listing {
-        title,
+        title: kind.title,
         summary: Some(summary),
         head: &[],
         rows: rows
@@ -85,7 +127,7 @@ pub fn toggles<'a>(rows: &[&'a ToggleRow], title: &'a str, hint: &'static str) -
                 Row::new(mark, [row.id.as_str(), row.label(), &row.name])
             })
             .collect(),
-        hint: Some(Cow::Borrowed(hint)),
+        hint: Some(Cow::Borrowed(kind.hint)),
     }
 }
 
@@ -150,7 +192,10 @@ pub fn locales<'a>(rows: &[&'a LocaleRow]) -> Listing<'a> {
 /// `hidden` is how many system accounts the filter left out.
 pub fn users<'a>(rows: &[&'a UserRow], hidden: usize) -> Listing<'a> {
     let (summary, hint) = if hidden == 0 {
-        (rows.len().to_string(), None)
+        (
+            rows.len().to_string(),
+            Some(Cow::Borrowed("garuda-toolbox users edit <user>")),
+        )
     } else {
         (
             format!("{}, {hidden} system accounts hidden", rows.len()),
@@ -165,17 +210,12 @@ pub fn users<'a>(rows: &[&'a UserRow], hidden: usize) -> Listing<'a> {
         rows: rows
             .iter()
             .map(|row| {
-                let shell = row
-                    .shell
-                    .as_ref()
-                    .map_or_else(|text| text.as_str(), ShellPath::as_str);
-
                 Row::new(
                     Mark::Blank,
                     [
                         row.name.as_str(),
                         row.full_name.as_deref().unwrap_or_default(),
-                        shell,
+                        checked_text(&row.shell),
                     ],
                 )
             })
@@ -196,7 +236,7 @@ pub fn groups<'a>(rows: &[&'a GroupRow]) -> Listing<'a> {
                 Row::plain([Cow::from(row.name.as_str()), Cow::from(members.join(", "))])
             })
             .collect(),
-        hint: None,
+        hint: Some(Cow::Borrowed("garuda-toolbox groups add <group>")),
     }
 }
 
@@ -227,20 +267,28 @@ pub fn typed_unit<'a>(
     match alike.as_slice() {
         [] => Ok(typed),
         [unit] => Ok(unit),
-        several => {
-            let named: Vec<String> = several.iter().map(|unit| format!("`{unit}`")).collect();
-
-            Err(Refused::Unknown(format!(
-                "`{typed}` names {} units: {}\ntype one of them as it is written here",
-                several.len(),
-                named.join(", ")
-            )))
-        }
+        several => Err(Refused::Unknown(format!(
+            "`{typed}` names {} units: {}\ntype one of them as it is written here",
+            several.len(),
+            quoted(several)
+        ))),
     }
 }
 
+/// The names of `units` as [`unescaped`] shows them, for a completion or a
+/// hint. Templates are left out.
+pub fn shown_units<'a>(units: impl IntoIterator<Item = &'a UnitName>) -> Vec<String> {
+    units
+        .into_iter()
+        .filter(|unit| !unit.is_template())
+        .map(|unit| unescaped(unit.as_str()).into_owned())
+        .collect()
+}
+
 /// A unit name as people read it: systemd writes characters such as `-`
-/// in a name's parts as `\x2d`. Anything else stays as it is.
+/// in a name's parts as `\x2d`. Anything else stays as it is, and so does a
+/// name that would unescape to one the commands refuse, such as one with a
+/// space or a character the terminal must not get.
 pub fn unescaped(name: &str) -> Cow<'_, str> {
     if !name.contains(r"\x") {
         return Cow::Borrowed(name);
@@ -265,5 +313,7 @@ pub fn unescaped(name: &str) -> Cow<'_, str> {
         }
     }
 
-    Cow::Owned(String::from_utf8_lossy(&plain).into_owned())
+    UnitName::new(String::from_utf8_lossy(&plain)).map_or(Cow::Borrowed(name), |plain| {
+        Cow::Owned(plain.as_str().to_owned())
+    })
 }

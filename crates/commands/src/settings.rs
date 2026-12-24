@@ -2,6 +2,7 @@
 //! the autostart link. Theme and motion live in the window's own state
 //! and are only changed there.
 
+mod set;
 #[cfg(test)]
 mod tests;
 
@@ -10,7 +11,7 @@ use std::path::{Path, PathBuf};
 
 use clap::ValueEnum as _;
 use serde::Serialize;
-use toolbox_catalog::{ColourSchemeCatalog, SchemeMode};
+use toolbox_catalog::{CatalogError, ColourSchemeCatalog, SchemeMode};
 use toolbox_cli::Exit;
 use toolbox_cli::args::{OnOff, Read, SettingKey, SettingsCommand};
 use toolbox_cli::output::{Row, json};
@@ -18,23 +19,55 @@ use toolbox_config::{
     AUTOSTART_ENTRY, Autostart, Language, LogLevel, MAX_MINUTES, MIN_MINUTES, Minutes, Paths,
     RefreshInterval, SettingChange, Settings, SettingsError,
 };
-use toolbox_plan::{Area, SchemeId, Toggle};
+use toolbox_plan::{SchemeId, Toggle};
 use toolbox_services::catalogs::catalog_dir_from_env;
 use toolbox_services::i18n::offered;
 
 use super::out::Listing;
-use crate::apply::Branch;
-use crate::out::{Out, warn};
+use crate::out::{Out, warn_failure};
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct SettingRow {
     #[serde(rename = "id", serialize_with = "crate::lists::as_str")]
     pub key: SettingKey,
     pub value: String,
+    pub description: String,
 }
 
-/// Why `set` refused a value.
-#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
+impl SettingRow {
+    fn read(settings: &Settings, key: SettingKey, autostart: bool) -> Self {
+        Self {
+            key,
+            value: value(settings, key, autostart),
+            description: about(key),
+        }
+    }
+}
+
+/// A checked value of `settings set`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Wanted {
+    /// Start at login, the autostart link and no part of the file.
+    Login(bool),
+    File(SettingChange),
+}
+
+impl Wanted {
+    /// As `settings get` would print `key` once it is set.
+    fn text(&self, key: SettingKey) -> String {
+        let mut settings = Settings::default();
+
+        match self {
+            Self::Login(on) => value(&settings, key, *on),
+            Self::File(change) => {
+                change.apply(&mut settings);
+                value(&settings, key, false)
+            }
+        }
+    }
+}
+
+#[derive(Clone, Debug, thiserror::Error)]
 pub enum SettingError {
     #[error("`{value}` is none of {offered} or system")]
     Language { value: String, offered: String },
@@ -46,8 +79,8 @@ pub enum SettingError {
     LogLevel(#[from] LogLevelError),
     #[error("`{value}` is none of {offered}")]
     Scheme { value: String, offered: String },
-    #[error("start at login is no setting of the file")]
-    NotInFile,
+    #[error("the colour schemes could not be read: {0}")]
+    NoSchemes(CatalogError),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
@@ -73,86 +106,9 @@ pub fn command(command: SettingsCommand, out: &mut Out<'_>) -> Exit {
             write!(out, "{text}");
             Exit::Success
         }
-        SettingsCommand::Set(args) if args.dry_run => {
-            planned(args.key, &args.value, &schemes(), out)
-        }
-        SettingsCommand::Set(args) if args.key == SettingKey::StartAtLogin => {
-            let switched = match on_off(&args.value) {
-                Ok(true) => autostart.enable(),
-                Ok(false) => autostart.disable(),
-                Err(error) => return usage(&error.to_string(), out),
-            };
-
-            switched.map_or_else(
-                |error| {
-                    let text = format!("the autostart link was not changed: {error}");
-                    crate::say_error(out, &text);
-                    Exit::Failure
-                },
-                |()| Exit::Success,
-            )
-        }
-        SettingsCommand::Set(args) => set_in_file(&file, args.key, &args.value, &schemes(), out),
-    }
-}
-
-/// What `set` would change, the value checked as `set` checks it.
-fn planned(key: SettingKey, value: &str, schemes: &ColourSchemeCatalog, out: &mut Out<'_>) -> Exit {
-    let checked = if key == SettingKey::StartAtLogin {
-        on_off(value).map(drop).map_err(SettingError::from)
-    } else {
-        change(key, value, schemes).map(drop)
-    };
-
-    if let Err(error) = checked {
-        return usage(&error.to_string(), out);
-    }
-
-    let glyphs = crate::apply::glyphs(out.settings().glyphs, true);
-    let paint = out.paint().glyphs(glyphs);
-    let step = Branch {
-        label: "Change a setting of the toolbox",
-        area: Area::ConfigFiles,
-        lines: vec![format!("set {} to {value}", key.into_str())],
-    };
-
-    let plan = crate::apply::tree_of(paint, &[step]);
-    let hint = paint.hint("run it without --dry-run to carry it out");
-    writeln!(out, "{plan}\n{hint}");
-    Exit::Success
-}
-
-/// Changes `key` alone in the file at `path`, so what the window wrote
-/// meanwhile stays. A file that cannot be understood is refused, as the
-/// defaults written over it would lose its every key.
-fn set_in_file(
-    path: &Path,
-    key: SettingKey,
-    value: &str,
-    schemes: &ColourSchemeCatalog,
-    out: &mut Out<'_>,
-) -> Exit {
-    let change = match change(key, value, schemes) {
-        Ok(change) => change,
-        Err(error) => return usage(&error.to_string(), out),
-    };
-
-    let saved = Settings::update(path, |settings| change.apply(settings));
-
-    match saved {
-        Ok(()) => Exit::Success,
-        Err(SettingsError::Parse { path: file, error }) => {
-            let text = format!(
-                "the settings were not saved: cannot understand {}\nfix the file, or remove it to start from the defaults",
-                file.display()
-            );
-
-            crate::out::failure(out, &text, &error.to_string());
-            Exit::Failure
-        }
-        Err(error) => {
-            crate::say_error(out, &format!("the settings were not saved: {error}"));
-            Exit::Failure
+        SettingsCommand::Set(args) => {
+            let schemes = ColourSchemeCatalog::load(&catalog_dir_from_env());
+            set::set(&args, &file, &autostart, &schemes, out)
         }
     }
 }
@@ -168,24 +124,24 @@ fn shown(path: &Path, out: &Out<'_>) -> Settings {
     loaded.settings
 }
 
-/// `key` set to `value`. Start at login is no part of the file and is
-/// refused here.
+/// `key` set to `value`.
 ///
 /// # Errors
 ///
-/// [`SettingError`], what `value` should have been.
+/// [`SettingError`], what `value` should have been, or why `schemes` is
+/// not there to tell.
 pub fn change(
     key: SettingKey,
     value: &str,
-    schemes: &ColourSchemeCatalog,
-) -> Result<SettingChange, SettingError> {
+    schemes: &Result<ColourSchemeCatalog, CatalogError>,
+) -> Result<Wanted, SettingError> {
     let switch = |word: &str| {
         on_off(word)
             .map(Toggle::from_on)
             .map_err(SettingError::from)
     };
 
-    Ok(match key {
+    Ok(Wanted::File(match key {
         SettingKey::Language if value == "system" => SettingChange::Language(None),
         SettingKey::Language => SettingChange::Language(Some(language(value)?)),
         SettingKey::UpdateCheck if value == "never" => SettingChange::Refresh(RefreshInterval::Off),
@@ -209,8 +165,8 @@ pub fn change(
         SettingKey::LightScheme => {
             SettingChange::LightScheme(scheme(value, SchemeMode::Light, schemes)?)
         }
-        SettingKey::StartAtLogin => return Err(SettingError::NotInFile),
-    })
+        SettingKey::StartAtLogin => return Ok(Wanted::Login(on_off(value)?)),
+    }))
 }
 
 pub fn value(settings: &Settings, key: SettingKey, autostart: bool) -> String {
@@ -239,19 +195,16 @@ pub fn value(settings: &Settings, key: SettingKey, autostart: bool) -> String {
 pub fn rows(settings: &Settings, autostart: bool) -> Vec<SettingRow> {
     SettingKey::value_variants()
         .iter()
-        .map(|&key| SettingRow {
-            key,
-            value: value(settings, key, autostart),
-        })
+        .map(|&key| SettingRow::read(settings, key, autostart))
         .collect()
 }
 
 pub fn setting_text(read: Read, settings: &Settings, key: SettingKey, autostart: bool) -> String {
-    let value = value(settings, key, autostart);
+    let row = SettingRow::read(settings, key, autostart);
     if read.json {
-        json(&SettingRow { key, value })
+        json(&row)
     } else {
-        format!("{value}\n")
+        format!("{}\n", row.value)
     }
 }
 
@@ -267,7 +220,7 @@ pub fn setting_listing<'a>(rows: &[&'a SettingRow]) -> Listing<'a> {
                 Row::plain([
                     Cow::from(row.key.into_str()),
                     Cow::from(row.value.as_str()),
-                    Cow::from(about(row.key)),
+                    Cow::from(row.description.as_str()),
                 ])
             })
             .collect(),
@@ -314,37 +267,27 @@ fn log_level(value: &str) -> Result<LogLevel, LogLevelError> {
         .map_err(|_unknown| LogLevelError(value.to_owned()))
 }
 
-fn schemes() -> ColourSchemeCatalog {
-    let dir = catalog_dir_from_env();
-    ColourSchemeCatalog::load(&dir).unwrap_or_else(|error| {
-        tracing::warn!("the colour schemes are unavailable: {error}");
-        ColourSchemeCatalog::default()
-    })
-}
-
 /// `value` as the scheme of `mode`, `None` for `system`.
 fn scheme(
     value: &str,
     mode: SchemeMode,
-    schemes: &ColourSchemeCatalog,
+    schemes: &Result<ColourSchemeCatalog, CatalogError>,
 ) -> Result<Option<SchemeId>, SettingError> {
     if value == "system" {
         return Ok(None);
     }
 
+    let schemes = schemes
+        .as_ref()
+        .map_err(|error| SettingError::NoSchemes(error.clone()))?;
+
     let found = SchemeId::new(value)
         .ok()
         .filter(|id| schemes.find(id, mode).is_some());
 
-    found.map(Some).ok_or_else(|| {
-        let offered: Vec<&str> = core::iter::once("system")
-            .chain(schemes.of(mode).map(|scheme| scheme.id().as_str()))
-            .collect();
-
-        SettingError::Scheme {
-            value: value.to_owned(),
-            offered: offered.join(", "),
-        }
+    found.map(Some).ok_or_else(|| SettingError::Scheme {
+        value: value.to_owned(),
+        offered: crate::names::scheme_names(schemes, mode).join(", "),
     })
 }
 
@@ -352,14 +295,28 @@ fn scheme_name(id: Option<&SchemeId>) -> String {
     id.map_or_else(|| "system".to_owned(), ToString::to_string)
 }
 
-/// The defaults are shown in place of a file that cannot be used. The note
-/// goes where the command's `--json` keeps notes, never to standard output.
+/// Defaults stand in for a file that cannot be used, or for its values
+/// that cannot. The note goes where the command's `--json` keeps notes,
+/// never to standard output.
 fn unusable(problem: &SettingsError, out: &Out<'_>) {
-    let text = format!("the settings file is unusable, the defaults are shown: {problem}");
-    warn(out.settings(), &text);
+    let (what, raw) = unusable_text(problem);
+    warn_failure(out.settings(), &what, &raw);
 }
 
-fn usage(message: &str, out: &mut Out<'_>) -> Exit {
-    crate::say_error(out, message);
-    Exit::Usage
+/// What the note says, and the parser's words, which quote the file over
+/// several lines.
+fn unusable_text(problem: &SettingsError) -> (String, String) {
+    let stands_in = "defaults stand in for what it cannot use";
+
+    if let SettingsError::Parse { path, error } = problem {
+        let what = format!(
+            "the settings file {} cannot be used in full, {stands_in}",
+            path.display()
+        );
+
+        (what, error.to_string())
+    } else {
+        let what = format!("the settings file cannot be used in full, {stands_in}: {problem}");
+        (what, String::new())
+    }
 }

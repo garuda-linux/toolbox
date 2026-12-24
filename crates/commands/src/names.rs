@@ -11,6 +11,8 @@ mod tests;
 mod aur;
 mod boot;
 mod cache;
+mod offered;
+mod removable;
 
 use core::time::Duration;
 use std::collections::BTreeSet;
@@ -18,22 +20,22 @@ use std::path::Path;
 use std::process::Command;
 use std::sync::Arc;
 
-use toolbox_catalog::{
-    ColourSchemeCatalog, ConfigFileCatalog, SKEL_ROOT, SchemeMode, ToggleCatalog,
-};
-use toolbox_cli::args::{BootKey, SettingKey};
-use toolbox_cli::complete::{Names, PackState, Shade};
+use toolbox_catalog::{ColourSchemeCatalog, ConfigFileCatalog, SKEL_ROOT, SchemeMode};
+use toolbox_cli::args::{BootKey, SettingKey, TogglePage};
+use toolbox_cli::complete::{Masking, Names, PackState, Shade};
+use toolbox_cli::suggest::did_you_mean;
 use toolbox_config::LogLevel;
 use toolbox_core::ChangeSet;
-use toolbox_core::features::discover::Apps;
-use toolbox_core::features::maintenance::page::{AUR_UPGRADE, operation_keys, repairs};
+use toolbox_core::features::boot::view::plymouth_themes;
+use toolbox_core::features::maintenance::RunTask;
 use toolbox_plan::{ConfigFilePath, PackageName, UnitScope, VariantArray as _};
 use toolbox_services::catalogs::catalog_dir_from_env;
 use toolbox_services::configs::specs;
-use toolbox_services::i18n::offered;
+use toolbox_services::i18n;
 use toolbox_services::page::PageId;
 use toolbox_state::Snapshot;
 use toolbox_state::parts::AvailableShells;
+use toolbox_state::services::UnitMask;
 use toolbox_system::systemd::{Systemd, UnitLister as _};
 use toolbox_system::{
     AccountSource as _, BootSource as _, ConfigFileSource as _, EtcAccounts, EtcLocales,
@@ -43,10 +45,13 @@ use toolbox_system::{
 
 use self::boot::{boot_entry_names, kernels};
 pub use self::boot::{installed_kernel_names, kernel_names, parameter_names};
-use super::act::toggle_pages;
+#[cfg(test)]
+use self::removable::installed_app_ids;
+use self::removable::{enabled_locale_names, installed_apps};
 use super::locales::{PackRow, pack_rows};
 use super::{catalogs, guide, lists};
 use crate::change::Refused;
+use crate::lists::ServiceRow;
 
 /// A completion that waits longer than this for systemd gives no names.
 const SYSTEMD_WAIT: Duration = Duration::from_secs(2);
@@ -81,16 +86,16 @@ pub fn of(names: Names) -> Vec<String> {
 
 fn read(names: Names) -> Vec<String> {
     match names {
-        Names::Services(scope) => services(scope),
-        Names::Switches => switch_ids(&toggle_pages(&catalogs())),
-        Names::Apps => app_ids(&catalogs().apps.apps),
+        Names::Services(scope, masking) => services(scope, masking),
+        Names::Switches => offered::switches(None),
+        Names::Apps => offered::apps(),
         Names::Kernels => kernel_names(&kernels()),
         Names::InstalledKernels => installed_kernel_names(&kernels()),
         Names::Locales => locale_names(&with(EtcLocales::system().supported())),
         Names::Users => user_names(&with(EtcAccounts::system().accounts())),
         Names::Groups => group_names(&with(EtcAccounts::system().accounts())),
         Names::ConfigFiles => config_keys(),
-        Names::Tasks => task_ids(),
+        Names::Tasks => RunTask::all().map(|task| task.key().to_owned()).collect(),
         Names::BootEntries => boot_entry_names(),
         Names::Drivers => driver_names(&with(SystemModules::system().facts())),
         Names::Pages => page_names(),
@@ -106,14 +111,12 @@ fn read(names: Names) -> Vec<String> {
             .collect(),
         Names::BootKeys => keys::<BootKey>(),
         Names::SettingKeys => keys::<SettingKey>(),
-        Names::ColourSchemes(Shade::Dark) => {
-            scheme_names(&catalogs().colour_schemes, SchemeMode::Dark)
-        }
-        Names::ColourSchemes(Shade::Light) => {
-            scheme_names(&catalogs().colour_schemes, SchemeMode::Light)
-        }
+        Names::ColourSchemes(shade) => catalogs()
+            .colour_schemes
+            .map(|catalog| scheme_names(&catalog, mode(shade)))
+            .unwrap_or_default(),
         Names::Languages => language_names(),
-        Names::BootValues | Names::SettingValues => Vec::new(),
+        Names::BootValues | Names::SettingValues | Names::Pictures => Vec::new(),
         Names::OfferedPackages => Libalpm::system()
             .offered()
             .map(|offered| package_names(&offered.0))
@@ -123,19 +126,24 @@ fn read(names: Names) -> Vec<String> {
             .map(|installed| package_names(&installed.0))
             .unwrap_or_default(),
         Names::AurPackages => aur::of(),
-        Names::LanguagePacks(state) => pack_names(&pack_rows(&packs()).unwrap_or_default(), state),
+        Names::LanguagePacks(state) => {
+            let rows = pack_rows(&with_locales(offered::packages()));
+            pack_names(&rows.unwrap_or_default(), state)
+        }
         Names::GuidePages => guide_pages(),
-        Names::SetupChoices => catalogs()
-            .setup
-            .catalog
-            .as_ref()
-            .map(|setup| switch_ids(&[setup]))
-            .unwrap_or_default(),
+        Names::SetupChoices => offered::switches(Some(TogglePage::Setup)),
         Names::KernelParameters => parameter_names(&with(SystemBoot::system().grub())),
         Names::ResetEntries => catalogs()
             .skel
             .map(|catalog| super::reset::ids(&catalog, Path::new(SKEL_ROOT)))
             .unwrap_or_default(),
+        Names::InstalledApps => installed_apps(),
+        Names::EnabledLocales => enabled_locale_names(&with_locales(Snapshot::default())),
+        Names::PlymouthThemes => plymouth_themes(&with(SystemBoot::system().plymouth()))
+            .iter()
+            .map(ToString::to_string)
+            .collect(),
+        Names::UpdateCheckWords => vec!["never".to_owned()],
     }
 }
 
@@ -161,20 +169,9 @@ pub fn guide_pages() -> Vec<String> {
         .collect()
 }
 
-/// What the language packs are found from: the databases and the
-/// locales.
-fn packs() -> Snapshot {
-    let alpm = Libalpm::system();
+/// `snapshot` with the supported and the enabled locales.
+fn with_locales(mut snapshot: Snapshot) -> Snapshot {
     let locales = EtcLocales::system();
-    let mut snapshot = Snapshot::default();
-
-    if let Ok(offered) = alpm.offered() {
-        snapshot.insert(offered);
-    }
-
-    if let Ok(installed) = alpm.installed() {
-        snapshot.insert(installed);
-    }
 
     if let Ok(supported) = locales.supported() {
         snapshot.insert(supported);
@@ -185,17 +182,6 @@ fn packs() -> Snapshot {
     }
 
     snapshot
-}
-
-pub fn switch_ids(catalogs: &[&ToggleCatalog]) -> Vec<String> {
-    catalogs
-        .iter()
-        .flat_map(|catalog| catalog.entries().map(|entry| entry.id().to_string()))
-        .collect()
-}
-
-fn app_ids(apps: &Apps) -> Vec<String> {
-    apps.all().map(|hit| hit.entry.id().to_string()).collect()
 }
 
 /// The App Catalog's categories, the file name of each catalog.
@@ -211,17 +197,20 @@ pub fn app_categories() -> Vec<String> {
 ///
 /// # Errors
 ///
-/// [`Refused::Unknown`] with the closest category as a hint.
+/// [`Refused::Usage`] with the closest category as a hint, else all of
+/// them.
 pub fn app_category(category: &str) -> Result<(), Refused> {
     let known = app_categories();
     if known.iter().any(|name| name == category) {
         return Ok(());
     }
 
-    Err(
-        Refused::Unknown(format!("no app category is called `{category}`"))
-            .hinted(category, known.iter().map(String::as_str)),
-    )
+    let hint = did_you_mean(category, known.iter().map(String::as_str))
+        .unwrap_or_else(|| format!("the categories are {}", known.join(", ")));
+
+    Err(Refused::Usage(format!(
+        "no app category is called `{category}`\n{hint}"
+    )))
 }
 
 /// The shells `/etc/shells` allows, as a full path.
@@ -270,20 +259,6 @@ pub fn group_names(snapshot: &Snapshot) -> Vec<String> {
         .collect()
 }
 
-/// Every task and repair `maintenance run` takes, whether or not its
-/// program is installed.
-pub fn task_ids() -> Vec<String> {
-    operation_keys()
-        .chain([AUR_UPGRADE, crate::mirrors::RANK_MIRRORS])
-        .map(str::to_owned)
-        .chain(
-            repairs(|_| true)
-                .into_iter()
-                .map(|row| row.repair.key().to_owned()),
-        )
-        .collect()
-}
-
 fn driver_names(snapshot: &Snapshot) -> Vec<String> {
     snapshot
         .part()
@@ -314,7 +289,7 @@ where
     snapshot
 }
 
-fn services(scope: UnitScope) -> Vec<String> {
+fn services(scope: UnitScope, masking: Masking) -> Vec<String> {
     let Ok(runtime) = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()
@@ -326,12 +301,22 @@ fn services(scope: UnitScope) -> Vec<String> {
         runtime.block_on(async { tokio::time::timeout(SYSTEMD_WAIT, Systemd.list(scope)).await });
 
     match listed {
-        Ok(Ok(units)) => lists::services(Arc::unwrap_or_clone(units))
-            .into_iter()
-            .map(|row| row.name.as_str().to_owned())
-            .collect(),
+        Ok(Ok(units)) => unit_names(&lists::services(Arc::unwrap_or_clone(units)), masking),
         Ok(Err(_)) | Err(_) => Vec::new(),
     }
+}
+
+pub fn unit_names(rows: &[ServiceRow], masking: Masking) -> Vec<String> {
+    let acted_on = |row: &&ServiceRow| {
+        let mask = row.file_state.mask();
+        match masking {
+            Masking::Any => true,
+            Masking::Unmasked => !mask.is_on(),
+            Masking::Masked => mask == UnitMask::Lasting,
+        }
+    };
+
+    lists::listing::shown_units(rows.iter().filter(acted_on).map(|row| &row.name))
 }
 
 pub fn config_keys() -> Vec<String> {
@@ -348,7 +333,7 @@ pub fn config_keys() -> Vec<String> {
 
 fn language_names() -> Vec<String> {
     core::iter::once("system")
-        .chain(offered().iter().map(|(code, _)| code.as_str()))
+        .chain(i18n::offered().iter().map(|(code, _)| code.as_str()))
         .map(str::to_owned)
         .collect()
 }
@@ -359,4 +344,11 @@ pub fn scheme_names(catalog: &ColourSchemeCatalog, mode: SchemeMode) -> Vec<Stri
     core::iter::once("system".to_owned())
         .chain(catalog.of(mode).map(|scheme| scheme.id().to_string()))
         .collect()
+}
+
+const fn mode(shade: Shade) -> SchemeMode {
+    match shade {
+        Shade::Dark => SchemeMode::Dark,
+        Shade::Light => SchemeMode::Light,
+    }
 }

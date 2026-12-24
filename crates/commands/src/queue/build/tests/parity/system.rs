@@ -5,11 +5,11 @@ use std::collections::BTreeSet;
 
 use toolbox_plan::sdboot::{LoaderSettings, SdBootMenu};
 use toolbox_plan::{
-    ConfigText, GroupName, GrubState, HomeDirectory, KernelRelease, LocaleEntry, MergeCopy,
-    PackageName, PlymouthTheme, ShellPath, UnitName, UserName, system_lang,
+    ConfigText, GrubState, KernelRelease, LocaleEntry, MergeCopy, PackageName, PlymouthTheme,
+    ShellPath, UnitName, UserName, system_lang,
 };
 use toolbox_state::Snapshot;
-use toolbox_state::accounts::{Accounts, CurrentUser, Group, User};
+use toolbox_state::accounts::{Accounts, CurrentUser};
 use toolbox_state::boot::{
     BootLoader, CmdlineSource, CurrentGrub, KernelCmdline, PlymouthState, SdBootKernel,
 };
@@ -25,6 +25,7 @@ use toolbox_state::services::{ActiveState, FileState, UnitInfo};
 use toolbox_system::{Host, MergePair};
 
 use super::super::FakeSystem;
+use crate::testing::{group_of, user};
 
 const DEFAULT_GRUB: &str = toolbox_plan::testing::grub::INSTALLED_DEFAULT_GRUB;
 /// v4l2loopback is built for linux-garuda only.
@@ -46,28 +47,6 @@ const KERNELS: [(&str, &str); 2] = [
     ("linux-lts", "6.18.60-1-lts"),
 ];
 
-fn user(name: &str, uid: u32) -> User {
-    User {
-        name: UserName::new(name).unwrap(),
-        uid,
-        gid: uid,
-        gecos: toolbox_text::plain(""),
-        home: Ok(HomeDirectory::new(format!("/home/{name}")).unwrap()),
-        shell: Ok("/usr/bin/bash".parse().unwrap()),
-    }
-}
-
-fn group(name: &str, gid: u32, members: &[&str]) -> Group {
-    Group {
-        name: GroupName::new(name).unwrap(),
-        gid,
-        members: members
-            .iter()
-            .map(|member| UserName::new(*member).unwrap())
-            .collect(),
-    }
-}
-
 fn package(name: &str) -> PackageName {
     PackageName::new(name).unwrap()
 }
@@ -80,6 +59,7 @@ fn unit(name: &str) -> UnitInfo {
         sub_state: "dead".to_owned(),
         file_state: FileState::Disabled,
         reload: toolbox_state::services::Reload::Unknown,
+        file: None,
     }
 }
 
@@ -87,11 +67,11 @@ fn accounts() -> Accounts {
     Accounts {
         users: vec![user("ada", 1000), user("hopper", 1001), user("guest", 1002)],
         groups: vec![
-            group("ada", 1000, &[]),
-            group("hopper", 1001, &[]),
-            group("guest", 1002, &[]),
-            group("media", 1003, &[]),
-            group("wheel", 998, &["ada"]),
+            group_of("ada", 1000, &[]),
+            group_of("hopper", 1001, &[]),
+            group_of("guest", 1002, &[]),
+            group_of("media", 1003, &[]),
+            group_of("wheel", 998, &["ada"]),
         ],
     }
 }

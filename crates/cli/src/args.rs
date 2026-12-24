@@ -36,7 +36,7 @@ pub use change::{
 };
 use clap::{Args, Parser, Subcommand};
 pub use confirm_of::{Confirm, Read};
-pub use group::{Defaulted, Group};
+pub use group::Group;
 pub use guide::{GuideCommand, GuideShow};
 pub use list::{KernelsList, LocalesList, ReadList, Search};
 pub use merges::{KeepOrTake, MergeResolveArgs, MergeShow, MergesCommand, Pick};
@@ -49,14 +49,15 @@ pub use packages::{
     PackageArgs, PackageInstall, PackageShow, PackagesCommand, PackagesOnly, PackagesSearch,
 };
 pub use pages::{
-    AppsCommand, AppsList, Diagnostics, ServicesCommand, ServicesList, ServicesRead, ToggleCommand,
-    ToggleList, TogglePage, Update,
+    AppsCommand, AppsList, Diagnostics, ServicesAction, ServicesCommand, ServicesList,
+    ServicesRead, ToggleCommand, ToggleList, TogglePage, Update,
 };
 pub use queue::{QueueAdd, QueueClear, QueueCommand, QueueRemove};
 pub use status::{Interval, StatusArgs};
 pub use system::{
     BootCommand, BootKey, BootSet, DkmsBuild, DkmsCommand, LocaleArgs, LocalesCommand, PackArgs,
-    PacksCommand, ParamArgs, ParamCommand, SettingKey, SettingKeyArgs, SettingSet, SettingsCommand,
+    PacksCommand, ParamAdd, ParamArgs, ParamCommand, SettingKey, SettingKeyArgs, SettingSet,
+    SettingsCommand,
 };
 use toolbox_plan::PageName;
 pub use tools::{Completions, Help};
@@ -166,6 +167,7 @@ pub enum Command {
     /// Collect a report for a forum post or a bug report.
     #[command(
         display_order = 17,
+        mut_arg("json", |json| json.hide(true)),
         after_help = "Examples:\n  garuda-toolbox diagnostics inxi\n  \
                             garuda-toolbox diagnostics all --upload"
     )]
@@ -331,7 +333,7 @@ pub enum Command {
     Update(Update),
 
     /// Queue changes as the window does, then apply them as one plan.
-    /// While the window runs, its own queue.
+    /// While the window runs, the changes go to its own queue.
     #[command(
         display_order = 21,
         after_help = "Examples:\n  garuda-toolbox queue add apps install firefox\n  \

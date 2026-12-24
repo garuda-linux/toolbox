@@ -1,3 +1,8 @@
+mod nested;
+mod quoting;
+mod stem;
+mod values;
+
 use core::sync::atomic::{AtomicUsize, Ordering};
 use std::ffi::OsString;
 use std::panic;
@@ -5,15 +10,18 @@ use std::panic;
 use clap_complete::engine::complete;
 use toolbox_plan::UnitScope;
 
-use super::{Names, PLACES, PackState, Shade, command, matching, registration, wanted};
+use super::{
+    Masking, Names, PLACES, PackState, Quoting, Shade, command, matching, registration,
+    requested_shell, wanted,
+};
 
 static HOOK_RUNS: AtomicUsize = AtomicUsize::new(0);
 
 fn fake(names: Names) -> Vec<String> {
     let found: &[&str] = match names {
         Names::Switches => &["pipewire-support", "bluetooth-support", "pipewire-support"],
-        Names::Services(UnitScope::System) => &["sshd.service", "bluetooth.service"],
-        Names::Services(UnitScope::User) => &["pipewire.service"],
+        Names::Services(UnitScope::System, _) => &["sshd.service", "bluetooth.service"],
+        Names::Services(UnitScope::User, _) => &["pipewire.service"],
         Names::Pages => &["maintenance", "kernels"],
         Names::Shells => &["/bin/sh", "/usr/bin/fish"],
         Names::AppCategories => &["internet", "games"],
@@ -34,6 +42,10 @@ fn fake(names: Names) -> Vec<String> {
         Names::Kernels => &["linux", "linux-lts", "linux-zen"],
         Names::InstalledKernels => &["linux", "linux-lts"],
         Names::Languages => &["system", "de-DE", "en-US"],
+        Names::EnabledLocales => &["de_DE.UTF-8"],
+        Names::InstalledApps => &["firefox"],
+        Names::PlymouthThemes => &["bgrt"],
+        Names::UpdateCheckWords => &["never"],
         Names::Locales
         | Names::Users
         | Names::Groups
@@ -43,14 +55,15 @@ fn fake(names: Names) -> Vec<String> {
         | Names::Drivers
         | Names::BootValues
         | Names::SettingValues
-        | Names::ColourSchemes(_) => &[],
+        | Names::ColourSchemes(_)
+        | Names::Pictures => &[],
     };
 
     found.iter().map(|name| (*name).to_owned()).collect()
 }
 
 fn completed(line: &[&str]) -> Vec<String> {
-    let mut cmd = command(fake);
+    let mut cmd = command(fake, Quoting::AsIs);
     cmd.build();
     let args: Vec<OsString> = line.iter().map(OsString::from).collect();
 
@@ -118,12 +131,15 @@ fn user_services_come_with_user() {
     let words = ["services", "start", "--user", "pi"].map(String::from);
 
     assert_eq!(
-        wanted(Names::Services(UnitScope::System), &words),
-        Some(Names::Services(UnitScope::User))
+        wanted(Names::Services(UnitScope::System, Masking::Masked), &words),
+        Some(Names::Services(UnitScope::User, Masking::Masked))
     );
     assert_eq!(
-        wanted(Names::Services(UnitScope::System), &words[..2]),
-        Some(Names::Services(UnitScope::System))
+        wanted(
+            Names::Services(UnitScope::System, Masking::Masked),
+            &words[..2]
+        ),
+        Some(Names::Services(UnitScope::System, Masking::Masked))
     );
 }
 
@@ -336,4 +352,36 @@ fn a_registration_that_cannot_be_written_is_an_error() {
     let result = registration(clap_complete::Shell::Bash, &mut Full);
 
     assert_eq!(result.unwrap_err().kind(), std::io::ErrorKind::StorageFull);
+}
+
+/// clap reports an unknown shell as a failed write, which exits 1.
+#[test]
+fn an_unknown_shell_is_a_usage_error() {
+    let unknown = requested_shell(&OsString::from("bogus")).unwrap_err();
+
+    assert_eq!(unknown.kind(), clap::error::ErrorKind::InvalidValue);
+    assert!(
+        unknown.to_string().contains("unknown shell `bogus`"),
+        "{unknown}"
+    );
+
+    for known in ["bash", "/usr/bin/fish", "zsh"] {
+        requested_shell(&OsString::from(known)).unwrap();
+    }
+}
+
+#[test]
+fn diagnostics_completes_no_json() {
+    assert!(
+        !completed(&["garuda-toolbox", "diagnostics", "all", "--"]).contains(&"--json".to_owned())
+    );
+}
+
+#[test]
+fn diagnostics_offers_its_reports() {
+    assert_eq!(
+        completed(&["garuda-toolbox", "diagnostics", "sys"]),
+        ["systemd-analyze"]
+    );
+    assert_eq!(completed(&["garuda-toolbox", "diagnostics", "a"]), ["all"]);
 }

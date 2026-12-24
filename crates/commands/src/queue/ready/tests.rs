@@ -1,3 +1,5 @@
+mod swap;
+
 use core::cell::Cell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
@@ -14,12 +16,15 @@ use toolbox_plan::{PackageName, Toggle, UserName};
 use toolbox_services::unprobed::UnprobedReads;
 use toolbox_state::Snapshot;
 use toolbox_state::accounts::{AccountLockFlags, Accounts, CurrentUser};
+use toolbox_state::aur::AurRoute;
 use toolbox_state::boot::CurrentLoader;
+use toolbox_state::parts::InstalledPackages;
 use toolbox_state::testing::aur::order::OCTOPI_GIT_STDOUT;
 use toolbox_system::testing::aur_orders::FakeAurOrders;
 
-use super::{after, checked, filled, refused, sudo_waits};
+use super::{after, checked, filled, refused, rejected_words, say_left_out, sudo_waits};
 use crate::out::kept_errors;
+use crate::queue::restore;
 use crate::testing::under_json;
 
 /// Answers what it was given and counts how often it was asked.
@@ -60,6 +65,10 @@ fn loader_change() -> ChangeSet {
     changes
 }
 
+fn package(name: &str) -> PackageName {
+    PackageName::new(name).unwrap()
+}
+
 fn user(name: &str) -> UserName {
     UserName::new(name).unwrap()
 }
@@ -70,6 +79,11 @@ fn system() -> Snapshot {
     snapshot.insert(Accounts::default());
     snapshot.insert(CurrentUser(user("ada")));
     snapshot
+}
+
+/// `saved` as `queue apply` restores it against [`system`], then checked.
+fn checked_saved(saved: &SavedChanges, reads: &Reads) -> Result<ChangeSet, Refusal> {
+    checked(restore(saved, &system()).unwrap(), &system(), reads).map(|checked| checked.changes)
 }
 
 /// A lock of an account the system does not have, so a guard that runs
@@ -94,7 +108,7 @@ fn a_restored_lock_reads_the_flags_and_meets_its_guard() {
         ..Reads::default()
     };
 
-    let changes = checked(&lock(), &system(), &reads).unwrap();
+    let changes = checked_saved(&lock(), &reads).unwrap();
 
     assert!(changes.is_empty(), "the guard drops the unknown account");
     assert_eq!(reads.asked_locks.get(), 1);
@@ -107,7 +121,7 @@ fn a_restored_lock_without_the_flags_is_refused() {
     let reads = Reads::default();
 
     assert_eq!(
-        checked(&lock(), &system(), &reads).err(),
+        checked_saved(&lock(), &reads).err(),
         Some(Refusal::GuardsWaiting {
             guard: Guard::UserLocks
         })
@@ -124,7 +138,7 @@ fn a_restored_build_reads_the_names_of_the_aur() {
         ..Reads::default()
     };
 
-    let changes = checked(&build(), &system(), &reads).unwrap();
+    let changes = checked_saved(&build(), &reads).unwrap();
 
     assert!(changes.is_empty(), "the AUR has no such package");
     assert_eq!(reads.asked_names.get(), 1);
@@ -136,7 +150,7 @@ fn a_restored_build_reads_the_names_of_the_aur() {
 fn a_restored_loader_change_reads_nothing_before_the_run() {
     let reads = Reads::default();
 
-    let changes = checked(&loader_change().to_saved(), &system(), &reads).unwrap();
+    let changes = checked_saved(&loader_change().to_saved(), &reads).unwrap();
 
     assert_eq!(changes.len(), 1);
     assert_eq!(reads.asked_loader.get(), 0);
@@ -225,7 +239,7 @@ fn a_build_waiting_for_its_order_is_read_before_the_plan_and_refused_without_one
         ..Reads::default()
     };
 
-    let mut changes = checked(&waiting_build(&["yay-bin"]), &system(), &reads).unwrap();
+    let mut changes = checked_saved(&waiting_build(&["yay-bin"]), &reads).unwrap();
     let source = FakeAurOrders::new(vec![("yay-bin", Err("paru is not installed"))]);
 
     let refused = filled(&mut changes, &system(), Ok(()), &source).unwrap_err();
@@ -251,7 +265,7 @@ fn a_build_with_its_order_is_built_before_the_plan() {
     };
 
     let saved = waiting_build(&["octopi-git"]);
-    let mut changes = checked(&saved, &system(), &reads).unwrap();
+    let mut changes = checked_saved(&saved, &reads).unwrap();
 
     let source = FakeAurOrders::new(vec![("octopi-git", Ok(OCTOPI_GIT_STDOUT))]);
 
@@ -289,4 +303,73 @@ fn under_sudo_a_waiting_build_is_refused_and_a_paru_build_is_not() {
         &Snapshot::default(),
     );
     assert_eq!(sudo_waits(&paru, true), Ok(()));
+}
+
+#[test]
+fn a_build_that_cannot_run_is_named_with_its_reason() {
+    let mut system = system();
+    system.insert(InstalledPackages([package("sl")].into()));
+    system.insert(AurRoute::Accepted);
+
+    let mut changes = ChangeSet::default();
+    for build in ["sl-git", "gone-git"] {
+        changes.want::<AurPackages>(package(build), AurWish::Waiting, &system);
+    }
+
+    let reads = Reads {
+        names: Some(Arc::new(AurNames {
+            names: [package("sl-git")].into(),
+            conflicts: [(package("sl-git"), vec![package("sl")])].into(),
+        })),
+        ..Reads::default()
+    };
+
+    let mut checked = checked(changes, &system, &reads).unwrap();
+    checked.left_out.sort();
+
+    assert!(checked.changes.is_empty());
+    assert_eq!(
+        checked.left_out,
+        [
+            "gone-git is not in the AUR any more",
+            "sl-git conflicts with the installed sl. Remove sl first."
+        ]
+    );
+
+    assert_eq!(checked.rejected, [], "each is told once");
+
+    let (exit, _, errors) = under_json(|out| say_left_out(&checked, out));
+
+    assert_eq!(exit, Some(Exit::PageRule));
+    assert_eq!(errors.len(), 2);
+
+    checked.left_out.clear();
+    assert_eq!(under_json(|out| say_left_out(&checked, out)).0, None);
+}
+
+/// Nobody of that name exists any more, so the change can never run.
+#[test]
+fn a_change_a_guard_refuses_is_named_with_its_reason() {
+    let checked = checked(
+        restore(&lock(), &system()).unwrap(),
+        &system(),
+        &Reads {
+            locks: Some(AccountLockFlags(BTreeMap::new())),
+            ..Reads::default()
+        },
+    )
+    .unwrap();
+
+    assert_eq!(
+        checked
+            .rejected
+            .iter()
+            .map(rejected_words)
+            .collect::<Vec<_>>(),
+        ["Lock the account ghost. There is no user named ghost."]
+    );
+
+    let (exit, _, errors) = under_json(|out| say_left_out(&checked, out));
+    assert_eq!(exit, Some(Exit::PageRule));
+    assert_eq!(errors.len(), 1);
 }

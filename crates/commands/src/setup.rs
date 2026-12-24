@@ -14,9 +14,9 @@ use toolbox_plan::{EntryId, Plan, Toggle};
 use toolbox_state::Snapshot;
 
 use super::act::run;
-use super::change::{Refused, toggle_refused};
+use super::change::{Refused, offered, staying, toggle_refused};
 use super::{catalogs, snapshot, switches};
-use crate::out::Out;
+use crate::out::{Out, warn};
 
 pub fn command(command: SetupCommand, runtime: &Runtime, out: &mut Out<'_>) -> Exit {
     match command {
@@ -32,7 +32,18 @@ pub fn command(command: SetupCommand, runtime: &Runtime, out: &mut Out<'_>) -> E
         SetupCommand::Apply(args) => {
             let catalogs = catalogs();
             let planned = match catalogs.setup.catalog.as_ref() {
-                Ok(catalog) => apply(catalog, &args.ids, &snapshot(&catalogs)),
+                Ok(catalog) => {
+                    let snapshot = snapshot(&catalogs);
+                    let planned = apply(catalog, &args.ids, &snapshot);
+                    if planned.is_ok() {
+                        let empty = ChangeSet::default();
+                        for note in staying(&[catalog], &args.ids, Toggle::On, &snapshot, &empty) {
+                            warn(out.settings(), &note);
+                        }
+                    }
+
+                    planned
+                }
                 Err(error) => Err(Refused::Rule(format!(
                     "the Setup Assistant's catalog is unusable: {}",
                     error.detail()
@@ -46,8 +57,8 @@ pub fn command(command: SetupCommand, runtime: &Runtime, out: &mut Out<'_>) -> E
 
 /// # Errors
 ///
-/// [`Refused`] for an id the assistant does not offer, or a choice the
-/// page refuses.
+/// [`Refused`] for an id the assistant does not offer, a choice no
+/// repository offers, or one the page refuses.
 pub fn apply(
     catalog: &ToggleCatalog,
     ids: &[EntryId],
@@ -58,9 +69,14 @@ pub fn apply(
         let Some(entry) = catalog.entry(id) else {
             return Err(Refused::Unknown(format!(
                 "the Setup Assistant offers no `{id}`, see `setup list`"
-            )));
+            ))
+            .hinted(
+                id.as_str(),
+                catalog.entries().map(|entry| entry.id().as_str()),
+            ));
         };
 
+        offered(entry, snapshot, &changes)?;
         toggles::toggle(catalog, id, Toggle::On, snapshot, &mut changes).map_err(|refusal| {
             let refused = toggle_refused(&refusal, || {
                 toggles::unmet(catalog, entry, snapshot, &changes)
@@ -70,5 +86,10 @@ pub fn apply(
         })?;
     }
 
-    Ok(plan(&changes))
+    let plan = plan(&changes);
+    if plan.is_empty() {
+        return Err(Refused::nothing("every choice is on already"));
+    }
+
+    Ok(plan)
 }

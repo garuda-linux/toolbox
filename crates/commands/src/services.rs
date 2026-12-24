@@ -9,12 +9,14 @@ use tokio::runtime::Runtime;
 use toolbox_cli::Exit;
 use toolbox_cli::args::{ServicesList, UnitShow};
 use toolbox_cli::output::Paint;
-use toolbox_plan::UnitScope;
+use toolbox_core::features::services::daemon_reload;
+use toolbox_plan::{UnitName, UnitScope};
+use toolbox_state::services::UnitMask;
 use toolbox_system::systemd::{Systemd, UnitLister as _};
 
-use super::change::Refused;
+use super::change::{Refused, started};
 use super::lists::{self, ServiceRow, listing};
-use super::out::{Out, print_one, say_error, unavailable};
+use super::out::{Out, print_one, unavailable, warn};
 use super::{filter, spinner};
 
 pub fn list(list: &ServicesList, runtime: &Runtime, out: &mut Out<'_>) -> Exit {
@@ -34,24 +36,35 @@ pub fn show(show: &UnitShow, runtime: &Runtime, out: &mut Out<'_>) -> Exit {
         return unavailable("the services could not be read", out);
     };
 
-    let found = listing::typed_unit(&show.unit, rows.iter().map(|row| &row.name));
-    let found = found.and_then(|unit| {
+    let names = rows.iter().map(|row| &row.name);
+    let found = listing::typed_unit(&show.unit, names.clone()).and_then(|unit| {
         rows.iter().find(|row| row.name == *unit).ok_or_else(|| {
+            let known = listing::shown_units(names);
+
             Refused::Unknown(format!("there is no unit {unit}, see `services list`"))
-                .hinted(unit.as_str(), rows.iter().map(|row| row.name.as_str()))
+                .hinted(unit.as_str(), known.iter().map(String::as_str))
         })
     });
 
     let row = match found {
         Ok(row) => row,
-        Err(refused) => {
-            say_error(out, refused.message());
-            return refused.exit();
-        }
+        Err(refused) => return refused.say(out),
     };
+
+    if runtime.block_on(Systemd.changed_on_disk(scope, row.name.clone())) {
+        warn(out.settings(), &older_file(&row.name, scope));
+    }
 
     print_one(show.read, row, out, |paint, row| text(paint, row, scope));
     Exit::Success
+}
+
+/// systemd says the same after a restart, which is a restart too late.
+fn older_file(unit: &UnitName, scope: UnitScope) -> String {
+    format!(
+        "the unit file of {unit} changed on disk, and systemd still uses the older one\nread it with: {}",
+        daemon_reload(scope)
+    )
 }
 
 fn read(scope: UnitScope, runtime: &Runtime, out: &Out<'_>) -> Option<Vec<ServiceRow>> {
@@ -68,9 +81,16 @@ fn read(scope: UnitScope, runtime: &Runtime, out: &Out<'_>) -> Option<Vec<Servic
 
 fn text(paint: Paint, row: &ServiceRow, scope: UnitScope) -> String {
     let state = format!("{} ({})", row.active.into_str(), row.state);
-    let whose = match scope {
-        UnitScope::User => "yours",
-        UnitScope::System => "the system's",
+    let scope_word = match scope {
+        UnitScope::User => "user",
+        UnitScope::System => "system",
+    };
+
+    let at_boot = match row.file_state.mask() {
+        UnitMask::Lasting => "masked",
+        UnitMask::Runtime => "masked at runtime",
+        UnitMask::Off if row.at_boot => "yes",
+        UnitMask::Off => "no",
     };
 
     let described = row
@@ -82,8 +102,8 @@ fn text(paint: Paint, row: &ServiceRow, scope: UnitScope) -> String {
         .into_iter()
         .chain([
             ("state", state.as_str()),
-            ("at boot", if row.at_boot { "yes" } else { "no" }),
-            ("service of", whose),
+            (started(scope), at_boot),
+            ("scope", scope_word),
         ])
         .collect();
 

@@ -7,17 +7,37 @@ use toolbox_cli::confirm::Prompt;
 use toolbox_services::diagnostics::DryRunTransport;
 use toolbox_services::diagnostics::page::Page;
 use toolbox_services::diagnostics::service::DiagnosticsNote;
-use toolbox_state::diagnostics::{Collector, Outcome, Selection};
+use toolbox_services::share::ShareNote;
+use toolbox_state::diagnostics::{
+    Collector, Failure, HelperFault, Known, KnownUser, Outcome, Refusal, Selection,
+};
 use toolbox_system::DiagnosticSource;
 
 use super::{Share, collect};
 use crate::out::{Out, OutputSettings};
+use crate::testing::command;
 
 struct Fixed(Outcome);
 
 impl DiagnosticSource for Fixed {
     fn collect(&self, _collector: Collector, _cancel: &Arc<AtomicBool>) -> Option<Outcome> {
         Some(self.0.clone())
+    }
+}
+
+/// A report on a machine whose user could not be looked up.
+struct Nameless;
+
+impl DiagnosticSource for Nameless {
+    fn collect(&self, _collector: Collector, _cancel: &Arc<AtomicBool>) -> Option<Outcome> {
+        Some(Outcome::Report("login of ada".to_owned()))
+    }
+
+    fn known(&self) -> Known {
+        Known {
+            user: KnownUser::Unread,
+            ..Known::default()
+        }
     }
 }
 
@@ -48,19 +68,35 @@ impl Prompt for TerminatedAtTheQuestion {
 }
 
 fn run(outcome: Outcome, share: Share, answers: &[&'static str]) -> (Exit, String) {
+    let (exit, out, _) = collected(Collector::Inxi, Fixed(outcome), share, answers);
+    (exit, out)
+}
+
+/// The exit, standard output and standard error.
+fn collected(
+    collector: Collector,
+    source: impl DiagnosticSource + 'static,
+    share: Share,
+    answers: &[&'static str],
+) -> (Exit, String, String) {
     let runtime = tokio::runtime::Runtime::new().unwrap();
     let mut out = Vec::new();
+    let mut errors = Vec::new();
     let exit = collect(
-        Selection::One(Collector::Inxi),
+        Selection::One(collector),
         share,
         runtime.handle(),
-        Arc::new(Fixed(outcome)),
+        Arc::new(source),
         Arc::new(DryRunTransport),
         &mut Answers(answers.iter().copied().collect()),
-        &mut Out::new(&mut out, OutputSettings::default()),
+        &mut Out::new(&mut out, OutputSettings::default()).with_errors(&mut errors),
     );
 
-    (exit, String::from_utf8(out).unwrap())
+    (
+        exit,
+        String::from_utf8(out).unwrap(),
+        String::from_utf8(errors).unwrap(),
+    )
 }
 
 #[test]
@@ -71,11 +107,63 @@ fn the_report_is_printed_as_the_page_shows_it() {
     assert!(out.contains("CPU: fast"), "{out}");
 }
 
-#[test]
-fn a_missing_program_is_unavailable() {
-    let (exit, _) = run(Outcome::Unavailable, Share::Skip, &[]);
+fn said(collector: Collector, outcome: Outcome) -> (Exit, String, String) {
+    collected(collector, Fixed(outcome), Share::Asking, &[])
+}
 
-    assert_eq!(exit, Exit::Unavailable);
+#[test]
+fn a_collection_without_a_report_says_why_on_standard_error() {
+    let unread = Failure::Read {
+        path: "/var/log/pacman.log".to_owned(),
+        error: "Permission denied (os error 13)".to_owned(),
+    };
+
+    for (collector, outcome, exit, said_so) in [
+        (
+            Collector::PacmanLog,
+            Outcome::Failed(unread),
+            Exit::Failure,
+            "error: no `pacman` report: /var/log/pacman.log: Permission denied (os error 13)\n",
+        ),
+        (
+            Collector::PacmanLog,
+            Outcome::Unavailable,
+            Exit::Unavailable,
+            "error: not available: /var/log/pacman.log is missing\n",
+        ),
+        (
+            Collector::Inxi,
+            Outcome::Unavailable,
+            Exit::Unavailable,
+            "error: not available: the program `inxi` needs is not installed\n",
+        ),
+        (
+            Collector::Dmesg,
+            Outcome::Refused(Refusal::Denied),
+            Exit::Refused,
+            "error: no `dmesg` report: root rights were not given\n",
+        ),
+        (
+            Collector::Dmesg,
+            Outcome::Failed(Failure::Stderr("read kernel buffer failed".to_owned())),
+            Exit::Failure,
+            "error: no `dmesg` report: the program failed\nhint: add --verbose to see the program's own words\n",
+        ),
+        (
+            Collector::Dmesg,
+            Outcome::Failed(Failure::Helper(HelperFault::Ended {
+                code: Some(1_i32),
+                words: "two\nlines".to_owned(),
+            })),
+            Exit::Failure,
+            "error: no `dmesg` report: the program failed\nhint: add --verbose to see the program's own words\n",
+        ),
+    ] {
+        assert_eq!(
+            said(collector, outcome),
+            (exit, String::new(), said_so.to_owned())
+        );
+    }
 }
 
 #[test]
@@ -110,7 +198,9 @@ fn a_declined_upload_keeps_the_report_local() {
 #[test]
 fn an_upload_that_never_ends_is_a_failure_without_links() {
     let (notes, heard) = std::sync::mpsc::channel();
-    notes.send(DiagnosticsNote::UploadStarted).unwrap();
+    notes
+        .send(DiagnosticsNote::Upload(ShareNote::Started))
+        .unwrap();
     drop(notes);
 
     let mut out = Vec::new();
@@ -133,6 +223,16 @@ fn the_upload_names_the_count_of_replaced_values_before_it_asks() {
 
     assert_eq!(exit, Exit::Declined);
     assert!(out.contains("replaced before it goes: 2"), "{out}");
+}
+
+#[test]
+fn an_upload_that_keeps_the_user_name_says_so_before_it_asks() {
+    let (_, out, _) = collected(Collector::Inxi, Nameless, Share::Asking, &["n"]);
+
+    assert!(
+        out.contains("Your user name could not be looked up"),
+        "{out}"
+    );
 }
 
 #[test]
@@ -179,15 +279,6 @@ fn a_signal_at_the_upload_question_ends_with_its_code_and_uploads_nothing() {
     assert!(!out.contains("Uploaded"), "{out}");
 }
 
-fn parsed(args: &[&str]) -> toolbox_cli::args::Command {
-    <toolbox_cli::args::Cli as clap::Parser>::try_parse_from(
-        core::iter::once("garuda-toolbox").chain(args.iter().copied()),
-    )
-    .unwrap()
-    .command
-    .unwrap()
-}
-
 /// With or without `--upload` and `--yes`, `--json` is a wrong argument
 /// here, not a change that cannot ask.
 #[test]
@@ -196,7 +287,7 @@ fn json_is_refused_as_usage_with_or_without_an_upload() {
         &["diagnostics", "inxi", "--json"][..],
         &["diagnostics", "inxi", "--upload", "--yes", "--json"],
     ] {
-        let shown = super::json_refused(&parsed(args)).unwrap();
+        let shown = super::json_refused(&command(args)).unwrap();
         let object: serde_json::Value = serde_json::from_str(&shown).unwrap();
 
         assert_eq!(
@@ -206,6 +297,43 @@ fn json_is_refused_as_usage_with_or_without_an_upload() {
         assert_eq!(object["error"]["code"], 2_u64, "{args:?}");
     }
 
-    assert_eq!(super::json_refused(&parsed(&["diagnostics", "inxi"])), None);
-    assert_eq!(super::json_refused(&parsed(&["status", "--json"])), None);
+    assert_eq!(
+        super::json_refused(&command(&["diagnostics", "inxi"])),
+        None
+    );
+    assert_eq!(super::json_refused(&command(&["status", "--json"])), None);
+}
+
+/// Without an answer of the server the command would wait for minutes.
+#[test]
+fn a_signal_during_the_upload_ends_the_command() {
+    let runtime = tokio::runtime::Runtime::new().unwrap();
+    let presses = crate::interrupt::listen(runtime.handle());
+    let (notes, heard) = std::sync::mpsc::channel();
+    notes
+        .send(DiagnosticsNote::Upload(ShareNote::Started))
+        .unwrap();
+    presses.press();
+
+    // The server gives up long after the signal, or with the test.
+    let (ended, over) = std::sync::mpsc::channel::<()>();
+    let uploading = std::thread::Builder::new()
+        .name("test-upload".to_owned())
+        .spawn(move || {
+            over.recv_timeout(core::time::Duration::from_secs(2)).ok();
+            drop(notes);
+        })
+        .unwrap();
+
+    let mut stdout = Vec::new();
+    let mut errors = Vec::new();
+    let exit = super::uploaded(
+        &mut Page::default(),
+        &heard,
+        &mut Out::new(&mut stdout, OutputSettings::default()).with_errors(&mut errors),
+    );
+
+    drop(ended);
+    uploading.join().unwrap();
+    assert_eq!(exit, Exit::Interrupted);
 }

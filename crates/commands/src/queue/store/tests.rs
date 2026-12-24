@@ -1,6 +1,10 @@
 use std::path::PathBuf;
+use std::sync::{Arc, LazyLock};
 
 use tempfile::TempDir;
+use tokio::runtime::Runtime;
+use toolbox_cli::Exit;
+use toolbox_cli::confirm::Signal;
 use toolbox_core::domains::Packages;
 use toolbox_core::testing::Queue as _;
 use toolbox_core::{ChangeSet, RestoreError};
@@ -10,7 +14,11 @@ use toolbox_services::queue::edit::QueueEdit;
 use toolbox_state::Snapshot;
 
 use super::{File, Store as _, StoreError};
+use crate::interrupt::{Presses, Stopper};
 use crate::out::OutputSettings;
+use crate::queue::Failed;
+
+static RUNTIME: LazyLock<Runtime> = LazyLock::new(|| Runtime::new().unwrap());
 
 fn firefox() -> ChangeSet {
     let mut changes = ChangeSet::default();
@@ -19,7 +27,7 @@ fn firefox() -> ChangeSet {
 }
 
 fn file(path: PathBuf) -> File {
-    File::new(path, OutputSettings::default())
+    File::new(path, RUNTIME.handle().clone(), OutputSettings::default())
 }
 
 #[test]
@@ -29,6 +37,36 @@ fn without_a_file_the_queue_is_empty() {
 
     assert_eq!(file.saved().unwrap().changes, []);
     assert!(!file.in_window());
+}
+
+/// A FIFO would block the read until a writer came.
+#[test]
+fn a_queue_that_is_no_regular_file_is_refused_and_stays() {
+    let folder = TempDir::new().unwrap();
+    let path = folder.path().join("changes.json");
+    rustix::fs::mknodat(
+        rustix::fs::CWD,
+        &path,
+        rustix::fs::FileType::Fifo,
+        rustix::fs::Mode::RUSR,
+        0,
+    )
+    .unwrap();
+
+    let file = file(path.clone());
+    let edit = QueueEdit::between(&ChangeSet::default(), &firefox());
+
+    for refused in [file.saved().map(drop), file.edit(&edit)] {
+        assert_eq!(
+            refused.unwrap_err().to_string(),
+            format!(
+                "the queue cannot be read: {}: it is no regular file",
+                path.display()
+            )
+        );
+    }
+
+    assert!(path.exists());
 }
 
 #[test]
@@ -133,7 +171,12 @@ fn a_hold_behind_another_lock_says_it_waits() {
     let (noted, note) = crossbeam_channel::bounded(1);
     let waiting = std::thread::Builder::new()
         .name("queue apply".to_owned())
-        .spawn(move || file(path).hold_noting(|| noted.send(()).unwrap()))
+        .spawn(move || {
+            let quiet = || Stopper::new(Arc::new(Presses::default()));
+            file(path)
+                .lock_noting(quiet, || noted.send(()).unwrap())
+                .map(drop)
+        })
         .unwrap();
 
     note.recv().unwrap();
@@ -141,6 +184,27 @@ fn a_hold_behind_another_lock_says_it_waits() {
 
     drop(held);
     waiting.join().unwrap().unwrap();
+}
+
+#[test]
+fn a_signal_ends_the_wait_for_the_queue_with_its_own_exit() {
+    let folder = TempDir::new().unwrap();
+    let path = folder.path().join("changes.json");
+    let applying = file(path.clone());
+    applying.hold().unwrap();
+
+    let presses = Arc::new(Presses::default());
+    let stopper = || Stopper::new(Arc::clone(&presses));
+
+    let problem = file(path)
+        .lock_noting(stopper, || presses.signal(Signal::Quit))
+        .unwrap_err();
+
+    assert!(
+        matches!(problem, StoreError::Stopped(Exit::Quit)),
+        "{problem:?}"
+    );
+    assert_eq!(Failed::Store(problem).exit(), Exit::Quit);
 }
 
 /// `queue add` reads the queue and then edits it, the warning comes once.

@@ -1,6 +1,6 @@
 use std::collections::VecDeque;
 
-use super::{Asking, CONTINUE, Consent, Prompt, consent};
+use super::{Asking, CONTINUE, Consent, Prompt, Typed, consent};
 use crate::exit::Exit;
 
 struct Scripted {
@@ -81,18 +81,28 @@ fn a_closed_input_declines() {
     );
 }
 
+fn reset() -> Typed {
+    Typed {
+        name: "full-reset".to_owned(),
+        risk: "Every setting goes back to its default.".into(),
+    }
+}
+
 #[test]
-fn a_destructive_change_wants_its_name_typed() {
+fn a_destructive_change_wants_its_name_typed_after_its_risk() {
     let mut prompt = Scripted::new(true, &["y"]);
     assert_eq!(
-        consent(&mut prompt, Asking::Ask, CONTINUE, Some("full-reset")),
+        consent(&mut prompt, Asking::Ask, CONTINUE, Some(&reset())),
         Consent::Declined
     );
-    assert!(prompt.asked[0].contains("full-reset"));
+    assert_eq!(
+        prompt.asked,
+        ["Every setting goes back to its default. Type full-reset to go on: "]
+    );
 
     let mut typed = Scripted::new(true, &["full-reset"]);
     assert_eq!(
-        consent(&mut typed, Asking::Ask, CONTINUE, Some("full-reset")),
+        consent(&mut typed, Asking::Ask, CONTINUE, Some(&reset())),
         Consent::Given
     );
 }
@@ -102,7 +112,7 @@ fn yes_also_covers_a_destructive_change() {
     let mut prompt = Scripted::new(false, &[]);
 
     assert_eq!(
-        consent(&mut prompt, Asking::Given, CONTINUE, Some("full-reset")),
+        consent(&mut prompt, Asking::Given, CONTINUE, Some(&reset())),
         Consent::Given
     );
 }

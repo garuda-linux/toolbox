@@ -7,7 +7,7 @@ use toolbox_state::Snapshot;
 use toolbox_state::network::drivers::{ModuleFacts, loaded_modules, network_modules};
 use toolbox_state::settings::CurrentWifiBackend;
 
-use super::super::switch;
+use super::super::{blacklist, switch};
 use crate::change::Refused;
 
 /// `/proc/modules` and `modules.dep` of a laptop whose network runs on
@@ -77,4 +77,24 @@ fn without_the_drivers_read_nothing_loads() {
     let refused = switch(&module_args("r8169"), Toggle::On, &Snapshot::default()).unwrap_err();
 
     assert!(matches!(refused, Refused::Unavailable(_)), "{refused:?}");
+}
+
+#[test]
+fn a_module_that_is_no_network_driver_is_named_and_neither_switched_nor_blacklisted() {
+    let args = module_args("btrfs");
+    let refusals = [
+        switch(&args, Toggle::On, &laptop()).unwrap_err(),
+        blacklist(&args, Toggle::On, &laptop()).unwrap_err(),
+        blacklist(&args, Toggle::Off, &laptop()).unwrap_err(),
+    ];
+
+    for refused in refusals {
+        assert!(matches!(refused, Refused::Unknown(_)), "{refused:?}");
+        assert!(
+            refused
+                .message()
+                .starts_with("`btrfs` is no network driver of this system"),
+            "{refused:?}"
+        );
+    }
 }

@@ -41,8 +41,6 @@ fn an_interval_without_a_unit_or_under_a_second_is_refused() {
     }
 }
 
-/// A longer wait reads as a mistake, and a huge one would overflow the
-/// clock of the next look.
 #[test]
 fn an_interval_over_a_day_is_refused() {
     let every = |text: &str| status(&["status", "--watch", "--interval", text]).interval;
@@ -69,10 +67,8 @@ fn a_watch_takes_brief_or_json() {
 
     assert!(brief.watch && brief.brief && !brief.read.json);
     assert!(json.watch && json.read.json && !json.brief);
-    assert_eq!(Interval::default().duration(), Duration::from_mins(1));
 }
 
-/// The JSON object holds every fact, a brief line would be lost in it.
 #[test]
 fn brief_and_json_are_refused_together() {
     for argv in [
@@ -87,12 +83,12 @@ fn brief_and_json_are_refused_together() {
 }
 
 #[test]
-fn a_refused_interval_reads_as_before_the_error_type() {
+fn a_refused_interval_says_what_to_write() {
     let refused = |text: &str| text.parse::<Interval>().unwrap_err().to_string();
 
     assert_eq!(
         refused("soon"),
-        "\"soon\" is no duration, write it as 30s, 5m or 1h30m"
+        "`soon` is no duration, write it as 30s, 5m or 1h30m"
     );
     assert_eq!(refused("24h1s"), "wait at most 24h between two looks");
     assert_eq!(refused("500ms"), "wait at least 1s between two looks");

@@ -42,18 +42,7 @@ pub fn now() -> u64 {
 }
 
 fn file(names: Names) -> String {
-    let stem: String = format!("{names:?}")
-        .chars()
-        .map(|character| {
-            if character.is_ascii_alphanumeric() {
-                character.to_ascii_lowercase()
-            } else {
-                '-'
-            }
-        })
-        .collect();
-
-    format!("{stem}.names")
+    format!("{}.names", names.file_stem())
 }
 
 pub fn read(dir: &Path, names: Names, now: u64) -> Option<Vec<String>> {

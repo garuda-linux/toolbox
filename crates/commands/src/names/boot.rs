@@ -7,7 +7,7 @@ use std::path::Path;
 use toolbox_core::ChangeSet;
 use toolbox_core::features::boot::shown;
 use toolbox_core::features::kernels::view::BootMenus;
-use toolbox_plan::{GRUB_CONFIG, GrubMenu, GrubPlatform};
+use toolbox_plan::{GRUB_CONFIG, GrubMenu, GrubPlatform, MenuEntryId};
 use toolbox_services::boot_menu::kept;
 use toolbox_state::Snapshot;
 use toolbox_system::Libalpm;
@@ -37,7 +37,7 @@ fn kernel_rows(snapshot: &Snapshot, keep: impl Fn(&KernelRow) -> bool) -> Vec<St
 }
 
 pub fn entry_ids(config: &str, platform: GrubPlatform) -> Vec<String> {
-    kept::ids(&GrubMenu::for_platform(config, platform))
+    names(kept::ids(&GrubMenu::for_platform(config, platform)))
 }
 
 pub fn boot_entry_names() -> Vec<String> {
@@ -59,11 +59,16 @@ pub fn boot_entries(
 ) -> Vec<String> {
     match config {
         Ok(config) => entry_ids(&config, platform),
-        Err(error) if error.kind() == io::ErrorKind::PermissionDenied => {
-            kept.map(kept::read).unwrap_or_default()
-        }
+        Err(error) if error.kind() == io::ErrorKind::PermissionDenied => kept
+            .and_then(kept::read)
+            .map(|menu| names(kept::ids(&menu)))
+            .unwrap_or_default(),
         Err(_) => Vec::new(),
     }
+}
+
+fn names(ids: impl IntoIterator<Item = MenuEntryId>) -> Vec<String> {
+    ids.into_iter().map(|id| id.as_str().to_owned()).collect()
 }
 
 pub fn parameter_names(snapshot: &Snapshot) -> Vec<String> {

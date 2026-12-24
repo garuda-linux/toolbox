@@ -29,7 +29,6 @@ fn each_line_starts_behind_the_gutter() {
     assert_eq!(fed(&["one\r\ntwo\r\n"]), "| one\r\n| two\r\n");
 }
 
-/// A progress bar draws over its line after `\r`, from column 0.
 #[test]
 fn a_redraw_after_a_carriage_return_gets_the_gutter_again() {
     assert_eq!(fed(&[" 5%\r", "50%\r100%\r\n"]), "|  5%\r| 50%\r| 100%\r\n");
@@ -103,10 +102,8 @@ fn a_move_to_a_later_column_counts_the_gutter() {
     assert_eq!(fed(&["\u{1b}[3;5fx"]), "\u{1b}[3H| \u{1b}[3;7fx");
 }
 
-/// A line wider than the pty would wrap to column 0 of the terminal,
-/// past the gutter. It ends in the cut mark instead.
 #[test]
-fn a_line_wider_than_the_pty_is_cut_at_its_edge() {
+fn a_line_wider_than_the_pty_goes_on_behind_the_gutter() {
     let line = PACMAN_KEY_INIT
         .lines()
         .find(|line| line.starts_with("gpg: revocation certificate"))
@@ -114,21 +111,12 @@ fn a_line_wider_than_the_pty_is_cut_at_its_edge() {
         .trim_end_matches('\r');
 
     let text = fitted(100, "…", PACMAN_KEY_INIT);
+    let (first, rest) = line.split_at(100);
 
     assert_eq!(line.len(), 118);
     assert!(
-        text.contains(&format!(
-            "| {}…\r\n| gpg: Done\r\n",
-            line.chars().take(99).collect::<String>()
-        )),
+        text.contains(&format!("| {first}\n| {rest}\r\n| gpg: Done\r\n")),
         "{text:?}"
-    );
-    assert!(
-        fitted(100, "...", PACMAN_KEY_INIT).contains(&format!(
-            "| {}...\r\n",
-            line.chars().take(97).collect::<String>()
-        )),
-        "ASCII has three dots"
     );
 }
 
@@ -149,21 +137,26 @@ fn escape_sequences_count_no_column_and_pass_the_cut() {
         .find(|line| line.contains("Generating pacman master key"))
         .unwrap();
 
+    let redrawn = line.replace("\r\n", "\rx");
+    assert_ne!(redrawn, line);
     assert_eq!(
-        fitted(20, "…", line),
-        "| \u{1b}[1m\u{1b}[32m==>\u{1b}(B\u{1b}[m\u{1b}[1m Generating pacm…\u{1b}(B\u{1b}[m\r\n"
+        fitted(20, "…", &redrawn),
+        "| \u{1b}[1m\u{1b}[32m==>\u{1b}(B\u{1b}[m\u{1b}[1m Generating pacm…\u{1b}(B\u{1b}[m\r| x"
     );
 }
 
 #[test]
 fn a_line_as_wide_as_the_pty_stays_whole() {
     assert_eq!(fitted(3, "…", "abc\r\n"), "| abc\r\n");
-    assert_eq!(fitted(3, "…", "abcd\r\n"), "| ab…\r\n");
+    assert_eq!(fitted(3, "…", "abcd\r\n"), "| abc\n| d\r\n");
+    assert_eq!(fitted(3, "…", "abcdefg\n"), "| abc\n| def\n| g\n");
+    assert_eq!(fitted(5, "...", "abcdef\rx"), "| ab...\r| x");
 }
 
 #[test]
 fn wide_characters_take_two_columns() {
-    assert_eq!(fitted(5, "…", "日本語\r\n"), "| 日本…\r\n");
+    assert_eq!(fitted(5, "…", "日本語\r\n"), "| 日本\n| 語\r\n");
+    assert_eq!(fitted(5, "…", "日本語\rx"), "| 日本…\r| x");
 }
 
 /// The last column waits for the next character. A line that ends there
@@ -177,8 +170,39 @@ fn a_character_in_the_last_column_shows_when_the_line_closes() {
     assert_eq!(gutter.close(), "b\n");
 }
 
+/// Its lines count as the program's own, so nothing may be added to them.
+#[test]
+fn a_wide_line_above_the_lowest_one_is_cut() {
+    assert_eq!(
+        fitted(3, "…", "a\nb\u{1b}[1A\rabcd\n"),
+        "| a\n| b\u{1b}[1A\r| ab…\n"
+    );
+}
+
+/// A program that never ends its line fills no memory.
+#[test]
+fn an_endless_line_is_cut_at_last() {
+    let text = fitted(80, "…", &"a".repeat(100_000));
+
+    assert!(text.len() < 200, "{}", text.len());
+    assert!(text.ends_with('…'));
+}
+
 /// After `\r` the next redraw starts at column 0 again and is cut anew.
 #[test]
 fn a_redraw_after_a_cut_is_cut_anew() {
     assert_eq!(fitted(3, "…", "abcd\rxy\r\n"), "| ab…\r| xy\r\n");
+}
+
+/// No terminal is that wide or high, but a program may still say so.
+#[test]
+fn a_move_past_every_terminal_is_cut_to_the_widest_one() {
+    let far = usize::MAX;
+
+    assert_eq!(fed(&[&format!("\u{1b}[{far}Gx")]), "| \u{1b}[65537Gx");
+
+    for last in ['A', 'C', 'F'] {
+        let sequence = format!("\u{1b}[{far}{last}");
+        assert!(fed(&["x", &sequence, &sequence]).ends_with(&sequence));
+    }
 }

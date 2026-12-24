@@ -1,6 +1,6 @@
-use core::cell::Cell;
+mod locked;
+
 use core::time::Duration;
-use std::time::Instant;
 
 use toolbox_core::features::console::StepKind;
 use toolbox_core::testing::features::packages::mirror::PACMAN_404_STDOUT;
@@ -12,7 +12,8 @@ use toolbox_plan::{
 use toolbox_services::apply::{HelperFault, Listed, PlanId, Problem, Report};
 use toolbox_system::pkexec::Refusal;
 
-use super::{Clock, Events, error, needs_typing, planned};
+use super::{Events, error, needs_typing, planned};
+use crate::testing::ticking;
 
 const PLAN: PlanId = PlanId::new(1);
 
@@ -24,17 +25,6 @@ fn listed(number: u32, command: &str) -> Listed {
         label: "",
         area: Area::Packages,
     }
-}
-
-fn ticking(tick: Duration) -> Clock {
-    let start = Instant::now();
-    let reads = Cell::new(0_u32);
-
-    Box::new(move || {
-        let read = reads.get();
-        reads.set(read + 1);
-        start + tick * read
-    })
 }
 
 fn lines(reports: &[Report]) -> String {
@@ -85,6 +75,7 @@ fn each_part_of_a_step_is_its_own_string() {
         planned(&plan),
         concat!(
             r#"{"schema":1,"event":"plan","steps":[{"step":1,"command":["#,
+            r#""check that ada is an ordinary account (id 1000 to 60000)","#,
             r#""check that /usr/bin/fish is listed in /etc/shells","#,
             r#""chsh -s /usr/bin/fish -- ada"]}]}"#,
             "\n"
@@ -289,10 +280,7 @@ fn paru_needs_typing_and_a_root_step_does_not() {
 }
 
 const fn finished(succeeded: bool) -> Report {
-    Report::PlanFinished {
-        plan: PLAN,
-        succeeded,
-    }
+    Report::PlanFinished { succeeded }
 }
 
 /// Text mode ends a failed run with `error: the change did not finish`,
@@ -351,5 +339,16 @@ fn an_output_line_holds_no_escape_and_no_redraw() {
     assert!(
         said.contains(&"error: failed to commit transaction (failed to retrieve some files)"),
         "{said:#?}"
+    );
+}
+
+#[test]
+fn a_helper_that_waits_for_another_is_a_warning() {
+    assert_eq!(
+        lines(&[Report::Step(Event::OthersRun)]),
+        concat!(
+            r#"{"schema":1,"event":"warning","message":"waiting for other changes, in the window or another terminal"}"#,
+            "\n"
+        )
     );
 }

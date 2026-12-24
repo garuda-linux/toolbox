@@ -6,8 +6,8 @@ use clap::Args;
 use super::{
     AppsCommand, BootCommand, BootRepairCommand, Command, ConfigsCommand, DkmsCommand,
     DriversCommand, Group, GroupsCommand, KernelsCommand, LocalesCommand, MaintenanceCommand,
-    MergesCommand, NetworkCommand, PackagesCommand, PacksCommand, ParamCommand, QueueCommand,
-    ServicesCommand, SetupCommand, ToggleCommand, TweaksCommand, UsersCommand,
+    MergesCommand, NetworkCommand, PackagesCommand, PacksCommand, ParamAdd, ParamCommand,
+    QueueCommand, ServicesCommand, SetupCommand, ToggleCommand, TweaksCommand, UsersCommand,
 };
 use crate::confirm::Asking;
 
@@ -185,8 +185,8 @@ const fn boot(command: &BootCommand) -> Option<Confirm> {
     match command {
         BootCommand::Show(_) | BootCommand::Entries(_) => None,
         BootCommand::Set(args) => Some(args.confirm),
-        BootCommand::Param(ParamCommand::Add(args) | ParamCommand::Remove(args)) => {
-            Some(args.confirm)
-        }
+        BootCommand::Param(
+            ParamCommand::Add(ParamAdd { param, force: _ }) | ParamCommand::Remove(param),
+        ) => Some(param.confirm),
     }
 }

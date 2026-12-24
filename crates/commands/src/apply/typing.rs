@@ -3,6 +3,7 @@
 //! for the password before any step, so nothing typed for it is read here.
 //! In the background nothing is read until the job is back in front.
 
+use core::sync::atomic::Ordering;
 use core::time::Duration;
 use std::io::{BufRead as _, IsTerminal as _};
 use std::os::fd::AsFd as _;
@@ -55,7 +56,10 @@ fn type_into(run: &Running) {
                 }
                 // A step that waits for a password cannot end on its own,
                 // so the key stops it at once instead of after it.
-                Some(Typed::Cancelled) => run.service.send(ApplyCommand::Cancel),
+                Some(Typed::Cancelled) => {
+                    run.stopped.store(true, Ordering::Release);
+                    run.service.send(ApplyCommand::Cancel);
+                }
                 Some(Typed::Closed) | None => std::thread::sleep(LOOK_AGAIN),
             }
 

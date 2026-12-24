@@ -9,7 +9,7 @@ use toolbox_services::aur_orders::{NoOrder, RouteProblemError, read_into, run_co
 use toolbox_state::Snapshot;
 use toolbox_state::aur::{AurRoute, RouteKind};
 use toolbox_system::AurOrderSource;
-use toolbox_text::OutsideText;
+use toolbox_text::joined;
 
 use super::install_onto;
 use crate::change::Refused;
@@ -70,14 +70,7 @@ fn no_order(package: &PackageName, reason: &NoOrder) -> Refused {
             problem.to_string(),
         ),
         NoOrder::Missing(names) => (
-            format!(
-                "the AUR does not have {}",
-                names
-                    .iter()
-                    .map(OutsideText::as_str)
-                    .collect::<Vec<_>>()
-                    .join(", ")
-            ),
+            format!("the AUR does not have {}", joined(names)),
             "see garuda-toolbox packages search --aur".to_owned(),
         ),
         NoOrder::NotNamed => (
@@ -94,7 +87,7 @@ fn no_order(package: &PackageName, reason: &NoOrder) -> Refused {
 pub fn old_path_note(route: &AurRoute) -> Option<String> {
     match route {
         AurRoute::Accepted => None,
-        AurRoute::Refused { kind, detail: _ } => Some(format!(
+        AurRoute::Refused(kind) => Some(format!(
             "this setup uses the old paru path: {}",
             route_reason(*kind)
         )),
@@ -112,7 +105,7 @@ const fn route_reason(kind: RouteKind) -> &'static str {
         }
         RouteKind::Shared => "a folder the build uses can be written by other users",
         RouteKind::ThroughSudo => {
-            "the command line asks for the password through sudo, which does not say who asked"
+            "the command line asks for the password through sudo, but Garuda Toolbox builds packages itself only with polkit"
         }
         RouteKind::Other => "the build folder cannot be checked",
     }

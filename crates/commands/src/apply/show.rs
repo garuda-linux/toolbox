@@ -22,6 +22,7 @@ use self::cut::Cut;
 use self::end::with_hint;
 use super::elapsed::elapsed;
 use super::gutter::Gutter;
+use super::locked::Locked;
 use super::said::{failed, refused};
 use crate::out::failure_text;
 
@@ -75,6 +76,9 @@ pub struct Show {
     held: String,
     /// `None` shows the output as it comes.
     cut: Option<Cut>,
+    /// pacman said its database is locked in the running step, or in the
+    /// step that failed, which a cleanup step after it does not forget.
+    locked: Locked,
     gutter: Gutter,
     /// The terminal's columns, where the times of the steps end.
     width: Option<usize>,
@@ -103,6 +107,7 @@ impl Show {
             errors: String::new(),
             held: String::new(),
             cut: None,
+            locked: Locked::default(),
             gutter: gutter(paint),
             width: None,
         }
@@ -164,8 +169,7 @@ impl Show {
             Report::Step(Event::Started { step }) => self.step_started(*step),
             Report::Step(Event::Output { step: _, data }) => self.output(data),
             Report::Step(Event::Finished { step, outcome }) => {
-                let rest = self.rest();
-                rest + &self.ended(*step, outcome)
+                [self.rest(), self.ended(*step, outcome)].concat()
             }
             Report::Step(Event::Rejected { reason }) => {
                 let text = self
@@ -174,14 +178,17 @@ impl Show {
 
                 self.error(&text)
             }
+            Report::Step(Event::OthersRun) => self.others_run(),
             Report::Step(Event::Accepted | Event::Waiting { step: _ } | Event::Done)
+            | Report::OthersEnded
+            | Report::CutOff
             | Report::CancelWaits => String::new(),
             Report::Problem(problem) => self.problem(problem),
             Report::Busy { plan: _ } => {
                 let text = self.paint.error("another change is still running");
                 self.error(&text)
             }
-            Report::PlanFinished { plan: _, succeeded } => self.rest() + &self.result(*succeeded),
+            Report::PlanFinished { succeeded } => [self.rest(), self.result(*succeeded)].concat(),
         }
     }
 
@@ -194,6 +201,10 @@ impl Show {
 
     fn step_started(&mut self, step: StepId) -> String {
         self.begun.insert(step, (self.clock)());
+        if self.failure.is_none() {
+            self.locked.forget();
+        }
+
         if let Some(cut) = &mut self.cut {
             cut.forget();
         }
@@ -215,6 +226,7 @@ impl Show {
     }
 
     fn output(&mut self, data: &str) -> String {
+        self.locked.feed(data);
         if let Some(cut) = &mut self.cut {
             return fed_lines(&mut self.gutter, &cut.feed(data));
         }
@@ -313,7 +325,7 @@ impl Show {
                 let text = failure_text(
                     self.paint,
                     failed(fault.kind()),
-                    &fault.detail(),
+                    Some(&fault.detail()),
                     self.words == Words::Shown,
                 );
 
@@ -321,28 +333,16 @@ impl Show {
             }
         };
 
-        let rest = self.rest();
-        rest + &self.error(&text)
+        [self.rest(), self.error(&text)].concat()
     }
 
     pub fn take_errors(&mut self) -> String {
         core::mem::take(&mut self.errors)
     }
 
-    /// A signal stops the run, also one whose last step still ends well.
+    /// A signal came. A run whose steps all end well is done all the same.
     pub const fn stop(&mut self) {
         self.stopped = true;
-    }
-
-    /// A warning on standard error now. Standard output gets the end of a
-    /// line its last output left open.
-    pub fn note(&mut self, text: &str) -> String {
-        let apart = self.apart();
-        self.errors.push_str(apart);
-        self.errors.push_str(&self.paint.warning(text));
-        self.errors.push('\n');
-
-        self.gutter.close()
     }
 
     /// Holds `text` for under the closing line.
@@ -362,7 +362,7 @@ impl Show {
         let rest = self.rest();
         let held = core::mem::take(&mut self.held);
         self.errors.push_str(&held);
-        rest + &self.gutter.close()
+        [rest, self.gutter.close()].concat()
     }
 
     /// `text` on a line of its own, set apart from what came before the run.

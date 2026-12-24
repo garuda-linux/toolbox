@@ -20,7 +20,7 @@ use toolbox_text::OutsideText;
 
 pub use self::command::status;
 pub use self::facts::{FactsView, facts_view};
-use super::out::failure_text;
+use super::out::{failure_text, joined_or_none};
 
 /// One fact and whether it could be read. Scripts tell them apart by
 /// `state`, the value only comes with `ok`.
@@ -232,11 +232,7 @@ fn counted_part<T>(part: &Part<T>, count: impl FnOnce(&T) -> usize) -> usize {
 }
 
 fn counted(count: usize, one: &str, many: &str) -> Option<String> {
-    match count {
-        0 => None,
-        1 => Some(format!("1 {one}")),
-        _ => Some(format!("{count} {many}")),
-    }
+    (count > 0).then(|| toolbox_text::counted(count, one, many))
 }
 
 fn rows(view: &StatusView) -> [(&'static str, Shown); 6] {
@@ -247,15 +243,14 @@ fn rows(view: &StatusView) -> [(&'static str, Shown); 6] {
             joined_or_none(files)
         }),
         row("Last update", &view.last_update_days, |days| match days {
-            None => "never".to_owned(),
+            None => "not known".to_owned(),
             Some(0) => "today".to_owned(),
             Some(1) => "1 day ago".to_owned(),
             Some(days) => format!("{days} days ago"),
         }),
         row("Health", &view.health, |issues| match issues.len() {
             0 => "no findings".to_owned(),
-            1 => "1 finding".to_owned(),
-            found => format!("{found} findings"),
+            found => toolbox_text::counted(found, "finding", "findings"),
         }),
         row("Restart", &view.restart_needed, |needed| {
             if *needed { "needed" } else { "not needed" }.to_owned()
@@ -293,11 +288,7 @@ fn failures(failed: &[(&str, &str)], paint: Paint, verbose: bool) -> String {
     let mut text = String::from("\n");
     for (place, (label, raw)) in failed.iter().enumerate() {
         let what = format!("{} could not be read", label.to_lowercase());
-        let raw = if verbose || Some(place) == last {
-            *raw
-        } else {
-            ""
-        };
+        let raw = (verbose || Some(place) == last).then_some(*raw);
 
         text.push_str(&failure_text(paint, &what, raw, verbose));
     }
@@ -337,22 +328,9 @@ fn packages(updates: &[PendingUpdate]) -> Vec<Package> {
         .collect()
 }
 
-fn joined_or_none<T>(items: &[T]) -> String
-where
-    T: AsRef<str>,
-{
-    if items.is_empty() {
-        "none".to_owned()
-    } else {
-        let items: Vec<&str> = items.iter().map(AsRef::as_ref).collect();
-        items.join(", ")
-    }
-}
-
 fn count(packages: usize) -> String {
     match packages {
         0 => "none".to_owned(),
-        1 => "1 package".to_owned(),
-        _ => format!("{packages} packages"),
+        _ => toolbox_text::counted(packages, "package", "packages"),
     }
 }

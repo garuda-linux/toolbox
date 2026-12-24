@@ -2,7 +2,7 @@ use std::borrow::Cow;
 
 use anstyle::{AnsiColor, Color};
 
-use super::DIM;
+use super::{DIM, Glyphs};
 
 /// A row's state, shown as a coloured sign before it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -20,16 +20,17 @@ pub enum Mark {
 }
 
 impl Mark {
-    pub(super) const fn sign(self) -> Option<(&'static str, anstyle::Style)> {
+    pub(super) const fn sign(self, glyphs: Glyphs) -> Option<(&'static str, anstyle::Style)> {
         let green = anstyle::Style::new().fg_color(Some(Color::Ansi(AnsiColor::Green)));
         let yellow = anstyle::Style::new().fg_color(Some(Color::Ansi(AnsiColor::Yellow)));
         let red = anstyle::Style::new().fg_color(Some(Color::Ansi(AnsiColor::Red)));
+        let ascii = matches!(glyphs, Glyphs::Ascii);
 
         match self {
-            Self::On => Some(("●", green)),
-            Self::Off => Some(("○", DIM)),
+            Self::On => Some((if ascii { "*" } else { "●" }, green)),
+            Self::Off => Some((if ascii { "o" } else { "○" }, DIM)),
             Self::Unknown => Some(("?", yellow)),
-            Self::Problem => Some(("✗", red)),
+            Self::Problem => Some((if ascii { "x" } else { "✗" }, red)),
             Self::Blank => None,
         }
     }

@@ -14,7 +14,7 @@ use toolbox_core::features::bootrepair::Refusal as RepairRefusal;
 use toolbox_core::features::locales::Refusal as LocaleRefusal;
 use toolbox_core::features::network::{Refusal as DriverRefusal, SwitchRefusal};
 use toolbox_core::features::users::Refusal as AccountRefusal;
-use toolbox_plan::Reason;
+use toolbox_plan::{KernelModule, NameKind, Reason};
 use toolbox_services::i18n::{Arg, FALLBACK, text_in, text_with_in};
 
 /// A switch the catalog lacks. The commands check the id first, so this
@@ -71,31 +71,35 @@ pub fn locale(refusal: LocaleRefusal) -> Cow<'static, str> {
                 &FALLBACK,
                 "cli-locale-category",
                 &[("variables", Arg::from(variables.as_str()))],
-            )
-            .into_owned()
-            .into();
+            );
         }
         LocaleRefusal::SystemLocale => "cli-locale-system-locale",
         LocaleRefusal::LastLocale => "cli-locale-last-locale",
         LocaleRefusal::NotEnabled => "cli-locale-not-enabled",
+        LocaleRefusal::SystemUnread => "cli-locale-system-unread",
+        LocaleRefusal::PackNotListed => "cli-locale-pack-not-listed",
         LocaleRefusal::Package(_) => "cli-locale-package",
     };
 
     text_in(&FALLBACK, id)
 }
 
-pub fn driver(refusal: DriverRefusal) -> Cow<'static, str> {
+/// `module` is the module as the user named it.
+pub fn driver(refusal: DriverRefusal, module: &KernelModule) -> String {
     let id = match refusal {
         DriverRefusal::OtherFile => "cli-driver-other-file",
+        DriverRefusal::NotListed => "cli-driver-not-listed",
         DriverRefusal::Unavailable => "cli-driver-unavailable",
         DriverRefusal::Busy => "cli-busy",
         DriverRefusal::Package(_) => "cli-driver-package",
     };
 
-    text_in(&FALLBACK, id)
+    module_text(id, module)
 }
 
-pub fn driver_switch(refusal: SwitchRefusal) -> Cow<'static, str> {
+/// The line of a load or an unload, which names `module` as [`driver`]
+/// does.
+pub fn driver_switch(refusal: SwitchRefusal, module: &KernelModule) -> String {
     let id = match refusal {
         SwitchRefusal::NoNetworkManager => "cli-driver-no-network-manager",
         SwitchRefusal::NotListed => "cli-driver-not-listed",
@@ -103,17 +107,38 @@ pub fn driver_switch(refusal: SwitchRefusal) -> Cow<'static, str> {
         SwitchRefusal::NotLoaded => "cli-driver-not-loaded",
     };
 
-    text_in(&FALLBACK, id)
+    module_text(id, module)
+}
+
+fn module_text(id: &str, module: &KernelModule) -> String {
+    text_with_in(&FALLBACK, id, &[("module", Arg::from(module.as_str()))]).into_owned()
 }
 
 /// `value` is the value as the user gave it, which the page's text names.
-pub fn boot_edit(problem: BootEditError, value: &str) -> String {
+pub fn boot_edit(problem: &BootEditError, value: &str) -> String {
+    let first = match problem {
+        BootEditError::Invalid(invalid) => first_rule(invalid.kind()),
+        BootEditError::Refused(_) | BootEditError::OutOfRange | BootEditError::NeedsConfirm => "",
+    };
+
     text_with_in(
         &FALLBACK,
         boot_edit_id(problem),
-        &[("value", Arg::from(value))],
+        &[("value", Arg::from(value)), ("first", Arg::from(first))],
     )
     .into_owned()
+}
+
+/// The key of `cli-boot-invalid-start` that names what a boot value of
+/// `kind` may start with.
+const fn first_rule(kind: NameKind) -> &'static str {
+    if matches!(kind, NameKind::KernelParameter) {
+        "parameter"
+    } else if matches!(kind, NameKind::MenuEntry) {
+        "no-dash"
+    } else {
+        "letter-or-digit"
+    }
 }
 
 /// `name` is the account or the group the Users page's text names.
@@ -134,7 +159,6 @@ const fn repair_id(refusal: RepairRefusal) -> &'static str {
         RepairRefusal::UnknownSystem => "cli-repair-unknown-system",
         RepairRefusal::InUse => "cli-repair-in-use",
         RepairRefusal::UnknownTarget => "cli-repair-unknown-target",
-        RepairRefusal::UnknownLayout => "cli-repair-unknown-layout",
         RepairRefusal::NoPassphrase => "cli-repair-no-passphrase",
     }
 }
@@ -146,6 +170,7 @@ const fn account_id(refusal: AccountRefusal) -> &'static str {
         AccountRefusal::UnknownGroup => "cli-account-unknown-group",
         AccountRefusal::Root => "cli-account-root",
         AccountRefusal::CurrentUser => "cli-account-current-user",
+        AccountRefusal::CurrentUserHome => "cli-account-current-user-home",
         AccountRefusal::SystemAccount => "cli-account-system-account",
         AccountRefusal::OutsideUserRange => "cli-account-outside-user-range",
         AccountRefusal::LastAdmin => "cli-account-last-admin",
@@ -156,14 +181,22 @@ const fn account_id(refusal: AccountRefusal) -> &'static str {
         AccountRefusal::UserExists => "cli-account-user-exists",
         AccountRefusal::GroupExists => "cli-account-group-exists",
         AccountRefusal::ShellNotListed => "cli-account-shell-not-listed",
+        AccountRefusal::ShellsUnread => "cli-account-shells-unread",
         AccountRefusal::UidInUse => "cli-account-uid-in-use",
         AccountRefusal::UidOutOfRange => "cli-account-uid-out-of-range",
         AccountRefusal::HomeTaken => "cli-account-home-taken",
+        AccountRefusal::HomeInsideAnother => "cli-account-home-inside-another",
+        AccountRefusal::HomeAroundAnother => "cli-account-home-around-another",
+        AccountRefusal::HomeOverlapsOwn => "cli-account-home-overlaps-own",
+        AccountRefusal::HomeNotDeletable => "cli-account-home-not-deletable",
+        AccountRefusal::HomeHoldsAnother => "cli-account-home-holds-another",
+        AccountRefusal::UserLeaving => "cli-account-user-leaving",
+        AccountRefusal::GroupLeaving => "cli-account-group-leaving",
         AccountRefusal::Busy => "cli-busy",
     }
 }
 
-fn boot_edit_id(problem: BootEditError) -> &'static str {
+const fn boot_edit_id(problem: &BootEditError) -> &'static str {
     match problem {
         BootEditError::NeedsConfirm => "cli-boot-needs-confirm",
         BootEditError::Refused(BootRefusal::Unavailable) => "cli-boot-unavailable",
@@ -175,14 +208,22 @@ fn boot_edit_id(problem: BootEditError) -> &'static str {
             "cli-boot-custom-kernel-cmdline"
         }
         BootEditError::Refused(BootRefusal::ProtectedParameter) => "cli-boot-protected-parameter",
+        BootEditError::Refused(BootRefusal::Remembers) => "cli-boot-remembers",
+        BootEditError::Refused(BootRefusal::KernelLeaving) => "cli-boot-kernel-leaving",
         BootEditError::Invalid(invalid) => match invalid.reason() {
             Reason::Empty => "cli-boot-empty",
             Reason::TooLong { max: _ } => "cli-boot-too-long",
-            Reason::InvalidStart(_) | Reason::InvalidCharacter(_) => "cli-boot-invalid-character",
+            Reason::InvalidStart(_) if is_path(invalid.kind()) => "cli-boot-invalid-component",
+            Reason::InvalidStart(_) => "cli-boot-invalid-start",
+            Reason::InvalidCharacter(_) => "cli-boot-invalid-character",
             Reason::InvalidComponent => "cli-boot-invalid-component",
             Reason::WrongFileType => "cli-boot-wrong-file-type",
             Reason::UnknownUnitType | Reason::UnknownDevice => "cli-boot-not-usable",
         },
         BootEditError::OutOfRange => "cli-boot-timeout-out-of-range",
     }
+}
+
+const fn is_path(kind: NameKind) -> bool {
+    matches!(kind, NameKind::GrubPicture | NameKind::GrubTheme)
 }

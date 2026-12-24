@@ -12,7 +12,8 @@ pub struct Completions {
 
 #[derive(Debug, Args)]
 pub struct Help {
-    /// A command to explain, such as `users add`. Without one, the whole.
+    /// A command to explain, such as `users add`. Without one, the help of
+    /// the whole program.
     #[arg(value_name = "COMMAND", num_args = 0..)]
     pub command: Vec<String>,
 }

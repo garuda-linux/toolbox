@@ -45,6 +45,10 @@ pub struct PackagesSearch {
     /// any case. Without it every package.
     pub text: Option<String>,
 
+    /// The same as the text, as every `list` takes it.
+    #[arg(long, value_name = "TEXT", conflicts_with = "text")]
+    pub search: Option<String>,
+
     #[command(flatten)]
     pub only: PackagesOnly,
 
@@ -56,6 +60,13 @@ pub struct PackagesSearch {
 
     #[command(flatten)]
     pub read: Read,
+}
+
+impl PackagesSearch {
+    /// The text to search for, typed alone or after `--search`.
+    pub fn text(&self) -> Option<&str> {
+        self.text.as_deref().or(self.search.as_deref())
+    }
 }
 
 /// The chip of the window's Packages page a search keeps to, at most one.

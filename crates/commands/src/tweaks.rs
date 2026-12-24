@@ -14,11 +14,11 @@ use toolbox_cli::output::{Mark, Row};
 use toolbox_core::ChangeSet;
 use toolbox_core::features::tweaks::view::{Choices, Flip, Pick};
 use toolbox_core::features::tweaks::{self, Tweak};
-use toolbox_plan::{GarudaUpdateFlag, Toggle, VariantArray as _};
+use toolbox_plan::{DnsProvider, GarudaUpdateFlag, Toggle, VariantArray as _};
 use toolbox_state::Snapshot;
 
 use crate::act::run;
-use crate::change::fresh;
+use crate::change::{Refused, fresh, why};
 use crate::out::{Listing, Out};
 use crate::{filter, system};
 
@@ -27,15 +27,33 @@ const NOT_READ: &str = "not read";
 
 #[derive(Clone, Serialize)]
 struct TweakRow {
+    /// The word that names the tweak, the last of `command`.
     id: String,
+    /// The words of `tweaks` before the value, such as `update-flag update-aur`.
+    #[serde(skip)]
+    command: String,
     value: String,
     #[serde(skip)]
     mark: Mark,
 }
 
+impl TweakRow {
+    fn new(command: String, value: &str, mark: Mark) -> Self {
+        Self {
+            id: command
+                .rsplit_once(' ')
+                .map_or(command.as_str(), |(_, id)| id)
+                .to_owned(),
+            command,
+            value: value.to_owned(),
+            mark,
+        }
+    }
+}
+
 impl filter::Named for TweakRow {
     fn names(&self) -> impl Iterator<Item = &str> {
-        [self.id.as_str()].into_iter()
+        [self.command.as_str()].into_iter()
     }
 }
 
@@ -49,43 +67,62 @@ pub fn command(command: &TweaksCommand, runtime: &Runtime, out: &mut Out<'_>) ->
         TweaksCommand::UpdateFlag(args) => args.confirm,
     };
 
-    let planned = fresh(|changes| {
-        onto(command, &snapshot, changes);
-        Ok(())
-    });
+    let planned = fresh(
+        || unchanged(command, &snapshot),
+        |changes| onto(command, &snapshot, changes),
+    );
 
     run(planned, confirm, None, runtime, out)
 }
 
 /// The page's wish behind `command`, onto `changes`. A wish the system
 /// already fulfils is not queued, as on the page. `list` wishes nothing.
-pub fn onto(command: &TweaksCommand, snapshot: &Snapshot, changes: &mut ChangeSet) {
+///
+/// # Errors
+///
+/// [`Refused`] when the page refuses the wish.
+pub fn onto(
+    command: &TweaksCommand,
+    snapshot: &Snapshot,
+    changes: &mut ChangeSet,
+) -> Result<(), Refused> {
     let tweak = match command {
-        TweaksCommand::List(_) => return,
+        TweaksCommand::List(_) => return Ok(()),
         TweaksCommand::Dns(args) => Tweak::Dns(args.provider),
         TweaksCommand::WifiBackend(args) => Tweak::Wifi(args.backend),
         TweaksCommand::Hblock(args) => Tweak::Hblock(Toggle::from_on(args.state.on())),
         TweaksCommand::UpdateFlag(args) => Tweak::Flag(args.flag, Toggle::from_on(args.state.on())),
     };
 
-    tweaks::queue(changes, tweak, snapshot);
+    tweaks::queue(changes, tweak, snapshot)
+        .map_err(|refusal| Refused::page_rule(why::account(refusal)))
+}
+
+/// Why `command` has nothing to do, in the words of `tweaks list`.
+fn unchanged(command: &TweaksCommand, snapshot: &Snapshot) -> String {
+    let id = match command {
+        TweaksCommand::List(_) | TweaksCommand::Dns(_) => "dns".to_owned(),
+        TweaksCommand::WifiBackend(_) => "wifi-backend".to_owned(),
+        TweaksCommand::Hblock(_) => "hblock".to_owned(),
+        TweaksCommand::UpdateFlag(args) => format!("update-flag {}", args.flag.into_str()),
+    };
+
+    rows(snapshot)
+        .into_iter()
+        .find(|row| row.command == id)
+        .map_or_else(
+            || format!("{id} is as asked already"),
+            |row| format!("{} is {} already", row.command, row.value),
+        )
 }
 
 /// What the page shows with nothing queued.
 fn rows(snapshot: &Snapshot) -> Vec<TweakRow> {
     let choices = Choices::of(snapshot, &ChangeSet::default(), None);
 
-    let row = |id: &str, shown: Option<(Mark, &str)>| match shown {
-        Some((mark, value)) => TweakRow {
-            id: id.to_owned(),
-            value: value.to_owned(),
-            mark,
-        },
-        None => TweakRow {
-            id: id.to_owned(),
-            value: NOT_READ.to_owned(),
-            mark: Mark::Unknown,
-        },
+    let row = |command: &str, shown: Option<(Mark, &str)>| {
+        let (mark, value) = shown.unwrap_or((Mark::Unknown, NOT_READ));
+        TweakRow::new(command.to_owned(), value, mark)
     };
 
     let on_off = |flip: Flip| {
@@ -102,10 +139,17 @@ fn rows(snapshot: &Snapshot) -> Vec<TweakRow> {
         on_off(*flip)
     };
 
+    let custom_dns = choices
+        .custom_dns
+        .map(|address| format!("custom {address}"));
+
     [
         row(
             "dns",
-            shown(&choices.dns).map(|dns| (Mark::Blank, dns.into_str())),
+            shown(&choices.dns)
+                .map(DnsProvider::into_str)
+                .or(custom_dns.as_deref())
+                .map(|value| (Mark::Blank, value)),
         ),
         row(
             "wifi-backend",
@@ -128,14 +172,18 @@ fn shown<T>(pick: &Pick<T>) -> Option<&T> {
 }
 
 fn list(read: &ReadList, snapshot: &Snapshot, out: &mut Out<'_>) -> Exit {
-    filter::print_all(read, &rows(snapshot), out, |rows| Listing {
+    filter::print_all(read, &rows(snapshot), out, listing)
+}
+
+fn listing<'a>(rows: &[&'a TweakRow]) -> Listing<'a> {
+    Listing {
         title: "System Tweaks",
-        summary: None,
+        summary: Some(rows.len().to_string()),
         head: &[],
         rows: rows
             .iter()
-            .map(|row| Row::new(row.mark, [&row.id, &row.value]))
+            .map(|row| Row::new(row.mark, [&row.command, &row.value]))
             .collect(),
         hint: Some(Cow::Borrowed("garuda-toolbox tweaks dns cloudflare")),
-    })
+    }
 }

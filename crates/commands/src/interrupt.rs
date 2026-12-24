@@ -1,8 +1,9 @@
 //! Ctrl+C on the command line, counted instead of ending the process. In
 //! a change the first press lets the running step end and skips the rest,
 //! the second stops it now. The command line waits for the helper either
-//! way, so a step's cleanup is never cut off. SIGTERM and SIGHUP count as
-//! Ctrl+C does, so a closed terminal or a `kill` stops a change as cleanly.
+//! way, so a step's cleanup is never cut off. While no step runs the first
+//! press ends the change. Ctrl+\, SIGTERM and SIGHUP count as Ctrl+C does,
+//! so a closed terminal or a `kill` stops a change as cleanly.
 //! A question before a change stops on a counted signal too.
 
 #[cfg(test)]
@@ -10,6 +11,7 @@ mod tests;
 
 use core::ops::RangeInclusive;
 use core::sync::atomic::{AtomicU8, Ordering};
+use core::time::Duration;
 use std::sync::{Arc, OnceLock};
 
 use crossbeam_channel::{Receiver, Sender, TrySendError};
@@ -18,13 +20,16 @@ use tokio::runtime::Handle;
 use tokio::signal::unix::{SignalKind, signal};
 use toolbox_cli::Exit;
 pub use toolbox_cli::confirm::Signal;
-use toolbox_cli::confirm::{Asking, CONTINUE, Prompt, consent};
+use toolbox_cli::confirm::{Asking, CONTINUE, Prompt, Typed, consent};
 use toolbox_services::apply::ApplyCommand;
 
 use crate::out::{Out, say_error};
 
 /// The error of a question without a terminal, which `--yes` answers.
 pub const NO_TERMINAL: &str = "no terminal to ask on\npass --yes to carry it out";
+
+/// How often a wait looks for a signal.
+pub const LOOK_AGAIN: Duration = Duration::from_millis(100);
 
 /// The presses of this process, once [`listen`] took the signals over.
 static PRESSES: OnceLock<Arc<Presses>> = OnceLock::new();
@@ -34,8 +39,19 @@ static PRESSES: OnceLock<Arc<Presses>> = OnceLock::new();
 pub enum Ask<'a> {
     /// `y` or `yes` after this question.
     Question(&'a str),
-    /// This name typed out, for a change that cannot be undone.
-    Typed(&'a str),
+    /// The name typed out, for a change with its risk named.
+    Typed(&'a Typed),
+}
+
+/// What the first press does to the running step.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Ending {
+    AfterTheStep,
+    /// The step takes the press as a cancel, as the review of an AUR build
+    /// does.
+    AtOnce,
+    /// No step runs, such as at the password question, so nothing starts.
+    NothingRuns,
 }
 
 impl Ask<'static> {
@@ -82,8 +98,10 @@ impl Presses {
     pub fn signal(&self, signal: Signal) {
         self.first.set(signal).ok();
 
+        // Released after `first` is set, so whoever reads the count reads
+        // the first signal too.
         self.count
-            .try_update(Ordering::Relaxed, Ordering::Relaxed, |count| {
+            .try_update(Ordering::Release, Ordering::Relaxed, |count| {
                 Some(count.saturating_add(1))
             })
             .ok();
@@ -97,7 +115,7 @@ impl Presses {
     }
 
     fn count(&self) -> u8 {
-        self.count.load(Ordering::Relaxed)
+        self.count.load(Ordering::Acquire)
     }
 
     fn first(&self) -> Signal {
@@ -156,16 +174,23 @@ pub const fn command(press: u8) -> Option<ApplyCommand> {
     }
 }
 
-pub const fn note(press: u8) -> Option<&'static str> {
-    match press {
-        1 => Some("stopping after this step, press Ctrl+C again to stop it now"),
-        2 => Some("stopping now, the step's cleanup still runs"),
+/// What the next press does, whichever signal it was. A `kill -HUP` may
+/// come while the terminal is still there to read it.
+pub const fn note(press: u8, ending: Ending) -> Option<&'static str> {
+    match (press, ending) {
+        (1, Ending::AfterTheStep) => {
+            Some("stopping after this step, press Ctrl+C again to stop it now")
+        }
+        (1, Ending::AtOnce) => Some("stopping now, this step cannot finish first"),
+        (2, Ending::AfterTheStep | Ending::AtOnce) => {
+            Some("stopping now, the step's cleanup still runs")
+        }
         _ => None,
     }
 }
 
-/// The presses of this process. The first call takes Ctrl+C, SIGTERM and
-/// SIGHUP over for good: their default would end the command line in the
+/// The presses of this process. The first call takes Ctrl+C, Ctrl+\, SIGTERM
+/// and SIGHUP over for good: their default would end the command line in the
 /// middle of a change, or before a question's cleanup ran.
 pub fn listen(runtime: &Handle) -> Arc<Presses> {
     let presses = PRESSES.get_or_init(|| {
@@ -199,6 +224,7 @@ const fn signal_kind(signal: Signal) -> SignalKind {
         Signal::Interrupt => SignalKind::interrupt(),
         Signal::Terminate => SignalKind::terminate(),
         Signal::HangUp => SignalKind::hangup(),
+        Signal::Quit => SignalKind::quit(),
     }
 }
 
@@ -214,7 +240,7 @@ pub fn asked(
     let stopper = Stopper::new(listen(runtime));
     let (question, typed) = match ask {
         Ask::Question(question) => (question, None),
-        Ask::Typed(name) => ("", Some(name)),
+        Ask::Typed(typed) => ("", Some(typed)),
     };
 
     let consent = consent(prompt, asking, question, typed);

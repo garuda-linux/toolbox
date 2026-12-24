@@ -4,18 +4,25 @@ mod tests;
 use toolbox_cli::Exit;
 use toolbox_cli::args::{Completions, Help};
 use toolbox_cli::output::{Stream, Style};
+use toolbox_cli::suggest::did_you_mean;
 
 use super::out::{say_error, style_on};
 use crate::out::Out;
 
+/// A word that names no command of its group. The second line is the
+/// closest command, as `error_text` prints a hint.
+#[derive(Debug, thiserror::Error)]
+#[error("`{group}` has no command `{name}`{}", .hint.as_ref().map_or_else(String::new, |hint| format!("\n{hint}")))]
+struct NoCommand {
+    group: String,
+    name: String,
+    hint: Option<String>,
+}
+
+/// A failed write is left to the end of the run, which says it once.
 pub fn completions(args: &Completions, out: &mut Out<'_>) -> Exit {
-    match toolbox_cli::complete::registration(args.shell, out) {
-        Ok(()) => Exit::Success,
-        Err(error) => {
-            crate::out::lost(out.settings(), error.kind());
-            Exit::Failure
-        }
-    }
+    toolbox_cli::complete::registration(args.shell, out).ok();
+    Exit::Success
 }
 
 /// The long help of the command the words name, the whole program without
@@ -23,8 +30,8 @@ pub fn completions(args: &Completions, out: &mut Out<'_>) -> Exit {
 pub fn help(args: &Help, out: &mut Out<'_>) -> Exit {
     let command = match named(&args.command) {
         Ok(command) => command,
-        Err(name) => {
-            say_error(out, &format!("no command `{name}`"));
+        Err(missing) => {
+            say_error(out, &missing.to_string());
             return Exit::Usage;
         }
     };
@@ -34,19 +41,31 @@ pub fn help(args: &Help, out: &mut Out<'_>) -> Exit {
     Exit::Success
 }
 
-/// The command the words name, or the first word that names none.
+/// The command the words name.
 ///
 /// Only a built command hands its global flags and its full name down to
 /// its subcommands.
-fn named(words: &[String]) -> Result<clap::Command, &str> {
+///
+/// # Errors
+///
+/// [`NoCommand`] for the first word that names none.
+fn named(words: &[String]) -> Result<clap::Command, NoCommand> {
     let mut command = toolbox_cli::command();
     command.build();
 
     for name in words {
-        command = command
-            .find_subcommand(name)
-            .cloned()
-            .ok_or(name.as_str())?;
+        let Some(found) = command.find_subcommand(name).cloned() else {
+            let group = command.get_bin_name().unwrap_or_else(|| command.get_name());
+            let known = command.get_subcommands().map(clap::Command::get_name);
+
+            return Err(NoCommand {
+                group: group.to_owned(),
+                name: name.clone(),
+                hint: did_you_mean(name, known),
+            });
+        };
+
+        command = found;
     }
 
     Ok(command)

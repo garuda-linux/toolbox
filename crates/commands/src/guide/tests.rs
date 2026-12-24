@@ -119,6 +119,23 @@ fn show_of_an_unknown_page_says_so() {
     assert_eq!(text, "");
 }
 
+#[test]
+fn a_typo_of_a_page_hints_at_the_close_one_and_is_no_lack_of_the_system() {
+    let args = GuideShow {
+        page: PageName::new("kernal").expect("a name"),
+        read: Read { json: true },
+    };
+
+    let (_, _, kept) = crate::testing::under_json(|out| show(&args, out));
+    let said = serde_json::to_value(&kept[0]).unwrap();
+
+    assert_eq!(
+        said["message"],
+        "no page `kernal` in the guide, see `guide list`"
+    );
+    assert_eq!(said["hint"], "did you mean `kernels`?");
+}
+
 /// A wide character takes two columns, so a line of them wraps by its
 /// width on the terminal and not by its count of characters.
 #[test]

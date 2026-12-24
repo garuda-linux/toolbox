@@ -1,4 +1,6 @@
+mod dkms;
 mod setting;
+mod show;
 
 use toolbox_cli::Exit;
 use toolbox_cli::args::{BootKey, BootSet, Confirm, DkmsBuild};
@@ -9,9 +11,11 @@ use toolbox_plan::{
 use toolbox_state::Snapshot;
 use toolbox_state::boot::CurrentGrub;
 use toolbox_state::parts::InstalledPackages;
+use toolbox_state::probes::{FailedProbes, Probe};
 use toolbox_system::Host;
 
 use super::modules::DkmsRowState;
+use super::show::without_settings;
 use super::{BootView, build, default_kernel, set};
 
 /// `/etc/default/grub` and `grub.cfg` of a Garuda Mokka install, UUIDs
@@ -56,12 +60,6 @@ fn a_switch_takes_on_or_off_only() {
 }
 
 #[test]
-fn a_timeout_outside_the_page_s_range_is_refused_with_its_rule() {
-    let refused = set(&setting(BootKey::Timeout, "9000"), &grub(), read()).unwrap_err();
-    assert_eq!(refused.exit(), Exit::PageRule);
-}
-
-#[test]
 fn without_grub_every_setting_is_refused() {
     let refused = set(
         &setting(BootKey::Timeout, "3"),
@@ -95,6 +93,30 @@ fn a_kernel_s_entry_becomes_the_default() {
 
     let refused = default_kernel(&"linux-zen".parse().unwrap(), &menu, &grub()).unwrap_err();
     assert_eq!(refused.exit(), Exit::Unavailable);
+}
+
+#[test]
+fn a_kernel_that_is_the_default_already_is_named_by_its_entry() {
+    let menu = GrubMenu::for_platform(GRUB_CFG, GrubPlatform::Efi);
+    let kernel = "linux-garuda".parse().unwrap();
+    let entry = menu.kernel_entry(&kernel).unwrap();
+    let mut system = grub();
+    let chosen = DEFAULTS.replace(
+        "GRUB_DEFAULT=0",
+        &format!("GRUB_DEFAULT=\"{}\"", entry.id.as_str()),
+    );
+
+    system.insert(CurrentGrub(GrubState::read(&chosen)));
+
+    let refused = default_kernel(&kernel, &menu, &system).unwrap_err();
+
+    assert_eq!(
+        refused.message(),
+        format!(
+            "Nothing to do: `{}` is the default entry already.",
+            entry.title.as_str()
+        )
+    );
 }
 
 #[test]
@@ -177,7 +199,7 @@ fn dkms_modules_are_marked_by_their_build() {
 
     let built = module_listing(&rows[..2].iter().collect::<Vec<_>>());
     assert_eq!(built.summary.as_deref(), Some("2, 2 built"));
-    assert_eq!(built.hint, None);
+    assert_eq!(built.hint.as_deref(), Some("garuda-toolbox dkms build"));
 }
 
 #[test]
@@ -195,23 +217,6 @@ fn boot_entries_name_the_command_that_takes_them() {
         listing.hint.as_deref(),
         Some("garuda-toolbox boot set default <entry>")
     );
-}
-
-#[test]
-fn a_dkms_row_as_json_names_its_state() {
-    use super::ModuleRow;
-
-    let row = serde_json::to_value(ModuleRow {
-        module: DkmsModuleName::new("nvidia").unwrap(),
-        version: DkmsVersion::new("1.0").unwrap(),
-        kernel: Some(KernelRelease::new("6.1.0").unwrap()),
-        state: DkmsRowState::Installed,
-    })
-    .unwrap();
-
-    assert_eq!(row["id"], "nvidia");
-    assert_eq!(row["state"], "installed");
-    assert!(row.get("status").is_none(), "{row}");
 }
 
 /// The value `boot set default` takes, named like every other list's id.
@@ -243,19 +248,6 @@ fn a_boot_entry_as_json_has_its_id() {
     );
 }
 
-/// A refused boot change under `--json` is one JSON Lines error on standard
-/// output, and the exit code is the refusal's.
-#[test]
-fn a_refused_boot_change_under_json_is_one_error_object() {
-    let planned = set(
-        &setting(BootKey::Timeout, "3"),
-        &Snapshot::default(),
-        read(),
-    );
-
-    crate::testing::assert_refused_under_json(planned, Exit::PageRule);
-}
-
 /// Default, background and theme are one string each, and an unset picture
 /// is null, as every unset field of the JSON.
 #[test]
@@ -269,22 +261,35 @@ fn a_boot_view_as_json_keeps_its_strings() {
         os_prober: false,
         background: None,
         theme: Some(Err(toolbox_text::plain("/usr/share/a b/theme.txt"))),
+        plymouth: None,
     };
 
     assert_eq!(
         serde_json::to_string(&view).unwrap(),
-        r#"{"default":"0","remember":false,"timeout":5,"parameters":null,"submenus":true,"os_prober":false,"background":null,"theme":"/usr/share/a b/theme.txt"}"#
+        r#"{"default":"0","remember":false,"timeout":5,"parameters":null,"submenus":true,"os_prober":false,"background":null,"theme":"/usr/share/a b/theme.txt","plymouth":null}"#
     );
 }
 
 #[test]
 fn none_clears_the_picture_and_an_empty_path_is_refused() {
-    if let Err(refused) = set(&setting(BootKey::Background, "none"), &grub(), read()) {
-        assert_eq!(refused.exit(), Exit::Success, "{refused:?}");
-    }
+    // The capture has the line of the picture commented out.
+    let picture = DEFAULTS.replace("#GRUB_BACKGROUND", "GRUB_BACKGROUND");
+    let mut snapshot = grub();
+    snapshot.insert(CurrentGrub(GrubState::read(&picture)));
+
+    let plan = set(&setting(BootKey::Background, "none"), &snapshot, read()).unwrap();
+    let text = format!("{:?}", plan.steps());
+    assert!(text.contains("Background"), "{text}");
+
+    let nothing = set(&setting(BootKey::Background, "none"), &grub(), read()).unwrap_err();
+    assert_eq!(nothing.exit(), Exit::Success);
+    assert_eq!(
+        nothing.message(),
+        "Nothing to do: the menu has no background."
+    );
 
     let empty = set(&setting(BootKey::Background, ""), &grub(), read()).unwrap_err();
-    assert_eq!(empty.exit(), Exit::PageRule);
+    assert_eq!(empty.exit(), Exit::Usage);
 }
 
 /// After `dkms remove -k`, dkms no longer names the kernel. The list still
@@ -338,4 +343,19 @@ fn without_kernels_the_list_is_what_dkms_said() {
 
     assert_eq!(rows.len(), 1);
     assert_eq!(rows[0].kernel, None);
+}
+
+#[test]
+fn settings_that_could_not_be_read_are_no_other_boot_loader() {
+    let mut snapshot = Snapshot::default();
+    assert_eq!(
+        without_settings(&snapshot),
+        "GRUB is not the boot loader here"
+    );
+
+    snapshot.insert(FailedProbes::new([Probe::Grub]));
+    assert_eq!(
+        without_settings(&snapshot),
+        "the GRUB settings in /etc/default/grub could not be read"
+    );
 }

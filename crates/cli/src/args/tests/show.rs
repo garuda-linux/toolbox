@@ -1,4 +1,4 @@
-use super::super::{Command, ServicesRead, ToggleCommand};
+use super::super::{AppsCommand, Command, ServicesAction, ServicesRead, ToggleCommand};
 use super::parse;
 
 #[test]
@@ -24,7 +24,7 @@ fn services_show_takes_a_unit_as_systemctl_does() {
         panic!("not services");
     };
 
-    let Err(ServicesRead::Show(show)) = services.change() else {
+    let ServicesAction::Read(ServicesRead::Show(show)) = services.action() else {
         panic!("not services show");
     };
 
@@ -42,4 +42,18 @@ fn a_show_changes_nothing() {
         let command = parse(words).unwrap().command.unwrap();
         assert!(command.confirm().is_none(), "{words:?}");
     }
+}
+
+/// The category is a file name in small letters, so any case finds it.
+#[test]
+fn a_category_in_another_case_is_taken() {
+    let Some(Command::Apps(AppsCommand::List(list))) =
+        parse(&["apps", "list", "--category", "Internet"])
+            .unwrap()
+            .command
+    else {
+        panic!("not apps list");
+    };
+
+    assert_eq!(list.category.unwrap().as_ref(), "internet");
 }

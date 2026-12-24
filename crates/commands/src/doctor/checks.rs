@@ -1,11 +1,13 @@
 //! The judgement of each fact: fine, a problem with its fix, or a note
 //! about a feature that is left out. Pure, so every case has a test.
 
+mod pacman;
+
 use std::path::Path;
 
 use toolbox_system::CallError;
 
-use super::facts::{Facts, Tool};
+use super::facts::{Facts, LogState, Tool};
 use super::{Check, Part, State};
 
 const REINSTALL: &str = "reinstall the toolbox: sudo pacman -S garuda-toolbox";
@@ -22,7 +24,6 @@ const AGENT: Part = Part::new("polkit-agent", "polkit agent");
 // toolbox-lint: allow(sudo-once) The name of a doctor line, no program.
 const SUDO: Part = Part::named("sudo");
 const POLICY: Part = Part::new("polkit-policy", "polkit policy");
-const PACMAN: Part = Part::new("pacman-databases", "pacman databases");
 const CHECKUPDATES: Part = Part::named("checkupdates");
 const CATALOGS: Part = Part::named("catalogs");
 const LOG: Part = Part::new("log-folder", "log folder");
@@ -49,7 +50,7 @@ pub fn checks(facts: &Facts) -> Vec<Check> {
         agent(facts),
         sudo(facts),
         policy(facts),
-        pacman(facts),
+        pacman::check(&facts.pacman),
     ]
     .into_iter()
     .chain(programs(facts))
@@ -229,32 +230,6 @@ fn policy(facts: &Facts) -> Check {
     }
 }
 
-fn pacman(facts: &Facts) -> Check {
-    if !facts.pacman.local {
-        return problem(
-            PACMAN,
-            "the local database cannot be read: packages, kernels and apps show nothing".to_owned(),
-            "the toolbox needs pacman and /var/lib/pacman/local readable".to_owned(),
-        );
-    }
-
-    match facts.pacman.repositories {
-        0 => problem(
-            PACMAN,
-            "no repository database: updates and the app catalog cannot be read".to_owned(),
-            "sync them with a full update: garuda-toolbox update".to_owned(),
-        ),
-        1 => ok(
-            PACMAN,
-            "readable, 1 repository: packages, kernels and apps".to_owned(),
-        ),
-        many => ok(
-            PACMAN,
-            format!("readable, {many} repositories: packages, kernels and apps"),
-        ),
-    }
-}
-
 /// The programs some features need. Only checkupdates is a dependency of
 /// the toolbox, the others are optional.
 fn programs(facts: &Facts) -> Vec<Check> {
@@ -338,12 +313,20 @@ fn catalogs(facts: &Facts) -> Check {
         return problem(CATALOGS, format!("{dir} is missing"), REINSTALL.to_owned());
     }
 
-    found.problems.first().map_or_else(
+    found.broken.first().map_or_else(
         || ok(CATALOGS, format!("{} loaded from {dir}", found.loaded)),
         |first| {
+            let broken = found.broken.len();
+            let total = found.loaded + broken;
+            let files: Vec<&str> = found.broken.iter().map(|catalog| catalog.file).collect();
+
             problem(
                 CATALOGS,
-                format!("{} broken in {dir}: {first}", found.problems.len()),
+                format!(
+                    "{broken} of {total} broken: {}. {}",
+                    files.join(", "),
+                    first.reason
+                ),
                 fix.to_owned(),
             )
         },
@@ -351,12 +334,20 @@ fn catalogs(facts: &Facts) -> Check {
 }
 
 fn log(facts: &Facts) -> Check {
-    match (&facts.log.file, facts.log.writable) {
-        (Some(file), true) => ok(
+    match (&facts.log.file, facts.log.state) {
+        (Some(file), LogState::Writable) => ok(
             LOG,
             format!("{}: the log of every run goes there", shown(file)),
         ),
-        (Some(file), false) => {
+        (Some(file), LogState::NoRegularFile) => problem(
+            LOG,
+            format!(
+                "{} is no regular file: the log goes to stderr alone",
+                shown(file)
+            ),
+            format!("move it away: mv {0} {0}.old", shown(file)),
+        ),
+        (Some(file), LogState::Unwritable) => {
             let folder = file.parent().map_or_else(String::new, shown);
             problem(
                 LOG,

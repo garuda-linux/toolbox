@@ -1,4 +1,5 @@
-//! The closing line of a run, and the error of one that did not finish.
+//! The closing line of a run, the note of a stop, and the error of one
+//! that did not finish.
 
 use core::fmt::Write as _;
 
@@ -6,11 +7,38 @@ use toolbox_cli::output::INDENT;
 use toolbox_plan::protocol::Failure;
 
 use super::super::elapsed::elapsed;
+use super::super::said::{LOCK_HINT, OTHERS_RUN};
 use super::super::{headline, steps};
 use super::Show;
 use super::cut::Cut;
 
 impl Show {
+    /// A warning on standard error now. Standard output gets the end of a
+    /// line its last output left open. On a terminal an empty line holds
+    /// the `^C` it echoed, which goes, so the warning starts a clean line.
+    pub fn note(&mut self, text: &str) -> String {
+        let apart = self.apart();
+        self.errors.push_str(apart);
+        self.errors.push_str(&self.paint.warning(text));
+        self.errors.push('\n');
+
+        let closed = self.gutter.close();
+        if closed.is_empty() && self.width.is_some() {
+            "\r\u{1b}[K".to_owned()
+        } else {
+            closed
+        }
+    }
+
+    /// The helper waits for another one, said as the wait for `run.lock` is.
+    pub(super) fn others_run(&mut self) -> String {
+        let apart = self.apart();
+        self.errors.push_str(apart);
+        self.errors.push_str(OTHERS_RUN);
+        self.errors.push('\n');
+        String::new()
+    }
+
     pub(super) fn result(&mut self, succeeded: bool) -> String {
         let total = self
             .started
@@ -68,11 +96,15 @@ impl Show {
                 let copied: Vec<&str> = self.cut.iter().flat_map(Cut::kept).collect();
                 if copied.is_empty() {
                     let hint = self.paint.hint("the step's last lines above say why");
-                    return with_hint(error, &hint);
+                    error = with_hint(error, &hint);
                 }
 
                 for line in copied {
                     write!(error, "\n{INDENT}{line}").ok();
+                }
+
+                if self.locked.seen() {
+                    error = with_hint(error, &self.paint.hint(LOCK_HINT));
                 }
 
                 error

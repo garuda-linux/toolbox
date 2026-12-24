@@ -32,6 +32,6 @@ pub fn note(passed: &PassedOver<'_>, chosen: Editor) -> String {
         "${} is `{}`, {why}, using {} instead",
         passed.variable,
         toolbox_text::plain(passed.value),
-        chosen.names().first().copied().unwrap_or_default()
+        chosen.program().name()
     )
 }

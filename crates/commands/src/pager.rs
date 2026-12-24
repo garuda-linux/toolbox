@@ -14,6 +14,7 @@ use std::process::{Child, ChildStdin, Stdio};
 use tokio::runtime::Runtime;
 use tokio::signal::unix::{Signal, SignalKind, signal};
 use toolbox_cli::args::{Command, ConfigsCommand};
+use toolbox_plan::Toggle;
 use toolbox_plan::procedure::Program;
 
 use crate::reads::{Reads, reads};
@@ -41,6 +42,8 @@ pub struct Paged<'r> {
 struct Started {
     pager: Option<Pager>,
     writer: Box<dyn Write>,
+    /// What went to the pager, printed directly when it failed.
+    copy: Vec<u8>,
 }
 
 impl Pager {
@@ -72,11 +75,13 @@ impl Pager {
         ))
     }
 
-    /// Waits until the reader quits. Its stdin must be closed first.
-    fn wait(mut self) {
-        if let Err(error) = self.child.wait() {
-            tracing::info!("the pager could not be waited for: {error}");
-        }
+    /// Waits until the reader quits, whether it ended well. Its stdin must
+    /// be closed first.
+    fn wait(mut self) -> bool {
+        self.child
+            .wait()
+            .inspect_err(|error| tracing::info!("the pager could not be waited for: {error}"))
+            .is_ok_and(|status| status.success())
     }
 }
 
@@ -89,39 +94,59 @@ impl<'r> Paged<'r> {
         }
     }
 
-    /// Closes the pager's input, then waits until the reader quits.
+    /// Closes the pager's input, then waits until the reader quits. A
+    /// pager that failed showed nothing, so the text goes to standard
+    /// output.
     pub fn wait(self) {
-        if let Some(Started {
-            pager: Some(pager),
-            writer,
-        }) = self.started
-        {
-            drop(writer);
-            pager.wait();
+        if let Some(text) = self.unshown() {
+            io::stdout().write_all(&text).ok();
         }
     }
 
-    fn writer(&mut self) -> &mut dyn Write {
-        let started =
-            self.started
-                .get_or_insert_with(|| match Pager::open(&self.argv, self.runtime) {
-                    Some((pager, input)) => Started {
-                        pager: Some(pager),
-                        writer: Box::new(BufWriter::new(input)),
-                    },
-                    None => Started {
-                        pager: None,
-                        writer: Box::new(io::stdout()),
-                    },
-                });
+    fn unshown(self) -> Option<Vec<u8>> {
+        let Started {
+            pager: Some(pager),
+            writer,
+            copy,
+        } = self.started?
+        else {
+            return None;
+        };
 
-        &mut started.writer
+        drop(writer);
+        (!pager.wait()).then_some(copy)
+    }
+
+    fn started(&mut self) -> &mut Started {
+        self.started
+            .get_or_insert_with(|| match Pager::open(&self.argv, self.runtime) {
+                Some((pager, input)) => Started {
+                    pager: Some(pager),
+                    writer: Box::new(BufWriter::new(input)),
+                    copy: Vec::new(),
+                },
+                None => Started {
+                    pager: None,
+                    writer: Box::new(io::stdout()),
+                    copy: Vec::new(),
+                },
+            })
     }
 }
 
 impl Write for Paged<'_> {
     fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
-        self.writer().write(buf)
+        let started = self.started();
+        let written = started.writer.write(buf);
+
+        if started.pager.is_some() {
+            let taken = |count: &usize| buf.get(..*count).unwrap_or(buf);
+            started
+                .copy
+                .extend_from_slice(written.as_ref().map_or(buf, taken));
+        }
+
+        written
     }
 
     fn flush(&mut self) -> io::Result<()> {
@@ -136,7 +161,7 @@ impl Write for Paged<'_> {
 pub fn wanted(command: &Command, no_pager: bool) -> Option<Vec<String>> {
     chosen(
         command,
-        no_pager,
+        Toggle::from_on(!no_pager),
         io::stdout().is_terminal(),
         std::env::var_os(OWN).as_deref().map(text).as_deref(),
         std::env::var_os("PAGER").as_deref().map(text).as_deref(),
@@ -145,12 +170,12 @@ pub fn wanted(command: &Command, no_pager: bool) -> Option<Vec<String>> {
 
 pub fn chosen(
     command: &Command,
-    no_pager: bool,
+    wish: Toggle,
     terminal: bool,
     own: Option<&str>,
     pager: Option<&str>,
 ) -> Option<Vec<String>> {
-    if no_pager || !terminal || !pages(command) {
+    if !wish.is_on() || !terminal || !pages(command) {
         return None;
     }
 

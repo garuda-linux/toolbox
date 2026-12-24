@@ -20,7 +20,8 @@ pub enum LocalesCommand {
     #[command(after_help = "Example:\n  garuda-toolbox locales disable fr_FR.UTF-8")]
     Disable(LocaleArgs),
 
-    /// Make a locale the system's language. It is enabled too.
+    /// Make an enabled locale the system's language. Enable it first with
+    /// `locales enable`.
     #[command(
         visible_alias = "set-system",
         after_help = "Example:\n  garuda-toolbox locales system de_DE.UTF-8"
@@ -148,7 +149,7 @@ pub enum BootKey {
 pub enum ParamCommand {
     /// Add a kernel parameter.
     #[command(after_help = "Example:\n  garuda-toolbox boot param add loglevel=3")]
-    Add(ParamArgs),
+    Add(ParamAdd),
 
     /// Remove a kernel parameter.
     #[command(after_help = "Example:\n  garuda-toolbox boot param remove nowatchdog")]
@@ -156,14 +157,20 @@ pub enum ParamCommand {
 }
 
 #[derive(Debug, Args)]
+pub struct ParamAdd {
+    #[command(flatten)]
+    pub param: ParamArgs,
+
+    /// Add one that opens a root shell at boot or switches a security
+    /// layer off, such as `init=` or `selinux=0`.
+    #[arg(long)]
+    pub force: bool,
+}
+
+#[derive(Debug, Args)]
 pub struct ParamArgs {
     /// The parameter, for example `nowatchdog` or `loglevel=3`.
     pub parameter: KernelParameter,
-
-    /// Add one that opens a root shell at boot or switches a security
-    /// layer off, such as `init=` or `selinux=0`. Removing needs none.
-    #[arg(long)]
-    pub force: bool,
 
     #[command(flatten)]
     pub confirm: Confirm,
@@ -206,7 +213,7 @@ pub enum SettingsCommand {
 
     /// Change one setting. The window takes it at its next start.
     #[command(
-        after_help = "Examples:\n  garuda-toolbox settings set language de\n  \
+        after_help = "Examples:\n  garuda-toolbox settings set language de-DE\n  \
                             garuda-toolbox settings set update-check 60\n  \
                             garuda-toolbox settings set start-at-login on\n  \
                             garuda-toolbox settings set dark-scheme nord"
@@ -228,7 +235,10 @@ pub struct SettingSet {
     #[arg(value_enum)]
     pub key: SettingKey,
 
-    /// The new value, see `settings set --help`.
+    #[arg(
+        help = "The new value, `--help` names it for each key",
+        long_help = "The new value, as its key above says"
+    )]
     pub value: String,
 
     /// Print the change and stop, without changing anything.

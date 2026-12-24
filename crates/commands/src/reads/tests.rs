@@ -1,14 +1,5 @@
-use clap::Parser as _;
-use toolbox_cli::args::Cli;
-
 use super::{Reads, json_read, reads};
-
-fn command(args: &[&str]) -> toolbox_cli::args::Command {
-    Cli::try_parse_from(core::iter::once("garuda-toolbox").chain(args.iter().copied()))
-        .unwrap()
-        .command
-        .unwrap()
-}
+use crate::testing::command;
 
 fn read(args: &[&str]) -> bool {
     json_read(&command(args))

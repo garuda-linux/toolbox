@@ -5,77 +5,121 @@
 #[cfg(test)]
 mod tests;
 
+use core::slice;
 use std::borrow::Cow;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use serde::Serialize;
 use tokio::runtime::Runtime;
 use toolbox_catalog::ToggleCatalog;
 use toolbox_cli::Exit;
 use toolbox_cli::args::{Confirm, EntryArgs, KernelArgs, ReadList, TaskArgs, UnitArgs, UnitChange};
+use toolbox_cli::confirm::Typed;
 use toolbox_cli::output::{Mark, Row};
+use toolbox_core::ChangeSet;
 use toolbox_core::features::kernels::kernels_of;
-use toolbox_core::features::maintenance::page::{AUR_UPGRADE, operation_keys, repairs, upgrader};
-use toolbox_core::features::services::{asks_first as asks_first_unit, critical};
-use toolbox_plan::{Plan, Toggle, UnitName, UnitOperation, UnitScope};
+use toolbox_core::features::live::plan_chroot;
+use toolbox_core::features::maintenance::page::upgrader;
+use toolbox_core::features::maintenance::{Leftovers, RunTask, plan_now};
+use toolbox_core::features::services::file_blocks_mask;
+use toolbox_core::features::services::view::no_boot_switch;
+use toolbox_plan::{Plan, PlannedAction, Toggle, UnitName, UnitScope};
 use toolbox_services::catalogs::Catalogs;
 use toolbox_services::programs::Programs;
-use toolbox_state::services::FileState;
+use toolbox_state::packages::template_of;
+use toolbox_state::services::{ActiveState, Reload, UnitInfo};
 use toolbox_system::systemd::{Systemd, UnitList, UnitLister as _};
+use toolbox_system::{
+    Libalpm, MachineSource as _, OrphanSource as _, SystemMachine, dead_links, link_roots,
+};
 
-use super::change::{self, KernelChange, Refused, UnitLookup};
-use super::lists::listing::typed_unit;
-use super::mirrors::RANK_MIRRORS;
+use super::change::{self, FoundUnit, KernelChange, Refused, Switches, UnitLookup};
+use super::lists::listing::{shown_units, typed_unit, unescaped};
 use super::out::Listing;
 use super::terminal::Terminal;
-use super::{apply, catalogs, snapshot, system, unavailable};
+use super::{apply, catalogs, snapshot, switches, system, unavailable};
 use crate::out::Out;
 
 #[derive(Clone, Serialize)]
 struct TaskRow {
-    id: String,
+    id: &'static str,
     available: bool,
     asks_first: bool,
+    description: Cow<'static, str>,
+}
+
+impl TaskRow {
+    fn new(task: RunTask) -> Self {
+        Self {
+            id: task.key(),
+            available: task
+                .needs()
+                .is_none_or(|program| Path::new(program).exists()),
+            asks_first: task.question_id().is_some(),
+            description: about(task),
+        }
+    }
+}
+
+impl Refused {
+    /// Prints why nothing was done, as an error unless there is nothing to do.
+    pub fn say(&self, out: &mut Out<'_>) -> Exit {
+        match self {
+            Self::NothingToDo(message) => writeln!(out, "{message}"),
+            Self::Interrupted(_) => {}
+            Self::Unknown(_)
+            | Self::Usage(_)
+            | Self::Rule(_)
+            | Self::Unavailable(_)
+            | Self::Unread(_, _)
+            | Self::NoTerminal(_) => super::out::say_error(out, self.message()),
+        }
+
+        self.exit()
+    }
 }
 
 impl super::filter::Named for TaskRow {
     fn names(&self) -> impl Iterator<Item = &str> {
-        [self.id.as_str()].into_iter()
+        [self.id].into_iter()
     }
 }
 
 pub fn toggle(args: &EntryArgs, want: Toggle, runtime: &Runtime, out: &mut Out<'_>) -> Exit {
     let catalogs = catalogs();
+    switches::warn_unread(out.settings(), switches::unread(&catalogs, None));
+    let pages = toggle_pages(&catalogs);
+    let snapshot = snapshot(&catalogs);
     let planned = change::toggle(
-        &toggle_pages(&catalogs),
+        Switches {
+            catalogs: &pages,
+            desktops: &switches::session_desktops(),
+        },
         args.id.as_str(),
         want,
-        &snapshot(&catalogs),
+        &snapshot,
     );
+
+    if planned.is_ok() {
+        let ids = slice::from_ref(&args.id);
+        for note in change::staying(&pages, ids, want, &snapshot, &ChangeSet::default()) {
+            super::out::warn(out.settings(), &note);
+        }
+    }
 
     run(planned, args.confirm, None, runtime, out)
 }
 
 pub fn toggle_pages(catalogs: &Catalogs) -> Vec<&ToggleCatalog> {
-    [
-        &catalogs.components,
-        &catalogs.settings,
-        &catalogs.gaming,
-        &catalogs.setup,
-    ]
-    .into_iter()
-    .filter_map(|toggles| toggles.catalog.as_ref().ok())
-    .collect()
+    catalogs.loaded().collect()
 }
 
 pub fn app(args: &EntryArgs, want: Toggle, runtime: &Runtime, out: &mut Out<'_>) -> Exit {
     let catalogs = catalogs();
-    let planned = change::app(
-        &catalogs.apps.apps,
-        args.id.as_str(),
-        want,
-        &snapshot(&catalogs),
-    );
+    switches::warn_unread(out.settings(), &catalogs.apps.problem);
+    let snapshot = snapshot(&catalogs);
+    super::packages::warn_unread_of(out.settings(), &snapshot);
+    let planned = change::app(&catalogs.apps.apps, args.id.as_str(), want, &snapshot);
 
     run(planned, args.confirm, None, runtime, out)
 }
@@ -90,28 +134,32 @@ pub fn service(change: UnitChange, args: &UnitArgs, runtime: &Runtime, out: &mut
         Err(refused) => return run(Err(refused), args.confirm, None, runtime, out),
     };
 
-    // What the session lives on wants its name typed, as the window asks.
-    let asks = match change {
-        UnitChange::Stop => asks_first_unit(UnitOperation::Stop, unit),
-        UnitChange::Restart => asks_first_unit(UnitOperation::Restart, unit),
-        UnitChange::Mask => critical(unit),
-        UnitChange::Start
-        | UnitChange::Reload
-        | UnitChange::Enable
-        | UnitChange::Disable
-        | UnitChange::Unmask => false,
-    };
+    let planned = change::service(change, scope, unit, lookup, &system()).map_err(|refused| {
+        let links = if change == UnitChange::Disable {
+            links_left(&link_roots(scope), unit)
+        } else {
+            Vec::new()
+        };
 
-    let planned = change::service(change, scope, unit, lookup, &system())
-        .map_err(|refused| refused.hinted(unit.as_str(), known.iter().map(String::as_str)));
+        change::left_links(refused, scope, unit, &links)
+            .hinted(unit.as_str(), known.iter().map(String::as_str))
+    });
 
     run(
         planned,
         args.confirm,
-        asks.then_some(unit.as_str()),
+        change::session_unit(change, unit).as_ref(),
         runtime,
         out,
     )
+}
+
+/// The dead links of `unit`, also of one whose name the lists show as
+/// `unit`: systemd lists no deleted unit, so [`typed_unit`] cannot tell.
+fn links_left(roots: &[PathBuf], unit: &UnitName) -> Vec<PathBuf> {
+    dead_links(roots, |name| {
+        name == unit.as_str() || unescaped(name) == unit.as_str()
+    })
 }
 
 /// The unit the typed name stands for, as systemd names it, and the unit
@@ -130,18 +178,27 @@ pub fn unit_lookup<'a>(
         .map(|unit| &unit.name);
 
     let wanted = typed_unit(&args.unit, names.clone())?;
-    let known = names.map(|name| name.as_str().to_owned()).collect();
+    let known = shown_units(names);
 
-    let lookup = match &listed {
+    let lookup = match listed {
         Ok(units) => {
-            units
-                .iter()
-                .find(|unit| unit.name == *wanted)
-                .map_or(UnitLookup::Missing, |unit| UnitLookup::Found {
-                    active: unit.active,
-                    masked: unit.file_state == FileState::Masked,
-                    reload: unit.reload,
-                })
+            let listing = |name: &UnitName| units.iter().find(|unit| unit.name == *name);
+            listing(wanted).map_or_else(
+                || {
+                    template_of(wanted)
+                        .and_then(|template| listing(&template))
+                        .map_or(UnitLookup::Missing, instance)
+                },
+                |unit| {
+                    UnitLookup::Found(FoundUnit {
+                        active: unit.active,
+                        mask: unit.file_state.mask(),
+                        own_file: file_blocks_mask(unit, UnitScope::from_user(args.user)),
+                        reload: unit.reload,
+                        no_boot_switch: no_boot_switch(unit.file_state),
+                    })
+                },
+            )
         }
         Err(error) => {
             tracing::warn!("systemd's units could not be read: {error}");
@@ -150,6 +207,19 @@ pub fn unit_lookup<'a>(
     };
 
     Ok((wanted, lookup, known))
+}
+
+/// systemd loads an instance only while it is in use: an instance it does
+/// not list is stopped, with the mask and the boot switch of its
+/// template. Its own mask would be a link of its own name.
+const fn instance(template: &UnitInfo) -> UnitLookup {
+    UnitLookup::Found(FoundUnit {
+        active: ActiveState::Inactive,
+        mask: template.file_state.mask(),
+        own_file: false,
+        reload: Reload::Unknown,
+        no_boot_switch: no_boot_switch(template.file_state),
+    })
 }
 
 pub fn kernel(
@@ -175,45 +245,66 @@ pub fn kernel(
     run(planned, args.confirm, None, runtime, out)
 }
 
+/// The plan of `maintenance run aur-upgrade` with `steps`.
+fn aur_planned(steps: Vec<PlannedAction>) -> Result<Plan, Refused> {
+    if steps.is_empty() {
+        return Err(Refused::nothing("no AUR package has an update"));
+    }
+
+    Ok(Plan::new(steps))
+}
+
 pub fn task(args: &TaskArgs, runtime: &Runtime, out: &mut Out<'_>) -> Exit {
-    if args.task.as_str() == RANK_MIRRORS {
-        return super::mirrors::rank(args.confirm, runtime, out);
-    }
+    let confirm = args.confirm;
+    let task = match change::task(args.task.as_str()) {
+        Ok(task) => task,
+        Err(unknown) => return unknown.say(out),
+    };
 
-    if args.task.as_str() == AUR_UPGRADE {
-        let mut snapshot = system();
-        super::root::sudo_route(out.settings(), &mut snapshot);
-        let steps = super::aur_upgrade::of_system(out.settings(), &snapshot).after(Vec::new());
+    let planned = match task {
+        RunTask::RankMirrors => return super::mirrors::rank(confirm, runtime, out),
+        RunTask::AurUpgrade => {
+            let mut snapshot = system();
+            super::root::sudo_route(out.settings(), &mut snapshot);
+            aur_planned(super::aur_upgrade::of_system(out.settings(), &snapshot).after(Vec::new()))
+        }
+        RunTask::Operation(operation) => change::needless(operation, leftovers).map_or_else(
+            || {
+                let upgrader = upgrader(&system(), Programs::check().garuda_update);
+                Ok(plan_now(operation.task(upgrader)))
+            },
+            Err,
+        ),
+        RunTask::Chroot => Ok(plan_chroot()),
+        RunTask::Repair(repair) => Ok(repair.plan()),
+    };
 
-        return run(Ok(Plan::new(steps)), args.confirm, None, runtime, out);
-    }
+    run(
+        planned,
+        confirm,
+        change::typed_task(task).as_ref(),
+        runtime,
+        out,
+    )
+}
 
-    let snapshot = system();
-    let program = Programs::check().garuda_update;
-    match change::task(args.task.as_str(), upgrader(&snapshot, program)) {
-        Ok((plan, typed)) => run(Ok(plan), args.confirm, typed.as_deref(), runtime, out),
-        Err(refused) => run(Err(refused), args.confirm, None, runtime, out),
+/// The orphans and pacman's lock as the clean-up tasks find them.
+fn leftovers() -> Leftovers {
+    Leftovers {
+        orphans: Libalpm::system()
+            .orphans()
+            .inspect_err(|error| tracing::warn!("the orphans are unknown: {error}"))
+            .ok()
+            .map(|orphans| orphans.len()),
+        database_lock: SystemMachine::system()
+            .database_locked()
+            .inspect_err(|error| tracing::warn!("pacman's lock is unknown: {error}"))
+            .ok(),
     }
 }
 
 pub fn tasks(read: &ReadList, out: &mut Out<'_>) -> Exit {
-    let exists = |path: &Path| path.exists();
-    let common = operation_keys()
-        .chain([AUR_UPGRADE, RANK_MIRRORS])
-        .map(|id| TaskRow {
-            id: id.to_owned(),
-            available: true,
-            asks_first: false,
-        });
-
-    let rows: Vec<TaskRow> = common
-        .chain(repairs(exists).into_iter().map(|row| TaskRow {
-            asks_first: row.repair.asks_first(),
-            id: row.repair.key().to_owned(),
-            available: row.available,
-        }))
-        .collect();
-
+    let rows: Vec<TaskRow> = RunTask::all().map(TaskRow::new).collect();
     super::filter::print_all(read, &rows, out, task_listing)
 }
 
@@ -231,11 +322,7 @@ fn task_listing<'a>(rows: &[&'a TaskRow]) -> Listing<'a> {
 
             Row::new(
                 mark,
-                [
-                    Cow::from(row.id.as_str()),
-                    Cow::from(note),
-                    Cow::from(about(&row.id)),
-                ],
+                [Cow::from(row.id), Cow::from(note), row.description.clone()],
             )
         })
         .collect();
@@ -250,28 +337,14 @@ fn task_listing<'a>(rows: &[&'a TaskRow]) -> Listing<'a> {
 }
 
 /// What the task does, in the English words of the Maintenance page.
-fn about(id: &str) -> String {
-    let key = if id == RANK_MIRRORS {
-        "maintenance-tool-chaotic-mirrors-detail".to_owned()
-    } else if id == AUR_UPGRADE || operation_keys().any(|key| key == id) {
-        format!("maintenance-op-{id}-detail")
-    } else {
-        format!("maintenance-repair-{id}-detail")
-    };
-
-    let text = toolbox_services::i18n::text_or_in(&toolbox_services::i18n::FALLBACK, &key, "");
-
-    if text.is_empty() {
-        tracing::warn!("no detail text for {key}");
-    }
-
-    text
+fn about(task: RunTask) -> Cow<'static, str> {
+    toolbox_services::i18n::text_in(&toolbox_services::i18n::FALLBACK, task.detail_id())
 }
 
 pub fn run(
     planned: Result<Plan, Refused>,
     confirm: Confirm,
-    typed: Option<&str>,
+    typed: Option<&Typed>,
     runtime: &Runtime,
     out: &mut Out<'_>,
 ) -> Exit {
@@ -287,18 +360,7 @@ pub fn run(
             },
             out,
         ),
-        Err(refused @ Refused::Interrupted(_)) => refused.exit(),
-        Err(Refused::NothingToDo(_)) if confirm.json => {
-            write!(out, "{}", apply::nothing_lines());
-            Exit::Success
-        }
-        Err(refused @ Refused::NothingToDo(_)) => {
-            writeln!(out, "{}", refused.message());
-            refused.exit()
-        }
-        Err(refused) => {
-            super::out::say_error(out, refused.message());
-            refused.exit()
-        }
+        Err(Refused::NothingToDo(text)) => apply::say_nothing(confirm, &text, out),
+        Err(refused) => refused.say(out),
     }
 }

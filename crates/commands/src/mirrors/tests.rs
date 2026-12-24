@@ -1,9 +1,15 @@
+use core::sync::atomic::{AtomicBool, Ordering};
+use core::time::Duration;
+use std::sync::Arc;
+use std::time::Instant;
+
 use toolbox_cli::Exit;
 use toolbox_cli::args::Confirm;
 use toolbox_plan::{Mirrorlist, Plan, PlannedAction, RootAction, SAMPLE_MIRRORS};
 use toolbox_system::mirrors::{MirrorRanking, RankError};
 
 use super::steps;
+use crate::interrupt;
 use crate::out::{Out, OutputSettings};
 
 /// The list `rate-mirrors` saved for Chaotic-AUR.
@@ -12,10 +18,7 @@ const RANKED: &str = toolbox_plan::testing::mirrorlist::RATE_MIRRORS_CHAOTIC;
 struct Ranked;
 
 impl MirrorRanking for Ranked {
-    fn rank(
-        &self,
-        _cancel: &std::sync::Arc<core::sync::atomic::AtomicBool>,
-    ) -> Result<Mirrorlist, RankError> {
+    fn rank(&self, _cancel: &Arc<AtomicBool>) -> Result<Mirrorlist, RankError> {
         Ok(Mirrorlist::new(RANKED.to_owned()).unwrap())
     }
 }
@@ -23,13 +26,34 @@ impl MirrorRanking for Ranked {
 struct Offline;
 
 impl MirrorRanking for Offline {
-    fn rank(
-        &self,
-        _cancel: &std::sync::Arc<core::sync::atomic::AtomicBool>,
-    ) -> Result<Mirrorlist, RankError> {
+    fn rank(&self, _cancel: &Arc<AtomicBool>) -> Result<Mirrorlist, RankError> {
         Err(RankError::Failed(
             "exit status: 1: no mirror answered".to_owned(),
         ))
+    }
+}
+
+/// Ctrl+C comes while it ranks. It ends once `cancel` is set, or with a
+/// list after `within`.
+struct Pressed {
+    presses: Arc<interrupt::Presses>,
+    within: Duration,
+}
+
+impl MirrorRanking for Pressed {
+    fn rank(&self, cancel: &Arc<AtomicBool>) -> Result<Mirrorlist, RankError> {
+        self.presses.press();
+        let started = Instant::now();
+
+        while started.elapsed() < self.within {
+            if cancel.load(Ordering::Relaxed) {
+                return Err(RankError::Cancelled);
+            }
+
+            std::thread::sleep(Duration::from_millis(5));
+        }
+
+        Ranked.rank(cancel)
     }
 }
 
@@ -124,5 +148,57 @@ fn a_failed_ranking_installs_nothing() {
     let (exit, plans) = ranked_with(true, Confirm::default(), &Offline);
 
     assert_eq!(exit, Exit::Failure);
+    assert_eq!(plans, []);
+}
+
+/// The install ended well, but Ctrl+C asked for nothing more.
+#[test]
+fn a_signal_during_the_install_of_the_tool_starts_no_ranking() {
+    let runtime = tokio::runtime::Runtime::new().unwrap();
+    let presses = interrupt::listen(runtime.handle());
+    let (mut sink, mut errors) = (Vec::new(), Vec::new());
+    let mut out = Out::new(&mut sink, OutputSettings::default()).with_errors(&mut errors);
+    let mut plans = Vec::new();
+
+    let exit = steps(
+        false,
+        Confirm::default(),
+        &Ranked,
+        &mut out,
+        |plan, _out| {
+            plans.push(plan);
+            presses.press();
+            Exit::Success
+        },
+    );
+
+    assert_eq!(exit, Exit::Interrupted);
+    assert_eq!(kinds(&plans), ["install-packages"]);
+}
+
+fn ranked_when_pressed(within: Duration) -> (Exit, Vec<Plan>, Duration) {
+    let runtime = tokio::runtime::Runtime::new().unwrap();
+    let presses = interrupt::listen(runtime.handle());
+    let started = Instant::now();
+    let (exit, plans) = ranked_with(true, Confirm::default(), &Pressed { presses, within });
+
+    (exit, plans, started.elapsed())
+}
+
+#[test]
+fn a_signal_ends_the_ranking_and_installs_nothing() {
+    let (exit, plans, took) = ranked_when_pressed(Duration::from_secs(20));
+
+    assert_eq!(exit, Exit::Interrupted);
+    assert_eq!(plans, []);
+    assert!(took < Duration::from_secs(10), "{took:?}");
+}
+
+/// The install would count the signal as an old one.
+#[test]
+fn a_list_ranked_just_as_the_signal_came_is_not_installed() {
+    let (exit, plans, _) = ranked_when_pressed(Duration::ZERO);
+
+    assert_eq!(exit, Exit::Interrupted);
     assert_eq!(plans, []);
 }

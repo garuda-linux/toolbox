@@ -2,18 +2,15 @@ use toolbox_cli::Exit;
 use toolbox_cli::args::SettingKey;
 use toolbox_cli::output::GlyphEnv;
 
-use super::super::planned;
-use super::schemes;
+use super::set_at;
 use crate::out::{Out, OutputSettings};
 
 fn dry_run_under(settings: OutputSettings, key: SettingKey, value: &str) -> (Exit, String) {
     let mut written = Vec::new();
-    let exit = planned(
-        key,
-        value,
-        &schemes(),
-        &mut Out::new(&mut written, settings),
-    );
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("settings.toml");
+    let out = &mut Out::new(&mut written, settings);
+    let exit = set_at(&file, key, value, true, out);
 
     (exit, String::from_utf8(written).unwrap())
 }
@@ -59,4 +56,49 @@ fn a_dry_run_refuses_a_wrong_value_as_the_change_does() {
     assert_eq!(dry_run(SettingKey::Aur, "maybe").0, Exit::Usage);
     assert_eq!(dry_run(SettingKey::StartAtLogin, "maybe").0, Exit::Usage);
     assert_eq!(dry_run(SettingKey::StartAtLogin, "off").0, Exit::Success);
+}
+
+/// The file keeps a number, so the plan names it as `settings get` does.
+#[test]
+fn a_dry_run_names_the_value_as_it_is_kept() {
+    for typed in ["+30", "030"] {
+        let (exit, out) = dry_run(SettingKey::UpdateCheck, typed);
+
+        assert_eq!(exit, Exit::Success);
+        assert!(out.contains("set update-check to 30\n"), "{out}");
+    }
+}
+
+#[test]
+fn every_example_of_the_help_sets_its_value() {
+    let mut top = toolbox_cli::command();
+    top.build();
+    let help = top
+        .find_subcommand("settings")
+        .and_then(|settings| settings.find_subcommand("set"))
+        .and_then(clap::Command::get_after_help)
+        .unwrap()
+        .to_string();
+
+    let examples: Vec<&str> = help
+        .lines()
+        .filter(|line| line.contains("settings set"))
+        .collect();
+
+    assert!(!examples.is_empty(), "{help}");
+
+    for example in examples {
+        let words: Vec<&str> = example.split_whitespace().collect();
+        let [.., key, value] = words[..] else {
+            panic!("`{example}` names no key and value");
+        };
+
+        let key = <SettingKey as clap::ValueEnum>::from_str(key, false).unwrap();
+
+        assert_eq!(
+            dry_run_under(OutputSettings::default(), key, value).0,
+            Exit::Success,
+            "{example}"
+        );
+    }
 }

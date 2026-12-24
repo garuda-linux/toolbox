@@ -41,12 +41,16 @@ pub fn aur_steps(
     route: Result<(), RouteProblemError>,
     counter: u64,
 ) -> AurUpgrade {
-    let pending = outdated.pending_aur().ok().map(|updates| {
-        updates
-            .into_iter()
-            .map(|update| update.name)
-            .collect::<Vec<PackageName>>()
-    });
+    let pending = outdated
+        .pending_aur()
+        .inspect_err(|error| tracing::warn!("the AUR's updates could not be read: {error}"))
+        .ok()
+        .map(|updates| {
+            updates
+                .into_iter()
+                .map(|update| update.name)
+                .collect::<Vec<PackageName>>()
+        });
 
     match start(snapshot, pending.as_deref()) {
         Start::Now(upgrade) => upgrade,

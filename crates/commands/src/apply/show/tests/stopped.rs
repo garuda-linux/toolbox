@@ -1,8 +1,9 @@
-use toolbox_plan::protocol::{Mode, Outcome};
+use toolbox_plan::protocol::{Event, Mode, Outcome};
+use toolbox_services::apply::Report;
 
 use super::{
     FIRST, PLAIN, SECOND, begun, ended, finished, output, plain_run, plan_finished, run_in, shown,
-    two_started,
+    split, two_started,
 };
 
 #[test]
@@ -66,5 +67,33 @@ fn a_note_mid_line_closes_the_line_first() {
     assert_eq!(
         errors, "warning: stopping now\n",
         "notes go to standard error"
+    );
+}
+
+#[test]
+fn a_note_on_a_terminal_starts_on_a_clean_line() {
+    let mut show = run_in(PLAIN, Mode::Run).width(Some(80));
+    shown(&mut show, &[super::started(), begun(FIRST)]);
+
+    assert_eq!(show.note("stopping now"), "\r\u{1b}[K");
+    assert_eq!(
+        run_in(PLAIN, Mode::Run).note("stopping now"),
+        "",
+        "a pipe has no echo to clear"
+    );
+}
+
+/// The helper of a killed command still finishes its step.
+#[test]
+fn a_helper_that_waits_for_another_says_so_on_standard_error() {
+    let (out, errors) = split(
+        &mut plain_run(),
+        &[two_started(), Report::Step(Event::OthersRun), begun(FIRST)],
+    );
+
+    assert_eq!(out, "● Refresh the keyring  1/2\n");
+    assert_eq!(
+        errors,
+        "\nwaiting for other changes, in the window or another terminal\n"
     );
 }

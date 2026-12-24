@@ -10,31 +10,44 @@ use std::io::Write as _;
 
 use toolbox_cli::Exit;
 use toolbox_cli::args::Window;
+use toolbox_cli::suggest::did_you_mean;
 use toolbox_instance::activation::{Activation, Open};
-use toolbox_plan::{ActionName, PageName};
-use toolbox_services::instance::PageAction;
+use toolbox_plan::{ActionName, PageName, VariantArray as _};
 use toolbox_services::page::PageId;
+use toolbox_state::diagnostics::{Collector, Selection};
+use toolbox_system::{HostSource as _, SystemHost};
+
+const ONLY_DIAGNOSTICS: &str = "only `--page diagnostics` takes an action";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct OpenPage {
     pub page: PageId,
-    pub action: Option<PageAction>,
+    /// The report the Diagnostics page collects.
+    pub collect: Option<Selection>,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Opening {
     pub open: Option<OpenPage>,
+    /// `--boot-repair`, which only a window that starts with it can heed.
+    pub boot_repair: bool,
 }
 
 impl Opening {
-    /// The wish as a running window takes it over the session bus.
+    /// The wish as a running window takes it over the session bus. That
+    /// window answers `--boot-repair` as it answers a wish for the page.
     pub fn activation(&self) -> Activation {
-        let open = self.open.and_then(|open| {
+        let boot_repair = self.boot_repair.then_some(OpenPage {
+            page: PageId::BootRepair,
+            collect: None,
+        });
+
+        let open = self.open.or(boot_repair).and_then(|open| {
             Some(Open {
                 page: PageName::new(open.page.slug()).ok()?,
-                action: open.action.and_then(|PageAction::Collect(selection)| {
-                    ActionName::new(selection.as_str()).ok()
-                }),
+                action: open
+                    .collect
+                    .and_then(|selection| ActionName::new(selection.as_str()).ok()),
             })
         });
 
@@ -49,10 +62,25 @@ impl Opening {
 /// page's message is its hint, as `error_text` prints it.
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum OpeningError {
-    #[error("`{0}` is no page\n`garuda-toolbox pages` lists the page ids")]
-    NoPage(PageName),
-    #[error("`{0}` is no action of that page")]
-    NoAction(PageName),
+    #[error("`{0}` is no page\n{1}")]
+    NoPage(PageName, String),
+    #[error("`{0}` is no action of that page\n{1}")]
+    NoAction(PageName, String),
+    /// Boot Repair on an installed system, whose window hides the page.
+    #[error(
+        "Boot Repair runs on the live ISO\n\
+         to test it here, start the window with `garuda-toolbox --page boot-repair --boot-repair`"
+    )]
+    NoLiveSystem,
+}
+
+impl OpeningError {
+    pub const fn exit(&self) -> Exit {
+        match self {
+            Self::NoPage(_, _) | Self::NoAction(_, _) => Exit::Usage,
+            Self::NoLiveSystem => Exit::Unavailable,
+        }
+    }
 }
 
 /// The window needs Wayland or X11. winit's own error names neither
@@ -64,40 +92,57 @@ pub enum OpeningError {
 )]
 pub struct NoDisplay;
 
+/// Who runs the app. Root's own files would land in `/root`, and without
+/// an absolute `HOME` the settings, the queue and the log would land
+/// below `/root` or the current folder.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
+pub enum WrongUser {
+    #[error(
+        "do not run it as root\nrun it as yourself, it asks for root rights when a change needs them"
+    )]
+    Root,
+    #[error("HOME is not set to an absolute folder\nset HOME to your home folder")]
+    NoHome,
+}
+
 /// # Errors
 ///
-/// [`OpeningError`] for a page or an action this app does not have.
+/// [`OpeningError`] for a page or an action this app does not have, or a
+/// page it does not show on this system.
 pub fn opening(window: &Window) -> Result<Opening, OpeningError> {
-    let page = if window.setup_assistant {
-        Some(PageId::Setup)
-    } else {
-        window
-            .page
-            .as_ref()
-            .map(|id| {
-                id.as_ref()
-                    .parse::<PageId>()
-                    .map_err(|_unknown| OpeningError::NoPage(id.clone()))
-            })
-            .transpose()?
+    // A system that cannot tell opens the window, which finds out itself.
+    opening_on(window, || {
+        SystemHost::from_process().is_live_iso() != Ok(false)
+    })
+}
+
+fn opening_on(window: &Window, live: impl FnOnce() -> bool) -> Result<Opening, OpeningError> {
+    let Some(page) = page_of(window)? else {
+        let no_page = Opening {
+            open: None,
+            boot_repair: window.boot_repair,
+        };
+
+        return window.action.as_ref().map_or(Ok(no_page), |id| {
+            Err(OpeningError::NoAction(
+                id.clone(),
+                ONLY_DIAGNOSTICS.to_owned(),
+            ))
+        });
     };
 
-    let Some(page) = page else {
-        return window.action.as_ref().map_or_else(
-            || Ok(Opening::default()),
-            |id| Err(OpeningError::NoAction(id.clone())),
-        );
-    };
+    if page == PageId::BootRepair && !window.boot_repair && !live() {
+        return Err(OpeningError::NoLiveSystem);
+    }
 
-    let action = window
+    let collect = window
         .action
         .as_ref()
         .map(|id| match page {
             PageId::Diagnostics => id
                 .as_ref()
                 .parse()
-                .map(PageAction::Collect)
-                .map_err(|_unknown| OpeningError::NoAction(id.clone())),
+                .map_err(|_unknown| OpeningError::NoAction(id.clone(), diagnostics_actions())),
             PageId::Home
             | PageId::Setup
             | PageId::Components
@@ -116,13 +161,33 @@ pub fn opening(window: &Window) -> Result<Opening, OpeningError> {
             | PageId::BootRepair
             | PageId::Settings
             | PageId::Guide
-            | PageId::About => Err(OpeningError::NoAction(id.clone())),
+            | PageId::About => Err(OpeningError::NoAction(
+                id.clone(),
+                ONLY_DIAGNOSTICS.to_owned(),
+            )),
         })
         .transpose()?;
 
     Ok(Opening {
-        open: Some(OpenPage { page, action }),
+        open: Some(OpenPage { page, collect }),
+        boot_repair: window.boot_repair,
     })
+}
+
+fn page_of(window: &Window) -> Result<Option<PageId>, OpeningError> {
+    if window.setup_assistant {
+        return Ok(Some(PageId::Setup));
+    }
+
+    window
+        .page
+        .as_ref()
+        .map(|id| {
+            id.as_ref()
+                .parse::<PageId>()
+                .map_err(|_unknown| no_page(id))
+        })
+        .transpose()
 }
 
 /// # Errors
@@ -138,13 +203,18 @@ pub fn display(lookup: impl Fn(&str) -> Option<OsString>) -> Result<(), NoDispla
     }
 }
 
-/// The exit code of a window that did not open.
-pub fn exit_of(error: &(dyn core::error::Error + 'static)) -> Exit {
-    if error.is::<NoDisplay>() {
-        Exit::Unavailable
-    } else {
-        Exit::Failure
+/// # Errors
+///
+/// [`WrongUser`] for root, or a `HOME` that is unset or relative.
+pub fn who(root: bool, lookup: impl Fn(&str) -> Option<OsString>) -> Result<(), WrongUser> {
+    if root {
+        return Err(WrongUser::Root);
     }
+
+    toolbox_config::Paths::from_env(lookup)
+        .own_home()
+        .map(drop)
+        .ok_or(WrongUser::NoHome)
 }
 
 /// `message` as the error line of a window that did not open, also in the
@@ -153,4 +223,24 @@ pub fn refuse(message: &str, exit: Exit) -> Exit {
     tracing::error!("{message}");
     write!(std::io::stderr(), "{}", crate::error_text(message)).ok();
     exit
+}
+
+/// The closest page id as the hint, else where the ids are listed.
+fn no_page(id: &PageName) -> OpeningError {
+    let slugs = PageId::VARIANTS.iter().map(|page| page.slug());
+    let hint = did_you_mean(id.as_ref(), slugs)
+        .unwrap_or_else(|| "`garuda-toolbox pages` lists the page ids".to_owned());
+
+    OpeningError::NoPage(id.clone(), hint)
+}
+
+/// The reports the Diagnostics page collects, as `--action` names them.
+fn diagnostics_actions() -> String {
+    let actions: Vec<&str> = Collector::VARIANTS
+        .iter()
+        .map(|collector| Selection::One(*collector).as_str())
+        .chain([Selection::All.as_str()])
+        .collect();
+
+    format!("the diagnostics page takes {}", actions.join(", "))
 }

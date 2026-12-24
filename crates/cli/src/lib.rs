@@ -9,6 +9,7 @@ pub mod complete;
 pub mod confirm;
 mod exit;
 pub mod output;
+pub mod queued;
 pub mod suggest;
 
 use args::Cli;

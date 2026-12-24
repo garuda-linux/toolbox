@@ -6,22 +6,26 @@ use std::borrow::Cow;
 use serde::Serialize;
 use tokio::runtime::Runtime;
 use toolbox_cli::Exit;
-use toolbox_cli::args::{LocaleArgs, LocalesCommand, PackArgs, PacksCommand, ReadList};
+use toolbox_cli::args::{
+    LocaleArgs, LocalesCommand, LocalesList, PackArgs, PacksCommand, ReadList,
+};
 use toolbox_cli::output::{Mark, Row};
 use toolbox_core::ChangeSet;
-use toolbox_core::features::locales::view::toggle_pack;
+use toolbox_core::features::locales::view::{list_unread, system_unread, toggle_pack};
 use toolbox_core::features::locales::{
     Refusal as LocaleRefusal, all_rows, choose_system, language_packs, toggle, wanted_enabled,
 };
-use toolbox_plan::{LocaleName, PackageName, Plan, Toggle};
+use toolbox_plan::{LocaleEntry, LocaleName, PackageName, Plan, Toggle};
 use toolbox_state::Snapshot;
 use toolbox_state::parts::{InstalledPackages, SyncPackages};
 
 use super::act::run;
 use super::change::{DATABASES_UNREAD, Refused, fresh, page_edit, why};
-use super::out::Listing;
-use super::{locales, system, unavailable};
+use super::out::{Listing, warn};
+use super::{filter, listing, lists, spinner, system, unavailable};
 use crate::out::Out;
+
+const CONF_UNREAD: &str = "/etc/locale.conf could not be read";
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct PackRow {
@@ -33,14 +37,9 @@ pub struct PackRow {
 }
 
 pub fn command(command: LocalesCommand, runtime: &Runtime, out: &mut Out<'_>) -> Exit {
-    // The list reads the system behind its own spinner.
-    if let LocalesCommand::List(list) = command {
-        return locales(&list, out);
-    }
-
-    let snapshot = system();
+    let snapshot = spinner::while_reading(out.spin(), system);
     match command {
-        LocalesCommand::List(list) => locales(&list, out),
+        LocalesCommand::List(list) => print(&list, &snapshot, out),
         LocalesCommand::Enable(args) => run(
             switch(&args, Toggle::On, &snapshot),
             args.confirm,
@@ -80,12 +79,71 @@ pub fn command(command: LocalesCommand, runtime: &Runtime, out: &mut Out<'_>) ->
     }
 }
 
+fn print(list: &LocalesList, snapshot: &Snapshot, out: &mut Out<'_>) -> Exit {
+    if let Err(refused) = list_read(snapshot) {
+        return refused.say(out);
+    }
+
+    if system_unread(snapshot) {
+        warn(
+            out.settings(),
+            &format!("{CONF_UNREAD}. The locale of the system is not marked"),
+        );
+    }
+
+    let rows = lists::locales(snapshot);
+    filter::print(
+        &list.read,
+        &rows,
+        &filter::locales(list),
+        out,
+        listing::locales,
+    )
+}
+
 /// # Errors
 ///
-/// [`Refused`] for a locale glibc does not offer here, or the system's
-/// own one switched off.
+/// [`Refused::Unavailable`] when a file of the locale list could not be
+/// read, so what is enabled is not known.
+fn list_read(snapshot: &Snapshot) -> Result<(), Refused> {
+    if let Some(path) = list_unread(snapshot) {
+        return Err(Refused::Unavailable(format!(
+            "not available: {path} could not be read"
+        )));
+    }
+
+    Ok(())
+}
+
+/// # Errors
+///
+/// [`Refused::Unavailable`] when `/etc/locale.conf` could not be read, so
+/// what the system uses is not known.
+fn system_read(snapshot: &Snapshot) -> Result<(), Refused> {
+    if system_unread(snapshot) {
+        return Err(Refused::Unavailable(format!(
+            "not available: {CONF_UNREAD}"
+        )));
+    }
+
+    Ok(())
+}
+
+/// # Errors
+///
+/// [`Refused`] for a locale glibc does not offer here, the system's own
+/// one switched off, or a file that could not be read.
 pub fn switch(args: &LocaleArgs, want: Toggle, snapshot: &Snapshot) -> Result<Plan, Refused> {
-    fresh(|changes| switch_onto(args, want, snapshot, changes))
+    let state = if want.is_on() {
+        "enabled already"
+    } else {
+        "not enabled"
+    };
+
+    fresh(
+        || format!("{} is {state}", args.locale),
+        |changes| switch_onto(args, want, snapshot, changes),
+    )
 }
 
 /// # Errors
@@ -97,7 +155,24 @@ pub fn switch_onto(
     snapshot: &Snapshot,
     changes: &mut ChangeSet,
 ) -> Result<(), Refused> {
-    let entry = all_rows(snapshot, changes)
+    list_read(snapshot)?;
+    if !want.is_on() {
+        system_read(snapshot)?;
+    }
+
+    let entry = offered(args, snapshot, changes)?;
+
+    page_edit(changes, snapshot, why::locale, |changes, snapshot| {
+        toggle(&entry, want, changes, snapshot)
+    })
+}
+
+fn offered(
+    args: &LocaleArgs,
+    snapshot: &Snapshot,
+    changes: &ChangeSet,
+) -> Result<LocaleEntry, Refused> {
+    all_rows(snapshot, changes)
         .into_iter()
         .find(|row| row.entry.locale == args.locale)
         .map(|row| row.entry)
@@ -112,20 +187,19 @@ pub fn switch_onto(
                     .iter()
                     .map(String::as_str),
             )
-        })?;
-
-    page_edit(changes, snapshot, why::locale, |changes, snapshot| {
-        toggle(&entry, want, changes, snapshot)
-    })
+        })
 }
 
-/// The system's language, enabled too when it is not yet.
+/// The system's language, which must be enabled already.
 ///
 /// # Errors
 ///
 /// [`Refused`] for a name that is no locale or one the page refuses.
 pub fn system_locale(args: &LocaleArgs, snapshot: &Snapshot) -> Result<Plan, Refused> {
-    fresh(|changes| system_locale_onto(args, snapshot, changes))
+    fresh(
+        || format!("{} is the system language already", args.locale),
+        |changes| system_locale_onto(args, snapshot, changes),
+    )
 }
 
 /// # Errors
@@ -136,7 +210,9 @@ pub fn system_locale_onto(
     snapshot: &Snapshot,
     changes: &mut ChangeSet,
 ) -> Result<(), Refused> {
-    let locale = args.locale.clone();
+    list_read(snapshot)?;
+    system_read(snapshot)?;
+    let locale = offered(args, snapshot, changes)?.locale;
 
     page_edit(changes, snapshot, why::locale, |changes, snapshot| {
         choose_system(locale, changes, snapshot)
@@ -146,42 +222,45 @@ pub fn system_locale_onto(
 /// # Errors
 ///
 /// [`Refused::Unknown`] for a package that is no pack of an enabled
-/// locale.
+/// locale, [`Refused::Unavailable`] while those are not known.
 pub fn pack(args: &PackArgs, want: Toggle, snapshot: &Snapshot) -> Result<Plan, Refused> {
-    let known = pack_rows(snapshot).is_some_and(|rows| {
-        rows.iter()
-            .any(|row| row.package.as_str() == args.package.as_str())
-    });
-
-    let package = known.then(|| args.package.clone()).ok_or_else(|| {
-        Refused::Unknown(format!(
-            "`{}` is no language pack here, see `locales packs list`",
-            args.package
+    list_read(snapshot)?;
+    let package = &args.package;
+    let rows = pack_rows(snapshot).unwrap_or_default();
+    if !rows.iter().any(|row| row.package == *package) {
+        return Err(Refused::Unknown(format!(
+            "`{package}` is no language pack here, see `locales packs list`"
         ))
         .hinted(
-            args.package.as_str(),
-            pack_rows(snapshot)
-                .iter()
-                .flatten()
-                .map(|row| row.package.as_str()),
-        )
-    })?;
+            package.as_str(),
+            rows.iter().map(|row| row.package.as_str()),
+        ));
+    }
 
-    let mut changes = ChangeSet::default();
-    toggle_pack(&package, want, &mut changes, snapshot).map_err(|refused| {
-        match refused.refusal {
-            LocaleRefusal::Package(kept) => crate::packages::kept_package(
-                package.as_str(),
-                kept,
-                Some(refused.subject.as_str()),
-            ),
-            LocaleRefusal::SystemLocale
-            | LocaleRefusal::Category(_)
-            | LocaleRefusal::LastLocale
-            | LocaleRefusal::NotEnabled => Refused::page_rule(why::locale(refused.refusal)),
-        }
-    })?;
-    Ok(toolbox_core::plan(&changes))
+    let state = if want.is_on() {
+        "installed already"
+    } else {
+        "not installed"
+    };
+
+    fresh(
+        || format!("{package} is {state}"),
+        |changes| {
+            toggle_pack(package, want, changes, snapshot).map_err(|refused| match refused.refusal {
+                LocaleRefusal::Package(kept) => crate::packages::kept_package(
+                    package.as_str(),
+                    kept,
+                    Some(refused.subject.as_str()),
+                ),
+                LocaleRefusal::SystemLocale
+                | LocaleRefusal::Category(_)
+                | LocaleRefusal::LastLocale
+                | LocaleRefusal::NotEnabled
+                | LocaleRefusal::SystemUnread
+                | LocaleRefusal::PackNotListed => Refused::page_rule(why::locale(refused.refusal)),
+            })
+        },
+    )
 }
 
 /// The packs of the enabled locales, `None` without pacman's databases.
@@ -204,8 +283,12 @@ pub fn pack_rows(snapshot: &Snapshot) -> Option<Vec<PackRow>> {
 }
 
 fn packs(read: &ReadList, snapshot: &Snapshot, out: &mut Out<'_>) -> Exit {
+    if let Err(refused) = list_read(snapshot) {
+        return refused.say(out);
+    }
+
     match pack_rows(snapshot) {
-        Some(rows) => super::filter::print_all(read, &rows, out, pack_listing),
+        Some(rows) => filter::print_all(read, &rows, out, pack_listing),
         None => unavailable(DATABASES_UNREAD, out),
     }
 }

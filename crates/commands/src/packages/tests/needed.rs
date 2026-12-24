@@ -1,0 +1,48 @@
+use toolbox_core::ChangeSet;
+use toolbox_core::testing::features::packages::node;
+use toolbox_plan::Toggle;
+use toolbox_state::Snapshot;
+use toolbox_state::packages::{InstallReason, PackageGraph};
+
+use super::super::{change_onto, still_needed};
+use super::{args, snapshot};
+
+/// krita needs gimp.
+fn linked() -> Snapshot {
+    let mut system = snapshot();
+    system.insert(PackageGraph(vec![
+        node("gimp", InstallReason::Explicit, &[]),
+        node("krita", InstallReason::Explicit, &["gimp>=3"]),
+    ]));
+    system
+}
+
+#[test]
+fn a_removal_names_the_package_that_still_needs_it() {
+    let none = ChangeSet::default();
+
+    assert_eq!(
+        still_needed(&args("gimp").packages, &linked(), &none),
+        ["`gimp` is needed by `krita`, pacman removes nothing while that stays"]
+    );
+    assert_eq!(
+        still_needed(&args("krita").packages, &linked(), &none),
+        [""; 0]
+    );
+}
+
+#[test]
+fn a_package_that_goes_too_needs_nothing_anymore() {
+    let both = args("gimp krita");
+    assert_eq!(
+        still_needed(&both.packages, &linked(), &ChangeSet::default()),
+        [""; 0]
+    );
+
+    let mut queued = ChangeSet::default();
+    change_onto(&args("krita").packages, Toggle::Off, &linked(), &mut queued).unwrap();
+    assert_eq!(
+        still_needed(&args("gimp").packages, &linked(), &queued),
+        [""; 0]
+    );
+}

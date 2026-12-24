@@ -1,19 +1,25 @@
 //! The shell hooks call the binary with `COMPLETE=<shell>`, and [`run`] answers before anything else starts.
 //! A [`Source`] must be quick, never need root or the helper, and may give no names.
 
+mod nested;
+mod shell;
+mod stem;
 #[cfg(test)]
 mod tests;
+mod wanted;
 
-use std::ffi::OsStr;
+use core::iter;
+use std::ffi::{OsStr, OsString};
 use std::panic::{self, catch_unwind};
 
-use clap::ValueEnum as _;
 use clap_complete::CompleteEnv;
-use clap_complete::engine::{ArgValueCompleter, CompletionCandidate};
+use clap_complete::engine::{
+    ArgValueCompleter, CompletionCandidate, PathCompleter, ValueCompleter as _,
+};
 use clap_complete::env::Shells;
+use shell::{Quoting, quoted, requested_shell, unquoted};
 use toolbox_plan::UnitScope;
-
-use crate::args::{BootKey, SettingKey};
+use wanted::wanted;
 
 const BIN: &str = "garuda-toolbox";
 
@@ -27,25 +33,31 @@ if [ "$funcstack[1]" = "_garuda-toolbox" ]; then
 fi
 "#;
 
-const UNIT: Names = Names::Services(UnitScope::System);
+const UNIT: Names = Names::Services(UnitScope::System, Masking::Any);
+
+const UNMASKED: Names = Names::Services(UnitScope::System, Masking::Unmasked);
 
 const PLACES: &[Place] = &[
     (&[], "page", Names::Pages),
     (&["apps", "list"], "category", Names::AppCategories),
     (&["services", "show"], "unit", UNIT),
-    (&["services", "start"], "unit", UNIT),
+    (&["services", "start"], "unit", UNMASKED),
     (&["services", "stop"], "unit", UNIT),
-    (&["services", "restart"], "unit", UNIT),
+    (&["services", "restart"], "unit", UNMASKED),
     (&["services", "reload"], "unit", UNIT),
-    (&["services", "enable"], "unit", UNIT),
-    (&["services", "disable"], "unit", UNIT),
+    (&["services", "enable"], "unit", UNMASKED),
+    (&["services", "disable"], "unit", UNMASKED),
     (&["services", "mask"], "unit", UNIT),
-    (&["services", "unmask"], "unit", UNIT),
+    (
+        &["services", "unmask"],
+        "unit",
+        Names::Services(UnitScope::System, Masking::Masked),
+    ),
     (&["toggle", "show"], "id", Names::Switches),
     (&["toggle", "on"], "id", Names::Switches),
     (&["toggle", "off"], "id", Names::Switches),
     (&["apps", "install"], "id", Names::Apps),
-    (&["apps", "remove"], "id", Names::Apps),
+    (&["apps", "remove"], "id", Names::InstalledApps),
     (&["kernels", "install"], "kernel", Names::Kernels),
     (&["kernels", "remove"], "kernel", Names::InstalledKernels),
     (&["kernels", "headers"], "kernel", Names::InstalledKernels),
@@ -54,8 +66,8 @@ const PLACES: &[Place] = &[
     (&["maintenance", "run"], "task", Names::Tasks),
     (&["maintenance", "reset"], "entries", Names::ResetEntries),
     (&["locales", "enable"], "locale", Names::Locales),
-    (&["locales", "disable"], "locale", Names::Locales),
-    (&["locales", "system"], "locale", Names::Locales),
+    (&["locales", "disable"], "locale", Names::EnabledLocales),
+    (&["locales", "system"], "locale", Names::EnabledLocales),
     (&["users", "add"], "groups", Names::Groups),
     (&["users", "add"], "shell", Names::Shells),
     (&["users", "edit"], "user", Names::Users),
@@ -110,7 +122,7 @@ const PLACES: &[Place] = &[
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Names {
-    Services(UnitScope),
+    Services(UnitScope, Masking),
     Switches,
     Apps,
     Kernels,
@@ -153,6 +165,15 @@ pub enum Names {
     KernelParameters,
     /// The settings `maintenance reset` can put back.
     ResetEntries,
+    /// The apps of the catalog that are installed.
+    InstalledApps,
+    EnabledLocales,
+    /// The installed Plymouth themes.
+    PlymouthThemes,
+    /// What `settings set update-check` takes besides minutes.
+    UpdateCheckWords,
+    /// A picture file or `none`, found here rather than by a [`Source`].
+    Pictures,
 }
 
 /// The mode of the desktop a colour scheme is for.
@@ -160,6 +181,15 @@ pub enum Names {
 pub enum Shade {
     Dark,
     Light,
+}
+
+/// The units a command acts on by whether they are masked. A masked unit
+/// cannot be started or enabled.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Masking {
+    Any,
+    Unmasked,
+    Masked,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -175,9 +205,34 @@ pub type Source = fn(Names) -> Vec<String>;
 
 type Place = (&'static [&'static str], &'static str, Names);
 
-/// Call it before anything prints, logs or checks root.
-pub fn run(source: Source) {
-    CompleteEnv::with_factory(move || command(source)).complete();
+/// Call it before anything prints, logs or checks root. `true` when the
+/// process answered a completion request and ends.
+///
+/// # Errors
+///
+/// clap's error of a request it cannot answer, such as an unknown shell.
+pub fn run(source: Source) -> clap::error::Result<bool> {
+    let quoting = match std::env::var_os(VAR).filter(|shell| !shell.is_empty() && shell != "0") {
+        Some(shell) => {
+            requested_shell(&shell)?;
+            Quoting::of(&shell)
+        }
+        None => Quoting::AsIs,
+    };
+
+    let mut args: Vec<OsString> = std::env::args_os().collect();
+    if let Some(words) = args
+        .iter()
+        .position(|arg| arg == "--")
+        .and_then(|at| args.get_mut(at + 1..))
+    {
+        let last = words.len().saturating_sub(1);
+        nested::blank_window_values(words, cursor().unwrap_or(last));
+    }
+
+    let current = std::env::current_dir().ok();
+    CompleteEnv::with_factory(move || command(source, quoting))
+        .try_complete(args, current.as_deref())
 }
 
 /// The script calls the binary on the path for each Tab, so the names stay current.
@@ -203,15 +258,34 @@ pub fn registration(
     Ok(())
 }
 
-pub fn command(source: Source) -> clap::Command {
-    PLACES
+fn command(source: Source, quoting: Quoting) -> clap::Command {
+    let named = PLACES
         .iter()
         .fold(crate::command(), |command, &(path, arg, names)| {
-            let completer =
-                ArgValueCompleter::new(move |current: &OsStr| candidates(source, names, current));
+            let completer = ArgValueCompleter::new(move |current: &OsStr| {
+                candidates(source, quoting, names, current)
+            });
 
             attach(command, path, arg, completer)
-        })
+        });
+
+    let queued =
+        ArgValueCompleter::new(move |_: &OsStr| nested::queued(source, quoting, &before_cursor()));
+
+    let help = ArgValueCompleter::new(|_: &OsStr| offered(nested::help_commands(&before_cursor())));
+    let actions = ArgValueCompleter::new(|_: &OsStr| offered(nested::actions(&before_cursor())));
+    let reports = ArgValueCompleter::new(|current: &OsStr| {
+        offered(nested::reports(&current.to_string_lossy()))
+    });
+
+    let named = attach(named, &["queue", "add"], "change", queued);
+    let named = attach(named, &["help"], "command", help);
+    let named = attach(named, &[], "action", actions);
+    attach(named, &["diagnostics"], "report", reports)
+}
+
+fn offered(names: Vec<String>) -> Vec<CompletionCandidate> {
+    names.into_iter().map(CompletionCandidate::new).collect()
 }
 
 /// A place that does not exist leaves the command unchanged.
@@ -232,130 +306,88 @@ fn attach(
     }
 }
 
-/// A panicking source gives none, quietly, since the shell shows whatever a completer prints.
-fn candidates(source: Source, names: Names, current: &OsStr) -> Vec<CompletionCandidate> {
-    let words: Vec<String> = typed()
-        .into_iter()
-        .filter_map(|word| word.into_string().ok())
-        .collect();
+fn candidates(
+    source: Source,
+    quoting: Quoting,
+    names: Names,
+    current: &OsStr,
+) -> Vec<CompletionCandidate> {
+    let words = typed();
 
     let (Some(current), Some(names)) = (current.to_str(), wanted(names, &words)) else {
         return Vec::new();
     };
 
-    let hook = panic::take_hook();
-    panic::set_hook(Box::new(|_| {}));
-    let found = catch_unwind(|| source(names)).unwrap_or_default();
-    panic::set_hook(hook);
+    let current = match quoting {
+        Quoting::Bash => unquoted(current),
+        Quoting::AsIs => current.to_owned(),
+    };
 
-    matching(found, current)
+    let found = if names == Names::Pictures {
+        pictures(&current)
+    } else {
+        let hook = panic::take_hook();
+        panic::set_hook(Box::new(|_| {}));
+        // toolbox-lint: allow(catch-unwind) The shell shows whatever a completer prints, so a panicking source quietly gives no names.
+        let found = catch_unwind(|| source(names)).unwrap_or_default();
+        panic::set_hook(hook);
+        found
+    };
+
+    matching(found, &current)
         .into_iter()
+        .map(|name| match quoting {
+            Quoting::Bash => quoted(&name),
+            Quoting::AsIs => name,
+        })
         .map(CompletionCandidate::new)
+        .collect()
+}
+
+/// `none` and the files below a full path, as `boot set background` and
+/// `theme` take nothing else.
+fn pictures(current: &str) -> Vec<String> {
+    let files = if current.starts_with('/') {
+        PathCompleter::file().complete(OsStr::new(current))
+    } else {
+        Vec::new()
+    };
+
+    iter::once("none".to_owned())
+        .chain(
+            files
+                .iter()
+                .map(|file| file.get_value().to_string_lossy().into_owned()),
+        )
+        .filter(|name| name.starts_with(current))
         .collect()
 }
 
 /// The words of the command line being completed, which the hooks pass
 /// after `--`.
-fn typed() -> Vec<std::ffi::OsString> {
+fn typed() -> Vec<String> {
     std::env::args_os()
         .skip_while(|word| word != "--")
         .skip(1)
+        .filter_map(|word| word.into_string().ok())
         .collect()
 }
 
-fn wanted(names: Names, words: &[String]) -> Option<Names> {
-    match names {
-        Names::Services(_) => Some(Names::Services(UnitScope::from_user(
-            words.iter().any(|word| word == "--user"),
-        ))),
-        Names::BootValues => boot_values(words),
-        Names::SettingValues => setting_values(words),
-        Names::BootEntries => (boot_key(words) == Some(BootKey::Default)).then_some(names),
-        Names::OfferedPackages | Names::InstalledPackages => {
-            if words.iter().any(|word| word == "--aur") {
-                Some(Names::AurPackages)
-            } else {
-                Some(names)
-            }
-        }
-        Names::AurPackages
-        | Names::Switches
-        | Names::Apps
-        | Names::Kernels
-        | Names::InstalledKernels
-        | Names::Languages
-        | Names::Locales
-        | Names::Users
-        | Names::Groups
-        | Names::ConfigFiles
-        | Names::Tasks
-        | Names::Drivers
-        | Names::Pages
-        | Names::AppCategories
-        | Names::Shells
-        | Names::OnOff
-        | Names::LogLevels
-        | Names::BootKeys
-        | Names::SettingKeys
-        | Names::LanguagePacks(_)
-        | Names::ColourSchemes(_)
-        | Names::GuidePages
-        | Names::SetupChoices
-        | Names::KernelParameters
-        | Names::ResetEntries => Some(names),
+/// The words up to the one being completed, which comes last. Bash and zsh
+/// pass the words after the cursor too and name the cursor's word by its
+/// index.
+fn before_cursor() -> Vec<String> {
+    let mut words = typed();
+
+    if let Some(index) = cursor() {
+        words.truncate(index.saturating_add(1));
     }
-}
 
-/// The key of `boot set`, read as the enum the command takes.
-fn boot_key(words: &[String]) -> Option<BootKey> {
-    BootKey::from_str(after_set(words)?, false).ok()
-}
-
-/// The key of `settings set`, read as the enum the command takes.
-fn setting_key(words: &[String]) -> Option<SettingKey> {
-    SettingKey::from_str(after_set(words)?, false).ok()
-}
-
-fn boot_values(words: &[String]) -> Option<Names> {
-    match boot_key(words)? {
-        BootKey::Default => Some(Names::BootEntries),
-        BootKey::Remember
-        | BootKey::Submenus
-        | BootKey::OsProber
-        | BootKey::Quiet
-        | BootKey::Splash
-        | BootKey::MitigationsOff
-        | BootKey::Sysrq => Some(Names::OnOff),
-        BootKey::Timeout
-        | BootKey::Background
-        | BootKey::Theme
-        | BootKey::Plymouth
-        | BootKey::Editor
-        | BootKey::AutoEntries
-        | BootKey::AutoFirmware => None,
-    }
-}
-
-fn setting_values(words: &[String]) -> Option<Names> {
-    match setting_key(words)? {
-        SettingKey::StartAtLogin
-        | SettingKey::UserServices
-        | SettingKey::CopyReports
-        | SettingKey::BlurDesktop => Some(Names::OnOff),
-        SettingKey::LogLevel => Some(Names::LogLevels),
-        SettingKey::DarkScheme => Some(Names::ColourSchemes(Shade::Dark)),
-        SettingKey::LightScheme => Some(Names::ColourSchemes(Shade::Light)),
-        SettingKey::Language => Some(Names::Languages),
-        SettingKey::UpdateCheck | SettingKey::Aur => None,
-    }
-}
-
-fn after_set(words: &[String]) -> Option<&str> {
     words
-        .iter()
-        .skip_while(|word| *word != "set")
-        .nth(1)
-        .map(String::as_str)
+}
+
+fn cursor() -> Option<usize> {
+    std::env::var("_CLAP_COMPLETE_INDEX").ok()?.parse().ok()
 }
 
 fn matching(found: Vec<String>, current: &str) -> Vec<String> {

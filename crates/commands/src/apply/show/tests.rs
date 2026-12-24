@@ -1,10 +1,9 @@
 mod failed;
+mod guide;
 mod stopped;
 mod width;
 
-use core::cell::Cell;
 use core::time::Duration;
-use std::time::Instant;
 
 use toolbox_cli::output::{Glyphs, Paint, Style};
 use toolbox_core::features::console::StepKind;
@@ -13,7 +12,8 @@ use toolbox_plan::{Area, StepId};
 use toolbox_services::apply::{HelperFault, Listed, PlanId, Problem, Report};
 use toolbox_system::pkexec::Refusal;
 
-use super::{Clock, Show};
+use super::Show;
+use crate::testing::ticking;
 
 const PLAN: PlanId = PlanId::new(1);
 const FIRST: StepId = StepId::new(0);
@@ -28,17 +28,6 @@ fn listed(id: StepId, label: &'static str) -> Listed {
         label,
         area: Area::UpdateRepair,
     }
-}
-
-fn ticking(tick: Duration) -> Clock {
-    let start = Instant::now();
-    let reads = Cell::new(0_u32);
-
-    Box::new(move || {
-        let read = reads.get();
-        reads.set(read + 1);
-        start + tick * read
-    })
 }
 
 fn run_in(paint: Paint, mode: Mode) -> Show {
@@ -94,10 +83,7 @@ fn finished(outcome: Outcome) -> Report {
 }
 
 const fn plan_finished(succeeded: bool) -> Report {
-    Report::PlanFinished {
-        plan: PLAN,
-        succeeded,
-    }
+    Report::PlanFinished { succeeded }
 }
 
 fn output(data: &str) -> Report {
@@ -286,8 +272,6 @@ fn a_refusal_says_what_helps_on_a_hint_line() {
     );
 }
 
-/// Work before the plan, such as ranking mirrors, counts in the closing
-/// time, not only the steps.
 #[test]
 fn the_closing_time_counts_the_work_before_the_plan() {
     let mut show = plain_run().prepared(Duration::from_secs(120));

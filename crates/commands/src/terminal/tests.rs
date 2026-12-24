@@ -4,7 +4,7 @@ use std::io::Write as _;
 use std::os::fd::{AsFd as _, OwnedFd};
 use std::sync::mpsc;
 
-use toolbox_cli::confirm::{Interrupted, Signal};
+use toolbox_cli::confirm::{Interrupted, NoLine, Signal};
 
 use super::{
     Ahead, LINE_BYTES, Typed, Waiting, answered, read_answer, read_line_from, read_secret,
@@ -50,6 +50,29 @@ fn backspace_takes_back_the_last_character() {
     );
 }
 
+/// One byte more than a password may hold, so the password check refuses
+/// a longer secret as the stdin path does.
+#[test]
+fn a_secret_keeps_one_byte_past_the_password_room() {
+    let long = format!("{}\r", "a".repeat(LINE_BYTES + 5));
+
+    assert_eq!(typed(long.as_bytes()), Typed::Line("a".repeat(LINE_BYTES)));
+}
+
+#[test]
+fn a_secret_of_the_longest_line_takes_its_line_break_in_place() {
+    let longest = format!("{}\r", "a".repeat(LINE_BYTES));
+    let Typed::Line(mut line) = typed(longest.as_bytes()) else {
+        panic!("no line was read");
+    };
+
+    let (at, room) = (line.as_ptr(), line.capacity());
+
+    line.push('\n');
+
+    assert_eq!((line.as_ptr(), line.capacity()), (at, room));
+}
+
 #[test]
 fn control_c_cancels_and_control_d_on_an_empty_line_closes() {
     assert_eq!(typed(b"secr\x03et\r"), Typed::Cancelled);
@@ -75,9 +98,9 @@ fn piped(bytes: &[u8]) -> std::io::PipeReader {
 fn the_first_stdin_line_leaves_the_rest_of_the_input_unread() {
     let reader = piped(b"one\ntwo\n");
 
-    assert_eq!(read_line_from(reader.as_fd()), Some("one".to_owned()));
-    assert_eq!(read_line_from(reader.as_fd()), Some("two".to_owned()));
-    assert_eq!(read_line_from(reader.as_fd()), None);
+    assert_eq!(read_line_from(reader.as_fd()), Ok("one".to_owned()));
+    assert_eq!(read_line_from(reader.as_fd()), Ok("two".to_owned()));
+    assert_eq!(read_line_from(reader.as_fd()), Err(NoLine::Missing));
 }
 
 #[test]
@@ -87,18 +110,21 @@ fn a_stdin_line_of_the_password_room_is_taken_and_a_longer_one_refused() {
 
     assert_eq!(
         read_line_from(piped(fits.as_bytes()).as_fd()),
-        Some("a".repeat(LINE_BYTES))
+        Ok("a".repeat(LINE_BYTES))
     );
-    assert_eq!(read_line_from(piped(too_long.as_bytes()).as_fd()), None);
+    assert_eq!(
+        read_line_from(piped(too_long.as_bytes()).as_fd()),
+        Err(NoLine::TooLong)
+    );
 }
 
 #[test]
 fn a_stdin_line_without_its_line_end_is_taken_at_the_end_of_input() {
     assert_eq!(
         read_line_from(piped(b"half").as_fd()),
-        Some("half".to_owned())
+        Ok("half".to_owned())
     );
-    assert_eq!(read_line_from(piped(b"").as_fd()), None);
+    assert_eq!(read_line_from(piped(b"").as_fd()), Err(NoLine::Missing));
 }
 
 #[test]
@@ -145,7 +171,6 @@ fn a_hung_up_input_ends_the_wait_for_a_secret() {
     assert_eq!(got.recv_timeout(Duration::from_secs(5)), Ok(Typed::Closed));
 }
 
-/// The question waits for a whole line, and a counted signal ends the wait.
 #[test]
 fn the_question_waits_for_a_line_until_a_signal_comes() {
     let (reader, mut writer) = std::io::pipe().unwrap();

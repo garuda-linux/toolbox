@@ -60,7 +60,11 @@ fn a_file_of_an_older_version_is_ignored() {
 fn each_kind_of_name_has_its_own_file() {
     assert_ne!(super::file(Names::Apps), super::file(Names::Shells));
 
-    let stem = super::file(Names::Services(toolbox_plan::UnitScope::User));
+    let stem = super::file(Names::Services(
+        toolbox_plan::UnitScope::User,
+        toolbox_cli::complete::Masking::Masked,
+    ));
+
     let stem = stem.strip_suffix(".names").unwrap();
     assert!(
         stem.chars().all(|character| character.is_ascii_lowercase()

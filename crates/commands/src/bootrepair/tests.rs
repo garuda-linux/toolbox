@@ -137,7 +137,11 @@ fn the_systems_list_counts_the_ones_in_use() {
         Some("garuda-toolbox bootrepair regenerate <device>")
     );
 
-    assert_eq!(system_listing(&[row("/dev/sda2", true)]).hint, None);
+    assert_eq!(
+        system_listing(&[row("/dev/sda2", true)]).hint.as_deref(),
+        Some("garuda-toolbox bootrepair regenerate <device>"),
+        "the hint names the command even when every system is in use"
+    );
 }
 
 #[test]
@@ -205,4 +209,25 @@ fn the_layout_given_reaches_the_repair() {
 
     assert_eq!(layout_of(&usual), RootLayout::Subvolume);
     assert_eq!(layout_of(&chosen), RootLayout::Plain);
+}
+
+/// `--boot-repair` before the command opens the window, so the hint shows
+/// the place where the command takes it.
+#[test]
+fn the_hint_for_an_installed_system_shows_the_working_form() {
+    let hidden = RepairArgs {
+        boot_repair: false,
+        ..args("/dev/sda2")
+    };
+
+    let Refused::Rule(words) = super::offered(false, &hidden).unwrap_err() else {
+        panic!("not a page rule");
+    };
+
+    assert_eq!(
+        words,
+        "Boot Repair runs on the live ISO\n\
+         to test it here, put --boot-repair after the command, as in \
+         `garuda-toolbox bootrepair regenerate /dev/sda2 --boot-repair --trust-disk`"
+    );
 }

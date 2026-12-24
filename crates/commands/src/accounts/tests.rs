@@ -1,20 +1,21 @@
+mod edits;
 mod locks;
+mod passwords;
 
 use toolbox_cli::Exit;
 use toolbox_cli::args::{
     AddUser, Confirm, EditUser, GroupArgs, PasswordSource, RemoveUser, UserArgs,
 };
-use toolbox_cli::confirm::{Interrupted, Prompt, Signal};
-use toolbox_plan::{
-    GroupName, HomeDirectory, PlannedAction, RootAction, ShellPath, Toggle, UserName,
-};
+use toolbox_cli::confirm::{Interrupted, NoLine, Prompt, Signal};
+use toolbox_plan::{GroupName, PlannedAction, RootAction, ShellPath, Toggle, UserName};
 use toolbox_state::Snapshot;
-use toolbox_state::accounts::{Accounts, CurrentUser, Group, User};
+use toolbox_state::accounts::{Accounts, CurrentUser};
 use toolbox_state::parts::AvailableShells;
 
-use super::{add, edit, group, lock, remove};
+use super::locks::lock;
+use super::{add, edit, group, remove};
 use crate::change::Refused;
-use crate::testing::assert_refused_under_json;
+use crate::testing::{group_of, user};
 
 /// Answers with fixed lines: the secret questions get `secrets` in turn,
 /// standard input gives `stdin`.
@@ -54,30 +55,8 @@ impl Prompt for Answers {
         Ok((!self.secrets.is_empty()).then(|| self.secrets.remove(0).to_owned()))
     }
 
-    fn line(&mut self) -> Option<String> {
-        self.stdin.map(str::to_owned)
-    }
-}
-
-fn user(name: &str, uid: u32) -> User {
-    User {
-        name: UserName::new(name).unwrap(),
-        uid,
-        gid: uid,
-        gecos: toolbox_text::plain(""),
-        home: Ok(HomeDirectory::new(format!("/home/{name}")).unwrap()),
-        shell: Ok("/usr/bin/bash".parse().unwrap()),
-    }
-}
-
-fn group_of(name: &str, gid: u32, members: &[&str]) -> Group {
-    Group {
-        name: GroupName::new(name).unwrap(),
-        gid,
-        members: members
-            .iter()
-            .map(|member| UserName::new(*member).unwrap())
-            .collect(),
+    fn line(&mut self) -> Result<String, NoLine> {
+        self.stdin.map(str::to_owned).ok_or(NoLine::Missing)
     }
 }
 
@@ -298,6 +277,30 @@ fn the_running_user_cannot_lock_or_remove_itself() {
 }
 
 #[test]
+fn a_home_folder_elsewhere_is_not_deleted() {
+    let mut hopper = user("hopper", 1001);
+    hopper.home = Err(toolbox_text::plain("/opt/app"));
+    let mut system = snapshot();
+    system.insert(Accounts {
+        users: vec![hopper],
+        groups: Vec::new(),
+    });
+
+    let removal = RemoveUser {
+        user: "hopper".parse().unwrap(),
+        delete_home: true,
+        confirm: Confirm::default(),
+    };
+
+    let refused = remove(&removal, &system).unwrap_err();
+    assert_eq!(refused.exit(), Exit::PageRule);
+    assert!(
+        refused.message().contains("only a home folder below /home"),
+        "{refused:?}"
+    );
+}
+
+#[test]
 fn a_new_group_is_planned() {
     let added = GroupArgs {
         group: "media".parse().unwrap(),
@@ -355,16 +358,4 @@ fn an_admin_without_a_wheel_group_is_refused() {
     let refused = add(&add_args("grace"), &system, &mut prompt).unwrap_err();
 
     assert!(matches!(refused, Refused::Rule(_)), "{refused:?}");
-}
-
-/// A refused change under `--json` is one error object on standard error,
-/// and the exit code is the refusal's.
-#[test]
-fn a_refused_change_under_json_is_one_error_object() {
-    let me = UserArgs {
-        user: "ada".parse().unwrap(),
-        confirm: Confirm::default(),
-    };
-
-    assert_refused_under_json(lock(&me, Toggle::On, &snapshot()), Exit::PageRule);
 }

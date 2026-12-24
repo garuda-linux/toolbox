@@ -1,9 +1,16 @@
+mod catalogs;
+mod log;
+mod pacman;
+
 use std::path::PathBuf;
 
 use toolbox_cli::output::{Paint, Style};
 use toolbox_system::CallError;
 
-use super::facts::{CatalogFacts, Facts, LogFacts, PROGRAMS, Pacman, ProgramFacts, Tool, agent};
+use super::facts::{
+    BrokenCatalog, CatalogFacts, Facts, LogFacts, LogState, PROGRAMS, Pacman, ProgramFacts, Tool,
+    agent,
+};
 use super::{Check, State, checks, needs_fixing, text};
 
 fn tool(path: &str) -> Tool {
@@ -27,8 +34,10 @@ fn healthy() -> Facts {
             "/usr/share/polkit-1/actions/org.garudalinux.toolbox.policy",
         )),
         pacman: Pacman {
+            configured: Some(4),
             local: true,
-            repositories: 4,
+            synced: 4,
+            unread: Vec::new(),
         },
         programs: ProgramFacts {
             installed: PROGRAMS.to_vec(),
@@ -38,14 +47,14 @@ fn healthy() -> Facts {
         catalogs: CatalogFacts {
             dir: PathBuf::from("/usr/share/garuda-toolbox/catalog"),
             present: true,
-            loaded: 5,
-            problems: Vec::new(),
+            loaded: 15,
+            broken: Vec::new(),
         },
         log: LogFacts {
             file: Some(PathBuf::from(
                 "/home/ada/.local/state/garuda-toolbox/garuda-toolbox.log",
             )),
-            writable: true,
+            state: LogState::Writable,
         },
     }
 }
@@ -70,7 +79,7 @@ fn a_healthy_system_needs_nothing() {
 }
 
 #[test]
-fn every_part_the_brief_names_is_checked() {
+fn every_part_is_checked() {
     let found = checks(&healthy());
     for name in [
         "helper",
@@ -194,24 +203,6 @@ fn optional_programs_are_notes_and_checkupdates_is_needed() {
 }
 
 #[test]
-fn unreadable_pacman_databases_and_no_repositories_are_problems() {
-    let mut facts = healthy();
-    facts.pacman.repositories = 0;
-    let none = checks(&facts);
-    assert_eq!(find(&none, "pacman databases").state, State::Problem);
-    assert_eq!(
-        find(&none, "pacman databases").hint.as_deref(),
-        Some("sync them with a full update: garuda-toolbox update")
-    );
-
-    facts.pacman.local = false;
-    assert_eq!(
-        find(&checks(&facts), "pacman databases").state,
-        State::Problem
-    );
-}
-
-#[test]
 fn an_unreachable_bus_says_why() {
     let mut facts = healthy();
     facts.user_bus = Err(CallError::Unavailable);
@@ -226,8 +217,11 @@ fn an_unreachable_bus_says_why() {
 #[test]
 fn a_broken_catalog_and_an_unwritable_log_are_problems() {
     let mut facts = healthy();
-    facts.catalogs.problems = vec!["gaming.toml: missing field `id`".to_owned()];
-    facts.log.writable = false;
+    facts.catalogs.broken = vec![BrokenCatalog {
+        file: "gaming.toml",
+        reason: "/catalog/gaming.toml: missing field `id`".to_owned(),
+    }];
+    facts.log.state = LogState::Unwritable;
     let found = checks(&facts);
 
     let catalogs = find(&found, "catalogs");

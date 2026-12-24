@@ -17,7 +17,8 @@ use toolbox_plan::{Plan, PlannedAction, RemoteAction, RootAction, StepId, UserAc
 use toolbox_pty::Screen;
 use toolbox_services::apply::{Listed, Problem, Report};
 
-use super::said::{failed, refused};
+use super::locked::Locked;
+use super::said::{LOCK_HINT, OTHERS_RUN, failed, refused};
 use super::show::Clock;
 
 #[derive(Serialize)]
@@ -80,6 +81,9 @@ pub(super) struct Events {
     /// Output of the running step, cut into lines without escapes.
     lines: Screen,
     running: Option<StepId>,
+    /// pacman said in the running step, or in the one that failed, that its
+    /// database is locked.
+    locked: Locked,
     /// A step was cancelled or a signal stopped the run, which ends as
     /// cancelled, not as a change that did not finish.
     stopped: bool,
@@ -93,6 +97,7 @@ impl Events {
             clock,
             lines: Screen::default(),
             running: None,
+            locked: Locked::default(),
             stopped: false,
         }
     }
@@ -107,6 +112,7 @@ impl Events {
                 self.begun.insert(*step, (self.clock)());
                 self.lines = Screen::default();
                 self.running = Some(*step);
+                self.locked.forget();
                 json_line(&Line::Started {
                     step: self.number(*step),
                     of: self.steps.len(),
@@ -118,7 +124,10 @@ impl Events {
             Report::Step(Event::Rejected { reason }) => {
                 error("the helper refused the change", Some(reason))
             }
+            Report::Step(Event::OthersRun) => warning(OTHERS_RUN),
             Report::Step(Event::Accepted | Event::Waiting { step: _ } | Event::Done)
+            | Report::OthersEnded
+            | Report::CutOff
             | Report::CancelWaits => String::new(),
             Report::Problem(Problem::Refused(refusal)) => {
                 let (said, hint) = refused(*refusal);
@@ -129,13 +138,13 @@ impl Events {
                 format!("{}{said}", self.rest())
             }
             Report::Busy { plan: _ } => error("another change is still running", None),
-            Report::PlanFinished { plan: _, succeeded } => {
+            Report::PlanFinished { succeeded } => {
                 format!("{}{}", self.rest(), self.done(*succeeded))
             }
         }
     }
 
-    /// A signal stops the run, also one whose last step still ends well.
+    /// A signal came. A run whose steps all end well is done all the same.
     pub const fn stop(&mut self) {
         self.stopped = true;
     }
@@ -149,7 +158,11 @@ impl Events {
 
         format!(
             "{}{}",
-            error("the change did not finish", None),
+            error_with(
+                "the change did not finish",
+                self.locked.seen().then_some(LOCK_HINT),
+                None
+            ),
             done(false)
         )
     }
@@ -170,6 +183,7 @@ impl Events {
     /// One `output` line for each line `data` completes. The rest waits
     /// for its line break, or for the step's end.
     fn output(&mut self, step: StepId, data: &str) -> String {
+        self.locked.feed(data);
         let number = self.number(step);
 
         self.lines
@@ -260,7 +274,7 @@ pub fn error(text: &str, detail: Option<&str>) -> String {
 }
 
 /// An `error` line with its hint and the program's own words apart.
-pub(super) fn error_with(message: &str, hint: Option<&str>, detail: Option<&str>) -> String {
+fn error_with(message: &str, hint: Option<&str>, detail: Option<&str>) -> String {
     json_line(&Line::Error {
         message,
         detail: detail.filter(|detail| !detail.trim().is_empty()),
@@ -306,13 +320,22 @@ pub(super) const fn needs_typing(action: &PlannedAction) -> bool {
     )
 }
 
-/// Whether `report` ends the plan, so a quiet run stops reading there.
+/// Whether `report` ends the plan.
 pub(super) const fn finishes(report: &Report) -> bool {
-    matches!(
-        report,
-        Report::PlanFinished {
-            plan: _,
-            succeeded: _
-        }
-    )
+    matches!(report, Report::PlanFinished { succeeded: _ })
+}
+
+/// The steps that take a stop as a cancel: the AUR review cancels its
+/// capture and its question, as no build should start after a Ctrl+C.
+pub(super) fn at_once(plan: &Plan) -> Vec<StepId> {
+    plan.steps()
+        .iter()
+        .filter(|step| {
+            matches!(
+                step.action,
+                PlannedAction::User(UserAction::ReviewAur { bases: _ })
+            )
+        })
+        .map(|step| step.id)
+        .collect()
 }

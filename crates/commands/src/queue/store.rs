@@ -6,24 +6,25 @@
 mod tests;
 
 use core::cell::{Cell, OnceCell};
-use std::io::{self, Write as _};
+use std::io;
 use std::path::PathBuf;
 use std::sync::Arc;
 
 use tokio::runtime::Handle;
+use toolbox_cli::Exit;
 use toolbox_core::{ChangeSet, RegistryError, RestoreError, SAVED_VERSION, SavedChanges, domains};
 use toolbox_instance::bus::queue::{Refusal, Window};
 use toolbox_services::queue::edit::QueueEdit;
-use toolbox_services::queue::{
-    Restored, aside_path, keep_aside, lock_path, lock_with_note, read, store,
-};
+use toolbox_services::queue::{Restored, aside_path, keep_aside, lock_path, read, store};
 use toolbox_state::Snapshot;
 
 use super::said::changes;
+use crate::apply::{lock_or_stop, say_waiting};
+use crate::interrupt::{self, Stopper};
 use crate::out::{OutputSettings, warn};
 
-/// Equal when of one kind and read the same, as an I/O error has no
-/// equality of its own.
+const WAITS: &str = "waiting for the queue, a queue apply runs";
+
 #[derive(Clone, Debug, thiserror::Error)]
 pub enum StoreError {
     #[error("the window refused with {}", <&'static str>::from(*.0))]
@@ -34,38 +35,25 @@ pub enum StoreError {
     /// This build could not write its own edit for the window.
     #[error("{0}")]
     Edit(Arc<serde_json::Error>),
-    /// `changes.json`, its lock or its backup, for `--verbose`.
+    /// `changes.json`, its lock or its backup.
     #[error("{}: {error}", path.display())]
     File {
+        path: PathBuf,
+        error: Arc<io::Error>,
+    },
+    /// `changes.json` is no regular file. Nothing is written over it.
+    #[error("the queue cannot be read: {}: {error}", path.display())]
+    Read {
         path: PathBuf,
         error: Arc<io::Error>,
     },
     /// The build's own domains do not fit together, so no queue reads.
     #[error("{0}")]
     Domains(RegistryError),
+    /// A signal ended the wait for the queue, with this exit.
+    #[error("stopped while the queue was taken")]
+    Stopped(Exit),
 }
-
-impl PartialEq for StoreError {
-    fn eq(&self, other: &Self) -> bool {
-        match (self, other) {
-            (Self::Window(one), Self::Window(two)) => one == two,
-            (Self::File { path: _, error: _ }, Self::File { path: _, error: _ })
-            | (Self::Answer(_), Self::Answer(_))
-            | (Self::Edit(_), Self::Edit(_)) => self.to_string() == other.to_string(),
-            (Self::Domains(one), Self::Domains(two)) => one == two,
-            (
-                Self::Window(_)
-                | Self::Answer(_)
-                | Self::Edit(_)
-                | Self::File { path: _, error: _ }
-                | Self::Domains(_),
-                _,
-            ) => false,
-        }
-    }
-}
-
-impl Eq for StoreError {}
 
 impl StoreError {
     fn file(path: PathBuf) -> impl FnOnce(io::Error) -> Self {
@@ -101,8 +89,10 @@ pub(super) trait Store {
 
 pub struct File {
     path: PathBuf,
-    /// For the warning about changes that could not be restored, in the
-    /// form of the command's `--json`.
+    /// Hears the signals that end a wait for the queue.
+    runtime: Handle,
+    /// For the notes on standard error, in the form of the command's
+    /// `--json`.
     settings: OutputSettings,
     /// The lock [`Store::hold`] took. Edits run under it then.
     held: OnceCell<std::fs::File>,
@@ -112,8 +102,8 @@ pub struct File {
 }
 
 struct InWindow {
-    pub window: Window,
-    pub runtime: Handle,
+    window: Window,
+    runtime: Handle,
 }
 
 impl Store for File {
@@ -122,9 +112,10 @@ impl Store for File {
     }
 
     /// Restored against no system, so the file's every valid change
-    /// comes back. A broken file is an empty queue, as for the window.
+    /// comes back. A broken file is an empty queue, as for the window. A
+    /// path that leads to no file is refused.
     fn saved(&self) -> Result<SavedChanges, StoreError> {
-        Ok(self.restored().0.to_saved())
+        Ok(self.restored()?.0.to_saved())
     }
 
     fn edit(&self, edit: &QueueEdit) -> Result<(), StoreError> {
@@ -133,13 +124,10 @@ impl Store for File {
         // A second lock beside the held one would wait for itself.
         let _locked = match self.held.get() {
             Some(_held) => None,
-            None => Some(
-                lock_with_note(&self.path, waits_for_apply)
-                    .map_err(StoreError::file(lock_path(&self.path)))?,
-            ),
+            None => Some(self.lock()?),
         };
 
-        let (mut changes, restored) = self.restored();
+        let (mut changes, restored) = self.restored()?;
 
         for problem in edit.apply(&mut changes, &domains, &Snapshot::default()) {
             tracing::warn!("dropped a change for the queue: {problem}");
@@ -153,42 +141,68 @@ impl Store for File {
     }
 
     fn hold(&self) -> Result<(), StoreError> {
-        self.hold_noting(waits_for_apply)
+        if self.held.get().is_none() {
+            let held = self.lock()?;
+            self.held.get_or_init(|| held);
+        }
+
+        Ok(())
     }
 }
 
 impl File {
-    pub const fn new(path: PathBuf, settings: OutputSettings) -> Self {
+    pub const fn new(path: PathBuf, runtime: Handle, settings: OutputSettings) -> Self {
         Self {
             path,
+            runtime,
             settings,
             held: OnceCell::new(),
             warned: Cell::new(false),
         }
     }
 
-    /// [`Store::hold`], calling `waits` first when another command holds
-    /// the lock.
-    fn hold_noting(&self, waits: impl FnOnce()) -> Result<(), StoreError> {
-        if self.held.get().is_none() {
-            let held = lock_with_note(&self.path, waits)
-                .map_err(StoreError::file(lock_path(&self.path)))?;
+    fn lock(&self) -> Result<std::fs::File, StoreError> {
+        self.lock_noting(
+            || Stopper::new(interrupt::listen(&self.runtime)),
+            || say_waiting(self.settings, WAITS),
+        )
+    }
 
-            self.held.get_or_init(|| held);
-        }
-
-        Ok(())
+    /// Calls `stopper` and `waits` only when another command holds the
+    /// lock.
+    fn lock_noting(
+        &self,
+        stopper: impl FnOnce() -> Stopper,
+        waits: impl FnOnce(),
+    ) -> Result<std::fs::File, StoreError> {
+        let path = lock_path(&self.path);
+        lock_or_stop(&path, stopper, waits)
+            .map_err(StoreError::file(path))?
+            .map_err(StoreError::Stopped)
     }
 
     /// The file's queue. What could not be restored is told in one
     /// `warning:` line, as the next write would lose it unseen.
-    fn restored(&self) -> (ChangeSet, Restored) {
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError::Read`] when `changes.json` is no regular file.
+    fn restored(&self) -> Result<(ChangeSet, Restored), StoreError> {
+        if let Err(error) = toolbox_fs::require_regular(&self.path)
+            && error.kind() != io::ErrorKind::NotFound
+        {
+            return Err(StoreError::Read {
+                path: self.path.clone(),
+                error: Arc::new(error),
+            });
+        }
+
         let (changes, problems) = read(&self.path, &Snapshot::default());
         if let Some(line) = self.first_warning(&problems) {
             warn(self.settings, &line);
         }
 
-        (changes, Restored::of(&problems))
+        Ok((changes, Restored::of(&problems)))
     }
 
     /// The warning for `problems`, once per store.
@@ -249,7 +263,7 @@ pub fn open(
             window,
             runtime: runtime.clone(),
         })),
-        Ok(None) => Ok(Box::new(File::new(path, settings))),
+        Ok(None) => Ok(Box::new(File::new(path, runtime.clone(), settings))),
         Err(error) => {
             tracing::warn!("cannot tell whether the window runs: {error}");
             Err(StoreError::Window(Refusal::NoAnswer))
@@ -278,10 +292,4 @@ fn lost(problems: &[RestoreError]) -> Option<String> {
     Some(format!(
         "{line}. The old queue is kept in changes.json.bak once it changes"
     ))
-}
-
-/// An edit or `queue apply` waits silently for the lock otherwise, which
-/// looks like a hang.
-fn waits_for_apply() {
-    writeln!(io::stderr(), "waiting for the queue, a queue apply runs").ok();
 }

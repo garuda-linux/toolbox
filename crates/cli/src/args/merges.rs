@@ -28,6 +28,10 @@ pub struct MergeShow {
     /// The copy, such as `/etc/pacman.conf.pacnew`.
     #[arg(value_name = "COPY")]
     pub copy: MergeCopy,
+
+    /// Refused: it prints a diff.
+    #[arg(long, hide = true)]
+    pub json: bool,
 }
 
 #[derive(Debug, Args)]

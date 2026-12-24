@@ -15,9 +15,9 @@ use tokio::runtime::Runtime;
 use toolbox_cli::Exit;
 use toolbox_cli::args::{MergeResolveArgs, MergesCommand, Pick, ReadList};
 use toolbox_cli::output::{Mark, Row};
-use toolbox_core::ChangeSet;
 use toolbox_core::features::configs::Diff;
 use toolbox_core::features::merges::{self, Standing, choice, mark, standing};
+use toolbox_core::{ChangeSet, plan};
 use toolbox_plan::{ConfigText, FetchRefusal, MergeCopy, Resolution};
 use toolbox_state::Snapshot;
 use toolbox_state::parts::MergeCopies;
@@ -27,7 +27,7 @@ use toolbox_system::{
 use toolbox_text::OutsideText;
 
 use crate::act::run;
-use crate::change::{Refused, fresh};
+use crate::change::Refused;
 use crate::configs::{Unread, read_problem};
 use crate::names::NoHelper;
 use crate::out::{Listing, Out, say_error};
@@ -43,6 +43,7 @@ pub struct MergeRow {
 
 #[derive(Serialize)]
 struct MergeJson<'a> {
+    #[serde(rename = "id")]
     copy: &'a str,
     file: Option<&'a str>,
     kind: Option<&'static str>,
@@ -120,7 +121,11 @@ pub fn command(command: &MergesCommand, runtime: &Runtime, out: &mut Out<'_>) ->
         MergesCommand::Resolve(args) => {
             let pair = read_pair(&helped, &args.copy, &uncancelled());
             let snapshot = system();
-            let planned = fresh(|changes| onto(args, &pair, &snapshot, changes));
+            let mut changes = ChangeSet::default();
+
+            // `onto` refuses a copy that does not wait, so the plan is never
+            // empty and needs no "Nothing to do".
+            let planned = onto(args, &pair, &snapshot, &mut changes).map(|()| plan(&changes));
 
             run(planned, args.confirm, None, runtime, out)
         }
@@ -149,10 +154,12 @@ pub fn onto(
     }
 
     let (copied, current) = texts(pair).map_err(|unread| {
-        Refused::Unavailable(match unread.detail {
+        let message = match unread.detail {
             Some(detail) => format!("{}: {detail}", unread.what),
             None => unread.what,
-        })
+        };
+
+        Refused::Unread(message, unread.exit)
     })?;
 
     let resolution = match args.how.pick() {
@@ -280,7 +287,7 @@ fn show(pair: &MergePair, out: &mut Out<'_>) -> Exit {
         Ok(texts) => texts,
         Err(unread) => {
             unread.say(out);
-            return Exit::Failure;
+            return unread.exit;
         }
     };
 

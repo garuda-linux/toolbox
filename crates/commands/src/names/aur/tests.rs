@@ -106,7 +106,6 @@ fn names_read_while_the_copy_changed_are_not_kept() {
     );
 }
 
-/// A shell waits on a Tab, so it never waits on a download.
 #[test]
 fn without_a_copy_a_tab_gives_no_names_and_downloads_nothing() {
     let folder = tempfile::tempdir().unwrap();
@@ -116,8 +115,6 @@ fn without_a_copy_a_tab_gives_no_names_and_downloads_nothing() {
     assert_eq!(asked.0.load(Ordering::SeqCst), 0);
 }
 
-/// The copy can go between the look at its time and the read. The read
-/// then answers nothing instead of downloading.
 #[test]
 fn a_copy_gone_before_the_read_downloads_nothing() {
     let folder = tempfile::tempdir().unwrap();

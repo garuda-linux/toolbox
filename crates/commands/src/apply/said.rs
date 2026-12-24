@@ -4,6 +4,14 @@
 use toolbox_core::features::console::HelperFailure;
 use toolbox_system::pkexec::Refusal;
 
+/// One run changes the system at a time, so a second one waits.
+pub(super) const OTHERS_RUN: &str = "waiting for other changes, in the window or another terminal";
+
+/// pacman's own advice deletes the lock bare, also under a package
+/// manager that still runs.
+pub(super) const LOCK_HINT: &str = "if no package manager runs, \
+    `garuda-toolbox maintenance run remove-database-lock` removes the lock";
+
 /// What a failed helper means. Its own words show only with `--verbose`.
 pub(super) const fn failed(kind: HelperFailure) -> &'static str {
     match kind {

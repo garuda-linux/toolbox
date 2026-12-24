@@ -1,9 +1,10 @@
 //! The question before a change. Without a terminal nobody can answer, so a
-//! change needs `--yes` there. A change that destroys something wants its
-//! name typed.
+//! change needs `--yes` there. A change with a risk wants its name typed.
 
 #[cfg(test)]
 mod tests;
+
+use std::borrow::Cow;
 
 use crate::exit::Exit;
 
@@ -16,6 +17,8 @@ pub enum Signal {
     Interrupt,
     Terminate,
     HangUp,
+    /// Ctrl+\.
+    Quit,
 }
 
 /// A signal came at a question. The command ends with the signal's exit
@@ -31,6 +34,7 @@ impl Signal {
             Self::Interrupt => Exit::Interrupted,
             Self::Terminate => Exit::Terminated,
             Self::HangUp => Exit::HungUp,
+            Self::Quit => Exit::Quit,
         }
     }
 }
@@ -53,9 +57,22 @@ pub trait Prompt {
     }
 
     /// The first line of standard input, for `--password-stdin`.
-    fn line(&mut self) -> Option<String> {
-        None
+    ///
+    /// # Errors
+    ///
+    /// [`NoLine`] when no line came, or a longer one than a secret takes.
+    fn line(&mut self) -> Result<String, NoLine> {
+        Err(NoLine::Missing)
     }
+}
+
+/// Why [`Prompt::line`] gave no line.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NoLine {
+    /// The input ended first, could not be read or held no text.
+    Missing,
+    /// The line holds more bytes than a secret may.
+    TooLong,
 }
 
 /// Whether the question is still to be asked.
@@ -90,13 +107,31 @@ impl Consent {
     }
 }
 
+/// A change that wants its name typed instead of `y`, and the risk the
+/// question names before it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Typed {
+    pub name: String,
+    pub risk: Cow<'static, str>,
+}
+
+impl Typed {
+    /// A removal, which nothing brings back.
+    pub fn removal(name: impl Into<String>) -> Self {
+        Self {
+            name: name.into(),
+            risk: Cow::Borrowed("This cannot be undone."),
+        }
+    }
+}
+
 /// `question` asks for `y`, unless `typed` names a destructive change,
 /// which wants that name as the answer.
 pub fn consent(
     prompt: &mut dyn Prompt,
     asking: Asking,
     question: &str,
-    typed: Option<&str>,
+    typed: Option<&Typed>,
 ) -> Consent {
     if asking == Asking::Given {
         return Consent::Given;
@@ -107,8 +142,8 @@ pub fn consent(
     }
 
     let agreed = match typed {
-        Some(name) => prompt
-            .ask(&format!("This cannot be undone. Type {name} to go on: "))
+        Some(Typed { name, risk }) => prompt
+            .ask(&format!("{risk} Type {name} to go on: "))
             .is_some_and(|answer| answer.trim() == name),
         None => prompt.ask(question).is_some_and(|answer| {
             let answer = answer.trim();

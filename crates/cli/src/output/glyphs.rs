@@ -5,7 +5,7 @@
 #[cfg(test)]
 mod tests;
 
-use std::ffi::OsString;
+use std::ffi::{OsStr, OsString};
 
 use anstyle::{AnsiColor, Color};
 use toolbox_plan::Area;
@@ -15,10 +15,15 @@ use super::{BOLD, DIM};
 /// Names the set and wins over the guess.
 const VARIABLE: &str = "GARUDA_TOOLBOX_GLYPHS";
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+const SETS: [(&str, Glyphs); 3] = [
+    ("nerd", Glyphs::Nerd),
+    ("unicode", Glyphs::Unicode),
+    ("ascii", Glyphs::Ascii),
+];
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Glyphs {
     Nerd,
-    #[default]
     Unicode,
     Ascii,
 }
@@ -56,11 +61,8 @@ impl GlyphEnv {
     pub fn read(lookup: impl Fn(&str) -> Option<OsString>) -> Self {
         let value = |key: &str| lookup(key).filter(|value| !value.is_empty());
 
-        match value(VARIABLE).as_ref().and_then(|value| value.to_str()) {
-            Some("nerd") => return Self::Fixed(Glyphs::Nerd),
-            Some("unicode") => return Self::Fixed(Glyphs::Unicode),
-            Some("ascii") => return Self::Fixed(Glyphs::Ascii),
-            Some(_) | None => {}
+        if let Some(named) = value(VARIABLE).and_then(|value| named(&value)) {
+            return Self::Fixed(named);
         }
 
         let locale = ["LC_ALL", "LC_CTYPE", "LANG"].into_iter().find_map(value);
@@ -81,6 +83,20 @@ impl GlyphEnv {
         } else {
             Self::Fixed(Glyphs::Unicode)
         }
+    }
+
+    /// The warning for a value of the variable that names no set, which
+    /// the guess then stands in for.
+    pub fn unknown(lookup: impl Fn(&str) -> Option<OsString>) -> Option<String> {
+        let value = lookup(VARIABLE).filter(|value| !value.is_empty())?;
+        let names = SETS.map(|(name, _)| name).join(", ");
+
+        named(&value).is_none().then(|| {
+            format!(
+                "{VARIABLE}={} names no glyph set, it takes one of {names}",
+                value.to_string_lossy()
+            )
+        })
     }
 
     /// The set, with `nerd_font` asking fontconfig only where its answer
@@ -166,4 +182,9 @@ impl Glyph {
 
         anstyle::Style::new().fg_color(Some(Color::Ansi(hue)))
     }
+}
+
+fn named(value: &OsStr) -> Option<Glyphs> {
+    SETS.into_iter()
+        .find_map(|(name, glyphs)| (value == name).then_some(glyphs))
 }

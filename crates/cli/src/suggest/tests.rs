@@ -59,3 +59,25 @@ fn two_swapped_letters_are_one_typo() {
 fn the_name_itself_is_no_hint() {
     assert_eq!(did_you_mean("sshd.service", UNITS), None);
 }
+
+/// The suffix is no part of the typo, so it does not buy a short name
+/// more edits.
+#[test]
+fn a_short_unit_with_its_suffix_finds_no_far_name() {
+    let units = ["fwupd.service", "acpid.service", "ftpd.service"];
+
+    assert_eq!(suggest("cups.service", units), None);
+    assert_eq!(suggest("cupsd.service", units), None);
+    assert_eq!(suggest("fwpud.service", units), Some("fwupd.service"));
+}
+
+/// The charset is no part of the typo either: `xx_YY` is three edits from
+/// `ar_LY`, too far for a name of five letters.
+#[test]
+fn a_locale_far_from_every_known_one_finds_none() {
+    let locales = ["ar_LY.UTF-8", "de_DE.UTF-8", "en_US.UTF-8"];
+
+    assert_eq!(suggest("xx_YY.UTF-8", locales), None);
+    assert_eq!(suggest("en_UK.UTF-8", locales), Some("en_US.UTF-8"));
+    assert_eq!(suggest("de_DE.UTF8", locales), Some("de_DE.UTF-8"));
+}

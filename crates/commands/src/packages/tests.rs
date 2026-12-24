@@ -1,3 +1,10 @@
+mod groups;
+mod kept;
+mod left_out;
+mod needed;
+mod queued;
+mod unread;
+
 use std::collections::BTreeSet;
 
 use toolbox_cli::Exit;
@@ -8,10 +15,10 @@ use toolbox_state::packages::{
     IndexEntry, InstallReason, Installed, LocalNode, Origin, PackageDetails, PackageGraph,
     PackageIndex,
 };
-use toolbox_state::parts::{InstalledPackages, SyncPackages};
+use toolbox_state::parts::{InstalledPackages, SyncPackages, UnreadRepositories};
 use toolbox_system::{PackageIndexSource, ProbeError};
 
-use super::wish::{left_out, left_out_of};
+use super::rows::OptionalRow;
 use super::{PackageInfo, change, found, info_text, listing};
 use crate::change::Refused;
 use crate::out::{Out, OutputSettings};
@@ -33,7 +40,16 @@ impl PackageIndexSource for Index {
             }),
         };
 
+        let node = |text: &str, optional: &[&str], reason: InstallReason| LocalNode {
+            name: name(text),
+            depends: Vec::new(),
+            provides: Vec::new(),
+            optional: optional.iter().map(|&other| other.to_owned()).collect(),
+            reason,
+        };
+
         Ok(PackageIndex {
+            unread: UnreadRepositories::default(),
             entries: vec![
                 entry("babl", Some(InstallReason::Dependency)),
                 entry("gimp", Some(InstallReason::Explicit)),
@@ -41,27 +57,9 @@ impl PackageIndexSource for Index {
                 entry("leftover", Some(InstallReason::Dependency)),
             ],
             local: vec![
-                LocalNode {
-                    name: name("gimp"),
-                    depends: Vec::new(),
-                    provides: Vec::new(),
-                    optional: vec!["babl".to_owned()],
-                    reason: InstallReason::Explicit,
-                },
-                LocalNode {
-                    name: name("babl"),
-                    depends: Vec::new(),
-                    provides: Vec::new(),
-                    optional: Vec::new(),
-                    reason: InstallReason::Dependency,
-                },
-                LocalNode {
-                    name: name("leftover"),
-                    depends: Vec::new(),
-                    provides: Vec::new(),
-                    optional: Vec::new(),
-                    reason: InstallReason::Dependency,
-                },
+                node("gimp", &["babl"], InstallReason::Explicit),
+                node("babl", &[], InstallReason::Dependency),
+                node("leftover", &[], InstallReason::Dependency),
             ],
         })
     }
@@ -75,17 +73,16 @@ fn name(text: &str) -> PackageName {
     PackageName::new(text).unwrap()
 }
 
-fn search(text: Option<&str>, installed: bool, orphans: bool) -> PackagesSearch {
-    PackagesSearch {
+fn search(text: Option<&str>, only: PackagesOnly) -> Vec<super::PackageRow> {
+    let args = PackagesSearch {
         text: text.map(str::to_owned),
-        only: PackagesOnly {
-            installed,
-            orphans,
-            optional: false,
-        },
+        search: None,
+        only,
         aur: false,
         read: Read::default(),
-    }
+    };
+
+    found(&args, &Index).unwrap().0
 }
 
 fn names(rows: &[super::PackageRow]) -> Vec<&str> {
@@ -116,37 +113,57 @@ fn snapshot() -> Snapshot {
 
 #[test]
 fn a_search_looks_at_every_package_unless_told_otherwise() {
-    let all = found(&search(None, false, false), &Index).unwrap();
+    let all = search(None, PackagesOnly::default());
     assert_eq!(names(&all), ["babl", "gimp", "inkscape", "leftover"]);
 
-    let text = found(&search(Some("INK"), false, false), &Index).unwrap();
+    let text = search(Some("INK"), PackagesOnly::default());
     assert_eq!(names(&text), ["inkscape"]);
 
-    let installed = found(&search(None, true, false), &Index).unwrap();
-    assert_eq!(names(&installed), ["babl", "gimp", "leftover"]);
-
-    let orphans = found(&search(None, false, true), &Index).unwrap();
-    assert_eq!(names(&orphans), ["leftover"]);
-
-    let only_optional = PackagesSearch {
-        only: PackagesOnly {
-            optional: true,
-            ..PackagesOnly::default()
-        },
-        ..search(None, false, false)
+    let installed = PackagesOnly {
+        installed: true,
+        ..PackagesOnly::default()
     };
 
-    let optional = found(&only_optional, &Index).unwrap();
+    let installed = search(None, installed);
+    assert_eq!(names(&installed), ["babl", "gimp", "leftover"]);
+
+    let orphans = PackagesOnly {
+        orphans: true,
+        ..PackagesOnly::default()
+    };
+
+    let orphans = search(None, orphans);
+    assert_eq!(names(&orphans), ["leftover"]);
+
+    let optional = PackagesOnly {
+        optional: true,
+        ..PackagesOnly::default()
+    };
+
+    let optional = search(None, optional);
     assert_eq!(names(&optional), ["babl"], "babl is optional for gimp");
 }
 
 #[test]
 fn the_listing_marks_installed_packages_and_counts_them() {
-    let rows = found(&search(None, false, false), &Index).unwrap();
+    let rows = search(None, PackagesOnly::default());
     let listing = listing(&rows);
 
     assert_eq!(listing.summary.as_deref(), Some("4, 3 installed"));
     assert_eq!(listing.rows[2].cells[0], "inkscape");
+}
+
+/// JSON has both versions, so the text names the newer one too.
+#[test]
+fn an_installed_package_with_a_newer_version_shows_both() {
+    let mut rows = search(None, PackagesOnly::default());
+    rows[1].version = "1.0-2".to_owned();
+
+    let listing = listing(&rows);
+
+    assert_eq!(listing.rows[1].cells[1], "1.0-1 -> 1.0-2");
+    assert_eq!(listing.rows[0].cells[1], "1.0-1");
+    assert_eq!(listing.rows[2].cells[1], "1.0-1");
 }
 
 #[test]
@@ -184,29 +201,6 @@ fn several_packages_are_removed_in_one_step() {
 }
 
 #[test]
-fn a_package_that_is_as_asked_already_is_left_out_of_the_others() {
-    assert_eq!(removed("inkscape gimp"), ["gimp"]);
-    assert_eq!(
-        left_out(&args("inkscape gimp").packages, Toggle::Off, &snapshot()),
-        ["`inkscape` is not installed, it is left out"]
-    );
-}
-
-/// The refusal says what is wrong, so no package is named as left out
-/// of a change that does not run.
-#[test]
-fn a_refused_change_leaves_nothing_out() {
-    let typed = args("inkscape gimp nosuch");
-    let planned = change(&typed, Toggle::On, &snapshot());
-
-    assert!(planned.is_err(), "{planned:?}");
-    assert_eq!(
-        left_out_of(&planned, &typed.packages, Toggle::On, &snapshot()),
-        Vec::<String>::new()
-    );
-}
-
-#[test]
 fn a_change_the_system_has_already_is_nothing_to_do() {
     assert!(matches!(
         change(&args("gimp"), Toggle::On, &snapshot()),
@@ -216,6 +210,17 @@ fn a_change_the_system_has_already_is_nothing_to_do() {
         change(&args("inkscape"), Toggle::Off, &snapshot()),
         Err(Refused::NothingToDo(
             "Nothing to do: `inkscape` is not installed.".to_owned()
+        ))
+    );
+}
+
+/// One name is named, several are counted, as cli.md says.
+#[test]
+fn several_packages_the_system_has_already_are_nothing_to_do_together() {
+    assert_eq!(
+        change(&args("gimp krita"), Toggle::On, &snapshot()),
+        Err(Refused::NothingToDo(
+            "Nothing to do: every package is installed already.".to_owned()
         ))
     );
 }
@@ -232,13 +237,14 @@ fn a_package_no_repository_offers_is_unknown_with_a_hint() {
 
 #[test]
 fn without_the_databases_the_change_is_unavailable() {
-    assert!(matches!(
-        change(&args("gimp"), Toggle::Off, &Snapshot::default()),
-        Err(Refused::Unavailable(_) | Refused::NothingToDo(_))
-    ));
+    for want in [Toggle::On, Toggle::Off] {
+        assert!(matches!(
+            change(&args("gimp"), want, &Snapshot::default()),
+            Err(Refused::Unavailable(_))
+        ));
+    }
 }
 
-/// The package name is a plain string in JSON.
 #[test]
 fn a_package_row_as_json_keeps_its_name_as_a_string() {
     use super::PackageRow;
@@ -276,7 +282,7 @@ fn an_installed_package_names_its_reason_in_json() {
 #[test]
 fn the_facts_name_every_field() {
     let info = PackageInfo {
-        name: PackageName::new("gimp").unwrap(),
+        name: name("gimp"),
         description: toolbox_text::plain("About gimp"),
         version: "1.0-1".to_owned(),
         repository: Some("extra".to_owned()),
@@ -285,7 +291,16 @@ fn the_facts_name_every_field() {
         licenses: vec![toolbox_text::plain("GPL-3.0-or-later")],
         groups: Vec::new(),
         depends: vec!["gegl".to_owned()],
-        optional: Vec::new(),
+        optional: vec![
+            OptionalRow {
+                name: name("babl"),
+                reason: Some(toolbox_text::plain("for images")),
+            },
+            OptionalRow {
+                name: name("gutenprint"),
+                reason: None,
+            },
+        ],
         required_by: Vec::new(),
         provides: Vec::new(),
         conflicts: Vec::new(),
@@ -298,15 +313,19 @@ fn the_facts_name_every_field() {
     for fact in ["extra", "2.0 KiB", "GPL-3.0-or-later", "depends on", "gegl"] {
         assert!(text.contains(fact), "{fact} in {text}");
     }
+
+    assert!(text.contains("babl: for images, gutenprint"), "{text}");
+    assert!(!text.contains("gutenprint:"), "{text}");
+
+    let json = serde_json::to_string(&info.optional).unwrap();
+    assert_eq!(
+        json,
+        r#"[{"id":"babl","reason":"for images"},{"id":"gutenprint","reason":null}]"#
+    );
 }
 
-/// A change the databases refuse under `--json` is one JSON Lines error on
-/// standard output, with the unavailable exit code.
-#[test]
-fn a_refused_package_change_under_json_is_one_error_object() {
-    let planned = change(&args("gimp"), Toggle::On, &Snapshot::default());
-
-    crate::testing::assert_refused_under_json(planned, Exit::Unavailable);
+fn no_groups(_: &PackageName) -> BTreeSet<PackageName> {
+    BTreeSet::new()
 }
 
 /// A name no database has is unknown on this system, as any other name is.
@@ -322,8 +341,25 @@ fn a_package_no_database_has_is_shown_as_unavailable() {
     let exit = super::show(
         &args,
         &Index,
+        &no_groups,
         &mut Out::new(&mut out, OutputSettings::default()),
     );
 
     assert_eq!(exit, Exit::Unavailable);
+}
+
+#[test]
+fn a_typo_of_a_package_hints_at_the_close_name() {
+    let args = PackageShow {
+        package: name("inkscap"),
+        aur: false,
+        read: Read::default(),
+    };
+
+    let (_, _, kept) =
+        crate::testing::under_json(|out| super::show(&args, &Index, &no_groups, out));
+
+    let said = serde_json::to_value(&kept[0]).unwrap();
+
+    assert_eq!(said["hint"], "did you mean `inkscape`?");
 }

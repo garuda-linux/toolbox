@@ -1,11 +1,13 @@
 use toolbox_cli::args::Confirm;
+use toolbox_cli::confirm::Typed;
 use toolbox_cli::output::{Glyphs, Paint, Style};
 use toolbox_plan::{
     PackageName, Plan, PlannedAction, RootAction, ShellPath, TargetList, UserAction, UserName,
 };
 
-use super::{planned, planned_out, question, tree};
+use super::{planned, planned_out, question, tree, unasked_risk};
 use crate::out::{Out, OutputSettings};
+use crate::testing::{JSON_DRY, JSON_YES};
 
 fn shell_change() -> Plan {
     Plan::new([PlannedAction::Root(RootAction::SetShell {
@@ -19,6 +21,7 @@ fn each_part_of_a_step_has_its_own_line_under_the_first() {
     assert_eq!(
         planned(Paint::new(Style::Plain), &shell_change()),
         "Planned  (1 step)\n\n  \
+         check that ada is an ordinary account (id 1000 to 60000)\n    \
          check that /usr/bin/fish is listed in /etc/shells\n    \
          chsh -s /usr/bin/fish -- ada\n"
     );
@@ -72,6 +75,7 @@ fn a_change_shows_its_plan_as_a_tree_of_labelled_steps() {
          ├─ Refresh the keyring\n\
          │  pacman-key --refresh-keys\n\
          ├─ Change a login shell\n\
+         │  check that ada is an ordinary account (id 1000 to 60000)\n\
          │  check that /usr/bin/fish is listed in /etc/shells\n\
          │  chsh -s /usr/bin/fish -- ada\n\
          └─ Generate the GRUB menu\n\
@@ -113,4 +117,37 @@ fn nerd_glyphs_show_each_step_s_area_icon_before_its_label() {
          └─ \u{f0ad} Refresh the keyring\n\
          \x20  pacman-key --refresh-keys\n"
     );
+}
+
+/// A command line wider than the terminal ends in `…` as a step's output
+/// does, a pipe keeps it whole.
+#[test]
+fn a_command_line_wider_than_the_terminal_is_cut() {
+    let plan = Plan::new([PlannedAction::Root(RootAction::GenerateGrubConfig)]);
+
+    assert_eq!(
+        tree(Paint::new(Style::Plain).width(Some(24)), &plan),
+        "◆ Plan · 1 step\n└─ Generate the GRUB menu\n   LANG=<locale.conf> g…\n"
+    );
+    assert!(
+        tree(Paint::new(Style::Plain), &plan).contains("/boot/grub/grub.cfg\n"),
+        "no width, no cut"
+    );
+}
+
+#[test]
+fn a_dry_run_names_the_risk_its_question_would() {
+    let typed = Typed::removal("alice");
+    let dry = Confirm {
+        json: false,
+        ..JSON_DRY
+    };
+
+    assert_eq!(
+        unasked_risk(dry, Some(&typed), 1),
+        Some("This cannot be undone.")
+    );
+    assert_eq!(unasked_risk(dry, Some(&typed), 0), None, "nothing to do");
+    assert_eq!(unasked_risk(dry, None, 1), None);
+    assert_eq!(unasked_risk(JSON_YES, Some(&typed), 1), None);
 }

@@ -1,5 +1,9 @@
+mod agent;
 mod cancel;
+mod echo;
+mod ended;
 mod json;
+mod unasked;
 
 use std::collections::VecDeque;
 use std::sync::Arc;
@@ -7,7 +11,7 @@ use std::sync::Arc;
 use tokio::process::Command as Process;
 use toolbox_cli::Exit;
 use toolbox_cli::args::Confirm;
-use toolbox_cli::confirm::Prompt;
+use toolbox_cli::confirm::{Prompt, Typed};
 use toolbox_plan::protocol::{Event, Failure, Mode, Outcome, encode};
 use toolbox_plan::{
     Plan, Questions, RemoteAction, RootAction, StepId, Upgrader, UserAction, VariantArray as _,
@@ -16,6 +20,8 @@ use toolbox_services::apply::Launcher;
 
 use super::carry_out;
 use crate::out::{Out, OutputSettings};
+
+const NO_AGENT: &str = "Error executing command as another user: No authentication agent found.";
 
 struct Script(String);
 
@@ -188,7 +194,7 @@ fn an_empty_plan_has_nothing_to_ask() {
     let (exit, out) = run(Plan::new([]), false, &mut terminal(&[]), Outcome::Succeeded);
 
     assert_eq!(exit, Exit::Success);
-    assert_eq!(out, "Nothing to do\n");
+    assert_eq!(out, "Nothing to do: the system is as asked already.\n");
 }
 
 fn through(words: &'static str, prompt: &mut Answers) -> (Exit, String) {
@@ -202,14 +208,11 @@ fn through(words: &'static str, prompt: &mut Answers) -> (Exit, String) {
 
 #[test]
 fn without_a_polkit_agent_a_terminal_asks_through_sudo() {
-    let (exit, out) = through(
-        "Error executing command as another user: No authentication agent found.",
-        &mut terminal(&[]),
-    );
+    let (exit, out) = through(NO_AGENT, &mut terminal(&[]));
 
     assert_eq!(exit, Exit::Success, "{out}");
     assert!(
-        out.contains("\nwarning: pkexec is not available, asking through sudo\n"),
+        out.contains("\nwarning: no polkit agent can ask for the password, asking through sudo\n"),
         "{out}"
     );
     assert!(out.contains("keyring refreshed"), "{out}");
@@ -221,7 +224,10 @@ fn a_pkexec_that_cannot_run_falls_back_to_sudo() {
     let (exit, out) = through("pkexec must be setuid root", &mut terminal(&[]));
 
     assert_eq!(exit, Exit::Success, "{out}");
-    assert!(out.contains("asking through sudo"), "{out}");
+    assert!(
+        out.contains("\nwarning: pkexec is not available, asking through sudo\n"),
+        "{out}"
+    );
 }
 
 #[test]
@@ -237,10 +243,7 @@ fn a_denied_password_is_never_asked_again_through_sudo() {
 
 #[test]
 fn without_a_terminal_sudo_is_never_asked() {
-    let (exit, out) = through(
-        "Error executing command as another user: No authentication agent found.",
-        &mut without_terminal(),
-    );
+    let (exit, out) = through(NO_AGENT, &mut without_terminal());
 
     assert_ne!(exit, Exit::Success, "{out}");
     assert!(!out.contains("sudo"), "{out}");
@@ -261,7 +264,7 @@ fn a_dry_run_prints_the_plan_and_never_asks_or_runs() {
     let exit = carry_out(
         plan(),
         confirm,
-        Some("alice"),
+        Some(&Typed::removal("alice")),
         runtime.handle(),
         helper(Outcome::Succeeded),
         &mut piped,
@@ -366,8 +369,6 @@ fn a_step_that_asks_is_refused_without_a_terminal() {
     assert_eq!(answered, Exit::Success);
 }
 
-/// The repair scripts garuda-update fetches ask "Are you sure?" themselves,
-/// all but the keyring one.
 #[test]
 fn a_remote_repair_that_asks_is_refused_without_a_terminal() {
     let repair = |action| {

@@ -1,12 +1,65 @@
-//! What the tests of several commands share: a run under a change's
-//! `--json`.
+//! What the tests of several commands share.
 
+use core::cell::Cell;
+use core::time::Duration;
+use std::time::Instant;
+
+use clap::Parser as _;
+use toolbox_aur::{AurError, AurSource};
 use toolbox_cli::Exit;
-use toolbox_cli::args::Confirm;
-use toolbox_plan::Plan;
+use toolbox_cli::args::{Cli, Command, Confirm};
+use toolbox_plan::{GroupName, HomeDirectory, Plan, UserName};
+use toolbox_state::accounts::{Group, User};
+use toolbox_state::aur::{AurIndex, AurPackage};
 
 use crate::change::Refused;
 use crate::out::{Json, Out, OutputSettings, Said, kept_errors};
+
+pub const JSON: Confirm = Confirm {
+    yes: false,
+    dry_run: false,
+    json: true,
+};
+
+pub const JSON_YES: Confirm = Confirm { yes: true, ..JSON };
+
+pub const JSON_DRY: Confirm = Confirm {
+    dry_run: true,
+    ..JSON
+};
+
+pub struct NoAur;
+
+impl AurSource for NoAur {
+    fn index(&self) -> Result<AurIndex, AurError> {
+        Err(AurError::Waiting {
+            next: jiff::Timestamp::UNIX_EPOCH,
+        })
+    }
+}
+
+/// A package of the AUR that asks for nothing.
+pub fn aur_package(text: &str) -> AurPackage {
+    AurPackage {
+        name: text.parse().unwrap(),
+        version: toolbox_text::plain("1-1"),
+        description: toolbox_text::plain(""),
+        url: None,
+        votes: 0,
+        popularity: 0.0,
+        out_of_date: None,
+        maintainer: None,
+        first_submitted: None,
+        last_modified: None,
+        depends: Vec::new(),
+        make_depends: Vec::new(),
+        opt_depends: Vec::new(),
+        provides: Vec::new(),
+        conflicts: Vec::new(),
+        licenses: Vec::new(),
+        keywords: Vec::new(),
+    }
+}
 
 /// What `say` leaves under a change's `--json`: what it returned,
 /// standard output and the errors kept for standard error.
@@ -28,28 +81,50 @@ pub fn under_json<T>(say: impl FnOnce(&mut Out<'_>) -> T) -> (T, String, Vec<Sai
 /// output and the error objects for standard error.
 pub fn run_json(planned: Result<Plan, Refused>) -> (Exit, String, String) {
     let runtime = tokio::runtime::Runtime::new().unwrap();
-    let confirm = Confirm {
-        yes: true,
-        json: true,
-        ..Confirm::default()
-    };
-
     let (exit, stdout, kept) =
-        under_json(|out| crate::act::run(planned, confirm, None, &runtime, out));
+        under_json(|out| crate::act::run(planned, JSON_YES, None, &runtime, out));
 
     (exit, stdout, kept_errors(&kept, exit))
 }
 
-/// `planned` under `--json` ends with `exit` and one error object on
-/// standard error, nothing on standard output.
-pub fn assert_refused_under_json(planned: Result<Plan, Refused>, exit: Exit) {
-    let (ended, stdout, stderr) = run_json(planned);
+/// The command that `args` name, without the program in front.
+pub fn command(args: &[&str]) -> Command {
+    Cli::try_parse_from(core::iter::once("garuda-toolbox").chain(args.iter().copied()))
+        .unwrap()
+        .command
+        .unwrap()
+}
 
-    assert_eq!(ended, exit);
-    assert_eq!(stdout, "");
-    assert!(
-        stderr.starts_with(r#"{"schema":1,"error":{"message":"#),
-        "{stderr}"
-    );
-    assert_eq!(stderr.lines().count(), 1, "{stderr}");
+/// A clock that is `tick` further at each look.
+pub fn ticking(tick: Duration) -> Box<dyn Fn() -> Instant> {
+    let start = Instant::now();
+    let reads = Cell::new(0_u32);
+
+    Box::new(move || {
+        let read = reads.get();
+        reads.set(read + 1);
+        start + tick * read
+    })
+}
+
+pub fn user(name: &str, uid: u32) -> User {
+    User {
+        name: UserName::new(name).unwrap(),
+        uid,
+        gid: uid,
+        gecos: toolbox_text::plain(""),
+        home: Ok(HomeDirectory::new(format!("/home/{name}")).unwrap()),
+        shell: Ok("/usr/bin/bash".parse().unwrap()),
+    }
+}
+
+pub fn group_of(name: &str, gid: u32, members: &[&str]) -> Group {
+    Group {
+        name: GroupName::new(name).unwrap(),
+        gid,
+        members: members
+            .iter()
+            .map(|member| UserName::new(*member).unwrap())
+            .collect(),
+    }
 }

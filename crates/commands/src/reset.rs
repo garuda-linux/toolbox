@@ -14,14 +14,15 @@ use toolbox_catalog::{SKEL_ROOT, SkelCatalog, SkelEntry};
 use toolbox_cli::Exit;
 use toolbox_cli::args::{Confirm, ReadList, ResetArgs, ResetList};
 use toolbox_cli::confirm::Prompt;
-use toolbox_cli::output::{Mark, Row};
+use toolbox_cli::output::{Glyphs, Mark, Row};
 use toolbox_config::Paths;
-use toolbox_plan::EntryId;
+use toolbox_plan::{Area, EntryId};
 use toolbox_system::skel::shelf::{
     Copying, Outcome, Pending, SkelRow, offered, pending, replaces_any, reset,
 };
 
 use crate::act::run;
+use crate::apply::Branch;
 use crate::change::Refused;
 use crate::interrupt::Ask;
 use crate::out::{Listing, Out, unavailable};
@@ -30,8 +31,8 @@ use crate::{catalogs, filter};
 
 /// Where the settings come from and where they go.
 struct Folders<'a> {
-    pub skel_root: &'a Path,
-    pub home: &'a Path,
+    skel_root: &'a Path,
+    home: &'a Path,
 }
 
 #[derive(Clone, Serialize)]
@@ -49,8 +50,13 @@ impl filter::Named for ResetRow {
 }
 
 pub fn command(args: &ResetArgs, runtime: &Runtime, out: &mut Out<'_>) -> Exit {
-    let Some(catalog) = catalogs().skel else {
-        return unavailable("the settings that can be reset could not be read", out);
+    let catalog = match catalogs().skel {
+        Ok(catalog) => catalog,
+        Err(problem) => {
+            let cause = problem.detail();
+            let what = "the settings that can be reset could not be read";
+            return unavailable(&format!("{what}: {cause}"), out);
+        }
     };
 
     let paths = Paths::from_process();
@@ -171,53 +177,31 @@ fn carry_out(
         .collect();
 
     if pending.is_empty() {
-        if confirm.json {
-            write!(out, "{}", crate::apply::nothing_lines());
-        } else {
-            writeln!(out, "Nothing to do: the settings are the defaults already.");
-        }
-
-        return Exit::Success;
+        let text = "Nothing to do: the settings are the defaults already.";
+        return crate::apply::say_nothing(confirm, text, out);
     }
 
+    let copy = |copy: &Pending| {
+        let file = copy.file.display();
+        format!("copy {}/{file} to ~/{file}", folders.skel_root.display())
+    };
+
+    let glyphs = crate::apply::glyphs(out.settings().glyphs, !confirm.json);
     if confirm.json {
         let commands: Vec<Vec<String>> = pending
             .iter()
-            .map(|files| {
-                files
-                    .iter()
-                    .map(|copy| {
-                        let file = copy.file.display();
-                        format!("copy {}/{file} to ~/{file}", folders.skel_root.display())
-                    })
-                    .collect()
-            })
+            .map(|files| files.iter().map(copy).collect())
             .collect();
 
         write!(out, "{}", crate::apply::plan_line(&commands));
     } else {
-        let paint = out.paint();
-        writeln!(out, "{}", paint.title("Reset settings", None));
-        for file in pending.iter().flatten() {
-            let new = match file.copying {
-                Copying::New => "  (new)",
-                Copying::Replacing => "",
-            };
-
-            writeln!(
-                out,
-                "{}",
-                paint.item(&format!("~/{}{new}", file.file.display()))
-            );
-        }
-
-        if replaces_any(pending.iter().flatten()) {
-            let hint = paint.hint("Each replaced file is kept as a backup beside it.");
-            writeln!(out, "{hint}");
-        }
+        planned(&pending, copy, glyphs, confirm, out);
     }
 
-    if let Some(ended) = crate::apply::confirmed(prompt, confirm, Ask::CONTINUE, runtime, out) {
+    let question = crate::apply::question(glyphs, pending.len());
+    if let Some(ended) =
+        crate::apply::confirmed(prompt, confirm, Ask::Question(&question), runtime, out)
+    {
         return ended;
     }
 
@@ -254,11 +238,51 @@ fn report(outcome: &Outcome, as_json: bool, out: &mut Out<'_>) -> Exit {
 
 /// `Reset 2 files (1 new).`, the new part only when a file was new.
 fn reset_count(outcome: &Outcome) -> String {
-    let files = if outcome.copied == 1 { "file" } else { "files" };
+    let files = toolbox_text::counted(outcome.copied, "file", "files");
     let new = match outcome.created {
         0 => String::new(),
         created => format!(" ({created} new)"),
     };
 
-    format!("Reset {} {files}{new}.", outcome.copied)
+    format!("Reset {files}{new}.")
+}
+
+/// The plan as a tree, a step for each setting, with its hints.
+fn planned(
+    pending: &[Vec<Pending>],
+    copy: impl Fn(&Pending) -> String,
+    glyphs: Glyphs,
+    confirm: Confirm,
+    out: &mut Out<'_>,
+) {
+    let paint = out.paint().glyphs(glyphs);
+    let branches: Vec<Branch> = pending
+        .iter()
+        .map(|files| Branch {
+            label: "Reset settings to the defaults",
+            area: Area::ConfigFiles,
+            lines: files
+                .iter()
+                .map(|file| match file.copying {
+                    Copying::New => format!("{}  (new)", copy(file)),
+                    Copying::Replacing => copy(file),
+                })
+                .collect(),
+        })
+        .collect();
+
+    write!(out, "{}", crate::apply::tree_of(paint, &branches));
+
+    let mut hints = Vec::new();
+    if replaces_any(pending.iter().flatten()) {
+        hints.push(paint.hint("each replaced file is kept as a backup beside it"));
+    }
+
+    if confirm.dry_run {
+        hints.push(paint.hint(crate::apply::DRY_RUN_HINT));
+    }
+
+    if !hints.is_empty() && !paint.is_quiet() {
+        writeln!(out, "\n{}", hints.join("\n"));
+    }
 }

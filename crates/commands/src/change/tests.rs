@@ -1,18 +1,29 @@
+mod boot;
+mod headers;
+mod makes_room;
+mod masks;
+mod nothing;
+mod offered;
+mod rivals;
+
 use toolbox_catalog::ToggleCatalog;
 use toolbox_cli::Exit;
 use toolbox_cli::args::UnitChange;
 use toolbox_core::features::kernels::kernels_of;
 use toolbox_plan::{
     GrubMenu, GrubPlatform, PackageName, PlannedAction, RootAction, Toggle, UnitName,
-    UnitOperation, UnitScope, Upgrader,
+    UnitOperation, UnitScope,
 };
 use toolbox_state::Snapshot;
 use toolbox_state::parts::{EnabledUnits, InstalledPackages};
-use toolbox_state::services::{ActiveState, Reload};
+use toolbox_state::services::{ActiveState, Reload, UnitMask};
 
-use super::{KernelChange, Refused, UnitLookup, kernel, service, task, toggle};
+use super::{
+    FoundUnit, KernelChange, Refused, Switches, UnitLookup, kernel, service, task, toggle,
+    typed_task,
+};
 
-const SWITCHES: &str = r#"
+pub(super) const SWITCHES: &str = r#"
 [[section]]
 id = "performance"
 title = "Performance"
@@ -45,6 +56,13 @@ check = { package = "either" }
 requires = { any = ["ananicy-cpp", "irqbalance"] }
 "#;
 
+pub(super) const fn shown<'a>(catalogs: &'a [&'a ToggleCatalog]) -> Switches<'a> {
+    Switches {
+        catalogs,
+        desktops: &[],
+    }
+}
+
 /// The page keeps such a switch at rest, so it is a page rule, and the
 /// message names what to turn on first.
 #[test]
@@ -54,8 +72,15 @@ fn a_switch_whose_requirement_is_off_names_the_switch_it_needs() {
     system.insert(InstalledPackages::default());
     system.insert(EnabledUnits::default());
 
-    let all = toggle(&[&catalog], "enable-ananicy-cpp", Toggle::On, &system).unwrap_err();
-    let any = toggle(&[&catalog], "either", Toggle::On, &system).unwrap_err();
+    let all = toggle(
+        shown(&[&catalog]),
+        "enable-ananicy-cpp",
+        Toggle::On,
+        &system,
+    )
+    .unwrap_err();
+
+    let any = toggle(shown(&[&catalog]), "either", Toggle::On, &system).unwrap_err();
 
     assert_eq!(all.exit(), Exit::PageRule);
     assert_eq!(
@@ -69,26 +94,30 @@ fn a_switch_whose_requirement_is_off_names_the_switch_it_needs() {
     );
 }
 
-fn unit() -> UnitName {
+pub(super) fn unit() -> UnitName {
     UnitName::new("sshd.service").unwrap()
 }
 
-const fn found(active: ActiveState) -> UnitLookup {
-    UnitLookup::Found {
+pub(super) const fn found(active: ActiveState) -> UnitLookup {
+    UnitLookup::Found(FoundUnit {
         active,
-        masked: false,
+        mask: UnitMask::Off,
+        own_file: false,
         reload: Reload::Unknown,
-    }
+        no_boot_switch: None,
+    })
 }
 
 /// The page greys both out, so neither plans a step that fails.
 #[test]
 fn a_masked_unit_does_not_start_and_a_stopped_one_does_not_reload() {
-    let masked = UnitLookup::Found {
+    let masked = UnitLookup::Found(FoundUnit {
         active: ActiveState::Inactive,
-        masked: true,
+        mask: UnitMask::Lasting,
+        own_file: false,
         reload: Reload::Unknown,
-    };
+        no_boot_switch: None,
+    });
 
     let start = service(
         UnitChange::Start,
@@ -121,11 +150,13 @@ fn a_unit_without_reload_support_does_not_reload() {
         UnitChange::Reload,
         UnitScope::System,
         &unit(),
-        UnitLookup::Found {
+        UnitLookup::Found(FoundUnit {
             active: ActiveState::Active,
-            masked: false,
+            mask: UnitMask::Off,
+            own_file: false,
             reload: Reload::Unsupported,
-        },
+            no_boot_switch: None,
+        }),
         &Snapshot::default(),
     )
     .unwrap_err();
@@ -205,23 +236,26 @@ fn enable_and_mask_plan_a_change() {
 
 #[test]
 fn an_unknown_task_is_not_available() {
-    assert!(matches!(
-        task("no-such-task", Upgrader::Pacman),
-        Err(Refused::Unknown(_))
-    ));
+    assert!(matches!(task("no-such-task"), Err(Refused::Unknown(_))));
 }
 
 #[test]
-fn a_destructive_repair_wants_its_name_typed() {
-    let (plan, typed) = task("remote-full-fix", Upgrader::GarudaUpdate).unwrap();
-    assert_ne!(plan.steps().len(), 0);
-    assert_eq!(typed.as_deref(), Some("remote-full-fix"));
+fn a_destructive_repair_wants_its_name_typed_after_the_page_s_risk() {
+    let typed = |id| typed_task(task(id).unwrap());
+    let repair = typed("remote-full-fix").unwrap();
+    assert_eq!(repair.name, "remote-full-fix");
+    assert!(
+        repair
+            .risk
+            .contains("every installed package is downloaded"),
+        "{repair:?}"
+    );
 
-    let (_, cache) = task("clean-package-cache", Upgrader::GarudaUpdate).unwrap();
-    assert_eq!(cache.as_deref(), Some("clean-package-cache"));
+    let cache = typed("clean-package-cache").unwrap();
+    assert_eq!(cache.name, "clean-package-cache");
+    assert!(!cache.risk.contains("cannot be undone"), "{cache:?}");
 
-    let (_, keys) = task("refresh-keyring", Upgrader::GarudaUpdate).unwrap();
-    assert_eq!(keys, None);
+    assert_eq!(typed("refresh-keyring"), None);
 }
 
 #[test]
@@ -257,7 +291,7 @@ fn units_that_could_not_be_read_plan_nothing() {
 
 #[test]
 fn an_unknown_name_hints_at_the_closest_known_one() {
-    let refused = task("clean-package-cach", Upgrader::Pacman).unwrap_err();
+    let refused = task("clean-package-cach").unwrap_err();
     assert_eq!(
         refused.message(),
         "no task is called `clean-package-cach`, see `maintenance list`\n\
@@ -265,7 +299,7 @@ fn an_unknown_name_hints_at_the_closest_known_one() {
     );
     assert_eq!(refused.exit(), Exit::Unavailable);
 
-    let far = task("x", Upgrader::Pacman).unwrap_err();
+    let far = task("x").unwrap_err();
     assert!(!far.message().contains('\n'));
 }
 
@@ -277,7 +311,7 @@ fn a_missing_service_suffix_is_hinted() {
     assert!(refused.message().ends_with("did you mean `sshd.service`?"));
 }
 
-fn kernel_system(default: &str) -> Snapshot {
+pub(super) fn kernel_system(default: &str) -> Snapshot {
     let mut snapshot = toolbox_core::testing::features::kernels::system();
     let text = toolbox_plan::testing::grub::LIMA_DEFAULT_GRUB.replacen(
         "GRUB_DEFAULT=0",

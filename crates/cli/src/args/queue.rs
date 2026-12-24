@@ -58,7 +58,7 @@ pub struct QueueAdd {
 #[derive(Debug, Args)]
 pub struct QueueRemove {
     /// The change's number in `queue show`, or its name there, such as a
-    /// package or a unit.
+    /// package or a unit. A unit without its type is a service.
     pub change: QueueSelector,
 }
 

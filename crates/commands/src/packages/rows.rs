@@ -8,12 +8,11 @@ use serde::Serialize;
 use toolbox_cli::output::{Mark, Paint, Row};
 use toolbox_plan::PackageName;
 use toolbox_state::packages::{
-    IndexEntry, InstallReason, OptionalDependency, Origin, PackageDetails,
+    IndexEntry, InstallReason, Installed, OptionalDependency, Origin, PackageDetails,
 };
 use toolbox_text::{OutsideText, size};
 
-use super::super::out::Listing;
-use super::{facts_text, listed};
+use super::super::out::{Listing, facts_text, joined_or_none};
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct PackageRow {
@@ -22,7 +21,7 @@ pub struct PackageRow {
     pub description: OutsideText,
     /// The repository's version, the installed one for a foreign package.
     pub version: String,
-    /// `None` for a package no configured repository offers.
+    /// `None` for a package no configured repository that was read offers.
     pub repository: Option<String>,
     /// Bytes once installed.
     pub size: u64,
@@ -59,7 +58,8 @@ pub struct PackageInfo {
 pub struct OptionalRow {
     #[serde(rename = "id")]
     pub name: PackageName,
-    pub reason: OutsideText,
+    /// `null` for a dependency its package gives no reason for.
+    pub reason: Option<OutsideText>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -79,10 +79,25 @@ impl PackageRow {
             version: entry.version.clone(),
             repository: repository(&entry.origin),
             size: entry.size,
-            installed: entry.installed.as_ref().map(|installed| InstalledRow {
-                version: installed.version.clone(),
-                reason: installed.reason,
-            }),
+            installed: entry.installed.clone().map(InstalledRow::from),
+        }
+    }
+}
+
+impl From<Installed> for InstalledRow {
+    fn from(installed: Installed) -> Self {
+        Self {
+            version: installed.version,
+            reason: installed.reason,
+        }
+    }
+}
+
+impl From<OptionalDependency> for OptionalRow {
+    fn from(OptionalDependency { name, reason }: OptionalDependency) -> Self {
+        Self {
+            name,
+            reason: Some(reason).filter(|reason| !reason.is_empty()),
         }
     }
 }
@@ -102,7 +117,7 @@ impl PackageInfo {
             optional: details
                 .optional
                 .into_iter()
-                .map(|OptionalDependency { name, reason }| OptionalRow { name, reason })
+                .map(OptionalRow::from)
                 .collect(),
             required_by: details.required_by,
             provides: details.provides,
@@ -135,16 +150,18 @@ pub fn listing(rows: &[PackageRow]) -> Listing<'_> {
                     Mark::Off
                 };
 
-                let version = row
-                    .installed
-                    .as_ref()
-                    .map_or(row.version.as_str(), |own| own.version.as_str());
+                let version: Cow<'_, str> = match &row.installed {
+                    Some(own) if own.version != row.version => {
+                        Cow::Owned(format!("{} -> {}", own.version, row.version))
+                    }
+                    Some(_) | None => Cow::Borrowed(&row.version),
+                };
 
                 let cells = [
-                    row.name.as_str(),
+                    Cow::Borrowed(row.name.as_str()),
                     version,
-                    row.repository.as_deref().unwrap_or("no repository"),
-                    &row.description,
+                    Cow::Borrowed(row.repository.as_deref().unwrap_or("no repository")),
+                    Cow::Borrowed(&row.description),
                 ];
 
                 Row::new(mark, cells)
@@ -154,14 +171,24 @@ pub fn listing(rows: &[PackageRow]) -> Listing<'_> {
     }
 }
 
-/// The facts of one package, the lists joined by commas.
-pub fn info_text(paint: Paint, info: &PackageInfo) -> String {
-    let optional: Vec<String> = info
-        .optional
+/// `name: what it adds` for each, joined by commas.
+pub(super) fn optional_text(optional: &[OptionalRow]) -> String {
+    let lines: Vec<String> = optional
         .iter()
-        .map(|dependency| format!("{}: {}", dependency.name, dependency.reason))
+        .map(|dependency| {
+            let name = &dependency.name;
+            dependency
+                .reason
+                .as_ref()
+                .map_or_else(|| name.to_string(), |reason| format!("{name}: {reason}"))
+        })
         .collect();
 
+    joined_or_none(&lines)
+}
+
+/// The facts of one package, the lists joined by commas.
+pub fn info_text(paint: Paint, info: &PackageInfo) -> String {
     let installed = info.installed.as_ref();
     let facts: Vec<(&str, String)> = vec![
         ("description", info.description.to_string()),
@@ -184,14 +211,14 @@ pub fn info_text(paint: Paint, info: &PackageInfo) -> String {
                 .as_ref()
                 .map_or_else(|| "none".to_owned(), ToString::to_string),
         ),
-        ("licenses", listed(&info.licenses)),
-        ("groups", listed(&info.groups)),
-        ("depends on", listed(&info.depends)),
-        ("optional", listed(&optional)),
-        ("required by", listed(&info.required_by)),
-        ("provides", listed(&info.provides)),
-        ("conflicts with", listed(&info.conflicts)),
-        ("replaces", listed(&info.replaces)),
+        ("licenses", joined_or_none(&info.licenses)),
+        ("groups", joined_or_none(&info.groups)),
+        ("depends on", joined_or_none(&info.depends)),
+        ("optional", optional_text(&info.optional)),
+        ("required by", joined_or_none(&info.required_by)),
+        ("provides", joined_or_none(&info.provides)),
+        ("conflicts with", joined_or_none(&info.conflicts)),
+        ("replaces", joined_or_none(&info.replaces)),
         (
             "files",
             installed.map_or_else(
@@ -207,6 +234,6 @@ pub fn info_text(paint: Paint, info: &PackageInfo) -> String {
 fn repository(origin: &Origin) -> Option<String> {
     match origin {
         Origin::Repository(repo) => Some(repo.clone()),
-        Origin::Foreign => None,
+        Origin::Foreign | Origin::Unread => None,
     }
 }

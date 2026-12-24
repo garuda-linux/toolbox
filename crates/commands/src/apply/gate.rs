@@ -8,6 +8,7 @@ mod tests;
 use core::time::Duration;
 
 use parking_lot::{Condvar, Mutex};
+use toolbox_plan::StepId;
 use toolbox_plan::protocol::Event;
 use toolbox_services::apply::Report;
 
@@ -26,6 +27,8 @@ pub(super) struct Gate {
 #[derive(Debug, Default)]
 struct State {
     phase: Phase,
+    /// The step that runs, `None` between steps.
+    step: Option<StepId>,
     /// The output since the last line break.
     tail: String,
 }
@@ -44,7 +47,8 @@ impl Gate {
         let mut state = self.state.lock();
 
         match report {
-            Report::Step(Event::Started { step: _ }) => {
+            Report::Step(Event::Started { step }) => {
+                state.step = Some(*step);
                 state.phase = Phase::Running;
                 state.tail.clear();
             }
@@ -52,19 +56,19 @@ impl Gate {
                 step: _,
                 outcome: _,
             }) => {
+                state.step = None;
                 if state.phase == Phase::Running {
                     state.phase = Phase::Waiting;
                 }
             }
             Report::Step(Event::Output { step: _, data }) => state.follow(data),
-            Report::PlanFinished {
-                plan: _,
-                succeeded: _,
-            } => state.phase = Phase::Done,
+            Report::PlanFinished { succeeded: _ } => state.phase = Phase::Done,
             Report::PlanStarted { plan: _, steps: _ }
             | Report::Step(_)
             | Report::Problem(_)
             | Report::Busy { plan: _ }
+            | Report::OthersEnded
+            | Report::CutOff
             | Report::CancelWaits => {}
         }
 
@@ -94,6 +98,10 @@ impl Gate {
 
     pub fn done(&self) -> bool {
         self.state.lock().phase == Phase::Done
+    }
+
+    pub fn running(&self) -> Option<StepId> {
+        self.state.lock().step
     }
 }
 

@@ -1,3 +1,4 @@
+mod instances;
 mod parity;
 
 use core::sync::atomic::{AtomicUsize, Ordering};
@@ -5,19 +6,19 @@ use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use toolbox_aur::{Answer, AurError, AurSource, Cache, Transport};
-use toolbox_cli::args::{Confirm, PackageInstall};
+use toolbox_cli::args::{Confirm, PackageArgs, PackageInstall};
 use toolbox_core::ChangeSet;
 use toolbox_core::domains::AurPackages;
 use toolbox_core::features::maintenance::Program;
 use toolbox_https::{ClientError, Clock, RequestError, Validators};
 use toolbox_plan::sdboot::SdBootMenu;
-use toolbox_plan::{FetchRefusal, GrubMenu, MergeCopy, PackageName, UnitScope};
+use toolbox_plan::{FetchRefusal, GrubMenu, MergeCopy, PackageName, Toggle, UnitScope};
 use toolbox_services::catalogs::Catalogs;
 use toolbox_state::Snapshot;
 use toolbox_state::accounts::AccountLockFlags;
-use toolbox_state::aur::{AurIndex, AurPackage, AurRoute, RouteKind};
+use toolbox_state::aur::{AurIndex, AurRoute, RouteKind};
 use toolbox_state::kernels::DkmsEntry;
-use toolbox_state::parts::InstalledPackages;
+use toolbox_state::parts::{InstalledPackages, SyncPackages};
 use toolbox_state::services::UnitInfo;
 use toolbox_system::systemd::UnitList;
 use toolbox_system::{ConfigReadError, MergePair, ProbeError};
@@ -25,6 +26,7 @@ use toolbox_system::{ConfigReadError, MergePair, ProbeError};
 use super::{Sources, SystemReads, build};
 use crate::change::Refused;
 use crate::queue::add::Queueable;
+use crate::testing::aur_package;
 
 #[derive(Default)]
 struct Copy {
@@ -35,7 +37,7 @@ impl AurSource for Copy {
     fn index(&self) -> Result<AurIndex, AurError> {
         self.reads.fetch_add(1, Ordering::SeqCst);
         Ok(AurIndex {
-            packages: ["paru-bin", "yay-bin"].map(package).to_vec(),
+            packages: ["paru-bin", "yay-bin"].map(aur_package).to_vec(),
             downloaded: jiff::Timestamp::UNIX_EPOCH,
             stale: false,
         })
@@ -76,6 +78,10 @@ struct FakeSystem {
 }
 
 impl SystemReads for FakeSystem {
+    fn desktops(&self) -> Vec<String> {
+        vec!["KDE".to_owned()]
+    }
+
     fn units(&self, _scope: UnitScope) -> UnitList {
         Ok(Arc::new(self.units.clone()))
     }
@@ -86,6 +92,12 @@ impl SystemReads for FakeSystem {
 
     fn garuda_update(&self) -> Program {
         Program::Found
+    }
+
+    fn group_packages(&self, name: &PackageName) -> BTreeSet<PackageName> {
+        let member = (name.as_str() == "ipa-fonts").then_some("otf-ipafont");
+
+        member.map(self::name).into_iter().collect()
     }
 
     /// A copy it holds no files of is gone, as is its file.
@@ -118,28 +130,6 @@ fn name(text: &str) -> PackageName {
     PackageName::new(text).unwrap()
 }
 
-fn package(text: &str) -> AurPackage {
-    AurPackage {
-        name: name(text),
-        version: toolbox_text::plain("1-1"),
-        description: toolbox_text::plain(""),
-        url: None,
-        votes: 0,
-        popularity: 0.0,
-        out_of_date: None,
-        maintainer: None,
-        first_submitted: None,
-        last_modified: None,
-        depends: Vec::new(),
-        make_depends: Vec::new(),
-        opt_depends: Vec::new(),
-        provides: Vec::new(),
-        conflicts: Vec::new(),
-        licenses: Vec::new(),
-        keywords: Vec::new(),
-    }
-}
-
 fn args(names: &[&str]) -> PackageInstall {
     PackageInstall {
         packages: names.iter().map(|text| name(text)).collect(),
@@ -151,10 +141,7 @@ fn args(names: &[&str]) -> PackageInstall {
 fn system() -> Snapshot {
     let mut snapshot = Snapshot::default();
     snapshot.insert(InstalledPackages(BTreeSet::new()));
-    snapshot.insert(AurRoute::Refused {
-        kind: RouteKind::Linked,
-        detail: "a folder on the way is missing".to_owned(),
-    });
+    snapshot.insert(AurRoute::Refused(RouteKind::Linked));
     snapshot
 }
 
@@ -178,7 +165,7 @@ fn queue_add_reads_the_aur_copy_once_for_every_name() {
     add(&["yay-bin", "paru-bin"], &copy, &mut changes).unwrap();
 
     assert_eq!(copy.reads.load(Ordering::SeqCst), 1);
-    assert_eq!(changes.queued::<AurPackages>().len(), 2);
+    assert_eq!(changes.queued_iter::<AurPackages>().count(), 2);
 }
 
 #[test]
@@ -190,6 +177,50 @@ fn queue_add_refuses_a_name_the_aur_copy_lacks() {
 
     assert!(matches!(refused, Refused::Unknown(_)), "{refused:?}");
     assert!(changes.is_empty(), "queued part of a refused change");
+}
+
+fn built(change: &Queueable<'_>, snapshot: &Snapshot) -> Result<(), Refused> {
+    let sources = Sources {
+        catalogs: &Catalogs::default(),
+        system: &FakeSystem::default(),
+        aur: &Copy::default(),
+    };
+
+    build(change, &sources, snapshot, &mut ChangeSet::default())
+}
+
+#[test]
+fn queue_add_names_the_packages_of_a_group() {
+    let args = PackageInstall {
+        aur: false,
+        ..args(&["ipa-fonts"])
+    };
+
+    let mut snapshot = system();
+    snapshot.insert(SyncPackages::default());
+    let refused = built(&Queueable::Install(&args), &snapshot);
+
+    assert!(
+        matches!(&refused, Err(Refused::Unknown(message)) if message.contains("`otf-ipafont`")),
+        "{refused:?}"
+    );
+}
+
+#[test]
+fn queue_add_takes_no_group_to_remove() {
+    let args = PackageArgs {
+        packages: vec![name("ipa-fonts")],
+        confirm: Confirm::default(),
+    };
+
+    let mut snapshot = system();
+    snapshot.insert(InstalledPackages([name("otf-ipafont")].into()));
+    let refused = built(&Queueable::Package(&args, Toggle::Off), &snapshot);
+
+    assert!(
+        matches!(&refused, Err(Refused::Unknown(message)) if message.contains("is a group")),
+        "{refused:?}"
+    );
 }
 
 #[test]

@@ -1,13 +1,16 @@
 use toolbox_catalog::SectionId;
 use toolbox_cli::output::{Mark, Row};
 use toolbox_plan::{
-    EntryId, HomeDirectory, LocaleName, PackageName, ShellPath, Toggle, UnitName, UnitScope,
-    UserName,
+    EntryId, GroupName, HomeDirectory, LocaleName, PackageName, ShellPath, Toggle, UnitName,
+    UnitScope, UserName,
 };
 use toolbox_state::services::{ActiveState, FileState};
 
-use super::super::{KernelRow, LocaleRow, ServiceRow, ToggleRow, UserRow};
-use super::{kernels, locales, services, toggles, typed_unit, unescaped, users};
+use super::super::{GroupRow, KernelRow, LocaleRow, ServiceRow, ToggleRow, UserRow};
+use super::{
+    APPS, SETUP, SWITCHES, groups, kernels, locales, services, toggles, typed_unit, unescaped,
+    users,
+};
 
 /// The autostart unit of `services list --user` in the Garuda VM, as
 /// systemd names it.
@@ -58,14 +61,31 @@ fn services_are_marked_by_their_state_and_counted() {
 }
 
 #[test]
-fn a_user_service_hint_keeps_user() {
-    let rows = [service("a.service", "inactive", false)];
+fn a_user_service_starts_at_login_and_its_hint_keeps_user() {
+    let rows = [service("a.service", "inactive", true)];
     let listing = services(&rows.iter().collect::<Vec<_>>(), UnitScope::User);
 
     assert_eq!(listing.summary.as_deref(), Some("1, 0 running"));
+    assert_eq!(listing.rows[0].cells[2], "at login");
     assert_eq!(
         listing.hint.as_deref(),
         Some("garuda-toolbox services start --user <name>")
+    );
+}
+
+/// A masked unit does not start, as `services list --masked` shows them.
+#[test]
+fn a_list_of_masked_units_hints_at_unmask() {
+    let masked = ServiceRow {
+        file_state: FileState::Masked,
+        ..service("cups.service", "inactive", false)
+    };
+
+    let listing = services(&[&masked], UnitScope::System);
+
+    assert_eq!(
+        listing.hint.as_deref(),
+        Some("garuda-toolbox services unmask <name>")
     );
 }
 
@@ -88,11 +108,7 @@ fn toggles_are_marked_and_say_on_off_or_unknown() {
         toggle("c", None),
     ];
 
-    let listing = toggles(
-        &rows.iter().collect::<Vec<_>>(),
-        "Switches",
-        "garuda-toolbox toggle on <id>",
-    );
+    let listing = toggles(&rows.iter().collect::<Vec<_>>(), &SWITCHES);
 
     assert_eq!(listing.summary.as_deref(), Some("3, 1 on, 1 unknown"));
     assert_eq!(
@@ -109,12 +125,29 @@ fn toggles_are_marked_and_say_on_off_or_unknown() {
     );
 }
 
-fn kernel(name: &str, installed: bool, running: bool) -> KernelRow {
+#[test]
+fn apps_count_what_is_installed_and_setup_hints_its_apply() {
+    let rows = [toggle("a", Some(Toggle::On)), toggle("b", None)];
+    let rows: Vec<&ToggleRow> = rows.iter().collect();
+
+    let apps = toggles(&rows, &APPS);
+    let setup = toggles(&rows, &SETUP);
+
+    assert_eq!(apps.title, "Apps");
+    assert_eq!(apps.summary.as_deref(), Some("2, 1 installed, 1 unknown"));
+    assert_eq!(setup.title, "Setup Assistant");
+    assert_eq!(
+        setup.hint.as_deref(),
+        Some("garuda-toolbox setup apply <id>...")
+    );
+}
+
+fn kernel(name: &str) -> KernelRow {
     KernelRow {
         name: PackageName::new(name).unwrap(),
         version: "6.1".to_owned(),
-        installed,
-        running,
+        installed: false,
+        running: false,
         default: Some(false),
         headers: false,
     }
@@ -123,9 +156,16 @@ fn kernel(name: &str, installed: bool, running: bool) -> KernelRow {
 #[test]
 fn kernels_say_which_runs_and_which_are_installed() {
     let rows = [
-        kernel("linux", true, true),
-        kernel("linux-lts", true, false),
-        kernel("linux-zen", false, false),
+        KernelRow {
+            installed: true,
+            running: true,
+            ..kernel("linux")
+        },
+        KernelRow {
+            installed: true,
+            ..kernel("linux-lts")
+        },
+        kernel("linux-zen"),
     ];
 
     let listing = kernels(&rows.iter().collect::<Vec<_>>());
@@ -146,10 +186,21 @@ fn kernels_say_which_runs_and_which_are_installed() {
 
 #[test]
 fn the_default_kernel_has_a_column_of_its_own() {
-    let mut lts = kernel("linux-lts", true, false);
-    lts.default = Some(true);
+    let lts = KernelRow {
+        installed: true,
+        default: Some(true),
+        ..kernel("linux-lts")
+    };
 
-    let rows = [kernel("linux", true, true), lts];
+    let rows = [
+        KernelRow {
+            installed: true,
+            running: true,
+            ..kernel("linux")
+        },
+        lts,
+    ];
+
     let listing = kernels(&rows.iter().collect::<Vec<_>>());
 
     assert_eq!(
@@ -215,7 +266,10 @@ fn hidden_accounts_are_counted_and_all_is_hinted() {
 
     let every = users(&[&ada], 0);
     assert_eq!(every.summary.as_deref(), Some("1"));
-    assert!(every.hint.is_none());
+    assert_eq!(
+        every.hint.as_deref(),
+        Some("garuda-toolbox users edit <user>")
+    );
 }
 
 #[test]
@@ -233,8 +287,26 @@ fn a_service_name_reads_unescaped_in_text() {
 #[test]
 fn only_a_whole_hex_escape_is_unescaped() {
     assert_eq!(unescaped("plain.service"), "plain.service");
-    assert_eq!(unescaped(r"a\x20b\x2"), r"a b\x2");
+    assert_eq!(unescaped(r"a\x2db\x2.service"), r"a-b\x2.service");
     assert_eq!(unescaped(r"a\xzz.service"), r"a\xzz.service");
+}
+
+#[test]
+fn a_name_the_commands_would_refuse_unescaped_stays_as_written() {
+    assert_eq!(
+        unescaped(r"gx2-esc\x20space\x2ddash.service"),
+        r"gx2-esc\x20space\x2ddash.service"
+    );
+}
+
+/// systemd names a mount unit after a label, which may hold any byte.
+#[test]
+fn a_name_that_unescapes_to_a_hidden_character_stays_as_written() {
+    assert_eq!(unescaped(r"a\x1b[2J.mount"), r"a\x1b[2J.mount");
+    assert_eq!(
+        unescaped(r"a\xe2\x80\xae\x2db.mount"),
+        r"a\xe2\x80\xae\x2db.mount"
+    );
 }
 
 /// Scripts pass the name back, so JSON keeps systemd's.
@@ -279,5 +351,20 @@ fn a_name_two_units_show_alike_is_refused_with_both() {
             r"`app-garuda\x2dsystem-maintenance@autostart.service`",
             "\ntype one of them as it is written here"
         )
+    );
+}
+
+#[test]
+fn groups_hint_at_adding_one() {
+    let row = GroupRow {
+        name: GroupName::new("media").unwrap(),
+        gid: 1001,
+        members: Vec::new(),
+        system: false,
+    };
+
+    assert_eq!(
+        groups(&[&row]).hint.as_deref(),
+        Some("garuda-toolbox groups add <group>")
     );
 }

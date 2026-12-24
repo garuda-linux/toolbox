@@ -1,6 +1,6 @@
 //! Passwords never come as an argument: the terminal reads them without echo, or one line of standard input with `--password-stdin`.
 
-use clap::{Args, Subcommand};
+use clap::{ArgGroup, Args, Subcommand};
 use toolbox_plan::{FullName, GroupName, HomeDirectory, ShellPath, UserName};
 
 use super::{Confirm, ReadList};
@@ -21,7 +21,7 @@ pub enum UsersCommand {
     )]
     Add(AddUser),
 
-    /// Change an account's full name, login shell or groups.
+    /// Change an account's full name, login shell, groups or home folder.
     #[command(
         after_help = "Examples:\n  garuda-toolbox users edit ada --shell /usr/bin/fish\n  \
                             garuda-toolbox users edit ada --add-group docker --remove-group video"
@@ -109,6 +109,12 @@ pub struct AddUser {
 }
 
 #[derive(Debug, Args)]
+#[command(group(
+    ArgGroup::new("change")
+        .required(true)
+        .multiple(true)
+        .args(["full_name", "shell", "add_groups", "remove_groups", "home"]),
+))]
 pub struct EditUser {
     /// The account, as `users list` prints it.
     pub user: UserName,
@@ -129,7 +135,8 @@ pub struct EditUser {
     #[arg(long = "remove-group", value_name = "GROUP")]
     pub remove_groups: Vec<GroupName>,
 
-    /// A new home folder: its full path below /home, /srv, /var/lib or /opt.
+    /// A new home folder: its full path below /home or /srv. It must exist
+    /// already without --move-files.
     #[arg(long, value_name = "PATH")]
     pub home: Option<HomeDirectory>,
 

@@ -11,6 +11,7 @@ use toolbox_plan::EntryId;
 use super::{Folders, carry_out, chosen, ids};
 use crate::change::Refused;
 use crate::out::{Out, OutputSettings};
+use crate::testing::{JSON_DRY, JSON_YES};
 
 const FISH: &str = ".config/fish/config.fish";
 
@@ -82,7 +83,7 @@ fn a_blank_line_sets_the_question_apart_from_the_files() {
 
     let (_, out) = reset_out(Confirm::default(), "n", &skel, &home);
 
-    assert!(out.ends_with("kept as a backup beside it.\n\n"), "{out:?}");
+    assert!(out.ends_with("kept as a backup beside it\n\n"), "{out:?}");
 }
 
 /// A file the home lacks is copied without a backup, so the list marks it
@@ -97,7 +98,10 @@ fn a_file_the_home_lacks_is_marked_new_and_counted_so() {
     assert_eq!(exit, Exit::Success);
     assert_eq!(
         out,
-        format!("Reset settings\n  ~/{FISH}  (new)\n\n  Reset 1 file (1 new).\n")
+        format!(
+            "◆ Plan · 1 step\n└─ Reset settings to the defaults\n   copy {}/{FISH} to ~/{FISH}  (new)\n\n  Reset 1 file (1 new).\n",
+            skel.path().display()
+        )
     );
 }
 
@@ -171,19 +175,11 @@ fn plan_line(skel: &TempDir) -> String {
     )
 }
 
-fn json(yes: bool, dry_run: bool) -> Confirm {
-    Confirm {
-        yes,
-        dry_run,
-        json: true,
-    }
-}
-
 #[test]
 fn a_reset_under_json_prints_its_plan_and_done() {
     let (skel, home) = folders();
 
-    let (exit, out) = reset_out(json(true, false), "y", &skel, &home);
+    let (exit, out) = reset_out(JSON_YES, "y", &skel, &home);
 
     assert_eq!(exit, Exit::Success);
     assert_eq!(
@@ -199,7 +195,7 @@ fn a_reset_under_json_prints_its_plan_and_done() {
 fn a_dry_reset_under_json_prints_its_plan_alone() {
     let (skel, home) = folders();
 
-    let (exit, out) = reset_out(json(false, true), "y", &skel, &home);
+    let (exit, out) = reset_out(JSON_DRY, "y", &skel, &home);
 
     assert_eq!(exit, Exit::Success);
     assert_eq!(out, plan_line(&skel));
@@ -214,7 +210,7 @@ fn a_file_equal_to_the_default_is_nothing_to_do() {
     fs::write(home.path().join(FISH), "garuda\n").unwrap();
 
     let (exit, out) = reset_out(Confirm::default(), "y", &skel, &home);
-    let (json_exit, json_out) = reset_out(json(true, false), "y", &skel, &home);
+    let (json_exit, json_out) = reset_out(JSON_YES, "y", &skel, &home);
 
     assert_eq!(exit, Exit::Success);
     assert_eq!(
@@ -222,6 +218,45 @@ fn a_file_equal_to_the_default_is_nothing_to_do() {
         "Nothing to do: the settings are the defaults already.\n"
     );
     assert_eq!(json_exit, Exit::Success);
-    assert_eq!(json_out, crate::apply::nothing_lines());
+    assert_eq!(
+        json_out,
+        format!(
+            "{}{}",
+            crate::apply::plan_line(&[]),
+            crate::apply::done_line(true)
+        )
+    );
     assert_eq!(files_beside(&home), 1, "no backup");
+}
+
+/// A dry run reads as every dry run: the plan, then what to do next.
+#[test]
+fn a_dry_reset_shows_its_plan_and_how_to_carry_it_out() {
+    let (skel, home) = folders();
+    let dry = Confirm {
+        dry_run: true,
+        ..Confirm::default()
+    };
+
+    let (exit, out) = reset_out(dry, "y", &skel, &home);
+
+    assert_eq!(exit, Exit::Success);
+    assert_eq!(
+        out,
+        format!(
+            "◆ Plan · 1 step\n└─ Reset settings to the defaults\n   copy {}/{FISH} to ~/{FISH}\n\nhint: each replaced file is kept as a backup beside it\nhint: run it without --dry-run to carry it out\n",
+            skel.path().display()
+        )
+    );
+}
+
+#[test]
+fn a_dry_reset_with_nothing_to_do_under_json_prints_an_empty_plan_alone() {
+    let (skel, home) = folders();
+    fs::write(home.path().join(FISH), "garuda\n").unwrap();
+
+    let (exit, out) = reset_out(JSON_DRY, "y", &skel, &home);
+
+    assert_eq!(exit, Exit::Success);
+    assert_eq!(out, "{\"schema\":1,\"event\":\"plan\",\"steps\":[]}\n");
 }

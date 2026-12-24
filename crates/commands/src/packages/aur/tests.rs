@@ -1,4 +1,6 @@
-use std::collections::BTreeSet;
+mod queued;
+
+use std::collections::BTreeMap;
 
 use toolbox_aur::{AurError, AurSource, DownloadError};
 use toolbox_cli::Exit;
@@ -7,9 +9,11 @@ use toolbox_https::{ClientError, RequestError};
 use toolbox_plan::{PackageName, Plan, PlannedAction, UserAction};
 use toolbox_services::aur_orders::RouteProblemError;
 use toolbox_state::Snapshot;
-use toolbox_state::aur::{AurIndex, AurPackage, AurRoute, RouteKind};
+use toolbox_state::aur::{AurIndex, AurPackage, AurRoute};
+use toolbox_state::packages::{InstallReason, Installed};
 use toolbox_state::parts::InstalledPackages;
 use toolbox_state::testing::aur::order::OCTOPI_GIT_STDOUT;
+use toolbox_state::testing::aur::refused_route;
 use toolbox_system::testing::aur_orders::FakeAurOrders;
 
 use super::{
@@ -60,6 +64,7 @@ fn octopi_copy(conflicts: &[&str]) -> Copy {
 
     Copy(vec![octopi])
 }
+
 fn name(text: &str) -> PackageName {
     PackageName::new(text).unwrap()
 }
@@ -87,28 +92,24 @@ fn package(text: &str, popularity: f64) -> AurPackage {
 }
 
 fn install(packages: &[PackageName], aur: &Aur, snapshot: &Snapshot) -> Result<Plan, Refused> {
-    fresh(|changes| install_onto(packages, aur, snapshot, changes))
+    fresh(
+        || "every package is installed already".to_owned(),
+        |changes| install_onto(packages, aur, snapshot, changes),
+    )
 }
 
-fn installed() -> BTreeSet<PackageName> {
-    BTreeSet::from([name("paru-bin")])
+fn installed() -> BTreeMap<PackageName, Installed> {
+    BTreeMap::from([(
+        name("paru-bin"),
+        Installed {
+            version: "0.9-1".to_owned(),
+            reason: InstallReason::Explicit,
+        },
+    )])
 }
 
 fn snapshot() -> Snapshot {
     snapshot_with(refused_route())
-}
-
-/// The helper refuses this user's build folder, so builds take paru's way.
-fn refused_route() -> AurRoute {
-    AurRoute::Refused {
-        kind: RouteKind::Linked,
-        detail: "a folder on the way is missing".to_owned(),
-    }
-}
-
-/// The helper accepts this user's build folder.
-fn accepted_route() -> AurRoute {
-    AurRoute::Accepted
 }
 
 #[test]
@@ -117,8 +118,11 @@ fn an_aur_search_puts_the_exact_name_first_and_marks_installed_ones() {
 
     let names: Vec<&str> = rows.iter().map(|row| row.name.as_str()).collect();
     assert_eq!(names, ["paru", "paru-bin"]);
-    assert!(rows[1].installed);
-    assert!(!rows[0].installed);
+    assert_eq!(
+        serde_json::to_value(&rows[1]).unwrap()["installed"],
+        serde_json::json!({ "version": "0.9-1", "reason": "explicit" })
+    );
+    assert_eq!(rows[0].installed, None);
 
     let all = found(None, &Aur(None), &installed()).unwrap();
     assert_eq!(all.len(), 3);
@@ -135,12 +139,10 @@ fn an_aur_search_without_a_copy_says_why() {
         &installed(),
     );
 
-    assert_eq!(
-        error.unwrap_err(),
-        AurError::Waiting {
-            next: jiff::Timestamp::constant(1, 0)
-        }
-    );
+    assert!(matches!(
+        error,
+        Err(AurError::Waiting { next }) if next == jiff::Timestamp::constant(1, 0)
+    ));
 }
 
 #[test]
@@ -150,7 +152,7 @@ fn an_aur_package_shows_its_facts_and_its_page() {
         .unwrap();
 
     assert_eq!(info.aur_page, "https://aur.archlinux.org/packages/paru");
-    assert!(!info.installed);
+    assert_eq!(info.installed, None);
     let text = aur_info_text(
         crate::out::paint(crate::out::OutputSettings::default()),
         &info,
@@ -220,7 +222,7 @@ fn octopi_orders() -> FakeAurOrders {
 
 fn snapshot_with(route: AurRoute) -> Snapshot {
     let mut snapshot = Snapshot::default();
-    snapshot.insert(InstalledPackages(installed()));
+    snapshot.insert(InstalledPackages(installed().into_keys().collect()));
     snapshot.insert(route);
     snapshot
 }
@@ -237,7 +239,7 @@ fn split_plan(route: AurRoute, copy: &Copy, orders: &FakeAurOrders) -> Result<Pl
 
 #[test]
 fn an_accepted_route_plans_the_review_first_and_then_the_octopi_builds() {
-    let plan = split_plan(accepted_route(), &octopi_copy(&[]), &octopi_orders()).unwrap();
+    let plan = split_plan(AurRoute::Accepted, &octopi_copy(&[]), &octopi_orders()).unwrap();
     let actions: Vec<&PlannedAction> = plan.steps().iter().map(|step| &step.action).collect();
 
     assert!(matches!(
@@ -274,7 +276,7 @@ fn a_refused_route_plans_the_paru_path_and_reads_no_order() {
 #[test]
 fn a_build_without_its_order_stops_before_any_plan_with_its_reason() {
     let orders = FakeAurOrders::new(vec![("octopi-git", Err("paru is not installed"))]);
-    let refused = split_plan(accepted_route(), &octopi_copy(&[]), &orders).unwrap_err();
+    let refused = split_plan(AurRoute::Accepted, &octopi_copy(&[]), &orders).unwrap_err();
 
     assert_eq!(refused.exit(), Exit::Unavailable);
     assert!(
@@ -291,7 +293,7 @@ fn a_route_the_helper_refuses_names_the_build_folder_for_the_missing_order() {
     let plan = plan_install(
         &[name("octopi-git")],
         &octopi_copy(&[]),
-        &snapshot_with(accepted_route()),
+        &snapshot_with(AurRoute::Accepted),
         &octopi_orders(),
         Err(RouteProblemError::NoAccount(1000)),
     );
@@ -305,7 +307,7 @@ fn a_route_the_helper_refuses_names_the_build_folder_for_the_missing_order() {
 #[test]
 fn a_conflict_with_an_installed_package_refuses_the_split_path_and_names_it() {
     let refused = split_plan(
-        accepted_route(),
+        AurRoute::Accepted,
         &octopi_copy(&["paru-bin"]),
         &octopi_orders(),
     );
@@ -320,7 +322,7 @@ fn a_conflict_with_an_installed_package_refuses_the_split_path_and_names_it() {
 
 #[test]
 fn under_sudo_an_aur_install_takes_the_old_path_even_on_an_accepted_route() {
-    let mut snapshot = snapshot_with(accepted_route());
+    let mut snapshot = snapshot_with(AurRoute::Accepted);
     crate::root::mark_sudo_route(&mut snapshot);
 
     let plan = plan_install(
@@ -336,4 +338,43 @@ fn under_sudo_an_aur_install_takes_the_old_path_even_on_an_accepted_route() {
         &plan.steps()[0].action,
         PlannedAction::User(UserAction::InstallAur { packages: _ })
     ));
+}
+
+/// The same keys as `packages show` of a repository package.
+#[test]
+fn an_installed_aur_package_shows_its_version_and_its_optional_dependencies() {
+    let mut paru = package("paru-bin", 9.0);
+    paru.opt_depends = vec![
+        toolbox_text::plain("bat: colored pkgbuild printing"),
+        toolbox_text::plain("devtools"),
+    ];
+
+    let info = aur_info(&name("paru-bin"), &Copy(vec![paru]), &installed())
+        .unwrap()
+        .unwrap();
+
+    let said = serde_json::to_value(&info).unwrap();
+    assert_eq!(
+        said["installed"],
+        serde_json::json!({ "version": "0.9-1", "reason": "explicit" })
+    );
+    assert_eq!(
+        said["optional"],
+        serde_json::json!([
+            { "id": "bat", "reason": "colored pkgbuild printing" },
+            { "id": "devtools", "reason": null },
+        ])
+    );
+    assert_eq!(said.get("opt_depends"), None);
+
+    let text = aur_info_text(
+        crate::out::paint(crate::out::OutputSettings::default()),
+        &info,
+    );
+
+    assert!(text.contains("0.9-1 (explicit)"), "{text}");
+    assert!(
+        text.contains("bat: colored pkgbuild printing, devtools"),
+        "{text}"
+    );
 }

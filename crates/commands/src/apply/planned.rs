@@ -9,11 +9,16 @@ use std::io::{IsTerminal as _, Write as _};
 
 use toolbox_cli::Exit;
 use toolbox_cli::args::Confirm;
+use toolbox_cli::confirm::Typed;
 use toolbox_cli::output::{Glyph, GlyphEnv, Glyphs, INDENT, Paint, Row};
 use toolbox_plan::{Area, Plan};
 
+use super::show::GUTTER_WIDTH;
 use super::{events, headline, steps};
 use crate::out::{Out, Said, error_object};
+
+/// The hint under the plan of a dry run.
+pub const DRY_RUN_HINT: &str = "run it without --dry-run to carry it out";
 
 /// A step as the plan's tree shows it.
 pub struct Branch {
@@ -40,6 +45,20 @@ pub(super) fn cannot_ask_object() -> String {
     error_object(&said, Exit::NeedsYes)
 }
 
+/// Ends a change with nothing to do: `text`, or under `--json` the events
+/// of a plan without steps.
+pub fn say_nothing(confirm: Confirm, text: &str, out: &mut Out<'_>) -> Exit {
+    if !confirm.json {
+        writeln!(out, "{text}");
+    } else if confirm.dry_run {
+        write!(out, "{}", events::plan_line(&[]));
+    } else {
+        write!(out, "{}", events::nothing());
+    }
+
+    Exit::Success
+}
+
 /// Shows the plan. `Some` when the command ends here: a dry run, nothing
 /// to do, or a step that would ask with nobody to answer, under `--json`
 /// or without a `terminal`.
@@ -50,6 +69,11 @@ pub(super) fn planned_out(
     terminal: bool,
     out: &mut Out<'_>,
 ) -> Option<Exit> {
+    if plan.steps().is_empty() {
+        let text = "Nothing to do: the system is as asked already.";
+        return Some(say_nothing(confirm, text, out));
+    }
+
     let typing = plan
         .steps()
         .iter()
@@ -65,27 +89,12 @@ pub(super) fn planned_out(
         }
 
         write!(out, "{}", events::planned(plan));
-        if confirm.dry_run {
-            return Some(Exit::Success);
-        }
-
-        if plan.steps().is_empty() {
-            write!(out, "{}", events::done(true));
-            return Some(Exit::Success);
-        }
-
-        return None;
-    }
-
-    if plan.steps().is_empty() {
-        writeln!(out, "Nothing to do");
-        return Some(Exit::Success);
+        return confirm.dry_run.then_some(Exit::Success);
     }
 
     write!(out, "{}", tree(paint, plan));
     if confirm.dry_run {
-        let hint = paint.hint("run it without --dry-run to carry it out");
-        writeln!(out, "\n{hint}");
+        writeln!(out, "\n{}", paint.hint(DRY_RUN_HINT));
         return Some(Exit::Success);
     }
 
@@ -98,6 +107,14 @@ pub(super) fn planned_out(
     }
 
     None
+}
+
+/// The risk the question would name. A dry run asks nothing, so it says
+/// the risk beside its plan of `steps` steps.
+pub(super) fn unasked_risk(confirm: Confirm, typed: Option<&Typed>, steps: usize) -> Option<&str> {
+    typed
+        .filter(|_| confirm.dry_run && steps > 0)
+        .map(|typed| typed.risk.as_ref())
 }
 
 pub fn planned(paint: Paint, plan: &Plan) -> String {
@@ -132,7 +149,8 @@ fn tree(paint: Paint, plan: &Plan) -> String {
 /// `◆ Plan · 3 steps`, then each step on a branch with its label, its
 /// command lines dimmed under it.
 pub fn tree_of(paint: Paint, branches: &[Branch]) -> String {
-    let mut text = headline(paint, "Plan", &steps(branches.len())) + "\n";
+    let mut text = headline(paint, "Plan", &steps(branches.len()));
+    text.push('\n');
 
     let last = branches.len().saturating_sub(1);
     for (index, step) in branches.iter().enumerate() {
@@ -148,7 +166,12 @@ pub fn tree_of(paint: Paint, branches: &[Branch]) -> String {
 
         writeln!(text, "{} {icon}{}", paint.sign(branch), step.label).ok();
         for line in &step.lines {
-            writeln!(text, "{under}  {}", paint.dim(line)).ok();
+            writeln!(
+                text,
+                "{under}  {}",
+                paint.dim(&paint.fitted(line, usize::from(GUTTER_WIDTH)))
+            )
+            .ok();
         }
     }
 

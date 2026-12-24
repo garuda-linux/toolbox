@@ -181,12 +181,12 @@ fn service(name: &str, active: &'static str, file_state: &'static str) -> Servic
     }
 }
 
-fn services_list(running: bool, failed: bool, enabled: bool) -> ServicesList {
+fn every_service() -> ServicesList {
     ServicesList {
         user: false,
-        running,
-        failed,
-        enabled,
+        running: false,
+        failed: false,
+        enabled: false,
         disabled: false,
         masked: false,
         dead: false,
@@ -205,7 +205,10 @@ fn services_filter_by_state_and_boot() {
         service("f.service", "inactive", "masked"),
     ];
 
-    let names = |list: ServicesList| -> Vec<String> {
+    let names = |keep: fn(&mut ServicesList)| -> Vec<String> {
+        let mut list = every_service();
+        keep(&mut list);
+
         kept(&rows, None, &services(&list))
             .map(|rows| {
                 rows.into_iter()
@@ -216,38 +219,29 @@ fn services_filter_by_state_and_boot() {
     };
 
     assert_eq!(
-        names(services_list(true, false, false)),
+        names(|list| list.running = true),
         ["a.service", "b.service", "e.service"],
         "a unit changing state counts as running, as on the page"
     );
-    assert_eq!(names(services_list(false, true, false)), ["c.service"]);
-    assert_eq!(names(services_list(true, false, true)), ["a.service"]);
-    assert_eq!(names(services_list(false, false, true)).len(), 3);
-
-    let disabled = ServicesList {
-        disabled: true,
-        ..services_list(false, false, false)
-    };
-
-    let masked = ServicesList {
-        masked: true,
-        ..services_list(false, false, false)
-    };
+    assert_eq!(names(|list| list.failed = true), ["c.service"]);
+    assert_eq!(
+        names(|list| {
+            list.running = true;
+            list.enabled = true;
+        }),
+        ["a.service"]
+    );
+    assert_eq!(names(|list| list.enabled = true).len(), 3);
 
     assert_eq!(
-        names(disabled),
+        names(|list| list.disabled = true),
         ["b.service"],
         "a static unit has no boot switch"
     );
-    assert_eq!(names(masked), ["f.service"]);
-
-    let dead = ServicesList {
-        dead: true,
-        ..services_list(false, false, false)
-    };
+    assert_eq!(names(|list| list.masked = true), ["f.service"]);
 
     assert_eq!(
-        names(dead),
+        names(|list| list.dead = true),
         ["d.service", "f.service"],
         "a failed unit is not dead"
     );
@@ -300,4 +294,18 @@ fn a_locale_matches_its_language_name() {
 
     assert!(Search::new("german").matches(row.names()));
     assert!(Search::new("de_de").matches(row.names()));
+}
+
+/// The PATH column is what a search for a file most often types.
+#[test]
+fn a_config_file_matches_its_path() {
+    let row = crate::configs::FileRow {
+        key: "pacman".to_owned(),
+        path: "/etc/pacman.conf".to_owned(),
+        name: "Pacman".to_owned(),
+        admin: true,
+        read_only: false,
+    };
+
+    assert!(Search::new("/etc/pacman.conf").matches(row.names()));
 }

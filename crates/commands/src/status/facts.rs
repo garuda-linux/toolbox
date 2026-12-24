@@ -5,12 +5,13 @@ use toolbox_plan::{PackageName, UnitName};
 use toolbox_system::Facts;
 use toolbox_text::size;
 
-use super::{Part, Shown, counted, counted_part, joined_or_none, part, row};
+use super::{Part, Shown, counted, counted_part, part, row};
+use crate::out::joined_or_none;
 
 #[cfg(test)]
 mod tests;
 
-const SECONDS_PER_HOUR: i64 = 3_600;
+const SECONDS_PER_HOUR: u64 = 3_600;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 pub struct Packages {
@@ -30,7 +31,8 @@ pub struct Disk {
 pub struct FactsView {
     pub packages: Part<Packages>,
     pub kernel: Part<String>,
-    pub uptime_hours: Part<u64>,
+    /// `null` when the clock is behind the boot time.
+    pub uptime_hours: Part<Option<u64>>,
     pub disk: Part<Disk>,
     pub failed_services: Part<Vec<UnitName>>,
     pub orphans: Part<Vec<PackageName>>,
@@ -47,12 +49,7 @@ pub fn facts_view(facts: &Facts, now: Timestamp) -> FactsView {
         uptime_hours: part(&facts.booted, |booted| {
             let up = now.duration_since(*booted);
 
-            if up.is_negative() {
-                tracing::warn!("the boot time is after the clock");
-                return 0;
-            }
-
-            u64::try_from(up.as_secs() / SECONDS_PER_HOUR).unwrap_or(0)
+            (!up.is_negative()).then(|| up.unsigned_abs().as_secs() / SECONDS_PER_HOUR)
         }),
         disk: part(&facts.disk, |disk| Disk {
             total_bytes: disk.total,
@@ -74,10 +71,11 @@ pub(super) fn rows(view: &FactsView) -> [(&'static str, Shown); 7] {
             )
         }),
         row("Kernel", &view.kernel, Clone::clone),
-        row("Uptime", &view.uptime_hours, |hours| match hours / 24 {
-            0 => format!("{hours} h"),
-            1 => "1 day".to_owned(),
-            days => format!("{days} days"),
+        row("Uptime", &view.uptime_hours, |hours| match hours {
+            None => "unknown".to_owned(),
+            Some(hours @ 0..24) => format!("{hours} h"),
+            Some(24..48) => "1 day".to_owned(),
+            Some(hours) => format!("{} days", hours / 24),
         }),
         row("Disk", &view.disk, |disk| {
             let low = if disk.low { ", low" } else { "" };
@@ -92,7 +90,7 @@ pub(super) fn rows(view: &FactsView) -> [(&'static str, Shown); 7] {
         }),
         row("Orphans", &view.orphans, |orphans| joined_or_none(orphans)),
         row("Package cache", &view.package_cache_bytes, |bytes| {
-            size(*bytes)
+            format!("{} can be freed", size(*bytes))
         }),
     ]
 }

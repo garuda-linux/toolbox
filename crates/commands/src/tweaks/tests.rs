@@ -1,14 +1,15 @@
-use std::collections::BTreeSet;
+use core::net::IpAddr;
 
 use clap::Parser as _;
 use toolbox_cli::args::{Cli, Command, Group, TweaksCommand};
 use toolbox_core::domains::{Dns, GarudaUpdateFlags, Hblock, WifiBackends};
+use toolbox_core::testing::features::tweaks::system;
 use toolbox_core::{ChangeSet, Single};
 use toolbox_plan::{DnsProvider, GarudaUpdateFlag, Toggle, WifiBackend};
 use toolbox_state::Snapshot;
-use toolbox_state::settings::{CurrentDns, CurrentWifiBackend, GarudaUpdateConfig, HblockState};
+use toolbox_state::settings::CurrentDns;
 
-use super::{onto, rows};
+use super::{listing, onto, rows, unchanged};
 
 fn tweak(words: &[&str]) -> TweaksCommand {
     let argv = ["garuda-toolbox", "tweaks"]
@@ -21,23 +22,9 @@ fn tweak(words: &[&str]) -> TweaksCommand {
     }
 }
 
-/// Google's servers, `wpa_supplicant`, hblock off and garuda-update's
-/// AUR updates on.
-fn system() -> Snapshot {
-    let mut snapshot = Snapshot::default();
-
-    snapshot.insert(CurrentDns(DnsProvider::Google));
-    snapshot.insert(CurrentWifiBackend(WifiBackend::WpaSupplicant));
-    snapshot.insert(HblockState(Toggle::Off));
-    snapshot.insert(GarudaUpdateConfig(BTreeSet::from([
-        GarudaUpdateFlag::UpdateAur,
-    ])));
-    snapshot
-}
-
 fn queued(words: &[&str]) -> ChangeSet {
     let mut changes = ChangeSet::default();
-    onto(&tweak(words), &system(), &mut changes);
+    onto(&tweak(words), &system(), &mut changes).unwrap();
     changes
 }
 
@@ -85,7 +72,7 @@ fn a_name_the_page_lacks_is_no_command() {
 fn the_list_shows_each_tweak_as_it_is_now() {
     let shown: Vec<(String, String)> = rows(&system())
         .into_iter()
-        .map(|row| (row.id, row.value))
+        .map(|row| (row.command, row.value))
         .collect();
 
     assert_eq!(
@@ -103,6 +90,23 @@ fn the_list_shows_each_tweak_as_it_is_now() {
     );
 }
 
+/// A server of no known provider, and picking a provider from it.
+#[test]
+fn a_custom_dns_server_shows_with_its_address() {
+    let mut custom = system();
+    custom.insert(CurrentDns::Custom(IpAddr::from([192, 168, 5, 2])));
+
+    let dns = rows(&custom).into_iter().next().unwrap();
+    assert_eq!(
+        (dns.id.as_str(), dns.value.as_str()),
+        ("dns", "custom 192.168.5.2")
+    );
+
+    let mut changes = ChangeSet::default();
+    onto(&tweak(&["dns", "google"]), &custom, &mut changes).unwrap();
+    assert_eq!(changes.wish::<Dns>(&Single), Some(&DnsProvider::Google));
+}
+
 #[test]
 fn a_part_not_read_yet_says_so() {
     let shown = rows(&Snapshot::default());
@@ -118,7 +122,7 @@ fn each_tweak_is_marked_by_what_it_holds() {
 
     let marks: Vec<(String, Mark)> = rows(&system())
         .into_iter()
-        .map(|row| (row.id, row.mark))
+        .map(|row| (row.command, row.mark))
         .collect();
 
     assert_eq!(
@@ -140,4 +144,42 @@ fn each_tweak_is_marked_by_what_it_holds() {
             .iter()
             .all(|row| row.mark == Mark::Unknown)
     );
+}
+
+#[test]
+fn the_list_title_counts_the_tweaks() {
+    let all = rows(&system());
+
+    let listing = listing(&all.iter().collect::<Vec<_>>());
+
+    assert_eq!(listing.summary.as_deref(), Some("7"));
+}
+
+/// The text names the command words, JSON the word that names the tweak.
+#[test]
+fn each_id_in_json_is_one_word_the_command_takes() {
+    for row in rows(&system()) {
+        let said = serde_json::to_value(&row).unwrap();
+        let id = said["id"].as_str().unwrap();
+        let words: Vec<&str> = row.command.split(' ').chain([row.value.as_str()]).collect();
+
+        assert!(!id.contains(' '), "{id}");
+        assert_eq!(words[words.len() - 2], id);
+        tweak(&words);
+    }
+}
+
+#[test]
+fn a_tweak_set_already_says_why_there_is_nothing_to_do() {
+    let command = tweak(&["hblock", "off"]);
+    let snapshot = system();
+
+    let refused = crate::change::fresh(
+        || unchanged(&command, &snapshot),
+        |changes| onto(&command, &snapshot, changes),
+    )
+    .unwrap_err();
+
+    assert_eq!(refused.exit(), toolbox_cli::Exit::Success);
+    assert_eq!(refused.message(), "Nothing to do: hblock is off already.");
 }

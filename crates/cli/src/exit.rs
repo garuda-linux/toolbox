@@ -29,6 +29,8 @@ pub enum Exit {
     /// SIGHUP stopped it, such as a closed terminal.
     HungUp,
     Interrupted,
+    /// SIGQUIT stopped it, such as Ctrl+\.
+    Quit,
     Terminated,
 }
 
@@ -46,6 +48,7 @@ impl Exit {
             Self::Attention => 9,
             Self::HungUp => 129,
             Self::Interrupted => 130,
+            Self::Quit => 131,
             Self::Terminated => 143,
         }
     }
@@ -64,6 +67,7 @@ impl Exit {
             Self::Attention => "attention",
             Self::HungUp => "hung-up",
             Self::Interrupted => "interrupted",
+            Self::Quit => "quit",
             Self::Terminated => "terminated",
         }
     }
@@ -81,6 +85,7 @@ impl Exit {
             Self::Attention => "status or doctor found something that needs attention",
             Self::HungUp => "SIGHUP stopped it, as Ctrl+C does",
             Self::Interrupted => "Ctrl+C stopped it",
+            Self::Quit => "SIGQUIT (Ctrl+\\) stopped it, as Ctrl+C does",
             Self::Terminated => "SIGTERM stopped it, as Ctrl+C does",
         }
     }

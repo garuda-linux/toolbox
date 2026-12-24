@@ -1,36 +1,48 @@
 //! The plans come from the same core rules the dialogs use.
 //! Passwords go from the terminal or standard input into the plan and nowhere else.
 
+mod home;
+mod locks;
+mod password;
+mod refused;
+
+pub use home::home_note;
+use locks::lock_now;
+pub use locks::{lock_onto, with_lock_flags};
+use password::read_password;
+use refused::{known_group, known_user, rule};
 #[cfg(test)]
 mod tests;
 
-use std::borrow::Cow;
 use std::collections::BTreeSet;
 
 use tokio::runtime::Runtime;
 use toolbox_cli::Exit;
 use toolbox_cli::args::{
-    AddUser, Confirm, EditUser, GroupArgs, GroupsCommand, PasswordArgs, PasswordSource, RemoveUser,
-    UserArgs, UsersCommand,
+    AddUser, EditUser, GroupArgs, GroupsCommand, PasswordArgs, RemoveUser, UsersCommand,
 };
-use toolbox_cli::confirm::Prompt;
+use toolbox_cli::confirm::{Prompt, Typed};
 use toolbox_core::ChangeSet;
+use toolbox_core::domains::RemovedGroups;
 use toolbox_core::features::users::account::{AccountEdit, set_account};
-use toolbox_core::features::users::now::{new_user, plan_add_user, plan_set_password};
+use toolbox_core::features::users::now::{
+    new_user, password_settable, plan_add_user, plan_set_password,
+};
 use toolbox_core::features::users::{
-    Refusal, accounts, add_group, remove_group, remove_user, set_groups, set_locked, view,
+    Refusal, accounts, add_group, editable, missing_group, remove_group, remove_user, set_groups,
+    view,
 };
 use toolbox_plan::{
-    FullName, GroupName, HomeChange, HomeFiles, HomeFolder, Password, Plan, Toggle, UserName,
+    AccountKind, FullName, GroupName, HomeChange, HomeFiles, HomeFolder, NewHome, NewUserParts,
+    Plan, Toggle, UserName,
 };
 use toolbox_state::Snapshot;
-use toolbox_state::accounts::AccountLockFlags;
 
 use super::act::run;
 use super::change::{Refused, fresh, why};
-use super::terminal::{Terminal, wipe, without_line_end};
+use super::terminal::Terminal;
 use super::{groups, system, users};
-use crate::out::Out;
+use crate::out::{Out, warn};
 
 pub fn users_command(command: UsersCommand, runtime: &Runtime, out: &mut Out<'_>) -> Exit {
     let snapshot = system();
@@ -45,7 +57,17 @@ pub fn users_command(command: UsersCommand, runtime: &Runtime, out: &mut Out<'_>
 
             run(planned, args.confirm, None, runtime, out)
         }
-        UsersCommand::Edit(args) => run(edit(&args, &snapshot), args.confirm, None, runtime, out),
+        UsersCommand::Edit(args) => {
+            let planned = edit(&args, &snapshot);
+
+            if planned.is_ok()
+                && let Some(note) = home_note(&args)
+            {
+                warn(out.settings(), &note);
+            }
+
+            run(planned, args.confirm, None, runtime, out)
+        }
         UsersCommand::Password(args) => {
             let planned = password(
                 &args,
@@ -55,30 +77,15 @@ pub fn users_command(command: UsersCommand, runtime: &Runtime, out: &mut Out<'_>
 
             run(planned, args.confirm, None, runtime, out)
         }
-        UsersCommand::Lock(args) => {
-            let read = || crate::root::locks(out.settings());
-            let snapshot = with_lock_flags(&snapshot, Toggle::On, read);
-
-            run(
-                lock(&args, Toggle::On, &snapshot),
-                args.confirm,
-                None,
-                runtime,
-                out,
-            )
-        }
-        UsersCommand::Unlock(args) => run(
-            lock(&args, Toggle::Off, &snapshot),
-            args.confirm,
-            None,
-            runtime,
-            out,
-        ),
+        UsersCommand::Lock(args) => lock_now(&args, Toggle::On, &snapshot, runtime, out),
+        UsersCommand::Unlock(args) => lock_now(&args, Toggle::Off, &snapshot, runtime, out),
         UsersCommand::Remove(args) => {
-            let typed = args.delete_home.then(|| args.user.to_string());
+            let typed = args
+                .delete_home
+                .then(|| Typed::removal(args.user.to_string()));
 
             let planned = remove(&args, &snapshot);
-            run(planned, args.confirm, typed.as_deref(), runtime, out)
+            run(planned, args.confirm, typed.as_ref(), runtime, out)
         }
     }
 }
@@ -117,6 +124,10 @@ pub fn add(args: &AddUser, snapshot: &Snapshot, prompt: &mut dyn Prompt) -> Resu
         None => full_name("")?,
     };
 
+    if let Some(group) = missing_group(&args.groups, &ChangeSet::default(), snapshot) {
+        return Err(known_group(Refusal::UnknownGroup, group, snapshot));
+    }
+
     let shell = args.shell.clone();
     let mut groups = args.groups.iter().cloned().collect::<BTreeSet<_>>();
 
@@ -129,10 +140,20 @@ pub fn add(args: &AddUser, snapshot: &Snapshot, prompt: &mut dyn Prompt) -> Resu
         groups.insert(admin.clone());
     }
 
-    let user = new_user(name, full_name, shell, groups, snapshot).map_err(rule)?;
+    let parts = NewUserParts {
+        name,
+        full_name,
+        shell,
+        groups,
+        home: NewHome::Standard,
+        uid: None,
+        kind: AccountKind::Person,
+    };
+
+    let user = new_user(parts, snapshot).map_err(rule)?;
     let password = read_password(args.password, args.confirm, args.user.as_str(), prompt)?;
 
-    Ok(plan_add_user(user, password))
+    Ok(plan_add_user(user, Some(password)))
 }
 
 /// Full name, login shell and groups, through the queue.
@@ -141,7 +162,10 @@ pub fn add(args: &AddUser, snapshot: &Snapshot, prompt: &mut dyn Prompt) -> Resu
 ///
 /// [`Refused`] for an unknown user, a bad value or what the page refuses.
 pub fn edit(args: &EditUser, snapshot: &Snapshot) -> Result<Plan, Refused> {
-    fresh(|changes| edit_onto(args, snapshot, changes))
+    fresh(
+        || format!("{} has these settings already", args.user),
+        |changes| edit_onto(args, snapshot, changes),
+    )
 }
 
 /// # Errors
@@ -152,8 +176,28 @@ pub fn edit_onto(
     snapshot: &Snapshot,
     changes: &mut ChangeSet,
 ) -> Result<(), Refused> {
+    if let Some(both) = args
+        .add_groups
+        .iter()
+        .find(|group| args.remove_groups.contains(group))
+    {
+        return Err(Refused::Usage(format!(
+            "`{both}` is named by both --add-group and --remove-group"
+        )));
+    }
+
     let user = &args.user;
-    let wanted = wanted_groups(user, &args.add_groups, &args.remove_groups, snapshot)?;
+    editable(user, accounts(snapshot).map_err(rule)?)
+        .map_err(|refusal| known_user(refusal, user, snapshot))?;
+
+    let wanted = wanted_groups(
+        user,
+        &args.add_groups,
+        &args.remove_groups,
+        changes,
+        snapshot,
+    )?;
+
     let account = AccountEdit {
         full_name: args.full_name.clone(),
         shell: args.shell.clone(),
@@ -185,7 +229,9 @@ pub fn password(
     prompt: &mut dyn Prompt,
 ) -> Result<Plan, Refused> {
     // Checked before the question, so nobody types a password in vain.
-    accounts(snapshot).map_err(rule)?;
+    password_settable(&args.user, snapshot)
+        .map_err(|refusal| known_user(refusal, &args.user, snapshot))?;
+
     let password = read_password(args.password, args.confirm, args.user.as_str(), prompt)?;
 
     plan_set_password(&args.user, password, snapshot)
@@ -194,49 +240,12 @@ pub fn password(
 
 /// # Errors
 ///
-/// [`Refused`] for an unknown user or what the page refuses.
-pub fn lock(args: &UserArgs, locked: Toggle, snapshot: &Snapshot) -> Result<Plan, Refused> {
-    fresh(|changes| lock_onto(args, locked, snapshot, changes))
-}
-
-/// `snapshot` with the lock flags of `read` for a lock, which waits for
-/// them when it locks an admin. `queue apply` reads them the same way.
-pub fn with_lock_flags(
-    snapshot: &Snapshot,
-    locked: Toggle,
-    read: impl FnOnce() -> Option<AccountLockFlags>,
-) -> Cow<'_, Snapshot> {
-    if !locked.is_on() || snapshot.part::<AccountLockFlags>().is_some() {
-        return Cow::Borrowed(snapshot);
-    }
-
-    let Some(flags) = read() else {
-        return Cow::Borrowed(snapshot);
-    };
-
-    let mut joined = snapshot.clone();
-    joined.insert(flags);
-    Cow::Owned(joined)
-}
-
-/// # Errors
-///
-/// As [`lock`].
-pub fn lock_onto(
-    args: &UserArgs,
-    locked: Toggle,
-    snapshot: &Snapshot,
-    changes: &mut ChangeSet,
-) -> Result<(), Refused> {
-    set_locked(&args.user, locked, None, changes, snapshot)
-        .map_err(|refusal| known_user(refusal, &args.user, snapshot))
-}
-
-/// # Errors
-///
 /// [`Refused`] for an unknown user, root or the user running this.
 pub fn remove(args: &RemoveUser, snapshot: &Snapshot) -> Result<Plan, Refused> {
-    fresh(|changes| remove_onto(args, snapshot, changes))
+    fresh(
+        || format!("{} is gone already", args.user),
+        |changes| remove_onto(args, snapshot, changes),
+    )
 }
 
 /// # Errors
@@ -261,7 +270,16 @@ pub fn remove_onto(
 ///
 /// [`Refused`] for a bad name or what the page refuses.
 pub fn group(args: &GroupArgs, wanted: Toggle, snapshot: &Snapshot) -> Result<Plan, Refused> {
-    fresh(|changes| group_onto(args, wanted, snapshot, changes))
+    let state = if wanted.is_on() {
+        "exists already"
+    } else {
+        "does not exist"
+    };
+
+    fresh(
+        || format!("the group {} {state}", args.group),
+        |changes| group_onto(args, wanted, snapshot, changes),
+    )
 }
 
 /// # Errors
@@ -282,19 +300,43 @@ pub fn group_onto(
     edited.map_err(|refusal| known_group(refusal, &args.group, snapshot))
 }
 
-/// The user's groups after `add` and `remove`, `None` when neither asks
-/// for a change.
+/// The user's groups after `changes`, `add` and `remove`, `None` when
+/// neither of the two asks for a change.
 fn wanted_groups(
     user: &UserName,
     add: &[GroupName],
     remove: &[GroupName],
+    changes: &ChangeSet,
     snapshot: &Snapshot,
 ) -> Result<Option<BTreeSet<GroupName>>, Refused> {
     if add.is_empty() && remove.is_empty() {
         return Ok(None);
     }
 
-    let mut wanted = accounts(snapshot).map_err(rule)?.groups_of(user);
+    if let Some(group) = missing_group(add.iter().chain(remove), changes, snapshot) {
+        let refusal = if changes.wish::<RemovedGroups>(group).is_some() {
+            Refusal::GroupLeaving
+        } else {
+            Refusal::UnknownGroup
+        };
+
+        return Err(known_group(refusal, group, snapshot));
+    }
+
+    let accounts = accounts(snapshot).map_err(rule)?;
+
+    if let Some(group) = remove.iter().find(|group| accounts.is_primary(user, group)) {
+        return Err(Refused::Rule(format!(
+            "`{group}` is the primary group of {user}, and an account always has one"
+        )));
+    }
+
+    let mut wanted: BTreeSet<GroupName> = view::choices(user, snapshot, changes)
+        .into_iter()
+        .filter(|choice| choice.member)
+        .map(|choice| choice.group)
+        .collect();
+
     for group in add {
         wanted.insert(group.clone());
     }
@@ -306,84 +348,7 @@ fn wanted_groups(
     Ok(Some(wanted))
 }
 
-/// The password from standard input's first line, or asked twice on the
-/// terminal without echo. A dry run asks nothing, its plan never shows
-/// the password.
-fn read_password(
-    source: PasswordSource,
-    confirm: Confirm,
-    user: &str,
-    prompt: &mut dyn Prompt,
-) -> Result<Password, Refused> {
-    let text = if source.password_stdin {
-        prompt
-            .line()
-            .ok_or_else(|| Refused::Rule("no password was given".to_owned()))?
-    } else if confirm.dry_run {
-        "dry-run".to_owned()
-    } else {
-        let first = prompt
-            .secret(&format!("New password for {user}: "))?
-            .ok_or_else(|| {
-                Refused::Rule(
-                    "no terminal to ask the password on, pass --password-stdin".to_owned(),
-                )
-            })?;
-
-        let again = match prompt.secret("Repeat the password: ") {
-            Ok(Some(again)) => again,
-            Ok(None) => {
-                wipe(first);
-                return Err(Refused::Rule(why::password_not_repeated().into_owned()));
-            }
-            Err(interrupted) => {
-                wipe(first);
-                return Err(interrupted.into());
-            }
-        };
-
-        let matches = again == first;
-        wipe(again);
-
-        if !matches {
-            wipe(first);
-            return Err(Refused::Rule("the passwords do not match".to_owned()));
-        }
-
-        first
-    };
-
-    Password::new(without_line_end(text))
-        .map_err(|invalid| Refused::Rule(format!("the password is not usable: {invalid}")))
-}
-
 fn full_name(text: &str) -> Result<FullName, Refused> {
     FullName::new(text)
         .map_err(|invalid| Refused::Rule(format!("the full name is not usable: {invalid}")))
-}
-
-fn rule(refusal: Refusal) -> Refused {
-    Refused::page_rule(why::account(refusal))
-}
-
-/// A name that is no account gets the closest known one as a hint.
-fn known_user(refusal: Refusal, user: &UserName, snapshot: &Snapshot) -> Refused {
-    if !matches!(refusal, Refusal::UnknownUser) {
-        return rule(refusal);
-    }
-
-    let known = super::names::user_names(snapshot);
-    Refused::Unknown(format!("no user is called `{user}`, see `users list`"))
-        .hinted(user.as_str(), known.iter().map(String::as_str))
-}
-
-/// A name that is no group gets the closest known one as a hint.
-fn known_group(refusal: Refusal, group: &GroupName, snapshot: &Snapshot) -> Refused {
-    if !matches!(refusal, Refusal::UnknownGroup) {
-        return rule(refusal);
-    }
-
-    let known = super::names::group_names(snapshot);
-    Refused::Unknown(format!("no group is called `{group}`, see `groups list`"))
-        .hinted(group.as_str(), known.iter().map(String::as_str))
 }

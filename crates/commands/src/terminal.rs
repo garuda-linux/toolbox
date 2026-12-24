@@ -2,6 +2,7 @@
 //! password asked without echo. Questions go to `/dev/tty`, so they show
 //! even when standard output goes to a file.
 
+mod before;
 #[cfg(test)]
 mod tests;
 
@@ -15,19 +16,17 @@ use rustix::termios::{
     LocalModes, OptionalActions, SpecialCodeIndex, Termios, tcgetattr, tcsetattr,
 };
 use tokio::runtime::Handle;
-use toolbox_cli::confirm::{Interrupted, Prompt, Signal};
+use toolbox_cli::confirm::{Interrupted, NoLine, Prompt, Signal};
 use toolbox_cli::output::{ColorMode, Paint, Stream};
 use toolbox_plan::MAX_PASSWORD_BYTES;
 use zeroize::{Zeroize as _, Zeroizing};
 
+pub use self::before::AsBefore;
 use crate::interrupt;
 
 /// Room for a password and a `\r` before the line break, a longer line is
 /// refused.
 const LINE_BYTES: usize = MAX_PASSWORD_BYTES + 1;
-
-/// How often a wait for an answer looks for a signal.
-const POLL: Duration = Duration::from_millis(100);
 
 /// Standard input and output for the question before a change: both must
 /// be a terminal, an answer piped in could not have read the question.
@@ -90,7 +89,7 @@ impl Prompt for Terminal {
         secret_answer(typed, interrupt::heard())
     }
 
-    fn line(&mut self) -> Option<String> {
+    fn line(&mut self) -> Result<String, NoLine> {
         read_line_from(std::io::stdin().as_fd())
     }
 }
@@ -187,32 +186,34 @@ pub enum Ahead {
 /// The first line of `input`, read from the descriptor one byte at a time.
 /// std's buffer would keep the bytes after the line, and a secret left
 /// there is never wiped.
-fn read_line_from(input: BorrowedFd<'_>) -> Option<String> {
+fn read_line_from(input: BorrowedFd<'_>) -> Result<String, NoLine> {
     let mut line = [0_u8; LINE_BYTES];
     let mut length = 0;
     let mut byte = [0_u8];
 
-    let complete = loop {
+    let ended = loop {
         match rustix::io::read(input, &mut byte) {
             Err(rustix::io::Errno::INTR) => {}
-            Err(_) => break false,
-            Ok(0) => break length > 0,
-            Ok(_) if byte == *b"\n" => break true,
+            Err(_) => break Err(NoLine::Missing),
+            Ok(0) if length == 0 => break Err(NoLine::Missing),
+            Ok(0) => break Ok(()),
+            Ok(_) if byte == *b"\n" => break Ok(()),
             Ok(_) => match line.get_mut(length) {
                 Some(slot) => {
                     *slot = byte[0];
                     length += 1;
                 }
-                None => break false,
+                None => break Err(NoLine::TooLong),
             },
         }
     };
 
-    let text = complete
-        .then(|| line.get(..length))
-        .flatten()
-        .and_then(|typed| core::str::from_utf8(typed).ok())
-        .map(str::to_owned);
+    let text = ended.and_then(|()| {
+        line.get(..length)
+            .and_then(|typed| core::str::from_utf8(typed).ok())
+            .map(str::to_owned)
+            .ok_or(NoLine::Missing)
+    });
 
     line.zeroize();
 
@@ -228,7 +229,7 @@ fn answered(input: BorrowedFd<'_>, heard: &dyn Fn() -> Option<Signal>) -> bool {
             return false;
         }
 
-        if typed_ahead(input, POLL) != Ahead::Nothing {
+        if typed_ahead(input, interrupt::LOOK_AGAIN) != Ahead::Nothing {
             return true;
         }
     }
@@ -283,6 +284,11 @@ pub fn tty() -> Option<File> {
         .ok()
 }
 
+/// The terminal, while a password can be typed for this command.
+pub fn foreground_tty() -> Option<File> {
+    tty().filter(|tty| in_foreground(tty.as_fd()))
+}
+
 /// Whether the command's process group owns its terminal. A read or a
 /// mode change from the background stops the whole group, the helper too.
 pub fn in_foreground(terminal: BorrowedFd<'_>) -> bool {
@@ -293,7 +299,9 @@ pub fn in_foreground(terminal: BorrowedFd<'_>) -> bool {
 /// editing: Return or a line feed ends it, Backspace takes back the last
 /// character. A secret cut short is overwritten before it is dropped.
 fn read_secret(input: &mut dyn Read) -> Typed {
-    let mut typed: Vec<u8> = Vec::with_capacity(MAX_PASSWORD_BYTES + 1);
+    // The step gets the line with its line break. Grown for that, the
+    // buffer would free a copy of the secret unwiped.
+    let mut typed: Vec<u8> = Vec::with_capacity(LINE_BYTES + 1);
     let mut byte = [0_u8];
 
     let ended = loop {
@@ -327,7 +335,7 @@ fn read_secret(input: &mut dyn Read) -> Typed {
                     }
                 }
             }
-            [other] if typed.len() < typed.capacity() => typed.push(other),
+            [other] if typed.len() < LINE_BYTES => typed.push(other),
             [_] => {}
         }
     };

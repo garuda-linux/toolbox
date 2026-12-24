@@ -25,6 +25,7 @@ fn the_codes_scripts_rely_on_never_change() {
             (Exit::Attention, 9),
             (Exit::HungUp, 129),
             (Exit::Interrupted, 130),
+            (Exit::Quit, 131),
             (Exit::Terminated, 143),
         ]
     );
@@ -43,6 +44,7 @@ fn the_retired_codes_are_given_no_more() {
 fn a_signal_ends_with_128_and_its_number() {
     assert_eq!(Exit::HungUp.code(), 128 + 1);
     assert_eq!(Exit::Interrupted.code(), 128 + 2);
+    assert_eq!(Exit::Quit.code(), 128 + 3);
     assert_eq!(Exit::Terminated.code(), 128 + 15);
 }
 
@@ -89,6 +91,7 @@ fn every_code_has_a_stable_reason() {
             (9, "attention"),
             (129, "hung-up"),
             (130, "interrupted"),
+            (131, "quit"),
             (143, "terminated"),
         ]
     );

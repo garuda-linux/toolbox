@@ -1,7 +1,7 @@
 use core::str::FromStr;
 
 use clap::{Args, Subcommand, ValueEnum};
-use toolbox_plan::PageName;
+use toolbox_plan::{InvalidPageNameError, PageName};
 use toolbox_state::diagnostics::Selection;
 
 use super::change::{EntryArgs, EntryShow, UnitArgs, UnitChange, UnitShow};
@@ -35,11 +35,11 @@ pub enum ServicesCommand {
     #[command(after_help = "Example:\n  garuda-toolbox services show bluetooth")]
     Show(UnitShow),
 
-    /// Start a service now. Refused when it runs already.
+    /// Start a service now. Nothing to do when it runs already.
     #[command(after_help = "Example:\n  garuda-toolbox services start bluetooth.service")]
     Start(UnitArgs),
 
-    /// Stop a service now. Refused when it is not running.
+    /// Stop a service now. Nothing to do when it is not running.
     #[command(after_help = "Example:\n  garuda-toolbox services stop bluetooth.service")]
     Stop(UnitArgs),
 
@@ -75,25 +75,27 @@ pub enum ServicesRead<'a> {
     Show(&'a UnitShow),
 }
 
+/// What a services command does: read, or change a unit.
+#[derive(Debug)]
+pub enum ServicesAction<'a> {
+    Read(ServicesRead<'a>),
+    Change(UnitChange, &'a UnitArgs),
+}
+
 impl ServicesCommand {
-    /// The change and its unit.
-    ///
-    /// # Errors
-    ///
-    /// The read's arguments for `list` and `show`, which change nothing.
-    pub const fn change(&self) -> Result<(UnitChange, &UnitArgs), ServicesRead<'_>> {
-        Ok(match self {
-            Self::List(list) => return Err(ServicesRead::List(list)),
-            Self::Show(show) => return Err(ServicesRead::Show(show)),
-            Self::Start(unit) => (UnitChange::Start, unit),
-            Self::Stop(unit) => (UnitChange::Stop, unit),
-            Self::Restart(unit) => (UnitChange::Restart, unit),
-            Self::Reload(unit) => (UnitChange::Reload, unit),
-            Self::Enable(unit) => (UnitChange::Enable, unit),
-            Self::Disable(unit) => (UnitChange::Disable, unit),
-            Self::Mask(unit) => (UnitChange::Mask, unit),
-            Self::Unmask(unit) => (UnitChange::Unmask, unit),
-        })
+    pub const fn action(&self) -> ServicesAction<'_> {
+        match self {
+            Self::List(list) => ServicesAction::Read(ServicesRead::List(list)),
+            Self::Show(show) => ServicesAction::Read(ServicesRead::Show(show)),
+            Self::Start(unit) => ServicesAction::Change(UnitChange::Start, unit),
+            Self::Stop(unit) => ServicesAction::Change(UnitChange::Stop, unit),
+            Self::Restart(unit) => ServicesAction::Change(UnitChange::Restart, unit),
+            Self::Reload(unit) => ServicesAction::Change(UnitChange::Reload, unit),
+            Self::Enable(unit) => ServicesAction::Change(UnitChange::Enable, unit),
+            Self::Disable(unit) => ServicesAction::Change(UnitChange::Disable, unit),
+            Self::Mask(unit) => ServicesAction::Change(UnitChange::Mask, unit),
+            Self::Unmask(unit) => ServicesAction::Change(UnitChange::Unmask, unit),
+        }
     }
 }
 
@@ -204,7 +206,7 @@ pub enum AppsCommand {
 #[derive(Debug, Args)]
 pub struct AppsList {
     /// Only the apps of this category.
-    #[arg(long, value_name = "CATEGORY")]
+    #[arg(long, value_name = "CATEGORY", value_parser = category)]
     pub category: Option<PageName>,
 
     /// Only the installed apps.
@@ -239,3 +241,8 @@ impl FromStr for Report {
 #[derive(Debug, thiserror::Error)]
 #[error("`{0}` is no report, see `garuda-toolbox diagnostics --help`")]
 pub struct ReportError(String);
+
+/// The categories are file names in small letters.
+fn category(value: &str) -> Result<PageName, InvalidPageNameError> {
+    PageName::new(value.to_lowercase())
+}

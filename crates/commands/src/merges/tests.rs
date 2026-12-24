@@ -154,7 +154,7 @@ fn a_copy_without_its_file_takes_its_place() {
 /// The copy and its file are plain strings in JSON, `""` for no file.
 /// `state` is one word, the count of changes its own key.
 #[test]
-fn a_merge_row_as_json_keeps_copy_and_file_as_strings_and_its_state_as_a_word() {
+fn a_merge_row_as_json_keeps_the_copy_as_id_and_its_file_as_strings_and_its_state_as_a_word() {
     let checked = MergeRow {
         copy: Ok(MergeCopy::new("/etc/locale.gen.pacsave").unwrap()),
         state: MergeState::Differs { changes: 1 },
@@ -167,16 +167,16 @@ fn a_merge_row_as_json_keeps_copy_and_file_as_strings_and_its_state_as_a_word() 
 
     assert_eq!(
         serde_json::to_string(&checked).unwrap(),
-        r#"{"copy":"/etc/locale.gen.pacsave","file":"/etc/locale.gen","kind":"saved","state":"differs","changes":1}"#
+        r#"{"id":"/etc/locale.gen.pacsave","file":"/etc/locale.gen","kind":"saved","state":"differs","changes":1}"#
     );
     assert_eq!(
         serde_json::to_string(&terminal_only).unwrap(),
-        r#"{"copy":"/etc/shadow.pacnew","file":null,"kind":null,"state":"terminal-only"}"#
+        r#"{"id":"/etc/shadow.pacnew","file":null,"kind":null,"state":"terminal-only"}"#
     );
 }
 
 #[test]
-fn each_merge_state_reads_as_before_in_the_table() {
+fn the_table_names_each_merge_state() {
     let words = [
         (MergeState::Unread, "not read, only root may read it"),
         (MergeState::Differs { changes: 1 }, "1 change"),
@@ -268,16 +268,6 @@ fn lima_reads(found: &MergeCopy) -> MergePair {
     }
 }
 
-/// A merge the page refuses under `--json` is one error object on
-/// standard error, with the page rule's exit code.
-#[test]
-fn a_refused_merge_under_json_is_one_error_object() {
-    let same = pair("/etc/pacman.conf.pacnew", PACMAN_CONF, Some(PACMAN_CONF));
-    let refused = queued(&["/etc/pacman.conf.pacnew", "--take-new"], &same).unwrap_err();
-
-    crate::testing::assert_refused_under_json(Err(refused), Exit::PageRule);
-}
-
 /// A copy that is not there is an unknown name, as an unknown user is.
 #[test]
 fn show_of_a_copy_that_does_not_exist_is_unavailable() {
@@ -304,4 +294,35 @@ fn show_of_a_copy_that_does_not_exist_is_unavailable() {
             None
         )]
     );
+}
+
+/// As `configs show` and `configs edit` end for the same file.
+#[test]
+fn an_unread_file_ends_show_and_resolve_with_the_exit_of_its_reason() {
+    let broken = std::io::Error::other("broken pipe");
+
+    for (problem, expected) in [
+        (
+            ConfigReadError::NotRun(pkexec::Refusal::Denied),
+            Exit::Refused,
+        ),
+        (
+            ConfigReadError::Refused(FetchRefusal::TooLarge),
+            Exit::PageRule,
+        ),
+        (
+            ConfigReadError::Unreadable(std::sync::Arc::new(broken)),
+            Exit::Failure,
+        ),
+    ] {
+        let unread = MergePair {
+            copied: Err(problem),
+            ..pair("/etc/pacman.conf.pacnew", "", None)
+        };
+
+        let (shown, _, _) = crate::testing::under_json(|out| super::show(&unread, out));
+        let resolved = queued(&["/etc/pacman.conf.pacnew", "--keep"], &unread).unwrap_err();
+
+        assert_eq!((shown, resolved.exit()), (expected, expected));
+    }
 }

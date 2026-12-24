@@ -2,7 +2,8 @@
 //! `\r`, `\n` and every cursor move to column 1, so the gutter is written
 //! again before the text that follows them. A move to a later column
 //! counts the gutter in. On a terminal a line wider than the program's
-//! pty ends in a cut mark, as the terminal would wrap it past the gutter.
+//! pty goes on behind a gutter of its own, as the terminal would wrap it
+//! past the first. One the program redraws ends in a cut mark.
 
 #[cfg(test)]
 mod tests;
@@ -12,6 +13,9 @@ mod escape;
 use unicode_width::{UnicodeWidthChar as _, UnicodeWidthStr as _};
 
 use self::escape::{Parser, Token};
+
+/// The bytes held of a line that has not ended. A longer one is cut.
+const MAX_HELD: usize = 16 << 10;
 
 #[derive(Debug)]
 pub struct Gutter {
@@ -31,6 +35,9 @@ pub struct Gutter {
     /// The program's column, behind the gutter.
     column: usize,
     fit: Fit,
+    /// A `\r` behind a wrapped line, which either ends it with a `\n` or
+    /// starts a redraw.
+    returned: bool,
 }
 
 /// How far the program moved the cursor up from the lowest line it drew.
@@ -45,12 +52,15 @@ struct Rows {
 enum Fit {
     #[default]
     Open,
-    /// The text that reaches into the columns of the cut mark, which
-    /// shows only once the line ends there. Its sequences go on after a
-    /// cut, so the colours stay right.
+    /// The text from the columns of the cut mark on, which shows only once
+    /// the line ends, wrapped at the pty's edge. Its sequences go on after
+    /// a cut, so the colours stay right.
     Held {
         text: String,
         sequences: String,
+        /// The columns used of the last wrapped line.
+        used: usize,
+        wrapped: bool,
     },
     Cut,
 }
@@ -68,6 +78,7 @@ impl Gutter {
             rows: Rows::default(),
             column: 0,
             fit: Fit::Open,
+            returned: false,
         }
     }
 
@@ -79,8 +90,13 @@ impl Gutter {
 
     pub fn feed(&mut self, data: &str) -> String {
         let mut text = String::with_capacity(data.len());
-        for character in data.chars() {
-            match self.parser.push(character) {
+        for next in data.chars() {
+            let token = self.parser.push(next);
+            if self.returned && !matches!(token, None | Some(Token::Char('\n'))) {
+                self.redraw(&mut text);
+            }
+
+            match token {
                 Some(Token::Char(character)) => self.char(character, &mut text),
                 Some(Token::Csi { raw, params, last }) => self.csi(&raw, &params, last, &mut text),
                 Some(Token::Other(raw)) => self.pass(&raw, &mut text),
@@ -95,13 +111,14 @@ impl Gutter {
     /// its line open.
     pub fn close(&mut self) -> String {
         let mut text = String::new();
-        self.settle(&mut text);
+        self.end(&mut text);
         if !self.empty {
             text.push('\n');
         }
 
         self.start = true;
         self.empty = true;
+        self.returned = false;
         self.rows = Rows::default();
         self.column = 0;
         text
@@ -109,13 +126,14 @@ impl Gutter {
 
     fn char(&mut self, character: char, text: &mut String) {
         match character {
-            '\r' => {
-                self.settle(text);
-                text.push('\r');
-                self.home();
-            }
+            '\r' if self.wraps() => self.returned = true,
+            '\r' => self.redraw(text),
             '\n' => {
-                self.settle(text);
+                self.end(text);
+                if core::mem::take(&mut self.returned) {
+                    text.push('\r');
+                }
+
                 if self.empty {
                     text.push_str(&self.prefix);
                 }
@@ -145,29 +163,39 @@ impl Gutter {
             return;
         };
 
+        if matches!(self.fit, Fit::Open) && column + width + self.ellipsis.width() > limit {
+            self.fit = Fit::Held {
+                text: String::new(),
+                sequences: String::new(),
+                used: column,
+                wrapped: false,
+            };
+        }
+
         match &mut self.fit {
             Fit::Cut => {}
-            _ if column + width > limit => {
-                let sequences = match core::mem::take(&mut self.fit) {
-                    Fit::Held { text: _, sequences } => sequences,
-                    Fit::Open | Fit::Cut => String::new(),
-                };
-
-                text.push_str(self.ellipsis);
-                text.push_str(&sequences);
-                self.fit = Fit::Cut;
-            }
+            Fit::Open => text.push(character),
             Fit::Held {
                 text: held,
                 sequences: _,
-            } => held.push(character),
-            Fit::Open if column + width + self.ellipsis.width() > limit => {
-                self.fit = Fit::Held {
-                    text: character.to_string(),
-                    sequences: String::new(),
-                };
+                used,
+                wrapped,
+            } => {
+                if *used + width > limit {
+                    held.push('\n');
+                    held.push_str(&self.prefix);
+                    *used = 0;
+                    *wrapped = true;
+                }
+
+                held.push(character);
+                *used += width;
+
+                if held.len() > MAX_HELD {
+                    self.settle(text);
+                    self.fit = Fit::Cut;
+                }
             }
-            Fit::Open => text.push(character),
         }
     }
 
@@ -247,6 +275,8 @@ impl Gutter {
             Fit::Held {
                 text: held,
                 sequences,
+                used: _,
+                wrapped: _,
             } => {
                 held.push_str(raw);
                 sequences.push_str(raw);
@@ -255,15 +285,59 @@ impl Gutter {
         }
     }
 
-    /// The line ends where it stands: the held text fits after all.
+    /// The program draws on in the line: what fits of it shows.
     fn settle(&mut self, text: &mut String) {
         if let Fit::Held {
             text: held,
-            sequences: _,
+            sequences,
+            used: _,
+            wrapped,
         } = core::mem::take(&mut self.fit)
         {
-            text.push_str(&held);
+            if wrapped {
+                text.push_str(self.ellipsis);
+                text.push_str(&sequences);
+            } else {
+                text.push_str(&held);
+            }
         }
+    }
+
+    /// The line ends. The lowest one shows whole. One above it stands
+    /// between lines the program counts, so it takes no more rows.
+    fn end(&mut self, text: &mut String) {
+        if let Fit::Held {
+            text: held,
+            sequences: _,
+            used: _,
+            wrapped: _,
+        } = &self.fit
+            && self.rows.up == 0
+        {
+            text.push_str(held);
+            self.fit = Fit::Open;
+        }
+
+        self.settle(text);
+    }
+
+    const fn wraps(&self) -> bool {
+        matches!(
+            self.fit,
+            Fit::Held {
+                text: _,
+                sequences: _,
+                used: _,
+                wrapped: true,
+            }
+        )
+    }
+
+    fn redraw(&mut self, text: &mut String) {
+        self.returned = false;
+        self.settle(text);
+        text.push('\r');
+        self.home();
     }
 
     const fn home(&mut self) {
@@ -296,7 +370,10 @@ impl Gutter {
     }
 }
 
-/// A sequence's count or column, 1 when it is left out or 0.
+/// A sequence's count or column, 1 when it is left out or 0. A terminal's
+/// size is a `u16`, and a larger number would overflow a column.
 fn count(params: &str) -> usize {
-    params.parse().ok().filter(|count| *count > 0).unwrap_or(1)
+    params
+        .parse::<usize>()
+        .map_or(1, |count| count.clamp(1, usize::from(u16::MAX)))
 }

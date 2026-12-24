@@ -8,6 +8,8 @@ use toolbox_services::i18n::{Arg, FALLBACK, text_in, text_with_in};
 use toolbox_state::network::{InterfaceCard, Link, Signal, SignalQuality};
 use toolbox_text::OutsideText;
 
+use crate::out::facts_text;
+
 /// An interface card as the command shows it.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct InterfaceView {
@@ -83,12 +85,7 @@ pub(super) fn interface_facts(paint: Paint, card: &InterfaceView) -> String {
         rows.push(("signal", signal_text(percent)));
     }
 
-    let rows: Vec<(&str, &str)> = rows
-        .iter()
-        .map(|(name, value)| (*name, value.as_str()))
-        .collect();
-
-    paint.facts(&card.connection, &rows)
+    facts_text(paint, &card.connection, &rows)
 }
 
 /// The signal as the window words it, such as "Good (57 %)", from the same
