@@ -3,7 +3,6 @@
   callPackage,
   rustPlatform,
   kdePackages,
-  clippy,
   gitMinimal,
   makeWrapper,
   pkg-config,
@@ -32,7 +31,6 @@ let
 
   common =
     {
-      withClippy,
       withTests ? false,
     }:
     rustPlatform.buildRustPackage {
@@ -46,18 +44,15 @@ let
       };
 
       cargoBuildFlags = appCrates;
-      cargoTestFlags = testCrates;
 
       doCheck = withTests;
       useNextest = true;
-      cargoCheckType = "debug";
       env.NEXTEST_PROFILE = "ci";
 
       nativeBuildInputs = [
         makeWrapper
         pkg-config
-      ]
-      ++ lib.optionals withClippy [ clippy ];
+      ];
 
       # The AUR review tests make their clones with git.
       nativeCheckInputs = [ gitMinimal ];
@@ -97,7 +92,7 @@ let
     };
 in
 {
-  package = common { withClippy = false; };
+  package = common { };
 
   lint = rustPlatform.buildRustPackage {
     pname = "toolbox-lint";
@@ -115,73 +110,64 @@ in
     meta.mainProgram = "toolbox-lint";
   };
 
-  check =
-    let
-      base = common { withClippy = true; };
-    in
-    base.overrideAttrs (_old: {
-      name = "garuda-toolbox-check";
+  check = (common { }).overrideAttrs (_old: {
+    name = "garuda-toolbox-check";
 
-      buildPhase = ''
-        runHook preBuild
-        cargo clippy --offline --workspace --all-targets --features toolbox-gui/testing -- -D warnings
-        runHook postBuild
-      '';
+    buildPhase = ''
+      runHook preBuild
+      cargo clippy --offline --workspace --all-targets --features toolbox-gui/testing -- -D warnings
+      runHook postBuild
+    '';
 
-      installPhase = ''
-        mkdir -p $out
-        touch $out/done
-      '';
+    installPhase = ''
+      mkdir -p $out
+      touch $out/done
+    '';
 
-      postFixup = "";
-    });
+    postFixup = "";
+  });
 
   # A failing run still builds, so CI can show its report. The `tests` check fails on the status.
-  testReport =
-    (common {
-      withClippy = false;
-      withTests = true;
-    }).overrideAttrs
-      (old: {
-        name = "garuda-toolbox-test-report";
+  testReport = (common { withTests = true; }).overrideAttrs (old: {
+    name = "garuda-toolbox-test-report";
 
-        # The build sandbox has no GPU.
-        env = old.env // {
-          TOOLBOX_TEST_VULKAN = callPackage ./test-vulkan.nix { };
-          LD_LIBRARY_PATH = lib.makeLibraryPath runtimeLibraries;
-        };
+    # The build sandbox has no GPU.
+    env = old.env // {
+      TOOLBOX_TEST_VULKAN = callPackage ./test-vulkan.nix { };
+      LD_LIBRARY_PATH = lib.makeLibraryPath runtimeLibraries;
+    };
 
-        buildPhase = ''
-          runHook preBuild
-          runHook postBuild
-        '';
+    buildPhase = ''
+      runHook preBuild
+      runHook postBuild
+    '';
 
-        # Not the nextest hook, which stops the build when a test fails. nextest skips doc tests.
-        checkPhase = ''
-          runHook preCheck
-          status=0
-          (set -o pipefail
-            cargo nextest run --offline --show-progress=none -j "$NIX_BUILD_CORES" \
-              ${lib.escapeShellArgs testCrates} 2>&1 | tee nextest.log) || status=$?
-          (set -o pipefail
-            cargo test --doc --offline -j "$NIX_BUILD_CORES" \
-              ${lib.escapeShellArgs testCrates} 2>&1 | tee doctest.log) || status=$?
-          sed 's/\x1b\[[0-9;]*m//g' nextest.log | sed -n '/^ *Summary \[/,$p' > failures.txt
-          sed -n '/^failures:$/,/^test result: FAILED/p' doctest.log >> failures.txt
-          runHook postCheck
-        '';
+    # Not the nextest hook, which stops the build when a test fails. nextest skips doc tests.
+    checkPhase = ''
+      runHook preCheck
+      status=0
+      (set -o pipefail
+        cargo nextest run --offline --show-progress=none -j "$NIX_BUILD_CORES" \
+          ${lib.escapeShellArgs testCrates} 2>&1 | tee nextest.log) || status=$?
+      (set -o pipefail
+        cargo test --doc --offline -j "$NIX_BUILD_CORES" \
+          ${lib.escapeShellArgs testCrates} 2>&1 | tee doctest.log) || status=$?
+      sed 's/\x1b\[[0-9;]*m//g' nextest.log | sed -n '/^ *Summary \[/,$p' > failures.txt
+      sed -n '/^failures:$/,/^test result: FAILED/p' doctest.log >> failures.txt
+      runHook postCheck
+    '';
 
-        installPhase = ''
-          mkdir -p $out
-          echo "''${status:-1}" > $out/status
-          if [ -e target/nextest/ci/junit.xml ]; then
-            cp target/nextest/ci/junit.xml $out/
-          fi
-          if [ -e failures.txt ]; then
-            cp failures.txt $out/
-          fi
-        '';
+    installPhase = ''
+      mkdir -p $out
+      echo "''${status:-1}" > $out/status
+      if [ -e target/nextest/ci/junit.xml ]; then
+        cp target/nextest/ci/junit.xml $out/
+      fi
+      if [ -e failures.txt ]; then
+        cp failures.txt $out/
+      fi
+    '';
 
-        postFixup = "";
-      });
+    postFixup = "";
+  });
 }

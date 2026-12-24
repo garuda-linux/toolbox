@@ -32,6 +32,12 @@ EOF
 cp "$(build toolbox-test-dep 1.0)" "$repo/"
 cp "$(build toolbox-test-a 1.0 'depends=(toolbox-test-dep)')" "$repo/"
 cp "$(build toolbox-test-conflict 1.0 'conflicts=(toolbox-test-a)')" "$repo/"
+cp "$(build toolbox-test-swap 1.0 $'depends=(toolbox-test-dep)\nconflicts=(toolbox-test-a)')" "$repo/"
+
+# Two that need toolbox-test-a, and one that pulls in its rival.
+cp "$(build toolbox-test-bundle 1.0 'depends=(toolbox-test-a)')" "$repo/"
+cp "$(build toolbox-test-desk 1.0 'depends=(toolbox-test-a)')" "$repo/"
+cp "$(build toolbox-test-sound 1.0 'depends=(toolbox-test-conflict)')" "$repo/"
 
 # Protected by its name and in no Arch repository, so a removal meets a
 # protected dependency without touching the image's own packages.

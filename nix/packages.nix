@@ -6,7 +6,6 @@
 {
   rustPkg = pkgs.callPackage ./package.nix {
     inherit rustPlatform;
-    clippy = rustToolchain;
   };
 
   lintEnv = pkgs.buildEnv {

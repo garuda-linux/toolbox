@@ -12,7 +12,7 @@ publish = false
 
 # Dependencies taken for a feature alone, which no code names.
 [workspace.metadata.cargo-shear]
-ignored = ["epaint-color-fonts", "icu_provider", "tracy-client", "tracy-client-sys", "winit-csd"]
+ignored = ["epaint-color-fonts", "icu_provider", "tracy-client", "tracy-client-sys"]
 
 [workspace.dependencies]
 toolbox-appmenu = { path = "crates/appmenu" }
@@ -48,7 +48,7 @@ alpm = { version = "5.0.2", default-features = false, features = ["checkver", "p
 aes-gcm = { version = "0.11", default-features = false, features = ["alloc", "aes"] }
 base64 = { version = "0.23", default-features = false, features = ["alloc"] }
 bs58 = { version = "0.5", default-features = false, features = ["alloc"] }
-getrandom = "0.4"
+getrandom = { version = "0.4", default-features = false }
 miniz_oxide = { version = "0.9", default-features = false, features = ["with-alloc"] }
 pbkdf2 = { version = "0.13", default-features = false, features = ["hmac"] }
 sha2 = { version = "0.11", default-features = false }
@@ -58,33 +58,33 @@ ureq = { version = "3", default-features = false, features = ["rustls-no-provide
 flate2 = { version = "1.1", default-features = false, features = ["rust_backend"] }
 
 eframe = { version = "0.38", default-features = false, features = ["accesskit", "clipboard", "links", "persistence", "system_fonts", "wayland", "wgpu", "x11"] }
-egui = "0.38"
+egui = { version = "0.38", default-features = false }
 # Without color_fonts the system colour emoji font draws nothing.
 epaint-color-fonts = { package = "epaint", version = "0.38", default-features = false, features = ["color_fonts"] }
-# Pinned to the skrifa epaint 0.38 links, so the window carries one copy.
-skrifa = { version = "=0.49.0", default-features = false, features = ["std"] }
+# The skrifa epaint 0.38 links, so the window carries one copy.
+skrifa = { version = "0.49.0", default-features = false, features = ["std"] }
 # GNOME leaves the title bar to the app. eframe does not pass this feature through.
-winit-csd = { package = "winit", version = "0.30", default-features = false, features = ["wayland-csd-adwaita"] }
+winit = { version = "0.30", default-features = false, features = ["wayland-csd-adwaita"] }
 egui-wgpu = { version = "0.38", default-features = false }
 egui_extras = { version = "0.38", default-features = false, features = ["file", "image", "svg"] }
 # egui_extras's own, for the options every SVG of the window is parsed with.
-# Pinned: it must be the usvg egui_extras 0.38 links, or the options differ in type.
-resvg = { version = "=0.50.0", default-features = false }
+# It must be the usvg egui_extras 0.38 links, or the options differ in type.
+resvg = { version = "0.50.0", default-features = false }
 clap = { version = "4.6", default-features = false, features = ["std", "color", "derive", "help", "usage", "error-context", "suggestions", "wrap_help"] }
 anstyle = { version = "1", default-features = false }
 anyhow = { version = "1.0.104", default-features = false, features = ["std"] }
-clap_complete = { version = "4.6", features = ["unstable-dynamic"] }
-clap_mangen = "0.3"
+clap_complete = { version = "4.6", default-features = false, features = ["unstable-dynamic"] }
+clap_mangen = { version = "0.3", default-features = false }
 crossbeam-channel = { version = "0.5", default-features = false, features = ["std"] }
 ashpd = { version = "0.14", default-features = false, features = ["file_chooser", "settings", "tokio"] }
 # `ignore`: the .ftl walk of `static_loader!` skips hidden and git-ignored files.
 fluent-templates = { version = "0.15", default-features = false, features = ["macros", "ignore"] }
-fluent-syntax = "0.12"
-freedesktop-icons = "0.4"
+fluent-syntax = { version = "0.12", default-features = false }
+freedesktop-icons = { version = "0.4", default-features = false }
 icu_calendar = { version = "2.4", default-features = false, features = ["compiled_data"] }
 icu_datetime = { version = "2.4", default-features = false, features = ["compiled_data"] }
-icu_locale_core = "2.4"
-icu_provider = { version = "2.4", features = ["sync"] }
+icu_locale_core = { version = "2.4", default-features = false }
+icu_provider = { version = "2.4", default-features = false, features = ["sync"] }
 # `memmap`: the system font scan maps each file instead of reading it whole.
 fontdb = { version = "0.24", default-features = false, features = ["fontconfig", "fs", "memmap"] }
 notify = { version = "9.0", default-features = false }
@@ -93,10 +93,10 @@ unicode-width = { version = "0.2", default-features = false }
 vte = { version = "0.15", default-features = false }
 zeroize = { version = "1.9", default-features = false, features = ["alloc"] }
 # Safe close-on-exec by number, which rustix only offers through `borrow_raw`.
-close_fds = "0.3"
+close_fds = { version = "0.3", default-features = false }
 # `video`: `KITTEST_RECORD=1` records each harness to an MP4 through ffmpeg.
-egui_kittest = { version = "0.38", features = ["eframe", "snapshot", "video", "wgpu"] }
-kittest = "0.5"
+egui_kittest = { version = "0.38", default-features = false, features = ["eframe", "snapshot", "video", "wgpu"] }
+kittest = { version = "0.5", default-features = false }
 image = { version = "0.25", default-features = false, features = ["gif", "ico", "png"] }
 dify = { version = "0.8", default-features = false }
 jxl-oxide = { version = "0.12", default-features = false, features = ["image"] }
@@ -111,7 +111,7 @@ criterion = { version = "0.8", default-features = false, features = ["cargo_benc
 futures-lite = { version = "2", default-features = false }
 futures-util = { version = "0.3.34", default-features = false }
 percent-encoding = { version = "2.3.2", default-features = false }
-log = { version = "0.4", features = ["std"] }
+log = { version = "0.4", default-features = false, features = ["std"] }
 jiff = { version = "1.0", default-features = false, features = ["serde", "std", "tz-system", "tzdb-zoneinfo"] }
 # rustix has no stable signal disposition API.
 libc = { version = "0.2", default-features = false }
@@ -120,11 +120,11 @@ tracing = { version = "0.1", default-features = false, features = ["std", "log"]
 tracing-subscriber = { version = "0.3", default-features = false, features = ["env-filter", "registry", "std"] }
 tracing-log = { version = "0.2", default-features = false, features = ["log-tracer", "std"] }
 # Never in the root helper's crates (helper, exec, pty, fs, plan).
-# Pinned to the parking_lot eframe, arboard and alacritty_terminal link, so it is one copy.
-parking_lot = "=0.12.5"
+# The parking_lot eframe, arboard and alacritty_terminal link, so it is one copy.
+parking_lot = { version = "0.12.5", default-features = false }
 quick-xml = { version = "0.42", default-features = false }
 # `std`: its HandleError is an Error only with it.
-raw-window-handle = { version = "0.6", features = ["std"] }
+raw-window-handle = { version = "0.6", default-features = false, features = ["std"] }
 pulldown-cmark = { version = "0.13", default-features = false }
 # `unicode`: diagnostics redact user and host names between Unicode word boundaries.
 regex = { version = "1", default-features = false, features = ["perf", "std", "unicode"] }
@@ -133,22 +133,22 @@ serde = { version = "1", default-features = false, features = ["derive", "std"] 
 # `preserve_order`: a user's JSON file keeps its key order when written back.
 serde_json = { version = "1", default-features = false, features = ["preserve_order", "std"] }
 signal-hook = { version = "0.4", default-features = false }
-strsim = "0.11"
+strsim = { version = "0.11", default-features = false }
 strum = { version = "0.28", default-features = false, features = ["derive"] }
 tempfile = { version = "3", default-features = false, features = ["getrandom"] }
 thiserror = { version = "2", default-features = false, features = ["std"] }
 # The X11 path talks to the window manager directly, as winit does.
-x11rb = "0.14"
+x11rb = { version = "0.14", default-features = false }
 proptest = { version = "1", default-features = false, features = ["std"] }
 tokio = { version = "1", default-features = false }
 toml = { version = "1", default-features = false, features = ["display", "parse", "serde", "std"] }
 tree-sitter = { version = "0.27", default-features = false }
-tree-sitter-rust = "0.24"
+tree-sitter-rust = { version = "0.24", default-features = false }
 zbus = { version = "6", default-features = false, features = ["tokio"] }
 # `system`: winit's display is libwayland's, which only the system backend can share.
-wayland-client = { version = "0.31", features = ["system"] }
-wayland-protocols = { version = "0.32", features = ["client", "staging"] }
-wayland-protocols-plasma = { version = "0.3", features = ["client"] }
+wayland-client = { version = "0.31", default-features = false, features = ["system"] }
+wayland-protocols = { version = "0.32", default-features = false, features = ["client", "staging"] }
+wayland-protocols-plasma = { version = "0.3", default-features = false, features = ["client"] }
 
 # Unwinding stays on so a panicking service ends only its own task.
 [profile.release]
@@ -165,6 +165,12 @@ opt-level = 2
 unsafe_code = "deny"
 unused_qualifications = "warn"
 missing_debug_implementations = "warn"
+meta_variable_misuse = "warn"
+redundant_lifetimes = "warn"
+trivial_casts = "warn"
+trivial_numeric_casts = "warn"
+unused_lifetimes = "warn"
+unused_macro_rules = "warn"
 # Not `unreachable_pub`: it contradicts clippy's `redundant_pub_crate`.
 
 [workspace.lints.clippy]
@@ -185,17 +191,23 @@ allow_attributes_without_reason = "deny"
 arbitrary_source_item_ordering = "deny"
 as_conversions = "deny"
 assertions_on_result_states = "deny"
+cfg_not_test = "deny"
 clone_on_ref_ptr = "deny"
 create_dir = "deny"
 dbg_macro = "deny"
 decimal_literal_representation = "deny"
 default_numeric_fallback = "deny"
 else_if_without_else = "deny"
+empty_drop = "deny"
+empty_enum_variants_with_brackets = "deny"
+empty_structs_with_brackets = "deny"
 exit = "deny"
 expect_used = "deny"
 filetype_is_file = "deny"
+if_then_some_else_none = "deny"
 indexing_slicing = "deny"
 inline_trait_bounds = "deny"
+iter_over_hash_type = "deny"
 let_underscore_must_use = "deny"
 let_underscore_untyped = "deny"
 map_err_ignore = "deny"
@@ -208,6 +220,7 @@ needless_raw_strings = "deny"
 panic = "deny"
 unreachable = "deny"
 partial_pub_fields = "deny"
+pathbuf_init_then_push = "deny"
 precedence_bits = "deny"
 print_stderr = "deny"
 print_stdout = "deny"
@@ -218,10 +231,13 @@ return_and_then = "deny"
 shadow_same = "deny"
 shadow_unrelated = "deny"
 std_instead_of_core = "deny"
+string_add = "deny"
 string_slice = "deny"
 todo = "deny"
+try_err = "deny"
 undocumented_unsafe_blocks = "deny"
 unimplemented = "deny"
+unnecessary_safety_comment = "deny"
 unseparated_literal_suffix = "deny"
 unused_trait_names = "deny"
 unwrap_used = "deny"

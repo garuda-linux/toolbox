@@ -17,7 +17,6 @@ pacman -Syu --noconfirm --needed \
   rust \
   cargo-auditable \
   cargo-nextest \
-  clang \
   pkgconf \
   git \
   pacman-contrib \

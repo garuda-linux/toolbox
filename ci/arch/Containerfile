@@ -7,8 +7,7 @@ RUN /ci/install-deps.sh
 COPY . /ci
 RUN /ci/setup.sh
 
-ENV TOOLBOX_IT_ARCH=1 \
-    CARGO_TARGET_DIR=/build/target \
+ENV CARGO_TARGET_DIR=/build/target \
     CARGO_HOME=/build/cargo
 
 WORKDIR /src

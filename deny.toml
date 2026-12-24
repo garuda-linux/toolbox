@@ -59,6 +59,14 @@ ignore = true
 allow-wildcard-paths = true
 multiple-versions = "warn"
 wildcards = "deny"
+deny = [
+    { crate = "native-tls", reason = "every request goes through rustls in toolbox-https" },
+    { crate = "openssl", reason = "every request goes through rustls in toolbox-https" },
+    { crate = "parking_lot", deny-multiple-versions = true, reason = "one copy with eframe's" },
+    { crate = "resvg", deny-multiple-versions = true, reason = "one copy with egui_extras's" },
+    { crate = "skrifa", deny-multiple-versions = true, reason = "one copy with epaint's" },
+    { crate = "usvg", deny-multiple-versions = true, reason = "its options are a type egui_extras takes" },
+]
 # Each older copy and who still pulls it, checked 2026-11-09. A new
 # duplicate warns, these do not. Drop an entry once its puller moves on.
 skip = [

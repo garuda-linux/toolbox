@@ -30,6 +30,13 @@ gitHooksLib.${pkgs.stdenv.hostPlatform.system}.run {
       pass_filenames = false;
     };
 
+    manifests = {
+      enable = true;
+      entry = "cargo xtask manifests-check";
+      files = "Cargo\\.toml$";
+      pass_filenames = false;
+    };
+
     toolbox-lint = {
       enable = true;
       entry = "scripts/lint.sh";

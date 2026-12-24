@@ -52,7 +52,6 @@ makedepends=(
   cargo
   cargo-auditable
   cargo-nextest
-  clang
   pkgconf
 )
 optdepends=(
@@ -111,11 +110,10 @@ build() {
 
 check() {
   cd "$_repo"
-  # The tests that change the system stay off.
   # nextest runs no doc tests, so cargo runs those after it.
-  env -u TOOLBOX_IT_ARCH cargo nextest run --frozen --no-fail-fast \
+  cargo nextest run --frozen --no-fail-fast \
     "${_app_crates[@]}" --features toolbox-gui/testing
-  env -u TOOLBOX_IT_ARCH cargo test --frozen --doc "${_app_crates[@]}" --features toolbox-gui/testing
+  cargo test --frozen --doc "${_app_crates[@]}" --features toolbox-gui/testing
 }
 
 package() {

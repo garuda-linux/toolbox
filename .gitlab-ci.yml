@@ -30,7 +30,6 @@ workflow:
     flake-check,
     rust-tests,
     advisories,
-    arch-build,
     arch-msrv,
     arch-selftest,
     arch-package,
@@ -49,13 +48,6 @@ workflow:
   rules:
     - !reference [.no-schedule, rules]
     - if: "$CI_COMMIT_BRANCH !~ /^translations_.*$/"
-
-# The app refuses to run as root.
-.nix-user:
-  script:
-    - adduser -D selftest
-    - chown -R selftest "$CI_PROJECT_DIR"
-    - install -d -o selftest "$SELFTEST_ROOT"
 
 .arch-job:
   image: archlinux:latest@sha256:375a401bb3c6376b37f40b6dfa25067db37ec78d0b7af67ae6315f43a0184a9d
@@ -76,21 +68,12 @@ arch-helper-it:
   extends: .arch-job
   stage: test
   timeout: 1h
-  variables:
-    TOOLBOX_IT_ARCH: "1"
   script:
     - ci/arch/setup.sh
     # One test at a time, they share the container's system. The probes run
     # first, since the helper's tests change what they read.
-    - cargo test --locked -p toolbox-system --test arch --test arch_packages --test arch_diagnostics -- --test-threads=1
-    - cargo test --locked -p toolbox-helper --test arch -- --test-threads=1
-
-arch-build:
-  extends: .arch-job
-  stage: test
-  timeout: 1h
-  script:
-    - cargo auditable build --release --locked
+    - cargo test --locked -p toolbox-system --test arch --test arch_packages --test arch_diagnostics -- --include-ignored --test-threads=1
+    - cargo test --locked -p toolbox-helper --test arch -- --include-ignored --test-threads=1
 
 arch-msrv:
   extends: .arch-job
@@ -147,16 +130,13 @@ arch-selftest:
     - useradd --create-home selftest
     - install -d -o selftest "$SELFTEST_ROOT"
     - chown -R selftest "$CI_PROJECT_DIR"
-    - runuser -u selftest -- env HOME=/home/selftest CARGO_HOME="$CARGO_HOME"
-      SELFTEST_ROOT="$SELFTEST_ROOT" scripts/selftest.sh all
-    # The suites that need pacman's databases, which `all` leaves out.
-    - runuser -u selftest -- env HOME=/home/selftest CARGO_HOME="$CARGO_HOME"
-      SELFTEST_ROOT="$SELFTEST_ROOT" scripts/selftest.sh packages-arch
-    - runuser -u selftest -- env HOME=/home/selftest CARGO_HOME="$CARGO_HOME"
-      SELFTEST_ROOT="$SELFTEST_ROOT" scripts/selftest.sh packages-aur-orders
-    # The suite that starts with the queue held, which `all` leaves out.
-    - runuser -u selftest -- env HOME=/home/selftest CARGO_HOME="$CARGO_HOME"
-      SELFTEST_ROOT="$SELFTEST_ROOT" scripts/selftest.sh queue-held
+    # `all` leaves out the two suites that need pacman's databases and the one
+    # that starts with the queue held.
+    - |
+      for suite in all packages-arch packages-aur-orders queue-held; do
+        runuser -u selftest -- env HOME=/home/selftest CARGO_HOME="$CARGO_HOME" \
+          SELFTEST_ROOT="$SELFTEST_ROOT" scripts/selftest.sh "$suite" || exit 1
+      done
   after_script:
     - !reference [.selftest-artifacts, after_script]
     - scripts/selftest-junit.sh "$SELFTEST_ROOT" selftest/junit.xml
@@ -211,7 +191,10 @@ coverage:
       files: [Cargo.lock]
     paths: [.cargo-home/registry, target/coverage]
   script:
-    - !reference [.nix-user, script]
+    # The app refuses to run as root.
+    - adduser -D selftest
+    - chown -R selftest "$CI_PROJECT_DIR"
+    - install -d -o selftest "$SELFTEST_ROOT"
     - su selftest -c "export HOME=/home/selftest PATH=/usr/local/bin:/usr/bin:/bin && unset __ETC_PROFILE_NIX_SOURCED && . /nix/var/nix/profiles/default/etc/profile.d/nix-daemon.sh && nix develop -c scripts/coverage.sh coverage"
   after_script:
     - !reference [.selftest-artifacts, after_script]
@@ -277,8 +260,8 @@ tag-stable:
   stage: auto
   before_script:
     - !reference [.nix-job, before_script]
-    - git config --global user.name "Garuda Linux CI/CD"
-    - git config --global user.email "gitlab@garudalinux.org"
+    - git config --global user.name "Garuda Linux CI"
+    - git config --global user.email "ci@garudalinux.org"
     # The token comes from a credential helper, never in the URL, so no
     # git message can print it.
     - git config --global credential.helper '!f() { echo username=gitlab-ci-token; echo "password=$CI_JOB_TOKEN"; }; f'

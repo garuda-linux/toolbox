@@ -5548,6 +5548,7 @@ dependencies = [
  "tempfile",
  "thiserror 2.0.21",
  "toml",
+ "toolbox-fs",
  "toolbox-plan",
  "toolbox-text",
 ]
@@ -5564,6 +5565,7 @@ dependencies = [
  "serde_json",
  "strsim",
  "strum",
+ "tempfile",
  "thiserror 2.0.21",
  "toolbox-plan",
  "toolbox-state",
@@ -5602,6 +5604,7 @@ dependencies = [
  "toolbox-services",
  "toolbox-state",
  "toolbox-system",
+ "toolbox-terminal",
  "toolbox-text",
  "tracing",
  "unicode-width",
@@ -5612,6 +5615,7 @@ dependencies = [
 name = "toolbox-config"
 version = "7.0.0"
 dependencies = [
+ "rustix 1.1.6",
  "serde",
  "strum",
  "tempfile",
@@ -5770,6 +5774,7 @@ dependencies = [
  "signal-hook",
  "tempfile",
  "thiserror 2.0.21",
+ "toolbox-core",
  "toolbox-exec",
  "toolbox-fs",
  "toolbox-plan",
@@ -5875,6 +5880,7 @@ dependencies = [
  "thiserror 2.0.21",
  "toolbox-https",
  "toolbox-text",
+ "zeroize",
 ]
 
 [[package]]

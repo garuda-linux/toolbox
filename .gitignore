@@ -10,7 +10,6 @@ result-*
 /.wrangler
 .env
 .env.*
-.DS_Store
 
 **/tests/snapshots/**/*.diff.png
 **/tests/snapshots/**/*.new.png

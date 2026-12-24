@@ -30,15 +30,18 @@ let
     cp -r ${src}/crates crates
   '';
 
-  xtaskCheck =
-    name: setup: script:
+  cargoCheck =
+    {
+      name,
+      tools,
+      libraries ? [ ],
+      setup,
+      script,
+    }:
     pkgs.runCommand name
       {
-        nativeBuildInputs = [
-          rustToolchain
-          pkgs.pkg-config
-        ];
-        buildInputs = [ pkgs.pacman ];
+        nativeBuildInputs = [ rustToolchain ] ++ tools;
+        buildInputs = libraries;
       }
       ''
         ${cargo-home}
@@ -47,6 +50,14 @@ let
         ${script}
         touch $out
       '';
+
+  xtaskCheck =
+    name: setup: script:
+    cargoCheck {
+      inherit name setup script;
+      tools = [ pkgs.pkg-config ];
+      libraries = [ pkgs.pacman ];
+    };
 in
 {
   formatting = treefmt.config.build.check self;
@@ -76,39 +87,25 @@ in
     touch $out
   '';
 
-  cargo-deny =
-    pkgs.runCommand "check-cargo-deny"
-      {
-        nativeBuildInputs = [
-          rustToolchain
-          pkgs.cargo-deny
-        ];
-      }
-      ''
-        ${cargo-home}
-        cp ${src}/Cargo.toml ${src}/Cargo.lock ${src}/deny.toml .
-        ${crateSources}
-        chmod -R u+w .
-        cargo deny --offline check licenses bans sources
-        touch $out
-      '';
+  cargo-deny = cargoCheck {
+    name = "check-cargo-deny";
+    tools = [ pkgs.cargo-deny ];
+    setup = ''
+      cp ${src}/Cargo.toml ${src}/Cargo.lock ${src}/deny.toml .
+      ${crateSources}
+    '';
+    script = "cargo deny --offline check licenses bans sources";
+  };
 
-  cargo-shear =
-    pkgs.runCommand "check-cargo-shear"
-      {
-        nativeBuildInputs = [
-          rustToolchain
-          pkgs.cargo-shear
-        ];
-      }
-      ''
-        ${cargo-home}
-        cp ${src}/Cargo.toml ${src}/Cargo.lock .
-        ${crateSources}
-        chmod -R u+w .
-        cargo shear
-        touch $out
-      '';
+  cargo-shear = cargoCheck {
+    name = "check-cargo-shear";
+    tools = [ pkgs.cargo-shear ];
+    setup = ''
+      cp ${src}/Cargo.toml ${src}/Cargo.lock .
+      ${crateSources}
+    '';
+    script = "cargo shear";
+  };
 
   # libalpm for the repository filter of `wiki-sync`.
   catalog =
@@ -132,6 +129,20 @@ in
   '' "cargo xtask cli-docs --check";
 
   guide-links = xtaskCheck "check-guide-links" workspace "cargo xtask guide-links";
+
+  manifests = xtaskCheck "check-manifests" workspace "cargo xtask manifests-check";
+
+  # wayland for the appmenu's wayland-sys.
+  rustdoc = cargoCheck {
+    name = "check-rustdoc";
+    tools = [ pkgs.pkg-config ];
+    libraries = [ pkgs.wayland ];
+    setup = workspace;
+    script = ''
+      RUSTDOCFLAGS="-D warnings" cargo doc --offline --no-deps --all-features \
+        -p toolbox-appmenu -p toolbox-fs -p toolbox-guide -p toolbox-https -p toolbox-pty -p toolbox-text
+    '';
+  };
 
   icons = xtaskCheck "check-icons" ''
     ${workspace}
