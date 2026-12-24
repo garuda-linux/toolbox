@@ -113,7 +113,6 @@ fn a_cut_line_fails_the_read() {
     assert!(matches!(parse_order(&text), Err(OrderError::Line(_))));
 }
 
-/// An unknown role fails the read rather than dropping its line.
 #[test]
 fn an_unknown_role_fails_the_read() {
     let build = OCTOPI_GIT.replace(

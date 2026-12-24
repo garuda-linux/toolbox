@@ -10,7 +10,7 @@ mod tests;
 use std::sync::Arc;
 
 use serde::Deserialize;
-use toolbox_plan::{DiskDevice, PartitionDevice, RepairRoot, VolumeDevice};
+use toolbox_plan::{DiskDevice, LUKS, PartitionDevice, RepairRoot, VolumeDevice, is_esp};
 use toolbox_text::{OutsideText, plain};
 
 use super::{Disk, Encryption, Esp, FileSystem, Inventory, System};
@@ -27,13 +27,6 @@ pub const LSBLK_ARGUMENTS: [&str; 5] = [
     "--output",
     "PATH,TYPE,SIZE,FSTYPE,PARTTYPE,LABEL,MODEL,MOUNTPOINTS",
 ];
-
-/// The partition type of an EFI system partition on a GPT disk, and its
-/// counterpart in an MBR partition table.
-const ESP_TYPES: [&str; 2] = ["c12a7328-f81f-11d2-ba4b-00a0c93ec93b", "0xef"];
-
-const ESP_FILE_SYSTEM: &str = "vfat";
-const LUKS: &str = "crypto_LUKS";
 
 /// How `lsblk` marks active swap in the mount point column. Swap does
 /// not keep a disk from getting a boot loader.
@@ -112,9 +105,10 @@ impl Node {
     }
 
     fn is_esp(&self) -> bool {
-        let partition_type = self.parttype.as_deref().unwrap_or_default().to_lowercase();
-
-        ESP_TYPES.contains(&partition_type.as_str()) && self.file_system() == ESP_FILE_SYSTEM
+        is_esp(
+            self.parttype.as_deref().unwrap_or_default(),
+            self.file_system(),
+        )
     }
 }
 

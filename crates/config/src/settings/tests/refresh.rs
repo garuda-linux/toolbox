@@ -11,16 +11,15 @@ pub(super) fn every(minutes: i64) -> RefreshInterval {
     RefreshInterval::Every(Minutes::new(minutes).unwrap())
 }
 
-fn intervals() -> [(RefreshInterval, &'static str, Option<u64>); 8] {
+fn intervals() -> [(RefreshInterval, &'static str, u64); 7] {
     [
-        (RefreshInterval::Off, "off", None),
-        (every(5), "5m", Some(300)),
-        (every(30), "30m", Some(1_800)),
-        (every(45), "45m", Some(2_700)),
-        (every(60), "1h", Some(3_600)),
-        (every(90), "90m", Some(5_400)),
-        (every(360), "6h", Some(21_600)),
-        (every(1440), "24h", Some(86_400)),
+        (every(5), "5m", 300),
+        (every(30), "30m", 1_800),
+        (every(45), "45m", 2_700),
+        (every(60), "1h", 3_600),
+        (every(90), "90m", 5_400),
+        (every(360), "6h", 21_600),
+        (every(1440), "24h", 86_400),
     ]
 }
 
@@ -54,7 +53,7 @@ fn refresh_intervals_read_from_their_short_names() {
 
 #[test]
 fn refresh_intervals_write_their_short_names() {
-    for (interval, text, _) in intervals().into_iter().skip(1) {
+    for (interval, text, _) in intervals() {
         let mut settings = Settings::default();
         settings.status.set(interval);
 
@@ -76,7 +75,7 @@ fn checks_turned_off_keep_their_minutes_in_the_file() {
     settings.status.set(every(30));
     settings.status.set(RefreshInterval::Off);
 
-    settings.save(&path).unwrap();
+    Settings::update(&path, |saved| *saved = settings).unwrap();
 
     let written = fs::read_to_string(&path).unwrap();
     assert!(written.contains("automatic = false"), "{written}");
@@ -100,23 +99,12 @@ fn the_flag_reads_beside_the_minutes() {
 }
 
 #[test]
-fn an_older_file_without_the_flag_still_reads() {
-    let off = load("[status]\nrefresh = \"off\"\n");
-    let timed = load("[status]\nrefresh = \"45m\"\n");
-
-    assert!(off.problem.is_none(), "{:?}", off.problem);
-    assert_eq!(off.settings.status.refresh(), RefreshInterval::Off);
-    assert_eq!(off.settings.status.minutes().get(), 60);
-    assert!(timed.problem.is_none(), "{:?}", timed.problem);
-    assert_eq!(timed.settings.status.refresh(), every(45));
-}
-
-#[test]
-fn an_older_off_beside_a_bad_field_stays_off() {
-    let loaded = load("[general]\nlog_level = \"loud\"\n[status]\nrefresh = \"off\"\n");
+fn off_in_place_of_the_minutes_is_a_problem_that_keeps_the_other_settings() {
+    let loaded = load("[packages]\nshow_aur = true\n[status]\nrefresh = \"off\"\n");
 
     assert!(loaded.problem.is_some());
-    assert_eq!(loaded.settings.status.refresh(), RefreshInterval::Off);
+    assert!(loaded.settings.packages.show_aur);
+    assert_eq!(loaded.settings.status, Status::default());
 }
 
 #[test]
@@ -124,8 +112,10 @@ fn refresh_intervals_give_their_period() {
     for (interval, text, seconds) in intervals() {
         assert_eq!(
             interval.period(),
-            seconds.map(Duration::from_secs),
+            Some(Duration::from_secs(seconds)),
             "{text}"
         );
     }
+
+    assert_eq!(RefreshInterval::Off.period(), None);
 }

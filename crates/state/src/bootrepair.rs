@@ -6,36 +6,19 @@ pub mod lsblk;
 pub mod sample;
 
 pub use lsblk::{LSBLK_ARGUMENTS, ListingError, parse_lsblk};
+use toolbox_plan::procedure::Program;
 use toolbox_plan::{DiskDevice, PartitionDevice, RepairRoot, RootLayout};
 use toolbox_text::OutsideText;
 
-/// How the running system was started, which is how GRUB must be
+/// The programs the page needs to offer anything.
+pub const PROGRAMS: [Program; 3] = [Program::Lsblk, Program::GrubInstall, Program::Cryptsetup];
+
+/// How the running system was started, which is how the boot loader must be
 /// installed to be found again.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Firmware {
     Uefi,
     Bios,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, strum::VariantArray)]
-pub enum Tool {
-    Lsblk,
-    GrubInstall,
-    Cryptsetup,
-}
-
-impl Tool {
-    pub const fn path(self) -> &'static str {
-        match self {
-            Self::Lsblk => "/usr/bin/lsblk",
-            Self::GrubInstall => "/usr/bin/grub-install",
-            Self::Cryptsetup => "/usr/bin/cryptsetup",
-        }
-    }
-
-    pub fn name(self) -> &'static str {
-        self.path().rsplit('/').next().unwrap_or_default()
-    }
 }
 
 /// The file systems an Arch based system is installed on, named as
@@ -153,7 +136,7 @@ impl Inventory {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RepairFacts {
     pub firmware: Firmware,
-    pub missing: Vec<Tool>,
+    pub missing: Vec<Program>,
     pub inventory: Inventory,
 }
 

@@ -1,8 +1,15 @@
 //! Repository and installed packages as the Packages page lists them: a
 //! light index of every package, and the details of one.
 
+mod links;
+mod units;
+
 use toolbox_plan::PackageName;
 use toolbox_text::OutsideText;
+
+pub use self::links::{InstalledRivals, OfferedLinks, Rivals};
+pub use self::units::{UnitOwners, template_of};
+use crate::parts::UnreadRepositories;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum Origin {
@@ -10,6 +17,9 @@ pub enum Origin {
     Repository(String),
     /// Installed, but no configured repository offers it.
     Foreign,
+    /// Installed, and offered by no repository that could be read. One that
+    /// could not may offer it.
+    Unread,
 }
 
 /// Written lowercase in the CLI's text and JSON.
@@ -62,6 +72,8 @@ pub struct LocalNode {
 pub struct PackageIndex {
     pub entries: Vec<IndexEntry>,
     pub local: Vec<LocalNode>,
+    /// The repositories whose packages are not among the entries.
+    pub unread: UnreadRepositories,
 }
 
 /// A dependency a package works without, and what it adds.

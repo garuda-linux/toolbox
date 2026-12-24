@@ -1,3 +1,7 @@
+mod backup;
+mod file_names;
+mod regular;
+
 use std::fs;
 use std::os::fd::OwnedFd;
 use std::os::unix::fs::{MetadataExt as _, PermissionsExt as _};
@@ -5,34 +9,8 @@ use std::path::Path;
 
 use rustix::fs::{Gid, Mode, OFlags, Uid};
 
-use super::{
-    Backup, Owner, Permissions, Replace, read_capped, read_capped_secret, replace, replace_at,
-};
+use super::{Backup, Owner, Permissions, Replace, replace, replace_at};
 use crate::testing::as_person;
-
-/// Fails the way a disk does, after the bytes before it.
-struct Broken;
-
-impl std::io::Read for Broken {
-    fn read(&mut self, _buf: &mut [u8]) -> std::io::Result<usize> {
-        Err(std::io::Error::other("the disk went away"))
-    }
-}
-
-/// Hands out one byte a call, which makes a growing buffer grow many times.
-struct Trickle<'bytes>(&'bytes [u8]);
-
-impl std::io::Read for Trickle<'_> {
-    fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
-        let (Some((first, rest)), Some(slot)) = (self.0.split_first(), buf.first_mut()) else {
-            return Ok(0);
-        };
-
-        *slot = *first;
-        self.0 = rest;
-        Ok(1)
-    }
-}
 
 fn names(dir: &Path) -> Vec<String> {
     let mut names: Vec<String> = fs::read_dir(dir)
@@ -134,7 +112,10 @@ fn a_symlink_as_the_file_is_replaced_not_followed() {
     let how =
         Replace::new(Permissions::Exactly(Mode::from_raw_mode(0o644))).with_backup("list.bak");
 
-    replace_at(open(root.path()), "list", b"new", &how).unwrap();
+    replace_at(open(root.path()), "list", b"new", &how)
+        .unwrap()
+        .synced()
+        .unwrap();
 
     let target = root.path().join("list");
 
@@ -201,7 +182,10 @@ fn a_symlink_lends_no_mode_to_keep() {
 
     let how = Replace::new(Permissions::Exactly(Mode::from_raw_mode(0o640))).keeping_mode();
 
-    replace_at(open(root.path()), "settings.toml", b"new", &how).unwrap();
+    replace_at(open(root.path()), "settings.toml", b"new", &how)
+        .unwrap()
+        .synced()
+        .unwrap();
 
     assert_eq!(mode(&root.path().join("settings.toml")), 0o640);
 }
@@ -330,59 +314,5 @@ fn a_failed_replace_leaves_no_temporary_file() {
     assert_eq!(
         fs::read_to_string(root.path().join("plain")).unwrap(),
         "old"
-    );
-}
-
-#[test]
-fn two_temporary_names_for_one_file_differ() {
-    assert_ne!(super::temp_name("list"), super::temp_name("list"));
-    assert!(super::temp_name("list").starts_with(".list.tmp-"));
-}
-
-#[test]
-fn a_capped_read_takes_up_to_the_limit_and_refuses_more() {
-    assert_eq!(
-        read_capped::<Vec<u8>>(&b"four"[..], 4).unwrap(),
-        Some(b"four".to_vec())
-    );
-    assert_eq!(
-        read_capped::<Vec<u8>>(&b""[..], 4).unwrap(),
-        Some(Vec::new())
-    );
-    assert_eq!(read_capped::<Vec<u8>>(&b"fives"[..], 4).unwrap(), None);
-}
-
-#[test]
-fn a_capped_read_reads_one_byte_past_the_limit_and_no_more() {
-    let mut source = &b"0123456789"[..];
-
-    assert_eq!(read_capped::<Vec<u8>>(&mut source, 4).unwrap(), None);
-    assert_eq!(source, b"56789");
-}
-
-#[test]
-fn a_capped_read_that_fails_midway_is_an_error() {
-    let source = std::io::Read::chain(&b"root:$6$hash"[..], Broken);
-
-    read_capped::<Vec<u8>>(source, 64).unwrap_err();
-}
-
-#[test]
-fn a_secret_read_keeps_the_buffer_it_reserved_up_front() {
-    let secret = [b'x'; 300];
-
-    let read = read_capped_secret::<Vec<u8>>(Trickle(&secret), 300)
-        .unwrap()
-        .unwrap();
-
-    assert_eq!(read, secret);
-    assert_eq!(read.capacity(), 301);
-}
-
-#[test]
-fn a_secret_read_refuses_more_than_the_limit() {
-    assert_eq!(
-        read_capped_secret::<Vec<u8>>(Trickle(b"fives"), 4).unwrap(),
-        None
     );
 }

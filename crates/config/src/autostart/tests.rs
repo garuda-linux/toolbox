@@ -48,36 +48,16 @@ fn enabling_twice_replaces_the_old_link() {
 }
 
 #[test]
-fn disabling_removes_the_link_and_the_old_rani_entries() {
+fn disabling_removes_only_the_link() {
     let (dir, autostart) = setup();
     let folder = dir.path().join("config/autostart");
     autostart.enable().unwrap();
-    fs::write(folder.join("garuda-rani.desktop"), "").unwrap();
-    fs::write(folder.join("org.garudalinux.rani.desktop"), "").unwrap();
     fs::write(folder.join("other.desktop"), "").unwrap();
 
     autostart.disable().unwrap();
 
     assert!(!autostart.is_enabled());
-    assert!(!folder.join("garuda-rani.desktop").exists());
-    assert!(!folder.join("org.garudalinux.rani.desktop").exists());
     assert!(folder.join("other.desktop").exists());
-}
-
-#[test]
-fn enabling_removes_the_old_rani_entries() {
-    let (dir, autostart) = setup();
-    let folder = dir.path().join("config/autostart");
-    fs::create_dir_all(&folder).unwrap();
-    fs::write(folder.join("garuda-rani.desktop"), "").unwrap();
-    std::os::unix::fs::symlink("/nowhere", folder.join("org.garudalinux.rani.desktop")).unwrap();
-
-    autostart.enable().unwrap();
-
-    assert!(autostart.is_enabled());
-    for name in ["garuda-rani.desktop", "org.garudalinux.rani.desktop"] {
-        folder.join(name).symlink_metadata().unwrap_err();
-    }
 }
 
 #[test]

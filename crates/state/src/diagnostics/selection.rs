@@ -1,7 +1,5 @@
 use core::str::FromStr;
 
-use strum::VariantArray as _;
-
 use super::Collector;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -17,13 +15,6 @@ impl Selection {
         match self {
             Self::One(collector) => collector.into_str(),
             Self::All => Self::ALL_ID,
-        }
-    }
-
-    pub fn collectors(self) -> Vec<Collector> {
-        match self {
-            Self::One(collector) => vec![collector],
-            Self::All => Collector::VARIANTS.to_vec(),
         }
     }
 }

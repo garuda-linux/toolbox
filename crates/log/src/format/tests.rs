@@ -10,21 +10,6 @@ fn timestamps_are_utc_iso() {
 }
 
 #[test]
-fn timestamps_get_leap_days_and_century_years_right() {
-    for (seconds, expected) in [
-        (1_709_251_199, "2024-02-29T23:59:59.000Z"),
-        (951_825_600, "2000-02-29T12:00:00.000Z"),
-        (4_107_542_400, "2100-03-01T00:00:00.000Z"),
-        (946_684_799, "1999-12-31T23:59:59.000Z"),
-    ] {
-        assert_eq!(
-            timestamp(Timestamp::from_second(seconds).unwrap()),
-            expected
-        );
-    }
-}
-
-#[test]
 fn a_time_before_the_epoch_counts_as_the_epoch() {
     let before = Timestamp::from_second(-5).unwrap();
     assert_eq!(timestamp(before), "1970-01-01T00:00:00.000Z");

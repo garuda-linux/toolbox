@@ -7,6 +7,7 @@
 
 mod file;
 mod format;
+mod report;
 pub mod subscriber;
 mod terminal;
 
@@ -17,7 +18,8 @@ use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
 use file::FileLogger;
-pub use file::open_append;
+pub use file::{CannotOpen, open_append};
+pub use report::report_to;
 
 pub(crate) static LOGGER: OnceLock<FileLogger> = OnceLock::new();
 
@@ -34,19 +36,25 @@ pub fn quiet_terminal() {
 ///
 /// Returns the file path, or `None` when no logger was installed or the
 /// caller has no safe folder (`dir` is `None`, the log then stays on
-/// stderr). A file that cannot be opened only disables file output, so
-/// logging never fails.
-pub fn open_file(dir: Option<&Path>, program: &str) -> Option<PathBuf> {
-    let logger = LOGGER.get()?;
+/// stderr).
+///
+/// # Errors
+///
+/// [`CannotOpen`] for a file that did not open, for the caller to say in
+/// the form its output takes. Logging goes on without the file.
+pub fn open_file(dir: Option<&Path>, program: &str) -> Result<Option<PathBuf>, CannotOpen> {
+    let Some(logger) = LOGGER.get() else {
+        return Ok(None);
+    };
 
     let Some(dir) = dir else {
         logger.stderr_only();
-        return None;
+        return Ok(None);
     };
 
     let path = dir.join(format!("{program}.log"));
 
-    logger.open_file(&path);
+    logger.open_file(&path)?;
 
     // Past the filter, so every file says which filter it was written with.
     let started = format!(
@@ -57,5 +65,5 @@ pub fn open_file(dir: Option<&Path>, program: &str) -> Option<PathBuf> {
 
     logger.emit(log::Level::Info, module_path!(), &started);
 
-    Some(path)
+    Ok(Some(path))
 }

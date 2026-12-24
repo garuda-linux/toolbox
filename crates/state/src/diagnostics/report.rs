@@ -21,9 +21,8 @@ pub struct Ran {
     pub truncated: bool,
 }
 
-/// The same four codes the app shows wherever a password dialog can fail.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, strum::IntoStaticStr)]
-#[strum(serialize_all = "kebab-case", const_into_str)]
+/// Why the root part of a report was not collected.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Refusal {
     Dismissed,
     Denied,
@@ -33,10 +32,6 @@ pub enum Refusal {
 }
 
 impl Refusal {
-    pub const fn code(self) -> &'static str {
-        self.into_str()
-    }
-
     pub(crate) const fn report_note(self) -> &'static str {
         match self {
             Self::Dismissed => "Not collected: the password dialog was dismissed.",

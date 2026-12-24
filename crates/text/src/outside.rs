@@ -3,8 +3,9 @@ use std::fmt;
 
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
-/// Text from outside that holds no hidden character. Its own type, so
-/// text that was never [`plain`](crate::plain) cannot be shown.
+/// Text from outside without hidden characters, except the line breaks and tabs
+/// [`Self::keep_lines`] keeps. Its own type, so text that was never cleaned
+/// cannot be shown.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct OutsideText(String);
 
@@ -34,6 +35,7 @@ impl OutsideText {
     }
 }
 
+// toolbox-lint: allow(deref-inheritance) It is text, and `str` has no method that adds a hidden character.
 impl Deref for OutsideText {
     type Target = str;
 

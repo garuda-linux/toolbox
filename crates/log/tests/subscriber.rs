@@ -12,7 +12,9 @@ fn tracing_events_and_log_records_reach_the_file_in_one_format() {
     let dir = tempfile::tempdir().unwrap();
 
     subscriber::init(LevelFilter::INFO, None, None);
-    let path = toolbox_log::open_file(Some(dir.path()), "garuda-toolbox-test").unwrap();
+    let path = toolbox_log::open_file(Some(dir.path()), "garuda-toolbox-test")
+        .unwrap()
+        .unwrap();
 
     {
         let _apply = tracing::info_span!(target: "toolbox_test", "apply", steps = 2_u32).entered();

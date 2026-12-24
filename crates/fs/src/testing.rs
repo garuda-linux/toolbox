@@ -1,6 +1,9 @@
 //! Helpers for the tests of this crate and of the crates that replace files
 //! with it.
 
+use std::path::Path;
+
+use rustix::fs::{CWD, FileType, Mode, mknodat};
 use rustix::process::{Uid, geteuid};
 use rustix::thread::set_thread_res_uid;
 
@@ -29,4 +32,14 @@ pub fn as_person<T>(op: impl FnOnce() -> T) -> T {
     set_thread_res_uid(None, Some(Uid::ROOT), None).unwrap();
 
     result
+}
+
+/// A named pipe at `path` that nobody writes to.
+#[expect(
+    clippy::unwrap_used,
+    clippy::missing_panics_doc,
+    reason = "a test helper, a missing pipe must stop the test"
+)]
+pub fn make_fifo(path: &Path) {
+    mknodat(CWD, path, FileType::Fifo, Mode::RUSR | Mode::WUSR, 0).unwrap();
 }

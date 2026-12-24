@@ -21,36 +21,39 @@ static UUID: LazyLock<Regex> = LazyLock::new(|| {
 static MAC: LazyLock<Regex> =
     LazyLock::new(|| pattern(r"\b[0-9A-Fa-f]{2}(?::[0-9A-Fa-f]{2}){5}\b"));
 
+/// Everything an IPv6 address can be part of, with the label before it and
+/// the port or colon behind it.
 static IPV6: LazyLock<Regex> =
-    LazyLock::new(|| pattern("[0-9A-Fa-f]{0,4}(?::[0-9A-Fa-f]{0,4}){2,7}"));
+    LazyLock::new(|| pattern(r"[0-9A-Fa-f]*:[0-9A-Fa-f]*:[0-9A-Fa-f:]*(?:(?:\.\d{1,3}){3})?"));
 
 static IPV4: LazyLock<Regex> = LazyLock::new(|| pattern(r"\b\d{1,3}(?:\.\d{1,3}){3}\b"));
+
+/// The name of the user the app runs as.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub enum KnownUser {
+    /// Nobody looked it up.
+    #[default]
+    Unasked,
+    Named(String),
+    /// The lookup failed, so the name may stand in the text.
+    Unread,
+}
 
 /// The values only the system knows, which no pattern finds.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Known {
-    pub user: Option<String>,
+    pub user: KnownUser,
     pub host: Option<String>,
     pub home: Option<String>,
     /// From `/sys/class/dmi/id`, empty ones left out.
     pub serials: Vec<String>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub enum Kind {
-    Home,
-    User,
-    Host,
-    Serial,
-    Uuid,
-    Mac,
-    Address,
-}
-
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Redacted {
     text: String,
-    replaced: BTreeMap<Kind, usize>,
+    replaced: usize,
+    user_unread: bool,
 }
 
 impl Redacted {
@@ -62,46 +65,47 @@ impl Redacted {
         self.text
     }
 
-    /// How many places held a value of `kind`.
-    pub fn count(&self, kind: Kind) -> usize {
-        self.replaced.get(&kind).copied().unwrap_or(0)
+    /// How many places held a value that was replaced.
+    pub const fn total(&self) -> usize {
+        self.replaced
     }
 
-    pub fn total(&self) -> usize {
-        self.replaced.values().sum()
+    /// The user's name could not be looked up, so it was not replaced.
+    pub const fn user_unread(&self) -> bool {
+        self.user_unread
     }
 
-    fn literal(&mut self, value: &str, placeholder: &str, kind: Kind) {
+    fn literal(&mut self, value: &str, placeholder: &str) {
         let found = self.text.matches(value).count();
 
         if found > 0 {
             self.text = self.text.replace(value, placeholder);
-            *self.replaced.entry(kind).or_default() += found;
+            self.replaced += found;
         }
     }
 
     /// `value` as a whole word only, so a short name inside another word
     /// stays.
-    fn word(&mut self, value: &str, placeholder: &str, kind: Kind) {
+    fn word(&mut self, value: &str, placeholder: &str) {
         let source = format!(r"\b{}\b", regex::escape(value));
 
         // A plain match also redacts inside longer words, which is safer
         // than leaving the value in the report.
         let Ok(word) = Regex::new(&source) else {
-            return self.literal(value, placeholder, kind);
+            return self.literal(value, placeholder);
         };
 
         let found = word.find_iter(&self.text).count();
 
         if found > 0 {
             self.text = word.replace_all(&self.text, placeholder).into_owned();
-            *self.replaced.entry(kind).or_default() += found;
+            self.replaced += found;
         }
     }
 
     /// Each distinct value of the spans `find` gives becomes
     /// `<name-N>`, numbered in the order the values first appear.
-    fn numbered(&mut self, kind: Kind, name: &str, find: impl Fn(&str) -> Vec<(usize, usize)>) {
+    fn numbered(&mut self, name: &str, find: impl Fn(&str) -> Vec<(usize, usize)>) {
         let mut spans = find(&self.text);
 
         if spans.is_empty() {
@@ -126,7 +130,7 @@ impl Redacted {
         }
 
         text.push_str(self.text.get(last..).unwrap_or_default());
-        *self.replaced.entry(kind).or_default() += spans.len();
+        self.replaced += spans.len();
         self.text = text;
     }
 }
@@ -134,19 +138,22 @@ impl Redacted {
 pub fn redact(text: &str, known: &Known) -> Redacted {
     let mut redacted = Redacted {
         text: text.to_owned(),
-        replaced: BTreeMap::new(),
+        replaced: 0,
+        user_unread: known.user == KnownUser::Unread,
     };
 
     if let Some(home) = known.home.as_deref().filter(|home| !home.is_empty()) {
-        redacted.literal(home, "<home>", Kind::Home);
+        redacted.literal(home, "<home>");
     }
 
-    for (value, placeholder, kind) in [
-        (&known.user, "<user>", Kind::User),
-        (&known.host, "<host>", Kind::Host),
-    ] {
-        if let Some(value) = value.as_deref().filter(|value| !value.is_empty()) {
-            redacted.word(value, placeholder, kind);
+    let user = match &known.user {
+        KnownUser::Named(user) => Some(user.as_str()),
+        KnownUser::Unasked | KnownUser::Unread => None,
+    };
+
+    for (value, placeholder) in [(user, "<user>"), (known.host.as_deref(), "<host>")] {
+        if let Some(value) = value.filter(|value| !value.is_empty()) {
+            redacted.word(value, placeholder);
         }
     }
 
@@ -157,7 +164,7 @@ pub fn redact(text: &str, known: &Known) -> Redacted {
         .filter(|serial| !serial.is_empty())
         .collect();
 
-    redacted.numbered(Kind::Serial, "serial", |haystack| {
+    redacted.numbered("serial", |haystack| {
         serials
             .iter()
             .flat_map(|serial| {
@@ -167,13 +174,11 @@ pub fn redact(text: &str, known: &Known) -> Redacted {
             })
             .collect()
     });
-    redacted.numbered(Kind::Uuid, "uuid", |haystack| {
-        spans(&UUID, haystack, |_| true)
-    });
-    redacted.numbered(Kind::Mac, "mac", |haystack| {
+    redacted.numbered("uuid", |haystack| spans(&UUID, haystack, |_| true));
+    redacted.numbered("mac", |haystack| {
         spans(&MAC, haystack, |mac| !is_blank_mac(mac))
     });
-    redacted.numbered(Kind::Address, "ip", addresses);
+    redacted.numbered("ip", addresses);
 
     redacted
 }
@@ -187,19 +192,54 @@ fn pattern(source: &str) -> Regex {
 }
 
 fn addresses(haystack: &str) -> Vec<(usize, usize)> {
-    let mut found = spans(&IPV6, haystack, |candidate| {
-        candidate
-            .parse::<Ipv6Addr>()
-            .is_ok_and(|address| !keeps_v6(address))
-    });
-
-    found.extend(spans(&IPV4, haystack, |candidate| {
+    let mut found = spans(&IPV4, haystack, |candidate| {
         candidate
             .parse::<Ipv4Addr>()
             .is_ok_and(|address| !keeps_v4(address))
-    }));
+    });
+
     found.retain(|&(start, end)| stands_alone(haystack, start, end));
+    found.extend(
+        IPV6.find_iter(haystack)
+            .filter_map(|run| ipv6_in(haystack, run.start(), run.end())),
+    );
     found
+}
+
+/// Where the address in the run of [`IPV6`] from `start` to `end` is. The
+/// run also holds a part of the word in `node:2a00::1`, and the colon of a
+/// sentence, which makes the colons at that edge odd.
+fn ipv6_in(haystack: &str, start: usize, end: usize) -> Option<(usize, usize)> {
+    let in_word = |character: char| character.is_alphanumeric() || character == '_';
+    let is_colon = |character: &char| *character == ':';
+
+    let mut value = haystack.get(start..end)?;
+    let leading = value.chars().take_while(is_colon).count();
+    let trailing = value.chars().rev().take_while(is_colon).count();
+
+    if haystack.get(..start)?.ends_with(in_word) || leading % 2 == 1 {
+        value = value.split_once(':')?.1;
+    }
+
+    let first = end - value.len();
+    if haystack.get(end..)?.starts_with(in_word) || trailing % 2 == 1 {
+        value = value.rsplit_once(':')?.0;
+    }
+
+    let without_port = value
+        .rsplit_once(':')
+        .filter(|(_, port)| !port.is_empty())
+        .map(|(address, _)| address);
+
+    let (value, address) = [Some(value), without_port]
+        .into_iter()
+        .flatten()
+        .find_map(|value| Some((value, value.parse::<Ipv6Addr>().ok()?)))?;
+
+    // The IPv4 address inside has its own stand-in.
+    let is_ipv4 = value.contains('.') && address.to_ipv4_mapped().is_some();
+
+    (!is_ipv4 && !keeps_v6(address)).then_some((first, first + value.len()))
 }
 
 fn spans(pattern: &Regex, haystack: &str, keep: impl Fn(&str) -> bool) -> Vec<(usize, usize)> {
@@ -213,16 +253,19 @@ fn spans(pattern: &Regex, haystack: &str, keep: impl Fn(&str) -> bool) -> Vec<(u
 /// A dotted number inside a version (`3.3.41.1-1`) or a reverse zone
 /// (`170.0.0.192.in-addr.arpa`) is no address.
 fn stands_alone(haystack: &str, start: usize, end: usize) -> bool {
-    let before = haystack
-        .get(..start)
-        .and_then(|head| head.chars().next_back());
+    let before = haystack.get(..start).unwrap_or_default().chars().rev();
+    let after = haystack.get(end..).unwrap_or_default().chars();
 
-    let after = haystack.get(end..).and_then(|tail| tail.chars().next());
-    let joined = |character: Option<char>| {
-        character.is_some_and(|character| character.is_alphanumeric() || ".-_".contains(character))
-    };
+    !joins(before) && !joins(after)
+}
 
-    !joined(before) && !joined(after)
+/// Whether the text goes on past an edge. A full stop that ends the
+/// sentence and the arrow in `8.8.4.4->` do not count.
+fn joins(mut outwards: impl Iterator<Item = char>) -> bool {
+    outwards.next().is_some_and(|next| {
+        next.is_alphanumeric()
+            || (".-_".contains(next) && outwards.next().is_some_and(char::is_alphanumeric))
+    })
 }
 
 const fn is_blank_mac(mac: &str) -> bool {

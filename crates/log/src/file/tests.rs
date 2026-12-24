@@ -144,7 +144,7 @@ fn lines_before_the_file_are_buffered_until_it_opens() {
     logger.write_line("early two\n");
     assert!(!path.exists(), "the file opened before the claim");
 
-    logger.open_file(&path);
+    logger.open_file(&path).unwrap();
     logger.write_line("late\n");
 
     assert_eq!(
@@ -176,7 +176,7 @@ fn a_full_buffer_keeps_the_latest_lines() {
         logger.write_line(&format!("line {index}\n"));
     }
 
-    logger.open_file(&path);
+    logger.open_file(&path).unwrap();
     let text = fs::read_to_string(&path).unwrap();
 
     assert!(
@@ -212,7 +212,7 @@ fn a_line_logged_while_the_file_opens_never_deadlocks() {
                     })
                     .unwrap();
 
-                logger.open_file(&path);
+                logger.open_file(&path).unwrap();
                 lines.join().ok();
                 done.send(()).ok();
             })
@@ -232,7 +232,7 @@ fn an_unmakable_folder_is_no_sink() {
     let blocker = dir.path().join("file");
     fs::write(&blocker, "").unwrap();
 
-    assert!(open_sink(&blocker.join("app.log")).is_err());
+    open_append(&blocker.join("app.log")).unwrap_err();
 }
 
 #[test]
@@ -268,17 +268,33 @@ fn a_log_that_cannot_open_starts_a_streak_until_a_line_lands() {
     assert!(!logger.output(|output| output.streak.failing));
 }
 
+/// The caller says it, as a command under `--json` says it as JSON.
 #[test]
-fn a_line_that_cannot_be_written_starts_a_streak() {
-    let logger = FileLogger::open(PathBuf::from("/dev/full"));
+fn a_log_that_cannot_open_at_the_start_is_handed_to_the_caller() {
+    let dir = tempfile::tempdir().unwrap();
+    let blocker = dir.path().join("state");
+    let path = blocker.join("app.log");
+    fs::write(&blocker, "").unwrap();
+    let logger = FileLogger::buffered();
+
+    let problem = logger.open_file(&path).unwrap_err().to_string();
 
     assert!(
-        logger.output(|output| output.sink.is_some()),
-        "/dev/full did not open"
+        problem.starts_with(&format!("cannot open the log {}: ", path.display())),
+        "{problem}"
     );
-    logger.write_line("lost\n");
-
     assert!(logger.output(|output| output.streak.failing));
+}
+
+#[test]
+fn a_line_that_cannot_be_written_starts_a_streak() {
+    let file = OpenOptions::new().write(true).open("/dev/full").unwrap();
+    let mut output = Output::closed();
+    output.sink = Some(file);
+
+    output.write("lost\n");
+
+    assert!(output.streak.failing);
 }
 
 #[test]
@@ -311,16 +327,40 @@ fn a_log_path_that_is_a_link_is_refused() {
     fs::write(&target, "").unwrap();
     std::os::unix::fs::symlink(&target, &path).unwrap();
 
-    assert!(open_sink(&path).is_err());
+    open_append(&path).unwrap_err();
     assert_eq!(fs::read_to_string(&target).unwrap(), "");
 }
 
+/// Opening a pipe to write waits for a reader, and nothing shows before
+/// the log is open.
 #[test]
-fn a_log_problem_reads_as_a_warning_of_the_command_line() {
-    assert_eq!(
-        warning_line("cannot write the log: disk full"),
-        "warning: cannot write the log: disk full\n"
+fn a_pipe_in_place_of_the_log_is_refused_at_once() {
+    use rustix::fs::{CWD, Mode, mkfifoat};
+
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("app.log");
+    mkfifoat(CWD, &path, Mode::RUSR | Mode::WUSR).unwrap();
+
+    let refused = || {
+        let error = FileLogger::buffered().open_file(&path).unwrap_err();
+        error.to_string()
+    };
+
+    let said = format!(
+        "cannot open the log {}: it is no regular file",
+        path.display()
     );
+
+    assert_eq!(refused(), said);
+
+    // A reader lets the open pass, and the lines would go to it.
+    let _reader = OpenOptions::new()
+        .read(true)
+        .write(true)
+        .open(&path)
+        .unwrap();
+
+    assert_eq!(refused(), said);
 }
 
 #[test]

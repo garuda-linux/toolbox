@@ -8,9 +8,11 @@
 mod tests;
 
 mod outside;
+mod phrase;
 mod size;
 
 pub use self::outside::OutsideText;
+pub use self::phrase::{counted, joined};
 pub use self::size::{Unit, size, size_parts};
 
 /// Whether `character` must not reach the display, as it would change how
@@ -38,7 +40,7 @@ pub fn is_hidden(character: char) -> bool {
 }
 
 /// The characters of `text` that [`is_hidden`] does not name.
-pub fn visible(text: &str) -> impl Iterator<Item = char> + '_ {
+fn visible(text: &str) -> impl Iterator<Item = char> + '_ {
     text.chars().filter(|character| !is_hidden(*character))
 }
 

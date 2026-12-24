@@ -15,7 +15,8 @@ pub enum Unit {
     PiB,
 }
 
-/// `bytes` with one decimal in the largest unit below it: `200.0 GiB`.
+/// `bytes` in the largest unit that fits, with one decimal from KiB on:
+/// `200.0 GiB`.
 pub fn size(bytes: u64) -> String {
     let (number, unit) = size_parts(bytes);
     format!("{number} {}", <&str>::from(unit))

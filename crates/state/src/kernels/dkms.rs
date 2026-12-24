@@ -52,6 +52,16 @@ pub struct ModuleStatus {
     pub state: ModuleState,
 }
 
+impl ModuleStatus {
+    pub fn build(&self, release: &KernelRelease) -> DkmsBuild {
+        DkmsBuild {
+            module: self.module.clone(),
+            version: self.version.clone(),
+            kernel: release.clone(),
+        }
+    }
+}
+
 /// Every line that names a module and a state. Warnings, errors and lines
 /// with a name no dkms command would take are skipped.
 pub fn parse_status(output: &str) -> Vec<DkmsEntry> {
@@ -110,11 +120,7 @@ pub fn builds(release: &KernelRelease, entries: &[DkmsEntry]) -> Vec<DkmsBuild> 
     modules(release, entries)
         .into_iter()
         .filter(|module| module.state != ModuleState::Installed)
-        .map(|module| DkmsBuild {
-            module: module.module,
-            version: module.version,
-            kernel: release.clone(),
-        })
+        .map(|module| module.build(release))
         .collect()
 }
 

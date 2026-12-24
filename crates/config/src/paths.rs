@@ -168,6 +168,13 @@ impl Paths {
         self.own_state_dir().map(|dir| dir.join("changes.json"))
     }
 
+    /// The lock of the one run that changes the system now. In
+    /// [`Self::own_state_dir`], `None` without it.
+    #[must_use = "the path is only computed, nothing is created"]
+    pub fn run_lock_file(&self) -> Option<PathBuf> {
+        self.own_state_dir().map(|dir| dir.join("run.lock"))
+    }
+
     /// The window's own state: page, sidebar, Console, theme, motion and
     /// zoom. In [`Self::own_state_dir`], `None` without it.
     #[must_use = "the path is only computed, nothing is created"]

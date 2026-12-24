@@ -1,4 +1,4 @@
-use super::unit_file_description;
+use super::{unit_description, unit_file_description};
 use crate::testing::services::IMAGE_SSHD_SERVICE;
 
 /// Files of the Garuda distrobox image, from `/usr/lib/systemd/system`.
@@ -72,4 +72,14 @@ fn a_commented_description_does_not_count() {
     let edited = IMAGE_SSHD_SERVICE.replace("Description=", "#Description=");
 
     assert_eq!(described(&edited), None);
+}
+
+#[test]
+fn tabs_in_a_description_part_its_words() {
+    assert_eq!(unit_description("a\tb\t\tc").as_str(), "a b c");
+    assert_eq!(unit_description("\tOpenSSH Daemon\t"), *"OpenSSH Daemon");
+    assert_eq!(
+        described("[Unit]\nDescription=a\tb\n").as_deref(),
+        Some("a b")
+    );
 }

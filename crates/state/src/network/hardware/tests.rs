@@ -1,4 +1,4 @@
-use super::{DeviceKind, pci_devices, usb_devices};
+use super::{DeviceKind, copy_text, pci_devices, usb_devices};
 use crate::testing::network::{BARE_METAL_LSPCI_NN, BARE_METAL_LSUSB};
 
 /// The capture alone: the RTL8153 by its name and the Foxconn device by
@@ -10,6 +10,13 @@ const LAPTOP_PCI: [DeviceKind; 2] = [DeviceKind::Ethernet, DeviceKind::Wireless]
 /// The captured listing with `line` appended.
 fn with(listing: &str, line: &str) -> String {
     format!("{listing}{line}\n")
+}
+
+fn line_of<'text>(listing: &'text str, start: &str) -> &'text str {
+    listing
+        .lines()
+        .find(|line| line.starts_with(start))
+        .unwrap_or_else(|| panic!("{start} is listed"))
 }
 
 fn usb_kinds(listing: &str) -> Vec<DeviceKind> {
@@ -108,6 +115,34 @@ fn a_pci_wireless_controller_is_wireless() {
             DeviceKind::Wireless
         ]
     );
+}
+
+#[test]
+fn the_whole_lines_are_what_gets_copied() {
+    let devices = pci_devices(BARE_METAL_LSPCI_NN);
+
+    assert_eq!(
+        copy_text(&devices),
+        format!(
+            "{}\n{}",
+            line_of(BARE_METAL_LSPCI_NN, "03:00.0"),
+            line_of(BARE_METAL_LSPCI_NN, "04:00.0")
+        )
+    );
+    assert_eq!(copy_text(&[]), "");
+}
+
+#[test]
+fn lines_that_are_no_device_lines_are_left_out() {
+    let ethernet = line_of(BARE_METAL_LSPCI_NN, "03:00.0");
+    let adapter = line_of(BARE_METAL_LSUSB, "Bus 002 Device 006");
+
+    assert_eq!(pci_devices(""), []);
+
+    // The class code cut from one line, and the name from the other.
+    assert_eq!(pci_devices(&ethernet.replace(" [0200]", "")), []);
+    assert_eq!(usb_devices("", &[]), []);
+    assert_eq!(usb_devices(adapter.get(..33).unwrap(), &[]), []);
 }
 
 #[test]

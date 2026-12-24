@@ -1,15 +1,15 @@
 //! The user's settings file, `settings.toml`, read and written here.
 //!
-//! Keys the app no longer has, such as an older version's `[appearance]`
-//! blur, are skipped on load and dropped at the next save.
+//! Keys the app does not have are skipped on load and dropped at the next
+//! save.
 
 mod change;
+mod lossy;
 #[cfg(test)]
 mod tests;
 
 use std::fmt;
-use std::fs::{File, OpenOptions};
-use std::os::unix::fs::OpenOptionsExt as _;
+use std::fs::File;
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
@@ -63,7 +63,8 @@ pub struct Services {
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Packages {
-    /// Off by default: the list downloads from the AUR, whose packages are community scripts.
+    /// Off by default: the list downloads from the AUR, whose packages are
+    /// community scripts.
     pub show_aur: bool,
 }
 
@@ -200,7 +201,8 @@ pub struct Loaded {
     pub problem: Option<SettingsError>,
 }
 
-/// A file with single bad fields gives the valid fields with the first error beside them.
+/// A file with single bad fields gives the valid fields with the first
+/// error beside them.
 enum Read {
     Missing,
     Whole(Settings),
@@ -208,8 +210,9 @@ enum Read {
 }
 
 impl Settings {
-    /// A missing file is the normal first start. A broken file gives the defaults and the reason.
-    /// A file with single bad fields keeps its valid fields and reports the first bad one.
+    /// A missing file is the normal first start. A broken file gives the
+    /// defaults and the reason. A file with single bad fields keeps its
+    /// valid fields and reports the first bad one.
     pub fn load(path: &Path) -> Loaded {
         match read(path) {
             Ok(Read::Missing) => Loaded {
@@ -237,10 +240,13 @@ impl Settings {
         }
     }
 
+    /// Only under the lock [`Self::update`] holds, so no other writer's key
+    /// is lost.
+    ///
     /// # Errors
     ///
     /// [`SettingsError`] when the folder or the file cannot be written.
-    pub fn save(&self, path: &Path) -> Result<(), SettingsError> {
+    fn save(&self, path: &Path) -> Result<(), SettingsError> {
         let text = toml::to_string_pretty(self)?;
 
         write_atomic(path, text.as_bytes()).map_err(|error| SettingsError::Write {
@@ -279,30 +285,14 @@ fn lock(path: &Path) -> Result<File, SettingsError> {
     name.push(".lock");
     let lock_path = PathBuf::from(name);
 
-    let locked = || -> std::io::Result<File> {
-        if let Some(folder) = path.parent() {
-            std::fs::create_dir_all(folder)?;
-        }
-
-        let file = OpenOptions::new()
-            .create(true)
-            .truncate(false)
-            .write(true)
-            .mode(0o600)
-            .open(&lock_path)?;
-
-        file.lock()?;
-        Ok(file)
-    };
-
-    locked().map_err(|error| SettingsError::Lock {
+    toolbox_fs::locked(&lock_path).map_err(|error| SettingsError::Lock {
         path: lock_path,
         error,
     })
 }
 
 fn read(path: &Path) -> Result<Read, SettingsError> {
-    let text = match std::fs::read_to_string(path) {
+    let text = match toolbox_fs::read_regular(path) {
         Ok(text) => text,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(Read::Missing),
         Err(error) => {
@@ -321,56 +311,12 @@ fn read(path: &Path) -> Result<Read, SettingsError> {
                 error,
             };
 
-            match lossy(&text) {
+            match lossy::lossy(&text) {
                 Some(settings) => Ok(Read::Partial(settings, problem)),
                 None => Err(problem),
             }
         }
     }
-}
-
-/// `None` when the text is no TOML table at all, or the defaults do not
-/// serialise.
-///
-/// Each field is tested alone, so serde's rules apply and a new field needs no line here.
-/// Fields absent from the serialised defaults, such as an unset `language`, are read from `text`.
-fn lossy(text: &str) -> Option<Settings> {
-    let given: toml::Table = toml::from_str(text).ok()?;
-    let mut merged = match toml::Value::try_from(Settings::default()) {
-        Ok(merged) => merged,
-        Err(error) => {
-            tracing::warn!("the default settings do not serialise: {error}");
-            return None;
-        }
-    };
-
-    for (name, section) in given {
-        let toml::Value::Table(fields) = section else {
-            continue;
-        };
-
-        let Some(known) = merged.get_mut(&name).and_then(toml::Value::as_table_mut) else {
-            continue;
-        };
-
-        for (key, value) in fields {
-            if parses_alone(&name, &key, &value) {
-                known.insert(key, value);
-            }
-        }
-    }
-
-    merged.try_into().ok()
-}
-
-fn parses_alone(section: &str, key: &str, value: &toml::Value) -> bool {
-    let mut one = toml::Table::new();
-    let mut fields = toml::Table::new();
-
-    fields.insert(key.to_owned(), value.clone());
-    one.insert(section.to_owned(), toml::Value::Table(fields));
-
-    toml::Value::Table(one).try_into::<Settings>().is_ok()
 }
 
 fn is_language(code: &str) -> bool {

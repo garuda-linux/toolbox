@@ -2,8 +2,11 @@
 //! written, synced and renamed over it, so a crash leaves the old file or the
 //! whole new one. [`replace_at`] works below an open folder, so a symlink
 //! swapped in for the folder cannot redirect the write. [`replace`] follows
-//! links on the way.
+//! links on the way. [`locked`] holds a lock file of its own, [`try_locked`]
+//! does so without a wait.
 
+mod lock;
+mod read;
 #[cfg(any(test, feature = "testing"))]
 pub mod testing;
 #[cfg(test)]
@@ -11,11 +14,15 @@ mod tests;
 
 use core::sync::atomic::{AtomicU64, Ordering};
 use std::fs::File;
-use std::io::{self, Read, Write as _};
+use std::io::{self, Write as _};
 use std::os::fd::{AsFd, BorrowedFd, OwnedFd};
 use std::path::Path;
 use std::time::{SystemTime, UNIX_EPOCH};
 
+pub use lock::{locked, try_locked};
+pub use read::{
+    absent_as_none, read_capped, read_capped_secret, read_regular, read_whole, require_regular,
+};
 /// The permission bits [`Permissions`] names, so callers need no rustix.
 pub use rustix::fs::Mode;
 use rustix::fs::{AtFlags, FileType, Gid, OFlags, Uid};
@@ -80,6 +87,7 @@ pub enum Backup {
 }
 
 #[derive(Debug)]
+#[must_use = "a failed folder sync means a crash may still bring back the old file"]
 pub struct Replaced {
     pub backup: Backup,
     /// The sync of the folder after the rename. Without it a crash may
@@ -136,8 +144,10 @@ impl Replaced {
 ///
 /// # Errors
 ///
-/// When the mode cannot be read, or writing, owning, linking or renaming
-/// fails. The temporary file is removed again.
+/// [`io::ErrorKind::InvalidInput`] when `name` or the backup name is
+/// empty, `.`, `..` or holds a `/`, since such a name leads out of `dir`.
+/// Otherwise when the mode cannot be read, or writing, owning, linking or
+/// renaming fails. The temporary file is removed again.
 pub fn replace_at<Fd>(
     dir: Fd,
     name: &str,
@@ -147,6 +157,9 @@ pub fn replace_at<Fd>(
 where
     Fd: AsFd,
 {
+    plain_name(name)?;
+    how.backup.map_or(Ok(()), plain_name)?;
+
     let dir = dir.as_fd();
     let permissions = permissions(dir, name, how)?;
     let created = match permissions {
@@ -154,7 +167,7 @@ where
         Permissions::Umask(mode) => mode,
     };
 
-    let temp = temp_name(name);
+    let temp = temp_name();
     let fd = rustix::fs::openat(dir, temp.as_str(), NEW_FILE_FLAGS, created)?;
 
     let result = fill(fd, content, permissions, how.owner)
@@ -255,7 +268,7 @@ fn fill(
 /// an existing backup is replaced in one rename. A link never follows a
 /// symlink.
 fn keep_old(dir: BorrowedFd<'_>, name: &str, backup: &str) -> io::Result<Backup> {
-    let temp = temp_name(backup);
+    let temp = temp_name();
 
     match rustix::fs::linkat(dir, name, dir, temp.as_str(), AtFlags::empty()) {
         Ok(()) => {}
@@ -263,69 +276,37 @@ fn keep_old(dir: BorrowedFd<'_>, name: &str, backup: &str) -> io::Result<Backup>
         Err(error) => return Err(error.into()),
     }
 
-    if let Err(error) = rustix::fs::renameat(dir, temp.as_str(), dir, backup) {
-        rustix::fs::unlinkat(dir, temp.as_str(), AtFlags::empty()).ok();
-        return Err(error.into());
-    }
+    let renamed = rustix::fs::renameat(dir, temp.as_str(), dir, backup);
+
+    // Also after a rename that worked, as one between two links of one file
+    // does nothing and leaves both.
+    rustix::fs::unlinkat(dir, temp.as_str(), AtFlags::empty()).ok();
+    renamed?;
 
     Ok(Backup::Kept)
 }
 
-fn temp_name(name: &str) -> String {
+fn plain_name(name: &str) -> io::Result<()> {
+    if matches!(name, "" | "." | "..") || name.contains('/') {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            format!("{name:?} is no file name"),
+        ));
+    }
+
+    Ok(())
+}
+
+/// Leaves out the target's name, which may already be as long as a name
+/// can be.
+fn temp_name() -> String {
     let nanos = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_or(0, |age| age.as_nanos());
 
     format!(
-        ".{name}.tmp-{}-{nanos}-{}",
+        ".tmp-{}-{nanos}-{}",
         std::process::id(),
         SERIAL.fetch_add(1, Ordering::Relaxed)
     )
-}
-
-/// At most `limit` bytes of `reader`, `None` when it holds more. One byte
-/// past the limit is read to tell the two apart, never more.
-///
-/// The buffer grows while it reads and frees what it outgrew unwiped, so a
-/// secret goes through [`read_capped_secret`].
-///
-/// # Errors
-///
-/// When reading fails.
-pub fn read_capped<B>(reader: impl Read, limit: usize) -> io::Result<Option<B>>
-where
-    B: Default + AsMut<Vec<u8>>,
-{
-    capped_into(B::default(), reader, limit)
-}
-
-/// [`read_capped`] into `limit + 1` bytes reserved before the first read.
-///
-/// The buffer never grows, so it leaves no freed copy of a prefix behind.
-/// A `B` that wipes itself on drop then keeps the secret from lingering,
-/// also when the read fails or runs past the limit.
-///
-/// # Errors
-///
-/// When the buffer cannot be reserved or reading fails.
-pub fn read_capped_secret<B>(reader: impl Read, limit: usize) -> io::Result<Option<B>>
-where
-    B: Default + AsMut<Vec<u8>>,
-{
-    let mut content = B::default();
-    content
-        .as_mut()
-        .try_reserve_exact(limit.saturating_add(1))?;
-
-    capped_into(content, reader, limit)
-}
-
-fn capped_into<B>(mut content: B, reader: impl Read, limit: usize) -> io::Result<Option<B>>
-where
-    B: AsMut<Vec<u8>>,
-{
-    let cap = u64::try_from(limit).unwrap_or(u64::MAX).saturating_add(1);
-    let read = reader.take(cap).read_to_end(content.as_mut())?;
-
-    Ok((read <= limit).then_some(content))
 }

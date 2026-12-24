@@ -1,4 +1,21 @@
-use super::{OutsideText, Unit, is_hidden, plain, plain_up_to, size, size_parts, visible};
+use super::{
+    OutsideText, Unit, counted, is_hidden, joined, plain, plain_up_to, size, size_parts, visible,
+};
+
+#[test]
+fn a_count_takes_the_singular_for_one_alone() {
+    let steps = |count| counted(count, "step", "steps");
+    assert_eq!(
+        [steps(0), steps(1), steps(2)],
+        ["0 steps", "1 step", "2 steps"]
+    );
+}
+
+#[test]
+fn joined_items_have_a_comma_between_them() {
+    assert_eq!(joined(&["fish", "vim"]), "fish, vim");
+    assert_eq!(joined::<str>([]), "");
+}
 
 #[test]
 fn small_sizes_stay_in_bytes() {

@@ -4,11 +4,12 @@ mod refresh;
 mod update;
 
 use std::fs;
+use std::os::unix::fs::PermissionsExt as _;
 
 use toolbox_plan::SchemeId;
 
 use self::refresh::every;
-use super::{Language, Loaded, LogLevel, Settings};
+use super::{Language, Loaded, LogLevel, Settings, SettingsError};
 
 fn load(text: &str) -> Loaded {
     let dir = tempfile::tempdir().unwrap();
@@ -87,7 +88,7 @@ fn saved_settings_load_back_unchanged() {
     settings.packages.show_aur = true;
     settings.status.set(every(360));
 
-    settings.save(&path).unwrap();
+    Settings::update(&path, |saved| *saved = settings.clone()).unwrap();
 
     let loaded = Settings::load(&path);
     assert!(loaded.problem.is_none());
@@ -191,15 +192,30 @@ fn an_unreadable_file_is_a_problem_not_a_panic() {
     );
 }
 
+/// The lock file is there already, so only the save meets the folder that
+/// takes no new file. Root writes there anyway.
 #[test]
-fn an_unwritable_file_fails_saving() {
+fn an_unwritable_folder_fails_saving() {
     let dir = tempfile::tempdir().unwrap();
-    let blocker = dir.path().join("file");
-    fs::write(&blocker, "").unwrap();
+    let folder = dir.path().join("closed");
+    fs::create_dir_all(&folder).unwrap();
+    fs::write(folder.join("settings.toml.lock"), "").unwrap();
+    fs::set_permissions(&folder, fs::Permissions::from_mode(0o500)).unwrap();
 
-    Settings::default()
-        .save(&blocker.join("settings.toml"))
-        .unwrap_err();
+    let saved = Settings::update(&folder.join("settings.toml"), |settings| {
+        settings.packages.show_aur = true;
+    });
+
+    let writes_anyway = fs::write(folder.join("probe"), "").is_ok();
+
+    fs::set_permissions(&folder, fs::Permissions::from_mode(0o700)).unwrap();
+
+    if !writes_anyway {
+        assert!(
+            matches!(saved, Err(SettingsError::Write { path: _, error: _ })),
+            "{saved:?}"
+        );
+    }
 }
 
 #[test]
@@ -288,11 +304,31 @@ fn settings_that_cannot_be_encoded_are_printed_once_and_are_no_source() {
 
     let cause = toml::to_string(&1_u8).unwrap_err();
     let words = cause.to_string();
-    let error = super::SettingsError::from(cause);
+    let error = SettingsError::from(cause);
 
     assert_eq!(
         error.to_string(),
         format!("cannot encode the settings: {words}")
     );
     assert!(error.source().is_none());
+}
+
+/// A FIFO would block the read until a writer came.
+#[test]
+fn a_settings_file_that_is_no_regular_file_gives_the_defaults() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("settings.toml");
+    rustix::fs::mknodat(
+        rustix::fs::CWD,
+        &path,
+        rustix::fs::FileType::Fifo,
+        rustix::fs::Mode::from_raw_mode(0o600),
+        0,
+    )
+    .unwrap();
+
+    let loaded = Settings::load(&path);
+
+    assert_eq!(loaded.settings, Settings::default());
+    assert!(loaded.problem.is_some());
 }

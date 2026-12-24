@@ -29,7 +29,10 @@ fn starting_and_opening_writes_the_version_line_in_the_given_folder() {
     let folder = dir.path().join("garuda-toolbox");
 
     let (path, text) = with_level(LevelFilter::Debug, || {
-        let path = open_file(Some(&folder), "garuda-toolbox-test").unwrap();
+        let path = open_file(Some(&folder), "garuda-toolbox-test")
+            .unwrap()
+            .unwrap();
+
         let text = fs::read_to_string(&path).unwrap();
         (path, text)
     });
@@ -43,7 +46,10 @@ fn the_version_line_is_written_whatever_the_level() {
     let dir = tempfile::tempdir().unwrap();
 
     let text = with_level(LevelFilter::Warn, || {
-        let path = open_file(Some(dir.path()), "garuda-toolbox-quiet").unwrap();
+        let path = open_file(Some(dir.path()), "garuda-toolbox-quiet")
+            .unwrap()
+            .unwrap();
+
         fs::read_to_string(path).unwrap()
     });
 

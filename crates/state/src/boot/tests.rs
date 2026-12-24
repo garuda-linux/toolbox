@@ -3,6 +3,8 @@ use super::{BootLoader, CmdlineSource, GrubDefaults, KernelCmdline, booted_from_
 /// Files of the Garuda Lima image: the raw EFI variable from efivarfs,
 /// `/etc/kernel/install.conf` and `/etc/kernel/cmdline`.
 const LOADER_INFO: &[u8] = crate::testing::boot::LOADERINFO.as_bytes();
+/// The same variable on a Garuda install that GRUB 2.16 starts.
+const GRUB_LOADER_INFO: &[u8] = crate::testing::boot::LOADERINFO_GRUB.as_bytes();
 const INSTALL_CONF: &str = toolbox_plan::testing::boot::INSTALL_CONF;
 const KERNEL_CMDLINE: &str = crate::testing::boot::KERNEL_CMDLINE;
 /// `/proc/cmdline` of the Garuda live ISO.
@@ -26,8 +28,19 @@ fn the_loader_that_booted_wins_over_files() {
     );
 }
 
-/// GRUB sets no `LoaderInfo`. The image's `install.conf` alone, and a
-/// system with `/etc/default/grub` alone.
+#[test]
+fn grub_wins_over_an_install_conf_left_behind() {
+    assert_eq!(
+        BootLoader::detect(
+            Some(GRUB_LOADER_INFO),
+            GrubDefaults::Present,
+            Some(INSTALL_CONF)
+        ),
+        BootLoader::Grub
+    );
+}
+
+/// The image's `install.conf` alone, `/etc/default/grub` alone, and neither.
 #[test]
 fn without_the_variable_the_files_decide() {
     assert_eq!(
@@ -76,11 +89,11 @@ fn a_broken_variable_falls_back_to_the_files() {
 #[test]
 fn the_images_command_line_is_read_word_by_word() {
     let cmdline = KernelCmdline::read(KERNEL_CMDLINE, CmdlineSource::KernelFile);
+    let parameters = cmdline.parameters.unwrap();
 
-    assert_eq!(
-        cmdline.parameters.as_ref().map(|list| list.iter().count()),
-        Some(7)
-    );
+    assert!(parameters.contains("quiet"));
+    assert!(parameters.contains("rootflags=subvol=@"));
+    assert_eq!(parameters.iter().count(), 7);
     assert_eq!(cmdline.line, KERNEL_CMDLINE.trim_end());
     assert_eq!(cmdline.source, CmdlineSource::KernelFile);
 }

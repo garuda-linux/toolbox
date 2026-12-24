@@ -1,10 +1,12 @@
 //! The users and groups of `/etc/passwd` and `/etc/group`, as one part of
 //! the snapshot. The account changes all compare with it.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use toolbox_plan::procedure::FIRST_USER_ID;
-use toolbox_plan::{GroupName, HomeDirectory, PEOPLE, ShellPath, Toggle, UserName};
+use toolbox_plan::{
+    AccountMark, GroupName, HomeDirectory, PEOPLE, ShellPath, Toggle, UserId, UserName,
+};
 use toolbox_text::OutsideText;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -38,6 +40,15 @@ impl User {
 
     pub fn is_regular(&self) -> bool {
         PEOPLE.contains(&self.uid)
+    }
+
+    /// What a removal remembers of the account. `None` for an id outside
+    /// the ones [`UserId`] takes.
+    pub fn mark(&self) -> Option<AccountMark> {
+        Some(AccountMark {
+            uid: UserId::new(self.uid).ok()?,
+            home: self.home.as_ref().ok().cloned(),
+        })
     }
 
     /// Every account with user id 0 is root, whatever it is called.
@@ -85,6 +96,50 @@ impl AccountLockFlags {
     }
 }
 
+/// Who is in which group, see [`Accounts::memberships`].
+#[derive(Debug, Default)]
+pub struct Memberships<'a> {
+    /// The primary group's id of each user.
+    primary: HashMap<&'a UserName, u32>,
+    /// The groups that list each user.
+    listed: HashMap<&'a UserName, Vec<&'a GroupName>>,
+    /// The groups of each id.
+    groups: HashMap<u32, Vec<&'a GroupName>>,
+    /// The users with each primary group id.
+    users: HashMap<u32, Vec<&'a UserName>>,
+}
+
+impl Memberships<'_> {
+    /// The groups [`Accounts::is_member`] counts `user` in.
+    pub fn groups_of(&self, user: &UserName) -> BTreeSet<GroupName> {
+        self.primary
+            .get(user)
+            .and_then(|gid| self.groups.get(gid))
+            .into_iter()
+            .chain(self.listed.get(user))
+            .flatten()
+            .map(|group| (*group).clone())
+            .collect()
+    }
+
+    /// The users [`Accounts::is_member`] counts in `group`, and the names
+    /// it lists without an account.
+    pub fn members_of(&self, group: &Group) -> BTreeSet<UserName> {
+        self.users
+            .get(&group.gid)
+            .into_iter()
+            .flatten()
+            .map(|user| (*user).clone())
+            .chain(group.members.iter().cloned())
+            .collect()
+    }
+
+    /// Whether `group` is some user's primary group.
+    pub fn is_primary_of_someone(&self, group: &Group) -> bool {
+        self.users.contains_key(&group.gid)
+    }
+}
+
 impl Accounts {
     pub fn user(&self, name: &UserName) -> Option<&User> {
         self.users.iter().find(|user| user.name == *name)
@@ -109,30 +164,23 @@ impl Accounts {
             || self.is_primary(user, group)
     }
 
-    /// The groups [`Accounts::is_member`] counts `user` in.
-    pub fn groups_of(&self, user: &UserName) -> BTreeSet<GroupName> {
-        let primary = self.user(user).map(|entry| entry.gid);
+    /// Every membership at once, for a list of all users or all groups. A
+    /// search per account would take minutes with 100000 of them.
+    pub fn memberships(&self) -> Memberships<'_> {
+        let mut all = Memberships::default();
+        for user in &self.users {
+            all.primary.entry(&user.name).or_insert(user.gid);
+            all.users.entry(user.gid).or_default().push(&user.name);
+        }
 
-        self.groups
-            .iter()
-            .filter(|group| group.members.contains(user) || Some(group.gid) == primary)
-            .map(|group| group.name.clone())
-            .collect()
-    }
+        for group in &self.groups {
+            all.groups.entry(group.gid).or_default().push(&group.name);
+            for member in &group.members {
+                all.listed.entry(member).or_default().push(&group.name);
+            }
+        }
 
-    /// The users [`Accounts::is_member`] counts in `group`, and the names
-    /// the group lists without an account.
-    pub fn members_of(&self, group: &GroupName) -> BTreeSet<UserName> {
-        let Some(entry) = self.group(group) else {
-            return BTreeSet::new();
-        };
-
-        self.users
-            .iter()
-            .filter(|user| user.gid == entry.gid)
-            .map(|user| user.name.clone())
-            .chain(entry.members.iter().cloned())
-            .collect()
+        all
     }
 
     /// Whether some user has `group` as primary group. Such a group

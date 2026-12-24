@@ -42,14 +42,6 @@ impl Listing {
     pub fn get(&self, id: &EntryId) -> Option<&Found> {
         self.0.get(id)
     }
-
-    pub fn len(&self) -> usize {
-        self.0.len()
-    }
-
-    pub fn is_empty(&self) -> bool {
-        self.0.is_empty()
-    }
 }
 
 impl Link {

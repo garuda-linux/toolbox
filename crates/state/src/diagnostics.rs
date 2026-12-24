@@ -10,7 +10,7 @@ mod tests;
 mod upload;
 
 pub use failure::{AnswerFault, Failure, HelperFault};
-pub use redact::{Kind as RedactedKind, Known, Redacted, redact};
+pub use redact::{Known, KnownUser, Redacted, redact};
 pub use report::{Attempt, Outcome, Ran, Refusal, full_report, outcome, since_last_pacman_run};
 pub use selection::Selection;
 use toolbox_plan::procedure::Program as Tool;
@@ -64,8 +64,9 @@ const DMESG: &[Program] = &[Program {
     environment: &[],
 }];
 
-/// Declared in the order of the full report. Its string is the id the UI
-/// and `--action` use, and its heading in the full report.
+/// Declared in the order of the full report and of the page's rows. Its
+/// string is the id the UI and `--action` use, and its heading in the full
+/// report.
 #[derive(
     Clone, Copy, Debug, PartialEq, Eq, strum::VariantArray, strum::IntoStaticStr, strum::EnumString,
 )]
@@ -73,6 +74,8 @@ const DMESG: &[Program] = &[Program {
 pub enum Collector {
     #[strum(serialize = "inxi")]
     Inxi,
+    #[strum(serialize = "garuda-health")]
+    Health,
     #[strum(serialize = "systemd-analyze")]
     SystemdAnalyze,
     #[strum(serialize = "journalctl")]
@@ -81,8 +84,6 @@ pub enum Collector {
     PacmanLog,
     #[strum(serialize = "dmesg")]
     Dmesg,
-    #[strum(serialize = "garuda-health")]
-    Health,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

@@ -1,4 +1,4 @@
-use super::{Kind, Known, redact};
+use super::{Known, KnownUser, redact};
 
 /// `journalctl -e`, `dmesg --color=always` and `/var/log/pacman.log` of
 /// the Garuda Lima VM. Its user's name is replaced by `user`, its disk
@@ -12,7 +12,7 @@ const MAC: &str = "52:55:55:1e:44:5b";
 
 fn lima() -> Known {
     Known {
-        user: Some("user".to_owned()),
+        user: KnownUser::Named("user".to_owned()),
         host: Some(HOST.to_owned()),
         home: Some("/home/user.guest".to_owned()),
         serials: Vec::new(),
@@ -30,7 +30,10 @@ fn the_vm_s_names_and_hardware_address_leave_the_journal() {
 
     assert!(redacted.text().contains("<home>/.profile"));
     assert!(redacted.text().contains("<mac-1>"));
-    assert_eq!(redacted.count(Kind::Host), JOURNAL.matches(HOST).count());
+    assert_eq!(
+        redacted.text().matches("<host>").count(),
+        JOURNAL.matches(HOST).count()
+    );
 }
 
 /// The VM's link-local address carries its MAC (EUI-64), the private one
@@ -51,12 +54,159 @@ fn link_local_goes_and_private_addresses_stay() {
 
 #[test]
 fn versions_and_reverse_zones_are_no_addresses() {
-    assert_eq!(redact(PACMAN_LOG, &lima()).count(Kind::Address), 0);
+    assert!(!redact(PACMAN_LOG, &lima()).text().contains("<ip-"));
     assert!(
         redact(JOURNAL, &lima())
             .text()
             .contains("170.0.0.192.in-addr.arpa")
     );
+}
+
+/// The journal's line of the time server, from its address on. Changed:
+/// `written` takes the place of the server's own address.
+fn contacted(written: &str) -> String {
+    let line = JOURNAL
+        .lines()
+        .find(|line| line.contains("139.162.152.20:123"))
+        .unwrap()
+        .replace("139.162.152.20:123", written);
+
+    let redacted = redact(&line, &lima()).into_text();
+    let (_, rest) = redacted.split_once("Contacted time server ").unwrap();
+
+    rest.strip_suffix(" (2.arch.pool.ntp.org).")
+        .unwrap()
+        .to_owned()
+}
+
+/// Only `address`, at the `@` of each of `lines`, gets a stand-in.
+#[track_caller]
+fn goes(address: &str, lines: &[&str]) {
+    for line in lines {
+        assert_eq!(
+            contacted(&line.replace('@', address)),
+            line.replace('@', "<ip-1>"),
+            "{address}"
+        );
+    }
+}
+
+#[test]
+fn an_ipv6_address_goes_whatever_stands_around_it() {
+    let around = [
+        "@: refused",
+        "@.",
+        "@,",
+        "[@]:443",
+        "@.443",
+        "@%eth0",
+        "@/64",
+        "@->@",
+        "@-@",
+        "addr:@",
+        "node:@",
+        "(eth0):@",
+        "@:refused",
+        "@:error",
+    ];
+
+    for address in [
+        "2606:4700:4700::1111",
+        "2606:4700:4700::",
+        "2606:4700:0:0:0:0:0:1111",
+        "fe80::5055:55ff:fe1e:445b",
+        "::ffff:808:404",
+        "64:ff9b::8.8.4.4",
+    ] {
+        goes(address, &around);
+    }
+
+    goes("2606:4700:4700::1111", &["@:50000"]);
+    goes("2606:4700:0:0:0:0:0:1111", &["@:443"]);
+}
+
+#[test]
+fn an_ipv4_address_goes_whatever_stands_around_it() {
+    goes(
+        "8.8.4.4",
+        &[
+            "@.",
+            "@...",
+            "@: refused",
+            "@:53",
+            "@/24",
+            "(@)",
+            "@,",
+            "addr=@;",
+            "@#dns.google.",
+            "@->@",
+            "@- gone",
+        ],
+    );
+}
+
+#[test]
+fn versions_and_kept_ipv4_addresses_stay() {
+    for stays in [
+        "3.3.41.1-1",
+        "1:1.4.36.0-1.",
+        "4.4.8.8.in-addr.arpa.",
+        "foo-8.8.4.4",
+        "8.8.4.4.1",
+        "192.168.5.3.",
+        "127.0.0.1:631",
+    ] {
+        assert_eq!(contacted(stays), stays);
+    }
+}
+
+/// The IPv4 address keeps its stand-in when a dual-stack socket names it.
+#[test]
+fn a_mapped_address_is_the_ipv4_one() {
+    goes("8.8.4.4", &["::ffff:@ for @", "[::ffff:@]:443"]);
+    assert_eq!(contacted("::ffff:192.168.5.3"), "::ffff:192.168.5.3");
+}
+
+#[test]
+fn times_paths_and_kept_ipv6_addresses_stay() {
+    for stays in [
+        "21:46:07",
+        "21:46:07: 0000:00:1f.2: add",
+        "core::fmt::Debug",
+        "node::add",
+        "node::add::bad",
+        "add::bad::node",
+        "::1: refused",
+        "[::1]:631",
+        "[::]:22",
+        "2001:db8::1: refused",
+        "fd00::1.",
+    ] {
+        assert_eq!(contacted(stays), stays);
+    }
+}
+
+/// The journal's line, edited to end in the value in place of the address.
+#[test]
+fn a_name_serial_or_hardware_address_goes_at_the_end_of_a_sentence() {
+    let line = JOURNAL
+        .lines()
+        .find(|line| line.ends_with("for DNS server 192.168.5.3."))
+        .unwrap();
+
+    let known = Known {
+        serials: vec!["PF3XYZ12".to_owned()],
+        ..lima()
+    };
+
+    for value in [HOST, "user", MAC, "PF3XYZ12"] {
+        for end in [".", ":", ": gone"] {
+            let line = line.replace("192.168.5.3.", &format!("{value}{end}"));
+            let redacted = redact(&line, &known).into_text();
+
+            assert!(redacted.ends_with(&format!(">{end}")), "{redacted}");
+        }
+    }
 }
 
 /// Changed: lines with an IPv6 address, a UUID, a serial and a second
@@ -84,14 +234,13 @@ fn inserted_values_get_stable_numbered_placeholders() {
     );
     assert!(redacted.text().contains("disk <uuid-1> serial <serial-1>"));
     assert!(redacted.text().contains("again <ip-1> then <ip-2>"));
-    assert_eq!(redacted.count(Kind::Address), 3);
-    assert_eq!(redacted.count(Kind::Serial), 1);
+    assert_eq!(redacted.text().matches("<ip-").count(), 3);
 }
 
 #[test]
 fn a_name_inside_a_word_stays() {
     let known = Known {
-        user: Some("ada".to_owned()),
+        user: KnownUser::Named("ada".to_owned()),
         ..Known::default()
     };
 
@@ -101,17 +250,28 @@ fn a_name_inside_a_word_stays() {
     assert_eq!(redacted.total(), 1);
 }
 
+#[test]
+fn a_user_name_nobody_could_read_is_told() {
+    let known = Known {
+        user: KnownUser::Unread,
+        ..lima()
+    };
+
+    assert!(redact(JOURNAL, &known).user_unread());
+    assert!(!redact(JOURNAL, &lima()).user_unread());
+}
+
 /// A value too large for a pattern is still redacted, as a plain match.
 #[test]
 fn a_name_too_large_for_a_pattern_is_still_redacted() {
     let user = "a".repeat(1 << 22);
     let known = Known {
-        user: Some(user.clone()),
+        user: KnownUser::Named(user.clone()),
         ..Known::default()
     };
 
     let redacted = redact(&format!("login {user} done"), &known);
 
     assert_eq!(redacted.text(), "login <user> done");
-    assert_eq!(redacted.count(Kind::User), 1);
+    assert_eq!(redacted.total(), 1);
 }

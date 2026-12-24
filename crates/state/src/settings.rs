@@ -1,11 +1,32 @@
+use core::net::IpAddr;
 use std::collections::BTreeSet;
 
 use toolbox_plan::{DnsProvider, GarudaUpdateFlag, Toggle, WifiBackend};
 
-/// The provider the toolbox's NetworkManager drop-in names, the default
-/// without one.
+/// What the toolbox's NetworkManager drop-in names.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct CurrentDns(pub DnsProvider);
+pub enum CurrentDns {
+    /// The provider of its server, the default without a drop-in.
+    Provider(DnsProvider),
+    /// A server of no known provider, which no choice of the app writes.
+    Custom(IpAddr),
+}
+
+impl CurrentDns {
+    pub const fn provider(&self) -> Option<&DnsProvider> {
+        match self {
+            Self::Provider(provider) => Some(provider),
+            Self::Custom(_) => None,
+        }
+    }
+
+    pub const fn custom(&self) -> Option<IpAddr> {
+        match self {
+            Self::Provider(_) => None,
+            Self::Custom(address) => Some(*address),
+        }
+    }
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct CurrentWifiBackend(pub WifiBackend);

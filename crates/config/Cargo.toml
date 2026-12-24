@@ -16,7 +16,9 @@ toolbox-fs.workspace = true
 toolbox-plan.workspace = true
 
 [dev-dependencies]
+rustix = { workspace = true, features = ["fs"] }
 tempfile.workspace = true
+toolbox-plan = { workspace = true, features = ["testing"] }
 
 [lints]
 workspace = true

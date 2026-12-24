@@ -131,22 +131,20 @@ fn ids_are_stable_and_all_is_the_full_report() {
         ids,
         [
             "inxi",
+            "garuda-health",
             "systemd-analyze",
             "journalctl",
             "pacman",
-            "dmesg",
-            "garuda-health"
+            "dmesg"
         ]
     );
 
     for &collector in Collector::VARIANTS {
         assert_eq!(collector.into_str().parse(), Ok(Selection::One(collector)));
-        assert_eq!(Selection::One(collector).collectors(), [collector]);
     }
 
     assert_eq!("all".parse(), Ok(Selection::All));
     assert_eq!(Selection::All.as_str(), "all");
-    assert_eq!(Selection::All.collectors(), Collector::VARIANTS);
 
     for id in ["", "ALL", "inxi ", "upload", "rm -rf /", "full-logs"] {
         assert!(id.parse::<Selection>().is_err(), "{id}");

@@ -6,16 +6,15 @@
 mod tests;
 
 use std::io;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
+
+use toolbox_fs::absent_as_none;
 
 /// Runs `garuda-toolbox --autostart`, which opens nothing after a boot into a
 /// snapshot. Outside the menu folder, so no launcher lists it.
 pub const AUTOSTART_ENTRY: &str = "/usr/share/garuda-toolbox/autostart.desktop";
 
 const LINK_NAME: &str = "garuda-toolbox.desktop";
-
-/// Entries of the app under its former name Garuda Rani.
-const LEGACY_NAMES: [&str; 2] = ["garuda-rani.desktop", "org.garudalinux.rani.desktop"];
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Autostart {
@@ -38,16 +37,13 @@ impl Autostart {
         self.link().symlink_metadata().is_ok()
     }
 
-    /// Also removes the entries of the former name, which would start the
-    /// app a second time.
-    ///
     /// # Errors
     ///
-    /// When the folder or the link cannot be created, or an old entry
+    /// When the folder or the link cannot be created, or an existing entry
     /// cannot be removed.
     pub fn enable(&self) -> io::Result<()> {
         std::fs::create_dir_all(&self.folder)?;
-        self.remove_entries()?;
+        self.remove_link()?;
         std::os::unix::fs::symlink(&self.desktop_file, self.link())?;
         tracing::info!("autostart on: {}", self.link().display());
         Ok(())
@@ -57,7 +53,7 @@ impl Autostart {
     ///
     /// When an existing entry cannot be removed.
     pub fn disable(&self) -> io::Result<()> {
-        self.remove_entries()?;
+        self.remove_link()?;
         tracing::info!("autostart off");
         Ok(())
     }
@@ -77,24 +73,11 @@ impl Autostart {
         Ok(())
     }
 
-    fn remove_entries(&self) -> io::Result<()> {
-        remove_if_present(&self.link())?;
-
-        for name in LEGACY_NAMES {
-            remove_if_present(&self.folder.join(name))?;
-        }
-
-        Ok(())
+    fn remove_link(&self) -> io::Result<()> {
+        absent_as_none(std::fs::remove_file(self.link())).map(drop)
     }
 
     fn link(&self) -> PathBuf {
         self.folder.join(LINK_NAME)
-    }
-}
-
-fn remove_if_present(path: &Path) -> io::Result<()> {
-    match std::fs::remove_file(path) {
-        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
-        result => result,
     }
 }

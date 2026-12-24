@@ -1,21 +1,8 @@
-use std::ffi::OsString;
 use std::path::PathBuf;
 
+use toolbox_plan::testing::env;
+
 use super::Paths;
-
-fn env(pairs: &[(&str, &str)]) -> impl Fn(&str) -> Option<OsString> {
-    let pairs: Vec<(String, String)> = pairs
-        .iter()
-        .map(|(key, value)| ((*key).to_owned(), (*value).to_owned()))
-        .collect();
-
-    move |key| {
-        pairs
-            .iter()
-            .find(|(name, _)| name == key)
-            .map(|(_, value)| OsString::from(value))
-    }
-}
 
 #[test]
 fn the_home_is_the_named_one_else_root() {

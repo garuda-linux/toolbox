@@ -3,8 +3,16 @@
 #[cfg(test)]
 mod tests;
 
-use toolbox_plan::UnitName;
+use std::path::PathBuf;
+
+use toolbox_plan::{Toggle, UnitName, ini};
 use toolbox_text::OutsideText;
+
+/// The folder `systemctl mask` writes its link to for system units.
+pub const SYSTEM_UNIT_FOLDER: &str = "/etc/systemd/system";
+
+/// The same for the user's units, below the home folder.
+pub const USER_UNIT_FOLDER: &str = ".config/systemd/user";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, strum::EnumString, strum::IntoStaticStr)]
 #[strum(serialize_all = "lowercase", const_into_str)]
@@ -54,8 +62,10 @@ pub enum FileState {
     Enabled,
     Disabled,
     Static,
-    #[strum(to_string = "masked", serialize = "masked-runtime")]
     Masked,
+    /// The mask's link lies in `/run`, put there by a program or at boot.
+    #[strum(to_string = "masked-runtime")]
+    MaskedRuntime,
     Indirect,
     Generated,
     /// Its file lies outside the unit folders and is linked in.
@@ -72,6 +82,16 @@ pub enum FileState {
     Unknown,
 }
 
+/// Whether a unit is masked, and whether `systemctl unmask` lifts it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum UnitMask {
+    Off,
+    /// Made by `systemctl mask`, which lasts until it is taken back.
+    Lasting,
+    /// [`FileState::MaskedRuntime`]: `systemctl unmask` leaves it.
+    Runtime,
+}
+
 impl FileState {
     /// A state this app does not know is [`Self::Other`].
     pub fn parse(text: &str) -> Self {
@@ -81,6 +101,7 @@ impl FileState {
                 | Self::Disabled
                 | Self::Static
                 | Self::Masked
+                | Self::MaskedRuntime
                 | Self::Indirect
                 | Self::Generated
                 | Self::Linked
@@ -91,6 +112,40 @@ impl FileState {
             // `unknown` is this app's word for a unit without a file,
             // never one systemd lists.
             Ok(Self::Other | Self::Unknown) | Err(_) => Self::Other,
+        }
+    }
+
+    pub const fn mask(self) -> UnitMask {
+        match self {
+            Self::Masked => UnitMask::Lasting,
+            Self::MaskedRuntime => UnitMask::Runtime,
+            Self::Enabled
+            | Self::Disabled
+            | Self::Static
+            | Self::Indirect
+            | Self::Generated
+            | Self::Linked
+            | Self::Alias
+            | Self::Transient
+            | Self::Bad
+            | Self::Other
+            | Self::Unknown => UnitMask::Off,
+        }
+    }
+}
+
+impl UnitMask {
+    pub const fn is_on(self) -> bool {
+        matches!(self, Self::Lasting | Self::Runtime)
+    }
+
+    /// The mask once a queued change of it is applied.
+    #[must_use = "returns the mask after the change"]
+    pub const fn after(self, wish: Option<Toggle>) -> Self {
+        match wish {
+            Some(Toggle::On) => Self::Lasting,
+            Some(Toggle::Off) => Self::Off,
+            None => self,
         }
     }
 }
@@ -105,15 +160,16 @@ pub struct UnitInfo {
     pub sub_state: String,
     pub file_state: FileState,
     pub reload: Reload,
+    /// The file systemd reads the unit from, `None` for a unit without one.
+    pub file: Option<PathBuf>,
 }
 
 /// systemd's `CanReload` of a unit. Only a running unit is asked.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Reload {
     Supported,
     Unsupported,
     /// Not asked, or the answer did not come.
-    #[default]
     Unknown,
 }
 
@@ -130,23 +186,15 @@ impl From<bool> for Reload {
 /// `Description=` of a unit file's `[Unit]` section, for a unit systemd
 /// has not loaded. The last assignment counts, an empty one resets it.
 pub fn unit_file_description(text: &str) -> Option<OutsideText> {
-    let mut in_unit = false;
-    let mut description = None;
+    ini::value(text, "Unit", "Description")
+        .filter(|value| !value.is_empty())
+        .map(unit_description)
+}
 
-    for line in text.lines().map(str::trim) {
-        if line.starts_with('[') {
-            in_unit = line == "[Unit]";
-            continue;
-        }
+/// A unit's description on one line. `plain` drops a tab as every other
+/// control character, which would join the words around it.
+pub fn unit_description(text: &str) -> OutsideText {
+    let words: Vec<_> = text.split('\t').filter(|part| !part.is_empty()).collect();
 
-        if in_unit
-            && !line.starts_with(['#', ';'])
-            && let Some((key, value)) = line.split_once('=')
-            && key.trim_end() == "Description"
-        {
-            description = Some(value.trim_start()).filter(|value| !value.is_empty());
-        }
-    }
-
-    description.map(toolbox_text::plain)
+    toolbox_text::plain(&words.join(" "))
 }

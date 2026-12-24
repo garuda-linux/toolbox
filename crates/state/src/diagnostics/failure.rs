@@ -44,7 +44,6 @@ pub enum HelperFault {
     Start {
         error: String,
     },
-    TimedOut,
     TooLong,
     /// pkexec itself cannot run, with its own words.
     Pkexec {
@@ -101,19 +100,20 @@ impl Failure {
             Self::Answer(AnswerFault::Json(text)) => {
                 Self::Answer(AnswerFault::Json(convert(&text)))
             }
-            Self::Answer(
-                fault @ AnswerFault::TooLong {
-                    length: _,
-                    limit: _,
-                },
-            ) => Self::Answer(fault),
-            Self::NoProgramRan => Self::NoProgramRan,
-            Self::ExitCode(code) => Self::ExitCode(code),
-            Self::Signal => Self::Signal,
-            Self::TimedOut { program, seconds } => Self::TimedOut { program, seconds },
-            Self::TooLarge { program } => Self::TooLarge { program },
-            Self::NotInstalled => Self::NotInstalled,
-            Self::Refused(refusal) => Self::Refused(refusal),
+            unchanged @ (Self::Answer(AnswerFault::TooLong {
+                length: _,
+                limit: _,
+            })
+            | Self::NoProgramRan
+            | Self::ExitCode(_)
+            | Self::Signal
+            | Self::TimedOut {
+                program: _,
+                seconds: _,
+            }
+            | Self::TooLarge { program: _ }
+            | Self::NotInstalled
+            | Self::Refused(_)) => unchanged,
         }
     }
 }
@@ -131,11 +131,9 @@ impl HelperFault {
                 code,
                 words: convert(&words),
             },
-            Self::Missing => Self::Missing,
-            Self::TimedOut => Self::TimedOut,
-            Self::TooLong => Self::TooLong,
-            Self::Unreadable => Self::Unreadable,
-            Self::Stopped => Self::Stopped,
+            unchanged @ (Self::Missing | Self::TooLong | Self::Unreadable | Self::Stopped) => {
+                unchanged
+            }
         }
     }
 }
@@ -171,7 +169,6 @@ impl Display for HelperFault {
         match self {
             Self::Missing => f.write_str("the helper of Garuda Toolbox or pkexec is not installed"),
             Self::Start { error } => write!(f, "cannot start the helper: {error}"),
-            Self::TimedOut => f.write_str("the helper gave no answer in time"),
             Self::TooLong => f.write_str("the helper's answer is too long"),
             Self::Pkexec { words } => write!(f, "pkexec cannot run: {words}"),
             Self::Ended {

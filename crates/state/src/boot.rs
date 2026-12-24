@@ -4,6 +4,8 @@ mod tests;
 use toolbox_plan::sdboot::{LoaderSettings, is_uki_layout};
 use toolbox_plan::{GrubState, KernelParameters, PlymouthTheme};
 
+use crate::Snapshot;
+
 /// efivarfs puts the variable's attributes before its value.
 const ATTRIBUTE_BYTES: usize = 4;
 
@@ -23,26 +25,29 @@ pub enum GrubDefaults {
 
 impl BootLoader {
     /// `LoaderInfo` names the loader that started this boot, so it wins over
-    /// files another loader left behind. GRUB sets no such variable.
+    /// files another loader left behind.
     pub fn detect(
         loader_info: Option<&[u8]>,
         grub_defaults: GrubDefaults,
         install_conf: Option<&str>,
     ) -> Self {
-        if loader_info
-            .and_then(loader_name)
-            .is_some_and(|name| name.starts_with("systemd-boot "))
-        {
+        let name = loader_info.and_then(loader_name).unwrap_or_default();
+        if name.starts_with("systemd-boot ") {
             return Self::SystemdBoot;
         }
 
-        if install_conf.is_some_and(is_uki_layout) {
+        if !name.starts_with("GRUB ") && install_conf.is_some_and(is_uki_layout) {
             Self::SystemdBoot
         } else if grub_defaults == GrubDefaults::Present {
             Self::Grub
         } else {
             Self::Unknown
         }
+    }
+
+    /// Whether systemd-boot started the system, `false` until that is read.
+    pub fn is_sdboot(snapshot: &Snapshot) -> bool {
+        snapshot.part::<Self>() == Some(&Self::SystemdBoot)
     }
 }
 
@@ -86,7 +91,7 @@ pub struct SdBootKernel {
 
 /// Only root may read the ESP, so this joins the snapshot once the Boot
 /// page's menu read brings it.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CurrentLoader(pub LoaderSettings);
 
 /// What `/etc/default/grub` says. Missing from the snapshot on a system
@@ -96,7 +101,7 @@ pub struct CurrentGrub(pub GrubState);
 
 /// The installed Plymouth themes and the one in use. Missing from the
 /// snapshot without Plymouth.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PlymouthState {
     pub themes: Vec<PlymouthTheme>,
     /// `None` when no config file names one.

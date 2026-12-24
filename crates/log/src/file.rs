@@ -6,6 +6,7 @@
 //! same path, so the file's own size decides a rotation, and a logger whose
 //! file another process rotated away opens the new one.
 
+use core::fmt;
 use core::sync::atomic::{AtomicBool, Ordering};
 use core::time::Duration;
 use std::collections::VecDeque;
@@ -18,6 +19,7 @@ use jiff::Timestamp;
 use parking_lot::Mutex;
 
 use crate::format::{Style, format_record};
+use crate::report::report;
 use crate::terminal::echo;
 
 const MAX_SIZE: u64 = 5 * 1024 * 1024;
@@ -60,30 +62,42 @@ enum Phase {
 }
 
 struct Output {
-    sink: Option<Sink>,
+    sink: Option<File>,
     failed: Option<Instant>,
     streak: Streak,
 }
 
-struct Sink {
-    file: File,
+/// The log file did not open.
+#[derive(Debug)]
+pub struct CannotOpen {
+    path: PathBuf,
+    error: io::Error,
 }
 
-impl Sink {
-    fn is_full(&self) -> bool {
-        self.file
-            .metadata()
-            .is_ok_and(|meta| meta.len() >= MAX_SIZE)
+impl fmt::Display for CannotOpen {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            f,
+            "cannot open the log {}: {}",
+            self.path.display(),
+            self.error
+        )
     }
+}
 
-    fn is_at(&self, path: &Path) -> bool {
-        use std::os::unix::fs::MetadataExt as _;
-
-        match (self.file.metadata(), fs::symlink_metadata(path)) {
-            (Ok(open), Ok(named)) => open.dev() == named.dev() && open.ino() == named.ino(),
-            _ => false,
-        }
+impl core::error::Error for CannotOpen {
+    fn source(&self) -> Option<&(dyn core::error::Error + 'static)> {
+        Some(&self.error)
     }
+}
+
+/// Where an open log stands, from one look at it per line.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Standing {
+    /// Another file is at the path now, or the open one cannot be read.
+    Elsewhere,
+    Full,
+    Room,
 }
 
 /// A full disk fails every line, so only the first failure of a streak
@@ -124,11 +138,22 @@ impl FileLogger {
         }
     }
 
-    pub fn open_file(&self, path: &Path) {
+    /// # Errors
+    ///
+    /// [`CannotOpen`] for a file that did not open, for the caller to say
+    /// in the form its output takes. Later lines try again.
+    pub fn open_file(&self, path: &Path) -> Result<(), CannotOpen> {
         let mut phase = self.state.lock();
 
         let mut output = Output::closed();
-        output.reopen(path);
+        let opened = output.open(path).map_err(|error| {
+            output.streak.failed();
+            CannotOpen {
+                path: path.to_owned(),
+                error,
+            }
+        });
+
         if let Phase::Buffering(buffered) = &*phase {
             for line in buffered {
                 output.write(line);
@@ -139,6 +164,7 @@ impl FileLogger {
             path: path.to_owned(),
             output,
         };
+        opened
     }
 
     pub fn emit(&self, level: log::Level, target: &str, message: &str) {
@@ -190,12 +216,14 @@ impl Output {
     /// `line` at the end of the file at `path`, reopened when another
     /// process rotated it away and rotated when full.
     fn append(&mut self, path: &Path, line: &str, retry_after: Duration) {
-        if self.sink.as_ref().is_some_and(|sink| !sink.is_at(path)) {
+        let mut stands = self.sink.as_ref().map(|log| standing(log, path));
+        if stands == Some(Standing::Elsewhere) {
             self.reopen(path);
+            stands = self.sink.as_ref().map(|log| standing(log, path));
         }
 
-        match self.sink.as_ref().map(Sink::is_full) {
-            Some(true) => {
+        match stands {
+            Some(Standing::Full) => {
                 self.sink = None;
 
                 // A failed rotation leaves the full file in place, so it
@@ -206,7 +234,9 @@ impl Output {
                     self.failed = Some(Instant::now());
                 }
             }
-            Some(false) => {}
+            // Elsewhere here is the file just opened, moved at once. It
+            // still takes the line.
+            Some(Standing::Room | Standing::Elsewhere) => {}
             None => {
                 if self
                     .failed
@@ -221,17 +251,29 @@ impl Output {
     }
 
     fn reopen(&mut self, path: &Path) {
-        match open_sink(path) {
+        if let Err(error) = self.open(path)
+            && self.streak.failed()
+        {
+            let problem = CannotOpen {
+                path: path.to_owned(),
+                error,
+            };
+
+            report(&problem.to_string());
+        }
+    }
+
+    fn open(&mut self, path: &Path) -> io::Result<()> {
+        match open_append(path) {
             Ok(sink) => {
                 self.sink = Some(sink);
                 self.failed = None;
+                Ok(())
             }
             Err(error) => {
                 self.sink = None;
                 self.failed = Some(Instant::now());
-                if self.streak.failed() {
-                    report(&format!("cannot open the log {}: {error}", path.display()));
-                }
+                Err(error)
             }
         }
     }
@@ -242,7 +284,7 @@ impl Output {
             return;
         };
 
-        match sink.file.write_all(line.as_bytes()) {
+        match sink.write_all(line.as_bytes()) {
             Ok(()) => self.streak.recovered(),
             Err(error) => {
                 if self.streak.failed() {
@@ -253,12 +295,26 @@ impl Output {
     }
 }
 
-fn open_sink(path: &Path) -> io::Result<Sink> {
-    open_append(path).map(|file| Sink { file })
+fn standing(log: &File, path: &Path) -> Standing {
+    use std::os::unix::fs::MetadataExt as _;
+
+    let Ok(open) = log.metadata() else {
+        return Standing::Elsewhere;
+    };
+
+    let named = fs::symlink_metadata(path);
+    if !named.is_ok_and(|named| open.dev() == named.dev() && open.ino() == named.ino()) {
+        Standing::Elsewhere
+    } else if open.len() >= MAX_SIZE {
+        Standing::Full
+    } else {
+        Standing::Room
+    }
 }
 
 /// Opens `path` to add to it, for its owner alone, creating it and its
-/// folders. A link in its place is refused.
+/// folders. Anything else in its place is refused. A pipe put there in
+/// between would wait for a reader without `NONBLOCK`.
 ///
 /// # Errors
 ///
@@ -266,15 +322,21 @@ fn open_sink(path: &Path) -> io::Result<Sink> {
 pub fn open_append(path: &Path) -> io::Result<File> {
     use std::os::unix::fs::{OpenOptionsExt as _, PermissionsExt as _};
 
+    use rustix::fs::OFlags;
+
     if let Some(dir) = path.parent() {
         fs::create_dir_all(dir)?;
+    }
+
+    if fs::symlink_metadata(path).is_ok_and(|meta| !meta.is_file()) {
+        return Err(io::Error::other("it is no regular file"));
     }
 
     let file = OpenOptions::new()
         .create(true)
         .append(true)
         .mode(0o600)
-        .custom_flags(rustix::fs::OFlags::NOFOLLOW.bits().cast_signed())
+        .custom_flags((OFlags::NOFOLLOW | OFlags::NONBLOCK).bits().cast_signed())
         .open(path)?;
 
     // The umask or an older run may have left looser bits, and the log
@@ -318,16 +380,6 @@ fn rename_history(from: &Path, to: &Path) -> bool {
             false
         }
     }
-}
-
-/// One line on stderr, which never touches the log file.
-fn report(message: &str) {
-    write!(io::stderr(), "{}", warning_line(message)).ok();
-}
-
-/// Plain, as this crate knows neither the terminal nor `--color`.
-fn warning_line(message: &str) -> String {
-    format!("warning: {message}\n")
 }
 
 #[cfg(test)]

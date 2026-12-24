@@ -3,12 +3,16 @@
 //! page and the command line read it.
 
 pub mod order;
+#[cfg(test)]
+mod tests;
 
 use jiff::Timestamp;
 use jiff::fmt::serde::timestamp::second;
-use serde::{Deserialize, Deserializer, Serialize};
+use serde::{Deserialize, Serialize};
 use toolbox_plan::PackageName;
 use toolbox_text::OutsideText;
+
+use crate::packages::OptionalDependency;
 
 /// One package of the AUR. Every text came from the AUR and was stripped
 /// of control characters and cut to a bounded length before it got here.
@@ -22,22 +26,13 @@ pub struct AurPackage {
     pub votes: u32,
     /// The AUR's own weighting of recent votes.
     pub popularity: f64,
-    #[serde(
-        serialize_with = "second::optional::serialize",
-        deserialize_with = "known"
-    )]
+    #[serde(with = "second::optional")]
     pub out_of_date: Option<Timestamp>,
     /// `None` for an orphaned package.
     pub maintainer: Option<OutsideText>,
-    #[serde(
-        serialize_with = "second::optional::serialize",
-        deserialize_with = "known"
-    )]
+    #[serde(with = "second::optional")]
     pub first_submitted: Option<Timestamp>,
-    #[serde(
-        serialize_with = "second::optional::serialize",
-        deserialize_with = "known"
-    )]
+    #[serde(with = "second::optional")]
     pub last_modified: Option<Timestamp>,
     pub depends: Vec<OutsideText>,
     pub make_depends: Vec<OutsideText>,
@@ -47,6 +42,21 @@ pub struct AurPackage {
     pub conflicts: Vec<OutsideText>,
     pub licenses: Vec<OutsideText>,
     pub keywords: Vec<OutsideText>,
+}
+
+impl AurPackage {
+    /// The optional dependencies split into name and what each adds. A
+    /// name no package can have is left out.
+    pub fn optional(&self) -> impl Iterator<Item = OptionalDependency> + '_ {
+        self.opt_depends.iter().filter_map(|line| {
+            let (name, reason) = line.as_str().split_once(':').unwrap_or((line.as_str(), ""));
+
+            Some(OptionalDependency {
+                name: PackageName::new(name.trim()).ok()?,
+                reason: toolbox_text::plain(reason.trim()),
+            })
+        })
+    }
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -65,11 +75,7 @@ pub struct AurIndex {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum AurRoute {
     Accepted,
-    Refused {
-        kind: RouteKind,
-        /// The problem as the helper's check words it, for `-v` and logs.
-        detail: String,
-    },
+    Refused(RouteKind),
 }
 
 impl crate::Part for AurRoute {}
@@ -86,18 +92,8 @@ pub enum RouteKind {
     Linked,
     /// A folder on the way may be written by group or others.
     Shared,
-    /// The command line starts the helper through sudo, which does not say
-    /// who asked, so the split path is not used.
+    /// The command line starts the helper through sudo, where the split path
+    /// is not used.
     ThroughSudo,
     Other,
-}
-
-/// A copy written before the dates were optional holds 0 for an unknown
-/// one, which is no real AUR date.
-fn known<'de, D>(dates: D) -> Result<Option<Timestamp>, D::Error>
-where
-    D: Deserializer<'de>,
-{
-    let date = second::optional::deserialize(dates)?;
-    Ok(date.filter(|date| *date != Timestamp::UNIX_EPOCH))
 }
