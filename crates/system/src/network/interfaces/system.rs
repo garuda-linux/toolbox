@@ -10,19 +10,19 @@ use zbus::names::InterfaceName;
 use zbus::{Connection, MatchRule, MessageStream};
 
 use super::json::properties_json;
-use super::{DESTINATION, PropertyReads, ROOT_PATH, cards};
-use crate::bus::{CALL_TIMEOUT, CallError, bounded, forget_shared, shared};
+use super::{NETWORK_MANAGER, NETWORK_MANAGER_PATH, PropertyReads, cards};
+use crate::bus::{CALL_TIMEOUT, CallError, bounded, forget_shared, shared, subscribe};
 
 const PROPERTIES: &str = "org.freedesktop.DBus.Properties";
 
 /// The system connection the units share, see [`shared`].
-struct SystemProperties(pub Connection);
+struct SystemProperties(Connection);
 
 impl PropertyReads for SystemProperties {
     async fn all(&self, path: &str, interface: &str) -> Result<Value, CallError> {
         let properties = bounded(CALL_TIMEOUT, async {
             PropertiesProxy::builder(&self.0)
-                .destination(DESTINATION)
+                .destination(NETWORK_MANAGER)
                 .path(path)
                 .build()
                 .await?
@@ -45,7 +45,7 @@ pub async fn system_cards() -> Result<Vec<InterfaceCard>, CallError> {
     let connection = shared(UnitScope::System).await?;
     let read = cards(&SystemProperties(connection)).await;
 
-    if read.is_err() {
+    if read.as_ref().is_err_and(CallError::of_the_connection) {
         forget_shared(UnitScope::System);
     }
 
@@ -77,22 +77,26 @@ where
     }
     .await;
 
-    forget_shared(UnitScope::System);
+    if followed
+        .as_ref()
+        .err()
+        .is_none_or(CallError::of_the_connection)
+    {
+        forget_shared(UnitScope::System);
+    }
+
     followed
 }
 
-/// The signals, matched by the bus so other signals never wake the caller.
 async fn property_changes(connection: &Connection) -> Result<MessageStream, CallError> {
     let rule = MatchRule::builder()
         .msg_type(zbus::message::Type::Signal)
-        .sender(DESTINATION)
+        .sender(NETWORK_MANAGER)
         .interface(PROPERTIES)
         .member("PropertiesChanged")
-        .path_namespace(ROOT_PATH)
+        .path_namespace(NETWORK_MANAGER_PATH)
         .build()
         .map_err(CallError::from)?;
 
-    MessageStream::for_match_rule(rule, connection, None)
-        .await
-        .map_err(CallError::from)
+    subscribe(connection, rule).await
 }

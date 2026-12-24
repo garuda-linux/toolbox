@@ -1,7 +1,7 @@
 //! What the Network page reads: the default route, the radio switches and
-//! the device lists, plus the one program it runs outside the Console
-//! (`rfkill`, as the user). Kernel modules are in [`modules`], the
-//! messages for NetworkManager in [`connectivity`].
+//! the device lists. `rfkill` turns the switches, as the user. Kernel
+//! modules are in [`modules`], the messages for NetworkManager in
+//! [`connectivity`].
 
 mod actions;
 mod interfaces;
@@ -14,7 +14,7 @@ mod usb;
 
 use core::net::IpAddr;
 use std::ffi::OsString;
-use std::fs::OpenOptions;
+use std::fs::{DirEntry, OpenOptions};
 use std::io;
 use std::path::PathBuf;
 
@@ -28,7 +28,7 @@ use toolbox_state::network::{
     rfkill_arguments, usb_devices,
 };
 
-use crate::error::{ProbeError, SourceError, Subject, from_io};
+use crate::error::{ProbeError, SourceError, Subject};
 use crate::{command, files};
 
 const IP: &str = "/usr/bin/ip";
@@ -61,19 +61,19 @@ pub trait NetworkSource: Send + Sync {
     /// # Errors
     ///
     /// [`ProbeError::Unavailable`] without `rfkill`,
-    /// A failed [`ProbeError`] with its first complaint when it refuses.
+    /// a failed [`ProbeError`] with its first complaint when it refuses.
     fn set_radio(&self, target: RadioTarget, switch: RadioSwitch) -> Result<(), ProbeError>;
 
     /// # Errors
     ///
     /// [`ProbeError::Unavailable`] without `lspci`,
-    /// A failed [`ProbeError`] when it fails.
+    /// a failed [`ProbeError`] when it fails.
     fn pci_devices(&self) -> Result<Vec<Device>, ProbeError>;
 
     /// # Errors
     ///
     /// [`ProbeError::Unavailable`] without `lsusb`,
-    /// A failed [`ProbeError`] when it fails.
+    /// a failed [`ProbeError`] when it fails.
     fn usb_devices(&self) -> Result<Vec<Device>, ProbeError>;
 }
 
@@ -131,32 +131,29 @@ impl NetworkSource for SystemNetwork {
     }
 
     fn radios(&self) -> Result<Vec<Radio>, ProbeError> {
-        let folder = self.root.join(RFKILL_CLASS);
-        let entries = match std::fs::read_dir(&folder) {
-            Ok(entries) => entries,
-            Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
-            Err(error) => return Err(from_io(folder.display(), error)),
+        let entries = match files::entries(&self.root.join(RFKILL_CLASS)) {
+            Err(ProbeError::Unavailable) => return Ok(Vec::new()),
+            read => read?,
         };
 
-        let mut switches: Vec<PathBuf> = entries
-            .filter_map(Result::ok)
-            .map(|entry| entry.path())
-            .collect();
-
+        let mut switches: Vec<PathBuf> = entries.iter().map(DirEntry::path).collect();
         switches.sort();
 
-        Ok(switches
-            .iter()
-            .filter_map(|switch| {
-                let read = |name: &str| files::read(&switch.join(name)).ok();
+        let mut radios = Vec::new();
+        for switch in switches {
+            let read = |name: &str| files::read_optional(&switch.join(name));
+            if let (Some(kind), Some(soft), Some(hard)) =
+                (read("type")?, read("soft")?, read("hard")?)
+            {
+                radios.push(Radio {
+                    kind: RadioKind::from_sysfs(&kind),
+                    soft: soft.trim() == "1",
+                    hard: hard.trim() == "1",
+                });
+            }
+        }
 
-                Some(Radio {
-                    kind: RadioKind::from_sysfs(&read("type")?),
-                    soft: read("soft")?.trim() == "1",
-                    hard: read("hard")?.trim() == "1",
-                })
-            })
-            .collect())
+        Ok(radios)
     }
 
     /// Opening the device for writing is the question itself: rfkill does

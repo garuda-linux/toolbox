@@ -2,6 +2,7 @@
 //! its own part out and is reported, the others still deliver, so a
 //! system without pacman still shows its services.
 
+mod programs;
 #[cfg(test)]
 mod tests;
 
@@ -14,6 +15,7 @@ use toolbox_state::accounts::CurrentUser;
 use toolbox_state::boot::{BootLoader, SdBootKernel};
 pub use toolbox_state::probes::{FailedProbes, Probe};
 
+use self::programs::{Answers, UnitFiles};
 use crate::accounts::{AccountSource, EtcAccounts};
 use crate::aur_route::{RouteSource, SystemRoute, probe_route};
 use crate::boot::{BootSource, SystemBoot};
@@ -24,7 +26,7 @@ use crate::locales::{EtcLocales, LocaleSource};
 use crate::network::{ModuleSource, SystemModules};
 use crate::packages::{Libalpm, PackageScan, PackageSource};
 use crate::settings::{EtcSettings, SettingsSource};
-use crate::status::{MergeSource, Pacdiff, merge_copies};
+use crate::status::{MergeSource, Pacdiff};
 use crate::units::{Systemctl, UnitSource};
 use crate::user_configs::{HomeConfigs, UserConfigSource};
 
@@ -107,6 +109,27 @@ pub fn failed_probes(issues: &[ProbeIssue]) -> FailedProbes {
 /// always there, with defaults for the facts that failed. Without a user
 /// the part [`CurrentUser`] is missing, the `User` issue explains the gap.
 pub fn probe_snapshot(sources: &Sources) -> (Snapshot, Vec<ProbeIssue>) {
+    std::thread::scope(|scope| {
+        // The file lists are the longest read, and nothing else needs them.
+        let owners = scope.spawn(|| sources.packages.unit_owners());
+
+        let (mut snapshot, issues) = probe_parts(sources, Answers::of(sources));
+
+        let owners = owners
+            .join()
+            .unwrap_or_else(|panic| std::panic::resume_unwind(panic));
+
+        // A database that cannot be read is an issue of the packages. A single
+        // file list that cannot be read is only logged.
+        if let Ok(owners) = owners {
+            snapshot.insert(owners);
+        }
+
+        (snapshot, issues)
+    })
+}
+
+fn probe_parts(sources: &Sources, answers: Answers) -> (Snapshot, Vec<ProbeIssue>) {
     let mut snapshot = Snapshot::default();
     let mut issues = Vec::new();
     let host = probe_host(sources.host.as_ref(), &mut issues);
@@ -130,7 +153,18 @@ pub fn probe_snapshot(sources: &Sources) -> (Snapshot, Vec<ProbeIssue>) {
         Probe::SyncPackages,
         packages.offered(),
     );
-    probe_units(sources, &mut snapshot, &mut issues);
+
+    // A failed read is an issue of the packages or the sync databases.
+    if let Ok(unread) = packages.unread() {
+        snapshot.insert(unread);
+    }
+
+    if let Ok((offered, installed)) = packages.links() {
+        snapshot.insert_shared(offered);
+        snapshot.insert(installed);
+    }
+
+    insert_units(&mut snapshot, &mut issues, answers.units);
     insert(
         &mut snapshot,
         &mut issues,
@@ -148,9 +182,10 @@ pub fn probe_snapshot(sources: &Sources) -> (Snapshot, Vec<ProbeIssue>) {
     insert(
         &mut snapshot,
         &mut issues,
-        Probe::Merges,
-        merge_copies(sources.merges.as_ref()),
+        Probe::VirtualMachine,
+        answers.machine,
     );
+    insert(&mut snapshot, &mut issues, Probe::Merges, answers.merges);
     snapshot.insert(probe_route(sources.route.as_ref()));
     snapshot.insert(host);
     snapshot.insert(failed_probes(&issues));
@@ -158,24 +193,24 @@ pub fn probe_snapshot(sources: &Sources) -> (Snapshot, Vec<ProbeIssue>) {
     (snapshot, issues)
 }
 
-fn probe_units(sources: &Sources, snapshot: &mut Snapshot, issues: &mut Vec<ProbeIssue>) {
-    insert_both(
-        snapshot,
-        issues,
-        (Probe::Units, Probe::MaskedUnits),
-        sources
-            .units
-            .system_unit_files()
-            .map(|files| (files.enabled, files.masked)),
-    );
+fn insert_units(snapshot: &mut Snapshot, issues: &mut Vec<ProbeIssue>, (system, user): UnitFiles) {
+    let system = system.map(|files| {
+        snapshot.insert(files.listed);
+        (files.enabled, files.masked)
+    });
+
+    insert_both(snapshot, issues, (Probe::Units, Probe::MaskedUnits), system);
+
+    let user = user.map(|files| {
+        snapshot.insert(files.listed);
+        (files.enabled, files.masked)
+    });
+
     insert_both(
         snapshot,
         issues,
         (Probe::UserUnits, Probe::MaskedUserUnits),
-        sources
-            .units
-            .user_unit_files()
-            .map(|files| (files.enabled, files.masked)),
+        user,
     );
 }
 
@@ -345,11 +380,4 @@ fn probe_boot(boot: &dyn BootSource, snapshot: &mut Snapshot, issues: &mut Vec<P
 
         insert(snapshot, issues, Probe::KernelCmdline, kernel);
     }
-
-    insert(
-        snapshot,
-        issues,
-        Probe::VirtualMachine,
-        boot.virtual_machine(),
-    );
 }

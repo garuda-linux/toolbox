@@ -3,13 +3,12 @@ mod fakes;
 mod graph;
 mod modules;
 mod route;
+mod together;
 
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
-use fakes::{
-    FakeHost, FakeKernels, FakeLocales, FakePackages, FakeSettings, FakeUnits, sources, units,
-};
+use fakes::{FakeHost, FakeLocales, FakePackages, FakeSettings, FakeUnits, listed, sources, units};
 use toolbox_plan::{
     ConfigWord, GroupName, HomeDirectory, HomePath, PackageName, ShellPath, Toggle, UnitName,
     UserConfigEdit, UserName, WifiBackend,
@@ -17,10 +16,10 @@ use toolbox_plan::{
 use toolbox_state::accounts::{Accounts, CurrentUser, Group, User};
 use toolbox_state::kernels::{KernelReleases, LinuxPackages, RunningKernel};
 use toolbox_state::locales::{CurrentSystemLocale, EnabledLocales, SupportedLocales};
-use toolbox_state::packages::PackageGraph;
+use toolbox_state::packages::{PackageGraph, UnitOwners};
 use toolbox_state::parts::{
-    AvailableShells, CurrentShells, EnabledUnits, EnabledUserUnits, InstalledPackages, MaskedUnits,
-    MaskedUserUnits, SyncPackages, UserConfigStates,
+    AvailableShells, CurrentShells, EnabledUnits, EnabledUserUnits, InstalledPackages, ListedUnits,
+    ListedUserUnits, MaskedUnits, MaskedUserUnits, SyncPackages, UserConfigStates,
 };
 use toolbox_state::settings::{CurrentDns, CurrentWifiBackend, GarudaUpdateConfig, HblockState};
 
@@ -90,12 +89,6 @@ fn booted() -> RunningKernel {
     }
 }
 
-fn kernels() -> FakeKernels {
-    FakeKernels {
-        running: Ok(booted()),
-    }
-}
-
 #[test]
 fn every_part_is_filled_when_all_probes_answer() {
     let (snapshot, issues) = probe_snapshot(&sources(FakePackages::new(Ok(installed())), host()));
@@ -103,10 +96,12 @@ fn every_part_is_filled_when_all_probes_answer() {
     assert_eq!(issues, Vec::new());
     assert_eq!(snapshot.part::<InstalledPackages>(), Some(&installed()));
     assert_eq!(snapshot.part::<SyncPackages>(), Some(&offered()));
+    assert_eq!(snapshot.part::<UnitOwners>(), Some(&UnitOwners::default()));
     assert_eq!(snapshot.part::<EnabledUnits>(), Some(&enabled()));
     assert_eq!(snapshot.part::<EnabledUserUnits>(), Some(&enabled_user()));
     assert_eq!(snapshot.part::<MaskedUnits>(), Some(&masked()));
     assert_eq!(snapshot.part::<MaskedUserUnits>(), Some(&masked_user()));
+    assert_eq!(snapshot.part::<ListedUnits>(), Some(&listed()));
     assert_eq!(snapshot.part::<Accounts>(), Some(&accounts()));
     assert_eq!(snapshot.part::<CurrentUser>(), Some(&CurrentUser(ada())));
     assert_eq!(
@@ -233,10 +228,10 @@ fn failed_host_facts_fall_back_and_are_reported() {
     );
 }
 
-/// One listing per scope feeds both its enabled and its masked part, so a
-/// failed scope leaves out both, and the other scope stays.
+/// One listing per scope feeds all of its parts, so a failed scope leaves
+/// them all out, and the other scope stays.
 #[test]
-fn a_failing_scope_leaves_its_two_parts_out() {
+fn a_failing_scope_leaves_its_parts_out() {
     let broken = || ProbeError::fake("no user manager");
     let sources = Sources {
         units: Arc::new(FakeUnits {
@@ -263,8 +258,10 @@ fn a_failing_scope_leaves_its_two_parts_out() {
     );
     assert_eq!(snapshot.part::<EnabledUserUnits>(), None);
     assert_eq!(snapshot.part::<MaskedUserUnits>(), None);
+    assert_eq!(snapshot.part::<ListedUserUnits>(), None);
     assert_eq!(snapshot.part::<EnabledUnits>(), Some(&enabled()));
     assert_eq!(snapshot.part::<MaskedUnits>(), Some(&masked()));
+    assert_eq!(snapshot.part::<ListedUnits>(), Some(&listed()));
 }
 
 #[test]

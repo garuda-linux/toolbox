@@ -8,9 +8,10 @@ mod tests;
 use std::ffi::OsString;
 use std::path::PathBuf;
 
-use toolbox_plan::{EFI_FIRMWARE, VariantArray as _};
+use toolbox_plan::EFI_FIRMWARE;
+use toolbox_plan::procedure::Program;
 use toolbox_state::bootrepair::{
-    Firmware, Inventory, LSBLK_ARGUMENTS, RepairFacts, Tool, parse_lsblk,
+    Firmware, Inventory, LSBLK_ARGUMENTS, PROGRAMS, RepairFacts, parse_lsblk,
 };
 
 use crate::command;
@@ -42,20 +43,14 @@ impl SystemRepair {
     pub fn system() -> Self {
         Self {
             root: PathBuf::from("/"),
-            lsblk: Tool::Lsblk.path().into(),
+            lsblk: Program::Lsblk.path().into(),
         }
     }
 
-    fn missing(&self) -> Vec<Tool> {
-        Tool::VARIANTS
-            .iter()
-            .copied()
-            .filter(|tool| {
-                !self
-                    .root
-                    .join(tool.path().trim_start_matches('/'))
-                    .is_file()
-            })
+    fn missing(&self) -> Vec<Program> {
+        PROGRAMS
+            .into_iter()
+            .filter(|program| !program.below(&self.root).is_file())
             .collect()
     }
 }

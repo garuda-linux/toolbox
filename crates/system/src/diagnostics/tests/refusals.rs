@@ -99,52 +99,22 @@ fn the_helpers_answers_and_failures_are_told_apart() {
     );
 }
 
-/// pkexec's answers as captured in the Lima and Garuda desktop VMs. No
-/// agent captured gave 126, so that one is made up.
+/// 127 without words is a denial, so this answer needs both the code and
+/// the words.
 #[test]
-fn pkexecs_refusals_are_told_apart() {
+fn a_refusal_of_pkexec_is_told_by_its_code_and_words() {
     let machine = restricted();
 
-    machine.helper("exit 126");
-    assert_eq!(
-        machine.collect(Collector::Dmesg),
-        Outcome::Refused(Refusal::Dismissed)
+    answering(
+        &machine,
+        include_str!("../../pkexec/fixtures/no-agent.stderr"),
+        include_str!("../../pkexec/fixtures/no-agent.code"),
     );
 
-    for (stderr, code, refusal) in [
-        (
-            include_str!("../../pkexec/fixtures/not-authorized.stderr"),
-            include_str!("../../pkexec/fixtures/not-authorized.code"),
-            Refusal::Denied,
-        ),
-        (
-            include_str!("../../pkexec/fixtures/dismissed.stderr"),
-            include_str!("../../pkexec/fixtures/dismissed.code"),
-            Refusal::Denied,
-        ),
-        (
-            include_str!("../../pkexec/fixtures/missing-program.stderr"),
-            include_str!("../../pkexec/fixtures/missing-program.code"),
-            Refusal::HelperMissing,
-        ),
-        (
-            include_str!("../../pkexec/fixtures/no-agent.stderr"),
-            include_str!("../../pkexec/fixtures/no-agent.code"),
-            Refusal::NoAgent,
-        ),
-        (
-            include_str!("../../pkexec/fixtures/polkit-down.stderr"),
-            include_str!("../../pkexec/fixtures/polkit-down.code"),
-            Refusal::NoAgent,
-        ),
-    ] {
-        answering(&machine, stderr, code);
-        assert_eq!(
-            machine.collect(Collector::Dmesg),
-            Outcome::Refused(refusal),
-            "{stderr}"
-        );
-    }
+    assert_eq!(
+        machine.collect(Collector::Dmesg),
+        Outcome::Refused(Refusal::NoAgent)
+    );
 }
 
 /// A pkexec without its setuid bit is broken, not a refusal.

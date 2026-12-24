@@ -2,9 +2,6 @@
 //! holding a shutdown back while an apply runs. No root helper is
 //! involved.
 
-#[cfg(test)]
-mod tests;
-
 use zbus::OwnedFd;
 
 use crate::bus::{Bus, CALL_TIMEOUT, CallError, INTERACTIVE_TIMEOUT, bounded, connect};
@@ -12,15 +9,6 @@ use crate::bus::{Bus, CALL_TIMEOUT, CallError, INTERACTIVE_TIMEOUT, bounded, con
 /// Interactive, so polkit may show a password prompt when other users are
 /// logged in or the policy wants one.
 const INTERACTIVE_REBOOT: bool = true;
-
-/// The arguments of `Inhibit(what, who, why, mode)`.
-#[derive(Clone, Debug, PartialEq, Eq)]
-struct Inhibit<'why> {
-    what: &'static str,
-    who: &'static str,
-    why: &'why str,
-    mode: &'static str,
-}
 
 /// Holds shutdown back until it is dropped, which closes logind's
 /// descriptor.
@@ -49,17 +37,13 @@ trait Login {
 /// The failure to reach logind or its refusal.
 pub async fn inhibit_shutdown(why: &str) -> Result<ShutdownLock, CallError> {
     let connection = connect(Bus::System).await?;
-    let Inhibit {
-        what,
-        who,
-        why,
-        mode,
-    } = inhibit(why);
 
+    // `block` holds a shutdown back until the lock goes, `delay` would only
+    // slow it down.
     let descriptor = bounded(CALL_TIMEOUT, async {
         LoginProxy::new(&connection)
             .await?
-            .inhibit(what, who, why, mode)
+            .inhibit("shutdown:sleep", "Garuda Toolbox", why, "block")
             .await
     })
     .await?;
@@ -67,15 +51,6 @@ pub async fn inhibit_shutdown(why: &str) -> Result<ShutdownLock, CallError> {
     Ok(ShutdownLock {
         _descriptor: descriptor,
     })
-}
-
-const fn inhibit(why: &str) -> Inhibit<'_> {
-    Inhibit {
-        what: "shutdown:sleep",
-        who: "Garuda Toolbox",
-        why,
-        mode: "block",
-    }
 }
 
 /// Asks for the restart. A restart that works ends the session, so only

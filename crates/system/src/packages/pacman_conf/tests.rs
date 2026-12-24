@@ -1,7 +1,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use super::{parse, read, wildcard_match};
+use super::{PacmanConf, Parser, read, wildcard_match};
 
 /// `/etc/pacman.conf` of the Lima VM. Its Garuda and Chaotic-AUR
 /// sections include `/etc/pacman.d/chaotic-mirrorlist`.
@@ -20,7 +20,14 @@ fn lima_with(edits: &[(&str, &str)]) -> String {
     })
 }
 
-fn repos(conf: &super::PacmanConf) -> Vec<&str> {
+fn parse(text: &str) -> PacmanConf {
+    let mut parser = Parser::default();
+
+    parser.feed(text, 0, &mut |_pattern| Vec::new());
+    parser.finish()
+}
+
+fn repos(conf: &PacmanConf) -> Vec<&str> {
     conf.repos.iter().map(String::as_str).collect()
 }
 

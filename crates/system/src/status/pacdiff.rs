@@ -26,7 +26,7 @@ pub trait MergeSource: Send + Sync {
     /// # Errors
     ///
     /// [`ProbeError::Unavailable`] without the program,
-    /// A failed [`ProbeError`] when it fails.
+    /// a failed [`ProbeError`] when it fails.
     fn waiting(&self) -> Result<Vec<PathBuf>, ProbeError>;
 }
 
@@ -63,7 +63,9 @@ impl Default for Pacdiff {
 impl MergeSource for Pacdiff {
     /// pacdiff 1.13.1 exits with 0 after listing, 1 on bad options.
     fn waiting(&self) -> Result<Vec<PathBuf>, ProbeError> {
-        command::output(&self.program, &["-o"]).map(|output| parse_files(&output))
+        command::run_local(&self.program, &["-o"])?
+            .answer()
+            .map(|output| parse_files(&output))
     }
 }
 

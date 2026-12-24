@@ -1,0 +1,6 @@
+$ systemctl is-enabled getty@tty1.service getty@tty2.service getty@.service nothere@x.service
+[exit 0]
+enabled
+disabled
+enabled
+not-found

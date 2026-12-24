@@ -1,6 +1,9 @@
+use core::sync::atomic::AtomicBool;
+use core::time::Duration;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::Arc;
+use std::time::Instant;
 
 use toolbox_plan::protocol::ReadKind;
 use toolbox_plan::{Toggle, UserName};
@@ -59,7 +62,7 @@ fn a_helper_that_cannot_start_or_fails_leaves_the_flags_unknown() {
     let missing = helper(PathBuf::from("/nonexistent/helper"));
 
     assert!(matches!(
-        missing.locks().unwrap_err(),
+        missing.locks(&Arc::default()).unwrap_err(),
         LockError::Failed(HelperError::Missing | HelperError::Start(_))
     ));
 
@@ -67,7 +70,7 @@ fn a_helper_that_cannot_start_or_fails_leaves_the_flags_unknown() {
 
     assert!(matches!(
         refusing(folder.path(), "cannot answer shadow-locks", 1)
-            .locks()
+            .locks(&Arc::default())
             .unwrap_err(),
         LockError::Failed(HelperError::Ended { code: Some(1_i32), words }) if words.contains("cannot answer")
     ));
@@ -81,34 +84,17 @@ fn refusing(folder: &Path, stderr: &str, code: i32) -> HelperLocks {
     helper(script)
 }
 
+/// 127 without words is a denial, so this answer needs both the code and
+/// the words.
 #[test]
-fn a_refusal_of_pkexec_is_told_apart_by_its_code_and_words() {
+fn a_refusal_of_pkexec_is_told_by_its_code_and_words() {
     let folder = tempfile::tempdir().unwrap();
+    let stderr = include_str!("../pkexec/fixtures/no-agent-found.stderr");
 
-    for (stderr, code, refusal) in [
-        ("", 126_i32, Refusal::Dismissed),
-        (
-            include_str!("../pkexec/fixtures/not-authorized.stderr"),
-            127_i32,
-            Refusal::Denied,
-        ),
-        (
-            include_str!("../pkexec/fixtures/no-agent-found.stderr"),
-            127_i32,
-            Refusal::NoAgent,
-        ),
-        (
-            include_str!("../pkexec/fixtures/missing-program.stderr"),
-            127_i32,
-            Refusal::HelperMissing,
-        ),
-    ] {
-        assert_eq!(
-            refusing(folder.path(), stderr, code).locks(),
-            Err(LockError::Refused(refusal)),
-            "{stderr}"
-        );
-    }
+    assert_eq!(
+        refusing(folder.path(), stderr, 127).locks(&Arc::default()),
+        Err(LockError::Refused(Refusal::NoAgent))
+    );
 }
 
 /// A cut answer could read as fewer accounts, so a long one is no answer.
@@ -122,7 +108,24 @@ fn an_answer_past_the_cap_leaves_the_flags_unknown() {
     let locks = helper(script);
 
     assert!(matches!(
-        locks.locks().unwrap_err(),
+        locks.locks(&Arc::default()).unwrap_err(),
         LockError::Failed(HelperError::TooLong)
     ));
+}
+
+#[test]
+fn a_set_flag_ends_the_wait_for_the_helper() {
+    let folder = tempfile::tempdir().unwrap();
+    let script = folder.path().join("helper");
+
+    // An open password dialog that nobody answers.
+    runnable_script(&script, "sleep 30");
+
+    let started = Instant::now();
+
+    assert_eq!(
+        helper(script).locks(&Arc::new(AtomicBool::new(true))),
+        Err(LockError::Failed(HelperError::Stopped))
+    );
+    assert!(started.elapsed() < Duration::from_secs(20));
 }

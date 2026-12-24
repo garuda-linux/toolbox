@@ -5,12 +5,12 @@
 mod tests;
 
 use std::fs::File;
-use std::io::{self, Read as _};
+use std::io;
 use std::path::Path;
 
 use toolbox_state::diagnostics::{Access, Attempt, Failure, Ran, since_last_pacman_run};
 
-use crate::status::pacman_log::{PACMAN_LOG, whole_lines};
+use crate::status::pacman_log::{PACMAN_LOG, tail_text};
 
 const DMESG_RESTRICT: &str = "proc/sys/kernel/dmesg_restrict";
 const MACHINE_ID: &str = "etc/machine-id";
@@ -83,13 +83,10 @@ fn journal_is_open(root: &Path) -> bool {
 /// The last `limit` bytes of a file as text, and whether its start was
 /// left out. A cut text starts at its first whole line.
 fn read_tail(path: &Path, limit: usize) -> io::Result<(String, bool)> {
+    toolbox_fs::require_regular(path)?;
     let mut file = File::open(path)?;
-    let length = file.metadata()?.len();
     let limit = u64::try_from(limit).unwrap_or(u64::MAX);
-    let cut = length > limit;
-    let mut bytes = Vec::new();
+    let cut = file.metadata()?.len() > limit;
 
-    whole_lines(&mut file, length, length.saturating_sub(limit))?.read_to_end(&mut bytes)?;
-
-    Ok((String::from_utf8_lossy(&bytes).into_owned(), cut))
+    Ok((tail_text(&mut file, limit)?, cut))
 }

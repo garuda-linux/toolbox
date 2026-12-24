@@ -1,4 +1,9 @@
+mod files;
+mod instances;
 mod reloads;
+
+use std::collections::BTreeSet;
+use std::path::PathBuf;
 
 use toolbox_plan::UnitName;
 use toolbox_state::services::{ActiveState, FileState, Reload, UnitInfo};
@@ -6,7 +11,7 @@ use toolbox_state::testing::services::IMAGE_SSHD_SERVICE;
 use toolbox_text::OutsideText;
 use zbus::zvariant::Type as _;
 
-use super::{ListUnitsRow, UnitFileRow, unit_infos};
+use super::{LISTED_TYPES, ListUnitsRow, UnitFileRow, unit_infos};
 use crate::testing::systemd::{LIST_UNIT_FILES_JSON, LIST_UNITS_JSON};
 
 /// The captures are `{"type": <signature>, "data": [<the one array>]}`.
@@ -27,8 +32,13 @@ fn undescribed(_path: &str) -> Option<OutsideText> {
     None
 }
 
+/// The units without an enabled instance and without a readable unit file.
+fn infos_of(units: Vec<ListUnitsRow>, files: Vec<UnitFileRow>) -> Vec<UnitInfo> {
+    unit_infos(units, files, &BTreeSet::new(), undescribed)
+}
+
 fn captured_infos() -> Vec<UnitInfo> {
-    unit_infos(captured_units(), captured_files(), undescribed)
+    infos_of(captured_units(), captured_files())
 }
 
 fn captured_unit(name: &str) -> ListUnitsRow {
@@ -45,20 +55,26 @@ fn captured_file(name: &str) -> UnitFileRow {
         .unwrap()
 }
 
+#[expect(
+    clippy::too_many_arguments,
+    reason = "a row of the tests names every field of the unit"
+)]
 fn info(
     name: &str,
     description: &str,
     active: ActiveState,
     sub: &str,
-    file: FileState,
+    file_state: FileState,
+    path: Option<&str>,
 ) -> UnitInfo {
     UnitInfo {
         name: UnitName::new(name).unwrap(),
         description: toolbox_text::plain(description),
         active,
         sub_state: sub.to_owned(),
-        file_state: file,
+        file_state,
         reload: Reload::Unknown,
+        file: path.map(PathBuf::from),
     }
 }
 
@@ -89,7 +105,8 @@ fn loaded_units_take_their_file_state_by_file_name() {
             "OpenSSH Daemon",
             ActiveState::Active,
             "running",
-            FileState::Enabled
+            FileState::Enabled,
+            Some("/usr/lib/systemd/system/sshd.service")
         ))
     );
     assert_eq!(
@@ -99,7 +116,8 @@ fn loaded_units_take_their_file_state_by_file_name() {
             "OpenSSH Server Socket (systemd-ssh-generator, AF_UNIX Local)",
             ActiveState::Active,
             "listening",
-            FileState::Generated
+            FileState::Generated,
+            Some("/run/systemd/generator/sshd-unix-local.socket")
         ))
     );
 }
@@ -113,34 +131,20 @@ fn unit_files_that_never_loaded_are_listed_as_dead() {
             "",
             ActiveState::Inactive,
             "dead",
-            FileState::Disabled
-        ))
-    );
-}
-
-/// Only the template `getty@.service` has a file.
-#[test]
-fn a_unit_without_a_listed_file_has_an_unknown_file_state() {
-    assert_eq!(
-        found(&captured_infos(), "getty@tty1.service"),
-        Some(&info(
-            "getty@tty1.service",
-            "Getty on tty1",
-            ActiveState::Active,
-            "running",
-            FileState::Unknown
+            FileState::Disabled,
+            Some("/usr/lib/systemd/system/iptables.service")
         ))
     );
 }
 
 #[test]
-fn only_services_and_sockets_are_listed() {
+fn only_services_sockets_and_timers_are_listed() {
     let infos = captured_infos();
 
     assert!(
         names(&infos)
             .iter()
-            .all(|name| name.ends_with(".service") || name.ends_with(".socket")),
+            .all(|name| LISTED_TYPES.iter().any(|suffix| name.ends_with(suffix))),
         "{:?}",
         names(&infos)
     );
@@ -148,12 +152,41 @@ fn only_services_and_sockets_are_listed() {
     assert!(found(&infos, "user-1000.slice").is_none());
 }
 
-/// A template cannot start without an instance, its instances can.
 #[test]
-fn templates_are_left_out_but_their_instances_stay() {
+fn timers_are_listed_running_or_not() {
     let infos = captured_infos();
 
-    assert!(!names(&infos).iter().any(|name| name.contains("@.")));
+    assert_eq!(
+        found(&infos, "man-db.timer"),
+        Some(&info(
+            "man-db.timer",
+            "Daily man-db regeneration",
+            ActiveState::Active,
+            "waiting",
+            FileState::Disabled,
+            Some("/usr/lib/systemd/system/man-db.timer")
+        ))
+    );
+    assert_eq!(
+        found(&infos, "fstrim.timer").map(|unit| (unit.active, unit.file_state)),
+        Some((ActiveState::Inactive, FileState::Disabled))
+    );
+    assert!(
+        found(&infos, "systemd-sysupdate.timer").is_none(),
+        "an alias"
+    );
+}
+
+/// An instance systemd has not loaded is known only by its template.
+#[test]
+fn templates_are_listed_beside_their_loaded_instances() {
+    let infos = captured_infos();
+
+    assert_eq!(
+        found(&infos, "modprobe@.service").map(|unit| (unit.active, unit.file_state)),
+        Some((ActiveState::Inactive, FileState::Static))
+    );
+    assert!(found(&infos, "getty@.service").is_some());
     assert!(found(&infos, "getty@tty1.service").is_some());
     assert!(found(&infos, "serial-getty@ttyS0.service").is_some());
 }
@@ -173,7 +206,7 @@ fn units_that_were_not_found_or_have_odd_names_are_skipped() {
         "enabled".to_owned(),
     ));
 
-    let infos = unit_infos(units, files, undescribed);
+    let infos = infos_of(units, files);
 
     assert!(found(&infos, "sshd-keygen.service").is_none());
     assert!(found(&infos, "rc-local.service").is_none());
@@ -212,28 +245,32 @@ fn masked_failed_and_transient_units_keep_their_states() {
                 "[systemd-run] /usr/bin/false",
                 ActiveState::Failed,
                 "failed",
-                FileState::Transient
+                FileState::Transient,
+                Some("/run/systemd/transient/toolbox-fixture-failed.service")
             )),
             Some(info(
                 "toolbox-fixture-masked.service",
                 "",
                 ActiveState::Inactive,
                 "dead",
-                FileState::Masked
+                FileState::Masked,
+                Some("/etc/systemd/system/toolbox-fixture-masked.service")
             )),
             Some(info(
                 "systemd-firstboot.service",
                 "systemd-firstboot.service",
                 ActiveState::Inactive,
                 "dead",
-                FileState::Masked
+                FileState::Masked,
+                Some("/etc/systemd/system/systemd-firstboot.service")
             )),
             Some(info(
                 "toolbox-fixture-runtime.service",
                 "toolbox fixture",
                 ActiveState::Inactive,
                 "dead",
-                FileState::Enabled
+                FileState::Enabled,
+                Some("/usr/lib/systemd/system/toolbox-fixture-runtime.service")
             )),
         ]
     );
@@ -259,61 +296,15 @@ fn duplicates_are_listed_once_with_the_first_answer() {
     ];
 
     assert_eq!(
-        unit_infos(units, files, undescribed),
+        infos_of(units, files),
         [info(
             "sshd.service",
             "OpenSSH Daemon",
             ActiveState::Active,
             "running",
-            FileState::Masked
+            FileState::Masked,
+            Some("/etc/systemd/system/sshd.service")
         )]
-    );
-}
-
-/// The Lima sshd file with copies of it in `/run` and `/etc`.
-#[test]
-fn the_file_state_follows_the_systemd_precedence() {
-    let (usr, enabled) = captured_file("sshd.service");
-    let copy = |folder: &str, state: &str| {
-        (
-            usr.replace("/usr/lib/systemd/system/", folder),
-            state.to_owned(),
-        )
-    };
-
-    let dead_sshd = |file| {
-        [info(
-            "sshd.service",
-            "",
-            ActiveState::Inactive,
-            "dead",
-            file,
-        )]
-    };
-
-    assert_eq!(usr, "/usr/lib/systemd/system/sshd.service");
-    assert_eq!(
-        unit_infos(
-            Vec::new(),
-            vec![
-                (usr.clone(), enabled.clone()),
-                copy("/run/systemd/system/", "disabled"),
-                copy("/etc/systemd/system/", "masked"),
-            ],
-            undescribed
-        ),
-        dead_sshd(FileState::Masked)
-    );
-    assert_eq!(
-        unit_infos(
-            Vec::new(),
-            vec![
-                (usr.clone(), enabled),
-                copy("/run/systemd/system/", "masked"),
-            ],
-            undescribed
-        ),
-        dead_sshd(FileState::Masked)
     );
 }
 
@@ -332,6 +323,7 @@ fn a_unit_that_never_loaded_takes_its_description_from_its_file() {
         unit_infos(
             Vec::new(),
             vec![(usr, enabled.clone()), (etc, enabled)],
+            &BTreeSet::new(),
             describe
         ),
         [info(
@@ -339,7 +331,8 @@ fn a_unit_that_never_loaded_takes_its_description_from_its_file() {
             "OpenSSH Daemon",
             ActiveState::Inactive,
             "dead",
-            FileState::Enabled
+            FileState::Enabled,
+            Some("/etc/systemd/system/sshd.service")
         )]
     );
 }
@@ -348,10 +341,15 @@ fn a_unit_that_never_loaded_takes_its_description_from_its_file() {
 #[test]
 fn a_loaded_unit_keeps_the_description_of_systemd() {
     let read = core::cell::RefCell::new(Vec::new());
-    unit_infos(captured_units(), captured_files(), |path: &str| {
-        read.borrow_mut().push(path.to_owned());
-        None
-    });
+    unit_infos(
+        captured_units(),
+        captured_files(),
+        &BTreeSet::new(),
+        |path: &str| {
+            read.borrow_mut().push(path.to_owned());
+            None
+        },
+    );
     let read = read.into_inner();
 
     assert!(read.contains(&"/usr/lib/systemd/system/iptables.service".to_owned()));
@@ -378,7 +376,7 @@ fn a_unit_description_loses_a_bidi_override_and_a_zero_width_joiner() {
     // Changed: the first service's description gains both characters.
     service.1 = format!("\u{202e}{description}\u{200d}");
 
-    let infos = unit_infos(units, captured_files(), undescribed);
+    let infos = infos_of(units, captured_files());
 
     assert_eq!(
         found(&infos, &name).map(|info| info.description.as_str()),

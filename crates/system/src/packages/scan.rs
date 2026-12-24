@@ -8,9 +8,10 @@ use std::sync::Arc;
 use alpm::Alpm;
 use toolbox_plan::PackageName;
 use toolbox_state::kernels::{LinuxPackages, LocalPackage};
-use toolbox_state::packages::PackageGraph;
-use toolbox_state::parts::{InstalledPackages, SyncPackages};
+use toolbox_state::packages::{InstalledRivals, OfferedLinks, PackageGraph};
+use toolbox_state::parts::{InstalledPackages, SyncPackages, UnreadRepositories};
 
+use super::links::{self, Node};
 use super::pacman_conf::{self, PacmanConf};
 use super::sync::{SyncCache, SyncRead};
 use super::{LINUX, PackageScan, checked_local, description, index, open};
@@ -95,6 +96,26 @@ impl PackageScan for LibalpmScan<'_> {
 
     fn offered(&self) -> Result<SyncPackages, ProbeError> {
         Ok(self.synced()?.offered.clone())
+    }
+
+    fn unread(&self) -> Result<UnreadRepositories, ProbeError> {
+        Ok(self.synced()?.unread.clone())
+    }
+
+    fn links(&self) -> Result<(Arc<OfferedLinks>, InstalledRivals), ProbeError> {
+        let read = self.synced()?;
+        let installed: Vec<Node> = self
+            .local()?
+            .localdb()
+            .pkgs()
+            .iter()
+            .filter_map(|package| Node::of(package))
+            .collect();
+
+        Ok((
+            Arc::clone(&read.links),
+            InstalledRivals(links::between(&read.nodes, &installed)),
+        ))
     }
 
     fn linux_packages(&self) -> Result<LinuxPackages, ProbeError> {

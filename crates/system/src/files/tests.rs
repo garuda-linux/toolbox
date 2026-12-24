@@ -36,18 +36,33 @@ fn a_missing_file_fails_unless_it_is_optional() {
     assert_eq!(read_optional(&path).unwrap(), None);
 }
 
-/// ext4 holds no stamp past 2446 and tmpfs does, so the far times are made
-/// here and not read from a file.
+/// A disk that failed can leave a file of zeros, with or without other bytes.
 #[test]
-fn a_time_no_date_can_hold_is_the_first_or_the_last_moment() {
-    let far = core::time::Duration::from_secs(400_000_000_000);
+fn a_file_with_nul_bytes_is_no_text() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("passwd");
+    let half = PASSWD.len() / 2;
+    let zeros = vec![0; PASSWD.len()];
 
-    assert_eq!(
-        super::moment(std::time::SystemTime::UNIX_EPOCH + far),
-        jiff::Timestamp::MAX
-    );
-    assert_eq!(
-        super::moment(std::time::SystemTime::UNIX_EPOCH - far),
-        jiff::Timestamp::MIN
-    );
+    for bytes in [
+        zeros.clone(),
+        [&PASSWD.as_bytes()[..half], &zeros[half..]].concat(),
+    ] {
+        std::fs::write(&path, bytes).unwrap();
+
+        assert!(read(&path).unwrap_err().is_failure());
+        assert!(read_optional(&path).unwrap_err().is_failure());
+    }
+}
+
+#[test]
+fn a_named_pipe_is_refused_and_a_masked_file_is_empty() {
+    let dir = tempfile::tempdir().unwrap();
+    let pipe = dir.path().join("pipe");
+    let masked = dir.path().join("masked");
+    rustix::fs::mkfifoat(rustix::fs::CWD, &pipe, rustix::fs::Mode::RUSR).unwrap();
+    std::os::unix::fs::symlink("/dev/null", &masked).unwrap();
+
+    assert!(read(&pipe).unwrap_err().is_failure());
+    assert_eq!(read(&masked).unwrap(), "");
 }

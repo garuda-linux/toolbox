@@ -1,22 +1,28 @@
-//! The texts are JSON the app decodes and checks. This side only bounds
-//! them, so the crate needs no queue types and a caller cannot park
-//! megabytes in the app.
+//! A command reads and edits the queue of the running window.
+//!
+//! The texts are JSON the app decodes and checks. This side only bounds them,
+//! so the crate needs no queue types and a caller cannot park megabytes in the
+//! app.
 
 #[cfg(test)]
 mod tests;
 
 use core::time::Duration;
+use std::io;
 use std::sync::Arc;
 
 use tokio::sync::oneshot;
+use zbus::Connection;
 use zbus::names::BusName;
 
-use super::{BUS_NAME, OBJECT_PATH};
+use super::{BUS_LIMIT, BUS_NAME, OBJECT_PATH};
 
-/// A whole queue fits many times over. Larger texts are refused unread.
+/// A whole queue fits many times over. A larger edit is refused before it
+/// reaches the app, a larger answer before it reaches the caller.
 pub(crate) const MAX_QUEUE_TEXT: usize = 256 * 1024;
 
-/// The window answers on its next logic pass, which also runs while it is hidden.
+/// The window answers on its next logic pass, which also runs while it is
+/// hidden.
 pub(crate) const ANSWER_LIMIT: Duration = Duration::from_secs(5);
 
 #[derive(Debug, PartialEq, Eq)]
@@ -120,9 +126,16 @@ impl Window {
     ///
     /// # Errors
     ///
-    /// When the bus cannot say whether the name has an owner.
+    /// When the bus cannot say whether the name has an owner, or does not
+    /// answer within [`BUS_LIMIT`].
     pub async fn find() -> zbus::Result<Option<Self>> {
-        let Ok(connection) = zbus::Connection::session().await else {
+        in_time(Self::find_on(Connection::session())).await
+    }
+
+    async fn find_on(
+        session: impl Future<Output = zbus::Result<Connection>>,
+    ) -> zbus::Result<Option<Self>> {
+        let Ok(connection) = session.await else {
             return Ok(None);
         };
 
@@ -165,8 +178,14 @@ impl Window {
     }
 }
 
+async fn in_time<T>(call: impl Future<Output = zbus::Result<T>>) -> zbus::Result<T> {
+    tokio::time::timeout(BUS_LIMIT, call)
+        .await
+        .map_err(io::Error::from)?
+}
+
 async fn answer<T>(call: impl Future<Output = zbus::Result<T>>) -> Result<T, Refusal> {
-    match tokio::time::timeout(ANSWER_LIMIT + super::BUS_LIMIT, call).await {
+    match tokio::time::timeout(ANSWER_LIMIT + BUS_LIMIT, call).await {
         Ok(Ok(reply)) => Ok(reply),
         Ok(Err(error)) => Err(refusal(&error)),
         Err(_elapsed) => Err(Refusal::NoAnswer),

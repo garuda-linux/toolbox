@@ -1,14 +1,15 @@
 //! The copies among a self-test's own config files, which `pacdiff -o`
 //! cannot list, as it reads the real system's pacman database.
 
-use std::fs;
 use std::path::PathBuf;
 
+use toolbox_plan::COPY_SUFFIXES;
+
 use super::MergeSource;
-use crate::error::{ProbeError, from_io};
+use crate::error::ProbeError;
+use crate::files;
 
 const FOLDER: &str = "etc";
-const SUFFIXES: [&str; 3] = [".pacnew", ".pacsave", ".pacorig"];
 
 /// Lists the copies directly in `etc` below `root`, as `/etc/<name>`.
 #[derive(Debug)]
@@ -25,12 +26,14 @@ impl FoundCopies {
 
 impl MergeSource for FoundCopies {
     fn waiting(&self) -> Result<Vec<PathBuf>, ProbeError> {
-        let folder = self.root.join(FOLDER);
-        let entries = fs::read_dir(&folder).map_err(|error| from_io(folder.display(), error))?;
-        let mut copies: Vec<PathBuf> = entries
-            .flatten()
+        let mut copies: Vec<PathBuf> = files::entries(&self.root.join(FOLDER))?
+            .into_iter()
             .filter_map(|entry| entry.file_name().into_string().ok())
-            .filter(|name| SUFFIXES.iter().any(|suffix| name.ends_with(suffix)))
+            .filter(|name| {
+                COPY_SUFFIXES
+                    .iter()
+                    .any(|(suffix, _)| name.ends_with(suffix))
+            })
             .map(|name| PathBuf::from(format!("/{FOLDER}/{name}")))
             .collect();
 

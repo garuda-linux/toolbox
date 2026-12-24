@@ -2,10 +2,11 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 
 use toolbox_plan::{GroupName, ShellPath, UserName};
+use toolbox_state::accounts::Accounts;
 use toolbox_state::parts::CurrentShells;
 
 use super::{AccountSource as _, EtcAccounts, accounts, available_shells, login_shells};
-use crate::{ProbeError, SourceError};
+use crate::{MissingFactError, ProbeError, SourceError};
 
 /// The Lima VM after `guest` and `nopass` were added. The login name of
 /// the VM's own account was replaced with `user`.
@@ -27,6 +28,12 @@ fn groups(names: &[&str]) -> BTreeSet<GroupName> {
     names.iter().copied().map(group).collect()
 }
 
+fn members(accounts: &Accounts, name: &str) -> BTreeSet<UserName> {
+    let group = accounts.group(&group(name)).unwrap();
+
+    accounts.memberships().members_of(group)
+}
+
 fn line<'a>(file: &'a str, name: &str) -> &'a str {
     file.lines()
         .find(|line| line.split(':').next() == Some(name))
@@ -36,7 +43,9 @@ fn line<'a>(file: &'a str, name: &str) -> &'a str {
 #[test]
 fn members_and_the_primary_group_are_listed() {
     assert_eq!(
-        accounts(PASSWD, GROUP).groups_of(&user("guest")),
+        accounts(PASSWD, GROUP)
+            .memberships()
+            .groups_of(&user("guest")),
         groups(&["audio", "guest", "video"])
     );
 }
@@ -44,7 +53,9 @@ fn members_and_the_primary_group_are_listed() {
 #[test]
 fn the_primary_group_counts_without_a_member_entry() {
     assert_eq!(
-        accounts(PASSWD, GROUP).groups_of(&user("user")),
+        accounts(PASSWD, GROUP)
+            .memberships()
+            .groups_of(&user("user")),
         groups(&["user"])
     );
 }
@@ -53,7 +64,9 @@ fn the_primary_group_counts_without_a_member_entry() {
 #[test]
 fn a_user_missing_from_passwd_keeps_the_member_groups() {
     assert_eq!(
-        accounts(IMAGE_PASSWD, GROUP).groups_of(&user("guest")),
+        accounts(IMAGE_PASSWD, GROUP)
+            .memberships()
+            .groups_of(&user("guest")),
         groups(&["audio", "video"])
     );
 }
@@ -62,6 +75,7 @@ fn a_user_missing_from_passwd_keeps_the_member_groups() {
 fn a_name_is_not_matched_by_prefix() {
     assert!(
         !accounts(PASSWD, GROUP)
+            .memberships()
             .groups_of(&user("gues"))
             .contains(&group("audio"))
     );
@@ -76,7 +90,9 @@ fn the_adapter_reads_both_files_below_its_root() {
     let accounts = EtcAccounts::new(etc.path());
 
     assert_eq!(
-        accounts.accounts().map(|all| all.groups_of(&user("guest"))),
+        accounts
+            .accounts()
+            .map(|all| all.memberships().groups_of(&user("guest"))),
         Ok(groups(&["audio", "guest", "video"]))
     );
 }
@@ -252,11 +268,8 @@ fn accounts_hold_every_valid_user_and_group_sorted_by_name() {
     assert_eq!(gids.get("audio"), Some(&995));
     assert_eq!(gids.get("wheel"), Some(&998));
     assert_eq!(gids.get("nobody"), Some(&0xFFFE));
-    assert_eq!(
-        all.members_of(&group("video")),
-        BTreeSet::from([user("guest")])
-    );
-    assert!(all.members_of(&group("wheel")).is_empty());
+    assert_eq!(members(&all, "video"), BTreeSet::from([user("guest")]));
+    assert!(members(&all, "wheel").is_empty());
 }
 
 /// `/root` and `/` lie outside the home roots, so they stay visible as the
@@ -287,7 +300,7 @@ fn blanks_around_member_names_are_dropped() {
     let blanks = GROUP.replacen("audio:x:995:guest", "audio:x:995: guest , user", 1);
 
     assert_eq!(
-        accounts(PASSWD, &blanks).members_of(&group("audio")),
+        members(&accounts(PASSWD, &blanks), "audio"),
         BTreeSet::from([user("guest"), user("user")])
     );
 }
@@ -338,4 +351,32 @@ fn entries_with_odd_ids_or_repeated_names_are_left_out() {
         all.groups.first().map(|entry| entry.members.clone()),
         Some(BTreeSet::from([user("guest")]))
     );
+}
+
+/// Every system has root, so a file of other bytes is broken and no system
+/// without accounts. The captures lose their colons.
+#[test]
+fn an_account_file_without_a_readable_line_is_a_failure_that_names_it() {
+    let cut = |file: &str| file.replace(':', " ");
+
+    for (passwd, group, broken) in [
+        ("", GROUP, "passwd"),
+        (cut(PASSWD).as_str(), GROUP, "passwd"),
+        (PASSWD, cut(GROUP).as_str(), "group"),
+    ] {
+        let etc = tempfile::tempdir().unwrap();
+        fs::write(etc.path().join("passwd"), passwd).unwrap();
+        fs::write(etc.path().join("group"), group).unwrap();
+
+        let error = EtcAccounts::new(etc.path()).accounts().unwrap_err();
+
+        assert!(
+            matches!(
+                &error,
+                ProbeError::Failed(SourceError::Missing(MissingFactError::Entries { path }))
+                    if *path == etc.path().join(broken)
+            ),
+            "{error}"
+        );
+    }
 }

@@ -66,12 +66,6 @@ impl<C: Clone> Buses<C> {
     }
 }
 
-impl<C: Clone> Default for Buses<C> {
-    fn default() -> Self {
-        Self::new()
-    }
-}
-
 /// The one connection of `scope` the unit lists and their watcher share.
 ///
 /// # Errors

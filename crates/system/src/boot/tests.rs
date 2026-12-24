@@ -91,6 +91,42 @@ fn a_system_without_the_grub_file_has_no_grub() {
     );
 }
 
+/// GRUB is installed and wrote a menu, so the file belongs there. After a
+/// start by systemd-boot the menu is only left over.
+#[test]
+fn a_lost_grub_file_is_a_failure_where_grub_boots() {
+    let root = tempfile::tempdir().unwrap();
+    write(root.path(), "usr/bin/grub-mkconfig", "");
+    write(root.path(), "boot/grub/grub.cfg", "");
+    let boot = SystemBoot::new(root.path(), "/nonexistent");
+
+    let error = boot.grub().unwrap_err();
+    assert!(error.is_failure(), "{error}");
+    assert!(error.to_string().contains("/etc/default/grub"), "{error}");
+
+    write(root.path(), "etc/kernel/install.conf", "layout=uki\n");
+    assert_eq!(boot.grub(), Err(ProbeError::Unavailable));
+}
+
+/// The capture without the variables' names, and bytes of no text.
+#[test]
+fn a_file_that_names_no_grub_variable_is_a_failure() {
+    let root = tempfile::tempdir().unwrap();
+    let boot = SystemBoot::new(root.path(), "/nonexistent");
+
+    for junk in [DEFAULT_GRUB.replace("GRUB_", ""), "\0".repeat(64)] {
+        write(root.path(), "etc/default/grub", &junk);
+
+        let error = boot.grub().unwrap_err();
+        assert!(error.is_failure(), "{error}");
+    }
+
+    for defaults in ["", "# GRUB_TIMEOUT=5\n"] {
+        write(root.path(), "etc/default/grub", defaults);
+        boot.grub().unwrap();
+    }
+}
+
 #[test]
 fn plymouth_themes_are_the_folders_with_a_theme_file_of_their_name() {
     let root = plymouth_system();
@@ -159,6 +195,19 @@ fn the_distributions_theme_counts_when_the_configured_one_is_gone() {
 
     fs::remove_file(root.path().join("usr/share/plymouth/plymouthd.defaults")).unwrap();
     assert_eq!(boot.plymouth().unwrap().current, None);
+}
+
+/// The distribution's file names another theme than the one in use.
+#[test]
+fn an_unreadable_plymouth_config_is_no_answer() {
+    let root = plymouth_system();
+    let config = root.path().join("etc/plymouth/plymouthd.conf");
+    fs::remove_file(&config).unwrap();
+    fs::create_dir_all(&config).unwrap();
+
+    let read = SystemBoot::new(root.path(), "/nonexistent").plymouth();
+
+    assert!(read.unwrap_err().is_failure());
 }
 
 #[test]

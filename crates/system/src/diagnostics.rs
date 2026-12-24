@@ -22,12 +22,12 @@ use toolbox_exec::{CaptureError, Captured, Environment, Policy, capture, locate_
 use toolbox_plan::protocol::{MAX_READ_OUTPUT_BYTES, ProgramAnswer, ReadKind};
 use toolbox_pty::strip_ansi;
 use toolbox_state::diagnostics::{
-    AnswerFault, Attempt, Collector, Failure, HelperFault, Known, Outcome, Program, Ran,
-    Refusal as PlanRefusal, Source, outcome,
+    AnswerFault, Attempt, Collector, Failure, HelperFault, Known, Outcome, Program, Ran, Source,
+    outcome,
 };
 
 use crate::command::DEADLINE;
-use crate::pkexec::{self, HelperError, HelperRun, Refusal};
+use crate::pkexec::{self, HelperError, HelperRun, describe};
 
 /// English text in UTF-8 whatever the user's language: the report is read
 /// by helpers in the forum.
@@ -161,27 +161,11 @@ impl SystemDiagnostics {
     /// One read through the root helper. Its answer line holds what the
     /// program printed.
     fn ask_helper(&self, kind: ReadKind, cancel: &Arc<AtomicBool>) -> Option<Attempt> {
-        let started = Instant::now();
+        let mut command = self.helper.read_command(kind);
 
-        // No deadline: an unanswered polkit dialog waits for its user.
-        let result = capture(
-            &mut self.helper.read_command(kind),
-            Environment::Inherited,
-            &[],
-            &Policy::tail(ProgramAnswer::MAX_LINE_BYTES),
-            cancel,
-        );
-
-        tracing::debug!(
-            "helper read {}: {} after {} ms",
-            kind.into_str(),
-            describe(&result),
-            started.elapsed().as_millis()
-        );
-
-        match pkexec::sorted(result) {
+        match pkexec::ask(&mut command, ProgramAnswer::MAX_LINE_BYTES, cancel) {
             HelperRun::Answered(answer) => Some(answered(&answer)),
-            HelperRun::Refused(refusal) => Some(refused(refusal)),
+            HelperRun::Refused(refusal) => Some(Attempt::Refused(refusal)),
             HelperRun::Failed(error) => {
                 Some(Attempt::Failed(Failure::Helper(HelperFault::from(&error))))
             }
@@ -221,7 +205,6 @@ impl From<&HelperError> for HelperFault {
             HelperError::Start(source) => Self::Start {
                 error: source.to_string(),
             },
-            HelperError::TimedOut => Self::TimedOut,
             HelperError::TooLong => Self::TooLong,
             HelperError::Pkexec { words } => Self::Pkexec {
                 words: words.clone(),
@@ -256,17 +239,6 @@ fn answered(answer: &str) -> Attempt {
     }
 }
 
-/// A dialog that could never appear and a missing helper keep the
-/// report's wording honest instead of blaming a closed dialog.
-const fn refused(refusal: Refusal) -> Attempt {
-    Attempt::Refused(match refusal {
-        Refusal::Dismissed => PlanRefusal::Dismissed,
-        Refusal::Denied => PlanRefusal::Denied,
-        Refusal::NoAgent => PlanRefusal::NoAgent,
-        Refusal::HelperMissing | Refusal::Broken => PlanRefusal::HelperMissing,
-    })
-}
-
 /// The program's text with its colour codes, which the page shows. An
 /// output of nothing but codes counts as none, so a failed program still
 /// fails with its error text.
@@ -283,16 +255,6 @@ fn ran(captured: Captured) -> Ran {
         errors: captured.errors,
         code: captured.code,
         truncated: captured.truncated,
-    }
-}
-
-fn describe(result: &Result<Captured, CaptureError>) -> String {
-    match result {
-        Ok(captured) => captured.code.map_or_else(
-            || "ended by a signal".to_owned(),
-            |code| format!("exit code {code}"),
-        ),
-        Err(error) => error.to_string(),
     }
 }
 

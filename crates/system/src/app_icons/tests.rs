@@ -119,7 +119,7 @@ fn the_newer_root_wins_and_other_files_are_ignored() {
 fn without_a_cache_nothing_is_found() {
     let icons = AppStreamIcons::scan(&[Path::new("/nonexistent/swcatalog")]);
 
-    assert!(icons.is_empty());
+    assert_eq!(icons.len(), 0);
     assert_eq!(icons.icon_file("firefox"), None);
 }
 

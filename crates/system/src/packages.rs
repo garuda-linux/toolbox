@@ -3,32 +3,38 @@
 //! reads, never syncs: the sync databases are as fresh as the last
 //! `pacman -Sy`.
 
+mod groups;
 mod index;
+mod links;
 mod orphans;
 mod pacman_conf;
 mod scan;
 mod sync;
 #[cfg(test)]
-mod tests;
+pub mod tests;
+mod unit_files;
 
 use core::borrow::Borrow;
 use std::os::unix::ffi::OsStrExt as _;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use alpm::Alpm;
+pub use groups::PacmanGroups;
 pub use index::PackageIndexSource;
 pub use orphans::OrphanSource;
 use pacman_conf::PacmanConf;
 use scan::LibalpmScan;
 use sync::SyncCache;
 use toolbox_state::kernels::LinuxPackages;
-use toolbox_state::packages::PackageGraph;
-use toolbox_state::parts::{InstalledPackages, SyncPackages};
+use toolbox_state::packages::{InstalledRivals, OfferedLinks, PackageGraph, UnitOwners};
+use toolbox_state::parts::{InstalledPackages, SyncPackages, UnreadRepositories};
 use toolbox_text::OutsideText;
+use unit_files::UnitFilesCache;
 
 use crate::error::{ProbeError, SourceError, Subject};
 
-const SYSTEM_CONFIG: &str = "/etc/pacman.conf";
+pub const SYSTEM_CONFIG: &str = "/etc/pacman.conf";
 
 const LINUX: &str = "linux";
 
@@ -37,6 +43,14 @@ pub trait PackageSource: Send + Sync {
     /// opens the package manager once, however many of its reads are asked.
     fn scan(&self) -> Box<dyn PackageScan + '_>;
 
+    /// The packages the systemd units come from. This reads the file lists
+    /// of every package, so it is a read of its own beside the scan.
+    ///
+    /// # Errors
+    ///
+    /// As [`PackageScan::installed`].
+    fn unit_owners(&self) -> Result<UnitOwners, ProbeError>;
+
     /// [`PackageScan::installed`] of a scan of its own.
     ///
     /// # Errors
@@ -44,15 +58,6 @@ pub trait PackageSource: Send + Sync {
     /// As [`PackageScan::installed`].
     fn installed(&self) -> Result<InstalledPackages, ProbeError> {
         self.scan().installed()
-    }
-
-    /// [`PackageScan::graph`] of a scan of its own.
-    ///
-    /// # Errors
-    ///
-    /// As [`PackageScan::installed`].
-    fn graph(&self) -> Result<PackageGraph, ProbeError> {
-        self.scan().graph()
     }
 }
 
@@ -64,7 +69,7 @@ pub trait PackageScan {
     /// # Errors
     ///
     /// [`ProbeError::Unavailable`] without a package manager,
-    /// A failed [`ProbeError`] when it gives no answer.
+    /// a failed [`ProbeError`] when it gives no answer.
     fn installed(&self) -> Result<InstalledPackages, ProbeError>;
 
     /// The installed packages' dependency graph.
@@ -82,13 +87,30 @@ pub trait PackageScan {
     /// any synced database, a failed [`ProbeError`] when one cannot be read.
     fn offered(&self) -> Result<SyncPackages, ProbeError>;
 
+    /// The configured repositories [`PackageScan::offered`] lacks.
+    ///
+    /// # Errors
+    ///
+    /// As [`PackageScan::offered`].
+    fn unread(&self) -> Result<UnreadRepositories, ProbeError> {
+        Ok(UnreadRepositories::default())
+    }
+
+    /// What the offered packages need, and which conflict with each other
+    /// or with an installed one.
+    ///
+    /// # Errors
+    ///
+    /// As [`PackageScan::offered`].
+    fn links(&self) -> Result<(Arc<OfferedLinks>, InstalledRivals), ProbeError>;
+
     /// Every offered and every installed package whose name starts with
     /// `linux`. Without a synced database only the installed ones.
     ///
     /// # Errors
     ///
     /// [`ProbeError::Unavailable`] without a package manager,
-    /// A failed [`ProbeError`] when a database cannot be read.
+    /// a failed [`ProbeError`] when a database cannot be read.
     fn linux_packages(&self) -> Result<LinuxPackages, ProbeError>;
 }
 
@@ -100,6 +122,15 @@ pub trait SyncSource: Send + Sync {
     /// [`ProbeError::Unavailable`] without a package manager or without
     /// any synced database, a failed [`ProbeError`] when one cannot be read.
     fn offered(&self) -> Result<SyncPackages, ProbeError>;
+
+    /// The configured repositories [`SyncSource::offered`] lacks.
+    ///
+    /// # Errors
+    ///
+    /// As [`SyncSource::offered`].
+    fn unread(&self) -> Result<UnreadRepositories, ProbeError> {
+        Ok(UnreadRepositories::default())
+    }
 }
 
 /// [`PackageSource`] and [`SyncSource`] through libalpm, with the databases
@@ -111,32 +142,28 @@ pub trait SyncSource: Send + Sync {
 pub struct Libalpm {
     config: PathBuf,
     sync: SyncCache,
+    units: UnitFilesCache,
 }
 
 impl Libalpm {
     #[must_use = "the adapter does nothing until asked"]
     pub fn system() -> Self {
-        Self::with_config(SYSTEM_CONFIG)
+        Self::reading(SYSTEM_CONFIG.into())
     }
 
     /// The databases another `pacman.conf` names, such as a captured
     /// local database in the GUI tests. A release reads only the system's.
-    #[cfg(feature = "testing")]
+    #[cfg(any(test, feature = "testing"))]
     #[must_use = "the adapter does nothing until asked"]
     pub fn with_config(config: impl Into<PathBuf>) -> Self {
         Self::reading(config.into())
     }
 
-    #[cfg(not(feature = "testing"))]
-    #[must_use = "the adapter does nothing until asked"]
-    pub(crate) fn with_config(config: impl Into<PathBuf>) -> Self {
-        Self::reading(config.into())
-    }
-
-    fn reading(config: PathBuf) -> Self {
+    pub(crate) fn reading(config: PathBuf) -> Self {
         Self {
             config,
             sync: SyncCache::default(),
+            units: UnitFilesCache::default(),
         }
     }
 
@@ -144,6 +171,30 @@ impl Libalpm {
     /// another distribution is installed.
     fn conf(&self) -> Result<PacmanConf, ProbeError> {
         pacman_conf::read(&self.config)
+    }
+
+    /// The repositories `pacman.conf` names.
+    ///
+    /// # Errors
+    ///
+    /// When `pacman.conf` cannot be read.
+    pub fn repositories(&self) -> Result<Vec<String>, ProbeError> {
+        self.conf().map(|conf| conf.repos)
+    }
+
+    /// Whether the database of the installed packages is there and libalpm
+    /// reads it.
+    pub fn local_reads(&self) -> bool {
+        self.conf().and_then(|conf| open_local(&conf)).is_ok()
+    }
+
+    /// The configured repositories without a readable database, all of them
+    /// when none could be read.
+    pub fn unread_repositories(&self) -> Vec<String> {
+        match self.unread() {
+            Ok(unread) => unread.0,
+            Err(_) => self.conf().map(|conf| conf.repos).unwrap_or_default(),
+        }
     }
 
     /// The kernel packages, as [`PackageScan::linux_packages`].
@@ -160,11 +211,19 @@ impl PackageSource for Libalpm {
     fn scan(&self) -> Box<dyn PackageScan + '_> {
         Box::new(LibalpmScan::open(&self.config, &self.sync))
     }
+
+    fn unit_owners(&self) -> Result<UnitOwners, ProbeError> {
+        self.units.read(&self.conf()?.db_path.join("local"))
+    }
 }
 
 impl SyncSource for Libalpm {
     fn offered(&self) -> Result<SyncPackages, ProbeError> {
         self.scan().offered()
+    }
+
+    fn unread(&self) -> Result<UnreadRepositories, ProbeError> {
+        self.scan().unread()
     }
 }
 

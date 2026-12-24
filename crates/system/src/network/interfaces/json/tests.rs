@@ -3,6 +3,7 @@ use std::collections::HashMap;
 use serde_json::Value;
 use zbus::{Array, Dict, ObjectPath, OwnedVariant, Signature, Str, Structure, Variant};
 
+use super::super::tests::plain;
 use super::{json, properties_json};
 
 const CAPTURES: [&str; 6] = [
@@ -72,20 +73,6 @@ fn variant(signature: &Signature, data: &Value) -> Variant<'static> {
 fn typed(value: &Value) -> Variant<'static> {
     let signature: Signature = value["type"].as_str().unwrap().parse().unwrap();
     variant(&signature, &value["data"])
-}
-
-/// busctl's JSON with each `{"type", "data"}` replaced by its data.
-fn plain(value: &Value) -> Value {
-    match value {
-        Value::Object(map) if map.len() == 2 && map.contains_key("type") => plain(&map["data"]),
-        Value::Object(map) => Value::Object(
-            map.iter()
-                .map(|(key, item)| (key.clone(), plain(item)))
-                .collect(),
-        ),
-        Value::Array(items) => Value::Array(items.iter().map(plain).collect()),
-        Value::Null | Value::Bool(_) | Value::Number(_) | Value::String(_) => value.clone(),
-    }
 }
 
 #[test]

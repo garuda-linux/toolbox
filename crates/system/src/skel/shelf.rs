@@ -11,14 +11,12 @@ use jiff::ZonedDateTime;
 use toolbox_catalog::{SkelCatalog, SkelEntry};
 use toolbox_plan::EntryId;
 
-/// `files` are full skel paths, for the confirmation that lists what gets replaced.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SkelRow {
     pub entry: EntryId,
     pub name: String,
-    pub files: Vec<String>,
-    /// The same files in the home folder, such as `~/.bashrc`, which a
-    /// reset replaces and backs up.
+    /// The files in the home folder, such as `~/.bashrc`, which a reset
+    /// replaces and backs up.
     pub targets: Vec<String>,
 }
 
@@ -76,8 +74,8 @@ pub fn reset(entries: &[SkelEntry], skel_root: &Path, home: &Path) -> Outcome {
     for entry in entries {
         match super::reset(entry, skel_root, home, &now) {
             Ok(report) => {
-                let created = report.copied.len().saturating_sub(report.backups.len());
-                outcome.copied = outcome.copied.saturating_add(report.copied.len());
+                let created = report.copied.saturating_sub(report.backups);
+                outcome.copied = outcome.copied.saturating_add(report.copied);
                 outcome.created = outcome.created.saturating_add(created);
             }
             Err(error) => {
@@ -137,11 +135,6 @@ pub fn offered(catalog: &SkelCatalog, skel_root: &Path) -> Vec<SkelRow> {
         .map(|entry| SkelRow {
             entry: entry.id().clone(),
             name: entry.name().to_owned(),
-            files: entry
-                .files()
-                .iter()
-                .map(|file| skel_root.join(file).display().to_string())
-                .collect(),
             targets: entry
                 .files()
                 .iter()

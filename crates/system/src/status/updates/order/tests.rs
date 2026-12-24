@@ -1,12 +1,12 @@
 use toolbox_plan::PackageName;
 use toolbox_state::testing::aur::order::{
-    MISSING_CODE, MISSING_STDOUT, OCTOPI_GIT_CODE, OCTOPI_GIT_STDOUT,
+    AUR_SYNC_VOTE_STDOUT, MISSING_CODE, MISSING_STDOUT, OCTOPI_GIT_CODE, OCTOPI_GIT_STDOUT,
 };
 
 use super::AurOrderSource as _;
 use crate::error::ValueError;
 use crate::status::updates::Paru;
-use crate::test_support::fake_program;
+use crate::test_support::{fake_program, runnable_script};
 use crate::{ProbeError, SourceError};
 
 fn octopi() -> PackageName {
@@ -20,6 +20,25 @@ fn code(text: &str) -> u8 {
 #[test]
 fn the_adapter_reads_the_order_paru_prints() {
     let (_folder, fake) = fake_program(OCTOPI_GIT_STDOUT, "", code(OCTOPI_GIT_CODE));
+    let order = Paru::with_program(fake).order(&octopi()).unwrap();
+
+    assert_eq!(
+        order.builds.last().map(|build| build.name.as_str()),
+        Some("octopi-git")
+    );
+}
+
+/// The capture of another package stands for the installed provider paru
+/// names in place of the asked one.
+#[test]
+fn an_order_of_a_provider_is_asked_again_without_providers() {
+    let folder = tempfile::tempdir().unwrap();
+    let fake = folder.path().join("fake");
+    let body = format!(
+        "case \"$*\" in\n'-Po --aur --noprovides -- octopi-git') printf '%s' '{OCTOPI_GIT_STDOUT}';;\n*) printf '%s' '{AUR_SYNC_VOTE_STDOUT}';;\nesac"
+    );
+
+    runnable_script(&fake, &body);
     let order = Paru::with_program(fake).order(&octopi()).unwrap();
 
     assert_eq!(

@@ -43,7 +43,6 @@ where
 
 #[derive(Clone, Debug, thiserror::Error)]
 pub enum ConfigReadError {
-    /// The file is there for nobody to edit through the toolbox.
     #[error("the file is refused ({})", .0.into_str())]
     Refused(FetchRefusal),
     #[error("the helper did not run: {0}")]
@@ -257,12 +256,13 @@ fn root_entry(root: &Path, path: &ConfigFilePath, directory: bool) -> Option<Fou
 fn fetch(mut command: Command, cancel: &Arc<AtomicBool>) -> Result<ConfigRead, ConfigReadError> {
     let line = match pkexec::ask(&mut command, MAX_LINE_BYTES, cancel) {
         HelperRun::Answered(line) => line,
-        HelperRun::Refused(refusal) => return Err(ConfigReadError::NotRun(refusal)),
+        HelperRun::Refused(refusal) => return Err(ConfigReadError::NotRun(refusal.into())),
         HelperRun::Failed(reason) => return Err(ConfigReadError::Failed(reason)),
         HelperRun::Cancelled => return Err(ConfigReadError::Cancelled),
     };
 
     let answer = FetchAnswer::parse(line.trim_end())
+        .inspect_err(|error| tracing::warn!("the config file answer skipped: {error}"))
         .map_err(|_not_a_file| ConfigReadError::Failed(HelperError::Unreadable))?;
 
     match answer {

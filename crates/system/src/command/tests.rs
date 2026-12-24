@@ -1,11 +1,15 @@
 use core::time::Duration;
 use std::ffi::OsStr;
+use std::os::unix::process::ExitStatusExt as _;
 use std::path::Path;
+use std::process::Command;
 use std::thread;
 use std::time::Instant;
 
-use super::{output, run, run_within};
-use crate::{ProbeError, SourceError};
+use rustix::process::Signal;
+
+use super::{MAX_OUTPUT_BYTES, ends_with_us, output, run, run_within};
+use crate::{ProbeError, SourceError, Stop};
 
 const SHORT: Duration = Duration::from_millis(200);
 /// Far below the sleeps of the scripts, far above a loaded test machine.
@@ -15,10 +19,18 @@ fn shell(script: &str, deadline: Duration) -> Result<super::Finished, ProbeError
     run_within(OsStr::new("/bin/sh"), &["-c", script], deadline)
 }
 
-fn wait_until_gone(process: &Path, started: Instant) {
+/// The process whose id stands in `noted`. The kill is sent before
+/// `run_within` returns, the kernel ends the process a moment later.
+fn assert_ends(noted: &Path) {
+    let pid = std::fs::read_to_string(noted).unwrap();
+    let process = Path::new("/proc").join(pid.trim());
+    let started = Instant::now();
+
     while process.exists() && started.elapsed() < SOON {
         thread::sleep(Duration::from_millis(10));
     }
+
+    assert!(!process.exists(), "process {pid} ran on");
 }
 
 #[test]
@@ -50,15 +62,7 @@ fn the_children_of_a_stopped_program_are_stopped_too() {
 
     shell(&script, SHORT).err().unwrap();
 
-    let child = std::fs::read_to_string(&noted).unwrap();
-    let process = Path::new("/proc").join(child.trim());
-    let started = Instant::now();
-
-    // The kill is sent before `run_within` returns, the kernel ends the
-    // child a moment later.
-    wait_until_gone(&process, started);
-
-    assert!(!process.exists(), "sleep {child} outlived its parent");
+    assert_ends(&noted);
 }
 
 #[test]
@@ -70,8 +74,30 @@ fn output_larger_than_a_pipe_is_kept_whole() {
     .unwrap();
 
     assert_eq!(finished.stdout.len(), 300_000);
-    assert_eq!(finished.stderr.len(), 300_000);
+    assert_eq!(finished.stderr.bytes().last(), Some(b'y'));
+    assert!(finished.stderr.bytes().all(|byte| byte == b'y'));
     assert!(finished.status.success());
+}
+
+#[test]
+fn output_past_the_cap_fails_the_probe() {
+    let error = shell(
+        &format!("head -c {} /dev/zero | tr '\\0' x", MAX_OUTPUT_BYTES + 1),
+        SOON,
+    )
+    .err()
+    .unwrap();
+
+    assert!(
+        matches!(
+            &error,
+            ProbeError::Failed(SourceError::Stopped {
+                command_line: _,
+                why: Stop::TooLarge
+            })
+        ),
+        "{error}"
+    );
 }
 
 /// The program ends at once, but what it left running holds its output
@@ -101,12 +127,7 @@ fn a_child_that_keeps_the_output_open_ends_at_the_deadline() {
         "{error}"
     );
 
-    let pid = std::fs::read_to_string(&noted).unwrap();
-    let process = Path::new("/proc").join(pid.trim());
-
-    wait_until_gone(&process, started);
-
-    assert!(!process.exists(), "sleep {pid} outlived the deadline");
+    assert_ends(&noted);
 }
 
 #[test]
@@ -141,8 +162,6 @@ fn a_programs_colour_codes_do_not_reach_the_failure_text() {
     );
 }
 
-/// pacman removes its database lock on SIGTERM, a SIGKILL leaves it and
-/// every later `checkupdates` fails.
 #[test]
 fn a_stopped_program_may_clean_up_first() {
     let folder = tempfile::tempdir().unwrap();
@@ -171,4 +190,26 @@ fn a_program_that_ignores_the_stop_is_killed_after_the_grace() {
         started.elapsed() < Duration::from_secs(30),
         "the stop waited for the program"
     );
+}
+
+/// The death of this process ends its threads, so a thread that is gone
+/// stands for it.
+#[test]
+fn a_program_ends_with_the_one_that_started_it() {
+    let started = Instant::now();
+    let mut child = thread::Builder::new()
+        .spawn(|| {
+            let mut command = Command::new("sleep");
+            command.arg("60");
+            ends_with_us(&mut command, || Ok(()));
+            command.spawn().unwrap()
+        })
+        .unwrap()
+        .join()
+        .unwrap();
+
+    let status = child.wait().unwrap();
+
+    assert!(started.elapsed() < SOON, "the program ran on");
+    assert_eq!(status.signal(), Some(Signal::TERM.as_raw()));
 }

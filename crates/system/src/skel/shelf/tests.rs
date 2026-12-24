@@ -28,8 +28,8 @@ fn a_folder_counts_as_equal_only_with_every_file() {
             copying: Copying::Replacing
         }]
     );
-    assert_eq!(report.unchanged, [roots.home().join(".config/gtk-3.0")]);
-    assert_eq!(report.copied, [roots.home().join(".config/gtk-4.0")]);
+    assert_eq!(report.copied, 1);
+    assert!(!roots.home().join(".config/gtk-4.0/gtk.css").exists());
 }
 
 /// Garuda's first login moves `~/.bashrc_garuda` away and deletes the

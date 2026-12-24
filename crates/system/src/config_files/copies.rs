@@ -1,12 +1,16 @@
-//! The private folder with the copy of a config file the user edits. It
-//! may hold what only root can read (`/etc/sudoers`), so folder and file
-//! are for the user alone, and the copy goes when the edit ends.
+//! The private folder with the copies of the config files the user edits.
+//! They may hold what only root can read (`/etc/sudoers`), so folders and
+//! files are for the user alone, and a copy goes when its edit ends.
+//!
+//! Each edit has a folder of its own. An editor keeps its recovery file
+//! by the path, so with one path for every edit it would offer a crash's
+//! leftovers for a fresh copy.
 
 #[cfg(test)]
 mod tests;
 
-use std::ffi::OsString;
-use std::fs::{self, DirBuilder, File, OpenOptions, Permissions};
+use std::ffi::{OsStr, OsString};
+use std::fs::{self, DirBuilder, DirEntry, File, OpenOptions, Permissions};
 use std::io::{self, Write as _};
 use std::os::unix::fs::{DirBuilderExt as _, OpenOptionsExt as _, PermissionsExt as _};
 use std::path::{Path, PathBuf};
@@ -20,6 +24,10 @@ use toolbox_plan::{
 /// The last part of [`EDIT_FOLDER`].
 const EDIT_NAME: &str = "edit";
 
+/// Beside a kept copy, with the id of the boot it was kept in.
+const KEPT_MARK: &str = ".kept";
+const BOOT_ID: &str = "/proc/sys/kernel/random/boot_id";
+
 const FOLDER_MODE: u32 = 0o700;
 const FILE_MODE: u32 = 0o600;
 
@@ -31,8 +39,10 @@ const STAND_IN_LINE: &str = "# Edited by the dry run of Garuda Toolbox\n";
 pub enum EditFolderError {
     #[error("no folder for the copy: neither XDG_RUNTIME_DIR nor a home is set")]
     NoFolder,
-    #[error("the edit folder is a link")]
-    Linked,
+    #[error("the edit folder {} is a link", .0.display())]
+    Linked(PathBuf),
+    #[error("the edit folder {} cannot be used: {error}", dir.display())]
+    Unusable { dir: PathBuf, error: Arc<io::Error> },
     #[error("the edit folder is no text")]
     NotText,
     #[error("the copy's path is refused")]
@@ -49,7 +59,8 @@ impl From<io::Error> for EditFolderError {
     }
 }
 
-/// `<base>/garuda-toolbox/edit`, mode 0700.
+/// `<base>/garuda-toolbox/edit`, mode 0700, with one folder per edit named
+/// `<pid>-<random>` by the process that made it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct EditFolder {
     /// `None` without a runtime folder and a home, where no copy is made.
@@ -91,53 +102,85 @@ impl EditFolder {
         self.path().ok_or(EditFolderError::NoFolder)
     }
 
-    /// Removes every copy. For the start of the app and of an edit: a
-    /// copy left by a crash must not stay around.
+    /// Removes the copies nobody needs: those of processes that are gone,
+    /// as after a crash. One of a running edit stays, also in another
+    /// process, and one that was [kept](Self::keep) stays until the next
+    /// login, or without a runtime folder until the next start. One that
+    /// cannot be removed, or may be a kept one, stays with a warning in the
+    /// log.
     ///
     /// # Errors
     ///
-    /// When a file cannot be removed. A missing folder is fine.
+    /// When the folder cannot be read. A missing one is fine.
     pub fn clear(&self) -> Result<(), EditFolderError> {
+        self.clear_where(|maker| maker.is_none_or(|pid| !runs(pid)))
+    }
+
+    /// [`Self::clear`] with the copies of this process, which ends.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::clear`].
+    pub fn clear_at_end(&self) -> Result<(), EditFolderError> {
+        self.clear_where(|maker| maker.is_none_or(|pid| pid == std::process::id() || !runs(pid)))
+    }
+
+    fn clear_where(&self, gone: impl Fn(Option<u32>) -> bool) -> Result<(), EditFolderError> {
         let Some(dir) = self.path() else {
             return Ok(());
         };
 
-        let entries = match fs::read_dir(dir) {
-            Ok(entries) => entries,
-            Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(()),
-            Err(error) => return Err(error.into()),
+        let Some(entries) = toolbox_fs::absent_as_none(fs::read_dir(dir)).map_err(unusable(dir))?
+        else {
+            return Ok(());
         };
 
         for entry in entries {
-            fs::remove_file(entry?.path())?;
+            let entry = entry.map_err(unusable(dir))?;
+            if let Err(error) = clear_entry(&entry, &gone) {
+                tracing::warn!("the old copy {} stays: {error}", entry.path().display());
+            }
         }
 
         Ok(())
     }
 
-    /// Writes `text` as the only copy, named `name` so editors pick their
-    /// syntax by it. Folder 0700, file 0600, nothing followed or reused.
+    /// Writes `text` to a copy in a new folder, named `name` so editors
+    /// pick their syntax by it. Folders 0700, file 0600, nothing followed
+    /// or reused.
     ///
     /// # Errors
     ///
     /// When there is no folder, the folder is a symlink or cannot be made
-    /// private, the name is no plain file name, or the write fails.
+    /// private, the name is no plain file name, or the write fails. An old
+    /// copy that cannot be removed is none, see [`Self::clear`].
     pub fn create(&self, name: &str, text: &ConfigText) -> Result<EditCopy, EditFolderError> {
         let dir = self.dir()?;
 
         DirBuilder::new()
             .recursive(true)
             .mode(FOLDER_MODE)
-            .create(dir)?;
+            .create(dir)
+            .map_err(unusable(dir))?;
 
-        if fs::symlink_metadata(dir)?.file_type().is_symlink() {
-            return Err(EditFolderError::Linked);
+        if fs::symlink_metadata(dir)
+            .map_err(unusable(dir))?
+            .file_type()
+            .is_symlink()
+        {
+            return Err(EditFolderError::Linked(dir.to_owned()));
         }
 
-        fs::set_permissions(dir, Permissions::from_mode(FOLDER_MODE))?;
+        fs::set_permissions(dir, Permissions::from_mode(FOLDER_MODE)).map_err(unusable(dir))?;
         self.clear()?;
 
-        let copy = dir
+        let own = tempfile::Builder::new()
+            .prefix(&format!("{}-", std::process::id()))
+            .permissions(Permissions::from_mode(FOLDER_MODE))
+            .tempdir_in(dir)?;
+
+        let copy = own
+            .path()
             .join(name)
             .to_str()
             .ok_or(EditFolderError::NotText)
@@ -151,6 +194,9 @@ impl EditFolder {
 
         file.write_all(text.as_str().as_bytes())?;
         file.sync_all()?;
+
+        // Kept from here on: the edit's end removes it.
+        _ = own.keep();
         Ok(copy)
     }
 
@@ -165,6 +211,7 @@ impl EditFolder {
         copy: &EditCopy,
     ) -> Result<Result<ConfigText, InvalidConfigTextError>, EditFolderError> {
         self.owned(copy)?;
+        toolbox_fs::require_regular(Path::new(copy.as_str()))?;
         let file = File::open(copy.as_str())?;
 
         let bytes = toolbox_fs::read_capped::<Vec<u8>>(file, MAX_CONFIG_BYTES)?;
@@ -177,19 +224,41 @@ impl EditFolder {
         ))
     }
 
-    /// Removes the copy. A missing one is fine.
+    /// Keeps the copy past the end of its edit, as it holds one that was
+    /// not saved.
+    ///
+    /// # Errors
+    ///
+    /// When it cannot be marked. The next start of the app removes it then.
+    pub fn keep(&self, copy: &EditCopy) -> Result<(), EditFolderError> {
+        let own = self.owned(copy)?;
+
+        // An editor may have closed the folder, which would keep the user
+        // from the edit and the next clean-up from the folder.
+        fs::set_permissions(own, Permissions::from_mode(FOLDER_MODE))?;
+
+        let boot = fs::read_to_string(BOOT_ID)?;
+
+        let mut mark = OpenOptions::new()
+            .write(true)
+            .create(true)
+            .truncate(true)
+            .mode(FILE_MODE)
+            .open(own.join(KEPT_MARK))?;
+
+        mark.write_all(boot.as_bytes())?;
+        Ok(())
+    }
+
+    /// Removes the copy with its folder and what the editor left beside
+    /// it. A missing one is fine.
     ///
     /// # Errors
     ///
     /// When the copy cannot be removed.
     pub fn remove(&self, copy: &EditCopy) -> Result<(), EditFolderError> {
-        self.owned(copy)?;
-
-        match fs::remove_file(copy.as_str()) {
-            Ok(()) => Ok(()),
-            Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
-            Err(error) => Err(error.into()),
-        }
+        toolbox_fs::absent_as_none(fs::remove_dir_all(self.owned(copy)?))?;
+        Ok(())
     }
 
     /// Plays the editor in a dry run: appends one comment line.
@@ -207,11 +276,56 @@ impl EditFolder {
         Ok(())
     }
 
-    fn owned(&self, copy: &EditCopy) -> Result<(), EditFolderError> {
-        if Path::new(copy.as_str()).parent() == Some(self.dir()?) {
-            Ok(())
-        } else {
-            Err(EditFolderError::Outside)
-        }
+    /// The folder of the copy's edit, when it is one of these.
+    fn owned<'copy>(&self, copy: &'copy EditCopy) -> Result<&'copy Path, EditFolderError> {
+        let dir = self.dir()?;
+
+        Path::new(copy.as_str())
+            .parent()
+            .filter(|own| own.parent() == Some(dir))
+            .ok_or(EditFolderError::Outside)
+    }
+}
+
+fn unusable(dir: &Path) -> impl FnOnce(io::Error) -> EditFolderError {
+    |error| EditFolderError::Unusable {
+        dir: dir.to_owned(),
+        error: Arc::new(error),
+    }
+}
+
+fn clear_entry(entry: &DirEntry, gone: impl Fn(Option<u32>) -> bool) -> io::Result<()> {
+    let path = entry.path();
+
+    if !entry.file_type()?.is_dir() {
+        return fs::remove_file(path);
+    }
+
+    if gone(maker(&entry.file_name())) && !is_kept(&path)? {
+        fs::remove_dir_all(path)?;
+    }
+
+    Ok(())
+}
+
+/// The process that made the edit's folder of this name.
+fn maker(name: &OsStr) -> Option<u32> {
+    let (pid, _) = name.to_str()?.split_once('-')?;
+    pid.parse().ok()
+}
+
+fn runs(pid: u32) -> bool {
+    Path::new("/proc").join(pid.to_string()).exists()
+}
+
+/// Kept since this start of the system. The runtime folder is gone with a
+/// logout, the cache folder is not.
+///
+/// An error means that nobody can tell, so the copy must stay.
+fn is_kept(own: &Path) -> io::Result<bool> {
+    match toolbox_fs::read_regular(&own.join(KEPT_MARK)) {
+        Ok(mark) => Ok(mark == fs::read_to_string(BOOT_ID)?),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(false),
+        Err(error) => Err(error),
     }
 }

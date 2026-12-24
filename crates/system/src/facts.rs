@@ -3,10 +3,12 @@
 //! for failed services, orphans and the package cache. Unlike the update
 //! check these reads are quick, so they show while it still runs.
 
+mod cache;
 mod machine;
 #[cfg(test)]
 mod tests;
 
+use std::collections::BTreeSet;
 use std::fmt;
 use std::sync::Arc;
 
@@ -22,7 +24,8 @@ use crate::units::{FailedUnitSource, Systemctl};
 pub struct PackageCount {
     pub installed: usize,
     /// Those no sync database offers: the AUR's and other foreign ones.
-    /// `None` without a synced database, where every one would count.
+    /// `None` while the database of a repository is missing or broken, where
+    /// its packages would count.
     pub foreign: Option<usize>,
 }
 
@@ -35,9 +38,11 @@ pub struct Facts {
     pub kernel: Result<String, ProbeError>,
     pub booted: Result<Timestamp, ProbeError>,
     pub disk: Result<DiskSpace, ProbeError>,
-    /// Bytes in pacman's package cache.
+    /// The bytes a clean-up of pacman's package cache frees.
     pub package_cache: Result<u64, ProbeError>,
     pub orphans: Result<Vec<PackageName>, ProbeError>,
+    /// Whether pacman's lock file is there.
+    pub database_locked: Result<bool, ProbeError>,
     pub failed_units: Result<Vec<UnitName>, ProbeError>,
 }
 
@@ -75,24 +80,37 @@ impl FactSources {
 pub fn probe_facts(sources: &FactSources) -> Facts {
     let _probe = tracing::debug_span!("probe facts").entered();
 
+    let installed = sources.installed.installed().map(|installed| installed.0);
+
     Facts {
-        packages: package_count(sources),
+        packages: package_count(sources, installed.as_ref()),
         kernel: sources.machine.kernel(),
         booted: sources.machine.booted(),
         disk: sources.machine.disk(),
-        package_cache: sources.machine.package_cache(),
+        package_cache: installed
+            .as_ref()
+            .map_err(Clone::clone)
+            .and_then(|installed| sources.machine.package_cache(installed)),
         orphans: sources.orphans.orphans(),
+        database_locked: sources.machine.database_locked(),
         failed_units: sources.units.failed_units(),
     }
 }
 
-fn package_count(sources: &FactSources) -> Result<PackageCount, ProbeError> {
-    let installed = sources.installed.installed()?.0;
-    let foreign = sources
-        .offered
-        .offered()
+fn package_count(
+    sources: &FactSources,
+    installed: Result<&BTreeSet<PackageName>, &ProbeError>,
+) -> Result<PackageCount, ProbeError> {
+    let installed = installed.map_err(Clone::clone)?;
+    let offered = sources.offered.offered().and_then(|offered| {
+        let complete = sources.offered.unread()?.0.is_empty();
+        Ok(complete.then_some(offered))
+    });
+
+    let foreign = offered
         .inspect_err(|error| tracing::warn!("foreign packages not counted: {error}"))
         .ok()
+        .flatten()
         .map(|offered| {
             installed
                 .iter()

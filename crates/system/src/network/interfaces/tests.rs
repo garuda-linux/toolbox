@@ -1,4 +1,3 @@
-use core::future::Future;
 use core::net::IpAddr;
 
 use serde_json::Value;
@@ -6,8 +5,8 @@ use toolbox_plan::MacAddress;
 use toolbox_state::network::{InterfaceCard, Link, Signal, SignalQuality, Subnet};
 
 use super::{
-    ACCESS_POINT, ACTIVE, DEVICE, DNS, DNS_PATH, IP4, IP6, MANAGER, PropertyReads, ROOT_PATH,
-    WIRED, WIRELESS, cards,
+    ACCESS_POINT, ACTIVE, DEVICE, DNS, DNS_PATH, IP4, IP6, NETWORK_MANAGER, NETWORK_MANAGER_PATH,
+    PropertyReads, WIRED, WIRELESS, cards,
 };
 use crate::bus::CallError;
 
@@ -46,6 +45,11 @@ const INSTALLED_MANAGER: &str = include_str!("../fixtures/installed/networkmanag
 const INSTALLED_DNS: &str = include_str!("../fixtures/installed/networkmanager/dns-manager.json");
 const INSTALLED_ETH0: &str = include_str!("../fixtures/installed/networkmanager/device-eth0.json");
 const INSTALLED_LO: &str = include_str!("../fixtures/installed/networkmanager/device-lo.json");
+
+/// A Garuda with Quad9 chosen on System Tweaks: NetworkManager lists the
+/// servers it uses for every connection in an entry without an interface.
+const GLOBAL_DNS: &str =
+    include_str!("../fixtures/installed/networkmanager/dns-manager-global.json");
 
 /// What NetworkManager answered for each object and interface.
 type Table = Vec<(String, &'static str, String)>;
@@ -87,7 +91,8 @@ fn reply(json: &str) -> Value {
     plain(&reply["data"][0])
 }
 
-fn plain(value: &Value) -> Value {
+/// busctl's JSON with each `{"type", "data"}` replaced by its data.
+pub(super) fn plain(value: &Value) -> Value {
     match value {
         Value::Object(map) if map.len() == 2 && map.contains_key("type") => plain(&map["data"]),
         Value::Object(map) => Value::Object(
@@ -115,7 +120,7 @@ fn object(path: &str, name: &'static str, json: &str) -> (String, &'static str, 
 /// three devices with a capture of their path.
 fn bare_metal() -> Table {
     vec![
-        object(ROOT_PATH, MANAGER, BARE_METAL_MANAGER),
+        object(NETWORK_MANAGER_PATH, NETWORK_MANAGER, BARE_METAL_MANAGER),
         object(DNS_PATH, DNS, BARE_METAL_DNS),
         object(&format!("{DEVICES}4"), DEVICE, WLAN0),
         object(&format!("{DEVICES}4"), WIRELESS, WLAN0_WIRELESS),
@@ -176,10 +181,39 @@ async fn bare_metal_gives_the_wifi_card() {
     assert_eq!(signal.quality(), SignalQuality::Good);
 }
 
+/// The capture with its connection's interface renamed to the laptop's.
+fn with_global_dns(json: &str) -> Table {
+    let mut table = bare_metal();
+    table.retain(|(object, _, _)| object != DNS_PATH);
+    table.push(object(DNS_PATH, DNS, &changed(json, "enp2s0", "wlan0")));
+    table
+}
+
+#[tokio::test]
+async fn a_chosen_dns_provider_stands_in_for_the_servers_of_a_connection() {
+    let cards = cards(&Replies(with_global_dns(GLOBAL_DNS))).await.unwrap();
+
+    assert_eq!(cards[0].dns, [ip("9.9.9.9")]);
+}
+
+/// The capture with its global entry limited to one domain.
+#[tokio::test]
+async fn servers_for_one_domain_alone_replace_nothing() {
+    let limited = changed(
+        GLOBAL_DNS,
+        r#"["9.9.9.9"]},"#,
+        r#"["9.9.9.9"]},"domains":{"type":"as","data":["example.org"]},"#,
+    );
+
+    let cards = cards(&Replies(with_global_dns(&limited))).await.unwrap();
+
+    assert_eq!(cards[0].dns, [ip("192.168.100.1")]);
+}
+
 #[tokio::test]
 async fn installed_gives_no_cards() {
     let table = vec![
-        object(ROOT_PATH, MANAGER, INSTALLED_MANAGER),
+        object(NETWORK_MANAGER_PATH, NETWORK_MANAGER, INSTALLED_MANAGER),
         object(DNS_PATH, DNS, INSTALLED_DNS),
         object(&format!("{DEVICES}1"), DEVICE, INSTALLED_LO),
         object(&format!("{DEVICES}2"), DEVICE, INSTALLED_ETH0),

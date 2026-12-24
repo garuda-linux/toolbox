@@ -5,7 +5,7 @@
 use core::time::Duration;
 
 use toolbox_plan::UnitScope;
-use zbus::Connection;
+use zbus::{Connection, MatchRule, MessageStream};
 
 use super::CallError;
 
@@ -64,4 +64,22 @@ pub async fn bounded<T>(
         .await
         .map_err(|_elapsed| CallError::TimedOut { after: timeout })?
         .map_err(CallError::from)
+}
+
+/// The signals that fit `rule`, matched by the bus, so other signals never
+/// wake the app.
+///
+/// # Errors
+///
+/// [`CallError::TimedOut`] after [`CALL_TIMEOUT`], the bus's error
+/// classified otherwise.
+pub async fn subscribe(
+    connection: &Connection,
+    rule: MatchRule<'static>,
+) -> Result<MessageStream, CallError> {
+    bounded(
+        CALL_TIMEOUT,
+        MessageStream::for_match_rule(rule, connection, None),
+    )
+    .await
 }

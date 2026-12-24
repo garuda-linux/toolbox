@@ -21,11 +21,24 @@ pub trait AurOrderSource: Send + Sync {
 impl AurOrderSource for Paru {
     /// paru 2.2.1 exits with 0 for a whole order and with 1 when it names
     /// a missing package, both with nothing on stderr.
+    ///
+    /// With `Provides` in `paru.conf`, as Garuda ships it, an installed AUR
+    /// package that provides the asked name is taken in its place, such as
+    /// `pfetch-git` for `pfetch`. The search for providers is off then.
     fn order(&self, package: &PackageName) -> Result<AurOrder, ProbeError> {
-        let finished = self.run(
-            &["-Po", "--aur", "--", package.as_str()],
-            "no AUR build order is read",
-        )?;
+        let order = self.order_with(&["-Po", "--aur"], package)?;
+        if builds(&order, package) || !order.missing.is_empty() {
+            return Ok(order);
+        }
+
+        self.order_with(&["-Po", "--aur", "--noprovides"], package)
+    }
+}
+
+impl Paru {
+    fn order_with(&self, args: &[&str], package: &PackageName) -> Result<AurOrder, ProbeError> {
+        let args = [args, &["--", package.as_str()]].concat();
+        let finished = self.run(&args, "no AUR build order is read")?;
 
         let order = |text: &str| {
             parse_order(text).map_err(|error| {
@@ -72,7 +85,7 @@ impl AurOrderSource for SampleAurOrders {
 
         parse_order(text).map_err(|error| {
             ProbeError::Failed(SourceError::Invalid {
-                what: Subject::SampleBuildOrder {
+                what: Subject::BuildOrder {
                     package: package.clone(),
                 },
                 error: error.into(),
@@ -81,10 +94,14 @@ impl AurOrderSource for SampleAurOrders {
     }
 }
 
+fn builds(order: &AurOrder, package: &PackageName) -> bool {
+    order.builds.iter().any(|build| build.name == *package)
+}
+
 /// paru exits with 1 for other errors too. Only an order that names the
 /// asked package, as a build or as missing, is its answer.
 fn answers(order: &AurOrder, package: &PackageName) -> bool {
-    order.builds.iter().any(|build| build.name == *package)
+    builds(order, package)
         || order
             .missing
             .iter()

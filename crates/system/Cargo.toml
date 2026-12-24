@@ -21,7 +21,7 @@ futures-util = { workspace = true, features = ["alloc"] }
 percent-encoding = { workspace = true, features = ["alloc"] }
 tracing.workspace = true
 parking_lot.workspace = true
-rustix = { workspace = true, features = ["event", "fs", "process", "thread"] }
+rustix = { workspace = true, features = ["event", "fs", "process"] }
 jiff.workspace = true
 serde.workspace = true
 serde_json.workspace = true
@@ -45,6 +45,7 @@ toolbox-fs = { workspace = true, features = ["testing"] }
 toolbox-plan = { workspace = true, features = ["testing"] }
 tokio = { workspace = true, features = ["rt-multi-thread", "test-util"] }
 toolbox-state = { workspace = true, features = ["selftest", "testing"] }
+zbus = { workspace = true, features = ["p2p"] }
 
 [lints]
 workspace = true

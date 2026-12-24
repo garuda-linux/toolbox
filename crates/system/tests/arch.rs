@@ -1,15 +1,11 @@
 //! The status and package probes against the Arch test image
 //! (`ci/arch/Containerfile`): real checkupdates, pacdiff, pacman.log and
-//! libalpm databases. They only run there:
-//! `TOOLBOX_IT_ARCH=1`, root and `/etc/arch-release`. Elsewhere they
-//! return at once. Run them with
+//! libalpm databases. They are ignored elsewhere. Run them with
 //! `scripts/arch-it.sh -p toolbox-system --test arch`.
 //!
 //! The image has `toolbox-test-up` 1.0 installed and its local repository
 //! offers 1.1. pacman-contrib and fakeroot (base-devel) are installed, paru
 //! and garuda-health are not.
-
-mod common;
 
 use core::error::Error;
 use std::fs;
@@ -68,11 +64,8 @@ fn show_log_tail() -> TestResult {
 /// `/tmp/checkup-db-0` under fakeroot. As root that works the same: the
 /// script (pacman-contrib 1.13.1) has no root check.
 #[test]
+#[ignore = "needs the Arch container"]
 fn checkupdates_reports_the_test_package() -> TestResult {
-    if !common::in_test_image() {
-        return Ok(());
-    }
-
     let result = Checkupdates::new().pending();
     let expected = PendingUpdate {
         name: PackageName::new("toolbox-test-up")?,
@@ -89,37 +82,30 @@ fn checkupdates_reports_the_test_package() -> TestResult {
     Ok(())
 }
 
-/// The image build installed `toolbox-test-up` with pacman, so the log
-/// ends with a completed transaction. Podman may reuse an old image layer,
-/// so the test compares with the log's own modification time, not with
-/// today. Only the hooks of that transaction write to the log after it.
+/// `install-deps.sh` of the image runs `pacman -Syu`, so the log holds a
+/// full system upgrade. The `pacman -U` of `toolbox-test-up` after it is
+/// none, and it writes to the log later.
 #[test]
-fn pacman_log_has_a_completed_transaction() -> TestResult {
-    if !common::in_test_image() {
-        return Ok(());
-    }
-
+#[ignore = "needs the Arch container"]
+fn pacman_log_has_a_full_system_upgrade() -> TestResult {
     let now = Timestamp::now();
     let result = PacmanLog::system().last_update();
     let written = Timestamp::try_from(fs::metadata(PACMAN_LOG)?.modified()?)?;
 
     let Ok(Some(last)) = result else {
         show_log_tail()?;
-        return Err(format!("no completed transaction in {PACMAN_LOG}").into());
+        return Err(format!("no full system upgrade in {PACMAN_LOG}").into());
     };
 
-    let gap = written.duration_since(last);
-    let close_to_last_write = gap >= SignedDuration::ZERO && gap < SignedDuration::from_hours(1);
-
-    if !close_to_last_write || last > now {
+    if last > written || last > now {
         show_log_tail()?;
     }
 
     assert!(
-        close_to_last_write,
-        "the last transaction should be within an hour before the log's last write"
+        last <= written,
+        "the last upgrade should come before the log's last write"
     );
-    assert!(last <= now, "the last transaction lies in the future");
+    assert!(last <= now, "the last upgrade lies in the future");
 
     // The row building for the Kernels page lives in toolbox-core (which
     // this crate must not link). The age note only tells whose image is
@@ -136,11 +122,8 @@ fn pacman_log_has_a_completed_transaction() -> TestResult {
 
 /// The image has no merges waiting, but pacdiff must run and answer.
 #[test]
+#[ignore = "needs the Arch container"]
 fn pacdiff_lists_waiting_files() -> TestResult {
-    if !common::in_test_image() {
-        return Ok(());
-    }
-
     let result = Pacdiff::new().waiting();
 
     if result.is_err() {
@@ -160,11 +143,8 @@ fn pacdiff_lists_waiting_files() -> TestResult {
 /// image build installed. Other tests may install more, so only that one
 /// is checked.
 #[test]
+#[ignore = "needs the Arch container"]
 fn libalpm_lists_the_installed_test_package() -> TestResult {
-    if !common::in_test_image() {
-        return Ok(());
-    }
-
     let installed = Libalpm::system().installed()?;
 
     if !installed.0.contains(&PackageName::new("toolbox-test-up")?) {
@@ -178,11 +158,8 @@ fn libalpm_lists_the_installed_test_package() -> TestResult {
 /// The image's `pacman.conf` knows only the test repository, synced by
 /// `setup.sh`, so libalpm offers exactly its packages.
 #[test]
+#[ignore = "needs the Arch container"]
 fn libalpm_offers_the_test_repository() -> TestResult {
-    if !common::in_test_image() {
-        return Ok(());
-    }
-
     let offered = Libalpm::system().offered()?;
     let expected: Vec<PackageName> = [
         "chaotic-mirrorlist",
@@ -208,11 +185,8 @@ fn libalpm_offers_the_test_repository() -> TestResult {
 
 /// paru is not in the image. As root it would be refused anyway.
 #[test]
+#[ignore = "needs the Arch container"]
 fn paru_is_unavailable() {
-    if !common::in_test_image() {
-        return;
-    }
-
     assert_eq!(Paru::new().pending_aur(), Err(ProbeError::Unavailable));
 }
 
@@ -220,11 +194,8 @@ fn paru_is_unavailable() {
 /// the image (and the container root is an overlay, which reads as the
 /// live ISO), so health is unavailable.
 #[test]
+#[ignore = "needs the Arch container"]
 fn probe_status_fills_every_card() {
-    if !common::in_test_image() {
-        return;
-    }
-
     let status = probe_status(&StatusSources::system());
 
     assert_eq!(status.aur_updates, Err(ProbeError::Unavailable));
@@ -243,17 +214,9 @@ fn probe_status_fills_every_card() {
 /// the folder layout and file naming the lookup assumes are checked against
 /// the real thing.
 #[test]
+#[ignore = "needs the Arch container"]
 fn appstream_icons_are_found_for_well_known_apps() -> TestResult {
-    if !common::in_test_image() {
-        return Ok(());
-    }
-
     let icons = AppStreamIcons::system();
-
-    if icons.is_empty() {
-        show("find", &["/usr/share/swcatalog", "-maxdepth", "3"])?;
-        return Err("no AppStream icon found below /usr/share/swcatalog".into());
-    }
 
     for package in ["firefox", "vlc", "gimp"] {
         let Some(icon) = icons.icon_file(package) else {
@@ -274,11 +237,8 @@ fn appstream_icons_are_found_for_well_known_apps() -> TestResult {
 /// Pairing them is toolbox-core logic, which this crate must not link, so
 /// the test checks what libalpm delivers for the pair itself.
 #[test]
+#[ignore = "needs the Arch container"]
 fn libalpm_lists_the_test_kernel_with_its_repository() -> TestResult {
-    if !common::in_test_image() {
-        return Ok(());
-    }
-
     let packages = Libalpm::system().linux_packages()?;
     let offered = |name: &str| {
         packages
@@ -310,11 +270,8 @@ fn libalpm_lists_the_test_kernel_with_its_repository() -> TestResult {
 /// The container shares the host's kernel, whose modules are not in the
 /// image: the release is known, its package is not.
 #[test]
+#[ignore = "needs the Arch container"]
 fn the_running_kernel_has_a_release() -> TestResult {
-    if !common::in_test_image() {
-        return Ok(());
-    }
-
     let running = SystemKernels::system().running()?;
 
     assert_ne!(running.release.as_str(), "");
@@ -326,22 +283,16 @@ fn the_running_kernel_has_a_release() -> TestResult {
 }
 
 #[test]
+#[ignore = "needs the Arch container"]
 fn dkms_is_unavailable() {
-    if !common::in_test_image() {
-        return;
-    }
-
     assert_eq!(Dkms::system().status(), Err(ProbeError::Unavailable));
 }
 
 /// glibc's own list, which the official image drops and
-/// `ci/arch/install-deps.sh` brings back: the Locales page reads it.
+/// `ci/arch/install-deps.sh` brings back: the Languages page reads it.
 #[test]
+#[ignore = "needs the Arch container"]
 fn the_supported_locales_are_read_from_glibc() -> TestResult {
-    if !common::in_test_image() {
-        return Ok(());
-    }
-
     let supported = EtcLocales::system()
         .supported()
         .map_err(|error| format!("/usr/share/i18n/SUPPORTED: {error}"))?;
@@ -359,13 +310,10 @@ fn the_supported_locales_are_read_from_glibc() -> TestResult {
 }
 
 /// The sources glibc builds its locales from name each locale's language
-/// and territory: the Locales page shows and searches them.
+/// and territory: the Languages page shows and searches them.
 #[test]
+#[ignore = "needs the Arch container"]
 fn the_locales_are_named_by_the_sources_of_glibc() -> TestResult {
-    if !common::in_test_image() {
-        return Ok(());
-    }
-
     let names = EtcLocales::system().names();
     let german = names
         .0

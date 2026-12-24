@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use toolbox_plan::UnitName;
 use toolbox_state::services::Reload;
 
-use super::super::{reload_asked, with_reloads};
+use super::super::{LISTED_TYPES, reload_asked, with_reloads};
 use super::{captured_infos, captured_units, found};
 
 /// Only a running unit reloads, so only the Lima's running ones are asked.
@@ -22,7 +22,7 @@ fn only_running_listed_units_are_asked_whether_they_reload() {
     assert!(
         names
             .iter()
-            .all(|name| name.ends_with(".service") || name.ends_with(".socket"))
+            .all(|name| LISTED_TYPES.iter().any(|suffix| name.ends_with(suffix)))
     );
 }
 

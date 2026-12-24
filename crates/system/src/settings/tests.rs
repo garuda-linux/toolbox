@@ -1,3 +1,4 @@
+use core::net::IpAddr;
 use std::collections::BTreeSet;
 use std::fs;
 use std::os::unix::fs::PermissionsExt as _;
@@ -69,19 +70,39 @@ fn a_known_server_names_its_provider() {
 
     assert_eq!(
         parse_dns(&dns_config(DnsProvider::Quad9)),
-        DnsProvider::Quad9
+        CurrentDns::Provider(DnsProvider::Quad9)
     );
-    assert_eq!(parse_dns(&spaced), DnsProvider::Cloudflare);
+    assert_eq!(
+        parse_dns(&spaced),
+        CurrentDns::Provider(DnsProvider::Cloudflare)
+    );
 }
 
-/// The Google drop-in edited to the VM's own router, and the VM's main
-/// file, which names no server.
+/// The Google drop-in edited to the VM's own router.
 #[test]
-fn an_unknown_server_or_none_shows_as_the_default() {
+fn an_unknown_server_is_a_custom_one() {
     let router = dns_config(DnsProvider::Google).replacen("8.8.8.8", "192.168.5.2", 1);
 
-    assert_eq!(parse_dns(&router), DnsProvider::Default);
-    assert_eq!(parse_dns(NETWORKMANAGER_CONF), DnsProvider::Default);
+    assert_eq!(
+        parse_dns(&router),
+        CurrentDns::Custom(IpAddr::from([192, 168, 5, 2]))
+    );
+}
+
+/// The VM's main file, which names no server, and the Google drop-in
+/// edited to a server name in place of an address.
+#[test]
+fn no_server_address_shows_as_the_default() {
+    let named = dns_config(DnsProvider::Google).replacen("8.8.8.8", "dns.google", 1);
+
+    assert_eq!(
+        parse_dns(NETWORKMANAGER_CONF),
+        CurrentDns::Provider(DnsProvider::Default)
+    );
+    assert_eq!(
+        parse_dns(&named),
+        CurrentDns::Provider(DnsProvider::Default)
+    );
 }
 
 #[test]
@@ -91,10 +112,16 @@ fn dns_comes_from_the_toolbox_drop_in() {
     assert_eq!(settings.dns(), Err(ProbeError::Unavailable));
 
     let folder = conf_d(&root);
-    assert_eq!(settings.dns(), Ok(CurrentDns(DnsProvider::Default)));
+    assert_eq!(
+        settings.dns(),
+        Ok(CurrentDns::Provider(DnsProvider::Default))
+    );
 
     fs::write(folder.join(DNS_CONFIG), dns_config(DnsProvider::Google)).unwrap();
-    assert_eq!(settings.dns(), Ok(CurrentDns(DnsProvider::Google)));
+    assert_eq!(
+        settings.dns(),
+        Ok(CurrentDns::Provider(DnsProvider::Google))
+    );
 }
 
 /// The hblock file also with its count edited to 0.

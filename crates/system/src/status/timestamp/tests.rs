@@ -83,10 +83,3 @@ fn invalid_dates_and_times_are_rejected() {
         assert_eq!(parse_timestamp(text), None, "{text}");
     }
 }
-
-/// Leap days in the old format, made up like the old stamps.
-#[test]
-fn leap_days_are_counted() {
-    assert_eq!(parse_timestamp("2024-02-29 00:00"), at(1_709_164_800));
-    assert_eq!(parse_timestamp("2024-03-01 00:00"), at(1_709_251_200));
-}

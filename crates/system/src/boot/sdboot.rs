@@ -7,6 +7,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 use toolbox_exec::{Environment, locate_program, sdboot_menu};
+use toolbox_fs::absent_as_none;
 use toolbox_plan::procedure::uki_rebuilds;
 use toolbox_plan::protocol::{ProgramAnswer, ReadKind};
 use toolbox_plan::sdboot::{KERNEL_CMDLINE, SdBootMenu, bootctl_default};
@@ -61,13 +62,16 @@ impl SystemBootMenu {
 fn default_as_user() -> Option<LoaderEntryId> {
     let (program, arguments) = ReadKind::SdBootDefault.program()?;
     let path = locate_program(program, Environment::Inherited);
-    let finished = command::run(path.as_os_str(), arguments).ok()?;
+    let finished = command::run(path.as_os_str(), arguments)
+        .inspect_err(|error| tracing::debug!("the sd-boot default stays unknown: {error}"))
+        .ok()?;
 
-    finished
-        .status
-        .success()
-        .then(|| bootctl_default(&finished.stdout))
-        .flatten()
+    if !finished.status.success() {
+        tracing::debug!("the sd-boot default stays unknown: {}", finished.failure());
+        return None;
+    }
+
+    bootctl_default(&finished.stdout)
 }
 
 /// bootctl's default through the helper, where the ESP is root's alone.
@@ -82,13 +86,17 @@ fn default_through_helper(
         HelperRun::Answered(line) => match ProgramAnswer::parse(line.trim_end()) {
             Ok(ProgramAnswer::Ran {
                 output,
-                errors: _,
+                errors,
                 code,
                 truncated: _,
             }) => {
                 if code == Some(0_i32) {
                     bootctl_default(&output)
                 } else {
+                    tracing::debug!(
+                        "the sd-boot default stays unknown: bootctl ended with {code:?}: {errors}"
+                    );
+
                     None
                 }
             }
@@ -99,7 +107,11 @@ fn default_through_helper(
                 None
             }
         },
-        HelperRun::Refused(_) | HelperRun::Failed(_) | HelperRun::Cancelled => None,
+        HelperRun::Failed(error) => {
+            tracing::debug!("the sd-boot default stays unknown: {error}");
+            None
+        }
+        HelperRun::Refused(_) | HelperRun::Cancelled => None,
     }
 }
 
@@ -109,11 +121,8 @@ fn default_through_helper(
 /// cannot be read: a guess would show the wrong loader's page.
 pub(super) fn loader(root: &Path) -> Result<BootLoader, ProbeError> {
     let info_path = root.join(LOADER_INFO);
-    let info = match std::fs::read(&info_path) {
-        Ok(info) => Some(info),
-        Err(error) if error.kind() == io::ErrorKind::NotFound => None,
-        Err(error) => return Err(from_io(info_path.display(), error)),
-    };
+    let info = absent_as_none(std::fs::read(&info_path))
+        .map_err(|error| from_io(info_path.display(), error))?;
 
     let install_conf = files::read_optional(&root.join(INSTALL_CONF))?;
     let grub_defaults = if root.join(GRUB_DEFAULTS).exists() {

@@ -13,16 +13,16 @@ use std::collections::BTreeMap;
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
+use toolbox_plan::procedure::Program;
 use toolbox_plan::{KernelRelease, PackageName};
 use toolbox_state::kernels::{DkmsEntry, KernelReleases, RunningKernel, parse_status};
 
-use crate::error::{MissingFactError, ProbeError, SourceError, Subject, from_io};
+use crate::error::{MissingFactError, ProbeError, SourceError, Subject};
 use crate::{command, files};
 
 const OS_RELEASE: &str = "proc/sys/kernel/osrelease";
 pub const MODULES: &str = "usr/lib/modules";
 const PKGBASE: &str = "pkgbase";
-const DKMS: &str = "/usr/bin/dkms";
 
 pub trait KernelSource: Send + Sync {
     /// # Errors
@@ -34,7 +34,7 @@ pub trait KernelSource: Send + Sync {
     /// # Errors
     ///
     /// [`ProbeError::Unavailable`] without `/usr/lib/modules`,
-    /// A failed [`ProbeError`] when it cannot be listed.
+    /// a failed [`ProbeError`] when it cannot be listed.
     fn releases(&self) -> Result<KernelReleases, ProbeError>;
 }
 
@@ -72,7 +72,7 @@ impl SystemKernels {
 impl Dkms {
     #[must_use = "the adapter does nothing until asked"]
     pub fn system() -> Self {
-        Self::with_program(DKMS)
+        Self::with_program(Program::Dkms.path())
     }
 
     #[must_use = "the adapter does nothing until asked"]
@@ -92,12 +92,8 @@ impl KernelSource for SystemKernels {
     }
 
     fn releases(&self) -> Result<KernelReleases, ProbeError> {
-        let folder = self.root.join(MODULES);
-        let entries =
-            std::fs::read_dir(&folder).map_err(|error| from_io(folder.display(), error))?;
-
-        let mut releases: Vec<KernelRelease> = entries
-            .filter_map(Result::ok)
+        let mut releases: Vec<KernelRelease> = files::entries(&self.root.join(MODULES))?
+            .iter()
             .filter_map(|entry| KernelRelease::new(entry.file_name().to_str()?).ok())
             .collect();
 
@@ -130,6 +126,13 @@ impl Dkms {
 
         if entries.is_empty() && !finished.status.success() {
             return Err(finished.failure());
+        }
+
+        // An error page in the place of the list would read as no module.
+        if entries.is_empty()
+            && let Some(unreadable) = finished.unreadable()
+        {
+            return Err(unreadable);
         }
 
         Ok(entries)

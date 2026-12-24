@@ -41,7 +41,7 @@ impl Drop for Stops {
 }
 
 impl TtyAgents for FakeTtyAgents {
-    fn start(&self, _pid: Pid) -> Result<RunningAgent, AgentError> {
+    fn start(&self, _pid: Pid, _stopped: fn() -> bool) -> Result<RunningAgent, AgentError> {
         self.started.fetch_add(1, Ordering::SeqCst);
 
         self.refused.as_ref().map_or_else(

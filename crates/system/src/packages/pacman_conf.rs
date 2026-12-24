@@ -12,7 +12,7 @@ mod tests;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use crate::error::ProbeError;
+use crate::error::{ProbeError, from_io};
 use crate::files;
 
 const DEFAULT_ROOT: &str = "/";
@@ -21,7 +21,7 @@ const DEFAULT_DB_PATH: &str = "var/lib/pacman";
 /// pacman stops at the same depth, so a file that includes itself ends.
 const MAX_INCLUDE_DEPTH: usize = 10;
 
-/// A closure, so `parse` stays free of I/O.
+/// A closure, so the parser stays free of I/O.
 type Includes<'a> = dyn FnMut(&str) -> Vec<String> + 'a;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -40,12 +40,6 @@ struct Parser {
     /// The section the next line belongs to. libalpm keeps it across an
     /// include, in both directions.
     section: Option<String>,
-}
-
-impl Default for PacmanConf {
-    fn default() -> Self {
-        parse("")
-    }
 }
 
 impl Parser {
@@ -126,25 +120,19 @@ pub fn read(path: &Path) -> Result<PacmanConf, ProbeError> {
     parser.feed(&text, 0, &mut |pattern| {
         expand(pattern)
             .iter()
-            .filter_map(|file| match files::read(file) {
-                Ok(included) => Some(included),
-                Err(error) => {
-                    tracing::debug!("pacman.conf include skipped: {error}");
-                    None
-                }
-            })
+            .filter_map(|file| files::read(file).inspect_err(skipped).ok())
             .collect()
     });
 
     Ok(parser.finish())
 }
 
-/// Lines it cannot use are skipped, as pacman would refuse them anyway.
-pub fn parse(text: &str) -> PacmanConf {
-    let mut parser = Parser::default();
-
-    parser.feed(text, 0, &mut |_pattern| Vec::new());
-    parser.finish()
+/// A missing include is common, one that cannot be read makes the packages
+/// of its repositories count as foreign.
+fn skipped(error: &ProbeError) {
+    if error.is_failure() {
+        tracing::warn!("pacman.conf include skipped: {error}");
+    }
 }
 
 /// The files an `Include` value names, sorted as `glob` sorts them. A
@@ -162,7 +150,10 @@ fn expand(pattern: &str) -> Vec<PathBuf> {
     }
 
     let folder = path.parent().unwrap_or_else(|| Path::new("/"));
-    let Ok(entries) = fs::read_dir(folder) else {
+    let Ok(entries) = fs::read_dir(folder)
+        .map_err(|error| from_io(folder.display(), error))
+        .inspect_err(skipped)
+    else {
         return Vec::new();
     };
 

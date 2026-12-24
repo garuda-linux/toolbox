@@ -69,7 +69,7 @@ pub use facts::{
 };
 pub use file_chooser::{Chosen, FileChooser, PortalChooser};
 pub use fonts::nerd_font_installed;
-pub use host::{Host, HostRoots, HostSource, ProcessEnv, SystemHost};
+pub use host::{Host, HostSource, SystemHost};
 pub use kernels::{Dkms, KernelSource, SystemKernels};
 pub use launch::{ProgramRunner, RunError, SystemRunner};
 pub use locales::{EtcLocales, LocaleSource};
@@ -82,24 +82,22 @@ pub use network::{
 };
 pub use notify::{DesktopNotifier, Notification, Notifier};
 pub use packages::{
-    Libalpm, OrphanSource, PackageIndexSource, PackageScan, PackageSource, SyncSource,
+    Libalpm, OrphanSource, PackageIndexSource, PackageSource, PacmanGroups, SyncSource,
 };
 pub use power::{ShutdownLock, inhibit_shutdown, reboot};
 pub use probe::{FailedProbes, Probe, ProbeIssue, Sources, probe_snapshot};
 #[cfg(any(test, feature = "selftest"))]
 pub use repair::DryRunRepair;
 pub use repair::{RepairSource, SystemRepair};
-pub use settings::{EtcSettings, SettingsSource};
 #[cfg(any(test, feature = "selftest"))]
 pub use status::FoundCopies;
 #[cfg(any(feature = "selftest", feature = "testing"))]
 pub use status::SampleAurOrders;
 pub use status::{
-    AurOrderSource, AurUpdateSource, Checkupdates, GarudaHealth, HealthIssue, HealthLevel,
-    HealthSource, MergeSource, Pacdiff, PacmanLog, Paru, PendingUpdate, RecentLogSource, Status,
-    StatusSources, UpdateLogSource, UpdateSource, merge_copies, probe_status,
+    AurOrderSource, AurUpdateSource, Checkupdates, HealthIssue, HealthLevel, MergeSource, Pacdiff,
+    PacmanLog, Paru, PendingUpdate, RecentLogSource, Status, StatusSources, UpdateLogSource,
+    UpdateSource, probe_status,
 };
 pub use toolbox_exec::locate_editor;
 pub use tty_agent::{AgentError, Pkttyagent, RunningAgent, TtyAgents};
-pub use units::{FailedUnitSource, Systemctl, UnitSource};
-pub use user_configs::{HomeConfigs, UserConfigSource};
+pub use units::{dead_links, link_roots};

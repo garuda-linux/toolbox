@@ -156,7 +156,6 @@ fn failures_stay_with_their_field() {
     assert_eq!(status.merges, Ok(vec![PathBuf::from("/etc/a.pacnew")]));
 }
 
-/// garuda-health checks an installed system, the ISO has nothing to fix.
 #[test]
 fn health_is_skipped_on_the_live_iso() {
     let (sources, health) = sources(Ok(true));

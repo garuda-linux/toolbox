@@ -15,7 +15,7 @@ use toolbox_plan::{
 use toolbox_state::accounts::{Accounts, Group, User};
 use toolbox_state::parts::{AvailableShells, CurrentShells};
 
-use crate::error::ProbeError;
+use crate::error::{MissingFactError, ProbeError, SourceError};
 use crate::{files, names};
 
 pub trait AccountSource: Send + Sync {
@@ -24,7 +24,7 @@ pub trait AccountSource: Send + Sync {
     /// # Errors
     ///
     /// [`ProbeError::Unavailable`] without the account files,
-    /// A failed [`ProbeError`] when they cannot be read.
+    /// a failed [`ProbeError`] when they cannot be read.
     fn accounts(&self) -> Result<Accounts, ProbeError>;
 
     /// The login shell of every account in `passwd`.
@@ -32,7 +32,7 @@ pub trait AccountSource: Send + Sync {
     /// # Errors
     ///
     /// [`ProbeError::Unavailable`] without `passwd`,
-    /// A failed [`ProbeError`] when it cannot be read.
+    /// a failed [`ProbeError`] when it cannot be read.
     fn login_shells(&self) -> Result<CurrentShells, ProbeError>;
 
     /// The shells `/etc/shells` allows, in its order.
@@ -40,7 +40,7 @@ pub trait AccountSource: Send + Sync {
     /// # Errors
     ///
     /// [`ProbeError::Unavailable`] without the list,
-    /// A failed [`ProbeError`] when it cannot be read.
+    /// a failed [`ProbeError`] when it cannot be read.
     fn available_shells(&self) -> Result<AvailableShells, ProbeError>;
 }
 
@@ -63,18 +63,34 @@ impl EtcAccounts {
     pub(crate) fn new(etc: impl Into<PathBuf>) -> Self {
         Self { etc: etc.into() }
     }
+
+    fn passwd(&self) -> Result<String, ProbeError> {
+        let path = self.etc.join("passwd");
+        let passwd = files::read(&path)?;
+
+        if passwd_entries(&passwd).next().is_none() {
+            return Err(without_entries(path));
+        }
+
+        Ok(passwd)
+    }
 }
 
 impl AccountSource for EtcAccounts {
     fn accounts(&self) -> Result<Accounts, ProbeError> {
-        let passwd = files::read(&self.etc.join("passwd"))?;
-        let group = files::read(&self.etc.join("group"))?;
+        let passwd = self.passwd()?;
+        let path = self.etc.join("group");
+        let group = files::read(&path)?;
+
+        if group_entries(&group).next().is_none() {
+            return Err(without_entries(path));
+        }
 
         Ok(accounts(&passwd, &group))
     }
 
     fn login_shells(&self) -> Result<CurrentShells, ProbeError> {
-        let passwd = files::read(&self.etc.join("passwd"))?;
+        let passwd = self.passwd()?;
 
         Ok(CurrentShells(login_shells(&passwd)))
     }
@@ -84,6 +100,12 @@ impl AccountSource for EtcAccounts {
 
         Ok(AvailableShells(available_shells(&shells)))
     }
+}
+
+/// Every system has root in both files, so a file without one readable line
+/// is broken, and a page of no accounts would hide it.
+fn without_entries(path: PathBuf) -> ProbeError {
+    SourceError::Missing(MissingFactError::Entries { path }).into()
 }
 
 /// Entries with a name our rules reject or an id that is no number are

@@ -5,7 +5,6 @@
 #[cfg(test)]
 mod tests;
 
-use core::future::Future;
 use core::pin::Pin;
 use std::fmt;
 use std::sync::Arc;
@@ -30,6 +29,8 @@ pub trait NetworkActions: Send + Sync {
     /// Blocks or unblocks a radio. Blocks, so call it off the GUI thread.
     ///
     /// # Errors
+    ///
+    /// When rfkill cannot run or fails.
     fn set_radio(&self, target: RadioTarget, switch: RadioSwitch) -> Result<(), ProbeError>;
 }
 

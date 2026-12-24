@@ -1,4 +1,4 @@
-//! System-wide choices of the System Settings page, read from the files
+//! System-wide choices of the System Tweaks page, read from the files
 //! the root helper writes: NetworkManager's drop-ins, hblock's header in
 //! `/etc/hosts` and garuda-update's config. All of them are world readable
 //! on a standard install, so no root is needed to show them.
@@ -12,7 +12,7 @@ use std::path::{Path, PathBuf};
 
 use toolbox_plan::{
     DNS_CONFIG, DnsProvider, GARUDA_UPDATE_CONFIG, GarudaUpdateFlag, MODPROBE_BLACKLIST,
-    NETWORKMANAGER_CONF_D, Toggle, blacklisted_modules,
+    NETWORKMANAGER_CONF_D, Toggle, blacklisted_modules, ini,
 };
 use toolbox_state::parts::OwnBlacklist;
 use toolbox_state::settings::{CurrentDns, CurrentWifiBackend, GarudaUpdateConfig, HblockState};
@@ -27,7 +27,7 @@ pub trait SettingsSource: Send + Sync {
     /// # Errors
     ///
     /// [`ProbeError::Unavailable`] without NetworkManager's drop-in folder,
-    /// A failed [`ProbeError`] when the drop-in cannot be read.
+    /// a failed [`ProbeError`] when the drop-in cannot be read.
     fn dns(&self) -> Result<CurrentDns, ProbeError>;
 
     /// # Errors
@@ -38,7 +38,7 @@ pub trait SettingsSource: Send + Sync {
     /// # Errors
     ///
     /// [`ProbeError::Unavailable`] without NetworkManager's drop-in folder,
-    /// A failed [`ProbeError`] when it cannot be listed.
+    /// a failed [`ProbeError`] when it cannot be listed.
     fn wifi_backend(&self) -> Result<CurrentWifiBackend, ProbeError>;
 
     /// # Errors
@@ -89,9 +89,9 @@ impl SettingsSource for EtcSettings {
 
         let config = files::read_optional(&conf_d.join(DNS_CONFIG))?;
 
-        Ok(CurrentDns(
-            config.as_deref().map_or(DnsProvider::Default, parse_dns),
-        ))
+        Ok(config
+            .as_deref()
+            .map_or(CurrentDns::Provider(DnsProvider::Default), parse_dns))
     }
 
     fn hblock(&self) -> Result<HblockState, ProbeError> {
@@ -136,33 +136,28 @@ impl SettingsSource for EtcSettings {
     }
 }
 
-/// The provider of the first `servers=` entry. Anything else (a server of
-/// no known provider, no server line) shows as the default, which the
-/// page can switch from.
-fn parse_dns(config: &str) -> DnsProvider {
-    let server = config.lines().find_map(|line| {
-        let (key, value) = line.split_once('=')?;
+/// The provider of the first `servers=` entry, or that server as a custom
+/// one. Without a server line, or with a server that is no address, it
+/// shows as the default, which the page can switch from.
+fn parse_dns(config: &str) -> CurrentDns {
+    let server = ini::entries(config)
+        .find(|&(_, key, _)| key == "servers")
+        .map(|(_, _, value)| value.split([',', ';']).next().unwrap_or_default().trim());
 
-        (key.trim() == "servers").then(|| {
-            value
-                .split([',', ';'])
-                .next()
-                .unwrap_or_default()
-                .trim()
-                .to_owned()
-        })
-    });
-
-    let provider = server.as_deref().and_then(DnsProvider::from_server);
-
-    if provider.is_none() {
-        tracing::debug!(
-            "the DNS drop-in names no known provider: {}",
-            server.as_deref().unwrap_or("no server")
-        );
+    if let Some(provider) = server.and_then(DnsProvider::from_server) {
+        return CurrentDns::Provider(provider);
     }
 
-    provider.unwrap_or(DnsProvider::Default)
+    if let Some(address) = server.and_then(|server| server.parse().ok()) {
+        return CurrentDns::Custom(address);
+    }
+
+    tracing::debug!(
+        "the DNS drop-in names no server address: {}",
+        server.unwrap_or("no server")
+    );
+
+    CurrentDns::Provider(DnsProvider::Default)
 }
 
 /// hblock writes `# Blocked domains: <count>` into its header.

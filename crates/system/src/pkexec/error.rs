@@ -11,8 +11,6 @@ pub enum HelperError {
     Missing,
     #[error("cannot start the helper")]
     Start(#[source] Arc<std::io::Error>),
-    #[error("the helper gave no answer in time")]
-    TimedOut,
     #[error("the helper's answer is too long")]
     TooLong,
     /// pkexec itself cannot work here, with its own words.
@@ -44,14 +42,12 @@ impl PartialEq for HelperError {
                 },
             ) => code == other_code && words == other_words,
             (Self::Missing, Self::Missing)
-            | (Self::TimedOut, Self::TimedOut)
             | (Self::TooLong, Self::TooLong)
             | (Self::Unreadable, Self::Unreadable)
             | (Self::Stopped, Self::Stopped) => true,
             (
                 Self::Missing
                 | Self::Start(_)
-                | Self::TimedOut
                 | Self::TooLong
                 | Self::Pkexec { words: _ }
                 | Self::Ended { code: _, words: _ }

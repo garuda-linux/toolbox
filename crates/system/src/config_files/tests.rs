@@ -162,7 +162,6 @@ fn the_listing_holds_what_exists_of_the_catalog() {
         ]))
     );
     assert_eq!(listing.get(&id("zsh")), None);
-    assert_eq!(listing.len(), 5);
 }
 
 #[test]

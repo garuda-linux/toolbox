@@ -1,11 +1,8 @@
 //! The diagnostics collectors against the Arch test image
 //! (`ci/arch/Containerfile`): real `systemd-analyze` and `journalctl` without
-//! systemd, the real pacman log, no Garuda tools. They run only with
-//! `TOOLBOX_IT_ARCH=1`, as root and with `/etc/arch-release`, and return at
-//! once elsewhere. Run them with
+//! systemd, the real pacman log, no Garuda tools. They are ignored
+//! elsewhere. Run them with
 //! `scripts/arch-it.sh -p toolbox-system --test arch_diagnostics`.
-
-mod common;
 
 use core::error::Error;
 use std::process::Command;
@@ -34,22 +31,16 @@ fn collect(collector: Collector) -> Result<Outcome, Box<dyn Error>> {
 }
 
 #[test]
+#[ignore = "needs the Arch container"]
 fn garuda_tools_are_not_available_on_plain_arch() -> TestResult {
-    if !common::in_test_image() {
-        return Ok(());
-    }
-
     assert_eq!(collect(Collector::Inxi)?, Outcome::Unavailable);
     assert_eq!(collect(Collector::Health)?, Outcome::Unavailable);
     Ok(())
 }
 
 #[test]
+#[ignore = "needs the Arch container"]
 fn systemd_analyze_without_systemd_fails_with_its_own_words() -> TestResult {
-    if !common::in_test_image() {
-        return Ok(());
-    }
-
     match collect(Collector::SystemdAnalyze)? {
         Outcome::Failed(reason) => assert_ne!(reason.to_string().trim(), ""),
         // Some versions print a partial answer before they give up.
@@ -62,11 +53,8 @@ fn systemd_analyze_without_systemd_fails_with_its_own_words() -> TestResult {
 }
 
 #[test]
+#[ignore = "needs the Arch container"]
 fn the_journal_without_journald_gives_a_clean_answer() -> TestResult {
-    if !common::in_test_image() {
-        return Ok(());
-    }
-
     match collect(Collector::Journal)? {
         // The report may hold colours. What is copied and uploaded may not.
         Outcome::Report(text) => assert!(!toolbox_pty::strip_ansi(&text).contains('\u{1b}')),
@@ -84,11 +72,8 @@ fn the_journal_without_journald_gives_a_clean_answer() -> TestResult {
 }
 
 #[test]
+#[ignore = "needs the Arch container"]
 fn the_real_pacman_log_is_read_from_its_last_run() -> TestResult {
-    if !common::in_test_image() {
-        return Ok(());
-    }
-
     let Outcome::Report(text) = collect(Collector::PacmanLog)? else {
         panic!("the image's pacman log was not read");
     };

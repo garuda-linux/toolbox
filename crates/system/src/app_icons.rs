@@ -1,6 +1,6 @@
 //! App icons from the `AppStream` icon cache, for packages whose name is no
-//! icon of the theme. `archlinux-appstream-data` installs one PNG per app
-//! as `<package>_<icon>.png` in `<root>/<repository>/<size>/`.
+//! icon of the theme. `archlinux-appstream-data` installs one image per app
+//! as `<package>_<icon>.<extension>` in `<root>/<repository>/<size>/`.
 
 #[cfg(test)]
 mod tests;
@@ -36,7 +36,7 @@ pub trait AppIconSource: Send + Sync {
 }
 
 /// [`AppIconSource`] over the `AppStream` icon cache, read once.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct AppStreamIcons {
     /// Every icon by file name, the largest size of a name kept.
     files: BTreeMap<String, PathBuf>,
@@ -45,9 +45,7 @@ pub struct AppStreamIcons {
 impl AppStreamIcons {
     /// Reads the system's icon cache. Blocks on the file system.
     pub fn system() -> Self {
-        let roots: Vec<&Path> = SYSTEM_ROOTS.iter().map(Path::new).collect();
-
-        Self::scan(&roots)
+        Self::scan(&SYSTEM_ROOTS.map(Path::new))
     }
 
     /// Missing folders count as empty.
@@ -68,11 +66,6 @@ impl AppStreamIcons {
     #[cfg(test)]
     pub(crate) fn len(&self) -> usize {
         self.files.len()
-    }
-
-    /// Whether the cache holds no icon (no `AppStream` data installed).
-    pub fn is_empty(&self) -> bool {
-        self.files.is_empty()
     }
 }
 

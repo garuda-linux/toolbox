@@ -10,6 +10,7 @@ use jiff::Timestamp;
 use toolbox_plan::UserName;
 
 use crate::error::{MissingFactError, ProbeError, SourceError, Subject};
+use crate::status::pacman_log::{PACMAN_LOG, PacmanLog, UpdateLogSource as _};
 use crate::{accounts, files};
 
 /// Filesystems an ISO mounts as its root, the writable layer over the
@@ -34,7 +35,7 @@ pub struct Host {
     /// The Garuda edition in lower case (`dr460nized`, `gnome`, …). `None`
     /// on other Arch based systems.
     pub edition: Option<String>,
-    /// A system update finished after the last boot.
+    /// A full system update finished after the last boot.
     pub reboot_pending: bool,
 }
 
@@ -50,13 +51,13 @@ pub trait HostSource: Send + Sync {
     /// when `/proc/self/status` names no user id, or a file read error.
     fn user(&self) -> Result<UserName, ProbeError>;
 
-    /// Whether `/` is the live ISO's overlay. A container runs on an overlay too, so
-    /// inside one this is never the live ISO.
+    /// Whether `/` is the live ISO's overlay. A container runs on an
+    /// overlay too, so inside one this is never the live ISO.
     ///
     /// # Errors
     ///
     /// [`ProbeError::Unavailable`] without a mount table,
-    /// A failed [`ProbeError`] when it lists no root.
+    /// a failed [`ProbeError`] when it lists no root.
     fn is_live_iso(&self) -> Result<bool, ProbeError>;
 
     /// The current desktops, empty outside a desktop session.
@@ -73,12 +74,12 @@ pub trait HostSource: Send + Sync {
     /// A failed [`ProbeError`] when the release file cannot be read.
     fn edition(&self) -> Result<Option<String>, ProbeError>;
 
-    /// Whether a system update finished after the last boot.
+    /// Whether a full system update finished after the last boot.
     ///
     /// # Errors
     ///
     /// [`ProbeError::Unavailable`] when the boot time is unknown,
-    /// A failed [`ProbeError`] when a source cannot be read.
+    /// a failed [`ProbeError`] when a source cannot be read.
     fn is_reboot_pending(&self) -> Result<bool, ProbeError>;
 }
 
@@ -86,14 +87,12 @@ pub trait HostSource: Send + Sync {
 /// folder.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct HostRoots {
-    /// `/`, for the marker files containers leave.
+    /// `/`, for pacman's log and the marker files containers leave.
     pub root: PathBuf,
     /// `/proc`, for the mount table, the boot time and the user id.
     pub proc: PathBuf,
     /// `/usr/lib/garuda`, for `garuda-release`.
     pub garuda_lib: PathBuf,
-    /// `/var/lib/garuda`, for the `last_update` stamp.
-    pub garuda_state: PathBuf,
     /// `/etc`, for the name of the user the app runs as.
     pub etc: PathBuf,
 }
@@ -111,7 +110,6 @@ impl HostRoots {
             root: PathBuf::from("/"),
             proc: PathBuf::from("/proc"),
             garuda_lib: PathBuf::from("/usr/lib/garuda"),
-            garuda_state: PathBuf::from("/var/lib/garuda"),
             etc: PathBuf::from("/etc"),
         }
     }
@@ -171,11 +169,8 @@ where
 {
     fn user(&self) -> Result<UserName, ProbeError> {
         let path = self.roots.proc.join("self/status");
-        let uid = effective_uid(&files::read(&path)?).ok_or_else(|| {
-            ProbeError::Failed(SourceError::Missing(MissingFactError::UserId {
-                path: path.clone(),
-            }))
-        })?;
+        let uid = effective_uid(&files::read(&path)?)
+            .ok_or(SourceError::Missing(MissingFactError::UserId { path }))?;
 
         let passwd = files::read(&self.roots.etc.join("passwd"))?;
 
@@ -186,11 +181,8 @@ where
         let path = self.roots.proc.join("self/mounts");
         let mounts = files::read(&path)?;
 
-        let live = root_is_live(&mounts).ok_or_else(|| {
-            ProbeError::Failed(SourceError::Missing(MissingFactError::Root {
-                path: path.clone(),
-            }))
-        })?;
+        let live =
+            root_is_live(&mounts).ok_or(SourceError::Missing(MissingFactError::Root { path }))?;
 
         Ok(live && !self.in_container()?)
     }
@@ -208,11 +200,21 @@ where
         Ok(release.as_deref().and_then(parse_edition))
     }
 
-    /// Updates write `last_update` when they finish. Without it no update
-    /// ran through Garuda's tools, so nothing waits for a reboot.
+    /// Garuda's stamp `/var/lib/garuda/last_update` is no help: its hook
+    /// also touches it after the install of one package while the synced
+    /// databases know of no update. Without a log nothing waits, and an
+    /// update in the future would ask for a restart until its day comes.
     fn is_reboot_pending(&self) -> Result<bool, ProbeError> {
-        let stamp = self.roots.garuda_state.join("last_update");
-        let Some(updated) = files::modified_optional(&stamp)? else {
+        let log = PacmanLog::new(self.roots.root.join(PACMAN_LOG));
+        let updated = match log.last_update() {
+            Err(
+                ProbeError::Unavailable
+                | ProbeError::Failed(SourceError::Missing(MissingFactError::UpdateAhead { path: _ })),
+            ) => None,
+            read => read?,
+        };
+
+        let Some(updated) = updated else {
             return Ok(false);
         };
 

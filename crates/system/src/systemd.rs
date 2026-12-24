@@ -7,13 +7,17 @@ mod signals;
 #[cfg(test)]
 mod tests;
 
-use std::collections::BTreeMap;
 use std::collections::btree_map::Entry;
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::{Path, PathBuf};
 
 pub use lister::{Systemd, UnitList, UnitLister, ping};
 pub use signals::{OnSignal, RELISTING, SystemUnitSignals, UnitSignals};
 use toolbox_plan::UnitName;
-use toolbox_state::services::{ActiveState, FileState, Reload, UnitInfo};
+use toolbox_state::packages::template_of;
+use toolbox_state::services::{
+    ActiveState, FileState, Reload, USER_UNIT_FOLDER, UnitInfo, unit_description,
+};
 use toolbox_text::OutsideText;
 use zbus::OwnedObjectPath;
 
@@ -21,8 +25,8 @@ const SYSTEMD_DESTINATION: &str = "org.freedesktop.systemd1";
 const MANAGER_PATH: &str = "/org/freedesktop/systemd1";
 const MANAGER_INTERFACE: &str = "org.freedesktop.systemd1.Manager";
 
-/// Services and sockets, the units a user starts and stops.
-const LISTED_TYPES: [&str; 2] = [".service", ".socket"];
+/// Services, sockets and timers, the units a user starts and stops.
+const LISTED_TYPES: [&str; 3] = [".service", ".socket", ".timer"];
 
 /// systemd's "loaded" state for a unit only referenced, without a file.
 const NOT_FOUND: &str = "not-found";
@@ -69,6 +73,9 @@ trait Manager {
     /// Loaded units.
     fn list_units(&self) -> zbus::Result<Vec<ListUnitsRow>>;
 
+    /// The path of a loaded unit.
+    fn get_unit(&self, name: &str) -> zbus::Result<OwnedObjectPath>;
+
     /// Every installed unit file with its state.
     fn list_unit_files(&self) -> zbus::Result<Vec<UnitFileRow>>;
 
@@ -76,12 +83,16 @@ trait Manager {
     fn subscribe(&self) -> zbus::Result<()>;
 }
 
-/// The page's rows: services and sockets that can be acted on, loaded ones
-/// with their states, others from their files only, described by
-/// `describe` from the path of their file. Sorted by name.
+/// The page's rows: loaded units with their states, others from their files
+/// only, described by `describe` from the path of their file. Sorted by name.
+/// A template is among them, as an instance systemd has not loaded is known
+/// only by it. Whoever shows the units leaves templates out.
+///
+/// `started` are the enabled instances. The files name none.
 pub(crate) fn unit_infos(
     units: Vec<ListUnitsRow>,
     files: Vec<UnitFileRow>,
+    started: &BTreeSet<UnitName>,
     describe: impl Fn(&str) -> Option<OutsideText>,
 ) -> Vec<UnitInfo> {
     let file_states = file_states(files);
@@ -95,12 +106,16 @@ pub(crate) fn unit_infos(
         };
 
         if let Entry::Vacant(entry) = infos.entry(name.clone()) {
+            let file = file_states.get(name.as_str());
+
             entry.insert(UnitInfo {
-                file_state: file_states
-                    .get(name.as_str())
-                    .map_or(FileState::Unknown, |file| FileState::parse(&file.state)),
+                file_state: file.map_or_else(
+                    || instance_state(&name, started, &file_states),
+                    |file| FileState::parse(&file.state),
+                ),
+                file: file.map(|file| PathBuf::from(&file.path)),
                 name,
-                description: toolbox_text::plain(&description),
+                description: unit_description(&description),
                 active: ActiveState::parse(&active),
                 sub_state: sub,
                 reload: Reload::Unknown,
@@ -114,16 +129,58 @@ pub(crate) fn unit_infos(
         };
 
         infos.entry(name.clone()).or_insert_with(|| UnitInfo {
-            name,
-            description: describe(&file.path).unwrap_or_else(|| toolbox_text::plain("")),
-            active: ActiveState::Inactive,
-            sub_state: DEAD.to_owned(),
-            file_state: FileState::parse(&file.state),
-            reload: Reload::Unknown,
+            file: Some(PathBuf::from(&file.path)),
+            ..unloaded(name, FileState::parse(&file.state), describe(&file.path))
+        });
+    }
+
+    for name in started {
+        let template = template_of(name).and_then(|name| file_states.get(name.as_str()));
+        let (Some(name), Some(template)) = (listed(name.as_str()), template) else {
+            continue;
+        };
+
+        infos.entry(name.clone()).or_insert_with(|| {
+            let state = instance_state(&name, started, &file_states);
+            unloaded(name, state, describe(&template.path))
         });
     }
 
     infos.into_values().collect()
+}
+
+fn unloaded(name: UnitName, file_state: FileState, description: Option<OutsideText>) -> UnitInfo {
+    UnitInfo {
+        name,
+        description: description.unwrap_or_else(|| toolbox_text::plain("")),
+        active: ActiveState::Inactive,
+        sub_state: DEAD.to_owned(),
+        file_state,
+        reload: Reload::Unknown,
+        file: None,
+    }
+}
+
+/// The state of a unit without a file of its own, as `systemctl is-enabled`
+/// tells it for an instance: an enabled template says nothing about it.
+fn instance_state(
+    unit: &UnitName,
+    started: &BTreeSet<UnitName>,
+    files: &BTreeMap<String, UnitFile>,
+) -> FileState {
+    let Some(template) = template_of(unit).and_then(|name| files.get(name.as_str())) else {
+        return FileState::Unknown;
+    };
+
+    let state = FileState::parse(&template.state);
+
+    if !state.mask().is_on() && started.contains(unit) {
+        FileState::Enabled
+    } else if state == FileState::Enabled {
+        FileState::Disabled
+    } else {
+        state
+    }
 }
 
 /// File by file name, the path of highest precedence. Equal ranks keep
@@ -154,10 +211,14 @@ fn file_states(files: Vec<UnitFileRow>) -> BTreeMap<String, UnitFile> {
         .collect()
 }
 
-/// systemd reads unit files from /etc before /run before /usr. Lower
-/// wins.
+/// systemd reads unit files from /etc and the user's own folder before
+/// /run before /usr. Lower wins.
 fn precedence(path: &str) -> u8 {
-    if path.starts_with("/etc/") {
+    let own = Path::new(path)
+        .parent()
+        .is_some_and(|folder| folder.ends_with(USER_UNIT_FOLDER));
+
+    if own || path.starts_with("/etc/") {
         0
     } else if path.starts_with("/run/") {
         1
@@ -168,14 +229,13 @@ fn precedence(path: &str) -> u8 {
     }
 }
 
-/// The unit, when the page lists it: a valid name of a listed type and
-/// not a template, which cannot start without an instance.
-fn listed(name: &str) -> Option<UnitName> {
-    let stem = LISTED_TYPES
-        .iter()
-        .find_map(|suffix| name.strip_suffix(suffix))?;
+fn is_listed_type(unit: &str) -> bool {
+    LISTED_TYPES.iter().any(|suffix| unit.ends_with(suffix))
+}
 
-    if stem.ends_with('@') {
+/// The unit, when the list has it: a valid name of a listed type.
+fn listed(name: &str) -> Option<UnitName> {
+    if !is_listed_type(name) {
         return None;
     }
 

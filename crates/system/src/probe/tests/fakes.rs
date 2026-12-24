@@ -14,19 +14,22 @@ use toolbox_state::locales::{
     CategoryLocales, CurrentSystemLocale, EnabledLocales, LocaleNames, SupportedLocales,
 };
 use toolbox_state::network::ModuleFacts;
-use toolbox_state::packages::PackageGraph;
+use toolbox_state::packages::{InstalledRivals, OfferedLinks, PackageGraph, UnitOwners};
 use toolbox_state::parts::{
-    AvailableShells, CurrentShells, InstalledPackages, OwnBlacklist, SyncPackages, UserConfigStates,
+    AvailableShells, CurrentShells, InstalledPackages, ListedUnits, ListedUserUnits, OwnBlacklist,
+    SyncPackages, UserConfigStates,
 };
 use toolbox_state::settings::{CurrentDns, CurrentWifiBackend, GarudaUpdateConfig, HblockState};
 
-use super::{accounts, enabled, enabled_user, kernels, masked, masked_user, offered};
+use super::{accounts, booted, enabled, enabled_user, masked, masked_user, offered};
+use crate::packages::PackageScan;
 use crate::probe::Sources;
-use crate::units::{SystemUnitFiles, UserUnitFiles};
+use crate::settings::SettingsSource;
+use crate::units::{SystemUnitFiles, UnitSource, UserUnitFiles};
+use crate::user_configs::UserConfigSource;
 use crate::{
     AccountSource, BootSource, HostSource, KernelSource, LocaleSource, MergeSource, ModuleSource,
-    PackageScan, PackageSource, ProbeError, RouteSource, SettingsSource, UnitSource,
-    UserConfigSource,
+    PackageSource, ProbeError, RouteSource,
 };
 
 /// The package reads of one snapshot, each with the answer the test gave.
@@ -109,6 +112,10 @@ impl PackageSource for FakePackages {
     fn scan(&self) -> Box<dyn PackageScan + '_> {
         Box::new(self.clone())
     }
+
+    fn unit_owners(&self) -> Result<UnitOwners, ProbeError> {
+        self.installed.clone().map(|_| UnitOwners::default())
+    }
 }
 
 impl PackageScan for FakePackages {
@@ -123,6 +130,10 @@ impl PackageScan for FakePackages {
 
     fn offered(&self) -> Result<SyncPackages, ProbeError> {
         self.offered.clone()
+    }
+
+    fn links(&self) -> Result<(Arc<OfferedLinks>, InstalledRivals), ProbeError> {
+        Err(ProbeError::Unavailable)
     }
 
     fn linux_packages(&self) -> Result<LinuxPackages, ProbeError> {
@@ -272,13 +283,15 @@ impl RouteSource for FakeRoute {
 pub fn sources(packages: FakePackages, host: FakeHost) -> Sources {
     Sources {
         packages: Arc::new(packages),
-        kernels: Arc::new(kernels()),
+        kernels: Arc::new(FakeKernels {
+            running: Ok(booted()),
+        }),
         locales: Arc::new(FakeLocales(Ok(EnabledLocales::default()))),
         units: Arc::new(units()),
         accounts: Arc::new(FakeAccounts(Ok(accounts()))),
         host: Arc::new(host),
         settings: Arc::new(FakeSettings {
-            dns: Ok(CurrentDns(DnsProvider::Quad9)),
+            dns: Ok(CurrentDns::Provider(DnsProvider::Quad9)),
             garuda_update: Ok(GarudaUpdateConfig::default()),
         }),
         boot: Arc::new(FakeBoot),
@@ -295,10 +308,16 @@ pub fn units() -> FakeUnits {
         system: Ok(SystemUnitFiles {
             enabled: enabled(),
             masked: masked(),
+            listed: listed(),
         }),
         user: Ok(UserUnitFiles {
             enabled: enabled_user(),
             masked: masked_user(),
+            listed: ListedUserUnits(enabled_user().0),
         }),
     }
+}
+
+pub fn listed() -> ListedUnits {
+    ListedUnits(enabled().0.union(&masked().0).cloned().collect())
 }

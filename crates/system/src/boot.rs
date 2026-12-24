@@ -1,10 +1,7 @@
-//! What the Boot options page reads: `/etc/default/grub`, the installed
-//! Plymouth themes with the one in use, whether the machine is a virtual
-//! one, and the boot menu of `grub.cfg`.
-//!
-//! The first three are parts of the snapshot. The menu is not: `grub.cfg`
-//! is usually root's alone, so reading it may start the root helper, which
-//! only happens when the page asks.
+//! What the Boot options page reads. The boot menus of GRUB and
+//! systemd-boot are no parts of the snapshot: their files are usually
+//! root's alone, so reading one may start the root helper, which only
+//! happens when the page asks.
 
 #[cfg(test)]
 mod tests;
@@ -22,15 +19,16 @@ use toolbox_plan::procedure::Program;
 use toolbox_plan::protocol::{MAX_LINE_BYTES, ReadKind};
 use toolbox_plan::sdboot::SdBootMenu;
 use toolbox_plan::{
-    EFI_FIRMWARE, GRUB_CONFIG, GRUB_DEFAULTS, GrubMenu, GrubPlatform, GrubState, PlymouthTheme,
+    EFI_FIRMWARE, GRUB_CONFIG, GRUB_DEFAULTS, GrubMenu, GrubPlatform, GrubState, PlymouthTheme, ini,
 };
 use toolbox_state::boot::{BootLoader, CurrentGrub, KernelCmdline, Machine, PlymouthState};
 
 use crate::diagnostics::HelperReads;
-use crate::error::{ProbeError, SourceError, from_io};
+use crate::error::{MissingFactError, ProbeError, SourceError, Subject};
 use crate::pkexec::{self, HelperError, HelperRun, Refusal};
 use crate::{command, files};
 
+const GRUB_MKCONFIG: &str = "usr/bin/grub-mkconfig";
 const PLYMOUTH_THEMES: &str = "usr/share/plymouth/themes";
 /// The administrator's choice, then the distribution's.
 const PLYMOUTH_CONFIGS: [&str; 2] = [
@@ -44,7 +42,8 @@ pub trait BootSource: Send + Sync {
     /// # Errors
     ///
     /// [`ProbeError::Unavailable`] without the file (GRUB is not the boot
-    /// loader), a failed [`ProbeError`] when it cannot be read.
+    /// loader), a failed [`ProbeError`] when it cannot be read, or
+    /// when it is gone from a system that boots with GRUB.
     fn grub(&self) -> Result<CurrentGrub, ProbeError>;
 
     /// The installed Plymouth themes and the one in use.
@@ -120,7 +119,6 @@ impl fmt::Debug for SystemBootMenu {
 }
 
 impl SystemBoot {
-    /// The running system.
     #[must_use = "the adapter does nothing until asked"]
     pub fn system() -> Self {
         Self::new(
@@ -138,30 +136,56 @@ impl SystemBoot {
         }
     }
 
+    /// A system with GRUB's programs and a menu they wrote, and no other
+    /// loader that started it, lost the file at `path`. Any other system
+    /// without it boots with something else.
+    fn without_defaults(&self, path: &Path) -> ProbeError {
+        let other_loader = matches!(self.loader(), Ok(BootLoader::SystemdBoot));
+        let written = [GRUB_CONFIG, GRUB_MKCONFIG]
+            .iter()
+            .all(|file| self.root.join(file).exists());
+
+        if other_loader || !written {
+            return ProbeError::Unavailable;
+        }
+
+        ProbeError::Failed(SourceError::Io {
+            what: Subject::Data(path.display().to_string()),
+            error: Arc::new(io::ErrorKind::NotFound.into()),
+        })
+    }
+
     /// The theme a Plymouth config names, when it is installed.
-    fn named_theme(&self, config: &str, installed: &[PlymouthTheme]) -> Option<PlymouthTheme> {
-        files::read_optional(&self.root.join(config))
-            .ok()
-            .flatten()
+    fn named_theme(
+        &self,
+        config: &str,
+        installed: &[PlymouthTheme],
+    ) -> Result<Option<PlymouthTheme>, ProbeError> {
+        Ok(files::read_optional(&self.root.join(config))?
             .and_then(|text| theme_of(&text))
-            .filter(|theme| installed.contains(theme))
+            .filter(|theme| installed.contains(theme)))
     }
 }
 
 impl BootSource for SystemBoot {
     fn grub(&self) -> Result<CurrentGrub, ProbeError> {
-        files::read(&self.root.join(GRUB_DEFAULTS)).map(|text| CurrentGrub(GrubState::read(&text)))
+        let path = self.root.join(GRUB_DEFAULTS);
+        let Some(text) = files::read_optional(&path)? else {
+            return Err(self.without_defaults(&path));
+        };
+
+        if is_no_grub_file(&text) {
+            return Err(SourceError::Missing(MissingFactError::Entries { path }).into());
+        }
+
+        Ok(CurrentGrub(GrubState::read(&text)))
     }
 
     /// A theme is a folder with a `<name>.plymouth` file of its name, as
     /// `plymouth-set-default-theme --list` takes it.
     fn plymouth(&self) -> Result<PlymouthState, ProbeError> {
-        let folder = self.root.join(PLYMOUTH_THEMES);
-        let entries =
-            std::fs::read_dir(&folder).map_err(|error| from_io(folder.display(), error))?;
-
-        let mut themes: Vec<PlymouthTheme> = entries
-            .filter_map(Result::ok)
+        let mut themes: Vec<PlymouthTheme> = files::entries(&self.root.join(PLYMOUTH_THEMES))?
+            .into_iter()
             .filter_map(|entry| {
                 let name = entry.file_name().into_string().ok()?;
 
@@ -178,7 +202,8 @@ impl BootSource for SystemBoot {
 
         let current = PLYMOUTH_CONFIGS
             .into_iter()
-            .find_map(|config| self.named_theme(config, &themes));
+            .find_map(|config| self.named_theme(config, &themes).transpose())
+            .transpose()?;
 
         Ok(PlymouthState { themes, current })
     }
@@ -186,7 +211,7 @@ impl BootSource for SystemBoot {
     /// `--vm` leaves containers out: it exits with 0 and names the
     /// hypervisor only in a virtual machine.
     fn virtual_machine(&self) -> Result<Machine, ProbeError> {
-        let finished = command::run(self.detect_virt.as_os_str(), &["--vm"])?;
+        let finished = command::run_local(self.detect_virt.as_os_str(), &["--vm"])?;
         let named = !matches!(finished.stdout.trim(), "" | "none");
 
         Ok(if finished.status.success() && named {
@@ -206,7 +231,6 @@ impl BootSource for SystemBoot {
 }
 
 impl SystemBootMenu {
-    /// The running system.
     #[must_use = "the adapter does nothing until asked"]
     pub fn system(helper: Arc<dyn HelperReads>) -> Self {
         Self::new(Path::new("/"), helper)
@@ -236,7 +260,7 @@ impl SystemBootMenu {
             HelperRun::Answered(line) => {
                 parse(line.trim_end()).map_or(MenuRead::Unknown(HelperError::Unreadable), wrap)
             }
-            HelperRun::Refused(refusal) => MenuRead::Refused(refusal),
+            HelperRun::Refused(refusal) => MenuRead::Refused(refusal.into()),
             HelperRun::Failed(reason) => MenuRead::Unknown(reason),
             HelperRun::Cancelled => MenuRead::Cancelled,
         }
@@ -274,17 +298,21 @@ pub fn grub_platform(root: &Path) -> GrubPlatform {
     GrubPlatform::from_efi_firmware(root.join(EFI_FIRMWARE).is_dir())
 }
 
-/// The `Theme=` of a Plymouth config, whatever its section.
-fn theme_of(config: &str) -> Option<PlymouthTheme> {
-    let name = config
+/// The file is a shell script, so any line may stand in it. One that has
+/// lines and names no variable of GRUB in any, not even in a comment, is
+/// something else. An empty file is one with GRUB's defaults.
+fn is_no_grub_file(text: &str) -> bool {
+    let says_something = text
         .lines()
         .map(str::trim)
-        .filter(|line| !line.starts_with('#'))
-        .find_map(|line| {
-            let (key, value) = line.split_once('=')?;
+        .any(|line| !line.is_empty() && !line.starts_with('#'));
 
-            (key.trim() == "Theme").then(|| value.trim().to_owned())
-        })?;
+    says_something && !text.contains("GRUB_")
+}
+
+/// The `Theme=` of a Plymouth config, whatever its section.
+fn theme_of(config: &str) -> Option<PlymouthTheme> {
+    let (_, _, name) = ini::entries(config).find(|&(_, key, _)| key == "Theme")?;
 
     PlymouthTheme::new(name).ok()
 }

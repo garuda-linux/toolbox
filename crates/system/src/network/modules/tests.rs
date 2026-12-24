@@ -1,4 +1,5 @@
 use std::fs;
+use std::os::unix::fs::PermissionsExt as _;
 
 use tempfile::TempDir;
 use toolbox_plan::{KernelModule, Toggle, set_blacklisted};
@@ -6,7 +7,7 @@ use toolbox_state::network::{Category, ModuleFacts};
 
 use super::{ModuleSource as _, SystemModules};
 use crate::ProbeError;
-use crate::test_support::write;
+use crate::test_support::{running_as_root, write};
 
 const RELEASE: &str = include_str!("fixtures/osrelease");
 const PROC_MODULES: &str = include_str!("fixtures/proc-modules");
@@ -231,8 +232,6 @@ fn a_stray_byte_in_a_conf_file_hides_no_blacklist() {
     );
 }
 
-/// After a kernel update the running kernel's folder is gone until the
-/// restart.
 #[test]
 fn a_running_kernel_without_its_folder_has_no_loadable_modules() {
     let (root, modules) = system();
@@ -283,5 +282,30 @@ fn a_file_name_with_hidden_characters_is_shown_without_them() {
             "/etc/modprobe.d/blacklist.conf".to_owned(),
             false
         )]
+    );
+}
+
+/// Read as empty, its blacklist lines would show the module as free.
+#[test]
+fn a_conf_file_that_cannot_be_read_fails_the_facts() {
+    // Root opens every file, so the question cannot be asked as root.
+    if running_as_root() {
+        return;
+    }
+
+    let (root, modules) = system();
+    let conf = root.path().join("etc/modprobe.d/blacklist.conf");
+
+    write(
+        root.path(),
+        "etc/modprobe.d/blacklist.conf",
+        "blacklist pcspkr\n",
+    );
+    fs::set_permissions(&conf, fs::Permissions::from_mode(0o000)).unwrap();
+
+    assert!(
+        matches!(modules.facts(), Err(ProbeError::Failed(_))),
+        "{:?}",
+        modules.facts()
     );
 }

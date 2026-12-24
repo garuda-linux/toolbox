@@ -32,9 +32,10 @@ impl System {
     pub fn new(repos: &[&str]) -> Self {
         let folder = tempfile::tempdir().unwrap();
         let root = folder.path();
-        let sections = repos
-            .iter()
-            .fold(String::new(), |text, repo| text + "[" + repo + "]\n");
+        let mut sections = String::new();
+        for repo in repos {
+            sections.extend(["[", *repo, "]\n"]);
+        }
 
         fs::write(
             root.join("pacman.conf"),
@@ -57,7 +58,7 @@ impl System {
         self.folder.path().join("db")
     }
 
-    fn local(&self) -> PathBuf {
+    pub fn local(&self) -> PathBuf {
         let local = self.db().join("local");
 
         fs::create_dir_all(&local).unwrap();
@@ -97,6 +98,15 @@ impl System {
         self.sync_full(repo, &full);
     }
 
+    /// Replaces the database file of `repo`.
+    pub fn sync_bytes(&self, repo: &str, bytes: &[u8]) {
+        fs::write(self.sync_file(repo), bytes).unwrap();
+    }
+
+    pub fn sync_file(&self, repo: &str) -> PathBuf {
+        self.db().join("sync").join(format!("{repo}.db"))
+    }
+
     pub fn path(&self) -> &Path {
         self.folder.path()
     }
@@ -124,7 +134,7 @@ impl System {
         let path = self.db().join("local").join(entry).join("desc");
         let desc = fs::read_to_string(&path).unwrap();
 
-        fs::write(path, desc + extra).unwrap();
+        fs::write(path, format!("{desc}{extra}")).unwrap();
     }
 
     /// Replaces `from` by `to` in the copied `desc` of an installed entry.
@@ -136,19 +146,18 @@ impl System {
     }
 
     pub fn sync_full(&self, repo: &str, packages: &[(&str, &str, &str)]) {
-        let sync = self.db().join("sync");
         let files: Vec<(String, String)> = packages
             .iter()
             .map(|(package, version, extra)| {
                 (
                     format!("{package}-{version}/desc"),
-                    desc(package, version) + extra,
+                    format!("{}{extra}", desc(package, version)),
                 )
             })
             .collect();
 
-        fs::create_dir_all(&sync).unwrap();
-        fs::write(sync.join(format!("{repo}.db")), tar(&files)).unwrap();
+        fs::create_dir_all(self.db().join("sync")).unwrap();
+        self.sync_bytes(repo, &tar(&files));
     }
 }
 

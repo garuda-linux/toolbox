@@ -1,17 +1,15 @@
-use core::time::Duration;
-use std::ffi::OsString;
-use std::fs::{self, File};
-use std::path::Path;
-use std::time::SystemTime;
+use std::fs;
 
 use tempfile::TempDir;
 use toolbox_plan::UserName;
+use toolbox_plan::testing::env;
 
 use super::{
     HostRoots, HostSource as _, SystemHost, parse_boot_time, parse_desktops, parse_edition,
     root_is_live,
 };
 use crate::ProbeError;
+use crate::status::pacman_log::PACMAN_LOG;
 
 /// The live ISO session, whose root is the overlay `garuda-live`.
 const OVERLAY: &str = include_str!("fixtures/live/proc-self-mounts");
@@ -26,47 +24,28 @@ const OS_RELEASE: &str = crate::testing::host::OS_RELEASE;
 /// The Lima VM's accounts: `user` is 1000, `guest` 1001, `nopass` 1002.
 const PASSWD: &str = toolbox_plan::testing::accounts::PASSWD;
 
-fn env(pairs: &[(&str, &str)]) -> impl Fn(&str) -> Option<OsString> + Send + Sync + use<> {
-    let pairs: Vec<(String, String)> = pairs
-        .iter()
-        .map(|(key, value)| ((*key).to_owned(), (*value).to_owned()))
-        .collect();
-
-    move |key| {
-        pairs
-            .iter()
-            .find(|(name, _)| name == key)
-            .map(|(_, value)| OsString::from(value))
-    }
-}
-
 fn system() -> (TempDir, HostRoots) {
     let root = tempfile::tempdir().unwrap();
     let roots = HostRoots {
         root: root.path().to_path_buf(),
         proc: root.path().join("proc"),
         garuda_lib: root.path().join("usr/lib/garuda"),
-        garuda_state: root.path().join("var/lib/garuda"),
         etc: root.path().join("etc"),
     };
 
-    for folder in [
-        &roots.proc,
-        &roots.garuda_lib,
-        &roots.garuda_state,
-        &roots.etc,
-    ] {
+    for folder in [&roots.proc, &roots.garuda_lib, &roots.etc] {
         fs::create_dir_all(folder).unwrap();
     }
 
     (root, roots)
 }
 
-fn touch(path: &Path, seconds: u64) {
-    File::create(path)
-        .unwrap()
-        .set_modified(SystemTime::UNIX_EPOCH + Duration::from_secs(seconds))
-        .unwrap();
+/// The VM's log, whose only full upgrade ended 30 seconds after
+/// [`BOOTED`].
+fn write_log(roots: &HostRoots) {
+    let log = roots.root.join(PACMAN_LOG);
+    fs::create_dir_all(log.parent().unwrap()).unwrap();
+    fs::write(log, toolbox_state::testing::status::pacman_log::PACMAN_LOG).unwrap();
 }
 
 /// No capture has an aufs root, so the live root line is renamed to one.
@@ -278,17 +257,50 @@ fn the_edition_is_optional() {
 fn an_update_after_boot_needs_a_reboot() {
     let (_root, roots) = system();
     let host = SystemHost::new(roots.clone(), env(&[]));
+    write_log(&roots);
     fs::write(roots.proc.join("stat"), STAT).unwrap();
 
-    touch(&roots.garuda_state.join("last_update"), BOOTED + 1000);
     assert_eq!(host.is_reboot_pending(), Ok(true));
+}
 
-    touch(&roots.garuda_state.join("last_update"), BOOTED - 1000);
+/// Booted a minute after the upgrade in the VM's log. The packages it
+/// installed later touched Garuda's `last_update`, as its hook does when
+/// the synced databases know of no update.
+#[test]
+fn packages_installed_after_boot_need_no_reboot() {
+    let (_root, roots) = system();
+    let host = SystemHost::new(roots.clone(), env(&[]));
+    write_log(&roots);
+    let state = roots.root.join("var/lib/garuda");
+    fs::create_dir_all(&state).unwrap();
+    fs::write(state.join("last_update"), "").unwrap();
+    let later = (BOOTED + 90).to_string();
+    let stat = STAT.replacen(&BOOTED.to_string(), &later, 1);
+    fs::write(roots.proc.join("stat"), stat).unwrap();
+
+    assert_eq!(host.is_reboot_pending(), Ok(false));
+}
+
+/// The VM's log moved to the year 2199, as a clock that was wrong during the
+/// upgrade writes it.
+#[test]
+fn an_update_in_the_future_asks_for_no_reboot() {
+    let (_root, roots) = system();
+    let host = SystemHost::new(roots.clone(), env(&[]));
+    write_log(&roots);
+    let log = roots.root.join(PACMAN_LOG);
+    let moved = fs::read_to_string(&log)
+        .unwrap()
+        .replace("[2026-", "[2199-");
+
+    fs::write(&log, moved).unwrap();
+    fs::write(roots.proc.join("stat"), STAT).unwrap();
+
     assert_eq!(host.is_reboot_pending(), Ok(false));
 }
 
 #[test]
-fn no_update_stamp_means_no_reboot() {
+fn no_log_means_no_reboot() {
     let (_root, roots) = system();
     let host = SystemHost::new(roots, env(&[]));
 
@@ -297,10 +309,10 @@ fn no_update_stamp_means_no_reboot() {
 
 /// The VM's `/proc/stat` cut before its `btime` line.
 #[test]
-fn an_update_stamp_without_boot_time_is_not_judged() {
+fn an_update_without_boot_time_is_not_judged() {
     let (_root, roots) = system();
     let host = SystemHost::new(roots.clone(), env(&[]));
-    touch(&roots.garuda_state.join("last_update"), BOOTED + 1000);
+    write_log(&roots);
 
     assert_eq!(host.is_reboot_pending(), Err(ProbeError::Unavailable));
 

@@ -1,10 +1,13 @@
 use core::time::Duration;
 use std::io;
+use std::os::unix::net::UnixStream;
 use std::sync::Arc;
 
-use zbus::fdo;
+use futures_lite::StreamExt as _;
+use zbus::connection::Builder;
+use zbus::{Connection, Guid, MatchRule, MessageStream, fdo};
 
-use super::client::bounded;
+use super::client::{bounded, subscribe};
 use super::{CALL_TIMEOUT, CallError};
 
 const LONGER: Duration = Duration::from_secs(15);
@@ -92,7 +95,7 @@ fn errors_without_a_name_keep_their_text() {
 
 /// The log and the window's fallback read these words.
 #[test]
-fn a_failure_reads_as_before() {
+fn a_failure_names_its_cause() {
     let described = CallError::Failed {
         name: "org.freedesktop.DBus.Error.Failed".to_owned(),
         description: Some("busy".to_owned()),
@@ -121,7 +124,6 @@ fn a_failure_reads_as_before() {
     );
 }
 
-/// zbus's own `PartialEq` finds an I/O error unequal to itself.
 #[test]
 fn a_bus_error_equals_itself() {
     let error = CallError::Bus {
@@ -151,5 +153,77 @@ fn an_unexpected_answer_says_what_did_not_fit_and_equals_itself() {
             name: "unexpected properties".to_owned(),
             description: Some(words),
         }
+    );
+}
+
+/// A machine without NetworkManager answers every read with a missing
+/// service, which says nothing about the connection the unit lists share.
+#[test]
+fn only_a_timeout_or_the_bus_s_own_error_blames_the_connection() {
+    let missing = CallError::from(zbus::Error::FDO(Box::new(fdo::Error::ServiceUnknown(
+        "org.freedesktop.NetworkManager".to_owned(),
+    ))));
+
+    let broken = CallError::from(zbus::Error::InputOutput(Arc::new(io::Error::from(
+        io::ErrorKind::BrokenPipe,
+    ))));
+
+    assert!(!missing.of_the_connection());
+    assert!(!CallError::Denied.of_the_connection());
+    assert!(
+        !CallError::Failed {
+            name: "org.freedesktop.NetworkManager.UnknownDevice".to_owned(),
+            description: None,
+        }
+        .of_the_connection()
+    );
+    assert!(broken.of_the_connection());
+    assert!(
+        CallError::TimedOut {
+            after: CALL_TIMEOUT
+        }
+        .of_the_connection()
+    );
+}
+
+/// A bus that greets its client and then answers nothing more.
+async fn greeting_bus() -> (Connection, MessageStream) {
+    let (server, client) = UnixStream::pair().unwrap();
+    let bus = async {
+        let mut calls = Builder::unix_stream(server)
+            .server(Guid::generate())
+            .p2p()
+            .build_message_stream()
+            .await
+            .unwrap();
+
+        let hello = calls.next().await.unwrap().unwrap();
+        Connection::from(&calls)
+            .reply(&hello.header(), &":1.1")
+            .await
+            .unwrap();
+        calls
+    };
+
+    let (calls, client) = tokio::join!(bus, Builder::unix_stream(client).build());
+    (client.unwrap(), calls)
+}
+
+#[tokio::test]
+async fn a_subscription_the_bus_never_confirms_times_out() {
+    let (client, _calls) = greeting_bus().await;
+    let rule = MatchRule::builder()
+        .msg_type(zbus::message::Type::Signal)
+        .build()
+        .unwrap();
+
+    tokio::time::pause();
+    let subscribed = tokio::time::timeout(LONGER, subscribe(&client, rule)).await;
+
+    assert_eq!(
+        subscribed.map(Result::err),
+        Ok(Some(CallError::TimedOut {
+            after: CALL_TIMEOUT
+        }))
     );
 }

@@ -5,7 +5,6 @@
 #[cfg(test)]
 mod tests;
 
-use core::mem::discriminant;
 use core::sync::atomic::AtomicBool;
 use core::time::Duration;
 use std::io;
@@ -64,9 +63,12 @@ pub enum StartError {
 
 pub trait MirrorRanking: Send + Sync {
     /// Blocks for minutes, so call it off the GUI thread. Setting `cancel`
-    /// kills rate-mirrors and returns [`RankError::Cancelled`].
+    /// kills rate-mirrors.
     ///
     /// # Errors
+    ///
+    /// [`RankError::Cancelled`] after a cancel, else why there is no
+    /// ranked list.
     fn rank(&self, cancel: &Arc<AtomicBool>) -> Result<Mirrorlist, RankError>;
 }
 
@@ -94,11 +96,28 @@ impl MirrorRanking for RateMirrors {
     }
 }
 
-/// An I/O error has no equality of its own, so two problems count as equal
-/// when they are of one kind and read the same.
+/// An I/O error has no equality of its own, so its kind decides.
 impl PartialEq for RankError {
     fn eq(&self, other: &Self) -> bool {
-        discriminant(self) == discriminant(other) && self.to_string() == other.to_string()
+        match (self, other) {
+            (Self::TimedOut, Self::TimedOut)
+            | (Self::Cancelled, Self::Cancelled)
+            | (Self::TooLarge, Self::TooLarge) => true,
+            (Self::NotStarted(ours), Self::NotStarted(theirs)) => ours == theirs,
+            (Self::Failed(ours), Self::Failed(theirs)) => ours == theirs,
+            (Self::Unreadable(ours), Self::Unreadable(theirs)) => ours.kind() == theirs.kind(),
+            (Self::Invalid(ours), Self::Invalid(theirs)) => ours == theirs,
+            (
+                Self::TimedOut
+                | Self::Cancelled
+                | Self::TooLarge
+                | Self::NotStarted(_)
+                | Self::Failed(_)
+                | Self::Unreadable(_)
+                | Self::Invalid(_),
+                _,
+            ) => false,
+        }
     }
 }
 
@@ -107,7 +126,11 @@ impl Eq for RankError {}
 /// As [`RankError`]'s.
 impl PartialEq for StartError {
     fn eq(&self, other: &Self) -> bool {
-        discriminant(self) == discriminant(other) && self.to_string() == other.to_string()
+        match (self, other) {
+            (Self::Missing, Self::Missing) | (Self::Panicked, Self::Panicked) => true,
+            (Self::Failed(ours), Self::Failed(theirs)) => ours.kind() == theirs.kind(),
+            (Self::Missing | Self::Panicked | Self::Failed(_), _) => false,
+        }
     }
 }
 

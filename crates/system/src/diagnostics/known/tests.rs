@@ -1,9 +1,10 @@
 use std::fs;
 use std::path::Path;
 
-use toolbox_plan::UserName;
+use toolbox_state::diagnostics::KnownUser;
 
-use super::{KnownRoots, known};
+use super::{KnownRoots, known, user_of};
+use crate::host::{HostRoots, SystemHost};
 
 const HOSTNAME: &str = include_str!("../fixtures/installed/proc/hostname");
 const PRODUCT_SERIAL: &str = include_str!("../fixtures/installed/dmi/product_serial");
@@ -28,14 +29,30 @@ fn machine(root: &Path, product_serial: &str) -> KnownRoots {
 fn the_vm_names_its_host_and_has_no_serial() {
     let folder = tempfile::tempdir().expect("a temporary folder");
     let roots = machine(folder.path(), PRODUCT_SERIAL);
-    let user = UserName::new("user").expect("a valid name");
+    let user = KnownUser::Named("user".to_owned());
 
-    let known = known(&roots, Some(&user), Some(Path::new("/home/user")));
+    let known = known(&roots, user.clone(), Some(Path::new("/home/user")));
 
     assert_eq!(known.host.as_deref(), Some("lima-garuda-toolbox-it"));
-    assert_eq!(known.user.as_deref(), Some("user"));
+    assert_eq!(known.user, user);
     assert_eq!(known.home.as_deref(), Some("/home/user"));
     assert!(known.serials.is_empty(), "{:?}", known.serials);
+}
+
+#[test]
+fn a_user_without_an_entry_is_unread() {
+    let folder = tempfile::tempdir().expect("a temporary folder");
+    let roots = HostRoots {
+        root: folder.path().to_owned(),
+        proc: folder.path().join("proc"),
+        garuda_lib: folder.path().join("garuda"),
+        etc: folder.path().join("etc"),
+    };
+
+    assert_eq!(
+        user_of(&SystemHost::new(roots, |_| None)),
+        KnownUser::Unread
+    );
 }
 
 #[test]
@@ -45,7 +62,7 @@ fn a_filled_in_serial_is_known() {
     // Changed: the VM's empty product serial filled in, as real hardware has it.
     let roots = machine(folder.path(), "PF2ABCDE\n");
 
-    let known = known(&roots, None, None);
+    let known = known(&roots, KnownUser::Unasked, None);
 
     assert_eq!(known.serials, ["PF2ABCDE"]);
 }
@@ -58,7 +75,7 @@ fn placeholder_serials_and_missing_files_are_left_out() {
     let mut roots = machine(folder.path(), "To Be Filled By O.E.M.\n");
     roots.hostname = folder.path().join("missing");
 
-    let known = known(&roots, None, None);
+    let known = known(&roots, KnownUser::Unasked, None);
 
     assert!(known.serials.is_empty(), "{:?}", known.serials);
     assert_eq!(known.host, None);

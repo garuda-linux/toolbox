@@ -57,7 +57,7 @@ pub trait HealthSource: Send + Sync {
     /// # Errors
     ///
     /// [`ProbeError::Unavailable`] without the program,
-    /// A failed [`ProbeError`] when it fails or prints no report.
+    /// a failed [`ProbeError`] when it fails or prints no report.
     fn issues(&self) -> Result<Vec<HealthIssue>, ProbeError>;
 }
 

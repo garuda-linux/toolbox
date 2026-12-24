@@ -20,20 +20,12 @@ use std::{fs, io};
 use jiff::ZonedDateTime;
 use toolbox_catalog::SkelEntry;
 
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+/// How many files and folders a reset wrote in the home, and how many of
+/// them replaced one it backed up.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) struct ResetReport {
-    /// The files and folders written in the home, in catalog order.
-    pub copied: Vec<PathBuf>,
-    pub backups: Vec<Backup>,
-    pub skipped: Vec<PathBuf>,
-    /// The targets equal to their skel copy, neither backed up nor copied.
-    pub unchanged: Vec<PathBuf>,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) struct Backup {
-    pub target: PathBuf,
-    pub backup: PathBuf,
+    pub copied: usize,
+    pub backups: usize,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -88,7 +80,7 @@ pub(crate) fn reset(
                 check_inside(home, &real_home, relative)?;
                 present.push(relative);
             }
-            Err(error) if error.kind() == io::ErrorKind::NotFound => report.skipped.push(source),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {}
             Err(error) => return Err(io_error(&source, error)),
         }
     }
@@ -99,15 +91,11 @@ pub(crate) fn reset(
         let target = home.join(relative);
 
         if same(&skel_root.join(relative), &target) {
-            report.unchanged.push(target);
             continue;
         }
 
-        if let Some(backup) = back_up(&target, &stamp)? {
-            report.backups.push(Backup {
-                target: target.clone(),
-                backup,
-            });
+        if back_up(&target, &stamp)? {
+            report.backups += 1;
         }
 
         if let Some(parent) = target.parent() {
@@ -116,7 +104,7 @@ pub(crate) fn reset(
 
         copy(&skel_root.join(relative), &target)?;
         tracing::info!("reset {} from the skel defaults", target.display());
-        report.copied.push(target);
+        report.copied += 1;
     }
 
     Ok(report)
@@ -153,10 +141,11 @@ fn check_inside(home: &Path, real_home: &Path, relative: &Path) -> Result<(), Sk
     Ok(())
 }
 
-fn back_up(target: &Path, stamp: &str) -> Result<Option<PathBuf>, SkelError> {
+/// Whether there was a file or folder to back up.
+fn back_up(target: &Path, stamp: &str) -> Result<bool, SkelError> {
     match fs::symlink_metadata(target) {
         Ok(_) => {}
-        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(false),
         Err(error) => return Err(io_error(target, error)),
     }
 
@@ -179,7 +168,7 @@ fn back_up(target: &Path, stamp: &str) -> Result<Option<PathBuf>, SkelError> {
 
     fs::rename(target, &backup).map_err(|error| io_error(target, error))?;
     tracing::info!("backed up {} to {}", target.display(), backup.display());
-    Ok(Some(backup))
+    Ok(true)
 }
 
 fn copy(source: &Path, target: &Path) -> Result<(), SkelError> {

@@ -1,19 +1,20 @@
 //! The running kernel, the boot time, the space on the root file system
 //! and the size of pacman's package cache, from files a user may read.
 
+use std::collections::BTreeSet;
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use jiff::Timestamp;
+use toolbox_fs::absent_as_none;
+use toolbox_plan::PackageName;
+use toolbox_plan::procedure::{DATABASE_LOCK, PACKAGE_CACHE};
 
+use super::cache;
 use crate::error::{ProbeError, SourceError, Subject, from_io};
 use crate::files;
 use crate::host::boot_time;
 use crate::kernels::running_release;
-
-/// pacman's default `CacheDir`. Another one in `pacman.conf` is rare
-/// enough that the row may miss it.
-const PACKAGE_CACHE: &str = "var/cache/pacman/pkg";
 
 /// The size and the free space of a file system, in bytes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -46,13 +47,22 @@ pub trait MachineSource: Send + Sync {
     /// A failed [`ProbeError`] when the file system gives no answer.
     fn disk(&self) -> Result<DiskSpace, ProbeError>;
 
-    /// The bytes of the files in pacman's package cache.
+    /// The bytes a clean-up of pacman's package cache frees, while
+    /// `installed` are the installed packages.
     ///
     /// # Errors
     ///
     /// [`ProbeError::Unavailable`] without the cache folder,
-    /// A failed [`ProbeError`] when it cannot be listed.
-    fn package_cache(&self) -> Result<u64, ProbeError>;
+    /// a failed [`ProbeError`] when it cannot be listed.
+    fn package_cache(&self, installed: &BTreeSet<PackageName>) -> Result<u64, ProbeError>;
+
+    /// Whether pacman's lock file is there, held by a running pacman or
+    /// left behind by a killed one.
+    ///
+    /// # Errors
+    ///
+    /// A failed [`ProbeError`] when its folder cannot be searched.
+    fn database_locked(&self) -> Result<bool, ProbeError>;
 }
 
 /// [`MachineSource`] from the files below a root folder.
@@ -99,20 +109,15 @@ impl MachineSource for SystemMachine {
         })
     }
 
-    fn package_cache(&self) -> Result<u64, ProbeError> {
-        folder_size(&self.root.join(PACKAGE_CACHE))
+    fn package_cache(&self, installed: &BTreeSet<PackageName>) -> Result<u64, ProbeError> {
+        cache::freed(&self.root.join(PACKAGE_CACHE), installed)
     }
-}
 
-/// The bytes of the plain files right in `folder`. pacman keeps its
-/// downloads there, a sub folder holds partial downloads only.
-fn folder_size(folder: &Path) -> Result<u64, ProbeError> {
-    let entries = fs::read_dir(folder).map_err(|error| from_io(folder.display(), error))?;
+    fn database_locked(&self) -> Result<bool, ProbeError> {
+        let lock = self.root.join(DATABASE_LOCK);
 
-    Ok(entries
-        .filter_map(Result::ok)
-        .filter_map(|entry| entry.metadata().ok())
-        .filter(fs::Metadata::is_file)
-        .map(|metadata| metadata.len())
-        .sum())
+        absent_as_none(fs::symlink_metadata(&lock))
+            .map(|found| found.is_some())
+            .map_err(|error| from_io(lock.display(), error))
+    }
 }

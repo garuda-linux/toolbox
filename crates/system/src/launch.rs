@@ -1,6 +1,6 @@
 //! Starting a program as the user, in its own process group, and waiting for
-//! its end. The caller decides where its stderr goes, a program's stdin and
-//! stdout are closed.
+//! its end. The caller decides where its stderr goes, its stdin and stdout
+//! are `/dev/null`.
 
 #[cfg(test)]
 mod tests;
@@ -37,7 +37,7 @@ pub trait ProgramRunner: Debug + Send + Sync {
     ) -> Boxed<Result<ExitStatus, RunError>>;
 }
 
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug)]
 pub struct SystemRunner;
 
 impl ProgramRunner for SystemRunner {

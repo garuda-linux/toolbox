@@ -2,8 +2,10 @@
 //! The answer is one snapshot part, which the split path reads before it
 //! queues a build.
 
+use std::io;
 use std::path::PathBuf;
 
+use rustix::io::Errno;
 use toolbox_exec::{RouteProblemError, route, route_user_id};
 use toolbox_state::aur::{AurRoute, RouteKind};
 
@@ -54,22 +56,31 @@ impl RouteSource for SampleRoute {
 pub fn probe_route(source: &dyn RouteSource) -> AurRoute {
     match source.route() {
         Ok(()) => AurRoute::Accepted,
-        Err(problem) => AurRoute::Refused {
-            kind: kind_of(&problem),
-            detail: problem.to_string(),
-        },
+        Err(problem) => {
+            tracing::warn!("the helper would refuse the AUR build folder: {problem}");
+            AurRoute::Refused(kind_of(&problem))
+        }
     }
 }
 
-const fn kind_of(problem: &RouteProblemError) -> RouteKind {
+fn kind_of(problem: &RouteProblemError) -> RouteKind {
     match problem {
         RouteProblemError::NoAccount(_) => RouteKind::NoAccount,
         RouteProblemError::SystemAccount(_) => RouteKind::SystemAccount,
-        RouteProblemError::Home { home: _, error: _ }
-        | RouteProblemError::Cache(_)
-        | RouteProblemError::Folder { name: _, error: _ } => RouteKind::Linked,
+        RouteProblemError::Home { home: _, error }
+        | RouteProblemError::Cache(error)
+        | RouteProblemError::Folder { name: _, error } => linked_or_other(error),
         RouteProblemError::Shared(_) => RouteKind::Shared,
         RouteProblemError::Passwd(_) | RouteProblemError::Foreign(_) => RouteKind::Other,
+    }
+}
+
+/// A link, no folder or a missing one where a folder should be. A folder
+/// that cannot be examined is another problem.
+fn linked_or_other(error: &io::Error) -> RouteKind {
+    match Errno::from_io_error(error) {
+        Some(Errno::LOOP | Errno::NOTDIR | Errno::NOENT) => RouteKind::Linked,
+        _ => RouteKind::Other,
     }
 }
 

@@ -8,7 +8,6 @@ use toolbox_state::packages::{
 };
 
 use super::fixture::{GEGL, GIMP, MPV, System, YT_DLP};
-use crate::ProbeError;
 use crate::packages::{Libalpm, PackageIndexSource as _};
 
 const GIMP_DESC: &str = include_str!("../fixtures/alpm/var/lib/pacman/local/gimp-3.2.6-2/desc");
@@ -146,14 +145,19 @@ fn the_index_carries_the_installed_dependency_graph() {
 }
 
 #[test]
-fn without_a_synced_database_the_index_is_unavailable() {
+fn without_a_synced_database_the_index_holds_the_installed_packages() {
     let system = System::new(&["core"]);
     system.install_captured(&[GIMP]);
+    let index = Libalpm::with_config(system.config()).index().unwrap();
 
-    assert_eq!(
-        Libalpm::with_config(system.config()).index(),
-        Err(ProbeError::Unavailable)
-    );
+    let [gimp] = index.entries.as_slice() else {
+        panic!("{:?}", index.entries);
+    };
+
+    assert_eq!(gimp.name.as_str(), "gimp");
+    assert_eq!(gimp.origin, Origin::Unread);
+    assert!(gimp.installed.is_some());
+    assert_eq!(index.unread.0, ["core"]);
 }
 
 #[test]
@@ -170,7 +174,7 @@ fn the_details_of_an_installed_package_come_from_the_local_database() {
     assert_eq!(
         details.optional[6],
         OptionalDependency {
-            name: PackageName::new("gvfs").unwrap(),
+            name: name("gvfs"),
             reason: toolbox_text::plain("for HTTP/S support (and many other schemes)"),
         }
     );
@@ -237,16 +241,16 @@ fn the_details_of_an_offered_package_come_from_its_repository() {
     assert_eq!(alpm.details(&name("nothing")), Ok(None));
 }
 
-/// Without a synced database the page still shows what is installed, as a
-/// package of no repository.
+/// Without a synced database the page still shows what is installed. Any
+/// repository may offer it.
 #[test]
-fn without_a_synced_database_an_installed_package_is_foreign() {
+fn without_a_synced_database_the_origin_is_not_known() {
     let system = System::new(&["core"]);
     system.install_captured(&[GIMP]);
 
     let details = details(&system, "gimp");
 
-    assert_eq!(details.origin, Origin::Foreign);
+    assert_eq!(details.origin, Origin::Unread);
     assert_eq!(details.version, "3.2.6-2");
     assert!(details.installed.is_some());
 }
@@ -273,4 +277,36 @@ fn a_package_description_loses_a_bidi_override_and_a_zero_width_joiner() {
 
     assert_eq!(mpv.map(|entry| entry.description.as_str()), Some(shown));
     assert_eq!(details(&system, "mpv").description, shown);
+}
+
+/// The AUR's commands mark what is installed by the local database alone,
+/// so a system without a synced one still knows its own packages.
+#[test]
+fn the_installed_versions_come_from_the_local_database_alone() {
+    let system = System::new(&["core"]);
+    system.install_captured(&[GIMP, GEGL]);
+
+    let installed = Libalpm::with_config(system.config())
+        .installed_versions()
+        .unwrap();
+
+    assert_eq!(
+        installed.into_iter().collect::<Vec<_>>(),
+        [
+            (
+                name("gegl"),
+                Installed {
+                    version: "0.4.72-3".to_owned(),
+                    reason: InstallReason::Dependency,
+                }
+            ),
+            (
+                name("gimp"),
+                Installed {
+                    version: "3.2.6-2".to_owned(),
+                    reason: InstallReason::Explicit,
+                }
+            ),
+        ]
+    );
 }

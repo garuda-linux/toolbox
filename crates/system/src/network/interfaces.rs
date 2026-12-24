@@ -8,7 +8,6 @@ mod system;
 #[cfg(test)]
 mod tests;
 
-use core::future::Future;
 use core::net::IpAddr;
 use std::sync::Arc;
 
@@ -22,16 +21,11 @@ use toolbox_plan::MacAddress;
 use toolbox_state::network::{InterfaceCard, Link, Signal, Subnet};
 use toolbox_text::plain;
 
+use super::network_manager::{NETWORK_MANAGER, NETWORK_MANAGER_PATH};
 use crate::bus::CallError;
-
-/// The service and the manager's root object, which the signals of every
-/// object below it match.
-const DESTINATION: &str = "org.freedesktop.NetworkManager";
-const ROOT_PATH: &str = "/org/freedesktop/NetworkManager";
 
 const DNS_PATH: &str = "/org/freedesktop/NetworkManager/DnsManager";
 
-const MANAGER: &str = "org.freedesktop.NetworkManager";
 const DNS: &str = "org.freedesktop.NetworkManager.DnsManager";
 const DEVICE: &str = "org.freedesktop.NetworkManager.Device";
 const WIRED: &str = "org.freedesktop.NetworkManager.Device.Wired";
@@ -111,10 +105,21 @@ struct Dns {
 }
 
 /// One server list NetworkManager holds, with the interface it belongs to.
+/// The global servers of its configuration, such as the DNS provider chosen
+/// on System Tweaks, belong to none.
 #[derive(Deserialize)]
 struct DnsEntry {
-    interface: String,
+    interface: Option<String>,
     nameservers: Vec<String>,
+    /// What the servers are asked for, empty for every name.
+    #[serde(default)]
+    domains: Vec<String>,
+}
+
+impl DnsEntry {
+    const fn is_global(&self) -> bool {
+        self.interface.is_none() && self.domains.is_empty()
+    }
 }
 
 #[derive(Deserialize)]
@@ -152,7 +157,7 @@ where
     R: PropertyReads,
 {
     let (manager, dns) = zip(
-        reads.all(ROOT_PATH, MANAGER),
+        reads.all(NETWORK_MANAGER_PATH, NETWORK_MANAGER),
         optional::<Dns, _>(reads, DNS_PATH, DNS),
     )
     .await;
@@ -294,13 +299,20 @@ where
         })
 }
 
-/// The servers listed for `interface`, IPv4 and IPv6 in the order
-/// NetworkManager gives them.
+/// The servers `interface` uses, IPv4 and IPv6 in the order NetworkManager
+/// gives them. Global servers replace those of every connection.
 fn servers(entries: &[DnsEntry], interface: &str) -> Vec<IpAddr> {
     let mut servers: Vec<IpAddr> = Vec::new();
+    let global = entries.iter().any(DnsEntry::is_global);
     let listed = entries
         .iter()
-        .filter(|entry| entry.interface == interface)
+        .filter(|entry| {
+            if global {
+                entry.is_global()
+            } else {
+                entry.interface.as_deref() == Some(interface)
+            }
+        })
         .flat_map(|entry| &entry.nameservers);
 
     for server in listed {

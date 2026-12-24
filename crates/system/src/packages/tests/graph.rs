@@ -14,7 +14,10 @@ fn the_graph_holds_the_same_nodes_as_the_index() {
     system.sync("core", &["gimp"]);
     let alpm = Libalpm::with_config(system.config());
 
-    assert_eq!(alpm.graph(), Ok(PackageGraph(alpm.index().unwrap().local)));
+    assert_eq!(
+        alpm.scan().graph(),
+        Ok(PackageGraph(alpm.index().unwrap().local))
+    );
 }
 
 #[test]
@@ -22,7 +25,10 @@ fn the_graph_needs_no_synced_database() {
     let system = System::new(&["core"]);
     system.install_captured(&[GIMP, GEGL]);
 
-    let graph = Libalpm::with_config(system.config()).graph().unwrap();
+    let graph = Libalpm::with_config(system.config())
+        .scan()
+        .graph()
+        .unwrap();
 
     let gimp = graph.0.iter().find(|node| node.name.as_str() == "gimp");
     assert!(gimp.is_some_and(|node| node.depends.contains(&"gegl".to_owned())));
@@ -33,7 +39,7 @@ fn without_a_local_database_there_is_no_graph() {
     let system = System::new(&["core"]);
 
     assert_eq!(
-        Libalpm::with_config(system.config()).graph(),
+        Libalpm::with_config(system.config()).scan().graph(),
         Err(ProbeError::Unavailable)
     );
 }

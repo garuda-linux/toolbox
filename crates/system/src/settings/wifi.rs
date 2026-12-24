@@ -13,7 +13,7 @@ use std::collections::BTreeSet;
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
-use toolbox_plan::{NETWORKMANAGER_CONF_D, WifiBackend};
+use toolbox_plan::{NETWORKMANAGER_CONF_D, WifiBackend, ini};
 
 use crate::error::{ProbeError, from_io};
 use crate::files;
@@ -22,7 +22,7 @@ const PACKAGE_CONF_D: &str = "usr/lib/NetworkManager/conf.d";
 const BOOT_CONF_D: &str = "run/NetworkManager/conf.d";
 const MAIN_FILE: &str = "etc/NetworkManager/NetworkManager.conf";
 
-const SECTION: &str = "[device]";
+const SECTION: &str = "device";
 const KEY: &str = "wifi.backend";
 const IWD: &str = "iwd";
 
@@ -50,7 +50,7 @@ pub(super) fn backend(root: &Path) -> Result<WifiBackend, ProbeError> {
 
     let iwd = files
         .filter_map(|file| read(&file))
-        .filter_map(|text| backend_of(&text).map(|value| value == IWD))
+        .filter_map(|text| ini::value(&text, SECTION, KEY).map(|value| value == IWD))
         .next_back()
         .unwrap_or(false);
 
@@ -61,33 +61,13 @@ pub(super) fn backend(root: &Path) -> Result<WifiBackend, ProbeError> {
     })
 }
 
-fn backend_of(config: &str) -> Option<&str> {
-    let mut inside = false;
-    let mut value = None;
-
-    for line in config.lines().map(str::trim) {
-        if line.starts_with('[') {
-            inside = line == SECTION;
-            continue;
-        }
-
-        if inside
-            && !line.starts_with('#')
-            && let Some((key, written)) = line.split_once('=')
-            && key.trim() == KEY
-        {
-            value = Some(written.trim());
-        }
-    }
-
-    value
-}
-
 /// The `.conf` files of a folder in the order they are read. A link to
 /// nowhere counts: it masks.
 fn names(folder: &Path) -> std::io::Result<BTreeSet<OsString>> {
-    Ok(std::fs::read_dir(folder)?
-        .filter_map(Result::ok)
+    let entries: Vec<_> = std::fs::read_dir(folder)?.collect::<Result<_, _>>()?;
+
+    Ok(entries
+        .iter()
         .map(|entry| PathBuf::from(entry.file_name()))
         .filter(|name| {
             name.extension()

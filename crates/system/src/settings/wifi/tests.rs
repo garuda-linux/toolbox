@@ -1,9 +1,9 @@
 use std::os::unix::fs::symlink;
 
 use tempfile::TempDir;
-use toolbox_plan::WifiBackend;
+use toolbox_plan::{WifiBackend, ini};
 
-use super::{backend, backend_of};
+use super::{KEY, SECTION, backend};
 use crate::ProbeError;
 use crate::settings::tests::{CONNECTIVITY_CONF, NETWORKMANAGER_CONF, conf_d};
 use crate::test_support::write;
@@ -167,6 +167,6 @@ fn the_last_key_of_the_device_section_is_the_answer() {
     ];
 
     for (text, expected) in cases {
-        assert_eq!(backend_of(&text), expected, "{text}");
+        assert_eq!(ini::value(&text, SECTION, KEY), expected, "{text}");
     }
 }

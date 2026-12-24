@@ -10,10 +10,9 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use toolbox_config::Paths;
-use toolbox_plan::UserName;
-use toolbox_state::diagnostics::Known;
+use toolbox_state::diagnostics::{Known, KnownUser};
 
-use crate::host::{HostSource as _, SystemHost};
+use crate::host::{HostSource, SystemHost};
 
 const SERIALS: [&str; 4] = [
     "product_serial",
@@ -46,7 +45,7 @@ pub struct KnownRoots {
 
 impl KnownRoots {
     #[must_use = "the paths are only computed, nothing is read"]
-    pub fn system() -> Self {
+    pub(crate) fn system() -> Self {
         Self {
             dmi: PathBuf::from("/sys/class/dmi/id"),
             hostname: PathBuf::from("/proc/sys/kernel/hostname"),
@@ -54,7 +53,7 @@ impl KnownRoots {
     }
 }
 
-pub fn known(roots: &KnownRoots, user: Option<&UserName>, home: Option<&Path>) -> Known {
+fn known(roots: &KnownRoots, user: KnownUser, home: Option<&Path>) -> Known {
     let serials = SERIALS
         .iter()
         .filter_map(|name| first_line(&roots.dmi.join(name)))
@@ -62,7 +61,7 @@ pub fn known(roots: &KnownRoots, user: Option<&UserName>, home: Option<&Path>) -
         .collect();
 
     Known {
-        user: user.map(|user| user.as_str().to_owned()),
+        user,
         host: first_line(&roots.hostname),
         home: home
             .filter(|home| home.is_absolute() && home != &Path::new("/"))
@@ -73,11 +72,21 @@ pub fn known(roots: &KnownRoots, user: Option<&UserName>, home: Option<&Path>) -
 }
 
 /// [`known`] below `roots` for the user the app runs as.
-pub fn of_process(roots: &KnownRoots) -> Known {
-    let user = SystemHost::from_process().user().ok();
+pub(crate) fn of_process(roots: &KnownRoots) -> Known {
+    let user = user_of(&SystemHost::from_process());
     let paths = Paths::from_process();
 
-    known(roots, user.as_ref(), paths.own_home())
+    known(roots, user, paths.own_home())
+}
+
+fn user_of(host: &impl HostSource) -> KnownUser {
+    match host.user() {
+        Ok(user) => KnownUser::Named(user.as_str().to_owned()),
+        Err(error) => {
+            tracing::warn!("a shared report keeps the user's name: {error}");
+            KnownUser::Unread
+        }
+    }
 }
 
 fn first_line(path: &Path) -> Option<String> {

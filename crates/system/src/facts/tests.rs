@@ -1,9 +1,10 @@
+use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use jiff::Timestamp;
 use toolbox_plan::{PackageName, UnitName};
 use toolbox_state::kernels::LinuxPackages;
-use toolbox_state::packages::PackageGraph;
+use toolbox_state::packages::{InstalledRivals, OfferedLinks, PackageGraph, UnitOwners};
 use toolbox_state::parts::{InstalledPackages, SyncPackages};
 
 use super::{DiskSpace, FactSources, MachineSource, PackageCount, SystemMachine, probe_facts};
@@ -34,6 +35,10 @@ impl PackageSource for FakeInstalled {
     fn scan(&self) -> Box<dyn PackageScan + '_> {
         Box::new(Self(self.0.clone()))
     }
+
+    fn unit_owners(&self) -> Result<UnitOwners, ProbeError> {
+        Err(ProbeError::Unavailable)
+    }
 }
 
 /// Facts read only the installed list, so the other reads have no database.
@@ -47,6 +52,10 @@ impl PackageScan for FakeInstalled {
     }
 
     fn offered(&self) -> Result<SyncPackages, ProbeError> {
+        Err(ProbeError::Unavailable)
+    }
+
+    fn links(&self) -> Result<(Arc<OfferedLinks>, InstalledRivals), ProbeError> {
         Err(ProbeError::Unavailable)
     }
 
@@ -80,8 +89,12 @@ impl MachineSource for FakeMachine {
         Err(ProbeError::fake("statvfs: denied"))
     }
 
-    fn package_cache(&self) -> Result<u64, ProbeError> {
+    fn package_cache(&self, _: &BTreeSet<PackageName>) -> Result<u64, ProbeError> {
         Err(ProbeError::Unavailable)
+    }
+
+    fn database_locked(&self) -> Result<bool, ProbeError> {
+        Ok(false)
     }
 }
 
@@ -91,7 +104,7 @@ impl FailedUnitSource for FakeUnits {
     }
 }
 
-fn packages(names: &[&str]) -> std::collections::BTreeSet<PackageName> {
+fn packages(names: &[&str]) -> BTreeSet<PackageName> {
     names
         .iter()
         .map(|name| PackageName::new(*name).unwrap())
@@ -169,26 +182,14 @@ fn the_machine_reads_kernel_and_boot_time_below_its_root() {
 }
 
 #[test]
-fn the_package_cache_counts_its_files_only() {
-    let root = tempfile::tempdir().unwrap();
-    write(
-        root.path(),
-        "var/cache/pacman/pkg/gimp-3.2.6-2-x86_64.pkg.tar.zst",
-        [0_u8; 300],
-    );
-    write(
-        root.path(),
-        "var/cache/pacman/pkg/gimp-3.2.6-2-x86_64.pkg.tar.zst.sig",
-        [0_u8; 20],
-    );
-    write(
-        root.path(),
-        "var/cache/pacman/pkg/download-x/part",
-        [0_u8; 999],
-    );
-    let machine = SystemMachine::below(root.path().to_owned());
+fn without_the_installed_packages_the_package_cache_is_unknown() {
+    let unread = ProbeError::fake("no local database");
+    let mut sources = sources(Err(ProbeError::Unavailable));
+    sources.installed = Arc::new(FakeInstalled(Err(unread.clone())));
 
-    assert_eq!(machine.package_cache(), Ok(320));
+    let facts = probe_facts(&sources);
+
+    assert_eq!(facts.package_cache, Err(unread));
 }
 
 #[test]
@@ -196,8 +197,21 @@ fn a_missing_package_cache_is_unavailable() {
     let root = tempfile::tempdir().unwrap();
     let machine = SystemMachine::below(root.path().to_owned());
 
-    assert_eq!(machine.package_cache(), Err(ProbeError::Unavailable));
+    assert_eq!(
+        machine.package_cache(&BTreeSet::new()),
+        Err(ProbeError::Unavailable)
+    );
     assert_eq!(machine.kernel(), Err(ProbeError::Unavailable));
+}
+
+#[test]
+fn the_database_is_locked_while_its_lock_file_is_there() {
+    let root = tempfile::tempdir().unwrap();
+    let machine = SystemMachine::below(root.path().to_owned());
+    assert_eq!(machine.database_locked(), Ok(false));
+
+    write(root.path(), "var/lib/pacman/db.lck", "");
+    assert_eq!(machine.database_locked(), Ok(true));
 }
 
 #[test]

@@ -1,3 +1,5 @@
+mod radios;
+
 use core::net::IpAddr;
 use std::fs;
 use std::os::unix::fs::PermissionsExt as _;
@@ -179,8 +181,8 @@ fn radios_come_from_the_kernels_switches() {
 #[test]
 fn blocked_unknown_and_empty_switches_are_read_as_such() {
     let (root, network) = system();
-    let edited = LAPTOP_RFKILL.replacen("type=wlan soft=0", "type=wlan soft=1", 1)
-        + "rfkill2 type=nfc soft=0 hard=1 name=nfc0\n";
+    let blocked = LAPTOP_RFKILL.replacen("type=wlan soft=0", "type=wlan soft=1", 1);
+    let edited = format!("{blocked}rfkill2 type=nfc soft=0 hard=1 name=nfc0\n");
 
     switches(root.path(), &edited);
     fs::create_dir_all(root.path().join("sys/class/rfkill/rfkill3")).unwrap();
@@ -205,17 +207,6 @@ fn blocked_unknown_and_empty_switches_are_read_as_such() {
             },
         ])
     );
-}
-
-/// The Lima VM's `/sys/class/rfkill` is an empty folder.
-#[test]
-fn a_machine_without_switches_has_no_radios() {
-    let (root, network) = system();
-
-    assert_eq!(network.radios(), Ok(Vec::new()));
-
-    fs::create_dir_all(root.path().join("sys/class/rfkill")).unwrap();
-    assert_eq!(network.radios(), Ok(Vec::new()));
 }
 
 #[test]

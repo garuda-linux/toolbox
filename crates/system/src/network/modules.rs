@@ -6,6 +6,8 @@
 mod tests;
 
 use std::collections::BTreeSet;
+use std::fs::DirEntry;
+use std::io;
 use std::path::{Path, PathBuf};
 
 use toolbox_plan::{MODPROBE_BLACKLIST, blacklist_entry};
@@ -27,7 +29,7 @@ pub trait ModuleSource: Send + Sync {
     /// # Errors
     ///
     /// [`ProbeError::Unavailable`] without `/proc/modules`,
-    /// A failed [`ProbeError`] when a file that exists cannot be read.
+    /// a failed [`ProbeError`] when a file that exists cannot be read.
     fn facts(&self) -> Result<ModuleFacts, ProbeError>;
 }
 
@@ -71,31 +73,37 @@ impl SystemModules {
         )
     }
 
-    fn blacklists(&self) -> Vec<BlacklistEntry> {
+    fn blacklists(&self) -> Result<Vec<BlacklistEntry>, ProbeError> {
         let mut seen = BTreeSet::new();
+        let mut entries = Vec::new();
 
-        MODPROBE_FOLDERS
-            .iter()
-            .flat_map(|folder| conf_files(&self.root.join(folder)))
-            // modprobe reads one file per name, from the first folder.
-            .filter(|file| seen.insert(file.file_name().map(ToOwned::to_owned)))
-            .flat_map(|file| {
+        for folder in MODPROBE_FOLDERS {
+            for file in conf_files(&self.root.join(folder))? {
+                // modprobe reads one file per name, from the first folder.
+                if !seen.insert(file.file_name().map(ToOwned::to_owned)) {
+                    continue;
+                }
+
                 let shown = self.shown_path(&file);
                 let own = shown.trim_start_matches('/') == MODPROBE_BLACKLIST;
-                let text = files::read_lossy(&file)
-                    .inspect_err(|error| tracing::debug!("skipped {}: {error}", file.display()))
-                    .unwrap_or_default();
+                let text = match files::read_lossy(&file) {
+                    Ok(text) => text,
+                    // A file can vanish between the listing and the read.
+                    Err(error) if error.kind() == io::ErrorKind::NotFound => continue,
+                    Err(error) => return Err(from_io(file.display(), error)),
+                };
 
-                text.lines()
-                    .filter_map(blacklist_entry)
-                    .map(|module| BlacklistEntry {
+                entries.extend(text.lines().filter_map(blacklist_entry).map(|module| {
+                    BlacklistEntry {
                         module,
                         file: plain(&shown),
                         own,
-                    })
-                    .collect::<Vec<_>>()
-            })
-            .collect()
+                    }
+                }));
+            }
+        }
+
+        Ok(entries)
     }
 
     fn shown_path(&self, file: &Path) -> String {
@@ -116,30 +124,24 @@ impl ModuleSource for SystemModules {
                 .as_deref()
                 .map(network_modules)
                 .unwrap_or_default(),
-            blacklists: self.blacklists(),
+            blacklists: self.blacklists()?,
         })
     }
 }
 
 /// A missing folder has none.
-fn conf_files(folder: &Path) -> Vec<PathBuf> {
-    let entries = match std::fs::read_dir(folder) {
-        Ok(entries) => entries,
-        Err(error) => {
-            if error.kind() != std::io::ErrorKind::NotFound {
-                tracing::debug!("{}", from_io(folder.display(), error));
-            }
-
-            return Vec::new();
-        }
+fn conf_files(folder: &Path) -> Result<Vec<PathBuf>, ProbeError> {
+    let entries = match files::entries(folder) {
+        Err(ProbeError::Unavailable) => return Ok(Vec::new()),
+        read => read?,
     };
 
-    let mut files: Vec<PathBuf> = entries
-        .filter_map(Result::ok)
-        .map(|entry| entry.path())
+    let mut found: Vec<PathBuf> = entries
+        .iter()
+        .map(DirEntry::path)
         .filter(|path| path.extension().is_some_and(|extension| extension == CONF))
         .collect();
 
-    files.sort();
-    files
+    found.sort();
+    Ok(found)
 }

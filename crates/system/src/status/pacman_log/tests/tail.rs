@@ -28,14 +28,17 @@ impl Seek for Counted<'_> {
     }
 }
 
-/// The last `transaction completed` line of the Lima log.
+/// The full system upgrade of the Lima log, from `starting full system
+/// upgrade` to its `transaction completed`.
 fn completed() -> String {
-    let line = LOG
-        .lines()
-        .rfind(|line| line.ends_with("] [ALPM] transaction completed"))
+    let start = LOG
+        .find("[2026-11-08T17:30:06+0100] [PACMAN] starting")
         .unwrap();
 
-    format!("{line}\n")
+    let end = LOG.find("] [ALPM] transaction completed\n").unwrap()
+        + "] [ALPM] transaction completed\n".len();
+
+    LOG.get(start..end).unwrap().to_owned()
 }
 
 /// The first line of the Lima log, `Running 'pacman -Syu --noconfirm'`.
@@ -84,14 +87,15 @@ fn a_log_without_a_transaction_is_read_to_its_start_and_has_none() {
 }
 
 /// A window that starts inside a line must not take its rest for a line:
-/// here the rest reads like a transaction, and the log holds none. The
-/// trap line is made up for this.
+/// here the rest reads like the start of an upgrade, which the next line
+/// ends, and the log holds none. Both lines are made up for this.
 #[test]
 fn the_line_the_window_cuts_is_not_read() {
-    let trap = "[2026-10-09T14:03:11+0000] [ALPM] upgraded x (1 -> [2030-01-01T00:00:00+0000] [ALPM] transaction completed\n";
+    let trap = "[2026-10-09T14:03:11+0000] [ALPM] upgraded x (1 -> [2030-01-01T00:00:00+0000] [PACMAN] starting full system upgrade\n";
+    let done = "[2030-01-01T00:00:01+0000] [ALPM] transaction completed\n";
     let rest = trap.len() - trap.find("[2030").unwrap() - 1;
-    let fill = WINDOW - rest;
-    let log = format!("{trap}{}\n", "x".repeat(fill - 1));
+    let fill = WINDOW - rest - done.len();
+    let log = format!("{trap}{done}{}\n", "x".repeat(fill - 1));
 
     assert_eq!(
         log.len() - WINDOW,

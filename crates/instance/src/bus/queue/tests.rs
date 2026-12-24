@@ -1,9 +1,13 @@
 use core::time::Duration;
+use std::io::ErrorKind;
 use std::sync::Arc;
 
 use parking_lot::Mutex;
 
-use super::{ANSWER_LIMIT, Answered, Ask, Desk, MAX_QUEUE_TEXT, Question, Queue, Refusal, refusal};
+use super::{
+    ANSWER_LIMIT, Answered, Ask, Desk, MAX_QUEUE_TEXT, Question, Queue, Refusal, Window, in_time,
+    refusal,
+};
 
 /// Answers every question as told, keeps the questions, or keeps the
 /// answer channel and never answers.
@@ -190,4 +194,18 @@ fn an_older_window_without_the_interface_is_unsupported() {
 #[test]
 fn a_reply_of_the_wrong_shape_is_invalid() {
     assert_eq!(refusal(&zbus::Error::IncorrectType), Refusal::Invalid);
+}
+
+/// No window would let the command write the queue file under a window
+/// that is only out of reach.
+#[tokio::test(start_paused = true)]
+async fn a_bus_that_does_not_answer_is_an_error_not_a_missing_window() {
+    let silent = Window::find_on(core::future::pending());
+
+    let error = in_time(silent).await.unwrap_err();
+
+    assert!(matches!(
+        error,
+        zbus::Error::InputOutput(io) if io.kind() == ErrorKind::TimedOut
+    ));
 }

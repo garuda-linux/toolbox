@@ -72,7 +72,7 @@ fn a_wrapped_error_in_the_text_is_no_source() {
 }
 
 #[test]
-fn failures_are_equal_when_of_one_kind_and_text() {
+fn failures_are_equal_when_of_one_kind_and_subject() {
     let parse = |what: &str| {
         ProbeError::Failed(SourceError::Json {
             what: Subject::Data(what.to_owned()),

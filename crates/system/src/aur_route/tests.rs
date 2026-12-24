@@ -1,5 +1,6 @@
 use std::io;
 
+use rustix::io::Errno;
 use toolbox_exec::RouteProblemError;
 use toolbox_state::aur::{AurRoute, RouteKind};
 
@@ -15,7 +16,7 @@ impl RouteSource for Answer {
 
 fn refused_as(problem: fn() -> RouteProblemError) -> RouteKind {
     match probe_route(&Answer(Err(problem))) {
-        AurRoute::Refused { kind, detail: _ } => kind,
+        AurRoute::Refused(kind) => kind,
         AurRoute::Accepted => panic!("the route should be refused"),
     }
 }
@@ -56,20 +57,48 @@ fn each_problem_names_the_kind_a_text_tells_apart() {
 }
 
 #[test]
-fn the_detail_is_the_problem_as_the_helper_words_it() {
-    let refused = probe_route(&Answer(Err(|| RouteProblemError::NoAccount(1000))));
-
+fn a_folder_that_cannot_be_examined_is_no_link() {
     assert_eq!(
-        refused,
-        AurRoute::Refused {
-            kind: RouteKind::NoAccount,
-            detail: "user id 1000 has no account in /etc/passwd".to_owned(),
-        }
+        refused_as(|| RouteProblemError::Home {
+            home: "/home/ada".to_owned(),
+            error: io::Error::from(io::ErrorKind::PermissionDenied),
+        }),
+        RouteKind::Other
+    );
+    assert_eq!(
+        refused_as(|| RouteProblemError::Cache(errno(Errno::IO))),
+        RouteKind::Other
+    );
+    assert_eq!(
+        refused_as(|| RouteProblemError::Folder {
+            name: "aur-built".to_owned(),
+            error: errno(Errno::IO),
+        }),
+        RouteKind::Other
     );
 }
 
+#[test]
+fn a_link_or_no_folder_on_the_way_is_linked() {
+    assert_eq!(
+        refused_as(|| RouteProblemError::Cache(errno(Errno::LOOP))),
+        RouteKind::Linked
+    );
+    assert_eq!(
+        refused_as(|| RouteProblemError::Folder {
+            name: "aur-built".to_owned(),
+            error: errno(Errno::NOTDIR),
+        }),
+        RouteKind::Linked
+    );
+}
+
+fn errno(errno: Errno) -> io::Error {
+    io::Error::from_raw_os_error(errno.raw_os_error())
+}
+
 fn missing() -> io::Error {
-    io::Error::from(io::ErrorKind::NotFound)
+    errno(Errno::NOENT)
 }
 
 /// Fails before any file is read, so the root needs no passwd.

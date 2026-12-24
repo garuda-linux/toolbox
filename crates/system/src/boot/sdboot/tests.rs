@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use toolbox_plan::LoaderEntryId;
 use toolbox_plan::protocol::{ProgramAnswer, ReadKind, encode};
-use toolbox_state::boot::{BootLoader, CmdlineSource};
+use toolbox_state::boot::{BootLoader, CmdlineSource, KernelCmdline};
 
 use super::{default_through_helper, loader};
 use crate::test_support::{runnable_script, write};
@@ -66,20 +66,16 @@ fn a_garuda_grub_install_is_a_grub_system() {
 }
 
 #[test]
-fn the_images_command_line_is_read_word_by_word() {
+fn the_images_command_line_file_is_read() {
     let dir = tempfile::tempdir().unwrap();
     write(dir.path(), "etc/kernel/cmdline", KERNEL_CMDLINE);
 
-    let cmdline = boot(dir.path()).kernel_cmdline().unwrap();
-    let parameters = cmdline.parameters.unwrap();
-
-    assert!(parameters.contains("quiet"));
-    assert!(parameters.contains("rootflags=subvol=@"));
-    assert_eq!(parameters.iter().count(), 7);
-    assert_eq!(cmdline.source, CmdlineSource::KernelFile);
+    assert_eq!(
+        boot(dir.path()).kernel_cmdline().unwrap(),
+        KernelCmdline::read(KERNEL_CMDLINE, CmdlineSource::KernelFile)
+    );
 }
 
-/// kernel-install takes the running command line without the file.
 #[test]
 fn without_the_file_the_running_command_line_counts() {
     let dir = tempfile::tempdir().unwrap();
@@ -92,7 +88,6 @@ fn without_the_file_the_running_command_line_counts() {
     assert_eq!(cmdline.line, PROC_CMDLINE.trim_end());
 }
 
-/// NixOS writes its own entries: nothing would read a new file.
 #[test]
 fn without_kernel_install_the_running_command_line_is_no_file_to_change() {
     let dir = tempfile::tempdir().unwrap();

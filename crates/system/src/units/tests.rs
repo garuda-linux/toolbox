@@ -1,5 +1,5 @@
 use std::collections::BTreeSet;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use toolbox_plan::UnitName;
 
@@ -9,17 +9,18 @@ use super::{
 use crate::ProbeError;
 use crate::test_support::fake_program;
 
-/// The listings of the Lima VM, each from the argv of [`list_args`] with
-/// its `--state`, or from `list-units --state=failed`.
+/// The listings of the Lima VM, each from the argv of [`list_args`] with one
+/// `--state` added, or from `list-units --state=failed`.
 const LISTED_ENABLED: &str = include_str!("fixtures/enabled");
 const LISTED_ENABLED_RUNTIME: &str = include_str!("fixtures/enabled-runtime");
 const LISTED_MASKED: &str = include_str!("fixtures/masked");
 const LISTED_USER_ENABLED: &str = include_str!("fixtures/user-enabled");
 const LISTED_USER_MASKED: &str = include_str!("fixtures/user-masked");
 const LISTED_FAILED: &str = include_str!("fixtures/failed");
-/// `list-unit-files --state=enabled,masked` of the Lima image, as the probe runs it.
-const IMAGE_ENABLED_MASKED: &str = include_str!("fixtures/image/enabled-masked");
-const IMAGE_USER_ENABLED_MASKED: &str = include_str!("fixtures/image/user-enabled-masked");
+/// The whole list of an installed Garuda, from the argv of [`list_args`].
+const INSTALLED: &str = include_str!("fixtures/installed/system");
+const INSTALLED_USER: &str = include_str!("fixtures/installed/user");
+const IS_ENABLED: &str = include_str!("fixtures/installed/is-enabled-instances.txt");
 
 fn units(names: &[&str]) -> BTreeSet<UnitName> {
     names
@@ -73,31 +74,35 @@ fn odd_lines_are_skipped() {
     assert_eq!(parse_listed(&output).enabled, user_enabled());
 }
 
-/// One `--state=enabled,masked` run of the Lima image: each row keeps its
-/// own state.
 #[test]
-fn one_listing_splits_enabled_from_masked() {
-    let listed = parse_listed(IMAGE_ENABLED_MASKED);
+fn one_listing_answers_every_state() {
+    let system = parse_listed(INSTALLED);
 
-    assert_eq!(listed.masked, units(&["systemd-firstboot.service"]));
-    assert!(listed.enabled.is_superset(&units(&["sshd.service"])));
-    assert!(
-        listed
-            .enabled
-            .is_disjoint(&units(&["systemd-firstboot.service"]))
-    );
+    assert_eq!(system.enabled.len(), 25);
+    assert_eq!(system.masked, units(&["wpa_supplicant.service"]));
+
+    let user = parse_listed(INSTALLED_USER);
+
+    assert_eq!(user.enabled.len(), 6);
+    assert!(user.masked.is_empty());
+    assert_eq!(user.listed.len(), INSTALLED_USER.lines().count());
 }
 
-/// The user scope of the Lima image masks nothing.
+/// A disabled, static, alias, generated, masked or template unit has a file
+/// too. Only `-.mount` is no name a change can hold.
 #[test]
-fn the_user_listing_of_the_image_is_all_enabled() {
-    let listed = parse_listed(IMAGE_USER_ENABLED_MASKED);
+fn every_unit_with_a_file_is_listed() {
+    let listed = parse_listed(INSTALLED).listed;
 
-    assert!(listed.masked.is_empty());
-    assert_eq!(
-        listed.enabled.len(),
-        IMAGE_USER_ENABLED_MASKED.lines().count()
-    );
+    assert_eq!(listed.len(), INSTALLED.lines().count() - 1);
+    assert!(listed.is_superset(&units(&[
+        "xfs_scrub_all.timer",
+        "systemd-tmpfiles-clean.timer",
+        "capsule@.service",
+        "dbus.service",
+        "home.mount",
+        "wpa_supplicant.service",
+    ])));
 }
 
 #[test]
@@ -180,7 +185,7 @@ fn unit_files_need_a_working_systemctl_too() {
 }
 
 #[test]
-fn a_fake_systemctl_gives_both_states_per_scope() {
+fn a_fake_systemctl_gives_every_state_per_scope() {
     let (_folder, program) = fake_program(LISTED_USER_MASKED, "", 0);
     let systemctl = Systemctl::with_program(program);
 
@@ -193,23 +198,16 @@ fn a_fake_systemctl_gives_both_states_per_scope() {
 }
 
 #[test]
-fn the_listing_asks_systemctl_once_per_scope_for_both_states() {
+fn the_listing_asks_systemctl_once_per_scope() {
     assert_eq!(
         list_args(&[]),
-        [
-            "list-unit-files",
-            "--state=enabled,masked",
-            "--no-legend",
-            "--no-pager",
-            "--plain"
-        ]
+        ["list-unit-files", "--no-legend", "--no-pager", "--plain"]
     );
     assert_eq!(
         list_args(&["--user"]),
         [
             "--user",
             "list-unit-files",
-            "--state=enabled,masked",
             "--no-legend",
             "--no-pager",
             "--plain"
@@ -241,11 +239,32 @@ fn the_failed_units_come_from_systemctl() {
     );
 }
 
-/// systemctl prints nothing and exits 1 when no unit has either state (systemd
-/// 261.3 for `--state=masked-runtime`), which is an empty listing and not a
+/// Where systemd runs, a missing systemctl hides failed services. Without
+/// systemd there are none to hide.
+#[test]
+fn a_missing_systemctl_is_a_failure_only_where_systemd_runs() {
+    let booted = tempfile::tempdir().unwrap();
+    let missing = Systemctl::with_program("toolbox-system-no-such-program");
+    let beside = |path: PathBuf| Systemctl {
+        booted: path,
+        ..missing.clone()
+    };
+
+    let failed = beside(booted.path().to_path_buf()).failed_units();
+    let elsewhere = beside(booted.path().join("none")).failed_units();
+
+    assert!(
+        matches!(&failed, Err(error) if error.is_failure()),
+        "{failed:?}"
+    );
+    assert_eq!(elsewhere, Err(ProbeError::Unavailable));
+}
+
+/// systemctl prints nothing and exits 1 when it lists no unit (systemd 261.3
+/// with `--state=masked-runtime`), which is an empty listing and not a
 /// failure.
 #[test]
-fn a_listing_without_a_matching_unit_is_empty() {
+fn a_listing_without_a_unit_is_empty() {
     let (_folder, program) = fake_program("", "", 1);
     let systemctl = Systemctl::with_program(program);
 
@@ -263,4 +282,48 @@ fn a_failure_that_names_its_reason_stays_one() {
         Systemctl::with_program(program).user_unit_files(),
         Err(error) if error.is_failure()
     ));
+}
+
+/// `systemctl is-enabled` of an installed Garuda beside its listing, which
+/// names the template alone.
+#[test]
+fn an_enabled_instance_counts_beside_its_template() {
+    let asked = ["getty@tty1.service", "getty@tty2.service", "getty@.service"];
+    let says = |place: usize| IS_ENABLED.lines().nth(place + 2);
+    let states = parse_listed(INSTALLED);
+    assert!(!states.enabled.contains(&UnitName::new(asked[0]).unwrap()));
+
+    let states = states.with_instances(units(&["getty@tty1.service", "nothere@x.service"]));
+
+    for (place, name) in asked.into_iter().enumerate() {
+        let enabled = states.enabled.contains(&UnitName::new(name).unwrap());
+        assert_eq!(enabled, says(place) == Some("enabled"), "{name}");
+    }
+
+    assert_eq!(says(3), Some("not-found"));
+    assert!(
+        !states
+            .enabled
+            .contains(&UnitName::new("nothere@x.service").unwrap())
+    );
+}
+
+/// The installed listing with the template masked.
+#[test]
+fn an_instance_of_a_masked_template_never_starts() {
+    let listing = INSTALLED.replace(
+        "getty@.service                               enabled ",
+        "getty@.service                               masked  ",
+    );
+
+    let instance = units(&["getty@tty1.service"]);
+
+    let states = parse_listed(&listing).with_instances(instance.clone());
+
+    assert!(
+        states
+            .masked
+            .contains(&UnitName::new("getty@.service").unwrap())
+    );
+    assert!(states.enabled.is_disjoint(&instance));
 }

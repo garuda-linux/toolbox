@@ -6,17 +6,21 @@ mod order;
 mod tests;
 
 use std::ffi::OsString;
+use std::path::PathBuf;
 
 pub use order::AurOrderSource;
 #[cfg(any(feature = "selftest", feature = "testing"))]
 pub use order::SampleAurOrders;
+use toolbox_config::Paths;
 use toolbox_exec::{Environment, locate_program};
 use toolbox_plan::PackageName;
 use toolbox_plan::procedure::Program;
+use toolbox_state::parts::UnreadRepositories;
 use toolbox_text::OutsideText;
 
 use crate::command;
-use crate::error::ProbeError;
+use crate::error::{ProbeError, SourceError};
+use crate::packages::{Libalpm, SYSTEM_CONFIG};
 
 /// paru's mark for an update `IgnorePkg` holds back. An update never
 /// installs it, so it is not pending.
@@ -38,7 +42,7 @@ pub trait UpdateSource: Send + Sync {
     /// # Errors
     ///
     /// [`ProbeError::Unavailable`] without the program,
-    /// A failed [`ProbeError`] when the sync or the program fails.
+    /// a failed [`ProbeError`] when the sync or the program fails.
     fn pending(&self) -> Result<Vec<PendingUpdate>, ProbeError>;
 }
 
@@ -49,7 +53,7 @@ pub trait AurUpdateSource: Send + Sync {
     /// # Errors
     ///
     /// [`ProbeError::Unavailable`] without an AUR helper or as root,
-    /// A failed [`ProbeError`] when the AUR cannot be asked.
+    /// a failed [`ProbeError`] when the AUR cannot be asked.
     fn pending_aur(&self) -> Result<Vec<PendingUpdate>, ProbeError>;
 }
 
@@ -57,10 +61,13 @@ pub trait AurUpdateSource: Send + Sync {
 ///
 /// It syncs a temporary database (`$TMPDIR/checkup-db-$UID`) under fakeroot, so it
 /// needs no root and leaves the system's databases alone. Root may run
-/// it too (pacman-contrib 1.13.1 has no root check).
+/// it too (pacman-contrib 1.13.1 has no root check). Two runs of one user
+/// at once would sync that one copy together, so each holds `lock` first.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Checkupdates {
     program: OsString,
+    /// `None` without a cache folder.
+    lock: Option<PathBuf>,
 }
 
 /// [`AurUpdateSource`] through `paru`.
@@ -70,24 +77,38 @@ pub struct Paru {
     /// paru must never run as root (see the architecture notes). Off only
     /// for test stand-ins.
     refuse_root: bool,
+    /// The `pacman.conf` paru reads. `None` only for test stand-ins.
+    config: Option<PathBuf>,
 }
 
 impl Checkupdates {
     /// `checkupdates` at its fixed path.
     #[must_use = "the adapter does nothing until asked"]
     pub fn new() -> Self {
-        Self::with_program(locate_program(
-            Program::Checkupdates,
-            Environment::Inherited,
-        ))
+        Self {
+            program: locate_program(Program::Checkupdates, Environment::Inherited).into(),
+            lock: Paths::from_process()
+                .cache_dir()
+                .map(|cache| cache.join("checkupdates.lock")),
+        }
     }
 
     /// Another program with checkupdates' interface, looked up like a
     /// command.
     #[must_use = "the adapter does nothing until asked"]
+    #[cfg(test)]
     pub(crate) fn with_program(program: impl Into<OsString>) -> Self {
         Self {
             program: program.into(),
+            lock: None,
+        }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn locked_by(self, lock: PathBuf) -> Self {
+        Self {
+            lock: Some(lock),
+            ..self
         }
     }
 }
@@ -100,12 +121,31 @@ impl Default for Checkupdates {
 
 impl UpdateSource for Checkupdates {
     /// Exit 0 lists updates, 2 means none, 1 is a failure (no fakeroot,
-    /// the sync failed). checkupdates already drops ignored packages.
+    /// the sync failed). checkupdates already drops ignored packages, so
+    /// an output without one update is none it wrote.
     fn pending(&self) -> Result<Vec<PendingUpdate>, ProbeError> {
+        let _held = self.lock.as_deref().and_then(|lock| {
+            toolbox_fs::locked(lock)
+                .inspect_err(|error| {
+                    tracing::warn!("checkupdates runs without {}: {error}", lock.display());
+                })
+                .ok()
+        });
+
         let finished = command::run(&self.program, &["--nocolor"])?;
 
         match finished.status.code() {
-            Some(0) => Ok(parse_updates(&finished.stdout)),
+            Some(0) => {
+                let updates = parse_updates(&finished.stdout);
+
+                if updates.is_empty()
+                    && let Some(unreadable) = finished.unreadable()
+                {
+                    return Err(unreadable);
+                }
+
+                Ok(updates)
+            }
             Some(2) => Ok(Vec::new()),
             Some(_) | None => Err(finished.failure()),
         }
@@ -113,12 +153,13 @@ impl UpdateSource for Checkupdates {
 }
 
 impl Paru {
-    /// `paru` from `PATH`, refused as root.
+    /// `paru` itself, refused as root.
     #[must_use = "the adapter does nothing until asked"]
     pub fn new() -> Self {
         Self {
             program: locate_program(Program::Paru, Environment::Inherited).into(),
             refuse_root: true,
+            config: Some(SYSTEM_CONFIG.into()),
         }
     }
 
@@ -130,7 +171,31 @@ impl Paru {
         Self {
             program: program.into(),
             refuse_root: false,
+            config: None,
         }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn beside(self, config: PathBuf) -> Self {
+        Self {
+            config: Some(config),
+            ..self
+        }
+    }
+
+    /// `updates`, unless a repository could not be read. paru takes every
+    /// package for foreign that no database offers, and lists the updates
+    /// of the AUR packages of the same name.
+    fn foreign_only(&self, updates: Vec<PendingUpdate>) -> Result<Vec<PendingUpdate>, ProbeError> {
+        if !updates.is_empty()
+            && let Some(config) = self.config.clone()
+            && let Some(names) =
+                UnreadRepositories(Libalpm::reading(config).unread_repositories()).named()
+        {
+            return Err(SourceError::UnreadRepositories { names }.into());
+        }
+
+        Ok(updates)
     }
 
     /// Runs paru with `args` as the user, never as root.
@@ -162,7 +227,7 @@ impl AurUpdateSource for Paru {
             .any(|line| line.trim_start().starts_with("error:"));
 
         match finished.status.code() {
-            Some(0) => Ok(parse_updates(&finished.stdout)),
+            Some(0) => self.foreign_only(parse_updates(&finished.stdout)),
             Some(1) if finished.stdout.trim().is_empty() && !complained => Ok(Vec::new()),
             Some(_) | None => Err(finished.failure()),
         }

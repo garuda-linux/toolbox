@@ -9,8 +9,10 @@ use core::sync::atomic::AtomicBool;
 use std::fmt;
 use std::process::Command;
 use std::sync::Arc;
+use std::time::Instant;
 
 use toolbox_exec::{CaptureError, Captured, Environment, Policy, capture};
+use toolbox_state::diagnostics;
 
 pub use self::error::HelperError;
 
@@ -35,8 +37,7 @@ const HELPER_MISSING_MARKS: [&str; 2] = ["error accessing", "cannot run program"
 /// A wrong password or a user who is no administrator.
 const DENIED_MARK: &str = "not authorized";
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, strum::IntoStaticStr)]
-#[strum(serialize_all = "kebab-case", const_into_str)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Refusal {
     Dismissed,
     /// polkit said no: wrong password, no administrator, or a Cancel in
@@ -53,17 +54,25 @@ pub enum Refusal {
 pub(crate) enum HelperRun {
     /// Its answer line, as lossy UTF-8.
     Answered(String),
-    Refused(Refusal),
+    /// A broken pkexec is a [`Self::Failed`] with its own words instead.
+    Refused(diagnostics::Refusal),
     /// It could not start, failed or printed more than the limit.
     Failed(HelperError),
     Cancelled,
 }
 
-impl Refusal {
-    pub const fn code(self) -> &'static str {
-        self.into_str()
+impl From<diagnostics::Refusal> for Refusal {
+    fn from(refused: diagnostics::Refusal) -> Self {
+        match refused {
+            diagnostics::Refusal::Dismissed => Self::Dismissed,
+            diagnostics::Refusal::Denied => Self::Denied,
+            diagnostics::Refusal::NoAgent => Self::NoAgent,
+            diagnostics::Refusal::HelperMissing => Self::HelperMissing,
+        }
     }
+}
 
+impl Refusal {
     pub const fn not_authorized(self) -> bool {
         matches!(self, Self::Dismissed | Self::Denied)
     }
@@ -85,38 +94,80 @@ impl fmt::Display for Refusal {
 /// deadline: an unanswered password dialog waits for its user, and only
 /// `cancel` ends that wait.
 pub(crate) fn ask(command: &mut Command, limit: usize, cancel: &Arc<AtomicBool>) -> HelperRun {
-    sorted(capture(
+    ask_with(command, &Policy::tail(limit), cancel)
+}
+
+/// [`ask`] with a policy of the caller, which sets no deadline either.
+pub(crate) fn ask_with(
+    command: &mut Command,
+    policy: &Policy<'_>,
+    cancel: &Arc<AtomicBool>,
+) -> HelperRun {
+    let started = Instant::now();
+    let result = capture(
         command,
         Environment::Inherited,
         &[],
-        &Policy::tail(limit),
+        &policy.in_foreground(),
         cancel,
-    ))
+    );
+
+    tracing::debug!(
+        "helper {}: {} after {} ms",
+        command
+            .get_args()
+            .map(|argument| argument.to_string_lossy())
+            .collect::<Vec<_>>()
+            .join(" "),
+        describe(&result),
+        started.elapsed().as_millis()
+    );
+
+    sorted(result)
 }
 
-/// What a run of the helper came to, for every caller that starts it.
-pub(crate) fn sorted(result: Result<Captured, CaptureError>) -> HelperRun {
+/// A capture's end for the log: its exit code or why it did not run.
+pub(crate) fn describe(result: &Result<Captured, CaptureError>) -> String {
+    match result {
+        Ok(captured) => captured.code.map_or_else(
+            || "ended by a signal".to_owned(),
+            |code| format!("exit code {code}"),
+        ),
+        Err(error) => error.to_string(),
+    }
+}
+
+/// What a run of the helper came to.
+fn sorted(result: Result<Captured, CaptureError>) -> HelperRun {
     let captured = match result {
         Ok(captured) => captured,
         Err(CaptureError::Missing) => return HelperRun::Failed(HelperError::Missing),
-        Err(CaptureError::Failed(error)) => {
-            return HelperRun::Failed(HelperError::Start(Arc::new(error)));
+        // No policy here has a deadline, so only a start fails.
+        Err(error @ (CaptureError::Failed(_) | CaptureError::TimedOut)) => {
+            return HelperRun::Failed(HelperError::Start(Arc::new(error.into())));
         }
-        Err(CaptureError::TimedOut) => return HelperRun::Failed(HelperError::TimedOut),
         Err(CaptureError::TooLarge) => return HelperRun::Failed(HelperError::TooLong),
         Err(CaptureError::Cancelled) => return HelperRun::Cancelled,
     };
 
-    match refusal(captured.code, &captured.errors) {
+    let refused = match refusal(captured.code, &captured.errors) {
         Some(Refusal::Broken) => {
             return HelperRun::Failed(HelperError::Pkexec {
                 words: reason(&captured.errors).to_owned(),
             });
         }
-        Some(refused) => return HelperRun::Refused(refused),
-        None => {}
-    }
+        Some(Refusal::Dismissed) => diagnostics::Refusal::Dismissed,
+        Some(Refusal::Denied) => diagnostics::Refusal::Denied,
+        Some(Refusal::NoAgent) => diagnostics::Refusal::NoAgent,
+        Some(Refusal::HelperMissing) => diagnostics::Refusal::HelperMissing,
+        None => return ran(captured),
+    };
 
+    HelperRun::Refused(refused)
+}
+
+/// The helper ran, so its exit code and answer line tell how it went.
+fn ran(captured: Captured) -> HelperRun {
     match captured.code {
         Some(0) if captured.truncated => HelperRun::Failed(HelperError::TooLong),
         Some(0) => HelperRun::Answered(captured.output),

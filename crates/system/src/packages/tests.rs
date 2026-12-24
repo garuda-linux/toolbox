@@ -1,7 +1,9 @@
-mod fixture;
+pub mod fixture;
 mod graph;
+mod groups;
 mod index;
 mod orphans;
+mod unread;
 
 use std::fs;
 

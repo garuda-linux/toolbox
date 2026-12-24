@@ -1,9 +1,9 @@
 use std::fs;
 use std::path::Path;
 
-use toolbox_plan::VariantArray as _;
+use toolbox_plan::procedure::Program;
 use toolbox_state::bootrepair::sample::laptop_from_the_live_iso;
-use toolbox_state::bootrepair::{Firmware, RepairFacts, System, Tool};
+use toolbox_state::bootrepair::{Firmware, PROGRAMS, RepairFacts, System};
 
 use super::{DryRunRepair, RepairSource as _, SystemRepair};
 use crate::error::{ProbeError, SourceError, ValueError};
@@ -15,9 +15,9 @@ fn devices(facts: &RepairFacts) -> Vec<&str> {
     facts.inventory.systems.iter().map(System::device).collect()
 }
 
-fn install(root: &Path, tools: &[Tool]) {
-    for tool in tools {
-        let path = root.join(tool.path().trim_start_matches('/'));
+fn install(root: &Path, programs: &[Program]) {
+    for program in programs {
+        let path = program.below(root);
 
         fs::create_dir_all(path.parent().unwrap()).unwrap();
         fs::write(path, "").unwrap();
@@ -36,7 +36,7 @@ fn the_disks_come_from_lsblk_and_the_firmware_from_sys() {
     let root = tempfile::tempdir().unwrap();
     let (_folder, lsblk) = fake_program(&laptop_from_the_live_iso(), "", 0);
 
-    install(root.path(), Tool::VARIANTS);
+    install(root.path(), &PROGRAMS);
 
     let bios = source(root.path(), &lsblk).facts().unwrap();
 
@@ -57,11 +57,11 @@ fn missing_programs_are_named_and_no_disk_is_read() {
     let root = tempfile::tempdir().unwrap();
     let (_folder, lsblk) = fake_program(&laptop_from_the_live_iso(), "", 0);
 
-    install(root.path(), &[Tool::Lsblk]);
+    install(root.path(), &[Program::Lsblk]);
 
     let facts = source(root.path(), &lsblk).facts().unwrap();
 
-    assert_eq!(facts.missing, [Tool::GrubInstall, Tool::Cryptsetup]);
+    assert_eq!(facts.missing, [Program::GrubInstall, Program::Cryptsetup]);
     assert_eq!(facts.inventory.systems, []);
     assert_eq!(facts.inventory.disks, []);
 }
@@ -70,7 +70,7 @@ fn missing_programs_are_named_and_no_disk_is_read() {
 fn a_failing_or_babbling_lsblk_is_a_failed_probe() {
     let root = tempfile::tempdir().unwrap();
 
-    install(root.path(), Tool::VARIANTS);
+    install(root.path(), &PROGRAMS);
 
     let (_failing, failing) = fake_program("", "lsblk: failed to access sysfs", 32);
     let (_babbling, babbling) = fake_program("no json", "", 0);

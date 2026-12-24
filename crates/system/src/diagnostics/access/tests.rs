@@ -124,3 +124,17 @@ fn a_cut_inside_a_line_drops_that_line() {
 
     assert_eq!(kept, ("third line\n".to_owned(), true));
 }
+
+#[test]
+fn a_pacman_log_that_is_a_pipe_is_a_failure() {
+    let machine = Machine::new();
+    machine.file("var/log/pacman.log", "");
+    let path = machine.root().join("var/log/pacman.log");
+    std::fs::remove_file(&path).unwrap();
+    toolbox_fs::testing::make_fifo(&path);
+
+    assert!(matches!(
+        pacman_log(machine.root(), 1000),
+        Attempt::Failed(_)
+    ));
+}

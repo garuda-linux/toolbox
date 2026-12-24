@@ -1,12 +1,17 @@
 //! Listing the units of a scope from systemd1 over D-Bus: system units
 //! from the system bus, the user's own from the session bus.
 
+#[cfg(test)]
+mod tests;
+
 use std::collections::BTreeMap;
 use std::fs::File;
+use std::io;
 use std::sync::Arc;
 
 use futures_lite::future::Boxed;
 use futures_util::future::join_all;
+use tokio::task::JoinError;
 use toolbox_plan::{UnitName, UnitScope};
 use toolbox_state::services::{Reload, UnitInfo, unit_file_description};
 use toolbox_text::OutsideText;
@@ -18,6 +23,7 @@ use super::{
     MANAGER_PATH, ManagerProxy, SYSTEMD_DESTINATION, reload_asked, unit_infos, with_reloads,
 };
 use crate::bus::{CALL_TIMEOUT, CallError, bounded, connect, forget_shared, shared};
+use crate::units::{link_roots, linked_instances};
 
 /// Unit files are small, a larger one is no unit file worth reading.
 const MAX_UNIT_FILE_BYTES: usize = 64 * 1024;
@@ -30,18 +36,30 @@ pub struct Systemd;
 /// Lists the units of a scope. Tests answer from memory.
 pub trait UnitLister: Send + Sync {
     fn list(&self, scope: UnitScope) -> Boxed<UnitList>;
+
+    /// Whether the file of `unit` changed since systemd read it. A unit
+    /// from memory has no file.
+    fn changed_on_disk(&self, _scope: UnitScope, _unit: UnitName) -> Boxed<bool> {
+        Box::pin(core::future::ready(false))
+    }
 }
 
 impl UnitLister for Systemd {
     fn list(&self, scope: UnitScope) -> Boxed<UnitList> {
         Box::pin(async move {
             let listed = list(scope).await;
-            if listed.is_err() {
+
+            // The bus may have gone, so the next list connects again.
+            if listed.as_ref().is_err_and(CallError::of_the_connection) {
                 forget_shared(scope);
             }
 
             listed
         })
+    }
+
+    fn changed_on_disk(&self, scope: UnitScope, unit: UnitName) -> Boxed<bool> {
+        Box::pin(changed_on_disk(scope, unit))
     }
 }
 
@@ -67,9 +85,8 @@ pub async fn ping(scope: UnitScope) -> Result<(), CallError> {
     .await
 }
 
-/// Over the connection the watcher of the scope shares. A failure drops
-/// it, as the bus may have gone. The two lists do not depend on each
-/// other, so they are asked at once.
+/// Over the connection the watcher of the scope shares. The two lists do
+/// not depend on each other, so they are asked at once.
 async fn list(scope: UnitScope) -> UnitList {
     let connection = shared(scope).await?;
     let manager = ManagerProxy::new(&connection)
@@ -82,12 +99,24 @@ async fn list(scope: UnitScope) -> UnitList {
     )?;
 
     let reloads = reloads(&connection, reload_asked(&units)).await;
-    let mut infos = tokio::task::spawn_blocking(|| unit_infos(units, files, read_description))
-        .await
-        .unwrap_or_else(|failed| std::panic::resume_unwind(failed.into_panic()));
+    let mut infos = tokio::task::spawn_blocking(move || {
+        let started = linked_instances(&link_roots(scope));
+        unit_infos(units, files, &started, read_description)
+    })
+    .await
+    .map_err(cut_off)?;
 
     with_reloads(&mut infos, &reloads);
     Ok(Arc::new(infos))
+}
+
+/// A panic of the read goes on here. A read that never started, because the
+/// runtime shut down, is an error.
+fn cut_off(failed: JoinError) -> CallError {
+    match failed.try_into_panic() {
+        Ok(panic) => std::panic::resume_unwind(panic),
+        Err(cancelled) => zbus::Error::from(io::Error::from(cancelled)).into(),
+    }
 }
 
 #[zbus::proxy(
@@ -97,6 +126,36 @@ async fn list(scope: UnitScope) -> UnitList {
 trait Unit {
     #[zbus(property)]
     fn can_reload(&self) -> zbus::Result<bool>;
+
+    /// The unit file is newer than what systemd read.
+    #[zbus(property)]
+    fn need_daemon_reload(&self) -> zbus::Result<bool>;
+}
+
+/// A unit that is not loaded has nothing older to run, and one that cannot
+/// be asked is taken as unchanged.
+async fn changed_on_disk(scope: UnitScope, unit: UnitName) -> bool {
+    let asked = async {
+        let connection = shared(scope).await?;
+
+        bounded(CALL_TIMEOUT, async {
+            let manager = ManagerProxy::new(&connection).await?;
+
+            UnitProxy::builder(&connection)
+                .path(manager.get_unit(unit.as_str()).await?)
+                .cache_properties(CacheProperties::No)
+                .build()
+                .await?
+                .need_daemon_reload()
+                .await
+        })
+        .await
+    };
+
+    asked.await.unwrap_or_else(|error: CallError| {
+        tracing::debug!("{unit} was not asked about its file: {error}");
+        false
+    })
 }
 
 /// systemd's `CanReload` of each unit, asked at once. A unit whose answer
@@ -137,11 +196,8 @@ async fn reloads(
 
 /// The description in the unit file at `path`, as the user reads it.
 fn read_description(path: &str) -> Option<OutsideText> {
-    let file = File::open(path)
-        .map_err(|error| tracing::debug!("{path} was not read: {error}"))
-        .ok()?;
-
-    let bytes = toolbox_fs::read_capped::<Vec<u8>>(file, MAX_UNIT_FILE_BYTES)
+    let bytes = File::open(path)
+        .and_then(|file| toolbox_fs::read_capped::<Vec<u8>>(file, MAX_UNIT_FILE_BYTES))
         .map_err(|error| tracing::debug!("{path} was not read: {error}"))
         .ok()??;
 

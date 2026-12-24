@@ -7,12 +7,11 @@ mod shared;
 #[cfg(test)]
 mod tests;
 
-use core::mem::discriminant;
 use core::time::Duration;
 use std::io;
 use std::sync::Arc;
 
-pub use client::{Bus, CALL_TIMEOUT, INTERACTIVE_TIMEOUT, bounded, connect};
+pub use client::{Bus, CALL_TIMEOUT, INTERACTIVE_TIMEOUT, bounded, connect, subscribe};
 pub use shared::{forget_shared, shared};
 use zbus::DBusError as _;
 
@@ -66,14 +65,45 @@ impl CallError {
             Self::Unexpected { error } => Some(format!("unexpected answer: {error}")),
         }
     }
+
+    /// Whether the connection itself may have failed, so a kept one is
+    /// dropped. A service's own answer comes over a working connection.
+    pub const fn of_the_connection(&self) -> bool {
+        matches!(self, Self::TimedOut { after: _ } | Self::Bus { error: _ })
+    }
 }
 
-/// zbus's own errors are not equal to themselves where they hold an I/O
-/// error, so two errors count as equal when they are of one kind and read
-/// the same.
 impl PartialEq for CallError {
     fn eq(&self, other: &Self) -> bool {
-        discriminant(self) == discriminant(other) && self.to_string() == other.to_string()
+        match (self, other) {
+            (Self::Unavailable, Self::Unavailable) | (Self::Denied, Self::Denied) => true,
+            (Self::TimedOut { after }, Self::TimedOut { after: theirs }) => after == theirs,
+            (
+                Self::Failed { name, description },
+                Self::Failed {
+                    name: their_name,
+                    description: their_description,
+                },
+            ) => name == their_name && description == their_description,
+            (Self::Bus { error }, Self::Bus { error: theirs }) => same_bus_error(error, theirs),
+            (Self::Unexpected { error }, Self::Unexpected { error: theirs }) => {
+                error.classify() == theirs.classify()
+                    && error.line() == theirs.line()
+                    && error.column() == theirs.column()
+            }
+            (
+                Self::Unavailable
+                | Self::Denied
+                | Self::TimedOut { after: _ }
+                | Self::Failed {
+                    name: _,
+                    description: _,
+                }
+                | Self::Bus { error: _ }
+                | Self::Unexpected { error: _ },
+                _,
+            ) => false,
+        }
     }
 }
 
@@ -82,6 +112,16 @@ impl Eq for CallError {}
 impl From<zbus::Error> for CallError {
     fn from(error: zbus::Error) -> Self {
         sorted(&error).unwrap_or(Self::Bus { error })
+    }
+}
+
+/// zbus finds an I/O error unequal even to itself, so its kind decides.
+fn same_bus_error(ours: &zbus::Error, theirs: &zbus::Error) -> bool {
+    match (ours, theirs) {
+        (zbus::Error::InputOutput(ours), zbus::Error::InputOutput(theirs)) => {
+            ours.kind() == theirs.kind()
+        }
+        (ours, theirs) => ours == theirs,
     }
 }
 

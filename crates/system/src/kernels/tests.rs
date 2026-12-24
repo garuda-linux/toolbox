@@ -69,7 +69,7 @@ fn the_modules_folder_names_the_package_of_the_running_kernel() {
     assert_eq!(
         SystemKernels::new(root.path()).running(),
         Ok(RunningKernel {
-            release: KernelRelease::new("7.3.1-1-garuda").unwrap(),
+            release: release("7.3.1-1-garuda"),
             package: Some(package("linux-garuda")),
         })
     );
@@ -90,7 +90,7 @@ fn a_running_kernel_without_its_folder_has_no_package() {
     assert_eq!(
         SystemKernels::new(root.path()).running(),
         Ok(RunningKernel {
-            release: KernelRelease::new("7.3.1-1-garuda").unwrap(),
+            release: release("7.3.1-1-garuda"),
             package: None,
         })
     );
@@ -198,6 +198,23 @@ fn a_failing_dkms_without_modules_is_an_error() {
         Dkms::with_program(&program).status(),
         Err(error) if error.is_failure()
     ));
+}
+
+/// The capture without the colon before each state.
+#[test]
+fn a_dkms_that_prints_no_list_is_an_error_and_no_empty_list() {
+    let other = DKMS_ADDED.replace(": ", " eingetragen ");
+    let (_folder, program) = fake_program(&other, "", 0);
+
+    let error = Dkms::with_program(&program).status().unwrap_err();
+
+    assert!(
+        matches!(
+            &error,
+            ProbeError::Failed(SourceError::UnreadableOutput { command_line: _, line }) if line.contains("eingetragen")
+        ),
+        "{error}"
+    );
 }
 
 #[test]

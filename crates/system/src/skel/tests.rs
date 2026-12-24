@@ -1,13 +1,13 @@
 use std::fs;
 use std::os::unix::fs::symlink;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use jiff::tz::TimeZone;
 use jiff::{Timestamp, ZonedDateTime};
 use tempfile::TempDir;
 use toolbox_catalog::{SkelCatalog, SkelEntry};
 
-use super::{Backup, SkelError, available, reset};
+use super::{ResetReport, SkelError, available, reset};
 
 /// Three entries in the shape of `skel.toml`, not the shipped list.
 const CATALOG: &str = r#"
@@ -114,14 +114,12 @@ fn reset_copies_files_into_new_folders() {
         "desktop"
     );
     assert_eq!(
-        report.copied,
-        [
-            roots.home().join(".bashrc_garuda"),
-            roots.home().join(".config/autostart/bashrc-setup.desktop")
-        ]
+        report,
+        ResetReport {
+            copied: 2,
+            backups: 0
+        }
     );
-    assert_eq!(report.backups, Vec::new());
-    assert_eq!(report.skipped, Vec::<PathBuf>::new());
 }
 
 #[test]
@@ -143,8 +141,8 @@ fn reset_copies_folders_recursively_with_their_links() {
         fs::read_link(copied.join("link.ini")).unwrap(),
         Path::new("settings.ini")
     );
-    assert_eq!(report.copied, [copied]);
-    assert_eq!(report.skipped, [roots.skel().join(".config/gtk-4.0")]);
+    assert_eq!(report.copied, 1);
+    assert!(!roots.home().join(".config/gtk-4.0").exists());
 }
 
 #[test]
@@ -170,7 +168,7 @@ fn reset_backs_up_existing_files_and_folders() {
     );
     assert_eq!(read(&backup.join("settings.ini")), "mine");
     assert_eq!(read(&backup.join("extra.css")), "extra");
-    assert_eq!(report.backups, [Backup { target, backup }]);
+    assert_eq!(report.backups, 1);
 }
 
 #[test]
@@ -193,13 +191,7 @@ fn a_second_reset_in_the_same_second_keeps_the_first_backup() {
         "mine"
     );
     assert_eq!(read(&second), "mine again");
-    assert_eq!(
-        report.backups,
-        [Backup {
-            target,
-            backup: second
-        }]
-    );
+    assert_eq!(report.backups, 1);
 }
 
 #[test]
@@ -219,7 +211,7 @@ fn a_symlink_target_is_backed_up_not_followed() {
     assert_eq!(read(&outside), "outside");
     assert_eq!(read(&roots.home().join(".zshrc")), "default");
     assert_eq!(fs::read_link(&backup).unwrap(), outside);
-    assert_eq!(report.backups.len(), 1);
+    assert_eq!(report.backups, 1);
 }
 
 #[test]
@@ -231,11 +223,8 @@ fn missing_skel_files_are_skipped() {
 
     let report = reset(entry(&specs, "bash"), roots.skel(), roots.home(), &now()).unwrap();
 
-    assert_eq!(report.copied, [roots.home().join(".bashrc_garuda")]);
-    assert_eq!(
-        report.skipped,
-        [roots.skel().join(".config/autostart/bashrc-setup.desktop")]
-    );
+    assert_eq!(report.copied, 1);
+    assert!(roots.home().join(".bashrc_garuda").exists());
     assert!(!roots.home().join(".config").exists());
 }
 
@@ -313,7 +302,7 @@ fn a_home_reached_through_a_link_works() {
     let report = reset(entry(&specs, "zsh"), roots.skel(), &home, &now()).unwrap();
 
     assert_eq!(read(&roots.home().join(".zshrc")), "default");
-    assert_eq!(report.copied, [home.join(".zshrc")]);
+    assert_eq!(report.copied, 1);
 }
 
 #[test]
@@ -329,7 +318,6 @@ fn errors_name_the_path() {
     assert!(error.to_string().contains("missing"), "{error}");
 }
 
-/// The file is Garuda's default already: nothing to reset, no backup.
 #[test]
 fn a_file_equal_to_its_skel_copy_is_left_alone() {
     let roots = Roots::new();
@@ -341,8 +329,6 @@ fn a_file_equal_to_its_skel_copy_is_left_alone() {
 
     let report = reset(entry(&specs, "zsh"), roots.skel(), roots.home(), &now()).unwrap();
 
-    assert_eq!(report.copied, Vec::<PathBuf>::new());
-    assert_eq!(report.backups, []);
-    assert_eq!(report.unchanged, [target]);
+    assert_eq!(report, ResetReport::default());
     assert_eq!(fs::read_dir(roots.home()).unwrap().count(), 1, "no backup");
 }

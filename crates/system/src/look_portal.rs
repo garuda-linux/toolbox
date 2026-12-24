@@ -9,6 +9,8 @@ use futures_lite::StreamExt as _;
 use futures_lite::future::Boxed;
 use tokio::sync::{OnceCell, watch};
 
+use crate::bus::CALL_TIMEOUT;
+
 /// GNOME's interface settings, which the portal passes on where the desktop
 /// keeps them in gsettings.
 const INTERFACE_NAMESPACE: &str = "org.gnome.desktop.interface";
@@ -42,16 +44,30 @@ pub trait LookPortal: Send + Sync {
     fn changes(&self) -> Boxed<watch::Receiver<()>>;
 }
 
-/// The session's portal, connected at the first use and kept for as long as
-/// the app runs.
+/// The session's portal, connected at the first use that reaches it and
+/// kept for as long as the app runs.
+///
+/// The portal may start after the app does, so the next use tries a failed
+/// connect again.
 #[derive(Clone, Debug, Default)]
 pub struct SystemLookPortal {
-    settings: Arc<OnceCell<Option<Settings>>>,
+    settings: Arc<OnceCell<Settings>>,
+}
+
+#[derive(Debug, thiserror::Error)]
+enum ConnectError {
+    #[error("no desktop portal: {0}")]
+    Missing(#[source] ashpd::Error),
+    #[error("the desktop portal did not answer within {} s", CALL_TIMEOUT.as_secs())]
+    TimedOut,
 }
 
 impl SystemLookPortal {
-    async fn settings(cell: &OnceCell<Option<Settings>>) -> Option<&Settings> {
-        cell.get_or_init(connect).await.as_ref()
+    async fn settings(cell: &OnceCell<Settings>) -> Option<&Settings> {
+        cell.get_or_try_init(connect)
+            .await
+            .map_err(|error| tracing::info!("the look comes from files alone: {error}"))
+            .ok()
     }
 }
 
@@ -65,8 +81,7 @@ impl LookPortal for SystemLookPortal {
         let cell = Arc::clone(&self.settings);
         Box::pin(async move {
             let (sender, receiver) = watch::channel(());
-            let connected = Self::settings(&cell).await.is_some();
-            if connected {
+            if Self::settings(&cell).await.is_some() {
                 tokio::spawn(forward(cell, sender));
             }
 
@@ -75,14 +90,14 @@ impl LookPortal for SystemLookPortal {
     }
 }
 
-async fn connect() -> Option<Settings> {
-    match Settings::new().await {
-        Ok(settings) => Some(settings),
-        Err(error) => {
-            tracing::info!("no desktop portal, the look comes from files alone: {error}");
-            None
-        }
-    }
+/// zbus bounds neither the handshake nor a call, see
+/// [`bounded`](crate::bus::bounded), whose bus error the portal's own error
+/// type does not fit.
+async fn connect() -> Result<Settings, ConnectError> {
+    tokio::time::timeout(CALL_TIMEOUT, Settings::new())
+        .await
+        .map_err(|_elapsed| ConnectError::TimedOut)?
+        .map_err(ConnectError::Missing)
 }
 
 async fn read_settings(settings: Option<&Settings>) -> PortalSettings {
@@ -90,11 +105,21 @@ async fn read_settings(settings: Option<&Settings>) -> PortalSettings {
         return PortalSettings::default();
     };
 
-    let (scheme, accent, animations) = tokio::join!(
-        settings.color_scheme(),
-        settings.accent_color(),
-        settings.read::<bool>(INTERFACE_NAMESPACE, ENABLE_ANIMATIONS),
-    );
+    let read = async {
+        tokio::join!(
+            settings.color_scheme(),
+            settings.accent_color(),
+            settings.read::<bool>(INTERFACE_NAMESPACE, ENABLE_ANIMATIONS),
+        )
+    };
+
+    let Ok((scheme, accent, animations)) = tokio::time::timeout(CALL_TIMEOUT, read).await else {
+        tracing::debug!(
+            "the desktop portal did not answer within {} s, its settings stay unset",
+            CALL_TIMEOUT.as_secs()
+        );
+        return PortalSettings::default();
+    };
 
     let scheme = match scheme {
         Ok(ColorScheme::PreferDark) => Some(Scheme::Dark),
@@ -117,15 +142,21 @@ async fn read_settings(settings: Option<&Settings>) -> PortalSettings {
 
 /// Marks each change until the receiver is dropped or the portal ends its
 /// signals.
-async fn forward(cell: Arc<OnceCell<Option<Settings>>>, sender: watch::Sender<()>) {
-    let Some(Some(settings)) = cell.get() else {
+async fn forward(cell: Arc<OnceCell<Settings>>, sender: watch::Sender<()>) {
+    let Some(settings) = cell.get() else {
         return;
     };
 
-    let stream = match settings.receive_setting_changed().await {
-        Ok(stream) => stream,
-        Err(error) => {
+    let subscribed = tokio::time::timeout(CALL_TIMEOUT, settings.receive_setting_changed()).await;
+
+    let stream = match subscribed {
+        Ok(Ok(stream)) => stream,
+        Ok(Err(error)) => {
             tracing::info!("the desktop portal does not report changes: {error}");
+            return;
+        }
+        Err(_elapsed) => {
+            tracing::info!("the desktop portal did not confirm that it reports changes");
             return;
         }
     };

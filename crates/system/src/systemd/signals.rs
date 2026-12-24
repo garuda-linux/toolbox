@@ -8,10 +8,11 @@ mod tests;
 use futures_lite::StreamExt as _;
 use futures_lite::future::Boxed;
 use toolbox_plan::UnitScope;
-use zbus::{Connection, MatchRule, MessageStream};
+use zbus::names::MemberName;
+use zbus::{Connection, MatchRule, Message, MessageStream, OwnedObjectPath};
 
-use super::{MANAGER_INTERFACE, MANAGER_PATH, ManagerProxy, SYSTEMD_DESTINATION};
-use crate::bus::{CALL_TIMEOUT, CallError, bounded, forget_shared, shared};
+use super::{MANAGER_INTERFACE, MANAGER_PATH, ManagerProxy, SYSTEMD_DESTINATION, is_listed_type};
+use crate::bus::{CALL_TIMEOUT, CallError, bounded, forget_shared, shared, subscribe};
 
 /// The manager's signals that change what the lists show.
 ///
@@ -76,15 +77,32 @@ async fn follow(scope: UnitScope, mut on_signal: OnSignal) -> Result<(), CallErr
         .or(manager_signal(&connection, reloading).await?);
 
     on_signal();
-    while signals.next().await.is_some() {
-        on_signal();
+    while let Some(signal) = signals.next().await {
+        if !signal.is_ok_and(|signal| tells_an_unlisted_unit(&signal)) {
+            on_signal();
+        }
     }
 
     Ok(())
 }
 
-/// The manager's signal `member`, matched by the bus, so other signals
-/// never wake the app.
+/// Whether `signal` names a unit of a type the lists leave out. Every login,
+/// cron job and started app makes such a scope.
+fn tells_an_unlisted_unit(signal: &Message) -> bool {
+    let body = signal.body();
+    let unit = match signal.header().member().map(MemberName::as_str) {
+        Some("UnitNew" | "UnitRemoved") => body
+            .deserialize::<(String, OwnedObjectPath)>()
+            .map(|(unit, _path)| unit),
+        Some("JobRemoved") => body
+            .deserialize::<(u32, OwnedObjectPath, String, String)>()
+            .map(|(_id, _job, unit, _result)| unit),
+        _ => return false,
+    };
+
+    unit.is_ok_and(|unit| !is_listed_type(&unit))
+}
+
 async fn manager_signal(
     connection: &Connection,
     member: &'static str,
@@ -98,7 +116,5 @@ async fn manager_signal(
         .build()
         .map_err(CallError::from)?;
 
-    MessageStream::for_match_rule(rule, connection, None)
-        .await
-        .map_err(CallError::from)
+    subscribe(connection, rule).await
 }
