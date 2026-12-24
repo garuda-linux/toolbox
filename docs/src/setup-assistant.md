@@ -14,8 +14,7 @@ the assistant directly.
 
 ## Pick your apps
 
-1. The first page explains what happens and how many categories there are. Click
-   **Next**.
+1. The first page explains what happens. Click **Next**.
 2. Each step shows the apps of one category as rows with an icon, a name and a
    short description. Click **Install** on a row to pick the app. The row says
    **Installs with Apply**, and **Unqueue** drops the pick.
@@ -31,8 +30,7 @@ Above them a thin bar fills up as you go, under a line such as **Step 3 of
 16**. On the first page and the **Summary** the line names the page instead.
 
 The heading names the step, for example "Step 1 of 16: Audio". The count
-is the number of categories the first page names. After the last category
-comes the **Summary**.
+is the number of categories. After the last category comes the **Summary**.
 
 Nothing is installed while you pick. Every choice goes into the same queue
 the other pages use, and the queue is kept when you leave the assistant or
@@ -89,7 +87,8 @@ the system ready. In test mode it says that nothing was installed or
 changed.
 
 When you picked nothing, the Summary says so and the button reads **Finish**. It
-shows **Done** without changing anything.
+shows **Done** without changing anything. Changes you queued on other pages stay
+in the queue, and the page names them.
 
 When a step of the apply fails, the Console shows the error and the
 assistant stays where it was. What did not run stays in the queue, so you
@@ -114,14 +113,9 @@ repositories in `/etc/pacman.conf` offer, plus anything already installed,
 so you can still remove it. A category without such apps is skipped, and
 the step count shrinks with it.
 
-- Many apps come from the Chaotic-AUR repository that Garuda Linux
-  enables, for example `brave-bin` or the `linux-cachyos` kernel. On other
-  Arch based systems without it they are hidden.
-- The list comes from the package databases as pacman last downloaded
-  them. After you add a repository, update the system once (see
-  [Maintenance](maintenance.md)) to see its apps here.
-- On a system without pacman databases the app cannot tell, so every app
-  shows and a warning at the top says their state could not be read.
+See [Why some apps are missing](discover.md#why-some-apps-are-missing) on
+**App Catalog** for the reasons. On a system without pacman databases a warning
+at the top says that the state of the apps could not be read.
 
 The icons come from your icon theme, then from the AppStream data of the
 repositories, as on [App Catalog](discover.md).

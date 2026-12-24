@@ -3,11 +3,11 @@
 ## Checks
 
 - Nix (`nix/checks.nix`) runs the checks of
-  [AGENTS.md](../../AGENTS.md#checks-all-must-pass) up to `guide-links`, not
-  the self-test or the container and VM tests. Nothing built by Nix ships.
+  [AGENTS.md](../../AGENTS.md#checks-all-must-pass), not the self-test or
+  the container and VM tests. Nothing built by Nix ships.
   Arch (`ci/arch/`) runs the release build on stable Rust, the MSRV check,
   the self-test, the helper integration tests and the PKGBUILD.
-- prek hooks (`nix/git-hooks.nix`) run clippy, cargo-shear, file sizes, `toolbox-lint`,
+- prek hooks (`nix/git-hooks.nix`) run clippy, cargo-shear, `manifests-check`, file sizes, `toolbox-lint`,
   treefmt, trufflehog and commitizen on every commit.
 - The `jscpd` hook (`scripts/jscpd.sh`) fails on exact clones that the
   changed files add over HEAD. HEAD's clones live in the git-ignored
@@ -20,14 +20,15 @@
   them on every default-branch and tag pipeline and a pipeline schedule.
   A release needs it to pass. `unmaintained = "all"` in `deny.toml`, so
   an exception is an `ignore` entry with the date and the reason.
-- `arch-build` and the PKGBUILD build with `cargo auditable`, so the
-  binaries carry their dependency list for `cargo audit bin`.
+- The PKGBUILD builds with `cargo auditable`, so the binaries carry their
+  dependency list for `cargo audit bin`.
 - The shared CI include is pinned to a commit and the `alpine` and
   `archlinux` images to a digest.
-- Renovate merges minor and patch updates by itself, not majors, not
-  the Nix lock and not the lock file maintenance, which moves transitive
-  crates past the wait. A crate release waits 7 days before Renovate
-  offers it.
+- Renovate merges minor and patch updates by itself, not majors, not the
+  crates the root helper links (a test of `toolbox-xtask` checks that
+  `renovate.json` lists them), not the Nix lock and not the lock file
+  maintenance, which moves transitive crates past the wait. A crate
+  release waits 7 days before Renovate offers it.
 - A new GitLab check job goes into `.release-needs`, unless its rules
   leave it out of tag pipelines.
 
@@ -35,8 +36,18 @@
 
 - cargo-shear finds unused dependencies. A dependency taken only for a
   feature goes into `[workspace.metadata.cargo-shear]` `ignored`.
-- An `=` pin that matches the version a dependency links keeps one copy
-  in the binary. Its comment names the dependency.
+- `cargo xtask manifests-check` reads every `Cargo.toml`. A member takes
+  each dependency with `workspace = true`, and an external crate in
+  `[workspace.dependencies]` has `default-features = false`. A crate that
+  keeps them has the comment ``# `default-features`: <reason>`` right above
+  its entry. `once_cell`, `lazy_static` and `async-trait` are refused
+  without exception, the language has its own by now.
+- A crate a dependency also links takes a requirement of the same minor
+  (`0.49.0` for epaint's skrifa), so Cargo keeps one copy in the binary.
+  Its comment names the dependency, and `bans.deny` in `deny.toml`
+  refuses a second copy of it. `openssl` and `native-tls` are banned
+  there, since HTTPS is rustls alone. An `=` pin only where the exact
+  release matters, such as the Tracy protocol.
 - All versions in `[workspace.dependencies]`, metadata in
   `[workspace.package]`.
 - One pinned nightly (`nix/rust-toolchain.nix`), only rustfmt uses its
@@ -46,7 +57,12 @@
   `restriction` lints. Exceptions use `#[expect(lint, reason = …)]`, never
   `#[allow]`. `unsafe` also needs a `// SAFETY:` line above the block.
 - `#[must_use]` only where dropping the value is a bug. Typed errors
-  everywhere except [these](architecture.md#errors).
+  as [architecture.md](architecture.md#errors) says.
+- A function takes one `bool` parameter at most (`max-fn-params-bools` in
+  `clippy.toml`), tests too. Two become enums or a struct.
+- `let_underscore_drop` stays off: every ignored egui `Response` and
+  `PathBuf` counts as a value with a destructor. rustc refuses `let _ =`
+  on a lock guard by default.
 - Release profile: fat LTO, `overflow-checks` on, so a wrapped size stops
   the root helper. No `panic = "abort"`: a panic in a service ends that
   task alone.
@@ -60,12 +76,34 @@
   `## Unreleased` section becomes the release's entry instead, as for the
   Rust rewrite (7.0.0).
 
+### Rules of toolbox-lint for code
+
+These hold for shipped code, not for `tests`, `benches`, `testing` and
+`test_support` modules or an item under a `cfg` of tests alone. The rest of
+the rules, in `app/lint/src/rules/`, are on comments, spacing and programs.
+Each rule's module says what it cannot see, since the linter reads syntax
+without types.
+
+| Rule                | Refuses                                                                                         |
+| ------------------- | ----------------------------------------------------------------------------------------------- |
+| `string-error`      | a `Result<_, String>` type                                                                      |
+| `blocking-in-async` | a `std::fs` call, `thread::sleep` or a std `Command` run directly in an `async fn` or block     |
+| `glob-reexport`     | `pub use path::*`                                                                               |
+| `getter-prefix`     | a method `get_<name>`, unless a trait or a D-Bus interface names it                             |
+| `bounds-on-type`    | `Clone`, `Debug` and the like as a bound on a `struct` or `enum`                                |
+| `unbounded-channel` | tokio's `unbounded_channel`, crossbeam's `unbounded` and std's `mpsc::channel` without a reason |
+| `catch-unwind`      | `std::panic::catch_unwind` without a reason                                                     |
+| `deref-inheritance` | an `impl Deref` without a reason                                                                |
+
+The reason goes into `// toolbox-lint: allow(<rule>) <reason>` on the line
+above.
+
 ## Packaging
 
 - `scripts/install.sh` is the only place that knows where files go, for
   both `nix/package.nix` and `packaging/PKGBUILD`.
-- The desktop file is named like the binary and the Wayland app_id (`APP_ID` in `app/gui/src/main.rs`), so the
-  compositor finds its icon.
+- The desktop file is named like the binary and the Wayland app_id
+  (`APP_ID` in `app/gui/src/main.rs`), so the compositor finds its icon.
   Validate it and the metainfo with `desktop-file-validate` and
   `appstreamcli validate --no-net`.
 - In the PKGBUILD only `prepare()` touches the network, `build()` and
@@ -84,9 +122,11 @@
 `ci/arch/Containerfile`, with an offline repository of test packages (`ci/arch/make-repo.sh`). The container has no
 systemd, polkit or pkexec.
 
-- Tests that change the system return at once unless `TOOLBOX_IT_ARCH=1`,
-  root and `/etc/arch-release` are all given. They run with
-  `--test-threads=1`.
+- The probes in `crates/system/tests/arch*.rs` and the helper's tests in
+  `app/helper/tests/arch.rs` and `app/helper/tests/arch/` are
+  `#[ignore = "needs the Arch container"]`, so elsewhere they count as
+  skipped. `arch-it.sh` and the `arch-helper-it` job run them with
+  `--include-ignored --test-threads=1`.
 - `ada` (made by `ci/arch/setup.sh`) is the user of the AUR cases in
   `app/helper/tests/arch/aur*.rs`, which build with real makepkg.
 - Every new root action adds a test in `app/helper/tests/arch.rs` or
@@ -107,15 +147,13 @@ boot.
 - `GARUDA_LIMA_IMAGE` is the qcow2, a path or a URL (default
   `target/lima/garuda-lima.qcow2`). `GARUDA_LIMA_IMAGE_DIGEST` takes
   `sha256:<hex>` for a URL. Lima downloads and caches it.
-- Without `GARUDA_LIMA_IMAGE` and without the default file,
-  `scripts/lima-image.sh` downloads the official image, the package
-  `garuda-lima` version `latest` of image-builder (GitLab project
-  88656556), and checks it against the SHA-256 of the newest upload the
-  package lists. A run on another day may test a newer image.
-- The image boots with systemd-boot and UKIs, ESP at `/efi`. The Boot
-  page, Boot Repair, `kernels default` and Plymouth have no checks here.
-  The first three need GRUB, and on systemd-boot an initramfs rebuild does
-  not reach the UKI.
+- Without `GARUDA_LIMA_IMAGE`, `scripts/lima-image.sh` downloads the
+  official image whenever image-builder (GitLab project 88656556) has a
+  newer one, the package `garuda-lima` version `latest`, and checks it
+  against the SHA-256 of the newest upload the package lists. A run
+  on another day may test a newer image.
+- The image boots with systemd-boot and UKIs, ESP at `/efi`. The GRUB
+  settings, Boot Repair and Plymouth have no checks here.
 - The CLI runs on a terminal through `script(1)`, each call limited to
   10 minutes. A polkit rule lets the Lima user run the helper without a
   password: over SSH no agent runs, and pkexec would ask on the terminal
@@ -125,23 +163,22 @@ boot.
   `scripts/release.sh` asks for it.
 - Logs per check land in a new `$TMPDIR/garuda-toolbox-it.XXXXXX/` per
   run, or in `$LIMA_IT_ROOT/garuda-toolbox-it/` when that is set.
-- Checks live in `scripts/lima-it/checks.sh`.
 
 ### Suites
 
-`--suite basic,upgrade,faults,accounts,sdboot` picks the suites, `basic` (the
+`--suite basic,upgrade,faults,accounts,sdboot,aur` picks the suites, `basic` (the
 checks above) by default. One file per suite in `scripts/lima-it/`
 defines `suite_<name>`. After the setup a `limactl snapshot` (tag `base`)
 is taken, and every suite after the first, and every part of a suite that
 breaks the system, starts from it again.
 
-| Suite      | What it checks                                                                                                                                                                                                                                                                                                          |
-| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `upgrade`  | `update`, a package in and out, maintenance tasks, `linux-lts` installed and removed, on the real mirrors                                                                                                                                                                                                               |
-| `faults`   | Cuts the power while pacman runs, then blocks the network for an install                                                                                                                                                                                                                                                |
-| `accounts` | Adds, changes, locks and removes an account, each proven by `su` on a terminal                                                                                                                                                                                                                                          |
-| `sdboot`   | `loader.conf` settings, `kernels default` and a new kernel parameter, then a restart into the rebuilt UKI                                                                                                                                                                                                               |
-| `aur`      | `packages install --aur` on a terminal: the review (Enter declines, `y` installs), a second install, an AUR dependency with its make dependencies, a symlinked `~/.cache`, a conflict, and the sudo socket probe (K8). Needs the network and the AUR, and runs long: `octopi-git` builds for most of it (not timed yet) |
+| Suite      | What it checks                                                                                                                                                                                                                                                    |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `upgrade`  | `update`, a package in and out, maintenance tasks, `linux-lts` installed and removed, on the real mirrors                                                                                                                                                         |
+| `faults`   | Cuts the power while pacman runs, then blocks the network for an install                                                                                                                                                                                          |
+| `accounts` | Adds, changes, locks and removes an account, each proven by `su` on a terminal                                                                                                                                                                                    |
+| `sdboot`   | `loader.conf` settings, `kernels default` and a new kernel parameter, then a restart into the rebuilt UKI                                                                                                                                                         |
+| `aur`      | `packages install --aur` on a terminal: the review (Enter declines, `y` installs), a second install, a build with a make dependency, an upgrade, a symlinked `~/.cache`, a conflict, and that sudo keeps the helper's stdin socket. Needs the network and the AUR |
 
 - A snapshot of the running VM takes a second, after a `sync` so the
   setup is on the disk. `restore_base` stops the VM, applies the snapshot

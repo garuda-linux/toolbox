@@ -15,14 +15,14 @@ with its icon and the number of its apps. A chip such as **Internet** or
 apps your system can install.
 
 Every row shows the app's icon, its name and up to two lines of its
-description, with the **⋯** menu and a button at the right: **Install**, or
+description, with the **⋮** menu and a button at the right: **Install**, or
 **Remove** for an app that says **Installed**. Point at a cut description to
 read it whole. Click a row to open the app's details, see
 [Open an app's details](#open-an-apps-details).
 
 ## Search
 
-To find an app, type in **Search apps…** at the top. The search looks at the
+To find an app, type in **Search apps** at the top. The search looks at the
 names, descriptions and package names of the apps the chosen chip shows. With
 **All** it looks through every category, and the results show under the heading
 of their category, for example Firefox under **Internet**. While you search, the
@@ -55,21 +55,24 @@ name and its whole description, the packages it installs with the
 repository of each, its website and the **Install** or **Remove** button.
 
 - To close the details, press `Escape`. The list then takes the full width
-  again.
+  again. While the **Sort by** list or the list of queued changes is open,
+  `Escape` closes only that.
 - In a narrow window the details replace the list. Click **Back** or press
   `Escape` to show the list again.
 - With the details open, `Up` and `Down` move to the next or previous app,
   and its details replace the open ones.
 
 Beside the details a row shows only its icon, its name and one line of its
-description. Its button and its **⋯** menu are in the details instead.
+description. Its button and its **⋮** menu are in the details instead.
 
 ## Install or remove an app
 
 1. Click **Install** or **Remove** on the row, or in the app's details.
    Nothing changes yet. The row says **Installs with Apply** or **Removes
    with Apply**.
-2. Click **Unqueue** to take the change out of the queue.
+2. Click **Unqueue** to take the change out of the queue. A removal that
+   a queued build from the AUR needs stays until you take the build back, see
+   [Packages](packages.md).
 3. Apply the queue, see [Review and apply changes](applying.md).
 
 When it worked, the rows follow the installed packages and the queue is
@@ -80,7 +83,7 @@ empty.
 
 ## Open an app's website
 
-With the list at full width, the **⋯** button of a row (**More for** and the
+With the list at full width, the **⋮** button of a row (**More for** and the
 app's name) holds **Open Website**, which opens the site in your web browser.
 With the keyboard, select the row and press the `Menu` key. The details of an
 app hold **Open Website** too, under **Website**. Only `https` sites from the
@@ -118,7 +121,8 @@ so you can still remove it. Categories without such apps are hidden.
   app that is installed changes nothing.
 - An app whose removal would also remove a package the system needs
   stays installed. A message above the list names that package, until you
-  dismiss it or queue another app.
+  dismiss it, queue another app, leave the page or take back the change
+  behind it.
 
 ## Where the icons come from
 

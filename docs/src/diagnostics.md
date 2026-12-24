@@ -42,7 +42,9 @@ collected (in UTC) and how many lines it has, followed by these controls:
 - Starting another collector cancels the one that runs. **Cancel**, shown in the
   running report's row instead of **Collect**, stops it without starting a new
   one. A **Full report** says which part it is at, for example **Collecting
-  Journal (3 of 6)…**.
+  Journal (4 of 6)…**.
+- While a report is being uploaded, **Collect** waits: the link of the upload
+  belongs to the report shown.
 - Each collector keeps at most 2 MiB. Of a longer output only the end is
   kept, and the first line of the report says so.
 - Reports are in English, whatever language the app uses, so people who help can
@@ -71,6 +73,7 @@ once for each of the two.
 | The page says, for example                                                     | Why                                                                                         |
 | ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------- |
 | `System information is not available on this system.`                          | The program is not installed. `garuda-inxi` and `garuda-health` exist on Garuda Linux only. |
+| `pacman log is not available on this system. /var/log/pacman.log is missing.`  | pacman has written no log yet, or its log was deleted or moved.                             |
 | `Kernel log was not collected: the password dialog was closed.`                | You dismissed the password dialog.                                                          |
 | `Kernel log was not collected: your account may not read this.`                | Your account may not get root rights.                                                       |
 | `Kernel log was not collected: no password dialog could appear, …`             | Your desktop session runs no polkit authentication agent.                                   |
@@ -115,7 +118,7 @@ and gives you a link to post in the forum.
 
 When the upload is done, one line above the report says **Uploaded.** and
 shows the link with its buttons. **Copy Link** copies the link, **Dismiss**
-removes it. The **⋯**
+removes it. The **⋮**
 button, **More link actions**, holds **Open in Browser**, which opens the
 paste, and the delete link (see below).
 
@@ -144,6 +147,9 @@ One value keeps its number through the whole text, so a helper still sees
 that two lines name the same disk. Private addresses such as
 `192.168.1.10`, loopback and documentation addresses stay.
 
+When your user name cannot be looked up, it is not replaced and the dialog says
+so. Search the text for it before you upload.
+
 > **Note:** The replacement finds only what it knows or what has a fixed
 > shape. A name in a file path of another user, an email address or a
 > Wi-Fi network name stays. Search the text for them before you upload.
@@ -151,7 +157,7 @@ that two lines name the same disk. Private addresses such as
 ### Delete an uploaded report
 
 Each upload also has a delete link: opening it removes the report from the
-server. It is in the **⋯** menu of the **Uploaded.** line.
+server. It is in the **⋮** menu of the **Uploaded.** line.
 
 - **Delete Now…** asks **Delete the Report from the Server?** first. **Delete**
   then opens the delete link in your browser. The server removes the report at

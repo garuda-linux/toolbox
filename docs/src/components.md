@@ -20,7 +20,7 @@ account belongs to.
   **Turns on with Apply** or **Turns off with Apply**. Click the button again
   to take the change out of the queue.
 - `Space` on a selected row does what its button does.
-- The **⋯** button of a row holds **Open Website** where the entry has one and
+- The **⋮** button of a row holds **Open Website** where the entry has one and
   **Copy Name**.
 - Changes wait in the queue until you apply them. See
   [Review and apply changes](applying.md).
@@ -31,12 +31,14 @@ whole.
 Packages are installed with pacman and removed together with the
 dependencies nothing else needs. Services are enabled and started at once.
 Group changes take effect at your next login. A group row follows the rules
-of the [Users and Groups](users.md#what-the-page-refuses) page and says
-above the rows when it refuses a click. The administrator groups `wheel` and
+of the [Users and Groups](users.md#what-the-page-refuses) page. The administrator groups `wheel` and
 `sudo` have no row. They are changed on Users and Groups only.
 
+When the app refuses a click on a switch, the reason stands in its row in
+place of the description. It goes when the switch can be used again.
+
 The chips above the rows show one section at a time. **All** shows every
-section. Type in **Search this page…** to keep only the rows whose name or
+section. Type in **Search this page** to keep only the rows whose name or
 description holds the text. When the picked chip has no match but other
 sections do, the page names the section and offers **Show All** with the
 number of matches. It shows every section and keeps the search.
@@ -58,7 +60,7 @@ removes that build.
 ## When the state of entries could not be read
 
 A warning at the top of the page says how many entries it concerns, for
-example "The state of 12 entries could not be read, so their switches may
+example "The state of 12 entries could not be read, so their rows may
 show the wrong state". The app could not read that part of the system, for
 example the package list on a system without pacman. The chips and section
 headings then count "?/8" instead of how many are on. You can still queue a

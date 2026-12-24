@@ -11,8 +11,9 @@ until you apply them, see [Review and apply changes](applying.md).
 
 ## Find a tweak
 
-Type in **Search this page…** above the rows. Only the rows whose name or
-description holds the text stay.
+Type in **Search this page** at the top. Only the rows whose name or
+description holds the text stay. The chips below show one section at a time,
+such as **Performance**, and **All** shows every section.
 
 ## Change your login shell
 
@@ -42,7 +43,9 @@ Pick one under **DNS server**:
 The app writes the choice to
 `/etc/NetworkManager/conf.d/10-garuda-assistant-dns.conf` and reloads
 NetworkManager. The default removes that file again. Choices made with the
-old Garuda Assistant use the same file, so they show here.
+old Garuda Assistant use the same file, so they show here. A server of none
+of these providers in that file shows as **Custom** with its address. It is
+not in the list. Pick a provider to replace it.
 
 ## Switch the Wi-Fi backend
 

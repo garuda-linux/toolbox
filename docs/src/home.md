@@ -8,12 +8,18 @@ tick while the figure is fine, a yellow warning when it needs a look, and
 a grey mark while it is not read yet or its check could not run (the tile
 then says **Not known**).
 
-| Tile            | Shows                                                                             | Needs a look when               | Opens                         |
-| --------------- | --------------------------------------------------------------------------------- | ------------------------------- | ----------------------------- |
-| **Updates**     | **Up to date**, or how many updates of the repositories and the AUR are available | Any update is available         | **Maintenance** → **Common**  |
-| **Disk**        | The free space on `/`                                                             | The space is low, see below     | **Maintenance** → **Common**  |
-| **Health**      | **No problems**, **Warnings** or **Problems found** of `garuda-health`            | `garuda-health` found something | **Maintenance** → **Repairs** |
-| **Last update** | **Today**, **Yesterday** or how many days ago                                     | It is more than 14 days ago     | **Maintenance** → **Common**  |
+| Tile            | Shows                                                                                                   | Needs a look when               | Opens                         |
+| --------------- | ------------------------------------------------------------------------------------------------------- | ------------------------------- | ----------------------------- |
+| **Updates**     | **Up to date**, or how many updates of the repositories and the AUR are available                       | Any update is available         | **Maintenance** → **Common**  |
+| **Disk**        | The free space on `/`                                                                                   | The space is low, see below     | **Maintenance** → **Common**  |
+| **Health**      | **No problems**, **Warnings** or **Problems found** of `garuda-health`, or **Not installed** without it | `garuda-health` found something | **Maintenance** → **Repairs** |
+| **Last update** | **Today**, **Yesterday** or how many days ago                                                           | It is more than 14 days ago     | **Maintenance** → **Common**  |
+
+**Last update** counts from the last full system upgrade that pacman
+finished, such as `pacman -Syu` or **Update Now**. Installing, removing or
+upgrading single packages, for example with `pacman -U`, does not count.
+An update that lies in the future, as a wrong clock writes it, gives **Not
+known** and no reminder to restart.
 
 Click a tile, or focus it with `Tab` and press `Enter` or `Space`, to open
 the tab that acts on it.
@@ -25,26 +31,30 @@ does, a card says how many checks passed and names them.
 
 ## Status cards
 
-Each card has one button at its right. A card with more to offer has a **⋯**
-button beside it that opens the rest. In a narrow window they sit under its
-text.
+Each card has one button at its right. The update cards have more buttons under
+their text, and **Configuration Files to Merge** has a **⋮** menu beside its
+button while meld is installed. In a narrow window the button at the right sits
+under the text.
 
-| Card                                                                 | Shown when                                                                         | Buttons                                                         |
-| -------------------------------------------------------------------- | ---------------------------------------------------------------------------------- | --------------------------------------------------------------- |
-| **2 updates available**                                              | The repositories have newer packages (`checkupdates`)                              | **Update Now**, in **⋯** **Queue Update** and **Show Packages** |
-| **One AUR update available**                                         | AUR packages have newer versions (`paru -Qua`)                                     | **Update in Console**, in **⋯** **Show Packages**               |
-| **The last update is overdue**                                       | The last update is more than 14 days old, no updates known                         | **Update Now**                                                  |
-| **Configuration Files to Merge**                                     | `.pacnew` or `.pacsave` files wait (`pacdiff -o`)                                  | **Review…**, in **⋯** **Open in meld**                          |
-| **Disk space is low**                                                | Less than a tenth of `/` is free, or less than 10 GB                               | **Open Maintenance**                                            |
-| **A service failed**                                                 | A system service stopped with an error, named in the card                          | **Show in Services**                                            |
-| **Orphans and Package Cache**                                        | A package is no longer needed, or the cache holds over 5 GB                        | **Queue Clean-up**, then **Don't Clean Up** to take it back     |
-| **garuda-health found warnings** or **garuda-health found problems** | `garuda-health` reports LOW issues (warnings), or HIGH or CRITICAL ones (problems) | **Fix**, or **Show in Console** when it cannot fix them         |
-| **Restart to finish the update**                                     | The running kernel or system libraries were replaced                               | **Restart…** asks first, then restarts                          |
+| Card                                                                 | Shown when                                                                         | Buttons                                                                                    |
+| -------------------------------------------------------------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| **2 updates available**                                              | The repositories have newer packages (`checkupdates`)                              | **Update Now**, **Queue Update**, then **Don't Update** to take it back, **Show Packages** |
+| **One AUR update available**                                         | AUR packages have newer versions (`paru -Qua`)                                     | **Update in Console**, **Show Packages**                                                   |
+| **The last update is overdue**                                       | The last update is more than 14 days old, no updates known                         | **Update Now**                                                                             |
+| **Configuration Files to Merge**                                     | `.pacnew` or `.pacsave` files wait (`pacdiff -o`)                                  | **Review…**, in **⋮** **Open in meld**                                                     |
+| **Disk space is low**                                                | Less than a tenth of `/` is free, or less than 10 GB                               | **Open Maintenance**                                                                       |
+| **A service failed**                                                 | A system service stopped with an error, named in the card                          | **Show in Services**, which lists the failed ones                                          |
+| **Orphans and Package Cache**                                        | A package is no longer needed, or over 5 GB of the package cache can be freed      | **Queue Clean-up**, then **Don't Clean Up** to take it back                                |
+| **garuda-health found warnings** or **garuda-health found problems** | `garuda-health` reports LOW issues (warnings), or HIGH or CRITICAL ones (problems) | **Fix**, or **Show in Console** when it cannot fix them                                    |
+| **Restart to finish the update**                                     | A full system update finished after the computer started                           | **Restart…** asks first, then restarts                                                     |
 
 On a disk of 100 GB or less the limit is a tenth of it, and on a bigger
-disk it is 10 GB. **Queue Clean-up** queues removing the orphans and
-cleaning the package cache, as [Maintenance](maintenance.md) does. Both
-run with your other changes after you review them.
+disk it is 10 GB. **Queue Clean-up** queues removing the orphans, if
+there are any, and cleaning the package cache, as
+[Maintenance](maintenance.md) does. They run with your other changes
+after you review them. The size on the card
+is what cleaning the cache frees, not the size of the whole cache. It
+leaves out interrupted downloads, which only root can measure.
 
 The restart goes through the system's login service. It may ask for a
 password, for example when other users are logged in.
@@ -64,8 +74,11 @@ merge**.
    current lines, the right one takes the lines of the copy. Every change
    starts at the left side. The chosen side carries the mark and a bar in
    the accent colour. **Keep All** and **Take All** pick one side for every
-   change of the file.
-1. To change the merged text by hand, click **Edit Result…**.
+   change of the file. In a narrow window a dropdown above the columns
+   shows the files in place of the list.
+1. To change the merged text by hand, click **Edit Result…**. **Back**
+   returns to the two columns. Your text stays while the dialog is open,
+   also when you show another file.
 1. Click **Queue the Merge**.
 1. Apply your changes.
 
@@ -74,6 +87,9 @@ move the pick to the other side.
 
 **Queue the Merge** with every change at the left side keeps the file in
 use as it is and removes the copy.
+
+Closing the dialog asks **Discard Your Edits?** while it holds a text you
+edited and did not queue. Quitting the app asks too.
 
 A queued file shows **queued** in the list. **Unqueue** removes it from
 the queue.
@@ -86,8 +102,8 @@ the queue.
 
 Files only root may read, such as `/etc/sudoers`, ask for your password.
 The dialog leaves out copies of files that hold secrets, such as
-`/etc/shadow.pacnew`. Merge those in a terminal, or with **⋯** → **Open
-in meld** on the card.
+`/etc/shadow.pacnew`. Merge those in a terminal, or with **⋮** → **Open
+in meld** on the card, which shows while meld is installed.
 
 > **Note:** Where snapper is set up, the app takes a snapshot of `/`
 > first. It keeps the old file in `/var/lib/garuda-toolbox/backups`.
@@ -97,8 +113,8 @@ To merge from a terminal, see `garuda-toolbox merges` in
 
 ## See which packages will be updated
 
-Open the **⋯** menu of either update card and click **Show Packages**.
-**Pending Updates** lists every package with the installed and the new
+Click **Show Packages** on either update card. **Pending Updates** lists every
+package with the installed and the new
 version, for example `linux-zen` with `6.13.8.zen1-1 → 6.14.1.zen1-1`.
 Repository packages come first. Packages from the AUR follow and are
 marked **AUR**.
@@ -114,7 +130,7 @@ users share, not taken from Garuda Linux's repositories.
 **Update in Console** builds the outdated AUR packages as your user when the
 build folder is accepted. The button says **Reading** while their build
 orders are read, then the Console shows their build files and waits for
-**Continue**, as in [Packages from the AUR](packages.md#packages-from-the-aur).
+**Build Package**, as in [Packages from the AUR](packages.md#packages-from-the-aur).
 On a setup that cannot use that path, it runs `paru -Sua` in the Console's
 terminal instead. paru shows the build files and asks its questions there.
 You can review the changes and answer them in the terminal or in an editor
@@ -122,11 +138,12 @@ that paru opens.
 
 ## When a check fails
 
-A message says how many checks could not run, and the card of passed checks does
-not show. **Show Details** names each check with the reason the system gave, and
-**Read Again** runs the checks once more. When the update check failed, for
-example without a network, one message reads **The update check failed.** with
-**Read Again**.
+A message says how many checks could not run, for example **One check could not
+run, so its result is missing.**, and the card of passed checks does not show.
+The tile of that check says **Not known**, as **Updates** does without a
+network. **Show Details** names each check with the reason the system gave, and
+**Read Again** runs the checks once more. When the status as a whole could not
+be read, the message reads **The update check failed.** instead.
 
 ## When the status is checked
 
@@ -179,7 +196,9 @@ back to it.
 ## Notifications
 
 When an apply finishes while the window is not in front, a desktop
-notification says whether it worked.
+notification says whether it worked. When steps had nothing to do, and in test
+mode, it says the same as the Console, such as **Nothing needed to change** or
+**Test mode: nothing was changed**.
 
 ## On the live ISO
 
@@ -196,6 +215,6 @@ status:
   this computer, in the Console. Repair what you need there, for example
   reinstall a package or update GRUB. Type `exit` to leave it.
 
-The sidebar of the live ISO also has **Boot Repair**, which installs GRUB
-again or writes the boot menu again without a shell. See
+The sidebar of the live ISO also has **Boot Repair**, which installs GRUB or
+systemd-boot again, or builds the boot files again, without a shell. See
 [Boot Repair](boot-repair.md).

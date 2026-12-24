@@ -14,9 +14,12 @@ wait in the queue until you apply them, see
 ## Before you start
 
 The page works on systems that boot with GRUB or systemd-boot. For GRUB it
-reads the settings from `/etc/default/grub`. On a system with neither (rEFInd,
+reads the settings from `/etc/default/grub`, and again when another program
+changes that file. On a system with neither (rEFInd,
 Limine) it shows **GRUB is not the boot loader of this system** and offers
-nothing to change.
+nothing to change. When GRUB and its menu are installed and the file is gone,
+or the file holds something that is no list of GRUB settings, the page says
+**The GRUB settings could not be read** in place of showing default values.
 
 > **Warning:** These settings decide whether and how your system starts. A
 > wrong kernel parameter can keep it from booting. Know how to reach the GRUB
@@ -29,6 +32,9 @@ nothing to change.
    `/etc/default/grub`. Comments, the order of the lines and every other
    setting stay as they are. A setting that is commented out in the file is
    switched on in its place. A missing one is added at the end.
+   The file is read again for this, so an edit another program made
+   meanwhile stays. If it changed a value you queued as well, your value
+   wins. The Console names every value that is replaced.
 2. The file as it was before is kept as `/etc/default/grub.bak`.
 3. `grub-mkconfig -o /boot/grub/grub.cfg` runs once and builds the boot menu
    from the file, however many settings you changed. It runs with the
@@ -122,11 +128,20 @@ parameters with their own switch below show on the switches instead.
 - To remove one, click the button with the cross on its chip. Its tooltip
   names the parameter.
 
+A queued change holds only the words you add and remove. When you apply, they
+go into the line as it is then, so a parameter that something else added in the
+meantime stays.
+
+A line that holds quotes or a shell variable (for example
+`acpi_osi="Windows 2015"` or `$EXTRA`) is shown as it is and cannot be changed
+here. Edit `/etc/default/grub` on the **Config Files** page instead. When the
+line gets such characters while a change is queued, the change is not applied.
+
 A parameter is one word of letters, digits and `_ - . , : = / @ + % ! ~ ^ [ ]`.
 Blanks, quotes, backslashes and dollar signs are refused, and the page says
-why above the settings. This keeps a typing mistake from breaking the file,
+why under the field. This keeps a typing mistake from breaking the file,
 which the system reads as a script. A parameter cannot start with `-` or
-`=`, and the whole line holds at most 1024 characters.
+`=` and has at most 255 characters, and the whole line holds at most 1024.
 
 Some parameters open a root shell at boot or switch a security layer off:
 `init=`, `rd.break`, `systemd.unit=`, `systemd.debug-shell`, `lockdown=`,
@@ -136,10 +151,6 @@ queued, the page asks **Add … ?**. On the command line it needs `--force`:
 ```console
 $ garuda-toolbox boot param add systemd.unit=rescue.target --force
 ```
-
-A command line that already holds such characters (for example
-`acpi_osi="Windows 2015"`) is shown as it is and not changed here. Edit
-`/etc/default/grub` on the **Config Files** page instead.
 
 Four common parameters have their own switch:
 
@@ -294,8 +305,9 @@ On the command line, `boot show`, `boot entries`, `boot set` and
 
 ## On other systems
 
-- Other Arch based systems: the page works wherever GRUB is the boot loader.
-  Garuda's own GRUB theme and its settings are ordinary lines of the file.
+- Other Arch based systems: the page works wherever GRUB or systemd-boot is
+  the boot loader. Garuda's own GRUB theme and its settings are ordinary
+  lines of the file.
 - Live ISO: the page works on the files of the live system itself. It does
   not change an installed system from the live ISO.
 

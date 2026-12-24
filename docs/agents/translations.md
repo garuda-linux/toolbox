@@ -5,9 +5,12 @@ Transifex reads no Fluent. `cargo xtask i18n-export` writes
 import) as Structured JSON to `i18n/garuda-toolbox_en.json`.
 `cargo xtask i18n-import` writes `i18n/garuda-toolbox_<code>.json` back
 into `crates/services/i18n/<locale>/*.ftl`. Both take `--check`.
+`i18n-export --translations` also writes each locale's Fluent texts to its JSON.
 
 ## The conversion
 
+- `cli.ftl` stays out of both ways and exists in `en-US` only: the command
+  line's output is English (`ENGLISH_ONLY` in `app/xtask/src/translations.rs`).
 - A locale folder maps to a Transifex code by its language (`de-DE` is
   `de`), with the region when two folders share one (`pt-BR` is `pt_BR`).
 - A comment right above a message becomes its `developer_comment`.
@@ -16,7 +19,8 @@ into `crates/services/i18n/<locale>/*.ftl`. Both take `--check`.
   select would reach translators as raw text.
 - The export refuses attributes, terms, message references, functions,
   number literals, number keys, a non-plural choice inside a sentence and
-  nested choices.
+  nested choices. Each refused message is named with its file and reason
+  and fails the export, `--check` too.
 - The import refuses a variable the English text lacks and ICU that
   Fluent cannot hold (select, offsets, `=1` keys, a plural without
   `other`). Refused lines fail the task after the good ones are written.

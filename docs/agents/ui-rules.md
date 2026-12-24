@@ -20,7 +20,10 @@ Rules for pages, gui-kit widgets and the command line's output.
   secondary text, so it scrolls with the page. The controls go under the
   title only when the title cannot fit beside them. F5 presses **Read
   again** only while it is enabled and no dialog or focused terminal is in
-  the way.
+  the way. Its spinner turns for a read the user asked for
+  (`motion::read_asked`), and for any other one that lasts over half a
+  second. Dots and spinners stand still where the processor draws the
+  window (`motion::set_drawn_by_cpu`), as each step draws all of it.
 - A fixed toolbar under the header: search at the left, a labelled **Sort by** dropdown at the right. Filter chips
   scroll with the body.
   A chip group wraps onto as many lines as its width needs, with no
@@ -36,6 +39,9 @@ Rules for pages, gui-kit widgets and the command line's output.
   separator.
 - Switching page or tab starts at the top. Dialogs, the Console and a
   refresh keep the scroll position.
+- The list and the details of a page each start at their top when they show
+  something else, such as another search, chip or row (`Columns::subjects`).
+  Closing the details keeps the place of the list.
 - Row actions sit at the right, on the middle of the whole row. On a row
   taller than about three lines they sit on its title line instead, so
   they stay beside the name they act on. When the text would get less than
@@ -75,7 +81,7 @@ Rules for pages, gui-kit widgets and the command line's output.
   (`under_form_control`). Settings rows in a card keep the `FormCard` shape,
   without a colon.
 - A number's unit is an abbreviation after the number inside its field
-  (`number_field_with_unit`, the spin field), never part of the label. The
+  (`NumberField::unit`, `spin_field`), never part of the label. The
   field's accessible name says the unit.
 - Every row menu entry has an icon, or none of the menu's entries do.
 - A button that runs its action at once instead of queueing it shows
@@ -85,7 +91,7 @@ Rules for pages, gui-kit widgets and the command line's output.
   Config Files review). Every other answer keeps its standard icon. A
   service's menu entries keep the icon of their operation.
 - A Maintenance task row has **Run Now** as its button and queues from
-  its ⋯ menu.
+  its ⋮ menu.
 - A dropdown's open list is as wide as its button or its widest entry, at
   most `LIST_MAX_WIDTH`, and cuts a longer entry.
 - A click anywhere on a row with a switch flips the switch. A click
@@ -97,7 +103,7 @@ Rules for pages, gui-kit widgets and the command line's output.
   setting or a service, **Install**, **Remove** or **Unqueue** and the
   word **Installed** for a package. Kernels has the same package
   buttons, as wide as theirs. Catalog and app rows end in
-  the ⋯ menu before that control and cut their description after two
+  the ⋮ menu before that control and cut their description after two
   lines.
 - Every sidebar entry fits in its normal spacing down to 964 px window
   height and packed down to 902 px. Entries sit 36 px apart
@@ -106,9 +112,11 @@ Rules for pages, gui-kit widgets and the command line's output.
   bottom, with a 9 px radius. Icon and label centre on the highlight.
   Below that the sidebar scrolls. A fade and a hairline mark a cut edge,
   the hairline alone with the glass. A group heading shows whole or not
-  at all. The open page's entry never fades. A cut entry on the collapsed
-  rail draws faded with no band over it, so the rail shows that more
-  follows.
+  at all. The open page's entry never fades, and above the bottom edge
+  only an entry the edge cuts does. A cut entry on the collapsed rail
+  draws faded with no band over it, so the rail shows that more follows.
+  The note of a running read moves no entry. It shows in a whole row the
+  list leaves free above **Settings**. Without such a row only its dots show in the gap.
 
 ## Buttons and questions
 
@@ -119,6 +127,16 @@ Rules for pages, gui-kit widgets and the command line's output.
   Restart and Mask on the display manager, NetworkManager, polkit, dbus
   and logind units.
 - A dialog takes focus when it opens and gives it back to its opener.
+  Over it only Quit and the zoom keys work
+  (`UiCommand::pressed_over_dialog`), over the palette also Ctrl+K, which
+  closes it. A shortcut runs once while its keys stay down, only the zoom
+  steps repeat.
+- What opens by itself or takes the focus from a pressed button calls
+  `widgets::wait_for_release`, as egui presses again for each repeat of a
+  held Enter or Space. `Modal` does.
+- A push button and a remove cross take the first click of a double click
+  alone (`widgets::first_click`), as that click may have changed what the
+  button does or moved the next row under the pointer.
 - Danger is a plain push button, as KDE draws its destructive actions:
   no red fill, text in the normal text colour, and the question says what
   goes. Its icon is `edit-delete`, or the icon of the action when the
@@ -136,7 +154,7 @@ Rules for pages, gui-kit widgets and the command line's output.
   (`buttons::look::BLUR_PER_RADIUS`).
   Selection in lists and palette rows fills the whole cell with
   `selection`, with no inset and no gap (`list/row.rs`,
-  `press::item_look`). In opaque mode `selection` is `accent_tint`
+  `press::item_fill`). In opaque mode `selection` is `accent_tint`
   (Darkly's Highlight) and its text `on_tint`, the desktop's
   HighlightedText unless that reads below 4.5:1. Then the theme's text
   or window takes its place, whichever reads better, moved until it
@@ -162,9 +180,15 @@ Rules for pages, gui-kit widgets and the command line's output.
   (`press::Pointer::of_keyboard`, `focus::focus_from_keyboard`). A focused
   push button, tool button, tab, chip or removable cross fills with
   `decoration_focus`. An unselected list row shows a 1 px `accent_tint`
-  line along its bottom edge. Sidebar and menu items take their hover
-  fill. The one ring is on the Console sheet's drag bar: a 2 px
-  `accent_ring` inside its own edge (`focus::edge_ring`), meant for a box
+  line along its bottom edge. A selected row, sidebar entry or guide
+  contents entry, whose fill hides that line, shows a 1 px line in its
+  text colour along its fill's bottom, inside its corners
+  (`focus::selected_focus_line`), with and without the glass. A stat or
+  link tile keeps its hover fill and adds the `accent_tint` line along
+  its bottom, inside its corners (`focus::tile_line`). Under the pointer
+  the line is the weaker `accent_soft`, and focus wins when both apply. Sidebar
+  and menu items take their hover fill. The one ring is on the Console
+  sheet's drag bar: a 2 px `accent_ring` inside its own edge (`focus::edge_ring`), meant for a box
   that fills its room to the edge, where a ring outside would leave the
   room.
 - A focused text field shows a halo, as Darkly's focused line edit does:
@@ -222,8 +246,8 @@ Rules for pages, gui-kit widgets and the command line's output.
   the hover colour under the pointer, and `decoration_focus` while the
   parent has the focus. On hover a groove of 8 px in WindowText at 30 %
   shows behind it. A scrollbar takes room from the page.
-- Tooltips use the Tooltip colour, a 9 px radius, no outline and 3 px of
-  padding. A progress track is WindowText at 30 %, 4 px high with 2 px
+- Tooltips take the raised surface (`raised`), a 9 px radius, a 1 px
+  `outline` and `list_padding`. A progress track is WindowText at 30 %, 4 px high with 2 px
   corners. Its fill is `accent` for an accent share and the status colour
   for the other tones (`widgets/meter.rs`).
 - Cards are Darkly group boxes in both themes. In opaque mode the fill
@@ -285,7 +309,7 @@ Rules for pages, gui-kit widgets and the command line's output.
   it is the same on every page and in every language. It is decorative.
 - Toggle rows always keep the picture slot, so every row aligns.
 - A page body fills the window's width less its margins, headings, cards and
-  notes alike (`BodyShape::Column`, the default, and `Wide` on list pages).
+  notes alike (`BodyShape::Column`, the default).
   There is no narrower column for setting pages. The page toolbar's
   controls end where the cards end, beside the scroll strip, and its band
   spans the window. The User guide, App Catalog and Packages use
@@ -308,8 +332,8 @@ Rules for pages, gui-kit widgets and the command line's output.
 - A state that changes while it shows is a `widgets::status_word`, so
   screen readers hear it change.
 - In a long live list (Services) only the focused row and every failure
-  are a `status_word`, the other rows a `status_dot`, so a relist does
-  not read the whole list.
+  are a `live_status_dot`, the other rows a `status_dot`, so a relist does
+  not read the whole list. Both look the same.
 - A part that could not be read gets one banner with **Read again**, not a
   line on every row.
 - A page that could not be read at all shows a centred empty state with **Read again** under it
@@ -318,9 +342,9 @@ Rules for pages, gui-kit widgets and the command line's output.
 - A page that waits for its main content shows skeleton rows in the card
   shape of the rows to come (`widgets::skeleton_list`), named by what is
   read. A lighter `shimmer` band sweeps them in one phase for the whole
-  list (`motion::SHIMMER_PERIOD`). Out of sight or with less motion asked
-  for, the bars stand still and ask for no frames. Three dots are only
-  for a short wait inside a loaded page.
+  list (`motion::SHIMMER_PERIOD`). Out of sight, with less motion asked
+  for or where the processor draws the window, the bars stand still and ask
+  for no frames. Three dots are only for a short wait inside a loaded page.
 - Two texts to merge stand side by side (`widgets::Sides`), the one in use
   at the left. Lines wrap inside their column, and lines both hold show in
   both. A change is a radio group of its two sides: each side is one radio
@@ -331,6 +355,8 @@ Rules for pages, gui-kit widgets and the command line's output.
   foot under a rule. The dialog takes the window only while the selected
   copy is compared or edited. A copy that is gone, the same as the file in
   use or an older save shows its line and answers in a medium dialog.
+  In a window narrower than 720 px the list of the files is a dropdown
+  above the columns (`LEAST_LIST_WINDOW`).
 - Cut text ends in "…" and shows whole in a tooltip and to screen readers.
 - Copy buttons only on technical values (versions, addresses, device
   paths, UUIDs).
@@ -353,13 +379,25 @@ Rules for pages, gui-kit widgets and the command line's output.
   brought into view lands above the sheet. A click on the sheet never
   reaches the page.
 - The Console terminal owns every key except Ctrl+Tab and Ctrl+Shift+Tab,
-  which move focus out.
+  which move focus out, and Ctrl+1 to Ctrl+9, which open their page. A
+  terminal would send Ctrl+4 as SIGQUIT. Once nothing runs it owns no key but
+  those that scroll it, and as its cursor is gone, a key's focus shows as the
+  line of a focused tile. The editor of a configuration file takes the focus
+  as it starts, no other run moves it there. A key that hides the Console
+  gives the focus back to what held it before, or to the page's first control.
 - Toasts are Kirigami passive notifications: at the bottom centre of the
   page area, 8 px above its edge, the newest on top, `tight_gap` apart.
+  The Console and the open list of queued changes push them up, so no note
+  covers a button of theirs.
   They take the Complementary colour set at 90 % opacity, no icon and no
-  Close button, and a click closes one. A note stays seven seconds, the
-  same for an error (`toasts::TIME`), and grows with its text up to
+  Close button, and a click closes one. Tab reaches a note as a button
+  named by its text. A note stays seven seconds, the
+  same for an error (`toasts::TIME`), not counting the time it spends
+  under the pointer or with the focus, and grows with its text up to
   `toasts::MAX_WIDTH` (450 px) before it wraps.
+- A banner that comes and goes above other controls has a `no_banner` in its
+  place while it does not show. egui numbers the controls below it, and a
+  number that shifts loses them the focus.
 - A banner is a Kirigami `InlineMessage`: a 1 px frame in its type
   colour, the card with that colour at 20 % over it (`banner::WASH`,
   Kirigami's `opacity: 0.20`), its status mark (`paint_status_tile`) and
@@ -368,17 +406,17 @@ Rules for pages, gui-kit widgets and the command line's output.
 - A quieter wash, the card with the status colour at 12 %
   (`tokens.banner_wash`, `BANNER_WASH`), fills lines that are no banner:
   added and removed lines in the configuration review, and the guide's
-  warning callouts. A status glyph's tile takes
-  24 % (`STATUS_TILE_WASH`).
+  warning callouts.
 - A dialog is a Kirigami `Dialog`: `CARD_RADIUS` corners (8 px), a 1 px
   frame between the card and the text colour, Darkly's two popup shadow
   layers as menus have them (`toasts::paint_popup_shadow`), and a rule
   under the title.
 - Tab order: sidebar, header, page body, status bar last. Controls inside
   a row in visual order.
-- A list and a chip group take one Tab stop (`widgets/roving.rs`). A list's
-  is its last focused row, a chip group's the selected chip. Up and Down (Left and Right on chips) move it, Home and End
-  go to the ends. Tests
+- A list, a chip group and the sidebar's entries take one Tab stop
+  (`widgets/roving.rs`). A list's is its last focused row, a chip group's
+  the selected chip, the sidebar's the open page. Up and Down (Left and
+  Right on chips) move it, Home and End go to the ends. Tests
   reach a row by these keys, not by an accessibility focus, which egui
   ignores on a widget that is not a Tab stop.
 
@@ -395,12 +433,14 @@ Rules for pages, gui-kit widgets and the command line's output.
 
 - Output goes through `toolbox_cli::output::Paint`: a bold title with a
   dimmed summary, rows indented by two, a state mark per row (● on, ○ off,
-  ? unknown, ✗ failed), later columns dimmed, `error:`, `warning:` and
-  `hint:` lines. Marked lists have no header row. Colour follows
-  `--color` (`output::ColorEnv`).
+  ? unknown, ✗ failed, with ASCII glyphs `*`, `o`, `?`, `x`), later
+  columns dimmed, `error:`, `warning:` and `hint:` lines. Marked lists
+  have no header row. Colour follows `--color` (`output::ColorEnv`).
 - `-q` leaves out spinners and `hint:` lines, never an error.
-- Long cells are cut to the terminal width, never the name, never in a
-  pipe.
+- Long cells are cut to the terminal width with `…` (ASCII `...`), never
+  the name, never in a pipe. Each column after the name keeps at least
+  ten columns (`output/columns.rs`), so a very narrow terminal still
+  wraps.
 - A program's failure is one `error:` line. Its own words show only with
   `-v`, else a hint names the flag. A text with a second line is an error
   and its hint.
@@ -421,7 +461,8 @@ Rules for pages, gui-kit widgets and the command line's output.
   `queue show`'s `Planned` list) and errors keep the look above.
   - Plan: `◆ Plan · 3 steps`, then a tree (`├─`, `└─`) of steps, each
     with its label and its command lines dimmed under it
-    (`apply/planned.rs`). A change outside the helper, such as
+    (`apply/planned.rs`). On a terminal a command line is cut at the
+    edge like a cell (`Paint::fitted`), in a pipe it stays whole. A change outside the helper, such as
     `network radio` or `settings set --dry-run`, builds its steps as
     `apply::Branch` and prints them with `apply::tree_of`.
   - Question: `◇ Run 3 steps? [y/N]`, `◇ Run it? [y/N]` for one step.
@@ -467,7 +508,7 @@ changed · …` for a dry run, `◆ Not finished · 2 of 3 steps`,
     SIGWINCH sends the new size (`apply/resize.rs`). A pipe, a file and
     a run without colour get the cut lines of `toolbox_pty::Screen` behind
     the gutter.
-- Ctrl+C, SIGTERM and SIGHUP stop a change alike (130, 143, 129) and end
+- Ctrl+C, Ctrl+\, SIGTERM and SIGHUP stop a change alike (130, 131, 143, 129) and end
   `status --watch` with 0.
 - `status` and `doctor` exit 9 when something needs attention.
 - Exit codes go in the man page and `docs/src/cli.md`, not in `--help`.

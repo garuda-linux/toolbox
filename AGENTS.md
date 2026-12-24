@@ -53,12 +53,17 @@ nix fmt                # treefmt
 scripts/lint.sh        # toolbox-lint: comments and shape
 scripts/check-file-size.sh
 cargo shear
+cargo deny check licenses bans sources
+cargo xtask manifests-check
 cargo xtask catalog-validate
 cargo xtask catalog-ftl --check
 cargo xtask catalog-readable --check
 cargo xtask i18n-export --check && cargo xtask i18n-import --check
 cargo xtask cli-docs --check
 cargo xtask guide-links
+cargo xtask icons-check
+RUSTDOCFLAGS='-D warnings' cargo doc --no-deps --all-features -p toolbox-appmenu \
+  -p toolbox-fs -p toolbox-guide -p toolbox-https -p toolbox-pty -p toolbox-text
 scripts/selftest.sh [suite]   # headless weston, helper in dry-run mode
 scripts/garuda-selftest.sh [suite...]   # the same in a Garuda container with systemd, real reads
 scripts/arch-it.sh            # helper as root against real pacman in the Arch container

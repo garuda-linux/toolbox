@@ -25,6 +25,8 @@ is saved and takes effect at once.
 
 Pick **Detailed** under **Log file detail** before you report a problem.
 The log file is `~/.local/state/garuda-toolbox/garuda-toolbox.log`.
+A pipe, a link or a folder in its place is left alone: Garuda Toolbox says so on
+standard error and runs without a log file.
 
 ### Check for updates less or more often
 
@@ -69,6 +71,10 @@ on a scheme's colours is made darker or lighter until it reads well.
 
 To go back to the desktop's colours, pick **System**.
 
+When the file with the schemes is missing or damaged, a row under the two
+pickers says **The color schemes could not be read** with the reason. The
+pickers then offer only **System**.
+
 > **Note:** On a desktop the app cannot read colours from, **System**
 > shows the app's fallback colours, Catppuccin Mocha for dark and Latte for
 > light, with their mauve accent.
@@ -89,11 +95,16 @@ packages**, **Copy reports to the clipboard** and **Log file detail** live in
 `~/.config/garuda-toolbox/settings.toml`, which `garuda-toolbox settings` also
 changes. A running window takes such a change at its next start. **Theme** and
 **Reduced motion** are kept with the window's own state (the open page, the
-sidebar, the Console, the zoom) in `~/.local/state/garuda-toolbox/state.json`.
-The window's size stays in `~/.local/share/garuda-toolbox/app.ron`.
+sidebar, the zoom) in `~/.local/state/garuda-toolbox/state.json`. The window's
+size and the Console's height stay in `~/.local/share/garuda-toolbox/app.ron`.
+The Console itself is closed at every start.
+
+When a value in the file cannot be read at start, Home says **Not every setting
+… could be read**, and the app uses the default for it. The log file says which
+value it is.
 
 When a setting cannot be written, a note says **A setting could not be
-saved.** and the log file says why.
+saved:** and the error of the system.
 
 ## About
 

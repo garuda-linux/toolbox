@@ -10,10 +10,12 @@ such as Audio, Bootloader, Network and System. It has three kinds of files:
   [Console](console.md) and saved with your own rights, without a password.
 - Files that belong to the system, such as `/etc/fstab`, are edited in the
   [Console](console.md) and saved with an administrator's password. These rows
-  say **Saving asks for an administrator password**.
+  have a small lock beside the name. Point at it to read **Saving asks for an
+  administrator password**. A screen reader reads the same.
 - A few system files are only shown, because whoever changes them decides who
   may administer the system or what runs as root. **View** shows their text
-  (see [Files that are only shown](#files-that-are-only-shown)).
+  (see [Files that are only shown](#files-that-are-only-shown)). They have no
+  lock, as nothing is saved.
 
 No editor ever runs as root. You edit a private copy of the file, and the app
 replaces the file only after it has shown you what changed.
@@ -37,12 +39,12 @@ the folders of your `$PATH`. Garuda Linux ships micro.
   the list on your system again, for example after you installed a program.
   A search that finds nothing offers **Clear Search**.
 
-Each row shows the name, the path and at most one status line, such as who
-may save it. Hover over a row to see what the file is for and, for a link, the
-file it leads to. **Open Wiki Page** in the **⋯** menu at the right of the
-row opens the matching page of the Arch wiki in your browser. For a file of
-your home folder the menu also has **Open in App**. A screen
-reader names the menu button `More actions for <name>`.
+Each row shows the name and the path. A line below them says where a link
+leads, or why the file is not edited here. Hover over a row to see what the
+file is for and, for a link, the file it leads to. **Open Wiki Page** in the
+**⋮** menu at the right of the row opens the matching page of the Arch wiki in
+your browser. For a file of your home folder the menu also has **Open in App**.
+A screen reader names the menu button `More actions for <name>`.
 
 ## Open a folder of files
 
@@ -53,7 +55,7 @@ They show how many files they hold.
    `Enter`). **Hide the Files** hides them again.
 2. The files of the folder appear below it, each with its own **Edit**
    or **View** button. Where the folder has a wiki page, each file
-   has the **⋯** menu with **Open Wiki Page** too. The description of the
+   has the **⋮** menu with **Open Wiki Page** too. The description of the
    files shows once, on the row of the folder. Screen readers read it on
    every file.
 
@@ -72,20 +74,19 @@ Click **Edit** in its row (or select the row and press `Enter`). It works like
 A file that is a link, for example one a dotfile manager keeps, is written
 where the link leads, and the link stays.
 
-To use a graphical editor instead, choose **Open in App** in the **⋯** menu of
+To use a graphical editor instead, choose **Open in App** in the **⋮** menu of
 the row. The file opens in the default app of your desktop for that file type,
 as if you had opened it from the file manager.
 
 ## Edit a system file
 
 1. Click **Edit** in the row of the file.
-2. When your account cannot read the file (for example `/boot/grub/grub.cfg`),
-   a password dialog asks for an administrator. Most files in `/etc` can be read
-   without one.
-3. The **Console** opens with your editor on a copy of the file. Change what you
-   want, save and quit the editor. Until you do, the Console shows
-   `Save and quit the editor to go on.` above the editor.
-4. The page comes back with the dialog `Save the changes to <file>?`. It shows
+2. When your account cannot read the file, a password dialog asks for an
+   administrator. Most files in `/etc` can be read without one.
+3. The **Console** opens with your editor on a copy of the file, ready to type.
+   Change what you want, save and quit the editor. Until you do, the Console
+   shows `Save and quit the editor to go on.` above the editor.
+4. The page comes back with the dialog `Save the Changes to <file>?`. It shows
    every changed line with a few lines around it, under a heading such as
    **Lines 3 to 6**: added lines start with `+` on a green row, removed lines
    with `-` on a red row. Two columns at the left number each line, in the file
@@ -134,15 +135,14 @@ Editing a link edits that file, as an editor run by an administrator would:
 - The previous version is kept under the path of the target, not of the link.
 
 A link is followed only to a file the app would also edit directly, which is
-a file in `/etc`, `/boot/grub`, `/usr/share/grub/themes` or
-`/usr/share/icons/default`. Other links have no **Edit** button, and the row
+a file in `/etc`, `/usr/share/grub/themes` or `/usr/share/icons/default`. Other links have no **Edit** button, and the row
 says why:
 
-| What the row says                                                                                               | What it means                                                                                                                                                                                                                     |
-| --------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Not edited here: the link leads out of the system's config folders, to a file of a package or a generated one` | The target is a file a package owns (`/etc/os-release` leads to `/usr/lib/os-release`), a file a program writes anew (`/etc/resolv.conf` leads into `/run` with systemd-resolved) or a file somewhere else, such as a home folder |
-| `Not edited here: the link leads to no file`                                                                    | The target does not exist                                                                                                                                                                                                         |
-| `Not edited here: the link leads to a folder or another thing that is no file`                                  | The target is not a regular file                                                                                                                                                                                                  |
+| What the row says                                                                                               | What it means                                                                                                                                                                                 |
+| --------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Not edited here: the link leads out of the system's config folders, to a file of a package or a generated one` | The target is a file a package owns (below `/usr`), a file a program writes anew (`/etc/resolv.conf` leads into `/run` with systemd-resolved) or a file somewhere else, such as a home folder |
+| `Not edited here: the link leads to no file`                                                                    | The target does not exist                                                                                                                                                                     |
+| `Not edited here: the link leads to a folder or another thing that is no file`                                  | The target is not a regular file                                                                                                                                                              |
 
 Change such a setting where it is made: with the program that writes the file,
 or with a file of your own in `/etc` in place of the link.
@@ -213,7 +213,7 @@ save there gives whatever the file names the rights of root. Use
 2. When your account cannot read the file (for example `/etc/sudoers`), a
    password dialog asks for an administrator. `/etc/passwd` and `/etc/group`
    can be read without one.
-3. A dialog **The text of `<file>`** shows it. It says `This file decides
+3. A dialog **The Text of `<file>`** shows it. It says `This file decides
 who may administer the system or what runs as root, so it is only shown
 here. Change it in a terminal with sudo.`
 
@@ -247,6 +247,8 @@ When the text cannot be shown, the dialog says why instead:
 | A file is missing from the list              | It does not exist on your system, or it is in a folder your account may not look into                    |
 | `… is larger than 1 MiB`                     | Larger files are not handed out                                                                          |
 | `… is not a text file`                       | The file is not UTF-8 text                                                                               |
+| `… your edit is no longer a text file`       | The editor wrote bytes that are not UTF-8. The path under the message holds your edit until you log out  |
+| `… your edit is larger than 1 MiB`           | The path under the message holds your edit until you log out                                             |
 | `No terminal editor is installed`            | Install micro, nano or vi                                                                                |
 | `Another task runs in the Console`           | Wait until it has finished, then try again                                                               |
 

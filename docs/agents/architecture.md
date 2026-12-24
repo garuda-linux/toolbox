@@ -29,8 +29,9 @@
   editor work. A plain-text transcript beside it serves screen readers,
   copy and share. Output is never clickable. A queue is applied as a whole.
 - Reading state: libraries and D-Bus first (`alpm`, systemd1 and login1
-  over zbus), plain files for locales and kernels. `dkms status` is the one
-  parsed program output.
+  over zbus), plain files for locales and kernels. Program output is
+  parsed only where none of them gives the data, for example `lsblk`,
+  `lspci`, `checkupdates` and `dkms status`.
 - Translations: the core sends codes and data, never text. See
   [translations.md](translations.md).
 - Dates: `jiff::Timestamp` is the instant and `jiff::civil` the civil date,
@@ -68,19 +69,30 @@
   5. `RemoveMakeDependencies` for the MAKE names no installed package keeps,
      without protected names, when there are any.
 
-  The domain puts the `InstallAur` of `Paru` wishes after the review and
-  before the rest, so the review asks before any root step of the AUR plan. `BuildPlan`
-  holds `actions` and `bases`.
+  The domain puts the review at `Stage::REVIEWS`, before every other step of
+  the whole plan, so a "no" changes nothing. A queued removal that makes room
+  for a build runs after its `BuildAur`: `clash::make_room` finds it once the
+  orders are filled and keeps it in `BuildOrder::room`, `with_rooms` puts
+  `MakeRoom` before the `InstallBuilt`, and `carried_by_builds` tells the queues
+  of packages and units to leave those changes out of their own steps. The `InstallAur` of `Paru`
+  wishes comes before the rest of the split part.
 
 - Which path a click takes (`features::packages::aur::toggle`). The snapshot
   part `AurRoute` (`crates/state/src/aur.rs`) is probed in `probe_snapshot`
   by `toolbox_system::probe_route`, from the helper's own check of the
   calling user's build folder (`toolbox_exec::route`). `Accepted` queues
-  `Waiting` (the split path). `Refused { kind, detail }` queues `Paru` (the
+  `Waiting` (the split path). `Refused(kind)` queues `Paru` (the
   old path). A missing part refuses as `Refusal::Unread`. `RouteKind` names
   the refusals a text tells apart (`aur-route-*`, see
   `toolbox_services::aur_orders::route_text_id`).
-- Conflicts are checked on the split path only. `AurNames` (the window's
+- What cannot go together is judged in one place,
+  `features::packages::clash::commit(changes, next, snapshot)`. Each
+  function that queues packages builds a copy of the queue and hands both
+  over, so a switch that swaps two packages is judged as a whole. It reads
+  `OfferedLinks` and `InstalledRivals`, which the package scan delivers,
+  and `UnitOwners`, the package of each systemd unit. `clash::follow`
+  queues the enabled services of a removed package off.
+- Conflicts of a build are checked on the split path only. `AurNames` (the window's
   copy part) lists each package's `conflicts` by name, without version
   constraints. A conflict with an installed package refuses with
   `Refusal::Conflicts`, its subject the installed package. The check fails
@@ -126,8 +138,8 @@
   in that same pass, unless the revision changed (a queue edit drops the
   Apply). A second click while it waits does nothing. A queue without
   builds plans at once, in the click's pass.
-- The Console's review: `features::console::asks_review` matches the text
-  of `ReviewAur` (pinned by a test against the plan). While that step runs,
+- The Console's review: `StepKind::of` (`features::console`) marks the
+  `ReviewAur` step of the plan as `StepKind::Review`. While that step runs,
   a line above the header shows the hint and **Continue** (sends `y` and
   Enter as input), since the header has no room for them. Continue never
   takes the focus, so Enter does not click it.
@@ -155,10 +167,10 @@
 toolbox-gui (bin garuda-toolbox)
   ├─ toolbox-commands (the CLI) ─ toolbox-services, toolbox-cli, toolbox-guide, toolbox-aur
   ├─ toolbox-services ─ toolbox-core, toolbox-system, toolbox-exec, ...
-  ├─ toolbox-core ─ toolbox-catalog ─ toolbox-state ─ toolbox-plan ─ toolbox-text
+  ├─ toolbox-core ─ toolbox-catalog (with toolbox-fs) ─ toolbox-state ─ toolbox-plan ─ toolbox-text
   ├─ toolbox-system ─ toolbox-exec ─ toolbox-pty, toolbox-fs
   ├─ toolbox-gui-kit ─ toolbox-terminal ─ toolbox-pty
-  │                  ─ toolbox-plan (the KDE INI reader), toolbox-fs (`read_capped`)
+  │                  ─ toolbox-plan (the INI reader), toolbox-fs (`read_capped`)
   ├─ toolbox-privatebin ─ toolbox-https
   ├─ toolbox-news, toolbox-aur ─ toolbox-cache ─ toolbox-https, toolbox-fs
   └─ toolbox-config, toolbox-log, toolbox-instance, toolbox-cli, toolbox-appmenu (with its `backdrop` module)
@@ -172,8 +184,8 @@ Link rules (check with `cargo tree -p <crate> --edges normal`):
   `cargo nextest run -p toolbox-commands` builds without it.
 - `toolbox-helper` links `toolbox-plan` and `toolbox-exec` only among the
   workspace crates. Its dev-dependencies turn on the `testing` features of
-  `toolbox-fs`, `toolbox-plan`, `toolbox-state` and `toolbox-system`, which
-  no release build links.
+  `toolbox-fs`, `toolbox-plan`, `toolbox-state` and `toolbox-system` and
+  link `toolbox-core`, which no release build does.
 - `toolbox-pty`, `toolbox-fs`, `toolbox-https`, `toolbox-appmenu` and
   `toolbox-text` link nothing of the workspace. Every outside request goes
   through `toolbox-https`, so the HTTPS rules live in one place.
@@ -189,7 +201,7 @@ Link rules (check with `cargo tree -p <crate> --edges normal`):
 | Crate                | Holds                                                                                                                                                                                                                                                                  | Must not                                                                       |
 | -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
 | `toolbox-plan`       | value objects, `RootAction`, `UserAction`, `Plan`, helper protocol, validation                                                                                                                                                                                         | do I/O                                                                         |
-| `toolbox-text`       | `OutsideText`, made only by `plain`, `plain_up_to` and `keep_lines`, `is_hidden`                                                                                                                                                                                       | link anything but serde, do I/O                                                |
+| `toolbox-text`       | `OutsideText`, made only by `plain`, `plain_up_to` and `keep_lines`, `is_hidden`                                                                                                                                                                                       | link anything but serde and strum, do I/O                                      |
 | `toolbox-state`      | snapshot parts, lsblk and dkms parsing, reports                                                                                                                                                                                                                        | do I/O, be linked by the helper                                                |
 | `toolbox-pty`        | programs in a PTY, process group cancel, `strip_ansi`, `styled_lines`                                                                                                                                                                                                  | know actions or egui                                                           |
 | `toolbox-terminal`   | the Console's emulator: bytes in, styled rows and cursor out, keys to bytes                                                                                                                                                                                            | know egui or the helper                                                        |
@@ -260,10 +272,11 @@ the message already holds its text: then it is no source, so a report
 that walks the causes does not print it twice. A field named `source`
 is a source to `thiserror`, so such a field is named `error`. A probe
 fails with a typed `ProbeError` variant per cause, never free text. A fake
-fails with `ProbeError::fake` (feature `testing`). `Result<_, String>`
-only in `toolbox-xtask`, `toolbox-lint` and clap value parsers (`crates/cli/src/args*`,
-`crates/commands/src/settings.rs`), because clap
-prints the `String` as the usage error.
+fails with `ProbeError::fake` (feature `testing`). `Result<_, String>` is
+refused by the rule `string-error` of `toolbox-lint`. A clap
+value parser returns a typed error too, clap prints its message as the
+usage error. The binaries `toolbox-xtask` and `toolbox-lint` may return
+`anyhow::Error`.
 
 ## Concurrency
 
@@ -314,8 +327,8 @@ prints the `String` as the usage error.
    for the page's clicks, and its dry-run stand-in in `ports.rs` when the
    read changes or leaves the machine. It implements `PageService`
    (`app/gui/src/page_service.rs`) and answers with `AppCommand`s. Its
-   field in `Services`, its line in `Services::all_mut` and its `Provides`
-   impl are all `App` needs. The page reads it with
+   field in `Services`, its line in `Services::all_mut` and its line in
+   `provides!` are all `App` needs. The page reads it with
    `context.service::<Name>()`.
    - `PageService::handle` gets every command with the queue and the
      snapshot. It returns `Handled::Passed`, or `Handled::Taken { edit,
@@ -328,13 +341,16 @@ answers }` when the service ran the command, so `App` leaves it, also
      `features::Refused<R, S = String>`, most through `queue_or_refuse`, or
      `queue_or_keep` (`app/gui/src/refused.rs`) for a rule that names its
      own subject, such as a protected dependency. `R` implements
-     `features::RefusalText`, so the text id is `R::TEXT_PREFIX` plus the
-     strum code, and every refusal text names its subject `$name`. A page
+     `features::RefusalText`: `text_id` writes each id out in full
+     (`crates/core/src/features/refusal_text.rs`), so grep and the
+     catalog checks see every one, and `code` is the strum name. Every
+     refusal text names its subject `$name`. A page
      shows it with `Shown::text`, or `Shown::text_with` for more
      placeables such as the `$why` of a protected package. Its banner
      sends `AppCommand::DismissRefusal(PageId)`, which
-     `PageService::receive` hands to the service's `dismiss_refusal`. A
-     toggle page names its catalog's page (`CatalogId::page`).
+     `PageService::receive` clears in the service's `refusal_slot`. A
+     toggle page has no banner: the reason stands in the entry's row, and
+     `TogglePages::recheck` drops it once the click would be taken.
    - A click that needs `App` state (a run at once, a dialog, the
      preferences) stays in `app/gui/src/app/<name>.rs` and sets the
      refusal with the service's `set_refusal`. A page whose part is a
@@ -369,7 +385,7 @@ placeholder list (`toolbox_plan::SAMPLE_MIRRORS`), so no mirror is asked. The `s
 
 `GARUDA_TOOLBOX_CATALOG_DIR` and `GARUDA_TOOLBOX_SELFTEST_CONFIGS` count
 only in a development build, debug or `selftest`
-(`toolbox_services::catalogs::DEVELOPMENT`). Without the catalog variable
+(`toolbox_services::catalogs::DATA_SOURCE`). Without the catalog variable
 such a build reads `data/catalog` of the source tree. A release reads
 only `/usr/share/garuda-toolbox/catalog` and never the source tree.
 
@@ -404,6 +420,18 @@ only `/usr/share/garuda-toolbox/catalog` and never the source tree.
   window that starts meanwhile keeps a queue in memory and says so on Home
   (`HomeProblem::QueueHeld`), and its Apply refuses while the lock is held
   (`queue::applied_elsewhere`).
+- A second window, or a command on another session bus, writes the same
+  file. `queue/file/disk.rs` keeps the file as this window last saw it.
+  Every write holds the lock, merges what changed since as a `QueueEdit`,
+  and `Queue::take_outside` hands that edit to the window like one from
+  the bus. `Queue::look` asks for it with every system read, `look_now`
+  before a plan is sent. While the writer task has the file it answers
+  `Looked::Busy`, and Apply tries again in the next pass.
+- One run changes the system at a time. A plan with `Plan::changes_system`
+  holds `run.lock` (`services::run_lock`): `queue apply` and a direct change
+  wait for it, the window answers `Report::Busy`. The helper holds a lock of
+  its own beside it, for the helper a killed app leaves behind
+  ([security.md](security.md)).
 - The item is the key of a change, the wish its value. A second wish
   replaces the first. Work to do has the wish `Queued`. `ChangeSet::want`
   ignores a wish that `Domain::fits` refuses.
@@ -411,10 +439,21 @@ only `/usr/share/garuda-toolbox/catalog` and never the source tree.
   command line queue through one `features::<page>` function per click,
   such as `tweaks::queue` or `services::queue`, so both keep the page's
   rules. Tests of other crates import `toolbox_core::testing::Queue`.
+- The queue holds no links between changes. What came along with a change
+  follows from the catalogs, the kernels, the groups and the locales:
+  `features::together::settle` compares the queue before and after a click
+  and takes the partners of what left back too. The window runs it over
+  every edit (`App::take_edit`, `hand_to_services`), the command line in
+  `queue add` and `queue remove`. A new kind of change whose items depend on
+  another domain's adds its `follow` there.
 - A restored queue was queued before the system was known.
   `features::Unchecked` runs each `features::Guard` once over it, as soon
   as the snapshot holds the part the guard needs. A page that queues
   changes adds its `Guard` variant, the same function the page calls.
+- A guard returns what it drops as `features::Rejected`, with the text id of
+  the page's refusal as `Why`. The window shows each as a note
+  (`Dropped::Rejected`), `queue show` and `queue apply` print it, and
+  nothing leaves the queue with only a log line.
 - A guard that waits fails closed: `Queue::plan` refuses with
   `Refusal::GuardsWaiting` while `Unchecked::holding` names a guard with
   a queued change of one of its `Guard::domains`. Apply stays disabled
@@ -438,6 +477,12 @@ only `/usr/share/garuda-toolbox/catalog` and never the source tree.
 - `Domain::plan` returns `Staged` actions, sorted by `Stage`, ties by
   domain order. The planner knows no domain. `TEARDOWN` disables and masks
   before packages leave.
+- A plan that removes and installs repository packages downloads them at
+  `Stage::DOWNLOADS`, before `TEARDOWN`, so a swap that cannot be
+  downloaded takes nothing away
+  ([Swaps](security.md#swaps-of-repository-packages)). `REPOSITORIES` comes
+  first, since an upgrade reads newer databases. What an AUR build installs
+  from the repositories is not part of that download.
 - The Changes popover words a change from its `Summary` through
   `change-<code>`. `Domain::key` only identifies a change. Feature code
   reads queued items through `ChangeSet::queued`.
@@ -458,18 +503,20 @@ only `/usr/share/garuda-toolbox/catalog` and never the source tree.
    `PROTOCOL_VERSION`.
 3. A failed step stops the plan. Steps that did not run stay queued. The
    snapshot is read again.
-4. Every step a domain planned belongs to all of that domain's queued
-   changes. When one of them failed or never ran, each of those changes
+4. A step belongs to the queued changes a plan without them would not
+   hold (`groupadd` of one group), any other step to all of its domain
+   (`locale-gen`). When a step of a change failed or never ran, the change
    stays queued as `Outcome::Failed` with the first such step, even when
    the snapshot already shows its wish: a first step that changes the
-   probed state (a `locale.gen` edit) can succeed while a later one (`locale-gen`) fails. A step that found nothing to
-   do ended well. A
-   dry run records no outcome. The Changes popover tags a failed change (`change-unfinished`). It leaves after an apply
-   that finished its
-   domain's steps and a snapshot that shows it, or when the user takes
-   it back. A new wish for the item makes it untried again. The outcome
-   is saved in `changes.json` and the CLI's `queue apply` keeps it the
-   same way.
+   probed state (a `locale.gen` edit) can succeed while a later one
+   (`locale-gen`) fails. `Domain::SHOWN_IS_DONE` drops it all the same,
+   where a second try could only fail (packages, groups and users that
+   exist or are gone) or one step does its changes one by one (services). A step that found nothing to do ended well. A dry
+   run records no outcome. The Changes popover tags a failed change
+   (`change-unfinished`). It leaves after an apply that finished its steps
+   and a snapshot that shows it, or when the user takes it back. A new wish
+   for the item makes it untried again. The outcome is saved in
+   `changes.json` and the CLI's `queue apply` keeps it the same way.
 
 Operations that are no desired state (update, clean cache, refresh
 mirrors) run at once or join the queue, never both.

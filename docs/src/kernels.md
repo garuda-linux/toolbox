@@ -68,6 +68,11 @@ removal back.
 > A kernel whose removal would also remove a package the system needs
 > stays as well, and a message above the list names that package.
 
+While the boot menu entry of a kernel waits in the queue to become the default,
+the app refuses to remove that kernel. A kernel queued for removal is refused as
+the default in the same way. Take the first change back, then make the other
+one.
+
 When `GRUB_DEFAULT` in `/etc/default/grub` names a boot menu entry of the
 kernel you remove, by its id or its title, a warning above the list says so.
 The removal stays queued and `GRUB_DEFAULT` stays as it is. Once the kernel
@@ -115,6 +120,14 @@ for each kernel, and that needs the kernel's headers.
   installed kernel that lacks them.
 
 Then apply the queue. **Don't Install Headers** takes the headers back.
+
+Headers count only in the version of their kernel. A kernel older than the one
+in the repository gets no **Queue Headers**: the repository's headers would not
+fit it. Update the system first, which brings the kernel and its headers.
+
+A kernel whose headers no repository offers, such as `linux-garuda-eac`, never
+shows **Headers missing**. Its module signature enforcement refuses every module
+DKMS builds, so the headers would be of no use.
 
 ## Build missing DKMS modules
 

@@ -79,10 +79,11 @@ Use this when the computer does not find a boot loader at all, shows a
 4. For a locked system, enter its passphrase.
 5. Click **Reinstall the Boot Loader** and enter an administrator's password.
 
-On a GRUB system the repair installs GRUB and then writes the boot menu
-again. Its boot entry in the firmware's boot menu is called `Garuda`. On a
-systemd-boot system it runs `bootctl install`, which adds the entry
-`Linux Boot Manager`, then builds the initramfs and the kernel images again.
+On a GRUB system the repair installs GRUB, builds every initramfs again and
+then writes the boot menu. Its boot entry in the firmware's boot menu is
+called `Garuda`. On a systemd-boot system it runs `bootctl install`, which
+adds the entry `Linux Boot Manager`, then builds the initramfs and the kernel
+images again.
 A legacy start installs GRUB only.
 
 ## Build the boot files again
@@ -95,9 +96,9 @@ you installed or still lists one you removed.
 3. Click **Build the Boot Files Again** and enter an administrator's
    password.
 
-On a GRUB system only `/boot/grub/grub.cfg` of the chosen system is written.
-On a systemd-boot system the initramfs and the kernel images are built again
-onto the EFI system partition on the system's own disk, which the dialog
+On a GRUB system every initramfs is built again, then `/boot/grub/grub.cfg` is
+written. On a systemd-boot system the initramfs and the kernel images are built
+again onto the EFI system partition on the system's own disk, which the dialog
 names. The boot loader itself stays as it is.
 
 ## What a repair does
@@ -142,6 +143,7 @@ Afterwards the page says how it went:
 | Message                                                                                                             | Meaning                                             |
 | ------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
 | **The repair finished without an error. Restart the computer without the live medium to try the installed system.** | Every command succeeded                             |
+| **Test mode: nothing was changed**                                                                                  | Garuda Toolbox runs in test mode, so no command ran |
 | **The repair failed. Nothing stays mounted or unlocked. The Console shows which command failed.**                   | A command failed. **Show Console** opens the output |
 | **Another task was running, so the repair did not start. Try again when it has finished.**                          | The Console was busy with another run               |
 

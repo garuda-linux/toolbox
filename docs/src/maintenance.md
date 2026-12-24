@@ -5,7 +5,8 @@ and resets application settings. Open it with **Maintenance** in the
 sidebar. It has three tabs at the top right: **Common**, **Reset Settings**
 and **Repairs**. The round arrow beside them, **Read Again** (or `F5`),
 checks which tools are installed and reads the system again, for example
-after you have installed a tool elsewhere.
+after you have installed a tool elsewhere. When that check fails, a note
+with its own **Read Again** stands in place of the tools and the repairs.
 
 ![The Maintenance page with the Package care rows and their Run now buttons](images/maintenance-common.png)
 
@@ -13,21 +14,23 @@ after you have installed a tool elsewhere.
 
 The rows under **Package Care** on **Common** change the system:
 
-| Row                        | What it does                                                                              |
-| -------------------------- | ----------------------------------------------------------------------------------------- |
-| **Update system**          | Updates every package, with `garuda-update` when it is installed, else with `pacman -Syu` |
-| **Remove orphans**         | Removes packages that were installed as dependencies and are no longer needed             |
-| **Clean package cache**    | Deletes cached packages of software that is no longer installed (`paccache -ruk0`)        |
-| **Refresh keyring**        | Downloads the newest signing keys of the package repositories                             |
-| **Remove the pacman lock** | Deletes a lock left behind by an interrupted update                                       |
+| Row                        | What it does                                                                                                                                                   |
+| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Update system**          | Updates every package, with `garuda-update` when it is installed, else with `pacman -Syu`                                                                      |
+| **Remove orphans**         | Removes packages that were installed as dependencies and are no longer needed                                                                                  |
+| **Clean package cache**    | Deletes old versions of installed packages, packages that are no longer installed and interrupted downloads from the cache (`paccache -ruk0`, `paccache -rk1`) |
+| **Refresh keyring**        | Downloads the newest signing keys of the package repositories                                                                                                  |
+| **Remove the pacman lock** | Deletes a lock left behind by an interrupted update                                                                                                            |
 
 Each row has a button and a menu:
 
-- **Run Now** runs it at once and shows the **Console**.
+- **Run Now** runs it at once and shows the **Console**. It is grayed out
+  while no package is an orphan or pacman's database is not locked, and the
+  row says so.
 - The **⋮** menu holds **Queue** and the action, for example **Queue
   Update** or **Queue Removal**. It puts the row into the queue, so it runs
-  with your other changes. The menu then says **Remove from Queue**. Click
-  it to take the row out of the queue again.
+  with your other changes. The row then says **Runs with Apply**, and the menu
+  **Remove from Queue**. Click it to take the row out of the queue again.
 
 A button that runs at once shows a small window with a play mark, here and on the
 other pages.
@@ -45,7 +48,11 @@ removal leaves behind.
 button, because they delete packages. Orphan removal also lets pacman list
 the packages and ask in the Console before it removes them. It repeats
 until no orphan is left, as removing one can leave others. A package the
-system needs stays installed and is named in the Console.
+system needs stays installed and is named in the Console. The clean-up
+of the cache keeps the newest cached version of each installed package.
+While another program downloads packages, interrupted downloads stay. The
+Arch Linux Archive has older versions of Arch Linux packages only, so those
+of Chaotic-AUR and AUR packages can then only come back from a snapshot.
 
 All five need your password. While changes are applied, the buttons wait
 for the end and a note at the top says so.
@@ -77,9 +84,10 @@ in meld**, which runs Garuda's merge script in a terminal window.
 **Refresh Chaotic-AUR mirrors** ranks the Chaotic-AUR mirrors by speed in
 the background. While it works, the row says **Testing the mirrors. This
 takes up to five minutes. The Console opens when the new list is ready.**
-and its button is greyed out. You can use the other pages meanwhile. When
-it is done, the app asks for your password and saves the new list to
-`/etc/pacman.d/chaotic-mirrorlist`. The old list is kept as
+In place of its button it shows how long the ranking has run, and **Stop
+Ranking** ends it and leaves the list as it is. You can use the other pages
+meanwhile. When it is done, the app asks for your password and saves the new
+list to `/etc/pacman.d/chaotic-mirrorlist`. The old list is kept as
 `/etc/pacman.d/chaotic-mirrorlist.bak`.
 
 ### When a tool does not start
@@ -126,7 +134,8 @@ as it is, without a backup. When every file equals its default, no question
 opens and the note says **Nothing to reset**.
 
 When the system has no Garuda defaults, the tab shows **No default
-settings found**.
+settings found**. When the list of what can be reset is damaged or missing, it
+shows **The default settings could not be read** with the reason.
 
 ## Repair a broken system
 

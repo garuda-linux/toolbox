@@ -7,9 +7,9 @@ tools, controller drivers, games and emulators.
 
 ## Find an entry
 
-Type in **Search this page…** above the rows. Only the rows whose name or
+Type in **Search this page** at the top. Only the rows whose name or
 description holds the text stay. When no row matches, the page shows
-**Nothing matches the search** with **Clear Search**.
+`Nothing matches “…”` with your words, and **Clear Search**.
 
 ## Install or remove a gaming app
 
@@ -35,7 +35,7 @@ that build. Some rows name a `-git` package themselves, for example
 
 ## Open a game's website
 
-Many games, such as **0 A.D.**, have **Open Website** in the **⋯** menu of
+Many games, such as **0 A.D.**, have **Open Website** in the **⋮** menu of
 their row (**Actions for** and the game's name). It opens the game's site
 in your web browser without changing the queue. With the keyboard, select
 the row and press the `Menu` key. Only `https` sites from the app's own

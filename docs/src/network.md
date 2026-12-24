@@ -42,9 +42,13 @@ Below **Connection** each active Ethernet or Wi-Fi interface has a card, titled
 with its connection's name. A card lists the interface, its IPv4 and IPv6
 addresses, the DNS servers for it, its MAC address, and for a wire the link
 speed or for Wi-Fi the network name and the signal, such as **Good (57 %)**.
+With a DNS provider chosen on [System Tweaks](system-settings.md) every card
+lists the servers of the provider, as NetworkManager then asks no others.
 Each address, server and MAC address has a copy button. The cards come from
 NetworkManager and update when it reports a change. Without NetworkManager no
 card shows. Bridges, VPN tunnels and disconnected interfaces have no card.
+When NetworkManager runs but does not answer, a line with **Read Again** stands
+in their place.
 
 ## Show the public address
 
@@ -54,7 +58,7 @@ your router.
 1. Click **Show Public Address**.
 2. The address appears under **Public address**. The copy button beside
    it, **Copy Public Address**, puts it on the clipboard. **Hide** in the
-   **⋯** menu beside it takes it off the page again.
+   **⋮** menu beside it takes it off the page again.
 
 > **Note:** The click sends one request to `geoip.kde.org`, KDE's own
 > service. That service sees your address. Garuda Toolbox reads only the
@@ -84,6 +88,9 @@ A switch is greyed out when:
 - your session may not switch radios. The page then says **This session is
   not allowed to switch radios. Log in at the computer itself, or ask an
   administrator.** This happens in remote sessions such as SSH.
+
+When the radios could not be read, each line says **Not known** and a note
+above them says so. **Read Again** in the note reads them again.
 
 ## Start a network service
 
@@ -121,8 +128,12 @@ every device the driver runs stops at once. Both run at once in the Console
 and ask for your password. NetworkManager is stopped first and started
 again afterwards, whatever happens in between. A system without
 NetworkManager shows neither button, and `network drivers load` and
-`unload` refuse there. Without a running `wpa_supplicant` the step fails. Load the
-driver with `modprobe` in a terminal there.
+`unload` refuse there. Load the driver with `modprobe` in a terminal
+there. The load of a wireless driver, one below
+`kernel/drivers/net/wireless` or `wl` and `ndiswrapper`, also loads the
+wireless stack `cfg80211` first and restarts a running `wpa_supplicant`
+after it. Other drivers, such as Ethernet drivers or `dummy`, load
+without these steps.
 
 > **Warning:** Unloading the driver of the connection you are using cuts
 > that connection. Click **Load** to bring it back, or restart the
@@ -130,7 +141,7 @@ driver with `modprobe` in a terminal there.
 
 ### Keep a driver from loading
 
-1. Open the **⋯** menu of the driver's row and click **Queue Blacklist**.
+1. Open the **⋮** menu of the driver's row and click **Queue Blacklist**.
    The row shows **Queued: add to the blacklist**.
 2. Apply the queue (see [Review and apply changes](applying.md)).
 
@@ -145,7 +156,7 @@ removes it from the queue.
 
 Some drivers are blacklisted by other files, for example by a package
 such as `broadcom-wl`. Their row names the file and says that Garuda
-Toolbox does not change it, so there is no **⋯** menu. Remove the package,
+Toolbox does not change it, so there is no **⋮** menu. Remove the package,
 or edit a file in `/etc/modprobe.d` yourself in
 [Config Files](config-files.md).
 

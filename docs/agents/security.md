@@ -41,11 +41,24 @@ The app refuses to start as root.
   the wait goes on. Nothing is kept for a later gate, so a `Proceed` cannot
   pass a gate it was not sent for. A dry run waits at its gates too, so the
   app's flow is the same in both modes.
-- A run that ends at a gate reports that step `Cancelled`, reports no
-  step after it and sends `Done`, as a cancel does. The `Invocation::Always`
+- A run that ends at a gate reports that step `Cancelled` without
+  `Started`, as every step a finish or cancel kept from starting, reports
+  no step after it and sends `Done`, as a cancel does. The `Invocation::Always`
   parts of the steps before the gate already ran, inside their own step.
-- The helper holds no lock while it waits. The AUR store `flock` is taken
-  inside one stage (`crates/exec/src/aur.rs`), so a gate never sits on it.
+- One helper runs a plan at a time. `run.lock` belongs to the app and ends
+  with it, while the helper of a killed app still finishes its step. So
+  `apply` holds an exclusive `flock` on `/run/garuda-toolbox-helper.lock`
+  (`app/helper/src/alone.rs`) from before the preflight until the process
+  ends. The file is made by root with mode 0600 and opened with
+  `O_NOFOLLOW`, in a folder only root writes to: whoever can open a file can
+  lock it, and a lock held by any user would keep every run out. A helper
+  that has to wait sends `Event::OthersRun` once and heeds the same signals
+  and answers as at a gate, a stopped wait ends like a stopped gate. A dry
+  run, `read`, `logs` and `fetch` take no lock. When the file cannot be made
+  or locked the plan runs without it and the log names the reason: a broken
+  `/run` must not keep the system from being repaired.
+- The AUR store `flock` is taken inside one stage
+  (`crates/exec/src/aur.rs`), so a gate never sits on it.
 - Programs run as argv at their fixed path (`Program::path`) with a clean
   environment: `PATH` is `/usr/local/sbin:/usr/local/bin:/usr/bin`
   (`SYSTEM_PATH`, `crates/exec/src/environment.rs`), the locale fixed.
@@ -69,8 +82,15 @@ The app refuses to start as root.
 - Only a development build looks for a missing program elsewhere, in
   `/run/current-system/sw/bin` and `/run/wrappers/bin`, never in the
   caller's `PATH` (`crates/exec/src/located.rs`).
-- A closed stdin interrupts the program and skips the rest. Every client
-  keeps stdin open until the `done` event.
+- A closed stdin is how the helper notices that its UI is gone (a
+  `kill -9` of the command line, a window that died): stdin is the only
+  end the UI holds, pkexec execs the helper, and the helper sets no
+  parent-death signal. It counts as a first signal: the running step ends
+  on its own and no further step starts, because a pacman commit cut off
+  halfway leaves files installed without their hooks. Nothing bounds a
+  step that never ends once no UI is left, such as a program that waits
+  for an answer: only root can still stop it. Every client keeps stdin
+  open until the `done` event.
 - The app runs one session per plan (`crates/services/src/apply/session.rs`).
   It starts the helper at the plan's first root segment, with the root steps
   of the whole plan and a gate before the first step of each later root
@@ -89,8 +109,18 @@ The app refuses to start as root.
   caller from its `SO_PEERCRED` (`app/helper/src/read.rs`). Root, a system
   account and `nobody` are no caller. A pipe names none, so `InstallBuilt`
   fails.
-- SIGTERM and SIGHUP interrupt the program, skip the rest and still run
-  the `Invocation::Always` part. Programs run in their own session and
+- A stop sent while the password is asked lies in the helper's stdin before
+  the helper starts. So the helper takes every answer that waits there
+  before its first step (`answers` in `app/helper/src/main.rs`), and a right
+  password after a stop runs nothing. The command line's first signal also
+  kills pkexec while it asks, which works until pkexec turned root.
+- SIGTERM, SIGHUP and SIGQUIT are counted as the command line's Ctrl+C
+  (`toolbox_exec::Stops`): the first lets the running step end and starts
+  no further step, the second interrupts the program, skips the rest and
+  still runs the `Invocation::Always` part. A closed terminal sends SIGHUP
+  to the helper directly. The handlers write a byte to a socket pair and a
+  thread counts them (`stop_on_signals` in `app/helper/src/main.rs`).
+  A query or a visudo check ends on the second. Programs run in their own session and
   never get the helper's signal. SIGINT is ignored, because Ctrl+C reaches
   the command line too, which answers `Answer::Finish`, then
   `Answer::Cancel` on the second press.
@@ -129,18 +159,34 @@ one. The rules with a reason the code does not show:
 - No name starts with `-`, so no value reads as an option.
 - `FullName`, `HomeDirectory` and `ShellPath` have no `:`, so they cannot
   add a field to `/etc/passwd`.
-- `HomeDirectory` lies below `/home/`, `/srv/`, `/var/lib/` or `/opt/`
-  (`HOME_ROOTS`). Elsewhere `usermod -d -m` would hand the user files in a
-  tree root trusts, such as `/etc/systemd/system`.
+- `HomeDirectory` lies below `/home/` or `/srv/` (`HOME_ROOTS`).
+  Elsewhere `usermod -d -m` would hand the user files in a tree root
+  trusts, such as `/etc/systemd/system`, `/var/lib` or `/opt`. An existing
+  account whose home lies elsewhere still reads, its home as plain text.
 - GRUB values (`MenuEntryId`, `GrubPicture`, `GrubThemeFile`) have no `"`,
   `\`, `$` or backtick and are escaped by `toolbox_plan::quote`, because
   `grub-mkconfig` sources `/etc/default/grub` as root. `GrubPicture` and
   `GrubThemeFile` take only ASCII letters, digits and `_ . - / + @ , = :`,
   because `/etc/grub.d/00_header` writes them unquoted into `grub.cfg`.
 
-The helper repeats what only the wire shows: `DeleteUser`, locking and
-`SetHomeFolder` refuse a user id, `DeleteGroup` a group id outside 1000 to
-60000, `CreateUser` and `SetShell` a shell not in `/etc/shells`,
+`DeleteUser` carries the user id and home the account had when the removal
+was asked for (`AccountMark`). The helper refuses when the name has another
+id by now, or when the folder to delete is another one or no
+`HomeDirectory`, which `userdel -r` would delete all the same. An account
+whose id is no `UserId` has no mark and goes by the name and that rule alone.
+
+It refuses too when another account has its home in that folder: by its
+name, over a link, or over a bind mount. For the last one it compares the file
+system and the path inside it from `/proc/self/mountinfo`
+(`builtin/accounts/mounted.rs`), and a table it cannot read refuses the
+deletion. A mount on the folder or inside it refuses it as well, since
+`remove_tree` of shadow 4.20 crosses into it and deletes the files there.
+The window and the CLI compare names only, and a dry run
+runs no check.
+
+The helper repeats what only the wire shows: `DeleteUser`, locking, unlocking, `SetPassword`,
+`SetShell`, `SetHomeFolder` and `AddToGroup` of `wheel` or `sudo` refuse a user id,
+`DeleteGroup` a group id outside 1000 to 60000 or another one than its mark, `CreateUser` and `SetShell` a shell not in `/etc/shells`,
 `SetSystemLocale` a locale not enabled in `/etc/locale.gen`,
 `SetHomeFolder -m` a taken target, and `SetHomeFolder -m` and `CreateUser`
 with a chosen home one below any folder everyone may write (the sticky bit too), because another user could place a link
@@ -150,11 +196,19 @@ owns, or that its group may write, is refused too. `SetHomeFolder -m`
 also allows the account's own folders, since its user id is known there.
 A new account (`CreateUser`) allows only root's folders.
 
+usermod writes the new home into `/etc/passwd` before it moves, copies to
+another file system, and deletes the old folder only after the whole copy
+(`move_home` of shadow 4.20). So `RequireFreeHome` refuses a missing parent, a
+missing old home and too little room, and `MoveHome` (`crates/exec/src/apply/home.rs`)
+runs shielded from a cancel. After a failure it sets the old path again, unless
+the copy has a file the old folder lacks: then usermod had begun to delete. It
+deletes neither folder.
+
 ## Protected packages
 
-`toolbox_plan::PROTECTED` (`crates/plan/src/protected.rs`) lists the
-packages no page, no command and no helper request removes. It is
-compiled in, so no missing file can empty it.
+`PROTECTED` in `crates/plan/src/protected.rs` lists the packages no page,
+no command and no helper request removes. It is compiled in, so no
+missing file can empty it.
 
 - Every removal asks `features::packages::queue::may_remove` in
   `toolbox-core`: the package itself, then
@@ -166,8 +220,9 @@ compiled in, so no missing file can empty it.
 - The cascade check needs the `PackageGraph` part. Without it no removal
   passes.
 - A wish from the session bus or a saved queue meets the same checks in
-  the `Guard::PackageRemovals` recheck (`features/packages/recheck.rs`), which drops it with a log line.
-- The helper refuses a `RemovePackages` or `RemoveMakeDependencies` step
+  the `Guard::PackageRemovals` recheck (`features/packages/recheck.rs`),
+  which drops it with a note.
+- The helper refuses a `RemovePackages`, `DownloadPackages`, `MakeRoom` or `RemoveMakeDependencies` step
   that names a protected package (`Request::validate`). Before `-Rns` it asks
   `pacman -Rs --print` what goes along and fails the step when that
   holds a protected package (`apply/targets.rs`). pacman refuses
@@ -181,15 +236,41 @@ compiled in, so no missing file can empty it.
 - A pacman group name expands in the helper. The app blocks it only
   because it is no installed package.
 
+## Swaps of repository packages
+
+`DownloadPackages { packages, removed }` fetches `packages` into pacman's
+cache before a later step removes `removed`.
+
+- `pacman -Sw` ignores a conflict with an installed package, and resolves
+  against what is installed. It would miss a dependency that `-Rns` takes
+  along, or that the old package provides.
+- So the helper asks `pacman -Rs --print` what goes and runs `-Sw` with
+  `--dbpath /run/garuda-toolbox-helper.db`: links to the entries of
+  `/var/lib/pacman/local` that stay and to `sync`
+  (`crates/exec/src/apply/download.rs`). Nothing is written through the
+  links, and they are deleted after the download.
+- `Request::validate` checks `removed` against the protected list, and the
+  step fails before the download when a protected package would go along.
+- A stop waits for both steps once the removal started: they run shielded,
+  and no finish ends the plan between them
+  (`crates/exec/src/apply/swap.rs`). `RootAction::refills` names the pairs.
+- The install that follows takes the packages from the cache. pacman
+  fetches a package without a signature again where `SigLevel` asks for
+  one, so an unsigned repository needs the server twice.
+- `-Sw` checks no conflict with a package that stays. The queue refuses
+  such a swap at the click, also for what the new package pulls in
+  (`crates/core/src/features/packages/clash/needs.rs`), as the install
+  would fail after the removal.
+
 ## AUR installs
 
 paru resolves and fetches, `makepkg` builds as the user, the helper
 installs what was built (`crates/exec/src/aur.rs`). The request carries a
 `BuildRun` and package names, never a path.
 
-An AUR plan of the split path starts with the `ReviewAur` user step, so a
-declined review stops the plan before any root step of the AUR plan, so the
-password is never asked for it. It ends with `RemoveMakeDependencies`, which names only
+A plan with a build of the split path starts with the `ReviewAur` user step,
+so a declined review stops it before any root step and the password is never
+asked for. It ends with `RemoveMakeDependencies`, which names only
 dependencies nothing requires and never a protected package: the builder
 drops those names (`toolbox_plan::protection`) before the request is made,
 and the helper refuses a request that names one anyway.
@@ -201,8 +282,8 @@ The build is the `BuildAur` builtin, run by the app only
   (`AUR_CLONE`, the app's own clone, not paru's), with
   `PKGDEST=~/.cache/garuda-toolbox/aur-built/<run>` and the arguments
   `-f -C` (`MAKEPKG_ARGS`). It never gets `-s`, `-i`, `-c` or `-r`, so
-  no step of it calls sudo or pacman. These flags are unconfirmed against a
-  real `makepkg` run.
+  no step of it calls sudo or pacman. `app/helper/tests/arch/aur.rs` runs
+  the real `makepkg` with these flags.
 - The build refuses a clone that is not the reviewed one: its `HEAD` must
   equal `refs/garuda-toolbox/reviewed`, and every file of that commit must be
   a plain file whose bytes on disk are the bytes git holds
@@ -215,7 +296,7 @@ The build is the `BuildAur` builtin, run by the app only
 ### Which path, and the sudo rule
 
 - The split path (`Waiting`, then `Built`) needs `AurRoute::Accepted`, the
-  helper's answer for the calling user's build folder. `Refused { kind }`
+  helper's answer for the calling user's build folder. `Refused(kind)`
   queues paru's own path (`InstallAur`, `paru --sudo pkexec`). A missing
   part refuses the click as unread, so nothing is queued on a guess.
 - `update --aur` takes the split path for outdated packages
@@ -230,8 +311,9 @@ The build is the `BuildAur` builtin, run by the app only
   itself.
 - The command line starts the helper through sudo only where pkexec cannot
   ask on a terminal (`root::through_sudo`). The helper finds the caller from
-  the peer of its stdin, and whether sudo keeps that socket is not verified
-  yet. Until it is, under sudo:
+  the peer of its stdin, and sudo keeps that socket (verified with sudo
+  1.9.17p2, checked by the Lima `aur` suite). The app does not use this for
+  the split path. Under sudo:
   - a new AUR install queues the old path (the route part is marked
     `RouteKind::ThroughSudo`, `root::sudo_route`).
   - a queue with a `Waiting` build stops before any order is read
@@ -316,7 +398,7 @@ plan: fetch all, show all, ask once.
   ref does not move and the plan stops. The `Console` buttons of a later
   step send the same keys: Continue sends `y` and Enter, and it is never the
   default button, so Enter in the terminal does not approve a build. It
-  shows only while the review step runs (`features::console::asks_review`).
+  shows only while the review step runs (`StepKind::Review`).
 - Yes sets the ref of every base to the commit id that was shown, not to
   the `HEAD` at the time of the yes. A commit that lands in the clone after
   the show is therefore not reviewed, and the build refuses it.
@@ -328,35 +410,26 @@ plan: fetch all, show all, ask once.
   that names a diff program, and that program runs. So the variable is what
   keeps the user's config out.
 
-Limits, stated plainly:
+### Orders and the build
 
-- Downloaded sources are not reviewed. The review covers the build files in
-  git, not what makepkg downloads later. A `SKIP` checksum, or a download
-  that changes after the review, is not covered.
-- Files left in the clone by an earlier build are used by makepkg. The build
-  guard ignores untracked files by design, so a leftover source or package is
-  not reviewed.
+- A `Waiting` wish holds Apply in the window and in `queue apply`
+  (`Refusal::OrderWaits`), so no plan of it runs. Every apply reads the
+  orders of all queued builds again before its plan, so an order from an
+  earlier read never builds. A build whose order does not come back stays
+  `Waiting` and stops the apply. [The review](#the-review) is the only defence
+  against a hostile package, and it runs before the first root step.
+- An order is read by the app itself (`paru -Po`), never taken from a saved
+  file or a queue edit. `AurWish` writes a `Built` wish as `waiting` and
+  reads a `built` form as `Waiting`, so an order from outside plans no root
+  step (`crates/core/src/domains/aur.rs`).
+- A cancel or a finish that comes while a step runs ends the plan after that
+  step, also when the step ends well (`Run::stop_asked`,
+  `crates/services/src/apply.rs`). The helper gets its cancel at the gate, so
+  no root step behind a build runs after "stopping after this step".
 - The clone folder must be a folder reached without a link below the
   home. Otherwise the step fails and names the folder, and nothing starts.
-- `~/.cache`, `garuda-toolbox` and `aur-built` that are missing are made
-  by the user-side build with mode 0755, so the helper's check of each folder passes
-  under the usual umasks (022, 002, 077). The run folder is made, then set
-  to 0700 whatever the umask.
-- Before each build the app removes the run folders of `aur-built` that
-  are older than a day. Nothing is followed. A run folder that holds more
-  than regular files, or a link, stays.
-- A run folder that already exists is reused. `-f` rebuilds over its
-  package files.
-- The package files get their mode from makepkg's umask, so makepkg runs
-  with umask 022 (`MAKEPKG_UMASK`, set by `PtyCommand::umask` in the child
-  between fork and exec). The app keeps its own umask. A file is therefore
-  0644 whatever the user's umask, and the helper's check (`stage`, which
-  refuses group or other write) accepts it. Tests:
-  `a_package_file_is_accepted_by_the_helper_under_umask_002` and
-  `..._077` in `crates/exec/src/pty_runner/tests/build.rs`.
-
-- The caller is the peer of stdin ([The helper](#the-helper)). The home
-  is the one `/etc/passwd` names for it.
+- The user side builds in the home `/etc/passwd` names (`home_below`), not
+  in `HOME`, as the helper stages from there.
 - The route from the home to the run folder's parent is one check,
   `route` in `crates/exec/src/aur/route.rs`. The helper's stage and the
   user-side build both run it, so both refuse the same setups with the
@@ -369,6 +442,30 @@ Limits, stated plainly:
   folder there is refused.
 - The user-side build runs the same check before it creates anything,
   so a group-writable `~/.cache` fails the build step with its reason.
+- `~/.cache`, `garuda-toolbox` and `aur-built` that are missing are made
+  by the user-side build with mode 0755, so the helper's check of each folder passes
+  under the usual umasks (022, 002, 077). The run folder is made, then set
+  to 0700 whatever the umask.
+- A run folder that already exists is reused. `-f` rebuilds over its
+  package files.
+- The package files get their mode from makepkg's umask, so makepkg runs
+  with umask 022 (`MAKEPKG_UMASK`, set by `PtyCommand::umask` in the child
+  between fork and exec). The app keeps its own umask. A file is therefore
+  0644 whatever the user's umask, and the helper's check (`stage`, which
+  refuses group or other write) accepts it. Test:
+  `a_package_file_is_accepted_by_the_helper` in
+  `crates/exec/src/pty_runner/tests/build.rs`.
+- Before each build the app removes the run folders of `aur-built` that
+  are older than a day. Nothing is followed. A run folder that holds more
+  than regular files, or a link, stays.
+- After a plan that ended well the app removes the run folders whose
+  packages it installed (`remove_installed`), as the user and never as
+  root. After a failure they stay, as the old package may be gone by then.
+
+### The store and the install
+
+- The caller is the peer of stdin ([The helper](#the-helper)). The home
+  is the one `/etc/passwd` names for it.
 - The run folder `~/.cache/garuda-toolbox/aur-built/<run>` is reached
   from the home without following a link. Every folder on the way and
   every file must be the caller's own and not writable by group or
@@ -376,30 +473,18 @@ Limits, stated plainly:
 - A file is matched by the package name in its file name, ending in
   `.pkg.tar` and nothing or a known compression. A `.sig` beside it is no
   package. Each package needs exactly one file.
-- The helper does not look inside a package. Whoever passed the password
-  installs what that user built.
-- A `Waiting` wish holds Apply in the window and in `queue apply`
-  (`Refusal::OrderWaits`), so no plan of it runs. Every apply reads the
-  orders of all queued builds again before its plan, so an order from an
-  earlier read never builds. A build whose order does not come back stays
-  `Waiting` and stops the apply. The review (below) is the only defence
-  against a hostile package, and it runs before the first root step.
-- An order is read by the app itself (`paru -Po`), never taken from a saved
-  file or a queue edit. `AurWish` writes a `Built` wish as `waiting` and
-  reads a `built` form as `Waiting`, so an order from outside plans no root
-  step (`crates/core/src/domains/aur.rs`).
 - The helper holds an exclusive `flock` on the store
   `/var/cache/garuda-toolbox/aur` from before the stage until pacman
   ended. A second helper fails its step (`StageError::Busy`) and touches
   nothing. The store is 0700: whoever can open a folder can lock it, and a
   lock held by any user would keep every install out.
-- Every package file is opened and checked before the first copy is made,
-  and the copy reads that same open file. A refusal leaves nothing in the
-  store.
 - Before each stage the helper empties the whole store, other runs'
   folders too. A store entry
   that is no folder, or a run folder that holds anything but regular
   files, fails the step. Nothing is followed or recursed into.
+- Every package file is opened and checked before the first copy is made,
+  and the copy reads that same open file. A refusal leaves nothing in the
+  store.
 - The files are copied into root's `/var/cache/garuda-toolbox/aur/<run>`
   (0644) before `pacman -U`, so no file can be swapped after the check.
   The run's folder is removed after pacman, whatever pacman did.
@@ -410,16 +495,17 @@ Limits, stated plainly:
   inside one transaction. Where they have different reasons, the install
   sets none and `RootAction::MarkDependencies` (`pacman -D --asdeps --`)
   marks the new dependencies afterwards.
-- A cancel or a finish that comes while a step runs ends the plan after that
-  step, also when the step ends well (`Run::stop_asked`,
-  `crates/services/src/apply.rs`). The helper gets its cancel at the gate, so
-  no root step behind a build runs after "stopping after this step".
-- The user side builds in the home `/etc/passwd` names (`home_below`), not
-  in `HOME`, as the helper stages from there.
+
+### Dependencies of a build
+
 - `InstallDependencies` runs `pacman -T` first and passes only the names
   it prints to `-S --asdeps`, so an installed package keeps its reason.
   Each line must be a `PackageName` it was asked about. Only this query
   takes exit 127 with names as an answer (`QueryKind::Deptest`).
+- `MakeRoom` runs `pacman -Rn` for what a finished build replaces, right before
+  its `InstallBuilt`. Without `-s` nothing goes along, so the protected list
+  is the only check, and a dependency both packages need stays. What the old
+  package alone needed joins the names of `RemoveMakeDependencies`.
 - `RemoveMakeDependencies` removes the make dependencies of a build after
   it. It runs `pacman -Qdtq -- <names>`, then `pacman -Rn --noconfirm --`
   with the names it printed, and nothing else. Each printed name must be
@@ -442,8 +528,16 @@ Limits, stated plainly:
   - Protected names are refused when the request is validated, before any
     step runs, and again when the query answers.
 
-Limits:
+### Limits of the AUR path
 
+- Downloaded sources are not reviewed. The review covers the build files in
+  git, not what makepkg downloads later. A `SKIP` checksum, or a download
+  that changes after the review, is not covered.
+- Files left in the clone by an earlier build are used by makepkg. The build
+  guard ignores untracked files by design, so a leftover source or package is
+  not reviewed.
+- The helper does not look inside a package. Whoever passed the password
+  installs what that user built.
 - A symlinked `~/.cache` or `/home` is refused.
 - An account without an `/etc/passwd` entry (systemd-homed, LDAP) is
   refused, and so is a system account (uid below 1000), by the one rule of
@@ -452,7 +546,7 @@ Limits:
   (`AurRoute::Refused`).
 - A copy has no size limit, as pacman's own cache has none.
 
-The refusals above are proven by `app/helper/tests/arch/aur_refusals.rs` (a
+The refusals are proven by `app/helper/tests/arch/aur_refusals.rs` (a
 pipe, a group-writable run folder, a linked `~/.cache` or package file, a foreign
 owner, an uid without an account, a busy store, a corrupt package) and, for a
 symlinked `~/.cache` on a terminal, by the Lima `aur` suite.
@@ -462,6 +556,11 @@ symlinked `~/.cache` on a terminal, by the Lima `aur` suite.
 - Through `toolbox-exec`'s `secure` module only: folders opened with
   `openat2` and `RESOLVE_NO_SYMLINKS | RESOLVE_BENEATH`, atomic replace,
   mode 0644. No fallback for kernels without `openat2`.
+- `RemovePartialDownloads` deletes only real folders named `download-` plus
+  six letters or digits right in `/var/cache/pacman/pkg`, reached without
+  a symlink. It unlinks what lies directly in them, links included, and
+  never goes deeper. While a process has pacman's lock or a file in such a
+  folder open, all stay (`checkupdates --download` holds another lock).
 - A file that is not UTF-8 fails the step untouched. A missing
   `/etc/default/grub` is never created.
 - `SetWifiBackend` and module load or unload restart NetworkManager as
@@ -547,7 +646,9 @@ helper. No editor runs as root.
   `WITHHELD_CONFIG_NAMES` (`.netdev`, so copies such as `.bak` or
   `.pacsave` too; WireGuard keys in `/etc/systemd/network`)
   (`crates/plan/src/config_file/path.rs`). A new file that holds a secret
-  goes on one of those lists.
+  goes on one of those lists. `/boot/grub` is no root: `grub.cfg` may hold
+  the hash of a GRUB password, and `grub-menu` hands out only its titles
+  and ids.
 - A write must also pass `ConfigFilePath::is_writable`
   (`crates/plan/src/config_file/writable.rs`). `toolbox-catalog` refuses a
   writable entry missing there, `catalog-validate` a line no entry needs.
@@ -575,9 +676,12 @@ helper. No editor runs as root.
 
 The edit:
 
-1. The copy goes into `$XDG_RUNTIME_DIR/garuda-toolbox/edit/` (folder
-   0700, file 0600, `O_EXCL`, a symlinked folder refused) and is removed
-   by a drop guard.
+1. The copy goes into a new folder of its edit,
+   `$XDG_RUNTIME_DIR/garuda-toolbox/edit/<pid>-<random>/` (folders 0700,
+   file 0600, `O_EXCL`, a symlinked `edit` refused). The end of the edit
+   removes the folder with all an editor left in it. An edit that was not
+   saved is kept until the next login (`EditFolder::keep`), and the next
+   edit or start removes the folders of processes that are gone.
 2. The editor is one `toolbox_plan::Editor`, run as the user from its
    fixed path, else from the user's `$PATH`. That lookup is safe only
    because it runs as the user. `toolbox_exec` does it only for a user
@@ -704,22 +808,39 @@ and cannot check it. What keeps the rest of the disk out:
 - A development build runs the helper from `target/`, which no action
   names, so pkexec asks every time.
 - pkexec's own text prompt fails with the right password on polkit 127
-  and 128 (polkit-org/polkit#686). So the command line, when `/dev/tty`
+  and 128 (polkit-org/polkit#686) and leaves a failed
+  `polkit-agent-helper@` unit each time, so pkexec always gets
+  `--disable-internal-agent`. The command line, when `/dev/tty`
   opens and its process group is the terminal's foreground group
   (`tcgetpgrp` equals `getpgrp`, also with standard input from a file), runs
   `/usr/bin/pkttyagent --process <own pid> --fallback --notify-fd 1` as
   the user before its first pkexec
   (`crates/commands/src/agent.rs`, `toolbox_system::Pkttyagent`). It
   waits until pkttyagent closes its standard output, which it does once
-  polkit registered it, at most 5 seconds. The agent gets SIGTERM when
-  the command ends and as its parent-death signal. Missing or refused, it
-  is logged at warn and pkexec asks alone. Never through sudo, in a dry
-  run or in the window. In the background the agent's read of the
+  polkit registered it, at most 30 seconds. Ctrl+Z stops the question,
+  and after `fg` the command line switches the echo off again
+  (`crates/commands/src/suspend.rs`), which pkttyagent does not. pkttyagent
+  would turn the echo on at Ctrl+Z before the command line can read that it was
+  off, so it starts with SIGTSTP blocked (`toolbox_pty::block_ctrl_z`). The
+  command line stops it with SIGSTOP, waits until it rests, reads the modes and
+  then stops itself. An inherited ignored SIGINT gets its default back before
+  the agent starts (`toolbox_pty::heed_interrupt`), else Ctrl+C turns the echo
+  on and the question stays. The agent
+  gets SIGTERM when the command ends and as its parent-death signal. It
+  starts with SIGQUIT ignored (`toolbox_pty::ignore_quit`), since Ctrl+\ reaches the whole
+  foreground group and would end it with a core. Missing, refused or
+  late, it is logged at warn and pkexec runs all the same, since the agent
+  of a desktop session may ask. When none does, the change ends with exit
+  code 6 (`apply/attempt.rs`), without the sudo fallback. No agent starts
+  through sudo, in a dry run or in the window. In the background the agent's read of the
   terminal stops the whole process group with SIGTTIN, also when no
   password is needed, so a background job starts none.
 - pkexec is `/usr/bin/pkexec`. A development build also takes a root-owned
   setuid `pkexec` from `PATH`. `toolbox_system::pkexec` classifies every
-  refusal.
+  refusal. It starts without `SHELL`: pkexec refuses to run when that names a
+  program `/etc/shells` does not list or the file cannot be read, and skips the
+  check when it is not set. The `pkexec` paru starts itself on its old path
+  still gets the user's.
 
 ### Sudo on the command line
 
@@ -728,7 +849,7 @@ The command line may start the same helper with `sudo -- <helper> apply`
 
 - Only on a terminal (stdin and stdout), never in the window.
 - Only when pkexec cannot ask: missing, not setuid root, no polkit agent,
-  or broken.
+  or broken. Not when the command's own text agent did not start.
 - Never after a closed dialog or a wrong password.
 - The helper validates as always. sudo only replaces the password
   question.

@@ -69,7 +69,7 @@ The dialog was cancelled or closed.
 
 **Symptoms**
 
-- The Console says **Stopped before all changes were applied**, and the
+- The Console says **Not all changes were applied**, and the
   failed step says **Failed** with its exit code.
 - A desktop notification says: "A step failed. The Console shows what
   happened."
@@ -87,7 +87,8 @@ held the lock.
 2. For `unable to lock database`, wait until any other package manager or
    update has finished. When none runs and the message stays, use **Remove
    the pacman lock** on [Maintenance](maintenance.md). It refuses while
-   pacman runs.
+   pacman runs. The Console offers **Open Maintenance** when a run that
+   failed or was stopped left the lock.
 3. Apply the remaining changes again. Steps that already ran stay applied.
 
 ## Something could not be read
@@ -98,6 +99,13 @@ held the lock.
   example "The GRUB settings could not be read".
 - The status bar at the bottom of the window says **Some parts of the
   system could not be read** and names them.
+- The status bar says **The system could not be read**, and Kernels,
+  Languages, Users and Groups and the **Drivers** tab of Network say the
+  same with **Read Again** in place of their lists. Components, Gaming,
+  System Tweaks and the Setup Assistant say it with **Read Again** above
+  their lists, which stay. **Apply** waits, and
+  the list of changes says why with **Read Again**. The first read of the
+  system stopped before it ended.
 
 **Cause**
 
@@ -134,13 +142,14 @@ This is not an error.
 1. If you do not need that page, there is nothing to do. Each page's guide
    names what it needs.
 
-## Could not check on Home
+## Not known on Home
 
 **Symptoms**
 
-- On [Home](home.md), a figure says **Could not check**, and a message says
-  how many checks could not run. **Show Details** names each check, for
-  example the repository updates, and the reason.
+- On [Home](home.md), a figure says **Not known**, and a message says how many
+  checks could not run, for example "One check could not run, so its result is
+  missing." **Show Details** names each check, for example the repository
+  updates, and the reason.
 
 **Cause**
 
@@ -172,6 +181,24 @@ the code to `~/.local/state/garuda-toolbox/crash.log`. Once the file reaches
 2. Report the problem in the Garuda Linux forum and attach `crash.log`, and
    `crash.log.1` if it exists.
    Only you can read the file, as it may contain paths of your home folder.
+
+## The window cannot open: no graphics driver can draw it
+
+**Symptoms**
+
+- The window does not open. In a terminal, `garuda-toolbox` prints `error: the
+window cannot open: no graphics driver can draw it`.
+
+**Cause**
+
+The app draws its window with Vulkan or OpenGL, and found a driver for neither.
+
+**Solution**
+
+1. Install the Vulkan driver of your graphics card, or `vulkan-swrast`, which
+   draws without one.
+2. When the variable `WGPU_BACKEND` is set, unset it, as it limits which
+   drivers the app tries.
 
 ## Garuda Toolbox is not installed completely
 

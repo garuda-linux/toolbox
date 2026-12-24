@@ -81,9 +81,9 @@ also a command line tool that can do everything the window can.
 | Users and Groups | Accounts, memberships, shells, locks and passwords                                                |
 | Config Files     | Config files from `data/catalog/config-files.toml`, edited as a copy and written back with a diff |
 | Network          | Connection status, drivers, hardware and tools (ping, traceroute)                                 |
-| Boot Options     | GRUB defaults and the Plymouth theme                                                              |
+| Boot Options     | Settings of GRUB or systemd-boot, kernel parameters and the Plymouth theme                        |
 | Maintenance      | System update, mirrors, keyring, caches, orphans, reset of user configuration files, repairs      |
-| Boot Repair      | Reinstalls GRUB from the live ISO                                                                 |
+| Boot Repair      | Reinstalls GRUB or systemd-boot from the live ISO, or builds the boot files again                 |
 | Diagnostics      | Reports to copy or to upload to `bin.garudalinux.org`                                             |
 | Settings, About  | Language, theme, motion, update checks, log detail, and the links to Garuda Linux's services      |
 

@@ -21,6 +21,10 @@ The page shows three parts:
 1. Click a page in the list at the left.
 2. Click a heading under **On This Page** to go to it.
 
+A narrow window shows the open page alone. Click **Contents** at the top to see
+the list of pages in its place, then click a page to open it. **Back** or `Esc`
+returns to the page you had open.
+
 A link in the text opens the guide page it names, or the web page in your
 browser. At the end of each page, the links with arrows open the page
 before and after it.
@@ -36,7 +40,7 @@ right, for example **Open Kernels**. Click it to go to that page.
 
 ## Search the guide
 
-1. Type into **Search the guide…** at the top. The middle part then lists
+1. Type into **Search the guide** at the top. The middle part then lists
    every place that holds all the words you typed, page titles first, then
    headings, then the text. Upper and lower case do not matter.
 2. Click a place to open its page at that heading.

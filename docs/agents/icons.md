@@ -3,8 +3,8 @@
 One icon means one thing. A page's icon appears for that page only (the
 sidebar, the palette, links to it, its own empty states). Every icon is a
 line `NAME: kind "name"` of the table in `crates/gui-kit/src/icons/table.rs`,
-its kind `glyph`, `action` or `colour`. The table makes the glyph constants
-of `icons`, the colour icons of `icons::colour` and the list `icons::ALL`.
+its kind `glyph`, `action`, `colour` or `mark`. The table makes the glyph
+constants of `icons`, the colour icons of `icons::colour` and the list `icons::ALL`.
 Bundled files live in `crates/gui-kit/assets/icons/`
 (glyphs) and `assets/icons/colour/` (colour icons). Page icons are in
 `app/gui/src/page_ui.rs`. Tests guarding these rules live in
@@ -17,7 +17,7 @@ Bundled files live in `crates/gui-kit/assets/icons/`
   (buttons, fields, menus, row marks it has no colour for). A colour icon
   is Breeze's own colour file, drawn in its colours and never tinted (pages,
   status, rows). KDE draws its icons the same way.
-- Both ask the desktop theme for their file by name: a glyph its
+- Both, except marks, ask the desktop theme for their file by name: a glyph its
   `-symbolic` name, a colour icon the plain name (`Icon::theme_name`).
   Each then falls back to its bundled file, so one name can be a glyph and
   a colour icon at once without a collision.
@@ -25,15 +25,21 @@ Bundled files live in `crates/gui-kit/assets/icons/`
   `CONFIGURE`, `HELP_CONTENTS`, `HELP_ABOUT`) ask for the plain name and
   take the tint.
   Breeze draws these in `currentColor`, so no colour file exists for them.
-- Status icons are colour icons: `DIALOG_INFORMATION`, `DIALOG_WARNING`,
-  `DIALOG_ERROR`, `DIALOG_POSITIVE`, drawn plain at 22 px in lines
-  (`widgets::status_tile`, `Tone::status_mark`). Information and a neutral
+- Status icons are marks, colour icons that never take the theme's file, as
+  Tela circle paints its error blue and its warning grey:
+  `DIALOG_INFORMATION`, `DIALOG_WARNING`, `DIALOG_ERROR`,
+  `DIALOG_POSITIVE`, drawn plain at 22 px in lines
+  (`widgets::status_tile`, `Tone::glyph`). Information and a neutral
   note take the information icon, as KDE has no neutral one. Banners,
   toasts, error rows, empty states and Home status rows show this mark.
 - Row icons: `Icon::for_row` maps a glyph to the colour icon KDE apps use
   for the same thing (`icons/row.rs`). A glyph with no colour file keeps
-  its symbol. Row icons draw on no tile, at 22 px (`ICON_EDGE`), in the
-  text colour for a glyph.
+  its symbol, and so do `TEXT_X_GENERIC` and `OFFICE_REPORT`, whose colour
+  file is a near-white sheet in some themes. Row icons draw on no tile, at
+  22 px (`ICON_EDGE`), in the text colour for a glyph.
+- On the fill of a marked entry (sidebar, palette) a colour icon that paints
+  in one colour only takes the text colour there, as a glyph does
+  (`Icon::marked_image`). Breeze's `package-x-generic` is one.
 - Sidebar entries draw their page icon at 22 px in a 36 px entry
   (`widgets::nav`, `Sizes::nav_row_height`). A monochrome page icon takes
   the sidebar text colour.
@@ -104,6 +110,7 @@ Bundled files live in `crates/gui-kit/assets/icons/`
 | Terminal, command           | `UTILITIES_TERMINAL`                                           | row actions, kernel parameters, Home steps                                |
 | More actions                | `OVERFLOW_MENU`                                                | row menus                                                                 |
 | The app's menu              | `APPLICATION_MENU`                                             | the menu button in the sidebar's head                                     |
+| Quit                        | `WINDOW_CLOSE`                                                 | the palette's Quit, the Quit answers of the closing questions             |
 | Runs at once                | `SYSTEM_RUN`                                                   | `run_now_button`: Maintenance, Home and the Network tests                 |
 | Repair rows                 | `CONFIGURE`, `SECURITY_HIGH`, `RUN_BUILD`, `AUDIO_VOLUME_HIGH` | Maintenance Repairs, after the health rows (`repair_icon`)                |
 | Health fix                  | `GAMES_HINT`                                                   | Maintenance "Repair system health"                                        |
@@ -123,7 +130,7 @@ Bundled files live in `crates/gui-kit/assets/icons/`
 | AUR updates                 | `APPLICATIONS_DEVELOPMENT`                                     | Tweaks Garuda Update "Update AUR packages" row                            |
 | Non-interactive pacman      | `DIALOG_OK`                                                    | Tweaks Garuda Update "Non-interactive pacman" row                         |
 | Disk space check            | `DRIVE_HARDDISK`                                               | Tweaks Garuda Update "Skip disk space check" row                          |
-| Installed kernels           | `CHECKBOX`                                                     | Kernels "Installed" rows                                                  |
+| Installed kernels           | `CPU`                                                          | Kernels "Installed" rows                                                  |
 | Zoom in, out, reset         | `ZOOM_IN`, `ZOOM_OUT`, `ZOOM_ORIGINAL`                         | palette commands                                                          |
 | Kernels to install          | `FOLDER_DOWNLOAD`                                              | Kernels "Available" rows                                                  |
 | Queued changes: Apply       | `DIALOG_OK_APPLY`                                              | Changes footer and popover Apply (`shell/changes/buttons.rs`)             |
