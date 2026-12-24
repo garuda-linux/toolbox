@@ -30,19 +30,23 @@ impl Gate {
     /// `script` with a wait in front of its output. The wait also ends
     /// when the gate is dropped, so no script outlives its test.
     pub fn hold(&self, script: &str) -> String {
-        let folder = self.folder.path().display();
-        let open = self.open_file().display().to_string();
         assert!(
             script.contains("read request;"),
             "the script has no `read request;` to hold at"
         );
         script.replacen(
             "read request;",
-            &format!(
-                "read request; while [ -d '{folder}' ] && [ ! -e '{open}' ]; do sleep 0.01; done;"
-            ),
+            &format!("read request; {};", self.wait()),
             1,
         )
+    }
+
+    /// The wait alone, for a script that is held at another place.
+    pub fn wait(&self) -> String {
+        let folder = self.folder.path().display();
+        let open = self.open_file();
+        let open = open.display();
+        format!("while [ -d '{folder}' ] && [ ! -e '{open}' ]; do sleep 0.01; done")
     }
 
     pub fn open(&self) {

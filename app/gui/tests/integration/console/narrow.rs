@@ -5,7 +5,7 @@ use egui_kittest::Harness;
 use egui_kittest::kittest::Queryable as _;
 use toolbox_gui::App;
 
-use super::settle::{SETTLE, wait_for};
+use super::settle::{Gate, SETTLE, wait_for};
 use super::{JAVA, app, succeeding_script};
 use crate::common::pane;
 
@@ -80,7 +80,8 @@ fn a_narrow_header_keeps_every_control_inside() {
             (vec2(480.0, 700.0), true),
             (vec2(360.0, 700.0), false),
         ] {
-            let script = format!("{}; sleep 1; exit 126", succeeding_script());
+            let gate = Gate::new();
+            let script = format!("{}; {}; exit 126", succeeding_script(), gate.wait());
             let (mut harness, _runtime) = app(script, JAVA);
             let language = names.language.parse().expect("a language");
             toolbox_gui::i18n::set_language(&harness.ctx, &language);
@@ -93,7 +94,7 @@ fn a_narrow_header_keeps_every_control_inside() {
 
             let case = format!("{} at {size}, sidebar {wide_sidebar}", names.language);
             harness.get_by_label(names.apply).click();
-            harness.run_steps(SETTLE);
+            wait_for(&mut harness, names.stop);
             let running = [names.stop, names.menu, names.close];
             assert_apart(&harness, &names, &running, &case);
             assert!(
@@ -101,8 +102,8 @@ fn a_narrow_header_keeps_every_control_inside() {
                 "{case}: the count takes the room of the state"
             );
 
+            gate.open();
             wait_for(&mut harness, names.failed);
-            harness.run_steps(SETTLE);
             let ended = [names.review, names.apply, names.menu, names.close];
             assert_apart(&harness, &names, &ended, &case);
         }

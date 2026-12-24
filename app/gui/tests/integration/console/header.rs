@@ -4,7 +4,7 @@ use egui_kittest::kittest::Queryable as _;
 use toolbox_gui::App;
 use toolbox_plan::protocol::Outcome;
 
-use super::settle::{SETTLE, wait_for};
+use super::settle::{Gate, SETTLE, wait_for};
 use super::{FIREFOX, JAVA, app, finished_script, succeeding_script, unfocus};
 use crate::common::{SMALLEST, pane};
 
@@ -92,17 +92,18 @@ fn a_long_ending_leaves_the_sheet_its_width() {
 
 #[test]
 fn the_smallest_window_holds_the_header_in_german() {
-    let (mut harness, _runtime) = app("sleep 2; exit 126".to_owned(), JAVA);
+    let gate = Gate::new();
+    let (mut harness, _runtime) = app(format!("{}; exit 126", gate.wait()), JAVA);
     let german = ("Konsole", "Konsole ausblenden");
     toolbox_gui::i18n::set_language(&harness.ctx, &"de-DE".parse().unwrap());
     harness.set_size(SMALLEST.into());
     harness.run_steps(SETTLE);
     harness.get_by_label("Übernehmen").click();
-    harness.run_steps(SETTLE);
+    wait_for(&mut harness, german.1);
     assert_close_in_sheet(&harness, german, "while it runs");
 
+    gate.open();
     wait_for(&mut harness, "Nicht alle Änderungen wurden übernommen");
-    harness.run_steps(SETTLE);
     assert_close_in_sheet(&harness, german, "after a failure");
 }
 
