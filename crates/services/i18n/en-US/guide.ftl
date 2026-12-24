@@ -1,8 +1,11 @@
 
 page-guide-subtitle = How each page of Garuda Toolbox works.
 guide-search = Search the guide
-guide-search-hint = Search the guide
 guide-outline = On This Page
+# The button of a narrow window that lists the pages of the guide.
+guide-contents = Contents
+guide-back = Back
+guide-back-name = Back to the open page
 # The button on a guide page that opens the page of the app it explains.
 guide-open-page = Open { $page }
 guide-previous = ← { $page }

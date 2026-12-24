@@ -3,7 +3,6 @@ home-welcome = Willkommen bei Garuda Linux
 home-subtitle = System pflegen und einrichten.
 
 home-status = Systemstatus
-home-refresh = Neu einlesen
 home-checking = System wird geprüft…
 home-all-clear =
     { $count ->
@@ -13,8 +12,8 @@ home-all-clear =
 home-status-failed = Die Suche nach Updates ist fehlgeschlagen.
 home-failed =
     { $count ->
-        [one] Eine Prüfung konnte nicht ausgeführt werden. Ihr Ergebnis fehlt.
-       *[other] { $count } Prüfungen konnten nicht ausgeführt werden. Ihre Ergebnisse fehlen.
+        [one] Eine Prüfung konnte nicht ausgeführt werden, daher fehlt ein Ergebnis.
+       *[other] { $count } Prüfungen konnten nicht ausgeführt werden, daher fehlen Ergebnisse.
     }
 home-show-details = Details anzeigen
 home-hide-details = Details ausblenden
@@ -47,7 +46,7 @@ home-aur-detail = paru baut Pakete aus dem AUR (Arch User Repository) in der Kon
 home-aur-update = In der Konsole aktualisieren
 home-stale = Ein Update ist überfällig
 home-stale-detail = Arch-basierte Systeme sollten mindestens alle zwei Wochen aktualisiert werden.
-home-merges = Offene .pacnew-Dateien
+home-merges = Konfigurationsdateien zusammenführen
 home-merges-review = Prüfen…
 home-merges-meld = In meld öffnen
 home-merges-title = Konfigurationsdateien zusammenführen
@@ -90,21 +89,22 @@ home-merges-edit-name = Zusammengeführter Text
 home-merges-edit-invalid = Der Text ist zu groß oder enthält ein NUL-Zeichen.
 home-merges-edit-back = Zurück
 home-merges-edit-queue = Bearbeiteten Text vormerken
-home-merges-applied = Die Auswahl wird zusammen mit den übrigen Änderungen angewendet. Ist snapper eingerichtet, wird vorher ein Snapshot erstellt. Die bisherige Datei wird unter /var/lib/garuda-toolbox/backups gesichert.
+# The body of the question before edited text goes. $files are the edited files, with commas between them.
+home-merges-discard-question = Der bearbeitete Text für { $files } geht verloren. Vorgemerkte Änderungen bleiben erhalten.
+home-merges-applied = Die Auswahl wird zusammen mit den übrigen Änderungen übernommen. Ist snapper eingerichtet, wird vorher ein Snapshot erstellt. Die bisherige Datei wird unter /var/lib/garuda-toolbox/backups gesichert.
 home-health-errors = garuda-health hat Probleme gefunden
 home-health-warnings = garuda-health hat Warnungen gefunden
 home-health-fix = Beheben
 home-health-check = In der Konsole anzeigen
 home-restart = Neustart nötig, um das Update abzuschließen
-home-restart-detail = Der Kernel oder Systembibliotheken wurden im laufenden Betrieb ersetzt.
+home-restart-detail = Seit dem letzten Start wurde das System vollständig aktualisiert. Bis zum Neustart laufen möglicherweise noch Teile der alten Versionen.
 home-restart-button = Neu starten…
 
 home-restart-question = Jetzt neu starten?
-home-restart-question-detail = Die Arbeit zuerst speichern. Offene Programme werden geschlossen.
+home-restart-question-detail = Offene Dateien vorher speichern, da alle Programme geschlossen werden.
 home-restart-confirm = Neu starten
-home-cancel = Abbrechen
 home-restart-denied = Der Neustart wurde nicht genehmigt.
-home-restart-failed = Der Computer ließ sich nicht neu starten. Über das Menü des Desktops neu starten.
+home-restart-failed = Der Computer konnte nicht neu gestartet werden. Den Neustart stattdessen über das Menü des Desktops auslösen.
 
 home-pending = Ausstehende Updates
 home-pending-none = Es stehen keine Updates aus.
@@ -113,11 +113,11 @@ home-pending-versions = { $from } → { $to }
 
 home-live = Live-System
 home-install = Garuda Linux installieren
-home-install-detail = Das Installationsprogramm wird gestartet. Es fragt nach dem Passwort.
+home-install-detail = Das Installationsprogramm starten. Dafür ist das Passwort erforderlich.
 home-install-button = Installation starten
 home-programs-failed = Die Suche nach den Werkzeugen des Live-Systems ist fehlgeschlagen.
 home-chroot = Ein installiertes System reparieren
-home-chroot-detail = In der Konsole wird eine Root-Shell im installierten Garuda Linux auf diesem Computer geöffnet. Mit exit wird sie wieder verlassen.
+home-chroot-detail = In der Konsole eine Root-Shell in dem Garuda Linux öffnen, das auf diesem Computer installiert ist. Mit exit wird sie beendet.
 home-chroot-button = In der Konsole öffnen
 
 home-next = Nächste Schritte
@@ -134,8 +134,8 @@ home-next-review =
 home-summary-fine = Alles in Ordnung
 home-summary-attention =
     { $count ->
-        [one] Ein Punkt erfordert Aufmerksamkeit
-       *[other] { $count } Punkte erfordern Aufmerksamkeit
+        [one] Ein Punkt sollte geprüft werden
+       *[other] { $count } Punkte sollten geprüft werden
     }
 home-summary-updated-today = · heute aktualisiert
 home-summary-updated =
@@ -168,6 +168,7 @@ home-stat-last-update-days =
     }
 # A figure not read yet, or whose check could not run.
 home-stat-unknown = Unbekannt
+home-stat-not-installed = Nicht installiert
 
 home-disk = Wenig Speicherplatz
 home-disk-detail = Verwaiste Pakete entfernen, den Paket-Cache leeren oder alte Snapshots unter „Wartung“ löschen.
@@ -180,11 +181,11 @@ home-services =
 home-services-button = In „Dienste“ anzeigen
 home-cleanup = Verwaiste Pakete und Paket-Cache
 # $cache is a size such as "6.4 GiB".
-home-cleanup-detail-cache = Es gibt keine verwaisten Pakete. Der Paket-Cache belegt { $cache }.
+home-cleanup-detail-cache = Es gibt keine verwaisten Pakete. Durch Leeren des Paket-Cache werden { $cache } frei.
 home-cleanup-detail =
     { $orphans ->
-        [one] Ein Paket wird nicht mehr gebraucht. Der Paket-Cache belegt { $cache }.
-       *[other] { $orphans } Pakete werden nicht mehr gebraucht. Der Paket-Cache belegt { $cache }.
+        [one] Ein Paket wird nicht mehr gebraucht. Durch Leeren des Paket-Cache werden { $cache } frei.
+       *[other] { $orphans } Pakete werden nicht mehr gebraucht. Durch Leeren des Paket-Cache werden { $cache } frei.
     }
 home-cleanup-queue = Aufräumen vormerken
 home-cleanup-unqueue = Nicht aufräumen
@@ -197,7 +198,7 @@ home-check-services = Dienste
 home-check-cleanup = Verwaiste Pakete und Cache
 home-check-health = garuda-health
 
-home-next-diagnostics = Mit einem Bericht Hilfe holen
+home-next-diagnostics = Bericht für eine Frage im Forum erstellen
 home-recent = Zuletzt verwendet
 
 home-news = Neuigkeiten
@@ -212,10 +213,9 @@ home-news-open = { $title } öffnen
 # Over Home when saved changes did not come back at start. $count is how many.
 home-queue-lost =
     { $count ->
-        [one] Eine vorgemerkte Änderung konnte nicht wiederhergestellt werden. Die Logdatei nennt den Grund.
-       *[other] { $count } vorgemerkte Änderungen konnten nicht wiederhergestellt werden. Die Logdatei nennt den Grund.
+        [one] Eine vorgemerkte Änderung konnte nicht wiederhergestellt werden. Der Grund steht in der Logdatei.
+       *[other] { $count } vorgemerkte Änderungen konnten nicht wiederhergestellt werden. Der Grund steht in der Logdatei.
     }
-home-queue-lost-dismiss = Ausblenden
-# A run from Home did not start, as other changes are being applied.
-home-busy = Es werden gerade andere Änderungen übernommen, daher wurde der Vorgang nicht gestartet. Erneut starten, sobald sie abgeschlossen sind.
-home-queue-held = garuda-toolbox queue apply läuft in einem Terminal, daher werden die vorgemerkten Änderungen noch nicht angezeigt. Sie kommen hierher zurück, sobald es abgeschlossen ist, zusammen mit allem, was in der Zwischenzeit vorgemerkt wird.
+home-queue-unread = Die vorgemerkten Änderungen konnten nicht gelesen und daher nicht wiederhergestellt werden. Der Grund steht in der Logdatei.
+home-queue-held = In einem Terminal läuft gerade garuda-toolbox queue apply. Sobald der Vorgang abgeschlossen ist, werden die vorgemerkten Änderungen hier wieder angezeigt, zusammen mit allen, die inzwischen hinzugekommen sind.
+home-settings-broken = Einige Einstellungen in { $path } konnten nicht gelesen werden. Für sie gelten die Standardwerte. Der Grund steht in der Logdatei.

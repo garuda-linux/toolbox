@@ -1,6 +1,6 @@
 
 page-maintenance-subtitle = Keep the system in a good state: updates, cleanups, tools and repairs.
-maintenance-refresh = Read Again
+maintenance-programs-failed = The installed programs could not be looked for.
 
 maintenance-tabs = Maintenance tabs
 maintenance-tab-common = Common
@@ -20,24 +20,26 @@ maintenance-op-remove-orphans-answer = Remove Orphans
 maintenance-op-remove-orphans-detail = Remove packages that were installed as dependencies and are no longer needed.
 maintenance-op-remove-orphans-queue = Queue Removal
 maintenance-op-remove-orphans-question = Packages that were installed for others and are no longer needed get removed. The Console lists them and asks once more before anything goes.
+# Why its Run Now button rests.
+maintenance-op-remove-orphans-needless = No package is an orphan.
 maintenance-op-clean-package-cache = Clean package cache
 maintenance-op-clean-package-cache-answer = Clean Package Cache
-maintenance-op-clean-package-cache-detail = Delete cached packages of software that is no longer installed.
+maintenance-op-clean-package-cache-detail = Delete old versions of installed packages, packages that are no longer installed and interrupted downloads from the cache.
 maintenance-op-clean-package-cache-queue = Queue Cleanup
-maintenance-op-clean-package-cache-question = Every cached package of software that is no longer installed is deleted. You cannot go back to those versions afterwards.
+maintenance-op-clean-package-cache-question = Old versions of installed packages, all packages that are no longer installed and interrupted downloads are deleted from the cache. The newest cached version of each installed package stays. Older versions of Chaotic-AUR and AUR packages can then only come back from a snapshot.
 maintenance-op-refresh-keyring = Refresh keyring
 maintenance-op-refresh-keyring-detail = Download the newest keys that prove the packages of the repositories are genuine (the keyring).
 maintenance-op-refresh-keyring-queue = Queue Refresh
 maintenance-op-remove-database-lock = Remove the pacman lock
 maintenance-op-remove-database-lock-detail = Delete a lock left behind by an interrupted update. Nothing happens while pacman runs.
+# Why its Run Now button rests.
+maintenance-op-remove-database-lock-needless = pacman's database is not locked.
 maintenance-op-aur-upgrade-detail = Update the packages built from the AUR with paru, which asks its questions in the terminal.
 maintenance-op-remove-database-lock-queue = Queue Unlock
 
 maintenance-tools = Tools
 maintenance-tools-detail = Each tool opens in its own window.
 maintenance-open = Open
-# What a screen reader says for a tool's Open button. $name is the tool.
-maintenance-open-named = Open { $name }
 maintenance-install-open = Install and Open…
 # The dot beside the title of a tool that is not installed.
 maintenance-not-installed = Not installed
@@ -58,22 +60,23 @@ maintenance-tool-edit-repositories-detail = Turn package repositories on or off 
 maintenance-tool-merge-pacdiff = Merge configuration updates
 maintenance-tool-merge-pacdiff-detail = Compare and merge .pacnew and .pacsave files side by side. An update leaves them beside a config file you changed, with its own new version.
 
-# Why a tool did not start or the mirrors were not ranked. $tool is the
-# tool's name, $reason the system's own words.
-maintenance-problem-launch-absent = The install ended, but { $reason } is not there, so { $tool } did not start.
+# Why a tool did not start after its install. $tool is the tool's name,
+# $program the path of the missing program.
+maintenance-problem-launch-absent = The install ended, but { $program } is not there, so { $tool } did not start.
 maintenance-problem-mirrors-timeout = Ranking the Chaotic-AUR mirrors took longer than five minutes and was stopped. The list of mirrors is unchanged.
 maintenance-problem-mirrors-start = The ranking program rate-mirrors could not be started, so the Chaotic-AUR mirrors were not ranked: { $reason }
 maintenance-problem-mirrors-missing = the program is not installed
 maintenance-problem-mirrors-panicked = the ranking stopped unexpectedly
 maintenance-problem-mirrors-exit = Ranking the Chaotic-AUR mirrors failed, so their list is unchanged. Check your internet connection and try again.
 maintenance-problem-mirrors-invalid = Ranking gave no usable list of mirrors. The Chaotic-AUR list is unchanged.
-maintenance-problem-busy = Other changes are still being applied, so this did not start. Start it again once they are done.
-maintenance-problem-dismiss = Dismiss
 
 maintenance-reset = Application Settings
 maintenance-reset-detail = Choose the applications whose settings go back to Garuda's defaults. Your current files are kept as backups.
 maintenance-reset-empty = No default settings found
 maintenance-reset-empty-detail = This system has no Garuda defaults in /etc/skel.
+# In place of the list, over the reason.
+maintenance-reset-unread = The default settings could not be read
+maintenance-reset-unread-detail = The log of Garuda Toolbox has the reason.
 maintenance-reset-button = Reset Selected…
 maintenance-reset-busy = Resetting the chosen settings…
 maintenance-reset-copied =
@@ -114,7 +117,6 @@ maintenance-reset-intro-new =
 maintenance-reset-looking = Comparing the files with Garuda's defaults…
 # $file is a file the home lacks.
 maintenance-reset-new = { $file }  (new)
-maintenance-reset-cancel = Cancel
 maintenance-reset-confirm = Reset
 
 maintenance-repairs = Repairs
@@ -153,7 +155,6 @@ maintenance-repair-remote-reinstall-detail = Reinstall every installed package.
 # The question before a repair that reinstalls packages or throws away
 # what the user had. $repair is the repair's name, such as Full reset.
 maintenance-repair-question = Run { $repair }?
-maintenance-repair-cancel = Cancel
 maintenance-repair-remote-fix-question = Your pacman.conf and mirror lists are replaced by Garuda's defaults. Repositories you added are gone afterwards.
 maintenance-repair-remote-full-fix-question = Your pacman.conf is replaced by Garuda's default and every installed package is downloaded and installed again. This takes long and needs a working connection.
 maintenance-repair-remote-reset-audio-question = PipeWire and WirePlumber are installed again and your audio settings go back to their defaults.

@@ -4,10 +4,10 @@ tweaks-garuda-update = Garuda Update
 tweaks-unavailable = Not available on this system
 tweaks-unread = Could not be read
 tweaks-other = Other
-tweaks-queued = Changes with Apply
 
 tweaks-shell = Login shell
 tweaks-shell-description = It is recommended to use a POSIX-compliant shell such as Bash or Zsh, and Fish only through your terminal's profile.
+tweaks-shell-no-account = The login shell was not queued because your account has not been read. Read the system again, then choose it once more.
 tweaks-dns = DNS server
 tweaks-dns-description = The servers that look up the addresses of websites for this computer.
 tweaks-wifi = Wi-Fi backend
@@ -19,6 +19,7 @@ tweaks-dns-default = From your network (default)
 tweaks-dns-google = Google (8.8.8.8)
 tweaks-dns-cloudflare = Cloudflare (1.1.1.1)
 tweaks-dns-quad9 = Quad9 (9.9.9.9)
+tweaks-dns-custom = Custom ({ $address })
 tweaks-wifi-wpa-supplicant = wpa_supplicant (default)
 tweaks-wifi-iwd = iwd
 

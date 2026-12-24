@@ -1,6 +1,9 @@
 
 status-reading = Reading the system…
 status-dry-run = Test mode: nothing is changed.
+# The first read of the system failed, so the pages that wait for it show
+# this with Read again.
+status-read-failed = The system could not be read
 # $parts lists the parts by their names below, joined by commas.
 status-probes-failed = Some parts of the system could not be read: { $parts }
 # The info button after it. $reasons is one line per part with its error.
@@ -48,14 +51,19 @@ probe-cause-signal = a signal
 probe-cause-timed-out = { $command }: no answer within { $seconds } s, stopped
 probe-cause-cancelled = { $command }: cancelled
 probe-cause-too-large = { $command }: the program printed too much
+probe-cause-unreadable-output = { $command } printed something that could not be read: { $line }
 probe-cause-what = { $what }: { $error }
 probe-cause-not-utf8 = { $what } is not UTF-8: { $raw }
 probe-cause-user-id = { $path } names no user id
 probe-cause-root = { $path } lists no root
+probe-cause-entries = { $path } has no readable line
+probe-cause-update-ahead = the last update in { $path } lies in the future
 probe-cause-boot-time = no boot time in /proc/stat
 probe-cause-kernel-release = the kernel names no release
 probe-cause-not-a-file = { $path } is no file
 probe-cause-nul-in-path = { $path }: NUL in the path
+# $names lists the repositories by name, joined by commas.
+probe-cause-unread-repositories = the package database is missing or broken for: { $names }
 probe-cause-panicked = the probe panicked
 # $kind is a kind of name, $reason says why the value breaks its rule.
 probe-cause-name = { $kind } `{ $value }` is invalid: { $reason }
@@ -67,10 +75,19 @@ probe-subject-disks = the disks
 probe-subject-running-kernel = the running kernel
 probe-subject-route-list = ip printed no route list
 probe-subject-build-order = the build order of { $package }
-probe-subject-sample-build-order = the sample build order of { $package }
 name-reason-empty = it is empty
 name-reason-too-long = it is longer than { $max } characters
-name-reason-invalid-start = it must not start with `{ $character }`
+name-start-package = it must start with a letter, a digit, `@`, `_` or `+`
+name-start-unit = it must start with a letter, a digit, `_` or `@`
+name-start-account = it must start with a lowercase letter or `_`
+name-start-locale = it must start with a letter
+name-start-host = it must start with a letter, a digit or `:`
+name-start-kernel-parameter = it must start with a letter, a digit or one of `_.,:/@+%!~^[]`
+name-start-menu-entry = it must not start with `-`
+name-start-path = it must start with `/`
+name-start-loader-default = it must start with a letter, a digit, `@`, `*`, `?` or `[`
+name-start-build-run = it must start with a lowercase letter or a digit
+name-start-letter-or-digit = it must start with a letter or a digit
 name-reason-invalid-character = it contains `{ $character }`
 name-reason-unknown-unit-type = it needs a unit type suffix such as `.service`
 name-reason-invalid-component = it is no absolute path without `.` and `..` parts

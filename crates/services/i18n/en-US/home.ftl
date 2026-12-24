@@ -3,7 +3,6 @@ home-welcome = Welcome to Garuda Linux
 home-subtitle = Maintain and set up your system.
 
 home-status = System Status
-home-refresh = Read Again
 home-checking = Checking the system…
 home-all-clear =
     { $count ->
@@ -90,19 +89,20 @@ home-merges-edit-name = Merged text
 home-merges-edit-invalid = The text is too large or holds a NUL character.
 home-merges-edit-back = Back
 home-merges-edit-queue = Queue the Edited Text
+# The body of the question before edited text goes. $files are the edited files, with commas between them.
+home-merges-discard-question = The text you edited for { $files } is thrown away. Queued changes stay in the queue.
 home-merges-applied = This runs with your other changes. Where snapper is set up, a snapshot comes first. The old file is kept in /var/lib/garuda-toolbox/backups.
 home-health-errors = garuda-health found problems
 home-health-warnings = garuda-health found warnings
 home-health-fix = Fix
 home-health-check = Show in Console
 home-restart = Restart to finish the update
-home-restart-detail = The running kernel or system libraries were replaced.
+home-restart-detail = A full system update finished after the computer started. Parts of the old versions may still run.
 home-restart-button = Restart…
 
 home-restart-question = Restart Now?
 home-restart-question-detail = Save your work first. Open programs are closed.
 home-restart-confirm = Restart
-home-cancel = Cancel
 home-restart-denied = The restart was not authorized.
 home-restart-failed = The computer could not be restarted. Restart it from the desktop's menu.
 
@@ -168,6 +168,7 @@ home-stat-last-update-days =
     }
 # A figure not read yet, or whose check could not run.
 home-stat-unknown = Not known
+home-stat-not-installed = Not installed
 
 home-disk = Disk space is low
 home-disk-detail = Remove orphans, clean the package cache or delete old snapshots on Maintenance.
@@ -180,11 +181,11 @@ home-services =
 home-services-button = Show in Services
 home-cleanup = Orphans and Package Cache
 # $cache is a size such as "6.4 GiB".
-home-cleanup-detail-cache = No package is orphaned. The package cache holds { $cache }.
+home-cleanup-detail-cache = No package is orphaned. Cleaning the package cache frees { $cache }.
 home-cleanup-detail =
     { $orphans ->
-        [one] One package is no longer needed. The package cache holds { $cache }.
-       *[other] { $orphans } packages are no longer needed. The package cache holds { $cache }.
+        [one] One package is no longer needed. Cleaning the package cache frees { $cache }.
+       *[other] { $orphans } packages are no longer needed. Cleaning the package cache frees { $cache }.
     }
 home-cleanup-queue = Queue Clean-up
 home-cleanup-unqueue = Don't Clean Up
@@ -215,9 +216,10 @@ home-queue-lost =
         [one] One queued change could not be restored. The log file says why.
        *[other] { $count } queued changes could not be restored. The log file says why.
     }
-home-queue-lost-dismiss = Dismiss
-# A run from Home did not start, as other changes are being applied.
-home-busy = Other changes are still being applied, so this did not start. Start it again once they are done.
+# The file of the saved changes as a whole, so their number is not known.
+home-queue-unread = The queued changes could not be read, so none came back. The log file says why.
 # Over Home while garuda-toolbox queue apply, which ran in a terminal as the
 # window opened, has not ended yet.
 home-queue-held = garuda-toolbox queue apply runs in a terminal, so the queued changes are not shown yet. They come back here once it is done, together with the changes queued meanwhile.
+# Over Home when the settings file was damaged at start. $path is the file.
+home-settings-broken = Not every setting in { $path } could be read, so the defaults are used for the others. The log file says why.

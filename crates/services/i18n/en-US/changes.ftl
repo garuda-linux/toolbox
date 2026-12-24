@@ -3,13 +3,13 @@ changes-title = Queued Changes
 # The count in the footer bar under the page. $count is how many.
 changes-pill =
     { $count ->
-        [one] change queued
-       *[other] changes queued
+        [one] { $count } change queued
+       *[other] { $count } changes queued
     }
 changes-running =
     { $count ->
-        [one] Applying change
-       *[other] Applying changes
+        [one] Applying { $count } change
+       *[other] Applying { $count } changes
     }
 changes-review = Review
 changes-show-console = Show
@@ -36,9 +36,21 @@ changes-remove-all-question =
        *[other] Remove all { $count } queued changes?
     }
 changes-apply = Apply
-changes-keep = Keep Them
+# The title of the question that removes every queued change.
+changes-remove-all-title =
+    { $count ->
+        [one] Remove the Change
+       *[other] Remove All Changes
+    }
+changes-keep =
+    { $count ->
+        [one] Keep It
+       *[other] Keep Them
+    }
 # Tag of a change whose last apply stopped before all its steps ended well.
 change-unfinished = Did not finish
+# Tag of a change whose last apply stopped before the change was started.
+change-not-run = Not run
 # Why Apply is disabled. A queue restored from an earlier run waits until
 # every page has checked it against the system.
 changes-wait-read = Apply waits until the system has been read.
@@ -55,6 +67,8 @@ changes-wait-reading = Apply waits until the build orders of { $names } are read
 # Drops an Apply that waits for the build orders.
 changes-cancel-apply = Cancel
 changes-wait-running = Apply waits until the changes being applied are done.
+# While a test, a log or an editor runs.
+changes-wait-other-run = Apply waits until the run in the Console is done.
 # Why Apply did not start while garuda-toolbox queue apply runs in a terminal.
 changes-wait-command = Apply waits until garuda-toolbox queue apply in the terminal is done.
 
@@ -73,6 +87,12 @@ changes-old-path-password = paru asks for the password for each step, so it may 
 # prompt was closed. The popover shows it with a Read again button.
 changes-unread-locks = Apply waits: the lock state of the accounts could not be read.
 changes-unread-aur = Apply waits: the package list of the AUR could not be read.
+# Why a queued change was taken out of the queue, after its sentence.
+changes-why-part-unread = This part of the system could not be read.
+changes-why-part-missing = This system lacks what the change needs.
+changes-why-locale-unwanted = The language { $name } belongs to is not enabled any more.
+changes-why-aur-gone = { $name } is not in the AUR any more.
+changes-why-unit-gone = The unit file of { $name } is gone.
 
 # $name is what the change is about.
 
@@ -84,7 +104,13 @@ change-config-merge-keep = Keep { $file }, remove { $copy }
 change-config-merge-take = Replace { $file } with { $copy }
 change-config-merge-write = Merge { $copy } into { $file }
 change-dkms-build = Build the { $module } module for kernel { $kernel }
-change-dns = Look up names through { $name }
+change-dns =
+    { $name ->
+        [cloudflare] Look up names through Cloudflare
+        [google] Look up names through Google
+        [quad9] Look up names through Quad9
+       *[default] Look up names through the servers of your network
+    }
 change-driver-allow = Let the driver { $name } load
 change-driver-blacklist = Keep the driver { $name } from loading
 change-full-name-clear = Remove the full name of { $name }
@@ -98,13 +124,16 @@ change-group-remove = Delete the group { $name }
 change-grub-background = Use { $name } as the boot menu background
 change-grub-background-none = Remove the boot menu background
 change-grub-default = Start { $name } by default
+change-grub-default-first = Start the first entry of the boot menu by default
 change-grub-default-saved = Start the entry picked last time by default
 change-grub-os-prober-on = Look for other systems for the boot menu
 change-grub-os-prober-off = Stop looking for other systems for the boot menu
-change-grub-parameters = Start the kernel with { $name }
-change-grub-parameters-none = Start the kernel without extra parameters
-change-sdboot-parameters = Build the kernel images with { $name }
-change-sdboot-parameters-none = Build the kernel images without parameters
+change-grub-parameters-add = Start the kernel also with { $name }
+change-grub-parameters-change = Start the kernel also with { $added } and without { $removed }
+change-grub-parameters-remove = Start the kernel without { $name }
+change-sdboot-parameters-add = Build the kernel images also with { $name }
+change-sdboot-parameters-change = Build the kernel images also with { $added } and without { $removed }
+change-sdboot-parameters-remove = Build the kernel images without { $name }
 change-sdboot-plymouth-theme = Build the kernel images with the boot splash theme { $name }
 change-grub-save-default-on = Remember the entry picked in the boot menu
 change-grub-save-default-off = Stop remembering the entry picked in the boot menu
@@ -117,9 +146,12 @@ change-grub-timeout =
         [one] Show the boot menu for { $count } second
        *[other] Show the boot menu for { $count } seconds
     }
+change-grub-timeout-key = Show the boot menu until a key is pressed
+change-grub-timeout-none = Start the default entry without waiting in the boot menu
 change-hblock-on = Turn on ad and tracker blocking (hBlock)
 change-hblock-off = Turn off ad and tracker blocking (hBlock)
 change-home-folder = Move the home folder of { $user } to { $folder }
+change-home-folder-entry = Set the home folder of { $user } to { $folder } without moving files
 change-loader-timeout =
     { $count ->
         [one] Show the systemd-boot menu for { $count } second

@@ -3,10 +3,8 @@
 # system has shows only once it is mounted, so the texts name both.
 
 page-boot-repair-subtitle = Install the boot loader of a system that does not start again, or build its boot files again.
-repair-refresh = Read Again
 repair-asks-first = Each repair asks first and names the partition and the disk it writes to. A GRUB system with /boot on a partition of its own, or with its EFI system partition somewhere else than /boot/efi, is not repaired here.
 repair-test-mode = Test mode: this page is meant for the live system and shows here only because Garuda Toolbox was started with --boot-repair. Nothing is written to a disk the running system uses.
-repair-dismiss = Dismiss
 
 repair-reading = Reading the disks…
 repair-failed = The disks could not be read
@@ -54,14 +52,12 @@ repair-running = The repair is running. The Console shows its output.
 repair-succeeded = The repair finished without an error. Restart the computer without the live medium to try the installed system.
 repair-failed-run = The repair failed. Nothing stays mounted or unlocked. The Console shows which command failed.
 repair-busy = Another task was running, so the repair did not start. Try again when it has finished.
-repair-show-console = Show Console
 
 # The confirm dialog.
 repair-reinstall-title = Reinstall the Boot Loader?
 repair-regenerate-title = Build the Boot Files Again?
 repair-reinstall-confirm = Reinstall the Boot Loader
 repair-regenerate-confirm = Build the Boot Files Again
-repair-cancel = Cancel
 # The labels of the dialog's list of what the repair writes where.
 repair-fact-writes = Writes
 repair-fact-disk = Disk
@@ -89,10 +85,6 @@ repair-refused-unavailable = The disks could not be read, so nothing can be repa
 repair-refused-unknown-system = This system is not in the list anymore. Read the disks again.
 repair-refused-in-use = The running system uses this disk, so nothing is written to it.
 repair-refused-unknown-target = Choose where the boot loader goes first.
-repair-refused-unknown-layout = Choose where the system lies first.
 repair-refused-empty = Enter the passphrase of the encrypted partition.
-repair-refused-too-long = The passphrase is too long.
-repair-refused-control-character = The passphrase holds a line break or another character that cannot be typed.
-repair-refused-other = The repair could not be started.
 repair-why-passphrase = Enter the passphrase to go on.
 repair-why-busy = Another task is running.

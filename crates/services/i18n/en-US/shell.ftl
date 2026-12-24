@@ -3,13 +3,14 @@ sidebar-collapse = Collapse sidebar
 sidebar-expand = Expand sidebar
 sidebar-menu = Menu
 sidebar-search = Search
-sidebar-search-hint = Search
 
 console-title = Console
 console-idle = No changes are being applied
 
 # The command palette (Ctrl+K).
 palette-search = Search pages, commands, apps and packages
+palette-no-match = Nothing found
+palette-no-match-detail = The palette looks at pages, commands, Maintenance operations, apps and packages.
 # Labels over the palette's groups of rows. The Maintenance group takes
 # the page's name.
 palette-group-pages = Pages
@@ -17,6 +18,9 @@ palette-group-commands = Commands
 palette-group-apps = Apps
 palette-group-packages = Packages
 palette-group-aur = AUR
+# The keys a shortcut in the command palette names, as they are labelled on a keyboard.
+key-ctrl = Ctrl
+key-enter = Enter
 # The last row of a group that shows only its best rows. $count is how many rows the group has, $page the name of the page that lists them all.
 palette-show-all = Show All { $count } in { $page }
 # The last row of a group that shows only its best rows, which shows the rest right there. $count is how many rows the group has.
@@ -34,19 +38,6 @@ command-clear-changes = Remove All Changes
 command-zoom-in = Zoom In
 command-zoom-out = Zoom Out
 command-zoom-reset = Reset Zoom
-command-apply-tooltip = Run every queued change now, with one password
-command-toggle-sidebar-tooltip = Show or hide the page names in the sidebar
-command-toggle-console-tooltip = Show or hide the console with the output of the last run
-command-open-palette-tooltip = Find a page, a command or an app by its name
-command-review-changes-tooltip = List the queued changes before you apply them
-command-clear-changes-tooltip = Remove every queued change. This cannot be undone
-command-quit-tooltip = Close Garuda Toolbox. Queued changes are kept
-command-focus-search-tooltip = Put the cursor into the search of the open page
-command-help-tooltip = Open the user guide on the page about the open one
-command-report-bug-tooltip = Open the issue tracker of Garuda Toolbox in the browser
-command-zoom-in-tooltip = Show everything in the window larger, up to 150 %
-command-zoom-out-tooltip = Show everything in the window smaller, down to 80 %
-command-zoom-reset-tooltip = Show everything in the window at its normal size again
 
 # The global menu, which Plasma shows in the title bar or a panel. The
 # titles of its menus.
@@ -71,13 +62,31 @@ appmenu-sidebar-expanded = Expanded Sidebar
 toast-name = Notification
 toast-plan-succeeded = Your changes were applied.
 toast-plan-failed = A step failed. Open the Console to see what happened.
+# The user clicked Stop while packages were installed. $packages are their
+# names, comma separated. $command installs them again, such as
+# "sudo pacman -S figlet".
+toast-install-stopped = The installation was stopped, so the setup of { $packages } may be incomplete. Install again in a terminal to repair that: { $command }
 toast-link-failed = The link did not open.
 # $cause is the error in English, as the program wrote it.
 settings-not-saved = A setting could not be saved: { $cause }
+settings-thread-gone = Settings can no longer be saved until Garuda Toolbox is started again. What you change now is lost when it closes.
 # $cause is the error in English, as the program wrote it.
 toast-queue-not-saved = The queued changes could not be saved, so they are lost when the app closes: { $cause }
 # A garuda-toolbox queue command changed the window's queued changes.
 toast-queue-edited-outside = The queue was changed from the command line.
+# Another window, or a command that did not reach this window, changed the queued changes.
+toast-queue-edited-elsewhere = The queue was changed outside this window.
+# Several queued changes that belong together left the queue at once.
+# $changes are their sentences, as the list of the changes shows them.
+toast-taken-back = Taken back: { $changes }
+# A queued removal should have deleted the home folder of $user too, but the
+# account was removed outside the app before the queue was applied.
+toast-user-gone-home-stays = { $user } was removed already. The home folder /home/{ $user } is still there and was not deleted.
+toast-user-gone = { $user } was removed already. There is no /home/{ $user } to delete, a home folder elsewhere would still be there.
+# A page's rule refuses a queued change by now. $change is the change as the
+# list of the changes words it, $why the sentence of that page.
+toast-change-rejected = Taken out of the queue: { $change }. { $why }
+toast-boot-repair-hidden = Boot Repair is only offered on the live system. To test it here, close this window and start the app with --boot-repair.
 # A program the app started, such as the installer or a Maintenance tool,
 # ended with an error. $name is its program name.
 toast-tool-failed = { $name } ended with an error. The log file says why.

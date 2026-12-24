@@ -11,9 +11,6 @@ about-made-by-value = The Garuda Linux team
 about-bugs = Bug reports
 about-bugs-link = Issue tracker on GitLab
 about-website = Website
-# $label is a row's label, such as Version.
-about-copy = Copy { $label }
-about-copied = Copied to the clipboard.
 
 about-help-wiki = Garuda Linux wiki
 about-help-arch-wiki = Arch Linux wiki

@@ -1,6 +1,6 @@
 page-setup-subtitle = Software auswählen, die installiert werden soll.
 setup-welcome = Willkommen
-setup-welcome-text = Nichts wird installiert, bevor die Auswahl am Ende übernommen wird. Bereits installierte Apps sind eingeschaltet, eine ausgeschaltete App wird entfernt.
+setup-welcome-text = Installiert wird erst, wenn die Auswahl am Ende übernommen wird. Bereits vorhandene Apps sind mit „Installiert“ gekennzeichnet und lassen sich über „Entfernen“ deinstallieren.
 setup-unavailable = Die App-Liste des Einrichtungsassistenten konnte nicht gelesen werden
 setup-none = Keine App aus der Liste kann auf diesem System installiert werden
 # $number is the step, $count all of them, $title its category.
@@ -20,7 +20,7 @@ setup-next-key = Alt+Rechts
 setup-install = Zu installierende Apps: { $count }
 setup-remove = Zu entfernende Apps: { $count }
 setup-units = Zu aktivierende Dienste: { $count }
-setup-review-note = Die Übersicht zeigt alle vorgemerkten Änderungen, auch die von anderen Seiten. Geändert wird erst, wenn sie dort übernommen werden.
+setup-review-note = „Prüfen und übernehmen“ zeigt alle vorgemerkten Änderungen an, auch die von anderen Seiten. Geändert wird erst etwas, wenn sie dort übernommen werden.
 setup-review = Prüfen und übernehmen
 setup-nothing = Nichts ausgewählt. Zurückgehen, um Apps zu wählen, oder ohne Änderungen abschließen.
 setup-finish = Abschließen
@@ -31,6 +31,11 @@ setup-ready = Das System ist eingerichtet und einsatzbereit.
 setup-ready-tested = Testmodus: Es wurde nichts installiert oder geändert.
 # Every step found its part already done.
 setup-ready-nothing = Alles, was ausgewählt wurde, war schon eingerichtet.
+# Finish without a pick, while changes of other pages are queued.
+setup-ready-unpicked = Es wurde nichts installiert oder geändert.
+# $count is how many queued changes were not applied yet.
+setup-waiting = Noch ausstehende Änderungen: { $count }
+setup-waiting-note = Diese Änderungen sind nur vorgemerkt. Auf der Startseite und den anderen Seiten stehen dafür unten „Ansehen“ und „Übernehmen“ bereit.
 # The success page. $count is how many.
 setup-installed = Installierte Apps: { $count }
 setup-removed = Entfernte Apps: { $count }
@@ -41,4 +46,3 @@ setup-finish-setup = Einrichtung abschließen
 setup-forum = Garuda-Forum
 setup-garuda-wiki = Garuda-Linux-Wiki
 setup-arch-wiki = Arch-Linux-Wiki
-setup-cancel = Abbrechen

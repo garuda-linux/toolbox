@@ -9,6 +9,8 @@ diagnostics-another = Collect Another Report
 diagnostics-collect = Collect
 # What screen readers call a row's Collect. $name is the report's name.
 diagnostics-collect-name = Collect { $name }
+# On hover over Collect while the report shown is being uploaded.
+diagnostics-collect-waits = Waits until the upload is done.
 diagnostics-cancel = Cancel
 
 diagnostics-inxi = System information
@@ -35,6 +37,8 @@ diagnostics-collecting-detail = Starting another collector cancels this one.
 diagnostics-empty = { $name } printed nothing.
 diagnostics-unavailable = { $name } is not available on this system.
 diagnostics-unavailable-detail = The program it needs is not installed.
+# In place of the text above for the pacman log, which needs a file and no program.
+diagnostics-unavailable-log = /var/log/pacman.log is missing.
 diagnostics-dismissed = { $name } was not collected: the password dialog was closed.
 diagnostics-denied = { $name } was not collected: your account may not read this.
 diagnostics-no-agent = { $name } was not collected: no password dialog could appear, because this desktop session runs no polkit authentication agent.
@@ -51,7 +55,6 @@ diagnostics-failed-too-large = { $program } printed too much
 diagnostics-failed-read = { $path }: { $error }
 diagnostics-failed-helper-missing = the helper of Garuda Toolbox or pkexec is not installed
 diagnostics-failed-helper-start = cannot start the helper: { $error }
-diagnostics-failed-helper-timed-out = the helper gave no answer in time
 diagnostics-failed-helper-too-long = the helper's answer is too long
 diagnostics-failed-helper-pkexec = pkexec cannot run: { $words }
 diagnostics-failed-helper-ended = the helper ended with { $ending }: { $words }

@@ -33,13 +33,6 @@
     "about-website": {
       "string": "Website"
     },
-    "about-copy": {
-      "string": "Copy {label}",
-      "developer_comment": "$label is a row's label, such as Version."
-    },
-    "about-copied": {
-      "string": "Copied to the clipboard."
-    },
     "about-help-wiki": {
       "string": "Garuda Linux wiki"
     },
@@ -137,65 +130,6 @@
       "string": "News from Garuda Linux on Bluesky"
     }
   },
-  "accounts": {
-    "account-refusal-unavailable": {
-      "string": "The user accounts of this system could not be read."
-    },
-    "account-refusal-unknown-user": {
-      "string": "There is no user named {name}."
-    },
-    "account-refusal-unknown-group": {
-      "string": "One of the groups does not exist, or is about to be removed."
-    },
-    "account-refusal-root": {
-      "string": "{name} is a root account. Garuda Toolbox does not change it."
-    },
-    "account-refusal-current-user": {
-      "string": "{name} is the account you are logged in with. It cannot lock or remove itself."
-    },
-    "account-refusal-system-account": {
-      "string": "{name} is a system account. Only accounts of people can be removed."
-    },
-    "account-refusal-outside-user-range": {
-      "string": "{name} has a user ID outside 1000 to 60000, so it stays as it is."
-    },
-    "account-refusal-last-admin": {
-      "string": "{name} is the last member of the groups wheel and sudo. Without one nobody could administer this system."
-    },
-    "account-refusal-last-admin-lock": {
-      "string": "{name} is the last member of the groups wheel and sudo. With a locked password nobody could administer this system."
-    },
-    "account-refusal-lock-state-unknown": {
-      "string": "{name} cannot be locked while it is unknown which admins are locked."
-    },
-    "account-refusal-primary-group": {
-      "string": "{name} is the primary group of a user, so it stays."
-    },
-    "account-refusal-system-group": {
-      "string": "{name} is a system group. Installed programs rely on it."
-    },
-    "account-refusal-user-exists": {
-      "string": "A user named {name} exists already."
-    },
-    "account-refusal-group-exists": {
-      "string": "A group named {name} exists already."
-    },
-    "account-refusal-shell-not-listed": {
-      "string": "This shell is not listed in /etc/shells."
-    },
-    "account-refusal-uid-in-use": {
-      "string": "Another account already has this user ID."
-    },
-    "account-refusal-uid-out-of-range": {
-      "string": "Accounts of people take a user ID from 1000 to 60000, system accounts one below 1000."
-    },
-    "account-refusal-home-taken": {
-      "string": "Another account already has this home folder."
-    },
-    "account-refusal-busy": {
-      "string": "Other changes are still being applied, so this did not run. Try again once they are done."
-    }
-  },
   "aur": {
     "aur-old-path": {
       "string": "This setup uses the old paru path: {reason}",
@@ -214,7 +148,7 @@
       "string": "a folder the build uses can be written by other users"
     },
     "aur-route-through-sudo": {
-      "string": "the command line asks for the password through sudo, which does not say who asked"
+      "string": "the command line asks for the password through sudo, but Garuda Toolbox builds packages itself only with polkit"
     },
     "aur-route-other": {
       "string": "the build folder cannot be checked"
@@ -227,13 +161,13 @@
       "string": "{name} has no build order: its build folder cannot be used."
     },
     "aur-order-missing": {
-      "string": "{name} has no build order: the AUR does not have it."
+      "string": "{name} has no build order: it or a package it needs is not in the AUR."
     },
     "aur-order-not-named": {
       "string": "{name} has no build order: paru does not build it from the AUR."
     },
     "aur-dropped": {
-      "string": "{name} was taken out of the queue: the AUR does not have it.",
+      "string": "{name} was taken out of the queue: it or a package it needs is not in the AUR.",
       "developer_comment": "A queued AUR build left the queue. $name is the package."
     }
   },
@@ -243,12 +177,6 @@
     },
     "page-boot-subtitle-sdboot": {
       "string": "The settings of systemd-boot and the kernel command line that is built into each kernel image."
-    },
-    "boot-refresh": {
-      "string": "Read Again"
-    },
-    "boot-queued": {
-      "string": "Changes with Apply"
     },
     "boot-failed": {
       "string": "The GRUB settings could not be read"
@@ -269,7 +197,7 @@
       "string": "You are running in a virtual machine. The boot splash works there in a limited way."
     },
     "boot-refused-unavailable": {
-      "string": "This system has no /etc/default/grub, so there is nothing to change.",
+      "string": "/etc/default/grub is missing or could not be read, so there is nothing to change.",
       "developer_comment": "Why an edit was not queued."
     },
     "boot-risky-title": {
@@ -281,9 +209,6 @@
     },
     "boot-risky-confirm": {
       "string": "Add the Parameter"
-    },
-    "boot-risky-cancel": {
-      "string": "Cancel"
     },
     "boot-refused-custom-command-line": {
       "string": "The kernel command line is not changed here. Edit /etc/default/grub on the Config Files page."
@@ -303,11 +228,20 @@
     "boot-refused-protected-parameter": {
       "string": "{name} stays: without it the system finds no root file system to start."
     },
+    "boot-refused-remembers": {
+      "string": "GRUB starts the entry booted last. Switch off Remember the last entry to choose a default entry."
+    },
+    "boot-refused-kernel-leaving": {
+      "string": "The kernel of this entry is queued for removal. Take that removal back first."
+    },
     "boot-refused-empty": {
       "string": "Nothing was entered."
     },
     "boot-refused-too-long": {
       "string": "This is too long: {name}"
+    },
+    "boot-parameter-too-long": {
+      "string": "This is too long. A parameter has at most {max} characters."
     },
     "boot-refused-invalid-character": {
       "string": "This holds a character that is not allowed here, such as a blank, a quote, a backslash or a dollar sign: {name}"
@@ -320,9 +254,6 @@
     },
     "boot-refused-invalid": {
       "string": "This cannot be used here: {name}"
-    },
-    "boot-dismiss": {
-      "string": "Dismiss"
     },
     "boot-menu": {
       "string": "Boot Menu"
@@ -635,17 +566,11 @@
     "page-boot-repair-subtitle": {
       "string": "Install the boot loader of a system that does not start again, or build its boot files again."
     },
-    "repair-refresh": {
-      "string": "Read Again"
-    },
     "repair-asks-first": {
       "string": "Each repair asks first and names the partition and the disk it writes to. A GRUB system with /boot on a partition of its own, or with its EFI system partition somewhere else than /boot/efi, is not repaired here."
     },
     "repair-test-mode": {
       "string": "Test mode: this page is meant for the live system and shows here only because Garuda Toolbox was started with --boot-repair. Nothing is written to a disk the running system uses."
-    },
-    "repair-dismiss": {
-      "string": "Dismiss"
     },
     "repair-reading": {
       "string": "Reading the disks…"
@@ -774,9 +699,6 @@
     "repair-busy": {
       "string": "Another task was running, so the repair did not start. Try again when it has finished."
     },
-    "repair-show-console": {
-      "string": "Show Console"
-    },
     "repair-reinstall-title": {
       "string": "Reinstall the Boot Loader?",
       "developer_comment": "The confirm dialog."
@@ -789,9 +711,6 @@
     },
     "repair-regenerate-confirm": {
       "string": "Build the Boot Files Again"
-    },
-    "repair-cancel": {
-      "string": "Cancel"
     },
     "repair-fact-writes": {
       "string": "Writes",
@@ -860,20 +779,8 @@
     "repair-refused-unknown-target": {
       "string": "Choose where the boot loader goes first."
     },
-    "repair-refused-unknown-layout": {
-      "string": "Choose where the system lies first."
-    },
     "repair-refused-empty": {
       "string": "Enter the passphrase of the encrypted partition."
-    },
-    "repair-refused-too-long": {
-      "string": "The passphrase is too long."
-    },
-    "repair-refused-control-character": {
-      "string": "The passphrase holds a line break or another character that cannot be typed."
-    },
-    "repair-refused-other": {
-      "string": "The repair could not be started."
     },
     "repair-why-passphrase": {
       "string": "Enter the passphrase to go on."
@@ -890,7 +797,7 @@
       "string": "PipeWire"
     },
     "catalog-components-pipewire-support-description": {
-      "string": "The modern standard for handling audio and video streams on Linux. It seamlessly replaces PulseAudio and JACK with much lower latency and better security."
+      "string": "Handles audio and video streams with low latency. Replaces PulseAudio and JACK."
     },
     "catalog-components-jack-support": {
       "string": "JACK"
@@ -914,7 +821,7 @@
       "string": "EasyEffects"
     },
     "catalog-components-easyeffects-description": {
-      "string": "A powerful tool to enhance your microphone quality and audio playback. Highly recommended to install 'Calf Plugins' and 'LSP Plugins' alongside this for a complete experience."
+      "string": "Effects for microphone and playback. Some of them need Calf Plugins or LSP Plugins."
     },
     "catalog-components-lsp-plugins": {
       "string": "LSP Plugins"
@@ -941,7 +848,7 @@
       "string": "Virt Manager"
     },
     "catalog-components-virt-manager-description": {
-      "string": "A powerful desktop application (GUI) for creating and managing KVM/QEMU virtual machines."
+      "string": "Graphical app to create and manage virtual machines with KVM and QEMU."
     },
     "catalog-components-enabled-libvirtd": {
       "string": "Libvirtd"
@@ -971,7 +878,7 @@
       "string": "VirtualBox"
     },
     "catalog-components-virtualbox-description": {
-      "string": "Oracle's popular cross-platform virtualization software. Very user-friendly, though generally slower than KVM/Virt-Manager."
+      "string": "Virtualization software from Oracle. Usually slower than KVM with Virt Manager."
     },
     "catalog-components-group-vboxusers": {
       "string": "VirtualBox users"
@@ -983,7 +890,7 @@
       "string": "QEMU User Static"
     },
     "catalog-components-qemu-user-static-description": {
-      "string": "Can be used to Run foreign architecture binaries natively, i.e. via Podman"
+      "string": "Runs programs built for other architectures directly, for example through Podman."
     },
     "catalog-components-qemu-user-static-binfmt": {
       "string": "QEMU Binfmt"
@@ -1022,19 +929,19 @@
       "string": "Podman"
     },
     "catalog-components-podman-description": {
-      "string": "A modern, daemonless alternative to Docker. It runs containers without needing root privileges, offering better security."
+      "string": "An alternative to Docker without a daemon. Containers can run without root privileges."
     },
     "catalog-components-podman-desktop": {
       "string": "Podman Desktop"
     },
     "catalog-components-podman-desktop-description": {
-      "string": "A graphical application to easily manage, create, and view your Podman containers."
+      "string": "Graphical app to manage, create and view Podman containers."
     },
     "catalog-components-podman-docker": {
       "string": "Podman Docker"
     },
     "catalog-components-podman-docker-description": {
-      "string": "A compatibility package that aliases the 'docker' command to 'podman', so existing Docker scripts work seamlessly with Podman."
+      "string": "Compatibility package that passes the docker command on to podman. Existing Docker scripts then run with Podman."
     },
     "catalog-components-distrobox": {
       "string": "Distrobox"
@@ -1046,19 +953,19 @@
       "string": "Kontainer"
     },
     "catalog-components-kontainer-description": {
-      "string": "A native KDE application for managing Distrobox containers with ease."
+      "string": "KDE app to manage Distrobox containers."
     },
     "catalog-components-boxbuddy": {
       "string": "BoxBuddy"
     },
     "catalog-components-boxbuddy-description": {
-      "string": "A graphical app to easily manage and use your Distrobox environments."
+      "string": "Graphical app to manage and use Distrobox containers."
     },
     "catalog-components-winboat": {
       "string": "WinBoat"
     },
     "catalog-components-winboat-description": {
-      "string": "Uses containerization to provide seamlessly integrated Windows apps on Linux."
+      "string": "Runs Windows in a container and shows its apps on the Linux desktop."
     },
     "catalog-components-network": {
       "string": "Network"
@@ -1106,7 +1013,7 @@
       "string": "Auto connect service"
     },
     "catalog-components-autoconnect-enabled-description": {
-      "string": "Runs the background service that actively handles automatic Bluetooth reconnections."
+      "string": "Runs the background service that reconnects Bluetooth devices automatically."
     },
     "catalog-components-printing": {
       "string": "Printing"
@@ -1208,7 +1115,7 @@
       "string": "Profile-sync-daemon"
     },
     "catalog-settings-profile-sync-daemon-description": {
-      "string": "Moves your web browser's profile (like Firefox or Brave) into fast temporary RAM (tmpfs). This significantly speeds up browser responsiveness and reduces wear on your SSD."
+      "string": "Keeps browser profiles (for example of Firefox or Brave) in RAM (tmpfs). The browser responds faster and writes less to the SSD."
     },
     "catalog-settings-enable-profile-sync-daemon": {
       "string": "PSD service"
@@ -1220,7 +1127,7 @@
       "string": "systemd-oomd"
     },
     "catalog-settings-systemd-oomd-description": {
-      "string": "systemd's Out-Of-Memory daemon. It actively monitors system memory and automatically terminates memory-hogging processes before your entire computer freezes up."
+      "string": "systemd's out-of-memory daemon. It ends processes that use too much memory before the whole computer freezes."
     },
     "catalog-settings-guest-user": {
       "string": "Guest user"
@@ -1241,25 +1148,25 @@
       "string": "Ananicy-C++"
     },
     "catalog-settings-ananicy-cpp-description": {
-      "string": "Auto NICe daemon. Dynamically changes the CPU priority (niceness) of running processes, giving the active application you are currently using more CPU time so the system feels faster."
+      "string": "Auto NICe daemon. Sets the CPU priority (niceness) of each running process by rules for its program name, so background work gets in the way of games and other apps less."
     },
     "catalog-settings-enable-ananicy-cpp": {
       "string": "Ananicy service"
     },
     "catalog-settings-enable-ananicy-cpp-description": {
-      "string": "Runs the Ananicy daemon to continuously manage application CPU priorities."
+      "string": "Runs the Ananicy daemon, which manages the CPU priorities of applications."
     },
     "catalog-settings-bpftune-git": {
       "string": "bpftune"
     },
     "catalog-settings-bpftune-git-description": {
-      "string": "Uses eBPF to continuously monitor and automatically tune your Linux network parameters in real-time for optimal internet throughput and latency."
+      "string": "Tunes the network parameters for throughput and latency while the system runs. Uses eBPF."
     },
     "catalog-settings-enable-bpftune": {
       "string": "bpftune service"
     },
     "catalog-settings-enable-bpftune-description": {
-      "string": "Runs the bpftune daemon to continuously optimize your network performance."
+      "string": "Runs the bpftune daemon, which tunes the network parameters."
     },
     "catalog-settings-enabled-preload": {
       "string": "Preload service"
@@ -1286,7 +1193,7 @@
       "string": "thermald"
     },
     "catalog-settings-thermald-description": {
-      "string": "Intel's thermal management daemon. It prevents your system from overheating by proactively using cooling methods before forcing the CPU to throttle down."
+      "string": "Intel's thermal daemon. It slows a hot CPU down early, before the hardware throttles it harder."
     },
     "catalog-settings-enabled-thermald": {
       "string": "thermald service"
@@ -1298,7 +1205,7 @@
       "string": "Power profiles"
     },
     "catalog-settings-power-profiles-daemon-description": {
-      "string": "Provides an API for the system to easily switch between 'Power Saver', 'Balanced', and 'Performance' operating modes."
+      "string": "Switches between the Power Saver, Balanced and Performance modes."
     },
     "catalog-settings-enabled-power-profiles-daemon": {
       "string": "Power profiles service"
@@ -1334,7 +1241,7 @@
       "string": "Audio no-suspend"
     },
     "catalog-settings-audio-no-suspend-description": {
-      "string": "Disables PipeWire's node-suspend feature. This keeps audio devices constantly active, preventing the annoying popping or clicking noises that occur when sound cards wake up from sleep."
+      "string": "Turns off the idle suspend of PipeWire devices. Sound cards stay active and no longer pop or click when they wake up."
     },
     "catalog-settings-kde-borderless-maximize": {
       "string": "KDE borderless maximize"
@@ -1346,7 +1253,7 @@
       "string": "Disable Discord auto-update"
     },
     "catalog-settings-discord-disable-autoupdate-description": {
-      "string": "Prevents Discord from prompting to download and installing updates, since this is totally useless on Archlinux - Pacman does it for us."
+      "string": "Stops Discord from asking for its own updates. On Arch, pacman updates it."
     },
     "catalog-gaming-launchers": {
       "string": "Game Launchers"
@@ -1751,7 +1658,7 @@
       "string": "Katawa Shoujo"
     },
     "catalog-gaming-katawa-shoujo-reengineered-bin-description": {
-      "string": "Bishoujo-style visual novel game that tells a story of a young man and five other girls suffering with varying disabilities. The game is licensed under the Creative Commons CC-BY-NC-AND."
+      "string": "Bishoujo-style visual novel game that tells a story of a young man and five other girls suffering with varying disabilities. The game is licensed under the Creative Commons CC-BY-NC-ND."
     },
     "catalog-gaming-springlobby": {
       "string": "Kernel Panic"
@@ -3457,12 +3364,6 @@
     "catalog-config-files-bootloader": {
       "string": "Bootloader"
     },
-    "catalog-config-files-grub-config": {
-      "string": "GRUB config"
-    },
-    "catalog-config-files-grub-config-description": {
-      "string": "GRUB bootloader configuration file"
-    },
     "catalog-config-files-grub-default": {
       "string": "GRUB default"
     },
@@ -3817,12 +3718,6 @@
     "catalog-config-files-mkinitcpio-config-description": {
       "string": "Configuration for creating an initial ramdisk environment"
     },
-    "catalog-config-files-os-release": {
-      "string": "OS release"
-    },
-    "catalog-config-files-os-release-description": {
-      "string": "Provides information about the OS, used by various programs"
-    },
     "catalog-config-files-sysctl-config": {
       "string": "sysctl config"
     },
@@ -4001,7 +3896,7 @@
       "string": "Kitty"
     },
     "catalog-config-files-kitty-description": {
-      "string": "Feature-rich, GPU-accelerated terminal emulator configuration"
+      "string": "Configuration of the GPU-accelerated terminal emulator Kitty"
     },
     "catalog-config-files-mako-config": {
       "string": "Mako config"
@@ -4179,6 +4074,63 @@
     },
     "catalog-colour-schemes-ayu-light": {
       "string": "Ayu Light"
+    },
+    "catalog-skel-bash": {
+      "string": "Bash"
+    },
+    "catalog-skel-fish": {
+      "string": "Fish"
+    },
+    "catalog-skel-zsh": {
+      "string": "ZSH"
+    },
+    "catalog-skel-kvantum": {
+      "string": "Kvantum"
+    },
+    "catalog-skel-libinput": {
+      "string": "Libinput"
+    },
+    "catalog-skel-bleachbit": {
+      "string": "Bleachbit"
+    },
+    "catalog-skel-libreoffice": {
+      "string": "LibreOffice"
+    },
+    "catalog-skel-starship": {
+      "string": "Starship"
+    },
+    "catalog-skel-smplayer": {
+      "string": "SMPlayer"
+    },
+    "catalog-skel-vlc": {
+      "string": "VLC"
+    },
+    "catalog-skel-deluge": {
+      "string": "Deluge"
+    },
+    "catalog-skel-mpv": {
+      "string": "MPV"
+    },
+    "catalog-skel-micro": {
+      "string": "Micro"
+    },
+    "catalog-skel-bat": {
+      "string": "Bat"
+    },
+    "catalog-skel-environment": {
+      "string": "Environment"
+    },
+    "catalog-skel-gtk": {
+      "string": "GTK3/4"
+    },
+    "catalog-skel-pacseek": {
+      "string": "PacSeek"
+    },
+    "catalog-skel-psd": {
+      "string": "Profile sync daemon"
+    },
+    "catalog-skel-kde": {
+      "string": "KDE settings"
     }
   },
   "changes": {
@@ -4186,11 +4138,11 @@
       "string": "Queued Changes"
     },
     "changes-pill": {
-      "string": "{count, plural, one {change queued} other {changes queued}}",
+      "string": "{count, plural, one {{count} change queued} other {{count} changes queued}}",
       "developer_comment": "The count in the footer bar under the page. $count is how many."
     },
     "changes-running": {
-      "string": "{count, plural, one {Applying change} other {Applying changes}}"
+      "string": "{count, plural, one {Applying {count} change} other {Applying {count} changes}}"
     },
     "changes-review": {
       "string": "Review"
@@ -4227,12 +4179,20 @@
     "changes-apply": {
       "string": "Apply"
     },
+    "changes-remove-all-title": {
+      "string": "{count, plural, one {Remove the Change} other {Remove All Changes}}",
+      "developer_comment": "The title of the question that removes every queued change."
+    },
     "changes-keep": {
-      "string": "Keep Them"
+      "string": "{count, plural, one {Keep It} other {Keep Them}}"
     },
     "change-unfinished": {
       "string": "Did not finish",
       "developer_comment": "Tag of a change whose last apply stopped before all its steps ended well."
+    },
+    "change-not-run": {
+      "string": "Not run",
+      "developer_comment": "Tag of a change whose last apply stopped before the change was started."
     },
     "changes-wait-read": {
       "string": "Apply waits until the system has been read.",
@@ -4263,6 +4223,10 @@
     "changes-wait-running": {
       "string": "Apply waits until the changes being applied are done."
     },
+    "changes-wait-other-run": {
+      "string": "Apply waits until the run in the Console is done.",
+      "developer_comment": "While a test, a log or an editor runs."
+    },
     "changes-wait-command": {
       "string": "Apply waits until garuda-toolbox queue apply in the terminal is done.",
       "developer_comment": "Why Apply did not start while garuda-toolbox queue apply runs in a terminal."
@@ -4290,6 +4254,22 @@
     "changes-unread-aur": {
       "string": "Apply waits: the package list of the AUR could not be read."
     },
+    "changes-why-part-unread": {
+      "string": "This part of the system could not be read.",
+      "developer_comment": "Why a queued change was taken out of the queue, after its sentence."
+    },
+    "changes-why-part-missing": {
+      "string": "This system lacks what the change needs."
+    },
+    "changes-why-locale-unwanted": {
+      "string": "The language {name} belongs to is not enabled any more."
+    },
+    "changes-why-aur-gone": {
+      "string": "{name} is not in the AUR any more."
+    },
+    "changes-why-unit-gone": {
+      "string": "The unit file of {name} is gone."
+    },
     "change-account-lock": {
       "string": "Lock the account {name}"
     },
@@ -4315,7 +4295,22 @@
       "string": "Build the {module} module for kernel {kernel}"
     },
     "change-dns": {
-      "string": "Look up names through {name}"
+      "cloudflare": {
+        "string": "Look up names through Cloudflare",
+        "developer_comment": "Used when `name` is `cloudflare`."
+      },
+      "google": {
+        "string": "Look up names through Google",
+        "developer_comment": "Used when `name` is `google`."
+      },
+      "quad9": {
+        "string": "Look up names through Quad9",
+        "developer_comment": "Used when `name` is `quad9`."
+      },
+      "default": {
+        "string": "Look up names through the servers of your network",
+        "developer_comment": "Used when `name` is `default`."
+      }
     },
     "change-driver-allow": {
       "string": "Let the driver {name} load"
@@ -4356,6 +4351,9 @@
     "change-grub-default": {
       "string": "Start {name} by default"
     },
+    "change-grub-default-first": {
+      "string": "Start the first entry of the boot menu by default"
+    },
     "change-grub-default-saved": {
       "string": "Start the entry picked last time by default"
     },
@@ -4365,17 +4363,23 @@
     "change-grub-os-prober-off": {
       "string": "Stop looking for other systems for the boot menu"
     },
-    "change-grub-parameters": {
-      "string": "Start the kernel with {name}"
+    "change-grub-parameters-add": {
+      "string": "Start the kernel also with {name}"
     },
-    "change-grub-parameters-none": {
-      "string": "Start the kernel without extra parameters"
+    "change-grub-parameters-change": {
+      "string": "Start the kernel also with {added} and without {removed}"
     },
-    "change-sdboot-parameters": {
-      "string": "Build the kernel images with {name}"
+    "change-grub-parameters-remove": {
+      "string": "Start the kernel without {name}"
     },
-    "change-sdboot-parameters-none": {
-      "string": "Build the kernel images without parameters"
+    "change-sdboot-parameters-add": {
+      "string": "Build the kernel images also with {name}"
+    },
+    "change-sdboot-parameters-change": {
+      "string": "Build the kernel images also with {added} and without {removed}"
+    },
+    "change-sdboot-parameters-remove": {
+      "string": "Build the kernel images without {name}"
     },
     "change-sdboot-plymouth-theme": {
       "string": "Build the kernel images with the boot splash theme {name}"
@@ -4401,6 +4405,12 @@
     "change-grub-timeout": {
       "string": "{count, plural, one {Show the boot menu for {count} second} other {Show the boot menu for {count} seconds}}"
     },
+    "change-grub-timeout-key": {
+      "string": "Show the boot menu until a key is pressed"
+    },
+    "change-grub-timeout-none": {
+      "string": "Start the default entry without waiting in the boot menu"
+    },
     "change-hblock-on": {
       "string": "Turn on ad and tracker blocking (hBlock)"
     },
@@ -4409,6 +4419,9 @@
     },
     "change-home-folder": {
       "string": "Move the home folder of {user} to {folder}"
+    },
+    "change-home-folder-entry": {
+      "string": "Set the home folder of {user} to {folder} without moving files"
     },
     "change-loader-timeout": {
       "string": "{count, plural, one {Show the systemd-boot menu for {count} second} other {Show the systemd-boot menu for {count} seconds}}"
@@ -4548,184 +4561,6 @@
       "string": "Neither HOME nor XDG_STATE_HOME names an absolute folder, so the Toolbox has no place to save the queued changes. They are lost when the app closes. Set HOME to the home folder and open the Toolbox again."
     }
   },
-  "cli": {
-    "cli-switch-unknown": {
-      "string": "the catalog has no such switch"
-    },
-    "cli-switch-unmet": {
-      "string": "this switch needs {switches} turned on first"
-    },
-    "cli-repair-not-offered": {
-      "string": "boot repair is only offered on the live system"
-    },
-    "cli-repair-unavailable": {
-      "string": "the disks could not be read, so nothing can be repaired"
-    },
-    "cli-repair-unknown-system": {
-      "string": "this system is not in the list anymore, see `bootrepair show`"
-    },
-    "cli-repair-in-use": {
-      "string": "the running system uses this disk, so nothing is written to it"
-    },
-    "cli-repair-unknown-target": {
-      "string": "choose where the boot loader goes first"
-    },
-    "cli-repair-unknown-layout": {
-      "string": "choose where the system lies first"
-    },
-    "cli-repair-no-passphrase": {
-      "string": "enter the passphrase of the encrypted partition"
-    },
-    "cli-account-unavailable": {
-      "string": "the user accounts of this system could not be read"
-    },
-    "cli-account-unknown-user": {
-      "string": "there is no user by this name"
-    },
-    "cli-account-unknown-group": {
-      "string": "one of the groups does not exist, or is about to be removed"
-    },
-    "cli-account-root": {
-      "string": "this is a root account, Garuda Toolbox does not change it"
-    },
-    "cli-account-current-user": {
-      "string": "this is the account you are logged in with, it cannot lock or remove itself"
-    },
-    "cli-account-system-account": {
-      "string": "this is a system account, only accounts of people can be removed"
-    },
-    "cli-account-no-admin-group": {
-      "string": "this system has no wheel group a new account can join, so it cannot be an administrator"
-    },
-    "cli-account-outside-user-range": {
-      "string": "this account has a user ID outside 1000 to 60000, so it stays as it is"
-    },
-    "cli-account-last-admin": {
-      "string": "this is the last member of the groups wheel and sudo, without one nobody could administer this system"
-    },
-    "cli-account-last-admin-lock": {
-      "string": "this is the last member of the groups wheel and sudo, with a locked password nobody could administer this system"
-    },
-    "cli-account-lock-state-unknown": {
-      "string": "this account cannot be locked while it is unknown which admins are locked"
-    },
-    "cli-account-primary-group": {
-      "string": "this is the primary group of a user, so it stays"
-    },
-    "cli-account-system-group": {
-      "string": "this is a system group, installed programs rely on it"
-    },
-    "cli-account-user-exists": {
-      "string": "a user by this name exists already"
-    },
-    "cli-account-group-exists": {
-      "string": "a group by this name exists already"
-    },
-    "cli-account-shell-not-listed": {
-      "string": "this shell is not listed in /etc/shells"
-    },
-    "cli-account-uid-in-use": {
-      "string": "another account already has this user ID"
-    },
-    "cli-account-uid-out-of-range": {
-      "string": "accounts of people take a user ID from 1000 to 60000, system accounts one below 1000"
-    },
-    "cli-account-home-taken": {
-      "string": "another account already has this home folder"
-    },
-    "cli-membership": {
-      "string": "`{name}`: {why}"
-    },
-    "cli-locale-system-locale": {
-      "string": "this is the system language, choose another system language before you disable it"
-    },
-    "cli-locale-category": {
-      "string": "this locale is used by {variables} in /etc/locale.conf, set them to another locale before you disable it",
-      "developer_comment": "$variables lists the LC_* settings that use the locale, such as \"LC_TIME, LC_PAPER\"."
-    },
-    "cli-locale-last-locale": {
-      "string": "at least one locale must stay enabled"
-    },
-    "cli-locale-not-enabled": {
-      "string": "this locale is not enabled, enable it first"
-    },
-    "cli-locale-package": {
-      "string": "the package rules keep this language pack installed"
-    },
-    "cli-driver-other-file": {
-      "string": "another driver settings file in modprobe.d blacklists this driver, Garuda Toolbox only changes its own file"
-    },
-    "cli-driver-unavailable": {
-      "string": "the drivers of this system could not be read"
-    },
-    "cli-driver-package": {
-      "string": "the package rules keep this package installed"
-    },
-    "cli-busy": {
-      "string": "other changes are still being applied, try again once they are done",
-      "developer_comment": "A change refused because other changes are still being applied."
-    },
-    "cli-driver-not-listed": {
-      "string": "this is no network driver of this system, see `network drivers list`"
-    },
-    "cli-driver-loaded": {
-      "string": "this driver is loaded already"
-    },
-    "cli-driver-not-loaded": {
-      "string": "this driver is not loaded"
-    },
-    "cli-driver-no-network-manager": {
-      "string": "drivers are loaded and unloaded only where NetworkManager is installed"
-    },
-    "cli-boot-needs-confirm": {
-      "string": "`{value}` opens a root shell at boot or switches a security layer off\npass --force if that is what you want"
-    },
-    "cli-boot-unavailable": {
-      "string": "this system has no /etc/default/grub, so there is nothing to change"
-    },
-    "cli-boot-custom-command-line": {
-      "string": "the kernel command line is not changed here, edit /etc/default/grub instead"
-    },
-    "cli-boot-too-many-parameters": {
-      "string": "the kernel command line is full"
-    },
-    "cli-boot-unknown-theme": {
-      "string": "`{value}` is not an installed Plymouth theme"
-    },
-    "cli-boot-no-kernel-cmdline": {
-      "string": "this system has no /etc/kernel/cmdline, its boot entries carry their own parameters"
-    },
-    "cli-boot-custom-kernel-cmdline": {
-      "string": "the kernel command line is not changed here, edit /etc/kernel/cmdline instead"
-    },
-    "cli-boot-protected-parameter": {
-      "string": "`{value}` stays, without it the system finds no root file system to start"
-    },
-    "cli-boot-empty": {
-      "string": "nothing was entered"
-    },
-    "cli-boot-too-long": {
-      "string": "`{value}` is too long"
-    },
-    "cli-boot-invalid-character": {
-      "string": "`{value}` holds a character that is not allowed here, such as a blank, a quote, a backslash or a dollar sign"
-    },
-    "cli-boot-invalid-component": {
-      "string": "`{value}` is not a full path to a file"
-    },
-    "cli-boot-wrong-file-type": {
-      "string": "`{value}` is not a file of the right type"
-    },
-    "cli-boot-not-usable": {
-      "string": "`{value}` cannot be used here"
-    },
-    "cli-boot-timeout-out-of-range": {
-      "string": "`{value}` is no number of seconds, 0 to 300, or -1 to wait for a key"
-    },
-    "cli-password-not-repeated": {
-      "string": "the password was not repeated"
-    }
-  },
   "common": {
     "app-name": {
       "string": "Garuda Toolbox",
@@ -4742,6 +4577,10 @@
     "search-nothing-matches": {
       "string": "Nothing matches “{search}”",
       "developer_comment": "The title of a list that the search emptied, with the search as typed."
+    },
+    "search-show-all-matches": {
+      "string": "{count, plural, one {Show the Match} other {Show All {count} Matches}}",
+      "developer_comment": "The button under a list whose picked filter hides every match of the search.\n$count is how many match with the filter off."
     },
     "dialog-close": {
       "string": "Close",
@@ -4770,10 +4609,10 @@
     },
     "close-edit-question": {
       "string": "Quit Without Applying Your Edit?",
-      "developer_comment": "Asked when the window is closed while Config Files shows an edit that was not applied."
+      "developer_comment": "Asked when the window is closed while Config Files shows an edit that was not applied, or while the merge dialog holds an edited text. $files are the edited files, with commas between them."
     },
     "close-edit-detail": {
-      "string": "The changes you made to a configuration file are not written yet. Quitting discards them."
+      "string": "Your edits to {files} are not applied yet. Quitting discards them."
     },
     "close-edit-keep": {
       "string": "Keep Editing"
@@ -4785,13 +4624,63 @@
       "string": "Changes are being applied. This waits until they are done.",
       "developer_comment": "The banner of a page whose switches and menus wait while a plan runs."
     },
+    "common-test-running": {
+      "string": "A test is running. This waits until it is done.",
+      "developer_comment": "The same banner while a test such as ping runs."
+    },
+    "common-log-running": {
+      "string": "A log is being read. This waits until it is done.",
+      "developer_comment": "The same banner while the log of a service is read."
+    },
+    "common-editor-open": {
+      "string": "A configuration file is open in the editor. This waits until you close the editor.",
+      "developer_comment": "The same banner while only the editor of a configuration file runs."
+    },
     "common-read-again": {
       "string": "Read Again",
-      "developer_comment": "The action of a banner that tells of a failed read."
+      "developer_comment": "The button in a page's header, and the action of a banner that tells of a\nfailed read."
     },
     "common-reading": {
       "string": "Reading",
       "developer_comment": "The name of a Read again button while a read runs."
+    },
+    "common-dismiss": {
+      "string": "Dismiss",
+      "developer_comment": "The button that closes a banner."
+    },
+    "common-cancel": {
+      "string": "Cancel",
+      "developer_comment": "The answer that closes a question and changes nothing."
+    },
+    "common-copied": {
+      "string": "Copied to the clipboard.",
+      "developer_comment": "The note after a row's text was copied."
+    },
+    "common-copy-value": {
+      "string": "Copy {label}",
+      "developer_comment": "A button that copies a row's value. $label is the row's label, such as Version."
+    },
+    "common-show-console": {
+      "string": "Show Console",
+      "developer_comment": "The button of a banner whose run has its output in the Console."
+    },
+    "common-changes-with-apply": {
+      "string": "Changes with Apply",
+      "developer_comment": "The tag of a row with a queued change."
+    },
+    "common-installs-with-apply": {
+      "string": "Installs with Apply"
+    },
+    "common-removes-with-apply": {
+      "string": "Removes with Apply"
+    },
+    "common-busy-not-run": {
+      "string": "Other changes are still being applied, so this did not run. Try again once they are done.",
+      "developer_comment": "A click ran nothing, as other changes are being applied."
+    },
+    "common-busy-not-started": {
+      "string": "Other changes are still being applied, so this did not start. Start it again once they are done.",
+      "developer_comment": "The same for a longer run, such as an update or a repair."
     },
     "row-open-website": {
       "string": "Open Website",
@@ -4805,11 +4694,11 @@
     },
     "row-menu": {
       "string": "Actions for {name}",
-      "developer_comment": "The menu of a row without a ⋯ button, opened by a right click."
+      "developer_comment": "The menu of a row without a ⋮ button, opened by a right click."
     },
     "row-more": {
       "string": "More actions for {name}",
-      "developer_comment": "The ⋯ button at a row's right with the actions behind its visible one."
+      "developer_comment": "The ⋮ button at a row's right with the actions behind its visible one."
     },
     "common-sort-by": {
       "string": "Sort by",
@@ -4848,7 +4737,7 @@
     },
     "missing-catalog-title": {
       "string": "Garuda Toolbox Is Not Installed Completely",
-      "developer_comment": "The missing-catalog window: a title, what to do, then the missing folder and the reinstall command, each with a copy button. $label is the row's name."
+      "developer_comment": "The missing-catalog window: a title, what to do, then the missing folder and the reinstall command, each with a copy button."
     },
     "missing-catalog-body": {
       "string": "A folder it needs is missing. Reinstall the garuda-toolbox package, then start the app again."
@@ -4858,12 +4747,6 @@
     },
     "missing-catalog-reinstall": {
       "string": "Reinstall with"
-    },
-    "missing-catalog-copy": {
-      "string": "Copy {label}"
-    },
-    "missing-catalog-copied": {
-      "string": "Copied to the clipboard."
     },
     "close-stopping-title": {
       "string": "Stopping the Run",
@@ -4891,19 +4774,17 @@
     },
     "size-pib": {
       "string": "{value} PiB"
+    },
+    "common-action-in-row": {
+      "string": "{action}, {row}",
+      "developer_comment": "What screen readers call a button that many rows have: $action is its text, such as Edit, $row the name of its row."
     }
   },
   "configs": {
     "page-configs-subtitle": {
       "string": "Well-known configuration files of the system and your apps."
     },
-    "configs-refresh": {
-      "string": "Read Again"
-    },
     "configs-search": {
-      "string": "Search config files"
-    },
-    "configs-search-hint": {
       "string": "Search config files"
     },
     "configs-search-detail": {
@@ -4917,9 +4798,6 @@
     },
     "configs-none": {
       "string": "None of the listed config files exists on this system"
-    },
-    "configs-dismiss": {
-      "string": "Dismiss"
     },
     "configs-list": {
       "string": "{section} files"
@@ -5017,6 +4895,16 @@
     "configs-problem-copy-failed": {
       "string": "The copy for editing could not be used."
     },
+    "configs-problem-edit-not-text": {
+      "string": "{path} was not changed, because your edit is no longer a text file. The edit is kept in:",
+      "developer_comment": "The path of the kept edit stands below."
+    },
+    "configs-problem-edit-too-large": {
+      "string": "{path} was not changed, because your edit is larger than 1 MiB. The edit is kept in:"
+    },
+    "configs-problem-edit-unread": {
+      "string": "{path} was not changed, because your edit could not be read back. The edit is kept in:"
+    },
     "configs-problem-broken": {
       "string": "{path} was not read, because pkexec cannot run on this system. Its message is in the log."
     },
@@ -5025,9 +4913,6 @@
     },
     "configs-problem-helper-start": {
       "string": "{path} was not read, because the helper of Garuda Toolbox could not be started."
-    },
-    "configs-problem-helper-timed-out": {
-      "string": "{path} was not read, because the helper of Garuda Toolbox gave no answer in time. Try again."
     },
     "configs-problem-helper-too-long": {
       "string": "{path} was not read, because the answer of the helper of Garuda Toolbox is too long."
@@ -5087,9 +4972,6 @@
     "configs-status-unchanged": {
       "string": "{path} was not changed, so there is nothing to save."
     },
-    "configs-show-console": {
-      "string": "Show Console"
-    },
     "configs-cancel-edit": {
       "string": "Cancel Edit"
     },
@@ -5117,9 +4999,6 @@
     },
     "configs-save": {
       "string": "Save"
-    },
-    "configs-review-cancel": {
-      "string": "Cancel"
     },
     "configs-compare-again": {
       "string": "Compare Again"
@@ -5154,21 +5033,12 @@
     "configs-copy-all": {
       "string": "Copy All"
     },
-    "configs-copied": {
-      "string": "Copied to the clipboard."
-    },
     "configs-close": {
       "string": "Close"
     },
     "configs-refused-unknown": {
       "string": "This file cannot be opened here.",
       "developer_comment": "Why a click on a row did nothing."
-    },
-    "configs-refused-busy": {
-      "string": "Another task runs in the Console. Try again when it has finished."
-    },
-    "configs-refused-read-only": {
-      "string": "This file decides who may administer the system or what runs as root, so it is only shown here. Change it in a terminal with sudo."
     }
   },
   "console": {
@@ -5183,16 +5053,16 @@
       "string": "The output of the next apply shows here."
     },
     "console-printed-nothing": {
-      "string": "The changes printed nothing."
+      "string": "Nothing was printed."
     },
     "console-cancel": {
       "string": "Stop"
     },
     "console-continue": {
-      "string": "Continue"
+      "string": "Build Package"
     },
     "console-review-hint": {
-      "string": "The build files are shown below. Continue sends y and Enter, so the build goes on. Stop ends the plan.",
+      "string": "The build files are shown below. Build Package sends y and Enter, so the build goes on. Stop ends the plan.",
       "developer_comment": "Above the review buttons, while a build waits for its answer."
     },
     "console-review-cut": {
@@ -5223,6 +5093,10 @@
     "console-status-running": {
       "string": "Applying changes…"
     },
+    "console-status-stopping": {
+      "string": "Stopping…",
+      "developer_comment": "After Stop, until the step that runs has ended."
+    },
     "console-status-succeeded": {
       "string": "All changes applied"
     },
@@ -5238,13 +5112,106 @@
       "developer_comment": "A dry run: no step ran."
     },
     "console-status-failed": {
-      "string": "Stopped before all changes were applied"
+      "string": "Not all changes were applied"
+    },
+    "console-status-stopped": {
+      "string": "Stopped, not all changes were applied"
+    },
+    "console-edit-running": {
+      "string": "Editing {file}",
+      "developer_comment": "An edit of a config file. $file is the name of the file."
+    },
+    "console-edit-closed": {
+      "string": "Closed the editor of {file}"
+    },
+    "console-edit-cancelled": {
+      "string": "Canceled the edit of {file}"
+    },
+    "console-edit-failed": {
+      "string": "The editor of {file} failed"
+    },
+    "console-start-running": {
+      "string": "Starting {unit}",
+      "developer_comment": "A run of the Services page. $unit is the name of the unit, as systemd names it."
+    },
+    "console-start-done": {
+      "string": "Started {unit}"
+    },
+    "console-start-failed": {
+      "string": "Could not start {unit}"
+    },
+    "console-stop-running": {
+      "string": "Stopping {unit}"
+    },
+    "console-stop-done": {
+      "string": "Stopped {unit}"
+    },
+    "console-stop-failed": {
+      "string": "Could not stop {unit}"
+    },
+    "console-restart-running": {
+      "string": "Restarting {unit}"
+    },
+    "console-restart-done": {
+      "string": "Restarted {unit}"
+    },
+    "console-restart-failed": {
+      "string": "Could not restart {unit}"
+    },
+    "console-reload-running": {
+      "string": "Reloading {unit}"
+    },
+    "console-reload-done": {
+      "string": "Reloaded {unit}"
+    },
+    "console-reload-failed": {
+      "string": "Could not reload {unit}"
+    },
+    "console-logs-running": {
+      "string": "Reading the log of {unit}"
+    },
+    "console-logs-done": {
+      "string": "The log of {unit}"
+    },
+    "console-logs-failed": {
+      "string": "Could not read the log of {unit}"
+    },
+    "console-unit-cancelled": {
+      "string": "Stopped waiting for {unit}"
+    },
+    "console-unit-never-ran": {
+      "string": "Canceled, nothing was done to {unit}",
+      "developer_comment": "The run was stopped before its step started, as at the password dialog."
+    },
+    "console-test-running": {
+      "string": "Running…",
+      "developer_comment": "A test, such as ping, that changes nothing."
+    },
+    "console-test-done": {
+      "string": "Test finished"
+    },
+    "console-test-failed": {
+      "string": "Test ended with an error"
+    },
+    "console-test-stopped": {
+      "string": "Test stopped"
     },
     "console-busy": {
-      "string": "Other changes are still being applied. Apply these once they are done."
+      "string": "Other changes are still being applied, here or in a terminal. Apply these once they are done."
+    },
+    "console-cut-off": {
+      "string": "The last run was cut off, because the window ended before it. The step that ran then could still finish, the steps after it did not run. Queued changes that did not run are still in the queue.",
+      "developer_comment": "The window was killed or crashed during a run, the next one says so."
+    },
+    "console-older-unit-file": {
+      "string": "The unit file of {unit} changed on disk, and systemd still uses the older one. Run {command} in a terminal, then restart the service.",
+      "developer_comment": "$unit is the name of the unit, $command what to type, such as systemctl --user daemon-reload."
     },
     "console-cancel-waits": {
       "string": "The run stops once the password dialog is answered."
+    },
+    "console-others-run": {
+      "string": "Other changes are still being applied. This run starts once they are done."
     },
     "console-editing": {
       "string": "Save and quit the editor to go on."
@@ -5272,6 +5239,10 @@
     },
     "step-cancelled": {
       "string": "Canceled"
+    },
+    "step-never-ran": {
+      "string": "Not run",
+      "developer_comment": "The run stopped before it came to the step."
     },
     "step-failed-exit": {
       "string": "Failed (exit code {code})"
@@ -5339,6 +5310,13 @@
     },
     "console-update-and-retry": {
       "string": "Update the System and Try Again"
+    },
+    "console-database-locked": {
+      "string": "pacman's database is locked, so no package can be installed or removed. If no package manager runs, remove the lock on Maintenance.",
+      "developer_comment": "A step that failed or was stopped left the lock file of pacman."
+    },
+    "console-open-maintenance": {
+      "string": "Open Maintenance"
     }
   },
   "diagnostics": {
@@ -5358,6 +5336,10 @@
     "diagnostics-collect-name": {
       "string": "Collect {name}",
       "developer_comment": "What screen readers call a row's Collect. $name is the report's name."
+    },
+    "diagnostics-collect-waits": {
+      "string": "Waits until the upload is done.",
+      "developer_comment": "On hover over Collect while the report shown is being uploaded."
     },
     "diagnostics-cancel": {
       "string": "Cancel"
@@ -5427,6 +5409,10 @@
     "diagnostics-unavailable-detail": {
       "string": "The program it needs is not installed."
     },
+    "diagnostics-unavailable-log": {
+      "string": "/var/log/pacman.log is missing.",
+      "developer_comment": "In place of the text above for the pacman log, which needs a file and no program."
+    },
     "diagnostics-dismissed": {
       "string": "{name} was not collected: the password dialog was closed."
     },
@@ -5470,9 +5456,6 @@
     },
     "diagnostics-failed-helper-start": {
       "string": "cannot start the helper: {error}"
-    },
-    "diagnostics-failed-helper-timed-out": {
-      "string": "the helper gave no answer in time"
     },
     "diagnostics-failed-helper-too-long": {
       "string": "the helper's answer is too long"
@@ -5555,9 +5538,6 @@
     "discover-search": {
       "string": "Search apps"
     },
-    "discover-search-hint": {
-      "string": "Search apps"
-    },
     "discover-sort": {
       "string": "Sort apps"
     },
@@ -5576,9 +5556,6 @@
     "discover-unreadable": {
       "string": "The installed apps could not be read, so no row shows what is installed. Installing an installed app changes nothing."
     },
-    "discover-problem": {
-      "string": "Some categories could not be loaded. The others are shown."
-    },
     "discover-nothing-matches-detail": {
       "string": "The search looks at names, descriptions and package names in every category."
     },
@@ -5588,10 +5565,6 @@
     },
     "discover-nothing-in-category-detail": {
       "string": "Other categories have apps that match."
-    },
-    "discover-show-all-matches": {
-      "string": "{count, plural, one {Show the Match} other {Show All {count} Matches}}",
-      "developer_comment": "$count is how many apps of every category match the search."
     },
     "discover-none": {
       "string": "No apps to show"
@@ -5650,11 +5623,18 @@
     "guide-search": {
       "string": "Search the guide"
     },
-    "guide-search-hint": {
-      "string": "Search the guide"
-    },
     "guide-outline": {
       "string": "On This Page"
+    },
+    "guide-contents": {
+      "string": "Contents",
+      "developer_comment": "The button of a narrow window that lists the pages of the guide."
+    },
+    "guide-back": {
+      "string": "Back"
+    },
+    "guide-back-name": {
+      "string": "Back to the open page"
     },
     "guide-open-page": {
       "string": "Open {page}",
@@ -5710,9 +5690,6 @@
     },
     "home-status": {
       "string": "System Status"
-    },
-    "home-refresh": {
-      "string": "Read Again"
     },
     "home-checking": {
       "string": "Checking the system…"
@@ -5895,6 +5872,10 @@
     "home-merges-edit-queue": {
       "string": "Queue the Edited Text"
     },
+    "home-merges-discard-question": {
+      "string": "The text you edited for {files} is thrown away. Queued changes stay in the queue.",
+      "developer_comment": "The body of the question before edited text goes. $files are the edited files, with commas between them."
+    },
     "home-merges-applied": {
       "string": "This runs with your other changes. Where snapper is set up, a snapshot comes first. The old file is kept in /var/lib/garuda-toolbox/backups."
     },
@@ -5914,7 +5895,7 @@
       "string": "Restart to finish the update"
     },
     "home-restart-detail": {
-      "string": "The running kernel or system libraries were replaced."
+      "string": "A full system update finished after the computer started. Parts of the old versions may still run."
     },
     "home-restart-button": {
       "string": "Restart…"
@@ -5927,9 +5908,6 @@
     },
     "home-restart-confirm": {
       "string": "Restart"
-    },
-    "home-cancel": {
-      "string": "Cancel"
     },
     "home-restart-denied": {
       "string": "The restart was not authorized."
@@ -6040,6 +6018,9 @@
       "string": "Not known",
       "developer_comment": "A figure not read yet, or whose check could not run."
     },
+    "home-stat-not-installed": {
+      "string": "Not installed"
+    },
     "home-disk": {
       "string": "Disk space is low"
     },
@@ -6059,11 +6040,11 @@
       "string": "Orphans and Package Cache"
     },
     "home-cleanup-detail-cache": {
-      "string": "No package is orphaned. The package cache holds {cache}.",
+      "string": "No package is orphaned. Cleaning the package cache frees {cache}.",
       "developer_comment": "$cache is a size such as \"6.4 GiB\"."
     },
     "home-cleanup-detail": {
-      "string": "{orphans, plural, one {One package is no longer needed. The package cache holds {cache}.} other {{orphans} packages are no longer needed. The package cache holds {cache}.}}"
+      "string": "{orphans, plural, one {One package is no longer needed. Cleaning the package cache frees {cache}.} other {{orphans} packages are no longer needed. Cleaning the package cache frees {cache}.}}"
     },
     "home-cleanup-queue": {
       "string": "Queue Clean-up"
@@ -6125,16 +6106,17 @@
       "string": "{count, plural, one {One queued change could not be restored. The log file says why.} other {{count} queued changes could not be restored. The log file says why.}}",
       "developer_comment": "Over Home when saved changes did not come back at start. $count is how many."
     },
-    "home-queue-lost-dismiss": {
-      "string": "Dismiss"
-    },
-    "home-busy": {
-      "string": "Other changes are still being applied, so this did not start. Start it again once they are done.",
-      "developer_comment": "A run from Home did not start, as other changes are being applied."
+    "home-queue-unread": {
+      "string": "The queued changes could not be read, so none came back. The log file says why.",
+      "developer_comment": "The file of the saved changes as a whole, so their number is not known."
     },
     "home-queue-held": {
       "string": "garuda-toolbox queue apply runs in a terminal, so the queued changes are not shown yet. They come back here once it is done, together with the changes queued meanwhile.",
       "developer_comment": "Over Home while garuda-toolbox queue apply, which ran in a terminal as the\nwindow opened, has not ended yet."
+    },
+    "home-settings-broken": {
+      "string": "Not every setting in {path} could be read, so the defaults are used for the others. The log file says why.",
+      "developer_comment": "Over Home when the settings file was damaged at start. $path is the file."
     }
   },
   "kernels": {
@@ -6144,9 +6126,6 @@
     "kernels-running-release": {
       "string": "Running kernel: {release}",
       "developer_comment": "$release is what `uname -r` prints."
-    },
-    "kernels-refresh": {
-      "string": "Read Again"
     },
     "kernels-reading": {
       "string": "Reading the kernels…"
@@ -6171,12 +6150,6 @@
     },
     "kernels-default": {
       "string": "Default"
-    },
-    "kernels-installs": {
-      "string": "Installs with Apply"
-    },
-    "kernels-removes": {
-      "string": "Removes with Apply"
     },
     "kernels-version": {
       "string": "{version} from {repo}",
@@ -6266,8 +6239,8 @@
     "kernels-refusal-last-kernel": {
       "string": "{name} is the last installed kernel. Install another one before you remove it."
     },
-    "kernels-dismiss": {
-      "string": "Dismiss"
+    "kernels-refusal-default-queued": {
+      "string": "The boot entry of {name} is queued as the default. Take that change back first or choose another default entry on Boot Options."
     },
     "kernels-set-default": {
       "string": "Set as Default…",
@@ -6284,9 +6257,6 @@
     "page-locales-subtitle": {
       "string": "The languages, number and date formats this system can use, and translations for your programs."
     },
-    "locales-refresh": {
-      "string": "Read Again"
-    },
     "locales-tabs": {
       "string": "Languages tabs"
     },
@@ -6295,9 +6265,6 @@
     },
     "locales-tab-packs": {
       "string": "Language Packs"
-    },
-    "locales-queued": {
-      "string": "Changes with Apply"
     },
     "locales-search": {
       "string": "Search locales and packs"
@@ -6323,11 +6290,34 @@
     "locales-none-detail": {
       "string": "The search looks at the names of languages, countries, locales and character sets."
     },
+    "locales-filter-both": {
+      "string": "{first} and {second}",
+      "developer_comment": "Both picked filters, for $filter in the next two texts."
+    },
+    "locales-no-match-in-filter": {
+      "string": "No locale under {filter} matches “{search}”",
+      "developer_comment": "$filter is the names of the picked filters, $search what was typed."
+    },
+    "locales-none-in-filter": {
+      "string": "No locale under {filter}"
+    },
+    "locales-none-in-filter-detail": {
+      "string": "The list of all locales has more."
+    },
+    "locales-show-all": {
+      "string": "Show All Locales"
+    },
     "locales-unavailable": {
       "string": "Locales are not available on this system"
     },
     "locales-unavailable-detail": {
       "string": "This system does not generate its locales from /etc/locale.gen."
+    },
+    "locales-unread": {
+      "string": "The locales could not be read"
+    },
+    "locales-unread-detail": {
+      "string": "{path} could not be read, so the locales of this system are not known."
     },
     "locales-enabled": {
       "string": "Enabled"
@@ -6359,6 +6349,9 @@
     "locales-system-unset": {
       "string": "Not set"
     },
+    "locales-system-unread": {
+      "string": "Could not be read"
+    },
     "locales-system-choice": {
       "string": "{language}, {code}"
     },
@@ -6379,8 +6372,11 @@
     "locales-refused-not-enabled": {
       "string": "{name} is not enabled. Enable the locale first."
     },
-    "locales-dismiss": {
-      "string": "Dismiss"
+    "locales-refused-system-unread": {
+      "string": "{name} cannot be changed: /etc/locale.conf could not be read, so the locales the system uses are not known."
+    },
+    "locales-refused-pack-not-listed": {
+      "string": "{name} is no longer a language pack of your enabled locales, so nothing was queued."
     },
     "locales-packs-intro": {
       "string": "Language packs for your enabled locales and installed programs. {count, plural, one {One pack is not installed.} other {{count} packs are not installed.}}"
@@ -6444,8 +6440,8 @@
     "page-maintenance-subtitle": {
       "string": "Keep the system in a good state: updates, cleanups, tools and repairs."
     },
-    "maintenance-refresh": {
-      "string": "Read Again"
+    "maintenance-programs-failed": {
+      "string": "The installed programs could not be looked for."
     },
     "maintenance-tabs": {
       "string": "Maintenance tabs"
@@ -6498,6 +6494,10 @@
     "maintenance-op-remove-orphans-question": {
       "string": "Packages that were installed for others and are no longer needed get removed. The Console lists them and asks once more before anything goes."
     },
+    "maintenance-op-remove-orphans-needless": {
+      "string": "No package is an orphan.",
+      "developer_comment": "Why its Run Now button rests."
+    },
     "maintenance-op-clean-package-cache": {
       "string": "Clean package cache"
     },
@@ -6505,13 +6505,13 @@
       "string": "Clean Package Cache"
     },
     "maintenance-op-clean-package-cache-detail": {
-      "string": "Delete cached packages of software that is no longer installed."
+      "string": "Delete old versions of installed packages, packages that are no longer installed and interrupted downloads from the cache."
     },
     "maintenance-op-clean-package-cache-queue": {
       "string": "Queue Cleanup"
     },
     "maintenance-op-clean-package-cache-question": {
-      "string": "Every cached package of software that is no longer installed is deleted. You cannot go back to those versions afterwards."
+      "string": "Old versions of installed packages, all packages that are no longer installed and interrupted downloads are deleted from the cache. The newest cached version of each installed package stays. Older versions of Chaotic-AUR and AUR packages can then only come back from a snapshot."
     },
     "maintenance-op-refresh-keyring": {
       "string": "Refresh keyring"
@@ -6528,6 +6528,10 @@
     "maintenance-op-remove-database-lock-detail": {
       "string": "Delete a lock left behind by an interrupted update. Nothing happens while pacman runs."
     },
+    "maintenance-op-remove-database-lock-needless": {
+      "string": "pacman's database is not locked.",
+      "developer_comment": "Why its Run Now button rests."
+    },
     "maintenance-op-aur-upgrade-detail": {
       "string": "Update the packages built from the AUR with paru, which asks its questions in the terminal."
     },
@@ -6542,10 +6546,6 @@
     },
     "maintenance-open": {
       "string": "Open"
-    },
-    "maintenance-open-named": {
-      "string": "Open {name}",
-      "developer_comment": "What a screen reader says for a tool's Open button. $name is the tool."
     },
     "maintenance-install-open": {
       "string": "Install and Open…"
@@ -6600,8 +6600,8 @@
       "string": "Compare and merge .pacnew and .pacsave files side by side. An update leaves them beside a config file you changed, with its own new version."
     },
     "maintenance-problem-launch-absent": {
-      "string": "The install ended, but {reason} is not there, so {tool} did not start.",
-      "developer_comment": "Why a tool did not start or the mirrors were not ranked. $tool is the\ntool's name, $reason the system's own words."
+      "string": "The install ended, but {program} is not there, so {tool} did not start.",
+      "developer_comment": "Why a tool did not start after its install. $tool is the tool's name,\n$program the path of the missing program."
     },
     "maintenance-problem-mirrors-timeout": {
       "string": "Ranking the Chaotic-AUR mirrors took longer than five minutes and was stopped. The list of mirrors is unchanged."
@@ -6621,12 +6621,6 @@
     "maintenance-problem-mirrors-invalid": {
       "string": "Ranking gave no usable list of mirrors. The Chaotic-AUR list is unchanged."
     },
-    "maintenance-problem-busy": {
-      "string": "Other changes are still being applied, so this did not start. Start it again once they are done."
-    },
-    "maintenance-problem-dismiss": {
-      "string": "Dismiss"
-    },
     "maintenance-reset": {
       "string": "Application Settings"
     },
@@ -6638,6 +6632,13 @@
     },
     "maintenance-reset-empty-detail": {
       "string": "This system has no Garuda defaults in /etc/skel."
+    },
+    "maintenance-reset-unread": {
+      "string": "The default settings could not be read",
+      "developer_comment": "In place of the list, over the reason."
+    },
+    "maintenance-reset-unread-detail": {
+      "string": "The log of Garuda Toolbox has the reason."
     },
     "maintenance-reset-button": {
       "string": "Reset Selected…"
@@ -6684,9 +6685,6 @@
     "maintenance-reset-new": {
       "string": "{file}  (new)",
       "developer_comment": "$file is a file the home lacks."
-    },
-    "maintenance-reset-cancel": {
-      "string": "Cancel"
     },
     "maintenance-reset-confirm": {
       "string": "Reset"
@@ -6774,9 +6772,6 @@
       "string": "Run {repair}?",
       "developer_comment": "The question before a repair that reinstalls packages or throws away\nwhat the user had. $repair is the repair's name, such as Full reset."
     },
-    "maintenance-repair-cancel": {
-      "string": "Cancel"
-    },
     "maintenance-repair-remote-fix-question": {
       "string": "Your pacman.conf and mirror lists are replaced by Garuda's defaults. Repositories you added are gone afterwards."
     },
@@ -6800,9 +6795,6 @@
     "page-network-subtitle": {
       "string": "The connection, the radios, the network drivers and tests."
     },
-    "network-refresh": {
-      "string": "Read Again"
-    },
     "network-tabs": {
       "string": "Network tabs"
     },
@@ -6817,12 +6809,6 @@
     },
     "network-tab-tools": {
       "string": "Tools"
-    },
-    "network-copied": {
-      "string": "Copied to the clipboard."
-    },
-    "network-dismiss": {
-      "string": "Dismiss"
     },
     "network-connection": {
       "string": "Connection"
@@ -6890,6 +6876,9 @@
     "network-address-note": {
       "string": "The public address is asked from geoip.kde.org only when you click the button. It is not saved."
     },
+    "network-interfaces-unread": {
+      "string": "The network interfaces of this system could not be read."
+    },
     "network-radios": {
       "string": "Radios"
     },
@@ -6922,6 +6911,9 @@
     },
     "network-radio-failed": {
       "string": "The radio could not be switched. The log of Garuda Toolbox has the reason."
+    },
+    "network-radios-unread": {
+      "string": "The radios of this system could not be read."
     },
     "network-services": {
       "string": "Services"
@@ -6975,9 +6967,6 @@
       "string": "Start"
     },
     "network-drivers-search": {
-      "string": "Search drivers"
-    },
-    "network-drivers-search-hint": {
       "string": "Search drivers"
     },
     "network-drivers-list": {
@@ -7077,11 +7066,11 @@
       "string": "{name}: another driver settings file (in modprobe.d) blacklists this driver. Garuda Toolbox only changes its own file.",
       "developer_comment": "Why a blacklist click was not queued."
     },
+    "network-refused-not-listed": {
+      "string": "{name} is no network driver of this system."
+    },
     "network-refused-unavailable": {
       "string": "The drivers of this system could not be read."
-    },
-    "network-refused-busy": {
-      "string": "Other changes are still being applied, so this did not run. Try again once they are done."
     },
     "network-hardware-intro": {
       "string": "Network devices as lspci and lsusb list them."
@@ -7163,14 +7152,17 @@
     "network-ping-failed": {
       "string": "Ping ended with an error. The Console shows why."
     },
+    "network-ping-stopped": {
+      "string": "Ping was stopped. Its output so far is in the Console."
+    },
     "network-traceroute-finished": {
       "string": "Traceroute finished. Its output is in the Console."
     },
     "network-traceroute-failed": {
       "string": "Traceroute ended with an error. The Console shows why."
     },
-    "network-show-console": {
-      "string": "Show Console"
+    "network-traceroute-stopped": {
+      "string": "Traceroute was stopped. Its output so far is in the Console."
     },
     "network-hotspot": {
       "string": "Wi-Fi Hotspot"
@@ -7179,7 +7171,7 @@
       "string": "Share this computer's connection with other devices. The hotspot tool opens in its own window."
     },
     "network-hotspot-queued-detail": {
-      "string": "Share this computer's connection with other devices. This needs the package linux-wifi-hotspot, which waits in the queue until you apply it."
+      "string": "Share this computer's connection with other devices. This needs the package linux-wifi-hotspot, which is installed when you apply the queue."
     },
     "network-hotspot-open": {
       "string": "Open Hotspot"
@@ -7193,12 +7185,9 @@
     "network-hotspot-unknown": {
       "string": "The installed packages could not be read, so it is not known whether the hotspot tool is installed. Read again reads them once more."
     },
-    "network-copy": {
-      "string": "Copy {label}",
-      "developer_comment": "The interface cards: one per activated Ethernet or Wi-Fi device. $label is the row's name."
-    },
     "network-card-ipv4": {
-      "string": "IPv4"
+      "string": "IPv4",
+      "developer_comment": "The interface cards: one per activated Ethernet or Wi-Fi device."
     },
     "network-card-ipv6": {
       "string": "IPv6"
@@ -7238,13 +7227,7 @@
     }
   },
   "packages": {
-    "packages-refresh": {
-      "string": "Read Again"
-    },
     "packages-search": {
-      "string": "Search packages"
-    },
-    "packages-search-hint": {
       "string": "Search packages"
     },
     "packages-loading": {
@@ -7255,6 +7238,10 @@
     },
     "packages-failed": {
       "string": "The package databases could not be read."
+    },
+    "packages-repositories-unread": {
+      "string": "The package database is missing or broken for: {names}. Their packages are not listed. “sudo pacman -Syyu” in a terminal downloads it again.",
+      "developer_comment": "$names lists the repositories by name, joined by commas."
     },
     "packages-filter-installed": {
       "string": "Installed"
@@ -7305,6 +7292,13 @@
     "packages-nothing-matches-detail": {
       "string": "The search looks at the names and descriptions under the chip that is picked."
     },
+    "packages-nothing-in-filter": {
+      "string": "No package under {filter} matches “{search}”",
+      "developer_comment": "A chip picked a list without a match while the list of all packages has some. $filter is the chip's title, such as Installed, $search what the user typed."
+    },
+    "packages-nothing-in-filter-detail": {
+      "string": "The list of all packages has matches."
+    },
     "packages-refused-not-offered": {
       "string": "{name} cannot be installed: no configured repository offers it.",
       "developer_comment": "Why a click queued nothing."
@@ -7312,20 +7306,36 @@
     "packages-refused-unread": {
       "string": "{name} cannot be queued yet: the installed packages are still being read."
     },
-    "packages-refused-running-kernel": {
-      "string": "{name} is the kernel that runs right now, so it stays installed."
-    },
     "packages-refused-running-unknown": {
       "string": "{name} stays: the kernel that runs right now is not known, so no kernel can be removed. Restart the computer and try again."
     },
-    "packages-refused-last-kernel": {
-      "string": "{name} is the last installed kernel. Install another one before you remove it."
-    },
     "packages-refused-conflicts": {
-      "string": "{name} is installed and conflicts with the AUR package you chose. Remove {name} first."
+      "string": "{name} is installed and conflicts with the package you chose. Remove {name} first."
     },
-    "packages-dismiss": {
-      "string": "Dismiss"
+    "packages-refused-needs-conflicting": {
+      "string": "{name} conflict with each other. The package you chose needs the first, and the second stays installed.",
+      "developer_comment": "$name is two packages, such as \"pulseaudio, pipewire-pulse\"."
+    },
+    "packages-refused-conflicts-queued": {
+      "string": "{name} is queued for install and conflicts with the package you chose. Take {name} back first."
+    },
+    "packages-refused-twice": {
+      "string": "{name} is queued already, from the AUR or from a repository. Take that change back first."
+    },
+    "packages-refused-needs-leaving": {
+      "string": "The package you chose needs {name}, which is queued for removal. Take the removal of {name} back first."
+    },
+    "packages-refused-needed-by": {
+      "string": "{name} is queued for install and needs the package you want to remove. Take {name} back first."
+    },
+    "packages-refused-service-queued": {
+      "string": "{name} is queued to start at boot and comes from the package you want to remove. Take the change of {name} back first."
+    },
+    "packages-refused-owner-leaving": {
+      "string": "The service comes from {name}, which is queued for removal. Take the removal of {name} back first."
+    },
+    "packages-refused-makes-room": {
+      "string": "{name} is queued for install and conflicts with the package you want to keep, so the removal of that package stays queued. Take {name} back first."
     },
     "packages-action-name": {
       "string": "{action} {name}",
@@ -7361,15 +7371,13 @@
     "packages-installed": {
       "string": "Installed"
     },
-    "packages-installs": {
-      "string": "Installs with Apply"
-    },
-    "packages-removes": {
-      "string": "Removes with Apply"
-    },
     "packages-no-repository": {
       "string": "no repository",
       "developer_comment": "In place of a repository's name."
+    },
+    "packages-repository-unread": {
+      "string": "repository not known",
+      "developer_comment": "The database of a repository could not be read, so it may offer the package."
     },
     "packages-remove-title": {
       "string": "Remove {package}?",
@@ -7386,9 +7394,6 @@
     },
     "packages-remove-note": {
       "string": "The removal waits in the queue. When it runs, the Console lists what pacman really removes."
-    },
-    "packages-cancel": {
-      "string": "Cancel"
     },
     "packages-back": {
       "string": "Packages",
@@ -7428,12 +7433,6 @@
     },
     "packages-gone-detail": {
       "string": "It was removed, or a repository dropped it."
-    },
-    "packages-copy": {
-      "string": "Copy {label}"
-    },
-    "packages-copied": {
-      "string": "Copied to the clipboard."
     },
     "packages-value-none": {
       "string": "None"
@@ -7519,7 +7518,7 @@
       "string": "pacman's log could not be read."
     },
     "packages-history-none": {
-      "string": "No changes found"
+      "string": "No changes found in the newest part of pacman's log."
     },
     "packages-history-installed": {
       "string": "Installed"
@@ -7719,9 +7718,6 @@
     "services-search": {
       "string": "Search services"
     },
-    "services-search-hint": {
-      "string": "Search services"
-    },
     "services-show-running": {
       "string": "Running",
       "developer_comment": "Chips: one is picked, each shows what it names."
@@ -7746,9 +7742,6 @@
     },
     "services-show-all": {
       "string": "All"
-    },
-    "services-refresh": {
-      "string": "Read Again"
     },
     "services-sort": {
       "string": "Sort services"
@@ -7786,16 +7779,8 @@
     "services-none-detail": {
       "string": "Change the search or the filters to see more services."
     },
-    "services-show-every": {
-      "string": "{count, plural, one {Show the One Match} other {Show All {count} Matches}}",
-      "developer_comment": "A button under \"No service matches.\" that picks the All chip. $count is how many units the search finds there."
-    },
-    "services-busy": {
-      "string": "Other changes are still being applied, so this did not run. Try again once they are done.",
-      "developer_comment": "A start, stop or journal did not run, as other changes are being applied."
-    },
-    "services-dismiss": {
-      "string": "Dismiss"
+    "services-not-listed": {
+      "string": "{name} is no longer in the list of services, so nothing was queued."
     },
     "services-why-busy": {
       "string": "Waits until the changes being applied are done.",
@@ -7803,6 +7788,12 @@
     },
     "services-why-masked": {
       "string": "A masked unit cannot start. Unmask it first."
+    },
+    "services-why-masked-at-boot": {
+      "string": "A masked unit cannot be enabled. Unmask it first."
+    },
+    "services-why-masked-at-runtime": {
+      "string": "A program or systemd itself masked this unit at runtime. Unmask cannot lift that."
     },
     "services-why-not-running": {
       "string": "Only a running unit can reload its configuration."
@@ -7816,12 +7807,26 @@
     "services-why-stopped": {
       "string": "The unit is not running."
     },
+    "services-why-own-file": {
+      "string": "systemd cannot mask this unit: its own unit file lies where the mask would go. Disable it instead, or remove the file."
+    },
+    "services-why-starts-with-apply": {
+      "string": "This unit is queued to be enabled, which a masked unit cannot be. Turn its switch back first."
+    },
     "services-at-boot": {
       "string": "At boot"
+    },
+    "services-at-login": {
+      "string": "At login",
+      "developer_comment": "The same switch for the units of an account, which start with its session."
     },
     "services-start-at-boot": {
       "string": "Start {unit} at boot",
       "developer_comment": "$unit is a unit name such as sshd.service."
+    },
+    "services-start-at-login": {
+      "string": "Start {unit} at login",
+      "developer_comment": "$unit is a unit name such as syncthing.service."
     },
     "services-actions": {
       "string": "Actions for {name}",
@@ -7850,6 +7855,9 @@
     },
     "services-unmask": {
       "string": "Unmask"
+    },
+    "services-disable": {
+      "string": "Disable"
     },
     "services-enables": {
       "string": "Enables with Apply"
@@ -7951,6 +7959,9 @@
     "services-file-masked": {
       "string": "Masked"
     },
+    "services-file-masked-runtime": {
+      "string": "Masked at runtime"
+    },
     "services-file-indirect": {
       "string": "Indirect"
     },
@@ -7981,11 +7992,14 @@
     "services-file-masked-hint": {
       "string": "Blocked: it cannot be started at all, not even by another service."
     },
+    "services-file-masked-runtime-hint": {
+      "string": "Blocked until a restart or until the program that did it takes it back. Unmask cannot lift it."
+    },
     "services-file-indirect-hint": {
       "string": "Starts through another service or a timer, not by itself."
     },
     "services-file-generated-hint": {
-      "string": "Made at boot from another file, for example /etc/fstab."
+      "string": "Made by systemd from another file, for example /etc/fstab or an autostart entry."
     },
     "services-file-linked-hint": {
       "string": "Its file lies outside the service folders and is linked in."
@@ -8010,9 +8024,6 @@
     },
     "services-ask-why": {
       "string": "The session lives on {unit}: the login screen, the network, the password dialog or the system bus. Stopping it can end your graphical session or cut the connection."
-    },
-    "services-ask-cancel": {
-      "string": "Cancel"
     }
   },
   "settings": {
@@ -8075,6 +8086,10 @@
     },
     "settings-scheme-system": {
       "string": "System"
+    },
+    "settings-schemes-unread": {
+      "string": "The color schemes could not be read",
+      "developer_comment": "A row under the two pickers, over the reason."
     },
     "settings-motion": {
       "string": "Reduced motion"
@@ -8181,7 +8196,7 @@
       "string": "Welcome"
     },
     "setup-welcome-text": {
-      "string": "Nothing is installed until you apply your choices at the end. Apps that are already installed show as on, and turning one off removes it."
+      "string": "Nothing is installed until you apply your choices at the end. Apps that are on the system already say Installed, and Remove on their row takes them away."
     },
     "setup-unavailable": {
       "string": "The Setup Assistant's list of apps could not be read"
@@ -8253,6 +8268,17 @@
       "string": "Everything you picked was already in place.",
       "developer_comment": "Every step found its part already done."
     },
+    "setup-ready-unpicked": {
+      "string": "Nothing was installed or changed.",
+      "developer_comment": "Finish without a pick, while changes of other pages are queued."
+    },
+    "setup-waiting": {
+      "string": "Changes that still wait: {count}",
+      "developer_comment": "$count is how many queued changes were not applied yet."
+    },
+    "setup-waiting-note": {
+      "string": "These changes are only queued. Home and the other pages show Review and Apply for them at the bottom."
+    },
     "setup-installed": {
       "string": "Apps installed: {count}",
       "developer_comment": "The success page. $count is how many."
@@ -8280,9 +8306,6 @@
     },
     "setup-arch-wiki": {
       "string": "Arch Linux wiki"
-    },
-    "setup-cancel": {
-      "string": "Cancel"
     }
   },
   "share": {
@@ -8311,13 +8334,13 @@
     "share-upload-replaced-none": {
       "string": "Nothing in it named you or this computer, as far as the Toolbox can tell."
     },
+    "share-upload-user-unread": {
+      "string": "Your user name could not be looked up, so it was not replaced. Search the text for it."
+    },
     "share-upload-replaced": {
       "string": "{count, plural, one {One value that names you or this computer was replaced, such as the user name, the host name, a serial number or a public address.} other {{count} values that name you or this computer were replaced, such as the user name, the host name, serial numbers and public addresses.}}"
     },
     "share-upload-search": {
-      "string": "Search the text"
-    },
-    "share-upload-search-hint": {
       "string": "Search the text"
     },
     "share-upload-search-clear": {
@@ -8331,9 +8354,6 @@
     },
     "share-upload-text": {
       "string": "The text that will be uploaded"
-    },
-    "share-upload-cancel": {
-      "string": "Cancel"
     },
     "share-upload-confirm": {
       "string": "Upload"
@@ -8367,9 +8387,6 @@
     "share-delete-now": {
       "string": "Delete Now…"
     },
-    "share-hide": {
-      "string": "Dismiss"
-    },
     "share-delete-question": {
       "report": {
         "string": "Delete the Report from the Server?",
@@ -8382,9 +8399,6 @@
     },
     "share-delete-detail": {
       "string": "Nobody can open the link afterwards, you included. Your browser opens the delete link."
-    },
-    "share-delete-cancel": {
-      "string": "Cancel"
     },
     "share-delete-confirm": {
       "string": "Delete"
@@ -8421,9 +8435,6 @@
     },
     "share-upload-detail": {
       "string": "{problem} ({detail})"
-    },
-    "share-upload-dismiss": {
-      "string": "Dismiss"
     }
   },
   "shell": {
@@ -8439,9 +8450,6 @@
     "sidebar-search": {
       "string": "Search"
     },
-    "sidebar-search-hint": {
-      "string": "Search"
-    },
     "console-title": {
       "string": "Console"
     },
@@ -8451,6 +8459,12 @@
     "palette-search": {
       "string": "Search pages, commands, apps and packages",
       "developer_comment": "The command palette (Ctrl+K)."
+    },
+    "palette-no-match": {
+      "string": "Nothing found"
+    },
+    "palette-no-match-detail": {
+      "string": "The palette looks at pages, commands, Maintenance operations, apps and packages."
     },
     "palette-group-pages": {
       "string": "Pages",
@@ -8467,6 +8481,13 @@
     },
     "palette-group-aur": {
       "string": "AUR"
+    },
+    "key-ctrl": {
+      "string": "Ctrl",
+      "developer_comment": "The keys a shortcut in the command palette names, as they are labelled on a keyboard."
+    },
+    "key-enter": {
+      "string": "Enter"
     },
     "palette-show-all": {
       "string": "Show All {count} in {page}",
@@ -8514,45 +8535,6 @@
     },
     "command-zoom-reset": {
       "string": "Reset Zoom"
-    },
-    "command-apply-tooltip": {
-      "string": "Run every queued change now, with one password"
-    },
-    "command-toggle-sidebar-tooltip": {
-      "string": "Show or hide the page names in the sidebar"
-    },
-    "command-toggle-console-tooltip": {
-      "string": "Show or hide the console with the output of the last run"
-    },
-    "command-open-palette-tooltip": {
-      "string": "Find a page, a command or an app by its name"
-    },
-    "command-review-changes-tooltip": {
-      "string": "List the queued changes before you apply them"
-    },
-    "command-clear-changes-tooltip": {
-      "string": "Remove every queued change. This cannot be undone"
-    },
-    "command-quit-tooltip": {
-      "string": "Close Garuda Toolbox. Queued changes are kept"
-    },
-    "command-focus-search-tooltip": {
-      "string": "Put the cursor into the search of the open page"
-    },
-    "command-help-tooltip": {
-      "string": "Open the user guide on the page about the open one"
-    },
-    "command-report-bug-tooltip": {
-      "string": "Open the issue tracker of Garuda Toolbox in the browser"
-    },
-    "command-zoom-in-tooltip": {
-      "string": "Show everything in the window larger, up to 150 %"
-    },
-    "command-zoom-out-tooltip": {
-      "string": "Show everything in the window smaller, down to 80 %"
-    },
-    "command-zoom-reset-tooltip": {
-      "string": "Show everything in the window at its normal size again"
     },
     "appmenu-file": {
       "string": "File",
@@ -8602,12 +8584,19 @@
     "toast-plan-failed": {
       "string": "A step failed. Open the Console to see what happened."
     },
+    "toast-install-stopped": {
+      "string": "The installation was stopped, so the setup of {packages} may be incomplete. Install again in a terminal to repair that: {command}",
+      "developer_comment": "The user clicked Stop while packages were installed. $packages are their\nnames, comma separated. $command installs them again, such as\n\"sudo pacman -S figlet\"."
+    },
     "toast-link-failed": {
       "string": "The link did not open."
     },
     "settings-not-saved": {
       "string": "A setting could not be saved: {cause}",
       "developer_comment": "$cause is the error in English, as the program wrote it."
+    },
+    "settings-thread-gone": {
+      "string": "Settings can no longer be saved until Garuda Toolbox is started again. What you change now is lost when it closes."
     },
     "toast-queue-not-saved": {
       "string": "The queued changes could not be saved, so they are lost when the app closes: {cause}",
@@ -8616,6 +8605,28 @@
     "toast-queue-edited-outside": {
       "string": "The queue was changed from the command line.",
       "developer_comment": "A garuda-toolbox queue command changed the window's queued changes."
+    },
+    "toast-queue-edited-elsewhere": {
+      "string": "The queue was changed outside this window.",
+      "developer_comment": "Another window, or a command that did not reach this window, changed the queued changes."
+    },
+    "toast-taken-back": {
+      "string": "Taken back: {changes}",
+      "developer_comment": "Several queued changes that belong together left the queue at once.\n$changes are their sentences, as the list of the changes shows them."
+    },
+    "toast-user-gone-home-stays": {
+      "string": "{user} was removed already. The home folder /home/{user} is still there and was not deleted.",
+      "developer_comment": "A queued removal should have deleted the home folder of $user too, but the\naccount was removed outside the app before the queue was applied."
+    },
+    "toast-user-gone": {
+      "string": "{user} was removed already. There is no /home/{user} to delete, a home folder elsewhere would still be there."
+    },
+    "toast-change-rejected": {
+      "string": "Taken out of the queue: {change}. {why}",
+      "developer_comment": "A page's rule refuses a queued change by now. $change is the change as the\nlist of the changes words it, $why the sentence of that page."
+    },
+    "toast-boot-repair-hidden": {
+      "string": "Boot Repair is only offered on the live system. To test it here, close this window and start the app with --boot-repair."
     },
     "toast-tool-failed": {
       "string": "{name} ended with an error. The log file says why.",
@@ -8648,6 +8659,10 @@
     },
     "status-dry-run": {
       "string": "Test mode: nothing is changed."
+    },
+    "status-read-failed": {
+      "string": "The system could not be read",
+      "developer_comment": "The first read of the system failed, so the pages that wait for it show\nthis with Read again."
     },
     "status-probes-failed": {
       "string": "Some parts of the system could not be read: {parts}",
@@ -8775,6 +8790,9 @@
     "probe-cause-too-large": {
       "string": "{command}: the program printed too much"
     },
+    "probe-cause-unreadable-output": {
+      "string": "{command} printed something that could not be read: {line}"
+    },
     "probe-cause-what": {
       "string": "{what}: {error}"
     },
@@ -8787,6 +8805,12 @@
     "probe-cause-root": {
       "string": "{path} lists no root"
     },
+    "probe-cause-entries": {
+      "string": "{path} has no readable line"
+    },
+    "probe-cause-update-ahead": {
+      "string": "the last update in {path} lies in the future"
+    },
     "probe-cause-boot-time": {
       "string": "no boot time in /proc/stat"
     },
@@ -8798,6 +8822,10 @@
     },
     "probe-cause-nul-in-path": {
       "string": "{path}: NUL in the path"
+    },
+    "probe-cause-unread-repositories": {
+      "string": "the package database is missing or broken for: {names}",
+      "developer_comment": "$names lists the repositories by name, joined by commas."
     },
     "probe-cause-panicked": {
       "string": "the probe panicked"
@@ -8828,17 +8856,44 @@
     "probe-subject-build-order": {
       "string": "the build order of {package}"
     },
-    "probe-subject-sample-build-order": {
-      "string": "the sample build order of {package}"
-    },
     "name-reason-empty": {
       "string": "it is empty"
     },
     "name-reason-too-long": {
       "string": "it is longer than {max} characters"
     },
-    "name-reason-invalid-start": {
-      "string": "it must not start with `{character}`"
+    "name-start-package": {
+      "string": "it must start with a letter, a digit, `@`, `_` or `+`"
+    },
+    "name-start-unit": {
+      "string": "it must start with a letter, a digit, `_` or `@`"
+    },
+    "name-start-account": {
+      "string": "it must start with a lowercase letter or `_`"
+    },
+    "name-start-locale": {
+      "string": "it must start with a letter"
+    },
+    "name-start-host": {
+      "string": "it must start with a letter, a digit or `:`"
+    },
+    "name-start-kernel-parameter": {
+      "string": "it must start with a letter, a digit or one of `_.,:/@+%!~^[]`"
+    },
+    "name-start-menu-entry": {
+      "string": "it must not start with `-`"
+    },
+    "name-start-path": {
+      "string": "it must start with `/`"
+    },
+    "name-start-loader-default": {
+      "string": "it must start with a letter, a digit, `@`, `*`, `?` or `[`"
+    },
+    "name-start-build-run": {
+      "string": "it must start with a lowercase letter or a digit"
+    },
+    "name-start-letter-or-digit": {
+      "string": "it must start with a letter or a digit"
     },
     "name-reason-invalid-character": {
       "string": "it contains `{character}`"
@@ -8936,9 +8991,6 @@
       "string": "All",
       "developer_comment": "The chip that shows every section."
     },
-    "toggles-search-hint": {
-      "string": "Search this page"
-    },
     "toggles-nothing-matches-detail": {
       "string": "No entry of this page has “{search}” in its name or description.",
       "developer_comment": "$search is what the user typed."
@@ -8950,10 +9002,6 @@
     "toggles-nothing-in-section-detail": {
       "string": "Other sections have entries with “{search}” in their name or description."
     },
-    "toggles-show-all-matches": {
-      "string": "{count, plural, one {Show the Match} other {Show All {count} Matches}}",
-      "developer_comment": "$count is how many entries of the whole page match the search."
-    },
     "toggles-section-count": {
       "string": "{on}/{total}",
       "developer_comment": "$on and $total are counts of the entries of a section, a chip or the page, shown as \"2/8\"."
@@ -8963,7 +9011,7 @@
       "developer_comment": "The count while some states could not be read, so how many are on is not known. $total is the count of entries."
     },
     "toggles-unknown": {
-      "string": "{count, plural, one {The state of one entry could not be read, so its switch may show the wrong state.} other {The state of {count} entries could not be read, so their switches may show the wrong state.}}"
+      "string": "{count, plural, one {The state of one entry could not be read, so its row may show the wrong state.} other {The state of {count} entries could not be read, so their rows may show the wrong state.}}"
     },
     "toggles-state-unknown": {
       "string": "State not known."
@@ -8991,28 +9039,17 @@
     "toggles-turns-off": {
       "string": "Turns off with Apply"
     },
+    "toggles-rival-stays-on": {
+      "string": "{name} conflicts with {entry} but stays on. {why}",
+      "developer_comment": "A note after a click: $entry was turned on, its rival $name could not be turned off. $why is the sentence with the reason."
+    },
     "toggles-enabled": {
       "string": "Enabled",
       "developer_comment": "Beside the title of a setting that is on, as \"Installed\" is beside a package."
     },
-    "toggles-dismiss": {
-      "string": "Dismiss"
-    },
-    "toggles-problem": {
-      "string": "The list could not be loaded.",
-      "developer_comment": "Why the catalog could not be loaded."
-    },
-    "toggles-problem-unreadable": {
-      "string": "A catalog file could not be read."
-    },
-    "toggles-problem-syntax": {
-      "string": "A catalog file is damaged."
-    },
-    "toggles-problem-invalid": {
-      "string": "An entry of a catalog file breaks a rule."
-    },
     "toggles-problem-reason": {
-      "string": "The list could not be loaded. {reason}"
+      "string": "The list could not be loaded. {reason}",
+      "developer_comment": "Why the catalog could not be loaded."
     },
     "catalog-error-read": {
       "string": "{path}: {error}",
@@ -9245,14 +9282,14 @@
     "tweaks-other": {
       "string": "Other"
     },
-    "tweaks-queued": {
-      "string": "Changes with Apply"
-    },
     "tweaks-shell": {
       "string": "Login shell"
     },
     "tweaks-shell-description": {
       "string": "It is recommended to use a POSIX-compliant shell such as Bash or Zsh, and Fish only through your terminal's profile."
+    },
+    "tweaks-shell-no-account": {
+      "string": "The login shell was not queued because your account has not been read. Read the system again, then choose it once more."
     },
     "tweaks-dns": {
       "string": "DNS server"
@@ -9283,6 +9320,9 @@
     },
     "tweaks-dns-quad9": {
       "string": "Quad9 (9.9.9.9)"
+    },
+    "tweaks-dns-custom": {
+      "string": "Custom ({address})"
     },
     "tweaks-wifi-wpa-supplicant": {
       "string": "wpa_supplicant (default)"
@@ -9322,9 +9362,6 @@
     "page-users-subtitle": {
       "string": "Add users, set passwords, lock accounts and change groups."
     },
-    "users-refresh": {
-      "string": "Read Again"
-    },
     "users-tabs": {
       "string": "Users and groups tabs"
     },
@@ -9333,12 +9370,6 @@
     },
     "users-tab-groups": {
       "string": "Groups"
-    },
-    "users-dismiss": {
-      "string": "Dismiss"
-    },
-    "users-cancel": {
-      "string": "Cancel"
     },
     "users-list-separator": {
       "string": ", "
@@ -9391,6 +9422,13 @@
     },
     "users-unavailable-detail": {
       "string": "/etc/passwd and /etc/group could not be read."
+    },
+    "users-nothing-in-filter": {
+      "string": "No account under {filter} matches “{search}”",
+      "developer_comment": "$filter is the name of the picked filter, $search what was typed."
+    },
+    "users-nothing-in-filter-detail": {
+      "string": "The list of all accounts has matches."
     },
     "users-none-regular": {
       "string": "No regular users"
@@ -9507,14 +9545,14 @@
     "users-run-new-account-failed": {
       "string": "The account {user} could not be added. The Console shows why."
     },
-    "users-show-console": {
-      "string": "Show Console"
-    },
     "users-refused-root": {
       "string": "{name} is a root account. Garuda Toolbox does not change it."
     },
     "users-refused-current-user": {
       "string": "{name} is the account you are logged in with. It cannot lock or remove itself."
+    },
+    "users-refused-current-user-home": {
+      "string": "{name} is the account you are logged in with. Its home folder cannot change while it runs programs."
     },
     "users-refused-system-account": {
       "string": "{name} is a system account. Only accounts of people can be removed."
@@ -9523,10 +9561,10 @@
       "string": "{name} has a user ID outside 1000 to 60000, so it stays as it is."
     },
     "users-refused-last-admin": {
-      "string": "{name} is the last member of the groups wheel and sudo. Without one nobody could administer this system."
+      "string": "{name} is the last administrator. Without one nobody could administer this system."
     },
     "users-refused-last-admin-lock": {
-      "string": "{name} is the last member of the groups wheel and sudo. With a locked password nobody could administer this system."
+      "string": "{name} is the last administrator. With a locked password nobody could administer this system."
     },
     "users-refused-lock-state-unknown": {
       "string": "{name} cannot be locked while it is unknown which admins are locked."
@@ -9552,6 +9590,9 @@
     "users-refused-shell-not-listed": {
       "string": "This shell is not listed in /etc/shells."
     },
+    "users-refused-shells-unread": {
+      "string": "/etc/shells could not be read, so whether it lists this shell is not known."
+    },
     "users-refused-uid-invalid": {
       "string": "The user ID is a whole number from 1 to 60000."
     },
@@ -9563,6 +9604,27 @@
     },
     "users-refused-home-taken": {
       "string": "Another account already has this home folder."
+    },
+    "users-refused-home-inside-another": {
+      "string": "This folder lies in the home folder of another account."
+    },
+    "users-refused-home-around-another": {
+      "string": "The home folder of another account lies in this folder."
+    },
+    "users-refused-home-overlaps-own": {
+      "string": "The files cannot move to a folder inside or around the current home folder."
+    },
+    "users-refused-home-not-deletable": {
+      "string": "Only a home folder below /home or /srv can be deleted here. Keep the folder of {name} to remove the account."
+    },
+    "users-refused-home-holds-another": {
+      "string": "Another account lives in the home folder of {name}, so it cannot be deleted. Keep the folder to remove the account."
+    },
+    "users-refused-user-leaving": {
+      "string": "{name} is queued for removal, so nothing else changes on the account. Take the removal back first."
+    },
+    "users-refused-group-leaving": {
+      "string": "One of the groups is queued for removal. Take that removal back first."
     },
     "users-refused-busy": {
       "string": "Other changes are still being applied, so nothing was changed for {name}. Try again once they are done."
@@ -9604,13 +9666,13 @@
       "string": "The home folder cannot hold “..”, a single dot, two slashes in a row or a slash at the end."
     },
     "users-home-outside-roots": {
-      "string": "The home folder must lie below /home, /srv, /var/lib or /opt."
+      "string": "The home folder must lie below /home or /srv."
     },
     "users-full-name-too-long": {
       "string": "The full name is too long."
     },
     "users-full-name-invalid-character": {
-      "string": "The full name cannot hold a colon, comma, equals sign, quotation mark or line break."
+      "string": "The full name cannot hold a colon, comma, equals sign, quotation mark, line break or another hidden character."
     },
     "users-full-name-leading-dash": {
       "string": "The full name cannot start with a hyphen."
@@ -9620,6 +9682,9 @@
     },
     "users-password-empty": {
       "string": "Enter a password."
+    },
+    "users-password-blank": {
+      "string": "The password cannot be only blanks."
     },
     "users-password-too-long": {
       "string": "The password is too long."
@@ -9679,7 +9744,7 @@
       "string": "System account"
     },
     "users-system-detail": {
-      "string": "For a service, not a person: a user ID below 1000, hidden by “Regular users only”."
+      "string": "For a service, not a person: a user ID below 1000, no password, hidden by “Regular Users Only”."
     },
     "users-field-password": {
       "string": "Password"
@@ -9698,9 +9763,6 @@
       "string": "Other groups beside the user's own one"
     },
     "users-groups-search": {
-      "string": "Search groups"
-    },
-    "users-groups-search-hint": {
       "string": "Search groups"
     },
     "users-add-note": {

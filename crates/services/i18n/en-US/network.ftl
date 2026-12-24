@@ -2,14 +2,11 @@
 # network hardware and two connection tests.
 
 page-network-subtitle = The connection, the radios, the network drivers and tests.
-network-refresh = Read Again
 network-tabs = Network tabs
 network-tab-status = Status
 network-tab-drivers = Drivers
 network-tab-hardware = Hardware
 network-tab-tools = Tools
-network-copied = Copied to the clipboard.
-network-dismiss = Dismiss
 
 network-connection = Connection
 network-internet = Internet
@@ -33,6 +30,7 @@ network-address-again = Try Again
 network-address-copy = Copy Public Address
 network-address-hide = Hide
 network-address-note = The public address is asked from geoip.kde.org only when you click the button. It is not saved.
+network-interfaces-unread = The network interfaces of this system could not be read.
 
 network-radios = Radios
 network-wifi = Wi-Fi
@@ -45,6 +43,7 @@ network-radio-hard = Switched off by a key or switch of the computer
 network-radio-denied = This session is not allowed to switch radios. Log in at the computer itself, or ask an administrator.
 network-radio-missing = The radio switches of this system cannot be reached: the kernel's radio switch device (/dev/rfkill) is missing.
 network-radio-failed = The radio could not be switched. The log of Garuda Toolbox has the reason.
+network-radios-unread = The radios of this system could not be read.
 
 network-services = Services
 network-services-reading = Reading the services…
@@ -65,7 +64,6 @@ network-service-stopped = Stopped
 network-service-start = Start
 
 network-drivers-search = Search drivers
-network-drivers-search-hint = Search drivers
 network-drivers-list = Drivers
 network-drivers-state = State
 network-drivers-all = All
@@ -99,8 +97,8 @@ network-driver-allow = Queue Removal from Blacklist
 network-driver-unqueue = Unqueue
 # Why a blacklist click was not queued.
 network-refused-other-file = { $name }: another driver settings file (in modprobe.d) blacklists this driver. Garuda Toolbox only changes its own file.
+network-refused-not-listed = { $name } is no network driver of this system.
 network-refused-unavailable = The drivers of this system could not be read.
-network-refused-busy = Other changes are still being applied, so this did not run. Try again once they are done.
 
 network-hardware-intro = Network devices as lspci and lsusb list them.
 network-hardware-copy-all = Copy All
@@ -131,20 +129,20 @@ network-traceroute-missing = Traceroute needs the package traceroute, which is n
 # After a test ran in the Console, under its buttons.
 network-ping-finished = Ping finished. Its output is in the Console.
 network-ping-failed = Ping ended with an error. The Console shows why.
+network-ping-stopped = Ping was stopped. Its output so far is in the Console.
 network-traceroute-finished = Traceroute finished. Its output is in the Console.
 network-traceroute-failed = Traceroute ended with an error. The Console shows why.
-network-show-console = Show Console
+network-traceroute-stopped = Traceroute was stopped. Its output so far is in the Console.
 network-hotspot = Wi-Fi Hotspot
 network-hotspot-detail = Share this computer's connection with other devices. The hotspot tool opens in its own window.
-network-hotspot-queued-detail = Share this computer's connection with other devices. This needs the package linux-wifi-hotspot, which waits in the queue until you apply it.
+network-hotspot-queued-detail = Share this computer's connection with other devices. This needs the package linux-wifi-hotspot, which is installed when you apply the queue.
 network-hotspot-open = Open Hotspot
 network-hotspot-queue = Queue Hotspot Tool
 network-hotspot-unqueue = Unqueue
 network-hotspot-unknown = The installed packages could not be read, so it is not known whether the hotspot tool is installed. Read again reads them once more.
 # $reason is the system's own words.
 
-# The interface cards: one per activated Ethernet or Wi-Fi device. $label is the row's name.
-network-copy = Copy { $label }
+# The interface cards: one per activated Ethernet or Wi-Fi device.
 network-card-ipv4 = IPv4
 network-card-ipv6 = IPv6
 network-card-dns = DNS

@@ -1,7 +1,6 @@
 kernels-subtitle = A kernel you install is used after the next restart, chosen in the boot menu.
 # $release is what `uname -r` prints.
 kernels-running-release = Running kernel: { $release }
-kernels-refresh = Read Again
 kernels-reading = Reading the kernels…
 kernels-unavailable = Kernels are not available on this system: the package databases of pacman could not be read.
 kernels-none = No kernels found. The repositories offer none: update the package databases on the Maintenance page.
@@ -16,8 +15,6 @@ kernels-count =
 
 kernels-running = Running
 kernels-default = Default
-kernels-installs = Installs with Apply
-kernels-removes = Removes with Apply
 # $version and $repo name what the repository offers.
 kernels-version = { $version } from { $repo }
 kernels-version-local = { $version }, in no repository
@@ -62,7 +59,7 @@ kernels-queue-all-builds = Queue All Builds
 kernels-refusal-running = { $name } is the kernel that runs right now, so it stays installed.
 kernels-refusal-running-unknown = The kernel that runs right now is not known, so no kernel can be removed. Restart the computer and try again.
 kernels-refusal-last-kernel = { $name } is the last installed kernel. Install another one before you remove it.
-kernels-dismiss = Dismiss
+kernels-refusal-default-queued = The boot entry of { $name } is queued as the default. Take that change back first or choose another default entry on Boot Options.
 
 # The link that opens Boot options with a kernel offered as the default.
 kernels-set-default = Set as Default…

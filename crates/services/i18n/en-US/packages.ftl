@@ -1,12 +1,12 @@
 # The Packages page. Package names, descriptions, versions and file
 # paths come from pacman's databases as they are.
 
-packages-refresh = Read Again
 packages-search = Search packages
-packages-search-hint = Search packages
 packages-loading = Reading the package lists…
 packages-unavailable = The packages are not available on this system: the package databases of pacman could not be read.
 packages-failed = The package databases could not be read.
+# $names lists the repositories by name, joined by commas.
+packages-repositories-unread = The package database is missing or broken for: { $names }. Their packages are not listed. “sudo pacman -Syyu” in a terminal downloads it again.
 
 packages-filter-installed = Installed
 packages-filter-updates = Updates
@@ -26,15 +26,24 @@ packages-no-orphans-detail = Every package installed as a dependency is still re
 packages-no-optional = No optional-only dependencies
 packages-no-optional-detail = No package installed as a dependency is only listed as optional by another one.
 packages-nothing-matches-detail = The search looks at the names and descriptions under the chip that is picked.
+# A chip picked a list without a match while the list of all packages has some. $filter is the chip's title, such as Installed, $search what the user typed.
+packages-nothing-in-filter = No package under { $filter } matches “{ $search }”
+packages-nothing-in-filter-detail = The list of all packages has matches.
 
 # Why a click queued nothing.
 packages-refused-not-offered = { $name } cannot be installed: no configured repository offers it.
 packages-refused-unread = { $name } cannot be queued yet: the installed packages are still being read.
-packages-refused-running-kernel = { $name } is the kernel that runs right now, so it stays installed.
 packages-refused-running-unknown = { $name } stays: the kernel that runs right now is not known, so no kernel can be removed. Restart the computer and try again.
-packages-refused-last-kernel = { $name } is the last installed kernel. Install another one before you remove it.
-packages-refused-conflicts = { $name } is installed and conflicts with the AUR package you chose. Remove { $name } first.
-packages-dismiss = Dismiss
+packages-refused-conflicts = { $name } is installed and conflicts with the package you chose. Remove { $name } first.
+# $name is two packages, such as "pulseaudio, pipewire-pulse".
+packages-refused-needs-conflicting = { $name } conflict with each other. The package you chose needs the first, and the second stays installed.
+packages-refused-conflicts-queued = { $name } is queued for install and conflicts with the package you chose. Take { $name } back first.
+packages-refused-twice = { $name } is queued already, from the AUR or from a repository. Take that change back first.
+packages-refused-needs-leaving = The package you chose needs { $name }, which is queued for removal. Take the removal of { $name } back first.
+packages-refused-needed-by = { $name } is queued for install and needs the package you want to remove. Take { $name } back first.
+packages-refused-service-queued = { $name } is queued to start at boot and comes from the package you want to remove. Take the change of { $name } back first.
+packages-refused-owner-leaving = The service comes from { $name }, which is queued for removal. Take the removal of { $name } back first.
+packages-refused-makes-room = { $name } is queued for install and conflicts with the package you want to keep, so the removal of that package stays queued. Take { $name } back first.
 # A row button's name for screen readers: $action is the button, such as Install, $name the package.
 packages-action-name = { $action } { $name }
 
@@ -55,10 +64,10 @@ packages-tag-optional-for-more =
 # $names lists every installed package that lists this one as an optional dependency, joined by commas.
 packages-tag-optional-for-all = Optional for { $names }
 packages-installed = Installed
-packages-installs = Installs with Apply
-packages-removes = Removes with Apply
 # In place of a repository's name.
 packages-no-repository = no repository
+# The database of a repository could not be read, so it may offer the package.
+packages-repository-unread = repository not known
 
 # The question before a removal.
 packages-remove-title = Remove { $package }?
@@ -74,7 +83,6 @@ packages-remove-along =
        *[other] It takes along { $count } dependencies that nothing else needs:
     }
 packages-remove-note = The removal waits in the queue. When it runs, the Console lists what pacman really removes.
-packages-cancel = Cancel
 
 # The -name texts are what screen readers say.
 packages-back = Packages
@@ -99,8 +107,6 @@ packages-details-loading = Reading the package…
 packages-details-failed = The package could not be read.
 packages-gone = { $package } is no longer in any package database
 packages-gone-detail = It was removed, or a repository dropped it.
-packages-copy = Copy { $label }
-packages-copied = Copied to the clipboard.
 packages-value-none = None
 
 packages-info-repository = Repository
@@ -133,7 +139,7 @@ packages-files-none = No file matches “{ $filter }”.
 packages-history = History
 packages-history-all = Show All
 packages-history-failed = pacman's log could not be read.
-packages-history-none = No changes found
+packages-history-none = No changes found in the newest part of pacman's log.
 packages-history-installed = Installed
 packages-history-upgraded = Upgraded
 packages-history-downgraded = Downgraded

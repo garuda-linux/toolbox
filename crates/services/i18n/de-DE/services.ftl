@@ -2,8 +2,7 @@ page-services-subtitle = System- und Benutzerdienste starten, stoppen und aktivi
 services-system = System
 services-user = Benutzer
 services-scope = Angezeigte Dienste
-services-search = Dienste durchsuchen
-services-search-hint = Dienste durchsuchen
+services-search = Dienste suchen
 services-show-running = Laufend
 services-show-enabled = Aktiviert
 # Units that could start at boot but do not. A static unit has no such switch.
@@ -14,7 +13,6 @@ services-show-masked = Maskiert
 services-show-dead = Inaktiv
 services-show-failed = Fehlgeschlagen
 services-show-all = Alle
-services-refresh = Neu einlesen
 services-sort = Dienste sortieren
 services-sort-name = Name
 services-sort-state = Probleme zuerst
@@ -27,24 +25,25 @@ services-user-unavailable = Die systemd-Instanz des Benutzers ist nicht erreichb
 services-user-denied = Keine Berechtigung, die Benutzerdienste zu lesen.
 services-user-failed = Die Benutzerdienste konnten nicht gelesen werden.
 services-none-detail = Die Suche oder die Filter ändern, um mehr Dienste zu sehen.
-services-show-every =
-    { $count ->
-        [one] Den einen Treffer zeigen
-       *[other] Alle { $count } Treffer zeigen
-    }
-# A start, stop or journal did not run, as other changes are being applied.
-services-busy = Es werden gerade andere Änderungen übernommen, daher wurde der Vorgang nicht gestartet. Erneut versuchen, sobald sie abgeschlossen sind.
-services-dismiss = Ausblenden
+services-not-listed = { $name } steht nicht mehr in der Liste der Dienste, daher wurde nichts vorgemerkt.
 # Why an action of a unit's menu cannot be picked, shown on hover.
 services-why-busy = Erst möglich, wenn die laufenden Änderungen abgeschlossen sind.
-services-why-masked = Ein maskierter Dienst kann nicht starten. Demaskiere ihn zuerst.
+services-why-masked = Ein maskierter Dienst kann nicht gestartet werden. Zuerst demaskieren.
+services-why-masked-at-boot = Ein maskierter Dienst kann nicht aktiviert werden. Zuerst demaskieren.
+services-why-masked-at-runtime = Dieser Dienst wurde zur Laufzeit von einem Programm oder von systemd selbst maskiert. Mit „Demaskieren“ lässt sich das nicht aufheben.
 services-why-not-running = Nur ein laufender Dienst kann seine Konfiguration neu laden.
-services-why-no-reload = Dieser Dienst kann seine Konfiguration nicht neu laden. Starte ihn stattdessen neu.
+services-why-no-reload = Dieser Dienst kann seine Konfiguration nicht neu laden. Stattdessen neu starten.
 services-why-running = Der Dienst läuft bereits.
 services-why-stopped = Der Dienst läuft nicht.
+services-why-own-file = systemd kann diesen Dienst nicht maskieren, weil seine Unit-Datei dort liegt, wo die Maskierung angelegt würde. Den Dienst stattdessen deaktivieren oder die Datei entfernen.
+services-why-starts-with-apply = Dieser Dienst ist zum Aktivieren vorgemerkt und kann deshalb nicht maskiert werden. Zuerst den Schalter zurückstellen.
 services-at-boot = Beim Systemstart
+# The same switch for the units of an account, which start with its session.
+services-at-login = Bei der Anmeldung
 # $unit is a unit name such as sshd.service.
 services-start-at-boot = { $unit } beim Systemstart starten
+# $unit is a unit name such as syncthing.service.
+services-start-at-login = { $unit } bei der Anmeldung starten
 
 # $name is the unit's name, such as sshd.service.
 services-actions = Aktionen für { $name }
@@ -56,6 +55,7 @@ services-restart = Neu starten
 services-reload = Neu laden
 services-mask = Maskieren
 services-unmask = Demaskieren
+services-disable = Deaktivieren
 
 services-enables = Wird beim Übernehmen aktiviert
 services-disables = Wird beim Übernehmen deaktiviert
@@ -94,6 +94,7 @@ services-sub-restarting = startet neu
 
 services-file-static = Statisch
 services-file-masked = Maskiert
+services-file-masked-runtime = Zur Laufzeit maskiert
 services-file-indirect = Indirekt
 services-file-generated = Erzeugt
 services-file-linked = Verlinkt
@@ -102,11 +103,12 @@ services-file-transient = Temporär
 services-file-bad = Unlesbare Datei
 services-file-unknown = Dateizustand unbekannt
 services-file-other = Anderer Dateizustand
-services-file-static-hint = Kann nicht aktiviert werden. Er startet, wenn ein anderer Dienst oder das System ihn braucht.
-services-file-masked-hint = Gesperrt: Er lässt sich überhaupt nicht starten, auch nicht durch einen anderen Dienst.
+services-file-static-hint = Lässt sich nicht aktivieren. Der Dienst startet, sobald ein anderer Dienst oder das System ihn anfordert.
+services-file-masked-hint = Gesperrt. Der Dienst kann nicht gestartet werden, auch nicht durch einen anderen Dienst.
+services-file-masked-runtime-hint = Gesperrt bis zum nächsten Neustart oder bis das verantwortliche Programm die Maskierung aufhebt. Mit „Demaskieren“ lässt sie sich nicht aufheben.
 services-file-indirect-hint = Startet über einen anderen Dienst oder einen Timer, nicht von selbst.
-services-file-generated-hint = Beim Start aus einer anderen Datei erzeugt, zum Beispiel /etc/fstab.
-services-file-linked-hint = Die Unit-Datei liegt außerhalb der Dienstverzeichnisse und ist per Symlink eingebunden.
+services-file-generated-hint = Von systemd aus einer anderen Datei erzeugt, zum Beispiel aus /etc/fstab oder einem Autostart-Eintrag.
+services-file-linked-hint = Die Unit-Datei liegt außerhalb der Ordner für Dienste und ist über einen symbolischen Link eingebunden.
 services-file-alias-hint = Ein weiterer Name für einen Dienst, der unter seinem eigenen Namen aufgeführt ist.
 services-file-transient-hint = Von einem Programm zur Laufzeit erzeugt. Nach einem Neustart ist er verschwunden.
 services-file-bad-hint = systemd konnte die Unit-Datei nicht lesen.
@@ -114,5 +116,4 @@ services-file-unknown-hint = Zu diesem Dienst meldet systemd keine Datei.
 services-file-other-hint = systemd meldet einen Dateizustand, den diese App noch nicht kennt.
 # $verb is the action (Stop, Restart, Mask), $unit the unit.
 services-ask-title = { $unit }: { $verb }?
-services-ask-why = Die Sitzung hängt von { $unit } ab: Anmeldebildschirm, Netzwerk, Passwortabfrage oder Systembus. Beim Stoppen kann die grafische Sitzung enden oder die Verbindung abbrechen.
-services-ask-cancel = Abbrechen
+services-ask-why = { $unit } wird für die laufende Sitzung benötigt, etwa für Anmeldebildschirm, Netzwerk, Passwortabfrage oder Systembus. Beim Stoppen kann die grafische Sitzung enden oder die Verbindung abbrechen.

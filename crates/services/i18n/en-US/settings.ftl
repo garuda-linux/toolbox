@@ -20,6 +20,8 @@ settings-dark-scheme-description = The colors while the theme is dark. System ta
 settings-light-scheme = Light color scheme
 settings-light-scheme-description = The colors while the theme is light. System takes the desktop's colors and accent.
 settings-scheme-system = System
+# A row under the two pickers, over the reason.
+settings-schemes-unread = The color schemes could not be read
 settings-motion = Reduced motion
 settings-motion-description = Panels and notes appear at once instead of sliding and fading.
 settings-motion-system = As the system

@@ -25,9 +25,7 @@ page-about = Über
 
 group-install = Installieren
 group-system = System
-group-care = Pflege
-
-# Shown on a page the egui app does not have yet.
+group-care = Systempflege
 
 # One line under each page title.
 page-components-subtitle = Hardware-Unterstützung und Systemfunktionen hinzufügen. Änderungen bleiben vorgemerkt, bis sie übernommen werden.

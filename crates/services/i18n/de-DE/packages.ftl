@@ -1,12 +1,12 @@
 # The Packages page. Package names, descriptions, versions and file
 # paths come from pacman's databases as they are.
 
-packages-refresh = Neu einlesen
 packages-search = Pakete suchen
-packages-search-hint = Pakete suchen
 packages-loading = Paketlisten werden gelesen…
-packages-unavailable = Keine Pakete verfügbar. Die Paketdatenbanken von pacman ließen sich nicht lesen.
-packages-failed = Die Paketdatenbanken ließen sich nicht lesen.
+packages-unavailable = Keine Pakete verfügbar, weil die Paketdatenbanken von pacman nicht gelesen werden konnten.
+packages-failed = Die Paketdatenbanken konnten nicht gelesen werden.
+# $names lists the repositories by name, joined by commas.
+packages-repositories-unread = Für diese Repositorys ist die Paketdatenbank beschädigt oder nicht vorhanden: { $names }. Ihre Pakete sind nicht aufgelistet. Mit „sudo pacman -Syyu“ im Terminal werden die Datenbanken neu heruntergeladen.
 
 packages-filter-installed = Installiert
 packages-filter-updates = Updates
@@ -18,25 +18,33 @@ packages-filter-all = Alle
 packages-none = Keine Pakete
 packages-none-detail = Die Repositorys bieten keine an und es ist keines installiert.
 packages-updates-loading = Updates werden gesucht…
-packages-updates-failed = Die Updates ließen sich nicht prüfen.
+packages-updates-failed = Die Suche nach Updates ist fehlgeschlagen.
 packages-no-updates = Keine ausstehenden Updates
-packages-no-updates-detail = Die Startseite sucht nach Updates. Installierte Pakete mit neuerer Version erscheinen hier.
+packages-no-updates-detail = Nach Updates wird auf der Startseite gesucht. Installierte Pakete, für die es eine neuere Version gibt, erscheinen dann hier.
 packages-no-orphans = Keine verwaisten Pakete
-packages-no-orphans-detail = Jedes als Abhängigkeit installierte Paket wird noch von einem anderen gebraucht oder als optional genannt.
-packages-no-optional = Keine nur optionalen Abhängigkeiten
-packages-no-optional-detail = Kein als Abhängigkeit installiertes Paket wird von einem anderen nur als optional genannt.
-packages-nothing-matches-detail = Durchsucht Namen und Beschreibungen im gewählten Filter.
+packages-no-orphans-detail = Alle als Abhängigkeit installierten Pakete werden noch von anderen benötigt oder sind dort als optional aufgeführt.
+packages-no-optional = Keine rein optionalen Abhängigkeiten
+packages-no-optional-detail = Kein als Abhängigkeit installiertes Paket ist bei anderen Paketen nur als optional aufgeführt.
+packages-nothing-matches-detail = Durchsucht werden die Namen und Beschreibungen im gewählten Filter.
+# A chip picked a list without a match while the list of all packages has some. $filter is the chip's title, such as Installed, $search what the user typed.
+packages-nothing-in-filter = Kein Paket unter { $filter } passt zu „{ $search }“
+packages-nothing-in-filter-detail = In der Liste aller Pakete gibt es Treffer.
 
 # Why a click queued nothing.
-packages-refused-not-offered = { $name } lässt sich nicht installieren: Kein eingerichtetes Repository bietet es an.
-packages-refused-unread = { $name } lässt sich noch nicht vormerken: Die installierten Pakete werden noch eingelesen.
-packages-refused-running-kernel = { $name } ist der laufende Kernel und bleibt deshalb installiert.
-packages-refused-running-unknown = { $name } bleibt installiert. Der laufende Kernel lässt sich nicht ermitteln, deshalb kann kein Kernel entfernt werden. Den Computer neu starten und erneut versuchen.
-packages-refused-last-kernel = { $name } ist der letzte installierte Kernel. Vor dem Entfernen einen anderen Kernel installieren.
-packages-refused-conflicts = { $name } ist installiert und steht im Konflikt mit dem gewählten AUR-Paket. { $name } zuerst entfernen.
-packages-dismiss = Ausblenden
+packages-refused-not-offered = { $name } kann nicht installiert werden, weil kein eingerichtetes Repository das Paket anbietet.
+packages-refused-unread = { $name } kann erst vorgemerkt werden, wenn die installierten Pakete eingelesen sind.
+packages-refused-running-unknown = { $name } bleibt installiert. Da der laufende Kernel nicht ermittelt werden konnte, kann kein Kernel entfernt werden. Den Computer neu starten und erneut versuchen.
+packages-refused-conflicts = { $name } ist installiert und steht im Konflikt mit dem gewählten Paket. { $name } zuerst entfernen.
+packages-refused-needs-conflicting = { $name } stehen miteinander im Konflikt. Das gewählte Paket benötigt das erste, das zweite bleibt aber installiert.
+packages-refused-conflicts-queued = { $name } ist zur Installation vorgemerkt und steht im Konflikt mit dem gewählten Paket. { $name } zuerst zurücknehmen.
+packages-refused-twice = { $name } ist bereits aus dem AUR oder aus einem Repository vorgemerkt. Zuerst diese Änderung zurücknehmen.
+packages-refused-needs-leaving = Das gewählte Paket benötigt { $name }, das zum Entfernen vorgemerkt ist. Zuerst das Entfernen von { $name } zurücknehmen.
+packages-refused-needed-by = { $name } ist zur Installation vorgemerkt und benötigt das Paket, das entfernt werden soll. { $name } zuerst zurücknehmen.
+packages-refused-service-queued = { $name } ist zum Aktivieren vorgemerkt und gehört zu dem Paket, das entfernt werden soll. Zuerst die Änderung an { $name } zurücknehmen.
+packages-refused-owner-leaving = Der Dienst gehört zu { $name }, das zum Entfernen vorgemerkt ist. Zuerst das Entfernen von { $name } zurücknehmen.
+packages-refused-makes-room = { $name } ist zur Installation vorgemerkt und steht im Konflikt mit dem Paket, das behalten werden soll. Das Entfernen dieses Pakets bleibt daher vorgemerkt. { $name } zuerst zurücknehmen.
 # A row button's name for screen readers: $action is the button, such as Install, $name the package.
-packages-action-name = { $action } { $name }
+packages-action-name = { $action }, { $name }
 
 packages-install = Installieren
 packages-remove = Entfernen
@@ -55,25 +63,24 @@ packages-tag-optional-for-more =
 # $names lists every installed package that lists this one as an optional dependency, joined by commas.
 packages-tag-optional-for-all = Optional für { $names }
 packages-installed = Installiert
-packages-installs = Zu installieren
-packages-removes = Zu entfernen
 # In place of a repository's name.
 packages-no-repository = kein Repository
+# The database of a repository could not be read, so it may offer the package.
+packages-repository-unread = Repository unbekannt
 
 packages-remove-title = { $package } entfernen?
 packages-remove-required =
     { $count ->
-        [one] 1 installiertes Paket braucht es. pacman entfernt nichts, solange es bleibt:
-       *[other] { $count } installierte Pakete brauchen es. pacman entfernt nichts, solange sie bleiben:
+        [one] Das Paket wird von 1 installierten Paket benötigt. Solange dieses installiert ist, entfernt pacman nichts:
+       *[other] Das Paket wird von { $count } installierten Paketen benötigt. Solange diese installiert sind, entfernt pacman nichts:
     }
-packages-remove-alone = Nur dieses Paket wird entfernt. Es hat keine Abhängigkeiten mitgebracht, die sonst kein Paket braucht.
+packages-remove-alone = Nur dieses Paket wird entfernt. Keine seiner Abhängigkeiten wird dadurch überflüssig.
 packages-remove-along =
     { $count ->
-        [one] Zusätzlich wird 1 Abhängigkeit entfernt, die kein anderes Paket braucht:
-       *[other] Zusätzlich werden { $count } Abhängigkeiten entfernt, die kein anderes Paket braucht:
+        [one] Zusätzlich wird 1 Abhängigkeit entfernt, die kein anderes Paket benötigt:
+       *[other] Zusätzlich werden { $count } Abhängigkeiten entfernt, die kein anderes Paket benötigt:
     }
-packages-remove-note = Das Entfernen bleibt vorgemerkt. Sobald es läuft, zeigt die Konsole, was pacman tatsächlich entfernt.
-packages-cancel = Abbrechen
+packages-remove-note = Das Paket wird zunächst nur zum Entfernen vorgemerkt. Was pacman tatsächlich entfernt, steht beim Übernehmen in der Konsole.
 
 # The -name texts are what screen readers say.
 packages-back = Pakete
@@ -94,11 +101,9 @@ packages-libraries-name =
        *[other] { $count } Bibliotheken anzeigen
     }
 packages-details-loading = Paket wird eingelesen…
-packages-details-failed = Das Paket ließ sich nicht lesen.
+packages-details-failed = Das Paket konnte nicht gelesen werden.
 packages-gone = { $package } steht in keiner Paketdatenbank mehr
 packages-gone-detail = Es wurde entfernt oder ein Repository bietet es nicht mehr an.
-packages-copy = { $label } kopieren
-packages-copied = In die Zwischenablage kopiert.
 packages-value-none = Keine
 
 packages-info-repository = Repository
@@ -130,8 +135,8 @@ packages-files-none = Keine Datei passt zu „{ $filter }“.
 
 packages-history = Verlauf
 packages-history-all = Alle anzeigen
-packages-history-failed = Das pacman-Log ließ sich nicht lesen.
-packages-history-none = Keine Änderungen gefunden
+packages-history-failed = Das pacman-Log konnte nicht gelesen werden.
+packages-history-none = Keine Änderungen im neuesten Teil des pacman-Logs gefunden.
 packages-history-installed = Installiert
 packages-history-upgraded = Aktualisiert
 packages-history-downgraded = Herabgestuft

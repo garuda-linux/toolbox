@@ -2,11 +2,11 @@
 console-terminal = Console output
 console-leave-hint = Ctrl+Tab leaves the terminal.
 console-idle-hint = The output of the next apply shows here.
-console-printed-nothing = The changes printed nothing.
+console-printed-nothing = Nothing was printed.
 console-cancel = Stop
-console-continue = Continue
+console-continue = Build Package
 # Above the review buttons, while a build waits for its answer.
-console-review-hint = The build files are shown below. Continue sends y and Enter, so the build goes on. Stop ends the plan.
+console-review-hint = The build files are shown below. Build Package sends y and Enter, so the build goes on. Stop ends the plan.
 # $lines is how many lines the Console keeps while build files are reviewed.
 console-review-cut = The build files are longer than the { $lines } lines the Console keeps, so their start is gone. The plan was stopped and nothing is built.
 console-hide = Hide the Console
@@ -19,6 +19,8 @@ console-clear-output = Clear Output
 console-output-copied = Copied the output to the clipboard.
 
 console-status-running = Applying changes…
+# After Stop, until the step that runs has ended.
+console-status-stopping = Stopping…
 console-status-succeeded = All changes applied
 # Steps that found nothing to do, such as a file already as wanted.
 console-status-partly =
@@ -29,10 +31,48 @@ console-status-partly =
 console-status-nothing = Nothing needed to change
 # A dry run: no step ran.
 console-status-tested = Test mode: nothing was changed
-console-status-failed = Stopped before all changes were applied
+console-status-failed = Not all changes were applied
+console-status-stopped = Stopped, not all changes were applied
 
-console-busy = Other changes are still being applied. Apply these once they are done.
+# An edit of a config file. $file is the name of the file.
+console-edit-running = Editing { $file }
+console-edit-closed = Closed the editor of { $file }
+console-edit-cancelled = Canceled the edit of { $file }
+console-edit-failed = The editor of { $file } failed
+
+# A run of the Services page. $unit is the name of the unit, as systemd names it.
+console-start-running = Starting { $unit }
+console-start-done = Started { $unit }
+console-start-failed = Could not start { $unit }
+console-stop-running = Stopping { $unit }
+console-stop-done = Stopped { $unit }
+console-stop-failed = Could not stop { $unit }
+console-restart-running = Restarting { $unit }
+console-restart-done = Restarted { $unit }
+console-restart-failed = Could not restart { $unit }
+console-reload-running = Reloading { $unit }
+console-reload-done = Reloaded { $unit }
+console-reload-failed = Could not reload { $unit }
+console-logs-running = Reading the log of { $unit }
+console-logs-done = The log of { $unit }
+console-logs-failed = Could not read the log of { $unit }
+console-unit-cancelled = Stopped waiting for { $unit }
+# The run was stopped before its step started, as at the password dialog.
+console-unit-never-ran = Canceled, nothing was done to { $unit }
+
+# A test, such as ping, that changes nothing.
+console-test-running = Running…
+console-test-done = Test finished
+console-test-failed = Test ended with an error
+console-test-stopped = Test stopped
+
+console-busy = Other changes are still being applied, here or in a terminal. Apply these once they are done.
+# The window was killed or crashed during a run, the next one says so.
+console-cut-off = The last run was cut off, because the window ended before it. The step that ran then could still finish, the steps after it did not run. Queued changes that did not run are still in the queue.
+# $unit is the name of the unit, $command what to type, such as systemctl --user daemon-reload.
+console-older-unit-file = The unit file of { $unit } changed on disk, and systemd still uses the older one. Run { $command } in a terminal, then restart the service.
 console-cancel-waits = The run stops once the password dialog is answered.
+console-others-run = Other changes are still being applied. This run starts once they are done.
 console-editing = Save and quit the editor to go on.
 # $reason is the helper's own words, shown as they are.
 console-rejected = The helper refused the changes: { $reason }
@@ -45,6 +85,8 @@ step-nothing-to-do = Nothing to do
 # A dry run runs no step.
 step-not-run = Not run (test mode)
 step-cancelled = Canceled
+# The run stopped before it came to the step.
+step-never-ran = Not run
 step-failed-exit = Failed (exit code { $code })
 step-failed-signal = Failed (signal { $signal })
 step-failed-unknown = Failed
@@ -74,3 +116,7 @@ notify-failed-body = A step failed. The Console shows what happened.
 # An install failed as a mirror no longer has a package file.
 console-mirror-missing = A mirror no longer has a file this install needs: the package databases are older than the mirror. A system update brings them up to date.
 console-update-and-retry = Update the System and Try Again
+
+# A step that failed or was stopped left the lock file of pacman.
+console-database-locked = pacman's database is locked, so no package can be installed or removed. If no package manager runs, remove the lock on Maintenance.
+console-open-maintenance = Open Maintenance

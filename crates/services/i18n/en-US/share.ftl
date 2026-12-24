@@ -13,18 +13,17 @@ share-upload-question =
 share-upload-where = The text below goes to bin.garudalinux.org. It is encrypted on this computer, so the server cannot read it, but anyone who has the link can. The server deletes it after one month.
 share-upload-check = Check it for anything else you do not want to share. The search marks every match.
 share-upload-replaced-none = Nothing in it named you or this computer, as far as the Toolbox can tell.
+share-upload-user-unread = Your user name could not be looked up, so it was not replaced. Search the text for it.
 share-upload-replaced =
     { $count ->
         [one] One value that names you or this computer was replaced, such as the user name, the host name, a serial number or a public address.
        *[other] { $count } values that name you or this computer were replaced, such as the user name, the host name, serial numbers and public addresses.
     }
 share-upload-search = Search the text
-share-upload-search-hint = Search the text
 share-upload-search-clear = Clear the Search
 share-upload-search-next = Next Match
 share-upload-search-count = { $current } of { $count }
 share-upload-text = The text that will be uploaded
-share-upload-cancel = Cancel
 share-upload-confirm = Upload
 
 # The upload and its link.
@@ -40,14 +39,12 @@ share-link-actions = More link actions
 share-open-link = Open in Browser
 share-copy-delete-link = Copy Delete Link
 share-delete-now = Delete Now…
-share-hide = Dismiss
 share-delete-question =
     { $subject ->
         [report] Delete the Report from the Server?
        *[output] Delete the Output from the Server?
     }
 share-delete-detail = Nobody can open the link afterwards, you included. Your browser opens the delete link.
-share-delete-cancel = Cancel
 share-delete-confirm = Delete
 
 # Why an upload failed. $detail is the system's or the server's words.
@@ -65,4 +62,3 @@ share-upload-seal =
     }
 share-upload-stopped = The upload failed because of an error in Garuda Toolbox. Report it on the forum or the issue tracker.
 share-upload-detail = { $problem } ({ $detail })
-share-upload-dismiss = Dismiss

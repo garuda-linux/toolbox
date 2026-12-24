@@ -1,7 +1,10 @@
 page-guide-subtitle = Erklärungen zu allen Seiten von Garuda Toolbox.
 guide-search = Handbuch durchsuchen
-guide-search-hint = Handbuch durchsuchen
 guide-outline = Auf dieser Seite
+# The button of a narrow window that lists the pages of the guide.
+guide-contents = Inhalt
+guide-back = Zurück
+guide-back-name = Zurück zur geöffneten Seite
 # The button on a guide page that opens the page of the app it explains.
 guide-open-page = { $page } öffnen
 guide-previous = ← { $page }
@@ -12,7 +15,7 @@ guide-copy-code = Code kopieren
 # What screen readers call a picture, which a click shows large. $alt is its description.
 guide-enlarge = Größer anzeigen: { $alt }
 guide-code-copied = Der Code wurde in die Zwischenablage kopiert.
-guide-page-missing = Das Handbuch hat keine Seite „{ $page }“, daher wurde seine erste Seite geöffnet.
+guide-page-missing = Die Seite „{ $page }“ gibt es im Handbuch nicht. Stattdessen wurde die erste Seite geöffnet.
 guide-picture-missing = Das Bild fehlt.
 guide-hits =
     { $count ->

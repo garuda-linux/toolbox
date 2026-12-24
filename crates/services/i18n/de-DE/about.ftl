@@ -11,16 +11,13 @@ about-made-by-value = Das Garuda-Linux-Team
 about-bugs = Fehler melden
 about-bugs-link = Issue-Tracker auf GitLab
 about-website = Website
-# $label is a row's label, such as Version.
-about-copy = { $label } kopieren
-about-copied = In die Zwischenablage kopiert.
 
 about-help-wiki = Garuda-Linux-Wiki
 about-help-arch-wiki = Arch-Linux-Wiki
 about-help-status = Dienststatus
 about-exorcist = Exorzisten rufen
 about-exorcist-title = Exorzist gerufen
-about-exorcist-called = Wer hier klickt, muss ziemlich verzweifelt sein. Der Exorzist ist unterwegs. Verhält sich die App danach weiter falsch, sollte das im Garuda-Linux-Forum oder im Issue-Tracker gemeldet werden.
+about-exorcist-called = Wer hier klickt, muss ziemlich verzweifelt sein. Der Exorzist ist unterwegs. Treten danach immer noch Fehler auf, sollten sie im Garuda-Linux-Forum oder im Issue-Tracker gemeldet werden.
 about-exorcist-forum = Forum
 about-exorcist-tracker = Issue-Tracker
 
@@ -32,7 +29,7 @@ about-web-gitlab-description = Quellcode von Garuda Linux
 about-web-chaotic = Chaotic-AUR
 about-web-chaotic-description = Fertig gebaute AUR-Pakete und ihre Updates
 about-web-searx = SearXNG
-about-web-searx-description = Suchmaschine, die auf Privatsphäre achtet
+about-web-searx-description = Datenschutzfreundliche Suchmaschine
 about-web-vaultwarden = Vaultwarden
 about-web-vaultwarden-description = Bitwarden-kompatibler Passwortmanager
 about-web-donate = Spenden

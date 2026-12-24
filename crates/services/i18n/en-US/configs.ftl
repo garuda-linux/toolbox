@@ -1,13 +1,10 @@
 
 page-configs-subtitle = Well-known configuration files of the system and your apps.
-configs-refresh = Read Again
 configs-search = Search config files
-configs-search-hint = Search config files
 configs-search-detail = The search looks at names, paths, descriptions and the files of folders.
 configs-reading = Looking for config files…
 configs-unreadable = The list of config files could not be read
 configs-none = None of the listed config files exists on this system
-configs-dismiss = Dismiss
 configs-list = { $section } files
 
 configs-open-in-app = Open in App
@@ -48,10 +45,13 @@ configs-problem-busy = Another task runs in the Console. Try again when it has f
 configs-problem-editor-failed = The editor ended with an error and { $path } was not changed.
 configs-problem-write-failed = { $path } was not written. The Console shows why. Your edit is kept.
 configs-problem-copy-failed = The copy for editing could not be used.
+# The path of the kept edit stands below.
+configs-problem-edit-not-text = { $path } was not changed, because your edit is no longer a text file. The edit is kept in:
+configs-problem-edit-too-large = { $path } was not changed, because your edit is larger than 1 MiB. The edit is kept in:
+configs-problem-edit-unread = { $path } was not changed, because your edit could not be read back. The edit is kept in:
 configs-problem-broken = { $path } was not read, because pkexec cannot run on this system. Its message is in the log.
 configs-problem-failed = The work on { $path } stopped unexpectedly. Try again.
 configs-problem-helper-start = { $path } was not read, because the helper of Garuda Toolbox could not be started.
-configs-problem-helper-timed-out = { $path } was not read, because the helper of Garuda Toolbox gave no answer in time. Try again.
 configs-problem-helper-too-long = { $path } was not read, because the answer of the helper of Garuda Toolbox is too long.
 configs-problem-helper-pkexec = { $path } was not read, because pkexec cannot run here.
 configs-problem-helper-ended = { $path } was not read, because the helper of Garuda Toolbox failed.
@@ -73,7 +73,6 @@ configs-status-review = Your changes to { $path } wait for your review.
 configs-status-writing = Writing { $path }…
 configs-status-saved = Saved { $path }. The previous version is kept as { $backup }.
 configs-status-unchanged = { $path } was not changed, so there is nothing to save.
-configs-show-console = Show Console
 configs-cancel-edit = Cancel Edit
 configs-review = Review Changes
 
@@ -85,7 +84,6 @@ configs-review-summary-home = Lines added: { $added }. Lines removed: { $removed
 configs-review-write-failed = { $path } was not written. The Console shows why. When the file changed in the meantime, compare again to see your edit against the file as it is now.
 configs-review-diff = The changes: added lines start with a plus sign, removed lines with a minus sign
 configs-save = Save
-configs-review-cancel = Cancel
 configs-compare-again = Compare Again
 configs-discard = Discard
 configs-discard-ask = Discard…
@@ -102,9 +100,6 @@ configs-review-lines =
 configs-view-title = The Text of { $path }
 configs-view-link = { $path } is a link. This is the text of the file it leads to, { $target }.
 configs-copy-all = Copy All
-configs-copied = Copied to the clipboard.
 configs-close = Close
 # Why a click on a row did nothing.
 configs-refused-unknown = This file cannot be opened here.
-configs-refused-busy = Another task runs in the Console. Try again when it has finished.
-configs-refused-read-only = This file decides who may administer the system or what runs as root, so it is only shown here. Change it in a terminal with sudo.

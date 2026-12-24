@@ -1,7 +1,5 @@
 page-boot-subtitle = Applying the changes writes /etc/default/grub, keeps the old file as a backup and builds the boot menu again.
 page-boot-subtitle-sdboot = The settings of systemd-boot and the kernel command line that is built into each kernel image.
-boot-refresh = Read Again
-boot-queued = Changes with Apply
 
 boot-failed = The GRUB settings could not be read
 boot-failed-detail = The note at the bottom of the window says why. Read again tries once more.
@@ -11,25 +9,26 @@ boot-loading = Reading the boot settings…
 boot-vm = You are running in a virtual machine. The boot splash works there in a limited way.
 
 # Why an edit was not queued.
-boot-refused-unavailable = This system has no /etc/default/grub, so there is nothing to change.
+boot-refused-unavailable = /etc/default/grub is missing or could not be read, so there is nothing to change.
 # The question before a kernel parameter such as init=/bin/sh. $value is the parameter.
 boot-risky-title = Add { $value }?
 boot-risky-body = This parameter opens a root shell at boot or switches a security layer off. Anyone at the computer could then take it over. Add it only if you know why you need it.
 boot-risky-confirm = Add the Parameter
-boot-risky-cancel = Cancel
 boot-refused-custom-command-line = The kernel command line is not changed here. Edit /etc/default/grub on the Config Files page.
 boot-refused-too-many-parameters = The kernel command line is full.
 boot-refused-unknown-theme = This is not an installed Plymouth theme: { $name }
 boot-refused-no-kernel-cmdline = This system has no /etc/kernel/cmdline. Its boot entries carry their own parameters, so there is nothing to change.
 boot-refused-custom-kernel-cmdline = The kernel command line is not changed here. Edit /etc/kernel/cmdline on the Config Files page.
 boot-refused-protected-parameter = { $name } stays: without it the system finds no root file system to start.
+boot-refused-remembers = GRUB starts the entry booted last. Switch off Remember the last entry to choose a default entry.
+boot-refused-kernel-leaving = The kernel of this entry is queued for removal. Take that removal back first.
 boot-refused-empty = Nothing was entered.
 boot-refused-too-long = This is too long: { $name }
+boot-parameter-too-long = This is too long. A parameter has at most { $max } characters.
 boot-refused-invalid-character = This holds a character that is not allowed here, such as a blank, a quote, a backslash or a dollar sign: { $name }
 boot-refused-invalid-path = This is not a full path to a file: { $name }
 boot-refused-wrong-type = This is not a file of the right type: { $name }
 boot-refused-invalid = This cannot be used here: { $name }
-boot-dismiss = Dismiss
 
 boot-menu = Boot Menu
 boot-default = Default entry
