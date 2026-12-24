@@ -36,7 +36,7 @@ const COMMAND: &str = "a_command_that_asks";
 struct Shell {
     session: Session,
     seen: String,
-    _stand_in: tempfile::TempDir,
+    stand_in: tempfile::TempDir,
 }
 
 impl Shell {
@@ -62,7 +62,7 @@ impl Shell {
         let mut shell = Self {
             session: Session::spawn(&shell).unwrap(),
             seen: String::new(),
-            _stand_in: dir,
+            stand_in: dir,
         };
 
         shell.read_until(PROMPT);
@@ -75,6 +75,17 @@ impl Shell {
         self.read_until("Choose identity:");
         self.press("1\n");
         self.read_until("Password:");
+    }
+
+    /// The prompt may come back before the agent has died of the signal, and
+    /// it would take the next line typed.
+    fn wait_for_the_agents_end(&self) {
+        let held = File::open(self.stand_in.path().join("pkttyagent")).unwrap();
+        let started = Instant::now();
+        while held.try_lock().is_err() {
+            assert!(started.elapsed() < PATIENCE, "the agent still runs");
+            std::thread::sleep(Duration::from_millis(10));
+        }
     }
 
     fn press(&mut self, keys: &str) {
@@ -147,6 +158,7 @@ fn ctrl_c_ends_the_question_also_where_the_shell_ignored_it() {
 
     shell.press("\u{3}");
     shell.read_until(PROMPT);
+    shell.wait_for_the_agents_end();
     shell.press("echo code=$?\n");
     shell.read_until("code=130");
 }
@@ -175,6 +187,10 @@ fn a_command_that_asks() {
 #[test]
 #[ignore = "run by a_command_that_asks"]
 fn an_agent_that_asks() {
+    // Released only by the end of this process.
+    let running = File::open(std::env::var_os(STAND_IN).unwrap()).unwrap();
+    running.lock().unwrap();
+
     let mut terminal = tty().unwrap();
     let before = tcgetattr(&terminal).unwrap();
     let runtime = Runtime::new().unwrap();
