@@ -1,6 +1,6 @@
 //! What the entries of one toggle catalog have waiting in the queue, for
 //! the last step of the Setup Assistant. Changes queued on other pages
-//! are left out, the Review page lists those.
+//! are left out, the list of changes has those.
 
 use std::collections::BTreeSet;
 
@@ -22,16 +22,6 @@ pub struct Summary<'catalog> {
     pub units: BTreeSet<&'catalog UnitName>,
     /// Units of the user's service manager the entries enable.
     pub user_units: BTreeSet<&'catalog UnitName>,
-}
-
-impl Summary<'_> {
-    /// Whether nothing of the catalog waits in the queue.
-    pub fn is_empty(&self) -> bool {
-        self.install.is_empty()
-            && self.remove.is_empty()
-            && self.units.is_empty()
-            && self.user_units.is_empty()
-    }
 }
 
 pub fn summary<'catalog>(

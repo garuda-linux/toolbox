@@ -1,34 +1,31 @@
 use std::collections::{BTreeMap, BTreeSet};
 
-use toolbox_plan::PackageName;
+use toolbox_plan::{PackageName, Toggle};
 use toolbox_state::packages::{InstallReason, LocalNode};
 
-use super::{Graph, dependency_name};
+use super::{Graph, Removal, dependency_name};
+use crate::domains::Packages;
+use crate::test_support::package;
+use crate::testing::features::packages::node;
+use crate::{ChangeSet, Snapshot};
 
-fn name(text: &str) -> PackageName {
-    PackageName::new(text).unwrap_or_else(|error| panic!("{text}: {error}"))
-}
-
-fn node(text: &str, reason: InstallReason, depends: &[&str], provides: &[&str]) -> LocalNode {
+fn providing(text: &str, reason: InstallReason, provided: &str) -> LocalNode {
     LocalNode {
-        name: name(text),
-        depends: depends.iter().map(|&dep| dep.to_owned()).collect(),
-        provides: provides.iter().map(|&dep| dep.to_owned()).collect(),
-        optional: Vec::new(),
-        reason,
+        provides: vec![provided.to_owned()],
+        ..node(text, reason, &[])
     }
 }
 
 fn explicit(text: &str, depends: &[&str]) -> LocalNode {
-    node(text, InstallReason::Explicit, depends, &[])
+    node(text, InstallReason::Explicit, depends)
 }
 
 fn dependency(text: &str, depends: &[&str]) -> LocalNode {
-    node(text, InstallReason::Dependency, depends, &[])
+    node(text, InstallReason::Dependency, depends)
 }
 
 fn names(texts: &[&str]) -> Vec<PackageName> {
-    texts.iter().map(|text| name(text)).collect()
+    texts.iter().map(|text| package(text)).collect()
 }
 
 #[test]
@@ -52,6 +49,31 @@ fn removal_takes_the_dependencies_nothing_else_needs() {
         Graph::new(&local).takes_along(&names(&["gimp"])),
         names(&["babl", "gegl"])
     );
+}
+
+/// Both leave in one `pacman -Rns`: gegl is not needed by gimp any more,
+/// and babl goes with the two of them, not with gimp alone.
+#[test]
+fn a_question_counts_what_is_queued_for_removal_as_gone() {
+    let local = [
+        explicit("gimp", &["babl", "gegl"]),
+        dependency("babl", &[]),
+        explicit("gegl", &["babl"]),
+        explicit("inkscape", &["gegl"]),
+    ];
+
+    let graph = Graph::new(&local);
+    let mut changes = ChangeSet::default();
+    let alone = Removal::of(package("gegl"), &graph, &changes);
+
+    assert_eq!(alone.required, names(&["gimp", "inkscape"]));
+    assert_eq!(alone.along, names(&[]));
+
+    changes.want::<Packages>(package("gimp"), Toggle::Off, &Snapshot::default());
+    let together = Removal::of(package("gegl"), &graph, &changes);
+
+    assert_eq!(together.required, names(&["inkscape"]));
+    assert_eq!(together.along, names(&["babl"]));
 }
 
 #[test]
@@ -80,7 +102,7 @@ fn an_explicitly_installed_dependency_stays() {
 fn a_dependency_met_through_provides_goes_with_its_last_user() {
     let local = [
         explicit("ffmpeg", &["libva.so=2-64"]),
-        node("libva", InstallReason::Dependency, &[], &["libva.so=2-64"]),
+        providing("libva", InstallReason::Dependency, "libva.so=2-64"),
     ];
 
     assert_eq!(
@@ -130,7 +152,7 @@ fn orphans_are_dependencies_nothing_requires() {
 
     assert_eq!(
         Graph::new(&local).orphans(),
-        BTreeSet::from([name("leftover")]),
+        BTreeSet::from([package("leftover")]),
         "pacman -Qdt lists only the top of an unused chain"
     );
 }
@@ -139,7 +161,7 @@ fn orphans_are_dependencies_nothing_requires() {
 fn a_package_required_through_what_it_provides_is_no_orphan() {
     let local = [
         explicit("bash-completion", &["sh"]),
-        node("dash", InstallReason::Dependency, &[], &["sh"]),
+        providing("dash", InstallReason::Dependency, "sh"),
     ];
 
     assert_eq!(Graph::new(&local).orphans().len(), 0);
@@ -155,24 +177,24 @@ fn the_packages_that_need_a_package_are_named_by_name() {
     ];
 
     assert_eq!(
-        Graph::new(&local).required_by(&name("glib2")),
+        Graph::new(&local).required_by(&package("glib2")),
         names(&["gegl", "gimp", "inkscape"])
     );
-    assert_eq!(Graph::new(&local).required_by(&name("gimp")), names(&[]));
-    assert_eq!(Graph::new(&local).required_by(&name("kate")), names(&[]));
+    assert_eq!(Graph::new(&local).required_by(&package("gimp")), names(&[]));
+    assert_eq!(Graph::new(&local).required_by(&package("kate")), names(&[]));
 }
 
 #[test]
 fn a_package_needed_through_what_it_provides_names_its_users() {
     let local = [
         explicit("bash", &[]),
-        node("dash", InstallReason::Explicit, &[], &["sh"]),
+        providing("dash", InstallReason::Explicit, "sh"),
         explicit("makepkg", &["sh"]),
     ];
 
-    assert_eq!(Graph::new(&local).required_by(&name("bash")), names(&[]));
+    assert_eq!(Graph::new(&local).required_by(&package("bash")), names(&[]));
     assert_eq!(
-        Graph::new(&local).required_by(&name("dash")),
+        Graph::new(&local).required_by(&package("dash")),
         names(&["makepkg"])
     );
 }
@@ -195,11 +217,11 @@ fn a_dependency_only_listed_as_optional_is_no_orphan_but_optional() {
 
     assert_eq!(
         Graph::new(&local).orphans(),
-        BTreeSet::from([name("leftover")])
+        BTreeSet::from([package("leftover")])
     );
     assert_eq!(
         Graph::new(&local).optional_only(),
-        BTreeMap::from([(name("atomicparsley"), names(&["yt-dlp"]))]),
+        BTreeMap::from([(package("atomicparsley"), names(&["yt-dlp"]))]),
         "an explicit package and a missing one are neither"
     );
 }
@@ -210,14 +232,14 @@ fn a_required_dependency_is_not_optional_only() {
         explicit("gimp", &["gegl"]),
         listing_as_optional("darktable", &["gegl", "dash"]),
         dependency("gegl", &[]),
-        node("dash", InstallReason::Dependency, &[], &["sh"]),
+        providing("dash", InstallReason::Dependency, "sh"),
         listing_as_optional("inkscape", &["sh"]),
     ];
 
     assert_eq!(Graph::new(&local).orphans().len(), 0);
     assert_eq!(
         Graph::new(&local).optional_only(),
-        BTreeMap::from([(name("dash"), names(&["darktable", "inkscape"]))]),
+        BTreeMap::from([(package("dash"), names(&["darktable", "inkscape"]))]),
         "an optional dependency resolves through what provides it, as a required one does"
     );
 }

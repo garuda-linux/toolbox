@@ -1,22 +1,21 @@
 //! A restored queue meets the page's guards once the file and the
 //! Plymouth themes are known.
 
-use toolbox_plan::{GrubKey, GrubSetting, GrubTimeout, KernelParameters};
+use toolbox_plan::testing::grub::adds;
+use toolbox_plan::{GrubKey, GrubSetting, GrubTimeout};
 
 use super::super::{recheck, recheck_grub};
 use super::{LIMA, system, with_plymouth};
 use crate::domains::{GrubDefaults, PlymouthThemes};
-use crate::test_support::plymouth_theme;
+use crate::test_support::{count, plymouth_theme};
 use crate::{ChangeSet, Single, Snapshot};
 
 const QUOTED: &str = "GRUB_CMDLINE_LINUX_DEFAULT='quiet acpi_osi=\"Windows 2015\"'\n";
 
 fn restore_line(changes: &mut ChangeSet, words: &str) {
-    let list = KernelParameters::parse(words).unwrap();
-
     GrubDefaults::want(
         changes,
-        GrubSetting::KernelParameters(list),
+        GrubSetting::KernelParameters(adds(words)),
         &Snapshot::default(),
     );
 }
@@ -28,7 +27,7 @@ fn a_restored_plymouth_theme_that_is_not_installed_is_dropped() {
 
     changes.want::<PlymouthThemes>(Single, plymouth_theme("no-such-theme"), &snapshot);
 
-    assert_eq!(recheck(&mut changes, &snapshot), Some(1));
+    assert_eq!(count(recheck(&mut changes, &snapshot)), Some(1));
     assert!(changes.is_empty());
 }
 
@@ -38,7 +37,7 @@ fn an_installed_restored_plymouth_theme_keeps_its_wish() {
     let mut changes = ChangeSet::default();
 
     changes.want::<PlymouthThemes>(Single, plymouth_theme("spinner"), &snapshot);
-    assert_eq!(recheck(&mut changes, &snapshot), Some(0));
+    assert_eq!(count(recheck(&mut changes, &snapshot)), Some(0));
     assert_eq!(changes.len(), 1);
 }
 
@@ -63,7 +62,10 @@ fn a_restored_command_line_over_a_custom_one_is_dropped() {
     restore_line(&mut changes, "quiet splash");
     GrubDefaults::want(&mut changes, timeout.clone(), &Snapshot::default());
 
-    assert_eq!(recheck_grub(&mut changes, &system(QUOTED, &[])), Some(1));
+    assert_eq!(
+        count(recheck_grub(&mut changes, &system(QUOTED, &[]))),
+        Some(1)
+    );
     assert_eq!(
         GrubDefaults::queued(&changes, GrubKey::KernelParameters),
         None
@@ -80,7 +82,10 @@ fn a_restored_command_line_over_a_plain_one_stays() {
 
     restore_line(&mut changes, "quiet splash");
 
-    assert_eq!(recheck_grub(&mut changes, &system(LIMA, &[])), Some(0));
+    assert_eq!(
+        count(recheck_grub(&mut changes, &system(LIMA, &[]))),
+        Some(0)
+    );
     assert_eq!(changes.len(), 1);
 }
 

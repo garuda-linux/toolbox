@@ -4,7 +4,7 @@ use toolbox_plan::Toggle;
 use toolbox_state::locales::{parse_identification, source_name};
 
 use super::super::{
-    Filter, LanguageName, LanguagePack, LocaleNames, PackOrder, PackRow, pack_order,
+    Filter, LanguageName, LanguagePack, LocaleNames, PackOrder, PackRow, pack_pick,
 };
 use super::{all, rows, snapshot};
 use crate::test_support::{locale, package};
@@ -203,9 +203,9 @@ fn ordered(order: PackOrder) -> Vec<String> {
         row.queued = Some(Toggle::Off);
     }
 
-    pack_order(&rows, order)
+    pack_pick(&rows, order, "")
         .into_iter()
-        .map(|at| rows[at].pack.package.to_string())
+        .map(|row| row.pack.package.to_string())
         .collect()
 }
 

@@ -20,7 +20,7 @@ fn reviewing() -> Session {
     session.start(home()).unwrap();
     session.fetched(Ok(Fetched {
         editor: Editor::Nano,
-        copy: EditCopy::new("/run/user/1000/garuda-toolbox/edit/config.fish").unwrap(),
+        copy: EditCopy::new("/run/user/1000/garuda-toolbox/edit/7-a/config.fish").unwrap(),
         original: text(OLD),
         target: home().into(),
     }));
@@ -39,8 +39,8 @@ fn a_file_of_the_user_is_read_as_its_home_path() {
         Ok(Work::Fetch(EditedFile::Home(home())))
     );
     assert_eq!(
-        session.path().map(ToString::to_string).as_deref(),
-        Some("~/.config/fish/config.fish")
+        EditedFile::Home(home()).to_string(),
+        "~/.config/fish/config.fish"
     );
 }
 
@@ -57,8 +57,8 @@ fn an_edited_file_names_its_copy_by_the_last_component() {
 #[test]
 fn a_file_of_the_user_keeps_its_backup_in_the_state_folder() {
     assert_eq!(
-        reviewing().backup().as_deref(),
-        Some("~/.local/state/garuda-toolbox/backups/.config/fish/config.fish")
+        EditedFile::Home(home()).backup(),
+        "~/.local/state/garuda-toolbox/backups/.config/fish/config.fish"
     );
 }
 

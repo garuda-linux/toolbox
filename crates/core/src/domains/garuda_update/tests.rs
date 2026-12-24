@@ -70,8 +70,6 @@ fn each_switch_is_its_own_step() {
     );
 }
 
-/// Every settings domain is registered, so its queued changes survive a
-/// restart.
 #[test]
 fn settings_changes_survive_a_save_and_restore() {
     let empty = Snapshot::default();
@@ -88,7 +86,7 @@ fn settings_changes_survive_a_save_and_restore() {
 
     let (restored, problems) = restored(&changes, &empty);
 
-    assert_eq!(problems, []);
+    assert!(problems.is_empty(), "{problems:?}");
     assert_eq!(restored.len(), 5);
     assert_eq!(restored.views(), changes.views());
 }

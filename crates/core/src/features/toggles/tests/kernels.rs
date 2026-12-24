@@ -81,7 +81,10 @@ fn the_running_kernel_entry_cannot_be_turned_off() {
 
 #[test]
 fn a_kernel_refusal_names_the_kernel_with_the_kernels_page_code() {
-    let refused = Refusal::Kernel(kernels::Refusal::LastKernel).of_package(&package("linux-lts"));
+    let refused = Refused::new(
+        Refusal::Kernel(kernels::Refusal::LastKernel),
+        Subject::Package(package("linux-lts")),
+    );
 
     assert_eq!(refused.refusal.code(), "last-kernel");
     assert_eq!(

@@ -8,10 +8,11 @@ use std::collections::BTreeSet;
 
 use toolbox_plan::{LocaleEntry, Toggle};
 use toolbox_state::locales::{CurrentSystemLocale, EnabledLocales, parse_supported};
+use toolbox_state::probes::{FailedProbes, Probe};
 
 use super::{
-    Filter, LocaleRow, Refusal, SupportedLocales, all_rows, choose_system, pick, system_choices,
-    toggle, wanted_enabled, wanted_system,
+    Filter, LocaleRow, Refusal, SupportedLocales, all_rows, choose_system, found, pick, toggle,
+    view, wanted_enabled, wanted_locale_names,
 };
 use crate::domains::{Locales, SystemLocales};
 use crate::features::RefusalText as _;
@@ -36,10 +37,7 @@ pub(super) fn supported() -> String {
 fn rows(snapshot: &Snapshot, changes: &ChangeSet, filter: &Filter) -> Vec<LocaleRow> {
     let all = all_rows(snapshot, changes);
 
-    pick(&all, filter)
-        .into_iter()
-        .map(|at| all[at].clone())
-        .collect()
+    pick(&all, filter).into_iter().cloned().collect()
 }
 
 pub(super) fn entries(lines: &[&str]) -> BTreeSet<LocaleEntry> {
@@ -295,13 +293,13 @@ fn the_system_language_is_chosen_among_enabled_or_queued_locales() {
     )
     .unwrap();
     assert_eq!(
-        system_choices(&snapshot, &changes),
+        wanted_locale_names(&snapshot, &changes),
         [locale("de_DE.UTF-8"), locale("en_US.UTF-8")]
     );
 
     choose_system(locale("de_DE.UTF-8"), &mut changes, &snapshot).unwrap();
     assert_eq!(
-        wanted_system(&snapshot, &changes),
+        view::system_shown(&snapshot, &changes),
         Some(locale("de_DE.UTF-8"))
     );
     assert_eq!(
@@ -338,4 +336,42 @@ fn a_queued_locale_can_be_taken_back_without_any_enabled_one() {
 
     toggle(&german, Toggle::Off, &mut changes, &snapshot).unwrap();
     assert!(changes.is_empty());
+}
+
+/// The system language could be the one switched off. A new locale needs
+/// nothing of the unread file.
+#[test]
+fn an_unread_locale_conf_keeps_enabled_locales_and_the_language() {
+    let german = locale_entry("de_DE.UTF-8 UTF-8");
+    let british = locale_entry("en_GB.UTF-8 UTF-8");
+    let mut unread = snapshot(&["de_DE.UTF-8 UTF-8", "en_US.UTF-8 UTF-8"], None);
+    unread.insert(FailedProbes::new([Probe::SystemLocale]));
+    let mut changes = ChangeSet::default();
+
+    assert_eq!(
+        toggle(&german, Toggle::Off, &mut changes, &unread),
+        Err(Refusal::SystemUnread)
+    );
+    assert_eq!(
+        choose_system(locale("de_DE.UTF-8"), &mut changes, &unread),
+        Err(Refusal::SystemUnread)
+    );
+
+    toggle(&british, Toggle::On, &mut changes, &unread).unwrap();
+    toggle(&british, Toggle::Off, &mut changes, &unread).unwrap();
+    assert!(changes.is_empty());
+}
+
+#[test]
+fn a_search_counts_the_locales_the_chips_hide_too() {
+    let snapshot = snapshot(&["en_US.UTF-8 UTF-8"], None);
+    let every = all_rows(&snapshot, &ChangeSet::default());
+    let filter = Filter {
+        search: "de_de".to_owned(),
+        utf8_only: true,
+        enabled_only: true,
+    };
+
+    assert_eq!(pick(&every, &filter), Vec::<&LocaleRow>::new());
+    assert_eq!(found(&every, &filter), 3);
 }

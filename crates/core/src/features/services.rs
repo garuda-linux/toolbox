@@ -5,33 +5,41 @@
 //! [`crate::domains::SystemUnits`] and [`crate::domains::SystemUnitMasks`] (and
 //! their user twins).
 
+mod recheck;
 mod states;
 #[cfg(test)]
 mod tests;
 pub mod view;
+mod wish;
 
 use core::cmp::Ordering;
+use std::path::Path;
 
+pub(crate) use recheck::recheck;
 pub use states::{SubCode, sub_code};
 use toolbox_plan::{
-    Plan, PlannedAction, RootAction, TargetList, Toggle, UnitName, UnitOperation, UnitScope,
-    UserAction,
+    Plan, PlannedAction, RootAction, TargetList, UnitName, UnitOperation, UnitScope, UserAction,
 };
-use toolbox_state::services::{ActiveState, FileState, Reload, UnitInfo};
+use toolbox_state::services::{
+    ActiveState, FileState, Reload, SYSTEM_UNIT_FOLDER, USER_UNIT_FOLDER, UnitInfo, UnitMask,
+};
+pub use wish::{UnitNow, UnitWish, WishRefusal, queue, wish_asks_first, wish_refusal};
 
 use super::search::{Needle, Searchable};
-use crate::domains::{SystemUnitMasks, SystemUnits, UserUnitMasks, UserUnits};
-use crate::{ChangeSet, Snapshot};
 
 /// Units the session lives on: stopping one ends the graphical session,
 /// the network or the password dialog.
-const CRITICAL: [&str; 11] = [
+const CRITICAL: [&str; 15] = [
     "display-manager.service",
     "graphical.target",
     "sddm.service",
     "gdm.service",
     "lightdm.service",
     "greetd.service",
+    "plasmalogin.service",
+    "cosmic-greeter.service",
+    "lxdm.service",
+    "ly.service",
     "NetworkManager.service",
     "polkit.service",
     "dbus.service",
@@ -46,10 +54,7 @@ pub struct Filter {
 }
 
 /// Which units the list shows, one choice at a time.
-#[derive(
-    Clone, Copy, Debug, Default, PartialEq, Eq, Hash, strum::IntoStaticStr, strum::VariantArray,
-)]
-#[strum(serialize_all = "kebab-case")]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, strum::VariantArray)]
 pub enum Shown {
     /// Neither stopped nor failed. A unit changing state stays, it is
     /// worth a look.
@@ -78,48 +83,46 @@ pub struct Counts {
     pub all: usize,
 }
 
-/// Why the page greys out `operation` on a unit in `active`.
+/// Why the unit refuses an operation or a wish.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ControlRefusal {
     /// A start or restart of a masked unit fails.
     Masked,
+    /// A masked unit keeps its boot state, and the page shows no At boot
+    /// switch for it.
+    MaskedAtBoot,
+    /// The mask lies in `/run`, where no unmask of the app reaches it.
+    MaskedAtRuntime,
     /// Only a running unit reloads.
     NotRunning,
     /// systemd says the unit has no reload.
     CannotReload,
     Running,
     Stopped,
-}
-
-/// What the Services page queues for a unit: whether it starts at boot,
-/// or whether it is masked.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum UnitWish {
-    AtBoot(Toggle),
-    Masked(Toggle),
+    /// systemd refuses to mask a unit whose own file lies where the mask's
+    /// link goes ([`file_blocks_mask`]).
+    OwnFile,
+    /// The queue enables the unit, and systemd enables no masked unit.
+    StartsWithApply,
 }
 
 impl Shown {
-    /// Whether a unit in `active` whose unit file is in `file` is listed.
-    /// The command line has only these two facts of a unit.
+    /// Whether a unit in `active` whose unit file is in `file` is listed. The
+    /// rows of the command line hold no [`UnitInfo`].
     pub const fn keeps(self, active: ActiveState, file: FileState) -> bool {
         match self {
             Self::Running => !active.is_stopped(),
             Self::Enabled => matches!(file, FileState::Enabled),
             Self::Disabled => matches!(file, FileState::Disabled),
-            Self::Masked => matches!(file, FileState::Masked),
+            Self::Masked => file.mask().is_on(),
             Self::Dead => matches!(active, ActiveState::Inactive),
             Self::Failed => matches!(active, ActiveState::Failed),
             Self::All => true,
         }
     }
 
-    pub(crate) const fn lets_through(self, unit: &UnitInfo) -> bool {
+    const fn lets_through(self, unit: &UnitInfo) -> bool {
         self.keeps(unit.active, unit.file_state)
-    }
-
-    pub fn as_str(self) -> &'static str {
-        self.into()
     }
 }
 
@@ -138,20 +141,12 @@ impl Counts {
 }
 
 /// What the list is ordered by. Ties fall back to the name.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, strum::IntoStaticStr)]
-#[strum(serialize_all = "kebab-case")]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum UnitOrder {
-    #[default]
     Name,
     /// What needs a look first: failed units, then those changing state,
     /// then running ones by their sub state, then the stopped.
     State,
-}
-
-impl UnitOrder {
-    pub fn as_str(self) -> &'static str {
-        self.into()
-    }
 }
 
 impl Searchable for UnitInfo {
@@ -179,30 +174,28 @@ pub fn counts(units: &[UnitInfo], search: &str) -> Counts {
         })
 }
 
-/// The places in `units` of the ones `filter` lets through, in `order`.
-pub fn pick(units: &[UnitInfo], filter: &Filter, order: UnitOrder) -> Vec<usize> {
-    let mut listed = shown(units, filter);
-
-    if order == UnitOrder::State {
-        listed.sort_by(|(_, left), (_, right)| by_state(left, right));
-    }
-
-    listed.into_iter().map(|(at, _)| at).collect()
-}
-
-fn shown<'units>(units: &'units [UnitInfo], filter: &Filter) -> Vec<(usize, &'units UnitInfo)> {
+/// The `units` that `filter` lets through, in `order`.
+fn pick<'units>(
+    units: &'units [UnitInfo],
+    filter: &Filter,
+    order: UnitOrder,
+) -> Vec<&'units UnitInfo> {
     let search = Needle::new(&filter.search);
 
-    let mut shown: Vec<(usize, &UnitInfo)> = units
+    let mut listed: Vec<&UnitInfo> = units
         .iter()
-        .enumerate()
-        .filter(|(_, unit)| search.finds(*unit))
-        .filter(|(_, unit)| filter.shown.lets_through(unit))
+        .filter(|unit| search.finds(*unit))
+        .filter(|unit| filter.shown.lets_through(unit))
         .collect();
 
     // People scan the list alphabetically, so case must not split it in two.
-    shown.sort_by_cached_key(|(_, unit)| (unit.name.as_str().to_lowercase(), unit.name.clone()));
-    shown
+    listed.sort_by_cached_key(|unit| (unit.name.as_str().to_lowercase(), unit.name.clone()));
+
+    if order == UnitOrder::State {
+        listed.sort_by(|left, right| by_state(left, right));
+    }
+
+    listed
 }
 
 fn by_state(left: &UnitInfo, right: &UnitInfo) -> Ordering {
@@ -228,7 +221,7 @@ const fn rank(active: ActiveState) -> u8 {
 /// Whether `operation` would leave a unit in `active` as it is: starting a
 /// running unit or stopping a stopped one. A failed unit counts as
 /// stopped.
-pub const fn does_nothing(operation: UnitOperation, active: ActiveState) -> bool {
+const fn does_nothing(operation: UnitOperation, active: ActiveState) -> bool {
     match operation {
         UnitOperation::Start => matches!(
             active,
@@ -242,11 +235,16 @@ pub const fn does_nothing(operation: UnitOperation, active: ActiveState) -> bool
 pub const fn control_refusal(
     operation: UnitOperation,
     active: ActiveState,
-    masked: bool,
+    mask: UnitMask,
     reload: Reload,
 ) -> Option<ControlRefusal> {
     match operation {
-        UnitOperation::Start | UnitOperation::Restart if masked => Some(ControlRefusal::Masked),
+        UnitOperation::Start | UnitOperation::Restart if matches!(mask, UnitMask::Runtime) => {
+            Some(ControlRefusal::MaskedAtRuntime)
+        }
+        UnitOperation::Start | UnitOperation::Restart if mask.is_on() => {
+            Some(ControlRefusal::Masked)
+        }
         UnitOperation::Reload if !matches!(active, ActiveState::Active) => {
             Some(ControlRefusal::NotRunning)
         }
@@ -262,8 +260,21 @@ pub const fn control_refusal(
     }
 }
 
-/// Whether the session lives on `unit`, so masking it asks first.
-pub fn critical(unit: &UnitName) -> bool {
+/// Whether the unit's own file lies where `systemctl mask` writes its
+/// link: `/etc/systemd/system`, or `~/.config/systemd/user` for a user
+/// unit. systemd refuses the mask with `File … already exists`.
+pub fn file_blocks_mask(unit: &UnitInfo, scope: UnitScope) -> bool {
+    unit.file
+        .as_deref()
+        .and_then(Path::parent)
+        .is_some_and(|folder| match scope {
+            UnitScope::System => folder == Path::new(SYSTEM_UNIT_FOLDER),
+            UnitScope::User => folder.ends_with(USER_UNIT_FOLDER),
+        })
+}
+
+/// Whether the session lives on `unit`.
+pub(crate) fn critical(unit: &UnitName) -> bool {
     CRITICAL.contains(&unit.as_str())
 }
 
@@ -284,31 +295,16 @@ pub fn plan_control(operation: UnitOperation, scope: UnitScope, unit: UnitName) 
     }])
 }
 
+/// The command that makes systemd read changed unit files again.
+pub const fn daemon_reload(scope: UnitScope) -> &'static str {
+    match scope {
+        UnitScope::System => "sudo systemctl daemon-reload",
+        UnitScope::User => "systemctl --user daemon-reload",
+    }
+}
+
 /// The unit's journal in the Console. Reading it needs no root.
 #[must_use = "a plan does nothing until it is run"]
 pub fn plan_logs(scope: UnitScope, unit: UnitName) -> Plan {
     Plan::user(UserAction::UnitLogs { unit, scope })
-}
-
-/// Queues `wish` for `unit` of `scope`. One the system already has is not
-/// queued.
-pub fn queue(
-    changes: &mut ChangeSet,
-    scope: UnitScope,
-    unit: UnitName,
-    wish: UnitWish,
-    snapshot: &Snapshot,
-) {
-    match (wish, scope) {
-        (UnitWish::AtBoot(on), UnitScope::System) => {
-            changes.want::<SystemUnits>(unit, on, snapshot);
-        }
-        (UnitWish::AtBoot(on), UnitScope::User) => changes.want::<UserUnits>(unit, on, snapshot),
-        (UnitWish::Masked(on), UnitScope::System) => {
-            changes.want::<SystemUnitMasks>(unit, on, snapshot);
-        }
-        (UnitWish::Masked(on), UnitScope::User) => {
-            changes.want::<UserUnitMasks>(unit, on, snapshot);
-        }
-    }
 }

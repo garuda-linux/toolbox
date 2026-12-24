@@ -1,9 +1,11 @@
 use toolbox_plan::Toggle;
+use toolbox_state::locales::EnabledLocales;
 use toolbox_state::parts::{InstalledPackages, SyncPackages};
 
-use super::super::{packs_known, toggle_pack};
+use super::super::{add_missing_packs, pack_rows, packs_known, toggle_pack};
 use super::snapshot;
-use crate::test_support::{package, packages};
+use crate::domains::{Locales, Packages};
+use crate::test_support::{locale_entry, package, packages};
 use crate::{ChangeSet, Snapshot};
 
 #[test]
@@ -68,4 +70,38 @@ fn a_pack_removal_meets_the_package_rules() {
         ))
     );
     assert!(changes.is_empty());
+}
+
+/// `de_AT` comes first by name, and only `de_DE` is enabled.
+#[test]
+fn an_enabled_locale_names_its_packs_before_a_queued_one() {
+    let mut snapshot = snapshot();
+    let german = locale_entry("de_DE.UTF-8 UTF-8");
+    snapshot.insert(EnabledLocales([german].into()));
+    let mut changes = ChangeSet::default();
+    let austrian = locale_entry("de_AT.UTF-8 UTF-8");
+    changes.want::<Locales>(austrian, Toggle::On, &snapshot);
+
+    let rows = pack_rows(&snapshot, &changes);
+
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0].pack.locale.as_str(), "de_DE.UTF-8");
+}
+
+#[test]
+fn queue_all_takes_only_the_packs_the_search_lists() {
+    let snapshot = snapshot();
+    let mut changes = ChangeSet::default();
+    changes.want::<Locales>(locale_entry("de_DE.UTF-8 UTF-8"), Toggle::On, &snapshot);
+
+    assert_eq!(add_missing_packs("hunspell", &mut changes, &snapshot), 0);
+    assert_eq!(add_missing_packs("i18n-de", &mut changes, &snapshot), 1);
+    assert_eq!(
+        changes.wish::<Packages>(&package("firefox-i18n-en-us")),
+        None
+    );
+    assert_eq!(
+        changes.wish::<Packages>(&package("firefox-i18n-de")),
+        Some(&Toggle::On)
+    );
 }

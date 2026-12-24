@@ -1,19 +1,22 @@
 //! Fixtures shared by the tests of this crate.
 
+use core::cmp::Ordering;
 use std::collections::BTreeSet;
 
 use serde_json::Value;
-use toolbox_plan::procedure::Invocation;
+use toolbox_plan::procedure::{Builtin, Invocation};
 use toolbox_plan::{
-    ConfigFileName, EntryId, GroupName, HomeDirectory, LocaleEntry, LocaleName, PackageName, Plan,
-    PlannedAction, PlymouthTheme, ShellPath, StepId, Toggle, UnitName, UserName,
+    ConfigFileName, EntryId, GroupName, HomeDirectory, KernelModule, LocaleEntry, LocaleName,
+    PackageName, Plan, PlannedAction, PlymouthTheme, ShellPath, StepId, Toggle, UnitName, UserName,
 };
 use toolbox_state::accounts::{AccountLockFlags, Accounts, Group, User};
+use toolbox_state::parts::OwnBlacklist;
 
 use crate::domains::Membership;
+use crate::features::Rejected;
 use crate::{
-    ChangeSet, Outcome, RestoreError, SAVED_VERSION, SavedChange, SavedChanges, Snapshot, Summary,
-    domains, plan, planned,
+    ChangeSet, Outcome, RestoreError, SAVED_VERSION, SavedChange, SavedChanges, Snapshot, StepEnd,
+    Summary, domains, plan, planned,
 };
 
 /// The user id of `nobody`, above the ids of people.
@@ -31,6 +34,11 @@ pub fn group_name(name: &str) -> GroupName {
     GroupName::new(name).unwrap()
 }
 
+/// How many changes a guard dropped, `None` while it waits for a probe.
+pub fn count(dropped: Option<Vec<Rejected>>) -> Option<usize> {
+    dropped.map(|dropped| dropped.len())
+}
+
 pub fn package(name: &str) -> PackageName {
     PackageName::new(name).unwrap()
 }
@@ -41,6 +49,19 @@ pub fn unit(name: &str) -> UnitName {
 
 pub fn packages(names: &[&str]) -> BTreeSet<PackageName> {
     names.iter().map(|name| package(name)).collect()
+}
+
+/// A system whose own blacklist file names the modules `names`.
+pub fn own_blacklist(names: &[&str]) -> Snapshot {
+    let mut snapshot = Snapshot::default();
+
+    snapshot.insert(OwnBlacklist(
+        names
+            .iter()
+            .map(|name| KernelModule::new(*name).unwrap())
+            .collect(),
+    ));
+    snapshot
 }
 
 pub fn locale(name: &str) -> LocaleName {
@@ -90,7 +111,7 @@ pub fn group(name: &str, gid: u32, members: &[&str]) -> Group {
 
 /// `ada` (1000, own group) listed in each of `groups`, which get the
 /// system ids 900 and up.
-pub fn nina_in(groups: &[&str]) -> Accounts {
+pub fn ada_in(groups: &[&str]) -> Accounts {
     let mut all = vec![group("ada", 1000, &[])];
 
     all.extend(
@@ -129,6 +150,7 @@ pub fn commands(plan: &Plan) -> Vec<String> {
         .collect()
 }
 
+/// The steps in their order, without the look at units they started.
 pub fn sided(changes: &ChangeSet) -> Vec<String> {
     plan(changes)
         .steps()
@@ -141,6 +163,9 @@ pub fn sided(changes: &ChangeSet) -> Vec<String> {
 
             let commands: Vec<String> = procedure(&step.action)
                 .iter()
+                .filter(|invocation| {
+                    !matches!(invocation, Invocation::Builtin(Builtin::WatchStart(_)))
+                })
                 .map(Invocation::to_string)
                 .collect();
 
@@ -191,7 +216,7 @@ pub fn restore_saved(saved: &[(&str, Value, Value)]) -> ChangeSet {
         .unwrap()
         .restore(&mut changes, &saved, &Snapshot::default());
 
-    assert_eq!(problems, []);
+    assert!(problems.is_empty(), "{problems:?}");
     changes
 }
 
@@ -202,10 +227,14 @@ pub fn all_steps_succeeded(changes: &mut ChangeSet) {
 }
 
 /// The queue after an apply that stopped at step `failed`: every step
-/// before it ended well, it and the rest did not.
+/// before it ended well, the rest never ran.
 pub fn stopped_at(changes: &mut ChangeSet, failed: u32) {
     let (_, owners) = planned(changes);
-    changes.finished(&owners, |step| step < StepId::new(failed));
+    changes.finished(&owners, |step| match step.cmp(&StepId::new(failed)) {
+        Ordering::Less => StepEnd::Well,
+        Ordering::Equal => StepEnd::Badly,
+        Ordering::Greater => StepEnd::NeverRan,
+    });
 }
 
 /// The outcome of each queued change, by key.

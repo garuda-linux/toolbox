@@ -1,9 +1,9 @@
 //! The Config Files page: the rows, what a row opens and which editor runs.
 //!
-//! An edit works on a private copy in the Console editor and the review
-//! shows the changes before the write. A root-owned file is written by
-//! garuda-toolbox-helper and never opened as root. A read-only entry shows
-//! its text only.
+//! An edit works on a private copy in the Console editor and the review shows
+//! the changes before the write. A root-owned file is written by
+//! garuda-toolbox-helper, and the editor never runs as root. A read-only entry
+//! shows its text only.
 
 pub mod diff;
 mod editors;
@@ -21,7 +21,7 @@ pub use key::{ConfigKey, ConfigKeyError};
 use toolbox_catalog::{ConfigEntry, ConfigFileCatalog, SectionId};
 use toolbox_plan::{
     ConfigEntryLocation, ConfigFileName, ConfigFilePath, EditCopy, Editor, EntryId, FetchRefusal,
-    HomePath, Plan, RootAction, UserAction,
+    Plan, RootAction, UserAction,
 };
 use toolbox_state::configs::{Found, Link, Listing};
 
@@ -38,12 +38,6 @@ pub enum Refusal {
     Busy,
     /// The catalog only shows the file.
     ReadOnly,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Target {
-    Home(HomePath),
-    Root(ConfigFilePath),
 }
 
 /// What a row's button does. A row without one has no button.
@@ -145,24 +139,6 @@ impl EntryRow {
     }
 }
 
-impl Target {
-    /// The path as the user knows it: `~/.bashrc` or `/etc/fstab`.
-    pub fn shown(&self) -> String {
-        match self {
-            Self::Home(path) => path.to_string(),
-            Self::Root(path) => path.to_string(),
-        }
-    }
-
-    /// The last component, which names the private copy.
-    pub fn file_name(&self) -> &str {
-        last_component(match self {
-            Self::Home(path) => path.as_str(),
-            Self::Root(path) => path.as_str(),
-        })
-    }
-}
-
 impl Searchable for EntryRow {
     fn texts(&self) -> impl Iterator<Item = &str> {
         [self.name.as_str(), self.path.as_str()]
@@ -212,14 +188,24 @@ pub fn rows(
 /// The file behind a row's `key`, when the catalog lists it and the
 /// system has it. A file of a folder must be one the listing found, so a
 /// key can never name a file the page did not show.
-pub fn target(catalog: &ConfigFileCatalog, listing: &Listing, key: &ConfigKey) -> Option<Target> {
+pub fn target(
+    catalog: &ConfigFileCatalog,
+    listing: &Listing,
+    key: &ConfigKey,
+) -> Option<ConfigEntryLocation> {
     let entry = catalog.entry(&key.entry)?;
 
     match (listing.get(&key.entry)?, &key.file) {
-        (Found::File { link: _ }, None) => Some(location(entry)),
+        (Found::File { link: _ }, None) => Some(entry.location().clone()),
         (Found::Folder(files), Some(file)) if files.contains(file) => match entry.location() {
-            ConfigEntryLocation::Home(folder) => folder.join(file.as_str()).ok().map(Target::Home),
-            ConfigEntryLocation::Root(folder) => folder.join(file.as_str()).ok().map(Target::Root),
+            ConfigEntryLocation::Home(folder) => folder
+                .join(file.as_str())
+                .ok()
+                .map(ConfigEntryLocation::Home),
+            ConfigEntryLocation::Root(folder) => folder
+                .join(file.as_str())
+                .ok()
+                .map(ConfigEntryLocation::Root),
         },
         (Found::File { link: _ } | Found::Folder(_), Some(_) | None) => None,
     }
@@ -244,8 +230,8 @@ pub fn view_target(
     }
 
     match target(catalog, listing, key)? {
-        Target::Root(path) => Some(path),
-        Target::Home(_) => None,
+        ConfigEntryLocation::Root(path) => Some(path),
+        ConfigEntryLocation::Home(_) => None,
     }
 }
 
@@ -255,20 +241,11 @@ pub fn edit_plan(editor: Editor, copy: EditCopy) -> Plan {
     Plan::user(UserAction::EditFile { editor, copy })
 }
 
-/// The write-back: one root step for a root-owned file, one step of the
-/// user for a file of the user.
 #[must_use = "a plan does nothing until it is run"]
 pub fn write_plan(write: EditWrite) -> Plan {
     match write {
         EditWrite::Root(write) => Plan::root(RootAction::WriteConfigFile { write }),
         EditWrite::Home(write) => Plan::user(UserAction::WriteHomeFile { write }),
-    }
-}
-
-fn location(entry: &ConfigEntry) -> Target {
-    match entry.location() {
-        ConfigEntryLocation::Home(path) => Target::Home(path.clone()),
-        ConfigEntryLocation::Root(path) => Target::Root(path.clone()),
     }
 }
 
@@ -278,13 +255,13 @@ fn entry_rows(
     expanded: &BTreeSet<EntryId>,
     needle: &Needle,
 ) -> Vec<EntryRow> {
-    let target = location(entry);
+    let target = entry.location();
     let read_only = entry.is_read_only();
     let open = expanded.contains(entry.id()) || !needle.is_empty();
     let kind = match found {
         Found::File { link } => EntryKind::File {
             action: action(
-                &target,
+                target,
                 read_only,
                 link.as_ref().and_then(|link| link.refusal),
             ),
@@ -303,7 +280,7 @@ fn entry_rows(
         path: target.shown(),
         description: entry.description().map(str::to_owned),
         url: entry.url().map(str::to_owned),
-        admin: matches!(target, Target::Root(_)),
+        admin: matches!(target, ConfigEntryLocation::Root(_)),
         read_only,
     };
 
@@ -322,13 +299,16 @@ fn entry_rows(
                 return Vec::new();
             }
 
+            if !open {
+                return vec![row];
+            }
+
             let children: Vec<EntryRow> = shown
                 .into_iter()
-                .filter(|_| open)
                 .map(|file| EntryRow {
                     key: ConfigKey::file(entry.id().clone(), file.clone()),
                     kind: EntryKind::Child {
-                        action: action(&target, read_only, None),
+                        action: action(target, read_only, None),
                     },
                     name: file.to_string(),
                     path: format!("{}/{file}", row.path),
@@ -347,14 +327,16 @@ fn entry_rows(
 /// A root-owned file is edited, or viewed when it is read-only, unless
 /// it is a link the helper refuses. A file of the user is always edited:
 /// its write follows links as the user, so no link is refused.
-const fn action(target: &Target, read_only: bool, refusal: Option<FetchRefusal>) -> Option<Action> {
+const fn action(
+    target: &ConfigEntryLocation,
+    read_only: bool,
+    refusal: Option<FetchRefusal>,
+) -> Option<Action> {
     match (target, read_only, refusal) {
-        (Target::Root(_), _, Some(_)) => None,
-        (Target::Root(_), true, None) => Some(Action::View),
-        (Target::Root(_), false, None) | (Target::Home(_), _, _) => Some(Action::Edit),
+        (ConfigEntryLocation::Root(_), _, Some(_)) => None,
+        (ConfigEntryLocation::Root(_), true, None) => Some(Action::View),
+        (ConfigEntryLocation::Root(_), false, None) | (ConfigEntryLocation::Home(_), _, _) => {
+            Some(Action::Edit)
+        }
     }
-}
-
-fn last_component(path: &str) -> &str {
-    path.rsplit_once('/').map_or(path, |(_, name)| name)
 }

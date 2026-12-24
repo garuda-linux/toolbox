@@ -3,9 +3,9 @@ mod tests;
 
 use toolbox_plan::{Toggle, UnitScope};
 
+use super::wish::queued_wishes;
 use super::{FileState, Filter, UnitInfo, UnitOrder, pick};
 use crate::ChangeSet;
-use crate::domains::{SystemUnitMasks, SystemUnits, UserUnitMasks, UserUnits};
 
 #[derive(Debug)]
 pub struct Row<'units> {
@@ -17,10 +17,38 @@ pub struct Row<'units> {
     pub masked: bool,
 }
 
+/// Why a unit has no At boot state: `systemctl enable` leaves it as it is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NoBootSwitch {
+    /// Its unit file has no `[Install]` section.
+    Static,
+    /// systemd made it at runtime, it has no unit file to enable.
+    Transient,
+}
+
 impl Row<'_> {
-    /// A static or masked unit has no boot state to switch.
-    pub fn switchable(&self) -> bool {
-        !self.masked && self.unit.file_state != FileState::Static
+    /// A masked unit, or one without a boot switch, has no boot state to
+    /// switch.
+    pub const fn switchable(&self) -> bool {
+        !self.masked && no_boot_switch(self.unit.file_state).is_none()
+    }
+}
+
+pub const fn no_boot_switch(file: FileState) -> Option<NoBootSwitch> {
+    match file {
+        FileState::Static => Some(NoBootSwitch::Static),
+        FileState::Transient => Some(NoBootSwitch::Transient),
+        FileState::Enabled
+        | FileState::Disabled
+        | FileState::Masked
+        | FileState::MaskedRuntime
+        | FileState::Indirect
+        | FileState::Generated
+        | FileState::Linked
+        | FileState::Alias
+        | FileState::Bad
+        | FileState::Other
+        | FileState::Unknown => None,
     }
 }
 
@@ -33,25 +61,15 @@ pub fn rows<'units>(
 ) -> Vec<Row<'units>> {
     pick(units, filter, order)
         .into_iter()
-        .filter_map(|at| units.get(at))
         .map(|unit| {
-            let (enable, mask) = match scope {
-                UnitScope::System => (
-                    changes.wish::<SystemUnits>(&unit.name),
-                    changes.wish::<SystemUnitMasks>(&unit.name),
-                ),
-                UnitScope::User => (
-                    changes.wish::<UserUnits>(&unit.name),
-                    changes.wish::<UserUnitMasks>(&unit.name),
-                ),
-            };
+            let (enable, mask) = queued_wishes(&unit.name, scope, changes);
 
             Row {
                 unit,
-                enable: enable.copied(),
-                mask: mask.copied(),
-                enabled: enable.map_or(unit.file_state == FileState::Enabled, |wish| wish.is_on()),
-                masked: mask.map_or(unit.file_state == FileState::Masked, |wish| wish.is_on()),
+                enable,
+                mask,
+                enabled: enable.map_or(unit.file_state == FileState::Enabled, Toggle::is_on),
+                masked: unit.file_state.mask().after(mask).is_on(),
             }
         })
         .collect()

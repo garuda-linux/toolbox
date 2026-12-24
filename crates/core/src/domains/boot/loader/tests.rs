@@ -2,8 +2,9 @@ use toolbox_plan::sdboot::{LoaderKey, LoaderSetting, LoaderSettings, LoaderTimeo
 use toolbox_plan::{LoaderDefault, Toggle};
 
 use super::{CurrentLoader, LoaderSettingsDomain};
+use crate::domain::{Domain as _, Summary};
 use crate::test_support::commands;
-use crate::{ChangeSet, Snapshot, plan};
+use crate::{ChangeSet, Snapshot, SummaryCode, plan};
 
 /// `/efi/loader/loader.conf` of the Garuda Lima image.
 const IMAGE: &str = toolbox_plan::testing::sdboot::LOADER_CONF;
@@ -48,7 +49,6 @@ fn a_second_wish_replaces_the_first_and_can_take_it_back() {
     assert!(changes.is_empty());
 }
 
-/// systemd-boot reads the file at each start, so nothing is built after.
 #[test]
 fn many_settings_are_one_edit_and_nothing_else() {
     let state = image();
@@ -71,5 +71,13 @@ fn many_settings_are_one_edit_and_nothing_else() {
         [
             "set timeout 3, default garuda-*-garuda.efi, editor no in loader/loader.conf on the EFI system partition"
         ]
+    );
+}
+
+#[test]
+fn no_seconds_are_worded_as_the_hidden_menu_they_mean() {
+    assert_eq!(
+        LoaderSettingsDomain::summary(&LoaderKey::Timeout, &seconds(0)),
+        Summary::of(SummaryCode::LoaderTimeoutMenu, "menu-hidden")
     );
 }

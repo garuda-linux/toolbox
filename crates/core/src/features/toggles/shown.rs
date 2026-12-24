@@ -55,11 +55,6 @@ impl core::iter::Sum for Tally {
 }
 
 impl Section<'_> {
-    /// How many entries show as on, the queue counted.
-    pub fn on(&self) -> usize {
-        self.tally(|_| true).on
-    }
-
     /// The entries `keep` keeps, and how many of them show as on: a
     /// section's count during a search.
     pub fn tally(&self, keep: impl Fn(&Entry<'_>) -> bool) -> Tally {
@@ -83,7 +78,8 @@ impl Section<'_> {
 }
 
 impl Entry<'_> {
-    /// An entry that is on can always be turned off.
+    /// An entry that is on can be turned off while its requirement is unmet,
+    /// unless it is a protected package.
     pub const fn changeable(&self) -> bool {
         self.state.kept.is_none() && (self.state.available || self.state.shown_on())
     }

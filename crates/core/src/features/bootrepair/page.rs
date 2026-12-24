@@ -2,8 +2,9 @@
 mod tests;
 
 use toolbox_plan::{DiskDevice, RepairRoot, RootLayout, Toggle};
+use toolbox_text::OutsideText;
 
-use super::{Disk, Esp, Firmware, RepairFacts, System, Target};
+use super::{Disk, Esp, Firmware, RepairFacts, System, Target, Usable, usable};
 use crate::features::PlanEnd;
 
 /// What the app runs on: the live ISO, where Boot Repair belongs, or an
@@ -64,7 +65,7 @@ pub enum State {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TargetChoice {
     pub target: Target,
-    pub label: String,
+    pub label: OutsideText,
     /// In bytes, `None` when not known.
     pub size: Option<u64>,
     /// The disk it lies on, or the disk itself.
@@ -118,7 +119,7 @@ impl Progress {
     pub const fn finished(self, end: PlanEnd) -> Self {
         match (self, end) {
             (Self::Running, PlanEnd::Succeeded) => Self::Succeeded,
-            (Self::Running, PlanEnd::Failed) => Self::Failed,
+            (Self::Running, PlanEnd::Failed | PlanEnd::Stopped) => Self::Failed,
             (other, _) => other,
         }
     }
@@ -175,26 +176,16 @@ pub fn targets(facts: &RepairFacts) -> Vec<TargetChoice> {
 
 /// `wanted` as [`targets`] lists it, `None` where it does not.
 fn listed(facts: &RepairFacts, wanted: &Target) -> Option<TargetChoice> {
-    let inventory = &facts.inventory;
-    match (facts.firmware, wanted) {
-        (Firmware::Uefi, Target::Esp(device)) => inventory
-            .esps
-            .iter()
-            .find(|esp| !esp.in_use && esp.device == *device)
-            .map(esp_choice),
-        (Firmware::Bios, Target::Disk(device)) => inventory
-            .disks
-            .iter()
-            .find(|disk| !disk.in_use && disk.device == *device)
-            .map(disk_choice),
-        (Firmware::Uefi, Target::Disk(_)) | (Firmware::Bios, Target::Esp(_)) => None,
+    match usable(facts, wanted).ok()? {
+        Usable::Esp(esp) => Some(esp_choice(esp)),
+        Usable::Disk(disk) => Some(disk_choice(disk)),
     }
 }
 
 fn esp_choice(esp: &Esp) -> TargetChoice {
     TargetChoice {
         target: Target::Esp(esp.device.clone()),
-        label: esp.label.clone().into_string(),
+        label: esp.label.clone(),
         size: esp.size,
         disk: esp.disk.clone(),
     }
@@ -203,7 +194,7 @@ fn esp_choice(esp: &Esp) -> TargetChoice {
 fn disk_choice(disk: &Disk) -> TargetChoice {
     TargetChoice {
         target: Target::Disk(disk.device.clone()),
-        label: disk.model.clone().into_string(),
+        label: disk.model.clone(),
         size: disk.size,
         disk: disk.device.clone(),
     }

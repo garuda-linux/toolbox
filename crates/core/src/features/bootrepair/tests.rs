@@ -2,11 +2,12 @@ mod inventory;
 pub(super) mod listings;
 
 use listings::{BARE_METAL, INSTALLED, laptop_from_the_live_iso, lvm_with_only_swap};
+use toolbox_plan::procedure::Program;
 use toolbox_plan::{
     DiskDevice, PartitionDevice, Password, PlannedAction, RepairRoot, RepairWork, RootAction,
-    RootLayout, Segment, VariantArray as _, VolumeDevice,
+    RootLayout, Segment, VolumeDevice,
 };
-use toolbox_state::bootrepair::{Tool, parse_lsblk};
+use toolbox_state::bootrepair::parse_lsblk;
 
 use super::{Firmware, Refusal, RepairFacts, Target, Wish, plan_regenerate, plan_reinstall};
 use crate::features::RefusalText as _;
@@ -236,7 +237,7 @@ fn an_open_system_drops_a_passphrase_and_a_layout_it_cannot_have() {
 fn a_missing_program_stops_every_repair() {
     let mut facts = facts(BARE_METAL, Firmware::Uefi);
 
-    facts.missing = vec![Tool::Cryptsetup];
+    facts.missing = vec![Program::Cryptsetup];
 
     assert_eq!(
         plan_regenerate(&facts, wish(OTHER)).unwrap_err(),
@@ -288,16 +289,4 @@ fn a_rebuild_on_uefi_names_the_esp_of_the_systems_disk() {
         Some(PartitionDevice::new(OTHER_ESP).unwrap())
     );
     assert_eq!(esp(Firmware::Bios), None);
-}
-
-#[test]
-fn tools_are_named_by_their_program() {
-    let names: Vec<_> = Tool::VARIANTS.iter().copied().map(Tool::name).collect();
-
-    assert_eq!(names, ["lsblk", "grub-install", "cryptsetup"]);
-}
-
-#[test]
-fn the_boot_entry_keeps_the_name_of_the_installer() {
-    assert_eq!(super::BOOTLOADER_ID.as_str(), "Garuda");
 }

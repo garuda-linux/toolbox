@@ -3,8 +3,13 @@
 
 use toolbox_plan::{DkmsBuild, KernelRelease, Toggle};
 
-use super::{DkmsEntry, Kernel, KernelReleases, builds, lacks_headers};
+use super::{
+    DkmsEntry, Kernel, KernelReleases, Refusal, builds, headers_of, is_base, lacks_headers,
+};
 use crate::domains::{DkmsBuilds, Packages};
+use crate::features::Refused;
+use crate::features::packages::queue;
+use crate::features::toggles::Subject;
 use crate::{ChangeSet, Queued, Snapshot};
 
 /// The release dkms builds for: only an installed kernel with its
@@ -67,4 +72,33 @@ pub fn set_builds(
             changes.remove::<DkmsBuilds>(build);
         }
     }
+}
+
+/// Takes back the headers of each kernel `before` queued and `changes`
+/// does not any more, as [`super::toggle`] does.
+pub fn follow(before: &ChangeSet, changes: &mut ChangeSet) {
+    for (kernel, wish) in before.queued::<Packages>() {
+        if !is_base(&kernel) || changes.wish::<Packages>(&kernel).is_some() {
+            continue;
+        }
+
+        if let Some(headers) = headers_of(&kernel)
+            && changes.wish::<Packages>(&headers) == Some(&wish)
+        {
+            changes.remove::<Packages>(&headers);
+        }
+    }
+}
+
+pub(super) fn unqueue(kernel: &Kernel, headers_wish: Toggle, changes: &mut ChangeSet) {
+    changes.remove::<Packages>(&kernel.name);
+
+    if changes.wish::<Packages>(&kernel.headers) == Some(&headers_wish) {
+        changes.remove::<Packages>(&kernel.headers);
+    }
+}
+
+/// A rule of the Packages page that keeps a kernel or its headers.
+pub(super) fn package_rule(refused: Refused<queue::Refusal, Subject>) -> Refused<Refusal, Subject> {
+    Refused::new(Refusal::Package(refused.refusal), refused.subject)
 }

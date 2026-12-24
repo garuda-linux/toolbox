@@ -8,7 +8,10 @@ mod tests;
 
 use std::borrow::Cow;
 
-use toolbox_plan::{FullName, GroupName, HomeChange, HomeFolder, RootAction, Toggle, UserName};
+use toolbox_plan::{
+    FullName, GroupMark, GroupName, HomeChange, HomeFiles, HomeFolder, RootAction, Toggle,
+    UserName, UserRemoval,
+};
 use toolbox_state::accounts::Accounts;
 
 use super::{accounts, each};
@@ -20,8 +23,8 @@ use crate::{Snapshot, SummaryCode};
 pub struct NewGroups;
 
 /// `On` locks the password, `Off` unlocks it. The lock flags live in
-/// `/etc/shadow`, which no probe of the snapshot may read, so this is
-/// one-off work that leaves the queue after a successful apply.
+/// `/etc/shadow`, which no probe of the snapshot may read, so this is one-off
+/// work that leaves the queue once its step succeeded.
 #[derive(Debug)]
 pub struct AccountLocks;
 
@@ -51,6 +54,7 @@ impl Domain for NewGroups {
 
     const ID: &'static str = "new-groups";
     const STAGE: Stage = accounts::NEW_GROUPS;
+    const SHOWN_IS_DONE: bool = true;
     const CODES: &'static [SummaryCode] = &[SummaryCode::GroupAdd];
 
     fn is_satisfied(item: &GroupName, _wish: &Queued, state: &Accounts) -> bool {
@@ -164,7 +168,7 @@ impl Domain for HomeFolders {
 
     const ID: &'static str = "home-folders";
     const STAGE: Stage = accounts::HOME_FOLDERS;
-    const CODES: &'static [SummaryCode] = &[SummaryCode::HomeFolder];
+    const CODES: &'static [SummaryCode] = &[SummaryCode::HomeFolder, SummaryCode::HomeFolderEntry];
 
     fn is_satisfied(item: &UserName, wish: &HomeChange, state: &Accounts) -> bool {
         // A home that is no valid path is shown cleaned, which is not where
@@ -188,7 +192,12 @@ impl Domain for HomeFolders {
     }
 
     fn summary(item: &UserName, wish: &HomeChange) -> Summary {
-        Summary::pair(SummaryCode::HomeFolder, item.as_str(), wish.home.as_str())
+        let code = match wish.files {
+            HomeFiles::Move => SummaryCode::HomeFolder,
+            HomeFiles::Leave => SummaryCode::HomeFolderEntry,
+        };
+
+        Summary::pair(code, item.as_str(), wish.home.as_str())
     }
 }
 
@@ -197,23 +206,26 @@ impl crate::domain::Sealed for RemovedUsers {}
 impl Domain for RemovedUsers {
     type Item = UserName;
     type State = Accounts;
-    type Wish = HomeFolder;
+    type Wish = UserRemoval;
 
     const ID: &'static str = "removed-users";
     const STAGE: Stage = accounts::REMOVED_USERS;
+    const SHOWN_IS_DONE: bool = true;
     const CODES: &'static [SummaryCode] = &[
         SummaryCode::UserRemoveKeepHome,
         SummaryCode::UserRemoveWithHome,
     ];
 
-    fn is_satisfied(item: &UserName, _wish: &HomeFolder, state: &Accounts) -> bool {
+    fn is_satisfied(item: &UserName, _wish: &UserRemoval, state: &Accounts) -> bool {
         state.user(item).is_none()
     }
 
-    fn plan(changes: &[(&UserName, &HomeFolder)]) -> Vec<Staged> {
-        each(Self::STAGE, changes, |user, home| RootAction::DeleteUser {
-            user: user.clone(),
-            home: *home,
+    fn plan(changes: &[(&UserName, &UserRemoval)]) -> Vec<Staged> {
+        each(Self::STAGE, changes, |user, removal| {
+            RootAction::DeleteUser {
+                user: user.clone(),
+                removal: removal.clone(),
+            }
         })
     }
 
@@ -221,8 +233,8 @@ impl Domain for RemovedUsers {
         super::named_key(item)
     }
 
-    fn summary(item: &UserName, wish: &HomeFolder) -> Summary {
-        let code = match wish {
+    fn summary(item: &UserName, wish: &UserRemoval) -> Summary {
+        let code = match wish.home {
             HomeFolder::Delete => SummaryCode::UserRemoveWithHome,
             HomeFolder::Keep => SummaryCode::UserRemoveKeepHome,
         };
@@ -236,19 +248,23 @@ impl crate::domain::Sealed for RemovedGroups {}
 impl Domain for RemovedGroups {
     type Item = GroupName;
     type State = Accounts;
-    type Wish = Queued;
+    type Wish = GroupMark;
 
     const ID: &'static str = "removed-groups";
     const STAGE: Stage = accounts::REMOVED_GROUPS;
+    const SHOWN_IS_DONE: bool = true;
     const CODES: &'static [SummaryCode] = &[SummaryCode::GroupRemove];
 
-    fn is_satisfied(item: &GroupName, _wish: &Queued, state: &Accounts) -> bool {
+    fn is_satisfied(item: &GroupName, _wish: &GroupMark, state: &Accounts) -> bool {
         state.group(item).is_none()
     }
 
-    fn plan(changes: &[(&GroupName, &Queued)]) -> Vec<Staged> {
-        each(Self::STAGE, changes, |group, _| RootAction::DeleteGroup {
-            group: group.clone(),
+    fn plan(changes: &[(&GroupName, &GroupMark)]) -> Vec<Staged> {
+        each(Self::STAGE, changes, |group, mark| {
+            RootAction::DeleteGroup {
+                group: group.clone(),
+                mark: *mark,
+            }
         })
     }
 
@@ -256,7 +272,7 @@ impl Domain for RemovedGroups {
         super::named_key(item)
     }
 
-    fn summary(item: &GroupName, _wish: &Queued) -> Summary {
+    fn summary(item: &GroupName, _wish: &GroupMark) -> Summary {
         Summary::of(SummaryCode::GroupRemove, item.as_str())
     }
 }

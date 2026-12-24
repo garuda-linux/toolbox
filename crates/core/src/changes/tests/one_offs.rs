@@ -52,7 +52,7 @@ fn every_one_off_change_leaves_the_queue_once_the_whole_batch_succeeded() {
             .is_none()
     );
     assert_eq!(
-        changes.queued::<Packages>().len(),
+        changes.queued_iter::<Packages>().count(),
         1,
         "a state change waits for the next probe"
     );

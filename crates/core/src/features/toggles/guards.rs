@@ -37,14 +37,24 @@ pub(super) fn removal_allowed(
             PackageRefusal::RunningKernel => Refusal::Kernel(kernels::Refusal::Running),
             PackageRefusal::RunningUnknown => Refusal::Kernel(kernels::Refusal::RunningUnknown),
             PackageRefusal::LastKernel => Refusal::Kernel(kernels::Refusal::LastKernel),
-            PackageRefusal::Unread | PackageRefusal::NotOffered | PackageRefusal::Conflicts => {
-                Refusal::Unknown
-            }
+            PackageRefusal::DefaultQueued => Refusal::Kernel(kernels::Refusal::DefaultQueued),
+            kept @ (PackageRefusal::Unread
+            | PackageRefusal::NotOffered
+            | PackageRefusal::Conflicts
+            | PackageRefusal::NeedsConflicting
+            | PackageRefusal::ConflictsQueued
+            | PackageRefusal::Twice
+            | PackageRefusal::NeedsLeaving
+            | PackageRefusal::NeededBy
+            | PackageRefusal::ServiceQueued
+            | PackageRefusal::OwnerLeaving
+            | PackageRefusal::MakesRoom) => Refusal::Package(kept),
         };
 
-        refusal.of_package(&refused.subject)
+        Refused::new(refusal, refused.subject)
     })
 }
+
 /// The Users page's guards for the membership a group entry changes.
 pub(super) fn account_allowed(
     entry: &ToggleEntry,
@@ -56,8 +66,10 @@ pub(super) fn account_allowed(
         return Ok(());
     };
 
-    membership(group, snapshot).map_or(Ok(()), |membership| {
-        users::membership_allowed(&membership, wish, changes, snapshot)
-            .map_err(|refusal| Refusal::of_membership(refusal, &membership))
-    })
+    let Some(membership) = membership(group, snapshot) else {
+        return Err(Refusal::Account(users::Refusal::Unavailable).of_entry(entry.id()));
+    };
+
+    users::membership_allowed(&membership, wish, changes, snapshot)
+        .map_err(|refusal| Refusal::of_membership(refusal, &membership))
 }

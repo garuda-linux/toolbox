@@ -2,6 +2,7 @@
 //! that ended well reads. The UI maps the codes to translated text.
 
 pub mod ending;
+pub mod run;
 
 #[cfg(test)]
 mod tests;

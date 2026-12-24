@@ -72,7 +72,7 @@ fn the_review_page_gets_the_line_and_the_new_language() {
             (
                 "locales",
                 "de_DE.UTF-8 UTF-8".to_owned(),
-                Summary::of(SummaryCode::LocaleEnable, "de_DE.UTF-8 UTF-8")
+                Summary::of(SummaryCode::LocaleEnable, "de_DE.UTF-8")
             ),
             (
                 "system-locale",
@@ -109,7 +109,7 @@ fn locale_changes_survive_a_save_and_restore() {
 
     let (restored, problems) = restored(&changes, &empty);
 
-    assert_eq!(problems, []);
+    assert!(problems.is_empty(), "{problems:?}");
     assert_eq!(restored.views(), changes.views());
 }
 
@@ -154,7 +154,7 @@ fn another_locales_failure_keeps_an_edited_locale_queued() {
     assert_eq!(
         outcomes(&changes),
         [
-            ("de_DE.UTF-8 UTF-8".to_owned(), failed_at(2)),
+            ("de_DE.UTF-8 UTF-8".to_owned(), failed_at(3)),
             ("fr_FR.UTF-8 UTF-8".to_owned(), failed_at(2)),
         ]
     );

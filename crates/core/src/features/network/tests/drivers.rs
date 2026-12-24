@@ -4,14 +4,13 @@ use toolbox_plan::{KernelModule, PlannedAction, Toggle};
 use toolbox_state::network::drivers::{
     BlacklistEntry, Category, ModuleFacts, loaded_modules, network_modules,
 };
-use toolbox_state::parts::OwnBlacklist;
 
 use crate::domains::ModuleBlacklist;
 use crate::features::network::{
     DriverFilter, DriverRow, DriverState, Refusal, driver_rows, plan_load, plan_unload,
     queue_blacklist, set_blacklisted, visible,
 };
-use crate::test_support::commands;
+use crate::test_support::{commands, own_blacklist};
 use crate::{ChangeSet, Snapshot};
 
 pub(super) const OWN_FILE: &str = "/etc/modprobe.d/garuda-toolbox-blacklist.conf";
@@ -43,15 +42,6 @@ pub(super) fn facts(blacklists: Vec<BlacklistEntry>) -> ModuleFacts {
         modules: network_modules(MODULES_DEP),
         blacklists,
     }
-}
-
-fn snapshot(own: &[&str]) -> Snapshot {
-    let mut snapshot = Snapshot::default();
-
-    snapshot.insert(OwnBlacklist(
-        own.iter().map(|name| module(name)).collect::<BTreeSet<_>>(),
-    ));
-    snapshot
 }
 
 fn row<'rows>(rows: &'rows [DriverRow], name: &str) -> &'rows DriverRow {
@@ -152,15 +142,15 @@ fn rows_are_loaded_first_then_blacklisted_then_available() {
     assert!(ranks.is_sorted(), "{ranks:?}");
 
     for (name, state) in [
-        ("r8169", "loaded"),
-        ("mt7921e", "loaded"),
-        ("b43", "blacklisted"),
-        ("wl", "blacklisted"),
-        ("mii", "loaded"),
-        ("8139too", "available"),
-        ("r8152", "loaded"),
+        ("r8169", DriverState::Loaded),
+        ("mt7921e", DriverState::Loaded),
+        ("b43", DriverState::Blacklisted),
+        ("wl", DriverState::Blacklisted),
+        ("mii", DriverState::Loaded),
+        ("8139too", DriverState::Available),
+        ("r8152", DriverState::Loaded),
     ] {
-        assert_eq!(row(&rows, name).state.as_str(), state, "{name}");
+        assert_eq!(row(&rows, name).state, state, "{name}");
     }
 
     assert!(rows.iter().all(|row| row.name.as_str() != "kvm"));
@@ -200,7 +190,7 @@ fn a_loaded_module_keeps_its_blacklist_mark() {
     let r8169 = row(&rows, "r8169");
 
     assert_eq!(r8169.state, DriverState::Loaded);
-    assert!(r8169.loaded && r8169.own);
+    assert!(r8169.loaded() && r8169.own);
 }
 
 #[test]
@@ -271,7 +261,7 @@ fn the_filter_narrows_by_state_category_and_name() {
 #[test]
 fn a_blacklist_click_queues_and_a_second_takes_it_back() {
     let facts = facts(Vec::new());
-    let state = snapshot(&[]);
+    let state = own_blacklist(&[]);
     let mut changes = ChangeSet::default();
 
     set_blacklisted(
@@ -306,7 +296,7 @@ fn a_blacklist_click_queues_and_a_second_takes_it_back() {
 #[test]
 fn an_own_entry_can_be_queued_for_removal() {
     let facts = facts(vec![entry("wl", OWN_FILE), entry("wl", BROADCOM_FILE)]);
-    let state = snapshot(&["wl"]);
+    let state = own_blacklist(&["wl"]);
     let mut changes = ChangeSet::default();
 
     set_blacklisted(&module("wl"), Toggle::Off, &facts, &mut changes, &state).unwrap();
@@ -320,7 +310,7 @@ fn an_own_entry_can_be_queued_for_removal() {
 #[test]
 fn a_blacklist_of_another_file_is_not_changed_here() {
     let facts = facts(vec![entry("b43", BROADCOM_FILE)]);
-    let state = snapshot(&[]);
+    let state = own_blacklist(&[]);
     let mut changes = ChangeSet::default();
 
     assert_eq!(
@@ -364,7 +354,7 @@ fn a_blacklist_click_waits_for_the_module_facts() {
 
 #[test]
 fn load_and_unload_are_root_plans_that_run_at_once() {
-    let load = plan_load(&module("mt76-usb"));
+    let load = plan_load(&module("mt76-usb"), toolbox_plan::DriverKind::Wireless);
     let unload = plan_unload(&module("r8169"));
     let middle = |plan: &toolbox_plan::Plan| -> Vec<String> {
         commands(plan)

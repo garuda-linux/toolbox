@@ -51,6 +51,8 @@ impl RefusalText for super::boot::Refusal {
             Self::NoKernelCmdline => "boot-refused-no-kernel-cmdline",
             Self::CustomKernelCmdline => "boot-refused-custom-kernel-cmdline",
             Self::ProtectedParameter => "boot-refused-protected-parameter",
+            Self::Remembers => "boot-refused-remembers",
+            Self::KernelLeaving => "boot-refused-kernel-leaving",
         })
     }
 }
@@ -63,7 +65,6 @@ impl RefusalText for super::bootrepair::Refusal {
             Self::UnknownSystem => "repair-refused-unknown-system",
             Self::InUse => "repair-refused-in-use",
             Self::UnknownTarget => "repair-refused-unknown-target",
-            Self::UnknownLayout => "repair-refused-unknown-layout",
             Self::NoPassphrase => "repair-refused-empty",
         })
     }
@@ -76,13 +77,14 @@ impl RefusalText for super::kernels::Refusal {
             Self::Running => Some("kernels-refusal-running"),
             Self::RunningUnknown => Some("kernels-refusal-running-unknown"),
             Self::LastKernel => Some("kernels-refusal-last-kernel"),
+            Self::DefaultQueued => Some("kernels-refusal-default-queued"),
         }
     }
 
     fn protection(self) -> Option<Protection> {
         match self {
             Self::Package(refusal) => refusal.protection(),
-            Self::Running | Self::RunningUnknown | Self::LastKernel => None,
+            Self::Running | Self::RunningUnknown | Self::LastKernel | Self::DefaultQueued => None,
         }
     }
 }
@@ -95,13 +97,20 @@ impl RefusalText for super::locales::Refusal {
             Self::Category(_) => Some("locales-refused-category"),
             Self::LastLocale => Some("locales-refused-last-locale"),
             Self::NotEnabled => Some("locales-refused-not-enabled"),
+            Self::SystemUnread => Some("locales-refused-system-unread"),
+            Self::PackNotListed => Some("locales-refused-pack-not-listed"),
         }
     }
 
     fn protection(self) -> Option<Protection> {
         match self {
             Self::Package(refusal) => refusal.protection(),
-            Self::SystemLocale | Self::Category(_) | Self::LastLocale | Self::NotEnabled => None,
+            Self::SystemLocale
+            | Self::Category(_)
+            | Self::LastLocale
+            | Self::NotEnabled
+            | Self::SystemUnread
+            | Self::PackNotListed => None,
         }
     }
 }
@@ -111,15 +120,16 @@ impl RefusalText for super::network::Refusal {
         match self {
             Self::Package(refusal) => refusal.text_id(),
             Self::OtherFile => Some("network-refused-other-file"),
+            Self::NotListed => Some("network-refused-not-listed"),
             Self::Unavailable => Some("network-refused-unavailable"),
-            Self::Busy => Some("network-refused-busy"),
+            Self::Busy => Some("common-busy-not-run"),
         }
     }
 
     fn protection(self) -> Option<Protection> {
         match self {
             Self::Package(refusal) => refusal.protection(),
-            Self::OtherFile | Self::Unavailable | Self::Busy => None,
+            Self::OtherFile | Self::NotListed | Self::Unavailable | Self::Busy => None,
         }
     }
 }
@@ -132,6 +142,7 @@ impl RefusalText for super::users::Refusal {
             Self::UnknownGroup => "users-refused-unknown-group",
             Self::Root => "users-refused-root",
             Self::CurrentUser => "users-refused-current-user",
+            Self::CurrentUserHome => "users-refused-current-user-home",
             Self::SystemAccount => "users-refused-system-account",
             Self::OutsideUserRange => "users-refused-outside-user-range",
             Self::LastAdmin => "users-refused-last-admin",
@@ -142,9 +153,17 @@ impl RefusalText for super::users::Refusal {
             Self::UserExists => "users-refused-user-exists",
             Self::GroupExists => "users-refused-group-exists",
             Self::ShellNotListed => "users-refused-shell-not-listed",
+            Self::ShellsUnread => "users-refused-shells-unread",
             Self::UidInUse => "users-refused-uid-in-use",
             Self::UidOutOfRange => "users-refused-uid-out-of-range",
             Self::HomeTaken => "users-refused-home-taken",
+            Self::HomeInsideAnother => "users-refused-home-inside-another",
+            Self::HomeAroundAnother => "users-refused-home-around-another",
+            Self::HomeOverlapsOwn => "users-refused-home-overlaps-own",
+            Self::HomeNotDeletable => "users-refused-home-not-deletable",
+            Self::HomeHoldsAnother => "users-refused-home-holds-another",
+            Self::UserLeaving => "users-refused-user-leaving",
+            Self::GroupLeaving => "users-refused-group-leaving",
             Self::Busy => "users-refused-busy",
         })
     }
@@ -158,10 +177,19 @@ impl RefusalText for super::packages::queue::Refusal {
             Self::TakesAlong(_) => "protected-along",
             Self::NotOffered => "packages-refused-not-offered",
             Self::Unread => "packages-refused-unread",
-            Self::RunningKernel => "packages-refused-running-kernel",
+            Self::RunningKernel => "kernels-refusal-running",
             Self::RunningUnknown => "packages-refused-running-unknown",
-            Self::LastKernel => "packages-refused-last-kernel",
+            Self::LastKernel => "kernels-refusal-last-kernel",
+            Self::DefaultQueued => "kernels-refusal-default-queued",
             Self::Conflicts => "packages-refused-conflicts",
+            Self::NeedsConflicting => "packages-refused-needs-conflicting",
+            Self::ConflictsQueued => "packages-refused-conflicts-queued",
+            Self::Twice => "packages-refused-twice",
+            Self::NeedsLeaving => "packages-refused-needs-leaving",
+            Self::NeededBy => "packages-refused-needed-by",
+            Self::ServiceQueued => "packages-refused-service-queued",
+            Self::OwnerLeaving => "packages-refused-owner-leaving",
+            Self::MakesRoom => "packages-refused-makes-room",
         })
     }
 
@@ -173,21 +201,31 @@ impl RefusalText for super::packages::queue::Refusal {
             | Self::RunningKernel
             | Self::RunningUnknown
             | Self::LastKernel
-            | Self::Conflicts => None,
+            | Self::DefaultQueued
+            | Self::Conflicts
+            | Self::NeedsConflicting
+            | Self::ConflictsQueued
+            | Self::Twice
+            | Self::NeedsLeaving
+            | Self::NeededBy
+            | Self::ServiceQueued
+            | Self::OwnerLeaving
+            | Self::MakesRoom => None,
         }
     }
 }
 
-/// A switch that meets another page's rule shows that page's text. The
-/// Unknown and Unmet refusals have none: the Toggles and Discover pages
-/// never word them, a switch that is unknown or unmet rests.
+/// A switch that meets another page's rule shows that page's text. The Unknown
+/// and Unmet refusals have none: no page words them, as an unknown entry has no
+/// row and an unmet switch rests.
 impl RefusalText for super::toggles::Refusal {
     fn text_id(self) -> Option<&'static str> {
         match self {
-            Self::Account(refusal) => Some(account_id(refusal)),
+            Self::Account(refusal) => refusal.text_id(),
             Self::Kernel(refusal) => refusal.text_id(),
             Self::Protected(_) => Some("protected-refused"),
             Self::TakesAlong(_) => Some("protected-along"),
+            Self::Package(refusal) => refusal.text_id(),
             Self::Unknown | Self::Unmet => None,
         }
     }
@@ -196,6 +234,7 @@ impl RefusalText for super::toggles::Refusal {
         match self {
             Self::Kernel(refusal) => refusal.protection(),
             Self::Protected(why) | Self::TakesAlong(why) => Some(why),
+            Self::Package(refusal) => refusal.protection(),
             Self::Account(_) | Self::Unknown | Self::Unmet => None,
         }
     }
@@ -217,8 +256,8 @@ impl RefusalText for super::configs::Refusal {
     fn text_id(self) -> Option<&'static str> {
         Some(match self {
             Self::Unknown => "configs-refused-unknown",
-            Self::Busy => "configs-refused-busy",
-            Self::ReadOnly => "configs-refused-read-only",
+            Self::Busy => "configs-problem-busy",
+            Self::ReadOnly => "configs-problem-read-only",
         })
     }
 }
@@ -244,12 +283,14 @@ impl RefusalText for super::configs::session::ProblemCode {
             Self::EditorFailed => "configs-problem-editor-failed",
             Self::WriteFailed => "configs-problem-write-failed",
             Self::CopyFailed => "configs-problem-copy-failed",
+            Self::EditNotText => "configs-problem-edit-not-text",
+            Self::EditTooLarge => "configs-problem-edit-too-large",
+            Self::EditUnread => "configs-problem-edit-unread",
             Self::ReadFailed => "configs-problem-read-failed",
             Self::NoHome => "configs-problem-no-home",
             Self::Cancelled => "configs-problem-cancelled",
             Self::Failed => "configs-problem-failed",
             Self::HelperStart => "configs-problem-helper-start",
-            Self::HelperTimedOut => "configs-problem-helper-timed-out",
             Self::HelperTooLong => "configs-problem-helper-too-long",
             Self::HelperPkexec => "configs-problem-helper-pkexec",
             Self::HelperEnded => "configs-problem-helper-ended",
@@ -296,34 +337,6 @@ pub const fn protection_text_id(protection: Protection) -> &'static str {
         Protection::Network => "protected-network",
         Protection::PackageManager => "protected-package-manager",
         Protection::Desktop => "protected-desktop",
-    }
-}
-
-/// The account rule a membership change meets, in the words of the
-/// Users page's refusal.
-const fn account_id(refusal: super::users::Refusal) -> &'static str {
-    use super::users::Refusal;
-
-    match refusal {
-        Refusal::Unavailable => "account-refusal-unavailable",
-        Refusal::UnknownUser => "account-refusal-unknown-user",
-        Refusal::UnknownGroup => "account-refusal-unknown-group",
-        Refusal::Root => "account-refusal-root",
-        Refusal::CurrentUser => "account-refusal-current-user",
-        Refusal::SystemAccount => "account-refusal-system-account",
-        Refusal::OutsideUserRange => "account-refusal-outside-user-range",
-        Refusal::LastAdmin => "account-refusal-last-admin",
-        Refusal::LastAdminLock => "account-refusal-last-admin-lock",
-        Refusal::LockStateUnknown => "account-refusal-lock-state-unknown",
-        Refusal::PrimaryGroup => "account-refusal-primary-group",
-        Refusal::SystemGroup => "account-refusal-system-group",
-        Refusal::UserExists => "account-refusal-user-exists",
-        Refusal::GroupExists => "account-refusal-group-exists",
-        Refusal::ShellNotListed => "account-refusal-shell-not-listed",
-        Refusal::UidInUse => "account-refusal-uid-in-use",
-        Refusal::UidOutOfRange => "account-refusal-uid-out-of-range",
-        Refusal::HomeTaken => "account-refusal-home-taken",
-        Refusal::Busy => "account-refusal-busy",
     }
 }
 

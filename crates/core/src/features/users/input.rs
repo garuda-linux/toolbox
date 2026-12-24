@@ -9,13 +9,12 @@ use std::collections::BTreeSet;
 
 use toolbox_plan::{
     AccountKind, FullName, GroupName, HomeDirectory, InvalidFullNameError,
-    InvalidHomeDirectoryError, InvalidNameError, Name, NewHome, NewUser, Reason, Rule, ShellPath,
-    UserId,
+    InvalidHomeDirectoryError, InvalidNameError, Name, NewHome, NewUser, NewUserParts, Reason,
+    Rule, ShellPath, UserId,
 };
 
 pub use self::login::login_from_full_name;
 use super::Refusal;
-use super::home::{Placement, place};
 use super::now::new_user;
 use crate::Snapshot;
 use crate::features::ReasonCode;
@@ -25,8 +24,7 @@ use crate::features::ReasonCode;
 /// same rule read differently.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum InputProblem {
-    /// A user or group name. [`ReasonCode::Invalid`] also stands for a
-    /// dialog that handed over no list of groups.
+    /// A user or group name.
     Name(ReasonCode),
     FullName(InvalidFullNameError),
     Home(InvalidHomeDirectoryError),
@@ -37,16 +35,14 @@ pub enum InputProblem {
 
 /// The add-user dialog's fields, one typed argument per field.
 ///
-/// An empty shell takes useradd's default, an empty `home` its default
-/// path, an empty `uid` (a text, so no digit is lost on the way) the next
-/// free id.
+/// An empty shell takes useradd's default, an empty `home` its default path, an
+/// empty `uid` the next free id.
 #[derive(Debug)]
 pub struct NewAccount<'fields> {
     pub name: &'fields str,
     pub full_name: &'fields str,
     pub shell: &'fields str,
-    /// `None` when the page handed over no list of groups.
-    pub groups: Option<BTreeSet<GroupName>>,
+    pub groups: BTreeSet<GroupName>,
     pub home: &'fields str,
     pub no_home: bool,
     pub uid: &'fields str,
@@ -61,9 +57,11 @@ pub struct AddForm<'fields> {
     pub second: &'fields str,
     pub password_ok: bool,
     pub rest_ok: bool,
+    /// A service account gets no password, so its fields are not asked.
+    pub kind: AccountKind,
 }
 
-/// What keeps "Add user now" from being clicked.
+/// What keeps "Add User Now" from being clicked.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum AddBlocker {
     NoName,
@@ -76,7 +74,7 @@ pub enum AddBlocker {
 }
 
 /// Why a typed account name breaks the rule of shadow-utils.
-pub(crate) const fn name_code(error: &InvalidNameError) -> ReasonCode {
+const fn name_code(error: &InvalidNameError) -> ReasonCode {
     match error.reason() {
         Reason::InvalidComponent | Reason::WrongFileType => ReasonCode::Invalid,
         reason @ (Reason::Empty
@@ -118,8 +116,6 @@ pub fn user_id(text: &str) -> Result<Option<UserId>, InputProblem> {
     }
 }
 
-/// A typed home folder, or the code of the rule it breaks.
-///
 /// # Errors
 ///
 /// The code of the rule `text` breaks.
@@ -134,7 +130,7 @@ pub fn home(text: &str) -> Result<HomeDirectory, InputProblem> {
 /// The code of the first field that breaks a rule, or of the guard that
 /// refuses the user.
 pub fn new_account(form: &NewAccount<'_>, snapshot: &Snapshot) -> Result<NewUser, InputProblem> {
-    let user = name(form.name)?;
+    let name = name(form.name)?;
     let full_name = FullName::new(form.full_name).map_err(InputProblem::FullName)?;
     let shell = match form.shell {
         "" => None,
@@ -144,12 +140,11 @@ pub fn new_account(form: &NewAccount<'_>, snapshot: &Snapshot) -> Result<NewUser
         ),
     };
 
-    let groups = form
-        .groups
-        .clone()
-        .ok_or(InputProblem::Name(ReasonCode::Invalid))?;
-
-    let placement = Placement {
+    let parts = NewUserParts {
+        name,
+        full_name,
+        shell,
+        groups: form.groups.clone(),
         home: match (form.no_home, form.home) {
             (true, _) => NewHome::Absent,
             (false, "") => NewHome::Standard,
@@ -159,18 +154,18 @@ pub fn new_account(form: &NewAccount<'_>, snapshot: &Snapshot) -> Result<NewUser
         kind: form.kind,
     };
 
-    let user = new_user(user, full_name, shell, groups, snapshot).map_err(InputProblem::Refused)?;
-
-    place(user, placement, snapshot).map_err(InputProblem::Refused)
+    new_user(parts, snapshot).map_err(InputProblem::Refused)
 }
 
-/// The first thing that keeps "Add user now" from being clicked, in the
-/// order of the dialog's fields.
+/// The first thing that keeps "Add User Now" from being clicked, in the order
+/// of the dialog's fields.
 pub fn add_blocker(form: &AddForm<'_>) -> Option<AddBlocker> {
     if form.name.is_empty() {
         Some(AddBlocker::NoName)
     } else if !form.name_ok {
         Some(AddBlocker::BadName)
+    } else if form.kind == AccountKind::Service {
+        (!form.rest_ok).then_some(AddBlocker::Fields)
     } else if form.first.is_empty() {
         Some(AddBlocker::NoPassword)
     } else if form.second.is_empty() {

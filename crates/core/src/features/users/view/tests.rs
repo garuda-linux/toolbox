@@ -4,10 +4,11 @@ use toolbox_state::parts::AvailableShells;
 
 use super::{
     Shown, accounts_known, admin_group, choices, choices_holding, group_names, groups, shells,
-    users,
+    users, users_found,
 };
+use crate::domains::FullNames;
 use crate::features::users::listing::GroupOrder;
-use crate::features::users::{add_group, set_full_name, set_shell};
+use crate::features::users::{add_group, set_shell};
 use crate::test_support::{group, group_name, user, user_name};
 use crate::{ChangeSet, Snapshot};
 
@@ -65,7 +66,7 @@ fn a_row_shows_and_counts_what_is_queued_for_it() {
     let mut changes = ChangeSet::default();
     let ada = user_name("ada");
     set_shell(&ada, shell("/usr/bin/fish"), &mut changes, &snapshot).unwrap();
-    set_full_name(&ada, FullName::new("Ada").unwrap(), &mut changes, &snapshot).unwrap();
+    changes.want::<FullNames>(ada.clone(), FullName::new("Ada").unwrap(), &snapshot);
 
     let rows = users(&snapshot, &changes, &Shown::people());
     let row = rows.iter().find(|row| row.user.name == ada).unwrap();
@@ -165,4 +166,14 @@ fn the_lock_entry_takes_a_queued_wish_back_before_it_flips() {
     assert_eq!(LockAction::of(None, None), None);
     assert_eq!(LockAction::UnqueueLock.locked(), Toggle::On);
     assert_eq!(LockAction::Unlock.locked(), Toggle::Off);
+}
+
+#[test]
+fn a_search_counts_the_accounts_the_filter_hides_too() {
+    let snapshot = snapshot();
+    let changes = ChangeSet::default();
+
+    assert_eq!(users_found(&snapshot, &changes, "http"), 1);
+    assert_eq!(users_found(&snapshot, &changes, "klingon"), 0);
+    assert_eq!(users_found(&snapshot, &changes, ""), 3);
 }

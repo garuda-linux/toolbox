@@ -1,15 +1,16 @@
-//! Each page's check of a queue restored from disk. The variants run in
-//! their written order, and a new page that queues changes adds its own.
+//! Each page's checks of changes that did not come through the page. The
+//! variants run in their written order, and a new page that queues changes adds
+//! its own.
 
 #[cfg(test)]
 mod tests;
 
-use super::{Recheck, boot, kernels, locales, missing, network, packages, users};
+use super::{Recheck, boot, kernels, locales, missing, network, packages, services, users};
 use crate::Domain as _;
 use crate::domains::{
     AccountLocks, AurPackages, FullNames, Groups, GrubDefaults, Hblock, HomeFolders, Locales,
     LoginShells, ModuleBlacklist, NewGroups, Packages, PlymouthThemes, RemovedGroups, RemovedUsers,
-    SdBootKernelDomain, WifiBackends,
+    SdBootKernelDomain, SystemUnits, UserUnits, WifiBackends,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, strum::EnumIter)]
@@ -33,6 +34,9 @@ pub enum Guard {
     WifiBackend,
     /// Waits for the AUR's copy, which the window reads only on demand.
     AurPackages,
+    /// After every guard that may drop an install, as an install that
+    /// waits keeps the services it may bring.
+    Services,
 }
 
 /// How a read a guard waits for came out. Apply's text tells a failed read
@@ -66,10 +70,11 @@ impl Guard {
             Self::Hblock => &[Hblock::ID],
             Self::WifiBackend => &[WifiBackends::ID],
             Self::AurPackages => &[AurPackages::ID],
+            Self::Services => &[SystemUnits::ID, UserUnits::ID],
         }
     }
 
-    pub fn recheck(self) -> Recheck {
+    pub(crate) fn recheck(self) -> Recheck {
         match self {
             Self::Users => users::recheck,
             Self::Memberships => users::recheck_groups,
@@ -85,6 +90,7 @@ impl Guard {
             Self::Hblock => missing::recheck_hblock,
             Self::WifiBackend => missing::recheck_wifi_backend,
             Self::AurPackages => packages::aur::recheck,
+            Self::Services => services::recheck,
         }
     }
 
@@ -106,12 +112,14 @@ impl Guard {
             | Self::ModuleBlacklist
             | Self::NewGroups
             | Self::Hblock
-            | Self::WifiBackend => GuardHold::System,
+            | Self::WifiBackend
+            | Self::Services => GuardHold::System,
         }
     }
 }
 
-/// A part of the system no probe reads, read only when a page asks.
+/// A part of the system no probe reads. It is read when a page or a queued
+/// change needs it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum ReadPart {
     Locks,

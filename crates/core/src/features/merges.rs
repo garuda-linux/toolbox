@@ -35,19 +35,38 @@ pub enum Standing {
     OlderSave,
 }
 
-pub fn standing(copy: &MergeCopy, current: Option<&str>, copied: &str) -> Standing {
-    settled(copy, current, copied).unwrap_or_else(|| Standing::Differs {
-        changes: comparison::changes(&comparison::stretches(current.unwrap_or_default(), copied)),
-    })
+/// How a copy stands before its lines are compared.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Settled<'a> {
+    /// Its lines differ from those of `current`, which needs a comparison.
+    Differs {
+        current: &'a str,
+    },
+    Same,
+    CurrentGone,
+    OlderSave,
 }
 
-/// `None` when the lines differ and need a comparison.
-pub fn settled(copy: &MergeCopy, current: Option<&str>, copied: &str) -> Option<Standing> {
+pub fn standing(copy: &MergeCopy, current: Option<&str>, copied: &str) -> Standing {
+    match settled(copy, current, copied) {
+        Settled::Differs { current } => Standing::Differs {
+            changes: comparison::changes(&comparison::stretches(current, copied)),
+        },
+        Settled::Same => Standing::Same,
+        Settled::CurrentGone => Standing::CurrentGone,
+        Settled::OlderSave => Standing::OlderSave,
+    }
+}
+
+pub fn settled<'a>(copy: &MergeCopy, current: Option<&'a str>, copied: &str) -> Settled<'a> {
     match (copy.kind(), current) {
-        (CopyKind::OlderSave, _) => Some(Standing::OlderSave),
-        (CopyKind::New | CopyKind::Saved | CopyKind::Orig, None) => Some(Standing::CurrentGone),
+        (CopyKind::OlderSave, _) => Settled::OlderSave,
+        (CopyKind::New | CopyKind::Saved | CopyKind::Orig, None) => Settled::CurrentGone,
+        (CopyKind::New | CopyKind::Saved | CopyKind::Orig, Some(current)) if current == copied => {
+            Settled::Same
+        }
         (CopyKind::New | CopyKind::Saved | CopyKind::Orig, Some(current)) => {
-            (current == copied).then_some(Standing::Same)
+            Settled::Differs { current }
         }
     }
 }
@@ -82,16 +101,13 @@ pub fn edited(
     })
 }
 
-/// A merge that is no [`ConfigText`] starts the editor from the file in use.
-pub fn edit_start(
-    merged: &Result<Resolution, InvalidConfigTextError>,
-    current: Option<&str>,
-    copied: &str,
-) -> String {
+/// The text the editor starts from. `merged` is `None` when the picks make no
+/// [`ConfigText`], and the file in use takes its place.
+pub fn edit_start(merged: Option<&Resolution>, current: Option<&str>, copied: &str) -> String {
     match merged {
-        Ok(Resolution::Merged { text, current: _ }) => text.as_str().to_owned(),
-        Ok(Resolution::TakeCopy { current: _ }) => copied.to_owned(),
-        Ok(Resolution::KeepCurrent { current: _ }) | Err(_) => {
+        Some(Resolution::Merged { text, current: _ }) => text.as_str().to_owned(),
+        Some(Resolution::TakeCopy { current: _ }) => copied.to_owned(),
+        Some(Resolution::KeepCurrent { current: _ }) | None => {
             current.unwrap_or_default().to_owned()
         }
     }

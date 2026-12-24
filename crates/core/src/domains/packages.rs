@@ -6,10 +6,10 @@ mod tests;
 
 use std::borrow::Cow;
 
-use toolbox_plan::{PackageName, PlannedAction, RootAction, Toggle};
+use toolbox_plan::{PackageName, PlannedAction, RootAction, TargetList, Toggle};
 use toolbox_state::parts::InstalledPackages;
 
-use super::{on_off, toggled};
+use super::{split, toggled};
 use crate::SummaryCode;
 use crate::domain::{Domain, Stage, Staged, Summary};
 
@@ -25,6 +25,7 @@ impl Domain for Packages {
 
     const ID: &'static str = "packages";
     const STAGE: Stage = Stage::PACKAGES;
+    const SHOWN_IS_DONE: bool = true;
     const CODES: &'static [SummaryCode] =
         &[SummaryCode::PackageInstall, SummaryCode::PackageRemove];
 
@@ -33,17 +34,26 @@ impl Domain for Packages {
     }
 
     /// Removals first: a replacement must not conflict with what it
-    /// replaces.
+    /// replaces. It is downloaded before them, so a swap whose download
+    /// fails keeps the old package.
     fn plan(changes: &[(&PackageName, &Toggle)]) -> Vec<Staged> {
-        on_off(
-            changes,
-            (Self::STAGE, |packages| {
-                PlannedAction::Root(RootAction::RemovePackages { packages })
+        let (installs, removals) = split(changes);
+        let installs = TargetList::new(installs).ok();
+        let removals = TargetList::new(removals).ok();
+        let download = installs.clone().zip(removals.clone());
+
+        [
+            download.map(|(packages, removed)| {
+                let action = RootAction::DownloadPackages { packages, removed };
+                (Stage::DOWNLOADS, action)
             }),
-            (Self::STAGE, |packages| {
-                PlannedAction::Root(RootAction::InstallPackages { packages })
-            }),
-        )
+            removals.map(|packages| (Self::STAGE, RootAction::RemovePackages { packages })),
+            installs.map(|packages| (Self::STAGE, RootAction::InstallPackages { packages })),
+        ]
+        .into_iter()
+        .flatten()
+        .map(|(stage, action)| Staged::at(stage, PlannedAction::Root(action)))
+        .collect()
     }
 
     fn key(item: &Self::Item) -> Cow<'_, str> {

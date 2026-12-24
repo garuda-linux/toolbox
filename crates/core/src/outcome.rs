@@ -6,6 +6,8 @@
 #[cfg(test)]
 mod tests;
 
+use std::collections::BTreeMap;
+
 use serde::{Deserialize, Serialize};
 use toolbox_plan::StepId;
 
@@ -14,27 +16,59 @@ use toolbox_plan::StepId;
 pub enum Outcome {
     #[default]
     Untried,
+    /// The apply ended before the first step of the change started. Only the
+    /// window that ran it says so, the saved queue holds it as untried.
+    NotRun,
     Succeeded,
-    /// `step` is the first step of the change's domain that did not end
-    /// well. A probe that sees the wish does not drop such a change.
+    /// `step` is the first step of the change that did not end well. A probe
+    /// that sees the wish drops such a change only with
+    /// [`crate::Domain::SHOWN_IS_DONE`].
     Failed {
         step: StepId,
     },
 }
 
 impl Outcome {
-    pub const fn is_untried(&self) -> bool {
-        matches!(self, Self::Untried)
+    /// Whether the saved queue leaves it out.
+    pub const fn is_unsaved(&self) -> bool {
+        matches!(self, Self::Untried | Self::NotRun)
     }
 
     pub const fn is_failed(&self) -> bool {
         matches!(self, Self::Failed { step: _ })
     }
+
+    /// After the change's first step.
+    const fn first(step: StepId, end: StepEnd) -> Self {
+        match end {
+            StepEnd::Well => Self::Succeeded,
+            StepEnd::Badly => Self::Failed { step },
+            StepEnd::NeverRan => Self::NotRun,
+        }
+    }
+
+    /// After one more step of the change.
+    const fn then(self, step: StepId, end: StepEnd) -> Self {
+        match (self, end) {
+            (Self::Succeeded, StepEnd::Badly | StepEnd::NeverRan) => Self::Failed { step },
+            (earlier, _) => earlier,
+        }
+    }
 }
 
-/// Which queued changes each step of a plan carries out. A domain plans
-/// its changes together (one `locale-gen` for every locale), so each of
-/// its steps belongs to all of them.
+/// How a step of an apply went for the changes it carries out.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum StepEnd {
+    /// It succeeded or found nothing to do.
+    Well,
+    Badly,
+    /// The apply ended before the step started.
+    NeverRan,
+}
+
+/// Which queued changes each step of a plan carries out. A domain may plan
+/// its changes together (one `locale-gen` for every locale), and such a
+/// step is each one's.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Owners {
     domains: Vec<Owner>,
@@ -43,25 +77,24 @@ pub struct Owners {
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct Owner {
     domain: &'static str,
-    keys: Vec<String>,
-    steps: Vec<StepId>,
+    /// Every step of the domain with the keys of the changes that need it.
+    steps: Vec<(StepId, Vec<String>)>,
 }
 
 impl Owners {
-    /// From each step's domain and the keys each domain had queued.
+    /// From each step with its domain and the keys of the changes it
+    /// carries out.
     pub(crate) fn new(
-        steps: impl IntoIterator<Item = (StepId, &'static str)>,
-        keys: impl Fn(&'static str) -> Vec<String>,
+        steps: impl IntoIterator<Item = (StepId, &'static str, Vec<String>)>,
     ) -> Self {
         let mut domains: Vec<Owner> = Vec::new();
 
-        for (step, domain) in steps {
+        for (step, domain, keys) in steps {
             match domains.iter_mut().find(|owner| owner.domain == domain) {
-                Some(owner) => owner.steps.push(step),
+                Some(owner) => owner.steps.push((step, keys)),
                 None => domains.push(Owner {
                     domain,
-                    keys: keys(domain),
-                    steps: vec![step],
+                    steps: vec![(step, keys)],
                 }),
             }
         }
@@ -69,21 +102,27 @@ impl Owners {
         Self { domains }
     }
 
-    /// Each domain, its keys and their outcome when `ended_well` names
-    /// the steps that succeeded or found nothing to do.
+    /// The domain and key of each change with its outcome when the steps
+    /// went as `end` tells.
     pub(crate) fn outcomes(
         &self,
-        ended_well: impl Fn(StepId) -> bool,
-    ) -> impl Iterator<Item = (&'static str, &[String], Outcome)> {
-        self.domains.iter().map(move |owner| {
-            let outcome = owner
-                .steps
-                .iter()
-                .copied()
-                .find(|step| !ended_well(*step))
-                .map_or(Outcome::Succeeded, |step| Outcome::Failed { step });
+        end: impl Fn(StepId) -> StepEnd,
+    ) -> impl Iterator<Item = (&'static str, &str, Outcome)> {
+        self.domains.iter().flat_map(move |owner| {
+            let mut outcomes: BTreeMap<&str, Outcome> = BTreeMap::new();
+            for (step, keys) in &owner.steps {
+                let end = end(*step);
+                for key in keys {
+                    outcomes
+                        .entry(key)
+                        .and_modify(|outcome| *outcome = outcome.then(*step, end))
+                        .or_insert_with(|| Outcome::first(*step, end));
+                }
+            }
 
-            (owner.domain, owner.keys.as_slice(), outcome)
+            outcomes
+                .into_iter()
+                .map(|(key, outcome)| (owner.domain, key, outcome))
         })
     }
 }

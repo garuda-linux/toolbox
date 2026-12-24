@@ -4,6 +4,7 @@ mod tests;
 pub mod ids;
 pub mod opening;
 pub mod page;
+mod run_task;
 
 use std::borrow::Cow;
 use std::sync::LazyLock;
@@ -16,14 +17,15 @@ use toolbox_plan::{
 use toolbox_state::parts::InstalledPackages;
 
 use self::page::upgrader;
+pub use self::run_task::RunTask;
 use crate::domain::{Domain, Stage, Staged, Summary};
 use crate::features::live::plan_chroot;
 use crate::{ChangeSet, Snapshot, SummaryCode};
 
-pub static GARUDA_UPDATE_PACKAGE: LazyLock<PackageName> =
+static GARUDA_UPDATE_PACKAGE: LazyLock<PackageName> =
     LazyLock::new(|| const { KnownPackage::new("garuda-update") }.name());
 
-pub static GARUDA_HEALTH_PACKAGE: LazyLock<PackageName> =
+static GARUDA_HEALTH_PACKAGE: LazyLock<PackageName> =
     LazyLock::new(|| const { KnownPackage::new("garuda-health") }.name());
 
 pub static RATE_MIRRORS_PACKAGE: LazyLock<PackageName> =
@@ -39,7 +41,8 @@ const CLEANUP: Stage = Stage::USER_SESSION.before(50);
 pub const CLEANUP_OPERATIONS: [Operation; 2] =
     [Operation::RemoveOrphans, Operation::CleanPackageCache];
 
-/// A second upgrade replaces the queued one, so the Review page lists one row and its key removes it.
+/// A second upgrade replaces the queued one, so the list of changes has one
+/// row and its key removes it.
 ///
 /// Its [`Operation`] is the task without its data. The variant order is
 /// the run order: keys and the lock first, so the upgrade can work, then
@@ -82,6 +85,14 @@ pub enum RunNow {
     Chroot,
 }
 
+/// What the system holds that a clean-up removes, `None` where unread.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Leftovers {
+    pub orphans: Option<usize>,
+    /// Whether `/var/lib/pacman/db.lck` is there.
+    pub database_lock: Option<bool>,
+}
+
 impl Operation {
     const fn stage(self) -> Stage {
         match self {
@@ -92,13 +103,19 @@ impl Operation {
         }
     }
 
+    /// Whether a system with `leftovers` is known to give it nothing to do.
+    pub const fn needless(self, leftovers: Leftovers) -> bool {
+        match self {
+            Self::RemoveOrphans => matches!(leftovers.orphans, Some(0)),
+            Self::RemoveDatabaseLock => matches!(leftovers.database_lock, Some(false)),
+            Self::RefreshKeyring | Self::UpgradeSystem | Self::CleanPackageCache => false,
+        }
+    }
+
     /// Removing orphans and cleaning the cache take what no later click
     /// brings back.
     pub const fn asks_first(self) -> bool {
-        match self {
-            Self::RemoveOrphans | Self::CleanPackageCache => true,
-            Self::RefreshKeyring | Self::RemoveDatabaseLock | Self::UpgradeSystem => false,
-        }
+        self.question_id().is_some()
     }
 
     pub const fn task(self, upgrader: Upgrader) -> Task {
@@ -112,7 +129,7 @@ impl Operation {
     }
 
     /// The code of its sentence, spelled as its key.
-    pub const fn code(self) -> SummaryCode {
+    const fn code(self) -> SummaryCode {
         match self {
             Self::RefreshKeyring => SummaryCode::RefreshKeyring,
             Self::RemoveDatabaseLock => SummaryCode::RemoveDatabaseLock,
@@ -128,7 +145,7 @@ impl Task {
         self.into()
     }
 
-    pub const fn action(self) -> RootAction {
+    const fn action(self) -> RootAction {
         match self {
             Self::RefreshKeyring => RootAction::RefreshKeyring,
             Self::RemoveDatabaseLock => RootAction::RemoveDatabaseLock,
@@ -171,11 +188,6 @@ pub struct Operations;
 impl Operations {
     pub(crate) fn want(changes: &mut ChangeSet, task: Task, snapshot: &Snapshot) {
         changes.want::<Self>(task.operation(), task, snapshot);
-    }
-
-    /// Takes the queued `operation` back.
-    pub(crate) fn unqueue(changes: &mut ChangeSet, operation: Operation) {
-        changes.remove::<Self>(&operation);
     }
 }
 
@@ -229,9 +241,8 @@ impl Domain for Operations {
     }
 }
 
-/// A graphical program the page starts detached, as the user.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, strum::IntoStaticStr, strum::VariantArray)]
-#[strum(serialize_all = "kebab-case")]
+/// A program the page starts detached, as the user.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, strum::VariantArray)]
 pub enum Tool {
     ArchMirrors,
     BtrfsAssistant,
@@ -240,10 +251,6 @@ pub enum Tool {
 }
 
 impl Tool {
-    pub fn id(self) -> &'static str {
-        self.into()
-    }
-
     pub const fn program(self) -> &'static str {
         match self {
             Self::ArchMirrors => "/usr/bin/reflector-simple",
@@ -326,8 +333,8 @@ pub(crate) fn plan_aur_upgrade() -> Plan {
 
 pub fn upgrade_queued(changes: &ChangeSet) -> bool {
     changes
-        .queued_iter::<Operations>()
-        .any(|(operation, _)| *operation == Operation::UpgradeSystem)
+        .wish::<Operations>(&Operation::UpgradeSystem)
+        .is_some()
 }
 
 pub fn cleanup_queued(changes: &ChangeSet) -> bool {
@@ -337,11 +344,7 @@ pub fn cleanup_queued(changes: &ChangeSet) -> bool {
 }
 
 pub fn queue_upgrade(wish: Toggle, changes: &mut ChangeSet, snapshot: &Snapshot, program: Program) {
-    if wish.is_on() {
-        Operations::want(changes, upgrade(snapshot, program), snapshot);
-    } else {
-        changes.remove::<Operations>(&Operation::UpgradeSystem);
-    }
+    queue(upgrade(snapshot, program), wish, changes, snapshot);
 }
 
 fn upgrade(snapshot: &Snapshot, program: Program) -> Task {
@@ -356,6 +359,6 @@ pub fn queue(task: Task, wish: Toggle, changes: &mut ChangeSet, snapshot: &Snaps
     if wish.is_on() {
         Operations::want(changes, task, snapshot);
     } else {
-        Operations::unqueue(changes, task.operation());
+        changes.remove::<Operations>(&task.operation());
     }
 }

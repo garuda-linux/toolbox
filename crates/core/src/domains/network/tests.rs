@@ -1,23 +1,15 @@
-use toolbox_plan::{DnsProvider, PackageName, PlannedAction, RootAction, TargetList, WifiBackend};
+use toolbox_plan::{DnsProvider, PlannedAction, RootAction, TargetList, WifiBackend};
 
 use super::{CurrentDns, CurrentWifiBackend, Dns, WifiBackends};
 use crate::domain::Summary;
-use crate::test_support::{failed_at, outcomes, stopped_at};
-use crate::{ChangeSet, Single, Snapshot, SummaryCode, plan};
+use crate::test_support::{actions, failed_at, outcomes, package, stopped_at};
+use crate::{ChangeSet, Single, Snapshot, SummaryCode};
 
 fn snapshot() -> Snapshot {
     let mut snapshot = Snapshot::default();
-    snapshot.insert(CurrentDns(DnsProvider::Default));
+    snapshot.insert(CurrentDns::Provider(DnsProvider::Default));
     snapshot.insert(CurrentWifiBackend(WifiBackend::WpaSupplicant));
     snapshot
-}
-
-fn shown(changes: &ChangeSet) -> Vec<PlannedAction> {
-    plan(changes)
-        .steps()
-        .iter()
-        .map(|step| step.action.clone())
-        .collect()
 }
 
 fn root(action: RootAction) -> PlannedAction {
@@ -39,7 +31,7 @@ fn a_dns_provider_is_one_root_action() {
     changes.want::<Dns>(Single, DnsProvider::Quad9, &snapshot());
 
     assert_eq!(
-        shown(&changes),
+        actions(&changes),
         [root(RootAction::SetDns {
             provider: DnsProvider::Quad9
         })]
@@ -56,10 +48,10 @@ fn switching_to_iwd_installs_it_first() {
     changes.want::<WifiBackends>(Single, WifiBackend::Iwd, &snapshot());
 
     assert_eq!(
-        shown(&changes),
+        actions(&changes),
         [
             root(RootAction::InstallPackages {
-                packages: TargetList::new([PackageName::new("iwd").unwrap()]).unwrap(),
+                packages: TargetList::new([package("iwd")]).unwrap(),
             }),
             root(RootAction::SetWifiBackend {
                 backend: WifiBackend::Iwd,
@@ -76,7 +68,7 @@ fn switching_back_needs_no_package() {
     changes.want::<WifiBackends>(Single, WifiBackend::WpaSupplicant, &snapshot);
 
     assert_eq!(
-        shown(&changes),
+        actions(&changes),
         [root(RootAction::SetWifiBackend {
             backend: WifiBackend::WpaSupplicant
         })]
@@ -93,7 +85,7 @@ fn the_wifi_switch_runs_after_dns_and_the_services() {
     changes.want::<WifiBackends>(Single, WifiBackend::Iwd, &snapshot());
     changes.want::<Dns>(Single, DnsProvider::Google, &snapshot());
 
-    let shown = shown(&changes);
+    let shown = actions(&changes);
 
     assert_eq!(
         shown.first(),
@@ -118,7 +110,7 @@ fn a_failed_dns_step_keeps_the_provider_queued() {
 
     stopped_at(&mut changes, 1);
     let mut written = snapshot();
-    written.insert(CurrentDns(DnsProvider::Quad9));
+    written.insert(CurrentDns::Provider(DnsProvider::Quad9));
     changes.reconcile(&written);
 
     assert_eq!(outcomes(&changes), [("dns".to_owned(), failed_at(1))]);

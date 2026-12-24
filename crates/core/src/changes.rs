@@ -1,5 +1,5 @@
-//! The user's wishes that differ from the system: the queue the Review
-//! page shows and Apply turns into a plan. One queue per [`Domain`],
+//! The user's wishes that differ from the system: the queue the list
+//! of changes shows and Apply turns into a plan. One queue per [`Domain`],
 //! created on first use, so new domains need no registration here.
 
 mod queue;
@@ -15,7 +15,8 @@ use toolbox_plan::{PlannedAction, StepId};
 
 use crate::Snapshot;
 use crate::domain::{ChangeView, Domain, Staged};
-use crate::outcome::{Outcome, Owners};
+use crate::domains::carried_by_builds;
+use crate::outcome::{Outcome, Owners, StepEnd};
 use crate::saved::{SAVED_VERSION, SavedChanges};
 
 #[derive(Default)]
@@ -86,6 +87,38 @@ impl ChangeSet {
         }
     }
 
+    /// Takes the change of `item` out while `check` judges it against the
+    /// rest of the queue, and puts it back as it was, its outcome
+    /// included, when `check` allows it. A failed change stays queued
+    /// even when the system shows its wish.
+    ///
+    /// # Errors
+    ///
+    /// The refusal of `check`, and then the change is gone.
+    pub(crate) fn recheck<D, R>(
+        &mut self,
+        item: &D::Item,
+        check: impl FnOnce(&D::Wish, &Self) -> Result<(), R>,
+    ) -> Result<(), R>
+    where
+        D: Domain,
+    {
+        let Some(entry) = self
+            .queue_mut::<D>()
+            .and_then(|queue| queue.changes.remove(item))
+        else {
+            return Ok(());
+        };
+
+        check(&entry.wish, self)?;
+
+        if let Some(queue) = self.queue_mut::<D>() {
+            queue.changes.insert(item.clone(), entry);
+        }
+
+        Ok(())
+    }
+
     pub fn wish<D>(&self, item: &D::Item) -> Option<&D::Wish>
     where
         D: Domain,
@@ -138,17 +171,21 @@ impl ChangeSet {
     }
 
     /// Drops every change the system now fulfils, after an apply or when
-    /// something outside the app changed the system. A change whose last
-    /// apply failed stays: its first step may show the wish while a later
-    /// one never ran.
+    /// something outside the app changed the system. A change whose last apply
+    /// failed stays: its first step may show the wish while a later one never
+    /// ran. Domains with [`Domain::SHOWN_IS_DONE`] are the exception.
     pub fn reconcile(&mut self, snapshot: &Snapshot) {
+        #[expect(
+            clippy::iter_over_hash_type,
+            reason = "each queue looks at its own changes alone"
+        )]
         for queue in self.queues.values_mut() {
             queue.reconcile(snapshot);
         }
     }
 
     /// Drops each [`Domain::ONE_OFF`] change whose actions are all in
-    /// `done`, the succeeded steps. No probe sees that such work ran, so
+    /// `done`, the steps that ended well. No probe sees that such work ran, so
     /// after an apply that stopped early this keeps the rest for a retry.
     pub fn drop_done_one_offs(&mut self, done: &[PlannedAction]) {
         for queue in self.queues.values_mut().filter(|queue| queue.one_off()) {
@@ -157,14 +194,12 @@ impl ChangeSet {
     }
 
     /// Records how the plan `owners` came with ended for each change it
-    /// carried out. `ended_well` names the steps that succeeded or found
-    /// nothing to do.
-    pub fn finished(&mut self, owners: &Owners, ended_well: impl Fn(StepId) -> bool) {
-        for (domain, keys, outcome) in owners.outcomes(ended_well) {
+    /// carried out, `end` how each step did. One that failed before stays
+    /// failed when none of its steps ran.
+    pub fn finished(&mut self, owners: &Owners, end: impl Fn(StepId) -> StepEnd) {
+        for (domain, key, outcome) in owners.outcomes(end) {
             if let Some(queue) = self.queue_of_mut(domain) {
-                for key in keys {
-                    queue.set_outcome(key, outcome);
-                }
+                queue.set_outcome(key, outcome);
             }
         }
     }
@@ -203,11 +238,15 @@ impl ChangeSet {
     /// own stage. Ties keep the order of the domains (stage, then id) and
     /// of each domain's plan.
     pub(crate) fn actions(&self) -> Vec<(&'static str, PlannedAction)> {
+        let elsewhere = carried_by_builds(self);
         let mut staged: Vec<(&'static str, Staged)> = self
             .in_plan_order()
             .flat_map(|queue| {
                 let domain = queue.domain();
-                queue.plan().into_iter().map(move |step| (domain, step))
+                queue
+                    .plan(&elsewhere)
+                    .into_iter()
+                    .map(move |step| (domain, step))
             })
             .collect();
 
@@ -218,11 +257,13 @@ impl ChangeSet {
             .collect()
     }
 
-    pub(crate) fn keys(&self, domain: &str) -> Vec<String> {
+    /// The changes of `domain` that `action` of its plan carries out.
+    pub(crate) fn keys_of(&self, domain: &str, action: &PlannedAction) -> Vec<String> {
+        let elsewhere = carried_by_builds(self);
         self.queues
             .values()
             .filter(|queue| queue.domain() == domain)
-            .flat_map(|queue| queue.keys())
+            .flat_map(|queue| queue.keys_of(action, &elsewhere))
             .collect()
     }
 

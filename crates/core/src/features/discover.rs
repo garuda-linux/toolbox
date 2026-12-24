@@ -33,7 +33,7 @@ pub struct Apps {
 
 /// An app's texts folded the way [`Needle`] compares, made once: a
 /// search and a sort then need no new string per app and keystroke.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct Folded {
     title: String,
     /// Title, description and packages, a line each.
@@ -63,6 +63,11 @@ impl Apps {
         Self { catalogs, folded }
     }
 
+    /// The category catalogs, in page order.
+    pub fn catalogs(&self) -> &[ToggleCatalog] {
+        &self.catalogs
+    }
+
     pub fn all(&self) -> impl Iterator<Item = Hit<'_>> {
         entries(&self.catalogs)
             .zip(&self.folded)
@@ -84,24 +89,22 @@ impl Apps {
         changes: &ChangeSet,
     ) -> Vec<Category<'_>> {
         let needle = Needle::new(search);
-        let mut tallies: Vec<(&ToggleSection, usize)> = Vec::new();
+        let mut categories: Vec<Category<'_>> = Vec::new();
         for hit in self
             .all()
             .filter(|hit| is_offered(hit.entry, snapshot, changes))
         {
-            let matched = usize::from(hit.matches(&needle));
-            match tallies.last_mut() {
-                Some((section, count)) if core::ptr::eq(*section, hit.category) => {
-                    *count += matched;
-                }
-                _ => tallies.push((hit.category, matched)),
+            let count = usize::from(hit.matches(&needle));
+            match categories.last_mut() {
+                Some(last) if core::ptr::eq(last.section, hit.category) => last.count += count,
+                _ => categories.push(Category {
+                    section: hit.category,
+                    count,
+                }),
             }
         }
 
-        tallies
-            .into_iter()
-            .map(|(section, count)| Category { section, count })
-            .collect()
+        categories
     }
 
     /// The offered apps of `category` (`None` for every category) that
@@ -153,25 +156,18 @@ impl Apps {
             .find(|catalog| catalog.entry(id).is_some())
             .ok_or_else(|| toggles::Refusal::Unknown.of_entry(id))?;
 
-        toggles::toggle(catalog, id, wish, snapshot, changes)
+        // No app conflicts with another, so no rival stays on.
+        toggles::toggle(catalog, id, wish, snapshot, changes).map(drop)
     }
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, strum::IntoStaticStr)]
-#[strum(serialize_all = "kebab-case")]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum AppOrder {
-    /// By name without regard to case, which is also how a search over
-    /// several categories mixes them.
+    /// By name without regard to case.
     #[default]
     Name,
     /// Installed or queued apps first, each group by name.
     Selected,
-}
-
-impl AppOrder {
-    pub fn as_str(self) -> &'static str {
-        self.into()
-    }
 }
 
 impl Folded {
@@ -191,7 +187,7 @@ impl Folded {
 impl Hit<'_> {
     /// Whether the app's title, description or one of its packages holds
     /// `needle`.
-    pub fn matches(&self, needle: &Needle) -> bool {
+    fn matches(&self, needle: &Needle) -> bool {
         self.folded.text.contains(needle.as_str())
     }
 

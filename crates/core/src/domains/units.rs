@@ -13,8 +13,6 @@ use super::{on_off, toggled};
 use crate::SummaryCode;
 use crate::domain::{Domain, Stage, Staged, Summary};
 
-/// The user's teardown runs before the system's, so the root steps of an
-/// apply stay one batch behind one password.
 pub(super) const USER_TEARDOWN: Stage = Stage::TEARDOWN.before(10);
 
 /// Disabling runs at [`Stage::TEARDOWN`]: `systemctl disable` fails for a
@@ -34,6 +32,7 @@ impl Domain for SystemUnits {
 
     const ID: &'static str = "units";
     const STAGE: Stage = Stage::SERVICES;
+    const SHOWN_IS_DONE: bool = true;
     const CODES: &'static [SummaryCode] = &[SummaryCode::UnitDisable, SummaryCode::UnitEnable];
 
     fn is_satisfied(item: &UnitName, wish: &Toggle, state: &EnabledUnits) -> bool {
@@ -75,6 +74,7 @@ impl Domain for UserUnits {
 
     const ID: &'static str = "user-units";
     const STAGE: Stage = Stage::USER_SESSION.after(1);
+    const SHOWN_IS_DONE: bool = true;
     const CODES: &'static [SummaryCode] =
         &[SummaryCode::UserUnitDisable, SummaryCode::UserUnitEnable];
 

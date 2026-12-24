@@ -10,7 +10,7 @@ use super::{
 };
 use crate::features::boot::tests::{system, with_plymouth};
 use crate::features::boot::{
-    Flag, Machine, plymouth_queued, set, set_flag, set_plymouth_theme, set_remember,
+    Flag, Machine, PictureSource, plymouth_queued, set, set_flag, set_plymouth_theme, set_remember,
 };
 use crate::test_support::plymouth_theme;
 use crate::{ChangeSet, Snapshot};
@@ -105,7 +105,7 @@ fn a_grub_system_shows_its_file_and_menu() {
     assert!(!is_queued(&changes, GrubKey::Theme));
     assert_eq!(page.background(), None);
     assert!(!is_queued(&changes, GrubKey::Background));
-    assert!(!page.background_from_theme());
+    assert_eq!(page.background_source(), PictureSource::Own);
 }
 
 #[test]
@@ -169,7 +169,7 @@ fn a_grub_system_without_plymouth_has_no_themes() {
 
     assert!(!plymouth_installed(&snapshot));
     assert!(!plymouth_queued(&changes));
-    assert_eq!(plymouth_themes(&snapshot), Vec::<String>::new());
+    assert_eq!(plymouth_themes(&snapshot), []);
     assert_eq!(plymouth_current(&snapshot), None);
     assert_eq!(plymouth_theme_queued(&changes), None);
 }
@@ -220,34 +220,15 @@ fn queued_changes_show_on_top() {
     );
     assert!(plymouth_installed(&state));
     assert!(!plymouth_queued(&changes));
-    assert_eq!(plymouth_themes(&state), ["bgrt", "spinner"]);
+    assert_eq!(
+        plymouth_themes(&state),
+        [plymouth_theme("bgrt"), plymouth_theme("spinner")]
+    );
     assert_eq!(plymouth_current(&state), Some(plymouth_theme("bgrt")));
     assert_eq!(
         plymouth_theme_queued(&changes),
         Some(plymouth_theme("spinner"))
     );
-}
-
-#[test]
-fn the_free_list_hides_both_sysrq_spellings_but_keeps_other_mitigations() {
-    let snapshot = system(
-        &edited(
-            COMMAND_LINE,
-            "GRUB_CMDLINE_LINUX_DEFAULT=\"sysrq mitigations=auto,nosmt loglevel=3\"",
-        ),
-        &[],
-    );
-
-    let changes = ChangeSet::default();
-
-    assert_eq!(
-        Page::read(&snapshot, &changes).parameter_items(),
-        ["mitigations=auto,nosmt", "loglevel=3"]
-    );
-    assert!(!Page::read(&snapshot, &changes).flag(Flag::Quiet));
-    assert!(!Page::read(&snapshot, &changes).flag(Flag::Splash));
-    assert!(!Page::read(&snapshot, &changes).flag(Flag::MitigationsOff));
-    assert!(Page::read(&snapshot, &changes).flag(Flag::SysRq));
 }
 
 #[test]
@@ -341,7 +322,10 @@ fn a_menu_picture_line_shows_the_picture_of_its_theme() {
         Page::read(&snapshot, &changes).background(),
         Some("/usr/share/grub/themes/garuda/background.png")
     );
-    assert!(Page::read(&snapshot, &changes).background_from_theme());
+    assert_eq!(
+        Page::read(&snapshot, &changes).background_source(),
+        PictureSource::Theme
+    );
 }
 
 #[test]

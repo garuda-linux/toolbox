@@ -1,47 +1,46 @@
-//! The guards for a queue that came from disk. It was restored before
-//! the system was known, so nothing checked it.
+//! The guards of restored account changes.
 
-use toolbox_plan::Toggle;
+use toolbox_plan::GroupName;
 use toolbox_state::accounts::{AccountLockFlags, CurrentUser};
 
-use super::guards::{is_current, lockable, removable, removable_group, takes_last_admin};
-use super::home::is_taken;
-use super::{Accounts, Refusal, accounts, editable, membership_allowed, shell_is_listed};
+use super::guards::{lockable, removable, removable_group, takes_last_admin};
+use super::home::check_home;
+use super::{Accounts, Refusal, accounts, editable, listed_shell, membership_ruled};
 use crate::domains::{
-    AccountLocks, FullNames, Groups, HomeFolders, LoginShells, RemovedGroups, RemovedUsers,
+    AccountLocks, FullNames, Groups, HomeFolders, LoginShells, NewGroups, RemovedGroups,
+    RemovedUsers,
 };
-use crate::features::{RefusalText as _, drop_refused};
-use crate::{ChangeSet, Queued, Snapshot};
+use crate::features::packages::queue::brings_packages;
+use crate::features::{Rejected, Why, reject, reject_refused};
+use crate::{ChangeSet, Snapshot};
 
 /// Drops every queued removal, leave and account detail the page would
 /// refuse. The locks wait for their flags in [`recheck_locks`].
 ///
-/// Returns how many went, `None` without the account files or the current
-/// user: nothing can be checked then and everything stays.
-pub fn recheck(changes: &mut ChangeSet, snapshot: &Snapshot) -> Option<usize> {
+/// `None` without the account files or the current user: nothing can be
+/// checked then and everything stays.
+pub fn recheck(changes: &mut ChangeSet, snapshot: &Snapshot) -> Option<Vec<Rejected>> {
     let accounts = accounts(snapshot).ok()?;
     snapshot.part::<CurrentUser>()?;
 
-    Some(
-        removals(changes, snapshot)
-            + admin_leaves(changes, snapshot)
-            + texts(changes, snapshot, accounts),
-    )
+    let mut dropped = removals(changes, snapshot);
+    dropped.extend(admin_leaves(changes, snapshot));
+    dropped.extend(texts(changes, snapshot, accounts));
+    Some(dropped)
 }
 
-fn removals(changes: &mut ChangeSet, snapshot: &Snapshot) -> usize {
-    let mut dropped = 0;
+fn removals(changes: &mut ChangeSet, snapshot: &Snapshot) -> Vec<Rejected> {
+    let mut dropped = Vec::new();
 
-    for (user, home) in changes.queued::<RemovedUsers>() {
+    for (user, removal) in changes.queued::<RemovedUsers>() {
         // Its own removal would hide the user from the count of admins.
-        changes.remove::<RemovedUsers>(&user);
+        let checked = changes.recheck::<RemovedUsers, _>(&user, |_, changes| {
+            removable(&user, removal.home, changes, snapshot)
+        });
 
-        match removable(&user, changes, snapshot) {
-            Ok(()) => changes.want::<RemovedUsers>(user, home, snapshot),
-            Err(refusal) => {
-                warn("removal of", user.as_str(), refusal);
-                dropped += 1;
-            }
+        if let Err(refusal) = checked {
+            let why = Why::of(refusal, user.as_str());
+            dropped.push(reject::<RemovedUsers>(changes, &user, &removal, why));
         }
     }
 
@@ -51,64 +50,96 @@ fn removals(changes: &mut ChangeSet, snapshot: &Snapshot) -> usize {
 /// Drops the removals and admin-group leaves the lock flags now refuse,
 /// then the queued locks the page would refuse.
 ///
-/// Returns how many went, `None` without the account files, the current
-/// user or the lock flags: nothing can be checked then and all stays.
-pub fn recheck_locks(changes: &mut ChangeSet, snapshot: &Snapshot) -> Option<usize> {
+/// `None` without the account files, the current user or the lock flags:
+/// nothing can be checked then and all stays.
+pub fn recheck_locks(changes: &mut ChangeSet, snapshot: &Snapshot) -> Option<Vec<Rejected>> {
     accounts(snapshot).ok()?;
     snapshot.part::<CurrentUser>()?;
     snapshot.part::<AccountLockFlags>()?;
 
     // A lock is easily undone and a removal is not, so where they compete
     // for the last unlocked admin the removal is the one dropped.
-    Some(removals(changes, snapshot) + admin_leaves(changes, snapshot) + locks(changes, snapshot))
+    let mut dropped = removals(changes, snapshot);
+    dropped.extend(admin_leaves(changes, snapshot));
+    dropped.extend(locks(changes, snapshot));
+    Some(dropped)
 }
 
 /// Drops every queued membership and group removal the page would
-/// refuse: root, an unknown user, a primary group, a system group.
+/// refuse: root, an unknown user, a primary group, a system group. A
+/// membership of an unknown group goes too, unless something queued may
+/// create the group.
 ///
-/// Returns how many went, `None` without the account files.
-pub fn recheck_groups(changes: &mut ChangeSet, snapshot: &Snapshot) -> Option<usize> {
+/// `None` without the account files.
+pub fn recheck_groups(changes: &mut ChangeSet, snapshot: &Snapshot) -> Option<Vec<Rejected>> {
     let accounts = accounts(snapshot).ok()?;
 
-    Some(memberships(changes, snapshot) + removed_groups(changes, accounts))
+    let mut dropped = memberships(changes, accounts, snapshot);
+    dropped.extend(removed_groups(changes, accounts));
+    Some(dropped)
 }
 
-fn memberships(changes: &mut ChangeSet, snapshot: &Snapshot) -> usize {
-    let mut dropped = 0;
+fn memberships(changes: &mut ChangeSet, accounts: &Accounts, snapshot: &Snapshot) -> Vec<Rejected> {
+    let mut dropped = Vec::new();
 
-    for (membership, wish) in changes.queued::<Groups>() {
+    for (membership, queued) in changes.queued::<Groups>() {
         // Counted as queued, a leave of an admin group takes itself for
         // the last admin's.
-        changes.remove::<Groups>(&membership);
+        let checked = changes.recheck::<Groups, _>(&membership, |wish, changes| {
+            membership_ruled(&membership, *wish, changes, snapshot)?;
 
-        match membership_allowed(&membership, wish, changes, snapshot) {
-            Ok(()) => changes.want::<Groups>(membership, wish, snapshot),
-            Err(refusal) => {
-                warn("membership of", membership.user.as_str(), refusal);
-                dropped += 1;
+            if wish.is_on() && !will_exist(&membership.group, changes, accounts) {
+                return Err(Refusal::UnknownGroup);
             }
+
+            Ok(())
+        });
+
+        if let Err(refusal) = checked {
+            // The text names the group only where its rule is the group's.
+            let of_group = matches!(
+                refusal,
+                Refusal::PrimaryGroup | Refusal::SystemGroup | Refusal::UnknownGroup
+            );
+
+            let name = if of_group {
+                membership.group.as_str()
+            } else {
+                membership.user.as_str()
+            };
+
+            let why = Why::of(refusal, name);
+            dropped.push(reject::<Groups>(changes, &membership, &queued, why));
         }
     }
 
     dropped
 }
 
-fn removed_groups(changes: &mut ChangeSet, accounts: &Accounts) -> usize {
-    drop_refused::<RemovedGroups>(changes, "removal of the group", |group, Queued, _| {
-        removable_group(group, accounts).err().map(Refusal::code)
+/// Whether `group` exists or may exist once the queue ran. No database
+/// tells which groups a package creates, so any queued install counts.
+fn will_exist(group: &GroupName, changes: &ChangeSet, accounts: &Accounts) -> bool {
+    accounts.group(group).is_some()
+        || changes.wish::<NewGroups>(group).is_some()
+        || brings_packages(changes)
+}
+
+fn removed_groups(changes: &mut ChangeSet, accounts: &Accounts) -> Vec<Rejected> {
+    reject_refused::<RemovedGroups>(changes, |group, _, _| {
+        let refusal = removable_group(group, accounts).err()?;
+        Some(Why::of(refusal, group.as_str()))
     })
 }
 
-fn locks(changes: &mut ChangeSet, snapshot: &Snapshot) -> usize {
-    drop_refused::<AccountLocks>(changes, "lock change of", |user, wish, changes| {
-        lockable(user, *wish, changes, snapshot)
-            .err()
-            .map(Refusal::code)
+fn locks(changes: &mut ChangeSet, snapshot: &Snapshot) -> Vec<Rejected> {
+    reject_refused::<AccountLocks>(changes, |user, wish, changes| {
+        let refusal = lockable(user, *wish, changes, snapshot).err()?;
+        Some(Why::of(refusal, user.as_str()))
     })
 }
 
-fn admin_leaves(changes: &mut ChangeSet, snapshot: &Snapshot) -> usize {
-    let mut dropped = 0;
+fn admin_leaves(changes: &mut ChangeSet, snapshot: &Snapshot) -> Vec<Rejected> {
+    let mut dropped = Vec::new();
 
     for (membership, wish) in changes.queued::<Groups>() {
         if !membership.group.is_admin() || wish.is_on() {
@@ -116,55 +147,47 @@ fn admin_leaves(changes: &mut ChangeSet, snapshot: &Snapshot) -> usize {
         }
 
         // Counted as a member again, the user shows as the last admin.
-        changes.remove::<Groups>(&membership);
+        let checked = changes.recheck::<Groups, _>(&membership, |_, changes| {
+            if takes_last_admin(&membership.user, Some(&membership), changes, snapshot) {
+                Err(Refusal::LastAdmin)
+            } else {
+                Ok(())
+            }
+        });
 
-        if takes_last_admin(&membership.user, Some(&membership), changes, snapshot) {
-            warn(
-                "leave of an admin group by",
-                membership.user.as_str(),
-                Refusal::LastAdmin,
-            );
-            dropped += 1;
-        } else {
-            changes.want::<Groups>(membership, Toggle::Off, snapshot);
+        if let Err(refusal) = checked {
+            let why = Why::of(refusal, membership.user.as_str());
+            dropped.push(reject::<Groups>(changes, &membership, &wish, why));
         }
     }
 
     dropped
 }
 
-fn warn(what: &str, user: &str, refusal: Refusal) {
-    tracing::warn!("dropped the restored {what} {user}: {}", refusal.code());
-}
-
 /// Drops the account details the page would refuse: root, an unknown user,
-/// a shell `/etc/shells` does not list, the app's own user's home folder
-/// and a home folder another account has.
-fn texts(changes: &mut ChangeSet, snapshot: &Snapshot, accounts: &Accounts) -> usize {
-    let shells = drop_refused::<LoginShells>(changes, "shell change of", |user, shell, _| {
+/// a shell of a system account or one `/etc/shells` does not list, and a
+/// home folder [`check_home`] refuses. Of two accounts queued for one
+/// folder the second keeps it.
+fn texts(changes: &mut ChangeSet, snapshot: &Snapshot, accounts: &Accounts) -> Vec<Rejected> {
+    let shells = reject_refused::<LoginShells>(changes, |user, shell, _| {
         let refusal = match editable(user, accounts) {
             Err(refusal) => refusal,
-            Ok(_) if shell_is_listed(shell, snapshot) => return None,
-            Ok(_) => Refusal::ShellNotListed,
+            Ok(account) if !account.is_regular() => Refusal::OutsideUserRange,
+            Ok(_) => listed_shell(shell, snapshot).err()?,
         };
 
-        Some(refusal.code())
+        Some(Why::of(refusal, user.as_str()))
     });
 
-    let names = drop_refused::<FullNames>(changes, "full name change of", |user, _, _| {
-        editable(user, accounts).err().map(Refusal::code)
+    let names = reject_refused::<FullNames>(changes, |user, _, _| {
+        let refusal = editable(user, accounts).err()?;
+        Some(Why::of(refusal, user.as_str()))
     });
 
-    let homes = drop_refused::<HomeFolders>(changes, "home folder change of", |user, change, _| {
-        let refusal = match editable(user, accounts) {
-            Err(refusal) => refusal,
-            Ok(_) if is_current(user, snapshot) => Refusal::CurrentUser,
-            Ok(_) if is_taken(&change.home, Some(user), accounts) => Refusal::HomeTaken,
-            Ok(_) => return None,
-        };
-
-        Some(refusal.code())
+    let homes = reject_refused::<HomeFolders>(changes, |user, change, changes| {
+        let refusal = check_home(user, change, changes, snapshot).err()?;
+        Some(Why::of(refusal, user.as_str()))
     });
 
-    shells + names + homes
+    shells.into_iter().chain(names).chain(homes).collect()
 }

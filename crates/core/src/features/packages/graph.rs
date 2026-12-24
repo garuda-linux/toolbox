@@ -1,5 +1,6 @@
-//! An estimate for the question before a removal. pacman works out the real set
-//! itself and lists it in the Console.
+//! The installed packages and what they need: orphans, and an estimate of what
+//! a removal takes along. pacman works out the real set itself and lists it in
+//! the Console.
 
 #[cfg(test)]
 mod tests;
@@ -8,6 +9,9 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use toolbox_plan::PackageName;
 use toolbox_state::packages::{InstallReason, LocalNode};
+
+use super::queue::queued_removals;
+use crate::ChangeSet;
 
 const VERSION_MARKS: [char; 3] = ['<', '>', '='];
 
@@ -41,36 +45,24 @@ impl<'local> Graph<'local> {
             }
         }
 
-        let resolve = |dependency: &str| resolve(&by_name, &providers, dependency);
+        let edges = |listed: fn(&LocalNode) -> &[String]| -> Vec<BTreeSet<usize>> {
+            local
+                .iter()
+                .enumerate()
+                .map(|(index, node)| {
+                    listed(node)
+                        .iter()
+                        .flat_map(|dependency| resolve(&by_name, &providers, dependency))
+                        .copied()
+                        .filter(|&other| other != index)
+                        .collect()
+                })
+                .collect()
+        };
 
-        let needs: Vec<BTreeSet<usize>> = local
-            .iter()
-            .enumerate()
-            .map(|(index, node)| {
-                node.depends
-                    .iter()
-                    .flat_map(|dependency| resolve(dependency))
-                    .copied()
-                    .filter(|&needed| needed != index)
-                    .collect()
-            })
-            .collect();
-
+        let needs = edges(|node| &node.depends);
         let users = users_of(&needs, local.len());
-        let wanted: Vec<BTreeSet<usize>> = local
-            .iter()
-            .enumerate()
-            .map(|(index, node)| {
-                node.optional
-                    .iter()
-                    .flat_map(|dependency| resolve(dependency))
-                    .copied()
-                    .filter(|&wanted| wanted != index)
-                    .collect()
-            })
-            .collect();
-
-        let optional_users = users_of(&wanted, local.len());
+        let optional_users = users_of(&edges(|node| &node.optional), local.len());
 
         Self {
             local,
@@ -115,18 +107,18 @@ impl<'local> Graph<'local> {
         found
     }
 }
+
 impl Graph<'_> {
     /// What a removal of `targets` takes along, sorted by name: the
     /// dependencies they pulled in that no package outside the removal
     /// needs, followed through their own dependencies.
-    pub fn takes_along(&self, targets: &[PackageName]) -> Vec<PackageName> {
-        let (graph, local) = (self, self.local);
+    pub(crate) fn takes_along(&self, targets: &[PackageName]) -> Vec<PackageName> {
         let removed: BTreeSet<usize> = targets
             .iter()
-            .filter_map(|target| graph.by_name.get(target.as_str()).copied())
+            .filter_map(|target| self.by_name.get(target.as_str()).copied())
             .collect();
 
-        let mut along = graph.reachable_dependencies(&removed);
+        let mut along = self.reachable_dependencies(&removed);
 
         // Drop what something that stays needs, until nothing changes: a
         // package kept keeps its own dependencies too.
@@ -135,8 +127,7 @@ impl Graph<'_> {
                 .iter()
                 .copied()
                 .filter(|&candidate| {
-                    graph
-                        .users_of(candidate)
+                    self.users_of(candidate)
                         .any(|user| !removed.contains(user) && !along.contains(user))
                 })
                 .collect();
@@ -152,12 +143,27 @@ impl Graph<'_> {
 
         let mut names: Vec<PackageName> = along
             .into_iter()
-            .filter_map(|index| local.get(index).map(|node| node.name.clone()))
+            .filter_map(|index| self.local.get(index).map(|node| node.name.clone()))
             .collect();
 
         names.sort();
-
         names
+    }
+
+    /// What `takes_along` adds for `package` to what the packages in
+    /// `leaving`, which go in the same apply, take along already.
+    fn takes_along_beside(
+        &self,
+        package: &PackageName,
+        leaving: &[PackageName],
+    ) -> Vec<PackageName> {
+        let mut batch = leaving.to_vec();
+        batch.push(package.clone());
+
+        let before = self.takes_along(leaving);
+        let mut along = self.takes_along(&batch);
+        along.retain(|name| !before.contains(name));
+        along
     }
 
     /// The installed packages that need `package`, sorted by name. pacman
@@ -176,8 +182,29 @@ impl Graph<'_> {
         names
     }
 
+    /// Every installed package `package` needs, also through others.
+    pub(super) fn all_needs(&self, package: &PackageName) -> BTreeSet<&PackageName> {
+        let mut found = BTreeSet::new();
+        let mut open: Vec<usize> = self
+            .by_name
+            .get(package.as_str())
+            .copied()
+            .into_iter()
+            .collect();
+
+        while let Some(user) = open.pop() {
+            let needs = self.needs.get(user).into_iter().flatten().copied();
+            open.extend(needs.filter(|&needed| found.insert(needed)));
+        }
+
+        found
+            .into_iter()
+            .filter_map(|index| self.local.get(index).map(|node| &node.name))
+            .collect()
+    }
+
     /// As `pacman -Qdtt` lists them.
-    pub fn orphans(&self) -> BTreeSet<PackageName> {
+    pub(crate) fn orphans(&self) -> BTreeSet<PackageName> {
         self.local
             .iter()
             .enumerate()
@@ -205,6 +232,29 @@ impl Graph<'_> {
                 (!by.is_empty()).then(|| (node.name.clone(), by))
             })
             .collect()
+    }
+}
+
+/// What the question before a removal names. The packages that are queued
+/// for removal already go in the same `pacman -Rns`, so they count as gone.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Removal {
+    pub package: PackageName,
+    pub required: Vec<PackageName>,
+    pub along: Vec<PackageName>,
+}
+
+impl Removal {
+    pub fn of(package: PackageName, graph: &Graph<'_>, changes: &ChangeSet) -> Self {
+        let leaving = queued_removals(changes);
+        let mut required = graph.required_by(&package);
+        required.retain(|name| !leaving.contains(name));
+
+        Self {
+            required,
+            along: graph.takes_along_beside(&package, &leaving),
+            package,
+        }
     }
 }
 

@@ -1,9 +1,9 @@
 //! What a key resolves to: only a file the page shows, never a path a
 //! key's text could climb to.
 
-use toolbox_plan::ConfigFilePath;
+use toolbox_plan::{ConfigEntryLocation, ConfigFilePath};
 
-use super::super::{Target, target};
+use super::super::target;
 use super::{catalog, listing};
 
 #[test]
@@ -14,7 +14,7 @@ fn a_key_resolves_only_to_what_the_page_shows() {
 
     assert_eq!(
         resolve("grub"),
-        Some(Target::Root(
+        Some(ConfigEntryLocation::Root(
             ConfigFilePath::new("/etc/default/grub").unwrap()
         ))
     );
@@ -27,16 +27,11 @@ fn a_key_resolves_only_to_what_the_page_shows() {
         resolve("units/sync.service").unwrap().shown(),
         "~/.config/systemd/user/sync.service"
     );
-    assert_eq!(
-        resolve("units/sync.service").unwrap().file_name(),
-        "sync.service"
-    );
-    assert_eq!(resolve("grub").unwrap().file_name(), "grub");
 
     for key in [
         "",
         "nothing",
-        "grub-cfg",
+        "mkinitcpio",
         "modprobe",
         "modprobe/",
         "modprobe/other.conf",

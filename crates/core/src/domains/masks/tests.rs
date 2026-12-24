@@ -101,6 +101,6 @@ fn queued_masks_survive_a_restart() {
 
     let (restored, problems) = restored(&changes, &snapshot());
 
-    assert_eq!(problems, []);
+    assert!(problems.is_empty(), "{problems:?}");
     assert_eq!(restored.views(), changes.views());
 }

@@ -16,7 +16,7 @@ fn filled<'fields>(
     name: &'fields str,
     full: &'fields str,
     shell: &'fields str,
-    groups: Option<BTreeSet<GroupName>>,
+    groups: BTreeSet<GroupName>,
 ) -> NewAccount<'fields> {
     NewAccount {
         name,
@@ -69,7 +69,7 @@ fn typed_names_get_the_code_of_the_rule_they_break() {
 #[test]
 fn the_add_user_fields_are_checked_field_by_field() {
     let snapshot = snapshot();
-    let empty: Option<BTreeSet<GroupName>> = Some(BTreeSet::new());
+    let empty: BTreeSet<GroupName> = BTreeSet::new();
 
     for (input, code) in [
         (filled("", "", "", empty.clone()), "empty"),
@@ -90,15 +90,9 @@ fn the_add_user_fields_are_checked_field_by_field() {
             "shell-not-listed",
         ),
         (
-            filled(
-                "grace",
-                "",
-                "",
-                Some(BTreeSet::from([group_name("ghosts")])),
-            ),
+            filled("grace", "", "", BTreeSet::from([group_name("ghosts")])),
             "unknown-group",
         ),
-        (filled("grace", "", "", None), "invalid"),
     ] {
         assert_eq!(
             new_account(&input, &snapshot).err().map(RefusalText::code),
@@ -110,7 +104,7 @@ fn the_add_user_fields_are_checked_field_by_field() {
 #[test]
 fn a_checked_add_user_form_builds_the_user() {
     let snapshot = snapshot();
-    let member = Some(BTreeSet::from([group_name("wheel")]));
+    let member = BTreeSet::from([group_name("wheel")]);
     let user = new_account(
         &NewAccount {
             name: "grace",
@@ -134,13 +128,13 @@ fn a_checked_add_user_form_builds_the_user() {
     );
     assert_eq!(user.parts().groups.len(), 1);
     assert_eq!(
-        new_account(&filled("grace", "", "", Some(BTreeSet::new())), &snapshot)
-            .map(|created| created.into_parts().shell),
+        new_account(&filled("grace", "", "", BTreeSet::new()), &snapshot)
+            .map(|created| created.parts().shell.clone()),
         Ok(None)
     );
     assert_eq!(
         new_account(
-            &filled("grace", "", "", Some(BTreeSet::new())),
+            &filled("grace", "", "", BTreeSet::new()),
             &Snapshot::default()
         )
         .err(),
@@ -165,6 +159,7 @@ fn the_add_button_names_the_first_thing_that_holds_it() {
             second,
             password_ok: !first.is_empty() && first == second,
             rest_ok: true,
+            kind: AccountKind::Person,
         }
     }
 
@@ -203,6 +198,30 @@ fn the_add_button_names_the_first_thing_that_holds_it() {
     };
 
     assert_eq!(add_blocker(&weak), Some(AddBlocker::Fields));
+}
+
+#[test]
+fn a_service_account_is_added_without_a_password() {
+    use super::{AddBlocker, AddForm, add_blocker};
+
+    let service = AddForm {
+        name: "backup",
+        name_ok: true,
+        first: "",
+        second: "",
+        password_ok: false,
+        rest_ok: true,
+        kind: AccountKind::Service,
+    };
+
+    assert_eq!(add_blocker(&service), None);
+    assert_eq!(
+        add_blocker(&AddForm {
+            rest_ok: false,
+            ..service
+        }),
+        Some(AddBlocker::Fields)
+    );
 }
 
 /// The add-user dialog asks the full name first and proposes the login

@@ -1,14 +1,19 @@
 //! Every page that removes packages asks the kernel guard first.
 
-use toolbox_plan::Toggle;
+use toolbox_plan::{GrubState, Toggle};
+use toolbox_state::boot::CurrentGrub;
 use toolbox_state::parts::InstalledPackages;
 
 use super::super::{LinuxPackages, Refusal, RunningKernel, may_remove};
 use super::local;
 use crate::domains::Packages;
+use crate::features::boot;
+use crate::features::boot::edit::{BootEditError, Edit, edit};
 use crate::test_support::{package, packages};
 use crate::testing::features::kernels::repo;
 use crate::{ChangeSet, Snapshot};
+
+const LTS_ENTRY: &str = "gnulinux-advanced-ab12>gnulinux-linux-lts-advanced-ab12";
 
 /// `linux` runs. `linux-lts` is installed beside it.
 pub(super) fn two_kernels() -> Snapshot {
@@ -104,4 +109,63 @@ fn an_unread_kernel_list_keeps_kernel_names() {
         Err(Refusal::RunningUnknown)
     );
     assert_eq!(may_remove(&package("vlc"), &changes, &snapshot), Ok(()));
+}
+
+fn on_grub() -> Snapshot {
+    let mut snapshot = two_kernels();
+    snapshot.insert(CurrentGrub(GrubState::read("GRUB_DEFAULT=0\n")));
+    snapshot
+}
+
+fn default_entry(id: &str) -> Edit {
+    Edit::Default(id.to_owned())
+}
+
+#[test]
+fn a_kernel_whose_entry_waits_to_be_the_default_stays() {
+    let snapshot = on_grub();
+    let mut changes = ChangeSet::default();
+    edit(default_entry(LTS_ENTRY), &mut changes, &snapshot).unwrap();
+
+    assert_eq!(
+        may_remove(&package("linux-lts"), &changes, &snapshot),
+        Err(Refusal::DefaultQueued)
+    );
+
+    edit(
+        default_entry("gnulinux-simple-ab12"),
+        &mut changes,
+        &snapshot,
+    )
+    .unwrap();
+    assert_eq!(
+        may_remove(&package("linux-lts"), &changes, &snapshot),
+        Ok(())
+    );
+}
+
+#[test]
+fn a_kernel_that_leaves_is_no_default() {
+    let snapshot = on_grub();
+    let mut changes = ChangeSet::default();
+    changes.want::<Packages>(package("linux-lts"), Toggle::Off, &snapshot);
+
+    assert_eq!(
+        edit(default_entry(LTS_ENTRY), &mut changes, &snapshot),
+        Err(BootEditError::Refused(boot::Refusal::KernelLeaving))
+    );
+    assert_eq!(changes.len(), 1);
+}
+
+/// The entry in the file keeps its warning, see `Listing::default_removed`.
+#[test]
+fn the_default_the_file_names_already_keeps_no_kernel() {
+    let mut snapshot = on_grub();
+    let file = format!("GRUB_DEFAULT='{LTS_ENTRY}'\n");
+    snapshot.insert(CurrentGrub(GrubState::read(&file)));
+
+    assert_eq!(
+        may_remove(&package("linux-lts"), &ChangeSet::default(), &snapshot),
+        Ok(())
+    );
 }

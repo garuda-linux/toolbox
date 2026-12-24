@@ -1,27 +1,22 @@
 //! The Drivers tab: the kernel's network modules, which of them are
 //! loaded and which a modprobe file blacklists.
-//!
-//! The kernel and modprobe read `-` and `_` in a module name as the same
-//! character, so every name here is in its `_` spelling, or a loaded
-//! module with a `-` in its file name would show as unloaded.
 
 use core::iter;
 use std::collections::BTreeMap;
 
-use toolbox_plan::{KernelModule, Plan, RootAction, Toggle};
+use toolbox_plan::{DriverKind, KernelModule, Plan, RootAction, Toggle};
 use toolbox_state::network::drivers::{Category, ModuleFacts};
 use toolbox_state::settings::CurrentWifiBackend;
 use toolbox_text::OutsideText;
 
 use crate::domains::ModuleBlacklist;
-use crate::features::drop_refused;
 use crate::features::search::{Needle, Searchable, filter as found};
+use crate::features::{Rejected, Why, reject_refused};
 use crate::{ChangeSet, Snapshot};
 
 /// A loaded module that is also blacklisted counts as loaded: the blacklist
 /// only keeps the kernel from loading it by itself.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, strum::IntoStaticStr)]
-#[strum(serialize_all = "kebab-case")]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum DriverState {
     Loaded,
     Blacklisted,
@@ -33,7 +28,6 @@ pub struct DriverRow {
     pub name: KernelModule,
     pub category: Category,
     pub state: DriverState,
-    pub loaded: bool,
     pub own: bool,
     /// Other files that blacklist it. The app shows them and leaves them
     /// alone.
@@ -41,7 +35,7 @@ pub struct DriverRow {
     pub queued: Option<Toggle>,
 }
 
-/// The ⋯ menu's item for the app's blacklist file: its text id and the
+/// The ⋮ menu's item for the app's blacklist file: its text id and the
 /// wish a click queues.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct BlacklistAction {
@@ -57,6 +51,10 @@ pub enum DriverDetail<'row> {
 }
 
 impl DriverRow {
+    pub fn loaded(&self) -> bool {
+        self.state == DriverState::Loaded
+    }
+
     /// `None` for a driver only another file blacklists: the app shows that
     /// file and leaves it alone.
     pub fn blacklist_action(&self) -> Option<BlacklistAction> {
@@ -106,18 +104,20 @@ pub enum Refusal {
     /// Another modprobe file blacklists the module. The app changes only
     /// its own file.
     OtherFile,
+    /// The list has no row for the module.
+    NotListed,
     /// The drivers were not read yet, or could not be.
     Unavailable,
     /// A load, a start or a test that runs at once did not start, as
     /// another plan runs. Only the window says it.
     Busy,
     /// The rule a package queue meets, for the pciutils the hardware list
-    /// needs. Its text is the packages' text.
+    /// needs and the hotspot tool. Its text is the packages' text.
     Package(crate::features::packages::queue::Refusal),
 }
 
 /// Why a load or an unload was not taken.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, strum::EnumIter)]
 pub enum SwitchRefusal {
     /// A load and an unload stop and start NetworkManager around the
     /// module, so they need it installed.
@@ -126,12 +126,6 @@ pub enum SwitchRefusal {
     NotListed,
     AlreadyLoaded,
     NotLoaded,
-}
-
-impl DriverState {
-    pub fn as_str(self) -> &'static str {
-        self.into()
-    }
 }
 
 impl Searchable for DriverRow {
@@ -168,7 +162,6 @@ pub fn driver_rows(facts: &ModuleFacts, changes: &ChangeSet) -> Vec<DriverRow> {
                     .filter(move |entry| entry.own == own && entry.module == *name)
             };
 
-            let loaded = facts.loaded.contains(name);
             let own = listed(true).next().is_some();
             let other_files: Vec<OutsideText> =
                 listed(false).map(|entry| entry.file.clone()).collect();
@@ -176,14 +169,13 @@ pub fn driver_rows(facts: &ModuleFacts, changes: &ChangeSet) -> Vec<DriverRow> {
             DriverRow {
                 name: name.clone(),
                 category,
-                state: if loaded {
+                state: if facts.loaded.contains(name) {
                     DriverState::Loaded
                 } else if own || !other_files.is_empty() {
                     DriverState::Blacklisted
                 } else {
                     DriverState::Available
                 },
-                loaded,
                 own,
                 other_files,
                 queued: changes.wish::<ModuleBlacklist>(name).copied(),
@@ -218,7 +210,7 @@ pub fn visible<'rows>(rows: &'rows [DriverRow], filter: &DriverFilter) -> Vec<&'
 ///
 /// [`Refusal::OtherFile`] when only another file blacklists the module:
 /// adding it again changes nothing, and taking it off is not the app's to
-/// do.
+/// do. [`Refusal::NotListed`] for a module the list lacks.
 pub fn set_blacklisted(
     module: &KernelModule,
     wish: Toggle,
@@ -226,6 +218,10 @@ pub fn set_blacklisted(
     changes: &mut ChangeSet,
     snapshot: &Snapshot,
 ) -> Result<(), Refusal> {
+    if !is_listed(module, facts) {
+        return Err(Refusal::NotListed);
+    }
+
     if only_another_file(module, facts) {
         return Err(Refusal::OtherFile);
     }
@@ -238,8 +234,8 @@ pub fn set_blacklisted(
 ///
 /// # Errors
 ///
-/// [`Refusal::Unavailable`] until the Network page read the modprobe files,
-/// else as [`set_blacklisted`].
+/// [`Refusal::Unavailable`] while the snapshot lacks the module facts, else as
+/// [`set_blacklisted`].
 pub fn queue_blacklist(
     module: &KernelModule,
     wish: Toggle,
@@ -254,16 +250,25 @@ pub fn queue_blacklist(
 /// Drops every queued blacklist change the page would refuse: a module
 /// only another modprobe file blacklists.
 ///
-/// Returns how many went, `None` until the Network page read the
-/// modprobe files.
-pub fn recheck_blacklist(changes: &mut ChangeSet, snapshot: &Snapshot) -> Option<usize> {
+/// `None` while the snapshot lacks the module facts.
+pub fn recheck_blacklist(changes: &mut ChangeSet, snapshot: &Snapshot) -> Option<Vec<Rejected>> {
     let facts = snapshot.part::<ModuleFacts>()?;
 
-    Some(drop_refused::<ModuleBlacklist>(
+    Some(reject_refused::<ModuleBlacklist>(
         changes,
-        "blacklist change of",
-        |module, _, _| only_another_file(module, facts).then_some("another file lists it"),
+        |module, _, _| {
+            only_another_file(module, facts).then(|| Why::of(Refusal::OtherFile, module.as_str()))
+        },
     ))
+}
+
+/// Whether [`driver_rows`] has a row for `module`.
+fn is_listed(module: &KernelModule, facts: &ModuleFacts) -> bool {
+    facts.modules.iter().any(|found| found.name == *module)
+        || facts
+            .blacklists
+            .iter()
+            .any(|entry| entry.own && entry.module == *module)
 }
 
 fn only_another_file(module: &KernelModule, facts: &ModuleFacts) -> bool {
@@ -285,10 +290,30 @@ pub fn switches_drivers(snapshot: &Snapshot) -> bool {
 
 /// Loads the module at once in the Console.
 #[must_use = "a plan does nothing until it is run"]
-pub fn plan_load(module: &KernelModule) -> Plan {
+pub fn plan_load(module: &KernelModule, driver: DriverKind) -> Plan {
     Plan::root(RootAction::LoadModule {
         module: module.clone(),
+        driver,
     })
+}
+
+/// Whether `module` is a wireless driver by the place of its file. With
+/// the modules unread it counts as one, as a load then brings up the
+/// wireless stack too.
+#[must_use = "the kind only picks the steps of a load"]
+pub fn driver_kind(module: &KernelModule, facts: Option<&ModuleFacts>) -> DriverKind {
+    let category = facts.map_or(Some(Category::Wireless), |facts| {
+        facts
+            .modules
+            .iter()
+            .find(|known| known.name == *module)
+            .map(|known| known.category)
+    });
+
+    match category {
+        Some(Category::Wireless) => DriverKind::Wireless,
+        Some(Category::Ethernet | Category::Other) | None => DriverKind::Other,
+    }
 }
 
 /// Unloads the module at once in the Console.
@@ -304,21 +329,24 @@ pub fn plan_unload(module: &KernelModule) -> Plan {
 ///
 /// # Errors
 ///
-/// [`SwitchRefusal`] for a module the list lacks, or one already in the
-/// wanted state.
+/// [`SwitchRefusal`] without NetworkManager, for a module the list lacks,
+/// or one already in the wanted state.
 pub fn plan_switch(
     module: &KernelModule,
     load: Toggle,
     facts: &ModuleFacts,
+    snapshot: &Snapshot,
 ) -> Result<Plan, SwitchRefusal> {
-    let rows = driver_rows(facts, &ChangeSet::default());
-    let row = rows
-        .iter()
-        .find(|row| row.name == *module)
-        .ok_or(SwitchRefusal::NotListed)?;
+    if !switches_drivers(snapshot) {
+        return Err(SwitchRefusal::NoNetworkManager);
+    }
 
-    match (load, row.loaded) {
-        (Toggle::On, false) => Ok(plan_load(module)),
+    if !is_listed(module, facts) {
+        return Err(SwitchRefusal::NotListed);
+    }
+
+    match (load, facts.loaded.contains(module)) {
+        (Toggle::On, false) => Ok(plan_load(module, driver_kind(module, Some(facts)))),
         (Toggle::Off, true) => Ok(plan_unload(module)),
         (Toggle::On, true) => Err(SwitchRefusal::AlreadyLoaded),
         (Toggle::Off, false) => Err(SwitchRefusal::NotLoaded),

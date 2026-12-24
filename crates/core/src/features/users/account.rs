@@ -5,12 +5,14 @@
 use toolbox_plan::{
     FullName, HomeChange, HomeDirectory, HomeFiles, InvalidFullNameError, ShellPath, UserName,
 };
+use toolbox_state::parts::CurrentShells;
 
+use super::guards::{in_user_range, stays};
 use super::home::check_home;
 use super::input::{self, InputProblem};
-use super::{Refusal, accounts, editable, shell_is_listed};
+use super::{Refusal, accounts, editable, listed_shell};
 use crate::domains::{FullNames, HomeFolders, LoginShells};
-use crate::{ChangeSet, Snapshot};
+use crate::{ChangeSet, Domain as _, Snapshot};
 
 /// What changes on one account, `None` where it stays.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -68,25 +70,16 @@ impl Changes {
 
     /// The edit the changes make, `None` while a typed value is invalid.
     pub fn edit(&self) -> Option<AccountEdit> {
-        let full_name = match &self.full_name {
-            Some(Ok(name)) => Some(name.clone()),
-            Some(Err(_)) => return None,
-            None => None,
-        };
-
-        let home = match &self.home {
-            Some(Ok(home)) => Some(HomeChange {
-                home: home.clone(),
-                files: self.files,
-            }),
-            Some(Err(_)) => return None,
-            None => None,
-        };
+        let full_name = self.full_name.clone().transpose().ok()?;
+        let home = self.home.clone().transpose().ok()?;
 
         Some(AccountEdit {
             full_name,
             shell: self.shell.clone(),
-            home,
+            home: home.map(|home| HomeChange {
+                home,
+                files: self.files,
+            }),
         })
     }
 }
@@ -95,23 +88,38 @@ impl Changes {
 ///
 /// # Errors
 ///
-/// The first [`Refusal`] of a part: root, an unknown user, a shell
-/// `/etc/shells` does not list, or a home folder that may not move there.
+/// The first [`Refusal`] of a part: root, an unknown user, a shell for an
+/// account outside the user ids of people or one `/etc/shells` does not
+/// list, or a home folder that may not move there.
 pub fn check_account(
     user: &UserName,
     edit: &AccountEdit,
+    changes: &ChangeSet,
     snapshot: &Snapshot,
 ) -> Result<(), Refusal> {
-    editable(user, accounts(snapshot)?)?;
+    stays(user, changes)?;
+    let all = accounts(snapshot)?;
+    let account = editable(user, all)?;
+
+    // A value the account has changes nothing, so no guard applies.
+    let same_shell = |shell| {
+        snapshot
+            .part::<CurrentShells>()
+            .is_some_and(|current| LoginShells::is_satisfied(user, shell, current))
+    };
 
     if let Some(shell) = &edit.shell
-        && !shell_is_listed(shell, snapshot)
+        && !same_shell(shell)
     {
-        return Err(Refusal::ShellNotListed);
+        in_user_range(account)?;
+
+        listed_shell(shell, snapshot)?;
     }
 
-    if let Some(change) = &edit.home {
-        check_home(user, &change.home, snapshot)?;
+    if let Some(change) = &edit.home
+        && !HomeFolders::is_satisfied(user, change, all)
+    {
+        check_home(user, change, changes, snapshot)?;
     }
 
     Ok(())
@@ -129,7 +137,7 @@ pub fn set_account(
     changes: &mut ChangeSet,
     snapshot: &Snapshot,
 ) -> Result<(), Refusal> {
-    check_account(user, &edit, snapshot)?;
+    check_account(user, &edit, changes, snapshot)?;
 
     let AccountEdit {
         full_name,

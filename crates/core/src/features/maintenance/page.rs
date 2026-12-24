@@ -1,36 +1,29 @@
-//! Program checks take an `exists` function, so tests never depend on what is installed.
+//! Program checks take an `exists` function, so tests never depend on what
+//! is installed.
 
 #[cfg(test)]
 mod tests;
 
-use std::collections::BTreeSet;
 use std::path::Path;
 
 use strum::VariantArray as _;
-use toolbox_plan::{PackageName, Plan, RemoteAction, RootAction, TargetList, Upgrader};
+use toolbox_plan::{PackageName, Plan, RemoteAction, RootAction, TargetList, Upgrader, procedure};
 use toolbox_state::parts::InstalledPackages;
 
 use super::{
-    GARUDA_HEALTH_PACKAGE, GARUDA_UPDATE_PACKAGE, Operation, Operations, Program, Task, Tool,
-    plan_aur_upgrade, plan_health_check, plan_health_fix, plan_now, plan_remote, upgrader_for,
+    GARUDA_HEALTH_PACKAGE, GARUDA_UPDATE_PACKAGE, Operation, Operations, Program, Tool,
+    plan_health_check, plan_health_fix, plan_remote, upgrader_for,
 };
-use crate::features::live::plan_chroot;
 use crate::{ChangeSet, Snapshot};
 
-pub const GARUDA_UPDATE_PROGRAM: &str = "/usr/bin/garuda-update";
-const GARUDA_HEALTH: &str = "/usr/bin/garuda-health";
+pub const GARUDA_UPDATE_PROGRAM: &str = procedure::Program::GarudaUpdate.path();
+const GARUDA_HEALTH: &str = procedure::Program::GarudaHealth.path();
 /// Where Garuda installs `rate-mirrors`, which ranks the Chaotic-AUR
 /// mirrors.
 pub const RATE_MIRRORS_PROGRAM: &str = "/usr/bin/rate-mirrors";
-pub const CHAOTIC_MIRRORS: &str = "chaotic-mirrors";
-
-/// The AUR update, run now only, as paru asks its own questions.
-pub const AUR_UPGRADE: &str = "aur-upgrade";
-
-const CHROOT: &str = "chroot";
 
 /// The operations in the order the page lists them, the update first.
-const OPERATIONS: [Operation; 5] = [
+pub(super) const OPERATIONS: [Operation; 5] = [
     Operation::UpgradeSystem,
     Operation::RemoveOrphans,
     Operation::CleanPackageCache,
@@ -75,14 +68,6 @@ pub enum PageTool {
     ChaoticMirrors,
 }
 
-/// Why a launched program is missing, in the words a user can act on.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum LaunchCause {
-    /// Its install ended well, yet the program is not where it should be,
-    /// so the system has no error of its own to show.
-    AbsentAfterInstall,
-}
-
 impl Repair {
     /// In the order the page lists them.
     pub const ALL: [Self; 8] = [
@@ -111,12 +96,14 @@ impl Repair {
         }
     }
 
-    pub(crate) fn from_key(key: &str) -> Option<Self> {
-        Self::ALL.into_iter().find(|repair| repair.key() == key)
+    pub(super) const fn program(self) -> &'static str {
+        match self {
+            Self::HealthCheck | Self::HealthFix => GARUDA_HEALTH,
+            Self::Remote(_) => GARUDA_UPDATE_PROGRAM,
+        }
     }
 
-    /// The id of its name on the Repairs tab. The ids are literals, so grep
-    /// and the catalog checks see each one.
+    /// The id of its name on the Repairs tab.
     pub const fn text_id(self) -> &'static str {
         match self {
             Self::HealthCheck => "maintenance-repair-health-check",
@@ -168,8 +155,7 @@ impl Repair {
         }
     }
 
-    /// The question before the task, for those that ask first. `None` for
-    /// the ones that run at once, see [`Self::asks_first`].
+    /// `None` for a task that does not [ask first](Self::asks_first).
     pub const fn question_id(self) -> Option<&'static str> {
         match self {
             Self::HealthCheck | Self::HealthFix | Self::Remote(RemoteAction::Keyring) => None,
@@ -193,16 +179,7 @@ impl Repair {
     /// (snapshots, `pacman.conf`, the audio setup), which no later click
     /// brings back.
     pub const fn asks_first(self) -> bool {
-        match self {
-            Self::Remote(
-                RemoteAction::Fix
-                | RemoteAction::FullFix
-                | RemoteAction::ResetAudio
-                | RemoteAction::ResetSnapper
-                | RemoteAction::Reinstall,
-            ) => true,
-            Self::HealthCheck | Self::HealthFix | Self::Remote(RemoteAction::Keyring) => false,
-        }
+        self.question_id().is_some()
     }
 
     #[must_use = "a plan does nothing until it is run"]
@@ -216,15 +193,7 @@ impl Repair {
 }
 
 impl PageTool {
-    pub fn key(self) -> &'static str {
-        match self {
-            Self::Program(tool) => tool.id(),
-            Self::ChaoticMirrors => CHAOTIC_MIRRORS,
-        }
-    }
-
-    /// The id of its name on the Common tab. The ids are literals, so grep
-    /// and the catalog checks see each one.
+    /// The id of its name on the Common tab.
     pub const fn text_id(self) -> &'static str {
         match self {
             Self::Program(Tool::ArchMirrors) => "maintenance-tool-arch-mirrors",
@@ -236,11 +205,6 @@ impl PageTool {
     }
 }
 
-/// The keys of [`OPERATIONS`], which the command line takes.
-pub fn operation_keys() -> impl Iterator<Item = &'static str> {
-    OPERATIONS.into_iter().map(<&str>::from)
-}
-
 /// The upgrader the system has: garuda-update when installed. Without the
 /// installed packages, `program` says whether its program was there.
 pub fn upgrader(snapshot: &Snapshot, program: Program) -> Upgrader {
@@ -249,38 +213,12 @@ pub fn upgrader(snapshot: &Snapshot, program: Program) -> Upgrader {
         .map_or_else(|| program.upgrader(), upgrader_for)
 }
 
-/// The operation the command line names `id`.
-pub fn task(id: &str, upgrader: Upgrader) -> Option<Task> {
-    OPERATIONS
-        .into_iter()
-        .find(|operation| operation.into_str() == id)
-        .map(|operation| operation.task(upgrader))
-}
-
-/// The run of the task the command line names `id`.
-pub fn run_now_plan(id: &str, upgrader: Upgrader) -> Option<Plan> {
-    if let Some(task) = task(id, upgrader) {
-        return Some(plan_now(task));
-    }
-
-    match id {
-        AUR_UPGRADE => Some(plan_aur_upgrade()),
-        CHROOT => Some(plan_chroot()),
-        other => Repair::from_key(other).map(Repair::plan),
-    }
-}
-
 pub fn operations(changes: &ChangeSet) -> Vec<OperationRow> {
-    let queued: BTreeSet<Operation> = changes
-        .queued_iter::<Operations>()
-        .map(|(operation, _)| *operation)
-        .collect();
-
     OPERATIONS
         .into_iter()
         .map(|operation| OperationRow {
             operation,
-            queued: queued.contains(&operation),
+            queued: changes.wish::<Operations>(&operation).is_some(),
         })
         .collect()
 }
@@ -311,34 +249,17 @@ pub fn repairs<F>(exists: F) -> Vec<RepairRow>
 where
     F: Fn(&Path) -> bool,
 {
-    let health = exists(Path::new(GARUDA_HEALTH));
-    let update = exists(Path::new(GARUDA_UPDATE_PROGRAM));
-
     Repair::ALL
         .into_iter()
-        .map(|repair| match repair {
-            Repair::HealthCheck | Repair::HealthFix => RepairRow {
-                repair,
-                available: health,
-                needs: GARUDA_HEALTH_PACKAGE.clone(),
-            },
-            Repair::Remote(_) => RepairRow {
-                repair,
-                available: update,
-                needs: GARUDA_UPDATE_PACKAGE.clone(),
+        .map(|repair| RepairRow {
+            repair,
+            available: exists(Path::new(repair.program())),
+            needs: match repair {
+                Repair::HealthCheck | Repair::HealthFix => GARUDA_HEALTH_PACKAGE.clone(),
+                Repair::Remote(_) => GARUDA_UPDATE_PACKAGE.clone(),
             },
         })
         .collect()
-}
-
-/// Whether the task the command line names `id` asks before it runs.
-pub fn asks_first(id: &str) -> bool {
-    OPERATIONS
-        .into_iter()
-        .find(|operation| operation.into_str() == id)
-        .map(Operation::asks_first)
-        .or_else(|| Repair::from_key(id).map(Repair::asks_first))
-        .unwrap_or(false)
 }
 
 /// The packages the repairs of `rows` miss, each once, in the order the

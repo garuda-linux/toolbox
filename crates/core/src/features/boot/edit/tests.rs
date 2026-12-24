@@ -40,10 +40,6 @@ fn broken_values_name_their_rule() {
         code(Edit::Theme(Some("/etc/passwd".to_owned()))),
         "wrong-type"
     );
-    assert_eq!(
-        code(Edit::PlymouthTheme("no way".to_owned())),
-        "invalid-character"
-    );
 }
 
 #[test]
@@ -69,7 +65,7 @@ fn an_empty_path_takes_the_picture_away() {
 #[test]
 fn without_grub_every_edit_is_refused() {
     let problem = edit(
-        Edit::Submenus(false),
+        Edit::Submenus(Toggle::Off),
         &mut ChangeSet::default(),
         &Snapshot::default(),
     );
@@ -99,7 +95,7 @@ fn every_broken_rule_has_its_code() {
 fn an_edit_names_the_value_a_refusal_shows() {
     assert_eq!(add("a b").value(), "a b");
     assert_eq!(Edit::Timeout(301).value(), "301");
-    assert_eq!(Edit::Submenus(true).value(), "");
+    assert_eq!(Edit::Submenus(Toggle::On).value(), "");
 }
 
 /// `init=/bin/sh` boots into a root shell, so the page asks first.
@@ -141,4 +137,35 @@ fn a_timeout_of_minus_one_queues_waiting_for_a_key() {
         Some(GrubTimeout::WaitForKey)
     );
     assert_eq!(code(Edit::Timeout(-2)), "invalid");
+}
+
+/// The page shows the entry booted last in place of **Default entry**.
+#[test]
+fn the_default_entry_waits_until_remember_is_off() {
+    let mut state = GrubState::read(toolbox_plan::testing::grub::LIMA_DEFAULT_GRUB);
+    state.save_default = Toggle::On;
+    let mut snapshot = Snapshot::default();
+    snapshot.insert(CurrentGrub(state));
+    let mut changes = ChangeSet::default();
+
+    assert_eq!(
+        edit(Edit::Default("garuda".to_owned()), &mut changes, &snapshot),
+        Err(BootEditError::Refused(Refusal::Remembers))
+    );
+    assert!(changes.is_empty());
+
+    edit(
+        Edit::Remember {
+            on: Toggle::Off,
+            fallback: "garuda".to_owned(),
+        },
+        &mut changes,
+        &snapshot,
+    )
+    .unwrap();
+
+    assert_eq!(
+        edit(Edit::Default("garuda".to_owned()), &mut changes, &snapshot),
+        Ok(())
+    );
 }

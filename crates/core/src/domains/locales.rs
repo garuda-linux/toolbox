@@ -53,7 +53,7 @@ impl Domain for Locales {
     }
 
     fn key(item: &Self::Item) -> Cow<'_, str> {
-        super::named_key(item)
+        Cow::Owned(item.to_string())
     }
 
     fn summary(item: &LocaleEntry, wish: &Toggle) -> Summary {
@@ -61,7 +61,7 @@ impl Domain for Locales {
             *wish,
             SummaryCode::LocaleEnable,
             SummaryCode::LocaleDisable,
-            item.to_string(),
+            item.label(),
         )
     }
 }

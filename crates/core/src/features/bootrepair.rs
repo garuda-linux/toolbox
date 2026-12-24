@@ -9,19 +9,15 @@ pub mod page;
 #[cfg(test)]
 mod tests;
 
-use std::sync::LazyLock;
-
 use toolbox_plan::{
-    BootloaderId, DiskDevice, InstalledSystem, PartitionDevice, Password, Plan, RepairRoot,
+    DiskDevice, InstalledSystem, KnownBootloaderId, PartitionDevice, Password, Plan, RepairRoot,
     RepairWork, RootAction, RootLayout,
 };
 use toolbox_state::bootrepair::{Disk, Encryption, Esp, Firmware, RepairFacts, System};
 
 /// The boot entry name of Garuda's installer, so a reinstall replaces its
 /// entry instead of adding one.
-#[expect(clippy::expect_used, reason = "a constant name, parsed by a test")]
-pub static BOOTLOADER_ID: LazyLock<BootloaderId> =
-    LazyLock::new(|| BootloaderId::new("Garuda").expect("`Garuda` is a boot entry name"));
+const BOOTLOADER_ID: KnownBootloaderId = KnownBootloaderId::new("Garuda");
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, strum::IntoStaticStr, strum::EnumIter)]
 #[strum(serialize_all = "kebab-case")]
@@ -33,7 +29,6 @@ pub enum Refusal {
     /// The system or the target lies on a disk the running system uses.
     InUse,
     UnknownTarget,
-    UnknownLayout,
     /// A locked system came without a passphrase. The code of
     /// `InvalidPasswordError::Empty`, so the page shows one text for both.
     #[strum(serialize = "empty")]
@@ -56,6 +51,12 @@ pub struct Wish {
 pub enum Target {
     Esp(PartitionDevice),
     Disk(DiskDevice),
+}
+
+/// What a [`Target`] names in the facts.
+enum Usable<'facts> {
+    Esp(&'facts Esp),
+    Disk(&'facts Disk),
 }
 
 impl Target {
@@ -103,48 +104,50 @@ pub fn rebuild_esp(facts: &RepairFacts, system: &RepairRoot) -> Option<Partition
 /// [`Refusal`] when the system or the target is not one of `facts` or
 /// cannot be used, or the target does not fit how the machine started.
 pub fn plan_reinstall(facts: &RepairFacts, wish: Wish, target: &Target) -> Result<Plan, Refusal> {
-    let work = match (facts.firmware, target) {
-        (Firmware::Uefi, Target::Esp(device)) => {
-            let esp = facts
-                .inventory
-                .esps
-                .iter()
-                .find(|esp| esp.device == *device)
-                .ok_or(Refusal::UnknownTarget)?;
-
-            if esp.in_use {
-                return Err(Refusal::InUse);
-            }
-
-            RepairWork::InstallUefi {
-                esp: esp.device.clone(),
-                id: BOOTLOADER_ID.clone(),
-            }
-        }
-        (Firmware::Bios, Target::Disk(device)) => {
-            let disk = facts
-                .inventory
-                .disks
-                .iter()
-                .find(|disk| disk.device == *device)
-                .ok_or(Refusal::UnknownTarget)?;
-
-            if disk.in_use {
-                return Err(Refusal::InUse);
-            }
-
-            RepairWork::InstallBios {
-                disk: disk.device.clone(),
-            }
-        }
-        (Firmware::Uefi, Target::Disk(_)) | (Firmware::Bios, Target::Esp(_)) => {
-            return Err(Refusal::UnknownTarget);
-        }
+    let work = match usable(facts, target)? {
+        Usable::Esp(esp) => RepairWork::InstallUefi {
+            esp: esp.device.clone(),
+            id: BOOTLOADER_ID.id(),
+        },
+        Usable::Disk(disk) => RepairWork::InstallBios {
+            disk: disk.device.clone(),
+        },
     };
 
     let (system, passphrase) = chosen(facts, wish)?;
 
     Ok(plan(system, work, passphrase))
+}
+
+/// The partition or disk `target` names, when it fits how the machine
+/// started and the running system does not use it.
+fn usable<'facts>(facts: &'facts RepairFacts, target: &Target) -> Result<Usable<'facts>, Refusal> {
+    let inventory = &facts.inventory;
+    let found = match (facts.firmware, target) {
+        (Firmware::Uefi, Target::Esp(device)) => inventory
+            .esps
+            .iter()
+            .find(|esp| esp.device == *device)
+            .map(Usable::Esp),
+        (Firmware::Bios, Target::Disk(device)) => inventory
+            .disks
+            .iter()
+            .find(|disk| disk.device == *device)
+            .map(Usable::Disk),
+        (Firmware::Uefi, Target::Disk(_)) | (Firmware::Bios, Target::Esp(_)) => None,
+    }
+    .ok_or(Refusal::UnknownTarget)?;
+
+    let in_use = match found {
+        Usable::Esp(esp) => esp.in_use,
+        Usable::Disk(disk) => disk.in_use,
+    };
+
+    if in_use {
+        return Err(Refusal::InUse);
+    }
+
+    Ok(found)
 }
 
 /// The system the wish names, with its layout and, for a locked one, its

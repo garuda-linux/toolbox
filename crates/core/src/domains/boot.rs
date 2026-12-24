@@ -1,12 +1,14 @@
 //! Boot options: the variables of `/etc/default/grub` and the Plymouth
-//! theme. Both go through the root helper, the first as one typed edit of
-//! the file with one `grub-mkconfig` after it.
+//! theme, and on systemd-boot the loader's settings and what its UKIs
+//! build in. All go through the root helper, the GRUB variables as one
+//! typed edit of the file with one `grub-mkconfig` after it.
 
 #[cfg(test)]
 mod tests;
 
 mod kernel;
 mod loader;
+mod parameters;
 
 use std::borrow::Cow;
 
@@ -17,9 +19,17 @@ use toolbox_state::boot::{CurrentGrub, PlymouthState};
 
 pub use self::kernel::{KernelKey, KernelSetting, SdBootKernelDomain};
 pub use self::loader::LoaderSettingsDomain;
+use self::parameters::ParameterCodes;
 use super::each;
 use crate::domain::{Domain, Single, Stage, Staged, Summary};
+use crate::features::boot::FIRST_ENTRY;
 use crate::{ChangeSet, Snapshot, SummaryCode};
+
+const GRUB_PARAMETERS: ParameterCodes = ParameterCodes {
+    add: SummaryCode::GrubParametersAdd,
+    remove: SummaryCode::GrubParametersRemove,
+    change: SummaryCode::GrubParametersChange,
+};
 
 /// The variables of `/etc/default/grub`, each queued under its
 /// [`GrubKey`] with the [`GrubSetting`] it should get as the wish.
@@ -55,11 +65,13 @@ impl Domain for GrubDefaults {
         SummaryCode::GrubBackground,
         SummaryCode::GrubBackgroundNone,
         SummaryCode::GrubDefault,
+        SummaryCode::GrubDefaultFirst,
         SummaryCode::GrubDefaultSaved,
         SummaryCode::GrubOsProberOff,
         SummaryCode::GrubOsProberOn,
-        SummaryCode::GrubParameters,
-        SummaryCode::GrubParametersNone,
+        SummaryCode::GrubParametersAdd,
+        SummaryCode::GrubParametersChange,
+        SummaryCode::GrubParametersRemove,
         SummaryCode::GrubSaveDefaultOff,
         SummaryCode::GrubSaveDefaultOn,
         SummaryCode::GrubSubmenusOff,
@@ -67,6 +79,8 @@ impl Domain for GrubDefaults {
         SummaryCode::GrubTheme,
         SummaryCode::GrubThemeNone,
         SummaryCode::GrubTimeout,
+        SummaryCode::GrubTimeoutKey,
+        SummaryCode::GrubTimeoutNone,
     ];
 
     fn fits(item: &GrubKey, wish: &GrubSetting) -> bool {
@@ -102,26 +116,25 @@ impl Domain for GrubDefaults {
     fn summary(_item: &GrubKey, wish: &GrubSetting) -> Summary {
         let switch = |on: bool, yes, no| Summary::plain(if on { yes } else { no });
         let named = |value: Option<String>, some, none| {
-            value
-                .filter(|text| !text.is_empty())
-                .map_or_else(|| Summary::plain(none), |text| Summary::of(some, text))
+            value.map_or_else(|| Summary::plain(none), |text| Summary::of(some, text))
         };
 
         match wish {
             GrubSetting::Default(DefaultEntry::Saved) => {
                 Summary::plain(SummaryCode::GrubDefaultSaved)
             }
+            GrubSetting::Default(DefaultEntry::Entry(entry)) if entry.as_str() == FIRST_ENTRY => {
+                Summary::plain(SummaryCode::GrubDefaultFirst)
+            }
             GrubSetting::Default(DefaultEntry::Entry(entry)) => {
                 Summary::of(SummaryCode::GrubDefault, entry.as_str())
             }
-            GrubSetting::Timeout(seconds) => {
-                Summary::of(SummaryCode::GrubTimeout, seconds.to_string())
-            }
-            GrubSetting::KernelParameters(_) => named(
-                wish.value(),
-                SummaryCode::GrubParameters,
-                SummaryCode::GrubParametersNone,
-            ),
+            GrubSetting::Timeout(timeout) => match timeout.seconds() {
+                None => Summary::plain(SummaryCode::GrubTimeoutKey),
+                Some(0) => Summary::plain(SummaryCode::GrubTimeoutNone),
+                Some(seconds) => Summary::of(SummaryCode::GrubTimeout, seconds.to_string()),
+            },
+            GrubSetting::KernelParameters(change) => GRUB_PARAMETERS.summary(change),
             GrubSetting::Submenus(on) => switch(
                 on.is_on(),
                 SummaryCode::GrubSubmenusOn,
@@ -137,13 +150,13 @@ impl Domain for GrubDefaults {
                 SummaryCode::GrubOsProberOn,
                 SummaryCode::GrubOsProberOff,
             ),
-            GrubSetting::Background(_) => named(
-                wish.value(),
+            GrubSetting::Background(picture) => named(
+                picture.as_ref().map(ToString::to_string),
                 SummaryCode::GrubBackground,
                 SummaryCode::GrubBackgroundNone,
             ),
-            GrubSetting::Theme(_) => named(
-                wish.value(),
+            GrubSetting::Theme(theme) => named(
+                theme.as_ref().map(ToString::to_string),
                 SummaryCode::GrubTheme,
                 SummaryCode::GrubThemeNone,
             ),

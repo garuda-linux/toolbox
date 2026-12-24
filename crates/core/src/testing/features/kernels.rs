@@ -3,7 +3,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use toolbox_plan::{DkmsBuild, DkmsModuleName, DkmsVersion, KernelRelease, PackageName};
+use toolbox_plan::{KernelRelease, PackageName};
 use toolbox_state::kernels::{
     DkmsEntry, KernelReleases, LinuxPackages, LocalPackage, RepoPackage, RunningKernel,
     parse_status,
@@ -25,7 +25,7 @@ pub fn repo(repo: &str, name: &str, version: &str) -> RepoPackage {
     }
 }
 
-fn local(name: &str, version: &str) -> LocalPackage {
+pub fn local(name: &str, version: &str) -> LocalPackage {
     LocalPackage {
         name: package(name),
         version: version.to_owned(),
@@ -70,15 +70,6 @@ pub fn system() -> Snapshot {
 /// `nvidia` is built for `linux`, `vboxhost` for no kernel.
 pub fn dkms() -> Vec<DkmsEntry> {
     parse_status("nvidia/550.90.07, 6.14.0-arch3-1, x86_64: installed\nvboxhost/7.1.6_OSE: added\n")
-}
-
-/// The build `vboxhost` lacks on `linux`.
-pub fn vboxhost_build() -> DkmsBuild {
-    DkmsBuild {
-        module: DkmsModuleName::new("vboxhost").unwrap(),
-        version: DkmsVersion::new("7.1.6_OSE").unwrap(),
-        kernel: release("6.14.0-arch3-1"),
-    }
 }
 
 pub fn release(name: &str) -> KernelRelease {

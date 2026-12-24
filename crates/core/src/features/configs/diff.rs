@@ -1,15 +1,13 @@
-//! What an edit changed, line by line: the text the user sees before the
-//! helper writes a config file back.
+//! What an edit changed, line by line: the text the user sees before a config
+//! file is written back.
 
 mod rows;
 #[cfg(test)]
 mod tests;
 
-use core::fmt::Write as _;
-
 use toolbox_text::OutsideText;
 
-pub use self::rows::{Covered, Kind, Row, parse_rows};
+pub use self::rows::{Covered, Kind, Row};
 
 /// Unchanged lines shown around a change, as `diff -u` does.
 const CONTEXT: usize = 3;
@@ -103,27 +101,14 @@ impl<'text> Diff<'text> {
             .count()
     }
 
-    /// The changes with a few lines around each, `+` and `-` in front,
-    /// like `diff -u` prints them. Plain text for the screen reader, copy
-    /// and themes without colours.
+    /// The changes with a few lines around each, `+` and `-` in front, like
+    /// `diff -u` prints them.
     pub fn plain(&self) -> OutsideText {
-        let mut text = String::new();
-
-        for hunk in self.hunks() {
-            let (old_count, new_count) = counts(hunk.lines);
-
-            // Writing to a String cannot fail.
-            writeln!(
-                text,
-                "@@ -{},{old_count} +{},{new_count} @@",
-                hunk.old_start, hunk.new_start
-            )
-            .ok();
-
-            for line in hunk.lines {
-                push_line(&mut text, *line);
-            }
-        }
+        let text: String = self
+            .rows()
+            .iter()
+            .flat_map(|row| [row.line.as_str(), "\n"])
+            .collect();
 
         OutsideText::keep_lines(&text)
     }
@@ -131,13 +116,12 @@ impl<'text> Diff<'text> {
     /// The changed lines with [`CONTEXT`] unchanged ones around them.
     /// Changes closer than twice the context share a hunk.
     fn hunks(&self) -> Vec<Hunk<'_, 'text>> {
-        let changed: Vec<usize> = self
+        let changed = self
             .lines
             .iter()
             .enumerate()
             .filter(|(_, line)| line.change != Change::Same)
-            .map(|(index, _)| index)
-            .collect();
+            .map(|(index, _)| index);
 
         let mut ranges: Vec<(usize, usize)> = Vec::new();
 
@@ -261,42 +245,4 @@ fn lengths(old: &[&str], new: &[&str]) -> Option<Vec<u32>> {
 /// The cell of `(row, column)`, 0 past the edge of the table.
 fn cell(table: &[u32], width: usize, row: usize, column: usize) -> u32 {
     table.get(row * width + column).copied().unwrap_or(0)
-}
-
-fn push_line(text: &mut String, line: Line<'_>) {
-    let mark = match line.change {
-        Change::Same => ' ',
-        Change::Added => '+',
-        Change::Removed => '-',
-    };
-
-    let (content, ended) = line
-        .text
-        .strip_suffix('\n')
-        .map_or((line.text, false), |content| (content, true));
-
-    text.push(mark);
-    text.push_str(content);
-
-    text.push('\n');
-
-    if !ended {
-        text.push_str(NO_LINE_BREAK);
-        text.push('\n');
-    }
-}
-
-/// The first and last line of the new text a hunk header of
-/// [`Diff::plain`] covers. A hunk that only removes covers the line before.
-pub(crate) fn hunk_lines(line: &str) -> Option<(u32, u32)> {
-    let new = line
-        .strip_prefix("@@ -")?
-        .split(' ')
-        .nth(1)?
-        .strip_prefix('+')?;
-
-    let (start, count) = new.split_once(',')?;
-    let (start, count) = (start.parse::<u32>().ok()?, count.parse::<u32>().ok()?);
-    let last = start.saturating_add(count.saturating_sub(1));
-    Some((start.max(1), last.max(start.max(1))))
 }

@@ -52,7 +52,7 @@ fn a_queued_build_can_be_taken_back() {
     assert!(changes.is_empty());
 }
 
-/// No probe in the snapshot sees a build, so only a successful apply ends it.
+/// No probe in the snapshot sees a build, so only its own step ends it.
 #[test]
 fn builds_stay_through_snapshots_and_leave_after_a_successful_apply() {
     let empty = Snapshot::default();
@@ -74,6 +74,6 @@ fn builds_survive_a_save_and_restore() {
 
     let (restored, problems) = restored(&changes, &empty);
 
-    assert_eq!(problems, []);
+    assert!(problems.is_empty(), "{problems:?}");
     assert_eq!(restored.views(), changes.views());
 }

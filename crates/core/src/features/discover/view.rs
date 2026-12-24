@@ -1,7 +1,7 @@
 #[cfg(test)]
 mod tests;
 
-use toolbox_catalog::{ToggleCatalog, ToggleSection};
+use toolbox_catalog::{SectionId, ToggleCatalog, ToggleSection};
 
 use super::{AppOrder, Apps, Hit, arrange};
 use crate::features::toggles::{EntryState, state};
@@ -29,15 +29,12 @@ pub struct Group<'apps> {
 
 /// The category whose apps show: the picked one while it has apps, else
 /// `None` for all of them. `ids` are the categories with apps.
-pub fn category<'ids, T>(
-    ids: impl IntoIterator<Item = &'ids T>,
-    picked: Option<&T>,
-) -> Option<&'ids T>
-where
-    T: PartialEq + ?Sized + 'ids,
-{
+pub fn category<'ids>(
+    mut ids: impl Iterator<Item = &'ids SectionId>,
+    picked: Option<&SectionId>,
+) -> Option<&'ids SectionId> {
     let picked = picked?;
-    ids.into_iter().find(|id| *id == picked)
+    ids.find(|id| *id == picked)
 }
 
 /// [`rows`] under their categories, in catalog order, each in the chosen
@@ -72,7 +69,7 @@ pub fn groups<'apps>(
     groups
 }
 
-pub fn rows<'apps>(
+fn rows<'apps>(
     apps: &'apps Apps,
     query: Query<'_>,
     snapshot: &Snapshot,

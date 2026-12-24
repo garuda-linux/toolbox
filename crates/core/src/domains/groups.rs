@@ -1,4 +1,5 @@
-//! The catalog toggles queue it for the app's user, the Users page for any account.
+//! Memberships in groups. The catalog toggles queue one for the app's user,
+//! the Users page for any account.
 
 use std::borrow::Cow;
 

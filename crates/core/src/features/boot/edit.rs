@@ -6,12 +6,13 @@
 mod tests;
 
 use toolbox_plan::{
-    DefaultEntry, GrubPicture, GrubSetting, GrubThemeFile, GrubTimeout, InvalidNameError,
-    KernelParameter, MenuEntryId, PlymouthTheme, Reason, Toggle,
+    GrubPicture, GrubSetting, GrubThemeFile, GrubTimeout, InvalidNameError, KernelParameter,
+    MenuEntryId, PlymouthTheme, Reason, Toggle,
 };
 
 use super::{
-    Flag, Refusal, add_parameter, remove_parameter, set, set_flag, set_plymouth_theme, set_remember,
+    Flag, Refusal, add_parameter, remove_parameter, set, set_default, set_flag, set_plymouth_theme,
+    set_remember, shown,
 };
 use crate::features::{ReasonCode, RefusalText as _};
 use crate::{ChangeSet, Snapshot};
@@ -20,7 +21,7 @@ use crate::{ChangeSet, Snapshot};
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Edit {
     Default(String),
-    /// Seconds, 0 to 300.
+    /// Seconds, 0 to 300, or -1 for a menu that waits for a key.
     Timeout(i64),
     /// `fallback` is the entry that stays the default when remembering
     /// is switched off again.
@@ -28,8 +29,8 @@ pub enum Edit {
         on: Toggle,
         fallback: String,
     },
-    Submenus(bool),
-    OsProber(bool),
+    Submenus(Toggle),
+    OsProber(Toggle),
     /// `confirmed` once the user said yes to a risky one.
     AddParameter {
         text: String,
@@ -41,7 +42,7 @@ pub enum Edit {
     Background(Option<String>),
     /// A `theme.txt`'s full path. `None` takes the theme away.
     Theme(Option<String>),
-    PlymouthTheme(String),
+    PlymouthTheme(PlymouthTheme),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
@@ -67,12 +68,12 @@ impl Edit {
             | Self::RemoveParameter(text)
             | Self::Background(Some(text))
             | Self::Theme(Some(text))
-            | Self::PlymouthTheme(text)
             | Self::Remember {
                 on: _,
                 fallback: text,
             } => text.clone(),
             Self::Timeout(seconds) => seconds.to_string(),
+            Self::PlymouthTheme(theme) => theme.to_string(),
             Self::Submenus(_)
             | Self::OsProber(_)
             | Self::Flag(_, _)
@@ -130,11 +131,15 @@ pub fn edit(
     snapshot: &Snapshot,
 ) -> Result<(), BootEditError> {
     let queued = match change {
-        Edit::Default(id) => set(
-            GrubSetting::Default(DefaultEntry::Entry(MenuEntryId::new(id)?)),
-            changes,
-            snapshot,
-        ),
+        Edit::Default(id) => {
+            let entry = MenuEntryId::new(id)?;
+
+            if shown(snapshot, changes).is_some_and(|shown| shown.remember) {
+                return Err(BootEditError::Refused(Refusal::Remembers));
+            }
+
+            set_default(entry, changes, snapshot)
+        }
         Edit::Timeout(seconds) => {
             let timeout = GrubTimeout::new(seconds).map_err(|_out| BootEditError::OutOfRange)?;
             set(GrubSetting::Timeout(timeout), changes, snapshot)
@@ -142,16 +147,8 @@ pub fn edit(
         Edit::Remember { on, fallback } => {
             set_remember(on, MenuEntryId::new(fallback)?, changes, snapshot)
         }
-        Edit::Submenus(on) => set(
-            GrubSetting::Submenus(Toggle::from_on(on)),
-            changes,
-            snapshot,
-        ),
-        Edit::OsProber(on) => set(
-            GrubSetting::OsProber(Toggle::from_on(on)),
-            changes,
-            snapshot,
-        ),
+        Edit::Submenus(on) => set(GrubSetting::Submenus(on), changes, snapshot),
+        Edit::OsProber(on) => set(GrubSetting::OsProber(on), changes, snapshot),
         Edit::AddParameter { text, confirmed } => {
             let parameter = KernelParameter::new(text)?;
 
@@ -172,9 +169,7 @@ pub fn edit(
             changes,
             snapshot,
         ),
-        Edit::PlymouthTheme(name) => {
-            set_plymouth_theme(PlymouthTheme::new(name)?, changes, snapshot)
-        }
+        Edit::PlymouthTheme(name) => set_plymouth_theme(name, changes, snapshot),
     };
 
     queued.map_err(BootEditError::Refused)

@@ -1,28 +1,17 @@
-use std::collections::BTreeSet;
-
 use toolbox_plan::{KernelModule, Toggle};
 
-use super::{ModuleBlacklist, OwnBlacklist};
+use super::ModuleBlacklist;
 use crate::domain::Summary;
-use crate::test_support::{commands, restored, views};
+use crate::test_support::{commands, own_blacklist, restored, views};
 use crate::{ChangeSet, Snapshot, SummaryCode, plan};
 
 fn module(name: &str) -> KernelModule {
     KernelModule::new(name).unwrap()
 }
 
-fn snapshot(own: &[&str]) -> Snapshot {
-    let mut snapshot = Snapshot::default();
-
-    snapshot.insert(OwnBlacklist(
-        own.iter().map(|name| module(name)).collect::<BTreeSet<_>>(),
-    ));
-    snapshot
-}
-
 #[test]
 fn a_wish_the_file_already_fulfils_drops_out() {
-    let state = snapshot(&["wl"]);
+    let state = own_blacklist(&["wl"]);
     let mut changes = ChangeSet::default();
 
     changes.want::<ModuleBlacklist>(module("wl"), Toggle::On, &state);
@@ -33,7 +22,7 @@ fn a_wish_the_file_already_fulfils_drops_out() {
 
 #[test]
 fn the_dash_spelling_of_a_listed_module_counts_as_listed() {
-    let state = snapshot(&["mt76_usb"]);
+    let state = own_blacklist(&["mt76_usb"]);
     let mut changes = ChangeSet::default();
 
     changes.want::<ModuleBlacklist>(module("mt76-usb"), Toggle::On, &state);
@@ -43,7 +32,7 @@ fn the_dash_spelling_of_a_listed_module_counts_as_listed() {
 
 #[test]
 fn each_module_is_one_edit_of_the_apps_own_file() {
-    let state = snapshot(&["wl"]);
+    let state = own_blacklist(&["wl"]);
     let mut changes = ChangeSet::default();
 
     changes.want::<ModuleBlacklist>(module("r8169"), Toggle::On, &state);
@@ -78,10 +67,10 @@ fn each_module_is_one_edit_of_the_apps_own_file() {
 fn an_applied_change_leaves_the_queue_with_the_next_snapshot() {
     let mut changes = ChangeSet::default();
 
-    changes.want::<ModuleBlacklist>(module("r8169"), Toggle::On, &snapshot(&[]));
+    changes.want::<ModuleBlacklist>(module("r8169"), Toggle::On, &own_blacklist(&[]));
     assert_eq!(changes.len(), 1);
 
-    changes.reconcile(&snapshot(&["r8169"]));
+    changes.reconcile(&own_blacklist(&["r8169"]));
     assert!(changes.is_empty());
 }
 
@@ -95,6 +84,6 @@ fn queued_blacklist_changes_survive_a_save_and_restore() {
 
     let (restored, problems) = restored(&changes, &empty);
 
-    assert_eq!(problems, []);
+    assert!(problems.is_empty(), "{problems:?}");
     assert_eq!(restored.views(), changes.views());
 }

@@ -21,7 +21,7 @@ const LOW_DISK_SHARE: u64 = 10;
 const LOW_DISK_BYTES: u64 = 10 * GIGABYTE;
 
 /// A package cache above this is worth cleaning.
-pub const BIG_PACKAGE_CACHE: u64 = 5 * GIGABYTE;
+const BIG_PACKAGE_CACHE: u64 = 5 * GIGABYTE;
 
 /// A step Home offers under its status, in the order it shows them.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -33,6 +33,16 @@ pub enum NextStep {
     Setup,
     Maintenance,
     Diagnostics,
+}
+
+/// The system Home runs on.
+#[derive(Clone, Copy, Debug)]
+pub enum System {
+    /// From the installation medium, which offers no setup.
+    Live,
+    Installed {
+        setup_finished: bool,
+    },
 }
 
 /// The whole days from `last` to `now`. A `last` after `now` (a clock set
@@ -65,15 +75,21 @@ pub const fn cleanup_due(orphans: usize, package_cache: u64) -> bool {
 
 /// Review while changes wait, the Setup Assistant until it ran once on an
 /// installed system, then Maintenance and Diagnostics.
-pub fn next_steps(queued: usize, live: bool, setup_finished: bool) -> Vec<NextStep> {
+pub fn next_steps(queued: usize, system: System) -> Vec<NextStep> {
     let mut steps = Vec::new();
 
     if queued > 0 {
         steps.push(NextStep::Review { queued });
     }
 
-    if !live && !setup_finished {
-        steps.push(NextStep::Setup);
+    match system {
+        System::Installed {
+            setup_finished: false,
+        } => steps.push(NextStep::Setup),
+        System::Installed {
+            setup_finished: true,
+        }
+        | System::Live => {}
     }
 
     steps.extend([NextStep::Maintenance, NextStep::Diagnostics]);

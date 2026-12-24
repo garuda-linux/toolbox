@@ -16,6 +16,7 @@ use toolbox_state::parts::InstalledPackages;
 use super::{batch, staged};
 use crate::domain::{Domain, Stage, Staged, Summary};
 use crate::features::packages::aur::build;
+use crate::features::packages::clash::{Room, with_rooms};
 use crate::{ChangeSet, SummaryCode};
 
 #[derive(Debug)]
@@ -39,13 +40,14 @@ pub enum AurWish {
 /// The order of a package, read for one apply.
 ///
 /// `installed` holds the names of the order that were installed when it was
-/// read, so an upgrade keeps their install reason. It has no serde form, so it
-/// is never saved or sent.
+/// read, so an upgrade keeps their install reason. `room` holds the queued
+/// removals that wait for its builds.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct BuildOrder {
     pub order: AurOrder,
     pub run: BuildRun,
     pub installed: BTreeSet<PackageName>,
+    pub room: Vec<Room>,
 }
 
 impl AurWish {
@@ -57,10 +59,17 @@ impl AurWish {
             Self::Waiting | Self::Built(_) => true,
         }
     }
+
+    pub(crate) const fn built(&self) -> Option<&BuildOrder> {
+        match self {
+            Self::Built(built) => Some(built),
+            Self::Paru | Self::Waiting => None,
+        }
+    }
 }
 
 impl BuildOrder {
-    /// What the build does, for the review row of the package.
+    /// What the build does, for the package's row in the list of changes.
     pub fn outline(&self) -> build::Outline {
         build::outline(&self.order)
     }
@@ -117,6 +126,7 @@ impl Domain for AurPackages {
 
     const ID: &'static str = "aur-packages";
     const STAGE: Stage = Stage::AUR_BUILDS;
+    const SHOWN_IS_DONE: bool = true;
     const CODES: &'static [SummaryCode] = &[SummaryCode::AurInstall];
 
     fn fits(item: &PackageName, wish: &AurWish) -> bool {
@@ -137,16 +147,11 @@ impl Domain for AurPackages {
             .map(|(item, _)| (*item).clone())
             .collect();
 
-        let mut split = split(changes).into_iter().peekable();
-
-        // Paru's install asks for the password through pkexec, so the review
-        // of the split part must come before it.
-        let mut planned: Vec<Staged> = split.next_if(is_review).into_iter().collect();
-
-        planned.extend(staged([batch(Self::STAGE, names, |packages| {
+        let mut planned = staged([batch(Self::STAGE, names, |packages| {
             PlannedAction::User(UserAction::InstallAur { packages })
-        })]));
-        planned.extend(split);
+        })]);
+
+        planned.extend(split(changes));
         planned
     }
 
@@ -159,14 +164,15 @@ impl Domain for AurPackages {
     }
 }
 
-const fn is_review(step: &Staged) -> bool {
-    matches!(
-        step.action,
-        PlannedAction::User(UserAction::ReviewAur { bases: _ })
-    )
+/// The review comes before the first change: a "no" must leave the system as
+/// it is.
+const fn stage_of(action: &PlannedAction) -> Stage {
+    match action {
+        PlannedAction::User(UserAction::ReviewAur { bases: _ }) => Stage::REVIEWS,
+        PlannedAction::User(_) | PlannedAction::Root(_) => AurPackages::STAGE,
+    }
 }
 
-/// Takes the queued build of `package` out of the queue.
 pub fn drop_build(changes: &mut ChangeSet, package: &PackageName) {
     changes.remove::<AurPackages>(package);
 }
@@ -186,6 +192,21 @@ pub fn queued_builds(changes: &ChangeSet, keep: impl Fn(&AurWish) -> bool) -> Ve
         .collect()
 }
 
+/// The changes the split builds of `changes` carry out beside their own, by
+/// domain and key. None while a build waits for its order.
+pub fn carried_by_builds(changes: &ChangeSet) -> BTreeSet<(&'static str, &str)> {
+    if !waiting_orders(changes).is_empty() {
+        return BTreeSet::new();
+    }
+
+    changes
+        .queued_iter::<AurPackages>()
+        .filter_map(|(_, wish)| wish.built())
+        .flat_map(|built| &built.room)
+        .flat_map(Room::changes)
+        .collect()
+}
+
 /// The split path. One `Waiting` wish holds all of it back, so a queue never
 /// builds half. Built wishes of two runs plan nothing, as the run folder is
 /// one per apply.
@@ -193,6 +214,7 @@ fn split(changes: &[(&PackageName, &AurWish)]) -> Vec<Staged> {
     let mut names = Vec::new();
     let mut orders = Vec::new();
     let mut installed = BTreeSet::new();
+    let mut rooms = Vec::new();
     let mut run: Option<&BuildRun> = None;
 
     for (item, wish) in changes {
@@ -208,6 +230,7 @@ fn split(changes: &[(&PackageName, &AurWish)]) -> Vec<Staged> {
                 names.push((*item).clone());
                 orders.push(built.order.clone());
                 installed.extend(built.installed.iter().cloned());
+                rooms.extend(built.room.iter().cloned());
             }
         }
     }
@@ -217,11 +240,17 @@ fn split(changes: &[(&PackageName, &AurWish)]) -> Vec<Staged> {
     };
 
     match build::plan(&names, &orders, run, &installed) {
-        Ok(planned) => planned
-            .actions
+        Ok(actions) => with_rooms(actions, &rooms)
             .into_iter()
-            .map(|action| Staged::at(AurPackages::STAGE, action))
+            .map(|action| Staged::at(stage_of(&action), action))
             .collect(),
-        Err(_missing) => Vec::new(),
+        Err(missing) => {
+            tracing::error!(
+                paru = ?missing.paru,
+                unordered = ?missing.unordered,
+                "planned no AUR build: {missing}"
+            );
+            Vec::new()
+        }
     }
 }

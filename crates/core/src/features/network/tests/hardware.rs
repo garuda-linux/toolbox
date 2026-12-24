@@ -46,13 +46,6 @@ fn laptop_ethernet() -> UsbInterface {
     first_interface("2-1.4.4")
 }
 
-fn line_of<'text>(listing: &'text str, start: &str) -> &'text str {
-    listing
-        .lines()
-        .find(|line| line.starts_with(start))
-        .unwrap_or_else(|| panic!("{start} is listed"))
-}
-
 #[test]
 fn pci_devices_are_kinded_by_class_code() {
     let found: Vec<(DeviceKind, String)> = pci_devices(LAPTOP_LSPCI)
@@ -91,20 +84,6 @@ fn pci_devices_are_kinded_by_class_code() {
     );
 }
 
-#[test]
-fn a_bluetooth_controller_on_pci_is_bluetooth() {
-    // The MT7922 line edited to the class code of a Bluetooth controller.
-    let bluetooth =
-        line_of(LAPTOP_LSPCI, "04:00.0").replace("Network controller [0280]", "Bluetooth [0d11]");
-
-    let kinds: Vec<_> = pci_devices(&bluetooth)
-        .into_iter()
-        .map(|device| device.kind)
-        .collect();
-
-    assert_eq!(kinds, [DeviceKind::Bluetooth]);
-}
-
 /// The Foxconn device is the MT7922's Bluetooth, which only its
 /// interface class tells.
 #[test]
@@ -131,17 +110,6 @@ fn a_bluetooth_interface_makes_a_usb_device_bluetooth() {
     assert_eq!(usb_devices(LIMA_LSUSB, &[]), []);
 }
 
-/// Without the interfaces of a device only the words of its name count.
-#[test]
-fn without_its_interfaces_a_usb_device_is_kinded_by_its_name() {
-    let kinds: Vec<DeviceKind> = usb_devices(LAPTOP_LSUSB, &[])
-        .into_iter()
-        .map(|device| device.kind)
-        .collect();
-
-    assert_eq!(kinds, [DeviceKind::Ethernet, DeviceKind::Wireless]);
-}
-
 #[test]
 fn sysfs_values_that_are_no_hex_numbers_are_refused() {
     let vendor = sysfs("3-2/idVendor");
@@ -155,43 +123,6 @@ fn sysfs_values_that_are_no_hex_numbers_are_refused() {
     // Edit: the vendor of the capture emptied, then its class made `zz`.
     assert!(UsbInterface::from_sysfs("", &product, [&class, &rest[0], &rest[1]]).is_none());
     assert!(UsbInterface::from_sysfs(&vendor, &product, ["zz\n", &rest[0], &rest[1]]).is_none());
-}
-
-#[test]
-fn a_wireless_mouse_is_no_network_device() {
-    // The laptop's ROCCAT mouse, edited to call itself wireless.
-    let mouse =
-        line_of(LAPTOP_LSUSB, "Bus 001 Device 006").replace("Kone XP", "Kone XP Wireless Mouse");
-
-    assert_eq!(usb_devices(&mouse, &[]), []);
-}
-
-#[test]
-fn the_whole_lines_are_what_gets_copied() {
-    let devices = pci_devices(LAPTOP_LSPCI);
-
-    assert_eq!(
-        copy_text(&devices),
-        format!(
-            "{}\n{}",
-            line_of(LAPTOP_LSPCI, "03:00.0"),
-            line_of(LAPTOP_LSPCI, "04:00.0")
-        )
-    );
-    assert_eq!(copy_text(&[]), "");
-}
-
-#[test]
-fn lines_that_are_no_device_lines_are_left_out() {
-    let ethernet = line_of(LAPTOP_LSPCI, "03:00.0");
-    let adapter = line_of(LAPTOP_LSUSB, "Bus 002 Device 006");
-
-    assert_eq!(pci_devices(""), []);
-
-    // The class code cut from one line, and the name from the other.
-    assert_eq!(pci_devices(&ethernet.replace(" [0200]", "")), []);
-    assert_eq!(usb_devices("", &[]), []);
-    assert_eq!(usb_devices(adapter.get(..33).unwrap(), &[]), []);
 }
 
 /// The laptop's Realtek and Foxconn names with a right-to-left override

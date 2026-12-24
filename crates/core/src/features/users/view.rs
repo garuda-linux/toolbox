@@ -121,6 +121,16 @@ pub fn users(snapshot: &Snapshot, changes: &ChangeSet, shown: &Shown) -> Vec<Use
     rows
 }
 
+/// How many accounts `search` finds with no filter on.
+pub fn users_found(snapshot: &Snapshot, changes: &ChangeSet, search: &str) -> usize {
+    let every = Shown {
+        user_search: search.to_owned(),
+        ..Shown::default()
+    };
+
+    users(snapshot, changes, &every).len()
+}
+
 pub fn groups(snapshot: &Snapshot, changes: &ChangeSet, shown: &Shown) -> Vec<GroupRow> {
     let Some(accounts) = snapshot.part::<Accounts>() else {
         return Vec::new();

@@ -1,7 +1,7 @@
 #[cfg(test)]
 mod tests;
 
-pub const KEEP: usize = 3;
+const KEEP: usize = 3;
 
 pub fn remember<T>(recent: &mut Vec<T>, visited: T)
 where

@@ -5,8 +5,7 @@
 use std::fmt;
 
 use toolbox_plan::{
-    ConfigText, ConfigWrite, Fingerprint, HOME_CONFIG_BACKUPS, HomePath, HomeWrite,
-    WritableConfigPath,
+    ConfigText, ConfigWrite, Fingerprint, HomePath, HomeWrite, WritableConfigPath, home_backup,
 };
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -26,17 +25,19 @@ pub enum EditWrite {
 impl EditedFile {
     /// The last component, which names the private copy.
     pub fn file_name(&self) -> &str {
-        super::super::last_component(match self {
+        let path = match self {
             Self::Root(path) => path.path().as_str(),
             Self::Home(path) => path.as_str(),
-        })
+        };
+
+        path.rsplit_once('/').map_or(path, |(_, name)| name)
     }
 
     pub fn backup(&self) -> String {
         match self {
             Self::Root(path) => format!("/{}", path.path().backup()),
             Self::Home(path) => {
-                format!("~/.local/state/{HOME_CONFIG_BACKUPS}/{}", path.as_str())
+                format!("~/{}", home_backup(path))
             }
         }
     }

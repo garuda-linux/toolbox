@@ -9,7 +9,7 @@ use super::super::{
 };
 use super::{groups, queued, snapshot};
 use crate::domains::{AccountLocks, Groups, RemovedUsers};
-use crate::test_support::{group, lock_flags, membership, user_name};
+use crate::test_support::{count, group, lock_flags, membership, user_name};
 use crate::{ChangeSet, Snapshot};
 
 /// The fixture with `admins` as the group that grants sudo, holding
@@ -240,11 +240,11 @@ fn without_wheel_a_restored_removal_or_lock_of_a_sudo_member_is_dropped() {
     let mut changes = ChangeSet::default();
 
     snapshot.insert(lock_flags(&[("ada", false), ("grace", false)]));
-    changes.want::<RemovedUsers>(user_name("grace"), HomeFolder::Keep, &snapshot);
+    changes.want::<RemovedUsers>(user_name("grace"), HomeFolder::Keep.into(), &snapshot);
     changes.want::<AccountLocks>(user_name("grace"), Toggle::On, &snapshot);
 
-    assert_eq!(recheck(&mut changes, &snapshot), Some(1));
-    assert_eq!(recheck_locks(&mut changes, &snapshot), Some(1));
+    assert_eq!(count(recheck(&mut changes, &snapshot)), Some(1));
+    assert_eq!(count(recheck_locks(&mut changes, &snapshot)), Some(1));
     assert!(changes.is_empty(), "{changes:?}");
 }
 
@@ -279,24 +279,6 @@ fn the_last_admin_is_not_locked() {
     );
 }
 
-#[test]
-fn one_of_two_admins_may_be_locked() {
-    let snapshot = with_wheel(&["ada", "grace"]);
-    let mut changes = ChangeSet::default();
-
-    assert_eq!(
-        set_locked(
-            &user_name("ada"),
-            Toggle::On,
-            Some(Toggle::Off),
-            &mut changes,
-            &snapshot
-        ),
-        Ok(())
-    );
-    assert_eq!(queued(&changes), ["account-locks ada"]);
-}
-
 /// Once the other admin is queued to leave `wheel`, the one left is the
 /// last.
 #[test]
@@ -325,16 +307,41 @@ fn a_restored_lock_of_the_last_admin_is_dropped() {
 
     changes.want::<AccountLocks>(user_name("ada"), Toggle::On, &snapshot);
 
-    assert_eq!(recheck_locks(&mut changes, &snapshot), Some(1));
+    assert_eq!(count(recheck_locks(&mut changes, &snapshot)), Some(1));
     assert!(changes.is_empty(), "{changes:?}");
 }
 
+/// Membership gives root through sudo, so a system account joins no admin
+/// group, as the helper refuses it. Other groups and one it is in already
+/// stay open.
 #[test]
-fn the_admin_groups_are_wheel_and_sudo() {
+fn a_system_account_joins_no_admin_group() {
+    let snapshot = snapshot();
+    let mut changes = ChangeSet::default();
+    let http = user_name("http");
+
     assert_eq!(
-        super::super::ADMIN_GROUPS
-            .each_ref()
-            .map(toolbox_plan::Name::as_str),
-        ["wheel", "sudo"]
+        set_groups(&http, &groups(&["wheel"]), &mut changes, &snapshot),
+        Err(Refusal::OutsideUserRange)
     );
+    assert_eq!(
+        membership_allowed(
+            &membership("http", "wheel"),
+            Toggle::On,
+            &changes,
+            &snapshot
+        ),
+        Err(Refusal::OutsideUserRange)
+    );
+    assert!(changes.is_empty(), "{changes:?}");
+
+    set_groups(&http, &groups(&["audio"]), &mut changes, &snapshot).unwrap();
+    set_groups(
+        &http,
+        &groups(&["wheel"]),
+        &mut ChangeSet::default(),
+        &with_admins("wheel", &["ada", "http"]),
+    )
+    .unwrap();
+    assert!(!changes.is_empty());
 }

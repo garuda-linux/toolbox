@@ -1,5 +1,6 @@
 mod catalog;
 mod restored;
+mod swap;
 
 use std::collections::BTreeSet;
 
@@ -10,6 +11,7 @@ use toolbox_state::aur::{AurIndex, AurRoute, RouteKind};
 use toolbox_state::packages::PackageGraph;
 use toolbox_state::parts::InstalledPackages;
 use toolbox_state::testing::aur::order::OCTOPI_GIT_STDOUT;
+use toolbox_state::testing::aur::refused_route;
 
 use super::{AurCatalog, AurNames, give_order, needing_orders, route_refusal, row_state, toggle};
 use crate::domains::{AurPackages, AurWish, BuildOrder, Packages};
@@ -27,18 +29,8 @@ fn the_refusal_of_the_route_names_its_kind_and_an_accepted_route_none() {
     snapshot.insert(AurRoute::Accepted);
     assert_eq!(route_refusal(&snapshot), None);
 
-    snapshot.insert(AurRoute::Refused {
-        kind: RouteKind::Shared,
-        detail: String::new(),
-    });
+    snapshot.insert(AurRoute::Refused(RouteKind::Shared));
     assert_eq!(route_refusal(&snapshot), Some(RouteKind::Shared));
-}
-
-fn refused() -> AurRoute {
-    AurRoute::Refused {
-        kind: RouteKind::Linked,
-        detail: "a folder on the way is missing".to_owned(),
-    }
 }
 
 /// A snapshot with the installed packages, the given route answer and the
@@ -57,7 +49,7 @@ fn with_route(names: &[&str], route: Option<AurRoute>, copy: AurNames) -> Snapsh
 
 /// The paru path's snapshot: the helper refuses the route.
 fn installed(names: &[&str]) -> Snapshot {
-    with_route(names, Some(refused()), AurNames::default())
+    with_route(names, Some(refused_route()), AurNames::default())
 }
 
 /// The split path's snapshot: the helper accepts the route.
@@ -86,6 +78,7 @@ fn built_octopi() -> BuildOrder {
         order: octopi(),
         run: BuildRun::new("1").unwrap(),
         installed: BTreeSet::new(),
+        room: Vec::new(),
     }
 }
 
@@ -278,7 +271,7 @@ fn a_conflict_with_a_package_that_is_not_installed_refuses_nothing() {
 fn the_paru_path_does_not_check_conflicts() {
     let snapshot = with_route(
         &["yay"],
-        Some(refused()),
+        Some(refused_route()),
         copy_with_conflicts("yay-bin", &["yay"]),
     );
 

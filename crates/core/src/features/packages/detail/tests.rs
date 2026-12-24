@@ -1,18 +1,15 @@
-use toolbox_plan::PackageName;
 use toolbox_state::packages::{
     IndexEntry, InstallReason, Installed, LocalNode, Origin, PackageIndex,
 };
+use toolbox_state::parts::UnreadRepositories;
 
 use super::{Shown, by_kind, file_list, matching_files, shown, target, web_address};
 use crate::features::packages::list::Catalog;
-
-fn name(text: &str) -> PackageName {
-    PackageName::new(text).unwrap_or_else(|error| panic!("{text}: {error}"))
-}
+use crate::test_support::package;
 
 fn entry(text: &str, installed: bool) -> IndexEntry {
     IndexEntry {
-        name: name(text),
+        name: package(text),
         description: toolbox_text::plain(""),
         version: "1.0-1".to_owned(),
         origin: Origin::Repository("core".to_owned()),
@@ -30,6 +27,7 @@ fn catalog() -> Catalog {
 
 fn catalog_index() -> PackageIndex {
     PackageIndex {
+        unread: UnreadRepositories::default(),
         entries: vec![
             entry("bash", true),
             entry("glibc", true),
@@ -37,14 +35,14 @@ fn catalog_index() -> PackageIndex {
         ],
         local: vec![
             LocalNode {
-                name: name("bash"),
+                name: package("bash"),
                 depends: vec!["glibc".to_owned()],
                 provides: vec!["sh=5.2".to_owned()],
                 optional: Vec::new(),
                 reason: InstallReason::Dependency,
             },
             LocalNode {
-                name: name("glibc"),
+                name: package("glibc"),
                 depends: Vec::new(),
                 provides: Vec::new(),
                 optional: Vec::new(),
@@ -56,13 +54,13 @@ fn catalog_index() -> PackageIndex {
 
 #[test]
 fn a_dependency_leads_to_the_package_of_its_name_without_the_version() {
-    assert_eq!(target(&catalog(), "glibc>=2.40"), Some(name("glibc")));
-    assert_eq!(target(&catalog(), "zsh"), Some(name("zsh")));
+    assert_eq!(target(&catalog(), "glibc>=2.40"), Some(package("glibc")));
+    assert_eq!(target(&catalog(), "zsh"), Some(package("zsh")));
 }
 
 #[test]
 fn a_provided_name_leads_to_the_installed_package_that_provides_it() {
-    assert_eq!(target(&catalog(), "sh"), Some(name("bash")));
+    assert_eq!(target(&catalog(), "sh"), Some(package("bash")));
 }
 
 #[test]
@@ -130,14 +128,14 @@ fn an_address_that_is_no_web_link_is_no_link() {
 fn the_first_installed_package_that_provides_a_name_answers_for_it() {
     let mut index = catalog_index();
     index.local.push(LocalNode {
-        name: name("zsh"),
+        name: package("zsh"),
         depends: Vec::new(),
         provides: vec!["sh".to_owned()],
         optional: Vec::new(),
         reason: InstallReason::Explicit,
     });
 
-    assert_eq!(target(&Catalog::new(index), "sh"), Some(name("bash")));
+    assert_eq!(target(&Catalog::new(index), "sh"), Some(package("bash")));
 }
 
 /// mpv's own dependencies, as its pacman database entry lists them.

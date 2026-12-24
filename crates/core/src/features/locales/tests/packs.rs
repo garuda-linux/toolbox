@@ -1,8 +1,10 @@
 //! Language packs: a package of a program and a language shows for an
 //! enabled locale of that language while the program is installed.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
+use toolbox_plan::{LocaleEntry, PackageName};
+use toolbox_state::locales::parse_supported;
 use toolbox_state::parts::{InstalledPackages, SyncPackages};
 
 use super::super::{LanguageName, LanguagePack, PackOrder, PackRow, language_packs, pack_pick};
@@ -128,13 +130,127 @@ fn the_pack_search_finds_package_program_language_and_country() {
         ),
     ];
 
-    let found = |search| pack_pick(&rows, PackOrder::Package, search);
+    let found = |search| -> Vec<&str> {
+        pack_pick(&rows, PackOrder::Package, search)
+            .into_iter()
+            .map(|row| row.pack.package.as_str())
+            .collect()
+    };
 
-    assert_eq!(found(""), [0, 1]);
-    assert_eq!(found("HUNSPELL"), [1]);
-    assert_eq!(found("firefox"), [0]);
-    assert_eq!(found("german"), [0]);
-    assert_eq!(found("united"), [1]);
-    assert_eq!(found("de_de"), [0]);
-    assert_eq!(found("klingon"), [0_usize; 0]);
+    assert_eq!(found(""), ["firefox-i18n-de", "hunspell-en_us"]);
+    assert_eq!(found("HUNSPELL"), ["hunspell-en_us"]);
+    assert_eq!(found("firefox"), ["firefox-i18n-de"]);
+    assert_eq!(found("german"), ["firefox-i18n-de"]);
+    assert_eq!(found("united"), ["hunspell-en_us"]);
+    assert_eq!(found("de_de"), ["firefox-i18n-de"]);
+    assert_eq!(found("klingon"), [""; 0]);
+}
+
+/// Every locale of the Lima VM's `SUPPORTED`, and packs of several
+/// programs for each of its languages and territories, in the forms the
+/// endings take, upper case too.
+#[test]
+fn packs_of_every_supported_locale_match_one_by_one() {
+    let locales: BTreeSet<LocaleEntry> = parse_supported(super::SUPPORTED).into_iter().collect();
+
+    let mut offered = vec!["xorg-xmode".to_owned(), "firefox-i18n-".to_owned()];
+    for entry in &locales {
+        let plain = entry.locale.as_str().split(['.', '@']).next().unwrap();
+        let Some((language, territory)) = plain.split_once('_') else {
+            continue;
+        };
+
+        let (lower, upper) = (territory.to_lowercase(), territory.to_uppercase());
+        offered.extend([
+            format!("firefox-i18n-{language}-{lower}"),
+            format!("firefox-developer-edition-i18n-{language}"),
+            format!("hunspell-{language}_{lower}"),
+            format!("Hunspell-{language}_{upper}"),
+            format!("man-pages-{language}"),
+            format!("libreoffice-fresh-{language}"),
+            format!("gimp-help-{language}-{lower}"),
+            format!("aspell-{language}"),
+            format!("unknown-{language}-{lower}"),
+        ]);
+    }
+
+    let offered = SyncPackages(
+        offered
+            .iter()
+            .filter_map(|name| PackageName::new(name.as_str()).ok())
+            .collect(),
+    );
+
+    let installed = InstalledPackages(packages(&[
+        "firefox",
+        "firefox-developer-edition",
+        "gimp",
+        "hunspell",
+        "libreoffice-fresh",
+        "man-pages",
+        "xorg-xmo",
+    ]));
+
+    let packs = language_packs(&locales, &offered, &installed);
+
+    assert!(packs.len() > 1000, "{}", packs.len());
+    assert_eq!(packs, one_by_one(&locales, &offered, &installed));
+}
+
+/// The plain way to match, to compare with: every locale in turn against every
+/// package.
+fn one_by_one(
+    locales: &BTreeSet<LocaleEntry>,
+    offered: &SyncPackages,
+    installed: &InstalledPackages,
+) -> Vec<LanguagePack> {
+    let mut packs: BTreeMap<PackageName, LanguagePack> = BTreeMap::new();
+
+    for entry in locales {
+        let name = entry.locale.as_str().to_ascii_lowercase();
+        let plain = name.split(['.', '@']).next().unwrap_or_default();
+        let Some((language, territory)) = plain.split_once('_') else {
+            continue;
+        };
+
+        let endings = [
+            format!("-{language}_{territory}"),
+            format!("-{language}-{territory}"),
+            format!("-{language}"),
+        ];
+
+        for package in &offered.0 {
+            let lowered = package.as_str().to_ascii_lowercase();
+            if packs.contains_key(package) {
+                continue;
+            }
+
+            let base = endings
+                .iter()
+                .filter_map(|ending| lowered.strip_suffix(ending.as_str()))
+                .find_map(|stem| {
+                    let shorter = ["-i18n", "-l10n", "-help", "-spell", "-lang"]
+                        .iter()
+                        .find_map(|infix| stem.strip_suffix(infix));
+
+                    core::iter::once(stem)
+                        .chain(shorter)
+                        .filter_map(|candidate| PackageName::new(candidate).ok())
+                        .find(|candidate| installed.0.contains(candidate))
+                });
+
+            if let Some(base) = base {
+                packs.insert(
+                    package.clone(),
+                    LanguagePack {
+                        package: package.clone(),
+                        base,
+                        locale: entry.locale.clone(),
+                    },
+                );
+            }
+        }
+    }
+
+    packs.into_values().collect()
 }

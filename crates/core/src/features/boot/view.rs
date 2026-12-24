@@ -4,13 +4,13 @@ mod tests;
 use serde::Serialize;
 use strum::VariantArray as _;
 use toolbox_plan::{
-    DefaultEntry, GrubKey, GrubMenu, GrubPicture, GrubThemeFile, GrubTimeout, KernelParameters,
-    LoaderEntryId, MenuEntry, MenuEntryId, PlymouthTheme,
+    DefaultEntry, GrubKey, GrubMenu, GrubTimeout, KernelParameters, LoaderEntryId, MenuEntry,
+    MenuEntryId, PlymouthTheme,
 };
 use toolbox_state::boot::{CurrentGrub, PlymouthState, SdBootKernel};
 use toolbox_text::OutsideText;
 
-use super::{Flag, Machine, PictureSource, free_parameters, is_protected, shown};
+use super::{Flag, Machine, PictureSource, Shown, free_parameters, is_protected, shown};
 use crate::domains::{GrubDefaults, PlymouthThemes, SdBootKernelDomain};
 use crate::{ChangeSet, Single, Snapshot};
 
@@ -68,33 +68,16 @@ pub struct Page {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum Loader {
-    Grub(GrubPart),
+    /// `None` without the file, where GRUB is not the boot loader.
+    Grub(Option<Shown>),
     /// Only the kernel card reads the page: systemd-boot has its own menu
     /// card.
     SdBoot,
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-#[expect(
-    clippy::struct_excessive_bools,
-    reason = "each is its own switch or state of the GRUB file the page shows"
-)]
-struct GrubPart {
-    /// `None` without the file, where GRUB is not the boot loader.
-    default: Option<Result<DefaultEntry, OutsideText>>,
-    remember: bool,
-    /// `None` when the file names no timeout and GRUB takes its own.
-    timeout: Option<GrubTimeout>,
-    submenus: bool,
-    os_prober: bool,
-    background: Option<Result<GrubPicture, OutsideText>>,
-    background_from_theme: bool,
-    theme: Option<Result<GrubThemeFile, OutsideText>>,
-}
-
 impl Default for Loader {
     fn default() -> Self {
-        Self::Grub(GrubPart::default())
+        Self::Grub(None)
     }
 }
 
@@ -122,22 +105,13 @@ impl Page {
             parameters_editable: queued.parameters.is_some(),
             parameter_items: items(queued.parameters.as_ref()),
             flags,
-            loader: Loader::Grub(GrubPart {
-                remember: queued.remember,
-                timeout: queued.timeout,
-                submenus: queued.submenus,
-                os_prober: queued.os_prober,
-                background_from_theme: queued.background_source == PictureSource::Theme,
-                background: queued.background,
-                theme: queued.theme,
-                default: Some(queued.default),
-            }),
+            loader: Loader::Grub(Some(queued)),
         }
     }
 
     fn sdboot(kernel: &SdBootKernel, changes: &ChangeSet) -> Self {
         let current = kernel.cmdline.parameters.as_ref();
-        let queued = SdBootKernelDomain::queued_parameters(changes);
+        let queued = SdBootKernelDomain::queued_parameters(kernel, changes).and_then(Result::ok);
         let list = queued.as_ref().or(current);
         let flags = set_flags(list);
 
@@ -150,9 +124,9 @@ impl Page {
         }
     }
 
-    const fn grub(&self) -> Option<&GrubPart> {
+    const fn grub(&self) -> Option<&Shown> {
         match &self.loader {
-            Loader::Grub(grub) => Some(grub),
+            Loader::Grub(grub) => grub.as_ref(),
             Loader::SdBoot => None,
         }
     }
@@ -169,18 +143,17 @@ impl Page {
         self.grub().is_some_and(|grub| grub.remember)
     }
 
-    /// Seconds clamped to what the timeout field offers. GRUB waits for a
-    /// key on any negative number.
+    /// `None` without GRUB's file, or when its value is no number.
     pub fn timeout(&self) -> Option<GrubTimeout> {
         self.grub()?.timeout
     }
 
     pub fn submenus(&self) -> bool {
-        self.grub().is_some_and(|grub| grub.submenus)
+        self.grub().is_some_and(|grub| grub.submenus.is_on())
     }
 
     pub fn os_prober(&self) -> bool {
-        self.grub().is_some_and(|grub| grub.os_prober)
+        self.grub().is_some_and(|grub| grub.os_prober.is_on())
     }
 
     pub const fn parameters_editable(&self) -> bool {
@@ -205,8 +178,9 @@ impl Page {
             .map(toolbox_text::checked_text)
     }
 
-    pub fn background_from_theme(&self) -> bool {
-        self.grub().is_some_and(|grub| grub.background_from_theme)
+    pub fn background_source(&self) -> PictureSource {
+        self.grub()
+            .map_or_else(PictureSource::default, |grub| grub.background_source)
     }
 
     /// The theme the page shows, `None` for none.
@@ -214,8 +188,8 @@ impl Page {
         self.grub()?.theme.as_ref().map(toolbox_text::checked_text)
     }
 
-    /// The entry the menu's default select shows, `None` when GRUB boots
-    /// the last one or nothing is known.
+    /// The entry the menu's default select shows, `None` for
+    /// `GRUB_DEFAULT=saved` or when nothing is known.
     pub fn entry_value<'page>(&'page self, menu: Option<&'page GrubMenu>) -> Option<&'page str> {
         self.listed_entry(menu).map_or_else(
             || {
@@ -234,17 +208,15 @@ impl Page {
     }
 
     fn default_text(&self) -> Option<&str> {
-        self.grub()?
-            .default
-            .as_ref()
-            .map(toolbox_text::checked_text)
+        self.grub()
+            .map(|grub| toolbox_text::checked_text(&grub.default))
     }
 
     /// `GRUB_DEFAULT=saved`: GRUB boots the entry `grub-set-default` or,
     /// with [`Self::remember`], the last boot stored.
     pub fn boots_saved_entry(&self) -> bool {
         self.grub()
-            .is_some_and(|grub| matches!(grub.default, Some(Ok(DefaultEntry::Saved))))
+            .is_some_and(|grub| matches!(grub.default, Ok(DefaultEntry::Saved)))
     }
 
     fn listed_entry<'menu>(&self, menu: Option<&'menu GrubMenu>) -> Option<&'menu MenuEntry> {
@@ -325,25 +297,17 @@ pub fn parameters_line(snapshot: &Snapshot) -> String {
 
 pub fn parameters_queued(changes: &ChangeSet) -> bool {
     is_queued(changes, GrubKey::KernelParameters)
-        || SdBootKernelDomain::queued_parameters(changes).is_some()
+        || SdBootKernelDomain::parameters_change(changes).is_some()
 }
 
 pub fn plymouth_installed(snapshot: &Snapshot) -> bool {
     snapshot.part::<PlymouthState>().is_some()
 }
 
-pub fn plymouth_themes(snapshot: &Snapshot) -> Vec<String> {
+pub fn plymouth_themes(snapshot: &Snapshot) -> &[PlymouthTheme] {
     snapshot
         .part::<PlymouthState>()
-        .map(|state| {
-            state
-                .themes
-                .iter()
-                .map(PlymouthTheme::as_str)
-                .map(str::to_owned)
-                .collect()
-        })
-        .unwrap_or_default()
+        .map_or(&[], |state| &state.themes)
 }
 
 fn plymouth_current(snapshot: &Snapshot) -> Option<PlymouthTheme> {

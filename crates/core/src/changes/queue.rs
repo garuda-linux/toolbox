@@ -2,7 +2,7 @@
 //! domain in one map.
 
 use core::any::Any;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use toolbox_plan::PlannedAction;
 
@@ -10,6 +10,9 @@ use crate::Snapshot;
 use crate::domain::{ChangeView, Domain, Stage, Staged};
 use crate::outcome::Outcome;
 use crate::saved::SavedChange;
+
+/// The changes that a step of another domain carries out, by domain and key.
+pub(super) type Elsewhere<'a> = BTreeSet<(&'static str, &'a str)>;
 
 /// `Any`, so the change set finds a domain's own queue behind the trait.
 pub(super) trait Queue: Any + Send + Sync {
@@ -19,9 +22,10 @@ pub(super) trait Queue: Any + Send + Sync {
     fn len(&self) -> usize;
     fn reconcile(&mut self, snapshot: &Snapshot);
     fn drop_done(&mut self, done: &[PlannedAction]);
-    fn plan(&self) -> Vec<Staged>;
+    /// Without the changes a step of another domain carries out.
+    fn plan(&self, elsewhere: &Elsewhere<'_>) -> Vec<Staged>;
     fn views(&self) -> Vec<ChangeView>;
-    fn keys(&self) -> Vec<String>;
+    fn keys_of(&self, action: &PlannedAction, elsewhere: &Elsewhere<'_>) -> Vec<String>;
     fn save(&self) -> Vec<SavedChange>;
     fn remove_key(&mut self, key: &str) -> bool;
     fn set_outcome(&mut self, key: &str, outcome: Outcome);
@@ -61,6 +65,20 @@ where
     }
 }
 
+impl<D> DomainQueue<D>
+where
+    D: Domain,
+{
+    /// The changes the domain's own steps carry out.
+    fn own_changes(&self, elsewhere: &Elsewhere<'_>) -> Vec<(&D::Item, &D::Wish)> {
+        self.changes
+            .iter()
+            .filter(|(item, _)| !elsewhere.contains(&(D::ID, &*D::key(item))))
+            .map(|(item, entry)| (item, &entry.wish))
+            .collect()
+    }
+}
+
 impl<D> Queue for DomainQueue<D>
 where
     D: Domain,
@@ -83,7 +101,8 @@ where
 
     fn reconcile(&mut self, snapshot: &Snapshot) {
         self.changes.retain(|item, entry| {
-            entry.outcome.is_failed() || !is_satisfied::<D>(item, &entry.wish, snapshot)
+            let retry = entry.outcome.is_failed() && !D::SHOWN_IS_DONE;
+            retry || !is_satisfied::<D>(item, &entry.wish, snapshot)
         });
     }
 
@@ -96,16 +115,11 @@ where
         });
     }
 
-    fn plan(&self) -> Vec<Staged> {
-        if self.changes.is_empty() {
+    fn plan(&self, elsewhere: &Elsewhere<'_>) -> Vec<Staged> {
+        let changes = self.own_changes(elsewhere);
+        if changes.is_empty() {
             return Vec::new();
         }
-
-        let changes: Vec<(&D::Item, &D::Wish)> = self
-            .changes
-            .iter()
-            .map(|(item, entry)| (item, &entry.wish))
-            .collect();
 
         D::plan(&changes)
     }
@@ -122,11 +136,33 @@ where
             .collect()
     }
 
-    fn keys(&self) -> Vec<String> {
-        self.changes
-            .keys()
-            .map(|item| D::key(item).into_owned())
-            .collect()
+    /// An action that a plan without a change lacks is that change's, as
+    /// the removal is of the packages it names. One that every such plan
+    /// still holds, as `locale-gen`, belongs to all of them.
+    fn keys_of(&self, action: &PlannedAction, elsewhere: &Elsewhere<'_>) -> Vec<String> {
+        let changes = self.own_changes(elsewhere);
+        let needs = |changed: &D::Item| {
+            let others: Vec<(&D::Item, &D::Wish)> = changes
+                .iter()
+                .filter(|(item, _)| *item != changed)
+                .copied()
+                .collect();
+
+            others.is_empty()
+                || !D::plan(&others)
+                    .iter()
+                    .any(|staged| staged.action == *action)
+        };
+
+        let key = |item: &D::Item| D::key(item).into_owned();
+        let items = || changes.iter().map(|(item, _)| *item);
+        let own: Vec<String> = items().filter(|item| needs(item)).map(key).collect();
+
+        if own.is_empty() {
+            items().map(key).collect()
+        } else {
+            own
+        }
     }
 
     fn save(&self) -> Vec<SavedChange> {
@@ -170,6 +206,7 @@ where
             .changes
             .iter_mut()
             .find_map(|(item, entry)| (D::key(item) == key).then_some(entry))
+            && (outcome != Outcome::NotRun || !entry.outcome.is_failed())
         {
             entry.outcome = outcome;
         }

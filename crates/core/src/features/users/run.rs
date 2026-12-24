@@ -19,8 +19,8 @@ pub enum RunKind {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RunPhase {
-    /// Sent to the helper, which has not started it. Another plan may run
-    /// first and end before it.
+    /// Sent to the apply service, which has not answered yet. The end of
+    /// another plan may come first.
     Sent,
     Running,
     Done,
@@ -75,18 +75,17 @@ impl PageRun {
             RunPhase::Running,
             match end {
                 PlanEnd::Succeeded => RunPhase::Done,
-                PlanEnd::Failed => RunPhase::Failed,
+                PlanEnd::Failed | PlanEnd::Stopped => RunPhase::Failed,
             },
         )
     }
 
-    /// The helper started the sent run.
     #[must_use = "returns the new value, the old one stays as it was"]
     pub fn started(self) -> Self {
         self.moved(RunPhase::Sent, RunPhase::Running)
     }
 
-    /// The helper refused the sent run, because another plan runs.
+    /// The apply service refused the sent run, because another plan runs.
     #[must_use = "returns the new value, the old one stays as it was"]
     pub fn refused(self) -> Self {
         match self {

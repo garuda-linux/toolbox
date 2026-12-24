@@ -15,8 +15,7 @@ fn a_queued_repository_name_is_installed_by_name_and_builds_nothing() {
         remove_make_dependencies(make_names(&order)),
     ];
 
-    assert_eq!(planned.actions, wanted);
-    assert_eq!(planned.bases, Vec::<PackageName>::new());
+    assert_eq!(planned, wanted);
 }
 
 /// Stands in for paru's order of `alpm_octopi_utils-git` itself, where it is
@@ -37,7 +36,7 @@ fn two_queued_packages_sharing_a_dependency_build_and_install_it_once() {
     let planned = plan_of(&["octopi-git", "alpm_octopi_utils-git"], &orders);
 
     assert_eq!(
-        planned.actions,
+        planned,
         [
             review(&["alpm_octopi_utils-git", "octopi-git"]),
             install_dependencies(dependencies(&octopi())),
@@ -48,10 +47,6 @@ fn two_queued_packages_sharing_a_dependency_build_and_install_it_once() {
             remove_make_dependencies(make_names(&octopi())),
         ]
     );
-    assert_eq!(
-        planned.bases,
-        [package("alpm_octopi_utils-git"), package("octopi-git")]
-    );
 }
 
 #[test]
@@ -60,17 +55,14 @@ fn a_make_dependency_that_is_a_target_elsewhere_is_explicit_and_not_removed() {
     let planned = plan_of(&["octopi-git", "libxt"], &orders);
 
     assert_eq!(
-        planned.actions.get(1),
+        planned.get(1),
         Some(&root(RootAction::InstallPackages {
             packages: targets(&["libxt"]),
         }))
     );
     let mut make = make_names(&octopi());
     make.retain(|name| name.as_str() != "libxt");
-    assert_eq!(
-        planned.actions.last(),
-        Some(&remove_make_dependencies(make))
-    );
+    assert_eq!(planned.last(), Some(&remove_make_dependencies(make)));
 }
 
 #[test]
@@ -96,14 +88,10 @@ fn every_name_an_action_holds_was_named_by_an_order() {
         let named = named_by(&orders);
         let planned = plan_of(&wished, &orders);
 
-        for action in &planned.actions {
+        for action in &planned {
             for name in names_of(action) {
                 assert!(named.contains(&name), "{name} is named by no order");
             }
-        }
-
-        for base in &planned.bases {
-            assert!(named.contains(base), "{base} is named by no order");
         }
     }
 }

@@ -14,8 +14,8 @@ use crate::domains::{DkmsBuilds, Packages};
 use crate::features::toggles::shown::Control;
 use crate::{ChangeSet, Snapshot, features};
 
-/// The boot menus the default kernel is read from. A menu stays `None`
-/// until the Boot page read it, and then the default is unknown.
+/// The boot menus the default kernel is read from. The default is unknown while
+/// the menu of the boot loader is `None`.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct BootMenus<'menus> {
     pub grub: Option<&'menus GrubMenu>,
@@ -36,7 +36,8 @@ pub struct Listing<'snapshot> {
 /// The kernel the boot loader starts first.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum DefaultKernel {
-    /// The menu or the boot settings are not read yet.
+    /// The menu or the boot settings are not read, or `GRUB_DEFAULT` is
+    /// `saved`, whose entry is never read.
     Unread,
     /// The menu names no installed kernel.
     NoKernel,
@@ -44,10 +45,6 @@ pub enum DefaultKernel {
 }
 
 #[derive(Debug)]
-#[expect(
-    clippy::struct_excessive_bools,
-    reason = "each flag is an independent state of the kernel's row"
-)]
 pub struct Row {
     pub kernel: Kernel,
     pub queued: Option<Toggle>,
@@ -58,8 +55,6 @@ pub struct Row {
     pub lacks_headers: bool,
     /// Empty until dkms answered, and for a kernel without its headers.
     pub modules: Vec<Module>,
-    /// Installed once the queue is applied: the queued wish, else now.
-    pub wanted: bool,
 }
 
 #[derive(Debug)]
@@ -136,11 +131,7 @@ impl<'snapshot> Listing<'snapshot> {
                 modules(release, dkms)
                     .into_iter()
                     .filter(|status| status.state == ModuleState::Missing)
-                    .map(|status| DkmsBuild {
-                        module: status.module,
-                        version: status.version,
-                        kernel: release.clone(),
-                    })
+                    .map(|status| status.build(release))
             })
             .collect()
     }
@@ -172,17 +163,9 @@ impl<'snapshot> Listing<'snapshot> {
         let modules = release.map_or_else(Vec::new, |release| {
             modules(release, dkms)
                 .into_iter()
-                .map(|status| {
-                    let build = DkmsBuild {
-                        module: status.module.clone(),
-                        version: status.version.clone(),
-                        kernel: release.clone(),
-                    };
-
-                    Module {
-                        queued: changes.wish::<DkmsBuilds>(&build).is_some(),
-                        status,
-                    }
+                .map(|status| Module {
+                    queued: changes.wish::<DkmsBuilds>(&status.build(release)).is_some(),
+                    status,
                 })
                 .collect()
         });
@@ -197,12 +180,17 @@ impl<'snapshot> Listing<'snapshot> {
             headers_queued: changes.wish::<Packages>(&kernel.headers).copied(),
             lacks_headers: lacks_headers(kernel, changes),
             modules,
-            wanted: queued.map_or_else(|| kernel.is_installed(), Toggle::is_on),
         }
     }
 }
 
 impl Row {
+    /// Installed once the queue is applied: the queued wish, else now.
+    pub fn wanted(&self) -> bool {
+        self.queued
+            .map_or_else(|| self.kernel.is_installed(), Toggle::is_on)
+    }
+
     /// The same buttons as a package of Components. A queued wish offers
     /// Unqueue, so a restored queue never strands the running kernel.
     pub const fn control(&self) -> Control {
@@ -236,7 +224,7 @@ fn default_kernel(
     releases: &KernelReleases,
     menus: BootMenus<'_>,
 ) -> DefaultKernel {
-    let named = if snapshot.part::<BootLoader>() == Some(&BootLoader::SystemdBoot) {
+    let named = if BootLoader::is_sdboot(snapshot) {
         let Some(menu) = menus.sdboot else {
             return DefaultKernel::Unread;
         };
@@ -261,7 +249,7 @@ fn default_kernel(
 /// `None` on systemd-boot, and until the boot settings and the GRUB menu
 /// are read.
 fn grub_own_default(snapshot: &Snapshot, menus: BootMenus<'_>) -> Option<PackageName> {
-    if snapshot.part::<BootLoader>() == Some(&BootLoader::SystemdBoot) {
+    if BootLoader::is_sdboot(snapshot) {
         return None;
     }
 

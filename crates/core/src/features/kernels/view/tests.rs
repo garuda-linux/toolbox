@@ -1,16 +1,25 @@
-use toolbox_plan::{KernelRelease, Toggle};
+use toolbox_plan::{DkmsBuild, DkmsModuleName, DkmsVersion, KernelRelease, Toggle};
 use toolbox_state::kernels::{ModuleState, RunningKernel};
 
 use super::{BootMenus, DefaultKernel, Listing, Row};
 use crate::domains::{DkmsBuilds, Packages};
 use crate::features::toggles::shown::Control;
-use crate::testing::features::kernels::{dkms, package, system, vboxhost_build};
+use crate::testing::features::kernels::{dkms, package, release, system};
 use crate::{ChangeSet, Queued, Snapshot};
 
 fn row<'rows>(rows: &'rows [Row], name: &str) -> &'rows Row {
     rows.iter()
         .find(|row| row.kernel.name.as_str() == name)
         .unwrap()
+}
+
+/// The build `vboxhost` lacks on `linux`.
+fn vboxhost_build() -> DkmsBuild {
+    DkmsBuild {
+        module: DkmsModuleName::new("vboxhost").unwrap(),
+        version: DkmsVersion::new("7.1.6_OSE").unwrap(),
+        kernel: release("6.14.0-arch3-1"),
+    }
 }
 
 #[test]
@@ -33,7 +42,7 @@ fn a_row_has_the_kernel_its_state_and_its_modules() {
     let linux = row(&rows, "linux");
 
     assert!(linux.running);
-    assert!(linux.wanted);
+    assert!(linux.wanted());
     assert_eq!(linux.queued, None);
     assert!(!linux.lacks_headers);
     assert_eq!(linux.kernel.installed.as_deref(), Some("6.14.0-3"));
@@ -99,7 +108,7 @@ fn queued_changes_show_on_the_rows_and_leave_the_counts() {
     let rows = listing.rows(&changes, &dkms());
 
     assert_eq!(row(&rows, "linux-zen").queued, Some(Toggle::On));
-    assert!(row(&rows, "linux-zen").wanted, "a queued install wins");
+    assert!(row(&rows, "linux-zen").wanted(), "a queued install wins");
     assert_eq!(row(&rows, "linux-lts").headers_queued, Some(Toggle::On));
     assert!(!row(&rows, "linux-lts").lacks_headers);
     assert!(row(&rows, "linux").builds_queued());
@@ -117,9 +126,9 @@ fn a_queued_removal_makes_an_installed_kernel_unwanted() {
 
     let rows = listing.rows(&changes, &dkms());
 
-    assert!(!row(&rows, "linux-lts").wanted);
+    assert!(!row(&rows, "linux-lts").wanted());
     assert!(
-        !row(&rows, "linux-zen").wanted,
+        !row(&rows, "linux-zen").wanted(),
         "nothing queued, not installed"
     );
 }

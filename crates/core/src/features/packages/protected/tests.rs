@@ -1,19 +1,10 @@
 use toolbox_plan::Protection;
-use toolbox_state::packages::{InstallReason, LocalNode, PackageGraph};
+use toolbox_state::packages::{InstallReason, PackageGraph};
 
 use super::{CascadeRefusal, may_remove, may_remove_with_cascade};
 use crate::Snapshot;
 use crate::test_support::package;
-
-fn node(name: &str, reason: InstallReason, depends: &[&str]) -> LocalNode {
-    LocalNode {
-        name: package(name),
-        depends: depends.iter().map(|&dep| dep.to_owned()).collect(),
-        provides: Vec::new(),
-        optional: Vec::new(),
-        reason,
-    }
-}
+use crate::testing::features::packages::node;
 
 /// `efibootmgr` was pulled in by `grub-tools` alone, so removing that
 /// takes it along. `systemd-libs` is shared by two explicit packages.

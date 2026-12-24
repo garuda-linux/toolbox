@@ -1,17 +1,19 @@
 use std::borrow::Cow;
 use std::collections::BTreeSet;
 
-use toolbox_plan::{PlannedAction, RootAction, Toggle};
+use toolbox_plan::{PlannedAction, RootAction, StepId, Toggle, Upgrader};
 use toolbox_state::parts::{EnabledUnits, EnabledUserUnits, InstalledPackages};
 
-use super::plan;
+use super::{plan, planned};
 use crate::domain::{Domain, Stage, Staged, Summary};
 use crate::domains::{Groups, Packages, SystemUnitMasks, SystemUnits, UserUnits};
-use crate::test_support::{membership, nina_in, package, sided, unit};
+use crate::features::maintenance::{Operation, Operations, Task};
+use crate::outcome::StepEnd;
+use crate::test_support::{ada_in, membership, package, sided, unit};
 use crate::{ChangeSet, Snapshot, SummaryCode};
 
-/// A domain defined outside the core, as a later feature would: it plugs
-/// into the change set, the views and the planner without core changes.
+/// A domain the app does not ship. The change set, the views and the planner
+/// take it as any other.
 struct Keyring;
 
 impl crate::domain::Sealed for Keyring {}
@@ -102,10 +104,68 @@ fn packages_are_batched_into_one_removal_and_one_install() {
     assert_eq!(
         sided(&changes),
         [
+            "root: pacman -Sw --needed --noconfirm --dbpath /run/garuda-toolbox-helper.db -- mpv obs-studio  # before anything is removed, with the dependencies the removal takes along",
             "root: pacman -Rns --noconfirm -- vlc",
             "root: pacman -S --needed --noconfirm -- mpv obs-studio",
         ]
     );
+}
+
+/// A download that fails ends the plan with the old package's service on.
+#[test]
+fn a_swap_is_downloaded_after_the_upgrade_and_before_the_service_goes_off() {
+    let mut snapshot = Snapshot::default();
+    snapshot.insert(InstalledPackages(BTreeSet::from([package("docker")])));
+    snapshot.insert(EnabledUnits(BTreeSet::from([unit("docker.socket")])));
+    let mut changes = ChangeSet::default();
+    changes.want::<SystemUnits>(unit("docker.socket"), Toggle::Off, &snapshot);
+    changes.want::<Packages>(package("docker"), Toggle::Off, &snapshot);
+    changes.want::<Packages>(package("podman-docker"), Toggle::On, &snapshot);
+    let upgrade = Task::UpgradeSystem {
+        upgrader: Upgrader::Pacman,
+    };
+
+    changes.want::<Operations>(Operation::UpgradeSystem, upgrade, &snapshot);
+
+    let labels: Vec<_> = plan(&changes)
+        .steps()
+        .iter()
+        .map(|step| step.action.label())
+        .collect();
+
+    assert_eq!(
+        labels,
+        [
+            "Update the system",
+            "Download packages",
+            "Disable services",
+            "Remove packages",
+            "Install packages",
+        ]
+    );
+}
+
+#[test]
+fn a_swap_whose_download_failed_keeps_both_changes() {
+    let mut snapshot = Snapshot::default();
+    snapshot.insert(InstalledPackages(BTreeSet::from([package("docker")])));
+    let mut changes = ChangeSet::default();
+    changes.want::<Packages>(package("docker"), Toggle::Off, &snapshot);
+    changes.want::<Packages>(package("podman-docker"), Toggle::On, &snapshot);
+    let (_, owners) = planned(&changes);
+
+    changes.finished(&owners, |step| {
+        if step == StepId::new(1) {
+            StepEnd::Badly
+        } else {
+            StepEnd::NeverRan
+        }
+    });
+    changes.reconcile(&snapshot);
+
+    let left = changes.views();
+    assert_eq!(left.len(), 2);
+    assert!(left.iter().all(|view| view.outcome.is_failed()), "{left:?}");
 }
 
 #[test]
@@ -132,7 +192,7 @@ fn units_start_after_their_packages_and_groups() {
 fn disabling_and_leaving_are_planned_too() {
     let mut snapshot = Snapshot::default();
     snapshot.insert(EnabledUnits(BTreeSet::from([unit("cups.socket")])));
-    snapshot.insert(nina_in(&["lp"]));
+    snapshot.insert(ada_in(&["lp"]));
     let mut changes = ChangeSet::default();
     changes.want::<SystemUnits>(unit("cups.socket"), Toggle::Off, &snapshot);
     changes.want::<Groups>(membership("ada", "lp"), Toggle::Off, &snapshot);
@@ -141,7 +201,7 @@ fn disabling_and_leaving_are_planned_too() {
         sided(&changes),
         [
             "root: systemctl disable --now -- cups.socket",
-            "root: gpasswd -d ada -- lp",
+            "root: check that ada is in lp && gpasswd -d ada -- lp",
         ]
     );
 }
@@ -254,7 +314,7 @@ fn inside_one_stage_the_domain_id_decides_then_the_order_the_domain_gave() {
 
     let expected = [
         "root: rm /var/lib/pacman/db.lck  # only while pacman is not running",
-        "root: paccache -ruk0",
+        "root: paccache -ruk0 && paccache -rk1 && rm -r /var/cache/pacman/pkg/download-??????  # only while no package program uses them",
         "root: pacman-key --refresh-keys",
     ];
 

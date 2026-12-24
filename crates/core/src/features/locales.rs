@@ -6,7 +6,7 @@ pub mod view;
 use core::iter;
 use std::collections::BTreeSet;
 
-pub use packs::{LanguagePack, PackOrder, PackRow, language_packs, pack_order, pack_pick};
+pub use packs::{LanguagePack, PackOrder, PackRow, language_packs, pack_pick};
 use toolbox_plan::{LocaleCategories, LocaleEntry, LocaleName, Toggle, is_builtin_locale};
 use toolbox_state::locales::{
     CategoryLocales, CurrentSystemLocale, EnabledLocales, LanguageName, LocaleNames,
@@ -14,8 +14,8 @@ use toolbox_state::locales::{
 };
 
 use crate::domains::{Locales, SystemLocales};
-use crate::features::drop_refused;
 use crate::features::search::{Needle, Searchable};
+use crate::features::{Rejected, Why, reject_refused};
 use crate::{ChangeSet, Single, Snapshot};
 
 const UTF8: &str = "UTF-8";
@@ -36,7 +36,8 @@ pub struct LocaleRow {
     pub enabled: bool,
     pub queued: Option<Toggle>,
     pub name: Option<LanguageName>,
-    /// It provides the system language, so it cannot be switched off.
+    /// It provides the system language the page shows, the queued one before
+    /// the current one.
     pub system: bool,
 }
 
@@ -71,6 +72,11 @@ pub enum Refusal {
     LastLocale,
     /// Only an enabled locale can become the system language.
     NotEnabled,
+    /// `/etc/locale.conf` could not be read, so a locale the system uses
+    /// could go unseen.
+    SystemUnread,
+    /// Only a pack the page lists is queued from it.
+    PackNotListed,
     /// The rule every package removal meets, for a language pack.
     Package(crate::features::packages::queue::Refusal),
 }
@@ -103,17 +109,10 @@ pub fn wanted_enabled(snapshot: &Snapshot, changes: &ChangeSet) -> BTreeSet<Loca
         .collect()
 }
 
-pub(crate) fn wanted_system(snapshot: &Snapshot, changes: &ChangeSet) -> Option<LocaleName> {
-    changes
-        .wish::<SystemLocales>(&Single)
-        .cloned()
-        .or_else(|| snapshot.part::<CurrentSystemLocale>()?.0.clone())
-}
-
 /// Every row, enabled locales first, then the rest, each group in the
 /// order of `SUPPORTED`. A page keeps these and lets [`pick`] choose.
 pub fn all_rows(snapshot: &Snapshot, changes: &ChangeSet) -> Vec<LocaleRow> {
-    let system = wanted_system(snapshot, changes);
+    let system = view::system_shown(snapshot, changes);
     let names = snapshot.part::<LocaleNames>();
 
     let mut rows: Vec<LocaleRow> = known(snapshot)
@@ -132,14 +131,18 @@ pub fn all_rows(snapshot: &Snapshot, changes: &ChangeSet) -> Vec<LocaleRow> {
     rows
 }
 
-pub fn pick(rows: &[LocaleRow], filter: &Filter) -> Vec<usize> {
+pub fn pick<'rows>(rows: &'rows [LocaleRow], filter: &Filter) -> Vec<&'rows LocaleRow> {
     let needle = Needle::new(&filter.search);
 
     rows.iter()
-        .enumerate()
-        .filter(|(_, row)| lets_through(row, filter, &needle))
-        .map(|(at, _)| at)
+        .filter(|row| lets_through(row, filter, &needle))
         .collect()
+}
+
+/// How many `rows` the search of `filter` finds with both chips off.
+pub fn found(rows: &[LocaleRow], filter: &Filter) -> usize {
+    let needle = Needle::new(&filter.search);
+    rows.iter().filter(|row| needle.finds(*row)).count()
 }
 
 fn lets_through(row: &LocaleRow, filter: &Filter, needle: &Needle) -> bool {
@@ -153,15 +156,15 @@ fn lets_through(row: &LocaleRow, filter: &Filter, needle: &Needle) -> bool {
 /// # Errors
 ///
 /// [`Refusal`] when switching it off would leave the system language or a
-/// regional format without its locale, or no locale at all.
+/// regional format without its locale, or no locale at all, or when what
+/// the system uses could not be read.
 pub fn toggle(
     entry: &LocaleEntry,
     wish: Toggle,
     changes: &mut ChangeSet,
     snapshot: &Snapshot,
 ) -> Result<(), Refusal> {
-    let on = wish.is_on();
-    if !on {
+    if !wish.is_on() {
         if let Some(refusal) = refuses_off(entry, snapshot, changes) {
             return Err(refusal);
         }
@@ -182,27 +185,61 @@ pub fn toggle(
     Ok(())
 }
 
-/// `None` without `/etc/locale.gen` or the system language, as nothing can be checked then.
-pub fn recheck(changes: &mut ChangeSet, snapshot: &Snapshot) -> Option<usize> {
+/// Takes back what needs a locale that `before` switched on and `changes`
+/// does not any more: the system language and the language packs.
+pub(super) fn follow(before: &ChangeSet, changes: &mut ChangeSet, snapshot: &Snapshot) {
+    let any_left = before
+        .queued_iter::<Locales>()
+        .any(|(entry, wish)| wish.is_on() && changes.wish::<Locales>(entry).is_none());
+
+    if !any_left {
+        return;
+    }
+
+    let stranded = view::system_queued(changes)
+        .is_some_and(|lang| !provided(&lang, &wanted_enabled(snapshot, changes)));
+
+    if stranded {
+        changes.remove::<SystemLocales>(&Single);
+    }
+
+    view::drop_stranded_packs(changes, snapshot);
+}
+
+/// `None` until `/etc/locale.gen` and `/etc/locale.conf` were read, as nothing
+/// can be checked before.
+pub(crate) fn recheck(changes: &mut ChangeSet, snapshot: &Snapshot) -> Option<Vec<Rejected>> {
     snapshot.part::<EnabledLocales>()?;
     snapshot.part::<CurrentSystemLocale>()?;
 
-    Some(drop_refused::<Locales>(
+    Some(reject_refused::<Locales>(
         changes,
-        "switch-off of",
         |entry, wish, changes| {
-            (!wish.is_on() && refuses_off(entry, snapshot, changes).is_some())
-                .then_some("the page refuses it")
+            if wish.is_on() {
+                return None;
+            }
+
+            let refusal = refuses_off(entry, snapshot, changes)?;
+            let mut why = Why::of(refusal, entry.label());
+            if let Refusal::Category(categories) = refusal {
+                why.variables = Some(categories.to_string());
+            }
+
+            Some(why)
         },
     ))
 }
 
 fn refuses_off(entry: &LocaleEntry, snapshot: &Snapshot, changes: &ChangeSet) -> Option<Refusal> {
+    if is_enabled(entry, snapshot) && view::system_unread(snapshot) {
+        return Some(Refusal::SystemUnread);
+    }
+
     let mut left = wanted_enabled(snapshot, changes);
 
     left.remove(entry);
 
-    if wanted_system(snapshot, changes)
+    if view::system_shown(snapshot, changes)
         .is_some_and(|lang| entry.provides(&lang) && !provided(&lang, &left))
     {
         return Some(Refusal::SystemLocale);
@@ -226,12 +263,17 @@ fn refuses_off(entry: &LocaleEntry, snapshot: &Snapshot, changes: &ChangeSet) ->
 /// # Errors
 ///
 /// [`Refusal::NotEnabled`] unless an enabled locale (or one queued to be
-/// enabled) provides it.
+/// enabled) provides it, [`Refusal::SystemUnread`] while the file to
+/// change could not be read.
 pub fn choose_system(
     locale: LocaleName,
     changes: &mut ChangeSet,
     snapshot: &Snapshot,
 ) -> Result<(), Refusal> {
+    if view::system_unread(snapshot) {
+        return Err(Refusal::SystemUnread);
+    }
+
     if !provided(&locale, &wanted_enabled(snapshot, changes)) {
         return Err(Refusal::NotEnabled);
     }
@@ -240,7 +282,7 @@ pub fn choose_system(
     Ok(())
 }
 
-pub fn system_choices(snapshot: &Snapshot, changes: &ChangeSet) -> Vec<LocaleName> {
+fn wanted_locale_names(snapshot: &Snapshot, changes: &ChangeSet) -> Vec<LocaleName> {
     let names: BTreeSet<LocaleName> = wanted_enabled(snapshot, changes)
         .into_iter()
         .map(|entry| entry.locale)

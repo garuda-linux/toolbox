@@ -1,11 +1,11 @@
 use toolbox_catalog::{Check, ToggleCatalog};
-use toolbox_plan::{Toggle, UnitName};
+use toolbox_plan::Toggle;
 use toolbox_state::parts::{InstalledPackages, SyncPackages};
 
 use super::{Control, Entry, Tally, control, sections, unknown};
 use crate::domains::Packages;
 use crate::features::toggles::EntryState;
-use crate::test_support::{package, packages};
+use crate::test_support::{package, packages, unit};
 use crate::{ChangeSet, Snapshot};
 
 const CATALOG: &str = r#"
@@ -105,7 +105,7 @@ fn a_queued_wish_shows_and_counts_as_on() {
     let jack = shown.first().unwrap().entries.get(1).unwrap();
     assert!(jack.state.shown_on());
     assert_eq!(jack.state.queued, Some(Toggle::On));
-    assert_eq!(shown.first().unwrap().on(), 2);
+    assert_eq!(shown.first().unwrap().tally(|_| true).on, 2);
 }
 
 #[test]
@@ -181,7 +181,7 @@ fn an_unread_package_offers_install_and_a_service_switches() {
     };
 
     let pipewire = Check::Package(package("pipewire-support"));
-    let sshd = Check::Service(UnitName::new("sshd.service").unwrap());
+    let sshd = Check::Service(unit("sshd.service"));
 
     assert_eq!(control(&pipewire, unread), Control::Install);
     assert_eq!(control(&sshd, unread), Control::Switch);

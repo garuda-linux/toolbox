@@ -51,7 +51,7 @@ fn a_done_run_drops_its_form() {
     assert_eq!(started.step(&hopper(RunPhase::Done)), RetryStep::Forget);
 }
 
-/// The helper refused the run because another plan ran: nothing was added.
+/// Another plan ran, so nothing was added.
 #[test]
 fn a_refused_run_gives_its_form_back() {
     let sent = step(retry(), &hopper(RunPhase::Sent));

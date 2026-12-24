@@ -6,9 +6,9 @@ use toolbox_plan::Toggle;
 
 use super::super::{Refusal, Subject};
 use super::{snapshot, toggle};
-use crate::ChangeSet;
 use crate::features::{RefusalText as _, users};
 use crate::test_support::{entry_id, group_name, membership, user_name};
+use crate::{ChangeSet, Snapshot};
 
 const OWN_GROUP: &str = r#"
 [[section]]
@@ -61,6 +61,27 @@ fn a_group_toggle_never_leaves_the_primary_group() {
 }
 
 #[test]
+fn a_group_toggle_without_the_current_user_is_refused() {
+    let mut changes = ChangeSet::default();
+
+    let refused = toggle(
+        &catalog(),
+        "own-group",
+        Toggle::On,
+        &Snapshot::default(),
+        &mut changes,
+    )
+    .unwrap_err();
+
+    assert_eq!(
+        refused.refusal,
+        Refusal::Account(users::Refusal::Unavailable)
+    );
+    assert_eq!(refused.subject, Subject::Entry(entry_id("own-group")));
+    assert!(changes.is_empty(), "{changes:?}");
+}
+
+#[test]
 fn an_account_refusal_names_the_user_unless_it_is_about_the_group() {
     let membership = membership("grace", "lp");
     let last_admin = Refusal::of_membership(users::Refusal::LastAdmin, &membership);
@@ -74,7 +95,7 @@ fn an_account_refusal_names_the_user_unless_it_is_about_the_group() {
 fn an_account_refusal_shows_the_users_page_text() {
     assert_eq!(
         Refusal::Account(users::Refusal::LastAdmin).text_id(),
-        Some("account-refusal-last-admin")
+        Some("users-refused-last-admin")
     );
 }
 

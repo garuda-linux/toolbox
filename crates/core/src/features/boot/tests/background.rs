@@ -40,15 +40,6 @@ fn the_real_garuda_file_shows_no_picture() {
 }
 
 #[test]
-fn a_menu_picture_line_shows_the_picture_of_its_theme_and_not_none() {
-    let state = system(&with_menu_picture(), &[]);
-    let page = shown(&state, &ChangeSet::default()).unwrap();
-
-    assert_eq!(page.background, Some(Ok(picture(THEME_PICTURE))));
-    assert_eq!(page.background_source, PictureSource::Theme);
-}
-
-#[test]
 fn an_own_picture_queues_and_replaces_the_one_of_the_theme_on_the_page() {
     let state = system(&with_menu_picture(), &[]);
     let mut changes = ChangeSet::default();

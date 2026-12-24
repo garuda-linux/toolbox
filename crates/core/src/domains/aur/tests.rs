@@ -2,7 +2,7 @@ use std::collections::BTreeSet;
 
 use toolbox_plan::{
     BuildRun, InstallReason, PackageName, Plan, PlannedAction, RootAction, Segment, TargetList,
-    UserAction,
+    Toggle, UserAction,
 };
 use toolbox_state::aur::order::{AurOrder, parse_order};
 use toolbox_state::parts::InstalledPackages;
@@ -11,6 +11,7 @@ use toolbox_text::plain;
 
 use super::{AurPackages, AurWish, BuildOrder, waiting_orders};
 use crate::domain::{Domain as _, Stage, Staged};
+use crate::domains::Packages;
 use crate::features::packages::aur::build;
 use crate::test_support::{package, packages};
 use crate::{ChangeSet, Snapshot};
@@ -28,6 +29,7 @@ fn built(order: &AurOrder, run_name: &str) -> AurWish {
         order: order.clone(),
         run: run(run_name),
         installed: BTreeSet::new(),
+        room: Vec::new(),
     })
 }
 
@@ -43,19 +45,33 @@ fn plan_of(changes: &[(&str, AurWish)]) -> Vec<Staged> {
     AurPackages::plan(&refs)
 }
 
-/// What `build::plan` gives for the queued names, each at the domain's stage.
-fn split_of(queued: &[&str], orders: &[AurOrder], run_name: &str) -> Vec<Staged> {
-    let names: Vec<PackageName> = queued.iter().map(|name| package(name)).collect();
-
-    build::plan(&names, orders, &run(run_name), &BTreeSet::new())
-        .unwrap()
-        .actions
+/// The review at its own stage, the rest at the domain's.
+fn staged(actions: Vec<PlannedAction>) -> Vec<Staged> {
+    actions
         .into_iter()
-        .map(|action| Staged::at(AurPackages::STAGE, action))
+        .map(|action| {
+            let stage = if matches!(
+                action,
+                PlannedAction::User(UserAction::ReviewAur { bases: _ })
+            ) {
+                Stage::REVIEWS
+            } else {
+                AurPackages::STAGE
+            };
+
+            Staged::at(stage, action)
+        })
         .collect()
 }
 
-/// The actions the queue plans for the octopi build, in queue order.
+/// What `build::plan` gives for the queued names, each at its stage.
+fn split_of(queued: &[&str], orders: &[AurOrder], run_name: &str) -> Vec<Staged> {
+    let names: Vec<PackageName> = queued.iter().map(|name| package(name)).collect();
+
+    staged(build::plan(&names, orders, &run(run_name), &BTreeSet::new()).unwrap())
+}
+
+/// The actions the queue plans for the octopi build, in plan order.
 fn queued_octopi() -> Vec<PlannedAction> {
     let mut changes = ChangeSet::default();
     changes.want::<AurPackages>(
@@ -133,7 +149,7 @@ fn a_waiting_wish_plans_nothing() {
 }
 
 #[test]
-fn a_built_wish_plans_what_the_builder_plans_at_the_domain_stage() {
+fn a_built_wish_plans_what_the_builder_plans() {
     let order = octopi();
 
     let planned = plan_of(&[("octopi-git", built(&order, "1a2b"))]);
@@ -169,13 +185,8 @@ fn paru_and_built_wishes_plan_both_parts() {
         ("octopi-git", built(&order, "1a2b")),
     ]);
 
-    let split = split_of(&["octopi-git"], &[order], "1a2b");
-    let [review, rest @ ..] = split.as_slice() else {
-        panic!("the split part has no review");
-    };
-
-    let mut expected = vec![review.clone(), paru_install(&["yay-bin"])];
-    expected.extend(rest.iter().cloned());
+    let mut expected = vec![paru_install(&["yay-bin"])];
+    expected.extend(split_of(&["octopi-git"], &[order], "1a2b"));
     assert_eq!(planned, expected);
 }
 
@@ -306,13 +317,13 @@ fn an_installed_name_of_the_order_is_kept_with_its_reason() {
         order: order.clone(),
         run: run("1a2b"),
         installed: installed.clone(),
+        room: Vec::new(),
     });
 
     let planned = plan_of(&[("octopi-git", wish)]);
 
-    let expected = build::plan(&[package("octopi-git")], &[order], &run("1a2b"), &installed)
-        .unwrap()
-        .actions;
+    let expected =
+        build::plan(&[package("octopi-git")], &[order], &run("1a2b"), &installed).unwrap();
 
     assert!(expected.iter().any(|action| matches!(
         action,
@@ -322,13 +333,7 @@ fn an_installed_name_of_the_order_is_kept_with_its_reason() {
             run: _,
         })
     )));
-    assert_eq!(
-        planned,
-        expected
-            .into_iter()
-            .map(|action| Staged::at(AurPackages::STAGE, action))
-            .collect::<Vec<_>>()
-    );
+    assert_eq!(planned, staged(expected));
 }
 
 #[test]
@@ -350,4 +355,28 @@ fn no_wish_waits_when_there_are_only_paru_and_built_wishes() {
     changes.want::<AurPackages>(package("octopi-git"), built(&octopi(), "1a2b"), &snapshot);
 
     assert_eq!(waiting_orders(&changes), []);
+}
+
+#[test]
+fn the_review_comes_before_the_removal_that_makes_room() {
+    let mut snapshot = Snapshot::default();
+    snapshot.insert(InstalledPackages(packages(&["octopi"])));
+    let mut changes = ChangeSet::default();
+    changes.want::<Packages>(package("octopi"), Toggle::Off, &snapshot);
+    changes.want::<AurPackages>(package("octopi-git"), built(&octopi(), "1a2b"), &snapshot);
+
+    let planned = crate::plan(&changes);
+    let kinds: Vec<&PlannedAction> = planned.steps().iter().map(|step| &step.action).collect();
+
+    assert!(
+        matches!(
+            kinds.as_slice(),
+            [
+                PlannedAction::User(UserAction::ReviewAur { bases: _ }),
+                PlannedAction::Root(RootAction::RemovePackages { packages: _ }),
+                ..
+            ]
+        ),
+        "{kinds:?}"
+    );
 }

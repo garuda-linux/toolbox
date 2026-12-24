@@ -1,9 +1,11 @@
-//! System Tweaks' system-wide choices as plain data: what each shows (the
-//! queued wish, else what the system has), whether a probe delivered it
-//! and whether a wish waits.
+//! System Tweaks' choices beside its toggle catalog as plain data: what each
+//! shows (the queued wish, else what the system has), whether a probe delivered
+//! it and whether a wish waits.
 
 #[cfg(test)]
 mod tests;
+
+use core::net::IpAddr;
 
 use toolbox_plan::{
     DnsProvider, GarudaUpdateFlag, ShellPath, Toggle, UserName, VariantArray as _, WifiBackend,
@@ -37,7 +39,7 @@ pub enum Read {
     Absent,
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Flip {
     /// `None` until a probe read it.
     pub system: Option<Toggle>,
@@ -63,6 +65,9 @@ impl Flip {
 pub struct Choices {
     pub shell: Pick<ShellPath>,
     pub dns: Pick<DnsProvider>,
+    /// The server of no known provider the system has, which no option
+    /// names.
+    pub custom_dns: Option<IpAddr>,
     pub wifi: Pick<WifiBackend>,
     pub hblock: Flip,
     /// The garuda-update options, `None` without its configuration.
@@ -88,13 +93,17 @@ impl Choices {
                 user.and_then(|user| changes.wish::<LoginShells>(user)),
             ),
             dns: {
-                let current = snapshot.part::<CurrentDns>().map(|dns| &dns.0);
+                let state = snapshot.part::<CurrentDns>();
                 pick(
                     DnsProvider::VARIANTS.to_vec(),
-                    (current, read(snapshot, current, &[Probe::Dns])),
+                    (
+                        state.and_then(CurrentDns::provider),
+                        read(snapshot, state, &[Probe::Dns]),
+                    ),
                     changes.wish::<Dns>(&Single),
                 )
             },
+            custom_dns: snapshot.part::<CurrentDns>().and_then(CurrentDns::custom),
             wifi: {
                 let current = snapshot.part::<CurrentWifiBackend>().map(|wifi| &wifi.0);
                 pick(

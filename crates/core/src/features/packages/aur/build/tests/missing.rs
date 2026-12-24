@@ -39,5 +39,5 @@ fn a_queued_name_in_no_order_gives_no_plan_and_names_the_package() {
 
 #[test]
 fn an_empty_queue_plans_nothing() {
-    assert_eq!(plan(&[], &[], &run(), &none()), Ok(BuildPlan::default()));
+    assert_eq!(plan(&[], &[], &run(), &none()), Ok(Vec::new()));
 }

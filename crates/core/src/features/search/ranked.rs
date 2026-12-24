@@ -24,21 +24,12 @@ pub struct Ranked<T> {
 
 impl Needle {
     /// `None` for an empty search, which ranks nothing.
-    pub fn rank<'text>(
-        &self,
-        name: &str,
-        texts: impl IntoIterator<Item = &'text str>,
-    ) -> Option<Rank> {
+    pub fn rank(&self, name: &str) -> Option<Rank> {
         if self.is_empty() {
             return None;
         }
 
-        name_rank(self.as_str(), &folded(name)).or_else(|| {
-            texts
-                .into_iter()
-                .any(|text| self.is_in(text))
-                .then_some(Rank::InText)
-        })
+        name_rank(self.as_str(), &folded(name))
     }
 
     /// For texts folded once with [`folded`], the other texts in one string.

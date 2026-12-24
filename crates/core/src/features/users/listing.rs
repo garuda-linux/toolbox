@@ -9,8 +9,7 @@ use super::rows::{GroupRow, UserRow};
 use crate::features::search::{Needle, Searchable, folded};
 
 /// What a list is ordered by. Ties fall back to the name.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, strum::IntoStaticStr)]
-#[strum(serialize_all = "kebab-case")]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum UserOrder {
     Name,
     #[default]
@@ -20,25 +19,12 @@ pub enum UserOrder {
     Shell,
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, strum::IntoStaticStr)]
-#[strum(serialize_all = "kebab-case")]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum GroupOrder {
     Name,
     #[default]
     Id,
     Members,
-}
-
-impl UserOrder {
-    pub fn as_str(self) -> &'static str {
-        self.into()
-    }
-}
-
-impl GroupOrder {
-    pub fn as_str(self) -> &'static str {
-        self.into()
-    }
 }
 
 /// A text as the list sorts it: empty texts last, the rest without

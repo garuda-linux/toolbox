@@ -1,12 +1,12 @@
 use toolbox_catalog::ToggleCatalog;
-use toolbox_plan::{EntryId, Toggle};
+use toolbox_plan::Toggle;
 use toolbox_state::parts::EnabledUserUnits;
 
 use super::{snapshot, toggle};
 use crate::domains::{Packages, SystemUnits, UserUnits};
 use crate::features::toggles::state;
-use crate::features::toggles::summary::summary;
-use crate::test_support::{package, unit};
+use crate::features::toggles::summary::{Summary, summary};
+use crate::test_support::{entry_id, package, unit};
 use crate::{ChangeSet, Snapshot};
 
 const SETUP: &str = r#"
@@ -93,7 +93,7 @@ fn is_on(id: &str, system: &Snapshot, changes: &ChangeSet) -> bool {
 
     state(
         &catalog,
-        catalog.entry(&EntryId::new(id).unwrap()).unwrap(),
+        catalog.entry(&entry_id(id)).unwrap(),
         system,
         changes,
     )
@@ -232,7 +232,7 @@ fn the_summary_lists_what_the_catalog_queued() {
     let mut changes = ChangeSet::default();
     let catalog = catalog();
 
-    assert!(summary(&catalog, &system, &changes).is_empty());
+    assert_eq!(summary(&catalog, &system, &changes), Summary::default());
 
     click("podman", true, &system, &mut changes);
     click("virt-manager", false, &system, &mut changes);
@@ -247,5 +247,4 @@ fn the_summary_lists_what_the_catalog_queued() {
     assert_eq!(ids(&queued.remove), ["virt-manager"]);
     assert_eq!(queued.units.len(), 1);
     assert_eq!(queued.user_units.len(), 1);
-    assert!(!queued.is_empty());
 }

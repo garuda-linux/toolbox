@@ -26,7 +26,7 @@ impl Extra<'_> {
         }
     }
 
-    fn unqueue(self, changes: &mut ChangeSet) {
+    pub fn unqueue(self, changes: &mut ChangeSet) {
         match self {
             Self::Package(name) => changes.remove::<Packages>(name),
             Self::Unit(unit) => changes.remove::<SystemUnits>(unit),
@@ -34,14 +34,26 @@ impl Extra<'_> {
         }
     }
 
+    pub fn wish(self, changes: &ChangeSet) -> Option<Toggle> {
+        match self {
+            Self::Package(name) => changes.wish::<Packages>(name),
+            Self::Unit(unit) => changes.wish::<SystemUnits>(unit),
+            Self::UserUnit(unit) => changes.wish::<UserUnits>(unit),
+        }
+        .copied()
+    }
+
     /// Whether `entry` needs this. A package is also needed by the entry
     /// it is the check of: removing it would turn that entry off unasked.
-    fn is_listed_by(self, entry: &ToggleEntry) -> bool {
+    pub fn is_listed_by(self, entry: &ToggleEntry) -> bool {
+        self.comes_with(entry)
+            || matches!((self, entry.check()), (Self::Package(name), Check::Package(main)) if main == name)
+    }
+
+    /// Whether `entry` brings this along.
+    pub fn comes_with(self, entry: &ToggleEntry) -> bool {
         match self {
-            Self::Package(name) => {
-                entry.also().contains(name)
-                    || matches!(entry.check(), Check::Package(main) if main == name)
-            }
+            Self::Package(name) => entry.also().contains(name),
             Self::Unit(unit) => entry.also_units().contains(unit),
             Self::UserUnit(unit) => entry.also_user_units().contains(unit),
         }

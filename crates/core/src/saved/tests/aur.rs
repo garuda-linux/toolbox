@@ -16,6 +16,7 @@ fn octopi_built() -> AurWish {
         order: parse_order(OCTOPI_GIT_STDOUT).unwrap(),
         run: BuildRun::new("1a2b").unwrap(),
         installed: core::iter::once(package("alpm_octopi_utils-git")).collect(),
+        room: Vec::new(),
     })
 }
 
@@ -51,7 +52,7 @@ fn paru_and_waiting_wishes_are_saved_and_read_back_as_they_were() {
     let domains = crate::domains::all().unwrap();
     let problems = domains.restore(&mut restored, &read, &Snapshot::default());
 
-    assert_eq!(problems, []);
+    assert!(problems.is_empty(), "{problems:?}");
     assert_eq!(restored.to_saved(), saved);
 }
 
@@ -76,7 +77,7 @@ fn a_built_wish_in_a_saved_file_comes_back_waiting_and_plans_no_root_step() {
 
     let problems = domains.restore(&mut restored, &read, &Snapshot::default());
 
-    assert_eq!(problems, []);
+    assert!(problems.is_empty(), "{problems:?}");
     assert_eq!(
         restored.wish::<AurPackages>(&package("octopi-git")),
         Some(&AurWish::Waiting)
@@ -95,7 +96,13 @@ fn a_saved_queue_of_version_five_restores_nothing() {
     let domains = crate::domains::all().unwrap();
     let problems = domains.restore(&mut changes, &saved, &Snapshot::default());
 
-    assert_eq!(problems, [RestoreError::Version(5)]);
+    assert!(
+        matches!(problems[..], [RestoreError::Version(5)]),
+        "{problems:?}"
+    );
     assert!(!changes.holds("aur-packages"));
-    assert_eq!(SavedChanges::parse(text), Err(RestoreError::Version(5)));
+    assert!(matches!(
+        SavedChanges::parse(text),
+        Err(RestoreError::Version(5))
+    ));
 }

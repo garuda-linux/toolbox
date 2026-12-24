@@ -3,9 +3,9 @@
 
 use std::collections::BTreeSet;
 
-use toolbox_plan::{ConfigFilePath, FetchRefusal};
+use toolbox_plan::{ConfigEntryLocation, ConfigFilePath, FetchRefusal};
 
-use super::super::{Action, EntryRow, Found, Link, Listing, Target, rows, target};
+use super::super::{Action, EntryRow, Found, Link, Listing, rows, target};
 use super::{catalog, entry, key};
 use crate::test_support::entry_id;
 
@@ -52,9 +52,12 @@ fn a_refused_link_offers_nothing_and_carries_the_reason() {
     ] {
         let linked = row(
             Found::File {
-                link: Some(Link::refused("/usr/lib/os-release", reason)),
+                link: Some(Link::refused(
+                    "/run/systemd/resolve/stub-resolv.conf",
+                    reason,
+                )),
             },
-            "os-release",
+            "resolv-config",
         );
 
         assert_eq!(
@@ -68,7 +71,7 @@ fn a_refused_link_offers_nothing_and_carries_the_reason() {
         );
         assert_eq!(
             linked.link().map(|link| link.target.as_str()),
-            Some("/usr/lib/os-release")
+            Some("/run/systemd/resolve/stub-resolv.conf")
         );
     }
 }
@@ -87,16 +90,19 @@ fn the_key_of_a_link_is_the_path_of_the_catalog() {
     let mut listing = Listing::default();
 
     listing.insert(
-        entry_id("os-release"),
+        entry_id("resolv-config"),
         Found::File {
-            link: Some(Link::refused("/usr/lib/os-release", FetchRefusal::Outside)),
+            link: Some(Link::refused(
+                "/run/systemd/resolve/stub-resolv.conf",
+                FetchRefusal::Outside,
+            )),
         },
     );
 
     assert_eq!(
-        target(&catalog(), &listing, &key("os-release")),
-        Some(Target::Root(
-            ConfigFilePath::new("/etc/os-release").unwrap()
+        target(&catalog(), &listing, &key("resolv-config")),
+        Some(ConfigEntryLocation::Root(
+            ConfigFilePath::new("/etc/resolv.conf").unwrap()
         ))
     );
 }

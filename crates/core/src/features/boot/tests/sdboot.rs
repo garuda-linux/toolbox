@@ -1,4 +1,5 @@
 use toolbox_plan::sdboot::{LoaderSetting, LoaderSettings, LoaderTimeout};
+use toolbox_plan::testing::grub::adds;
 use toolbox_plan::{KernelParameter, KernelParameters, Toggle};
 use toolbox_state::boot::{BootLoader, CmdlineSource, KernelCmdline, PlymouthState, SdBootKernel};
 use toolbox_state::parts::InstalledPackages;
@@ -8,7 +9,7 @@ use super::super::{
     set_flag, set_loader, set_plymouth_theme, wanted_loader,
 };
 use crate::domains::{GrubDefaults, PlymouthThemes, SdBootKernelDomain};
-use crate::test_support::{packages, plymouth_theme};
+use crate::test_support::{count, packages, plymouth_theme};
 use crate::{ChangeSet, Single, Snapshot};
 
 /// `/etc/kernel/cmdline` of the Garuda Lima image and `/proc/cmdline` of
@@ -32,8 +33,11 @@ pub(in crate::features::boot) fn image(line: &str, installed: &[&str]) -> Snapsh
     snapshot
 }
 
-fn queued_line(changes: &ChangeSet) -> Option<String> {
-    SdBootKernelDomain::queued_parameters(changes).map(|list| list.to_string())
+fn queued_line(changes: &ChangeSet, snapshot: &Snapshot) -> Option<String> {
+    SdBootKernelDomain::parameters_change(changes)?;
+    parameters(snapshot, changes)
+        .ok()
+        .map(|list| list.to_string())
 }
 
 #[test]
@@ -57,7 +61,7 @@ fn a_new_parameter_goes_to_the_kernel_cmdline_and_not_to_grub() {
     .unwrap();
 
     assert!(
-        queued_line(&changes)
+        queued_line(&changes, &snapshot)
             .unwrap()
             .ends_with(" console=ttyS0,115200 nowatchdog")
     );
@@ -65,13 +69,15 @@ fn a_new_parameter_goes_to_the_kernel_cmdline_and_not_to_grub() {
 }
 
 #[test]
-fn the_root_parameters_cannot_be_removed() {
+fn the_root_parameters_cannot_be_removed_by_value_or_by_name() {
     let snapshot = image(CMDLINE, &[]);
     let mut changes = ChangeSet::default();
 
     for word in [
         "root=UUID=cd2fff21-4bb7-40f3-a158-406f545e11e6",
         "rootflags=subvol=@",
+        "root",
+        "rootflags",
         "rw",
     ] {
         assert!(is_protected(word), "{word}");
@@ -84,7 +90,11 @@ fn the_root_parameters_cannot_be_removed() {
 
     assert!(changes.is_empty());
     remove_parameter("loglevel=3", &mut changes, &snapshot).unwrap();
-    assert!(!queued_line(&changes).unwrap().contains("loglevel"));
+    assert!(
+        !queued_line(&changes, &snapshot)
+            .unwrap()
+            .contains("loglevel")
+    );
 }
 
 #[test]
@@ -94,7 +104,7 @@ fn a_switch_changes_the_kernel_cmdline() {
 
     set_flag(Flag::Quiet, Toggle::Off, &mut changes, &snapshot).unwrap();
 
-    assert!(!queued_line(&changes).unwrap().contains("quiet"));
+    assert!(!queued_line(&changes, &snapshot).unwrap().contains("quiet"));
 }
 
 /// No Garuda edition installs Plymouth on systemd-boot, so the splash
@@ -107,7 +117,11 @@ fn the_splash_queues_plymouth_where_it_is_missing() {
     set_flag(Flag::Splash, Toggle::On, &mut changes, &snapshot).unwrap();
 
     assert!(plymouth_queued(&changes));
-    assert!(queued_line(&changes).unwrap().ends_with(" splash"));
+    assert!(
+        queued_line(&changes, &snapshot)
+            .unwrap()
+            .ends_with(" splash")
+    );
 }
 
 #[test]
@@ -165,7 +179,10 @@ fn a_restored_theme_plymouth_lacks_is_dropped() {
         &snapshot,
     );
 
-    assert_eq!(super::super::recheck(&mut changes, &snapshot), Some(1));
+    assert_eq!(
+        count(super::super::recheck(&mut changes, &snapshot)),
+        Some(1)
+    );
     assert!(changes.is_empty());
 }
 
@@ -176,11 +193,14 @@ fn a_restored_command_line_is_dropped_where_the_line_is_left_alone() {
 
     SdBootKernelDomain::want(
         &mut changes,
-        crate::domains::KernelSetting::Parameters(KernelParameters::parse("quiet").unwrap()),
+        crate::domains::KernelSetting::Parameters(adds("quiet")),
         &snapshot,
     );
 
-    assert_eq!(super::super::recheck_grub(&mut changes, &snapshot), Some(1));
+    assert_eq!(
+        count(super::super::recheck_grub(&mut changes, &snapshot)),
+        Some(1)
+    );
     assert!(changes.is_empty());
 }
 

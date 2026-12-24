@@ -174,10 +174,6 @@ impl CachedComparison {
         &self.comparison
     }
 
-    pub fn resolution(&mut self, picks: &[Pick]) -> &Result<Resolution, InvalidConfigTextError> {
-        self.resolved(picks).1
-    }
-
     /// The comparison beside what `picks` make of it.
     pub fn resolved(
         &mut self,

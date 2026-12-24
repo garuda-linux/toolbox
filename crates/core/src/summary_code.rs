@@ -32,11 +32,13 @@ pub enum SummaryCode {
     GrubBackground,
     GrubBackgroundNone,
     GrubDefault,
+    GrubDefaultFirst,
     GrubDefaultSaved,
     GrubOsProberOff,
     GrubOsProberOn,
-    GrubParameters,
-    GrubParametersNone,
+    GrubParametersAdd,
+    GrubParametersChange,
+    GrubParametersRemove,
     GrubSaveDefaultOff,
     GrubSaveDefaultOn,
     GrubSubmenusOff,
@@ -44,9 +46,12 @@ pub enum SummaryCode {
     GrubTheme,
     GrubThemeNone,
     GrubTimeout,
+    GrubTimeoutKey,
+    GrubTimeoutNone,
     HblockOff,
     HblockOn,
     HomeFolder,
+    HomeFolderEntry,
     LoaderAutoEntriesOff,
     LoaderAutoEntriesOn,
     LoaderAutoEntriesUnset,
@@ -71,8 +76,9 @@ pub enum SummaryCode {
     RefreshKeyring,
     RemoveDatabaseLock,
     RemoveOrphans,
-    SdbootParameters,
-    SdbootParametersNone,
+    SdbootParametersAdd,
+    SdbootParametersChange,
+    SdbootParametersRemove,
     SdbootPlymouthTheme,
     SystemLocale,
     UnitDisable,
@@ -124,7 +130,8 @@ impl SummaryCode {
         match self {
             Self::GroupJoin | Self::GroupLeave => &["user", "group"],
             Self::FullNameSet => &["user", "name"],
-            Self::HomeFolder => &["user", "folder"],
+            Self::GrubParametersChange | Self::SdbootParametersChange => &["added", "removed"],
+            Self::HomeFolder | Self::HomeFolderEntry => &["user", "folder"],
             Self::LoginShell => &["user", "shell"],
             Self::DkmsBuild => &["module", "kernel"],
             Self::ConfigMergeDiscard
@@ -147,17 +154,20 @@ impl SummaryCode {
             | Self::GrubBackground
             | Self::GrubBackgroundNone
             | Self::GrubDefault
+            | Self::GrubDefaultFirst
             | Self::GrubDefaultSaved
             | Self::GrubOsProberOff
             | Self::GrubOsProberOn
-            | Self::GrubParameters
-            | Self::GrubParametersNone
+            | Self::GrubParametersAdd
+            | Self::GrubParametersRemove
             | Self::GrubSaveDefaultOff
             | Self::GrubSaveDefaultOn
             | Self::GrubSubmenusOff
             | Self::GrubSubmenusOn
             | Self::GrubTheme
             | Self::GrubThemeNone
+            | Self::GrubTimeoutKey
+            | Self::GrubTimeoutNone
             | Self::HblockOff
             | Self::HblockOn
             | Self::LoaderAutoEntriesOff
@@ -182,8 +192,8 @@ impl SummaryCode {
             | Self::RefreshKeyring
             | Self::RemoveDatabaseLock
             | Self::RemoveOrphans
-            | Self::SdbootParameters
-            | Self::SdbootParametersNone
+            | Self::SdbootParametersAdd
+            | Self::SdbootParametersRemove
             | Self::SdbootPlymouthTheme
             | Self::SystemLocale
             | Self::UnitDisable

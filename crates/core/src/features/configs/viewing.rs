@@ -7,15 +7,15 @@ use toolbox_text::OutsideText;
 use super::Refusal;
 use super::session::Problem;
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, strum::IntoStaticStr)]
-#[strum(serialize_all = "lowercase", const_into_str)]
-pub enum Phase {
+/// The path is the one the row names.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub enum View {
     #[default]
     Idle,
     /// The text is being read, maybe behind a password dialog.
-    Reading,
-    Shown,
-    Failed,
+    Reading(ConfigFilePath),
+    Shown(ConfigFilePath, Viewed),
+    Failed(ConfigFilePath, Problem),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -27,36 +27,15 @@ pub struct Viewed {
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Viewing {
-    phase: Phase,
-    path: Option<ConfigFilePath>,
-    read: Option<Viewed>,
-    problem: Option<Problem>,
+    view: View,
     /// The number of the last read asked for. A read that runs on after
     /// its dialog closed must not fill the next one.
     asked: u64,
 }
 
-impl Phase {
-    pub const fn code(self) -> &'static str {
-        self.into_str()
-    }
-}
-
 impl Viewing {
-    pub const fn phase(&self) -> Phase {
-        self.phase
-    }
-
-    pub const fn path(&self) -> Option<&ConfigFilePath> {
-        self.path.as_ref()
-    }
-
-    pub const fn viewed(&self) -> Option<&Viewed> {
-        self.read.as_ref()
-    }
-
-    pub const fn problem(&self) -> Option<&Problem> {
-        self.problem.as_ref()
+    pub const fn view(&self) -> &View {
+        &self.view
     }
 
     /// # Errors
@@ -64,43 +43,29 @@ impl Viewing {
     /// [`Refusal::Busy`] while a read runs, so a second click asks for no
     /// second password.
     pub fn start(&mut self, path: ConfigFilePath) -> Result<u64, Refusal> {
-        if self.phase == Phase::Reading {
+        if matches!(self.view, View::Reading(_)) {
             return Err(Refusal::Busy);
         }
 
-        let asked = self.asked.wrapping_add(1);
-        *self = Self {
-            phase: Phase::Reading,
-            path: Some(path),
-            asked,
-            ..Self::default()
-        };
-
-        Ok(asked)
+        self.asked = self.asked.wrapping_add(1);
+        self.view = View::Reading(path);
+        Ok(self.asked)
     }
 
     /// An answer for a dialog that closed is not shown.
     pub fn read(&mut self, number: u64, result: Result<Viewed, Problem>) {
-        if self.phase != Phase::Reading || number != self.asked {
-            return;
-        }
-
-        match result {
-            Ok(read) => {
-                self.phase = Phase::Shown;
-                self.read = Some(read);
-            }
-            Err(problem) => {
-                self.phase = Phase::Failed;
-                self.problem = Some(problem);
-            }
+        if let View::Reading(path) = &self.view
+            && number == self.asked
+        {
+            let path = path.clone();
+            self.view = match result {
+                Ok(read) => View::Shown(path, read),
+                Err(problem) => View::Failed(path, problem),
+            };
         }
     }
 
     pub fn close(&mut self) {
-        *self = Self {
-            asked: self.asked,
-            ..Self::default()
-        };
+        self.view = View::Idle;
     }
 }

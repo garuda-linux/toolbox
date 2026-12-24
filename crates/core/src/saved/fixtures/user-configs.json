@@ -1,5 +1,5 @@
 {
-  "version": 8,
+  "version": 9,
   "changes": [
     {
       "domain": "user-configs",
@@ -16,7 +16,8 @@
         "restart": [],
         "reload": [
           "kwin"
-        ]
+        ],
+        "entry": "kde-borderless-maximize"
       }
     }
   ]

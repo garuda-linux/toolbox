@@ -1,4 +1,4 @@
-use super::super::{Refusal, add_group, group_refusal, remove_group, set_groups};
+use super::super::{Refusal, add_group, group_refusal, missing_group, remove_group, set_groups};
 use super::{groups, queued, snapshot};
 use crate::domains::{Groups, NewGroups, RemovedGroups};
 use crate::test_support::{group_name, membership, user_name};
@@ -74,7 +74,7 @@ fn removing_a_group_drops_its_queued_memberships_and_can_be_taken_back() {
             &mut changes,
             &snapshot
         ),
-        Err(Refusal::UnknownGroup),
+        Err(Refusal::GroupLeaving),
         "a group that is about to go takes no members"
     );
 
@@ -113,5 +113,29 @@ fn the_rule_of_a_new_group_is_asked_without_a_change() {
     assert_eq!(
         group_refusal(&group_name("crafts"), &changes, &Snapshot::default()),
         Err(Refusal::Unavailable)
+    );
+}
+
+#[test]
+fn the_first_group_that_neither_exists_nor_is_queued_is_named() {
+    let snapshot = snapshot();
+    let mut changes = ChangeSet::default();
+    add_group(&group_name("crafts"), &mut changes, &snapshot).unwrap();
+    remove_group(&group_name("makers"), &mut changes, &snapshot).unwrap();
+
+    let named = |names: &[&str]| {
+        let wanted: Vec<_> = names.iter().map(|name| group_name(name)).collect();
+        missing_group(&wanted, &changes, &snapshot).map(ToString::to_string)
+    };
+
+    assert_eq!(named(&["audio", "crafts"]), None);
+    assert_eq!(
+        named(&["audio", "ghosts", "makers"]).as_deref(),
+        Some("ghosts")
+    );
+    assert_eq!(
+        named(&["makers"]).as_deref(),
+        Some("makers"),
+        "a group queued for removal is gone once the queue is applied"
     );
 }

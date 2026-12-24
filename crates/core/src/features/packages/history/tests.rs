@@ -1,6 +1,5 @@
-use toolbox_plan::PackageName;
-
-use super::{HistoryAction, HistoryEntry, history};
+use super::{HistoryAction, HistoryEntry, LogTime, history};
+use crate::test_support::package;
 
 /// The Lima session: `htop` installed, reinstalled, downgraded from the
 /// archive and removed, with the hooks and scriptlet output between.
@@ -17,13 +16,9 @@ fn htop_installed() -> &'static str {
         .unwrap()
 }
 
-fn package(name: &str) -> PackageName {
-    PackageName::new(name).unwrap_or_else(|error| panic!("{error}"))
-}
-
 fn entry(when: &str, action: HistoryAction, versions: &str) -> HistoryEntry {
     HistoryEntry {
-        when: when.to_owned(),
+        when: LogTime::Instant(when.parse().unwrap()),
         action,
         versions: versions.to_owned(),
     }
@@ -111,9 +106,42 @@ fn a_cut_or_strange_line_is_left_out() {
     let cut_front = line.get(40..).unwrap();
     let no_versions = line.replace(" (3.5.3-1)", "");
     let no_time = line.replace("[2026-11-08T17:35:15+0100] ", "");
+    let no_stamp = line.replace("2026-11-08T17:35:15+0100", "yesterday");
     let cut_back = line.trim_end_matches(')');
 
-    for broken in [cut_front, &no_versions, &no_time, cut_back] {
+    for broken in [cut_front, &no_versions, &no_time, &no_stamp, cut_back] {
         assert_eq!(history(broken, &package("htop")).len(), 0, "{broken:?}");
     }
+}
+
+/// The line with the stamp of a log from before pacman 6, which names no
+/// zone.
+#[test]
+fn an_old_stamp_without_a_zone_is_a_local_time() {
+    let line = htop_installed().replace("2026-11-08T17:35:15+0100", "2019-10-23 15:43");
+
+    assert_eq!(
+        history(&line, &package("htop"))
+            .first()
+            .map(|change| change.when),
+        Some(LogTime::Local(
+            jiff::civil::date(2019, 10, 23).at(15, 43, 0, 0)
+        ))
+    );
+}
+
+#[test]
+fn pacman_writes_the_same_moment_with_its_offset() {
+    let at = |stamp: &str| {
+        let line = htop_installed().replace("2026-11-08T17:35:15+0100", stamp);
+        history(&line, &package("htop"))
+            .first()
+            .map(|change| change.when)
+    };
+
+    assert!(at("2026-11-14T12:00:00+0000").is_some());
+    assert_eq!(
+        at("2026-11-14T14:00:00+0200"),
+        at("2026-11-14T12:00:00+0000")
+    );
 }

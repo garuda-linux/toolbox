@@ -1,6 +1,8 @@
 use std::sync::Arc;
 
-use super::super::{Problem, ProblemCode};
+use super::super::{Phase, Problem, ProblemCode, Session};
+use super::{copy, editing};
+use crate::features::PlanEnd;
 
 /// An error of the system keeps its own type and shows as its text, as
 /// the words a program printed do.
@@ -38,4 +40,25 @@ fn problems_with_causes_compare_by_their_code_and_text() {
 
     assert_eq!(one, same);
     assert_ne!(one, other);
+}
+
+#[test]
+fn an_edit_no_review_can_show_keeps_its_copy() {
+    for problem in [
+        ProblemCode::EditNotText,
+        ProblemCode::EditTooLarge,
+        ProblemCode::EditUnread,
+    ] {
+        let mut session = editing();
+
+        session.plan_finished(PlanEnd::Succeeded);
+        assert_eq!(
+            session.compared(Err(Problem::new(problem, copy().as_str()))),
+            None
+        );
+        assert_eq!(session.phase(), Phase::Failed);
+
+        session.dismiss();
+        assert_eq!(session, Session::default());
+    }
 }

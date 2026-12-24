@@ -1,5 +1,6 @@
+use toolbox_plan::procedure::Program;
 use toolbox_plan::{DiskDevice, RootLayout, Toggle};
-use toolbox_state::bootrepair::{Firmware, RepairFacts, Tool};
+use toolbox_state::bootrepair::{Firmware, RepairFacts};
 
 use super::{
     Booted, Facts, Offer, Progress, State, layout, state, system, target, targets, usual_target,
@@ -29,7 +30,7 @@ fn the_state_follows_the_read_and_a_hidden_page_knows_nothing() {
     assert_eq!(state(Offer::Test, &known), State::Ready);
 
     let missing = Facts::Known(RepairFacts {
-        missing: vec![Tool::GrubInstall],
+        missing: vec![Program::GrubInstall],
         ..facts(BARE_METAL, Firmware::Bios)
     });
 

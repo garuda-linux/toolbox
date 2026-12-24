@@ -5,33 +5,35 @@ mod switching;
 
 use core::net::IpAddr;
 
-use toolbox_plan::{HopLimit, HostName, PingCount, PingTimeout, PlannedAction, UnitName};
+use toolbox_plan::{HopLimit, HostName, PingCount, PingTimeout, PlannedAction, Toggle};
 use toolbox_state::network::{
     Connectivity, Radio, RadioKind, RadioSummary, RadioSwitch, RadioTarget, public_address,
     rfkill_arguments,
 };
 use toolbox_state::parts::InstalledPackages;
-use toolbox_state::services::{ActiveState, FileState, UnitInfo};
+use toolbox_state::services::{ActiveState, FileState};
+use toolbox_state::testing::services::unit;
 
 use super::{
-    HOTSPOT_PACKAGE, NetworkUnit, PackageState, flight_mode, package_state, plan_ping, plan_start,
-    plan_traceroute, radio_summary, service_rows, toggle_install,
+    HOTSPOT_PACKAGE, NetworkUnit, PackageState, ServiceState, flight_mode, package_state,
+    plan_ping, plan_start, plan_traceroute, radio_summary, service_rows,
 };
+use crate::domains::Packages;
 use crate::test_support::{commands, packages};
 use crate::{ChangeSet, Snapshot};
 
-fn radio(kind: Option<RadioKind>, soft: bool, hard: bool) -> Radio {
-    Radio { kind, soft, hard }
+#[derive(Clone, Copy)]
+enum Block {
+    None,
+    Soft,
+    Hard,
 }
 
-fn unit(name: &str, active: ActiveState, file_state: FileState) -> UnitInfo {
-    UnitInfo {
-        name: UnitName::new(name).unwrap(),
-        description: toolbox_text::plain(""),
-        active,
-        sub_state: String::new(),
-        file_state,
-        reload: toolbox_state::services::Reload::Unknown,
+fn radio(kind: Option<RadioKind>, block: Block) -> Radio {
+    Radio {
+        kind,
+        soft: matches!(block, Block::Soft),
+        hard: matches!(block, Block::Hard),
     }
 }
 
@@ -62,9 +64,9 @@ fn connectivity_follows_network_managers_codes() {
 #[test]
 fn a_kind_is_blocked_when_each_of_its_radios_is() {
     let radios = [
-        radio(Some(RadioKind::Wifi), true, false),
-        radio(Some(RadioKind::Wifi), false, false),
-        radio(Some(RadioKind::Bluetooth), false, true),
+        radio(Some(RadioKind::Wifi), Block::Soft),
+        radio(Some(RadioKind::Wifi), Block::None),
+        radio(Some(RadioKind::Bluetooth), Block::Hard),
     ];
 
     assert_eq!(
@@ -86,10 +88,10 @@ fn a_kind_is_blocked_when_each_of_its_radios_is() {
 
 #[test]
 fn flight_mode_needs_every_shown_radio_blocked() {
-    let wifi_off = radio(Some(RadioKind::Wifi), true, false);
-    let bluetooth_on = radio(Some(RadioKind::Bluetooth), false, false);
-    let bluetooth_off = radio(Some(RadioKind::Bluetooth), true, false);
-    let nfc_on = radio(None, false, false);
+    let wifi_off = radio(Some(RadioKind::Wifi), Block::Soft);
+    let bluetooth_on = radio(Some(RadioKind::Bluetooth), Block::None);
+    let bluetooth_off = radio(Some(RadioKind::Bluetooth), Block::Soft);
+    let nfc_on = radio(None, Block::None);
 
     assert!(!flight_mode(&[]));
     assert!(!flight_mode(core::slice::from_ref(&nfc_on)));
@@ -167,11 +169,40 @@ fn installed_services_show_as_systemd_lists_them() {
     );
 }
 
+/// A stopped static unit, such as `geoclue.service`, starts when something asks.
+#[test]
+fn a_service_shows_one_state_word() {
+    let state = |active, file_state| {
+        service_rows(&[unit("bluetooth.service", active, file_state)])[0].state()
+    };
+
+    assert_eq!(
+        state(ActiveState::Active, FileState::Enabled),
+        ServiceState::Running
+    );
+    assert_eq!(
+        state(ActiveState::Inactive, FileState::Disabled),
+        ServiceState::Stopped
+    );
+    assert_eq!(
+        state(ActiveState::Inactive, FileState::Static),
+        ServiceState::OnDemand
+    );
+    assert_eq!(
+        state(ActiveState::Maintenance, FileState::Enabled),
+        ServiceState::CleaningUp
+    );
+    assert_eq!(<&str>::from(ServiceState::OnDemand), "on-demand");
+}
+
 #[test]
 fn only_the_listed_services_start_from_this_page() {
     assert_eq!(
         commands(&plan_start(NetworkUnit::Bluetooth).unwrap()),
-        ["systemctl start -- bluetooth.service"]
+        [
+            "systemctl start -- bluetooth.service",
+            "systemctl show --property=Id,ActiveState,Type -- bluetooth.service  # again for up to a second, fails when a service failed right after its start"
+        ]
     );
     assert!(plan_start(NetworkUnit::Geoclue).is_none());
 }
@@ -229,38 +260,18 @@ fn ping_and_traceroute_are_user_steps() {
 }
 
 #[test]
-fn a_missing_tool_is_queued_and_a_second_click_takes_it_back() {
+fn a_tool_is_missing_queued_installed_or_unknown() {
     let snapshot = installed(&["networkmanager"]);
     let mut changes = ChangeSet::default();
+    let state = |read: &Snapshot, queued: &ChangeSet| package_state(&HOTSPOT_PACKAGE, read, queued);
 
-    assert_eq!(
-        package_state(&HOTSPOT_PACKAGE, &snapshot, &changes),
-        PackageState::Missing
-    );
-    assert_eq!(
-        toggle_install(&HOTSPOT_PACKAGE, &mut changes, &snapshot),
-        PackageState::Queued
-    );
-    assert_eq!(changes.len(), 1);
-    assert_eq!(
-        toggle_install(&HOTSPOT_PACKAGE, &mut changes, &snapshot),
-        PackageState::Missing
-    );
-    assert!(changes.is_empty());
-}
+    assert_eq!(state(&snapshot, &changes), PackageState::Missing);
 
-#[test]
-fn an_installed_tool_queues_nothing() {
-    let snapshot = installed(&[HOTSPOT_PACKAGE.as_str()]);
-    let mut changes = ChangeSet::default();
-
+    changes.want::<Packages>(HOTSPOT_PACKAGE.clone(), Toggle::On, &snapshot);
+    assert_eq!(state(&snapshot, &changes), PackageState::Queued);
     assert_eq!(
-        toggle_install(&HOTSPOT_PACKAGE, &mut changes, &snapshot),
+        state(&installed(&[HOTSPOT_PACKAGE.as_str()]), &changes),
         PackageState::Installed
     );
-    assert_eq!(
-        toggle_install(&HOTSPOT_PACKAGE, &mut changes, &Snapshot::default()),
-        PackageState::Unknown
-    );
-    assert!(changes.is_empty());
+    assert_eq!(state(&Snapshot::default(), &changes), PackageState::Unknown);
 }

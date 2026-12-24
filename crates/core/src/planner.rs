@@ -11,7 +11,7 @@ use crate::{ChangeSet, Owners};
 
 #[must_use = "a plan does nothing until it is run"]
 pub fn plan(changes: &ChangeSet) -> Plan {
-    planned(changes).0
+    Plan::new(changes.actions().into_iter().map(|(_, action)| action))
 }
 
 /// The plan and the changes each of its steps carries out, so the end of
@@ -21,8 +21,10 @@ pub fn planned(changes: &ChangeSet) -> (Plan, Owners) {
     let (domains, actions): (Vec<&'static str>, Vec<_>) = changes.actions().into_iter().unzip();
     let plan = Plan::new(actions);
     let owners = Owners::new(
-        plan.steps().iter().map(|step| step.id).zip(domains),
-        |domain| changes.keys(domain),
+        plan.steps()
+            .iter()
+            .zip(domains)
+            .map(|(step, domain)| (step.id, domain, changes.keys_of(domain, &step.action))),
     );
 
     (plan, owners)

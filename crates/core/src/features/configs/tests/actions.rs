@@ -1,5 +1,5 @@
-//! What a row offers: root-owned files are edited, files of the user open
-//! in their app, and what hands out root or the accounts is only viewed.
+//! What a row offers: root-owned files and files of the user are edited,
+//! and what hands out root or the accounts is only viewed.
 
 use std::collections::BTreeSet;
 
@@ -63,7 +63,7 @@ fn rows_say_how_a_file_opens_and_who_owns_it() {
         (Some(Action::Edit), false, "~/.bashrc")
     );
 
-    let linked = row("os-release");
+    let linked = row("resolv-config");
 
     assert_eq!(
         (linked.action(), linked.admin, linked.link().is_some()),

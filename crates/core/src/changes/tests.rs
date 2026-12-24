@@ -9,7 +9,7 @@ use toolbox_state::parts::{EnabledUnits, EnabledUserUnits, InstalledPackages};
 use super::ChangeSet;
 use crate::domain::{Domain, Stage, Staged, Summary};
 use crate::domains::{Groups, Packages, SystemUnits, UserUnits};
-use crate::test_support::{membership, nina_in, package, unit, views};
+use crate::test_support::{ada_in, membership, package, unit, views};
 use crate::{Snapshot, SummaryCode};
 
 /// Work that leaves no state behind, like the maintenance operations: it
@@ -109,7 +109,7 @@ fn snapshot() -> Snapshot {
     snapshot.insert(InstalledPackages(BTreeSet::from([package("vlc")])));
     snapshot.insert(EnabledUnits(BTreeSet::from([unit("cups.socket")])));
     snapshot.insert(EnabledUserUnits::default());
-    snapshot.insert(nina_in(&["wheel"]));
+    snapshot.insert(ada_in(&["wheel"]));
     snapshot
 }
 

@@ -4,20 +4,18 @@ use toolbox_plan::{PackageName, Toggle};
 use toolbox_state::packages::{
     IndexEntry, InstallReason, Installed, LocalNode, Origin, PackageIndex,
 };
-use toolbox_state::parts::InstalledPackages;
+use toolbox_state::parts::{InstalledPackages, UnreadRepositories};
 
 use super::{Catalog, Counts, Filter, RowState, row_state};
 use crate::domains::Packages;
 use crate::features::search::ranked::Rank;
+use crate::test_support::package;
+use crate::testing::features::packages::node;
 use crate::{ChangeSet, Snapshot};
-
-fn name(text: &str) -> PackageName {
-    PackageName::new(text).unwrap_or_else(|error| panic!("{text}: {error}"))
-}
 
 fn offered(text: &str, description: &str) -> IndexEntry {
     IndexEntry {
-        name: name(text),
+        name: package(text),
         description: toolbox_text::plain(description),
         version: "1.0-1".to_owned(),
         origin: Origin::Repository("extra".to_owned()),
@@ -36,16 +34,6 @@ fn installed(text: &str, reason: InstallReason) -> IndexEntry {
     }
 }
 
-fn node(text: &str, reason: InstallReason, depends: &[&str]) -> LocalNode {
-    LocalNode {
-        name: name(text),
-        depends: depends.iter().map(|&dep| dep.to_owned()).collect(),
-        provides: Vec::new(),
-        optional: Vec::new(),
-        reason,
-    }
-}
-
 /// gimp with its dependency gegl, a leftover dependency, a foreign
 /// package and two packages only offered.
 fn catalog() -> Catalog {
@@ -55,6 +43,7 @@ fn catalog() -> Catalog {
     };
 
     Catalog::new(PackageIndex {
+        unread: UnreadRepositories::default(),
         entries: vec![
             offered("firefox", "Standalone web browser"),
             installed("gegl", InstallReason::Dependency),
@@ -107,14 +96,12 @@ fn orphans_are_the_dependencies_nothing_needs() {
     let view = catalog.view(Filter::Orphans, "", &no_updates());
 
     assert_eq!(names_of(&catalog, &view.rows), ["leftover"]);
-    assert!(catalog.is_orphan(&name("leftover")));
-    assert!(!catalog.is_orphan(&name("gegl")));
 }
 
 #[test]
 fn updates_are_the_installed_packages_with_a_pending_update() {
     let catalog = catalog();
-    let updates = BTreeSet::from([name("gimp"), name("not-installed")]);
+    let updates = BTreeSet::from([package("gimp"), package("not-installed")]);
     let view = catalog.view(Filter::Updates, "", &updates);
 
     assert_eq!(names_of(&catalog, &view.rows), ["gimp"]);
@@ -137,7 +124,7 @@ fn the_counts_follow_the_search() {
 
     assert_eq!(
         catalog
-            .view(Filter::Installed, "", &BTreeSet::from([name("gimp")]))
+            .view(Filter::Installed, "", &BTreeSet::from([package("gimp")]))
             .counts,
         Counts {
             installed: 4,
@@ -164,53 +151,42 @@ fn an_entry_is_found_by_name() {
     let catalog = catalog();
 
     assert_eq!(
-        catalog.entry(&name("inkscape")).map(|entry| entry.size),
+        catalog.entry(&package("inkscape")).map(|entry| entry.size),
         Some(1024)
     );
-    assert!(catalog.entry(&name("nothing")).is_none());
+    assert!(catalog.entry(&package("nothing")).is_none());
 }
 
 #[test]
 fn a_row_shows_the_installed_state_until_a_wish_is_queued() {
     let mut snapshot = Snapshot::default();
-    snapshot.insert(InstalledPackages(BTreeSet::from([name("gimp")])));
+    snapshot.insert(InstalledPackages(BTreeSet::from([package("gimp")])));
     let mut changes = ChangeSet::default();
 
     assert_eq!(
-        row_state(&name("gimp"), &snapshot, &changes),
+        row_state(&package("gimp"), &snapshot, &changes),
         RowState {
             installed: true,
             queued: None,
         }
     );
 
-    changes.want::<Packages>(name("gimp"), Toggle::Off, &snapshot);
-    changes.want::<Packages>(name("inkscape"), Toggle::On, &snapshot);
+    changes.want::<Packages>(package("gimp"), Toggle::Off, &snapshot);
+    changes.want::<Packages>(package("inkscape"), Toggle::On, &snapshot);
 
     assert_eq!(
-        row_state(&name("gimp"), &snapshot, &changes),
+        row_state(&package("gimp"), &snapshot, &changes),
         RowState {
             installed: true,
             queued: Some(Toggle::Off),
         }
     );
-    assert!(!row_state(&name("gimp"), &snapshot, &changes).shown_installed());
-    assert!(row_state(&name("inkscape"), &snapshot, &changes).shown_installed());
-}
-
-#[test]
-fn every_filter_has_a_code() {
     assert_eq!(
-        [
-            Filter::Installed,
-            Filter::Updates,
-            Filter::Orphans,
-            Filter::Optional,
-            Filter::All,
-            Filter::Aur
-        ]
-        .map(Filter::as_str),
-        ["installed", "updates", "orphans", "optional", "all", "aur"]
+        row_state(&package("inkscape"), &snapshot, &changes),
+        RowState {
+            installed: false,
+            queued: Some(Toggle::On),
+        }
     );
 }
 
@@ -226,6 +202,7 @@ fn the_aur_chip_lists_no_repository_package() {
 #[test]
 fn a_dependency_only_listed_as_optional_has_its_own_chip() {
     let catalog = Catalog::new(PackageIndex {
+        unread: UnreadRepositories::default(),
         entries: vec![
             installed("atomicparsley", InstallReason::Dependency),
             installed("leftover", InstallReason::Dependency),
@@ -248,11 +225,11 @@ fn a_dependency_only_listed_as_optional_has_its_own_chip() {
     assert_eq!(names_of(&catalog, &orphans.rows), ["leftover"]);
     assert_eq!((optional.counts.optional, optional.counts.orphans), (1, 1));
     assert_eq!(
-        catalog.optional_for(&name("atomicparsley")),
-        [name("yt-dlp")]
+        catalog.optional_for(&package("atomicparsley")),
+        [package("yt-dlp")]
     );
     assert_eq!(
-        catalog.optional_for(&name("leftover")),
+        catalog.optional_for(&package("leftover")),
         Vec::<PackageName>::new()
     );
 }

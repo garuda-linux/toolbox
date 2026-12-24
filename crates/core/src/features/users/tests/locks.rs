@@ -7,9 +7,9 @@ use toolbox_state::accounts::{AccountLockFlags, Accounts, CurrentUser};
 
 use super::super::{Refusal, membership_allowed, recheck, recheck_locks, remove_user, set_locked};
 use super::admins::{with_admins, with_wheel};
-use super::{queued, snapshot};
+use super::{queued, removal, snapshot};
 use crate::domains::{AccountLocks, RemovedUsers};
-use crate::test_support::{lock_flags, membership, restore_saved, user, user_name};
+use crate::test_support::{count, lock_flags, membership, restore_saved, user, user_name};
 use crate::{ChangeSet, Snapshot};
 
 /// `ada` and `grace` in `wheel`, `http` running the app, and the helper's
@@ -80,7 +80,6 @@ fn a_locked_admin_does_not_count_as_remaining() {
     assert!(changes.is_empty(), "{changes:?}");
 }
 
-/// Once the queue unlocks the other admin, it counts again.
 #[test]
 fn a_queued_unlock_makes_a_locked_admin_count_again() {
     let snapshot = two_admins(Some(lock_flags(&[("ada", false), ("grace", true)])));
@@ -157,7 +156,7 @@ fn an_unknown_lock_state_refuses_only_a_lock_of_an_admin() {
 
 /// The helper refuses the same, so the queue never holds what fails.
 #[test]
-fn only_accounts_with_an_id_from_1000_to_60000_are_locked() {
+fn only_accounts_with_an_id_from_1000_to_60000_are_locked_or_unlocked() {
     let snapshot = snapshot();
     let mut changes = ChangeSet::default();
 
@@ -181,8 +180,8 @@ fn only_accounts_with_an_id_from_1000_to_60000_are_locked() {
                 &mut changes,
                 &snapshot
             ),
-            Ok(()),
-            "unlocking {name} is allowed"
+            Err(Refusal::OutsideUserRange),
+            "unlocking {name} would open a login"
         );
     }
 }
@@ -241,7 +240,7 @@ fn a_restored_lock_of_the_last_unlocked_admin_waits_for_the_flags() {
 
     let known = two_admins(Some(lock_flags(&[("ada", false), ("grace", true)])));
 
-    assert_eq!(recheck_locks(&mut changes, &known), Some(1));
+    assert_eq!(count(recheck_locks(&mut changes, &known)), Some(1));
     assert!(changes.is_empty(), "{changes:?}");
 }
 
@@ -252,7 +251,7 @@ fn of_two_restored_locks_of_the_admins_one_stays() {
 
     changes.want::<AccountLocks>(user_name("grace"), Toggle::On, &snapshot);
 
-    assert_eq!(recheck_locks(&mut changes, &snapshot), Some(1));
+    assert_eq!(count(recheck_locks(&mut changes, &snapshot)), Some(1));
     assert_eq!(changes.len(), 1, "{changes:?}");
 }
 
@@ -260,13 +259,13 @@ fn of_two_restored_locks_of_the_admins_one_stays() {
 /// is checked again once they tell that the other admin is locked.
 #[test]
 fn a_restored_removal_of_the_last_unlocked_admin_is_dropped_once_the_flags_arrive() {
-    let mut changes = restore_saved(&[("removed-users", json!("ada"), json!("keep"))]);
+    let mut changes = restore_saved(&[("removed-users", json!("ada"), removal("keep"))]);
 
-    assert_eq!(recheck(&mut changes, &two_admins(None)), Some(0));
+    assert_eq!(count(recheck(&mut changes, &two_admins(None))), Some(0));
 
     let known = two_admins(Some(lock_flags(&[("ada", false), ("grace", true)])));
 
-    assert_eq!(recheck_locks(&mut changes, &known), Some(1));
+    assert_eq!(count(recheck_locks(&mut changes, &known)), Some(1));
     assert!(changes.is_empty(), "{changes:?}");
 }
 
@@ -278,11 +277,11 @@ fn a_restored_leave_of_the_last_unlocked_admin_is_dropped_once_the_flags_arrive(
         json!("off"),
     )]);
 
-    assert_eq!(recheck(&mut changes, &two_admins(None)), Some(0));
+    assert_eq!(count(recheck(&mut changes, &two_admins(None))), Some(0));
 
     let known = two_admins(Some(lock_flags(&[("ada", false), ("grace", true)])));
 
-    assert_eq!(recheck_locks(&mut changes, &known), Some(1));
+    assert_eq!(count(recheck_locks(&mut changes, &known)), Some(1));
     assert!(changes.is_empty(), "{changes:?}");
 }
 
@@ -292,18 +291,18 @@ fn of_a_restored_lock_and_removal_of_two_admins_the_lock_stays() {
     let mut changes = restored_lock("ada");
     let known = two_admins(Some(lock_flags(&[("ada", false), ("grace", false)])));
 
-    changes.want::<RemovedUsers>(user_name("grace"), HomeFolder::Keep, &known);
+    changes.want::<RemovedUsers>(user_name("grace"), HomeFolder::Keep.into(), &known);
 
-    assert_eq!(recheck_locks(&mut changes, &known), Some(1));
+    assert_eq!(count(recheck_locks(&mut changes, &known)), Some(1));
     assert_eq!(queued(&changes), ["account-locks ada"]);
 }
 
 #[test]
 fn a_restored_removal_of_one_of_two_unlocked_admins_stays() {
-    let mut changes = restore_saved(&[("removed-users", json!("ada"), json!("keep"))]);
+    let mut changes = restore_saved(&[("removed-users", json!("ada"), removal("keep"))]);
     let known = two_admins(Some(lock_flags(&[("ada", false), ("grace", false)])));
 
-    assert_eq!(recheck_locks(&mut changes, &known), Some(0));
+    assert_eq!(count(recheck_locks(&mut changes, &known)), Some(0));
     assert_eq!(queued(&changes), ["removed-users ada"]);
 }
 

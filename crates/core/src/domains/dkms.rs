@@ -1,7 +1,7 @@
 //! DKMS modules to build for a kernel. A build is work, not a state the
-//! snapshot holds (`dkms status` is a slow program the Kernels page asks
-//! on its own), so a queued build leaves the queue after a successful
-//! apply like the Maintenance operations.
+//! snapshot holds (`dkms status` is a slow program the Kernels page asks on its
+//! own), so a queued build leaves the queue once its step succeeded, like the
+//! Maintenance operations.
 
 #[cfg(test)]
 mod tests;

@@ -1,6 +1,6 @@
-//! Edits of config files in the user's home (System Settings' "Desktop and
-//! apps"). The app writes them as the user, then restarts the user units
-//! that read them, once for all edits of an apply.
+//! Edits of config files in the user's home (System Tweaks' "Desktop and
+//! Apps"). The app writes them as the user, then restarts the user units or
+//! reloads the programs that read them, once for all edits of an apply.
 
 #[cfg(test)]
 mod tests;
@@ -10,7 +10,7 @@ use std::collections::BTreeSet;
 
 use serde::{Deserialize, Serialize};
 use toolbox_plan::{
-    ConfigReload, PlannedAction, TargetList, Toggle, UnitName, UnitOperation, UserAction,
+    ConfigReload, EntryId, PlannedAction, TargetList, Toggle, UnitName, UnitOperation, UserAction,
     UserConfigEdit,
 };
 use toolbox_state::parts::UserConfigStates;
@@ -27,13 +27,15 @@ pub struct UserConfigWish {
     pub toggle: Toggle,
     pub restart: BTreeSet<UnitName>,
     pub reload: BTreeSet<ConfigReload>,
+    /// The catalog entry the edit came from, whose title names the change.
+    pub entry: EntryId,
 }
 
 #[derive(Debug)]
 pub struct UserConfigs;
 
 impl UserConfigWish {
-    pub fn new<I>(toggle: Toggle, restart: I) -> Self
+    pub fn new<I>(entry: EntryId, toggle: Toggle, restart: I) -> Self
     where
         I: IntoIterator<Item = UnitName>,
     {
@@ -41,6 +43,7 @@ impl UserConfigWish {
             toggle,
             restart: restart.into_iter().collect(),
             reload: BTreeSet::new(),
+            entry,
         }
     }
 
@@ -107,7 +110,7 @@ impl Domain for UserConfigs {
     }
 
     fn key(item: &Self::Item) -> Cow<'_, str> {
-        super::named_key(item)
+        Cow::Owned(item.to_string())
     }
 
     fn summary(item: &UserConfigEdit, wish: &UserConfigWish) -> Summary {
@@ -117,5 +120,6 @@ impl Domain for UserConfigs {
             SummaryCode::UserConfigOff,
             item.to_string(),
         )
+        .of_entry(wish.entry.clone())
     }
 }

@@ -1,9 +1,9 @@
 use toolbox_plan::{PlannedAction, TargetList, Toggle, UserAction};
 
-use super::{EnabledUserUnits, USER_TEARDOWN, UserUnits};
-use crate::SummaryCode;
+use super::{EnabledUnits, EnabledUserUnits, SystemUnits, USER_TEARDOWN, UserUnits};
 use crate::domain::{Domain as _, Staged, Summary};
-use crate::test_support::unit;
+use crate::test_support::{failed_at, outcomes, stopped_at, unit};
+use crate::{ChangeSet, Snapshot, SummaryCode};
 
 #[test]
 fn user_units_disable_at_teardown_and_enable_in_the_user_session() {
@@ -27,6 +27,25 @@ fn user_units_disable_at_teardown_and_enable_in_the_user_session() {
                 }),
             ),
         ]
+    );
+}
+
+/// One step enables them all and failed on the one whose file is gone.
+#[test]
+fn an_enabled_unit_leaves_the_queue_though_another_failed() {
+    let mut changes = ChangeSet::default();
+    for name in ["a.service", "gone.service"] {
+        changes.want::<SystemUnits>(unit(name), Toggle::On, &Snapshot::default());
+    }
+
+    stopped_at(&mut changes, 1);
+    let mut after = Snapshot::default();
+    after.insert(EnabledUnits(core::iter::once(unit("a.service")).collect()));
+    changes.reconcile(&after);
+
+    assert_eq!(
+        outcomes(&changes),
+        [("gone.service".to_owned(), failed_at(1))]
     );
 }
 

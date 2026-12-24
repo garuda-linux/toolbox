@@ -2,6 +2,9 @@ mod account;
 mod admins;
 mod groups;
 mod home;
+mod home_around;
+mod home_own;
+mod leaving;
 mod listing;
 mod locks;
 mod now;
@@ -11,17 +14,22 @@ mod rows;
 
 use std::collections::BTreeSet;
 
-use toolbox_plan::{FullName, GroupName, HomeFolder, ShellPath, Toggle};
-use toolbox_state::accounts::{Accounts, CurrentUser};
+use toolbox_plan::{
+    AccountMark, FullName, GroupName, HomeFolder, ShellPath, Toggle, UserId, UserRemoval,
+};
+use toolbox_state::accounts::{Accounts, CurrentUser, User};
 use toolbox_state::parts::AvailableShells;
 
 use super::rows::queued_memberships;
-use super::{
-    Refusal, add_group, keep_user, remove_user, set_full_name, set_groups, set_locked, set_shell,
-};
+use super::{Refusal, add_group, keep_user, remove_user, set_groups, set_locked, set_shell};
 use crate::domains::{FullNames, LoginShells, RemovedUsers};
-use crate::test_support::{NOBODY_ID, group, group_name, membership, user, user_name};
+use crate::test_support::{NOBODY_ID, count, group, group_name, membership, user, user_name};
 use crate::{ChangeSet, Snapshot};
+
+/// The saved wish of a removal without a mark.
+fn removal(home: &str) -> serde_json::Value {
+    serde_json::json!({ "home": home, "account": null })
+}
 
 /// `ada` runs the app and is the only admin. `grace` is a second person,
 /// `http` a system account, `root` and `toor` have user id 0.
@@ -204,10 +212,6 @@ fn root_accounts_are_not_changed_at_all() {
             ),
             Err(Refusal::Root)
         );
-        assert_eq!(
-            set_full_name(&name, FullName::default(), &mut changes, &snapshot),
-            Err(Refusal::Root)
-        );
     }
 
     assert!(changes.is_empty());
@@ -247,14 +251,13 @@ fn only_people_are_removed_and_their_other_changes_go_too() {
         &snapshot,
     )
     .unwrap();
-    set_full_name(
-        &grace,
-        FullName::new("Grace").unwrap(),
-        &mut changes,
-        &snapshot,
-    )
-    .unwrap();
+    changes.want::<FullNames>(grace.clone(), FullName::new("Grace").unwrap(), &snapshot);
     assert_eq!(changes.len(), 6);
+
+    let account = snapshot
+        .part::<Accounts>()
+        .and_then(|accounts| accounts.user(&grace))
+        .unwrap();
 
     remove_user(&grace, HomeFolder::Delete, &mut changes, &snapshot).unwrap();
 
@@ -264,15 +267,52 @@ fn only_people_are_removed_and_their_other_changes_go_too() {
     );
     assert_eq!(
         changes.wish::<RemovedUsers>(&grace),
-        Some(&HomeFolder::Delete)
+        Some(&UserRemoval {
+            home: HomeFolder::Delete,
+            account: Some(AccountMark {
+                uid: UserId::new(account.uid).unwrap(),
+                home: account.home.clone().ok(),
+            }),
+        }),
+        "the helper compares the account with this one"
     );
 
     keep_user(&grace, &mut changes);
     assert_eq!(queued(&changes), ["new-groups crafts"]);
 }
 
+/// `userdel -r` would take a folder nobody agreed to.
 #[test]
-fn shells_come_from_the_list_and_names_are_queued_as_a_diff() {
+fn a_home_outside_the_roots_of_homes_only_stays() {
+    let grace = user_name("grace");
+    let mut snapshot = snapshot();
+    snapshot.insert(Accounts {
+        users: vec![
+            User {
+                home: Err(toolbox_text::plain("/opt/app")),
+                ..user("grace", 1001, 1001)
+            },
+            user("ada", 1000, 1000),
+        ],
+        groups: vec![group("wheel", 998, &["ada"])],
+    });
+    let mut changes = ChangeSet::default();
+
+    assert_eq!(
+        remove_user(&grace, HomeFolder::Delete, &mut changes, &snapshot),
+        Err(Refusal::HomeNotDeletable)
+    );
+    assert!(changes.is_empty());
+
+    changes.want::<RemovedUsers>(grace.clone(), HomeFolder::Delete.into(), &snapshot);
+    assert_eq!(count(super::recheck(&mut changes, &snapshot)), Some(1));
+
+    remove_user(&grace, HomeFolder::Keep, &mut changes, &snapshot).unwrap();
+    assert_eq!(count(super::recheck(&mut changes, &snapshot)), Some(0));
+}
+
+#[test]
+fn shells_come_from_the_list() {
     let snapshot = snapshot();
     let mut changes = ChangeSet::default();
     let grace = user_name("grace");
@@ -303,22 +343,8 @@ fn shells_come_from_the_list_and_names_are_queued_as_a_diff() {
         &snapshot,
     )
     .unwrap();
-    set_full_name(
-        &grace,
-        FullName::new("Grace L.").unwrap(),
-        &mut changes,
-        &snapshot,
-    )
-    .unwrap();
 
     assert!(changes.wish::<LoginShells>(&grace).is_some());
-    assert_eq!(
-        changes.wish::<FullNames>(&grace).map(FullName::as_str),
-        Some("Grace L.")
-    );
-
-    set_full_name(&grace, FullName::default(), &mut changes, &snapshot).unwrap();
-    assert_eq!(changes.wish::<FullNames>(&grace), None);
 }
 
 #[test]

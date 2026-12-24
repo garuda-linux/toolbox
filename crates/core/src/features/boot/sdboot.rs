@@ -1,29 +1,32 @@
 //! On systemd-boot the parameters live in `/etc/kernel/cmdline`, and the
 //! Plymouth theme shares the rebuild of the UKIs with them.
 
-use toolbox_plan::sdboot::{LoaderEntry, LoaderKey, LoaderSetting, LoaderSettings, SdBootMenu};
+use toolbox_plan::sdboot::{LoaderEntry, LoaderSetting, LoaderSettings, SdBootMenu};
 use toolbox_plan::{KernelParameters, LoaderDefault, PackageName};
 use toolbox_state::boot::{BootLoader, SdBootKernel};
 use toolbox_state::kernels::KernelReleases;
 
-use super::Refusal;
+use super::{Refusal, refused};
 use crate::domains::{LoaderSettingsDomain, SdBootKernelDomain};
 use crate::{ChangeSet, Snapshot};
 
-/// Without them the kernel finds no root file system to start.
+/// Whether the page keeps `parameter`: `root` and `rootflags` name the root
+/// file system, `rw` mounts it writable. A bare name counts too, as a removal
+/// by name takes every value.
 pub fn is_protected(parameter: &str) -> bool {
-    parameter == "rw" || parameter.starts_with("root=") || parameter.starts_with("rootflags=")
+    let name = parameter
+        .split_once('=')
+        .map_or(parameter, |(name, _)| name);
+
+    parameter == "rw" || matches!(name, "root" | "rootflags")
 }
 
-pub(super) fn is_sdboot(snapshot: &Snapshot) -> bool {
-    snapshot.part::<BootLoader>() == Some(&BootLoader::SystemdBoot)
-}
-
-/// `None` on GRUB and while the probe has not read the command line.
+/// `None` on GRUB, and on systemd-boot while the command line is unread or
+/// could not be read.
 pub fn kernel(snapshot: &Snapshot) -> Option<&SdBootKernel> {
     snapshot
         .part::<SdBootKernel>()
-        .filter(|_| is_sdboot(snapshot))
+        .filter(|_| BootLoader::is_sdboot(snapshot))
 }
 
 pub(super) fn parameters(
@@ -32,9 +35,13 @@ pub(super) fn parameters(
 ) -> Result<KernelParameters, Refusal> {
     let kernel = kernel(snapshot).ok_or(Refusal::NoKernelCmdline)?;
 
-    SdBootKernelDomain::queued_parameters(changes)
-        .or_else(|| kernel.cmdline.parameters.clone())
-        .ok_or(Refusal::CustomKernelCmdline)
+    SdBootKernelDomain::queued_parameters(kernel, changes).map_or_else(
+        || {
+            let parameters = kernel.cmdline.parameters.clone();
+            parameters.ok_or(Refusal::CustomKernelCmdline)
+        },
+        |queued| queued.map_err(|error| refused(error, Refusal::CustomKernelCmdline)),
+    )
 }
 
 /// `None` for a kernel that is not installed or has no image yet.
@@ -53,20 +60,13 @@ pub fn kernel_default(
 pub fn wanted_loader(file: &LoaderSettings, changes: &ChangeSet) -> LoaderSettings {
     let mut settings = file.clone();
 
-    for key in [
-        LoaderKey::Timeout,
-        LoaderKey::Default,
-        LoaderKey::Editor,
-        LoaderKey::AutoEntries,
-        LoaderKey::AutoFirmware,
-    ] {
-        match LoaderSettingsDomain::queued(changes, key) {
-            Some(LoaderSetting::Timeout(timeout)) => settings.timeout = timeout,
-            Some(LoaderSetting::Default(default)) => settings.default = default,
-            Some(LoaderSetting::Editor(on)) => settings.editor = on,
-            Some(LoaderSetting::AutoEntries(on)) => settings.auto_entries = on,
-            Some(LoaderSetting::AutoFirmware(on)) => settings.auto_firmware = on,
-            None => {}
+    for (_, setting) in changes.queued_iter::<LoaderSettingsDomain>() {
+        match setting {
+            LoaderSetting::Timeout(timeout) => settings.timeout = *timeout,
+            LoaderSetting::Default(default) => settings.default.clone_from(default),
+            LoaderSetting::Editor(on) => settings.editor = *on,
+            LoaderSetting::AutoEntries(on) => settings.auto_entries = *on,
+            LoaderSetting::AutoFirmware(on) => settings.auto_firmware = *on,
         }
     }
 

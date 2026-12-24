@@ -1,6 +1,6 @@
 use std::collections::BTreeSet;
 
-use toolbox_catalog::ToggleCatalog;
+use toolbox_catalog::{SectionId, ToggleCatalog};
 use toolbox_plan::{PackageName, Toggle};
 use toolbox_state::parts::{InstalledPackages, SyncPackages};
 
@@ -72,14 +72,11 @@ fn all_categories_show_until_one_is_picked() {
     let apps = apps();
     let snapshot = Snapshot::default();
     let categories = apps.categories_matching("", &snapshot, &ChangeSet::default());
-    let ids = || {
-        categories
-            .iter()
-            .map(|category| category.section.id().as_str())
-    };
+    let ids = || categories.iter().map(|category| category.section.id());
+    let science = SectionId::new("science").unwrap();
 
     assert_eq!(category(ids(), None), None);
-    assert_eq!(category(ids(), Some("science")), Some("science"));
+    assert_eq!(category(ids(), Some(&science)), Some(&science));
 }
 
 #[test]
@@ -88,12 +85,11 @@ fn a_picked_category_without_apps_gives_way_to_all() {
     let snapshot = system(&[], &["firefox"]);
     let categories = apps.categories_matching("", &snapshot, &ChangeSet::default());
 
-    let ids = categories
-        .iter()
-        .map(|category| category.section.id().as_str());
+    let ids = categories.iter().map(|category| category.section.id());
+    let science = SectionId::new("science").unwrap();
 
-    assert_eq!(category(ids, Some("science")), None);
-    assert_eq!(category([], Some("science")), None);
+    assert_eq!(category(ids, Some(&science)), None);
+    assert_eq!(category(core::iter::empty(), Some(&science)), None);
 }
 
 #[test]

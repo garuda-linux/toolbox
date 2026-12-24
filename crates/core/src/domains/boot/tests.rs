@@ -1,6 +1,7 @@
+use toolbox_plan::testing::grub::adds;
 use toolbox_plan::{
     DefaultEntry, GrubKey, GrubSetting, GrubState, GrubThemeFile, GrubTimeout, KernelParameters,
-    Toggle,
+    ParametersChange, Toggle,
 };
 
 use super::{CurrentGrub, GrubDefaults, PlymouthState, PlymouthThemes};
@@ -30,7 +31,7 @@ fn timeout(seconds: i64) -> GrubSetting {
 }
 
 fn parameters(words: &str) -> GrubSetting {
-    GrubSetting::KernelParameters(KernelParameters::parse(words).unwrap())
+    GrubSetting::KernelParameters(adds(words))
 }
 
 #[test]
@@ -88,7 +89,7 @@ fn many_variables_are_one_edit_and_one_generation() {
     assert_eq!(
         commands(&plan(&changes)),
         [
-            "set GRUB_DEFAULT=\"saved\", GRUB_TIMEOUT=\"3\", GRUB_CMDLINE_LINUX_DEFAULT=\"quiet splash\", GRUB_SAVEDEFAULT=\"true\" in /etc/default/grub",
+            "set GRUB_DEFAULT=saved, GRUB_TIMEOUT=3, GRUB_CMDLINE_LINUX_DEFAULT with quiet splash, GRUB_SAVEDEFAULT=true in /etc/default/grub",
             "LANG=<locale.conf> grub-mkconfig -o /boot/grub/grub.cfg",
         ]
     );
@@ -107,7 +108,7 @@ fn packages_come_first_and_the_plymouth_theme_last() {
         commands(&plan(&changes)),
         [
             "pacman -S --needed --noconfirm -- plymouth",
-            "set GRUB_TIMEOUT=\"3\" in /etc/default/grub",
+            "set GRUB_TIMEOUT=3 in /etc/default/grub",
             "LANG=<locale.conf> grub-mkconfig -o /boot/grub/grub.cfg",
             "plymouth-set-default-theme spinner",
             REBUILD,
@@ -200,7 +201,7 @@ fn queued_boot_changes_survive_a_save_and_restore() {
 
     let (restored, problems) = restored(&changes, &empty);
 
-    assert_eq!(problems, []);
+    assert!(problems.is_empty(), "{problems:?}");
     assert_eq!(restored.views(), changes.views());
     assert_eq!(restored.len(), 4);
 }
@@ -210,7 +211,7 @@ fn queued_boot_changes_survive_a_save_and_restore() {
 #[test]
 fn a_tampered_queue_file_cannot_smuggle_a_value_in() {
     let saved = r#"{"version":VERSION,"changes":[
-        {"domain":"grub-settings","item":"kernel-parameters","wish":{"key":"kernel-parameters","value":["a\"; reboot; \""]}},
+        {"domain":"grub-settings","item":"kernel-parameters","wish":{"key":"kernel-parameters","value":{"add":["a\"; reboot; \""],"remove":[]}}},
         {"domain":"grub-settings","item":"timeout","wish":{"key":"timeout","value":301}},
         {"domain":"grub-settings","item":"timeout","wish":{"key":"theme","value":null}},
         {"domain":"plymouth-theme","item":null,"wish":"--reset"}
@@ -271,7 +272,7 @@ fn a_saved_setting_comes_back_under_its_own_variable() {
         .unwrap()
         .restore(&mut restored, &saved, &Snapshot::default());
 
-    assert_eq!(problems, []);
+    assert!(problems.is_empty(), "{problems:?}");
     assert_eq!(
         GrubDefaults::queued(&restored, GrubKey::Timeout),
         Some(timeout(3))
@@ -302,20 +303,36 @@ fn a_setting_saved_under_another_variable_is_refused() {
 }
 
 #[test]
+fn a_change_of_single_parameters_names_them_and_not_the_line() {
+    let line = |words: &str| KernelParameters::parse(words).unwrap();
+    let summary = |now: &str, wanted: &str| {
+        let change = ParametersChange::between(&line(now), &line(wanted));
+        let setting = GrubSetting::KernelParameters(change);
+
+        GrubDefaults::summary(&setting.key(), &setting)
+    };
+
+    assert_eq!(
+        summary("quiet", "quiet splash"),
+        Summary::of(SummaryCode::GrubParametersAdd, "splash")
+    );
+    assert_eq!(
+        summary("quiet splash", "splash"),
+        Summary::of(SummaryCode::GrubParametersRemove, "quiet")
+    );
+    assert_eq!(
+        summary("quiet", "splash"),
+        Summary::pair(SummaryCode::GrubParametersChange, "splash", "quiet")
+    );
+}
+
+#[test]
 fn a_cleared_value_and_the_last_booted_entry_have_sentences_of_their_own() {
     let summary = |setting: GrubSetting| GrubDefaults::summary(&setting.key(), &setting);
 
     assert_eq!(
         summary(GrubSetting::Default(DefaultEntry::Saved)),
         Summary::plain(SummaryCode::GrubDefaultSaved)
-    );
-    assert_eq!(
-        summary(parameters("")),
-        Summary::plain(SummaryCode::GrubParametersNone)
-    );
-    assert_eq!(
-        summary(parameters("quiet splash")),
-        Summary::of(SummaryCode::GrubParameters, "quiet splash")
     );
     assert_eq!(
         summary(GrubSetting::Background(None)),
@@ -361,4 +378,13 @@ fn a_failed_initramfs_rebuild_keeps_the_theme_queued() {
         outcomes(&changes),
         [("plymouth-theme".to_owned(), failed_at(1))]
     );
+}
+
+#[test]
+fn a_timeout_that_is_no_wait_in_seconds_has_its_own_words() {
+    let summary = |seconds| GrubDefaults::summary(&GrubKey::Timeout, &timeout(seconds));
+
+    assert_eq!(summary(-1), Summary::plain(SummaryCode::GrubTimeoutKey));
+    assert_eq!(summary(0), Summary::plain(SummaryCode::GrubTimeoutNone));
+    assert_eq!(summary(1), Summary::of(SummaryCode::GrubTimeout, "1"));
 }

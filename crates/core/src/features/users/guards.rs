@@ -2,20 +2,56 @@
 //! recheck of a restored queue.
 
 use std::collections::BTreeSet;
+use std::path::Path;
 
-use toolbox_plan::{GroupName, Toggle, UserName};
+use toolbox_plan::{GroupName, HomeDirectory, HomeFolder, ShellPath, Toggle, UserName};
 use toolbox_state::accounts::{AccountLockFlags, Accounts, CurrentUser, User};
+use toolbox_state::parts::AvailableShells;
+use toolbox_state::probes::{FailedProbes, Probe};
 
+use super::home::lives_in;
 use super::{ADMIN_GROUPS, Refusal, accounts, editable};
-use crate::domains::{AccountLocks, Groups, Membership, RemovedUsers};
+use crate::domains::{AccountLocks, Groups, HomeFolders, Membership, RemovedUsers};
 use crate::{ChangeSet, Snapshot};
 
-/// The range the helper accepts for a lock or a home folder move.
+/// Whether `user` still is there once the queue is applied.
+pub(super) fn stays(user: &UserName, changes: &ChangeSet) -> Result<(), Refusal> {
+    if changes.wish::<RemovedUsers>(user).is_some() {
+        Err(Refusal::UserLeaving)
+    } else {
+        Ok(())
+    }
+}
+
+/// Whether `user` has a user id of people. The helper checks the same range
+/// again.
 pub(super) fn in_user_range(user: &User) -> Result<(), Refusal> {
     if user.is_regular() {
         Ok(())
     } else {
         Err(Refusal::OutsideUserRange)
+    }
+}
+
+/// Whether `user` may get the membership `wish` in `groups`. An admin
+/// group gives root through sudo, so only an account in the user ids of
+/// people joins one, as in the helper. Staying is no join.
+pub(super) fn joinable<'group>(
+    user: &UserName,
+    groups: impl IntoIterator<Item = &'group GroupName>,
+    wish: Toggle,
+    accounts: &Accounts,
+) -> Result<(), Refusal> {
+    let account = editable(user, accounts)?;
+    let joins = wish.is_on()
+        && groups
+            .into_iter()
+            .any(|group| group.is_admin() && !accounts.is_member(user, group));
+
+    if joins {
+        in_user_range(account)
+    } else {
+        Ok(())
     }
 }
 
@@ -25,9 +61,11 @@ pub(super) fn in_user_range(user: &User) -> Result<(), Refusal> {
 /// # Errors
 ///
 /// [`Refusal`] for root, the app's own user, a system account, an unknown
-/// user or the last member of [`ADMIN_GROUPS`].
+/// user, the last member of [`ADMIN_GROUPS`] or a folder to delete that is
+/// no [`HomeDirectory`] or holds the home of another account.
 pub(super) fn removable(
     user: &UserName,
+    home: HomeFolder,
     changes: &ChangeSet,
     snapshot: &Snapshot,
 ) -> Result<(), Refusal> {
@@ -46,15 +84,46 @@ pub(super) fn removable(
         return Err(Refusal::LastAdmin);
     }
 
+    if home == HomeFolder::Delete {
+        let Ok(folder) = &account.home else {
+            return Err(Refusal::HomeNotDeletable);
+        };
+
+        if holds_another(folder, user, accounts, changes) {
+            return Err(Refusal::HomeHoldsAnother);
+        }
+    }
+
     Ok(())
+}
+
+/// Whether another account than `owner` lives in `folder` once the queue is
+/// applied. userdel then removes the account, keeps the folder and fails.
+fn holds_another(
+    folder: &HomeDirectory,
+    owner: &UserName,
+    accounts: &Accounts,
+    changes: &ChangeSet,
+) -> bool {
+    accounts
+        .users
+        .iter()
+        .filter(|user| user.name != *owner)
+        .filter_map(|user| {
+            changes.wish::<HomeFolders>(&user.name).map_or_else(
+                || lives_in(user),
+                |change| Some(Path::new(change.home.as_str())),
+            )
+        })
+        .any(|home| home.starts_with(folder.as_str()))
 }
 
 /// Whether the password of `user` may get the lock state `wish`.
 ///
 /// # Errors
 ///
-/// [`Refusal`] for root, an unknown user, locking an account outside the
-/// user ids of people or the app's own user, locking a member of
+/// [`Refusal`] for root, an unknown user, an account outside the user ids
+/// of people, locking the app's own user, locking a member of
 /// [`ADMIN_GROUPS`] while the admins cannot be told,
 /// [`Refusal::LockStateUnknown`] while their lock flags cannot, or
 /// locking the last of them.
@@ -66,13 +135,11 @@ pub(super) fn lockable(
 ) -> Result<(), Refusal> {
     let accounts = accounts(snapshot)?;
 
-    let account = editable(user, accounts)?;
+    in_user_range(editable(user, accounts)?)?;
 
     if !wish.is_on() {
         return Ok(());
     }
-
-    in_user_range(account)?;
 
     if is_current(user, snapshot) {
         return Err(Refusal::CurrentUser);
@@ -225,4 +292,30 @@ pub(super) fn removable_group(group: &GroupName, accounts: &Accounts) -> Result<
     }
 
     Ok(())
+}
+
+/// Whether `/etc/shells` lists `shell`.
+///
+/// # Errors
+///
+/// [`Refusal::ShellNotListed`] when it does not, [`Refusal::ShellsUnread`]
+/// when it could not be read.
+pub(super) fn listed_shell(shell: &ShellPath, snapshot: &Snapshot) -> Result<(), Refusal> {
+    let listed = snapshot
+        .part::<AvailableShells>()
+        .is_some_and(|shells| shells.0.contains(shell));
+
+    if listed {
+        return Ok(());
+    }
+
+    let unread = snapshot
+        .part::<FailedProbes>()
+        .is_some_and(|failed| failed.contains(Probe::AvailableShells));
+
+    Err(if unread {
+        Refusal::ShellsUnread
+    } else {
+        Refusal::ShellNotListed
+    })
 }

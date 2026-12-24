@@ -1,5 +1,6 @@
-//! The plan of an AUR install through paru: the repository packages first,
-//! then each pkgbase built as the user and installed by the helper.
+//! The plan of the AUR builds on the split path: the review, the repository
+//! packages, then each pkgbase built as the user and installed by the helper,
+//! and the make dependencies removed last.
 
 #[cfg(test)]
 mod tests;
@@ -12,12 +13,6 @@ use toolbox_plan::{
 };
 use toolbox_state::aur::order::{AurOrder, Role};
 use toolbox_text::OutsideText;
-
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct BuildPlan {
-    pub actions: Vec<PlannedAction>,
-    pub bases: Vec<PackageName>,
-}
 
 /// What stops a plan. Paru's `MISSING` names are outside text. A queued name
 /// that no order mentions is one the user asked for.
@@ -38,7 +33,7 @@ struct Merged {
 }
 
 impl Merged {
-    fn of(orders: &[AurOrder]) -> Self {
+    fn of<'order>(orders: impl IntoIterator<Item = &'order AurOrder>) -> Self {
         let mut merged = Self {
             repo: Vec::new(),
             aur: Vec::new(),
@@ -76,12 +71,8 @@ impl Merged {
         bases
     }
 
-    fn actions(
-        &self,
-        bases: &[PackageName],
-        run: &BuildRun,
-        installed: &BTreeSet<PackageName>,
-    ) -> Vec<PlannedAction> {
+    fn actions(&self, run: &BuildRun, installed: &BTreeSet<PackageName>) -> Vec<PlannedAction> {
+        let bases = self.bases();
         let mut actions = Vec::new();
 
         if let Ok(bases) = TargetList::new(bases.iter().cloned()) {
@@ -112,7 +103,7 @@ impl Merged {
             }
         }
 
-        for base in bases {
+        for base in &bases {
             actions.push(PlannedAction::User(UserAction::BuildAur {
                 base: base.clone(),
                 run: run.clone(),
@@ -132,7 +123,8 @@ impl Merged {
         actions
     }
 
-    /// The MAKE names that no installed package keeps. A protected name stays.
+    /// The MAKE names that were not installed before the build. A protected
+    /// name stays.
     fn make_only(&self, installed: &BTreeSet<PackageName>) -> BTreeSet<PackageName> {
         self.repo
             .iter()
@@ -145,16 +137,38 @@ impl Merged {
     }
 }
 
-/// What the build of one order does, for its review row: the pkgbases in
-/// build order and the repository packages it installs as dependencies.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+/// What the build of one order does: the pkgbases in build order and the
+/// repository packages it installs as dependencies.
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Outline {
     pub bases: Vec<PackageName>,
     pub dependencies: Vec<PackageName>,
 }
 
-pub fn outline(order: &AurOrder) -> Outline {
-    let merged = Merged::of(core::slice::from_ref(order));
+/// The pkgbases of `orders` in build order, each with the packages it makes.
+pub(crate) fn by_base<'order>(
+    orders: impl IntoIterator<Item = &'order AurOrder>,
+) -> Vec<(PackageName, Vec<PackageName>)> {
+    let merged = Merged::of(orders);
+
+    merged
+        .bases()
+        .into_iter()
+        .map(|base| {
+            let names = merged
+                .pkgbases
+                .iter()
+                .filter(|(_, of)| **of == base)
+                .map(|(name, _)| name.clone())
+                .collect();
+
+            (base, names)
+        })
+        .collect()
+}
+
+pub(crate) fn outline(order: &AurOrder) -> Outline {
+    let merged = Merged::of([order]);
 
     Outline {
         bases: merged.bases(),
@@ -167,26 +181,22 @@ pub fn outline(order: &AurOrder) -> Outline {
 ///
 /// # Errors
 ///
-/// [`MissingOrderError`] when an order has a `MISSING` line or a queued name is in no
-/// order. No plan is made then.
-pub fn plan(
+/// [`MissingOrderError`] when an order has a `MISSING` line or a queued name
+/// is in no order. No plan is made then.
+pub(crate) fn plan(
     queued: &[PackageName],
     orders: &[AurOrder],
     run: &BuildRun,
     installed: &BTreeSet<PackageName>,
-) -> Result<BuildPlan, MissingOrderError> {
+) -> Result<Vec<PlannedAction>, MissingOrderError> {
     check(queued, orders)?;
-
-    let merged = Merged::of(orders);
-    let bases = merged.bases();
-    let actions = merged.actions(&bases, run, installed);
-
-    Ok(BuildPlan { actions, bases })
+    Ok(Merged::of(orders).actions(run, installed))
 }
 
 /// # Errors
 ///
-/// [`MissingOrderError`] for each `MISSING` line and each queued name in no order.
+/// [`MissingOrderError`] for each `MISSING` line and each queued name in no
+/// order.
 fn check(queued: &[PackageName], orders: &[AurOrder]) -> Result<(), MissingOrderError> {
     let mut paru: Vec<OutsideText> = Vec::new();
     for line in orders.iter().flat_map(|order| order.missing.iter()) {
@@ -239,8 +249,6 @@ fn names_with(
         .map(|(name, _)| name.clone())
 }
 
-/// A package that is installed keeps its reason. A queued target is
-/// explicit, any other package is a dependency.
 /// The install of one base's packages in one `pacman -U`, since pacman
 /// moves a file between them only inside one transaction.
 ///
@@ -276,6 +284,8 @@ fn installs(run: &BuildRun, built: &[(PackageName, InstallReason)]) -> Vec<Plann
     actions
 }
 
+/// A package that is installed keeps its reason. A queued target is
+/// explicit, any other package is a dependency.
 fn reason_of(name: &PackageName, role: Role, installed: &BTreeSet<PackageName>) -> InstallReason {
     if installed.contains(name) {
         return InstallReason::Keep;

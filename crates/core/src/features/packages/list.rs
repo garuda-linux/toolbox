@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use toolbox_plan::{PackageName, Toggle};
 use toolbox_state::packages::{IndexEntry, LocalNode, PackageIndex};
-use toolbox_state::parts::InstalledPackages;
+use toolbox_state::parts::{InstalledPackages, UnreadRepositories};
 
 use super::graph::{Graph, dependency_name};
 use crate::domains::Packages;
@@ -13,10 +13,7 @@ use crate::features::search::ranked::Rank;
 use crate::features::search::{Needle, folded};
 use crate::{ChangeSet, Snapshot};
 
-#[derive(
-    Clone, Copy, Debug, Default, PartialEq, Eq, Hash, strum::IntoStaticStr, strum::EnumIter,
-)]
-#[strum(serialize_all = "kebab-case")]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum Filter {
     #[default]
     Installed,
@@ -111,6 +108,11 @@ impl Catalog {
         &self.index.local
     }
 
+    /// The repositories whose packages are not listed.
+    pub const fn unread(&self) -> &UnreadRepositories {
+        &self.index.unread
+    }
+
     pub fn entry(&self, name: &PackageName) -> Option<&IndexEntry> {
         let entries = &self.index.entries;
 
@@ -122,13 +124,8 @@ impl Catalog {
     }
 
     /// The first installed package that provides `name`.
-    pub fn provider(&self, name: &str) -> Option<&PackageName> {
+    pub(crate) fn provider(&self, name: &str) -> Option<&PackageName> {
         self.providers.get(name)
-    }
-
-    #[cfg(test)]
-    pub(crate) fn is_orphan(&self, name: &PackageName) -> bool {
-        self.orphans.contains(name)
     }
 
     pub fn optional_for(&self, name: &PackageName) -> &[PackageName] {
@@ -186,19 +183,6 @@ impl Catalog {
         }
 
         view
-    }
-}
-
-impl Filter {
-    pub fn as_str(self) -> &'static str {
-        self.into()
-    }
-}
-
-impl RowState {
-    #[cfg(test)]
-    pub(crate) fn shown_installed(self) -> bool {
-        self.queued.map_or(self.installed, Toggle::is_on)
     }
 }
 

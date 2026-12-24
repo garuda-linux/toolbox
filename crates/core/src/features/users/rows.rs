@@ -1,9 +1,8 @@
 use std::collections::BTreeSet;
 
 use toolbox_plan::{FullName, GroupName, HomeChange, HomeFolder, ShellPath, Toggle, UserName};
-use toolbox_state::accounts::{Accounts, User};
+use toolbox_state::accounts::{Accounts, Memberships, User};
 
-use super::editable;
 use super::guards::is_current;
 use crate::domains::{
     AccountLocks, FullNames, Groups, HomeFolders, LoginShells, Membership, NewGroups,
@@ -20,12 +19,6 @@ pub struct QueuedForUser {
     pub home: Option<HomeChange>,
     pub joins: BTreeSet<GroupName>,
     pub leaves: BTreeSet<GroupName>,
-}
-
-impl QueuedForUser {
-    pub fn is_empty(&self) -> bool {
-        *self == Self::default()
-    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -72,40 +65,42 @@ pub(crate) fn user_rows(
     changes: &ChangeSet,
     regular_only: bool,
 ) -> Vec<UserRow> {
-    let memberships = queued_memberships(changes);
+    let memberships = accounts.memberships();
+    let queued = queued_memberships(changes);
 
     accounts
         .users
         .iter()
         .filter(|user| !regular_only || user.is_regular())
-        .map(|user| user_row(user, accounts, snapshot, (changes, &memberships)))
+        .map(|user| user_row(user, &memberships, snapshot, (changes, &queued)))
         .collect()
 }
 
 fn user_row(
     user: &User,
-    accounts: &Accounts,
+    memberships: &Memberships<'_>,
     snapshot: &Snapshot,
-    (changes, memberships): (&ChangeSet, &[(Membership, bool)]),
+    (changes, queued): (&ChangeSet, &[(Membership, bool)]),
 ) -> UserRow {
     UserRow {
         user: user.clone(),
         uid_text: user.uid.to_string(),
-        groups: accounts.groups_of(&user.name),
+        groups: memberships.groups_of(&user.name),
         current: is_current(&user.name, snapshot),
-        editable: editable(&user.name, accounts).is_ok(),
-        queued: queued_for(&user.name, memberships, changes),
+        editable: !user.is_root(),
+        queued: queued_for(&user.name, queued, changes),
     }
 }
 
 pub(crate) fn group_rows(accounts: &Accounts, changes: &ChangeSet) -> Vec<GroupRow> {
+    let memberships = accounts.memberships();
     let existing = accounts.groups.iter().map(|group| GroupRow {
         name: group.name.clone(),
         gid: Some(group.gid),
         gid_text: group.gid.to_string(),
-        members: accounts.members_of(&group.name),
+        members: memberships.members_of(group),
         system: group.is_system(),
-        primary: accounts.is_primary_of_someone(&group.name),
+        primary: memberships.is_primary_of_someone(group),
         queued: changes
             .wish::<RemovedGroups>(&group.name)
             .map(|_| Toggle::Off),
@@ -132,31 +127,38 @@ pub(crate) fn group_choices(
     accounts: &Accounts,
     changes: &ChangeSet,
 ) -> Vec<GroupChoice> {
+    let memberships = accounts.memberships();
+    let current = memberships.groups_of(user);
+    let primary = accounts.user(user).map(|entry| entry.gid);
+    let wished = |group: &GroupName| {
+        changes
+            .wish::<Groups>(&Membership::new(user.clone(), group.clone()))
+            .map(|wish| wish.is_on())
+    };
+
     let existing = accounts
         .groups
         .iter()
-        .map(|group| &group.name)
-        .filter(|group| changes.wish::<RemovedGroups>(group).is_none())
-        .cloned();
+        .filter(|group| changes.wish::<RemovedGroups>(&group.name).is_none())
+        .map(|group| GroupChoice {
+            group: group.name.clone(),
+            member: wished(&group.name).unwrap_or_else(|| current.contains(&group.name)),
+            primary: primary == Some(group.gid),
+            gid: Some(group.gid),
+            members: memberships.members_of(group).len(),
+        });
 
-    let mut choices: Vec<GroupChoice> = existing
-        .chain(queued_new_groups(changes))
-        .map(|group| {
-            let membership = Membership::new(user.clone(), group);
-            let member = changes.wish::<Groups>(&membership).map_or_else(
-                || accounts.is_member(user, &membership.group),
-                |wish| wish.is_on(),
-            );
+    let new = queued_new_groups(changes)
+        .into_iter()
+        .map(|group| GroupChoice {
+            member: wished(&group).unwrap_or(false),
+            group,
+            primary: false,
+            gid: None,
+            members: 0,
+        });
 
-            GroupChoice {
-                primary: accounts.is_primary(user, &membership.group),
-                gid: accounts.group(&membership.group).map(|entry| entry.gid),
-                members: accounts.members_of(&membership.group).len(),
-                group: membership.group,
-                member,
-            }
-        })
-        .collect();
+    let mut choices: Vec<GroupChoice> = existing.chain(new).collect();
 
     choices.sort_by(|left, right| left.group.cmp(&right.group));
     choices
@@ -190,7 +192,9 @@ fn queued_for(
     };
 
     QueuedForUser {
-        removal: changes.wish::<RemovedUsers>(user).copied(),
+        removal: changes
+            .wish::<RemovedUsers>(user)
+            .map(|removal| removal.home),
         lock: changes.wish::<AccountLocks>(user).copied(),
         shell: changes.wish::<LoginShells>(user).cloned(),
         full_name: changes.wish::<FullNames>(user).cloned(),

@@ -5,21 +5,12 @@ use toolbox_plan::{PackageName, PlannedAction, Questions, RemoteAction, RootActi
 use toolbox_state::parts::InstalledPackages;
 
 use super::{
-    OperationRow, PageTool, Repair, ToolRow, asks_first, install, installed, missing, operations,
-    repairs, rescue_install, run_now_plan, task, tools, upgrader,
+    OperationRow, PageTool, Repair, ToolRow, install, installed, missing, operations, repairs,
+    rescue_install, tools, upgrader,
 };
 use crate::features::maintenance::{Operation, Operations, Program, Tool};
 use crate::test_support::package;
 use crate::{ChangeSet, Snapshot};
-
-fn root_action(id: &str) -> Option<RootAction> {
-    let plan = run_now_plan(id, Upgrader::Pacman)?;
-
-    match &plan.steps().first()?.action {
-        PlannedAction::Root(action) => Some(action.clone()),
-        PlannedAction::User(_) => None,
-    }
-}
 
 #[test]
 fn garuda_update_upgrades_when_it_is_installed() {
@@ -43,43 +34,12 @@ fn garuda_update_upgrades_when_it_is_installed() {
 }
 
 #[test]
-fn run_now_buttons_map_to_one_step_plans() {
-    assert_eq!(
-        root_action("clean-package-cache"),
-        Some(RootAction::CleanPackageCache)
-    );
-    assert_eq!(
-        root_action("remote-full-fix"),
-        Some(RootAction::GarudaUpdateRemote {
-            action: RemoteAction::FullFix,
-            questions: Questions::Asked,
-        })
-    );
-    assert_eq!(root_action("health-fix"), Some(RootAction::GarudaHealthFix));
-    assert!(
-        run_now_plan("health-check", Upgrader::Pacman).is_some(),
-        "the check runs as the user"
-    );
-    assert!(
-        run_now_plan("aur-upgrade", Upgrader::Pacman).is_some()
-            && root_action("aur-upgrade").is_none(),
-        "paru runs as the user"
-    );
-    assert_eq!(
-        root_action("chroot"),
-        Some(RootAction::ChrootInstallation),
-        "the chroot needs root"
-    );
-    assert!(run_now_plan("rm-rf", Upgrader::Pacman).is_none());
-}
-
-#[test]
 fn queued_operations_are_marked() {
     let mut changes = ChangeSet::default();
     let snapshot = Snapshot::default();
     Operations::want(
         &mut changes,
-        task("remove-orphans", Upgrader::Pacman).unwrap(),
+        Operation::RemoveOrphans.task(Upgrader::Pacman),
         &snapshot,
     );
 
@@ -137,16 +97,19 @@ fn tools_follow_the_installed_programs() {
 
 #[test]
 fn the_tools_come_in_the_order_of_the_page() {
-    let listed: Vec<&str> = tools(|_| false).iter().map(|row| row.tool.key()).collect();
+    let listed: Vec<&str> = tools(|_| false)
+        .iter()
+        .map(|row| row.tool.text_id())
+        .collect();
 
     assert_eq!(
         listed,
         [
-            "arch-mirrors",
-            "chaotic-mirrors",
-            "btrfs-assistant",
-            "edit-repositories",
-            "merge-pacdiff",
+            "maintenance-tool-arch-mirrors",
+            "maintenance-tool-chaotic-mirrors",
+            "maintenance-tool-btrfs-assistant",
+            "maintenance-tool-edit-repositories",
+            "maintenance-tool-merge-pacdiff",
         ]
     );
 }
@@ -259,7 +222,7 @@ fn repairs_that_reinstall_or_wipe_ask_first() {
     let asking: Vec<&str> = repairs(|_| true)
         .into_iter()
         .map(|row| row.repair)
-        .filter(|repair| repair.asks_first() && asks_first(repair.key()))
+        .filter(|repair| repair.asks_first())
         .map(Repair::key)
         .collect();
 
@@ -277,10 +240,16 @@ fn repairs_that_reinstall_or_wipe_ask_first() {
 
 #[test]
 fn removing_orphans_and_cleaning_the_cache_ask_first() {
-    assert!(asks_first("remove-orphans"));
-    assert!(asks_first("clean-package-cache"));
-    assert!(!asks_first(Operation::UpgradeSystem.into_str()));
-    assert!(!asks_first("refresh-keyring"));
+    assert_eq!(
+        Operation::RemoveOrphans.question_id(),
+        Some("maintenance-op-remove-orphans-question")
+    );
+    assert_eq!(
+        Operation::CleanPackageCache.question_id(),
+        Some("maintenance-op-clean-package-cache-question")
+    );
+    assert_eq!(Operation::UpgradeSystem.question_id(), None);
+    assert_eq!(Operation::RefreshKeyring.question_id(), None);
 }
 
 #[test]
@@ -300,11 +269,7 @@ fn each_repair_names_the_program_it_needs() {
 }
 
 #[test]
-fn every_repair_has_its_key_and_the_text_of_the_repairs_tab() {
-    for repair in Repair::ALL {
-        assert_eq!(Repair::from_key(repair.key()), Some(repair));
-    }
-
+fn a_repair_has_the_text_of_the_repairs_tab() {
     assert_eq!(
         Repair::Remote(RemoteAction::FullFix).text_id(),
         "maintenance-repair-remote-full-fix"
@@ -313,7 +278,6 @@ fn every_repair_has_its_key_and_the_text_of_the_repairs_tab() {
         Repair::HealthCheck.text_id(),
         "maintenance-repair-health-check"
     );
-    assert_eq!(Repair::from_key("chroot"), None);
 }
 
 #[test]

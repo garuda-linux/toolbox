@@ -4,12 +4,13 @@
 use toolbox_plan::{
     BuildRun, InstallReason, PackageName, PlannedAction, RootAction, TargetList, UserAction,
 };
+use toolbox_state::aur::AurRoute;
 use toolbox_state::aur::order::parse_order;
-use toolbox_state::aur::{AurRoute, RouteKind};
 use toolbox_state::parts::InstalledPackages;
 use toolbox_state::testing::aur::order::{
     CBONSAI_OUTDATED_MAKE_STDOUT, CBONSAI_OUTDATED_STDOUT, PIPES_SH_CURRENT_STDOUT,
 };
+use toolbox_state::testing::aur::refused_route;
 
 use super::{Start, UpgradePath, plan_upgrade, start, upgrade_path};
 use crate::Snapshot;
@@ -26,17 +27,7 @@ fn order(text: &str, installed: &[&str]) -> BuildOrder {
         order: parse_order(text).unwrap(),
         run: run(),
         installed: packages(installed),
-    }
-}
-
-fn accepted() -> AurRoute {
-    AurRoute::Accepted
-}
-
-fn refused() -> AurRoute {
-    AurRoute::Refused {
-        kind: RouteKind::Linked,
-        detail: "a folder on the way is missing".to_owned(),
+        room: Vec::new(),
     }
 }
 
@@ -81,13 +72,12 @@ fn named(action: &PlannedAction) -> Vec<PackageName> {
 
 #[test]
 fn an_outdated_package_is_built_through_the_split_path() {
-    let snapshot = system(accepted(), &["cbonsai"]);
+    let snapshot = system(AurRoute::Accepted, &["cbonsai"]);
     let path = upgrade_path(&snapshot, Some(&[package("cbonsai")]));
     assert_eq!(path, UpgradePath::Split(vec![package("cbonsai")]));
 
     let upgrade = plan_upgrade(path, Some(&[order(CBONSAI_OUTDATED_STDOUT, &["cbonsai"])]));
 
-    assert_eq!(upgrade.path, UpgradePath::Split(vec![package("cbonsai")]));
     assert_eq!(
         upgrade.actions,
         [
@@ -109,7 +99,7 @@ fn an_outdated_package_is_built_through_the_split_path() {
 
 #[test]
 fn a_missing_make_dependency_is_installed_first_and_removed_after_the_build() {
-    let snapshot = system(accepted(), &["cbonsai"]);
+    let snapshot = system(AurRoute::Accepted, &["cbonsai"]);
     let path = upgrade_path(&snapshot, Some(&[package("cbonsai")]));
 
     let upgrade = plan_upgrade(
@@ -144,7 +134,7 @@ fn a_missing_make_dependency_is_installed_first_and_removed_after_the_build() {
 
 #[test]
 fn an_upgrade_keeps_the_install_reason_of_every_upgraded_package() {
-    let snapshot = system(accepted(), &["cbonsai"]);
+    let snapshot = system(AurRoute::Accepted, &["cbonsai"]);
     let upgrade = plan_upgrade(
         upgrade_path(&snapshot, Some(&[package("cbonsai")])),
         Some(&[order(CBONSAI_OUTDATED_MAKE_STDOUT, &["cbonsai"])]),
@@ -168,7 +158,7 @@ fn an_upgrade_keeps_the_install_reason_of_every_upgraded_package() {
 
 #[test]
 fn a_current_package_is_not_rebuilt() {
-    let snapshot = system(accepted(), &["cbonsai", "pipes.sh"]);
+    let snapshot = system(AurRoute::Accepted, &["cbonsai", "pipes.sh"]);
 
     let nothing = upgrade_path(&snapshot, Some(&[]));
     assert_eq!(nothing, UpgradePath::UpToDate);
@@ -200,14 +190,14 @@ fn a_current_package_is_not_rebuilt() {
 
 #[test]
 fn nothing_outdated_plans_no_aur_step() {
-    let snapshot = system(accepted(), &["cbonsai"]);
+    let snapshot = system(AurRoute::Accepted, &["cbonsai"]);
 
     assert_eq!(upgrade_path(&snapshot, Some(&[])), UpgradePath::UpToDate);
 }
 
 #[test]
 fn a_refused_route_takes_paru_even_for_an_outdated_package() {
-    let snapshot = system(refused(), &["cbonsai"]);
+    let snapshot = system(refused_route(), &["cbonsai"]);
 
     let path = upgrade_path(&snapshot, Some(&[package("cbonsai")]));
     assert_eq!(path, UpgradePath::Paru);
@@ -219,7 +209,7 @@ fn a_refused_route_takes_paru_even_for_an_outdated_package() {
 
 #[test]
 fn a_refused_route_keeps_paru_when_nothing_is_outdated() {
-    let snapshot = system(refused(), &["cbonsai"]);
+    let snapshot = system(refused_route(), &["cbonsai"]);
 
     assert_eq!(upgrade_path(&snapshot, Some(&[])), UpgradePath::Paru);
 }
@@ -234,54 +224,51 @@ fn an_unread_route_or_installed_list_or_outdated_list_takes_paru() {
     );
 
     let mut no_installed = Snapshot::default();
-    no_installed.insert(accepted());
+    no_installed.insert(AurRoute::Accepted);
     assert_eq!(
         upgrade_path(&no_installed, Some(&[package("cbonsai")])),
         UpgradePath::Paru
     );
 
-    let with_route = system(accepted(), &["cbonsai"]);
+    let with_route = system(AurRoute::Accepted, &["cbonsai"]);
     assert_eq!(upgrade_path(&with_route, None), UpgradePath::Paru);
 }
 
 #[test]
 fn an_order_that_is_not_read_takes_paru() {
     let upgrade = plan_upgrade(UpgradePath::Split(vec![package("cbonsai")]), None);
-
-    assert_eq!(upgrade.path, UpgradePath::Paru);
     assert_eq!(upgrade.actions, [user(UserAction::UpgradeAur)]);
 }
 
 #[test]
 fn a_package_whose_order_is_missing_takes_paru_for_the_whole_upgrade() {
-    let snapshot = system(accepted(), &["cbonsai", "pipes.sh"]);
+    let snapshot = system(AurRoute::Accepted, &["cbonsai", "pipes.sh"]);
 
     let upgrade = plan_upgrade(
         upgrade_path(&snapshot, Some(&[package("cbonsai"), package("pipes.sh")])),
         Some(&[order(CBONSAI_OUTDATED_STDOUT, &["cbonsai"])]),
     );
 
-    assert_eq!(upgrade.path, UpgradePath::Paru);
     assert_eq!(upgrade.actions, [user(UserAction::UpgradeAur)]);
 }
 
 #[test]
 fn a_package_that_is_not_installed_takes_paru() {
-    let snapshot = system(accepted(), &[]);
+    let snapshot = system(AurRoute::Accepted, &[]);
 
     let upgrade = plan_upgrade(
         upgrade_path(&snapshot, Some(&[package("cbonsai")])),
         Some(&[order(CBONSAI_OUTDATED_STDOUT, &[])]),
     );
 
-    assert_eq!(upgrade.path, UpgradePath::Paru);
+    assert_eq!(upgrade.actions, [user(UserAction::UpgradeAur)]);
 }
 
 /// The person is there when the upgrade starts, so the review asks before the
 /// long system upgrade, and a declined review changes nothing.
 #[test]
 fn the_review_comes_before_the_system_upgrade() {
-    let snapshot = system(accepted(), &["cbonsai"]);
+    let snapshot = system(AurRoute::Accepted, &["cbonsai"]);
     let orders = [order(CBONSAI_OUTDATED_STDOUT, &["cbonsai"])];
     let upgrade = plan_upgrade(
         upgrade_path(&snapshot, Some(&[package("cbonsai")])),
@@ -300,7 +287,7 @@ fn the_review_comes_before_the_system_upgrade() {
 
 #[test]
 fn parus_upgrade_comes_after_the_system_upgrade() {
-    let snapshot = system(refused(), &["cbonsai"]);
+    let snapshot = system(refused_route(), &["cbonsai"]);
     let upgrade = plan_upgrade(upgrade_path(&snapshot, Some(&[package("cbonsai")])), None);
     let system_step = root(RootAction::RefreshKeyring);
 
@@ -312,7 +299,7 @@ fn parus_upgrade_comes_after_the_system_upgrade() {
 
 #[test]
 fn an_outdated_package_on_the_split_path_waits_for_its_order() {
-    let snapshot = system(accepted(), &["cbonsai"]);
+    let snapshot = system(AurRoute::Accepted, &["cbonsai"]);
 
     let Start::Read(waiting) = start(&snapshot, Some(&[package("cbonsai")])) else {
         panic!("the split path reads the order first");
@@ -320,7 +307,6 @@ fn an_outdated_package_on_the_split_path_waits_for_its_order() {
 
     assert_eq!(waiting.names(), [package("cbonsai")]);
     let upgrade = waiting.plan(Some(&[order(CBONSAI_OUTDATED_STDOUT, &["cbonsai"])]));
-    assert_eq!(upgrade.path, UpgradePath::Split(vec![package("cbonsai")]));
     assert_eq!(
         upgrade.after(Vec::new()).first(),
         Some(&user(UserAction::ReviewAur {
@@ -331,7 +317,7 @@ fn an_outdated_package_on_the_split_path_waits_for_its_order() {
 
 #[test]
 fn a_waiting_upgrade_whose_order_is_not_read_takes_paru() {
-    let snapshot = system(accepted(), &["cbonsai"]);
+    let snapshot = system(AurRoute::Accepted, &["cbonsai"]);
 
     let Start::Read(waiting) = start(&snapshot, Some(&[package("cbonsai")])) else {
         panic!("the split path reads the order first");
@@ -342,23 +328,22 @@ fn a_waiting_upgrade_whose_order_is_not_read_takes_paru() {
 
 #[test]
 fn a_refused_route_starts_paru_without_a_read() {
-    let snapshot = system(refused(), &["cbonsai"]);
+    let snapshot = system(refused_route(), &["cbonsai"]);
 
     let Start::Now(upgrade) = start(&snapshot, Some(&[package("cbonsai")])) else {
         panic!("a refused route reads nothing");
     };
 
-    assert_eq!(upgrade.path, UpgradePath::Paru);
+    assert_eq!(upgrade.actions, [user(UserAction::UpgradeAur)]);
 }
 
 #[test]
 fn nothing_outdated_starts_with_no_steps() {
-    let snapshot = system(accepted(), &["cbonsai"]);
+    let snapshot = system(AurRoute::Accepted, &["cbonsai"]);
 
     let Start::Now(upgrade) = start(&snapshot, Some(&[])) else {
         panic!("nothing outdated reads nothing");
     };
 
-    assert_eq!(upgrade.path, UpgradePath::UpToDate);
     assert_eq!(upgrade.actions, Vec::new());
 }

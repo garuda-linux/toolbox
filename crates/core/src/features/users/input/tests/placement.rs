@@ -16,7 +16,7 @@ fn account<'fields>(
         name: "grace",
         full_name: "",
         shell: "",
-        groups: Some(BTreeSet::new()),
+        groups: BTreeSet::new(),
         home,
         no_home,
         uid,

@@ -3,7 +3,8 @@
 //! A feature that lets the user change something adds one [`Domain`]: what a
 //! change targets, what the user wishes for it, the part of the system snapshot
 //! it compares with, where it runs in a plan, the actions that carry it out and
-//! how the Review page shows it. Nothing else in the core changes for it.
+//! how the list of changes shows it. Beside it the core needs only its codes in
+//! [`SummaryCode`] and its line in [`crate::domains::all`].
 
 mod sealed {
     /// Only this crate's types are domains: the planner, the saved file and
@@ -16,7 +17,7 @@ use std::borrow::Cow;
 
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
-use toolbox_plan::{PlannedAction, Toggle};
+use toolbox_plan::{EntryId, PlannedAction, Toggle};
 
 pub use self::sealed::Sealed;
 use crate::Snapshot;
@@ -42,10 +43,15 @@ pub struct Single;
 pub struct Stage(u16);
 
 impl Stage {
+    /// What the user reads and can refuse, before anything changes.
+    pub const REVIEWS: Self = Self(10);
+    pub const REPOSITORIES: Self = Self(100);
+    /// After a system upgrade, which reads newer databases, and before the
+    /// first step that takes something away.
+    pub const DOWNLOADS: Self = Self(120);
     /// Switching off what a later stage takes away: a unit is disabled
     /// while the package that ships it is still installed.
-    pub const TEARDOWN: Self = Self(50);
-    pub const REPOSITORIES: Self = Self(100);
+    pub const TEARDOWN: Self = Self(150);
     pub const PACKAGES: Self = Self(200);
     /// A build may need what the repository stage installs, and the DKMS
     /// stage may build a module an AUR package ships.
@@ -58,10 +64,6 @@ impl Stage {
     pub const LOCALES: Self = Self(700);
     pub const BOOT: Self = Self(800);
     pub const USER_SESSION: Self = Self(900);
-
-    pub const fn new(rank: u16) -> Self {
-        Self(rank)
-    }
 
     pub const fn rank(self) -> u16 {
         self.0
@@ -104,6 +106,9 @@ pub struct Summary {
     pub code: SummaryCode,
     /// What the sentence names, in the order of its placeables.
     pub values: Vec<String>,
+    /// The catalog entry whose title names the change in place of its
+    /// `name`, where the reader has its text.
+    pub entry: Option<EntryId>,
 }
 
 impl Summary {
@@ -111,6 +116,7 @@ impl Summary {
         Self {
             code,
             values: Vec::new(),
+            entry: None,
         }
     }
 
@@ -118,6 +124,7 @@ impl Summary {
         Self {
             code,
             values: vec![value.into()],
+            entry: None,
         }
     }
 
@@ -125,6 +132,7 @@ impl Summary {
         Self {
             code,
             values: vec![first.into(), second.into()],
+            entry: None,
         }
     }
 
@@ -136,9 +144,15 @@ impl Summary {
     ) -> Self {
         Self::of(if wish.is_on() { on } else { off }, value)
     }
+
+    #[must_use = "returns the new value, the old one stays as it was"]
+    pub fn of_entry(mut self, entry: EntryId) -> Self {
+        self.entry = Some(entry);
+        self
+    }
 }
 
-/// One queued change, as the Review page lists it.
+/// One queued change, as the list of changes shows it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ChangeView {
     pub domain: &'static str,
@@ -148,9 +162,7 @@ pub struct ChangeView {
 }
 
 impl ChangeView {
-    /// Whether applying it takes away something the user has or can reach,
-    /// see [`SummaryCode::destructive`]. Such a queue is shown before it is
-    /// applied.
+    /// See [`SummaryCode::destructive`].
     pub const fn removes(&self) -> bool {
         self.summary.code.destructive()
     }
@@ -165,7 +177,8 @@ pub trait Domain: Sealed + 'static {
     /// The part of the [`crate::Snapshot`] this domain compares with.
     type State: toolbox_state::Part;
 
-    /// Stable name, used by the UI and in logs.
+    /// Stable name: the saved queue and the edits between windows and commands
+    /// find the domain by it.
     const ID: &'static str;
     /// Where the domain's changes are listed and, unless `plan` says
     /// otherwise for an action, where they run.
@@ -180,6 +193,13 @@ pub trait Domain: Sealed + 'static {
     /// a change the same actions alone as in a batch, never one shared
     /// with another change (`changes/tests/one_offs.rs`).
     const ONE_OFF: bool = false;
+
+    /// The state a change asks for shows only once all of its work is
+    /// done, as pacman records a package last, or a second try could only
+    /// fail, as for an account that is gone, or the changes of one step are
+    /// done one by one, as for services. Such a change leaves the queue
+    /// when the system shows it, even after an apply that failed.
+    const SHOWN_IS_DONE: bool = false;
 
     /// This domain's part of `snapshot`, `None` while no probe delivered it
     /// (every wish then stays queued). A domain without a probe returns its
@@ -200,10 +220,10 @@ pub trait Domain: Sealed + 'static {
     /// The actions for all queued changes of this domain, each with its
     /// stage. Batching (one pacman call for many packages) happens here.
     ///
-    /// Every action belongs to all the domain's changes. One that does not
-    /// end well keeps each with [`Outcome::Failed`], even when
-    /// [`Domain::is_satisfied`] sees the wish: a `locale.gen` edit can
-    /// succeed while `locale-gen` fails, and the change must be tried again.
+    /// An action that a plan without a change lacks is that change's, any other
+    /// belongs to all. One that does not end well keeps its changes with
+    /// [`Outcome::Failed`], also when [`Domain::is_satisfied`] holds, unless
+    /// [`Domain::SHOWN_IS_DONE`] is set.
     fn plan(changes: &[(&Self::Item, &Self::Wish)]) -> Vec<Staged>;
 
     /// Never taken apart again: what a sentence names comes from

@@ -1,6 +1,6 @@
-//! The packages `toolbox_plan::PROTECTED` keeps: no page and no command
-//! removes them, neither by name nor as a dependency `pacman -Rns` takes
-//! along. Every removal of a package asks here first.
+//! The packages `toolbox_plan::protection` keeps: no page and no command removes
+//! them, neither by name nor as a dependency `pacman -Rns` takes along. Every
+//! queued removal of a named package asks here first.
 
 #[cfg(test)]
 mod tests;
@@ -22,7 +22,7 @@ pub enum CascadeRefusal {
 /// # Errors
 ///
 /// The reason `package` stays installed.
-pub fn may_remove(package: &PackageName) -> Result<(), Protection> {
+pub(crate) fn may_remove(package: &PackageName) -> Result<(), Protection> {
     protection(package).map_or(Ok(()), Err)
 }
 

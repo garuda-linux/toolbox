@@ -5,7 +5,7 @@ use toolbox_state::settings::{CurrentWifiBackend, HblockState};
 
 use super::{recheck_hblock, recheck_new_groups, recheck_wifi_backend};
 use crate::domains::{Hblock, NewGroups, WifiBackends};
-use crate::test_support::group_name;
+use crate::test_support::{count, group_name};
 use crate::{ChangeSet, Queued, Single, Snapshot};
 
 fn restored() -> ChangeSet {
@@ -31,6 +31,7 @@ fn run_all(changes: &mut ChangeSet, snapshot: &Snapshot) -> [Option<usize>; 3] {
         recheck_hblock(changes, snapshot),
         recheck_wifi_backend(changes, snapshot),
     ]
+    .map(count)
 }
 
 #[test]

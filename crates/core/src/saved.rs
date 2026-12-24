@@ -17,9 +17,12 @@ use serde_json::Value;
 use crate::domain::{Domain, Stage};
 use crate::{ChangeSet, Outcome, Snapshot, SummaryCode};
 
-/// Bumped when the file's shape changes. Older files are then dropped
-/// instead of misread.
-pub const SAVED_VERSION: u32 = 8;
+/// Bumped when the file's shape changes, a new optional field included.
+///
+/// Older files are then dropped instead of misread. An older build
+/// refuses a field it does not know, so without the bump it reports an
+/// unreadable file in place of a newer version.
+pub const SAVED_VERSION: u32 = 9;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SavedChanges {
@@ -55,8 +58,9 @@ pub struct SavedChange {
     pub domain: String,
     pub item: Value,
     pub wish: Value,
-    /// Left out while untried, so a file without it reads as before.
-    #[serde(default, skip_serializing_if = "Outcome::is_untried")]
+    /// Left out while there is none to keep. A file without it reads as
+    /// untried.
+    #[serde(default, skip_serializing_if = "Outcome::is_unsaved")]
     pub outcome: Outcome,
 }
 
@@ -82,17 +86,6 @@ pub enum RestoreError {
         error: Arc<serde_json::Error>,
     },
 }
-
-/// `serde_json`'s errors have no equality, so two count as equal when they
-/// read the same.
-impl PartialEq for RestoreError {
-    fn eq(&self, other: &Self) -> bool {
-        self.to_string() == other.to_string()
-            && core::mem::discriminant(self) == core::mem::discriminant(other)
-    }
-}
-
-impl Eq for RestoreError {}
 
 /// Two domains the registry cannot keep apart. A shared id would send the
 /// saved changes of one back as the other's, and the planner orders by
@@ -164,6 +157,7 @@ impl Domains {
 
     /// The ids of the domains, sorted, so a list can be checked against
     /// them, such as the command line's.
+    #[cfg(any(test, feature = "testing"))]
     pub fn ids(&self) -> Vec<&'static str> {
         let mut ids: Vec<&'static str> = self.entries.keys().copied().collect();
         ids.sort_unstable();

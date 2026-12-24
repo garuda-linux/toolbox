@@ -1,3 +1,4 @@
+use core::net::IpAddr;
 use std::collections::{BTreeMap, BTreeSet};
 
 use toolbox_plan::{
@@ -80,7 +81,7 @@ fn a_shell_the_system_does_not_list_is_none_of_the_options() {
 #[test]
 fn dns_and_wifi_show_the_queued_wish_before_the_systems() {
     let mut snapshot = Snapshot::default();
-    snapshot.insert(CurrentDns(DnsProvider::Default));
+    snapshot.insert(CurrentDns::Provider(DnsProvider::Default));
     snapshot.insert(CurrentWifiBackend(WifiBackend::Iwd));
     let mut changes = ChangeSet::default();
 
@@ -92,6 +93,20 @@ fn dns_and_wifi_show_the_queued_wish_before_the_systems() {
     let queued = Choices::of(&snapshot, &changes, None);
     assert_eq!(chosen(&queued.dns), Some(&DnsProvider::Quad9));
     assert!(queued.dns.queued);
+}
+
+/// A custom server is read, yet none of the providers to pick from.
+#[test]
+fn a_custom_dns_server_is_known_and_no_option() {
+    let router = IpAddr::from([192, 168, 5, 2]);
+    let mut snapshot = Snapshot::default();
+    snapshot.insert(CurrentDns::Custom(router));
+
+    let choices = Choices::of(&snapshot, &ChangeSet::default(), None);
+
+    assert_eq!((choices.dns.read, choices.dns.shown), (Read::Known, None));
+    assert_eq!(choices.dns.options, DnsProvider::VARIANTS);
+    assert_eq!(choices.custom_dns, Some(router));
 }
 
 #[test]

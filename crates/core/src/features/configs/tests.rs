@@ -32,9 +32,9 @@ description = "GRUB configuration variables"
 url = "https://wiki.archlinux.org/title/GRUB"
 
 [[section.entry]]
-id = "grub-cfg"
-name = "GRUB config"
-path = "/boot/grub/grub.cfg"
+id = "mkinitcpio"
+name = "mkinitcpio config"
+path = "/etc/mkinitcpio.conf"
 
 [[section]]
 id = "system"
@@ -42,9 +42,9 @@ title = "System"
 icon = "preferences-system"
 
 [[section.entry]]
-id = "os-release"
-name = "OS release"
-path = "/etc/os-release"
+id = "resolv-config"
+name = "resolv config"
+path = "/etc/resolv.conf"
 
 [[section.entry]]
 id = "modprobe"
@@ -75,16 +75,19 @@ fn catalog() -> ConfigFileCatalog {
     ConfigFileCatalog::parse(CATALOG, "test.toml").unwrap()
 }
 
-/// GRUB's file, a linked `os-release`, two module files, the shell's file
-/// and one user unit. `grub.cfg` is missing.
+/// GRUB's file, a linked `resolv.conf`, two module files, the shell's file
+/// and one user unit. `mkinitcpio.conf` is missing.
 fn listing() -> Listing {
     let mut listing = Listing::default();
 
     listing.insert(entry_id("grub"), Found::File { link: None });
     listing.insert(
-        entry_id("os-release"),
+        entry_id("resolv-config"),
         Found::File {
-            link: Some(Link::refused("/usr/lib/os-release", FetchRefusal::Outside)),
+            link: Some(Link::refused(
+                "/run/systemd/resolve/stub-resolv.conf",
+                FetchRefusal::Outside,
+            )),
         },
     );
     listing.insert(
@@ -169,7 +172,7 @@ fn only_existing_files_show_under_their_sections() {
             "section boot",
             "file grub",
             "section system",
-            "file os-release",
+            "file resolv-config",
             "folder modprobe",
             "section user",
             "file bash",
@@ -220,7 +223,7 @@ fn an_expanded_folder_lists_its_files() {
             "section boot",
             "file grub",
             "section system",
-            "file os-release",
+            "file resolv-config",
             "folder modprobe",
             "child modprobe/amdgpu.conf",
             "child modprobe/nvidia.conf",
@@ -338,7 +341,7 @@ fn the_editor_comes_from_the_variables_only_as_a_pick_from_the_list() {
 
 #[test]
 fn the_plans_are_one_user_step_and_one_root_step() {
-    let copy = EditCopy::new("/run/user/1000/garuda-toolbox/edit/grub").unwrap();
+    let copy = EditCopy::new("/run/user/1000/garuda-toolbox/edit/7-a/grub").unwrap();
     let edit = edit_plan(Editor::Micro, copy.clone());
 
     assert_eq!(

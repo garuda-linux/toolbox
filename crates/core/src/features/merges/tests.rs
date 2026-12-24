@@ -4,7 +4,8 @@ use proptest::prelude::*;
 use toolbox_plan::{ConfigText, MergeCopy, Resolution};
 
 use super::{
-    CachedComparison, Comparison, Part, Pick, Standing, edit_start, edited, mark, settled, standing,
+    CachedComparison, Comparison, Part, Pick, Settled, Standing, edit_start, edited, mark, settled,
+    standing,
 };
 
 /// Lines in the style of `/etc/pacman.conf`, and a copy that switches
@@ -102,7 +103,13 @@ fn a_text_edited_by_hand_that_equals_a_side_is_that_side() {
 #[test]
 fn the_editor_starts_from_the_picks() {
     let comparison = compare(CURRENT, COPY);
-    let start = |picks: &[Pick]| edit_start(&comparison.resolution(picks), Some(CURRENT), COPY);
+    let start = |picks: &[Pick]| {
+        edit_start(
+            comparison.resolution(picks).as_ref().ok(),
+            Some(CURRENT),
+            COPY,
+        )
+    };
 
     assert_eq!(start(&[Pick::Take, Pick::Take]), COPY);
     assert_eq!(start(&[Pick::Keep, Pick::Keep]), CURRENT);
@@ -120,7 +127,10 @@ fn a_merge_that_is_no_config_text_starts_the_editor_from_the_current_file() {
     });
 
     assert!(refused.is_err());
-    assert_eq!(edit_start(&refused, Some(CURRENT), COPY), CURRENT);
+    assert_eq!(
+        edit_start(refused.as_ref().ok(), Some(CURRENT), COPY),
+        CURRENT
+    );
 }
 
 #[test]
@@ -274,9 +284,12 @@ fn multi_byte_lines_stay_whole() {
 fn only_differing_lines_need_a_comparison() {
     let pacnew = copy("/etc/pacman.conf.pacnew");
 
-    assert_eq!(settled(&pacnew, Some(CURRENT), COPY), None);
-    assert_eq!(settled(&pacnew, Some(COPY), COPY), Some(Standing::Same));
-    assert_eq!(settled(&pacnew, None, COPY), Some(Standing::CurrentGone));
+    assert_eq!(
+        settled(&pacnew, Some(CURRENT), COPY),
+        Settled::Differs { current: CURRENT }
+    );
+    assert_eq!(settled(&pacnew, Some(COPY), COPY), Settled::Same);
+    assert_eq!(settled(&pacnew, None, COPY), Settled::CurrentGone);
 }
 
 #[test]
@@ -300,20 +313,20 @@ fn merged_text(resolution: &Result<Resolution, toolbox_plan::InvalidConfigTextEr
 fn the_cached_resolution_follows_the_picks() {
     let mut cached = CachedComparison::new(CURRENT.to_owned(), COPY.to_owned());
 
-    assert_eq!(cached.resolution(&[]), &Ok(keep(CURRENT)));
+    assert_eq!(cached.resolved(&[]).1, &Ok(keep(CURRENT)));
 
-    let first = merged_text(cached.resolution(&[Pick::Take, Pick::Keep]));
+    let first = merged_text(cached.resolved(&[Pick::Take, Pick::Keep]).1);
     assert_eq!(
-        merged_text(cached.resolution(&[Pick::Take, Pick::Keep])),
+        merged_text(cached.resolved(&[Pick::Take, Pick::Keep]).1),
         first
     );
 
     assert_eq!(
-        cached.resolution(&[Pick::Take, Pick::Take]),
+        cached.resolved(&[Pick::Take, Pick::Take]).1,
         &Ok(take(CURRENT))
     );
     assert_eq!(
-        cached.resolution(&[Pick::Take, Pick::Keep]),
+        cached.resolved(&[Pick::Take, Pick::Keep]).1,
         &compare(CURRENT, COPY).resolution(&[Pick::Take, Pick::Keep])
     );
     assert_eq!(cached.comparison(), &compare(CURRENT, COPY));

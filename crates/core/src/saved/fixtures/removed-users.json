@@ -1,10 +1,16 @@
 {
-  "version": 8,
+  "version": 9,
   "changes": [
     {
       "domain": "removed-users",
       "item": "guest",
-      "wish": "keep"
+      "wish": {
+        "home": "keep",
+        "account": {
+          "uid": 1002,
+          "home": "/home/guest"
+        }
+      }
     }
   ]
 }

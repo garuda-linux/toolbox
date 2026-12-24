@@ -8,6 +8,7 @@ pub mod home;
 pub mod input;
 pub mod listing;
 pub mod now;
+mod partners;
 mod recheck;
 pub mod rows;
 pub mod run;
@@ -18,16 +19,18 @@ pub mod view;
 use std::collections::BTreeSet;
 use std::sync::LazyLock;
 
-use guards::{lockable, removable, removable_group, takes_last_admin};
-pub use recheck::recheck;
-pub(crate) use recheck::{recheck_groups, recheck_locks};
-use toolbox_plan::{FullName, GroupName, HomeFolder, ShellPath, Toggle, UserName};
+use guards::{
+    in_user_range, joinable, listed_shell, lockable, removable, removable_group, stays,
+    takes_last_admin,
+};
+pub(super) use partners::follow;
+use partners::{forget_group, forget_user};
+pub(crate) use recheck::{recheck, recheck_groups, recheck_locks};
+use toolbox_plan::{GroupMark, GroupName, HomeFolder, ShellPath, Toggle, UserName, UserRemoval};
 use toolbox_state::accounts::{Accounts, User};
-use toolbox_state::parts::AvailableShells;
 
 use crate::domains::{
-    AccountLocks, FullNames, Groups, HomeFolders, LoginShells, Membership, NewGroups,
-    RemovedGroups, RemovedUsers,
+    AccountLocks, Groups, LoginShells, Membership, NewGroups, RemovedGroups, RemovedUsers,
 };
 use crate::{ChangeSet, Queued, Snapshot};
 
@@ -49,11 +52,14 @@ pub enum Refusal {
     Root,
     /// The account the app runs for cannot remove or lock itself.
     CurrentUser,
+    /// The home folder of the account the app runs for cannot change
+    /// while it runs programs.
+    CurrentUserHome,
     /// Only accounts of people are removed.
     SystemAccount,
-    /// Locks and home folder moves touch only accounts with a user id
-    /// from [`toolbox_plan::procedure::FIRST_USER_ID`] to
-    /// [`toolbox_plan::LAST_USER_ID`], as the helper checks again.
+    /// Locks, passwords, login shells, home folder moves and joins of an admin
+    /// group need a user id in [`toolbox_plan::PEOPLE`], as the helper checks
+    /// again.
     OutsideUserRange,
     /// The last member of [`ADMIN_GROUPS`] keeps one of them.
     LastAdmin,
@@ -70,12 +76,25 @@ pub enum Refusal {
     GroupExists,
     /// `/etc/shells` does not list the shell.
     ShellNotListed,
+    /// `/etc/shells` could not be read.
+    ShellsUnread,
     /// An account already has the user id.
     UidInUse,
     /// The user id lies outside the range of the kind of account.
     UidOutOfRange,
     /// Another account lives in the folder.
     HomeTaken,
+    /// The folder lies in the home folder of another person.
+    HomeInsideAnother,
+    HomeAroundAnother,
+    HomeOverlapsOwn,
+    /// The home folder is no [`toolbox_plan::HomeDirectory`], so it stays.
+    HomeNotDeletable,
+    HomeHoldsAnother,
+    /// The account waits for its removal, which would undo the change.
+    UserLeaving,
+    /// The group waits for its removal.
+    GroupLeaving,
     /// A new account or password, which runs at once, did not start, as
     /// another plan runs. Only the window says it.
     Busy,
@@ -116,9 +135,27 @@ pub fn editable<'accounts>(
 ///
 /// # Errors
 ///
-/// [`Refusal`] for root, an unknown user, the user's primary group, or
-/// when the last admin would leave [`ADMIN_GROUPS`].
+/// [`Refusal`] for root, an unknown user, the primary group, a system account
+/// joining an admin group, the last admin leaving one of [`ADMIN_GROUPS`], or
+/// an account or a group that waits for its removal.
 pub(crate) fn membership_allowed(
+    membership: &Membership,
+    wish: Toggle,
+    changes: &ChangeSet,
+    snapshot: &Snapshot,
+) -> Result<(), Refusal> {
+    stays(&membership.user, changes)?;
+
+    if changes.wish::<RemovedGroups>(&membership.group).is_some() {
+        return Err(Refusal::GroupLeaving);
+    }
+
+    membership_ruled(membership, wish, changes, snapshot)
+}
+
+/// [`membership_allowed`] for a restored queue, which keeps a membership
+/// beside the removal it came with.
+fn membership_ruled(
     membership: &Membership,
     wish: Toggle,
     changes: &ChangeSet,
@@ -126,7 +163,7 @@ pub(crate) fn membership_allowed(
 ) -> Result<(), Refusal> {
     let accounts = accounts(snapshot)?;
 
-    editable(&membership.user, accounts)?;
+    joinable(&membership.user, [&membership.group], wish, accounts)?;
 
     if accounts.is_primary(&membership.user, &membership.group) {
         return Err(Refusal::PrimaryGroup);
@@ -145,8 +182,9 @@ pub(crate) fn membership_allowed(
 ///
 /// # Errors
 ///
-/// [`Refusal`] for root, an unknown user or group, or when the last
-/// member of [`ADMIN_GROUPS`] would leave the last of them.
+/// [`Refusal`] for root, an unknown user or group, a system account joining an
+/// admin group, the last admin leaving the last of [`ADMIN_GROUPS`], or an
+/// account or a group that waits for its removal.
 pub fn set_groups(
     user: &UserName,
     wanted: &BTreeSet<GroupName>,
@@ -155,7 +193,15 @@ pub fn set_groups(
 ) -> Result<(), Refusal> {
     let accounts = accounts(snapshot)?;
 
-    editable(user, accounts)?;
+    stays(user, changes)?;
+    joinable(user, wanted, Toggle::On, accounts)?;
+
+    if wanted
+        .iter()
+        .any(|group| changes.wish::<RemovedGroups>(group).is_some())
+    {
+        return Err(Refusal::GroupLeaving);
+    }
 
     if wanted
         .iter()
@@ -192,8 +238,7 @@ pub fn set_groups(
 ///
 /// # Errors
 ///
-/// [`Refusal`] for root, an unknown user, locking the app's own user, or
-/// locking a member of [`ADMIN_GROUPS`] while the admins cannot be told.
+/// [`Refusal::UserLeaving`], and what the guard `lockable` refuses.
 pub fn set_locked(
     user: &UserName,
     wish: Toggle,
@@ -201,6 +246,7 @@ pub fn set_locked(
     changes: &mut ChangeSet,
     snapshot: &Snapshot,
 ) -> Result<(), Refusal> {
+    stays(user, changes)?;
     lockable(user, wish, changes, snapshot)?;
 
     if changes.wish::<AccountLocks>(user) == Some(&wish) || known == Some(wish) {
@@ -217,17 +263,17 @@ pub fn set_locked(
 ///
 /// # Errors
 ///
-/// [`Refusal`] for root, the app's own user, a system account, an unknown
-/// user or the last member of [`ADMIN_GROUPS`].
+/// What the guard `removable` refuses.
 pub fn remove_user(
     user: &UserName,
     home: HomeFolder,
     changes: &mut ChangeSet,
     snapshot: &Snapshot,
 ) -> Result<(), Refusal> {
-    removable(user, changes, snapshot)?;
+    removable(user, home, changes, snapshot)?;
     forget_user(user, changes);
-    changes.want::<RemovedUsers>(user.clone(), home, snapshot);
+    let account = accounts(snapshot)?.user(user).and_then(User::mark);
+    changes.want::<RemovedUsers>(user.clone(), UserRemoval { home, account }, snapshot);
     Ok(())
 }
 
@@ -240,7 +286,7 @@ pub fn keep_user(user: &UserName, changes: &mut ChangeSet) {
 ///
 /// # Errors
 ///
-/// [`Refusal::GroupExists`] for a group that exists and stays.
+/// As [`group_refusal`].
 pub fn add_group(
     group: &GroupName,
     changes: &mut ChangeSet,
@@ -286,8 +332,7 @@ pub fn group_refusal(
 ///
 /// # Errors
 ///
-/// [`Refusal`] for an unknown group, a system group, or the primary
-/// group of a user.
+/// [`Refusal`] for an unknown, a system or a primary group.
 pub fn remove_group(
     group: &GroupName,
     changes: &mut ChangeSet,
@@ -303,7 +348,8 @@ pub fn remove_group(
 
     removable_group(group, accounts)?;
     forget_group(group, changes);
-    changes.want::<RemovedGroups>(group.clone(), Queued, snapshot);
+    let gid = accounts.group(group).map(|entry| entry.gid);
+    changes.want::<RemovedGroups>(group.clone(), GroupMark { gid }, snapshot);
     Ok(())
 }
 
@@ -311,44 +357,35 @@ pub fn remove_group(
 ///
 /// # Errors
 ///
-/// [`Refusal`] for root, an unknown user, or a shell `/etc/shells` does
-/// not list (the helper would refuse it too).
-pub fn set_shell(
+/// [`Refusal`] for root, an unknown user, an account outside the user ids
+/// of people or a shell `/etc/shells` does not list, as the helper does.
+pub(crate) fn set_shell(
     user: &UserName,
     shell: ShellPath,
     changes: &mut ChangeSet,
     snapshot: &Snapshot,
 ) -> Result<(), Refusal> {
-    editable(user, accounts(snapshot)?)?;
+    stays(user, changes)?;
+    in_user_range(editable(user, accounts(snapshot)?)?)?;
 
-    if !shell_is_listed(&shell, snapshot) {
-        return Err(Refusal::ShellNotListed);
-    }
+    listed_shell(&shell, snapshot)?;
 
     changes.want::<LoginShells>(user.clone(), shell, snapshot);
     Ok(())
 }
 
-/// Queues `full_name` as the full name of `user`.
-///
-/// # Errors
-///
-/// [`Refusal`] for root or an unknown user.
-pub fn set_full_name(
-    user: &UserName,
-    full_name: FullName,
-    changes: &mut ChangeSet,
+/// The first of `groups` that does not exist once the queue is applied,
+/// so a refusal can name it. `None` while the account files are unread.
+pub fn missing_group<'groups>(
+    groups: impl IntoIterator<Item = &'groups GroupName>,
+    changes: &ChangeSet,
     snapshot: &Snapshot,
-) -> Result<(), Refusal> {
-    editable(user, accounts(snapshot)?)?;
-    changes.want::<FullNames>(user.clone(), full_name, snapshot);
-    Ok(())
-}
+) -> Option<&'groups GroupName> {
+    let accounts = snapshot.part::<Accounts>()?;
 
-fn shell_is_listed(shell: &ShellPath, snapshot: &Snapshot) -> bool {
-    snapshot
-        .part::<AvailableShells>()
-        .is_some_and(|shells| shells.0.contains(shell))
+    groups
+        .into_iter()
+        .find(|group| !group_exists_after(group, accounts, changes))
 }
 
 /// Whether `group` exists once the queue is applied.
@@ -358,25 +395,4 @@ fn group_exists_after(group: &GroupName, accounts: &Accounts, changes: &ChangeSe
     }
 
     accounts.group(group).is_some() || changes.wish::<NewGroups>(group).is_some()
-}
-
-fn forget_user(user: &UserName, changes: &mut ChangeSet) {
-    for (membership, _) in rows::queued_memberships(changes) {
-        if membership.user == *user {
-            changes.remove::<Groups>(&membership);
-        }
-    }
-
-    changes.remove::<LoginShells>(user);
-    changes.remove::<FullNames>(user);
-    changes.remove::<HomeFolders>(user);
-    changes.remove::<AccountLocks>(user);
-}
-
-fn forget_group(group: &GroupName, changes: &mut ChangeSet) {
-    for (membership, _) in rows::queued_memberships(changes) {
-        if membership.group == *group {
-            changes.remove::<Groups>(&membership);
-        }
-    }
 }

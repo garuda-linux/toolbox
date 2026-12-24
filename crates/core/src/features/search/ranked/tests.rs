@@ -2,22 +2,18 @@ use super::{Rank, Ranked, by_best, top};
 use crate::features::search::Needle;
 
 #[test]
-fn a_name_ranks_exact_then_prefix_then_inside_then_by_its_other_texts() {
+fn a_name_ranks_exact_then_prefix_then_inside() {
     let needle = Needle::new("Fire");
 
-    assert_eq!(needle.rank("firefox", ["Web browser"]), Some(Rank::Prefix));
-    assert_eq!(needle.rank("FIRE", []), Some(Rank::Exact));
-    assert_eq!(needle.rank("campfire", []), Some(Rank::InName));
-    assert_eq!(
-        needle.rank("ufw", ["A simple firewall"]),
-        Some(Rank::InText)
-    );
-    assert_eq!(needle.rank("ufw", ["Uncomplicated"]), None);
+    assert_eq!(needle.rank("firefox"), Some(Rank::Prefix));
+    assert_eq!(needle.rank("FIRE"), Some(Rank::Exact));
+    assert_eq!(needle.rank("campfire"), Some(Rank::InName));
+    assert_eq!(needle.rank("ufw"), None);
 }
 
 #[test]
 fn an_empty_search_ranks_nothing() {
-    assert_eq!(Needle::new("  ").rank("firefox", []), None);
+    assert_eq!(Needle::new("  ").rank("firefox"), None);
 }
 
 #[test]

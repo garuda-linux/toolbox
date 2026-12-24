@@ -1,6 +1,7 @@
 use toolbox_plan::ConfigText;
 
-use super::{Change, Covered, Diff, Kind, Row, hunk_lines, parse_rows};
+use super::rows::covered;
+use super::{Change, Covered, Diff, Kind, Row};
 use crate::features::configs::session::Compared;
 
 /// `/etc/default/grub` of the Garuda Lima image.
@@ -102,19 +103,19 @@ fn a_huge_change_is_still_a_correct_diff() {
 
 #[test]
 fn a_hunk_header_names_the_lines_of_the_new_text() {
-    assert_eq!(hunk_lines("@@ -3,3 +3,4 @@"), Some((3, 6)));
-    assert_eq!(hunk_lines("@@ -10,1 +10,1 @@"), Some((10, 10)));
+    assert_eq!(covered(3, 4), Covered { first: 3, last: 6 });
+    assert_eq!(
+        covered(10, 1),
+        Covered {
+            first: 10,
+            last: 10
+        }
+    );
 }
 
 #[test]
 fn a_hunk_that_only_removes_names_the_line_it_follows() {
-    assert_eq!(hunk_lines("@@ -5,2 +4,0 @@"), Some((4, 4)));
-}
-
-#[test]
-fn a_changed_line_is_no_hunk_header() {
-    assert_eq!(hunk_lines("+GRUB_TIMEOUT=5"), None);
-    assert_eq!(hunk_lines("@@ broken @@"), None);
+    assert_eq!(covered(4, 0), Covered { first: 4, last: 4 });
 }
 
 #[test]
@@ -126,7 +127,8 @@ fn a_hidden_character_of_an_edit_stays_out_of_the_changes() {
         panic!("the texts differ");
     };
 
-    assert_eq!(changes.plain, "@@ -1,1 +1,1 @@\n-a = 1\n+a = 2\n");
+    let lines: Vec<&str> = changes.rows.iter().map(|row| row.line.as_str()).collect();
+    assert_eq!(lines, ["@@ -1,1 +1,1 @@", "-a = 1", "+a = 2"]);
     assert_eq!(changes.edited.as_str(), "a = \u{202e}2\u{200b}\n");
 }
 
@@ -136,7 +138,7 @@ fn shorter_timeout() -> String {
 }
 
 fn rows_of(edited: &str) -> Vec<Row> {
-    parse_rows(&Diff::new(GRUB, edited).plain())
+    Diff::new(GRUB, edited).rows()
 }
 
 fn find(rows: &[Row], kind: Kind) -> &Row {

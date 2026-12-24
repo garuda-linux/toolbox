@@ -78,7 +78,7 @@ fn membership_counts_listed_members_and_the_primary_group() {
     assert!(!accounts.is_primary(&user_name("ada"), &group_name("wheel")));
 
     assert_eq!(
-        accounts.groups_of(&user_name("ada")),
+        accounts.memberships().groups_of(&user_name("ada")),
         BTreeSet::from([group_name("ada"), group_name("wheel")])
     );
 }
@@ -86,17 +86,16 @@ fn membership_counts_listed_members_and_the_primary_group() {
 #[test]
 fn members_include_primary_users_and_listed_names_without_an_account() {
     let accounts = accounts();
+    let memberships = accounts.memberships();
+    let members = |name: &str| memberships.members_of(accounts.group(&group_name(name)).unwrap());
 
     assert_eq!(
-        accounts.members_of(&group_name("wheel")),
+        members("wheel"),
         BTreeSet::from([user_name("ghost"), user_name("ada")])
     );
+    assert_eq!(members("users"), BTreeSet::from([user_name("grace")]));
     assert_eq!(
-        accounts.members_of(&group_name("users")),
-        BTreeSet::from([user_name("grace")])
-    );
-    assert_eq!(
-        accounts.members_of(&group_name("root")),
+        members("root"),
         BTreeSet::from([user_name("root"), user_name("toor")])
     );
 }

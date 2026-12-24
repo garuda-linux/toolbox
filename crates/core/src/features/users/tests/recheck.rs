@@ -4,14 +4,14 @@
 use serde_json::json;
 use toolbox_state::accounts::CurrentUser;
 
-use super::super::{recheck, recheck_locks};
+use super::super::{recheck, recheck_groups, recheck_locks};
 use super::admins::with_admins;
-use super::{queued, snapshot};
-use crate::Snapshot;
-use crate::test_support::{lock_flags, restore_saved, user_name};
+use super::{queued, removal, snapshot};
+use crate::test_support::{count, lock_flags, outcomes, restore_saved, user_name};
+use crate::{Snapshot, StepEnd, planned};
 
 /// `grace` runs the app, `ada` stays the only admin.
-fn ada_runs_the_app() -> Snapshot {
+fn grace_runs_the_app() -> Snapshot {
     let mut snapshot = snapshot();
 
     snapshot.insert(CurrentUser(user_name("grace")));
@@ -21,30 +21,30 @@ fn ada_runs_the_app() -> Snapshot {
 #[test]
 fn a_restored_removal_of_the_own_account_is_dropped() {
     let mut changes = restore_saved(&[
-        ("removed-users", json!("ada"), json!("keep")),
-        ("removed-users", json!("grace"), json!("delete")),
+        ("removed-users", json!("ada"), removal("keep")),
+        ("removed-users", json!("grace"), removal("delete")),
     ]);
 
-    assert_eq!(recheck(&mut changes, &snapshot()), Some(1));
+    assert_eq!(count(recheck(&mut changes, &snapshot())), Some(1));
     assert_eq!(queued(&changes), ["removed-users grace"]);
 }
 
 #[test]
 fn a_restored_removal_of_the_last_admin_is_dropped() {
-    let mut changes = restore_saved(&[("removed-users", json!("ada"), json!("keep"))]);
+    let mut changes = restore_saved(&[("removed-users", json!("ada"), removal("keep"))]);
 
-    assert_eq!(recheck(&mut changes, &ada_runs_the_app()), Some(1));
+    assert_eq!(count(recheck(&mut changes, &grace_runs_the_app())), Some(1));
     assert_eq!(queued(&changes), Vec::<String>::new());
 }
 
 #[test]
 fn a_restored_removal_of_root_or_a_system_account_is_dropped() {
     let mut changes = restore_saved(&[
-        ("removed-users", json!("root"), json!("keep")),
-        ("removed-users", json!("http"), json!("keep")),
+        ("removed-users", json!("root"), removal("keep")),
+        ("removed-users", json!("http"), removal("keep")),
     ]);
 
-    assert_eq!(recheck(&mut changes, &snapshot()), Some(2));
+    assert_eq!(count(recheck(&mut changes, &snapshot())), Some(2));
     assert!(changes.is_empty());
 }
 
@@ -63,7 +63,7 @@ fn the_last_admin_does_not_leave_wheel_through_a_restored_queue() {
         ),
     ]);
 
-    assert_eq!(recheck(&mut changes, &snapshot()), Some(1));
+    assert_eq!(count(recheck(&mut changes, &snapshot())), Some(1));
     assert_eq!(queued(&changes), ["groups ada makers"]);
 }
 
@@ -76,7 +76,7 @@ fn the_last_admin_does_not_leave_sudo_through_a_restored_queue() {
     )]);
 
     assert_eq!(
-        recheck(&mut changes, &with_admins("sudo", &["ada"])),
+        count(recheck(&mut changes, &with_admins("sudo", &["ada"]))),
         Some(1)
     );
     assert_eq!(queued(&changes), Vec::<String>::new());
@@ -94,29 +94,29 @@ fn a_restored_lock_of_the_own_account_is_dropped() {
     snapshot.insert(lock_flags(&[("ada", false), ("grace", false)]));
 
     assert_eq!(
-        recheck(&mut changes, &snapshot),
+        count(recheck(&mut changes, &snapshot)),
         Some(0),
         "locks wait for the flags"
     );
-    assert_eq!(recheck_locks(&mut changes, &snapshot), Some(1));
+    assert_eq!(count(recheck_locks(&mut changes, &snapshot)), Some(1));
     assert_eq!(queued(&changes), ["account-locks grace"]);
 }
 
 #[test]
 fn an_allowed_restored_removal_keeps_its_wish() {
-    let mut changes = restore_saved(&[("removed-users", json!("grace"), json!("delete"))]);
+    let mut changes = restore_saved(&[("removed-users", json!("grace"), removal("delete"))]);
 
-    assert_eq!(recheck(&mut changes, &snapshot()), Some(0));
+    assert_eq!(count(recheck(&mut changes, &snapshot())), Some(0));
     assert_eq!(
         changes.to_saved().changes[0].wish,
-        json!("delete"),
+        removal("delete"),
         "the home folder choice survives the recheck"
     );
 }
 
 #[test]
 fn without_the_account_files_the_restored_queue_stays() {
-    let mut changes = restore_saved(&[("removed-users", json!("ada"), json!("keep"))]);
+    let mut changes = restore_saved(&[("removed-users", json!("ada"), removal("keep"))]);
 
     assert_eq!(recheck(&mut changes, &Snapshot::default()), None);
     assert_eq!(changes.len(), 1);
@@ -131,12 +131,12 @@ fn without_the_current_user_the_restored_queue_waits() {
     let mut without_current = Snapshot::default();
 
     without_current.insert(accounts);
-    let mut changes = restore_saved(&[("removed-users", json!("ada"), json!("keep"))]);
+    let mut changes = restore_saved(&[("removed-users", json!("ada"), removal("keep"))]);
 
     assert_eq!(recheck(&mut changes, &without_current), None);
     assert_eq!(changes.len(), 1);
 
-    assert_eq!(recheck(&mut changes, &full), Some(1));
+    assert_eq!(count(recheck(&mut changes, &full)), Some(1));
     assert!(changes.is_empty());
 }
 
@@ -155,7 +155,7 @@ fn a_restored_home_change_of_the_own_account_is_dropped() {
         ),
     ]);
 
-    assert_eq!(recheck(&mut changes, &ada_runs_the_app()), Some(1));
+    assert_eq!(count(recheck(&mut changes, &grace_runs_the_app())), Some(1));
     assert_eq!(queued(&changes), ["home-folders ada"]);
 }
 
@@ -167,7 +167,7 @@ fn a_restored_home_folder_another_account_has_is_dropped() {
         json!({ "home": "/home/ada", "files": "leave" }),
     )]);
 
-    assert_eq!(recheck(&mut changes, &snapshot()), Some(1));
+    assert_eq!(count(recheck(&mut changes, &snapshot())), Some(1));
     assert!(changes.is_empty());
 }
 
@@ -183,7 +183,7 @@ fn a_restored_change_of_roots_account_is_dropped() {
         ),
     ]);
 
-    assert_eq!(recheck(&mut changes, &snapshot()), Some(3));
+    assert_eq!(count(recheck(&mut changes, &snapshot())), Some(3));
     assert!(changes.is_empty());
 }
 
@@ -199,7 +199,7 @@ fn a_restored_change_of_an_unknown_account_is_dropped() {
         ),
     ]);
 
-    assert_eq!(recheck(&mut changes, &snapshot()), Some(3));
+    assert_eq!(count(recheck(&mut changes, &snapshot())), Some(3));
     assert!(changes.is_empty());
 }
 
@@ -210,6 +210,65 @@ fn a_restored_shell_that_etc_shells_does_not_list_is_dropped() {
         ("login-shells", json!("ada"), json!("/usr/bin/zsh")),
     ]);
 
-    assert_eq!(recheck(&mut changes, &snapshot()), Some(1));
+    assert_eq!(count(recheck(&mut changes, &snapshot())), Some(1));
     assert_eq!(queued(&changes), ["login-shells grace"]);
+}
+
+#[test]
+fn a_restored_shell_of_a_system_account_is_dropped() {
+    let mut changes = restore_saved(&[
+        ("login-shells", json!("http"), json!("/usr/bin/fish")),
+        ("full-names", json!("http"), json!("Web server")),
+    ]);
+
+    assert_eq!(count(recheck(&mut changes, &snapshot())), Some(1));
+    assert_eq!(queued(&changes), ["full-names http"]);
+}
+
+#[test]
+fn a_restored_home_change_of_a_system_account_is_dropped() {
+    let mut changes = restore_saved(&[
+        (
+            "home-folders",
+            json!("http"),
+            json!({ "home": "/srv/web", "files": "leave" }),
+        ),
+        (
+            "home-folders",
+            json!("grace"),
+            json!({ "home": "/srv/grace", "files": "leave" }),
+        ),
+    ]);
+
+    assert_eq!(count(recheck(&mut changes, &snapshot())), Some(1));
+    assert_eq!(queued(&changes), ["home-folders grace"]);
+}
+
+/// Each of these failed in the last apply, though the snapshot shows the
+/// group changes. A failed change stays queued until an apply finishes it.
+#[test]
+fn a_restored_failed_change_stays_failed_through_the_recheck() {
+    let mut changes = restore_saved(&[
+        ("removed-users", json!("grace"), removal("keep")),
+        (
+            "groups",
+            json!({ "user": "grace", "group": "wheel" }),
+            json!("off"),
+        ),
+        (
+            "groups",
+            json!({ "user": "grace", "group": "makers" }),
+            json!("on"),
+        ),
+    ]);
+
+    let (_, owners) = planned(&changes);
+    changes.finished(&owners, |_| StepEnd::Badly);
+    let failed = outcomes(&changes);
+
+    assert_eq!(count(recheck(&mut changes, &snapshot())), Some(0));
+    assert_eq!(count(recheck_groups(&mut changes, &snapshot())), Some(0));
+    assert_eq!(outcomes(&changes), failed);
+    assert!(failed.iter().all(|(_, outcome)| outcome.is_failed()));
+    assert_eq!(failed.len(), 3);
 }

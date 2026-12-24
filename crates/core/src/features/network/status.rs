@@ -3,8 +3,7 @@ use toolbox_plan::{Plan, RootAction, TargetList, UnitName, UnitOperation};
 use toolbox_state::network::{Radio, RadioKind, RadioSummary};
 use toolbox_state::services::{ActiveState, FileState, UnitInfo};
 
-/// The units of the services tab.
-/// In the order the tab lists them.
+/// The services of the Status tab, in the order it lists them.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, strum::VariantArray)]
 pub enum NetworkUnit {
     NetworkManager,
@@ -27,12 +26,49 @@ impl NetworkUnit {
     }
 }
 
-/// One service of the tab.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ServiceRow {
     pub unit: NetworkUnit,
     pub active: ActiveState,
     pub file_state: FileState,
+}
+
+/// What the tab says of a service, in the words of the Services page.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, strum::IntoStaticStr)]
+#[serde(rename_all = "kebab-case")]
+#[strum(serialize_all = "kebab-case")]
+pub enum ServiceState {
+    Running,
+    Failed,
+    Starting,
+    Stopping,
+    Reloading,
+    CleaningUp,
+    Refreshing,
+    /// Stopped, and started when something asks for it.
+    OnDemand,
+    Stopped,
+}
+
+impl ServiceRow {
+    pub const fn state(&self) -> ServiceState {
+        match self.active {
+            ActiveState::Active => ServiceState::Running,
+            ActiveState::Failed => ServiceState::Failed,
+            ActiveState::Activating => ServiceState::Starting,
+            ActiveState::Deactivating => ServiceState::Stopping,
+            ActiveState::Reloading => ServiceState::Reloading,
+            ActiveState::Maintenance => ServiceState::CleaningUp,
+            ActiveState::Refreshing => ServiceState::Refreshing,
+            ActiveState::Inactive | ActiveState::Other => {
+                if matches!(self.file_state, FileState::Static) {
+                    ServiceState::OnDemand
+                } else {
+                    ServiceState::Stopped
+                }
+            }
+        }
+    }
 }
 
 /// `None` without a radio of the kind.
@@ -63,8 +99,9 @@ pub fn flight_mode(radios: &[Radio]) -> bool {
     shown.peek().is_some() && shown.all(|radio| radio.soft || radio.hard)
 }
 
-/// The installed ones of [`NetworkUnit::VARIANTS`] as systemd lists them. A unit systemd does not list, or lists without a unit file, is
-/// not installed and left out.
+/// The installed ones of [`NetworkUnit::VARIANTS`] as systemd lists them. A
+/// unit systemd does not list, or lists without a unit file, is not
+/// installed and left out.
 pub fn service_rows(units: &[UnitInfo]) -> Vec<ServiceRow> {
     NetworkUnit::VARIANTS
         .iter()

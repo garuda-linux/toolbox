@@ -1,7 +1,7 @@
 use toolbox_plan::{Toggle, UnitName, UnitScope};
 use toolbox_state::services::{ActiveState, FileState, UnitInfo};
 
-use super::rows;
+use super::{NoBootSwitch, no_boot_switch, rows};
 use crate::domains::{SystemUnitMasks, SystemUnits, UserUnits};
 use crate::features::services::{Filter, Shown, UnitOrder};
 use crate::{ChangeSet, Snapshot};
@@ -14,6 +14,7 @@ fn unit(name: &str, active: ActiveState, file_state: FileState) -> UnitInfo {
         sub_state: String::new(),
         file_state,
         reload: toolbox_state::services::Reload::Unknown,
+        file: None,
     }
 }
 
@@ -136,9 +137,14 @@ fn the_scope_picks_whose_wishes_count() {
 }
 
 #[test]
-fn a_static_or_masked_unit_has_no_boot_state_to_switch() {
+fn a_static_transient_or_masked_unit_has_no_boot_state_to_switch() {
     let units = [
         unit("dbus.service", ActiveState::Active, FileState::Static),
+        unit(
+            "dbus-:1.24-org.a11y.atspi.Registry@0.service",
+            ActiveState::Active,
+            FileState::Transient,
+        ),
         unit("cups.service", ActiveState::Inactive, FileState::Masked),
         unit("sshd.service", ActiveState::Active, FileState::Enabled),
     ];
@@ -152,5 +158,19 @@ fn a_static_or_masked_unit_has_no_boot_state_to_switch() {
     );
 
     let switchable: Vec<bool> = shown.iter().map(super::Row::switchable).collect();
-    assert_eq!(switchable, [false, false, true]);
+    assert_eq!(switchable, [false, false, false, true]);
+}
+
+#[test]
+fn only_a_unit_with_an_install_section_has_a_boot_switch() {
+    assert_eq!(
+        no_boot_switch(FileState::Static),
+        Some(NoBootSwitch::Static)
+    );
+    assert_eq!(
+        no_boot_switch(FileState::Transient),
+        Some(NoBootSwitch::Transient)
+    );
+    assert_eq!(no_boot_switch(FileState::Disabled), None);
+    assert_eq!(no_boot_switch(FileState::Enabled), None);
 }

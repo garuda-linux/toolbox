@@ -1,6 +1,6 @@
-//! The kernel parameters the Boot options page has switches for, and the
-//! free parameters beside them. The switches are views of the one command
-//! line, so the free list hides what they own while the queue keeps it.
+//! The kernel parameters the Boot options page has switches for, and the free
+//! parameters beside them. The switches are views of the one command line, so
+//! the free list hides what they own.
 
 use std::sync::LazyLock;
 
@@ -83,7 +83,6 @@ pub(super) fn is_flag_parameter(parameter: &str) -> bool {
     Flag::VARIANTS.iter().any(|flag| flag.matches(parameter))
 }
 
-/// The queue still holds the whole list, only the display hides the owned words.
 pub fn free_parameters(list: &KernelParameters) -> Vec<&str> {
     list.iter()
         .map(KernelParameter::as_str)

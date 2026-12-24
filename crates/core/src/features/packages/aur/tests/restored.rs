@@ -5,10 +5,11 @@ use std::collections::BTreeSet;
 
 use toolbox_state::aur::AurRoute;
 
-use super::super::{AurNames, recheck};
-use super::{copy_with_conflicts, refused, with_route};
+use super::super::{AurNames, may_run, recheck};
+use super::{copy_with_conflicts, refused_route, with_route};
 use crate::domains::{AurPackages, AurWish};
-use crate::test_support::package;
+use crate::features::packages::queue::Refusal;
+use crate::test_support::{count, package};
 use crate::{ChangeSet, Snapshot};
 
 fn named(mut copy: AurNames, names: &[&str]) -> AurNames {
@@ -30,7 +31,7 @@ fn waiting(name: &str, snapshot: &Snapshot) -> ChangeSet {
 #[test]
 fn a_waiting_wish_under_a_refused_route_becomes_a_paru_build() {
     let copy = named(AurNames::default(), &["octopi-git"]);
-    let snapshot = with_route(&[], Some(refused()), copy);
+    let snapshot = with_route(&[], Some(refused_route()), copy);
     let mut changes = waiting("octopi-git", &snapshot);
 
     recheck(&mut changes, &snapshot);
@@ -49,7 +50,7 @@ fn a_wish_that_conflicts_with_an_installed_package_is_dropped() {
     let snapshot = with_route(&["yay"], Some(AurRoute::Accepted), copy);
     let mut changes = waiting("yay-bin", &snapshot);
 
-    assert_eq!(recheck(&mut changes, &snapshot), Some(1));
+    assert_eq!(count(recheck(&mut changes, &snapshot)), Some(1));
     assert!(changes.is_empty());
 }
 
@@ -59,9 +60,34 @@ fn a_waiting_wish_the_route_accepts_stays() {
     let snapshot = with_route(&[], Some(AurRoute::Accepted), copy);
     let mut changes = waiting("octopi-git", &snapshot);
 
-    assert_eq!(recheck(&mut changes, &snapshot), Some(0));
+    assert_eq!(count(recheck(&mut changes, &snapshot)), Some(0));
     assert_eq!(
         changes.wish::<AurPackages>(&package("octopi-git")),
         Some(&AurWish::Waiting)
+    );
+}
+
+#[test]
+fn a_build_that_cannot_run_says_why() {
+    let copy = named(copy_with_conflicts("yay-bin", &["yay"]), &["yay-bin"]);
+    let snapshot = with_route(&["yay"], Some(AurRoute::Accepted), copy);
+    let refusal = |name: &str| {
+        let refused = may_run(
+            &package(name),
+            &AurWish::Waiting,
+            &snapshot,
+            &ChangeSet::default(),
+        );
+
+        refused.err()
+    };
+
+    assert_eq!(
+        refusal("yay-bin"),
+        Some(Refusal::Conflicts.of(&package("yay")))
+    );
+    assert_eq!(
+        refusal("gone-git"),
+        Some(Refusal::NotOffered.of(&package("gone-git")))
     );
 }

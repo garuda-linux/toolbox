@@ -24,13 +24,7 @@ pub fn grub_own_entry(state: &GrubState, menu: &GrubMenu) -> Option<PackageName>
 
     let entry = menu.find(named).filter(|entry| !entry.submenu)?;
     let kernel = entry.kernel.as_ref()?;
-    let own = entry.id.as_str().rsplit('>').next().unwrap_or_default();
-
-    // GRUB's `10_linux` names the entries of one kernel
-    // `gnulinux-<kernel>-<kind>-<device>`, the top-level one
-    // `gnulinux-simple-<device>`, and os-prober's start with `osprober-`.
-    own.starts_with(&format!("gnulinux-{kernel}-"))
-        .then(|| kernel.clone())
+    entry.id.goes_with(kernel).then(|| kernel.clone())
 }
 
 /// The kernel of the entry `GRUB_DEFAULT` names, resolved as the Boot

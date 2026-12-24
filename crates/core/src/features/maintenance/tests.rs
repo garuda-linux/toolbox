@@ -7,8 +7,8 @@ use toolbox_plan::{
 use toolbox_state::parts::InstalledPackages;
 
 use super::{
-    CLEANUP_OPERATIONS, Operation, Operations, Task, Tool, cleanup_queued, plan_aur_upgrade,
-    plan_health_check, plan_health_fix, plan_now, plan_remote, upgrader_for,
+    CLEANUP_OPERATIONS, Leftovers, Operation, Operations, Task, Tool, cleanup_queued,
+    plan_aur_upgrade, plan_health_check, plan_health_fix, plan_now, plan_remote, upgrader_for,
 };
 use crate::domain::Summary;
 use crate::test_support::{package, packages, restored};
@@ -225,7 +225,7 @@ fn queued_operations_survive_a_restart() {
     let changes = queue(&[UPGRADE, Task::CleanPackageCache]);
     let (restored, problems) = restored(&changes, &Snapshot::default());
 
-    assert_eq!(problems, []);
+    assert!(problems.is_empty(), "{problems:?}");
     assert_eq!(restored.views(), changes.views());
     assert_eq!(
         serde_json::to_value(UPGRADE).unwrap(),
@@ -275,62 +275,31 @@ fn garuda_update_is_used_where_it_is_installed() {
 
 #[test]
 fn tools_are_fixed_programs_from_known_packages() {
-    let tools: Vec<(&str, &str, &[&str], String)> = Tool::VARIANTS
+    let tools: Vec<(&str, &[&str], String)> = Tool::VARIANTS
         .iter()
         .copied()
-        .map(|tool| {
-            (
-                tool.id(),
-                tool.program(),
-                tool.args(),
-                tool.package().to_string(),
-            )
-        })
+        .map(|tool| (tool.program(), tool.args(), tool.package().to_string()))
         .collect();
 
     assert_eq!(
         tools,
         [
             (
-                "arch-mirrors",
                 "/usr/bin/reflector-simple",
                 [].as_slice(),
                 "reflector-simple".to_owned()
             ),
             (
-                "btrfs-assistant",
                 "/usr/bin/btrfs-assistant",
                 [].as_slice(),
                 "btrfs-assistant".to_owned()
             ),
+            ("/usr/bin/pace", [].as_slice(), "pace".to_owned()),
             (
-                "edit-repositories",
-                "/usr/bin/pace",
-                [].as_slice(),
-                "pace".to_owned()
-            ),
-            (
-                "merge-pacdiff",
                 "/usr/lib/garuda/launch-terminal",
                 ["/usr/lib/garuda/pacdiff-merge"].as_slice(),
                 "meld".to_owned()
             ),
-        ]
-    );
-}
-
-/// Saved queues and self-tests name tools by these ids.
-#[test]
-fn tool_ids_stay_the_same() {
-    let ids: Vec<_> = Tool::VARIANTS.iter().copied().map(Tool::id).collect();
-
-    assert_eq!(
-        ids,
-        [
-            "arch-mirrors",
-            "btrfs-assistant",
-            "edit-repositories",
-            "merge-pacdiff",
         ]
     );
 }
@@ -380,4 +349,17 @@ fn the_aur_upgrade_runs_as_the_user() {
         plan_aur_upgrade().steps()[0].action,
         PlannedAction::User(UserAction::UpgradeAur)
     );
+}
+
+#[test]
+fn a_clean_up_with_nothing_found_is_needless_and_an_unread_one_is_not() {
+    let clean = Leftovers {
+        orphans: Some(0),
+        database_lock: Some(false),
+    };
+
+    assert!(Operation::RemoveOrphans.needless(clean));
+    assert!(Operation::RemoveDatabaseLock.needless(clean));
+    assert!(!Operation::RemoveOrphans.needless(Leftovers::default()));
+    assert!(!Operation::RefreshKeyring.needless(clean));
 }

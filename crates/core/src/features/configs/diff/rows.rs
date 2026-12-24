@@ -1,9 +1,9 @@
-//! The lines of a plain diff as the review lays them out: what each line
-//! is and its number in the file as it is and as edited.
+//! The lines of a diff as the review lays them out: what each line is and
+//! its number in the file as it is and as edited.
 
 use toolbox_text::OutsideText;
 
-use super::hunk_lines;
+use super::{Change, Diff, NO_LINE_BREAK, counts};
 
 /// The lines of the edited file a run of changes covers.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -43,54 +43,86 @@ impl Row {
             Kind::Hunk(_) | Kind::Note => self.line.as_str(),
         }
     }
+
+    const fn unnumbered(kind: Kind, line: OutsideText) -> Self {
+        Self {
+            kind,
+            old: None,
+            new: None,
+            line,
+        }
+    }
 }
 
-/// The rows of a plain diff from [`super::Diff::plain`], each numbered in
-/// both files.
-pub fn parse_rows(plain: &OutsideText) -> Vec<Row> {
-    let mut rows = Vec::new();
-    let (mut old, mut new) = (0_u32, 0_u32);
+impl Diff<'_> {
+    /// The lines of [`Diff::plain`], each numbered in both files.
+    pub fn rows(&self) -> Vec<Row> {
+        let mut rows = Vec::new();
 
-    for line in plain.lines() {
-        if let (Some((first, last)), Some((old_start, new_start))) =
-            (hunk_lines(line), starts(line))
-        {
-            (old, new) = (old_start, new_start);
-            rows.push(Row {
-                kind: Kind::Hunk(Covered { first, last }),
-                old: None,
-                new: None,
-                line: OutsideText::keep_lines(line),
-            });
-            continue;
+        for hunk in self.hunks() {
+            let (old_count, new_count) = counts(hunk.lines);
+            let header = format!(
+                "@@ -{},{old_count} +{},{new_count} @@",
+                hunk.old_start, hunk.new_start
+            );
+
+            let (mut old, mut new) = (number(hunk.old_start), number(hunk.new_start));
+
+            rows.push(Row::unnumbered(
+                Kind::Hunk(covered(number(hunk.new_start), number(new_count))),
+                OutsideText::keep_lines(&header),
+            ));
+
+            for line in hunk.lines {
+                let (kind, mark, numbers) = match line.change {
+                    Change::Added => (Kind::Added, '+', (None, Some(next(&mut new)))),
+                    Change::Removed => (Kind::Removed, '-', (Some(next(&mut old)), None)),
+                    Change::Same => (
+                        Kind::Same,
+                        ' ',
+                        (Some(next(&mut old)), Some(next(&mut new))),
+                    ),
+                };
+
+                let (content, ended) = line
+                    .text
+                    .strip_suffix('\n')
+                    .map_or((line.text, false), |content| (content, true));
+
+                rows.push(Row {
+                    kind,
+                    old: numbers.0,
+                    new: numbers.1,
+                    line: OutsideText::keep_lines(&format!("{mark}{content}")),
+                });
+
+                if !ended {
+                    rows.push(Row::unnumbered(
+                        Kind::Note,
+                        OutsideText::keep_lines(NO_LINE_BREAK),
+                    ));
+                }
+            }
         }
 
-        let (kind, numbers) = match line.chars().next() {
-            Some('+') => (Kind::Added, (None, Some(next(&mut new)))),
-            Some('-') => (Kind::Removed, (Some(next(&mut old)), None)),
-            Some(' ') => (Kind::Same, (Some(next(&mut old)), Some(next(&mut new)))),
-            Some(_) | None => (Kind::Note, (None, None)),
-        };
-
-        rows.push(Row {
-            kind,
-            old: numbers.0,
-            new: numbers.1,
-            line: OutsideText::keep_lines(line),
-        });
+        rows
     }
-
-    rows
 }
 
-/// The start lines of a hunk header `@@ -3,4 +3,5 @@` in both files.
-fn starts(line: &str) -> Option<(u32, u32)> {
-    let ranges = line.strip_prefix("@@ -")?;
-    let (old, rest) = ranges.split_once(' ')?;
-    let new = rest.strip_prefix('+')?.split(' ').next()?;
-    let start = |range: &str| range.split(',').next()?.parse::<u32>().ok();
+/// The first and last line of the new text a hunk covers. A hunk that
+/// only removes covers the line before.
+pub(super) fn covered(start: u32, count: u32) -> Covered {
+    let first = start.max(1);
+    let last = start.saturating_add(count.saturating_sub(1));
 
-    Some((start(old)?, start(new)?))
+    Covered {
+        first,
+        last: last.max(first),
+    }
+}
+
+fn number(count: usize) -> u32 {
+    u32::try_from(count).unwrap_or(u32::MAX)
 }
 
 const fn next(number: &mut u32) -> u32 {

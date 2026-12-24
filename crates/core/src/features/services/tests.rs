@@ -3,6 +3,7 @@ use toolbox_plan::{PlannedAction, RootAction, TargetList, UnitOperation, UnitSco
 mod control;
 mod critical;
 mod queue;
+mod recheck;
 mod shown;
 
 use super::{
@@ -10,17 +11,6 @@ use super::{
     plan_logs,
 };
 use crate::test_support::unit;
-
-fn listed<'units>(
-    units: &'units [UnitInfo],
-    filter: &Filter,
-    order: UnitOrder,
-) -> Vec<&'units UnitInfo> {
-    pick(units, filter, order)
-        .into_iter()
-        .map(|at| &units[at])
-        .collect()
-}
 
 fn info(name: &str, description: &str, active: ActiveState, file_state: FileState) -> UnitInfo {
     UnitInfo {
@@ -30,6 +20,7 @@ fn info(name: &str, description: &str, active: ActiveState, file_state: FileStat
         sub_state: "running".to_owned(),
         file_state,
         reload: toolbox_state::services::Reload::Unknown,
+        file: None,
     }
 }
 
@@ -117,7 +108,7 @@ fn file_states_fold_runtime_and_link_variants() {
         ("disabled", FileState::Disabled),
         ("static", FileState::Static),
         ("masked", FileState::Masked),
-        ("masked-runtime", FileState::Masked),
+        ("masked-runtime", FileState::MaskedRuntime),
         ("indirect", FileState::Indirect),
         ("generated", FileState::Generated),
         ("linked", FileState::Linked),
@@ -156,7 +147,7 @@ fn everything_shows_sorted_by_name() {
     let units = units();
 
     assert_eq!(
-        names(&listed(&units, &everything(), UnitOrder::Name)),
+        names(&pick(&units, &everything(), UnitOrder::Name)),
         [
             "avahi-daemon.service",
             "bluetooth.service",
@@ -181,11 +172,11 @@ fn the_search_matches_name_or_description_ignoring_case() {
     };
 
     assert_eq!(
-        names(&listed(&units, &by_name, UnitOrder::Name)),
+        names(&pick(&units, &by_name, UnitOrder::Name)),
         ["sshd.service"]
     );
     assert_eq!(
-        names(&listed(&units, &by_description, UnitOrder::Name)),
+        names(&pick(&units, &by_description, UnitOrder::Name)),
         ["avahi-daemon.service"]
     );
 }
@@ -199,7 +190,7 @@ fn surrounding_spaces_in_the_search_are_ignored() {
     };
 
     assert_eq!(
-        names(&listed(&units, &filter, UnitOrder::Name)),
+        names(&pick(&units, &filter, UnitOrder::Name)),
         ["cups.socket"]
     );
 }
@@ -266,7 +257,7 @@ fn the_list_is_sorted_ignoring_case() {
     ];
 
     assert_eq!(
-        names(&listed(&units, &everything(), UnitOrder::Name)),
+        names(&pick(&units, &everything(), UnitOrder::Name)),
         ["acpid.service", "NetworkManager.service"]
     );
 }
@@ -286,7 +277,7 @@ fn by_state_failed_units_lead_and_stopped_ones_trail() {
     ));
 
     assert_eq!(
-        names(&listed(&units, &everything(), UnitOrder::Name)),
+        names(&pick(&units, &everything(), UnitOrder::Name)),
         [
             "avahi-daemon.service",
             "bluetooth.service",
@@ -298,7 +289,7 @@ fn by_state_failed_units_lead_and_stopped_ones_trail() {
     );
 
     assert_eq!(
-        names(&listed(&units, &everything(), UnitOrder::State)),
+        names(&pick(&units, &everything(), UnitOrder::State)),
         [
             "bluetooth.service",
             "upower.service",

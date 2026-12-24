@@ -1,4 +1,5 @@
 pub mod aur;
+pub(crate) mod clash;
 pub mod detail;
 pub mod graph;
 pub mod history;

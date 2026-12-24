@@ -80,7 +80,7 @@ pub trait Searchable {
     fn texts(&self) -> impl Iterator<Item = &str>;
 }
 
-pub fn filter<'rows, R, I>(rows: I, needle: &Needle) -> impl Iterator<Item = &'rows R>
+pub(crate) fn filter<'rows, R, I>(rows: I, needle: &Needle) -> impl Iterator<Item = &'rows R>
 where
     R: Searchable + 'rows,
     I: IntoIterator<Item = &'rows R>,
@@ -88,9 +88,8 @@ where
     rows.into_iter().filter(move |row| needle.finds(*row))
 }
 
-/// `text` lowered the way [`Needle`] compares, as one string. Discover
-/// folds its apps once with this when they are loaded, so every search
-/// agrees.
+/// `text` lowered the way [`Needle`] compares, as one string. A long list folds
+/// its texts once with this, so its search agrees with [`Needle::is_in`].
 pub fn folded(text: &str) -> String {
     letters(text).collect()
 }

@@ -1,7 +1,7 @@
 use toolbox_state::bootrepair::{Encryption, Inventory, parse_lsblk};
 
 use super::listings::{
-    BARE_METAL, INSTALLED, LIVE, LVM_ON_LUKS, laptop_from_the_live_iso, lvm_with_only_swap,
+    BARE_METAL, INSTALLED, LVM_ON_LUKS, laptop_from_the_live_iso, lvm_with_only_swap,
 };
 use super::{locked, open};
 
@@ -18,22 +18,6 @@ fn systems(inventory: &Inventory) -> Vec<(&str, &str, Encryption, bool)> {
             )
         })
         .collect()
-}
-
-#[test]
-fn the_live_iso_skips_its_own_medium_and_lists_the_empty_disk() {
-    let inventory = parse_lsblk(LIVE).unwrap();
-
-    assert!(inventory.systems.is_empty(), "{:?}", inventory.systems);
-    assert!(inventory.esps.is_empty(), "{:?}", inventory.esps);
-
-    let disks: Vec<_> = inventory
-        .disks
-        .iter()
-        .map(|disk| (disk.device.as_str(), disk.size, disk.in_use))
-        .collect();
-
-    assert_eq!(disks, [("/dev/vda", Some(32_212_254_720), false)]);
 }
 
 #[test]

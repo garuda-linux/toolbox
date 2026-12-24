@@ -24,6 +24,7 @@ fn kernel(name: &str, installed: bool) -> Kernel {
         description: toolbox_text::plain(""),
         installed: installed.then(|| "1-1".to_owned()),
         headers_installed: false,
+        headers_offered: true,
     }
 }
 

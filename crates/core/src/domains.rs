@@ -18,11 +18,10 @@ mod units;
 mod user_configs;
 mod users;
 
-use core::fmt::Display;
 use std::borrow::Cow;
 
-pub(crate) use aur::queued_builds;
 pub use aur::{AurPackages, AurWish, BuildOrder, drop_build, waiting_orders};
+pub(crate) use aur::{carried_by_builds, queued_builds};
 pub use boot::{
     GrubDefaults, KernelKey, KernelSetting, LoaderSettingsDomain, PlymouthThemes,
     SdBootKernelDomain,
@@ -163,11 +162,11 @@ where
 }
 
 /// The key of a domain whose items name themselves, such as packages.
-pub(crate) fn named_key<T>(item: &T) -> Cow<'static, str>
+pub(crate) fn named_key<T>(item: &T) -> Cow<'_, str>
 where
-    T: Display,
+    T: AsRef<str>,
 {
-    Cow::Owned(item.to_string())
+    Cow::Borrowed(item.as_ref())
 }
 
 /// The key of a domain with one item, its id.

@@ -4,20 +4,22 @@ mod gaming;
 mod git;
 mod kernels;
 mod setup;
+mod swap;
 mod unmet;
 
 use std::collections::BTreeMap;
 
 use toolbox_catalog::{Check, ToggleCatalog};
-use toolbox_plan::{EntryId, Toggle};
+use toolbox_plan::Toggle;
 use toolbox_state::accounts::CurrentUser;
 use toolbox_state::packages::PackageGraph;
 use toolbox_state::parts::{EnabledUnits, InstalledPackages, UserConfigStates};
 
-use super::{EntryState, Refusal, Subject, state};
+use super::{EntryState, Refusal, StaysOn, Subject, state};
 use crate::domains::{Groups, Packages, SystemUnits, UserConfigWish, UserConfigs};
 use crate::features::Refused;
-use crate::test_support::{entry_id, membership, nina_in, package, packages, unit, user_name};
+use crate::features::packages::queue::Refusal as PackageRefusal;
+use crate::test_support::{ada_in, entry_id, membership, package, packages, unit, user_name};
 use crate::{ChangeSet, Snapshot};
 
 const CATALOG: &str = r#"
@@ -98,7 +100,7 @@ fn snapshot(installed: &[&str], enabled: &[&str], groups: &[&str]) -> Snapshot {
     snapshot.insert(EnabledUnits(
         enabled.iter().map(|name| unit(name)).collect(),
     ));
-    snapshot.insert(nina_in(groups));
+    snapshot.insert(ada_in(groups));
     snapshot.insert(CurrentUser(user_name("ada")));
     snapshot.insert(PackageGraph::default());
     snapshot
@@ -109,10 +111,34 @@ fn shown(id: &str, snapshot: &Snapshot, changes: &ChangeSet) -> EntryState {
 
     state(
         &catalog,
-        catalog.entry(&EntryId::new(id).unwrap()).unwrap(),
+        catalog.entry(&entry_id(id)).unwrap(),
         snapshot,
         changes,
     )
+}
+
+/// The installed packages and what needs them are two reads, so one can be
+/// there without the other.
+#[test]
+fn a_removal_before_the_package_graph_is_read_says_so() {
+    let mut system = Snapshot::default();
+    system.insert(InstalledPackages(packages(&["docker"])));
+
+    let refused = toggle(
+        &catalog(),
+        "docker",
+        Toggle::Off,
+        &system,
+        &mut ChangeSet::default(),
+    );
+
+    assert_eq!(
+        refused,
+        Err(Refused::new(
+            Refusal::Package(PackageRefusal::Unread),
+            Subject::Package(package("docker"))
+        ))
+    );
 }
 
 #[test]
@@ -324,7 +350,7 @@ fn clicking_a_queued_entry_takes_the_change_back_even_without_a_probe() {
 #[test]
 fn a_user_config_entry_shows_its_probed_state_and_queues_with_its_restart() {
     let catalog = ToggleCatalog::parse(CONFIGS, "settings.toml").unwrap();
-    let entry = catalog.entry(&EntryId::new("discord").unwrap()).unwrap();
+    let entry = catalog.entry(&entry_id("discord")).unwrap();
     let Check::UserConfig(edit) = entry.check() else {
         panic!("not a user config");
     };
@@ -343,7 +369,7 @@ fn a_user_config_entry_shows_its_probed_state_and_queues_with_its_restart() {
     );
     toggle(&catalog, "discord", Toggle::On, &system, &mut changes).unwrap();
 
-    let wish = UserConfigWish::new(Toggle::On, [unit("pipewire.service")]);
+    let wish = UserConfigWish::new(entry_id("discord"), Toggle::On, [unit("pipewire.service")]);
 
     assert_eq!(changes.wish::<UserConfigs>(edit), Some(&wish));
     assert!(state(&catalog, entry, &system, &changes).shown_on());
@@ -360,6 +386,6 @@ fn toggle(
     wish: Toggle,
     system: &Snapshot,
     changes: &mut ChangeSet,
-) -> Result<(), Refused<Refusal, Subject>> {
+) -> Result<Vec<StaysOn>, Refused<Refusal, Subject>> {
     super::toggle(catalog, &entry_id(id), wish, system, changes)
 }

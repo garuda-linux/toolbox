@@ -1,12 +1,14 @@
 //! The logic behind catalog toggle pages (Components, Gaming, the System
-//! Settings toggles and the Setup Assistant).
+//! Tweaks toggles and the Setup Assistant).
 //!
 //! An entry's check names one package, unit, group or edit of a user config
-//! file, so a click queues exactly one change. A package entry may bring more
-//! packages and units along (`also`) and turn other entries off (`conflicts`).
+//! file, which a click queues. A package entry may bring more packages and
+//! units along (`also`), and any entry may turn others off (`conflicts`).
 
 mod also;
 mod guards;
+mod partners;
+mod refusal;
 pub mod shown;
 mod subject;
 pub mod summary;
@@ -21,12 +23,14 @@ use toolbox_state::parts::{
     EnabledUnits, EnabledUserUnits, InstalledPackages, SyncPackages, UserConfigStates,
 };
 
+pub(super) use self::partners::follow;
+pub use self::refusal::{Refusal, StaysOn};
 pub use self::subject::Subject;
 pub use self::unmet::unmet;
 use crate::domains::{
     Groups, Membership, Packages, SystemUnits, UserConfigWish, UserConfigs, UserUnits,
 };
-use crate::features::{RefusalText as _, Refused, kernels, packages, users};
+use crate::features::{RefusalText as _, Refused, packages};
 use crate::{ChangeSet, Snapshot};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -45,36 +49,6 @@ impl EntryState {
     /// The check mark: the queued wish, else the system.
     pub const fn shown_on(self) -> bool {
         check_mark(self.queued, self.system)
-    }
-}
-
-/// What the refusal names is its [`Subject`].
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Refusal {
-    Unknown,
-    Unmet,
-    /// The Users page would refuse the same change of the membership.
-    Account(users::Refusal),
-    /// The Kernels page would keep the kernel.
-    Kernel(kernels::Refusal),
-    /// `toolbox_plan::PROTECTED` keeps the package.
-    Protected(Protection),
-    /// Removing the entry's packages would take this protected dependency
-    /// along.
-    TakesAlong(Protection),
-}
-
-/// An account or kernel refusal keeps the other page's code, so both pages
-/// share one text.
-impl From<Refusal> for &'static str {
-    fn from(refusal: Refusal) -> Self {
-        match refusal {
-            Refusal::Unknown => "unknown",
-            Refusal::Unmet => "unmet",
-            Refusal::Account(refusal) => refusal.code(),
-            Refusal::Kernel(refusal) => refusal.code(),
-            Refusal::Protected(why) | Refusal::TakesAlong(why) => why.into_str(),
-        }
     }
 }
 
@@ -129,19 +103,39 @@ pub fn is_offered(entry: &ToggleEntry, snapshot: &Snapshot, changes: &ChangeSet)
 /// Turning an entry off also drops the queued "on" of every entry whose
 /// requirement no longer holds, since those would fail without it. Turning
 /// one on turns the entries it conflicts with off: a queued one is taken
-/// back, an installed one is queued for removal.
+/// back, an installed one is queued for removal. Returns those that refuse,
+/// which stay on beside it.
 ///
 /// # Errors
 ///
-/// [`Refusal`] for an unknown id, an entry whose requirements are off, or
-/// a group change the Users page would refuse. Nothing is queued then.
+/// [`Refusal`] for an unknown id, an entry whose requirements are off, a
+/// group change the Users page would refuse, or packages that cannot go
+/// together with another change. Nothing is queued then.
 pub fn toggle(
     catalog: &ToggleCatalog,
     id: &EntryId,
     wish: Toggle,
     snapshot: &Snapshot,
     changes: &mut ChangeSet,
-) -> Result<(), Refused<Refusal, Subject>> {
+) -> Result<Vec<StaysOn>, Refused<Refusal, Subject>> {
+    let mut next = changes.clone();
+    let rivals = turn(catalog, id, wish, snapshot, &mut next)?;
+
+    // Judged once the click is whole, as it may swap two packages that
+    // conflict.
+    packages::clash::commit(changes, next, snapshot)
+        .map_err(|refused| Refused::new(Refusal::Package(refused.refusal), refused.subject))?;
+
+    Ok(rivals)
+}
+
+fn turn(
+    catalog: &ToggleCatalog,
+    id: &EntryId,
+    wish: Toggle,
+    snapshot: &Snapshot,
+    changes: &mut ChangeSet,
+) -> Result<Vec<StaysOn>, Refused<Refusal, Subject>> {
     let entry = catalog
         .entry(id)
         .ok_or_else(|| Refusal::Unknown.of_entry(id))?;
@@ -159,9 +153,11 @@ pub fn toggle(
         guards::removal_allowed(entry, wish, snapshot, changes)?;
     }
 
-    if wish.is_on() {
-        turn_off_conflicts(catalog, entry, snapshot, changes);
-    }
+    let rivals = if wish.is_on() {
+        turn_off_conflicts(catalog, entry, snapshot, changes)
+    } else {
+        Vec::new()
+    };
 
     if takes_back {
         unqueue(catalog, entry, snapshot, changes);
@@ -173,7 +169,7 @@ pub fn toggle(
         drop_dependents(catalog, id, snapshot, changes);
     }
 
-    Ok(())
+    Ok(rivals)
 }
 
 fn turn_off_conflicts(
@@ -181,7 +177,7 @@ fn turn_off_conflicts(
     entry: &ToggleEntry,
     snapshot: &Snapshot,
     changes: &mut ChangeSet,
-) {
+) -> Vec<StaysOn> {
     let rivals: Vec<&ToggleEntry> = entry
         .conflicts()
         .iter()
@@ -189,11 +185,18 @@ fn turn_off_conflicts(
         .filter(|rival| shown_on(rival, snapshot, changes))
         .collect();
 
+    let mut staying = Vec::new();
     for rival in rivals {
-        if let Err(refusal) = toggle(catalog, rival.id(), Toggle::Off, snapshot, changes) {
-            tracing::warn!("{} stays on: {}", rival.id(), refusal.refusal.code());
+        if let Err(why) = turn(catalog, rival.id(), Toggle::Off, snapshot, changes) {
+            tracing::warn!("{} stays on: {}", rival.id(), why.refusal.code());
+            staying.push(StaysOn {
+                rival: rival.id().clone(),
+                why,
+            });
         }
     }
+
+    staying
 }
 
 fn is_met(
@@ -311,8 +314,12 @@ fn want(
         }
         Check::UserConfig(edit) => changes.want::<UserConfigs>(
             edit.clone(),
-            UserConfigWish::new(wish, entry.restart_user_units().iter().cloned())
-                .with_reload(entry.reload()),
+            UserConfigWish::new(
+                entry.id().clone(),
+                wish,
+                entry.restart_user_units().iter().cloned(),
+            )
+            .with_reload(entry.reload()),
             snapshot,
         ),
     }
@@ -371,8 +378,8 @@ fn unqueue(
     }
 }
 
-/// The app's user in `group`. Without a known user a group entry shows
-/// as unknown and a click on it changes nothing.
+/// The app's user in `group`. Without a known user a group entry shows as
+/// unknown and a click on it is refused.
 fn membership(group: &GroupName, snapshot: &Snapshot) -> Option<Membership> {
     let user = snapshot.part::<CurrentUser>()?;
 

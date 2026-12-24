@@ -1,14 +1,15 @@
 use std::collections::BTreeSet;
 
 use toolbox_catalog::ToggleCatalog;
-use toolbox_plan::{EntryId, Toggle, UnitName};
+use toolbox_plan::{Toggle, UnitName};
 use toolbox_state::accounts::{Accounts, CurrentUser};
 use toolbox_state::parts::EnabledUserUnits;
 
-use super::super::state;
+use super::super::{Refusal, StaysOn, Subject, state};
 use super::toggle;
 use crate::domains::{Groups, Packages, UserUnits};
-use crate::test_support::{group, membership, package, unit, user, user_name};
+use crate::features::{Refused, users};
+use crate::test_support::{entry_id, group, membership, package, unit, user, user_name};
 use crate::{ChangeSet, Snapshot};
 
 const CHECKS: &str = r#"
@@ -45,7 +46,7 @@ fn timer() -> UnitName {
     unit("backup.timer")
 }
 
-fn nina_primary() -> Snapshot {
+fn ada_primary() -> Snapshot {
     let mut snapshot = Snapshot::default();
 
     snapshot.insert(Accounts {
@@ -69,7 +70,7 @@ fn a_user_service_queues_in_the_user_units() {
     assert_eq!(
         state(
             &catalog,
-            catalog.entry(&EntryId::new("timer-user").unwrap()).unwrap(),
+            catalog.entry(&entry_id("timer-user")).unwrap(),
             &system,
             &changes
         )
@@ -91,7 +92,7 @@ fn an_enabled_user_service_shows_on() {
     assert_eq!(
         state(
             &catalog,
-            catalog.entry(&EntryId::new("timer-user").unwrap()).unwrap(),
+            catalog.entry(&entry_id("timer-user")).unwrap(),
             &system,
             &ChangeSet::default()
         )
@@ -105,10 +106,8 @@ fn a_group_shows_its_membership() {
     let catalog = checks();
     let member = state(
         &catalog,
-        catalog
-            .entry(&EntryId::new("primary-group").unwrap())
-            .unwrap(),
-        &nina_primary(),
+        catalog.entry(&entry_id("primary-group")).unwrap(),
+        &ada_primary(),
         &ChangeSet::default(),
     );
 
@@ -116,9 +115,7 @@ fn a_group_shows_its_membership() {
 
     let unknown = state(
         &catalog,
-        catalog
-            .entry(&EntryId::new("primary-group").unwrap())
-            .unwrap(),
+        catalog.entry(&entry_id("primary-group")).unwrap(),
         &Snapshot::default(),
         &ChangeSet::default(),
     );
@@ -127,29 +124,23 @@ fn a_group_shows_its_membership() {
 }
 
 #[test]
-fn wanting_a_group_without_a_known_user_queues_nothing() {
-    let mut changes = ChangeSet::default();
-
-    toggle(
-        &checks(),
-        "primary-group",
-        Toggle::On,
-        &Snapshot::default(),
-        &mut changes,
-    )
-    .unwrap();
-
-    assert!(changes.is_empty());
-}
-
-#[test]
-fn a_rival_that_refuses_stays_on() {
+fn a_rival_that_refuses_stays_on_and_is_named() {
     let catalog = checks();
-    let system = nina_primary();
+    let system = ada_primary();
     let mut changes = ChangeSet::default();
 
-    toggle(&catalog, "shell", Toggle::On, &system, &mut changes).unwrap();
+    let rivals = toggle(&catalog, "shell", Toggle::On, &system, &mut changes).unwrap();
 
+    assert_eq!(
+        rivals,
+        [StaysOn {
+            rival: entry_id("primary-group"),
+            why: Refused::new(
+                Refusal::Account(users::Refusal::PrimaryGroup),
+                Subject::Group("ada".parse().unwrap())
+            ),
+        }]
+    );
     assert_eq!(
         changes.wish::<Packages>(&package("fish")),
         Some(&Toggle::On)

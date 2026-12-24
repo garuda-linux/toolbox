@@ -10,7 +10,7 @@ use toolbox_state::parts::InstalledPackages;
 use super::{Domains, RegistryError, RestoreError, SAVED_VERSION, SavedChange, SavedChanges};
 use crate::domains::{Groups, NewGroups, Packages};
 use crate::test_support::{membership, package};
-use crate::{ChangeSet, Outcome, Queued, Snapshot, planned};
+use crate::{ChangeSet, Outcome, Queued, Snapshot, StepEnd, planned};
 
 fn domains() -> Domains {
     Domains::default()
@@ -34,7 +34,7 @@ fn queued_changes_survive_a_save_and_restore() {
     let mut restored = ChangeSet::default();
     let problems = domains().restore(&mut restored, &saved, &Snapshot::default());
 
-    assert_eq!(problems, Vec::<RestoreError>::new());
+    assert!(problems.is_empty(), "{problems:?}");
     assert_eq!(restored.views(), changes.views());
 }
 
@@ -98,9 +98,9 @@ fn unknown_domains_and_invalid_items_are_skipped_and_reported() {
 
     assert_eq!(restored.len(), 1);
     assert_eq!(problems.len(), 2);
-    assert_eq!(
-        problems[0],
-        RestoreError::UnknownDomain("kernels".to_owned())
+    assert!(
+        matches!(&problems[0], RestoreError::UnknownDomain(domain) if domain == "kernels"),
+        "{problems:?}"
     );
     assert!(matches!(
         problems.get(1),
@@ -119,7 +119,10 @@ fn a_file_of_another_version_restores_nothing() {
 
     let problems = domains().restore(&mut restored, &saved, &Snapshot::default());
 
-    assert_eq!(problems, [RestoreError::Version(SAVED_VERSION + 1)]);
+    assert!(
+        matches!(problems[..], [RestoreError::Version(version)] if version == SAVED_VERSION + 1),
+        "{problems:?}"
+    );
 }
 
 #[test]
@@ -156,7 +159,7 @@ fn a_failed_change_comes_back_failed_although_the_system_shows_it() {
     let mut changes = ChangeSet::default();
     changes.want::<Packages>(package("mpv"), Toggle::On, &Snapshot::default());
     let (_, owners) = planned(&changes);
-    changes.finished(&owners, |_| false);
+    changes.finished(&owners, |_| StepEnd::Badly);
     let mut snapshot = Snapshot::default();
     snapshot.insert(InstalledPackages(BTreeSet::from([package("mpv")])));
 
@@ -175,7 +178,22 @@ fn a_failed_change_comes_back_failed_although_the_system_shows_it() {
     );
 }
 
-/// A file from before outcomes were kept.
+#[test]
+fn a_change_that_did_not_run_is_saved_as_untried() {
+    let change = SavedChange {
+        domain: "packages".to_owned(),
+        item: json!("vlc"),
+        wish: json!("on"),
+        outcome: Outcome::NotRun,
+    };
+
+    assert_eq!(
+        serde_json::to_value(change).unwrap(),
+        json!({ "domain": "packages", "item": "vlc", "wish": "on" })
+    );
+}
+
+/// The app leaves an untried outcome out of the file.
 #[test]
 fn a_change_saved_without_an_outcome_is_untried() {
     let saved: SavedChanges = serde_json::from_value(json!({
@@ -209,10 +227,10 @@ fn a_saved_change_with_an_unknown_field_is_refused() {
 fn a_file_of_another_shape_reports_its_version() {
     let text = json!({ "version": SAVED_VERSION + 1, "queue": [] }).to_string();
 
-    assert_eq!(
+    assert!(matches!(
         SavedChanges::parse(&text),
-        Err(RestoreError::Version(SAVED_VERSION + 1))
-    );
+        Err(RestoreError::Version(version)) if version == SAVED_VERSION + 1
+    ));
 }
 
 #[test]
@@ -221,7 +239,7 @@ fn a_saved_queue_parses_as_it_was_written() {
     changes.want::<Packages>(package("mpv"), Toggle::On, &Snapshot::default());
     let text = serde_json::to_string(&changes.to_saved()).unwrap();
 
-    assert_eq!(SavedChanges::parse(&text), Ok(changes.to_saved()));
+    assert_eq!(SavedChanges::parse(&text).unwrap(), changes.to_saved());
 }
 
 #[test]
@@ -251,11 +269,11 @@ fn a_wish_for_another_item_is_refused() {
 
     let mut restored = ChangeSet::default();
 
-    assert_eq!(
-        domains.restore(&mut restored, &saved, &Snapshot::default()),
-        [RestoreError::WishMismatch {
-            domain: "operations".to_owned()
-        }]
+    let problems = domains.restore(&mut restored, &saved, &Snapshot::default());
+
+    assert!(
+        matches!(&problems[..], [RestoreError::WishMismatch { domain }] if domain == "operations"),
+        "{problems:?}"
     );
     assert!(restored.is_empty());
 }

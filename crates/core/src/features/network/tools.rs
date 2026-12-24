@@ -64,19 +64,3 @@ pub fn package_state(
         PackageState::Missing
     }
 }
-
-/// Queues the installation of a missing package, or takes a queued one
-/// back. Returns the state afterwards.
-pub fn toggle_install(
-    package: &PackageName,
-    changes: &mut ChangeSet,
-    snapshot: &Snapshot,
-) -> PackageState {
-    match package_state(package, snapshot, changes) {
-        PackageState::Missing => changes.want::<Packages>(package.clone(), Toggle::On, snapshot),
-        PackageState::Queued => changes.remove::<Packages>(package),
-        PackageState::Installed | PackageState::Unknown => {}
-    }
-
-    package_state(package, snapshot, changes)
-}

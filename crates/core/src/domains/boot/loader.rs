@@ -88,6 +88,11 @@ impl Domain for LoaderSettingsDomain {
         };
 
         match wish {
+            // systemd-boot reads 0 as `menu-hidden`.
+            LoaderSetting::Timeout(Some(LoaderTimeout::Seconds(0))) => Summary::of(
+                SummaryCode::LoaderTimeoutMenu,
+                LoaderTimeout::MenuHidden.to_string(),
+            ),
             LoaderSetting::Timeout(Some(LoaderTimeout::Seconds(seconds))) => {
                 Summary::of(SummaryCode::LoaderTimeout, seconds.to_string())
             }

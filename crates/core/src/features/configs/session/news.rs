@@ -8,7 +8,7 @@ use std::sync::Arc;
 use toolbox_plan::{ConfigText, EditCopy, Editor, FetchRefusal};
 use toolbox_text::OutsideText;
 
-use super::super::diff::Diff;
+use super::super::diff::{Diff, Row};
 use super::file::{EditWrite, EditedFile};
 
 /// What a step needs done outside the state.
@@ -52,7 +52,7 @@ impl Compared {
 
         let diff = Diff::new(original.as_str(), edited.as_str());
         Self::Changed(Changes {
-            plain: diff.plain(),
+            rows: diff.rows(),
             added: diff.added(),
             removed: diff.removed(),
             original,
@@ -66,8 +66,8 @@ pub struct Changes {
     /// The file as it is now, which the write must still find.
     pub original: ConfigText,
     pub edited: ConfigText,
-    /// `+` and `-` in front of the lines, as `diff -u` prints them.
-    pub plain: OutsideText,
+    /// The lines of the diff, `+` and `-` in front, as `diff -u` prints them.
+    pub rows: Vec<Row>,
     pub added: usize,
     pub removed: usize,
 }
@@ -118,6 +118,14 @@ pub enum ProblemCode {
     EditorFailed,
     WriteFailed,
     CopyFailed,
+    /// The editor left bytes that are no text. The copy is kept, its path
+    /// follows.
+    EditNotText,
+    /// The editor left more than can be written back. The copy is kept, its
+    /// path follows.
+    EditTooLarge,
+    /// The edit could not be read back. The copy is kept, its path follows.
+    EditUnread,
     ReadFailed,
     /// A file of the user, on a system that names no home folder.
     NoHome,
@@ -127,8 +135,6 @@ pub enum ProblemCode {
     Failed,
     /// The helper could not be started, its system words follow.
     HelperStart,
-    /// The helper gave no answer in time.
-    HelperTimedOut,
     /// The helper's answer is longer than the window reads.
     HelperTooLong,
     /// pkexec cannot run here, its own words follow.
@@ -152,6 +158,17 @@ impl From<FetchRefusal> for ProblemCode {
             FetchRefusal::TooLarge => Self::TooLarge,
             FetchRefusal::NotText => Self::NotText,
         }
+    }
+}
+
+impl ProblemCode {
+    /// The copy holds an edit that was not saved and that no review can
+    /// show, so it outlives the edit.
+    pub(super) const fn keeps_copy(self) -> bool {
+        matches!(
+            self,
+            Self::EditNotText | Self::EditTooLarge | Self::EditUnread
+        )
     }
 }
 

@@ -7,7 +7,7 @@ use super::{snapshot, toggle};
 use crate::ChangeSet;
 use crate::domains::Locales;
 use crate::features::locales::recheck;
-use crate::test_support::locale_entry;
+use crate::test_support::{count, locale_entry};
 
 #[test]
 fn a_restored_switch_off_of_the_system_language_locale_is_dropped() {
@@ -57,7 +57,7 @@ fn an_allowed_restored_switch_off_keeps_its_wish() {
     )
     .unwrap();
 
-    assert_eq!(recheck(&mut changes, &snapshot), Some(0));
+    assert_eq!(count(recheck(&mut changes, &snapshot)), Some(0));
     assert_eq!(changes.len(), 1);
 }
 
@@ -73,6 +73,6 @@ fn a_restored_switch_on_is_kept() {
         &snapshot,
     )
     .unwrap();
-    assert_eq!(recheck(&mut changes, &snapshot), Some(0));
+    assert_eq!(count(recheck(&mut changes, &snapshot)), Some(0));
     assert_eq!(changes.len(), 1);
 }

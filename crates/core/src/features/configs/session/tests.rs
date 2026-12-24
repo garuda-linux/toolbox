@@ -1,29 +1,17 @@
 mod home;
 mod link;
-mod phase;
 mod problem;
+mod stopped;
 
 use toolbox_plan::{ConfigFilePath, ConfigText, ConfigWrite, EditCopy, Editor, WritableConfigPath};
 
-use super::{
-    Changes, Compared, EditWrite, EditedFile, Fetched, Phase, Problem, Session, Stage, Work,
-};
+use super::{Changes, Compared, EditWrite, Edited, Fetched, Phase, Problem, Run, Session, Work};
 use crate::features::PlanEnd;
-use crate::features::configs::Refusal;
-use crate::features::configs::session::ProblemCode::{Dismissed, NotText};
+use crate::features::configs::session::ProblemCode::{CopyFailed, Dismissed};
+use crate::features::configs::{Diff, Refusal};
 
 const OLD: &str = "a = 1\n";
 const NEW: &str = "a = 2\n";
-
-struct Shown {
-    phase: &'static str,
-    path: String,
-    target: String,
-    editor: &'static str,
-    backup: String,
-    added: usize,
-    removed: usize,
-}
 
 fn path() -> WritableConfigPath {
     writable("/etc/fstab")
@@ -34,7 +22,7 @@ fn writable(path: &str) -> WritableConfigPath {
 }
 
 fn copy() -> EditCopy {
-    EditCopy::new("/run/user/1000/garuda-toolbox/edit/fstab").unwrap()
+    EditCopy::new("/run/user/1000/garuda-toolbox/edit/7-a/fstab").unwrap()
 }
 
 fn text(content: &str) -> ConfigText {
@@ -54,7 +42,7 @@ fn changed(original: &str, edited: &str) -> Compared {
     Compared::Changed(Changes {
         original: text(original),
         edited: text(edited),
-        plain: toolbox_text::OutsideText::keep_lines("-a = 1\n+a = 2\n"),
+        rows: Diff::new(original, edited).rows(),
         added: 1,
         removed: 1,
     })
@@ -69,10 +57,7 @@ fn editing() -> Session {
         Some(Work::RunEditor(Editor::Micro, copy()))
     );
     assert_eq!(session.plan_started(), None);
-    assert_eq!(
-        session.phase(),
-        Phase::Running(Stage::Editor { cancelled: false })
-    );
+    assert!(matches!(session, Session::Editing(_, Run::Running)));
     session
 }
 
@@ -89,36 +74,30 @@ fn reviewing() -> Session {
 }
 
 fn code(session: &Session) -> &'static str {
-    session.problem().map_or("", |problem| problem.code.into())
+    let (Session::Review(_, Some(problem)) | Session::Failed(_, problem)) = session else {
+        return "";
+    };
+
+    problem.code.into()
 }
 
-fn shown(session: &Session) -> Shown {
-    let text = |path: Option<&EditedFile>| path.map(ToString::to_string).unwrap_or_default();
+fn in_review(session: &Session) -> &Edited {
+    let Session::Review(edited, _) = session else {
+        panic!("no review: {session:?}");
+    };
 
-    Shown {
-        phase: session.phase().code(),
-        path: text(session.path()),
-        target: text(session.target()),
-        editor: session
-            .editor()
-            .map_or("", |editor| editor.program().name()),
-        backup: session.backup().unwrap_or_default(),
-        added: session.changes().map_or(0, |changes| changes.added),
-        removed: session.changes().map_or(0, |changes| changes.removed),
-    }
+    edited
 }
 
 #[test]
 fn an_edit_goes_from_reading_to_saved() {
     let mut session = reviewing();
-    let view = shown(&session);
+    let Edited { edit, changes } = in_review(&session);
 
-    assert_eq!(view.phase, "review");
-    assert_eq!(view.path, "/etc/fstab");
-    assert_eq!(view.target, "/etc/fstab");
-    assert_eq!(view.editor, "micro");
-    assert_eq!(view.backup, "/var/lib/garuda-toolbox/backups/etc/fstab");
-    assert_eq!((view.added, view.removed), (1, 1));
+    assert_eq!(edit.path, path().into());
+    assert_eq!(edit.target, path().into());
+    assert_eq!(edit.editor, Editor::Micro);
+    assert_eq!((changes.added, changes.removed), (1, 1));
 
     assert_eq!(
         session.apply(),
@@ -128,14 +107,19 @@ fn an_edit_goes_from_reading_to_saved() {
             text(OLD).fingerprint(),
         ))))
     );
-    assert_eq!(shown(&session).phase, "writing");
+    assert!(matches!(session, Session::Writing(_, Run::Starting)));
     assert_eq!(session.plan_started(), None);
     assert_eq!(
         session.plan_finished(PlanEnd::Succeeded),
         Some(Work::RemoveCopy(copy()))
     );
-    assert_eq!(session.phase(), Phase::Saved);
-    assert_eq!(session.changes(), None);
+    assert_eq!(
+        session,
+        Session::Saved {
+            path: path().into(),
+            backup: "/var/lib/garuda-toolbox/backups/etc/fstab".to_owned(),
+        }
+    );
 
     session.dismiss();
     assert_eq!(session, Session::default());
@@ -157,7 +141,7 @@ fn one_edit_at_a_time() {
     saved.plan_started();
     saved.plan_finished(PlanEnd::Succeeded);
     saved.start(path()).unwrap();
-    assert_eq!(shown(&saved).phase, "reading");
+    assert_eq!(saved.phase(), Phase::Reading);
 }
 
 #[test]
@@ -205,16 +189,16 @@ fn an_editor_that_failed_without_a_change_is_a_failure() {
 }
 
 #[test]
-fn a_copy_that_is_no_text_ends_the_edit() {
+fn a_copy_that_cannot_be_read_ends_the_edit() {
     let mut session = editing();
 
     session.plan_finished(PlanEnd::Succeeded);
     assert_eq!(
-        session.compared(Err(Problem::new(NotText, "the file is no text"))),
+        session.compared(Err(Problem::new(CopyFailed, "no such file"))),
         Some(Work::RemoveCopy(copy()))
     );
     assert_eq!(session.phase(), Phase::Failed);
-    assert_eq!(code(&session), "not-text");
+    assert_eq!(code(&session), "copy-failed");
 }
 
 /// The other plan's end must never count as this edit's: that would
@@ -224,13 +208,13 @@ fn a_refused_plan_is_not_mistaken_for_a_finished_one() {
     let mut session = reviewing();
 
     session.apply().unwrap();
-    assert_eq!(session.phase(), Phase::Starting(Stage::Write));
+    assert!(matches!(session, Session::Writing(_, Run::Starting)));
     assert_eq!(
         session.plan_finished(PlanEnd::Succeeded),
         None,
         "another plan ended"
     );
-    assert_eq!(session.phase(), Phase::Starting(Stage::Write));
+    assert!(matches!(session, Session::Writing(_, Run::Starting)));
     assert_eq!(session.plan_refused(), None);
     assert_eq!(session.phase(), Phase::Review);
     assert_eq!(code(&session), "busy");
@@ -239,8 +223,7 @@ fn a_refused_plan_is_not_mistaken_for_a_finished_one() {
         None,
         "the other plan ended"
     );
-    assert_eq!(session.phase(), Phase::Review);
-    assert!(session.changes().is_some());
+    assert_eq!(in_review(&session).changes.edited, text(NEW));
 
     let mut first = Session::default();
 
@@ -260,13 +243,13 @@ fn a_failed_write_keeps_the_edit_for_another_try() {
     assert_eq!(session.plan_finished(PlanEnd::Failed), None);
     assert_eq!(session.phase(), Phase::Review);
     assert_eq!(code(&session), "write-failed");
-    assert_eq!(session.changes().unwrap().edited, text(NEW));
+    assert_eq!(in_review(&session).changes.edited, text(NEW));
 
     assert_eq!(
         session.reread(),
         Some(Work::Reread(path().into(), text(NEW)))
     );
-    assert_eq!(shown(&session).phase, "comparing");
+    assert_eq!(session.phase(), Phase::Rereading);
     assert_eq!(session.compared(Ok(changed("a = 9\n", NEW))), None);
     assert_eq!(code(&session), "");
     assert_eq!(
@@ -287,7 +270,7 @@ fn a_file_that_cannot_be_read_again_keeps_the_edit() {
     assert_eq!(session.compared(Err(Problem::of(Dismissed))), None);
     assert_eq!(session.phase(), Phase::Review);
     assert_eq!(code(&session), "dismissed");
-    assert!(session.changes().is_some());
+    assert_eq!(in_review(&session).changes.edited, text(NEW));
 }
 
 #[test]
@@ -298,7 +281,7 @@ fn editing_the_reviewed_file_again_opens_the_same_copy() {
         session.start(path()),
         Ok(Work::RunEditor(Editor::Micro, copy()))
     );
-    assert_eq!(shown(&session).phase, "editing");
+    assert!(matches!(session, Session::Editing(_, Run::Starting)));
     session.plan_started();
     assert_eq!(
         session.plan_finished(PlanEnd::Succeeded),
@@ -310,7 +293,6 @@ fn editing_the_reviewed_file_again_opens_the_same_copy() {
         Some(Work::RemoveCopy(copy()))
     );
     assert_eq!(session.phase(), Phase::Unchanged);
-    assert_eq!(session.changes(), None);
 }
 
 #[test]
@@ -326,10 +308,7 @@ fn giving_up_while_the_editor_runs_stops_it_then_removes_the_copy() {
     let mut session = editing();
 
     assert_eq!(session.discard(), Some(Work::Cancel));
-    assert_eq!(
-        session.phase(),
-        Phase::Running(Stage::Editor { cancelled: true })
-    );
+    assert!(matches!(&session, Session::Editing(editing, Run::Running) if editing.cancelled));
     assert_eq!(
         session.plan_finished(PlanEnd::Failed),
         Some(Work::RemoveCopy(copy()))
@@ -369,7 +348,7 @@ fn nothing_is_discarded_while_a_write_runs_and_late_notes_do_nothing() {
     session.apply();
     session.plan_started();
     assert_eq!(session.discard(), None);
-    assert_eq!(session.phase(), Phase::Running(Stage::Write));
+    assert!(matches!(session, Session::Writing(_, Run::Running)));
 
     let mut idle = Session::default();
 

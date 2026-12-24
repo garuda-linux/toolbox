@@ -14,11 +14,13 @@ pub mod network;
 pub mod packages;
 pub mod recent;
 mod refusal_text;
+mod rejected;
 pub mod search;
 pub mod services;
 pub mod status;
 #[cfg(test)]
 mod tests;
+pub mod together;
 pub mod toggles;
 pub mod tweaks;
 pub mod users;
@@ -30,13 +32,14 @@ use toolbox_plan::{PackageName, Reason};
 
 pub use self::guard::{Guard, GuardHold, ReadPart, ReadState};
 pub use self::refusal_text::{RefusalText, Refused, protection_text_id};
+pub use self::rejected::{Rejected, Why};
+use self::rejected::{reject, reject_refused};
 use crate::domains::waiting_orders;
-use crate::{ChangeSet, Domain, Snapshot};
+use crate::{ChangeSet, Snapshot};
 
-/// One page's check of a queue restored from disk: how many changes it
-/// dropped, or `None` while the snapshot lacks the part it checks
-/// against.
-pub type Recheck = fn(&mut ChangeSet, &Snapshot) -> Option<usize>;
+/// What a [`Guard`] runs: the changes it dropped, or `None` while the snapshot
+/// lacks the part it checks against.
+pub(crate) type Recheck = fn(&mut ChangeSet, &Snapshot) -> Option<Vec<Rejected>>;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Refusal {
@@ -50,6 +53,8 @@ pub enum Refusal {
 pub enum PlanEnd {
     Succeeded,
     Failed,
+    /// The user stopped it and no step had failed.
+    Stopped,
 }
 
 impl PlanEnd {
@@ -75,9 +80,9 @@ pub enum ReasonCode {
     Invalid,
 }
 
-/// The guards a queue restored from disk has not met yet. It was queued
-/// again before the system was known, so each guard runs once, with the
-/// first snapshot that holds what it checks against.
+/// The guards a queue has not met yet. Its changes came from disk, a command or
+/// another window without a check, so each guard runs once, with the first
+/// snapshot that holds what it checks against.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Unchecked {
     waiting: BTreeSet<Guard>,
@@ -90,13 +95,22 @@ impl Unchecked {
         }
     }
 
+    /// The guards of what another program may delete at any time while a
+    /// change of it waits: an account, a group or the unit file of a
+    /// service.
+    pub fn deletable() -> Self {
+        Self {
+            waiting: [Guard::Users, Guard::Memberships, Guard::Services].into(),
+        }
+    }
+
     /// The guards that have not run yet, in the order they run.
     pub fn waiting(&self) -> impl Iterator<Item = Guard> + '_ {
         self.waiting.iter().copied()
     }
 
     /// Whether `guard` has not run yet.
-    pub fn waits(&self, guard: Guard) -> bool {
+    fn waits(&self, guard: Guard) -> bool {
         self.waiting.contains(&guard)
     }
 
@@ -119,19 +133,19 @@ impl Unchecked {
             .filter(|guard| guard.domains().iter().any(|domain| changes.holds(domain)))
     }
 
-    /// Runs the waiting guards `snapshot` has the parts for. Returns how
-    /// many changes they dropped, each with a line in the log.
-    pub fn recheck(&mut self, changes: &mut ChangeSet, snapshot: &Snapshot) -> usize {
-        let mut dropped = 0;
+    /// Runs the waiting guards `snapshot` has the parts for. Returns the
+    /// changes they dropped, each with a line in the log.
+    pub fn recheck(&mut self, changes: &mut ChangeSet, snapshot: &Snapshot) -> Vec<Rejected> {
+        let mut dropped = Vec::new();
 
         for guard in Guard::iter() {
             if !self.waits(guard) {
                 continue;
             }
 
-            if let Some(count) = guard.recheck()(changes, snapshot) {
+            if let Some(rejected) = guard.recheck()(changes, snapshot) {
                 self.waiting.remove(&guard);
-                dropped += count;
+                dropped.extend(rejected);
             }
         }
 
@@ -172,29 +186,4 @@ pub fn may_plan(unchecked: &Unchecked, changes: &ChangeSet) -> Result<(), Refusa
     } else {
         Err(Refusal::OrderWaits { names })
     }
-}
-
-/// Drops every queued change of `D` that `refusal` gives a reason for,
-/// each with a line in the log. Returns how many went.
-fn drop_refused<D>(
-    changes: &mut ChangeSet,
-    what: &str,
-    mut refusal: impl FnMut(&D::Item, &D::Wish, &ChangeSet) -> Option<&'static str>,
-) -> usize
-where
-    D: Domain,
-{
-    let mut dropped = 0;
-
-    for (item, wish) in changes.queued::<D>() {
-        let Some(why) = refusal(&item, &wish, changes) else {
-            continue;
-        };
-
-        changes.remove::<D>(&item);
-        tracing::warn!("dropped the restored {what} {}: {why}", D::key(&item));
-        dropped += 1;
-    }
-
-    dropped
 }

@@ -4,7 +4,7 @@ use std::collections::BTreeSet;
 
 use toolbox_catalog::ToggleCatalog;
 use toolbox_plan::{Protection, Toggle};
-use toolbox_state::packages::{InstallReason, LocalNode, PackageGraph};
+use toolbox_state::packages::{InstallReason, PackageGraph};
 use toolbox_state::parts::{InstalledPackages, SyncPackages};
 
 use super::{AppOrder, Apps, Hit, arrange, icon_name, toggles};
@@ -12,6 +12,7 @@ use crate::domains::Packages;
 use crate::features::search::Needle;
 use crate::features::search::ranked::Rank;
 use crate::test_support::{entry_id, package, packages};
+use crate::testing::features::packages::node;
 use crate::{ChangeSet, Snapshot};
 
 const INTERNET: &str = r#"
@@ -178,20 +179,8 @@ fn a_refused_removal_names_why() {
     let mut snapshot = offering(&["aerc", "w3m"]);
     snapshot.insert(InstalledPackages(packages(&["aerc", "efibootmgr"])));
     snapshot.insert(PackageGraph(vec![
-        LocalNode {
-            name: package("aerc"),
-            depends: vec!["efibootmgr".to_owned()],
-            provides: Vec::new(),
-            optional: Vec::new(),
-            reason: InstallReason::Explicit,
-        },
-        LocalNode {
-            name: package("efibootmgr"),
-            depends: Vec::new(),
-            provides: Vec::new(),
-            optional: Vec::new(),
-            reason: InstallReason::Dependency,
-        },
+        node("aerc", InstallReason::Explicit, &["efibootmgr"]),
+        node("efibootmgr", InstallReason::Dependency, &[]),
     ]));
     let mut changes = ChangeSet::default();
 

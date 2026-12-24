@@ -23,7 +23,7 @@ pub struct Shown<'a, T> {
 
 /// A dependency list as the detail page shows it: the packages, then the
 /// sonames of libraries, each part in the list's order.
-#[derive(Debug, Default, PartialEq, Eq)]
+#[derive(Debug, PartialEq, Eq)]
 pub struct ByKind<'a> {
     pub packages: Vec<&'a str>,
     pub libraries: Vec<&'a str>,

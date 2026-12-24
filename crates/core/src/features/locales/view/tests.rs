@@ -2,7 +2,7 @@ mod packs;
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use toolbox_plan::{LocaleName, Toggle};
+use toolbox_plan::{LocaleName, PackageName, Toggle};
 use toolbox_state::locales::{
     CurrentSystemLocale, EnabledLocales, LanguageName, LocaleNames, SupportedLocales,
     parse_supported,
@@ -10,38 +10,60 @@ use toolbox_state::locales::{
 use toolbox_state::parts::{InstalledPackages, SyncPackages};
 
 use super::{
-    LanguagePackRow, LocaleRow, LocaleWords, add_missing_packs, drop_stranded_packs,
-    locales as all_locales, locales_known, pack_rows, packs as pack_list, packs_known,
-    packs_missing as missing, system_choices, system_current, system_queued, system_shown,
-    toggle_pack,
+    LocaleRow, LocaleWords, add_missing_packs, drop_stranded_packs, locales as all_locales,
+    locales_known, pack_rows, packs_known, system_choices, system_current, system_queued,
+    system_shown, toggle_pack,
 };
 use crate::domains::{Locales, Packages, SystemLocales};
+use crate::features::Refused;
 use crate::features::locales::tests::supported;
-use crate::features::locales::{Filter, PackOrder, pack_order, pick, toggle};
-use crate::test_support::{locale, locale_entry, package, packages};
+use crate::features::locales::{Filter, PackOrder, Refusal, pack_pick, pick, toggle};
+use crate::features::toggles::Subject;
+use crate::test_support::{count, locale, locale_entry, package, packages};
 use crate::{ChangeSet, Single, Snapshot};
+
+/// What the page reads of a pack row.
+#[derive(Debug, PartialEq, Eq)]
+struct LanguagePackRow {
+    pack: PackageName,
+    base: PackageName,
+    locale_code: LocaleName,
+    language: Option<String>,
+    territory: Option<String>,
+    installed: bool,
+    on: bool,
+    queued: Option<Toggle>,
+}
 
 fn locales(snapshot: &Snapshot, changes: &ChangeSet, filter: &Filter) -> Vec<LocaleRow> {
     let rows = all_locales(snapshot, changes);
 
-    pick(&rows, filter)
-        .into_iter()
-        .filter_map(|at| rows.get(at).cloned())
-        .collect()
+    pick(&rows, filter).into_iter().cloned().collect()
 }
 
 fn packs(snapshot: &Snapshot, changes: &ChangeSet, order: PackOrder) -> Vec<LanguagePackRow> {
     let rows = pack_rows(snapshot, changes);
-    let mut kept: Vec<Option<LanguagePackRow>> = pack_list(&rows).into_iter().map(Some).collect();
 
-    pack_order(&rows, order)
+    pack_pick(&rows, order, "")
         .into_iter()
-        .filter_map(|at| kept.get_mut(at)?.take())
+        .map(|row| LanguagePackRow {
+            pack: row.pack.package.clone(),
+            base: row.pack.base.clone(),
+            locale_code: row.pack.locale.clone(),
+            language: row.language().map(str::to_owned),
+            territory: row.territory().map(str::to_owned),
+            installed: row.installed,
+            on: row.is_on(),
+            queued: row.queued,
+        })
         .collect()
 }
 
 fn packs_missing(snapshot: &Snapshot, changes: &ChangeSet) -> usize {
-    missing(&pack_rows(snapshot, changes))
+    pack_rows(snapshot, changes)
+        .iter()
+        .filter(|row| row.is_missing())
+        .count()
 }
 
 fn snapshot() -> Snapshot {
@@ -276,13 +298,13 @@ fn a_pack_queued_for_removal_is_not_missing_and_queue_all_takes_only_missing_one
     changes.want::<Packages>(package("hunspell-en_us"), Toggle::Off, &snapshot);
 
     assert_eq!(packs_missing(&snapshot, &changes), 1);
-    assert_eq!(add_missing_packs(&mut changes, &snapshot), 1);
+    assert_eq!(add_missing_packs("", &mut changes, &snapshot), 1);
     assert_eq!(packs_missing(&snapshot, &changes), 0);
     assert_eq!(
         changes.wish::<Packages>(&package("hunspell-en_us")),
         Some(&Toggle::Off)
     );
-    assert_eq!(add_missing_packs(&mut changes, &snapshot), 0);
+    assert_eq!(add_missing_packs("", &mut changes, &snapshot), 0);
 }
 
 #[test]
@@ -292,7 +314,10 @@ fn only_listed_packs_are_queued() {
 
     assert_eq!(
         toggle_pack(&package("vim"), Toggle::On, &mut changes, &snapshot),
-        Ok(false)
+        Err(Refused::new(
+            Refusal::PackNotListed,
+            Subject::Package(package("vim"))
+        ))
     );
     assert_eq!(
         toggle_pack(
@@ -301,7 +326,7 @@ fn only_listed_packs_are_queued() {
             &mut changes,
             &snapshot
         ),
-        Ok(true)
+        Ok(())
     );
     assert_eq!(
         changes.wish::<Packages>(&package("firefox-i18n-en-us")),
@@ -322,7 +347,7 @@ fn a_locale_taken_back_takes_its_queued_packs_with_it() {
             &mut changes,
             &snapshot
         ),
-        Ok(true)
+        Ok(())
     );
     assert_eq!(
         toggle_pack(
@@ -331,7 +356,7 @@ fn a_locale_taken_back_takes_its_queued_packs_with_it() {
             &mut changes,
             &snapshot
         ),
-        Ok(true)
+        Ok(())
     );
 
     toggle(&german, Toggle::Off, &mut changes, &snapshot).unwrap();
@@ -351,7 +376,7 @@ fn a_restored_queue_loses_the_packs_of_locales_it_no_longer_has() {
     changes.want::<Packages>(package("firefox-i18n-de"), Toggle::On, &snapshot);
     changes.want::<Packages>(package("firefox-i18n-en-us"), Toggle::On, &snapshot);
 
-    assert_eq!(drop_stranded_packs(&mut changes, &snapshot), Some(1));
+    assert_eq!(count(drop_stranded_packs(&mut changes, &snapshot)), Some(1));
     assert_eq!(changes.wish::<Packages>(&package("firefox-i18n-de")), None);
     assert_eq!(
         drop_stranded_packs(&mut changes, &Snapshot::default()),

@@ -1,5 +1,4 @@
 //! The Fluent ids of an operation's name, detail, queue button and question.
-//! They are literals, so grep and the catalog checks see each one.
 
 use super::Operation;
 
@@ -52,6 +51,16 @@ impl Operation {
             Self::RemoveOrphans => Some("maintenance-op-remove-orphans-question"),
             Self::CleanPackageCache => Some("maintenance-op-clean-package-cache-question"),
             Self::RefreshKeyring | Self::RemoveDatabaseLock | Self::UpgradeSystem => None,
+        }
+    }
+
+    /// Why it has [nothing to do](Self::needless), `None` for an
+    /// operation that always has.
+    pub const fn needless_id(self) -> Option<&'static str> {
+        match self {
+            Self::RemoveOrphans => Some("maintenance-op-remove-orphans-needless"),
+            Self::RemoveDatabaseLock => Some("maintenance-op-remove-database-lock-needless"),
+            Self::RefreshKeyring | Self::UpgradeSystem | Self::CleanPackageCache => None,
         }
     }
 }

@@ -1,6 +1,8 @@
-//! Without `/etc/default/grub` GRUB is not the boot loader, so nothing here is editable.
-//! The kernel command line is one variable, so every parameter change queues the whole list.
+//! The boot options: `/etc/default/grub` on GRUB, `loader.conf` and
+//! `/etc/kernel/cmdline` on systemd-boot. A parameter change queues only
+//! the words it adds and removes.
 
+mod default;
 pub mod edit;
 mod flags;
 mod picture;
@@ -12,19 +14,19 @@ pub mod view;
 
 use std::sync::LazyLock;
 
+pub(crate) use default::{default_queued, set_default};
 pub use flags::Flag;
 pub(crate) use flags::free_parameters;
 pub use picture::PictureSource;
-pub use recheck::recheck;
-pub(crate) use recheck::recheck_grub;
+pub(crate) use recheck::{recheck, recheck_grub};
 pub(crate) use sdboot::is_protected;
 pub use sdboot::{kernel, kernel_default, set_loader, wanted_loader};
 use toolbox_plan::{
     DefaultEntry, GrubKey, GrubPicture, GrubSetting, GrubState, GrubThemeFile, GrubTimeout,
-    KernelParameter, KernelParameters, KnownPackage, MenuEntryId, PackageName, PlymouthTheme,
-    Toggle,
+    KernelParameter, KernelParameters, KnownPackage, MenuEntryId, PackageName, ParametersChange,
+    ParametersChangeError, PlymouthTheme, Toggle,
 };
-use toolbox_state::boot::{CurrentGrub, Machine, PlymouthState};
+use toolbox_state::boot::{BootLoader, CurrentGrub, Machine, PlymouthState};
 use toolbox_state::parts::InstalledPackages;
 use toolbox_text::OutsideText;
 
@@ -34,7 +36,7 @@ use crate::{ChangeSet, Single, Snapshot};
 /// The fallback of a remembered default: GRUB's first entry.
 pub const FIRST_ENTRY: &str = "0";
 
-pub static PLYMOUTH_PACKAGE: LazyLock<PackageName> =
+static PLYMOUTH_PACKAGE: LazyLock<PackageName> =
     LazyLock::new(|| const { KnownPackage::new("plymouth") }.name());
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, strum::IntoStaticStr, strum::EnumIter)]
@@ -42,7 +44,8 @@ pub static PLYMOUTH_PACKAGE: LazyLock<PackageName> =
 pub enum Refusal {
     /// No `/etc/default/grub`, so GRUB is not the boot loader.
     Unavailable,
-    /// Quotes or a `$` cannot be written back word for word, so the page leaves the line alone.
+    /// Quotes or a `$` cannot be written back word for word, so the page
+    /// leaves the line alone.
     CustomCommandLine,
     TooManyParameters,
     UnknownTheme,
@@ -50,6 +53,12 @@ pub enum Refusal {
     NoKernelCmdline,
     /// [`Refusal::CustomCommandLine`] of `/etc/kernel/cmdline`.
     CustomKernelCmdline,
+    /// GRUB boots the entry booted last, so the page offers no default
+    /// entry until remembering is off.
+    Remembers,
+    /// The entry leaves the menu with its kernel, which waits for its
+    /// removal.
+    KernelLeaving,
     /// See [`is_protected`].
     ProtectedParameter,
 }
@@ -59,11 +68,12 @@ pub struct Shown {
     pub default: Result<DefaultEntry, OutsideText>,
     /// GRUB boots the entry it booted last.
     pub remember: bool,
+    /// `None` when the file's value is no number.
     pub timeout: Option<GrubTimeout>,
     /// `None` when the page leaves the command line alone.
     pub parameters: Option<KernelParameters>,
-    pub submenus: bool,
-    pub os_prober: bool,
+    pub submenus: Toggle,
+    pub os_prober: Toggle,
     /// `None` for no picture at all.
     pub background: Option<Result<GrubPicture, OutsideText>>,
     /// The page cannot take the theme's picture away.
@@ -89,8 +99,8 @@ pub fn shown(snapshot: &Snapshot, changes: &ChangeSet) -> Option<Shown> {
         remember: state.save_default.is_on(),
         timeout: state.timeout,
         parameters: state.kernel_parameters.clone().ok(),
-        submenus: state.submenus.is_on(),
-        os_prober: state.os_prober.is_on(),
+        submenus: state.submenus,
+        os_prober: state.os_prober,
         background: state.shown_background().cloned(),
         background_source: PictureSource::of(state.background_is_from_theme()),
         theme: state.theme.clone(),
@@ -100,10 +110,12 @@ pub fn shown(snapshot: &Snapshot, changes: &ChangeSet) -> Option<Shown> {
         match setting {
             GrubSetting::Default(entry) => shown.default = Ok(entry),
             GrubSetting::Timeout(timeout) => shown.timeout = Some(timeout),
-            GrubSetting::KernelParameters(list) => shown.parameters = Some(list),
-            GrubSetting::Submenus(on) => shown.submenus = on.is_on(),
+            GrubSetting::KernelParameters(change) => {
+                shown.parameters = change.on(state.kernel_parameters.as_ref().ok()).ok();
+            }
+            GrubSetting::Submenus(on) => shown.submenus = on,
             GrubSetting::SaveDefault(on) => shown.remember = on.is_on(),
-            GrubSetting::OsProber(on) => shown.os_prober = on.is_on(),
+            GrubSetting::OsProber(on) => shown.os_prober = on,
             GrubSetting::Background(picture) => {
                 shown.background_source =
                     PictureSource::of(picture.is_none() && state.menu_picture.is_some());
@@ -142,9 +154,8 @@ pub(crate) fn set_remember(
     changes: &mut ChangeSet,
     snapshot: &Snapshot,
 ) -> Result<(), Refusal> {
-    let on = wish.is_on();
     let state = grub(snapshot)?;
-    let default = if on {
+    let default = if wish.is_on() {
         DefaultEntry::Saved
     } else {
         match &state.default {
@@ -153,35 +164,34 @@ pub(crate) fn set_remember(
         }
     };
 
-    set(
-        GrubSetting::SaveDefault(Toggle::from_on(on)),
-        changes,
-        snapshot,
-    )?;
+    set(GrubSetting::SaveDefault(wish), changes, snapshot)?;
     set(GrubSetting::Default(default), changes, snapshot)
 }
 
 /// # Errors
 ///
-/// [`Refusal::Unavailable`] without the file,
-/// [`Refusal::CustomCommandLine`] when the page leaves the line alone.
-pub fn parameters(snapshot: &Snapshot, changes: &ChangeSet) -> Result<KernelParameters, Refusal> {
-    if sdboot::is_sdboot(snapshot) {
+/// [`Refusal::Unavailable`] or [`Refusal::NoKernelCmdline`] without the boot
+/// loader's file, [`Refusal::CustomCommandLine`] or
+/// [`Refusal::CustomKernelCmdline`] when the page leaves the line alone, and
+/// [`Refusal::TooManyParameters`] when the queued words no longer fit.
+fn parameters(snapshot: &Snapshot, changes: &ChangeSet) -> Result<KernelParameters, Refusal> {
+    if BootLoader::is_sdboot(snapshot) {
         return sdboot::parameters(snapshot, changes);
     }
 
     let state = grub(snapshot)?;
 
+    let now = state.kernel_parameters.as_ref().ok();
+
     if let Some(GrubSetting::KernelParameters(queued)) =
         GrubDefaults::queued(changes, GrubKey::KernelParameters)
     {
-        return Ok(queued);
+        return queued
+            .on(now)
+            .map_err(|error| refused(error, Refusal::CustomCommandLine));
     }
 
-    state
-        .kernel_parameters
-        .clone()
-        .map_err(|_written| Refusal::CustomCommandLine)
+    now.cloned().ok_or(Refusal::CustomCommandLine)
 }
 
 /// # Errors
@@ -192,11 +202,39 @@ pub(crate) fn add_parameter(
     changes: &mut ChangeSet,
     snapshot: &Snapshot,
 ) -> Result<(), Refusal> {
-    let list = parameters(snapshot, changes)?
-        .with(parameter)
-        .map_err(|_full| Refusal::TooManyParameters)?;
+    let list = parameters(snapshot, changes)?;
+    let list = with(list, parameter, snapshot)?;
 
-    set_parameters(list, changes, snapshot)
+    set_parameters(&list, changes, snapshot)
+}
+
+/// A parameter the system's line has goes back to its place there, so
+/// taking it off and putting it on again leaves nothing queued.
+fn with(
+    list: KernelParameters,
+    parameter: KernelParameter,
+    snapshot: &Snapshot,
+) -> Result<KernelParameters, Refusal> {
+    list.with_as_in(parameter, line(snapshot)?)
+        .map_err(|_full| Refusal::TooManyParameters)
+}
+
+/// The system's own line.
+///
+/// # Errors
+///
+/// As [`parameters`].
+fn line(snapshot: &Snapshot) -> Result<&KernelParameters, Refusal> {
+    kernel(snapshot).map_or_else(
+        || {
+            let line = grub(snapshot)?.kernel_parameters.as_ref();
+            line.map_err(|_custom| Refusal::CustomCommandLine)
+        },
+        |kernel| {
+            let line = kernel.cmdline.parameters.as_ref();
+            line.ok_or(Refusal::CustomKernelCmdline)
+        },
+    )
 }
 
 /// # Errors
@@ -210,27 +248,38 @@ pub(crate) fn remove_parameter(
 ) -> Result<(), Refusal> {
     let list = parameters(snapshot, changes)?;
 
-    if sdboot::is_sdboot(snapshot) && is_protected(parameter) {
+    if BootLoader::is_sdboot(snapshot) && is_protected(parameter) {
         return Err(Refusal::ProtectedParameter);
     }
 
-    set_parameters(list.without(parameter), changes, snapshot)
+    set_parameters(&list.removing(parameter), changes, snapshot)
 }
 
-fn set_parameters(
-    list: KernelParameters,
-    changes: &mut ChangeSet,
-    snapshot: &Snapshot,
-) -> Result<(), Refusal> {
-    if sdboot::is_sdboot(snapshot) {
-        SdBootKernelDomain::want(changes, KernelSetting::Parameters(list), snapshot);
-        Ok(())
-    } else {
-        set(GrubSetting::KernelParameters(list), changes, snapshot)
+const fn refused(error: ParametersChangeError, custom: Refusal) -> Refusal {
+    match error {
+        ParametersChangeError::Custom => custom,
+        ParametersChangeError::Invalid(_) => Refusal::TooManyParameters,
     }
 }
 
-/// The splash also queues the Plymouth package while it is missing, and takes that back when the splash goes off.
+/// Queues the words that turn the system's line into `list`.
+fn set_parameters(
+    list: &KernelParameters,
+    changes: &mut ChangeSet,
+    snapshot: &Snapshot,
+) -> Result<(), Refusal> {
+    let change = ParametersChange::between(line(snapshot)?, list);
+
+    if kernel(snapshot).is_some() {
+        SdBootKernelDomain::want(changes, KernelSetting::Parameters(change), snapshot);
+        Ok(())
+    } else {
+        set(GrubSetting::KernelParameters(change), changes, snapshot)
+    }
+}
+
+/// The splash also queues the Plymouth package while it is missing, and
+/// takes that back when the splash goes off.
 ///
 /// # Errors
 ///
@@ -241,19 +290,26 @@ pub(crate) fn set_flag(
     changes: &mut ChangeSet,
     snapshot: &Snapshot,
 ) -> Result<(), Refusal> {
-    let on = wish.is_on();
     let current = parameters(snapshot, changes)?;
-    let list = if on {
-        // Secondary spellings give way to the canonical one, which stays
-        // where `with` found it.
-        flag.unified(current)
-            .with(flag.kernel_parameter().clone())
-            .map_err(|_full| Refusal::TooManyParameters)?
+    let list = if wish.is_on() {
+        let own: Vec<_> = line(snapshot)?
+            .iter()
+            .filter(|word| !flag.is_set(&current) && flag.matches(word.as_str()))
+            .cloned()
+            .collect();
+
+        if own.is_empty() {
+            let unified = flag.unified(current);
+            with(unified, flag.kernel_parameter().clone(), snapshot)?
+        } else {
+            own.into_iter()
+                .try_fold(current, |list, word| with(list, word, snapshot))?
+        }
     } else {
         flag.stripped(current)
     };
 
-    set_parameters(list, changes, snapshot)?;
+    set_parameters(&list, changes, snapshot)?;
 
     if flag == Flag::Splash {
         want_plymouth(wish, changes, snapshot);
@@ -265,7 +321,7 @@ pub(crate) fn set_flag(
 /// # Errors
 ///
 /// [`Refusal::UnknownTheme`] unless Plymouth has that theme installed.
-pub fn set_plymouth_theme(
+fn set_plymouth_theme(
     theme: PlymouthTheme,
     changes: &mut ChangeSet,
     snapshot: &Snapshot,
@@ -274,7 +330,7 @@ pub fn set_plymouth_theme(
         return Err(Refusal::UnknownTheme);
     }
 
-    if sdboot::is_sdboot(snapshot) {
+    if BootLoader::is_sdboot(snapshot) {
         SdBootKernelDomain::want(changes, KernelSetting::PlymouthTheme(theme), snapshot);
     } else {
         changes.want::<PlymouthThemes>(Single, theme, snapshot);
@@ -293,7 +349,8 @@ pub fn plymouth_queued(changes: &ChangeSet) -> bool {
     changes.wish::<Packages>(&PLYMOUTH_PACKAGE) == Some(&Toggle::On)
 }
 
-/// Without the installed package list nothing is queued, and the page reports Plymouth as missing.
+/// Without the installed package list nothing is queued, and the page
+/// reports Plymouth as missing.
 fn want_plymouth(wish: Toggle, changes: &mut ChangeSet, snapshot: &Snapshot) {
     let Some(installed) = snapshot.part::<InstalledPackages>() else {
         return;

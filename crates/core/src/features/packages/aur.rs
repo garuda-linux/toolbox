@@ -1,8 +1,8 @@
 //! The Packages page's AUR list and how its rows stand against the queue.
 //!
-//! The search looks in names, descriptions and keywords and orders the
-//! way people look for a package. Installs are paru builds, removals are
-//! the packages domain's.
+//! The search looks in names, descriptions and keywords. Installs are builds of
+//! the AUR domain, on the split path or by paru, removals are the packages
+//! domain's.
 
 pub mod build;
 #[cfg(test)]
@@ -16,13 +16,16 @@ use toolbox_state::aur::{AurIndex, AurPackage, AurRoute, RouteKind};
 use toolbox_state::parts::InstalledPackages;
 use toolbox_text::OutsideText;
 
+use super::clash;
+pub use super::clash::{Room, make_room};
 use super::graph::dependency_name;
 use super::list::RowState;
 use super::queue::{Refusal, part_for};
 use crate::domains::{AurPackages, AurWish, BuildOrder, Packages, queued_builds};
 use crate::features::search::ranked::Rank as SearchRank;
 use crate::features::search::{Needle, folded};
-use crate::features::{Refused, drop_refused};
+use crate::features::toggles::Subject;
+use crate::features::{Refused, Rejected, Why, reject_refused};
 use crate::{ChangeSet, Snapshot};
 
 /// The dump with its texts folded once, so a keystroke compares without
@@ -36,8 +39,8 @@ pub struct AurCatalog {
     popular: Vec<usize>,
 }
 
-/// The names of the AUR's copy, a part the window adds to its snapshot
-/// once it read the copy, for [`recheck`] and the conflicts of [`toggle`].
+/// The names and conflicts of the AUR's copy, a part added to the snapshot once
+/// the copy is read, for [`recheck`] and the conflicts of [`toggle`].
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct AurNames {
     pub names: BTreeSet<PackageName>,
@@ -47,14 +50,6 @@ pub struct AurNames {
 }
 
 impl toolbox_state::Part for AurNames {}
-
-/// How a name stands against the search, the best first.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-enum Rank {
-    Exact,
-    Starts,
-    Elsewhere,
-}
 
 impl AurCatalog {
     /// Folding a hundred thousand texts takes a while, so this runs where
@@ -165,33 +160,19 @@ impl AurCatalog {
         })
     }
 
-    /// The places in [`AurCatalog::entries`] that `search` matches: the
-    /// exact name first, then names that start with it, then the rest,
-    /// each part the most popular first.
+    /// The places in [`AurCatalog::entries`] that `search` matches, in
+    /// the order of [`SearchRank`], each rank the most popular first.
+    /// Without a search every package, the most popular first.
     pub fn view(&self, search: &str) -> Vec<usize> {
         let needle = Needle::new(search);
-        let wanted = needle.as_str();
-        let (mut exact, mut starts, mut elsewhere) = (Vec::new(), Vec::new(), Vec::new());
 
-        for &place in &self.popular {
-            let (Some(name), Some(text)) = (self.names.get(place), self.texts.get(place)) else {
-                continue;
-            };
-
-            if text.contains(wanted) {
-                let part = match rank(name, wanted) {
-                    Rank::Exact => &mut exact,
-                    Rank::Starts => &mut starts,
-                    Rank::Elsewhere => &mut elsewhere,
-                };
-
-                part.push(place);
-            }
+        if needle.is_empty() {
+            return self.popular.clone();
         }
 
-        exact.extend(starts);
-        exact.extend(elsewhere);
-        exact
+        let mut hits: Vec<(SearchRank, usize)> = self.ranked(&needle).collect();
+        hits.sort_by_key(|(rank, _)| *rank);
+        hits.into_iter().map(|(_, place)| place).collect()
     }
 }
 
@@ -201,18 +182,6 @@ fn keywords(keywords: &[OutsideText]) -> String {
         .map(OutsideText::as_str)
         .collect::<Vec<_>>()
         .join("\n")
-}
-
-fn rank(name: &str, wanted: &str) -> Rank {
-    if wanted.is_empty() {
-        Rank::Elsewhere
-    } else if name == wanted {
-        Rank::Exact
-    } else if name.starts_with(wanted) {
-        Rank::Starts
-    } else {
-        Rank::Elsewhere
-    }
 }
 
 /// How `package` of the AUR list stands: installed as the snapshot says,
@@ -240,31 +209,50 @@ pub fn row_state(package: &PackageName, snapshot: &Snapshot, changes: &ChangeSet
 ///
 /// # Errors
 ///
-/// [`Refusal::Unread`] while the installed packages are not known.
+/// [`Refusal::Unread`] while the installed packages are not known, or why
+/// the build cannot go together with an installed package or another change.
 pub fn toggle(
     package: &PackageName,
     wish: Toggle,
     snapshot: &Snapshot,
     changes: &mut ChangeSet,
-) -> Result<(), Refused<Refusal, PackageName>> {
+) -> Result<(), Refused<Refusal, Subject>> {
     let installed = part_for::<InstalledPackages>(snapshot, package)?
         .0
         .contains(package);
 
+    let mut next = changes.clone();
     match (wish, installed) {
-        (Toggle::On, true) => changes.remove::<Packages>(package),
+        (Toggle::On, true) => next.remove::<Packages>(package),
         (Toggle::On, false) => {
-            let queued = build_wish(package, snapshot)?;
-            changes.want::<AurPackages>(package.clone(), queued, snapshot);
+            let queued = build_wish(package, snapshot, changes)?;
+            next.want::<AurPackages>(package.clone(), queued, snapshot);
         }
         (Toggle::Off, true) => {
             super::queue::may_remove(package, changes, snapshot)?;
-            changes.want::<Packages>(package.clone(), Toggle::Off, snapshot);
+            next.want::<Packages>(package.clone(), Toggle::Off, snapshot);
         }
-        (Toggle::Off, false) => changes.remove::<AurPackages>(package),
+        (Toggle::Off, false) => next.remove::<AurPackages>(package),
     }
 
-    Ok(())
+    clash::commit(changes, next, snapshot)
+}
+
+/// What [`toggle`] checks before it queues a build, for a page that asks
+/// a question first: a build that is refused is not asked about.
+///
+/// # Errors
+///
+/// As [`toggle`] of a package that is not installed.
+pub fn may_build(
+    package: &PackageName,
+    snapshot: &Snapshot,
+    changes: &ChangeSet,
+) -> Result<(), Refused<Refusal, Subject>> {
+    let wish = build_wish(package, snapshot, changes)?;
+    let mut next = changes.clone();
+    next.want::<AurPackages>(package.clone(), wish, snapshot);
+    clash::allowed(changes, &next, snapshot)
 }
 
 /// Whether a new AUR build takes the split path: the helper accepts the
@@ -279,14 +267,16 @@ pub fn takes_split_path(snapshot: &Snapshot) -> bool {
 /// not read.
 pub fn route_refusal(snapshot: &Snapshot) -> Option<RouteKind> {
     match snapshot.part::<AurRoute>() {
-        Some(AurRoute::Refused { kind, detail: _ }) => Some(*kind),
+        Some(AurRoute::Refused(kind)) => Some(*kind),
         Some(AurRoute::Accepted) | None => None,
     }
 }
 
 /// The wish a new build of `package` queues: the split path when the helper
 /// accepts the route, else paru's own build. Only the split path checks
-/// conflicts, as paru asks the user itself when a conflict comes up.
+/// conflicts, as paru asks the user itself when a conflict comes up. A
+/// package that is queued for removal is no conflict: it goes before the
+/// build is installed.
 ///
 /// # Errors
 ///
@@ -296,24 +286,18 @@ pub fn route_refusal(snapshot: &Snapshot) -> Option<RouteKind> {
 fn build_wish(
     package: &PackageName,
     snapshot: &Snapshot,
-) -> Result<AurWish, Refused<Refusal, PackageName>> {
+    changes: &ChangeSet,
+) -> Result<AurWish, Refused<Refusal, Subject>> {
     match snapshot.part::<AurRoute>() {
         None => Err(Refusal::Unread.of(package)),
-        Some(AurRoute::Refused { kind: _, detail: _ }) => Ok(AurWish::Paru),
+        Some(AurRoute::Refused(_)) => Ok(AurWish::Paru),
         Some(AurRoute::Accepted) => {
-            let names = part_for::<AurNames>(snapshot, package)?;
+            part_for::<AurNames>(snapshot, package)?;
+            part_for::<InstalledPackages>(snapshot, package)?;
 
-            let installed = part_for::<InstalledPackages>(snapshot, package)?;
-
-            let conflict = names
-                .conflicts
-                .get(package)
-                .and_then(|conflicts| conflicts.iter().find(|name| installed.0.contains(*name)));
-
-            conflict.map_or(
-                Ok(AurWish::Waiting),
-                |with| Err(Refusal::Conflicts.of(with)),
-            )
+            clash::rival_of_build(package, changes, snapshot).map_or(Ok(AurWish::Waiting), |with| {
+                Err(Refusal::Conflicts.of(&with))
+            })
         }
     }
 }
@@ -342,33 +326,54 @@ pub fn needing_orders(changes: &ChangeSet) -> Vec<PackageName> {
     queued_builds(changes, AurWish::is_split)
 }
 
+/// Whether the queued build `wish` of `package` can run, once the snapshot
+/// holds the AUR's names. Paru asks about a conflict itself, so only a
+/// split build counts.
+///
+/// # Errors
+///
+/// [`Refusal::NotOffered`] for a name the AUR's copy lacks,
+/// [`Refusal::Conflicts`] for an installed package in the way.
+pub fn may_run(
+    package: &PackageName,
+    wish: &AurWish,
+    snapshot: &Snapshot,
+    changes: &ChangeSet,
+) -> Result<(), Refused<Refusal, Subject>> {
+    let known = snapshot
+        .part::<AurNames>()
+        .is_none_or(|names| names.names.contains(package));
+
+    if !known {
+        return Err(Refusal::NotOffered.of(package));
+    }
+
+    match build_wish(package, snapshot, changes) {
+        Err(refused) if wish.is_split() && refused.refusal == Refusal::Conflicts => Err(refused),
+        Ok(_) | Err(_) => Ok(()),
+    }
+}
+
 /// Holds a queued AUR build from the session bus or a saved file to what a
 /// click checks. `None` until the snapshot holds the copy's names.
 ///
 /// A name the AUR's copy lacks is dropped, and so is a split build that
 /// conflicts with an installed package. A build that waits for an order
 /// under a refused route becomes paru's.
-pub fn recheck(changes: &mut ChangeSet, snapshot: &Snapshot) -> Option<usize> {
-    let names = snapshot.part::<AurNames>()?;
+pub(crate) fn recheck(changes: &mut ChangeSet, snapshot: &Snapshot) -> Option<Vec<Rejected>> {
+    snapshot.part::<AurNames>()?;
 
-    let dropped = drop_refused::<AurPackages>(changes, "AUR build", |item, wish, _| {
-        if !names.names.contains(item) {
-            return Some("the AUR has no such package");
-        }
+    let dropped = reject_refused::<AurPackages>(changes, |item, wish, changes| {
+        let refused = may_run(item, wish, snapshot, changes).err()?;
 
-        let split = wish.is_split();
-        let conflicts = matches!(
-            build_wish(item, snapshot),
-            Err(refused) if refused.refusal == Refusal::Conflicts
-        );
-
-        (split && conflicts).then_some("it conflicts with an installed package")
+        Some(if refused.refusal == Refusal::Conflicts {
+            Why::of(refused.refusal, refused.subject.as_str())
+        } else {
+            Why::text("changes-why-aur-gone", item.as_str())
+        })
     });
 
-    if matches!(
-        snapshot.part::<AurRoute>(),
-        Some(AurRoute::Refused { kind: _, detail: _ })
-    ) {
+    if matches!(snapshot.part::<AurRoute>(), Some(AurRoute::Refused(_))) {
         for package in needing_orders(changes) {
             changes.want::<AurPackages>(package, AurWish::Paru, snapshot);
         }

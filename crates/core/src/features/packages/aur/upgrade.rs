@@ -19,7 +19,7 @@ use crate::domains::BuildOrder;
 
 /// The path an AUR upgrade takes.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub enum UpgradePath {
+enum UpgradePath {
     /// Nothing is outdated, so no AUR step is planned.
     UpToDate,
     /// paru upgrades in the Console, and the user answers its questions.
@@ -28,11 +28,9 @@ pub enum UpgradePath {
     Split(Vec<PackageName>),
 }
 
-/// The AUR steps of an upgrade and the path they take. A split path whose
-/// orders are not all read takes paru's path instead.
+/// The AUR steps of an upgrade.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct AurUpgrade {
-    pub path: UpgradePath,
     pub actions: Vec<PlannedAction>,
 }
 
@@ -88,7 +86,7 @@ impl Awaiting {
 /// `outdated` is `None` while that list is not read. The split path needs
 /// the helper's accepted route and the installed packages, as the install
 /// path does.
-pub(crate) fn upgrade_path(snapshot: &Snapshot, outdated: Option<&[PackageName]>) -> UpgradePath {
+fn upgrade_path(snapshot: &Snapshot, outdated: Option<&[PackageName]>) -> UpgradePath {
     let split_ready = takes_split_path(snapshot) && snapshot.part::<InstalledPackages>().is_some();
 
     match outdated {
@@ -112,27 +110,18 @@ pub fn start(snapshot: &Snapshot, outdated: Option<&[PackageName]>) -> Start {
 ///
 /// `orders` holds the build orders read for a split path, and `None` when
 /// one of them could not be read.
-pub(crate) fn plan_upgrade(path: UpgradePath, orders: Option<&[BuildOrder]>) -> AurUpgrade {
-    match path {
-        UpgradePath::UpToDate => AurUpgrade {
-            path: UpgradePath::UpToDate,
-            actions: Vec::new(),
-        },
+fn plan_upgrade(path: UpgradePath, orders: Option<&[BuildOrder]>) -> AurUpgrade {
+    let paru = || vec![PlannedAction::User(UserAction::UpgradeAur)];
+
+    let actions = match path {
+        UpgradePath::UpToDate => Vec::new(),
         UpgradePath::Paru => paru(),
         UpgradePath::Split(names) => orders
             .and_then(|orders| split_steps(&names, orders))
-            .map_or_else(paru, |actions| AurUpgrade {
-                path: UpgradePath::Split(names),
-                actions,
-            }),
-    }
-}
+            .unwrap_or_else(paru),
+    };
 
-fn paru() -> AurUpgrade {
-    AurUpgrade {
-        path: UpgradePath::Paru,
-        actions: vec![PlannedAction::User(UserAction::UpgradeAur)],
-    }
+    AurUpgrade { actions }
 }
 
 /// The builder's steps for `names`, or `None` when the split path cannot take
@@ -162,7 +151,5 @@ fn split_steps(names: &[PackageName], orders: &[BuildOrder]) -> Option<Vec<Plann
         .map(|order| order.order.clone())
         .collect();
 
-    build::plan(names, &relevant, run, &installed)
-        .ok()
-        .map(|planned| planned.actions)
+    build::plan(names, &relevant, run, &installed).ok()
 }

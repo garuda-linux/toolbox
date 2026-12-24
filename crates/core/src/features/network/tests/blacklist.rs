@@ -7,8 +7,9 @@ use toolbox_state::network::drivers::ModuleFacts;
 use super::drivers::{BROADCOM_FILE, OWN_FILE, entry, facts, module};
 use crate::domains::ModuleBlacklist;
 use crate::features::network::{
-    DriverDetail, DriverRow, driver_rows, recheck_blacklist, set_blacklisted,
+    DriverDetail, DriverRow, Refusal, driver_rows, recheck_blacklist, set_blacklisted,
 };
+use crate::test_support::count;
 use crate::{ChangeSet, Snapshot};
 
 fn driver<'rows>(rows: &'rows [DriverRow], name: &str) -> &'rows DriverRow {
@@ -90,7 +91,7 @@ fn a_restored_blacklist_of_a_module_only_another_file_lists_is_dropped() {
 
     changes.want::<ModuleBlacklist>(module("b43"), Toggle::On, &Snapshot::default());
 
-    assert_eq!(recheck_blacklist(&mut changes, &state), Some(1));
+    assert_eq!(count(recheck_blacklist(&mut changes, &state)), Some(1));
     assert!(changes.is_empty());
 }
 
@@ -101,7 +102,7 @@ fn a_restored_blacklist_of_an_own_entry_keeps_its_wish() {
 
     changes.want::<ModuleBlacklist>(module("b43"), Toggle::On, &Snapshot::default());
 
-    assert_eq!(recheck_blacklist(&mut changes, &state), Some(0));
+    assert_eq!(count(recheck_blacklist(&mut changes, &state)), Some(0));
     assert_eq!(changes.len(), 1);
 }
 
@@ -112,7 +113,7 @@ fn a_restored_blacklist_change_is_rescanned_with_the_facts_it_has() {
 
     changes.want::<ModuleBlacklist>(module("b43"), Toggle::Off, &Snapshot::default());
 
-    assert_eq!(recheck_blacklist(&mut changes, &state), Some(1));
+    assert_eq!(count(recheck_blacklist(&mut changes, &state)), Some(1));
     assert!(changes.is_empty());
 }
 
@@ -147,6 +148,37 @@ fn a_restored_dash_spelling_is_one_item_with_the_underscore_one_and_is_dropped()
     changes.want::<ModuleBlacklist>(module("iwl_wifi"), Toggle::On, &Snapshot::default());
 
     assert_eq!(changes.len(), 1);
-    assert_eq!(recheck_blacklist(&mut changes, &state), Some(1));
+    assert_eq!(count(recheck_blacklist(&mut changes, &state)), Some(1));
     assert!(changes.is_empty());
+}
+
+#[test]
+fn only_a_listed_driver_is_blacklisted_or_allowed() {
+    let facts = facts(vec![entry("zz_gone", OWN_FILE)]);
+    let snapshot = Snapshot::default();
+    let mut changes = ChangeSet::default();
+
+    for name in ["btrfs", "zz_nonexistent"] {
+        for wish in [Toggle::On, Toggle::Off] {
+            assert_eq!(
+                set_blacklisted(&module(name), wish, &facts, &mut changes, &snapshot),
+                Err(Refusal::NotListed)
+            );
+        }
+    }
+
+    assert!(changes.is_empty());
+
+    set_blacklisted(
+        &module("zz_gone"),
+        Toggle::Off,
+        &facts,
+        &mut changes,
+        &snapshot,
+    )
+    .unwrap();
+    assert_eq!(
+        changes.wish::<ModuleBlacklist>(&module("zz_gone")),
+        Some(&Toggle::Off)
+    );
 }

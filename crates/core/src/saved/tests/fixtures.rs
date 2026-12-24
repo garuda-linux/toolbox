@@ -111,10 +111,13 @@ fn every_saved_fixture_restores_and_saves_the_same() {
 
         let problems = domains.restore(&mut changes, &saved, &Snapshot::default());
 
-        assert_eq!(problems, [], "{id}");
+        assert!(problems.is_empty(), "{id}: {problems:?}");
         assert!(changes.holds(id), "{id}");
         assert_eq!(
-            serde_json::to_string_pretty(&changes.to_saved()).unwrap() + "\n",
+            format!(
+                "{}\n",
+                serde_json::to_string_pretty(&changes.to_saved()).unwrap()
+            ),
             *text,
             "{id}"
         );

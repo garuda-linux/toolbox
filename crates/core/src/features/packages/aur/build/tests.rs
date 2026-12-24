@@ -14,8 +14,8 @@ use toolbox_plan::{
 use toolbox_state::aur::order::{AurOrder, Role, parse_order};
 use toolbox_state::testing::aur::order::OCTOPI_GIT_STDOUT;
 
-use super::{BuildPlan, MissingOrderError, plan};
-use crate::test_support::package;
+use super::{MissingOrderError, plan};
+use crate::test_support::{package, packages};
 
 /// `paru -Po --aur octopi-git` as parsed.
 fn octopi() -> AurOrder {
@@ -48,10 +48,6 @@ fn none() -> BTreeSet<PackageName> {
     BTreeSet::new()
 }
 
-fn installed(names: &[&str]) -> BTreeSet<PackageName> {
-    names.iter().map(|name| package(name)).collect()
-}
-
 fn queued(names: &[&str]) -> Vec<PackageName> {
     names.iter().map(|name| package(name)).collect()
 }
@@ -61,7 +57,7 @@ fn targets(names: &[&str]) -> TargetList<PackageName> {
 }
 
 /// The plan of `names` queued over `orders`, with no package installed.
-fn plan_of(names: &[&str], orders: &[AurOrder]) -> BuildPlan {
+fn plan_of(names: &[&str], orders: &[AurOrder]) -> Vec<PlannedAction> {
     plan(&queued(names), orders, &run(), &none()).unwrap()
 }
 
@@ -129,20 +125,6 @@ fn remove_make_dependencies(names: Vec<PackageName>) -> PlannedAction {
     root(RootAction::RemoveMakeDependencies {
         packages: TargetList::new(names).unwrap(),
     })
-}
-
-fn is_review(action: &PlannedAction) -> bool {
-    matches!(
-        action,
-        PlannedAction::User(UserAction::ReviewAur { bases: _ })
-    )
-}
-
-fn is_removal(action: &PlannedAction) -> bool {
-    matches!(
-        action,
-        PlannedAction::Root(RootAction::RemoveMakeDependencies { packages: _ })
-    )
 }
 
 fn install_dependencies(packages: TargetList<PackageName>) -> PlannedAction {

@@ -1,11 +1,13 @@
 //! The Kernels page: the kernels to list, the one that runs and what a
 //! click queues.
 //!
-//! A kernel is a `linux*` package with a `-headers` package of the same
-//! version in the same repository. That leaves out `linux-firmware`,
-//! `linux-api-headers`, the docs and the tools.
+//! An offered kernel is a `linux*` package with a `-headers` package of the
+//! same version in the same repository. That leaves out `linux-firmware`,
+//! `linux-api-headers`, the docs and the tools. An installed one also counts
+//! with a modules folder or with its headers installed.
 
 mod edits;
+mod headers;
 mod names;
 #[cfg(test)]
 mod tests;
@@ -21,12 +23,15 @@ use toolbox_state::kernels::{
 use toolbox_state::packages::Origin;
 use toolbox_text::OutsideText;
 
-pub(crate) use self::edits::{build_release, builds_for};
+pub(crate) use self::edits::{build_release, builds_for, follow};
+use self::edits::{package_rule, unqueue};
 pub use self::edits::{set_builds, set_headers};
+pub use self::headers::{HeadersRefusal, headers_refusal, install_missing_headers, lacks_headers};
 use self::names::{PREFIX, flavour_match, headers_of, is_base, priority};
 use crate::domains::Packages;
-use crate::features::packages::queue;
-use crate::features::{RefusalText as _, Refused};
+use crate::features::packages::{clash, queue};
+use crate::features::toggles::Subject;
+use crate::features::{Refused, Rejected, Why, boot, reject};
 use crate::{ChangeSet, Snapshot};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -38,7 +43,11 @@ pub struct Kernel {
     pub version: String,
     pub description: OutsideText,
     pub installed: Option<String>,
+    /// The headers are installed in the kernel's own version: dkms builds
+    /// against no other.
     pub headers_installed: bool,
+    /// A repository offers the headers in some version.
+    pub headers_offered: bool,
 }
 
 impl Kernel {
@@ -57,6 +66,7 @@ impl Kernel {
             description,
             installed: None,
             headers_installed: false,
+            headers_offered: false,
         }
     }
 }
@@ -76,6 +86,8 @@ pub enum Refusal {
     RunningUnknown,
     /// Without any kernel the system does not boot.
     LastKernel,
+    /// Its own boot entry waits to become the default.
+    DefaultQueued,
     /// The rule every package removal meets, such as a protected
     /// dependency the removal would take along.
     Package(queue::Refusal),
@@ -87,9 +99,9 @@ impl Kernel {
     }
 }
 
-/// The kernels to list: installed ones first, each group with the offered
-/// ones in repository order before those no repository offers.
-pub fn kernels(packages: &LinuxPackages, releases: &KernelReleases) -> Vec<Kernel> {
+/// The kernels to list: installed ones first, each group with those offered
+/// with their headers in repository order before the rest.
+fn kernels(packages: &LinuxPackages, releases: &KernelReleases) -> Vec<Kernel> {
     let installed: HashMap<&PackageName, &LocalPackage> = packages
         .local
         .iter()
@@ -119,21 +131,39 @@ pub fn kernels(packages: &LinuxPackages, releases: &KernelReleases) -> Vec<Kerne
         };
 
         if releases.0.contains_key(&package.name) || installed.contains_key(&headers) {
+            let synced = alone(&packages.sync, &package.name);
+            let (origin, version, description) = synced.map_or(
+                (Origin::Foreign, &package.version, &package.description),
+                |synced| {
+                    (
+                        Origin::Repository(synced.repo.clone()),
+                        &synced.version,
+                        &synced.description,
+                    )
+                },
+            );
+
             kernels.push(Kernel::new(
                 package.name.clone(),
                 headers,
-                Origin::Foreign,
-                package.version.clone(),
-                package.description.clone(),
+                origin,
+                version.clone(),
+                description.clone(),
             ));
         }
     }
 
     for kernel in &mut kernels {
+        kernel.headers_offered = packages
+            .sync
+            .iter()
+            .any(|package| package.name == kernel.headers);
         kernel.installed = installed
             .get(&kernel.name)
             .map(|package| package.version.clone());
-        kernel.headers_installed = installed.contains_key(&kernel.headers);
+        kernel.headers_installed = installed
+            .get(&kernel.headers)
+            .is_some_and(|headers| Some(&headers.version) == kernel.installed.as_ref());
     }
 
     kernels.sort_by_key(|kernel| !kernel.is_installed());
@@ -143,12 +173,13 @@ pub fn kernels(packages: &LinuxPackages, releases: &KernelReleases) -> Vec<Kerne
 /// `None` without the kernel packages: pacman's databases were not read.
 pub fn kernels_of(snapshot: &Snapshot) -> Option<(Vec<Kernel>, Option<PackageName>)> {
     let listed = kernels(snapshot.part::<LinuxPackages>()?, releases_of(snapshot));
-    let booted = snapshot
-        .part::<RunningKernel>()
-        .and_then(|booted| running(booted, &listed))
-        .map(|kernel| kernel.name.clone());
+    let booted = booted(snapshot, &listed).map(|kernel| kernel.name.clone());
 
     Some((listed, booted))
+}
+
+fn booted<'kernels>(snapshot: &Snapshot, kernels: &'kernels [Kernel]) -> Option<&'kernels Kernel> {
+    running(snapshot.part::<RunningKernel>()?, kernels)
 }
 
 /// The releases the snapshot read, none before they were read.
@@ -192,57 +223,50 @@ pub fn running<'kernels>(
 /// # Errors
 ///
 /// [`Refusal`] when the kernel to remove runs, nobody knows which one runs,
-/// it is the last one left, or a package rule keeps it or its headers.
-/// The subject is the package the rule names.
+/// it is the last one left, its boot entry waits to become the default, a
+/// package rule keeps it or its headers, or they cannot go together with
+/// another change. The subject is the package the rule names.
 pub fn toggle(
     kernel: &Kernel,
     wish: Toggle,
     listed: Listed<'_>,
     changes: &mut ChangeSet,
     snapshot: &Snapshot,
-) -> Result<(), Refused<Refusal, PackageName>> {
-    let on = wish.is_on();
-    match (kernel.is_installed(), on) {
-        (true, true) => unqueue(kernel, Toggle::Off, changes),
+) -> Result<(), Refused<Refusal, Subject>> {
+    let mut next = changes.clone();
+    match (kernel.is_installed(), wish.is_on()) {
+        (true, true) => unqueue(kernel, Toggle::Off, &mut next),
         (false, true) => {
-            changes.want::<Packages>(kernel.name.clone(), Toggle::On, snapshot);
-            changes.want::<Packages>(kernel.headers.clone(), Toggle::On, snapshot);
+            next.want::<Packages>(kernel.name.clone(), Toggle::On, snapshot);
+            next.want::<Packages>(kernel.headers.clone(), Toggle::On, snapshot);
         }
-        (false, false) => unqueue(kernel, Toggle::On, changes),
+        (false, false) => unqueue(kernel, Toggle::On, &mut next),
         (true, false) => {
             removable(kernel, listed, changes)
-                .map_err(|refusal| Refused::new(refusal, kernel.name.clone()))?;
+                .map_err(|refusal| Refused::new(refusal, Subject::Package(kernel.name.clone())))?;
             let both = [kernel.name.clone(), kernel.headers.clone()];
-            queue::protection_allows(&both, changes, snapshot).map_err(|refused| {
-                Refused::new(Refusal::Package(refused.refusal), refused.subject)
-            })?;
-            changes.want::<Packages>(kernel.name.clone(), Toggle::Off, snapshot);
-            changes.want::<Packages>(kernel.headers.clone(), Toggle::Off, snapshot);
+            queue::protection_allows(&both, changes, snapshot).map_err(package_rule)?;
+            next.want::<Packages>(kernel.name.clone(), Toggle::Off, snapshot);
+            next.want::<Packages>(kernel.headers.clone(), Toggle::Off, snapshot);
         }
     }
 
-    Ok(())
+    clash::commit(changes, next, snapshot).map_err(package_rule)
 }
 
 /// Drops every queued removal of a kernel the page would refuse, with
 /// the removal of its headers.
 ///
-/// Returns how many went, `None` without the kernel packages in
-/// `snapshot`: nothing can be checked then and everything stays.
-pub fn recheck(changes: &mut ChangeSet, snapshot: &Snapshot) -> Option<usize> {
-    let packages = snapshot.part::<LinuxPackages>()?;
-
-    let none = KernelReleases::default();
-    let releases = snapshot.part::<KernelReleases>().unwrap_or(&none);
-    let kernels = kernels(packages, releases);
+/// `None` without the kernel packages in `snapshot`: nothing can be
+/// checked then and everything stays.
+pub(crate) fn recheck(changes: &mut ChangeSet, snapshot: &Snapshot) -> Option<Vec<Rejected>> {
+    let kernels = kernels(snapshot.part::<LinuxPackages>()?, releases_of(snapshot));
     let listed = Listed {
         kernels: &kernels,
-        running: snapshot
-            .part::<RunningKernel>()
-            .and_then(|booted| running(booted, &kernels)),
+        running: booted(snapshot, &kernels),
     };
 
-    let mut dropped = 0;
+    let mut dropped = Vec::new();
 
     for kernel in kernels.iter().filter(|kernel| kernel.is_installed()) {
         if changes.wish::<Packages>(&kernel.name) != Some(&Toggle::Off) {
@@ -250,13 +274,13 @@ pub fn recheck(changes: &mut ChangeSet, snapshot: &Snapshot) -> Option<usize> {
         }
 
         if let Err(refusal) = removable(kernel, listed, changes) {
-            unqueue(kernel, Toggle::Off, changes);
-            tracing::warn!(
-                "dropped the restored removal of {}: {}",
-                kernel.name,
-                refusal.code()
-            );
-            dropped += 1;
+            let why = Why::of(refusal, kernel.name.as_str());
+            for package in [&kernel.name, &kernel.headers] {
+                if changes.wish::<Packages>(package) == Some(&Toggle::Off) {
+                    let why = why.clone();
+                    dropped.push(reject::<Packages>(changes, package, &Toggle::Off, why));
+                }
+            }
         }
     }
 
@@ -300,20 +324,10 @@ pub fn may_remove(
 
     let listed = Listed {
         kernels: &kernels,
-        running: snapshot
-            .part::<RunningKernel>()
-            .and_then(|booted| running(booted, &kernels)),
+        running: booted(snapshot, &kernels),
     };
 
     removable(kernel, listed, changes)
-}
-
-fn unqueue(kernel: &Kernel, headers_wish: Toggle, changes: &mut ChangeSet) {
-    changes.remove::<Packages>(&kernel.name);
-
-    if changes.wish::<Packages>(&kernel.headers) == Some(&headers_wish) {
-        changes.remove::<Packages>(&kernel.headers);
-    }
 }
 
 fn removable(kernel: &Kernel, listed: Listed<'_>, changes: &ChangeSet) -> Result<(), Refusal> {
@@ -331,36 +345,23 @@ fn removable(kernel: &Kernel, listed: Listed<'_>, changes: &ChangeSet) -> Result
         return Err(Refusal::LastKernel);
     }
 
-    Ok(())
-}
-
-/// Whether the kernel is installed without its headers and nothing queued
-/// changes that: DKMS modules cannot be built for it.
-pub fn lacks_headers(kernel: &Kernel, changes: &ChangeSet) -> bool {
-    stays(kernel, changes)
-        && !kernel.headers_installed
-        && changes.wish::<Packages>(&kernel.headers) != Some(&Toggle::On)
-}
-
-pub fn install_missing_headers(
-    kernels: &[Kernel],
-    changes: &mut ChangeSet,
-    snapshot: &Snapshot,
-) -> usize {
-    let missing: Vec<&Kernel> = kernels
-        .iter()
-        .filter(|kernel| lacks_headers(kernel, changes))
-        .collect();
-
-    for kernel in &missing {
-        changes.want::<Packages>(kernel.headers.clone(), Toggle::On, snapshot);
+    if boot::default_queued(&kernel.name, changes) {
+        return Err(Refusal::DefaultQueued);
     }
 
-    missing.len()
+    Ok(())
 }
 
 fn stays(kernel: &Kernel, changes: &ChangeSet) -> bool {
     kernel.is_installed() && changes.wish::<Packages>(&kernel.name) != Some(&Toggle::Off)
+}
+
+/// The repository package of a kernel offered without its headers, from
+/// the repository that comes first.
+fn alone<'sync>(sync: &'sync [RepoPackage], name: &PackageName) -> Option<&'sync RepoPackage> {
+    sync.iter()
+        .filter(|package| package.name == *name)
+        .min_by_key(|package| priority(&Origin::Repository(package.repo.clone())))
 }
 
 fn offered(sync: &[RepoPackage]) -> Vec<Kernel> {

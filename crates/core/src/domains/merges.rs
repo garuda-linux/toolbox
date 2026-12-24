@@ -43,15 +43,12 @@ impl Domain for ConfigMerges {
     }
 
     fn plan(changes: &[(&MergeCopy, &MergeChoice)]) -> Vec<Staged> {
-        let snapshot = (!changes.is_empty()).then(|| {
-            Staged::at(
-                Self::STAGE,
-                PlannedAction::Root(RootAction::SnapshotBeforeMerges),
-            )
-        });
+        let snapshot = Staged::at(
+            Self::STAGE,
+            PlannedAction::Root(RootAction::SnapshotBeforeMerges),
+        );
 
-        snapshot
-            .into_iter()
+        core::iter::once(snapshot)
             .chain(changes.iter().filter_map(|(copy, choice)| {
                 // `fits` kept such a wish out of the queue already.
                 MergeResolve::new((*copy).clone(), (*choice).clone())

@@ -6,7 +6,7 @@ fn the_octopi_git_plan_installs_dependencies_then_builds_in_paru_order() {
     let planned = plan_of(&["octopi-git"], core::slice::from_ref(&order));
 
     assert_eq!(
-        planned.actions,
+        planned,
         [
             review(&["alpm_octopi_utils-git", "octopi-git"]),
             install_dependencies(dependencies(&order)),
@@ -25,12 +25,8 @@ fn the_review_is_the_first_action_with_every_base_in_build_order() {
     let planned = plan_of(&["octopi-git"], core::slice::from_ref(&order));
 
     assert_eq!(
-        planned.actions.first(),
+        planned.first(),
         Some(&review(&["alpm_octopi_utils-git", "octopi-git"]))
-    );
-    assert_eq!(
-        planned.bases,
-        [package("alpm_octopi_utils-git"), package("octopi-git")]
     );
 }
 
@@ -40,7 +36,7 @@ fn the_make_only_repository_names_are_removed_last() {
     let planned = plan_of(&["octopi-git"], core::slice::from_ref(&order));
 
     assert_eq!(
-        planned.actions.last(),
+        planned.last(),
         Some(&remove_make_dependencies(make_names(&order)))
     );
     assert_eq!(make_names(&order).len(), 37);
@@ -63,10 +59,7 @@ fn a_protected_make_only_name_is_left_out_and_the_others_stay() {
         .filter(|name| name.as_str() != "docbook-xsl")
         .collect();
 
-    assert_eq!(
-        planned.actions.last(),
-        Some(&remove_make_dependencies(expected))
-    );
+    assert_eq!(planned.last(), Some(&remove_make_dependencies(expected)));
 }
 
 #[test]
@@ -82,16 +75,13 @@ fn an_aur_make_dependency_is_installed_as_a_dependency_and_listed_for_removal() 
 
     let planned = plan_of(&["octopi-git"], core::slice::from_ref(&order));
 
-    assert!(planned.actions.contains(&install_built(
+    assert!(planned.contains(&install_built(
         &["alpm_octopi_utils-git"],
         InstallReason::Dependency
     )));
     let mut expected = make_names(&order);
     expected.push(package("alpm_octopi_utils-git"));
-    assert_eq!(
-        planned.actions.last(),
-        Some(&remove_make_dependencies(expected))
-    );
+    assert_eq!(planned.last(), Some(&remove_make_dependencies(expected)));
 }
 
 /// pacman moves a file between the packages of one base, or accepts a
@@ -106,7 +96,7 @@ fn packages_of_one_pkgbase_with_two_reasons_are_installed_together_then_marked()
     let planned = plan_of(&["octopi-git"], core::slice::from_ref(&order));
 
     assert_eq!(
-        planned.actions,
+        planned,
         [
             review(&["octopi-git"]),
             install_dependencies(dependencies(&order)),
@@ -119,7 +109,6 @@ fn packages_of_one_pkgbase_with_two_reasons_are_installed_together_then_marked()
             remove_make_dependencies(make_names(&order)),
         ]
     );
-    assert_eq!(planned.bases, [package("octopi-git")]);
 }
 
 #[test]
@@ -129,16 +118,12 @@ fn an_installed_target_keeps_its_install_reason() {
         &queued(&["octopi-git"]),
         core::slice::from_ref(&order),
         &run(),
-        &installed(&["octopi-git"]),
+        &packages(&["octopi-git"]),
     )
     .unwrap();
 
-    assert!(
-        planned
-            .actions
-            .contains(&install_built(&["octopi-git"], InstallReason::Keep))
-    );
-    assert!(planned.actions.contains(&install_built(
+    assert!(planned.contains(&install_built(&["octopi-git"], InstallReason::Keep)));
+    assert!(planned.contains(&install_built(
         &["alpm_octopi_utils-git"],
         InstallReason::Dependency
     )));

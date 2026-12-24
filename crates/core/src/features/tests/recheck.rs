@@ -22,7 +22,11 @@ use crate::{ChangeSet, Snapshot};
 
 /// A removal no guard lets through: nobody of that name exists.
 fn removal(changes: &mut ChangeSet) {
-    changes.want::<RemovedUsers>(user_name("ghost"), HomeFolder::Keep, &Snapshot::default());
+    changes.want::<RemovedUsers>(
+        user_name("ghost"),
+        HomeFolder::Keep.into(),
+        &Snapshot::default(),
+    );
 }
 
 /// What every guard checks against, so each of them runs.
@@ -69,7 +73,10 @@ fn a_guard_waits_for_the_part_it_checks_against() {
     kernels_only.insert(LinuxPackages::default());
     removal(&mut changes);
 
-    assert_eq!(unchecked.recheck(&mut changes, &Snapshot::default()), 0);
+    assert_eq!(
+        unchecked.recheck(&mut changes, &Snapshot::default()).len(),
+        0
+    );
     assert_eq!(
         unchecked.waiting().collect::<Vec<_>>(),
         Guard::iter()
@@ -77,10 +84,10 @@ fn a_guard_waits_for_the_part_it_checks_against() {
             .collect::<Vec<_>>(),
         "with no package removal queued that guard needs no part"
     );
-    assert_eq!(unchecked.recheck(&mut changes, &kernels_only), 0);
+    assert_eq!(unchecked.recheck(&mut changes, &kernels_only).len(), 0);
     assert_eq!(changes.len(), 1, "the accounts are not known yet");
 
-    assert_eq!(unchecked.recheck(&mut changes, &every_part()), 1);
+    assert_eq!(unchecked.recheck(&mut changes, &every_part()).len(), 1);
     assert!(changes.is_empty());
     assert_eq!(unchecked, Unchecked::default());
 }
@@ -90,10 +97,10 @@ fn a_guard_runs_once() {
     let mut unchecked = Unchecked::all();
     let mut changes = ChangeSet::default();
 
-    assert_eq!(unchecked.recheck(&mut changes, &every_part()), 0);
+    assert_eq!(unchecked.recheck(&mut changes, &every_part()).len(), 0);
     removal(&mut changes);
 
-    assert_eq!(unchecked.recheck(&mut changes, &every_part()), 0);
+    assert_eq!(unchecked.recheck(&mut changes, &every_part()).len(), 0);
     assert_eq!(changes.len(), 1, "what came later met the page's guard");
     assert_ne!(unchecked, Unchecked::default(), "the kernels still wait");
 }
@@ -105,7 +112,7 @@ fn nothing_restored_is_nothing_to_check() {
 
     removal(&mut changes);
 
-    assert_eq!(unchecked.recheck(&mut changes, &every_part()), 0);
+    assert_eq!(unchecked.recheck(&mut changes, &every_part()).len(), 0);
     assert_eq!(changes.len(), 1);
 }
 
@@ -123,10 +130,10 @@ fn restored_locks_wait_for_the_lock_flags() {
     removal(&mut changes);
     changes.want::<AccountLocks>(user_name("ghost"), Toggle::On, &Snapshot::default());
 
-    assert_eq!(unchecked.recheck(&mut changes, &without_flags), 1);
+    assert_eq!(unchecked.recheck(&mut changes, &without_flags).len(), 1);
     assert_eq!(changes.len(), 1, "the lock waits for the flags");
 
-    assert_eq!(unchecked.recheck(&mut changes, &every_part()), 1);
+    assert_eq!(unchecked.recheck(&mut changes, &every_part()).len(), 1);
     assert!(changes.is_empty());
 }
 
@@ -151,7 +158,7 @@ fn queued_aur_builds_wait_for_the_aur_copy_and_unknown_names_go() {
     changes.want::<AurPackages>(package("yay-bin"), AurWish::Paru, &empty);
     changes.want::<AurPackages>(package("not-in-aur"), AurWish::Paru, &empty);
 
-    assert_eq!(unchecked.recheck(&mut changes, &without_aur()), 0);
+    assert_eq!(unchecked.recheck(&mut changes, &without_aur()).len(), 0);
     assert_eq!(changes.len(), 2, "the builds wait for the copy");
 
     let mut with_copy = without_aur();
@@ -159,7 +166,7 @@ fn queued_aur_builds_wait_for_the_aur_copy_and_unknown_names_go() {
         names: core::iter::once(package("yay-bin")).collect(),
         ..AurNames::default()
     });
-    assert_eq!(unchecked.recheck(&mut changes, &with_copy), 1);
+    assert_eq!(unchecked.recheck(&mut changes, &with_copy).len(), 1);
     assert_eq!(
         changes.queued::<AurPackages>(),
         [(package("yay-bin"), AurWish::Paru)]

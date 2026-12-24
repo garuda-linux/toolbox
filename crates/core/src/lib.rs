@@ -20,7 +20,7 @@ pub mod testing;
 
 pub use changes::ChangeSet;
 pub use domain::{ChangeView, Domain, Queued, Single, Stage, Staged, Summary};
-pub use outcome::{Outcome, Owners};
+pub use outcome::{Outcome, Owners, StepEnd};
 pub use planner::{plan, planned};
 pub use saved::{Domains, RegistryError, RestoreError, SAVED_VERSION, SavedChange, SavedChanges};
 pub use summary_code::SummaryCode;

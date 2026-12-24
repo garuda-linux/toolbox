@@ -1,7 +1,7 @@
 use jiff::Timestamp;
 
 use super::{
-    NextStep, SECONDS_PER_DAY as DAY, cleanup_detail_id, cleanup_due, days_since, disk_low,
+    NextStep, SECONDS_PER_DAY as DAY, System, cleanup_detail_id, cleanup_due, days_since, disk_low,
     is_stale, next_steps,
 };
 
@@ -74,7 +74,12 @@ fn a_cleanup_is_due_for_any_orphan_or_a_big_cache() {
 #[test]
 fn the_next_steps_review_the_queue_and_set_up_only_until_setup_ran() {
     assert_eq!(
-        next_steps(0, false, false),
+        next_steps(
+            0,
+            System::Installed {
+                setup_finished: false
+            }
+        ),
         [
             NextStep::Setup,
             NextStep::Maintenance,
@@ -82,7 +87,12 @@ fn the_next_steps_review_the_queue_and_set_up_only_until_setup_ran() {
         ]
     );
     assert_eq!(
-        next_steps(2, false, true),
+        next_steps(
+            2,
+            System::Installed {
+                setup_finished: true
+            }
+        ),
         [
             NextStep::Review { queued: 2 },
             NextStep::Maintenance,
@@ -90,7 +100,7 @@ fn the_next_steps_review_the_queue_and_set_up_only_until_setup_ran() {
         ]
     );
     assert_eq!(
-        next_steps(0, true, false),
+        next_steps(0, System::Live),
         [NextStep::Maintenance, NextStep::Diagnostics],
         "the live system offers no setup"
     );

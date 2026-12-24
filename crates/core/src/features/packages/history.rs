@@ -1,14 +1,14 @@
-//! One package's changes from pacman's log, for the History tab.
+//! One package's changes from pacman's log, for its details.
 
 #[cfg(test)]
 mod tests;
 
+use jiff::{Timestamp, civil};
 use toolbox_plan::PackageName;
 
 const ALPM: &str = "] [ALPM] ";
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, strum::IntoStaticStr, strum::EnumIter)]
-#[strum(serialize_all = "kebab-case")]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum HistoryAction {
     Installed,
     Upgraded,
@@ -17,18 +17,30 @@ pub enum HistoryAction {
     Removed,
 }
 
+/// When pacman wrote a line. Older logs name no zone.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LogTime {
+    /// `2023-03-17T09:12:08+0100`.
+    Instant(Timestamp),
+    /// `2019-10-23 15:43`, in the zone the system had then.
+    Local(civil::DateTime),
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct HistoryEntry {
-    /// The time stamp as pacman wrote it.
-    pub when: String,
+    pub when: LogTime,
     pub action: HistoryAction,
     /// One version, or `old -> new`.
     pub versions: String,
 }
 
-impl HistoryAction {
-    pub fn as_str(self) -> &'static str {
-        self.into()
+impl LogTime {
+    fn parse(text: &str) -> Option<Self> {
+        if text.contains('T') {
+            text.parse().ok().map(Self::Instant)
+        } else {
+            text.parse().ok().map(Self::Local)
+        }
     }
 }
 
@@ -62,7 +74,7 @@ fn entry(line: &str, package: &str) -> Option<HistoryEntry> {
     };
 
     Some(HistoryEntry {
-        when: when.to_owned(),
+        when: LogTime::parse(when)?,
         action,
         versions: versions.to_owned(),
     })

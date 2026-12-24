@@ -21,8 +21,8 @@ static IWD: LazyLock<PackageName> = LazyLock::new(|| const { KnownPackage::new("
 #[derive(Debug)]
 pub struct Dns;
 
-/// Runs after the services, as the last system step: it restarts
-/// NetworkManager, and steps before it may still need the network.
+/// Runs after the services and hblock: it restarts NetworkManager, and those
+/// steps may still need the network.
 #[derive(Debug)]
 pub struct WifiBackends;
 
@@ -38,7 +38,7 @@ impl Domain for Dns {
     const CODES: &'static [SummaryCode] = &[SummaryCode::Dns];
 
     fn is_satisfied(_item: &Single, wish: &DnsProvider, state: &CurrentDns) -> bool {
-        state.0 == *wish
+        state.provider() == Some(wish)
     }
 
     fn plan(changes: &[(&Single, &DnsProvider)]) -> Vec<Staged> {

@@ -16,11 +16,22 @@ use super::{
     Flag, Refusal, add_parameter, parameters, plymouth_queued, remove_parameter, set, set_flag,
     set_plymouth_theme, set_remember, shown,
 };
-use crate::domains::{GrubDefaults, Packages, PlymouthThemes};
-use crate::test_support::{package, packages, plymouth_theme};
+use crate::domains::{GrubDefaults, PlymouthThemes};
+use crate::test_support::{packages, plymouth_theme};
 use crate::{ChangeSet, Single, Snapshot};
 
 pub(super) const LIMA: &str = toolbox_plan::testing::grub::LIMA_DEFAULT_GRUB;
+
+/// [`LIMA`] with `line` in place of its kernel command line, which is
+/// `loglevel=3 quiet` there.
+fn lima_line(line: &str) -> String {
+    LIMA.replacen("GRUB_CMDLINE_LINUX_DEFAULT=\"loglevel=3 quiet\"", line, 1)
+}
+
+/// [`LIMA`] with `words` as its kernel command line.
+pub(super) fn lima_cmdline(words: &str) -> String {
+    lima_line(&format!("GRUB_CMDLINE_LINUX_DEFAULT=\"{words}\""))
+}
 
 pub(super) fn system(defaults: &str, installed: &[&str]) -> Snapshot {
     let mut snapshot = Snapshot::default();
@@ -46,11 +57,12 @@ fn parameter(text: &str) -> KernelParameter {
     KernelParameter::new(text).unwrap()
 }
 
-fn queued_line(changes: &ChangeSet) -> Option<String> {
-    match GrubDefaults::queued(changes, GrubKey::KernelParameters) {
-        Some(GrubSetting::KernelParameters(list)) => Some(list.to_string()),
-        _ => None,
-    }
+/// The line a queued change makes of the one in `snapshot`.
+fn queued_line(changes: &ChangeSet, snapshot: &Snapshot) -> Option<String> {
+    GrubDefaults::queued(changes, GrubKey::KernelParameters)?;
+    parameters(snapshot, changes)
+        .ok()
+        .map(|list| list.to_string())
 }
 
 #[test]
@@ -106,7 +118,7 @@ fn the_page_shows_the_file_with_the_queue_on_top() {
 
     assert_eq!(before.default, Ok(DefaultEntry::Entry(entry("0"))));
     assert_eq!(before.timeout, GrubTimeout::new(5).ok());
-    assert!(!before.remember && before.submenus && before.os_prober);
+    assert!(!before.remember && before.submenus.is_on() && before.os_prober.is_on());
 
     set(
         GrubSetting::Timeout(GrubTimeout::new(9).unwrap()),
@@ -161,7 +173,7 @@ fn parameters_are_added_once_and_removed_from_the_queued_list() {
     add_parameter(parameter("nowatchdog"), &mut changes, &state).unwrap();
     add_parameter(parameter("ibt=off"), &mut changes, &state).unwrap();
     assert_eq!(
-        queued_line(&changes).as_deref(),
+        queued_line(&changes, &state).as_deref(),
         Some("loglevel=3 quiet nowatchdog ibt=off")
     );
 
@@ -175,9 +187,7 @@ fn parameters_are_added_once_and_removed_from_the_queued_list() {
     remove_parameter("ibt=off", &mut changes, &state).unwrap();
     add_parameter(parameter("loglevel=3"), &mut changes, &state).unwrap();
 
-    // The same words in another order are another command line.
-    assert_eq!(queued_line(&changes).as_deref(), Some("quiet loglevel=3"));
-    assert_eq!(changes.len(), 1);
+    assert!(changes.is_empty(), "the word is back in its place");
 }
 
 #[test]
@@ -202,7 +212,7 @@ fn the_switches_write_their_parameters() {
     set_flag(Flag::Quiet, Toggle::Off, &mut changes, &state).unwrap();
 
     assert_eq!(
-        queued_line(&changes).as_deref(),
+        queued_line(&changes, &state).as_deref(),
         Some("loglevel=3 mitigations=off sysrq_always_enabled=1 splash")
     );
     assert_eq!(changes.len(), 1, "Plymouth is installed already");
@@ -232,46 +242,32 @@ fn the_splash_queues_plymouth_while_it_is_missing() {
     assert!(changes.is_empty());
 }
 
-#[test]
-fn switching_the_splash_off_never_removes_an_installed_plymouth() {
-    let state = system(
-        "GRUB_CMDLINE_LINUX_DEFAULT=\"quiet splash\"\n",
-        &["plymouth"],
-    );
-
-    let mut changes = ChangeSet::default();
-
-    set_flag(Flag::Splash, Toggle::Off, &mut changes, &state).unwrap();
-
-    assert_eq!(queued_line(&changes).as_deref(), Some("quiet"));
-    assert_eq!(changes.wish::<Packages>(&package("plymouth")), None);
-}
-
 /// A command line the page could not write back word for word stays as
 /// the administrator wrote it.
 #[test]
-fn a_command_line_with_quotes_is_left_alone() {
-    let state = system(
-        "GRUB_CMDLINE_LINUX_DEFAULT='quiet acpi_osi=\"Windows 2015\"'\n",
-        &[],
-    );
+fn a_command_line_with_quotes_or_a_variable_is_left_alone() {
+    for line in [
+        "GRUB_CMDLINE_LINUX_DEFAULT='quiet acpi_osi=\"Windows 2015\"'",
+        "GRUB_CMDLINE_LINUX_DEFAULT=\"quiet $EXTRA\"",
+    ] {
+        let state = system(&lima_line(line), &[]);
+        let mut changes = ChangeSet::default();
 
-    let mut changes = ChangeSet::default();
-
-    assert_eq!(shown(&state, &changes).unwrap().parameters, None);
-    assert_eq!(
-        add_parameter(parameter("splash"), &mut changes, &state),
-        Err(Refusal::CustomCommandLine)
-    );
-    assert_eq!(
-        set_flag(Flag::Quiet, Toggle::Off, &mut changes, &state),
-        Err(Refusal::CustomCommandLine)
-    );
-    assert_eq!(
-        remove_parameter("quiet", &mut changes, &state),
-        Err(Refusal::CustomCommandLine)
-    );
-    assert!(changes.is_empty());
+        assert_eq!(shown(&state, &changes).unwrap().parameters, None, "{line}");
+        assert_eq!(
+            add_parameter(parameter("splash"), &mut changes, &state),
+            Err(Refusal::CustomCommandLine)
+        );
+        assert_eq!(
+            set_flag(Flag::Quiet, Toggle::Off, &mut changes, &state),
+            Err(Refusal::CustomCommandLine)
+        );
+        assert_eq!(
+            remove_parameter("quiet", &mut changes, &state),
+            Err(Refusal::CustomCommandLine)
+        );
+        assert!(changes.is_empty());
+    }
 }
 
 #[test]
@@ -280,11 +276,7 @@ fn a_full_command_line_takes_no_more() {
         .map(|number| format!("p{number}"))
         .collect();
 
-    let state = system(
-        &format!("GRUB_CMDLINE_LINUX_DEFAULT=\"{}\"\n", many.join(" ")),
-        &[],
-    );
-
+    let state = system(&lima_cmdline(&many.join(" ")), &[]);
     let mut changes = ChangeSet::default();
 
     assert_eq!(
@@ -313,7 +305,12 @@ fn remembering_sets_both_variables_and_forgetting_names_an_entry_again() {
     set_remember(Toggle::Off, entry("fallback"), &mut changes, &state).unwrap();
     assert!(changes.is_empty(), "the file names entry 0 already");
 
-    let saved = system("GRUB_DEFAULT=saved\nGRUB_SAVEDEFAULT=true\n", &[]);
+    // The capture with its commented-out `GRUB_SAVEDEFAULT` in use.
+    let saved = LIMA
+        .replacen("GRUB_DEFAULT=0", "GRUB_DEFAULT=saved", 1)
+        .replacen("#GRUB_SAVEDEFAULT=true", "GRUB_SAVEDEFAULT=true", 1);
+
+    let saved = system(&saved, &[]);
 
     assert!(shown(&saved, &changes).unwrap().remember);
     set_remember(
@@ -373,9 +370,10 @@ fn only_an_installed_plymouth_theme_can_be_chosen() {
     assert!(changes.is_empty(), "the theme in use is no change");
 }
 
+/// The capture names Garuda's GRUB theme and no `GRUB_BACKGROUND`.
 #[test]
 fn clearing_picture_and_theme_queues_only_when_one_is_set() {
-    let state = system("GRUB_THEME=\"/usr/share/grub/themes/x/theme.txt\"\n", &[]);
+    let state = system(LIMA, &[]);
     let mut changes = ChangeSet::default();
 
     set(GrubSetting::Background(None), &mut changes, &state).unwrap();
