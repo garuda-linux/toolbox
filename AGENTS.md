@@ -66,7 +66,7 @@ RUSTDOCFLAGS='-D warnings' cargo doc --no-deps --all-features -p toolbox-appmenu
   -p toolbox-fs -p toolbox-guide -p toolbox-https -p toolbox-pty -p toolbox-text
 scripts/selftest.sh [suite]   # headless weston, helper in dry-run mode
 scripts/garuda-selftest.sh [suite...]   # the same in a Garuda container with systemd, real reads
-scripts/arch-it.sh            # helper as root against real pacman in the Arch container
+scripts/arch-it.sh            # helper and probes as root in the Arch container, as the CI
 scripts/arch-package.sh       # makepkg and namcap in the Arch container
 scripts/lima-it.sh [--suite LIST]   # systemd, locales, DKMS, upgrades and faults in a Garuda VM
 ```
