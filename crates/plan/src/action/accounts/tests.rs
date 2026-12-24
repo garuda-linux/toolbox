@@ -3,11 +3,11 @@ mod homes;
 use std::collections::BTreeSet;
 
 use crate::action::testing::shown;
-use crate::procedure::{Builtin, Invocation};
+use crate::procedure::{AccountRemoval, Builtin, Invocation};
 use crate::protocol::{Mode, Request, RequestError, encode};
 use crate::{
-    AccountKind, FullName, GroupName, HomeFolder, NewHome, NewUser, NewUserParts, Password,
-    RootAction, ShellPath, Step, StepId, UserName,
+    AccountKind, FullName, GroupMark, GroupName, HomeFolder, NewHome, NewUser, NewUserParts,
+    Password, RootAction, ShellPath, Step, StepId, UserName,
 };
 
 const SECRET: &str = "correct horse battery staple";
@@ -85,11 +85,14 @@ fn the_password_is_fed_to_chpasswd_and_never_an_argument() {
 
     assert_eq!(
         shown(&action),
-        ["chpasswd  # the secret arrives on its standard input"]
+        [
+            "check that ada is an ordinary account (id 1000 to 60000)",
+            "chpasswd  # the secret arrives on its standard input"
+        ]
     );
 
-    let [Invocation::Feed { command, input }] = procedure.as_slice() else {
-        panic!("one feed expected");
+    let [_, Invocation::Feed { command, input }] = procedure.as_slice() else {
+        panic!("a check, then one feed expected");
     };
 
     assert_eq!(command.arguments(), Vec::<String>::new());
@@ -158,22 +161,25 @@ fn a_decoded_password_action_waits_for_its_secret_line() {
     assert_eq!(request.secret_steps(), [StepId::new(2)]);
     assert!(matches!(
         waiting.procedure().as_slice(),
-        [Invocation::Feed {
-            command: _,
-            input: None
-        }]
+        [
+            _,
+            Invocation::Feed {
+                command: _,
+                input: None
+            }
+        ]
     ));
 
     let secret = Password::new(SECRET.to_owned()).unwrap();
 
-    assert_eq!(
+    assert!(matches!(
         request.attach_secret(StepId::new(1), secret.clone()),
-        Err(RequestError::MissingSecret(StepId::new(1)))
-    );
-    assert_eq!(
+        Err(RequestError::MissingSecret(step)) if step == StepId::new(1)
+    ));
+    assert!(matches!(
         request.attach_secret(StepId::new(9), secret.clone()),
-        Err(RequestError::MissingSecret(StepId::new(9)))
-    );
+        Err(RequestError::MissingSecret(step)) if step == StepId::new(9)
+    ));
     request.attach_secret(StepId::new(2), secret).unwrap();
     assert_eq!(request.steps.last().unwrap().action, set_password());
 }
@@ -193,15 +199,19 @@ fn a_dry_run_asks_for_no_secret() {
 
 #[test]
 fn removing_a_user_keeps_the_home_unless_asked() {
-    let guard = Invocation::Builtin(Builtin::RequireOrdinaryUser(user("ada")));
+    let guard = Invocation::Builtin(Builtin::CheckRemoval(AccountRemoval::User {
+        user: user("ada"),
+        removal: HomeFolder::Keep.into(),
+    }));
+
     let keep = RootAction::DeleteUser {
         user: user("ada"),
-        home: HomeFolder::Keep,
+        removal: HomeFolder::Keep.into(),
     };
 
     let delete = RootAction::DeleteUser {
         user: user("ada"),
-        home: HomeFolder::Delete,
+        removal: HomeFolder::Delete.into(),
     };
 
     assert_eq!(keep.procedure().first(), Some(&guard));
@@ -222,7 +232,7 @@ fn removing_a_user_keeps_the_home_unless_asked() {
 }
 
 #[test]
-fn locking_is_guarded_and_unlocking_is_not() {
+fn locking_and_unlocking_are_guarded() {
     assert_eq!(
         shown(&RootAction::SetUserLocked {
             user: user("ada"),
@@ -238,7 +248,10 @@ fn locking_is_guarded_and_unlocking_is_not() {
             user: user("ada"),
             locked: crate::Toggle::Off
         }),
-        ["usermod -U -- ada"]
+        [
+            "check that ada is an ordinary account (id 1000 to 60000)",
+            "usermod -U -- ada"
+        ]
     );
 }
 
@@ -270,7 +283,8 @@ fn groups_are_added_and_removed_after_a_double_dash() {
     );
     assert_eq!(
         shown(&RootAction::DeleteGroup {
-            group: group("makers")
+            group: group("makers"),
+            mark: GroupMark::default(),
         }),
         [
             "check that makers is not a system group",
@@ -282,13 +296,13 @@ fn groups_are_added_and_removed_after_a_double_dash() {
 #[test]
 fn account_actions_refuse_bad_names_when_decoded() {
     for line in [
-        r#"{"kind":"delete-user","user":"-r","home":"keep"}"#,
-        r#"{"kind":"delete-user","user":"a b","home":"keep"}"#,
+        r#"{"kind":"delete-user","user":"-r","removal":{"home":"keep","account":null}}"#,
+        r#"{"kind":"delete-user","user":"a b","removal":{"home":"keep","account":null}}"#,
         r#"{"kind":"create-group","group":"--gid=0"}"#,
         r#"{"kind":"set-full-name","user":"ada","full_name":"x:0:0"}"#,
         r#"{"kind":"create-user","user":{"name":"ada","full_name":"","shell":"sh","groups":[],"home":{"kind":"standard"},"uid":null,"kind":"person"}}"#,
         r#"{"kind":"create-user","user":{"name":"ada","full_name":"","shell":null,"groups":["a,b"],"home":{"kind":"standard"},"uid":null,"kind":"person"}}"#,
-        r#"{"kind":"delete-user","user":"ada","home":"shred"}"#,
+        r#"{"kind":"delete-user","user":"ada","removal":{"home":"shred","account":null}}"#,
     ] {
         serde_json::from_str::<RootAction>(line).unwrap_err();
     }
@@ -317,4 +331,40 @@ fn only_a_password_step_takes_its_secret() {
     assert!(!RootAction::RemoveOrphans.needs_secret());
     assert!(!RootAction::RemoveOrphans.attach_secret(Password::new("x".to_owned()).unwrap()));
     assert_eq!(RootAction::RemoveOrphans.secret(), None);
+}
+
+/// `wheel` and `sudo` give root through sudo, so a system account never
+/// joins them. Other groups and leaving need no check.
+#[test]
+fn joining_an_admin_group_checks_the_account_first() {
+    for admin in crate::ADMIN_GROUPS {
+        let join = RootAction::AddToGroup {
+            user: user("ada"),
+            group: group(admin),
+        };
+
+        assert_eq!(
+            shown(&join),
+            [
+                "check that ada is an ordinary account (id 1000 to 60000)".to_owned(),
+                format!("gpasswd -a ada -- {admin}"),
+            ]
+        );
+    }
+
+    let docker = RootAction::AddToGroup {
+        user: user("ada"),
+        group: group("docker"),
+    };
+
+    let leave = RootAction::RemoveFromGroup {
+        user: user("ada"),
+        group: group("wheel"),
+    };
+
+    assert_eq!(shown(&docker), ["gpasswd -a ada -- docker"]);
+    assert_eq!(
+        shown(&leave),
+        ["check that ada is in wheel", "gpasswd -d ada -- wheel"]
+    );
 }

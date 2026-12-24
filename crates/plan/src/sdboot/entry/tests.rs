@@ -1,4 +1,4 @@
-use super::{EntryKind, LoaderEntry, entry_id};
+use super::{LoaderEntry, entry_id};
 use crate::sdboot::{LoaderSettings, SdBootMenu};
 use crate::testing::sdboot::{section, uki as entry};
 use crate::{KernelRelease, LoaderEntryId};
@@ -45,8 +45,6 @@ fn the_images_ukis_have_their_os_releases_titles_and_kernel() {
         normal.uname.as_ref().map(KernelRelease::as_str),
         Some("7.3.1-1-garuda")
     );
-    assert_eq!(normal.version.as_deref(), Some("rolling"));
-    assert_eq!(normal.kind, EntryKind::Uki);
     assert!(!normal.is_snapshot() && !fallback.is_snapshot());
 }
 
@@ -68,8 +66,6 @@ fn snapper_sdboots_entries_are_snapshots() {
 
     assert_eq!(entry.id, id("snapper-sdboot-7.conf"));
     assert_eq!(entry.title, "Garuda Linux snapshot 7");
-    assert_eq!(entry.version.as_deref(), Some("7"));
-    assert_eq!(entry.kind, EntryKind::TypeOne);
     assert!(entry.is_snapshot());
 }
 
@@ -100,7 +96,6 @@ fn hidden_characters_leave_the_texts() {
     let entry = LoaderEntry::type_one("snapper-sdboot-7.conf", text).unwrap();
 
     assert_eq!(entry.title, "Garuda Linux snapshot 7");
-    assert_eq!(entry.version.as_deref(), Some("7"));
     assert_eq!(entry.sort_key.as_deref(), Some("snapper-sdboot"));
     assert!(entry.is_snapshot());
 }

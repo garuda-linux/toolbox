@@ -1,5 +1,6 @@
 mod build_run;
 mod refusals;
+mod start;
 
 use proptest::prelude::*;
 
@@ -46,12 +47,6 @@ fn package_name_rejects_shell_characters() {
         PackageName::new("vim neovim").unwrap_err().reason(),
         Reason::InvalidCharacter(' ')
     );
-}
-
-#[test]
-fn empty_names_are_rejected() {
-    assert_eq!(PackageName::new("").unwrap_err().reason(), Reason::Empty);
-    assert_eq!(UserName::new("").unwrap_err().reason(), Reason::Empty);
 }
 
 #[test]
@@ -133,16 +128,6 @@ fn a_dash_and_an_underscore_give_one_kernel_module() {
     assert_eq!(
         "snd-hda".parse::<KernelModule>().unwrap().as_str(),
         "snd_hda"
-    );
-}
-
-#[test]
-fn kernel_modules_allow_dash_and_underscore() {
-    KernelModule::new("r8168").unwrap();
-    KernelModule::new("iwl-mvm_x").unwrap();
-    assert_eq!(
-        KernelModule::new("-r").unwrap_err().reason(),
-        Reason::InvalidStart('-')
     );
 }
 
@@ -328,13 +313,6 @@ proptest! {
             Reason::InvalidCharacter(';')
         );
     }
-
-    #[test]
-    fn valid_package_names_survive_a_json_round_trip(value in "[a-z0-9][a-z0-9@._+-]{0,30}") {
-        let name = PackageName::new(value).unwrap();
-        let json = serde_json::to_string(&name).unwrap();
-        prop_assert_eq!(serde_json::from_str::<PackageName>(&json).unwrap(), name);
-    }
 }
 
 /// The value is the caller's and can be megabytes of anything. A message
@@ -343,7 +321,7 @@ proptest! {
 fn an_invalid_name_shows_escaped_and_cut() {
     assert_eq!(
         PackageName::new("--overwrite").unwrap_err().to_string(),
-        "invalid package name `--overwrite`: it must not start with `-`"
+        "invalid package name `--overwrite`: it must start with a letter, a digit, `@`, `_` or `+`"
     );
     assert!(
         PackageName::new("a\nb\u{1b}[31m")
@@ -380,18 +358,4 @@ fn names_read_as_their_text_and_parse_from_it() {
     assert_eq!(text, "linux-zen");
     assert_eq!(PackageName::from_str("linux-zen").unwrap(), name);
     assert_eq!(PackageName::try_from("linux-zen".to_owned()).unwrap(), name);
-}
-
-/// An account name breaks the start rule with any first character that is
-/// no lowercase letter or `_`, so the message names that rule.
-#[test]
-fn an_account_name_with_a_wrong_start_names_the_rule() {
-    assert_eq!(
-        UserName::new("Bad User").unwrap_err().to_string(),
-        "invalid user name `Bad User`: it must start with a lowercase letter or `_`"
-    );
-    assert_eq!(
-        GroupName::new("1st").unwrap_err().to_string(),
-        "invalid group name `1st`: it must start with a lowercase letter or `_`"
-    );
 }

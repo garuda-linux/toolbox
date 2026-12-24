@@ -1,9 +1,11 @@
 mod background;
+mod command_line;
 mod switches;
 
 use super::{
     DefaultEntry, GrubKey, GrubSetting, GrubSettings, GrubState, InvalidGrubSettingsError,
 };
+use crate::testing::grub::adds;
 use crate::{
     GrubPicture, GrubThemeFile, GrubTimeout, KernelParameter, KernelParameters, MenuEntryId, Toggle,
 };
@@ -91,8 +93,6 @@ fn an_empty_file_reads_as_grubs_defaults() {
     assert!(state.submenus.is_on() && !state.save_default.is_on() && !state.os_prober.is_on());
 }
 
-/// The page leaves a command line alone that it could not write back
-/// word for word.
 #[test]
 fn a_command_line_with_quotes_is_not_taken_apart() {
     let state = GrubState::read("GRUB_CMDLINE_LINUX_DEFAULT='quiet acpi_osi=\"Windows 2015\"'\n");
@@ -123,7 +123,7 @@ fn settings_write_their_variables_and_values() {
         (entry("a>b"), "GRUB_DEFAULT", Some("a>b")),
         (timeout(0), "GRUB_TIMEOUT", Some("0")),
         (
-            GrubSetting::KernelParameters(parameters("quiet  splash")),
+            GrubSetting::KernelParameters(adds("quiet  splash")),
             "GRUB_CMDLINE_LINUX_DEFAULT",
             Some("quiet splash"),
         ),
@@ -167,7 +167,7 @@ fn settings_write_their_variables_and_values() {
 
     for (setting, variable, value) in cases {
         assert_eq!(setting.key().variable(), variable);
-        assert_eq!(setting.value().as_deref(), value, "{setting:?}");
+        assert_eq!(setting.value("").unwrap().as_deref(), value, "{setting:?}");
     }
 }
 
@@ -176,7 +176,7 @@ fn a_setting_changes_its_line_and_is_met_afterwards() {
     let settings = [
         entry("gnulinux-advanced-1>gnulinux-linux-lts-1"),
         timeout(12),
-        GrubSetting::KernelParameters(parameters("quiet splash mitigations=off")),
+        GrubSetting::KernelParameters(adds("quiet splash mitigations=off")),
         GrubSetting::Submenus(Toggle::Off),
         GrubSetting::SaveDefault(Toggle::On),
         GrubSetting::OsProber(Toggle::Off),
@@ -189,11 +189,11 @@ fn a_setting_changes_its_line_and_is_met_afterwards() {
     for setting in settings {
         assert!(!setting.is_met_by(&GrubState::read(LIMA)), "{setting:?}");
 
-        let after = setting.apply(LIMA);
+        let after = setting.apply(LIMA).unwrap();
 
         assert_eq!(changed_lines(LIMA, &after).len(), 1, "{setting:?}");
         assert!(setting.is_met_by(&GrubState::read(&after)), "{setting:?}");
-        assert_eq!(setting.apply(&after), after);
+        assert_eq!(setting.apply(&after).unwrap(), after);
     }
 }
 
@@ -204,7 +204,7 @@ fn what_the_file_or_grubs_default_already_says_is_met() {
     for setting in [
         entry("0"),
         timeout(5),
-        GrubSetting::KernelParameters(parameters("loglevel=3 quiet")),
+        GrubSetting::KernelParameters(adds("loglevel=3 quiet")),
         GrubSetting::Submenus(Toggle::On),
         GrubSetting::SaveDefault(Toggle::Off),
         GrubSetting::OsProber(Toggle::On),
@@ -217,7 +217,7 @@ fn what_the_file_or_grubs_default_already_says_is_met() {
 
 #[test]
 fn clearing_the_theme_comments_it_out() {
-    let after = GrubSetting::Theme(None).apply(INSTALLED);
+    let after = GrubSetting::Theme(None).apply(INSTALLED).unwrap();
 
     assert_eq!(
         changed_lines(INSTALLED, &after),
@@ -235,7 +235,7 @@ fn several_settings_are_one_edit_with_the_rest_untouched() {
     ])
     .unwrap();
 
-    let after = settings.apply(INSTALLED);
+    let after = settings.apply(INSTALLED).unwrap();
 
     assert_eq!(
         changed_lines(INSTALLED, &after),
@@ -247,7 +247,7 @@ fn several_settings_are_one_edit_with_the_rest_untouched() {
     );
     assert_eq!(
         settings.to_string(),
-        "GRUB_DEFAULT=\"saved\", GRUB_SAVEDEFAULT=\"true\", GRUB_TIMEOUT=\"3\""
+        "GRUB_DEFAULT=saved, GRUB_SAVEDEFAULT=true, GRUB_TIMEOUT=3"
     );
 }
 
@@ -270,12 +270,12 @@ fn a_list_must_set_something_and_no_variable_twice() {
 
 #[test]
 fn settings_round_trip_through_json_and_check_their_values() {
-    let setting = GrubSetting::KernelParameters(parameters("quiet splash"));
+    let setting = GrubSetting::KernelParameters(adds("quiet splash"));
     let json = serde_json::to_string(&setting).unwrap();
 
     assert_eq!(
         json,
-        r#"{"key":"kernel-parameters","value":["quiet","splash"]}"#
+        r#"{"key":"kernel-parameters","value":{"add":["quiet","splash"],"remove":[]}}"#
     );
     assert_eq!(serde_json::from_str::<GrubSetting>(&json).unwrap(), setting);
     assert_eq!(
@@ -294,8 +294,8 @@ fn settings_round_trip_through_json_and_check_their_values() {
     for hostile in [
         r#"{"key":"timeout","value":301}"#,
         r#"{"key":"timeout","value":-2}"#,
-        r#"{"key":"kernel-parameters","value":["quiet\" ; reboot ; \""]}"#,
-        r#"{"key":"kernel-parameters","value":["a b"]}"#,
+        r#"{"key":"kernel-parameters","value":{"add":["quiet\" ; reboot ; \""],"remove":[]}}"#,
+        r#"{"key":"kernel-parameters","value":{"add":[],"remove":["a b"]}}"#,
         r#"{"key":"default","value":{"entry":"$(reboot)"}}"#,
         r#"{"key":"background","value":"/etc/../a.png"}"#,
         r#"{"key":"theme","value":"/a\nGRUB_DEFAULT=x/theme.txt"}"#,
@@ -331,10 +331,11 @@ fn the_parameter_list_adds_once_removes_all_and_is_bounded() {
 
 #[test]
 fn the_parameter_list_holds_at_most_1024_bytes_joined() {
-    let fits = [255, 255, 255, 254]
+    let values = [255, 255, 255, 254]
         .map(|length| "a".repeat(length))
-        .join(" ")
-        + " b";
+        .join(" ");
+
+    let fits = format!("{values} b");
 
     assert_eq!(fits.len(), 1024);
     assert_eq!(parameters(&fits).to_string(), fits);
@@ -383,7 +384,7 @@ fn keys_have_stable_ids() {
 fn the_review_names_an_unset_variable_with_a_hash() {
     let settings = GrubSettings::new(vec![GrubSetting::Theme(None), timeout(3)]).unwrap();
 
-    assert_eq!(settings.to_string(), "#GRUB_THEME, GRUB_TIMEOUT=\"3\"");
+    assert_eq!(settings.to_string(), "#GRUB_THEME, GRUB_TIMEOUT=3");
 }
 
 #[test]

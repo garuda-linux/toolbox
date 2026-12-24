@@ -1,3 +1,4 @@
+mod answers;
 mod gates;
 mod protected;
 mod unknown_fields;
@@ -43,16 +44,17 @@ fn a_request_round_trips_and_validates() {
 
 #[test]
 fn a_request_from_another_version_is_rejected() {
-    let mut other = request(vec![step(1, RootAction::RefreshKeyring)]);
-    other.version = PROTOCOL_VERSION + 1;
-    let line = encode(&other).unwrap();
-    assert_eq!(
-        Request::parse(&line).unwrap_err(),
-        RequestError::VersionMismatch {
-            expected: PROTOCOL_VERSION,
-            got: PROTOCOL_VERSION + 1
-        }
-    );
+    for version in [PROTOCOL_VERSION - 1, PROTOCOL_VERSION + 1] {
+        let mut other = request(vec![step(1, RootAction::RefreshKeyring)]);
+        other.version = version;
+        let line = encode(&other).unwrap();
+
+        assert!(matches!(
+            Request::parse(&line),
+            Err(RequestError::VersionMismatch { expected, got })
+                if expected == PROTOCOL_VERSION && got == version
+        ));
+    }
 }
 
 /// A newer app sends actions this helper cannot decode. The version is
@@ -64,13 +66,11 @@ fn a_newer_request_with_an_unknown_action_is_a_version_mismatch() {
         r#"{{"version":{newer},"mode":"run","steps":[{{"id":1,"action":{{"kind":"not-invented-yet"}}}}]}}"#
     );
 
-    assert_eq!(
-        Request::parse(&line).unwrap_err(),
-        RequestError::VersionMismatch {
-            expected: PROTOCOL_VERSION,
-            got: newer
-        }
-    );
+    assert!(matches!(
+        Request::parse(&line),
+        Err(RequestError::VersionMismatch { expected, got })
+            if expected == PROTOCOL_VERSION && got == newer
+    ));
 }
 
 #[test]
@@ -90,10 +90,10 @@ fn a_request_without_a_version_is_malformed() {
 
 #[test]
 fn a_request_without_steps_is_rejected() {
-    assert_eq!(
-        request(Vec::new()).validate().unwrap_err(),
-        RequestError::NoSteps
-    );
+    assert!(matches!(
+        request(Vec::new()).validate(),
+        Err(RequestError::NoSteps)
+    ));
 }
 
 #[test]
@@ -103,20 +103,20 @@ fn duplicate_step_ids_are_rejected() {
         step(1, RootAction::CleanPackageCache),
     ]);
 
-    assert_eq!(
-        doubled.validate().unwrap_err(),
-        RequestError::DuplicateStep(StepId::new(1))
-    );
+    assert!(matches!(
+        doubled.validate(),
+        Err(RequestError::DuplicateStep(step)) if step == StepId::new(1)
+    ));
 }
 
 #[test]
 fn too_many_steps_are_rejected() {
     let ids = 1..=u32::try_from(MAX_STEPS + 1).unwrap();
     let many = request(ids.map(|id| step(id, RootAction::RefreshKeyring)).collect());
-    assert_eq!(
-        many.validate().unwrap_err(),
-        RequestError::TooManySteps { max: MAX_STEPS }
-    );
+    assert!(matches!(
+        many.validate(),
+        Err(RequestError::TooManySteps { max: MAX_STEPS })
+    ));
 }
 
 #[test]
@@ -208,27 +208,18 @@ fn read_kinds_are_a_closed_list_of_plain_words() {
     }
 }
 
-/// The menu needs no password in an active session, like the lock flags:
+/// A menu needs no password in an active session, like the lock flags:
 /// it is what the boot screen shows to anyone at the machine.
 #[test]
-fn the_grub_menu_is_a_read_and_never_a_log() {
-    assert_eq!(
-        ReadKind::from_args("read", "grub-menu"),
-        Some(ReadKind::GrubMenu)
-    );
-    assert_eq!(ReadKind::from_args("logs", "grub-menu"), None);
-    assert_eq!(ReadKind::GrubMenu.program(), None);
-}
-
-/// The boot screen shows the same to anyone at the machine.
-#[test]
-fn the_sdboot_menu_is_a_read_of_files_and_never_a_log() {
-    assert_eq!(
-        ReadKind::from_args("read", "sdboot-menu"),
-        Some(ReadKind::SdBootMenu)
-    );
-    assert_eq!(ReadKind::from_args("logs", "sdboot-menu"), None);
-    assert_eq!(ReadKind::SdBootMenu.program(), None);
+fn the_boot_menus_are_reads_of_files_and_never_logs() {
+    for (word, kind) in [
+        ("grub-menu", ReadKind::GrubMenu),
+        ("sdboot-menu", ReadKind::SdBootMenu),
+    ] {
+        assert_eq!(ReadKind::from_args("read", word), Some(kind));
+        assert_eq!(ReadKind::from_args("logs", word), None);
+        assert_eq!(kind.program(), None);
+    }
 }
 
 #[test]
@@ -371,13 +362,13 @@ fn a_wrong_version_fails_validation_with_both_versions() {
     let mut bad = request(vec![step(1, RootAction::RefreshKeyring)]);
     bad.version = 0;
 
-    assert_eq!(
-        bad.validate().unwrap_err(),
-        RequestError::VersionMismatch {
+    assert!(matches!(
+        bad.validate(),
+        Err(RequestError::VersionMismatch {
             expected: PROTOCOL_VERSION,
             got: 0,
-        }
-    );
+        })
+    ));
 }
 
 #[test]

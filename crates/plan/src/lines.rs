@@ -16,7 +16,7 @@ pub fn entries(text: &str) -> impl Iterator<Item = &str> {
         .filter(|line| !line.is_empty() && !line.starts_with('#'))
 }
 
-pub fn ending(line: &str) -> &'static str {
+pub(crate) fn ending(line: &str) -> &'static str {
     if line.ends_with("\r\n") {
         "\r\n"
     } else if line.ends_with('\n') {
@@ -27,7 +27,7 @@ pub fn ending(line: &str) -> &'static str {
 }
 
 /// Appends `line` and its break, after ending a last line that has none.
-pub fn push_line(text: &mut String, line: &str) {
+pub(crate) fn push_line(text: &mut String, line: &str) {
     if !text.is_empty() && !text.ends_with('\n') {
         text.push('\n');
     }

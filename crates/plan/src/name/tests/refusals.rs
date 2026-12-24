@@ -168,6 +168,8 @@ fn plymouth_themes_refuse_long_hidden_and_option_text() {
     );
 }
 
+/// `loader.conf` splits a line at the first blank, so a blank or a line
+/// break in an id would add a setting of its own.
 #[test]
 fn loader_entry_ids_refuse_long_glob_and_hidden_text() {
     run(
@@ -191,6 +193,8 @@ fn loader_defaults_refuse_long_hidden_and_path_text() {
             (String::new(), Reason::Empty),
             ("a".repeat(256), Reason::TooLong { max: 255 }),
             ("e\n".to_owned(), Reason::InvalidCharacter('\n')),
+            ("e\t".to_owned(), Reason::InvalidCharacter('\t')),
+            ("e x".to_owned(), Reason::InvalidCharacter(' ')),
             ("e/x".to_owned(), Reason::InvalidCharacter('/')),
             ("e%".to_owned(), Reason::InvalidCharacter('%')),
             ("-x".to_owned(), Reason::InvalidStart('-')),

@@ -40,7 +40,6 @@ fn files_the_catalog_does_not_name_are_never_written() {
         "/etc/cron.daily/below/x",
         "/etc/cron.daily",
         "/etc/pam.d.conf",
-        "/boot/grub/custom.cfg",
         "/usr/share/icons/default/cursors",
     ] {
         assert_never_written(text);
@@ -52,7 +51,6 @@ fn catalog_files_and_the_files_of_catalog_folders_are_written() {
     for text in [
         "/etc/fstab",
         "/etc/pacman.conf",
-        "/boot/grub/grub.cfg",
         "/usr/share/grub/themes/garuda-dr460nized/theme.txt",
         "/etc/modprobe.d/nvidia.conf",
         "/etc/modprobe.d/any.conf",
@@ -88,8 +86,8 @@ fn every_table_entry_is_a_valid_path() {
     assert!(READABLE_CONFIG_FOLDERS.is_sorted());
 }
 
-/// Secrets in `/etc` and `/boot/grub` that no deny list names: only the
-/// allow list keeps them out.
+/// Secrets in `/etc` that no deny list names: only the allow list keeps
+/// them out.
 #[test]
 fn files_the_catalog_does_not_name_are_never_handed_out() {
     for text in [
@@ -101,7 +99,6 @@ fn files_the_catalog_does_not_name_are_never_handed_out() {
         "/etc/postfix/sasl_passwd",
         "/etc/tor/torrc",
         "/etc/davfs2/secrets",
-        "/boot/grub/grubenv",
         "/etc/cron.daily/below/x",
         "/etc/pam.d.conf",
         "/etc/sudoers.d/x",
@@ -148,4 +145,12 @@ fn read_only_files_and_the_files_of_read_only_folders_are_never_written() {
     ] {
         assert_never_written(text);
     }
+}
+
+/// `grub.cfg` may hold the hash of a GRUB password. `ReadKind::GrubMenu`
+/// hands out its titles and ids, never its text.
+#[test]
+fn grub_cfg_is_neither_written_nor_handed_out() {
+    ConfigFilePath::new("/boot/grub/grub.cfg").unwrap_err();
+    serde_json::from_value::<ConfigWrite>(wire("/boot/grub/grub.cfg")).unwrap_err();
 }

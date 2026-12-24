@@ -3,7 +3,10 @@ mod tests;
 
 use serde::{Deserialize, Serialize};
 
-use super::{TargetList, UnitOperation, UnitScope, garuda_health, network, on_units, run};
+use super::{
+    TargetList, UnitOperation, UnitScope, enable_now, garuda_health, network, on_each_unit,
+    on_units, run,
+};
 use crate::procedure::{Builtin, Command, Invocation, Program};
 use crate::{
     BuildRun, ConfigReload, EditCopy, Editor, HomeWrite, HopLimit, HostName, PackageName,
@@ -96,6 +99,40 @@ pub enum UserAction {
 }
 
 impl UserAction {
+    /// See [`crate::Plan::changes_system`]. A read, an editor on a copy
+    /// and a file of the user's own do not.
+    pub const fn changes_system(&self) -> bool {
+        match self {
+            Self::UpgradeAur
+            | Self::InstallAur { packages: _ }
+            | Self::BuildAur { base: _, run: _ }
+            | Self::EnableUserUnits { units: _ }
+            | Self::DisableUserUnits { units: _ }
+            | Self::ControlUserUnits {
+                operation: _,
+                units: _,
+            }
+            | Self::MaskUserUnits { units: _ }
+            | Self::UnmaskUserUnits { units: _ } => true,
+            Self::ReviewAur { bases: _ }
+            | Self::UnitLogs { unit: _, scope: _ }
+            | Self::GarudaHealth
+            | Self::EditUserConfig { edit: _, on: _ }
+            | Self::ReloadConfig { target: _ }
+            | Self::EditFile { editor: _, copy: _ }
+            | Self::WriteHomeFile { write: _ }
+            | Self::Ping {
+                host: _,
+                count: _,
+                timeout: _,
+            }
+            | Self::Traceroute {
+                host: _,
+                max_hops: _,
+            } => false,
+        }
+    }
+
     pub fn procedure(&self) -> Vec<Invocation> {
         match self {
             Self::UpgradeAur => vec![run(
@@ -111,11 +148,9 @@ impl UserAction {
             Self::ReviewAur { bases } => vec![Invocation::Builtin(Builtin::ReviewAur {
                 bases: bases.clone(),
             })],
-            Self::EnableUserUnits { units } => on_units(["--user", "enable", "--now"], units),
-            Self::DisableUserUnits { units } => on_units(["--user", "disable", "--now"], units),
-            Self::ControlUserUnits { operation, units } => {
-                on_units(["--user", operation.into_str()], units)
-            }
+            Self::EnableUserUnits { units } => enable_now(["--user"], units),
+            Self::DisableUserUnits { units } => on_each_unit(["--user", "disable", "--now"], units),
+            Self::ControlUserUnits { operation, units } => operation.on(&["--user"], units),
             Self::MaskUserUnits { units } => on_units(["--user", "mask"], units),
             Self::UnmaskUserUnits { units } => on_units(["--user", "unmask"], units),
             // `-u` takes the unit as its argument, so no `--` is needed,

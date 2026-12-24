@@ -67,7 +67,7 @@ fn the_written_file_reads_back_as_the_wanted_settings() {
 
     let written = LoaderSettings::parse(&wanted.apply(IMAGE));
 
-    assert!(wanted.iter().all(|setting| setting.is_met_by(&written)));
+    assert!(wanted.0.iter().all(|setting| setting.is_met_by(&written)));
     assert_eq!(written.timeout, Some(LoaderTimeout::MenuForce));
 }
 
@@ -111,8 +111,7 @@ fn an_entry_without_a_kernel_release_is_named_exactly() {
     assert_eq!(bare.default_pattern().as_str(), "garuda-7.3.1-1-garuda.efi");
 }
 
-/// The switches crossed the wire as `true`, `false` or `null` before they
-/// were a `Toggle`, and the helper and the saved queue still read that form.
+/// The helper and the saved queue read a switch as `true`, `false` or `null`.
 #[test]
 fn a_switch_keeps_its_boolean_or_null_wire_form() {
     assert_eq!(

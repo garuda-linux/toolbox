@@ -1,6 +1,8 @@
 use super::{bootctl_default, default_only};
 use crate::LoaderEntryId;
-use crate::testing::sdboot::{BARE_METAL_BOOTCTL_LIST, IMAGE_BOOTCTL_LIST, SNAPSHOTS_BOOTCTL_LIST};
+use crate::testing::sdboot::{BARE_METAL_BOOTCTL_LIST, IMAGE_BOOTCTL_LIST};
+
+const SNAPSHOTS_BOOTCTL_LIST: &str = include_str!("../fixtures/snapshots/bootctl-list.json");
 
 fn id(value: &str) -> LoaderEntryId {
     LoaderEntryId::new(value).unwrap()

@@ -70,9 +70,17 @@ impl From<InvalidPathShapeError> for InvalidEditCopyError {
     }
 }
 
-/// The file an editor works on: `<base>/garuda-toolbox/edit/<name>`,
-/// absolute and without `..`. Never the config file itself, so no editor
-/// needs root.
+impl Program {
+    pub fn is_editor(self) -> bool {
+        Editor::VARIANTS
+            .iter()
+            .any(|editor| editor.program() == self)
+    }
+}
+
+/// The file an editor works on: `<base>/garuda-toolbox/edit/<id>/<name>`,
+/// absolute and without `..`, in a folder of this one edit. Never the
+/// config file itself, so no editor needs root.
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct EditCopy(String);
 
@@ -135,8 +143,9 @@ impl Editor {
             // Without it Emacs opens a window of its own outside the Console.
             Self::Emacs => command.arg("-nw"),
             // `simple` leaves the background unset, so the Console's glass
-            // shows through. A flag is never saved to the user's settings.
-            Self::Micro => command.args(["-colorscheme", "simple"]),
+            // shows through. All users may read micro's backups, and the
+            // copy may be of a file only root reads.
+            Self::Micro => command.args(["-colorscheme", "simple", "-backup", "false"]),
             // Runs after the user's vimrc, so only the background goes.
             Self::Vim | Self::Neovim => command.args(["-c", CLEAR_BACKGROUND]),
             Self::Mcedit => command.args(["-S", "modarcon16-defbg"]),
@@ -153,8 +162,8 @@ impl EditCopy {
     ///
     /// [`InvalidEditCopyError`] for a path that is empty, overlong, relative, has a
     /// [hidden](toolbox_text::is_hidden) character or an empty, `.` or `..`
-    /// component, or is no
-    /// file directly in a `garuda-toolbox/edit` folder.
+    /// component, or is no file of a folder directly in
+    /// `garuda-toolbox/edit`.
     pub fn new(value: impl Into<String>) -> Result<Self, InvalidEditCopyError> {
         let value = value.into();
 
@@ -167,6 +176,7 @@ impl EditCopy {
         let value = check_parts(value)?;
         let in_edit_folder = value
             .rsplit_once('/')
+            .and_then(|(own, _)| own.rsplit_once('/'))
             .is_some_and(|(folder, _)| folder.ends_with(&format!("/{EDIT_FOLDER}")));
 
         if !in_edit_folder {
@@ -174,5 +184,10 @@ impl EditCopy {
         }
 
         Ok(Self(value))
+    }
+
+    /// The name of the file the copy is of.
+    pub fn file_name(&self) -> &str {
+        self.0.rsplit_once('/').map_or("", |(_, name)| name)
     }
 }

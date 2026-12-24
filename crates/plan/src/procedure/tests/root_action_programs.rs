@@ -19,6 +19,7 @@ fn never_as_root(program: Program) -> bool {
 fn programs(invocation: &Invocation) -> Vec<Program> {
     match invocation {
         Invocation::Run(command)
+        | Invocation::RunRegardless(command)
         | Invocation::RunAccepting {
             command,
             accepted: _,
@@ -49,6 +50,10 @@ fn programs(invocation: &Invocation) -> Vec<Program> {
         | Invocation::RunUnlessItRemovesProtected {
             preview: first,
             run: second,
+        }
+        | Invocation::DownloadBeforeRemoval {
+            preview: first,
+            run: second,
         } => vec![first.program(), second.program()],
         Invocation::Builtin(builtin) => builtin_programs(builtin),
     }
@@ -60,6 +65,8 @@ fn builtin_programs(builtin: &Builtin) -> Vec<Program> {
             initramfs_rebuilds().iter().map(Command::program).collect()
         }
         Builtin::RebuildUkis { root: _ } => uki_rebuilds().iter().map(Command::program).collect(),
+        Builtin::WatchStart(show) => vec![show.program()],
+        Builtin::MoveHome(_, _) => vec![Program::Usermod],
         Builtin::SnapshotBeforeMerges => vec![crate::merge::snapshot().program()],
         Builtin::InstallBuilt {
             run: _,
@@ -77,6 +84,7 @@ fn builtin_programs(builtin: &Builtin) -> Vec<Program> {
         // These run no program of their own. Listed without a wildcard, so
         // a new builtin must be decided here.
         Builtin::RemoveDatabaseLock
+        | Builtin::RemovePartialDownloads
         | Builtin::InstallMirrorlist(_)
         | Builtin::RequireListedShell(_)
         | Builtin::WriteDnsConfig(_)
@@ -88,7 +96,7 @@ fn builtin_programs(builtin: &Builtin) -> Vec<Program> {
         | Builtin::RequireOrdinaryUser(_)
         | Builtin::RequireFreeHome(_, _)
         | Builtin::RequireSafeHome(_)
-        | Builtin::RequireUserGroup(_)
+        | Builtin::CheckRemoval(_)
         | Builtin::WriteConfigFile(_)
         | Builtin::WriteHomeFile(_)
         | Builtin::EditModprobeBlacklist { module: _, on: _ }

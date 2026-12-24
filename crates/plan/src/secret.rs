@@ -42,6 +42,8 @@ impl fmt::Debug for Hidden {
 pub enum InvalidPasswordError {
     #[error("the password is empty")]
     Empty,
+    #[error("the password is only blanks")]
+    Blank,
     #[error("the password is longer than {max} bytes")]
     TooLong { max: usize },
     /// chpasswd reads one `user:password` per line, so a line break would
@@ -73,6 +75,23 @@ impl Password {
         let hidden = Hidden::new(text.into_bytes());
 
         checked.map(|()| Self(hidden))
+    }
+
+    /// A new account password: as [`Self::new`], and not only blanks,
+    /// which look like no password at all.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::new`], and [`InvalidPasswordError::Blank`].
+    pub fn for_account(text: String) -> Result<Self, InvalidPasswordError> {
+        let blank = !text.is_empty() && text.trim().is_empty();
+        let password = Self::new(text)?;
+
+        if blank {
+            return Err(InvalidPasswordError::Blank);
+        }
+
+        Ok(password)
     }
 
     pub fn chpasswd_input(&self, user: &UserName) -> SecretInput {

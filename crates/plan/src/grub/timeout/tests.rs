@@ -8,7 +8,9 @@ fn minus_one_waits_for_a_key_and_is_written_back_as_minus_one() {
     assert_eq!(wait, GrubTimeout::WaitForKey);
     assert_eq!(wait.seconds(), None);
     assert_eq!(
-        GrubSetting::Timeout(wait).apply("GRUB_TIMEOUT=5\n"),
+        GrubSetting::Timeout(wait)
+            .apply("GRUB_TIMEOUT=5\n")
+            .unwrap(),
         "GRUB_TIMEOUT=-1\n"
     );
 }

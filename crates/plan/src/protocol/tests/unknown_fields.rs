@@ -120,7 +120,7 @@ fn read_answers_refuse_a_surplus_field() {
         &["", "/entries/0"],
     );
     refuses_a_surplus_field::<SdBootMenu>(
-        r#"{"settings":{"timeout":null,"default":null,"editor":null,"auto_entries":null,"auto_firmware":null},"entries":[{"id":"garuda.efi","title":"Garuda","version":null,"uname":null,"sort_key":null,"kind":"uki"}],"skipped":0,"cut":0}"#,
+        r#"{"settings":{"timeout":null,"default":null,"editor":null,"auto_entries":null,"auto_firmware":null},"entries":[{"id":"garuda.efi","title":"Garuda","uname":null,"sort_key":null}],"skipped":0,"cut":0}"#,
         &["", "/settings", "/entries/0"],
     );
 }

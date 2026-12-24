@@ -1,14 +1,14 @@
-/// The wire form of a switch that the protocol has always sent as a JSON
-/// boolean. Other forms send `"on"` or `"off"`.
+/// A switch as a boolean. Without this module it is `"on"` or `"off"`.
 pub mod as_bool {
     use serde::{Deserialize as _, Deserializer};
 
     use super::Toggle;
 
-    #[expect(
-        clippy::trivially_copy_pass_by_ref,
-        reason = "serde's `with` passes the field by reference"
-    )]
+    /// Writes `true` or `false`.
+    ///
+    /// # Errors
+    ///
+    /// The serializer's own error, when it refuses the value.
     pub fn serialize<S>(toggle: &Toggle, serializer: S) -> Result<S::Ok, S::Error>
     where
         S: serde::Serializer,
@@ -16,6 +16,11 @@ pub mod as_bool {
         serializer.serialize_bool(toggle.is_on())
     }
 
+    /// Reads `true` or `false`.
+    ///
+    /// # Errors
+    ///
+    /// The deserializer's own error, when the value is neither.
     pub fn deserialize<'de, D>(deserializer: D) -> Result<Toggle, D::Error>
     where
         D: Deserializer<'de>,
@@ -24,8 +29,7 @@ pub mod as_bool {
     }
 }
 
-/// The wire form of a switch that the protocol has always sent as a JSON
-/// boolean or `null` while it is unset. Other forms send `"on"` or `"off"`.
+/// A switch as a boolean, `null` while it is unset.
 pub mod option_as_bool {
     use serde::{Deserialize as _, Deserializer, Serializer};
 

@@ -1,5 +1,3 @@
-//! Fixed programs with fixed arguments, no shell.
-
 #[cfg(test)]
 mod tests;
 
@@ -8,7 +6,7 @@ use serde::{Deserialize, Serialize};
 use super::run;
 use crate::procedure::{Builtin, Command, InitramfsRoot, Invocation, Program};
 use crate::sdboot::LoaderChange;
-use crate::{GRUB_CONFIG, GrubSettings, KernelParameters, PlymouthTheme};
+use crate::{GRUB_CONFIG, GrubSettings, ParametersChange, PlymouthTheme};
 
 /// Whether a UKI rebuild builds the initramfs first.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -44,7 +42,7 @@ pub(super) fn plymouth_theme(theme: &PlymouthTheme) -> Invocation {
     run(Command::new(Program::PlymouthSetDefaultTheme).args([theme.as_str()]))
 }
 
-pub(super) fn set_kernel_cmdline(parameters: &KernelParameters) -> Vec<Invocation> {
+pub(super) fn set_kernel_cmdline(parameters: &ParametersChange) -> Vec<Invocation> {
     vec![Invocation::Builtin(Builtin::WriteKernelCmdline(
         parameters.clone(),
     ))]

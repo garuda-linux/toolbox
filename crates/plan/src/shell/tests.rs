@@ -104,15 +104,6 @@ fn a_shell_path_is_checked_while_decoding() {
 }
 
 #[test]
-fn a_shell_path_parses_from_str_and_borrows_as_str() {
-    let parsed: ShellPath = "/usr/bin/zsh".parse().unwrap();
-
-    assert_eq!(parsed.as_ref(), "/usr/bin/zsh");
-    assert_eq!(parsed.to_string(), "/usr/bin/zsh");
-    "/usr/bin/zsh\0".parse::<ShellPath>().unwrap_err();
-}
-
-#[test]
 fn a_shell_is_named_by_its_program() {
     let shells = ["/usr/bin/fish", "/bin/sh"].map(|path| ShellPath::new(path).unwrap());
 

@@ -287,18 +287,12 @@ fn edits_survive_json_and_refuse_bad_paths() {
 }
 
 #[test]
-fn paths_and_words_parse_from_str_and_borrow_as_str() {
+fn a_home_path_parses_from_str_and_borrows_as_str() {
     let parsed: HomePath = ".config/kwinrc".parse().unwrap();
 
     assert_eq!(parsed.as_ref(), ".config/kwinrc");
     assert_eq!(parsed.to_string(), "~/.config/kwinrc");
     "../x".parse::<HomePath>().unwrap_err();
-
-    let word: ConfigWord = "true".parse().unwrap();
-
-    assert_eq!(word.as_ref(), "true");
-    assert_eq!(word.to_string(), "true");
-    "a=b".parse::<ConfigWord>().unwrap_err();
 }
 
 #[test]

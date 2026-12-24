@@ -20,9 +20,8 @@ fn a_failed_step_names_what_its_cleanup_left() {
     assert_eq!(serde_json::from_str::<Outcome>(&line).unwrap(), outcome);
 }
 
-/// A failure without leftovers keeps the line it always had.
 #[test]
-fn a_failure_without_leftovers_keeps_its_old_line() {
+fn a_failure_without_leftovers_writes_no_empty_list() {
     let line = r#"{"result":"failed","cause":{"kind":"unknown"}}"#;
     let outcome = Outcome::Failed {
         cause: Failure::Unknown,

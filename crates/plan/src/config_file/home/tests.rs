@@ -42,6 +42,6 @@ fn a_home_write_shows_its_file_size_and_backup() {
 fn the_backup_keeps_the_files_place_below_the_backup_folder() {
     assert_eq!(
         write(".config/kitty/kitty.conf", "", b"").backup(),
-        "garuda-toolbox/backups/.config/kitty/kitty.conf"
+        ".local/state/garuda-toolbox/backups/.config/kitty/kitty.conf"
     );
 }

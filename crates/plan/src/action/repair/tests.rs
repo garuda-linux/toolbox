@@ -213,6 +213,7 @@ fn always_command(invocation: &Invocation) -> Option<&Command> {
             undoes: _,
         } => Some(command),
         Invocation::Run(_)
+        | Invocation::RunRegardless(_)
         | Invocation::RunAccepting {
             command: _,
             accepted: _,
@@ -225,6 +226,7 @@ fn always_command(invocation: &Invocation) -> Option<&Command> {
         | Invocation::RunWithUnmetFrom { test: _, run: _ }
         | Invocation::RunWithOrphansFrom { query: _, run: _ }
         | Invocation::RunUnlessItRemovesProtected { preview: _, run: _ }
+        | Invocation::DownloadBeforeRemoval { preview: _, run: _ }
         | Invocation::Builtin(_)
         | Invocation::Feed {
             command: _,
@@ -293,6 +295,7 @@ fn only_the_listed_programs_run() {
         for invocation in steps {
             let command = match &invocation {
                 Invocation::Run(command)
+                | Invocation::RunRegardless(command)
                 | Invocation::RunAccepting {
                     command,
                     accepted: _,
@@ -312,7 +315,8 @@ fn only_the_listed_programs_run() {
                 Invocation::RunWithTargetsFrom { query: _, run: _ }
                 | Invocation::RunWithUnmetFrom { test: _, run: _ }
                 | Invocation::RunWithOrphansFrom { query: _, run: _ }
-                | Invocation::RunUnlessItRemovesProtected { preview: _, run: _ } => {
+                | Invocation::RunUnlessItRemovesProtected { preview: _, run: _ }
+                | Invocation::DownloadBeforeRemoval { preview: _, run: _ } => {
                     panic!("a repair queries nothing")
                 }
             };
@@ -333,7 +337,6 @@ fn only_the_listed_programs_run() {
     }
 }
 
-/// `grub-mkconfig` writes an initrd line only for an initramfs it finds.
 #[test]
 fn every_repair_builds_the_initramfs_right_before_the_menu() {
     for action in every_repair() {

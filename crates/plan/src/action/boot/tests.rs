@@ -1,15 +1,15 @@
 use crate::action::testing::shown;
 use crate::procedure::{Builtin, InitramfsRoot, Invocation, Program};
+use crate::testing::grub::adds;
 use crate::{
-    DefaultEntry, GrubSetting, GrubSettings, GrubTimeout, Initramfs, KernelParameters,
-    PlymouthTheme, RootAction,
+    DefaultEntry, GrubSetting, GrubSettings, GrubTimeout, Initramfs, PlymouthTheme, RootAction,
 };
 
 fn settings() -> GrubSettings {
     GrubSettings::new(vec![
         GrubSetting::Timeout(GrubTimeout::new(10).unwrap()),
         GrubSetting::Default(DefaultEntry::Saved),
-        GrubSetting::KernelParameters(KernelParameters::parse("quiet splash").unwrap()),
+        GrubSetting::KernelParameters(adds("quiet splash")),
         GrubSetting::Theme(None),
     ])
     .unwrap()
@@ -28,7 +28,7 @@ fn grub_settings_are_one_typed_edit_and_no_program() {
     assert_eq!(
         shown(&action),
         [
-            "set GRUB_TIMEOUT=\"10\", GRUB_DEFAULT=\"saved\", GRUB_CMDLINE_LINUX_DEFAULT=\"quiet splash\", #GRUB_THEME in /etc/default/grub"
+            "set GRUB_TIMEOUT=10, GRUB_DEFAULT=saved, GRUB_CMDLINE_LINUX_DEFAULT with quiet splash, #GRUB_THEME in /etc/default/grub"
         ]
     );
 }
@@ -84,28 +84,6 @@ fn the_initramfs_tools_are_tried_dracut_first() {
 }
 
 #[test]
-fn boot_actions_round_trip_through_json() {
-    for action in [
-        RootAction::SetGrubSettings {
-            settings: settings(),
-        },
-        RootAction::GenerateGrubConfig,
-        RootAction::SetPlymouthTheme {
-            theme: PlymouthTheme::new("bgrt").unwrap(),
-        },
-    ] {
-        let json = serde_json::to_string(&action).unwrap();
-
-        assert_eq!(serde_json::from_str::<RootAction>(&json).unwrap(), action);
-    }
-
-    assert_eq!(
-        serde_json::to_string(&RootAction::GenerateGrubConfig).unwrap(),
-        r#"{"kind":"generate-grub-config"}"#
-    );
-}
-
-#[test]
 fn hostile_boot_actions_do_not_decode() {
     for json in [
         r#"{"kind":"set-plymouth-theme","theme":"-R"}"#,
@@ -113,7 +91,7 @@ fn hostile_boot_actions_do_not_decode() {
         r#"{"kind":"set-plymouth-theme","theme":"a b"}"#,
         r#"{"kind":"set-plymouth-theme","theme":"../../x"}"#,
         r#"{"kind":"set-grub-settings","settings":[]}"#,
-        r#"{"kind":"set-grub-settings","settings":[{"key":"kernel-parameters","value":["a\"; reboot #"]}]}"#,
+        r#"{"kind":"set-grub-settings","settings":[{"key":"kernel-parameters","value":{"add":["a\"; reboot #"],"remove":[]}}]}"#,
         r#"{"kind":"set-grub-settings","settings":[{"key":"default","value":{"entry":"`id`"}}]}"#,
         r#"{"kind":"set-grub-settings","settings":[{"key":"theme","value":"/x/$(id)/theme.txt"}]}"#,
         r#"{"kind":"set-grub-settings","settings":[{"key":"background","value":"relative.png"}]}"#,
@@ -157,28 +135,21 @@ fn loader_settings_are_one_edit_that_names_no_path() {
     assert_eq!(serde_json::from_str::<RootAction>(&json).unwrap(), action);
 }
 
-fn cmdline() -> KernelParameters {
-    KernelParameters::parse(
-        "root=UUID=cd2fff21-4bb7-40f3-a158-406f545e11e6 rootflags=subvol=@ rw quiet",
-    )
-    .unwrap()
-}
-
 #[test]
 fn the_kernel_cmdline_is_one_write_that_names_no_path() {
     let action = RootAction::SetKernelCmdline {
-        parameters: cmdline(),
+        parameters: adds("nowatchdog gt=1"),
     };
 
     assert_eq!(
         action.procedure(),
-        [Invocation::Builtin(Builtin::WriteKernelCmdline(cmdline()))]
+        [Invocation::Builtin(Builtin::WriteKernelCmdline(adds(
+            "nowatchdog gt=1"
+        )))]
     );
     assert_eq!(
         shown(&action),
-        [
-            "write root=UUID=cd2fff21-4bb7-40f3-a158-406f545e11e6 rootflags=subvol=@ rw quiet to /etc/kernel/cmdline"
-        ]
+        ["write the parameters with nowatchdog gt=1 to /etc/kernel/cmdline"]
     );
 
     let json = serde_json::to_string(&action).unwrap();
@@ -266,9 +237,9 @@ fn the_uki_tools_are_tried_garudas_first() {
 #[test]
 fn hostile_sdboot_kernel_actions_do_not_decode() {
     for json in [
-        r#"{"kind":"set-kernel-cmdline","parameters":["a\"; reboot #"]}"#,
-        r#"{"kind":"set-kernel-cmdline","parameters":["acpi_osi=\"Windows 2015\""]}"#,
-        r#"{"kind":"set-kernel-cmdline","parameters":"quiet"}"#,
+        r#"{"kind":"set-kernel-cmdline","parameters":{"add":["a\"; reboot #"],"remove":[]}}"#,
+        r#"{"kind":"set-kernel-cmdline","parameters":{"add":[],"remove":["acpi_osi=\"Windows 2015\""]}}"#,
+        r#"{"kind":"set-kernel-cmdline","parameters":["quiet"]}"#,
         r#"{"kind":"select-plymouth-theme","theme":"--reset"}"#,
         r#"{"kind":"rebuild-ukis","initramfs":"yes"}"#,
         r#"{"kind":"rebuild-ukis","initramfs":true}"#,

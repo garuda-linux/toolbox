@@ -38,10 +38,7 @@ fn parts_are_plain_with_or_without_a_root() {
     }
 }
 
-/// The config file path refused control characters and anything outside
-/// ASCII, but quoted a relative path before it looked at the characters.
-/// It shares the hidden check now, so a zero-width character in a relative
-/// path is named instead of quoted.
+/// The character check runs before the message that quotes a relative path.
 #[test]
 fn a_config_path_names_a_hidden_character_before_it_quotes_the_path() {
     assert_eq!(
@@ -52,14 +49,13 @@ fn a_config_path_names_a_hidden_character_before_it_quotes_the_path() {
     );
 }
 
-/// Only the config file path limited a part to Linux's `NAME_MAX` before.
 #[test]
 fn every_path_refuses_a_part_longer_than_a_file_name() {
     let long = "a".repeat(256);
 
     HomePath::new(format!(".config/{long}")).unwrap_err();
     ShellPath::new(format!("/usr/{long}")).unwrap_err();
-    EditCopy::new(format!("/run/user/1000/garuda-toolbox/edit/{long}")).unwrap_err();
+    EditCopy::new(format!("/run/user/1000/garuda-toolbox/edit/7-a/{long}")).unwrap_err();
     HomePath::new(format!(".config/{}", "a".repeat(255))).unwrap();
 }
 

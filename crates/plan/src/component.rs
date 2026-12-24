@@ -16,7 +16,7 @@ pub enum InvalidPathShapeError {
     Empty,
     #[error("is longer than {max} bytes")]
     TooLong { max: usize },
-    #[error("contains `{}`", .0.escape_debug())]
+    #[error("contains `{}`", crate::shown::ShownChar(*.0))]
     InvalidCharacter(char),
     #[error("`{}` has an empty, overlong, `.` or `..` component", Shown::new(.0))]
     InvalidComponent(String),

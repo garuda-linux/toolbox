@@ -66,7 +66,7 @@ fn a_new_user_can_ask_for_its_user_id() {
 #[test]
 fn a_system_account_takes_every_option_in_a_fixed_order() {
     let user = checked(NewUserParts {
-        home: NewHome::At(home("/var/lib/My Service")),
+        home: NewHome::At(home("/srv/My Service")),
         uid: Some(UserId::new(450).unwrap()),
         kind: AccountKind::Service,
         groups: BTreeSet::from([group("audio")]),
@@ -76,9 +76,9 @@ fn a_system_account_takes_every_option_in_a_fixed_order() {
     assert_eq!(
         shown(&RootAction::CreateUser { user }),
         [
-            "check the folders above /var/lib/My Service",
+            "check the folders above /srv/My Service",
             "check that /usr/bin/fish is listed in /etc/shells",
-            "useradd -r -m -d '/var/lib/My Service' -u 450 -c 'Ada Lovelace' -s /usr/bin/fish -G audio -- ada",
+            "useradd -r -m -d '/srv/My Service' -u 450 -c 'Ada Lovelace' -s /usr/bin/fish -G audio -- ada",
         ]
     );
 }
@@ -108,7 +108,7 @@ fn the_home_of_an_account_changes_with_or_without_its_files() {
         [
             "check that ada is an ordinary account (id 1000 to 60000)",
             "check that /srv/people/ada does not exist yet",
-            "usermod -d /srv/people/ada -m -- ada"
+            "usermod -d /srv/people/ada -m -- ada  # runs to its end, also after a stop"
         ]
     );
     assert_eq!(
@@ -191,5 +191,5 @@ fn a_user_id_outside_the_range_of_its_kind_makes_no_new_user() {
         }),
         Err(InvalidNewUserError::IdOfTheSystem(service))
     );
-    assert_eq!(NewUser::new(plain()).map(NewUser::into_parts), Ok(plain()));
+    assert_eq!(NewUser::new(plain()).map(NewUserParts::from), Ok(plain()));
 }

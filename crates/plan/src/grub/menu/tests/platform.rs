@@ -101,8 +101,6 @@ if [ \"${grub_platform}\" == \"efi\" ]; then\n";
     }
 }
 
-/// `/sys/firmware/efi` exists only when the firmware started the system
-/// through UEFI.
 #[test]
 fn the_firmware_folder_picks_the_platform() {
     assert_eq!(GrubPlatform::from_efi_firmware(true), GrubPlatform::Efi);

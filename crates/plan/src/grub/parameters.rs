@@ -1,6 +1,9 @@
 //! The kernel command line as a list of words, so the page can add and
 //! remove single parameters and no word can leave its quotes.
 
+#[cfg(test)]
+mod tests;
+
 use std::fmt;
 
 use serde::{Deserialize, Serialize};
@@ -22,7 +25,7 @@ pub enum InvalidKernelParametersError {
     TooLong { max: usize },
 }
 
-/// `GRUB_CMDLINE_LINUX_DEFAULT` as its words, in order.
+/// A kernel command line as its words, in order.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(try_from = "Vec<KernelParameter>", into = "Vec<KernelParameter>")]
 pub struct KernelParameters(Vec<KernelParameter>);
@@ -68,6 +71,26 @@ impl KernelParameters {
         self.0.iter()
     }
 
+    pub const fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+
+    /// The words to take from this line and the ones to put at its end, so
+    /// that it becomes `wanted`. A word that moves is in both.
+    pub(super) fn steps_to(&self, wanted: &Self) -> (Self, Self) {
+        let mut own = self.0.iter();
+        let stays = wanted
+            .0
+            .iter()
+            .take_while(|word| own.any(|other| other == *word))
+            .count();
+
+        let (kept, add) = wanted.0.split_at(stays);
+        let remove = self.0.iter().filter(|word| !kept.contains(word));
+
+        (Self(remove.cloned().collect()), Self(add.to_vec()))
+    }
+
     pub fn contains(&self, parameter: &str) -> bool {
         self.0.iter().any(|own| own.as_str() == parameter)
     }
@@ -88,10 +111,57 @@ impl KernelParameters {
         Self::new(parameters)
     }
 
+    /// With `parameter` where `line` has it, after the closest word before
+    /// it that is still here. At the end when `line` has none.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::with`].
+    pub fn with_as_in(
+        self,
+        parameter: KernelParameter,
+        line: &Self,
+    ) -> Result<Self, InvalidKernelParametersError> {
+        if self.contains(parameter.as_str()) || !line.contains(parameter.as_str()) {
+            return self.with(parameter);
+        }
+
+        let at = line
+            .iter()
+            .take_while(|word| **word != parameter)
+            .filter_map(|word| self.0.iter().position(|own| own == word))
+            .last()
+            .map_or(0, |before| before + 1);
+
+        let mut parameters = self.0;
+
+        parameters.insert(at, parameter);
+        Self::new(parameters)
+    }
+
     /// Without every `parameter`.
     #[must_use = "returns the changed list"]
     pub fn without(mut self, parameter: &str) -> Self {
         self.0.retain(|own| own.as_str() != parameter);
+        self
+    }
+
+    /// What `boot param remove` takes away: a name without `=` goes with
+    /// every value it has, `loglevel` takes `loglevel=3`. A name with a
+    /// value takes that one alone, so one of several `console=` can go.
+    #[must_use = "returns the changed list"]
+    pub fn removing(mut self, parameter: &str) -> Self {
+        let by_name = !parameter.contains('=');
+
+        self.0.retain(|own| {
+            let name = own
+                .as_str()
+                .split_once('=')
+                .map_or(own.as_str(), |(name, _)| name);
+
+            own.as_str() != parameter && !(by_name && name == parameter)
+        });
+
         self
     }
 }

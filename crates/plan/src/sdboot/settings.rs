@@ -1,6 +1,8 @@
 #[cfg(test)]
 mod tests;
 
+use core::num::ParseIntError;
+use core::str::FromStr;
 use std::fmt;
 
 use serde::{Deserialize, Serialize};
@@ -23,6 +25,19 @@ impl fmt::Display for LoaderTimeout {
             Self::MenuForce => f.write_str("menu-force"),
             Self::MenuHidden => f.write_str("menu-hidden"),
             Self::MenuDisabled => f.write_str("menu-disabled"),
+        }
+    }
+}
+
+impl FromStr for LoaderTimeout {
+    type Err = ParseIntError;
+
+    fn from_str(value: &str) -> Result<Self, Self::Err> {
+        match value {
+            "menu-force" => Ok(Self::MenuForce),
+            "menu-hidden" => Ok(Self::MenuHidden),
+            "menu-disabled" => Ok(Self::MenuDisabled),
+            seconds => seconds.parse().map(Self::Seconds),
         }
     }
 }
@@ -57,7 +72,7 @@ impl LoaderSettings {
                 .map_or((line, ""), |(key, value)| (key, value.trim()));
 
             match key {
-                "timeout" => settings.timeout = timeout(value),
+                "timeout" => settings.timeout = value.parse().ok(),
                 "default" => settings.default = LoaderDefault::new(value).ok(),
                 "editor" => settings.editor = switch(value),
                 "auto-entries" => settings.auto_entries = switch(value),
@@ -67,15 +82,6 @@ impl LoaderSettings {
         }
 
         settings
-    }
-}
-
-fn timeout(value: &str) -> Option<LoaderTimeout> {
-    match value {
-        "menu-force" => Some(LoaderTimeout::MenuForce),
-        "menu-hidden" => Some(LoaderTimeout::MenuHidden),
-        "menu-disabled" => Some(LoaderTimeout::MenuDisabled),
-        seconds => seconds.parse().ok().map(LoaderTimeout::Seconds),
     }
 }
 

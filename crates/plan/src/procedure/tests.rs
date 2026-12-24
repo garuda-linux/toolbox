@@ -3,6 +3,8 @@ mod root_actions;
 
 use std::path::Path;
 
+use strum::VariantArray as _;
+
 use super::notes::SET_LOCALE_WHY;
 use super::{Builtin, Command, DATABASE_LOCK, Invocation, Program};
 use crate::{HomePath, UserConfigEdit};
@@ -27,15 +29,18 @@ fn arguments_with_shell_characters_are_quoted_for_display() {
 
 #[test]
 fn programs_run_from_absolute_paths() {
-    assert_eq!(Program::Pacman.path(), "/usr/bin/pacman");
+    for program in Program::VARIANTS {
+        let path = program.path();
+
+        assert!(Path::new(path).is_absolute(), "{program:?}");
+        assert!(path.starts_with("/usr/"), "{program:?}");
+    }
+
     assert_eq!(Program::PacmanKey.name(), "pacman-key");
-    assert_eq!(Program::Journalctl.path(), "/usr/bin/journalctl");
-    assert_eq!(Program::Dmesg.path(), "/usr/bin/dmesg");
     assert_eq!(
         Program::Dmesg.below(Path::new("/tmp/root")),
         Path::new("/tmp/root/usr/bin/dmesg")
     );
-    assert_eq!(Program::GarudaHealth.path(), "/usr/bin/garuda-health");
 }
 
 #[test]

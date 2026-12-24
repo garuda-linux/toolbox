@@ -18,7 +18,7 @@ use std::fmt;
 
 pub use boot::{GrubPicture, GrubThemeFile, KernelParameter, MenuEntryId, PlymouthTheme};
 pub use disk::{BootloaderId, DiskDevice, PartitionDevice, VolumeDevice};
-pub use known::KnownPackage;
+pub use known::{KnownBootloaderId, KnownPackage};
 pub use loader::{LoaderDefault, LoaderEntryId};
 pub use rules::{
     ADMIN_GROUPS, BuildRun, Charset, DkmsModuleName, DkmsVersion, GroupName, HostName,
@@ -54,6 +54,38 @@ pub enum NameKind {
     LoaderEntry,
     LoaderDefault,
     BuildRun,
+}
+
+impl NameKind {
+    /// What its rule lets a value start with, in the words of a refusal.
+    const fn start_rule(self) -> &'static str {
+        match self {
+            Self::Package => "it must start with a letter, a digit, `@`, `_` or `+`",
+            Self::Unit => "it must start with a letter, a digit, `_` or `@`",
+            Self::User | Self::Group => "it must start with a lowercase letter or `_`",
+            Self::Locale => "it must start with a letter",
+            Self::Host => "it must start with a letter, a digit or `:`",
+            Self::KernelParameter => {
+                "it must start with a letter, a digit or one of `_.,:/@+%!~^[]`"
+            }
+            Self::MenuEntry => "it must not start with `-`",
+            Self::GrubPicture | Self::GrubTheme => "it must start with `/`",
+            Self::LoaderDefault => "it must start with a letter, a digit, `@`, `*`, `?` or `[`",
+            Self::BuildRun => "it must start with a lowercase letter or a digit",
+            Self::KernelModule
+            | Self::Charset
+            | Self::DkmsModule
+            | Self::DkmsVersion
+            | Self::KernelRelease
+            | Self::PlymouthTheme
+            | Self::Disk
+            | Self::Partition
+            | Self::Volume
+            | Self::Mapper
+            | Self::BootloaderId
+            | Self::LoaderEntry => "it must start with a letter or a digit",
+        }
+    }
 }
 
 impl fmt::Display for NameKind {
@@ -108,7 +140,7 @@ impl fmt::Display for Reason {
                 write!(f, "it must not start with `{character}`")
             }
             Self::InvalidCharacter(character) => {
-                write!(f, "it contains `{}`", character.escape_debug())
+                write!(f, "it contains `{}`", crate::shown::ShownChar(*character))
             }
             Self::UnknownUnitType => f.write_str("it needs a unit type suffix such as `.service`"),
             Self::InvalidComponent => {
@@ -315,14 +347,13 @@ where
     }
 }
 
-/// `reason` in words for a value of `kind`. The start of an account name
-/// is a rule of what may come first, so naming the one character that came
-/// would leave the rule unsaid.
+/// `reason` in words for a value of `kind`. A start rule says what may come
+/// first, because naming the one character that came repeats a value of
+/// one character and leaves the rule unsaid.
 fn reason_text(kind: NameKind, reason: Reason) -> String {
-    match (kind, reason) {
-        (NameKind::User | NameKind::Group, Reason::InvalidStart(_)) => {
-            "it must start with a lowercase letter or `_`".to_owned()
-        }
-        _ => reason.to_string(),
+    if matches!(reason, Reason::InvalidStart(_)) {
+        kind.start_rule().to_owned()
+    } else {
+        reason.to_string()
     }
 }

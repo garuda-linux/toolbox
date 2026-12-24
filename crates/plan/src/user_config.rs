@@ -1,5 +1,5 @@
 //! Edits of config files in the user's home, switched on and off from the
-//! System Settings page. The app runs them as the user, never as root.
+//! System Tweaks page. The app runs them as the user, never as root.
 //! The text transformations live here, without I/O, so the app's probe and
 //! the step that writes agree on what "on" means.
 

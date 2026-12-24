@@ -9,6 +9,10 @@ use crate::protocol::Leftover;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Invocation {
     Run(Command),
+    /// [`Invocation::Run`] that also runs after an earlier one failed, and
+    /// not after a cancel. For work on several things that have nothing to
+    /// do with each other. The step still reports the first failure.
+    RunRegardless(Command),
     /// [`Invocation::Run`] for a program that also answers with an exit
     /// code that is no failure. That code ends the part well and the step
     /// says what it means.
@@ -48,6 +52,13 @@ pub enum Invocation {
         preview: Command,
         run: Command,
     },
+    /// Runs `preview`, whose lines name every package a later step removes,
+    /// then `run` against a view of pacman's database without them. Fails
+    /// the step without running `run` when one is protected.
+    DownloadBeforeRemoval {
+        preview: Command,
+        run: Command,
+    },
     Builtin(Builtin),
     /// Runs even when an earlier invocation of the same step failed or was
     /// cancelled, and cannot be cancelled itself. For work that must undo a
@@ -76,7 +87,7 @@ pub enum Invocation {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Accepted {
     pub code: i32,
-    /// Shown after `#` on the Review page and said in the step's output
+    /// Shown after `#` by `queue show` and said in the step's output
     /// when the program ended with `code`.
     pub means: &'static str,
     /// Text whose appearance in the output turns `code` back into a
@@ -89,7 +100,7 @@ pub struct Accepted {
 pub struct PrintedFailure {
     /// Text whose appearance in the output fails the part.
     pub marker: &'static str,
-    /// Shown after `#` on the Review page and said in the step's output
+    /// Shown after `#` by `queue show` and said in the step's output
     /// when the marker came.
     pub means: &'static str,
 }
@@ -107,7 +118,7 @@ impl Invocation {
         fmt::from_fn(|out| self.write_command(out, Shown::Commands)).to_string()
     }
 
-    /// Why the part runs, after `#` in the log and on the Review page.
+    /// Why the part runs, after `#` in the output of `queue show`.
     pub const fn why(&self) -> Option<&'static str> {
         match self {
             Self::RunWithTargetsFrom { query: _, run: _ } => Some("again until it prints nothing"),
@@ -117,6 +128,9 @@ impl Invocation {
             Self::RunWithOrphansFrom { query: _, run: _ } => Some(
                 "only the names pacman -Qdtq lists, installed as dependencies and required by nothing, never with -s",
             ),
+            Self::DownloadBeforeRemoval { preview: _, run: _ } => {
+                Some("before anything is removed, with the dependencies the removal takes along")
+            }
             Self::Always(_) => Some("always, even after a failure"),
             Self::Cleanup {
                 command: _,
@@ -136,6 +150,7 @@ impl Invocation {
                 failure,
             } => Some(failure.means),
             Self::Run(_)
+            | Self::RunRegardless(_)
             | Self::RunUnlessItRemovesProtected { preview: _, run: _ }
             | Self::Builtin(_) => None,
         }
@@ -146,6 +161,7 @@ impl Invocation {
         match self {
             // The preview changes nothing, so the command shown is what runs.
             Self::Run(command)
+            | Self::RunRegardless(command)
             | Self::RunAccepting {
                 command,
                 accepted: _,
@@ -155,6 +171,10 @@ impl Invocation {
                 failure: _,
             }
             | Self::RunUnlessItRemovesProtected {
+                preview: _,
+                run: command,
+            }
+            | Self::DownloadBeforeRemoval {
                 preview: _,
                 run: command,
             }

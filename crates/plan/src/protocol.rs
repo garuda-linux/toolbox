@@ -1,4 +1,6 @@
-//! One JSON object per line: the app writes a [`Request`] and [`Answer`]s to the helper's stdin, the helper writes [`Event`]s to stdout.
+//! One JSON object per line: the app writes a [`Request`] and
+//! [`Answer`]s to the helper's stdin, the helper writes [`Event`]s to
+//! stdout.
 
 mod error;
 mod leftover;
@@ -20,9 +22,10 @@ use crate::{Password, RootAction, Step, StepId};
 
 /// Bumped whenever a message changes shape. App and helper ship together,
 /// so a mismatch means a broken install or a stale helper.
-pub const PROTOCOL_VERSION: u32 = 30;
+pub const PROTOCOL_VERSION: u32 = 37;
 
-/// The most text one [`Answer::Input`] carries. The sender splits a longer paste.
+/// The most text one [`Answer::Input`] carries. The sender splits a
+/// longer paste.
 pub(crate) const MAX_INPUT_BYTES: usize = 64 << 10;
 
 /// Longest line either side reads. Program output is sent in chunks well
@@ -39,7 +42,8 @@ pub const MAX_READ_OUTPUT_BYTES: usize = 2 << 20;
 #[serde(rename_all = "kebab-case")]
 pub enum Mode {
     Run,
-    /// Reports every step as skipped without running it. Kept in the request because pkexec drops the caller's environment.
+    /// Reports every step as skipped without running it. Kept in the
+    /// request because pkexec drops the caller's environment.
     DryRun,
 }
 
@@ -73,11 +77,6 @@ struct Head {
 }
 
 impl Mode {
-    /// The mode of a `--dry-run` flag or the self-test's variable.
-    pub const fn of_dry_run(dry_run: bool) -> Self {
-        if dry_run { Self::DryRun } else { Self::Run }
-    }
-
     pub const fn is_dry_run(self) -> bool {
         matches!(self, Self::DryRun)
     }
@@ -94,7 +93,8 @@ impl Request {
         }
     }
 
-    /// Names inside the actions are checked while decoding, so a request that parses is safe to run.
+    /// Names inside the actions are checked while decoding, so a request
+    /// that parses is safe to run.
     ///
     /// # Errors
     ///
@@ -154,6 +154,10 @@ impl Request {
 #[serde(tag = "type", rename_all = "kebab-case")]
 pub enum Event {
     Accepted,
+    /// Another helper still runs a plan, such as one whose app was killed.
+    /// This one starts its first step once that one ended. Comes before
+    /// [`Event::Accepted`].
+    OthersRun,
     Rejected {
         reason: String,
     },
@@ -241,7 +245,12 @@ pub enum Answer {
 }
 
 impl Answer {
-    /// Splits an input longer than [`MAX_INPUT_BYTES`] into several parts, cut between characters, which the program reads as one stream.
+    /// The longest answer line. An input of [`MAX_INPUT_BYTES`] grows at
+    /// most sixfold as JSON escapes, and 256 bytes hold the rest.
+    pub const MAX_LINE_BYTES: usize = 6 * MAX_INPUT_BYTES + 256;
+
+    /// Splits an input longer than [`MAX_INPUT_BYTES`] into several parts,
+    /// cut between characters, which the program reads as one stream.
     pub fn parts(self) -> Vec<Self> {
         let Self::Input { mut data } = self else {
             return vec![self];

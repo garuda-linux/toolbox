@@ -24,6 +24,11 @@ impl RootAction {
         match self {
             Self::InstallPackages { packages: _ }
             | Self::RemovePackages { packages: _ }
+            | Self::DownloadPackages {
+                packages: _,
+                removed: _,
+            }
+            | Self::MakeRoom { packages: _ }
             | Self::InstallDependencies { packages: _ }
             | Self::InstallBuilt {
                 run: _,
@@ -63,7 +68,10 @@ impl RootAction {
                 user: _,
                 password: _,
             }
-            | Self::DeleteUser { user: _, home: _ }
+            | Self::DeleteUser {
+                user: _,
+                removal: _,
+            }
             | Self::SetUserLocked { user: _, locked: _ }
             | Self::SetFullName {
                 user: _,
@@ -71,11 +79,14 @@ impl RootAction {
             }
             | Self::SetHomeFolder { user: _, change: _ }
             | Self::CreateGroup { group: _ }
-            | Self::DeleteGroup { group: _ } => Area::Users,
+            | Self::DeleteGroup { group: _, mark: _ } => Area::Users,
             Self::SetDns { provider: _ }
             | Self::SetHblock { enabled: _ }
             | Self::SetWifiBackend { backend: _ }
-            | Self::LoadModule { module: _ }
+            | Self::LoadModule {
+                module: _,
+                driver: _,
+            }
             | Self::UnloadModule { module: _ }
             | Self::SetModuleBlacklisted {
                 module: _,

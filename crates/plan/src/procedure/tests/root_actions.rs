@@ -6,9 +6,9 @@ use self::kinds::KINDS;
 use crate::sdboot::{LoaderChange, LoaderSetting, LoaderTimeout};
 use crate::{
     AccountKind, BootloaderId, BuildRun, ConfigFilePath, ConfigText, ConfigWrite, DiskDevice,
-    DkmsBuild, DkmsModuleName, DkmsVersion, DnsProvider, Fingerprint, FullName, GarudaUpdateFlag,
-    GroupName, GrubSetting, GrubSettings, HomeChange, HomeDirectory, HomeFiles, HomeFolder,
-    Initramfs, InstallReason, InstalledSystem, KernelModule, KernelParameters, KernelRelease,
+    DkmsBuild, DkmsModuleName, DkmsVersion, DnsProvider, DriverKind, Fingerprint, FullName,
+    GarudaUpdateFlag, GroupMark, GroupName, GrubSetting, GrubSettings, HomeChange, HomeDirectory,
+    HomeFiles, HomeFolder, Initramfs, InstallReason, InstalledSystem, KernelModule, KernelRelease,
     LocaleEntry, LocaleName, MergeChoice, MergeCopy, MergeResolve, Mirrorlist, NewHome, NewUser,
     NewUserParts, PackageName, PartitionDevice, Password, PlymouthTheme, Questions, RemoteAction,
     RepairRoot, RepairWork, Resolution, RootAction, RootLayout, ShellPath, TargetList, UnitName,
@@ -26,6 +26,11 @@ fn kind(action: &RootAction) -> &'static str {
     match action {
         RootAction::InstallPackages { packages: _ } => "install-packages",
         RootAction::RemovePackages { packages: _ } => "remove-packages",
+        RootAction::DownloadPackages {
+            packages: _,
+            removed: _,
+        } => "download-packages",
+        RootAction::MakeRoom { packages: _ } => "make-room",
         RootAction::InstallDependencies { packages: _ } => "install-dependencies",
         RootAction::InstallBuilt {
             run: _,
@@ -76,7 +81,10 @@ fn kind(action: &RootAction) -> &'static str {
             user: _,
             password: _,
         } => "set-password",
-        RootAction::DeleteUser { user: _, home: _ } => "delete-user",
+        RootAction::DeleteUser {
+            user: _,
+            removal: _,
+        } => "delete-user",
         RootAction::SetUserLocked { user: _, locked: _ } => "set-user-locked",
         RootAction::SetFullName {
             user: _,
@@ -84,11 +92,14 @@ fn kind(action: &RootAction) -> &'static str {
         } => "set-full-name",
         RootAction::SetHomeFolder { user: _, change: _ } => "set-home-folder",
         RootAction::CreateGroup { group: _ } => "create-group",
-        RootAction::DeleteGroup { group: _ } => "delete-group",
+        RootAction::DeleteGroup { group: _, mark: _ } => "delete-group",
         RootAction::WriteConfigFile { write: _ } => "write-config-file",
         RootAction::ResolveMerge { merge: _ } => "resolve-merge",
         RootAction::SnapshotBeforeMerges => "snapshot-before-merges",
-        RootAction::LoadModule { module: _ } => "load-module",
+        RootAction::LoadModule {
+            module: _,
+            driver: _,
+        } => "load-module",
         RootAction::UnloadModule { module: _ } => "unload-module",
         RootAction::SetModuleBlacklisted {
             module: _,
@@ -156,6 +167,13 @@ pub(super) fn every_root_action() -> Vec<RootAction> {
             packages: packages(),
         },
         RootAction::RemovePackages {
+            packages: packages(),
+        },
+        RootAction::DownloadPackages {
+            packages: packages(),
+            removed: packages(),
+        },
+        RootAction::MakeRoom {
             packages: packages(),
         },
         RootAction::InstallDependencies {
@@ -247,7 +265,7 @@ pub(super) fn every_root_action() -> Vec<RootAction> {
         },
         RootAction::DeleteUser {
             user: user(),
-            home: HomeFolder::Delete,
+            removal: HomeFolder::Delete.into(),
         },
         RootAction::SetUserLocked {
             user: user(),
@@ -265,7 +283,10 @@ pub(super) fn every_root_action() -> Vec<RootAction> {
             },
         },
         RootAction::CreateGroup { group: group() },
-        RootAction::DeleteGroup { group: group() },
+        RootAction::DeleteGroup {
+            group: group(),
+            mark: GroupMark::default(),
+        },
         RootAction::WriteConfigFile {
             write: ConfigWrite::new(
                 WritableConfigPath::try_from(ConfigFilePath::new("/etc/fstab").unwrap()).unwrap(),
@@ -286,7 +307,14 @@ pub(super) fn every_root_action() -> Vec<RootAction> {
             .unwrap(),
         },
         RootAction::SnapshotBeforeMerges,
-        RootAction::LoadModule { module: module() },
+        RootAction::LoadModule {
+            module: module(),
+            driver: DriverKind::Wireless,
+        },
+        RootAction::LoadModule {
+            module: module(),
+            driver: DriverKind::Other,
+        },
         RootAction::UnloadModule { module: module() },
         RootAction::SetModuleBlacklisted {
             module: module(),
@@ -304,7 +332,7 @@ pub(super) fn every_root_action() -> Vec<RootAction> {
         RootAction::GenerateGrubConfig,
         RootAction::SetPlymouthTheme { theme: theme() },
         RootAction::SetKernelCmdline {
-            parameters: KernelParameters::parse("quiet splash").unwrap(),
+            parameters: crate::testing::grub::adds("quiet splash"),
         },
         RootAction::SelectPlymouthTheme { theme: theme() },
         RootAction::RebuildUkis {
@@ -346,12 +374,20 @@ fn every_root_action_variant_has_a_sample() {
 }
 
 /// The hand-written name of each sample is the `kind` serde writes for it,
-/// the one the helper reads back.
+/// the one the helper reads back. A secret crosses beside the action.
 #[test]
-fn every_sample_is_written_under_its_kind_name() {
+fn every_sample_is_written_under_its_kind_name_and_comes_back() {
     for action in every_root_action() {
         let json = serde_json::to_value(&action).unwrap();
 
         assert_eq!(json["kind"], kind(&action), "{action:?}");
+
+        let mut decoded: RootAction = serde_json::from_value(json).unwrap();
+
+        if let Some(secret) = action.secret() {
+            assert!(decoded.attach_secret(secret.clone()), "{action:?}");
+        }
+
+        assert_eq!(decoded, action);
     }
 }

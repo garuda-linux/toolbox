@@ -50,7 +50,7 @@ fn a_caller_past_the_range_sees_its_own_account() {
     assert_eq!(names(&locks), ["user", "nopass"]);
 }
 
-/// The account `root` has `*`, no password at all, as `passwd -S` says L.
+/// `root` has `*`, no password at all, which `passwd -S` shows as `L`.
 #[test]
 fn a_star_counts_as_locked() {
     let locks = ShadowLocks::from_shadow(SHADOW);

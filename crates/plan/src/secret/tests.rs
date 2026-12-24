@@ -53,6 +53,26 @@ fn empty_overlong_and_multi_line_passwords_are_refused() {
     }
 }
 
+/// A passphrase keeps them: it opens what another program encrypted.
+#[test]
+fn an_account_password_of_only_blanks_is_refused_like_an_empty_one() {
+    for text in [" ", "   ", "\u{a0}"] {
+        assert_eq!(
+            Password::for_account(text.to_owned()),
+            Err(InvalidPasswordError::Blank),
+            "{}",
+            text.escape_debug()
+        );
+        Password::new(text.to_owned()).unwrap();
+    }
+
+    assert_eq!(
+        Password::for_account(String::new()),
+        Err(InvalidPasswordError::Empty)
+    );
+    Password::for_account(" a ".to_owned()).unwrap();
+}
+
 #[test]
 fn an_invalid_password_error_does_not_quote_the_text() {
     let error = Password::new("hunter2\nroot:hunter2".to_owned()).unwrap_err();

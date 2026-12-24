@@ -10,6 +10,13 @@ const OPERATIONS: [UnitOperation; 4] = [
     UnitOperation::Reload,
 ];
 
+/// The look at the state after a start, with its note.
+fn look(manager: &str, units: &str) -> String {
+    format!(
+        "systemctl {manager}show --property=Id,ActiveState,Type -- {units}  # again for up to a second, fails when a service failed right after its start"
+    )
+}
+
 #[test]
 fn every_unit_operation_controls_system_units_through_systemctl() {
     for operation in OPERATIONS {
@@ -19,11 +26,48 @@ fn every_unit_operation_controls_system_units_through_systemctl() {
         };
 
         assert_eq!(
-            shown(&action),
-            [format!(
+            shown(&action).first(),
+            Some(&format!(
                 "systemctl {} -- cups.socket sshd.service",
                 operation.into_str()
-            )]
+            ))
+        );
+    }
+}
+
+/// `systemctl start` ends with 0 for a service that ends with an error at once.
+#[test]
+fn a_start_and_a_restart_look_whether_the_unit_failed() {
+    for operation in OPERATIONS {
+        let system = RootAction::ControlUnits {
+            operation,
+            units: units(&["sshd.service", "cups.socket"]),
+        };
+
+        let user = UserAction::ControlUserUnits {
+            operation,
+            units: units(&["psd.service"]),
+        };
+
+        let looks = match operation {
+            UnitOperation::Start | UnitOperation::Restart => 1,
+            UnitOperation::Stop | UnitOperation::Reload => 0,
+        };
+
+        let of_the_system = [look("", "cups.socket sshd.service")];
+        let of_the_user = [look("--user ", "psd.service")];
+
+        assert!(
+            shown(&system)
+                .into_iter()
+                .skip(1)
+                .eq(of_the_system.into_iter().take(looks))
+        );
+        assert!(
+            shown_user(&user)
+                .into_iter()
+                .skip(1)
+                .eq(of_the_user.into_iter().take(looks))
         );
     }
 }
@@ -98,7 +142,8 @@ fn masking_a_user_unit_keeps_user_and_mask_apart() {
             .iter()
             .map(|invocation| match invocation {
                 Invocation::Run(command) => command.arguments().to_vec(),
-                other @ (Invocation::RunAccepting {
+                other @ (Invocation::RunRegardless(_)
+                | Invocation::RunAccepting {
                     command: _,
                     accepted: _,
                 }
@@ -110,6 +155,7 @@ fn masking_a_user_unit_keeps_user_and_mask_apart() {
                 | Invocation::RunWithOrphansFrom { query: _, run: _ }
                 | Invocation::RunWithUnmetFrom { test: _, run: _ }
                 | Invocation::RunUnlessItRemovesProtected { preview: _, run: _ }
+                | Invocation::DownloadBeforeRemoval { preview: _, run: _ }
                 | Invocation::Builtin(_)
                 | Invocation::Always(_)
                 | Invocation::Cleanup {

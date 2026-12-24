@@ -1,5 +1,3 @@
-use std::fmt;
-
 use super::{Command, InitramfsRoot, Program};
 
 /// The ways to build every UKI again, in the order they are tried.
@@ -22,16 +20,4 @@ pub fn in_root(command: Command, root: InitramfsRoot) -> Command {
         InitramfsRoot::System => command,
         InitramfsRoot::Repair => relaxed(root.wrap(command)),
     }
-}
-
-pub(super) fn describe(out: &mut fmt::Formatter<'_>, root: InitramfsRoot) -> fmt::Result {
-    let [first, fallback] = uki_rebuilds();
-    let name = first.program().name();
-
-    write!(
-        out,
-        "{}, or {} where {name} is not installed",
-        in_root(first, root),
-        in_root(fallback, root)
-    )
 }

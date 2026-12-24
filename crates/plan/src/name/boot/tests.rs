@@ -1,3 +1,4 @@
+mod entries;
 mod paths;
 
 use proptest::prelude::*;
@@ -116,27 +117,6 @@ fn a_kernel_parameter_is_bounded_and_not_empty() {
         KernelParameter::new("a".repeat(256)).unwrap_err().reason(),
         Reason::TooLong { max: 255 }
     );
-}
-
-/// A word with a leading `-` reads as an option to tools that take the
-/// line apart, and `--` hands the rest of the line to init.
-#[test]
-fn a_kernel_parameter_starts_with_neither_a_dash_nor_an_equals_sign() {
-    for (parameter, first) in [
-        ("-x", '-'),
-        ("--", '-'),
-        ("-", '-'),
-        ("=x", '='),
-        ("=", '='),
-    ] {
-        assert_eq!(
-            KernelParameter::new(parameter).unwrap_err().reason(),
-            Reason::InvalidStart(first),
-            "{parameter:?}"
-        );
-    }
-
-    KernelParameter::new("a-b=c").unwrap();
 }
 
 #[test]

@@ -5,8 +5,7 @@
 
 use std::path::{Path, PathBuf};
 
-/// The programs actions may run, each at a fixed absolute path.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, strum::VariantArray)]
 pub enum Program {
     Bootctl,
     Checkupdates,
@@ -40,6 +39,8 @@ pub enum Program {
     KernelInstallUki,
     Less,
     LocaleGen,
+    /// Lists the disks for Boot repair, as the user only.
+    Lsblk,
     Makepkg,
     Mkinitcpio,
     Modprobe,
@@ -111,6 +112,7 @@ impl Program {
             Self::KernelInstallUki => "/usr/lib/garuda/kernel-install-uki",
             Self::Less => "/usr/bin/less",
             Self::LocaleGen => "/usr/bin/locale-gen",
+            Self::Lsblk => "/usr/bin/lsblk",
             Self::Makepkg => "/usr/bin/makepkg",
             Self::Mkinitcpio => "/usr/bin/mkinitcpio",
             Self::Modprobe => "/usr/bin/modprobe",

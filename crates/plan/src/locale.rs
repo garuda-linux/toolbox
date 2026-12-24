@@ -5,6 +5,7 @@ mod category;
 #[cfg(test)]
 mod tests;
 
+use std::borrow::Cow;
 use std::collections::BTreeSet;
 use std::fmt;
 
@@ -121,6 +122,20 @@ impl LocaleEntry {
             (Some(own), Some(wanted)) => same_codeset(own, wanted),
             (None, Some(wanted)) => same_codeset(self.charset.as_str(), wanted),
             (Some(_), None) => false,
+        }
+    }
+
+    /// The entry for people: the character set stands beside the locale
+    /// only when the locale's name does not say it, as `de_DE ISO-8859-1`.
+    pub fn label(&self) -> Cow<'_, str> {
+        let said = Parts::of(self.locale.as_str())
+            .codeset
+            .is_some_and(|codeset| same_codeset(codeset, self.charset.as_str()));
+
+        if said {
+            Cow::Borrowed(self.locale.as_str())
+        } else {
+            Cow::Owned(self.to_string())
         }
     }
 

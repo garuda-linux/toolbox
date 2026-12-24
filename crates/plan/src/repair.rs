@@ -11,7 +11,7 @@ use std::fmt;
 
 use serde::{Deserialize, Serialize};
 
-pub use self::esp::InstalledLoader;
+pub use self::esp::{InstalledLoader, LUKS, is_esp};
 use crate::sdboot::EspPlace;
 use crate::{BootloaderId, DiskDevice, PartitionDevice, VolumeDevice};
 
@@ -28,8 +28,7 @@ pub const REPAIR_VOLUME: &str = "/dev/mapper/garuda-toolbox-repair";
 /// The subvolume Garuda and most btrfs installs keep the system in.
 pub const ROOT_SUBVOLUME: &str = "@";
 
-/// Where an installed system mounts its EFI system partition, relative to
-/// its root. Garuda's installer uses this place.
+/// Where a GRUB system mounts its EFI system partition, relative to its root.
 pub const ESP_FOLDER: &str = "boot/efi";
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -84,8 +83,8 @@ pub enum RepairWork {
     /// Only the boot menu is generated again. systemd-boot keeps its images
     /// on `esp`, which a UEFI machine names. GRUB does not mount it.
     RegenerateConfig { esp: Option<PartitionDevice> },
-    /// GRUB goes to the EFI system partition and into the firmware's boot
-    /// entries, then the menu is generated.
+    /// The system's boot loader goes to the EFI system partition and into the
+    /// firmware's boot entries, then its boot files are built.
     InstallUefi {
         esp: PartitionDevice,
         id: BootloaderId,
@@ -134,18 +133,6 @@ pub enum RepairMount {
 }
 
 impl RepairMount {
-    pub const ALL: [Self; 9] = [
-        Self::Root,
-        Self::Dev,
-        Self::Proc,
-        Self::Sys,
-        Self::Run,
-        Self::EfiVariables,
-        Self::Esp(EspPlace::Efi),
-        Self::Esp(EspPlace::Boot),
-        Self::Esp(EspPlace::BootEfi),
-    ];
-
     /// Where the kernel's views of the live system are bound, in mount
     /// order.
     pub const BINDS: [Self; 4] = [Self::Dev, Self::Proc, Self::Sys, Self::Run];

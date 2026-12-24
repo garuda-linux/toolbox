@@ -1,5 +1,6 @@
 mod home;
 mod passwd;
+mod removal;
 mod shadow;
 #[cfg(test)]
 mod tests;
@@ -11,6 +12,7 @@ pub use home::{
     LAST_USER_ID, NewHome, PEOPLE, UserId,
 };
 pub use passwd::{GroupEntry, PasswdEntry, group_entries, passwd_entries};
+pub use removal::{AccountMark, GroupMark, HomeFolder, UserRemoval};
 use serde::{Deserialize, Serialize};
 pub use shadow::{AccountId, Caller};
 
@@ -27,7 +29,7 @@ pub const SHADOW: &str = "etc/shadow";
 pub enum InvalidFullNameError {
     #[error("the full name is longer than {max} bytes")]
     TooLong { max: usize },
-    #[error("the full name contains `{}`", .0.escape_debug())]
+    #[error("the full name contains `{}`", crate::shown::ShownChar(*.0))]
     InvalidCharacter(char),
     #[error("the full name must not start with `-`")]
     LeadingDash,
@@ -90,7 +92,8 @@ pub enum InvalidNewUserError {
     IdOfTheSystem(UserId),
 }
 
-/// Its parts fit each other: it only comes from [`NewUser::new`], also when decoded.
+/// Its parts fit each other: it only comes from [`NewUser::new`], also
+/// when decoded.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(try_from = "NewUserParts", into = "NewUserParts")]
 pub struct NewUser(NewUserParts);
@@ -108,10 +111,9 @@ pub struct NewUserParts {
     pub kind: AccountKind,
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum AccountKind {
-    #[default]
     Person,
     /// useradd takes its id from the system range and makes no entries
     /// for sub ids.
@@ -141,10 +143,6 @@ impl NewUser {
     pub const fn parts(&self) -> &NewUserParts {
         &self.0
     }
-
-    pub fn into_parts(self) -> NewUserParts {
-        self.0
-    }
 }
 
 impl TryFrom<NewUserParts> for NewUser {
@@ -159,16 +157,6 @@ impl From<NewUser> for NewUserParts {
     fn from(user: NewUser) -> Self {
         user.0
     }
-}
-
-#[derive(
-    Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize,
-)]
-#[serde(rename_all = "kebab-case")]
-pub enum HomeFolder {
-    #[default]
-    Keep,
-    Delete,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

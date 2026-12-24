@@ -4,11 +4,24 @@ use super::{
     InstalledSystem, REPAIR_MAPPER, REPAIR_ROOT, REPAIR_VOLUME, RepairMount, RepairNeed,
     RepairRoot, RepairWork, RootLayout,
 };
+use crate::sdboot::EspPlace;
 use crate::{BootloaderId, DiskDevice, PartitionDevice, VolumeDevice};
+
+const MOUNTS: [RepairMount; 9] = [
+    RepairMount::Root,
+    RepairMount::Dev,
+    RepairMount::Proc,
+    RepairMount::Sys,
+    RepairMount::Run,
+    RepairMount::EfiVariables,
+    RepairMount::Esp(EspPlace::Efi),
+    RepairMount::Esp(EspPlace::Boot),
+    RepairMount::Esp(EspPlace::BootEfi),
+];
 
 #[test]
 fn every_mount_point_lies_below_the_helper_s_folder() {
-    for place in RepairMount::ALL {
+    for place in MOUNTS {
         let path = place.to_string();
 
         assert!(
@@ -24,10 +37,7 @@ fn every_mount_point_lies_below_the_helper_s_folder() {
 
 #[test]
 fn the_mount_points_are_the_usual_places_of_a_chroot() {
-    let paths: Vec<String> = RepairMount::ALL
-        .into_iter()
-        .map(|place| place.to_string())
-        .collect();
+    let paths: Vec<String> = MOUNTS.into_iter().map(|place| place.to_string()).collect();
 
     assert_eq!(
         paths,

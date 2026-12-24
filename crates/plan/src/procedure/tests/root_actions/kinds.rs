@@ -1,8 +1,10 @@
 /// Every kind [`kind`] names. Written by hand, so a variant missing here
 /// fails [`every_root_action_variant_has_a_sample`].
-pub(super) const KINDS: [&str; 53] = [
+pub(super) const KINDS: [&str; 55] = [
     "install-packages",
     "remove-packages",
+    "download-packages",
+    "make-room",
     "install-dependencies",
     "install-built",
     "mark-dependencies",

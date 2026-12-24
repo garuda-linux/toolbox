@@ -19,9 +19,9 @@ const MAX_HOME_BYTES: usize = 255;
 const HOME_SHAPE: PathShape = PathShape::new(MAX_HOME_BYTES).refusing(|character| character == ':');
 
 /// Elsewhere usermod and useradd would put files the user owns into a
-/// tree root trusts, such as `/etc/systemd/system`, or below a shared
-/// folder such as `/tmp`.
-const HOME_ROOTS: [&str; 4] = ["/home/", "/srv/", "/var/lib/", "/opt/"];
+/// tree root trusts, such as `/etc/systemd/system`, `/var/lib` or `/opt`,
+/// or below a shared folder such as `/tmp`.
+const HOME_ROOTS: [&str; 2] = ["/home/", "/srv/"];
 
 /// `SYS_UID_MAX` and `UID_MAX` of `/etc/login.defs`: system accounts end
 /// below the first, accounts of people at the second.
@@ -40,13 +40,13 @@ pub enum InvalidHomeDirectoryError {
     TooLong { max: usize },
     #[error("the home folder is not an absolute path")]
     NotAbsolute,
-    #[error("the home folder contains `{}`", .0.escape_debug())]
+    #[error("the home folder contains `{}`", crate::shown::ShownChar(*.0))]
     InvalidCharacter(char),
     #[error("the home folder has an empty, `.` or `..` component")]
     InvalidComponent,
     #[error("the home folder starts or ends with a blank")]
     OuterBlank,
-    #[error("the home folder is not below /home, /srv, /var/lib or /opt")]
+    #[error("the home folder is not below /home or /srv")]
     OutsideRoots,
 }
 

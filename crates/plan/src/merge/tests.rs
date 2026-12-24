@@ -1,6 +1,6 @@
 use super::{
     CopyKind, InvalidMergeCopyError, MergeChoice, MergeCopy, MergeResolve, Resolution,
-    backup_files, lists_backup,
+    backup_files, installed_package, lists_backup,
 };
 use crate::procedure::Program;
 use crate::testing::merge::{PACMAN_FILES, SUDO_FILES};
@@ -242,6 +242,16 @@ fn the_backup_files_of_a_package_come_from_its_backup_part() {
             "etc/makepkg.conf.d/rust.conf",
         ]
     );
+}
+
+#[test]
+fn a_database_folder_names_the_package_before_its_version() {
+    assert_eq!(installed_package("mpv-1:0.41.0-7"), Some("mpv"));
+    assert_eq!(
+        installed_package("bluetooth-autoconnect-1.3-3"),
+        Some("bluetooth-autoconnect")
+    );
+    assert_eq!(installed_package("ALPM_DB_VERSION"), None);
 }
 
 #[test]

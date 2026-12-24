@@ -17,7 +17,7 @@ const MAPPER: &str = "/dev/mapper/";
 /// The kernel's `DM_NAME_LEN` is 128 with the final NUL.
 const MAX_MAPPER_CHARS: usize = 127;
 
-const MAX_BOOTLOADER_ID_CHARS: usize = 32;
+pub(super) const MAX_BOOTLOADER_ID_CHARS: usize = 32;
 
 /// Device-mapper's own control node, which is no mapped device.
 const MAPPER_CONTROL: &str = "control";

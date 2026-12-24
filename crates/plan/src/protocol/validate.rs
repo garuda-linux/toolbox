@@ -25,7 +25,11 @@ impl Request {
     /// # Errors
     ///
     /// [`RequestError`] for a version mismatch, no steps, too many steps,
-    /// a step id used twice or the removal of a protected package.
+    /// a step id used twice, a gate on a step the request lacks
+    /// ([`RequestError::UnknownGate`]), on its first step
+    /// ([`RequestError::GateOnFirstStep`]) or named twice
+    /// ([`RequestError::DuplicateGate`]), or the removal of a protected
+    /// package.
     pub fn validate(&self) -> Result<(), RequestError> {
         if self.version != PROTOCOL_VERSION {
             return Err(RequestError::VersionMismatch {
@@ -75,8 +79,13 @@ impl Request {
 }
 
 fn refuse_protected(step: &Step<RootAction>) -> Result<(), RequestError> {
-    let (RootAction::RemovePackages { packages } | RootAction::RemoveMakeDependencies { packages }) =
-        &step.action
+    let (RootAction::RemovePackages { packages }
+    | RootAction::DownloadPackages {
+        packages: _,
+        removed: packages,
+    }
+    | RootAction::MakeRoom { packages }
+    | RootAction::RemoveMakeDependencies { packages }) = &step.action
     else {
         return Ok(());
     };

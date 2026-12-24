@@ -7,16 +7,19 @@ use strum::VariantArray as _;
 use super::{DecodeError, MAX_READ_OUTPUT_BYTES, decode_within};
 use crate::procedure::Program;
 
-/// A closed list: each kind reads one fixed file or runs one fixed program.
+/// A closed list: each kind reads fixed files or runs one fixed program.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, strum::VariantArray, strum::IntoStaticStr)]
 #[strum(serialize_all = "kebab-case", const_into_str)]
 pub enum ReadKind {
     ShadowLocks,
-    /// Answers a [`ProgramAnswer`]. Needed where `kernel.dmesg_restrict` keeps it from users.
+    /// Answers a [`ProgramAnswer`]. Needed where `kernel.dmesg_restrict`
+    /// keeps it from users.
     Dmesg,
-    /// Answers a [`ProgramAnswer`]. Needed by users outside the groups that may read it.
+    /// Answers a [`ProgramAnswer`]. Needed by users outside the groups that
+    /// may read it.
     Journal,
-    /// Titles and ids only, never the text of `grub.cfg`, which may hold a password hash.
+    /// Titles, ids, positions and kernel packages, never the text of
+    /// `grub.cfg`, which may hold a password hash.
     GrubMenu,
     #[strum(serialize = "sdboot-menu")]
     SdBootMenu,
@@ -87,8 +90,9 @@ impl ReadKind {
         }
     }
 
-    /// polkit tells the helper's commands apart by this argument alone, and an active session
-    /// runs `read` without a password. Whole logs need a command of their own, which that rule cannot match.
+    /// polkit tells the helper's commands apart by this argument alone, and
+    /// an active session runs `read` without a password. Whole logs need a
+    /// command of their own, which that rule cannot match.
     pub const fn command(self) -> &'static str {
         match self {
             Self::ShadowLocks | Self::GrubMenu | Self::SdBootMenu | Self::SdBootDefault => "read",

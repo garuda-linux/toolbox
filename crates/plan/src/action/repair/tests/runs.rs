@@ -5,9 +5,8 @@ use crate::procedure::Invocation;
 use crate::sdboot::EspPlace;
 use crate::{InstalledLoader, LoaderRefusalError, RepairWork, RootAction};
 
-/// Every repair as the helper runs it on each boot loader, where it fits.
-/// A refusal must be the one the work earns, and the count pins the list,
-/// so no test that reads these runs can pass on a list that lost them.
+/// A refusal must be the one the work earns, and the count pins the list, so no
+/// test that reads these runs can pass on a list that lost them.
 pub(super) fn every_run() -> Vec<(RootAction, Vec<Invocation>)> {
     let loaders = [
         InstalledLoader::Grub,

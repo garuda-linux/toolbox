@@ -1,8 +1,7 @@
 use super::UserAction;
-use crate::action::TargetList;
-use crate::action::testing::shown_user;
+use crate::action::testing::{packages, shown_user};
 use crate::procedure::{Builtin, Invocation};
-use crate::{ConfigReload, HomePath, PackageName, UserConfigEdit};
+use crate::{ConfigReload, HomePath, UserConfigEdit};
 
 fn file_edit() -> UserConfigEdit {
     UserConfigEdit::File {
@@ -18,8 +17,7 @@ fn reloading_a_config_runs_its_command() {
     }
     .procedure();
 
-    assert_eq!(procedure.len(), 1);
-    assert!(procedure[0].to_string().contains("dbus-send"));
+    assert_eq!(procedure, [Invocation::Run(ConfigReload::Kwin.command())]);
 }
 
 #[test]
@@ -37,10 +35,6 @@ fn editing_a_user_config_is_a_builtin() {
             on: crate::Toggle::On,
         })]
     ));
-}
-
-fn packages(names: &[&str]) -> TargetList<PackageName> {
-    TargetList::new(names.iter().map(|name| PackageName::new(*name).unwrap())).unwrap()
 }
 
 #[test]

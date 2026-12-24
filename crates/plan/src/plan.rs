@@ -9,7 +9,7 @@ use std::fmt;
 use serde::{Deserialize, Serialize};
 
 use crate::procedure::Invocation;
-use crate::{Area, Questions, RootAction, Upgrader, UserAction};
+use crate::{Area, PackageName, Questions, RootAction, TargetList, Upgrader, UserAction};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(transparent)]
@@ -41,11 +41,6 @@ pub enum PlannedAction {
 }
 
 impl PlannedAction {
-    /// Whether the helper runs the step, with root rights.
-    pub const fn is_root(&self) -> bool {
-        matches!(self, Self::Root(_))
-    }
-
     /// Which part of the system the step changes.
     pub const fn area(&self) -> Area {
         match self {
@@ -62,7 +57,48 @@ impl PlannedAction {
         }
     }
 
-    /// The step's command lines as the Review page shows them: the text of
+    /// The packages the step installs by name. Pacman lists each as
+    /// installed before its install script ran, so a cancelled step can
+    /// leave their setup incomplete. An upgrade names none, as only the
+    /// run shows them.
+    pub const fn installs(&self) -> Option<&TargetList<PackageName>> {
+        match self {
+            Self::Root(
+                RootAction::InstallPackages { packages }
+                | RootAction::InstallDependencies { packages }
+                | RootAction::InstallBuilt {
+                    run: _,
+                    packages,
+                    reason: _,
+                },
+            )
+            | Self::User(UserAction::InstallAur { packages }) => Some(packages),
+            Self::Root(_) | Self::User(_) => None,
+        }
+    }
+
+    /// The command that installs the packages of [`Self::installs`] once
+    /// more, with their install scripts, for a terminal.
+    pub fn reinstall_command(&self) -> Option<String> {
+        let packages = self.installs()?;
+        let program = match self {
+            Self::Root(
+                RootAction::InstallPackages { packages: _ }
+                | RootAction::InstallDependencies { packages: _ },
+            ) => "sudo pacman",
+            Self::Root(_) | Self::User(_) => "paru",
+        };
+
+        Some(
+            [program, "-S"]
+                .into_iter()
+                .chain(packages.iter().map(PackageName::as_str))
+                .collect::<Vec<_>>()
+                .join(" "),
+        )
+    }
+
+    /// The step's command lines as `queue show` prints them: the text of
     /// each part of the procedure the runner executes, in order.
     pub fn command_lines(&self) -> Vec<String> {
         self.procedure().iter().map(ToString::to_string).collect()
@@ -120,8 +156,7 @@ impl Plan {
     }
 
     /// The plan for a caller nobody answers: garuda-update answers pacman's
-    /// questions itself, as it asks before it installs, also inside a
-    /// repair script.
+    /// questions itself, also inside a repair script.
     #[must_use = "a plan does nothing until it is run"]
     pub fn unattended(mut self) -> Self {
         for step in &mut self.steps {
@@ -144,6 +179,15 @@ impl Plan {
 
     pub fn steps(&self) -> &[Step<PlannedAction>] {
         &self.steps
+    }
+
+    /// Whether a step may leave the system half changed, so nothing else
+    /// may change it meanwhile and no shutdown may cut in.
+    pub fn changes_system(&self) -> bool {
+        self.steps.iter().any(|step| match &step.action {
+            PlannedAction::Root(_) => true,
+            PlannedAction::User(action) => action.changes_system(),
+        })
     }
 
     pub const fn is_empty(&self) -> bool {

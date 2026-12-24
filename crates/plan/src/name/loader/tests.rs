@@ -1,4 +1,6 @@
-use crate::{LoaderDefault, LoaderEntryId, Reason};
+use proptest::prelude::*;
+
+use crate::{LoaderDefault, LoaderEntryId};
 
 /// As `bootctl list` showed them on the Garuda Lima image, and the name
 /// snapper-sdboot gives its entries.
@@ -14,25 +16,6 @@ fn real_entry_ids_pass() {
     }
 }
 
-/// `loader.conf` splits a line at the first blank, so a blank or a line
-/// break in an id would add a setting of its own.
-#[test]
-fn an_entry_id_is_one_word_of_one_line() {
-    for (id, reason) in [
-        ("garuda 7.efi", Reason::InvalidCharacter(' ')),
-        ("garuda.efi\ntimeout 0", Reason::InvalidCharacter('\n')),
-        ("-garuda.efi", Reason::InvalidStart('-')),
-        ("garuda-*.efi", Reason::InvalidCharacter('*')),
-        ("", Reason::Empty),
-    ] {
-        assert_eq!(
-            LoaderEntryId::new(id).unwrap_err().reason(),
-            reason,
-            "{id:?}"
-        );
-    }
-}
-
 /// An image's entry, the glob of `loader.conf(5)`'s example and `@saved`.
 #[test]
 fn a_default_takes_an_id_a_glob_or_saved() {
@@ -45,17 +28,14 @@ fn a_default_takes_an_id_a_glob_or_saved() {
     }
 }
 
-#[test]
-fn a_default_is_one_word_too() {
-    for (default, reason) in [
-        ("garuda *", Reason::InvalidCharacter(' ')),
-        ("garuda\ttimeout", Reason::InvalidCharacter('\t')),
-        ("-garuda", Reason::InvalidStart('-')),
-    ] {
-        assert_eq!(
-            LoaderDefault::new(default).unwrap_err().reason(),
-            reason,
-            "{default:?}"
-        );
+proptest! {
+    /// `LoaderDefault::from` takes an entry id's value without a check.
+    #[test]
+    fn every_entry_id_is_a_default(
+        value in r"[A-Za-z0-9._+~@-]{1,260}|[A-Za-z0-9._+~@*?\[\] -]{0,12}|\PC{0,8}",
+    ) {
+        if LoaderEntryId::new(&value).is_ok() {
+            prop_assert!(LoaderDefault::new(&value).is_ok(), "{value:?}");
+        }
     }
 }

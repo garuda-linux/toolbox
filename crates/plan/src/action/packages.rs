@@ -1,5 +1,5 @@
 use super::{Questions, RemoteAction, TargetList, Upgrader, names};
-use crate::procedure::{Builtin, Command, Invocation, PrintedFailure, Program};
+use crate::procedure::{Builtin, Command, Invocation, PrintedFailure, Program, STAYING_PACKAGES};
 use crate::{BuildRun, InstallReason, PackageName};
 
 pub(super) fn install(packages: &TargetList<PackageName>) -> Command {
@@ -35,6 +35,10 @@ pub(super) fn remove_orphans() -> Invocation {
     }
 }
 
+pub(super) fn make_room(packages: &TargetList<PackageName>) -> Command {
+    pacman(["-Rn", "--noconfirm", "--"]).args(names(packages))
+}
+
 pub(super) fn mark_dependencies(packages: &TargetList<PackageName>) -> Command {
     pacman(["-D", "--asdeps", "--"]).args(names(packages))
 }
@@ -47,10 +51,30 @@ pub(super) fn remove_make_dependencies(packages: &TargetList<PackageName>) -> In
     }
 }
 
+/// pacman resolves against what is installed. Without its own view of the
+/// database it would miss a dependency that leaves with `removed`.
+pub(super) fn download(
+    packages: &TargetList<PackageName>,
+    removed: &TargetList<PackageName>,
+) -> Invocation {
+    Invocation::DownloadBeforeRemoval {
+        preview: removal_preview(removed),
+        run: pacman(["-Sw", "--needed", "--noconfirm"])
+            .arg("--dbpath")
+            .arg(format!("/{STAYING_PACKAGES}"))
+            .arg("--")
+            .args(names(packages)),
+    }
+}
+
 /// pacman refuses `--print` with `--nosave`, which changes no target.
+fn removal_preview(packages: &TargetList<PackageName>) -> Command {
+    pacman(["-Rs", "--print", "--print-format", "%n", "--"]).args(names(packages))
+}
+
 pub(super) fn remove(packages: &TargetList<PackageName>) -> Invocation {
     Invocation::RunUnlessItRemovesProtected {
-        preview: pacman(["-Rs", "--print", "--print-format", "%n", "--"]).args(names(packages)),
+        preview: removal_preview(packages),
         run: pacman(["-Rns", "--noconfirm", "--"]).args(names(packages)),
     }
 }

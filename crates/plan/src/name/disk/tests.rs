@@ -1,3 +1,5 @@
+use proptest::prelude::*;
+
 use super::MapperRule;
 use crate::{BootloaderId, DiskDevice, Name, PartitionDevice, Reason, RootAction, VolumeDevice};
 
@@ -198,5 +200,17 @@ fn a_request_with_another_path_as_device_does_not_decode() {
             serde_json::from_value::<RootAction>(line).is_err(),
             "{device:?} decoded"
         );
+    }
+}
+
+proptest! {
+    /// `VolumeDevice::from` takes a partition's value without a check.
+    #[test]
+    fn every_partition_is_a_volume(
+        value in r"/dev/((sd|vd)[a-z]{1,4}[0-9]{1,4}|nvme[0-9]{1,4}n[0-9]{1,4}p[0-9]{1,4}|mmcblk[0-9]{1,4}p[0-9]{1,4})|/dev/(sd|vd|nvme|mmcblk|mapper/)[a-z0-9pn]{0,8}|/dev/\PC{0,8}",
+    ) {
+        if PartitionDevice::new(&value).is_ok() {
+            prop_assert!(VolumeDevice::new(&value).is_ok(), "{value:?}");
+        }
     }
 }

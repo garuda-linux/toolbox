@@ -1,3 +1,5 @@
+//! What an EFI system partition is, and where a repair mounts it.
+//!
 //! A repair mounts the EFI system partition where the installed system's
 //! own `/etc/fstab` does, so bootctl and kernel-install find it in the
 //! place the system expects. Only these three places are taken.
@@ -6,6 +8,14 @@
 mod tests;
 
 use crate::sdboot::EspPlace;
+
+/// The type `lsblk` and udev give a partition that holds a LUKS container.
+pub const LUKS: &str = "crypto_LUKS";
+
+/// The partition type on a GPT disk, and its counterpart in an MBR
+/// partition table.
+const ESP_TYPES: [&str; 2] = ["c12a7328-f81f-11d2-ba4b-00a0c93ec93b", "0xef"];
+const ESP_FILE_SYSTEM: &str = "vfat";
 
 /// What the mounted system starts with, seen from its own files.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -26,7 +36,7 @@ impl EspPlace {
                 let mut fields = line.split_whitespace().skip(1);
                 let point = fields.next()?;
 
-                (fields.next()? == "vfat").then_some(point)
+                (fields.next()? == ESP_FILE_SYSTEM).then_some(point)
             })
             .find_map(|point| match point {
                 "/efi" => Some(Self::Efi),
@@ -48,4 +58,10 @@ impl InstalledLoader {
             Self::Grub
         }
     }
+}
+
+/// Whether a partition is an EFI system partition, by its types as `lsblk`
+/// and udev name them.
+pub fn is_esp(partition_type: &str, file_system: &str) -> bool {
+    ESP_TYPES.contains(&partition_type.to_lowercase().as_str()) && file_system == ESP_FILE_SYSTEM
 }

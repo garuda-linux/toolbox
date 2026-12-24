@@ -4,7 +4,7 @@ use super::{EditCopy, Editor, InvalidEditCopyError};
 use crate::action::testing::shown_user;
 use crate::{InvalidPathShapeError, UserAction};
 
-const COPY: &str = "/run/user/1000/garuda-toolbox/edit/fstab";
+const COPY: &str = "/run/user/1000/garuda-toolbox/edit/7-a/fstab";
 
 fn copy(text: &str) -> EditCopy {
     EditCopy::new(text).unwrap()
@@ -81,7 +81,7 @@ fn the_editor_opens_the_copy_and_emacs_stays_in_the_terminal() {
 
     assert_eq!(
         edit(Editor::Micro),
-        [format!("micro -colorscheme simple {COPY}")]
+        [format!("micro -colorscheme simple -backup false {COPY}")]
     );
     assert_eq!(
         edit(Editor::Neovim),
@@ -97,12 +97,12 @@ fn the_editor_opens_the_copy_and_emacs_stays_in_the_terminal() {
 }
 
 #[test]
-fn a_copy_is_a_file_directly_in_an_edit_folder() {
+fn a_copy_is_a_file_in_the_folder_of_its_edit() {
     for text in [
         COPY,
-        "/home/user/.cache/garuda-toolbox/edit/grub",
-        "/run/user/1000/garuda-toolbox/edit/20-gpu.conf",
-        "/run/user/1000/garuda-toolbox/edit/a file",
+        "/home/user/.cache/garuda-toolbox/edit/7-a/grub",
+        "/run/user/1000/garuda-toolbox/edit/7-a/20-gpu.conf",
+        "/run/user/1000/garuda-toolbox/edit/7-a/a file",
     ] {
         assert_eq!(copy(text).as_str(), text);
     }
@@ -111,8 +111,9 @@ fn a_copy_is_a_file_directly_in_an_edit_folder() {
         "/etc/fstab",
         "/run/user/1000/garuda-toolbox/fstab",
         "/run/user/1000/garuda-toolbox/edit",
-        "/run/user/1000/garuda-toolbox/edit/sub/fstab",
-        "/run/user/1000/xgaruda-toolbox/edit/fstab",
+        "/run/user/1000/garuda-toolbox/edit/fstab",
+        "/run/user/1000/garuda-toolbox/edit/7-a/sub/fstab",
+        "/run/user/1000/xgaruda-toolbox/edit/7-a/fstab",
         "/garuda-toolbox/edit",
     ] {
         assert_eq!(
@@ -128,7 +129,7 @@ fn a_copy_names_its_hidden_character() {
     let hidden = ['\u{200b}', '\u{202e}'];
 
     for character in hidden {
-        let text = format!("/run/user/1000/garuda-toolbox/edit/a{character}b");
+        let text = format!("/run/user/1000/garuda-toolbox/edit/7-a/a{character}b");
 
         assert_eq!(
             EditCopy::new(text).unwrap_err(),
@@ -141,8 +142,8 @@ fn a_copy_names_its_hidden_character() {
 #[test]
 fn a_copy_cannot_climb_or_be_relative() {
     assert_eq!(
-        EditCopy::new("run/garuda-toolbox/edit/x").unwrap_err(),
-        InvalidEditCopyError::Relative("run/garuda-toolbox/edit/x".to_owned())
+        EditCopy::new("run/garuda-toolbox/edit/7-a/x").unwrap_err(),
+        InvalidEditCopyError::Relative("run/garuda-toolbox/edit/7-a/x".to_owned())
     );
     assert_eq!(
         EditCopy::new("-rf").unwrap_err(),
@@ -150,11 +151,11 @@ fn a_copy_cannot_climb_or_be_relative() {
     );
 
     for text in [
-        "/run/garuda-toolbox/edit/../../../etc/fstab",
-        "/run/garuda-toolbox/edit/..",
-        "/run/garuda-toolbox/edit/",
-        "/run//garuda-toolbox/edit/x",
-        "/run/./garuda-toolbox/edit/x",
+        "/run/garuda-toolbox/edit/7-a/../../../etc/fstab",
+        "/run/garuda-toolbox/edit/7-a/..",
+        "/run/garuda-toolbox/edit/7-a/",
+        "/run//garuda-toolbox/edit/7-a/x",
+        "/run/./garuda-toolbox/edit/7-a/x",
     ] {
         assert_eq!(
             EditCopy::new(text).unwrap_err(),
@@ -164,12 +165,12 @@ fn a_copy_cannot_climb_or_be_relative() {
     }
 
     assert_eq!(
-        EditCopy::new("/run/garuda-toolbox/edit/a\nb").unwrap_err(),
+        EditCopy::new("/run/garuda-toolbox/edit/7-a/a\nb").unwrap_err(),
         InvalidEditCopyError::Shape(InvalidPathShapeError::InvalidCharacter('\n'))
     );
     assert_eq!(
         EditCopy::new(format!(
-            "/{}/garuda-toolbox/edit/x",
+            "/{}/garuda-toolbox/edit/7-a/x",
             "a".repeat(super::MAX_PATH_BYTES)
         ))
         .unwrap_err(),
@@ -244,8 +245,8 @@ fn a_copy_refuses_its_path_with_the_reason() {
             InvalidEditCopyError::OutsideEditFolder("/etc/fstab".to_owned()),
         ),
         (
-            format!("{folder}/sub/fstab"),
-            InvalidEditCopyError::OutsideEditFolder(format!("{folder}/sub/fstab")),
+            format!("{folder}/fstab"),
+            InvalidEditCopyError::OutsideEditFolder(format!("{folder}/fstab")),
         ),
         (
             long,

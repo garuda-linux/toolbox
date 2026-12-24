@@ -1,17 +1,15 @@
 mod aur;
+mod download;
 mod health;
+mod maintenance;
 mod make_dependencies;
 mod remote;
 mod switches;
 
-use super::testing::{shown, shown_user, units};
+use super::testing::{packages, shown, shown_user, units};
 use super::{Questions, RemoteAction, RootAction, TargetList, Upgrader, UserAction};
 use crate::procedure::{Builtin, Invocation};
 use crate::{GroupName, Mirrorlist, PackageName, UserName};
-
-fn packages(names: &[&str]) -> TargetList<PackageName> {
-    TargetList::new(names.iter().map(|name| PackageName::new(*name).unwrap())).unwrap()
-}
 
 #[test]
 fn target_list_sorts_and_removes_duplicates() {
@@ -96,15 +94,6 @@ fn an_unattended_upgrade_tells_garuda_update_not_to_ask() {
 }
 
 #[test]
-fn maintenance_actions_have_fixed_commands() {
-    assert_eq!(shown(&RootAction::CleanPackageCache), ["paccache -ruk0"]);
-    assert_eq!(
-        shown(&RootAction::RefreshKeyring),
-        ["pacman-key --refresh-keys"]
-    );
-}
-
-#[test]
 fn garuda_update_remote_fixes_run_in_toolbox_mode() {
     let expected = [
         (RemoteAction::Fix, "fix"),
@@ -127,9 +116,6 @@ fn garuda_update_remote_fixes_run_in_toolbox_mode() {
     }
 }
 
-/// `garuda-update remote` runs the script before it reads its options, so
-/// `--noconfirm` never reaches it. The update the script starts reads
-/// `PACMAN_NOCONFIRM` from the environment.
 #[test]
 fn an_answered_remote_repair_lets_garuda_update_answer_pacman() {
     assert_eq!(
@@ -188,6 +174,17 @@ fn the_mirrorlist_is_written_by_a_builtin() {
             "write /etc/pacman.d/chaotic-mirrorlist (1 server), the old one kept as chaotic-mirrorlist.bak"
         ]
     );
+
+    let dry_run = RootAction::InstallMirrorlist {
+        mirrorlist: Mirrorlist::new(crate::SAMPLE_MIRRORS).unwrap(),
+    };
+
+    assert_eq!(
+        shown(&dry_run),
+        [
+            "write /etc/pacman.d/chaotic-mirrorlist (the ranked servers), the old one kept as chaotic-mirrorlist.bak"
+        ]
+    );
 }
 
 #[test]
@@ -215,19 +212,23 @@ fn removing_the_database_lock_is_a_checked_builtin() {
 }
 
 #[test]
-fn units_are_enabled_and_started_together() {
+fn each_unit_is_enabled_and_started_on_its_own() {
     let enable = RootAction::EnableUnits {
         units: units(&["docker.socket", "libvirtd.service"]),
     };
 
     assert_eq!(
         shown(&enable),
-        ["systemctl enable --now -- docker.socket libvirtd.service"]
+        [
+            "systemctl enable --now -- docker.socket",
+            "systemctl enable --now -- libvirtd.service",
+            "systemctl show --property=Id,ActiveState,Type -- docker.socket libvirtd.service  # again \
+             for up to a second, fails when a service failed right after its start"
+        ]
     );
-    let disable = RootAction::DisableUnits {
-        units: units(&["cups.socket"]),
-    };
 
+    let units = units(&["cups.socket"]);
+    let disable = RootAction::DisableUnits { units };
     assert_eq!(shown(&disable), ["systemctl disable --now -- cups.socket"]);
 }
 
@@ -243,7 +244,7 @@ fn group_membership_uses_gpasswd() {
     assert_eq!(shown(&add), ["gpasswd -a ada -- docker"]);
     assert_eq!(
         shown(&RootAction::RemoveFromGroup { user, group }),
-        ["gpasswd -d ada -- docker"]
+        ["check that ada is in docker", "gpasswd -d ada -- docker"]
     );
 }
 
@@ -274,7 +275,11 @@ fn user_units_go_through_the_user_manager() {
 
     assert_eq!(
         shown_user(&action),
-        ["systemctl --user enable --now -- psd.service"]
+        [
+            "systemctl --user enable --now -- psd.service",
+            "systemctl --user show --property=Id,ActiveState,Type -- psd.service  # again for up to \
+             a second, fails when a service failed right after its start"
+        ]
     );
 }
 

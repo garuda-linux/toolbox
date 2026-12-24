@@ -6,14 +6,14 @@ mod tests;
 use crate::component::{InvalidPathShapeError, PathShape, check_parts};
 use crate::shown::Shown;
 
-/// The folders whose files the helper hands out and replaces.
+/// The folders a config file may lie in. Which files there the helper hands out
+/// or replaces, the tables in `readable` and `writable` say.
 ///
 /// Exactly what the root-owned entries of `data/catalog/config-files.toml`
 /// need, and `cargo xtask catalog-validate` fails for an entry outside of
 /// them.
-pub const CONFIG_ROOTS: [&str; 4] = [
+pub const CONFIG_ROOTS: [&str; 3] = [
     "/etc/",
-    "/boot/grub/",
     "/usr/share/grub/themes/",
     "/usr/share/icons/default/",
 ];

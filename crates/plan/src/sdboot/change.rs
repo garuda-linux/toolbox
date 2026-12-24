@@ -11,7 +11,7 @@ use std::fmt;
 use serde::{Deserialize, Serialize};
 
 use super::{LoaderSettings, LoaderTimeout};
-use crate::lines::push_line;
+use crate::lines::{ending, push_line};
 use crate::{LoaderDefault, Toggle};
 
 #[derive(
@@ -135,11 +135,7 @@ impl LoaderSetting {
             .enumerate()
             .map(|(index, line)| {
                 if index == position {
-                    let ending = line
-                        .strip_prefix(line.trim_end_matches(['\r', '\n']))
-                        .unwrap_or_default();
-
-                    format!("{wanted}{ending}")
+                    format!("{wanted}{}", ending(line))
                 } else {
                     (*line).to_owned()
                 }
@@ -164,10 +160,6 @@ impl LoaderChange {
         }
 
         Ok(Self(settings))
-    }
-
-    pub fn iter(&self) -> impl Iterator<Item = &LoaderSetting> {
-        self.0.iter()
     }
 
     pub fn apply(&self, text: &str) -> String {

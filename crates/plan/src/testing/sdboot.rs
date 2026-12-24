@@ -9,8 +9,6 @@ pub const MOUNTINFO: &str = include_str!("../sdboot/fixtures/mountinfo");
 pub const BARE_METAL_BOOTCTL_LIST: &str =
     include_str!("../sdboot/fixtures/bare-metal/bootctl-list.json");
 pub const IMAGE_BOOTCTL_LIST: &str = include_str!("../sdboot/fixtures/image/bootctl-list.json");
-pub const SNAPSHOTS_BOOTCTL_LIST: &str =
-    include_str!("../sdboot/fixtures/snapshots/bootctl-list.json");
 
 /// The text of the section `name` of a UKI whose first bytes are `image`.
 ///

@@ -58,8 +58,6 @@ fn the_space_check_is_written_under_the_shipped_name() {
     );
 }
 
-/// garuda-update reads `NO_CHECK_SPACE`, the name older toolbox versions
-/// wrote, only when `NO_SPACE_CHECK` is unset.
 #[test]
 fn the_old_space_check_name_counts_unless_the_new_one_is_set() {
     // Edit: the old name appended to the shipped file.

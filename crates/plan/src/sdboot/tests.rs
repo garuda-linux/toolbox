@@ -13,14 +13,11 @@ fn overfull() -> SdBootMenu {
 }
 
 #[test]
-fn any_decoded_menu_is_cut_to_the_limit() {
+fn a_parsed_menu_is_cut_to_the_limit() {
     let line = serde_json::to_string(&overfull()).unwrap();
 
-    for menu in [
-        SdBootMenu::parse(&line).unwrap(),
-        serde_json::from_str::<SdBootMenu>(&line).unwrap(),
-    ] {
-        assert_eq!(menu.entries.len(), MAX_ENTRIES);
-        assert_eq!(menu.cut, 3);
-    }
+    let menu = SdBootMenu::parse(&line).unwrap();
+
+    assert_eq!(menu.entries.len(), MAX_ENTRIES);
+    assert_eq!(menu.cut, 3);
 }

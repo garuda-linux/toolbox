@@ -7,7 +7,7 @@ mod tests;
 
 use crate::PackageName;
 
-pub const PROTECTED: &[(&str, Protection)] = &[
+const PROTECTED: &[(&str, Protection)] = &[
     ("base", Protection::Boot),
     ("filesystem", Protection::Boot),
     ("glibc", Protection::Boot),

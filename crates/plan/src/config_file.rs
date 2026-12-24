@@ -14,7 +14,7 @@ mod text;
 mod writable;
 
 pub use answer::{FetchAnswer, FetchRefusal};
-pub use home::{HOME_CONFIG_BACKUPS, HomeWrite};
+pub use home::{HomeWrite, home_backup};
 pub use location::ConfigEntryLocation;
 pub use name::{ConfigFileName, InvalidConfigFileNameError};
 pub use path::{CONFIG_ROOTS, ConfigFilePath, InvalidConfigFilePathError};

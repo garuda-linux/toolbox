@@ -20,9 +20,8 @@ mod tests;
 use super::ConfigFilePath;
 use super::readable::{READABLE_CONFIG_FILES, READABLE_CONFIG_FOLDERS};
 
-/// The root-owned files of the catalog, sorted.
-pub const WRITABLE_CONFIG_FILES: [&str; 51] = [
-    "/boot/grub/grub.cfg",
+/// The root-owned files of the catalog without `read_only`, sorted.
+pub const WRITABLE_CONFIG_FILES: [&str; 49] = [
     "/etc/NetworkManager/NetworkManager.conf",
     "/etc/X11/xorg.conf",
     "/etc/X11/xorg.conf.d/10-monitor.conf",
@@ -55,7 +54,6 @@ pub const WRITABLE_CONFIG_FILES: [&str; 51] = [
     "/etc/modprobe.d/blacklist-nouveau.conf",
     "/etc/modprobe.d/nvidia.conf",
     "/etc/nftables.conf",
-    "/etc/os-release",
     "/etc/pacman.conf",
     "/etc/pacman.d/chaotic-mirrorlist",
     "/etc/pacman.d/mirrorlist",
@@ -75,9 +73,11 @@ pub const WRITABLE_CONFIG_FILES: [&str; 51] = [
     "/usr/share/icons/default/index.theme",
 ];
 
-/// The root-owned folders of the catalog (`directory = true`), sorted.
-/// The page lists their regular files one level deep, so a write may name
-/// any file directly in one of them and nothing further down.
+/// The root-owned folders of the catalog (`directory = true`) without
+/// `read_only`, sorted.
+///
+/// The page lists their regular files one level deep, so a write may name any
+/// file directly in one of them and nothing further down.
 pub const WRITABLE_CONFIG_FOLDERS: [&str; 5] = [
     "/etc/X11/xorg.conf.d",
     "/etc/modprobe.d",
@@ -87,7 +87,7 @@ pub const WRITABLE_CONFIG_FOLDERS: [&str; 5] = [
 ];
 
 impl ConfigFilePath {
-    /// Whether the helper may replace this file: a file of the catalog, or
+    /// Whether the helper may replace this file: a file of the write table, or
     /// a file directly in one of its folders.
     pub fn is_writable(&self) -> bool {
         listed(self, &WRITABLE_CONFIG_FILES, &WRITABLE_CONFIG_FOLDERS)

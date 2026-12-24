@@ -1,11 +1,14 @@
 use std::fmt;
 
 use super::{
-    CHAOTIC_MIRRORLIST, DATABASE_LOCK, FIRST_USER_ID, InitramfsRoot, SHELLS, Shown, initramfs, uki,
+    AccountRemoval, CHAOTIC_MIRRORLIST, Command, DATABASE_LOCK, FIRST_USER_ID, InitramfsRoot,
+    PACKAGE_CACHE, SHELLS, Shown, home_folder, in_root, initramfs_rebuilds, uki_rebuilds,
 };
+use crate::aur::REVIEW_TAIL;
 use crate::garuda_update::GARUDA_UPDATE_CONFIG;
 use crate::grub::GRUB_DEFAULTS;
 use crate::locale::{LOCALE_CONF, LOCALE_GEN};
+use crate::mirrorlist::SAMPLE_MIRRORS;
 use crate::network::MODPROBE_BLACKLIST;
 use crate::repair::{ESP_FOLDER, REPAIR_ROOT, RepairNeed};
 use crate::sdboot::{KERNEL_CMDLINE, LOADER_CONF, LoaderChange};
@@ -14,19 +17,22 @@ use crate::settings::{
 };
 use crate::{
     AUR_BUILT, AUR_CLONE, AUR_STORE, BuildRun, ConfigWrite, DnsProvider, GarudaUpdateFlag,
-    GroupName, GrubSettings, HomeDirectory, HomeWrite, InstallReason, InstalledSystem,
-    KernelModule, KernelParameters, LocaleEntry, LocaleName, MAKEPKG_ARGS, MergeResolve,
-    Mirrorlist, PackageName, REVIEW_TAIL, RepairWork, ShellPath, TargetList, Toggle,
-    UserConfigEdit, UserName, WifiBackend,
+    GrubSettings, HomeDirectory, HomeFiles, HomeWrite, InstallReason, InstalledSystem,
+    KernelModule, LocaleEntry, LocaleName, MAKEPKG_ARGS, MergeResolve, Mirrorlist, PackageName,
+    ParametersChange, RepairWork, ShellPath, TargetList, Toggle, UserConfigEdit, UserName,
+    WifiBackend,
 };
 
-/// Work the helper does itself instead of running a program, because it
-/// needs a check no single program offers.
+/// Work done in code, because it needs a check no single program offers. The
+/// helper does it, or the app as the user where the variant says so.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Builtin {
     /// Deletes `/var/lib/pacman/db.lck`, but only when no pacman process
     /// runs (a live transaction holds the lock for a reason).
     RemoveDatabaseLock,
+    /// Deletes the `download-XXXXXX` folders interrupted downloads leave in
+    /// the package cache, but only while no package program uses them.
+    RemovePartialDownloads,
     /// Replaces the Chaotic-AUR mirrorlist atomically without following
     /// symlinks, keeping the old file as `chaotic-mirrorlist.bak`.
     InstallMirrorlist(Mirrorlist),
@@ -58,18 +64,22 @@ pub enum Builtin {
     /// account `/etc/passwd` does not list. The app's own guard is no
     /// protection once a request is on the wire.
     RequireOrdinaryUser(UserName),
-    /// Fails when the folder exists. `usermod -d <new> -m` writes the new
-    /// home into `/etc/passwd` before it refuses a folder that exists, so a
-    /// move onto one would leave the account pointing at a foreign folder.
-    /// A folder on the way may belong to the account of the user, once it
-    /// is listed.
+    /// Fails when the folder exists or lies in the home the account has now,
+    /// when the folder above it or the old home is missing, or when another
+    /// file system has no room for the files. [`Builtin::MoveHome`] writes
+    /// `/etc/passwd` before it moves, so what it would refuse is refused
+    /// here. A folder on the way may belong to the account of the user.
     RequireFreeHome(UserName, HomeDirectory),
-    /// Fails below a folder everyone may write, where `useradd -m` makes the home.
+    /// [`home_folder`] with the files. A cancel does not stop it. When it
+    /// fails and the old folder still has every file, the account gets that
+    /// folder back. Neither folder is ever deleted here.
+    MoveHome(UserName, HomeDirectory),
+    /// Fails below a folder everyone may write, where `useradd -m` makes
+    /// the home.
     RequireSafeHome(HomeDirectory),
-    /// Fails for a group with an id outside [`FIRST_USER_ID`] to
-    /// [`crate::LAST_USER_ID`]: packages own those and files on disk refer
-    /// to them.
-    RequireUserGroup(GroupName),
+    /// Skips when there is nothing left to take away, which ends the step
+    /// ([`Builtin::ends_step_when_skipped`]).
+    CheckRemoval(AccountRemoval),
     /// Replaces a config file with the text the user edited, keeping
     /// owner and mode and the previous version in the backup folder. Fails
     /// when the file no longer is the version the edit started from.
@@ -110,21 +120,27 @@ pub enum Builtin {
     /// request, so no request can point root at another file.
     EditLoaderConf(LoaderChange),
     /// The old file stays as `cmdline.bak`. A missing one is created.
-    WriteKernelCmdline(KernelParameters),
+    WriteKernelCmdline(ParametersChange),
     /// Makes the folder a boot repair mounts the installed system at,
     /// for root alone. Fails when something is mounted there already.
     PrepareRepairMount,
     /// Fails unless the file system mounted for a boot repair holds an
-    /// installed system with GRUB and a kernel. Without this check a
-    /// wrong partition would get a boot loader that starts nothing.
+    /// installed system with a kernel and the programs of its boot loader.
+    /// Without this check a wrong partition would get a boot loader that starts
+    /// nothing.
     RequireInstalledSystem(RepairNeed),
-    /// Checks the devices of a boot repair again, right before
-    /// `grub-install` writes to one. A stick plugged in or out since the
-    /// preflight renumbers the kernel's device names.
+    /// Checks the devices of a boot repair again, right before the boot
+    /// loader's installer or builder writes to one. A stick plugged in or out
+    /// since the preflight renumbers the kernel's device names.
     RecheckRepairDevices {
         system: InstalledSystem,
         work: RepairWork,
     },
+    /// Runs the `systemctl show` again and again, for about a second at
+    /// most, and fails when a unit it names failed. systemd starts most
+    /// services without waiting for what they do next, so `systemctl start`
+    /// ends with 0 for one that ends with an error at once.
+    WatchStart(Command),
     /// Runs the first of [`initramfs_rebuilds`] whose program is
     /// installed below `root`. Fails when none is.
     RebuildInitramfs { root: InitramfsRoot },
@@ -147,11 +163,7 @@ impl fmt::Display for Builtin {
 }
 
 impl Builtin {
-    /// The part's command as the Console shows it, without its note.
-    pub fn command(&self) -> String {
-        fmt::from_fn(|out| self.write_command(out, Shown::Commands)).to_string()
-    }
-
+    /// The part's command as the Console shows it.
     #[expect(
         clippy::too_many_lines,
         reason = "one arm per builtin, a new builtin fails to compile until it names its command"
@@ -159,13 +171,19 @@ impl Builtin {
     pub(super) fn write_command(&self, out: &mut fmt::Formatter<'_>, shown: Shown) -> fmt::Result {
         match self {
             Self::RemoveDatabaseLock => write!(out, "rm /{DATABASE_LOCK}"),
+            Self::RemovePartialDownloads => {
+                write!(out, "rm -r /{PACKAGE_CACHE}/download-??????")
+            }
             Self::InstallMirrorlist(mirrorlist) => {
-                let servers = mirrorlist.servers();
-                let plural = if servers == 1 { "" } else { "s" };
+                let servers = match mirrorlist.servers() {
+                    _ if mirrorlist.as_str() == SAMPLE_MIRRORS => "the ranked servers".to_owned(),
+                    1 => "1 server".to_owned(),
+                    many => format!("{many} servers"),
+                };
 
                 write!(
                     out,
-                    "write /{CHAOTIC_MIRRORLIST} ({servers} server{plural}), the old one kept as chaotic-mirrorlist.bak"
+                    "write /{CHAOTIC_MIRRORLIST} ({servers}), the old one kept as chaotic-mirrorlist.bak"
                 )
             }
             Self::RequireListedShell(shell) => {
@@ -189,10 +207,11 @@ impl Builtin {
             }
             Self::RequireOrdinaryUser(user) => ordinary_user_check(out, user),
             Self::RequireFreeHome(_, home) => write!(out, "check that {home} does not exist yet"),
-            Self::RequireSafeHome(home) => write!(out, "check the folders above {home}"),
-            Self::RequireUserGroup(group) => {
-                write!(out, "check that {group} is not a system group")
+            Self::MoveHome(user, home) => {
+                write!(out, "{}", home_folder(user, home.as_str(), HomeFiles::Move))
             }
+            Self::RequireSafeHome(home) => write!(out, "check the folders above {home}"),
+            Self::CheckRemoval(removal) => fmt::Display::fmt(removal, out),
             Self::WriteConfigFile(write) => out.write_str(&write.command()),
             Self::ResolveMerge(resolve) => out.write_str(&resolve.command()),
             Self::SnapshotBeforeMerges => write!(
@@ -246,8 +265,13 @@ impl Builtin {
                 out.write_str("check the devices of the repair again")
             }
             Self::SetSystemLocale(locale) => write!(out, "set LANG={locale} in /{LOCALE_CONF}"),
-            Self::RebuildInitramfs { root } => initramfs::describe(out, *root),
-            Self::RebuildUkis { root } => uki::describe(out, *root),
+            Self::RebuildInitramfs { root } => {
+                rebuild(out, initramfs_rebuilds(), |command| root.wrap(command))
+            }
+            Self::RebuildUkis { root } => {
+                rebuild(out, uki_rebuilds(), |command| in_root(command, *root))
+            }
+            Self::WatchStart(show) => fmt::Display::fmt(show, out),
             Self::RepairBootLoader { system, work } => {
                 crate::action::describe_loader(out, system, work, shown)
             }
@@ -309,11 +333,30 @@ fn loader_conf(out: &mut fmt::Formatter<'_>, change: &LoaderChange) -> fmt::Resu
     )
 }
 
-fn kernel_cmdline(out: &mut fmt::Formatter<'_>, parameters: &KernelParameters) -> fmt::Result {
-    write!(out, "write {parameters} to /{KERNEL_CMDLINE}")
+/// `wrap` gives a command as it runs for its root.
+fn rebuild(
+    out: &mut fmt::Formatter<'_>,
+    [first, fallback]: [Command; 2],
+    wrap: impl Fn(Command) -> Command,
+) -> fmt::Result {
+    let name = first.program().name();
+
+    write!(
+        out,
+        "{}, or {} where {name} is not installed",
+        wrap(first),
+        wrap(fallback)
+    )
 }
 
-fn ordinary_user_check(out: &mut fmt::Formatter<'_>, user: &UserName) -> fmt::Result {
+fn kernel_cmdline(out: &mut fmt::Formatter<'_>, parameters: &ParametersChange) -> fmt::Result {
+    write!(
+        out,
+        "write the parameters {parameters} to /{KERNEL_CMDLINE}"
+    )
+}
+
+pub(super) fn ordinary_user_check(out: &mut fmt::Formatter<'_>, user: &UserName) -> fmt::Result {
     write!(
         out,
         "check that {user} is an ordinary account (id {FIRST_USER_ID} to {})",

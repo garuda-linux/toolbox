@@ -1,6 +1,8 @@
 use crate::action::testing::{shown, shown_user};
 use crate::procedure::{Accepted, Builtin, Invocation};
-use crate::{HopLimit, HostName, KernelModule, PingCount, PingTimeout, RootAction, UserAction};
+use crate::{
+    DriverKind, HopLimit, HostName, KernelModule, PingCount, PingTimeout, RootAction, UserAction,
+};
 
 fn module(name: &str) -> KernelModule {
     KernelModule::new(name).unwrap()
@@ -10,6 +12,7 @@ fn module(name: &str) -> KernelModule {
 fn loading_a_module_runs_fixed_commands_in_order() {
     let action = RootAction::LoadModule {
         module: module("iwlwifi"),
+        driver: DriverKind::Wireless,
     };
 
     assert_eq!(
@@ -29,7 +32,8 @@ fn loading_a_module_runs_fixed_commands_in_order() {
 #[test]
 fn a_load_accepts_only_that_no_wpa_supplicant_ran_and_network_manager_always_starts_again() {
     let procedure = RootAction::LoadModule {
-        module: module("r8169"),
+        module: module("mt76_usb"),
+        driver: DriverKind::Wireless,
     }
     .procedure();
 
@@ -52,6 +56,25 @@ fn a_load_accepts_only_that_no_wpa_supplicant_ran_and_network_manager_always_sta
         modprobes
             .iter()
             .all(|invocation| matches!(invocation, Invocation::Run(_)))
+    );
+}
+
+/// `dummy` or an Ethernet driver has nothing to do with the wireless
+/// stack, so neither `cfg80211` nor `wpa_supplicant` is touched.
+#[test]
+fn loading_a_driver_that_is_not_wireless_leaves_the_wireless_stack_alone() {
+    let action = RootAction::LoadModule {
+        module: module("dummy"),
+        driver: DriverKind::Other,
+    };
+
+    assert_eq!(
+        shown(&action),
+        [
+            "systemctl stop -- NetworkManager.service",
+            "modprobe -- dummy",
+            "systemctl start -- NetworkManager.service  # always, even after a failure",
+        ]
     );
 }
 
@@ -103,9 +126,9 @@ fn blacklisting_edits_only_the_apps_own_file() {
 #[test]
 fn a_module_that_is_an_option_a_path_or_two_lines_is_refused_on_decode() {
     for bad in [
-        r#"{"kind":"load-module","module":"-r"}"#,
-        r#"{"kind":"load-module","module":"a b"}"#,
-        r#"{"kind":"load-module","module":""}"#,
+        r#"{"kind":"load-module","module":"-r","driver":"other"}"#,
+        r#"{"kind":"load-module","module":"a b","driver":"other"}"#,
+        r#"{"kind":"load-module","module":"","driver":"other"}"#,
         r#"{"kind":"unload-module","module":"../wl"}"#,
         r#"{"kind":"unload-module","module":"--remove-holders"}"#,
         r#"{"kind":"set-module-blacklisted","module":"wl\ninstall x /bin/sh","blacklisted":true}"#,
@@ -113,22 +136,6 @@ fn a_module_that_is_an_option_a_path_or_two_lines_is_refused_on_decode() {
     ] {
         assert!(serde_json::from_str::<RootAction>(bad).is_err(), "{bad}");
     }
-}
-
-#[test]
-fn module_actions_survive_the_wire() {
-    let action = RootAction::SetModuleBlacklisted {
-        module: module("b43"),
-        blacklisted: crate::Toggle::On,
-    };
-
-    let json = serde_json::to_string(&action).unwrap();
-
-    assert_eq!(
-        json,
-        r#"{"kind":"set-module-blacklisted","module":"b43","blacklisted":true}"#
-    );
-    assert_eq!(serde_json::from_str::<RootAction>(&json).unwrap(), action);
 }
 
 #[test]

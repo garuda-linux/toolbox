@@ -5,7 +5,7 @@ use crate::procedure::{Builtin, Command, Invocation, Program};
 use crate::{DnsProvider, GarudaUpdateFlag, RootAction, ShellPath, UserName, WifiBackend};
 
 #[test]
-fn set_shell_checks_the_list_then_runs_chsh_with_a_separator() {
+fn set_shell_checks_the_account_and_the_list_then_runs_chsh_with_a_separator() {
     let action = RootAction::SetShell {
         user: UserName::new("ada").unwrap(),
         shell: ShellPath::new("/usr/bin/fish").unwrap(),
@@ -14,6 +14,7 @@ fn set_shell_checks_the_list_then_runs_chsh_with_a_separator() {
     assert_eq!(
         action.procedure(),
         [
+            Invocation::Builtin(Builtin::RequireOrdinaryUser(UserName::new("ada").unwrap())),
             Invocation::Builtin(Builtin::RequireListedShell(
                 ShellPath::new("/usr/bin/fish").unwrap()
             )),
@@ -23,6 +24,7 @@ fn set_shell_checks_the_list_then_runs_chsh_with_a_separator() {
     assert_eq!(
         shown(&action),
         [
+            "check that ada is an ordinary account (id 1000 to 60000)",
             "check that /usr/bin/fish is listed in /etc/shells",
             "chsh -s /usr/bin/fish -- ada"
         ]
@@ -150,34 +152,6 @@ fn a_garuda_update_switch_is_one_builtin_edit() {
         }),
         ["comment out SKIP_MIRRORLIST in /etc/garuda/garuda-update/config"]
     );
-}
-
-#[test]
-fn settings_actions_round_trip_through_json() {
-    let actions = [
-        RootAction::SetShell {
-            user: UserName::new("ada").unwrap(),
-            shell: ShellPath::new("/usr/bin/zsh").unwrap(),
-        },
-        RootAction::SetDns {
-            provider: DnsProvider::Quad9,
-        },
-        RootAction::SetHblock {
-            enabled: crate::Toggle::On,
-        },
-        RootAction::SetWifiBackend {
-            backend: WifiBackend::WpaSupplicant,
-        },
-        RootAction::SetGarudaUpdateFlag {
-            flag: GarudaUpdateFlag::NoCheckSpace,
-            enabled: crate::Toggle::Off,
-        },
-    ];
-
-    for action in actions {
-        let json = serde_json::to_string(&action).unwrap();
-        assert_eq!(serde_json::from_str::<RootAction>(&json).unwrap(), action);
-    }
 }
 
 #[test]

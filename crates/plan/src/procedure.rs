@@ -1,11 +1,13 @@
 //! The exact programs an action runs. The helper executes these, and the
-//! Review page shows them, so both always agree.
+//! Console and `queue show` show them, so both always agree.
 
 mod builtin;
+mod home;
 mod initramfs;
 mod invocation;
 mod notes;
 mod program;
+mod removal;
 #[cfg(test)]
 mod tests;
 mod uki;
@@ -13,10 +15,12 @@ mod uki;
 use core::fmt::{self, Write as _};
 
 pub use builtin::Builtin;
+pub use home::home_folder;
 pub use initramfs::{InitramfsRoot, initramfs_rebuilds};
 pub use invocation::{Accepted, Invocation, PrintedFailure};
 pub(crate) use notes::Shown;
 pub use program::Program;
+pub use removal::AccountRemoval;
 pub(crate) use uki::relaxed;
 pub use uki::{in_root, uki_rebuilds};
 
@@ -25,6 +29,14 @@ pub const CHAOTIC_MIRRORLIST: &str = "etc/pacman.d/chaotic-mirrorlist";
 
 /// The lock pacman holds while it runs, relative to `/`.
 pub const DATABASE_LOCK: &str = "var/lib/pacman/db.lck";
+
+/// A view of pacman's database without what a plan removes, relative to
+/// `/`. The helper builds it for one download.
+pub const STAYING_PACKAGES: &str = "run/garuda-toolbox-helper.db";
+
+/// pacman's default `CacheDir`, relative to `/`. Another one in
+/// `pacman.conf` is rare enough to be missed.
+pub const PACKAGE_CACHE: &str = "var/cache/pacman/pkg";
 
 /// The login shells the system allows, relative to `/`.
 pub const SHELLS: &str = "etc/shells";
@@ -146,7 +158,7 @@ impl fmt::Display for Command {
 }
 
 /// Single quotes for display when an argument holds anything a shell would
-/// treat specially. Validated names never need it.
+/// treat specially.
 fn quoted(out: &mut fmt::Formatter<'_>, arg: &str) -> fmt::Result {
     let plain = !arg.is_empty()
         && arg

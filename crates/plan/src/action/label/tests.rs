@@ -3,8 +3,8 @@ use crate::{
     Area, PlannedAction, Questions, RemoteAction, RootAction, Toggle, UnitOperation, UserAction,
 };
 
-/// The commands of these steps hold the helper's placeholders, their
-/// labels do not (finding B74).
+/// The commands of these steps hold the helper's placeholders, their labels do
+/// not.
 #[test]
 fn a_step_with_placeholders_in_its_command_has_a_plain_label() {
     let grub = PlannedAction::Root(RootAction::GenerateGrubConfig);

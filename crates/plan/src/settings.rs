@@ -1,4 +1,4 @@
-//! System-wide network choices of the System Settings page: the DNS
+//! System-wide network choices of the System Tweaks page: the DNS
 //! provider NetworkManager uses and its Wi-Fi backend. Both are closed sets,
 //! so the files the helper writes for them come from here and never from
 //! the app.

@@ -35,12 +35,24 @@ struct Token {
 /// What the last line that sets `variable` gives it. `None` when no line
 /// sets it, or when its value needs a shell to work out.
 pub(super) fn grub_value(config: &str, variable: &str) -> Option<String> {
-    let found = config
-        .split_inclusive('\n')
-        .filter_map(|line| assignment(line, variable))
-        .next_back()?;
+    last_assignment(config, variable)?.1.token.value
+}
 
-    found.token.value
+/// The same value as the file writes it, with its quotes.
+pub(super) fn grub_text<'config>(config: &'config str, variable: &str) -> Option<&'config str> {
+    let (line, found) = last_assignment(config, variable)?;
+
+    line.get(found.head.len()..)?.get(..found.token.length)
+}
+
+fn last_assignment<'config>(
+    config: &'config str,
+    variable: &str,
+) -> Option<(&'config str, Assignment<'config>)> {
+    config
+        .split_inclusive('\n')
+        .filter_map(|line| assignment(line, variable).map(|found| (line, found)))
+        .next_back()
 }
 
 /// `config` with `variable` set to `value`. No other byte changes.
@@ -141,7 +153,7 @@ fn appended(config: &str, variable: &str, value: &str) -> String {
 
 /// A plain word stays bare where the line had it bare (`GRUB_TIMEOUT=5`),
 /// everything else gets double quotes.
-fn written(value: &str, was_quoted: bool) -> String {
+pub(super) fn written(value: &str, was_quoted: bool) -> String {
     let plain = !value.is_empty()
         && value
             .chars()

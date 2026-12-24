@@ -26,6 +26,16 @@ const PAIR_DIGITS: usize = 2;
 
 const HEADER: &str = "# Written by Garuda Toolbox (Network, Drivers). Edit it there.\n";
 
+/// Whether a driver hooks into the wireless stack, as the place of its
+/// module below `kernel/drivers/net` tells. Only a wireless driver's load
+/// brings up `cfg80211` and restarts `wpa_supplicant`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum DriverKind {
+    Wireless,
+    Other,
+}
+
 pub type PingCount = Bounded<1, 100>;
 /// How many seconds ping waits for each answer.
 pub type PingTimeout = Bounded<1, 60>;

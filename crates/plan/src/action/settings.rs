@@ -12,10 +12,12 @@ use crate::{
 const WPA_SUPPLICANT_UNIT: &str = "wpa_supplicant.service";
 const HBLOCK_TIMER: &str = "hblock.timer";
 
-/// chsh as root accepts any program, so the list check comes first. The
-/// `--` keeps the user name from being read as an option.
+/// A login shell would open a login to a system account. chsh as root
+/// accepts any program, so the list check comes first too. The `--` keeps
+/// the user name from being read as an option.
 pub(super) fn set_shell(user: &UserName, shell: &ShellPath) -> Vec<Invocation> {
     vec![
+        Invocation::Builtin(Builtin::RequireOrdinaryUser(user.clone())),
         Invocation::Builtin(Builtin::RequireListedShell(shell.clone())),
         run(Command::new(Program::Chsh).args(["-s", shell.as_str(), "--", user.as_str()])),
     ]
@@ -45,7 +47,6 @@ pub(super) fn set_hblock(enabled: Toggle) -> Vec<Invocation> {
     }
 }
 
-/// NetworkManager is stopped while its backend changes.
 pub(super) fn set_wifi_backend(backend: WifiBackend) -> Vec<Invocation> {
     let mut steps = vec![stop_network_manager()];
 

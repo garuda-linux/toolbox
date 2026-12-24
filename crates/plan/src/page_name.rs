@@ -15,7 +15,7 @@ pub enum InvalidPageNameError {
     Empty,
     #[error("the name is longer than {max} bytes")]
     TooLong { max: usize },
-    #[error("the name contains `{}`, only small letters and hyphens", .0.escape_debug())]
+    #[error("the name contains `{}`, only small letters and hyphens", crate::shown::ShownChar(*.0))]
     InvalidCharacter(char),
 }
 

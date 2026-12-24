@@ -1,5 +1,3 @@
-use std::fmt;
-
 use super::{Command, Program};
 use crate::repair::{REPAIR_ROOT, RepairMount};
 
@@ -37,16 +35,4 @@ pub fn initramfs_rebuilds() -> [Command; 2] {
         Command::new(Program::DracutRebuild),
         Command::new(Program::Mkinitcpio).args(["-P"]),
     ]
-}
-
-pub(super) fn describe(out: &mut fmt::Formatter<'_>, root: InitramfsRoot) -> fmt::Result {
-    let [first, fallback] = initramfs_rebuilds();
-    let name = first.program().name();
-
-    write!(
-        out,
-        "{}, or {} where {name} is not installed",
-        root.wrap(first),
-        root.wrap(fallback)
-    )
 }

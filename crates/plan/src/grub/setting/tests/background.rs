@@ -64,7 +64,9 @@ fn the_background_variable_wins_over_the_theme_and_an_empty_one_does_not() {
 #[test]
 fn a_new_picture_is_written_to_the_background_variable_and_the_theme_line_stays() {
     let themed = with_menu_picture();
-    let after = GrubSetting::Background(Some(picture("/boot/own.png"))).apply(&themed);
+    let after = GrubSetting::Background(Some(picture("/boot/own.png")))
+        .apply(&themed)
+        .unwrap();
 
     assert_eq!(
         changed_lines(&themed, &after),
@@ -80,8 +82,11 @@ fn a_new_picture_is_written_to_the_background_variable_and_the_theme_line_stays(
 
 #[test]
 fn taking_the_own_picture_away_brings_the_one_of_the_theme_back() {
-    let own = GrubSetting::Background(Some(picture("/boot/own.png"))).apply(&with_menu_picture());
-    let after = GrubSetting::Background(None).apply(&own);
+    let own = GrubSetting::Background(Some(picture("/boot/own.png")))
+        .apply(&with_menu_picture())
+        .unwrap();
+
+    let after = GrubSetting::Background(None).apply(&own).unwrap();
     let state = GrubState::read(&after);
 
     assert_eq!(state.background, None);
@@ -98,8 +103,14 @@ fn a_wish_is_met_by_the_background_variable_alone() {
 
     assert!(GrubSetting::Background(None).is_met_by(&stock));
     assert!(!GrubSetting::Background(Some(picture(THEME_PICTURE))).is_met_by(&stock));
-    assert_eq!(GrubSetting::Background(None).apply(&themed), themed);
-    assert_eq!(GrubSetting::Background(None).apply(INSTALLED), INSTALLED);
+    assert_eq!(
+        GrubSetting::Background(None).apply(&themed).unwrap(),
+        themed
+    );
+    assert_eq!(
+        GrubSetting::Background(None).apply(INSTALLED).unwrap(),
+        INSTALLED
+    );
 }
 
 /// A picture that the rules of a picture refuse stays visible as the text

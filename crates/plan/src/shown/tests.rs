@@ -82,3 +82,18 @@ fn a_malformed_request_quotes_only_the_start_of_the_error() {
     assert!(matches!(error, RequestError::Decode(_)), "{error}");
     assert_shown(&error.to_string());
 }
+
+/// A quote reads as it was typed, a control character stays spelled out.
+#[test]
+fn a_refused_quote_shows_without_a_backslash() {
+    assert_eq!(
+        crate::KernelParameter::new(r#"a="b c""#)
+            .unwrap_err()
+            .to_string(),
+        r#"invalid kernel parameter `a="b c"`: it contains `"`"#
+    );
+    assert_eq!(
+        crate::KernelParameter::new("a\tb").unwrap_err().to_string(),
+        r"invalid kernel parameter `a\tb`: it contains `\t`"
+    );
+}

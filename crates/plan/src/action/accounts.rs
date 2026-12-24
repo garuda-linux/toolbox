@@ -6,10 +6,10 @@
 mod tests;
 
 use super::run;
-use crate::procedure::{Builtin, Command, Invocation, Program};
+use crate::procedure::{AccountRemoval, Builtin, Command, Invocation, Program, home_folder};
 use crate::{
-    AccountKind, FullName, GroupName, HomeChange, HomeFiles, HomeFolder, NewHome, NewUser,
-    Password, Toggle, UserName,
+    AccountKind, FullName, GroupMark, GroupName, HomeChange, HomeFiles, HomeFolder, NewHome,
+    NewUser, Password, Toggle, UserName, UserRemoval,
 };
 
 /// The home folder is always asked for or refused with a flag (`-m`,
@@ -62,64 +62,60 @@ pub(super) fn create_user(user: &NewUser) -> Vec<Invocation> {
 }
 
 /// chpasswd reads `user:password` lines from its standard input and
-/// prints nothing on success.
+/// prints nothing on success. A password would open a login to a system
+/// account.
 pub(super) fn set_password(user: &UserName, password: Option<&Password>) -> Vec<Invocation> {
-    vec![Invocation::Feed {
-        command: Command::new(Program::Chpasswd),
-        input: password.map(|password| password.chpasswd_input(user)),
-    }]
+    vec![
+        Invocation::Builtin(Builtin::RequireOrdinaryUser(user.clone())),
+        Invocation::Feed {
+            command: Command::new(Program::Chpasswd),
+            input: password.map(|password| password.chpasswd_input(user)),
+        },
+    ]
 }
 
-pub(super) fn delete_user(user: &UserName, home: HomeFolder) -> Vec<Invocation> {
+pub(super) fn delete_user(user: &UserName, removal: &UserRemoval) -> Vec<Invocation> {
     let command = Command::new(Program::Userdel);
-    let command = match home {
+    let command = match removal.home {
         HomeFolder::Keep => command,
         HomeFolder::Delete => command.arg("-r"),
     };
 
     vec![
-        Invocation::Builtin(Builtin::RequireOrdinaryUser(user.clone())),
+        Invocation::Builtin(Builtin::CheckRemoval(AccountRemoval::User {
+            user: user.clone(),
+            removal: removal.clone(),
+        })),
         run(command.args(["--", user.as_str()])),
     ]
 }
 
-/// Unlocking root is harmless, locking it can shut the last way in.
+/// Locking root can shut the last way in, unlocking a system account opens
+/// a login nobody meant to have.
 pub(super) fn set_locked(user: &UserName, locked: Toggle) -> Vec<Invocation> {
     let flag = if locked.is_on() { "-L" } else { "-U" };
-    let change = run(Command::new(Program::Usermod).args([flag, "--", user.as_str()]));
 
-    if locked.is_on() {
-        vec![
-            Invocation::Builtin(Builtin::RequireOrdinaryUser(user.clone())),
-            change,
-        ]
-    } else {
-        vec![change]
-    }
+    vec![
+        Invocation::Builtin(Builtin::RequireOrdinaryUser(user.clone())),
+        run(Command::new(Program::Usermod).args([flag, "--", user.as_str()])),
+    ]
 }
 
-/// `-m` moves the content of the old folder to the new one, which usermod
-/// creates. Without it only the entry in `/etc/passwd` changes. usermod
-/// refuses an account that still runs a program.
 pub(super) fn set_home_folder(user: &UserName, change: &HomeChange) -> Vec<Invocation> {
-    let command = Command::new(Program::Usermod).args(["-d", change.home.as_str()]);
-    let command = match change.files {
-        HomeFiles::Move => command.arg("-m"),
-        HomeFiles::Leave => command,
-    };
-
     let mut procedure = vec![Invocation::Builtin(Builtin::RequireOrdinaryUser(
         user.clone(),
     ))];
 
-    if change.files == HomeFiles::Move {
-        procedure.push(Invocation::Builtin(Builtin::RequireFreeHome(
-            user.clone(),
-            change.home.clone(),
-        )));
+    match change.files {
+        HomeFiles::Move => procedure.extend([
+            Invocation::Builtin(Builtin::RequireFreeHome(user.clone(), change.home.clone())),
+            Invocation::Builtin(Builtin::MoveHome(user.clone(), change.home.clone())),
+        ]),
+        HomeFiles::Leave => {
+            procedure.push(run(home_folder(user, change.home.as_str(), change.files)));
+        }
     }
 
-    procedure.push(run(command.args(["--", user.as_str()])));
     procedure
 }
 
@@ -140,13 +136,41 @@ pub(super) fn create_group(group: &GroupName) -> Vec<Invocation> {
     )]
 }
 
-pub(super) fn delete_group(group: &GroupName) -> Vec<Invocation> {
+pub(super) fn delete_group(group: &GroupName, mark: GroupMark) -> Vec<Invocation> {
     vec![
-        Invocation::Builtin(Builtin::RequireUserGroup(group.clone())),
+        Invocation::Builtin(Builtin::CheckRemoval(AccountRemoval::Group {
+            group: group.clone(),
+            mark,
+        })),
         run(Command::new(Program::Groupdel).args(["--", group.as_str()])),
     ]
 }
 
-pub(super) fn gpasswd(flag: &str, user: &UserName, group: &GroupName) -> Command {
+/// An admin group gives root through sudo, which no system account may
+/// get.
+pub(super) fn add_to_group(user: &UserName, group: &GroupName) -> Vec<Invocation> {
+    let join = run(gpasswd("-a", user, group));
+
+    if group.is_admin() {
+        vec![
+            Invocation::Builtin(Builtin::RequireOrdinaryUser(user.clone())),
+            join,
+        ]
+    } else {
+        vec![join]
+    }
+}
+
+pub(super) fn remove_from_group(user: &UserName, group: &GroupName) -> Vec<Invocation> {
+    vec![
+        Invocation::Builtin(Builtin::CheckRemoval(AccountRemoval::Membership {
+            user: user.clone(),
+            group: group.clone(),
+        })),
+        run(gpasswd("-d", user, group)),
+    ]
+}
+
+fn gpasswd(flag: &str, user: &UserName, group: &GroupName) -> Command {
     Command::new(Program::Gpasswd).args([flag, user.as_str(), "--", group.as_str()])
 }

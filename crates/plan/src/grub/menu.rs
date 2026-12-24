@@ -1,4 +1,5 @@
-//! The part of `grub.cfg` the root helper hands out: titles and ids.
+//! The part of `grub.cfg` the root helper hands out: its entries, never its
+//! text.
 
 mod branch;
 mod position;

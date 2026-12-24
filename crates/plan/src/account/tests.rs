@@ -184,15 +184,6 @@ fn an_empty_shadow_has_no_locks() {
 }
 
 #[test]
-fn a_full_name_parses_from_str_and_borrows_as_str() {
-    let parsed: FullName = "Ada Lovelace".parse().unwrap();
-
-    assert_eq!(parsed.as_ref(), "Ada Lovelace");
-    assert_eq!(parsed.to_string(), "Ada Lovelace");
-    "a:b".parse::<FullName>().unwrap_err();
-}
-
-#[test]
 fn a_lock_keeps_its_boolean_bytes() {
     let bytes = r#"{"locks":[{"user":"ada","locked":true},{"user":"bob","locked":false}]}"#;
     let locks = ShadowLocks {

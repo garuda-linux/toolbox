@@ -1,5 +1,5 @@
 use super::{Plan, PlannedAction, Segment, StepId};
-use crate::{Questions, RemoteAction, RootAction, Upgrader, UserAction};
+use crate::{PackageName, Questions, RemoteAction, RootAction, TargetList, Upgrader, UserAction};
 
 fn user_step() -> PlannedAction {
     PlannedAction::User(UserAction::UpgradeAur)
@@ -63,9 +63,14 @@ fn a_step_shows_the_commands_its_runner_executes() {
     let root = PlannedAction::Root(RootAction::CleanPackageCache);
     let user = user_step();
 
-    assert!(root.is_root());
-    assert_eq!(root.command_lines(), ["paccache -ruk0"]);
-    assert!(!user.is_root());
+    assert_eq!(
+        root.command_lines(),
+        [
+            "paccache -ruk0",
+            "paccache -rk1",
+            "rm -r /var/cache/pacman/pkg/download-??????  # only while no package program uses them"
+        ]
+    );
     assert_eq!(user.command_lines(), ["paru --sudo pkexec -Sua"]);
 }
 
@@ -137,4 +142,31 @@ fn an_unattended_plan_upgrades_without_questions_and_keeps_the_rest() {
             "GARUDA_UPDATE_TOOLBOX=1 PACMAN_NOCONFIRM=1 garuda-update remote keyring",
         ]
     );
+}
+
+/// Pacman cannot install a package of the AUR by its name.
+#[test]
+fn a_step_is_installed_again_by_the_program_that_knows_its_packages() {
+    let packages = || {
+        let names = ["figlet", "cowsay"].map(|name| PackageName::new(name).unwrap());
+        TargetList::new(names).unwrap()
+    };
+
+    let repository = PlannedAction::Root(RootAction::InstallPackages {
+        packages: packages(),
+    });
+
+    let aur = PlannedAction::User(UserAction::InstallAur {
+        packages: packages(),
+    });
+
+    assert_eq!(
+        repository.reinstall_command().as_deref(),
+        Some("sudo pacman -S cowsay figlet")
+    );
+    assert_eq!(
+        aur.reinstall_command().as_deref(),
+        Some("paru -S cowsay figlet")
+    );
+    assert_eq!(user_step().reinstall_command(), None);
 }

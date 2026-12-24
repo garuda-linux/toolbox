@@ -3,14 +3,18 @@
 //! menu of `grub.cfg`. Pure text work: the probe reads with it, the helper
 //! writes with it, so both agree on what a variable's value is.
 
+mod change;
 mod defaults;
 mod menu;
 mod parameters;
+mod replaced;
 mod setting;
 mod timeout;
 
+pub use change::{ParametersChange, ParametersChangeError};
 pub use menu::{GrubMenu, GrubPlatform, MenuEntry, MenuPosition};
 pub use parameters::{InvalidKernelParametersError, KernelParameters};
+pub use replaced::ReplacedValue;
 pub use setting::{
     DefaultEntry, GrubKey, GrubSetting, GrubSettings, GrubState, InvalidGrubSettingsError,
 };

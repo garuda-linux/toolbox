@@ -45,15 +45,6 @@ impl<T> TargetList<T> {
     pub fn iter(&self) -> core::slice::Iter<'_, T> {
         self.targets.iter()
     }
-
-    pub const fn len(&self) -> usize {
-        self.targets.len()
-    }
-
-    /// Always `false`. Exists because clippy wants it beside `len`.
-    pub const fn is_empty(&self) -> bool {
-        self.targets.is_empty()
-    }
 }
 
 impl<'list, T> IntoIterator for &'list TargetList<T> {

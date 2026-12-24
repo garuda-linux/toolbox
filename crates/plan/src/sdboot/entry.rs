@@ -12,22 +12,13 @@ const MAX_TEXT_CHARS: usize = 512;
 /// becomes the default.
 const SNAPSHOT_SORT_KEY: &str = "snapper-sdboot";
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "kebab-case")]
-pub enum EntryKind {
-    Uki,
-    TypeOne,
-}
-
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct LoaderEntry {
     pub id: LoaderEntryId,
     pub title: OutsideText,
-    pub version: Option<OutsideText>,
     pub uname: Option<KernelRelease>,
     pub sort_key: Option<OutsideText>,
-    pub kind: EntryKind,
 }
 
 impl LoaderEntry {
@@ -41,14 +32,10 @@ impl LoaderEntry {
 
         Some(Self {
             title: plain_up_to(&title, MAX_TEXT_CHARS),
-            version: field("VERSION_ID")
-                .or_else(|| field("BUILD_ID"))
-                .map(|value| plain_up_to(&value, MAX_TEXT_CHARS)),
             uname: uname.and_then(|value| KernelRelease::new(value.trim()).ok()),
             sort_key: field("IMAGE_ID")
                 .or_else(|| field("ID"))
                 .map(|value| plain_up_to(&value, MAX_TEXT_CHARS)),
-            kind: EntryKind::Uki,
             id,
         })
     }
@@ -68,10 +55,8 @@ impl LoaderEntry {
 
         Some(Self {
             title: field("title").unwrap_or_else(|| plain(id.as_str())),
-            version: field("version"),
             uname: None,
             sort_key: field("sort-key"),
-            kind: EntryKind::TypeOne,
             id,
         })
     }

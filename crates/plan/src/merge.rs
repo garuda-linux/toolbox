@@ -20,6 +20,14 @@ pub const SNAPSHOT_DESCRIPTION: &str = "Garuda Toolbox: before merging configura
 
 pub const SNAPPER_ROOT_CONFIG: &str = "etc/snapper/configs/root";
 
+/// The endings pacman gives a copy. [`CopyKind::OlderSave`] has a number
+/// after its own.
+pub const COPY_SUFFIXES: [(&str, CopyKind); 3] = [
+    (".pacnew", CopyKind::New),
+    (".pacsave", CopyKind::Saved),
+    (".pacorig", CopyKind::Orig),
+];
+
 const BACKUP_SECTION: &str = "%BACKUP%";
 
 const SUDOERS: &str = "/etc/sudoers";
@@ -51,10 +59,10 @@ pub enum InvalidMergeCopyError {
     NoCopy(String),
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(tag = "kind", rename_all = "kebab-case", deny_unknown_fields)]
 /// `current` is the mark of the file in use as the user saw it, `None`
 /// when it was gone.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "kebab-case", deny_unknown_fields)]
 pub enum Resolution {
     /// Removes the copy.
     KeepCurrent { current: Option<Fingerprint> },
@@ -303,6 +311,13 @@ pub fn backup_files(files: &str) -> impl Iterator<Item = &str> {
         .filter_map(|line| line.split('\t').next())
 }
 
+/// The package of a folder in [`PACMAN_LOCAL`], such as `mpv-1:0.41.0-7`.
+/// The version and the release hold no `-`. `None` for a name without them,
+/// as `ALPM_DB_VERSION`.
+pub fn installed_package(folder: &str) -> Option<&str> {
+    folder.rsplitn(3, '-').nth(2)
+}
+
 pub fn lists_backup(files: &str, original: &ConfigFilePath) -> bool {
     backup_files(files).any(|path| path == original.relative())
 }
@@ -323,13 +338,7 @@ pub fn snapshot() -> Command {
 }
 
 fn split_copy(path: &str) -> Option<(CopyKind, &str)> {
-    let suffixes = [
-        (".pacnew", CopyKind::New),
-        (".pacsave", CopyKind::Saved),
-        (".pacorig", CopyKind::Orig),
-    ];
-
-    if let Some((original, kind)) = suffixes
+    if let Some((original, kind)) = COPY_SUFFIXES
         .iter()
         .find_map(|(suffix, kind)| path.strip_suffix(suffix).map(|original| (original, *kind)))
     {

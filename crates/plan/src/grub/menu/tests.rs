@@ -105,7 +105,6 @@ fn ids_are_what_grub_default_takes() {
         "uefi-firmware"
     );
 
-    // Without an id of its own an entry goes by its title.
     assert_eq!(
         entry(&menu, "Memory Tester (memtest86+)").id.as_str(),
         "Memory Tester (memtest86+)"

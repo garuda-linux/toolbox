@@ -305,3 +305,9 @@ fn a_trailing_comment_spoils_the_line_and_leading_blanks_do_not() {
         LocaleEntry::parse(line)
     );
 }
+
+#[test]
+fn a_charset_the_name_says_already_is_not_repeated() {
+    assert_eq!(entry("fr_FR.UTF-8 UTF-8").label(), "fr_FR.UTF-8");
+    assert_eq!(entry("de_DE ISO-8859-1").label(), "de_DE ISO-8859-1");
+}

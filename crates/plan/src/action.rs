@@ -31,10 +31,11 @@ pub use user::UserAction;
 use crate::procedure::{Accepted, Command, Invocation, Program};
 use crate::sdboot::LoaderChange;
 use crate::{
-    BuildRun, ConfigWrite, DkmsBuild, DnsProvider, FullName, GarudaUpdateFlag, GroupName,
-    GrubSettings, HomeChange, HomeFolder, InstallReason, InstalledSystem, KernelModule,
-    KernelParameters, LocaleEntry, LocaleName, MergeResolve, Mirrorlist, NewUser, PackageName,
-    Password, PlymouthTheme, RepairWork, ShellPath, Toggle, UnitName, UserName, WifiBackend,
+    BuildRun, ConfigWrite, DkmsBuild, DnsProvider, DriverKind, FullName, GarudaUpdateFlag,
+    GroupMark, GroupName, GrubSettings, HomeChange, InstallReason, InstalledSystem, KernelModule,
+    LocaleEntry, LocaleName, MergeResolve, Mirrorlist, NewUser, PackageName, ParametersChange,
+    Password, PlymouthTheme, RepairWork, ShellPath, Toggle, UnitName, UserName, UserRemoval,
+    WifiBackend,
 };
 
 /// Work that needs root. Runs in `garuda-toolbox-helper`.
@@ -45,6 +46,18 @@ pub enum RootAction {
         packages: TargetList<PackageName>,
     },
     RemovePackages {
+        packages: TargetList<PackageName>,
+    },
+    /// Fetches what a plan installs into pacman's cache before `removed`
+    /// goes, so a failed download leaves the old packages in place.
+    DownloadPackages {
+        packages: TargetList<PackageName>,
+        removed: TargetList<PackageName>,
+    },
+    /// Removes what a finished build replaces, right before its install.
+    /// Without `-s`: a dependency both need would go, and the install
+    /// would miss it.
+    MakeRoom {
         packages: TargetList<PackageName>,
     },
     /// What an AUR build needs from the repositories.
@@ -64,6 +77,8 @@ pub enum RootAction {
     UpgradeSystem {
         upgrader: Upgrader,
     },
+    /// Keeps the newest cached version of each installed package.
+    /// Leftovers of interrupted downloads go too.
     CleanPackageCache,
     RemoveOrphans,
     /// Removes the named packages that are installed as dependencies and
@@ -152,19 +167,21 @@ pub enum RootAction {
     },
     /// The password is no part of the encoded action: it travels on its
     /// own line after the request (see [`Password::wire_line`]) and reaches
-    /// `chpasswd` on its standard input.
+    /// `chpasswd` on its standard input. The helper refuses an account with
+    /// a user id outside 1000 to 60000.
     SetPassword {
         user: UserName,
         #[serde(skip)]
         password: Option<Password>,
     },
-    /// The helper refuses the account with user id 0.
+    /// The helper refuses an account with a user id outside 1000 to 60000,
+    /// and one that is not the marked account anymore.
     DeleteUser {
         user: UserName,
-        home: HomeFolder,
+        removal: UserRemoval,
     },
-    /// Locks or unlocks the password. The helper refuses to lock the
-    /// account with user id 0.
+    /// Locks or unlocks the password. The helper refuses an account with a
+    /// user id outside 1000 to 60000.
     SetUserLocked {
         user: UserName,
         #[serde(with = "crate::toggle::as_bool")]
@@ -174,7 +191,7 @@ pub enum RootAction {
         user: UserName,
         full_name: FullName,
     },
-    /// The helper refuses the account with user id 0.
+    /// The helper refuses an account with a user id outside 1000 to 60000.
     SetHomeFolder {
         user: UserName,
         change: HomeChange,
@@ -185,6 +202,7 @@ pub enum RootAction {
     /// The helper refuses a system group (group id below 1000).
     DeleteGroup {
         group: GroupName,
+        mark: GroupMark,
     },
     /// Replaces a config file with the text the user edited in a copy.
     /// The helper refuses when the file is not the version `original`
@@ -203,6 +221,7 @@ pub enum RootAction {
     /// whatever happens.
     LoadModule {
         module: KernelModule,
+        driver: DriverKind,
     },
     UnloadModule {
         module: KernelModule,
@@ -229,7 +248,7 @@ pub enum RootAction {
     },
     /// One [`RootAction::RebuildUkis`] follows it.
     SetKernelCmdline {
-        parameters: KernelParameters,
+        parameters: ParametersChange,
     },
     /// Builds nothing: on systemd-boot the initramfs is part of the UKI,
     /// so [`RootAction::RebuildUkis`] builds both.
@@ -239,9 +258,9 @@ pub enum RootAction {
     RebuildUkis {
         initramfs: Initramfs,
     },
-    /// Mounts an installed system from the live ISO, installs GRUB or
-    /// generates its menu inside it and unmounts everything again. The
-    /// passphrase of a locked root is no part of the encoded action, like
+    /// Mounts an installed system from the live ISO, installs its boot loader
+    /// or builds its boot files again inside it, and unmounts everything again.
+    /// The passphrase of a locked root is no part of the encoded action, like
     /// the password of [`RootAction::SetPassword`].
     RepairBoot {
         system: InstalledSystem,
@@ -338,6 +357,25 @@ fn garuda_health<const N: usize>(args: [&str; N]) -> Invocation {
 
 fn systemctl<const N: usize>(args: [&str; N]) -> Command {
     Command::new(Program::Systemctl).args(args)
+}
+
+/// One command per unit: systemctl enables or disables none of several when one
+/// of them is unknown, and a unit that fails to start must not hold up the
+/// others.
+fn on_each_unit<const N: usize>(verbs: [&str; N], units: &TargetList<UnitName>) -> Vec<Invocation> {
+    names(units)
+        .map(|unit| Invocation::RunRegardless(systemctl(verbs).arg("--").arg(unit)))
+        .collect()
+}
+
+/// Enables and starts each unit, then watches all of them.
+fn enable_now<const N: usize>(manager: [&str; N], units: &TargetList<UnitName>) -> Vec<Invocation> {
+    let enable = names(units).map(|unit| {
+        let enable = systemctl(manager).args(["enable", "--now", "--"]);
+        Invocation::RunRegardless(enable.arg(unit))
+    });
+
+    enable.chain([unit::watch_start(&manager, units)]).collect()
 }
 
 /// The `--` keeps a unit name from being read as an option.

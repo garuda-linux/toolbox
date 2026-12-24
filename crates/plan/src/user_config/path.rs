@@ -35,7 +35,7 @@ pub enum InvalidConfigWordError {
     Empty,
     #[error("the config word is longer than {max} bytes")]
     TooLong { max: usize },
-    #[error("the config word contains `{}`", .0.escape_debug())]
+    #[error("the config word contains `{}`", crate::shown::ShownChar(*.0))]
     InvalidCharacter(char),
     #[error("the config word `{}` starts or ends with a blank", Shown::new(.0))]
     Padded(String),

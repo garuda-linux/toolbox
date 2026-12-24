@@ -47,26 +47,18 @@ pub struct Fingerprint {
     hash: u64,
 }
 
-/// A [`ConfigFilePath`] that passed [`ConfigFilePath::is_writable`], so
-/// an edit learns before it starts that the helper refuses the file.
-#[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize)]
-#[serde(transparent)]
+/// A [`ConfigFilePath`] that passed [`ConfigFilePath::is_writable`].
+///
+/// So an edit learns before it starts that the helper refuses the file, and
+/// decoding lets no request reach the helper's write with another one.
+#[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(try_from = "ConfigFilePath")]
 pub struct WritableConfigPath(ConfigFilePath);
 
-/// Decoding refuses a path that is not [`ConfigFilePath::is_writable`], so no
-/// request reaches the helper's write with another file.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(try_from = "RawConfigWrite")]
+#[serde(deny_unknown_fields)]
 pub struct ConfigWrite {
     path: WritableConfigPath,
-    content: ConfigText,
-    original: Fingerprint,
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct RawConfigWrite {
-    path: ConfigFilePath,
     content: ConfigText,
     original: Fingerprint,
 }
@@ -90,14 +82,6 @@ impl TryFrom<ConfigFilePath> for WritableConfigPath {
 impl WritableConfigPath {
     pub const fn path(&self) -> &ConfigFilePath {
         &self.0
-    }
-}
-
-impl TryFrom<RawConfigWrite> for ConfigWrite {
-    type Error = NotWritableError;
-
-    fn try_from(raw: RawConfigWrite) -> Result<Self, Self::Error> {
-        Ok(Self::new(raw.path.try_into()?, raw.content, raw.original))
     }
 }
 

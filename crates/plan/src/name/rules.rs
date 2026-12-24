@@ -91,6 +91,16 @@ impl GroupName {
     }
 }
 
+impl UnitName {
+    /// Whether this is a template, such as `getty@.service`: systemd starts
+    /// only instances of it.
+    pub fn is_template(&self) -> bool {
+        self.as_str()
+            .rsplit_once('.')
+            .is_some_and(|(stem, _kind)| stem.ends_with('@'))
+    }
+}
+
 impl Rule for PackageRule {
     const KIND: NameKind = NameKind::Package;
 

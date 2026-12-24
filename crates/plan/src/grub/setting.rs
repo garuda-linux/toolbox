@@ -10,7 +10,8 @@ use std::fmt;
 use serde::{Deserialize, Serialize};
 use toolbox_text::OutsideText;
 
-use super::defaults::{grub_value, set_grub_value, unset_grub_value};
+use super::change::{ParametersChange, ParametersChangeError};
+use super::defaults::{grub_text, grub_value, set_grub_value, unset_grub_value};
 use super::parameters::KernelParameters;
 use super::timeout::GrubTimeout;
 use crate::{GrubPicture, GrubThemeFile, InvalidNameError, MenuEntryId, Toggle};
@@ -18,7 +19,7 @@ use crate::{GrubPicture, GrubThemeFile, InvalidNameError, MenuEntryId, Toggle};
 /// What `GRUB_DEFAULT` holds when GRUB boots the entry it booted last.
 const SAVED: &str = "saved";
 
-/// GRUB's own defaults for unset variables.
+/// What GRUB boots when `GRUB_DEFAULT` is unset.
 const FIRST_ENTRY: &str = "0";
 
 /// Every spelling `grub-mkconfig` takes as "no submenus".
@@ -72,7 +73,7 @@ pub enum DefaultEntry {
 pub enum GrubSetting {
     Default(DefaultEntry),
     Timeout(GrubTimeout),
-    KernelParameters(KernelParameters),
+    KernelParameters(ParametersChange),
     /// Off writes `GRUB_DISABLE_SUBMENU=y`: every entry in the top menu.
     Submenus(#[serde(with = "crate::toggle::as_bool")] Toggle),
     SaveDefault(#[serde(with = "crate::toggle::as_bool")] Toggle),
@@ -97,9 +98,8 @@ pub enum InvalidGrubSettingsError {
 #[serde(try_from = "Vec<GrubSetting>", into = "Vec<GrubSetting>")]
 pub struct GrubSettings(Vec<GrubSetting>);
 
-/// `default`, `background`, `menu_picture` and `theme` keep the file's
-/// text. A value that its rule does not take stays outside text, so it is
-/// shown and never passed to a command.
+/// A value that its rule does not take stays outside text, so it is shown and
+/// never passed to a command.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct GrubState {
     /// `GRUB_DEFAULT`, `0` when the file sets none. Outside text when it is
@@ -109,8 +109,8 @@ pub struct GrubState {
     /// `None` for a value that is no number.
     pub timeout: Option<GrubTimeout>,
     /// `GRUB_CMDLINE_LINUX_DEFAULT` as words. Outside text as written when
-    /// one of them is no [`KernelParameter`] (quotes, a `$`), which the
-    /// page then leaves alone.
+    /// one of them is no [`KernelParameter`] or only a shell can tell (a
+    /// `$`), which the page then leaves alone.
     pub kernel_parameters: Result<KernelParameters, OutsideText>,
     pub submenus: Toggle,
     pub save_default: Toggle,
@@ -174,30 +174,43 @@ impl GrubSetting {
         }
     }
 
-    /// `None` when the variable is commented out instead.
-    pub fn value(&self) -> Option<String> {
+    /// What the variable gets in `config`. `None` when it is commented out
+    /// instead.
+    ///
+    /// # Errors
+    ///
+    /// [`ParametersChangeError`] for a change of single kernel parameters
+    /// that does not fit the line in `config`.
+    pub(super) fn value(&self, config: &str) -> Result<Option<String>, ParametersChangeError> {
         let flag = |on: bool| if on { "true" } else { "false" };
 
-        match self {
+        Ok(match self {
             Self::Default(entry) => Some(entry.as_str().to_owned()),
             Self::Timeout(seconds) => Some(seconds.to_string()),
-            Self::KernelParameters(parameters) => Some(parameters.to_string()),
+            Self::KernelParameters(change) => {
+                Some(change.on(command_line(config).as_ref().ok())?.to_string())
+            }
             Self::Submenus(shown) => Some(if shown.is_on() { "n" } else { "y" }.to_owned()),
             Self::SaveDefault(on) => Some(flag(on.is_on()).to_owned()),
             Self::OsProber(on) => Some(flag(!on.is_on()).to_owned()),
             Self::Background(picture) => picture.as_ref().map(ToString::to_string),
             Self::Theme(theme) => theme.as_ref().map(ToString::to_string),
-        }
+        })
     }
 
     /// `config` with this setting, every other byte kept.
-    pub fn apply(&self, config: &str) -> String {
+    ///
+    /// # Errors
+    ///
+    /// [`ParametersChangeError`] when `config` holds a command line the
+    /// change does not fit.
+    pub fn apply(&self, config: &str) -> Result<String, ParametersChangeError> {
         let variable = self.key().variable();
 
-        self.value().map_or_else(
+        Ok(self.value(config)?.map_or_else(
             || unset_grub_value(config, variable),
             |value| set_grub_value(config, variable, &value),
-        )
+        ))
     }
 
     /// An unset variable counts as GRUB's default for it.
@@ -205,8 +218,8 @@ impl GrubSetting {
         match self {
             Self::Default(entry) => state.default.as_ref() == Ok(entry),
             Self::Timeout(timeout) => state.timeout == Some(*timeout),
-            Self::KernelParameters(parameters) => {
-                state.kernel_parameters.as_ref() == Ok(parameters)
+            Self::KernelParameters(change) => {
+                change.is_met_by(state.kernel_parameters.as_ref().ok())
             }
             Self::Submenus(shown) => state.submenus == *shown,
             Self::SaveDefault(on) => state.save_default == *on,
@@ -239,14 +252,22 @@ impl GrubSettings {
         Ok(Self(settings))
     }
 
-    pub fn apply(&self, config: &str) -> String {
+    pub(super) fn as_slice(&self) -> &[GrubSetting] {
+        &self.0
+    }
+
+    /// # Errors
+    ///
+    /// As [`GrubSetting::apply`].
+    pub fn apply(&self, config: &str) -> Result<String, ParametersChangeError> {
         self.0
             .iter()
-            .fold(config.to_owned(), |text, setting| setting.apply(&text))
+            .try_fold(config.to_owned(), |text, setting| setting.apply(&text))
     }
 }
 
-/// `GRUB_TIMEOUT="10", #GRUB_THEME`: what the Review page shows.
+/// `GRUB_TIMEOUT=10, #GRUB_THEME`: what the Console shows, each value
+/// as a line the file does not have yet gets it.
 impl fmt::Display for GrubSettings {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         for (index, setting) in self.0.iter().enumerate() {
@@ -256,8 +277,14 @@ impl fmt::Display for GrubSettings {
 
             let variable = setting.key().variable();
 
-            match setting.value() {
-                Some(value) => write!(f, "{variable}={}", super::defaults::quote(&value))?,
+            if let GrubSetting::KernelParameters(words) = setting {
+                write!(f, "{variable} {words}")?;
+                continue;
+            }
+
+            // Only words need the file.
+            match setting.value("").ok().flatten() {
+                Some(value) => write!(f, "{variable}={}", super::defaults::written(&value, false))?,
                 None => write!(f, "#{variable}")?,
             }
         }
@@ -281,12 +308,10 @@ impl From<GrubSettings> for Vec<GrubSetting> {
 }
 
 impl GrubState {
-    /// A value only a shell can work out counts as unset.
+    /// A value only a shell can work out counts as unset, but for the
+    /// kernel command line.
     pub fn read(config: &str) -> Self {
         let value = |key: GrubKey| grub_value(config, key.variable());
-        let command_line = value(GrubKey::KernelParameters).unwrap_or_default();
-        let kernel_parameters = KernelParameters::parse(&command_line)
-            .ok_or_else(|| toolbox_text::plain(&command_line));
 
         Self {
             default: default_entry(
@@ -298,7 +323,7 @@ impl GrubState {
                 || Some(GrubTimeout::default()),
                 |text| text.trim().parse().ok().map(GrubTimeout::nearest),
             ),
-            kernel_parameters,
+            kernel_parameters: command_line(config),
             submenus: Toggle::from_on(
                 !value(GrubKey::Submenus).is_some_and(|text| SUBMENUS_OFF.contains(&text.as_str())),
             ),
@@ -321,6 +346,22 @@ impl GrubState {
     pub const fn background_is_from_theme(&self) -> bool {
         self.background.is_none() && self.menu_picture.is_some()
     }
+}
+
+/// The words of the command line in `config`, none when it has none.
+/// The line as written when a word is no kernel parameter or only a shell
+/// can tell.
+fn command_line(config: &str) -> Result<KernelParameters, OutsideText> {
+    let variable = GrubKey::KernelParameters.variable();
+    let Some(written) = grub_text(config, variable) else {
+        return Ok(KernelParameters::default());
+    };
+
+    let value = grub_value(config, variable);
+    value
+        .as_deref()
+        .and_then(KernelParameters::parse)
+        .ok_or_else(|| toolbox_text::plain(value.as_deref().unwrap_or(written)))
 }
 
 /// `GRUB_DEFAULT` names `saved` or a menu entry. A position or anything

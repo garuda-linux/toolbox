@@ -17,6 +17,11 @@ impl RootAction {
         match self {
             Self::InstallPackages { packages: _ } => "Install packages",
             Self::RemovePackages { packages: _ } => "Remove packages",
+            Self::DownloadPackages {
+                packages: _,
+                removed: _,
+            } => "Download packages",
+            Self::MakeRoom { packages: _ } => "Remove the packages a build replaces",
             Self::InstallDependencies { packages: _ } => "Install build dependencies",
             Self::InstallBuilt {
                 run: _,
@@ -79,7 +84,10 @@ impl RootAction {
                 user: _,
                 password: _,
             } => "Set a password",
-            Self::DeleteUser { user: _, home: _ } => "Delete a user",
+            Self::DeleteUser {
+                user: _,
+                removal: _,
+            } => "Delete a user",
             Self::SetUserLocked { user: _, locked } => {
                 on_off(*locked, "Lock a user", "Unlock a user")
             }
@@ -89,11 +97,14 @@ impl RootAction {
             } => "Change a full name",
             Self::SetHomeFolder { user: _, change: _ } => "Change a home folder",
             Self::CreateGroup { group: _ } => "Create a group",
-            Self::DeleteGroup { group: _ } => "Delete a group",
+            Self::DeleteGroup { group: _, mark: _ } => "Delete a group",
             Self::WriteConfigFile { write: _ } => "Write a configuration file",
             Self::ResolveMerge { merge: _ } => "Merge a configuration file",
             Self::SnapshotBeforeMerges => "Take a snapshot",
-            Self::LoadModule { module: _ } => "Load a kernel module",
+            Self::LoadModule {
+                module: _,
+                driver: _,
+            } => "Load a kernel module",
             Self::UnloadModule { module: _ } => "Unload a kernel module",
             Self::SetModuleBlacklisted {
                 module: _,

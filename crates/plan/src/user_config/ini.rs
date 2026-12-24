@@ -1,11 +1,11 @@
-//! KDE style INI files (`[Group]` lines, `key=value` entries, `#`
-//! comments). [`set`] changes one key and keeps every other byte of the
-//! file as it was.
+//! INI files (`[Group]` lines, `key=value` entries, `#` comments), as KDE,
+//! GTK, NetworkManager, Plymouth and systemd write them. [`set`] changes
+//! one key and keeps every other byte of the file as it was.
 
 #[cfg(test)]
 mod tests;
 
-use crate::lines::push_line;
+use crate::lines::{ending, push_line};
 
 /// Every entry as `(group, key, value)` in file order. A nested header
 /// (`[Colors:Window][Inactive]`) is one group and a localised key
@@ -44,7 +44,6 @@ pub fn set(text: &str, group: &str, key: &str, value: &str) -> String {
 
     for line in text.split_inclusive('\n') {
         let content = line.trim_end_matches(['\n', '\r']);
-        let ending = line.strip_prefix(content).unwrap_or_default();
 
         match header(content) {
             Some(name) => {
@@ -53,7 +52,7 @@ pub fn set(text: &str, group: &str, key: &str, value: &str) -> String {
             }
             None if in_group && entry_value(content, key).is_some() => {
                 out.push_str(&entry);
-                out.push_str(ending);
+                out.push_str(ending(line));
                 replaced = true;
             }
             None => out.push_str(line),

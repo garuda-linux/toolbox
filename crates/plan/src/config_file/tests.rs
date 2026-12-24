@@ -18,7 +18,6 @@ fn files_below_the_roots_are_accepted() {
         "/etc/default/grub",
         "/etc/X11/xorg.conf.d/20-gpu.conf",
         "/etc/garuda/garuda-update/config",
-        "/boot/grub/grub.cfg",
         "/usr/share/icons/default/index.theme",
         "/usr/share/grub/themes/garuda-dr460nized/theme.txt",
         "/etc/modprobe.d",
@@ -37,7 +36,8 @@ fn anything_outside_the_roots_is_refused() {
         "/usr/bin/sudo",
         "/usr/share/icons/hicolor/index.theme",
         "/boot/vmlinuz-linux",
-        "/boot/grubx/grub.cfg",
+        "/boot/grub/grub.cfg",
+        "/boot/grub/grubenv",
         "/etcetera/file",
         "/var/lib/garuda-toolbox/backups/etc/fstab",
         "/proc/self/environ",
@@ -58,7 +58,7 @@ fn a_path_cannot_climb_out_of_a_root() {
         "/etc//fstab",
         "/etc/fstab/",
         "/etc/..",
-        "/boot/grub/../../etc/shadow",
+        "/etc/default/../../root/.bashrc",
         "//etc/fstab",
         "/",
     ] {
@@ -368,7 +368,7 @@ fn the_largest_text_fits_one_request_line() {
 }
 
 #[test]
-fn texts_and_paths_parse_from_str_and_borrow_as_str() {
+fn a_text_parses_from_str_and_borrows_as_str() {
     let parsed: ConfigText = "a = 1\n".parse().unwrap();
 
     assert_eq!(parsed.as_ref(), "a = 1\n");
@@ -378,10 +378,4 @@ fn texts_and_paths_parse_from_str_and_borrow_as_str() {
         "debug prints the content"
     );
     "a\0b".parse::<ConfigText>().unwrap_err();
-
-    let path: ConfigFilePath = "/etc/fstab".parse().unwrap();
-
-    assert_eq!(path.as_ref(), "/etc/fstab");
-    assert_eq!(path.to_string(), "/etc/fstab");
-    "/home/x".parse::<ConfigFilePath>().unwrap_err();
 }

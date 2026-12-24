@@ -93,7 +93,12 @@ const CAPTURED: [(u32, &str, Result<&str, InvalidHomeDirectoryError>, bool); 27]
         Err(InvalidHomeDirectoryError::InvalidComponent),
         true,
     ),
-    (971, "/var/lib/libuuid", Ok("/var/lib/libuuid"), true),
+    (
+        971,
+        "/var/lib/libuuid",
+        Err(InvalidHomeDirectoryError::OutsideRoots),
+        true,
+    ),
     (
         970,
         "/",
@@ -118,8 +123,18 @@ const CAPTURED: [(u32, &str, Result<&str, InvalidHomeDirectoryError>, bool); 27]
         Err(InvalidHomeDirectoryError::InvalidComponent),
         true,
     ),
-    (32, "/var/lib/rpcbind", Ok("/var/lib/rpcbind"), true),
-    (34, "/var/lib/nfs", Ok("/var/lib/nfs"), true),
+    (
+        32,
+        "/var/lib/rpcbind",
+        Err(InvalidHomeDirectoryError::OutsideRoots),
+        true,
+    ),
+    (
+        34,
+        "/var/lib/nfs",
+        Err(InvalidHomeDirectoryError::OutsideRoots),
+        true,
+    ),
     (1000, "/home/user.guest", Ok("/home/user.guest"), true),
     (
         967,
@@ -157,8 +172,7 @@ fn home_folders_are_plain_absolute_paths() {
         "/srv/people/ada",
         "/home/Ada Lovelace",
         "/home/josé",
-        "/var/lib/-odd",
-        "/opt/ada",
+        "/srv/-odd",
     ] {
         assert_eq!(HomeDirectory::new(path).unwrap().as_str(), path);
     }
@@ -178,7 +192,10 @@ fn home_folders_outside_the_roots_are_refused() {
         "/home",
         "/srv",
         "/var/lib",
+        "/var/lib/ada",
+        "/var/lib/systemd/ada",
         "/opt",
+        "/opt/ada",
         "/homes/ada",
         "/optional/ada",
         "/var/library/ada",
@@ -341,15 +358,6 @@ fn a_new_home_is_one_of_three_and_a_change_names_its_folder() {
     serde_json::from_str::<HomeChange>("{\"home\":\"/a/..\",\"files\":\"move\"}").unwrap_err();
     serde_json::from_str::<HomeChange>("{\"home\":\"/srv/ada\"}").unwrap_err();
     assert_eq!(NewHome::default(), NewHome::Standard);
-}
-
-#[test]
-fn a_home_folder_parses_from_str_and_borrows_as_str() {
-    let parsed: HomeDirectory = "/home/ada".parse().unwrap();
-
-    assert_eq!(parsed.as_ref(), "/home/ada");
-    assert_eq!(parsed.to_string(), "/home/ada");
-    "/home/ada\0".parse::<HomeDirectory>().unwrap_err();
 }
 
 #[test]

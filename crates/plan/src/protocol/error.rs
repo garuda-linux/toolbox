@@ -10,9 +10,6 @@ use crate::{InvalidPasswordError, PackageName, StepId};
 /// Room for a decoder's message about one field, not for the request.
 const MALFORMED_CHARACTERS: usize = 160;
 
-/// Two are equal when of one kind with the same values. The decoder's and
-/// the reader's errors have no equality of their own, so any two of those
-/// count as equal.
 #[derive(Clone, Debug, thiserror::Error)]
 pub enum RequestError {
     /// Quotes the decoder, which may quote the request, so only its start
@@ -53,67 +50,3 @@ pub enum RequestError {
     #[error("step {step} removes the protected package {package}")]
     Protected { step: StepId, package: PackageName },
 }
-
-impl PartialEq for RequestError {
-    fn eq(&self, other: &Self) -> bool {
-        match (self, other) {
-            (Self::Decode(_), Self::Decode(_))
-            | (Self::Read(_), Self::Read(_))
-            | (Self::Empty, Self::Empty)
-            | (Self::NoSteps, Self::NoSteps) => true,
-            (
-                Self::VersionMismatch { expected, got },
-                Self::VersionMismatch {
-                    expected: other_expected,
-                    got: other_got,
-                },
-            ) => (expected, got) == (other_expected, other_got),
-            (Self::TooManySteps { max }, Self::TooManySteps { max: other }) => max == other,
-            (Self::DuplicateStep(step), Self::DuplicateStep(other))
-            | (Self::UnknownGate(step), Self::UnknownGate(other))
-            | (Self::GateOnFirstStep(step), Self::GateOnFirstStep(other))
-            | (Self::DuplicateGate(step), Self::DuplicateGate(other))
-            | (Self::MissingSecret(step), Self::MissingSecret(other)) => step == other,
-            (
-                Self::InvalidSecret { step, why },
-                Self::InvalidSecret {
-                    step: other_step,
-                    why: other_why,
-                },
-            ) => (step, why) == (other_step, other_why),
-            (
-                Self::Protected { step, package },
-                Self::Protected {
-                    step: other_step,
-                    package: other_package,
-                },
-            ) => (step, package) == (other_step, other_package),
-            // Every kind is named, so a new one cannot compare unequal to
-            // itself unnoticed.
-            (
-                Self::Decode(_)
-                | Self::Read(_)
-                | Self::Empty
-                | Self::NoSteps
-                | Self::VersionMismatch {
-                    expected: _,
-                    got: _,
-                }
-                | Self::TooManySteps { max: _ }
-                | Self::DuplicateStep(_)
-                | Self::UnknownGate(_)
-                | Self::GateOnFirstStep(_)
-                | Self::DuplicateGate(_)
-                | Self::MissingSecret(_)
-                | Self::InvalidSecret { step: _, why: _ }
-                | Self::Protected {
-                    step: _,
-                    package: _,
-                },
-                _,
-            ) => false,
-        }
-    }
-}
-
-impl Eq for RequestError {}

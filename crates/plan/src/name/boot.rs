@@ -1,13 +1,14 @@
-//! The name rules of the Boot options page. Every value lands inside a
-//! double quoted string of `/etc/default/grub`, which a shell reads as
-//! root, so none may hold a character that ends the quotes or starts an
-//! expansion there. The theme name is an argument of a program.
+//! The name rules of the Boot options page. Every value but the Plymouth theme
+//! lands inside a double quoted string of `/etc/default/grub`, which a shell
+//! reads as root, so none may hold a character that ends the quotes or starts
+//! an expansion there. The Plymouth theme is an argument of a program.
 
 #[cfg(test)]
 mod tests;
 
 use super::rules::{check_characters, check_shape, check_word};
 use super::{Name, NameKind, Reason, Rule};
+use crate::PackageName;
 use crate::component::has_plain_components;
 
 const SHELL_ACTIVE: &str = "\"\\$`";
@@ -51,6 +52,9 @@ const PICTURE_TYPES: [&str; 4] = [".png", ".jpg", ".jpeg", ".tga"];
 
 /// A GRUB theme is a folder, chosen by its description file.
 const THEME_TYPES: [&str; 1] = [".txt"];
+
+/// The kinds of entry GRUB's `10_linux` writes for each kernel.
+const KERNEL_ENTRY_KINDS: [&str; 3] = ["advanced", "fallback", "recovery"];
 
 const MAX_PATH_CHARS: usize = 1024;
 const MAX_KERNEL_PARAMETER_CHARS: usize = 255;
@@ -97,6 +101,23 @@ impl KernelParameter {
                 }
                 None => name == fold_name(risky),
             })
+    }
+}
+
+impl MenuEntryId {
+    /// Whether the entry leaves the menu with `kernel`: `10_linux` gives a
+    /// kernel's own entries the id `gnulinux-<kernel>-<kind>-<device>`. The
+    /// top-level entry `gnulinux-simple-<device>` stays and starts the next
+    /// kernel.
+    pub fn goes_with(&self, kernel: &PackageName) -> bool {
+        self.as_str()
+            .rsplit('>')
+            .next()
+            .and_then(|own| own.strip_prefix("gnulinux-"))
+            .and_then(|own| own.strip_prefix(kernel.as_str()))
+            .and_then(|own| own.strip_prefix('-'))
+            .and_then(|own| own.split_once('-'))
+            .is_some_and(|(kind, _device)| KERNEL_ENTRY_KINDS.contains(&kind))
     }
 }
 
